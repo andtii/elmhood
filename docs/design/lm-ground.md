@@ -1,9 +1,8 @@
 # The ground from Lantmäteriet
 
 Lane `core:lm-ground`. Status: the far ground, the line and the light ground between the towns have it
-(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages, Liatorp and Diö, but for
-Diö's shore by Möckeln. Älmhult is still on Copernicus, and so is the ground round it and round the lakes by it
-(below).
+(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages, Liatorp, Diö and Älmhult.
+Only Paradisbacken keeps the old ground (below).
 
 ## Why
 
@@ -144,7 +143,7 @@ ground where that can be seen (the ramps' feet, the street at both ends of the t
 | Rail profile | `tools/pipeline/src/rail.ts` | Follows. On Copernicus `ownProfile`: the lowest within 20 m, smoothed wide, plus 0.65 m. On measured ground `bedProfile`: the bed itself, bridges' pits filled, plus 0.21 m |
 | The bank beside the track | `grade` in `rail.ts`, the light ground's copy in `lightWork.ts` | Follows. It builds a bank down to the ground; on real ground the bank is there already, so it only evens it out |
 | Platforms' tops (rail + 0.5), the land beside them | `rail.ts`, `build.ts` | Follow the rail |
-| `town/line.gen.json` | `build-line.ts` | Done. A town's tracks take the line's heights when it is built on it (`heights: line`): switch the town, then run `build-line.ts --ground` again |
+| `town/line.gen.json` | `build-line.ts` | Done. A town's tracks take the line's heights when it is built on it (`heights: line`), Älmhult's too on this ground, and at every point: between OpenStreetMap's own points the line follows its bed, up to 0.36 m off a straight line (`along.test.ts` holds the two to 5 cm). Switch the town, run `build-line.ts --ground`, then build the town again |
 | Footbridge at the station: `DECK` 149.65, `PLATFORM1_Y`, `ISLAND_END_Y`, a stair's foot at 142.8 | `town/tiles/+0_+0/bridge-site.ts`, `footbridge.ts` | **Moves with the rail.** The commuters' routes and the lifts take their heights from it |
 
 ### Bridges and tunnels
@@ -188,8 +187,9 @@ A generated building stands on the highest ground along its walls (`base`), a ha
 |---|---|
 | Bangolfen in Haganässkolan's cellar: floor 139.5, ceiling 142.6, ground at its door 144.7; the school's `BASE` 144 | `town/tiles/+4_+0/minigolf.ts`, `school.ts` |
 | Handelsplatsen's shops, `FLOOR` 144.02 to 148.2 | `+4_+0` w1429059835; `+4_-1` w260624536; `+5_+0/row.ts`; `+5_-1` w1238810756, w1413571652, w1425028633, w508261737; `+6_+0` w1238810764, w508261733, w508261735, w698769036; `+6_-1` w260544413 |
-| The food stall's `base`, 142.9 | `town/tiles/+1_+2/props.ts` (`AMIGOS`) |
-| Pool table at Blackbird 144.85; pool and shuffleboard at Two Guys 142.39 | `games.json` in `+0_+1` and `+1_+1`: a floor over the sea, where the room itself goes by `base` |
+| Pool table at Blackbird; pool and shuffleboard at Two Guys | **Follow**: each names its hall in `games.json` (`+0_+1`, `+1_+1`) and stands on its floor |
+| Two Guys' street floor over the pavement, `FLOOR` | `pub.ts` in `+1_+1` |
+| The table tennis table in the park, 146.93 | `games.json` in `+1_+0`, on the ground outdoors |
 | Diö ishall's ice, 145.92 | `games.json` in `+20_+38`, and the drop outside its door, measured (`hall.ts`) |
 
 Where a floor can be had from `base` it should be, so that it never has to be written again. A building
@@ -256,7 +256,8 @@ the ground moved.
    bridge and Köpmantunneln that met Copernicus's streets were measured anew, Paradisbacken keeps its ground. The
    floors written by hand in the tiles are changed in their tiles' own pull requests: before this one where they can
    follow the building or the ground (Two Guys, Blackbird, the food stall), right after it where they are numbers (the
-   water tower, Handelsplatsen's shops, the school and bangolfen). `main` isn't deployed between them.
+   water tower, Handelsplatsen's shops, Two Guys' street floor, the table tennis table, the island platform under the
+   footbridge, the school and bangolfen; Diö's ice hall, whose ground by Möckeln came with this). `main` isn't deployed between them.
 
 **How an area is checked**: `pnpm build-tile` for its tiles; the difference in ground per tile (mean,
 largest, where); steps between neighbours (`seams.test.ts`); no building with more than 1.5 m of wall
