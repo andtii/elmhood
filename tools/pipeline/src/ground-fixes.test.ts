@@ -24,7 +24,8 @@ test('Älmhult: the bus terminal is level with platform 1 (no step), Knutsgatan 
     const platformTop = 142.8;
     assert.ok(Math.abs(d.height(20, 30) - platformTop) < 0.1, 'terminal by the platform');
     assert.ok(d.height(53, 116) < 144.5, 'Knutsgatan under Hallandsvägen');
-    assert.ok(GROUND_FIXES.every((f) => f.seen.includes('Street View')));
+    // each says what shows it: pictures of the place, or the ground as it is measured
+    assert.ok(GROUND_FIXES.every((f) => f.seen.includes('Street View') || f.seen.includes("Lantmäteriet's ground")));
 });
 
 test('Hallandsvägen: its ramps meet the deck, the streets under it stay low, the cycle tunnel has its hollow', () => {

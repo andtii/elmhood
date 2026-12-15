@@ -4,7 +4,7 @@
 // its box, the light cells beside its tiles take their edges), then go over to the new. The ground and the
 // rails change over the same metres, so a bank doesn't stand where neither source has one.
 //
-// A lake has one level from end to end, and the two grounds have it metres apart (Möckeln: 134.0 and 136.35).
+// A lake has one level from end to end, and the two grounds have it metres apart (Möckeln: 134.0 and 136.38).
 // So a lake that would lie on both keeps the old ground whole, its shores with it; and so any lake by those. Pure.
 import type { Box } from './region.ts';
 
@@ -39,9 +39,9 @@ export function oldShare(old: readonly Box[], lakes: readonly [number, number][]
   }
 }
 
-/** The distance from a point to a lake (0 in it), exact up to KEEP_LAKE + EASE, Infinity beyond. */
-function lakeDistance(px: readonly [number, number][]) {
-  const R = KEEP_LAKE + EASE, B = 100, key = (i: number, j: number) => i * 100_003 + j;
+/** The distance from a point to a lake (0 in it), exact up to `R`, Infinity beyond. `px`: the middles of its pixels. */
+export function lakeDistance(px: readonly [number, number][], R = KEEP_LAKE + EASE) {
+  const B = 100, key = (i: number, j: number) => i * 100_003 + j;
   const own = new Set(px.map(([x, z]) => key(Math.floor(x / PX), Math.floor(z / PX)))), shore = new Map<number, [number, number][]>();
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of px) {

@@ -14,7 +14,8 @@ import { areaKey } from './town-tiles.ts';
 import { hillShare, oldShare, reaches } from './ease.ts';
 import { LANDFORMS } from '@elmhood/protocol';
 import { farBlocks, lakeShapes } from './build-lakes.ts';
-import { COARSE, FINE, LM_AREAS, lmHeights, type Res } from './lm.ts';
+import { levelLakes, splitLakes } from './lake-squares.ts';
+import { COARSE, FINE, LM_AREAS, SQUARE, lmHeights, type Res } from './lm.ts';
 
 export type Raster = {
   crs: 'EPSG:4326';
@@ -167,11 +168,20 @@ export async function loadDem(grid: Grid, area: string, areas: readonly string[]
 /** How far round a made hill its old ground can reach (m): HILL_EASE and a margin. */
 const HILL_REACH = 50;
 
+/** Lantmäteriet's ground `lm` with every lake at one level, also one it has at another in the next square. */
+function oneLevel(lm: Dem, grid: Grid, shapes: readonly [number, number][][]): Dem {
+  const f = frame(grid), square = (x: number, z: number) => { const [E, N] = f.worldToSwe(x, z); return `${Math.floor(N / SQUARE)}_${Math.floor(E / SQUARE)}`; };
+  const split = splitLakes(shapes, lm.height, square);
+  for (const l of split) console.log(`lake at ${l.px[0]!.join(', ')}: ${[...l.squares].map(([k, d]) => `${d} m in ${k}`).join(', ')}: all of it at ${l.level} m`);
+  return split.length ? { source: lm.source, height: levelLakes(lm.height, split, square) } : lm;
+}
+
 async function newGround(grid: Grid, area: string, areas: readonly string[]): Promise<Dem> {
-  const lm = lmDem(grid);
+  // a lake has one level, also where two squares have it at two (lake-squares.ts)
+  const shapes = lakeShapes(await farBlocks(join(TOWN, 'far'))), lm = oneLevel(lmDem(grid), grid, shapes);
   const old = loadRegion().towns.filter((t) => !areas.includes(areaKey(t.name)));
   if (!old.length) return area === 'far' ? meanDem(lm, 20, 10) : lm;
-  const share = oldShare(old, lakeShapes(await farBlocks(join(TOWN, 'far'))));
+  const share = oldShare(old, shapes);
   if (area !== 'far' && area !== 'line') {
     // a town by a lake that keeps the old ground (Diö by Möckeln, until Älmhult goes over) keeps it on its shore
     // too, eased as the far blocks round it are, so the lake has one level and one shore. Only where that

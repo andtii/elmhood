@@ -9,6 +9,7 @@ test('every lake of the far blocks over a square kilometre lies at one level, M√
   const out = lakeLevels(await farBlocks(join(TOWN, 'far')));
   assert.deepEqual(out.lakes.filter((l) => l.pixels > 10000 && l.spread > SPREAD).map((l) => `${l.x}, ${l.z}: ${l.spread} m`), []);
   const south = lakeAt(5, -4995, out), north = lakeAt(3325, -18175, out);
-  assert.equal(south, 134);
+  // Lantm√§teriet's level (Copernicus had 134): what most of the lake has, the east brought down to it (lake-squares.ts)
+  assert.equal(south, 136.38);
   assert.equal(north, south);
 });

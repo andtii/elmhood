@@ -53,7 +53,7 @@ back: where a cell is missing the build stops.
 over to the new in the next 500 m, the ground and the rails over the same metres. So a town's tiles meet
 the ground they always met.
 
-**Lakes.** A lake has one level, and the two grounds have it metres apart: Möckeln lies at 136.35 m and
+**Lakes.** A lake has one level, and the two grounds have it metres apart: Möckeln lies at 136.38 m and
 Copernicus has it at 134.0. So a lake that would lie on both kept the old ground whole, with its shores
 150 m out, until the last town by it was switched. Since Älmhult went over, every town is on the new ground
 and no lake is held.
@@ -99,7 +99,10 @@ node src/build-links.ts
   street below, up to 6.5 m under the rails. `bedProfile` in `rail.ts` fills such pits up to 60 m long.
 - **The railway's bed is.** In the Olofström branch's level crossings the road stands 0.17 to 0.27 m over
   the bed beside it: the rail is laid 0.21 m over the bed (`RAIL_ABOVE_BED`).
-- Lakes are flat, at their level that day.
+- Lakes are flat, but **each square of 10 km has its own level for them**: Möckeln is 136.35 and 136.38 m west of
+  x 3061 and 136.93 m east of it, a straight step of 0.55 m down its middle (no other lake differs by more than
+  0.1 m). `lake-squares.ts` brings the water of such a lake to the level most of it has, out to the measured
+  shore, in every area's ground; the land stays as measured.
 - **Copernicus is off by metres, most where there is forest.** Lantmäteriet's ground minus the game's, under
   the tiles:
 
