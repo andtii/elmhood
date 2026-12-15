@@ -74,8 +74,10 @@ export default defineConfig({
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
     server: { port: ports.client, proxy, fs: { allow: [root] } },
     preview: { port: ports.client, proxy },
-    // three pages: the game, the builders' photo page (foto/, src/foto/) and the admin page (admin/, src/admin/)
-    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
+    // an address that is no page or file is 404, as on elmhood.com (deploy/cloudflare/wrangler.jsonc)
+    appType: 'mpa',
+    // four pages: the game, /om (om.html, src/om/), the builders' photo page (foto/, src/foto/) and the admin page (admin/, src/admin/)
+    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), om: fileURLToPath(new URL('./om.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
     // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });

@@ -60,3 +60,41 @@ describe('the icons', () => {
         assert.deepEqual([ico.readUInt16LE(2), ico.readUInt16LE(4), ico[6], ico.readUInt32LE(14), ico.subarray(ico.readUInt32LE(18)).toString()], [1, 1, 32, 3, 'png']);
     });
 });
+
+describe('what search engines get', () => {
+    const read = (f: string) => readFileSync(resolve(import.meta.dirname, '../..', f), 'utf8');
+    it('robots.txt lets them into the game and keeps them out of the rest, and names the sitemap', () => {
+        const robots = read('apps/client/public/robots.txt');
+        for (const l of ['User-agent: *', 'Allow: /', 'Disallow: /admin/', 'Disallow: /foto/', 'Disallow: /api/', 'Sitemap: https://elmhood.com/sitemap.xml']) assert.ok(robots.split('\n').includes(l), l);
+    });
+    it('the sitemap holds the pages there are, /om among them', () => {
+        const locs = [...read('apps/client/public/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+        assert.deepEqual(locs, ['https://elmhood.com/', 'https://elmhood.com/om', 'https://elmhood.com/integritet']);
+        assert.ok(existsSync(join(CLIENT, 'om.html')));
+        assert.match(read('apps/client/vite.config.ts'), /om: fileURLToPath\(new URL\('\.\/om\.html'/);
+    });
+    it('/om is its own page with no script, linking to the game and the privacy page', () => {
+        const om = read('apps/client/om.html');
+        assert.doesNotMatch(om, /<script/);
+        assert.match(om, /<link rel="canonical" href="https:\/\/elmhood\.com\/om" \/>/);
+        assert.match(om, /href="\/integritet"/);
+        assert.match(om, /OpenStreetMap/);
+        for (const [, src] of om.matchAll(/<img src="([^"]+)"/g)) assert.ok(existsSync(join(PUBLIC, src!)), src);
+        for (const img of om.match(/<img [^>]+>/g)!) assert.match(img, /alt="[^"]{10,}"/);
+        assert.equal(/og:image" content="([^"]+)"/.exec(om)![1], /og:image" content="([^"]+)"/.exec(html)![1]);
+    });
+    it('the game says what it is in JSON-LD, and in words without JavaScript', () => {
+        const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]!) as { '@graph': Record<string, unknown>[] };
+        const game = ld['@graph'].find((n) => n['@type'] === 'VideoGame')!, site = ld['@graph'].find((n) => n['@type'] === 'WebSite')!;
+        assert.equal(site.url, 'https://elmhood.com/');
+        assert.deepEqual([game.isAccessibleForFree, game.playMode, game.inLanguage, (game.offers as { price: string }).price], [true, 'MultiPlayer', 'sv', '0']);
+        assert.equal(game.image, one('og:image'));
+        assert.match(/<noscript>([\s\S]*?)<\/noscript>/.exec(html)![1]!, /Älmhult[\s\S]*href="\/om"/);
+    });
+    it('an address that is nothing is 404, on elmhood.com and in dev; the pages for staff stay unlisted', () => {
+        assert.match(read('deploy/cloudflare/wrangler.jsonc'), /"not_found_handling": "404-page"/);
+        assert.match(read('apps/client/public/404.html'), /<meta name="robots" content="noindex" \/>/);
+        assert.match(read('apps/client/vite.config.ts'), /appType: 'mpa'/);
+        for (const f of ['apps/client/admin/index.html', 'apps/client/foto/index.html', 'apps/client/card/index.html']) assert.match(read(f), /<meta name="robots" content="noindex" \/>/, f);
+    });
+});
