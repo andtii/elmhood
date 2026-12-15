@@ -71,6 +71,8 @@ import { Minigolf } from './minigolf/Minigolf.tsx';
 import { MinigolfHud } from './minigolf/MinigolfHud.tsx';
 import { Court } from './court/Court.tsx';
 import { CourtHud } from './court/CourtHud.tsx';
+import { Pingis } from './pingis/Pingis.tsx';
+import { PingisHud } from './pingis/PingisHud.tsx';
 import { Hall } from './badminton/Hall.tsx';
 import { BadHud } from './badminton/BadHud.tsx';
 import { Pool } from './pool/Pool.tsx';
@@ -104,6 +106,7 @@ import './minigolf/lobby.tsx';
 import './court/lobby.tsx';
 import './court/hockeyLobby.tsx';
 import './badminton/lobby.tsx';
+import './pingis/lobby.tsx';
 import './pool/lobby.tsx';
 import './shuffle/lobby.tsx';
 import { installProbe, ProbeDraw } from './probe.ts';
@@ -241,6 +244,7 @@ const Hud = component(() => () => (
         <NewVersion />
         <MinigolfHud />
         <CourtHud />
+        <PingisHud />
         <BadHud />
         <PoolHud />
         <ShuffleHud />
@@ -305,6 +309,7 @@ export const Game = component((ctx) => {
                         <GlideSite />
                         <Minigolf />
                         <Court />
+                        <Pingis />
                         <Hall />
                         <Pool />
                         <Shuffle />

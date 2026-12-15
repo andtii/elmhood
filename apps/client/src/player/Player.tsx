@@ -88,6 +88,8 @@ import { arcadePress, arcadeUi } from '../arcade/store.ts';
 import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
 import { courtCam } from '../court/Court.tsx';
+import { pingisCam } from '../pingis/Pingis.tsx';
+import { pingis } from '../pingis/session.ts';
 import { elljus, trackTick } from '../elljus/state.ts';
 import { skateTick, skating } from '../skating/state.ts';
 import { SKATE, SKATE_FAST, skateGlide } from '../skating/rink.ts';
@@ -534,7 +536,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on || bad.on || pool.session || shuf.session;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on || pingis.on || bad.on || pool.session || shuf.session;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
@@ -667,6 +669,7 @@ export const Player = component((ctx) => {
         if (pilot.liftCam(cam)) avatar.group.visible = false;
         if (pinCamera(cam)) avatar.group.visible = false;
         if (courtCam(cam)) avatar.group.visible = false;
+        if (pingisCam(cam)) avatar.group.visible = false;
     });
 
     ctx.onUnmounted(() => {
