@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { XZ } from './osm.ts';
+import type { OsmData, XZ } from './osm.ts';
 import { signedArea } from './osm.ts';
-import { asArea, idOf, kindOf, missing, polygonsOf, Rings, segDist, shared, tidy } from './lm-houses.ts';
+import { asArea, cutDrives, HALL, idOf, kindOf, missing, onStreet, polygonsOf, Rings, segDist, shared, tidy } from './lm-houses.ts';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const rect = (x: number, z: number, w: number, d: number): XZ[] => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
@@ -105,4 +105,56 @@ test('the committed houses: an id, a kind and an outline, nothing else of anybod
         assert.ok(tiles.some(([i, j]) => { const t = join(ROOT, 'town/tiles', `${sign(i!)}_${sign(j!)}`, 'tile.gen.json'); return existsSync(t) && readFileSync(t, 'utf8').includes(`"${all.houses[0]!.id as string}"`); }), `${key}: build.ts hasn't run since`);
     }
     assert.ok(files > 0);
+});
+
+test('a hall of theirs stands where OSM still draws a drive through it; a house there does not', () => {
+    const hall = rect(0, 0, 40, 30), house = rect(0, 0, 10, 10);
+    const through: XZ[] = [[-10, 15], [50, 15]], garage: XZ[] = [[-10, 5], [5, 5]];
+    assert.equal(onStreet(hall, [], [through]), false);
+    assert.equal(onStreet(house, [], [[[-10, 5], [20, 5]]]), true);
+    assert.equal(onStreet(house, [], [garage]), false);
+    // a public road is never a reason to keep it
+    assert.equal(onStreet(hall, [{ pts: through, r: 3 }], []), true);
+});
+
+/** A town of one way through one hall, for cutDrives. */
+function town(kind: string, pts: XZ[], closed = false): OsmData {
+    const nodePos = new Map<number, XZ>(pts.map((p, i) => [i + 1, p]));
+    return { ways: [{ id: 'w7', tags: { highway: kind }, nodes: pts.map((_, i) => i + 1), pts, closed }], areas: [], points: [], nodePos };
+}
+const hallHouse = (ring: XZ[]) => ({ id: 'lm1', kind: 'industrial', ring });
+
+test('a drive through a hall ends at its walls: two drives, each ending on a wall', () => {
+    const osm = town('service', [[-10, 15], [20, 15], [50, 15]]);
+    assert.deepEqual(cutDrives(osm, [hallHouse(rect(0, 0, 40, 30))]), ['w7']);
+    assert.deepEqual(osm.ways.map((w) => [w.id, w.pts]), [['w7', [[-10, 15], [0, 15]]], ['w7-1', [[40, 15], [50, 15]]]]);
+    // the points on the walls are new nodes, below OSM's ids, with their places
+    assert.deepEqual(osm.ways.map((w) => w.nodes), [[1, -1], [-2, 3]]);
+    assert.deepEqual([osm.nodePos.get(-1), osm.nodePos.get(-2)], [[0, 15], [40, 15]]);
+});
+
+test('a drive that ends inside a hall ends at its wall; one that passes by is left alone', () => {
+    const osm = town('track', [[-10, 15], [10, 15]]);
+    cutDrives(osm, [hallHouse(rect(0, 0, 40, 30))]);
+    assert.deepEqual(osm.ways.map((w) => w.pts), [[[-10, 15], [0, 15]]]);
+    const by = town('service', [[-10, -5], [50, -5]]);
+    assert.deepEqual(cutDrives(by, [hallHouse(rect(0, 0, 40, 30))]), []);
+    assert.equal(by.ways[0]!.pts.length, 2);
+});
+
+test('only drives and only halls: a public road, a footway and a house under 1000 m² keep what OSM has', () => {
+    for (const kind of ['residential', 'unclassified', 'tertiary', 'footway']) {
+        const osm = town(kind, [[-10, 15], [50, 15]]);
+        assert.deepEqual(cutDrives(osm, [hallHouse(rect(0, 0, 40, 30))]), [], kind);
+    }
+    const small = town('service', [[-10, 5], [50, 5]]);
+    assert.ok(HALL > 30 * 30);
+    assert.deepEqual(cutDrives(small, [hallHouse(rect(0, 0, 30, 30))]), []);
+});
+
+test('whether to keep one is asked only of those OSM lacks, so the ones left out are named rightly', () => {
+    const asked: number[] = [];
+    missing([{ ring: rect(1, 1, 10, 8), type: 'Bostad', use: '' }, { ring: rect(60, 0, 12, 9), type: 'Bostad', use: '' }],
+        [rect(0, 0, 10.7, 8)], (r) => { asked.push(Math.round(r[0]![0])); return true; });
+    assert.deepEqual(asked, [60]);
 });

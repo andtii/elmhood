@@ -11,6 +11,7 @@ import { loadGrid, frame } from './proj.ts';
 import { areaArg, areaTileIds, loadRegion, resolveArea } from './area.ts';
 import { loadOsm, pointInRing, type XZ } from './osm.ts';
 import { buildRoadGraph } from './roads.ts';
+import { cutDrives, type House } from './lm-houses.ts';
 import { clipPolygon, clipPolyline } from './clip.ts';
 import { writeLines } from './lines.ts';
 import { TILES, TOWN } from './paths.ts';
@@ -29,6 +30,9 @@ const area = resolveArea(areaArg(process.argv.slice(2)).name, loadGrid(), region
 const f = frame(area.grid);
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
 const stamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
+// OSM's drives that run into Lantmäteriet's halls end at the walls, as in build.ts
+const lacking = join(area.roadsFile, '../houses.gen.json');
+if (area.key && existsSync(lacking)) cutDrives(osm, JSON.parse(readFileSync(lacking, 'utf8')).houses as House[]);
 const roads = buildRoadGraph(osm);
 const ids = areaTileIds(area, region, readdirSync(TILES));
 const footprints: XZ[][] = [], standing: XZ[] = [], rails: [XZ, XZ][] = [], stands: XZ[] = [], roofs: XZ[] = [], props: XZ[] = [], solid: XZ[][] = [];
