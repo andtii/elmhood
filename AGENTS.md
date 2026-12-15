@@ -1026,6 +1026,8 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 | Its store: D1, columns added to tables already there (`ADDED`, `makeSchema`); tested on SQLite | `deploy/cloudflare/src/players.ts`, `tools/scripts/players.test.ts` |
 | Orders from the Worker to the game server (who is online, put out, let in), signed with `JOIN_KEY` | `packages/protocol/src/jointoken.ts` (`signOrder`); `server/src/token.velt` (`checkOrder`), `server.velt` (`order`), `world.velt` (`drop`, `free`); `server/tests/orders.test.velt` |
 | How the game server is doing (`/api/admin/server`): its minutes and what it can read of its container; a day of them, its starts, letting an empty server sleep; the rule for good or strained (all tested) | `server/src/stats.velt`, `machine.velt`, `wire.velt`, `feeds.velt`; `packages/protocol/src/serverKeep.ts`, `serverStats.ts` |
+| Load tests ("Belastningstest", admins only): the test players, their groups and the leader, with all I/O passed in (pure, tested); the Durable Objects they run in on elmhood.com; the page | `packages/load/src/`; `deploy/cloudflare/src/loadTest.ts`; `apps/client/src/admin/Load.tsx` |
+| The same against this checkout's server: `JOIN_KEY=dev pnpm run server`, then `JOIN_KEY=dev pnpm load --players 10 --minutes 1 --where torget` | `tools/scripts/load.ts`; the town it walks in: `loadtown.ts` |
 | The page, elmhood.com/admin/ | `apps/client/admin/index.html`, `apps/client/src/admin/` |
 | Its tab "Servern"; a small curve over time with a limit, a readout and gaps, for any page (pure part tested) | `Server.tsx`, `serverText.ts` there; `apps/client/src/chart/` (`Curve.tsx`, `curve.ts`) |
 | The first admin, and the owner | `deploy/cloudflare/set-admin.sh <email> [--owner \| --remove]` |
@@ -1036,6 +1038,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 - Putting someone out is a ban of ten minutes: the game server drops them and the Worker gives no token. Moderators ban for at most 7 days. The reason is shown to the player.
 - A new source the server fetches from tells how it went with `feedSaid(name, ok, now)` (never the error's text: it may hold a key). A new number goes last in `rowOf` and `sampleOf`.
 - A join token lives 5 minutes, so the game server itself holds a banned pid out for as long. **Never route `/orders` from outside** (`gamepaths.test.ts`).
+- **A load test never runs against elmhood.com but from the page** (it costs the server what as many players would), and always stops by itself. Its limits and guesses: `docs/design/load-test.md`.
 - Staff never see email addresses or chats. What they do is in `staff_log` for a year.
 - The page is a Vite entry of its own, without the game's modules (as `/foto/`).
 - Dev: with `JOIN_KEY` set, make an account and a passkey in the game, then set your player's `"role": "admin"` in `apps/client/node_modules/.elmhood-players.json`.

@@ -7,7 +7,7 @@ import { Curve } from '../chart/Curve.tsx';
 import { highest, type Point } from '../chart/curve.ts';
 import { poll } from '../net/poll.ts';
 import { get, type Got } from './api.ts';
-import { ago, cores, decimals, joinRows, mb, ms, percent, rate, startsToday } from './serverText.ts';
+import { ago, cores, decimals, joinRows, mb, ms, percent, rate, startsToday, testSpans } from './serverText.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR, EVERY = 10_000;
 /** A day's curves have a point for every so long: the highest minute there. */
@@ -51,7 +51,7 @@ export const Server = component<{ lost: (r: Got<unknown>) => void }>((ctx) => {
                 <p class="ad-num">{now}</p>
                 <p class="ad-sub">{sub}</p>
                 <Curve label={`${title}, ${ui.span === HOUR ? 'senaste timmen' : 'senaste dygnet'}. Nu ${now}.`} points={points} from={ui.now - ui.span} to={ui.now} gap={long ? 2.5 * SLOT : 150_000}
-                    show={show} time={(at) => (long ? day : clock).format(at)} limit={scale.limit} top={scale.top} unit={scale.unit} />
+                    show={show} time={(at) => (long ? day : clock).format(at)} marks={testSpans(rows)} limit={scale.limit} top={scale.top} unit={scale.unit} />
             </section>
         );
     };
@@ -81,6 +81,7 @@ export const Server = component<{ lost: (r: Got<unknown>) => void }>((ctx) => {
                 {([[HOUR, 'Senaste timmen'], [DAY, 'Senaste dygnet']] as const).map(([ms_, label]) => <button key={label} class={ui.span === ms_ ? 'on' : ''} aria-pressed={ui.span === ms_} onClick={() => { ui.span = ms_; }}>{label}</button>)}
             </div>
             {ui.span === DAY && <p class="ad-sub">Kurvorna visar den högsta minuten av var femte.</p>}
+            {testSpans(rows).some(([, to]) => to > ui.now - ui.span) && <p class="ad-sub">Det gula i kurvorna är belastningstest.</p>}
             <div class="ad-cards">
                 {card('Minne', known(s.mem, mb), t.memLimit > 0 ? `av ${mb(t.memLimit)}` : 'gränsen är okänd', (x) => x.mem, mb, t.memLimit > 0 ? { top: t.memLimit, limit: { at: t.memLimit * MEM_MOST, label: `gräns ${mb(t.memLimit * MEM_MOST)}` } } : { unit: 1024 * 1024 })}
                 {card('Processor', known(share(s), percent), t.cpuLimit > 0 ? `av serverns ${cores(t.cpuLimit)}` : 'av en hel kärna, gränsen är okänd', share, percent)}

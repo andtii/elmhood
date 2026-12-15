@@ -1,0 +1,138 @@
+// "Belastningstest" on the admin page: an admin sets up a test with players of its own, starts it,
+// watches what it does to the server and stops it. Everything comes from /api/admin/load
+// (packages/load/src/api.ts). Design: docs/design/load-test.md.
+import { component } from 'sigx';
+import { MOST, OWN_MOST, PLACES, STRAIN, estimate, readSetup, whereText, type LoadView, type Place, type Row, type Run, type Setup } from '@elmhood/load';
+import { LATE_MS, type AdminPlayer } from '@elmhood/protocol';
+import { Curve } from '../chart/Curve.tsx';
+import type { Point } from '../chart/curve.ts';
+import { poll } from '../net/poll.ts';
+import { get, type Got } from './api.ts';
+import { arriveOf, clockOf, costText, PACES } from './loadText.ts';
+import { decimals, mb, ms, percent, rate } from './serverText.ts';
+
+const EVERY = 5000;
+
+export type LoadProps = {
+    online: AdminPlayer[];
+    busy: boolean;
+    /** does it, and says so or what is wrong; asks for the passkey first when it must */
+    send: (path: string, body: object, said: string) => Promise<void>;
+    lost: (r: Got<unknown>) => void;
+};
+
+export const Load = component<LoadProps>((ctx) => {
+    const ui = ctx.signal({ view: null as LoadView | null, error: '', now: Date.now() });
+    // the first test suggested is a small one
+    const f = ctx.signal({ name: 'Första testet', players: 15, minutes: 5, pace: 10, at: 'spread' as Place, pid: '', guard: true });
+    const load = async () => {
+        const r = await get<LoadView>('/load');
+        if (!r.data) { if (r.code === 'sign-in' || r.status === 403) ctx.props.lost(r); else ui.error = r.error ?? ''; return; }
+        ui.error = ''; ui.now = Date.now(); ui.view = r.data;
+    };
+    const poller = poll(load, EVERY);
+    ctx.onUnmounted(() => poller.stop());
+    const send = async (path: string, body: object, said: string) => { await ctx.props.send(path, body, said); await load(); };
+
+    const setup = (keeping = false) => readSetup({ name: f.name, players: f.players, minutes: f.minutes, arrive: arriveOf(f.players, f.pace), at: f.at, pid: f.pid, guard: f.guard }, keeping);
+    const use = (s: Setup) => {
+        Object.assign(f, { name: s.name, players: s.players, minutes: s.minutes, pace: PACES.find(([p]) => arriveOf(s.players, p) === s.arrive)?.[0] ?? 0, at: s.at, pid: '', guard: s.guard });
+    };
+    const value = (e: Event) => (e.target as HTMLInputElement).value;
+
+    const form = (saved: Setup[]) => {
+        const s = setup(), why = typeof s === 'string' ? s : '', cost = typeof s === 'string' ? null : estimate(s);
+        return <>
+            {saved.length > 0 && <section class="ad-card">
+                <h3>Sparade test</h3>
+                <ul class="ad-saved">{saved.map((o) => (
+                    <li key={o.name}><span><b>{o.name}</b> {o.players} spelare i {o.minutes} min, {whereText(o.at)}</span>
+                        <span class="ad-row"><button class="ad-btn" onClick={() => use(o)}>Välj</button><button class="ad-btn" disabled={ctx.props.busy} aria-label={`Ta bort ${o.name}`} onClick={() => void send('/load/forget', { name: o.name }, `${o.name} är borttaget.`)}>Ta bort</button></span></li>
+                ))}</ul>
+            </section>}
+            <form class="ad-card ad-form ad-load" onSubmit={(e: Event) => { e.preventDefault(); if (typeof s !== 'string') void send('/load/start', { setup: s }, 'Testet är startat.'); }}>
+                <label>Vad ska testet heta?<input name="name" maxLength={40} value={f.name} onInput={(e: Event) => { f.name = value(e); }} /></label>
+                <label>Antal testspelare<input name="players" type="number" inputMode="numeric" min={1} max={MOST.players} value={String(f.players)} onInput={(e: Event) => { f.players = Number(value(e)); }} /></label>
+                <label>Hur många minuter?<input name="minutes" type="number" inputMode="numeric" min={1} max={MOST.minutes} value={String(f.minutes)} onInput={(e: Event) => { f.minutes = Number(value(e)); }} /></label>
+                <label>Hur fort ska de komma?
+                    <select name="pace" value={String(f.pace)} onChange={(e: Event) => { f.pace = Number(value(e)); }}>{PACES.map(([p, label]) => <option value={String(p)} selected={p === f.pace}>{label}</option>)}</select>
+                </label>
+                <label>Var ska de vara?
+                    <select name="at" value={f.at} onChange={(e: Event) => { f.at = value(e) as Place; }}>
+                        <option value="spread" selected={f.at === 'spread'}>Spridda i Älmhult</option>
+                        {(['torget', 'station'] as const).map((p) => <option value={p} selected={p === f.at}>{`Vid ${PLACES[p].name}`}</option>)}
+                        <option value="player" selected={f.at === 'player'}>Vid en spelare som är inne</option>
+                    </select>
+                </label>
+                {f.at === 'player' && (ctx.props.online.length
+                    ? <label>Vilken spelare? De samlas där spelaren är när testet startar.
+                        <select name="pid" value={f.pid} onChange={(e: Event) => { f.pid = value(e); }}><option value="" selected={!f.pid}>Välj</option>{ctx.props.online.map((p) => <option value={p.pid} selected={p.pid === f.pid}>{p.name}</option>)}</select>
+                    </label>
+                    : <p>Ingen är inne just nu.</p>)}
+                <label class="ad-tick"><input type="checkbox" name="guard" checked={f.guard} onChange={(e: Event) => { f.guard = (e.target as HTMLInputElement).checked; }} />Stanna av sig själv om servern blir för ansträngd</label>
+                {cost ? <p class="ad-cost">{costText(cost)}</p> : <p class="ad-why" role="status">{why}</p>}
+                <div class="ad-row">
+                    <button class="ad-btn yellow" type="submit" disabled={ctx.props.busy || !!why}>{ctx.props.busy ? 'Ett ögonblick …' : 'Starta testet'}</button>
+                    <button class="ad-btn" type="button" disabled={ctx.props.busy || typeof setup(true) === 'string'} onClick={() => { const k = setup(true); if (typeof k !== 'string') void send('/load/keep', { setup: k }, `${k.name} är sparat.`); }}>Spara till en annan gång</button>
+                </div>
+                <details><summary>Vad händer?</summary><p>Testspelarna ansluter som vanliga spelare och går, springer och cyklar i stan. Alla som är inne ser dem. De heter ”Test” och ett nummer, pratar inte och räknas inte som spelare. Testet stannar när tiden är ute, när du stoppar det och innan servern startas om. Det stannar också av sig själv om i {STRAIN.seconds} sekunder var femte uppdatering är sen, det spelarna får veta kommer mer än {STRAIN.snapshots} ms sent eller minnet är fullt till {percent(STRAIN.memory)}.</p></details>
+            </form>
+        </>;
+    };
+
+    const result = (r: Run, going: boolean) => {
+        const at = (x: Row) => r.started + x.at * 1000, now = r.rows.at(-1), full = going ? Math.max(60, now?.at ?? 0) : Math.max(1, now?.at ?? 1);
+        const known = (v: number | undefined, show: (v: number) => string) => (v === undefined || v < 0 ? 'okänt' : show(v));
+        const card = (title: string, pick: (x: Row) => number, show: (v: number) => string, sub: string, limit?: { at: number; label: string }, top?: number) => {
+            const points: Point[] = r.rows.map((x) => [at(x), pick(x) < 0 ? null : pick(x)]), most = Math.max(-1, ...r.rows.map(pick));
+            const big = going ? known(now && pick(now), show) : known(most, show);
+            return (
+                <section class="ad-card" key={title}>
+                    <h3>{title}</h3><p class="ad-num">{going ? big : `som mest ${big}`}</p><p class="ad-sub">{sub}</p>
+                    <Curve label={`${title} under testet, ${going ? 'nu' : 'som mest'} ${big}.`} points={points} from={r.started} to={r.started + full * 1000} gap={4 * EVERY} show={show} time={(t) => clockOf((t - r.started) / 1000)} limit={limit} top={top} />
+                </section>
+            );
+        };
+        const left = r.setup.minutes * 60 - (ui.now - r.started) / 1000, lost = r.rows.reduce((a, x) => a + x.lost, 0);
+        const curves = () => (
+            <div class="ad-cards">
+                {card('Testspelare inne', (x) => x.here, String, `riktiga spelare samtidigt: ${known(now?.real, String)}`, undefined, Math.max(r.setup.players, 4))}
+                {card('Så sent får spelarna veta', (x) => x.late, ms, 'för en av tjugo uppdateringar, mätt av testet', { at: STRAIN.snapshots, label: `gräns ${STRAIN.snapshots} ms` })}
+                {card('Längsta paus mellan två uppdateringar', (x) => x.gap, ms, 'servern, senaste minuten', { at: LATE_MS, label: `gräns ${LATE_MS} ms` })}
+                {card('Arbete per uppdatering', (x) => x.work, ms, `som längst ${known(Math.max(...r.rows.map((x) => x.workMax)), ms)}`)}
+                {card('Till varje testspelare', (x) => x.down, rate, `${rate(now?.up ?? 0)} från var och en`)}
+                {r.rows.some((x) => x.cpu >= 0) && card('Processor', (x) => (x.cpu < 0 ? -1 : r.cpuLimit > 0 ? x.cpu / r.cpuLimit : x.cpu), percent, r.cpuLimit > 0 ? 'av det servern har' : 'av en hel kärna')}
+                {r.rows.some((x) => x.throttled >= 0) && card('Bromsad processor', (x) => x.throttled, percent, 'av tiden')}
+                {r.rows.some((x) => x.mem >= 0) && card('Minne', (x) => x.mem, mb, r.memLimit > 0 ? `av ${mb(r.memLimit)}` : 'gränsen är okänd', undefined, r.memLimit > 0 ? r.memLimit : undefined)}
+                {card('Testets egen försening', (x) => x.own, ms, 'är den liten mäter testet servern, inte sig självt', { at: OWN_MOST, label: `gräns ${OWN_MOST} ms` })}
+            </div>
+        );
+        return <>
+            <section class={`ad-card ad-state ${going ? 'yellow' : r.why === 'time' || r.why === 'asked' ? 'green' : 'red'}`} role="status">
+                <h2><i aria-hidden="true" />{going ? (r.why ? 'Testet stannar' : `${r.setup.name} är i gång`) : `${r.setup.name} är klart`}</h2>
+                <p>{r.setup.players} testspelare i {r.setup.minutes} min, {whereText(r.setup.at)}.</p>
+                {going && !r.why && <p>{now ? `${now.here} av ${r.setup.players} är inne.` : 'De är på väg in.'} {clockOf(Math.max(0, left))} kvar.</p>}
+                {r.text && <p>{r.text}</p>}
+                {r.first && <p>Servern blev ansträngd efter {clockOf(r.first.at)}, med {r.first.here} testspelare inne: {r.first.text}.</p>}
+                {!going && !r.first && r.rows.length > 0 && <p>Servern blev aldrig ansträngd.</p>}
+                {r.slow && <p>Testet hann inte med: dess egna spelare var mer än {OWN_MOST} ms sena. Lita inte på siffrorna.</p>}
+                {lost > 0 && <p>{lost} testspelare tappade anslutningen.</p>}
+                {!going && r.left > 0 && <p>{r.left} testspelare var kvar på servern. De försvinner när deras anslutningar har tagit slut.</p>}
+                {going && !r.why && <div class="ad-row"><button class="ad-btn red" disabled={ctx.props.busy} onClick={() => void send('/load/stop', {}, 'Testet är stoppat och alla testspelare har gått.')}>Stoppa testet</button></div>}
+            </section>
+            {r.rows.length > 0 && (going ? curves() : <details class="ad-card ad-curves"><summary>Kurvorna</summary>{curves()}</details>)}
+            {!going && <p class="ad-sub">Version {r.commit || 'okänd'}. Servern skickade {decimals(r.sent / 1e9)} GB till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
+        </>;
+    };
+
+    return () => {
+        const v = ui.view;
+        if (!v) return <p class="ad-none">{ui.error || 'Ett ögonblick …'}</p>;
+        return (
+            <div class="ad-server">
+                {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+                {v.going ? result(v.run!, true) : <>{v.run && <>{result(v.run, false)}<h2 class="ad-h2">Nytt test</h2></>}{form(v.setups)}</>}
+            </div>
+        );
+    };
+});

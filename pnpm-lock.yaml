@@ -20,6 +20,9 @@ importers:
       '@elmhood/gamekit':
         specifier: workspace:*
         version: link:../../packages/gamekit
+      '@elmhood/load':
+        specifier: workspace:*
+        version: link:../../packages/load
       '@elmhood/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

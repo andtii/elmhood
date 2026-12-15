@@ -14,7 +14,8 @@
     "dependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
         "@elmhood/gamekit": "workspace:*",
-        "@elmhood/protocol": "workspace:*",
+        "@elmhood/load": "workspace:*",
+    "@elmhood/protocol": "workspace:*",
         "@elmhood/sports": "workspace:*",
         "@elmhood/town-kit": "workspace:*",
         "@elmhood/traffic": "workspace:*",

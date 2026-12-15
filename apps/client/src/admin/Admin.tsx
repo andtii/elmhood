@@ -4,14 +4,15 @@
 import { component } from 'sigx';
 import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, type AdminView, type LogEntry, type Note, type Role } from '@elmhood/protocol';
 import { act, get, passkeySignIn } from './api.ts';
+import { Load } from './Load.tsx';
 import { Server } from './Server.tsx';
 import { Setup } from './Setup.tsx';
 
-type Tab = 'online' | 'server' | 'search' | 'banned' | 'notes' | 'staff' | 'log';
-const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['server', 'Servern'], ['staff', 'Personal'], ['log', 'Logg']];
+type Tab = 'online' | 'server' | 'load' | 'search' | 'banned' | 'notes' | 'staff' | 'log';
+const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['server', 'Servern'], ['load', 'Belastningstest'], ['staff', 'Personal'], ['log', 'Logg']];
 /** how long to ban for; null: for good */
 const SPANS: [minutes: number | null, label: string][] = [[THROW_OUT, 'Släng ut (10 minuter)'], [60, '1 timme'], [24 * 60, '1 dygn'], [3 * 24 * 60, '3 dygn'], [MODERATOR_BAN, '7 dygn'], [30 * 24 * 60, '30 dygn'], [null, 'För gott']];
-const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'ändrade rollen för' };
+const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'ändrade rollen för', load: 'startade belastningstestet', 'load-stop': 'stoppade belastningstestet' };
 const ROLES = { '': '', moderator: 'moderator', admin: 'admin' } as const;
 const EVERY = 10_000;
 
@@ -182,6 +183,7 @@ export const Admin = component((ctx) => {
             case 'notes': return notes(v.notes);
             // (signed out meanwhile: `load` says so)
             case 'server': return <Server lost={() => void load()} />;
+            case 'load': return <Load online={v.online ?? []} busy={ui.busy} send={(path, body, said) => work(() => send(path, body, said))} lost={() => void load()} />;
             case 'staff': return players(v.staff ?? [], 'Ingen.');
             case 'log': return v.log?.length ? (
                 <ul class="ad-list">{v.log.map((l) => (
@@ -215,7 +217,7 @@ export const Admin = component((ctx) => {
             <main class="ad-page">
                 <header class="ad-head"><h1>Ordning i stan</h1><span>{v.me.name}, {ROLES[v.me.role]}</span><a href="/">Till Älmhult</a>{v.me.role === 'admin' && <a class="ad-foto" href="/foto/">Fotojobb</a>}</header>
                 <nav class="ad-tabs" aria-label="Delar">
-                    {TABS.filter(([t]) => v.me.role === 'admin' || (t !== 'staff' && t !== 'log')).map(([t, label]) => (
+                    {TABS.filter(([t]) => v.me.role === 'admin' || (t !== 'staff' && t !== 'log' && t !== 'load')).map(([t, label]) => (
                         <button class={ui.tab === t ? 'on' : ''} aria-current={ui.tab === t ? 'page' : undefined} onClick={() => { shut(); ui.tab = t; ui.note = ''; ui.error = ''; }}>{label}{count[t] ? <i>{count[t]}</i> : null}</button>
                     ))}
                 </nav>
