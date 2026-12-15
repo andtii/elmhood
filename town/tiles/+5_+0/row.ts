@@ -9,7 +9,7 @@ export const FRONT = Math.hypot(NE[0] - SW[0], NE[1] - SW[1]);
 /** How deep the row is: Jem & Fix to Apoteket, and from Willys on. */
 export const DEPTH = 48.4, DEEP = 60.9;
 /** The pavement's height over the sea. */
-export const FLOOR = 145.72;
+export const FLOOR = 146.85;
 
 export const rowFrame = () => new LocalFrame(SW[0], SW[1], Math.atan2(NE[1] - SW[1], NE[0] - SW[0]), FLOOR);
 
