@@ -1,6 +1,6 @@
 {
   "generated": "tools/pipeline - do not edit",
-  "osm": "2026-12-13T21:20:59Z",
+  "osm": "2026-12-14T21:21:21Z",
   "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
   "addresses": [
     {"a":"Eneborgsvägen 12","street":"Eneborgsvägen","num":"12","x":12706.93,"z":-16629.29,"sx":12698.75,"sz":-16676.77,"yaw":-2.97,"b":"w429821708"},

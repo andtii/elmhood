@@ -102,8 +102,8 @@ describe('the railway through the kommun', () => {
     }, 120_000);
 
     it('on the main line the rails a tile draws are as high as the trains run', () => {
-        /** How far apart the two may be (m): more in the towns whose rail.gen.json is older than the line's heights, until they are built anew. */
-        const apart = (key: string) => (({ liatorp: 0.22, eneryda: 0.73 } as Record<string, number>)[key] ?? 0.05);
+        /** How far apart the two may be (m). */
+        const APART = 0.05;
         const worst: Record<string, number> = {}, at: Record<string, string> = {};
         for (const [id, { tx, ty, at: places }] of placesOf(line.edges.filter((e) => e.kind.startsWith('main')))) {
             if (!isTile(id)) continue;
@@ -113,7 +113,7 @@ describe('the railway through the kommun', () => {
                 if (d > (worst[key] ?? -1)) { worst[key] = d; at[key] = `${key || 'älmhult'}: ${d.toFixed(2)} m apart at ${p[0].toFixed(0)}, ${p[2].toFixed(0)}`; }
             }
         }
-        expect(Object.keys(worst).filter((k) => worst[k]! > apart(k)).map((k) => at[k])).toEqual([]);
+        expect(Object.keys(worst).filter((k) => worst[k]! > APART).map((k) => at[k])).toEqual([]);
         expect(Object.keys(worst).sort()).toEqual(['', 'dio', 'eneryda', 'liatorp']);
     });
 });
