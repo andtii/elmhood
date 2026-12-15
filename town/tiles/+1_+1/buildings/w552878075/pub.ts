@@ -94,8 +94,9 @@ export function pubCollider(g: GenBuilding) {
     for (const [u0, u1] of [[R.u0 - 0.15, R.u0], [R.u1, R.u1 + 0.15]] as const) box(u0, u1, R.v0, VF, FLOOR, CEIL);
     box(R.u0, R.u1, R.v0 - 0.15, R.v0, FLOOR, CEIL);
     box(R.u0, R.u1, R.v0, R.v1, CEIL, CEIL + 0.1);
-    // the rail round the stairwell
-    for (const [u0, u1, v0, v1] of RAILS) box(u0, u1, v0, v1, FLOOR, FLOOR + 1.0);
+    // the rail round the stairwell; the one across its far end is solid higher up than it looks: a running
+    // jump from the doors reaches over the whole stairwell, and would clear it and miss the cellar
+    RAILS.forEach(([u0, u1, v0, v1], i) => box(u0, u1, v0, v1, FLOOR, FLOOR + (i === 2 ? 1.6 : 1.0)));
     // the stairs: a slope through the steps' edges, the walls beside it, what is behind it
     m.quad(f.P(S.u0, S.v1, FLOOR), f.P(S.u1, S.v1, FLOOR), f.P(S.u1, S.v0, CELLAR_FLOOR), f.P(S.u0, S.v0, CELLAR_FLOOR), k, [0, 1, 0]);
     for (const u of [S.u0 - 0.1, S.u1]) box(u, u + 0.1, S.open, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL);
