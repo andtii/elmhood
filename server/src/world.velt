@@ -141,7 +141,11 @@ function chatsKey(list: ChatInfo[]): string {
 }
 
 /** One outgoing snapshot: who to send it to, what they can see, and who of those they hear of first. */
-export type Outgoing = { socket: WebSocket; entities: Entity[]; peers: Peer[] };
+/** A client's snapshot: the entities it sees, already as JSON (an array: the same text for everyone
+ *  in its tile), and who is new to it. */
+export type Outgoing = { socket: WebSocket; entities: string; peers: Peer[] };
+/** The players seen from one tile: their ids and their entities as one JSON array. */
+type Seen = { ids: i64[]; text: string };
 
 /** Who joins: from a checked join token, or (dev mode) from `hello` with an empty pid. */
 export type Who = { pid: string; name: string; guest: bool; look: string };
@@ -1538,46 +1542,81 @@ export class World {
     return out;
   }
 
-  /** One snapshot per positioned client, each with the entities in its interest area. */
+  /** One snapshot per positioned client, each with the entities in its interest area. Each player's
+   *  entity is encoded once a tick, and the list once per tile: everybody in a tile sees the same. */
   snapshots(): Outgoing[] {
     this.seats.tick(Date.now());
     this.snapNo = this.snapNo + 1;
     // a player in a match sees the town only round the court: a third of the snapshots is enough
     const playing = this.snapNo % 3 == 0 ? new Set<i64>() : this.boardGames.inMatches();
     const out: Outgoing[] = [];
+    const texts = new Map<i64, string>();
+    for (const [oid, o] of this.members) {
+      if (o.hasState) {
+        texts.set(oid, JSON.stringify(entityOf(oid, o)));
+      }
+    }
+    const seen: Seen[] = [];
+    const tiles = new Map<string, i64>();
     for (const [id, m] of this.members) {
       if (!m.hasState || playing.has(id)) {
         continue;
       }
-      const seen: Entity[] = [];
+      const key = `${m.tile.tx},${m.tile.ty}`;
+      let k: i64 = tiles.get(key) ?? -1;
+      if (k < 0) {
+        const ids: i64[] = [];
+        const parts: string[] = [];
+        for (const [oid, o] of this.members) {
+          if (o.hasState && tileDistance(m.tile, o.tile) <= INTEREST) {
+            ids.push(oid);
+            parts.push(texts.get(oid) ?? "");
+          }
+        }
+        seen.push({ ids, text: `[${parts.join(",")}]` });
+        k = (seen.length - 1) as i64;
+        tiles.set(key.clone(), k);
+      }
+      const near = seen[k];
       const peers: Peer[] = [];
+      // who it is: once, and again after a change
+      for (const oid of near.ids) {
+        this.introduce(m, oid, peers);
+      }
+      // (a chat can reach farther: its players hear who writes)
       const chat = this.chats.chatOf(id);
-      for (const [oid, o] of this.members) {
-        if (!o.hasState) {
-          continue;
-        }
-        if (tileDistance(m.tile, o.tile) <= INTEREST) {
-          const s = o.state;
-          seen.push({
-            id: oid as number, kind: s.kind.clone(),
-            x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
-            aboard: copied(o.aboard),
-            seat: s.seat != null ? s.seat.clone() : undefined,
-          });
-        } else if (chat < 0 || this.chats.chatOf(oid) != chat) {
-          // (a chat can reach farther: its players hear who writes)
-          continue;
-        }
-        // who it is: once, and again after a change
-        if ((m.known.get(oid) ?? 0) != o.rev) {
-          m.known.set(oid, o.rev);
-          peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
+      if (chat >= 0) {
+        for (const [oid, o] of this.members) {
+          if (o.hasState && tileDistance(m.tile, o.tile) > INTEREST && this.chats.chatOf(oid) == chat) {
+            this.introduce(m, oid, peers);
+          }
         }
       }
-      out.push({ socket: m.socket, entities: seen, peers });
+      out.push({ socket: m.socket, entities: near.text, peers });
     }
     return out;
   }
+
+  /** `oid`'s Peer for `m` when `m` hasn't heard who it is (or it changed since). */
+  private introduce(m: Member, oid: i64, peers: Peer[]) {
+    const o = this.members.get(oid);
+    if (o == null || (m.known.get(oid) ?? 0) == o.rev) {
+      return;
+    }
+    m.known.set(oid, o.rev);
+    peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
+  }
+}
+
+/** What others see of member `o` in a snapshot. */
+function entityOf(oid: i64, o: Member): Entity {
+  const s = o.state;
+  return {
+    id: oid as number, kind: s.kind.clone(),
+    x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
+    aboard: copied(o.aboard),
+    seat: s.seat != null ? s.seat.clone() : undefined,
+  };
 }
 
 /** Who has a seat: the player, or without accounts their connection. */
