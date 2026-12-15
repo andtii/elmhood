@@ -21,6 +21,7 @@ import { play } from '../games/state.ts';
 import { nameFor } from '../games/flow.ts';
 import { touch } from '../touch/input.ts';
 import { EndScreen, MOVE_KEYS, takesKey } from '../court/sides.ts';
+import { gamepad, moving } from '../court/moving.ts';
 import { pingisView, readPingis, type PingisFrame } from './frame.ts';
 
 /** A stick that moves sends at most this often (ms); a button at once; nothing new, once a second. */
@@ -152,7 +153,7 @@ export function readPad(now = performance.now()): Pad {
     let mx = hand.x, my = hand.y;
     let skruv = k('Space', 'KeyJ') || hand.mouse.l, skar = k('KeyE', 'KeyK') || hand.mouse.r;
     let serve = k('Enter', 'KeyF'), sprint = k('ShiftLeft', 'ShiftRight');
-    const gp = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null;
+    const gp = gamepad();
     if (gp) {
         const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
         if (Math.abs(ax) > 0.15) { mx = ax; hand.x = ax; }
@@ -322,8 +323,7 @@ export function pingisFrame(now: number): { frame: PingisFrame; board: Board; se
     const f = l.follow?.shown(l.ended ? -1 : pingisSeats.mine, now) ?? null;
     if (l.ended) {
         if (pingis.result) {
-            const moving = [...keys].some((c) => MOVE_KEYS.has(c)) || Math.abs(touch.moveX) + Math.abs(touch.moveY) > 0.2;
-            if (endScreen.goes(now, moving)) pingis.result = null;
+            if (endScreen.goes(now, moving(keys))) pingis.result = null;
         }
         if (!pingis.result) { live = null; pingis.on = false; listen(false); return null; }
         return { frame: f ?? l.last ?? opening(l), board: l.board, seat: pingisSeats.mine };

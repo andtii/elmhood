@@ -10,6 +10,7 @@ import { touch } from '../touch/input.ts';
 import { NO_PAD, newGame, step, type BadEvent, type Game, type Pad } from './sim.ts';
 import { blend, decodeFrame, decodePad, encodeFrame, encodePad, frameOf, type Frame } from './frame.ts';
 import { EndScreen, MOVE_KEYS, seatFor, takesKey } from '../court/sides.ts';
+import { gamepad, moving } from '../court/moving.ts';
 
 const EVERY = 50, ALIVE = 2000, BEHIND = 110, DT = 1 / 60;
 
@@ -83,7 +84,7 @@ export function readPad(): Pad {
     let mx = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
     let my = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0);
     let a = k('Space', 'KeyJ'), b = k('KeyE', 'KeyK');
-    const gp = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null;
+    const gp = gamepad();
     if (gp) {
         const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
         if (Math.hypot(ax, ay) > 0.2) { mx = ax; my = ay; }
@@ -198,8 +199,7 @@ export function badFrame(dt: number, now: number): BadView | null {
     }
     if (l.ended) {
         if (bad.result) {
-            const p = readPad();
-            if (endScreen.goes(performance.now(), p.mx !== 0 || p.my !== 0)) bad.result = null;
+            if (endScreen.goes(performance.now(), moving(keys))) bad.result = null;
         }
         if (!bad.result) { live = null; bad.on = false; listen(false); return null; }
         const f = l.g ? frameOf(l.g) : l.frames.at(-1)?.f;
