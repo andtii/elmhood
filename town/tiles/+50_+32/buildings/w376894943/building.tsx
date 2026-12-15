@@ -77,7 +77,8 @@ export function church(m: MeshBuilder, g: GenBuilding, low: number, ground: (x: 
     walls(m, f, T, low, TOWER_TOP, {
         w: (w) => {
             const a = w.len / 2, gy = gAt(T.u0 - 1, (T.v0 + T.v1) / 2), sill = Math.min(PL, gy + 0.17);
-            w.door(a, sill, 1.8, 2.9, { colour: DOOR, casing: TRIM, casingW: 0.18, double: true, crown: false });
+            // the way in: the church's place has this door, not the sacristy's nearer its point
+            w.door(a, sill, 1.8, 2.9, { colour: DOOR, casing: TRIM, casingW: 0.18, double: true, crown: false, main: true });
             steps(w, a - 1.4, a + 1.4, gy, sill, STONE, 0.6);
             wallFan(w, a, sill + 2.9, 1.05, 0, Math.PI, 0.03, TRIM, 14);
             wallFan(w, a, sill + 2.9, 0.88, 0, Math.PI, 0.05, GLASS, 14);
