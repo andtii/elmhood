@@ -171,6 +171,8 @@ export class Traffic {
   private nextId: number = 1;
   private rng: number = 12345;
   private laneCars: Map<number, Car[]> = new Map<number, Car[]>();
+  /** lanesFrom, looked up once per node: links.ts asks twice a tick for every link node, people or not */
+  private outOf: Map<number, number[]> = new Map<number, number[]>();
   private holder: Map<number, number> = new Map<number, number>(); // reserved junction connector -> a car holding it
   private loops: Loops = { of: [], len: [] };
   private loopUse: number[] = [];  // cars on each small loop, and coming into it
@@ -808,9 +810,12 @@ export class Traffic {
 
   /** The lanes that start at node `node` (out of a link node into this graph). */
   lanesFrom(node: number): number[] {
+    const known = this.outOf.get(node);
+    if (known !== undefined) return known;
     const out: number[] = [];
     const P = this.g.paths;
     for (let i = 0; i < P.length; i++) if (!P[i].conn && P[i].start == node) out.push(i);
+    this.outOf.set(node, out);
     return out;
   }
 
