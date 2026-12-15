@@ -53,6 +53,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     skatepark: [488, -772, 0],     // on the skatepark's slab (+1_+3), its ramps ahead (skateboard/; --query skate=off without it)
     twoguys: [290, -293, 0],       // inside Two Guys, on the street floor (+1_+1)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
+    eneryda: [12550, -16878, 0],   // Eneryda, the village in the north (light ground so far)
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
     liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)
     wood: [2195, -4965, 0],        // a wood between Älmhult and Diö, on the light ground (world/light/)

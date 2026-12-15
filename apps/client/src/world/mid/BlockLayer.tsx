@@ -30,6 +30,8 @@ export type BlockLayerSpec = {
     label: string;
     /** how its blocks are meshed (mesh.ts) */
     mesh: MidOptions;
+    /** which edges of block (bx, by)'s sub-cells get a wall (mesh.ts `walls`) */
+    walls?: (bx: number, by: number) => Uint8Array | null;
     /** which of block (bx, by)'s sub-cells something nearer draws now: bit k of the mask is
      *  `out[k >> 5] >> (k & 31)`; all clear when it comes */
     hidden(bx: number, by: number, out: Int32Array): void;
@@ -104,7 +106,8 @@ export function blockLayer(spec: BlockLayerSpec) {
         const come = async (id: string) => {
             coming.add(id);
             try {
-                const w = await makeMid({ url: new URL(`${base}${id}.bin?v=${version}`, location.href).href, mesh: spec.mesh });
+                const at = parseBlockId(id), mesh = spec.walls ? { ...spec.mesh, walls: spec.walls(at.bx, at.by) } : spec.mesh;
+                const w = await makeMid({ url: new URL(`${base}${id}.bin?v=${version}`, location.href).href, mesh });
                 if (gone || cancelled.has(id)) { w.picture?.close(); return; }
                 await inSlots([() => {
                     const hide = { value: new Int32Array(HIDE_WORDS) };
