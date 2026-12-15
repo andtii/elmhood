@@ -12,7 +12,7 @@ export const VF = 24.81, FRONT = { u0: -30.2, u1: -21.4 };
 export const WALL = 0.3;
 
 /** The street floor: level with the pavement at the door, over the highest ground under the room. */
-export const FLOOR = -0.45, CEIL = 2.5;
+export const FLOOR = -0.85, CEIL = 2.5;
 export const ROOM = { u0: -30.0, u1: -21.6, v0: 12.9, v1: VF - WALL };
 
 /** The recessed entrance: its mouth in the front, its back wall with two glass doors, a tiled post between. */
@@ -27,7 +27,7 @@ export const DOWN_DOOR = -26.6, ROOM_DOOR = -25.2;
 
 /** The cellar: the main block's width, further along it than the street floor. */
 export const CELLAR = { u0: -37.5, u1: -15.5, v0: 12.9, v1: VF - 0.4 };
-export const CELLAR_FLOOR = FLOOR - 3.1, CELLAR_CEIL = -1.05;
+export const CELLAR_FLOOR = FLOOR - 3.1, CELLAR_CEIL = FLOOR - 0.6;
 /** The beams under the cellar's ceiling: how far they come down, and where (u). */
 export const BEAM = 0.15, BEAMS = [-36.6, -34.9, -33.2, -31.5, -29.8, -28.1, -24.9, -23.2, -21.5, -19.8, -18.1, -16.4];
 
@@ -94,8 +94,9 @@ export function pubCollider(g: GenBuilding) {
     for (const [u0, u1] of [[R.u0 - 0.15, R.u0], [R.u1, R.u1 + 0.15]] as const) box(u0, u1, R.v0, VF, FLOOR, CEIL);
     box(R.u0, R.u1, R.v0 - 0.15, R.v0, FLOOR, CEIL);
     box(R.u0, R.u1, R.v0, R.v1, CEIL, CEIL + 0.1);
-    // the rail round the stairwell
-    for (const [u0, u1, v0, v1] of RAILS) box(u0, u1, v0, v1, FLOOR, FLOOR + 1.0);
+    // the rail round the stairwell; the one across its far end is solid higher up than it looks: a running
+    // jump from the doors reaches over the whole stairwell, and would clear it and miss the cellar
+    RAILS.forEach(([u0, u1, v0, v1], i) => box(u0, u1, v0, v1, FLOOR, FLOOR + (i === 2 ? 1.6 : 1.0)));
     // the stairs: a slope through the steps' edges, the walls beside it, what is behind it
     m.quad(f.P(S.u0, S.v1, FLOOR), f.P(S.u1, S.v1, FLOOR), f.P(S.u1, S.v0, CELLAR_FLOOR), f.P(S.u0, S.v0, CELLAR_FLOOR), k, [0, 1, 0]);
     for (const u of [S.u0 - 0.1, S.u1]) box(u, u + 0.1, S.open, S.v1 + 0.1, CELLAR_FLOOR, CELLAR_CEIL);
