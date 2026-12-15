@@ -33,6 +33,14 @@ describe('the sleepers', () => {
         const near = (x: number, z: number) => Math.abs(x - mid[0]) < 400 && Math.abs(z - mid[2]) < 400;
         expect(sleepers(line, near, false)).toEqual(sleepers(line, near, true));
     });
+    it('go on as they were where one piece of a track ends and the next begins', () => {
+        const edge = (id: string, from: string, to: string, z0: number, z1: number) => ({ id, way: id, from, to, kind: 'main', electrified: false, len: Math.abs(z1 - z0), pts: [[0, 10, z0], [0, 10, (z0 + z1) / 2], [0, 10, z1]] }) as railData.RailEdge;
+        for (const [a, b] of [[edge('a', 'p', 'q', 0, 30), edge('b', 'q', 'r', 30, 60)], [edge('b', 'p', 'q', 0, 30), edge('a', 'r', 'q', 60, 30)]] as const) {
+            const m = sleepers({ nodes: [], edges: [a, b], stops: [], portals: [] }, () => true, false);
+            expect(m.length).toBe(100);
+            for (const s of m) expect([s[12], Math.hypot(s[0]!, s[1]!, s[2]!)]).toEqual([0, expect.closeTo(1, 5)]);
+        }
+    });
     it('ask about their neighbours far less often', () => {
         const spy = vi.spyOn(railData, 'nearestTrack');
         for (const [id, most] of [['-1_-1', 0.75], ['-1_-4', 0.6]] as const) {

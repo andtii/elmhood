@@ -262,6 +262,13 @@ the ground moved.
    footbridge, the school and bangolfen; Diö's ice hall, whose ground by Möckeln came with this). `main` isn't deployed between them.
 6. **Eneryda's and Liatorp's rails** at the line's heights at every point, as Älmhult's and Diö's are: rails up to 0.73 m
    (Eneryda) and 0.22 m (Liatorp) off the trains' line before, within 0.05 m now. No building moved.
+7. **Even streets** (`road-bed.ts`). A tile reads the ground every 5 m, and by a street a point can be a kerb, a ditch or a verge,
+   so streets came out wavy along their edges. Now the ground under a street takes the height of its middle, smoothed some
+   10 m to either side, level across. The street at most **0.3 m** from what was measured; the ground beside it, within 5 m
+   of its edge, at most **0.6 m** (a ditch right by a street gets that much shallower), but 0.3 m by walls, tracks and water.
+   Untouched: ramps, bridges and tunnels, the ground fixes, what is within 5 m of a hand-made building (`building.tsx`), the
+   area's edge, forest tracks and paths. Never raised over a house's floor; no building's base moves. The rails' bed is graded
+   after it, so a level crossing goes by the rails.
 
 **How an area is checked**: `pnpm build-tile` for its tiles; the difference in ground per tile (mean,
 largest, where); steps between neighbours (`seams.test.ts`); no building with more than 1.5 m of wall
