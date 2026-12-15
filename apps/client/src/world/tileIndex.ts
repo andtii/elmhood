@@ -24,7 +24,7 @@ const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/ti
 const landmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/tiles/*/landmark.ts');
 const clearingFiles = import.meta.glob<Clearing[]>('../../../../town/tiles/*/clearings.ts', { import: 'clearings', eager: true });
 const benchFiles = import.meta.glob<TileBench[]>('../../../../town/tiles/*/benches.ts', { import: 'benches', eager: true });
-const lookFiles = import.meta.glob<HouseLooks>('../../../../town/tiles/*/looks.ts', { import: 'looks', eager: true });
+const lookFiles = import.meta.glob<HouseLooks>('../../../../town/tiles/*/looks.ts', { import: 'looks' });
 
 const idOf = (path: string, re: RegExp) => path.match(re)?.[1] ?? '';
 
@@ -34,9 +34,9 @@ for (const [p, cs] of Object.entries(clearingFiles)) clearingsByTile.set(idOf(p,
 /** tile id -> the benches it puts up itself (town/tiles/<id>/benches.ts, props/tileBenches.ts) */
 export const benchesByTile = new Map<string, TileBench[]>();
 for (const [p, bs] of Object.entries(benchFiles)) benchesByTile.set(idOf(p, /tiles\/([^/]+)\/benches\.ts$/), bs);
-/** tile id -> how its ordinary houses look (town/tiles/<id>/looks.ts, town-kit's tile-looks.ts) */
-export const looksByTile = new Map<string, HouseLooks>();
-for (const [p, ls] of Object.entries(lookFiles)) looksByTile.set(idOf(p, /tiles\/([^/]+)\/looks\.ts$/), ls);
+/** tile id -> how its ordinary houses look (town/tiles/<id>/looks.ts, town-kit's tile-looks.ts), fetched with the tile */
+export const lookLoaders = new Map<string, () => Promise<HouseLooks>>();
+for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tiles\/([^/]+)\/looks\.ts$/), watched(load));
 
 /** The MTB trails' clearings (mtb/trails.ts) that reach into tile (tx, ty). */
 function mtbClearings(tx: number, ty: number): Clearing[] {
@@ -75,12 +75,12 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const { tx, ty } = parseTileId(id);
         // a town of the region's tile draws its town's tracks (rail/towns.ts) and has its town's places
         // (places/store.ts): both fetched with its first tile
-        const [t, s] = await Promise.all([load(), streets?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
+        const [t, s, looks] = await Promise.all([load(), streets?.(), lookLoaders.get(id)?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...mtbClearings(tx, ty)]), benchesByTile.get(id));
-        return { ...tile, buildings: refineBuildings(applyLooks(tile.buildings, looksByTile.get(id)), (b) => !!hand?.has(b)) };
+        return { ...tile, buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b)) };
     })();
 }
 

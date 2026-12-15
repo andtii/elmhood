@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameFiles, shouldPrefetch } from './files.ts';
+import { aheadLink, gameFiles, shouldPrefetch } from './files.ts';
 
 describe('gameFiles', () => {
     it('reads the list the build writes', () => {
@@ -21,6 +21,14 @@ describe('gameFiles', () => {
 
     it('at most max', () => {
         expect(gameFiles(Array.from({ length: 10 }, (_, i) => `/assets/f${i}.js`).join(' '), 3)).toHaveLength(3);
+    });
+});
+
+describe('aheadLink', () => {
+    it('prefetch where there is one, else a preload of the right kind (Safari)', () => {
+        expect(aheadLink('/assets/Game-a1.js', true)).toEqual({ rel: 'prefetch' });
+        expect(aheadLink('/assets/Game-a1.js', false)).toEqual({ rel: 'preload', as: 'script' });
+        expect(aheadLink('/assets/Game-b2.css', false)).toEqual({ rel: 'preload', as: 'style' });
     });
 });
 

@@ -6,7 +6,7 @@ import { signal } from 'sigx';
 import { watched } from '../version/watch.ts';
 import { keepHere, takeHere } from '../storage.ts';
 import { afterFailure, once } from './once.ts';
-import { gameFiles, shouldPrefetch } from './files.ts';
+import { aheadLink, gameFiles, shouldPrefetch } from './files.ts';
 
 type GameModule = typeof import('../Game.tsx');
 
@@ -29,10 +29,11 @@ export function prefetchGame(after = 1000): void {
     if (!files.length || !shouldPrefetch(saveData)) return;
     setTimeout(() => {
         if (mod) return;
+        const prefetch = document.createElement('link').relList?.supports?.('prefetch') ?? false;
         for (const href of files) {
             const l = document.createElement('link');
-            // as the game's import() fetches them (Vite's own preloads too), so the browser uses what it has
-            l.rel = 'prefetch'; l.crossOrigin = ''; l.href = href;
+            // crossOrigin: as the game's import() fetches them (Vite's own preloads too), so the browser uses what it has
+            Object.assign(l, aheadLink(href, prefetch), { crossOrigin: '', fetchPriority: 'low', href });
             document.head.append(l);
         }
     }, after);
