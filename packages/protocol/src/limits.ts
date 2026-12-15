@@ -12,6 +12,14 @@ export const MAX_SIGNAL = 16384;
 /** A player may jump (a 'teleport' message) once in this many ms. */
 export const JUMP_EVERY = 1000;
 
+/** How a player moves: walking and running (m/s), the take-off of a jump (m/s) and what pulls them down
+ *  again (m/s²: a little more than g, game feel), and on a bicycle at an easy pace (m/s). */
+export const WALK_SPEED = 3;
+export const RUN_SPEED = 7;
+export const JUMP_SPEED = 5.3;
+export const PLAYER_GRAVITY = 9.81 * 1.6;
+export const BIKE_CRUISE = 8;
+
 /** Kurragömma: how many may play in one game. */
 export const HIDE_MAX = 12;
 /** Kurragömma: how near (m) a waiting host the client offers to join... */

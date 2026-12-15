@@ -1,8 +1,10 @@
 // How a bicycle rides: speed, steering and leaning, one step at a time. Pure, tested. The body
 // (physics/playerBody.ts) still does the moving: this says which way and how fast it wants to.
 
+import { BIKE_CRUISE } from '@elmhood/protocol';
+
 export const RIDE = {
-    cruise: 8, sprint: 11,   // m/s
+    cruise: BIKE_CRUISE, sprint: 11,   // m/s
     back: 1.2,               // m/s, on foot, pushing it backwards
     accel: 3.2, coast: 0.9, brake: 8, crash: 40, // m/s²
     grip: 5,                 // m/s² sideways at most: wide turns at speed

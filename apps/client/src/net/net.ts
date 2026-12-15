@@ -5,7 +5,7 @@ import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
-import { JUMP_EVERY, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
+import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { aboard, hud, me, sendHold, travel } from '../state.ts';
@@ -209,7 +209,6 @@ export const signaling = {
     onSignal: null as null | ((from: number, data: string) => void),
 };
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 function sendState() {
     if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
     if (sendHold.on) return;   // a rider's train going faster than trains do, where nothing is drawn
@@ -219,8 +218,7 @@ function sendState() {
     if (travel.arrived) travel.lastJump = performance.now();
     travel.arrived = false;
     send({ type, state: {
-        kind: 'player', x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(me.yaw),
-        vx: r2(v.x), vy: r2(v.y), vz: r2(v.z), anim: me.anim, talk: talkFlag(voiceHud), seat: mySeatKey() || undefined, aboard: aboard.at,
+        ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined, aboard: aboard.at,
     } });
 }
 

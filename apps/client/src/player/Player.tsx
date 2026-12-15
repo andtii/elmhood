@@ -49,7 +49,7 @@ import { clear } from '../bikes/headway.ts';
 import { bikePress, bikeUi } from '../bikes/ui.ts';
 import { touchProp, type Prop } from '../physics/props/registry.ts';
 import { hands } from '../physics/props/hands.ts';
-import { BIKE_REACH } from '@elmhood/protocol';
+import { BIKE_REACH, RUN_SPEED, WALK_SPEED } from '@elmhood/protocol';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
 import { voiceHud } from '../voice/mic.ts';
@@ -103,7 +103,7 @@ import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
-const WALK = 3, RUN = 7, FLY = 35;
+const WALK = WALK_SPEED, RUN = RUN_SPEED, FLY = 35;
 const EYE = 1.62, CAM_DIST = 4.5, CAM_UP = 2.0;
 const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room (seats/), a bus or a train
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
