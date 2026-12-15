@@ -11,7 +11,8 @@ import type { Grid } from './proj.ts';
 import { frame, fromSweref } from './proj.ts';
 import { loadRegion } from './area.ts';
 import { areaKey } from './town-tiles.ts';
-import { oldShare, reaches } from './ease.ts';
+import { hillShare, oldShare, reaches } from './ease.ts';
+import { LANDFORMS } from '@elmhood/protocol';
 import { farBlocks, lakeShapes } from './build-lakes.ts';
 import { COARSE, FINE, LM_AREAS, lmHeights, type Res } from './lm.ts';
 
@@ -24,19 +25,20 @@ export type Raster = {
 /** `eased`: this ground is two grounds, `from` where `share` is 1 and `to` where it is 0 (ease.ts). Whoever
  *  needs more than a height at a point (the railway's profile, rail.ts) reads each for itself. */
 export type Dem = { source: string; height(x: number, z: number): number; eased?: Eased };
-export type Eased = { from: Dem; to: Dem; share(x: number, z: number): number };
+export type Eased = { from: Dem; to: Dem; share(x: number, z: number): number; source?: string };
 
 /** A ground made from another by a rule (landforms.ts, ground-fixes.ts), in both its parts if it has two. */
 export function mapDem(dem: Dem, rule: (h: number, x: number, z: number) => number): Dem {
   const e = dem.eased;
-  if (e) return easeDem(mapDem(e.from, rule), mapDem(e.to, rule), e.share);
+  if (e) return easeDem(mapDem(e.from, rule), mapDem(e.to, rule), e.share, e.source);
   return { source: dem.source, height: (x, z) => rule(dem.height(x, z), x, z) };
 }
 
-/** `from` where `share` is 1, `to` where it is 0. Neither is asked where it has no say. */
-export function easeDem(from: Dem, to: Dem, share: Eased['share']): Dem {
+/** `from` where `share` is 1, `to` where it is 0. Neither is asked where it has no say. `source`: what it is
+ *  called (the rail goes by it, rail.ts), when `from` is only a patch of it. */
+export function easeDem(from: Dem, to: Dem, share: Eased['share'], source?: string): Dem {
   return {
-    source: `${to.source}, ${from.source} round the towns`, eased: { from, to, share },
+    source: source ?? `${to.source}, ${from.source} round the towns`, eased: { from, to, share, source },
     height(x, z) { const w = share(x, z); return w >= 1 ? from.height(x, z) : w <= 0 ? to.height(x, z) : from.height(x, z) * w + to.height(x, z) * (1 - w); },
   };
 }
@@ -153,6 +155,19 @@ export function lmDem(grid: Grid, dir = join(RAW, 'lm/dem')): Dem {
  *  between the towns eased into Copernicus round each town that isn't (ease.ts). */
 export async function loadDem(grid: Grid, area: string, areas: readonly string[] = LM_AREAS): Promise<Dem> {
   if (!areas.includes(area)) return copernicus(grid);
+  const dem = await newGround(grid, area, areas);
+  // the made hills (landforms) keep the ground they were made on, eased into the new round them (ease.ts)
+  const s = grid.tileSize, near = (f: { x: number; z: number; r: number }) => f.x + f.r + HILL_REACH > grid.area.txMin * s && f.x - f.r - HILL_REACH < (grid.area.txMax + 1) * s
+    && f.z + f.r + HILL_REACH > -(grid.area.tyMax + 1) * s && f.z - f.r - HILL_REACH < -grid.area.tyMin * s;
+  const hills = area === 'line' ? [] : LANDFORMS.filter(near);
+  // (named as the new ground: the old is only a patch of it, where no rail runs)
+  return hills.length ? easeDem(await copernicus(grid), dem, hillShare(hills), dem.source) : dem;
+}
+
+/** How far round a made hill its old ground can reach (m): HILL_EASE and a margin. */
+const HILL_REACH = 50;
+
+async function newGround(grid: Grid, area: string, areas: readonly string[]): Promise<Dem> {
   const lm = lmDem(grid);
   const old = loadRegion().towns.filter((t) => !areas.includes(areaKey(t.name)));
   if (!old.length) return area === 'far' ? meanDem(lm, 20, 10) : lm;
