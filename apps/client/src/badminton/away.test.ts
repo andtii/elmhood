@@ -9,6 +9,8 @@ import { bad, badFrame, badWire } from './session.ts';
 import { newGame, type Game } from './sim.ts';
 
 const board = BOARDS.find((b) => b.kind === 'badminton')!;
+/** The clock seeds the new host's game: always the same one here. */
+const SEED = 1_800_000_000_000;
 let id = 1048577, t = 0, sent: ClientMessage[] = [];
 const game = (host: number) => {
     play.games = [{
@@ -23,7 +25,7 @@ const from = (who: number, action: 'frame' | 'pad' | 'end', data: string) => bad
 /** The other page's game, at 3-2 in a pause. */
 const theirs = (): Game => Object.assign(newGame([true, true], 5), { score: [3, 2], phase: 'point', wait: 1 });
 
-beforeEach(() => { id++; t = 1000; sent = []; sessionStorage.clear(); vi.spyOn(performance, 'now').mockImplementation(() => t); badWire.send = (m) => { sent.push(m); }; });
+beforeEach(() => { id++; t = 1000; sent = []; sessionStorage.clear(); vi.spyOn(performance, 'now').mockImplementation(() => t); vi.spyOn(Date, 'now').mockImplementation(() => SEED + t); badWire.send = (m) => { sent.push(m); }; });
 afterEach(() => { play.games = []; run(10); play.myId = -1; vi.restoreAllMocks(); });
 
 describe('a match whose other page goes away', () => {
@@ -35,7 +37,7 @@ describe('a match whose other page goes away', () => {
         expect(frames()).toBe(0);
         game(2);
         const where = new Set<number>();
-        run(6, () => { const v = badFrame(0, t); if (v) where.add(Math.round(v.frame.p[0]!.y * 10)); });
+        run(20, () => { const v = badFrame(0, t); if (v) where.add(Math.round(v.frame.p[0]!.x * 10) * 1000 + Math.round(v.frame.p[0]!.y * 10)); });
         expect(frames()).toBeGreaterThan(50);
         expect(bad.seat).toBe(1);
         expect(bad.score[0] + bad.score[1]).toBeGreaterThanOrEqual(5);
