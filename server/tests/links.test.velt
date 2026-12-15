@@ -23,12 +23,12 @@ export async function test_real_towns_are_joined() {
   const main = await loadTraffic(town, "", links, 0);
   const areas = await loadAreaTraffic(town, links);
   const joins = joinTraffic(main, areas, links);
-  // Älmhult-Diö, Liatorp-Eneryda, and Diö-Liatorp on its two roads
-  assertEq(joins.length, 4);
-  if (main == null || joins.length != 4) {
+  // Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, and Diö-Liatorp on its two roads
+  assertEq(joins.length, 5);
+  if (main == null || joins.length != 5) {
     return;
   }
-  // a player at every hand-over at once: Diö and Liatorp each joined to two others, four graphs stepping together;
+  // a player at every hand-over at once: Diö joined to two others and Liatorp to three, five graphs stepping together;
   // cars go on both ways at each within 10 minutes
   const players: Spot[] = [];
   let id = 1;

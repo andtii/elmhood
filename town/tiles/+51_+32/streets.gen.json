@@ -1,0 +1,23 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+51_+32",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [
+    {"k":"yield","id":"n2087558823-w198649863:2","p":[12769.02,-8140.38],"a":2.617,"w":2.75}
+  ],
+  "signs": [
+    {"p":[12771.07,-8138.26],"a":-0.525,"s":["yield"]},
+    {"p":[12773.95,-8137.61],"a":-2.086,"s":["speed50"]},
+    {"p":[12765.42,-8151.79],"a":1.037,"s":["speed50"]},
+    {"p":[12771.71,-8136.98],"names":[{"n":"Horshultsvägen","a":-0.516},{"n":"Klockarevägen","a":-2.095}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm127676_-81647","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12763.8,-8158.39,2.603]]},
+    {"id":"garage:lm127966_-81488","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12793.47,-8143.7,2.609]]},
+    {"id":"garage:lm128209_-81342","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12817.42,-8129.27,2.538]]},
+    {"id":"garage:lm128433_-81154","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12839.09,-8111.13,2.366]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

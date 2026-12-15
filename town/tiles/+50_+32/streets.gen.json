@@ -1,0 +1,35 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+50_+32",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [
+    {"k":"yield","id":"n13096132872","p":[12532.83,-8202.45],"a":-1.523,"w":2.75},
+    {"k":"yield","id":"n2087558836-w198649863:0","p":[12513.66,-8003.86],"a":-1.815,"w":2.75},
+    {"k":"yield","id":"n3802867341-w376909025:0","p":[12520.85,-8218.15],"a":1.611,"w":2.75}
+  ],
+  "signs": [
+    {"p":[12533.52,-8204.81],"a":1.619,"s":["yield"]},
+    {"p":[12515,-8006.43],"a":1.327,"s":["yield"]},
+    {"p":[12520.27,-8215.31],"a":-1.531,"s":["yield"]},
+    {"p":[12514.77,-8009.55],"a":-0.203,"s":["speed50"]},
+    {"p":[12517.37,-8223.64],"a":1.611,"s":["speed40"]},
+    {"p":[12528.6,-8227.29],"a":0.025,"s":["speed50"]},
+    {"p":[12518.99,-8225.36],"names":[{"n":"Lugnets väg","a":-3.101},{"n":"Pehr Hörbergs väg","a":1.596}]},
+    {"p":[12531.43,-8206.42],"names":[{"n":"Pehr Hörbergs väg","a":1.643},{"n":"Horshultsvägen","a":0.048}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm124949_-80387","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12501.18,-8037.03,-1.83]]},
+    {"id":"garage:lm126210_-82221","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12621.38,-8216.11,-3.069]]},
+    {"id":"garage:lm126223_-80691","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12621.73,-8075.28,0.085]]},
+    {"id":"garage:lm126332_-82225","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12633.4,-8217.18,-3.095]]},
+    {"id":"garage:lm126510_-82165","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12650.32,-8209.86,3.038]]},
+    {"id":"garage:lm127065_-82049","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12702.87,-8198.15,2.704]]},
+    {"id":"garage:lm127281_-81882","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12724.26,-8181.77,2.609]]},
+    {"id":"garage:lm127479_-81765","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12744.06,-8170.07,2.609]]},
+    {"id":"garage:lm127513_-80265","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12745.4,-8025.74,1.685]]},
+    {"id":"garage:lm127556_-80697","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12748.67,-8072.29,1.212]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

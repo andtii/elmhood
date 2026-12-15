@@ -93,6 +93,15 @@ test('the ground is graded round a station with numbered platforms (it threw onc
   assert.ok(Math.abs(net.grade(-5, 130, 100) - (net.top(0, 130) - 0.25)) < 1e-9, 'without a number');
 });
 
+test('a town without a railway (Virestad) has no tracks and its ground stays as it is', () => {
+  const osm = { nodePos: new Map(), ways: [], areas: [], points: [] } as unknown as OsmData;
+  const net = buildRailNet(osm, { source: 'flat', height: () => 100 }, { minX: -200, maxX: 200, minZ: -300, maxZ: 300 });
+  assert.equal(net.edges.length, 0);
+  assert.equal(net.stops.length, 0);
+  assert.equal(net.grade(0, 0, 100), 100);
+  assert.equal(net.distance(0, 0), Infinity);
+});
+
 test('a town on the line takes the line\'s heights for its tracks', () => {
   // the line's copy of the same track 3 m higher than the town's own ground would put it
   const line: [number, number, number][][] = [[[0, 103.65, -500], [0, 103.65, 500]]];
