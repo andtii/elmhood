@@ -1,0 +1,127 @@
+// The game server's own minutes, for the admin page (docs/design/admin.md, "Servern"): one sample a
+// minute, the last hour of them in memory. The Worker fetches them with a signed order and keeps a
+// day (packages/protocol/src/serverKeep.ts). Nothing here knows who plays.
+import { delay } from "velt/time";
+import { World } from "./world";
+import { Matches } from "./matches";
+import { TickMeter, TickTimes } from "./meter";
+import { Machine, readMachine } from "./machine";
+import { Doors, doorsNow, wireNow } from "./wire";
+
+import { Feed, Sample, ServerStats, rowOf } from "../../packages/protocol/src/serverStats";
+
+const MINUTE_MS: number = 60000;
+/** Samples kept: more than the Worker leaves between two visits. */
+const KEPT: usize = 60;
+/** A part of a minute shorter than this says nothing of rates: then the last whole one's are told. */
+const SHORT_MS: number = 10000;
+
+/** Everything that is counted or read, at a moment. */
+export type Reading = { at: number; machine: Machine; doors: Doors; wire: number[]; tick: TickTimes; late: number; players: number; matches: number; inMatches: number; matchLate: number; cars: number; bikes: number; chats: number };
+
+/** `now - before`, -1 when either is unknown or the counter began again. */
+function grown(now: number, before: number): number {
+  return now < 0 || before < 0 || now < before ? -1 : now - before;
+}
+
+/** The time from `a` to `b` as a sample. */
+export function between(a: Reading, b: Reading): Sample {
+  const span = Math.max(1, b.at - a.at);
+  const cpu = a.machine.cpuFrom == b.machine.cpuFrom ? grown(b.machine.cpu, a.machine.cpu) : -1;
+  const periods = grown(b.machine.periods, a.machine.periods);
+  const held = grown(b.machine.held, a.machine.held);
+  const w: number[] = [];
+  for (let i: usize = 0; i < b.wire.length; i++) {
+    w.push(b.wire[i] - a.wire[i]);
+  }
+  return {
+    at: Math.round(b.at), span: Math.round(span),
+    mem: b.machine.mem, cpu: cpu < 0 ? -1 : round4(cpu / span),
+    throttled: held < 0 || periods < 0 ? -1 : periods == 0 ? 0 : round4(held / periods), oom: b.machine.oom,
+    sockets: b.doors.open as number, players: b.players,
+    made: (b.doors.made - a.doors.made) as number, ended: (b.doors.ended - a.doors.ended) as number, refused: (b.doors.refused - a.doors.refused) as number,
+    ticks: b.tick.n, gap: b.tick.gap, work: b.tick.work, workMax: b.tick.workMax, late: b.late,
+    inStates: w[0], inStatesSize: w[1], inRest: w[2], inRestSize: w[3],
+    outSnaps: w[4], outSnapsSize: w[5], outCars: w[6], outCarsSize: w[7],
+    outMatch: w[8], outMatchSize: w[9], outRest: w[10], outRestSize: w[11],
+    matches: b.matches, inMatches: b.inMatches, matchLate: b.matchLate, cars: b.cars, bikes: b.bikes, chats: b.chats,
+  };
+}
+
+function round4(v: number): number {
+  return Math.round(v * 10000) / 10000;
+}
+
+export class Stats {
+  private rows: Sample[] = [];
+  private from: Reading;
+  private started: number;
+
+  constructor(first: Reading) {
+    this.started = first.at;
+    this.from = first;
+  }
+
+  /** A minute is over. */
+  minute(r: Reading) {
+    this.rows.push(between(this.from, r));
+    if (this.rows.length > KEPT) {
+      this.rows = this.rows.slice(1);
+    }
+    this.from = r;
+  }
+
+  /** The samples after `since` (epoch ms), and how it is now. */
+  told(r: Reading, feeds: Feed[], since: number): ServerStats {
+    let now = between(this.from, r);
+    const n = this.rows.length;
+    if (now.span < SHORT_MS && n > 0) {
+      // the minute has only begun: its counts are the last one's, the rest as it is
+      const last = this.rows[n - 1].clone();
+      last.mem = now.mem;
+      last.oom = now.oom;
+      last.sockets = now.sockets;
+      last.players = now.players;
+      last.matches = now.matches;
+      last.inMatches = now.inMatches;
+      last.cars = now.cars;
+      last.bikes = now.bikes;
+      last.chats = now.chats;
+      last.gap = now.gap;
+      last.at = now.at;
+      now = last;
+    }
+    const rows: number[][] = [];
+    for (const s of this.rows) {
+      if (s.at > since) {
+        rows.push(rowOf(s));
+      }
+    }
+    return {
+      now: rowOf(now), rows, feeds, started: Math.round(this.started),
+      emptyMs: r.doors.open > 0 ? -1 : Math.max(0, Math.round(r.at - r.doors.empty)),
+      memLimit: r.machine.memLimit, cpuLimit: r.machine.cpuLimit, memFrom: r.machine.memFrom.clone(), cpuFrom: r.machine.cpuFrom.clone(),
+      // where Cloudflare placed the container (its runtime sets these)
+      region: process.env["CLOUDFLARE_REGION"] ?? "", country: process.env["CLOUDFLARE_COUNTRY_A2"] ?? "", city: process.env["CLOUDFLARE_LOCATION"] ?? "",
+    };
+  }
+}
+
+/** Reads everything. `minute`: the matches' worst delay starts over. */
+export async function reading(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, minute: bool): Promise<Reading> {
+  const machine = await readMachine();
+  const town = world.with((w) => w.stats());
+  const [n, seated, matchLate] = matches.with((m) => [m.count() as number, m.playing(), m.worstMinute(minute)]);
+  const tick: TickTimes = meter.with((m) => m.times());
+  const late: number = meter.with((m) => m.lates());
+  return { at: Date.now(), machine, doors: doorsNow(), wire: wireNow(), tick, late, players: town.players, matches: n, inMatches: seated, matchLate, cars: town.cars, bikes: town.bikes, chats: town.chats };
+}
+
+/** Takes a sample a minute, forever. */
+export async function statsLoop(stats: shared<Mutex<Stats>>, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>) {
+  while (true) {
+    await delay(MINUTE_MS);
+    const r = await reading(world, matches, meter, true);
+    stats.with((s) => s.minute(r.clone()));
+  }
+}

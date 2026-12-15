@@ -16,6 +16,7 @@
 // The freight trains are made up, as the open data has none (packages/protocol/src/freight.ts): settled
 // here, only where the line is free of the real ones, and sent in a list of their own.
 import { delay } from "velt/time";
+import { feedSaid } from "./feeds";
 import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, CameKept, settleCame, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, Made, Told, putMade, settleMade } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
@@ -709,8 +710,10 @@ async function refresh(key: string) {
     reportsFrom(absent, all, announced, line.map((l) => l.sig));
     const trains = boardTrains(announced, runs, about, lineKept, now, made, goKept, turnKept, absent, cameKept, now - lastAsked < IDLE_MS);
     board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others, freight: freightNow(trains, now) };
+    feedSaid("Tågen", true, now);
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);
+    feedSaid("Tågen", false, now);
     // keep a recent live board for a while; then fall back to the sample
     if (board.source != "live" || now - board.updated > 10 * 60000) {
       board = samples(now, `sample timetable: Trafikverket failed (${e.message})`);
@@ -730,8 +733,10 @@ export async function trainLoop() {
       if (ok && board.source == "live" && Date.now() - lastAsked < IDLE_MS) {
         try {
           await refreshGps(key);
+          feedSaid("Tågens GPS", true, Date.now());
         } catch (e) {
           ok = false;
+          feedSaid("Tågens GPS", false, Date.now());
           console.log(`trains: GPS failed: ${e.message}`);
         }
       }

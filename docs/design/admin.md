@@ -65,3 +65,31 @@ at the Worker and the page says the player may still be in the game.
 
 Names, guest or account, when last seen, bans, notes. Not email addresses, and no chats: they
 aren't kept. What staff do is logged (`staff_log`) for a year.
+
+## Servern
+
+How the game server is doing: `GET /api/admin/server?since=<ms>`, for all staff, with the passkey as
+everything else here. Numbers only: no names, addresses or chat text. Nothing of it is in `/health`.
+
+- **The server counts, the Durable Object remembers.** The server takes a sample a minute
+  (`server/src/stats.velt`) and has the last hour in memory. The Durable Object fetches the new ones
+  with a signed order (`stats`) every 5 minutes while the server is in use, just before a deploy
+  stops it, and when staff look (which writes nothing). It keeps a day, one value per hour
+  (`packages/protocol/src/serverKeep.ts`). A crash loses at most the last 5 minutes.
+- **What the container can read of itself** (`machine.velt`): the cgroup's files, which have its own
+  limits, how often it was held back and how often memory ran out. Tried in our image with 256 MiB
+  and 1/16 vCPU under Docker. Without them the process's own memory and processor time, and the page
+  says so. `/proc/meminfo` and `/proc/stat` tell of the whole machine, so they are never used. What
+  can't be read is -1, shown as unknown.
+- **Connections made, ended and refused.** A page that closes and a network that fails look the same
+  to the server, so there is no count of dropped ones.
+- **Every start and why**: a new version, a changed secret, woken from sleep, a crash with its exit
+  code, or unknown when nobody saw it stop.
+- **Looking never wakes it, and never keeps it awake.** Every way in passes the Durable Object. Once the
+  server has said that nobody is connected and nothing has come since, it isn't asked again. Cloudflare
+  doesn't promise what resets its sleep timer, so when that has lasted 10 minutes and somebody looks,
+  the Durable Object keeps the rounds, asks once more, and stops the container itself (`Quiet`). Somebody who comes just
+  then waits for the stop and gets a new server.
+- **The line on top** (`strains` in `serverStats.ts`): strained when memory is over 80 %, memory has
+  run out, the processor is held back in over 20 % of a minute's periods, two ticks are over 100 ms
+  apart, or a source has failed 3 times in a row. The 20 % and the 3 are guesses, to be set from real days.

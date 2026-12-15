@@ -15,6 +15,7 @@
 // `EventsFeed` is the whole of it with its I/O passed in (fetch, a key-value store, the clock),
 // tested in eventsFeed.test.ts without the network.
 import { parseList, itemIdOf, robotsAllows, ALMHULT_SITE, ALMHULT_LIST, USER_AGENT, type AlmhultItem } from './almhult.ts';
+import type { Feed } from './serverStats.ts';
 import { upcoming, EVENTS_PATH, type EventBoard } from './events.ts';
 import { afterFailure, imageType, loadingBoard, siteBackoff, siteBoard, IDLE_MS, IMAGE_GAP_MS, IMAGE_MAX_BYTES, IMAGES_MAX_BYTES, IMAGES_PER_ROUND, PAGE_MAX_BYTES, ROBOTS_MS, SITE_REFRESH_MS } from './eventsRules.ts';
 
@@ -62,6 +63,12 @@ export class EventsFeed {
         this.robots = (await this.io.store.get<string>(ROBOTS)) ?? '';
         this.state = s ?? { board: loadingBoard(now), due: 0, fails: 0, robotsAt: -Infinity, asked: 0, paths: [], held: [], queue: [], nextPicture: 0 };
         return this.state;
+    }
+
+    /** How the calendar has answered, for the admin page; reads nothing. */
+    async feed(now = Date.now()): Promise<Feed> {
+        const s = await this.load(now);
+        return { name: 'Evenemangen', ok: s.board.source === 'live' ? s.board.updated : 0, failed: s.fails, tried: s.due && s.due - siteBackoff(s.fails) };
     }
 
     private save() { return this.io.store.put(STATE, this.state); }

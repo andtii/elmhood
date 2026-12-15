@@ -3,6 +3,7 @@
 // read every 10 minutes while somebody plays. Without TRAFIKVERKET_API_KEY, or without an answer,
 // the roads are dry.
 import { delay } from "velt/time";
+import { feedSaid } from "./feeds";
 import { setting } from "./env";
 import { RoadReply, MEASURED_KEEP, TRAFIKVERKET_URL, measuredFrom, paceAt, roadQuery } from "../../packages/protocol/src/roadWeather";
 
@@ -49,8 +50,10 @@ export async function roadLoop() {
       next = now + REFRESH_MS;
       try {
         await refresh(key);
+        feedSaid("Väglaget", true, now);
       } catch (e) {
         console.log(`roads: ${e.message}`);
+        feedSaid("Väglaget", false, now);
       }
     }
     await delay(5000);

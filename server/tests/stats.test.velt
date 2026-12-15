@@ -1,0 +1,127 @@
+// The server's own minutes for the admin page: what the container's files say (as read in the real
+// image with 256 MiB and 1/16 of a processor), the arithmetic of a minute, and the signed order.
+import { connectWebSocket } from "velt/net/websocket";
+import { machineFrom, processTime, Machine } from "../src/machine";
+import { Stats, Reading, between } from "../src/stats";
+import { feedSaid, feedList } from "../src/feeds";
+import { startServer } from "../src/server";
+import { rowOf, sampleOf, strains, ServerStats } from "../../packages/protocol/src/serverStats";
+import { KEY, give, hello, signed } from "./orders.test";
+
+const CPU_STAT = "usage_usec 222662\nuser_usec 179261\nsystem_usec 43400\nnice_usec 0\nnr_periods 56\nnr_throttled 55\nthrottled_usec 8235434\nnr_bursts 0\nburst_usec 0\n";
+const STATUS = "Name:\tprobe\nVmHWM:\t    6368 kB\nVmRSS:\t    6368 kB\nThreads:\t9\n";
+const SELF = "1 (a (b) c) S 0 1 1 0 -1 4194560 1616 0 13 0 17 3 0 0 20 0 9 0 123472055 2368573440 1546";
+
+export function test_the_containers_files() {
+  const m = machineFrom("9216000\n", "268435456\n", "anon 4096\ninactive_file 1216000\nactive_file 1\n", "low 0\noom 2\noom_kill 1\noom_group_kill 0\n", "6250 100000\n", CPU_STAT, STATUS, SELF);
+  assertEq(m.mem, 8000000);
+  assertEq(m.memLimit, 268435456);
+  assertEq(m.oom, 1);
+  assertEq(m.cpu, 222.662);
+  assertEq(m.cpuLimit, 0.0625);
+  assertEq(`${m.periods} ${m.held} ${m.memFrom} ${m.cpuFrom}`, "56 55 container container");
+}
+
+export function test_what_cannot_be_read_is_unknown() {
+  const none = machineFrom("", "", "", "", "", "", "", "");
+  assertEq(`${none.mem} ${none.memLimit} ${none.cpu} ${none.cpuLimit} ${none.periods} ${none.held} ${none.oom} [${none.memFrom}${none.cpuFrom}]`, "-1 -1 -1 -1 -1 -1 -1 []");
+  // no limit set is no limit known
+  const free = machineFrom("100", "max\n", "", "", "max 100000\n", "usage_usec 1000\n", "", "");
+  assertEq(`${free.mem} ${free.memLimit} ${free.cpuLimit} ${free.periods}`, "100 -1 -1 -1");
+  // without the cgroup's files, the process's own
+  const own = machineFrom("", "", "", "", "", "", STATUS, SELF);
+  assertEq(`${own.mem} ${own.memFrom} ${own.cpu} ${own.cpuFrom} ${own.cpuLimit}`, `${6368 * 1024} process 200 process -1`);
+  assertEq(processTime("garbage"), -1);
+}
+
+function at(t: number, cpu: number, periods: number, held: number, made: i64, wire: number): Reading {
+  const machine: Machine = { mem: 1000, memLimit: 10000, memFrom: "container", cpu, cpuLimit: 0.0625, cpuFrom: "container", periods, held, oom: 0 };
+  const w: number[] = [];
+  for (let i = 0; i < 12; i++) {
+    w.push(wire + i);
+  }
+  return { at: t, machine, doors: { open: made, made, ended: 0, refused: 0, empty: 5000 }, wire: w, tick: { n: 900, gap: 67, work: 1, workMax: 2 }, late: 0, players: 1, matches: 0, inMatches: 0, matchLate: 0, cars: 3, bikes: 0, chats: 0 };
+}
+
+export function test_a_minute_is_the_difference_of_two_readings() {
+  const s = between(at(0, 100, 10, 1, 1, 0), at(60000, 1300, 610, 61, 4, 500));
+  assertEq(`${s.cpu} ${s.throttled} ${s.made} ${s.sockets} ${s.inStates} ${s.outRestSize} ${s.cars}`, "0.02 0.1 3 4 500 500 3");
+  // a counter that began again, or a file that went away, is unknown, never negative
+  assertEq(between(at(0, 100, 10, 1, 1, 0), at(60000, 50, 5, 0, 1, 0)).cpu, -1);
+  assertEq(between(at(0, 100, 10, 1, 1, 0), at(60000, -1, -1, -1, 1, 0)).throttled, -1);
+  // every field keeps its place in the row
+  assertEq(JSON.stringify(sampleOf(rowOf(s))), JSON.stringify(s));
+  assertEq(sampleOf([7]).chats, -1);
+}
+
+export function test_an_hour_is_kept_and_only_what_is_new_is_told() {
+  const s = new Stats(at(0, 0, 0, 0, 0, 0));
+  for (let i = 1; i <= 70; i++) {
+    s.minute(at(i * 60000, i * 600, i * 600, 0, 0, i * 10));
+  }
+  const all = s.told(at(70 * 60000 + 3000, 42100, 42100, 0, 2, 701), [], 0);
+  assertEq(all.rows.length as number, 60);
+  assertEq(sampleOf(all.rows[0]).at, 11 * 60000);
+  // three seconds into the minute: the last one's rates, the connections as they are
+  const now = sampleOf(all.now);
+  assertEq(`${now.cpu} ${now.inStates} ${now.sockets} ${all.emptyMs}`, "0.01 10 2 -1");
+  const few = s.told(at(70 * 60000 + 30000, 42300, 42300, 0, 0, 705), [], 68 * 60000);
+  assertEq(few.rows.length as number, 2);
+  assertEq(`${sampleOf(few.now).inStates} ${few.emptyMs}`, `5 ${70 * 60000 + 30000 - 5000}`);
+}
+
+export function test_the_rule() {
+  const ok = sampleOf(rowOf(between(at(0, 0, 0, 0, 0, 0), at(60000, 600, 600, 0, 0, 0))));
+  assertEq(strains(ok, 10000, []).length as number, 0);
+  const bad = ok.clone();
+  bad.mem = 8100;
+  bad.throttled = 0.21;
+  bad.gap = 101;
+  assertEq(strains(bad, 10000, [{ name: "Tågen", ok: 0, failed: 3, tried: 1 }, { name: "Bussarna", ok: 0, failed: 2, tried: 1 }]).length as number, 4);
+  // what isn't known strains nothing
+  const dark = sampleOf([]);
+  assertEq(strains(dark, -1, []).length as number, 0);
+}
+
+export function test_a_feed_that_fails_and_comes_back() {
+  feedSaid("prov", true, 100);
+  feedSaid("prov", false, 200);
+  feedSaid("prov", false, 300);
+  const f = feedList().filter((x) => x.name == "prov")[0];
+  assertEq(`${f.ok} ${f.failed} ${f.tried}`, "100 2 300");
+  feedSaid("prov", true, 400);
+  assertEq(feedList().filter((x) => x.name == "prov")[0].failed, 0);
+}
+
+export async function test_the_order_tells_numbers_and_no_names() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const before = JSON.parse<ServerStats>(await give(server.port, signed(`"act":"stats","since":0`)));
+  const ws = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  assertEq(await hello(ws, "p_aaaaaaaaaa"), "welcome");
+  const no = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  await no.send(`{"type":"hello","version":1,"token":"x"}`);
+  while (await no.receive() != null) {
+    continue;
+  }
+  // a player who stands somewhere gets snapshots: once one has come, it was counted
+  await ws.send(`{"type":"state","state":{"kind":"player","x":60,"y":141,"z":-60,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"idle"}}`);
+  let heard = "";
+  for (let i = 0; i < 200 && !heard.startsWith(`{"type":"snapshot"`); i++) {
+    const m = await ws.receive();
+    heard = m == null ? "" : m.text.clone();
+  }
+  assert(heard.startsWith(`{"type":"snapshot"`), "a snapshot came");
+  const text = await give(server.port, signed(`"act":"stats","since":0`));
+  assert(!text.includes("p_aaaaaaaaaa") && !text.includes("Bo"), text);
+  const s = JSON.parse<ServerStats>(text);
+  const a = sampleOf(before.now);
+  const b = sampleOf(s.now);
+  assertEq(`${b.made - a.made} ${b.refused - a.refused} ${b.players} ${s.emptyMs}`, "2 1 1 -1");
+  assert(b.outSnaps > a.outSnaps && b.outSnapsSize > a.outSnapsSize, "snapshots are counted");
+  assertEq(b.inStates - a.inStates, 1);
+  // and only for the Worker
+  const r = await fetch(`http://127.0.0.1:${server.port}/orders`, { method: "POST", headers: { "x-order": "" } });
+  assertEq(r.status as number, 403);
+  await ws.close();
+  server.close();
+}

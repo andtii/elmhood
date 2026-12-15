@@ -7,6 +7,7 @@ import { FOREVER, mayAct, mayChangeBan, MODERATOR_BAN, WHY, ADMIN_PATH, type Adm
 import { sha256Hex, TOKEN_SECONDS, type Order } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import type { Note } from './notes.ts';
+import type { ServerView } from './serverKeep.ts';
 import { FRESH_SECONDS, memoryAccountStore, type AccountStore } from './signin.ts';
 
 /** How long after signing in with a passkey staff can work (s), before they do it again. */
@@ -38,6 +39,8 @@ export interface Town {
     notes(): Promise<Note[]>;
     /** the note that was taken down, null if there is none */
     removeNote(id: string): Promise<Note | null>;
+    /** how the game server is doing, with its minutes after `since` (epoch ms); one that sleeps isn't woken */
+    server(since: number): Promise<ServerView>;
 }
 
 type Ctx = { store: AdminStore; town: Town; me: PlayerRow; since: number; sec: number; url: URL; body: Record<string, unknown> };
@@ -83,6 +86,12 @@ async function overview(c: Ctx): Promise<Response> {
         view.log = await c.store.logs(LOG_SHOWN);
     }
     return json(view);
+}
+
+/** ?since=<epoch ms>: only the minutes after it (the page has the others). */
+async function server(c: Ctx): Promise<Response> {
+    const since = Number(c.url.searchParams.get('since') ?? 0);
+    return json(await c.town.server(Number.isFinite(since) && since > 0 ? since : 0));
 }
 
 async function search(c: Ctx): Promise<Response> {
@@ -166,7 +175,7 @@ async function takeDown(c: Ctx): Promise<Response> {
     return done();
 }
 
-const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search };
+const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search, '/server': server };
 const POST: Record<string, (c: Ctx) => Promise<Response>> = { '/ban': ban, '/unban': unban, '/rename': rename, '/role': role, '/note': takeDown };
 
 /** Who of the staff a request comes from, by its session cookie, or the refusal: the same rule for

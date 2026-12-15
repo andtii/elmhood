@@ -10,7 +10,7 @@ import { decodeServer } from "../src/protocol";
 import { checkOrder, checkToken } from "../src/token";
 import { mint } from "./token.test";
 
-const KEY = "orders-test-key-0123456789";
+export const KEY = "orders-test-key-0123456789";
 // the same key and order as VECTOR_KEY / VECTOR_ORDER in packages/protocol/src/jointoken.test.ts
 const VECTOR_KEY = "elmhood-test-key-0123456789abcdef";
 const VECTOR_ORDER = "eyJhY3QiOiJkcm9wIiwicGlkIjoicF9UZXN0VmVjdG9yIiwiaG9sZCI6MzAwLCJ0ZXh0IjoiSGVqIGTDpSIsImV4cCI6MTgwMDAwMDAzMH0.dAvT5L1SfZJ_Pj-SrhO3ZDZiAQRtdCI_GI80lH1wqXQ";
@@ -25,17 +25,17 @@ function sign(key: string, what: string, json: string): string {
 }
 
 /** An order signed like the Worker does; `rest`: its JSON fields but for exp. */
-function signed(rest: string): string {
+export function signed(rest: string): string {
   return sign(KEY, "order:", `{${rest},"exp":${now() + 30}}`);
 }
 
-async function give(port: number, order: string): Promise<string> {
+export async function give(port: number, order: string): Promise<string> {
   const r = await fetch(`http://127.0.0.1:${port}/orders`, { method: "POST", headers: { "x-order": order } });
   return await r.text();
 }
 
 /** Says hello; "welcome", the error's code, or "closed". */
-async function hello(ws: WebSocket, pid: string): Promise<string> {
+export async function hello(ws: WebSocket, pid: string): Promise<string> {
   await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token: mint(KEY, pid, "Bo", now() + 300) }));
   return await heard(ws);
 }

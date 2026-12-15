@@ -42,6 +42,7 @@ import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order }
 import { handBack, keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
 import { BUS_QUOTA_HEADER } from '../../../packages/protocol/src/busQuota.ts';
 import { handQuota, keepQuota } from '../../../packages/protocol/src/busQuotaKeep.ts';
+import { KEEP_EVERY_MS, Quiet, ServerHistory, serverView, SLEEP_MS, type ServerView } from '../../../packages/protocol/src/serverKeep.ts';
 import { handTrains, keepTrains } from '../../../packages/protocol/src/trainKeep.ts';
 import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
 import { handleAdmin, photoAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
@@ -82,6 +83,8 @@ interface Env {
     EVENTS_ICS_URL?: string;
     /** id of the deployed game-server build (`wrangler deploy --var SERVER_BUILD:…`, see build.sh) */
     SERVER_BUILD?: string;
+    /** the commit that was deployed (package.json `deploy`), for the admin page */
+    COMMIT?: string;
     /** players and sessions: the D1 database `elmhood` (EU jurisdiction), see set-up-accounts.sh */
     DB?: D1Database;
     /** secret: signs join tokens (set-up-accounts.sh); the game server checks them with it */
@@ -130,6 +133,8 @@ function town(env: Env): DurableObjectStub<GameServer> {
 }
 
 const PORT = 8080;
+/** The container's size: 1/16 vCPU, 256 MiB (raise to 'basic' for more players). */
+const SIZE = 'lite';
 const GAME_PATHS = new Set(['/ws', '/trains', '/planes', '/buses', '/events', '/health']);
 /** paths the Worker's Durable Object answers itself (no container needed) */
 const WORKER_PATHS = new Set(['/notes', '/weather', '/wishes']);
@@ -280,7 +285,7 @@ async function api(request: Request, env: Env): Promise<Response> {
         await ensureSchema(env.DB!);
         if (admin) {
             const game = town(env);
-            const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id) };
+            const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id), server: (since) => game.server(since) };
             return await handleAdmin(request, d1AdminStore(env.DB!), here);
         }
         if (scores) {
@@ -333,6 +338,13 @@ export class GameServer extends DurableObject<Env> {
     private wishes = new WishesFeed({ fetch: (url, init) => fetch(url, init), get: () => this.ctx.storage.get('wishes'), put: (b) => this.ctx.storage.put('wishes', b) });
     /** when the rounds are next asked for (null: not while nobody plays; gameSave.ts) */
     private roundsAt: number | null = null;
+    /** how the game server is doing (serverKeep.ts): the day's minutes, when they are next fetched
+     *  (null: not while nobody uses the server), and whether anybody does */
+    private history = new ServerHistory(this.keeper());
+    private statsAt: number | null = null;
+    private quiet = new Quiet(Date.now());
+    /** the run of the container being watched: a notice of an earlier one's end is none of ours */
+    private run: object | null = null;
 
     /** this object is the town's new home and has to bring the old one's data over first (move.ts) */
     private readonly isNew = TOWN.home !== null && (this.ctx.id.jurisdiction === TOWN.home || this.ctx.id.name === TOWN.name);
@@ -368,10 +380,7 @@ export class GameServer extends DurableObject<Env> {
         this.retired = true;
         const c = this.ctx.container;
         if (c?.running) {
-            if (accountsOn(this.env)) {
-                await keepRounds(this.keeper()).catch((e: Error) => { console.error(`keeping the rounds failed: ${e.message}`); return false; });
-                await keepTrains(this.keeper()).catch((e: Error) => { console.error(`keeping the trains failed: ${e.message}`); return false; });
-            }
+            if (accountsOn(this.env)) await this.keepAll();
             await c.destroy();
         }
         await this.ctx.storage.deleteAlarm();
@@ -400,6 +409,11 @@ export class GameServer extends DurableObject<Env> {
 
     /** To the game server in the container, started when it isn't running. */
     private async forward(request: Request): Promise<Response> {
+        this.quiet.enter(Date.now());
+        try { return await this.pass(request); } finally { this.quiet.leave(Date.now()); }
+    }
+
+    private async pass(request: Request): Promise<Response> {
         try {
             this.starting ??= this.start().finally(() => { this.starting = null; });
             await this.starting;
@@ -411,6 +425,10 @@ export class GameServer extends DurableObject<Env> {
         if (this.roundsAt === null && accountsOn(this.env)) {
             this.roundsAt = Date.now() + SAVE_EVERY_MS;
             await this.wake(this.roundsAt);
+        }
+        if (this.statsAt === null && accountsOn(this.env)) {
+            this.statsAt = Date.now() + KEEP_EVERY_MS;
+            await this.wake(this.statsAt);
         }
         const url = new URL(request.url);
         url.protocol = 'http:';
@@ -434,11 +452,7 @@ export class GameServer extends DurableObject<Env> {
     private async health(request: Request): Promise<Response> {
         const r = await this.forward(request);
         const body: Record<string, unknown> = await r.json<Record<string, unknown>>().catch(() => ({}));
-        // at most 2 s (releases wait on /health); a failure is asked again next time
-        colo ??= fetch('https://www.cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(2000) }).then((t) => t.text()).then((t) => /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? null).catch(() => null);
-        const here = await colo;
-        if (here === null) colo = null;
-        body.town = { jurisdiction: this.ctx.id.jurisdiction ?? 'none', colo: here ?? '?' };
+        body.town = { jurisdiction: this.ctx.id.jurisdiction ?? 'none', colo: await dataCentre() ?? '?' };
         return new Response(JSON.stringify(body), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
 
@@ -492,16 +506,80 @@ export class GameServer extends DurableObject<Env> {
     /** What the game server answers, null if it doesn't. While it sleeps nobody is online: it isn't woken. */
     async order(o: Order): Promise<{ online?: string[] } | null> {
         await this.arrive();
+        // nor kept awake by the page asking who is in
+        if (!this.ctx.container!.running || (o.act === 'who' && this.quiet.empty)) return { online: [] };
+        const r = await this.keeper().order(o);
+        try { return r?.status === 200 ? JSON.parse(r.text) as { online?: string[] } : null; } catch { return null; }
+    }
+
+    /** How the game server is doing, for the admin page: its minutes after `since`. One that sleeps
+     *  isn't woken, and one nobody uses isn't kept awake (serverKeep.ts `Quiet`). */
+    async server(since: number): Promise<ServerView> {
+        await this.arrive();
         const c = this.ctx.container!;
-        if (!c.running) return { online: [] };
-        try {
-            const headers = { [ORDER_HEADER]: await signOrder(o, this.env.JOIN_KEY!, Math.floor(Date.now() / 1000)) };
-            const r = await c.getTcpPort(PORT).fetch(`http://container${ORDERS_PATH}`, { method: 'POST', headers });
-            return r.ok ? await r.json<{ online?: string[] }>() : null;
-        } catch (e) {
-            console.error(`order ${o.act} failed: ${(e as Error).message}`);
-            return null;
-        }
+        const starting = this.starting !== null;
+        let answered = true;
+        if (c.running && !starting && !this.quiet.empty) answered = await this.hearServer();
+        else if (c.running && !starting) await this.letSleep();
+        const events = eventsHere(this.env) ? [await this.eventsFeed().feed()] : [];
+        return serverView(this.history, {
+            running: c.running, starting, answered, size: SIZE, colo: await dataCentre(),
+            feeds: [...this.weather.feeds.values(), ...events], commit: (await this.history.starts()).at(-1)?.commit ?? '',
+        }, since);
+    }
+
+    /** Asks the running server for its minutes. Whether it answered. */
+    private async hearServer(): Promise<boolean> {
+        const asked = Date.now();
+        const s = await this.history.hear(asked);
+        if (s) this.quiet.heard(asked, s.emptyMs);
+        return !!s;
+    }
+
+    /** Stops a server nobody has used for SLEEP_MS: the rounds are kept first, as before a deploy. */
+    private async letSleep(): Promise<void> {
+        const c = this.ctx.container!;
+        const slept = await this.quiet.sleep(Date.now, {
+            save: () => this.keepAll(),
+            ask: async () => {
+                const s = await this.history.hear(Date.now());
+                await this.history.keep();
+                return s?.emptyMs ?? null;
+            },
+            stop: () => this.stop('sleep'),
+        }).catch((e: Error) => { console.error(`letting the server sleep failed: ${e.message}`); return false; });
+        if (slept) console.log(`server: nobody for ${SLEEP_MS / 60_000} min, stopped${c.running ? ' (still running)' : ''}`);
+    }
+
+    /** What outlives the server: the rounds being played (gameSave.ts), and the trains as they run
+     *  (trainKeep.ts): last, so they are as fresh as can be. */
+    private async keepAll(): Promise<void> {
+        await keepRounds(this.keeper()).catch((e: Error) => { console.error(`keeping the rounds failed: ${e.message}`); return false; });
+        await keepTrains(this.keeper()).catch((e: Error) => { console.error(`keeping the trains failed: ${e.message}`); return false; });
+    }
+
+    /** why this object is stopping the container itself */
+    private stopped: 'version' | 'secret' | 'sleep' | undefined;
+
+    private async stop(why: 'version' | 'secret' | 'sleep'): Promise<void> {
+        const c = this.ctx.container!;
+        this.stopped = why;
+        this.run = null;
+        await c.destroy();
+        for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
+    }
+
+    /** Notes when the container stops by itself, and its exit code. */
+    private watch(): void {
+        if (this.run) return;
+        const run = this.run = {};
+        const over = async (code: number | null) => {
+            if (this.run !== run) return;   // we stopped it (`stop`)
+            this.run = null;
+            console.log(`server: the container stopped by itself (exit code ${code ?? 'unknown'})`);
+            await this.history.ended(Date.now(), code, this.quiet.drowsy(Date.now()));
+        };
+        this.ctx.waitUntil(this.ctx.container!.monitor().then(() => over(0), (e: { exitCode?: number }) => over(e.exitCode ?? null)).catch((e: Error) => console.error(`noting the stop failed: ${e.message}`)));
     }
 
     /** The I/O of keeping the rounds over a restart (gameSave.ts): orders to the running server, this object's storage. */
@@ -528,7 +606,7 @@ export class GameServer extends DurableObject<Env> {
         };
     }
 
-    /** An alarm at `at` unless one comes sooner (the rounds and the events' pictures share it). */
+    /** An alarm at `at` unless one comes sooner (the rounds, the server's minutes and the events' pictures share it). */
     private async wake(at: number) {
         const now = await this.ctx.storage.getAlarm();
         if (now === null || at < now) await this.ctx.storage.setAlarm(at);
@@ -580,12 +658,19 @@ export class GameServer extends DurableObject<Env> {
             const playing = accountsOn(this.env) && (await keepRounds(this.keeper()));
             this.roundsAt = playing ? now + SAVE_EVERY_MS : null;
         }
-        if (this.roundsAt !== null) next = next === null ? this.roundsAt : Math.min(next, this.roundsAt);
+        if (this.statsAt !== null && now >= this.statsAt) {
+            // once more after the last one has left, then not until somebody comes
+            const on = this.ctx.container!.running && !this.quiet.empty && (await this.hearServer());
+            if (on) await this.history.keep();
+            this.statsAt = this.ctx.container!.running && !this.quiet.empty ? now + KEEP_EVERY_MS : null;
+        }
+        for (const at of [this.roundsAt, this.statsAt]) if (at !== null) next = next === null ? at : Math.min(next, at);
         if (next !== null) await this.ctx.storage.setAlarm(next);
     }
 
     private async start() {
         const c = this.ctx.container!;
+        await this.quiet.ready();
         // A running container keeps the image and environment it started with: restart it when
         // the deployed server build or the secret changed since. Without this a deploy that
         // changes the server never reaches players while anyone stays connected. Only a SHA-256
@@ -596,16 +681,17 @@ export class GameServer extends DurableObject<Env> {
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             // the rounds being played go to the new server (gameSave.ts)
             if (accountsOn(this.env)) {
-                await keepRounds(this.keeper());
-                // and the trains as they run (trainKeep.ts): last, so they are as fresh as can be
-                await keepTrains(this.keeper()).catch((e: Error) => { console.error(`keeping the trains failed: ${e.message}`); return false; });
+                if (await this.hearServer()) await this.history.keep().catch((e: Error) => console.error(`keeping the minutes failed: ${e.message}`));
+                await this.keepAll();
             }
-            await c.destroy();
-            for (let i = 0; i < 40 && c.running; i++) await new Promise((ok) => setTimeout(ok, 250));
+            const build = await this.ctx.storage.get<string>('serverBuild');
+            await this.stop(build === this.env.SERVER_BUILD ? 'secret' : 'version');
         }
         const fresh = !c.running;
         if (fresh) {
-            await this.ctx.storage.put('keyFingerprint', fp);
+            await this.ctx.storage.put({ keyFingerprint: fp, serverBuild: this.env.SERVER_BUILD ?? '' });
+            await this.history.started(Date.now(), this.env.COMMIT ?? '', this.stopped).catch((e: Error) => console.error(`noting the start failed: ${e.message}`));
+            this.stopped = undefined;
             const env: Record<string, string> = {};
             if (this.env.TRAFIKVERKET_API_KEY) env.TRAFIKVERKET_API_KEY = this.env.TRAFIKVERKET_API_KEY;
             if (this.env.TRAFIKLAB_RT_KEY) env.TRAFIKLAB_RT_KEY = this.env.TRAFIKLAB_RT_KEY;
@@ -618,11 +704,12 @@ export class GameServer extends DurableObject<Env> {
             } else {
                 warnAccountsOff(this.env);
             }
-            // lite: 1/16 vCPU, 256 MiB (raise to 'basic' for more players); internet: Trafikverket and Trafiklab APIs
-            c.start({ image: c.images.base, instance: 'lite', enableInternet: true, env });
+            // internet: Trafikverket and Trafiklab APIs
+            c.start({ image: c.images.base, instance: SIZE, enableInternet: true, env });
         }
+        this.watch();
         // sleep when nobody is connected for a while (billing stops while asleep)
-        await c.setInactivityTimeout(10 * 60 * 1000);
+        await c.setInactivityTimeout(SLEEP_MS);
         // wait until the server answers
         for (let i = 0; i < 60; i++) {
             try {
@@ -652,8 +739,15 @@ async function fingerprint(s: string): Promise<string> {
     return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** This isolate's data centre, from Cloudflare's trace (for /health). */
+/** This isolate's data centre, from Cloudflare's trace. */
 let colo: Promise<string | null> | null = null;
+async function dataCentre(): Promise<string | null> {
+    // at most 2 s (releases wait on /health); a failure is asked again next time
+    colo ??= fetch('https://www.cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(2000) }).then((t) => t.text()).then((t) => /^colo=([A-Z]{3})$/m.exec(t)?.[1] ?? null).catch(() => null);
+    const here = await colo;
+    if (here === null) colo = null;
+    return here;
+}
 
 /** The group chat's word filter (the private list), made once per isolate. */
 let words: WordFilter | null = null;

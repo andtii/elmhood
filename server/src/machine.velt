@@ -1,0 +1,87 @@
+// What the container lets us read of itself: the memory and the processor time used, their limits
+// and how often we were held back. From the cgroup's files (version 2); without them the process's
+// own figures from /proc, which know no limits. /proc/meminfo and /proc/stat are never used: in a
+// container they tell of the machine it stands on.
+import { readFile } from "velt/fs";
+
+/** -1: can't be read. `cpu`: processor time used since the start (ms); `periods`, `held`: the
+ *  kernel's periods, and those in which we were held back. */
+export type Machine = { mem: number; memLimit: number; memFrom: string; cpu: number; cpuLimit: number; cpuFrom: string; periods: number; held: number; oom: number };
+
+const CGROUP: string = "/sys/fs/cgroup";
+/** Linux tells a process's time in hundredths of a second, whatever the machine. */
+const JIFFY_MS: number = 10;
+
+async function text(path: string): Promise<string> {
+  try {
+    return await readFile(path);
+  } catch (e) {
+    return "";
+  }
+}
+
+/** A whole number, -1 when it is none ("max": no limit). */
+function whole(s: string): number {
+  const n = parseFloat(s.trim());
+  return n >= 0 ? n : -1;
+}
+
+/** The number after `name` in a file of "name value" lines (a colon after the name is fine). */
+export function field(text: string, name: string): number {
+  for (const line of text.split("\n")) {
+    const l = line.replaceAll("\t", " ");
+    if (l.startsWith(`${name} `) || l.startsWith(`${name}: `)) {
+      return whole(l.slice(l.indexOf(" ")));
+    }
+  }
+  return -1;
+}
+
+/** Processor time of /proc/self/stat (ms): user and system, the 14th and 15th field; the name
+ *  before them, in brackets, may hold anything. */
+export function processTime(stat: string): number {
+  const f = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  if (stat == "" || f.length < 13) {
+    return -1;
+  }
+  const user = whole(f[11]);
+  const system = whole(f[12]);
+  return user < 0 || system < 0 ? -1 : (user + system) * JIFFY_MS;
+}
+
+/** What the files say: `current`, `most`, `stat`, `events` (memory.*), `cpuMax`, `cpuStat`, and the
+ *  process's `status` and `self` (/proc/self/stat). An unreadable file is "". */
+export function machineFrom(current: string, most: string, stat: string, events: string, cpuMax: string, cpuStat: string, status: string, self: string): Machine {
+  const m: Machine = { mem: -1, memLimit: whole(most), memFrom: "", cpu: -1, cpuLimit: -1, cpuFrom: "", periods: -1, held: -1, oom: field(events, "oom_kill") };
+  const used = whole(current);
+  const rss = field(status, "VmRSS");
+  if (used >= 0) {
+    m.mem = Math.max(0, used - Math.max(0, field(stat, "inactive_file")));
+    m.memFrom = "container";
+  } else if (rss >= 0) {
+    m.mem = rss * 1024;
+    m.memFrom = "process";
+  }
+  const usec = field(cpuStat, "usage_usec");
+  const own = processTime(self);
+  if (usec >= 0) {
+    m.cpu = usec / 1000;
+    m.cpuFrom = "container";
+    m.periods = field(cpuStat, "nr_periods");
+    m.held = field(cpuStat, "nr_throttled");
+  } else if (own >= 0) {
+    m.cpu = own;
+    m.cpuFrom = "process";
+  }
+  const max = cpuMax.trim().split(" ");
+  if (max.length == 2 && whole(max[0]) > 0 && whole(max[1]) > 0) {
+    m.cpuLimit = whole(max[0]) / whole(max[1]);
+  }
+  return m;
+}
+
+export async function readMachine(): Promise<Machine> {
+  return machineFrom(
+    await text(`${CGROUP}/memory.current`), await text(`${CGROUP}/memory.max`), await text(`${CGROUP}/memory.stat`), await text(`${CGROUP}/memory.events`),
+    await text(`${CGROUP}/cpu.max`), await text(`${CGROUP}/cpu.stat`), await text("/proc/self/status"), await text("/proc/self/stat"));
+}

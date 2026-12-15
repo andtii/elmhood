@@ -1,12 +1,13 @@
 // How the town's tick keeps its time over the last minute, for /health: the longest gap between two
 // ticks, and how long a tick's own work takes (mean and longest). A gap much longer than 1000 /
 // TICK_HZ with little work in the ticks: something else held the server.
+import { LATE_MS } from "../../packages/protocol/src/serverStats";
 
 /** Numbers are kept per slot of this long (ms), and the last SLOTS of them are told of. */
 const SLOT_MS: number = 5000;
 const SLOTS: usize = 12;
 
-type Slot = { n: number; gap: number; sum: number; work: number };
+type Slot = { n: number; gap: number; sum: number; work: number; late: number };
 /** Over the last minute: ticks, the longest gap between two (ms), a tick's work, mean and longest (ms). */
 export type TickTimes = { n: number; gap: number; work: number; workMax: number };
 
@@ -19,7 +20,7 @@ export class TickMeter {
   tick(start: number, end: number) {
     if (start - this.from >= SLOT_MS) {
       this.from = start;
-      this.slots.push({ n: 0, gap: 0, sum: 0, work: 0 });
+      this.slots.push({ n: 0, gap: 0, sum: 0, work: 0, late: 0 });
       if (this.slots.length > SLOTS) {
         this.slots = this.slots.slice(1);
       }
@@ -28,10 +29,20 @@ export class TickMeter {
     s.n += 1;
     if (this.last >= 0) {
       s.gap = Math.max(s.gap, start - this.last);
+      s.late += start - this.last > LATE_MS ? 1 : 0;
     }
     this.last = start;
     s.sum += end - start;
     s.work = Math.max(s.work, end - start);
+  }
+
+  /** How many of the last minute's ticks were late (the admin page; not in /health). */
+  lates(): number {
+    let n = 0;
+    for (const s of this.slots) {
+      n += s.late;
+    }
+    return n;
   }
 
   /** The last minute's numbers, to a tenth of a millisecond. */
