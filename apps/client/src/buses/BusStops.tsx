@@ -32,7 +32,7 @@ function signsOf(p: Prepared): Sign[] {
             let best = Infinity;
             const o = { x: 0, z: 0, dx: 0, dz: -1 };
             for (const l of p.lines) {
-                const pr = project(l, s.x, s.z);
+                const pr = project(l, s.x, s.z, best);
                 if (pr.off < best) { best = pr.off; pointAt(l, pr.s, o); }
             }
             a = Math.atan2(o.dx, o.dz);

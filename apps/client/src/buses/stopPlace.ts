@@ -30,7 +30,7 @@ export function stopsOut(p: Prepared): StopOut[] {
         const s = p.tt.stops[i]!, [x, z] = s.pole.length === 3 ? [s.pole[0]!, s.pole[1]!] : [s.x, s.z];
         let line: Line | null = null, best = 8;
         for (const l of p.lines) {
-            const at = project(l, x, z);
+            const at = project(l, x, z, best);
             if (at.off >= best) continue;
             pointAt(l, at.s, o);
             if ((x - o.x) * -o.dz + (z - o.z) * o.dx > 0) { best = at.off; line = l; }

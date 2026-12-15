@@ -15,7 +15,7 @@ import { startTimetable } from '../trains/timetable.ts';
 import { liveDelays, prepare, serviceBase, stockholmDate, type Live, type Prepared } from './plan.ts';
 import region from '../../../../town/region.json';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
-import { BusTowns, RETRY_MS } from './towns.ts';
+import { BusTowns, RETRY_MS, Together } from './towns.ts';
 import { LINE_TOWNS, withLine } from './line.ts';
 import type { BusTimetable } from '@elmhood/protocol';
 import { watched } from '../version/watch.ts';
@@ -43,6 +43,11 @@ const places = new BusTowns<Prepared>(towns, (k) => townFiles[`../../../../town/
  *  failed (fetched again RETRY_MS later), the town's own trips run, cut at its edge. */
 const lineFiles = import.meta.glob<{ default: unknown }>('../../../../town/bus-lines/*.json');
 const lines = new Map<string, BusTimetable | null>(), lineRetry = new Map<string, number>();
+/** Once for all that were asked for together: each time the timetable, the stops, their signs and the buses drawn are made again. */
+const linesCome = new Together(() => places.relay((key, tt) => {
+    for (const [n, l] of lines) if (l && LINE_TOWNS[n]!.includes(key)) tt = withLine(tt, l);
+    return tt;
+}));
 let drawn = false;
 function wantLines() {
     if (!drawn) return;
@@ -50,13 +55,8 @@ function wantLines() {
         const file = lineFiles[`../../../../town/bus-lines/${name}.json`];
         if (!file || lines.has(name) || !keys.includes(places.area) || Date.now() < (lineRetry.get(name) ?? 0)) continue;
         lines.set(name, null);
-        void file().then((m) => {
-            lines.set(name, m.default as BusTimetable);
-            places.relay((key, tt) => {
-                for (const [n, l] of lines) if (l && LINE_TOWNS[n]!.includes(key)) tt = withLine(tt, l);
-                return tt;
-            });
-        }, () => { lines.delete(name); lineRetry.set(name, Date.now() + RETRY_MS); });
+        linesCome.add(file().then((m) => { lines.set(name, m.default as BusTimetable); },
+            (e) => { lines.delete(name); lineRetry.set(name, Date.now() + RETRY_MS); throw e; }));
     }
 }
 /** Buses.tsx has drawn a picture: the lines may come now. */
