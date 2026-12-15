@@ -12,7 +12,7 @@ import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
 import { isTeamSport, rulesFor, sportOf } from './sports.ts';
 import { happening, readTeam, teamView, type Frame } from './frame.ts';
-import { takesKey } from './sides.ts';
+import { EndScreen, MOVE_KEYS, takesKey } from './sides.ts';
 
 /** A stick that moves sends at most this often (ms); a button at once; nothing new, once a second. */
 const STICK_EVERY = 33, STILL_EVERY = 1000;
@@ -59,12 +59,19 @@ type Live = {
 let live: Live | null = null;
 const keys = new Set<string>();
 let listening = false;
+const endScreen = new EndScreen();
 
 /** In the capture phase, before the town's keys: the match's own keys stop here while it is played
  *  (E would open the emote wheel, K the wardrobe, J another lobby). A key let go always goes on, so
  *  nothing in town stays held. */
 function onKey(e: KeyboardEvent) {
     if (e.type === 'keyup') { keys.delete(e.code); return; }
+    if (live?.ended) {
+        // the end screen: Esc closes it, and a step (heard, but left to the town too) does
+        if (e.code === 'Escape') { endScreen.escape(); e.stopPropagation(); }
+        else if (takesKey(e.code, e.target as HTMLElement | null, true, MOVE_KEYS)) keys.add(e.code);
+        return;
+    }
     if (!takesKey(e.code, e.target as HTMLElement | null, !!live && !live.ended)) return;
     e.stopPropagation();
     keys.add(e.code);
@@ -200,6 +207,7 @@ function finish(score: [number, number], aborted = false) {
     const l = live;
     if (!l || l.ended) return;
     l.ended = true;
+    endScreen.open(performance.now());
     court.result = { score, seat: court.seat, two: court.two, aborted };
     court.score = score;
 }
@@ -237,6 +245,10 @@ export function courtFrame(_dt: number, now: number): { frame: Frame; rules: Tea
     if (!g && !l.ended) finish([...court.score], true);   // the game is gone, and no end came: we left
     const f = l.follow?.shown(l.ended ? -1 : courtSeats.mine, now) ?? null;
     if (l.ended) {
+        if (court.result) {
+            const p = readPad();
+            if (endScreen.goes(performance.now(), p.mx !== 0 || p.my !== 0)) court.result = null;
+        }
         if (!court.result) { live = null; court.on = false; listen(false); return null; }
         return { frame: f ?? opening(l), rules: l.rules, board: l.board };
     }
@@ -268,7 +280,7 @@ function show(f: Frame, seat: number) {
 /** For the browser check (probe.ts): the match we play, our seat, who sits where, the newest step heard. */
 export function courtProbe() {
     const l = live;
-    return { on: court.on, game: l?.game ?? -1, seat: courtSeats.mine, who: [...courtSeats.who], here: [...courtSeats.here], tick: l?.follow?.newest?.tick ?? -1, phase: court.phase, ended: l?.ended ?? false };
+    return { on: court.on, game: l?.game ?? -1, seat: courtSeats.mine, who: [...courtSeats.who], here: [...courtSeats.here], tick: l?.follow?.newest?.tick ?? -1, phase: court.phase, ended: l?.ended ?? false, result: !!court.result };
 }
 
 /** Whether a court match holds the player (no walking, the court's camera). */

@@ -72,7 +72,7 @@
 //                            and my disc in the air ({ x, y, z, phase } or null)
 //   __elmhood.games()        the games the server lists, mine (-1: none), and the "back in the game" line after a reload
 //   __elmhood.court()        the team match we play (court/session.ts): its game, our seat, who sits where and is
-//                            here, the newest step heard, the phase
+//                            here, the newest step heard, the phase, whether the end screen shows
 //   __elmhood.play(a, board) a game action (play, open, host, join, leave ...), as the games' buttons send it
 //   __elmhood.lifts()        the lifts found (lift/): id, the car's floor y, what it does (idle, opening, open,
 //                            closing, moving, remote), how open its doors are, the stop, solid near us

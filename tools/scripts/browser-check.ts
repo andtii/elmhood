@@ -1582,11 +1582,15 @@ async function checkMatch(a: P, b: P) {
         const ok = seen.tick > ca.tick && back.s.id !== idB && seen.seat === ca.seat;
         report('match', ok, `A and B played ${PITCH.id} (game ${lobby.id}) on seats ${ca.seat} and ${cb.seat}; B reloaded and was back on seat ${back.c.seat} as #${back.s.id} (before #${idB}) after ${((Date.now() - t) / 1000).toFixed(0)} s, at step ${back.c.tick}; A played on (step ${seen.tick}) and sees B here`);
         await Promise.all([a, b].map((p) => probe(p, (e) => e.play('leave'))));
-        // leaving shows the end screen, and the player stands still under it until it is closed
-        for (const p of [a, b]) {
-            await p.page.locator('.ct-end .ct-btn').tap({ timeout: 15000 * SLOW });
-            await until(`${p.name} off the pitch`, 10000, () => probe(p, (e) => !e.court().on), 300);
-        }
+        // leaving shows the end screen, under which the player stands still: a step closes it (A),
+        // and it goes by itself (B)
+        await Promise.all([a, b].map((p) => until(`${p.name}'s end screen`, 10000, () => probe(p, (e) => !!e.court().result), 200)));
+        const shown = Date.now();
+        await a.page.keyboard.down('KeyW');
+        await until('A off the pitch after a step', 3000 * SLOW, () => probe(a, (e) => !e.court().on), 100).finally(() => a.page.keyboard.up('KeyW'));
+        const stepped = Date.now() - shown;
+        await until('B\'s end screen to go by itself', 15000 * SLOW, () => probe(b, (e) => !e.court().on), 300);
+        report('match', true, `after leaving: A's end screen went at a step (${(stepped / 1000).toFixed(1)} s), B's by itself after ${((Date.now() - shown) / 1000).toFixed(1)} s`);
     } catch (e) {
         const s = await Promise.all([a, b].map((p) => probe(p, (e) => JSON.stringify(e.court())).catch(() => '?')));
         report('match', false, `${(e as Error).message} ${s.join(' ')}`);
