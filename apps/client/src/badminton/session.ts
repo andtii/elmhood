@@ -3,7 +3,7 @@
 // wire. It rides on the court relay (court.ts, server/src/court.velt): pads to the host, frames
 // from it, `end` with the score. The hall (Hall.tsx) steps and draws it, BadHud.tsx shows it.
 import { signal } from 'sigx';
-import type { Board, ClientMessage, CourtOutMsg, GameInfo } from '@elmhood/protocol';
+import { COURT_PAD_MS, type Board, type ClientMessage, type CourtOutMsg, type GameInfo } from '@elmhood/protocol';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
@@ -36,7 +36,8 @@ type Live = {
     game: number; board: Board; host: boolean; seat: number;
     g: Game | null;
     frames: { at: number; f: Frame }[];
-    remotePad: Pad; padSent: string; padAt: number; frameAt: number;
+    /** the other player's pad and when it came: without one lately they are away, and the computer plays for them */
+    remotePad: Pad; remoteAt: number; padSent: string; padAt: number; frameAt: number;
     pending: BadEvent[]; acc: number; ended: boolean; savedAt: number;
 };
 let live: Live | null = null;
@@ -150,10 +151,31 @@ function happened(events: BadEvent[], seat: number) {
     if (events.length) badEvents.on(events, seat);
 }
 
+/** Who runs the match now (`host`; the place in `players` is the side one plays). The one who takes over goes on from the last frame
+ *  it had; the one who was away when it did gets frames from then on. */
+function hostNow(l: Live, gi: GameInfo) {
+    const host = gi.host === play.myId, two = gi.players.length > 1;
+    if (host === l.host) return;
+    l.host = host;
+    if (host) {
+        const last = l.frames.at(-1)?.f;
+        const humans: [boolean, boolean] = [false, false];
+        humans[l.seat] = true; humans[1 - l.seat] = two;
+        l.g = last ? gameFrom(last, humans) : null;
+        l.remotePad = { ...NO_PAD }; l.remoteAt = -1e9; l.acc = 0; l.pending = [];
+    } else {
+        l.frames = l.g ? [{ at: performance.now(), f: frameOf(l.g) }] : [];
+        l.g = null; l.padSent = '';
+    }
+}
+
 badWire.onMsg = (m) => {
     const l = live;
     if (!l || m.game !== l.game) return;
-    if (m.action === 'pad' && l.host) { const p = decodePad(m.data); if (p) l.remotePad = p; }
+    // a hidden page draws no frames, but hears: the match may have gone over to the other page
+    const gi = myGame();
+    if (gi) hostNow(l, gi);
+    if (m.action === 'pad' && l.host) { const p = decodePad(m.data); if (p) { l.remotePad = p; l.remoteAt = performance.now(); } }
     else if (m.action === 'frame' && !l.host) {
         const f = decodeFrame(m.data);
         if (!f) return;
@@ -185,7 +207,7 @@ export function badFrame(dt: number, now: number): BadView | null {
         const board = BOARDS.find((b) => b.id === gi.board && b.court);
         if (board) {
             const seat = seatFor(gi.id, gi.players, play.myId, kept());
-            live = { game: gi.id, board, host: gi.players[0] === play.myId, seat, g: null, frames: [], remotePad: { ...NO_PAD }, padSent: '', padAt: -1e9, frameAt: -1e9, pending: [], acc: 0, ended: false, savedAt: 0 };
+            live = { game: gi.id, board, host: gi.host === play.myId, seat, g: null, frames: [], remotePad: { ...NO_PAD }, remoteAt: now, padSent: '', padAt: -1e9, frameAt: -1e9, pending: [], acc: 0, ended: false, savedAt: 0 };
             bad.on = true; bad.name = board.name; bad.seat = seat; bad.two = gi.players.length > 1;
             bad.result = null; bad.score = [0, 0]; bad.banner = '';
             listen(true);
@@ -207,13 +229,7 @@ export function badFrame(dt: number, now: number): BadView | null {
     }
     const two = gi!.players.length > 1;
     bad.two = two;
-    if (gi!.players[0] === play.myId && !l.host) {
-        l.host = true;
-        const last = l.frames.at(-1)?.f;
-        const humans: [boolean, boolean] = [false, false];
-        humans[l.seat] = true; humans[1 - l.seat] = two;
-        l.g = last ? gameFrom(last, humans) : null;
-    }
+    hostNow(l, gi!);
     if (gi!.phase === 'counting') {
         if (!l.g && l.host) l.g = newGame([true, two], (gi!.id * 7919) | 1);
         const f = l.g ? frameOf(l.g) : l.frames.at(-1)?.f ?? frameOf(newGame([true, true]));
@@ -223,13 +239,14 @@ export function badFrame(dt: number, now: number): BadView | null {
     if (l.host) {
         const g = l.g ?? (l.g = restore(l, two) ?? newGame(l.seat === 0 ? [true, two] : [two, true], (gi!.id * 7919) | 1));
         if (now - l.savedAt > 1000) { l.savedAt = now; keep(l.game, l.seat, g); }
-        g.humans[l.seat] = true; g.humans[1 - l.seat] = two;
+        const here = two && performance.now() - l.remoteAt < COURT_PAD_MS;
+        g.humans[l.seat] = true; g.humans[1 - l.seat] = here;
         l.acc = Math.min(l.acc + dt, 0.25);
         while (l.acc >= DT) {
             l.acc -= DT;
             const pads: (Pad | null)[] = [null, null];
             pads[l.seat] = pad;
-            if (two) pads[1 - l.seat] = l.remotePad;
+            if (here) pads[1 - l.seat] = l.remotePad;
             step(g, pads, DT);
             if (g.events.length) { l.pending.push(...g.events); happened(g.events.slice(), l.seat); }
             if (g.phase === 'over') break;
