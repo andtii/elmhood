@@ -10,7 +10,7 @@ const LIGHT = new Color('#d9dbdb'), BLOCK = new Color('#7f868c'), EDGE = new Col
 
 /** u along the front from its north-east corner to its south-west one, v out over the car park. */
 const NE: [number, number] = [1658.7, -69.8], SW: [number, number] = [1618.5, -34.1];
-const FLOOR = 145.7, L = Math.hypot(SW[0] - NE[0], SW[1] - NE[1]), H = 7.2, TOP = 8.1;
+const FLOOR = 146.50, L = Math.hypot(SW[0] - NE[0], SW[1] - NE[1]), H = 7.2, TOP = 8.1;
 const frame = () => new LocalFrame(NE[0], NE[1], Math.atan2(SW[1] - NE[1], SW[0] - NE[0]), FLOOR);
 /** The footprint in the frame: the south corner is cut out. */
 const RING: [number, number][] = [[0, 0], [L, 0], [L, -38.3], [45.6, -38.3], [45.6, -59.2], [0, -59.2]];
