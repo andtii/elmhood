@@ -1,7 +1,7 @@
 # Load tests from the admin page
 
 An admin sets up a test in /admin/ ("Belastningstest", beside "Servern"), runs it, plays in the same town meanwhile, and
-compares it with another run afterwards. Status: built, except two runs side by side; not run on elmhood.com yet.
+compares it with another run afterwards. Status: built, not run on elmhood.com yet.
 
 ## The test players
 
@@ -114,9 +114,7 @@ in them, memory and processor, the test's own delay, first strained by what, sto
 - The curves, the server's minutes and `strains` from "Servern"; bicycle places from `bikes/stands.ts`; the sign-in rule of
   roles. `link-soak.ts` and `traffic-live.ts` step the cars' rules without sockets, or only listen, so nothing is taken from them.
 
-## Left to do
-
-Two runs side by side, and the list of earlier ones on the page (they are kept from the first run).
+## Not known yet
 
 Can't be known before the first live run: whether the container carries 50 in a crowd, what an object carries at Cloudflare,
 and whether the 5-second check keeps it past 15 minutes.
