@@ -17,13 +17,15 @@ test('town/links.gen.json is what build-links.ts makes of the committed files', 
   assert.equal(readFileSync(join(root, 'town/links.gen.json'), 'utf8'), buildLinks(root), 'stale: node src/build-links.ts');
 });
 
-test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Diö-Liatorp (two roads) and Älmhult-Delary are linked, every edge at most 200 m', () => {
+test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Delary-Hallaryd, Diö-Liatorp (two roads) and Älmhult-Delary are linked, every edge at most 200 m', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as { links: { a: string; b: string; node: string; length: number }[]; graphs: { key: string; edges: { pts: number[][] }[] }[] };
   // Älmhult's graph is '' at either end of a link: its hand-over is named after the town all the same
-  for (const name of ['link:haradsback-almhult', 'link:almhult-delary']) assert.ok(f.links.some((l) => l.node === name), f.links.map((l) => l.node).join(', '));
-  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'dio-liatorp', 'dio-liatorp', 'almhult-delary']);
-  for (const l of f.links) assert.ok(l.length > 1500 && l.length < 12000, `${l.a}-${l.b}: ${l.length} m`);
-  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'delary', 'dio', 'eneryda', 'haradsback', 'liatorp', 'virestad']);
+  for (const name of ['link:haradsback-almhult', 'link:delary-hallaryd', 'link:almhult-delary']) assert.ok(f.links.some((l) => l.node === name), f.links.map((l) => l.node).join(', '));
+  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'delary-hallaryd', 'dio-liatorp', 'dio-liatorp', 'almhult-delary']);
+  // the road between the graphs: Delary's holds nearly all of the way to Hallaryd, 251 m are left between them
+  for (const l of f.links) assert.ok(l.length > 200 && l.length < 12000, `${l.a}-${l.b}: ${l.length} m`);
+  assert.ok(f.links.find((l) => l.node === 'link:delary-hallaryd')!.length < 300);
+  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'delary', 'dio', 'eneryda', 'hallaryd', 'haradsback', 'liatorp', 'virestad']);
   for (const g of f.graphs) for (const e of g.edges) {
     let l = 0;
     for (let i = 1; i < e.pts.length; i++) l += Math.hypot(e.pts[i]![0]! - e.pts[i - 1]![0]!, e.pts[i]![1]! - e.pts[i - 1]![1]!);
@@ -31,9 +33,9 @@ test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, D
   }
 });
 
-test('two roads go on out of the kommun from Älmhult and one each from Häradsbäck and Delary, and end past its border where nobody sees cars come and go', () => {
+test('two roads go on out of the kommun from Älmhult and one each from Häradsbäck, Delary and Hallaryd, and end past its border where nobody sees cars come and go', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile, k = loadBorder(root);
-  assert.deepEqual(OUT.map((O) => O.key || 'almhult'), ['almhult', 'almhult', 'haradsback', 'delary']);
+  assert.deepEqual(OUT.map((O) => O.key || 'almhult'), ['almhult', 'almhult', 'haradsback', 'delary', 'hallaryd']);
   for (const O of OUT) {
     const g = withLinks(JSON.parse(readFileSync(join(root, O.key ? `town/areas/${O.key}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')) as RoadsJson, O.key, f);
     const end = g.nodes.find((n) => n.id === `out:${O.key || 'almhult'}-${O.end}`)!, at = g.edges.filter((e) => e.from === end.id || e.to === end.id);
