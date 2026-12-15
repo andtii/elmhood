@@ -66,6 +66,8 @@ type Member = {
   state: EntityState;
   /** where in a train they are, if in one (aboard.ts); the seat only if it is theirs */
   aboard: Aboard | null;
+  /** what others see of them in a snapshot, as JSON ("" until the next snapshot after a new state) */
+  snap: string;
   at: number; // ms timestamp of the last accepted state
   spare: number; // m left over of the last wait (STALL), and until when they can be used
   spareUntil: number;
@@ -434,6 +436,7 @@ export class World {
       hasState: false,
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
       aboard: null,
+      snap: "",
       at: 0,
       spare: 0,
       spareUntil: 0,
@@ -786,6 +789,10 @@ export class World {
     }
     // the others hear of a room seat only while it is theirs
     s.seat = room != "" && !taken ? room : undefined;
+    // a page sends its state 15 times a second, standing still too: the same one is encoded once
+    if (!m.hasState || !sameState(m.state, s) || !sameAboard(m.aboard, a)) {
+      m.snap = "";
+    }
     m.aboard = a;
     m.state = s;
     m.hasState = true;
@@ -1543,17 +1550,22 @@ export class World {
   }
 
   /** One snapshot per positioned client, each with the entities in its interest area. Each player's
-   *  entity is encoded once a tick, and the list once per tile: everybody in a tile sees the same. */
+   *  entity is encoded once per new state, and the list once a tick per tile: everybody in a tile
+   *  sees the same. */
   snapshots(): Outgoing[] {
     this.seats.tick(Date.now());
     this.snapNo = this.snapNo + 1;
     // a player in a match sees the town only round the court: a third of the snapshots is enough
     const playing = this.snapNo % 3 == 0 ? new Set<i64>() : this.boardGames.inMatches();
     const out: Outgoing[] = [];
+    // encoded again only after a new state: somebody standing still costs nothing more
     const texts = new Map<i64, string>();
     for (const [oid, o] of this.members) {
       if (o.hasState) {
-        texts.set(oid, JSON.stringify(entityOf(oid, o)));
+        if (o.snap == "") {
+          o.snap = JSON.stringify(entityOf(oid, o));
+        }
+        texts.set(oid, o.snap.clone());
       }
     }
     const seen: Seen[] = [];
@@ -1606,6 +1618,20 @@ export class World {
     m.known.set(oid, o.rev);
     peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
   }
+}
+
+/** Whether two states show the same to others. */
+function sameState(a: EntityState, b: EntityState): bool {
+  return a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && a.vx == b.vx && a.vy == b.vy && a.vz == b.vz
+    && a.kind == b.kind && a.anim == b.anim && (a.talk ?? false) == (b.talk ?? false) && (a.seat ?? "") == (b.seat ?? "");
+}
+
+/** Whether two places in a train are the same (both none too). */
+function sameAboard(a: Aboard | null, b: Aboard | null): bool {
+  if (a == null || b == null) {
+    return a == null && b == null;
+  }
+  return a.t == b.t && a.c == b.c && a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && (a.s ?? -1) == (b.s ?? -1);
 }
 
 /** What others see of member `o` in a snapshot. */
