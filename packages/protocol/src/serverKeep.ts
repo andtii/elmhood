@@ -116,6 +116,12 @@ export class ServerHistory {
         if (end) await this.io.delete(ENDED_KEY);
     }
 
+    /** It stopped by itself with somebody in town, and hasn't started since: the exit code. */
+    async crashed(): Promise<{ code: number | null } | null> {
+        const end = read<{ code: number | null; quiet: boolean }>(await this.io.get(ENDED_KEY));
+        return end && !end.quiet ? { code: end.code } : null;
+    }
+
     async starts(): Promise<Start[]> {
         return read<Start[]>(await this.io.get(STARTS_KEY)) ?? [];
     }
@@ -175,6 +181,8 @@ export type Standing = { running: boolean; starting: boolean; answered: boolean;
 export async function serverView(h: ServerHistory, s: Standing, since: number): Promise<ServerView> {
     const last = await h.told(since);
     const rest = { heard: last?.at ?? null, stats: last?.stats ?? null, feeds: s.feeds, starts: await h.starts(), commit: s.commit, size: s.size, colo: s.colo };
+    const crash = s.running ? null : await h.crashed();
+    if (crash) return { state: 'down', why: [`Servern stannade av sig själv${crash.code === null ? '' : ` (kod ${crash.code})`}. Den startar igen när någon kommer.`], ...rest };
     if (!s.running) return { state: 'asleep', why: ['Ingen är inne, så servern sover. Den vaknar när någon kommer.'], ...rest };
     if (s.starting) return { state: 'starting', why: ['Servern startar.'], ...rest };
     if (!s.answered || !last) return { state: 'down', why: ['Servern är i gång men svarar inte.'], ...rest };

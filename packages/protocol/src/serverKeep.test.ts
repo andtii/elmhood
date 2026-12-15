@@ -92,6 +92,11 @@ test('the line on top', async () => {
     // asleep: what was last known, and when
     const z = await serverView(h, standing({ running: false }), 0);
     assert.deepEqual([z.state, z.heard, z.stats!.rows.length], ['asleep', t.now, 1]);
+    // stopped by itself is not asleep, until it has started again
+    await h.ended(t.now, 137, false);
+    assert.deepEqual((await serverView(h, standing({ running: false }), 0)).state, 'down');
+    await h.started(t.now, 'abc');
+    assert.deepEqual((await serverView(h, standing({ running: false }), 0)).state, 'asleep');
 });
 
 test('a server nobody uses is not asked again, until somebody comes', () => {
