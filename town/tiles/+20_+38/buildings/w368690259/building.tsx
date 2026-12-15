@@ -220,7 +220,8 @@ function inside(m: MeshBuilder, f: LocalFrame) {
     for (let u = S.u0; u <= S.u1 + 0.01; u += 4) frameBox(m, f, u - 0.03, u + 0.03, S.v0 - 0.05, S.v0, 0, 0.95, C.rail);
     // the walls inside: wooden panels to 2.4 m, light grey above; the gables up to the ceiling
     const k = (RIDGE - EAVE) / HV;
-    const top = (v: number) => EAVE + (HV - Math.abs(v)) * k - 0.3;
+    // the ceiling hangs a little under the roof's own underside (0.3 m), or the two flicker
+    const CEILING = 0.38, top = (v: number) => EAVE + (HV - Math.abs(v)) * k - CEILING;
     const panels = (w: Wall, topAt: (a: number) => number, hole?: [number, number]) => {
         const spans: [number, number][] = hole ? [[0, hole[0]], [hole[1], w.len]] : [[0, w.len]];
         for (const [a0, a1] of spans) {
@@ -233,14 +234,14 @@ function inside(m: MeshBuilder, f: LocalFrame) {
         }
         if (hole) w.rect(hole[0], hole[1], DOOR.h, topAt((hole[0] + hole[1]) / 2), 0, C.wallIn);
     };
-    panels(Wall.between(m, f, HU - WALL, -iv, -HU + WALL, -iv, 0, 1), () => EAVE - 0.3, [HU - WALL - (DOOR.u + DOOR.w / 2), HU - WALL - (DOOR.u - DOOR.w / 2)]);
-    panels(Wall.between(m, f, -HU + WALL, iv, HU - WALL, iv, 0, -1), () => EAVE - 0.3);
+    panels(Wall.between(m, f, HU - WALL, -iv, -HU + WALL, -iv, 0, 1), () => EAVE - CEILING, [HU - WALL - (DOOR.u + DOOR.w / 2), HU - WALL - (DOOR.u - DOOR.w / 2)]);
+    panels(Wall.between(m, f, -HU + WALL, iv, HU - WALL, iv, 0, -1), () => EAVE - CEILING);
     panels(Wall.between(m, f, iu, iv, iu, -iv, -1, 0), (a) => top(iv - a));
     panels(Wall.between(m, f, -iu, -iv, -iu, iv, 1, 0), (a) => top(-iv + a));
     // the ceiling under the roof, the trusses and the lamps
     for (const s of [-1, 1]) {
         const p = f.P;
-        m.quad(p(-iu, 0, RIDGE - 0.3), p(iu, 0, RIDGE - 0.3), p(iu, s * iv, top(iv)), p(-iu, s * iv, top(iv)), C.ceiling, f.N(0, -s * k, -1));
+        m.quad(p(-iu, 0, RIDGE - CEILING), p(iu, 0, RIDGE - CEILING), p(iu, s * iv, top(iv)), p(-iu, s * iv, top(iv)), C.ceiling, f.N(0, -s * k, -1));
     }
     for (let u = -iu + 3.4; u < iu; u += 6) {
         frameBox(m, f, u - 0.1, u + 0.1, -iv, iv, EAVE - 0.75, EAVE - 0.55, C.truss);
