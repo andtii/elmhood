@@ -1,6 +1,6 @@
 # Level crossings (core area `crossings`)
 
-Plan, 2026-12-15, measured on main 585bc803. Nothing is built yet.
+Plan, 2026-12-15, measured on main 585bc803. Built so far: the rule, cars, and how it looks and sounds (1 and 3 below).
 
 Until now no train in the game used the Olofström branch, so at Skånevägen and väg 23 barriers would never move: in
 4.5 hours of a sample day 0 trains there, 23 at each place on the main line. In reality it is a freight line with about
@@ -85,8 +85,10 @@ in those sample hours (without the made-up branch trains).
 - Reused: the sign atlas and poles (`world/props/signs.ts`), the lamp light map (`sky/lamps.ts`), solid moving things
   (`physics/carriers.ts`), the sound bus (`ambience/bus.ts`), near and far drawing as the trains do it.
 - Barriers are instanced: a few draw calls for all crossings. Nothing is drawn far away.
-- The ground is already levelled to the rail here. Whether road, rails and sleepers are really flush is **not checked**
-  in the game since today's new ground.
+- The ground is levelled to the rail, and the road's surface lies over rails and sleepers, which hid them: the rails
+  are drawn once more in the street, along the same track, each with its groove. Looked at at all four.
+- The white light blinks while the crossing is open, the red ones blink in turn: as driving schools teach it, not read
+  in the standard.
 
 ## What each crossing really has
 
