@@ -32,7 +32,7 @@ function roundsIn(text: string): GamesSave | null {
     }
 }
 
-const gamesIn = (s: GamesSave): number => s.rounds.length + (s.matches?.length ?? 0);
+const gamesIn = (s: GamesSave): number => s.rounds.length + (s.matches?.length ?? 0) + (s.games?.length ?? 0);
 
 /** Asks the running server for its rounds and keeps them; with none, the old save goes. Whether
  *  any round is being played (then ask again in SAVE_EVERY_MS). An unanswered ask keeps the last save. */

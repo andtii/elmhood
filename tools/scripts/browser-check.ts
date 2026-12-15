@@ -56,7 +56,7 @@
 //      restart   (after resume) A plays a round again and the game server restarts under it, as on
 //                a deploy: the round is asked for (the `games` order), the server is stopped and a
 //                new one started and given the round back (`restore`), and A's page, reconnecting
-//                by itself, is back in it on the same hole (gameSave.ts)
+//                by itself, is back in it on the same hole (gameSave.ts); so is B, at a pool table
 //      bus       A opens the game a little before a town bus leaves its first stop (?buses=H), walks
 //                to its front door, gets on ("Stig på"), sits down ("Sätt dig"), rides it at least
 //                50 m along its route, seated and inside it, sees it from outside and back, presses stop ("Stopp") and is put off
@@ -283,6 +283,7 @@ type Probe = {
     games(): { games: { id: number; board: string; phase: string; players: number[]; away: number[]; hole: number }[]; mine: number; back: string };
     play(action: string, board?: string, game?: number): void;
     golf(): { card: { game: number; hole: number; turn: number; players: { id: number; x: number; z: number; strokes: number[] }[] } | null };
+    pool(): { card: { game: number; board: string; turn: number; balls: number; inHand: boolean; over: boolean } | null };
 };
 /** A player: a page, opened afresh in a browser of its own for every place it goes to (`enter`).
  *  `touch`: a touch screen, so the client takes its touch path (device.ts: a phone at this size):
@@ -1685,24 +1686,37 @@ async function checkMatch(a: P, b: P) {
     }
 }
 
-/** A plays a round and the game server restarts under it, as on a deploy: the Worker's part
- *  (gameSave.ts) done here by hand. A's page reconnects by itself and is back in the round. */
-async function checkRestart(a: P) {
+/** A pool table in town, for the restart check. */
+const POOL = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+1/games.json'), 'utf8')).boards[0] as { id: string; x: number; z: number };
+
+/** A plays a round and B practises at a pool table when the game server restarts under them, as on
+ *  a deploy: the Worker's part (gameSave.ts) done here by hand. Their pages reconnect by themselves
+ *  and are back in the round and at the table. */
+async function checkRestart(a: P, b: P) {
+    const table = () => probe(b, (e) => ({ s: e.state(), g: e.games(), c: e.pool().card })).then((r) => {
+        const mine = r.g.games.find((q) => q.id === r.g.mine);
+        return r.s.connected && mine && mine.phase === 'playing' && mine.board === POOL.id && mine.away.length === 0 && mine.players.includes(r.s.id)
+            && r.c && r.c.game === mine.id && !r.c.over && r.c.turn === r.s.id ? { ...r, mine, c: r.c } : null;
+    });
     try {
+        await enter(b, [POOL.x, POOL.z], 0);
+        await probe(b, (e, q) => e.play('play', q as string), POOL.id);
+        const pool = await until('B to play at the pool table', 30000, table, 300);
         const tee = COURSE.holes[0]!.tee, basket = COURSE.holes[0]!.basket;
         const yaw = Math.atan2(-(basket.x - tee.x), -(basket.z - tee.z));
-        await enter(a, [tee.x, tee.z], yaw);
-        await probe(a, (e, b) => e.play('play', b as string), COURSE.id);
+        await enterAlone(a, b, [tee.x, tee.z], yaw);
+        await probe(a, (e, q) => e.play('play', q as string), COURSE.id);
         const before = await until('A to be in a round', 30000, async () => {
             const [g, c] = await Promise.all([probe(a, (e) => e.games()), probe(a, (e) => e.golf().card)]);
             const mine = g.games.find((q) => q.id === g.mine);
             return mine && mine.phase === 'playing' && c && c.game === mine.id ? { mine, c } : null;
         });
         const saved = await gameOrder({ act: 'games' });
-        const rounds = saved.status === 200 ? (JSON.parse(saved.text) as GamesSave).rounds.length : -1;
-        if (rounds !== 1) throw new Error(`the server's rounds: ${saved.status} ${saved.text.slice(0, 200)}`);
-        // the page notes when it loses the server, so what follows is the new server's answer
-        await a.page.evaluate(() => {
+        const kept = saved.status === 200 ? JSON.parse(saved.text) as GamesSave : null;
+        if (kept?.rounds.length !== 1 || kept.games?.length !== 1) throw new Error(`the server's rounds: ${saved.status} ${saved.text.slice(0, 200)}`);
+        // each page notes when it loses the server, so what follows is the new server's answer (which
+        // counts connections from the start: a number may be the same as before)
+        for (const p of [a, b]) await p.page.evaluate(() => {
             const w = window as unknown as { __dropped: boolean; __elmhood: { state(): { connected: boolean } } };
             w.__dropped = false;
             const t = setInterval(() => { if (!w.__elmhood.state().connected) { w.__dropped = true; clearInterval(t); } }, 20);
@@ -1718,11 +1732,17 @@ async function checkRestart(a: P) {
         }, 500);
         const ok = back.status === 200 && after.mine.board === before.mine.board && after.c!.hole === before.c.hole && after.c!.players.length === before.c.players.length;
         report('restart', ok, `the server restarted mid-round: restore answered ${back.status} ${back.text.trim()}; A on connection #${after.s.id} is in game ${after.mine.id} at ${after.mine.board}, hole ${after.c!.hole + 1} (before: game ${before.mine.id}, hole ${before.c.hole + 1}), players [${after.mine.players}], after ${((Date.now() - t) / 1000).toFixed(0)} s`);
-        await probe(a, (e) => e.play('leave'));
+        const again = await until('B to be back at the pool table after the restart', 90000, async () => {
+            const r = await table();
+            return await b.page.evaluate(() => (window as unknown as { __dropped: boolean }).__dropped) ? r : null;
+        }, 500);
+        report('restart', again.c.balls === pool.c.balls && again.c.inHand === pool.c.inHand, `B on connection #${again.s.id} (before #${pool.s.id}) is back at ${again.mine.board}: ${again.c.balls} balls (before ${pool.c.balls}), B's turn`);
+        await Promise.all([a, b].map((p) => probe(p, (e) => e.play('leave'))));
     } catch (e) {
         report('restart', false, (e as Error).message);
     } finally {
         await close(a);
+        await close(b);
     }
 }
 
@@ -2017,7 +2037,7 @@ try {
     // last: it reloads the page, which the steps before expect to have loaded once
     if (want('resume')) await checkResume(a);
     // after it: it stops the game server and starts another
-    if (want('restart')) await checkRestart(a);
+    if (want('restart')) { const b = player('bea', true); pages.push(b); await checkRestart(a, b); }
     await finish(0);
 } catch (e) {
     report('run', false, e instanceof Abort ? e.message : (e as Error).stack ?? String(e));

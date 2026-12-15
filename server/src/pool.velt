@@ -9,10 +9,10 @@
 // table is racked again for a frame between them. A shot clock keeps nobody waiting long; a player
 // who leaves gives the frame to the other; the table ends when nobody is left, or nobody shoots.
 // Plain synchronous state, kept inside World behind its Mutex.
-import { Round } from "./round";
+import { Round, whole, seatId } from "./round";
 import { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "./protocol";
 import { POOL_BOT, POOL_SHOT_MS, POOL_AWAY_MS, POOL_IDLE_MS, POOL_MSG_MS, POOL_STEP_MS, poolBalls, poolSpots, poolJudge, poolRespotEight, poolHeadSpot, poolShotOk } from "../../packages/protocol/src/pool";
-import { PoolBall, PoolCue, PoolRun, poolRack, poolStart, poolStep, poolCanPlace, poolBall } from "../../packages/protocol/src/poolSim";
+import { PoolBall, PoolCue, PoolRun, poolRack, poolStart, poolStep, poolCanPlace, poolBall, POOL_HW, POOL_HL } from "../../packages/protocol/src/poolSim";
 import { PoolSearch, poolBotStart, poolBotStep, poolBotShot } from "../../packages/protocol/src/poolBot";
 
 /** The pause (ms) after the balls stop on the pages before the next shot may come. */
@@ -43,6 +43,10 @@ type Taken = {
   before: number[];
   at: number;
 };
+
+/** A table as it is saved: the chairs by seat ("" the computer's), who was about to sit down, whose turn (a chair). */
+type SavedChair = { seat: string; name: string; group: number };
+type Saved = { chairs: SavedChair[]; late: SavedChair[]; level: number; balls: PoolSpot[]; turn: number; inHand: bool; kitchen: bool; isBreak: bool; frame: number; foul: string };
 
 export class PoolRound implements Round {
   private game: i64;
@@ -520,6 +524,104 @@ export class PoolRound implements Round {
       }
     }
     return used;
+  }
+
+  /** A shot being run is taken back: the table as it lay before it, the same player's turn. */
+  save(seats: Map<i64, string>): string | null {
+    if (this.over) {
+      return null;
+    }
+    const chairs: SavedChair[] = [];
+    for (const s of this.chairs) {
+      const bot = s.id == POOL_BOT as i64;
+      const seat = seats.get(s.id);
+      if (seat == null && !bot) {
+        return null;
+      }
+      chairs.push({ seat: seat == null ? "" : seat.clone(), name: s.name.clone(), group: s.group });
+    }
+    const late: SavedChair[] = [];
+    const l = this.late;
+    const ls = l == null ? null : seats.get(l.id);
+    if (l != null && ls != null) {
+      late.push({ seat: ls.clone(), name: l.name.clone(), group: 0 });
+    }
+    const t = this.taken;
+    let balls = poolSpots(this.balls);
+    if (t != null) {
+      balls = t.placed ? t.from.filter((b) => b.n != 0) : t.from.clone();
+    }
+    const out: Saved = {
+      chairs, late, level: this.level, balls, turn: this.seatOf(t == null ? this.turn : t.by) as number,
+      inHand: this.inHand, kitchen: this.kitchen, isBreak: this.isBreak, frame: this.frame, foul: this.foul.clone(),
+    };
+    return JSON.stringify(out);
+  }
+
+  /** Whether `s` is a table that can be: the chairs, the turn and the balls. */
+  private static fits(s: Saved): bool {
+    const n = s.chairs.length as number;
+    if (!(n == 1 || n == 2) || s.late.length > (2 - n) as usize || !whole(s.level, 0, 4) || !whole(s.turn, 0, n - 1) || !whole(s.frame, 1, 1e6)) {
+      return false;
+    }
+    if (s.chairs[0].seat == "" || (s.level > 0) != (n == 2 && s.chairs[1].seat == "")) {
+      return false;
+    }
+    for (const c of s.chairs) {
+      if (!whole(c.group, 0, 2)) {
+        return false;
+      }
+    }
+    const seen = new Set<number>();
+    for (const b of s.balls) {
+      if (!whole(b.n, 0, 15) || seen.has(b.n) || !(Math.abs(b.x) <= POOL_HW + 0.1) || !(Math.abs(b.y) <= POOL_HL + 0.1)) {
+        return false;
+      }
+      seen.add(b.n);
+    }
+    // a frame between two goes on to the eight; one practising has a ball left to play
+    return n == 2 ? seen.has(8) : seen.size > (seen.has(0) ? 1 : 0);
+  }
+
+  /** The table `state` (`save`) played on as game `game`, each seat's player as `ids` gives, all of
+   *  them away until they come back, with the whole shot clock from `now`. A player who can't come
+   *  back has left. Null when it isn't a table, or nobody is left. */
+  static restored(game: i64, board: string, state: string, ids: Map<string, i64>, now: number): PoolRound | null {
+    const s = JSON.parse<Saved>(state);
+    if (!PoolRound.fits(s)) {
+      return null;
+    }
+    const r = new PoolRound(game, board, [], [], now);
+    for (let i = 0; i < s.chairs.length; i++) {
+      const c = s.chairs[i];
+      const bot = c.seat == "";
+      r.chairs.push({ id: bot ? POOL_BOT as i64 : seatId(ids, c.seat, i as number), name: c.name.clone(), group: c.group, away: !bot });
+    }
+    r.level = s.level;
+    r.balls = poolBalls(s.balls);
+    r.turn = r.chairs[s.turn as usize].id;
+    r.inHand = s.inHand;
+    r.kitchen = s.kitchen;
+    r.isBreak = s.isBreak;
+    r.frame = s.frame;
+    r.foul = s.foul.clone();
+    r.clock = s.chairs.length == 2 && r.turn != POOL_BOT as i64 ? now + POOL_SHOT_MS : 0;
+    for (const c of s.late) {
+      const id = ids.get(c.seat);
+      if (id != null) {
+        r.join(id, c.name, now);
+        const sat = r.find(id);
+        if (sat != null) {
+          sat.away = true;
+        }
+      }
+    }
+    for (let i = 0; i < s.chairs.length; i++) {
+      if (s.chairs[i].seat != "" && ids.get(s.chairs[i].seat) == null) {
+        r.remove(seatId(ids, s.chairs[i].seat, i as number));
+      }
+    }
+    return r.seated().length == 0 ? null : r;
   }
 
   card(): PoolCard {

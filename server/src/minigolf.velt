@@ -13,7 +13,7 @@
 // the next one; the holes before count as missed (-1), and the winner is the lowest score against
 // par over the holes each one played (more holes breaks a tie). A round nobody putts in for
 // MINI_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
-import { Round } from "./round";
+import { Round, whole } from "./round";
 import { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "./protocol";
 import { MINI_PARS, MINI_MOST, MINI_V_MAX, MINI_SIZE, MINI_REACH, MINI_REST_MS, MINI_CLOCK_S, MINI_IDLE_MS } from "../../packages/protocol/src/minigolf";
 
@@ -29,6 +29,10 @@ type Player = {
   done: bool;
   away: bool;  // dropped out (a reload, a lost connection): their seat is held, their turn skipped
 };
+
+/** A round as it is saved: the players in their order, by seat (`late`: from the next hole), whose turn. */
+type SavedPlayer = { seat: string; name: string; strokes: number[]; x: number; y: number; done: bool; late: bool };
+type Saved = { hole: number; turn: string; players: SavedPlayer[] };
 
 function ok(v: number): bool {
   return v == v && v > -1e6 && v < 1e6;
@@ -428,6 +432,71 @@ export class MiniRound implements Round {
       this.nextTurn();
     }
     return 0;
+  }
+
+  /** A putt still rolling is taken back: its stroke isn't counted, and it is putted again from the lie. */
+  save(seats: Map<i64, string>): string | null {
+    if (this.over) {
+      return null;
+    }
+    const k = this.hole as usize;
+    const s = this.shot;
+    const players: SavedPlayer[] = [];
+    for (const p of this.players.concat(this.late)) {
+      const seat = seats.get(p.id);
+      if (seat == null) {
+        continue;
+      }
+      const strokes = p.strokes.clone();
+      if (s != null && s.id as i64 == p.id && strokes[k] > 0) {
+        strokes[k] = strokes[k] - 1;
+      }
+      players.push({ seat: seat.clone(), name: p.name.clone(), strokes, x: p.x, y: p.y, done: p.done, late: this.find(p.id) == null });
+    }
+    const out: Saved = { hole: this.hole as number, turn: seats.get(this.turn) ?? "", players };
+    return JSON.stringify(out);
+  }
+
+  /** The round `state` (`save`) played on as game `game`, each seat's player as `ids` gives (seats it
+   *  lacks are left out), all of them away until they come back. Null when it isn't a round. */
+  static restored(game: i64, board: string, state: string, ids: Map<string, i64>): MiniRound | null {
+    const s = JSON.parse<Saved>(state);
+    if (!whole(s.hole, 0, MINI_PARS.length - 1)) {
+      return null;
+    }
+    const r = new MiniRound(game, board, [], []);
+    r.over = false;
+    r.hole = s.hole as i64;
+    for (const p of s.players) {
+      const id = ids.get(p.seat);
+      if (id == null) {
+        continue;
+      }
+      if (p.strokes.length as number != s.hole + 1 || !ok(p.x) || !ok(p.y) || Math.abs(p.x) > MINI_SIZE || Math.abs(p.y) > MINI_SIZE) {
+        return null;
+      }
+      for (const n of p.strokes) {
+        if (!whole(n, MISSED, MINI_MOST)) {
+          return null;
+        }
+      }
+      const q: Player = { id, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, done: p.done, away: true };
+      if (p.late) {
+        r.late.push(q);
+      } else {
+        r.players.push(q);
+      }
+    }
+    if (r.players.length == 0) {
+      return null;
+    }
+    r.turn = ids.get(s.turn) ?? -1;
+    // whose turn follows from who is done, as after any putt; the one whose turn it was keeps it
+    const t = r.find(r.turn);
+    if (t == null || t.done) {
+      r.nextTurn();
+    }
+    return r;
   }
 
   card(): MiniCard {

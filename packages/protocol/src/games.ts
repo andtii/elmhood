@@ -73,10 +73,15 @@ export type SavedGolfer = { seat: string; name: string; strokes: number[]; x: nu
  *  saved is not: its stroke isn't counted and its thrower throws again from the lie. */
 export type SavedRound = { board: string; host: string; hostName: string; hole: number; turn: string; wind: GolfWind | null; shelter: number; players: SavedGolfer[] };
 
+/** A round of bangolf, or a game at a pool or shuffleboard table, being played: its players by seat
+ *  (as SavedGolfer's), and where it is, as its class wrote it (server/src/round.velt `save`): JSON of
+ *  its own that nobody else reads. One that can't be read is dropped, not the save. */
+export type SavedGame = { kind: GameKind; board: string; host: string; hostName: string; seats: string[]; state: string };
+
 /** The rounds and matches the game server hands the Worker (the `games` order) to keep while it
  *  restarts (a deploy, a new key) and to hand back to the new server (the `restore` order). `at`:
- *  when (ms). `matches` is missing in a save from before the server ran them. */
-export type GamesSave = { v: number; at: number; rounds: SavedRound[]; matches?: SavedMatch[] };
+ *  when (ms). `matches` and `games` are missing in a save from a server that had none of them. */
+export type GamesSave = { v: number; at: number; rounds: SavedRound[]; matches?: SavedMatch[]; games?: SavedGame[] };
 
 /** A save older than this (ms) is not handed back: its seats would have run out anyway. */
 export const SAVE_FRESH_MS = 600000;

@@ -82,3 +82,11 @@ test('a save with only a match in it is kept and handed back like rounds', async
     assert.equal(await handBack(t.x, NOW + 1000), 1);
     assert.equal(t.sent[1].body, text);
 });
+
+test('a save with only a pool table in it is kept and handed back like rounds', async () => {
+    const text = JSON.stringify({ v: 1, at: NOW, rounds: [], games: [{ kind: 'pool', board: 'krogen', host: 'p_a', hostName: 'Ann', seats: ['p_a'], state: '{}' }] } satisfies GamesSave);
+    const t = io((o) => o.act === 'games' ? { status: 200, text } : { status: 200, text: '{"ok":true,"rounds":1}' });
+    assert.equal(await keepRounds(t.x), true);
+    assert.equal(await handBack(t.x, NOW + 1000), 1);
+    assert.equal(t.sent[1].body, text);
+});
