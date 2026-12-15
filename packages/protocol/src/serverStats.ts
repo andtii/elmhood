@@ -112,7 +112,7 @@ export function strains(s: Sample, memLimit: number, feeds: Feed[]): string[] {
     out.push(`Processorn bromsas ${Math.round(s.throttled * 100)} % av tiden (gräns ${Math.round(THROTTLED_MOST * 100)} %)`);
   }
   if (s.gap > LATE_MS) {
-    out.push(`Längsta gapet mellan två tick är ${Math.round(s.gap)} ms (gräns ${LATE_MS} ms)`);
+    out.push(`Längsta paus mellan två uppdateringar är ${Math.round(s.gap)} ms (gräns ${LATE_MS} ms)`);
   }
   for (const f of feeds) {
     if (f.failed >= FEED_FAILS) {

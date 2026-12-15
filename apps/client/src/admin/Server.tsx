@@ -86,8 +86,8 @@ export const Server = component<{ lost: (r: Got<unknown>) => void }>((ctx) => {
                 {card('Processor', known(share(s), percent), t.cpuLimit > 0 ? `av serverns ${cores(t.cpuLimit)}` : 'av en hel kärna, gränsen är okänd', share, percent)}
                 {card('Bromsad processor', known(s.throttled, percent), 'av tiden', (x) => x.throttled, percent, { limit: { at: THROTTLED_MOST, label: `gräns ${percent(THROTTLED_MOST)}` } })}
                 {card('Anslutna', known(s.sockets, String), `${s.players} i stan`, (x) => x.sockets, String)}
-                {card('Längsta gapet mellan två tick', known(s.gap, ms), `67 ms är i tid, ${s.late} sena senaste minuten`, (x) => x.gap, ms, { limit: { at: LATE_MS, label: `gräns ${ms(LATE_MS)}` } })}
-                {card('Arbete per tick', known(s.work, ms), `som längst ${ms(s.workMax)}`, (x) => x.work, ms)}
+                {card('Längsta paus mellan två uppdateringar', known(s.gap, ms), `67 ms är i tid, ${s.late} sena senaste minuten`, (x) => x.gap, ms, { limit: { at: LATE_MS, label: `gräns ${ms(LATE_MS)}` } })}
+                {card('Arbete per uppdatering', known(s.work, ms), `som längst ${ms(s.workMax)}`, (x) => x.work, ms)}
                 {card('Skickar', rate(outs(s)), `${decimals(per(s.outSnaps + s.outCars + s.outMatch + s.outRest))} meddelanden i sekunden`, outs, rate, { unit: 1024 })}
                 {card('Tar emot', rate(ins(s)), `${decimals(per(s.inStates + s.inRest))} meddelanden i sekunden`, ins, rate, { unit: 1024 })}
             </div>
@@ -116,7 +116,7 @@ export const Server = component<{ lost: (r: Got<unknown>) => void }>((ctx) => {
             <details class="ad-card">
                 <summary>Siffrorna minut för minut, senaste timmen</summary>
                 <div class="ad-scroll"><table>
-                    <thead><tr><th>Tid</th><th>Minne</th><th>Processor</th><th>Bromsad</th><th>Anslutna</th><th>Gap</th><th>Arbete</th><th>Skickar</th><th>Tar emot</th></tr></thead>
+                    <thead><tr><th>Tid</th><th>Minne</th><th>Processor</th><th>Bromsad</th><th>Anslutna</th><th>Längsta paus</th><th>Arbete</th><th>Skickar</th><th>Tar emot</th></tr></thead>
                     <tbody>{last.map((x) => <tr key={x.at}><td>{clock.format(x.at)}</td><td>{known(x.mem, mb)}</td><td>{known(share(x), percent)}</td><td>{known(x.throttled, percent)}</td><td>{x.sockets}</td><td>{ms(x.gap)}</td><td>{ms(x.work)}</td><td>{rate(outs(x))}</td><td>{rate(ins(x))}</td></tr>)}</tbody>
                 </table></div>
             </details>
@@ -138,7 +138,7 @@ export const Server = component<{ lost: (r: Got<unknown>) => void }>((ctx) => {
                     {v.why.map((w) => <p key={w}>{w}</p>)}
                     {resting && <p>Ingen är inne, så servern får vara i fred och somnar snart.</p>}
                     {v.heard !== null && (resting || v.state === 'asleep' || v.state === 'down') && <p>Siffrorna är från {day.format(v.heard)}.</p>}
-                    <details><summary>Regeln</summary><p>Ansträngd: minnet är över {percent(MEM_MOST)} av gränsen eller har tagit slut, processorn bromsas mer än {percent(THROTTLED_MOST)} av tiden, två tick kommer mer än {LATE_MS} ms isär, eller en källa har missat {FEED_FAILS} gånger i rad. Nere: servern är i gång men svarar inte, eller har stannat av sig själv. Annars mår den bra.</p></details>
+                    <details><summary>Regeln</summary><p>Ansträngd: minnet är över {percent(MEM_MOST)} av gränsen eller har tagit slut, processorn bromsas mer än {percent(THROTTLED_MOST)} av tiden, det går mer än {LATE_MS} ms mellan två uppdateringar av stan, eller en källa har missat {FEED_FAILS} gånger i rad. Nere: servern är i gång men svarar inte, eller har stannat av sig själv. Annars mår den bra.</p></details>
                 </section>
                 {body(v)}
             </div>
