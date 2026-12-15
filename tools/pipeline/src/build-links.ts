@@ -6,12 +6,16 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BEYOND, loadBorder, within } from './border.ts';
-import { chain, handOver, lengths, PIECE, pointAt, sideEdges, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
+import { chain, handOver, lengths, PIECE, pointAt, sideEdges, twinEnds, offLine, JOINS, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
 
-/** The links: the two graphs ('' Älmhult's, else town/areas/<key>/) and the dead end of the road in each. */
-export const LINKS = [
+/** The links: the two graphs ('' Älmhult's, else town/areas/<key>/) and the dead end of the road in each; `bTwin`, where
+ *  `b`'s end is a dual carriageway: the other carriageway's dead end (twinEnds, links.ts). */
+export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: string; kind: string }[] = [
     // Älmhult - Diö on G 600 (tertiary): 3.8 km between the graphs, over Södra stambanan on its bridge
     { a: '', aEnd: 'n27349319', b: 'dio', bEnd: 'n27348997', kind: 'tertiary' },
+    // Liatorp - Eneryda, line 123's way: the road north out of Liatorp, then riksväg 23 to where it splits in two
+    // carriageways south-west of Eneryda (the southbound one's end, then the northbound one's)
+    { a: 'liatorp', aEnd: 'n42407471', b: 'eneryda', bEnd: 'n4278584540', bTwin: 'n4278584537', kind: 'primary' },
 ];
 
 /** The roads out of the kommun: from a graph's dead end over the far blocks' roads to where they end past the border
@@ -43,13 +47,13 @@ export function buildLinks(root: string): string {
     for (const L of LINKS) {
         const A = graph(L.a), B = graph(L.b);
         // an end is a node of the town's graph, or of a link made before (a road that leaves that link out there)
-        const end = (G: Roads, k: string, id: string) => G.nodes.find((n) => n.id === id) ?? graphs.get(k)?.nodes.find((n) => n.id === id);
-        const ea = end(A, L.a, L.aEnd)!, eb = end(B, L.b, L.bEnd)!;
+        const nodeOf = (G: Roads, k: string, id: string) => G.nodes.find((n) => n.id === id) ?? graphs.get(k)?.nodes.find((n) => n.id === id);
+        const ea = nodeOf(A, L.a, L.aEnd)!, eb = nodeOf(B, L.b, L.bEnd)!;
         const c = chain(far, [ea.x, ea.z], [eb.x, eb.z], L.kind);
         if (!c) throw new Error(`links: no road from ${L.aEnd} to ${L.bEnd}`);
         // what the hand-over keeps clear of: junctions on it (other roads' ends), bridges and their ramps, the line
         const avoid: XZ[] = [];
-        const on = (p: XZ) => c.line.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 2);
+        const on = (p: XZ) => offLine(c.line, p) < JOINS;
         for (const r of far) {
             if (c.pieces.includes(r as never)) continue;
             const n = r.p.length;
@@ -72,9 +76,18 @@ export function buildLinks(root: string): string {
         const at = h.at, node = `link:${L.a || 'almhult'}-${L.b}${same ? `-${same + 1}` : ''}`;
         const toA = [...c.line.slice(0, i + 1), at], toB = [at, ...c.line.slice(i + 1)].reverse();
         const road = { w: Math.max(...(c.pieces as FarRoad[]).map((r) => r.w)), l: 2 };
-        for (const [k, half, end] of [[L.a, toA, L.aEnd], [L.b, toB, L.bEnd]] as const) {
+        for (const [k, G, half, end, twin] of [[L.a, A, toA, L.aEnd, undefined], [L.b, B, toB, L.bEnd, L.bTwin]] as const) {
             const g = graphs.get(k) ?? graphs.set(k, { nodes: [], edges: [], cut: [] }).get(k)!;
-            const side = sideEdges(half, end, node, `${node}:${k || 'almhult'}`, decks, road);
+            const prefix = `${node}:${k || 'almhult'}`;
+            let line: XZ[] = half, start: string = end;
+            if (twin) {
+                // a dual carriageway at the graph's end: the link meets both
+                const endIn = G.edges.some((e) => e.oneway && e.from === end), t = twinEnds(half, nodeOf(G, k, end)!, endIn, nodeOf(G, k, twin)!, prefix, road);
+                g.nodes.push(t.node);
+                g.edges.push(...t.edges);
+                line = t.line; start = t.node.id;
+            }
+            const side = sideEdges(line, start, node, prefix, decks, road);
             g.nodes.push(...side.nodes, { id: node, x: Math.round(at[0] * 100) / 100, z: Math.round(at[1] * 100) / 100, control: 'link' });
             g.edges.push(...side.edges);
         }

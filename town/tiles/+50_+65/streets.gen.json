@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+50_+65",
+  "osm": "2026-12-13T21:20:59Z",
+  "paint": [],
+  "signs": [
+    {"p":[12643.59,-16457.64],"names":[{"n":"Björkholmsvägen","a":-2.452},{"n":"Villagatan","a":2.184}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm127001_-164701","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12695.14,-16476.15,0.678]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

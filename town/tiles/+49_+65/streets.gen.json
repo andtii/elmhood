@@ -1,0 +1,16 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+49_+65",
+  "osm": "2026-12-13T21:20:59Z",
+  "paint": [],
+  "signs": [
+    {"p":[12353.82,-16441.78],"names":[{"n":"Frälsegårdsgatan","a":1.504},{"n":"Björkholmsvägen","a":-1.086}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm123877_-163923","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12390.71,-16399.35,-0.403]]},
+    {"id":"garage:lm124406_-164089","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12437.69,-16402.8,2.753]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

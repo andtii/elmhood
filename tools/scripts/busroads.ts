@@ -116,9 +116,9 @@ export type TownRoads = {
     avoid?: string[];
     /** turns no bus makes: from one road onto another where they meet ("<from id>><to id>") */
     noTurns?: string[];
-    /** yards a bus turns in that are paved far wider than the one road OSM maps through them, so the
-     *  asphalt as drawn holds its path to tighter turns than it makes there (busroads.test.ts counts
-     *  no turn share in them; the hard limit holds) */
+    /** yards a bus turns in that are paved far wider than the one road OSM maps through them: its path
+     *  there keeps off no kerb (the asphalt as drawn would hold it to tighter turns than it makes), and
+     *  busroads.test.ts counts no turn share in them and no wheel over the drawn kerb; the hard limit holds */
     yards?: { x: number; z: number; r: number; what: string }[];
     /** stops ("<name> <code>") where the bus stands at a side road's mouth: no kerb on its right to measure */
     mouths?: string[];
@@ -359,8 +359,9 @@ function lengthen(net: Net, route: number[], at: { step: number; s: number }[]):
 
 // ---------------------------------------------------------------- bending
 
-/** What the bent path gives up most unwillingly, first to last: the turning circle, the asphalt, an even bend, the lane. */
-const W = { turn: 2e5, kerb: 25, even: 60, step: 200, lane: 0.03, stop: 6 };
+/** What the bent path gives up most unwillingly, first to last: the turning circle, the asphalt, an even bend, the lane
+ *  (held more firmly beyond the map, `out`, where no asphalt is drawn to keep to). */
+const W = { turn: 2e5, kerb: 25, even: 60, step: 200, lane: 0.03, out: 1, stop: 6 };
 /** Beyond this far from its lane (m) a path pays no more per metre than up to there: a turn may swing out. */
 const SWING = 0.4;
 
@@ -428,7 +429,9 @@ function pass(P: XZ[], s: number[], ref: XZ[], depth: Depth, stops: number[], fr
             const g = nearest(line, P[i], s[i] - 6, s[i] + 6), q = at(line, g.s), h = headingAt(line, g.s);
             s[i] += (g.s - s[i]) * 0.3;
             const far = Math.abs((x - q[0]) * -h[1] + (z - q[1]) * h[0]);
-            const w = i === 0 || i === n - 1 ? 1e3 : hold[i] ? W.stop : W.lane * Math.min(1, SWING / (far || 1));
+            // beyond the map (no asphalt drawn: between the towns) nothing calls the path off its lane but a turn
+            const d = depth(x, z), e = 0.5;
+            const w = i === 0 || i === n - 1 ? 1e3 : hold[i] ? W.stop : (d === null ? W.out : W.lane) * Math.min(1, SWING / (far || 1));
             eq(w, [X, Z], [-h[1], h[0]], q[0] * -h[1] + q[1] * h[0]);
             // where it is now, loosely (along the line too, or the points would bunch up)
             eq(stay, [X], [1], x); eq(stay, [Z], [1], z);
@@ -436,7 +439,6 @@ function pass(P: XZ[], s: number[], ref: XZ[], depth: Depth, stops: number[], fr
             // and a step from the one before it, or half way between its neighbours
             if (free && i > 0 && i < n - 1) { const l = dist(P[i - 1], P[i + 1]) || 1, u = (P[i + 1][0] - P[i - 1][0]) / l, v = (P[i + 1][1] - P[i - 1][1]) / l; eq(W.step, [X - 2, Z - 2, X, Z, X + 2, Z + 2], [u, v, -2 * u, -2 * v, u, v], 0); }
             if (!free && i > 0) { const l = dist(P[i - 1], P[i]) || 1, u = (x - P[i - 1][0]) / l, v = (z - P[i - 1][1]) / l; eq(W.step, [X, Z, X - 2, Z - 2], [u, v, -u, -v], step); }
-            const d = depth(x, z), e = 0.5;
             if (d !== null && d < want) {
                 const gx = (depth(x + e, z) ?? d) - (depth(x - e, z) ?? d), gz = (depth(x, z + e) ?? d) - (depth(x, z - e) ?? d), l = Math.hypot(gx, gz);
                 if (l > 1e-3) eq(W.kerb, [X, Z], [gx / l, gz / l], (x * gx + z * gz) / l + Math.min(0.5, want - d));
@@ -532,6 +534,8 @@ export function samplesOf(tt: BusTimetable, trip: BusTrip, home = true): Sample[
  *  the next or out of it (region -1), so a town's part is bent as its own timetable's is. */
 export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home = true, town: TownRoads = {}, regionOf?: (p: XZ) => number): BusTimetable {
     const net = network(roads, home, town);
+    // a yard is paved far wider than the asphalt drawn: no kerb there to keep off, so the bus turns as wide as it needs
+    const yards = town.yards ?? [], paved: Depth = yards.length ? (x, z) => (yards.some((y) => Math.hypot(x - y.x, z - y.z) < y.r) ? null : depth(x, z)) : depth;
     const shapes: BusShape[] = [], byKey = new Map<string, { sh: number; s: number[] }>(), byWay = new Map<string, number>();
     const trips = tt.trips.map((t) => {
         const stops = t.c.filter((_, i) => i % 4 === 0), dists = t.c.filter((_, i) => i % 4 === 3);
@@ -544,7 +548,7 @@ export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home =
             const ref = reference(net, L.route, L.from, L.to, L.at);
             let sh = byWay.get(wayKey);
             if (sh === undefined) {
-                const P = thin(bendIn(ref.pts, depth, ref.s.filter((_, k) => stops[k] >= 0), regionOf), 0.03);
+                const P = thin(bendIn(ref.pts, paved, ref.s.filter((_, k) => stops[k] >= 0), regionOf), 0.03);
                 sh = shapes.length;
                 shapes.push({ pts: P.flatMap(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]) });
                 byWay.set(wayKey, sh);

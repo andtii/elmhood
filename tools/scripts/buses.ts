@@ -25,7 +25,7 @@ import { asphalt } from './asphalt.ts';
 import { buildTimetable, unzip, withoutOneOffs } from './busgtfs.ts';
 import { onRoads, townRoads } from './busroads.ts';
 import { almhultTileIds, areaKey, townTileIds } from '../pipeline/src/town-tiles.ts';
-import { LINES, betweenTowns, outArea, polesOutThere, withTimepoints, regionIn, lineArea, lineRoads, lineTowns, lineTownRoads, onlyTrips, sharedTrips, type BusLine } from './busline.ts';
+import { LINES, betweenTowns, outArea, polesOutThere, withTimepoints, regionIn, lineArea, lineKeep, lineRoads, lineTowns, lineTownRoads, onlyTrips, sharedTrips, type BusLine } from './busline.ts';
 import { loadBorder } from '../pipeline/src/border.ts';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 
@@ -33,7 +33,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 /** Who runs the buses of which towns: each operator's GTFS Regional feed (Trafiklab's name for it,
  *  and the Mobility Database's copy when there is no key) and its towns (Älmhult's is town/buses.json). */
 export const OPERATORS: Record<string, { mirror: string; towns: string[] }> = {
-    krono: { mirror: 'https://files.mobilitydatabase.org/mdb-3242/latest.zip', towns: ['Älmhult', 'Diö', 'Liatorp'] },
+    krono: { mirror: 'https://files.mobilitydatabase.org/mdb-3242/latest.zip', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda'] },
 };
 
 function envKey(name: string): string {
@@ -94,7 +94,7 @@ function polesOf(key: string) {
 async function buildLine(line: BusLine, { text, need }: Files) {
     const towns = lineTowns(ROOT, line), keys = towns.map((t) => t.key);
     const tts = keys.map((k) => JSON.parse(readFileSync(join(ROOT, 'town', ...(k ? ['areas', k] : []), 'buses.json'), 'utf8')) as BusTimetable);
-    const ids = sharedTrips(line, tts), area = line.out ? outArea(loadBorder(ROOT)) : { area: lineArea(towns) };
+    const ids = sharedTrips(line, tts), area = line.out ? outArea(loadBorder(ROOT)) : { area: lineArea(towns), keep: lineKeep(towns, JSON.parse(readFileSync(join(ROOT, 'town', 'links.gen.json'), 'utf8')).links) };
     const built = buildTimetable({
         feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
         stopTimes: need('stop_times.txt'), shapes: need('shapes.txt'), calendar: text('calendar.txt'), calendarDates: text('calendar_dates.txt'),

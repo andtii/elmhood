@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTimetable } from './busgtfs.ts';
-import { LINE_OUT, outArea } from './busline.ts';
+import { LINE_OUT, lineKeep, outArea, sharedTrips } from './busline.ts';
+import { MARGIN } from './busgtfs.ts';
+import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 import { lonLatToWorld } from '../../packages/protocol/src/sweref.ts';
 
 const origin = { e: 446939, n: 6267733 };
@@ -33,4 +35,33 @@ test('the way out ends LINE_OUT past the border; the stops out there are not cal
     assert.ok(end <= 2000 + LINE_OUT && end > 2000 + LINE_OUT - 100, `ends at ${end}`);
     assert.deepEqual(tt.stops.map((s) => s.id), ['in']);
     assert.equal(t.c.at(-4), -1);
+});
+
+test('a line has the trips of its routes that call in two of its towns at least', () => {
+    const town = (trips: [string, string][]) => ({ routes: [{ short: '123' }, { short: '157' }, { short: '1' }], trips: trips.map(([id, r]) => ({ id, r: ['123', '157', '1'].indexOf(r) })) }) as unknown as BusTimetable;
+    const line = { name: '123-157', op: 'krono', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda'], routes: ['123', '157'] };
+    const almhult = town([['a', '123'], ['b', '157'], ['c', '1'], ['e', '123']]);
+    const dio = town([['a', '123'], ['b', '157'], ['e', '123']]);
+    const liatorp = town([['a', '123'], ['b', '157'], ['d', '123']]);
+    const eneryda = town([['a', '123'], ['d', '123'], ['f', '123']]);
+    // a: all four; b: 157, never in Eneryda; d: a 123 between Liatorp and Eneryda only; e: Älmhult and Diö only;
+    // c: a town line; f: only in Eneryda (it turns there, coming from Växjö)
+    assert.deepEqual([...sharedTrips(line, [almhult, dio, liatorp, eneryda])], ['a', 'b', 'd', 'e']);
+    // a line of one town: all its trips of the line's routes
+    assert.deepEqual([...sharedTrips({ ...line, towns: ['Älmhult'] }, [almhult])], ['a', 'b', 'e']);
+});
+
+test('a line keeps its towns and the box round each two a road joins, not the corner the two boxes leave', () => {
+    // three towns in an L: a south-west, b north of it, c east of b; roads a-b and b-c
+    const towns = [
+        { key: 'a', minX: 0, maxX: 1000, minZ: 0, maxZ: 1000 },
+        { key: 'b', minX: 0, maxX: 1000, minZ: -5000, maxZ: -4000 },
+        { key: 'c', minX: 5000, maxX: 6000, minZ: -5000, maxZ: -4000 },
+    ];
+    const keep = lineKeep(towns, [{ a: 'a', b: 'b' }, { a: 'b', b: 'c' }, { a: 'x', b: 'a' }]);
+    assert.ok(keep(500, 500) && keep(500, -2500) && keep(3000, -4500), 'the towns and the ways between them');
+    assert.ok(keep(1000 + MARGIN - 1, 500) && !keep(1000 + MARGIN + 1, 500), 'with the margin');
+    assert.ok(!keep(4000, -1000), 'not the corner south of b-c and east of a-b');
+    // no road: no box between
+    assert.ok(!lineKeep(towns, [])(500, -2500));
 });
