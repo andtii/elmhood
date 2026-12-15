@@ -53,7 +53,7 @@ prediction goes on from. (The computer's plans aren't in it: it makes new ones.)
 | page → server | `pad {n, d}` (what we hold; `d` the stick to a hundredth and the buttons), `rest` (the tab is hidden: no frames, the computer plays), `back` |
 | server → page | `seats {kind, opts, who, here}` when they change, before the first frame; `frame {d}`: the step, each seat's last pad and how long it has been held, the state, what happened in the last 30 steps; `end {d: score}` |
 
-Who sits where comes from the lobby (`game` messages, as before): PR 2 adds choosing sides there.
+Who sits where comes from the lobby (`game` messages, as before): each player's side (`GameInfo.sides`, the `side` action), side 0 on seats 0, 2, 4 …, side 1 on 1, 3, 5 …; a player who joins under way takes a free seat of the side with fewer people.
 Pads are numbered and go out when they change: a button at once, a moving stick at most 30 times a
 second, once a second when nothing changes. Presses are counted, so one shorter than a step isn't
 lost. A frame says which pad of each seat it has in it, so one text serves everybody. The page draws
@@ -73,7 +73,7 @@ Lines as they are on `main`, tests not counted.
 | Pull request | Goes | Stays |
 |---|---|---|
 | 1. Hockey, football, innebandy | `court/session.ts` 310, `frame.ts` 92, `sides.ts` 33, most of `server/src/court.velt` 123 | `team.ts` (moves to `packages/sports`), drawing, lobby |
-| 2. Up to every outfield player | | choosing sides, joining under way, in the lobby |
+| 2. Up to every outfield player | the two-seat limit (`TEAM_SEATS`) | choosing sides in the lobby (`side`), joining under way on a free seat, seats by side (s % 2) |
 | 3. Badminton | `badminton/session.ts` 266, `frame.ts` 91, the rest of `court.velt` and its messages | `sim.ts` (moves), drawing |
 | 4. Arcade: Luftpuck, Spårväxel, Dart | `arcade/link.ts` 107, the host half of `arcade/session.ts` (about 90), `server/src/arcade.velt` 209 | each game's rules, split from its drawing; machines for one stay on the page |
 | 5. Pool, shuffleboard, disc golf, bangolf | five copies of seats, away, rekey, leave and join in `boardgames.velt` and the four rounds (some 400, to be counted then) | their shots, cards and clocks |

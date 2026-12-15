@@ -79,9 +79,15 @@ export type GamesSave = { v: number; at: number; rounds: SavedRound[]; matches?:
 /** A save older than this (ms) is not handed back: its seats would have run out anyway. */
 export const SAVE_FRESH_MS = 600000;
 
+/** People in one match of a team game: every outfield player of both sides (the keepers are the
+ *  computer's). packages/sports has the same numbers as its rules' `team` × 2 (tested there). */
+export function matchSeats(kind: GameKind): number {
+  return kind == 'innebandy' ? 6 : kind == 'fotboll' || kind == 'hockey' ? 8 : 0;
+}
+
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
-  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : 12;
+  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isMatch(kind) ? matchSeats(kind) : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : 12;
 }
 
 /** A board read from a tile's games.json, or why it is refused. */

@@ -30,7 +30,10 @@ export const KITS = [
     { shirt: '#d8342c', shorts: '#1c2230', keeper: '#2d3340' },
     { shirt: '#f2c230', shorts: '#1f3a8a', keeper: '#6b3fa8' },
 ];
-const RINGS = ['#ffffff', '#5ad1ff'];
+/** The rings under the people's players: ours, a teammate's, an opponent's. */
+const RING_ME = '#ffffff', RING_MATE = '#9be36d', RING_FOE = '#5ad1ff';
+/** At most this many people in a match (football and hockey: every outfield player). */
+const PEOPLE_MOST = 8;
 
 /** Where the camera stands while we play (null: not playing); Player.tsx puts it there. */
 export const courtView = { on: false, pos: new Vector3(), at: new Vector3(), fov: 50 };
@@ -105,7 +108,9 @@ export const Court = component((ctx) => {
     ballShadow.scale.setScalar(0.1);
     field.add(ball, ballShadow);
     const ringGeo = new RingGeometry(0.42, 0.52, 28).rotateX(-Math.PI / 2);
-    const rings = RINGS.map((c) => { const r = new Mesh(ringGeo, new MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false })); r.visible = false; field.add(r); return r; });
+    const ringMat = (c: string) => new MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false });
+    const ringMe = ringMat(RING_ME), ringMate = ringMat(RING_MATE), ringFoe = ringMat(RING_FOE);
+    const rings = Array.from({ length: PEOPLE_MOST }, () => { const r = new Mesh(ringGeo, ringFoe); r.visible = false; field.add(r); return r; });
     const chargeMat = new MeshBasicMaterial({ color: '#ff5a3c', transparent: true, opacity: 0.85, depthWrite: false });
     const chargeRing = new Mesh(new RingGeometry(0.53, 0.62, 28, 1, 0, Math.PI * 2).rotateX(-Math.PI / 2), chargeMat);
     chargeRing.visible = false;
@@ -152,10 +157,12 @@ export const Court = component((ctx) => {
 
     /** The figures for a match: people in their own looks, the computer's in seeded ones. */
     function cast(frame: Frame, rules: TeamRules, game: number, sp: Sport) {
-        // the people by side: each side's first seat (seat s plays side s % 2)
-        const humans: (number | undefined)[] = [courtSeats.who[0] || undefined, courtSeats.who[1] || undefined];
-        if (humans[court.seat] === undefined) humans[court.seat] = play.myId;
-        const key = `${game}:${humans.join(',')}:${frame.p.length}`;
+        // the people by the player they start on: seat s plays side s % 2, its (s / 2)th player
+        // (team.ts `faceOff`)
+        const people = new Map<number, number>();
+        courtSeats.who.forEach((id, s) => { if (id) people.set((s % 2) * rules.team + Math.floor(s / 2) % rules.team, id); });
+        if (![...people.values()].includes(play.myId) && !people.has(court.seat * rules.team)) people.set(court.seat * rules.team, play.myId);
+        const key = `${game}:${[...people].join(';')}:${frame.p.length}`;
         if (key === castFor) return;
         dropCast();
         castFor = key;
@@ -166,9 +173,8 @@ export const Court = component((ctx) => {
         };
         for (let i = 0; i < frame.p.length; i++) {
             const t = i < rules.team ? 0 : 1;
-            const first = i % rules.team === 0;
-            // each side's first player is the person on that side, when there is one
-            const person = first && humans[t] !== undefined ? lookOf(humans[t]!) : null;
+            const who = people.get(i);
+            const person = who !== undefined ? lookOf(who) : null;
             const look = inKit(person?.look ?? lookFromSeed(`${sp.kind}-${t}-${i}`), t);
             const a = makeKullerAvatar(look, undefined, i * 0.13);
             const stick = sp.stick ? makeStick(t) : null;
@@ -273,15 +279,18 @@ export const Court = component((ctx) => {
         ballShadow.position.set(frame.ball.x, 0.012, frame.ball.y);
         ballShadow.visible = frame.ball.h < 2;
 
-        // a ring under each person's player; the wind-up round ours
-        for (let s = 0; s < rings.length; s++) {
-            // ours white, the others' blue
-            const seat = s === 0 ? courtSeats.mine : frame.on.findIndex((on, k) => on && k !== courtSeats.mine);
-            const ring = rings[s]!;
+        // a ring under each person's player: ours white, our teammates' green, the others' blue; the
+        // wind-up round ours
+        const seats = [courtSeats.mine];
+        frame.on.forEach((on, k) => { if (on && k !== courtSeats.mine) seats.push(k); });
+        for (let r = 0; r < rings.length; r++) {
+            const ring = rings[r]!, seat = seats[r] ?? -1;
             const i = seat >= 0 ? frame.ctl[seat] ?? -1 : -1;
             const p = i >= 0 ? frame.p[i] : undefined;
-            ring.visible = !!p && (s === 0 || frame.on[seat] === true);
-            if (p) ring.position.set(p.x, 0.015, p.y);
+            ring.visible = !!p;
+            if (!p) continue;
+            ring.material = r === 0 ? ringMe : seat % 2 === court.seat ? ringMate : ringFoe;
+            ring.position.set(p.x, 0.015, p.y);
         }
         const mine = frame.p[frame.ctl[courtSeats.mine] ?? -1];
         chargeRing.visible = !!mine && mine.charge >= 0;

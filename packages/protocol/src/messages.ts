@@ -19,7 +19,7 @@ import type { PoolMsg, PoolCardMsg } from './pool.ts';
 import type { ShufMsg, ShufCardMsg } from './shuffle.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const TICK_HZ = 15;
 
 export type EntityKind = 'player' | 'vehicle' | 'npc';
@@ -65,14 +65,16 @@ export type GameInfo = {
   hole: number;       // disc golf or bangolf being played: the hole (0-based); otherwise -1
   seats: number;      // how many more can join it now (0: nobody; a golf round being played: from the next hole)
   away: number[];     // players who dropped out (a reload, a lost connection): their seat is held SEAT_HOLD_MS (games.ts)
+  sides?: number[];   // a team game (games.ts `isMatch`): each player's side (0, 1), in the order of `players`
 };
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';
 /** create, found: kurragömma; open: open or join the game at `board`, play: start one there at once
  *  (the games hub's "Spela nu"), host: a new lobby of your own there ("Ny grupp"), ready: say you are
  *  ready in its lobby (again: not ready); join (by game id), start, leave: either (a disc golf round
- *  being played is joined from its next hole). */
-export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play' | 'host';
+ *  being played is joined from its next hole, a team match at once on a free seat); side: in a team
+ *  game's lobby, play for side `target` (0, 1). */
+export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play' | 'host' | 'side';
 
 /** A notice from one player to another anywhere in town (friends.ts): list: something between them
  *  changed (a request, a yes, a removal), so ask the Worker again; invite: come to game `game`

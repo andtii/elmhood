@@ -12,7 +12,7 @@ import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
 import { isTeamSport, rulesFor, sportOf } from './sports.ts';
 import { happening, readTeam, teamView, type Frame } from './frame.ts';
-import { EndScreen, MOVE_KEYS, takesKey } from './sides.ts';
+import { EndScreen, MOVE_KEYS, sideOf, takesKey } from './sides.ts';
 
 /** A stick that moves sends at most this often (ms); a button at once; nothing new, once a second. */
 const STICK_EVERY = 33, STILL_EVERY = 1000;
@@ -31,7 +31,9 @@ export const court = signal({
     /** the big words across the screen ('MÅL!'), and until when (performance.now) */
     banner: '', bannerUntil: 0, bannerTeam: -1,
     /** the end: the score and whether we won (null while playing) */
-    result: null as null | { score: [number, number]; seat: number; two: boolean; aborted: boolean },
+    result: null as null | { score: [number, number]; seat: number; two: boolean; mates: boolean; aborted: boolean },
+    /** another person plays for our side too */
+    mates: false,
     /** whether our steered player has the ball (the buttons say Skjut/Passa, else Byt/Tackla) */
     hasBall: false,
     charge: -1,
@@ -54,6 +56,8 @@ type Live = {
     /** the newest step whose happenings we have heard */
     told: number;
     ended: boolean;
+    /** the game list has us in it no more (we left, or it is over): joining it again begins anew */
+    left: boolean;
 };
 
 let live: Live | null = null;
@@ -144,9 +148,9 @@ function begin(g: GameInfo): Live | null {
     const board = BOARDS.find((b) => b.id === g.board && b.court);
     if (!board) return null;
     const rules = rulesFor(board);
-    live = { game: g.id, board, rules, men: rules.team * 2, follow: null, sent: null, sentAt: -1e9, resting: false, told: -1, ended: false };
-    court.on = true; court.kind = g.kind; court.name = board.name; court.seat = Math.max(0, g.players.indexOf(play.myId)) % 2;
-    court.two = g.players.length > 1; court.result = null; court.score = [0, 0]; court.banner = '';
+    live = { game: g.id, board, rules, men: rules.team * 2, follow: null, sent: null, sentAt: -1e9, resting: false, told: -1, ended: false, left: false };
+    court.on = true; court.kind = g.kind; court.name = board.name; court.seat = sideOf(g, play.myId);
+    court.two = g.players.some((p) => p !== play.myId && sideOf(g, p) !== court.seat); court.mates = g.players.some((p) => p !== play.myId && sideOf(g, p) === court.seat); court.result = null; court.score = [0, 0]; court.banner = '';
     courtSeats.who = []; courtSeats.here = []; courtSeats.mine = -1;
     listen(true);
     const e = early;
@@ -161,7 +165,8 @@ let early: MatchOutMsg | null = null;
 
 courtWire.onMsg = (m) => {
     const g = myCourtGame();
-    let l = live;
+    // a match we left is over for this page: joined again, it begins anew
+    let l = live && !(live.ended && live.left) ? live : null;
     if (m.act === 'seats' && (!l || l.game !== m.game) && g?.id !== m.game) { early = m; return; }
     if (m.game !== (l?.game ?? g?.id)) return;
     if (!l && g) l = begin(g);
@@ -179,7 +184,9 @@ function seated(l: Live, m: MatchOutMsg, now: number) {
         const anew = mine !== courtSeats.mine || !courtSeats.here[mine];
         courtSeats.who = who; courtSeats.here = here; courtSeats.mine = mine;
         court.seat = mine % def.sides;
-        court.two = here.filter((h, i) => h && i !== mine).length > 0;
+        // people on the other side, and on ours
+        court.two = here.some((h, i) => h && i % def.sides !== court.seat);
+        court.mates = here.some((h, i) => h && i !== mine && i % def.sides === court.seat);
         if (!l.follow) l.follow = new Follower(def, teamView(l.men), m.opts ?? [l.rules.len, l.rules.wid]);
         else if (anew) l.follow.anew();
         if (anew) l.sent = null;
@@ -208,7 +215,7 @@ function finish(score: [number, number], aborted = false) {
     if (!l || l.ended) return;
     l.ended = true;
     endScreen.open(performance.now());
-    court.result = { score, seat: court.seat, two: court.two, aborted };
+    court.result = { score, seat: court.seat, two: court.two, mates: court.mates, aborted };
     court.score = score;
 }
 
@@ -239,10 +246,11 @@ function opening(l: Live): Frame {
  */
 export function courtFrame(_dt: number, now: number): { frame: Frame; rules: TeamRules; board: Board } | null {
     const g = myCourtGame();
-    if (g && (!live || live.game !== g.id)) begin(g);
+    if (g && (!live || live.game !== g.id || (live.ended && live.left))) begin(g);
     const l = live;
     if (!l) return null;
     if (!g && !l.ended) finish([...court.score], true);   // the game is gone, and no end came: we left
+    if (!g) l.left = true;
     const f = l.follow?.shown(l.ended ? -1 : courtSeats.mine, now) ?? null;
     if (l.ended) {
         if (court.result) {

@@ -59,7 +59,7 @@ export function test_pads_from_any_page() {
 
 export function test_matches_come_out_as_on_the_page() {
   // the same numbers as packages/sports/src/testMatch.test.ts
-  assertEq(matchSummary(0), [0, 1, 32645740]);
-  assertEq(matchSummary(1), [0, 4, 29402220]);
-  assertEq(matchSummary(2), [1, 2, 26616820]);
+  assertEq(matchSummary(0), [0, 1, 34085740]);
+  assertEq(matchSummary(1), [0, 4, 32282220]);
+  assertEq(matchSummary(2), [1, 2, 29496820]);
 }

@@ -1553,8 +1553,9 @@ async function checkResume(a: P) {
 /** A team game's pitch near the station (tile +4_-1), for the match check. */
 const PITCH = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+4_-1/games.json'), 'utf8')).boards[0] as { id: string; x: number; z: number };
 
-/** A and B play a match the server runs (docs/design/game-engine.md): both get its frames and sit
- *  on their seats; B reloads mid-match and comes back to the same seat while A plays on. */
+/** A and B play a match the server runs (docs/design/game-engine.md): B picks A's side in the
+ *  lobby, both get its frames on their seats; B reloads mid-match and comes back to the same seat
+ *  while A plays on; B leaves and joins the match under way, on the side with nobody. */
 async function checkMatch(a: P, b: P) {
     try {
         await place(a, [PITCH.x + 2, PITCH.z], 0);
@@ -1567,6 +1568,13 @@ async function checkMatch(a: P, b: P) {
             const mine = g.games.find((q) => q.id === g.mine);
             return mine && mine.players.length === 2 ? mine : null;
         }, 500);
+        // B plays for A's side: seats 0 and 2 (side s % 2)
+        await probe(b, (e, q) => e.play('side', undefined, q as number, 0), lobby.id);
+        await until('B on A\'s side in the lobby', 10000, async () => {
+            const g = await probe(a, (e) => e.games());
+            const mine = g.games.find((q) => q.id === lobby.id);
+            return mine && JSON.stringify(mine.sides) === '[0,0]';
+        }, 300);
         await probe(a, (e) => e.play('start'));
         const going = async (p: P, from: number) => probe(p, (e) => e.court()).then((c) => c.on && c.game === lobby.id && c.seat >= 0 && c.tick > from ? c : null);
         const [ca, cb] = await Promise.all([a, b].map((p) => until(`${p.name} to get the match's frames`, 30000, () => going(p, 0), 300)));
@@ -1579,8 +1587,21 @@ async function checkMatch(a: P, b: P) {
             return c.on && c.game === lobby.id && c.seat === cb.seat && c.who[c.seat] === s.id && c.here[c.seat] && c.tick > cb.tick ? { c, s } : null;
         }, 300);
         const seen = await until('A to see B here again', 20000, () => probe(a, (e) => e.court()).then((c) => c.here[cb.seat] && c.who[cb.seat] === back.s.id ? c : null), 300);
-        const ok = seen.tick > ca.tick && back.s.id !== idB && seen.seat === ca.seat;
-        report('match', ok, `A and B played ${PITCH.id} (game ${lobby.id}) on seats ${ca.seat} and ${cb.seat}; B reloaded and was back on seat ${back.c.seat} as #${back.s.id} (before #${idB}) after ${((Date.now() - t) / 1000).toFixed(0)} s, at step ${back.c.tick}; A played on (step ${seen.tick}) and sees B here`);
+        const ok = seen.tick > ca.tick && back.s.id !== idB && seen.seat === ca.seat && ca.seat === 0 && cb.seat === 2;
+        report('match', ok, `A and B played ${PITCH.id} (game ${lobby.id}) for one side, on seats ${ca.seat} and ${cb.seat} (must be 0 and 2); B reloaded and was back on seat ${back.c.seat} as #${back.s.id} (before #${idB}) after ${((Date.now() - t) / 1000).toFixed(0)} s, at step ${back.c.tick}; A played on (step ${seen.tick}) and sees B here`);
+        // B leaves and joins again while it is played: a free seat on the side with nobody (1)
+        await probe(b, (e) => e.play('leave'));
+        await until('B out of the match', 10000, () => probe(b, (e) => e.games()).then((g) => g.mine < 0), 300);
+        // a reloaded page starts where it was saved, not at the pitch: B walks back to it, as "Hoppa in" jumps there
+        await place(b, [PITCH.x + 2, PITCH.z - 3], 0);
+        let tried = 0;
+        const joined = await until('B in the match again, under way', 30000, async () => {
+            if (Date.now() - tried > 3500) { tried = Date.now(); await probe(b, (e, q) => e.play('join', undefined, q as number), lobby.id); }
+            const c = await probe(b, (e) => e.court());
+            return c.on && !c.ended && c.game === lobby.id && c.seat >= 0 && c.here[c.seat] && c.tick > back.c.tick ? c : null;
+        }, 300);
+        const sees = await until('A to see B on its new seat', 15000, () => probe(a, (e) => e.court()).then((c) => c.here[joined.seat] && c.who[joined.seat] === back.s.id && !c.here[cb.seat] ? c : null), 300);
+        report('match', joined.seat === 1, `B left and joined the match under way: seat ${joined.seat} (must be 1, the side with nobody), at step ${joined.tick}; A sees B there (step ${sees.tick})`);
         await Promise.all([a, b].map((p) => probe(p, (e) => e.play('leave'))));
         // leaving shows the end screen, under which the player stands still: a step closes it (A),
         // and it goes by itself (B)
