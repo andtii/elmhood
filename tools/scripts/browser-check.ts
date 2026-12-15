@@ -614,7 +614,7 @@ async function checkPages() {
         ['/', 200, /text\/html/, /<title>Elmhood/], ['/?pos=74,-60', 200, /text\/html/, /<title>Elmhood/], ['/om', 200, /text\/html/, /<h1>Hela Älmhult som spel<\/h1>/],
         ['/robots.txt', 200, /text\/plain/, /Sitemap: https:\/\/elmhood\.com\/sitemap\.xml/], ['/sitemap.xml', 200, /xml/, /<loc>https:\/\/elmhood\.com\/om<\/loc>/],
         ['/manifest.webmanifest', 200, /manifest\+json|json/, /"name": "Elmhood"/], ['/favicon.ico', 200, /icon/],
-        ['/finns-inte', 404, /./], ['/en/gata/som/inte/finns', 404, /./], ['/assets/borta-123.js', 404, /./],
+        ['/finns-inte', 404, /(?:)/], ['/en/gata/som/inte/finns', 404, /(?:)/], ['/assets/borta-123.js', 404, /(?:)/],   // (vite preview gives a 404 no type)
     ];
     const bad: string[] = [];
     for (const [path, status, type, body] of want) {
