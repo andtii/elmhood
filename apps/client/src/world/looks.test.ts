@@ -170,6 +170,14 @@ describe('looks', () => {
         expect(frontis.n).toBeGreaterThan(gable.n);
         expect(dormer.n).toBeGreaterThan(gable.n);
         expect(built({ ...base, roofShape: 'gambrel', dormers: 1, porch: 'balcony' }).n).toBeGreaterThan(built({ ...base, roofShape: 'gambrel', dormers: 1, porch: 'flat' }).n);
+        // a shed dormer rises over the roof's slope, in front of the ridge
+        const shed = built({ ...base, roofShape: 'gabled', dormers: 1, dormer: 'shed' });
+        expect(shed.n).toBeGreaterThan(gable.n);
+    });
+    it('a high plinth raises the floor over it', () => {
+        const [b] = applyLooks([house()], { w1: { wall: '#ffffff', plinth: 1.0 } });
+        expect(b.base).toBeCloseTo(10.62);
+        expect(applyLooks([house()], { w1: { wall: '#ffffff', plinth: 0.3 } })[0].base).toBe(10);
     });
     it('a tile without looks.ts gets the same buildings out as before', () => {
         for (const id of readdirSync(TILES).slice(0, 40)) {

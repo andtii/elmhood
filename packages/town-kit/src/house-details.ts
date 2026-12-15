@@ -6,7 +6,7 @@ import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
 import { FacadeStyle } from './facade.ts';
-import { LocalFrame, dormer, frameBox } from './hand.ts';
+import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, type HouseLook } from './house-look.ts';
 
 const BRICK = new Color('#8f5f50'), PLASTER = new Color('#c9c4b8'), METAL = new Color('#303235');
@@ -33,6 +33,30 @@ function glazed(m: MeshBuilder, d: LocalFrame, a0: number, o0: number, a1: numbe
   seg(0, L, y1 - 0.1, y1, look.trim, t + 0.01);
   const n = Math.max(1, Math.round(L / 0.7));
   for (let i = 0; i <= n; i++) { const p = (L * i) / n; seg(Math.max(0, p - 0.04), Math.min(L, p + 0.04), sill, y1, look.trim, t); }
+}
+
+/** A shed dormer (släpkupa): a wide box whose roof falls gently to the front, its front wall in from
+ *  the eaves, on the main roof's `side`; `top` is the walls' top over the frame's base. */
+function shedDormer(m: MeshBuilder, fr: LocalFrame, main: RoofPart, top: number, u: number, side: number, hw: number, look: HouseLook, seed: number, wseed: number) {
+  const k = main.h / main.W, d0 = 0.55;
+  const V = (d: number) => side * (main.W - d);
+  const yb = top + d0 * k, yt = Math.min(top + main.h - 0.45, yb + 1.55);
+  if (yt - yb < 1.0) return;
+  const yr = yt + 0.25, dr = (yr - top) / k; // the roof's back edge, on the main roof
+  const fw = side < 0 ? new Wall(m, fr, u + hw, V(d0), -1, 0, 0, -1, 2 * hw) : new Wall(m, fr, u - hw, V(d0), 1, 0, 0, 1, 2 * hw);
+  fw.boards(0, 2 * hw, yb, yt, look.wall, seed);
+  fw.window(hw, yb + 0.3, Math.min(2 * hw - 0.9, 2.6), yt - yb - 0.55, { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: wseed });
+  fw.done();
+  const P = fr.P;
+  for (const e of [-1, 1]) {
+    const ue = u + e * hw, dt = (yt - top) / k;
+    m.tri(P(ue, V(d0), yb), P(ue, V(d0), yt), P(ue, V(dt), yt), look.wall, fr.N(e, 0, 0));
+    m.tri(P(ue, V(d0), yt), P(ue, V(d0), yb), P(ue, V(dt), yt), look.wall, fr.N(-e, 0, 0));
+    m.quad(P(ue, V(d0), yt), P(ue, V(dr), yr), P(ue, V(dt), yr - 0.02), P(ue, V(dt), yt), look.wall, fr.N(e, 0, 0));
+  }
+  const o = 0.18, kk = (yr - yt) / (dr - d0);
+  m.quad(P(u - hw - o, V(d0 - 0.3), yt - 0.3 * kk + 0.08), P(u + hw + o, V(d0 - 0.3), yt - 0.3 * kk + 0.08), P(u + hw + o, V(dr), yr + 0.08), P(u - hw - o, V(dr), yr + 0.08), look.roof, fr.N(0, side * kk, 1));
+  frameBox(m, fr, u - hw - o, u + hw + o, Math.min(V(d0 - 0.32), V(d0 - 0.2)), Math.max(V(d0 - 0.32), V(d0 - 0.2)), yt - 0.3 * kk - 0.12, yt - 0.3 * kk + 0.08, look.trim);
 }
 
 /** The door the shader draws on the wall `edge`: how far along it (building-material.ts snaps it to the middle of a window bay). */
@@ -102,6 +126,10 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       const atDoor = frontis && !two && door0 ? (door0.x - main.cx) * Math.cos(main.angle) + (door0.z - main.cz) * Math.sin(main.angle) - midU : 0;
       const off = Math.abs(atDoor) + hw < len / 2 - 0.5 ? atDoor : 0;
       for (const du of two ? [-len / 5, len / 5] : [off]) {
+        if (b.dormer === 'shed' && !frontis) {
+          shedDormer(m, fr, main, b.height, midU + du, side, Math.min(two ? len * 0.17 : len * 0.3, 3.2), look, f.seed, chance(id, `dw${du}`));
+          continue;
+        }
         const inset = frontis ? 0 : 0.35, eave = frontis ? ridge - hw * 0.55 : ridge - 0.75;
         const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset, eave, ridge, over: frontis ? 0.35 : 0.25, front: frontis ? 0.3 : 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });
         const yb = b.height + (inset * main.h) / main.W;

@@ -26,9 +26,12 @@ export type TileLook = {
   chimney?: boolean;
   /** dormers on the roof's front (a storey-and-a-half or a two-storey house with a steep roof) */
   dormers?: 0 | 1 | 2;
-  /** what the dormers are: small gabled ones on the roof, or a frontispiece (frontespis), a wide
-   *  gable that rises from the wall itself (a broken roof's are always that) */
-  dormer?: 'gabled' | 'frontis';
+  /** what the dormers are: small gabled ones on the roof, a frontispiece (frontespis), a wide gable
+   *  that rises from the wall itself (a broken roof's are always that), or a wide shed dormer
+   *  (släpkupa) with a flat roof */
+  dormer?: 'gabled' | 'frontis' | 'shed';
+  /** how high the plinth (sockel) shows over the ground, in metres: the floor is raised so */
+  plinth?: number;
   /** over the front door: a gabled porch on posts, a flat roof on posts, a flat roof hung from the
    *  wall, bare steps, an open veranda with a railing under a gabled roof, a glazed one, or a
    *  balcony with a railing on posts over the door */
@@ -88,6 +91,8 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.chimneys !== undefined) { o.chimneys = l.chimneys; o.chimney = l.chimneys > 0; }
     if (l.dormers !== undefined) o.dormers = l.dormers;
     if (l.dormer) o.dormer = l.dormer;
+    // the shader paints the plinth to 0.38 m over the floor: a higher one raises the floor
+    if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;
     if (l.porch) o.porch = l.porch;
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {
