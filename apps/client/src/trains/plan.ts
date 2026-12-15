@@ -16,7 +16,7 @@
 //   originating     appears standing 8 min before departure (unless it came in as above)
 //
 // A train whose GPS the server follows comes when that says (`arrives`).
-import { approachTime, arrives, changesAt, lasting, leaves, leaveTime, profileOf, runs, STOOD, turnsBack, type FreightRun, type TrainCall } from '@elmhood/protocol';
+import { approachTime, arrives, changesAt, lasting, leaves, leaveTime, profileOf, runs, STOOD, turnsBack, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line } from '../world/rail/railData.ts';
 import { route, stopOn, stationOn } from './route.ts';
 import { consist, turned, type Car } from './consist.ts';
