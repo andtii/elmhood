@@ -95,11 +95,21 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       const door0 = b.dormers !== undefined ? frontDoor(b, f) : null;
       const [ox, , oz] = fr.P(0, 0, 0), [vx, , vz] = fr.P(0, 1, 0);
       const side = door0 ? ((vx - ox) * door0.nx + (vz - oz) * door0.nz >= 0 ? 1 : -1) : chance(id, 'dside') < 0.5 ? -1 : 1, two = dormers === 2 && len > 10;
-      const ridge = b.height + Math.min(main.h * 0.86, 2.75), hw = 0.95;
-      for (const du of two ? [-len / 5, len / 5] : [0]) {
-        const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset: 0.35, eave: ridge - 0.75, ridge, over: 0.25, front: 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });
-        const yb = b.height + (0.35 * main.h) / main.W;
-        w.window(hw, yb + 0.25, 1.0, ridge - 0.75 - yb - 0.35, { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: chance(id, `dw${du}`) });
+      // a frontispiece (looks.ts; a broken roof's are always one) rises from the wall itself, wide
+      const frontis = b.dormer === 'frontis' || b.roof.shape === 'gambrel' && b.roofSeen;
+      const ridge = b.height + (frontis ? main.h * 0.82 : Math.min(main.h * 0.86, 2.75)), hw = frontis ? Math.min(len * 0.17, 2.3) : 0.95;
+      // a single frontispiece stands over the front door (the shader puts the door in a window bay)
+      const atDoor = frontis && !two && door0 ? (door0.x - main.cx) * Math.cos(main.angle) + (door0.z - main.cz) * Math.sin(main.angle) - midU : 0;
+      const off = Math.abs(atDoor) + hw < len / 2 - 0.5 ? atDoor : 0;
+      for (const du of two ? [-len / 5, len / 5] : [off]) {
+        const inset = frontis ? 0 : 0.35, eave = frontis ? ridge - hw * 0.55 : ridge - 0.75;
+        const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset, eave, ridge, over: frontis ? 0.35 : 0.25, front: frontis ? 0.3 : 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });
+        const yb = b.height + (inset * main.h) / main.W;
+        if (frontis) {
+          // a door out onto the balcony, if there is one, else a window, over the house's own windows
+          const balcony = b.porch === 'balcony' && !two, ww = balcony ? 0.9 : Math.min(1.5, hw * 0.75);
+          w.window(hw, b.height + (balcony ? 0.05 : 0.7), ww, Math.min(eave - b.height - (balcony ? 0.35 : 1.0), balcony ? 2.0 : 1.3), { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: chance(id, `dw${du}`) });
+        } else w.window(hw, yb + 0.25, 1.0, ridge - 0.75 - yb - 0.35, { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: chance(id, `dw${du}`) });
         w.done();
       }
     }
@@ -117,10 +127,10 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const room = door.room - 0.15;
   const ground = (o: number) => { const [px, pz] = at(0, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
   // a porch as seen (looks.ts) picks the kind the chance would: gabled < 0.35 < flat on posts < 0.55 < hung < 0.72 < steps
-  const kind = b.porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9, veranda: 0.1, glazed: 0.1 }[b.porch] : chance(id, 'porch');
+  const kind = b.porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9, veranda: 0.1, glazed: 0.1, balcony: 0.45 }[b.porch] : chance(id, 'porch');
   // an open or glazed veranda (looks.ts): wider and deeper, its floor the porch's
   const veranda = b.porch === 'veranda' || b.porch === 'glazed';
-  const hw = Math.min(room, veranda ? 2.1 : kind < 0.35 ? 1.35 : 0.95);
+  const hw = Math.min(room, veranda ? 2.1 : kind < 0.35 || b.porch === 'balcony' ? 1.35 : 0.95);
   if (hw < 0.6 || !clear(hw, 0.9)) return;
   const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
   const rise = SILL - ground(deep + 0.4);
@@ -168,8 +178,21 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     m.tri(d.P(-hw, deep + 0.12, y0), d.P(hw, deep + 0.12, y0), d.P(0, deep + 0.12, y0 + rh - 0.1), look.wall, d.N(0, 1, 0));
   } else if (kind < 0.72) {
     // a flat roof over the steps, on posts or hung from the wall
-    const t = Math.min(y0 + 0.12, yMax);
+    // a balcony's floor is the upper storey's, just under the eaves
+    const t = b.porch === 'balcony' ? yMax + 0.02 : Math.min(y0 + 0.12, yMax);
     box(m, d, -hw - 0.15, hw + 0.15, 0, deep + 0.1, t - 0.16, t, look.trim);
     if (kind < 0.55) for (const s of [-1, 1]) box(m, d, s * hw - 0.05, s * hw + 0.05, deep - 0.12, deep - 0.02, SILL, t - 0.16, look.trim);
+    if (b.porch === 'balcony') {
+      // a railing round the roof's three open sides: a handrail and balusters
+      const r = 0.95, e = hw + 0.1, o1 = deep + 0.05;
+      for (const [a0, o0, a2, o2] of [[-e, 0, -e, o1], [e, 0, e, o1], [-e, o1, e, o1]] as const) {
+        const L = Math.hypot(a2 - a0, o2 - o0);
+        box(m, d, Math.min(a0, a2) - 0.03, Math.max(a0, a2) + 0.03, Math.min(o0, o2) - 0.03, Math.max(o0, o2) + 0.03, t + r - 0.06, t + r, look.trim);
+        for (let q = 0.06; q < L - 0.03; q += 0.14) {
+          const a = a0 + ((a2 - a0) * q) / L, o = o0 + ((o2 - o0) * q) / L;
+          box(m, d, a - 0.02, a + 0.02, o - 0.02, o + 0.02, t, t + r - 0.06, look.trim);
+        }
+      }
+    }
   }
 }

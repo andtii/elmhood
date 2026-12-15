@@ -19,15 +19,20 @@ export type TileLook = {
   walls?: HouseWalls;
   /** a shed, garage or barn: no chimney, porch or garden of its own */
   plain?: boolean;
-  /** the roof as seen: gable ends, hipped on all four sides, or flat */
-  roofShape?: 'gabled' | 'hipped' | 'flat';
+  /** the roof as seen: gable ends, hipped on all four sides, flat, or broken (brutet tak: steep to a
+   *  knee, then low) */
+  roofShape?: 'gabled' | 'hipped' | 'flat' | 'gambrel';
   /** a chimney or none */
   chimney?: boolean;
   /** dormers on the roof's front (a storey-and-a-half or a two-storey house with a steep roof) */
   dormers?: 0 | 1 | 2;
+  /** what the dormers are: small gabled ones on the roof, or a frontispiece (frontespis), a wide
+   *  gable that rises from the wall itself (a broken roof's are always that) */
+  dormer?: 'gabled' | 'frontis';
   /** over the front door: a gabled porch on posts, a flat roof on posts, a flat roof hung from the
-   *  wall, bare steps, an open veranda with a railing under a gabled roof, or a glazed one */
-  porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed';
+   *  wall, bare steps, an open veranda with a railing under a gabled roof, a glazed one, or a
+   *  balcony with a railing on posts over the door */
+  porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed' | 'balcony';
   /** which way the ridge runs, as a compass bearing in degrees (0 or 180: north–south); the
    *  outline's axis nearest it is taken */
   ridge?: number;
@@ -82,6 +87,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.chimney !== undefined) o.chimney = l.chimney;
     if (l.chimneys !== undefined) { o.chimneys = l.chimneys; o.chimney = l.chimneys > 0; }
     if (l.dormers !== undefined) o.dormers = l.dormers;
+    if (l.dormer) o.dormer = l.dormer;
     if (l.porch) o.porch = l.porch;
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {

@@ -147,6 +147,30 @@ describe('looks', () => {
         expect(tris({ ...base, chimneys: 0, porch: 'veranda' })).toBeGreaterThan(tris({ ...base, chimneys: 0 }));
         expect(tris({ ...base, chimneys: 0, porch: 'glazed' })).toBeGreaterThan(tris({ ...base, chimneys: 0 }));
     });
+    it('a broken roof, a frontispiece and a balcony as seen are drawn', () => {
+        const built = (l: HouseLooks['w1']) => {
+            const [b] = refineBuildings(applyLooks([house({ footprint: [[0, 0], [12, 0], [12, 9], [0, 9]], obb: { cx: 6, cz: 4.5, angle: 0, len: 12, wid: 9 }, area: 108 })], { w1: l }));
+            const m = new MeshBuilder(), solid = new MeshBuilder();
+            addBuilding(m, b, { details: { solid } });
+            const p = m.geometry().getAttribute('position');
+            let top = -Infinity, atKnee = 0;
+            for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+            // a broken roof has corners at its knees, 0.58 of the way out from the ridge
+            for (let i = 0; i < p.count; i++) if (Math.abs(Math.abs(p.getZ(i) - 4.5) - 4.5 * 0.58) < 0.01 && p.getY(i) > b.base + b.height + 1) atKnee++;
+            return { n: p.count, top, atKnee, b };
+        };
+        const base = { wall: '#ffffff', type: 'attic' as const, chimneys: 0 as const, porch: 'steps' as const, dormers: 0 as const, front: 180, roofHeight: 4.2 };
+        const gable = built({ ...base, roofShape: 'gabled' }), broken = built({ ...base, roofShape: 'gambrel' });
+        expect(broken.b.roof.shape).toBe('gambrel');
+        expect(broken.top).toBeCloseTo(gable.top, 1);
+        expect(broken.atKnee).toBeGreaterThan(0);
+        expect(gable.atKnee).toBe(0);
+        // a frontispiece is wider than a dormer; a balcony adds its railing to the posts and roof
+        const dormer = built({ ...base, roofShape: 'gabled', dormers: 1 }), frontis = built({ ...base, roofShape: 'gabled', dormers: 1, dormer: 'frontis' });
+        expect(frontis.n).toBeGreaterThan(gable.n);
+        expect(dormer.n).toBeGreaterThan(gable.n);
+        expect(built({ ...base, roofShape: 'gambrel', dormers: 1, porch: 'balcony' }).n).toBeGreaterThan(built({ ...base, roofShape: 'gambrel', dormers: 1, porch: 'flat' }).n);
+    });
     it('a tile without looks.ts gets the same buildings out as before', () => {
         for (const id of readdirSync(TILES).slice(0, 40)) {
             const t = JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;

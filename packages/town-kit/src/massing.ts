@@ -164,7 +164,9 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     style: withCode(style, code), base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
     doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, street, opts.taken ?? opts.details?.site?.taken),
-    doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
+    // under a frontispiece or a balcony as seen, the door is in the middle bay (just short of the
+    // middle: with an even number of bays the shader's float32 and this would pick different ones)
+    doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : b.front !== undefined && (b.dormer === 'frontis' || b.porch === 'balcony' || b.roof.shape === 'gambrel' && !!b.dormers) ? 0.499 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
   };
 }
 
@@ -233,6 +235,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, roof); // the ceiling, and a notch's roof
     for (const p of parts) addGable(m, p, y1, {
       roof, wall, trim, over: small ? 0.22 : 0.4, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : null,
+      gambrel: shape === 'gambrel' && b.roofSeen,
     }, fac);
     if (details && house && fac) addHouseDetails(m, details.solid, b, house, parts, details.bare ? { ...fac, doorEdge: -1 } : fac, details.site);
   };
