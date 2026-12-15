@@ -69,7 +69,7 @@ async function players() {
         await new Promise((ok) => setTimeout(ok, 50));
     }
 }
-const inGame = (page: Page) => page.waitForFunction(() => (window as unknown as { __elmhood?: { state(): { id: number } } }).__elmhood?.state().id! >= 0, undefined, { timeout: 60000 });
+const inGame = (page: Page) => page.waitForFunction(() => (window as unknown as { __elmhood?: { state?(): { id: number } } }).__elmhood?.state?.().id! >= 0, undefined, { timeout: 60000 });
 const nameOf = (page: Page) => page.evaluate(async () => ((await (await fetch('/api/account')).json()) as { name: string }).name);
 
 try {

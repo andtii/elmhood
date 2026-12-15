@@ -60,7 +60,7 @@ async function inGame(d: Device) {
     await d.page.locator('.kc-go, .hud').first().waitFor({ timeout: 60000 });
     if (await d.page.locator('.kc-go').isVisible()) await d.page.locator('.kc-go').click();
     await d.page.locator('.hud').waitFor({ timeout: 60000 });
-    await d.page.waitForFunction(() => (window as unknown as { __elmhood?: { state(): { id: number } } }).__elmhood?.state().id! >= 0, undefined, { timeout: 60000 });
+    await d.page.waitForFunction(() => (window as unknown as { __elmhood?: { state?(): { id: number } } }).__elmhood?.state?.().id! >= 0, undefined, { timeout: 60000 });
     // software WebGL draws the town slowly: don't
     await d.page.evaluate(() => (window as unknown as { __elmhood: { draw?(on: boolean): void } }).__elmhood.draw?.(false));
 }
