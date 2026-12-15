@@ -1,6 +1,6 @@
 {
   "generated": "tools/pipeline - do not edit",
-  "osm": "2026-12-13T08:15:48Z",
+  "osm": "2026-12-14T21:21:21Z",
   "note": "Road graph in world metres (see packages/protocol/src/grid.ts). Edges point in the driving direction when oneway.",
   "nodes": [
     {"id":"n10081625732","x":7672.05,"z":-12606.42,"deg":3},
