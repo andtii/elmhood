@@ -22,3 +22,12 @@ test('a door into a room is an opening: the client draws its leaf', () => {
     expect(way.triangles).toBeGreaterThan(0);
     expect(way.triangles).toBeLessThan(shop.triangles / 2);
 });
+
+test('a main door is recorded as the main one, and draws as any door', () => {
+    const plain = build({});
+    handDoors.clear();
+    const main = build({ main: true });
+    expect(main.door).toEqual({ ...plain.door, main: true });
+    expect(plain.door.main).toBeUndefined();
+    expect(main.triangles).toBe(plain.triangles);
+});
