@@ -36,15 +36,15 @@ export const ROOM = 3.0;
 export const T0 = -1.25, T1 = SPAN;
 
 /** Platform tops (rail top + 0.5, as the pipeline writes them in tile.gen.json). */
-export const PLATFORM1_Y = onRail(142.83);
+export const PLATFORM1_Y = onRail(142.86);
 /** the island platform (tracks 2 and 3): its OSM north edge, and its tops there */
 export const ISLAND_END: [XZ, XZ] = [[-5.76, -17.24], [-0.39, -16.38]];
-export const ISLAND_END_Y: [number, number] = [onRail(142.74), onRail(142.88)];
+export const ISLAND_END_Y: [number, number] = [onRail(142.95), onRail(142.94)];
 /** tracks 3 and 2 beside the island, as straight lines x(z) over z -40..-16 (town/rail.gen.json) */
 export const TRACK3 = (z: number) => -4.59 - 0.18 * (z + 35.5);
 export const TRACK2 = (z: number) => 5.15 - 0.185 * (z + 35.5);
 /** rail tops of tracks 3 and 2 there, + 0.5 (the island's top at its west and east edges) */
-export const ISLAND_Y: [number, number] = [onRail(142.72), onRail(142.84)];
+export const ISLAND_Y: [number, number] = [onRail(142.86), onRail(142.85)];
 /** the island's edges stand this far from the track middles (as OSM has them at its north end) */
 export const ISLAND_EDGE: [number, number] = [2.12, 2.0];
 /** the island runs north under the bridge to just past its lift */
@@ -74,7 +74,7 @@ export type LiftSite = {
  *  and n13052710049 (the IKEA side), each at the end of a short passage from the deck. */
 export const LIFT_SITES: LiftSite[] = [
     { id: 'ost', t: 52.55, door: -2.4, bottom: PLATFORM1_Y, name: 'Spår 1' },
-    { id: 'mitt', t: 35.75, door: -2.4, bottom: onRail(142.78), name: 'Spår 2 och 3' },
+    { id: 'mitt', t: 35.75, door: -2.4, bottom: onRail(142.89), name: 'Spår 2 och 3' },
     { id: 'vast', t: -0.6, door: -3.0, bottom: onRail(141.95), name: 'Västra sidan' },
 ];
 

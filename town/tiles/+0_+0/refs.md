@@ -33,7 +33,7 @@ and 3) and to the IKEA side, and a stair down to the square by the station build
     - the covered island stair, and the board-marked concrete piers
 - The project owner's earlier look at Street View (not downloaded, traced or committed): the
   covered stair on the IKEA side with a canopy at its foot, beside a steel-framed lift tower.
-- Heights: platform tops from `tile.gen.json` (platform 1: 142.83; island: 142.74 / 142.88 at
+- Heights: platform tops from `tile.gen.json` (platform 1: 142.86; island: 142.95 / 142.94 at
   its OSM north end), rail tops from `town/rail.gen.json`.
 
 ### Modelled
@@ -52,7 +52,7 @@ and 3) and to the IKEA side, and a stair down to the square by the station build
   - a light steel frame with crossed braces storey by storey, and glass all round
   - a machine room on top, and a stainless portal with a lit call button at each door
   - a glazed, roofed passage from the deck to its top door
-  - at the bottom, its door facing south: platform 1 (142.83), the island platform, and a paved
+  - at the bottom, its door facing south: platform 1 (142.86), the island platform, and a paved
     pad on the IKEA side (141.95)
   - the lift layer runs the cars and doors (`lifts.ts`; car 1.4 × 2.1 m, door 1.0 × 2.1 m)
 - **The island platform** runs on north under the bridge to its lift: from where OSM's platform
