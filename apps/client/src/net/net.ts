@@ -16,9 +16,10 @@ import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
 import { cardsOnWelcome } from '../games/cards.ts';
-import { mini, miniWire, onMiniCard } from '../minigolf/store.ts';
-import { onPoolCard, poolNote, poolWire } from '../pool/store.ts';
-import { onShufCard, shufNote, shufWire } from '../shuffle/store.ts';
+import { gameWire, onGameRefused } from '../games/gameStore.ts';
+import { onMiniCard } from '../minigolf/store.ts';
+import { onPoolCard } from '../pool/store.ts';
+import { onShufCard } from '../shuffle/store.ts';
 import { arcadeLink } from '../arcade/store.ts';
 import { courtWire } from '../court/session.ts';
 import { pingisWire } from '../pingis/session.ts';
@@ -191,12 +192,10 @@ bikes.me = () => myId;
 bikes.send = send;
 wire.send = (action, chat, text) => send({ type: 'chat', action, chat, text });
 golfWire.send = send;
-miniWire.send = send;
+gameWire.send = send;
 courtWire.send = send;
 pingisWire.send = send;
 badWire.send = send;
-poolWire.send = send;
-shufWire.send = send;
 
 function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
 
@@ -260,9 +259,7 @@ function onMessage(m: ServerMessage) {
             if (m.code === 'staff') hud.notice = said;
             if (performance.now() - lastGameAction < 3000) play.note = said;
             if (performance.now() - golfWire.lastSent < 3000) golf.note = said;
-            if (performance.now() - miniWire.lastSent < 3000) { mini.note = said; mini.noteUntil = performance.now() + 3000; }
-            if (performance.now() - poolWire.lastSent < 3000) poolNote(said, 3);
-            if (performance.now() - shufWire.lastSent < 3000) shufNote(said, 3);
+            onGameRefused(said);
             // a jump too soon after the last: send it again once the server takes one
             if (m.message === 'teleporting too often') setTimeout(() => { travel.arrived = true; }, JUMP_EVERY);
             break;

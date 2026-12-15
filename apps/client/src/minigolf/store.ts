@@ -1,10 +1,9 @@
 // Bangolf's state, shared by the layer (Minigolf.tsx), the HUD and the player (Player.tsx):
 // what the prompt offers, the round being played (the server's card: a game at a board, AGENTS.md
 // section 40), the meter, and a move the player's body makes (down the stairs and up again).
-import { signal } from 'sigx';
-import { MINI_MOST, type ClientMessage, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
+import { MINI_MOST, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
 import { HOLES } from './holes.ts';
-import { Cards } from '../games/cards.ts';
+import { gameStore } from '../games/gameStore.ts';
 import { play } from '../games/state.ts';
 
 /** Most strokes on a hole: the ball is picked up after it. */
@@ -13,14 +12,6 @@ export const MOST = MINI_MOST;
 /** Each player's colour, by their place in the round: their ball, their row on the card. */
 export const BALL_COLOURS = ['#ff5aa5', '#f2c14e', '#3cb4de', '#7ad35b'];
 
-/** My round's card, as the server last sent it (null: in no round). */
-export const miniCard = signal({ card: null as MiniCard | null });
-/** Where putts go (net.ts sets `send`), and when the last one went: an error just after is ours. */
-export const miniWire = { send: (_m: ClientMessage) => {}, lastSent: 0 };
-export function sendMini(m: ClientMessage) { miniWire.lastSent = performance.now(); miniWire.send(m); }
-/** Which card is kept (games/cards.ts); Minigolf.tsx sets its `back`. */
-export const miniCards = new Cards<MiniCard>(() => miniCard.card, (c) => { miniCard.card = c; });
-export function onMiniCard(c: MiniCard) { miniCards.on(c); }
 /** The card of the round I am in, and me on it. */
 export const myMiniCard = () => {
     const c = miniCard.card;
@@ -37,7 +28,7 @@ export function ballColour(c: MiniCard, id: number): string {
 
 export type Prompt = '' | 'down' | 'up' | 'start' | 'quit';
 
-export const mini = signal({
+const store = gameStore<MiniCard>()({
     /** what X (or a tap) does here */
     prompt: '' as Prompt,
     /** a round: which hole (0..17), my strokes on each (0: not played yet; -1: before I joined) */
@@ -54,9 +45,6 @@ export const mini = signal({
     power: 0,
     /** the ball rolls */
     rolling: false,
-    /** a line under the bar: "I hål!", "Plask! +1" … and when it goes */
-    note: '',
-    noteUntil: 0,
     /** the round is over: the card stays up until closed */
     card: false,
     /** the dark of the stairs (0..1) */
@@ -64,9 +52,8 @@ export const mini = signal({
     /** inside the course's room */
     inside: false,
 });
-
-/** X, the gamepad's RB or a tap on the prompt. */
-export const miniPress = { pressed: false };
+/** `miniCard.card`: my round's, as the server last sent it (null: in no round). Minigolf.tsx sets `miniCards.back`. */
+export const { state: mini, last: miniCard, cards: miniCards, press: miniPress, send: sendMini, onCard: onMiniCard } = store;
 /** The touch screen's hit button, held. */
 export const miniHold = { down: false };
 /** Where the player's body is to go now (the stairs), read once by Player.tsx. */
