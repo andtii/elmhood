@@ -62,6 +62,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     goteryd: [-15500, -2490, 0],   // Göteryd, between the church and the stop Göteryd (-62_+9), a town of the region
     pjatteryd: [-6600, -10330, 0],  // Pjätteryd, between the church and the stop Pjätteryd (-27_+41), a town of the region
     haradsback: [19600, 2510, 0],   // Häradsbäck, between Handelsboden and Härlunda kyrka (+78_-11), a town of the region
+    karaboke: [7912, 40, 0],      // the stop Kåraböke on the old road by Bråthult (line 130), out between Häradsbäck and Älmhult
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
     liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)
     wood: [2195, -4965, 0],        // a wood between Älmhult and Diö, on the light ground (world/light/)

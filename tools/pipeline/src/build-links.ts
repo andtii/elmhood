@@ -6,11 +6,13 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BEYOND, loadBorder, within, type Border } from './border.ts';
-import { chain, handOver, lengths, PIECE, pointAt, sideEdges, twinEnds, offLine, JOINS, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
+import { chain, handOver, joinOn, lengths, MERGE, PIECE, pointAt, sideEdges, twinEnds, offLine, JOINS, type RoadsEdge, type RoadsNode, type XZ } from './links.ts';
 
 /** The links: the two graphs ('' Älmhult's, else town/areas/<key>/) and the dead end of the road in each; `bTwin`, where
- *  `b`'s end is a dual carriageway: the other carriageway's dead end (twinEnds, links.ts). */
-export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: string; kind: string }[] = [
+ *  `b`'s end is a dual carriageway: the other carriageway's dead end (twinEnds, links.ts); `bSlip`, the dead end of a
+ *  road that meets the carriageways there by a slip road, joined to the merge node; `joins`, where roads that later
+ *  links start from leave this one (a node each, `<hand-over node>:join<n>`). */
+export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: string; bSlip?: string; kind: string; joins?: XZ[] }[] = [
     // Älmhult - Diö on G 600 (tertiary): 3.8 km between the graphs, over Södra stambanan on its bridge
     { a: '', aEnd: 'n27349319', b: 'dio', bEnd: 'n27348997', kind: 'tertiary' },
     // Liatorp - Eneryda, line 123's way: the road north out of Liatorp, then riksväg 23 to where it splits in two
@@ -19,8 +21,14 @@ export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: 
     // Liatorp - Virestad, line 129's way: riksväg 124 (Virdavägen) east out of Liatorp, then G 657 past Arnanäs
     { a: 'liatorp', aEnd: 'n10289592747', b: 'virestad', bEnd: 'n4247048374', kind: 'tertiary' },
     // Häradsbäck - Älmhult, line 130's way: riksväg 120 (Älmhultsvägen) west, 7.4 km between the graphs, to where
-    // Älmhult's graph ends in two carriageways east of the town (the eastbound one's end, then the westbound one's)
-    { a: 'haradsback', aEnd: 'n10537019286', b: '', bEnd: 'n11075374849', bTwin: 'n27349828', kind: 'secondary' },
+    // Älmhult's graph ends in two carriageways east of the town (the eastbound one's end, then the westbound one's);
+    // there the tertiary road south-west into the town (line 130's way in) meets it by a slip road (bSlip).
+    // Line 130 leaves it for the old road north of it by Bråthult, Kåraböke and Möllekulla: where that road leaves and
+    // meets it again (joins, east then west), and that road as a link of its own (below)
+    { a: 'haradsback', aEnd: 'n10537019286', b: '', bEnd: 'n11075374849', bTwin: 'n27349828', bSlip: 'n2661440379', kind: 'secondary', joins: [[8827, -766], [6207, -649]] },
+    // line 130's way between those two: the old road, 3.5 km; both ends are on Häradsbäck's half of the link above (its
+    // hand-over is west of them), so the road is Häradsbäck's graph's own
+    { a: 'haradsback', aEnd: 'link:haradsback-almhult:join0', b: 'haradsback', bEnd: 'link:haradsback-almhult:join1', kind: 'tertiary' },
     // Delary - Hallaryd: the road south out of Delary (Delary's graph holds its whole way, w32793827, down to its
     // end 250 m short of Hallaryd's Kyrkbacken)
     { a: 'delary', aEnd: 'n278081984', b: 'hallaryd', bEnd: 'n10277824836', kind: 'tertiary' },
@@ -68,9 +76,30 @@ export function buildLinks(root: string): string {
         const A = graph(L.a), B = graph(L.b);
         // an end is a node of the town's graph, or of a link made before (a road that leaves that link out there)
         const nodeOf = (G: Roads, k: string, id: string) => G.nodes.find((n) => n.id === id) ?? graphs.get(k)?.nodes.find((n) => n.id === id);
-        const ea = nodeOf(A, L.a, L.aEnd)!, eb = nodeOf(B, L.b, L.bEnd)!;
+        const ea = nodeOf(A, L.a, L.aEnd), eb = nodeOf(B, L.b, L.bEnd);
+        if (!ea || !eb) throw new Error(`links: ${!ea ? L.aEnd : L.bEnd} is no node of ${(!ea ? L.a : L.b) || 'almhult'}'s graph, nor of its half of a link made before`);
         const c = chain(far, [ea.x, ea.z], [eb.x, eb.z], L.kind);
         if (!c) throw new Error(`links: no road from ${L.aEnd} to ${L.bEnd}`);
+        // a second road between the same two towns gets a name of its own (as SHARED's: link:dio-liatorp-2)
+        const same = links.filter((l) => l.a === L.a && l.b === L.b).length;
+        const node = `link:${L.a || 'almhult'}-${L.b || 'almhult'}${same ? `-${same + 1}` : ''}`;
+        // where a road that a later link starts from leaves this one: a node there (<node>:join<n>), on its half
+        const joins = (L.joins ?? []).map((q, n) => {
+            const j = joinOn(far, c.line, c.pieces, q);
+            if (!j) throw new Error(`links: no road leaves ${node} near (${q.join(', ')})`);
+            c.line = j.line;
+            return { at: j.at, id: `${node}:join${n}` };
+        });
+        const road = { w: Math.max(...(c.pieces as FarRoad[]).map((r) => r.w)), l: 2 };
+        if (L.a === L.b) {
+            // both ends in one graph (a road that leaves a link and meets it again on the same graph's half): no
+            // hand-over, the road is that graph's own
+            const g = graphs.get(L.a) ?? graphs.set(L.a, { nodes: [], edges: [], cut: [] }).get(L.a)!;
+            const side = sideEdges(c.line, L.aEnd, L.bEnd, `road:${L.aEnd}`, [], road);
+            g.nodes.push(...side.nodes);
+            g.edges.push(...side.edges);
+            continue;
+        }
         // what the hand-over keeps clear of: junctions on it (other roads' ends), bridges and their ramps, the line
         const avoid: XZ[] = [];
         const on = (p: XZ) => offLine(c.line, p) < JOINS;
@@ -95,11 +124,8 @@ export function buildLinks(root: string): string {
         const cum = lengths(c.line);
         let i = 0;
         while (i + 1 < c.line.length && cum[i + 1]! <= h.s) i++;
-        // a second road between the same two towns gets a name of its own (as SHARED's: link:dio-liatorp-2)
-        const same = links.filter((l) => l.a === L.a && l.b === L.b).length;
-        const at = h.at, node = `link:${L.a || 'almhult'}-${L.b || 'almhult'}${same ? `-${same + 1}` : ''}`;
+        const at = h.at;
         const toA = [...c.line.slice(0, i + 1), at], toB = [at, ...c.line.slice(i + 1)].reverse();
-        const road = { w: Math.max(...(c.pieces as FarRoad[]).map((r) => r.w)), l: 2 };
         for (const [k, G, half, end, twin] of [[L.a, A, toA, L.aEnd, undefined], [L.b, B, toB, L.bEnd, L.bTwin]] as const) {
             const g = graphs.get(k) ?? graphs.set(k, { nodes: [], edges: [], cut: [] }).get(k)!;
             const prefix = `${node}:${k || 'almhult'}`;
@@ -110,8 +136,14 @@ export function buildLinks(root: string): string {
                 g.nodes.push(t.node, ...t.nodes);
                 g.edges.push(...t.edges);
                 line = t.line; start = t.node.id;
+                // a road that meets the carriageways there too, by a slip road: its dead end, joined to the merge node
+                if (L.bSlip) {
+                    const s = nodeOf(G, k, L.bSlip);
+                    if (!s || Math.hypot(s.x - t.node.x, s.z - t.node.z) > MERGE * 2) throw new Error(`links: ${L.bSlip} is no dead end of ${k || 'almhult'}'s graph by ${node}'s merge`);
+                    g.edges.push(...sideEdges([[t.node.x, t.node.z], [s.x, s.z]], t.node.id, s.id, `${prefix}:slip`, [], road).edges);
+                }
             }
-            const side = sideEdges(line, start, node, prefix, decks, road);
+            const side = sideEdges(line, start, node, prefix, decks, road, joins);
             g.nodes.push(...side.nodes, { id: node, x: Math.round(at[0] * 100) / 100, z: Math.round(at[1] * 100) / 100, control: 'link' });
             g.edges.push(...side.edges);
         }

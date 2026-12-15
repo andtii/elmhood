@@ -83,9 +83,32 @@ export function handOver(line: XZ[], avoid: XZ[]): { s: number; at: XZ } | null 
     return null;
 }
 
+/** Where a road leaves `line` near `near`: the end of one of `roads` (not one of the line's own `pieces`) within JOINS m
+ *  of the line, the nearest to `near` within 30 m; and `line` with that point in it (once, between the two points it
+ *  lies between), so a cut can be made there. Null: no road leaves there. */
+export function joinOn(roads: FarRoad[], line: XZ[], pieces: FarRoad[], near: XZ): { at: XZ; line: XZ[] } | null {
+    let at: XZ | null = null, best = 30;
+    for (const r of roads) {
+        if (pieces.includes(r)) continue;
+        const p = pts(r);
+        for (const q of [p[0]!, p[p.length - 1]!]) if (q && offLine(line, q) < JOINS && dist(q, near) < best) { best = dist(q, near); at = q; }
+    }
+    if (!at) return null;
+    if (line.some((q) => dist(q, at!) < 0.05)) return { at, line };
+    let k = 0, d = Infinity;
+    for (let i = 0; i + 1 < line.length; i++) {
+        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1];
+        const u = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+        const e = dist([a[0] + u * dx, a[1] + u * dz], at);
+        if (e < d) { d = e; k = i; }
+    }
+    return { at, line: [...line.slice(0, k + 1), at, ...line.slice(k + 1)] };
+}
+
 /** The edges of one side of a link: `line` from the graph's dead end `endId` to the hand-over node `nodeId`, cut where
- *  the speed limit changes (SLOW within SLOW_NEAR of a deck in `decks`). Ids start with `prefix`. */
-export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: string, decks: XZ[], road: { w: number; l: number }): { nodes: RoadsNode[]; edges: RoadsEdge[] } {
+ *  the speed limit changes (SLOW within SLOW_NEAR of a deck in `decks`), and at each of `cuts` (a point of `line`: a
+ *  node with its id, where a road that another link starts from leaves this one). Ids start with `prefix`. */
+export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: string, decks: XZ[], road: { w: number; l: number }, cuts: { at: XZ; id: string }[] = []): { nodes: RoadsNode[]; edges: RoadsEdge[] } {
     const slow = (p: XZ) => decks.some((d) => dist(d, p) < SLOW_NEAR);
     const nodes: RoadsNode[] = [], edges: RoadsEdge[] = [];
     let from = endId, cur: XZ[] = [line[0]!], speed = slow(line[0]!) ? SLOW : SPEED, k = 0;
@@ -101,12 +124,12 @@ export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: str
     line = fine;
     let run = 0;
     for (let i = 1; i < line.length; i++) {
-        const p = line[i]!, sp = slow(p) ? SLOW : SPEED;
+        const p = line[i]!, sp = slow(p) ? SLOW : SPEED, cut = cuts.find((c) => dist(c.at, p) < 0.05);
         cur.push(p);
         run += dist(line[i - 1]!, p);
-        if ((sp !== speed || run + (i + 1 < line.length ? dist(p, line[i + 1]!) : 0) > PIECE) && i < line.length - 1) {
+        if ((cut || sp !== speed || run + (i + 1 < line.length ? dist(p, line[i + 1]!) : 0) > PIECE) && i < line.length - 1) {
             run = 0;
-            const id = `${prefix}:n${k}`;
+            const id = cut ? cut.id : `${prefix}:n${k}`;
             nodes.push({ id, x: Math.round(p[0] * 100) / 100, z: Math.round(p[1] * 100) / 100 });
             flush(id);
             from = id; cur = [p]; speed = sp;

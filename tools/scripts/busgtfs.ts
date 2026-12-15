@@ -18,6 +18,15 @@ export const STOP_ALONG: Record<string, number> = {
     '9022007065096001': 6,    // Länshult A (line 148, on Ljungbyvägen): a road joins just behind it
     '9022007065098001': -8,   // Pjätteryd A (line 148): before the bend into the village
     '9022007065093002': -8,   // Boastads vägskäl B (line 148, on Ljungbyvägen): at the junction it is named after
+    '9022007065007001': 8,    // Kåraböke A (line 130, on the old road by Bråthult): a road joins just behind it
+    '9022007065032002': 3,    // Karsemålavägen B (line 130, on riksväg 120): a road joins behind it
+    '9022007065034001': 3,    // Häradsmåla A (line 130, on riksväg 120): a road joins behind it
+    '9022007065037001': 8,    // Torbjörnahult A (line 130, on riksväg 120): a road joins just behind it
+    '9022007065037002': 8,    // Torbjörnahult B (line 130, on riksväg 120): a road joins just behind it
+    '9022007065040001': 3,    // Sänneshult vägskäl A (line 130, on riksväg 120): at the junction it is named after
+    '9022007065041002': 5,    // Agnshult B (line 130, on riksväg 120): a road joins behind it
+    '9022007065047002': 10,   // Högadal B (line 130, on riksväg 120): a road joins right at it
+    '9022007065048001': 3,    // Nybygden A (line 130, on riksväg 120): a road joins behind it
 };
 export const SIMPLIFY = 0.4;        // m, Douglas–Peucker tolerance for shapes
 
