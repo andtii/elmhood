@@ -240,6 +240,7 @@ type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
     voice(): { on: boolean; mic: string; talking: boolean };
     busSound(): { cab: boolean; heard: string[]; running: boolean };
+    busSkipTo(s: number): number;
     bus(): { ride: { key: string; seat: number; asked: boolean }; ui: { main: string; seat: string; riding: boolean; note: string }; solid: { key: string; x: number; y: number; z: number; yaw: number; v: number; standing: boolean; open: number; s: number; ahead: boolean; doors: [number, number][]; width: number }[] };
     redrawn(): { times: number; busy: number };
     state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
@@ -649,19 +650,25 @@ const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
 async function checkSky(a: P) {
     const size = a.page.viewportSize()!;
     await a.page.setViewportSize({ width: 320, height: 180 });    // what is gated doesn't need more
-    const show = async (q: string, hour: number) => {
+    const show = async (q: string, hour: number, cost = true) => {
+        const t0 = Date.now(), lap = () => ((Date.now() - t0) / 1000).toFixed(1);
         await probe(a, (e, s) => { e.draw(false); e.sky(s as string); }, q);
         await until(`the sky to show "${q}"`, 60000, () => probe(a, (e, want) => {
             const [h, date] = want as [number, string], now = e.environment();
             return now.date === date && Math.abs(now.hour - h) < 0.1;
         }, [hour, new URLSearchParams(q).get('date')]));
+        const shown = lap();
         await sleep(3500);          // the image-based light follows within 3 s
         await probe(a, (e) => e.draw(true));
         await frameCost(a, 1);
-        return { pic: await picture(a, true), ms: await frameCost(a) };
+        const warm = lap();
+        const pic = await picture(a, true), pictured = lap();
+        const ms = cost ? await frameCost(a, 2) : 0;   // the cheaper of two: the gate is loose (twice + 100 ms)
+        log(`sky "${q}": shown ${shown} s, first frames ${warm} s, picture ${pictured} s, frame cost ${lap()} s`);
+        return { pic, ms };
     };
     const day = await show(new URLSearchParams(NOON).toString(), 13);
-    const snow = await show('time=13&date=2026-12-21&weather=snow', 13);
+    const snow = await show('time=13&date=2026-12-21&weather=snow', 13, false);   // only its picture, to compare the evening with
     const night = await show('time=20&date=2026-12-21&weather=snow', 20);
     writeFileSync(join(OUT, 'sky-noon.png'), Buffer.from(day.pic.png!, 'base64'));
     writeFileSync(join(OUT, 'sky-snow.png'), Buffer.from(snow.pic.png!, 'base64'));
@@ -1759,7 +1766,7 @@ async function checkChat(a: P, b: P) {
 /** A town bus that waits at its first stop in town on the next Tuesday–Thursday morning: its trip,
  *  where that stop is, and the hour to open the page at (?buses=H): shortly before it stands there
  *  as itself, a minute or more before it leaves (the page's clock starts at H and runs on). */
-function waitingBus(): { trip: number; x: number; z: number; hour: number; stop: string } | null {
+function waitingBus(): { trip: number; x: number; z: number; hour: number; dep: number; stop: string } | null {
     const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as {
         dates: string[]; services: number[][]; routes: { town: boolean }[]; stops: { name: string; x: number; z: number }[];
         trips: { r: number; svc: number; c: number[] }[];
@@ -1786,7 +1793,7 @@ function waitingBus(): { trip: number; x: number; z: number; hour: number; stop:
     if (!best) return null;
     const b = best as { trip: number; dep: number; vis: number }, st = tt.stops[tt.trips[b.trip]!.c[0]!]!;
     // (the page's clock starts as it loads; it joins about 15 s later: the bus then has about 30 s left there)
-    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, stop: st.name };
+    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, dep: b.dep, stop: st.name };
 }
 
 /** A gets on a town bus at its first stop, sits, rides it to the next stop it asked for and gets off there. */
@@ -1813,7 +1820,9 @@ async function checkBus(a: P) {
         await until('"Sätt dig"', 10000, () => probe(a, (e) => e.bus().ui.seat === 'sit'));
         await a.page.locator('.bus-prompt [data-seat=sit]').tap({ timeout: 10000 * SLOW });
         await until('A to sit', 10000, () => probe(a, (e) => e.bus().ride.seat >= 0));
-        log(`ann sits in the bus of trip ${w.trip}`);
+        // seated: the rest of its time standing there is only waiting (the slower the runner, the longer)
+        const skipped = await probe(a, (e, s) => e.busSkipTo(s as number), w.dep - 3);
+        log(`ann sits in the bus of trip ${w.trip} (its clock moved on ${skipped.toFixed(0)} s to 3 s before it leaves)`);
         const start = (await probe(a, (e) => e.player()))!;
         // it leaves: A rides along, seated, inside it
         const rode = await until('the bus to take A 50 m', 200000, () => probe(a, (e, q) => {
@@ -1861,8 +1870,8 @@ async function checkBus(a: P) {
 
 mkdirSync(OUT, { recursive: true });
 const pages: P[] = [];
-// (the CI job allows 15 minutes, its setup and the build included)
-const watchdog = setTimeout(() => { log('browser-check: timed out after 13 minutes'); finish(2); }, 780000);
+// (the CI job allows 25 minutes, its setup and the build included; a run takes about 13)
+const watchdog = setTimeout(() => { log('browser-check: timed out after 20 minutes'); finish(2); }, 20 * 60000);
 let finishing = false;
 async function finish(code: number) {
     if (finishing) return;

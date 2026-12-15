@@ -55,6 +55,7 @@
 //                            (null: the town's again); tag: the one shown over the place you look at
 //   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
 //                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
+//   __elmhood.busSkipTo(s)   under ?buses=H, move the buses' clock on to s seconds into its day (never back): how far (s)
 //   __elmhood.busSound()     the buses' sounds (buses/sound.ts): the cab's sound runs, what was played lately
 //   __elmhood.shuffle()      shuffleboard: the tables, the card, the prompt, the aim
 //   __elmhood.pool()         pool: the tables, the card of mine or the one I stand by, the prompt, the aim
@@ -118,6 +119,7 @@ import { away as bikeAway, riders as bikeRiders } from './bikes/store.ts';
 import { boardUi } from './skateboard/ui.ts';
 import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
+import { busSkipTo } from './buses/store.ts';
 import { busSounds } from './buses/sound.ts';
 import { bikeUi } from './bikes/ui.ts';
 import { chat, speechOf } from './chat/store.ts';
@@ -264,6 +266,7 @@ export function installProbe() {
         pool: () => poolProbe(),
         shuffle: () => shuffleProbe(),
         bus: busProbe,
+        busSkipTo,
         /** the view from outside the bus or train one sits in: offered, on, where the camera is */
         rideView: rideViewProbe,
         busSound: () => busSounds.probe(),
