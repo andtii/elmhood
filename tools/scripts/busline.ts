@@ -20,21 +20,19 @@ export type BusLine = { name: string; op: string; towns: string[]; routes: strin
 
 /** The lines and their files (town/bus-lines/<name>.json). */
 export const LINES: BusLine[] = [
-    // 123 and 157, Ljungby - Liatorp - Diö - Älmhult: 53 trips a day through all three
-    { name: '123-157', op: 'krono', towns: ['Älmhult', 'Diö', 'Liatorp'], routes: ['123', '157'] },
+    // 123, Växjö - Eneryda - Liatorp - Diö - Älmhult, and 157, Ljungby - Liatorp - Diö - Älmhult
+    { name: '123-157', op: 'krono', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda'], routes: ['123', '157'] },
     // 562, Älmhult - Loshult - Hökön - Lönsboda: of it only Älmhult is in the kommun, so it drives out past the border
     { name: '562', op: 'krono', towns: ['Älmhult'], routes: ['562'], out: true },
 ];
 
-/** The ids of the trips of `line` that every one of its towns' timetables has. */
+/** The ids of the trips of `line`'s routes that call in two of its towns at least (all of them, a line of one town):
+ *  157 never comes to Eneryda, and a 123 that turns in Eneryda never comes to Älmhult. */
 export function sharedTrips(line: BusLine, towns: BusTimetable[]): Set<string> {
-    const ids = new Set<string>();
-    const [first, ...rest] = towns;
-    for (const t of first!.trips) {
-        if (!line.routes.includes(first!.routes[t.r]!.short)) continue;
-        if (rest.every((o) => o.trips.some((u) => u.id === t.id))) ids.add(t.id);
-    }
-    return ids;
+    const seen = new Map<string, number>();
+    for (const tt of towns) for (const t of tt.trips) if (line.routes.includes(tt.routes[t.r]!.short)) seen.set(t.id, (seen.get(t.id) ?? 0) + 1);
+    const need = Math.min(2, towns.length);
+    return new Set([...seen].filter(([, n]) => n >= need).map(([id]) => id).sort());
 }
 
 /** The trips of `tt` with ids in `ids`, and only the stops, routes and services they use. */
@@ -102,6 +100,18 @@ export function regionIn(boxes: Box[]): (p: [number, number]) => number {
 /** The box round all the line's towns (the area its trips are cut to: they come in and leave at its edge). */
 export function lineArea(boxes: Box[]) {
     return { minX: Math.min(...boxes.map((b) => b.minX)), maxX: Math.max(...boxes.map((b) => b.maxX)), minZ: Math.min(...boxes.map((b) => b.minZ)), maxZ: Math.max(...boxes.map((b) => b.maxZ)) };
+}
+
+/** What of lineArea a line keeps: the box round each two of its towns that a road joins (town/links.gen.json's
+ *  `links`; keys as lineTowns'), with MARGIN, and each town's own. Not one box round them all: Liatorp and Eneryda's
+ *  would hold half the way to Ljungby, where line 157 goes on. */
+export function lineKeep(towns: (Box & { key: string })[], links: { a: string; b: string }[]): (x: number, z: number) => boolean {
+    const boxes: Box[] = [...towns];
+    for (const l of links) {
+        const a = towns.find((t) => t.key === l.a), b = towns.find((t) => t.key === l.b);
+        if (a && b) boxes.push(lineArea([a, b]));
+    }
+    return (x, z) => boxes.some((b) => x >= b.minX - MARGIN && x <= b.maxX + MARGIN && z >= b.minZ - MARGIN && z <= b.maxZ + MARGIN);
 }
 
 /** A stop out there has no sign on the map: its own pole (the client's, BusStops.tsx) goes where the bus stands at it,
