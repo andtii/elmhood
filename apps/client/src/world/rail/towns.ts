@@ -55,7 +55,7 @@ export class TownRails {
         return d;
     }
 }
-export const townRails = new TownRails((key) => watched(files[`../../../../../town/areas/${key}/rail.gen.json`]!)().then((m) => m.default as RailData));
+export const townRails = new TownRails((key) => watched(files[`../../../../../town/areas/${key}/rail.gen.json`]!, [])().then((m) => m.default as RailData));
 
 /** Fetches the tracks of the town tile (tx, ty) lies in, if it has any: the first try (null: none, or not here yet). */
 export function loadTownRail(tx: number, ty: number): Promise<RailData | null> {

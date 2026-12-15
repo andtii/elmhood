@@ -75,7 +75,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const { tx, ty } = parseTileId(id);
         // a town of the region's tile draws its town's tracks (rail/towns.ts) and has its town's places
         // (places/store.ts): both fetched with its first tile
-        const [t, s, looks] = await Promise.all([load(), streets?.(), lookLoaders.get(id)?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
+        const [t, s, looks] = await Promise.all([watched(load)(), streets && watched(streets)(), lookLoaders.get(id)?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
@@ -104,7 +104,7 @@ for (const [p, load] of Object.entries(landmarkFiles)) landmarkLoaders.set(idOf(
 const siteLandmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/sites/*/landmark.ts');
 for (const [p, load] of Object.entries(siteLandmarkFiles)) {
     const s = SITES.get(/sites\/([^/]+)\/landmark\.ts$/.exec(p)![1]!);
-    if (s) { const c = siteCell(s); landmarkLoaders.set(tileId(c.tx, c.ty), load); }
+    if (s) { const c = siteCell(s); landmarkLoaders.set(tileId(c.tx, c.ty), watched(load)); }
 }
 
 /** How far (x, z) is from a tile's edge (m): 0 in it. */

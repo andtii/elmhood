@@ -21,9 +21,26 @@ export function chunkFailed(): void {
         .catch(() => { /* the network: the next try may load it */ });
 }
 
-/** Wraps a lazy loader so its failure counts (the error still goes on to the caller). */
-export function watched<T>(load: () => Promise<T>): () => Promise<T> {
-    return () => load().catch((e) => { if (isChunkError(e)) chunkFailed(); throw e; });
+/** How long (ms) to wait before each new try of a file that didn't load: the site answers 500 for one now and then. */
+export const TRY_AGAIN_MS: readonly number[] = [1000, 4000];
+
+/** Wraps a lazy loader: a file that doesn't load is asked for again after `waits`, and then the error goes on to the
+ *  caller. The first failure already asks for a newer build, and once there is one (the file is gone for good) there are
+ *  no more tries. For a caller with tries of its own: `waits` []. The same import() is asked again, never another
+ *  address, so a module is never there twice: Chrome and Safari fetch a failed file anew. (Not Safari when a file that
+ *  *it* imports was the one that failed; Vite's preloads already ask for those twice.) */
+export function watched<T>(load: () => Promise<T>, waits = TRY_AGAIN_MS): () => Promise<T> {
+    return async () => {
+        for (let n = 0; ; n++) {
+            try { return await load(); } catch (e) {
+                if (!isChunkError(e)) throw e;   // it came, and broke as it ran
+                chunkFailed();
+                if (n >= waits.length) throw e;
+                await new Promise<void>((done) => setTimeout(done, waits[n]));
+                if (newVersion.on) throw e;
+            }
+        }
+    };
 }
 
 export function installVersionWatch(): void {
