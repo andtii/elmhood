@@ -36,7 +36,8 @@ export const Search = component((ctx) => {
     };
 
     const onKey = (e: KeyboardEvent) => {
-        if (st.open) return;
+        // (a key held down doesn't count: the Enter that put a note down on a board, hall/HallHud.tsx)
+        if (st.open || e.repeat) return;
         // in a chat Enter writes a line
         if (e.key === 'Enter' && chat.mine && gameKey(e)) { e.preventDefault(); openChat(); return; }
         if ((e.key === 'Enter' || e.key === '/') && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); open(); }
