@@ -24,6 +24,7 @@ export const most = (rows: readonly LoadRow[], pick: (x: LoadRow) => number) => 
 
 const WHYS: Record<Why, string> = { time: 'tiden var ute', asked: 'stoppat', strained: 'servern för ansträngd', deploy: 'servern startades om', gone: 'servern svarade inte', traffic: 'skickat det mesta det får', failed: 'testet gick sönder' };
 export const whyText = (r: RunHead) => (r.why ? WHYS[r.why] : 'pågår');
+export const sentText = (n: number) => (n < 1e8 ? `${decimals(n / 1e6)} MB` : `${decimals(n / 1e9)} GB`);
 /** "0:45, 30 inne", or that it never was. */
 const strained = (r: RunHead) => (r.first ? `${clockOf(r.first.at)}, ${r.first.here} inne` : 'aldrig');
 const known = (v: number, show: (v: number) => string) => (v < 0 ? 'okänt' : show(v));
@@ -38,7 +39,7 @@ export function figures(r: Run): [label: string, value: string][] {
         ['Så sent får spelarna veta: hälften', known(r.half, ms)], ['… en av tjugo', known(r.late, ms)], ['… en av hundra', known(r.latest, ms)],
         ['Längsta paus mellan två uppdateringar', top((x) => x.gap, ms)], ['Arbete per uppdatering, som mest', top((x) => x.work, ms)], ['Längsta arbetet i en uppdatering', top((x) => x.workMax, ms)],
         ['Processor, som mest', top((x) => (x.cpu < 0 ? -1 : r.cpuLimit > 0 ? x.cpu / r.cpuLimit : x.cpu), percent)], ['Bromsad processor, som mest', top((x) => x.throttled, percent)], ['Minne, som mest', top((x) => x.mem, mb)],
-        ['Till varje testspelare, som mest', top((x) => x.down, rate)], ['Skickat', `${decimals(r.sent / 1e9)} GB`], ['Tappade anslutningar', String(rows.reduce((a, x) => a + x.lost, 0))],
+        ['Till varje testspelare, som mest', top((x) => x.down, rate)], ['Skickat', sentText(r.sent)], ['Tappade anslutningar', String(rows.reduce((a, x) => a + x.lost, 0))],
         ['Testet hann med', r.slow ? 'nej, lita inte på siffrorna' : 'ja'],
     ];
 }

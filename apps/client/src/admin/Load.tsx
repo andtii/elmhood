@@ -8,8 +8,8 @@ import { Curve } from '../chart/Curve.tsx';
 import { niceTop, type Point } from '../chart/curve.ts';
 import { poll } from '../net/poll.ts';
 import { get, type Got } from './api.ts';
-import { arriveOf, beside, clockOf, costText, most, PACES, SETTLE, whyText } from './loadText.ts';
-import { decimals, mb, ms, percent, rate } from './serverText.ts';
+import { arriveOf, beside, clockOf, costText, most, PACES, SETTLE, sentText, whyText } from './loadText.ts';
+import { mb, ms, percent, rate } from './serverText.ts';
 
 const EVERY = 5000;
 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -168,7 +168,7 @@ export const Load = component<LoadProps>((ctx) => {
                 {going && !r.why && <div class="ad-row"><button class="ad-btn red" disabled={ctx.props.busy} onClick={() => void send('/load/stop', {}, 'Testet är stoppat och alla testspelare har gått.')}>Stoppa testet</button></div>}
             </section>
             {r.rows.length > 0 && (going ? curves() : <details class="ad-card ad-curves"><summary>Kurvorna</summary>{curves()}</details>)}
-            {!going && <p class="ad-sub">Version {r.commit || 'okänd'}. Servern skickade {decimals(r.sent / 1e9)} GB till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
+            {!going && <p class="ad-sub">Version {r.commit || 'okänd'}. Servern skickade {sentText(r.sent)} till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
         </>;
     };
 
