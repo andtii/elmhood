@@ -1,12 +1,13 @@
 // Throwing (docs/design/games.md, "Throwing"): the disc leaves the hand where the player faces and
 // the camera looks, as hard as the meter says, tilted as A and D (or the drag) set it. This client
 // flies it (DiscGolf.tsx) and tells the server the throw now and where it came to rest later.
+import { play } from '../games/state.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { chainsAt } from './Baskets.tsx';
 import { launch, release, type Basket, type Disc } from './flight.ts';
 import { golfSounds } from './sounds.ts';
-import { golf, holeOf, myCard, OVER_AIM, OVER_TILT, sendGolf, specOf, TILT_MAX } from './store.ts';
+import { golf, golfWire, holeOf, myCard, OVER_AIM, OVER_TILT, sendGolf, specOf, TILT_MAX } from './store.ts';
 import { environment } from '../sky/environment.ts';
 
 /** The camera's pitch is the view; a disc thrown "straight ahead" goes out this much higher (radians). */
@@ -16,6 +17,14 @@ const HAND_Y = 1.15, HAND_AHEAD = 0.35, HAND_RIGHT = 0.1;
 
 /** My disc in the air (or lying where it came to rest until the card shows it), and the basket it flies at. */
 export const local = { disc: null as Disc | null, basket: null as Basket | null, landedV: -1, /** where it left the hand */ x: 0, z: 0 };
+
+/** Back on a new connection, and the card has no disc of mine in the air: the server never got it, or
+ *  is a new one that gave the throw back. It is thrown again. */
+golfWire.back = (c) => {
+    if (c.flight?.id === play.myId) return;
+    local.disc = null; local.landedV = -1;
+    golf.flying = false;
+};
 
 /** The basket of the card's hole: the foot of its pole on the ground, and its chains. */
 export function basketNow(): Basket | null {
