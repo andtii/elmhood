@@ -1,7 +1,7 @@
 // What the light ground (LightGround.tsx) shows, for the layers beyond it, the note and the probe: no
 // three.js here, so those can read it without loading the drawing.
 import { tileId } from '@elmhood/protocol';
-import { LAKE_N, LIGHT } from './lightWork.ts';
+import { LAKE_N, LIGHT } from './size.ts';
 import { WADE } from '../water/lake.ts';
 import type { LandingTile } from '../../map/landing.ts';
 
