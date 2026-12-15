@@ -57,7 +57,7 @@ input, select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px soli
 .ad-h2 { margin: 10px 0 0; font-size: 18px; }
 .ad-saved .ad-tick { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .ad-beside table { table-layout: fixed; }
-.ad-beside .ad-scroll th, .ad-beside .ad-scroll td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; padding-right: 8px; }
+.ad-beside .ad-scroll th, .ad-beside .ad-scroll td { white-space: normal; overflow-wrap: anywhere; hyphens: auto; vertical-align: top; padding-right: 8px; }
 .ad-beside tbody th { font-weight: 400; }
 .ad-beside .differs td { font-weight: 700; }
 .ad-state .ad-row { margin-top: 10px; }
