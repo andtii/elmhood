@@ -10,6 +10,10 @@
 
 ### Modelled
 
+Where the notes taken in Street View say so, a line also gives the house's roof shape (hipped, or gabled where a
+gable was seen), its chimney, a dormer and a balcony over the porch (\`house-details.ts\` draws them). Other houses keep
+the roof OSM maps and details the building's id decides.
+
 Every house in the tile has a line in `looks.ts`: its wall and roof colours as seen, its type (low, storey and a
 half, two storeys) and its walls (boards, brick, render) where Street View shows them, and `plain` for the
 outbuilding. The houses stay in the tile's merged mesh and keep their generated gardens, porches, chimneys and
