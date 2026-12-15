@@ -5,7 +5,7 @@
 // ends the match when the host says so, when no frame has come for COURT_IDLE_MS, or after
 // COURT_LONGEST_MS. Plain synchronous state, kept inside World behind its Mutex.
 import { CourtAction } from "./protocol";
-import { COURT_DATA_MAX, COURT_RATE, COURT_IDLE_MS, COURT_LONGEST_MS } from "../../packages/protocol/src/court";
+import { COURT_DATA_MAX, COURT_RATE, COURT_IDLE_MS, COURT_LONGEST_MS, COURT_QUIET_MS, COURT_PAD_MS } from "../../packages/protocol/src/court";
 
 /** A pad or a frame for the players `to`, from `from`. */
 export type CourtSend = { to: i64[]; from: i64; action: CourtAction; data: string };
@@ -15,6 +15,9 @@ type Bucket = { id: i64; left: number; at: number };
 export class CourtMatch {
   private started: number = 0;
   private lastFrame: number = 0;
+  /** when the host was last heard (its frame, or when it became the host), and another player's pad */
+  private heard: number = 0;
+  private lastPad: number = -1000000;
   private over: bool = false;
   private buckets: Bucket[] = [];
   /** the two sides' scores, as the host last said at the end */
@@ -24,6 +27,7 @@ export class CourtMatch {
   constructor(now: number) {
     this.started = now;
     this.lastFrame = now;
+    this.heard = now;
   }
 
   isOver(): bool {
@@ -47,8 +51,8 @@ export class CourtMatch {
     return true;
   }
 
-  /** A message from `id` of `players` (the host first): what goes to whom, or why it is refused. */
-  message(id: i64, players: i64[], action: string, data: string, a: number, b: number, now: number, out: CourtSend[]): string | null {
+  /** A message from `id` of `players` (`host` runs the match): what goes to whom, or why it is refused. */
+  message(id: i64, host: i64, players: i64[], action: string, data: string, a: number, b: number, now: number, out: CourtSend[]): string | null {
     if (this.over) {
       return "matchen är slut";
     }
@@ -61,11 +65,11 @@ export class CourtMatch {
     if (!this.allow(id, now)) {
       return null;
     }
-    const host = players[0];
     if (action == "pad") {
       if (id == host) {
         return null;
       }
+      this.lastPad = now;
       out.push({ to: [host], from: id, action: "pad", data: data.clone() });
       return null;
     }
@@ -74,6 +78,7 @@ export class CourtMatch {
         return null;
       }
       this.lastFrame = now;
+      this.heard = now;
       const to: i64[] = [];
       for (const p of players) {
         if (p != id) {
@@ -112,6 +117,17 @@ export class CourtMatch {
   /** The host changed (the old one left): its frames start the clock anew. */
   newHost(now: number) {
     this.lastFrame = now;
+    this.heard = now;
+  }
+
+  /** Whether the host is away while another player is here: that one is to be the host. (The match's
+   *  own clock runs on until the new host's first frame, so it ends all the same when both are away.) */
+  hostAway(now: number): bool {
+    if (this.over || now - this.heard <= COURT_QUIET_MS || now - this.lastPad > COURT_PAD_MS) {
+      return false;
+    }
+    this.heard = now;
+    return true;
   }
 
   /** Ends a match whose host went quiet, or one that has gone on too long. */

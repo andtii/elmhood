@@ -2,11 +2,12 @@
 // a `court` (games.json): where its playing area lies, which way, how big and whether it is
 // indoors, so one game can be put on any hall floor or outdoor pitch in town.
 //
-// One page runs the match (the host: the game's first player). The other player's page sends what
+// One page runs the match (the game's `host`). The other player's page sends what
 // it holds (`pad`), the host's page sends what the court shows (`frame`), and the server only
 // keeps who plays and passes those on to the other player of the same game; it never runs a match.
-// When the host leaves, the next player is the host and goes on from the last frame it had. The
-// host says how it ended (`end`). As the arcade's machines (arcade.ts).
+// When the host leaves or goes quiet (COURT_QUIET_MS), the next player is the host and goes on from
+// the last frame it had; the computer plays for whoever is away. The host says how it ended (`end`).
+// As the arcade's machines (arcade.ts).
 //
 // Written as plain TypeScript that the Velt server compiles too (like games.ts).
 
@@ -37,6 +38,11 @@ export const COURT_RATE = 40;
 export const COURT_IDLE_MS = 30000;
 /** A match ends after this long (ms) whatever its pages say: 5 minutes, sudden death and pauses fit. */
 export const COURT_LONGEST_MS = 900000;
+/** A host that sends no frame for this long (ms) while another player's pad comes is away (its tab
+ *  is hidden, its phone asleep, its line gone): the other one's page runs the match from there. */
+export const COURT_QUIET_MS = 2000;
+/** A player whose pad hasn't come for this long (ms) is away: a page sends it twice a second at least. */
+export const COURT_PAD_MS = 1200;
 /** A court's size (m) is between these: a full ice rink (60 × 30) fits. */
 export const COURT_LEN_MIN = 8, COURT_LEN_MAX = 61, COURT_WID_MIN = 4, COURT_WID_MAX = 30;
 

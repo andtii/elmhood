@@ -690,7 +690,7 @@ export class BoardGames {
     if (g == null || c == null || (g.phase != "playing" && g.phase != "counting")) {
       return action == "end" ? null : "du spelar ingen match";
     }
-    const why = c.message(id, g.players, action, data, a, b, now, out);
+    const why = c.message(id, g.host, g.players, action, data, a, b, now, out);
     if (c.isOver()) {
       g.phase = "over";
       g.ends = now + BOARD_OVER_MS;
@@ -1097,6 +1097,9 @@ export class BoardGames {
       const cm = g.court;
       if (cm != null && g.phase == "playing") {
         cm.tick(now);
+        if (g.players.length > 1 && cm.hostAway(now)) {
+          this.passHost(g, names);
+        }
         if (cm.isOver()) {
           g.phase = "over";
           g.ends = now + BOARD_OVER_MS;
