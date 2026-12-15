@@ -4,8 +4,8 @@
   "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
   "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
   "places": [
-    {"id":"n13016996119","name":"Virestads förskola","kind":"preschool","type":"kindergarten","x":12461.49,"z":-7584.32,"tile":"+49_+30","hours":"Mo-Fr 06:30-18:00","b":"w376902018","door":{"x":12459.42,"z":-7592.42,"nx":-0.857,"nz":-0.516},"address":"Lappalänsvägen 2","guessed":true},
-    {"id":"n13016996181","name":"Virestads friskola","kind":"school","type":"school","x":12605.71,"z":-7809.29,"tile":"+50_+31","hours":"Mo-Fr 07:30-16:00","b":"w376902035","door":{"x":12602.06,"z":-7812.18,"nx":0.218,"nz":-0.976},"address":"Pehr Hörbergs väg 14","guessed":true},
-    {"id":"w376894943","name":"Virestads kyrka","kind":"church","type":"place_of_worship","x":12588.92,"z":-8133.74,"tile":"+50_+32","hours":"We 10:00-15:00; Su 10:00-13:00","b":"w376894943","door":{"x":12614.31,"z":-8135.11,"nx":0.998,"nz":-0.058},"guessed":true}
+    {"id":"n13016996119","name":"Virestads förskola","kind":"preschool","type":"kindergarten","x":12461.49,"z":-7584.32,"tile":"+49_+30","hours":"Mo-Fr 06:30-18:00","b":"w376902018","door":{"x":12459.74,"z":-7592.81,"nx":-0.857,"nz":-0.516},"address":"Lappalänsvägen 2","guessed":true},
+    {"id":"n13016996181","name":"Virestads friskola","kind":"school","type":"school","x":12605.71,"z":-7809.29,"tile":"+50_+31","hours":"Mo-Fr 07:30-16:00","b":"w376902035","door":{"x":12601.56,"z":-7812.23,"nx":0.218,"nz":-0.976},"address":"Pehr Hörbergs väg 14","guessed":true},
+    {"id":"w376894943","name":"Virestads kyrka","kind":"church","type":"place_of_worship","x":12588.92,"z":-8133.74,"tile":"+50_+32","hours":"We 10:00-15:00; Su 10:00-13:00","b":"w376894943","door":{"x":12611.24,"z":-8130.56,"nx":0.058,"nz":0.998},"guessed":true}
   ]
 }
