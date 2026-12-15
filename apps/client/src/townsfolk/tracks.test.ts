@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Closing, Crossing, CrossingFile } from '@elmhood/protocol';
 import file from '../../../../town/crossings.json';
 import { CATCH_UP, heldBy, Town, wayAt, type Walker } from './town.ts';
-import { prepNet } from './net.ts';
+import { prepNet } from '@elmhood/walk';
 import { mayGo, slowness, tracksOn } from './tracks.ts';
-import { layPath } from './walk.ts';
+import { layPath } from '@elmhood/walk';
 
 const crossings = (file as unknown as CrossingFile).crossings, sk = crossings.find((c) => c.id === 'skanevagen')!;
 /** A way along the crossing's road, `side` m to its right, from `a` to `b` m along. */

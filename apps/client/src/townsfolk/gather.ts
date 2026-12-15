@@ -3,8 +3,8 @@
 import type { TownEvent } from '@elmhood/protocol';
 import { SCREEN_FOOT, toLocal } from '../events/place.ts';
 import { chance } from './mood.ts';
-import type { Net, Place } from './net.ts';
-import { pathAt, type Path, type Spot } from './walk.ts';
+import type { Net, Place } from '@elmhood/walk';
+import { pathAt, type Path, type Spot } from '@elmhood/walk';
 
 /** A stop on a walk: after s m, for ms, facing yaw (NaN: as they came). */
 export type Pause = { s: number; ms: number; yaw: number };

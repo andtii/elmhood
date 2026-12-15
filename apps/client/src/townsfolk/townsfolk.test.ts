@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { at, dayOf, folkTime, LOOP, weekend } from './clock.ts';
-import { prepNet, Router, type NetJson } from './net.ts';
+import { prepNet, Router, type NetJson } from '@elmhood/walk';
 import { byStart, peopleMaker, walksMaker, type Walk } from './plan.ts';
-import { layPath, pathAt, roadClear, type Spot } from './walk.ts';
+import { layPath, pathAt, roadClear, type Spot } from '@elmhood/walk';
 
 // A block with a pavement on both sides of a street: 0-1-2 (south side), 3-4-5 (north side), 100 m
 // apart; crossings at 1-4 (a zebra, +2 m) and 0-3 (+60 m). Homes by 0 and 3, shop by 5, work by 2.

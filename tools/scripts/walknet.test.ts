@@ -6,7 +6,7 @@ import { BENCH_FRONT, buildWalkNet, inRing, readTown, tileBenches, type NetTile 
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { benchPropId, withBenches } from '../../apps/client/src/world/props/tileBenches.ts';
-import { prepNet, Router } from '../../apps/client/src/townsfolk/net.ts';
+import { prepNet, Router } from '../../packages/walk/src/net.ts';
 
 const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
 const json = buildWalkNet(roads, tiles, places);

@@ -20,7 +20,7 @@ import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import { SOLIDS, footprint } from '../../apps/client/src/events/place.ts';
 import { buildRideNet } from './ridenet.ts';
 import { isHouse } from '../../packages/town-kit/src/house-look.ts';
-import type { NetJson, Place, PlaceKind } from '../../apps/client/src/townsfolk/net.ts';
+import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
 

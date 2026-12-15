@@ -3,7 +3,7 @@
 // (walknet.ts), without places: whoever cycles gets on at the nearest street.
 import { Cells, dist, length, project, ringDist, trim, type NetTile, type Roads, type RoadsEdge, type XZ } from './walknet.ts';
 import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
-import type { NetJson } from '../../apps/client/src/townsfolk/net.ts';
+import type { NetJson } from '../../packages/walk/src/net.ts';
 
 /** Cost of a metre; not here: not for cycling. */
 const COST: Record<string, number> = {
