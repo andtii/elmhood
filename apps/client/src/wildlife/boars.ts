@@ -3,7 +3,7 @@
 // Deterministic per tile like the deer (see herds.ts): every client sees the same boar.
 import type { GenTile } from '@elmhood/town-kit';
 import { hashStr, rng } from '../world/nature/rand.ts';
-import { buildHerd, type Herd, type HerdOpts, type XZ } from './herds.ts';
+import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
 
 /** Green areas boar root in. */
 const GREEN = new Set(['grass', 'park', 'village_green', 'meadow', 'recreation_ground']);
@@ -50,7 +50,7 @@ export function makeSounders(t: GenTile): Herd[] {
     const r = rng(hashStr(`boar:${t.id}`));
     const green = greenSpots(t);
     if (green.length < 25) return [];
-    const centre = Math.abs(t.tx) <= 1 && Math.abs(t.ty) <= 1;
+    const centre = inCentre(t.tx, t.ty);
     // always around the station, otherwise about every other tile with real green space
     if (!centre && r() > 0.5) return [];
     const out: Herd[] = [];

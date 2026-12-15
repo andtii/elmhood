@@ -30,7 +30,9 @@ function parasol(b: Yard, x: number, z: number, colour: Color, open: boolean) {
 }
 
 export default component<TileLayerProps>((ctx) => {
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.heightAt, month: Number(environment.date.slice(5, 7)) };
+    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.topAt, month: Number(environment.date.slice(5, 7)) };
+    /** the same, laid on the terrain as before: what follows the ground along a line or over an area (paving, paint, fences, rails), so a kerb doesn't step it */
+    const lay: Yard = { ...b, y: ctx.props.heightAt };
     const sheet = new MeshBuilder(), signs = new Stamps(), lamps: Lamp[] = [];
     const at = (x: number, z: number, angle: number) => new LocalFrame(x, z, angle, b.y(x, z));
     const A = 0.16;
@@ -127,7 +129,7 @@ export default component<TileLayerProps>((ctx) => {
 
     // ---- the ground before the restaurant house: grass plots with young trees on stakes, painted bays
     {
-        const patch = (pts: XZ[], c: Color, up: number) => { for (let i = 1; i + 1 < pts.length; i++) { const [p, q, r] = [pts[0], pts[i], pts[i + 1]].map(([x, z]): V3 => [x, b.y(x, z) + up, z]); b.m.tri(p, q, r, c, [0, 1, 0]); } };
+        const patch = (pts: XZ[], c: Color, up: number) => { for (let i = 1; i + 1 < pts.length; i++) { const [p, q, r] = [pts[0], pts[i], pts[i + 1]].map(([x, z]): V3 => [x, lay.y(x, z) + up, z]); b.m.tri(p, q, r, c, [0, 1, 0]); } };
         const f = new LocalFrame(1379.6, -2.7, 0.165, 0), P = (u: number, v: number): XZ => { const [x, , z] = f.P(u, v, 0); return [x, z]; };
         for (const [u0, u1, v0, v1] of [[13.2, 25.6, 0.9, 2.6], [12.6, 15.4, 8.5, 13], [27, 33.4, 0.4, 4], [33.4, 35.6, -11, 0.4]]) {
             patch([P(u0 - 0.15, v0 - 0.15), P(u1 + 0.15, v0 - 0.15), P(u1 + 0.15, v1 + 0.15), P(u0 - 0.15, v1 + 0.15)], KERB, 0.05);
@@ -149,7 +151,7 @@ export default component<TileLayerProps>((ctx) => {
         const x0 = 1438.6, z0 = 4.6, x1 = 1491, z1 = 60.6, len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / 5), W = 1.35;
         const f = new LocalFrame(x0, z0, Math.atan2(z1 - z0, x1 - x0), 0);
         for (let i = 0; i < n; i++) {
-            const u0 = (len * i) / n, u1 = (len * (i + 1)) / n, h = (u: number) => { const [x, , z] = f.P(u, 0, 0); return b.y(x, z) + 2.75; };
+            const u0 = (len * i) / n, u1 = (len * (i + 1)) / n, h = (u: number) => { const [x, , z] = f.P(u, 0, 0); return lay.y(x, z) + 2.75; };
             const y0 = h(u0), y1 = h(u1);
             for (const m of [b.m, b.solid]) {
                 m.quad(f.P(u0, -W, y0 + 0.34), f.P(u1, -W, y1 + 0.34), f.P(u1, W, y1 + 0.34), f.P(u0, W, y0 + 0.34), CANOPY, [0, 1, 0]);
@@ -158,7 +160,7 @@ export default component<TileLayerProps>((ctx) => {
             }
             for (const [u, yy] of i + 1 === n ? [[u0 + 0.12, y0], [u1 - 0.12, y1]] : [[u0 + 0.12, y0]]) for (const s of [-1, 1]) for (const m of [b.m, b.solid]) frameBox(m, f, u - 0.06, u + 0.06, s * (W - 0.14) - 0.06, s * (W - 0.14) + 0.06, yy - 3.2, yy, POST);
         }
-        for (const [u, yy, d] of [[0, b.y(x0, z0) + 2.75, -1], [len, b.y(x1, z1) + 2.75, 1]]) b.m.quad(f.P(u, -W, yy), f.P(u, W, yy), f.P(u, W, yy + 0.36), f.P(u, -W, yy + 0.36), CANOPY, f.N(d, 0, 0));
+        for (const [u, yy, d] of [[0, lay.y(x0, z0) + 2.75, -1], [len, lay.y(x1, z1) + 2.75, 1]]) b.m.quad(f.P(u, -W, yy), f.P(u, W, yy), f.P(u, W, yy + 0.36), f.P(u, -W, yy + 0.36), CANOPY, f.N(d, 0, 0));
     }
 
     // ---- the boulder wall on the grass beside the lane, a bench by it

@@ -6,7 +6,10 @@
 import { placeWord, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces, loadTownPlaces } from '../places/store.ts';
 import region from '../../../../town/region.json';
+import { SLED_HILLS, footOf } from '../sledding/sled.ts';
+import { TRACKS } from '../elljus/track.ts';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
+import { watched } from '../version/watch.ts';
 
 type Address = { a: string; x: number; z: number; sx: number; sz: number; yaw: number; b?: string };
 type Street = { s: string; x: number; z: number; yaw: number; len: number };
@@ -23,7 +26,7 @@ export type Hit = { label: string; kind: 'address' | 'street' | 'place'; detail:
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** A shop, café … in the search: you land in front of its door, facing it. `town`: a town of the
- *  region's, said after what it is ("Pizzeria · Killeberg"). */
+ *  region's, said after what it is ("Pizzeria · Diö"). */
 export function placeHit(p: TownPlace, town = ''): Hit {
     const word = placeWord(p), d = p.door;
     const at = d ? { x: d.x + 3 * d.nx, z: d.z + 3 * d.nz, yaw: Math.atan2(d.nx, d.nz) } : { x: p.x, z: p.z + 3, yaw: 0 };
@@ -35,12 +38,23 @@ export function placeHit(p: TownPlace, town = ''): Hit {
  *  name, said after what each is, for a town of the region). */
 export function addressHits(d: Index, town = '', skip: Set<string> = new Set()): Hit[] {
     const hits: Hit[] = [], of = town ? ` · ${town}` : '';
-    // a town's hit is found by the town's name too ("storgatan 1 osby"), and says it: the link after a jump
+    // a town's hit is found by the town's name too ("storgatan 1 liatorp"), and says it: the link after a jump
     const t = town ? { town: areaKey(town), also: norm(town) } : {};
     for (const a of d.addresses) hits.push({ label: a.a, kind: 'address', detail: 'address' + of, x: a.sx, z: a.sz, yaw: a.yaw, key: norm(a.a), ...t });
     for (const s of d.streets) hits.push({ label: s.s, kind: 'street', detail: 'street' + of, x: s.x, z: s.z, yaw: s.yaw, key: norm(s.s), ...t });
     for (const p of d.places) if (!skip.has(norm(p.n))) hits.push({ label: p.n, kind: 'place', detail: p.kind.replace(/_/g, ' ') + of, x: p.x, z: p.z + 12, yaw: 0, key: norm(p.n), ...t });
     return hits;
+}
+
+/** The places to sled, ride and ski at, found by name and by what one does there: a sledding hill
+ *  (at its foot, facing up) and a lit track (at its start, facing the way it runs). */
+export function slopeHits(): Hit[] {
+    const hit = (label: string, detail: string, also: string, at: { x: number; z: number; yaw: number }): Hit =>
+        ({ label, kind: 'place', detail, x: at.x, z: at.z, yaw: at.yaw, key: norm(label), also: norm(`${detail} ${also}`) });
+    return [
+        ...SLED_HILLS.map((h) => hit(h.name, 'Pulka och MTB', 'pulkabacke kulle åka cykel cykla mountainbike led', footOf(h))),
+        ...TRACKS.map((t) => { const [x, z, x1, z1] = t.pts; return hit(t.name, 'Skidor och löpning', 'elljusspår skidspår längdskidor åka jogga motionsspår', { x, z, yaw: Math.atan2(-(x1 - x), -(z1 - z)) }); }),
+    ];
 }
 
 /** What ?at= says for a hit: a town's says the town too, so the link finds that one and not Älmhult's. */
@@ -83,10 +97,10 @@ export function searchList(name: string, fetch: () => Promise<Hit[]>): List {
 
 export const searchLists: List[] = [
     // in the order they always were: addresses, streets, places, then the towns, then each town's
-    searchList('Älmhult', () => Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
+    searchList('Älmhult', () => Promise.all([watched(() => import('../../../../town/addresses.gen.json'))(), loadPlaces()]).then(([m, places]) => {
         const d = (m.default ?? m) as unknown as Index, named = new Set(places.map((p) => norm(p.name)));
         const own = addressHits({ ...d, places: [] }), extra = addressHits({ addresses: [], streets: [], places: d.places }, '', named);
-        return [...own, ...places.map((p) => placeHit(p)), ...extra, ...townHits()];
+        return [...own, ...places.map((p) => placeHit(p)), ...slopeHits(), ...extra, ...townHits()];
     })),
     // a town's shops, cafés … (with their doors and hours) and its addresses, each a list of its own
     ...towns.filter((t) => t.name !== 'Älmhult').map((t) => searchList(`${t.name}: places`, () =>

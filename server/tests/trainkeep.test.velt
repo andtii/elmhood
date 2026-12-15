@@ -1,0 +1,85 @@
+// A server that takes over from another one (a deploy) goes on with its trains: the same board at once,
+// and nothing that was settled moves. Orders signed with the join key carry them (trainKeep.ts).
+import { hmacSha256 } from "velt/crypto";
+import { base64UrlEncode, utf8Encode } from "velt/encoding";
+import { startServer } from "../src/server";
+import { TrainBoard, TrainCall } from "../src/protocol";
+import { currentBoard, keptTrains, takeTrains, TrainsKept } from "../src/trains";
+
+const KEY = "trainkeep-test-key-0123456789";
+
+function mac(text: string): string {
+  return base64UrlEncode(hmacSha256(utf8Encode(KEY), utf8Encode(text)));
+}
+
+async function give(port: number, order: string, body: string): Promise<Response> {
+  const o = base64UrlEncode(utf8Encode(`{${order},"exp":${Math.floor(Date.now() / 1000) + 30}}`));
+  return await fetch(`http://127.0.0.1:${port}/orders`, { method: "POST", headers: { "x-order": `${o}.${mac(`order:${o}`)}` }, body });
+}
+
+/** 17564 as it was at 16:55:09 on 14 December 2026: in at 16:53:52, off at 16:55:22, reported as off at 16:54. */
+function leaving(now: number): TrainCall {
+  return { id: "17564", ident: "17564", kind: "krosatag", product: "Krösatågen", operator: "SJ", from: "Hässleholm", to: "Växjö", dir: "N", track: "2",
+    arr: now - 129000, arrAct: now - 129000, dep: now - 129000, depAct: now - 69000 };
+}
+
+function save(now: number): TrainsKept {
+  const c = leaving(now);
+  const drawn = c.clone();
+  drawn.came = now - 77000;
+  drawn.go = now + 13000;
+  return {
+    at: now, board: { source: "live", station: "Älmhult", now, updated: now - 2000, note: "", trains: [drawn] }, announced: [c],
+    runs: [{ ident: "17564", at: now - 5000, s: 906, v: 30, tells: true, dir: 1, eta: now - 77000, pace: 30, settled: true, hold: 0 }],
+    about: [], alive: now - 5000, reports: [], waits: [],
+    line: [{ id: "17564", k: { arr: now - 77000, dep: 0, speed: 0, seen: now } }],
+    came: [{ id: "17564", k: { first: now - 3600000, came: now - 77000, seen: now } }],
+    gone: [{ id: "17564", k: { go: now + 13000, seen: now } }],
+    turned: [], made: [{ id: "17564", k: { order: "X31", here: true, north: false, south: false, due: now, seen: now } }],
+    freight: [{ id: "g1", dir: "N", at: now + 600000, load: "coil", wagons: 18 }], freightTo: now + 1200000,
+    passes: [{ id: "535", k: { dir: "S", track: "1", from: now - 300000, to: now - 240000 } }],
+  };
+}
+
+export function test_a_server_that_knows_no_trains_gives_none() {
+  assertEq(keptTrains(1800000000000).at, 0);
+}
+
+export async function test_the_next_server_goes_on_with_the_trains() {
+  const server = await startServer(0, "127.0.0.1", "none", -1, [KEY]);
+  const now = Date.now();
+  const text = JSON.stringify(save(now));
+  // only signed with the key, and whole
+  assertEq((await give(server.port, `"act":"settled","sum":"x"`, text)).status, 403);
+  assertEq((await give(server.port, `"act":"settled","sum":"${mac("games:{}")}"`, "{}")).status, 400);
+  assertEq(currentBoard().source != "live", true);
+  assertEq((await give(server.port, `"act":"settled","sum":"${mac(`games:${text}`)}"`, text)).status, 200);
+  const r = await fetch(`http://127.0.0.1:${server.port}/trains`);
+  const b = JSON.parse<TrainBoard>(await r.text());
+  assertEq(b.source, "live");
+  assertEq(b.trains[0].came ?? 0, now - 77000);
+  assertEq(b.trains[0].go ?? 0, now + 13000);
+  // and it gives all of it on to the next
+  const g = await give(server.port, `"act":"trains"`, "");
+  const k = JSON.parse<TrainsKept>(await g.text());
+  k.at = now;
+  k.board.now = now;
+  assertEq(JSON.stringify(k), text);
+  server.close();
+}
+
+/** Trafikverket answered before the hand-over: its trains stay, and leave when the last server said. */
+export function test_taken_over_after_the_first_answer() {
+  const now = Date.now();
+  const k = save(now);
+  takeTrains(k, now);
+  const later = save(now);
+  later.announced = [];
+  later.board.trains = [];
+  later.gone[0].k.go = now + 14000;
+  takeTrains(later, now);
+  const t = currentBoard().trains;
+  assertEq(t.length as i64, 1);
+  assertEq(t[0].go ?? 0, now + 14000);
+  assertEq(t[0].came ?? 0, now - 77000);
+}

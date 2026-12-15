@@ -1,5 +1,5 @@
 // The ids that carry a tile, as the server reads them, for every tile they can hold (-128..127 each
-// way: the whole region, Osby and Lönsboda included): a prop's body id (bodies.velt idTile), a
+// way: more than the whole region): a prop's body id (bodies.velt idTile), a
 // bicycle's place (packages/protocol bikes.ts) and traffic's tile key (packages/traffic graph.ts)
 // each come back as the tile they were made from; the client's tests check the same.
 import { idTile } from "../src/bodies";
@@ -31,8 +31,8 @@ export function test_every_tile_comes_back_from_its_ids() {
   assertEq(n, 65536);
 }
 
-export function test_osby_and_lonsboda() {
-  // Osby's station (-8730, 19060) and Lönsboda's (11320, 16860): beyond the 64 tiles of old
+export function test_beyond_64_tiles() {
+  // places beyond the 64 tiles of old
   const o = idTile(propId(-35, -77, 0) as i64);
   assertEq(o.tx, -35);
   assertEq(o.ty, -77);

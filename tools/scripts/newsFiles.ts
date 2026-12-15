@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NEWS_PICTURE, NEWS_THUMB, newsProblems, sortNews, type News, type NewsFile } from '../../packages/protocol/src/news.ts';
+import { inKommun, type Kommun } from '../../packages/protocol/src/kommun.ts';
 
 export const NEWS_DIR = resolve(import.meta.dirname, '../../news');
 
@@ -41,6 +42,17 @@ export function pictureProblems(file: string): string[] {
 /** `<slug>.jpg` → `<slug>.small.jpg`. */
 export const smallOf = (file: string) => file.replace(/\.jpg$/, '.small.jpg');
 
+const KOMMUN = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../town/kommun.gen.json'), 'utf8')) as Kommun;
+/** The places beyond the border that the game had once (a train may still go to Hässleholm). */
+const BEYOND = /Osby|Killeberg|Lönsboda|Loshult|Hökön|Örkened/i;
+/** The game is Älmhults kommun: the news neither sends anyone beyond its border nor tells of a place there. */
+export function beyondProblems(n: Pick<NewsFile, 'title' | 'text' | 'at'>): string[] {
+  const bad: string[] = [], name = BEYOND.exec(`${n.title} ${n.text}`)?.[0];
+  if (n.at && !inKommun(KOMMUN, n.at.x, n.at.z)) bad.push(`"at" (${n.at.x}, ${n.at.z}) is outside Älmhults kommun`);
+  if (name) bad.push(`tells of ${name}, which is outside Älmhults kommun`);
+  return bad;
+}
+
 /** Every piece of news, newest first, and what is wrong with any of them. */
 export function readNews(dir = NEWS_DIR): { news: News[]; problems: string[] } {
   const news: News[] = [], problems: string[] = [];
@@ -51,10 +63,10 @@ export function readNews(dir = NEWS_DIR): { news: News[]; problems: string[] } {
     const id = f.slice(0, -5);
     let o: unknown;
     try { o = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch (e) { problems.push(`news/${f}: ${(e as Error).message}`); continue; }
-    const bad = [...newsProblems(id, o), ...pictureProblems(join(dir, `${id}.jpg`))];
+    const wrong = newsProblems(id, o), bad = [...wrong, ...(wrong.length ? [] : beyondProblems(o as NewsFile)), ...pictureProblems(join(dir, `${id}.jpg`))];
     problems.push(...bad.map((b) => `news/${f}: ${b}`));
     const picture = existsSync(join(dir, `${id}.jpg`));
-    if (!newsProblems(id, o).length) news.push({ ...(o as NewsFile), id, picture, ...(picture && existsSync(join(dir, `${id}.small.jpg`)) ? { small: true } : {}) });
+    if (!wrong.length) news.push({ ...(o as NewsFile), id, picture, ...(picture && existsSync(join(dir, `${id}.small.jpg`)) ? { small: true } : {}) });
   }
   return { news: sortNews(news), problems };
 }

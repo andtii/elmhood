@@ -18,7 +18,11 @@ import type { GenBuilding, GenTile } from '@elmhood/town-kit';
 export type Component = any;
 
 export type BuildingDetailProps = Define.Prop<'gen', GenBuilding, true> & Define.Prop<'heightAt', (x: number, z: number) => number, true>;
-export type TileLayerProps = Define.Prop<'tile', GenTile, true> & Define.Prop<'heightAt', (x: number, z: number) => number, true>;
+/** A tile.tsx's props: its data, the terrain's height (`heightAt`), and `topAt`, the top of what one
+ *  stands on there: a generated pavement, kerb, island or plaza over the terrain, else the terrain
+ *  (world/ground/topAt.ts). Put a bench or a table on the street's side with `topAt`. */
+export type TileLayerProps = Define.Prop<'tile', GenTile, true> & Define.Prop<'heightAt', (x: number, z: number) => number, true>
+    & Define.Prop<'topAt', (x: number, z: number) => number, true>;
 
 /** A building.tsx module: the component, and optionally its own collider (see above). */
 export type DetailModule = {

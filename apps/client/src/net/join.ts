@@ -2,7 +2,7 @@
 // and a session cookie on the first visit, so a reload or a new day is the same player. Without
 // accounts (`pnpm dev` with no JOIN_KEY, or a server that has none yet) the game joins as before,
 // with the name we type.
-import { JOIN_PATH, type JoinReply } from '@elmhood/protocol';
+import { JOIN_PATH, NO_NAME, type JoinReply } from '@elmhood/protocol';
 
 export type Joined =
     /** a token to say hello with, and the profile it carries (`look`: a look code, '' if none) */
@@ -36,4 +36,11 @@ export async function callApi(path: string, method: 'POST' | 'PUT', body: object
  *  profile has none yet. */
 export function fetchJoin(name?: string, look?: string): Promise<Joined> {
     return callApi(JOIN_PATH, 'POST', { ...(name === undefined ? {} : { name }), ...(look ? { look } : {}) });
+}
+
+/** A join token for somebody who plays already: whoever the cookie says. With no cookie (the browser dropped it) a
+ *  guest goes on as a new one with the `name` they had, instead of being put out. */
+export async function joinAgain(name: string, look?: string): Promise<Joined> {
+    const j = await fetchJoin(undefined, look);
+    return j.kind === 'refused' && j.error === NO_NAME && name ? fetchJoin(name, look) : j;
 }

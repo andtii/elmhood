@@ -74,7 +74,9 @@ function courts(b: Yard, glass: MeshBuilder, r: readonly XZ[]) {
 }
 
 export default component<TileLayerProps>((ctx) => {
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.heightAt, month: Number(environment.date.slice(5, 7)) };
+    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.topAt, month: Number(environment.date.slice(5, 7)) };
+    /** the same, laid on the terrain as before: what follows the ground along a line or over an area (paving, paint, fences, rails), so a kerb doesn't step it */
+    const lay: Yard = { ...b, y: ctx.props.heightAt };
     const sheet = new MeshBuilder(), signs = new Stamps(), lamps: Lamp[] = [];
 
     // ---- in front of 157 and Shoes & Bags: u along the front from its north-west corner, v out
@@ -116,11 +118,11 @@ export default component<TileLayerProps>((ctx) => {
         signs.add([[g.P(-0.72, 0.17, 0.84), g.P(0.72, 0.17, 0.84)], [g.P(0.72, -0.17, 0.84), g.P(-0.72, -0.17, 0.84)]], 2.12, pillar);
     }
     container(b, 1535.2, -154.2, Math.atan2(4.6, 4.5), 6, new Color('#d9c23a'));
-    roundpole(b, [[1529.4, -160], [1528.8, -155.5], [1532.2, -143], [1536, -134.5], [1541.5, -130.6], [1549, -131.2], [1558, -127], [1566, -121.4], [1578, -120.8]]);
+    roundpole(lay, [[1529.4, -160], [1528.8, -155.5], [1532.2, -143], [1536, -134.5], [1541.5, -130.6], [1549, -131.2], [1558, -127], [1566, -121.4], [1578, -120.8]]);
 
     // ---- the padel courts
-    courts(b, sheet, [[1697, -132], [1684.4, -146], [1692.4, -152.8], [1705, -139]]);
-    courts(b, sheet, [[1680, -152], [1668.4, -164.8], [1675.4, -171.6], [1687.4, -159]]);
+    courts(lay, sheet, [[1697, -132], [1684.4, -146], [1692.4, -152.8], [1705, -139]]);
+    courts(lay, sheet, [[1680, -152], [1668.4, -164.8], [1675.4, -171.6], [1687.4, -159]]);
 
     // ---- birches on the roundabout and by the flags
     const trees = buildTrees(ctx.props.tile, ([[1544.5, -114], [1547, -118.5], [1551.5, -111.5], [1552.6, -116.5], [1526.6, -199.4], [1523.4, -209.6], [1541.4, -190], [1544, -191.6], [1556.6, -196.6]] as XZ[]).map(([x, z]) => {

@@ -9,13 +9,13 @@
 // zoom. Players come from the roster (store.ts), which the server sends about once a second
 // only while the map is open; players near us move with the snapshots instead.
 import { component } from 'sigx';
-import { isOpen, type TownPlace } from '@elmhood/protocol';
+import { isOpen, parseTileId, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
 import { busy, play, playing } from '../games/state.ts';
 import { BOARDS, waitingAt } from '../games/boards.ts';
-import { boardMax } from '@elmhood/protocol';
+import { boardMax, type Kommun } from '@elmhood/protocol';
 import { decodeLook } from '../kuller/lookCode.ts';
 import { TOUCH } from '../device.ts';
 import { mapState, mapToggle, roster, clearRoster } from './store.ts';
@@ -23,23 +23,35 @@ import { hallUi, isMine } from '../hall/notes.ts';
 import { clampView, facing, panBy, pick, toScreen, toWorld, visible, zoomAt, type Bounds, type MapView } from './view.ts';
 import './map.css';
 import region from '../../../../town/region.json';
-import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
+import { areaKey, nearTown, townOfTile, type TownBox } from '../world/stream/towns.ts';
 import grid from '../../../../town/grid.json';
 import { groundWillBe } from '../world/light/lightPlan.ts';
 import { beyond, mayRetry, tapAt, NAMES_UNTIL, onTheLine, titleAt, townNear, townsShown } from './region.ts';
+import { Asked } from './asked.ts';
+import { levelAt, SHARP_FROM, WIDE_FROM } from './levels.ts';
+import { farLabels } from './farNames.ts';
 import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { at as atLine } from '../world/rail/railData.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
+import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { EXTRA, gamePois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, type Placed, type Poi } from './pois.ts';
-import { detailLoaders } from '../world/tileIndex.ts';
+import { EXTRA, gamePois, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
+import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
 import { RINKS, skating } from '../skating/state.ts';
 import { PARKS } from '../skateboard/parks.ts';
+import { SLED_HILLS } from '../sledding/sled.ts';
+import { sledding } from '../sledding/state.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
+import { BUSES_OFF, busNow, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
+import { prepare as prepareBuses } from '../buses/plan.ts';
+import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
+import { BusGlide, GLIDE_MS, MapBuses } from './buses.ts';
+import { watched } from '../version/watch.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -48,14 +60,15 @@ type Manifest = Bounds & {
 type Label = { text: string; x: number; z: number; angle: number; tier: number; font: string; colour: string; minScale: number; place?: TownPlace };
 /** A tapped spot may lie on a trail (the 🥾 layer): its card then names the trail. */
 type OnTrail = { trail?: { id: string; name: string; len: number } };
-type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'poi'; poi: Poi };
+type Sel = ({ kind: 'spot'; x: number; z: number } & OnTrail) | ({ kind: 'away'; x: number; z: number; name?: string } & OnTrail) | { kind: 'player'; id: number; name: string } | { kind: 'poi'; poi: Poi } | { kind: 'bus'; key: string; town: string };
 type Dot = { id: number; name: string; x: number; z: number; colour: string; sx: number; sy: number };
 
 const BASE = `${import.meta.env.BASE_URL}map/`;
 /** The trails layer, on or off: kept for the next time the map opens. */
 const trailsOn = { on: false };
-/** What the map shows of the marks and the shops' names (the filter row): kept for the next time it opens. */
-const shows = { spel: true, plats: true, shops: true };
+/** What the map shows of the marks and the shops' names (the filter row): kept for the next time it opens. The
+ *  shops only once Affärer is turned on. */
+const shows = { spel: true, plats: true, shops: false };
 type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
@@ -63,8 +76,10 @@ const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
-/** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load. */
-const CHUNKS_FROM = 0.3;
+/** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */
+const HILL_POIS: [Poi[], Poi[]] = [hillPois(SLED_HILLS, false), hillPois(SLED_HILLS, true)];
+/** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load (levels.ts). */
+const CHUNKS_FROM = SHARP_FROM;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */
 const KEEP_CHUNKS = 30;
 /** The zoom a map opens at, and the closest a tap on a person in the list zooms out to. */
@@ -132,6 +147,8 @@ class Picture {
     }
 }
 let regionPics: { picture: Picture; rails: Picture } | null = null;
+/** The names between the towns (farNames.ts): asked for once the region's manifest has come, again after a failure. */
+let regionNames: Asked<Label[]> | null = null;
 const REGION = { minX: region.minX, minZ: region.minZ, maxX: region.maxX, maxZ: region.maxZ };
 /** Älmhult's map covers its grid. */
 const HOME_BOUNDS = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
@@ -139,21 +156,47 @@ const HOME_BOUNDS = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) *
 const BUILT = [{ key: '', b: HOME_BOUNDS }, ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => ({ key: areaKey(t.name), b: { minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ } }))];
 const builtNames = new Set(['Älmhult', ...towns.filter((t) => addressesOf(areaKey(t.name)) !== undefined).map((t) => t.name)]);
 
+/** The buildings of town `key` that have a room one can go into (pois.ts `withRooms`): from its tiles' halls.ts,
+ *  those tiles' data fetched once (a few, about 100 kB; mostly loaded already round the player). */
+const roomsOf = new Map<string, Promise<Set<string>>>();
+function townRooms(key: string): Promise<Set<string>> {
+    let p = roomsOf.get(key);
+    if (!p) {
+        const ids = [...hallsByTile.keys()].filter((id) => { const { tx, ty } = parseTileId(id); return townOfTile(towns, tx, ty) === key; });
+        p = Promise.all(ids.map((id) => { const t = tileData.get(id); return t ? Promise.resolve(t) : (loadTile(id) ?? Promise.reject(new Error(id))); }))
+            .then((ts) => new Set(ts.flatMap((t) => [...withRooms(t.buildings, hallsOf(t).map((h) => h.floor))])));
+        p.catch(() => { if (roomsOf.get(key) === p) roomsOf.delete(key); });
+        roomsOf.set(key, p);
+    }
+    return p;
+}
+/** The marks of a town's places: those with a room one can go into (pois.ts `placePois`). */
+const townPlacePois = (key: string, ps: Parameters<typeof placePois>[0]) => townRooms(key).then((rooms) => placePois(ps, hand, (p) => !!p.b && rooms.has(p.b)));
+
+// The buses (buses.ts): every bus on the road in the towns the map shows, from the world's plan and
+// delays; a town's timetable is fetched the first time the map shows it, Skåne's live feed only while
+// it shows a Skåne town. Nothing while the map is closed.
+const mapBuses = new MapBuses(busSources(), { have: townPlan, prepare: prepareBuses, worldFeed, fetchFeed: fetchBusFeed });
+const busGlide = new BusGlide();
+/** A bus's mark: its line number on a plate, with a point the way it drives. */
+const BUS_H = 18;
+
 const labelsOf = new Map<string, Promise<Label[]>>();
 const SETTLEMENT = new Set(['town', 'locality', 'neighbourhood', 'hamlet', 'suburb', 'village', 'quarter']);
 const LANDMARK = new Set(['train_station', 'church', 'chapel', 'supermarket', 'school', 'college', 'civic']);
 function loadLabels(key: string): Promise<Label[]> {
     const had = labelsOf.get(key);
     if (had) return had;
-    const source = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
-    const labelsP = Promise.all([source, key ? loadTownPlaces(key) : loadPlaces()]).then(([m, towns]) => {
+    const source = key ? addressesOf(key)!() : watched(() => import('../../../../town/addresses.gen.json'))();
+    const labelsP = Promise.all([source, key ? loadTownPlaces(key) : loadPlaces()]).then(async ([m, towns]) => {
         const d = (m.default ?? m) as unknown as {
             streets: { s: string; x: number; z: number; yaw: number; len: number }[];
             places: { n: string; kind: string; x: number; z: number }[];
         };
         const out: Label[] = [];
         // the sights have marks of their own (pois.ts): no label for them, nor for a landmark a mark stands at
-        const marks = [...STATIC_POIS, ...placePois(towns, hand)];
+        // the rooms' marks fail alone (a hall tile's data didn't come): the labels stand without them
+        const marks = [...STATIC_POIS, ...await townPlacePois(key, towns).catch(() => [])];
         const marked = (n: string, x: number, z: number) => marks.some((q) => q.name === n || Math.hypot(q.x - x, q.z - z) < 80);
         // shops, cafés …: from close up, with a dot that says whether they are open; only those we have made
         const mapped = new Set(d.places.map((p) => p.n));
@@ -164,9 +207,9 @@ function loadLabels(key: string): Promise<Label[]> {
         }
         for (const p of d.places) {
             if (p.kind === 'municipality') continue;
-            // a town's name stays; a landmark's only when we have made the place it names
+            // only a town's or a part of town's name: a landmark has its mark when there is something to do there, else none
             const place = towns.find((q) => q.name === p.n);
-            if (!SETTLEMENT.has(p.kind) && !(place && isMade(place, hand))) continue;
+            if (!SETTLEMENT.has(p.kind)) continue;
             if (LANDMARK.has(p.kind) && p.kind !== 'supermarket' && marked(p.n, p.x, p.z)) continue;
             const big = SETTLEMENT.has(p.kind) || p.kind === 'train_station' || p.n === 'IKEA Älmhult';
             const mid = LANDMARK.has(p.kind);
@@ -215,7 +258,7 @@ function colourOf(look: string): string {
 }
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
-export const mapProbe = { trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
+export const mapProbe = { busMs: 0, buses: [] as { key: string; town: string; line: string; sx: number; sy: number; standing: boolean }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
 
 /** For a game's mark: who waits at its board (" · 2 av 4 väntar"), else nothing. */
 const waitText = (p: Poi): string => {
@@ -242,7 +285,7 @@ const others = (): Dot[] => {
 };
 
 export const TownMap = component((ctx) => {
-    const ui = ctx.signal({ sel: null as Sel | null, people: false, failed: '', title: 'Älmhult', trails: trailsOn.on, show: { ...shows } });
+    const ui = ctx.signal({ busText: '', sel: null as Sel | null, people: false, failed: '', title: 'Älmhult', trails: trailsOn.on, show: { ...shows } });
     const flip = (k: Show) => { shows[k] = !shows[k]; ui.show = { ...shows }; const s = ui.sel; if (s?.kind === 'poi' && !shows[s.poi.group]) ui.sel = null; };
     let trails: Trail[] = [];
     const showTrails = (on: boolean) => {
@@ -255,30 +298,38 @@ export const TownMap = component((ctx) => {
     let canvas: HTMLCanvasElement | null = null;
     // each built town's map, fetched the first time it is shown (its manifest, overview and labels)
     // (a manifest that failed is asked for again RETRY later, not every frame)
-    type Layer = { man: Manifest | null; labels: Label[]; pois: Poi[]; asking: boolean; failed: number };
+    type Layer = { man: Manifest | null; labels: Asked<Label[]>; pois: Asked<Poi[]>; asking: boolean; failed: number };
     const layers = new Map<string, Layer>();
     const layerOf = (key: string): Layer => {
         let l = layers.get(key);
-        if (!l) layers.set(key, (l = { man: null, labels: [], pois: [], asking: false, failed: 0 }));
+        if (!l) layers.set(key, (l = { man: null, labels: new Asked(() => loadLabels(key).catch((e: unknown) => { labelsOf.delete(key); throw e; })), pois: new Asked(() => (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => townPlacePois(key, ps))), asking: false, failed: 0 }));
         if (!l.man && !l.asking && mayRetry(l.failed, performance.now())) {
             const made = l;
             made.asking = true;
             loadManifest(key).then((m) => { made.man = m; ui.failed = ''; }, (e) => { made.failed = performance.now(); ui.failed = (e as Error).message; })
                 .finally(() => { made.asking = false; });
-            if (!made.labels.length) loadLabels(key).then((x) => { made.labels = x; }).catch(() => { labelsOf.delete(key); });
-            if (!made.pois.length) (key ? loadTownPlaces(key) : loadPlaces()).then((ps) => { made.pois = placePois(ps, hand); }).catch(() => {});
         }
+        // the labels and the places' marks: asked again after a failure (a hall tile's data), until they come
+        l.labels.get(performance.now());
+        l.pois.get(performance.now());
         return l;
     };
     /** the map of the town the player is at: always drawn, prefetched */
     let home = '';
-    const chunks = new Map<string, HTMLImageElement>();
+    const chunks = new Map<string, HTMLImageElement>(), countryChunks = new Map<string, HTMLImageElement>(), middleChunks = new Map<string, HTMLImageElement>(), wideChunks = new Map<string, HTMLImageElement>();
     let view: MapView = { cx: me.position.x, cz: me.position.z, scale: OPEN_SCALE, w: 1, h: 1 };
     let raf = 0;
     /** the marks drawn in the last frame (a tap picks among them) */
     let placed: Placed[] = [];
 
-    const bounds = (): Bounds => REGION;
+    /** the kommun's border: fetched when the map opens (asked again after a failure) */
+    const border = new Asked(() => loadKommun());
+    let limits: { of: Kommun | null; b: Bounds } = { of: null, b: REGION };
+    const bounds = (): Bounds => {
+        const k = border.value ?? null;
+        if (limits.of !== k) limits = { of: k, b: mapBounds(REGION, k) };
+        return limits.b;
+    };
     const homeBounds = () => layers.get(home)?.man ?? BUILT.find((b) => b.key === home)?.b ?? HOME_BOUNDS;
 
     const open = () => {
@@ -290,6 +341,7 @@ export const TownMap = component((ctx) => {
         sendMessage({ type: 'map', open: true });
         home = mapAt(me.position.x, me.position.z);
         layerOf(home);
+        busGlide.reset();
         raf = requestAnimationFrame(frame);
     };
     const close = () => {
@@ -299,7 +351,7 @@ export const TownMap = component((ctx) => {
         sendMessage({ type: 'map', open: false });
         clearRoster();
         cancelAnimationFrame(raf);
-        mapProbe.dots = [];
+        mapProbe.dots = []; mapProbe.buses = [];
     };
     const toggle = (o?: boolean) => ((o ?? !mapState.open) ? open() : close());
     mapToggle.fn = toggle;
@@ -362,6 +414,12 @@ export const TownMap = component((ctx) => {
         const p = local(e);
         view = zoomAt(view, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), p.x, p.y, bounds());
     };
+    /** The drawn bus nearest (sx, sy) within `reach` px, standing or driving. */
+    const nearBus = (sx: number, sy: number, reach: number, standing: boolean) => {
+        let best: (typeof mapProbe.buses)[number] | null = null, bd = reach;
+        for (const b of mapProbe.buses) { if (b.standing !== standing) continue; const d = Math.hypot(b.sx - sx, b.sy - sy); if (d <= bd) { bd = d; best = b; } }
+        return best;
+    };
     const tap = (sx: number, sy: number) => {
         mapState.note = '';
         const reach = TOUCH ? 22 : 14;
@@ -369,9 +427,15 @@ export const TownMap = component((ctx) => {
         // (a game's place, a sight), the nearest drawn within reach, then a player farther off
         const close = mapProbe.dots.find((q) => q.id === pick(mapProbe.dots, sx, sy, reach / 2));
         if (close) { ui.sel = { kind: 'player', id: close.id, name: close.name }; return; }
+        // a bus standing at a stop is drawn over the marks: it comes before them
+        const bus0 = nearBus(sx, sy, reach, true);
+        if (bus0) { ui.sel = { kind: 'bus', key: bus0.key, town: bus0.town }; return; }
         let best: Placed | null = null, bd = reach;
         for (const m of placed) { const d = Math.hypot(m.sx - sx, m.sy - sy); if (d <= bd) { bd = d; best = m; } }
         if (best) { ui.sel = { kind: 'poi', poi: best.poi }; return; }
+        // a bus driving
+        const bus = nearBus(sx, sy, reach, false);
+        if (bus) { ui.sel = { kind: 'bus', key: bus.key, town: bus.town }; return; }
         const id = pick(mapProbe.dots, sx, sy, reach);
         const d = mapProbe.dots.find((q) => q.id === id);
         if (d) { ui.sel = { kind: 'player', id: d.id, name: d.name }; return; }
@@ -396,16 +460,16 @@ export const TownMap = component((ctx) => {
     };
 
     // ------------------------------------------------------------ drawing
-    const chunkImage = (key: string, man: Manifest, i: number): HTMLImageElement | null => {
-        const id = `${key}|${i}`;
-        let img = chunks.get(id);
-        if (img) { chunks.delete(id); chunks.set(id, img); return img.complete && img.naturalWidth ? img : null; }
+    /** A chunk's picture once loaded (asking for it, keeping the KEEP_CHUNKS last used). */
+    const chunkImage = (id: string, src: string, kept = chunks, keep = KEEP_CHUNKS): HTMLImageElement | null => {
+        let img = kept.get(id);
+        if (img) { kept.delete(id); kept.set(id, img); return img.complete && img.naturalWidth ? img : null; }
         img = new Image();
-        img.src = baseOf(key) + man.chunk.files[i];
-        chunks.set(id, img);
-        while (chunks.size > KEEP_CHUNKS) {
-            const [k, old] = chunks.entries().next().value!;
-            old.src = ''; chunks.delete(k);
+        img.src = src;
+        kept.set(id, img);
+        while (kept.size > keep) {
+            const [k, old] = kept.entries().next().value!;
+            old.src = ''; kept.delete(k);
         }
         return null;
     };
@@ -433,9 +497,28 @@ export const TownMap = component((ctx) => {
                 const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
                 g.drawImage(img, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
+            // the region's own level for this zoom (levels.ts): wide, middle or the country's sharp chunks (the towns' maps over them)
+            const cm = regionMan.country, level = levelAt(view.scale);
+            const lvl = !cm || level === 'region' ? null
+                : level === 'sharp' ? { size: cm.size, mpp: cm.mpp, files: cm.files, dir: 'country', kept: countryChunks }
+                : level === 'middle' ? { ...cm.mid, dir: 'middle', kept: middleChunks } : { ...cm.wide, dir: 'wide', kept: wideChunks };
+            if (cm && lvl) {
+                const v = visible(view), s = lvl.size;
+                const c0 = Math.floor((v.minX - cm.minX) / s), c1 = Math.floor((v.maxX - cm.minX) / s);
+                const r0 = Math.floor((v.minZ - cm.minZ) / s), r1 = Math.floor((v.maxZ - cm.minZ) / s);
+                // keep at least what is on the screen (a big screen at the start of a level shows 20 or so)
+                const keep = Math.max(KEEP_CHUNKS / 2, (c1 - c0 + 2) * (r1 - r0 + 2));
+                for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
+                    const file = lvl.files[`${col}_${row}`];
+                    const pic = file ? chunkImage(`${col}_${row}`, `${BASE}region/${lvl.dir}/${file}`, lvl.kept, keep) : null;
+                    if (!pic) continue;
+                    const [sx, sy] = toScreen(view, cm.minX + col * s, cm.minZ + row * s), k = lvl.mpp * view.scale;
+                    g.drawImage(pic, sx, sy, pic.naturalWidth * k + 0.5, pic.naturalHeight * k + 0.5);
+                }
+            }
         }
         mapProbe.at = (x, z) => toScreen(view, x, z);
-        const want = townsShown(view, BUILT, (k) => !!layers.get(k)?.man);
+        const want = townsShown(view, BUILT, (k) => !!layers.get(k)?.man, view.scale >= SHARP_FROM);
         for (const key of want.fetch) layerOf(key);
         const shown = want.draw;
         for (const key of shown) {
@@ -450,7 +533,7 @@ export const TownMap = component((ctx) => {
                 const c0 = Math.max(0, Math.floor((v.minX - man.minX) / s)), c1 = Math.min(man.chunk.cols - 1, Math.floor((v.maxX - man.minX) / s));
                 const r0 = Math.max(0, Math.floor((v.minZ - man.minZ) / s)), r1 = Math.min(man.chunk.rows - 1, Math.floor((v.maxZ - man.minZ) / s));
                 for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
-                    const img = chunkImage(key, man, row * man.chunk.cols + col);
+                    const i = row * man.chunk.cols + col, img = chunkImage(`${key}|${i}`, baseOf(key) + man.chunk.files[i]);
                     if (!img) continue;
                     const [sx, sy] = toScreen(view, man.minX + col * s, man.minZ + row * s);
                     const k = man.chunk.mpp * view.scale;
@@ -459,20 +542,24 @@ export const TownMap = component((ctx) => {
                 }
             }
         }
-        // zoomed out, the towns' rails are too thin to see: the region's railways over their maps, so the line runs through
-        if (regionMan && regionPics && view.scale < LABELS_FROM) {
+        // zoomed out to the region's picture, its railways over the towns' maps, so the line runs through (the region's
+        // levels have the towns' overviews in them, so above that the line is the same in and out of a town)
+        if (regionMan && regionPics && view.scale < WIDE_FROM) {
             const rails = regionPics.rails.get();
             if (rails) {
                 const [ox, oy] = toScreen(view, regionMan.minX, regionMan.minZ), k = regionMan.picture.mpp * view.scale;
                 g.drawImage(rails, ox, oy, regionMan.picture.w * k, regionMan.picture.h * k);
             }
         }
+        const kommun = border.get(performance.now());
+        if (kommun) drawBorder(g, view, kommun);
         const sel = ui.sel;
         if (ui.show.spel && view.scale >= LABELS_FROM) for (const b of BOARDS) if (b.court) drawCourt(g, b.court, b.kind === 'fotboll', b.kind === 'hockey');
         if (ui.trails) drawTrails(g, view, trails, sel && (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? sel.trail.id : null);
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
-        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...shown.flatMap((k) => layers.get(k)?.pois ?? [])].filter((p) => ui.show[p.group]);
+        if (kommun) drawBorderName(g, view, kommun, boxes);
+        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
             { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });
@@ -482,7 +569,9 @@ export const TownMap = component((ctx) => {
             if (m.label) { const tw = g.measureText(m.poi.name).width / 2 + 3; boxes.push([m.sx - tw, m.sy - r - LABEL_H - 2, m.sx + tw, m.sy - r - 2]); }
         }
         drawLabels(g, w, h, shown, boxes);
+        drawBuses(g, w, h, false);
         drawMarks(g, placed);
+        drawBuses(g, w, h, true);
         drawTrains(g);
         drawPlayers(g, w);
         const title = titleAt(regionTowns, view.cx, view.cz);
@@ -514,7 +603,11 @@ export const TownMap = component((ctx) => {
     function drawLabels(g: CanvasRenderingContext2D, w: number, h: number, shown: string[], boxes: [number, number, number, number][]) {
         const time = placeTime();
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-        const labels = view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels ?? []);
+        // the towns' own labels, then the names between them (each from its own zoom; the towns' win where they meet)
+        const names = regionMan?.names;
+        if (names && !regionNames) regionNames = new Asked(() => fetch(`${BASE}region/${names}`).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); }).then(farLabels));
+        const far = regionNames?.get(performance.now()) ?? [];
+        const labels = [...(view.scale < LABELS_FROM ? [] : shown.flatMap((k) => layers.get(k)?.labels.value ?? [])), ...far];
         for (const l of labels) {
             if (view.scale < l.minScale || (l.place && !ui.show.shops)) continue;
             const [sx, sy] = toScreen(view, l.x, l.z);
@@ -597,6 +690,53 @@ export const TownMap = component((ctx) => {
         mapProbe.trains = out.length;
     }
 
+    /** The buses: a plate with the line number, a point the way it drives. Driving ones under the
+     *  places' marks and the players; one standing at a stop (the terminal's bays under its mark) over
+     *  the marks, so it can be seen and tapped there. */
+    let busNowMarks: BusMark[] = [], busFrameMs = 0, busUpdateAt = 0;
+    function drawBuses(g: CanvasRenderingContext2D, w: number, h: number, standing: boolean) {
+        if (BUSES_OFF) { mapProbe.buses = []; return; }
+        const t0 = performance.now();
+        if (!standing) {
+            // what the map needs for the towns on it: looked at once a step, as the buses are worked out
+            if (t0 >= busUpdateAt) { mapBuses.update(visible(view), t0); busUpdateAt = t0 + GLIDE_MS; }
+            // worked out GLIDE_MS apart and glided between: a frame costs next to nothing
+            busNowMarks = busGlide.at(busNow(), (t) => mapBuses.marks(t));
+            mapProbe.buses = [];
+        }
+        const sel = ui.sel, out = mapProbe.buses;
+        g.font = '800 11px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        for (const b of busNowMarks) {
+            if (b.standing !== standing) continue;
+            const [sx, sy] = toScreen(view, b.x, b.z);
+            if (sx < -30 || sy < -30 || sx > w + 30 || sy > h + 30) continue;
+            const on = sel?.kind === 'bus' && sel.key === b.key && sel.town === b.town;
+            const tw = Math.max(BUS_H, g.measureText(b.line).width + 10), r = BUS_H / 2;
+            // the point the way it drives (north up: world -z is up on the screen)
+            const px = b.dx, py = b.dz, reach = tw / 2 + 6;
+            g.beginPath();
+            g.moveTo(sx + px * reach, sy + py * reach);
+            g.lineTo(sx + px * (reach - 7) - py * 5, sy + py * (reach - 7) + px * 5);
+            g.lineTo(sx + px * (reach - 7) + py * 5, sy + py * (reach - 7) - px * 5);
+            g.closePath();
+            g.fillStyle = '#0e6b5c'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+            g.beginPath(); g.roundRect(sx - tw / 2, sy - r, tw, BUS_H, 5);
+            g.fillStyle = b.live ? '#0e6b5c' : '#4f7a72'; g.fill(); g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#F2C14E' : '#fff'; g.stroke();
+            g.fillStyle = '#fff'; g.fillText(b.line, sx, sy + 1);
+            out.push({ key: b.key, town: b.town, line: b.line, sx, sy, standing });
+        }
+        // what both passes cost this frame (ms), smoothed, for the probe
+        busFrameMs = (standing ? busFrameMs : 0) + performance.now() - t0;
+        if (!standing) return;
+        mapProbe.busMs += (busFrameMs - mapProbe.busMs) * 0.1;
+        // the tapped bus's card follows it (its text changes a few times a minute at most)
+        if (sel?.kind === 'bus') {
+            const b = busNowMarks.find((q) => q.key === sel.key && q.town === sel.town);
+            const text = b ? `${busCard(b)} · ${fmtDist(dist(b.x, b.z))}` : 'Bussen har kört klart';
+            if (ui.busText !== text) ui.busText = text;
+        }
+    }
+
     function drawPlayers(g: CanvasRenderingContext2D, w: number) {
         const dots = others();
         const sel = ui.sel;
@@ -633,7 +773,8 @@ export const TownMap = component((ctx) => {
     // ------------------------------------------------------------ jumping
     const go = () => {
         const sel = ui.sel;
-        if (!sel || sel.kind === 'away') return;
+        // no jump to a bus: it is there to look at
+        if (!sel || sel.kind === 'away' || sel.kind === 'bus') return;
         if (busy()) { mapState.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; return; }
         if (jumpWait() > 0) { mapState.note = 'Ett hopp i sekunden: försök igen strax'; return; }
         if (sel.kind === 'spot') teleport(sel.x, sel.z, me.yaw, 'spot');
@@ -655,8 +796,9 @@ export const TownMap = component((ctx) => {
         const sel = ui.sel;
         const people = inRound ? [] : others().toSorted((a, b) => dist(a.x, a.z) - dist(b.x, b.z));
         const selP = sel?.kind === 'player' ? people.find((q) => q.id === sel.id) : undefined;
-        const selDist = sel?.kind === 'poi' ? dist(sel.poi.x, sel.poi.z) : sel && sel.kind !== 'player' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
-        const canGo = !!sel && sel.kind !== 'away';
+        const selDist = sel?.kind === 'poi' ? dist(sel.poi.x, sel.poi.z) : sel && sel.kind !== 'player' && sel.kind !== 'bus' ? dist(sel.x, sel.z) : selP ? dist(selP.x, selP.z) : 0;
+        // a bus is to look at, not to jump to
+        const canGo = !!sel && sel.kind !== 'away' && sel.kind !== 'bus';
         return (
             <div class="map">
                 <canvas class="map-canvas" ref={attach} />
@@ -673,7 +815,7 @@ export const TownMap = component((ctx) => {
                                 <i style={{ background: p.colour }} />{p.name}<small>{fmtDist(dist(p.x, p.z))}</small>
                             </button></li>
                         ))}
-                        {!people.length && <li class="map-none">{roster.at ? 'Ingen annan är i stan' : 'Letar efter spelare…'}</li>}
+                        {!people.length && <li class="map-none">{roster.at ? 'Ingen annan är inne just nu' : 'Letar efter spelare…'}</li>}
                     </ul>
                 )}
                 <div class="map-zoom">
@@ -692,7 +834,7 @@ export const TownMap = component((ctx) => {
                 {ui.failed && <div class="map-banner">Kartbilden gick inte att ladda ({ui.failed})</div>}
                 {sel && (
                     <div class="map-sel">
-                        <span>{sel.kind === 'poi' ? `${sel.poi.icon} ${sel.poi.name}${sel.poi.what === sel.poi.name ? '' : ` · ${sel.poi.what}`}${waitText(sel.poi)}` : (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'Den här platsen' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name} · {fmtDist(selDist)}</span>
+                        <span>{sel.kind === 'bus' ? ui.busText : sel.kind === 'poi' ? `${sel.poi.icon} ${sel.poi.name}${sel.poi.what === sel.poi.name ? '' : ` · ${sel.poi.what}`}${waitText(sel.poi)}` : (sel.kind === 'spot' || sel.kind === 'away') && sel.trail ? trailLine(sel.trail, sel.kind === 'spot') : sel.kind === 'spot' ? 'Den här platsen' : sel.kind === 'away' ? (sel.name ? `${sel.name} · inte byggt än` : 'Här finns ingen mark att landa på än') : sel.name}{sel.kind === 'bus' ? '' : ` · ${fmtDist(selDist)}`}</span>
                         {!inRound && canGo && <button class="map-go" onClick={go}>{sel.kind === 'player' ? `Gå till ${sel.name}` : sel.kind === 'poi' ? 'Ta mig dit' : 'Hoppa hit'}</button>}
                         <button class="map-btn" onClick={() => { ui.sel = null; mapState.note = ''; }}>✕</button>
                         {mapState.note && <div class="map-note">{mapState.note}</div>}

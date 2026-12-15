@@ -16,10 +16,11 @@ import { standAt } from '../world/terrain.ts';
 import { liveBuses, type BusView } from './Buses.tsx';
 import { BusBodies } from './bodies.ts';
 import { seatPress, seatUi } from '../seats/state.ts';
-import { actions, alightSpot, boardSpot, camInside, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
+import { actions, keepSolid, alightSpot, boardSpot, camPull, doorNear, insideBus, nearestDoor, OPEN, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Action, type BusFrame, type SeatAction } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
-import { nextCall } from './next.ts';
+import { endsInTown, nextCall, wayEnd } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
+import { pastBorder } from '../world/border.ts';
 import { sittersOf } from './interior.ts';
 
 /** What the HUD shows: X's action, Z's, and a line under the banner. */
@@ -43,8 +44,9 @@ export function busBodiesTick(R: typeof RAPIER, world: RAPIER.World, dt: number,
     const p = busPlan();
     const t = clock.t + busOffset();
     for (const [key, s] of solid) {
-        const v = liveBuses.get(key);
-        if (!v || v !== s.v || !v.inside || Math.hypot(s.f.x - px, s.f.z - pz) > SOLID + 10) { s.bodies.dispose(); solid.delete(key); }
+        const v = keepSolid(s.v, liveBuses.get(key), key === ride.key, Math.hypot(s.f.x - px, s.f.z - pz) > SOLID + 10);
+        if (v) s.v = v;
+        else { s.bodies.dispose(); solid.delete(key); }
     }
     if (!p) return;
     for (const v of liveBuses.values()) {
@@ -77,10 +79,16 @@ function busAround(x: number, y: number, z: number): Solid | null {
     return null;
 }
 
-/** Is there a stop ahead for this bus, in town? */
+/** Is there a stop ahead for this bus (in town, or on its way on to the next town: buses/line.ts)? */
 function stopAhead(s: Solid): boolean {
     const p = busPlan();
     return !!p && nextCall(p, s.v.run.trip, s.f.s, false) >= 0;
+}
+
+/** What the bus leaves when no stop is left ahead: the town, or (its way ends past the border) the kommun. */
+function leaves(s: Solid): string {
+    const p = busPlan();
+    return p && pastBorder(...wayEnd(p, s.v.run.trip)) ? 'kommunen' : busTown();
 }
 
 let note = 0;
@@ -110,9 +118,9 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     if (s) {
         const plan = s.v.inside!.plan, open = s.f.standing && s.v.open >= OPEN, ahead = stopAhead(s);
         if (!can) { off(b, s, 'Du kliver av bussen'); return false; }
-        if (!ahead && !s.f.standing && s.f.v > 4) { off(b, s, `Bussen lämnar ${busTown()} – du kliver av`); return false; }
+        if (!ahead && !s.f.standing && s.f.v > 4) { off(b, s, `Bussen lämnar ${leaves(s)} – du kliver av`); return false; }
         if (putOff(open, ride.asked, ahead) && s.v.open > 0.95) {
-            off(b, s, ahead ? '' : s.f.standing && busPlan() && endsHere(s) ? 'Slutstation – alla kliver av' : `Bussen lämnar ${busTown()} – du kliver av här`);
+            off(b, s, ahead ? '' : s.f.standing && busPlan() && endsHere(s) ? 'Slutstation – alla kliver av' : `Bussen lämnar ${leaves(s)} – du kliver av här`);
             return false;
         }
         toLocal(s.f, feet.x, feet.y, feet.z, p3);
@@ -141,10 +149,12 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
     } else if (can) {
         // outside: at a door of a bus standing at a stop with its doors open?
         for (const o of solid.values()) {
-            if (!o.f.standing || o.v.open < OPEN || !stopAhead(o)) continue;
+            if (!o.f.standing || o.v.open < OPEN) continue;
             toLocal(o.f, feet.x, feet.y, feet.z, p3);
             const d = doorNear(o.v.model.spec, p3);
             if (d < 0) continue;
+            // its last stop here: nobody gets on, and whoever stands at the door reads why
+            if (!stopAhead(o)) { if (!endsHere(o)) say(`Bussen lämnar ${leaves(o)}`); continue; }
             main = 'on';
             if (busPress.main) {
                 const at = boardSpot(o.v.model.spec, o.v.inside!.plan, d);
@@ -164,8 +174,7 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
 }
 
 function endsHere(s: Solid): boolean {
-    const p = busPlan()!, c = p.tt.trips[s.v.run.trip]!.c;
-    return c[c.length - 4]! >= 0;
+    return endsInTown(busPlan()!, s.v.run.trip);
 }
 
 /** Up from the seat, into the aisle beside it. */
@@ -191,19 +200,22 @@ function off(b: PlayerBody, s: Solid, why = '') {
     if (why) say(why);
 }
 
-/** The third-person camera, kept inside the bus the player rides (it would look through a wall). */
-export function busCam(cam: PerspectiveCamera, target: Vector3) {
-    if (!ride.key) return;
+/** The third-person camera, kept inside the bus the player rides (it would look through a wall).
+ *  True when that leaves it so near the head that the player's own figure must be hidden (just
+ *  in by the door, facing in: the camera behind them is pulled in from outside the door). */
+export function busCam(cam: PerspectiveCamera, target: Vector3): boolean {
+    if (!ride.key) return false;
     const v = liveBuses.get(ride.key);
-    if (!v?.inside) return;
+    if (!v?.inside) return false;
     const f = v.frame, plan = v.inside.plan;
     const a = toLocal(f, target.x, target.y, target.z, { x: 0, y: 0, z: 0 });
-    if (!insideBus(plan, { x: a.x, y: plan.floor, z: a.z })) return;
+    if (!insideBus(plan, { x: a.x, y: plan.floor, z: a.z })) return false;
     const c = toLocal(f, cam.position.x, cam.position.y, cam.position.z, { x: 0, y: 0, z: 0 });
-    const k = camInside(plan, a, c);
-    if (k >= 1) return;
+    const { k, near } = camPull(plan, a, c);
+    if (k >= 1) return false;
     cam.position.set(target.x + (cam.position.x - target.x) * k, target.y + (cam.position.y - target.y) * k, target.z + (cam.position.z - target.z) * k);
     cam.lookAt(target);
+    return near;
 }
 
 // ---------- others riding ----------

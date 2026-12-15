@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkScope, tileBranch, vehicleOf } from './scope.ts';
+import { checkScope, sitePlace, tileBranch, tileOutside, vehicleOf, type Deletions } from './scope.ts';
 
 test('main has no lane and no violations', () => {
   assert.deepEqual(checkScope('main', ['apps/client/src/main.ts', 'town/tiles/+0_+0/tile.gen.json']), { lane: 'main', violations: [] });
@@ -175,4 +175,65 @@ test('tile lane: odd words after the id are no lane', () => {
   assert.deepEqual(tileBranch('-1_-2-darts'), { id: '-1_-2', word: 'darts' });
   assert.deepEqual(tileBranch('-1_-2-' + 'a'.repeat(24)), { id: '-1_-2', word: 'a'.repeat(24) });
   assert.deepEqual(tileBranch('+0_+0'), { id: '+0_+0' });
+});
+
+test('site lane: its own folder under town/sites, nothing else', () => {
+  const r = checkScope('site/stenbrohult', ['town/sites/stenbrohult/site.ts', 'town/sites/stenbrohult/building.ts', 'town/sites/loshult/site.ts', 'town/tiles/+0_+0/tile.tsx', 'apps/client/x.ts', 'news/x.json']);
+  assert.equal(r.lane, 'site:stenbrohult');
+  assert.deepEqual(r.violations, ['apps/client/x.ts', 'town/sites/loshult/site.ts', 'town/tiles/+0_+0/tile.tsx']);
+  assert.equal(checkScope('site/Bad Name', ['town/sites/x/site.ts']).lane, 'unknown');
+});
+
+test('core lanes leave the sites to their lanes', () => {
+  assert.deepEqual(checkScope('core/light-sites', ['apps/client/src/world/light/sites.ts', 'town/sites/stenbrohult/site.ts']).violations, ['town/sites/stenbrohult/site.ts']);
+});
+
+// a kommun of 1 km by 1 km: x 0..1000, z -1000..0 (tiles +0_+0 to +3_+3), its east side 100 m into +4_+0
+const BORDER = { rings: [[0, 0, 1100, 0, 1100, -1000, 0, -1000]] };
+const gone = (files: string[], sites: Deletions['sites'] = {}): Deletions => ({ files, border: BORDER, sites });
+
+test('core lane: may delete the files of a tile wholly outside the kommun', () => {
+  const f = ['town/tiles/+9_+9/tile.tsx', 'town/tiles/+9_+9/buildings/w1/refs.md'];
+  assert.deepEqual(checkScope('core/kommun-cut', f, [], [], gone(f)).violations, []);
+});
+
+test('core lane: may not change or add a file of a tile outside the kommun', () => {
+  const f = ['town/tiles/+9_+9/tile.tsx', 'town/tiles/+9_+9/new.ts'];
+  assert.deepEqual(checkScope('core/kommun-cut', f, [], [], gone([])).violations, [...f].sort());
+  // one deleted beside one changed: only the deletion passes
+  assert.deepEqual(checkScope('core/kommun-cut', f, [], [], gone(['town/tiles/+9_+9/tile.tsx'])).violations, ['town/tiles/+9_+9/new.ts']);
+  assert.deepEqual(checkScope('core/kommun-cut', f).violations, [...f].sort());
+});
+
+test('core lane: may not delete files of a tile inside the kommun or on its border', () => {
+  // inside; the border through it with its middle outside; the border along its edge; the kommun's corner on its corner
+  const f = ['town/tiles/+1_+1/tile.tsx', 'town/tiles/+4_+1/tile.tsx', 'town/tiles/-1_+1/tile.tsx', 'town/tiles/-1_-1/tile.tsx'];
+  assert.deepEqual(checkScope('core/kommun-cut', f, [], [], gone(f)).violations, [...f].sort());
+  assert.equal(tileOutside(BORDER, '+5_+1'), true);
+  assert.equal(tileOutside(BORDER, '-2_+1'), true);
+  // a border that lies all within one tile, off its middle
+  assert.equal(tileOutside({ rings: [[10, -10, 20, -10, 20, -20]] }, '+0_+0'), false);
+  // no border, no tile id: nothing may go
+  assert.equal(tileOutside({ rings: [] }, '+9_+9'), false);
+  assert.equal(tileOutside(BORDER, '..'), false);
+});
+
+test('core lane: a site may go only when its place is well outside the kommun and known', () => {
+  const at: Deletions['sites'] = { far: [2000, -500], near: [1300, -500], inside: [500, -500] };
+  const f = ['far', 'inside', 'near', 'unknown', 'constructor'].map((n) => `town/sites/${n}/site.ts`).sort();
+  assert.deepEqual(checkScope('core/kommun-cut', f, [], [], gone(f, at)).violations, f.filter((x) => !x.includes('/far/')));
+  assert.deepEqual(checkScope('core/kommun-cut', ['town/sites/far/site.ts'], [], [], gone([], at)).violations, ['town/sites/far/site.ts']);
+});
+
+test('deletions outside the kommun: core lanes only, and generated files as before', () => {
+  const f = ['town/tiles/+9_+9/tile.tsx'];
+  for (const b of ['tile/+0_+0', 'site/far', 'vehicle/tram', 'feature/x']) assert.deepEqual(checkScope(b, f, [], [], gone(f)).violations, f, b);
+  const gen = ['town/tiles/+9_+9/tile.gen.json'];
+  assert.deepEqual(checkScope('core/kommun-cut', gen, [], [], gone(gen)).violations, gen);
+});
+
+test('a site\'s place is read only where it is written in plain numbers', () => {
+  assert.deepEqual(sitePlace('export const site: Site = {\n    where: [-1430, 5404],\n};'), [-1430, 5404]);
+  assert.equal(sitePlace('export const site: Site = {\n    where: [COTTAGE.x, COTTAGE.z],\n};'), null);
+  assert.equal(sitePlace(''), null);
 });

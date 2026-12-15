@@ -11,6 +11,7 @@ import { bikeUi } from '../bikes/ui.ts';
 import { Icon } from '../hud/icons.tsx';
 import { golfMode } from '../discgolf/store.ts';
 import { hintsDone, view } from '../hud/view.ts';
+import { asked, rideView } from '../rideview/state.ts';
 import './touch.css';
 
 const R = 56; // joystick travel radius, CSS px
@@ -19,7 +20,9 @@ export const TouchControls = component((ctx) => {
     const ui = ctx.signal({ stick: false, bx: 0, by: 0, kx: 0, ky: 0 });
     let stickId = -1, lookId = -1, lx = 0, ly = 0, sx = 0, sy = 0;
 
-    const aiming = () => golfMode() === 'aim' || golfMode() === 'pull';
+    // seen from outside the bus or the train (rideview/) all of the screen looks around, and two fingers zoom
+    let pinchId = -1, qx = 0, qy = 0;
+    const aiming = () => golfMode() === 'aim' || golfMode() === 'pull' || rideView.on;
     const drop = () => { stickId = -1; ui.stick = false; touch.moveX = 0; touch.moveY = 0; };
     // there with the thumb on the stick: it looks around from here on
     const offAim = effect(() => { if (aiming() && stickId >= 0) { if (lookId < 0) { lookId = stickId; lx = sx; ly = sy; } drop(); } });
@@ -34,6 +37,8 @@ export const TouchControls = component((ctx) => {
             ui.stick = true; ui.bx = e.clientX; ui.by = e.clientY; ui.kx = 0; ui.ky = 0;
         } else if (lookId < 0) {
             lookId = e.pointerId; lx = e.clientX; ly = e.clientY;
+        } else if (pinchId < 0 && rideView.on) {
+            pinchId = e.pointerId; qx = e.clientX; qy = e.clientY;
         } else return;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         e.preventDefault();
@@ -49,13 +54,20 @@ export const TouchControls = component((ctx) => {
             const m = Math.min(d, R) / R, k = m < 0.12 ? 0 : ((m - 0.12) / 0.88) ** 1.4 / (m || 1);
             touch.moveX = (dx / R) * k;
             touch.moveY = (-dy / R) * k;
+        } else if (pinchId >= 0 && (e.pointerId === lookId || e.pointerId === pinchId)) {
+            const was = Math.hypot(lx - qx, ly - qy);
+            if (e.pointerId === lookId) { lx = e.clientX; ly = e.clientY; } else { qx = e.clientX; qy = e.clientY; }
+            asked.zoom *= was / Math.max(20, Math.hypot(lx - qx, ly - qy)) || 1;
         } else if (e.pointerId === lookId) {
             touch.lookX += e.clientX - lx; touch.lookY += e.clientY - ly;
             lx = e.clientX; ly = e.clientY;
         }
     };
     const up = (e: PointerEvent) => {
-        if (e.pointerId === stickId) drop(); else if (e.pointerId === lookId) lookId = -1;
+        if (e.pointerId === stickId) drop();
+        else if (e.pointerId === pinchId) pinchId = -1;
+        // (of two fingers the one that stays looks on)
+        else if (e.pointerId === lookId) { lookId = pinchId; lx = qx; ly = qy; pinchId = -1; }
     };
 
     // buttons: held ones set a flag while pressed, tap ones raise a one-shot
@@ -87,7 +99,7 @@ export const TouchControls = component((ctx) => {
                     <div class="knob" style={{ transform: `translate(${ui.kx}px, ${ui.ky}px)` }} />
                 </div>
             )}
-            {!ui.stick && view.hints && <div class="stick-hint">Dra här för att gå</div>}
+            {!ui.stick && view.hints && !rideView.on && <div class="stick-hint">Dra här för att gå</div>}
             {hud.carry && <button class="tprompt" {...tap(() => { touch.grabPressed = true; })}><Icon name="hand" />{hud.carry === 'held' ? 'Kasta' : 'Plocka upp'}</button>}
             <button class={voiceHud.on ? 'tbtn tb-mic on' : 'tbtn tb-mic'} aria-label={voiceHud.on ? 'Mikrofon på: tryck för att stänga av' : 'Mikrofon av: tryck för att slå på'} aria-pressed={voiceHud.on} {...tap(() => toggleMic())}><Icon name={voiceHud.on ? 'mic' : 'micOff'} size={22} /><span class="tb-mic-word">{voiceHud.on ? 'På' : 'Av'}</span></button>
             {hud.flying

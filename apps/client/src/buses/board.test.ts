@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { TOWN, REGIONAL } from './models.ts';
 import { seatPlan } from './seats.ts';
-import { actions, alightSpot, boardSpot, camInside, doorNear, insideBus, nearestDoor, newFrame, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Situation } from './board.ts';
+import { actions, keepSolid, alightSpot, boardSpot, camInside, camPull, doorNear, insideBus, nearestDoor, newFrame, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Situation } from './board.ts';
 
 const o = () => ({ x: 0, y: 0, z: 0 });
 
@@ -64,6 +64,13 @@ describe('getting on and off', () => {
             expect(camInside(p, head, { x: 0.3, y: head.y + 0.2, z: 0.8 })).toBe(1);
             expect(camInside(p, head, { x: 4, y: head.y, z: 0 }) * 4).toBeLessThan(p.wall);
         });
+        it(`a ${name} bus: just in by its door, facing in, the camera pulled in from outside would be in the rider's head: the figure is hidden`, () => {
+            const at = boardSpot(spec, p, 0), head = { x: at.x, y: at.y + 1.5, z: at.z };
+            // the camera 4.5 m behind one facing in (-x) is out through the door (+x)
+            expect(camPull(p, head, { x: head.x + 4.5, y: head.y + 1, z: head.z }).near).toBe(true);
+            // in the aisle, the camera behind along the bus stays clear of the head
+            expect(camPull(p, { x: 0, y: p.floor + 1.5, z: 0 }, { x: 0, y: p.floor + 2.5, z: 4.5 }).near).toBe(false);
+        });
     }
 });
 
@@ -88,5 +95,25 @@ describe('what the prompt offers', () => {
         expect(putOff(true, false, true)).toBe(false);
         expect(putOff(true, false, false)).toBe(true);
         expect(putOff(false, true, true)).toBe(false);
+    });
+});
+
+describe('which buses stay solid (riding.ts)', () => {
+    type B = { inside?: object; model: { spec: object } };
+    const spec = {}, bus: B = { inside: {}, model: { spec } };
+    it('a bus near the player while it is the same live bus; not once it is far, gone or without an inside', () => {
+        expect(keepSolid(bus, bus, false, false)).toBe(bus);
+        expect(keepSolid(bus, bus, false, true)).toBeNull();
+        expect(keepSolid(bus, undefined, false, false)).toBeNull();
+        expect(keepSolid(bus, { model: { spec } }, false, false)).toBeNull();
+        expect(keepSolid(bus, { inside: {}, model: { spec } }, false, false)).toBeNull();
+    });
+    it('the bus the player rides, wherever a new live delay puts it, and made anew with the same model', () => {
+        // the live feed moved it on 230 m in one go: the rider was put off where it had been (14 Dec, a 539 past Marklunda)
+        expect(keepSolid(bus, bus, true, true)).toBe(bus);
+        const anew = { inside: {}, model: { spec } };
+        expect(keepSolid(bus, anew, true, true)).toBe(anew);
+        expect(keepSolid(bus, { inside: {}, model: { spec: {} } }, true, false)).toBeNull();
+        expect(keepSolid(bus, undefined, true, false)).toBeNull();
     });
 });

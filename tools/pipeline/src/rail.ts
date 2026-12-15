@@ -97,7 +97,8 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
         return n.y * (1 - w) + own[k][i] * w;
       });
     });
-  } else {
+  } else if (pieces.length) {
+    // a town off the line (Virestad) has no track at all: nothing to pull to
     const refIdx = pieces.reduce((best, pc, i) => (mainLen(pc) > mainLen(pieces[best]) ? i : best), 0);
     const ref = pieces[refIdx], refY = own[refIdx];
     const refIndex = new SegIndex(ref.pos.map((p, i) => [p[0], refY[i], p[1]] as [number, number, number]));
@@ -111,19 +112,7 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
       });
     });
   }
-  // make shared nodes agree: average, then ramp each piece onto the node height
-  const nodeY = new Map<string, number[]>();
-  for (const pc of pieces) pc.ids.forEach((id, i) => { if (!nodeY.has(id)) nodeY.set(id, []); nodeY.get(id)!.push(pc.y[i]); });
-  const avg = new Map([...nodeY].map(([id, v]) => [id, v.reduce((a, b) => a + b, 0) / v.length]));
-  for (const pc of pieces) {
-    const cum = cumLen(pc.pos);
-    const fixes = pc.ids.map((id, i) => ({ i, d: (nodeY.get(id)!.length > 1 ? avg.get(id)! - pc.y[i] : 0) })).filter((f) => Math.abs(f.d) > 1e-6);
-    for (const f of fixes) for (let i = 0; i < pc.y.length; i++) {
-      const dist = Math.abs(cum[i] - cum[f.i]);
-      if (dist < 150) pc.y[i] += f.d * (1 - smoothstep(dist / 150));
-    }
-    pc.ids.forEach((id, i) => { if (nodeY.get(id)!.length > 1) pc.y[i] = avg.get(id)!; });
-  }
+  agree(pieces);
 
   // 3. graph: split pieces at junctions / switches / buffer stops
   const tagged = new Map<string, { kind: string; ref?: string }>();
@@ -260,7 +249,7 @@ function trackNumber(t: Record<string, string>): string | undefined {
 const PLATFORM_REACH = 600, STATION_REACH = 3000;
 
 /** The platforms that make stops, with their numbers and station: OSM's `ref`; or, at a station
- *  where no platform has one (Diö, Killeberg), those along a track numbered 1, 2 … from the east
+ *  where no platform has one (Diö), those along a track numbered 1, 2 … from the east
  *  across the tracks (Diö's lie 30 m apart along a slanting line), as Älmhult's are. Platforms near no station keep to OSM's refs, unless the data knows no station
  *  at all (a town's own: then they are one). */
 export function numberedPlatforms<A extends { outer: XZ[]; tags: Record<string, string> }>(all: A[], edges: RailEdge[], stations: { name: string; p: XZ }[] = []): { pl: A; ref: string; station?: string }[] {
@@ -342,13 +331,79 @@ function borderPoint(a: XZ, b: XZ, E: Rect): XZ {
   return [r2(p[0] + ddx * t), r2(p[1] + ddz * t)];
 }
 
+/** Makes the nodes that pieces share agree: their mean, then each piece ramped onto it over 150 m. */
+function agree(pieces: Piece[]) {
+  const nodeY = new Map<string, number[]>();
+  for (const pc of pieces) pc.ids.forEach((id, i) => { if (!nodeY.has(id)) nodeY.set(id, []); nodeY.get(id)!.push(pc.y[i]); });
+  const avg = new Map([...nodeY].map(([id, v]) => [id, v.reduce((a, b) => a + b, 0) / v.length]));
+  for (const pc of pieces) {
+    const cum = cumLen(pc.pos);
+    const fixes = pc.ids.map((id, i) => ({ i, d: (nodeY.get(id)!.length > 1 ? avg.get(id)! - pc.y[i] : 0) })).filter((f) => Math.abs(f.d) > 1e-6);
+    for (const f of fixes) for (let i = 0; i < pc.y.length; i++) {
+      const dist = Math.abs(cum[i] - cum[f.i]);
+      if (dist < 150) pc.y[i] += f.d * (1 - smoothstep(dist / 150));
+    }
+    pc.ids.forEach((id, i) => { if (nodeY.get(id)!.length > 1) pc.y[i] = avg.get(id)!; });
+  }
+}
+
+/**
+ * The line with its heights made anew from `dem`: every track, node, stop and portal stays where it is. So the
+ * committed line (town/line.gen.json) can get another ground without whatever else OpenStreetMap has changed
+ * since. An eased ground (dem.ts) is profiled whole on each of its two, then one goes over into the other;
+ * where it is all the old one, the heights stay to the centimetre.
+ */
+export function regroundLine<F extends { nodes: RailNode[]; edges: RailEdge[] }>(line: F, dem: Dem, towns: Rect[]): F {
+  // the pieces as buildRailNet had them: a way's edges one after another, whole, the ways by their id
+  const pieces: Piece[] = [], part = new Map<RailEdge, { k: number; from: number }>();
+  const nth = (e: RailEdge) => Number(e.id.slice(e.id.lastIndexOf(':') + 1));
+  for (const e of [...line.edges].sort((a, b) => (a.way < b.way ? -1 : a.way > b.way ? 1 : nth(a) - nth(b)))) {
+    const ids = e.pts.map((_, i) => (i === 0 ? e.from : i === e.pts.length - 1 ? e.to : `${e.id} ${i}`)), pos = e.pts.map((p): XZ => [p[0], p[2]]);
+    const was = e.pts.map((p) => p[1]), last = pieces[pieces.length - 1];
+    if (last?.way === e.way && last.ids[last.ids.length - 1] === e.from) {
+      part.set(e, { k: pieces.length - 1, from: last.ids.length - 1 });
+      last.ids.push(...ids.slice(1)); last.pos.push(...pos.slice(1)); last.y.push(...was.slice(1));
+    } else {
+      pieces.push({ way: e.way, tags: e.kind === 'main' ? { usage: 'main' } : {}, ids, pos, y: was });
+      part.set(e, { k: pieces.length - 1, from: 0 });
+    }
+  }
+  const one = (d: Dem): number[][] => {
+    // a surface model's profile is taken at OpenStreetMap's own points and is straight between them, as
+    // buildRailNet has it; measured ground at every point there is
+    const sparse = d.source !== 'lantmateriet', nodes = new Set(line.nodes.map((n) => n.id));
+    const kept = pieces.map((pc) => pc.ids.map((_, i) => i).filter((i) => !sparse || i === 0 || i === pc.ids.length - 1 || nodes.has(pc.ids[i]) || !between(pc.pos, i)));
+    const ps = pieces.map((pc, k): Piece => ({ ...pc, ids: kept[k].map((i) => pc.ids[i]), pos: kept[k].map((i) => pc.pos[i]), y: [] }));
+    mainChainHeights(ps, d, towns);
+    agree(ps);
+    return pieces.map((pc, k) => {
+      const c = cumLen(pc.pos), y: number[] = [];
+      for (let i = 0, j = 0; i < c.length; i++) {
+        while (j < kept[k].length - 2 && kept[k][j + 1] <= i) j++;
+        const a = kept[k][j], b = kept[k][j + 1], u = (c[i] - c[a]) / (c[b] - c[a] || 1);
+        y.push(ps[k].y[j] * (1 - u) + ps[k].y[j + 1] * u);
+      }
+      return y;
+    });
+  };
+  const e = dem.eased, a = one(e?.from ?? dem), b = e && one(e.to);
+  const ys = a.map((y, k) => y.map((h, i) => { const w = e ? e.share(...pieces[k].pos[i]) : 1; return r2(!b ? h : w >= 1 ? pieces[k].y[i] : h * w + b[k][i] * (1 - w)); }));
+  const at = new Map(pieces.flatMap((pc, k) => pc.ids.map((id, i) => [id, ys[k][i]] as const)));
+  return {
+    ...line, nodes: line.nodes.map((n) => ({ ...n, y: at.get(n.id) ?? n.y })),
+    edges: line.edges.map((e) => { const { k, from } = part.get(e)!; return { ...e, pts: e.pts.map((p, i): [number, number, number] => [p[0], ys[k][from + i], p[2]]) }; }),
+  };
+}
+/** One of the points densify put in: just between its neighbours (to the file's centimetre). */
+const between = (P: XZ[], i: number) => [0, 1].every((a) => Math.abs(P[i][a] * 2 - P[i - 1][a] - P[i + 1][a]) < 0.025);
+
 const isMain = (pc: Piece) => pc.tags.usage === 'main' && !pc.tags.service;
 
 /**
  * The line's heights (`named`: town/line.gen.json): its main tracks joined end to end into chains
  * (OpenStreetMap cuts a main line into many ways, some only 20 m long, at every bridge, switch and
  * change of speed), each chain profiled as one, so the smoothing runs along the whole line and not
- * within each way, where a short way took the ground's every bump (6 % near Osby). Then the other
+ * within each way, where a short way took the ground's every bump (up to 6 %). Then the other
  * tracks (sidings, yards, branches) the same way, joined among themselves. The longest chain first;
  * a chain or a track beside one already done takes its heights, as tracks take the reference
  * track's in a town, so tracks that meet at a switch already agree there. Writes `pc.y` of every piece.
@@ -486,6 +541,32 @@ const polyLen = (P: XZ[]) => cumLen(P)[P.length - 1] ?? 0;
  *  the polyline (the line's graph: a 30 m siding is laid flat, not on every bump under it); without
  *  one over 150 m or a third of its length, as a town's tracks always were. */
 function ownProfile(P: XZ[], dem: Dem, window?: number): number[] {
+  if (dem.source === 'lantmateriet') return bedProfile(P, dem);
+  const { g, ds, total, back } = sampled(P, dem);
+  let s = rolling(g, Math.round(20 / ds), Math.min);
+  const w = Math.max(1, Math.round((window ?? Math.min(150, total / 3)) / ds));
+  for (let pass = 0; pass < 3; pass++) s = boxMean(s, w);
+  return back(s).map((y) => y + RAIL_ABOVE_GROUND);
+}
+
+/** Top of rail over the bed as Lantmäteriet's ground model has it in the middle of the track: what the roads in the
+ *  Olofström branch's level crossings stand over the bed beside them (ground-report.ts: 0.17 to 0.27 m). */
+export const RAIL_ABOVE_BED = 0.21;
+/** A bridge on the line is a pit in a model of the ground: one shorter than this (m) is filled, as no line has one. */
+const PIT = 60, BED_WINDOW = 40;
+
+/** Rail-top profile on measured ground: the bed itself is in it, so the rail follows it. Pits are filled (the
+ *  highest within half a PIT, then the lowest of those), the rest only smoothed over the model's own roughness:
+ *  a wider window would lift the rail off the bed where the line bends over a hill. */
+function bedProfile(P: XZ[], dem: Dem): number[] {
+  const { g, ds, back } = sampled(P, dem), r = Math.round(PIT / 2 / ds);
+  let s = rolling(rolling(g, r, Math.max), r, Math.min);
+  for (let pass = 0; pass < 3; pass++) s = boxMean(s, Math.max(1, Math.round(BED_WINDOW / ds)));
+  return back(s).map((y) => y + RAIL_ABOVE_BED);
+}
+
+/** The ground every 5 m along a polyline, and back to its vertices. */
+function sampled(P: XZ[], dem: Dem) {
   const cum = cumLen(P), total = cum[cum.length - 1];
   const step = 5, n = Math.max(2, Math.ceil(total / step) + 1);
   const at = (s: number): XZ => {
@@ -496,14 +577,11 @@ function ownProfile(P: XZ[], dem: Dem, window?: number): number[] {
   };
   const g: number[] = [];
   for (let k = 0; k < n; k++) { const p = at((k / (n - 1)) * total); g.push(dem.height(p[0], p[1])); }
-  const ds = total / (n - 1 || 1);
-  let s = rolling(g, Math.round(20 / ds), Math.min);
-  const w = Math.max(1, Math.round((window ?? Math.min(150, total / 3)) / ds));
-  for (let pass = 0; pass < 3; pass++) s = boxMean(s, w);
-  return cum.map((c) => {
+  const back = (s: number[]) => cum.map((c) => {
     const f = (c / (total || 1)) * (n - 1), i = Math.min(n - 2, Math.floor(f)), t = f - i;
-    return s[i] * (1 - t) + s[i + 1] * t + RAIL_ABOVE_GROUND;
+    return s[i] * (1 - t) + s[i + 1] * t;
   });
+  return { g, ds: total / (n - 1 || 1), total, back };
 }
 
 function rolling(a: number[], r: number, fn: (...v: number[]) => number) {

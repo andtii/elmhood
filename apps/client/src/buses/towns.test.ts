@@ -3,8 +3,6 @@ import type { BusTimetable } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import dio from '../../../../town/areas/dio/buses.json';
 import liatorp from '../../../../town/areas/liatorp/buses.json';
-import osby from '../../../../town/areas/osby/buses.json';
-import lonsboda from '../../../../town/areas/lonsboda/buses.json';
 import home from '../../../../town/buses.json';
 import { BusTowns, RETRY_MS, type TimetableLoader } from './towns.ts';
 import { departures, prepare, seenAt, serviceBase, type Live } from './plan.ts';
@@ -27,6 +25,27 @@ function setup(fail = new Set<string>()) {
 }
 
 describe('whose buses', () => {
+    it('out there at a stop of a line between the towns, the nearest of its towns; elsewhere out there, Älmhult as before', async () => {
+        const asked: string[] = [];
+        const files: Record<string, TimetableLoader> = {
+            dio: () => { asked.push('dio'); return Promise.resolve({ default: { name: 'dio' } }); },
+            liatorp: () => { asked.push('liatorp'); return Promise.resolve({ default: { name: 'liatorp' } }); },
+        };
+        const b = new BusTowns<string>(towns, (k) => files[k], (tt) => (tt as unknown as { name: string }).name, () => {}, () => 0, [['', 'dio', 'liatorp'], ['']]);
+        void b.load('', () => Promise.resolve({ default: { name: 'home' } }));
+        b.follow(1500, -4600);                       // between Älmhult and Diö, nearer Älmhult
+        await tick();
+        expect(b.area).toBe('');
+        expect(b.plan()).toBe('home');
+        b.follow(5200, -10800);                      // between Diö and Liatorp, outside both
+        await tick();
+        expect(b.area).not.toBe('');
+        expect(b.plan()).toBe(b.area);
+        b.follow(-900, 4400);                          // out there, no line's box: Älmhult's, as before
+        expect(b.area).toBe('');
+        expect(b.plan()).toBe('home');
+        expect(asked.length).toBe(1);
+    });
     it('in Älmhult no town\'s timetable is fetched', async () => {
         const { b, asked } = setup();
         for (const [x, z] of [[0, 0], [1900, -3000], [-1900, 2400]]) b.follow(x, z);
@@ -73,7 +92,7 @@ describe('whose buses', () => {
 
 describe('the towns\' timetables', () => {
     const live: Live = { delay: new Map(), canceled: new Set() };
-    for (const [name, tt, op] of [['Diö', dio, undefined], ['Liatorp', liatorp, undefined], ['Osby', osby, 'skane'], ['Lönsboda', lonsboda, 'skane']] as const) {
+    for (const [name, tt] of [['Diö', dio], ['Liatorp', liatorp]] as const) {
         it(`${name}: buses drive and leave on a weekday, from its own stops`, () => {
             const p = prepare(tt as unknown as BusTimetable);
             const day = p.tt.dates.find((d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay() === 3)!;
@@ -86,7 +105,7 @@ describe('the towns\' timetables', () => {
             const alm = new Set((home as unknown as BusTimetable).stops.map((s) => s.id));
             expect(p.tt.stops.filter((s) => alm.has(s.id))).toEqual([]);
             // whose live feed it follows (none: Kronoberg's)
-            expect(p.tt.op).toBe(op);
+            expect(p.tt.op).toBeUndefined();
         });
     }
 });

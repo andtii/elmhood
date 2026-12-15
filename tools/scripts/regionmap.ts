@@ -7,6 +7,8 @@
 //   map/region/manifest.json     bounds, the picture, the line
 //   map/region/region.<hash>.png
 //   map/region/rails.<hash>.png  the railways alone, clear elsewhere
+//   map/region/country/…, middle/…  the country sharp, and the middle level, in chunks (countrymap.ts)
+//   map/region/names.<hash>.json    the names between the towns (town/far/names.json)
 //
 // Deterministic: the same far blocks give the same bytes. Written into the build with the town's
 // map (mapimage.ts renderAll); nothing is committed.
@@ -15,6 +17,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { PALETTE, Raster, overviewPng, png, type Bounds } from './mapimage.ts';
+import type { CountryManifest } from './countrymap.ts';
 import { decodeMid } from '../../apps/client/src/world/mid/format.ts';
 
 /** Metres per pixel of the far blocks' pictures, and of the region's map. */
@@ -31,6 +34,10 @@ export type RegionManifest = Bounds & {
     rails: string;
     /** the main line from Älmhult's station: north and south, [x, z, x, z, …] every ~100 m */
     line: { n: number[]; s: number[] };
+    /** the country between the towns, sharp, and the whole region's middle level (countrymap.ts): under region/country/ and region/middle/ */
+    country?: CountryManifest;
+    /** the names between the towns (town/far/names.json, build-far-names.ts), when there are any */
+    names?: string;
 };
 
 /** A palette PNG (8 bit, filter none per row, as mapimage.ts writes them) -> its class indices. */
@@ -130,7 +137,7 @@ export function railsPng(r: Raster, k: number): Buffer {
 }
 
 /** The region's map files (manifest.json and the pictures), from the far blocks under `root`. */
-export function renderRegion(root: string): Map<string, Buffer> {
+export function renderRegion(root: string, country?: { files: Map<string, Buffer>; manifest: CountryManifest }): Map<string, Buffer> {
     const region = JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as Bounds;
     const b: Bounds = { minX: region.minX, minZ: region.minZ, maxX: region.maxX, maxZ: region.maxZ };
     const r = new Raster(b, FAR_MPP);
@@ -155,9 +162,13 @@ export function renderRegion(root: string): Map<string, Buffer> {
     const railPic = railsPng(r, k), rails = `rails.${createHash('sha256').update(railPic).digest('hex').slice(0, 10)}.png`;
     const lineFile = join(root, 'town/line.gen.json');
     const edges = existsSync(lineFile) ? (JSON.parse(readFileSync(lineFile, 'utf8')) as { edges: Edge[] }).edges : [];
+    const namesFile = join(root, 'town/far/names.json'), namesBuf = existsSync(namesFile) ? readFileSync(namesFile) : null;
+    const names = namesBuf && `names.${createHash('sha256').update(namesBuf).digest('hex').slice(0, 10)}.json`;
     const manifest: RegionManifest = {
         ...b, picture: { file, mpp: REGION_MPP, w: Math.floor(r.w / k), h: Math.floor(r.h / k) }, rails,
         line: { n: mainLine(edges, 0, 0, 0, -1), s: mainLine(edges, 0, 0, 0, 1) },
+        ...(country ? { country: country.manifest } : {}),
+        ...(names ? { names } : {}),
     };
-    return new Map([[file, picture], [rails, railPic], ['manifest.json', Buffer.from(JSON.stringify(manifest))]]);
+    return new Map([[file, picture], [rails, railPic], ...(country ? [...country.files] : []), ...(names && namesBuf ? [[names, namesBuf] as [string, Buffer]] : []), ['manifest.json', Buffer.from(JSON.stringify(manifest))]]);
 }

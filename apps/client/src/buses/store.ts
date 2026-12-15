@@ -15,7 +15,10 @@ import { startTimetable } from '../trains/timetable.ts';
 import { liveDelays, prepare, serviceBase, stockholmDate, type Live, type Prepared } from './plan.ts';
 import region from '../../../../town/region.json';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
-import { BusTowns } from './towns.ts';
+import { BusTowns, RETRY_MS } from './towns.ts';
+import { LINE_TOWNS, withLine } from './line.ts';
+import type { BusTimetable } from '@elmhood/protocol';
+import { watched } from '../version/watch.ts';
 
 const POLL_MS = 20000;
 
@@ -33,17 +36,49 @@ const towns = region.towns as TownBox[];
 /** the towns' timetables, each its own chunk, fetched only near the town */
 const townFiles = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/buses.json');
 const places = new BusTowns<Prepared>(towns, (k) => townFiles[`../../../../town/areas/${k}/buses.json`],
-    (tt) => timed('bussar', () => prepare(tt)), () => recompute());
+    (tt) => timed('bussar', () => prepare(tt)), () => recompute(), Date.now, Object.values(LINE_TOWNS));
+
+/** The lines between the towns (town/bus-lines/<name>.json, line.ts), each its own chunk: fetched only after the first
+ *  picture and only for a town it joins, laid over that town's timetable once it comes. Meanwhile, or when it
+ *  failed (fetched again RETRY_MS later), the town's own trips run, cut at its edge. */
+const lineFiles = import.meta.glob<{ default: unknown }>('../../../../town/bus-lines/*.json');
+const lines = new Map<string, BusTimetable | null>(), lineRetry = new Map<string, number>();
+let drawn = false;
+function wantLines() {
+    if (!drawn) return;
+    for (const [name, keys] of Object.entries(LINE_TOWNS)) {
+        const file = lineFiles[`../../../../town/bus-lines/${name}.json`];
+        if (!file || lines.has(name) || !keys.includes(places.area) || Date.now() < (lineRetry.get(name) ?? 0)) continue;
+        lines.set(name, null);
+        void file().then((m) => {
+            lines.set(name, m.default as BusTimetable);
+            places.relay((key, tt) => {
+                for (const [n, l] of lines) if (l && LINE_TOWNS[n]!.includes(key)) tt = withLine(tt, l);
+                return tt;
+            });
+        }, () => { lines.delete(name); lineRetry.set(name, Date.now() + RETRY_MS); });
+    }
+}
+/** Buses.tsx has drawn a picture: the lines may come now. */
+export function busesDrawn() {
+    if (drawn) return;
+    drawn = true;
+    wantLines();
+}
 
 /** The timetable of the buses shown: Älmhult's, or the town's the player is at. */
 export const busPlan = (): Prepared | null => places.plan();
 export const busDelays = () => delays;
+/** A town's timetable when the world has it ('' Älmhult's), for the town map (map/buses.ts). */
+export const townPlan = (key: string): Prepared | undefined => places.plans.get(key) ?? undefined;
 /** Älmhult's timetable, whatever town the player is at (the station's monitors). */
 export const homePlan = (): Prepared | null => places.plans.get('') ?? null;
 let homeDelays: Live = delays;
 export const homeBusDelays = () => homeDelays;
 
 let askedOp: string | undefined;
+/** the plans `delays` and `homeDelays` were worked out for */
+let delaysOf: Prepared | null = null, homeOf: Prepared | null = null;
 
 /** The delays of the timetables shown, from the last live feed (again when the town changes; a town
  *  of another operator asks for its live data at once). */
@@ -51,8 +86,9 @@ function recompute() {
     const op = busPlan()?.tt.op;
     if (started && busPlan() && op !== askedOp) { askedOp = op; void askBuses(); return; }
     const p = busPlan(), home = homePlan();
-    if (p) delays = liveDelays(p, live);
-    if (home) homeDelays = home === p ? delays : liveDelays(home, live);
+    // each eases from what it showed (plan.ts Live.ease), while it is the same plan
+    if (p) { delays = liveDelays(p, live, delaysOf === p ? delays : null); delaysOf = p; }
+    if (home) { homeDelays = home === p ? delays : liveDelays(home, live, homeOf === home ? homeDelays : null); homeOf = home; }
     buses.version++;
 }
 /** The name of the town whose buses are shown. */
@@ -60,14 +96,16 @@ export const busTown = (): string => towns.find((t) => t.name !== 'Älmhult' && 
 
 /** The player is at (x, z) (`riding`: on a bus, whose town stays): near a town with buses of its own, its timetable is fetched and its buses shown. */
 export function followBuses(x: number, z: number, riding: boolean) {
-    if (started) places.follow(x, z, riding);
+    if (!started) return;
+    places.follow(x, z, riding);
+    wantLines();
 }
 
 const url = gameUrl(BUSES_PATH);
 const q = new URLSearchParams(location.search).get('buses');
 export const BUSES_OFF = q === 'off';
 const fakeHour = q && q !== 'off' && Number.isFinite(Number(q)) ? Number(q) : null;
-let fakeBase = 0;
+let fakeBase = 0, fakeDay = 0;
 
 /** The time buses are drawn at: the server clock, or the ?buses=H dev clock. */
 export function busNow(): number {
@@ -77,9 +115,20 @@ export function busNow(): number {
     if (!fakeBase) {
         // the next Tuesday-Thursday in the timetable, at that hour, running on in real time
         const d = prepared.tt.dates.find((x) => x >= stockholmDate(t) && [2, 3, 4].includes(new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay()));
-        fakeBase = (d ? serviceBase(d) : t) + fakeHour * 3600000 - t;
+        fakeDay = d ? serviceBase(d) : t - fakeHour * 3600000;
+        fakeBase = fakeDay + fakeHour * 3600000 - t;
     }
     return t + fakeBase;
+}
+
+/** Under ?buses=H: move the dev clock on to `s` seconds into its service day (never back), so a
+ *  check needn't wait while a bus stands. Returns how far it moved (s); 0 without ?buses=H. */
+export function busSkipTo(s: number): number {
+    const now = busNow();
+    if (fakeHour == null || !fakeBase) return 0;
+    const by = Math.max(0, fakeDay + s * 1000 - now);
+    fakeBase += by;
+    return by / 1000;
 }
 
 /** How far the buses' clock is ahead of the server clock (ms): 0 but under ?buses=H. */
@@ -87,9 +136,20 @@ export function busOffset(): number {
     return busNow() - serverNow();
 }
 
+/** The live feed the world follows now, and whose it is ('krono' or 'skane'), for the town map. */
+export const worldFeed = (): { op: string; live: BusLive | null } => ({ op: askedOp ?? 'krono', live });
+
+/** Another operator's live feed, for the town map while it shows that operator's towns (map/buses.ts). */
+export async function fetchBusFeed(op: string): Promise<BusLive | null> {
+    const r = await fetch(`${url}?op=${op}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`${r.status}`);
+    const b = (await r.json()) as BusLive;
+    return b.source === 'live' && fakeHour == null ? b : null;
+}
+
 async function askBuses() {
     try {
-        // the live data of the operator whose buses are shown (krono's: Älmhult, Diö, Liatorp; skane's: Osby, Lönsboda)
+        // the live data of the operator whose buses are shown (none said: Länstrafiken Kronoberg's)
         const op = busPlan()?.tt.op;
         askedOp = op;
         const r = await fetch(op ? `${url}?op=${op}` : url, { cache: 'no-store' });
@@ -112,7 +172,7 @@ export function startBuses() {
     if (started || BUSES_OFF) return;
     started = true;
     startTimetable();
-    void places.load('', () => import('../../../../town/buses.json')).then(() => {
+    void places.load('', () => watched(() => import('../../../../town/buses.json'))()).then(() => {
         buses.ready = true;
         // for scripted checks (like window.__traffic)
         (window as unknown as { __buses: unknown }).__buses = { plan: busPlan, delays: () => delays, now: busNow, live: () => live, state: buses, town: busTown };

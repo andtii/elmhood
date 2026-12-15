@@ -5,39 +5,38 @@ import { sampleTrains, sampleOthers, lineArrAt, lineDepAt, type TrainCall } from
 import type { RailData } from '../world/rail/railData.ts';
 import { makePlans, poseAt, type Pose } from './plan.ts';
 import { onLine, type LineStop } from './line.ts';
-import { CLOSING, TOLD, boardingRefused, within, canBoard, doorsOpen, FADE_V, lastStop, offYaw, platformSide, rideLost, rideStops, rideView, stationSpot, staying, voiceTogether } from './ride.ts';
+import { CLOSING, TOLD, boardingRefused, within, canBoard, doorsOpen, FADE_V, lastStop, offYaw, platformSide, putOffNote, rideLost, rideStops, rideView, stationSpot, staying, voiceTogether } from './ride.ts';
 
 const now = Date.parse('2026-12-08T13:05:00Z');
 const trains = sampleTrains(now), others = sampleOthers(trains);
 const callsOf = (id: string) => new Map<string, TrainCall>(others.flatMap((b) => b.trains.filter((c) => c.id === id).map((c) => [b.station, c] as [string, TrainCall])));
-const today = (s: string) => s === 'Älmhult' || s === 'Diö';     // the stations with tiles now
 const all = () => true;
 const krosa = (dir: 'N' | 'S') => trains.find((c) => c.kind === 'krosatag' && c.dir === dir)!;
 
 describe('where a rider gets on and off', () => {
     it('northbound from Älmhult to Diö: on in Älmhult, put off in Diö', () => {
-        const c = krosa('N'), list = rideStops(c, callsOf(c.id), today);
+        const c = krosa('N'), list = rideStops(c, callsOf(c.id), all);
         expect(list.map((s) => s.station)).toEqual(['Älmhult', 'Diö']);
         expect(canBoard(list, 'Älmhult')).toBe(true);
         expect(canBoard(list, 'Diö')).toBe(false);
         expect(lastStop(list, 'Diö')).toBe(true);
     });
-    it('southbound: on in Diö, put off in Älmhult while Killeberg and Osby have no tiles', () => {
-        const c = krosa('S'), list = rideStops(c, callsOf(c.id), today);
+    it('southbound: on in Diö, put off in Älmhult: the next station lies outside the kommun', () => {
+        const c = krosa('S'), list = rideStops(c, callsOf(c.id), all);
         expect(list.map((s) => s.station)).toEqual(['Diö', 'Älmhult']);
         expect(canBoard(list, 'Diö')).toBe(true);
         expect(canBoard(list, 'Älmhult')).toBe(false);   // nowhere with ground after it
         expect(lastStop(list, 'Älmhult')).toBe(true);
-        // once they are built, from the built towns, not a fixed list
-        expect(rideStops(c, callsOf(c.id), all).map((s) => s.station)).toEqual(['Diö', 'Älmhult', 'Killeberg', 'Osby']);
+        // from the built towns, not a fixed list
+        expect(rideStops(c, callsOf(c.id), (s) => s !== 'Diö').map((s) => s.station)).toEqual(['Älmhult']);
     });
     it('not past Älmhult where a train starts or ends there, nor at a station it passes or is cancelled at', () => {
         const c = krosa('N'), calls = callsOf(c.id);
-        expect(rideStops({ ...c, dep: undefined, depEst: undefined }, calls, all).map((s) => s.station)).toEqual(['Osby', 'Killeberg', 'Älmhult'].filter((s) => calls.has(s) || s === 'Älmhult'));
+        expect(rideStops({ ...c, dep: undefined, depEst: undefined }, calls, all).map((s) => s.station)).toEqual(['Älmhult']);
         expect(rideStops({ ...c, arr: undefined, arrEst: undefined }, calls, all).map((s) => s.station)).toEqual(['Älmhult', 'Diö']);
-        expect(rideStops({ ...c, pass: true }, calls, today).map((s) => s.station)).toEqual(['Diö']);
+        expect(rideStops({ ...c, pass: true }, calls, all).map((s) => s.station)).toEqual(['Diö']);
         const gone = new Map(calls); gone.set('Diö', { ...calls.get('Diö')!, canceled: true });
-        expect(canBoard(rideStops(c, gone, today), 'Älmhult')).toBe(false);
+        expect(canBoard(rideStops(c, gone, all), 'Älmhult')).toBe(false);
     });
 });
 
@@ -71,7 +70,7 @@ describe('the ride', () => {
         expect(platformSide({ x: 3, z: -50 }, { x: -3, z: -50 }, plats)).toBe(0);
         expect(platformSide({ x: 8, z: -50 }, { x: 2, z: -50 }, plats)).toBe(1);
         expect(stationSpot(plats, 'Diö')).toEqual({ x: 0, z: -50 });
-        expect(stationSpot(plats, 'Osby')).toBeNull();
+        expect(stationSpot(plats, 'Liatorp')).toBeNull();
     });
     it('riders call riders; somebody on foot only while the train stands', () => {
         expect(voiceTogether(true, false, true, false)).toBe(true);
@@ -114,6 +113,15 @@ describe('looking into a train that goes no farther for us', () => {
         // put off while the doors are still open
         expect(staying(false, CLOSING + 300)).toBe('off');
         expect(doorsOpen(60000, CLOSING + 300)).toBe(1);
+    });
+    it('ends with having arrived for who came from elsewhere, not with being left behind', () => {
+        expect(putOffNote('Diö', 'Älmhult')).toBe('Du är framme i Diö');
+        expect(putOffNote('Diö', '')).toBe('Du är framme i Diö');   // (back in the train after a reload)
+        expect(putOffNote('Diö', 'Älmhult')).not.toMatch(/utan dig|kvar/);
+    });
+    it('and with staying for who only stepped in here to look', () => {
+        expect(putOffNote('Älmhult', 'Älmhult')).toBe('Tåget går nu – du står kvar i Älmhult');
+        expect(putOffNote('Älmhult', 'Älmhult')).not.toMatch(/framme/);
     });
     it('is never asked of who rides on', () => { for (const until of [300000, CLOSING, 0]) expect(staying(true, until)).toBe('stay'); });
 });

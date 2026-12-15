@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import type { GenTile } from '@elmhood/town-kit';
 import type { TownPlace } from '@elmhood/protocol';
 import { rinkAt, type Rink } from '../skating/rink.ts';
-import { EXTRA, gamePois, isMade, parkPois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, type Poi } from './pois.ts';
+import { EXTRA, gamePois, hillPois, isMade, parkPois, rinkPois, layoutPois, MARK, placePois, sightOf, STATIONS, stationPois, withRooms, type Poi } from './pois.ts';
 import { GAME_SPOTS, TABLE_DOORS, gameSpots } from '../games/spots.ts';
 import { BOARDS } from '../games/boards.ts';
+import { onHill, SLED_HILLS } from '../sledding/sled.ts';
 
 // vitest runs in apps/client: the town is two folders up
 const town = (f: string) => JSON.parse(readFileSync(`${process.cwd()}/../../town/${f}`, 'utf8'));
@@ -34,28 +36,42 @@ describe('every game on the map', () => {
     });
 });
 
-describe('the sights', () => {
-    const alm = placePois(places('places.gen.json'), hand);
-    const names = alm.map((p) => p.name);
-    it('the town hall, the library, the schools, halls, IKEA\'s we have made: from the places, at their doors', () => {
-        for (const n of ['Kommunhus', 'Älmhults Bibliotek', 'IKEA Museum', 'IKEA Älmhult', 'Haganässkolan', 'Haganäs Badet', 'Kulturhuset Blohmé', 'Räddningstjänsten i Älmhult'])
-            expect(names, n).toContain(n);
-        expect(alm.find((p) => p.name === 'Kommunhus')!.what).toBe('Kommunhus');
-        // one lands 2.2 m out from the door, facing it
+describe('the places on the map: only those with a room one can go into', () => {
+    // the rooms as the map finds them: each tile's halls.ts on its tile.gen.json (pois.ts withRooms)
+    const tiles = readdirSync(`${process.cwd()}/../../town/tiles`).filter((id) => existsSync(`${process.cwd()}/../../town/tiles/${id}/halls.ts`));
+    const roomsP = Promise.all(tiles.map(async (id) => {
+        const t = town(`tiles/${id}/tile.gen.json`) as GenTile;
+        const m = (await import(`../../../../town/tiles/${id}/halls.ts`)) as { halls(t: GenTile): { floor: [number, number][] }[] };
+        return [...withRooms(t.buildings, m.halls(t).map((h) => h.floor))];
+    })).then((l) => new Set(l.flat()));
+    const marks = async (f: string) => { const rooms = await roomsP; return placePois(places(f), hand, (p) => !!p.b && rooms.has(p.b)); };
+
+    it('kommunhuset (Idéverkstan, Historiken) and Diö\'s ishall have marks; at their doors', async () => {
+        const alm = await marks('places.gen.json');
+        expect(alm.map((p) => p.name)).toContain('Kommunhus');
         const k = alm.find((p) => p.name === 'Kommunhus')!;
+        expect(k.what).toBe('Kommunhus');
+        // one lands 2.2 m out from the door, facing it
         expect(Math.hypot(k.land.x - k.x, k.land.z - k.z)).toBeCloseTo(2.2, 1);
         expect(-Math.sin(k.land.yaw) * (k.x - k.land.x) - Math.cos(k.land.yaw) * (k.z - k.land.z)).toBeGreaterThan(2);
+        expect((await marks('areas/dio/places.gen.json')).map((p) => [p.name, p.what])).toContainEqual(['Diö ishall', 'Ishall']);
     });
-    it('only what we have made: a sight has a mark exactly when its building has a building.tsx', () => {
-        for (const p of places('places.gen.json')) if (sightOf(p)) expect(names.includes(p.name), p.name).toBe(isMade(p, hand));
+    it('churches, schools, hotels, the library, sports halls, the clinic and IKEA have none, made or not', async () => {
+        const names = (await marks('places.gen.json')).map((p) => p.name);
+        for (const n of ['Älmhults Bibliotek', 'IKEA Museum', 'IKEA Älmhult', 'Haganässkolan', 'Kulturhuset Blohmé', 'Räddningstjänsten i Älmhult', 'Älmhults kyrka'])
+            expect(names, n).not.toContain(n);
+        for (const f of ['places.gen.json', 'areas/dio/places.gen.json', 'areas/liatorp/places.gen.json'])
+            for (const p of await marks(f)) expect(['Kyrka', 'Skola', 'Hotell', 'Vandrarhem', 'Bibliotek', 'Sporthall', 'Vårdcentral', 'Varuhus'], `${f} ${p.name}`).not.toContain(p.what);
+    });
+    it('a place comes on the map by itself once its building has a hall: nothing to list', () => {
+        const all = places('places.gen.json'), sight = all.find((p) => sightOf(p) && p.b && hand(p.tile, p.b) && p.kind === 'church')!;
+        expect(placePois(all, hand, () => false).map((p) => p.name)).not.toContain(sight.name);
+        expect(placePois(all, hand, (p) => p.b === sight.b).map((p) => p.name)).toContain(sight.name);
+        // a building with a hall in it has a room; one beside it hasn't
+        const sq: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+        expect([...withRooms([{ id: 'a', footprint: sq }, { id: 'b', footprint: sq.map(([x, z]) => [x + 20, z] as [number, number]) }], [[[2, 2], [8, 2], [8, 8], [2, 8]]])]).toEqual(['a']);
         // a place without a building of its own is never made
         expect(isMade({ tile: '+0_+0', b: undefined }, () => true)).toBe(false);
-    });
-    it('a mark comes and goes with its building.tsx, by itself: nothing to list', () => {
-        const all = places('places.gen.json'), sight = all.find((p) => sightOf(p) && p.b)!;
-        expect(placePois(all, () => false)).toEqual([]);
-        const only = (tile: string, b: string) => tile === sight.tile && b === sight.b;
-        expect(placePois(all, only).map((p) => p.name)).toContain(sight.name);
     });
     it('shops, offices, hairdressers and preschools stay the map\'s dots', () => {
         for (const p of places('places.gen.json')) {
@@ -63,14 +79,11 @@ describe('the sights', () => {
                 expect(sightOf(p), p.name).toBeNull();
         }
     });
-    it('the other towns\' too: Diö\'s ishall', () => {
-        expect(placePois(places('areas/dio/places.gen.json'), hand).map((p) => [p.name, p.what])).toContainEqual(['Diö ishall', 'Ishall']);
-    });
-    it('the line\'s stations in the built towns where trains stop: Diö, Killeberg, Osby (not Liatorp: they pass it)', () => {
+    it('the line\'s stations in the built towns where trains stop: Diö (not Liatorp: they pass it)', () => {
         const towns = town('region.json').towns as { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
         const built = (x: number, z: number) => towns.some((t) => x >= t.minX && x <= t.maxX && z >= t.minZ && z <= t.maxZ);
         const st = stationPois(town('line.gen.json').stops, built).map((p) => p.name);
-        expect(st.toSorted()).toEqual(['Diö station', 'Killeberg station', 'Osby station']);
+        expect(st.toSorted()).toEqual(['Diö station']);
         // the marks the map draws without fetching the line are these
         for (const p of stationPois(town('line.gen.json').stops, built)) {
             const q = STATIONS.find((s) => s.id === p.id)!;
@@ -115,6 +128,18 @@ describe('drawing them', () => {
     });
     it('marks off the screen are left out', () => {
         expect(layoutPois([poi('a', 900, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5 })).toEqual([]);
+    });
+});
+
+describe('the sledding hills', () => {
+    it('Paradisbacken has a mark, Pulka in snow and MTB otherwise; one lands at its foot, facing the top', () => {
+        const [p] = hillPois(SLED_HILLS, true), [q] = hillPois(SLED_HILLS, false);
+        expect([p.name, p.group, p.what, q.what]).toEqual(['Paradisbacken', 'spel', 'Pulka', 'MTB']);
+        expect(q.id).toBe(p.id);
+        expect(onHill(p.land.x, p.land.z)?.name).toBe('Paradisbacken');
+        const d = Math.hypot(p.x - p.land.x, p.z - p.land.z);
+        expect(d).toBeGreaterThan(100);
+        expect((-Math.sin(p.land.yaw) * (p.x - p.land.x) - Math.cos(p.land.yaw) * (p.z - p.land.z)) / d).toBeGreaterThan(0.99);
     });
 });
 

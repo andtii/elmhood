@@ -1,0 +1,16 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-45_+0",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[-11041.36,-61.54],"names":[{"n":"Dammsjövägen","a":-0.624},{"n":"Vekavägen","a":-2.322}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-110201_-1463","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-11013.35,-142.8,-2.055]]},
+    {"id":"garage:lm-110511_-1035","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-11044.36,-99.89,-2.045]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

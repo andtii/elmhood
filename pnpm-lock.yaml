@@ -17,9 +17,15 @@ importers:
       '@dimforge/rapier3d-compat':
         specifier: ^0.21.0
         version: 0.21.0
+      '@elmhood/gamekit':
+        specifier: workspace:*
+        version: link:../../packages/gamekit
       '@elmhood/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@elmhood/sports':
+        specifier: workspace:*
+        version: link:../../packages/sports
       '@elmhood/town-kit':
         specifier: workspace:*
         version: link:../../packages/town-kit
@@ -82,11 +88,19 @@ importers:
         specifier: ^4.171.1
         version: 4.171.1(@cloudflare/workers-types@5.20261207.1)(@types/node@26.6.11)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)))
 
+  packages/gamekit: {}
+
   packages/protocol:
     dependencies:
       '@simplewebauthn/server':
         specifier: ^14.2.0
         version: 14.2.0
+
+  packages/sports:
+    dependencies:
+      '@elmhood/gamekit':
+        specifier: workspace:*
+        version: link:../gamekit
 
   packages/town-kit:
     dependencies:

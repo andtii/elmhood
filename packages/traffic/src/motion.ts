@@ -53,7 +53,8 @@ export function pick(g: Graph, lane: number, seed: number, step: number): number
 }
 
 /** Where a car is on its route: path, step, metres along it, and the path before (-1 unknown). */
-export type Cursor = { lane: number; step: number; s: number; prev: number; ended: boolean };
+/** `over`: when it `ended`, how far past the end of its lane it would have gone (m). */
+export type Cursor = { lane: number; step: number; s: number; prev: number; ended: boolean; over?: number };
 
 export function newCursor(): Cursor { return { lane: 0, step: 0, s: 0, prev: -1, ended: false }; }
 
@@ -70,7 +71,7 @@ export function walk(g: Graph, seed: number, c: Cursor, d: number) {
     const len = g.paths[c.lane].len;
     if (s <= len) break;
     const nx = pick(g, c.lane, seed, c.step);
-    if (nx < 0) { s = len; c.ended = true; break; }
+    if (nx < 0) { c.over = s - len; s = len; c.ended = true; break; }
     s -= len;
     c.prev = c.lane;
     c.lane = nx;

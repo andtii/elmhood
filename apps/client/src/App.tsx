@@ -1,345 +1,41 @@
-import { Entrances } from './games/Entrances.tsx';
+// The page: the title screen (title/), and the game (Game.tsx) once the player walks in. The game
+// is a file of its own (start/load.ts): a phone draws the title screen without first fetching and
+// running the whole town.
 import { component } from 'sigx';
-import { Friends, FriendInvite } from './friends/Friends.tsx';
-import { startFriends } from './friends/store.ts';
-import { Canvas, useFrame } from '@sigx/three';
-import { Physics } from '@sigx/three-rapier';
-import { hud, me, teleport, travel } from './state.ts';
-import { busy } from './games/state.ts';
-import { save } from './storage.ts';
-import { Search } from './search/Search.tsx';
-import { fromUrl } from './search/index.ts';
-import { connect, takeOver } from './net/net.ts';
-import { AccountPanel } from './account/Account.tsx';
+import { hud } from './hudState.ts';
 import { Gate } from './title/Gate.tsx';
 import type { Joined } from './net/join.ts';
-import { EnvironmentTick } from './sky/Environment.tsx';
-import { Precipitation } from './sky/Precipitation.tsx';
-import { Sky } from './sky/Sky.tsx';
-import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
-import { LightGround } from './world/light/LightGround.tsx';
-import { NoGround, sayNoGround } from './world/light/NoGround.tsx';
-import { landsAt } from './world/light/lightPlan.ts';
-import { light } from './world/light/state.ts';
-import { tileId } from '@elmhood/protocol';
-import { hasTile } from './world/tileIndex.ts';
-import { Landmarks } from './world/Landmarks.tsx';
-import { ShadersAhead } from './world/ShadersAhead.tsx';
-import { TileStreamer } from './world/TileStreamer.tsx';
-import { Player } from './player/Player.tsx';
-import { Skateparks } from './skateboard/Park.tsx';
-import { BoardPicker, BoardPrompt, TrickBanner } from './skateboard/BoardHud.tsx';
-import { RemotePlayers } from './net/RemotePlayers.tsx';
-import { Trains } from './trains/Trains.tsx';
-import { Planes } from './planes/Planes.tsx';
-import { TrainBoard } from './trains/TrainBoard.tsx';
-import { Buses } from './buses/Buses.tsx';
-import { BusStops } from './buses/BusStops.tsx';
-import { BusBoard } from './buses/BusBoard.tsx';
-import { PlaceTag } from './places/PlaceTag.tsx';
-import { Shops } from './places/Shops.tsx';
-import { Routine } from './places/Routine.tsx';
-import { PlatformSign } from './trains/PlatformSign.tsx';
-import { Commuters } from './commuters/Commuters.tsx';
-import { Townsfolk } from './townsfolk/Townsfolk.tsx';
-import { TouchControls } from './touch/TouchControls.tsx';
-import { Portrait } from './mobile/Portrait.tsx';
 import { Trouble } from './mobile/Trouble.tsx';
-import { DPR, TOUCH } from './device.ts';
-import { VIEW } from './config.ts';
-import { Deer } from './wildlife/Deer.tsx';
-import { Boars } from './wildlife/Boars.tsx';
-import { Rabbits } from './wildlife/Rabbits.tsx';
-import { Birds } from './wildlife/Birds.tsx';
-import { Creator } from './kuller/Creator.tsx';
-import { Lekar } from './games/Lekar.tsx';
-import { LeaveAsk } from './games/Leave.tsx';
-import { Bikes } from './bikes/Bikes.tsx';
-import { BikePrompt } from './bikes/BikePrompt.tsx';
-import { BusPrompt } from './buses/BusPrompt.tsx';
-import { SeatPrompt } from './seats/SeatPrompt.tsx';
-import { HallSeats } from './seats/HallSeats.tsx';
-import { RidePrompt } from './trains/RidePrompt.tsx';
-import { BusBodies } from './buses/BusBodies.tsx';
-import { GlideHud } from './glide/GlideHud.tsx';
-import { GlideSite } from './glide/Site.tsx';
-import { Minigolf } from './minigolf/Minigolf.tsx';
-import { MinigolfHud } from './minigolf/MinigolfHud.tsx';
-import { Court } from './court/Court.tsx';
-import { CourtHud } from './court/CourtHud.tsx';
-import { Hall } from './badminton/Hall.tsx';
-import { BadHud } from './badminton/BadHud.tsx';
-import { Pool } from './pool/Pool.tsx';
-import { PoolHud } from './pool/PoolHud.tsx';
-import { Shuffle } from './shuffle/Shuffle.tsx';
-import { ShuffleHud } from './shuffle/ShuffleHud.tsx';
-import { Arcade } from './arcade/Arcade.tsx';
-import { ArcadeHud } from './arcade/ArcadeHud.tsx';
-import { Chat } from './chat/Chat.tsx';
-import { EmoteWheel } from './emotes/EmoteWheel.tsx';
-import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
-import { PhysicsLoop } from './physics/loop.ts';
-import { TrainColliders } from './physics/TrainColliders.tsx';
-import { RemoteBodies } from './physics/RemoteBodies.tsx';
-import { MoverBodies } from './physics/MoverBodies.tsx';
-import { Props } from './physics/props/Props.tsx';
-import { ParkedCars } from './parking/ParkedCars.tsx';
-import { ParkedColliders } from './parking/ParkedColliders.tsx';
-import { Cars } from './traffic/Cars.tsx';
-import { CarColliders } from './traffic/CarColliders.tsx';
-import { Voice } from './voice/Voice.tsx';
-import { Ambience } from './ambience/Ambience.tsx';
-import { FolkSounds } from './folksound/FolkSounds.tsx';
-import { VoicePanel } from './voice/VoicePanel.tsx';
-import { TownMap } from './map/Map.tsx';
-import { AfterGame, Hub } from './games/Hub.tsx';
-import { GameLobby } from './games/GameLobby.tsx';
-import './discgolf/lobby.tsx';
-import './games/hideLobby.tsx';
-import './minigolf/lobby.tsx';
-import './court/lobby.tsx';
-import './court/hockeyLobby.tsx';
-import './badminton/lobby.tsx';
-import './pool/lobby.tsx';
-import './shuffle/lobby.tsx';
-import { ProbeDraw } from './probe.ts';
-import { PROBE } from './physics/debug.ts';
-import { Halls } from './hall/Halls.tsx';
-import { Elljus } from './elljus/Elljus.tsx';
-import { Rinks } from './skating/Rinks.tsx';
-import { Lifts } from './lift/Lifts.tsx';
-import { DiscGolf } from './discgolf/DiscGolf.tsx';
-import { HallHud } from './hall/HallHud.tsx';
-import { Screens } from './hall/Screens.tsx';
-import { ScreenHud } from './hall/ScreenHud.tsx';
-import { History } from './hall/History.tsx';
-import { HistoryView } from './hall/HistoryView.tsx';
-import { Billboard } from './events/Billboard.tsx';
-import { EventsView } from './events/EventsView.tsx';
-import { Corner } from './hud/Corner.tsx';
-import { Dock } from './hud/Dock.tsx';
-import { Menu } from './hud/Menu.tsx';
-import { Help } from './hud/Help.tsx';
-import { Radio, RadioPanel, NowPlaying } from './radio/Radio.tsx';
-import { Music, MusicPanel, MusicNow } from './music/Music.tsx';
-import { CalmWatch, Hints, PhotoExit } from './hud/Calm.tsx';
+import { TOUCH } from './device.ts';
 import { view } from './hud/view.ts';
-import { Meter, MeterProbe } from './meter/Meter.tsx';
-import './hud/hud.css';
+import { game, gameModule, walkInWith } from './start/load.ts';
+import './title/gate.css';
 
-const Stats = component(() => {
-    let frames = 0, acc = 0;
-    useFrame((_, dt) => {
-        frames++; acc += dt;
-        if (acc >= 0.5) {
-            hud.fps = Math.round(frames / acc); frames = 0; acc = 0;
-            hud.pos = `${me.position.x.toFixed(0)}, ${(-me.position.z).toFixed(0)}`;
-        }
-    });
-    return () => null;
-});
-
-function walkIn(name: string, j: Joined) {
-    save('elmhood:name', name);
-    hud.name = name;
-    hud.joined = true;
-    connect(name, j);
-    // a link (?pos= / ?at=) wins; otherwise the saved position or the town centre (state.ts)
-    // a link between the towns has no ground to land on yet: said, not made (check pages, ?probe=1, may: their pictures)
-    fromUrl().then(async (h) => {
-        if (!h) return;
-        // in a town (or one whose list is on its way): at once, as ever
-        if (hasTile(tileId(Math.floor(h.x / 250), Math.floor(-h.z / 250))) !== false) { teleport(h.x, h.z, h.yaw); return; }
-        // between the towns: where light ground can be is known once the far blocks' index is here (a moment
-        // after the start); then on clear ground (not on the rails or in a lake), as a jump from the map
-        const from = { x: me.position.x, z: me.position.z };
-        for (let i = 0; i < 20 && !light.far; i++) await new Promise((r) => setTimeout(r, 250));
-        // not late: never after the player has jumped, walked off or gone into a game meanwhile
-        if (travel.target || busy() || Math.hypot(me.position.x - from.x, me.position.z - from.z) > 1) return;
-        if (!landsAt(h.x, h.z)) { sayNoGround(); return; }
-        teleport(h.x, h.z, h.yaw, 'spot');
-    });
+/** Walk in: the game's file first (at once when it is here already), then the game itself. */
+function join(name: string, j: Joined) {
+    walkInWith((m) => m.walkIn(name, j));
 }
 
-/** The same player joined in another window or tab: that one plays now. */
-const Replaced = component(() => () => (
+/** The game's file didn't come: a new version replaced it, or the network went. */
+const Failed = component(() => () => (
     <div class="join over">
-        <div class="card">
-            <h1>Du spelar i ett annat fönster</h1>
-            <p class="muted">Älmhult är öppet i en annan flik eller ett annat fönster med samma spelare.</p>
-            <button onClick={() => takeOver()}>Spela här</button>
+        <div class="card" role="alertdialog" aria-label="Spelet gick inte att ladda">
+            <h1>Älmhult</h1>
+            <p class="muted">Spelet gick inte att ladda. Kontrollera nätet och försök igen.</p>
+            <button onClick={() => location.reload()}>Försök igen</button>
         </div>
     </div>
 ));
 
-/** Refused on a reconnect: put out by a moderator, or not signed in any more. */
-const Out = component(() => {
-    document.exitPointerLock?.();
-    return () => (
-        <div class="join over">
-            <div class="card" role="alertdialog" aria-label="Du är inte med i spelet längre">
-                <h1>Älmhult</h1>
-                <p class="muted">{hud.out}</p>
-                <button onClick={() => location.reload()}>Till startsidan</button>
-            </div>
+export const App = component(() => () => {
+    const Game = game.ready && hud.joined ? gameModule()!.Game : null;
+    return (
+        <div class={view.photo ? 'app photo' : 'app'}>
+            {Game ? <Game />
+                : game.failed ? <Failed />
+                : game.waiting ? <div class="gate" role="status"><p>Kliver på…</p></div>
+                : <Gate onJoin={join} />}
+            {TOUCH && <Trouble />}
         </div>
-    );
-});
-
-/** Something a moderator did to this player (a new name). */
-const Notice = component(() => () => (
-    <div class="join over">
-        <div class="card">
-            <h1>Från Elmhood</h1>
-            <p class="muted">{hud.notice}</p>
-            <button onClick={() => { hud.notice = ''; }}>Okej</button>
-        </div>
-    </div>
-));
-
-// The HUD, by zones (the design: one slot per thing, nothing placed by hand): A top left you
-// (hud/Corner.tsx), B top centre one banner (games, halls), C top right the toolbar
-// (hud/Dock.tsx), D under it the one open panel (boards, games, chat, radio, music, menu, help: hud/panels.ts),
-// E bottom centre one prompt, F bottom left the voice chip. `calm` fades A, C and F while walking,
-// `photo` hides everything (hud/view.ts). tools/scripts/hud-overlap.ts checks no two overlap.
-const Hud = component(() => () => (
-    <div class={`hud${TOUCH ? ' touch-ui' : ''}${view.calm ? ' calm' : ''}${view.photo ? ' photo' : ''}${view.perf ? (view.perfSmall ? ' perf perf-small' : ' perf') : ''}`}>
-        <CalmWatch />
-        <Corner />
-        <Meter />
-        <Dock />
-        {hud.locked && hud.view === 'first' && <div class="crosshair" />}
-        <Search />
-        <TrainBoard />
-        <BusBoard />
-        <LeaveAsk />
-        <Lekar />
-        <AfterGame />
-        <Chat />
-        <BikePrompt />
-        <BoardPrompt />
-        <BoardPicker />
-        <TrickBanner />
-        <BusPrompt />
-        <SeatPrompt />
-        <RidePrompt />
-        <GlideHud />
-        <NoGround />
-        <MinigolfHud />
-        <CourtHud />
-        <BadHud />
-        <PoolHud />
-        <ShuffleHud />
-        <ArcadeHud />
-        <Radio />
-        <RadioPanel />
-        <NowPlaying />
-        <Music />
-        <MusicPanel />
-        <MusicNow />
-        <Menu />
-        <Help />
-        <AccountPanel />
-        <EmoteWheel />
-        <VoicePanel />
-        <HallHud />
-        <ScreenHud />
-        <EventsView />
-        <HistoryView />
-        <TownMap />
-        <Hub />
-        <GameLobby />
-        <Friends />
-        <FriendInvite />
-        <Hints />
-        <PhotoExit />
-        <div class="credit">© OpenStreetMap-bidragsgivare · Copernicus DEM</div>
-    </div>
-));
-
-export const App = component((ctx) => {
-    ctx.onUnmounted(listenForCreatorKey());
-    startFriends();
-    return () => (
-    <div class={view.photo ? 'app photo' : 'app'}>
-        {/* the first time: make a figure before the game starts (kuller/Creator.tsx) */}
-        {hud.joined && creator.first ? <Creator /> : hud.joined ? (
-            <>
-                <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
-                    <EnvironmentTick />
-                    <ShadersAhead />
-                    {TOUCH && <Portrait />}
-                    <Sky />
-                    {/* paused: physics/loop.ts steps the world in a fixed order (docs/design/physics.md) */}
-                    <Physics gravity={[0, -9.81, 0]} paused>
-                        <PhysicsLoop />
-                        <TileStreamer />
-                        <TrainColliders />
-                        <RemoteBodies />
-                        <MoverBodies />
-                        <CarColliders />
-                        <Lifts />
-                        <BusBodies />
-                        <ParkedColliders />
-                        <Props />
-                        <Billboard />
-                        <Elljus />
-                        <Rinks />
-                        <Skateparks />
-                        <GlideSite />
-                        <Minigolf />
-                        <Court />
-                        <Hall />
-                        <Pool />
-                        <Shuffle />
-                        <Arcade />
-                        <Player />
-                        <LightGround />
-                    </Physics>
-                    <Landmarks />
-                    <HallSeats />
-                    <MidLayer />
-                    <FarLayer />
-                    <Precipitation />
-                    <RemotePlayers />
-                    <Bikes />
-                    <Commuters />
-                    <Townsfolk />
-                    <Trains />
-                    <Planes />
-                    <Halls />
-                    <Screens />
-                    <History />
-                    <DiscGolf />
-                    <Entrances />
-                    <Buses />
-                    <BusStops />
-                    <ParkedCars />
-                    <Cars />
-                    <PlatformSign />
-                    <Shops />
-                    <Routine />
-                    <PlaceTag />
-                    <Deer />
-                    <Boars />
-                    <Rabbits />
-                    <Birds />
-                    <Voice />
-                    <Ambience />
-                    <FolkSounds />
-                    <Stats />
-                    <MeterProbe />
-                    {PROBE && <ProbeDraw />}
-                </Canvas>
-                {TOUCH && <TouchControls />}
-                <Hud />
-                {creator.open && <Creator />}
-                {hud.replaced && <Replaced />}
-                {hud.notice && !hud.out && <Notice />}
-                {hud.out && <Out />}
-            </>
-        ) : <Gate onJoin={walkIn} />}
-        {TOUCH && <Trouble />}
-    </div>
     );
 });

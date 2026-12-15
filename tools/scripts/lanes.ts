@@ -2,7 +2,7 @@
 import { NAME_RE, tileBranch, vehicleOf } from './scope.ts';
 
 export type Lane = {
-  kind: 'tile' | 'core' | 'vehicle';
+  kind: 'tile' | 'core' | 'vehicle' | 'site';
   name: string;
   /** Branch name, e.g. tile/+0_+0 (or tile/-1_-2-darts: the same tile, the same claim). */
   branch: string;
@@ -15,12 +15,12 @@ export type Lane = {
 };
 
 /**
- * Parse a lane argument: a tile id (`+0_+0`), `core:<area>`, `vehicle:<name>`, or a branch
- * name (`tile/+0_+0`, `core/client`, `vehicle/tram`). Returns an error string when invalid.
+ * Parse a lane argument: a tile id (`+0_+0`), `core:<area>`, `vehicle:<name>`, `site:<name>`, or a branch
+ * name (`tile/+0_+0`, `core/client`, `vehicle/tram`, `site/stenbrohult`). Returns an error string when invalid.
  * `vehicles`: the folders under assets/vehicles, for `vehicle:<name>-<word>` (scope.ts `vehicleOf`).
  */
 export function parseLane(arg: string, vehicles: readonly string[] = []): Lane | string {
-  const m = /^(tile|core|vehicle)[:/](.+)$/.exec(arg);
+  const m = /^(tile|core|vehicle|site)[:/](.+)$/.exec(arg);
   const kind = m ? (m[1] as Lane['kind']) : 'tile';
   const name = m ? m[2] : arg;
   if (kind === 'tile') {
@@ -32,6 +32,8 @@ export function parseLane(arg: string, vehicles: readonly string[] = []): Lane |
   if (!NAME_RE.test(name)) return `bad ${kind} name "${name}" (lowercase letters, digits, - . _)`;
   if (kind === 'core')
     return { kind, name, branch: `core/${name}`, claim: `claims/core-${name}.md`, dir: `core-${name}`, scope: 'apps/, server/, packages/, tools/ (this area only)' };
+  // a site between the towns (apps/client/src/world/light/sites.ts)
+  if (kind === 'site') return { kind, name, branch: `site/${name}`, claim: `claims/site-${name}.md`, dir: `site-${name}`, scope: `town/sites/${name}/` };
   // a word after the vehicle's name names the branch and the worktree; the scope stays the vehicle's
   const v = vehicleOf(name, vehicles);
   return { kind, name: v, branch: `vehicle/${name}`, claim: null, dir: `vehicle-${name}`, scope: `assets/vehicles/${v}/` };

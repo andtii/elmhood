@@ -12,7 +12,7 @@ export type TrainKind = 'oresund' | 'sj' | 'pagatag' | 'krosatag' | 'regional' |
 
 /** One train calling at (or passing) Älmhult. Times are epoch milliseconds. */
 export type TrainCall = {
-  id: string;            // unique per run: ident + scheduled date
+  id: string;            // unique per run: ident + scheduled date + operational number
   ident: string;         // advertised train number, e.g. "1049"
   kind: TrainKind;
   product: string;       // shown to people: "Öresundståg", "SJ Snabbtåg", "Godståg" ...
@@ -28,6 +28,9 @@ export type TrainCall = {
   dep?: number;          // advertised departure
   depEst?: number;
   depAct?: number;
+  came?: number;         // when it comes in in the game: settled by the server shortly before, and then never changed (trainCame.ts)
+  go?: number;           // when it leaves in the game: settled by the server in good time, and then never changed (trainGo.ts)
+  turns?: number;        // when the set that came in as this train is the one it goes back as: settled like `go` (trainTurn.ts)
   pass?: boolean;        // passes without stopping (then arr/dep hold the passing time)
   speed?: number;        // m/s a passing train runs at, by its GPS
   canceled?: boolean;
@@ -55,12 +58,22 @@ export function lineArrAt(c: TrainCall): number {
 /** The moment the line after Älmhult is planned from: its departure (0: it ends at Älmhult). */
 export function lineDepAt(c: TrainCall): number {
   if (c.pass ?? false) return lineArrAt(c);
-  return firstOf([c.depAct, c.depEst, c.dep]);
+  return leaves(c);
+}
+
+/** When a train leaves Älmhult in the game: as the server settled it, else by its times (0: it ends there). */
+export function leaves(c: TrainCall): number {
+  return firstOf([c.go, c.depAct, c.depEst, c.dep]);
+}
+
+/** Does it run? A cancelled train doesn't, unless it was already leaving (`go`, trainGo.ts). */
+export function runs(c: TrainCall): boolean {
+  return !(c.canceled ?? false) || (c.go ?? 0) > 0;
 }
 
 /** The line's own times are settled this long before the train is at Älmhult: before it can be
- *  in a town of the line (Liatorp, 17 km out, is some 8 minutes away for a train that stops in Diö). */
-export const LINE_SETTLE = 12 * 60000;
+ *  seen on the line (the kommun's border, 28 km out, is some 13 minutes away for a train that stops in Diö). */
+export const LINE_SETTLE = 14 * 60000;
 
 /** A departure with no actual time yet settles this long after its estimate (a train needs longer to Diö). */
 export const LINE_DEP_WAIT = 3 * 60000;
@@ -90,8 +103,9 @@ export function settleLine(calls: TrainCall[], kept: Map<string, LineKept>, now:
       k.speed = c.speed ?? 0;
       if (pass) k.dep = a;
     }
-    // a departure settles once it has happened: its actual time, or a while after the estimate
-    if (k.dep == 0 && d > 0 && (c.depAct != null || now >= d + LINE_DEP_WAIT)) k.dep = d;
+    // a departure settles once it has happened: `go`, else its actual time, or a while after the estimate
+    const gone = c.go != null ? now >= d : c.depAct != null || now >= d + LINE_DEP_WAIT;
+    if (k.dep == 0 && d > 0 && gone) k.dep = d;
     const la = k.arr > 0 ? k.arr : a, ld = k.dep > 0 ? k.dep : d, sp = k.arr > 0 ? k.speed : c.speed ?? 0;
     if (la > 0) c.lineArr = la;
     if (ld > 0) c.lineDep = ld;
@@ -104,8 +118,9 @@ export function settleLine(calls: TrainCall[], kept: Map<string, LineKept>, now:
   for (const id of old) kept.delete(id);
 }
 
-/** When a train really gets here: by its GPS, unless it was then reported at another time. 0: it starts here. */
+/** When a train gets here: as the server settled it, else by its GPS, unless it was then reported at another time. 0: it starts here. */
 export function arrives(c: TrainCall): number {
+  if (c.came != null) return c.came;
   const gps = c.arrGps ?? 0;
   const act = c.arrAct ?? 0;
   if (gps > 0 && (act === 0 || Math.abs(gps - act) < 120000)) {
@@ -130,11 +145,10 @@ export const RIDE_ANIM = 'train';
 
 /** The other stations on the line through the region where trains call, and how far each is from
  *  Älmhult's along the line (m, north positive; the line's graph, town/line.gen.json). Liatorp has
- *  none: no train stops there. */
+ *  none: no train stops there. Southwards there is none: the next one, Killeberg, lies outside Älmhults kommun, where
+ *  the game's world ends (town/kommun.gen.json). */
 export const LINE_STATIONS: { name: string; s: number }[] = [
   { name: 'Diö', s: 10300 },
-  { name: 'Killeberg', s: -8800 },
-  { name: 'Osby', s: -21200 },
 ];
 
 /** The trains calling at one of the other stations: `trains` as Älmhult's are, at that station. */

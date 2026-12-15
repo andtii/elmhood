@@ -10,6 +10,8 @@ import { view } from './view.ts';
 import { me } from '../state.ts';
 import { townAt, townData, whereAt } from './where.ts';
 import { nearest } from '../elljus/track.ts';
+import { rail } from '../world/rail/railData.ts';
+import { lineGraph } from '../trains/lineGraph.ts';
 
 /** Where the player is, looked at twice a second; a new place shows the corner a few seconds even in calm mode. */
 export const where = { text: '', fresh: false };
@@ -25,7 +27,7 @@ export const Corner = component((ctx) => {
         if (!town) return;
         const track = nearest(x, z);
         // on the lit track: its name (it lies in the woods, where no street is)
-        const t = track && track.d < 40 ? `På ${track.track.name}` : whereAt(x, z, town.streets, town.places);
+        const t = track && track.d < 40 ? `På ${track.track.name}` : whereAt(x, z, town.streets, town.places, undefined, [...rail.stops, ...(lineGraph.data?.stops ?? [])]);
         const now = performance.now();
         if (t !== where.text) { where.text = t; freshUntil = now + 4000; ui.tick++; }
         const fresh = now < freshUntil;
@@ -44,7 +46,7 @@ const corner = (_tick: number) => {
             <button class={isOpen('menu') ? 'chip you on' : 'chip you'} title="Du: meny" aria-label={`${hud.name}: öppna menyn`} onClick={() => togglePanel('menu')}>
                 <span class="you-avatar" style={avatar} />
                 <span class="lbl you-name">{hud.name}</span>
-                <span class="you-count"><span class={hud.connected ? 'dot on' : 'dot'} />{hud.connected ? `${hud.players}` : 'frånkopplad'}{hud.connected && <span class="lbl"> i stan</span>}</span>
+                <span class="you-count"><span class={hud.connected ? 'dot on' : 'dot'} />{hud.connected ? `${hud.players}` : 'frånkopplad'}{hud.connected && <span class="lbl"> inne nu</span>}</span>
             </button>
             {/* not while a panel or the performance overlay is open: it would meet them */}
             {where.text && !panels.open && !view.perf && <div class="hud-where" aria-live="polite">📍 {where.text}</div>}

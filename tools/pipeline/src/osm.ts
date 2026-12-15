@@ -1,4 +1,4 @@
-// Turns raw Overpass JSON into world-space features: ways with coordinates, assembled
+// Turns raw OpenStreetMap data (osm-extract.ts) into world-space features: ways with coordinates, assembled
 // multipolygons, and point nodes. Everything is sorted by id so output is deterministic.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

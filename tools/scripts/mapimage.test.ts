@@ -106,7 +106,7 @@ test('the town on the table: its houses without the sheds, in decimetres from it
 test('a town of the region has a map of its own over its box, and Älmhult\'s files are as they were', async () => {
     const { renderAll, renderTown } = await import('./mapimage.ts');
     const root = resolve(import.meta.dirname, '..', '..');
-    const all = renderAll(root), alm = renderTown(root);
+    const all = await renderAll(root), alm = renderTown(root);
     for (const [k, v] of alm) assert.ok(all.get(k)?.equals(v), k);
     const own = [...all.keys()].filter((k) => !k.startsWith('areas/') && !k.startsWith('region/'));
     assert.deepEqual(own.sort(), [...alm.keys()].sort());
@@ -116,4 +116,10 @@ test('a town of the region has a map of its own over its box, and Älmhult\'s fi
     // and the region's (regionmap.ts)
     const r = JSON.parse(all.get('region/manifest.json')!.toString());
     assert.ok(all.has(`region/${r.picture.file}`));
+    // the whole region's middle level, and the country's chunks but where a town's map lies (countrymap.ts)
+    const mids = Object.values(r.country.mid.files) as string[], country = Object.values(r.country.files) as string[];
+    assert.equal(mids.length, Math.ceil((r.maxX - r.minX) / r.country.mid.size) * Math.ceil((r.maxZ - r.minZ) / r.country.mid.size));
+    for (const f of mids) assert.ok(all.has(`region/middle/${f}`), f);
+    for (const f of country) assert.ok(all.has(`region/country/${f}`), f);
+    assert.ok(!r.country.files[`${Math.floor((100 - r.minX) / 2000)}_${Math.floor((-100 - r.minZ) / 2000)}`], 'under Älmhult\'s map: no country chunk');
 });

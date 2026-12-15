@@ -10,13 +10,14 @@
 // (../../arcade.ts). This file draws the building and exports its collider, hollow inside.
 import { component } from 'sigx';
 import {
-    AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, type Material,
+    AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Texture, type Material,
 } from 'three';
 import { createBuildingMaterial, MeshBuilder, type FacadeVertex, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { stepThrough } from '../../../../../apps/client/src/world/slots.ts';
 import type { Interior } from './interior.ts';
+import { paintRows, SHEET_RH, SHEET_W, type SheetLine } from './sheetPaint.ts';
 import { CENTRE, DOOR_H, DOOR_W, H_IN, H_OUT, OPEN, ring, stallFrame, STALLS, WALL_T, type XZ } from './ring.ts';
 import { BAR, layout, STAGE, ZONES } from './layout.ts';
 import { beam, box, rod } from './kit.ts';
@@ -109,31 +110,56 @@ function reveal(m: MeshBuilder, p: XZ, q: XZ, n: XZ, a0: number, a1: number, y0:
     if (sill) m.quad(at(a0, y0, 0), at(a1, y0, 0), at(a1, y0, -depth), at(a0, y0, -depth), col, [0, 1, 0]);
 }
 
-/** Neon text, all of the building's in one canvas: each line a row. */
-function signSheet(lines: { text: string; colour: string }[]) {
-    const W = 1024, RH = 128;
-    const cv = document.createElement('canvas');
-    cv.width = W; cv.height = RH * lines.length;
-    const g = cv.getContext('2d')!;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    lines.forEach((l, i) => {
-        const y = i * RH + RH / 2;
-        g.font = `600 92px "Trebuchet MS", "Arial Rounded MT Bold", Verdana, sans-serif`;
-        const w = Math.min(W - 60, g.measureText(l.text).width);
-        // the tube: a soft glow of the colour, a white-hot core
-        g.shadowColor = l.colour; g.shadowBlur = 26;
-        g.strokeStyle = l.colour; g.lineWidth = 10; g.lineJoin = 'round';
-        g.strokeText(l.text, W / 2, y, w);
-        g.shadowBlur = 8;
-        g.strokeText(l.text, W / 2, y, w);
-        g.shadowBlur = 0;
-        g.strokeStyle = '#fff6fb'; g.lineWidth = 3;
-        g.strokeText(l.text, W / 2, y, w);
-    });
-    const tex = new CanvasTexture(cv);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
-    return { tex, rows: lines.length };
+/** Neon text, all of the building's in one sheet: each line a row (sheetPaint.ts). Painted by a worker
+ *  on an OffscreenCanvas where there is one; on the page, two rows a step, where there is none, or when
+ *  the worker fails or hasn't answered in 5 s. (A canvas on the page keeps what is drawn until the
+ *  texture's upload reads it, and then rasterizes it all at once: with the blurred strokes, a long
+ *  stall.) Nothing waits for it: `done` gets the texture when it is there. Returns what stops it and
+ *  frees the texture (and the bitmap). */
+function paintSheet(lines: SheetLine[], done: (tex: Texture) => void): () => void {
+    let worker: Worker | null = null, timer = 0, over = false, tex: Texture | null = null, bitmap: ImageBitmap | null = null;
+    const stopWorker = () => { clearTimeout(timer); worker?.terminate(); worker = null; };
+    const finish = (t: Texture) => {
+        if (over) { t.dispose(); return; }
+        t.colorSpace = SRGBColorSpace;
+        t.anisotropy = 4;
+        tex = t;
+        done(t);
+    };
+    const onPage = () => {
+        stopWorker();
+        if (over || tex) return;
+        const cv = document.createElement('canvas');
+        cv.width = SHEET_W; cv.height = SHEET_RH * lines.length;
+        const g = cv.getContext('2d');
+        if (!g) return;
+        const rows = (function* () { for (let i = 0; i < lines.length; i += 2) { if (i > 0) yield; paintRows(g, lines, i, i + 2); } })();
+        void stepThrough(rows, () => over, (f) => timed('handgjort', f, 'w50059521 signs')).then(
+            (ok) => { if (ok) finish(new CanvasTexture(cv)); },
+            (e: unknown) => console.warn('w50059521: signs not painted', e),
+        );
+    };
+    if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') onPage();
+    else {
+        try {
+            worker = new Worker(new URL('./sheet.worker.ts', import.meta.url), { type: 'module', name: 'lokstallarna-signs' });
+            worker.onmessage = (e: MessageEvent<{ bitmap?: ImageBitmap; error?: string }>) => {
+                stopWorker();
+                const b = e.data.bitmap;
+                if (!b) { console.warn('w50059521: signs painted on the page', e.data.error); onPage(); return; }
+                if (over) { b.close(); return; }
+                bitmap = b;
+                const t = new Texture(b);
+                t.flipY = false;   // the worker flipped it: WebGL doesn't flip an ImageBitmap
+                t.needsUpdate = true;
+                finish(t);
+            };
+            worker.onerror = (e) => { console.warn('w50059521: signs painted on the page', e.message); onPage(); };
+            worker.postMessage({ lines });
+            timer = window.setTimeout(() => { if (!tex) { console.warn('w50059521: no signs from the worker in 5 s'); onPage(); } }, 5000);
+        } catch { onPage(); }
+    }
+    return () => { over = true; stopWorker(); tex?.dispose(); bitmap?.close(); };
 }
 
 export default component<BuildingDetailProps>((ctx) => {
@@ -185,6 +211,15 @@ export default component<BuildingDetailProps>((ctx) => {
     const haloMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.28, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
     const glassMat = new MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.3, side: DoubleSide, depthWrite: false });
     const root = new Group(), made: { dispose(): void }[] = [mat, neonMat, haloMat, glassMat];
+    // the neon signs' sheet: started now, nothing waits for it; the sign mesh shows when it comes
+    let signTex: Texture | null = null, signMesh: Mesh | null = null;
+    const showSigns = () => {
+        if (!signTex || !signMesh) return;
+        const m = signMesh.material as MeshBasicMaterial;
+        m.map = signTex; m.needsUpdate = true;
+        signMesh.visible = true;
+    };
+    ctx.onUnmounted(paintSheet(lines, (t) => { signTex = t; showSigns(); }));
     void inParts(ctx, root, (function* () {
         for (let k = 0; k < STALLS; k++) {
             const I0 = r.inner[k]!, I1 = r.inner[k + 1]!, O0 = r.outer[k]!, O1 = r.outer[k + 1]!;
@@ -426,16 +461,15 @@ export default component<BuildingDetailProps>((ctx) => {
 
         yield;
         // the signs' geometry: a plain textured quad list (uv per corner)
-        const sheet = signSheet(lines);
-        const signGeo = signGeometry(signQuads, sheet.rows);
+        const signGeo = signGeometry(signQuads, lines.length);
 
         const geo = m.geometry();
-        made.push(geo, sheet.tex);
+        made.push(geo);
         const body = new Mesh(geo, mat);
         body.castShadow = body.receiveShadow = true;
         body.name = 'lokstallarna';
         const neonGeo = neon.geometry(), haloGeo = halo.geometry(), glassGeo = glass.geometry();
-        const signMat = new MeshBasicMaterial({ map: sheet.tex, transparent: true, toneMapped: false, depthWrite: false, blending: AdditiveBlending });
+        const signMat = new MeshBasicMaterial({ map: signTex, transparent: true, toneMapped: false, depthWrite: false, blending: AdditiveBlending });
         root.add(body);
         const extra: [BufferGeometry, Material, string][] = [[neonGeo, neonMat, 'neon'], [haloGeo, haloMat, 'neon-glow'], [glassGeo, glassMat, 'skylights'], [signGeo, signMat, 'neon-signs']];
         for (const [gg, mm, name] of extra) {
@@ -443,8 +477,10 @@ export default component<BuildingDetailProps>((ctx) => {
             const mesh = new Mesh(gg, mm);
             mesh.name = name;
             if (name === 'neon-glow' || name === 'neon-signs' || name === 'skylights') mesh.renderOrder = 2;
+            if (name === 'neon-signs') { mesh.visible = !!signTex; signMesh = mesh; }
             root.add(mesh);
         }
+        showSigns();
     })(), 'w50059521').catch((e: unknown) => console.warn('w50059521: not built', e));
     // the furniture: made when the player comes before its front (or in), drawn only where one can
     // look in, let go far off; its door as the arcade's (arcade.ts: the middle stall's, facing in)
@@ -452,7 +488,10 @@ export default component<BuildingDetailProps>((ctx) => {
     /** How much farther out than the arcade (m) the furniture starts: it takes a few frames now. */
     const EARLY = 15;
     const door = { x: dx, z: dz, yaw: front.yawOf(front.out[0], front.out[1]) };
-    let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, every = 0;
+    let inside: { meshes: Mesh[]; dispose(): void } | null = null, loading = false, gone = false, failed = false, every = 0;
+    /** after a failed fetch of the furniture's code, the waits (s) before the next tries */
+    const FETCH_WAITS = [2, 8, 30];
+    let fetches = 0, retryAt = 0;
     useTimedFrame('lokstallarna', (_, dt) => {
         if (inside) for (const mesh of inside.meshes) mesh.visible = roomShown(HALL);
         if ((every -= dt) > 0) return;
@@ -460,19 +499,33 @@ export default component<BuildingDetailProps>((ctx) => {
         const at = sightOf(door, y0, me.position.x, me.position.y, me.position.z, hallUi.hall === HALL);
         // (a part a step: world/slots.ts. Started a little farther out than the arcade itself, so that
         // whoever walks straight in finds the hall furnished)
-        if (!inside && !loading && arcadeShows(at, false, LOAD + EARLY)) {
+        // (a build that threw isn't tried again: the hall stays bare. Fetching its code is, after 2, 8
+        // and 30 s: a phone that lost its signal for a moment)
+        if (!inside && !loading && !failed && performance.now() >= retryAt && arcadeShows(at, false, LOAD + EARLY)) {
             loading = true;
             void import('./interior.ts').then(async (mod) => {
                 let built: Interior | null = null;
-                const ok = await stepThrough((function* () { built = yield* mod.interiorParts(r, { body: mat, neon: neonMat, halo: haloMat }); })(), () => gone, (f) => timed('handgjort', f, 'w50059521 furniture'));
+                try {
+                    const ok = await stepThrough((function* () { built = yield* mod.interiorParts(r, { body: mat, neon: neonMat, halo: haloMat }); })(), () => gone, (f) => timed('handgjort', f, 'w50059521 furniture'));
+                    const b = built as Interior | null;
+                    if (!ok || gone || inside) { b?.dispose(); return; }
+                    if (!b) return;
+                    inside = b;
+                    for (const mesh of b.meshes) mesh.visible = roomShown(HALL);
+                    root.add(...b.meshes);
+                } catch (e) {
+                    failed = true;
+                    console.warn('w50059521: furniture not built', e);
+                } finally {
+                    loading = false;
+                }
+            }, (e: unknown) => {
                 loading = false;
-                const b = built as Interior | null;
-                if (!ok || gone || inside) { b?.dispose(); return; }
-                if (!b) return;
-                inside = b;
-                for (const mesh of b.meshes) mesh.visible = roomShown(HALL);
-                root.add(...b.meshes);
-            }).catch((e: unknown) => { loading = false; console.warn('w50059521: furniture not built', e); });
+                const wait = FETCH_WAITS[fetches++];
+                if (wait === undefined) failed = true;
+                else retryAt = performance.now() + wait * 1000;
+                console.warn('w50059521: furniture not fetched', e);
+            });
         } else if (inside && !at.inside && at.distance > DROP) {
             root.remove(...inside.meshes);
             inside.dispose();

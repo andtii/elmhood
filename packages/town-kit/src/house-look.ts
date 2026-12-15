@@ -21,7 +21,8 @@ export type HouseType = 'low' | 'attic' | 'two';
 /** Houses in a row (terraces) share one look: the row's. */
 export const lookId = (b: Pick<GenBuilding, 'id' | 'row'>) => b.row ?? b.id;
 
-export function houseType(b: Pick<GenBuilding, 'id' | 'row' | 'area' | 'levels'>): HouseType {
+export function houseType(b: Pick<GenBuilding, 'id' | 'row' | 'area' | 'levels' | 'houseType'>): HouseType {
+  if (b.houseType) return b.houseType;
   if (b.levels >= 2) return 'two';
   const r = chance(lookId(b), 'type');
   if (b.row) return r < 0.5 ? 'two' : 'low';
@@ -53,15 +54,16 @@ const WHITE = new Color(0.8, 0.78, 0.72), DARK = new Color(0.06, 0.08, 0.09);
 export function houseLook(b: GenBuilding): HouseLook {
   const id = lookId(b), type = houseType(b), r = chance(id, 'walls');
   const tagged = parseColour(b.colour);
-  const brick = !tagged && (type === 'low' ? r < 0.45 : type === 'attic' ? r < 0.12 : r < 0.1);
-  const render = !tagged && !brick && type === 'two' && r < 0.35;
+  const brick = b.walls ? b.walls === 'brick' : !tagged && (type === 'low' ? r < 0.45 : type === 'attic' ? r < 0.12 : r < 0.1);
+  const render = b.walls ? b.walls === 'render' : !tagged && !brick && type === 'two' && r < 0.35;
   const wall = new Color(tagged ?? weighted(brick ? BRICK : render ? RENDER : WOOD, chance(id, 'wall')));
   const roof = new Color(parseColour(b.roofColour) ?? weighted(ROOF_TILES, chance(id, 'roof')));
   const style = brick || render ? FacadeStyle.BrickHouse : FacadeStyle.House;
   const seed = buildingSeed(b.id), luma = wall.r * 0.3 + wall.g * 0.59 + wall.b * 0.11;
   // the same test as the shader's
   const dark = style === FacadeStyle.House && luma > 0.45 && (seed * 7.9) % 1 > 0.6;
-  return { type, style, wall, roof, trim: dark ? DARK : WHITE };
+  const trim = parseColour(b.trimColour);
+  return { type, style, wall, roof, trim: trim ? new Color(trim) : dark ? DARK : WHITE };
 }
 
 /** Whether a building is drawn as a home with a garden: details, porch, chimney. */
@@ -131,7 +133,7 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
     }
   }
   // the long narrow blocks of flats of the 1940s and 50s have low gabled roofs (the pipeline guesses flat)
-  for (const b of out) if (!skip(b.id) && b.kind === 'apartments' && b.roof.shape === 'flat' && b.heightSource !== 'osm' && b.heightSource !== 'laser'
+  for (const b of out) if (!skip(b.id) && !b.roofSeen && b.kind === 'apartments' && b.roof.shape === 'flat' && b.heightSource !== 'osm' && b.heightSource !== 'laser'
     && b.levels <= 4 && b.rect >= 0.93 && !b.holes?.length && b.obb.wid >= 7 && b.obb.wid <= 15 && b.obb.len > b.obb.wid * 1.3 && chance(b.id, 'gable') < 0.6)
     b.roof = { ...b.roof, shape: 'gabled', height: r2(b.obb.wid * (0.17 + 0.07 * chance(b.id, 'pitch'))) };
   for (const b of homes) {
@@ -146,7 +148,7 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
     const wid = Math.min(b.obb.wid, 12);
     const height = r2(type === 'two' ? Math.min(3, wid * 0.27) : type === 'attic' ? Math.min(4.6, wid * 0.44) : Math.min(3, wid * 0.24));
     // the pipeline's guess for an outline with corners is a hip; its wings get gables
-    b.roof = { ...b.roof, height, shape: b.roof.shape === 'hipped' && b.rect < 0.82 ? 'gabled' : b.roof.shape };
+    b.roof = { ...b.roof, height, shape: b.roof.shape === 'hipped' && b.rect < 0.82 && !b.roofSeen ? 'gabled' : b.roof.shape };
   }
   return out;
 }

@@ -100,11 +100,12 @@ export function partOf(body: string | null): number | undefined {
 /** A field of a claim file: `- wish: 217`, `- what: Minigolf`. */
 export const claimField = (text: string, key: string) => new RegExp(`^- ${key}:[ \\t]*(.+)$`, 'm').exec(text)?.[1]?.trim();
 
-/** A claim's lane as its branch: claims/+0_+0.md -> tile/+0_+0, claims/core-hall.md -> core/hall;
+/** A claim's lane as its branch: claims/+0_+0.md -> tile/+0_+0, claims/core-hall.md -> core/hall,
+ *  claims/site-stenbrohult.md -> site/stenbrohult;
  *  a tile's claim whose `- branch:` has a word after the id (tile/-1_-2-darts) -> that branch. */
 export function claimBranch(file: string, text = ''): string {
     const name = file.replace(/^claims\//, '').replace(/\.md$/, '');
-    const lane = name.startsWith('core-') ? `core/${name.slice(5)}` : `tile/${name}`;
+    const lane = name.startsWith('core-') ? `core/${name.slice(5)}` : name.startsWith('site-') ? `site/${name.slice(5)}` : `tile/${name}`;
     const b = claimField(text, 'branch');
     return b && lane.startsWith('tile/') && b.startsWith(`${lane}-`) ? b : lane;
 }

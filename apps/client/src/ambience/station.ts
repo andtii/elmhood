@@ -23,7 +23,7 @@ export function slug(name: string): string {
 }
 
 /** When a train comes: by its GPS, the latest estimate, or the timetable. */
-export const comesAt = (c: TrainCall) => c.arrGps ?? c.arrEst ?? c.arr ?? c.depEst ?? c.dep ?? 0;
+export const comesAt = (c: TrainCall) => c.came ?? c.arrGps ?? c.arrEst ?? c.arr ?? c.depEst ?? c.dep ?? 0;
 
 /** When a train leaves, as far as is known: not before it has come. */
 const leavesAt = (c: TrainCall) => Math.max(c.depEst ?? c.dep ?? 0, c.arrEst ?? 0);

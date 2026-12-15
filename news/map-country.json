@@ -1,0 +1,11 @@
+{
+  "title": "Skarp karta mellan byarna",
+  "text": "Kartan är skarp över hela trakten, utzoomad också: vägar, stigar, järnvägen och sjöarna hela vägen till Diö och Liatorp, med namn på byar, sjöar och vägar.",
+  "date": "2026-12-14",
+  "at": {
+    "x": 1100,
+    "z": -3400,
+    "yaw": 0
+  },
+  "kind": "place"
+}

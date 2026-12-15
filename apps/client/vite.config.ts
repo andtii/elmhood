@@ -11,6 +11,7 @@ import { GROUPS_PATH, handleGroups, memoryGroupStore, passGroups } from '../../p
 import { handleScores, memoryScoreStore, SCORES_PATH } from '../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
+import { parseBlocklist } from '../../packages/protocol/src/names.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
@@ -26,6 +27,7 @@ import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
+import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
 import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
@@ -67,17 +69,47 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
     server: { port: ports.client, proxy, fs: { allow: [root] } },
     preview: { port: ports.client, proxy },
-    // three pages: the game, the builders' photo page (foto/, src/foto/) and the admin page (admin/, src/admin/)
-    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
+    // an address that is no page or file is 404, as on elmhood.com (deploy/cloudflare/wrangler.jsonc)
+    appType: 'mpa',
+    // four pages: the game, /om (om.html, src/om/), the builders' photo page (foto/, src/foto/) and the admin page (admin/, src/admin/)
+    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), om: fileURLToPath(new URL('./om.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
     // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
+
+/**
+ * The game's file (src/Game.tsx) and all it imports, listed in the built index.html (`<meta
+ * name="elmhood-game">`; tools/scripts/prefetch.ts) for src/start/load.ts, which fetches them ahead
+ * at the lowest priority once the title screen is drawn: not run until the player walks in. Build only.
+ */
+function prefetchGame(): Plugin {
+    let base = '/';
+    return {
+        name: 'elmhood:prefetch-game',
+        apply: 'build',
+        configResolved(c) { base = c.base; },
+        transformIndexHtml: {
+            order: 'post',
+            handler(_html, ctx) {
+                // the game's page only (not /om, the photo or the admin page)
+                const page = fileURLToPath(new URL('./index.html', import.meta.url)).replace(/\\/g, '/');
+                if (!ctx.bundle || !ctx.chunk || ctx.filename.replace(/\\/g, '/') !== page) return;
+                const chunks: ChunkInfo[] = Object.values(ctx.bundle).flatMap((o) => o.type === 'chunk'
+                    ? [{ fileName: o.fileName, facadeModuleId: o.facadeModuleId, imports: o.imports, css: [...(o.viteMetadata?.importedCss ?? [])] }] : []);
+                // a list for start/load.ts, which fetches them once the title screen is drawn (not before: they would
+                // share the line with what the title screen needs)
+                const files = prefetchList(chunks, ctx.chunk.fileName, 'src/Game.tsx').map((f) => base + f);
+                return [{ tag: 'meta', attrs: { name: 'elmhood-game', content: files.join(' ') }, injectTo: 'head' as const }];
+            },
+        },
+    };
+}
 
 /**
  * town/ lives outside this app, so Vite doesn't watch it for new files. Watch it, and when a
@@ -215,7 +247,7 @@ function devAccounts(): Plugin {
                 const dots = memoryDotStore(() => store.rows.players, loadDots());
                 const r = path === SCORES_PATH ? await handleScores(request, store, scores) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
-                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google }, req.socket.remoteAddress ?? 'dev')
+                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')) }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
                 writeFileSync(file, JSON.stringify(store.rows));
                 if (path === FRIENDS_PATH) writeFileSync(friendsFile, JSON.stringify(friends.rows));
@@ -238,23 +270,25 @@ function devAccounts(): Plugin {
  * again after a tile.gen.json changes). Nothing is committed.
  */
 function mapImage(): Plugin {
-    let files: Map<string, Buffer> | null = null;
+    let files: Promise<Map<string, Buffer>> | null = null;
     return {
         name: 'elmhood:map-image',
         configureServer(server) {
             server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) files = null; });
-            server.middlewares.use('/map/', (req, res, next) => {
+            server.middlewares.use('/map/', async (req, res, next) => {
                 const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
-                files ??= renderAll(root);
-                const buf = files.get(name);
+                const made = (files ??= renderAll(root));
+                made.catch(() => { if (files === made) files = null; });
+                let buf: Buffer | undefined;
+                try { buf = (await made).get(name); } catch (e) { return next(e); }
                 if (!buf) return next();
                 res.setHeader('content-type', name.endsWith('.json') ? 'application/json' : 'image/png');
                 res.setHeader('cache-control', 'no-cache');
                 res.end(buf);
             });
         },
-        generateBundle() {
-            for (const [name, source] of renderAll(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+        async generateBundle() {
+            for (const [name, source] of await renderAll(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
         },
     };
 }
@@ -295,15 +329,19 @@ function midBlocks(): Plugin {
 
 /**
  * The far layer's blocks (src/world/mid/): the region round the town in 5 km blocks, made by the
- * pipeline from OpenStreetMap and committed in town/far/ (tools/pipeline/src/build-far.ts). Copied
- * into the build under far/ with an index of them; served from town/far by `pnpm dev`.
+ * pipeline from OpenStreetMap and committed in town/far/ (tools/pipeline/src/build-far.ts), and their
+ * roads and houses for the light ground (r<bx>_<by>.json, build-far-roads.ts; h<bx>_<by>.json,
+ * build-far-houses.ts). Copied into the build under far/ with an index of the blocks, whose hash covers
+ * the roads and houses too; served from town/far by `pnpm dev`.
  */
 function farBlocks(): Plugin {
     const dir = root + 'town/far';
     const names = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^f-?\d+_-?\d+\.bin$/.test(f)).sort() : []);
+    // the roads (r) and the houses (h) of each block for the light ground
+    const roadNames = () => (existsSync(dir) ? readdirSync(dir).filter((f) => /^[rh]-?\d+_-?\d+\.json$/.test(f)).sort() : []);
     const index = () => {
         const h = createHash('sha256'), files = names();
-        for (const f of files) h.update(f).update(readFileSync(`${dir}/${f}`));
+        for (const f of [...files, ...roadNames()]) h.update(f).update(readFileSync(`${dir}/${f}`));
         return JSON.stringify({ blocks: files.map((f) => f.replace(/\.bin$/, '')), hash: h.digest('hex').slice(0, 12) });
     };
     return {
@@ -312,14 +350,15 @@ function farBlocks(): Plugin {
             server.middlewares.use('/far/', (req, res, next) => {
                 const name = (req.url ?? '').replace(/^\//, '').replace(/\?.*$/, '');
                 if (name === 'index.json') { res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-cache'); res.end(index()); return; }
-                if (!names().includes(name)) return next();
-                res.setHeader('content-type', 'application/octet-stream');
+                const road = roadNames().includes(name);
+                if (!road && !names().includes(name)) return next();
+                res.setHeader('content-type', road ? 'application/json' : 'application/octet-stream');
                 res.setHeader('cache-control', 'no-cache');
                 res.end(readFileSync(`${dir}/${name}`));
             });
         },
         generateBundle() {
-            for (const f of names()) this.emitFile({ type: 'asset', fileName: `far/${f}`, source: readFileSync(`${dir}/${f}`) });
+            for (const f of [...names(), ...roadNames()]) this.emitFile({ type: 'asset', fileName: `far/${f}`, source: readFileSync(`${dir}/${f}`) });
             this.emitFile({ type: 'asset', fileName: 'far/index.json', source: index() });
         },
     };

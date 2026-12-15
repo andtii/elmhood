@@ -3,7 +3,7 @@
 //   node src/fetch.ts places && node src/build-places.ts      (pnpm fetch places, pnpm build-places)
 //   node src/fetch.ts --area Diö places && node src/build-places.ts --area Diö   a town of the region:
 //   its own raw data, tiles and roads, into town/areas/<key>/places.gen.json (area.ts)
-// Reads data/raw/places.json (Overpass) and the committed tiles and roads, so it needs neither
+// Reads data/raw/places.json (OpenStreetMap) and the committed tiles and roads, so it needs neither
 // the terrain nor a rebuild of the tiles; a place in a hand-detailed building gets one of the doors
 // that building has (hand-doors.ts). Deterministic.
 import { readFileSync, writeFileSync } from 'node:fs';

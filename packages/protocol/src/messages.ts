@@ -14,11 +14,12 @@ import type { GameKind } from './games.ts';
 import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
 import type { MiniMsg, MiniCardMsg } from './minigolf.ts';
 import type { CourtMsg, CourtOutMsg } from './court.ts';
+import type { MatchMsg, MatchOutMsg } from './match.ts';
 import type { PoolMsg, PoolCardMsg } from './pool.ts';
 import type { ShufMsg, ShufCardMsg } from './shuffle.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 5;
 export const TICK_HZ = 15;
 
 export type EntityKind = 'player' | 'vehicle' | 'npc';
@@ -64,14 +65,18 @@ export type GameInfo = {
   hole: number;       // disc golf or bangolf being played: the hole (0-based); otherwise -1
   seats: number;      // how many more can join it now (0: nobody; a golf round being played: from the next hole)
   away: number[];     // players who dropped out (a reload, a lost connection): their seat is held SEAT_HOLD_MS (games.ts)
+  sides?: number[];   // a team game (games.ts `isMatch`): each player's side (0, 1), in the order of `players`
+  mode?: number;      // pingis: which game (games.ts PINGIS_SINGEL, PINGIS_DUBBEL, PINGIS_RUND)
 };
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';
 /** create, found: kurragömma; open: open or join the game at `board`, play: start one there at once
  *  (the games hub's "Spela nu"), host: a new lobby of your own there ("Ny grupp"), ready: say you are
  *  ready in its lobby (again: not ready); join (by game id), start, leave: either (a disc golf round
- *  being played is joined from its next hole). */
-export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play' | 'host';
+ *  being played is joined from its next hole, a team match at once on a free seat); side: in a team
+ *  game's lobby, play for side `target` (0, 1); mode: in pingis's lobby, the host picks the game
+ *  `target` (games.ts PINGIS_*). */
+export type GameAction = 'create' | 'join' | 'start' | 'found' | 'leave' | 'open' | 'ready' | 'play' | 'host' | 'side' | 'mode';
 
 /** A notice from one player to another anywhere in town (friends.ts): list: something between them
  *  changed (a request, a yes, a removal), so ask the Worker again; invite: come to game `game`
@@ -91,7 +96,8 @@ export type ClientMessage =
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
   | MiniMsg                                         // bangolf: a putt, where it stopped (minigolf.ts)
-  | CourtMsg                                        // a court game (innebandy): a pad to the host, a frame from it, the end (court.ts)
+  | CourtMsg                                        // badminton: a pad to the host, a frame from it, the end (court.ts)
+  | MatchMsg                                        // a match the server runs: what we hold (match.ts)
   | PoolMsg                                         // pool: a shot, the computer's strength (pool.ts)
   | ShufMsg                                         // shuffleboard: a throw, the computer's strength (shuffle.ts)
   | ArcadeMsg                                       // the arcade's machines for more than one: seats and the relay (arcade.ts)
@@ -112,6 +118,7 @@ export type RosterPlayer = { id: number; pid: string; name: string; look: string
 export type RosterMsg = { type: 'roster'; players: RosterPlayer[]; hidden: boolean };
 
 export type ServerMessage =
+  | { type: 'online'; players: number }             // how many are online, you too, wherever they are: after your hello and when it changes
   | { type: 'welcome'; id: number; tickHz: number; roads?: number; areas?: AreaRoads[]; pid: string; name: string }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic; areas: the region's towns' graphs (cars.ts); name: ours, maybe with a number
   | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[] }   // everything within your interest area, the games, and who is new to you
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
@@ -123,7 +130,8 @@ export type ServerMessage =
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
   | MiniCardMsg                                     // bangolf: your round's card, when it changes (minigolf.ts)
-  | CourtOutMsg                                     // a court game: a pad or a frame from the other player (court.ts)
+  | CourtOutMsg                                     // badminton: a pad or a frame from the other player (court.ts)
+  | MatchOutMsg                                     // a match the server runs: who sits where, a frame, the end (match.ts)
   | PoolCardMsg                                     // pool: your table's card, or the one you watch (pool.ts)
   | ShufCardMsg                                     // shuffleboard: your table's card, or the one you watch (shuffle.ts)
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)

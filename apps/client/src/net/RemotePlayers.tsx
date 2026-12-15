@@ -99,7 +99,7 @@ export const RemotePlayers = component((ctx) => {
             } else if (e.bike) {
                 e.a.update(dt, 0, pose.anim === 'run' || pose.anim === 'walk' ? 'idle' : pose.anim, 0);
                 e.bike.update(dt, pose.x, pose.y, pose.z, pose.yaw, speed * Math.cos(dir));
-            } else e.a.update(dt, speed, pose.anim, dir);
+            } else e.a.update(dt, speed, pose.anim, pose.anim === 'sled' ? 0 : dir);   // (a pulka points the way it slides)
             // under a parachute or on wings from Vattentornet (glide/gear.ts)
             const gear = pose.anim === 'chute' || pose.anim === 'wings' ? pose.anim : '';
             if (gear && !e.gear) e.gear = new GearRig();

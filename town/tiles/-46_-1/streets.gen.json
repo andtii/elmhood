@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-46_-1",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[-11266.79,239.48],"names":[{"n":"Lillåvägen","a":-2.269},{"n":"Masugnsvägen","a":2.825}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-113132_2357","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-11307.32,241.33,-2.335]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

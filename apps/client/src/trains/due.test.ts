@@ -14,6 +14,17 @@ test('a late train stays until it has left, with or without a new time', () => {
     expect(due({ ...c, depAct: T - 40_000 }, 'dep', T, true)).toBeNull();
 });
 
+test('a train that cannot be here in time is late on the boards before its time, without a new one', () => {
+    const c = call('1', { arr: T + 3 * MIN, dep: T + 3 * MIN });
+    for (const which of ['dep', 'arr'] as const) {
+        expect(due(c, which, T, true)).toMatchObject({ late: false });
+        expect(due({ ...c, arrGps: T + 5 * MIN }, which, T, true)).toMatchObject({ late: false });
+        expect(due({ ...c, arrGps: T + 8 * MIN }, which, T, true)).toEqual({ t: T + 3 * MIN, est: T + 3 * MIN, late: true });
+        // given a new time, it has that
+        expect(due({ ...c, arrGps: T + 8 * MIN, arrEst: T + 8 * MIN, depEst: T + 8 * MIN }, which, T, true)).toMatchObject({ est: T + 8 * MIN, late: false });
+    }
+});
+
 test('it is not expected to leave before it has come', () => {
     expect(due(call('1', { arr: T - 5 * MIN, arrEst: T + 10 * MIN, dep: T - 4 * MIN }), 'dep', T, true)).toMatchObject({ est: T + 10 * MIN, late: false });
 });

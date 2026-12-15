@@ -46,6 +46,8 @@ export type Graph = {
   nodeCross: boolean[];
   /** nodes where a driveway or car park (a drivable service road) joins: cars come out and turn in there */
   nodeGarage: boolean[];
+  /** nodes where a road goes on into another town's graph (control: link, links.ts): a car reaching one is handed over */
+  nodeLink: boolean[];
   /** the road edge id (roads.gen.json) of each lane's `edge` */
   edgeIds: string[];
   /** lanes (not connectors) by tile key of their midpoint */
@@ -185,11 +187,12 @@ function newPath(conn: boolean, node: number, start: number, edge: number, rank:
 export function buildGraph(roads: RoadsJson): Graph {
   const nodeIndex: Map<string, number> = new Map<string, number>();
   const nodeX: number[] = [], nodeZ: number[] = [], nodeDeg: number[] = [], nodeWidth: number[] = [];
-  const nodeCross: boolean[] = [];
+  const nodeCross: boolean[] = [], nodeLink: boolean[] = [];
   for (const n of roads.nodes) {
     nodeIndex.set(n.id, nodeX.length);
     nodeX.push(n.x); nodeZ.push(n.z); nodeDeg.push(0); nodeWidth.push(0);
     nodeCross.push(n.control == "crossing");
+    nodeLink.push(n.control == "link");
   }
   // driveways and car parks: drivable service roads (not driven themselves)
   const service: number[] = [];
@@ -341,7 +344,7 @@ export function buildGraph(roads: RoadsJson): Graph {
   }
   const edgeIds: string[] = [];
   for (const E of edges) edgeIds.push(E.e.id);
-  return { paths, nodeX, nodeZ, nodeDeg, nodeCross, nodeGarage, edgeIds, tileLanes, tileLength, tileLoad, hash: h };
+  return { paths, nodeX, nodeZ, nodeDeg, nodeCross, nodeGarage, nodeLink, edgeIds, tileLanes, tileLength, tileLoad, hash: h };
 }
 
 function prevLaneOf(paths: Path[], conn: number, lanesIn: number[]): number {

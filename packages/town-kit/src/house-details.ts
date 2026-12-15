@@ -48,7 +48,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const midU = main ? (main.u0 + main.u1) / 2 : 0, len = main ? main.u1 - main.u0 : 0;
   if (main && fr) {
     // chimney
-    if (chance(id, 'chimney') < 0.88) {
+    if (b.chimney ?? chance(id, 'chimney') < 0.88) {
       const u = midU + (chance(id, 'cu') - 0.5) * len * 0.5, v = (chance(id, 'cv') - 0.5) * main.W * 0.35;
       const col = look.style === FacadeStyle.BrickHouse || chance(id, 'cc') < 0.5 ? BRICK : chance(id, 'cc') < 0.75 ? PLASTER : METAL;
       const hw = chance(id, 'cw') < 0.3 ? 0.48 : 0.32, t = b.height + main.h + 0.75;
@@ -66,9 +66,13 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       box(m, fr, u - 0.045, u + 0.045, lo, hi, b.height - 0.36, b.height - 0.27, look.trim);
     }
     // a dormer or two in a storey-and-a-half house's roof
-    if (look.type === 'attic' && !b.row && main.h > 2.5 && len > 8 && chance(id, 'dormer') < 0.45) {
+    const dormers = b.dormers ?? (look.type === 'attic' && !b.row && chance(id, 'dormer') < 0.45 ? (len > 12 && chance(id, 'dtwo') < 0.5 ? 2 : 1) : 0);
+    if (dormers > 0 && main.h > 2.5 && len > 8) {
       const roof = { u0: main.u0, u1: main.u1, W: main.W, eave: b.height, ridge: b.height + main.h, colour: look.roof, under: look.trim };
-      const side = chance(id, 'dside') < 0.5 ? -1 : 1, two = len > 12 && chance(id, 'dtwo') < 0.5;
+      // seen ones (looks.ts) sit on the side the front door faces
+      const door0 = b.dormers !== undefined ? frontDoor(b, f) : null;
+      const [ox, , oz] = fr.P(0, 0, 0), [vx, , vz] = fr.P(0, 1, 0);
+      const side = door0 ? ((vx - ox) * door0.nx + (vz - oz) * door0.nz >= 0 ? 1 : -1) : chance(id, 'dside') < 0.5 ? -1 : 1, two = dormers === 2 && len > 10;
       const ridge = b.height + Math.min(main.h * 0.86, 2.75), hw = 0.95;
       for (const du of two ? [-len / 5, len / 5] : [0]) {
         const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset: 0.35, eave: ridge - 0.75, ridge, over: 0.25, front: 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });
@@ -90,7 +94,8 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const SILL = 0.3; // the shader's door stands this high over the floor
   const room = door.room - 0.15;
   const ground = (o: number) => { const [px, pz] = at(0, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
-  const kind = chance(id, 'porch');
+  // a porch as seen (looks.ts) picks the kind the chance would: gabled < 0.35 < flat on posts < 0.55 < hung < 0.72 < steps
+  const kind = b.porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9 }[b.porch] : chance(id, 'porch');
   const hw = Math.min(room, kind < 0.35 ? 1.35 : 0.95);
   if (hw < 0.6 || !clear(hw, 0.9)) return;
   const deep = clear(hw, 2.2) ? 1.35 : 0.8;

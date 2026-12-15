@@ -1,7 +1,7 @@
 {
   "generated": "tools/pipeline - do not edit",
   "id": "+31_+49",
-  "osm": "2026-12-13T23:46:49Z",
+  "osm": "2026-12-14T21:21:21Z",
   "paint": [],
   "signs": [
     {"p":[7965.54,-12418.45],"a":1.225,"s":["speed50"]},
@@ -20,7 +20,11 @@
     {"p":[7913.65,-12438.88],"names":[{"n":"Boklidsvägen","a":1.211},{"n":"Bergkvistavägen","a":-0.345}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm77930_-124228","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7785.46,-12425.47,1.233]]},
+    {"id":"garage:lm79260_-124530","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7920.24,-12455.01,1.231]]},
+    {"id":"garage:lm79948_-124344","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7988.62,-12436.51,1.199]]}
+  ],
   "aprons": [],
   "dips": []
 }

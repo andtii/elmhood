@@ -54,7 +54,7 @@ export function sampleTrains(now: number): TrainCall[] {
       out.push(s);
     }
     if (lh >= 6 && lh <= 21 && lh % 2 == 1) {
-      // Krösatåg Hässleholm - Växjö: stops at every station of the line (Diö, Killeberg, Osby too)
+      // Krösatåg Hässleholm - Växjö: stops at every station of the line (Diö too)
       const kn = call(`${8900 + lh * 2}`, day, 'krosatag', 'Krösatåg', 'SJ Krösa', 'Hässleholm C', 'Växjö', 'N', '2');
       kn.arr = t + 5 * MIN; kn.dep = t + 6 * MIN;
       out.push(kn);
@@ -72,11 +72,10 @@ export function sampleTrains(now: number): TrainCall[] {
   return out;
 }
 
-/** Which made-up trains stop at the other stations of the line: the local ones everywhere, the
- *  Öresundståg at Osby, the rest pass. */
-function stopsAt(kind: TrainKind, station: string): boolean {
-  if (kind == 'krosatag' || kind == 'pagatag' || kind == 'regional') return true;
-  return kind == 'oresund' && station == 'Osby';
+/** Which made-up trains stop at the other stations of the line: the local ones, the
+ *  rest pass. */
+function stopsAt(kind: TrainKind): boolean {
+  return kind == 'krosatag' || kind == 'pagatag' || kind == 'regional';
 }
 
 /** The sample's trains at the other stations of the line (LINE_STATIONS), from their times at
@@ -89,7 +88,7 @@ export function sampleOthers(trains: TrainCall[]): StationBoard[] {
   for (const st of LINE_STATIONS) {
     const list: TrainCall[] = [];
     for (const c of trains) {
-      if (c.pass || c.canceled || !stopsAt(c.kind, st.name)) continue;
+      if (c.pass || c.canceled || !stopsAt(c.kind)) continue;
       const north = c.dir == 'N';
       // before Älmhult it comes from the south going north (from the north going south)
       const before = north ? st.s < 0 : st.s > 0;

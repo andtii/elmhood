@@ -4,7 +4,7 @@
 // the same jump as a ?pos= link or the address search, `look`, which holds the camera, and `draw`,
 // which pauses drawing.
 //
-//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, travelling
+//   __elmhood.state()        joined, connected, our id, players online, tiles loaded, light cells shown, travelling
 //                            (a ?pos= jump not landed yet), carry, fps
 //   __elmhood.player()       the player's capsule centre [x, y, z] and yaw, or null before it spawns
 //   __elmhood.peers()        other players as this client has heard them: [id, x, y, z]
@@ -16,18 +16,22 @@
 //   __elmhood.trains(t?)     every train on the tracks at server time t: [ident, product, x, z, m/s, standing]
 //   __elmhood.riders()       the others who are in a train (trains/inside/): [id, their place in it, where they are drawn or null]
 //   __elmhood.props()        loose props: id, kind, x, y, z, owner (0: nobody), remote
-//   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies
+//   __elmhood.physics()      physics tick cost (ms, smoothed), ticks so far, bodies; the land's colliders waiting
+//                            for the end of a ride and those made later (physics/later.ts), riding, the vehicle's speed
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
 //                            state().travelling until then; the server takes one jump a second)
 //   __elmhood.look(pin)      hold the camera at { x, y?, z, yaw, pitch, fov } (player/pin.ts), without our
 //                            figure, until look(null): for a picture from where a photo was taken
 //   __elmhood.map()          the town map: open, hidden (kurragömma), the roster [id, name, x, z], and
-//                            the players drawn in the last frame [id, x, y] (CSS px in the page)
+//                            the players drawn in the last frame [id, x, y] (CSS px in the page), and the buses [run, town, line, x, y]
 //   __elmhood.ground(x, z)   the ground height there (null: not loaded)
 //   __elmhood.water(x, z)    the water's level there, a lake's (null: none), and whether the town tile there has its lakes
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
 //                            overlap check
 //   __elmhood.meter(on, small)  shows the performance overlay (meter/), or not
+//   __elmhood.hitches()      the overlay's hitches so far: { count, last: [what made each, how long] } (meter/meter.ts)
+//   __elmhood.programs()     the shader programs three.js has made: [name, cache key, used by]
+//   __elmhood.rideNote(text)    a train ride's note in zone B for 4 s, for the HUD check
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
 //                            the screen has drawn, the source ('live', 'sample', 'loading', 'down', 'offline') and how
 //                            many events are upcoming
@@ -51,6 +55,7 @@
 //                            (null: the town's again); tag: the one shown over the place you look at
 //   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
 //                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
+//   __elmhood.busSkipTo(s)   under ?buses=H, move the buses' clock on to s seconds into its day (never back): how far (s)
 //   __elmhood.busSound()     the buses' sounds (buses/sound.ts): the cab's sound runs, what was played lately
 //   __elmhood.shuffle()      shuffleboard: the tables, the card, the prompt, the aim
 //   __elmhood.pool()         pool: the tables, the card of mine or the one I stand by, the prompt, the aim
@@ -63,18 +68,23 @@
 //   __elmhood.skating()      the rinks (skating/): ice or not, whether the player skates, the anim, the rinks
 //   __elmhood.skate()        boards (skateboard/): the parks and which are made, what the prompt offers, riding or
 //                            carrying which board, the anim, the rack places [id, kind, x, z]
+//   __elmhood.sled()         sledding (sledding/): snow on the hills, the pulka (speed, way), the anim
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
 //                            its lines [from, text], and what hangs over player `id`'s head: said(id)
 //   __elmhood.golf()         disc golf (discgolf/): the round's card, the disc in hand, ready to throw, the meter,
 //                            and my disc in the air ({ x, y, z, phase } or null)
 //   __elmhood.games()        the games the server lists, mine (-1: none), and the "back in the game" line after a reload
-//   __elmhood.play(a, board) a game action (play, open, host, join, leave ...), as the games' buttons send it
+//   __elmhood.court()        the team match we play (court/session.ts): its game, our seat, who sits where and is
+//                            here, the newest step heard, the phase, whether the end screen shows
+//   __elmhood.play(a, board, game, target) a game action (play, open, host, join, leave, side ...), as the
+//                            games' buttons send it
 //   __elmhood.lifts()        the lifts found (lift/): id, the car's floor y, what it does (idle, opening, open,
 //                            closing, moving, remote), how open its doors are, the stop, solid near us
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
+import { solidLater } from './physics/later.ts';
 import { poolProbe } from './pool/Pool.tsx';
 import { shuffleProbe } from './shuffle/Shuffle.tsx';
 import { component } from 'sigx';
@@ -83,16 +93,18 @@ import { hud, me, travel, teleport } from './state.ts';
 import { clientId, remotes, myLookCode, sendGame } from './net/net.ts';
 import { avatarGroups } from './net/RemotePlayers.tsx';
 import { backText, myGame, play } from './games/state.ts';
+import { courtProbe } from './court/session.ts';
 import type { GameAction } from '@elmhood/protocol';
 import { tileId } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
 import { currentPlans } from './trains/carPose.ts';
-import { doorsNear, ridePress, rideProbe } from './trains/riding.ts';
+import { doorsNear, ridePress, rideProbe, rideSay } from './trains/riding.ts';
 import { poseAt, type Pose } from './trains/plan.ts';
 import { at as atLine } from './world/rail/railData.ts';
 import { traffic } from './traffic/store.ts';
 import { debug, stats } from './physics/loop.ts';
 import { PROBE } from './physics/debug.ts';
+import { drawing, probeHooks } from './probeFront.ts';
 import { mapState, roster } from './map/store.ts';
 import { mapProbe } from './map/Map.tsx';
 import { redrawn } from './world/redraw.ts';
@@ -105,7 +117,9 @@ import { bikeProbe } from './bikes/Bikes.tsx';
 import { PARKS, PLACES, built, isBoardId, making } from './skateboard/parks.ts';
 import { away as bikeAway, riders as bikeRiders } from './bikes/store.ts';
 import { boardUi } from './skateboard/ui.ts';
+import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
+import { busSkipTo } from './buses/store.ts';
 import { busSounds } from './buses/sound.ts';
 import { bikeUi } from './bikes/ui.ts';
 import { chat, speechOf } from './chat/store.ts';
@@ -125,6 +139,7 @@ import { shopProbe } from './places/Shops.tsx';
 import { routineProbe } from './places/Routine.tsx';
 import { voiceHud } from './voice/mic.ts';
 import { makePerf } from './perf.ts';
+import { now as meterNow } from './meter/meter.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
 import { glideUi } from './glide/ui.ts';
@@ -132,6 +147,7 @@ import { seatsOnOffer, seatUi } from './seats/state.ts';
 import { sitting } from './seats/sitting.ts';
 import { elljus } from './elljus/state.ts';
 import { RINKS, skating } from './skating/state.ts';
+import { sledding } from './sledding/state.ts';
 import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
@@ -142,10 +158,10 @@ import type { CarPose } from '@elmhood/traffic';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
-/** Whether frames are drawn (`draw`), and how to apply it to the mounted canvas. */
-const drawing = { on: true, apply: null as null | (() => void) };
 /** Counts what frames draw (perf.ts), for the mounted canvas. */
 let perf: ReturnType<typeof makePerf> | null = null;
+/** The mounted canvas's renderer, for `programs`. */
+let renderer: WebGLRenderer | null = null;
 
 /** In the canvas when the probe is on: lets `draw(false)` skip the renderer's draw call (the
  *  frame loop calls gl.render once a frame after every useFrame). */
@@ -158,17 +174,18 @@ export const ProbeDraw = component((ctx) => {
     drawing.apply = () => { gl.render = drawing.on ? render : others; };
     drawing.apply();
     perf = makePerf(gl as unknown as WebGLRenderer, three.scene as unknown as Scene, () => three.camera as unknown as Camera);
-    ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; perf = null; });
+    renderer = gl as unknown as WebGLRenderer;
+    ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; perf = null; renderer = null; });
     return () => null;
 });
 
 export function installProbe() {
     if (!PROBE) return;
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
-    (window as unknown as { __elmhood: unknown }).__elmhood = {
+    Object.assign(probeHooks()!, {
         state: () => ({
             joined: hud.joined, connected: hud.connected, id: clientId(), players: hud.players,
-            tilesLoaded: hud.tilesLoaded, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
+            tilesLoaded: hud.tilesLoaded, lightShown: light.shown.size, travelling: !!travel.target, carry: hud.carry, fps: hud.fps,
         }),
         player: () => {
             const p = debug.player?.() as { p: { x: number; y: number; z: number } } | null | undefined;
@@ -206,7 +223,7 @@ export function installProbe() {
         }),
         trainDoors: () => doorsNear(me.position.x, me.position.z),
         props: () => debug.props?.() ?? [],
-        physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies }),
+        physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies, waiting: solidLater.pending(), madeLater: solidLater.made, riding: solidLater.rider.on, speed: solidLater.rider.speed }),
         go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },
         look: (at: Pin | null) => { pin.at = at; },
         map: () => {
@@ -217,6 +234,10 @@ export function installProbe() {
                 drawn: r ? mapProbe.dots.map((d) => [d.id, r3(r.left + d.sx), r3(r.top + d.sy)]) : [],
                 /** the marks drawn (games, sights): id, where on the page, whether its name shows */
                 marks: r ? mapProbe.marks.map((m) => [m.id, r3(r.left + m.sx), r3(r.top + m.sy), m.label] as const) : [],
+                /** the buses drawn: their run, town, line and where on the page */
+                buses: r ? mapProbe.buses.map((b) => [b.key, b.town, b.line, r3(r.left + b.sx), r3(r.top + b.sy)] as const) : [],
+                /** what drawing the buses costs a frame (ms, smoothed) */
+                busMs: r3(mapProbe.busMs),
             };
         },
         /** Where world (x, z) is on the open map, in CSS px from the page's corner (null while it is closed). */
@@ -230,18 +251,24 @@ export function installProbe() {
         water: (x: number, z: number) => ({ level: waterAt(x, z), townLakes: !!lakesOfTile(tileId(Math.floor(x / 250), Math.floor(-z / 250))) }),
         hud: () => hudBoxes(),
         meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },
+        hitches: () => ({ count: meterNow.hitches, last: meterNow.last.map((h) => ({ ...h })) }),
+        programs: () => (renderer?.info.programs ?? []).map((p) => [p.name, p.cacheKey, p.usedTimes] as const),
+        /** A ride's note (zone B) for 4 s, as one shows while riding a train: for the HUD check. */
+        rideNote: (text: string) => rideSay(text),
         history: () => ({ kiosk: kioskSpot.at, near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         places: (t?: { day: number; min: number } | null) => {
             if (t !== undefined) pretend.time = t;
             return { time: { ...placeTime() }, near: shopProbe.near.map((p) => ({ ...p, door: shopProbe.door(p.id) })), tag: tagProbe.text, routine: { ...routineProbe } };
         },
-        draw: (on: boolean) => { drawing.on = on; drawing.apply?.(); },
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
         pool: () => poolProbe(),
         shuffle: () => shuffleProbe(),
         bus: busProbe,
+        busSkipTo,
+        /** the view from outside the bus or train one sits in: offered, on, where the camera is */
+        rideView: rideViewProbe,
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
         glide: () => ({ ...glideUi }),
@@ -252,12 +279,14 @@ export function installProbe() {
             // the others on boards as we see them: [id, anim, their board, x, y, z]; boards lying loose: [id, x, y, z]
             others: [...remotes].flatMap(([id, r]) => { const e = r.samples[r.samples.length - 1]?.e; const bd = bikeRiders.get(id); return e && isBoardId(bd) ? [[id, e.anim, bd, r3(e.x), r3(e.y), r3(e.z)]] : []; }),
             loose: [...bikeAway.values()].filter((b) => isBoardId(b.id) && !b.rider && !b.slot).map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z)]) }),
+        sled: () => ({ snow: sledding.snow, on: !!sledding.sled, speed: sledding.sled ? Math.hypot(sledding.sled.vx, sledding.sled.vz) : 0, yaw: sledding.sled?.yaw ?? null, anim: me.anim }),
         golf: () => {
             const d = golfLocal.disc;
             return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, mode: golfMode(), way: { ...golf.way }, result: round.result ? { title: round.result.title, rows: round.result.kind === 'hole' ? round.result.rows.length : 0 } : null, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };
         },
         games: () => ({ games: play.games, mine: myGame()?.id ?? -1, back: backText() }),
-        play: (action: GameAction, board?: string, game?: number) => { play.note = ''; sendGame(action, game, undefined, board); },
+        court: () => courtProbe(),
+        play: (action: GameAction, board?: string, game?: number, target?: number) => { play.note = ''; sendGame(action, game, target, board); },
         said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
         redrawn: () => ({ ...redrawn }),
@@ -281,5 +310,5 @@ export function installProbe() {
             const o = folkProbe.out;
             return { loaded: !!folkSound.manifest, near: folkNear.n, said: folkProbe.said, played: o?.played ?? 0, last: o?.last ?? [], loops: o?.looping ?? [] };
         },
-    };
+    });
 }

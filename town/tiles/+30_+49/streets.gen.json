@@ -1,7 +1,7 @@
 {
   "generated": "tools/pipeline - do not edit",
   "id": "+30_+49",
-  "osm": "2026-12-13T23:46:49Z",
+  "osm": "2026-12-14T21:21:21Z",
   "paint": [],
   "signs": [
     {"p":[7748.89,-12484.35],"a":1.26,"s":["shared"]},
@@ -12,7 +12,15 @@
     {"p":[7642.73,-12322.84],"names":[{"n":"Kvarnvägen","a":1.67},{"n":"Rågstigen","a":-0.485}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm76279_-123820","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7635.36,-12383.36,-1.394]]},
+    {"id":"garage:lm76372_-124624","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7643.28,-12458.07,-2.191]]},
+    {"id":"garage:lm76638_-122829","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7667.4,-12290.46,-0.451]]},
+    {"id":"garage:lm76794_-124863","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7675.05,-12480.2,2.531]]},
+    {"id":"garage:lm76872_-122692","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7690.76,-12276.63,-0.455]]},
+    {"id":"garage:lm76913_-123081","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7687.97,-12301.54,2.678]]},
+    {"id":"garage:lm77357_-122882","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7729.5,-12289.91,1.314]]}
+  ],
   "aprons": [],
   "dips": []
 }

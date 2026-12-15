@@ -14,6 +14,7 @@ import { Calls } from "./calls";
 import { Bikes, Bike } from "./bikes";
 import { Arcades, ArcadeSend } from "./arcade";
 import { CourtSend } from "./court";
+import { LiveMatch, Placed, MatchEnd } from "./matches";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
@@ -23,6 +24,7 @@ import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
+import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
 import { AreaTraffic } from "./traffic";
@@ -39,6 +41,11 @@ const PROP_RADIUS: number = 0.4;
 /** A player may change their look (or name) once in this many ms. */
 export const LOOK_EVERY: number = 5000;
 const MAX_SPEED: number = 150; // m/s; generous (fly mode, cars later), rejects teleport hacks
+/** A network that stalls holds a player's messages and then gives them all at once. What the limit left over in a wait
+ *  longer than STALL (s) is there for the messages that come within HELD (ms) of its end: so nobody gets farther than
+ *  MAX_SPEED for the whole time, and a rider in a train isn't refused for seconds after it. */
+const STALL: number = 0.1;
+const HELD: number = 500;
 export const INTEREST: number = 1;
 
 // Voice signaling (WebRTC offer/answer/ICE, relayed verbatim to one player): a token bucket per
@@ -59,7 +66,11 @@ type Member = {
   state: EntityState;
   /** where in a train they are, if in one (aboard.ts); the seat only if it is theirs */
   aboard: Aboard | null;
+  /** what others see of them in a snapshot, as JSON ("" until the next snapshot after a new state) */
+  snap: string;
   at: number; // ms timestamp of the last accepted state
+  spare: number; // m left over of the last wait (STALL), and until when they can be used
+  spareUntil: number;
   lastTeleport: number;
   lastLook: number; // ms (performance.now) of the last accepted look change
   tile: TileCoord;
@@ -67,6 +78,7 @@ type Member = {
   signalAt: number;
   mapOpen: bool; // the town map is open: send the roster
   rosterAt: number; // ms (performance.now) of the last roster sent
+  onlineHeard: i64; // how many are online, as this client was last told (-1: never)
   bikesHeard: bool; // this client has been told of every bicycle away from home
   chatsHeard: string; // the chats this client was last told of, as chatsKey writes them
   golfHeard: string; // the disc golf card this client was last sent: "<game>:<v>", "" for none
@@ -95,6 +107,9 @@ export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: s
 /** How often a client with the town map open hears the roster (ms). */
 export const ROSTER_EVERY: number = 1000;
 
+/** How many are online, for one client that has heard another number. */
+export type OnlineOutgoing = { socket: WebSocket; players: number };
+
 /** One roster for one client with the map open (`hidden`: it plays a running kurragömma round). */
 export type RosterOutgoing = { socket: WebSocket; players: RosterPlayer[]; hidden: bool };
 
@@ -106,7 +121,7 @@ export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
 export type GolfOutgoing = { socket: WebSocket; card: GolfCard };
 /** A bangolf round's card, for one of its players. */
 export type MiniOutgoing = { socket: WebSocket; card: MiniCard };
-/** A court game's pad, frame or end for one client (court.velt). */
+/** Badminton's pad, frame or end for one client (court.velt). */
 export type CourtOutgoing = { socket: WebSocket; game: number; from: number; action: CourtAction; data: string; error: string };
 export type PoolOutgoing = { socket: WebSocket; card: PoolCard };
 export type ShufOutgoing = { socket: WebSocket; card: ShufCard };
@@ -128,7 +143,11 @@ function chatsKey(list: ChatInfo[]): string {
 }
 
 /** One outgoing snapshot: who to send it to, what they can see, and who of those they hear of first. */
-export type Outgoing = { socket: WebSocket; entities: Entity[]; peers: Peer[] };
+/** A client's snapshot: the entities it sees, already as JSON (an array: the same text for everyone
+ *  in its tile), and who is new to it. */
+export type Outgoing = { socket: WebSocket; entities: string; peers: Peer[] };
+/** The players seen from one tile: their ids and their entities as one JSON array. */
+type Seen = { ids: i64[]; text: string };
 
 /** Who joins: from a checked join token, or (dev mode) from `hello` with an empty pid. */
 export type Who = { pid: string; name: string; guest: bool; look: string };
@@ -196,6 +215,8 @@ export class World {
   traffic: Traffic | null = null;
   /** the cars of the region's towns, each on its own road graph (traffic.velt) */
   areaTraffic: AreaTraffic[] = [];
+  /** the graphs joined where a road goes on from one town to the next (links.ts): cars are handed over there */
+  trafficJoins: Join[] = [];
   /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
   private away: Map<string, Away> = new Map<string, Away>();
   /** whether rounds a server before this one saved have been taken (once only) */
@@ -204,6 +225,8 @@ export class World {
   private heldId: i64 = HELD_IDS;
   /** players (by pid) a moderator put out, and until when they stay out (unix s) */
   private held: Map<string, number> = new Map<string, number>();
+  /** snapshots sent (a tick each) */
+  private snapNo: i64 = 0;
 
   /** The pids of the players online. */
   online(): string[] {
@@ -339,12 +362,22 @@ export class World {
     for (const b of rest) {
       props.push({ x: b.x, z: b.z, r: PROP_RADIUS });
     }
+    // every graph steps, then the cars that reached a link go on in the other graph, in this same tick, and only
+    // then is anything sent: a car handed over ends in one graph and begins in the other at one server time
+    beforeStep(this.trafficJoins);
     const tr = this.traffic;
     if (tr != null) {
-      this.sendCars(stepTraffic(tr, now, pace, spots, props), "", now, out);
+      stepTraffic(tr, now, pace, spots, props);
     }
     for (const a of this.areaTraffic) {
-      this.sendCars(stepTraffic(a.traffic, now, pace, spots, props), a.key, now, out);
+      stepTraffic(a.traffic, now, pace, spots, props);
+    }
+    afterStep(this.trafficJoins, now);
+    if (tr != null) {
+      this.sendCars(tr.batches(spots), "", now, out);
+    }
+    for (const a of this.areaTraffic) {
+      this.sendCars(a.traffic.batches(spots), a.key, now, out);
     }
     return out;
   }
@@ -403,7 +436,10 @@ export class World {
       hasState: false,
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
       aboard: null,
+      snap: "",
       at: 0,
+      spare: 0,
+      spareUntil: 0,
       lastTeleport: -10000,
       lastLook: -1e15,
       tile: { tx: 0, ty: 0 },
@@ -411,6 +447,7 @@ export class World {
       signalAt: 0,
       mapOpen: false,
       rosterAt: 0,
+      onlineHeard: -1,
       bikesHeard: false,
       chatsHeard: "",
       golfHeard: "",
@@ -472,9 +509,9 @@ export class World {
     this.hideseek.setAway(id, false, now, this.names());
   }
 
-  /** The disc golf rounds being played, every player by seat, for the Worker to keep while this
-   *  server restarts (the `games` order). */
-  save(now: number): GamesSave {
+  /** The disc golf rounds and the matches being played, every player by seat, for the Worker to
+   *  keep while this server restarts (the `games` order). `states`: where each match is. */
+  save(now: number, states: Map<i64, number[]> = new Map<i64, number[]>()): GamesSave {
     const seats = new Map<i64, string>();
     for (const [id, m] of this.members) {
       seats.set(id, seatKey(m.pid, m.asked));
@@ -482,13 +519,13 @@ export class World {
     for (const [k, a] of this.away) {
       seats.set(a.id, k.clone());
     }
-    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats) };
+    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats), matches: this.boardGames.saveMatches(seats, states) };
   }
 
   /**
-   * Rounds a server before this one saved (the `restore` order) are played on here: a player online
+   * Rounds and matches a server before this one saved (the `restore` order) are played on here: a player online
    * already takes their seat at once, everyone else's is held SEAT_HOLD_MS from `now`, as after a
-   * reload, under an id no connection has. Taken once, and only while fresh. How many rounds.
+   * reload, under an id no connection has. Taken once, and only while fresh. How many games.
    */
   restore(s: GamesSave, now: number): number {
     if (this.restored || s.v != SAVE_VERSION || now - s.at > SAVE_FRESH_MS || s.at > now + 60000) {
@@ -501,36 +538,48 @@ export class World {
     }
     let n = 0;
     for (const r of s.rounds) {
-      const ids = new Map<string, i64>();
-      const held: string[] = [];
-      for (const p of r.players) {
-        const on = online.get(p.seat);
-        if (on != null) {
-          ids.set(p.seat.clone(), on);
-        } else if (!this.away.has(p.seat) && !ids.has(p.seat)) {
-          ids.set(p.seat.clone(), this.heldId);
-          this.heldId = this.heldId + 1;
-          held.push(p.seat.clone());
-        }
+      const back = this.claimSeats(r.players.map((p) => p.seat), online);
+      if (this.boardGames.restore(r, back)) {
+        this.holdSeats(back, online, now);
+        n = n + 1;
       }
-      if (!this.boardGames.restore(r, ids)) {
-        continue;
-      }
-      n = n + 1;
-      for (const seat of held) {
-        const id = ids.get(seat);
-        if (id != null && this.boardGames.gameOf(id) >= 0) {
-          this.away.set(seat, { id, until: now + SEAT_HOLD_MS });
-          this.boardGames.setAway(id, true, this.names());
-        }
-      }
-      for (const [seat, id] of ids) {
-        if (online.has(seat)) {
-          this.boardGames.setAway(id, false, this.names());
-        }
+    }
+    for (const m of s.matches ?? []) {
+      const back = this.claimSeats(m.seats, online);
+      if (this.boardGames.restoreMatch(m, back)) {
+        this.holdSeats(back, online, now);
+        n = n + 1;
       }
     }
     return n;
+  }
+
+  /** The connection id for each of a saved game's seats: the player's own when they are online, else
+   *  one nobody has. A seat held already ("", too: nobody's) is left out. */
+  private claimSeats(seats: string[], online: Map<string, i64>): Map<string, i64> {
+    const ids = new Map<string, i64>();
+    for (const seat of seats) {
+      const on = online.get(seat);
+      if (on != null) {
+        ids.set(seat.clone(), on);
+      } else if (seat != "" && !this.away.has(seat) && !ids.has(seat)) {
+        ids.set(seat.clone(), this.heldId);
+        this.heldId = this.heldId + 1;
+      }
+    }
+    return ids;
+  }
+
+  /** The restored game's players who aren't here: their seats are held, as after a reload. */
+  private holdSeats(ids: Map<string, i64>, online: Map<string, i64>, now: number) {
+    for (const [seat, id] of ids) {
+      if (online.has(seat)) {
+        this.boardGames.setAway(id, false, this.names());
+      } else if (this.boardGames.gameOf(id) >= 0) {
+        this.away.set(seat.clone(), { id, until: now + SEAT_HOLD_MS });
+        this.boardGames.setAway(id, true, this.names());
+      }
+    }
   }
 
   /** Seats held longer than SEAT_HOLD_MS are given up: their players leave their games. */
@@ -707,6 +756,7 @@ export class World {
         return "teleporting too often";
       }
       m.lastTeleport = now;
+      m.spare = 0;
       if (m.hasState) {
         // a jump takes no bicycle along
         this.bikes.drop(id, m.state.x, m.state.y, m.state.z, m.state.yaw, now);
@@ -714,8 +764,16 @@ export class World {
     } else if (m.hasState) {
       const dt = (now - m.at) / 1000;
       const d = Math.hypot(s.x - m.state.x, s.y - m.state.y, s.z - m.state.z);
-      if (dt > 0 && d > MAX_SPEED * dt + 2) {
+      const spare = now < m.spareUntil ? m.spare : 0;
+      const may = MAX_SPEED * dt + spare;
+      if (dt > 0 && d > may + 2) {
         return "moved too fast";
+      }
+      if (dt > STALL) {
+        m.spare = Math.max(0, may - d);
+        m.spareUntil = now + HELD;
+      } else {
+        m.spare = Math.min(spare, Math.max(0, may - d));
       }
     }
     // in a train: the place in it goes on to the others as it is; whose the seat is, is settled here
@@ -731,6 +789,10 @@ export class World {
     }
     // the others hear of a room seat only while it is theirs
     s.seat = room != "" && !taken ? room : undefined;
+    // a page sends its state 15 times a second, standing still too: the same one is encoded once
+    if (!m.hasState || !sameState(m.state, s) || !sameAboard(m.aboard, a)) {
+      m.snap = "";
+    }
     m.aboard = a;
     m.state = s;
     m.hasState = true;
@@ -790,6 +852,12 @@ export class World {
     if (atBoard && action == "leave") {
       this.boardGames.leave(id, now, this.names());
       return null;
+    }
+    if (action == "side") {
+      return atBoard ? this.boardGames.side(id, target) : "du väntar inte på någon match";
+    }
+    if (action == "mode") {
+      return atBoard ? this.boardGames.mode(id, target) : "du väntar inte på någon match";
     }
     if (action == "ready") {
       return atBoard ? this.boardGames.ready(id) : this.hideseek.gameOf(id) >= 0 ? this.hideseek.ready(id) : "du väntar inte på något spel";
@@ -1043,7 +1111,7 @@ export class World {
     return this.boardGames.minigolf(id, m, now);
   }
 
-  /** A court game's pad, frame or end from `id` (court.velt): what goes to whom, or why it is refused. */
+  /** Badminton's pad, frame or end from `id` (court.velt): what goes to whom, or why it is refused. */
   court(id: i64, action: string, data: string, a: number, b: number, now: number): CourtOutgoing[] {
     const sends: CourtSend[] = [];
     const why = this.boardGames.court(id, action, data, a, b, now, sends);
@@ -1173,6 +1241,32 @@ export class World {
       }
     }
     return out;
+  }
+
+  /** The matches that count down or are played, each seat with its player's connection. */
+  matches(): LiveMatch[] {
+    const out: LiveMatch[] = [];
+    for (const m of this.boardGames.matches()) {
+      const seats: Placed[] = [];
+      for (const who of m.seats) {
+        const p = who == 0 ? null : this.members.get(who);
+        let gone = p == null;
+        for (const a of m.away) {
+          gone = gone || a == who;
+        }
+        seats.push({ who, here: !gone, socket: p == null ? null : p.socket });
+      }
+      out.push({ id: m.id, kind: m.kind.clone(), opts: m.opts.clone(), waiting: m.waiting, seats, state: m.state.clone() });
+    }
+    return out;
+  }
+
+  /** Matches that are over; `strained`: the server has no time for a new one. */
+  matchesOver(over: MatchEnd[], strained: bool, now: number) {
+    this.boardGames.strained = strained;
+    for (const e of over) {
+      this.boardGames.matchOver(e.id, now);
+    }
   }
 
   /** Moves the games on and lists them (sent with every snapshot). */
@@ -1389,6 +1483,20 @@ export class World {
     return out;
   }
 
+  /** Who must hear how many are online: everyone there, also those in another town, in a kurragömma
+   *  round or still loading. Nothing while nobody comes or goes. */
+  onlineTick(): OnlineOutgoing[] {
+    const out: OnlineOutgoing[] = [];
+    const n = this.count();
+    for (const [_id, m] of this.members) {
+      if (m.onlineHeard != n) {
+        m.onlineHeard = n;
+        out.push({ socket: m.socket, players: n as number });
+      }
+    }
+    return out;
+  }
+
   /** Client `id` opened (true) or closed the town map. Opening sends the roster at the next tick. */
   setMap(id: i64, open: bool): string | null {
     const m = this.members.get(id);
@@ -1444,43 +1552,100 @@ export class World {
     return out;
   }
 
-  /** One snapshot per positioned client, each with the entities in its interest area. */
+  /** One snapshot per positioned client, each with the entities in its interest area. Each player's
+   *  entity is encoded once per new state, and the list once a tick per tile: everybody in a tile
+   *  sees the same. */
   snapshots(): Outgoing[] {
     this.seats.tick(Date.now());
+    this.snapNo = this.snapNo + 1;
+    // a player in a match sees the town only round the court: a third of the snapshots is enough
+    const playing = this.snapNo % 3 == 0 ? new Set<i64>() : this.boardGames.inMatches();
     const out: Outgoing[] = [];
+    // encoded again only after a new state: somebody standing still costs nothing more
+    const texts = new Map<i64, string>();
+    for (const [oid, o] of this.members) {
+      if (o.hasState) {
+        if (o.snap == "") {
+          o.snap = JSON.stringify(entityOf(oid, o));
+        }
+        texts.set(oid, o.snap.clone());
+      }
+    }
+    const seen: Seen[] = [];
+    const tiles = new Map<string, i64>();
     for (const [id, m] of this.members) {
-      if (!m.hasState) {
+      if (!m.hasState || playing.has(id)) {
         continue;
       }
-      const seen: Entity[] = [];
+      const key = `${m.tile.tx},${m.tile.ty}`;
+      let k: i64 = tiles.get(key) ?? -1;
+      if (k < 0) {
+        const ids: i64[] = [];
+        const parts: string[] = [];
+        for (const [oid, o] of this.members) {
+          if (o.hasState && tileDistance(m.tile, o.tile) <= INTEREST) {
+            ids.push(oid);
+            parts.push(texts.get(oid) ?? "");
+          }
+        }
+        seen.push({ ids, text: `[${parts.join(",")}]` });
+        k = (seen.length - 1) as i64;
+        tiles.set(key.clone(), k);
+      }
+      const near = seen[k];
       const peers: Peer[] = [];
+      // who it is: once, and again after a change
+      for (const oid of near.ids) {
+        this.introduce(m, oid, peers);
+      }
+      // (a chat can reach farther: its players hear who writes)
       const chat = this.chats.chatOf(id);
-      for (const [oid, o] of this.members) {
-        if (!o.hasState) {
-          continue;
-        }
-        if (tileDistance(m.tile, o.tile) <= INTEREST) {
-          const s = o.state;
-          seen.push({
-            id: oid as number, kind: s.kind.clone(),
-            x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
-            aboard: copied(o.aboard),
-            seat: s.seat != null ? s.seat.clone() : undefined,
-          });
-        } else if (chat < 0 || this.chats.chatOf(oid) != chat) {
-          // (a chat can reach farther: its players hear who writes)
-          continue;
-        }
-        // who it is: once, and again after a change
-        if ((m.known.get(oid) ?? 0) != o.rev) {
-          m.known.set(oid, o.rev);
-          peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
+      if (chat >= 0) {
+        for (const [oid, o] of this.members) {
+          if (o.hasState && tileDistance(m.tile, o.tile) > INTEREST && this.chats.chatOf(oid) == chat) {
+            this.introduce(m, oid, peers);
+          }
         }
       }
-      out.push({ socket: m.socket, entities: seen, peers });
+      out.push({ socket: m.socket, entities: near.text, peers });
     }
     return out;
   }
+
+  /** `oid`'s Peer for `m` when `m` hasn't heard who it is (or it changed since). */
+  private introduce(m: Member, oid: i64, peers: Peer[]) {
+    const o = this.members.get(oid);
+    if (o == null || (m.known.get(oid) ?? 0) == o.rev) {
+      return;
+    }
+    m.known.set(oid, o.rev);
+    peers.push({ id: oid as number, pid: o.pid.clone(), name: o.name.clone(), guest: o.guest, look: o.look.clone() });
+  }
+}
+
+/** Whether two states show the same to others. */
+function sameState(a: EntityState, b: EntityState): bool {
+  return a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && a.vx == b.vx && a.vy == b.vy && a.vz == b.vz
+    && a.kind == b.kind && a.anim == b.anim && (a.talk ?? false) == (b.talk ?? false) && (a.seat ?? "") == (b.seat ?? "");
+}
+
+/** Whether two places in a train are the same (both none too). */
+function sameAboard(a: Aboard | null, b: Aboard | null): bool {
+  if (a == null || b == null) {
+    return a == null && b == null;
+  }
+  return a.t == b.t && a.c == b.c && a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && (a.s ?? -1) == (b.s ?? -1);
+}
+
+/** What others see of member `o` in a snapshot. */
+function entityOf(oid: i64, o: Member): Entity {
+  const s = o.state;
+  return {
+    id: oid as number, kind: s.kind.clone(),
+    x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
+    aboard: copied(o.aboard),
+    seat: s.seat != null ? s.seat.clone() : undefined,
+  };
 }
 
 /** Who has a seat: the player, or without accounts their connection. */
@@ -1498,9 +1663,8 @@ function copied(a: Aboard | null): Aboard | undefined {
   return a == null ? undefined : { t: a.t.clone(), c: a.c, x: a.x, y: a.y, z: a.z, yaw: a.yaw, s: a.s };
 }
 
-/** One road graph's cars moved on to `now`, and what each client must hear of them. */
-function stepTraffic(tr: Traffic, now: number, pace: number, spots: Spot[], props: Thing[]): CarBatch[] {
+/** One road graph's cars moved on to `now`. */
+function stepTraffic(tr: Traffic, now: number, pace: number, spots: Spot[], props: Thing[]) {
   tr.pace = pace;
   tr.step(now, spots, props);
-  return tr.batches(spots);
 }

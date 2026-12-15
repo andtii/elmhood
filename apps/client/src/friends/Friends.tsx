@@ -29,7 +29,7 @@ function goTo(f: FriendRow) {
 
 function FriendLine(p: { f: FriendRow; inviting: boolean }) {
     const f = p.f, online = f.id >= 0;
-    const where = !online ? 'inte i stan' : f.doing || (Number.isNaN(f.x) ? 'i stan' : howFar(me.position.x, me.position.z, f.x, f.z));
+    const where = !online ? 'inte inne' : f.doing || (Number.isNaN(f.x) ? 'inne nu' : howFar(me.position.x, me.position.z, f.x, f.z));
     return (
         <li class={`fr-row${online ? ' on' : ''}`}>
             <span class="fr-dot" aria-hidden="true" />
@@ -103,7 +103,7 @@ export const Friends = component((ctx) => {
         }
         const rows = list ? friendRows(list.friends, roster.players, play.games, play.myId) : [];
         const inviting = friends.inviting;
-        const others = list ? strangers(roster.players, hud.pid, knownPids(list), ui.q, me.position.x, me.position.z) : [];
+        const others = list ? strangers(roster.players, { id: play.myId, pid: hud.pid }, knownPids(list), ui.q, me.position.x, me.position.z) : [];
         return (
             <section class="panel hud-menu friends-panel" aria-label="Vänner" onPointerDown={(e: Event) => e.stopPropagation()}>
                 {head(inviting ? 'Bjud in en vän' : 'Vänner')}
@@ -120,23 +120,25 @@ export const Friends = component((ctx) => {
                     ))}</ul>
                 </>}
                 {list && <>
-                    <h3>{inviting ? 'Vänner i stan' : `Dina vänner${rows.length ? ` · ${rows.filter((r) => r.id >= 0).length} i stan` : ''}`}</h3>
+                    <h3>{inviting ? 'Vänner inne nu' : `Dina vänner${rows.length ? ` · ${rows.filter((r) => r.id >= 0).length} inne nu` : ''}`}</h3>
                     {rows.length === 0 && <p class="fr-what">Inga vänner än. Fråga någon här nedanför.</p>}
                     <ul class="fr-list">{(inviting ? rows.filter((r) => r.id >= 0 && !inviting.players.includes(r.id)) : rows).map((f) => <FriendLine f={f} inviting={!!inviting} />)}</ul>
                 </>}
                 {list && !inviting && groups.list && <GroupList />}
                 {list && !inviting && <>
-                    <h3>Spelare i stan</h3>
+                    <h3>Andra inne nu</h3>
                     <input class="fr-search" type="search" placeholder="Sök ett namn" value={ui.q} aria-label="Sök en spelare"
                         onKeydown={(e: KeyboardEvent) => e.stopPropagation()} onInput={(e: Event) => { ui.q = (e.target as HTMLInputElement).value; }} />
                     <ul class="fr-list">{others.map((p) => (
-                        <li class="fr-row" key={p.pid}>
-                            <span class="fr-who"><b>{p.name}</b><small>{howFar(me.position.x, me.position.z, p.x, p.z)}</small></span>
-                            <button class="fr-act" disabled={friends.busy} onClick={() => friendAct({ act: 'ask', pid: p.pid })}>Bli vänner</button>
-                            <details class="fr-more">
-                                <summary aria-label={`Mer om ${p.name}`}>⋯</summary>
-                                <button onClick={() => friendAct({ act: 'block', pid: p.pid })}>Blockera</button>
-                            </details>
+                        <li class="fr-row" key={p.id}>
+                            <span class="fr-who"><b>{p.name}</b><small>{p.guest ? 'gäst · ' : ''}{howFar(me.position.x, me.position.z, p.x, p.z)}</small></span>
+                            {!p.guest && <>
+                                <button class="fr-act" disabled={friends.busy} onClick={() => friendAct({ act: 'ask', pid: p.pid })}>Bli vänner</button>
+                                <details class="fr-more">
+                                    <summary aria-label={`Mer om ${p.name}`}>⋯</summary>
+                                    <button onClick={() => friendAct({ act: 'block', pid: p.pid })}>Blockera</button>
+                                </details>
+                            </>}
                         </li>
                     ))}</ul>
                     {list.outgoing.length > 0 && <>
@@ -183,7 +185,7 @@ export const FriendInvite = component((ctx) => {
         }
         const v = currentInvite();
         if (!v || promptTaken()) return null;
-        const what = v.g.kind === 'discgolf' ? 'discgolf' : v.g.kind === 'minigolf' ? 'bangolf' : v.g.kind === 'pool' ? 'biljard' : v.g.kind === 'shuffleboard' ? 'shuffleboard' : 'kurragömma';
+        const what = v.g.kind === 'discgolf' ? 'discgolf' : v.g.kind === 'minigolf' ? 'bangolf' : v.g.kind === 'pool' ? 'biljard' : v.g.kind === 'shuffleboard' ? 'shuffleboard' : v.g.kind === 'pingis' ? 'pingis' : 'kurragömma';
         return (
             <div class="lk-join fr-invite" role="status">
                 <span><b>{v.name}</b> bjuder in dig till {what}</span>

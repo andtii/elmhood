@@ -1,8 +1,9 @@
 // Trains followed by their GPS: where they are along the line, when they get here, and the ones
 // that pass without stopping.
-import { Run, About, OFF, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
-import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, TvAnn } from "../src/trains";
-import { TrainCall, LineKept } from "../src/protocol";
+import { Run, About, Absent, OFF, nothingAbsent, reported, onFix, placeOf, pointOf, nearBoard, timeLeft, unknown, withGps } from "../src/trainpos";
+import { aboutFrom, aboutQuery, boardTrains, buildCalls, positionQuery, reportsFrom, TvAnn } from "../src/trains";
+import { TrainCall, LineKept, CameKept, GoKept, TurnKept, Made, busyAt } from "../src/protocol";
+import { arrives } from "../../packages/protocol/src/trains";
 
 const T = Date.parse("2026-12-10T12:00:00Z");
 const FAST: About = { kind: "sj", product: "SJ Snabbtåg", operator: "SJ", from: "Malmö C", to: "Stockholm C", stops: false };
@@ -20,6 +21,8 @@ export function test_place_along_the_line() {
   const dio = placeOf(56.6350, 14.2160);                   // north
   assertEq(dio > 9000 && dio < 12000, true);
   assertEq(placeOf(56.4700, 14.3500), OFF);                // the Olofström line
+  const border = placeOf(56.7499, 14.4111);                // where the line leaves the kommun, north of Eneryda
+  assertEq(border > 26000 && border < 29000, true);
   assertEq(placeOf(57.0, 14.5), OFF);                      // too far
   assertEq(Math.abs(placeOf(56.5506, 14.1368)) < 60, true); // at the platform
 }
@@ -166,8 +169,9 @@ export function test_stopping_train_comes_by_its_gps() {
   const calls = [call("1070"), call("1072")];
   onFix(runs, "1070", T + 50000, -8785, 126);
   onFix(runs, "1070", T + 60000, -8435, 126);
-  // the local trains stop at Killeberg and Diö first: nothing is said until they are past them
-  assertEq(withGps(calls, runs, about, T + 62000)[0].arrGps ?? 0, 0);
+  // the local trains stop at Killeberg and Diö first: until they are past them, only that it can't be here
+  // before 155 s at 45 m/s, 64 s of braking and 40 s of creeping in
+  assertEq(withGps(calls, runs, about, T + 62000)[0].arrGps ?? 0, T + 60000 + 260000);
   onFix(runs, "1070", T + 70000, -8085, 126);
   const out = withGps(calls, runs, about, T + 72000);
   assertEq(out.length as i64, 2);
@@ -204,7 +208,7 @@ export function test_about_a_train() {
   assertEq(aboutFrom(anns, "1070").stops, true);
   assertEq(aboutFrom(anns, "9").kind, "regional");
   assertEq(aboutQuery("k", ["528", "521"]).includes(`value="528,521"`), true);
-  assertEq(positionQuery("k").includes(`radius="20000m"`), true);
+  assertEq(positionQuery("k").includes(`radius="31000m"`), true);
 }
 
 /** Trafikverket announces a passing train only once it is through: not a freight train of ours. */
@@ -238,4 +242,350 @@ export function test_the_line_keeps_its_times_through_both_refreshes() {
   assertEq((b[0].arrGps ?? 0) != (a[0].arrGps ?? 0), true);
   assertEq(b[0].lineArr ?? 0, arr);
   assertEq(b[0].lineSpeed ?? 0, speed);
+}
+
+/** When a train leaves is told in good time, and its real departure, reported later, doesn't change it (the jump back of 14 December). */
+export function test_a_train_leaves_when_it_was_told_to() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T07:14:00.000+01:00","TimeAtLocation":"2026-12-14T07:17:00.000+01:00","AdvertisedTrainIdent":"1008","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"},
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T07:15:00.000+01:00","EstimatedTimeAtLocation":"2026-12-14T07:18:00.000+01:00","AdvertisedTrainIdent":"1008","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"}
+  ]`);
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  const go = Date.parse("2026-12-14T06:18:30Z");
+  const a = boardTrains(buildCalls(anns, T), runs, about, kept, go - 60000, cars, gone);
+  assertEq(a[0].go ?? 0, go);
+  anns[1].TimeAtLocation = "2026-12-14T07:20:00.000+01:00";
+  const b = boardTrains(buildCalls(anns, T), runs, about, kept, go + 140000, cars, gone);
+  assertEq(b[0].depAct ?? 0, Date.parse("2026-12-14T06:20:00Z"));
+  assertEq(b[0].go ?? 0, go);
+  assertEq(b[0].lineDep ?? 0, go);
+}
+
+// 11902 comes in and goes back as 11909; its arrival is reported four minutes late once it is that train
+export function test_a_set_that_turned_back_stays_the_other_train() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T08:46:00.000+01:00","AdvertisedTrainIdent":"11902","OperationalTrainNumber":"11902","TrackAtLocation":"2","ProductInformation":[{"Code":"PNA1","Description":"Pågatågen Exp"}]},
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T08:58:00.000+01:00","AdvertisedTrainIdent":"11909","OperationalTrainNumber":"11909","TrackAtLocation":"2","ProductInformation":[{"Code":"PNA1","Description":"Pågatågen Exp"}]}
+  ]`);
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const turned = new Map<string, TurnKept>();
+  const cars = new Map<string, Made>();
+  const came = Date.parse("2026-12-14T07:46:00Z");
+  const a = boardTrains(buildCalls(anns, T), runs, about, kept, came, cars, gone, turned);
+  assertEq(a[0].turns ?? 0, came + 180000);
+  anns[0].TimeAtLocation = "2026-12-14T08:50:00.000+01:00";
+  const b = boardTrains(buildCalls(anns, T), runs, about, kept, came + 280000, cars, gone, turned);
+  assertEq(b[0].turns ?? 0, came + 180000);
+  assertEq(b[1].turns ?? 0, 0);
+}
+
+// 1016 runs twice a day: the noon train neither is the morning's nor leaves when that did
+export function test_a_number_that_runs_twice_a_day_is_two_trains() {
+  const anns = JSON.parse<TvAnn[]>(`[
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T08:15:00.000+01:00","AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11016","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"},
+    {"ActivityType":"Ankomst","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T12:14:00.000+01:00","AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11048","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"},
+    {"ActivityType":"Avgang","Advertised":true,"AdvertisedTimeAtLocation":"2026-12-14T12:15:00.000+01:00","AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11048","TrackAtLocation":"2",
+     "ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00"}
+  ]`);
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  const both = buildCalls(anns, T);
+  assertEq(both.length, 2);
+  assert(both[0].id != both[1].id);
+  const first = Date.parse("2026-12-14T07:15:30Z");
+  const noon = Date.parse("2026-12-14T11:15:30Z");
+  const a = boardTrains(buildCalls(anns, T), runs, about, kept, first + 60000, cars, gone);
+  assertEq(a[0].go ?? 0, first);
+  assertEq(a[1].go ?? 0, noon);
+  // the morning's is off the board
+  const b = boardTrains(buildCalls(anns.slice(1), T), runs, about, kept, noon - 60000, cars, gone);
+  assertEq(b.length, 1);
+  assertEq(b[0].go ?? 0, noon);
+  assertEq(b[0].lineDep ?? 0, noon);
+}
+
+/** A train's board at `t` (epoch s) for each of its fixes [when, where, km/h], on the morning of 14 December 2026. */
+function followed(c: TrainCall, at: number[], s: number[], kmh: number[], seen: (c: TrainCall, now: number) => void) {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  let i = 0;
+  for (let t = at[0]; t < at[at.length - 1] + 30; t += 10) {
+    while (i < at.length && at[i] <= t) {
+      onFix(runs, c.ident, at[i] * 1000, s[i], kmh[i]);
+      i += 1;
+    }
+    seen(boardTrains([c.clone()], runs, about, kept, t * 1000, cars, gone)[0], t * 1000);
+  }
+}
+
+/**
+ * Trains that were late and nobody had said so: they stood at the platform by the timetable, or ran in to
+ * it, and were gone again when their GPS told more. A page has an arrival 45 s later at the latest, and
+ * draws a train up to 140 s before it: by then it must not move any more.
+ */
+function comes_once(c: TrainCall, at: number[], s: number[], kmh: number[], soonest: string, latest: string) {
+  let last = 0;
+  let moved = 0;
+  followed(c, at, s, kmh, (b: TrainCall, now: number) => {
+    const a = b.arrGps ?? b.arrEst ?? b.arr ?? 0;
+    if (last != 0 && a != last && now > last - 145000) {
+      moved += 1;
+    }
+    last = a;
+    // it stands a minute and a half at least, whatever was said of its departure
+    assertEq((b.go ?? 0) - a >= 89000, true);
+    // the line and the freight trains go by the same arrival
+    assertEq((b.lineDep ?? 0) > (b.lineArr ?? 0), true);
+    const busy = busyAt([b])[0];
+    assertEq(busy.from <= a && busy.to >= a, true);
+  });
+  assertEq(moved, 0);
+  assertEq(last >= Date.parse(soonest) && last <= Date.parse(latest), true);
+}
+
+export function test_a_late_train_nobody_spoke_of_comes_once() {
+  // 1016, due at 12:15 without an estimate; reported here in the minute 12:17
+  const a = call("1016");
+  a.arr = Date.parse("2026-12-14T12:15:00+01:00");
+  a.dep = a.arr;
+  comes_once(a, [1797246635, 1797246648, 1797246699, 1797246749, 1797246793, 1797246807, 1797246846, 1797246899, 1797246946, 1797246999],
+    [-18611, -18068, -15905, -13342, -11192, -10352, -8408, -6066, -3490, -1309], [-1, 150, 151, 163, 167, 167, 171, 167, 177, 166],
+    "2026-12-14T12:17:30+01:00", "2026-12-14T12:18:40+01:00");
+  // SJ 524, expected at 07:23
+  const b = call("524");
+  b.arr = Date.parse("2026-12-14T07:08:00+01:00");
+  b.dep = b.arr;
+  b.arrEst = Date.parse("2026-12-14T07:23:00+01:00");
+  b.depEst = b.arrEst;
+  comes_once(b, [1797229035, 1797229088, 1797229155, 1797229218, 1797229283, 1797229330, 1797229392],
+    [-19726, -16860, -13342, -9886, -6515, -3984, -881], [199, 199, 200, 200, 199, 199, 94],
+    "2026-12-14T07:24:00+01:00", "2026-12-14T07:25:00+01:00");
+  // Krösatåg 17550, expected at 06:28: only seen at signals, and it stopped in Killeberg
+  const k = call("17550");
+  k.arr = Date.parse("2026-12-14T06:27:00+01:00");
+  k.dep = k.arr;
+  k.arrEst = Date.parse("2026-12-14T06:28:00+01:00");
+  comes_once(k, [1797225495, 1797225509, 1797225569, 1797225630, 1797225716, 1797225877, 1797225953, 1797226019],
+    [-18611, -18068, -15905, -13342, -10352, -8408, -6066, -3490], [-1, -1, -1, -1, -1, -1, -1, -1],
+    "2026-12-14T06:29:00+01:00", "2026-12-14T06:31:00+01:00");
+}
+
+export function test_how_long_an_arrival_is_held() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const c = call("1016");                                   // due at T, northbound
+  const arr = (now: number): number => withGps([c.clone()], runs, about, now)[0].arrGps ?? 0;
+  onFix(runs, "1016", T - 100000, -15000, 160);
+  assertEq(arr(T - 98000) > T + 280000, true);              // seen once: on the side it comes from, so on its way
+  onFix(runs, "1016", T - 80000, -14000, 160);
+  const hold = arr(T - 78000);
+  assertEq(hold > T + 280000 && hold < T + 340000, true);   // 14 km at 45 m/s, braking and creeping in
+  // it stands at a signal: held on while the fixes come
+  onFix(runs, "1016", T - 20000, -14000, 0);
+  const wait = arr(T - 18000);
+  assertEq(Math.abs(wait - hold - 60000) <= 3000, true);
+  onFix(runs, "1016", T + 100000, -14000, 0);
+  assertEq(arr(T + 102000), wait + 120000);
+  // the GPS falls silent: it comes when it could have come, and isn't held again
+  assertEq(arr(T + 250000), wait + 120000);
+  assertEq(arr(T + 900000), wait + 120000);
+  // a reported arrival wins
+  c.arrAct = T + 200000;
+  assertEq(arr(T + 260000), 0);
+  c.arrAct = undefined;
+  // it has passed: its place there says nothing new
+  onFix(runs, "1016", T + 1000000, 9000, 160);
+  assertEq(arr(T + 1002000), wait + 120000);
+}
+
+export function test_only_a_late_train_is_held_and_only_on_its_way_here() {
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const c = call("1016");
+  onFix(runs, "1016", T - 460000, -15000, 160);
+  onFix(runs, "1016", T - 440000, -14000, 160);
+  assertEq(withGps([c.clone()], runs, about, T - 438000)[0].arrGps ?? 0, 0);   // in time
+  // southbound 14 km south of us: it has been here
+  onFix(runs, "1017", T - 60000, -13000, 160);
+  onFix(runs, "1017", T - 40000, -14000, 160);
+  const s = call("1017");
+  s.dir = "S";
+  assertEq(withGps([s], runs, about, T - 38000)[0].arrGps ?? 0, 0);
+  // the morning's train of the same number, still running north, isn't the southbound one
+  const n = call("1016");
+  n.dir = "S";
+  n.arr = T - 300000;
+  assertEq(withGps([n], runs, about, T - 378000)[0].arrGps ?? 0, 0);
+}
+
+/** When a train due at T that nobody sees comes, at `m` minutes from T, looking every 10 s from `from` on while the GPS tells of others until `silent`. */
+function awaited(c: TrainCall, ab: Absent, runs: Map<string, Run>, from: number, m: number, silent: number = 1000): number {
+  const about = new Map<string, About>();
+  let a: number = 0;
+  let last: number = 0;
+  for (let t = T + from * 60000; t <= T + m * 60000; t += 10000) {
+    if (t < T + silent * 60000) {
+      ab.alive = t - 5000;
+    }
+    const b = withGps([c.clone()], runs, about, t, ab)[0];
+    a = b.arrGps ?? b.arrEst ?? b.arr ?? 0;
+    // never moved when a page may draw it: 140 s before it, and the news takes up to 45 s
+    assertEq(last == 0 || a == last || last - t > 185000, true);
+    last = a;
+  }
+  return a;
+}
+const none = (): Map<string, Run> => new Map<string, Run>();
+
+export function test_a_train_that_is_nowhere_near_is_late() {
+  // 1089 on 14 December 2026: due at 13:44, not a word of it until 13:51, and it came at 14:09
+  const c = call("1089");
+  const ab = nothingAbsent();
+  assertEq(awaited(c, ab, none(), -20, -4.1), T);
+  assertEq(awaited(c, ab, none(), -4, 0) > T + 240000, true);
+  const late = awaited(c, ab, none(), 0, 7);
+  assertEq(late > T + 7 * 60000 + 185000, true);
+  // a new time, given at last, holds
+  c.arrEst = T + 24 * 60000;
+  assertEq(awaited(c, ab, none(), 7, 18), T + 24 * 60000);
+  // then its GPS
+  const runs = none();
+  onFix(runs, "1089", T + 18 * 60000, -18400, 190);
+  onFix(runs, "1089", T + 18 * 60000 + 40000, -16300, 190);
+  const g = awaited(c, ab, runs, 19, 19.1);
+  assertEq(g > T + 24 * 60000 && g < T + 26 * 60000, true);
+}
+
+export function test_nobody_is_held_without_both_signs_or_for_ever() {
+  // without a word it comes half an hour late
+  assertEq(awaited(call("1089"), nothingAbsent(), none(), -20, 40), T + 30 * 60000);
+  // the GPS tells of no train at all: it may be the GPS
+  assertEq(awaited(call("1089"), nothingAbsent(), none(), -20, 5, -20), T);
+  // it falls silent: the train comes when it could have come by the last it told
+  const when = awaited(call("1089"), nothingAbsent(), none(), -20, 20, 1);
+  assertEq(when > T + 240000 && when < T + 12 * 60000, true);
+  // seen near, or reported by a station near us
+  const runs = none();
+  onFix(runs, "1089", T - 460000, -15000, 160);
+  assertEq(awaited(call("1089"), nothingAbsent(), runs, -6, 5), T);
+  const near = nothingAbsent();
+  reported(near, "1089", true, T - 660000, T, T - 600000);
+  assertEq(awaited(call("1089"), near, none(), -20, 5), T);
+  // one that has no GPS of its own, that is cancelled, that only starts here
+  const k = call("17550");
+  k.kind = "krosatag";
+  assertEq(awaited(k, nothingAbsent(), none(), -20, 5), T);
+  const x = call("1089");
+  x.canceled = true;
+  assertEq(awaited(x, nothingAbsent(), none(), -20, 5), T);
+}
+
+export function test_a_report_from_farther_off_says_how_soon_it_can_come() {
+  // left Hässleholm, 28 minutes from here, in time: it must be near, whatever the GPS says
+  const a = nothingAbsent();
+  reported(a, "1089", false, T - 28 * 60000, T, T - 28 * 60000);
+  assertEq(awaited(call("1089"), a, none(), -20, 5), T);
+  // left there 25 minutes late: 22 minutes more at best
+  const b = nothingAbsent();
+  reported(b, "1089", false, T - 28 * 60000, T, T - 3 * 60000);
+  const late = awaited(call("1089"), b, none(), -20, 14);
+  assertEq(late > T + 17 * 60000 && late < T + 25 * 60000, true);
+  // a station after us says nothing of when it comes
+  const n = nothingAbsent();
+  reported(n, "1089", true, T + 600000, T, T + 600000);
+  assertEq(n.reports.size as i64, 0);
+}
+
+export function test_a_train_the_pages_have_drawn_is_not_taken_back() {
+  // the GPS wakes when the train already stands there by its time
+  const ab = nothingAbsent();
+  assertEq(awaited(call("1089"), ab, none(), -20, -0.5, -20), T);
+  assertEq(awaited(call("1089"), ab, none(), 0, 10), T);
+  // but a server that has just started has shown nobody anything
+  assertEq(awaited(call("1089"), nothingAbsent(), none(), 2, 3) > T + 6 * 60000, true);
+}
+
+export function test_the_stations_reports_are_of_the_same_run() {
+  const at = (what: string, sig: string, hm: string, real: string) => `{"ActivityType":"${what}","AdvertisedTimeAtLocation":"2026-12-14T${hm}:00.000+01:00",${real == "" ? "" : `"TimeAtLocation":"2026-12-14T${real}:00.000+01:00",`}"AdvertisedTrainIdent":"1016","OperationalTrainNumber":"11048","ScheduledDepartureDateTime":"2026-12-14T00:00:00.000+01:00","LocationSignature":"${sig}"}`;
+  const anns = JSON.parse<TvAnn[]>(`[${at("Avgang", "Hm", "11:46", "11:49")},${at("Ankomst", "Äh", "12:15", "")},${at("Avgang", "Av", "12:45", "")}]`);
+  const here = buildCalls(anns.filter((a) => a.LocationSignature == "Äh"), T);
+  const ab = nothingAbsent();
+  reportsFrom(ab, anns, here, ["O", "Kr", "Dis"]);
+  assertEq(ab.reports.size as i64, 1);
+  // 29 minutes by the timetable, at best four fifths of it
+  assertEq(ab.reports.get(here[0].id) ?? 0, Date.parse("2026-12-14T10:49:00Z") + 1392000);
+  reportsFrom(ab, JSON.parse<TvAnn[]>(`[${at("Avgang", "O", "12:04", "12:07")}]`), here, ["O", "Kr", "Dis"]);
+  assertEq(ab.reports.get(here[0].id) ?? 0, 1);             // near: at any moment
+}
+
+export function test_a_train_held_at_a_signal_comes_once() {
+  // 11914 on 14 December 2026: it stood 1.4 km out for two minutes when the game already had it at the platform
+  const c = call("11914");
+  c.kind = "pagatag";
+  c.track = "3";
+  c.arr = Date.parse("2026-12-14T15:05:00+01:00");
+  c.dep = c.arr;
+  c.arrEst = Date.parse("2026-12-14T15:08:00+01:00");
+  const at = [1797256800, 1797256860, 1797256896, 1797256906, 1797256989, 1797257089, 1797257136, 1797257165];
+  const s = [-18600, -15900, -14200, -13700, -10300, -5900, -3839, -2900];
+  const kmh = [158, 158, 158, 158, 158, 158, 158, 150];
+  const runs = new Map<string, Run>();
+  const about = new Map<string, About>();
+  const kept = new Map<string, LineKept>();
+  const gone = new Map<string, GoKept>();
+  const cars = new Map<string, Made>();
+  const turned = new Map<string, TurnKept>();
+  const came = new Map<string, CameKept>();
+  let stood: number = 0;
+  let i = 0;
+  for (let t = at[0]; t < at[0] + 900; t += 10) {
+    while (i < at.length && at[i] <= t) {
+      onFix(runs, c.ident, at[i] * 1000, s[i], kmh[i]);
+      i += 1;
+    }
+    if (t * 1000 > Date.parse("2026-12-14T15:10:36+01:00")) {
+      c.arrAct = Date.parse("2026-12-14T15:11:00+01:00");
+    }
+    const b = boardTrains([c.clone()], runs, about, kept, t * 1000, cars, gone, turned, nothingAbsent(), came)[0];
+    if (stood == 0 && (b.came ?? 0) > 0 && t * 1000 >= (b.came ?? 0)) {
+      stood = b.came ?? 0;
+    }
+    if (stood > 0) {
+      assertEq(arrives(b), stood);
+    }
+  }
+  assertEq(stood > Date.parse("2026-12-14T15:07:30+01:00") && stood < Date.parse("2026-12-14T15:09:00+01:00"), true);
+}
+
+export function test_one_fix_is_enough_for_a_train_that_is_to_come() {
+  // 11916 on 14 December 2026, when the server had just started: 3.9 km out, at 43 km/h behind a signal
+  const seen = (s: number, how: (c: TrainCall) => void): number => {
+    const runs = new Map<string, Run>();
+    onFix(runs, "11916", T - 130000, s, 43);
+    const c = call("11916");
+    how(c);
+    return withGps([c], runs, new Map<string, About>(), T - 120000)[0].arrGps ?? 0;
+  };
+  assertEq(seen(-3924, (c) => {}) > T + 120000, true);
+  // on the other side, or here already: where it runs isn't known
+  assertEq(seen(3924, (c) => {}), 0);
+  assertEq(seen(-3924, (c) => { c.arrAct = T - 600000; }), 0);
+  assertEq(seen(-3924, (c) => { c.dir = "S"; }), 0);
 }

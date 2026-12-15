@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
-import { makeHerds, deerPose, type DeerPose } from './herds.ts';
+import { makeHerds, deerPose, inCentre, type DeerPose } from './herds.ts';
+import { makeSounders } from './boars.ts';
+import { makeRabbits } from './rabbits.ts';
 import { bestOf, referenceMs } from './timing.ts';
 import { wallCrossings } from './houses.ts';
 
@@ -87,5 +89,31 @@ describe('the wall check', () => {
         const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
         const a = [Math.min(...xs) - 5, cz], c = [Math.max(...xs) + 5, cz];
         expect(wallCrossings(t, [[a, c]]).crossings).toBeGreaterThan(0);
+    });
+});
+
+const tid = (tx: number, ty: number) => `${tx >= 0 ? '+' : '-'}${Math.abs(tx)}_${ty >= 0 ? '+' : '-'}${Math.abs(ty)}`;
+const around = (cx: number, cy: number) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => tid(cx + dx, cy + dy))).filter((id) => ids.includes(id));
+
+describe("a town's centre", () => {
+    /** The middle tiles of the region's towns (town/region.json). */
+    const MIDDLES: [string, number, number][] = [['Diö', 19, 36], ['Liatorp', 31, 49]];
+    it("is Älmhult's 3 × 3 tiles round the station, as it was", () => {
+        for (let tx = -12; tx <= 12; tx++) for (let ty = -12; ty <= 12; ty++) expect(inCentre(tx, ty), `${tx}, ${ty}`).toBe(Math.abs(tx) <= 1 && Math.abs(ty) <= 1);
+    });
+    it('is the 3 × 3 tiles round the middle of each town of the region, and no farther', () => {
+        for (const [, cx, cy] of MIDDLES) {
+            for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) expect(inCentre(cx + dx, cy + dy)).toBe(true);
+            for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) expect(inCentre(cx + dx, cy + dy)).toBe(false);
+        }
+    });
+    it('has its street animals in every town: boar and rabbits wherever it has greens and lawns', () => {
+        for (const [name, cx, cy] of MIDDLES) {
+            const tiles = around(cx, cy).map(load);
+            expect(tiles.length, name).toBe(9);
+            expect(tiles.reduce((n, t) => n + makeHerds(t).length, 0), `${name}: deer`).toBeGreaterThan(0);
+            expect(tiles.reduce((n, t) => n + makeSounders(t).length, 0), `${name}: boar`).toBeGreaterThan(0);
+            expect(tiles.reduce((n, t) => n + makeRabbits(t).length, 0), `${name}: rabbits`).toBeGreaterThan(0);
+        }
     });
 });

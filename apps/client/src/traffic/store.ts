@@ -4,17 +4,27 @@
 // (town/areas/<key>/roads.gen.json) is fetched and its cars drawn instead (areas.ts). The drawing
 // and the colliders ask `carView` where each car is at the sim clock's time.
 import type { CarsMsg } from '@elmhood/protocol';
-import type { CarView, Graph, RoadsJson } from '@elmhood/traffic';
+import { withLinks, type Graph, type LinkFile, type RoadsJson } from '@elmhood/traffic';
 import { onCarMessages, serverRoads } from '../net/net.ts';
 import { serverNow } from '../trains/timetable.ts';
 import region from '../../../../town/region.json';
 import type { TownBox } from '../world/stream/towns.ts';
-import { TrafficAreas, type AreaCars } from './areas.ts';
+import { keptUnlessFailed, TrafficAreas, type AreaCars, type RoadsLoader } from './areas.ts';
+import { JoinedView } from './joined.ts';
+import { watched } from '../version/watch.ts';
+// the roads between the towns' graphs (town/links.gen.json, its own chunk, fetched with the first graph): each graph's
+// half is added where it is loaded (links.ts)
+const loadLinks = keptUnlessFailed(() => watched(() => import('../../../../town/links.gen.json'))().then((m) => {
+    const f = m.default as unknown as LinkFile;
+    areas.setLinks(f.links);
+    return f;
+}));
 
 export const traffic = {
     /** the lane graph the cars near the player drive on, once loaded: Älmhult's, or a town's (area.ts) */
     graph: null as Graph | null,
-    view: null as CarView | null,
+    /** the cars drawn: the graph's, and near a road on into another town, that town's too (joined.ts) */
+    view: null as JoinedView | null,
     /** whose graph that is: '' Älmhult, else the town's key (town/areas/<key>/) */
     area: '',
     /** the server's graph is not ours (an old client or server): no cars rather than wrong ones */
@@ -33,7 +43,14 @@ export const TRAFFIC_OFF = new URLSearchParams(location.search).get('traffic') =
 const towns = region.towns as TownBox[];
 /** the towns' road graphs, each its own chunk, fetched only near the town */
 const townRoads = import.meta.glob<{ default: RoadsJson }>('../../../../town/areas/*/roads.gen.json');
-const areas = new TrafficAreas(towns, (key) => townRoads[`../../../../town/areas/${key}/roads.gen.json`], serverRoads, serverNow, show);
+/** graph `key`'s loader with its halves of the links added, as the server builds it */
+const linked = (key: string, load: RoadsLoader | undefined): RoadsLoader | undefined =>
+    load && (() => Promise.all([load(), loadLinks()]).then(([m, f]) => ({ default: withLinks(m.default, key, f) })));
+const joined = new JoinedView();
+/** Älmhult's graph (its own chunk, ~1.4 MB of JSON) */
+const almhultRoads = () => watched(() => import('../../../../town/roads.gen.json'))() as Promise<{ default: RoadsJson }>;
+const areas = new TrafficAreas(towns, (key) => linked(key, key ? townRoads[`../../../../town/areas/${key}/roads.gen.json`] : almhultRoads), serverRoads, serverNow, show,
+    [], () => { joined.version++; });
 
 let started = false;
 
@@ -42,14 +59,17 @@ export function startTraffic() {
     if (started || TRAFFIC_OFF) return;
     started = true;
     onCarMessages(onCars);
-    void areas.load('', () => import('../../../../town/roads.gen.json') as Promise<{ default: RoadsJson }>);
+    void areas.load('', linked('', almhultRoads)!);
 }
 
 /** The cars of `a` are the ones drawn. */
 function show(a: AreaCars | undefined) {
     traffic.area = areas.area;
     traffic.graph = a?.graph ?? null;
-    traffic.view = a?.view ?? null;
+    joined.views = [];
+    for (const d of areas.drawn()) if (d.view && !d.mismatch) joined.views.push(d.view);
+    joined.version++;
+    traffic.view = a?.view ? joined : null;
     traffic.mismatch = a?.mismatch ?? false;
     if (a?.view) traffic.since = performance.now();
 }

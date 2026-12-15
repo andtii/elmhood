@@ -39,12 +39,12 @@ function signTexture(s: GameSpot): CanvasTexture {
     g.fillStyle = s.ink;
     let size = 54;
     const name = s.name;
-    do { g.font = `600 ${size}px Fredoka, system-ui, sans-serif`; size -= 2; } while (g.measureText(name).width > 330 && size > 24);
+    do { g.font = `600 ${size}px Fredoka, system-ui, sans-serif`; size -= 2; } while (g.measureText(name).width > 326 && size > 16);
     g.textAlign = 'left';
     g.fillText(name, 166, 82);
     g.font = '500 30px Fredoka, system-ui, sans-serif';
     g.globalAlpha = 0.8;
-    g.fillText(s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor i snö, annars löpning' : 'Spela här!', 168, 140);
+    g.fillText(s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor november–mars' : 'Spela här!', 168, 140);
     const t = new CanvasTexture(c);
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 4;

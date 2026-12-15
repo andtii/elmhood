@@ -22,12 +22,15 @@ import { clipPolygon, clipPolyline, type Rect } from './clip.ts';
 const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
 import { writeLines } from './lines.ts';
+import { withLandforms, landformsIn } from './landforms.ts';
 import { TILES, TOWN } from './paths.ts';
 import { LINE_TOWNS } from './line.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet, PLATFORM_TOP } from './rail.ts';
+import { meetLine } from './rail-seam.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
+import { asArea, cutDrives, type House } from './lm-houses.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 
 const TERRAIN_STEP = 5; // metres between terrain samples
@@ -46,7 +49,16 @@ if (all) {
 } else tiles.push(...args.map(parseTileId));
 
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
-const dem = withGroundFixes(await loadDem(grid));
+// the buildings OSM lacks here (build-lm-houses.ts), as if it had them
+const lacking = join(dirname(area.roadsFile), 'houses.gen.json');
+if (area.key && existsSync(lacking)) {
+  const houses = JSON.parse(readFileSync(lacking, 'utf8')).houses as House[];
+  osm.areas.push(...houses.map(asArea));
+  // OSM's drives that run into their halls end at the walls
+  const cut = cutDrives(osm, houses);
+  if (cut.length) console.log(`drives ended at Lantmäteriet's halls: ${cut.join(' ')}`);
+}
+const dem = withGroundFixes(withLandforms(await loadDem(grid, area.key || 'almhult')));
 const osmStamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
 const roads = buildRoadGraph(osm);
 // Railway track graph + smoothed rail profile (rail.ts); also grades the terrain along the bed.
@@ -59,10 +71,16 @@ const railNet = buildRailNet(osm, dem, {
   minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
   minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
 }, area.centreZ, false, [], lineTracks);
+// Älmhult keeps its own heights, but beyond its box its tracks meet the line's (rail-seam.ts)
+const ownRail = !area.key && existsSync(join(TOWN, 'line.gen.json'));
+const railOut = ownRail ? meetLine({ nodes: railNet.nodes, edges: railNet.edges }, (JSON.parse(readFileSync(join(TOWN, 'line.gen.json'), 'utf8')).edges as { pts: [number, number, number][] }[]).map((e) => e.pts), {
+  minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
+  minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
+}) : railNet;
 writeFileSync(area.railFile, writeLines({
   generated: 'tools/pipeline - do not edit', osm: osmStamp, ...(onLine ? { heights: 'line' } : {}),
   note: 'Railway track graph (rail.ts). pts: [x, y, z], y = top of rail. stops: platform ends a/b (south end first) per platform and the tracks along it. portals: where main tracks leave the extent.',
-}, { nodes: railNet.nodes, edges: railNet.edges, stops: railNet.stops, portals: railNet.portals }));
+}, { nodes: railOut.nodes, edges: railOut.edges, stops: railNet.stops, portals: railNet.portals }));
 console.log(`rail: ${railNet.nodes.length} nodes, ${railNet.edges.length} edges, ${railNet.stops.length} stops -> ${area.railFile}`);
 
 // Buildings belong to the tile containing their footprint centroid.
@@ -395,7 +413,10 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   }
 
   return writeLines(
-    { generated: 'tools/pipeline - do not edit', id, tx: t.tx, ty: t.ty, bounds: b, osm: osmStamp, dem: dem.source },
+    {
+      generated: 'tools/pipeline - do not edit', id, tx: t.tx, ty: t.ty, bounds: b, osm: osmStamp, dem: dem.source,
+      ...(landformsIn(b).length ? { landforms: landformsIn(b).map((f) => f.name) } : {}),
+    },
     {
       terrain: [{ step: TERRAIN_STEP, n, origin: [b.minX, b.minZ], heights }],
       areas, roads: roadPieces, rails, buildings, trees, props, barriers,

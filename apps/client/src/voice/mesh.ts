@@ -17,7 +17,7 @@ import { inCall } from '../friends/calls.ts';
 import { micSink, micTrack, voiceHud } from './mic.ts';
 import { vlog } from './diag.ts';
 import { ice } from './ice.ts';
-import { RIDE_ANIM, voiceTogether } from '../trains/ride.ts';
+import { apart } from './apart.ts';
 
 export const peers = new Map<number, Peer>();
 /** Ids of the players heard speaking right now (RemotePlayers shows an indicator). */
@@ -32,12 +32,7 @@ let listener: AudioListener | null = null;
 /** Distance to a remote player from their latest state, or NaN if unknown. */
 function distanceTo(id: number): number {
     const r = remotes.get(id);
-    const s = r?.samples[r.samples.length - 1];
-    if (!r || !s || r.kind !== 'player') return NaN;
-    // riders call riders, and those on foot only while the train stands (trains/ride.ts): else out of reach
-    const still = (vx: number, vz: number) => Math.hypot(vx, vz) < 1;
-    if (!voiceTogether(me.anim === RIDE_ANIM, still(me.velocity.x, me.velocity.z), s.e.anim === RIDE_ANIM, still(s.e.vx, s.e.vz))) return NaN;
-    return Math.hypot(s.e.x - me.position.x, s.e.y - me.position.y, s.e.z - me.position.z);
+    return r ? apart(me, r, performance.now()) : NaN;
 }
 
 function countConnected() {

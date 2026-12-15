@@ -7,6 +7,7 @@ import type { Pad } from './games/types.ts';
 import { arcadePress, arcadeUi } from './store.ts';
 import type { Session } from './session.ts';
 import './arcade.css';
+import { watched } from '../version/watch.ts';
 
 const press = () => { arcadePress.pressed = true; };
 const stop = (e: Event) => e.stopPropagation();
@@ -46,7 +47,7 @@ export const ArcadeHud = component((ctx) => {
     const sync = () => {
         if (!lib && !fetching && (arcadeUi.near || arcadeUi.open)) {
             fetching = true;
-            import('./session.ts').then((m) => { lib = m; }, () => { fetching = false; });
+            watched(() => import('./session.ts'))().then((m) => { lib = m; }, () => { fetching = false; });
         }
         if (arcadeUi.open === was || (arcadeUi.open && !lib)) return;
         was = arcadeUi.open;

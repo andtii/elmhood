@@ -1,8 +1,10 @@
-// The way in. Somebody signed in to an account goes straight into town; the title screen is for
-// everybody else, and for when that came to nothing (it says why).
+// The way in. Somebody signed in to an account goes straight into town, and so does a guest whose page
+// started over while they played (net/back.ts); the title screen is for everybody else, and for when that
+// came to nothing (it says why).
 import { component } from 'sigx';
-import { hud } from '../state.ts';
-import { fetchJoin, type Joined } from '../net/join.ts';
+import { hud } from '../hudState.ts';
+import { back } from '../net/back.ts';
+import { fetchJoin, joinAgain, type Joined } from '../net/join.ts';
 import { savedLook } from '../kuller/look.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
 import { fromGoogle, isAccount, loadAccount } from '../account/store.ts';
@@ -16,11 +18,14 @@ const within = <T,>(p: Promise<T>, ms: number, or: T) => Promise.race([p, new Pr
 export const Gate = component<TitleProps>((ctx) => {
     const ui = ctx.signal({ step: 'who' as 'who' | 'in' | 'title' });
     const enter = async () => {
-        if (!(await within(loadAccount().then(isAccount), WHO, false))) { ui.step = 'title'; return; }
+        const account = await within(loadAccount().then(isAccount), WHO, false), again = back.in && !!hud.name;
+        if (!account && !again) { ui.step = 'title'; return; }
         ui.step = 'in';
-        // no name: it is the account's, changed only in the account panel
-        const look = savedLook();
-        const j = await within<Joined>(fetchJoin(undefined, look ? encodeLook(look) : undefined), IN, { kind: 'later', error: '' });
+        // no name: it is the account's, changed only in the account panel; a guest's is the one they had
+        const made = savedLook(), look = made ? encodeLook(made) : undefined;
+        const j = await within<Joined>(account ? fetchJoin(undefined, look) : joinAgain(hud.name, look), IN, { kind: 'later', error: '' });
+        // no accounts on this server: in with the name, as from the title
+        if (j.kind === 'off' && !account) { ctx.props.onJoin(hud.name, j); return; }
         if (j.kind === 'token') {
             // back from Google: only what went wrong needs saying in the game
             hud.notice = fromGoogle(true);

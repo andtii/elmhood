@@ -4,11 +4,13 @@ import { Chains, holed, NODES, settled, strandLinks, strandStart, STRANDS, type 
 
 const plate = (o: Partial<Plate>): Plate => ({ x: 0, y: 1.1, z: 0.5, vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, wx: 0, wy: 0, wz: 0, hit: false, t: 0, still: 0, ...o });
 type End = 'in' | 'top' | 'out' | 'past';
-/** Throws a disc at the basket from half a metre out, and how it ends. */
-function end(o: Partial<Plate>, chains = new Chains()): { end: End; p: Plate; chains: Chains } {
+/** Throws a disc at the basket from half a metre out, and how it ends. `soon`: as soon as it is down inside the
+ *  tray's rim, which it never leaves again (a quarter of the ticks: most of them are a disc rocking to rest). */
+function end(o: Partial<Plate>, chains = new Chains(), soon = false): { end: End; p: Plate; chains: Chains } {
     const p = plate(o);
     for (let i = 0; i < 400; i++) {
         chains.tick(1 / 60, p);
+        if (soon && p.y < B.rim - 0.02 && Math.hypot(p.x, p.z) < B.rimR) return { end: 'in', p, chains };
         if (settled(p)) return { end: holed(p) ? 'in' : 'top', p, chains };
         if (p.y < 0.25 || (Math.hypot(p.x, p.z) > 0.56 && p.x * p.vx + p.z * p.vz > 0)) return { end: p.hit ? 'out' : 'past', p, chains };
     }
@@ -49,14 +51,15 @@ describe("a basket's chains", () => {
         expect(longest(c)).toBeLessThan(B.pitch * 1.05);
     });
     it('take the speed of a putt: it drops into the tray and lies there', () => {
-        // 24 discs a speed, up to 0.18 m off the middle, a little high and low, tilted either way
+        // 24 discs a speed, up to 0.18 m off the middle, a little high and low, tilted either way; the first two are
+        // watched until they lie still
         const c = new Chains();
         const share = (speed: number, from: number, to: number) => {
             let n = 0;
             for (let i = 0; i < 24; i++) {
                 const x = (from + ((i * 0.618) % 1) * (to - from)) * (i % 2 ? 1 : -1), bank = (((i * 0.73) % 1) - 0.5) * 0.5;
                 c.reset();
-                const e = end({ x, y: 0.95 + ((i * 0.414) % 1) * 0.28, vz: -speed, vy: speed < 6 ? 0.8 : -0.5, nx: -Math.sin(bank), ny: Math.cos(bank) }, c);
+                const e = end({ x, y: 0.95 + ((i * 0.414) % 1) * 0.28, vz: -speed, vy: speed < 6 ? 0.8 : -0.5, nx: -Math.sin(bank), ny: Math.cos(bank) }, c, i >= 2);
                 if (e.end !== 'in') continue;
                 n++;
                 expect(e.p.y).toBeGreaterThan(B.floor - 0.01);

@@ -10,10 +10,15 @@ import { letGo } from './letGo.ts';
 import { shadersFor } from './shadersAhead.ts';
 import { inSlots } from './slots.ts';
 import { workOn } from './tileWorker.ts';
+import { groundColliders, thinColliders } from './ground/groundRay.ts';
+import { solidLater } from '../physics/later.ts';
+import { parseTileId, tileBounds } from '@elmhood/protocol';
 
-/** `handles`: its colliders; `mass`: the one of its hand-made buildings' blocks (-1: none). */
-export type MadeTile = { objs: TileObjects; handles: number[]; mass: number };
+/** `handles`: its colliders (riding, those made so far); `mass`: the one of its hand-made buildings' blocks (-1: none);
+ *  `key`: its colliders' in the queue of those made later (physics/later.ts), new each time it is made. */
+export type MadeTile = { key: string; objs: TileObjects; handles: number[]; mass: number };
 const made = new Map<string, MadeTile>();
+let serial = 0;
 
 /** A step of the work, its time added to `took`. */
 const stepOf = (took: { ms: number }) => (label: string, fn: () => void) => () => timed(label, () => { const t0 = performance.now(); fn(); took.ms += performance.now() - t0; });
@@ -45,11 +50,16 @@ export async function drawTile(t: GenTile): Promise<TileObjects> {
 export async function makeTile(t: GenTile, R: typeof RAPIER, world: RAPIER.World): Promise<void> {
     const took = { ms: 0 }, step = stepOf(took);
     const { objs, shown } = await objectsOf(t, step);
-    const m: MadeTile = { objs, handles: [], mass: -1 };
+    const m: MadeTile = { key: `tile ${t.id} ${++serial}`, objs, handles: [], mass: -1 };
+    const { tx, ty } = parseTileId(t.id), box = tileBounds(tx, ty);
     const solid = (c: { vertices: Float32Array; indices: Uint32Array }) => world.createCollider(R.ColliderDesc.trimesh(c.vertices, c.indices)).handle;
     try {
         await inSlots([
-            ...objs.colliders.map((c) => step('kollisionsytor', () => { m.handles.push(solid(c)); })),
+            // the first of them are its ground: what things are put down on (ground/groundRay.ts)
+            // (riding a train or a bus they wait until somebody can touch them: physics/later.ts)
+            ...objs.colliders.map((c, i) => step('kollisionsytor', () => solidLater.make(m.key, box, () => {
+                const h = solid(c); m.handles.push(h); if (i < objs.ground) groundColliders.add(h); else if (i >= objs.walls) thinColliders.add(h);
+            }, i < objs.ground))),
             step('kollisionsytor', () => { if (objs.mass) m.mass = solid(objs.mass); }),
         ]);
         await shown;
@@ -72,6 +82,7 @@ export function takeMade(id: string): MadeTile {
 
 /** Takes a tile down again. */
 export function unmake(m: MadeTile, world: RAPIER.World) {
-    for (const h of m.mass >= 0 ? [...m.handles, m.mass] : m.handles) { const c = world.getCollider(h); if (c) world.removeCollider(c, false); }
+    solidLater.cancel(m.key);   // what still waited is never made
+    for (const h of m.mass >= 0 ? [...m.handles, m.mass] : m.handles) { groundColliders.delete(h); thinColliders.delete(h); const c = world.getCollider(h); if (c) world.removeCollider(c, false); }
     m.objs.dispose();
 }

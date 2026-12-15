@@ -4,6 +4,7 @@
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { hud, me, resetPosition } from '../state.ts';
+import { rideView } from '../rideview/state.ts';
 import { touch } from '../touch/input.ts';
 import { openCreator } from '../kuller/creatorState.ts';
 import { toggleWheel } from '../emotes/state.ts';
@@ -26,6 +27,7 @@ import { golfMode } from '../discgolf/store.ts';
 import { mapToggle } from '../map/store.ts';
 import { waiting } from '../friends/store.ts';
 import { unread } from '../friends/groups.ts';
+import { CREDITS } from '../credits.ts';
 
 const Key = (p: { k: string }) => (TOUCH ? null : <kbd>{p.k}</kbd>);
 
@@ -81,7 +83,7 @@ export const Menu = component(() => {
             <section class="panel hud-menu" aria-label="Meny" onPointerDown={(e: Event) => e.stopPropagation()}>
                 <header class="menu-head">
                     <b>{hud.name}</b>
-                    <span>{hud.connected ? `${hud.players} i stan just nu` : 'frånkopplad'}</span>
+                    <span>{hud.connected ? `${hud.players} inne just nu` : 'frånkopplad'}</span>
                     <button class="x" aria-label="Stäng" onClick={() => closePanel('menu')}><Icon name="close" size={18} /></button>
                 </header>
                 <div class="menu-grid">
@@ -106,7 +108,9 @@ export const Menu = component(() => {
                     {account.info?.role === 'admin' && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}
                     <Toggle icon="calm" label="Lugnt läge: göm knapparna när du går" on={view.calmOn} onChange={() => setCalm(!view.calmOn)} />
                     <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
-                    <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />
+                    {rideView.can
+                        ? <Toggle icon="eye" label="Se bussen eller tåget utifrån" k="V" on={rideView.on} onChange={() => { touch.viewPressed = true; }} />
+                        : <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />}
                     {!AMBIENCE_OFF && <Sounds />}
                     <Toggle icon="mic" label="Mikrofon: de som står nära hör dig" k="U" on={voiceHud.on} onChange={() => toggleMic()} />
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />
@@ -114,7 +118,7 @@ export const Menu = component(() => {
                 </div>
                 <footer class="menu-foot">
                     <button class="menu-row" onClick={() => openPanel('help')}><Icon name="help" /><span>Hjälp och tangenter</span><Key k="H" /></button>
-                    <small>© OpenStreetMap-bidragsgivare · Copernicus DEM</small>
+                    <small>{CREDITS}</small>
                     <small>Väder: SMHI och MET Norway (<a href="https://creativecommons.org/licenses/by/4.0/deed.sv" target="_blank" rel="noopener">CC BY 4.0</a>), Trafikverket</small>
                 </footer>
             </section>

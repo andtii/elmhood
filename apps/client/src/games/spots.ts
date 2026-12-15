@@ -29,7 +29,7 @@ export type GameSpot = {
 const COLOURS: Record<string, [string, string]> = {
     discgolf: ['#1f4d3a', '#ffd45c'], minigolf: ['#3a2350', '#ff8fc4'], innebandy: ['#173b5c', '#7fd3ff'],
     fotboll: ['#1e4a24', '#ffffff'], badminton: ['#20283a', '#ffe27a'], kurragomma: ['#3b2a1a', '#ffb347'],
-    pool: ['#123d2c', '#f2c14e'], arcade: ['#2a1640', '#5ef2ff'], elljus: ['#14344f', '#bfe8ff'],
+    pool: ['#123d2c', '#f2c14e'], pingis: ['#1f3f5e', '#ff8a3d'], arcade: ['#2a1640', '#5ef2ff'], elljus: ['#14344f', '#bfe8ff'],
 };
 const colours = (k: string) => COLOURS[k] ?? ['#2E3A5C', '#F2C14E'];
 
@@ -39,6 +39,9 @@ const colours = (k: string) => COLOURS[k] ?? ['#2E3A5C', '#F2C14E'];
 export const ARCADE_DOORS: { id: string; tile: string; name: string; x: number; z: number; yaw: number }[] = [
     { id: 'lokstallarna', tile: '-1_-2', name: 'Arkaden i Lokstallarna', x: -131.5, z: 409.3, yaw: 1.359 },
 ];
+/** A table that stands outdoors (pingis in a park): its board is a place of its own, beside it. */
+export const outdoorTable = (b: Board) => b.kind === 'pingis';
+
 /** The pubs whose games stand at a table inside (a board with `table`): one place for the pub, at
  *  its street door, facing it, and a spot before it on the street (`out`, as its hall's `out` in the
  *  tile's halls.ts: `spots.test.ts` checks it, and that every board with a table is here). Written
@@ -60,7 +63,7 @@ function fromBoard(b: Board): GameSpot {
 /** Every game's place. Bangolf's board stands for nothing of its own: its course's door does. */
 export function gameSpots(boards: Board[] = BOARDS): GameSpot[] {
     // a game at a table in a pub: the pub's street door stands for its tables (one place a pub)
-    const atDoor = (b: Board) => (b.table ? TABLE_DOORS.find((d) => d.boards.includes(b.id)) : undefined);
+    const atDoor = (b: Board) => (b.table && !outdoorTable(b) ? TABLE_DOORS.find((d) => d.boards.includes(b.id)) : undefined);
     const out: GameSpot[] = boards.filter((b) => b.kind !== 'minigolf' && !atDoor(b)).map(fromBoard);
     for (const d of TABLE_DOORS) {
         const first = boards.find((b) => atDoor(b) === d);

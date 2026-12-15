@@ -1,0 +1,55 @@
+// The snapshot path's cost alone: n players together, each tick World.snapshots() and every
+// client's text as the tick loop makes it. Not a test: velt build --release, then run it.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who } from "../src/world";
+import { GameInfo, EntityState, ServerMessage } from "../src/protocol";
+
+async function round(ws: WebSocket, n: i64, walk: bool): Promise<void> {
+  const ticks = 3000;
+  const w = new World();
+  for (let i: i64 = 1; i <= n; i++) {
+    const who: Who = { pid: "", name: `p${i}`, guest: true, look: "" };
+    w.join(i, who, ws);
+  }
+  const games: GameInfo[] = [];
+  let bytes = 0;
+  let refused = 0;
+  let t = performance.now();
+  let inUpdate = 0;
+  let inSnap = 0;
+  for (let k: i64 = 0; k < ticks; k++) {
+    // every page sends its state each tick (15 a second): walking to and fro, or the same again
+    const c = k % 100;
+    const step = walk ? ((c < 50 ? c : 100 - c) as number) * 0.1 : 0;
+    const a = performance.now();
+    for (let i: i64 = 1; i <= n; i++) {
+      const s: EntityState = { kind: "player", x: 60 + step, y: 141, z: -60 + (i as number) * 0.5, yaw: 0.5, vx: walk ? 1.5 : 0, vy: 0, vz: 0, anim: walk ? "walk" : "idle" };
+      if (w.update(i, s, t, false) != null) refused++;
+    }
+    const b = performance.now();
+    t += 1000 / 15;
+    const out = w.snapshots();
+    const head = `{"type":"snapshot","t":${JSON.stringify(t)},"entities":`;
+    const tail = `,"games":${JSON.stringify(games)}`;
+    for (const o of out) {
+      const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
+      bytes += `${head}${o.entities}${tail}${peers}}`.length;
+    }
+    inUpdate += b - a;
+    inSnap += performance.now() - b;
+  }
+  console.log(`${n} ${walk ? "walking" : "standing"}: snapshots ${(inSnap / ticks * 15).toFixed(2)} ms/s, states in ${(inUpdate / ticks * 15).toFixed(2)} ms/s, ${Math.round(bytes / ticks / (n as number))} bytes a client, ${refused} refused`);
+}
+
+export async function main() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  for (let r = 0; r < 3; r++) {
+    for (const n of [16, 32, 64] as i64[]) {
+      await round(ws, n, true);
+      await round(ws, n, false);
+    }
+  }
+  server.close();
+}

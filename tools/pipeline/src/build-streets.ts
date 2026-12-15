@@ -11,6 +11,7 @@ import { loadGrid, frame } from './proj.ts';
 import { areaArg, areaTileIds, loadRegion, resolveArea } from './area.ts';
 import { loadOsm, pointInRing, type XZ } from './osm.ts';
 import { buildRoadGraph } from './roads.ts';
+import { cutDrives, type House } from './lm-houses.ts';
 import { clipPolygon, clipPolyline } from './clip.ts';
 import { writeLines } from './lines.ts';
 import { TILES, TOWN } from './paths.ts';
@@ -29,6 +30,9 @@ const area = resolveArea(areaArg(process.argv.slice(2)).name, loadGrid(), region
 const f = frame(area.grid);
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
 const stamp = (JSON.parse(readFileSync(join(area.raw, 'osm.json'), 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
+// OSM's drives that run into Lantmäteriet's halls end at the walls, as in build.ts
+const lacking = join(area.roadsFile, '../houses.gen.json');
+if (area.key && existsSync(lacking)) cutDrives(osm, JSON.parse(readFileSync(lacking, 'utf8')).houses as House[]);
 const roads = buildRoadGraph(osm);
 const ids = areaTileIds(area, region, readdirSync(TILES));
 const footprints: XZ[][] = [], standing: XZ[] = [], rails: [XZ, XZ][] = [], stands: XZ[] = [], roofs: XZ[] = [], props: XZ[] = [], solid: XZ[][] = [];
@@ -96,6 +100,7 @@ const townFree = area.key ? [
   // the walks OSM has that make no edge of the graph, and garages (a garage door is a drive's end)
   ...osm.ways.filter((w) => WALKS.has(w.tags.highway ?? '')).map((w) => ({ pts: w.pts, r: 1.3 })),
   ...osm.ways.filter((w) => w.closed && (w.tags.building === 'garage' || w.tags.building === 'garages')).map((w) => ({ pts: w.pts, r: 0.3 })),
+  ...houses.filter((h) => h.id.startsWith('lm') && (h.kind === 'garage' || h.kind === 'garages')).map((h) => ({ pts: [...h.footprint, h.footprint[0]], r: 0.3 })),   // (lm-houses.ts)
   ...(JSON.parse(readFileSync(join(TOWN, `areas/${area.key}/places.gen.json`), 'utf8')).places as { door?: { x: number; z: number; nx: number; nz: number } }[])
     .flatMap((p) => (p.door ? [{ pts: [[p.door.x, p.door.z], [p.door.x + p.door.nx * 2.5, p.door.z + p.door.nz * 2.5]] as XZ[], r: 1.2 }] : [])),
 ] : [];

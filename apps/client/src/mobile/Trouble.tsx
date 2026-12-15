@@ -1,7 +1,7 @@
-// On a touch screen only (App.tsx mounts it when TOUCH): a note when the world won't come up, with
+// On a touch screen only (App.tsx mounts it when TOUCH): a note when the world won't come up or the page started over, with
 // what went wrong (trouble.ts) and buttons to copy it or try again. Says nothing while all is well.
 import { component } from 'sigx';
-import { hud, me, travel } from '../state.ts';
+import { hud, player, travel } from '../hudState.ts';
 import { listen, loadingWorld, reloaded, report, slowNow, trouble, worldLoaded, worldUp } from './trouble.ts';
 import { lightAt } from '../world/light/state.ts';
 import './trouble.css';
@@ -17,7 +17,7 @@ export const Trouble = component((ctx) => {
         if (!s.joinedAt) { s.joinedAt = performance.now(); loadingWorld(); }
         // a jump that waits this long for its ground is told of, whenever it is
         if (travel.target) jumpSince ||= performance.now(); else jumpSince = 0;
-        const now = performance.now(), up = worldUp(hud.tilesLoaded, lightAt(me.position.x, me.position.z));
+        const now = performance.now(), p = player.me, up = worldUp(hud.tilesLoaded, !!p && lightAt(p.position.x, p.position.z));
         if (up) { worldLoaded(); loadedOnce = true; }
         const t = travel.target;
         s.slow = slowNow((now - s.joinedAt) / 1000, jumpSince ? (now - jumpSince) / 1000 : 0, up, loadedOnce, !!t && lightAt(t.x, t.z));
@@ -39,13 +39,15 @@ export const Trouble = component((ctx) => {
         return (
             <div class="trouble" role="alertdialog" aria-label="Något gick snett">
                 <b>{trouble.lost ? 'Grafiken tog slut' : s.slow ? 'Världen vill inte ladda' : 'Sidan startade om'}</b>
-                <p>{trouble.lost ? 'Telefonen fick troligen slut på minne. Försök igen, eller stäng andra flikar först.'
+                <p>{!trouble.lost && !s.slow && trouble.restarted?.mid ? `Telefonen fick troligen slut på minne mitt i spelet. ${hud.joined ? 'Du är tillbaka där du var. ' : ''}Kopiera felet och skicka det till oss, så lagar vi det.`
+                    : trouble.lost ? 'Telefonen fick troligen slut på minne. Försök igen, eller stäng andra flikar först.'
                     : trouble.restarted && !s.slow ? `${reloaded() ? 'Laddade du inte om själv, så fick' : 'Kanske fick'} telefonen slut på minne medan världen laddades. Försök igen, eller stäng andra flikar först.`
                     : 'Något stoppar världen på den här telefonen. Kopiera felet och skicka det till oss, så lagar vi det.'}</p>
                 {trouble.errors.length > 0 && <pre>{trouble.errors.slice(0, 4).join('\n')}</pre>}
                 <div class="trouble-btns">
                     <button onClick={copy}>{s.copied ? 'Kopierat!' : 'Kopiera felet'}</button>
-                    <button class="go" onClick={() => location.reload()}>Försök igen</button>
+                    {/* back in the game already: nothing to try again */}
+                    {trouble.lost || s.slow || !trouble.restarted?.mid ? <button class="go" onClick={() => location.reload()}>Försök igen</button> : null}
                     <button class="x" aria-label="Stäng" onClick={() => { s.shut = true; trouble.restarted = null; }}>✕</button>
                 </div>
             </div>

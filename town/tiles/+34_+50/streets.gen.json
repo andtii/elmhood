@@ -1,7 +1,7 @@
 {
   "generated": "tools/pipeline - do not edit",
   "id": "+34_+50",
-  "osm": "2026-12-13T23:46:49Z",
+  "osm": "2026-12-14T21:21:21Z",
   "paint": [
     {"k":"yield","id":"n274977413-w198163719:0","p":[8582.71,-12531.37],"a":2.401,"w":2.75},
     {"k":"yield","id":"n3310749962-w69074415:8","p":[8551.34,-12612.19],"a":1.833,"w":2.75},
@@ -17,7 +17,9 @@
     {"p":[8547.69,-12618.75],"names":[{"n":"Allbogatan","a":-2.879},{"n":"Virdavägen","a":1.864}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm85687_-126507","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8570.49,-12645.52,-2.8]]}
+  ],
   "aprons": [],
   "dips": []
 }

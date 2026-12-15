@@ -307,10 +307,15 @@ export function kerbside(g: RoadGraph, crossings: XZ[], clear: (b: Box) => boole
   return out;
 }
 
-/** In front of garages: one car before the door, where there is room. */
+/** In front of garages: one car before the door, where there is room and nobody walks. */
 export function garageFronts(buildings: { id: string; kind: string; obb: { cx: number; cz: number; angle: number; len: number; wid: number } }[], g: RoadGraph, clear: (b: Box) => boolean): Bays[] {
   const out: Bays[] = [];
   const roads = g.edges.filter((e) => e.drivable && !e.tunnel && e.kind !== 'track');
+  const walks = g.edges.filter((e) => !e.drivable && !e.tunnel && e.kind !== 'track');
+  const walked = (b: Box) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => {
+    const p: XZ = [b.c[0] + b.ux * b.hu * i - b.uz * b.hv * j, b.c[1] + b.uz * b.hu * i + b.ux * b.hv * j];
+    return walks.some((w) => lineDist(p, w.pts) < w.width / 2);
+  }));
   for (const h of buildings) {
     if (h.kind !== 'garage') continue;
     const { cx, cz, angle, len, wid } = h.obb;
@@ -320,7 +325,7 @@ export function garageFronts(buildings: { id: string; kind: string; obb: { cx: n
       const d = Math.min(...roads.map((e) => lineDist([cx + dx * (half + 6), cz + dz * (half + 6)], e.pts)));
       if (d < 14 && (!best || d < best.d - 0.01)) best = { d, b };
     }
-    if (!best || !clear(best.b)) continue;
+    if (!best || walked(best.b) || !clear(best.b)) continue;
     out.push({ id: `garage:${h.id}`, kind: 'perpendicular', w: 2.4, l: 5, unpainted: true, private: true, use: 'home', at: [[r2(best.b.c[0]), r2(best.b.c[1]), r3(Math.atan2(-best.b.ux, -best.b.uz))]] });
   }
   return out;

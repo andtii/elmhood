@@ -8,6 +8,8 @@
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
 import { hashStr, rng } from '../world/nature/rand.ts';
+import { tileOfWorld } from '@elmhood/protocol';
+import region from '../../../../town/region.json';
 import { placedRings } from './placed.ts';
 
 export type XZ = [number, number];
@@ -155,10 +157,16 @@ export function makeHerds(t: GenTile): Herd[] {
     if (garden.length >= 8 && r() < 0.3) add(garden, r() < 0.5 ? 1 : 2);
     // streets and squares: always in the town centre, now and then elsewhere in town
     const { streets, squares } = streetSpots(t);
-    const centre = Math.abs(t.tx) <= 1 && Math.abs(t.ty) <= 1;
+    const centre = inCentre(t.tx, t.ty);
     if (streets.length >= 30 && (r() < 0.45 || centre)) add(streets, r() < 0.7 ? 1 : 2, true, squares.length ? squares : streets);
     return herds;
 }
+
+/** The tiles in the middle of each town of the region (town/region.json; Älmhult's is its station's, 0, 0). */
+const CENTRES = (region.towns as { x: number; z: number }[]).map((c) => tileOfWorld(c.x, c.z));
+/** Whether tile (tx, ty) is in a town's centre, within one tile of its middle: there the street deer,
+ *  boar and rabbits always are (and now and then elsewhere). The same for every client: plain data. */
+export const inCentre = (tx: number, ty: number) => CENTRES.some((c) => Math.abs(tx - c.tx) <= 1 && Math.abs(ty - c.ty) <= 1);
 
 /** Candidate spots on the tile's streets (every STEP metres) and squares; squares are also
  *  pedestrian streets and living streets, where a street herd prefers to start. */

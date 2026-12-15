@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import type { View } from './photosView.ts';
+import { groundLoaded } from './probeState.ts';
 
 /** One picture to take: the photo it goes beside, what to write over it, and where it goes. */
 export type Shot = { photo: Buffer; w: number; h: number; title: string; view: View; date: string; time: string; out: string };
@@ -20,7 +21,7 @@ async function until(what: string, ms: number, fn: () => Promise<boolean>) {
 }
 
 type Hooks = {
-  state(): { connected: boolean; tilesLoaded: number; travelling: boolean };
+  state(): { connected: boolean; tilesLoaded: number; lightShown?: number; travelling: boolean };
   player(): { x: number; z: number } | null;
   go(x: number, z: number, yaw: number): void;
   look(at: Omit<View, 'from'> | null): void;
@@ -28,16 +29,17 @@ type Hooks = {
 };
 declare const window: { __elmhood: Hooks };
 
-/** Until the player is at (x, z) and no more tiles come. */
+/** Until the player is at (x, z) and no more ground comes. */
 async function settle(page: Page, x: number, z: number) {
   await until(`the player at ${x.toFixed(0)}, ${z.toFixed(0)}`, 120_000, () => page.evaluate(([px, pz]) => {
     const e = window.__elmhood, s = e.state(), p = e.player();
     return s.connected && !s.travelling && !!p && Math.hypot(p.x - px!, p.z - pz!) < 25;
   }, [x, z]));
   let last = -1, same = 0;
-  await until('the tiles', 120_000, async () => {
-    const n = await page.evaluate(() => window.__elmhood.state().tilesLoaded);
-    same = n === last ? same + 1 : 0;
+  // the tiles round it, or between the towns the light ground's cells (probeState.ts): some, and no more coming
+  await until('the ground', 120_000, async () => {
+    const n = groundLoaded(await page.evaluate(() => window.__elmhood.state()));
+    same = n > 0 && n === last ? same + 1 : 0;
     last = n;
     return same >= 4;
   });

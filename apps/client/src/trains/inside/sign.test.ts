@@ -6,7 +6,7 @@ import { signText } from './sign.ts';
 const T = 1_000_000, S = 1000;
 const run = (from: number, to: number): Phase => ({ line: null as never, from: T + from * S, to: T + to * S, head: () => 0, v: () => 1 });
 const stand = (at: string, from: number, to: number): Phase => ({ ...run(from, to), stand: true, at });
-const plan = (phases: Phase[], calls?: string[]): Plan => ({ call: { to: 'Växjö' } as TrainCall, cars: [], length: 50, phases, t0: T, t1: T + 999 * S, calls });
+const plan = (phases: Phase[], calls?: string[]): Plan => ({ call: { to: 'Växjö' } as TrainCall, cars: [], length: 50, phases, set: '', t0: T, t1: T + 999 * S, calls });
 
 describe('the display inside a train', () => {
     const p = plan([run(0, 100), stand('Killeberg', 100, 160), run(160, 500), stand('Älmhult', 500, 560), run(560, 700)], ['Killeberg', 'Älmhult', 'Diö']);

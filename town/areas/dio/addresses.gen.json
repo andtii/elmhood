@@ -1,6 +1,6 @@
 {
   "generated": "tools/pipeline - do not edit",
-  "osm": "2026-12-13T08:19:51Z",
+  "osm": "2026-12-14T21:21:21Z",
   "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
   "addresses": [
     {"a":"Föreningsgatan 4","street":"Föreningsgatan","num":"4","x":5030.86,"z":-9479.68,"sx":5028.3,"sz":-9474.55,"yaw":-0.46,"b":"w1450111595"},

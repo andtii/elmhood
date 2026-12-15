@@ -29,7 +29,7 @@ const KT = 0.514444;
 
 // ---- adsb.lol response (readsb's aircraft.json fields; only the ones we use) ----
 export type AdsbAc = {
-  hex: string;
+  hex?: string;               // (every field may be missing: one odd aircraft must not cost the others)
   flight?: string;
   t?: string;
   category?: string;
@@ -135,7 +135,8 @@ export function currentSky(): PlaneSky {
 export function toPlanes(list: AdsbAc[], now: number): Plane[] {
   const out: Plane[] = [];
   for (const a of list) {
-    if (a.lat == null || a.lon == null || a.alt_geom == null || a.gs == null) {
+    const id = (a.hex ?? "").trim().toLowerCase();
+    if (id == "" || a.lat == null || a.lon == null || a.alt_geom == null || a.gs == null) {
       continue;
     }
     const alt = (a.alt_geom ?? 0) * FT;
@@ -146,7 +147,7 @@ export function toPlanes(list: AdsbAc[], now: number): Plane[] {
     const rate = a.geom_rate ?? a.baro_rate ?? 0;
     const seen = a.seen_pos ?? 0;
     out.push({
-      id: a.hex.trim().toLowerCase(),
+      id,
       call: (a.flight ?? "").trim(),
       type: a.t ?? "",
       cat: a.category ?? "",

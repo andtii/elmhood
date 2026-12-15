@@ -1,21 +1,53 @@
-// Terrain height sampling. Sources, best first:
-//   data/raw/lm/dem/*.tif   Lantmäteriet Markhöjdmodell (1-2 m, EPSG:3006): user-downloaded
-//   data/raw/dem/*.tif      Copernicus GLO-30 (30 m, EPSG:4326): fetched automatically
+// Terrain height sampling. Two sources:
+//   data/raw/lm/dem/   Lantmäteriet's Markhöjdmodell (the bare ground, lm.ts): `pnpm run fetch lm`.
+//                      Only for the areas in LM_AREAS.
+//   data/raw/dem/*.tif Copernicus GLO-30 (30 m, EPSG:4326): `pnpm run fetch dem`. All the others.
 // Copernicus is a surface model (includes trees/buildings), so it is smoothed a little.
 import { fromFile } from 'geotiff';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { RAW } from './paths.ts';
+import { RAW, TOWN } from './paths.ts';
 import type { Grid } from './proj.ts';
 import { frame, fromSweref } from './proj.ts';
+import { loadRegion } from './area.ts';
+import { areaKey } from './town-tiles.ts';
+import { oldShare, reaches } from './ease.ts';
+import { farBlocks, lakeShapes } from './build-lakes.ts';
+import { COARSE, FINE, LM_AREAS, lmHeights, type Res } from './lm.ts';
 
 export type Raster = {
-  crs: 'EPSG:3006' | 'EPSG:4326';
+  crs: 'EPSG:4326';
   originX: number; originY: number; resX: number; resY: number; // resY negative (north-up)
   width: number; height: number; data: Float32Array;
 };
 
-export type Dem = { source: string; height(x: number, z: number): number };
+/** `eased`: this ground is two grounds, `from` where `share` is 1 and `to` where it is 0 (ease.ts). Whoever
+ *  needs more than a height at a point (the railway's profile, rail.ts) reads each for itself. */
+export type Dem = { source: string; height(x: number, z: number): number; eased?: Eased };
+export type Eased = { from: Dem; to: Dem; share(x: number, z: number): number };
+
+/** A ground made from another by a rule (landforms.ts, ground-fixes.ts), in both its parts if it has two. */
+export function mapDem(dem: Dem, rule: (h: number, x: number, z: number) => number): Dem {
+  const e = dem.eased;
+  if (e) return easeDem(mapDem(e.from, rule), mapDem(e.to, rule), e.share);
+  return { source: dem.source, height: (x, z) => rule(dem.height(x, z), x, z) };
+}
+
+/** `from` where `share` is 1, `to` where it is 0. Neither is asked where it has no say. */
+export function easeDem(from: Dem, to: Dem, share: Eased['share']): Dem {
+  return {
+    source: `${to.source}, ${from.source} round the towns`, eased: { from, to, share },
+    height(x, z) { const w = share(x, z); return w >= 1 ? from.height(x, z) : w <= 0 ? to.height(x, z) : from.height(x, z) * w + to.height(x, z) * (1 - w); },
+  };
+}
+
+/** The mean of a ground within `r` metres of a point: for a grid so wide that a ditch or a bank between two
+ *  of its points would else count for all the land round it. */
+export function meanDem(dem: Dem, r: number, step: number): Dem {
+  const at: number[] = [];
+  for (let v = -r; v <= r; v += step) at.push(v);
+  return { source: dem.source, height(x, z) { let s = 0; for (const a of at) for (const b of at) s += dem.height(x + a, z + b); return s / at.length ** 2; } };
+}
 
 async function loadRasters(dir: string, crs: Raster['crs'], window?: [number, number, number, number]) {
   if (!existsSync(dir)) return [];
@@ -79,7 +111,7 @@ function seamSample(rs: readonly Raster[], r: Raster, X: number, Y: number): num
 
 /** The height at (X, Y) from the first raster that has a full bilinear sample there (so heights
  *  inside a tile are as they always were), else across the seam of two rasters that meet. Two
- *  tiles that meet (Copernicus' 1° tiles at 14°E, which runs through Osby) each stop half a pixel
+ *  tiles that meet (Copernicus' 1° tiles at 14°E) each stop half a pixel
  *  short of their seam for a sample of their own, so without this a strip along the seam had no
  *  height at all and the terrain fell to 0 m there. */
 export function sampleRasters(rs: readonly Raster[], X: number, Y: number): number | null {
@@ -102,7 +134,40 @@ function boxBlur(r: Raster, radius: number) {
   r.data = out;
 }
 
-export async function loadDem(grid: Grid): Promise<Dem> {
+/** Lantmäteriet's ground from the cells in `dir`: the fine ones where there are any, else the coarse.
+ *  Where there is neither it throws: the other model's ground lies metres off, and must not slip in. */
+export function lmDem(grid: Grid, dir = join(RAW, 'lm/dem')): Dem {
+  const f = frame(grid), at = (res: Res) => lmHeights(res, (key) => { const p = join(dir, `${res}m`, `${key}.lmh`); return existsSync(p) ? readFileSync(p) : null; });
+  const fine = at(FINE), coarse = at(COARSE);
+  return {
+    source: 'lantmateriet',
+    height(x, z) {
+      const [E, N] = f.worldToSwe(x, z), h = fine(E, N) ?? coarse(E, N);
+      if (h == null) throw new Error(`no height from Lantmäteriet at ${x}, ${z} (E ${E}, N ${N}): run \`pnpm run fetch lm\``);
+      return h;
+    },
+  };
+}
+
+/** The ground of an area ('far', 'line', a town's key, 'almhult'): Lantmäteriet's when it is in LM_AREAS;
+ *  between the towns eased into Copernicus round each town that isn't (ease.ts). */
+export async function loadDem(grid: Grid, area: string, areas: readonly string[] = LM_AREAS): Promise<Dem> {
+  if (!areas.includes(area)) return copernicus(grid);
+  const lm = lmDem(grid);
+  const old = loadRegion().towns.filter((t) => !areas.includes(areaKey(t.name)));
+  if (!old.length) return area === 'far' ? meanDem(lm, 20, 10) : lm;
+  const share = oldShare(old, lakeShapes(await farBlocks(join(TOWN, 'far'))));
+  if (area !== 'far' && area !== 'line') {
+    // a town by a lake that keeps the old ground (Diö by Möckeln, until Älmhult goes over) keeps it on its shore
+    // too, eased as the far blocks round it are, so the lake has one level and one shore. Only where that
+    // reaches its tiles: its tracks out of them take the line's heights
+    const s = grid.tileSize, box = { minX: grid.area.txMin * s, maxX: (grid.area.txMax + 1) * s, minZ: -(grid.area.tyMax + 1) * s, maxZ: -grid.area.tyMin * s };
+    return reaches(share, box, 0, 25) ? easeDem(await copernicus(grid), lm, share) : lm;
+  }
+  return easeDem(await copernicus(grid), area === 'far' ? meanDem(lm, 20, 10) : lm, share);
+}
+
+async function copernicus(grid: Grid): Promise<Dem> {
   const f = frame(grid);
   // the window is taken from two opposite corners, and lon/lat lies skewed on the grid: a long area
   // (the line, the far layer) pads its own (build-line.ts, build-far.ts). Changing it would move
@@ -110,18 +175,14 @@ export async function loadDem(grid: Grid): Promise<Dem> {
   const s = grid.tileSize, pad = 500;
   const [minE, minN] = f.worldToSwe(grid.area.txMin * s - pad, -grid.area.tyMin * s + pad);
   const [maxE, maxN] = f.worldToSwe((grid.area.txMax + 1) * s + pad, -(grid.area.tyMax + 1) * s - pad);
-  const lm = await loadRasters(join(RAW, 'lm/dem'), 'EPSG:3006', [minE, minN, maxE, maxN]);
   const [w, sLat] = fromSweref(minE, minN), [e, nLat] = fromSweref(maxE, maxN);
   const cop = await loadRasters(join(RAW, 'dem'), 'EPSG:4326', [w, sLat, e, nLat]);
   cop.forEach((r) => boxBlur(r, 1));
-  if (!lm.length && !cop.length) throw new Error('no terrain data: run `pnpm fetch dem`');
-  const source = lm.length ? 'lantmateriet' : 'copernicus-glo30';
+  if (!cop.length) throw new Error('no terrain data: run `pnpm run fetch dem`');
   return {
-    source,
+    source: 'copernicus-glo30',
     height(x, z) {
       const [E, N] = f.worldToSwe(x, z);
-      const v = sampleRasters(lm, E, N);
-      if (v != null) return v;
       const [lon, lat] = fromSweref(E, N);
       return sampleRasters(cop, lon, lat) ?? 0;
     },

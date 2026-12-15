@@ -20,6 +20,7 @@ import { onPoolCard, poolNote, poolWire } from '../pool/store.ts';
 import { onShufCard, shufNote, shufWire } from '../shuffle/store.ts';
 import { arcadeLink } from '../arcade/store.ts';
 import { courtWire } from '../court/session.ts';
+import { pingisWire } from '../pingis/session.ts';
 import { badWire } from '../badminton/session.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
@@ -27,7 +28,7 @@ import { lookSync } from './lookSync.ts';
 import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
-import { callApi, fetchJoin, type Joined } from './join.ts';
+import { callApi, joinAgain, type Joined } from './join.ts';
 
 export const INTERP_DELAY = 100; // ms
 
@@ -91,7 +92,7 @@ let joining = false;
 export async function connect(name: string, first?: Joined) {
     if (joining) return;
     joining = true;
-    let j = first ?? await fetchJoin(undefined, deviceLook());
+    let j = first ?? await joinAgain(hud.name, deviceLook());
     // the profile's look is the player's, unless the wardrobe's last save didn't reach it
     const sync = j.kind === 'token' ? lookSync(j.look, deviceLook(), lookUnsaved()) : { kind: 'same' as const };
     if (sync.kind === 'push') {
@@ -190,6 +191,7 @@ wire.send = (action, chat, text) => send({ type: 'chat', action, chat, text });
 golfWire.send = send;
 miniWire.send = send;
 courtWire.send = send;
+pingisWire.send = send;
 badWire.send = send;
 poolWire.send = send;
 shufWire.send = send;
@@ -231,6 +233,7 @@ function onMessage(m: ServerMessage) {
             callReset();
             break;
         case 'bikes': onBikes(m.list); break;
+        case 'online': hud.players = m.players; break;
         case 'roster': onRoster(m); break;
         case 'notice': onNotice(m); break;
         case 'call': onCallState(m); break;
@@ -241,7 +244,8 @@ function onMessage(m: ServerMessage) {
         case 'pool': onPoolCard(m.card); break;
         case 'shuffle': onShufCard(m.card); break;
         case 'arcade': arcadeLink.onMsg?.(m); break;
-        case 'court': courtWire.onMsg(m); badWire.onMsg(m); break;
+        case 'court': badWire.onMsg(m); break;
+        case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':
@@ -285,7 +289,6 @@ function onMessage(m: ServerMessage) {
             }
             // the snapshot is everything in our interest area: anything missing has left it
             for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
-            hud.players = remotes.size + 1;
             setGames(m.games ?? []);
             break;
         }

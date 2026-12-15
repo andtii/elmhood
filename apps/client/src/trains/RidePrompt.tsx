@@ -1,4 +1,5 @@
-// "Stig på" at an open door of a train standing at a platform, "Stig av" on it (X, the gamepad's RB, a
+// "Stig på" at an open door of a train standing at a platform ("Titta in" when it goes on to no station of ours,
+// with the reason under the banner: "Tåget lämnar kommunen"), "Stig av" on it (X, the gamepad's RB, a
 // tap; zone E), a line under the banner, and the dark while the train runs where nothing is drawn
 // faster than trains do (trains/riding.ts).
 import { component } from 'sigx';
@@ -11,7 +12,7 @@ import { ridePress, rideUi } from './riding.ts';
 import '../buses/buses.css';
 import './trains.css';
 
-const TEXT = { '': '', on: 'Stig på tåget', off: 'Stig av' };
+const TEXT = { '': '', on: 'Stig på tåget', look: 'Titta in', off: 'Stig av' };
 
 export const RidePrompt = component((ctx) => {
     const ui = ctx.signal({ free: true });

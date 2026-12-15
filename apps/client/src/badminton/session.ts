@@ -9,7 +9,7 @@ import { play } from '../games/state.ts';
 import { touch } from '../touch/input.ts';
 import { NO_PAD, newGame, step, type BadEvent, type Game, type Pad } from './sim.ts';
 import { blend, decodeFrame, decodePad, encodeFrame, encodePad, frameOf, type Frame } from './frame.ts';
-import { seatFor, takesKey } from '../court/sides.ts';
+import { EndScreen, MOVE_KEYS, seatFor, takesKey } from '../court/sides.ts';
 
 const EVERY = 50, ALIVE = 2000, BEHIND = 110, DT = 1 / 60;
 
@@ -41,6 +41,7 @@ type Live = {
 let live: Live | null = null;
 const keys = new Set<string>();
 let listening = false;
+const endScreen = new EndScreen();
 /** The keys the game uses (`readPad`): while it is played they are its alone. */
 export const BAD_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyE', 'KeyK']);
 /** In the capture phase, before the town's keys: the game's own keys stop here while it is played
@@ -48,6 +49,12 @@ export const BAD_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'K
  *  go always goes on, so nothing in town stays held. */
 function onKey(e: KeyboardEvent) {
     if (e.type === 'keyup') { keys.delete(e.code); return; }
+    if (live?.ended) {
+        // the end screen: Esc closes it, and a step (heard, but left to the town too) does
+        if (e.code === 'Escape') { endScreen.escape(); e.stopPropagation(); }
+        else if (takesKey(e.code, e.target as HTMLElement | null, true, MOVE_KEYS)) keys.add(e.code);
+        return;
+    }
     if (!takesKey(e.code, e.target as HTMLElement | null, !!live && !live.ended, BAD_KEYS)) return;
     e.stopPropagation();
     keys.add(e.code);
@@ -162,6 +169,7 @@ function finish(score: [number, number], aborted = false) {
     const l = live;
     if (!l || l.ended) return;
     l.ended = true;
+    endScreen.open(performance.now());
     bad.result = { score, seat: l.seat, two: bad.two, aborted };
     bad.score = score;
 }
@@ -189,6 +197,10 @@ export function badFrame(dt: number, now: number): BadView | null {
         else finish([...bad.score], true);
     }
     if (l.ended) {
+        if (bad.result) {
+            const p = readPad();
+            if (endScreen.goes(performance.now(), p.mx !== 0 || p.my !== 0)) bad.result = null;
+        }
         if (!bad.result) { live = null; bad.on = false; listen(false); return null; }
         const f = l.g ? frameOf(l.g) : l.frames.at(-1)?.f;
         return f ? { frame: f, board: l.board, seat: l.seat } : null;

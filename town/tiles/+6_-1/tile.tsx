@@ -65,14 +65,16 @@ function crashRail(b: Yard, pts: readonly XZ[]) {
 }
 
 export default component<TileLayerProps>((ctx) => {
-    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.heightAt, month: Number(environment.date.slice(5, 7)) };
+    const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: ctx.props.topAt, month: Number(environment.date.slice(5, 7)) };
+    /** the same, laid on the terrain as before: what follows the ground along a line or over an area (paving, paint, fences, rails), so a kerb doesn't step it */
+    const lay: Yard = { ...b, y: ctx.props.heightAt };
     const sheet = new MeshBuilder(), signs = new Stamps(), lamps: Lamp[] = [];
     const at = (x: number, z: number, angle: number) => new LocalFrame(x, z, angle, b.y(x, z));
     const A = STORE.angle;
     /** A flat strip painted on the ground, in the store's frame; split up, to lie on the slope. */
     const paint = (u0: number, u1: number, v0: number, v1: number, c = PAINT, up = 0.04) => {
         const nu = Math.max(1, Math.round((u1 - u0) / 3)), nv = Math.max(1, Math.round((v1 - v0) / 3));
-        const c3 = (u: number, v: number): V3 => { const [x, z] = P(u, v); return [x, b.y(x, z) + up, z]; };
+        const c3 = (u: number, v: number): V3 => { const [x, z] = P(u, v); return [x, lay.y(x, z) + up, z]; };
         for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) {
             const ua = u0 + ((u1 - u0) * i) / nu, ub = u0 + ((u1 - u0) * (i + 1)) / nu, va = v0 + ((v1 - v0) * k) / nv, vb = v0 + ((v1 - v0) * (k + 1)) / nv;
             b.m.quad(c3(ua, va), c3(ub, va), c3(ub, vb), c3(ua, vb), c, [0, 1, 0]);
@@ -91,7 +93,7 @@ export default component<TileLayerProps>((ctx) => {
     }
 
     // ---- before the front: bays inside the hedge, bollards along the kerb, bins, benches, the flags
-    hedge(b, [P(-6, 22), P(12, 22), P(30, 22), P(48, 22), P(60, 22)], 1.1, 0.95);
+    hedge(lay, [P(-6, 22), P(12, 22), P(30, 22), P(48, 22), P(60, 22)], 1.1, 0.95);
     for (let u = 2; u <= 36; u += 2.6) paint(u, u + 0.12, 12, 17);
     for (let u = -8; u < 100; u += 2.1) if (u < 44 || u > 52) bollard(b, ...P(u, 8.2));
     for (let u = 101; u < 139; u += 2.1) bollard(b, ...P(u, 12.4));
@@ -130,7 +132,7 @@ export default component<TileLayerProps>((ctx) => {
     const dock = (a: number, out: number): XZ => P(107.9 - a, -130.7 - out);
     trailer(b, ...dock(39.4, 1), D, 12.5, BLUE); trailer(b, ...dock(55.4, 1), D, 13.2, WHITE); trailer(b, ...dock(66, 1), D, 13.2, WHITE, true);
     for (const a of [23.6, 27, 30.4]) compactor(b, ...dock(a, 0.8), D);
-    crashRail(b, [[1608, 172], [1609.4, 178], [1611.5, 186], [1614, 193], [1617.5, 199]]);
+    crashRail(lay, [[1608, 172], [1609.4, 178], [1611.5, 186], [1614, 193], [1617.5, 199]]);
     {
         const [x, z] = [1672.5, 122], g = at(x, z, A);
         for (const m of [b.m, b.solid]) frameBox(m, g, -2, 2, -1.2, 1.2, -0.4, 2.4, KIOSK);
@@ -139,10 +141,10 @@ export default component<TileLayerProps>((ctx) => {
 
     // ---- the curved concrete wall, and the grass outside it
     const curve: XZ[] = [[1682.4, 125.4], [1686.6, 124], [1690, 121.4], [1692.4, 118], [1693.4, 114], [1692.6, 110], [1690.4, 106.4]];
-    for (let i = 0; i + 1 < curve.length; i++) rampWall(b, curve[i], curve[i + 1], 2, 2);
+    for (let i = 0; i + 1 < curve.length; i++) rampWall(lay, curve[i], curve[i + 1], 2, 2);
     {
         const inner = curve, outer: XZ[] = [[1681, 141.5], [1686.4, 138.4], [1692.5, 133], [1698, 128], [1702.6, 123], [1699, 117.6], [1694.4, 110.8]], n = 4;
-        const p = (i: number, k: number): V3 => { const x = inner[i][0] + ((outer[i][0] - inner[i][0]) * k) / n, z = inner[i][1] + ((outer[i][1] - inner[i][1]) * k) / n; return [x, b.y(x, z) + 0.07, z]; };
+        const p = (i: number, k: number): V3 => { const x = inner[i][0] + ((outer[i][0] - inner[i][0]) * k) / n, z = inner[i][1] + ((outer[i][1] - inner[i][1]) * k) / n; return [x, lay.y(x, z) + 0.07, z]; };
         for (let i = 0; i + 1 < inner.length; i++) for (let k = 0; k < n; k++) b.m.quad(p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1), GRASS, [0, 1, 0]);
     }
 

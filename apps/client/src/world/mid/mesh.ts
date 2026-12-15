@@ -15,8 +15,11 @@ export type MidMesh = {
 
 /** `stride`: take every stride-th height (mid: 1 is 25 m, 2 is 50 m on phones). `sink`: how far the
  *  ground and canopy go under the true ground; `skirts`: walls down at each sub-cell's edges;
- *  `minArea`: buildings smaller than this (m²) are left out. */
-export type MidOptions = { stride: number; sink?: number; skirts?: boolean; minArea?: number };
+ *  `minArea`: buildings smaller than this (m²) are left out; `walls`: without skirts, the edges of each sub-cell that
+ *  get one all the same (bits WALL), WALL_DOWN deep. */
+export type MidOptions = { stride: number; sink?: number; skirts?: boolean; minArea?: number; walls?: Uint8Array | null };
+/** A sub-cell's edges in `walls`, and how far a wall there hangs down (m). */
+export const WALL = { n: 1, s: 2, w: 4, e: 8 }, WALL_DOWN = 15;
 
 /** Whether the block has land in sub-cell `sub` (a block of more than 32 sub-cells has it in all). */
 export const hasCell = (b: MidBlock, sub: number) => b.subs * b.subs > 32 || ((b.cells >>> sub) & 1) === 1;
@@ -86,18 +89,22 @@ export function midGround(b: MidBlock, o: MidOptions): MidMesh {
             // the same diagonal as the terrain mesh: (i, j) to (i+1, j+1)
             out.quad(p, p + m, p + m + 1, p + 1);
         }
-        if (o.skirts === false) continue;
+        const wall = o.skirts === false ? o.walls?.[sub] ?? 0 : 15, down = o.skirts === false ? WALL_DOWN : SKIRT;
+        if (!wall) continue;
         // skirts: each edge's vertices again, lower, the wall facing out
         const edge = (ks: number[], flip: boolean) => {
             const top = ks.map((k) => first + k), low = top.map((t) => {
                 const x = out.pos[t * 3]!, y = out.pos[t * 3 + 1]!, z = out.pos[t * 3 + 2]!;
                 out.uv.push(out.uv[t * 2]!, out.uv[t * 2 + 1]!);
-                return out.v(x, y - SKIRT, z, sub);
+                return out.v(x, y - down, z, sub);
             });
             for (let k = 0; k + 1 < top.length; k++) if (flip) out.quad(top[k]!, top[k + 1]!, low[k + 1]!, low[k]!); else out.quad(top[k]!, low[k]!, low[k + 1]!, top[k + 1]!);
         };
         const row = (r: number) => Array.from({ length: m }, (_, a) => r * m + a), col = (c: number) => Array.from({ length: m }, (_, r) => r * m + c);
-        edge(row(0), true); edge(row(m - 1), false); edge(col(0), false); edge(col(m - 1), true);
+        if (wall & WALL.n) edge(row(0), true);
+        if (wall & WALL.s) edge(row(m - 1), false);
+        if (wall & WALL.w) edge(col(0), false);
+        if (wall & WALL.e) edge(col(m - 1), true);
     }
     return out.done(true);
 }

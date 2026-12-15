@@ -1,13 +1,13 @@
-// Everything worth going to on the town map (pure, tested in pois.test.ts): every game's place
-// (games/spots.ts: the boards, bangolf, the arcades, the lit tracks), and the sights: the town hall,
-// the stations, the bus terminal, the library, the churches, the schools, sports halls and the
-// ishall, the culture houses, hotels, the health centre, IKEA, Stortorget, the water tower.
-// The sights come from the towns' places (places.gen.json, areas/<town>/places.gen.json) and the
-// line's stations (line.gen.json); a short list here only for what neither has, and the tower's door. Shops and offices
-// stay the map's dots with names (Map.tsx).
+// Everything on the town map one can do something at, or travel from (pure, tested in pois.test.ts):
+// every game's place (games/spots.ts: the boards, bangolf, the arcades, the lit tracks, the rinks, the
+// skateparks), the stations, the bus terminal, Stortorget, the water tower, and a place with a room one
+// can go into (a hall in its tile's halls.ts: kommunhuset's Idéverkstan and Historiken). Churches, schools,
+// hotels, the library and the like are in the search, not on the map. Shops and offices are names with an
+// open dot, shown with Affärer (Map.tsx).
 //
-// Only what we have made is on the map (`isMade`): a place whose building has a building.tsx of its
-// own. A place comes on the map with its building.tsx; nothing to list by hand.
+// A place comes on the map by itself once its building has a hall (`withRooms`): nothing to list by hand.
+// The places come from the towns' places.gen.json, the stations from the line (line.gen.json); a short
+// list here only for what neither has, and the tower's door.
 //
 // A tap on one selects it; "Ta mig dit" jumps to just before its door or entrance, facing it
 // (`land`; map/landing.ts finds a clear spot there). Nothing is opened or started from the map:
@@ -16,6 +16,7 @@ import type { GameKind, TownPlace } from '@elmhood/protocol';
 import type { GameSpot } from '../games/spots.ts';
 import { world, type Rink } from '../skating/rink.ts';
 import type { Park } from '../skateboard/park.ts';
+import { footOf, type SledHill } from '../sledding/sled.ts';
 
 export type PoiGroup = 'spel' | 'plats';
 export type Poi = {
@@ -40,7 +41,7 @@ export type Poi = {
 /** Every kind of game a board can be (a new one doesn't typecheck without its word), the arcades and the lit tracks. */
 const GAME_WORD: Record<GameKind | 'arcade' | 'elljus', string> = {
     discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', hockey: 'Ishockey', badminton: 'Badminton',
-    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', arcade: 'Arkad', elljus: 'Elljusspår',
+    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', pingis: 'Pingis', arcade: 'Arkad', elljus: 'Elljusspår',
 };
 
 /** The games' places: one mark each, at its entrance. */
@@ -90,12 +91,34 @@ export function sightOf(p: Pick<TownPlace, 'kind' | 'type' | 'name'>): Sight | n
  *  those; a place drawn by OSM's data alone (a generated block) is in the search but not on the map. */
 export const isMade = (p: Pick<TownPlace, 'tile' | 'b'>, hand: (tile: string, building: string) => boolean): boolean => !!p.b && hand(p.tile, p.b);
 
-/** The sights among a town's places that we have made (`isMade`). One stands before a place's door, facing it. */
-export function placePois(places: readonly TownPlace[], hand: (tile: string, building: string) => boolean): Poi[] {
+/** The buildings (OSM id) of a tile that have a room one can go into: a hall (hall/types.ts) whose floor's
+ *  middle lies inside the building's footprint. */
+export function withRooms(buildings: readonly { id: string; footprint: [number, number][] }[], floors: readonly [number, number][][]): Set<string> {
+    const out = new Set<string>();
+    for (const f of floors) {
+        if (!f.length) continue;
+        const x = f.reduce((a, p) => a + p[0], 0) / f.length, z = f.reduce((a, p) => a + p[1], 0) / f.length;
+        const b = buildings.find((q) => inside(q.footprint, x, z));
+        if (b) out.add(b.id);
+    }
+    return out;
+}
+function inside(ring: readonly [number, number][], x: number, z: number) {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
+        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+}
+
+/** The places with a room one can go into (`room`: its building has one, withRooms) and a building we have made
+ *  (`isMade`): a mark each, before its door, facing it. A church, a school, a hotel … without one is none. */
+export function placePois(places: readonly TownPlace[], hand: (tile: string, building: string) => boolean, room: (p: TownPlace) => boolean = () => false): Poi[] {
     const out: Poi[] = [];
     for (const p of places) {
         const s = sightOf(p);
-        if (!s || !isMade(p, hand)) continue;
+        if (!s || !isMade(p, hand) || !room(p)) continue;
         const d = p.door;
         const land = d ? { x: d.x + d.nx * 2.2, z: d.z + d.nz * 2.2, yaw: Math.atan2(d.nx, d.nz) } : { x: p.x, z: p.z, yaw: 0 };
         out.push({ id: `place:${p.id}`, group: 'plats', icon: s.icon, name: p.name, what: s.what, x: d ? d.x : p.x, z: d ? d.z : p.z, land, prio: s.prio, bg: SIGHT_BG, ink: SIGHT_INK });
@@ -133,11 +156,9 @@ export const EXTRA: Poi[] = [
 ];
 
 /** The other built towns' stations, as `stationPois` finds them in line.gen.json (300 kB, too much to
- *  fetch for two marks: `pois.test.ts` checks these against it). */
+ *  fetch for one mark: `pois.test.ts` checks these against it). */
 export const STATIONS: Poi[] = [
-    { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4891.8, z: -9132.8, land: { x: 4891.8, z: -9132.8, yaw: -0.792 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
-    { id: 'station:Killeberg', group: 'plats', icon: '🚉', name: 'Killeberg station', what: 'Tågstation', x: -2451.0, z: 8408.9, land: { x: -2451.0, z: 8408.9, yaw: -0.602 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
-    { id: 'station:Osby', group: 'plats', icon: '🚉', name: 'Osby station', what: 'Tågstation', x: -8954.4, z: 18772.2, land: { x: -8954.4, z: 18772.2, yaw: -0.48 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
+    { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4880.4, z: -9100.3, land: { x: 4880.4, z: -9100.3, yaw: -0.864 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
 ];
 
 /** The school rinks (skating/, section 50), while they are ice: a mark at the gate in the middle of
@@ -155,6 +176,13 @@ export function rinkPois(rinks: readonly Rink[]): Poi[] {
 export function parkPois(parks: readonly Park[]): Poi[] {
     return parks.map((p) => ({ id: `skate:${p.id}`, group: 'spel', icon: '🛹', name: p.name, what: 'Skatepark', x: p.rack.x, z: p.rack.z,
         land: { x: p.rack.x, z: p.rack.z, yaw: p.rack.yaw, beside: true }, prio: 3, bg: '#3b3b44', ink: '#ffd23f' }));
+}
+
+/** The sledding hills (sledding/, mtb/, section 54): a mark at the top, named by what one does there
+ *  now (a pulka while there is `snow` to sled on, else the MTB trails); one lands at the foot, facing up. */
+export function hillPois(hills: readonly SledHill[], snow: boolean): Poi[] {
+    return hills.map((h) => ({ id: `hill:${h.name}`, group: 'spel', icon: snow ? '🛷' : '🚵', name: h.name, what: snow ? 'Pulka' : 'MTB', x: h.x, z: h.z,
+        land: footOf(h), prio: 3, bg: snow ? '#1d3f5e' : '#d5ecb4', ink: snow ? '#e8f6ff' : '#27401b' }));
 }
 
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */

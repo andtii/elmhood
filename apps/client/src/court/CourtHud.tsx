@@ -6,6 +6,7 @@ import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { pressLeave } from '../games/Leave.tsx';
 import { closeResult, court, courtTouch } from './session.ts';
+import { sideWord as side } from './sides.ts';
 import { KITS } from './Court.tsx';
 import './court.css';
 
@@ -18,10 +19,6 @@ const hold = (k: keyof typeof courtTouch) => ({
     onPointerLeave: () => { courtTouch[k] = false; },
 });
 
-function side(t: number, seat: number, two: boolean): string {
-    if (t === seat) return two ? 'Du' : 'Ditt lag';
-    return two ? 'Motståndaren' : 'Datorn';
-}
 
 export const CourtHud = component(() => {
     let was = false;
@@ -33,14 +30,14 @@ export const CourtHud = component(() => {
         const r = c.result;
         if (r) {
             const mine = r.score[r.seat]!, theirs = r.score[1 - r.seat]!;
-            const word = r.aborted ? 'Matchen avbröts' : mine > theirs ? 'Ni vann!' : mine < theirs ? (r.two ? 'Motståndaren vann' : 'Datorn vann') : 'Oavgjort';
+            const word = r.aborted ? 'Matchen avbröts' : mine > theirs ? 'Ni vann!' : mine < theirs ? (r.two ? 'Motståndarna vann' : 'Datorn vann') : 'Oavgjort';
             return (
                 <div class="ct-end" onPointerDown={stop}>
                     <div class="ct-end-head">{!r.aborted && mine > theirs ? '🏆 ' : ''}{word}</div>
                     <div class="ct-end-score">
-                        <span class="ct-team" style={{ background: KITS[0]!.shirt }}>{side(0, r.seat, r.two)}</span>
+                        <span class="ct-team" style={{ background: KITS[0]!.shirt }}>{side(0, r.seat, r.two, r.mates)}</span>
                         <b>{r.score[0]} – {r.score[1]}</b>
-                        <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, r.seat, r.two)}</span>
+                        <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, r.seat, r.two, r.mates)}</span>
                     </div>
                     <p>Tack för matchen! Spela igen vid tavlan bredvid planen.</p>
                     <button class="ct-btn" onClick={closeResult}>Stäng</button>
@@ -50,11 +47,11 @@ export const CourtHud = component(() => {
         return (
             <>
                 <div class="ct-bar" onPointerDown={stop}>
-                    <span class="ct-team" style={{ background: KITS[0]!.shirt }}>{side(0, c.seat, c.two)}</span>
+                    <span class="ct-team" style={{ background: KITS[0]!.shirt }}>{side(0, c.seat, c.two, c.mates)}</span>
                     <b class="ct-score">{c.score[0]}</b>
                     <span class={c.ot ? 'ct-clock ot' : 'ct-clock'}>{c.ot ? 'Sudden death ' : ''}{clock(c.clock)}</span>
                     <b class="ct-score">{c.score[1]}</b>
-                    <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, c.seat, c.two)}</span>
+                    <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, c.seat, c.two, c.mates)}</span>
                     <button class="ct-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
                 {c.banner && <div class="ct-banner" style={{ color: c.bannerTeam >= 0 ? KITS[c.bannerTeam]!.shirt : '#F6EFE4' }}>{c.banner}</div>}

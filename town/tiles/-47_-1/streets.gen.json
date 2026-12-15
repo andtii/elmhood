@@ -1,0 +1,16 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-47_-1",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[-11707.93,249.04],"names":[{"n":"Gamla Hallarydsvägen","a":-2.33},{"n":"Svarvarevägen","a":3.002}]},
+    {"p":[-11650.57,245.28],"names":[{"n":"Lillåvägen","a":-0.976},{"n":"Svarvarevägen","a":-2.764}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-117397_2198","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-11738.37,227.72,-2.976]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

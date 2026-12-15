@@ -20,6 +20,7 @@ import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import type { PerfReport } from '../../apps/client/src/perf.ts';
 import type { Prices } from '../../apps/client/src/meter/parts.ts';
 import { frames as framesOf, inside, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
+import { groundLoaded } from './probeState.ts';
 
 const argv = process.argv.slice(2);
 const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -44,6 +45,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     lokstallarna: [-140.3, 407.4, 1.36],  // inside Lokstallarna's middle door (-1_-2): the arcade, its screens and people, at the bar
     lokdoor: [-107, 414.5, 1.36],  // 25 m out before Lokstallarna's middle door, looking in (-1_-2): what the arcade costs from outside
     lokback: [-185, 397.7, -1.78], // behind Lokstallarna's back wall, looking at it (-1_-2): nothing of the arcade can be seen
+    paradis: [-1535, -985, 1.5708], // at Paradisbacken's foot (-7_+3), looking up the hill: the pulka run, the trails' posts
     elljus: [-1731, 1093.7, 0],  // on Klöxhultsrundan at its start by OK Älme's club house (-7_-5): the lit track, along it
     pubs: [279, -308, 1.2],        // on Norra Esplanaden between Blackbird (+0_+1, ahead) and Two Guys (+1_+1, behind): an owner's iPad had 25 fps here
     blackbird: [257.96, -312.35, 2.773],  // Blackbird's pool table, from behind its head end (+0_+1)
@@ -51,15 +53,25 @@ const SPOTS: Record<string, [number, number, number]> = {
     skatepark: [488, -772, 0],     // on the skatepark's slab (+1_+3), its ramps ahead (skateboard/; --query skate=off without it)
     twoguys: [290, -293, 0],       // inside Two Guys, on the street floor (+1_+1)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
+    eneryda: [12550, -16878, 0],   // Eneryda, the village in the north (+50_+67), a town of the region
+    borox: [12692, -17122, 0],     // on Viregatan at Borox in Eneryda (+50_+68): the hall south of it, Tubagatan 4's works
+    sawmill: [13610, -16741, 0],   // on the yard's road at the sawmill east of Eneryda (+54_+67), its halls and sheds
+    virestad: [12512, -8157, 0],   // Virestad, by the church and the stop Virestad kyrka (+50_+32), a town of the region
+    delary: [-11200, 150, 0],      // Delary, by the bank and the stop Delary on Hallandsvägen (-45_-1), a town of the region
+    hallaryd: [-15600, 7050, 0],   // Hallaryd, between the church and the sockenstuga (-63_-29), a town of the region
+    goteryd: [-15500, -2490, 0],   // Göteryd, between the church and the stop Göteryd (-62_+9), a town of the region
+    pjatteryd: [-6600, -10330, 0],  // Pjätteryd, between the church and the stop Pjätteryd (-27_+41), a town of the region
+    haradsback: [19600, 2510, 0],   // Häradsbäck, between Handelsboden and Härlunda kyrka (+78_-11), a town of the region
+    karaboke: [7912, 40, 0],      // the stop Kåraböke on the old road by Bråthult (line 130), out between Häradsbäck and Älmhult
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
-    osby: [-8955, 18775, 0],         // Osby's station (-36_-76), between its two platforms, a town of the region
-    osbygatan: [-9127, 18823, 0.4],  // Västra Storgatan in Osby (-37_-76), at its shops: ICA, Brio Lekoseum
-    lonsboda: [11200, 17140, 0],     // Lönsboda by Coop and the cafés (+44_-69), a town of the region
-    lonsbodagatan: [11202, 16646, 0.3],  // Östra Järnvägsgatan in Lönsboda (+44_-67)
+    liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)
     wood: [2195, -4965, 0],        // a wood between Älmhult and Diö, on the light ground (world/light/)
     field: [2495, -5485, 2.2],     // a field between Älmhult and Diö, on the light ground
+    border: [-780, 4560, 2.6],     // by the line at the kommun's border, looking out over it: the scenery outside (world/border.ts)
+    overpass: [2911, -5481, 0.32],  // the road Älmhult-Diö on its ramp up to the bridge over the line (world/light/banks.ts)
+    handover: [2860, -6368, 1.57],  // the hand-over on the road Älmhult-Diö, where cars go on from one town's graph to the other's (traffic links)
+    handover3: [6700, -11225, 2.2],  // the hand-over on Växjövägen between Diö and Liatorp (traffic links)
     shore: [826, -2903, 1.57],     // Möckeln's shore at Älmhult's northern edge, looking out over the lake (world/water/)
-    killeberg: [-2440, 8330, 0],   // Killeberg's station (-10_-34), a town of the region on the line south
 };
 const PAGES: Record<string, object> = {
     phone: { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
@@ -105,7 +117,7 @@ async function serve() {
 }
 
 type Probe = {
-    state(): { connected: boolean; id: number; tilesLoaded: number; travelling: boolean };
+    state(): { connected: boolean; id: number; tilesLoaded: number; lightShown?: number; travelling: boolean };
     player(): { x: number; z: number } | null;
     physics(): { tickMs: number; ticks: number; bodies: number };
     go(x: number, z: number, yaw: number): void;
@@ -132,7 +144,8 @@ async function traced(cdp: CDPSession, during: () => Promise<void>): Promise<Tra
 async function settle(page: Page, x: number, z: number) {
     await until(`the player at ${x}, ${z}`, 120000, () => ev(page, (e, [px, pz]) => { const s = e.state(), m = e.player(); return s.connected && s.id >= 0 && !s.travelling && !!m && Math.hypot(m.x - px, m.z - pz) < 40; }, [x, z]), 300);
     let last = -1, same = 0;
-    await until('the tiles', 120000, async () => { const n = await ev(page, (e) => e.state().tilesLoaded); same = n === last ? same + 1 : 0; last = n; return same >= 4; }, 700);
+    // the tiles, or between the towns the light ground's cells (probeState.ts): some, and no more coming
+    await until('the ground', 120000, async () => { const n = groundLoaded(await ev(page, (e) => e.state())); same = n > 0 && n === last ? same + 1 : 0; last = n; return same >= 4; }, 700);
 }
 
 async function go(page: Page, x: number, z: number, yaw: number) {
@@ -257,8 +270,8 @@ async function measure(kind: string, out: Record<string, unknown>) {
             const mean = (k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => drawn.reduce((s, r) => s + sum(r, k), 0) / drawn.length;
             const worst = (k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => Math.max(...drawn.map((r) => sum(r, k)));
             const last = drawn.at(-1)!;
-            const tiles = await ev(page, (e) => e.state().tilesLoaded);
-            console.log(`\n${kind} ${name} (${tiles} tiles)`);
+            const st = await ev(page, (e) => e.state());
+            console.log(`\n${kind} ${name} (${st.tilesLoaded} tiles${st.lightShown ? `, ${st.lightShown} light cells` : ''})`);
             console.log(`  draws ${n0(mean('draws'))} + ${n0(mean('shadowDraws'))} shadow   triangles ${n0(mean('tris'))} (most ${n0(worst('tris'))}) + ${n0(mean('shadowTris'))} shadow   programs ${last.programs}  textures ${last.textures}  materials ${last.materials}  objects ${last.objects}`);
             console.log(`  CPU ${n2(f.perFrame)} ms a frame (${f.frames} frames, longest task ${n1(f.longest)} ms), GC ${n2(f.gcPerFrame)} ms a frame, longest ${n1(f.gcLongest)} ms   physics tick ${n2(phys.tickMs)} ms, ${phys.bodies} bodies   heap ${n0(heap)} MB + arrays ${n0(arrays)} MB   vertices ${n0(last.geometryMB)} MB (${n0(last.keptMB)} in the page too)  textures ${n0(last.textureMB)} MB`);
             console.log(`  loading: ${n0(l.busy)} ms of CPU, ${l.long.length} tasks over 50 ms (${l.long.slice(0, 8).map(n0).join(', ')}), GC ${n0(l.gc)} ms`);
@@ -268,7 +281,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
                 console.log(`    ${k.padEnd(34)} ${n0(v.tris).padStart(10)} tris ${n1(v.draws).padStart(7)} draws   shadow ${n0(v.shadowTris).padStart(9)} ${n1(v.shadowDraws).padStart(6)}   ${n1(last.memory[k] ?? 0).padStart(6)} MB`);
             const total = sys.reduce((s, [, v]) => s + v, 0);
             console.log(`    CPU by part (%): ${sys.slice(0, 18).map(([k, v]) => `${k} ${n1(v / total * 100)}`).join(', ')}`);
-            out[`${kind} ${name}`] = { tiles, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, keptMB: last.keptMB, textureMB: last.textureMB, heap, arrays, cpu: f, load: l, systems: sys, memory: last.memory };
+            out[`${kind} ${name}`] = { tiles: st.tilesLoaded, drawn: rows, draws: mean('draws'), shadowDraws: mean('shadowDraws'), tris: mean('tris'), trisMost: worst('tris'), shadowTris: mean('shadowTris'), programs: last.programs, textures: last.textures, materials: last.materials, objects: last.objects, geometryMB: last.geometryMB, keptMB: last.keptMB, textureMB: last.textureMB, heap, arrays, cpu: f, load: l, systems: sys, memory: last.memory };
         }
     } finally {
         await Promise.race([browser.close().catch(() => {}), sleep(4000)]);

@@ -1,0 +1,50 @@
+/* A pingis match's HUD (PingisHud.tsx): the town's HUD steps aside but the menu and the voice chip,
+   so talking goes on while one plays (section 12). */
+.pingis-play .hud-tl, .pingis-play .hud-tr > :not(.dock-menu), .pingis-play .hud-hints, .pingis-play .chat-prompt, .pingis-play .lk-pill { display: none; }
+.pingis-play .touch .tbtn:not(.tb-mic), .pingis-play .touch .tprompt, .pingis-play .touch .stick-hint { display: none; }
+
+.pg-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 10px; border-radius: 14px; background: linear-gradient(180deg, #1c2f45f7, #14223af2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: 0 4px 14px #0006; }
+.pg-name { padding: 3px 10px; border-radius: 8px; background: #ffffff1f; font-weight: 700; }
+.pg-us { background: #ff8a3d; color: #1c2230; }
+.pg-score { min-width: 24px; text-align: center; font-size: 24px; }
+.pg-dash { opacity: 0.6; }
+.pg-left { opacity: 0.85; }
+.pg-lives i { font-style: normal; color: #ffffff33; margin: 0 1px; font-size: 16px; }
+.pg-lives i.on { color: #ff5a6a; }
+.pg-quit { border: 0; border-radius: 8px; padding: 3px 9px; background: #F6EFE41a; color: inherit; font: 600 12px Nunito, system-ui, sans-serif; cursor: pointer; }
+@media (max-width: 560px) { .pg-bar { gap: 6px; font-size: 12px; } .pg-score { font-size: 19px; } }
+
+.pg-why { position: absolute; left: 50%; top: calc(var(--banner-top) + 50px); transform: translateX(-50%); padding: 2px 10px; border-radius: 8px; background: #0008; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+
+.pg-banner { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); color: #ffd15a; font: 800 58px Fredoka, Nunito, system-ui, sans-serif; letter-spacing: 0.03em; -webkit-text-stroke: 3px #1c2230; paint-order: stroke fill; text-shadow: 0 6px 18px #0008; pointer-events: none; animation: pg-pop 0.3s ease-out; white-space: nowrap; }
+.pg-banner.bad { color: #9fc6ff; }
+@keyframes pg-pop { from { transform: translateX(-50%) scale(1.7); opacity: 0; } }
+@media (max-width: 560px) { .pg-banner { font-size: 40px; } }
+
+.pg-doing { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 230px); padding: 8px 16px; border-radius: 14px; background: #1c2f45ee; color: #F6EFE4; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; box-shadow: 0 4px 14px #0006; }
+.pg-doing.pg-run { background: #b8561cee; }
+.pg-doing.pg-serve { background: #2b6b3fee; }
+.pg-hint { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 230px); padding: 4px 12px; border-radius: 10px; background: #0007; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; }
+
+.pg-help { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; gap: 14px; padding: 6px 12px; border-radius: 12px; background: #1c2f45d9; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; }
+.pg-help kbd { padding: 1px 6px; margin: 0 2px; border-radius: 5px; background: #F6EFE422; font: 600 12px ui-monospace, Menlo, monospace; }
+
+.pg-pad { position: absolute; right: calc(var(--edge-r, 0px) + 14px); bottom: calc(var(--edge-b, 0px) + 18px); width: 190px; height: 170px; pointer-events: none; }
+.pg-tb { position: absolute; border: 0; border-radius: 50%; color: #fff; font: 700 15px Fredoka, Nunito, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; box-shadow: 0 4px 12px #0006; }
+.pg-tb:active { transform: scale(1.06); }
+.pg-skruv { right: 0; bottom: 0; width: 88px; height: 88px; background: #d8342c; }
+.pg-skar { right: 96px; bottom: 6px; width: 72px; height: 72px; background: #2a62c9; }
+.pg-serve { right: 20px; bottom: 100px; width: 64px; height: 64px; background: #2b8a4a; font-size: 13px; }
+.pg-run { right: 0; bottom: 0; width: 96px; height: 96px; background: #e0752a; }
+
+.pg-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); box-sizing: border-box; padding: 18px 20px; border-radius: 18px; background: #1c2f45f5; color: #F6EFE4; font: 15px Nunito, system-ui, sans-serif; text-align: center; pointer-events: auto; box-shadow: 0 10px 30px #0008; }
+.pg-end-head { font: 800 28px Fredoka, Nunito, system-ui, sans-serif; margin-bottom: 8px; }
+.pg-end-score { font: 800 34px Fredoka, Nunito, system-ui, sans-serif; }
+.pg-btn { margin-top: 8px; border: 0; border-radius: 12px; padding: 10px 22px; background: #ff8a3d; color: #1c2230; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
+
+/* the waiting room: which game (lobby.tsx) */
+.pg-modes { display: flex; gap: 6px; margin-top: 10px; }
+.pg-mode { flex: 1; border: 2px solid #ffffff22; border-radius: 12px; padding: 8px 6px; background: #0000001f; color: inherit; font: 700 14px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; }
+.pg-mode small { display: block; font: 12px Nunito, system-ui, sans-serif; opacity: 0.75; }
+.pg-mode.on { border-color: #ff8a3d; background: #ff8a3d33; }
+.pg-mode:disabled { opacity: 0.45; cursor: default; }

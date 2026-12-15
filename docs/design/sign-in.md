@@ -12,6 +12,8 @@ the owner on 2026-12-11.
 - After that the game offers a **passkey**: next time Face ID, a fingerprint or the screen lock.
 - **Google** works the same way once its keys are set (`deploy/cloudflare/set-google-key.sh`).
 - A guest who signs in for the first time **becomes** the account: same player id, name and figure.
+- Somebody new, with no guest in that browser, signs in on the title screen like everybody else. When
+  the code is right (or Google has answered) they pick a name, and have an account at once.
   Anyone else becomes the account they have, with its figure; the guest they were is deleted.
 - An account's name is its own. If another account has it already, the new one gets a number.
 - The account panel: the ways in, signing out, downloading your data, deleting the account.
@@ -33,6 +35,12 @@ Everything is in `packages/protocol/src/signin.ts`, run by the Worker (D1) and t
 - **Codes.** Kept as an HMAC under `JOIN_KEY`, so a copy of the database gives no codes. 10 minutes,
   5 guesses, once. To one address at most 4 an hour and 10 a day; to everyone 300 a day (the plan
   includes 3 000 mails a month). The answer is the same whether or not the address has an account.
+- **Somebody new.** The right code for an address without an account, where nobody plays, answers
+  `{pick}`: a flow of its own (10 minutes, 20 names) that says who they are. `POST /new {flow: pick,
+  name, look}` makes the player, the account and the session in one go, with a new guest's limits and
+  bars and the name rules; only then is the code used up. After Google the flow is in an HttpOnly
+  cookie (`eh_n`) and the page comes back to `?konto=namn`. Until the code is right nothing says
+  whether the address has an account.
 - **Sessions.** Every sign-in makes a new cookie and ends the old one, so a cookie someone planted
   before the sign-in is worth nothing after it. A second sign-in on another device leaves the first.
 - **Changing an account** (ways in, deleting) needs a sign-in within 15 minutes, so a computer left

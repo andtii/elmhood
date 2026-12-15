@@ -11,8 +11,9 @@ import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
 import { loadedHalls } from '../hall/found.ts';
+import { tableHere } from '../hall/tables.ts';
 import { serverNow } from '../net/clock.ts';
-import { tableOf, groupWord, padSpin, pullPower } from './frame.ts';
+import { groupWord, padSpin, pullPower } from './frame.ts';
 import { POOL_BOARDS, poolAct } from './Pool.tsx';
 import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
 import { load, save } from '../storage.ts';
@@ -31,7 +32,7 @@ function shownCard(): PoolCard | null {
     if (c.seats.some((s) => s.id === play.myId)) return c.over || iPlayIn(c.game) ? c : null;
     const b = POOL_BOARDS.find((x) => x.id === c.board);
     if (!b) return null;
-    const t = tableOf(b);
+    const t = tableHere(b);
     return Math.hypot(me.position.x - t.x, me.position.z - t.z) < POOL_WATCH && sameRoom(loadedHalls(), t, me.position) ? c : null;
 }
 

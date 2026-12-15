@@ -30,6 +30,8 @@ export type GameLobbyDef = {
     words: { solo: string; host: string; quick: string; session: string; none: string };
     /** how many may play one session */
     most: number;
+    /** more of the waiting room, under its seats (a team game's sides) */
+    Room?: (p: { g: GameInfo }) => unknown;
 };
 
 const defs = new Map<GameKind, GameLobbyDef>();

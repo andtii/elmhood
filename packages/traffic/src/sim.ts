@@ -98,6 +98,11 @@ type Car = {
 };
 
 type Plan = { req: number; reqV: number; cap: number };
+/** What lies just past a link node on the other town's graph (links.ts): how far from the node to the back of the
+ *  first car there (or where to stop for someone in the road), and how fast it goes. */
+export type Beyond = { gap: number; v: number };
+/** A car that reached a link node, for the other town's graph to take on (links.ts). */
+export type Handed = { id: number; kind: number; v: number; over: number; t: number; node: number };
 /** Where a player stood still from (server ms). */
 type Still = { x: number; z: number; since: number };
 type Proj = { s: number; d: number };
@@ -166,6 +171,8 @@ export class Traffic {
   private nextId: number = 1;
   private rng: number = 12345;
   private laneCars: Map<number, Car[]> = new Map<number, Car[]>();
+  /** lanesFrom, looked up once per node: links.ts asks twice a tick for every link node, people or not */
+  private outOf: Map<number, number[]> = new Map<number, number[]>();
   private holder: Map<number, number> = new Map<number, number>(); // reserved junction connector -> a car holding it
   private loops: Loops = { of: [], len: [] };
   private loopUse: number[] = [];  // cars on each small loop, and coming into it
@@ -204,6 +211,16 @@ export class Traffic {
   /** cars the deadlock breaker sent into a junction, and stuck cars taken off the road (for measurements) */
   broken: number = 0;
   cleared: number = 0;
+  /** at each link node (graph nodeLink), what lies just past it on the other graph, as of the last tick (links.ts) */
+  beyond: Map<number, Beyond> = new Map<number, Beyond>();
+  /** the cars that reached a link node this tick, taken off this graph for the other to take on (links.ts) */
+  handed: Handed[] = [];
+  /** cars handed over from another graph, and those it couldn't take (for measurements) */
+  adopted: number = 0;
+  refused: number = 0;
+  /** the ids this graph gives its cars (one range per town, so a car keeps its id, and its look, from town to town) */
+  private idFirst: number = 1;
+  private idLast: number = 16777215;
 
   constructor(g: Graph, seed: number = 12345) {
     this.g = g;
@@ -225,6 +242,7 @@ export class Traffic {
   step(now: number, players: Spot[], props: Thing[] = []) {
     const t = Math.floor(now);
     this.now = t;
+    this.handed = [];
     this.all = players;
     const walkers: Spot[] = [];
     for (const p of players) {
@@ -253,7 +271,11 @@ export class Traffic {
       c.tile = tileKey(c.x, c.z);
       if (c.v >= 0.1) c.stillAt = -1;
       else if (c.stillAt < 0) c.stillAt = t;
-      if (c.cur.ended || c.leave || !active.has(c.tile)) drop.push(c.id);
+      if (c.cur.ended || c.leave || !active.has(c.tile)) {
+        drop.push(c.id);
+        // at a link node: on into the other town's graph (links.ts), or gone as at any dead end
+        if (c.cur.ended && !c.leave && this.g.nodeLink[P[c.cur.lane].node]) this.handed.push({ id: c.id, kind: c.kind, v: c.v, over: c.cur.over ?? 0, t, node: P[c.cur.lane].node });
+      }
       // the last resort: a car stuck this long where nobody can see it leaves (another comes)
       else if (c.stillAt >= 0 && t - c.stillAt >= STUCK_GONE && this.nearestPlayer(c.x, c.z) >= SPAWN_HIDDEN) { drop.push(c.id); this.cleared++; }
     }
@@ -568,7 +590,20 @@ export class Traffic {
     this.personWait = false;
     while (d < horizon) {
       const nx = pick(g, lane, c.id, step);
-      if (nx < 0) { need(p, v, d - half, 3); break; } // the trip ends here: roll in slowly
+      if (nx < 0) {
+        const b = g.nodeLink[P[lane].node] ? this.beyond.get(P[lane].node) : undefined;
+        if (b === undefined) { need(p, v, d - half, 3); break; } // the trip ends here: roll in slowly
+        // a link node: the road goes on into the other town's graph, and what is there is the car in front
+        const gb = d - half + b.gap;
+        // (always, as at a stop line: a car creeping up to one standing there stops, not only a faster one)
+        need(p, v, Math.max(gb - GAP - TIME_GAP * b.v, 0.5 * (gb - GAP)), b.v);
+        const Db = gb - GAP + (b.v * b.v) / (2 * LEADER_BRAKE), rb = (v * v) / (2 * Math.max(Db, 0.1));
+        if (rb > 3.5 && rb > p.req) { p.req = rb; p.reqV = 0; }
+        const tg = Math.max(0, (gb - GAP) / TIME_GAP);
+        if (tg < p.cap) p.cap = Math.max(tg, Math.min(b.v, p.cap));
+        if (leader === null && b.v < 0.5 && gb < GAP + 6) { why = W_LEADER; by = -1; }
+        break;
+      }
       // a zebra crossing with someone at it: stop at the line, unless it is too late to stop gently
       if (this.crossingBusy(lane, c)) {
         const stop = d - half - 0.5;
@@ -728,7 +763,8 @@ export class Traffic {
       if (path.len < 12) continue;
       if (this.random() * densityOf(5) > densityOf(path.rank)) continue; // busier roads get more of the new cars
       // a car comes out of a side road's dead end, or out of a driveway or car park (a garage)
-      const source = this.g.nodeDeg[path.start] == 1 || (this.g.nodeGarage[path.start] && this.random() < 0.5);
+      // (not at a link node: cars come from the other town's graph there, links.ts)
+      const source = (this.g.nodeDeg[path.start] == 1 && !this.g.nodeLink[path.start]) || (this.g.nodeGarage[path.start] && this.random() < 0.5);
       const s = source ? 3 : 5 + this.random() * (path.len - 10);
       pointOn(this.g, lane, s, this.pt);
       const hidden = source ? SOURCE_HIDDEN : SPAWN_HIDDEN;
@@ -742,7 +778,7 @@ export class Traffic {
       if (source) for (const o of this.cars.values()) if (len2(o.x - this.pt.x, o.z - this.pt.z) < 40) free = false;
       if (!free) continue;
       const id = this.nextId;
-      this.nextId = this.nextId >= 16777215 ? 1 : this.nextId + 1;
+      this.nextId = this.nextId >= this.idLast ? this.idFirst : this.nextId + 1;
       if (this.cars.has(id)) continue;
       const kind = Math.floor(this.random() * MODELS) * 16 + Math.floor(this.random() * COLOURS);
       // slow enough to stop before the end of the lane (a junction it has not reserved yet)
@@ -764,6 +800,67 @@ export class Traffic {
     };
     this.cars.set(id, car);
     this.issued++;
+  }
+
+  /** This graph's cars get ids `first`..`last` (links.ts idRange): a car handed over keeps its id. */
+  ids(first: number, last: number) {
+    this.idFirst = first; this.idLast = last;
+    if (this.nextId < first || this.nextId > last) this.nextId = first;
+  }
+
+  /** The lanes that start at node `node` (out of a link node into this graph). */
+  lanesFrom(node: number): number[] {
+    const known = this.outOf.get(node);
+    if (known !== undefined) return known;
+    const out: number[] = [];
+    const P = this.g.paths;
+    for (let i = 0; i < P.length; i++) if (!P[i].conn && P[i].start == node) out.push(i);
+    this.outOf.set(node, out);
+    return out;
+  }
+
+  /** What lies just past link node `node` on this graph, for the other graph's cars coming to it (links.ts): the
+   *  back of the nearest car on a lane out of it, or where to stop for someone in that lane; far and at the lane's
+   *  speed when there is neither. */
+  front(node: number): Beyond {
+    const P = this.g.paths;
+    const out: Beyond = { gap: 1e9, v: 0 };
+    const lanes = this.lanesFrom(node);
+    if (lanes.length == 0) return out;
+    out.v = P[lanes[0]].speed * this.pace;
+    for (const c of this.cars.values()) {
+      if (lanes.indexOf(c.cur.lane) < 0) continue;
+      const back = c.cur.s - c.len / 2;
+      if (back < out.gap) { out.gap = back; out.v = c.v; }
+    }
+    for (const o of this.people) {
+      if (len2(o.x - this.g.nodeX[node], o.z - this.g.nodeZ[node]) > 80) continue;
+      // someone standing still in the road that long is waited out, as anywhere (waitedOut): the car comes on in
+      if (this.stillFor(o) >= PERSON_WAIT) continue;
+      for (const l of lanes) {
+        project(P[l], o.x, o.z, this.pr);
+        if (this.pr.d >= Math.max(CAR_HALF_WIDTH + PERSON, P[l].half)) continue;
+        const at = this.pr.s - STOP_GAP;
+        if (at < out.gap) { out.gap = Math.max(at, 0); out.v = 0; }
+      }
+    }
+    return out;
+  }
+
+  /** Takes on car `h`, handed over at link node `node` by the other town's graph, at server time `t`: on the lane out
+   *  of the node, as far along as it went past the node, at its speed, with its id and kind. False (and the car is gone,
+   *  as at any dead end) when there is no room for it there or this graph is full. */
+  adopt(node: number, h: Handed, t: number): boolean {
+    const lanes = this.lanesFrom(node);
+    if (lanes.length == 0 || this.cars.size >= MAX_CARS || this.cars.has(h.id)) { this.refused++; return false; }
+    const lane = lanes[0], len = carLength(h.kind);
+    const s = Math.min(Math.max(h.over, 0), this.g.paths[lane].len - 1);
+    for (const c of this.cars.values()) {
+      if (c.cur.lane == lane && c.cur.s - c.len / 2 - (s + len / 2) < GAP) { this.refused++; return false; }
+    }
+    this.add(h.id, h.kind, Math.floor(t), lane, s, h.v, 0, h.v);
+    this.adopted++;
+    return true;
   }
 
   /** Puts car `id` (above 16777215, which spawned cars never use) on `lane` at `s`, cruising at `v` (tests). */

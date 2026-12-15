@@ -1,7 +1,7 @@
 {
   "generated": "tools/pipeline - do not edit",
   "id": "+32_+50",
-  "osm": "2026-12-13T23:46:49Z",
+  "osm": "2026-12-14T21:21:21Z",
   "paint": [],
   "signs": [
     {"p":[8209.16,-12742.79],"a":1.897,"s":["speed50"]},
@@ -13,7 +13,22 @@
   "things": [
     {"k":"rack","p":[8137.26,-12509.59],"a":-0.865}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm80492_-124974","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8043.65,-12503.19,0.755]]},
+    {"id":"garage:lm80077_-126034","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8005.64,-12596.42,2.855]]},
+    {"id":"garage:lm80105_-125057","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8015.09,-12501.47,-2.288]]},
+    {"id":"garage:lm80319_-125929","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8028.24,-12586.68,2.643]]},
+    {"id":"garage:lm80532_-125765","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8048.65,-12570.9,2.467]]},
+    {"id":"garage:lm80571_-125684","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8052.02,-12563.28,2.365]]},
+    {"id":"garage:lm80695_-125040","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8074.42,-12509.15,-0.767]]},
+    {"id":"garage:lm80765_-125017","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8081.22,-12506.55,-0.768]]},
+    {"id":"garage:lm81848_-125273","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8188.98,-12523.21,-2.345]]},
+    {"id":"garage:lm81869_-126604","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8191.7,-12654.88,-2.425]]},
+    {"id":"garage:lm82046_-126307","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8198.45,-12636.35,0.71]]},
+    {"id":"garage:lm82155_-125083","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8210.11,-12513.56,0.794]]},
+    {"id":"garage:lm82345_-125282","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8239.78,-12533.07,-0.777]]},
+    {"id":"garage:lm82420_-125618","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[8237.85,-12557.59,2.369]]}
+  ],
   "aprons": [],
   "dips": []
 }

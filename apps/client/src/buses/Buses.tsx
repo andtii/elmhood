@@ -22,7 +22,7 @@ import { displayText, nextCall } from './next.ts';
 import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
-import { busOffset, busPlan, busDelays, followBuses, startBuses, BUSES_OFF } from './store.ts';
+import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { busUi } from './riding.ts';
 import { headAt, schedOf, seenAt, stockholmOffset } from './plan.ts';
 import { frameAt, newFrame, type BusRun } from './frame.ts';
@@ -126,7 +126,9 @@ export class BusView {
         const dt = Math.max(0, Math.min(0.1, (t - r.t) / 1000));
         this.kneel += ((stands ? KNEEL : 0) - this.kneel) * (1 - Math.exp(-2.5 * dt));
         this.doors.visible = stands;
-        this.open = Math.max(0, Math.min(1, this.open + (stands ? dt : -dt) / 1.6));
+        // the doors by the time gone, however few the frames (a short stop between the towns: DWELL_OUT)
+        const dtDoors = Math.max(0, Math.min(1, (t - r.t) / 1000));
+        this.open = Math.max(0, Math.min(1, this.open + (stands ? dtDoors : -dtDoors) / 1.6));
         g.rotation.set(slope, yaw, 0, 'YXZ');
         g.updateMatrix();
         ride(r, this.springs, t, g.position.x, g.position.z, yaw, v, g.position.y, slope, -this.kneel);
@@ -175,7 +177,10 @@ export const Buses = component((ctx) => {
     const fr = newFrame();
     let frame = 0, lastT = 0, drawnPlan: unknown = null;
 
+    let pictures = 0;
     useTimedFrame('bussar', () => {
+        // the second frame: the first picture is drawn (the lines between the towns come after it: store.ts)
+        if (pictures < 2 && ++pictures === 2) busesDrawn();
         followBuses(me.position.x, me.position.z, busUi.riding);
         const p = busPlan();
         if (p !== drawnPlan) {

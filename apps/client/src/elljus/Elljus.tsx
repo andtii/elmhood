@@ -1,5 +1,5 @@
 // The lit tracks in the world (track.ts): a wooden lamp post every 40 m that lights the track at
-// night, a sign at the start, and from +2 °C down a groomed ski track with its two classic tracks
+// night, a sign at the start, and from November to March a groomed ski track with its two classic tracks
 // laid along the path. Made in pieces of about 100 m, each once the ground under it has loaded,
 // near the player only, and drawn merged: one mesh of posts and one of snow, so two draw calls
 // (and one shadow) however many pieces are near; the posts are solid (one trimesh). The lamps are

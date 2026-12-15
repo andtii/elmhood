@@ -14,11 +14,18 @@ export type { Board, BoardTable, BoardsFile, GameKind, GamesSave, SavedRound, Sa
 export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfMsg, GolfWind, ThrowStyle } from "../../packages/protocol/src/discgolf";
 export type { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "../../packages/protocol/src/minigolf";
 export type { Court, CourtAction, CourtMsg, CourtOutMsg } from "../../packages/protocol/src/court";
+export type { MatchAction, MatchMsg, MatchOutMsg, SavedMatch } from "../../packages/protocol/src/match";
 export type { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "../../packages/protocol/src/pool";
 export type { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "../../packages/protocol/src/shuffle";
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
 export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKept, FreightRun } from "../../packages/protocol/src/trains";
 export { LINE_STATIONS, settleLine } from "../../packages/protocol/src/trains";
+export type { GoKept } from "../../packages/protocol/src/trainGo";
+export { settleGo } from "../../packages/protocol/src/trainGo";
+export type { CameKept } from "../../packages/protocol/src/trainCame";
+export { settleCame } from "../../packages/protocol/src/trainCame";
+export type { TurnKept } from "../../packages/protocol/src/trainTurn";
+export { settleTurns } from "../../packages/protocol/src/trainTurn";
 export type { Made, Told } from "../../packages/protocol/src/composition";
 export { putMade, settleMade } from "../../packages/protocol/src/composition";
 export type { Busy } from "../../packages/protocol/src/freight";

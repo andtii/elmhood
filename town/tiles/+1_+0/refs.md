@@ -36,3 +36,6 @@ lamps, bins and bike stands are kept clear of.
 - Gardens (`gardens.ts`, the eight villas and the Krongatan houses) and the flats' courtyards: there
   are no photos from behind the houses, so all of it is made up.
 - Garden furniture is out May to September, flowers and trampolines April to October.
+- The pingis table (`games.json`, section 56) on the open lawn by Södra Parkgatan, east of the park's
+  wood: a guess, there is none in life. It stands clear of the paths, trees and benches with room to
+  run round it (rundpingis); its sign beside it, on the north side.

@@ -1,7 +1,8 @@
 // The live bus feeds without the network: GTFS-RT protocol buffers decoded by hand (buses.velt).
 // Fixtures: tiny FeedMessages encoded with the field numbers of gtfs-realtime.proto.
 import { hexDecode } from "velt/encoding";
-import { decodeVehicles, decodeUpdates, mergeVehicles, loadTimetables, Pb } from "../src/buses";
+import { decodeVehicles, decodeUpdates, mergeVehicles, mergeUpdates, loadTimetables, Pb } from "../src/buses";
+import type { BusVehicle, BusUpdate } from "../src/protocol";
 import { readFile } from "velt/fs";
 
 // VehiclePositions: T1 near the station, T9 in Växjö (unknown trip), T2 far away but a town trip.
@@ -75,26 +76,57 @@ export function test_merge_keeps_recent() {
   assertEq(later.length as i64, 1);
 }
 
+/** A new fix carries the trip's fix before it, so a client eases from the one delay to the other; the same fix again keeps it. */
+export function test_merge_carries_the_fix_before() {
+  const old = decodeVehicles(hexDecode(VP), known());
+  const now = 1765290100000 + 60000;
+  const moved: BusVehicle = { trip: old[0].trip, route: old[0].route, start: old[0].start, date: old[0].date, vehicle: old[0].vehicle, lat: old[0].lat + 0.002, lon: old[0].lon, bearing: old[0].bearing, speed: old[0].speed, t: old[0].t + 30000 };
+  const m = mergeVehicles(old, [moved], now);
+  assertEq(m[0].pt, old[0].t);
+  assertEq(m[0].plat, old[0].lat);
+  const again = mergeVehicles(m, [{ trip: moved.trip, route: moved.route, start: moved.start, date: moved.date, vehicle: moved.vehicle, lat: moved.lat, lon: moved.lon, bearing: moved.bearing, speed: moved.speed, t: moved.t }], now + 120000);
+  assertEq(again[0].pt, old[0].t);
+}
+
+/** A changed prediction carries the one before it and when it changed; an unchanged one keeps them. */
+export function test_merge_updates_carry_the_one_before() {
+  const a: BusUpdate[] = [{ trip: "T1", stop: "S", time: 1000, delay: 60, canceled: false }];
+  const b = mergeUpdates(a, [{ trip: "T1", stop: "S", time: 1000, delay: 120, canceled: false }], 5000);
+  assertEq(b[0].pdelay, 60);
+  assertEq(b[0].pat, 5000);
+  const c = mergeUpdates(b, [{ trip: "T1", stop: "S", time: 1000, delay: 120, canceled: false }], 9000);
+  assertEq(c[0].pdelay, 60);
+  assertEq(c[0].pat, 5000);
+  const d = mergeUpdates([], [{ trip: "T1", stop: "S", time: 1000, delay: 120, canceled: false }], 9000);
+  assertEq(d[0].pat == null || d[0].pat == 0, true);
+}
+
+/** A trip missing from one reply keeps its last prediction while its time is less than ten minutes gone. */
+export function test_merge_updates_keep_a_missing_trip_a_while() {
+  const now = 1765290100000;
+  const a: BusUpdate[] = [{ trip: "T1", stop: "S", time: now + 60000, delay: 60, canceled: false }, { trip: "T2", stop: "S", time: now - 700000, delay: 0, canceled: false }];
+  const b = mergeUpdates(a, [], now);
+  assertEq(b.length as i64, 1);
+  assertEq(b[0].trip, "T1");
+}
+
 type IdsFile = { trips: { id: string }[]; stops: { id: string }[] };
 
-/** Each operator's trips, from every town's timetable: a Diö bus is passed on from krono's poll, an Osby bus from skane's. */
+/** Each operator's trips, from every town's timetable: a Diö bus is passed on from krono's poll (no town's is from another operator's now). */
 export async function test_town_timetables() {
   const by = await loadTimetables("../town");
   assert(by != null);
   const k = by!.get("krono")!;
-  const s = by!.get("skane")!;
-  assertEq(k.towns.join(","), "dio,liatorp");
-  assertEq(s.towns.join(","), "lonsboda,osby");
-  const files: string[][] = [["krono", "../town/buses.json"], ["krono", "../town/areas/dio/buses.json"], ["krono", "../town/areas/liatorp/buses.json"],
-    ["skane", "../town/areas/osby/buses.json"], ["skane", "../town/areas/lonsboda/buses.json"]];
+  assertEq((by!.get("skane")?.towns ?? []).length as i64, 0);
+  assertEq(k.towns.join(","), "delary,dio,eneryda,goteryd,haradsback,liatorp,pjatteryd,virestad");
+  const files: string[][] = [["krono", "../town/buses.json"], ["krono", "../town/areas/dio/buses.json"], ["krono", "../town/areas/liatorp/buses.json"], ["krono", "../town/areas/eneryda/buses.json"], ["krono", "../town/areas/virestad/buses.json"], ["krono", "../town/areas/haradsback/buses.json"], ["krono", "../town/areas/delary/buses.json"], ["krono", "../town/areas/goteryd/buses.json"], ["krono", "../town/areas/pjatteryd/buses.json"]];
   for (const f of files) {
-    const mine = f[0] == "krono" ? k : s;
     const j = JSON.parse<IdsFile>(await readFile(f[1]));
     for (const x of j.trips) {
-      assert(mine.trips.has(x.id));
+      assert(k.trips.has(x.id));
     }
     for (const x of j.stops) {
-      assert(mine.stops.has(x.id));
+      assert(k.stops.has(x.id));
     }
   }
   assert((await loadTimetables("")) == null);

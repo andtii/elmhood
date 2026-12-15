@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { News } from '../../packages/protocol/src/news.ts';
-import { jpegSize, readNews } from './newsFiles.ts';
+import { beyondProblems, jpegSize, readNews } from './newsFiles.ts';
 import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
 
 /** the headers of a JPEG of that size, without its picture */
@@ -12,6 +12,16 @@ const jpeg = (w: number, h: number) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4
 
 test('the news in news/ is as it should be', () => {
   assert.deepEqual(readNews().problems, []);
+});
+
+test('no piece of news sends anyone outside the kommun, or tells of a place there', () => {
+  const { news } = readNews();
+  assert.ok(news.length > 100);
+  for (const n of news) assert.deepEqual(beyondProblems(n), [], n.id);
+  // Osby's square, Killeberg's station; Diö's is inside
+  assert.equal(beyondProblems({ title: 'Torget', text: 'Gå dit.', at: { x: -8992, z: 18519 } }).length, 1);
+  assert.equal(beyondProblems({ title: 'Sök', text: 'Skriv Storgatan Killeberg.', at: { x: -2545, z: 8433 } }).length, 2);
+  assert.deepEqual(beyondProblems({ title: 'Krösatåget', text: 'Tågen till Växjö och Hässleholm.', at: { x: 4852, z: -9090 } }), []);
 });
 
 test('a JPEG\'s size', () => {

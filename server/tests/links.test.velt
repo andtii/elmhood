@@ -1,0 +1,95 @@
+// Cars between the towns' road graphs (packages/traffic/src/links.ts): the server's compiled simulation hands cars
+// over exactly as the TypeScript does, and the real files join Älmhult's graph and Diö's at their link.
+import { linkSummary } from "../../packages/traffic/src/testTown";
+import { loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, findTown } from "../src/traffic";
+import { beforeStep, afterStep } from "../../packages/traffic/src/links";
+import { Spot, Traffic } from "../../packages/traffic/src/sim";
+
+export function test_link_simulation_matches_typescript() {
+  // the same 120 s run as packages/traffic/src/links.test.ts: handed A -> B, B -> A, refused, cars, cars, positions
+  const s = linkSummary();
+  assertEq(s[0], 11);
+  assertEq(s[1], 12);
+  assertEq(s[2], 0);
+  assertEq(s[3], 8);
+  assertEq(s[4], 7);
+  assertEq(s[5], 4129116);
+}
+
+export async function test_real_towns_are_joined() {
+  const town = await findTown("auto");
+  const links = await loadLinks(town);
+  assert(links != null);
+  // a fixed seed: the same day every run (the server draws one from the clock)
+  const main = await loadTraffic(town, "", links, 0, 7);
+  const areas = await loadAreaTraffic(town, links, 7);
+  const joins = joinTraffic(main, areas, links);
+  // Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Delary-Hallaryd, Delary-Göteryd,
+  // Älmhult-Pjätteryd, Diö-Liatorp on its two roads, and Älmhult-Delary
+  assertEq(joins.length, 10);
+  if (main == null || joins.length != 10) {
+    return;
+  }
+  // a player at every hand-over at once: Diö joined to two others, Liatorp to three, Älmhult to four and Delary to three,
+  // ten graphs stepping together; cars go on both ways at each within 10 minutes
+  const players: Spot[] = [];
+  let id = 1;
+  for (const j of joins) {
+    players.push({ id: id, x: j.a.g.nodeX[j.na] + 30, z: j.a.g.nodeZ[j.na], vx: 0, vz: 0 });
+    id++;
+    j.a.fixedBusy = 1;
+    j.b.fixedBusy = 1;
+  }
+  const graphs: Traffic[] = [main];
+  for (const a of areas) {
+    graphs.push(a.traffic);
+  }
+  const overAB: number[] = [];
+  const overBA: number[] = [];
+  for (const j of joins) {
+    overAB.push(0);
+    overBA.push(0);
+  }
+  let now = 1800000000000;
+  const t0 = performance.now();
+  for (let i = 0; i < 600 * 15; i++) {
+    now += 1000 / 15;
+    beforeStep(joins);
+    for (const g of graphs) {
+      g.step(now, players);
+    }
+    for (let k = 0; k < joins.length; k++) {
+      const j = joins[k];
+      for (const h of j.a.handed) {
+        if (h.node == j.na) {
+          overAB[k]++;
+        }
+      }
+      for (const h of j.b.handed) {
+        if (h.node == j.nb) {
+          overBA[k]++;
+        }
+      }
+    }
+    afterStep(joins, now);
+    for (const g of graphs) {
+      g.batches(players);
+    }
+  }
+  const ms = (performance.now() - t0) / (600 * 15);
+  let refused = 0;
+  for (const g of graphs) {
+    refused += g.refused;
+  }
+  console.log(`links: adopted ${main.adopted} in almhult, ${areas.map((a) => `${a.traffic.adopted} in ${a.key}`).join(", ")}; ${refused} refused; ${ms.toFixed(3)} ms a tick for all ${graphs.length} graphs`);
+  for (const j of joins) {
+    assert(j.a.adopted > 0);
+    assert(j.b.adopted > 0);
+  }
+  // and each hand-over by itself, Diö-Liatorp's two roads too: cars went over it both ways
+  console.log(`links: over each hand-over (a to b / b to a): ${overAB.map((n, k) => `${n}/${overBA[k]}`).join(", ")}`);
+  for (let k = 0; k < joins.length; k++) {
+    assert(overAB[k] > 0);
+    assert(overBA[k] > 0);
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-46_-2",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[-11472.28,278.23],"names":[{"n":"Eklidsvägen","a":-1.632},{"n":"Lillåvägen","a":3.105}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-114524_4259","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-11461.08,424.9,1.462]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

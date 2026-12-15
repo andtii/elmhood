@@ -8,6 +8,7 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { Vector3 } from 'three';
 import { me } from '../state.ts';
 import { hallUi } from '../hall/notes.ts';
+import { rideView } from '../rideview/state.ts';
 import { busUi } from '../buses/riding.ts';
 import { rideUi } from '../trains/riding.ts';
 import { keepAudioRunning } from '../voice/unlock.ts';
@@ -60,7 +61,7 @@ export const Ambience = component((ctx) => {
 
     /** Look around: after a few steps, or when more tiles have loaded. */
     const look = (x: number, z: number) => {
-        const hall = hallUi.hall || busUi.riding || rideUi.inside ? 1 : 0;   // in a bus too: the town outside is muffled (buses/sound.ts)
+        const hall = hallUi.hall || ((busUi.riding || rideUi.inside) && !rideView.on) ? 1 : 0;   // in a bus too: the town outside is muffled (buses/sound.ts)
         if (Math.hypot(x - lookX, z - lookZ) < LOOK && tileData.size === lookTiles && place.hall === hall) return;
         lookX = x; lookZ = z; lookTiles = tileData.size;
         near.length = 0;
@@ -104,6 +105,7 @@ export const Ambience = component((ctx) => {
     };
 
     useTimedFrame('ljud', (_, dt) => {
+        engine.prepare();
         acc += dt;
         if (acc < TICK) return;
         const step = acc;

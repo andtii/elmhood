@@ -25,4 +25,30 @@ export function loadJson(key: string): unknown {
     try { return JSON.parse(load(key) ?? 'null'); } catch { return null; }
 }
 
+/** This tab's own mark: the same after the page is loaded again in it, another one in every other tab. */
+export function tabMark(): string {
+    if (mark) return mark;
+    try { mark = sessionStorage.getItem('elmhood:tab') ?? ''; } catch { /* refused: the page's own */ }
+    if (!mark) {
+        mark = Math.random().toString(36).slice(2, 12);
+        try { sessionStorage.setItem('elmhood:tab', mark); } catch { /* as above */ }
+    }
+    return mark;
+}
+let mark = '';
+
+/** Keeps `value` for this tab only, over a page of somebody else's (Google's) and back. */
+export function keepHere(key: string, value: string) {
+    try { sessionStorage.setItem(key, value); } catch { /* refused: forgotten */ }
+}
+
+/** What keepHere kept, once; '' when there is nothing. */
+export function takeHere(key: string): string {
+    try {
+        const v = sessionStorage.getItem(key) ?? '';
+        sessionStorage.removeItem(key);
+        return v;
+    } catch { return ''; }
+}
+
 export const saveJson = (key: string, value: unknown) => save(key, JSON.stringify(value));

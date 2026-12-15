@@ -1,5 +1,5 @@
 // Where am I: the line under your name in the corner (Corner.tsx). A game's place if you stand at
-// one, else the street you are on (the nearest address's), with a place you stand by, else the
+// one, a station if you stand on its platform, else the street you are on (the nearest address's), with a place you stand by, else the
 // nearest street a little way off; between the towns nothing. Each town's own addresses and places
 // (Älmhult's, and town/areas/<key>/ for the towns of the region), fetched only for the town the
 // player is at. Pure but for that loading.
@@ -7,6 +7,7 @@ import region from '../../../../town/region.json';
 import { GAME_SPOTS, type GameSpot } from '../games/spots.ts';
 import { loadPlaces, loadTownPlaces } from '../places/store.ts';
 import { nearTown, type TownBox } from '../world/stream/towns.ts';
+import { watched } from '../version/watch.ts';
 
 export type Pt = { x: number; z: number };
 export type Named = Pt & { name: string };
@@ -28,10 +29,27 @@ function nearest<T extends Pt>(list: T[], x: number, z: number, within: number):
     return best;
 }
 
+/** On a platform: within this (m) of its edge, the line a train stops along. */
+export const ON_PLATFORM = 4;
+/** A station's platform edge, from `a` to `b`; Älmhult's own (town/rail.gen.json) name no station. */
+export type Platform = { station?: string; a: readonly [number, number]; b: readonly [number, number] };
+
+/** The station whose platform (x, z) is on, or ''. */
+export function platformAt(x: number, z: number, platforms: readonly Platform[]): string {
+    for (const p of platforms) {
+        const [ax, az] = p.a, dx = p.b[0] - ax, dz = p.b[1] - az, L = dx * dx + dz * dz || 1;
+        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+        if (Math.hypot(x - ax - u * dx, z - az - u * dz) < ON_PLATFORM) return p.station ?? 'Älmhult';
+    }
+    return '';
+}
+
 /** What the corner says at (x, z): '' far from every street of the town (between the towns). */
-export function whereAt(x: number, z: number, streets: Named[], places: Named[], games: GameSpot[] = GAME_SPOTS): string {
+export function whereAt(x: number, z: number, streets: Named[], places: Named[], games: GameSpot[] = GAME_SPOTS, platforms: readonly Platform[] = []): string {
     const g = nearest(games, x, z, AT_GAME);
     if (g) return `Vid ${g.name}`;
+    const st = platformAt(x, z, platforms);
+    if (st) return `${st} station`;
     const s = nearest(streets, x, z, ON_STREET), p = nearest(places, x, z, BY_PLACE);
     if (s && p) return `${s.name} · vid ${p.name}`;
     if (s) return s.name;
@@ -70,7 +88,7 @@ export function townData(key: string): Town | null {
     const had = loaded.get(key);
     if (had) return had;
     if (!asked.has(key)) {
-        const a = key ? addressesOf(key)!() : import('../../../../town/addresses.gen.json');
+        const a = key ? addressesOf(key)!() : watched(() => import('../../../../town/addresses.gen.json'))();
         asked.set(key, Promise.all([a, key ? loadTownPlaces(key) : loadPlaces()]).then(([m, p]) => {
             loaded.set(key, townOf((m.default ?? m) as unknown as AddressFile, p));
         }, () => { asked.delete(key); }));

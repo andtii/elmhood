@@ -18,7 +18,7 @@ import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
 import { buildTownWater, shoreAt } from './water/townMesh.ts';
 import { shoreOfTile } from './water/townWater.ts';
-import { townRailOf } from './rail/towns.ts';
+import { tracksOf } from './rail/towns.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
 
@@ -28,6 +28,10 @@ const GARDENS_OFF = typeof location !== 'undefined' && new URLSearchParams(locat
 export type { Trimesh } from './packed.ts';
 export type TileObjects = {
     root: Object3D; colliders: Trimesh[];
+    /** how many of `colliders`, from the first, are the ground (tileWork.ts) */
+    ground: number;
+    /** how many, from the first, are the ground or a building: the rest (furniture, fences, rails, trunks) a camera may pass */
+    walls: number;
     /** what the hand-made buildings collide as, unless they say otherwise (Tile.tsx) */
     mass: Trimesh | null;
     /** the places in its bicycle stands */
@@ -35,8 +39,9 @@ export type TileObjects = {
     dispose(): void;
 };
 
-// procedural windows / doors / cladding from per-vertex facade data (one draw call per tile)
-const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', skyHorizon: '#c6dbea' });
+// procedural windows / doors / cladding from per-vertex facade data (one draw call per tile; the light ground's
+// houses use it too, light/houseBatch.ts)
+export const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', skyHorizon: '#c6dbea' });
 
 /** What the worker is to make of a tile (tileWork.ts). */
 export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = []): TileJob {
@@ -48,7 +53,7 @@ export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData
 export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], streets?: StreetData): { objs: TileObjects; steps: (() => void)[] } {
     const root = new Group();
     root.name = `tile ${t.id}`;
-    const colliders = work.colliders;
+    const colliders = work.colliders, walls = colliders.length;   // (the parts' are thin: they come after)
     const disposables: { dispose(): void }[] = [];
     const { gardens, mass } = work;
     work.mass = null;
@@ -110,12 +115,12 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, gaps)),
         part(() => buildProps(t, streets?.signs, streets?.things, work.stands, work.tops)),
-        ...inSteps(() => railTile(t, townRailOf(t.tx, t.ty) ?? undefined), 12),
+        ...inSteps(function* () { const tracks = tracksOf(t.id, t.tx, t.ty); return tracks && (yield* railTile(t, tracks)); }, 12),
         part(() => drawGardens(t, work.garden)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
     ];
-    return { objs: { root, colliders, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
+    return { objs: { root, colliders, ground: work.groundPieces, walls, mass, slots: work.stands.flatMap((s) => s.slots), dispose: () => disposables.forEach((d) => d.dispose()) }, steps };
 }
 
 /** A tile all at once, here and now. */

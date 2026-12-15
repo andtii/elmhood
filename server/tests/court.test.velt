@@ -1,5 +1,5 @@
-// Court games (innebandy): a board needs its court; two players at most; the host's frames go to
-// the other player and the other's pads to the host, nothing else passes; the host ends the match;
+// Badminton, the court game the players' pages run (the team games are the server's: matches.test.velt):
+// a board needs its court; two players at most; the host's frames go to the other player and the other's pads to the host, nothing else passes; the host ends the match;
 // the next player is the host when the first leaves; a quiet host ends it.
 import { BoardGames } from "../src/boardgames";
 import { CourtSend } from "../src/court";
@@ -11,7 +11,7 @@ import { Pos } from "../src/hideseek";
 function games(): BoardGames {
   const g = new BoardGames();
   const boards: Board[] = [];
-  boards.push({ id: "paradis", kind: "innebandy", name: "Innebandy", x: 0, z: 0, court: { x: 0, z: 6, yaw: 0, len: 18, wid: 9 } });
+  boards.push({ id: "paradis", kind: "badminton", name: "Badminton", x: 0, z: 0, court: { x: 0, z: 6, yaw: 0, len: 13.4, wid: 6.1, indoor: true } });
   g.setBoards(boards);
   return g;
 }

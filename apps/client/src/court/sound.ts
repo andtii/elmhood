@@ -2,7 +2,7 @@
 // the post, a save, the whistle, the horn and the crowd at a goal. Through the soundscape's bus
 // (section 26): the menu's volume and the ducking hold for them.
 import { ambienceBus } from '../ambience/bus.ts';
-import type { TeamEvent } from './team.ts';
+import type { TeamEvent } from '@elmhood/sports';
 
 let noise: AudioBuffer | null = null;
 function noiseOf(ac: AudioContext) {

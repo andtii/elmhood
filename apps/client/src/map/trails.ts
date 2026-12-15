@@ -2,6 +2,7 @@
 // tools/pipeline/src/build-trails.ts from OpenStreetMap and Naturvårdsverket). Fetched the first
 // time the map shows them. Picking and the card's words are pure, tested (trails.test.ts).
 import { toScreen, type MapView } from './view.ts';
+import { watched } from '../version/watch.ts';
 
 export type Trail = { id: string; name: string; kind: 'led' | 'spår'; colour: string; len: number; src: 'osm' | 'nv'; lines: number[][] };
 type TrailsFile = { note: string; sources: string[]; trails: Trail[] };
@@ -9,7 +10,7 @@ type TrailsFile = { note: string; sources: string[]; trails: Trail[] };
 let loading: Promise<TrailsFile> | null = null;
 /** The trails, loaded once (about 32 kB, 12 kB compressed), the first time the map shows them. */
 export function loadTrails(): Promise<TrailsFile> {
-    loading ??= import('../../../../town/trails.gen.json').then((m) => (m.default ?? m) as unknown as TrailsFile)
+    loading ??= watched(() => import('../../../../town/trails.gen.json'))().then((m) => (m.default ?? m) as unknown as TrailsFile)
         .catch((e) => { loading = null; throw e; });
     return loading;
 }

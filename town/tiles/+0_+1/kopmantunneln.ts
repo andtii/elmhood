@@ -76,9 +76,11 @@ export function railing(b: Yard, pts: readonly V3[], { h = 1, post = 2, gap = 0.
 
 const line = (x0: number, x1: number, f: (x: number) => V3, step = 1.5): V3[] => { const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / step)); return Array.from({ length: n + 1 }, (_, i) => f(mix(x0, x1, i / n))); };
 
-function railings(b: Yard) {
+/** The railings, a yield between them (each is many balusters). */
+function* railings(b: Yard): Generator<void, void, undefined> {
     // on the low wall between the street and the cycle path
     railing(b, line(-20, 97.5, (x) => at(x, low(x) + 0.17, wallL(x))), { h: 0.95 });
+    yield;
     // along the houses: on a low wall that holds the garden over the bank
     const held = (x0: number, x1: number, side: Side) => {
         const u = (x: number) => (side > 0 ? outN(x) - 0.12 : outS(x) + 0.12), y = side > 0 ? topN : topS;
@@ -86,14 +88,14 @@ function railings(b: Yard) {
         for (let i = 0; i + 1 < pts.length; i++) beamBetween(b.m, [pts[i][0], pts[i][2]], [pts[i + 1][0], pts[i + 1][2]], pts[i][1] - 0.5, pts[i + 1][1] - 0.5, 0.34, 0.68, GREY);
         railing(b, pts.map(([x, py, z]): V3 => [x, py + 0.18, z]), { h: 1 });
     };
-    held(-13, 21.4, 1);
-    held(72.7, 100.5, 1);
-    held(71.5, 109, -1);
+    held(-13, 21.4, 1); yield;
+    held(72.7, 100.5, 1); yield;
+    held(71.5, 109, -1); yield;
     // by the pink house, and by the footbridge: from the stairs to the tunnel's faces
     const w = wings();
     const down = (p: P2, q: P2) => railing(b, line(0, 1, (k) => { const x = mix(p[0], q[0], k), z = mix(p[1], q[1], k); return [x, b.y(x, z), z]; }, 0.2), { h: 1 });
     down([24.6, -263.6], w.westN);
-    down([66.7, -276.4], w.eastN);
+    down([66.7, -276.4], w.eastN); yield;
     redFence(b, [[66.2, -252.6], [60.4, -249.2], [59.27, -247.41], [51.62, -207.41]], 1.2);
     down([58.9, -249.6], w.eastS);
 }
@@ -461,7 +463,7 @@ function dashes(m: MeshBuilder) {
 /** All of it, a part at a time (world/steps.ts: a yield between parts, so no frame waits for all of
  *  it); gives its lamps at the end. The parts come in the same order as ever, so it comes out the same. */
 export function* kopmantunneln(b: Yard, boards: BoardSheet, glass: MeshBuilder, screens: MeshBuilder): Generator<void, { posts: Lamp[]; walls: Lamp[] }, undefined> {
-    railings(b); yield;
+    yield* railings(b); yield;
     faces(b, boards); yield;
     footbridge(b, boards, screens); yield;
     stairs(b); yield;

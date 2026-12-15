@@ -1,0 +1,14 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+29_+47",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm72623_-119566","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7254.72,-11959.29,1.239]]},
+    {"id":"garage:lm72648_-119761","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[7261.76,-11969.02,2.747]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

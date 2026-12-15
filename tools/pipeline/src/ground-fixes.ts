@@ -6,9 +6,9 @@
 // 142.3 m at Älmhult station) and the platform top drawn 0.75 m above the track bed.
 // Applied to the terrain model itself (build.ts), so the terrain, roads, bridges, platforms and
 // building bases all agree.
-import type { Dem } from './dem.ts';
+import { mapDem, type Dem } from './dem.ts';
 import type { XZ } from './osm.ts';
-import { HALLANDSBRON, UNDERPASS, bridgeHeightAt, deckPoint, underpassAt } from '@elmhood/protocol';
+import { HALLANDSBRON, UNDERPASS, bridgeHeightAt, deckPoint, onRail, underpassAt } from '@elmhood/protocol';
 
 export type GroundFix = {
   name: string;
@@ -22,8 +22,9 @@ export type GroundFix = {
   share?(x: number, z: number): number;
 };
 
-/** Platform top at Älmhult station: rail top 142.3, track bed 0.25 below, platform 0.75 above it. */
-const PLATFORM_TOP = 142.8;
+/** Platform top at Älmhult station: rail top 142.3, track bed 0.25 below, platform 0.75 above it. Read
+ *  against the rail, so it moves with it (railTop.ts in @elmhood/protocol). */
+const PLATFORM_TOP = onRail(142.8);
 /** The station side of the tracks: level with platform 1 at the tracks (a 5 cm lip), rising gently
  *  east towards Knutsgatan and south under the Hallandsvägen bridge. */
 const stationSide = (x: number, z: number) =>
@@ -86,7 +87,7 @@ export const GROUND_FIXES: GroundFix[] = [
     seen: 'Street View, Ikeagatan (May 2026): the street and the car park beside it some 6 m under the deck',
     ring: [[-215, -2], [-196, -2], [-180, 50], [-184, 62], [-222, 72], [-224, 62], [-219.5, 44], [-214.5, 34]],
     blend: 22,
-    level: () => 140.3,
+    level: () => onRail(140.3), // read against the deck over it, which moves with the rail
   },
   ...UNDERPASS.lines.map((l, k): GroundFix => ({
     name: `The hollow the path to the cycle tunnel under Hallandsvägen runs in (${k + 1})`,
@@ -102,22 +103,18 @@ export function withGroundFixes(dem: Dem, fixes: GroundFix[] = GROUND_FIXES): De
     for (const [x, z] of f.ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     return [x0 - f.blend, z0 - f.blend, x1 + f.blend, z1 + f.blend];
   });
-  return {
-    source: dem.source,
-    height(x, z) {
-      const h = dem.height(x, z);
-      let w = 0, target = h;
-      fixes.forEach((f, i) => {
-        const b = boxes[i];
-        if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return;
-        const d = inside([x, z], f.ring) ? 0 : distToRing([x, z], f.ring);
-        if (d >= f.blend) return;
-        const t = 1 - d / f.blend, wi = t * t * (3 - 2 * t) * (f.share?.(x, z) ?? 1); // smoothstep
-        if (wi > w) { w = wi; target = f.level(x, z); }
-      });
-      return h + (target - h) * w;
-    },
-  };
+  return mapDem(dem, (h, x, z) => {
+    let w = 0, target = h;
+    fixes.forEach((f, i) => {
+      const b = boxes[i];
+      if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return;
+      const d = inside([x, z], f.ring) ? 0 : distToRing([x, z], f.ring);
+      if (d >= f.blend) return;
+      const t = 1 - d / f.blend, wi = t * t * (3 - 2 * t) * (f.share?.(x, z) ?? 1); // smoothstep
+      if (wi > w) { w = wi; target = f.level(x, z); }
+    });
+    return h + (target - h) * w;
+  });
 }
 
 function inside(p: XZ, ring: XZ[]): boolean {

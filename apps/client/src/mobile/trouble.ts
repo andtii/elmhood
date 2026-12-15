@@ -1,10 +1,12 @@
 // When the world won't come up on a phone, the player can't open a console to see why. On a touch
 // screen only (Trouble.tsx is mounted when TOUCH), this keeps the first errors (thrown, rejected,
-// console.error, a lost WebGL context) and notices two failures: no tile made a while after going
-// out into town, and the page started again while the world was loading (iOS does that when a tab
-// runs out of memory; remembered through storage.ts). Trouble.tsx shows them with a button to copy, so they can be sent on.
+// console.error, a lost WebGL context) and notices three failures: no tile made a while after going
+// out into town, the page started again while the world was loading (iOS does that when a tab
+// runs out of memory; remembered through storage.ts), and the same in the middle of the game (net/back.ts). Trouble.tsx shows them with a button to copy, so they can be sent on.
 import { signal } from 'sigx';
 import { load, loadJson, save, saveJson } from '../storage.ts';
+import { back, type Playing } from '../net/back.ts';
+import { hud, player } from '../hudState.ts';
 
 const MAX = 12;
 const LOADING = 'elmhood:loading-world';
@@ -14,7 +16,7 @@ export const trouble = signal({
     /** the WebGL context was lost (the GPU gave it up, often for memory) */
     lost: false,
     /** the last time, the page started again before the world had loaded: what we knew then */
-    restarted: null as null | { at: string; errors: string[] },
+    restarted: null as null | { at: string; errors: string[]; /** the world was up: how long they had played, and what they did */ mid?: string },
 });
 
 /** Error text, one line, at most 400 characters. */
@@ -44,6 +46,12 @@ export function loadingWorld() { mark(); }
 /** The world is there. */
 export function worldLoaded() { save(LOADING, null); }
 
+/** The page was thrown away in the middle of the game: what is worth telling. */
+export const midGame = (p: Playing) => ({ at: new Date(p.at).toISOString(), errors: p.errors, mid: `efter ${Math.max(1, Math.round((p.at - p.from) / 60_000))} min, ${p.doing}` });
+
+/** What the player is doing, in a line (net/back.ts keeps the last). */
+export const doing = () => `vid ${hud.pos}, ${player.me?.anim ?? '-'}, ${hud.tilesLoaded} rutor, ${hud.fps} b/s`;
+
 let on = false;
 /** Starts listening (once). */
 export function listen() {
@@ -51,6 +59,7 @@ export function listen() {
     on = true;
     const was = loadJson(LOADING) as typeof trouble.restarted;
     if (was && typeof was.at === 'string' && Array.isArray(was.errors)) trouble.restarted = was;
+    else if (back.died) trouble.restarted = midGame(back.died);
     save(LOADING, null);
     addEventListener('error', (e) => add(errorText(e.error ?? e.message)));
     addEventListener('unhandledrejection', (e) => add(`(promise) ${errorText(e.reason)}`));
@@ -71,7 +80,7 @@ export function report(why: string): string {
         `Elmhood: ${why}`,
         `${new Date().toISOString()} · ${navigator.userAgent}`,
         `skärm ${screen.width}×${screen.height} · fönster ${innerWidth}×${innerHeight} · dpr ${devicePixelRatio}`,
-        ...(r ? [`sidan startade om när världen laddades (${r.at})`, ...r.errors.map((e) => `  förra gången: ${e}`)] : []),
+        ...(r ? [r.mid ? `sidan startade om mitt i spelet (${r.at}) ${r.mid}` : `sidan startade om när världen laddades (${r.at})`, ...r.errors.map((e) => `  förra gången: ${e}`)] : []),
         ...trouble.errors.map((e) => `  ${e}`),
     ].join('\n');
 }

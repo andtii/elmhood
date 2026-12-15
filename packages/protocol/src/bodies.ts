@@ -16,9 +16,9 @@
 //   wx wy wz       rad/s      |w| <= MAX_SPIN                0.01 rad/s, 14 bit
 //   sleep          0 | 1                                     1 bit
 
-/** World box every body stays in: the region (town/region.json: Liatorp to Osby kommun, x -28..24 km,
- *  z -15..30 km) plus a margin; its towns have loose props too. */
-export const BOUNDS = { minX: -28500, maxX: 24500, minY: 0, maxY: 400, minZ: -15500, maxZ: 30500 };
+/** World box every body stays in: the region (town/region.json, and what it once was southwards: x -28..29 km,
+ *  z -24..30 km) plus a margin; its towns have loose props too. */
+export const BOUNDS = { minX: -28500, maxX: 29500, minY: 0, maxY: 400, minZ: -24500, maxZ: 30500 };
 
 /** A tile coordinate is biased into 8 bits, -128..127 (±32 km: the whole region), and a body's
  *  index in its tile into 8 more, so an id fits 24 bits. Ids, keys and places that name a tile

@@ -22,6 +22,14 @@ export function test_measured() {
   assertEq(measuredFrom(r, Date.parse("2026-12-11T05:00:00Z")) == null, true);   // two hours old
 }
 
+export function test_one_odd_station_does_not_take_the_others_with_it() {
+  const now = Date.parse("2026-12-11T03:05:00Z");
+  const r = JSON.parse<RoadReply>(`{"RESPONSE":{"RESULT":[{"WeatherMeasurepoint":[{"Observation":{}},{"Id":null,"Observation":null},
+    {"Id":"705","Observation":{"Sample":"2026-12-11T03:00:00Z","Air":{"Temperature":{"Value":-2}},"Surface":{"Grip":{"Value":0.5}}}}]}]}}`);
+  assertEq(measuredFrom(r, now)?.grip ?? -1, 0.5);
+  assertEq(measuredFrom(JSON.parse<RoadReply>("{}"), now) == null, true);
+}
+
 export function test_pace() {
   assertEq(paceAt(-1), 1);
   assertEq(paceAt(0.82), 1);

@@ -199,6 +199,7 @@ export default component<BuildingDetailProps>((ctx) => {
         yield;
         // ---- assemble ----------------------------------------------------------------------------
         for (const w of walls) w.done();
+        yield;
         const geo = body.geometry();
         const mat = createBuildingMaterial();
         const mesh = new Mesh(geo, mat);

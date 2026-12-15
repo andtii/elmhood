@@ -1,0 +1,11 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13621209920","name":"Christin Wilk hairstylist","kind":"hair","type":"hairdresser","x":-11142.23,"z":100.15,"tile":"-45_-1","hours":"Mo-Fr 09:00-16:00","b":"w502188013","door":{"x":-11140.09,"z":102.85,"nx":0.736,"nz":0.677}},
+    {"id":"n4927483732","name":"Wilk bilservice","kind":"service","type":"car_repair","x":-11135.61,"z":95.64,"tile":"-45_-1","hours":"Mo-Fr 08:00-17:00","b":"w502188013","door":{"x":-11131.97,"z":99.02,"nx":0.733,"nz":0.68},"guessed":true},
+    {"id":"n4927485398","name":"Sparbanken Eken - Delary","kind":"bank","type":"bank","x":-11233.58,"z":187.84,"tile":"-45_-1","hours":"Mo-Fr 10:00-15:00","b":"w502189292","door":{"x":-11228.91,"z":183.17,"nx":0.707,"nz":-0.707},"address":"Bankvägen 6","guessed":true}
+  ]
+}

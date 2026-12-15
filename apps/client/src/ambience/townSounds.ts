@@ -113,7 +113,7 @@ export class TownSounds {
                 if (e < d) { d = e; x = this.point.x; z = this.point.z; }
             }
             if (d > 260) continue;
-            const s = trainSound(d, v), pan = this.pan(x, z), id = p.call.id;
+            const s = trainSound(d, v), pan = this.pan(x, z), id = p.set;
             this.engine.move(`train${id}`, 'train', s.gain, pan, s.bright);
             // the brakes sing on the last stretch, and sigh when it has stopped
             if (!stand && v > 0.5 && v < 7 && braking(p.phases, t)) this.engine.move(`brake${id}`, 'squeal', 0.16 * carry(d, 120), pan, 2500 + v * 90);
@@ -125,7 +125,7 @@ export class TownSounds {
     }
 
     /** "Öresundståg mot Malmö ankommer till spår ett." One thing at a time: Älmhult's loudspeakers,
-     *  or those of the town of the line the player is in (Diö, Killeberg, Osby), with its own calls. */
+     *  or those of the town of the line the player is in (Diö), with its own calls. */
     private station(now: number) {
         if (this.speaking) return;
         const x = me.position.x, z = me.position.z, tile = tileOfWorld(x, z);

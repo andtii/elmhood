@@ -16,8 +16,9 @@
 //
 // Returns vertex-coloured geometries by material, one trimesh of everything you walk on or into,
 // lamps for the night, signs, and walking routes for the commuters.
-import { Color } from 'three';
+import { Color, type BufferGeometry } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { onRail } from '@elmhood/protocol';
 import {
     CAR, DECK, GAP, GLASS_O, ISLAND_EDGE, ISLAND_END, ISLAND_END_Y, ISLAND_NORTH, ISLAND_Y, LIFT_SITES,
     P, PLATFORM1_Y, ROOM, S, SHAFT_WALL, T0, T1, TRACK2, TRACK3, TRUSS_O, U, carAt, tOf, type P3, type XZ,
@@ -36,7 +37,21 @@ const C = {
 export type BridgeLamp = { x: number; y: number; z: number; r: number; k: number };
 export type BridgeSign = { left: P3; right: P3; h: number; text: string; fg: string; bg: string };
 
-export function buildFootbridge(h: (x: number, z: number) => number) {
+export type Footbridge = {
+    deckY: number; paths: Record<string, P3[]>; lamps: BridgeLamp[]; signs: BridgeSign[];
+    frame: BufferGeometry; matte: BufferGeometry; glass: BufferGeometry; glow: BufferGeometry;
+    collider: { vertices: Float32Array; indices: Uint32Array };
+};
+
+/** The footbridge built whole, at once. */
+export function buildFootbridge(h: (x: number, z: number) => number): Footbridge {
+    const parts = footbridgeParts(h);
+    for (;;) { const r = parts.next(); if (r.done) return r.value; }
+}
+
+/** The same build in parts: it yields between them (its sections, its stairs, its geometries), each a
+ *  few tens of ms on a phone, and returns the footbridge. */
+export function* footbridgeParts(h: (x: number, z: number) => number): Generator<void, Footbridge> {
     const frame = new MeshBuilder();  // galvanised and dark steel, stainless, aluminium
     const matte = new MeshBuilder();  // concrete, floors, timber, tiles
     const glass = new MeshBuilder();
@@ -157,6 +172,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         beam(frame, P(t, -TRUSS_O - 0.1), P(t, TRUSS_O + 0.1), DECK - 1.1, DECK - 1.1, 0.32, 0.48, C.galvDark);
     }
 
+    yield;
     // ======================================================================== stairs ===========
     type Look = { steel: boolean; canopy: boolean; glassRail: boolean };
     const balustrade = (a: XZ, b: XZ, ya: number, yb: number, look: Look) => {
@@ -269,12 +285,13 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
     // ---- the island stair (tracks 2 and 3), covered -----------------------------------------
     {
         const top = P(ISLAND_T, GLASS_O), foot: XZ = [-3.5, -13.79];
-        const { route } = stair({ top, dir: unit2(top, foot), topY: DECK, foot, footY: 142.8, width: 2.4, maxRisers: 14, landing: 1.6 }, { steel: false, canopy: true, glassRail: true });
+        const { route } = stair({ top, dir: unit2(top, foot), topY: DECK, foot, footY: onRail(142.8), width: 2.4, maxRisers: 14, landing: 1.6 }, { steel: false, canopy: true, glassRail: true });
         paths.island = [Pt(ISLAND_T, 0, DECK), ...route];
         tactile(P(ISLAND_T - 1.2, 1.0), P(ISLAND_T + 1.2, 1.0), DECK, 0.5);
         hang(P(ISLAND_T, 0.4), DECK + 2.42, U, 1.9, 'Spår 2 och 3  ↓');
     }
 
+    yield;
     // ---- the station side: open steel flights to a walkway at half height ------------------
     {
         const top = P(S1_T, GLASS_O);
@@ -310,9 +327,10 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         hang(P(S1_T, 0.4), DECK + 2.42, U, 1.6, 'Spår 1 · Centrum  ↓');
 
         // the dark tiled block between the flights and the gable, glazed at the top
-        tiledBlock([[19.4, -29.25], [22.4, -28.7], [23.5, -35.5], [20.65, -36.1]], 142.6, DECK + ROOM + 0.55, DECK - 0.25);
+        tiledBlock([[19.4, -29.25], [22.4, -28.7], [23.5, -35.5], [20.65, -36.1]], onRail(142.6), DECK + ROOM + 0.55, DECK - 0.25);
     }
 
+    yield;
     // ---- the IKEA side: a landing, then a long covered stair west ---------------------------
     {
         const la = P(T0, 2.76), lb = P(0.95, 2.76);
@@ -328,6 +346,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         hang(P(0.0, 0.4), DECK + 2.42, U, 2.0, 'Västra sidan · IKEA  ↓');
     }
 
+    yield;
     // ======================================================================== lift towers ======
     for (const l of LIFT_SITES) {
         const { c } = carAt(l);
@@ -401,6 +420,7 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         lamps.push({ ...xyz(Q(0, hdO + 1.0), l.bottom + 2.6), r: 5, k: 0.5 });
     }
 
+    yield;
     // ======================================================================== the island platform runs on under the bridge
     {
         // its north end is the island lift's landing doors' plane: the shaft stands beyond it
@@ -490,29 +510,46 @@ export function buildFootbridge(h: (x: number, z: number) => number) {
         lamps.push({ ...xyz(lerp2(ring[0], ring[2], 0.5), glazedFrom + 2), r: 5, k: 0.4 });
     }
 
+    yield;
     built.paths = paths;
-    return {
-        deckY: DECK, paths, lamps, signs,
-        frame: frame.geometry(), matte: matte.geometry(), glass: glass.geometry(), glow: glow.geometry(),
-        collider: solid.trimesh(),
-    };
+    const collider = solid.trimesh(), frameGeo = frame.geometry();
+    yield;
+    const matteGeo = matte.geometry(), glassGeo = glass.geometry(), glowGeo = glow.geometry();
+    return { deckY: DECK, paths, lamps, signs, frame: frameGeo, matte: matteGeo, glass: glassGeo, glow: glowGeo, collider };
 }
 
-/** The walking routes over the bridge, as the last build made them (plain data, the same for any build). */
-const built: { paths: Record<string, P3[]> | null; spare: ReturnType<typeof buildFootbridge> | null } = { paths: null, spare: null };
+/** The walking routes over the bridge, as the last build made them (plain data, the same for any build),
+ *  and a whole build nobody has taken yet. */
+const built: { paths: Record<string, P3[]> | null; spare: Footbridge | null } = { paths: null, spare: null };
 
-/** The walking routes over the bridge, for the commuters (commuters.ts): the tile's own build's when it
- *  has been made; else it is built here, and that build is kept for the tile (`footbridge`), so the
- *  bridge is built once whichever asks first. */
-export function footbridgePaths(h: (x: number, z: number) => number): Record<string, P3[]> {
-    if (built.paths) return built.paths;
-    built.spare = buildFootbridge(h);
-    return built.spare.paths;
+/** The one build under way: the tile (`footbridgeInParts`) and the commuters (`footbridgePathsSoon`)
+ *  both make its parts, so the bridge is built once whichever asks first, a part at a time. */
+let making: Generator<void, Footbridge> | null = null;
+
+/** Makes one more part of the build under way (started if none is); the footbridge once it is whole. */
+function step(h: (x: number, z: number) => number): Footbridge | null {
+    if (built.spare) return built.spare;
+    making ??= footbridgeParts(h);
+    let r: IteratorResult<void, Footbridge>;
+    // a part that throws (no ground there yet: commuters/routes.ts) ends the build: the next try starts anew
+    try { r = making.next(); } catch (e) { making = null; throw e; }
+    if (!r.done) return null;
+    making = null;
+    built.spare = r.value;
+    return r.value;
 }
 
-/** The footbridge for the tile (tile.tsx): the one the commuters had built, when they asked first. */
-export function footbridge(h: (x: number, z: number) => number): ReturnType<typeof buildFootbridge> {
-    const fb = built.spare ?? buildFootbridge(h);
+/** The walking routes over the bridge, for the commuters (commuters.ts): null until the bridge has been
+ *  built, each call making one more part of it. */
+export function footbridgePathsSoon(h: (x: number, z: number) => number): Record<string, P3[]> | null {
+    return built.paths ?? step(h)?.paths ?? null;
+}
+
+/** The footbridge for the tile (tile.tsx), a part a yield: the build the commuters started, or one of
+ *  its own. */
+export function* footbridgeInParts(h: (x: number, z: number) => number): Generator<void, Footbridge> {
+    let fb: Footbridge | null;
+    while (!(fb = step(h))) yield;
     built.spare = null;
     return fb;
 }

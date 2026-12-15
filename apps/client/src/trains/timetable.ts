@@ -23,7 +23,7 @@ export const timetable = signal({
     updated: 0,
     version: 0,
     trains: [] as TrainCall[],
-    /** the line's other stations (Diö, Killeberg, Osby): their calls, as `trains` is Älmhult's */
+    /** the line's other stations (Diö): their calls, as `trains` is Älmhult's */
     others: [] as StationBoard[],
     /** the freight trains: made up, and in no list of trains (the boards, the announcements and the rides never see them) */
     freight: [] as FreightRun[],
@@ -62,12 +62,14 @@ function apply(source: string, note: string, trains: TrainCall[], online: boolea
     timetable.version++;
 }
 
-/** Ask again after this long (ms) while the server has no trains yet. */
-const SOON = 2000;
+/** Ask again after this long (ms) while the server has no trains yet, or after it didn't answer. */
+const SOON = 2000, AGAIN = 5000;
+/** The trains we were told of go on this long (ms) without an answer: their times are known hours ahead. */
+const KEEP = 10 * 60000;
 /** Word of the trains older than this (ms) doesn't tell which have gone. */
 const STALE = 4 * 60000;
 /** Have the trains that are gone been told of? (due.ts) */
-export const reported = () => timetable.source === 'live' && timetable.online && serverNow() - timetable.updated < STALE;
+export const reported = () => timetable.source === 'live' && serverNow() - timetable.updated < STALE;
 
 /** Returns when to ask again if sooner than usual (net/poll.ts). */
 export async function askTrains(): Promise<number | void> {
@@ -79,6 +81,8 @@ export async function askTrains(): Promise<number | void> {
         syncClock(b.now, t0, Date.now());
         trainsSeen.list = b.near ?? [];
         // only replace when something changed (keeps plans and the board stable)
+        // a server that has just started and knows no trains yet takes none away either
+        if (b.source === 'loading' && timetable.source === 'live' && b.now - timetable.updated < KEEP) return SOON;
         const sig = JSON.stringify(b.trains) + JSON.stringify(b.others ?? []) + JSON.stringify(b.freight ?? []);
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
             lastSig = sig;
@@ -90,12 +94,15 @@ export async function askTrains(): Promise<number | void> {
         // (the clock goes on as it was: net/clock.ts)
         const now = serverNow();
         trainsSeen.list = [];
-        if (timetable.online || !timetable.version || now - timetable.updated > 10 * 60000) {
+        timetable.online = false;
+        // an answer missed is no reason to take the trains away from under those who ride them
+        if (timetable.source === 'loading' || now - timetable.updated > KEEP) {
             lastSig = '';
             const local = sampleTrains(now);
             const busy = busyAt(local);
             apply('sample', 'game server not reachable: sample timetable generated locally', local, false, now, sampleOthers(local), settleFreight(yieldFreight(timetable.freight.filter((r) => !devFreight.includes(r)), busy, now), busy, timetable.version ? timetable.updated + FREIGHT_LEAD : 0, now));
         }
+        return AGAIN;
     }
 }
 /** Where the trains near town were last seen by their GPS; read by the map in the waiting hall, each time it is drawn. */

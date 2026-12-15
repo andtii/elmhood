@@ -1,10 +1,12 @@
-// How high the road is under a bus: the deck of a bridge or a graded ramp running its way, else
-// the ground. (The road crossing under a bridge runs another way, so its buses stay down there.)
+// How high the road is under a bus: the deck of a bridge or a graded ramp running its way (between the towns the
+// deck over the line), else the ground. (The road crossing under a bridge runs another way, so its buses stay down there.)
 import type { GenTile } from '@elmhood/town-kit';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { heightAt } from '../world/terrain.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
+import { deckOver } from '../world/rail/decks.ts';
+import { SLAB } from '../world/light/roads.ts';
 
 type Graded = { pts: [number, number][]; h: number[]; half: number };
 const graded = new Map<string, { of: unknown; list: Graded[] }>();
@@ -35,6 +37,11 @@ export function busGround(x: number, z: number, dx: number, dz: number): number 
         }
     }
     if (best < Infinity) return h;
+    // between the towns (no tile): on a bridge's deck over the line (world/rail/decks.ts), as the cars there
+    if (!tileData.has(tileId(t.tx, t.ty))) {
+        const under = deckOver(x, z);
+        if (under !== null) return under + SLAB + ROAD_LIFT;
+    }
     const y = heightAt(x, z);
     return y === null ? null : y + ROAD_LIFT;
 }

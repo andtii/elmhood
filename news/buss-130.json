@@ -1,0 +1,11 @@
+{
+  "title": "Buss 130",
+  "text": "Buss 130 kör nu hela vägen mellan Häradsbäck och Älmhult, som i verkligheten på den gamla vägen förbi Bråthult, Kåraböke och Möllekulla. Där kör bilar nu också.",
+  "date": "2026-12-15",
+  "at": {
+    "x": 7912,
+    "z": 40,
+    "yaw": -0.47
+  },
+  "kind": "vehicle"
+}

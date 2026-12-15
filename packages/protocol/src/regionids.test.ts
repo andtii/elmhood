@@ -1,5 +1,5 @@
 // Every tile of the region names itself in the ids that carry a tile: loose props' body ids
-// (bodies.ts) and bicycles' places (bikes.ts). Osby and Lönsboda lie beyond ±64 tiles, where
+// (bodies.ts) and bicycles' places (bikes.ts). The region reaches beyond ±64 tiles, where
 // these ids stopped once (7 bits a coordinate).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,8 +29,8 @@ test('every tile of the region gives prop ids that come back as the same tile an
     }
     n++;
   }
-  assert.ok(n > 30000, `${n} tiles`);
-  // the towns' tiles are in it: Osby's and Lönsboda's too
+  assert.ok(n > 20000, `${n} tiles`);
+  // the towns' tiles are in it
   for (const t of region.towns) for (const [tx, ty] of tilesOf(t)) assert.equal(propTileY(propId(tx, ty, 0)), ty, t.name);
 });
 

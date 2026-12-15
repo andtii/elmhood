@@ -20,36 +20,46 @@ const PAINT = tint('#ecebe4');
 const round = (r: number, a: number): P2 => [C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r];
 const deg = (d: number) => (d * Math.PI) / 180;
 
-export function roundabout(b: Yard, heightAt: HeightAt, tile: GenTile): { object: Group; dispose(): void } {
+/** Built in parts, a yield between them (world/steps.ts); what it made is freed if it is stopped half way. */
+export function* roundabout(b: Yard, heightAt: HeightAt, tile: GenTile): Generator<void, { object: Group; dispose(): void }> {
     const object = new Group(), trash: { dispose(): void }[] = [];
     object.name = 'roundabout';
+    let whole = false;
+    try {
 
-    const cloth = flags(poles(b));
-    if (cloth) { object.add(cloth.object); trash.push(cloth); }
+        const cloth = flags(poles(b));
+        if (cloth) { object.add(cloth.object); trash.push(cloth); }
 
-    // an arrow to the right before each way in
-    for (const a of [-7, 80, 180, 260]) arrowStand(b, ...round(8.9, deg(a)), deg(a));
+        // an arrow to the right before each way in
+        for (const a of [-7, 80, 180, 260]) arrowStand(b, ...round(8.9, deg(a)), deg(a));
 
-    const posts = signs();
-    const made = buildSigns({ ...tile, props: [] }, posts);
-    if (made) {
-        object.add(...made.objects);
-        trash.push(made);
-        for (const p of made.posts) frameBox(b.solid, new LocalFrame(p.x, p.z, 0, p.y), -0.05, 0.05, -0.05, 0.05, -0.2, p.h, BLACK);
+        yield;
+        const posts = signs();
+        const made = buildSigns({ ...tile, props: [] }, posts);
+        if (made) {
+            object.add(...made.objects);
+            trash.push(made);
+            for (const p of made.posts) frameBox(b.solid, new LocalFrame(p.x, p.z, 0, p.y), -0.05, 0.05, -0.05, 0.05, -0.2, p.h, BLACK);
+        }
+        yield;
+        for (const s of posts) stripes(b, ...s.p, 's' in s && s.s[0] === 'keepright' ? 0.7 : 1.9);
+        for (const p of GENERATED) stripes(b, ...p, 1.9);
+
+        for (const p of BOLLARDS) bollard(b, ...p);
+
+        yield;
+        const geo = paint(heightAt, tile).geometry();
+        if (geo) {
+            const m = new Mesh(geo, markingMaterial);
+            m.receiveShadow = true;
+            object.add(m);
+            trash.push(geo);
+        }
+        whole = true;
+        return { object, dispose: () => trash.forEach((d) => d.dispose()) };
+    } finally {
+        if (!whole) trash.forEach((d) => d.dispose());
     }
-    for (const s of posts) stripes(b, ...s.p, 's' in s && s.s[0] === 'keepright' ? 0.7 : 1.9);
-    for (const p of GENERATED) stripes(b, ...p, 1.9);
-
-    for (const p of BOLLARDS) bollard(b, ...p);
-
-    const geo = paint(heightAt, tile).geometry();
-    if (geo) {
-        const m = new Mesh(geo, markingMaterial);
-        m.receiveShadow = true;
-        object.add(m);
-        trash.push(geo);
-    }
-    return { object, dispose: () => trash.forEach((d) => d.dispose()) };
 }
 
 // ---- the island

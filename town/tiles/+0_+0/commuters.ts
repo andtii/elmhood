@@ -9,13 +9,15 @@
 //   wait      a line on the platform where people stand before and after the train (x, z)
 //   pts       [x, y, z] feet positions from the platform (or town) end to the office end
 //   weight    share of the people from the same start
-import { footbridgePaths } from './footbridge.ts';
+import { footbridgePathsSoon } from './footbridge.ts';
 
 type P3 = [number, number, number];
 export type CommuterRoute = { id: string; platform: string | null; wait: [number, number][]; pts: P3[]; weight: number };
 
-export function commuterRoutes(h: (x: number, z: number) => number): CommuterRoute[] {
-    const paths = footbridgePaths(h);
+/** null until the footbridge is built (a part a call, footbridge.ts): ask again. */
+export function commuterRoutes(h: (x: number, z: number) => number): CommuterRoute[] | null {
+    const paths = footbridgePathsSoon(h);
+    if (!paths) return null;
     const g = (x: number, z: number): P3 => [x, h(x, z), z];
     const rev = (p: P3[]) => [...p].reverse();
     // the IKEA side: from the foot of the west stair along the paths between the office blocks

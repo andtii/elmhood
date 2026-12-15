@@ -8,8 +8,8 @@ import { Frustum, Matrix4, Sphere } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { at } from '../world/rail/railData.ts';
 import { me } from '../state.ts';
-import { drawnAt, followLine } from './lineGraph.ts';
-import { lightAt } from '../world/light/state.ts';
+import { carShown, followLine } from './lineGraph.ts';
+import { FOLLOWED } from './line.ts';
 import { serverNow, startTimetable } from './timetable.ts';
 import { poseAt, type Plan, type Pose } from './plan.ts';
 import { besideCar, bogieTurn, carFrame, currentPlans, newAt } from './carPose.ts';
@@ -27,7 +27,6 @@ import { rowFor } from './cars/atlas.ts';
 import { HOLLOW, LIT, RED, WHITE } from './cars/material.ts';
 import { WHEEL_R } from './cars/shapes.ts';
 
-const VIEW = 2000;      // draw trains within this distance of the player
 const AROUND = 60;      // cars this near the camera are drawn wherever it looks: their shadows may show
 
 export const Trains = component((ctx) => {
@@ -58,14 +57,15 @@ export const Trains = component((ctx) => {
             const l = pose.line;
             at(l, Math.max(0, Math.min(l.len, pose.head - pl.length / 2)), A);
             const far = Math.hypot(A.x - mx, A.z - mz);
-            if (far > VIEW + pl.length) continue;
+            if (far > FOLLOWED + pl.length) continue;
             let k = known.get(pl);
             if (!k) known.set(pl, (k = { seed: (hash(pl.call.ident) % 997) / 997, side: null, line: null }));
             // doors: open 4 s after stopping, signal and close 8 s before leaving
             let open = 0;
             if (pose.stand && pose.since != null && pose.until != null) {
-                open = doorsOpen(pose.since, pose.until);
-                if (pose.until < 8000 && pose.since > 6000 && !signalled.has(pl.call.id)) { signalled.add(pl.call.id); doorSignal(far); }
+                // (where the arriving train is the departing one from now on, they stay open)
+                open = doorsOpen(pose.since, pose.stays ? Infinity : pose.until);
+                if (!pose.stays && pose.until < 8000 && pose.since > 6000 && !signalled.has(pl.call.id)) { signalled.add(pl.call.id); doorSignal(far); }
                 if (pose.until > 9000) signalled.delete(pl.call.id);
                 if (!k.side || k.line !== l) { k.side = doorSide(l, pose.head - pl.length / 2); k.line = l; }
             }
@@ -76,8 +76,7 @@ export const Trains = component((ctx) => {
                 const f = carFrame(l, pose.head, car, m4, A, B);
                 if (!f) return;
                 const x = m4.elements[12]!, y = m4.elements[13]!, z = m4.elements[14]!;
-                // drawn where there are tiles with tracks (Älmhult's, the line's towns') and on the light ground between
-                if (!ridden && !drawnAt(x, z) && !lightAt(x, z)) return;
+                if (!ridden && !carShown(x, z)) return;
                 const away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
                 ball.center.set(x, y + 2, z); ball.radius = car.len / 2 + 1;
                 if (away > AROUND && !seen.intersectsSphere(ball)) return;

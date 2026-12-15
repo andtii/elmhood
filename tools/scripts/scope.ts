@@ -3,16 +3,22 @@
 //   tile/<id>       town/tiles/<id>/** (except *.gen.json); claims live on the `claims` branch
 //   tile/<id>-<word> the same tile, the same scope and claim: a second piece of work on a tile whose
 //                   tile/<id> branch is taken (tile/-1_-2-darts)
-//   core/<area>     anything except town/tiles/**; *.gen.json only if tools/pipeline/ also changed
+//   core/<area>     anything except town/tiles/** and town/sites/**; *.gen.json only if tools/pipeline/ also changed
 //                   (core/places*: town/places.gen.json on its own too, a refresh;
 //                   core/<town key>, a town of the region: that town's generated files on their own,
 //                   town/areas/<key>/*.gen.json and town/tiles/<id>/*.gen.json of the tiles in its box)
+//                   and it may delete (never change or add) the files of tiles and sites lying wholly
+//                   outside the kommun's border, as origin/main has the border (mayDelete below)
+//   site/<name>     town/sites/<name>/**: a site between the towns (apps/client/src/world/light/sites.ts)
 //   vehicle/<name>  assets/vehicles/<name>/**
 //   vehicle/<name>-<word> the same vehicle, a second piece of work on it whose vehicle/<name> branch is
 //                   taken (vehicle/blaljus-steps): when <name>-<word> is no folder under assets/vehicles
 //                   and <name> is (the longest that fits: a name may have a dash, volvo-240)
 //   main            no lane: caller warns, nothing is a violation
 //   every lane      news/<slug>.json, .jpg and .small.jpg: what players hear of it (AGENTS.md section 41)
+
+import { tileBounds } from '../../packages/protocol/src/grid.ts';
+import { inKommun, outsideBy, type Kommun } from '../../packages/protocol/src/kommun.ts';
 
 export const TILE_ID_RE = /^[+-]\d+_[+-]\d+$/;
 export const NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
@@ -52,6 +58,54 @@ function townGen(t: TownTiles, f: string): boolean {
   return tx >= t.txMin && tx <= t.txMax && ty >= t.tyMin && ty <= t.tyMax;
 }
 
+/** What a core branch's deletions are judged by: the files the branch deletes, and from origin/main, never
+ *  from the branch itself (it could move the border), the kommun's border and each site's place. */
+export type Deletions = { files: readonly string[]; border: Pick<Kommun, 'rings'>; sites: Readonly<Record<string, readonly [number, number]>> };
+
+/** A site's place says where its middle is, not how far it reaches: so far (m) from the border it is wholly outside. */
+export const SITE_REACH = 250;
+
+/** Does the straight line from a to b touch the box? */
+function meets(ax: number, az: number, bx: number, bz: number, x0: number, z0: number, x1: number, z1: number): boolean {
+  let t0 = 0, t1 = 1;
+  for (const [p, d, lo, hi] of [[ax, bx - ax, x0, x1], [az, bz - az, z0, z1]] as const) {
+    if (d === 0) { if (p < lo || p > hi) return false; continue; }
+    const a = (lo - p) / d, b = (hi - p) / d;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  return t0 <= t1;
+}
+
+/** Does the tile lie wholly outside the border: no part of it inside, and the border doesn't touch it? */
+export function tileOutside(border: Pick<Kommun, 'rings'>, id: string): boolean {
+  if (!TILE_ID_RE.test(id) || border.rings.length === 0) return false;
+  const [tx, ty] = id.split('_').map(Number) as [number, number];
+  const { minX, maxX, minZ, maxZ } = tileBounds(tx, ty);
+  if (inKommun(border, (minX + maxX) / 2, (minZ + maxZ) / 2)) return false;
+  for (const r of border.rings) {
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      if (meets(r[j]!, r[j + 1]!, r[i]!, r[i + 1]!, minX, minZ, maxX, maxZ)) return false;
+    }
+  }
+  return true;
+}
+
+/** May a core branch delete `f`, a hand-made file of a tile or a site? Only where that lies wholly outside the kommun. */
+export function mayDelete(f: string, d: Deletions): boolean {
+  const m = /^town\/(tiles|sites)\/([^/]+)\/.+$/.exec(f);
+  if (!m || !d.files.includes(f)) return false;
+  if (m[1] === 'tiles') return tileOutside(d.border, m[2]!);
+  const at = Object.hasOwn(d.sites, m[2]!) ? d.sites[m[2]!] : undefined;
+  return at !== undefined && d.border.rings.length > 0 && outsideBy(d.border, at[0], at[1]) >= SITE_REACH;
+}
+
+/** A site's place as its site.ts writes it (`where: [x, z]` in plain numbers), or null. */
+export function sitePlace(source: string): [number, number] | null {
+  const m = /^\s*where: \[(-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\],/m.exec(source);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
 const isGen = (f: string) => f.endsWith('.gen.json');
 
 /** Normalise a git path: forward slashes, no leading "./". */
@@ -60,14 +114,15 @@ function norm(f: string): string {
 }
 
 /** `towns`: the region's towns other than Älmhult, for their core/<key> lanes; `vehicles`: the
- *  folders under assets/vehicles, for vehicle/<name>-<word>. */
-export function checkScope(branch: string, files: string[], towns: TownTiles[] = [], vehicles: readonly string[] = []): ScopeResult {
+ *  folders under assets/vehicles, for vehicle/<name>-<word>; `deletions`: what a core branch deletes
+ *  (left out: it may delete nothing in tiles and sites). */
+export function checkScope(branch: string, files: string[], towns: TownTiles[] = [], vehicles: readonly string[] = [], deletions?: Deletions): ScopeResult {
   const paths = [...new Set(files.map(norm).filter((f) => f.length > 0 && !NEWS_RE.test(f)))].sort();
   const b = branch.replace(/^refs\/heads\//, '');
 
   if (b === 'main') return { lane: 'main', violations: [] };
 
-  const m = /^(tile|core|vehicle)\/(.+)$/.exec(b);
+  const m = /^(tile|core|vehicle|site)\/(.+)$/.exec(b);
   if (!m) return { lane: 'unknown', violations: paths };
   const [, kind, name] = m;
 
@@ -92,9 +147,17 @@ export function checkScope(branch: string, files: string[], towns: TownTiles[] =
       if (places && f === 'town/places.gen.json') return true;
       if (town && townGen(town, f)) return true;
       if (isGen(f)) return pipelineChanged; // regenerated output must come with a pipeline change
-      return !f.startsWith('town/tiles/');
+      if (!f.startsWith('town/tiles/') && !f.startsWith('town/sites/')) return true;
+      return deletions !== undefined && mayDelete(f, deletions);
     };
     return { lane: `core:${name}`, violations: paths.filter((f) => !ok(f)) };
+  }
+
+  // a site between the towns (apps/client/src/world/light/sites.ts): its own folder
+  if (kind === 'site') {
+    if (!NAME_RE.test(name)) return { lane: 'unknown', violations: paths };
+    const dir = `town/sites/${name}/`;
+    return { lane: `site:${name}`, violations: paths.filter((f) => !f.startsWith(dir)) };
   }
 
   // vehicle

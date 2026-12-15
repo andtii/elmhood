@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { lakeWindow, workLakes } from './lightJob.ts';
+import { lakeWindow, workLakes, workLight } from './lightJob.ts';
 import lakes from '../../../../../town/lakes.gen.json';
 
 const file = (k: string) => readFileSync(resolve(process.cwd(), '../../town/far', `f${k}.bin`));
@@ -47,5 +47,27 @@ describe('the far blocks\' lakes in the light worker', () => {
         expect(h.length).toBe(before.length);
         expect(h.some((v, k) => v < before[k]! - 0.5)).toBe(true);
         expect(h.every((v, k) => v <= before[k]! + 1e-4)).toBe(true);
+    });
+
+    it('makes the ground without its roads when their file fails, and asks for it again for the next cell', async () => {
+        let roadsDown = true, asked = 0;
+        vi.stubGlobal('fetch', async (url: string) => {
+            if (url.includes('/r')) {
+                asked++;
+                if (roadsDown) return new Response('busy', { status: 503 });
+                return new Response(JSON.stringify({ roads: [{ k: 'tertiary', w: 6, l: 2, p: [100, 50000, 2400, 50000] }] }), { headers: { 'content-type': 'application/json' } });
+            }
+            return new Response(file(url.match(/f(-?\d+_-?\d+)\.bin/)![1]!), { headers: { 'content-type': 'application/octet-stream' } });
+        });
+        // (cell +0_-20: x 0..250, z 4750..5000, in block 0_-1; the road runs along z = 5000)
+        const url = 'http://localhost/far/f0_-1.bin?v=roadfail';
+        const job = { url, tx: 0, ty: -20, rails: new Float32Array(0) };
+        const first = await workLight(job);
+        expect(first.heights.length).toBeGreaterThan(0);
+        expect(first.roads).toBeNull();
+        roadsDown = false;
+        const again = await workLight(job);
+        expect(asked).toBe(2);
+        expect(again.roads).not.toBeNull();
     });
 });

@@ -2,10 +2,16 @@
 // the browser's cache when it has it), decoded, its land picture read back to classes; then cells.
 // Runs in the light worker (light.worker.ts), or on the spot where there is none (lightWorker.ts).
 import { decodeMid, type MidBlock } from '../mid/format.ts';
-import { cellCorner, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
+import { cellCorner, keepOf, LAKE_MARGIN, LAKE_N, lightCell, pngIndices, type EdgeColours, type Edges, type LightCell } from './lightWork.ts';
 import { BLOCK, blockWater, levelAt, PIX } from '../water/levels.ts';
 import { lakeGround, type LakeTile, type Sides } from '../water/townLakes.ts';
+import type { FarRoad } from './roads.ts';
 import { lakesOf } from './lightWork.ts';
+import { sitesNear } from './sites.ts';
+import { SITES } from './siteData.ts';
+import { houseCell, housesNear, type FarHouse } from './houses.ts';
+import { houseMesh, standing } from './houseBuild.ts';
+import { buffersOf } from '../packed.ts';
 
 export type LightJob = { url: string; tx: number; ty: number; rails: Float32Array; edges?: Edges; colours?: EdgeColours };
 
@@ -82,10 +88,59 @@ export async function workLakes({ url, tx, ty, tile, levels, hand, shared }: Lak
     return r ? { heights: r.heights, shore: r.shore } : null;
 }
 
-export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
-    const { b, classes } = await blockOf(url);
-    // the levels of the lakes in and round the cell, one per lake
-    return lightCell(b, classes, tx, ty, rails, edges, colours, await lakeWindow(url, tx, ty));
+/** Each far block's roads (town/far/r<bx>_<by>.json, tools/pipeline/src/build-far-roads.ts), by the block's url: a block
+ *  with none has no file (the site answers with its page). Kept as the blocks are; a failed fetch isn't kept. */
+const roadFiles = new Map<string, Promise<FarRoad[]>>();
+function roadsOf(url: string): Promise<FarRoad[]> {
+    let p = roadFiles.get(url);
+    if (p) { roadFiles.delete(url); roadFiles.set(url, p); return p; }
+    const named = url.replace(/\/f(-?\d+_-?\d+)\.bin/, '/r$1.json');
+    p = fetch(named).then(async (r) => {
+        if (r.status === 404 || (r.headers.get('content-type') ?? '').includes('text/html')) return [];
+        if (!r.ok) throw new Error(`${named}: ${r.status}`);
+        return ((await r.json()) as { roads: FarRoad[] }).roads;
+    });
+    p.catch(() => { if (roadFiles.get(url) === p) roadFiles.delete(url); });
+    roadFiles.set(url, p);
+    while (roadFiles.size > KEEP) roadFiles.delete(roadFiles.keys().next().value!);
+    return p;
 }
 
-export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer];
+/** Each far block's houses (town/far/h<bx>_<by>.json, tools/pipeline/src/build-far-houses.ts), by the block's url, as its roads. */
+const houseFiles = new Map<string, Promise<FarHouse[]>>();
+function housesOf(url: string): Promise<FarHouse[]> {
+    let p = houseFiles.get(url);
+    if (p) { houseFiles.delete(url); houseFiles.set(url, p); return p; }
+    const named = url.replace(/\/f(-?\d+_-?\d+)\.bin/, '/h$1.json');
+    p = fetch(named).then(async (r) => {
+        if (r.status === 404 || (r.headers.get('content-type') ?? '').includes('text/html')) return [];
+        if (!r.ok) throw new Error(`${named}: ${r.status}`);
+        return ((await r.json()) as { houses: FarHouse[] }).houses;
+    });
+    p.catch(() => { if (houseFiles.get(url) === p) houseFiles.delete(url); });
+    houseFiles.set(url, p);
+    while (houseFiles.size > KEEP) houseFiles.delete(houseFiles.keys().next().value!);
+    return p;
+}
+
+export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob): Promise<LightCell> {
+    // (roads or houses that fail to come leave the ground without them, not without its ground; the next cell asks again)
+    const [{ b, classes }, roads, all] = await Promise.all([blockOf(url), roadsOf(url).catch(() => [] as FarRoad[]), housesOf(url).catch(() => [] as FarHouse[])]);
+    // the levels of the lakes in and round the cell, one per lake
+    const win = await lakeWindow(url, tx, ty), sites = sitesNear(SITES.values(), tx, ty);
+    // the houses reaching into it (no tree on them), and those it draws: the ones whose middle lies in it
+    const near = housesNear(all, tx, ty);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near);
+    const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
+    if (own.length) {
+        const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites);
+        cell.houses = houseMesh(own.map((h) => standing(h, keep)).filter((h) => h !== null));
+    }
+    return cell;
+}
+
+export const buffersOfLight = (c: LightCell): Transferable[] => [c.heights.buffer, c.colour.buffer, c.trees.buffer, c.normals.buffer, c.lake.buffer, c.water.buffer, c.shore.buffer,
+    ...(c.roads ? [c.roads.pos.buffer, c.roads.nrm.buffer, c.roads.col.buffer, c.roads.tuv.buffer, c.roads.srf.buffer, c.roads.idx.buffer] : []),
+    ...(c.roads?.deck ? [c.roads.deck.pos.buffer, c.roads.deck.nrm.buffer, c.roads.deck.col.buffer, c.roads.deck.tuv.buffer, c.roads.deck.srf.buffer, c.roads.deck.idx.buffer] : []),
+    ...(c.roads?.solid ? [c.roads.solid.v.buffer, c.roads.solid.i.buffer] : []),
+    ...(c.houses ? buffersOf([c.houses.mesh], [c.houses.solid]) : [])];

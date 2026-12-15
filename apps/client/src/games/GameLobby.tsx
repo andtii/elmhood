@@ -73,12 +73,12 @@ function Invites(props: { g: GameInfo }) {
                     return (
                         <li>
                             <span class="gl-mini"><Figure look={lookFor(f.id, f.name)} size={30} /></span>
-                            <span class="gl-session-text"><b>{f.name}</b><small>{f.busy || 'i stan'}</small></span>
+                            <span class="gl-session-text"><b>{f.name}</b><small>{f.busy || 'inne nu'}</small></span>
                             <button class="gl-btn gl-small" disabled={sent} onClick={() => { inviteFriend.send?.(f.pid, props.g); lobbyScreen.invited = [...lobbyScreen.invited, f.pid]; }}>{sent ? 'Inbjuden ✓' : 'Bjud in'}</button>
                         </li>
                     );
                 })}</ul>
-            ) : <p class="gl-muted">{here.list.length ? 'Alla dina vänner i stan är redan med.' : here.why}</p>}
+            ) : <p class="gl-muted">{here.list.length ? 'Alla dina vänner som är inne är redan med.' : here.why}</p>}
         </div>
     );
 }
@@ -132,6 +132,7 @@ export const GameLobby = component((ctx) => {
             side = (
                 <div class="gl-room">
                     <LobbyCard spec={def.spec(board)} game={here} onJoin={() => {}} onInvite={inviteFriend.here ? () => { lobbyScreen.inviting = !lobbyScreen.inviting; } : undefined} />
+                    {def.Room && def.Room({ g: here })}
                     {lobbyScreen.inviting && here.phase === 'lobby' && <Invites g={here} />}
                     {here.phase === 'lobby' && !lobbyScreen.inviting && inviteFriend.here && here.players.length < def.most && (
                         <button class="gl-btn gl-ghost gl-wide" onClick={() => { lobbyScreen.inviting = true; }}>+ Bjud in vänner</button>
