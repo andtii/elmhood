@@ -27,6 +27,7 @@ import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
+import { Closing, closedAt } from "../../packages/protocol/src/crossings";
 import { AreaTraffic } from "./traffic";
 import { type Aboard, okAboard, trainSeat } from "../../packages/protocol/src/aboard";
 import { SeatTable } from "../../packages/protocol/src/seats";
@@ -219,6 +220,8 @@ export class World {
   areaTraffic: AreaTraffic[] = [];
   /** the graphs joined where a road goes on from one town to the next (links.ts): cars are handed over there */
   trafficJoins: Join[] = [];
+  /** when the level crossings are closed for a train (trains.velt closingsNow): cars stop there then */
+  closings: Closing[] = [];
   /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
   private away: Map<string, Away> = new Map<string, Away>();
   /** whether rounds a server before this one saved have been taken (once only) */
@@ -378,10 +381,10 @@ export class World {
     beforeStep(this.trafficJoins);
     const tr = this.traffic;
     if (tr != null) {
-      stepTraffic(tr, now, pace, spots, props);
+      stepTraffic(tr, now, pace, spots, props, this.closings);
     }
     for (const a of this.areaTraffic) {
-      stepTraffic(a.traffic, now, pace, spots, props);
+      stepTraffic(a.traffic, now, pace, spots, props, this.closings);
     }
     afterStep(this.trafficJoins, now);
     if (tr != null) {
@@ -1675,7 +1678,10 @@ function copied(a: Aboard | null): Aboard | undefined {
 }
 
 /** One road graph's cars moved on to `now`. */
-function stepTraffic(tr: Traffic, now: number, pace: number, spots: Spot[], props: Thing[]) {
+function stepTraffic(tr: Traffic, now: number, pace: number, spots: Spot[], props: Thing[], closings: Closing[]) {
   tr.pace = pace;
+  for (const g of tr.gates) {
+    g.shut = closedAt(closings, g.id, now);
+  }
   tr.step(now, spots, props);
 }

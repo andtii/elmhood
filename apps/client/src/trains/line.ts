@@ -4,18 +4,15 @@
 // from its time at Älmhult, so it never jumps when a board's times change). Älmhult's part of a plan
 // (plan.ts) is never moved: these phases end where it starts and start where it ends, so a client
 // with the line and one without see the same train wherever both draw it. Pure.
-import { lineArrAt, lineDepAt, type TrainCall } from '@elmhood/protocol';
+import { headAt, legHead, legSpeed, lineArrAt, lineDepAt, profileOf, runIn, runOut, type Leg, type LineHalt, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line, type P3, type RailData, type RailEdge } from '../world/rail/railData.ts';
-import { headAt } from './stand.ts';
-import { PROFILE, type Phase, type Plan, type Profile } from './plan.ts';
+import { type Phase, type Plan } from './plan.ts';
 
 /** How far along the line beyond Älmhult's tracks a train is followed (m). */
 const REACH = 34000;
 /** A train is drawn while its middle is within this and its own length of the player (m, Trains.tsx): less than the line goes
  *  on past the kommun's border, so it is out of sight before its rails end (border.test.ts). */
 export const FOLLOWED = 2000;
-/** A stop on the line lasts this long (ms). */
-const DWELL = 60000;
 
 // ---- the way out along the line's graph from a point, on the same track ----
 
@@ -85,100 +82,8 @@ export function wayOut(data: RailData, x: number, z: number, dx: number, dz: num
     return line(pts);
 }
 
-// ---- kinematics ----
-
-/** Distance and speed after tau s, starting at v0 and accelerating at a up to V (V >= v0). */
-function run(tau: number, v0: number, V: number, a: number): [number, number] {
-    const T = Math.max(0, (V - v0) / a);
-    if (tau <= T) return [v0 * tau + 0.5 * a * tau * tau, v0 + a * tau];
-    return [v0 * T + 0.5 * a * T * T + V * (tau - T), V];
-}
-/** Seconds to cover d metres starting at v0, accelerating at a to V. */
-function runTime(d: number, v0: number, V: number, a: number): number {
-    const T = Math.max(0, (V - v0) / a), D = v0 * T + 0.5 * a * T * T;
-    if (d <= D) return (-v0 + Math.sqrt(v0 * v0 + 2 * a * d)) / a;
-    return T + (d - D) / V;
-}
-
-/** One stop on the way: where (m along the way) and the board's times. */
-type Stop = { s: number; station: string; arr?: number; dep?: number };
-
-/** A steady run from (s, t) over d metres at speed V (when there is no room to speed up and slow down). */
-function steady(way: Line, s: number, t: number, d: number, V: number): Phase {
-    const dt = (d / V) * 1000;
-    return { line: way, from: t, to: t + dt, head: (x) => s + (V * (x - t)) / 1000, v: () => V };
-}
-
-/**
- * Phases along `way` (in travel order) that run forwards from `s0` at time `t0` and speed `v0`,
- * stopping at `stops` (sorted by s, after s0), to the end of the way.
- */
-function forward(way: Line, s0: number, t0: number, v0: number, stops: Stop[], pr: Profile): Phase[] {
-    const out: Phase[] = [];
-    let s = s0, t = t0, v = Math.min(v0, pr.V);
-    for (const st of stops) {
-        const d = st.s - s;
-        if (d <= 0) continue;
-        const up = (pr.V * pr.V - v * v) / (2 * pr.acc), down = (pr.V * pr.V) / (2 * pr.dec);
-        let arr: number;
-        if (d < up + down) {
-            const p = steady(way, s, t, d, Math.max(5, (v + pr.V) / 4));
-            out.push(p); arr = p.to;
-        } else {
-            // speed up to V and cruise, then brake to a stand at st.s
-            const sA = s, tA = t, vA = v, cruiseT = runTime(d - down, v, pr.V, pr.acc) * 1000, tB = t + cruiseT, sB = st.s;
-            out.push({ line: way, from: tA, to: tB, head: (x) => sA + run((x - tA) / 1000, vA, pr.V, pr.acc)[0], v: (x) => run((x - tA) / 1000, vA, pr.V, pr.acc)[1] });
-            arr = tB + (pr.V / pr.dec) * 1000;
-            const end = arr;
-            out.push({ line: way, from: tB, to: end, head: (x) => { const r = (end - x) / 1000; return sB - 0.5 * pr.dec * r * r; }, v: (x) => pr.dec * ((end - x) / 1000) });
-        }
-        const dep = Math.max(arr + DWELL, st.dep ?? 0), sS = st.s;
-        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true, at: st.station });
-        s = st.s; t = dep; v = 0;
-    }
-    const d = way.len + 200 - s;
-    if (d > 0) {
-        const sA = s, tA = t, vA = v, dt = runTime(d, v, pr.V, pr.acc) * 1000;
-        out.push({ line: way, from: tA, to: tA + dt, head: (x) => sA + run((x - tA) / 1000, vA, pr.V, pr.acc)[0], v: (x) => run((x - tA) / 1000, vA, pr.V, pr.acc)[1] });
-    }
-    return out;
-}
-
-/**
- * Phases along `way` (in travel order) that end at `s1` at time `t1` running at `v1`, coming from
- * the start of the way, stopping at `stops` (sorted by s, before s1): worked out backwards from t1.
- */
-function backward(way: Line, s1: number, t1: number, v1: number, stops: Stop[], pr: Profile): Phase[] {
-    const out: Phase[] = [];
-    const V = Math.max(5, v1);
-    let s = s1, t = t1;
-    for (const st of [...stops].reverse()) {
-        const d = s - st.s;
-        if (d <= 0) continue;
-        const up = (V * V) / (2 * pr.acc);
-        let dep: number;
-        if (d < up) {
-            const p = steady(way, st.s, 0, d, V / 2);
-            dep = t - (p.to - p.from);
-            out.push(steady(way, st.s, dep, d, V / 2));
-        } else {
-            // from a stand at st.s: speed up to V, then cruise to s
-            const sB = s, tB = t, cruiseT = ((d - up) / V) * 1000, tTop = tB - cruiseT, sTop = sB - (d - up);
-            out.push({ line: way, from: tTop, to: tB, head: (x) => sB - (V * (tB - x)) / 1000, v: () => V });
-            dep = tTop - (V / pr.acc) * 1000;
-            const sA = st.s, d0 = dep;
-            out.push({ line: way, from: d0, to: tTop, head: (x) => { const r = (x - d0) / 1000; return Math.min(sTop, sA + 0.5 * pr.acc * r * r); }, v: (x) => Math.min(V, pr.acc * ((x - d0) / 1000)) });
-        }
-        const arr = Math.min(dep - DWELL, st.arr ?? dep - DWELL), sS = st.s;
-        out.push({ line: way, from: arr, to: dep, head: () => sS, v: () => 0, stand: true, at: st.station });
-        // and before that it came in braking to the stop, from V
-        const down = (V * V) / (2 * pr.dec), brakeT = (V / pr.dec) * 1000, b0 = arr - brakeT;
-        out.push({ line: way, from: b0, to: arr, head: (x) => { const r = (arr - x) / 1000; return sS - 0.5 * pr.dec * r * r; }, v: (x) => pr.dec * ((arr - x) / 1000) });
-        s = sS - down; t = b0;
-    }
-    if (s > -200) out.push(steady(way, -200, t - ((s + 200) / V) * 1000, s + 200, V));
-    return out.reverse();
-}
+/** One of a run's legs (trainRun.ts) along `way`, as a phase of a plan. */
+const phase = (way: Line, l: Leg): Phase => ({ line: way, from: l.from, to: l.to, head: (t) => legHead(l, t), v: (t) => legSpeed(l, t), ...(l.at ? { stand: true, at: l.at } : {}) });
 
 // ---- the plan ----
 
@@ -200,30 +105,12 @@ export function stopOnWay(way: Line, stops: LineStop[], station: string, len: nu
     return best && headAt(best.p0, best.p1, len, (best.p0 + best.p1) / 2);
 }
 
-/** When the head of a train following `phs` is at `s` (its phases in order, heads going forwards). */
-function whenAt(phs: Phase[], s: number): number | null {
-    for (const ph of phs) {
-        const a = ph.head(ph.from), b = ph.head(ph.to);
-        if (s < Math.min(a, b) - 1e-6 || s > Math.max(a, b) + 1e-6) continue;
-        let lo = ph.from, hi = ph.to;
-        for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if ((ph.head(m) - s) * (b - a) < 0) lo = m; else hi = m; }
-        return (lo + hi) / 2;
-    }
-    return null;
-}
-
 /** How far from its start along `way` nothing is drawn (`drawn`: tiles there), and from its end. */
 function undrawn(way: Line, drawn: (x: number, z: number) => boolean): { head: number; tail: number } {
     let i = 0, j = way.pts.length - 1;
     while (i < way.pts.length && !drawn(way.pts[i]![0], way.pts[i]![2])) i++;
     while (j >= 0 && !drawn(way.pts[j]![0], way.pts[j]![2])) j--;
     return { head: i < way.pts.length ? way.cum[i]! : way.len, tail: j >= 0 ? way.len - way.cum[j]! : way.len };
-}
-
-/** A take-up run from (t0, s0) to (t1, s1), where nothing is drawn: straight, at whatever speed it takes. */
-function takeUp(way: Line, t0: number, s0: number, t1: number, s1: number): Phase {
-    const T = Math.max(1, t1 - t0), V = ((s1 - s0) * 1000) / T;
-    return { line: way, from: t0, to: t0 + T, head: (x) => s0 + ((s1 - s0) * (x - t0)) / T, v: () => Math.max(0, V) };
 }
 
 /** How much of the line is joined to each end of Älmhult's own tracks (m): longer than any train. A train's plan there
@@ -264,13 +151,13 @@ function joined(phases: Phase[], before: Line | null, after: Line | null): Phase
  * Älmhult's tracks and the first town.
  */
 export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: Map<string, TrainCall>, drawn: (x: number, z: number) => boolean = () => true): Plan {
-    const pr = PROFILE[p.call.kind] ?? PROFILE.regional;
+    const pr = profileOf(p.call.kind);
     const first = p.phases[0], last = p.phases[p.phases.length - 1];
     const out: Phase[] = [];
     const o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
     const c = p.call;
     const stopsOn = (way: Line) => {
-        const list: Stop[] = [];
+        const list: LineHalt[] = [];
         for (const [station, sc] of calls) {
             if (sc.canceled || sc.pass) continue;
             const s = stopOnWay(way, data.stops, station, p.length);
@@ -292,22 +179,8 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
         // into Älmhult's tracks then
         const V = c.pass && c.lineSpeed ? c.lineSpeed : v;
         const Ev = c.lineArr ? c.lineArr - ((lineArrAt(c) - p.t0) * v) / V : p.t0;
-        let ph = backward(way, end, Ev, V, stops, pr);
-        if (Ev !== p.t0) {
-            // the difference is taken up where nothing is drawn, from g0 to Älmhult's tracks
-            const g0 = Math.min(way.len - undrawn(way, drawn).tail, end);
-            const Tg = whenAt(ph, g0);
-            if (Tg != null && Tg <= p.t0 - 1000) {
-                ph = ph.filter((x) => x.from < Tg).map((x) => (x.to > Tg ? { ...x, to: Tg } : x));
-                ph.push(takeUp(way, Tg, g0, p.t0, end));
-            } else {
-                // no room (Älmhult's time came minutes earlier than settled): Älmhult wins; before it,
-                // the train is nowhere rather than somewhere it would have to jump from
-                ph = [];
-            }
-        }
-        // the plan's own phases have their moments (poseAt takes the first phase that has t)
-        ph = ph.filter((x) => x.from < p.t0).map((x) => (x.to >= p.t0 ? { ...x, to: p.t0 - 0.001 } : x));
+        // (the difference is taken up where nothing is drawn, from g0 to Älmhult's tracks)
+        const ph = runIn(end, p.t0, Ev, V, stops, pr, way.len - undrawn(way, drawn).tail).map((l) => phase(way, l));
         if (ph.length) { out.push(...ph); t0 = ph[0]!.from; }
     }
     const own = out.length;
@@ -321,20 +194,8 @@ export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: M
         const s0 = Math.max(0, h1 - last.line.len), stops = stopsOn(ahead).filter((s) => s.s > 50), v = last.v(p.t1);
         const V = c.pass && c.lineSpeed ? c.lineSpeed : v;
         const Ev = c.lineDep ? c.lineDep + ((p.t1 - lineDepAt(c)) * Math.max(v, 1)) / Math.max(V, 1) : p.t1;
-        let ph = forward(ahead, s0, Ev, V, stops, pr);
-        if (Ev !== p.t1) {
-            const free = undrawn(ahead, drawn).head, g1 = Math.max(free, s0);
-            // (southwards no town comes, only the kommun's border: nothing to be on time for, so it goes as it left)
-            const Tg = free < ahead.len ? whenAt(ph, g1) : null;
-            if (Tg != null && Tg >= p.t1 + 1000) {
-                ph = ph.filter((x) => x.to > Tg).map((x) => (x.from < Tg ? { ...x, from: Tg } : x));
-                ph.unshift(takeUp(ahead, p.t1, s0, Tg, g1));
-            } else {
-                // no room (it left Älmhult later than settled): planned from when it really left;
-                // until then it was in Älmhult, so it was nowhere on the line to jump from; or no town ahead
-                ph = forward(ahead, s0, p.t1, v, stops, pr);
-            }
-        }
+        // (southwards no town comes, only the kommun's border: nothing to be on time for, so it goes as it left)
+        const ph = runOut(ahead.len + 200, s0, p.t1, v, Ev, V, stops, pr, undrawn(ahead, drawn).head).map((l) => phase(ahead, l));
         if (ph.length) { out.push(...ph); t1 = ph[ph.length - 1]!.to; }
     }
     const on = joined(p.phases, first.stand ? null : back && line(back.pts.slice().reverse()), last.stand ? null : ahead);

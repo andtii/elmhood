@@ -7,7 +7,7 @@ import { Ticker } from "velt/time";
 import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, ShufOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
-import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic } from "./traffic";
+import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, loadCrossings, setCrossings } from "./traffic";
 import { loadBoards } from "./boardgames";
 import { TickMeter, TickTimes } from "./meter";
 import { Stats, reading, statsLoop } from "./stats";
@@ -17,8 +17,9 @@ import { Matches, MatchEnd, LiveMatch, syncMatches } from "./matches";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
-import { trainLoop, currentBoard, keptTrains, takeTrains, TrainsKept } from "./trains";
+import { trainLoop, currentBoard, closingsNow, keptTrains, takeTrains, TrainsKept } from "./trains";
 import { planeLoop, currentSky } from "./planes";
+import { CrossingFile } from "../../packages/protocol/src/crossings";
 import { roadLoop, roadPace } from "./road";
 import { busLoop, currentLive, quotaNow, takeQuota } from "./buses";
 import { BusQuota } from "../../packages/protocol/src/busQuota";
@@ -487,7 +488,11 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matc
   }
 }
 
-async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>) {
+/** The level crossings' closings are worked out again this often (ms): a train is settled 75 s or more before it comes. */
+const CLOSINGS_EVERY: number = 1000;
+
+async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, crossings: CrossingFile | null) {
+  let closingsAt: number = 0; // when the level crossings' closings are worked out again
   let playing = false; // whether the match loop may have something
   const ticker = new Ticker(1000 / TICK_HZ);
   while (await ticker.tick()) {
@@ -519,6 +524,11 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       sends.push(reply(b.socket, { type: "bodies", list: b.list }));
     }
     const pace = out.length > 0 ? roadPace(now) : 1;
+    if (crossings != null && out.length > 0 && now >= closingsAt) {
+      closingsAt = now + CLOSINGS_EVERY;
+      const closings = closingsNow(crossings, now);
+      world.with((w) => { w.closings = closings; });
+    }
     const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace));
     for (const c of cars) {
       sends.push(reply(c.socket, c.msg));
@@ -602,6 +612,16 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     a.traffic.fixedBusy = busy;
   }
   w0.trafficJoins = joinTraffic(tr, w0.areaTraffic, links);
+  const crossings = await loadCrossings(townDir);
+  if (crossings != null) {
+    if (tr != null) {
+      setCrossings(tr, crossings, "");
+    }
+    for (const a of w0.areaTraffic) {
+      setCrossings(a.traffic, crossings, a.key);
+    }
+    console.log(`traffic: ${crossings.crossings.length} level crossings`);
+  }
   const boards = await loadBoards(townDir);
   w0.boardGames.setBoards(boards);
   w0.boardGames.matchesMost = most as i64;
@@ -610,7 +630,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   const matches = shared(new Mutex<Matches>(new Matches()));
   const ids = shared(0);
   const meter = shared(new Mutex<TickMeter>(new TickMeter()));
-  spawn(tickLoop(world, matches, meter));
+  spawn(tickLoop(world, matches, meter, crossings));
   const first = await reading(world, matches, meter, true);
   const stats = shared(new Mutex<Stats>(new Stats(first)));
   spawn(statsLoop(stats, world, matches, meter));

@@ -68,6 +68,13 @@ export const STUCK_GONE = 90000;
 /** m a player may shuffle about and still count as standing still */
 const STILL_MOVE = 0.5;
 
+// level crossings (packages/protocol/src/crossings.ts says when they are closed)
+const GATE_LANE = 4;             // m: a lane passing this close to a crossing's middle goes over it
+const GATE_STOP = 1;             // m from the front bumper to the line a car stops at
+const GATE_PAST = 0.5;           // m past the line: it is on the crossing, and goes on over it
+/** ms: a car waiting this long at a junction with a car behind it (or itself) on a closed crossing goes */
+export const GATE_HURRY = 1500;
+
 /** Why a stopped car waits (Car.why), and Car.by: the car it waits for (-1: no car). */
 export const W_NONE = 0;
 export const W_LEADER = 1;   // the car in front, stopped close ahead
@@ -76,6 +83,13 @@ export const W_ROOM = 3;     // no room past the junction
 export const W_YIELD = 4;    // giving way
 export const W_PERSON = 5;   // someone in the road or at a crossing
 export const W_PROP = 6;     // a prop in the road
+export const W_TRAIN = 7;    // a closed level crossing
+export const W_CLEAR = 8;    // no room past a level crossing
+
+/** A level crossing on the road graph: its middle, how far from it along the road cars stop (m), and whether it is closed now. */
+export type Gate = { id: string; x: number; z: number; line: number; shut: boolean };
+/** Where on a lane a crossing lies. */
+type OnLane = { gate: Gate; s: number };
 
 type Car = {
   id: number; kind: number; len: number;
@@ -93,6 +107,9 @@ type Car = {
   by: number;          // ... the car (-1: none): the wait-for graph the deadlock breaker reads
   waitConn: number;    // the junction connector it waits to enter (-1: none)
   force: number;       // a connector it may enter regardless (the deadlock breaker chose it; -1: none)
+  over: Gate | null;   // the level crossing it is on (its front past the line, its back not yet past the other)
+  trainAt: number;     // server ms when it last stood in a queue at a closed level crossing (-1: never)
+  hurryAt: number;     // server ms when it was last in the way of getting off a closed one, itself or for a car behind (-1: never)
   leave: boolean;      // the deadlock breaker takes it off the road at the next tick
   ver: number;
 };
@@ -164,6 +181,11 @@ function need(p: Plan, v: number, D: number, V: number) {
   if (allow < p.cap) p.cap = allow;
 }
 
+/** Can a car going `v` stop within `D` m without braking hard? */
+function gently(v: number, D: number): boolean {
+  return v < 1 || (v * v) / (2 * Math.max(D, 0.1)) <= CROSS_BRAKE;
+}
+
 export class Traffic {
   g: Graph;
   cars: Map<number, Car> = new Map<number, Car>();
@@ -198,6 +220,12 @@ export class Traffic {
   private chainConn: number[] = [];
   private chainStep: number[] = [];
   private chainN: number = 0;
+  /** the level crossings on this graph (setGates), and those on each lane */
+  gates: Gate[] = [];
+  private gatesOn: Map<number, OnLane[]> = new Map<number, OnLane[]>();
+  // the first level crossing ahead of the car being decided: how far its front is from where it stops for it (m)
+  private gateNext: Gate | null = null;
+  private gateStop: number = 0;
   /** false: no new cars appear (tests that place their own) */
   spawning: boolean = true;
   /** 0..1: how busy the roads are now (from Swedish local time); `fixedBusy` >= 0 overrides it (tests) */
@@ -231,6 +259,72 @@ export class Traffic {
       const k = this.loops.of[i];
       if (k >= 0 && !g.paths[i].conn) this.loopSlots[k] += Math.floor((g.paths[i].len + GAP) / (MID_CAR + GAP));
     }
+  }
+
+  /** The level crossings this graph's cars stop for: every lane passing one's middle goes over it. Open until `shut` says otherwise. */
+  setGates(gates: Gate[]) {
+    this.gates = gates;
+    this.gatesOn.clear();
+    const P = this.g.paths;
+    for (const gate of gates) {
+      for (let i = 0; i < P.length; i++) {
+        if (P[i].conn) continue;
+        project(P[i], gate.x, gate.z, this.pr);
+        if (this.pr.d > GATE_LANE || this.pr.s <= 0 || this.pr.s >= P[i].len) continue;
+        const list = this.gatesOn.get(i);
+        if (list === undefined) this.gatesOn.set(i, [{ gate, s: this.pr.s }]);
+        else list.push({ gate, s: this.pr.s });
+      }
+    }
+  }
+
+  /** The lanes that go over level crossing `id`, and how far along each it lies. */
+  lanesOver(id: string): { lane: number; s: number }[] {
+    const out: { lane: number; s: number }[] = [];
+    for (const [lane, list] of this.gatesOn) {
+      for (const o of list) if (o.gate.id == id) out.push({ lane, s: o.s });
+    }
+    return out;
+  }
+
+  /** Looks for a level crossing on `lane`, which starts `at` m ahead of car `c`, and notes the first (gateNext). True
+   *  when `c` stops for it: it is closed, and the car can still stop gently. One whose front is past the line goes on over it. */
+  private gateAhead(c: Car, lane: number, at: number, p: Plan): boolean {
+    const list = this.gatesOn.get(lane);
+    if (list === undefined) return false;
+    const half = c.len / 2;
+    for (const o of list) {
+      const stop = at + o.s - o.gate.line - GATE_STOP - half;
+      if (stop < -(GATE_STOP + GATE_PAST)) {
+        if (at + o.s + o.gate.line + half > 0) c.over = o.gate;
+        continue;
+      }
+      if (this.gateNext === null) { this.gateNext = o.gate; this.gateStop = stop; }
+      if (!o.gate.shut || !gently(c.v, stop)) continue;
+      need(p, c.v, Math.max(stop, 0), 0);
+      return true;
+    }
+    return false;
+  }
+
+  /** How much of `lane` a car coming onto it needs clear: its own length, or, with a level crossing too close to the
+   *  start to wait short of, enough to get off that too. `shut`: such a one is closed, so it doesn't come at all. */
+  private roomOn(lane: number, c: Car): { len: number; shut: boolean } {
+    const list = this.gatesOn.get(lane);
+    if (list !== undefined) {
+      for (const o of list) if (o.s - o.gate.line - GATE_STOP < c.len) return { len: o.s + o.gate.line + c.len, shut: o.gate.shut };
+    }
+    return { len: c.len, shut: false };
+  }
+
+  /** Car `c`, or one behind it, is on a closed level crossing: it waits for nobody. */
+  private hurries(c: Car): boolean {
+    return c.hurryAt >= 0 && this.now - c.hurryAt < 500;
+  }
+
+  /** Since when car `c` has stood, not counting the wait for a train. */
+  private stuckSince(c: Car): number {
+    return Math.max(c.stillAt, c.trainAt);
   }
 
   private random(): number {
@@ -277,7 +371,7 @@ export class Traffic {
         if (c.cur.ended && !c.leave && this.g.nodeLink[P[c.cur.lane].node]) this.handed.push({ id: c.id, kind: c.kind, v: c.v, over: c.cur.over ?? 0, t, node: P[c.cur.lane].node });
       }
       // the last resort: a car stuck this long where nobody can see it leaves (another comes)
-      else if (c.stillAt >= 0 && t - c.stillAt >= STUCK_GONE && this.nearestPlayer(c.x, c.z) >= SPAWN_HIDDEN) { drop.push(c.id); this.cleared++; }
+      else if (c.stillAt >= 0 && t - this.stuckSince(c) >= STUCK_GONE && this.nearestPlayer(c.x, c.z) >= SPAWN_HIDDEN) { drop.push(c.id); this.cleared++; }
     }
     for (const id of drop) this.cars.delete(id);
     this.trackStill(t);
@@ -337,6 +431,7 @@ export class Traffic {
 
   /** Car `c` has waited PERSON_WAIT for someone, and `o` has stood still that long: it goes on at walking pace. */
   private waitedOut(c: Car, o: Spot): boolean {
+    if (this.hurries(c)) return true;
     return c.personAt >= 0 && this.now - c.personAt >= PERSON_WAIT && this.stillFor(o) >= PERSON_WAIT;
   }
 
@@ -368,7 +463,7 @@ export class Traffic {
       let k: Car = c;
       do {
         if (k.stillAt < 0 || t - k.stillAt < DEADLOCK_WAIT) all = false;
-        if (k.stillAt >= 0 && t - k.stillAt >= STUCK_GONE) long = true;
+        if (k.stillAt >= 0 && t - this.stuckSince(k) >= STUCK_GONE) long = true;
         if ((k.why == W_JUNCTION || k.why == W_YIELD) && k.waitConn >= 0 &&
             (best === null || k.stillAt < best.stillAt || (k.stillAt == best.stillAt && k.id < best.id))) best = k;
         const d = this.nearestPlayer(k.x, k.z);
@@ -399,6 +494,8 @@ export class Traffic {
   private reserveBlock(conn: number, c: Car): number {
     const P = this.g.paths;
     c.by = -1;
+    const into = this.roomOn(P[conn].next[0], c);
+    if (into.shut) return W_TRAIN; // no place to wait for it past the junction
     for (const k of P[conn].conflicts) {
       const h = this.holder.get(k);
       if (h !== undefined) { c.by = h; return W_JUNCTION; }
@@ -411,7 +508,7 @@ export class Traffic {
       const f = out[0];
       let stopAt = f.cur.s + (f.v * f.v) / (2 * LEADER_BRAKE);
       if (f.seg.a < 0 && f.seg.vt < 0.5) stopAt = Math.min(stopAt, f.cur.s + (f.v * f.v) / (2 * -f.seg.a));
-      if (stopAt - f.len / 2 - GAP < c.len) { c.by = f.id; return W_ROOM; }
+      if (stopAt - f.len / 2 - GAP < into.len) { c.by = f.id; return W_ROOM; }
     }
     // into a small loop (a ring a few cars long) only while a car's worth of it stays free: a full
     // ring is a ring where everyone waits for room behind the next
@@ -522,7 +619,7 @@ export class Traffic {
       const along = this.ahead(c, o.x, o.z, CAR_HALF_WIDTH + o.r + CLEAR, false);
       if (along < -1e8) continue;
       blocked = true;
-      const waited = c.propAt >= 0 && this.now - c.propAt >= PROP_WAIT;
+      const waited = this.hurries(c) || (c.propAt >= 0 && this.now - c.propAt >= PROP_WAIT);
       const D = Math.max(along - half - STOP_GAP, 0);
       need(p, v, D, waited ? CREEP : 0);
       if (!waited && D < nearest) { nearest = D; why = W_PROP; }
@@ -540,7 +637,7 @@ export class Traffic {
       const along = this.ahead(c, o.x, o.z, CAR_HALF_WIDTH + PERSON, true);
       if (along > -1e8 && along < d && !this.waitedOut(c, o)) return true;
     }
-    if (c.propAt >= 0 && this.now - c.propAt >= PROP_WAIT) return false;
+    if (this.hurries(c) || (c.propAt >= 0 && this.now - c.propAt >= PROP_WAIT)) return false;
     for (let i = 0; i < this.props.length; i++) {
       const o = this.props[i];
       if (len2(o.x - c.x, o.z - c.z) > d + 5) continue;
@@ -588,7 +685,11 @@ export class Traffic {
     const horizon = 30 + (v * v) / (2 * BRAKE_PLAN);
     let why = W_NONE, by = -1, waitConn = -1, lineD = 1e9;
     this.personWait = false;
-    while (d < horizon) {
+    this.gateNext = null;
+    const on = c.over;
+    if (on !== null && len2(c.x - on.x, c.z - on.z) > on.line + half) c.over = null;
+    let shut = this.gateAhead(c, lane, -c.cur.s, p);
+    while (d < horizon && !shut) {
       const nx = pick(g, lane, c.id, step);
       if (nx < 0) {
         const b = g.nodeLink[P[lane].node] ? this.beyond.get(P[lane].node) : undefined;
@@ -607,7 +708,7 @@ export class Traffic {
       // a zebra crossing with someone at it: stop at the line, unless it is too late to stop gently
       if (this.crossingBusy(lane, c)) {
         const stop = d - half - 0.5;
-        if (stop > -1.5 && (v < 1 || (v * v) / (2 * Math.max(stop, 0.1)) <= CROSS_BRAKE)) { need(p, v, Math.max(stop, 0), 0); why = W_PERSON; lineD = Math.max(stop, 0); break; }
+        if (stop > -1.5 && gently(v, stop)) { need(p, v, Math.max(stop, 0), 0); why = W_PERSON; lineD = Math.max(stop, 0); break; }
       }
       const np = P[nx];
       if (np.conn && np.conflicts.length > 0 && !held(c, nx, step + 1)) {
@@ -663,14 +764,37 @@ export class Traffic {
           gap = d + leader.cur.s - half - leader.len / 2;
         }
       }
+      shut = this.gateAhead(c, nx, d, p);
       d += np.len;
       lane = nx;
       step++;
+    }
+    const stopAt = Math.max(this.gateStop, 0);
+    if (shut) { why = W_TRAIN; by = -1; waitConn = -1; lineD = stopAt; }
+    // onto a level crossing only with room past it for the whole car: the car in front, where it would be
+    // when this one gets to the line, and could stop
+    else if (this.gateNext !== null && leader !== null && gently(v, this.gateStop)) {
+      const past = gap - this.gateStop - GATE_STOP; // its back, past the line (negative: short of it)
+      const vl = leader.v, ls = leader.seg;
+      const runs = ls.a < 0 && ls.vt < 0.5 ? (vl * vl) / (2 * -ls.a) : vl * Math.min(3, stopAt / Math.max(v, 1)) + (vl * vl) / (2 * LEADER_BRAKE);
+      if (past + runs < 2 * this.gateNext.line + c.len + GAP) {
+        need(p, v, stopAt, 0);
+        why = W_CLEAR; by = leader.id; waitConn = -1; lineD = stopAt;
+      }
+    }
+    if (c.over !== null && c.over.shut) c.hurryAt = t;
+    if (this.hurries(c)) {
+      // off it, whoever is in the way: the car in front too, and into a junction after a moment
+      if (leader !== null && leader.v < 2 && gap < GAP + 6 && leader.hurryAt < c.hurryAt) leader.hurryAt = c.hurryAt;
+      if (waitConn >= 0 && why != W_TRAIN && c.stillAt >= 0 && t - c.stillAt >= GATE_HURRY) c.force = waitConn;
     }
     const ob = this.obstacles(c, p, horizon, lineD);
     if (ob != W_NONE) { why = ob; by = -1; waitConn = -1; }
     else if (why == W_NONE && leader !== null && leader.v < 0.5 && gap < GAP + 6) { why = W_LEADER; by = leader.id; }
     c.why = why; c.by = by; c.waitConn = waitConn;
+    // in the queue for a train: not stuck, however long it stands
+    if (why == W_TRAIN) c.trainAt = t;
+    else if (by >= 0) c.trainAt = Math.max(c.trainAt, this.cars.get(by)?.trainAt ?? -1);
     if (leader !== null) {
       const ls = leader.seg, vl = leader.v;
       const braking = ls.a < 0 && vl > ls.vt + 1e-6;
@@ -771,8 +895,10 @@ export class Traffic {
       let seen = false;
       for (const p of players) if (len2(p.x - this.pt.x, p.z - this.pt.z) < hidden) seen = true;
       if (seen) continue;
-      const others = this.laneCars.get(lane);
+      const gate = this.gatesOn.get(lane);
       let free = true;
+      if (gate !== undefined) for (const o of gate) if (Math.abs(o.s - s) < o.gate.line + 10) free = false;
+      const others = this.laneCars.get(lane);
       if (others !== undefined) for (const o of others) if (Math.abs(o.cur.s - s) < 20) free = false;
       // pulling out from a standstill: not in front of a car coming along
       if (source) for (const o of this.cars.values()) if (len2(o.x - this.pt.x, o.z - this.pt.z) < 40) free = false;
@@ -796,7 +922,7 @@ export class Traffic {
       id, kind, len: carLength(kind), seg,
       cur: { lane, step: 0, s: seg.s, prev: -1, ended: false }, segD: 0, v: seg.v,
       x: this.pt.x, z: this.pt.z, tile: tileKey(this.pt.x, this.pt.z), holds: [], holdSteps: [], propAt: -1,
-      personAt: -1, stillAt: -1, why: W_NONE, by: -1, waitConn: -1, force: -1, leave: false, ver: 1,
+      personAt: -1, stillAt: -1, why: W_NONE, by: -1, waitConn: -1, force: -1, over: null, trainAt: -1, hurryAt: -1, leave: false, ver: 1,
     };
     this.cars.set(id, car);
     this.issued++;
