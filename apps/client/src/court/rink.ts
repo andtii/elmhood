@@ -4,7 +4,7 @@
 // crease. Sized from a full 60 m rink and scaled to the court.
 import { Color } from 'three';
 import type { MeshBuilder, V3 } from '@elmhood/town-kit';
-import { goalX, type TeamRules } from './team.ts';
+import { goalX, type TeamRules } from '@elmhood/sports';
 
 export const RINK_RED = '#c8272d', RINK_BLUE = '#1f4fa8', CREASE = '#a9d2ee';
 

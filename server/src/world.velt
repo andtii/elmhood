@@ -219,6 +219,8 @@ export class World {
   private heldId: i64 = HELD_IDS;
   /** players (by pid) a moderator put out, and until when they stay out (unix s) */
   private held: Map<string, number> = new Map<string, number>();
+  /** snapshots sent (a tick each) */
+  private snapNo: i64 = 0;
 
   /** The pids of the players online. */
   online(): string[] {
@@ -1536,9 +1538,12 @@ export class World {
   /** One snapshot per positioned client, each with the entities in its interest area. */
   snapshots(): Outgoing[] {
     this.seats.tick(Date.now());
+    this.snapNo = this.snapNo + 1;
+    // a player in a match sees the town only round the court: a third of the snapshots is enough
+    const playing = this.snapNo % 3 == 0 ? new Set<i64>() : this.boardGames.inMatches();
     const out: Outgoing[] = [];
     for (const [id, m] of this.members) {
-      if (!m.hasState) {
+      if (!m.hasState || playing.has(id)) {
         continue;
       }
       const seen: Entity[] = [];

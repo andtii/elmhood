@@ -380,6 +380,19 @@ export class BoardGames {
     return out;
   }
 
+  /** The players of the matches being played (not counting down). */
+  inMatches(): Set<i64> {
+    const out = new Set<i64>();
+    for (const g of this.games.values()) {
+      if (g.match != null && g.phase == "playing") {
+        for (const p of g.players) {
+          out.add(p);
+        }
+      }
+    }
+    return out;
+  }
+
   /** Match `gid` has been played to its end (matches.velt). */
   matchOver(gid: i64, now: number) {
     const g = this.games.get(gid);

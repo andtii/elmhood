@@ -16,9 +16,8 @@ import { peers } from '../net/net.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { buildCourt, courtPoint, type BuiltCourt } from './build.ts';
-import { court, courtEvents, courtFrame } from './session.ts';
-import { sidePeople } from './sides.ts';
-import { keeperX, type TeamRules } from './team.ts';
+import { court, courtEvents, courtFrame, courtSeats } from './session.ts';
+import { keeperX, type TeamRules } from '@elmhood/sports';
 import { isTeamSport, rulesFor, sportOf, type Sport } from './sports.ts';
 import type { Frame } from './frame.ts';
 import { courtSound } from './sound.ts';
@@ -153,10 +152,9 @@ export const Court = component((ctx) => {
 
     /** The figures for a match: people in their own looks, the computer's in seeded ones. */
     function cast(frame: Frame, rules: TeamRules, game: number, sp: Sport) {
-        const g = play.games.find((q) => q.id === game);
-        // by side, not by place in players: after the host left, the one who stays is first there
-        // but plays the side they had
-        const humans = sidePeople(g?.players ?? [play.myId], play.myId, court.seat);
+        // the people by side: each side's first seat (seat s plays side s % 2)
+        const humans: (number | undefined)[] = [courtSeats.who[0] || undefined, courtSeats.who[1] || undefined];
+        if (humans[court.seat] === undefined) humans[court.seat] = play.myId;
         const key = `${game}:${humans.join(',')}:${frame.p.length}`;
         if (key === castFor) return;
         dropCast();
@@ -276,14 +274,16 @@ export const Court = component((ctx) => {
         ballShadow.visible = frame.ball.h < 2;
 
         // a ring under each person's player; the wind-up round ours
-        for (let s = 0; s < 2; s++) {
-            const ring = rings[s === court.seat ? 0 : 1]!;
-            const i = frame.ctl[s]!;
+        for (let s = 0; s < rings.length; s++) {
+            // ours white, the others' blue
+            const seat = s === 0 ? courtSeats.mine : frame.on.findIndex((on, k) => on && k !== courtSeats.mine);
+            const ring = rings[s]!;
+            const i = seat >= 0 ? frame.ctl[seat] ?? -1 : -1;
             const p = i >= 0 ? frame.p[i] : undefined;
-            ring.visible = !!p && (s === court.seat || court.two);
+            ring.visible = !!p && (s === 0 || frame.on[seat] === true);
             if (p) ring.position.set(p.x, 0.015, p.y);
         }
-        const mine = frame.p[frame.ctl[court.seat] ?? -1];
+        const mine = frame.p[frame.ctl[courtSeats.mine] ?? -1];
         chargeRing.visible = !!mine && mine.charge >= 0;
         if (mine && mine.charge >= 0) { chargeRing.position.set(mine.x, 0.016, mine.y); chargeRing.scale.setScalar(1 + mine.charge * 0.5); }
 

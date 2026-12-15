@@ -1,5 +1,6 @@
 // Who is who on a court (AGENTS.md section 45), pure: which keys the match takes from the town,
-// which person plays each side, and which side this page plays after a reload.
+// which person plays each side, and which side this page plays after a reload (badminton; the
+// team games have their seats from the server).
 
 /** The keys a match uses (session.ts `readPad`): while it is on they are the match's alone, so
  *  E doesn't open the emote wheel, K the wardrobe or J another game's lobby. */
