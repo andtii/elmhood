@@ -65,14 +65,16 @@ const roads = buildRoadGraph(osm);
 // A town on the line (line.ts) takes the line's heights for its tracks (town/line.gen.json), so trains
 // on the line and on the town's own tracks run at the same height; the file says so (`heights`), and
 // the line then keeps its own smoothing there (build-line.ts).
-const onLine = !!area.key && LINE_TOWNS.includes(grid.name ?? '') && existsSync(join(TOWN, 'line.gen.json'));
+// Älmhult kept heights of its own on the surface model, which the line followed; on measured ground it takes
+// the line's too.
+const onLine = (!!area.key || dem.source === 'lantmateriet') && LINE_TOWNS.includes(grid.name ?? '') && existsSync(join(TOWN, 'line.gen.json'));
 const lineTracks = onLine ? (JSON.parse(readFileSync(join(TOWN, 'line.gen.json'), 'utf8')).edges as { pts: [number, number, number][] }[]).map((e) => e.pts) : [];
 const railNet = buildRailNet(osm, dem, {
   minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
   minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
 }, area.centreZ, false, [], lineTracks);
-// Älmhult keeps its own heights, but beyond its box its tracks meet the line's (rail-seam.ts)
-const ownRail = !area.key && existsSync(join(TOWN, 'line.gen.json'));
+// where Älmhult keeps its own heights, beyond its box its tracks meet the line's (rail-seam.ts)
+const ownRail = !area.key && !onLine && existsSync(join(TOWN, 'line.gen.json'));
 const railOut = ownRail ? meetLine({ nodes: railNet.nodes, edges: railNet.edges }, (JSON.parse(readFileSync(join(TOWN, 'line.gen.json'), 'utf8')).edges as { pts: [number, number, number][] }[]).map((e) => e.pts), {
   minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize,
   minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize,
