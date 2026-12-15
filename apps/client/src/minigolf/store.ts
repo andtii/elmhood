@@ -4,6 +4,7 @@
 import { signal } from 'sigx';
 import { MINI_MOST, type ClientMessage, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
 import { HOLES } from './holes.ts';
+import { Cards } from '../games/cards.ts';
 import { play } from '../games/state.ts';
 
 /** Most strokes on a hole: the ball is picked up after it. */
@@ -17,7 +18,9 @@ export const miniCard = signal({ card: null as MiniCard | null });
 /** Where putts go (net.ts sets `send`), and when the last one went: an error just after is ours. */
 export const miniWire = { send: (_m: ClientMessage) => {}, lastSent: 0 };
 export function sendMini(m: ClientMessage) { miniWire.lastSent = performance.now(); miniWire.send(m); }
-export function onMiniCard(c: MiniCard) { miniCard.card = c; }
+/** Which card is kept (games/cards.ts); Minigolf.tsx sets its `back`. */
+export const miniCards = new Cards<MiniCard>(() => miniCard.card, (c) => { miniCard.card = c; });
+export function onMiniCard(c: MiniCard) { miniCards.on(c); }
 /** The card of the round I am in, and me on it. */
 export const myMiniCard = () => {
     const c = miniCard.card;

@@ -2,12 +2,16 @@
 // throw being aimed, the prompt. As pool's (pool/store.ts).
 import { signal } from 'sigx';
 import type { Board, ClientMessage, ShufCard } from '@elmhood/protocol';
+import { Cards } from '../games/cards.ts';
 import { iPlayIn, play } from '../games/state.ts';
 
 export const shufCard = signal({ card: null as ShufCard | null });
 export const shufWire = { send: (_m: ClientMessage) => {}, lastSent: 0 };
 export function sendShuf(m: ClientMessage) { shufWire.lastSent = performance.now(); shufWire.send(m); }
-export function onShufCard(c: ShufCard) { shufCard.card = c; }
+const cards = new Cards<ShufCard>(() => shufCard.card, (c) => { shufCard.card = c; });
+export function onShufCard(c: ShufCard) { cards.on(c); }
+// a throw the server never got, or gave back: a puck may be taken again at once
+cards.back = () => { shuf.sentV = -1; };
 
 /** The card of the table I play at (null: none). */
 export function myShufCard(): ShufCard | null {
