@@ -57,6 +57,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     borox: [12692, -17122, 0],     // on Viregatan at Borox in Eneryda (+50_+68): the hall south of it, Tubagatan 4's works
     sawmill: [13610, -16741, 0],   // on the yard's road at the sawmill east of Eneryda (+54_+67), its halls and sheds
     virestad: [12512, -8157, 0],   // Virestad, by the church and the stop Virestad kyrka (+50_+32), a town of the region
+    delary: [-11200, 150, 0],      // Delary, by the bank and the stop Delary on Hallandsvägen (-45_-1), a town of the region
     haradsback: [19600, 2510, 0],   // Häradsbäck, between Handelsboden and Härlunda kyrka (+78_-11), a town of the region
     liatorp: [7920, -12490, 0],    // Liatorp by the railway (+31_+49), a town of the region
     liatorphomes: [8375, -12625, 0], // Liatorp's tile with the most houses (+33_+50): 78, nearly all Lantmäteriet's (lm-houses.md)

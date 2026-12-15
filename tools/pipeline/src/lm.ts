@@ -10,7 +10,7 @@ import { farPieces, loadBorder } from './border.ts';
  *  lies in data/raw. The far layer is 'far', the railway between the towns 'line', a town its key in
  *  town/areas, the town itself 'almhult'. One is added here in the pull request that builds it anew,
  *  in the order of docs/design/lm-ground.md. */
-export const LM_AREAS: readonly string[] = ['far', 'line', 'eneryda', 'virestad', 'haradsback'];
+export const LM_AREAS: readonly string[] = ['far', 'line', 'eneryda', 'virestad', 'haradsback', 'delary'];
 
 /** Metres: a cell's side, and the sides of its pixels: `fine` for the tiles (a height every 5 m) and the
  *  railway, `coarse` for the far layer (every 50 m). Their files have both as overviews of the 1 m. */

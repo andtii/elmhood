@@ -1,0 +1,19 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-44_+0",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[-10979.2,-16.82],"names":[{"n":"Näsvägen","a":-2.351},{"n":"Dammsjövägen","a":2.518}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-109021_-1063","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10907.92,-110.68,0.927]]},
+    {"id":"garage:lm-109544_-921","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10949.12,-88.63,-2.154]]},
+    {"id":"garage:lm-109665_-633","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10960.16,-60.41,-1.998]]},
+    {"id":"garage:lm-109819_-1394","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10989.16,-143.44,1.089]]},
+    {"id":"garage:lm-109882_-1287","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10995.38,-131.39,1.15]]}
+  ],
+  "aprons": [],
+  "dips": []
+}
