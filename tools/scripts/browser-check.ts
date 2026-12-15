@@ -65,7 +65,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,folk,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,folk,match,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -1550,6 +1550,43 @@ async function checkResume(a: P) {
     }
 }
 
+/** A team game's pitch near the station (tile +4_-1), for the match check. */
+const PITCH = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+4_-1/games.json'), 'utf8')).boards[0] as { id: string; x: number; z: number };
+
+/** A and B play a match the server runs (docs/design/game-engine.md): both get its frames and sit
+ *  on their seats; B reloads mid-match and comes back to the same seat while A plays on. */
+async function checkMatch(a: P, b: P) {
+    try {
+        await Promise.all([place(a, [PITCH.x + 2, PITCH.z], 0), place(b, [PITCH.x + 3, PITCH.z + 1], 0)]);
+        // a game may be entered once every 3 s (GAME_ACT_MS): ask again until it is
+        let asked = 0;
+        const lobby = await until('A and B in one lobby at the pitch', 30000, async () => {
+            if (Date.now() - asked > 3500) { asked = Date.now(); await probe(a, (e, q) => e.play('open', q as string), PITCH.id); await sleep(1200); await probe(b, (e, q) => e.play('open', q as string), PITCH.id); }
+            const g = await probe(a, (e) => e.games());
+            const mine = g.games.find((q) => q.id === g.mine);
+            return mine && mine.players.length === 2 ? mine : null;
+        }, 500);
+        await probe(a, (e) => e.play('start'));
+        const going = async (p: P, from: number) => probe(p, (e) => e.court()).then((c) => c.on && c.game === lobby.id && c.seat >= 0 && c.tick > from ? c : null);
+        const [ca, cb] = await Promise.all([a, b].map((p) => until(`${p.name} to get the match's frames`, 30000, () => going(p, 0), 300)));
+        const idB = await probe(b, (e) => e.state().id);
+        const t = Date.now();
+        await b.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+        await until(`${b.name}'s probe`, 30000, () => probe(b, (e) => { e.draw(false); return true; }));
+        const back = await until('B back on its seat, getting frames', 90000, async () => {
+            const [c, s] = await Promise.all([probe(b, (e) => e.court()), probe(b, (e) => e.state())]);
+            return c.on && c.game === lobby.id && c.seat === cb.seat && c.who[c.seat] === s.id && c.here[c.seat] && c.tick > cb.tick ? { c, s } : null;
+        }, 300);
+        const seen = await until('A to see B here again', 20000, () => probe(a, (e) => e.court()).then((c) => c.here[cb.seat] && c.who[cb.seat] === back.s.id ? c : null), 300);
+        const ok = seen.tick > ca.tick && back.s.id !== idB && seen.seat === ca.seat;
+        report('match', ok, `A and B played ${PITCH.id} (game ${lobby.id}) on seats ${ca.seat} and ${cb.seat}; B reloaded and was back on seat ${back.c.seat} as #${back.s.id} (before #${idB}) after ${((Date.now() - t) / 1000).toFixed(0)} s, at step ${back.c.tick}; A played on (step ${seen.tick}) and sees B here`);
+        await Promise.all([a, b].map((p) => probe(p, (e) => e.play('leave'))));
+    } catch (e) {
+        const s = await Promise.all([a, b].map((p) => probe(p, (e) => JSON.stringify(e.court())).catch(() => '?')));
+        report('match', false, `${(e as Error).message} ${s.join(' ')}`);
+    }
+}
+
 /** A plays a round and the game server restarts under it, as on a deploy: the Worker's part
  *  (gameSave.ts) done here by hand. A's page reconnects by itself and is back in the round. */
 async function checkRestart(a: P) {
@@ -1840,7 +1877,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk') || want('match')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
@@ -1855,6 +1892,7 @@ try {
         if (want('folk')) await checkFolk(a, b);
         if (want('map')) await checkMap(a, b);
         if (want('online')) await checkOnline(a, b);
+        if (want('match')) await checkMatch(a, b);
     }
     if (want('ambience')) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);

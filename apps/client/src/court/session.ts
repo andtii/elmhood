@@ -265,6 +265,12 @@ function show(f: Frame, seat: number) {
     void seat;
 }
 
+/** For the browser check (probe.ts): the match we play, our seat, who sits where, the newest step heard. */
+export function courtProbe() {
+    const l = live;
+    return { on: court.on, game: l?.game ?? -1, seat: courtSeats.mine, who: [...courtSeats.who], here: [...courtSeats.here], tick: l?.follow?.newest?.tick ?? -1, phase: court.phase, ended: l?.ended ?? false };
+}
+
 /** Whether a court match holds the player (no walking, the court's camera). */
 export const onCourt = () => court.on;
 

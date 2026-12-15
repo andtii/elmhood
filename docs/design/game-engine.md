@@ -35,7 +35,7 @@ prediction goes on from. (The computer's plans aren't in it: it makes new ones.)
 | The table | `gamekit/src/table.ts` (pure) | seats (who, side, away since, last pad), lobby to match, join under way (takes over a computer's seat), drop-out, the clock, pause, save and restore |
 | The loop | `server/src/matches.velt` | steps and sends. Its own lock: pads go straight to it, and it never holds the world's. The world hears of starts and ends between its ticks. It starts with the first match and ends with the last |
 | The follower | `gamekit/src/follow.ts` (pure) | jitter buffer, own skater ahead, easing |
-| The session | `apps/client/src/gamekit/session.ts` | keys, gamepad and touch to pads, reconnect, the HUD's state, the end |
+| The session | `apps/client/src/court/session.ts` (each game its own until the arcade's PR makes one of them) | keys, gamepad and touch to pads, hidden tabs, the HUD's state, the end |
 
 - **Dropping out.** The computer plays the seat from the next step; the seat is held `SEAT_HOLD_MS`
   and given back on return. With nobody present the match stands still, and ends when the seats run out.
@@ -50,14 +50,21 @@ prediction goes on from. (The computer's plans aren't in it: it makes new ones.)
 
 | | |
 |---|---|
-| page → server | `sit {game or machine, side}`, `stand`, `watch`, `pad {n, d}` |
-| server → page | `seats {kind, opts, seats: [{who, side, away}], you}` when they change; `frame {t, n: [last pad of each seat], d, e}`; `end {score}` |
+| page → server | `pad {n, d}` (what we hold; `d` the stick to a hundredth and the buttons), `rest` (the tab is hidden: no frames, the computer plays), `back` |
+| server → page | `seats {kind, opts, who, here}` when they change, before the first frame; `frame {d}`: the step, each seat's last pad and how long it has been held, the state, what happened in the last 30 steps; `end {d: score}` |
 
-Pads are numbered and go out when they change, at once. Presses are counted, so one shorter than a
-step isn't lost. A frame says which pad of each seat it has in it, so one text serves everybody.
-The page draws its own skater from the last frame plus its pads since (`lead`), eased over 0.1 s;
-everything else from the buffer, 35–120 ms behind as the jitter asks, carried on at most 0.25 s when
-a frame is late. `PROTOCOL_VERSION` goes up: an old page gets the new-version banner.
+Who sits where comes from the lobby (`game` messages, as before): PR 2 adds choosing sides there.
+Pads are numbered and go out when they change: a button at once, a moving stick at most 30 times a
+second, once a second when nothing changes. Presses are counted, so one shorter than a step isn't
+lost. A frame says which pad of each seat it has in it, so one text serves everybody. The page draws
+its own player from the last frame plus its pads since (`lead`), eased over 0.1 s; everything else
+from the buffer, 35–120 ms behind as the jitter asks, carried on at most 0.25 s when a frame is late.
+`PROTOCOL_VERSION` goes from 3 to 4: an old page gets the new-version banner.
+
+**The loop.** It wakes 30 times a second and takes the steps the clock asks for (two at 60 Hz, at
+most 12 after a stall), then makes one text per match for all its pages; a match standing still
+(counting down, nobody here) is sent twice a second. Each page has one sender: a page that can't keep
+up gets the newest frame when it can, and nobody else waits for it.
 
 ## What each game drops
 
@@ -88,27 +95,27 @@ match where one of two pages reloads.
 
 ## What it costs
 
-Measured 2026-12-14 with release builds in a Linux container on an Apple laptop that was busy with
-other work, so take them as rough. CPU in ms per second; the live container (`lite`, 1/16 vCPU) has
-62 a second for everything, `basic` (1/4 vCPU) has 250.
+Measured 2026-12-14 with release builds in a Linux VM on an Apple laptop, best of several
+interleaved rounds with the VM kept awake (an idle VM puts timers off, and the laptop was busy:
+earlier numbers here, 19 ms/s for one match, were that and not the server). CPU in ms per second;
+`lite` (1/16 vCPU) has 62 a second for everything.
 
 | | CPU ms/s |
 |---|---|
-| Today's server with traffic, 2 players | 24 |
-| The same, 8 players | 40 |
-| 1 hockey match, 2 pages, 60 steps and 30 frames a second | 19 |
-| 4 matches, 8 pages | 22 |
-| 8 matches, 16 pages | 44 |
-| 8 matches, 48 pages | 44–69 |
+| An empty Velt loop waking 60 times a second | 4–4.6 |
+| The same, 30 times a second | 2.9 |
+| A websocket send (mostly the kernel) | 0.026 each |
+| 16 pages getting frames 30 times a second, one worker thread | 16.5 |
+| Today's server, no players (traffic's `lanesFrom` searching every lane path twice a tick, fixed in its own pull request) | 8.75, then 2.9 |
+| Today's server, 2 players walking, no live feeds | 12, then 9.3 |
 
-- **The rules cost nothing**: a hockey step is 2 µs, so 8 matches at 60 steps a second take 1 ms.
-  What costs is waking up and sending. So 60 steps a second stays; it is the frames that are dear.
-- **`lite` carries one or two matches.** One match and its two players come to about 43 of 62; four
-  with their eight to about 62, all of it. Held to 1/16 of this laptop's core, four matches alone
-  stood still for up to 1.8 s at a time. A cloud core is probably slower than this one.
-- **`basic` carries eight** with room to spare: about 100 of 250. Held to 1/4, the longest
-  standstill was 0.3 s, and 0.15–0.2 s with no limit at all, which is this laptop's own noise.
-- So `MATCHES_MOST` is 2 on `lite` and 8 on `basic`. `/health` gets how late the loop runs at worst,
-  so the real container's numbers decide, not these.
-- PR 1 also sends players in a match the town 5 times a second instead of 15: they don't see it.
-- A frame is about 450 characters at 30 a second: some 13 kB/s to each page (today 8.7–11.3).
+- **The rules cost nothing**: a hockey step is 2 µs. What costs is waking up and sending, so the loop
+  wakes 30 times a second, not 60, and a frame is one text for all its pages.
+- The live feeds (trains, planes, buses) were not in these rows: what they cost is measured on the
+  real container, whose `/health` says how the town's tick keeps its time (longest gap, its work), and
+  in a daytime run here. `/health` also says how many matches run and how late their loop woke at worst.
+- So `MATCHES_MOST` (`--matches`) is 2 until the container size is decided; a match is refused, with
+  the lobby kept, when the loop runs late on average.
+- Players in a match get the town 5 times a second instead of 15: they look at the court.
+- A frame of hockey is 250–350 characters while the players stand at the face-off, more in play: about
+  20 kB/s to each page with the town's snapshots (the relay was 8.7–11.3).

@@ -71,6 +71,8 @@
 //   __elmhood.golf()         disc golf (discgolf/): the round's card, the disc in hand, ready to throw, the meter,
 //                            and my disc in the air ({ x, y, z, phase } or null)
 //   __elmhood.games()        the games the server lists, mine (-1: none), and the "back in the game" line after a reload
+//   __elmhood.court()        the team match we play (court/session.ts): its game, our seat, who sits where and is
+//                            here, the newest step heard, the phase
 //   __elmhood.play(a, board) a game action (play, open, host, join, leave ...), as the games' buttons send it
 //   __elmhood.lifts()        the lifts found (lift/): id, the car's floor y, what it does (idle, opening, open,
 //                            closing, moving, remote), how open its doors are, the stop, solid near us
@@ -87,6 +89,7 @@ import { hud, me, travel, teleport } from './state.ts';
 import { clientId, remotes, myLookCode, sendGame } from './net/net.ts';
 import { avatarGroups } from './net/RemotePlayers.tsx';
 import { backText, myGame, play } from './games/state.ts';
+import { courtProbe } from './court/session.ts';
 import type { GameAction } from '@elmhood/protocol';
 import { tileId } from '@elmhood/protocol';
 import { serverNow } from './trains/timetable.ts';
@@ -272,6 +275,7 @@ export function installProbe() {
             return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, mode: golfMode(), way: { ...golf.way }, result: round.result ? { title: round.result.title, rows: round.result.kind === 'hole' ? round.result.rows.length : 0 } : null, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };
         },
         games: () => ({ games: play.games, mine: myGame()?.id ?? -1, back: backText() }),
+        court: () => courtProbe(),
         play: (action: GameAction, board?: string, game?: number) => { play.note = ''; sendGame(action, game, undefined, board); },
         said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
