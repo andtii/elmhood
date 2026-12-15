@@ -9,6 +9,30 @@ export const COURT_KEYS: ReadonlySet<string> = new Set([
     'Space', 'KeyJ', 'KeyE', 'KeyK', 'ShiftLeft', 'ShiftRight',
 ]);
 
+/** The sides of a team game as the lobby says them, in their kits' colours (Court.tsx `KITS`). */
+export const SIDE_NAMES = ['Röda', 'Gula'];
+
+/** The side `id` plays for in team game `g`, as the lobby chose it (by place in `players` when the
+ *  game has no sides). */
+export function sideOf(g: { players: readonly number[]; sides?: readonly number[] }, id: number): number {
+    const i = g.players.indexOf(id);
+    return g.sides?.[i] ?? Math.max(0, i) % 2;
+}
+
+/** Who plays for each side of `g`, in the order they came. */
+export function teams(g: { players: readonly number[]; sides?: readonly number[] }): [number[], number[]] {
+    const out: [number[], number[]] = [[], []];
+    for (const p of g.players) out[sideOf(g, p) === 1 ? 1 : 0].push(p);
+    return out;
+}
+
+/** What the score board calls side `t` (`seat`: ours): ours "Du" when we play alone against people,
+ *  else "Ditt lag"; theirs "Motståndarna" when a person plays for it (`two`), else "Datorn". */
+export function sideWord(t: number, seat: number, two: boolean, mates = false): string {
+    if (t === seat) return two && !mates ? 'Du' : 'Ditt lag';
+    return two ? 'Motståndarna' : 'Datorn';
+}
+
 /** The keys that walk: one of them pressed under a match's end screen closes it. */
 export const MOVE_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 

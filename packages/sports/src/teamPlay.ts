@@ -14,9 +14,6 @@ export function events(): string[] {
 /** Numbers in a pack: the match's own, a seat's, a player's. */
 const HEAD = 21, SEAT = 2, EACH = 9;
 
-/** People in one match (the computer plays the rest). */
-export const TEAM_SEATS = 2;
-
 function r2(v: number): number {
   return Math.round(v * 100) / 100;
 }
@@ -131,11 +128,12 @@ export function sized(r: SportRules, len: number, wid: number): TeamRules {
   return { ...r, len, wid };
 }
 
-/** A team game for the engine; its numbers are the court's length and width. */
+/** A team game for the engine; its numbers are the court's length and width. A seat for every
+ *  outfield player: seat s plays side s % 2 (the computer plays the seats nobody sits on, and the keepers). */
 function teamGame(kind: string, rules: SportRules): GameDef {
   return {
-    kind, seats: TEAM_SEATS, sides: 2, hz: 60, frames: 30, longest: 900000,
-    make: (opts: number[], seed: number) => new TeamPlay(sized(rules, opts[0], opts[1]), TEAM_SEATS, seed),
+    kind, seats: rules.team * 2, sides: 2, hz: 60, frames: 30, longest: 900000,
+    make: (opts: number[], seed: number) => new TeamPlay(sized(rules, opts[0], opts[1]), rules.team * 2, seed),
   };
 }
 

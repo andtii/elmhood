@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { END_SHOWN_MS, EndScreen, seatFor, sidePeople, takesKey } from './sides.ts';
+import { END_SHOWN_MS, EndScreen, seatFor, sideOf, sidePeople, sideWord, takesKey, teams } from './sides.ts';
 
 describe('the keys of a match', () => {
     it('takes its own keys while it is played', () => {
@@ -78,5 +78,26 @@ describe('the end screen of a match', () => {
         s.escape();
         s.open(100);
         expect(s.goes(110, true)).toBe(false);
+    });
+});
+
+describe('the sides of a team game', () => {
+    const g = { players: [4, 9, 2, 7], sides: [0, 0, 1, 0] };
+    it('are the lobby\'s', () => {
+        expect(sideOf(g, 9)).toBe(0);
+        expect(sideOf(g, 2)).toBe(1);
+        expect(teams(g)).toEqual([[4, 9, 7], [2]]);
+    });
+    it('go by the order of the players in a game without them', () => {
+        expect(sideOf({ players: [4, 9] }, 9)).toBe(1);
+        expect(teams({ players: [4, 9, 2] })).toEqual([[4, 2], [9]]);
+    });
+    it('are called by who plays them', () => {
+        expect(sideWord(0, 0, false)).toBe('Ditt lag');            // alone against the computer
+        expect(sideWord(1, 0, false)).toBe('Datorn');
+        expect(sideWord(0, 0, true)).toBe('Du');                    // alone against people
+        expect(sideWord(1, 0, true)).toBe('Motståndarna');
+        expect(sideWord(0, 0, true, true)).toBe('Ditt lag');       // with teammates
+        expect(sideWord(1, 1, false, true)).toBe('Ditt lag');
     });
 });

@@ -13,8 +13,7 @@ import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
 import { PoolRound } from "./pool";
 import { ShuffleRound } from "./shuffle";
 import { shufLen } from "../../packages/protocol/src/shuffleSim";
-import { boardMax, boardProblem, madeAtBoard, isCourt, isMatch, oneAtATime, BOARD_RANGE, BOARD_LEAVE, BOARD_GONE_MS, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
-import { TEAM_SEATS } from "../../packages/sports/src/teamPlay";
+import { boardMax, boardProblem, madeAtBoard, isCourt, isMatch, matchSeats, oneAtATime, BOARD_RANGE, BOARD_LEAVE, BOARD_GONE_MS, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { Pos } from "./hideseek";
 
@@ -38,6 +37,7 @@ type Game = {
   pool: PoolRound | null;  // pool, once started
   shuffle: ShuffleRound | null;  // shuffleboard, once started
   away: i64[];       // who dropped out and is held (World.leave): no host while away
+  sides: Map<i64, i64>;  // a team game: who plays for which side (0, 1), chosen in the lobby
 };
 
 /** Who sits where in a match (matches.velt plays it): a player per seat, 0 nobody (the computer).
@@ -217,6 +217,7 @@ export class BoardGames {
       if (g.board == b.id && g.phase == "lobby") {
         if (g.players.length < boardMax(g.kind) as usize) {
           g.players.push(id);
+          this.toSide(g, id);
           return null;
         }
         full = true;
@@ -257,7 +258,11 @@ export class BoardGames {
     this.nextId = gid + 1;
     const players: i64[] = [];
     players.push(id);
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null, mini: null, court: null, match: null, pool: null, shuffle: null, away: [] });
+    const sides = new Map<i64, i64>();
+    if (isMatch(b.kind)) {
+      sides.set(id, 0);
+    }
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null, mini: null, court: null, match: null, pool: null, shuffle: null, away: [], sides });
     return gid;
   }
 
@@ -311,7 +316,12 @@ export class BoardGames {
         return "gå närmare tavlan";
       }
       g.players.push(id);
+      this.toSide(g, id);
       return null;
+    }
+    const tm = g.match;
+    if (tm != null) {
+      return this.joinMatch(g, tm, id, at, b);
     }
     const r = g.golf;
     const mr = g.mini;
@@ -359,13 +369,120 @@ export class BoardGames {
     return n;
   }
 
-  /** `players` on a match's seats, in their order. */
-  private seated(players: i64[]): i64[] {
+  /** The players of team game `g` on its seats by their sides: side 0 on seats 0, 2, 4 …, side 1
+   *  on 1, 3, 5 …; 0 where nobody sits (the computer plays it). */
+  private seated(g: Game): i64[] {
     const out: i64[] = [];
-    for (let i = 0; i < TEAM_SEATS; i++) {
-      out.push(i < players.length ? players[i] : 0);
+    for (let i = 0; i < matchSeats(g.kind); i++) {
+      out.push(0);
+    }
+    for (const p of g.players) {
+      const s = this.freeSeat(out, g.sides.get(p) ?? 0);
+      if (s >= 0) {
+        out[s] = p;
+      }
     }
     return out;
+  }
+
+  /** The first empty seat of side `side` in `seats`, or -1. */
+  private freeSeat(seats: i64[], side: i64): i64 {
+    for (let i: i64 = side; i < seats.length as i64; i += 2) {
+      if (seats[i] == 0) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** How many of `g`'s players play for `side`. */
+  private onSide(g: Game, side: i64): i64 {
+    let n: i64 = 0;
+    for (const p of g.players) {
+      const s = g.sides.get(p);
+      if (s != null && s == side) {
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  /** `id`, new in team game `g`'s lobby, plays for the side with fewer people (side 0 when even). */
+  private toSide(g: Game, id: i64) {
+    if (!isMatch(g.kind)) {
+      return;
+    }
+    g.sides.delete(id);
+    g.sides.set(id, this.onSide(g, 1) < this.onSide(g, 0) ? 1 : 0);
+  }
+
+  /** `id`, waiting in a team game's lobby, plays for `side` (the `side` action), while it has room. */
+  side(id: i64, side: i64): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    if (g == null || !isMatch(g.kind)) {
+      return "du väntar inte på någon match";
+    }
+    if (g.phase != "lobby") {
+      return "matchen har redan börjat";
+    }
+    if (side != 0 && side != 1) {
+      return "det finns två lag";
+    }
+    if ((g.sides.get(id) ?? 0) == side) {
+      return null;
+    }
+    if (this.onSide(g, side) >= (matchSeats(g.kind) / 2) as i64) {
+      return "det laget är fullt";
+    }
+    g.sides.set(id, side);
+    return null;
+  }
+
+  /** `id` joins team match `g` being played (or counting down): on a free seat of the side with
+   *  fewer people, near the court's board. */
+  private joinMatch(g: Game, m: MatchSeats, id: i64, at: Pos, b: Board): string | null {
+    if (Math.hypot(at.x - b.x, at.z - b.z) > JOIN_NEAR) {
+      return "gå närmare planen för att vara med";
+    }
+    let people0: i64 = 0;
+    let people1: i64 = 0;
+    for (let i = 0; i < m.seats.length; i++) {
+      if (m.seats[i] != 0) {
+        if (i % 2 == 0) {
+          people0 += 1;
+        } else {
+          people1 += 1;
+        }
+      }
+    }
+    const first: i64 = people1 < people0 ? 1 : 0;
+    let s = this.freeSeat(m.seats, first);
+    if (s < 0) {
+      s = this.freeSeat(m.seats, 1 - first);
+    }
+    if (s < 0) {
+      return "matchen är full";
+    }
+    m.seats[s] = id;
+    g.players.push(id);
+    g.sides.set(id, s % 2);
+    return null;
+  }
+
+  /** Free seats in team match `g` (a held seat is not free). */
+  private matchRoom(g: Game): i64 {
+    const m = g.match;
+    if (m == null) {
+      return 0;
+    }
+    let n: i64 = 0;
+    for (const p of m.seats) {
+      if (p == 0) {
+        n += 1;
+      }
+    }
+    return n;
   }
 
   /** The matches that count down or are played, for matches.velt. */
@@ -442,7 +559,7 @@ export class BoardGames {
       if (this.strained || this.matchesNow() >= this.matchesMost) {
         return FULL;
       }
-      g.match = { opts: [c.len, c.wid], seats: this.seated(g.players), state: [] };
+      g.match = { opts: [c.len, c.wid], seats: this.seated(g), state: [] };
     } else if (isCourt(g.kind)) {
       g.court = new CourtMatch(now + BOARD_COUNT_MS);
     }
@@ -617,6 +734,11 @@ export class BoardGames {
       if (m != null) {
         m.seats = m.seats.map((p) => p == old ? id : p);
       }
+      const side = g.sides.get(old);
+      if (side != null) {
+        g.sides.delete(old);
+        g.sides.set(id, side);
+      }
       const r = g.golf;
       if (r != null) {
         r.rekey(old, id);
@@ -675,7 +797,7 @@ export class BoardGames {
   restoreMatch(s: SavedMatch, ids: Map<string, i64>): bool {
     const b = this.board(s.board);
     const c = b == null ? null : b.court;
-    if (b == null || c == null || `${b.kind}` != s.kind || !isMatch(b.kind) || s.seats.length != (TEAM_SEATS as usize) || this.games.size >= GAMES_MOST as usize || this.matchesNow() >= this.matchesMost) {
+    if (b == null || c == null || `${b.kind}` != s.kind || !isMatch(b.kind) || s.seats.length != (matchSeats(b.kind) as usize) || this.games.size >= GAMES_MOST as usize || this.matchesNow() >= this.matchesMost) {
       return false;
     }
     const seats: i64[] = [];
@@ -696,7 +818,13 @@ export class BoardGames {
     const h = ids.get(s.host);
     const host = h != null && contains(players, h) ? h : players[0];
     const match: MatchSeats = { opts: [c.len, c.wid], seats, state: s.state.clone() };
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: null, mini: null, court: null, match, pool: null, shuffle: null, away: [] });
+    const sides = new Map<i64, i64>();
+    for (let i = 0; i < seats.length; i++) {
+      if (seats[i] != 0) {
+        sides.set(seats[i], (i % 2) as i64);
+      }
+    }
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: null, mini: null, court: null, match, pool: null, shuffle: null, away: [], sides });
     return true;
   }
 
@@ -723,7 +851,7 @@ export class BoardGames {
     const players = r.seated();
     const h = free.get(s.host);
     const host = h != null && contains(players, h) ? h : players[0];
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r, mini: null, court: null, match: null, pool: null, shuffle: null, away: [] });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r, mini: null, court: null, match: null, pool: null, shuffle: null, away: [], sides: new Map<i64, i64>() });
     return true;
   }
 
@@ -780,6 +908,7 @@ export class BoardGames {
       return;
     }
     g.players = without(g.players, id);
+    g.sides.delete(id);
     const m = g.match;
     if (m != null) {
       m.seats = m.seats.map((p) => p == id ? 0 : p);
@@ -972,13 +1101,16 @@ export class BoardGames {
       const pr = g.pool;
       const sr = g.shuffle;
       const most = boardMax(g.kind);
-      const seats = g.phase == "lobby" ? Math.max(0, most - g.players.length) : g.phase == "over" ? 0 : r != null ? r.seats(most) : mr != null ? mr.seats(most) : pr != null ? pr.seats(most) : sr != null ? sr.seats(most) : 0;
+      const seats = g.phase == "lobby" ? Math.max(0, most - g.players.length) : g.phase == "over" ? 0 : g.match != null ? this.matchRoom(g) as number : r != null ? r.seats(most) : mr != null ? mr.seats(most) : pr != null ? pr.seats(most) : sr != null ? sr.seats(most) : 0;
       const hole = g.phase == "lobby" ? -1 : r != null ? r.holeNow() : mr != null ? mr.holeNow() : pr != null ? pr.holeNow() : sr != null ? sr.holeNow() : -1;
       out.push({
         id: g.id as number, kind: g.kind, board: g.board.clone(), host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
         players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "", ready: g.ready.map((p) => p as number),
         hole, seats, away: [],
       });
+      if (isMatch(g.kind)) {
+        out[out.length - 1].sides = g.players.map((p) => (g.sides.get(p) ?? 0) as number);
+      }
     }
     return out;
   }
