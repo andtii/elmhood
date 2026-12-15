@@ -27,8 +27,8 @@
     high up by the north corner;
   - a white door in the wing's north wall at the top of a flight of steps from the car park, a round
     lamp, a grey cabinet beside it and a steel handrail on the wall along the steps;
-  - at the south end of the wing's west gable, a small brown steel door at the ground, a vent and a
-    blue disabled-parking sign over it;
+  - at the south end of the wing's west gable, a small brown steel door at the ground and a vent
+    (the disabled-parking sign over it is left out, the owner's choice);
   - plain plates on the gables, their lettering and logo left out on purpose (also on the north gable).
 - The south side: the entrance, a white door by the corner where the hall's gable stands out, under
   a tiled canopy on two wooden posts; two windows in the wing's south wall.

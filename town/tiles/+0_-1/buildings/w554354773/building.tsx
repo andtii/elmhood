@@ -176,8 +176,8 @@ export default component<BuildingDetailProps>((ctx) => {
     wingWest.block(wingWest.len / 2 + 0.35, wingWest.len / 2 + 0.75, top + 0.45, top + 0.85, 0, 0.04, C.sign);
     south.block(Ww + Wm + 0.6, Ww + Wm + 1.6, top + 0.3, top + 1.3, 0, 0.04, C.sign);
 
-    // ---- by the parking bays at the south end of the west gable: a small grey steel door, a
-    // vent beside it and a blue disabled-parking sign over it (seen on the dashcam films)
+    // ---- by the parking bays at the south end of the west gable: a small brown steel door and a
+    // vent beside it (photos; the disabled-parking sign over it is left out)
     const ha = wingWest.len - 1.9;
     const [hu, hv] = wingWest.uv(ha, 0.4), [hx, , hz] = f.P(hu, hv, 0);
     const hy = Math.max(low + 0.3, ctx.props.heightAt(hx, hz) - g.base + 0.03);   // its sill on the ground
@@ -185,16 +185,6 @@ export default component<BuildingDetailProps>((ctx) => {
     wingWest.block(ha - 0.45, ha + 0.45, hy, hy + 1.38, 0, 0.03, C.hatch);
     wingWest.block(ha - 0.36, ha - 0.24, hy + 0.7, hy + 0.74, 0.03, 0.07, C.white);
     wingWest.block(ha + 0.85, ha + 1.1, hy + 1.0, hy + 1.18, 0, 0.03, C.trim);              // the vent
-    // the sign: a wheelchair, roughly
-    const sy0 = hy + 1.85, sa0 = ha - 0.15;
-    wingWest.block(sa0 - 0.3, sa0 + 0.3, sy0, sy0 + 0.6, 0, 0.03, C.sign);
-    const px = (a0: number, a1: number, y0: number, y1: number) => wingWest.block(sa0 + a0, sa0 + a1, sy0 + y0, sy0 + y1, 0.03, 0.035, C.signText);
-    px(-0.1, -0.03, 0.44, 0.51);                                     // head
-    px(-0.1, -0.05, 0.25, 0.42);                                     // back
-    px(-0.1, 0.08, 0.25, 0.29);                                      // seat
-    px(0.06, 0.1, 0.1, 0.29);                                        // shin
-    px(-0.17, 0.05, 0.08, 0.11); px(-0.17, 0.05, 0.25 - 0.02, 0.25); // the wheel, a square ring
-    px(-0.17, -0.14, 0.08, 0.25); px(0.02, 0.05, 0.08, 0.18);
 
     // ---- sign on the north gable (plain: a blue board with white lettering stripes) -----------
     const sa = Wm, sy = top + 0.35;
