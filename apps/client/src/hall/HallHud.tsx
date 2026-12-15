@@ -12,6 +12,8 @@ import { aim } from './Halls.tsx';
 import { drag, hallUi, isMine, markSeen, mentioned, moveNote, notes, putUp, redraw, takeDown } from './notes.ts';
 import { hallsByTile, hallsOf } from './found.ts';
 import { screenUi, wishes } from './wishes.ts';
+import { mapState } from '../map/store.ts';
+import { hub } from '../games/hub.ts';
 import { STAGES, ticketOf } from './boards.ts';
 import { serverNow } from '../net/clock.ts';
 
@@ -95,18 +97,22 @@ export const HallHud = component((ctx) => {
         if (keep) st.cardErr = await moveNote(id, u, v);
     };
 
+    /** The keys the board has a use for just now are its alone: it hears them first (the capture phase)
+     *  and lets nobody else have them. M is the map's too, Enter the search's, Esc every panel's, and
+     *  once a note is down nothing tells them the press was the board's. */
     const onKey = (e: KeyboardEvent) => {
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        if (hallUi.writing || mapState.open || hub.open) return;
+        const mine = () => { e.preventDefault(); e.stopPropagation(); return !e.repeat; };
         if (hallUi.moving) {
-            if (e.code === 'Escape') { e.preventDefault(); void endMove(false); }
-            else if (e.code === 'KeyM' || e.code === 'Enter') { e.preventDefault(); void endMove(true); }
+            if (e.code === 'Escape') { if (mine()) void endMove(false); }
+            else if (e.code === 'KeyM' || e.code === 'Enter') { if (mine()) void endMove(true); }
             return;
         }
-        if (hallUi.writing) return;
-        if (e.code === 'KeyN' && hallUi.board && !screenUi.wish) { e.preventDefault(); open(); }
+        if (e.code === 'KeyN' && hallUi.board && !screenUi.wish) { if (mine()) open(); }
         else if (e.code === 'KeyM' && hallUi.reading) {
             const n = notes.list.find((x) => x.id === hallUi.reading);
-            if (n && isMine(n.id)) { e.preventDefault(); startMove(n); }
+            if (n && isMine(n.id) && mine()) startMove(n);
         }
     };
     /** a click puts the note you are moving down (not a click on the HUD's own buttons) */
@@ -115,10 +121,10 @@ export const HallHud = component((ctx) => {
         if (e.target instanceof Element && e.target.closest('button')) return;
         void endMove(true);
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     window.addEventListener('mousedown', onDown);
     ctx.onUnmounted(() => {
-        window.removeEventListener('keydown', onKey);
+        window.removeEventListener('keydown', onKey, true);
         window.removeEventListener('mousedown', onDown);
         if (hallUi.moving) { hallUi.moving = ''; drag.id = ''; redraw(); }
     });
