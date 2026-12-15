@@ -81,4 +81,4 @@ function reloadOnce(): boolean {
     return true;
 }
 
-export const walkInWith = makeWalkIn({ load: watched(() => import('../Game.tsx')), reload: reloadOnce, retryMs: 1000 });
+export const walkInWith = makeWalkIn({ load: watched(() => import('../Game.tsx'), []), reload: reloadOnce, retryMs: 1000 });
