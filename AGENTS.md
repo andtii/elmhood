@@ -283,6 +283,7 @@ them (section 39).
 | `pnpm photos list\|get\|compare\|done` | Photo jobs: photos of the real town to build from (section 34) |
 | `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
 | `pnpm news new\|picture\|check\|list` | What players hear of your change (section 41) |
+| `pnpm card` | The picture shared links show, and the icons (section 55) |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 | `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
 
@@ -1464,3 +1465,16 @@ A hill across Norra Ringvägen from Paradisskolan: Paradishöjden made 30 m high
 - **Sledding** needs snow on the ground (`environment.snowCover` 0.3, off below 0.2), nothing else. Walk down a sledding hill (`sled: true`) at walking speed, steeper than about 7°, and you sit down on a pulka. It turns to where you look (A, D, the mouse), S brakes, Space gets up, and it gets you up by itself once it stops. Past the hill's foot the snow is loose and stops a run well short of the road. A tree or a wall takes the speed. Not with something in the hands, in a game or held still. On the pulka nothing else is offered or taken (a bicycle, a board, a thing to carry, a seat: `isAfoot` in `player/afoot.ts`), and flying (F) gets you off it. Others see the anim `sled`: nothing new is sent.
 - **The MTB trails** start at the top; the blue one ends north-east, the red one south-east by Norra Ringvägen across from Paradisskolan, where a row of hoops holds five bicycles to ride (section 32). In the snow the dirt is not drawn.
 - Dev, in any build: `?sled=on` or `?sled=off` holds the snow on the hills whatever the weather. `?probe=1` adds `__elmhood.sled()`. Try `?pos=-1668,-985&weather=winter` and walk east.
+
+## 55. The card, the tags and the icons (core area `share`)
+
+| What | Where |
+|---|---|
+| What a shared link shows (title, text, picture: Open Graph, Twitter), in Swedish | `apps/client/index.html` |
+| The picture, 1200 × 630: the title screen's town and figures from the game, held still | `apps/client/src/card/`, the page `/card/` in `pnpm dev` (not in the build) |
+| The icon, and all that is made from it | `apps/client/public/favicon.svg`; `favicon.ico`, `apple-touch-icon.png`, `icons/`, `manifest.webmanifest` |
+| Drawing the picture and the icons | `pnpm card` (`tools/scripts/card.ts`, `cardFiles.ts`); tested in `card.test.ts` |
+
+- After a change to the card, the title screen's `Scene.tsx` or the icon: `pnpm dev` in one terminal, `pnpm card` in another, look at the picture, commit it. Its name is a hash of what it holds, and the script writes it in `index.html`: WhatsApp and Facebook keep a picture for weeks by its address. `pnpm card --look <folder>` only draws the designs (day, evening).
+- WhatsApp often shows only the middle square, about 300 pixels wide on a phone: the logo, the line under it and the faces stay within it (x 285 to 915). Under 300 kB, or WhatsApp leaves it out.
+- No brands, real people or celebrations in the picture.
