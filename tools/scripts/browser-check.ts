@@ -1557,7 +1557,8 @@ const PITCH = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+4_-1/games.json'),
  *  on their seats; B reloads mid-match and comes back to the same seat while A plays on. */
 async function checkMatch(a: P, b: P) {
     try {
-        await Promise.all([place(a, [PITCH.x + 2, PITCH.z], 0), place(b, [PITCH.x + 3, PITCH.z + 1], 0)]);
+        await place(a, [PITCH.x + 2, PITCH.z], 0);
+        await place(b, [PITCH.x + 2, PITCH.z - 3], 0);
         // a game may be entered once every 3 s (GAME_ACT_MS): ask again until it is
         let asked = 0;
         const lobby = await until('A and B in one lobby at the pitch', 30000, async () => {
