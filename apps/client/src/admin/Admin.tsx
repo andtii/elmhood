@@ -4,10 +4,11 @@
 import { component } from 'sigx';
 import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, type AdminView, type LogEntry, type Note, type Role } from '@elmhood/protocol';
 import { act, get, passkeySignIn } from './api.ts';
+import { Server } from './Server.tsx';
 import { Setup } from './Setup.tsx';
 
-type Tab = 'online' | 'search' | 'banned' | 'notes' | 'staff' | 'log';
-const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['staff', 'Personal'], ['log', 'Logg']];
+type Tab = 'online' | 'server' | 'search' | 'banned' | 'notes' | 'staff' | 'log';
+const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['server', 'Servern'], ['staff', 'Personal'], ['log', 'Logg']];
 /** how long to ban for; null: for good */
 const SPANS: [minutes: number | null, label: string][] = [[THROW_OUT, 'Släng ut (10 minuter)'], [60, '1 timme'], [24 * 60, '1 dygn'], [3 * 24 * 60, '3 dygn'], [MODERATOR_BAN, '7 dygn'], [30 * 24 * 60, '30 dygn'], [null, 'För gott']];
 const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'ändrade rollen för' };
@@ -179,6 +180,8 @@ export const Admin = component((ctx) => {
             </>;
             case 'banned': return players(v.banned, 'Ingen är avstängd.');
             case 'notes': return notes(v.notes);
+            // (signed out meanwhile: `load` says so)
+            case 'server': return <Server lost={() => void load()} />;
             case 'staff': return players(v.staff ?? [], 'Ingen.');
             case 'log': return v.log?.length ? (
                 <ul class="ad-list">{v.log.map((l) => (
