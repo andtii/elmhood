@@ -14,6 +14,7 @@ import { useTimedFrame } from '../../meter/timing.ts';
 import { me } from '../../state.ts';
 import { heightAt } from '../terrain.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
+import { blockIndex } from './blockIndex.ts';
 import { inSlots } from '../slots.ts';
 import { letGo } from '../letGo.ts';
 import { onRedraw } from '../redraw.ts';
@@ -93,9 +94,7 @@ export function blockLayer(spec: BlockLayerSpec) {
         let blocks: Set<string> | null = null, version = '', gone = false, acc = 1, seen = NaN;
         const look = new Vector3();
 
-        if (!off) fetch(`${base}index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { blocks: [] }))
-            .then((i: { blocks: string[]; hash?: string }) => { blocks = new Set(i.blocks); version = i.hash ?? ''; })
-            .catch(() => { blocks = new Set(); });
+        if (!off) void blockIndex(`${base}index.json`, () => gone).then((i) => { if (i) { blocks = new Set(i.blocks); version = i.hash ?? ''; } });
 
         const drop = (id: string) => {
             const m = made.get(id);
