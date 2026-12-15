@@ -1030,6 +1030,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 | How the game server is doing (`/api/admin/server`): its minutes and what it can read of its container; a day of them, its starts, letting an empty server sleep; the rule for good or strained (all tested) | `server/src/stats.velt`, `machine.velt`, `wire.velt`, `feeds.velt`; `packages/protocol/src/serverKeep.ts`, `serverStats.ts` |
 | Load tests ("Belastningstest", admins only): the test players, their groups and the leader, with all I/O passed in (pure, tested); the Durable Objects they run in on elmhood.com; the page | `packages/load/src/`; `deploy/cloudflare/src/loadTest.ts`; `apps/client/src/admin/Load.tsx` |
 | The same against this checkout's server: `JOIN_KEY=dev pnpm run server`, then `JOIN_KEY=dev pnpm load --players 10 --minutes 1 --where torget` | `tools/scripts/load.ts`; the town it walks in: `loadtown.ts` |
+| The same against a server in a Linux container with Cloudflare's limits (Docker; `--size lite`, `basic`, or `--cores 0.125 --memory 512`): what the live one carries | `tools/scripts/loadbox.ts` |
 | The page, elmhood.com/admin/ | `apps/client/admin/index.html`, `apps/client/src/admin/` |
 | Its tab "Servern"; a small curve over time with a limit, a readout and gaps, for any page (pure part tested) | `Server.tsx`, `serverText.ts` there; `apps/client/src/chart/` (`Curve.tsx`, `curve.ts`) |
 | The first admin, and the owner | `deploy/cloudflare/set-admin.sh <email> [--owner \| --remove]` |
