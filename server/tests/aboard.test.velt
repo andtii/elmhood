@@ -3,7 +3,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { World, Who, SEAT_TAKEN } from "../src/world";
-import { EntityState, decodeClient } from "../src/protocol";
+import { Entity, EntityState, decodeClient } from "../src/protocol";
 import { Aboard } from "../../packages/protocol/src/aboard";
 
 function at(train: string, car: number, seat: number): EntityState {
@@ -23,7 +23,7 @@ function who(name: string): Who {
 function seen(w: World, to: number, id: number): Aboard | null {
   for (const o of w.snapshots()) {
     let mine = false;
-    for (const e of o.entities) {
+    for (const e of JSON.parse<Entity[]>(o.entities)) {
       if (e.id == to) {
         mine = true;
       }
@@ -31,7 +31,7 @@ function seen(w: World, to: number, id: number): Aboard | null {
     if (!mine) {
       continue;
     }
-    for (const e of o.entities) {
+    for (const e of JSON.parse<Entity[]>(o.entities)) {
       if (e.id == id) {
         return e.aboard ?? null;
       }

@@ -4,7 +4,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { World, Who } from "../src/world";
-import { EntityState } from "../src/protocol";
+import { Entity, EntityState } from "../src/protocol";
 
 function state(x: number, z: number): EntityState {
   return { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: -4, anim: "walk" };
@@ -26,8 +26,8 @@ export async function test_walking_out_of_town_is_as_in_town() {
     assertEq(w.update(2, state(1310, z + 6), t, false), null);
     let sawAnn = false;
     for (const o of w.snapshots()) {
-      for (const e of o.entities) {
-        if (e.id == 1 && o.entities.length == 2) {
+      for (const e of JSON.parse<Entity[]>(o.entities)) {
+        if (e.id == 1 && JSON.parse<Entity[]>(o.entities).length == 2) {
           sawAnn = true;
         }
       }

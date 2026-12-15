@@ -490,8 +490,12 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     }
     const t = performance.now();
     const sends: Promise<void>[] = [];
+    // the same for everybody: the time and the games, encoded once
+    const head = `{"type":"snapshot","t":${JSON.stringify(t)},"entities":`;
+    const tail = `,"games":${JSON.stringify(games)}`;
     for (const o of out) {
-      sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities, games: games.clone(), peers: o.peers.length > 0 ? o.peers : undefined }));
+      const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
+      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}}`));
     }
     const bodies: BodyOutgoing[] = world.with((w) => w.bodyBatches());
     for (const b of bodies) {
