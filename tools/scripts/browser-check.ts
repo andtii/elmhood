@@ -1582,6 +1582,11 @@ async function checkMatch(a: P, b: P) {
         const ok = seen.tick > ca.tick && back.s.id !== idB && seen.seat === ca.seat;
         report('match', ok, `A and B played ${PITCH.id} (game ${lobby.id}) on seats ${ca.seat} and ${cb.seat}; B reloaded and was back on seat ${back.c.seat} as #${back.s.id} (before #${idB}) after ${((Date.now() - t) / 1000).toFixed(0)} s, at step ${back.c.tick}; A played on (step ${seen.tick}) and sees B here`);
         await Promise.all([a, b].map((p) => probe(p, (e) => e.play('leave'))));
+        // leaving shows the end screen, and the player stands still under it until it is closed
+        for (const p of [a, b]) {
+            await p.page.locator('.ct-end .ct-btn').tap({ timeout: 15000 * SLOW });
+            await until(`${p.name} off the pitch`, 10000, () => probe(p, (e) => !e.court().on), 300);
+        }
     } catch (e) {
         const s = await Promise.all([a, b].map((p) => probe(p, (e) => JSON.stringify(e.court())).catch(() => '?')));
         report('match', false, `${(e as Error).message} ${s.join(' ')}`);
