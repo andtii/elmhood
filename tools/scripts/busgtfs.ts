@@ -9,6 +9,12 @@ import { lonLatToWorld, type GridOrigin } from '../../packages/protocol/src/swer
 import type { BusRoute, BusShape, BusStop, BusTimetable, BusTrip } from '../../packages/protocol/src/buses.ts';
 
 export const MARGIN = 150;          // m around the tile area: buses appear a little before the edge
+/** Stops (GTFS ids) whose bus stands this many metres along its way from the feed's point (negative: back): where the
+ *  feed's point is in a side road's mouth, so the bus, its door and the pole by it would stand in the mouth. The
+ *  client's stopPlace test says when a stop between the towns needs it. */
+export const STOP_ALONG: Record<string, number> = {
+    '9022007065126002': -8,   // Svanaboda B (line 149, on Hallandsvägen): a road joins from the north right at it
+};
 export const SIMPLIFY = 0.4;        // m, Douglas–Peucker tolerance for shapes
 
 // ---------- zip ----------
@@ -306,6 +312,7 @@ export function buildTimetable(g: GtfsFiles, o: BuildOptions): BusTimetable {
             }
             from = s.d;
         }
+        for (const s of sts) s.d += STOP_ALONG[s.stop] ?? 0;
         const ds = sts.map((s) => s.d), arrs = sts.map((s) => s.arr), deps = sts.map((s) => s.dep);
         const timeAt = (d: number) => {
             // between two stops: leave the earlier at its departure, reach the next at its arrival

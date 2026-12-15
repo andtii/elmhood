@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildLinks, LINKS, OUT } from './build-links.ts';
+import { buildLinks, LINKS, OUT, SHARED } from './build-links.ts';
 import { MERGE, PIECE, offLine, twinEnds, type XZ } from './links.ts';
 import { BEYOND, loadBorder } from './border.ts';
 import { outsideBy } from '../../../packages/protocol/src/kommun.ts';
@@ -17,13 +17,13 @@ test('town/links.gen.json is what build-links.ts makes of the committed files', 
   assert.equal(readFileSync(join(root, 'town/links.gen.json'), 'utf8'), buildLinks(root), 'stale: node src/build-links.ts');
 });
 
-test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult and Diö-Liatorp (two roads) are linked, every edge at most 200 m', () => {
+test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Diö-Liatorp (two roads) and Älmhult-Delary are linked, every edge at most 200 m', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as { links: { a: string; b: string; node: string; length: number }[]; graphs: { key: string; edges: { pts: number[][] }[] }[] };
   // Älmhult's graph is '' at either end of a link: its hand-over is named after the town all the same
-  assert.ok(f.links.some((l) => l.node === 'link:haradsback-almhult'), f.links.map((l) => l.node).join(', '));
-  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'dio-liatorp', 'dio-liatorp']);
+  for (const name of ['link:haradsback-almhult', 'link:almhult-delary']) assert.ok(f.links.some((l) => l.node === name), f.links.map((l) => l.node).join(', '));
+  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'dio-liatorp', 'dio-liatorp', 'almhult-delary']);
   for (const l of f.links) assert.ok(l.length > 1500 && l.length < 12000, `${l.a}-${l.b}: ${l.length} m`);
-  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'dio', 'eneryda', 'haradsback', 'liatorp', 'virestad']);
+  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'delary', 'dio', 'eneryda', 'haradsback', 'liatorp', 'virestad']);
   for (const g of f.graphs) for (const e of g.edges) {
     let l = 0;
     for (let i = 1; i < e.pts.length; i++) l += Math.hypot(e.pts[i]![0]! - e.pts[i - 1]![0]!, e.pts[i]![1]! - e.pts[i - 1]![1]!);
@@ -31,9 +31,9 @@ test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult an
   }
 });
 
-test('two roads go on out of the kommun from Älmhult and one from Häradsbäck, and end past its border where nobody sees cars come and go', () => {
+test('two roads go on out of the kommun from Älmhult and one each from Häradsbäck and Delary, and end past its border where nobody sees cars come and go', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile, k = loadBorder(root);
-  assert.deepEqual(OUT.map((O) => O.key || 'almhult'), ['almhult', 'almhult', 'haradsback']);
+  assert.deepEqual(OUT.map((O) => O.key || 'almhult'), ['almhult', 'almhult', 'haradsback', 'delary']);
   for (const O of OUT) {
     const g = withLinks(JSON.parse(readFileSync(join(root, O.key ? `town/areas/${O.key}/roads.gen.json` : 'town/roads.gen.json'), 'utf8')) as RoadsJson, O.key, f);
     const end = g.nodes.find((n) => n.id === `out:${O.key || 'almhult'}-${O.end}`)!, at = g.edges.filter((e) => e.from === end.id || e.to === end.id);
@@ -48,38 +48,42 @@ test('two roads go on out of the kommun from Älmhult and one from Häradsbäck,
   }
 });
 
-test('Diö and Liatorp, which both held the two roads between them, are cut at the hand-overs: no road in both, no garage, bay or bus path lost', () => {
+test('Diö and Liatorp, and Älmhult and Delary, which both held the roads between them, are cut at the hand-overs: no road in both, no garage, bay or bus path lost', () => {
+  assert.deepEqual(SHARED.map((S) => `${S.a || 'almhult'}-${S.b}`), ['dio-liatorp', 'almhult-delary']);
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile;
-  const roads = (k: string) => JSON.parse(readFileSync(join(root, `town/areas/${k}/roads.gen.json`), 'utf8')) as RoadsJson;
+  const dir = (k: string) => (k ? `town/areas/${k}/` : 'town/');
+  const roads = (k: string) => JSON.parse(readFileSync(join(root, `${dir(k)}roads.gen.json`), 'utf8')) as RoadsJson;
   const after = (k: string) => withLinks(roads(k), k, f);
   const near = (a: number[], b: number[], d: number) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!) < d;
-  // what is driven in one is driven in the other only up to the hand-over: no stretch of road in both
-  const d = after('dio').edges.filter((e) => e.drivable), l = after('liatorp').edges.filter((e) => e.drivable);
-  const mid = (e: { pts: number[][] }) => e.pts[Math.floor(e.pts.length / 2)]!;
-  for (const e of d) for (const o of l) if (e.way === o.way && e.way !== '' && !e.id.startsWith('link:')) {
-    const both = e.pts.slice(1, -1).some((p) => o.pts.some((q) => near(p, q, 0.05)));
-    assert.ok(!both, `${e.id} in Diö and ${o.id} in Liatorp share road (${mid(e)})`);
-  }
-  for (const k of ['dio', 'liatorp']) {
-    const g = f.graphs.find((x) => x.key === k)!;
-    assert.ok(g.cut.length > 0, `${k}: nothing cut`);
-    const kept = g.edges.flatMap((e) => e.pts);
-    const offPts = roads(k).edges.filter((e) => g.cut.includes(e.id)).flatMap((e) => e.pts).filter((p) => !kept.some((q) => near(p, q, 0.05)));
-    // the garages (where a driveway joins) are all still there
-    const garages = (r: RoadsJson) => { const G = buildGraph(r); return G.nodeX.map((x, i) => (G.nodeGarage[i] ? `${Math.round(x)}_${Math.round(G.nodeZ[i]!)}` : '')).filter(Boolean).sort(); };
-    assert.deepEqual(garages(after(k)), garages(roads(k)), `${k}: a garage cut off`);
-    // no parking bay by what it lost (bays are the tiles': the cars parked there come and go by its graph)
-    for (const t of readdirSync(join(root, 'town/tiles'))) {
-      const file = join(root, 'town/tiles', t, 'streets.gen.json');
-      if (!existsSync(file)) continue;
-      const st = JSON.parse(readFileSync(file, 'utf8')) as { bays?: { at: number[][] }[] };
-      for (const bay of st.bays ?? []) for (const a of bay.at) assert.ok(!offPts.some((q) => near(a, q, 30)), `${k}: a bay in ${t} at ${a} by what its graph lost`);
+  for (const S of SHARED) {
+    // what is driven in one is driven in the other only up to the hand-over: no stretch of road in both
+    const d = after(S.a).edges.filter((e) => e.drivable), l = after(S.b).edges.filter((e) => e.drivable);
+    const mid = (e: { pts: number[][] }) => e.pts[Math.floor(e.pts.length / 2)]!;
+    for (const e of d) for (const o of l) if (e.way === o.way && e.way !== '' && !e.id.startsWith('link:')) {
+      const both = e.pts.slice(1, -1).some((p) => o.pts.some((q) => near(p, q, 0.05)));
+      assert.ok(!both, `${e.id} in ${S.a || 'almhult'} and ${o.id} in ${S.b} share road (${mid(e)})`);
     }
-    // none of the town's buses drives on what its graph lost
-    const b = JSON.parse(readFileSync(join(root, `town/areas/${k}/buses.json`), 'utf8')) as { shapes: { pts: number[] }[] };
-    for (const s of b.shapes) for (let i = 0; i + 1 < s.pts.length; i += 2) {
-      const p = [s.pts[i]!, s.pts[i + 1]!];
-      assert.ok(!offPts.some((q) => near(p, q, 20)), `${k}'s bus path at ${p} on what its graph lost`);
+    for (const k of [S.a, S.b]) {
+      const g = f.graphs.find((x) => x.key === k)!;
+      assert.ok(g.cut.length > 0, `${k}: nothing cut`);
+      const kept = g.edges.flatMap((e) => e.pts);
+      const offPts = roads(k).edges.filter((e) => g.cut.includes(e.id)).flatMap((e) => e.pts).filter((p) => !kept.some((q) => near(p, q, 0.05)));
+      // the garages (where a driveway joins) are all still there
+      const garages = (r: RoadsJson) => { const G = buildGraph(r); return G.nodeX.map((x, i) => (G.nodeGarage[i] ? `${Math.round(x)}_${Math.round(G.nodeZ[i]!)}` : '')).filter(Boolean).sort(); };
+      assert.deepEqual(garages(after(k)), garages(roads(k)), `${k}: a garage cut off`);
+      // no parking bay by what it lost (bays are the tiles': the cars parked there come and go by its graph)
+      for (const t of readdirSync(join(root, 'town/tiles'))) {
+        const file = join(root, 'town/tiles', t, 'streets.gen.json');
+        if (!existsSync(file)) continue;
+        const st = JSON.parse(readFileSync(file, 'utf8')) as { bays?: { at: number[][] }[] };
+        for (const bay of st.bays ?? []) for (const a of bay.at) assert.ok(!offPts.some((q) => near(a, q, 30)), `${k}: a bay in ${t} at ${a} by what its graph lost`);
+      }
+      // none of the town's buses drives on what its graph lost
+      const b = JSON.parse(readFileSync(join(root, `${dir(k)}buses.json`), 'utf8')) as { shapes: { pts: number[] }[] };
+      for (const s of b.shapes) for (let i = 0; i + 1 < s.pts.length; i += 2) {
+        const p = [s.pts[i]!, s.pts[i + 1]!];
+        assert.ok(!offPts.some((q) => near(p, q, 20)), `${k}'s bus path at ${p} on what its graph lost`);
+      }
     }
   }
 });

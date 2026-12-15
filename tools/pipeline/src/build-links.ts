@@ -32,6 +32,8 @@ export const OUT = [
     { key: '', end: 'n755927999', kind: 'unclassified' },
     // riksväg 120 east out of Häradsbäck, towards Ryd (line 130's way)
     { key: 'haradsback', end: 'n10536960321', kind: 'secondary' },
+    // Hallandsvägen north-west out of Delary, past Göteryd towards Traryd (line 149's way)
+    { key: 'delary', end: 'n369556548', kind: 'secondary' },
 ];
 
 /** Two graphs that both hold the roads between their towns (each was cut out round its town with some margin): each
@@ -39,6 +41,8 @@ export const OUT = [
 export const SHARED = [
     // Diö - Liatorp: Växjövägen (tertiary, 2.4 km) and a small road west of it (1.7 km), both in both graphs
     { a: 'dio', b: 'liatorp', ways: ['w375809706', 'w362549064'] },
+    // Älmhult - Delary: Hallandsvägen (secondary), west out of Älmhult, in both graphs
+    { a: '', b: 'delary', ways: ['w32794934'] },
 ];
 
 type FarRoad = { k: string; w: number; l: number; b?: string; y?: number; s?: { w: number; p: number[] }[]; p: number[] };
@@ -119,7 +123,7 @@ export function buildLinks(root: string): string {
         const A = graph(S.a), B = graph(S.b);
         S.ways.forEach((w, n) => {
             const l = shared(A, B, w, far, line);
-            const node = `link:${S.a}-${S.b}${n ? `-${n + 1}` : ''}`;
+            const node = `link:${S.a || 'almhult'}-${S.b || 'almhult'}${n ? `-${n + 1}` : ''}`;
             for (const [k, G, keep] of [[S.a, A, (s: number) => s < l.s], [S.b, B, (s: number) => s > l.s]] as const) {
                 const g = graphs.get(k) ?? graphs.set(k, { nodes: [], edges: [], cut: [] }).get(k)!;
                 const side = cutAt(G, w, l.line, l.at, keep, node);
@@ -239,7 +243,7 @@ function cutOff(key: string, G: Roads, add: { edges: RoadsEdge[]; cut: string[] 
     const off = comps.slice(1).flat().filter((e) => before.has(e.id));
     if (off.length) throw new Error(`links: cutting ${key || 'almhult'}'s graph leaves ${off.map((e) => e.id).join(', ')} apart from its town`);
     const km = G.edges.filter((e) => add.cut.includes(e.id)).reduce((t, e) => t + edgeLength(e), 0) - add.edges.filter((e) => !e.id.startsWith('link:')).reduce((t, e) => t + edgeLength(e), 0);
-    console.log(`links: ${key}'s graph: ${add.cut.length} edges cut, ${(km / 1000).toFixed(2)} km of road off it`);
+    console.log(`links: ${key || 'almhult'}'s graph: ${add.cut.length} edges cut, ${(km / 1000).toFixed(2)} km of road off it`);
 }
 
 if (import.meta.main) {
