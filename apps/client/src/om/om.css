@@ -1,0 +1,32 @@
+/* /om: what Elmhood is, for people and search engines. No script, the title screen's colours. */
+@import '@fontsource/fredoka/latin-600.css';
+@import '@fontsource/fredoka/latin-ext-600.css';
+@import '@fontsource/nunito/latin-400.css';
+@import '@fontsource/nunito/latin-ext-400.css';
+:root { --skymning: #2E3A5C; --falurott: #C9503A; --smorgul: #F2C14E; --bjorkvit: #F6EFE4; --mockeln: #6FB3D2; --mossa: #6FA36B; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bjorkvit); color: var(--skymning); font: 18px/1.6 Nunito, system-ui, sans-serif; }
+h1, h2, h3, .logo, .go { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; }
+.top { padding: 48px 20px 56px; text-align: center; background: linear-gradient(180deg, #4D9AC6, #86C3E0 70%, #D4EBF3); }
+.logo { display: inline-block; font-size: clamp(64px, 16vw, 120px); line-height: 1; text-decoration: none; letter-spacing: -0.01em; }
+.logo span { color: var(--bjorkvit); -webkit-text-stroke: 0.07em var(--skymning); paint-order: stroke fill; text-shadow: 0 0.07em 0 var(--skymning); }
+.logo span:nth-child(1), .logo span:nth-child(5) { color: var(--falurott); }
+.logo span:nth-child(2), .logo span:nth-child(6) { color: var(--smorgul); }
+.logo span:nth-child(3), .logo span:nth-child(7) { color: var(--mockeln); }
+.logo span:nth-child(4) { color: var(--mossa); }
+h1 { margin: 18px 0 8px; font-size: clamp(28px, 5vw, 40px); color: #fff; -webkit-text-stroke: 6px var(--skymning); paint-order: stroke fill; }
+.lead { max-width: 36em; margin: 0 auto 26px; font-size: 19px; }
+.go { display: inline-block; padding: 14px 34px; border-radius: 999px; background: #B4432D; color: #fff; font-size: 22px; text-decoration: none; box-shadow: 0 4px 0 #7a2c1f; }
+.go:hover { background: #9E3B2C; }
+main { max-width: 820px; margin: 0 auto; padding: 24px 20px 40px; }
+main > .go { display: table; margin: 36px auto 0; }
+h2 { margin: 36px 0 12px; font-size: 28px; }
+h3 { margin: 22px 0 4px; font-size: 20px; }
+.list { padding: 0; list-style: none; } .list li { margin: 0 0 14px; padding-left: 18px; border-left: 5px solid var(--smorgul); }
+.pics { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 28px; }
+figure { margin: 0; } img { display: block; width: 100%; height: auto; border-radius: 12px; }
+figcaption { font-size: 15px; margin-top: 4px; }
+footer { padding: 24px 20px 40px; text-align: center; font-size: 15px; }
+a { color: #8e2b20; }
+@media (max-width: 600px) { .pics { grid-template-columns: 1fr; } body { font-size: 17px; } }
+.list b { font-family: Fredoka, system-ui, sans-serif; font-weight: 600; }

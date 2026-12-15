@@ -606,6 +606,24 @@ async function checkLoad(a: P, at: Run) {
         + `${s.tilesLoaded} tiles; frames (software WebGL, not gated): median ${ft.median.toFixed(1)} ms, p95 ${ft.p95.toFixed(1)} ms over ${ft.frames} frames; physics tick ${s.physics.tickMs.toFixed(2)} ms, ${s.physics.bodies} bodies`);
 }
 
+/** What the site answers besides the game (as on elmhood.com: deploy/cloudflare/wrangler.jsonc): the
+ *  game at / with its links, /om, robots, the sitemap and the manifest with their types, and 404 for an
+ *  address that is nothing, not the game. */
+async function checkPages() {
+    const want: [string, number, RegExp, RegExp?][] = [
+        ['/', 200, /text\/html/, /<title>Elmhood/], ['/?pos=74,-60', 200, /text\/html/, /<title>Elmhood/], ['/om', 200, /text\/html/, /<h1>Hela Älmhult som spel<\/h1>/],
+        ['/robots.txt', 200, /text\/plain/, /Sitemap: https:\/\/elmhood\.com\/sitemap\.xml/], ['/sitemap.xml', 200, /xml/, /<loc>https:\/\/elmhood\.com\/om<\/loc>/],
+        ['/manifest.webmanifest', 200, /manifest\+json|json/, /"name": "Elmhood"/], ['/favicon.ico', 200, /icon/],
+        ['/finns-inte', 404, /(?:)/], ['/en/gata/som/inte/finns', 404, /(?:)/], ['/assets/borta-123.js', 404, /(?:)/],   // (vite preview gives a 404 no type)
+    ];
+    const bad: string[] = [];
+    for (const [path, status, type, body] of want) {
+        const r = await fetch(`${CLIENT}${path}`), text = await r.text(), ct = r.headers.get('content-type') ?? '';
+        if (r.status !== status || !type.test(ct) || (body && !body.test(text))) bad.push(`${path}: ${r.status} ${ct}${body && !body.test(text) ? ' (not the page it should be)' : ''}`);
+    }
+    report('pages', !bad.length, bad.length ? bad.join('; ') : `${want.length} addresses as they should be: /, /om, robots.txt, sitemap.xml, the manifest; a made-up address 404`);
+}
+
 /** What one frame costs to draw (ms, the best of `n`): software WebGL draws behind the page's back,
  *  so frame times say nothing; this draws one frame at a time and waits until it is done. */
 const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
@@ -1800,6 +1818,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => finish(1
 try {
     for (const k of ['tree', 'lamp', 'wall'] as const) if (!runs[k]) throw new Error(`browser-targets found no clear run at a ${k} in tile +0_+0`);
     await serve();
+    if (want('pages')) await checkPages();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays
     if (want('load') || want('sky') || want('context') || want('hud') || want('events')) {

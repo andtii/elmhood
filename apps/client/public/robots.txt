@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /foto/
+Disallow: /api/
+Disallow: /card/
+
+Sitemap: https://elmhood.com/sitemap.xml

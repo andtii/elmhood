@@ -1,7 +1,7 @@
 // `pnpm card`: the picture people see when a link to elmhood.com is shared, and the game's icons
 // (AGENTS.md section 55). Needs this checkout's `pnpm dev` running.
 //
-//   pnpm card                  draws the card and the icons anew, and writes the card's address in index.html
+//   pnpm card                  draws the card and the icons anew, and writes the card's address in index.html and om.html
 //   pnpm card --look <folder>  only looks: every design as a PNG, also as small and as square as it gets
 //
 // The card's name says what it holds (elmhood-<hash>.jpg): WhatsApp and Facebook keep a picture for
@@ -14,7 +14,7 @@ import type { Page } from 'playwright-core';
 import { icoOf, iconSvg } from './cardFiles.ts';
 
 const { values: o } = parseArgs({ options: { look: { type: 'string' }, site: { type: 'string' } } });
-const ROOT = resolve(import.meta.dirname, '../..'), PUBLIC = join(ROOT, 'apps/client/public'), PAGE = join(ROOT, 'apps/client/index.html');
+const ROOT = resolve(import.meta.dirname, '../..'), PUBLIC = join(ROOT, 'apps/client/public'), PAGES = ['index.html', 'om.html'].map((f) => join(ROOT, 'apps/client', f));
 const wt = join(ROOT, '.worktree.json');
 const site = o.site ?? `http://localhost:${existsSync(wt) ? (JSON.parse(readFileSync(wt, 'utf8')) as { clientPort: number }).clientPort : 5180}`;
 const GPU: Record<string, string> = { darwin: 'metal', win32: 'd3d11' }, gpu = GPU[process.platform];
@@ -36,7 +36,7 @@ try {
         mkdirSync(dir, { recursive: true });
         for (const f of readdirSync(dir)) if (/^elmhood-\w+\.jpg$/.test(f) && f !== name) unlinkSync(join(dir, f));
         writeFileSync(join(dir, name), jpg);
-        writeFileSync(PAGE, readFileSync(PAGE, 'utf8').replace(/\/share\/elmhood-\w+\.jpg/g, `/share/${name}`));
+        for (const f of PAGES) writeFileSync(f, readFileSync(f, 'utf8').replace(/\/share\/elmhood-\w+\.jpg/g, `/share/${name}`));
         console.log(`share/${name}: ${Math.round(jpg.length / 1000)} kB (quality ${quality})`);
 
         const svg = readFileSync(join(PUBLIC, 'favicon.svg'), 'utf8');

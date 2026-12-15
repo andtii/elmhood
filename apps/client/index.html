@@ -32,9 +32,20 @@
     <meta name="twitter:description" content="Gå, cykla, åk tåg och snacka med andra i ett Älmhult byggt hus för hus. Gratis, direkt i webbläsaren." />
     <meta name="twitter:image" content="https://elmhood.com/share/elmhood-876aa91295.jpg" />
     <meta name="twitter:image:alt" content="Elmhood: sex figurer på gatan i ett målat Älmhult, en av dem på cykel. Bakom dem vattentornet, stationen och ett tåg." />
+    <script type="application/ld+json">
+      {"@context": "https://schema.org", "@graph": [
+        {"@type": "WebSite", "@id": "https://elmhood.com/#site", "name": "Elmhood", "url": "https://elmhood.com/", "inLanguage": "sv"},
+        {"@type": "VideoGame", "name": "Elmhood", "url": "https://elmhood.com/", "description": "Hela Älmhult som spel i webbläsaren: gå, cykla, åk tåg och buss efter riktiga tidtabeller och snacka med andra.", "inLanguage": "sv", "image": "https://elmhood.com/share/elmhood-876aa91295.jpg", "genre": ["Simulering", "Socialt"], "gamePlatform": "Webbläsare", "applicationCategory": "Game", "operatingSystem": "Alla med en modern webbläsare", "playMode": "MultiPlayer", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "SEK"}, "isPartOf": {"@id": "https://elmhood.com/#site"}}
+      ]}
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <noscript>
+      <h1>Elmhood – hela Älmhult som spel</h1>
+      <p>Gå, cykla, åk tåg och snacka med andra i ett Älmhult byggt hus för hus. Spelet körs i webbläsaren och behöver JavaScript: slå på det och ladda om sidan.</p>
+      <p><a href="/om">Läs mer om Elmhood</a></p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
