@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { at, dayOf } from './clock.ts';
-import { prepNet, type Place } from './net.ts';
+import { prepNet, type Place } from '@elmhood/walk';
 import { BENCH_REACH, peopleMaker, seatBenches, walksMaker, type Walk } from './plan.ts';
 import { sitsOut } from './mood.ts';
 import { benchPlace, seated, SIT_MS, toward } from './bench.ts';

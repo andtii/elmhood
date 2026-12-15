@@ -25,7 +25,9 @@
             "@elmhood/protocol": ["../../packages/protocol/src/index.ts"],
             "@elmhood/gamekit": ["../../packages/gamekit/src/index.ts"],
             "@elmhood/sports": ["../../packages/sports/src/index.ts"],
-            "@elmhood/traffic": ["../../packages/traffic/src/index.ts"]
+            "@elmhood/traffic": ["../../packages/traffic/src/index.ts"],
+            "@elmhood/load": ["../../packages/load/src/index.ts"],
+            "@elmhood/walk": ["../../packages/walk/src/index.ts"]
         }
     },
     "include": ["src", "../../town/**/*.tsx", "../../packages/*/src", "vitest.config.ts"]

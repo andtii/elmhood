@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { buildRideNet } from './ridenet.ts';
 import { buildWalkNet, readTown } from './walknet.ts';
-import { prepNet, Router } from '../../apps/client/src/townsfolk/net.ts';
-import { mountAt, ridePath } from '../../apps/client/src/townsfolk/ride.ts';
-import { pathAt } from '../../apps/client/src/townsfolk/walk.ts';
+import { prepNet, Router } from '../../packages/walk/src/net.ts';
+import { mountAt, ridePath } from '../../packages/walk/src/ride.ts';
+import { pathAt } from '../../packages/walk/src/walk.ts';
 
 const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
 const json = buildRideNet(roads, tiles), ride = prepNet(json), walk = prepNet(buildWalkNet(roads, tiles, places));

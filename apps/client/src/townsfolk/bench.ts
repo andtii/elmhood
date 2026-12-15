@@ -1,7 +1,7 @@
 // Somebody on a bench (plan.ts `sit`): where on it, and how far they have sat down. Pure, tested.
 import { BENCH_H, BENCH_PLACES } from '../seats/benches.ts';
 import { SIT_TOP } from '../seats/types.ts';
-import type { Place } from './net.ts';
+import type { Place } from '@elmhood/walk';
 
 /** How long sitting down and getting up take (ms). */
 export const SIT_MS = 900;

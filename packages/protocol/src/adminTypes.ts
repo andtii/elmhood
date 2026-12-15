@@ -27,9 +27,10 @@ export type AdminPlayer = {
     online: boolean;
 };
 
-/** Something a member of staff did. `detail`: the reason, the new name, the note's text. */
+/** Something a member of staff did. `detail`: the reason, the new name, the note's text, a load
+ *  test's setup. */
 export type LogEntry = { at: number; byPid: string; byName: string; act: LogAct; pid: string; name: string; detail: string };
-export type LogAct = 'ban' | 'unban' | 'rename' | 'note' | 'role';
+export type LogAct = 'ban' | 'unban' | 'rename' | 'note' | 'role' | 'load' | 'load-stop';
 
 /** GET /api/admin. `online` null: the game server doesn't answer. */
 export type AdminView = {

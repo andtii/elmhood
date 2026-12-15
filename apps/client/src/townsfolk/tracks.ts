@@ -3,7 +3,7 @@
 // closed follows from the trains (crossings/store.ts), so all clients hold the same people up. Pure, tested.
 import type { Closing, Crossing } from '@elmhood/protocol';
 import { chance } from './mood.ts';
-import { pathAt, type Path, type Spot } from './walk.ts';
+import { pathAt, type Path, type Spot } from '@elmhood/walk';
 
 /** A track on somebody's way: which crossing, where they stop for it (m along), and how far to the right of their way. */
 export type Track = { id: string; from: number; side: number };

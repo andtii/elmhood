@@ -20,6 +20,9 @@ importers:
       '@elmhood/gamekit':
         specifier: workspace:*
         version: link:../../packages/gamekit
+      '@elmhood/load':
+        specifier: workspace:*
+        version: link:../../packages/load
       '@elmhood/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -32,6 +35,9 @@ importers:
       '@elmhood/traffic':
         specifier: workspace:*
         version: link:../../packages/traffic
+      '@elmhood/walk':
+        specifier: workspace:*
+        version: link:../../packages/walk
       '@fontsource/fredoka':
         specifier: ^5.3.1
         version: 5.3.1
@@ -90,6 +96,15 @@ importers:
 
   packages/gamekit: {}
 
+  packages/load:
+    dependencies:
+      '@elmhood/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@elmhood/walk':
+        specifier: workspace:*
+        version: link:../walk
+
   packages/protocol:
     dependencies:
       '@simplewebauthn/server':
@@ -119,6 +134,8 @@ importers:
         version: 0.187.0
 
   packages/traffic: {}
+
+  packages/walk: {}
 
   tools/pipeline:
     dependencies:

@@ -1,42 +1,15 @@
 // The bicycle stands of a tile (mapped ones, and the pipeline's by doors), their places and the
 // bicycles that live there. Pure: heights are found in the tile worker (world/tileWork.ts).
-import { bikeId } from '@elmhood/protocol';
-import { hashString, type GenTile, type XZ } from '@elmhood/town-kit';
+import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../world/terrain.ts';
-import type { StreetData } from '../world/ground/streetPaint.ts';
 import { FRONT, REAR, stance, type Under } from './pose.ts';
 import { surfaceTops, type Surface } from '../world/ground/tops.ts';
 
 export type { Surface };
-import type { Slot } from './store.ts';
+import { slotsIn, standsOf, type Stand } from './slots.ts';
 
-export type Stand = { x: number; y: number; z: number; a: number; slots: Slot[] };
-
-const HOOPS = 5;
-
-/** The places in a stand of five hoops at `p` facing `a`, at height 0. */
-export function slotsIn(p: XZ, a: number): Slot[] {
-    const out: Slot[] = [];
-    for (let i = 0; i < HOOPS; i++) {
-        const h = hashString(`${p[0]},${p[1]}:${i}`);
-        const x = (i - 2) * 0.75 + 0.22, z = 0.12;
-        const px = p[0] + x * Math.cos(a) + z * Math.sin(a), pz = p[1] - x * Math.sin(a) + z * Math.cos(a);
-        out.push({
-            id: bikeId(px, pz), x: px, y: 0, z: pz,
-            a: a + ((h >>> 12) % 2 ? Math.PI : 0) + (((h >>> 16) % 11) - 5) * 0.012, pitch: 0,
-            bike: h % 100 <= 45,
-        });
-    }
-    return out;
-}
-
-/** Every stand of a tile, at height 0. */
-export function standsOf(t: GenTile, streets?: StreetData): Stand[] {
-    const at: [XZ, number][] = [];
-    for (const p of t.props) if (p.kind === 'bicycle_parking') at.push([p.p, p.a ?? 0]);
-    for (const q of streets?.things ?? []) if (q.k === 'rack') at.push([q.p, q.a]);
-    return at.map(([p, a]) => ({ x: p[0], y: 0, z: p[1], a, slots: slotsIn(p, a) }));
-}
+export { slotsIn, standsOf };
+export type { Stand };
 
 /** Puts stands and their bicycles on the ground: the terrain, or the pavement over it. */
 export function groundStands(stands: Stand[], grid: GenTile['terrain'][0], surfaces: (Surface | null)[]) {

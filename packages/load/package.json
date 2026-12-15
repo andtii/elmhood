@@ -1,0 +1,10 @@
+{
+  "name": "@elmhood/load",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@elmhood/protocol": "workspace:*", "@elmhood/walk": "workspace:*" },
+  "scripts": { "test": "node --test src/*.test.ts" }
+}

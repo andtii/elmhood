@@ -1,7 +1,7 @@
 # Load tests from the admin page
 
 An admin sets up a test in /admin/ ("Belastningstest", beside "Servern"), runs it, plays in the same town meanwhile, and
-compares it with another run afterwards. Status: design, nothing built.
+compares it with another run afterwards. Status: built, except two runs side by side; not run on elmhood.com yet.
 
 ## The test players
 
@@ -18,11 +18,11 @@ sockets, the JSON and the sending are measured too. What a real client sends, fr
 | `bodies`, `claim` | 15 a second, only while moving a ball or crate | not sent: the test says nothing of them |
 | `signal`, `chat`, `friends`, `game`, HTTP (`/trains`, `/buses`, …) | now and then | never |
 
-They walk (3 m/s) and run (7 m/s) between doors, shops and benches, stop, wave, jump, turn back, and cross between
-interest areas. One in 20 leaves after a while and comes back as the same player.
+They walk (3 m/s) and run (7 m/s) between places 250 m apart at most, stop, wave, jump, turn back, and cross between
+interest areas. Each has a look of its own, as real players do: what a crowd costs a phone to draw is half the question. One in 20 leaves after a while and comes back as the same player.
 
 - **Where:** spread over Älmhult, or gathered within 40 m of Stortorget, the station, or an online player (where they
-  are at the start, from the map's roster). Only Älmhult: it is the town whose walking network we use first.
+  are at the start, from the map's roster; nobody is followed, and who it was is not kept). Only Älmhult: it is the town whose walking network we use first.
 - **Walls and ground:** they follow the townsfolk's walking and cycling networks, which keep 0.75 m from walls. The build
   writes both, with a height at every point (the tile's ground and the pavement's `lift`, points added where the ground
   bends more than 5 cm between two) and the bicycle stands, to one file of the client build. It is fetched only when a
@@ -34,9 +34,10 @@ interest areas. One in 20 leaves after a while and comes back as the same player
   Others hold 25 players each, so 100 players are 4 objects. Nothing exists, and no alarm is set, while no test runs.
 - Cloudflare holds an object for an open outgoing connection for 15 minutes at most. The leader therefore asks every
   object for its figures every 5 seconds, which also keeps it there. That this is enough for a longer run is seen only live.
+- A question the server doesn't answer is asked once more at once: it closes idle connections, sometimes just as one is used.
 - **Is the test measuring itself?** Each object measures how late its own 15-a-second timer comes. The page shows it beside
   the server's figures, and a run where it passed 20 ms at the 95th percentile is marked "testet hann inte med". Objects of
-  one class may share a thread at Cloudflare, so 25 is a guess until measured: first with 10, 25 and 50 in one object locally.
+  one class may share a thread at Cloudflare. On a Mac 100 in one process came 3 ms late at most, so 25 is careful.
 - **How late snapshots come:** the snapshot's own time `t` against its arrival, less the smallest difference that
   connection has had. It is measured beside the server, so a player's own network isn't in it.
 
@@ -58,7 +59,8 @@ interest areas. One in 20 leaves after a while and comes back as the same player
   server how many test players are left: it must be 0, and the result says so. Tested for each of these ways.
 - **Too strained** (a guess, to be set from real runs), for 15 seconds in a row: every fifth update later than 100 ms, or
   snapshots over 250 ms late at the 95th percentile, or memory over 90 % of the limit; or at once when the server doesn't
-  answer twice. The first limit of "Servern" that was passed is noted with its time and number of players: "först ansträngt".
+  answer twice. The numbers are in one place (`STRAIN` in `packages/load/src/runTypes.ts`), and the page says in plain words
+  which of them stopped the test. The first limit of "Servern" that was passed is noted with its time and number of players: "först ansträngt".
 - The server goes to sleep as usual 10 minutes after the last connection. The test asks for no buses, trains or planes.
 
 ## Caps and cost
@@ -73,16 +75,34 @@ A crowd costs the square of its size: everybody gets everybody (about 110 charac
 | 100 gathered | about 60 GB | $1.50 | $0.14 |
 | 100 spread (some 10 in sight of each) | about 6 GB | $0.15 | $0.14 |
 
-Calculated, not measured, and before what the plan includes each month (1 TB of traffic, 1 million requests, 400,000 GB-s),
+Calculated (100 gathered for 2 minutes: 1.86 GB calculated, 1.82 measured), and before what the plan includes each month (1 TB of traffic, 1 million requests, 400,000 GB-s),
 which the players use too. Prices: $0.025 per GB out of a container in Europe; $0.15 per million requests, 20 incoming
 WebSocket messages being one; $12.50 per million GB-s, 450 GB-s per object and hour. Cloudflare's pages don't say whether
 traffic from a container to an object, or messages the town's object only passes on, are charged: both are counted here.
 
+The page says what a test will send and cost at most before it is started (`estimate` in `setup.ts`). It suggests 15 spread
+players, 10 more a minute: a slow ramp finds where the strain begins in one run.
+
+## Measured locally
+
+15 December 2026, the server built with `--release` on an Apple M4, the test beside it (`pnpm load`), nothing lost and nobody
+left in any run:
+
+| Players | Sent to each | Server, of one core | Snapshots late, 95 % | Work per update, mean / longest |
+|---|---|---|---|---|
+| 25 at Stortorget | 42 kB/s | 2 to 3 % | 2 ms | 0.5 / 1.4 ms |
+| 50 at Stortorget | 83 kB/s | 6.2 % | 3 ms | 1.2 / 2.4 ms |
+| 100 at Stortorget | 165 kB/s | 10.8 % | 5 ms | 2.3 / 4.8 ms |
+| 100 spread | 14 kB/s | 8.3 % | 7 ms | 2.3 / 21 ms |
+
+The container has 1/16 of a core (6.25 %), of a slower kind, so some 50 gathered is likely where it begins to be held back. The
+21 ms with 100 spread is one update; why is not known yet.
+
 ## Results
 
-Each run is a row in the leader's storage (the last 50, and 20 saved setups): the setup, the game's commit, who started it,
-players wanted, connected and lost, bytes a second to and from a player, snapshots' lateness, time between updates and work
-in them, memory and processor, the test's own delay, first strained by what, stopped why. Two can be put side by side.
+Each run is a row in the leader's storage (the last 50, and 20 saved setups): the setup, the game's commit, the real players online
+during the run (how many), players wanted, connected and lost, bytes a second to and from a player, snapshots' lateness, time between updates and work
+in them, memory and processor, the test's own delay, first strained by what, stopped why.
 
 ## Reused / broken out
 
@@ -94,12 +114,9 @@ in them, memory and processor, the test's own delay, first strained by what, sto
 - The curves, the server's minutes and `strains` from "Servern"; bicycle places from `bikes/stands.ts`; the sign-in rule of
   roles. `link-soak.ts` and `traffic-live.ts` step the cars' rules without sockets, or only listen, so nothing is taken from them.
 
-## Order of the work
+## Left to do
 
-1. The mark: token, `Peer`, counts, voice, chat, map. Worth having live before the first test, for clients that stay open.
-2. `packages/walk`, the file with heights, `packages/load`, `pnpm load`. Measure 10, 50 and 100 locally.
-3. The Durable Objects and start, watch and stop on the page. **Pull request 1** (1 to 3; the mark by itself first if it grows).
-4. Saved setups, the kept results and two side by side. **Pull request 2.**
+Two runs side by side, and the list of earlier ones on the page (they are kept from the first run).
 
-Can't be known before the first live run: whether the container's 1/16 of a core carries 50 in a crowd, what an object
-carries at Cloudflare, and whether the 5-second check keeps it past 15 minutes.
+Can't be known before the first live run: whether the container carries 50 in a crowd, what an object carries at Cloudflare,
+and whether the 5-second check keeps it past 15 minutes.

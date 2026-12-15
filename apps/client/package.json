@@ -14,10 +14,12 @@
     "dependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
         "@elmhood/gamekit": "workspace:*",
-        "@elmhood/protocol": "workspace:*",
+        "@elmhood/load": "workspace:*",
+    "@elmhood/protocol": "workspace:*",
         "@elmhood/sports": "workspace:*",
         "@elmhood/town-kit": "workspace:*",
         "@elmhood/traffic": "workspace:*",
+        "@elmhood/walk": "workspace:*",
         "@fontsource/fredoka": "^5.3.1",
         "@fontsource/nunito": "^5.3.1",
         "@sigx/three": "^0.1.0",

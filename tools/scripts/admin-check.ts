@@ -182,6 +182,53 @@ try {
     await picture(page, '8-phone');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a phone shows it without scrolling sideways');
 
+    // a load test round the other player, with the passkey once more; he sees them; stopped, they are gone
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await edit((r) => { for (const x of r.sessions) x.created = (x.created ?? 0) - 20 * 60; });
+    await page.locator('.ad-tabs button', { hasText: 'Belastningstest' }).click();
+    const load = page.locator('.ad-load');
+    await load.locator('input[name=players]').fill('500');
+    check(await load.locator('button[type=submit]').isDisabled() && await load.getByText('Välj mellan 1 och 100 spelare').isVisible(), 'a load test of 500 can not be started');
+    await load.locator('input[name=players]').fill('12');
+    await load.locator('input[name=name]').fill('Tolv hos en spelare');
+    await load.locator('select[name=pace]').selectOption('0');
+    await load.locator('select[name=at]').selectOption('player');
+    await load.locator('select[name=pid]').selectOption({ index: 1 });
+    await picture(page, '8b-load');
+    await load.locator('button', { hasText: 'Spara' }).click();
+    await page.locator('.ad-saved li', { hasText: 'Tolv hos en spelare' }).waitFor();
+    await load.locator('button[type=submit]').click();
+    await page.locator('.ad-again button.yellow').click();
+    await page.getByText('12 av 12 är inne').waitFor({ timeout: 40000 });
+    type Probe = { __elmhood: { who(): { others: { name: string }[] } } };
+    const tests = () => bosse.page.evaluate(() => (window as unknown as Probe).__elmhood.who().others.filter((p) => p.name.startsWith('Test ')).length);
+    const seen = await tests();
+    check(seen === 12, `a load test round a player, who sees ${seen} of 12`);
+    await page.waitForTimeout(12000);
+    await picture(page, '8c-load-on');
+    if (OUT) {
+        await bosse.page.evaluate(() => (window as unknown as { __elmhood: { draw(on: boolean): void } }).__elmhood.draw(true));
+        await bosse.page.getByRole('button', { name: 'Okej' }).click();
+        await bosse.page.waitForTimeout(3000);
+        await picture(bosse.page, '8d-crowd');
+        await bosse.page.evaluate(() => (window as unknown as { __elmhood: { draw(on: boolean): void } }).__elmhood.draw(false));
+    }
+    check(!(await bosse.page.locator('.hud').innerText()).includes('Chatta med Test'), 'and is not offered to chat with them');
+    await page.locator('.ad-state button.red').click();
+    await page.getByText('Stoppat på admin-sidan.').waitFor({ timeout: 40000 });
+    await bosse.page.waitForFunction(() => !(window as unknown as Probe).__elmhood.who().others.some((p) => p.name.startsWith('Test ')), undefined, { timeout: 10000 });
+    check(!(await page.getByText('var kvar på servern').isVisible()), 'stopped from the page: nobody is left');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await picture(page, '8e-load-phone');
+    await page.locator('.ad-curves summary').click();
+    await page.locator('.ad-curves .ad-num').first().waitFor();
+    await page.locator('.ad-curves').scrollIntoViewIfNeeded();
+    await picture(page, '8f-load-curves');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the load test on a phone without scrolling sideways');
+    await page.locator('.ad-tabs button', { hasText: 'Logg' }).click();
+    await page.locator('.ad-item').first().waitFor();
+    check((await page.locator('.ad-item').first().innerText()).includes('stoppade belastningstestet'), 'and the log says who stopped it');
+
     // photo jobs: an admin's way in, from this page and from the game's menu, with no key
     await page.locator('.ad-head a', { hasText: 'Fotojobb' }).click();
     await page.locator('.foto-top').waitFor({ timeout: 30000 });

@@ -1,3 +1,6 @@
+import { loadApi } from '../../packages/load/src/index.ts';
+import { localLeader } from '../../tools/scripts/loadlocal.ts';
+import { buildLoadTown } from '../../tools/scripts/loadtown.ts';
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -71,7 +74,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles(), prefetchGame()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -235,6 +238,7 @@ function devAccounts(): Plugin {
                 const answered = !!await history.hear(Date.now());
                 return serverView(history, { running: answered, starting: false, answered, feeds: [], commit: 'dev', size: 'dev', colo: null }, since);
             },
+            load: loadApi(localLeader({ port: ports.server, key, town: () => buildLoadTown(root) }), 'dev'),
             notes: async () => (await notes.all()).map((x) => x.note),
             removeNote: async (id) => {
                 const n = (await notes.all()).find((x) => x.note.id === id)?.note ?? null;
@@ -375,6 +379,16 @@ function farBlocks(): Plugin {
             for (const f of [...names(), ...roadNames()]) this.emitFile({ type: 'asset', fileName: `far/${f}`, source: readFileSync(`${dir}/${f}`) });
             this.emitFile({ type: 'asset', fileName: 'far/index.json', source: index() });
         },
+    };
+}
+
+/** The town for a load test's players (tools/scripts/loadtown.ts), a file that only a test started from the
+ *  admin page reads (deploy/cloudflare/src/loadTest.ts). Build only: `pnpm dev`'s tests make it themselves. */
+function loadTown(): Plugin {
+    return {
+        name: 'elmhood:load-town',
+        apply: 'build',
+        generateBundle() { this.emitFile({ type: 'asset', fileName: 'load-town.json', source: JSON.stringify(buildLoadTown(root)) }); },
     };
 }
 

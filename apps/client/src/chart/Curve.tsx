@@ -19,6 +19,8 @@ export type CurveProps = {
     limit?: { at: number; label: string };
     /** where the scale ends, when that is known; else a round number of `unit`s */
     top?: number;
+    /** spans of time to shade, such as when something special went on */
+    marks?: readonly (readonly [from: number, to: number])[];
     unit?: number;
 };
 
@@ -49,6 +51,7 @@ export const Curve = component<CurveProps>((ctx) => {
             <div class="curve">
                 <div class="curve-plot" tabIndex={0} role="img" aria-label={p.label} onPointerMove={point} onPointerDown={point} onPointerLeave={() => { ui.at = null; }} onKeyDown={key} onBlur={() => { ui.at = null; }}>
                     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+                        {p.marks?.filter(([a, b]) => b > p.from && a < p.to).map(([a, b]) => { const x = Math.max(0, xOf(a, p.from, p.to)); return <rect class="curve-mark" key={a} x={x} y={0} width={Math.max(2, Math.min(W, xOf(b, p.from, p.to)) - x)} height={H} />; })}
                         <path class="curve-area" d={d.area} />
                         {p.limit && <path class="curve-limit" d={`M0 ${yOf(p.limit.at, top)}H${W}`} />}
                         <path class="curve-line" d={d.line} />

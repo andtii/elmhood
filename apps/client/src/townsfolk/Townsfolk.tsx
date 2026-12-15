@@ -26,12 +26,12 @@ import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './st
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
 import { CATCH_UP, type Walker } from './town.ts';
-import { DOOR, pathAt, roadClear, type Car, type Spot } from './walk.ts';
+import { DOOR, pathAt, roadClear, type Car, type Spot } from '@elmhood/walk';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { otherOn } from '../seats/others.ts';
 import { mySeatKey } from '../seats/sitting.ts';
 import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
-import type { Place } from './net.ts';
+import type { Place } from '@elmhood/walk';
 import { tileData } from '../world/tileIndex.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { folkNear, nearPush } from '../folksound/near.ts';

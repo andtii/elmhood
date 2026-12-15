@@ -833,12 +833,12 @@ Design and stages: `docs/design/townsfolk.md`.
 | What | Where |
 |---|---|
 | The walking network: pavements, footways, corners, crossings, doors, built from `town/` into a lazy chunk (`virtual:walknet`); never committed | `tools/scripts/walknet.ts` (tested; run it to see what it finds), `walkNet()` in `apps/client/vite.config.ts` |
-| The network in the client and the route search (pure, tested) | `apps/client/src/townsfolk/net.ts` |
+| The network in the client and the route search (pure, tested) | `packages/walk/src/net.ts` |
 | Who lives here and which walks they take on a day (pure, tested) | `apps/client/src/townsfolk/plan.ts`, `clock.ts` |
-| The cycling network: the middle of streets and cycle paths and how far to the right one keeps (in the same chunk); the way from door to door on a bicycle (pure, tested) | `tools/scripts/ridenet.ts`; `apps/client/src/townsfolk/ride.ts` |
+| The cycling network: the middle of streets and cycle paths and how far to the right one keeps (in the same chunk); the way from door to door on a bicycle (pure, tested) | `tools/scripts/ridenet.ts`; `packages/walk/src/ride.ts` |
 | What they do and wear in the weather; who stops at the billboard or gathers outside an event (pure, tested); umbrellas | `apps/client/src/townsfolk/mood.ts`, `gather.ts`; `umbrella.ts` |
 | What somebody has along: a dog, a pram, a small child, a bicycle | `apps/client/src/townsfolk/company.ts` |
-| One walk along its route, waiting for cars (pure, tested) | `apps/client/src/townsfolk/walk.ts` |
+| One walk along its route, waiting for cars (pure, tested) | `packages/walk/src/walk.ts` |
 | Who is near the player now; drawing them | `apps/client/src/townsfolk/town.ts`, `Townsfolk.tsx`, `pawns.ts`, `looks.ts` |
 
 - Like the commuters, townsfolk are not network entities: 6 000 residents, their homes, errands and looks come from seeds, and their places from the server clock. Keep it that way: no `Math.random` in anything that decides where somebody is.
@@ -1028,6 +1028,8 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 | Its store: D1, columns added to tables already there (`ADDED`, `makeSchema`); tested on SQLite | `deploy/cloudflare/src/players.ts`, `tools/scripts/players.test.ts` |
 | Orders from the Worker to the game server (who is online, put out, let in), signed with `JOIN_KEY` | `packages/protocol/src/jointoken.ts` (`signOrder`); `server/src/token.velt` (`checkOrder`), `server.velt` (`order`), `world.velt` (`drop`, `free`); `server/tests/orders.test.velt` |
 | How the game server is doing (`/api/admin/server`): its minutes and what it can read of its container; a day of them, its starts, letting an empty server sleep; the rule for good or strained (all tested) | `server/src/stats.velt`, `machine.velt`, `wire.velt`, `feeds.velt`; `packages/protocol/src/serverKeep.ts`, `serverStats.ts` |
+| Load tests ("Belastningstest", admins only): the test players, their groups and the leader, with all I/O passed in (pure, tested); the Durable Objects they run in on elmhood.com; the page | `packages/load/src/`; `deploy/cloudflare/src/loadTest.ts`; `apps/client/src/admin/Load.tsx` |
+| The same against this checkout's server: `JOIN_KEY=dev pnpm run server`, then `JOIN_KEY=dev pnpm load --players 10 --minutes 1 --where torget` | `tools/scripts/load.ts`; the town it walks in: `loadtown.ts` |
 | The page, elmhood.com/admin/ | `apps/client/admin/index.html`, `apps/client/src/admin/` |
 | Its tab "Servern"; a small curve over time with a limit, a readout and gaps, for any page (pure part tested) | `Server.tsx`, `serverText.ts` there; `apps/client/src/chart/` (`Curve.tsx`, `curve.ts`) |
 | The first admin, and the owner | `deploy/cloudflare/set-admin.sh <email> [--owner \| --remove]` |
@@ -1038,6 +1040,7 @@ Design: `docs/design/admin.md`. Built so far: step 1, the admin page with player
 - Putting someone out is a ban of ten minutes: the game server drops them and the Worker gives no token. Moderators ban for at most 7 days. The reason is shown to the player.
 - A new source the server fetches from tells how it went with `feedSaid(name, ok, now)` (never the error's text: it may hold a key). A new number goes last in `rowOf` and `sampleOf`.
 - A join token lives 5 minutes, so the game server itself holds a banned pid out for as long. **Never route `/orders` from outside** (`gamepaths.test.ts`).
+- **A load test never runs against elmhood.com but from the page** (it costs the server what as many players would), and always stops by itself. Its limits and guesses: `docs/design/load-test.md`.
 - Staff never see email addresses or chats. What they do is in `staff_log` for a year.
 - The page is a Vite entry of its own, without the game's modules (as `/foto/`).
 - Dev: with `JOIN_KEY` set, make an account and a passkey in the game, then set your player's `"role": "admin"` in `apps/client/node_modules/.elmhood-players.json`.

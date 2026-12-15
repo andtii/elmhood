@@ -4,7 +4,7 @@
 import { isOpen } from '@elmhood/protocol';
 import { hashStr, rng } from '../world/nature/rand.ts';
 import { at, weekend } from './clock.ts';
-import type { Net, Place } from './net.ts';
+import type { Net, Place } from '@elmhood/walk';
 
 /** How many people live in Älmhult (a town of the region: as many to its homes, vite.config.ts). */
 export const POPULATION = 6000;

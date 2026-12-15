@@ -5,10 +5,10 @@ import { fairWeather, weatherOverride, type Weather } from '../sky/weather.ts';
 import { BEFORE, drawing, gathersAt, look, venueAt } from './gather.ts';
 import { lookOf, LOOKS } from './looks.ts';
 import { chance, dressed, hurry, staysIn, umbrella, wearAt } from './mood.ts';
-import { prepNet, Router } from './net.ts';
+import { prepNet, Router } from '@elmhood/walk';
 import { guests, peopleMaker, walksMaker, type Walk } from './plan.ts';
 import { wayAt } from './town.ts';
-import { layPath, pathAt } from './walk.ts';
+import { layPath, pathAt } from '@elmhood/walk';
 
 const fair = fairWeather(5), rain: Weather = { ...fair, ...weatherOverride('rain') }, snow: Weather = { ...fair, ...weatherOverride('snow') };
 // a street of homes, 40 m apart, with a library at its end

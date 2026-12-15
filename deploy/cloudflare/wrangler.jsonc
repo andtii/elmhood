@@ -24,9 +24,10 @@
     }
   ],
   "durable_objects": {
-    "bindings": [{ "name": "GAME", "class_name": "GameServer" }]
+    // LOAD: load tests from the admin page (src/loadTest.ts), nothing while none runs
+    "bindings": [{ "name": "GAME", "class_name": "GameServer" }, { "name": "LOAD", "class_name": "LoadTest" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServer"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServer"] }, { "tag": "v2", "new_sqlite_classes": ["LoadTest"] }],
 
   // players and sessions (src/players.ts creates the tables). Made once, in the EU, by
   // set-up-accounts.sh; the deploy finds it by name and refuses one outside the EU. (Without the

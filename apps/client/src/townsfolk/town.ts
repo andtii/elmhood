@@ -1,10 +1,10 @@
 // The people out walking near the player right now (docs/design/townsfolk.md, "Which people are drawn"):
 // from the day's plans, with a route looked up for each, a little every frame. No drawing here.
 import { dayOf } from './clock.ts';
-import { Router, type Net } from './net.ts';
+import { Router, type Net } from '@elmhood/walk';
 import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type Person, type Walk } from './plan.ts';
-import { mountAt, ridePath, type Mount } from './ride.ts';
-import { layPath, pathAt, type Path, type Spot } from './walk.ts';
+import { mountAt, ridePath, type Mount } from '@elmhood/walk';
+import { layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
 import { facing, look, type Pause } from './gather.ts';
 import { hurry, sitsOut, staysIn } from './mood.ts';
 import type { Weather } from '../sky/weather.ts';

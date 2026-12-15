@@ -47,6 +47,19 @@ input, select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px soli
 .ad-error { background: #b8432e; color: #fff; }
 .ad-none { padding: 24px 0; color: #596382; }
 
+/* Belastningstest (Load.tsx) */
+.ad-load { border: 0; padding: 14px; }
+.ad-load details { font-size: 14px; color: #596382; }
+.ad-cost { font-weight: 600; }
+.ad-why { color: #b8432e; font-weight: 600; }
+.ad-curves .ad-cards { margin-top: 8px; }
+.ad-curves .ad-card { padding: 14px 0; }
+.ad-h2 { margin: 10px 0 0; font-size: 18px; }
+.ad-state .ad-row { margin-top: 10px; }
+.ad-saved { list-style: none; margin: 6px 0 0; padding: 0; }
+.ad-saved li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 0; border-top: 1px solid #2E3A5C14; }
+.ad-saved li:first-child { border: 0; }
+
 /* Servern (Server.tsx) */
 .ad-server { display: grid; gap: 14px; min-width: 0; }
 .ad-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; }

@@ -5,6 +5,8 @@
 // Velocities are relative to the ground the player stands on (a moving train counts as ground,
 // see carriers.ts): `land` / `leave` convert when the player gets on or off a moving carrier.
 
+import { JUMP_SPEED, PLAYER_GRAVITY } from '@elmhood/protocol';
+
 export type MotorConfig = {
     gravity: number;        // m/s², the player's own (a little more than g: game feel)
     jump: number;           // m/s, take-off speed
@@ -21,8 +23,8 @@ export type MotorConfig = {
 };
 
 export const PLAYER: MotorConfig = {
-    gravity: 9.81 * 1.6,
-    jump: 5.3,
+    gravity: PLAYER_GRAVITY,
+    jump: JUMP_SPEED,
     groundAccel: 30,
     groundBrake: 25,
     airAccel: 4,

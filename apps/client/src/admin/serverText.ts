@@ -18,6 +18,17 @@ export function ago(t: number, bare = false): string {
     return bare ? s : `${s} sedan`;
 }
 
+/** When load tests ran, by the minutes that had test players: spans of time (ms). */
+export function testSpans(rows: readonly Sample[]): [from: number, to: number][] {
+    const out: [number, number][] = [];
+    for (const s of rows) {
+        if (s.tests <= 0) continue;
+        const last = out.at(-1);
+        if (last && s.at - s.span <= last[1] + 1000) last[1] = s.at; else out.push([s.at - s.span, s.at]);
+    }
+    return out;
+}
+
 /** The minutes after `from`, each once, oldest first. */
 export function joinRows(have: Sample[], more: Sample[], from: number): Sample[] {
     const last = have.at(-1)?.at ?? -Infinity;
