@@ -7,7 +7,7 @@ import { heightAt } from '../world/terrain.ts';
 import { chainsAt } from './Baskets.tsx';
 import { launch, release, type Basket, type Disc } from './flight.ts';
 import { golfSounds } from './sounds.ts';
-import { golf, golfWire, holeOf, myCard, OVER_AIM, OVER_TILT, sendGolf, specOf, TILT_MAX } from './store.ts';
+import { golf, golfCards, holeOf, myCard, OVER_AIM, OVER_TILT, sendGolf, specOf, TILT_MAX } from './store.ts';
 import { environment } from '../sky/environment.ts';
 
 /** The camera's pitch is the view; a disc thrown "straight ahead" goes out this much higher (radians). */
@@ -20,7 +20,7 @@ export const local = { disc: null as Disc | null, basket: null as Basket | null,
 
 /** Back on a new connection, and the card has no disc of mine in the air: the server never got it, or
  *  is a new one that gave the throw back. It is thrown again. */
-golfWire.back = (c) => {
+golfCards.back = (c) => {
     if (c.flight?.id === play.myId) return;
     local.disc = null; local.landedV = -1;
     golf.flying = false;

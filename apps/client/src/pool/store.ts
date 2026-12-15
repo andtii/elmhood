@@ -3,14 +3,18 @@
 // and the prompt. The server keeps the table (server/src/pool.velt): a shot goes out, a card comes back.
 import { signal } from 'sigx';
 import { POOL_BOT, type Board, type ClientMessage, type PoolCard, type PoolSeat } from '@elmhood/protocol';
+import { Cards } from '../games/cards.ts';
 import { iPlayIn, play } from '../games/state.ts';
 
 /** The last card the server sent: my table's, or the one I stand by. */
-export const poolCard = signal({ card: null as PoolCard | null, at: 0 });
+export const poolCard = signal({ card: null as PoolCard | null });
 /** Where messages go (net.ts sets `send`), and when the last went: an error just after is ours. */
 export const poolWire = { send: (_m: ClientMessage) => {}, lastSent: 0 };
 export function sendPool(m: ClientMessage) { poolWire.lastSent = performance.now(); poolWire.send(m); }
-export function onPoolCard(c: PoolCard) { poolCard.card = c; poolCard.at = performance.now(); }
+const cards = new Cards<PoolCard>(() => poolCard.card, (c) => { poolCard.card = c; });
+export function onPoolCard(c: PoolCard) { cards.on(c); }
+// a shot the server never got, or gave back: the cue may be taken again at once
+cards.back = () => { pool.sentV = -1; };
 
 /** The card of the table I play at (null: I play at none). */
 export function myPoolCard(): PoolCard | null {

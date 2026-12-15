@@ -22,7 +22,7 @@ import { decorate, lampsView, moverView, TOWER_AT, type MoverView } from './deco
 import { towerCopy } from './tower.ts';
 import { buildEntrance, buildRoom } from './room.ts';
 import { Labels } from './labels.ts';
-import { ballColour, meOnCard, mini, miniCard, miniHold, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
+import { ballColour, meOnCard, mini, miniCard, miniCards, miniHold, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
 import type { MiniCard, MiniPlayer } from '@elmhood/protocol';
 import { myGame, play } from '../games/state.ts';
 import { BOARDS } from '../games/boards.ts';
@@ -140,6 +140,13 @@ export const Minigolf = component((ctx) => {
     /** where the last putt stopped, shown until the card moves on (its `v` then) */
     let rest: { x: number; y: number; v: number } | null = null;
     let inCup = false, meterAt = 0, held = false, shownHole = -1, shownTurn = -1, shownOver = -1, downFor = -1;
+    // back on a new connection, and the card has no putt of mine rolling: it is putted again from where
+    // the card says the ball lies (a new server numbers its games anew, so its results are new too)
+    miniCards.back = (c) => {
+        shownOver = -1;
+        if (c.shot?.id === play.myId) return;
+        shot = null; shotMine = false; rest = null; mini.rolling = false;
+    };
     const note = (text: string, s = 2.2) => { mini.note = text; mini.noteUntil = performance.now() + s * 1000; };
     const nameIn = (c: MiniCard, id: number) => (id === play.myId ? 'Du' : c.players.find((p) => p.id === id)?.name ?? '…');
     /** Where player `p`'s ball lies on hole `k`: the tee before the first putt. */

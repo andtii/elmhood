@@ -4,6 +4,7 @@
 import { signal } from 'sigx';
 import { discSpec, MISSED, type CourseHole, type DiscKind, type DiscSpec, type GolfCard, type GolfMsg, type GolfPlayer, type ThrowStyle } from '@elmhood/protocol';
 import { BOARDS } from '../games/boards.ts';
+import { Cards } from '../games/cards.ts';
 import { myGame, play } from '../games/state.ts';
 import type { HoleRow } from './rules.ts';
 
@@ -72,7 +73,7 @@ export function golfMode(): GolfMode {
 }
 
 /** What net.ts hands in: how to send, and when we last did (for its errors). */
-export const golfWire = { send: (_m: GolfMsg) => {}, lastSent: -1e9, /** a new card after `old` (news.ts) */ news: (_old: GolfCard | null, _now: GolfCard) => {}, /** the first card on a new connection (throw.ts) */ back: (_now: GolfCard) => {} };
+export const golfWire = { send: (_m: GolfMsg) => {}, lastSent: -1e9, /** a new card after `old` (news.ts) */ news: (_old: GolfCard | null, _now: GolfCard) => {} };
 
 export function sendGolf(m: GolfMsg) {
     golfWire.lastSent = performance.now();
@@ -80,19 +81,11 @@ export function sendGolf(m: GolfMsg) {
     golfWire.send(m);
 }
 
-let anew = false;
-/** A new connection (net.ts). The server may be a new one too (a deploy): it counts games and cards
- *  from the start, so the next card is taken whatever its number. */
-export function onGolfWelcome() { anew = true; }
-
-/** A card from the server: kept while it is newer and still my game's. */
+/** Which card is kept (games/cards.ts); throw.ts sets its `back`. */
+export const golfCards = new Cards<GolfCard>(() => golf.card, (c) => { golf.card = c; });
 export function onGolfCard(c: GolfCard) {
     const old = golf.card;
-    if (!anew && old && old.game === c.game && old.v >= c.v) return;
-    golf.card = c;
-    if (anew) golfWire.back(c);
-    anew = false;
-    golfWire.news(old, c);
+    if (golfCards.on(c)) golfWire.news(old, c);
 }
 
 /** The card, while I am still in its game (the server stops sending when I leave). */

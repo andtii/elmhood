@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { GolfCard } from '@elmhood/protocol';
 import { play } from '../games/state.ts';
 import type { Disc } from './flight.ts';
-import { golf, onGolfCard, onGolfWelcome } from './store.ts';
+import { cardsOnWelcome } from '../games/cards.ts';
+import { golf, onGolfCard } from './store.ts';
 import { local } from './throw.ts';
 
 const card = (v: number, id: number, o: Partial<GolfCard> = {}): GolfCard => ({
@@ -19,7 +20,7 @@ describe('the round after the server was replaced', () => {
     it('takes the new server\'s card, though its number is lower', () => {
         onGolfCard(card(40, 7));
         play.myId = 2;
-        onGolfWelcome();
+        cardsOnWelcome();
         onGolfCard(card(4, 2));
         expect(golf.card!.v).toBe(4);
         expect(golf.card!.turn).toBe(play.myId);
@@ -32,7 +33,7 @@ describe('the round after the server was replaced', () => {
         onGolfCard(card(40, 7));
         local.disc = disc; local.landedV = 40; golf.flying = true;
         play.myId = 2;
-        onGolfWelcome();
+        cardsOnWelcome();
         onGolfCard(card(4, 2));
         expect(local.disc).toBe(null);
         expect(golf.flying).toBe(false);
@@ -42,7 +43,7 @@ describe('the round after the server was replaced', () => {
         onGolfCard(card(40, 7));
         local.disc = disc; golf.flying = true;
         play.myId = 2;
-        onGolfWelcome();
+        cardsOnWelcome();
         onGolfCard(card(41, 2, { flight: { id: 2, disc: 'mid', style: 'bh', x: 0, y: 1, z: 0, vx: 9, vy: 2, vz: 0, tilt: 0, at: 1 } }));
         expect(local.disc).toBe(disc);
         expect(golf.flying).toBe(true);

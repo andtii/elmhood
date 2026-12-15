@@ -14,7 +14,8 @@ import { save } from '../storage.ts';
 import { mapState, onRoster, clearRoster } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
-import { golf, golfWire, onGolfCard, onGolfWelcome } from '../discgolf/store.ts';
+import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
+import { cardsOnWelcome } from '../games/cards.ts';
 import { mini, miniWire, onMiniCard } from '../minigolf/store.ts';
 import { onPoolCard, poolNote, poolWire } from '../pool/store.ts';
 import { onShufCard, shufNote, shufWire } from '../shuffle/store.ts';
@@ -229,7 +230,7 @@ function onMessage(m: ServerMessage) {
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             friendsOnWelcome();
-            onGolfWelcome();
+            cardsOnWelcome();
             callReset();
             break;
         case 'bikes': onBikes(m.list); break;
