@@ -676,7 +676,10 @@ async function checkSky(a: P) {
     const dark = night.pic.mean < snow.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
     report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (the same snow at 13:00 ${snow.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
     report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
-    await probe(a, (e, s) => e.sky(s as string), new URLSearchParams(NOON).toString());
+    // back to noon as the other steps expect it, its image-based light baked anew too (with drawing on,
+    // software WebGL draws about a frame a second, and the evening's light would stay for half a minute)
+    const back = await show(new URLSearchParams(NOON).toString(), 13, false);
+    report('sky', Math.abs(back.pic.mean - day.pic.mean) < 8, `back at noon: brightness ${back.pic.mean.toFixed(0)} (noon before ${day.pic.mean.toFixed(0)}; within 8)`);
     await a.page.setViewportSize(size);
 }
 
