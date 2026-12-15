@@ -17,16 +17,16 @@ test('town/links.gen.json is what build-links.ts makes of the committed files', 
   assert.equal(readFileSync(join(root, 'town/links.gen.json'), 'utf8'), buildLinks(root), 'stale: node src/build-links.ts');
 });
 
-test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Delary-Hallaryd, Delary-Göteryd, Diö-Liatorp (two roads) and Älmhult-Delary are linked, every edge at most 200 m', () => {
+test('Älmhult-Diö, Liatorp-Eneryda, Liatorp-Virestad, Häradsbäck-Älmhult, Delary-Hallaryd, Delary-Göteryd, Älmhult-Pjätteryd, Diö-Liatorp (two roads) and Älmhult-Delary are linked, every edge at most 200 m', () => {
   const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as { links: { a: string; b: string; node: string; length: number }[]; graphs: { key: string; edges: { pts: number[][] }[] }[] };
   // Älmhult's graph is '' at either end of a link: its hand-over is named after the town all the same
-  for (const name of ['link:haradsback-almhult', 'link:delary-hallaryd', 'link:delary-goteryd', 'link:almhult-delary']) assert.ok(f.links.some((l) => l.node === name), f.links.map((l) => l.node).join(', '));
-  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'delary-hallaryd', 'delary-goteryd', 'dio-liatorp', 'dio-liatorp', 'almhult-delary']);
+  for (const name of ['link:haradsback-almhult', 'link:delary-hallaryd', 'link:delary-goteryd', 'link:almhult-pjatteryd', 'link:almhult-delary']) assert.ok(f.links.some((l) => l.node === name), f.links.map((l) => l.node).join(', '));
+  assert.deepEqual(f.links.map((l) => `${l.a || 'almhult'}-${l.b || 'almhult'}`), ['almhult-dio', 'liatorp-eneryda', 'liatorp-virestad', 'haradsback-almhult', 'delary-hallaryd', 'delary-goteryd', 'almhult-pjatteryd', 'dio-liatorp', 'dio-liatorp', 'almhult-delary']);
   // the road between the graphs: Delary's holds nearly all of the way to Hallaryd, 251 m are left between them, and
   // Göteryd's nearly all of the way to Delary, 310 m
   for (const l of f.links) assert.ok(l.length > 200 && l.length < 12000, `${l.a}-${l.b}: ${l.length} m`);
   for (const n of ['link:delary-hallaryd', 'link:delary-goteryd']) assert.ok(f.links.find((l) => l.node === n)!.length < 400, n);
-  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'delary', 'dio', 'eneryda', 'goteryd', 'hallaryd', 'haradsback', 'liatorp', 'virestad']);
+  assert.deepEqual(f.graphs.map((g) => g.key), ['', 'delary', 'dio', 'eneryda', 'goteryd', 'hallaryd', 'haradsback', 'liatorp', 'pjatteryd', 'virestad']);
   for (const g of f.graphs) for (const e of g.edges) {
     let l = 0;
     for (let i = 1; i < e.pts.length; i++) l += Math.hypot(e.pts[i]![0]! - e.pts[i - 1]![0]!, e.pts[i]![1]! - e.pts[i - 1]![1]!);
@@ -103,9 +103,9 @@ test('no town drives on past where the far roads end: its own roads out of the k
     const past = g.edges.filter((e) => e.pts.some((p) => outsideBy(k, p[0]!, p[1]!) > BEYOND.roads + 1)).map((e) => e.id);
     assert.deepEqual(past, [], `${key || 'almhult'}: roads past the border`);
   }
-  // the four that went on out (by 1.5 to 3 km) end at the line, each in a dead end there
+  // the six that went on out (by 1.5 to 4.5 km; two of Pjätteryd's) end at the line, each in a dead end there
   const ends = f.graphs.flatMap((g) => g.nodes.filter((n) => /^out:[a-z]+-n\d+$/.test(n.id) && !OUT.some((O) => n.id === `out:${O.key || 'almhult'}-${O.end}`)).map((n) => `${g.key}:${Math.round(outsideBy(k, n.x, n.z))}`));
-  assert.deepEqual(ends.map((e) => e.split(':')[0]).sort(), ['goteryd', 'haradsback', 'liatorp', 'virestad']);
+  assert.deepEqual(ends.map((e) => e.split(':')[0]).sort(), ['goteryd', 'haradsback', 'liatorp', 'pjatteryd', 'pjatteryd', 'virestad']);
   for (const e of ends) assert.ok(Math.abs(Number(e.split(':')[1]) - (BEYOND.roads - 2)) <= 1, e);
 });
 

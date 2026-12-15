@@ -33,7 +33,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 /** Who runs the buses of which towns: each operator's GTFS Regional feed (Trafiklab's name for it,
  *  and the Mobility Database's copy when there is no key) and its towns (Älmhult's is town/buses.json). */
 export const OPERATORS: Record<string, { mirror: string; towns: string[] }> = {
-    krono: { mirror: 'https://files.mobilitydatabase.org/mdb-3242/latest.zip', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda', 'Virestad', 'Häradsbäck', 'Delary', 'Göteryd'] },
+    krono: { mirror: 'https://files.mobilitydatabase.org/mdb-3242/latest.zip', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda', 'Virestad', 'Häradsbäck', 'Delary', 'Göteryd', 'Pjätteryd'] },
 };
 
 function envKey(name: string): string {

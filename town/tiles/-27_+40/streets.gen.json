@@ -1,0 +1,26 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-27_+40",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [
+    {"k":"yield","id":"n3261788966-w319718778:0","p":[-6626.13,-10094.19],"a":1.885,"w":2.75},
+    {"k":"yield","id":"n327596569-w319718780:0","p":[-6597.72,-10024.65],"a":-1.291,"w":2.75}
+  ],
+  "signs": [
+    {"p":[-6626.1,-10091.23],"a":-1.257,"s":["yield"]},
+    {"p":[-6597.66,-10027.61],"a":1.851,"s":["yield"]},
+    {"p":[-6599.23,-10030.04],"a":0.273,"s":["speed40"]},
+    {"p":[-6593.05,-10020.14],"a":-1.291,"s":["speed40"]},
+    {"p":[-6626.52,-10089.83],"names":[{"n":"Bredingevägen","a":-1.268},{"n":"Solvägen","a":-2.828}]},
+    {"p":[-6608.09,-10025.92],"names":[{"n":"Brogårdsvägen","a":-2.873},{"n":"Bredingevägen","a":1.844}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-65158_-100248","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-6509.44,-10026.59,-1.304]]},
+    {"id":"garage:lm-65705_-100078","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-6572.89,-10016.52,0.278]]},
+    {"id":"garage:lm-65755_-100080","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-6577.41,-10015.3,0.256]]},
+    {"id":"garage:lm-65866_-101265","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-6583.79,-10133.11,-0.402]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

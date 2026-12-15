@@ -14,6 +14,10 @@ export const MARGIN = 150;          // m around the tile area: buses appear a li
  *  client's stopPlace test says when a stop between the towns needs it. */
 export const STOP_ALONG: Record<string, number> = {
     '9022007065126002': -8,   // Svanaboda B (line 149, on Hallandsvägen): a road joins from the north right at it
+    '9022007065100001': -8,   // Långaskog A (line 148, on Ljungbyvägen): a road joins right at it
+    '9022007065096001': 6,    // Länshult A (line 148, on Ljungbyvägen): a road joins just behind it
+    '9022007065098001': -8,   // Pjätteryd A (line 148): before the bend into the village
+    '9022007065093002': -8,   // Boastads vägskäl B (line 148, on Ljungbyvägen): at the junction it is named after
 };
 export const SIMPLIFY = 0.4;        // m, Douglas–Peucker tolerance for shapes
 
