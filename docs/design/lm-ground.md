@@ -135,6 +135,8 @@ ground where that can be seen (the ramps' feet, the street at both ends of the t
 
 **Follows**: goes by the ground, nothing to do but look. **Moves with the rail**: see above.
 **Breaks**: is wrong the moment its area is switched, and must be changed in the same pull request.
+`apps/client/src/hall/floors.test.ts` finds most that break: landmarks, halls' floors by their doors, bangolfen's door and
+room, indoor courts and tables outdoors must be within 0.3 m of where the ground has them. Shops' floors it doesn't know.
 
 ### The railway
 
@@ -258,6 +260,8 @@ the ground moved.
    follow the building or the ground (Two Guys, Blackbird, the food stall), right after it where they are numbers (the
    water tower, Handelsplatsen's shops, Two Guys' street floor, the table tennis table, the island platform under the
    footbridge, the school and bangolfen; Diö's ice hall, whose ground by Möckeln came with this). `main` isn't deployed between them.
+6. **Eneryda's and Liatorp's rails** at the line's heights at every point, as Älmhult's and Diö's are: rails up to 0.73 m
+   (Eneryda) and 0.22 m (Liatorp) off the trains' line before, within 0.05 m now. No building moved.
 
 **How an area is checked**: `pnpm build-tile` for its tiles; the difference in ground per tile (mean,
 largest, where); steps between neighbours (`seams.test.ts`); no building with more than 1.5 m of wall
