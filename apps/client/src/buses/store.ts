@@ -7,11 +7,13 @@
 // Dev: ?buses=7.5 pretends it is always 07:30 Swedish time on the next weekday (to watch the
 // morning buses at any hour); ?buses=off hides them.
 import { signal } from 'sigx';
-import { BUSES_PATH, type BusLive } from '@elmhood/protocol';
+import { BUSES_PATH, type BusLive, type Closing } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
 import { timed } from '../meter/timing.ts';
 import { startTimetable } from '../trains/timetable.ts';
+import { CROSSINGS, closings } from '../crossings/store.ts';
+import { BusWaits } from './waits.ts';
 import { liveDelays, prepare, serviceBase, stockholmDate, type Live, type Prepared } from './plan.ts';
 import region from '../../../../town/region.json';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
@@ -30,7 +32,20 @@ export const buses = signal({
 });
 
 let live: BusLive | null = null;
-let delays: Live = { delay: new Map(), canceled: new Set() };
+/** The closings as they are on the buses' clock (?buses=H moves that). */
+let moved: readonly Closing[] = [], movedOf: readonly Closing[] | null = null, movedBy = 0;
+function busClosings(t: number): readonly Closing[] {
+    const by = busOffset(), list = closings(t - by);
+    if (!by) return list;
+    if (list !== movedOf || by !== movedBy) {
+        movedOf = list; movedBy = by;
+        moved = list.map((c) => ({ ...c, warn: c.warn + by, down: c.down + by, from: c.from + by, to: c.to + by, up: c.up + by }));
+    }
+    return moved;
+}
+/** What the buses do at closed level crossings. */
+export const busWaits = new BusWaits(CROSSINGS, busClosings);
+let delays: Live = { delay: new Map(), canceled: new Set(), waits: busWaits };
 
 const towns = region.towns as TownBox[];
 /** the towns' timetables, each its own chunk, fetched only near the town */
@@ -87,8 +102,8 @@ function recompute() {
     if (started && busPlan() && op !== askedOp) { askedOp = op; void askBuses(); return; }
     const p = busPlan(), home = homePlan();
     // each eases from what it showed (plan.ts Live.ease), while it is the same plan
-    if (p) { delays = liveDelays(p, live, delaysOf === p ? delays : null); delaysOf = p; }
-    if (home) { homeDelays = home === p ? delays : liveDelays(home, live, homeOf === home ? homeDelays : null); homeOf = home; }
+    if (p) { delays = { ...liveDelays(p, live, delaysOf === p ? delays : null), waits: busWaits }; delaysOf = p; }
+    if (home) { homeDelays = home === p ? delays : { ...liveDelays(home, live, homeOf === home ? homeDelays : null), waits: busWaits }; homeOf = home; }
     buses.version++;
 }
 /** The name of the town whose buses are shown. */

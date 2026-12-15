@@ -1,6 +1,6 @@
 # Level crossings (core area `crossings`)
 
-Plan, 2026-12-15, measured on main 585bc803. Built so far: the rule, cars, and how it looks and sounds (1 and 3 below).
+Plan, 2026-12-15, measured on main 585bc803. Built so far: the rule, cars, how it looks and sounds (1 and 3 below), and buses of 4.
 
 Until now no train in the game used the Olofström branch, so at Skånevägen and väg 23 barriers would never move: in
 4.5 hours of a sample day 0 trains there, 23 at each place on the main line. In reality it is a freight line with about

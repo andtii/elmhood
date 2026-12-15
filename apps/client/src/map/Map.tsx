@@ -47,7 +47,7 @@ import { PARKS } from '../skateboard/parks.ts';
 import { SLED_HILLS } from '../sledding/sled.ts';
 import { sledding } from '../sledding/state.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
-import { BUSES_OFF, busNow, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
+import { BUSES_OFF, busNow, busWaits, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
 import { prepare as prepareBuses } from '../buses/plan.ts';
 import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
 import { BusGlide, GLIDE_MS, MapBuses } from './buses.ts';
@@ -176,7 +176,7 @@ const townPlacePois = (key: string, ps: Parameters<typeof placePois>[0]) => town
 // The buses (buses.ts): every bus on the road in the towns the map shows, from the world's plan and
 // delays; a town's timetable is fetched the first time the map shows it, Skåne's live feed only while
 // it shows a Skåne town. Nothing while the map is closed.
-const mapBuses = new MapBuses(busSources(), { have: townPlan, prepare: prepareBuses, worldFeed, fetchFeed: fetchBusFeed });
+const mapBuses = new MapBuses(busSources(), { have: townPlan, prepare: prepareBuses, worldFeed, fetchFeed: fetchBusFeed, waits: busWaits });
 const busGlide = new BusGlide();
 /** A bus's mark: its line number on a plate, with a point the way it drives. */
 const BUS_H = 18;
