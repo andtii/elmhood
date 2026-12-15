@@ -11,7 +11,7 @@ import { BRIDGES, bridgeHeight, deckPoint, inTunnel, tileId, parseTileId, tileBo
 import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
-import { withGroundFixes } from './ground-fixes.ts';
+import { GROUND_FIXES, withGroundFixes } from './ground-fixes.ts';
 import { AREA_FIXES, BARRIERS_LEFT_OUT, BARRIER_FIXES, LAMP_FIXES, LAMPS_LEFT_OUT } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
@@ -31,6 +31,7 @@ import { meetLine } from './rail-seam.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
 import { asArea, cutDrives, type House } from './lm-houses.ts';
+import { outside, roadBed } from './road-bed.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 
 const TERRAIN_STEP = 5; // metres between terrain samples
@@ -183,6 +184,17 @@ if (all) {
 }
 
 const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem);
+// the streets lie even on the measured ground (road-bed.ts); Copernicus has nothing so small to even out
+const waters = land.filter((l) => l.kind === 'water').map((l) => l.area.outer).map((ring) => ({ ring,
+  x0: Math.min(...ring.map((p) => p[0])) - 6, x1: Math.max(...ring.map((p) => p[0])) + 6, z0: Math.min(...ring.map((p) => p[1])) - 6, z1: Math.max(...ring.map((p) => p[1])) + 6 }));
+const bed = dem.source === 'lantmateriet' ? roadBed({
+  roads, height: (x, z) => dem.height(x, z), graded: new Set(grades.keys()),
+  houses: [...buildingsByTile].flatMap(([id, l]) => l.map((b) => ({ footprint: b.footprint, base: b.base, hand: existsSync(join(TILES, id, 'buildings', b.id)) }))),
+  fixed: GROUND_FIXES,
+  tight: (x, z) => railNet.distance(x, z) < 12 || waters.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && outside(x, z, w.ring) < 6),
+  bounds: { minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize, minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize },
+}) : (_x: number, _z: number, h: number) => h;
+const groundAt = (x: number, z: number) => railNet.grade(x, z, bed(x, z, dem.height(x, z)));
 const fmt = (m: Moves) => `${m.moved} moved, ${m.dropped} dropped`;
 for (const t of tiles) {
   const id = tileId(t.tx, t.ty);
@@ -203,7 +215,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   const n = Math.round(grid.tileSize / TERRAIN_STEP) + 1;
   const heights: number[] = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++)  // row j runs west->east, rows north->south
-    heights.push(r2(railNet.grade(b.minX + i * TERRAIN_STEP, b.minZ + j * TERRAIN_STEP, dem.height(b.minX + i * TERRAIN_STEP, b.minZ + j * TERRAIN_STEP))));
+    heights.push(r2(groundAt(b.minX + i * TERRAIN_STEP, b.minZ + j * TERRAIN_STEP)));
 
   // Bridges / tunnels and their approaches carry h: absolute road-surface height per point
   // (see grade.ts); a partly graded approach edge is split into graded and plain pieces.
