@@ -6,13 +6,18 @@
 // the junction east of the footbridge), one moves to the kerb of another junction corner every two
 // minutes, and one walks the streets, now and then standing in a lane for a minute and a half.
 //
-//   node tools/scripts/traffic-soak.ts [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
+// The level crossings (town/crossings.json) are closed 70 s of every four minutes, each in its turn, with a
+// player beside each one: far oftener than the trains do it (--trains off: never).
+//
+//   node tools/scripts/traffic-soak.ts [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
 //
 // Prints per seed: cars, how many move, the longest any car has stood still, how many locks the
 // deadlock breaker undid and how many stuck cars left unseen. Exits 1 when a car stood still
-// longer than --bound seconds (default 180: STUCK_GONE and a minute and a half).
+// (not counting the wait for a train) or on a closed crossing's track longer than --bound seconds (default 180: STUCK_GONE and a minute and a half).
 import { readFileSync } from 'node:fs';
 import { buildGraph, len2, type RoadsJson } from '../../packages/traffic/src/graph.ts';
+import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
+import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
 
 const argv = process.argv.slice(2);
@@ -23,10 +28,14 @@ const BUSY = Number(opt('busy', '1'));
 const REPORT = Number(opt('report', '30'));
 const BOUND = Number(opt('bound', '180'));
 const TICK = 1000 / 15;
-const WHY = ['moving', 'behind a car', 'for a junction', 'no room past a junction', 'giving way', 'for a person', 'for a prop'];
+const WHY = ['moving', 'behind a car', 'for a junction', 'no room past a junction', 'giving way', 'for a person', 'for a prop', 'for a train', 'no room past a level crossing'];
 
 const root = new URL('../../', import.meta.url);
-const g = buildGraph(JSON.parse(readFileSync(new URL('town/roads.gen.json', root), 'utf8')) as RoadsJson);
+const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`town/${f}`, root), 'utf8')) as T;
+const AREA = opt('area', '');
+const TRAINS = opt('trains', 'on') !== 'off';
+const g = buildGraph(withLinks(read<RoadsJson>(AREA ? `areas/${AREA}/roads.gen.json` : 'roads.gen.json'), AREA, read<LinkFile>('links.gen.json')));
+const crossings = read<CrossingFile>('crossings.json').crossings.filter((c) => c.area === AREA);
 const P = g.paths;
 
 /** Distance from (x, z) to the nearest car path, and that path's half width. */
@@ -49,7 +58,7 @@ function nearestPath(x: number, z: number): { d: number; half: number; path: num
 const junctions: number[] = [];
 for (let n = 0; n < g.nodeX.length; n++) if (g.nodeDeg[n] >= 3 && Math.abs(g.nodeX[n]) < 500 && Math.abs(g.nodeZ[n]) < 500) junctions.push(n);
 
-let worst = 0;
+let worst = 0, underTrain = false;
 for (const seed of SEEDS) {
   let rng = seed * 7919 + 1;
   const random = () => { rng = (rng * 48271) % 2147483647; return rng / 2147483647; };
@@ -69,7 +78,10 @@ for (const seed of SEEDS) {
   const live2: Spot = { id: 2, x: 73.2, z: -60.1, vx: 0, vz: 0 };
   const kerb: Spot = { id: 3, x: 0, z: 0, vx: 0, vz: 0 };
   const walker: Spot = { id: 4, x: 60, z: -40, vx: 0, vz: 0 };
-  const players = [live1, live2, kerb, walker];
+  tr.setGates(crossings.map((c) => ({ id: c.id, x: c.x, z: c.z, line: c.line, shut: false })));
+  const players = [...(AREA ? [] : [live1, live2, kerb, walker]), ...crossings.map((c, i) => ({ id: 10 + i, x: c.x + 60, z: c.z + 60, vx: 0, vz: 0 }))];
+  const sides = new Map<string, boolean>();
+  let over = 0, onTrack = 0;
   let walkUntil = 0, standUntil = 0;
   const told = new Set<number>();
   let now = 1.8e12;
@@ -106,12 +118,24 @@ for (const seed of SEEDS) {
       // turn back towards the middle at 400 m
       if (len2(walker.x - 60, walker.z + 40) > 400 && (walker.x - 60) * walker.vx + (walker.z + 40) * walker.vz > 0) { walker.vx = -walker.vx; walker.vz = -walker.vz; }
     } else { walker.vx = 0; walker.vz = 0; }
+    const closed = tr.gates.map((c, k) => { const at = ((now - t0) / 1000 + k * 100) % 240; c.shut = TRAINS && at < 70; return TRAINS ? at : -1; });
     tr.step(now, players);
+    tr.gates.forEach((c, k) => {
+      for (const car of tr.cars.values()) {
+        const d = len2(car.x - c.x, car.z - c.z);
+        if (d > 40) continue;
+        // 25 s after the light: no car between the lines (3 m within: a trip may end just past one)
+        if (closed[k] > 25 && closed[k] < 70 && d < c.line + car.len / 2 - 3) onTrack++;
+        const key = `${c.id} ${car.id}`, east = car.x > c.x, was = sides.get(key);
+        if (was !== undefined && was !== east) over++;
+        sides.set(key, east);
+      }
+    });
     let moving = 0;
     for (const c of tr.cars.values()) {
       if (c.stillAt < 0) moving++;
-      else if (now - c.stillAt > maxStill) maxStill = now - c.stillAt;
-      if (c.stillAt >= 0 && now - c.stillAt > BOUND * 1000 && !told.has(c.id)) {
+      else if (now - Math.max(c.stillAt, c.trainAt) > maxStill) maxStill = now - Math.max(c.stillAt, c.trainAt);
+      if (c.stillAt >= 0 && now - Math.max(c.stillAt, c.trainAt) > BOUND * 1000 && !told.has(c.id)) {
         told.add(c.id);
         const chain: string[] = [];
         let k: typeof c | undefined = c;
@@ -134,7 +158,13 @@ for (const seed of SEEDS) {
   }
   const ms = (performance.now() - wall) / steps;
   console.log(`seed ${seed}: ${MINUTES} min, moving on average ${((100 * sumMoving) / Math.max(1, samples)).toFixed(1)}% of cars, longest still ${(maxStill / 1000).toFixed(0)} s, breaker ${tr.broken}, stuck cars taken off ${tr.cleared}, ${ms.toFixed(2)} ms per tick`);
+  console.log(`seed ${seed}: ${over} cars over the level crossings, ${onTrack} ticks with one on a closed one's track`);
+  if (onTrack > 0) underTrain = true;
   worst = Math.max(worst, maxStill);
+}
+if (underTrain) {
+  console.log('FAIL: a car stood on the track of a closed level crossing');
+  process.exit(1);
 }
 if (worst > BOUND * 1000) {
   console.log(`FAIL: a car stood still ${(worst / 1000).toFixed(0)} s (bound ${BOUND} s)`);

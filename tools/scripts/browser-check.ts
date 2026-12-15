@@ -34,6 +34,8 @@
 //                out, the player can't walk while it is open, and it closes
 //      bike      (after players) A takes a bicycle from a stand ("Cykla"), rides 20 m and back and puts
 //                it in the stand ("Ställ cykeln"): B sees it gone, A riding it, and it standing there
+//      crossing  the level crossing on Virdavägen in Liatorp and a test train: the red light, the barriers
+//                down before the train, the player who walks at one stops there, and it opens afterwards
 //  11. radio     (after players) A and B tune in to Möckeln FM: both load the manifest, start the
 //                same file that began at the same server time, the clip is fetched and decoded
 //                (songs are silent stand-ins of their length: ELMHOOD_RADIO_STANDIN);
@@ -65,7 +67,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,folk,match,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,crossing,folk,match,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -81,6 +83,8 @@ import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
+import { closingsOf, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
+import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
 import { inRing } from './walknet.ts';
@@ -273,6 +277,9 @@ type Probe = {
     said(id: number): string;
     bikes(): { mine: number; prompt: string; slots: [number, number, number, number, number][]; away: { id: number; rider: number; slot: number }[] };
     sky(q: string): void;
+    crossings(): { id: string; down: number; red: number; white: boolean; next: number[][] }[];
+    trains(t?: number): [string, string, number, number, number, number][];
+    addTrain(q: string): void;
     games(): { games: { id: number; board: string; phase: string; players: number[]; away: number[]; hole: number }[]; mine: number; back: string };
     play(action: string, board?: string, game?: number): void;
     golf(): { card: { game: number; hole: number; turn: number; players: { id: number; x: number; z: number; strokes: number[] }[] } | null };
@@ -814,6 +821,56 @@ async function checkProps(a: P, b: P) {
         report('props', true, `A picked up ${what} (R), B saw A carry it, A threw it (R): B saw it land ${landed.flew.toFixed(1)} m from where it was held, ${landed.apart.toFixed(2)} m from where A has it`);
     } catch (e) {
         report('props', false, `${what}: ${(e as Error).message}`);
+    }
+}
+
+/** Virdavägen's level crossing in Liatorp with a test train on its way: the barriers go down before it comes, a player
+ *  who walks at one stops there, and they open when it has gone. */
+async function checkCrossing(a: P) {
+    const file = JSON.parse(readFileSync(join(ROOT, 'town/crossings.json'), 'utf8')) as CrossingFile;
+    const c = file.crossings.find((x) => x.id === 'virdavagen')!, [dx, dz] = c.dir as [number, number], keys = a.page.keyboard;
+    try {
+        // 3 m before the barrier, in the lane that leads to it (on the right). Until it is down the player waits beside the
+        // road: a side street comes in here, and a car that turned into it knocked one who stood in the lane on to the verge
+        const spot = (side: number): XZ => [c.x + dx * (c.line + 3) - dz * side, c.z + dz * (c.line + 3) + dx * side], yaw = Math.atan2(dx, dz);
+        await place(a, spot(-c.half - 6), yaw);
+        const state = () => probe(a, (e) => ({ ...e.crossings().find((x) => x.id === 'virdavagen')!, me: e.player()!, trains: e.trains() }));
+        const along = (p: { x: number; z: number }) => (p.x - c.x) * dx + (p.z - c.z) * dz, across = (p: { x: number; z: number }) => (p.z - c.z) * dx - (p.x - c.x) * dz;
+        // a passing train northwards whose light comes on in a moment, at a moment no other train closes it
+        const runs = (wait: number): number => {
+            for (let s = -900; s < 600; s++) {
+                const t = s * 1000, call = { id: 'x', ident: 'T1', kind: 'sj', product: '', operator: '', from: '', to: '', dir: 'N', track: '', arr: 1e12 + t, dep: 1e12 + t, pass: true } as TrainCall;
+                const k = closingsOf(file, [call], [], [], 0).find((o) => o.id === c.id);
+                if (k && k.warn - 1e12 >= wait) return s;
+            }
+            throw new Error('no test train reaches it');
+        };
+        await until('a moment without other trains', 400000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && !s.next.some((n) => n[0]! < 120000); }, 1000);
+        await probe(a, (e, q) => e.addTrain(q as string), `sj,-,N,${runs(15000)}`);
+        const first = await state();
+        if (first.down !== 0 || first.red !== 0) throw new Error('it was closed before the train was near');
+        const lit = await until('the red light', 60000, async () => { const s = await state(); return s.red > 0 && s; });
+        const shut = await until('the barriers to be down', 40000, async () => { const s = await state(); return s.down === 1 && s; });
+        const early = shut.next[0]![2]!;
+        // (the server's cars know nothing of the test train: not in front of one)
+        await until('the lane to be free of cars', 8000, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }; return Math.abs(across(p)) < 4 && Math.abs(along(p) - c.line) < 25; })).catch(() => {});
+        await place(a, spot(-c.half / 2), yaw);
+        // (2.5 s of game time: a slow page runs fewer ticks a second)
+        const ticks = () => probe(a, (e) => e.physics().ticks), t0 = await ticks();
+        await keys.down('KeyW');
+        await until('the player to have walked', 12000, async () => await ticks() > t0 + 150);
+        const me = (await state()).me, at = along(me), off = across(me) + c.half / 2;
+        await keys.up('KeyW');
+        // the train, while it is closed
+        const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
+        const open = await until('the barriers to go up', 90000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
+        await keys.down('KeyW');
+        const over = await until('the player to walk on over it', 30000, async () => { const d = along((await state()).me); return d < c.line - 2 && { d }; }).finally(() => keys.up('KeyW'));
+        const ok = lit.down < 0.1 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open && !!over;
+        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}; they were down ${(early / 1000).toFixed(0)} s before the train (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
+    } catch (e) {
+        await keys.up('KeyW').catch(() => {});
+        report('crossing', false, (e as Error).message);
     }
 }
 
@@ -1946,6 +2003,10 @@ try {
         await checkMic(a);
     }
     if (want('places')) await checkPlaces(a);
+    if (want('crossing')) {
+        if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+        await checkCrossing(a);
+    }
     if (want('events')) await checkEvents(a);
     if (want('history')) await checkHistory(a);
     if (want('lobby')) await checkLobby(a);

@@ -19,6 +19,8 @@ import { tileId, tileOfWorld } from '@elmhood/protocol';
 import type { CarPose } from '@elmhood/traffic';
 import type { Air } from './air.ts';
 import type { AmbienceEngine } from './engine.ts';
+import { closings, crossingNear, CROSSINGS_OFF } from '../crossings/store.ts';
+import { ringsAt } from '../crossings/layout.ts';
 import { carry, panOf } from './mix.ts';
 import type { Place } from './sense.ts';
 import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts';
@@ -27,6 +29,8 @@ import { braking, carSound, churchAt, hum, step, stride, strokes, surfaceAt, tra
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
 const WALK_EAR = 16;      // m
+const CROSSING_EAR = 220; // m a level crossing's bell carries
+const DING = 480;         // ms between its strokes
 const PA_EAR = 150;       // m from a platform the loudspeakers carry
 
 // (the short ones too are fetched when they are said, not carried along in the game's code)
@@ -52,6 +56,7 @@ export class TownSounds {
     private falling = 0;
     private tickNo = 0;
     private struck = -1;
+    private dinged = -1;
     private fx = 0;
     private fz = -1;
 
@@ -71,6 +76,7 @@ export class TownSounds {
         this.myStep(dt);
         this.others(dt);
         this.church(now);
+        this.crossing(t);
         this.engine.sweep();
     }
 
@@ -194,6 +200,15 @@ export class TownSounds {
             if (f) for (let i = 0; i < f.n; i++) { const it = f.items[i]!; if (this.walker(it.key, it.x, it.y, it.z, dt, budget)) budget--; }
         }
         for (const [k, w] of this.walkers) if (w.seen !== this.tickNo) this.walkers.delete(k);
+    }
+
+    /** The bell at a level crossing, from its red light until the barriers are down. */
+    private crossing(t: number) {
+        const near = CROSSINGS_OFF ? null : crossingNear(me.position.x, me.position.z, CROSSING_EAR), n = Math.floor(t / DING);
+        if (n === this.dinged) return;
+        this.dinged = n;
+        if (!near || !ringsAt(closings(t), near.crossing.id, t)) return;
+        this.engine.bell(740, 0.5 * carry(near.d, CROSSING_EAR), this.pan(near.crossing.x, near.crossing.z), near.d, 0.12);
     }
 
     private church(now: number) {

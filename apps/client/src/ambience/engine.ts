@@ -292,8 +292,8 @@ export class AmbienceEngine {
         out.free(last!);
     }
 
-    /** A church bell struck once: `f` its strike note (Hz), `d` metres off (heard that much later). */
-    bell(f: number, gain: number, pan: number, d: number) {
+    /** A bell struck once: `f` its strike note (Hz), `d` metres off (heard that much later); `rings`: how long, of a church bell's. */
+    bell(f: number, gain: number, pan: number, d: number, rings = 1) {
         if (!this.alive || gain < 0.002) return;
         const ac = this.ac, t = ac.currentTime + 0.02 + d / 340;
         const out = this.way(gain, pan), lp = ac.createBiquadFilter();
@@ -301,8 +301,8 @@ export class AmbienceEngine {
         lp.connect(out.gain);
         // hum, prime, the minor third that makes it a bell, fifth, octave, and what rings off first
         let last: OscillatorNode | null = null;
-        for (const [r, g, ring] of [[0.5, 0.35, 9], [1, 0.5, 6], [1.19, 0.4, 5], [1.5, 0.22, 3.5], [2, 0.5, 3], [2.66, 0.18, 1.5], [4.1, 0.12, 0.6]] as const) {
-            const o = ac.createOscillator(), e = ac.createGain();
+        for (const [r, g, long] of [[0.5, 0.35, 9], [1, 0.5, 6], [1.19, 0.4, 5], [1.5, 0.22, 3.5], [2, 0.5, 3], [2.66, 0.18, 1.5], [4.1, 0.12, 0.6]] as const) {
+            const ring = long * rings, o = ac.createOscillator(), e = ac.createGain();
             o.frequency.value = f * r;
             e.gain.setValueAtTime(0, t);
             e.gain.linearRampToValueAtTime(g * 0.3, t + 0.006);

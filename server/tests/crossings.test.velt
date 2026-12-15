@@ -1,0 +1,63 @@
+// Level crossings on the server: the rule and the cars compiled from the TypeScript packages behave
+// as they do in node, and the real trains close the real crossings for the cars.
+import { crossingRun } from "../../packages/traffic/src/testTown";
+import { closingsOf, closedAt, barrierAt } from "../../packages/protocol/src/crossings";
+import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
+import { loadTraffic, loadCrossings, setCrossings, findTown } from "../src/traffic";
+import { World } from "../src/world";
+
+export function test_cars_at_a_crossing_match_typescript() {
+  // the same run as packages/traffic/src/crossings.test.ts
+  const s = crossingRun();
+  assertEq(s[0], 36);
+  assertEq(s[1], 8);
+  assertEq(s[2], 1343);
+  assertEq(s[3], 0);
+  assertEq(s[4], 7);
+  assertEq(s[5], 912988);
+}
+
+export async function test_trains_close_the_crossings() {
+  const file = await loadCrossings(await findTown("auto"));
+  assert(file != null);
+  if (file == null) {
+    return;
+  }
+  assertEq(file.crossings.length, 4);
+  const now: number = 1796727900000; // 2026-12-08 11:05 UTC, as apps/client/src/trains/crossings.test.ts
+  const trains = sampleTrains(now);
+  const all = closingsOf(file, trains, sampleOthers(trains), [], 0);
+  // the same sum there
+  let sum = 0;
+  for (const c of all) {
+    sum += Math.round((c.warn - now) / 100) + Math.round((c.up - now) / 100);
+  }
+  assertEq(all.length, 44);
+  assertEq(sum, 4422980);
+  const first = all[0];
+  assert(closedAt(all, first.id, first.warn + 1));
+  assertEq(barrierAt(all, first.id, first.warn + 1), 0);
+  assertEq(barrierAt(all, first.id, first.from), 1);
+}
+
+export async function test_the_worlds_cars_hear_of_it() {
+  const town = await findTown("auto");
+  const file = await loadCrossings(town);
+  const tr = await loadTraffic(`${town}/areas/liatorp`, "liatorp");
+  assert(file != null && tr != null);
+  if (file == null || tr == null) {
+    return;
+  }
+  setCrossings(tr, file, "liatorp");
+  assertEq(tr.gates.length, 1);
+  assertEq(tr.lanesOver("virdavagen").length, 2);
+  const w = new World();
+  w.traffic = tr;
+  w.closings = [{ id: "virdavagen", warn: 1000, down: 11000, from: 40000, to: 50000, up: 57000 }];
+  w.trafficTick(500);
+  assert(!tr.gates[0].shut);
+  w.trafficTick(2000);
+  assert(tr.gates[0].shut);
+  w.trafficTick(58000);
+  assert(!tr.gates[0].shut);
+}

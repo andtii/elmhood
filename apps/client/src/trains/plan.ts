@@ -16,20 +16,10 @@
 //   originating     appears standing 8 min before departure (unless it came in as above)
 //
 // A train whose GPS the server follows comes when that says (`arrives`).
-import { arrives, changesAt, FREIGHT_SPEED, leaves, runs, STOOD, turnsBack, type FreightRun, type TrainCall } from '@elmhood/protocol';
+import { approachTime, arrives, changesAt, lasting, leaves, leaveTime, profileOf, runs, STOOD, turnsBack, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line } from '../world/rail/railData.ts';
 import { route, stopOn, stationOn } from './route.ts';
 import { consist, turned, type Car } from './consist.ts';
-
-export type Profile = { V: number; acc: number; dec: number; vPass: number };
-export const PROFILE: Record<string, Profile> = {
-    oresund: { V: 44, acc: 0.8, dec: 0.7, vPass: 44 },
-    pagatag: { V: 39, acc: 0.9, dec: 0.7, vPass: 39 },
-    krosatag: { V: 39, acc: 0.9, dec: 0.7, vPass: 39 },
-    regional: { V: 39, acc: 0.8, dec: 0.7, vPass: 39 },
-    sj: { V: 50, acc: 0.45, dec: 0.7, vPass: 55 },
-    freight: { V: FREIGHT_SPEED, acc: 0.15, dec: 0.4, vPass: FREIGHT_SPEED },
-};
 
 /** Distance covered from standstill (or to standstill) in tau seconds. */
 function dist(tau: number, V: number, a: number) {
@@ -66,13 +56,9 @@ export type Plan = {
  *  leaving (doors); `stays`: nothing leaves then, it is another train from that moment (Phase). */
 export type Pose = { line: Line; head: number; v: number; flipped: boolean; stand?: boolean; since?: number; until?: number; stays?: boolean };
 
-const MIN = 60000;
 const pick = (...v: (number | undefined)[]) => v.find((x) => x != null && x > 0);
 
-/** A freight train (made up: packages/protocol/src/freight.ts) as a call that passes: for its plan alone, in no list of trains. */
-export function freightCall(r: FreightRun): TrainCall {
-    return { id: r.id, ident: r.id, kind: 'freight', product: r.load, operator: 'Green Cargo', from: '', to: '', dir: r.dir, track: '', arr: r.at, dep: r.at, pass: true, speed: FREIGHT_SPEED, cars: r.wagons };
-}
+export { freightCall } from '@elmhood/protocol';
 
 /** `p`, nowhere from `off` on (a freight train that gave way). */
 export const goneFrom = (p: Plan, off: number | undefined): Plan => (off == null || off >= p.t1 ? p : { ...p, t1: off });
@@ -94,8 +80,7 @@ const dirOf = (c: TrainCall) => (c.dir === 'N' || c.dir === 'S' ? c.dir : parseI
 /** When a set came in and when it goes back, as `c` and then `back`, and from when it is `back`. */
 function turning(c: TrainCall, back: TrainCall): { came: number; change: number; go: number } {
     // (as for any stop: `go` stands, else it waits for a train that comes late)
-    let came = arrives(c), go = leaves(back);
-    if (go < came + MIN) { if (back.go) came = go - MIN; else go = came + MIN; }
+    const { came, go } = lasting(arrives(c), leaves(back), !!back.go);
     // (settled by the server: an arrival reported past it doesn't take the train back)
     const change = c.turns ?? changesAt(came, go);
     return { came: Math.min(came, change - 30000), change, go };
@@ -103,7 +88,7 @@ function turning(c: TrainCall, back: TrainCall): { came: number; change: number;
 
 /** `from`: the train this one's set came in as; `back`: the one it goes back as (turnsBack). */
 function plan(c: TrainCall, from?: TrainCall, back?: TrainCall): Plan | null {
-    const pr = PROFILE[c.kind] ?? PROFILE.regional;
+    const pr = profileOf(c.kind);
     // (the cars are the departing train's: it is on the board the whole time, the arriving one isn't)
     const cars = back ? turned(consist(back)) : consist(c), set = from?.id ?? c.id;
     const len = cars.length ? cars[cars.length - 1].offset + cars[cars.length - 1].len : 60;
@@ -126,7 +111,7 @@ function plan(c: TrainCall, from?: TrainCall, back?: TrainCall): Plan | null {
     let ta = out?.came ?? (arrives(c) || undefined), td = came?.go ?? (leaves(c) || undefined);
     // a stop lasts about a minute at least: the server has seen to that in `go`, which stands whatever
     // the arrival is reported as afterwards
-    if (ta != null && td != null && td < ta + MIN) { if (c.go) ta = td - MIN; else td = ta + MIN; }
+    if (ta != null && td != null) ({ came: ta, go: td } = lasting(ta, td, !!c.go));
 
     // arriving part (and leaving in the same direction when the route continues)
     const through = ta != null && td != null ? route(dir, track, 'through') : null;
@@ -166,16 +151,6 @@ function plan(c: TrainCall, from?: TrainCall, back?: TrainCall): Plan | null {
     if (!phases.length) return null;
     phases.sort((a, b) => a.from - b.from);
     return { call: c, cars, length: len, phases, set, t0: phases[0].from, t1: phases[phases.length - 1].to };
-}
-
-/** Seconds to cover distance S ending at standstill (or from it). */
-function approachTime(S: number, p: Profile) {
-    const D = (p.V * p.V) / (2 * p.dec);
-    return S <= D ? Math.sqrt((2 * S) / p.dec) : p.V / p.dec + (S - D) / p.V;
-}
-function leaveTime(S: number, p: Profile) {
-    const D = (p.V * p.V) / (2 * p.acc);
-    return S <= D ? Math.sqrt((2 * S) / p.acc) : p.V / p.acc + (S - D) / p.V;
 }
 
 /** Where the train is at t (ms), or null when it is not on the modelled tracks. */

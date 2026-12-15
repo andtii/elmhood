@@ -2,7 +2,7 @@
 // server tests run `gridSummary` and compare it with the same numbers, which shows the server's
 // compiled simulation behaves exactly like the TypeScript one.
 import { buildGraph, type RoadsJson, type RoadsNode, type RoadsEdge } from './graph.ts';
-import { Traffic, type Spot, type Thing } from './sim.ts';
+import { Traffic, type Gate, type Spot, type Thing } from './sim.ts';
 import { withLinks, linkNode, idFirst, idLast, beforeStep, afterStep, type Join, type LinkFile } from './links.ts';
 
 function nid(i: number, j: number): string { return `n${i}_${j}`; }
@@ -97,4 +97,45 @@ export function linkSummary(): number[] {
   for (const c of a.cars.values()) mm += Math.round(c.cur.s * 1000);
   for (const c of b.cars.values()) mm += Math.round(c.cur.s * 1000);
   return [b.adopted, a.adopted, a.refused + b.refused, a.cars.size, b.cars.size, mm];
+}
+
+/** A street 900 m long over a level crossing at x = 0 that closes for 60 s of every 150, rush hour for 8 minutes: [cars
+ *  that went over, cars on the graph, segments issued, ticks a car was on the track from 25 s into a closing, longest
+ *  queue, sum of positions in mm]. The node tests and the Velt server tests compare the same numbers. */
+export function crossingRun(): number[] {
+  const L = 450;
+  const roads: RoadsJson = {
+    nodes: [{ id: "a", x: -L, z: 0 }, { id: "m", x: -150, z: 0 }, { id: "n", x: 150, z: 0 }, { id: "b", x: L, z: 0 }],
+    edges: [
+      { id: "e1", from: "a", to: "m", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 50, width: 6.5, pts: [[-L, 0], [-150, 0]] },
+      { id: "e2", from: "m", to: "n", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 50, width: 6.5, pts: [[-150, 0], [150, 0]] },
+      { id: "e3", from: "n", to: "b", kind: "tertiary", drivable: true, lanes: 2, oneway: false, maxspeed: 50, width: 6.5, pts: [[150, 0], [L, 0]] },
+    ],
+  };
+  const tr = new Traffic(buildGraph(roads), 21);
+  tr.fixedBusy = 1;
+  const gate: Gate = { id: "x", x: 0, z: 0, line: 8, shut: false };
+  tr.setGates([gate]);
+  const players: Spot[] = [{ id: 1, x: 0, z: 60, vx: 0, vz: 0 }];
+  let now = 1800000000000, over = 0, under = 0, longest = 0;
+  const side: Map<number, boolean> = new Map<number, boolean>();
+  for (let i = 0; i < 480 * 15; i++) {
+    now += 1000 / 15;
+    const at = (i / 15) % 150;
+    gate.shut = at >= 90;
+    tr.step(now, players);
+    tr.batches(players);
+    let queue = 0;
+    for (const c of tr.cars.values()) {
+      const east = c.x > 0, was = side.get(c.id);
+      if (was !== undefined && was != east) over++;
+      side.set(c.id, east);
+      if (at >= 115 && Math.abs(c.x) < 6 + c.len / 2) under++;
+      if (c.v < 0.1 && c.trainAt >= now - 1000) queue++;
+    }
+    if (queue > longest) longest = queue;
+  }
+  let mm = 0;
+  for (const c of tr.cars.values()) mm += Math.round(c.cur.s * 1000);
+  return [over, tr.cars.size, tr.issued, under, longest, mm];
 }

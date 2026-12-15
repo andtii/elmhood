@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { sampleTrains, type FreightRun, type TrainCall } from '@elmhood/protocol';
+import { profileOf, sampleTrains, type FreightRun, type TrainCall } from '@elmhood/protocol';
 import { at, type RailData } from '../world/rail/railData.ts';
 import { outside } from '../world/border.ts';
 import { light } from '../world/light/state.ts';
-import { freightCall, makePlans, poseAt, PROFILE, type Plan, type Pose } from './plan.ts';
+import { freightCall, makePlans, poseAt, type Plan, type Pose } from './plan.ts';
 import { FOLLOWED, onLine, type LineStop } from './line.ts';
 import { carShown } from './lineGraph.ts';
 
@@ -22,7 +22,7 @@ const planned = (c: TrainCall): Plan => onLine(makePlans([c])[0]!, lineData, new
 const pose = (): Pose => ({ line: null!, head: 0, v: 0, flipped: false });
 const o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
 /** Its highest speed: its kind's, or the one it passes Älmhult at. */
-const own = (c: TrainCall) => Math.max((PROFILE[c.kind] ?? PROFILE.regional).V, ...makePlans([c])[0]!.phases.map((ph) => ph.v(ph.to)));
+const own = (c: TrainCall) => Math.max(profileOf(c.kind).V, ...makePlans([c])[0]!.phases.map((ph) => ph.v(ph.to)));
 /** Where the middle of the train is, which Trains.tsx goes by. */
 const middle = (p: Plan, t: number) => { const q = poseAt(p, t, pose())!; return { ...at(q.line, Math.max(0, Math.min(q.line.len, q.head - p.length / 2)), o) }; };
 

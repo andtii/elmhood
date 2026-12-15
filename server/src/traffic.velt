@@ -5,7 +5,8 @@
 // town of the region's (town/areas/<key>/roads.gen.json), every one with cars of its own.
 import { readDir, readFile, exists } from "velt/fs";
 import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
-import { Traffic } from "../../packages/traffic/src/sim";
+import { Traffic, Gate } from "../../packages/traffic/src/sim";
+import { CrossingFile } from "../../packages/protocol/src/crossings";
 import { LinkFile, Join, withLinks, linkNode, idFirst, idLast } from "../../packages/traffic/src/links";
 
 /** Where town/roads.gen.json is: `town` as given, or "auto" (the checkout's town/ from server/, or ./town in the deploy). "" when none. */
@@ -35,6 +36,31 @@ export async function loadLinks(dir: string): Promise<LinkFile | null> {
     console.log(`traffic: could not read ${path}: ${e.message}`);
     return null;
   }
+}
+
+/** The level crossings (town/crossings.json), or null when there is no such file. */
+export async function loadCrossings(dir: string): Promise<CrossingFile | null> {
+  const path = `${dir}/crossings.json`;
+  if (dir == "" || !(await exists(path))) {
+    return null;
+  }
+  try {
+    return JSON.parse<CrossingFile>(await readFile(path));
+  } catch (e) {
+    console.log(`traffic: could not read ${path}: ${e.message}`);
+    return null;
+  }
+}
+
+/** Puts the crossings on town `key`'s roads on its graph: its cars stop at those that are shut. */
+export function setCrossings(tr: Traffic, file: CrossingFile, key: string) {
+  const gates: Gate[] = [];
+  for (const c of file.crossings) {
+    if (c.area == key) {
+      gates.push({ id: c.id.clone(), x: c.x, z: c.z, line: c.line, shut: false });
+    }
+  }
+  tr.setGates(gates);
 }
 
 /** The traffic over the road graph in `dir` (town/), or null when there is none ("" = no traffic): the graph `key`

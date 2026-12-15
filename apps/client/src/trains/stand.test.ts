@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Matrix4, Vector3 } from 'three';
-import type { TrainCall } from '@elmhood/protocol';
+import { headAt, type TrainCall } from '@elmhood/protocol';
 import { commuterRoutes } from '../../../../town/tiles/+0_+0/commuters.ts';
 import { at, project, rail, type RailData } from '../world/rail/railData.ts';
 import { carFrame, newAt } from './carPose.ts';
@@ -11,7 +11,6 @@ import { carModel } from './cars/all.ts';
 import { makePlans, type Phase, type Plan } from './plan.ts';
 import { onLine, type LineStop } from './line.ts';
 import { stationOn, WAY_IN } from './route.ts';
-import { headAt } from './stand.ts';
 
 const line = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/line.gen.json'), 'utf8')) as RailData & { stops: LineStop[] };
 const platforms: LineStop[] = [...rail.stops.map((s) => ({ ...s, station: 'Älmhult' }) as LineStop), ...(line.stops as LineStop[]).filter((s) => s.station !== 'Älmhult')];

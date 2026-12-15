@@ -1,0 +1,18 @@
+{
+  "crossings": [
+    {"id":"skanevagen","name":"Skånevägen","x":33,"z":786,"area":"","barriers":"full","reach":8,"line":8,"dir":[0.415,-0.91],"half":3.25,"tracks":1,"path":{"side":5.45,"half":0.75,"at":-4.9,"line":6}},
+    {"id":"vag23","name":"Väg 23","x":509.5,"z":1741.5,"area":"","barriers":"half","reach":10,"line":8,"dir":[0.403,-0.915],"half":3.8,"tracks":1,"gantries":[-1]},
+    {"id":"virdavagen","name":"Virdavägen","x":8575,"z":-12554,"area":"liatorp","barriers":"full","reach":8,"line":8.5,"dir":[0.352,0.936],"half":3.25,"tracks":2,"gantries":[1,-1]},
+    {"id":"virestadsvagen","name":"Virestadsvägen","x":12394,"z":-17037,"area":"eneryda","barriers":"full","reach":8,"line":13,"dir":[0.662,0.75],"half":3.25,"tracks":3}
+  ],
+  "ways": [
+    {"dir":"N","track":"","into":false,"len":7005.2,"ref":2947,"p0":0,"p1":0,"by":0,"line":24224.6,"bare":5991.1,"stops":[{"station":"Diö","p0":6432.1,"p1":6552.1,"by":6492.1}],"crossings":[{"id":"virdavagen","s":11552.1},{"id":"virestadsvagen","s":17444.6}]},
+    {"dir":"N","track":"1","into":false,"len":7005.7,"ref":2946.2,"p0":2772.9,"p1":3024.8,"by":2989,"line":24219.1,"bare":5994.5,"stops":[{"station":"Diö","p0":6397.1,"p1":6517.6,"by":6457.4}],"crossings":[{"id":"virdavagen","s":11547.4},{"id":"virestadsvagen","s":17440.3}]},
+    {"dir":"N","track":"2","into":false,"len":7005.2,"ref":2947,"p0":2764.6,"p1":3002.4,"by":2989.9,"line":24224.6,"bare":5991.1,"stops":[{"station":"Diö","p0":6432.1,"p1":6552.1,"by":6492.1}],"crossings":[{"id":"virdavagen","s":11552.1},{"id":"virestadsvagen","s":17444.6}]},
+    {"dir":"N","track":"3","into":false,"len":7006.1,"ref":2947.6,"p0":2764.7,"p1":3003.1,"by":2990.5,"line":24224.6,"bare":5991.1,"stops":[{"station":"Diö","p0":6432.1,"p1":6552.1,"by":6492.1}],"crossings":[{"id":"virdavagen","s":11552.1},{"id":"virestadsvagen","s":17444.6}]},
+    {"dir":"S","track":"","into":true,"len":7005.7,"ref":4059.6,"p0":0,"p1":0,"by":0,"line":24219.1,"bare":5994.5,"stops":[{"station":"Diö","p0":17701.5,"p1":17822,"by":17761.8}],"crossings":[{"id":"virdavagen","s":12671.7},{"id":"virestadsvagen","s":6778.8}]},
+    {"dir":"S","track":"1","into":true,"len":7005.7,"ref":4059.6,"p0":3981,"p1":4232.8,"by":4016.7,"line":24219.1,"bare":5994.5,"stops":[{"station":"Diö","p0":17701.5,"p1":17822,"by":17761.8}],"crossings":[{"id":"virdavagen","s":12671.7},{"id":"virestadsvagen","s":6778.8}]},
+    {"dir":"S","track":"2","into":true,"len":7006.1,"ref":4059.6,"p0":4004.2,"p1":4242.1,"by":4016.8,"line":24219.1,"bare":5994.5,"stops":[{"station":"Diö","p0":17701.5,"p1":17822,"by":17761.8}],"crossings":[{"id":"virdavagen","s":12671.7},{"id":"virestadsvagen","s":6778.8}]},
+    {"dir":"S","track":"3","into":true,"len":7007,"ref":4059.9,"p0":4004.5,"p1":4242.9,"by":4017.1,"line":24219.1,"bare":5994.5,"stops":[{"station":"Diö","p0":17701.5,"p1":17822,"by":17761.8}],"crossings":[{"id":"virdavagen","s":12671.7},{"id":"virestadsvagen","s":6778.8}]}
+  ]
+}

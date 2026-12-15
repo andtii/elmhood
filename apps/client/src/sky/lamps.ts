@@ -105,7 +105,7 @@ export function updateLamps(x: number, z: number, night: number) {
 /** The colour of a lamp's glowing glass (linear, unlit): pale by day. */
 export const bulb = { value: new Color(1, 1, 1) };
 
-function haloTexture() {
+export function haloTexture() {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
     const g = c.getContext('2d');

@@ -20,6 +20,7 @@ import { feedSaid } from "./feeds";
 import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, CameKept, settleCame, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, Made, Told, putMade, settleMade } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
+import { CrossingFile, Closing, closingsOf } from "../../packages/protocol/src/crossings";
 import { Run, About, Absent, Wait, TvPos, NEAR_N, nothingAbsent, onFix, placeOf, pointOf, nearBoard, reported, unknown, withGps } from "./trainpos";
 
 const API = "https://api.trafikinfo.trafikverket.se/v2/data.json";
@@ -199,6 +200,12 @@ export function currentBoard(): TrainBoard {
   const b = board.clone();
   b.now = now;
   return b;
+}
+
+/** The level crossings' closings for the trains as the clients are told of them (packages/protocol/src/crossings.ts), over
+ *  before `now` left out. Doesn't count as a player asking. */
+export function closingsNow(file: CrossingFile, now: number): Closing[] {
+  return closingsOf(file, board.trains, board.others ?? [], board.freight ?? [], now);
 }
 
 export function sampleBoard(now: number, note: string): TrainBoard {

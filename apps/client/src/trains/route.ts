@@ -2,7 +2,7 @@
 // through the announced station track to a portal on the other side, never turning sharper than
 // a turnout allows. Swedish double track runs on the LEFT, so the left-hand main track is
 // preferred for entering and leaving (penalty for the other one, used only when needed).
-import { headAt } from './stand.ts';
+import { headAt } from '@elmhood/protocol';
 import { rail, nodeById, edgeById, line, project, type RailEdge, type P3, type Line } from '../world/rail/railData.ts';
 
 type State = { e: RailEdge; fwd: boolean };
