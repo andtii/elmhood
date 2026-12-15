@@ -20,6 +20,7 @@ import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { meetLine } from './rail-seam.ts';
 import { cutRail, loadBorder } from './border.ts';
 import { reaches } from './ease.ts';
+import { checkRailBridges } from './rail-bridges.ts';
 
 const grid = loadGrid(), f = frame(grid), r = lineRect(loadRegion()), s = grid.tileSize;
 // the terrain over the whole line
@@ -58,7 +59,9 @@ if (process.argv.includes('--ground')) {
 const file = join(RAW, 'line', 'osm.json');
 const osm = loadOsm(f.lonLatToWorld, file);
 const stamp = (JSON.parse(readFileSync(file, 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
-const first = buildRailNet(osm, dem.eased?.from ?? dem, r, 0, true, built), whole = dem.eased ? regroundLine(first, dem, built) : first, border = loadBorder();
+const border = loadBorder();
+checkRailBridges(osm.ways, (x, z) => inKommun(border, x, z));
+const first = buildRailNet(osm, dem.eased?.from ?? dem, r, 0, true, built), whole = dem.eased ? regroundLine(first, dem, built) : first;
 const net = { ...cutRail(whole.nodes, whole.edges, whole.portals, border), stops: whole.stops.filter((s) => inKommun(border, ...s.a)) };
 writeFileSync(out, writeLines({
   generated: 'tools/pipeline - do not edit', osm: stamp,

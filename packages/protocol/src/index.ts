@@ -45,6 +45,7 @@ export * from './wordfilter.ts';
 export * from './bikes.ts';
 export * from './bridge.ts';
 export * from './tunnel.ts';
+export * from './railBridges.ts';
 export * from './railTop.ts';
 export * from './landforms.ts';
 export * from './photoview.ts';

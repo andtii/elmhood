@@ -18,6 +18,7 @@ import type { OsmData, XZ } from './osm.ts';
 import { pointInRing } from './osm.ts';
 import type { Dem } from './dem.ts';
 import type { Rect } from './clip.ts';
+import { bedGround, underBridges } from '@elmhood/protocol';
 
 export type RailNode = { id: string; x: number; y: number; z: number; kind?: string; ref?: string };
 export type RailEdge = {
@@ -200,7 +201,9 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
   const crossings = osm.points.filter((p) => p.tags.railway === 'level_crossing' || p.tags.railway === 'crossing').map((p) => p.p);
   // every platform, numbered or not (`platforms` holds stops since #362, not areas)
   const platRings = osm.areas.filter((a) => a.tags.railway === 'platform').map((a) => a.outer);
-  const grade = (x: number, z: number, h: number) => {
+  // what passes under the railway's bridges stays open (protocol railBridges.ts)
+  const grade = (x: number, z: number, h: number) => underBridges(x, z, levelled(x, z, h));
+  const levelled = (x: number, z: number, h: number) => {
     const n = all.nearest(x, z, 70);
     if (!n) return h;
     const g = bed(n, x, z, h);
@@ -229,14 +232,7 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
       if (dr < 4 + L) { const u = smoothstep((dr - 4) / L); return top * (1 - u) + h * u; }
       return h;
     }
-    if (n.d > 40) return h;
-    if (n.d <= 2.2) return R - 0.25;
-    if (n.d <= 3.2) return R - 0.25 - 0.55 * ((n.d - 2.2) / 1.0);
-    const foot = R - 0.8;
-    const L = Math.min(25, Math.max(4, Math.abs(h - foot) * 2));
-    if (n.d >= 3.2 + L) return h;
-    const u = smoothstep((n.d - 3.2) / L);
-    return foot * (1 - u) + h * u;
+    return bedGround(n.d, R, h);
   };
   const distance = (x: number, z: number) => all.nearest(x, z, 40)?.d ?? Infinity;
   const top = (x: number, z: number) => all.nearest(x, z, 40)?.y ?? NaN;
