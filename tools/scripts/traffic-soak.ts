@@ -7,9 +7,9 @@
 // minutes, and one walks the streets, now and then standing in a lane for a minute and a half.
 //
 // The level crossings (town/crossings.json) are closed 70 s of every four minutes, each in its turn, with a
-// player beside each one: far oftener than the trains do it.
+// player beside each one: far oftener than the trains do it (--trains off: never).
 //
-//   node tools/scripts/traffic-soak.ts [--area liatorp] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
+//   node tools/scripts/traffic-soak.ts [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
 //
 // Prints per seed: cars, how many move, the longest any car has stood still, how many locks the
 // deadlock breaker undid and how many stuck cars left unseen. Exits 1 when a car stood still
@@ -33,6 +33,7 @@ const WHY = ['moving', 'behind a car', 'for a junction', 'no room past a junctio
 const root = new URL('../../', import.meta.url);
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`town/${f}`, root), 'utf8')) as T;
 const AREA = opt('area', '');
+const TRAINS = opt('trains', 'on') !== 'off';
 const g = buildGraph(withLinks(read<RoadsJson>(AREA ? `areas/${AREA}/roads.gen.json` : 'roads.gen.json'), AREA, read<LinkFile>('links.gen.json')));
 const crossings = read<CrossingFile>('crossings.json').crossings.filter((c) => c.area === AREA);
 const P = g.paths;
@@ -117,7 +118,7 @@ for (const seed of SEEDS) {
       // turn back towards the middle at 400 m
       if (len2(walker.x - 60, walker.z + 40) > 400 && (walker.x - 60) * walker.vx + (walker.z + 40) * walker.vz > 0) { walker.vx = -walker.vx; walker.vz = -walker.vz; }
     } else { walker.vx = 0; walker.vz = 0; }
-    const closed = tr.gates.map((c, k) => { const at = ((now - t0) / 1000 + k * 100) % 240; c.shut = at < 70; return at; });
+    const closed = tr.gates.map((c, k) => { const at = ((now - t0) / 1000 + k * 100) % 240; c.shut = TRAINS && at < 70; return TRAINS ? at : -1; });
     tr.step(now, players);
     tr.gates.forEach((c, k) => {
       for (const car of tr.cars.values()) {
