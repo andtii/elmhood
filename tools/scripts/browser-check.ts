@@ -830,11 +830,12 @@ async function checkCrossing(a: P) {
     const file = JSON.parse(readFileSync(join(ROOT, 'town/crossings.json'), 'utf8')) as CrossingFile;
     const c = file.crossings.find((x) => x.id === 'virdavagen')!, [dx, dz] = c.dir as [number, number], keys = a.page.keyboard;
     try {
-        // 14 m before the middle, in the lane that leads to it (on the right)
-        const side = -c.half / 2, from: XZ = [c.x + dx * (c.line + 5) - dz * side, c.z + dz * (c.line + 5) + dx * side], yaw = Math.atan2(dx, dz);
-        await place(a, from, yaw);
+        // 3 m before the barrier, in the lane that leads to it (on the right). Until it is down the player waits beside the
+        // road: a side street comes in here, and a car that turned into it knocked one who stood in the lane on to the verge
+        const spot = (side: number): XZ => [c.x + dx * (c.line + 3) - dz * side, c.z + dz * (c.line + 3) + dx * side], yaw = Math.atan2(dx, dz);
+        await place(a, spot(-c.half - 6), yaw);
         const state = () => probe(a, (e) => ({ ...e.crossings().find((x) => x.id === 'virdavagen')!, me: e.player()!, trains: e.trains() }));
-        const along = (p: { x: number; z: number }) => (p.x - c.x) * dx + (p.z - c.z) * dz;
+        const along = (p: { x: number; z: number }) => (p.x - c.x) * dx + (p.z - c.z) * dz, across = (p: { x: number; z: number }) => (p.z - c.z) * dx - (p.x - c.x) * dz;
         // a passing train northwards whose light comes on in a moment, at a moment no other train closes it
         const runs = (wait: number): number => {
             for (let s = -900; s < 600; s++) {
@@ -851,17 +852,22 @@ async function checkCrossing(a: P) {
         const lit = await until('the red light', 60000, async () => { const s = await state(); return s.red > 0 && s; });
         const shut = await until('the barriers to be down', 40000, async () => { const s = await state(); return s.down === 1 && s; });
         const early = shut.next[0]![2]!;
+        // (the server's cars know nothing of the test train: not in front of one)
+        await until('the lane to be free of cars', 8000, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }; return Math.abs(across(p)) < 4 && Math.abs(along(p) - c.line) < 25; })).catch(() => {});
+        await place(a, spot(-c.half / 2), yaw);
+        // (2.5 s of game time: a slow page runs fewer ticks a second)
+        const ticks = () => probe(a, (e) => e.physics().ticks), t0 = await ticks();
         await keys.down('KeyW');
-        await sleep(4000);
-        const at = along((await state()).me);
+        await until('the player to have walked', 12000, async () => await ticks() > t0 + 150);
+        const me = (await state()).me, at = along(me), off = across(me) + c.half / 2;
         await keys.up('KeyW');
         // the train, while it is closed
         const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
         const open = await until('the barriers to go up', 90000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
         await keys.down('KeyW');
         const over = await until('the player to walk on over it', 30000, async () => { const d = along((await state()).me); return d < c.line - 2 && { d }; }).finally(() => keys.up('KeyW'));
-        const ok = lit.down < 0.1 && early > 5000 && at > c.line && at < c.line + 1.5 && near.down === 1 && !!open && !!over;
-        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}; they were down ${(early / 1000).toFixed(0)} s before the train (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5); it opened after the train and the player walked over`);
+        const ok = lit.down < 0.1 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open && !!over;
+        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}; they were down ${(early / 1000).toFixed(0)} s before the train (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
     } catch (e) {
         await keys.up('KeyW').catch(() => {});
         report('crossing', false, (e as Error).message);
