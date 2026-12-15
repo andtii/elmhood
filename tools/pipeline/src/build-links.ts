@@ -16,6 +16,8 @@ export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: 
     // Liatorp - Eneryda, line 123's way: the road north out of Liatorp, then riksväg 23 to where it splits in two
     // carriageways south-west of Eneryda (the southbound one's end, then the northbound one's)
     { a: 'liatorp', aEnd: 'n42407471', b: 'eneryda', bEnd: 'n4278584540', bTwin: 'n4278584537', kind: 'primary' },
+    // Liatorp - Virestad, line 129's way: riksväg 124 (Virdavägen) east out of Liatorp, then G 657 past Arnanäs
+    { a: 'liatorp', aEnd: 'n10289592747', b: 'virestad', bEnd: 'n4247048374', kind: 'tertiary' },
 ];
 
 /** The roads out of the kommun: from a graph's dead end over the far blocks' roads to where they end past the border

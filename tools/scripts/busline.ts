@@ -22,6 +22,9 @@ export type BusLine = { name: string; op: string; towns: string[]; routes: strin
 export const LINES: BusLine[] = [
     // 123, Växjö - Eneryda - Liatorp - Diö - Älmhult, and 157, Ljungby - Liatorp - Diö - Älmhult
     { name: '123-157', op: 'krono', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda'], routes: ['123', '157'] },
+    // 129, Virestad - Liatorp: a school bus, one trip each way on school days; the afternoon one goes on from Virestad
+    // back past Liatorp and north on riksväg 23 through Eneryda (no stop there) out of the kommun
+    { name: '129', op: 'krono', towns: ['Liatorp', 'Virestad', 'Eneryda'], routes: ['129'] },
     // 562, Älmhult - Loshult - Hökön - Lönsboda: of it only Älmhult is in the kommun, so it drives out past the border
     { name: '562', op: 'krono', towns: ['Älmhult'], routes: ['562'], out: true },
 ];
@@ -104,14 +107,39 @@ export function lineArea(boxes: Box[]) {
 
 /** What of lineArea a line keeps: the box round each two of its towns that a road joins (town/links.gen.json's
  *  `links`; keys as lineTowns'), with MARGIN, and each town's own. Not one box round them all: Liatorp and Eneryda's
- *  would hold half the way to Ljungby, where line 157 goes on. */
-export function lineKeep(towns: (Box & { key: string })[], links: { a: string; b: string }[]): (x: number, z: number) => boolean {
-    const boxes: Box[] = [...towns];
+ *  would hold half the way to Ljungby, where line 157 goes on. `roads` (the line's roads, lineRoads' edges' points):
+ *  between the towns only where a trip is within ON_ROAD m of one of them, so a trip that turns off onto a road no
+ *  graph holds ends where it turns (line 129's afternoon trip, back past Liatorp onto riksväg 23), never on no road. */
+export function lineKeep(towns: (Box & { key: string })[], links: { a: string; b: string }[], roads?: number[][][]): (x: number, z: number) => boolean {
+    const between: Box[] = [];
     for (const l of links) {
         const a = towns.find((t) => t.key === l.a), b = towns.find((t) => t.key === l.b);
-        if (a && b) boxes.push(lineArea([a, b]));
+        if (a && b) between.push(lineArea([a, b]));
     }
-    return (x, z) => boxes.some((b) => x >= b.minX - MARGIN && x <= b.maxX + MARGIN && z >= b.minZ - MARGIN && z <= b.maxZ + MARGIN);
+    const inBox = (b: Box, x: number, z: number) => x >= b.minX - MARGIN && x <= b.maxX + MARGIN && z >= b.minZ - MARGIN && z <= b.maxZ + MARGIN;
+    const onRoad = roads ? nearRoads(roads, ON_ROAD) : () => true;
+    return (x, z) => towns.some((b) => inBox(b, x, z)) || (between.some((b) => inBox(b, x, z)) && onRoad(x, z));
+}
+
+/** m: how far from one of the line's roads a trip's shape may lie between the towns (the feed's shapes are rough). */
+export const ON_ROAD = 40;
+
+/** Whether a point lies within `r` m of one of `roads` (polylines of [x, z]): a grid of their segments. */
+export function nearRoads(roads: number[][][], r: number): (x: number, z: number) => boolean {
+    const cell = 100, grid = new Map<string, number[][]>();
+    for (const pts of roads) for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1]!, [bx, bz] = pts[i]!;
+        for (let cx = Math.floor((Math.min(ax!, bx!) - r) / cell); cx <= Math.floor((Math.max(ax!, bx!) + r) / cell); cx++)
+            for (let cz = Math.floor((Math.min(az!, bz!) - r) / cell); cz <= Math.floor((Math.max(az!, bz!) + r) / cell); cz++) {
+                const k = `${cx},${cz}`;
+                (grid.get(k) ?? grid.set(k, []).get(k)!).push([ax!, az!, bx!, bz!]);
+            }
+    }
+    return (x, z) => (grid.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`) ?? []).some(([ax, az, bx, bz]) => {
+        const dx = bx! - ax!, dz = bz! - az!, L = dx * dx + dz * dz;
+        const t = L ? Math.max(0, Math.min(1, ((x - ax!) * dx + (z - az!) * dz) / L)) : 0;
+        return Math.hypot(ax! + t * dx - x, az! + t * dz - z) <= r;
+    });
 }
 
 /** A stop out there has no sign on the map: its own pole (the client's, BusStops.tsx) goes where the bus stands at it,

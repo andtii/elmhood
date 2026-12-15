@@ -25,7 +25,7 @@ const cellOf = (c: Cell, res: Res, h = truth) => {
 };
 
 test('the areas that have it are ones there are, and Älmhult is the last of the towns', () => {
-  const keys = ['far', 'line', 'almhult', 'dio', 'liatorp', 'eneryda'];
+  const keys = ['far', 'line', 'almhult', 'dio', 'liatorp', 'eneryda', 'virestad'];
   for (const a of LM_AREAS) assert.ok(keys.includes(a), a);
   if (LM_AREAS.includes('almhult')) assert.equal(LM_AREAS.length, keys.length);
 });

@@ -11,7 +11,9 @@ export const INNER = 1.6, OUTER = 4.1;
 export const BEHIND = 9, AHEAD = 2.5, RAMP = 1.5;
 /** Stops (GTFS ids) with a side road's mouth right behind the pole: how far back the level part goes there (m). The
  *  test says when a line's stop needs one. */
-const SHORT: Record<string, number> = {};
+const SHORT: Record<string, number> = {
+    '9022007065076001': 3.5,   // Baggåsvägen (line 129, on G 657): the road it is named after joins right behind the pole
+};
 const STEP = 2;
 /** Over the road (m): the top, and the least it is over the ground beside it. The ramps' feet lie LOW over the ground. */
 const TOP = 0.13, OVER = 0.04, LOW = 0.02;

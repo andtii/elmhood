@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTimetable } from './busgtfs.ts';
-import { LINE_OUT, lineKeep, outArea, sharedTrips } from './busline.ts';
+import { LINE_OUT, lineKeep, ON_ROAD, outArea, sharedTrips } from './busline.ts';
 import { MARGIN } from './busgtfs.ts';
 import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
 import { lonLatToWorld } from '../../packages/protocol/src/sweref.ts';
@@ -64,4 +64,19 @@ test('a line keeps its towns and the box round each two a road joins, not the co
     assert.ok(!keep(4000, -1000), 'not the corner south of b-c and east of a-b');
     // no road: no box between
     assert.ok(!lineKeep(towns, [])(500, -2500));
+});
+
+test('between the towns a line keeps only what lies on its roads: a trip that turns off onto a road no graph holds ends there', () => {
+    const towns = [
+        { key: 'a', minX: 0, maxX: 1000, minZ: 0, maxZ: 1000 },
+        { key: 'b', minX: 0, maxX: 1000, minZ: -5000, maxZ: -4000 },
+    ];
+    // the line's road from a to b, straight north at x = 500
+    const keep = lineKeep(towns, [{ a: 'a', b: 'b' }], [[[500, 0], [500, -2500], [500, -4000]]]);
+    assert.ok(keep(500, -2500) && keep(500 + ON_ROAD - 1, -2000), 'on the road, within ON_ROAD');
+    assert.ok(!keep(500 + ON_ROAD + 1, -2000) && !keep(900, -2500), 'beside it, on a road the line has not');
+    assert.ok(keep(900, 500) && keep(-MARGIN + 1, -4500), 'anywhere in a town, with its margin');
+    assert.ok(!keep(-3000, -2500), 'outside the box between them, road or not');
+    // the shape's points, every few m along the road, and then off it
+    for (let z = 0; z >= -4000; z -= 7) assert.ok(keep(500, z), `on the road at ${z}`);
 });

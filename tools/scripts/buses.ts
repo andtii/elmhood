@@ -33,7 +33,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 /** Who runs the buses of which towns: each operator's GTFS Regional feed (Trafiklab's name for it,
  *  and the Mobility Database's copy when there is no key) and its towns (Älmhult's is town/buses.json). */
 export const OPERATORS: Record<string, { mirror: string; towns: string[] }> = {
-    krono: { mirror: 'https://files.mobilitydatabase.org/mdb-3242/latest.zip', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda'] },
+    krono: { mirror: 'https://files.mobilitydatabase.org/mdb-3242/latest.zip', towns: ['Älmhult', 'Diö', 'Liatorp', 'Eneryda', 'Virestad'] },
 };
 
 function envKey(name: string): string {
@@ -94,7 +94,8 @@ function polesOf(key: string) {
 async function buildLine(line: BusLine, { text, need }: Files) {
     const towns = lineTowns(ROOT, line), keys = towns.map((t) => t.key);
     const tts = keys.map((k) => JSON.parse(readFileSync(join(ROOT, 'town', ...(k ? ['areas', k] : []), 'buses.json'), 'utf8')) as BusTimetable);
-    const ids = sharedTrips(line, tts), area = line.out ? outArea(loadBorder(ROOT)) : { area: lineArea(towns), keep: lineKeep(towns, JSON.parse(readFileSync(join(ROOT, 'town', 'links.gen.json'), 'utf8')).links) };
+    const roads = lineRoads(ROOT, keys, towns), ids = sharedTrips(line, tts);
+    const area = line.out ? outArea(loadBorder(ROOT)) : { area: lineArea(towns), keep: lineKeep(towns, JSON.parse(readFileSync(join(ROOT, 'town', 'links.gen.json'), 'utf8')).links, roads.edges.map((e) => e.pts)) };
     const built = buildTimetable({
         feedInfo: text('feed_info.txt'), stops: need('stops.txt'), routes: need('routes.txt'), trips: need('trips.txt'),
         stopTimes: need('stop_times.txt'), shapes: need('shapes.txt'), calendar: text('calendar.txt'), calendarDates: text('calendar_dates.txt'),
@@ -102,7 +103,7 @@ async function buildLine(line: BusLine, { text, need }: Files) {
     const feed = onlyTrips(built, ids);
     if (feed.trips.length !== ids.size) throw new Error(`buses: line ${line.name}: ${ids.size} trips in its towns, ${feed.trips.length} in the feed`);
     console.log(`buses: line ${line.name}: laying ${feed.shapes.length} shapes of ${feed.trips.length} trips on ${line.towns.join(', ')} and the roads ${line.out ? 'out' : 'between'}`);
-    const tt = betweenTowns(withTimepoints(polesOutThere(onlyTrips(onRoads(feed, lineRoads(ROOT, keys, towns), asphalt(join(ROOT, 'town')), true, await lineTownRoads(keys), regionIn(towns)), ids)), need('stop_times.txt')), tts);
+    const tt = betweenTowns(withTimepoints(polesOutThere(onlyTrips(onRoads(feed, roads, asphalt(join(ROOT, 'town')), true, await lineTownRoads(keys), regionIn(towns)), ids)), need('stop_times.txt')), tts);
     const out = join(ROOT, 'town', 'bus-lines', `${line.name}.json`);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, JSON.stringify(line.op === 'krono' ? tt : { ...tt, op: line.op }) + '\n');

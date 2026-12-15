@@ -97,7 +97,8 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
         return n.y * (1 - w) + own[k][i] * w;
       });
     });
-  } else {
+  } else if (pieces.length) {
+    // a town off the line (Virestad) has no track at all: nothing to pull to
     const refIdx = pieces.reduce((best, pc, i) => (mainLen(pc) > mainLen(pieces[best]) ? i : best), 0);
     const ref = pieces[refIdx], refY = own[refIdx];
     const refIndex = new SegIndex(ref.pos.map((p, i) => [p[0], refY[i], p[1]] as [number, number, number]));
