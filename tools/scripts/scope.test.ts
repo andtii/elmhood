@@ -61,6 +61,14 @@ test('core lane: gen files only together with a pipeline change', () => {
   assert.deepEqual(checkScope('core/pipeline', [...gen, 'tools/pipeline/src/build-tile.ts']).violations, []);
 });
 
+test("a core lane with a new timetable or places brings the streets' data made from them, nothing else generated", () => {
+  const streets = ['town/streets.gen.json', 'town/tiles/+0_+0/streets.gen.json'];
+  assert.deepEqual(checkScope('core/buses', ['town/buses.json', ...streets]).violations, []);
+  assert.deepEqual(checkScope('core/places-refresh', ['town/places.gen.json', ...streets]).violations, []);
+  assert.deepEqual(checkScope('core/client', streets).violations, streets);
+  assert.deepEqual(checkScope('core/buses', ['town/buses.json', 'town/tiles/+0_+0/tile.gen.json']).violations, ['town/tiles/+0_+0/tile.gen.json']);
+});
+
 test('core places lane: refreshes town/places.gen.json on its own, no other gen file', () => {
   assert.deepEqual(checkScope('core/places-refresh', ['town/places.gen.json']).violations, []);
   assert.deepEqual(checkScope('core/places', ['town/places.gen.json']).violations, []);
