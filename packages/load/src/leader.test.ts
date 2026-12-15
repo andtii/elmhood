@@ -46,18 +46,18 @@ function town() {
 
 test('a test runs its time, and nobody is left', async () => {
     const { t, leader, beats, tests } = town();
-    assert.equal(await leader.start(SETUP, 'Eva', 'abc1234'), '');
+    assert.equal(await leader.start(SETUP, 'abc1234'), '');
     assert.equal(t.woken, 1);
     assert.equal(t.groups.size, Math.ceil(60 / PER_OBJECT));
     assert.equal(tests(), 60);
-    assert.match(await leader.start(SETUP, 'Eva', 'abc1234'), /redan i gång/);
+    assert.match(await leader.start(SETUP, 'abc1234'), /redan i gång/);
     await beats(10);
     assert.equal((await leader.view()).going, true);
     await beats(30);
     const v = await leader.view();
     assert.ok(!v.going && !t.on && tests() === 0);
     const r = v.run!;
-    assert.deepEqual([r.why, r.left, r.rows.length, r.by, r.commit, r.first, r.slow], ['time', 0, 24, 'Eva', 'abc1234', null, false]);
+    assert.deepEqual([r.why, r.left, r.rows.length, r.commit, r.first, r.slow], ['time', 0, 24, 'abc1234', null, false]);
     assert.equal(r.rows[3]!.real, 1);
     assert.equal(r.rows[3]!.down, 200);
     assert.equal(v.runs.length, 1);
@@ -70,7 +70,7 @@ test('a test runs its time, and nobody is left', async () => {
 test('stopped by hand, or before a deploy: everybody out at once', async () => {
     for (const why of ['asked', 'deploy'] as const) {
         const { t, leader, beats, tests } = town();
-        await leader.start(SETUP, 'Eva', 'c');
+        await leader.start(SETUP, 'c');
         await beats(3);
         await Promise.all([leader.end(why, 'Eva stoppade det.'), leader.end(why, 'två gånger'), leader.beat()]);
         assert.ok(tests() === 0 && !t.on);
@@ -88,7 +88,7 @@ test('too strained for fifteen seconds: it stops and says which limit; without t
     ];
     for (const [make, says] of strain) {
         const { t, leader, beats } = town();
-        await leader.start(SETUP, 'Eva', 'c');
+        await leader.start(SETUP, 'c');
         await beats(2);
         make(t);
         await beats(3);
@@ -99,13 +99,13 @@ test('too strained for fifteen seconds: it stops and says which limit; without t
         assert.match(r.text, says);
     }
     const { t, leader, beats } = town();
-    await leader.start({ ...SETUP, guard: false }, 'Eva', 'c');
+    await leader.start({ ...SETUP, guard: false }, 'c');
     t.sample.late = 300;
     await beats(10);
     assert.ok((await leader.view()).going);
     // a moment's strain is none
     const b = town();
-    await b.leader.start(SETUP, 'Eva', 'c');
+    await b.leader.start(SETUP, 'c');
     for (let i = 0; i < 5; i++) { b.t.sample.late = i % 2 ? 0 : 300; await b.beats(2); }
     assert.ok((await b.leader.view()).going);
 });
@@ -113,7 +113,7 @@ test('too strained for fifteen seconds: it stops and says which limit; without t
 test('the first limit of "Servern" that is passed is noted, not what was so before', async () => {
     const { t, leader, beats } = town();
     t.sample.gap = 180;
-    await leader.start(SETUP, 'Eva', 'c');
+    await leader.start(SETUP, 'c');
     await beats(2);
     assert.equal((await leader.view()).run!.first, null);
     t.sample.gap = 70;
@@ -126,20 +126,31 @@ test('the first limit of "Servern" that is passed is noted, not what was so befo
 
 test('a server that doesn\'t answer twice ends it, and is not started again', async () => {
     const { t, leader, beats } = town();
-    await leader.start(SETUP, 'Eva', 'c');
+    await leader.start(SETUP, 'c');
     await beats(2);
     t.answers = false;
     await beats(2);
     const r = (await leader.view()).run!;
     assert.deepEqual([r.why, r.left, t.woken], ['gone', -1, 1]);
     assert.equal(t.groups.size, 0);
-    assert.notEqual(await leader.start(SETUP, 'Eva', 'c'), '');
+    assert.notEqual(await leader.start(SETUP, 'c'), '');
     assert.ok(!t.on);
+});
+
+test('an answer lost on the way is asked for again, and is no strain', async () => {
+    const { t, io, beats } = town();
+    let n = 0;
+    const leader = new Leader({ ...io, stats: async () => { if (n++ % 2 === 0) throw new Error('connection lost'); return io.stats(); } });
+    await leader.start(SETUP, 'c');
+    await beats(6, leader);
+    const v = await leader.view();
+    assert.ok(v.going && v.run!.rows.every((r) => r.gap === 70));
+    assert.ok(t.on);
 });
 
 test('a group whose object was made anew ends it', async () => {
     const { t, leader, beats, tests } = town();
-    await leader.start(SETUP, 'Eva', 'c');
+    await leader.start(SETUP, 'c');
     await beats(1);
     t.gone.add(1);
     await beats(1);
@@ -149,7 +160,7 @@ test('a group whose object was made anew ends it', async () => {
 
 test('a leader made anew goes on where the old one was, and finishes what it had begun to end', async () => {
     const { t, io, leader, beats, tests } = town();
-    await leader.start(SETUP, 'Eva', 'c');
+    await leader.start(SETUP, 'c');
     await beats(2);
     const second = new Leader({ ...io, sleep: () => new Promise(() => { /* its object dies here */ }) });
     await beats(2, second);
@@ -166,7 +177,7 @@ test('a leader made anew goes on where the old one was, and finishes what it had
 
 test('an object that doesn\'t hear the stop: the leader waits for its players to go, and tells if they don\'t', async () => {
     const { t, leader } = town();
-    await leader.start(SETUP, 'Eva', 'c');
+    await leader.start(SETUP, 'c');
     t.deaf.add(2);
     const from = t.now;
     await leader.end('asked', 'Stopp');
@@ -176,7 +187,7 @@ test('an object that doesn\'t hear the stop: the leader waits for its players to
 
 test('it never sends more than the most', async () => {
     const { t, leader, beats } = town();
-    await leader.start(SETUP, 'Eva', 'c');
+    await leader.start(SETUP, 'c');
     t.size = MOST.gigabytes * 1e9 / 60 / 3;
     await beats(3);
     assert.equal((await leader.view()).run!.why, 'traffic');
@@ -185,11 +196,12 @@ test('it never sends more than the most', async () => {
 test('near a player: where they are at the start; not when they are not on the map', async () => {
     const { t, leader } = town(), s = { ...SETUP, at: 'player', pid: 'p_abcdefghij' } as Setup;
     t.place = null;
-    assert.match(await leader.start(s, 'Eva', 'c'), /kartan/);
+    assert.match(await leader.start(s, 'c'), /kartan/);
     assert.ok(!t.on && t.groups.size === 0);
     t.place = { x: 5, z: 6 };
-    assert.equal(await leader.start(s, 'Eva', 'c'), '');
+    assert.equal(await leader.start(s, 'c'), '');
     assert.equal(t.groups.get(0)!.around!.x, 5);
+    assert.ok(![...t.kept.values()].some((v) => v.includes('p_abcdefghij')), 'who it was is not kept');
 });
 
 test('setups are kept by name, and only the last runs', async () => {
@@ -200,7 +212,7 @@ test('setups are kept by name, and only the last runs', async () => {
     assert.deepEqual((await leader.view()).setups.map((s) => [s.name, s.players]), [['Annan', 60], ['Femtio', 10]]);
     await leader.forget('Annan');
     assert.equal((await leader.view()).setups.length, 1);
-    for (let i = 0; i < KEPT.runs + 3; i++) { await leader.start(SETUP, 'Eva', 'c'); await beats(1); await leader.end('asked', ''); t.now += 1000; }
+    for (let i = 0; i < KEPT.runs + 3; i++) { await leader.start(SETUP, 'c'); await beats(1); await leader.end('asked', ''); t.now += 1000; }
     const { runs } = await leader.view();
     assert.equal(runs.length, KEPT.runs);
     assert.equal([...t.kept.keys()].filter((k) => k.startsWith('run:')).length, KEPT.runs);

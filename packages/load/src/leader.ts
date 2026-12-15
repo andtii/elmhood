@@ -57,25 +57,29 @@ export class Leader {
         return this.g;
     }
 
+    /** Whether a test is under way. */
+    async active(): Promise<boolean> { return !!await this.going(); }
+
     /** Starts a test, or says in Swedish why not. */
-    async start(setup: Setup, by: string, commit: string): Promise<string> {
+    async start(asked: Setup, commit: string): Promise<string> {
         const { io } = this;
         if (this.starting || this.ending || await this.going()) return 'Ett test är redan i gång.';
         this.starting = true;
+        const { pid: _, ...setup } = asked;
         try {
             await io.wake();
-            const before = await io.stats();
+            const before = await this.stats();
             if (!before) return 'Servern svarar inte, så testet kan inte starta.';
             const id = io.now().toString(36);
             let around: Around = null;
-            if (setup.at === 'player') {
-                const p = await io.place(id, setup.pid!);
+            if (asked.at === 'player') {
+                const p = await io.place(id, asked.pid!);
                 if (!p) return 'Spelaren syns inte på kartan just nu.';
                 around = { ...p, r: GATHERED };
-            } else if (setup.at !== 'spread') around = { x: PLACES[setup.at].x, z: PLACES[setup.at].z, r: GATHERED };
+            } else if (asked.at !== 'spread') around = { x: PLACES[asked.at].x, z: PLACES[asked.at].z, r: GATHERED };
             const groups = Math.ceil(setup.players / PER_OBJECT);
             const run: Run = {
-                id, setup, commit, by, started: io.now(), ended: null, why: null, text: '', rows: [], first: null, sent: 0, errors: 0, error: '', half: -1, late: -1, latest: -1, slow: false, left: -1,
+                id, setup, commit, started: io.now(), ended: null, why: null, text: '', rows: [], first: null, sent: 0, errors: 0, error: '', half: -1, late: -1, latest: -1, slow: false, left: -1,
                 memLimit: before.memLimit, cpuLimit: before.cpuLimit,
             };
             this.g = { run, groups, strained: 0, silent: 0, clean: strains(sampleOf(before.now), before.memLimit, []).length === 0, late: [], own: [] };
@@ -110,7 +114,7 @@ export class Leader {
         try {
             const [parts, stats] = await Promise.all([
                 Promise.all(Array.from({ length: g.groups }, (_, i) => io.beat(i, g.run.id).catch(() => null))),
-                io.stats().catch(() => null),
+                this.stats(),
             ]);
             if (this.ending || this.g !== g) return;
             const said = this.judge(g, parts, stats);
@@ -121,9 +125,17 @@ export class Leader {
         }
     }
 
+    /** Asked again at once when there is no answer: the server may have closed the idle connection the
+     *  question went out on. */
+    private async stats(): Promise<ServerStats | null> {
+        const ask = () => this.io.stats().catch(() => null);
+        return await ask() ?? await ask();
+    }
+
     /** Takes in a beat's figures; why to stop, if it should. */
     private judge(g: Going, parts: (Part | null)[], stats: ServerStats | null): [Why, string] | null {
         const { run } = g, { guard, minutes } = run.setup, now = this.io.now(), at = (now - run.started) / 1000;
+        if (parts.some((x) => x === null)) return ['failed', 'En del av testet startade om, oftast för att en ny version av spelet lades ut.'];
         const p = joinParts(parts.filter((x) => x !== null)), was = run.rows.at(-1)?.at ?? 0, span = Math.max(1, at - was);
         const s: Sample | null = stats && sampleOf(stats.now), late = new Spread(p.late), own = new Spread(p.own);
         const per = (n: number) => Math.round(n / span / Math.max(1, p.here));
@@ -146,7 +158,6 @@ export class Leader {
             if (!found.length) g.clean = true;
             else if (g.clean || at > WARM) run.first = { at: row.at, here: row.here, text: found[0]! };
         }
-        if (parts.some((x) => x === null)) return ['failed', 'En del av testet startade om, oftast för att en ny version av spelet lades ut.'];
         g.silent = stats ? 0 : g.silent + 1;
         if (g.silent >= STRAIN.silent) return ['gone', 'Servern svarade inte på två frågor i rad.'];
         if (p.error && !run.rows.some((r) => r.here > 0) && p.errors >= p.wanted) return ['failed', `Servern släppte inte in testspelarna (${p.error.slice(0, 80)}).`];
@@ -173,7 +184,7 @@ export class Leader {
         await Promise.all(Array.from({ length: g.groups }, (_, i) => io.stop(i).catch(() => undefined)));
         const until = io.now() + PATIENCE;
         for (;;) {
-            const s = await io.stats().catch(() => null);
+            const s = await this.stats();
             run.left = s ? sampleOf(s.now).tests : -1;
             if (run.left === 0 || io.now() >= until || (!s && why !== 'asked' && why !== 'time')) break;
             await io.sleep(1000);

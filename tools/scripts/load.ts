@@ -22,7 +22,7 @@ const setup = readSetup({ name: 'pnpm load', players, minutes, arrive: Number(ar
 if (typeof setup === 'string') { console.error(setup); process.exit(2); }
 
 const town = buildLoadTown(ROOT), leader = localLeader({ port: Number(process.env.ELMHOOD_SERVER_PORT ?? ports.serverPort), key, town: () => town });
-const no = await leader.start(setup, 'pnpm load', '');
+const no = await leader.start(setup, '');
 if (no) { console.error(no); process.exit(1); }
 process.on('SIGINT', () => void leader.end('asked', 'Avbrutet.'));
 console.log(`${players} players, ${minutes} min, ${setup.at}; at most ${estimate(setup).gigabytes.toFixed(2)} GB`);

@@ -14,14 +14,18 @@ export const PLACES: Record<Exclude<Place, 'spread' | 'player'>, { x: number; z:
     station: { x: 20, z: -75, name: 'stationen' },
 };
 
+/** "spridda i Älmhult", "vid Stortorget", ... */
+export const whereText = (at: Place) => (at === 'spread' ? 'spridda i Älmhult' : `vid ${at === 'player' ? 'en spelare' : PLACES[at].name}`);
+
 /** `arrive`: seconds from the first player's coming to the last's; `pid`: the player to gather round
- *  (`at` 'player'); `guard`: stop when the server is too strained. */
+ *  (`at` 'player'), for the start only: it is never kept; `guard`: stop when the server is too strained. */
 export type Setup = { name: string; players: number; minutes: number; arrive: number; at: Place; pid?: string; guard: boolean };
 
 const whole = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 
-/** The setup in `v`, or what is wrong with it, in Swedish. */
-export function readSetup(v: unknown): Setup | string {
+/** The setup in `v`, or what is wrong with it, in Swedish. `keeping`: to be saved, so without whom to
+ *  gather round. */
+export function readSetup(v: unknown, keeping = false): Setup | string {
     const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
     const name = typeof o.name === 'string' ? o.name.replace(/\s+/g, ' ').trim() : '';
     if (!name || [...name].length > 40) return 'Ge testet ett namn på högst 40 tecken.';
@@ -29,13 +33,13 @@ export function readSetup(v: unknown): Setup | string {
     if (!whole(o.minutes, 1, MOST.minutes)) return `Välj mellan 1 och ${MOST.minutes} minuter.`;
     if (!whole(o.arrive, 0, o.minutes * 60)) return 'Spelarna måste hinna komma innan testet är slut.';
     if (o.at !== 'spread' && o.at !== 'torget' && o.at !== 'station' && o.at !== 'player') return 'Välj var spelarna ska vara.';
-    if (o.at === 'player' && (typeof o.pid !== 'string' || !/^p_[A-Za-z0-9]{10}$/.test(o.pid))) return 'Välj en spelare som är inne.';
-    return { name, players: o.players, minutes: o.minutes, arrive: o.arrive, at: o.at, ...(o.at === 'player' ? { pid: o.pid as string } : {}), guard: o.guard !== false };
+    if (o.at === 'player' && !keeping && (typeof o.pid !== 'string' || !/^p_[A-Za-z0-9]{10}$/.test(o.pid))) return 'Välj en spelare som är inne.';
+    return { name, players: o.players, minutes: o.minutes, arrive: o.arrive, at: o.at, ...(o.at === 'player' && !keeping ? { pid: o.pid as string } : {}), guard: o.guard !== false };
 }
 
 /** A player in somebody's snapshot is about so many characters; the rest of a snapshot, and the cars,
  *  a second. */
-const ENTITY = 112, REST = 1500;
+const ENTITY = 118, REST = 1500;
 /** How many of a spread test's players one of them sees, of a hundred. */
 const IN_SIGHT = 0.1;
 /** Dollars (Cloudflare, December 2026): a GB out of a container in Europe, a million requests (20

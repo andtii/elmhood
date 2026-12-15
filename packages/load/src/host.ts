@@ -73,7 +73,7 @@ export async function placeOf(io: HostIo, run: string, pid: string, patience = 1
             }).then((l) => { link = l; l.send(JSON.stringify({ type: 'hello', version: PROTOCOL_VERSION, token })); }, fail);
         });
     } finally {
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         (link as Link | null)?.close();
     }
 }

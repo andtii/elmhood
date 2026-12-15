@@ -39,9 +39,11 @@ export type Row = {
 export type Why = 'time' | 'asked' | 'strained' | 'deploy' | 'gone' | 'traffic' | 'failed';
 
 export type Run = {
-    id: string; setup: Setup;
-    /** the game's version, and who started it */
-    commit: string; by: string;
+    id: string;
+    /** without whom they gathered round */
+    setup: Setup;
+    /** the game's version */
+    commit: string;
     started: number; ended: number | null;
     why: Why | null;
     /** why it stopped, in plain words */

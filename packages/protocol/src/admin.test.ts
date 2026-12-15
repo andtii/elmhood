@@ -18,7 +18,7 @@ const DAY = 24 * 60;
 async function town() {
     const store = memoryAdminStore();
     const t = {
-        store, now: NOW, orders: [] as Order[], asked: [] as number[], online: [] as string[], answers: true,
+        store, now: NOW, orders: [] as Order[], loads: [] as unknown[], asked: [] as number[], online: [] as string[], answers: true,
         notes: [{ id: 'n1', board: 'b', text: 'Dum lapp', author: 'Bo', at: NOW * 1000 }] as unknown as Note[],
         log: () => store.rows.log ?? [],
         row: (name: string) => store.rows.players.find((p) => p.name === name)!,
@@ -54,6 +54,10 @@ async function town() {
         order: async (o) => { t.orders.push(o); return t.answers ? { online: t.online } : null; },
         server: async (since) => { t.asked.push(since); return { state: 'good' } as ServerView; },
         notes: async () => t.notes,
+        load: {
+            view: async (run) => (run === 'x' ? null : { run: run ?? null }),
+            act: async (what, body) => { t.loads.push([what, body]); return body.bad ? { error: 'Nej.' } : what === 'keep' ? {} : { log: { name: 'Femtio', detail: '50 spelare' } }; },
+        },
         removeNote: async (id) => {
             const n = t.notes.find((x) => x.id === id) ?? null;
             t.notes = t.notes.filter((x) => x !== n);
@@ -310,4 +314,28 @@ test('how the server is doing: for staff with their passkey, nobody else', async
     assert.deepEqual(t.asked, [0, 0, 1_800_000_000_000, 0, 0]);
     t.now += STAFF_SECONDS;
     assert.equal((await boss.get('/server')).status, 401);
+});
+
+test('load tests: admins alone, started only with the passkey just shown, and in the log', async () => {
+    const t = await town(), mod = await t.player('Mo', 'account', 'moderator'), boss = await t.player('Boss', 'account', 'admin');
+    const bo = await t.player('Bo', 'account'), mail = await t.player('Mia', 'account', 'admin', 'email');
+    for (const [who, status] of [[mod, 403], [bo, 403], [mail, 401], [t.as('Nobody'), 401]] as const) {
+        assert.equal((await who.get('/load')).status, status);
+        for (const what of ['start', 'stop', 'keep', 'forget']) assert.equal((await who.post(`/load/${what}`, {})).status, status);
+    }
+    assert.deepEqual([t.loads, t.log()], [[], []]);
+    assert.equal((await boss.get('/load')).status, 200);
+    assert.equal((await boss.get('/load?run=x')).status, 404);
+    // from another site, or as a link
+    assert.equal((await boss.raw('/load/start', { method: 'POST', headers: { cookie: `${SESSION_COOKIE}=secret-Boss`, 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}' })).status, 403);
+    assert.equal((await boss.get('/load/start')).status, 404);
+    assert.equal((await boss.post('/load/start', { setup: 1 })).status, 200);
+    assert.equal((await errorOf(await boss.post('/load/start', { bad: true }))).error, 'Nej.');
+    t.now += FRESH_SECONDS;
+    assert.equal((await errorOf(await boss.post('/load/start', {}))).code, 'reauth');
+    // stopping never waits for a sign-in
+    assert.equal((await boss.post('/load/stop', {})).status, 200);
+    assert.equal((await boss.post('/load/keep', {})).status, 200);
+    assert.deepEqual(t.loads.map((x) => (x as string[])[0]), ['start', 'start', 'stop', 'keep']);
+    assert.deepEqual(t.log().map((l) => [l.act, l.name, l.detail, l.byName]), [['load', 'Femtio', '50 spelare', 'Boss'], ['load-stop', 'Femtio', '50 spelare', 'Boss']]);
 });

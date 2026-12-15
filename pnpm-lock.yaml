@@ -93,6 +93,15 @@ importers:
 
   packages/gamekit: {}
 
+  packages/load:
+    dependencies:
+      '@elmhood/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@elmhood/walk':
+        specifier: workspace:*
+        version: link:../walk
+
   packages/protocol:
     dependencies:
       '@simplewebauthn/server':

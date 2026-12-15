@@ -26,6 +26,7 @@
 //   - /api/admin/* (what moderators and admins see and do, packages/protocol/src/admin.ts; the page
 //     is /admin/ in the client build) too. It asks the Durable Object for the notes, and through it
 //     the game server who is online (signed orders to /orders, which nothing passes on from outside).
+//     Load tests are started there too, and run in Durable Objects of their own (loadTest.ts).
 //   - /integritet is the privacy page (packages/protocol/src/privacy.ts), 404 until then.
 //   - / goes through the Worker only to send www.elmhood.com to elmhood.com: one address, or a
 //     player would be two (cookies and passkeys belong to an address).
@@ -43,9 +44,10 @@ import { handBack, keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../pac
 import { BUS_QUOTA_HEADER } from '../../../packages/protocol/src/busQuota.ts';
 import { handQuota, keepQuota } from '../../../packages/protocol/src/busQuotaKeep.ts';
 import { KEEP_EVERY_MS, Quiet, ServerHistory, serverView, SLEEP_MS, type ServerView } from '../../../packages/protocol/src/serverKeep.ts';
+import type { ServerStats } from '../../../packages/protocol/src/serverStats.ts';
 import { handTrains, keepTrains } from '../../../packages/protocol/src/trainKeep.ts';
 import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
-import { handleAdmin, photoAdmin, type Town } from '../../../packages/protocol/src/admin.ts';
+import { handleAdmin, photoAdmin, type LoadApi, type Town } from '../../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../../packages/protocol/src/adminTypes.ts';
 import { ACCOUNT_PATH } from '../../../packages/protocol/src/signinTypes.ts';
 import { codeMail, MAIL_FROM } from '../../../packages/protocol/src/codeMail.ts';
@@ -66,10 +68,13 @@ import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protoco
 import { fresh, handleScores, mergeTop, ScoreLimiter, SCORES_PATH, type TopEntry } from '../../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
+import { LOAD_HEADER, LoadTest, loadLeader, testsTown } from './loadTest.ts';
 import { moveIn, pageOf, RETIRED_KEY, type MoveStorage, type Retired } from './move.ts';
 
 interface Env {
     GAME: DurableObjectNamespace<GameServer>;
+    /** load tests (loadTest.ts) */
+    LOAD?: DurableObjectNamespace<LoadTest>;
     ASSETS: Fetcher;
     /** optional secret: `wrangler secret put TRAFIKVERKET_API_KEY` (live train timetable) */
     TRAFIKVERKET_API_KEY?: string;
@@ -131,6 +136,9 @@ const TOWN: { home: 'eu' | null; name: string; hint: DurableObjectLocationHint; 
 function town(env: Env): DurableObjectStub<GameServer> {
     return TOWN.home ? env.GAME.jurisdiction(TOWN.home).getByName(TOWN.name, { locationHint: TOWN.hint }) : env.GAME.getByName(TOWN.old);
 }
+
+testsTown((env) => town(env as Env));
+export { LoadTest };
 
 const PORT = 8080;
 /** The container's size: 1/16 vCPU, 256 MiB (raise to 'basic' for more players). */
@@ -285,7 +293,7 @@ async function api(request: Request, env: Env): Promise<Response> {
         await ensureSchema(env.DB!);
         if (admin) {
             const game = town(env);
-            const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id), server: (since) => game.server(since) };
+            const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id), server: (since) => game.server(since), load: loads(env) };
             return await handleAdmin(request, d1AdminStore(env.DB!), here);
         }
         if (scores) {
@@ -327,6 +335,14 @@ async function api(request: Request, env: Env): Promise<Response> {
         console.error(`${path} failed: ${(e as Error).message}`);
         return apiError('Kunde inte logga in just nu. Försök igen.', 503);
     }
+}
+
+/** Load tests, for the admin API. */
+function loads(env: Env): LoadApi {
+    return {
+        view: async (run) => (env.LOAD ? JSON.parse(await loadLeader(env).view(run)) as unknown : null),
+        act: async (what, body) => (env.LOAD ? await loadLeader(env).act(what, body) : { error: 'Belastningstest är avstängda.' }),
+    };
 }
 
 export class GameServer extends DurableObject<Env> {
@@ -404,6 +420,7 @@ export class GameServer extends DurableObject<Env> {
         if (WORKER_PATHS.has(path)) return this.notes(request);
         if (path === EVENTS_PATH && eventsHere(this.env)) return this.events(request);
         if (path === '/health') return this.health(request);
+        if (request.headers.has(LOAD_HEADER) && !this.ctx.container!.running) return new Response('asleep\n', { status: 503 });
         return this.forward(request);
     }
 
@@ -519,7 +536,7 @@ export class GameServer extends DurableObject<Env> {
         const c = this.ctx.container!;
         const starting = this.starting !== null;
         let answered = true;
-        if (c.running && !starting && !this.quiet.empty) answered = await this.hearServer();
+        if (c.running && !starting && !this.quiet.empty) answered = !!await this.hearServer();
         else if (c.running && !starting) await this.letSleep();
         const events = eventsHere(this.env) ? [await this.eventsFeed().feed()] : [];
         return serverView(this.history, {
@@ -529,11 +546,18 @@ export class GameServer extends DurableObject<Env> {
     }
 
     /** Asks the running server for its minutes. Whether it answered. */
-    private async hearServer(): Promise<boolean> {
+    private async hearServer(): Promise<ServerStats | null> {
         const asked = Date.now();
         const s = await this.history.hear(asked);
         if (s) this.quiet.heard(asked, s.emptyMs);
-        return !!s;
+        return s;
+    }
+
+    /** For a load test: how the running server is doing; null when it doesn't run or answer. */
+    async stats(): Promise<ServerStats | null> {
+        await this.arrive();
+        const s = this.ctx.container!.running ? await this.hearServer() : null;
+        return s && { ...s, rows: [] };
     }
 
     /** Stops a server nobody has used for SLEEP_MS: the rounds are kept first, as before a deploy. */
@@ -563,6 +587,8 @@ export class GameServer extends DurableObject<Env> {
 
     private async stop(why: 'version' | 'secret' | 'sleep'): Promise<void> {
         const c = this.ctx.container!;
+        // a load test's players leave first (a server nobody uses has none)
+        if (why !== 'sleep' && this.env.LOAD) await Promise.race([loadLeader(this.env).halt().catch((e: Error) => console.error(`stopping the load test failed: ${e.message}`)), new Promise((ok) => setTimeout(ok, 5000))]);
         this.stopped = why;
         this.run = null;
         await c.destroy();

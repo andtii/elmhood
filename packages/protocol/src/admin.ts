@@ -32,6 +32,15 @@ export interface AdminStore extends Pick<AccountStore, 'session' | 'credentialsO
     logs(n: number): Promise<LogEntry[]>;
 }
 
+/** What staff do with load tests. `log`: what to write of it in the log. */
+export type LoadAct = 'start' | 'stop' | 'keep' | 'forget';
+/** Load tests (packages/load, which reads what the page sends; docs/design/load-test.md). */
+export interface LoadApi {
+    /** everything the page shows, or one run */
+    view(run?: string): Promise<unknown>;
+    act(what: LoadAct, body: Record<string, unknown>): Promise<{ error?: string; log?: { name: string; detail: string } }>;
+}
+
 /** The running game: the game server and the notice boards. */
 export interface Town {
     /** what the game server answered, null if it didn't */
@@ -41,6 +50,7 @@ export interface Town {
     removeNote(id: string): Promise<Note | null>;
     /** how the game server is doing, with its minutes after `since` (epoch ms); one that sleeps isn't woken */
     server(since: number): Promise<ServerView>;
+    load: LoadApi;
 }
 
 type Ctx = { store: AdminStore; town: Town; me: PlayerRow; since: number; sec: number; url: URL; body: Record<string, unknown> };
@@ -175,8 +185,28 @@ async function takeDown(c: Ctx): Promise<Response> {
     return done();
 }
 
-const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search, '/server': server };
-const POST: Record<string, (c: Ctx) => Promise<Response>> = { '/ban': ban, '/unban': unban, '/rename': rename, '/role': role, '/note': takeDown };
+/** ?run=<id>: one kept run, with its curves. For admins alone, as everything about load tests. */
+async function loads(c: Ctx): Promise<Response> {
+    if (c.me.role !== 'admin') return NOT_YOURS();
+    const run = c.url.searchParams.get('run') ?? undefined;
+    const v = await c.town.load.view(run);
+    return v ? json(v) : refuse(404, 'Testet finns inte kvar.');
+}
+
+const load = (what: LoadAct) => async (c: Ctx): Promise<Response> => {
+    if (c.me.role !== 'admin') return NOT_YOURS();
+    if (what === 'start') {
+        const no = CONFIRM(c);
+        if (no) return no;
+    }
+    const r = await c.town.load.act(what, c.body);
+    if (r.error !== undefined) return refuse(400, r.error);
+    if (r.log) await c.store.addLog(entry(c, what === 'stop' ? 'load-stop' : 'load', '', line(r.log.name, 40), line(r.log.detail, 200)));
+    return done();
+};
+
+const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search, '/server': server, '/load': loads };
+const POST: Record<string, (c: Ctx) => Promise<Response>> = { '/ban': ban, '/unban': unban, '/rename': rename, '/role': role, '/note': takeDown, '/load/start': load('start'), '/load/stop': load('stop'), '/load/keep': load('keep'), '/load/forget': load('forget') };
 
 /** Who of the staff a request comes from, by its session cookie, or the refusal: the same rule for
  *  /api/admin and /api/photos. `sec`: now, unix s. */
