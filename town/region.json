@@ -8,6 +8,7 @@
     { "name": "Eneryda", "x": 12550, "z": -16878, "minX": 11750, "maxX": 13750, "minZ": -17500, "maxZ": -16000 },
     { "name": "Virestad", "x": 12512, "z": -8157, "minX": 12000, "maxX": 13500, "minZ": -8750, "maxZ": -7000 },
     { "name": "Häradsbäck", "x": 19495, "z": 2465, "minX": 18750, "maxX": 20250, "minZ": 2000, "maxZ": 3250 },
-    { "name": "Delary", "x": -11290, "z": 162, "minX": -12250, "maxX": -10750, "minZ": -500, "maxZ": 1000 }
+    { "name": "Delary", "x": -11290, "z": 162, "minX": -12250, "maxX": -10750, "minZ": -500, "maxZ": 1000 },
+    { "name": "Hallaryd", "x": -15600, "z": 7130, "minX": -16500, "maxX": -15000, "minZ": 6250, "maxZ": 7750 }
   ]
 }

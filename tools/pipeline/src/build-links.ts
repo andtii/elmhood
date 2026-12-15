@@ -21,6 +21,9 @@ export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: 
     // Häradsbäck - Älmhult, line 130's way: riksväg 120 (Älmhultsvägen) west, 7.4 km between the graphs, to where
     // Älmhult's graph ends in two carriageways east of the town (the eastbound one's end, then the westbound one's)
     { a: 'haradsback', aEnd: 'n10537019286', b: '', bEnd: 'n11075374849', bTwin: 'n27349828', kind: 'secondary' },
+    // Delary - Hallaryd: the road south out of Delary (Delary's graph holds its whole way, w32793827, down to its
+    // end 250 m short of Hallaryd's Kyrkbacken)
+    { a: 'delary', aEnd: 'n278081984', b: 'hallaryd', bEnd: 'n10277824836', kind: 'tertiary' },
 ];
 
 /** The roads out of the kommun: from a graph's dead end over the far blocks' roads to where they end past the border
@@ -34,6 +37,8 @@ export const OUT = [
     { key: 'haradsback', end: 'n10536960321', kind: 'secondary' },
     // Hallandsvägen north-west out of Delary, past Göteryd towards Traryd (line 149's way)
     { key: 'delary', end: 'n369556548', kind: 'secondary' },
+    // Osbyvägen south out of Hallaryd, towards Osby
+    { key: 'hallaryd', end: 'n3099221221', kind: 'tertiary' },
 ];
 
 /** Two graphs that both hold the roads between their towns (each was cut out round its town with some margin): each
@@ -65,10 +70,13 @@ export function buildLinks(root: string): string {
         // what the hand-over keeps clear of: junctions on it (other roads' ends), bridges and their ramps, the line
         const avoid: XZ[] = [];
         const on = (p: XZ) => offLine(c.line, p) < JOINS;
+        // not the far blocks' copy of a graph's own road, which ends where the link starts at that graph's dead end
+        // (no junction: the dead end is one road's); an end on a link made before is a junction and stays
+        const own = (p: XZ) => [[A, ea], [B, eb]].some(([G, e]) => (G as Roads).nodes.includes(e as RoadsNode) && Math.hypot(p[0] - (e as RoadsNode).x, p[1] - (e as RoadsNode).z) < JOINS);
         for (const r of far) {
             if (c.pieces.includes(r as never)) continue;
             const n = r.p.length;
-            for (const p of [[r.p[0]! / 10, r.p[1]! / 10], [r.p[n - 2]! / 10, r.p[n - 1]! / 10]] as XZ[]) if (on(p)) avoid.push(p);
+            for (const p of [[r.p[0]! / 10, r.p[1]! / 10], [r.p[n - 2]! / 10, r.p[n - 1]! / 10]] as XZ[]) if (on(p) && !own(p)) avoid.push(p);
         }
         const decks: XZ[] = [];
         for (const r of c.pieces as FarRoad[]) {
@@ -242,7 +250,8 @@ function cutOff(key: string, G: Roads, add: { edges: RoadsEdge[]; cut: string[] 
       while (st.length) { const e = st.pop()!; for (const n of [e.from, e.to]) for (const f of adj0.get(n) ?? []) if (!before.has(f.id)) { before.add(f.id); st.push(f); } } }
     const off = comps.slice(1).flat().filter((e) => before.has(e.id));
     if (off.length) throw new Error(`links: cutting ${key || 'almhult'}'s graph leaves ${off.map((e) => e.id).join(', ')} apart from its town`);
-    const km = G.edges.filter((e) => add.cut.includes(e.id)).reduce((t, e) => t + edgeLength(e), 0) - add.edges.filter((e) => !e.id.startsWith('link:')).reduce((t, e) => t + edgeLength(e), 0);
+    // the cut edges less what is kept of them (their pieces, `<cut id>:<node>:<k>`), not the roads out added beside them
+    const km = G.edges.filter((e) => add.cut.includes(e.id)).reduce((t, e) => t + edgeLength(e), 0) - add.edges.filter((e) => add.cut.some((c) => e.id.startsWith(`${c}:`))).reduce((t, e) => t + edgeLength(e), 0);
     console.log(`links: ${key || 'almhult'}'s graph: ${add.cut.length} edges cut, ${(km / 1000).toFixed(2)} km of road off it`);
 }
 

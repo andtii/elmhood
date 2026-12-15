@@ -1,0 +1,35 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [
+    {"a":"Häradsvägen 3","street":"Häradsvägen","num":"3","x":-15708.3,"z":7138.7,"sx":-15718.42,"sz":7107.54,"yaw":-2.83,"b":"w1416493445"}
+  ],
+  "streets": [
+    {"s":"Dammvägen","x":-15169.33,"z":7066.34,"yaw":-0.85,"len":137},
+    {"s":"Genvägen","x":-14907.69,"z":7104.38,"yaw":0.51,"len":125},
+    {"s":"Hallenbergsvägen","x":-15670.25,"z":7184.92,"yaw":2.5,"len":175},
+    {"s":"Häradsvägen","x":-16722.42,"z":7993.36,"yaw":-0.86,"len":429},
+    {"s":"Kapellvägen","x":-16270.03,"z":7743.78,"yaw":-0.51,"len":252},
+    {"s":"Killebergsvägen","x":-14700.9,"z":6697.51,"yaw":-1.42,"len":236},
+    {"s":"Klockarängen","x":-15258.11,"z":7201.7,"yaw":-1.8,"len":129},
+    {"s":"Kyrkbacken","x":-15447.6,"z":6476.28,"yaw":2.77,"len":330},
+    {"s":"Möllavägen","x":-13932.2,"z":7505.87,"yaw":-1.77,"len":2170},
+    {"s":"Nils Petters väg","x":-16028.16,"z":7909.91,"yaw":0.53,"len":461},
+    {"s":"Osbyvägen","x":-14733.6,"z":7915.69,"yaw":-2.97,"len":932},
+    {"s":"Prästgårdsvägen","x":-16263.03,"z":6813.61,"yaw":-1.83,"len":421},
+    {"s":"Skördevägen","x":-15117.39,"z":6880.31,"yaw":1.04,"len":279},
+    {"s":"Slåttervägen","x":-15057.64,"z":7045.83,"yaw":2.65,"len":101},
+    {"s":"Snickarevägen","x":-14871.85,"z":7016.28,"yaw":1.16,"len":105},
+    {"s":"Svanerydsvägen","x":-15121.68,"z":7187.63,"yaw":-1.31,"len":73},
+    {"s":"Wides väg","x":-15496.89,"z":7096.17,"yaw":-1.7,"len":150},
+    {"s":"Åvallsvägen","x":-15556.72,"z":7167.4,"yaw":-2.33,"len":150}
+  ],
+  "places": [
+    {"n":"Hallaryd","kind":"hamlet","x":-15600.04,"z":7130.09},
+    {"n":"Hallaryds kyrka","kind":"church","x":-15533.23,"z":6975.33},
+    {"n":"Hallaryds sockenstuga","kind":"yes","x":-15604.83,"z":7095.3},
+    {"n":"Kimmelsbygd","kind":"hamlet","x":-15501.78,"z":6207.3},
+    {"n":"Västratorp","kind":"isolated_dwelling","x":-14780.01,"z":7638.97}
+  ]
+}
