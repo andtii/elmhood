@@ -6,7 +6,7 @@ import { CladWall, LocalFrame, MeshBuilder, bar, createBuildingMaterial, frameBo
 import type { Landmark } from '../../../apps/client/src/world/landmark.ts';
 
 /** Its middle (world) and the ground there; the ground before the door, over that. */
-export const TOWER = { x: 705.9, y: 151.2, z: 111.4 };
+export const TOWER = { x: 705.9, y: 146.2, z: 111.4 };
 const DOORSTEP = 0.3;
 
 const SIDES = 24, STEP = (Math.PI * 2) / SIDES, DEG = Math.PI / 180;
