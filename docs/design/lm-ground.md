@@ -109,8 +109,10 @@ Copernicus, smoothed, plus 0.65 m (`ownProfile` in `rail.ts`). At the station it
 about a decimetre (above); elsewhere in town it is up to some metres too high.
 
 So when the real ground comes and the rails move by *d*, all of those must move by the same *d*, or the
-bridge stands too high over the tracks. Before Älmhult is switched they get one common number (the rail
-top they were read against), which then changes in one place. And then each is compared with the real
+bridge stands too high over the tracks. They have one common number now: `RAIL_TOP` in
+`packages/protocol/src/railTop.ts`, the rail top at the station they were read against (142.3 m, `RAIL_TOP_READ`).
+Each is written as it was read and goes through `onRail` (or `railAlong`, `railLine` for a list), which moves it by
+`RAIL_TOP − RAIL_TOP_READ`: today nothing. Älmhult's switch sets `RAIL_TOP` to where its rail then is. And then each is compared with the real
 ground where that can be seen (the ramps' feet, the street at both ends of the tunnel).
 
 ## Every height written down by hand
@@ -144,7 +146,7 @@ ground where that can be seen (the ramps' feet, the street at both ends of the t
 | What | Where | How it goes |
 |---|---|---|
 | Station forecourt, Knutsgatan under the bridge (`PLATFORM_TOP` 142.8) | `tools/pipeline/src/ground-fixes.ts` | **Moves with the rail.** Made because Copernicus smears them: try each without its fix first. Fewer fixes is the aim |
-| Ikeagatan under the bridge, 140.3 | the same | Probably not needed on real ground; else **breaks** |
+| Ikeagatan under the bridge, 140.3 | the same | Read against the deck over it, so **moves with the rail**; probably not needed on real ground |
 | The bridge's ramps, the hollows down to the cycle tunnel | the same | Follow the bridge and the tunnel. The real ground has both banks: probably not needed |
 | Paradisbacken, 30 m **added** to the ground | `LANDFORMS` in `packages/protocol/src/landforms.ts` | **Breaks**: the real hill, which Copernicus hardly has, comes on top of the made one. Set `h` so that the top stands where it does now, and check the steepest slope (under 18°, for bicycles) and the MTB trails (`mtb/trails.ts`), whose jumps go by the landform |
 | `pnpm apply-landforms` | `apply-landforms.ts` | Adds to heights already rounded: up to 1 cm from what a full build gives. Not a fault |
@@ -228,7 +230,7 @@ the ground moved.
    town's own tiles are to be eased round a held lake as the far blocks are. A town new to the region (Eneryda,
    Virestad, Häradsbäck, Delary, Hallaryd, Göteryd, Pjätteryd) stands on Lantmäteriet's ground from the start (`eneryda`, `virestad`, `haradsback`,
    `delary`, `hallaryd`, `goteryd`, `pjatteryd` in `LM_AREAS`).
-4. **Älmhult's heights against one number**: no change in the game, only so that they can move together.
+4. **Älmhult's heights against one number**: no change in the game, only so that they can move together. Done (`railTop.ts`).
 5. **Älmhult**, tile by tile compared. A tile's height, building bases and everything in the tables
    above before and after; tiles that moved much are looked at in the game. Last, because most of what is
    made by hand is here.

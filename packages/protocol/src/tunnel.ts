@@ -6,8 +6,10 @@
 //
 // Laid out from OSM's line of the street. Heights and widths judged by eye from Street View (May 2026,
 // looked at only): the heights are the cameras' (whole metres, about 2 m over the road) against the top
-// of rail (141.8 m); the sign over the street says 3.0 m.
+// of rail (141.8 m); the sign over the street says 3.0 m. So all its heights over the sea move with the rail
+// (railTop.ts); widths and the heights of walls and the cycle path over the road don't.
 import type { Bridge } from './bridge.ts';
+import { onRail, railAlong, railLine } from './railTop.ts';
 
 type XZ = Bridge['axis'][number];
 /** A value along the street: at x, a smooth curve through these, west to east. */
@@ -18,18 +20,18 @@ export const KOPMANTUNNELN = {
     road: ['w343376240:0', 'w41978445:0', 'w41978446:0', 'w1237757125:0'],
     path: ['w378370383:1', 'w378370383:0', 'w178669213:0', 'w178669214:3', 'w178669214:2'],
     /** the footbridge over the street, and how high it is at its south and its north end */
-    bridge: { edge: 'w178669218:0', south: [67.84, -253.08] as XZ, north: [68.49, -275.82] as XZ, h: [141.56, 141.12] },
+    bridge: { edge: 'w178669218:0', south: [67.84, -253.08] as XZ, north: [68.49, -275.82] as XZ, h: [onRail(141.56), onRail(141.12)] },
     /** the stairs up to the houses: along their middle, from the cycle path: x, z, height */
     stairs: [
-        { edge: 'w378370381:0', line: [[20.45, -253.3, 137.08], [19.7, -255.6, 137.08], [18.6, -259, 139], [18.25, -260.1, 139], [19.2, -260.45, 139], [23.4, -262, 141.45], [21.77, -264.85, 141.45]] },
-        { edge: 'w178669223:0', line: [[71.31, -270.42, 138], [71.28, -271.7, 138], [71.13, -276.9, 141.08], [71.12, -277.3, 141.08], [74.41, -277.05, 141.08]] },
+        { edge: 'w378370381:0', line: railLine([[20.45, -253.3, 137.08], [19.7, -255.6, 137.08], [18.6, -259, 139], [18.25, -260.1, 139], [19.2, -260.45, 139], [23.4, -262, 141.45], [21.77, -264.85, 141.45]]) },
+        { edge: 'w178669223:0', line: railLine([[71.31, -270.42, 138], [71.28, -271.7, 138], [71.13, -276.9, 141.08], [71.12, -277.3, 141.08], [74.41, -277.05, 141.08]]) },
     ] as { edge: string; line: [x: number, z: number, h: number][] }[],
     /** the street's middle line, west to east */
     line: [[-50.55, -231.49], [-41.21, -233.35], [-19.01, -235.09], [-9.56, -235.99], [4.85, -240.17], [19.47, -246.08], [27.39, -249.64],
         [57.27, -260.22], [69, -263.16], [81.71, -262], [92.58, -259.97], [101.35, -256.19], [109.67, -252.35], [117, -248.7], [121.3, -245]] as XZ[],
     /** the road's height (m over the sea) */
-    floor: [[-47, 142.51], [-40, 142], [-30, 141.08], [-19, 140.08], [-9.6, 139.3], [4.8, 138.1], [19.5, 137], [27.4, 136.6], [42, 136.3], [57.3, 136.6],
-        [69, 137.5], [81.7, 138.62], [92.6, 139.66], [101.3, 140.62], [107, 141.3], [112, 141.9]] as Along,
+    floor: railAlong([[-47, 142.51], [-40, 142], [-30, 141.08], [-19, 140.08], [-9.6, 139.3], [4.8, 138.1], [19.5, 137], [27.4, 136.6], [42, 136.3], [57.3, 136.6],
+        [69, 137.5], [81.7, 138.62], [92.6, 139.66], [101.3, 140.62], [107, 141.3], [112, 141.9]] as Along),
     /** how much higher the cycle path is */
     lift: [[-47, -0.15], [-38, 0.05], [-20, 0.15], [0, 0.3], [76, 0.3], [90, 0.2], [96, 0.25], [107, 0.4]] as Along,
     /** across, metres north of the middle line: the foot of the south wall, the low wall's south face, the
@@ -46,14 +48,14 @@ export const KOPMANTUNNELN = {
     },
     /** how high the ground is at the top of its banks */
     top: {
-        south: [[-50.55, 142.7], [-35, 142.5], [-20, 142.25], [0, 141.95], [16, 141.72], [28, 141.65], [58, 141.5], [76, 141.53], [91, 141.64], [106, 141.82], [118, 142.08], [121.3, 142.16]] as Along,
-        north: [[-50.55, 142.24], [-35, 142.01], [-20, 141.88], [0, 141.72], [16, 141.58], [28, 141.48], [60, 141.45], [64, 141.3], [66.5, 141.04], [71, 141.06], [76, 141.13], [88, 141.3], [100, 141.48], [107, 141.66], [107.5, 141.78], [110, 141.88], [118, 142.1], [121.3, 142.22]] as Along,
+        south: railAlong([[-50.55, 142.7], [-35, 142.5], [-20, 142.25], [0, 141.95], [16, 141.72], [28, 141.65], [58, 141.5], [76, 141.53], [91, 141.64], [106, 141.82], [118, 142.08], [121.3, 142.16]] as Along),
+        north: railAlong([[-50.55, 142.24], [-35, 142.01], [-20, 141.88], [0, 141.72], [16, 141.58], [28, 141.48], [60, 141.45], [64, 141.3], [66.5, 141.04], [71, 141.06], [76, 141.13], [88, 141.3], [100, 141.48], [107, 141.66], [107.5, 141.78], [110, 141.88], [118, 142.1], [121.3, 142.22]] as Along),
     },
     /** from where to where the street runs below the ground, and where the cycle path has come up to it */
     ends: [-47, 112] as [west: number, east: number],
     pathEast: 107,
     /** the underside of the slab the tracks lie on, and the top of its edges */
-    ceiling: 139.9, cap: 142,
+    ceiling: onRail(139.9), cap: onRail(142),
     /** the two faces of it: a point on each, and the way they run (along the tracks) */
     portals: { west: [29.8, -249.6] as XZ, east: [58.2, -260.4] as XZ, dir: [0.24, -0.971] as XZ },
 };
