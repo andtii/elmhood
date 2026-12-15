@@ -1,4 +1,5 @@
 // The townsfolk of this client: the network (its own chunk), the people near the player, the clock.
+import { r2 } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
 import { timed } from '../meter/timing.ts';
 import { eventsData } from '../events/store.ts';
@@ -111,7 +112,6 @@ export function gatherForEvents(t: number) {
     town.gather(on);
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 /** Everyone near the player on their shared walk at server time `t`: the same on every client. */
 export function folk(t = serverNow()): [string, number, number][] {
     const out: [string, number, number][] = [], o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };

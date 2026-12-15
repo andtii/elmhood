@@ -1,6 +1,7 @@
 // Moving things you can stand on or be pushed by (train cars now; lifts or ferries later).
 // A carrier is a collider whose body moves rigidly each physics tick; it records where it was
 // before and after the tick, so anything touching it can be moved the same way.
+import { wrapAngle } from '@elmhood/protocol';
 import { Matrix4, Vector3 } from 'three';
 
 export type Carrier = {
@@ -70,7 +71,7 @@ export function yawDelta(c: Carrier): number {
     const a = Math.atan2(c.prev.elements[8], c.prev.elements[10]);
     const b = Math.atan2(c.curr.elements[8], c.curr.elements[10]);
     const d = b - a;
-    return Math.atan2(Math.sin(d), Math.cos(d));
+    return wrapAngle(d);
 }
 
 const local = new Vector3(), push = new Vector3(), rot = new Matrix4();

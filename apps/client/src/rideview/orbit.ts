@@ -1,6 +1,7 @@
 // The view of one's bus or train from outside (pure, tested in orbit.test.ts): a camera on a ball
 // round a point above the roof, turned freely all round and zoomed, and how it keeps clear of what
 // is in its way. rideCam.ts runs it.
+import { wrapAngle } from '@elmhood/protocol';
 
 export type Kind = 'bus' | 'train';
 
@@ -26,7 +27,6 @@ export type Orbit = { side: number; up: number; dist: number; now: number; yaw: 
 export const UPRIGHT = 1.35;
 export type P3 = { x: number; y: number; z: number };
 
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** A new view: from behind and above a vehicle that goes along `yaw`, coming out from it. */
@@ -34,7 +34,7 @@ export const start = (kind: Kind, yaw: number, aspect = 1): Orbit => ({ side: 0,
 
 /** Turned by the mouse, a finger or a stick: `side` as a yaw, `up` down from above (rad). */
 export function turn(o: Orbit, side: number, up: number) {
-    o.side = wrap(o.side + side);
+    o.side = wrapAngle(o.side + side);
     o.up = clamp(o.up + up, LOW, HIGH);
 }
 
@@ -45,7 +45,7 @@ export function zoom(o: Orbit, kind: Kind, k: number) {
 
 /** Turns along with the vehicle, softly (its heading `yaw`). */
 export function follow(o: Orbit, yaw: number, dt: number) {
-    o.yaw += wrap(yaw - o.yaw) * (1 - Math.exp(-FOLLOW * dt));
+    o.yaw += wrapAngle(yaw - o.yaw) * (1 - Math.exp(-FOLLOW * dt));
 }
 
 /** Which way the camera lies from the point it turns round (a unit vector): behind where it looks. */

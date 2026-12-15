@@ -2,6 +2,7 @@
 // the figures' material (vertex colours), standing at the origin on their wheels, nose to -z. And
 // a board somebody rides, with the rider on it: sideways on a board, facing ahead on the scooter,
 // crouching, pushing, flipping the board under the feet, grinding.
+import { wrapAngle } from '@elmhood/protocol';
 import { Bone, BoxGeometry, CylinderGeometry, Group, Mesh, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hashString } from '@elmhood/town-kit';
@@ -11,7 +12,7 @@ import type { Avatar } from '../player/avatar.ts';
 import { figureOf, part, rod } from '../townsfolk/company.ts';
 import type { BoardKind } from './kinds.ts';
 import { boardTurn, TRICK_TIME, type TrickId } from './tricks.ts';
-import { leanOf, wrap } from './ride.ts';
+import { leanOf } from './ride.ts';
 
 const GRIP = '#1d1e22', TRUCK = '#b9bec4', WHEEL = '#f1ead2', STEEL = '#9aa0a6', DARK = '#26304A';
 /** Each board's paint, by its id. */
@@ -128,7 +129,7 @@ export class RiddenBoard {
         const k = Math.min(1, dt * 10);
         if (!RiddenBoard.riding(p.anim)) return this.carry(dt);
         const fresh = Number.isNaN(this.yaw);
-        if (!fresh && dt > 0) this.rate += (wrap(yaw - this.yaw) / dt - this.rate) * Math.min(1, dt * 8);
+        if (!fresh && dt > 0) this.rate += (wrapAngle(yaw - this.yaw) / dt - this.rate) * Math.min(1, dt * 8);
         this.yaw = yaw;
         const kick = this.kind === 'kick', a = p.anim;
         const inAir = a === 'sb-air' || a === 'sb-flip' || a === 'sb-heel' || a === 'sb-shove' || a === 'sb-grab';

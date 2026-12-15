@@ -1,14 +1,5 @@
-// A procedural, skinned person shared by the local player and remote players. One draw call per
-// body (vertex colours + one shared material) plus the name tag. See ./avatar/ for the parts.
-import { Group, Color, Sprite, SpriteMaterial, CanvasTexture, SRGBColorSpace } from 'three';
-import { lookFor } from './avatar/look.ts';
-import { buildBody } from './avatar/body.ts';
-import { makeAnimator } from './avatar/animate.ts';
-
-export function colourFor(seed: string | number) {
-    let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    return new Color().setHSL((h % 360) / 360, 0.55, 0.5);
-}
+// What every figure in town is to those who move it (kuller/avatar.ts makes them), and a name tag.
+import { CanvasTexture, SRGBColorSpace, Sprite, SpriteMaterial, type Group } from 'three';
 
 export interface Avatar {
     group: Group;
@@ -16,28 +7,6 @@ export interface Avatar {
      *  dir = direction of travel relative to facing (radians, rotation.y sense; 0 = forwards). */
     update(dt: number, speed: number, anim: string, dir?: number): void;
     dispose(): void;
-}
-
-/** `seed` (usually the player's name) picks clothes, hair, skin and height deterministically. */
-export function makeAvatar(seed: string, name?: string): Avatar {
-    const look = lookFor(seed);
-    const g = new Group();
-    const { mesh, bones, rest } = buildBody(look);
-    mesh.scale.setScalar(look.height);
-    g.add(mesh);
-    let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    const update = makeAnimator(bones, rest, (h % 1000) / 1000, look.height, mesh);
-    update(0, 0, 'idle');
-    if (name) { const tag = nameTag(name); tag.position.y = 1.75 * look.height + 0.35; g.add(tag); }
-    return {
-        group: g,
-        update,
-        dispose: () => {
-            mesh.geometry.dispose();
-            mesh.skeleton.dispose();
-            g.traverse((o) => { if (o instanceof Sprite) { o.material.map?.dispose(); o.material.dispose(); } });
-        },
-    };
 }
 
 export function nameTag(text: string) {

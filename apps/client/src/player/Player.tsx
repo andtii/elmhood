@@ -43,13 +43,13 @@ import { onTick, alpha, clock, debug } from '../physics/loop.ts';
 import { PROBE } from '../physics/debug.ts';
 import { RiddenBike } from '../bikes/model.ts';
 import { cycleTick } from '../bikes/cycle.ts';
-import { boundAim, wrap, type Ride } from '../bikes/ride.ts';
+import { boundAim, type Ride } from '../bikes/ride.ts';
 import { bikes, freeSlot, leave, nearestBike, take } from '../bikes/store.ts';
 import { clear } from '../bikes/headway.ts';
 import { bikePress, bikeUi } from '../bikes/ui.ts';
 import { touchProp, type Prop } from '../physics/props/registry.ts';
 import { hands } from '../physics/props/hands.ts';
-import { BIKE_REACH, RUN_SPEED, WALK_SPEED } from '@elmhood/protocol';
+import { BIKE_REACH, RUN_SPEED, WALK_SPEED, wrapAngle } from '@elmhood/protocol';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
 import { voiceHud } from '../voice/mic.ts';
@@ -173,7 +173,7 @@ export const Player = component((ctx) => {
         pitch = Math.max(-1.4, Math.min(1.2, pitch + up));
     };
     /** On a pulka we look (and steer) at most this far from where it points. */
-    const sledAim = (a: number) => sledding.sled ? sledding.sled.yaw + Math.max(-1.3, Math.min(1.3, wrap(a - sledding.sled.yaw))) : a;
+    const sledAim = (a: number) => sledding.sled ? sledding.sled.yaw + Math.max(-1.3, Math.min(1.3, wrapAngle(a - sledding.sled.yaw))) : a;
     /** On our own feet: free to take a bicycle, a board, a thing, a seat (afoot.ts). */
     const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled });
     /** Off the pulka, standing where it stopped. */
@@ -382,8 +382,8 @@ export const Player = component((ctx) => {
             aim += b.turned; prevYaw += b.turned;
             // turned round by itself (up a quarterpipe and back down): the aim turns with it, or
             // the rider would carve back towards where they came from
-            const jump = wrap(sk.yaw - prevYaw);
-            if (Math.abs(jump) > 1) aim = wrap(aim + jump);
+            const jump = wrapAngle(sk.yaw - prevYaw);
+            if (Math.abs(jump) > 1) aim = wrapAngle(aim + jump);
             me.yaw = sk.yaw;
             // a board doesn't go past the border: off it there
             if (pastBorder(b.curr.x, b.curr.z)) { sk.putDown(b, me.yaw, true); sayNoGround('border'); }
@@ -619,7 +619,7 @@ export const Player = component((ctx) => {
         if (glow) { glow.group.visible = glowing; glow.group.position.copy(drawn); if (glowing) glow.update(dt); }
 
         avatar.group.position.copy(drawn);
-        const yaw = ride || sk.on ? prevYaw + wrap(me.yaw - prevYaw) * alpha() : me.yaw;
+        const yaw = ride || sk.on ? prevYaw + wrapAngle(me.yaw - prevYaw) * alpha() : me.yaw;
         avatar.group.rotation.y = yaw;
         if (!ride && !sk.on) pilot.pose(rig, avatar.group, yaw);   // (a bicycle turns the figure itself)
         avatar.group.visible = rideView.on ? !onTrain() || within : hud.view === 'third' && !within && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
@@ -641,7 +641,7 @@ export const Player = component((ctx) => {
         const cam = three.camera as PerspectiveCamera;
         // the camera swings in behind the way the player faces (and walks)
         const facing = ride || sk.on || pilot.flight || sledding.sled ? aim : me.yaw;
-        camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrap(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
+        camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrapAngle(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
         const fc = pilot.flightCam(), up = fc ? fc.up : 1.5, over = fc ? fc.over : 0;
         camDist += ((fc ? fc.dist : ride || sk.on ? BIKE_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         if (rideCam(cam, drawn, dt)) {

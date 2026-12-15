@@ -6,6 +6,7 @@
 // A parachute floats down slowly and steers gently: W pulls the front risers (faster, steeper), S
 // the brakes (slow, for landing on a spot). Wings trade height for speed and speed for height: W
 // dives, S pulls up, and too slow they stall and drop the nose.
+import { wrapAngle } from '@elmhood/protocol';
 
 export type Gear = 'chute' | 'wings';
 
@@ -45,7 +46,6 @@ export type Flight = { gear: Gear; yaw: number; v: number; vy: number; path: num
 /** `ahead` -1..1 (W up); `aim`: the yaw the player looks at, which it turns to; `pull`: open now. */
 export type Stick = { ahead: number; aim: number; pull: boolean };
 
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const to = (v: number, want: number, by: number) => (v < want ? Math.min(want, v + by) : Math.max(want, v - by));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -58,14 +58,14 @@ export function takeOff(gear: Gear, yaw: number, vx: number, vy: number, vz: num
 }
 
 /** The aim kept within what it can turn to. */
-export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrap(aim - yaw), -AHEAD, AHEAD);
+export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrapAngle(aim - yaw), -AHEAD, AHEAD);
 
 export function stepFlight(f: Flight, s: Stick, dt: number) {
     f.t += dt;
     const turnMost = f.gear === 'chute' ? CHUTE.turn : WINGS.turn;
-    const want = clamp(wrap(s.aim - f.yaw) * 2, -turnMost, turnMost) * f.open;
+    const want = clamp(wrapAngle(s.aim - f.yaw) * 2, -turnMost, turnMost) * f.open;
     f.rate = to(f.rate, want, 3 * dt);
-    f.yaw = wrap(f.yaw + f.rate * dt);
+    f.yaw = wrapAngle(f.yaw + f.rate * dt);
     if (f.gear === 'chute') stepChute(f, s, dt);
     else stepWings(f, s, dt);
 }

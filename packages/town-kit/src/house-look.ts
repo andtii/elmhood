@@ -1,6 +1,7 @@
 // What a generated house looks like: its type (low, storey and a half, two storeys), its walls and
 // colours, all from its id, so everybody sees the same town. Älmhult's mix: falu red, white and
 // yellow wood, and the brick bungalows of the 1960s and 70s. Pure, tested.
+import { r2 } from '../../protocol/src/num.ts';
 import { Color } from 'three';
 import type { GenBuilding, XZ } from './types.ts';
 import { FacadeStyle, facadeStyle, buildingSeed } from './facade.ts';
@@ -87,7 +88,6 @@ function sharedWall(a: XZ[], b: XZ[], min: number): XZ | null {
   return null;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * The pipeline gives every house without tags the same height. This gives each its own (from its

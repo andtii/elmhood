@@ -1,5 +1,6 @@
 // A bicycle somebody rides: its wheels, handlebars and pedals turn, and the rider sits on it,
 // hands on the bars and feet going round. The ones standing are townsfolk/company.ts's `bicycle`.
+import { wrapAngle } from '@elmhood/protocol';
 import { Bone, BoxGeometry, CylinderGeometry, Group, Mesh, Object3D, SkinnedMesh, TorusGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FB } from '../kuller/figure.ts';
@@ -7,7 +8,7 @@ import { figureMaterial } from '../kuller/material.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { SADDLE, figureOf, part, rod } from '../townsfolk/company.ts';
 import { FRONT, REAR, stance, type Stance } from './pose.ts';
-import { leanOf, wrap } from './ride.ts';
+import { leanOf } from './ride.ts';
 import { paintOf } from './store.ts';
 import { underOnPath } from './wheelGround.ts';
 
@@ -111,7 +112,7 @@ export class RiddenBike {
         stance(underOnPath, x, y, z, yaw, f);
         if (Math.abs(f.y - y) > 0.5) { f.y = y; f.pitch = 0; } // on something else: a train, in the air
         const k = fresh ? 1 : Math.min(1, dt * 18), s = Math.min(1, dt * 8);
-        if (!fresh && dt > 0) this.rate += (wrap(yaw - this.yaw) / dt - this.rate) * s;
+        if (!fresh && dt > 0) this.rate += (wrapAngle(yaw - this.yaw) / dt - this.rate) * s;
         this.yaw = yaw;
         this.y = Math.abs(f.y - this.y) > 0.6 ? f.y : this.y + (f.y - this.y) * k;
         this.pitch += (f.pitch - this.pitch) * k;

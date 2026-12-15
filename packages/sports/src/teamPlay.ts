@@ -1,5 +1,6 @@
 // Innebandy, football and ice hockey as the game engine plays them (docs/design/game-engine.md):
 // team.ts behind the engine's interface, and what a match is on the wire and in a save.
+import { r2 } from '../../protocol/src/num.ts';
 import type { GameDef, Happening, Pad, Play } from '../../gamekit/src/types.ts';
 import { FOTBOLL, HOCKEY, INNEBANDY, lead, newMatch, step, type Match, type Phase, type SportRules, type TeamRules } from './team.ts';
 
@@ -13,10 +14,6 @@ export function events(): string[] {
 }
 /** Numbers in a pack: the match's own, a seat's, a player's. */
 const HEAD = 21, SEAT = 2, EACH = 9;
-
-function r2(v: number): number {
-  return Math.round(v * 100) / 100;
-}
 
 export class TeamPlay implements Play {
   m: Match;

@@ -6,6 +6,7 @@
 // Every building has four sides, however many corners: its walls are sorted by which way they
 // face, along the building's own main direction. A phone's GPS is 3..10 m off and its compass
 // 10..20°, so finer than that would be guessing.
+import { wrapAngle } from './angle.ts';
 
 export type Pt = [number, number];          // [x, z] world metres (z = -north)
 
@@ -45,7 +46,7 @@ export function directionOf(bearing: number): Pt {
 /** The game's yaw (0 faces north, grows to the left) for a compass bearing. */
 export const yawOf = (bearing: number) => {
     const y = (-bearing * Math.PI) / 180;
-    return Math.atan2(Math.sin(y), Math.cos(y));
+    return wrapAngle(y);
 };
 
 /** Which way a phone's back camera points, from a DeviceOrientation reading whose alpha counts

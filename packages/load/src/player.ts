@@ -1,6 +1,7 @@
 // One of a load test's players: where it goes and what it does, a step at a time, and what a real
 // page would send of it (docs/design/load-test.md). Pure and the same for the same seed: no clock, no
 // socket.
+import { wrapAngle } from '../../protocol/src/angle.ts';
 import { BIKE_CRUISE, JUMP_SPEED, PLAYER_GRAVITY, RUN_SPEED, WALK_SPEED } from '../../protocol/src/limits.ts';
 import type { ClientMessage, EntityState } from '../../protocol/src/messages.ts';
 import { playerAt } from '../../protocol/src/playerState.ts';
@@ -154,7 +155,7 @@ export class TestPlayer {
     }
 
     private turn(to: number, dt: number) {
-        const d = Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw));
+        const d = wrapAngle(to - this.yaw);
         this.yaw += Math.abs(d) < 8 * dt ? d : Math.sign(d) * 8 * dt;
     }
 
