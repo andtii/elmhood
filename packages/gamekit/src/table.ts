@@ -141,6 +141,11 @@ export class Table {
   }
 }
 
+/** A whole number from `lo` to `hi`. */
+function whole(v: number, lo: number, hi: number): boolean {
+  return Math.floor(v) == v && v >= lo && v <= hi;
+}
+
 /** A pad on the wire, the stick to a hundredth; and read back (null: not a pad). */
 export function padText(p: Pad): string {
   return `${Math.round(p.mx * 100)},${Math.round(p.my * 100)},${p.b}`;
@@ -154,7 +159,6 @@ export function readPad(text: string): Pad | null {
     return null;
   }
   const mx = Number(part[0]), my = Number(part[1]), b = Number(part[2]);
-  const whole = (v: number, lo: number, hi: number) => Math.floor(v) == v && v >= lo && v <= hi;
   if (!(whole(mx, -100, 100) && whole(my, -100, 100) && whole(b, 0, 63))) {
     return null;
   }

@@ -3,16 +3,23 @@
 import type { GameDef, Happening, Pad, Play } from '../../gamekit/src/types.ts';
 import { FOTBOLL, HOCKEY, INNEBANDY, lead, newMatch, step, type Match, type Phase, type SportRules, type TeamRules } from './team.ts';
 
-const PHASES: Phase[] = ['face', 'play', 'goal', 'over'];
-/** What can happen, by its number in a frame. */
-export const EVENTS: string[] = ['shot', 'pass', 'take', 'tackle', 'save', 'post', 'board', 'goal', 'whistle', 'ot', 'end'];
+/** Phases and happenings by number, as a pack and a frame have them. (Made anew each time: the
+ *  server plays under a lock, where Velt lets nothing read what a module keeps.) */
+function phases(): Phase[] {
+  return ['face', 'play', 'goal', 'over'];
+}
+export function events(): string[] {
+  return ['shot', 'pass', 'take', 'tackle', 'save', 'post', 'board', 'goal', 'whistle', 'ot', 'end'];
+}
 /** Numbers in a pack: the match's own, a seat's, a player's. */
 const HEAD = 21, SEAT = 2, EACH = 9;
 
 /** People in one match (the computer plays the rest). */
 export const TEAM_SEATS = 2;
 
-const r2 = (v: number): number => Math.round(v * 100) / 100;
+function r2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
 
 export class TeamPlay implements Play {
   m: Match;
@@ -24,8 +31,12 @@ export class TeamPlay implements Play {
   step(pads: (Pad | null)[], dt: number): Happening[] {
     step(this.m, pads, dt);
     const out: Happening[] = [];
+    if (this.m.events.length == 0) {
+      return out;
+    }
+    const names = events();
     for (const e of this.m.events) {
-      out.push({ k: EVENTS.indexOf(e.k), side: e.team ?? -1, who: e.who ?? -1 });
+      out.push({ k: names.indexOf(e.k), side: e.team ?? -1, who: e.who ?? -1 });
     }
     return out;
   }
@@ -39,7 +50,7 @@ export class TeamPlay implements Play {
   pack(): number[] {
     const m = this.m, b = m.ball;
     const out: number[] = [
-      PHASES.indexOf(m.phase), r2(m.wait), r2(m.clock), m.ot ? 1 : 0, m.score[0], m.score[1], m.scorer,
+      phases().indexOf(m.phase), r2(m.wait), r2(m.clock), m.ot ? 1 : 0, m.score[0], m.score[1], m.scorer,
       r2(b.x), r2(b.y), r2(b.h), r2(b.vx), r2(b.vy), r2(b.vh), b.owner, b.last, b.keep, b.by,
       r2(m.k[0].y), r2(m.k[0].hold), r2(m.k[1].y), r2(m.k[1].hold),
     ];
@@ -77,7 +88,7 @@ export class TeamPlay implements Play {
       }
       o += SEAT;
     }
-    m.phase = PHASES[n[0]];
+    m.phase = phases()[n[0]];
     m.wait = n[1];
     m.clock = n[2];
     m.ot = n[3] == 1;

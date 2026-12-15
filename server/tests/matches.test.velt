@@ -1,0 +1,207 @@
+// Matches the server runs (matches.velt, docs/design/game-engine.md): the lobby starts them, at most
+// so many at once; they are played while anybody is here and stand still while nobody is; a seat
+// whose player leaves goes to the computer; they end by their own rules; they outlive a restart.
+import { BoardGames } from "../src/boardgames";
+import { Matches, LiveMatch, Placed } from "../src/matches";
+import { World, Who } from "../src/world";
+import { Board, GamesSave } from "../src/protocol";
+import { BOARD_COUNT_MS } from "../../packages/protocol/src/games";
+import { Table } from "../../packages/gamekit/src/table";
+import { TEAM_GAMES, TeamPlay } from "../../packages/sports/src/teamPlay";
+import { INNEBANDY } from "../../packages/sports/src/team";
+import { sized } from "../../packages/sports/src/teamPlay";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { Pos } from "../src/hideseek";
+
+function boards(): Board[] {
+  const out: Board[] = [];
+  out.push({ id: "paradis", kind: "innebandy", name: "Innebandy", x: 0, z: 0, court: { x: 0, z: 6, yaw: 0, len: 18, wid: 9 } });
+  out.push({ id: "rink", kind: "hockey", name: "Hockey", x: 100, z: 0, court: { x: 100, z: 6, yaw: 0, len: 56, wid: 26 } });
+  return out;
+}
+
+function names(): Map<i64, string> {
+  const n = new Map<i64, string>();
+  n.set(1, "ann");
+  n.set(2, "bo");
+  n.set(3, "cia");
+  return n;
+}
+
+function games(): BoardGames {
+  const g = new BoardGames();
+  g.setBoards(boards());
+  return g;
+}
+
+const HERE: Pos = { x: 1, z: 1 };
+const RINK: Pos = { x: 101, z: 1 };
+
+export function test_a_started_match_has_its_seats_and_counts_down() {
+  const g = games();
+  assertEq(g.open(1, "ann", "paradis", HERE, 0), null);
+  assertEq(g.open(2, "bo", "paradis", HERE, 0), null);
+  assertEq(g.matches().length, 0);                          // a lobby isn't a match yet
+  assertEq(g.start(1, 0, names()), null);
+  let m = g.matches();
+  assertEq(m.length, 1);
+  assertEq(m[0].kind, "innebandy");
+  assertEq(m[0].waiting, true);
+  assertEq(JSON.stringify(m[0].seats), "[1,2]");
+  assertEq(JSON.stringify(m[0].opts), "[18,9]");
+  g.tick(BOARD_COUNT_MS + 1, new Map<i64, Pos>(), names());
+  m = g.matches();
+  assertEq(m[0].waiting, false);
+  // one who leaves: their seat is the computer's, the match goes on
+  g.leave(1, BOARD_COUNT_MS + 2, names());
+  m = g.matches();
+  assertEq(JSON.stringify(m[0].seats), "[0,2]");
+  assertEq(g.list(BOARD_COUNT_MS + 2)[0].phase, "playing");
+  // over: the board's list says so, the match is gone from the engine's
+  g.matchOver(m[0].id, BOARD_COUNT_MS + 3);
+  assertEq(g.list(BOARD_COUNT_MS + 3)[0].phase, "over");
+  assertEq(g.matches().length, 0);
+}
+
+export function test_no_more_matches_than_the_server_takes() {
+  const g = games();
+  g.matchesMost = 1;
+  assertEq(g.play(1, "ann", "paradis", HERE, 0, names()), null);
+  assertEq(g.play(3, "cia", "rink", RINK, 0, names()), "Alla planer är upptagna just nu. Försök igen om en stund.");
+  assertEq(g.list(0).length, 2);                            // cia's lobby stays: she can try again
+  g.leave(1, 1, names());
+  g.tick(1 + 60000, new Map<i64, Pos>(), names());
+  assertEq(g.start(3, 60002, names()), null);
+  // a server that has no time for more says the same
+  const h = games();
+  h.strained = true;
+  assertEq(h.play(1, "ann", "paradis", HERE, 0, names()), "Alla planer är upptagna just nu. Försök igen om en stund.");
+}
+
+function live(id: i64, seats: Placed[], waiting: bool, state: number[]): LiveMatch[] {
+  const out: LiveMatch[] = [];
+  out.push({ id, kind: "innebandy", opts: [18, 9], waiting, seats, state });
+  return out;
+}
+
+function placed(who: i64, here: bool): Placed {
+  return { who, here, socket: null };
+}
+
+function table(id: i64): Map<i64, Table> {
+  const out = new Map<i64, Table>();
+  out.set(id, new Table(TEAM_GAMES[0], [18, 9], 7));
+  return out;
+}
+
+export function test_a_match_is_played_while_anybody_is_here() {
+  const m = new Matches();
+  const seats: Placed[] = [placed(1, true), placed(2, false)];
+  assertEq(m.sync(live(5, seats, false, []), table(5), 0), true);     // start the loop
+  assertEq(m.sync(live(5, seats, false, []), table(5), 0), false);    // once
+  const before = JSON.stringify(m.states().get(5) ?? []);
+  m.message(1, "pad", 1, "100,0,0", 1);
+  m.step(1000, 1000);
+  assertEq(JSON.stringify(m.states().get(5) ?? []) != before, true);
+  assertEq(m.wait() > 0, true);
+  // nobody here: it stands still
+  const gone: Placed[] = [placed(1, false), placed(2, false)];
+  m.sync(live(5, gone, false, []), new Map<i64, Table>(), 1000);
+  const still = JSON.stringify(m.states().get(5) ?? []);
+  m.step(5000, 5000);
+  assertEq(JSON.stringify(m.states().get(5) ?? []), still);
+  // the lobby has it no more: gone, and the loop ends
+  m.sync([], new Map<i64, Table>(), 5000);
+  assertEq(m.count(), 0);
+  assertEq(m.wait(), -1);
+}
+
+export function test_a_countdown_stands_still_and_a_finished_match_ends() {
+  const m = new Matches();
+  const seats: Placed[] = [placed(1, true), placed(2, true)];
+  m.sync(live(5, seats, true, []), table(5), 0);
+  const first = JSON.stringify(m.states().get(5) ?? []);
+  m.step(2000, 2000);
+  assertEq(JSON.stringify(m.states().get(5) ?? []), first);
+  // a match at its end (from a save, say)
+  const done = new TeamPlay(sized(INNEBANDY, 18, 9), 2, 3);
+  done.m.phase = "over";
+  done.m.score = [4, 2];
+  const t = new Map<i64, Table>();
+  const tab = new Table(TEAM_GAMES[0], [18, 9], 7);
+  assertEq(tab.play.unpack(done.pack()), true);
+  t.set(6, tab);
+  m.sync(live(6, seats, false, []).concat(live(5, seats, false, [])), t, 2000);
+  assertEq(m.count(), 2);
+  m.step(2100, 2100);
+  const over = m.over();
+  assertEq(over.length, 1);
+  assertEq(over[0].id, 6);
+  assertEq(JSON.stringify(over[0].score), "[4,2]");
+  assertEq(m.count(), 1);
+  // the lobby still lists it until it hears: it isn't begun again
+  m.sync(live(6, seats, false, []).concat(live(5, seats, false, [])), table(6), 2200);
+  assertEq(m.count(), 1);
+  // pads are checked: none from somebody who isn't seated, nor what isn't a pad
+  m.message(9, "pad", 1, "100,0,0", 2100);
+  m.message(1, "pad", 1, "500,0,0", 2100);
+  m.message(1, "pad", 1, "x", 2100);
+}
+
+const ANN: Who = { pid: "p_annannann", name: "Ann", guest: true, look: "" };
+const BO: Who = { pid: "p_bobobobob", name: "Bo", guest: true, look: "" };
+
+async function socket(): Promise<WebSocket> {
+  const server = await startServer(0, "127.0.0.1", "", -1, ["matches-test-key"]);
+  return await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+}
+
+function world(): World {
+  const w = new World();
+  w.boardGames.setBoards(boards());
+  return w;
+}
+
+export async function test_a_match_outlives_a_restart() {
+  const ws = await socket();
+  const w = world();
+  assertEq(w.join(1, ANN, ws).error, "");
+  assertEq(w.join(2, BO, ws).error, "");
+  const t = performance.now();
+  assertEq(w.update(1, { kind: "player", x: 1, y: 140, z: 1, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  assertEq(w.update(2, { kind: "player", x: 2, y: 140, z: 1, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, t, false), null);
+  const now = Date.now();
+  assertEq(w.game(1, "host", -1, -1, now, 0, "paradis"), null);
+  assertEq(w.game(2, "join", w.boardGames.gameOf(1), -1, now, 0), null);
+  assertEq(w.game(1, "start", -1, -1, now, 0), null);
+  w.games(now + BOARD_COUNT_MS + 1);
+  const lm = w.matches();
+  assertEq(lm.length, 1);
+  assertEq(lm[0].seats[0].here, true);
+  const states = new Map<i64, number[]>();
+  const play = new TeamPlay(sized(INNEBANDY, 18, 9), 2, 3);
+  play.m.score = [2, 1];
+  states.set(lm[0].id, play.pack());
+  const save = JSON.parse<GamesSave>(JSON.stringify(w.save(now, states)));
+  assertEq(save.rounds.length, 0);
+  const sm = save.matches ?? [];
+  assertEq(sm.length, 1);
+  assertEq(JSON.stringify(sm[0].seats), `["p_annannann","p_bobobobob"]`);
+  // a new server: Ann is back already, Bo's seat is held
+  const n = world();
+  assertEq(n.join(7, ANN, ws).error, "");
+  assertEq(n.restore(save, now + 1000), 1);
+  const back = n.matches();
+  assertEq(back.length, 1);
+  assertEq(back[0].seats[0].who, 7);
+  assertEq(back[0].seats[0].here, true);
+  assertEq(back[0].seats[1].here, false);
+  const again = new TeamPlay(sized(INNEBANDY, 18, 9), 2, 9);
+  assertEq(again.unpack(back[0].state), true);
+  assertEq(JSON.stringify(again.score()), "[2,1]");
+  // Bo comes back to his seat
+  assertEq(n.join(8, BO, ws).error, "");
+  assertEq(n.matches()[0].seats[1].who, 8);
+  assertEq(n.matches()[0].seats[1].here, true);
+}

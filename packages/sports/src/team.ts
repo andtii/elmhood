@@ -129,7 +129,7 @@ function rnd(m: Match): number {
 }
 
 /** The goal line's x of the goal team `t` attacks. */
-export const goalX = (r: TeamRules, t: number) => (t === 0 ? 1 : -1) * (r.len / 2 - r.goalLine);
+export function goalX(r: TeamRules, t: number): number { return (t === 0 ? 1 : -1) * (r.len / 2 - r.goalLine); }
 
 export function newMatch(rules: TeamRules, seats: number, seed: number = 1): Match {
     const p: Player[] = [];
@@ -182,8 +182,8 @@ function alone(m: Match, t: number): number {
     return one;
 }
 
-const teamOf = (m: Match, i: number) => (i < 0 ? -1 : m.p[i]!.team);
-const stick = (r: TeamRules, pl: Player) => ({ x: pl.x + cos(pl.face) * r.reach, y: pl.y + sin(pl.face) * r.reach });
+function teamOf(m: Match, i: number): number { return i < 0 ? -1 : m.p[i]!.team; }
+function stick(r: TeamRules, pl: Player): { x: number; y: number } { return { x: pl.x + cos(pl.face) * r.reach, y: pl.y + sin(pl.face) * r.reach }; }
 
 /** One step of `dt` seconds (1/60), the people's pads by seat. */
 export function step(m: Match, pads: (Pad | null)[], dt: number) {
@@ -563,7 +563,6 @@ function think(m: Match, i: number) {
     pl.run = false;
     const mates = m.p.map((q, j) => j).filter((j) => m.p[j]!.team === t);
     const foes = m.p.filter((q) => q.team !== t);
-    const nearFoe = (x: number, y: number) => Math.min(...foes.map((f) => hyp(f.x - x, f.y - y)));
     if (b.keep >= 0) {
         // a keeper holds it: ours spread out for the throw, theirs fall back
         const k = mates.indexOf(i);
@@ -572,7 +571,7 @@ function think(m: Match, i: number) {
         return;
     }
     if (carrier === i) {
-        const dG = hyp(gx - pl.x, pl.y), open = nearFoe(pl.x, pl.y);
+        const dG = hyp(gx - pl.x, pl.y), open = foes.reduce((a, f) => Math.min(a, hyp(f.x - pl.x, f.y - pl.y)), 1e9);
         const angle = Math.abs(atan2(pl.y, s * (gx - pl.x)));
         const inFront = s * (gx - pl.x) > 0.4;
         if (inFront && dG < r.shootFrom && angle < 0.9 && (rnd(m) < 0.15 || (dG < 3.5 && rnd(m) < 0.5))) pl.wantShot = 0.35 + rnd(m) * 0.6;
@@ -629,9 +628,9 @@ function think(m: Match, i: number) {
     pl.tx = mark.x + (mdx / md) * 1.2; pl.ty = mark.y + (mdy / md) * 1.2;
 }
 
-const keeper = (): Keeper => ({ x: 0, y: 0, vy: 0, hold: 0, dive: 0, tried: false });
+function keeper(): Keeper { return { x: 0, y: 0, vy: 0, hold: 0, dive: 0, tried: false }; }
 /** Where side `t`'s keeper stands: a little in front of its own goal line (team 0 defends -x). */
-export const keeperX = (r: TeamRules, t: number) => goalX(r, 1 - t) + (t === 0 ? 1 : -1) * 0.45;
+export function keeperX(r: TeamRules, t: number): number { return goalX(r, 1 - t) + (t === 0 ? 1 : -1) * 0.45; }
 
 /** The keepers follow the ball across their goal, save what comes near and throw it out. */
 function keepers(m: Match, dt: number) {
