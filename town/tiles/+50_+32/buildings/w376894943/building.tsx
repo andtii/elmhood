@@ -4,13 +4,13 @@
 // and a small lantern; the sacristy behind the straight chancel wall in the east, with its own door on the
 // south. The plan is OSM's ring; heights, colours, windows and the tower's top are guessed (refs.md).
 import { Color } from 'three';
-import { CladWall, LocalFrame, MeshBuilder, addGable, archWindow, frameBox, frustum, hipRoof, wallFan, type GenBuilding } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, MeshBuilder, addGable, archWindow, frameBox, frustum, hipRoof, steps, wallFan, type GenBuilding } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { CHURCH, DRUM, EAVE, HOOD, LANTERN, NAVE, RISE, SACRISTY, SAC_EAVE, SAC_RISE, TOWER, TOWER_TOP, type Box } from './church.ts';
 
 const RENDER = new Color('#f1f0ea'), PLINTH = new Color('#8e8c86'), TRIM = new Color('#e6e4dc'), SASH = new Color('#f4f3ef');
 const GLASS = new Color('#2c3640'), LOUVRE = new Color('#8d9091'), COPPER = new Color('#5f8a76'), UNDER = new Color('#d9d7cf');
-const DOOR = new Color('#6b4b33'), GOLD = new Color('#c9a227'), CLOCK = new Color('#1d1f22');
+const STONE = new Color('#9a978f'), DOOR = new Color('#6b4b33'), GOLD = new Color('#c9a227'), CLOCK = new Color('#1d1f22');
 /** the plinth's top */
 const PL = 0.6;
 
@@ -43,9 +43,12 @@ function gable(m: MeshBuilder, f: LocalFrame, b: Box, eave: number, rise: number
         { roof: COPPER, wall: RENDER, trim: TRIM, gutter: TRIM, over: 0.45, gableOver: 0.25 });
 }
 
-export function church(m: MeshBuilder, g: GenBuilding, low: number) {
+/** `ground(x, z)`: the ground's height above the base at a world point. The ground falls about 2 m to the north
+ *  and west, so each door stands a step or two over the ground in front of it, not on the plinth. */
+export function church(m: MeshBuilder, g: GenBuilding, low: number, ground: (x: number, z: number) => number) {
     const f = new LocalFrame(CHURCH.x, CHURCH.z, CHURCH.angle, g.base);
     const N = NAVE, T = TOWER, S = SACRISTY;
+    const gAt = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ground(x, z); };
 
     // the nave: five tall round-arched windows on each long side
     const five = (w: CladWall) => { const step = w.len / 5; for (let i = 0; i < 5; i++) arched(w, step * (i + 0.5), 2.4, 1.7, 4.2); };
@@ -58,7 +61,11 @@ export function church(m: MeshBuilder, g: GenBuilding, low: number) {
 
     // the sacristy: its own door on the south, a window to the east, a hipped roof
     walls(m, f, S, low, SAC_EAVE, {
-        s: (w) => w.door(w.len / 2, PL, 1.1, 2.2, { colour: DOOR, casing: TRIM, casingW: 0.14, crown: true }),
+        s: (w) => {
+            const a = w.len / 2, gy = gAt((S.u0 + S.u1) / 2, S.v1 + 1), sill = Math.min(PL, gy + 0.34);
+            w.door(a, sill, 1.1, 2.2, { colour: DOOR, casing: TRIM, casingW: 0.14, crown: true });
+            steps(w, a - 0.8, a + 0.8, gy, sill, STONE);
+        },
         e: (w) => arched(w, w.len / 2, 1.4, 1.1, 1.9),
     }, ['w']);
     const sf = f.sub((S.u0 + S.u1) / 2, (S.v0 + S.v1) / 2, Math.PI / 2), hw = (S.u1 - S.u0) / 2, hl = (S.v1 - S.v0) / 2;
@@ -69,10 +76,11 @@ export function church(m: MeshBuilder, g: GenBuilding, low: number) {
     const louvre = (w: CladWall) => arched(w, w.len / 2, TOWER_TOP - 4.2, 1.3, 2.6, LOUVRE, 9);
     walls(m, f, T, low, TOWER_TOP, {
         w: (w) => {
-            const a = w.len / 2;
-            w.door(a, PL, 1.8, 2.9, { colour: DOOR, casing: TRIM, casingW: 0.18, double: true, crown: false });
-            wallFan(w, a, PL + 2.9, 1.05, 0, Math.PI, 0.03, TRIM, 14);
-            wallFan(w, a, PL + 2.9, 0.88, 0, Math.PI, 0.05, GLASS, 14);
+            const a = w.len / 2, gy = gAt(T.u0 - 1, (T.v0 + T.v1) / 2), sill = Math.min(PL, gy + 0.17);
+            w.door(a, sill, 1.8, 2.9, { colour: DOOR, casing: TRIM, casingW: 0.18, double: true, crown: false });
+            steps(w, a - 1.4, a + 1.4, gy, sill, STONE, 0.6);
+            wallFan(w, a, sill + 2.9, 1.05, 0, Math.PI, 0.03, TRIM, 14);
+            wallFan(w, a, sill + 2.9, 0.88, 0, Math.PI, 0.05, GLASS, 14);
             arched(w, a, 7.5, 1.2, 2.6);
             louvre(w);
         },
@@ -111,9 +119,9 @@ export function church(m: MeshBuilder, g: GenBuilding, low: number) {
     }
     frameBox(m, f, T.u0 + di - 0.15, T.u1 - di + 0.15, T.v0 + di - 0.15, T.v1 - di + 0.15, DRUM.top - 0.2, DRUM.top, TRIM);
     // the hood: bending in, in four steps (a bell's curve, roughly)
-    const s0 = Math.min(du, dv) + 0.3, s1 = 2 * LANTERN.half + 0.2, steps = [0, 0.3, 0.6, 0.85, 1];
-    for (let i = 0; i + 1 < steps.length; i++) {
-        const t0 = steps[i]!, t1 = steps[i + 1]!, k = (t: number) => s1 + (s0 - s1) * (1 - t) * (1 - t);
+    const s0 = Math.min(du, dv) + 0.3, s1 = 2 * LANTERN.half + 0.2, bend = [0, 0.3, 0.6, 0.85, 1];
+    for (let i = 0; i + 1 < bend.length; i++) {
+        const t0 = bend[i]!, t1 = bend[i + 1]!, k = (t: number) => s1 + (s0 - s1) * (1 - t) * (1 - t);
         frustum(m, f, tu, tv, k(t0), k(t1), DRUM.top + (HOOD - DRUM.top) * Math.sqrt(t0), DRUM.top + (HOOD - DRUM.top) * Math.sqrt(t1), COPPER);
     }
     const H = LANTERN.half;
@@ -131,7 +139,8 @@ export function church(m: MeshBuilder, g: GenBuilding, low: number) {
 }
 
 export default detail('Virestads kyrka', (s) => {
-    church(s.m, s.g, s.low);
+    const c = Math.cos(s.f.angle), sn = Math.sin(s.f.angle);
+    church(s.m, s.g, s.low, (x, z) => { const dx = x - s.f.cx, dz = z - s.f.cz; return s.ground(dx * c + dz * sn, -dx * sn + dz * c); });
 });
 
 /** What is solid: the nave and the sacristy to half their roofs, the tower to its hood. */

@@ -19,9 +19,12 @@
   ground, which falls about 2 m to the north and west.
 - **Nave:** five tall round-arched windows with small panes on each long side; a round window high up in the
   chancel wall, over the sacristy's roof; a copper gable roof.
-- **Sacristy:** a door in the middle of its south wall, a round-arched window to the east, a hipped copper roof.
-- **Tower:** the main door (two leaves under a half-round fanlight) in the west face; a round-arched window over
-  it and on the north and south faces; a louvred round-arched opening near the top on each face; a cornice.
+- **Sacristy:** a door in the middle of its south wall, two stone steps up from the ground in front of it, a
+  round-arched window to the east, a hipped copper roof.
+- **Tower:** the main door (two leaves under a half-round fanlight) in the west face, one stone step over the
+  ground in front of it (the ground there is some 2.5 m below the base, so the door does not stand on the
+  plinth); a round-arched window over it and on the north and south faces; a louvred round-arched opening near
+  the top on each face; a cornice.
 - **Tower top:** a balustrade round the edge; inside it a drum with the clock on each face; a copper hood bending
   in to a small white lantern with an opening on each face; its copper roof, a gilded ball and a cross.
 - **Collider:** the nave and the sacristy to half their roofs, the tower to the top of its hood.
@@ -37,5 +40,6 @@
 
 ## Not in the data
 
-- The church's door in `town/areas/virestad/places.gen.json` is on the sacristy's east wall (the wall nearest
-  a street). The main door is in the tower: `pnpm build-places` (core) takes this building's doors from here.
+- The church's door in `town/areas/virestad/places.gen.json` was on the sacristy's east wall (the wall nearest a
+  street): neither drawn door stood within a step of the ground, so `pnpm build-places` (core) passed them by.
+  Both do now; rebuilding Virestad's places takes the church's door from here.
