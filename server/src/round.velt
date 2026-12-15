@@ -1,0 +1,25 @@
+// What a game at a board is while it is played, whichever game it is: the four that the server
+// keeps turn by turn (discgolf.velt, minigolf.velt, pool.velt, shuffle.velt) are each a `Round`.
+// boardgames.velt seats people, holds their seats and ends games through this alone; a game's own
+// moves and its card go to its class (`g.round instanceof PoolRound`). A new game of this sort is
+// one class and one line in `start`.
+
+export interface Round {
+  isOver(): bool;
+  /** Everybody in it, those who play from the next hole or frame included; never the computer. */
+  seated(): i64[];
+  /** The hole, frame or round being played, from 0. */
+  holeNow(): number;
+  /** How many more can join now, of `most` in all. */
+  seats(most: number): number;
+  /** `id` (called `name`) joins. Who calls it checks `seats`. */
+  join(id: i64, name: string, now: number): void;
+  /** `id` leaves for good. */
+  remove(id: i64): void;
+  /** `id` dropped out (`on`) or came back: their seat is held. */
+  setAway(id: i64, on: bool): void;
+  /** The player who was `old` is `id` now (a new connection). */
+  rekey(old: i64, id: i64): void;
+  /** Moves it on, with at most `budget` steps of simulation; how many it took. */
+  tick(now: number, budget: number): number;
+}

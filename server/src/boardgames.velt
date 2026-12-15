@@ -6,6 +6,7 @@
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, SavedRound, SavedMatch } from "./protocol";
+import { Round } from "./round";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
 import { CourtMatch, CourtSend } from "./court";
@@ -30,12 +31,9 @@ type Game = {
   players: i64[];
   ready: i64[];      // in the lobby: who said they are ready
   ends: number;      // ms (server clock): the lobby's, the countdown's or the result's end; 0 while playing
-  golf: GolfRound | null;  // disc golf, once started
-  mini: MiniRound | null;  // bangolf, once started
+  round: Round | null;  // disc golf, bangolf, pool and shuffleboard, once started (round.velt)
   court: CourtMatch | null;  // badminton, once started
   match: MatchSeats | null;  // a match the server runs (the team games), once started
-  pool: PoolRound | null;  // pool, once started
-  shuffle: ShuffleRound | null;  // shuffleboard, once started
   away: i64[];       // who dropped out and is held (World.leave): no host while away
   sides: Map<i64, i64>;  // a team game: who plays for which side (0, 1), chosen in the lobby
   mode: i64;         // pingis: singel, dubbel or rundpingis (games.ts PINGIS_*), chosen in the lobby
@@ -157,7 +155,8 @@ export class BoardGames {
   atLie(id: i64, x: number, z: number): bool {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    const r = g == null ? null : g.golf;
+    const round = g == null ? null : g.round;
+    const r = round instanceof GolfRound ? round : null;
     return r != null && r.atLie(id, x, z);
   }
 
@@ -264,7 +263,7 @@ export class BoardGames {
       sides.set(id, 0);
     }
     const mode: i64 = 0;
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, golf: null, mini: null, court: null, match: null, pool: null, shuffle: null, away: [], sides, mode });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, round: null, court: null, match: null, away: [], sides, mode });
     return gid;
   }
 
@@ -325,11 +324,8 @@ export class BoardGames {
     if (tm != null) {
       return this.joinMatch(g, tm, id, at, b);
     }
-    const r = g.golf;
-    const mr = g.mini;
-    const pr = g.pool;
-    const sr = g.shuffle;
-    const seats = r != null ? r.seats(boardMax(g.kind)) : mr != null ? mr.seats(boardMax(g.kind)) : pr != null ? pr.seats(boardMax(g.kind)) : sr != null ? sr.seats(boardMax(g.kind)) : 0;
+    const r = g.round;
+    const seats = r == null ? 0 : r.seats(boardMax(g.kind));
     if (seats <= 0) {
       return "rundan tar inga fler just nu";
     }
@@ -349,13 +345,7 @@ export class BoardGames {
     }
     g.players.push(id);
     if (r != null) {
-      r.join(id, name);
-    } else if (mr != null) {
-      mr.join(id, name);
-    } else if (pr != null) {
-      pr.join(id, name, now);
-    } else if (sr != null) {
-      sr.join(id, name, now);
+      r.join(id, name, now);
     }
     return null;
   }
@@ -568,8 +558,7 @@ export class BoardGames {
   matchOver(gid: i64, now: number) {
     const g = this.games.get(gid);
     if (g != null && g.match != null && (g.phase == "playing" || g.phase == "counting")) {
-      g.phase = "over";
-      g.ends = now + BOARD_OVER_MS;
+      this.end(g, now);
     }
   }
 
@@ -588,22 +577,17 @@ export class BoardGames {
     }
     const b = this.board(g.board);
     const holes = b == null ? null : b.holes;
+    const called: string[] = [];
+    for (const p of g.players) {
+      const n = names.get(p);
+      called.push(n == null ? "" : n.clone());
+    }
     if (g.kind == "discgolf" && holes != null && holes.length > 0) {
-      const called: string[] = [];
-      for (const p of g.players) {
-        const n = names.get(p);
-        called.push(n == null ? "" : n.clone());
-      }
       const sheltered = b == null ? null : b.wind;
-      g.golf = new GolfRound(gid, g.board.clone(), holes, g.players.clone(), called, sheltered == null ? WIND_SHELTER : sheltered);
+      g.round = new GolfRound(gid, g.board.clone(), holes, g.players.clone(), called, sheltered == null ? WIND_SHELTER : sheltered);
     }
     if (g.kind == "minigolf") {
-      const called: string[] = [];
-      for (const p of g.players) {
-        const n = names.get(p);
-        called.push(n == null ? "" : n.clone());
-      }
-      g.mini = new MiniRound(gid, g.board.clone(), g.players.clone(), called);
+      g.round = new MiniRound(gid, g.board.clone(), g.players.clone(), called);
     }
     if (g.kind == "pingis") {
       const t = b == null ? null : b.table;
@@ -628,21 +612,11 @@ export class BoardGames {
       g.court = new CourtMatch(now + BOARD_COUNT_MS);
     }
     if (g.kind == "pool") {
-      const called: string[] = [];
-      for (const p of g.players) {
-        const n = names.get(p);
-        called.push(n == null ? "" : n.clone());
-      }
-      g.pool = new PoolRound(gid, g.board.clone(), g.players.clone(), called, now);
+      g.round = new PoolRound(gid, g.board.clone(), g.players.clone(), called, now);
     }
     if (g.kind == "shuffleboard") {
-      const called: string[] = [];
-      for (const p of g.players) {
-        const n = names.get(p);
-        called.push(n == null ? "" : n.clone());
-      }
       const t = b == null ? null : b.table;
-      g.shuffle = new ShuffleRound(gid, g.board.clone(), shufLen(t == null ? 4.3 : t.length), g.players.clone(), called, now);
+      g.round = new ShuffleRound(gid, g.board.clone(), shufLen(t == null ? 4.3 : t.length), g.players.clone(), called, now);
     }
     g.phase = "counting";
     g.ends = now + BOARD_COUNT_MS;
@@ -653,15 +627,15 @@ export class BoardGames {
   golf(id: i64, m: GolfMsg, now: number): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    const r = g == null ? null : g.golf;
+    const round = g == null ? null : g.round;
+    const r = round instanceof GolfRound ? round : null;
     const live = g != null && (g.phase == "playing" || (g.phase == "counting" && m.action == "wind"));
     if (g == null || r == null || !live) {
       return "du spelar ingen runda";
     }
     const why = m.action == "throw" ? r.throwDisc(id, m, now) : m.action == "wind" ? r.reportWind(id, m) : r.landed(id, m, now);
     if (r.isOver()) {
-      g.phase = "over";
-      g.ends = now + BOARD_OVER_MS;
+      this.end(g, now);
     }
     return why;
   }
@@ -670,14 +644,14 @@ export class BoardGames {
   minigolf(id: i64, m: MiniMsg, now: number): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    const r = g == null ? null : g.mini;
+    const round = g == null ? null : g.round;
+    const r = round instanceof MiniRound ? round : null;
     if (g == null || r == null || g.phase != "playing") {
       return "du spelar ingen runda";
     }
     const why = m.action == "hit" ? r.hit(id, m, now) : r.rest(id, m);
     if (r.isOver()) {
-      g.phase = "over";
-      g.ends = now + BOARD_OVER_MS;
+      this.end(g, now);
     }
     return why;
   }
@@ -692,8 +666,7 @@ export class BoardGames {
     }
     const why = c.message(id, g.host, g.players, action, data, a, b, now, out);
     if (c.isOver()) {
-      g.phase = "over";
-      g.ends = now + BOARD_OVER_MS;
+      this.end(g, now);
     }
     return why;
   }
@@ -702,14 +675,14 @@ export class BoardGames {
   pool(id: i64, m: PoolMsg, now: number): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    const r = g == null ? null : g.pool;
+    const round = g == null ? null : g.round;
+    const r = round instanceof PoolRound ? round : null;
     if (g == null || r == null || g.phase != "playing") {
       return "du spelar inte vid bordet";
     }
     const why = r.msg(id, m, now);
     if (r.isOver()) {
-      g.phase = "over";
-      g.ends = now + BOARD_OVER_MS;
+      this.end(g, now);
     }
     return why;
   }
@@ -718,14 +691,14 @@ export class BoardGames {
   shuffle(id: i64, m: ShufMsg, now: number): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    const r = g == null ? null : g.shuffle;
+    const round = g == null ? null : g.round;
+    const r = round instanceof ShuffleRound ? round : null;
     if (g == null || r == null || g.phase != "playing") {
       return "du spelar inte vid bordet";
     }
     const why = r.msg(id, m, now);
     if (r.isOver()) {
-      g.phase = "over";
-      g.ends = now + BOARD_OVER_MS;
+      this.end(g, now);
     }
     return why;
   }
@@ -734,10 +707,10 @@ export class BoardGames {
   shuffleCards(): ShufOut[] {
     const out: ShufOut[] = [];
     for (const g of this.games.values()) {
-      const r = g.shuffle;
+      const r = g.round;
       const b = this.board(g.board);
       const t = b == null ? null : b.table;
-      if (r != null && b != null) {
+      if (r instanceof ShuffleRound && b != null) {
         out.push({ ids: r.seated(), card: r.card(), x: t == null ? b.x : t.x, z: t == null ? b.z : t.z });
       }
     }
@@ -748,10 +721,10 @@ export class BoardGames {
   poolCards(): PoolOut[] {
     const out: PoolOut[] = [];
     for (const g of this.games.values()) {
-      const r = g.pool;
+      const r = g.round;
       const b = this.board(g.board);
       const t = b == null ? null : b.table;
-      if (r != null && b != null) {
+      if (r instanceof PoolRound && b != null) {
         out.push({ ids: r.seated(), card: r.card(), x: t == null ? b.x : t.x, z: t == null ? b.z : t.z });
       }
     }
@@ -762,8 +735,8 @@ export class BoardGames {
   miniCards(): MiniOut[] {
     const out: MiniOut[] = [];
     for (const g of this.games.values()) {
-      const r = g.mini;
-      if (r != null) {
+      const r = g.round;
+      if (r instanceof MiniRound) {
         out.push({ ids: g.players.clone(), card: r.card() });
       }
     }
@@ -774,8 +747,8 @@ export class BoardGames {
   cards(): CardOut[] {
     const out: CardOut[] = [];
     for (const g of this.games.values()) {
-      const r = g.golf;
-      if (r != null) {
+      const r = g.round;
+      if (r instanceof GolfRound) {
         out.push({ ids: g.players.clone(), card: r.card() });
       }
     }
@@ -803,21 +776,9 @@ export class BoardGames {
         g.sides.delete(old);
         g.sides.set(id, side);
       }
-      const r = g.golf;
+      const r = g.round;
       if (r != null) {
         r.rekey(old, id);
-      }
-      const mr = g.mini;
-      if (mr != null) {
-        mr.rekey(old, id);
-      }
-      const pr = g.pool;
-      if (pr != null) {
-        pr.rekey(old, id);
-      }
-      const sr = g.shuffle;
-      if (sr != null) {
-        sr.rekey(old, id);
       }
     }
   }
@@ -826,8 +787,8 @@ export class BoardGames {
   save(seats: Map<i64, string>): SavedRound[] {
     const out: SavedRound[] = [];
     for (const g of this.games.values()) {
-      const r = g.golf;
-      if (r == null || (g.phase != "playing" && g.phase != "counting")) {
+      const r = g.round;
+      if (!(r instanceof GolfRound) || (g.phase != "playing" && g.phase != "counting")) {
         continue;
       }
       const host = seats.get(g.host);
@@ -892,7 +853,7 @@ export class BoardGames {
         sides.set(seats[i], (i % 2) as i64);
       }
     }
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: null, mini: null, court: null, match, pool: null, shuffle: null, away: [], sides, mode });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: null, court: null, match, away: [], sides, mode });
     return true;
   }
 
@@ -919,7 +880,7 @@ export class BoardGames {
     const players = r.seated();
     const h = free.get(s.host);
     const host = h != null && contains(players, h) ? h : players[0];
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, golf: r, mini: null, court: null, match: null, pool: null, shuffle: null, away: [], sides: new Map<i64, i64>(), mode: 0 });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: r, court: null, match: null, away: [], sides: new Map<i64, i64>(), mode: 0 });
     return true;
   }
 
@@ -936,21 +897,9 @@ export class BoardGames {
     if (on && g.host == id && g.phase == "lobby") {
       this.passHost(g, names);
     }
-    const r = g.golf;
+    const r = g.round;
     if (r != null) {
       r.setAway(id, on);
-    }
-    const mr = g.mini;
-    if (mr != null) {
-      mr.setAway(id, on);
-    }
-    const pr = g.pool;
-    if (pr != null) {
-      pr.setAway(id, on);
-    }
-    const sr = g.shuffle;
-    if (sr != null) {
-      sr.setAway(id, on);
     }
   }
 
@@ -983,44 +932,18 @@ export class BoardGames {
     }
     g.ready = without(g.ready, id);
     g.away = without(g.away, id);
-    const r = g.golf;
+    const r = g.round;
     if (r != null) {
       r.remove(id);
       if (r.isOver() && (g.phase == "playing" || g.phase == "counting") && g.players.length > 0) {
-        g.phase = "over";
-        g.ends = now + BOARD_OVER_MS;
-      }
-    }
-    const mr = g.mini;
-    if (mr != null) {
-      mr.remove(id);
-      if (mr.isOver() && (g.phase == "playing" || g.phase == "counting") && g.players.length > 0) {
-        g.phase = "over";
-        g.ends = now + BOARD_OVER_MS;
-      }
-    }
-    const pr = g.pool;
-    if (pr != null) {
-      pr.remove(id);
-      if (pr.isOver() && (g.phase == "playing" || g.phase == "counting") && g.players.length > 0) {
-        g.phase = "over";
-        g.ends = now + BOARD_OVER_MS;
-      }
-    }
-    const sr = g.shuffle;
-    if (sr != null) {
-      sr.remove(id);
-      if (sr.isOver() && (g.phase == "playing" || g.phase == "counting") && g.players.length > 0) {
-        g.phase = "over";
-        g.ends = now + BOARD_OVER_MS;
+        this.end(g, now);
       }
     }
     if (g.players.length == 0) {
       if (g.phase == "lobby") {
         this.games.delete(gid);
       } else {
-        g.phase = "over";
-        g.ends = now + BOARD_OVER_MS;
+        this.end(g, now);
       }
       return;
     }
@@ -1078,20 +1001,11 @@ export class BoardGames {
         g.phase = "playing";
         g.ends = 0;
       }
-      const r = g.golf;
-      if (r != null && g.phase == "playing") {
-        r.tick(now);
+      const r = g.round;
+      if (r != null && g.phase == "playing" && !oneAtATime(g.kind)) {
+        r.tick(now, 0);
         if (r.isOver()) {
-          g.phase = "over";
-          g.ends = now + BOARD_OVER_MS;
-        }
-      }
-      const mr = g.mini;
-      if (mr != null && g.phase == "playing") {
-        mr.tick(now);
-        if (mr.isOver()) {
-          g.phase = "over";
-          g.ends = now + BOARD_OVER_MS;
+          this.end(g, now);
         }
       }
       const cm = g.court;
@@ -1101,57 +1015,15 @@ export class BoardGames {
           this.passHost(g, names);
         }
         if (cm.isOver()) {
-          g.phase = "over";
-          g.ends = now + BOARD_OVER_MS;
+          this.end(g, now);
         }
       }
     }
-    // the pool tables share one budget, the one that waited longest first
+    // the tables share one budget, pool's first, then what is left of it to shuffleboard's: in
+    // each the one that waited longest first
     this.poolNext = this.poolNext + 1;
-    const tables: PoolRound[] = [];
-    const ids: i64[] = [];
-    for (const [gid, g] of this.games) {
-      const pr = g.pool;
-      if (pr != null && g.phase == "playing") {
-        tables.push(pr);
-        ids.push(gid);
-      }
-    }
-    for (let k: i64 = 0; k < tables.length as i64; k++) {
-      const i = ((this.poolNext + k) % (tables.length as i64)) as usize;
-      const pr = tables[i];
-      const share = Math.max(200, budget);
-      budget = budget - pr.tick(now, share);
-      if (pr.isOver()) {
-        const g = this.games.get(ids[i]);
-        if (g != null && g.phase == "playing") {
-          g.phase = "over";
-          g.ends = now + BOARD_OVER_MS;
-        }
-      }
-    }
-    // shuffleboard's tables, from what is left of it
-    const shuf: ShuffleRound[] = [];
-    const sids: i64[] = [];
-    for (const [gid, g] of this.games) {
-      const sr = g.shuffle;
-      if (sr != null && g.phase == "playing") {
-        shuf.push(sr);
-        sids.push(gid);
-      }
-    }
-    for (let k: i64 = 0; k < shuf.length as i64; k++) {
-      const i = ((this.poolNext + k) % (shuf.length as i64)) as usize;
-      const sr = shuf[i];
-      budget = budget - sr.tick(now, Math.max(200, budget));
-      if (sr.isOver()) {
-        const g = this.games.get(sids[i]);
-        if (g != null && g.phase == "playing") {
-          g.phase = "over";
-          g.ends = now + BOARD_OVER_MS;
-        }
-      }
-    }
+    budget = this.tickTables("pool", now, budget);
+    this.tickTables("shuffleboard", now, budget);
     const gone: i64[] = [];
     for (const [gid, g] of this.games) {
       if (g.ends > 0 && now >= g.ends) {
@@ -1163,17 +1035,37 @@ export class BoardGames {
     }
   }
 
+  /** Moves `kind`'s tables on within `budget` steps of simulation; what is left of it. */
+  private tickTables(kind: GameKind, now: number, budget: number): number {
+    const tables = Array.from(this.games.values()).filter((g) => g.kind == kind && g.phase == "playing");
+    let left = budget;
+    for (let k: i64 = 0; k < tables.length as i64; k++) {
+      const g = tables[((this.poolNext + k) % (tables.length as i64)) as usize];
+      const r = g.round;
+      if (r != null) {
+        left = left - r.tick(now, Math.max(200, left));
+        if (r.isOver()) {
+          this.end(g, now);
+        }
+      }
+    }
+    return left;
+  }
+
+  /** Game `g` is over: its result shows for a while. */
+  private end(g: Game, now: number) {
+    g.phase = "over";
+    g.ends = now + BOARD_OVER_MS;
+  }
+
   list(now: number): GameInfo[] {
     const out: GameInfo[] = [];
     for (const g of this.games.values()) {
       const left = g.phase == "over" || g.phase == "counting" ? Math.max(0, g.ends - now) : 0;
-      const r = g.golf;
-      const mr = g.mini;
-      const pr = g.pool;
-      const sr = g.shuffle;
+      const r = g.round;
       const most = boardMax(g.kind);
-      const seats = g.phase == "lobby" ? Math.max(0, most - g.players.length) : g.phase == "over" ? 0 : g.match != null ? this.matchRoom(g) as number : r != null ? r.seats(most) : mr != null ? mr.seats(most) : pr != null ? pr.seats(most) : sr != null ? sr.seats(most) : 0;
-      const hole = g.phase == "lobby" ? -1 : r != null ? r.holeNow() : mr != null ? mr.holeNow() : pr != null ? pr.holeNow() : sr != null ? sr.holeNow() : -1;
+      const seats = g.phase == "lobby" ? Math.max(0, most - g.players.length) : g.phase == "over" ? 0 : g.match != null ? this.matchRoom(g) as number : r != null ? r.seats(most) : 0;
+      const hole = g.phase == "lobby" ? -1 : r != null ? r.holeNow() : -1;
       out.push({
         id: g.id as number, kind: g.kind, board: g.board.clone(), host: g.host as number, hostName: g.hostName.clone(), phase: g.phase,
         players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "", ready: g.ready.map((p) => p as number),

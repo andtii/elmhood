@@ -9,6 +9,7 @@
 // table is racked again for a frame between them. A shot clock keeps nobody waiting long; a player
 // who leaves gives the frame to the other; the table ends when nobody is left, or nobody shoots.
 // Plain synchronous state, kept inside World behind its Mutex.
+import { Round } from "./round";
 import { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "./protocol";
 import { POOL_BOT, POOL_SHOT_MS, POOL_AWAY_MS, POOL_IDLE_MS, POOL_MSG_MS, POOL_STEP_MS, poolBalls, poolSpots, poolJudge, poolRespotEight, poolHeadSpot, poolShotOk } from "../../packages/protocol/src/pool";
 import { PoolBall, PoolCue, PoolRun, poolRack, poolStart, poolStep, poolCanPlace, poolBall } from "../../packages/protocol/src/poolSim";
@@ -43,7 +44,7 @@ type Taken = {
   at: number;
 };
 
-export class PoolRound {
+export class PoolRound implements Round {
   private game: i64;
   private board: string;
   private chairs: Seat[] = [];

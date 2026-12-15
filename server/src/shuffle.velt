@@ -8,6 +8,7 @@
 // end). Somebody who comes to a table being played sits down from the next round, on the side
 // with fewer players. A throw clock keeps nobody waiting; a player who leaves takes their seat
 // with them, and a side with nobody left loses. Plain synchronous state, kept inside World.
+import { Round } from "./round";
 import { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "./protocol";
 import { SHUF_BOT, SHUF_PUCKS, SHUF_TO, SHUF_THROW_MS, SHUF_AWAY_MS, SHUF_IDLE_MS, SHUF_MSG_MS, SHUF_STEP_MS, shufThrowOk, shufScore, shufKeep, shufPucks, ShufSearch, shufBotStart, shufBotStep, shufBotThrow } from "../../packages/protocol/src/shuffle";
 import { ShufCue, ShufRun, shufStart, shufStep } from "../../packages/protocol/src/shuffleSim";
@@ -36,7 +37,7 @@ type Taken = {
   at: number;
 };
 
-export class ShuffleRound {
+export class ShuffleRound implements Round {
   private game: i64;
   private board: string;
   private len: number;
