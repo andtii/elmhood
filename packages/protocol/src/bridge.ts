@@ -6,7 +6,9 @@
 // Hallandsvägen over Knutsgatan, the railway, Västergatan and Ikeagatan (about 300 m). Seen: Street
 // View, May and June 2026, from the deck every 15 m and from the streets below (looked at only). The
 // heights are the cameras' (whole metres, about 2 m over the road), checked against the top of rail
-// (142.4 m): one long hump, highest over the tracks, no dips.
+// (142.4 m): one long hump, highest over the tracks, no dips. Read against the rail, so they move with it (railTop.ts).
+import { railAlong, railLine } from './railTop.ts';
+
 type XZ = [number, number];
 
 export type Bridge = {
@@ -46,8 +48,8 @@ export const HALLANDSBRON: Bridge = {
     axis: [[146.09, 133.74], [128.4, 130.77], [101.27, 125.98], [74.31, 120.9], [56.31, 117.34], [38.28, 113.62], [20.29, 110.14], [2.17, 106.12],
         [-15.83, 102.02], [-33.82, 97.88], [-51.9, 93.44], [-69.92, 88.81], [-97.03, 81.58], [-132.99, 71.64], [-169.24, 60.36], [-223.21, 42.87],
         [-250.32, 32.98], [-295.28, 16.07], [-331.51, 2.31], [-345, -2.9]],
-    profile: [[160, 150.2], [130, 150.25], [100, 150.45], [70, 150.85], [40, 151.2], [10, 151.45], [-15, 151.5], [-40, 151.25], [-73, 150.5], [-115, 149.35],
-        [-146, 148.4], [-176, 147.4], [-205, 146.4], [-235, 145.4], [-265, 144.4], [-290, 143.6], [-314, 142.85], [-340, 142.1], [-362, 141.6]],
+    profile: railAlong([[160, 150.2], [130, 150.25], [100, 150.45], [70, 150.85], [40, 151.2], [10, 151.45], [-15, 151.5], [-40, 151.25], [-73, 150.5], [-115, 149.35],
+        [-146, 148.4], [-176, 147.4], [-205, 146.4], [-235, 145.4], [-265, 144.4], [-290, 143.6], [-314, 142.85], [-340, 142.1], [-362, 141.6]]),
     east: 78, west: -237,
     abutments: [65.5, -222.5],
     joints: [6, -108],
@@ -117,19 +119,19 @@ export function bridgeHeight(b: Bridge, x: number): number {
 
 /** The cycle tunnel under Hallandsvägen by the second roundabout (Hallandstunneln), and the paths down to
  *  it: their heights (m over the sea), judged from Street View (May 2026): the floor some 4 m under the
- *  road, yellow walls, the paths rising through grass. */
+ *  road, yellow walls, the paths rising through grass. Read against the rail, as the bridge's. */
 export const UNDERPASS = {
     tunnel: 'w1409396037', walls: '#d9a92c',
     /** the ways whose heights are along `lines`, where they are within 3 m of one */
     ways: ['w1409396037', 'w70186140', 'w70186141', 'w70186143'],
-    lines: [
+    lines: ([
         // north end to south end, and up to Bäckgatan south
         [[-338.1, -17, 138], [-350, 15, 138], [-352.6, 18.3, 138.2], [-360.1, 24, 139.1], [-366.1, 27.5, 139.7], [-375.2, 32.8, 140.6], [-382.4, 39.3, 141.3], [-385.4, 42.9, 141.55]],
         // from the north end along Bäckgatan north
         [[-338.1, -17, 138], [-337.2, -19, 138.1], [-344.6, -25.4, 138.9], [-350.1, -30.3, 139.5], [-355.9, -38, 140.3], [-360.1, -47.7, 141.1], [-362.4, -57.8, 141.9]],
         // and up beside Hallandsvägen
         [[-337.2, -19, 138.1], [-330, -15.6, 138.9], [-321, -11.3, 140.1], [-313, -7.5, 141.3], [-307.2, -4.8, 142.2]],
-    ] as [number, number, number][][],
+    ] as [number, number, number][][]).map((l) => railLine(l)),
 };
 
 /** The height of the nearest of the underpass's lines, and how far off it is. */
