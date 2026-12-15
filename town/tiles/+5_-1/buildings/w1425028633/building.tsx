@@ -12,7 +12,7 @@ const BOARD = new Color('#85878a'), BATTEN = new Color('#6b6d70'), ROOF = new Co
 
 /** u along the south front from its west end, v out over the terrace. */
 const SW: [number, number] = [1379.6, -2.7], ANGLE = 0.165;
-const FLOOR = 145.48, L = 25, D = 15.8;
+const FLOOR = 145.95, L = 25, D = 15.8;
 const frame = () => new LocalFrame(SW[0], SW[1], ANGLE, FLOOR);
 /** The south eave, where the low slope meets the steep one, the ridge and the north eave: [v, height]. */
 const S: [number, number] = [0, 4], BREAK: [number, number] = [-5.5, 4.8], RIDGE: [number, number] = [-10.4, 9], NORTH: [number, number] = [-D, 3.7];
