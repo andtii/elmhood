@@ -121,6 +121,9 @@ Cloudflare placed in North America; a Durable Object never moves, so the town is
   it was at the move; whatever was written in the new one after (notes, scores, rounds, the bus
   quota's day, the boards read since) stays there and is not seen. Moving again after going back needs
   a new `name` (the new object has its mark).
+- **How the tick keeps its time**: `/health` says `tick: { n, gap, work, workMax }` for the last minute: ticks, the longest gap between two
+  (ms; 66.7 is on time), and a tick's own work, mean and longest (ms). A long gap with little work: something else held the server
+  (a feed being read, too little processor).
 - **Where it is now**: `/health` says `town: { jurisdiction, colo }` (the object's data centre, from
   Cloudflare's trace) and the container's `region` and `country` (`CLOUDFLARE_REGION`,
   `CLOUDFLARE_COUNTRY_A2`, set by Cloudflare's runtime).
