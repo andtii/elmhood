@@ -39,9 +39,9 @@ Per-Inge Ohlssons isgata 4, Diö. The village's ice rink, home of Diö GoIF's ho
 - The low houses' sizes and heights, from how they look in Street View; the club's badge is only a plate.
 - The inside: no picture of it. The rink's size (a full 60 × 30 m rink does not fit with stands in a 67.5 × 38 m
   hall), the stands' side and size.
-- The ramp's fall at the door, `DOOR_DROP` = 0.23 m, and the low houses' ground (`gnd` in `hall.ts`): the terrain
+- The ramp's fall at the door, `DOOR_DROP` = 0.37 m, and the low houses' ground (`gnd` in `hall.ts`): the terrain
   sampled once from `tile.gen.json`, again on Lantmäteriet's ground (2026-12-15: the floor, the generated base,
-  went from 145.86 to 145.01 m, the ice in `games.json` with it). If the terrain changes, sample it again.
+  went from 145.86 to 141.62 m, the ice in `games.json` with it). If the terrain changes, sample it again.
 
 ## Gaps
 - No changing rooms, kiosk, ice machine garage or refrigeration plant inside.

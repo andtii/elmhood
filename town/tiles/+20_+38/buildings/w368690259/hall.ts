@@ -22,9 +22,9 @@ export const GOAL = { w: 1.83, h: 1.22, d: 1.0 };
 /** The way in: a glazed double door in the high long side (v = -HV), and the gate to the ice by
  *  the home bench. */
 export const DOOR = { u: -24, w: 2.4, h: 2.5 };
-/** How far the ground before the door lies below the floor (m): terrain measured 1.5 m out, 144.78 against base 145.01 (Lantmäteriet's ground).
+/** How far the ground before the door lies below the floor (m): terrain measured 1.5 m out, 141.25 against base 141.62 (Lantmäteriet's ground).
  *  Both the drawn ramp and its collider use it, since `collider(gen)` has no `heightAt`. */
-export const DOOR_DROP = 0.23;
+export const DOOR_DROP = 0.37;
 /** The players' benches on the side of the door (v < 0), and the gates in the boards there. */
 export const BENCHES = [{ u0: -9, u1: -2 }, { u0: 2, u1: 9 }];
 export const GATE_W = 1.2;
@@ -51,6 +51,6 @@ export function rinkOutline(inset = 0, n = 10): [number, number][] {
  *  grey-green box between them. u0..u1, v0..v1 in the frame; `gnd`, the ground below the floor in the
  *  middle of their outer side (sampled from tile.gen.json's terrain once, as DOOR_DROP was: `collider(gen)`
  *  has no `heightAt`); `h`, their height above it. */
-export const ANNEX_BLACK = { u0: HU, u1: HU + 6.3, v0: 10, v1: HV, gnd: -3.79, h: 5.0 };
-export const ANNEX_WHITE = { u0: HU, u1: HU + 9.3, v0: -HV, v1: 4, gnd: -2.27, h: 3.3 };
-export const BOX = { u0: HU + 0.6, u1: HU + 3.0, v0: 5.4, v1: 8.2, gnd: -3.31, h: 2.6 };
+export const ANNEX_BLACK = { u0: HU, u1: HU + 6.3, v0: 10, v1: HV, gnd: -0.53, h: 5.0 };
+export const ANNEX_WHITE = { u0: HU, u1: HU + 9.3, v0: -HV, v1: 4, gnd: 0, h: 3.3 };
+export const BOX = { u0: HU + 0.6, u1: HU + 3.0, v0: 5.4, v1: 8.2, gnd: -0.36, h: 2.6 };
