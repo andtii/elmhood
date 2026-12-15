@@ -18,7 +18,7 @@
 import { delay } from "velt/time";
 import { feedSaid } from "./feeds";
 import { setting } from "./env";
-import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, CameKept, settleCame, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, Made, Told, putMade, settleMade } from "./protocol";
+import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, CameKept, settleCame, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, BRANCH_LEAD, settleBranch, yieldBranch, Made, Told, putMade, settleMade } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
 import { CrossingFile, Closing, closingsOf } from "../../packages/protocol/src/crossings";
 import { Run, About, Absent, Wait, TvPos, NEAR_N, nothingAbsent, onFix, placeOf, pointOf, nearBoard, reported, unknown, withGps } from "./trainpos";
@@ -88,17 +88,22 @@ let turnKept: Map<string, TurnKept> = new Map<string, TurnKept>();   // when one
 let made: Map<string, Made> = new Map<string, Made>();        // what each train is made of, by its number
 let freight: FreightRun[] = [];
 let freightTo: number = 0;                                    // settled up to here (0: not yet)
+let branch: FreightRun[] = [];                                // the branch's (branchFreight.ts), the same way
+let branchTo: number = 0;
 let passes: Map<string, Busy> = new Map<string, Busy>();      // when those that don't stop here pass, by run
 
-/** The freight trains as they stand now, among these trains and the ones that pass. */
-function freightNow(trains: TrainCall[], now: number): FreightRun[] {
-  const busy = busyAt(trains);
-  for (const b of passes.values()) {
-    busy.push(b.clone());
+/** Puts the freight trains as they stand now, among its trains and the ones that pass, on a board. */
+function freightNow(b: TrainBoard, now: number) {
+  const busy = busyAt(b.trains);
+  for (const p of passes.values()) {
+    busy.push(p.clone());
   }
   freight = settleFreight(yieldFreight(freight, busy, now), busy, freightTo, now);
   freightTo = now + FREIGHT_LEAD;
-  return freight.clone();
+  branch = settleBranch(yieldBranch(branch, busy, now), busy, freight, branchTo, now);
+  branchTo = now + BRANCH_LEAD;
+  b.freight = freight.clone();
+  b.branch = branch.clone();
 }
 
 /** The trains as they run, for the server that takes over from this one (packages/protocol/src/trainKeep.ts). */
@@ -118,6 +123,8 @@ export type TrainsKept = {
   made: { id: string; k: Made }[];
   freight: FreightRun[];
   freightTo: number;
+  branch?: FreightRun[];      // (a server from before them kept none)
+  branchTo?: number;
   passes: { id: string; k: Busy }[];
 };
 
@@ -144,7 +151,7 @@ export function keptTrains(now: number): TrainsKept {
     at: live ? now : 0, board: board.clone(), announced: announced.clone(), runs: listOf(runs).map((x) => x.k.clone()), about: listOf(about),
     alive: absent.alive, reports: listOf(absent.reports), waits: listOf(absent.waits),
     line: listOf(lineKept), came: listOf(cameKept), gone: listOf(goKept), turned: listOf(turnKept), made: listOf(made),
-    freight: freight.clone(), freightTo, passes: listOf(passes),
+    freight: freight.clone(), freightTo, branch: branch.clone(), branchTo, passes: listOf(passes),
   };
 }
 
@@ -171,10 +178,12 @@ export function takeTrains(k: TrainsKept, now: number) {
   made = mapOf(k.made);
   freight = k.freight.clone();
   freightTo = k.freightTo;
+  branch = (k.branch ?? []).clone();
+  branchTo = k.branchTo ?? 0;
   passes = mapOf(k.passes);
   if (board.source == "live") {
     board.trains = boardTrains(announced, runs, about, lineKept, now, made, goKept, turnKept, absent, cameKept, true);
-    board.freight = freightNow(board.trains, now);
+    freightNow(board, now);
     board.near = nearBoard(runs, announced, about, now);
   } else {
     announced = k.announced.clone();
@@ -186,7 +195,7 @@ export function takeTrains(k: TrainsKept, now: number) {
 /** The sample, with the freight trains. */
 function samples(now: number, note: string): TrainBoard {
   const b = sampleBoard(now, note);
-  b.freight = freightNow(b.trains, now);
+  freightNow(b, now);
   return b;
 }
 
@@ -205,7 +214,7 @@ export function currentBoard(): TrainBoard {
 /** The level crossings' closings for the trains as the clients are told of them (packages/protocol/src/crossings.ts), over
  *  before `now` left out. Doesn't count as a player asking. */
 export function closingsNow(file: CrossingFile, now: number): Closing[] {
-  return closingsOf(file, board.trains, board.others ?? [], board.freight ?? [], now);
+  return closingsOf(file, board.trains, board.others ?? [], (board.freight ?? []).concat(board.branch ?? []), now);
 }
 
 export function sampleBoard(now: number, note: string): TrainBoard {
@@ -622,7 +631,7 @@ async function refreshGps(key: string) {
   }
   const now = Date.now();
   board.trains = boardTrains(announced, runs, about, lineKept, now, made, goKept, turnKept, absent, cameKept, now - lastAsked < IDLE_MS);
-  board.freight = freightNow(board.trains, now);
+  freightNow(board, now);
   board.near = nearBoard(runs, announced, about, now);
 }
 
@@ -716,7 +725,8 @@ async function refresh(key: string) {
     settleMade(made, toldOf(all), now);
     reportsFrom(absent, all, announced, line.map((l) => l.sig));
     const trains = boardTrains(announced, runs, about, lineKept, now, made, goKept, turnKept, absent, cameKept, now - lastAsked < IDLE_MS);
-    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others, freight: freightNow(trains, now) };
+    board = { source: "live", station: STATION, now, updated: now, note: "Trafikverket open API (TrainAnnouncement)", trains, near: nearBoard(runs, announced, about, now), others };
+    freightNow(board, now);
     feedSaid("Tågen", true, now);
   } catch (e) {
     console.log(`trains: live timetable failed: ${e.message}`);

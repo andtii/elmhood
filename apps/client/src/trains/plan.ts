@@ -16,7 +16,7 @@
 //   originating     appears standing 8 min before departure (unless it came in as above)
 //
 // A train whose GPS the server follows comes when that says (`arrives`).
-import { approachTime, arrives, changesAt, lasting, leaves, leaveTime, profileOf, runs, STOOD, turnsBack, type TrainCall } from '@elmhood/protocol';
+import { approachTime, arrives, BRANCH, changesAt, lasting, leaves, leaveTime, profileOf, runs, STOOD, turnsBack, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line } from '../world/rail/railData.ts';
 import { route, stopOn, stationOn } from './route.ts';
 import { consist, turned, type Car } from './consist.ts';
@@ -60,8 +60,8 @@ const pick = (...v: (number | undefined)[]) => v.find((x) => x != null && x > 0)
 
 export { freightCall } from '@elmhood/protocol';
 
-/** `p`, nowhere from `off` on (a freight train that gave way). */
-export const goneFrom = (p: Plan, off: number | undefined): Plan => (off == null || off >= p.t1 ? p : { ...p, t1: off });
+/** `p`, nowhere from `off` on (a freight train that gave way), nor before `on` (one of the branch's). */
+export const goneFrom = (p: Plan, off: number | undefined, on = p.t0): Plan => ({ ...p, t0: Math.max(p.t0, on), t1: Math.min(p.t1, off ?? p.t1) });
 
 export function makePlans(calls: TrainCall[]): Plan[] {
     const plans: Plan[] = [];
@@ -97,7 +97,7 @@ function plan(c: TrainCall, from?: TrainCall, back?: TrainCall): Plan | null {
 
     // freight trains pass without stopping
     if (c.pass || c.kind === 'freight') {
-        const l = route(dir, '', 'through');
+        const l = route(dir, c.track === BRANCH ? BRANCH : '', 'through');
         const tp = pick(c.arrGps, c.arrAct, c.depAct, c.arrEst, c.depEst, c.arr, c.dep);
         if (!l || tp == null) return null;
         const sRef = stationOn(l), V = c.speed ? Math.max(15, Math.min(56, c.speed)) : pr.vPass;

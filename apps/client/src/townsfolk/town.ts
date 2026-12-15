@@ -9,13 +9,38 @@ import { facing, look, type Pause } from './gather.ts';
 import { hurry, sitsOut, staysIn } from './mood.ts';
 import type { Weather } from '../sky/weather.ts';
 import { LOOKS } from './looks.ts';
+import type { Closing, Crossing } from '@elmhood/protocol';
+import { mayGo, slowness, tracksOn, type Track } from './tracks.ts';
 
 /** Somebody on their way. */
 export type Walker = {
     w: Walk; path: Path; pause: Pause | null;
     /** this client's own: ms behind the shared walk (held up by a car), m stepped aside to the right, where they face */
     lag: number; side: number; yaw: number;
+    /** the level crossings on their way, how long after one opens they set off (ms), and how much of `lag` is the waiting there */
+    tracks: Track[]; slow: number; shut: number;
+    /** how far along they were last drawn (m) */
+    s: number;
 };
+
+/** Held up, they make up the time by walking this much faster. */
+export const CATCH_UP = 0.35;
+
+/** How far behind (ms) the closings have walker k at moment t: somebody who has been on their way for a while. */
+export function heldBy(k: Pick<Walker, 'w' | 'pause' | 'tracks' | 'slow'>, t: number, closings: readonly Closing[]): number {
+    const v = (k.w.speed * k.w.hurry) / 1000, p = k.pause;
+    let lag = 0, from = k.w.start;
+    for (const r of k.tracks) {
+        const due = k.w.start + (r.from - 0.02) / v + (p && r.from > p.s ? p.ms : 0);
+        lag = Math.max(0, lag - Math.max(0, Math.min(t, due + lag) - from) * CATCH_UP);
+        const at = due + lag;
+        if (at >= t) return lag;
+        const go = Math.min(t, mayGo(closings, r.id, at, k.slow));
+        lag += go - at;
+        from = go;
+    }
+    return Math.max(0, lag - (t - from) * CATCH_UP);
+}
 
 /** How far (m) walker k is at moment t, without what this client holds them up (`lag`). */
 export function wayAt(k: Pick<Walker, 'w' | 'pause'>, t: number, lag = 0): number {
@@ -40,6 +65,9 @@ export class Town {
     private off: Mount | null = null;
     /** what it is like outside at moment t */
     weather: ((t: number) => Weather) | null = null;
+    /** the level crossings here, and their closings round a moment (of this town's clock) */
+    crossings: readonly Crossing[] = [];
+    closings: ((t: number) => readonly Closing[]) | null = null;
     /** guests of what is on in town, by event */
     private guests = new Map<string, Walk[]>();
     /** where on the route looked up now they stop (a point of it; -1: nowhere) */
@@ -164,7 +192,8 @@ export class Town {
             const yaw = w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
             pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
-        const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN };
+        const k: Walker = { w, path, pause, lag: 0, side: 0, yaw: NaN, tracks: tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), slow: slowness(w.id), shut: 0, s: NaN };
+        if (k.tracks.length && this.closings) k.lag = k.shut = heldBy(k, t, this.closings(t));
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);
         else this.walkers.set(w.id, k);
         return true;
@@ -189,6 +218,22 @@ export class Town {
     /** How far along (m) walker k is at moment t. */
     along(k: Walker, t: number): number {
         return wayAt(k, t, k.lag);
+    }
+
+    /** Holds walker k up at moment t before a closed crossing: the crossing, or null. Never farther than where they stop
+     *  for it, however long ago the last frame was (so ask last, when `lag` is settled); a bicycle slows down over its last `brake` m. */
+    wait(k: Walker, t: number, brake: number): Track | null {
+        const s = this.along(k, t), was = Number.isNaN(k.s) ? s : k.s;
+        for (const r of k.tracks) {
+            const end = r.from - 0.01;
+            if (was >= r.from || s < r.from - brake) continue;
+            if (!this.closings || mayGo(this.closings(t), r.id, t, k.slow) <= t) return null;
+            const to = brake > 0 ? was + (s - was) * Math.max(0, Math.min(1, (end - was) / brake)) : s;
+            const ms = ((s - Math.min(s, to, end)) * 1000) / (k.w.speed * k.w.hurry);
+            k.lag += ms; k.shut += ms;
+            return r;
+        }
+        return null;
     }
 
     /** Index of the first walk starting at or after t. */

@@ -133,3 +133,20 @@ test('every town of the region: its people go to its shops, food and schools, li
         assert.ok(townPopulation(homes(j), alm) > 20, key);
     }
 });
+
+test("people on foot go over the railway on the path at Skånevägen's crossing, and nowhere else", () => {
+    const c = { x: 33, z: 786, dir: [0.415, -0.91], side: 5.45, at: -4.9 };
+    const along = (v: number) => (net.x[v] - c.x) * c.dir[0] + (net.z[v] - c.z) * c.dir[1], right = (v: number) => (net.z[v] - c.z) * c.dir[0] - (net.x[v] - c.x) * c.dir[1];
+    let over = 0;
+    for (let a = 0; a < net.n; a++) for (let k = net.first[a]; k < net.first[a + 1]; k++) {
+        const b = net.to[k], p: [number, number] = [net.x[a], net.z[a]], q: [number, number] = [net.x[b], net.z[b]];
+        if (b < a || net.y[a] === net.y[a] || net.y[b] === net.y[b]) continue;     // (on a bridge)
+        for (const t of tiles) for (const r of t.rails) for (let i = 0; i + 1 < r.pts.length; i++) {
+            const [m, n] = [r.pts[i], r.pts[i + 1]], s = (u: number[], v: number[], w: number[]) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]) > 0;
+            if (s(p, q, m) === s(p, q, n) || s(m, n, p) === s(m, n, q)) continue;
+            assert.ok(Math.abs(along(a) - c.at) < 30 && Math.abs(right(a) - c.side) < 0.75, `over the railway from ${p} to ${q}`);
+            over++;
+        }
+    }
+    assert.ok(over > 0);
+});

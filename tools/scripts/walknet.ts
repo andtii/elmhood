@@ -2,7 +2,8 @@
 // town/roads.gen.json and every town/tiles/*/tile.gen.json
 // (with the road signs of streets.gen.json, which people walk round). Pavements on both sides of the
 // streets that have them, footways and paths, corners, crossings, and the doors of homes, shops,
-// offices and schools. Nothing in it goes through a building, a fence, water or the railway.
+// offices and schools. Nothing in it goes through a building, a fence, water or the railway (but on the path
+// beside the road at a level crossing: town/crossings.json).
 //
 // Deterministic. The client build (apps/client/vite.config.ts, `walkNet`) bundles it as a lazy
 // chunk; nothing is committed.
@@ -12,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { STREET } from '../../packages/protocol/src/street.ts';
+import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import type { TownPlace } from '../../packages/protocol/src/places.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
@@ -23,6 +25,16 @@ import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
 
 const load = createRequire(import.meta.url);
+
+/** The level crossings that have a path with barriers of its own: people on foot go over there. */
+const PATHS_OVER = (load('../../town/crossings.json') as CrossingFile).crossings.filter((c) => c.path);
+/** Is the way from a to b on such a path, between its barriers or just outside them? */
+function overTracks(a: XZ, b: XZ): boolean {
+    return PATHS_OVER.some((c) => [a, b].every(([x, z]) => {
+        const dx = x - c.x, dz = z - c.z, side = dz * c.dir[0]! - dx * c.dir[1]!;
+        return Math.abs(dx * c.dir[0]! + dz * c.dir[1]! - c.path!.at) < 30 && Math.abs(side - c.path!.side) < c.path!.half;
+    }));
+}
 
 /** The benches tile `id` puts up itself (town/tiles/<id>/benches.ts), as the client has them among its props. */
 export function tileBenches(root: string, id: string): TileBench[] | undefined {
@@ -218,7 +230,7 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
         if (up) return true;
         for (const r of water.near(a, b, 0.5)) if (ringDist(a, b, r.ring) < 0.5) return false;
         for (const f of fences.near(a, b, 0)) if (crosses(a, b, f.a, f.b)) return false;
-        for (const f of rails.near(a, b, 2)) if (segSeg(a, b, f.a, f.b) < 2) return false;
+        if (!overTracks(a, b)) for (const f of rails.near(a, b, 2)) if (segSeg(a, b, f.a, f.b) < 2) return false;
         return true;
     };
 

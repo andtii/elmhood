@@ -162,7 +162,12 @@ export type FreightRun = {
   load: string;      // 'coil', 'box' or 'timber': its wagons
   wagons: number;
   off?: number;      // gone from here on (epoch ms): it gave way to a real train, where nobody sees it (yieldFreight)
+  on?: number;       // not there before this (epoch ms)
+  branch?: boolean;  // to or from Olofström, on the branch (branchFreight.ts)
 };
+
+/** The `track` of a train that runs on the branch to Olofström. */
+export const BRANCH = 'branch';
 
 export type TrainBoard = {
   source: string;        // 'live' (Trafikverket), 'sample' (made-up pattern, no API key) or 'loading' (the server has just started: no trains yet)
@@ -174,4 +179,5 @@ export type TrainBoard = {
   near?: TrainNear[];    // where the trains within 20 km are (read only while somebody plays)
   others?: StationBoard[]; // the other stations on the line (LINE_STATIONS); a page from before them reads none
   freight?: FreightRun[];  // the freight trains, made up: drawn, and in no list of trains
+  branch?: FreightRun[];   // those of the branch to Olofström: a list of their own, as a page from before them would draw them on the main line
 };

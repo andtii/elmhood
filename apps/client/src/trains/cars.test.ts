@@ -82,7 +82,7 @@ describe('the models', () => {
             expect(Math.abs(p.getZ(i))).toBeLessThan(1.75);            // clear of the platforms
         }
     });
-    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'x55Panto', 'x55Mid', 'x55End', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette', 'snLoco', 'snNames', 'snTowns', 'snKrog', 'rd2', 'coilRed', 'coilBlue', 'boxRed', 'boxMixed', 'timber'] as const)('%s is cheap, far off much more so', (t) => {
+    it.each(['pagaEnd', 'pagaMid', 'pagaLow', 'x31First', 'x31Mid', 'x31Second', 'x11', 'x11Panto', 'x2Power', 'x2Coach', 'x2Bistro', 'x2Trailer', 'x55Panto', 'x55Mid', 'x55End', 'rc6', 'sjSeats', 'sjLift', 'sjSleeper', 'sjCouchette', 'snLoco', 'snNames', 'snTowns', 'snKrog', 'rd2', 'diesel', 'coilRed', 'coilBlue', 'boxRed', 'boxMixed', 'timber'] as const)('%s is cheap, far off much more so', (t) => {
         const { near, far } = carModel(t).geo.userData as { near: [number, number]; far: [number, number] };
         expect(near[1] / 3).toBeLessThan(4500);
         expect(far[1] / 3).toBeLessThan(1300);
@@ -213,7 +213,7 @@ describe('the SJ 3000', () => {
 });
 
 describe('a train coming in the dark', () => {
-    it.each(['x31First', 'x11', 'rc6', 'rd2'] as const)('%s has its white lamps far off too (the others have theirs from the shader)', (t) => {
+    it.each(['x31First', 'x11', 'rc6', 'rd2', 'diesel'] as const)('%s has its white lamps far off too (the others have theirs from the shader)', (t) => {
         const g = carModel(t).geo, kind = g.attributes.aKind!, [from, count] = g.userData.far as [number, number];
         let lamps = 0;
         for (let i = from; i < from + count; i++) if (kind.getX(g.index!.getX(i)) === 2) lamps++;

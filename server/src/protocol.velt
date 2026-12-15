@@ -30,6 +30,7 @@ export type { Made, Told } from "../../packages/protocol/src/composition";
 export { putMade, settleMade } from "../../packages/protocol/src/composition";
 export type { Busy } from "../../packages/protocol/src/freight";
 export { FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight } from "../../packages/protocol/src/freight";
+export { BRANCH_LEAD, settleBranch, yieldBranch } from "../../packages/protocol/src/branchFreight";
 export type { Plane, PlaneSky, PlaneRoute } from "../../packages/protocol/src/planes";
 export type { BusVehicle, BusUpdate, BusLive } from "../../packages/protocol/src/buses";
 export type { TownEvent, EventBoard } from "../../packages/protocol/src/events";

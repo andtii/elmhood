@@ -3,7 +3,8 @@
 // rule, so nothing about it is sent. What each crossing has, and how far along a train's way it lies,
 // is town/crossings.json. Only + - * / and sqrt. Plain TypeScript that the Velt server compiles too.
 import { approachTime, headAt, leaveTime, legHead, profileOf, runIn, runOut, whenAt, type Leg, type LineHalt } from './trainRun.ts';
-import { arrives, leaves, lineArrAt, lineDepAt, runs, type FreightRun, type StationBoard, type TrainCall } from './trains.ts';
+import { BRANCH_SPEED } from './branchFreight.ts';
+import { arrives, BRANCH, leaves, lineArrAt, lineDepAt, runs, type FreightRun, type StationBoard, type TrainCall } from './trains.ts';
 
 /** `half`: barriers across the way in only; `full`: across the whole road. */
 export type Barriers = 'half' | 'full';
@@ -47,6 +48,8 @@ export type LineWay = {
   line: number; bare: number;
   stops: WayStop[];
   crossings: WayCrossing[];
+  /** the branch to Olofström: the crossings on Älmhult's own tracks (m along them) */
+  own?: WayCrossing[];
 };
 
 export type CrossingFile = { crossings: Crossing[]; ways: LineWay[] };
@@ -150,7 +153,7 @@ function haltsOf(id: string, others: StationBoard[]): string[] {
 
 /** A freight train as a call that passes: for where it is alone, in no list of trains. */
 export function freightCall(r: FreightRun): TrainCall {
-  return { id: r.id, ident: r.id, kind: 'freight', product: r.load, operator: 'Green Cargo', from: '', to: '', dir: r.dir, track: '', arr: r.at, dep: r.at, pass: true, speed: profileOf('freight').V, cars: r.wagons };
+  return { id: r.id, ident: r.id, kind: 'freight', product: r.load, operator: 'Green Cargo', from: '', to: '', dir: r.dir, track: (r.branch ?? false) ? BRANCH : '', arr: r.at, dep: r.at, pass: true, speed: (r.branch ?? false) ? BRANCH_SPEED : profileOf('freight').V, cars: r.wagons };
 }
 
 function dirOf(c: TrainCall): string {
@@ -163,21 +166,30 @@ export function closingsOf(file: CrossingFile, trains: TrainCall[], others: Stat
   const all: Closing[] = [];
   const add = (c: TrainCall, off: number) => {
     const dir = dirOf(c), pass = (c.pass ?? false) || c.kind === 'freight';
-    const w = wayOf(file, dir, pass ? '' : c.track !== '' ? c.track : dir === 'N' ? '2' : '1');
+    const w = wayOf(file, dir, c.track === BRANCH ? BRANCH : pass ? '' : c.track !== '' ? c.track : dir === 'N' ? '2' : '1');
     if (w == null) return;
+    const len = longestOf(c);
+    // a train has its road from `from` to `to`
+    const close = (x: Crossing, from: number, to: number) => {
+      if (to + AFTER + SLACK + BARRIER_UP < after || (off > 0 && from >= off)) return;
+      const warn = from - SLACK - leadOf(x.barriers);
+      all.push({ id: x.id, warn, down: warn + (x.barriers === 'half' ? WARN_HALF : WARN_FULL), from, to, up: to + SLACK + AFTER });
+    };
+    const tp = lineArrAt(c), v = (c.speed ?? 0) > 0 ? (c.speed ?? 0) : profileOf(c.kind).vPass;
+    for (const at of w.own ?? []) {
+      const x = crossingOf(file, at.id);
+      if (x != null && tp > 0) close(x, tp + ((at.s - x.reach - w.ref) / v) * 1000, tp + ((at.s + x.reach + len - w.ref) / v) * 1000);
+    }
     const legs = legsOn(w, c, haltsOf(c.id, others));
     if (legs.length === 0) return;
-    const len = longestOf(c), last = legs[legs.length - 1];
+    const last = legs[legs.length - 1];
     for (const at of w.crossings) {
       const x = crossingOf(file, at.id);
       if (x == null) continue;
       const from = whenAt(legs, at.s - x.reach);
-      if (from < 0 || (off > 0 && from >= off)) continue;
+      if (from < 0) continue;
       const gone = whenAt(legs, Math.min(at.s + x.reach + len, legHead(last, last.to)));
-      const to = gone < 0 ? last.to : gone;
-      if (to + AFTER + SLACK + BARRIER_UP < after) continue;
-      const warn = from - SLACK - leadOf(x.barriers);
-      all.push({ id: x.id, warn, down: warn + (x.barriers === 'half' ? WARN_HALF : WARN_FULL), from, to, up: to + SLACK + AFTER });
+      close(x, from, gone < 0 ? last.to : gone);
     }
   };
   for (const c of trains) {

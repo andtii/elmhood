@@ -1,7 +1,8 @@
 // The train timetable without the network: merging Trafikverket announcements, the sample
 // pattern, and helpers.
-import { busyAt, keepPasses, settleFreight, yieldFreight, Busy, Made, putMade, settleMade } from "../src/protocol";
+import { busyAt, keepPasses, settleFreight, yieldFreight, settleBranch, yieldBranch, Busy, Made, putMade, settleMade } from "../src/protocol";
 import { aboutFrom, buildCalls, currentBoard, kindOf, latOf, resultOf, sampleBoard, announcementQuery, toldOf, TvAnn } from "../src/trains";
+import { sampleTrains } from "../../packages/protocol/src/trainSample";
 
 // Shaped like a Trafikverket TrainAnnouncement reply (schema 1.9), trimmed.
 const FIXTURE = `[
@@ -124,6 +125,23 @@ export function test_freight_trains_as_the_client_settles_them() {
   const north = left.find((r) => r.dir == "N");
   assertEq(north == null || (north.off ?? 0) > now, true);
   assertEq(left.find((r) => r.dir == "S")?.off ?? 0, 0);
+}
+
+// The same numbers as packages/protocol/src/branchFreight.test.ts.
+export function test_the_branchs_freight_trains_as_the_client_settles_them() {
+  const start = Date.parse("2026-12-08T09:00:00Z");
+  let n = 0;
+  let at = 0;
+  let wagons = 0;
+  for (let h = 0; h < 48; h++) {
+    const now = start + h * 3600000;
+    for (const r of yieldBranch(settleBranch([], busyAt(sampleTrains(now)), [], 0, now), [], now)) {
+      n += 1;
+      at += (r.at - now) / 1000;
+      wagons += r.wagons;
+    }
+  }
+  assertEq(`${n} ${at} ${wagons}`, "13 1176 226");
 }
 
 export function test_freight_trains_know_the_trains_that_pass() {

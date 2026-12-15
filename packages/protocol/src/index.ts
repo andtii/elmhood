@@ -8,6 +8,7 @@ export * from './trainGo.ts';
 export * from './trainCame.ts';
 export * from './trainTurn.ts';
 export * from './freight.ts';
+export * from './branchFreight.ts';
 export * from './composition.ts';
 export * from './trainSample.ts';
 export * from './planes.ts';

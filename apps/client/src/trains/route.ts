@@ -2,7 +2,7 @@
 // through the announced station track to a portal on the other side, never turning sharper than
 // a turnout allows. Swedish double track runs on the LEFT, so the left-hand main track is
 // preferred for entering and leaving (penalty for the other one, used only when needed).
-import { headAt } from '@elmhood/protocol';
+import { BRANCH, headAt } from '@elmhood/protocol';
 import { rail, nodeById, edgeById, line, project, type RailEdge, type P3, type Line } from '../world/rail/railData.ts';
 
 type State = { e: RailEdge; fwd: boolean };
@@ -35,9 +35,12 @@ function next(s: State): State[] {
     return out;
 }
 
-/** Portals on a side, the left-hand one (for travel in that direction) first. */
-function portals(side: 'N' | 'S', entering: boolean): { s: State; penalty: number }[] {
-    const ps = rail.portals.filter((p) => p.side === side).map((p) => {
+/** Where the branch to Olofström leaves the modelled area, southwards: no portal of the main line's. */
+const branchEnds = rail.edges.filter((e) => e.kind === 'branch').flatMap((e) => [e.from, e.to].filter((n) => byNode.get(n)!.length === 1 && nodeById.get(n)!.z > 2000).map((node) => ({ node, side: 'S', edge: e.id })));
+
+/** Portals on a side, the left-hand one (for travel in that direction) first; with `branch`, the south is the branch's. */
+function portals(side: 'N' | 'S', entering: boolean, branch = false): { s: State; penalty: number }[] {
+    const ps = (branch && side === 'S' ? branchEnds : rail.portals.filter((p) => p.side === side)).map((p) => {
         const e = edgeById.get(p.edge)!;
         const fwd = e.from === p.node;                 // entering: leave the portal node
         const s: State = { e, fwd: entering ? fwd : !fwd };
@@ -133,14 +136,15 @@ export function stationOn(l: Line): number {
 
 const cache = new Map<string, Route | null>();
 
-/** A route for travelling `dir` ('N' | 'S'), via `track` if given ('' = through on the main line).
+/** A route for travelling `dir` ('N' | 'S'), via `track` if given ('' = through on the main line; BRANCH = through, to or
+ *  from the branch to Olofström).
  *  mode: 'through' (enter and leave), 'in' (enter and end on the track), 'out' (start on the track and leave). */
 export function route(dir: string, track: string, mode: 'through' | 'in' | 'out'): Line | null {
     const k = `${dir}|${track}|${mode}`;
     if (cache.has(k)) return cache.get(k)?.line ?? null;
     const from = dir === 'N' ? 'S' : 'N', to = dir === 'N' ? 'N' : 'S';
     const useTrack = track && hasTrack(track) ? track : '';
-    const exits = portals(to, false);
+    const branch = track === BRANCH, exits = portals(to, false, branch);
     const exitPenalty = (s: State) => {
         const n = exitNode(s);
         const p = exits.find((x) => exitNode(x.s) === n && x.s.e === s.e);
@@ -154,7 +158,7 @@ export function route(dir: string, track: string, mode: 'through' | 'in' | 'out'
         // begin at the first track edge reached: trim the leading track edges later via stop chainage
         states = search(starts, null, (s) => exitPenalty(s));
     } else {
-        const starts = portals(from, true).map((p) => ({ s: p.s, cost: p.penalty, layer: useTrack ? 0 : 1 }));
+        const starts = portals(from, true, branch).map((p) => ({ s: p.s, cost: p.penalty, layer: useTrack ? 0 : 1 }));
         if (mode === 'in' && useTrack) {
             // to the track's last edge: it may be several, and the first may end before the platform
             const along = trackEdge(useTrack);
