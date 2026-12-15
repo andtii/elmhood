@@ -25,6 +25,9 @@ export const LINES: BusLine[] = [
     // 129, Virestad - Liatorp: a school bus, one trip each way on school days; the afternoon one goes on from Virestad
     // back past Liatorp and north on riksväg 23 through Eneryda (no stop there) out of the kommun
     { name: '129', op: 'krono', towns: ['Liatorp', 'Virestad', 'Eneryda'], routes: ['129'] },
+    // 130, Ryd - Häradsbäck - Älmhult: riksväg 120, and between them the old road by Bråthult, Kåraböke and Möllekulla
+    // (a link of its own, build-links.ts); joined through both towns and on out of the kommun towards Ryd
+    { name: '130', op: 'krono', towns: ['Häradsbäck', 'Älmhult'], routes: ['130'], out: true },
     // 148, Älmhult - Pjätteryd - Ljungby on Ljungbyvägen: joined through both towns and on out of the kommun
     { name: '148', op: 'krono', towns: ['Älmhult', 'Pjätteryd'], routes: ['148'], out: true },
     // 149, Älmhult - Delary - Göteryd - Traryd on Hallandsvägen and Nya Älmhultsvägen: school-day trips; joined through

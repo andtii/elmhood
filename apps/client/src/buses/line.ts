@@ -10,7 +10,7 @@ import type { BusTimetable } from '@elmhood/protocol';
 
 /** Each line's file (town/bus-lines/<name>.json) and the towns it joins ('' Älmhult, else their keys): as
  *  tools/scripts/busline.ts LINES (line.test.ts holds them to it). A town's player fetches only its lines. */
-export const LINE_TOWNS: Record<string, string[]> = { '123-157': ['', 'dio', 'liatorp', 'eneryda'], '129': ['liatorp', 'virestad', 'eneryda'], '148': ['', 'pjatteryd'], '149': ['', 'delary', 'goteryd'], '562': [''] };
+export const LINE_TOWNS: Record<string, string[]> = { '123-157': ['', 'dio', 'liatorp', 'eneryda'], '129': ['liatorp', 'virestad', 'eneryda'], '130': ['haradsback', ''], '148': ['', 'pjatteryd'], '149': ['', 'delary', 'goteryd'], '562': [''] };
 
 /** A town's timetable with the line's trips laid over its own of the same id. `away`: the stops it calls at that
  *  aren't the town's (indices into `stops`). */

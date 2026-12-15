@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildLinks, LINKS, OUT, pastBorder, SHARED } from './build-links.ts';
-import { MERGE, PIECE, offLine, twinEnds, type XZ } from './links.ts';
+import { MERGE, PIECE, joinOn, offLine, sideEdges, twinEnds, type XZ } from './links.ts';
 import { BEYOND, loadBorder } from './border.ts';
 import { outsideBy } from '../../../packages/protocol/src/kommun.ts';
 import { buildGraph, type RoadsJson } from '../../../packages/traffic/src/graph.ts';
@@ -129,6 +129,47 @@ test('pastBorder: a road that ends out past the line is cut there, either way ro
   // out and back in, and a road out there that isn't a dead end, are not cut but refused
   assert.throws(() => pastBorder('t', { nodes: G.nodes, edges: [e('x', 'a', 'b', [[500, 500], [3000, 500], [900, 520]])] }, k), /isn't a road that ends out there/);
   assert.throws(() => pastBorder('t', { nodes: G.nodes, edges: [G.edges[1]!, e('y', 'c', 'd', [[3000, 500], [900, 520]])] }, k), /isn't a road that ends out there/);
+});
+
+test('Häradsbäck - Älmhult: line 130\'s old road by Bråthult leaves riksväg 120 and meets it again, and its road into Älmhult meets riksväg 120 by the slip road', () => {
+  const f = JSON.parse(readFileSync(join(root, 'town/links.gen.json'), 'utf8')) as LinkFile;
+  const road = (key: string, file: string) => withLinks(JSON.parse(readFileSync(join(root, file), 'utf8')) as RoadsJson, key, f);
+  const len = (e: { pts: number[][] }) => e.pts.reduce((t, p, i) => (i ? t + Math.hypot(p[0]! - e.pts[i - 1]![0]!, p[1]! - e.pts[i - 1]![1]!) : 0), 0);
+  // the old road: both its ends on Häradsbäck's half of riksväg 120 (its hand-over is west of them), a road of the
+  // graph's own from one junction to the other
+  const h = road('haradsback', 'town/areas/haradsback/roads.gen.json'), old = h.edges.filter((e) => e.id.startsWith('road:link:haradsback-almhult:join0'));
+  const total = old.reduce((t, e) => t + len(e), 0);
+  assert.ok(total > 3000 && total < 4000, `${total} m`);
+  for (const id of ['link:haradsback-almhult:join0', 'link:haradsback-almhult:join1']) {
+    assert.ok(h.nodes.some((n) => n.id === id), id);
+    assert.equal(h.edges.filter((e) => e.from === id || e.to === id).length, 3, `${id}: a junction of three roads`);
+  }
+  const reach = new Set(['link:haradsback-almhult:join0']), todo = [...reach];
+  while (todo.length) { const n = todo.pop()!; for (const e of old) { const o = e.from === n ? e.to : e.to === n ? e.from : null; if (o && !reach.has(o)) { reach.add(o); todo.push(o); } } }
+  assert.ok(reach.has('link:haradsback-almhult:join1'), 'the old road runs from one junction to the other');
+  // Älmhult: the tertiary road south-west into the town (line 130's way in) meets the link where it merges into the
+  // carriageways, by the slip road
+  const a = road('', 'town/roads.gen.json'), slip = a.edges.find((e) => e.id === 'link:haradsback-almhult:almhult:slip:0')!;
+  assert.deepEqual([slip.from, slip.to], ['link:haradsback-almhult:almhult:merge', 'n2661440379']);
+  assert.ok(len(slip) < 2 * MERGE, `${len(slip)} m`);
+});
+
+test('joinOn: the end of a road that leaves the line, put into the line; none where no road leaves', () => {
+  const road = (k: string, ...p: number[]) => ({ k, w: 6.5, l: 2, p: p.map((v) => v * 10) });
+  const main = road('secondary', 0, 0, 100, 0), side = road('tertiary', 40, 0.4, 40, 80), far = road('tertiary', 60, 30, 60, 90);
+  const line: XZ[] = [[0, 0], [100, 0]];
+  const j = joinOn([main, side, far], line, [main], [45, 0])!;
+  assert.deepEqual(j.at, [40, 0.4]);
+  assert.deepEqual(j.line, [[0, 0], [40, 0.4], [100, 0]]);
+  assert.equal(joinOn([main, side, far], line, [main], [80, 0]), null, 'side is 40 m off, far 30 m from the line');
+  // the line's own pieces are no junction
+  assert.equal(joinOn([main], line, [main], [0, 0]), null);
+});
+
+test('sideEdges: a cut at a junction is a node of its own, with the id given', () => {
+  const line: XZ[] = [[0, 0], [150, 0], [300, 0]], s = sideEdges(line, 'end', 'hand', 'p', [], { w: 6.5, l: 2 }, [{ at: [150, 0], id: 'p:join0' }]);
+  assert.deepEqual(s.nodes.map((n) => n.id), ['p:join0']);
+  assert.deepEqual(s.edges.map((e) => `${e.from}>${e.to}`), ['end>p:join0', 'p:join0>hand']);
 });
 
 test('offLine: how far a point is from a line, its ends included', () => {
