@@ -13,6 +13,7 @@ import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 import { LIGHT, LAKE_N } from './size.ts';
+import { bedGround, inOpening, underBridges } from '../../../../../packages/protocol/src/railBridges.ts';
 
 /** A cell's side (m) and its lake pixels per side: size.ts. */
 export { LIGHT, LAKE_N };
@@ -81,8 +82,6 @@ export function blockHeight(b: MidBlock, x: number, z: number): number {
 /** Rail near a cell: segments [x0, y0, z0, x1, y1, z1] of the line's tracks (y = top of rail). */
 export type RailSegs = Float32Array;
 
-const smooth = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-
 /** The nearest rail to (x, z) within `max` m: its distance and its top there, or null. */
 export function nearestRail(rails: RailSegs, x: number, z: number, max = 40): { d: number; y: number } | null {
     let best: { d: number; y: number } | null = null;
@@ -96,18 +95,12 @@ export function nearestRail(rails: RailSegs, x: number, z: number, max = 40): { 
     return best;
 }
 
-/** The ground at natural height `h`, graded to the nearest rail as the pipeline grades the tiles'
- *  (tools/pipeline/src/rail.ts `bed`, without platforms and crossings: there are none between the towns). */
+/** The ground at natural height `h`, graded to the nearest rail as the pipeline grades the tiles' (protocol
+ *  railBridges.ts `bedGround`; without platforms and crossings: there are none between the towns), and open where
+ *  something passes under the line. */
 export function graded(rails: RailSegs, x: number, z: number, h: number): number {
     const n = nearestRail(rails, x, z);
-    if (!n) return h;
-    const R = n.y;
-    if (n.d <= 2.2) return R - 0.25;
-    if (n.d <= 3.2) return R - 0.25 - 0.55 * (n.d - 2.2);
-    const foot = R - 0.8, L = Math.min(25, Math.max(4, Math.abs(h - foot) * 2));
-    if (n.d >= 3.2 + L) return h;
-    const u = smooth((n.d - 3.2) / L);
-    return foot * (1 - u) + h * u;
+    return underBridges(x, z, n ? bedGround(n.d, n.y, h) : h);
 }
 
 // ---------------------------------------------------------------- land
@@ -494,7 +487,8 @@ export const BANK = 2;
 
 /** The roads of a far block that touch the cell at (x0, z0), as lines to lay (roads.ts roadMesh) and to keep trees
  *  off. A bridge is laid only where its file says its road lies on the ground (`b` 'ground'); where a road meets the line and the line stands BANK m over or under the ground there
- *  (`natural`), a gap of CROSS_GAP m either side. */
+ *  (`natural`), a gap of CROSS_GAP m either side, unless the line is on a bridge of its own there
+ *  (protocol railBridges.ts): then the road goes on under it. */
 export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailSegs, natural: (x: number, z: number) => number) {
     const parts: ({ r: FarRoad } & Laid)[] = [], lines: { pts: [number, number][]; w: number }[] = [];
     const M = 15;
@@ -519,7 +513,7 @@ export function roadsNear(roads: FarRoad[], x0: number, z0: number, rails: RailS
                 const u = ((cx - a[0]) * (dz - cz) - (cz - a[1]) * (dx - cx)) / den, v = ((cx - a[0]) * (q[1] - a[1]) - (cz - a[1]) * (q[0] - a[0])) / den;
                 if (u < 0 || u > 1 || v < 0 || v > 1) continue;
                 const x = a[0] + (q[0] - a[0]) * u, z = a[1] + (q[1] - a[1]) * u, top = cy + (dy - cy) * v;
-                if (Math.abs(top - natural(x, z)) > BANK) gaps.push([s + l * u - CROSS_GAP, s + l * u + CROSS_GAP]);
+                if (Math.abs(top - natural(x, z)) > BANK && !inOpening(x, z)) gaps.push([s + l * u - CROSS_GAP, s + l * u + CROSS_GAP]);
             }
             s += l;
         }

@@ -290,24 +290,33 @@ function quadToward(b: SurfaceBuilder, a: number, c: number, d: number, e: numbe
 export function box(b: SurfaceBuilder, p: XZ, t: XZ, n: XZ, along: number, across: number, y0: number, y1: number, col: Tint, type: number, solid: boolean, below = false) {
     const ha = along / 2, hc = across / 2;
     const corner = (sa: number, sc: number): XZ => [p[0] + t[0] * ha * sa + n[0] * hc * sc, p[1] + t[1] * ha * sa + n[1] * hc * sc];
-    const cs: XZ[] = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+    prism(b, [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], () => y0, () => y1, col, type, solid, below);
+}
+
+/** A block on any four corners in order, its foot and its top at the height `y0` and `y1` say for each. */
+export function prism(b: SurfaceBuilder, cs: XZ[], y0: (p: XZ) => number, y1: (p: XZ) => number, col: Tint, type: number, solid: boolean, below = false) {
+    const p: XZ = [(cs[0][0] + cs[2][0]) / 2, (cs[0][1] + cs[2][1]) / 2];
     for (let k = 0; k < 4; k++) {
-        const A = cs[k], B = cs[(k + 1) % 4];
-        const mx = (A[0] + B[0]) / 2 - p[0], mz = (A[1] + B[1]) / 2 - p[1], L = Math.hypot(mx, mz) || 1;
-        const nx = mx / L, nz = mz / L;
-        const i0 = b.v(A[0], y0, A[1], nx, 0, nz, col, 0, y0, type, 0.6), i1 = b.v(B[0], y0, B[1], nx, 0, nz, col, 1, y0, type, 0.6);
-        const i2 = b.v(B[0], y1, B[1], nx, 0, nz, col, 1, y1, type, 0.6), i3 = b.v(A[0], y1, A[1], nx, 0, nz, col, 0, y1, type, 0.6);
+        const A = cs[k], B = cs[(k + 1) % 4], long = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        // square to the side, away from the middle
+        let nx = -(B[1] - A[1]) / long, nz = (B[0] - A[0]) / long;
+        if (nx * (A[0] - p[0]) + nz * (A[1] - p[1]) < 0) { nx = -nx; nz = -nz; }
+        const i0 = b.v(A[0], y0(A), A[1], nx, 0, nz, col, 0, y0(A), type, 0.6), i1 = b.v(B[0], y0(B), B[1], nx, 0, nz, col, 1, y0(B), type, 0.6);
+        const i2 = b.v(B[0], y1(B), B[1], nx, 0, nz, col, 1, y1(B), type, 0.6), i3 = b.v(A[0], y1(A), A[1], nx, 0, nz, col, 0, y1(A), type, 0.6);
         quadToward(b, i0, i1, i2, i3, nx, 0, nz, solid);
     }
-    const top = cs.map((c) => b.v(c[0], y1, c[1], 0, 1, 0, col, c[0], c[1], type, 0.6));
-    quadToward(b, top[0], top[1], top[2], top[3], 0, 1, 0, solid);
-    if (!below) return;
-    const v = cs.map((c) => b.v(c[0], y0, c[1], 0, -1, 0, col, c[0], c[1], type, 0.6));
-    quadToward(b, v[0], v[1], v[2], v[3], 0, -1, 0, solid);
+    plate(b, cs, y1, 1, col, type, solid);
+    if (below) plate(b, cs, y0, -1, col, type, solid);
+}
+
+/** A flat piece on four corners in order, seen from above (`up` 1) or from below (-1). */
+export function plate(b: SurfaceBuilder, cs: XZ[], y: (p: XZ) => number, up: 1 | -1, col: Tint, type: number, solid: boolean, rough = 0.6) {
+    const v = cs.map((c) => b.v(c[0], y(c), c[1], 0, up, 0, col, c[0], c[1], type, rough));
+    quadToward(b, v[0], v[1], v[2], v[3], 0, up, 0, solid);
 }
 
 /** Steel railing: top rail along the stations at `base + height`, posts every ~2 m. */
-function railing(b: SurfaceBuilder, st: Station[], off: number, base: (s: Station) => number, height: number) {
+export function railing(b: SurfaceBuilder, st: Station[], off: number, base: (s: Station) => number, height: number) {
     const rail = [{ o: () => off - 0.03, y: (s: Station) => base(s) + height - 0.06 }, { o: () => off - 0.03, y: (s: Station) => base(s) + height },
         { o: () => off + 0.03, y: (s: Station) => base(s) + height }, { o: () => off + 0.03, y: (s: Station) => base(s) + height - 0.06 }];
     sweep(b, null as unknown as Grid, st, rail, C.steel, SURF.plain, false, 0.45);

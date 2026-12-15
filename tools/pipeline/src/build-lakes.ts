@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodeMid, type MidBlock } from '../../../apps/client/src/world/mid/format.ts';
 import { blockHeight, isLake, pngIndices } from '../../../apps/client/src/world/light/lightWork.ts';
+import { RAIL_BRIDGES } from '../../../packages/protocol/src/railBridges.ts';
 import { blockLakes } from '../../../apps/client/src/world/water/blockLakes.ts';
 
 export const LAKE_PX = 10, LAKE_BLOCK = 5000, LAKE_PER = LAKE_BLOCK / LAKE_PX;
@@ -209,7 +210,8 @@ if (import.meta.main) {
         // a lake's level only where the town's own terrain inside the area lies at it (its water's surface):
         // a pond next to a lake, caught by a few of its 10 m pixels, keeps none
         const levels = water.map((a) => {
-            const l = areaLevel(a, out);
+            // (a river under the railway's bridge is open there, its bed deeper than its water: it has the bridge's level)
+            const l = areaLevel(a, out) ?? RAIL_BRIDGES.find((b) => b.water !== undefined && b.line.some(([x, z]) => inside(a.ring, x, z)))?.water ?? null;
             if (l === null) return null;
             const inner: number[] = [];
             for (let j = 1; j < g.n - 1; j++) for (let i = 1; i < g.n - 1; i++) {

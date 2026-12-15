@@ -28,6 +28,9 @@ import { LINE_TOWNS } from './line.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet, PLATFORM_TOP } from './rail.ts';
 import { meetLine } from './rail-seam.ts';
+import { checkRailBridges } from './rail-bridges.ts';
+import { loadBorder } from './border.ts';
+import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
 import { asArea, cutDrives, type House } from './lm-houses.ts';
@@ -50,6 +53,8 @@ if (all) {
 } else tiles.push(...args.map(parseTileId));
 
 const osm = loadOsm(f.lonLatToWorld, join(area.raw, 'osm.json'));
+const border = loadBorder();
+checkRailBridges(osm.ways, (x, z) => inKommun(border, x, z));
 // the buildings OSM lacks here (build-lm-houses.ts), as if it had them
 const lacking = join(dirname(area.roadsFile), 'houses.gen.json');
 if (area.key && existsSync(lacking)) {

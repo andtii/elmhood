@@ -7,13 +7,14 @@
 // emits the pieces whose midpoint lies inside it, so tracks continue seamlessly across tiles.
 // Draw calls per tile: ballast, masts, cantilevers, wires, and rails (rails.ts) and sleepers by the piece.
 import { deckOver } from './decks.ts';
+import { buildRailBridges, trackFloor } from './bridges.ts';
 import {
     BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, LineBasicMaterial, LineSegments, Matrix4,
     MeshStandardMaterial, Mesh, Quaternion, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import type { Trimesh } from '../tileMeshes.ts';
-import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { inOpening, tileId, tileOfWorld } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
@@ -34,6 +35,8 @@ export const MESSENGER_H = 6.75, MESSENGER_SAG = 0.7;
 /** A mast stays this far from a road deck over the line (decks.ts), moved along the track as far as MAST_SHIFT m; under a
  *  deck the carrying wire hangs at least UNDER_DECK under its slab, as the real ones are lowered there. */
 export const DECK_ROOM = 1, MAST_SHIFT = 25, UNDER_DECK = 0.3;
+/** ... and this far from the face of an abutment of the railway's own bridges (m). */
+const MAST_BANK = 9;
 const MAST_SPAN = 55;
 
 const COL = {
@@ -272,7 +275,8 @@ function mastAt(ch: ReturnType<typeof buildChains>[number], s: number, k: number
     const mx = o.x + nx * pick.side * pick.off, mz = o.z + nz * pick.side * pick.off;
     const t = tileOfWorld(mx, mz);
     const ddx = wx - mx, ddz = wz - mz, dl = Math.hypot(ddx, ddz) || 1;
-    let underDeck = false;
+    // (nor in what passes under the railway's own bridges, or in the bank beside it)
+    let underDeck = inOpening(mx, mz, MAST_BANK);
     for (let f = 0; f <= 1 && !underDeck; f += 0.25) underDeck = deckOver(mx + ddx * f, mz + ddz * f, DECK_ROOM) !== null;
     return { attach, underDeck, mast: { tile: tileId(t.tx, t.ty), x: mx, z: mz, R: o.y, dx: ddx / dl, dz: ddz / dl, off: dl, attach } as Mast };
 }
@@ -368,6 +372,15 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         root.add(m); disposables.push(bg);
     }
     yield;
+    // the railway's own bridges (bridges.ts): the decks, their abutments and railings, solid
+    const bridges = new SurfaceBuilder();
+    buildRailBridges(bridges, data, inTile);
+    const dg = bridges.geometry();
+    if (dg) {
+        const m = new Mesh(dg, surfaceMaterial);
+        m.name = 'rail-bridges'; m.castShadow = true; m.receiveShadow = true;
+        root.add(m); disposables.push(dg);
+    }
     const pieces = rails.build(disposables);
     if (pieces.length) root.add(...pieces);
     yield;
@@ -409,7 +422,7 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
         ls.name = 'catenary-wires';
         root.add(ls); disposables.push(wg);
     }
-    return { object: root, collider: null, dispose: () => disposables.forEach((d) => d.dispose()) };
+    return { object: root, collider: bridges.trimesh(), dispose: () => disposables.forEach((d) => d.dispose()) };
 }
 
 function ballastSegment(b: SurfaceBuilder, g: Grid, A: Section, B: Section, drop: number) {
@@ -420,7 +433,7 @@ function ballastSegment(b: SurfaceBuilder, g: Grid, A: Section, B: Section, drop
         return offs.map((o, k) => {
             const x = S.x + nx * o, z = S.z + nz * o;
             const toe = k === 0 || k === offs.length - 1;
-            const y = toe ? Math.min(crown - 0.25, Math.max(crown - 1.1, sampleGrid(g, x, z) - 0.08)) : crown;
+            const y = toe ? Math.min(crown - 0.25, Math.max(crown - 1.1, trackFloor(x, z, S.y, sampleGrid(g, x, z)) - 0.08)) : crown;
             const side = toe ? Math.sign(o) : 0;
             const [gx, gy, gz] = side ? [nx * side * 0.55, 0.84, nz * side * 0.55] : [0, 1, 0];
             const c = k === 2 || k === 3 ? COL.ballastDirty : COL.ballast;
