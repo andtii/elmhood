@@ -27,6 +27,7 @@
 // IMAGE_MAX_BYTES each, IMAGES_MAX_BYTES together) until their event leaves the list. They are
 // passed on as the site serves them (800 × 500 WebP, about 35 kB): Velt has no image decoder to
 // make them smaller. An event's `image` is set only once its picture is here.
+import { feedSaid } from "./feeds";
 import { readFile } from "velt/fs";
 import { delay } from "velt/time";
 import { setting } from "./env";
@@ -263,8 +264,10 @@ export async function eventLoop(opt: string = "sample") {
           due = now + REFRESH_MS;
         }
         fails = 0;
+        feedSaid("Evenemangen", true, Date.now());
       } catch (e) {
         fails = fails + 1;
+        feedSaid("Evenemangen", false, Date.now());
         console.log(`events: the calendar failed (${fails} in a row): ${e.message}`);
         board = afterFailure(board, now, e.message);
         due = now + (site ? siteBackoff(fails) : backoff(fails));

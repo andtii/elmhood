@@ -10,6 +10,7 @@
 // Routes (where a flight comes from and goes to) come from adsbdb (https://www.adsbdb.com, free,
 // no key), one lookup per callsign, cached for ROUTE_TTL_MS (unknown ones too), at most
 // ROUTES_PER_REFRESH new lookups per refresh.
+import { feedSaid } from "./feeds";
 import { delay } from "velt/time";
 import { Plane, PlaneSky, PlaneRoute } from "./protocol";
 
@@ -199,8 +200,10 @@ export async function planeLoop() {
     try {
       await refresh();
       fails = 0;
+      feedSaid("Flygplanen", true, Date.now());
     } catch (e) {
       fails = fails + 1;
+      feedSaid("Flygplanen", false, Date.now());
       console.log(`planes: adsb.lol failed (${fails} in a row): ${e.message}`);
       sky.note = `adsb.lol failed: ${e.message}`;
     }

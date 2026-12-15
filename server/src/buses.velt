@@ -17,6 +17,7 @@
 import { readDir, readFile, exists } from "velt/fs";
 import { delay } from "velt/time";
 import { utf8DecodeLossy } from "velt/encoding";
+import { feedSaid } from "./feeds";
 import { setting } from "./env";
 import { BusVehicle, BusUpdate, BusLive } from "./protocol";
 import { BusQuota, busOp, mayCall, mergeQuota, newQuota, spendCall } from "../../packages/protocol/src/busQuota";
@@ -586,8 +587,10 @@ async function pollFeed(key: string, f: Feed, now: number) {
     }
     f.round += 1;
     f.live = { source: "live", now, updated: now, note: `Trafiklab GTFS Regional realtime (${name})`, vehicles: mergeVehicles(f.live.vehicles, vs, now), updates: ups };
+    feedSaid(`Bussarna (${f.op})`, true, now);
   } catch (e) {
     console.log(`buses: ${f.op}: realtime failed: ${e.message}`);
+    feedSaid(`Bussarna (${f.op})`, false, now);
     if (now - f.live.updated > KEEP_MS) {
       f.live = { source: "timetable", now, updated: now, note: `timetable only: Trafiklab failed (${e.message})`, vehicles: [], updates: [] };
     }

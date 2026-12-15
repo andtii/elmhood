@@ -10,6 +10,9 @@ import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic } from "./traffic";
 import { loadBoards } from "./boardgames";
 import { TickMeter, TickTimes } from "./meter";
+import { Stats, reading, statsLoop } from "./stats";
+import { feedList } from "./feeds";
+import { counted, opened, ended, refused, IN_STATE, IN_REST, OUT_SNAP, OUT_CARS, OUT_REST } from "./wire";
 import { Matches, MatchEnd, LiveMatch, syncMatches } from "./matches";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { ClaimResult } from "./bodies";
@@ -21,7 +24,8 @@ import { busLoop, currentLive, quotaNow, takeQuota } from "./buses";
 import { BusQuota } from "../../packages/protocol/src/busQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
 
-async function sendQuietly(ws: WebSocket, text: string) {
+async function sendQuietly(ws: WebSocket, text: string, kind: i64 = OUT_REST) {
+  counted(kind, 1, text.length as i64);
   try {
     await ws.send(text);
   } catch (e) {
@@ -30,7 +34,7 @@ async function sendQuietly(ws: WebSocket, text: string) {
 }
 
 async function reply(ws: WebSocket, msg: ServerMessage) {
-  await sendQuietly(ws, JSON.stringify(msg));
+  await sendQuietly(ws, JSON.stringify(msg), msg.type === "cars" ? OUT_CARS : OUT_REST);
 }
 
 // Handles one text message; false when the client leaves.
@@ -59,7 +63,7 @@ export function whoFrom(token: string, name: string, look: string, keys: string[
 const ORDERS: string = "/orders";
 
 /** Carries out a signed order (token.velt): who is online, or put a player out, or let one in again. */
-async function order(req: Request, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]): Promise<Response> {
+async function order(req: Request, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, stats: shared<Mutex<Stats>>, keys: string[]): Promise<Response> {
   const now = Date.now() / 1000;
   const o = checkOrder(req.headers.get("x-order") ?? "", keys, now);
   if (o == null) {
@@ -70,6 +74,14 @@ async function order(req: Request, world: shared<Mutex<World>>, matches: shared<
     case "who": {
       const online = world.with((w) => w.online());
       return Response.json({ ok: true, online });
+    }
+    case "stats": {
+      // how the server is doing (stats.velt): the minutes after `since`, for the admin page
+      const r = await reading(world, matches, meter, false);
+      const feeds = feedList();
+      const since = o.since ?? 0;
+      const told = stats.with((s) => s.told(r.clone(), feeds.clone(), since));
+      return new Response(JSON.stringify(told), { headers: { "content-type": "application/json; charset=utf-8" } });
     }
     case "drop": {
       const until = now + (o.hold ?? 0);
@@ -161,20 +173,24 @@ async function order(req: Request, world: shared<Mutex<World>>, matches: shared<
 async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]): Promise<bool> {
   try {
     const msg = decodeClient(text);
+    counted(msg.type === "state" ? IN_STATE : IN_REST, 1, text.length as i64);
     switch (msg.type) {
       case "hello": {
         if (msg.version != PROTOCOL_VERSION) {
+          refused();
           await reply(ws, { type: "error", message: `protocol ${PROTOCOL_VERSION} required, got ${msg.version}: reload the page` });
           return false;
         }
         const who = whoFrom(msg.token ?? "", msg.name ?? "", msg.look ?? "", keys, Date.now() / 1000);
         if (typeof who === "string") {
           // the client fetches a new token and tries again
+          refused();
           await reply(ws, { type: "error", message: who, code: "auth" });
           return false;
         }
         const nowSec = Date.now() / 1000;
         if (world.with((w) => w.isHeld(who.pid, nowSec))) {
+          refused();
           await reply(ws, { type: "error", message: "put out by a moderator", code: "auth" });
           return false;
         }
@@ -452,6 +468,7 @@ async function receive(ws: WebSocket): Promise<WsMessage | null> {
 }
 
 async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]) {
+  opened();
   let m = await receive(ws);
   while (m != null) {
     if (!m.isBinary && !(await handle(ws, id, m.text, world, matches, keys))) {
@@ -460,6 +477,7 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matc
     m = await receive(ws);
   }
   const name = world.with((w) => w.leave(id, true));
+  ended(Date.now());
   if (name != null) {
     console.log(`- ${name} (#${id})`);
   }
@@ -495,7 +513,7 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const tail = `,"games":${JSON.stringify(games)}`;
     for (const o of out) {
       const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
-      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}}`));
+      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}}`, OUT_SNAP));
     }
     const bodies: BodyOutgoing[] = world.with((w) => w.bodyBatches());
     for (const b of bodies) {
@@ -594,6 +612,9 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   const ids = shared(0);
   const meter = shared(new Mutex<TickMeter>(new TickMeter()));
   spawn(tickLoop(world, matches, meter));
+  const first = await reading(world, matches, meter, true);
+  const stats = shared(new Mutex<Stats>(new Stats(first)));
+  spawn(statsLoop(stats, world, matches, meter));
   spawn(trainLoop());
   spawn(planeLoop());
   spawn(roadLoop());
@@ -645,7 +666,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
       return up.response;
     }
     if (path === ORDERS) {
-      return await order(req, world, matches, keys.clone());
+      return await order(req, world, matches, meter, stats, keys.clone());
     }
     if (path === "/health") {
       const n = world.with((w) => w.count());

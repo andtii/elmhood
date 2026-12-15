@@ -1,0 +1,101 @@
+// What goes over the players' connections, counted for the admin page (stats.velt): connections,
+// and messages and their size by kind. Plain counters that only grow; whoever wants a minute's
+// takes the difference. A size is the text's length in characters: near enough bytes, as nearly
+// everything sent is numbers and English names.
+
+export const IN_STATE: i64 = 0;
+export const IN_REST: i64 = 1;
+export const OUT_SNAP: i64 = 2;
+export const OUT_CARS: i64 = 3;
+export const OUT_MATCH: i64 = 4;
+export const OUT_REST: i64 = 5;
+
+const inStates = shared(0);
+const inStatesSize = shared(0);
+const inRest = shared(0);
+const inRestSize = shared(0);
+const outSnaps = shared(0);
+const outSnapsSize = shared(0);
+const outCars = shared(0);
+const outCarsSize = shared(0);
+const outMatch = shared(0);
+const outMatchSize = shared(0);
+const outRest = shared(0);
+const outRestSize = shared(0);
+
+/** `n` messages of a kind, `size` characters together. */
+export function counted(kind: i64, n: i64, size: i64) {
+  switch (kind) {
+    case IN_STATE: {
+      inStates.add(n);
+      inStatesSize.add(size);
+      break;
+    }
+    case IN_REST: {
+      inRest.add(n);
+      inRestSize.add(size);
+      break;
+    }
+    case OUT_SNAP: {
+      outSnaps.add(n);
+      outSnapsSize.add(size);
+      break;
+    }
+    case OUT_CARS: {
+      outCars.add(n);
+      outCarsSize.add(size);
+      break;
+    }
+    case OUT_MATCH: {
+      outMatch.add(n);
+      outMatchSize.add(size);
+      break;
+    }
+    default: {
+      outRest.add(n);
+      outRestSize.add(size);
+    }
+  }
+}
+
+/** Connections: open now, ever made, ended and refused, and since when none is open (epoch ms). */
+export type Doors = { open: i64; made: i64; ended: i64; refused: i64; empty: number };
+
+const doors = shared(new Mutex<Doors>({ open: 0, made: 0, ended: 0, refused: 0, empty: Date.now() }));
+
+export function opened() {
+  doors.with((d) => {
+    d.open += 1;
+    d.made += 1;
+  });
+}
+
+export function ended(now: number) {
+  doors.with((d) => {
+    d.open -= 1;
+    d.ended += 1;
+    if (d.open == 0) {
+      d.empty = now;
+    }
+  });
+}
+
+/** Turned away at `hello`: an old version, no good token, or put out by a moderator. */
+export function refused() {
+  doors.with((d) => {
+    d.refused += 1;
+  });
+}
+
+export function doorsNow(): Doors {
+  return doors.with((d) => d.clone());
+}
+
+/** Every message counter, in the order of `Sample`'s. */
+export function wireNow(): number[] {
+  return [
+    inStates.add(0) as number, inStatesSize.add(0) as number, inRest.add(0) as number, inRestSize.add(0) as number,
+    outSnaps.add(0) as number, outSnapsSize.add(0) as number, outCars.add(0) as number, outCarsSize.add(0) as number,
+    outMatch.add(0) as number, outMatchSize.add(0) as number, outRest.add(0) as number, outRestSize.add(0) as number,
+  ];
+}

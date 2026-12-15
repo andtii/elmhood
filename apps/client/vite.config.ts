@@ -13,6 +13,8 @@ import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
 import { parseBlocklist } from '../../packages/protocol/src/names.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
+import type { KeeperIo } from '../../packages/protocol/src/gameSave.ts';
+import { ServerHistory, serverView } from '../../packages/protocol/src/serverKeep.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
@@ -214,12 +216,24 @@ function devAccounts(): Plugin {
             res.end(privacyPage({ name: 'Elmhood (dev)', contact: 'dev@example.com' }, !!google));
         });
         const notes = devNoteStore();
+        const order: KeeperIo['order'] = async (o) => {
+            try {
+                const r = await fetch(`http://127.0.0.1:${ports.server}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder(o, key, Math.floor(Date.now() / 1000)) } });
+                return { status: r.status, text: await r.text() };
+            } catch { return null; }
+        };
+        // a day of the server's minutes, in memory only
+        const kept = new Map<string, string>();
+        const history = new ServerHistory({ order, sign: async () => '', get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } });
         const town: Town = {
             order: async (o) => {
-                try {
-                    const r = await fetch(`http://127.0.0.1:${ports.server}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder(o, key, Math.floor(Date.now() / 1000)) } });
-                    return r.ok ? await r.json() as { online?: string[] } : null;
-                } catch { return null; }
+                const r = await order(o);
+                return r?.status === 200 ? JSON.parse(r.text) as { online?: string[] } : null;
+            },
+            // as the Worker's Durable Object, but a server that is not there is asleep
+            server: async (since) => {
+                const answered = !!await history.hear(Date.now());
+                return serverView(history, { running: answered, starting: false, answered, feeds: [], commit: 'dev', size: 'dev', colo: null }, since);
             },
             notes: async () => (await notes.all()).map((x) => x.note),
             removeNote: async (id) => {

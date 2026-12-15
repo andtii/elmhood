@@ -193,6 +193,8 @@ function finite(v: number): bool {
   return v == v && v < 1e7 && v > -1e7;
 }
 
+export type TownStats = { players: number; cars: number; bikes: number; chats: number };
+
 export class World {
   private members: Map<i64, Member> = new Map<i64, Member>();
   private hideseek: HideSeek = new HideSeek();
@@ -227,6 +229,15 @@ export class World {
   private held: Map<string, number> = new Map<string, number>();
   /** snapshots sent (a tick each) */
   private snapNo: i64 = 0;
+
+  /** How much there is in town, for the admin page: numbers only. */
+  stats(): TownStats {
+    let cars = this.traffic?.cars.size ?? 0;
+    for (const a of this.areaTraffic) {
+      cars += a.traffic.cars.size;
+    }
+    return { players: this.members.size as number, cars: cars as number, bikes: this.bikes.count() as number, chats: this.chats.count() as number };
+  }
 
   /** The pids of the players online. */
   online(): string[] {

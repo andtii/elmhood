@@ -8,6 +8,7 @@ import { GameDef } from "../../packages/gamekit/src/types";
 import { Table, readPad } from "../../packages/gamekit/src/table";
 import { TEAM_GAMES } from "../../packages/sports/src/teamPlay";
 import { PINGIS_GAMES } from "../../packages/sports/src/pingisPlay";
+import { counted, OUT_MATCH } from "./wire";
 import { PAD_RATE } from "../../packages/protocol/src/match";
 
 /** A seat of a match: whose (0: nobody's), whether they are here, and their connection then. */
@@ -47,6 +48,8 @@ export class Matches {
   /** how late the loop wakes (ms): on average, and at worst since /health asked */
   private late: number = 0;
   private worst: number = 0;
+  /** the same since the last sample for the admin page */
+  private worstNow: number = 0;
 
   count(): i64 {
     return this.list.size as i64;
@@ -240,6 +243,7 @@ export class Matches {
     const behind = Math.max(0, now - due);
     this.late = this.late * 0.95 + behind * 0.05;
     this.worst = Math.max(this.worst, behind);
+    this.worstNow = Math.max(this.worstNow, behind);
     const over: i64[] = [];
     for (const [id, r] of this.list) {
       const t = r.table;
@@ -322,6 +326,26 @@ export class Matches {
     this.worst = 0;
     return w;
   }
+
+  /** The loop's worst delay (ms) this minute; `over`: the next one begins. */
+  worstMinute(over: bool): number {
+    const w = Math.round(this.worstNow);
+    if (over) {
+      this.worstNow = 0;
+    }
+    return w;
+  }
+
+  /** How many play a match now. */
+  playing(): number {
+    let n = 0;
+    for (const r of this.list.values()) {
+      for (const s of r.seats) {
+        n += s.who != 0 && s.here ? 1 : 0;
+      }
+    }
+    return n;
+  }
 }
 
 /** A match's table, going on from where it was if it was saved. */
@@ -365,6 +389,7 @@ async function deliver(matches: shared<Mutex<Matches>>, id: i64) {
       return;
     }
     try {
+      counted(OUT_MATCH, 1, l.text.length as i64);
       await l.socket.send(l.text);
     } catch (e) {
       continue; // (the connection is gone: its session says so)

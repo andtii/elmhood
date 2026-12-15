@@ -6,6 +6,7 @@ import { FOREVER, mayAct, mayChangeBan, MODERATOR_BAN, type AdminDone, type Admi
 import { sha256Hex, type Order } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import type { Note } from './notes.ts';
+import type { ServerView } from './serverKeep.ts';
 import { FRESH_SECONDS, handleAccount, type Via } from './signin.ts';
 
 const KEY = 'test-key-0123456789abcdef0123456789';
@@ -17,7 +18,7 @@ const DAY = 24 * 60;
 async function town() {
     const store = memoryAdminStore();
     const t = {
-        store, now: NOW, orders: [] as Order[], online: [] as string[], answers: true,
+        store, now: NOW, orders: [] as Order[], asked: [] as number[], online: [] as string[], answers: true,
         notes: [{ id: 'n1', board: 'b', text: 'Dum lapp', author: 'Bo', at: NOW * 1000 }] as unknown as Note[],
         log: () => store.rows.log ?? [],
         row: (name: string) => store.rows.players.find((p) => p.name === name)!,
@@ -51,6 +52,7 @@ async function town() {
     };
     const game: Town = {
         order: async (o) => { t.orders.push(o); return t.answers ? { online: t.online } : null; },
+        server: async (since) => { t.asked.push(since); return { state: 'good' } as ServerView; },
         notes: async () => t.notes,
         removeNote: async (id) => {
             const n = t.notes.find((x) => x.id === id) ?? null;
@@ -294,4 +296,18 @@ test('a note is taken down', async () => {
     assert.equal((await mod.post('/note', { id: 'nope' })).status, 404);
     assert.equal((await mod.post('/note', { id: 'n1' })).status, 200);
     assert.deepEqual([t.notes, t.log().map((l) => [l.act, l.name, l.detail])], [[], [['note', 'Bo', 'Dum lapp']]]);
+});
+
+test('how the server is doing: for staff with their passkey, nobody else', async () => {
+    const t = await town(), mod = await t.player('Mo', 'account', 'moderator'), boss = await t.player('Boss', 'account', 'admin');
+    const bo = await t.player('Bo', 'account'), gus = await t.player('Gus', 'guest'), mail = await t.player('Mia', 'account', 'admin', 'email');
+    for (const [who, status] of [[bo, 403], [gus, 401], [mail, 401]] as const) assert.equal((await who.get('/server')).status, status);
+    assert.equal((await mod.raw('/server', {})).status, 401);
+    assert.equal((await mod.post('/server', {})).status, 404);
+    assert.deepEqual(t.asked, []);
+    for (const who of [mod, boss]) assert.equal((await who.get('/server')).status, 200);
+    for (const q of ['?since=1800000000000', '?since=-5', '?since=x']) await mod.get(`/server${q}`);
+    assert.deepEqual(t.asked, [0, 0, 1_800_000_000_000, 0, 0]);
+    t.now += STAFF_SECONDS;
+    assert.equal((await boss.get('/server')).status, 401);
 });

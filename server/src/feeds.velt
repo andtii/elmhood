@@ -1,0 +1,24 @@
+// When each source outside the game last answered, and how often in a row it has failed since: for
+// the admin page (the `stats` order). Only that: an error's text may hold a key's address.
+import { Feed, feedAfter } from "../../packages/protocol/src/serverStats";
+
+const feeds = shared(new Mutex<Map<string, Feed>>(new Map<string, Feed>()));
+
+/** The feed `name` was asked just now; `ok`: it answered. */
+export function feedSaid(name: string, ok: bool, now: number) {
+  feeds.with((m) => {
+    const f = m.get(name) ?? { name: name.clone(), ok: 0, failed: 0, tried: 0 };
+    m.set(name.clone(), feedAfter(f.clone(), ok, now));
+  });
+}
+
+/** Every feed that has been asked since the start. */
+export function feedList(): Feed[] {
+  return feeds.with((m) => {
+    const out: Feed[] = [];
+    for (const f of m.values()) {
+      out.push(f.clone());
+    }
+    return out;
+  });
+}

@@ -10,6 +10,7 @@
 // With a Trafikverket key it also says what is measured just now by the road 5 km away
 // (roadWeather.ts), read at most every 5 minutes, and with `radar` where the rain radar sees rain
 // (radar.ts), as often.
+import { feedAfter, type Feed } from './serverStats.ts';
 import { RADAR_AGENT, RADAR_URL, radarFrom, type Radar } from './radar.ts';
 import { MEASURED_KEEP, TRAFIKVERKET_URL, measuredFrom, roadQuery, type Measured, type RoadReply } from './roadWeather.ts';
 
@@ -112,6 +113,9 @@ export class WeatherCache {
     private radarNext: number;
     private radarWait = FIRST_WAIT;
     private pending: Promise<void> | null = null;
+    /** how each source has answered, for the admin page */
+    readonly feeds = new Map<string, Feed>();
+    private said(name: string, ok: boolean, now: number) { this.feeds.set(name, feedAfter(this.feeds.get(name) ?? { name, ok: 0, failed: 0, tried: 0 }, ok, now)); }
 
     private readonly get: (url: string, init?: RequestInit) => Promise<Response>;
     private readonly clock: () => number;
@@ -141,7 +145,9 @@ export class WeatherCache {
             // half a minute of chance: not everybody's requests at the same moment
             this.radarNext = Math.max(now + RADAR_FRESH, Number.isFinite(expires) ? expires : 0) + Math.random() * 30_000;
             this.radarWait = FIRST_WAIT;
+            this.said('Regnradarn', true, now);
         } catch {
+            this.said('Regnradarn', false, now);
             this.radarNext = now + this.radarWait;
             this.radarWait = Math.min(MAX_WAIT, this.radarWait * 2);
         }
@@ -155,7 +161,9 @@ export class WeatherCache {
             this.measured = measuredFrom(await res.json() as RoadReply, now) ?? this.measured;
             this.roadNext = now + ROAD_FRESH;
             this.roadWait = FIRST_WAIT;
+            this.said('Vägstationen', true, now);
         } catch {
+            this.said('Vägstationen', false, now);
             this.roadNext = now + this.roadWait;
             this.roadWait = Math.min(MAX_WAIT, this.roadWait * 2);
         }
@@ -188,7 +196,9 @@ export class WeatherCache {
             this.got = now;
             this.next = now + FRESH;
             this.wait = FIRST_WAIT;
+            this.said('Prognosen', true, now);
         } catch {
+            this.said('Prognosen', false, now);
             this.next = now + this.wait;
             this.wait = Math.min(MAX_WAIT, this.wait * 2);
         }
