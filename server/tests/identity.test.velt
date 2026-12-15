@@ -96,7 +96,9 @@ export async function test_hello_needs_a_good_token() {
 
   // the refused ones never joined
   const health = await fetch(`http://127.0.0.1:${server.port}/health`);
-  assertEq((await health.text()).startsWith(`{"ok":true,"players":1,"region":"","country":"","tick":{"n":`), true);
+  const text = await health.text();
+  assertEq(text.startsWith(`{"ok":true,"players":1,"region":"","country":"","tick":{"n":`), true);
+  assertEq(text.endsWith(`"matches":0,"late":0}`), true);
   await good.close();
   server.close();
 }
@@ -118,7 +120,9 @@ export async function test_one_connection_per_player() {
   }
   assert(await closed(first), "the first connection is closed");
   const health = await fetch(`http://127.0.0.1:${server.port}/health`);
-  assertEq((await health.text()).startsWith(`{"ok":true,"players":1,"region":"","country":"","tick":{"n":`), true);
+  const text = await health.text();
+  assertEq(text.startsWith(`{"ok":true,"players":1,"region":"","country":"","tick":{"n":`), true);
+  assertEq(text.endsWith(`"matches":0,"late":0}`), true);
   await second.close();
   server.close();
 }
