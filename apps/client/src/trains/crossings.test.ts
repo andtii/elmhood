@@ -4,11 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { barrierAt, busyAt, closedAt, closingsOf, longestOf, sampleOthers, sampleTrains, settleFreight, settleLine, type CrossingFile, type LineWay, type TrainCall } from '@elmhood/protocol';
+import { barrierAt, BRANCH, branchRun, busyAt, closedAt, closingsOf, longestOf, sampleOthers, sampleTrains, settleBranch, settleFreight, settleLine, type CrossingFile, type LineWay, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, rail, type Line, type RailData } from '../world/rail/railData.ts';
 import { drawnAt } from './lineGraph.ts';
 import { onLine, wayOut, type LineStop } from './line.ts';
-import { freightCall, makePlans, poseAt, type Plan, type Pose } from './plan.ts';
+import { freightCall, goneFrom, makePlans, poseAt, type Plan, type Pose } from './plan.ts';
 import { route, stationOn, WAY_IN } from './route.ts';
 import { roundLine } from './roundLine.ts';
 
@@ -22,6 +22,12 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 /** The ways between Älmhult and the line's crossings as the trains run them. */
 function ways(): LineWay[] {
     const out: LineWay[] = [];
+    // the branch's: its crossings are on Älmhult's own tracks
+    for (const dir of ['N', 'S']) {
+        const l = route(dir, BRANCH, 'through')!;
+        const own = file.crossings.flatMap((c) => { const p = project(l, c.x, c.z); return p.d < 15 ? [{ id: c.id, s: r1(p.s) }] : []; });
+        out.push({ dir, track: BRANCH, into: dir === 'N', len: r1(l.len), ref: r1(stationOn(l)), p0: 0, p1: 0, by: 0, line: 0, bare: 0, stops: [], crossings: [], own });
+    }
     for (const dir of ['N', 'S']) for (const track of ['', '1', '2', '3']) for (const into of [true, false]) {
         const l = route(dir, track, 'through') ?? (track ? route(dir, track, into ? 'in' : 'out') : null);
         if (!l) continue;
@@ -69,9 +75,12 @@ function made(k: Case) {
     const trains = sampleTrains(now), others = sampleOthers(trains);
     if (k.settled) settleLine(trains, new Map(), now + 4 * 3600000);
     trains.forEach(k.change);
-    const freight = settleFreight([], busyAt(trains), 0, now);
+    const main = settleFreight([], busyAt(trains), 0, now);
+    // (one down the branch and one up it besides those that happen to run now)
+    const mine = (dir: string, at: number) => branchRun(`olof-${dir}-test`, dir, at, 'coil', 20);
+    const freight = [...main, ...settleBranch([], busyAt(trains), main, 0, now), mine('S', now + 600000), mine('N', now + 5400000)];
     const plans: Plan[] = makePlans([...trains, ...freight.map(freightCall)]).map((p) => onLine(p, data,
-        new Map(others.flatMap((b) => b.trains.filter((c) => c.id === p.call.id).map((c) => [b.station, c] as [string, TrainCall]))), drawnAt));
+        new Map(others.flatMap((b) => b.trains.filter((c) => c.id === p.call.id).map((c) => [b.station, c] as [string, TrainCall]))), drawnAt)).map((p) => { const r = freight.find((f) => f.id === p.call.id); return r ? goneFrom(p, r.off, r.on) : p; });
     return { plans, closings: closingsOf(file, trains, others, freight, 0) };
 }
 
@@ -82,6 +91,8 @@ describe('level crossings', () => {
         real.forEach((w, i) => {
             const f = file.ways[i]!;
             for (const k of ['len', 'ref', 'p0', 'p1', 'by', 'line', 'bare'] as const) expect(Math.abs(f[k] - w[k]), `${w.dir}${w.track} ${k}`).toBeLessThan(3);
+            expect((f.own ?? []).map((c) => c.id)).toEqual((w.own ?? []).map((c) => c.id));
+            w.own?.forEach((c, j) => expect(Math.abs(f.own![j]!.s - c.s)).toBeLessThan(3));
             w.crossings.forEach((c, j) => { expect(f.crossings[j]!.id).toBe(c.id); expect(Math.abs(f.crossings[j]!.s - c.s)).toBeLessThan(3); });
             w.stops.forEach((s, j) => { expect(f.stops[j]!.station).toBe(s.station); expect(Math.abs(f.stops[j]!.by - s.by)).toBeLessThan(3); });
         });
@@ -90,6 +101,7 @@ describe('level crossings', () => {
         const { plans, closings } = made(k);
         const pose = { line: null, head: 0, v: 0, flipped: false } as unknown as Pose;
         let seen = 0;
+        const closed = new Set<string>();
         for (const p of plans) {
             const where = new Map<Line, { s: number; d: number }[]>();
             for (let t = Math.ceil(p.t0 / 500) * 500; t < p.t1; t += 500) {
@@ -101,12 +113,14 @@ describe('level crossings', () => {
                     const x = at![i]!;
                     if (x.d > 15 || q.head < x.s - c.reach || q.head - p.length > x.s + c.reach) return;
                     seen++;
+                    closed.add(c.id);
                     expect(barrierAt(closings, c.id, t), `${c.id}: ${p.call.id} at ${new Date(t).toISOString()}`).toBe(1);
                     expect(closedAt(closings, c.id, t)).toBe(true);
                 });
             }
         }
         expect(seen).toBeGreaterThan(100);
+        expect([...closed].sort()).toEqual(file.crossings.map((c) => c.id).sort());
     });
     it('don\'t stay closed for nothing: each closing has a train, and is a minute and a half at most for one', () => {
         const { closings } = made(CASES[0]!);

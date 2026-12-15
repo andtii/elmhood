@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FREIGHT_GONE, FREIGHT_HIDDEN, FREIGHT_LEAD, FREIGHT_SPEED, sampleTrains, sampleOthers, type FreightRun } from '@elmhood/protocol';
-import { at, type RailData } from '../world/rail/railData.ts';
+import { BRANCH_LEAD, BRANCH_SPEED, branchRun, FREIGHT_GONE, FREIGHT_HIDDEN, FREIGHT_LEAD, FREIGHT_SPEED, sampleTrains, sampleOthers, type FreightRun } from '@elmhood/protocol';
+import { at, rail, type RailData } from '../world/rail/railData.ts';
 import { consist } from './consist.ts';
 import { strokes } from './cars/gods.ts';
 import { CARS } from './models.ts';
@@ -19,6 +19,36 @@ const run = (o: Partial<FreightRun> = {}): FreightRun => ({ id: 'gods-N-1', dir:
 const planned = (r: FreightRun): Plan => onLine(makePlans([freightCall(r)])[0]!, lineData, new Map());
 const pose = (): Pose => ({ line: null!, head: 0, v: 0, flipped: false });
 const where = (p: Plan, t: number, back = 0) => { const q = poseAt(p, t, pose()); return q && at(q.line, q.head - back, { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 }); };
+
+/** The branch's, with the rails as they are now (the whole way, as a player out of Älmhult has them). */
+const down = (dir: string): Plan => { const r = branchRun('olof', dir, T, 'coil', 20); return goneFrom(planned(r), r.off, r.on); };
+
+describe('the freight trains of the branch to Olofström', () => {
+    it('run between the branch and the main line to the north, past the station at their time', () => {
+        for (const dir of ['N', 'S']) {
+            const p = down(dir), far = where(p, dir === 'S' ? p.t1 - 60000 : p.t0 + 60000)!, s = where(p, T)!;
+            expect(Math.hypot(s.x, s.z)).toBeLessThan(60);
+            expect(far.x).toBeGreaterThan(4000); expect(far.z).toBeGreaterThan(7000);
+            for (let t = p.t0 + 500; t < p.t1; t += 5000) expect(poseAt(p, t, pose())?.v).toBeCloseTo(BRANCH_SPEED, 6);
+            expect(p.t0).toBeGreaterThan(T - BRANCH_LEAD);
+        }
+    });
+    it('come and go on the main line where no town sees them', () => {
+        for (const dir of ['N', 'S']) {
+            const p = down(dir), t = dir === 'S' ? p.t0 + 1 : p.t1 - 1;
+            for (let back = 0; back <= p.length; back += 50) {
+                const w = where(p, t, back)!;
+                expect(w.z).toBeLessThan(-5000);
+                expect(fromTiles(w.x, w.z), `${dir}, ${back} m back`).toBeGreaterThan(1250);
+            }
+            expect(poseAt(p, dir === 'S' ? t - 2 : t + 2, pose())).toBeNull();
+        }
+    });
+    it('are drawn by a diesel: the branch has no wire', () => {
+        expect(consist(freightCall(branchRun('olof', 'S', T, 'coil', 20)))[0]!.type).toBe('diesel');
+        expect(rail.edges.filter((e) => e.kind === 'branch').every((e) => !e.electrified)).toBe(true);
+    });
+});
 
 describe('the freight trains', () => {
     it('are what they carry: a loco and wagons of that kind, the same for everyone', () => {

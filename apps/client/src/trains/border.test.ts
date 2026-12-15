@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { profileOf, sampleTrains, type FreightRun, type TrainCall } from '@elmhood/protocol';
+import { branchRun, profileOf, sampleTrains, type FreightRun, type TrainCall } from '@elmhood/protocol';
 import { at, type RailData } from '../world/rail/railData.ts';
 import { outside } from '../world/border.ts';
 import { light } from '../world/light/state.ts';
@@ -17,7 +17,7 @@ const sign = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const drawn = (x: number, z: number) => tiles.has(`${sign(Math.floor(x / 250))}_${sign(Math.ceil(-z / 250) - 1)}`);
 const now = Date.parse('2026-12-08T13:05:00Z');
 const run = (o: Partial<FreightRun>): FreightRun => ({ id: 'gods-S-1', dir: 'S', at: now, load: 'timber', wagons: 24, ...o });
-const calls: TrainCall[] = [...sampleTrains(now), freightCall(run({})), freightCall(run({ id: 'gods-N-1', dir: 'N' }))];
+const calls: TrainCall[] = [...sampleTrains(now), freightCall(run({})), freightCall(run({ id: 'gods-N-1', dir: 'N' })), freightCall(branchRun('olof-S-1', 'S', now, 'coil', 20)), freightCall(branchRun('olof-N-1', 'N', now, 'coil', 20))];
 const planned = (c: TrainCall): Plan => onLine(makePlans([c])[0]!, lineData, new Map(), drawn);
 const pose = (): Pose => ({ line: null!, head: 0, v: 0, flipped: false });
 const o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };

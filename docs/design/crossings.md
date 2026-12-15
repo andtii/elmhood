@@ -1,8 +1,8 @@
 # Level crossings (core area `crossings`)
 
-Plan, 2026-12-15, measured on main 585bc803. Built so far: the rule, cars, how it looks and sounds (1 and 3 below), and buses of 4.
+Plan, 2026-12-15, measured on main 585bc803. Built so far: the rule, cars, how it looks and sounds, the freight on the branch (1, 2 and 3 below), and buses of 4.
 
-Until now no train in the game used the Olofström branch, so at Skånevägen and väg 23 barriers would never move: in
+Before this no train in the game used the Olofström branch, so at Skånevägen and väg 23 barriers would never have moved: in
 4.5 hours of a sample day 0 trains there, 23 at each place on the main line. In reality it is a freight line with about
 13 trains a day (Trafikverket's consultation paper). Decided: made-up freight trains on it, about 13 a day, nights too.
 
@@ -10,8 +10,8 @@ Until now no train in the game used the Olofström branch, so at Skånevägen an
 
 | Place | x, z | Tracks | Cars in the game | Buses | Trains |
 |---|---|---|---|---|---|
-| Skånevägen, and the path beside it | 33,786 (36,793) | 1 | yes, 40 km/h | 562, 31, 2 | the branch's, to come |
-| Väg 23 (two one-way lanes) | 508,1739 and 511,1744 | 1 | yes, 70 km/h | none | the branch's, to come |
+| Skånevägen, and the path beside it | 33,786 (36,793) | 1 | yes, 40 km/h | 562, 31, 2 | the branch's, some 12 a day |
+| Väg 23 (two one-way lanes) | 508,1739 and 511,1744 | 1 | yes, 70 km/h | none | the branch's, some 12 a day |
 | Virdavägen, Liatorp | 8574,-12556 | 2 | yes, 40 | 129 | yes |
 | Virestadsvägen, Eneryda | 12391,-17041 | 2 + siding | yes, 50 | none | yes |
 
@@ -61,9 +61,14 @@ in those sample hours (without the made-up branch trains).
 - A field of its own in `/trains`, so a page from before the change doesn't draw them on the main line.
 - The tracks allow it: the branch leaves the main line and sidings 20 and 21 just south of the station (-69,463), so
   the route finder can take a train from the north through Älmhult and out on it.
-- They yield to real trains through the same `busyAt` / `freeFor`. In Älmhult's yard only where a route is free.
-- Not settled: where they start or turn, their speed, and what they look like. No Volvo name or mark on them:
-  neutral wagons from the ones we have. Hjälp says their times are made up, as for the others.
+- They run between Olofström's end of the line we have (11.7 km south, past the border) and a place 6.9 km north of
+  Älmhult that no town sees (one of the main line's `FREIGHT_HIDDEN`). Northwards they cross the southbound track.
+- They need room from the real trains only on those 6.9 km, where a train at 200 km/h gains 4 minutes on them. With
+  the other freight trains' rule (7 minutes either side) hardly any ran by day: 0.1 an hour. Now 0.4, and 0.7 at night.
+- 70 km/h all the way, as the branch allows; they are drawn as the others are. The branch has no wire, so a diesel
+  pulls them: the shape of a T44 in the old orange, with nobody's name. No Volvo name or mark on the wagons either.
+- A real train that turns out to be late moves none that is under way: that one runs on (the main line's go out of
+  sight; here they are on it for six minutes only). Hjälp says the freight trains' times are made up.
 
 ## Cars, buses, people
 

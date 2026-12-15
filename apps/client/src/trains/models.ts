@@ -31,6 +31,7 @@ export const CARS = {
     snTowns: car(26.4, 9.5, -9.5),
     snKrog: car(26.4, 9.5, -9.5),
     rd2: car(15.52, 3.85, -3.85),
+    diesel: car(15.4, 4.2, -4.2),
     coilRed: car(12.04, 3.5, -3.5),
     coilBlue: car(12.04, 3.5, -3.5),
     boxRed: car(19.74, 7.1, -7.1),

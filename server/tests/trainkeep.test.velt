@@ -4,7 +4,8 @@ import { hmacSha256 } from "velt/crypto";
 import { base64UrlEncode, utf8Encode } from "velt/encoding";
 import { startServer } from "../src/server";
 import { TrainBoard, TrainCall } from "../src/protocol";
-import { currentBoard, keptTrains, takeTrains, TrainsKept } from "../src/trains";
+import { closingsNow, currentBoard, keptTrains, takeTrains, TrainsKept } from "../src/trains";
+import { findTown, loadCrossings } from "../src/traffic";
 
 const KEY = "trainkeep-test-key-0123456789";
 
@@ -37,6 +38,7 @@ function save(now: number): TrainsKept {
     gone: [{ id: "17564", k: { go: now + 13000, seen: now } }],
     turned: [], made: [{ id: "17564", k: { order: "X31", here: true, north: false, south: false, due: now, seen: now } }],
     freight: [{ id: "g1", dir: "N", at: now + 600000, load: "coil", wagons: 18 }], freightTo: now + 1200000,
+    branch: [{ id: "b1", dir: "S", at: now + 700000, load: "box", wagons: 15, on: now + 300000, branch: true }], branchTo: now + 840000,
     passes: [{ id: "535", k: { dir: "S", track: "1", from: now - 300000, to: now - 240000 } }],
   };
 }
@@ -82,4 +84,22 @@ export function test_taken_over_after_the_first_answer() {
   assertEq(t.length as i64, 1);
   assertEq(t[0].go ?? 0, now + 14000);
   assertEq(t[0].came ?? 0, now - 77000);
+}
+
+/** The crossings on the branch to Olofström close for its trains, which are in a list of their own. */
+export async function test_the_branchs_trains_close_its_crossings() {
+  const file = await loadCrossings(await findTown("auto"));
+  assert(file != null);
+  if (file == null) {
+    return;
+  }
+  const now = Date.now();
+  const k = save(now);
+  k.board.branch = (k.branch ?? []).clone();
+  takeTrains(k, now);
+  const at = closingsNow(file, now).filter((c) => c.id == "skanevagen");
+  assertEq(at.length, 1);
+  // 774 m past the station at 19 m/s, less half the crossing
+  const due = now + 700000 + ((774 - 8) / 19) * 1000;
+  assert(Math.abs(at[0].from - due) < 1000);
 }

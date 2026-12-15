@@ -29,7 +29,7 @@ export function currentPlans(): Plan[] {
     if (version !== timetable.version || lineVersion !== lineGraph.version) {
         anew = true;
         version = timetable.version; lineVersion = lineGraph.version;
-        const off = new Map(timetable.freight.map((r) => [r.id, r.off]));
+        const runs = new Map(timetable.freight.map((r) => [r.id, r]));
         made = makePlans([...timetable.trains, ...timetable.freight.map(freightCall)]);
         const calls = new Map<string, Map<string, TrainCall>>(), none = new Map<string, TrainCall>();
         for (const b of timetable.others) for (const c of b.trains) {
@@ -40,7 +40,7 @@ export function currentPlans(): Plan[] {
         for (const p of made) { p.stops = rideStops(p.call, calls.get(p.call.id) ?? none, () => true); p.calls = p.stops.map((s) => s.station); }
         const data = lineGraph.data;
         if (data) made = made.map((p) => onLine(p, data, calls.get(p.call.id) ?? none, drawnAt));
-        made = made.map((p) => goneFrom(p, off.get(p.call.id)));
+        made = made.map((p) => { const r = runs.get(p.call.id); return r ? goneFrom(p, r.off, r.on) : p; });
         console.log(`[trains] ${timetable.source} timetable: ${timetable.trains.length} calls, ${made.length} with a route`);
     }
     if (anew) { plans = carryOn(plans, made, timetable.trains, gone, t); looked = t; }

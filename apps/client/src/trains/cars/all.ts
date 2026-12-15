@@ -2,6 +2,7 @@
 // what is guessed: refs.md. The game has them made in a worker (modelWorker.ts).
 import type { CarType } from '../models.ts';
 import type { CarModel } from './car.ts';
+import { diesel } from './diesel.ts';
 import { gods } from './gods.ts';
 import { krosatag } from './krosatag.ts';
 import { oresund } from './oresund.ts';
@@ -37,6 +38,7 @@ const MAKE: Record<CarType, () => CarModel> = {
     snTowns: snalltaget.towns,
     snKrog: snalltaget.krog,
     rd2: gods.rd2,
+    diesel,
     coilRed: gods.coilRed,
     coilBlue: gods.coilBlue,
     boxRed: gods.boxRed,

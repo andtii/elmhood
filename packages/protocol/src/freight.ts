@@ -44,7 +44,7 @@ export function freightChance(seed: number): number {
 export type Busy = { dir: string; track: string; from: number; to: number };
 
 /** The main track a direction runs on (Swedish trains keep left). */
-const trackOf = (dir: string): string => (dir === 'N' ? '2' : '1');
+export const trackOf = (dir: string): string => (dir === 'N' ? '2' : '1');
 
 const timeOf = (xs: (number | undefined)[]): number => {
   for (const x of xs) {

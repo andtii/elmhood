@@ -110,9 +110,12 @@ every day. How often, when and with what is worked out from the clock and a seed
 
 - The loco, Green Cargo's Rd2: a rebuilt Rc2, with the Rc's body (15.52 m over the buffers, 7.7 m between the bogies). Sides and fronts: Commons 179111812 (1089), 179111823 (1119), 200958258 (1078 and 1133 with coil wagons, Nässjö 2022), 29613428 (1102, Svedala 2013). `RD2_UNITS` are three of those that have the red stripe.
 - Which door is whose on an Rc, seen from either side: the machine room's door to the left, the driver's to the right. Commons 200958255 (Rc4) and the photos of Rc6 under "InterCity"; the Rc6 here had them the other way round until these trains were made.
+- The diesel on the branch to Olofström, `diesel.ts`: Trafikverket writes that the line Älmhult–Olofström isn't electrified, is a freight line and has some 13 trains a day (consultation paper for the line, "Samrådsunderlag Älmhult–Olofström"). The shape is a Swedish T44's: 15.4 m over the buffers, wheels of 1.03 m (https://en.wikipedia.org/wiki/SJ_T44); two hoods, the cab between them nearer one end, the lamps: Commons 184493489 (263, 2024), 130935132 (259, when new), 129468245 (390).
 - Steel coils under a hood (Shimmns): 12.04 m over the buffers, 7.0 m between the bogies. Commons 36393904, 26504952, 11958125, and behind the locos in 200958258.
 - Containers on a flat wagon (Sgns): 19.74 m over the buffers, 14.2 m between the bogies. The frame: Commons 50160835; a whole such train of Green Cargo's (Roskilde): 158331702, 172451925.
 - Timber on a red frame with yellow stakes: Commons 192024421 (Kolforsen), 184509081 (Nässjö); the kind of wagon: 24276499 (Laaps).
+
+Guessed of the diesel: which type really runs there today, its colours (the old orange and blue, with nobody's name or number), the distance between its bogies, its width and heights (by eye, from the photos); that it goes on north past Älmhult, where real trains may change to an electric loco; that they carry coils and containers.
 
 Guessed: which wagons pass Älmhult at all, in what order, and how many (14 to 22); the loco's roof and
 the box at each end of it; the timber wagon's length (as the container wagon's); the small marks on

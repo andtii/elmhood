@@ -1,7 +1,7 @@
 // Which cars a train is made of (head first). Trafikverket tells the order of SJ's and Snälltåget's
 // (`order` of a call); the rest, and those nobody tells of, are the formations that usually run here.
 // How many sets: formation.ts.
-import type { TrainCall } from '@elmhood/protocol';
+import { BRANCH, type TrainCall } from '@elmhood/protocol';
 import { setsOf } from './formation.ts';
 import { CARS, type CarType } from './models.ts';
 
@@ -146,7 +146,8 @@ export function consist(c: TrainCall): Car[] {
         }
         case 'freight': {
             const h = hash(c.ident), load = LOADS[c.product] ?? LOADS.box!, n = Math.max(4, Math.min(24, c.cars ?? 16));
-            list.push({ type: 'rd2', flip: false, number: unitNumber('rd2', c.ident, 0) });
+            if (c.track === BRANCH) list.push({ type: 'diesel', flip: false, number: '' });   // (no wire there)
+            else list.push({ type: 'rd2', flip: false, number: unitNumber('rd2', c.ident, 0) });
             // wagons of one kind stand a few together
             for (let i = 0, k = h % load.length, left = 1 + h % 4; i < n; i++, left--) {
                 if (!left) { const g = hash(`${c.ident}/${i}`); k = (k + 1) % load.length; left = 1 + g % 4; }

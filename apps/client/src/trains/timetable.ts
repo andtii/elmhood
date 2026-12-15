@@ -5,10 +5,10 @@
 //
 // Dev: ?train=kind,track,dir,inSeconds[,dwellSeconds] adds a test train arriving that many
 // seconds after the page loads (track "-" = passing at that time), e.g.
-//   ?train=oresund,1,S,20   ?train=coil,-,N,15   ?train=sj,2,N,-30,300;pagatag,3,N,40
+//   ?train=oresund,1,S,20   ?train=coil,-,N,15   ?train=coil,branch,S,15   ?train=sj,2,N,-30,300;pagatag,3,N,40
 // (SJ's trains with a loco: intercity, night; freight trains, which always pass: coil, box, timber)
 import { signal } from 'sigx';
-import { TRAINS_PATH, sampleTrains, sampleOthers, busyAt, settleFreight, yieldFreight, FREIGHT_LEAD, type FreightRun, type StationBoard, type TrainBoard, type TrainCall, type TrainKind, type TrainNear } from '@elmhood/protocol';
+import { BRANCH, branchRun, TRAINS_PATH, sampleTrains, sampleOthers, busyAt, settleFreight, yieldFreight, FREIGHT_LEAD, settleBranch, yieldBranch, BRANCH_LEAD, type FreightRun, type StationBoard, type TrainBoard, type TrainCall, type TrainKind, type TrainNear } from '@elmhood/protocol';
 import { serverNow, syncClock } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
 
@@ -25,7 +25,7 @@ export const timetable = signal({
     trains: [] as TrainCall[],
     /** the line's other stations (Diö): their calls, as `trains` is Älmhult's */
     others: [] as StationBoard[],
-    /** the freight trains: made up, and in no list of trains (the boards, the announcements and the rides never see them) */
+    /** the freight trains, the main line's and the branch's: made up, and in no list of trains (the boards, the announcements and the rides never see them) */
     freight: [] as FreightRun[],
 });
 
@@ -35,8 +35,9 @@ const dev = new URLSearchParams(location.search).get('train');
 const LOADS = ['coil', 'box', 'timber'], isFreight = (part: string) => LOADS.includes(part.split(',')[0]!);
 const devTrains = parseDev(dev?.split(';').filter((p) => !isFreight(p)).join(';') ?? null);
 const devFreight: FreightRun[] = (dev?.split(';') ?? []).filter(isFreight).map((p, i) => {
-    const [load = 'box', , dir = 'S', inS = '20'] = p.split(',');
-    return { id: `devgods${i}`, dir, at: loadedAt + Number(inS) * 1000, load, wagons: 18 };
+    const [load = 'box', track, dir = 'S', inS = '20'] = p.split(',');
+    const id = `devgods${i}`, at = loadedAt + Number(inS) * 1000;
+    return track === BRANCH ? branchRun(id, dir, at, load, 18) : { id, dir, at, load, wagons: 18 };
 });
 
 /** Adds a test train (as `?train=`), its time from now: the browser check's. */
@@ -91,10 +92,10 @@ export async function askTrains(): Promise<number | void> {
         // only replace when something changed (keeps plans and the board stable)
         // a server that has just started and knows no trains yet takes none away either
         if (b.source === 'loading' && timetable.source === 'live' && b.now - timetable.updated < KEEP) return SOON;
-        const sig = JSON.stringify(b.trains) + JSON.stringify(b.others ?? []) + JSON.stringify(b.freight ?? []);
+        const sig = JSON.stringify(b.trains) + JSON.stringify(b.others ?? []) + JSON.stringify(b.freight ?? []) + JSON.stringify(b.branch ?? []);
         if (sig !== lastSig || timetable.source !== b.source || !timetable.online) {
             lastSig = sig;
-            apply(b.source, b.note, b.trains, true, b.updated, b.others ?? [], b.freight ?? []);
+            apply(b.source, b.note, b.trains, true, b.updated, b.others ?? [], [...(b.freight ?? []), ...(b.branch ?? [])]);
         } else if (timetable.updated !== b.updated) timetable.updated = b.updated;
         // the server has just woken and asks Trafikverket itself: its answer is there in a moment
         if (b.source === 'loading') return SOON;
@@ -107,8 +108,10 @@ export async function askTrains(): Promise<number | void> {
         if (timetable.source === 'loading' || now - timetable.updated > KEEP) {
             lastSig = '';
             const local = sampleTrains(now);
-            const busy = busyAt(local);
-            apply('sample', 'game server not reachable: sample timetable generated locally', local, false, now, sampleOthers(local), settleFreight(yieldFreight(timetable.freight.filter((r) => !devFreight.includes(r)), busy, now), busy, timetable.version ? timetable.updated + FREIGHT_LEAD : 0, now));
+            const busy = busyAt(local), had = timetable.freight.filter((r) => !devFreight.includes(r)), before = (lead: number) => (timetable.version ? timetable.updated + lead : 0);
+            const main = settleFreight(yieldFreight(had.filter((r) => !r.branch), busy, now), busy, before(FREIGHT_LEAD), now);
+            const branch = settleBranch(yieldBranch(had.filter((r) => r.branch), busy, now), busy, main, before(BRANCH_LEAD), now);
+            apply('sample', 'game server not reachable: sample timetable generated locally', local, false, now, sampleOthers(local), [...main, ...branch]);
         }
         return AGAIN;
     }

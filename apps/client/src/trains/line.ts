@@ -4,7 +4,7 @@
 // from its time at Älmhult, so it never jumps when a board's times change). Älmhult's part of a plan
 // (plan.ts) is never moved: these phases end where it starts and start where it ends, so a client
 // with the line and one without see the same train wherever both draw it. Pure.
-import { headAt, legHead, legSpeed, lineArrAt, lineDepAt, profileOf, runIn, runOut, type Leg, type LineHalt, type TrainCall } from '@elmhood/protocol';
+import { BRANCH, BRANCH_SPEED, headAt, legHead, legSpeed, lineArrAt, lineDepAt, profileOf, runIn, runOut, type Leg, type LineHalt, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, type Line, type P3, type RailData, type RailEdge } from '../world/rail/railData.ts';
 import { type Phase, type Plan } from './plan.ts';
 
@@ -35,13 +35,13 @@ const rankOf = (e: RailEdge) => (e.kind === 'main' ? 0 : e.kind === 'crossover' 
 
 /**
  * The track from (x, z) onwards in the direction (dx, dz), as far as `reach` metres: from the nearest
- * main track there, at each node on along the edge that turns least (main tracks first). Null when
+ * main track or branch there, at each node on along the edge that turns least (main tracks first). Null when
  * no track of `data` is within 12 m.
  */
 export function wayOut(data: RailData, x: number, z: number, dx: number, dz: number, reach = REACH): Line | null {
     let best: { e: RailEdge; i: number; d: number; u: number } | null = null;
     for (const e of data.edges) {
-        if (e.kind !== 'main') continue;
+        if (e.kind !== 'main' && e.kind !== 'branch') continue;
         for (let i = 0; i + 1 < e.pts.length; i++) {
             const a = e.pts[i], b = e.pts[i + 1];
             const ex = b[0] - a[0], ez = b[2] - a[2], L2 = ex * ex + ez * ez || 1;
@@ -151,7 +151,8 @@ function joined(phases: Phase[], before: Line | null, after: Line | null): Phase
  * Älmhult's tracks and the first town.
  */
 export function onLine(p: Plan, data: RailData & { stops: LineStop[] }, calls: Map<string, TrainCall>, drawn: (x: number, z: number) => boolean = () => true): Plan {
-    const pr = profileOf(p.call.kind);
+    // (one of the branch's keeps to the branch's speed)
+    const kind = profileOf(p.call.kind), pr = p.call.track === BRANCH ? { ...kind, V: BRANCH_SPEED } : kind;
     const first = p.phases[0], last = p.phases[p.phases.length - 1];
     const out: Phase[] = [];
     const o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
