@@ -2,16 +2,17 @@
 // watches what it does to the server and stops it. Everything comes from /api/admin/load
 // (packages/load/src/api.ts). Design: docs/design/load-test.md.
 import { component } from 'sigx';
-import { MOST, OWN_MOST, PLACES, STRAIN, estimate, readSetup, whereText, type LoadView, type Place, type Row, type Run, type Setup } from '@elmhood/load';
+import { MOST, OWN_MOST, PLACES, STRAIN, estimate, readSetup, whereText, type LoadView, type Place, type Row, type Run, type RunHead, type Setup } from '@elmhood/load';
 import { LATE_MS, type AdminPlayer } from '@elmhood/protocol';
 import { Curve } from '../chart/Curve.tsx';
-import type { Point } from '../chart/curve.ts';
+import { niceTop, type Point } from '../chart/curve.ts';
 import { poll } from '../net/poll.ts';
 import { get, type Got } from './api.ts';
-import { arriveOf, clockOf, costText, PACES } from './loadText.ts';
-import { decimals, mb, ms, percent, rate } from './serverText.ts';
+import { arriveOf, beside, clockOf, costText, most, PACES, SETTLE, sentText, whyText } from './loadText.ts';
+import { mb, ms, percent, rate } from './serverText.ts';
 
 const EVERY = 5000;
+const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export type LoadProps = {
     online: AdminPlayer[];
@@ -22,7 +23,7 @@ export type LoadProps = {
 };
 
 export const Load = component<LoadProps>((ctx) => {
-    const ui = ctx.signal({ view: null as LoadView | null, error: '', now: Date.now() });
+    const ui = ctx.signal({ view: null as LoadView | null, error: '', now: Date.now(), /** runs ticked to be looked at, and those fetched */ picked: [] as string[], open: [] as Run[] });
     // the first test suggested is a small one
     const f = ctx.signal({ name: 'Första testet', players: 15, minutes: 5, pace: 10, at: 'spread' as Place, pid: '', guard: true });
     const load = async () => {
@@ -80,16 +81,62 @@ export const Load = component<LoadProps>((ctx) => {
         </>;
     };
 
+    const pick = (id: string) => { ui.picked = ui.picked.includes(id) ? ui.picked.filter((x) => x !== id) : [...ui.picked, id].slice(-2); ui.open = []; };
+    const look = async () => {
+        const got = await Promise.all(ui.picked.map((id) => get<Run>(`/load?run=${encodeURIComponent(id)}`))), bad = got.find((g) => !g.data);
+        ui.error = bad?.error ?? '';
+        if (!bad) ui.open = got.map((g) => g.data!).sort((a, b) => a.started - b.started);
+    };
+    const earlier = (runs: RunHead[]) => (
+        <section class="ad-card">
+            <h2 class="ad-h2">Tidigare test</h2>
+            <p class="ad-sub">Kryssa för ett test för att se det igen, eller två för att jämföra dem.</p>
+            <ul class="ad-saved">{runs.map((r) => (
+                <li key={r.id}><label class="ad-tick"><input type="checkbox" checked={ui.picked.includes(r.id)} onChange={() => pick(r.id)} />
+                    <span><b>{r.setup.name}</b> {day.format(r.started)}<br />{r.setup.players} spelare, {whereText(r.setup.at)}. {r.first ? `Ansträngd med ${r.first.here} inne` : 'Aldrig ansträngd'}, {whyText(r)}.</span></label></li>
+            ))}</ul>
+            <div class="ad-row"><button class="ad-btn yellow" disabled={!ui.picked.length} onClick={() => void look()}>{ui.picked.length === 2 ? 'Jämför' : 'Visa'}</button></div>
+        </section>
+    );
+    const compare = (a: Run, b: Run) => {
+        const long = Math.max(a.rows.at(-1)?.at ?? 1, b.rows.at(-1)?.at ?? 1, 1);
+        const pair = (title: string, v: (x: Row, r: Run) => number, show: (v: number) => string) => {
+            const top = niceTop(Math.max(...[a, b].map((r) => most(r.rows, (x) => v(x, r)))));
+            return (
+                <section class="ad-card" key={title}><h3>{title}</h3>{[a, b].map((r, i) => <>
+                    <p class="ad-sub">{i + 1}. {r.setup.name}</p>
+                    <Curve label={`${title}, ${r.setup.name}.`} points={r.rows.map((x): Point => [x.at * 1000, v(x, r) < 0 ? null : v(x, r)])} from={0} to={long * 1000} gap={4 * EVERY} show={show} time={(t) => clockOf(t / 1000)} top={top} />
+                </>)}</section>
+            );
+        };
+        return <>
+            <section class="ad-card ad-beside">
+                <h2 class="ad-h2">Två test bredvid varandra</h2>
+                <div class="ad-scroll"><table>
+                    <thead><tr><th></th>{[a, b].map((r, i) => <th>{i + 1}. {r.setup.name}<br />{day.format(r.started)}</th>)}</tr></thead>
+                    <tbody>{beside(a, b).map((x) => <tr key={x.label} class={x.same ? '' : 'differs'}><th scope="row">{x.label}</th><td>{x.a}</td><td>{x.b}</td></tr>)}</tbody>
+                </table></div>
+                <p class="ad-sub">Det som skiljer är i fetstil. De första {SETTLE} sekunderna räknas inte i det som är ”som mest”.</p>
+            </section>
+            <div class="ad-cards">
+                {pair('Testspelare inne', (x) => x.here, String)}
+                {pair('Så sent får spelarna veta', (x) => x.late, ms)}
+                {pair('Längsta paus mellan två uppdateringar', (x) => x.gap, ms)}
+                {pair('Arbete per uppdatering', (x) => x.work, ms)}
+            </div>
+        </>;
+    };
+
     const result = (r: Run, going: boolean) => {
         const at = (x: Row) => r.started + x.at * 1000, now = r.rows.at(-1), full = going ? Math.max(60, now?.at ?? 0) : Math.max(1, now?.at ?? 1);
         const known = (v: number | undefined, show: (v: number) => string) => (v === undefined || v < 0 ? 'okänt' : show(v));
         const card = (title: string, pick: (x: Row) => number, show: (v: number) => string, sub: string, limit?: { at: number; label: string }, top?: number) => {
-            const points: Point[] = r.rows.map((x) => [at(x), pick(x) < 0 ? null : pick(x)]), most = Math.max(-1, ...r.rows.map(pick));
-            const big = going ? known(now && pick(now), show) : known(most, show);
+            const points: Point[] = r.rows.map((x) => [at(x), pick(x) < 0 ? null : pick(x)]), peak = most(r.rows, pick);
+            const big = going ? known(now && pick(now), show) : known(peak, show);
             return (
                 <section class="ad-card" key={title}>
                     <h3>{title}</h3><p class="ad-num">{going ? big : `som mest ${big}`}</p><p class="ad-sub">{sub}</p>
-                    <Curve label={`${title} under testet, ${going ? 'nu' : 'som mest'} ${big}.`} points={points} from={r.started} to={r.started + full * 1000} gap={4 * EVERY} show={show} time={(t) => clockOf((t - r.started) / 1000)} limit={limit} top={top} />
+                    <Curve label={`${title} under testet, ${going ? 'nu' : 'som mest'} ${big}.`} points={points} from={r.started} to={r.started + full * 1000} gap={4 * EVERY} show={show} time={(t) => clockOf((t - r.started) / 1000)} limit={limit} top={top ?? niceTop(Math.max(limit?.at ?? 0, peak))} />
                 </section>
             );
         };
@@ -121,7 +168,7 @@ export const Load = component<LoadProps>((ctx) => {
                 {going && !r.why && <div class="ad-row"><button class="ad-btn red" disabled={ctx.props.busy} onClick={() => void send('/load/stop', {}, 'Testet är stoppat och alla testspelare har gått.')}>Stoppa testet</button></div>}
             </section>
             {r.rows.length > 0 && (going ? curves() : <details class="ad-card ad-curves"><summary>Kurvorna</summary>{curves()}</details>)}
-            {!going && <p class="ad-sub">Version {r.commit || 'okänd'}. Servern skickade {decimals(r.sent / 1e9)} GB till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
+            {!going && <p class="ad-sub">Version {r.commit || 'okänd'}. Servern skickade {sentText(r.sent)} till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
         </>;
     };
 
@@ -131,7 +178,10 @@ export const Load = component<LoadProps>((ctx) => {
         return (
             <div class="ad-server">
                 {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
-                {v.going ? result(v.run!, true) : <>{v.run && <>{result(v.run, false)}<h2 class="ad-h2">Nytt test</h2></>}{form(v.setups)}</>}
+                {v.going ? result(v.run!, true) : <>{v.run && <>{result(v.run, false)}<h2 class="ad-h2">Nytt test</h2></>}{form(v.setups)}
+                    {v.runs.length > 0 && earlier(v.runs)}
+                    {ui.open.length === 1 && result(ui.open[0]!, false)}
+                    {ui.open.length === 2 && compare(ui.open[0]!, ui.open[1]!)}</>}
             </div>
         );
     };

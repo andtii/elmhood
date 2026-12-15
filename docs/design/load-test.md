@@ -1,7 +1,7 @@
 # Load tests from the admin page
 
 An admin sets up a test in /admin/ ("Belastningstest", beside "Servern"), runs it, plays in the same town meanwhile, and
-compares it with another run afterwards. Status: built, except two runs side by side; not run on elmhood.com yet.
+compares it with another run afterwards. Status: built, not run on elmhood.com yet.
 
 ## The test players
 
@@ -95,8 +95,12 @@ left in any run:
 | 100 at Stortorget | 165 kB/s | 10.8 % | 5 ms | 2.3 / 4.8 ms |
 | 100 spread | 14 kB/s | 8.3 % | 7 ms | 2.3 / 21 ms |
 
-The container has 1/16 of a core (6.25 %), of a slower kind, so some 50 gathered is likely where it begins to be held back. The
-21 ms with 100 spread is one update; why is not known yet.
+The container has 1/16 of a core (6.25 %), of a slower kind, so some 50 gathered is likely where it begins to be held back.
+
+**What an update is made of**, 100 spread, two runs with timers in it, its slowest updates (some 6.6 ms): the cars 5 ms, who sees
+whom 1 ms, writing the messages 0.3 ms. Players all over town have cars round each of them, so a spread crowd costs the server in
+cars what a gathered one costs in messages. The single update of 21 ms didn't come back in those runs (the longest was 7.5 ms),
+so it may have been the computer's own.
 
 ## Results
 
@@ -114,9 +118,7 @@ in them, memory and processor, the test's own delay, first strained by what, sto
 - The curves, the server's minutes and `strains` from "Servern"; bicycle places from `bikes/stands.ts`; the sign-in rule of
   roles. `link-soak.ts` and `traffic-live.ts` step the cars' rules without sockets, or only listen, so nothing is taken from them.
 
-## Left to do
-
-Two runs side by side, and the list of earlier ones on the page (they are kept from the first run).
+## Not known yet
 
 Can't be known before the first live run: whether the container carries 50 in a crowd, what an object carries at Cloudflare,
 and whether the 5-second check keeps it past 15 minutes.

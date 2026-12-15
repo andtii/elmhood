@@ -170,6 +170,8 @@ try {
     // how the server is doing
     await page.locator('.ad-tabs button', { hasText: 'Servern' }).click();
     await page.locator('.ad-cards .ad-num').first().waitFor({ timeout: 20000 });
+    // (the player just given another name may be between two connections: the next reading has them)
+    await page.locator('.ad-card', { hasText: 'Cyklar ute' }).locator('div', { hasText: /^Spelare\s*[1-9]/ }).waitFor({ timeout: 25000 }).catch(() => undefined);
     const state = await page.locator('.ad-state h2').innerText(), town = await page.locator('.ad-card', { hasText: 'Cyklar ute' }).innerText();
     check(/mår bra|ansträngd/.test(state) && /Spelare\s+[1-9]/.test(town), `Servern: "${state}", ${town.replace(/\s+/g, ' ')}`);
     await picture(page, '7b-server');
@@ -225,6 +227,27 @@ try {
     await page.locator('.ad-curves').scrollIntoViewIfNeeded();
     await picture(page, '8f-load-curves');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the load test on a phone without scrolling sideways');
+    // a second, smaller one, and the two side by side
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await load.locator('input[name=name]').fill('Fem på torget');
+    await load.locator('input[name=players]').fill('5');
+    await load.locator('select[name=at]').selectOption('torget');
+    await load.locator('button[type=submit]').click();
+    await page.getByText('5 av 5 är inne').waitFor({ timeout: 40000 });
+    await page.waitForTimeout(12000);
+    await page.locator('.ad-state button.red').click();
+    const runs = page.locator('.ad-saved input[type=checkbox]');
+    await page.getByText('Fem på torget är klart').waitFor({ timeout: 40000 });
+    for (const i of [0, 1]) await runs.nth(i).check();
+    await page.locator('button', { hasText: 'Jämför' }).click();
+    await page.locator('.ad-beside').scrollIntoViewIfNeeded();
+    await picture(page, '8g-two');
+    const two = await page.locator('.ad-beside tr', { hasText: 'Testspelare' }).first().innerText();
+    check(/12\s+5/.test(two), `two tests side by side: ${two.replace(/\s+/g, ' ')}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.ad-beside').scrollIntoViewIfNeeded();
+    await picture(page, '8h-two-phone');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'also on a phone');
     await page.locator('.ad-tabs button', { hasText: 'Logg' }).click();
     await page.locator('.ad-item').first().waitFor();
     check((await page.locator('.ad-item').first().innerText()).includes('stoppade belastningstestet'), 'and the log says who stopped it');

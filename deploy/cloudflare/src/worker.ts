@@ -587,7 +587,8 @@ export class GameServer extends DurableObject<Env> {
 
     private async stop(why: 'version' | 'secret' | 'sleep'): Promise<void> {
         const c = this.ctx.container!;
-        // a load test's players leave first (a server nobody uses has none)
+        // a load test's players leave first (a server nobody uses has none). Its leader asks this object
+        // back whether they have gone (`stats`), so this is bounded: the stop never waits for the test
         if (why !== 'sleep' && this.env.LOAD) await Promise.race([loadLeader(this.env).halt().catch((e: Error) => console.error(`stopping the load test failed: ${e.message}`)), new Promise((ok) => setTimeout(ok, 5000))]);
         this.stopped = why;
         this.run = null;

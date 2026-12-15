@@ -55,6 +55,11 @@ input, select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px soli
 .ad-curves .ad-cards { margin-top: 8px; }
 .ad-curves .ad-card { padding: 14px 0; }
 .ad-h2 { margin: 10px 0 0; font-size: 18px; }
+.ad-saved .ad-tick { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.ad-beside table { table-layout: fixed; }
+.ad-beside .ad-scroll th, .ad-beside .ad-scroll td { white-space: normal; overflow-wrap: anywhere; hyphens: auto; vertical-align: top; padding-right: 8px; }
+.ad-beside tbody th { font-weight: 400; }
+.ad-beside .differs td { font-weight: 700; }
 .ad-state .ad-row { margin-top: 10px; }
 .ad-saved { list-style: none; margin: 6px 0 0; padding: 0; }
 .ad-saved li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 0; border-top: 1px solid #2E3A5C14; }
