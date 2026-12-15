@@ -1,5 +1,6 @@
 // Hand-placed things for tile +0_-1: the bus terminal south of Älmhult station, the Hallandsvägen
-// bridge (hallandsbron.ts) and what stands along the streets (street.ts) and in the yards (yards.ts). A departure display at the north
+// bridge (hallandsbron.ts) and what stands along the streets (street.ts) and in the yards (yards.ts,
+// and Rikets sal's terrace in riketssal.ts). A departure display at the north
 // end of the shelter island shows the next buses from "Älmhult station" (the same data as the B
 // board: timetable, live delays when the server has a Trafiklab key), redrawn every 15 s.
 import { component } from 'sigx';
@@ -11,6 +12,7 @@ import { buses, busNow, busPlan, busDelays, startBuses, BUSES_OFF } from '../../
 import { departures } from '../../../apps/client/src/buses/plan.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
+import type { TreeInst } from '../../../apps/client/src/world/nature/placement.ts';
 import { BoardSheet } from '../-2_+0/boards.ts';
 import { bridgeScreens } from '../-1_-1/screens.ts';
 import { hallandsbron } from './hallandsbron.ts';
@@ -18,6 +20,7 @@ import { roundabout } from './roundabout.ts';
 import { STREET_TREES, corners, esplanaden, hallandsvagen } from './street.ts';
 import { BOARD, buildTerminal } from './terminal.ts';
 import { esplanadenYard, knutsgatan, smallGardens, southLawns, torggatan } from './yards.ts';
+import { riketsSal, riketsTrees } from './riketssal.ts';
 import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 export default component<TileLayerProps>((ctx) => {
@@ -54,11 +57,12 @@ export default component<TileLayerProps>((ctx) => {
         yield;
         corners(b);
         for (const yard of [torggatan, esplanadenYard, knutsgatan, southLawns, smallGardens]) { yard(b); yield; }
-        const trees = buildTrees(ctx.props.tile, STREET_TREES.map(([x, z]) => {
+        riketsSal(b, ctx.props.tile, heightAt); yield;
+        const trees = buildTrees(ctx.props.tile, [...STREET_TREES.map(([x, z]) => {
             const s = 0.45 * (0.9 + 0.2 * placeChance(x, z)), y = b.y(x, z);
             frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
-            return { sp: 'linden', x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * 1.4, hsl: [0.21 + 0.04 * placeChance(x, z, 2), 0.4, 0.66] };
-        }));
+            return { sp: 'linden', x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * 1.4, hsl: [0.21 + 0.04 * placeChance(x, z, 2), 0.4, 0.66] } satisfies TreeInst;
+        }), ...riketsTrees(b, ctx.props.tile)]);
         if (trees) made.push(trees);
         yield;
         const streetGeo = b.m.geometry(), streetMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
