@@ -2,7 +2,7 @@
 // comes out, and goes into this repository, is an outline in our own metres, what the building is for and an id
 // made of where it stands: never a property's name, an owner, their ids or any other field of theirs
 // (docs/design/lm-ground.md). Pure, tested.
-import type { OsmArea, XZ } from './osm.ts';
+import type { OsmArea, OsmData, OsmWay, XZ } from './osm.ts';
 import { pointInRing, signedArea } from './osm.ts';
 import { cleanRing } from './buildings.ts';
 
@@ -125,7 +125,8 @@ export function missing(theirs: Theirs[], osm: XZ[][], keep: (ring: XZ[]) => boo
         const ring = tidy(t.ring);
         if (ring.length < 3) continue;
         const area = Math.abs(signedArea(ring));
-        if (area < SMALLEST || !keep(ring) || have.cover(ring) > COVERED || alone.some((o) => twins(ring, o))) continue;
+        // what OSM has first: `keep` is asked only of the ones it lacks (build-lm-houses names those it leaves out)
+        if (area < SMALLEST || have.cover(ring) > COVERED || alone.some((o) => twins(ring, o)) || !keep(ring)) continue;
         const id = idOf(ring);
         const over = t.type === 'Komplementbyggnad' && pumps.some((p) => segDist([p, p], ring) < PUMPS);
         if (!out.has(id)) out.set(id, { id, kind: over ? 'roof' : kindOf(t.type, t.use, area), ring });
@@ -150,4 +151,73 @@ export function segDist(pts: XZ[], ring: XZ[]): number {
         best = Math.min(best, at(c, a, b), at(a, c, d), at(b, c, d));
     }
     return best;
+}
+
+/** A hall of theirs this big (m²) stands even where OSM still draws a drive through it: the drive is what is out of date. */
+export const HALL = 1000;
+/** Drives: OSM's service ways and tracks. Never a public road. */
+const DRIVE = new Set(['service', 'track']);
+export const isDrive = (kind: string) => DRIVE.has(kind);
+
+/**
+ * Whether one of theirs is left out because a street, a railway or a drive runs where it stands (OSM's line is
+ * somewhere else than theirs then). `bands`: streets and rails with their half widths; a drive may end in or at a
+ * building (its garage), not run through it, unless the building is a hall (HALL): then cutDrives ends the drive at it.
+ */
+export function onStreet(ring: XZ[], bands: { pts: XZ[]; r: number }[], drives: XZ[][]): boolean {
+    if (bands.some((b) => segDist(b.pts, ring) < b.r)) return true;
+    if (Math.abs(signedArea(ring)) >= HALL) return false;
+    return drives.some((p) => segDist(p, ring) < 0.5 && [p[0]!, p[p.length - 1]!].every((q) => segDist([q, q], ring) > 3));
+}
+
+/** Where segment a-b crosses segment c-d: the fraction along a-b, or null. */
+function crossAt(a: XZ, b: XZ, c: XZ, d: XZ): number | null {
+    const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
+    if (Math.abs(den) < 1e-12) return null;
+    const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+    return t > 1e-9 && t < 1 - 1e-9 && u >= 0 && u <= 1 ? t : null;
+}
+
+/**
+ * Ends OSM's drives (service ways, tracks) at the walls of the halls of ours they run into (HALL m² or more): each
+ * such way becomes the pieces of it outside the halls, the first keeping its id, the others `<id>-1`, `<id>-2`. The
+ * points on the walls get node ids below zero (OSM's are above). Changes `osm` in place; returns the ways cut.
+ */
+export function cutDrives(osm: OsmData, houses: House[]): string[] {
+    const halls = houses.map((h) => h.ring).filter((r) => Math.abs(signedArea(r)) >= HALL), cut: string[] = [];
+    if (!halls.length) return cut;
+    let next = -1;
+    const out: OsmWay[] = [];
+    for (const w of osm.ways) {
+        const nodes = w.nodes.filter((n) => osm.nodePos.has(n)), pts = nodes.map((n) => osm.nodePos.get(n)!);
+        const into = isDrive(w.tags.highway ?? '') && w.tags.area !== 'yes' && pts.length > 1 ? halls.filter((r) => segDist(pts, r) === 0) : [];
+        if (!into.length) { out.push(w); continue; }
+        // its points, with the walls' crossings between them
+        const seq: { p: XZ; n: number }[] = [];
+        for (let i = 0; i < pts.length; i++) {
+            if (i > 0) {
+                const a = pts[i - 1]!, b = pts[i]!, ts: number[] = [];
+                for (const r of into) for (let k = 0; k < r.length; k++) { const t = crossAt(a, b, r[k]!, r[(k + 1) % r.length]!); if (t !== null && ts.every((s) => Math.abs(s - t) > 1e-6)) ts.push(t); }
+                for (const t of ts.sort((p, q) => p - q)) {
+                    const p: XZ = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = next--;
+                    osm.nodePos.set(n, p);
+                    seq.push({ p, n });
+                }
+            }
+            seq.push({ p: pts[i]!, n: nodes[i]! });
+        }
+        // the runs between them that are outside every hall
+        const pieces: (typeof seq)[] = [];
+        let run = [seq[0]!];
+        for (let i = 1; i < seq.length; i++) {
+            const a = seq[i - 1]!.p, b = seq[i]!.p;
+            if (into.some((r) => pointInRing([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r))) { if (run.length > 1) pieces.push(run); run = [seq[i]!]; }
+            else run.push(seq[i]!);
+        }
+        if (run.length > 1) pieces.push(run);
+        pieces.forEach((q, k) => out.push({ ...w, id: k ? `${w.id}-${k}` : w.id, nodes: q.map((x) => x.n), pts: q.map((x) => x.p), closed: false }));
+        cut.push(w.id);
+    }
+    osm.ways.splice(0, osm.ways.length, ...out);
+    return cut;
 }
