@@ -118,8 +118,8 @@ export async function test_town_timetables() {
   assert(by != null);
   const k = by!.get("krono")!;
   assertEq((by!.get("skane")?.towns ?? []).length as i64, 0);
-  assertEq(k.towns.join(","), "delary,dio,eneryda,haradsback,liatorp,virestad");
-  const files: string[][] = [["krono", "../town/buses.json"], ["krono", "../town/areas/dio/buses.json"], ["krono", "../town/areas/liatorp/buses.json"], ["krono", "../town/areas/eneryda/buses.json"], ["krono", "../town/areas/virestad/buses.json"], ["krono", "../town/areas/haradsback/buses.json"], ["krono", "../town/areas/delary/buses.json"]];
+  assertEq(k.towns.join(","), "delary,dio,eneryda,goteryd,haradsback,liatorp,virestad");
+  const files: string[][] = [["krono", "../town/buses.json"], ["krono", "../town/areas/dio/buses.json"], ["krono", "../town/areas/liatorp/buses.json"], ["krono", "../town/areas/eneryda/buses.json"], ["krono", "../town/areas/virestad/buses.json"], ["krono", "../town/areas/haradsback/buses.json"], ["krono", "../town/areas/delary/buses.json"], ["krono", "../town/areas/goteryd/buses.json"]];
   for (const f of files) {
     const j = JSON.parse<IdsFile>(await readFile(f[1]));
     for (const x of j.trips) {

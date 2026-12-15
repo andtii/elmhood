@@ -1,0 +1,19 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-64_+10",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [
+    {"k":"yield","id":"n3387924251-w70906404:3","p":[-15825.75,-2554.69],"a":1.408,"w":2.75}
+  ],
+  "signs": [
+    {"p":[-15826.92,-2552.53],"a":-1.734,"s":["yield"]},
+    {"p":[-15947.97,-2579.14],"a":0.022,"s":["speed40"]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-159644_-26888","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-15966.74,-2694.35,0.38]]},
+    {"id":"garage:lm-159655_-26867","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-15968.1,-2693.82,0.351]]}
+  ],
+  "aprons": [],
+  "dips": []
+}
