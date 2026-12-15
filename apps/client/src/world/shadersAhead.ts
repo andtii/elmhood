@@ -4,11 +4,15 @@
 // yet isn't drawn: it is compiled after the frame, a few at a time, by the driver beside the page
 // (KHR_parallel_shader_compile), and drawn as soon as it is ready. What should show all at once (a
 // tile) asks for its shaders first (`shadersFor`). Where the browser can't compile beside the page
-// three.js waits as before.
+// (WebKit: Safari, every browser on an iPad), they are compiled here, one at a time within the
+// frame's share, instead of all together in the frame that first draws them.
 import { Mesh, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three';
 
 type Drawn = Object3D & { isInstancedMesh?: boolean; instanceColor?: unknown; geometry?: Mesh['geometry'] };
-type Renderer = Pick<WebGLRenderer, 'renderBufferDirect' | 'compileAsync' | 'getRenderTarget'>;
+type Renderer = Pick<WebGLRenderer, 'renderBufferDirect' | 'compileAsync' | 'getRenderTarget'>
+    & Partial<Pick<WebGLRenderer, 'compile' | 'properties' | 'extensions'>>;
+/** A program three.js has made; `getUniforms` waits for the driver to have compiled and linked it. */
+type Made = { currentProgram?: { getUniforms(): unknown } };
 
 /** Off while the picture is priced (meter/parts.ts): that draws with materials of its own, at once. */
 export const ahead = { on: true };
@@ -36,6 +40,8 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
     let known = new WeakMap<Material, number>();
     const waiting = new Map<string, Waiting>();
     const direct = gl.renderBufferDirect;
+    /** the driver compiles beside the page (KHR_parallel_shader_compile); without compile and properties, as if it did */
+    const parallel = !gl.compile || !gl.properties || (gl.extensions?.has('KHR_parallel_shader_compile') ?? true);
 
     const may = (m: Material, o: Drawn): boolean => {
         if ((m as { isShaderMaterial?: boolean }).isShaderMaterial) return true;   // our own, small: the sky
@@ -70,7 +76,14 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
                 const done = () => end(shader, w);
                 // it alone: what hangs on it asks for itself, and its lights are the scene's already
                 const alone = { traverse: (f: (o: Object3D) => void) => f(w.o), traverseVisible: () => {} } as unknown as Object3D;
-                gl.compileAsync(alone, camera, scene).then(done, done);
+                if (parallel) gl.compileAsync(alone, camera, scene).then(done, done);
+                else {
+                    // without the driver compiling beside the page (WebKit), three.js says a program is ready at once and
+                    // the driver compiles it when it is first drawn: a tile's or the town's dozens in one frame. Here,
+                    // one at a time within the frame's share instead: made, and waited for, now.
+                    for (const m of gl.compile!(alone, camera, scene)) (gl.properties!.get(m) as Made).currentProgram?.getUniforms();
+                    done();
+                }
                 if (now() - t0 >= ms) break;
             }
         },

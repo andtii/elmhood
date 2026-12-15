@@ -29,6 +29,8 @@
 //   __elmhood.hud()          the HUD's pieces on screen (hud/boxes.ts) and the window size, for the
 //                            overlap check
 //   __elmhood.meter(on, small)  shows the performance overlay (meter/), or not
+//   __elmhood.hitches()      the overlay's hitches so far: { count, last: [what made each, how long] } (meter/meter.ts)
+//   __elmhood.programs()     the shader programs three.js has made: [name, cache key, used by]
 //   __elmhood.rideNote(text)    a train ride's note in zone B for 4 s, for the HUD check
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
 //                            the screen has drawn, the source ('live', 'sample', 'loading', 'down', 'offline') and how
@@ -135,6 +137,7 @@ import { shopProbe } from './places/Shops.tsx';
 import { routineProbe } from './places/Routine.tsx';
 import { voiceHud } from './voice/mic.ts';
 import { makePerf } from './perf.ts';
+import { now as meterNow } from './meter/meter.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
 import { glideUi } from './glide/ui.ts';
@@ -155,6 +158,8 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Counts what frames draw (perf.ts), for the mounted canvas. */
 let perf: ReturnType<typeof makePerf> | null = null;
+/** The mounted canvas's renderer, for `programs`. */
+let renderer: WebGLRenderer | null = null;
 
 /** In the canvas when the probe is on: lets `draw(false)` skip the renderer's draw call (the
  *  frame loop calls gl.render once a frame after every useFrame). */
@@ -167,7 +172,8 @@ export const ProbeDraw = component((ctx) => {
     drawing.apply = () => { gl.render = drawing.on ? render : others; };
     drawing.apply();
     perf = makePerf(gl as unknown as WebGLRenderer, three.scene as unknown as Scene, () => three.camera as unknown as Camera);
-    ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; perf = null; });
+    renderer = gl as unknown as WebGLRenderer;
+    ctx.onUnmounted(() => { gl.render = render; drawing.apply = null; perf = null; renderer = null; });
     return () => null;
 });
 
@@ -243,6 +249,8 @@ export function installProbe() {
         water: (x: number, z: number) => ({ level: waterAt(x, z), townLakes: !!lakesOfTile(tileId(Math.floor(x / 250), Math.floor(-z / 250))) }),
         hud: () => hudBoxes(),
         meter: (on: boolean, small = false) => { view.perf = on; view.perfSmall = small; },
+        hitches: () => ({ count: meterNow.hitches, last: meterNow.last.map((h) => ({ ...h })) }),
+        programs: () => (renderer?.info.programs ?? []).map((p) => [p.name, p.cacheKey, p.usedTimes] as const),
         /** A ride's note (zone B) for 4 s, as one shows while riding a train: for the HUD check. */
         rideNote: (text: string) => rideSay(text),
         history: () => ({ kiosk: kioskSpot.at, near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),
