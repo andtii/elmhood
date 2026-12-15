@@ -4,7 +4,7 @@
 // its box, the light cells beside its tiles take their edges), then go over to the new. The ground and the
 // rails change over the same metres, so a bank doesn't stand where neither source has one.
 //
-// A lake has one level from end to end, and the two grounds have it metres apart (Möckeln: 134.0 and 136.35).
+// A lake has one level from end to end, and the two grounds have it metres apart (Möckeln: 134.0 and 136.38).
 // So a lake that would lie on both keeps the old ground whole, its shores with it; and so any lake by those. Pure.
 import type { Box } from './region.ts';
 
@@ -39,9 +39,9 @@ export function oldShare(old: readonly Box[], lakes: readonly [number, number][]
   }
 }
 
-/** The distance from a point to a lake (0 in it), exact up to KEEP_LAKE + EASE, Infinity beyond. */
-function lakeDistance(px: readonly [number, number][]) {
-  const R = KEEP_LAKE + EASE, B = 100, key = (i: number, j: number) => i * 100_003 + j;
+/** The distance from a point to a lake (0 in it), exact up to `R`, Infinity beyond. `px`: the middles of its pixels. */
+export function lakeDistance(px: readonly [number, number][], R = KEEP_LAKE + EASE) {
+  const B = 100, key = (i: number, j: number) => i * 100_003 + j;
   const own = new Set(px.map(([x, z]) => key(Math.floor(x / PX), Math.floor(z / PX)))), shore = new Map<number, [number, number][]>();
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of px) {
@@ -60,6 +60,25 @@ function lakeDistance(px: readonly [number, number][]) {
     for (let r = 0; r <= Math.ceil(R / B) && (r - 1) * B < d; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i += Math.abs(j) === r ? 1 : 2 * r || 1)
       for (const [a, b] of shore.get(key(ci + i, cj + j)) ?? []) d = Math.min(d, Math.hypot(a - x, b - z));
     return d >= R ? Infinity : d;
+  };
+}
+
+/** How far past a made hill's reach (m) its ground goes over from the old to the new. */
+export const HILL_EASE = 40;
+
+/** How much of the old ground there is round the made hills (landforms): 1 within a hill's reach, 0 from
+ *  HILL_EASE beyond it. A hill was shaped on the old ground, smooth and level there, and its trails and
+ *  sledding with it; the new ground has hills and hollows of its own under it (Paradisbacken stands on the
+ *  foot of the real Paradishöjden), which would come on top. So a made hill keeps the ground it was made on.
+ *  Pure. */
+export function hillShare(hills: readonly { x: number; z: number; r: number }[]): (x: number, z: number) => number {
+  return (x, z) => {
+    let w = 0;
+    for (const f of hills) {
+      const u = Math.max(0, Math.min(1, (Math.hypot(x - f.x, z - f.z) - f.r) / HILL_EASE));
+      w = Math.max(w, 1 - u * u * (3 - 2 * u));
+    }
+    return w;
   };
 }
 

@@ -85,10 +85,10 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
   // 2. heights per piece: enveloped + smoothed ground, then pulled to the reference main track
   const own = pieces.map((pc) => ownProfile(pc.pos, dem, named ? TOWN_WINDOW : undefined));
   const mainLen = (pc: Piece) => (isMain(pc) ? polyLen(pc.pos) : 0);
+  const index = new SegIndex([]);
+  if (!named) for (const l of line) index.addLine(l);
   if (named) mainChainHeights(pieces, dem, towns);
   else if (line.length) {
-    const index = new SegIndex([]);
-    for (const l of line) index.addLine(l);
     pieces.forEach((pc, k) => {
       pc.y = pc.pos.map((p, i) => {
         const n = index.nearest(p[0], p[1], 70);
@@ -141,6 +141,12 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
       if (i < pc.ids.length - 1 && (uses.get(id) ?? 0) < 2 && !tagged.has(id)) continue;
       const a = nodeAt(pc, start), b = nodeAt(pc, i);
       const pts = densify(pc.pos.slice(start, i + 1), pc.y.slice(start, i + 1), 12);
+      // beside the line's tracks its height at every point, not only at OpenStreetMap's own: on measured ground
+      // the line follows its bed, up to 0.36 m off a straight line between two of those
+      for (let j = 1; j < pts.length - 1; j++) {
+        const n = index.nearest(pts[j][0], pts[j][2], 25);
+        if (n) pts[j][1] = r2(n.y);
+      }
       const t = pc.tags;
       const kind = t.service ?? (t.usage === 'industrial' ? 'industrial' : t.usage === 'branch' ? 'branch' : t.usage === 'main' ? 'main' : 'other');
       const e: RailEdge = {

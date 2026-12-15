@@ -2,7 +2,7 @@
 // measured ground (rail.ts): the bed followed, bridges' pits filled, nothing moved where a town keeps the old.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EASE, KEEP, KEEP_LAKE, oldShare, reaches } from './ease.ts';
+import { EASE, HILL_EASE, KEEP, KEEP_LAKE, hillShare, oldShare, reaches } from './ease.ts';
 import { easeDem, mapDem, meanDem, type Dem } from './dem.ts';
 import { EXTENT_PAD, RAIL_ABOVE_BED, regroundLine, type RailEdge, type RailNode } from './rail.ts';
 
@@ -82,4 +82,28 @@ test('a town on the new ground is eased only where a held lake reaches into its 
   assert.equal(reaches(s, near, 100, 25), true);
   assert.equal(reaches(s, away, 0, 25), false);
   assert.equal(reaches(oldShare([]), shore, 0, 25), false);
+});
+
+test('a made hill keeps the ground it was made on, eased into the new beyond its reach without a step', () => {
+  const hill = { x: 100, z: -200, r: 150 }, share = hillShare([hill]);
+  const at = (d: number) => share(hill.x + d, hill.z);
+  for (const d of [0, 75, 149, 150]) assert.equal(at(d), 1);
+  assert.equal(at(150 + HILL_EASE), 0);
+  assert.equal(share(hill.x, hill.z - 150 - HILL_EASE - 1), 0);
+  let last = 1;
+  for (let d = 150; d <= 150 + HILL_EASE; d += 1) { const w = at(d); assert.ok(w <= last && last - w < 0.04, `${d} m: ${w}`); last = w; }
+  // the ground over it: the old under the hill, the new beyond, between them a smooth mix
+  const ground = easeDem(flat('old', 160), flat('new', 155), share);
+  assert.equal(ground.height(hill.x, hill.z), 160);
+  assert.equal(ground.height(hill.x + 300, hill.z), 155);
+  assert.equal(hillShare([])(0, 0), 0);
+});
+
+test('a ground with a patch of the old keeps the new ground\'s name through its rules, so the rail goes by the new', () => {
+  const patch = easeDem(flat('copernicus-glo30', 160), flat('lantmateriet', 155), hillShare([{ x: 0, z: 0, r: 10 }]), 'lantmateriet');
+  assert.equal(patch.source, 'lantmateriet');
+  assert.equal(mapDem(mapDem(patch, (h) => h + 1), (h) => h).source, 'lantmateriet');
+  assert.equal(mapDem(patch, (h) => h + 1).height(0, 0), 161);
+  // without a name it says it is both, as round the towns
+  assert.equal(easeDem(flat('copernicus-glo30', 160), flat('lantmateriet', 155), () => 0).source, 'lantmateriet, copernicus-glo30 round the towns');
 });

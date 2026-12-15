@@ -1,9 +1,8 @@
 # The ground from Lantmäteriet
 
 Lane `core:lm-ground`. Status: the far ground, the line and the light ground between the towns have it
-(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages, Liatorp and Diö, but for
-Diö's shore by Möckeln. Älmhult is still on Copernicus, and so is the ground round it and round the lakes by it
-(below).
+(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages, Liatorp, Diö and Älmhult.
+Only Paradisbacken keeps the old ground (below).
 
 ## Why
 
@@ -53,20 +52,27 @@ back: where a cell is missing the build stops.
 over to the new in the next 500 m, the ground and the rails over the same metres. So a town's tiles meet
 the ground they always met.
 
-**Lakes.** A lake has one level, and the two grounds have it metres apart: Möckeln lies at 136.35 m and
-Copernicus has it at 134.0. So a lake that would lie on both keeps the old ground whole, with its shores
-150 m out, until the last town by it is switched. Today that is nine lakes; Möckeln, between Älmhult and
-Diö, is the one that shows: the ground round it changes last. Of the region's 2,340 km² some 190 are
-still on the old ground.
+**Lakes.** A lake has one level, and the two grounds have it metres apart: Möckeln lies at 136.38 m and
+Copernicus has it at 134.0. So a lake that would lie on both kept the old ground whole, with its shores
+150 m out, until the last town by it was switched. Since Älmhult went over, every town is on the new ground
+and no lake is held.
 
 A town on the new ground that such a lake reaches into keeps it there too (`loadDem`: its tiles are eased as
-the far blocks round it are, and only where a held lake reaches into them, `reaches` in `ease.ts`). That is Diö
-today: its houses by the lake stand on the old ground, the rest of it on the new. The line round such a town
-is smoothed as a town's (`build-line.ts`), as it was while the town was on the old ground, since on its old
-part the line keeps the heights it had: else it steps where that part ends.
+the far blocks round it are, and only where a held lake reaches into them, `reaches` in `ease.ts`). That was Diö
+until Älmhult went over: its houses by Möckeln stood on the old ground, the rest of it on the new. The line round
+such a town is smoothed as a town's (`build-line.ts`), as it was while the town was on the old ground, since on its
+old part the line keeps the heights it had: else it steps where that part ends.
 
 Stenbrohult's church stands by Möckeln with its height written down (`BASE` in
-`town/sites/stenbrohult/church.ts`): it changes in the same pull request as the ground there.
+`town/sites/stenbrohult/church.ts`): on the new ground the land's mean in its pad is 143.09 m, 0.12 m from the
+142.97 written, so it stays.
+
+**Made hills keep the ground they were made on** (`hillShare` in `ease.ts`). A landform (Paradisbacken) was
+shaped on Copernicus, smooth and level there, with its trails and its sledding. Lantmäteriet has the real
+Paradishöjden under it (174 m, its top 90 m east of the made one's, its flanks 20 to 28°): added on top, the
+made hill got 37° slopes and both trails ran uphill. So inside a hill's reach the ground is the old, plus the
+hill, and over the next 40 m it goes over to the new (`loadDem`). The ground keeps the new ground's name (the
+rail goes by it, `rail.ts`). A made hill on the real one's shape is a job of its own.
 
 **Only the ground changes.** `--ground` makes heights anew on what is committed, so nothing that has changed
 in OpenStreetMap since comes with it, and none of the region's raw OSM data is needed. With Copernicus it gives the
@@ -92,7 +98,10 @@ node src/build-links.ts
   street below, up to 6.5 m under the rails. `bedProfile` in `rail.ts` fills such pits up to 60 m long.
 - **The railway's bed is.** In the Olofström branch's level crossings the road stands 0.17 to 0.27 m over
   the bed beside it: the rail is laid 0.21 m over the bed (`RAIL_ABOVE_BED`).
-- Lakes are flat, at their level that day.
+- Lakes are flat, but **each square of 10 km has its own level for them**: Möckeln is 136.35 and 136.38 m west of
+  x 3061 and 136.93 m east of it, a straight step of 0.55 m down its middle (no other lake differs by more than
+  0.1 m). `lake-squares.ts` brings the water of such a lake to the level most of it has, out to the measured
+  shore, in every area's ground; the land stays as measured.
 - **Copernicus is off by metres, most where there is forest.** Lantmäteriet's ground minus the game's, under
   the tiles:
 
@@ -134,16 +143,16 @@ ground where that can be seen (the ramps' feet, the street at both ends of the t
 | Rail profile | `tools/pipeline/src/rail.ts` | Follows. On Copernicus `ownProfile`: the lowest within 20 m, smoothed wide, plus 0.65 m. On measured ground `bedProfile`: the bed itself, bridges' pits filled, plus 0.21 m |
 | The bank beside the track | `grade` in `rail.ts`, the light ground's copy in `lightWork.ts` | Follows. It builds a bank down to the ground; on real ground the bank is there already, so it only evens it out |
 | Platforms' tops (rail + 0.5), the land beside them | `rail.ts`, `build.ts` | Follow the rail |
-| `town/line.gen.json` | `build-line.ts` | Done. A town's tracks take the line's heights when it is built on it (`heights: line`): switch the town, then run `build-line.ts --ground` again |
+| `town/line.gen.json` | `build-line.ts` | Done. A town's tracks take the line's heights when it is built on it (`heights: line`), Älmhult's too on this ground, and at every point: between OpenStreetMap's own points the line follows its bed, up to 0.36 m off a straight line (`along.test.ts` holds the two to 5 cm). Switch the town, run `build-line.ts --ground`, then build the town again |
 | Footbridge at the station: `DECK` 149.65, `PLATFORM1_Y`, `ISLAND_END_Y`, a stair's foot at 142.8 | `town/tiles/+0_+0/bridge-site.ts`, `footbridge.ts` | **Moves with the rail.** The commuters' routes and the lifts take their heights from it |
 
 ### Bridges and tunnels
 
 | What | Where | How it goes |
 |---|---|---|
-| Hallandsvägen's bridge: road heights 141.6 to 151.5 | `HALLANDSBRON` in `packages/protocol/src/bridge.ts` | **Moves with the rail.** The ends of its ramps (x 160 and −362) must meet the real street |
+| Hallandsvägen's bridge: road heights 141.6 to 151.5 | `HALLANDSBRON` in `packages/protocol/src/bridge.ts` | **Moves with the rail** from x 40 west. Its east ramp (x 70 to 160) was fitted to Copernicus's street, 0.9 m too high: now measured (149.3 to 150.05), as the road east of it lies level. The west end meets the street within 0.1 m |
 | The cycle tunnel by the second roundabout, 138.0 to 142.2 | `UNDERPASS` in `bridge.ts` | **Moves with the rail**; its paths' upper ends must meet the real ground |
-| Köpmantunneln: floor, cycle path, walls, stairs, footbridge, ceiling, 136.3 to 142.7 | `packages/protocol/src/tunnel.ts` | **Moves with the rail** (read against 141.8 there); both ends must meet the street |
+| Köpmantunneln: floor, cycle path, walls, stairs, footbridge, ceiling, 136.3 to 141.7 | `packages/protocol/src/tunnel.ts` | **Moves with the rail** under the tracks (x 15 to 65; the floor there within 0.3 m of the measured one). Its open ends, the tops of its banks beside them, the stairs' tops and the footbridge's ends were fitted to Copernicus's streets, 1 to 2 m too high: now measured, every metre across the street (the street the mean of its middle 3 m, a bank 12 to 18 m out, past its smeared wall) |
 | Other bridges and underpasses in tiles | `tools/pipeline/src/grade.ts` | Follow: clearances over what they cross. A surface model has a bridge's deck in it, a ground model the land below: look at each |
 | Bridges between the towns: deck heights `y`, `d` and the banks | `town/far/r*.json`, made by `build-far-roads.ts --bridges`; `town/far/decks.json` | Generated, but **stale** once `far`, `line` or the lakes change: run it again. `far-bridges.test.ts` fails until then |
 | Moved lines (`line-fixes.ts`), medians, pavements and lamps (`hallandsvagen.ts`) | `tools/pipeline/src/` | No heights of their own |
@@ -152,12 +161,12 @@ ground where that can be seen (the ramps' feet, the street at both ends of the t
 
 | What | Where | How it goes |
 |---|---|---|
-| Station forecourt, Knutsgatan under the bridge (`PLATFORM_TOP` 142.8) | `tools/pipeline/src/ground-fixes.ts` | **Moves with the rail.** Made because Copernicus smears them: try each without its fix first. Fewer fixes is the aim |
+| Station forecourt, Knutsgatan under the bridge (`PLATFORM_TOP` 142.8) | `tools/pipeline/src/ground-fixes.ts` | **Moves with the rail.** Made because Copernicus smears them; the rail at the station moved 1 cm, so they stay. Fewer fixes is still the aim: on the new ground most are within a metre of it. A new one, Köpmantunneln's north bank under its footbridge, levels a retaining wall the 2 m grid makes a slope |
 | Ikeagatan under the bridge, 140.3 | the same | Read against the deck over it, so **moves with the rail**; probably not needed on real ground |
 | The bridge's ramps, the hollows down to the cycle tunnel | the same | Follow the bridge and the tunnel. The real ground has both banks: probably not needed |
-| Paradisbacken, 30 m **added** to the ground | `LANDFORMS` in `packages/protocol/src/landforms.ts` | **Breaks**: the real hill, which Copernicus hardly has, comes on top of the made one. Set `h` so that the top stands where it does now, and check the steepest slope (under 18°, for bicycles) and the MTB trails (`mtb/trails.ts`), whose jumps go by the landform |
+| Paradisbacken, 30 m **added** to the ground | `LANDFORMS` in `packages/protocol/src/landforms.ts` | **Keeps the old ground** under it (above): its top, slopes and trails as they were, byte for byte |
 | `pnpm apply-landforms` | `apply-landforms.ts` | Adds to heights already rounded: up to 1 cm from what a full build gives. Not a fault |
-| The churchyard pads between the towns: Stenbrohult `BASE` 142.97 | `town/sites/stenbrohult/church.ts` | **Breaks** when Möckeln goes over, with Älmhult: until then it stands on the old ground by the lake. Loshult's takes the land's mean: follows |
+| The churchyard pads between the towns: Stenbrohult `BASE` 142.97 | `town/sites/stenbrohult/church.ts` | Checked when Möckeln went over: the land's mean is 0.12 m from it, it stays. Loshult's takes the land's mean: follows |
 
 ### Landmarks (seen from afar, so they can't ask for the ground)
 
@@ -165,7 +174,7 @@ All **break** with their town. Each must be its tile's ground at that place.
 
 | Landmark | Height | Tile |
 |---|---|---|
-| Älmhult's water tower | 151.2 | `+2_-1` |
+| Älmhult's water tower | 151.2, now 146.2 (its tile's pull request) | `+2_-1` |
 | Stenbrohult's church | 142.97 | `town/sites/stenbrohult` |
 
 ### Buildings and rooms
@@ -176,10 +185,11 @@ A generated building stands on the highest ground along its walls (`base`), a ha
 
 | What | Where |
 |---|---|
-| Bangolfen in Haganässkolan's cellar: floor 139.5, ceiling 142.6, ground at its door 144.7 | `town/tiles/+4_+0/minigolf.ts` |
+| Bangolfen in Haganässkolan's cellar: floor 139.5, ceiling 142.6, ground at its door 144.7; the school's `BASE` 144 | `town/tiles/+4_+0/minigolf.ts`, `school.ts` |
 | Handelsplatsen's shops, `FLOOR` 144.02 to 148.2 | `+4_+0` w1429059835; `+4_-1` w260624536; `+5_+0/row.ts`; `+5_-1` w1238810756, w1413571652, w1425028633, w508261737; `+6_+0` w1238810764, w508261733, w508261735, w698769036; `+6_-1` w260544413 |
-| The food stall's `base`, 142.9 | `town/tiles/+1_+2/props.ts` (`AMIGOS`) |
-| Pool table at Blackbird 144.85; pool and shuffleboard at Two Guys 142.39 | `games.json` in `+0_+1` and `+1_+1`: a floor over the sea, where the room itself goes by `base` |
+| Pool table at Blackbird; pool and shuffleboard at Two Guys | **Follow**: each names its hall in `games.json` (`+0_+1`, `+1_+1`) and stands on its floor |
+| Two Guys' street floor over the pavement, `FLOOR` | `pub.ts` in `+1_+1` |
+| The table tennis table in the park, 146.93 | `games.json` in `+1_+0`, on the ground outdoors |
 | Diö ishall's ice, 145.92 | `games.json` in `+20_+38`, and the drop outside its door, measured (`hall.ts`) |
 
 Where a floor can be had from `base` it should be, so that it never has to be written again. A building
@@ -239,9 +249,15 @@ the ground moved.
    Virestad, Häradsbäck, Delary, Hallaryd, Göteryd, Pjätteryd) stands on Lantmäteriet's ground from the start (`eneryda`, `virestad`, `haradsback`,
    `delary`, `hallaryd`, `goteryd`, `pjatteryd` in `LM_AREAS`).
 4. **Älmhult's heights against one number**: no change in the game, only so that they can move together. Done (`railTop.ts`).
-5. **Älmhult**, tile by tile compared. A tile's height, building bases and everything in the tables
-   above before and after; tiles that moved much are looked at in the game. Last, because most of what is
-   made by hand is here.
+5. **Älmhult**. Done. Its ground fell 2.7 m (the middle; 90 % between −10.0 and +2.4 m), most under the trees, where a
+   surface model has the crowns, and its buildings 2.1 m (−6.9 to +0.1). 250 of its 3,997 buildings show more than
+   1.5 m of wall under the floor that didn't: the range of the measured ground along their walls, where it slopes.
+   The rail at the station moved 1 cm where the heights were read against it, so `RAIL_TOP` stays; the ends of the
+   bridge and Köpmantunneln that met Copernicus's streets were measured anew, Paradisbacken keeps its ground. The
+   floors written by hand in the tiles are changed in their tiles' own pull requests: before this one where they can
+   follow the building or the ground (Two Guys, Blackbird, the food stall), right after it where they are numbers (the
+   water tower, Handelsplatsen's shops, Two Guys' street floor, the table tennis table, the island platform under the
+   footbridge, the school and bangolfen; Diö's ice hall, whose ground by Möckeln came with this). `main` isn't deployed between them.
 
 **How an area is checked**: `pnpm build-tile` for its tiles; the difference in ground per tile (mean,
 largest, where); steps between neighbours (`seams.test.ts`); no building with more than 1.5 m of wall

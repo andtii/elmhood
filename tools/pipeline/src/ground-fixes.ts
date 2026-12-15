@@ -1,14 +1,15 @@
-// Ground the terrain model gets wrong. The only terrain we have here is Copernicus GLO-30 (a 30 m
-// surface model, blurred): it smears a cutting, an embankment or a level forecourt into one smooth
-// slope. Each fix sets the ground inside a polygon to a measured level and blends it back into the
-// model over `blend` metres outside. Levels come from what Street View shows (looked at only, never
+// Ground the terrain model gets wrong. Most were made for Copernicus GLO-30 (a 30 m surface model,
+// blurred), which smears a cutting, an embankment or a level forecourt into one smooth slope; Älmhult
+// is now on Lantmäteriet's ground (dem.ts), which has them, but at the 2 m the tiles read it a wall
+// still comes out a slope. Each fix sets the ground inside a polygon to a measured level and blends it
+// back into the model over `blend` metres outside. Levels come from what Street View shows (looked at only, never
 // downloaded or traced; AGENTS.md section 5) against fixed references: the top of rail (rail.ts,
 // 142.3 m at Älmhult station) and the platform top drawn 0.75 m above the track bed.
 // Applied to the terrain model itself (build.ts), so the terrain, roads, bridges, platforms and
 // building bases all agree.
 import { mapDem, type Dem } from './dem.ts';
 import type { XZ } from './osm.ts';
-import { HALLANDSBRON, UNDERPASS, bridgeHeightAt, deckPoint, onRail, underpassAt } from '@elmhood/protocol';
+import { HALLANDSBRON, KOPMANTUNNELN, UNDERPASS, along, bridgeHeightAt, deckPoint, onRail, onTunnel, tunnelPoint, underpassAt } from '@elmhood/protocol';
 
 export type GroundFix = {
   name: string;
@@ -94,6 +95,14 @@ export const GROUND_FIXES: GroundFix[] = [
     seen: 'Street View, Tulpanvägen and Bäckgatan (May and June 2026): the paths run down to the tunnel through grass, the road up on a bank',
     ring: beside(k === 2 ? l : [inTunnel(k ? 1 : 0), ...l.slice(k ? 0 : 1)], 3.2), blend: 6, level: (x, z) => underpassAt(x, z, [l]).h - 0.05, share: outsideTunnel,
   })),
+  {
+    name: "Köpmantunneln's north bank by its footbridge and stairs",
+    seen: "Lantmäteriet's ground across the street every metre: the bank stands level at its top from 16 m north of the "
+      + 'middle line; read every 2 m its retaining wall comes out a slope, under the ends of the footbridge and the stairs',
+    ring: [...[63, 70, 77, 84, 90].map((x) => tunnelPoint(x, along(KOPMANTUNNELN.north, x) + 3)), ...[90, 84, 77, 70, 63].map((x) => tunnelPoint(x, 19))],
+    blend: 5,
+    level: (x, z) => along(KOPMANTUNNELN.top.north, onTunnel(x, z).x),
+  },
 ];
 
 /** The terrain model with the fixes applied. */

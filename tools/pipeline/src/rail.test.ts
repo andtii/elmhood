@@ -110,3 +110,11 @@ test('a town on the line takes the line\'s heights for its tracks', () => {
   const own = buildRailNet(station(), { source: 'flat', height: () => 100 }, { minX: -200, maxX: 200, minZ: -300, maxZ: 300 });
   assert.ok(own.edges.every((e) => e.pts.every((p) => Math.abs(p[1] - 100.65) < 1e-9)), 'without the line, its own ground as before');
 });
+
+test('... at every point, also between those OpenStreetMap has', () => {
+  // the line dips 0.4 m over 100 m where the town's track has no point of its own
+  const line: [number, number, number][][] = [[[0, 103.65, -500], [0, 103.65, -60], [0, 103.25, -10], [0, 103.65, 40], [0, 103.65, 500]]];
+  const net = buildRailNet(station(), { source: 'flat', height: () => 100 }, { minX: -200, maxX: 200, minZ: -300, maxZ: 300 }, 0, false, [], line);
+  const at = (z: number) => (z <= -60 || z >= 40 ? 103.65 : 103.25 + Math.abs(z + 10) * 0.008);
+  for (const e of net.edges) for (const p of e.pts) assert.ok(Math.abs(p[1] - at(p[2])) < 0.011, `${p}: ${at(p[2])}`);
+});
