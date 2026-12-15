@@ -5,7 +5,7 @@ import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
 import { registerLobby } from '../games/lobbyScreen.ts';
-import { FOTBOLL, INNEBANDY } from './team.ts';
+import { FOTBOLL, INNEBANDY } from '@elmhood/sports';
 
 function Art(props: { looks: CharacterLook[] }) {
     return (

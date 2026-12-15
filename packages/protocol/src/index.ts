@@ -56,6 +56,7 @@ export * from './friends.ts';
 export * from './calls.ts';
 export * from './groups.ts';
 export * from './court.ts';
+export * from './match.ts';
 export * from './aboard.ts';
 export * from './seats.ts';
 export * from './kommun.ts';

@@ -14,6 +14,7 @@ import { Calls } from "./calls";
 import { Bikes, Bike } from "./bikes";
 import { Arcades, ArcadeSend } from "./arcade";
 import { CourtSend } from "./court";
+import { LiveMatch, Placed, MatchEnd } from "./matches";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
@@ -118,7 +119,7 @@ export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
 export type GolfOutgoing = { socket: WebSocket; card: GolfCard };
 /** A bangolf round's card, for one of its players. */
 export type MiniOutgoing = { socket: WebSocket; card: MiniCard };
-/** A court game's pad, frame or end for one client (court.velt). */
+/** Badminton's pad, frame or end for one client (court.velt). */
 export type CourtOutgoing = { socket: WebSocket; game: number; from: number; action: CourtAction; data: string; error: string };
 export type PoolOutgoing = { socket: WebSocket; card: PoolCard };
 export type ShufOutgoing = { socket: WebSocket; card: ShufCard };
@@ -218,6 +219,8 @@ export class World {
   private heldId: i64 = HELD_IDS;
   /** players (by pid) a moderator put out, and until when they stay out (unix s) */
   private held: Map<string, number> = new Map<string, number>();
+  /** snapshots sent (a tick each) */
+  private snapNo: i64 = 0;
 
   /** The pids of the players online. */
   online(): string[] {
@@ -499,9 +502,9 @@ export class World {
     this.hideseek.setAway(id, false, now, this.names());
   }
 
-  /** The disc golf rounds being played, every player by seat, for the Worker to keep while this
-   *  server restarts (the `games` order). */
-  save(now: number): GamesSave {
+  /** The disc golf rounds and the matches being played, every player by seat, for the Worker to
+   *  keep while this server restarts (the `games` order). `states`: where each match is. */
+  save(now: number, states: Map<i64, number[]> = new Map<i64, number[]>()): GamesSave {
     const seats = new Map<i64, string>();
     for (const [id, m] of this.members) {
       seats.set(id, seatKey(m.pid, m.asked));
@@ -509,13 +512,13 @@ export class World {
     for (const [k, a] of this.away) {
       seats.set(a.id, k.clone());
     }
-    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats) };
+    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats), matches: this.boardGames.saveMatches(seats, states) };
   }
 
   /**
-   * Rounds a server before this one saved (the `restore` order) are played on here: a player online
+   * Rounds and matches a server before this one saved (the `restore` order) are played on here: a player online
    * already takes their seat at once, everyone else's is held SEAT_HOLD_MS from `now`, as after a
-   * reload, under an id no connection has. Taken once, and only while fresh. How many rounds.
+   * reload, under an id no connection has. Taken once, and only while fresh. How many games.
    */
   restore(s: GamesSave, now: number): number {
     if (this.restored || s.v != SAVE_VERSION || now - s.at > SAVE_FRESH_MS || s.at > now + 60000) {
@@ -528,36 +531,48 @@ export class World {
     }
     let n = 0;
     for (const r of s.rounds) {
-      const ids = new Map<string, i64>();
-      const held: string[] = [];
-      for (const p of r.players) {
-        const on = online.get(p.seat);
-        if (on != null) {
-          ids.set(p.seat.clone(), on);
-        } else if (!this.away.has(p.seat) && !ids.has(p.seat)) {
-          ids.set(p.seat.clone(), this.heldId);
-          this.heldId = this.heldId + 1;
-          held.push(p.seat.clone());
-        }
+      const back = this.claimSeats(r.players.map((p) => p.seat), online);
+      if (this.boardGames.restore(r, back)) {
+        this.holdSeats(back, online, now);
+        n = n + 1;
       }
-      if (!this.boardGames.restore(r, ids)) {
-        continue;
-      }
-      n = n + 1;
-      for (const seat of held) {
-        const id = ids.get(seat);
-        if (id != null && this.boardGames.gameOf(id) >= 0) {
-          this.away.set(seat, { id, until: now + SEAT_HOLD_MS });
-          this.boardGames.setAway(id, true, this.names());
-        }
-      }
-      for (const [seat, id] of ids) {
-        if (online.has(seat)) {
-          this.boardGames.setAway(id, false, this.names());
-        }
+    }
+    for (const m of s.matches ?? []) {
+      const back = this.claimSeats(m.seats, online);
+      if (this.boardGames.restoreMatch(m, back)) {
+        this.holdSeats(back, online, now);
+        n = n + 1;
       }
     }
     return n;
+  }
+
+  /** The connection id for each of a saved game's seats: the player's own when they are online, else
+   *  one nobody has. A seat held already ("", too: nobody's) is left out. */
+  private claimSeats(seats: string[], online: Map<string, i64>): Map<string, i64> {
+    const ids = new Map<string, i64>();
+    for (const seat of seats) {
+      const on = online.get(seat);
+      if (on != null) {
+        ids.set(seat.clone(), on);
+      } else if (seat != "" && !this.away.has(seat) && !ids.has(seat)) {
+        ids.set(seat.clone(), this.heldId);
+        this.heldId = this.heldId + 1;
+      }
+    }
+    return ids;
+  }
+
+  /** The restored game's players who aren't here: their seats are held, as after a reload. */
+  private holdSeats(ids: Map<string, i64>, online: Map<string, i64>, now: number) {
+    for (const [seat, id] of ids) {
+      if (online.has(seat)) {
+        this.boardGames.setAway(id, false, this.names());
+      } else if (this.boardGames.gameOf(id) >= 0) {
+        this.away.set(seat.clone(), { id, until: now + SEAT_HOLD_MS });
+        this.boardGames.setAway(id, true, this.names());
+      }
+    }
   }
 
   /** Seats held longer than SEAT_HOLD_MS are given up: their players leave their games. */
@@ -1079,7 +1094,7 @@ export class World {
     return this.boardGames.minigolf(id, m, now);
   }
 
-  /** A court game's pad, frame or end from `id` (court.velt): what goes to whom, or why it is refused. */
+  /** Badminton's pad, frame or end from `id` (court.velt): what goes to whom, or why it is refused. */
   court(id: i64, action: string, data: string, a: number, b: number, now: number): CourtOutgoing[] {
     const sends: CourtSend[] = [];
     const why = this.boardGames.court(id, action, data, a, b, now, sends);
@@ -1209,6 +1224,32 @@ export class World {
       }
     }
     return out;
+  }
+
+  /** The matches that count down or are played, each seat with its player's connection. */
+  matches(): LiveMatch[] {
+    const out: LiveMatch[] = [];
+    for (const m of this.boardGames.matches()) {
+      const seats: Placed[] = [];
+      for (const who of m.seats) {
+        const p = who == 0 ? null : this.members.get(who);
+        let gone = p == null;
+        for (const a of m.away) {
+          gone = gone || a == who;
+        }
+        seats.push({ who, here: !gone, socket: p == null ? null : p.socket });
+      }
+      out.push({ id: m.id, kind: m.kind.clone(), opts: m.opts.clone(), waiting: m.waiting, seats, state: m.state.clone() });
+    }
+    return out;
+  }
+
+  /** Matches that are over; `strained`: the server has no time for a new one. */
+  matchesOver(over: MatchEnd[], strained: bool, now: number) {
+    this.boardGames.strained = strained;
+    for (const e of over) {
+      this.boardGames.matchOver(e.id, now);
+    }
   }
 
   /** Moves the games on and lists them (sent with every snapshot). */
@@ -1497,9 +1538,12 @@ export class World {
   /** One snapshot per positioned client, each with the entities in its interest area. */
   snapshots(): Outgoing[] {
     this.seats.tick(Date.now());
+    this.snapNo = this.snapNo + 1;
+    // a player in a match sees the town only round the court: a third of the snapshots is enough
+    const playing = this.snapNo % 3 == 0 ? new Set<i64>() : this.boardGames.inMatches();
     const out: Outgoing[] = [];
     for (const [id, m] of this.members) {
-      if (!m.hasState) {
+      if (!m.hasState || playing.has(id)) {
         continue;
       }
       const seen: Entity[] = [];

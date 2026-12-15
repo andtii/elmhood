@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HOCKEY, INNEBANDY, NO_PAD, newMatch, step, type Match, type Pad, type TeamRules } from './team.ts';
+import { HOCKEY, INNEBANDY, newMatch, step, type Match, type TeamRules } from '@elmhood/sports';
+import { NO_PAD, type Pad } from '@elmhood/gamekit';
 
 const rules: TeamRules = { ...HOCKEY, len: 56, wid: 26 };
 const DT = 1 / 60;
@@ -15,7 +16,7 @@ function run(m: Match, s: number, pads: (Pad | null)[] = [null, null]) {
 
 /** Our steered player of a match with one person, the face-off over. */
 function skater(r: TeamRules) {
-    const m = newMatch(r, [true, false], 5);
+    const m = newMatch(r, 2, 5);
     run(m, 1.4);
     const pl = m.p[m.ctl[0]]!;
     // away from everybody, still, on the ice
@@ -28,7 +29,7 @@ function skater(r: TeamRules) {
 
 describe('ice hockey', () => {
     it('the computer against itself scores and finishes on a full rink', () => {
-        const m = newMatch({ ...rules, seconds: 150, overtime: 30 }, [false, false], 9);
+        const m = newMatch({ ...rules, seconds: 150, overtime: 30 }, 2, 9);
         const ev = run(m, 500);
         expect(m.phase).toBe('over');
         expect(ev.filter((e) => e === 'goal').length).toBeGreaterThan(0);
@@ -64,7 +65,7 @@ describe('ice hockey', () => {
     });
 
     it('a puck slides far: a pass along the ice keeps going', () => {
-        const m = newMatch(rules, [false, false], 2);
+        const m = newMatch(rules, 2, 2);
         run(m, 1.4);
         for (const q of m.p) Object.assign(q, { x: 25, y: 12, vx: 0, vy: 0 });
         Object.assign(m.ball, { owner: -1, keep: -1, x: -20, y: 0, h: 0, vh: 0, vx: 10, vy: 0 });

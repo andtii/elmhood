@@ -4,7 +4,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import type { Court } from '@elmhood/protocol';
-import { goalX, type TeamRules } from './team.ts';
+import { goalX, type TeamRules } from '@elmhood/sports';
 import type { Sport } from './sports.ts';
 import { rinkLines } from './rink.ts';
 import { boardPieces } from './gates.ts';

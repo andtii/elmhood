@@ -5,6 +5,7 @@
 // other kind (server/src/hideseek.velt).
 //
 // Written as plain TypeScript that the Velt server compiles too (like chat.ts).
+import type { SavedMatch } from './match.ts';
 import { courtProblem, COURT_PLAYERS, type Court } from './court.ts';
 import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
 import { MINI_PLAYERS } from './minigolf.ts';
@@ -70,9 +71,10 @@ export type SavedGolfer = { seat: string; name: string; strokes: number[]; x: nu
  *  saved is not: its stroke isn't counted and its thrower throws again from the lie. */
 export type SavedRound = { board: string; host: string; hostName: string; hole: number; turn: string; wind: GolfWind | null; shelter: number; players: SavedGolfer[] };
 
-/** The rounds the game server hands the Worker (the `games` order) to keep while it restarts (a
- *  deploy, a new key) and to hand back to the new server (the `restore` order). `at`: when (ms). */
-export type GamesSave = { v: number; at: number; rounds: SavedRound[] };
+/** The rounds and matches the game server hands the Worker (the `games` order) to keep while it
+ *  restarts (a deploy, a new key) and to hand back to the new server (the `restore` order). `at`:
+ *  when (ms). `matches` is missing in a save from before the server ran them. */
+export type GamesSave = { v: number; at: number; rounds: SavedRound[]; matches?: SavedMatch[] };
 
 /** A save older than this (ms) is not handed back: its seats would have run out anyway. */
 export const SAVE_FRESH_MS = 600000;
@@ -113,9 +115,14 @@ export function boardProblem(b: Board): string {
   return b.kind == 'discgolf' ? holesProblem(b.holes ?? []) : '';
 }
 
-/** Whether games of `kind` are played on a court by the players' pages (court.ts): the team games and badminton. */
+/** Whether games of `kind` are played on a court (court.ts): the team games and badminton. */
 export function isCourt(kind: GameKind): boolean {
   return kind == 'innebandy' || kind == 'fotboll' || kind == 'hockey' || kind == 'badminton';
+}
+
+/** Whether the server runs games of `kind` as a match (match.ts). */
+export function isMatch(kind: GameKind): boolean {
+  return kind == 'innebandy' || kind == 'fotboll' || kind == 'hockey';
 }
 
 /** Whether only one game at a time is played at a board's place (a table): others wait in the lobby. */

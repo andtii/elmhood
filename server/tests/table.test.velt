@@ -1,0 +1,65 @@
+// The game engine's table (packages/gamekit) as the server compiles it: the made-up game through
+// dropping out, coming back and a restart, and a match of each sport that comes out as on the page.
+import { Table, readPad } from "../../packages/gamekit/src/table";
+import { TUG } from "../../packages/gamekit/src/tug";
+import { matchSummary } from "../../packages/sports/src/testMatch";
+
+function steps(t: Table, n: i64) {
+  for (let i: i64 = 0; i < n; i++) {
+    t.step();
+  }
+}
+
+export function test_the_computer_plays_for_who_dropped_out() {
+  const t = new Table(TUG.clone(), [], 1);
+  for (let i: i64 = 0; i < 4; i++) {
+    t.sit(i as number, (i + 1) as number, true);
+  }
+  steps(t, 60);
+  assertEq(t.play.pack()[0], 0);
+  t.sit(0, 1, false);
+  steps(t, 60);
+  assertEq(Math.round(t.play.pack()[0] * 100), -50);
+  t.sit(0, 91, true);
+  steps(t, 60);
+  assertEq(Math.round(t.play.pack()[0] * 100), -50);
+  assertEq(t.seatOf(91), 0);
+  for (let i: i64 = 0; i < 4; i++) {
+    t.sit(i as number, (i + 1) as number, false);
+  }
+  steps(t, 60);
+  assertEq(t.tick, 180);
+}
+
+export function test_a_match_goes_on_after_a_restart() {
+  const a = new Table(TUG.clone(), [], 1);
+  a.sit(0, 1, true);
+  steps(a, 60);
+  const b = new Table(TUG.clone(), [], 2);
+  assertEq(b.play.unpack(JSON.parse<number[]>(JSON.stringify(a.play.pack()))), true);
+  b.sit(0, 5, true);
+  steps(a, 60);
+  steps(b, 60);
+  assertEq(b.play.pack()[0], a.play.pack()[0]);
+  assertEq(b.play.unpack([1]), false);
+}
+
+export function test_pads_from_any_page() {
+  const t = new Table(TUG.clone(), [], 1);
+  t.sit(0, 1, true);
+  assertEq(t.pad(0, 1, 1, 0, 3), true);
+  assertEq(t.pad(0, 1, 1, 0, 3), false);
+  assertEq(t.pad(0, 2, NaN, 0, 3), false);
+  assertEq(t.pad(1, 1, 0, 0, 0), false);
+  assertEq(t.pad(9, 1, 0, 0, 0), false);
+  assertEq(readPad("101,0,0") == null, true);
+  assertEq(readPad("a,0,0") == null, true);
+  assertEq(readPad("-50,100,5") == null, false);
+}
+
+export function test_matches_come_out_as_on_the_page() {
+  // the same numbers as packages/sports/src/testMatch.test.ts
+  assertEq(matchSummary(0), [0, 1, 32645740]);
+  assertEq(matchSummary(1), [0, 4, 29402220]);
+  assertEq(matchSummary(2), [1, 2, 26616820]);
+}

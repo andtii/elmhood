@@ -22,7 +22,7 @@ export type KeeperIo = {
     delete: (key: string) => Promise<void>;
 };
 
-/** The rounds in a save's text (0 when it can't be read). */
+/** A save's text read (null when it can't be), and how many games are in it. */
 function roundsIn(text: string): GamesSave | null {
     try {
         const s = JSON.parse(text) as GamesSave;
@@ -32,6 +32,8 @@ function roundsIn(text: string): GamesSave | null {
     }
 }
 
+const gamesIn = (s: GamesSave): number => s.rounds.length + (s.matches?.length ?? 0);
+
 /** Asks the running server for its rounds and keeps them; with none, the old save goes. Whether
  *  any round is being played (then ask again in SAVE_EVERY_MS). An unanswered ask keeps the last save. */
 export async function keepRounds(io: KeeperIo): Promise<boolean> {
@@ -39,7 +41,7 @@ export async function keepRounds(io: KeeperIo): Promise<boolean> {
     if (!r || r.status !== 200) return false;
     const s = roundsIn(r.text);
     if (!s) return false;
-    if (s.rounds.length === 0) {
+    if (gamesIn(s) === 0) {
         await io.delete(SAVE_KEY);
         return false;
     }
@@ -54,7 +56,7 @@ export async function handBack(io: KeeperIo, now: number): Promise<number> {
     if (text === undefined) return 0;
     await io.delete(SAVE_KEY);
     const s = roundsIn(text);
-    if (!s || s.rounds.length === 0 || now - s.at > SAVE_FRESH_MS) return 0;
+    if (!s || gamesIn(s) === 0 || now - s.at > SAVE_FRESH_MS) return 0;
     const r = await io.order({ act: 'restore', sum: await io.sign(text) }, text);
     if (!r || r.status !== 200) return 0;
     try {

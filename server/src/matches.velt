@@ -1,0 +1,394 @@
+// The matches the server runs (docs/design/game-engine.md), whichever game each is: steps them and
+// sends their frames. They have a lock and a loop of their own: a match never waits for the town,
+// nor the town for a match. Who plays where is the lobby's: the town's tick says so (`sync`) and
+// hears here which matches have ended. What differs between games is behind GameDef
+// (packages/gamekit); the sports are packages/sports.
+import { WebSocket } from "velt/net/websocket";
+import { GameDef } from "../../packages/gamekit/src/types";
+import { Table, readPad } from "../../packages/gamekit/src/table";
+import { TEAM_GAMES } from "../../packages/sports/src/teamPlay";
+import { PAD_RATE } from "../../packages/protocol/src/match";
+
+/** A seat of a match: whose (0: nobody's), whether they are here, and their connection then. */
+export type Placed = { who: i64; here: bool; socket: WebSocket | null };
+/** A match that is being played, as the lobby has it. `state`: where to go on from, after a
+ *  restart (else empty); `waiting`: it counts down. */
+export type LiveMatch = { id: i64; kind: string; opts: number[]; waiting: bool; seats: Placed[]; state: number[] };
+/** What waits to be sent to a player: `texts` in their order, then the newest frame (an older one
+ *  that hasn't gone yet is worth nothing); `busy`: somebody is sending it. */
+type Post = { socket: WebSocket; texts: string[]; frame: string; busy: bool };
+/** The next text for a player. */
+export type Letter = { socket: WebSocket; text: string };
+/** A match that is over. */
+export type MatchEnd = { id: i64; score: number[] };
+
+/** A match that stands still shows itself this often (ms). */
+const STILL_EVERY: number = 500;
+/** After a stall at most this many steps are caught up at once. */
+const CATCH_UP: number = 12;
+/** The loop wakes this often (ms): each time two steps and a frame. */
+export const MATCH_EVERY: number = 1000 / 30;
+/** Nothing is being played (a countdown, everybody away): then this often. */
+const IDLE_EVERY: number = 200;
+/** Running this late on average (ms), no new match is begun. */
+const TOO_LATE: number = 60;
+
+type Running = { table: Table; opts: number[]; seats: Placed[]; started: number; at: number; part: number; sent: number; over: bool };
+type Bucket = { left: number; at: number };
+
+export class Matches {
+  private list: Map<i64, Running> = new Map<i64, Running>();
+  private looping: bool = false;
+  private ended: MatchEnd[] = [];
+  private posts: Map<i64, Post> = new Map<i64, Post>();
+  private resting: Map<i64, bool> = new Map<i64, bool>();
+  private buckets: Map<i64, Bucket> = new Map<i64, Bucket>();
+  /** how late the loop wakes (ms): on average, and at worst since /health asked */
+  private late: number = 0;
+  private worst: number = 0;
+
+  count(): i64 {
+    return this.list.size as i64;
+  }
+
+  /** Those of `live` that have no table yet. */
+  fresh(live: LiveMatch[]): LiveMatch[] {
+    return live.filter((l) => !this.list.has(l.id) && !this.hasEnded(l.id));
+  }
+
+  /** The matches as the lobby has them now: new ones begin at the tables `made` for them, gone ones
+   *  go, and whoever came, left or dropped out is seated. True when the loop must be started. */
+  sync(live: LiveMatch[], made: Map<i64, Table>, now: number): bool {
+    const keep = new Map<i64, bool>();
+    for (const l of live) {
+      keep.set(l.id, true);
+      let r = this.list.get(l.id);
+      if (r == null) {
+        const table = made.get(l.id);
+        if (table == null || this.hasEnded(l.id)) {
+          continue;
+        }
+        this.list.set(l.id, { table, opts: l.opts.clone(), seats: [], started: now, at: now, part: 0, sent: 0, over: false });
+        r = this.list.get(l.id);
+      }
+      if (r != null) {
+        r.table.waiting = l.waiting;
+        this.seat(l.id, r, l.seats);
+      }
+    }
+    const gone: i64[] = [];
+    for (const id of this.list.keys()) {
+      if (!keep.has(id)) {
+        gone.push(id);
+      }
+    }
+    for (const id of gone) {
+      this.list.delete(id);
+    }
+    this.ended = this.ended.filter((e) => keep.has(e.id));
+    if (this.list.size == 0) {
+      this.resting = new Map<i64, bool>();
+      this.buckets = new Map<i64, Bucket>();
+    }
+    if (this.list.size == 0 || this.looping) {
+      return false;
+    }
+    this.looping = true;
+    return true;
+  }
+
+  private hasEnded(id: i64): bool {
+    for (const e of this.ended) {
+      if (e.id == id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Seats `r` as `seats`; when that changes anything, everybody there hears who sits where. */
+  private seat(id: i64, r: Running, seats: Placed[]) {
+    let changed = r.seats.length != seats.length;
+    for (let i = 0; i < seats.length && !changed; i++) {
+      changed = seats[i].who != r.seats[i].who || seats[i].here != r.seats[i].here;
+    }
+    if (!changed) {
+      return;
+    }
+    r.seats = seats.map((s) => ({ who: s.who, here: s.here, socket: s.socket }));
+    this.seated(id, r);
+  }
+
+  /** The table hears who is here, and the pages who sits where; then a frame of it all. */
+  private seated(id: i64, r: Running) {
+    const who: number[] = [];
+    const here: bool[] = [];
+    for (let i = 0; i < r.seats.length; i++) {
+      const s = r.seats[i];
+      const on = s.here && !this.resting.has(s.who);
+      r.table.sit(i as number, s.who as number, on);
+      who.push(s.who as number);
+      here.push(on);
+    }
+    const kind = r.table.def.kind.clone();
+    this.tell(r, JSON.stringify({ type: "match", act: "seats", game: id as number, d: "", kind, opts: r.opts.clone(), who, here }), false);
+    r.sent = -1e15;
+  }
+
+  /** `text` for everybody at `r` who is here and sees it. */
+  private tell(r: Running, text: string, frame: bool) {
+    for (const s of r.seats) {
+      const ws = s.socket;
+      if (ws == null || !s.here || this.resting.has(s.who)) {
+        continue;
+      }
+      let p = this.posts.get(s.who);
+      if (p == null) {
+        this.posts.set(s.who, { socket: ws, texts: [], frame: "", busy: false });
+        p = this.posts.get(s.who);
+      }
+      if (p != null) {
+        if (frame) {
+          p.frame = text.clone();
+        } else {
+          p.texts.push(text.clone());
+        }
+      }
+    }
+  }
+
+  /** The next text for player `id`, for whoever sends theirs; null: no more for now. */
+  next(id: i64): Letter | null {
+    const p = this.posts.get(id);
+    if (p == null) {
+      return null;
+    }
+    const socket = p.socket;
+    if (p.texts.length > 0) {
+      const text = p.texts[0].clone();
+      p.texts = p.texts.slice(1);
+      return { socket, text };
+    }
+    if (p.frame != "") {
+      const text = p.frame.clone();
+      p.frame = "";
+      return { socket, text };
+    }
+    this.posts.delete(id);
+    return null;
+  }
+
+  /** Match and seat of player `id`. */
+  private placeOf(id: i64): Running | null {
+    for (const r of this.list.values()) {
+      if (r.table.seatOf(id as number) >= 0) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /** Whether `id` may send another message now. */
+  private allow(id: i64, now: number): bool {
+    const b = this.buckets.get(id);
+    if (b == null) {
+      this.buckets.set(id, { left: PAD_RATE - 1, at: now });
+      return true;
+    }
+    b.left = Math.min(PAD_RATE, b.left + (now - b.at) * PAD_RATE / 1000);
+    b.at = now;
+    if (b.left < 1) {
+      return false;
+    }
+    b.left -= 1;
+    return true;
+  }
+
+  /** A message from `id`'s page. What isn't a pad of theirs is dropped: the next one comes soon. */
+  message(id: i64, act: string, n: number, d: string, now: number) {
+    const r = this.placeOf(id);
+    if (r == null || !this.allow(id, now)) {
+      return;
+    }
+    if (act == "pad") {
+      const p = readPad(d);
+      if (p != null) {
+        r.table.pad(r.table.seatOf(id as number), n, p.mx, p.my, p.b);
+      }
+      return;
+    }
+    const rest = act == "rest";
+    if (rest == this.resting.has(id)) {
+      return;
+    }
+    if (rest) {
+      this.resting.set(id, true);
+    } else {
+      this.resting.delete(id);
+    }
+    for (const [gid, m] of this.list) {
+      if (m.table.seatOf(id as number) >= 0) {
+        this.seated(gid, m);
+      }
+    }
+  }
+
+  /** Plays every match on to `now`. The players who now have something waiting that nobody is
+   *  sending: send it (`deliver`). */
+  step(now: number, due: number): i64[] {
+    const behind = Math.max(0, now - due);
+    this.late = this.late * 0.95 + behind * 0.05;
+    this.worst = Math.max(this.worst, behind);
+    const over: i64[] = [];
+    for (const [id, r] of this.list) {
+      const t = r.table;
+      const most = t.def.longest;
+      const go = t.running();
+      if (go) {
+        r.part += (now - r.at) * t.def.hz / 1000;
+        let n = Math.floor(r.part + 0.05);
+        r.part -= n;
+        n = Math.min(n, CATCH_UP);
+        while (n > 0) {
+          t.step();
+          n -= 1;
+        }
+      }
+      r.at = now;
+      if (go || now - r.sent >= STILL_EVERY) {
+        this.tell(r, `{"type":"match","act":"frame","game":${id},"d":"${t.frame()}"}`, true);
+        r.sent = now;
+      }
+      if (t.play.over() || now - r.started > most) {
+        over.push(id);
+      }
+    }
+    for (const id of over) {
+      const r = this.list.get(id);
+      if (r != null) {
+        const score = r.table.play.score();
+        this.tell(r, JSON.stringify({ type: "match", act: "end", game: id as number, d: score.join(",") }), false);
+        this.ended.push({ id, score });
+        this.list.delete(id);
+      }
+    }
+    const out: i64[] = [];
+    for (const [id, p] of this.posts) {
+      if (!p.busy) {
+        p.busy = true;
+        out.push(id);
+      }
+    }
+    return out;
+  }
+
+  /** How long to the next wake (ms); -1: nothing is played any more, the loop ends. */
+  wait(): number {
+    if (this.list.size == 0) {
+      this.looping = false;
+      return -1;
+    }
+    for (const r of this.list.values()) {
+      if (r.table.running()) {
+        return MATCH_EVERY;
+      }
+    }
+    return IDLE_EVERY;
+  }
+
+  /** The matches that are over (until the lobby knows it too). */
+  over(): MatchEnd[] {
+    return this.ended.clone();
+  }
+
+  /** Where every match is, for the save over a restart. */
+  states(): Map<i64, number[]> {
+    const out = new Map<i64, number[]>();
+    for (const [id, r] of this.list) {
+      out.set(id, r.table.play.pack());
+    }
+    return out;
+  }
+
+  /** Whether the server has no time for more. */
+  strained(): bool {
+    return this.list.size > 0 && this.late > TOO_LATE;
+  }
+
+  /** The loop's worst delay (ms) since this was last asked. */
+  worstLate(): number {
+    const w = Math.round(this.worst);
+    this.worst = 0;
+    return w;
+  }
+}
+
+/** A match's table, going on from where it was if it was saved. */
+function tableOf(l: LiveMatch): Table | null {
+  for (const def of TEAM_GAMES) {
+    if (def.kind != l.kind) {
+      continue;
+    }
+    const t = new Table(def.clone(), l.opts.clone(), (l.id as number) * 7919 + 1);
+    if (l.state.length > 0 && !t.play.unpack(l.state.clone())) {
+      console.log(`matches: a saved ${l.kind} match could not be read: it starts again`);
+    }
+    return t;
+  }
+  return null;
+}
+
+/** Tells the matches what the lobby has (every tick of the town), and starts their loop. The tables
+ *  are made outside the lock. */
+export function syncMatches(matches: shared<Mutex<Matches>>, live: LiveMatch[]) {
+  const fresh: LiveMatch[] = matches.with((m) => m.fresh(live.clone()));
+  const made = new Map<i64, Table>();
+  for (const l of fresh) {
+    const t = tableOf(l);
+    if (t != null) {
+      made.set(l.id, t);
+    }
+  }
+  const now = performance.now();
+  if (matches.with((m) => m.sync(live.clone(), made, now))) {
+    spawn(matchLoop(matches));
+  }
+}
+
+/** Sends player `id` what waits for them, one text at a time. */
+async function deliver(matches: shared<Mutex<Matches>>, id: i64) {
+  while (true) {
+    const l: Letter | null = matches.with((m) => m.next(id));
+    if (l == null) {
+      return;
+    }
+    try {
+      await l.socket.send(l.text);
+    } catch (e) {
+      continue; // (the connection is gone: its session says so)
+    }
+  }
+}
+
+/** Plays the matches for as long as there are any. A page that can't keep up waits alone: nobody
+ *  else's frames wait for it. */
+export async function matchLoop(matches: shared<Mutex<Matches>>) {
+  let due = performance.now();
+  while (true) {
+    const now = performance.now();
+    const at = due;
+    const ids: i64[] = matches.with((m) => m.step(now, at));
+    for (const id of ids) {
+      spawn(deliver(matches, id));
+    }
+    const wait = matches.with((m) => m.wait());
+    if (wait < 0) {
+      return;
+    }
+    due = Math.max(due + wait, now);
+    const left = Math.ceil(due - performance.now());
+    if (left > 0) {
+      await sleep(left as i64);
+    }
+  }
+}
