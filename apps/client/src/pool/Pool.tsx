@@ -11,13 +11,14 @@ import { POOL_BOT, POOL_HEAD_Y, POOL_HL, POOL_HW, POOL_R, POOL_STEP_MS, poolBall
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
+import { tableHere } from '../hall/tables.ts';
 import { roomHides } from '../hall/shown.ts';
 import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { bedPoints, tableSight } from '../games/sight.ts';
-import { aimAt, BED_Y, tableOf, toTable, toWorld, turn } from './frame.ts';
+import { aimAt, BED_Y, toTable, toWorld, turn } from './frame.ts';
 import { AimLine, BallSet, bulbs, buildTable, cueStick, LAMP_Y, LAMP_Z, tableGroup } from './model.ts';
 import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
 import { distGain, poolSounds } from './sound.ts';
@@ -238,11 +239,12 @@ export const Pool = component((ctx) => {
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
     lampLit(mat, 0.35);
     const built = new Map<string, Built>();
-    const solids: { id: string; vertices: Float32Array; indices: Uint32Array }[] = [];
+    // (a Collider reads its args once: the key changes with the floor the table stands on)
+    const solids: { id: string; y: number; vertices: Float32Array; indices: Uint32Array }[] = [];
     let meterAt = 0, spaceHeld = false, lastTurn = '';
 
     function build(b: Board): Built {
-        const t = tableOf(b);
+        const t = tableHere(b);
         const { geo, lamps, solid } = buildTable({ length: t.length, width: t.width, cloth: t.cloth ?? '#1f6b45' });
         const group = tableGroup(t.x, t.y, t.z, t.yaw);
         const mesh = new Mesh(geo, mat);
@@ -260,7 +262,7 @@ export const Pool = component((ctx) => {
             const x = v[i]!, z = v[i + 2]!;
             v[i] = t.x + x * c + z * s; v[i + 1] = v[i + 1]! + t.y; v[i + 2] = t.z - x * s + z * c;
         }
-        solids.push({ id: b.id, vertices: v, indices: solid.indices });
+        solids.push({ id: b.id, y: t.y, vertices: v, indices: solid.indices });
         addLamps(`pool-${b.id}`, LAMP_Z.map((z) => { const [x, wz] = toWorld(t, 0, z); return { x, z: wz, y: t.y + LAMP_Y + 0.1, r: 3.2, k: 0.9 }; }));
         st.v++;
         return { board: b, t, group, geo, balls, cue, lines, bulbs: bl, solid, key: '', run: null, hit: 0, at: 0, steps: 0 };
@@ -311,9 +313,10 @@ export const Pool = component((ctx) => {
         const px = me.position.x, pz = me.position.z, now = performance.now();
         // build the near tables, let the far ones go
         for (const b of POOL_BOARDS) {
-            const t = tableOf(b), d = Math.hypot(t.x - px, t.z - pz), have = built.get(b.id);
+            const t = tableHere(b), d = Math.hypot(t.x - px, t.z - pz), have = built.get(b.id);
             if (!have && d < NEAR) built.set(b.id, build(b));
-            else if (have && d > FAR) drop(b.id, have);
+            // (far off, or its hall's tile has come and its floor isn't where it was written: built anew)
+            else if (have && (d > FAR || have.t.y !== t.y)) drop(b.id, have);
         }
         const mine = myPoolCard();
         live.built = mine ? built.get(mine.board) ?? null : null;
@@ -419,7 +422,7 @@ export const Pool = component((ctx) => {
     return () => (
         <group>
             <primitive object={root} />
-            {st.v > 0 && solids.map((c) => <Collider shape="trimesh" args={[c.vertices, c.indices]} />)}
+            {st.v > 0 && solids.map((c) => <Collider key={`${c.id} ${c.y}`} shape="trimesh" args={[c.vertices, c.indices]} />)}
         </group>
     );
 });

@@ -27,8 +27,10 @@ export type Board = { id: string; kind: GameKind; name: string; x: number; z: nu
 /** A table a game is played at (pool): its middle (x, z world metres), the floor under it (y, a
  *  room's floor rather than the ground), its long axis along (sin yaw, cos yaw) from the end one
  *  plays from (the head), and its outer size (m); the cloth's colour ('#rrggbb', green when not
- *  given). The game draws the table, its lamps and what is on it; the room leaves the place clear. */
-export type BoardTable = { x: number; y: number; z: number; yaw: number; length: number; width: number; cloth?: string };
+ *  given). A table in a hall (its tile's halls.ts) names it, `hall` its id: then it stands on that
+ *  hall's floor, wherever that is, and y is only what counts until the hall's tile is loaded. The
+ *  game draws the table, its lamps and what is on it; the room leaves the place clear. */
+export type BoardTable = { x: number; y: number; z: number; yaw: number; length: number; width: number; cloth?: string; hall?: string };
 
 /** What a tile's games.json holds. */
 export type BoardsFile = { boards: Board[] };
