@@ -14,7 +14,7 @@ Per-Inge Ohlssons isgata 4, Diö. The village's ice rink, home of Diö GoIF's ho
 - Outside, as Street View shows it: horizontal ribbed sheet metal in three bands that follow the ground, black for the
   lowest third of the wall, light grey to three quarters of it, dark green to the eaves (7 m over the floor), with flashings where they meet and dark corners; no windows;
   a nearly flat dark green roof (the ridge 0.8 m over the eaves: from the street the gable's top looks level). The
-  ribs are the panels' joints (`Wall.panels`, 0.2 m), so they cost no triangles. The ground falls about 5 m across
+  ribs are the panels' joints (`Wall.panels`, 0.2 m), so they cost no triangles. The ground falls about 4.2 m across
   the hall (towards the north-west side), so the floor is level with the highest ground (the generated base) and the
   walls and their bands stand taller on the low side.
 - Black double doors in the black band of the north-west side.
@@ -39,8 +39,9 @@ Per-Inge Ohlssons isgata 4, Diö. The village's ice rink, home of Diö GoIF's ho
 - The low houses' sizes and heights, from how they look in Street View; the club's badge is only a plate.
 - The inside: no picture of it. The rink's size (a full 60 × 30 m rink does not fit with stands in a 67.5 × 38 m
   hall), the stands' side and size.
-- The ramp's fall at the door, `DOOR_DROP` = 0.27 m, and the low houses' ground (`gnd` in `hall.ts`): the terrain
-  sampled once from `tile.gen.json`. If the terrain changes, sample it again.
+- The ramp's fall at the door, `DOOR_DROP` = 0.23 m, and the low houses' ground (`gnd` in `hall.ts`): the terrain
+  sampled once from `tile.gen.json`, again on Lantmäteriet's ground (2026-12-15: the floor, the generated base,
+  went from 145.86 to 145.01 m, the ice in `games.json` with it). If the terrain changes, sample it again.
 
 ## Gaps
 - No changing rooms, kiosk, ice machine garage or refrigeration plant inside.
