@@ -62,3 +62,44 @@ export async function test_a_tile_shares_its_list_and_peers_come_once() {
   assertEq(JSON.parse<Entity[]>(w.snapshots()[0].entities)[0].talk ?? false, false);
   server.close();
 }
+
+/** The seat Bo shows on, as Ann sees him. */
+function boSits(w: World): string {
+  for (const o of w.snapshots()) {
+    const list = JSON.parse<Entity[]>(o.entities);
+    if (list[0].id == 1) {
+      return list[1].seat ?? "";
+    }
+  }
+  return "?";
+}
+
+export async function test_what_the_server_settles_is_seen_with_the_same_state_from_the_page() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assertEq(w.join(1, { pid: "p_ann", name: "Ann", guest: true, look: "" }, ws).error, "");
+  assertEq(w.join(2, { pid: "p_bo", name: "Bo", guest: true, look: "" }, ws).error, "");
+  const sit = (seat: string): EntityState => {
+    const s: EntityState = { kind: "player", x: -142.7, y: 143.9, z: 412.6, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "sit" };
+    if (seat != "") {
+      s.seat = seat.clone();
+    }
+    return s;
+  };
+  const t = performance.now();
+  // Ann has the stool; Bo asks for it too and shows on none
+  assertEq(w.update(1, sit("room/lokstallarna/34"), t, false), null);
+  assert(w.update(2, sit("room/lokstallarna/34"), t, false) != null);
+  assertEq(boSits(w), "");
+  // Ann stands up: Bo's page sends the very same state, and now the server gives him the stool
+  assertEq(w.update(1, sit(""), t + 70, false), null);
+  assertEq(w.update(2, sit("room/lokstallarna/34"), t + 70, false), null);
+  assertEq(boSits(w), "room/lokstallarna/34");
+  // and takes it away when Ann is first on it again (Bo's state still the same)
+  assertEq(w.update(2, sit(""), t + 140, false), null);
+  assertEq(w.update(1, sit("room/lokstallarna/34"), t + 210, false), null);
+  assert(w.update(2, sit("room/lokstallarna/34"), t + 280, false) != null);
+  assertEq(boSits(w), "");
+  server.close();
+}
