@@ -7,21 +7,21 @@ import { CladWall, MeshBuilder, downpipe, frameBox, glaze, lathe, type GenBuildi
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { badet, bigFace, schoolSign } from '../../marks.ts';
 import { DARK, FRAME, entrance, face, groundIn, steelDoor, type Box } from '../../retail.ts';
-import { BASE, BLACK, BRICK, CONCRETE, EDGE, GALV, LEDGE, ROOF, SHINGLE, WHITE, WOOD, edgeWall, flatTop, outline, schoolFrame, schoolWall } from '../../school.ts';
+import { BASE, BLACK, BRICK, CONCRETE, EAST, EDGE, GALV, LEDGE, ROOF, SHINGLE, WHITE, WOOD, edgeWall, flatTop, outline, schoolFrame, schoolWall } from '../../school.ts';
 
 const BLUE = new Color('#8ab2de'), YELLOW = new Color('#eab65a'), RED = new Color('#b9474b'), OLIVE = new Color('#8b8a63'), BLIND = new Color('#d3bfae'), CREAM = new Color('#e8dcae'), PLANK = new Color('#8f8576'), ORANGE = new Color('#c8843f'), PORTAL = new Color('#c9552f'), GREY = new Color('#8e979c');
 
-/** Roof heights: the west wing, the middle, the east parts with the swimming hall, the low bits, the sports hall. */
+/** Roof heights: the west wing, the middle, the east parts with the swimming hall and the low bits (both over EAST), the sports hall. */
 const TW = 7.6, TM = 8.4, TE = 10.2, TL = 9.6, TH = 11.3;
 /** The west wing's floor, and its gabled south part with the sign. */
 const FW = 3.1, G0 = -1, G1 = 15.8, G2 = 34.8, PEAK = 8.9, DROP = 8.3, SOUTH = 7.1;
 /** The porch in front of it: its outer edge, its ends, its stairs. */
 const PU = -92.4, PV0 = -0.5, PV1 = 18.5, S0 = 11, S1 = 13, SOUT = -96.4, WALL = -89.5;
 
-/** Every part as [u0, u1, v0, v1, roof]. */
+/** Every part as [u0, u1, v0, v1, roof over BASE]. */
 const PARTS = [
-    [-89.5, -63.3, -70.3, G0, TW], [-72.6, -44.3, -28, 42.7, TM], [-44.3, -25, -28, 51.8, TM], [-25, -4.2, -28, 69.2, TE], [-4.2, 6.4, 0, 69.2, TE],
-    [0, 41.5, -23.4, 35.5, TE], [-28.6, -4.2, -62.4, 0, TE], [0, 41.2, -90.7, -23.4, TE], [41.2, 50.9, -23.4, -8.1, TL], [41.2, 48.8, -8.1, 0.9, TL], [41.2, 46.2, 0.9, 4.2, TL],
+    [-89.5, -63.3, -70.3, G0, TW], [-72.6, -44.3, -28, 42.7, TM], [-44.3, -25, -28, 51.8, TM], [-25, -4.2, -28, 69.2, TE + EAST], [-4.2, 6.4, 0, 69.2, TE + EAST],
+    [0, 41.5, -23.4, 35.5, TE + EAST], [-28.6, -4.2, -62.4, 0, TE + EAST], [0, 41.2, -90.7, -23.4, TE + EAST], [41.2, 50.9, -23.4, -8.1, TL + EAST], [41.2, 48.8, -8.1, 0.9, TL + EAST], [41.2, 46.2, 0.9, 4.2, TL + EAST],
     [-116.3, -44.3, 42.7, 72.9, TH],
 ] as const;
 
@@ -38,15 +38,17 @@ export const collider = (_gen: GenBuilding) => {
 };
 
 export default detail('haganasskolan', (s) => {
-    const { m } = s, f = schoolFrame(), ring = outline(s.g, f), gy = groundIn(s, f, BASE), wall = (i: number) => edgeWall(m, f, ring, i);
+    const { m } = s, f = schoolFrame(), fe = schoolFrame(EAST), ring = outline(s.g, f), gy = groundIn(s, f, BASE), gyEast = groundIn(s, fe, BASE + EAST);
+    /** A wall of the outline: 0 to 15 and 28 to 31 are the east's. */
+    const inEast = (i: number) => i < 16 || i > 27, wall = (i: number) => edgeWall(m, inEast(i) ? fe : f, ring, i);
 
     // ---- the plain wings: [edge of the outline, floor, roof, where doors go]
     for (const [i, F, T, doors] of [
-        [0, 6.2, TE, [30]], [1, 6.4, TE, [38]], [2, 6, TE, [22, 60]], [3, 5.6, TE, []], [4, 5.8, TL, [1.2]], [5, 5.8, TL, []], [6, 5.8, TL, [4.5]], [7, 5.8, TL, []], [8, 5.8, TL, []], [9, 5.8, TL, []],
-        [15, 4.2, TE, []], [16, 4.4, TM, []], [22, FW, SOUTH, []], [24, 3.6, TW, []], [25, 3.9, TW, [5]], [26, 4, TM, []], [27, 4.5, TM, []], [28, 5.8, TE, [20]], [29, 6.6, TE, []], [30, 6.2, TE, [25]], [31, 5.9, TE, []],
+        [0, 5.8, TE, [30]], [1, 5.8, TE, [38]], [2, 5.8, TE, [22, 60]], [3, 5.8, TE, []], [4, 5.8, TL, [1.2]], [5, 5.8, TL, []], [6, 5.8, TL, [4.5]], [7, 5.8, TL, []], [8, 5.8, TL, []], [9, 5.8, TL, []],
+        [15, 4.2, TE, []], [16, 2, TM, []], [22, FW, SOUTH, []], [24, FW, TW, []], [25, FW, TW, [5]], [26, FW, TM, []], [27, FW, TM, []], [28, 5.8, TE, [20]], [29, 5.8, TE, []], [30, 5.8, TE, [25]], [31, 5.8, TE, []],
     ] as const) {
         const w = wall(i);
-        for (const a of doors) { const [u, v] = [w.at(a, 0, 0.6)[0], w.at(a, 0, 0.6)[2]]; steelDoor(w, a, s.ground((u - s.f.cx) * s.f.c + (v - s.f.cz) * s.f.s, -(u - s.f.cx) * s.f.s + (v - s.f.cz) * s.f.c) + s.g.base - BASE, false, GREY); }
+        for (const a of doors) { const [u, v] = [w.at(a, 0, 0.6)[0], w.at(a, 0, 0.6)[2]]; steelDoor(w, a, s.ground((u - s.f.cx) * s.f.c + (v - s.f.cz) * s.f.s, -(u - s.f.cx) * s.f.s + (v - s.f.cz) * s.f.c) + s.g.base - BASE - (inEast(i) ? EAST : 0), false, GREY); }
         schoolWall(w, F, T); w.done();
         for (let a = 0.4; a < w.len; a += 12) downpipe(w, a, F - 1.5, T - 0.2, LEDGE);
     }
@@ -77,9 +79,9 @@ export default detail('haganasskolan', (s) => {
         // the walk along the upper floor, on thin posts, with a stair down
         const x0 = a(-40), x1 = a(-15);
         w.block(x0, x1, FW - 0.25, FW - 0.1, 0, 1.5, GALV); w.block(x0, x1, FW - 0.1, FW + 0.95, 1.46, 1.5, GREY); w.block(x0, x1, FW + 0.95, FW + 1, 1.43, 1.53, GALV);
-        for (let x = x0 + 0.1; x < x1; x += 4.9) w.block(x, x + 0.1, -1, FW - 0.2, 1.35, 1.45, GALV);
-        for (let i = 0; i < 9; i++) w.block(x1 + i * 0.36, x1 + i * 0.36 + 0.34, FW - 0.32 - i * 0.26, FW - 0.27 - i * 0.26, 0.2, 1.5, GALV);
-        m.quad(w.at(x1, FW + 0.6, 1.5), w.at(x1 + 3.3, FW - 1.75, 1.5), w.at(x1 + 3.3, FW - 1.5, 1.5), w.at(x1, FW + 0.95, 1.5), GALV, w.n);
+        for (let x = x0 + 0.1; x < x1; x += 4.9) w.block(x, x + 0.1, -1.6, FW - 0.2, 1.35, 1.45, GALV);
+        for (let i = 0; i < 12; i++) w.block(x1 + i * 0.36, x1 + i * 0.36 + 0.34, FW - 0.32 - i * 0.26, FW - 0.27 - i * 0.26, 0.2, 1.5, GALV);
+        m.quad(w.at(x1, FW + 0.6, 1.5), w.at(x1 + 4.4, FW - 2.55, 1.5), w.at(x1 + 4.4, FW - 2.3, 1.5), w.at(x1, FW + 0.95, 1.5), GALV, w.n);
 
         // the porch: deck, screens of slats, posts, roof, stairs
         frameBox(m, f, PU, WALL, PV0, PV1, FW - 0.2, FW - 0.05, PLANK);
@@ -140,7 +142,7 @@ export default detail('haganasskolan', (s) => {
         for (const a of [0.2, 7.4, 14.8, 22.4]) downpipe(w, a, F, TE - 0.2, LEDGE);
         s.marks.add(face(w, B + 3.1, F + 2.1, 2.2), 2.2, schoolSign);
         const e = wall(10);
-        steelDoor(e, 2.6, gy(42.2, 32.9) + 0.1, false, LEDGE);
+        steelDoor(e, 2.6, gyEast(42.2, 32.9) + 0.1, false, LEDGE);
         schoolWall(e, 5.6, TE, 17.5); e.brick(0, 17.5, -2, TE - 0.9, BRICK); e.metal(0, 17.5, TE - 0.9, TE, LEDGE); e.done();
         e.block(0, 17.5, TE - 0.12, TE + 0.12, 0, 0.1, EDGE);
     }
@@ -148,7 +150,7 @@ export default detail('haganasskolan', (s) => {
     // ---- the round gable beside it: shingles, a round window with a white cross, a vaulted roof behind
     {
         const w = wall(12), R = w.len / 2, sp = 10.4, N = 14, arc = (i: number): [number, number] => [R - Math.cos((Math.PI * i) / N) * R, sp + Math.sin((Math.PI * i) / N) * R];
-        steelDoor(w, 3.4, gy(9.8, 36.2) + 0.05, false, GREY);
+        steelDoor(w, 3.4, gyEast(9.8, 36.2) + 0.05, false, GREY);
         w.plain(0, w.len, -2, 7.9, WHITE); w.panels(0, w.len, 7.9, sp, SHINGLE, 0.6, 0.45); w.done();
         for (let i = 0; i < N; i++) w.tri([R, sp], arc(i + 1), arc(i), SHINGLE);
         const depth = -22;
@@ -161,7 +163,7 @@ export default detail('haganasskolan', (s) => {
             m.quad(w.at(p[0], p[1], 0.05), w.at(q[0], q[1], 0.05), big(q), big(p), LEDGE, w.n);
         }
         w.block(R - 0.06, R + 0.06, oy - r, oy + r, 0.02, 0.06, LEDGE); w.block(R - r, R + r, oy - 0.06, oy + 0.06, 0.02, 0.06, LEDGE);
-        frameBox(m, f, 7.6, 10.4, 16, 19, 12, 13.8, EDGE); frameBox(m, f, 4, 6, 20, 22, TE, 11.2, GREY);
+        frameBox(m, fe, 7.6, 10.4, 16, 19, 12, 13.8, EDGE); frameBox(m, fe, 4, 6, 20, 22, TE, 11.2, GREY);
     }
 
     // ---- Haganäsbadet: white panels under an olive band, blinds; the brick wall beside it with its face
@@ -183,5 +185,5 @@ export default detail('haganasskolan', (s) => {
     for (const [u0, u1, v0, v1, t] of PARTS) flatTop(m, f, u0, u1, v0, v1, t, t === TH ? BLUE : SHINGLE, t === TH ? 1.2 : 1.6);
     frameBox(m, f, -86.5, -66, -67, -3, TW - 0.1, 9, BLACK);
     for (const [u0, u1] of [[-86.7, -86.4], [-66.1, -65.8]]) frameBox(m, f, u0, u1, -67, -3, 8.95, 9.1, GALV);
-    for (const [u, v, r, h, t] of [[-60, 30, 1.6, 1.4, TM], [-68, 12, 1, 0.9, TM], [-50, 5, 1.4, 1, TM], [-15, 30, 1.6, 1.1, TE], [20, 10, 1.2, 1, TE], [24, 30, 0.8, 0.7, TE], [20, -60, 1.4, 1, TE], [-16, -30, 1.2, 0.9, TE], [-5, 60, 1, 0.8, TE], [-76, -60, 1, 2.1, TW]]) { frameBox(m, f, u - r, u + r, v - r * 0.7, v + r * 0.7, t - 0.1, t + h, GREY); frameBox(m, f, u - r * 1.1, u + r * 1.1, v - r * 0.8, v + r * 0.8, t + h, t + h + 0.12, EDGE); }
+    for (const [u, v, r, h, t] of [[-60, 30, 1.6, 1.4, TM], [-68, 12, 1, 0.9, TM], [-50, 5, 1.4, 1, TM], [-15, 30, 1.6, 1.1, TE + EAST], [20, 10, 1.2, 1, TE + EAST], [24, 30, 0.8, 0.7, TE + EAST], [20, -60, 1.4, 1, TE + EAST], [-16, -30, 1.2, 0.9, TE + EAST], [-5, 60, 1, 0.8, TE + EAST], [-76, -60, 1, 2.1, TW]]) { frameBox(m, f, u - r, u + r, v - r * 0.7, v + r * 0.7, t - 0.1, t + h, GREY); frameBox(m, f, u - r * 1.1, u + r * 1.1, v - r * 0.8, v + r * 0.8, t + h, t + h + 0.12, EDGE); }
 });

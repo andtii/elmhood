@@ -8,7 +8,7 @@ import { GALV, WHITE } from '../../school.ts';
 
 const SHEET = new Color('#c9cccb'), POST = new Color('#5f666b'), BLUE = new Color('#2f63a8'), ROOF = new Color('#8a9094'), BAND = new Color('#7b848a'), UNIT = new Color('#9aa0a2');
 /** u along the south front from the west corner eastwards, v out to the south; the floor over the ground. */
-const SW: [number, number] = [1184.2, -45.6], L = 39.5, D = 13.2, FLOOR = 146.5, H = 3.3;
+const SW: [number, number] = [1184.2, -45.6], L = 39.5, D = 13.2, FLOOR = 145.15, H = 3.3;
 const frame = () => new LocalFrame(SW[0], SW[1], 0.1777, FLOOR);
 /** The ramps and landings along the north side: [from u, to u]. */
 const LANDINGS = [[33, 36], [20, 23], [7, 10]] as const;

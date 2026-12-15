@@ -5,7 +5,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import type { Course, HolePlace } from '../../../apps/client/src/minigolf/course.ts';
 import { schoolFrame } from './school.ts';
 
-const FLOOR = 139.5, CEILING = 142.6, GROUND = 144.7;
+const FLOOR = 137.7, CEILING = 140.8, GROUND = 142.95;
 // the door in the west wing's cellar wall (u = −89.5), where the rail in front of it has its gap
 const DOOR_V = -26.3;
 // the room in the school's frame (u east, v south): under the plaza and the car park, clear of the school's foundations
