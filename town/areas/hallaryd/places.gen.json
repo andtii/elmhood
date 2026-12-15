@@ -1,0 +1,11 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13016996165","name":"Hallaryds förskola","kind":"preschool","type":"kindergarten","x":-15708.3,"z":7138.7,"tile":"-63_-29","hours":"Mo-Fr 06:30-18:00","b":"w1416493445","door":{"x":-15710.83,"z":7132.05,"nx":-0.713,"nz":-0.701},"address":"Häradsvägen 3","guessed":true},
+    {"id":"w1130572887","name":"Hallaryds sockenstuga","kind":"culture","type":"community_centre","x":-15604.83,"z":7095.3,"tile":"-63_-29","hours":"Tu-Th 12:00-20:00; Sa 11:00-15:00","b":"w1130572887","door":{"x":-15604.06,"z":7090.75,"nx":0.167,"nz":-0.986},"guessed":true},
+    {"id":"w361199972","name":"Hallaryds kyrka","kind":"church","type":"place_of_worship","x":-15533.23,"z":6975.33,"tile":"-63_-28","hours":"We 10:00-15:00; Su 10:00-13:00","b":"w361199972","door":{"x":-15539.21,"z":6984.93,"nx":-0.09,"nz":0.996},"guessed":true}
+  ]
+}

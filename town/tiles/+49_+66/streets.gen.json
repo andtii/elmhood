@@ -1,0 +1,26 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+49_+66",
+  "osm": "2026-12-13T21:20:59Z",
+  "paint": [],
+  "signs": [
+    {"p":[12275.79,-16743.33],"names":[{"n":"Tubagatan","a":0.891},{"n":"Hördagatan","a":-0.668}]},
+    {"p":[12342.21,-16690.54],"names":[{"n":"Mellangatan","a":0.862},{"n":"Hördagatan","a":-0.716}]},
+    {"p":[12384.57,-16638.75],"names":[{"n":"Frälsegårdsgatan","a":-2.315},{"n":"Hördagatan","a":2.426}]},
+    {"p":[12492.23,-16697.54],"names":[{"n":"Frälsegårdsgatan","a":0.577},{"n":"Villagatan","a":-0.996}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm123080_-166950","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12312.29,-16699.87,-0.723]]},
+    {"id":"garage:lm123122_-166777","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12317.27,-16683.78,-0.695]]},
+    {"id":"garage:lm123412_-167262","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12347.12,-16721.11,-2.261]]},
+    {"id":"garage:lm123961_-166570","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12400.07,-16651.18,-2.543]]},
+    {"id":"garage:lm124091_-166052","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12412.78,-16611.82,-0.538]]},
+    {"id":"garage:lm124357_-166017","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12438.01,-16608.28,-0.343]]},
+    {"id":"garage:lm124564_-167129","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12462.13,-16716.06,-1.067]]},
+    {"id":"garage:lm124781_-166722","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12485.01,-16676.99,-0.977]]},
+    {"id":"garage:lm124865_-166597","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12493.23,-16664.5,-0.947]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

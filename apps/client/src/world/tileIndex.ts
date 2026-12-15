@@ -1,7 +1,7 @@
 // Discovers town content by file convention - no hand-edited registry, so agents adding
 // tiles or buildings never touch a shared file.
 import { parseTileId, tileBounds, tileId } from '@elmhood/protocol';
-import { refineBuildings, type GenTile } from '@elmhood/town-kit';
+import { refineBuildings, applyLooks, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
@@ -18,11 +18,13 @@ import home from 'virtual:tiles';
 import towns from 'virtual:tiles-towns';
 import region from '../../../../town/region.json';
 import { MTB_CLEARINGS } from '../mtb/trails.ts';
+import { watched } from '../version/watch.ts';
 const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildings/*/building.tsx');
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
 const landmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/tiles/*/landmark.ts');
 const clearingFiles = import.meta.glob<Clearing[]>('../../../../town/tiles/*/clearings.ts', { import: 'clearings', eager: true });
 const benchFiles = import.meta.glob<TileBench[]>('../../../../town/tiles/*/benches.ts', { import: 'benches', eager: true });
+const lookFiles = import.meta.glob<HouseLooks>('../../../../town/tiles/*/looks.ts', { import: 'looks', eager: true });
 
 const idOf = (path: string, re: RegExp) => path.match(re)?.[1] ?? '';
 
@@ -32,6 +34,9 @@ for (const [p, cs] of Object.entries(clearingFiles)) clearingsByTile.set(idOf(p,
 /** tile id -> the benches it puts up itself (town/tiles/<id>/benches.ts, props/tileBenches.ts) */
 export const benchesByTile = new Map<string, TileBench[]>();
 for (const [p, bs] of Object.entries(benchFiles)) benchesByTile.set(idOf(p, /tiles\/([^/]+)\/benches\.ts$/), bs);
+/** tile id -> how its ordinary houses look (town/tiles/<id>/looks.ts, town-kit's tile-looks.ts) */
+export const looksByTile = new Map<string, HouseLooks>();
+for (const [p, ls] of Object.entries(lookFiles)) looksByTile.set(idOf(p, /tiles\/([^/]+)\/looks\.ts$/), ls);
 
 /** The MTB trails' clearings (mtb/trails.ts) that reach into tile (tx, ty). */
 function mtbClearings(tx: number, ty: number): Clearing[] {
@@ -75,13 +80,14 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...mtbClearings(tx, ty)]), benchesByTile.get(id));
-        return { ...tile, buildings: refineBuildings(tile.buildings, (b) => !!hand?.has(b)) };
+        return { ...tile, buildings: refineBuildings(applyLooks(tile.buildings, looksByTile.get(id)), (b) => !!hand?.has(b)) };
     })();
 }
 
 /** tile id -> building id -> lazy detail component */
 export const detailLoaders = new Map<string, Map<string, () => Promise<DetailModule>>>();
-for (const [p, load] of Object.entries(details)) {
+for (const [p, load0] of Object.entries(details)) {
+    const load = watched(load0);
     const m = p.match(/tiles\/([^/]+)\/buildings\/([^/]+)\/building\.tsx$/);
     if (!m) continue;
     if (!detailLoaders.has(m[1])) detailLoaders.set(m[1], new Map());
@@ -89,11 +95,11 @@ for (const [p, load] of Object.entries(details)) {
 }
 
 export const tileLayerLoaders = new Map<string, () => Promise<{ default: Component }>>();
-for (const [p, load] of Object.entries(tileLayers)) tileLayerLoaders.set(idOf(p, /tiles\/([^/]+)\/tile\.tsx$/), load);
+for (const [p, load] of Object.entries(tileLayers)) tileLayerLoaders.set(idOf(p, /tiles\/([^/]+)\/tile\.tsx$/), watched(load));
 
 /** tile id -> what there is in it that is seen from all over town (landmark.ts) */
 export const landmarkLoaders = new Map<string, () => Promise<{ landmark: Landmark }>>();
-for (const [p, load] of Object.entries(landmarkFiles)) landmarkLoaders.set(idOf(p, /tiles\/([^/]+)\/landmark\.ts$/), load);
+for (const [p, load] of Object.entries(landmarkFiles)) landmarkLoaders.set(idOf(p, /tiles\/([^/]+)\/landmark\.ts$/), watched(load));
 // a site's (light/sites.ts) by the cell its `where` lies in: there is no tile there (light/sites.test.ts checks no two share one)
 const siteLandmarkFiles = import.meta.glob<{ landmark: Landmark }>('../../../../town/sites/*/landmark.ts');
 for (const [p, load] of Object.entries(siteLandmarkFiles)) {

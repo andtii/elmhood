@@ -13,7 +13,7 @@ import { cellFile, fetchSquare } from './fetch-lm.ts';
 import { lmDem } from './dem.ts';
 import { loadGrid } from './proj.ts';
 import { loadRegion } from './area.ts';
-import { regionPieces } from './region.ts';
+import { farPieces, loadBorder } from './border.ts';
 import { TOWN } from './paths.ts';
 
 const O = loadGrid().origin;
@@ -25,7 +25,7 @@ const cellOf = (c: Cell, res: Res, h = truth) => {
 };
 
 test('the areas that have it are ones there are, and Älmhult is the last of the towns', () => {
-  const keys = ['far', 'line', 'almhult', 'dio', 'liatorp', 'killeberg', 'lonsboda', 'osby'];
+  const keys = ['far', 'line', 'almhult', 'dio', 'liatorp', 'eneryda', 'virestad', 'haradsback', 'delary', 'hallaryd', 'goteryd', 'pjatteryd'];
   for (const a of LM_AREAS) assert.ok(keys.includes(a), a);
   if (LM_AREAS.includes('almhult')) assert.equal(LM_AREAS.length, keys.length);
 });
@@ -36,7 +36,7 @@ test('the fine cells hold every town and the railway, the coarse ones the whole 
   const inside = (res: Res, x: number, z: number) => has[res].has(cellKey({ n: Math.floor((O.n - z) / 1000), e: Math.floor((O.e + x) / 1000) }));
   for (const t of region.towns) for (const x of [t.minX - 500, t.x, t.maxX + 500]) for (const z of [t.minZ - 500, t.z, t.maxZ + 500]) assert.ok(inside(FINE, x, z), `${t.name} ${x}, ${z}`);
   for (const pts of line) for (const [x, , z] of pts) for (const d of [-100, 100]) assert.ok(inside(FINE, x + d, z) && inside(FINE, x, z + d), `the line at ${x}, ${z}`);
-  for (const p of regionPieces(region)) for (const x of [p.minX - 20, p.maxX + 20]) for (const z of [p.minZ - 20, p.maxZ + 20]) assert.ok(inside(COARSE, x, z), `far ${p.id}`);
+  for (const p of farPieces(region, loadBorder())) for (const x of [p.minX - 20, p.maxX + 20]) for (const z of [p.minZ - 20, p.maxZ + 20]) assert.ok(inside(COARSE, x, z), `far ${p.id}`);
   assert.equal(has[FINE].size, need[FINE].length);
   assert.ok(need[FINE].length < 300, `${need[FINE].length} km² at ${FINE} m`);
 });

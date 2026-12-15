@@ -9,6 +9,7 @@ import region from '../../../../town/region.json';
 import { SLED_HILLS, footOf } from '../sledding/sled.ts';
 import { TRACKS } from '../elljus/track.ts';
 import { areaKey, nearTown, type TownBox } from '../world/stream/towns.ts';
+import { watched } from '../version/watch.ts';
 
 type Address = { a: string; x: number; z: number; sx: number; sz: number; yaw: number; b?: string };
 type Street = { s: string; x: number; z: number; yaw: number; len: number };
@@ -25,7 +26,7 @@ export type Hit = { label: string; kind: 'address' | 'street' | 'place'; detail:
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** A shop, café … in the search: you land in front of its door, facing it. `town`: a town of the
- *  region's, said after what it is ("Pizzeria · Killeberg"). */
+ *  region's, said after what it is ("Pizzeria · Diö"). */
 export function placeHit(p: TownPlace, town = ''): Hit {
     const word = placeWord(p), d = p.door;
     const at = d ? { x: d.x + 3 * d.nx, z: d.z + 3 * d.nz, yaw: Math.atan2(d.nx, d.nz) } : { x: p.x, z: p.z + 3, yaw: 0 };
@@ -37,7 +38,7 @@ export function placeHit(p: TownPlace, town = ''): Hit {
  *  name, said after what each is, for a town of the region). */
 export function addressHits(d: Index, town = '', skip: Set<string> = new Set()): Hit[] {
     const hits: Hit[] = [], of = town ? ` · ${town}` : '';
-    // a town's hit is found by the town's name too ("storgatan 1 osby"), and says it: the link after a jump
+    // a town's hit is found by the town's name too ("storgatan 1 liatorp"), and says it: the link after a jump
     const t = town ? { town: areaKey(town), also: norm(town) } : {};
     for (const a of d.addresses) hits.push({ label: a.a, kind: 'address', detail: 'address' + of, x: a.sx, z: a.sz, yaw: a.yaw, key: norm(a.a), ...t });
     for (const s of d.streets) hits.push({ label: s.s, kind: 'street', detail: 'street' + of, x: s.x, z: s.z, yaw: s.yaw, key: norm(s.s), ...t });
@@ -96,7 +97,7 @@ export function searchList(name: string, fetch: () => Promise<Hit[]>): List {
 
 export const searchLists: List[] = [
     // in the order they always were: addresses, streets, places, then the towns, then each town's
-    searchList('Älmhult', () => Promise.all([import('../../../../town/addresses.gen.json'), loadPlaces()]).then(([m, places]) => {
+    searchList('Älmhult', () => Promise.all([watched(() => import('../../../../town/addresses.gen.json'))(), loadPlaces()]).then(([m, places]) => {
         const d = (m.default ?? m) as unknown as Index, named = new Set(places.map((p) => norm(p.name)));
         const own = addressHits({ ...d, places: [] }), extra = addressHits({ addresses: [], streets: [], places: d.places }, '', named);
         return [...own, ...places.map((p) => placeHit(p)), ...slopeHits(), ...extra, ...townHits()];

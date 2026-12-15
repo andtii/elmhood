@@ -1,0 +1,10 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"n13016996127","name":"Pjätteryds naturförskola","kind":"preschool","type":"kindergarten","x":-6641.11,"z":-10532.16,"tile":"-27_+42","hours":"Mo-Fr 06:30-18:00","b":"w1416493440","door":{"x":-6638.27,"z":-10531.68,"nx":0.93,"nz":0.368},"address":"Bredingevägen 16","guessed":true},
+    {"id":"w967789157","name":"Pjätteryds kyrka","kind":"church","type":"place_of_worship","x":-6492.7,"z":-10424.21,"tile":"-26_+41","hours":"We 10:00-15:00; Su 10:00-13:00","b":"w967789157","door":{"x":-6519.77,"z":-10426.18,"nx":-0.997,"nz":-0.073},"guessed":true}
+  ]
+}

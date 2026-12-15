@@ -3,8 +3,8 @@
 //
 //   node tools/scripts/check-scope.ts [--base <ref>] [--branch <name>]
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { checkScope, type TownTiles } from './scope.ts';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { checkScope, sitePlace, type Deletions, type TownTiles } from './scope.ts';
 import { areaKey, townTiles } from '../pipeline/src/town-tiles.ts';
 
 function git(args: string[]): string {
@@ -37,6 +37,22 @@ function workingChanges(): string[] {
   return splitZ(out).map((e) => e.slice(3));
 }
 
+/** The files the base has that are gone here, and origin/main's border and sites to judge them by (scope.ts).
+ *  Always origin/main's, whatever --base says, so no branch can move the border; without them: no deletions. */
+function deletions(base: string): Deletions | undefined {
+  const mb = tryGit(['merge-base', 'HEAD', base])?.trim();
+  const border = tryGit(['show', 'refs/remotes/origin/main:town/kommun.gen.json']);
+  if (!mb || !border) return undefined;
+  // against the working tree; a file taken out of git but still lying there isn't deleted
+  const files = splitZ(git(['diff', '--name-only', '--diff-filter=D', '--no-renames', '-z', mb])).filter((f) => !existsSync(f));
+  const sites: Record<string, [number, number]> = {};
+  for (const name of new Set(files.map((f) => /^town\/sites\/([^/]+)\//.exec(f)?.[1]))) {
+    const at = name && sitePlace(tryGit(['show', `refs/remotes/origin/main:town/sites/${name}/site.ts`]) ?? '');
+    if (name && at) sites[name] = at;
+  }
+  return { files, border: JSON.parse(border) as Deletions['border'], sites };
+}
+
 function main() {
   const args = process.argv.slice(2);
   const bi = args.indexOf('--base');
@@ -57,7 +73,7 @@ function main() {
   }
 
   const files = [...committedChanges(base), ...workingChanges()];
-  const { lane, violations } = checkScope(branch, files, regionTowns(), vehicleFolders());
+  const { lane, violations } = checkScope(branch, files, regionTowns(), vehicleFolders(), deletions(base));
 
   if (lane === 'unknown') {
     console.error(`check:scope: branch "${branch}" is not a lane. Use tile/<id>, core/<area> or vehicle/<name> (see AGENTS.md).`);

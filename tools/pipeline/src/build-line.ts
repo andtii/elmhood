@@ -16,7 +16,10 @@ import { areaKey } from './town-tiles.ts';
 import { writeLines } from './lines.ts';
 import { loadRegion } from './area.ts';
 import { LINE_TOWNS, lineRect } from './line.ts';
+import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { meetLine } from './rail-seam.ts';
+import { cutRail, loadBorder } from './border.ts';
+import { reaches } from './ease.ts';
 
 const grid = loadGrid(), f = frame(grid), r = lineRect(loadRegion()), s = grid.tileSize;
 // the terrain over the whole line
@@ -26,9 +29,12 @@ const dem = withGroundFixes(await loadDem({ ...grid, area: { txMin: Math.floor(r
 // the towns whose tracks are built on their own (town/rail.gen.json, town/areas/<key>/rail.gen.json):
 // there the line keeps to a town's smoothing, so the two agree (rail.ts, mainChainHeights)
 const region = loadRegion(), pad = EXTENT_PAD;
-// (a town whose file says `heights: line` took them from the line: build.ts)
+// (a town whose file says `heights: line` took them from the line: build.ts). A town on the new ground that a
+// lake on the old still reaches (Diö by Möckeln) counts too: on its old part the line keeps the heights it had,
+// and they were smoothed as a town's, so the line round it is smoothed so as well, or it steps where that ends
 const ownHeights = (key: string) => { const f = join(TOWN, 'areas', key, 'rail.gen.json'); return existsSync(f) && JSON.parse(readFileSync(f, 'utf8')).heights !== 'line'; };
-const built = region.towns.filter((t) => t.name === 'Älmhult' || ownHeights(areaKey(t.name)))
+const held = (t: { minX: number; maxX: number; minZ: number; maxZ: number }) => !!dem.eased && reaches(dem.eased.share, t, 0, 25);
+const built = region.towns.filter((t) => t.name === 'Älmhult' || ownHeights(areaKey(t.name)) || (LINE_TOWNS.includes(t.name) && held(t)))
   .map((t) => ({ minX: t.minX - pad, maxX: t.maxX + pad, minZ: t.minZ - pad, maxZ: t.maxZ + pad }));
 const out = join(TOWN, 'line.gen.json');
 /** The towns' own tracks, where they run on beyond their boxes, on the line's heights. */
@@ -52,10 +58,11 @@ if (process.argv.includes('--ground')) {
 const file = join(RAW, 'line', 'osm.json');
 const osm = loadOsm(f.lonLatToWorld, file);
 const stamp = (JSON.parse(readFileSync(file, 'utf8')).osm3s?.timestamp_osm_base as string) ?? 'unknown';
-const first = buildRailNet(osm, dem.eased?.from ?? dem, r, 0, true, built), net = dem.eased ? regroundLine(first, dem, built) : first;
+const first = buildRailNet(osm, dem.eased?.from ?? dem, r, 0, true, built), whole = dem.eased ? regroundLine(first, dem, built) : first, border = loadBorder();
+const net = { ...cutRail(whole.nodes, whole.edges, whole.portals, border), stops: whole.stops.filter((s) => inKommun(border, ...s.a)) };
 writeFileSync(out, writeLines({
   generated: 'tools/pipeline - do not edit', osm: stamp,
-  note: 'The railway line through the region (line.ts, rail.ts): the same form as rail.gen.json. stops: each station\'s platforms; portals: where it leaves the region.',
+  note: 'The railway line through the region (line.ts, rail.ts): the same form as rail.gen.json. stops: each station\'s platforms; portals: where it ends, some way past the kommun\'s border.',
 }, { nodes: net.nodes, edges: net.edges, stops: net.stops, portals: net.portals }));
 seams(net.edges);
 console.log(`line: ${net.nodes.length} nodes, ${net.edges.length} edges, ${net.stops.length} stops, ${net.portals.length} portals -> town/line.gen.json`);

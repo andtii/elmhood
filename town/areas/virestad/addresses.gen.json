@@ -1,0 +1,30 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [
+    {"a":"Lappalänsvägen 2","street":"Lappalänsvägen","num":"2","x":12461.49,"z":-7584.32,"sx":12493.64,"sz":-7610.83,"yaw":2.26,"b":"w376902018"},
+    {"a":"Pehr Hörbergs väg 14","street":"Pehr Hörbergs väg","num":"14","x":12605.71,"z":-7809.29,"sx":12476.65,"sz":-7843.75,"yaw":-1.83,"b":"w376902035"}
+  ],
+  "streets": [
+    {"s":"Horshultsvägen","x":13144.63,"z":-7094.67,"yaw":-2.41,"len":1639},
+    {"s":"Kantorsvägen","x":12676.61,"z":-7894.96,"yaw":-0.25,"len":127},
+    {"s":"Klockarevägen","x":12737.37,"z":-8018.95,"yaw":0.07,"len":237},
+    {"s":"Komministervägen","x":12602.41,"z":-7935.88,"yaw":-0.26,"len":86},
+    {"s":"Lappalänsvägen","x":12653.13,"z":-7080.89,"yaw":0.29,"len":828},
+    {"s":"Lugnets väg","x":12490.97,"z":-8222.83,"yaw":1.61,"len":67},
+    {"s":"Pehr Hörbergs väg","x":12257.57,"z":-8755.45,"yaw":-2.48,"len":540},
+    {"s":"Per Väktares väg","x":12546.94,"z":-7848.93,"yaw":-1.81,"len":73}
+  ],
+  "places": [
+    {"n":"Björkelund","kind":"isolated_dwelling","x":13364.01,"z":-7889.97},
+    {"n":"Bäckastugan","kind":"isolated_dwelling","x":12326.98,"z":-8793.04},
+    {"n":"Fridhem","kind":"isolated_dwelling","x":12169.01,"z":-6895.05},
+    {"n":"Granelund","kind":"isolated_dwelling","x":13364.01,"z":-8116.96},
+    {"n":"Stubbalycke","kind":"isolated_dwelling","x":13152.02,"z":-7229.98},
+    {"n":"Stubbholmen","kind":"isolated_dwelling","x":13363.98,"z":-7428.97},
+    {"n":"Virestad","kind":"village","x":12416.29,"z":-8194.95},
+    {"n":"Virestads kyrka","kind":"church","x":12588.92,"z":-8133.74},
+    {"n":"Östra Välje","kind":"hamlet","x":12065.98,"z":-7097.99}
+  ]
+}

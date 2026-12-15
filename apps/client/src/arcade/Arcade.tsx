@@ -29,6 +29,7 @@ import { hallUi } from '../hall/notes.ts';
 import { tellRoom } from '../hall/shown.ts';
 import { arcadeShows, DROP, LOAD, sightOf } from './shown.ts';
 import type { NamedSeat } from '../seats/types.ts';
+import { watched } from '../version/watch.ts';
 
 const modules = import.meta.glob<ArcadeModule['arcade']>('../../../../town/tiles/*/arcade.ts', { import: 'arcade', eager: true });
 /** Each tile's arcade maker, by tile id. */
@@ -65,7 +66,7 @@ export const Arcade = component((ctx) => {
 
     function load(b: Built) {
         b.loading = true;
-        import('./scene.ts').then(async (m) => {
+        watched(() => import('./scene.ts'))().then(async (m) => {
             mod = m;
             // a part a step (world/slots.ts): the machines, the screens' first pictures, the meshes
             let made: Scene | null = null, ok = false;

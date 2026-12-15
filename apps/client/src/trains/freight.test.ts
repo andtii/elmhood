@@ -43,11 +43,12 @@ describe('the freight trains', () => {
             expect(Math.hypot(s.x, s.z)).toBeLessThan(60);
         }
     });
-    it('give way only where nobody sees them: the whole train is farther than one can see from every tile', () => {
+    it('give way only where nobody sees them: off the line that is drawn, or the whole train farther than one can see from every tile', () => {
         for (const dir of ['N', 'S']) for (const s of FREIGHT_HIDDEN) {
             const off = T + ((dir === 'N' ? s : -s) / FREIGHT_SPEED) * 1000, p = goneFrom(planned(run({ dir })), off);
             for (let back = 0; back <= p.length; back += 50) {
-                const w = where(p, off - 1, back)!;
+                const w = where(p, off - 1, back);
+                if (!w) continue;         // past the line's end: not drawn
                 expect(fromTiles(w.x, w.z), `${dir} ${s}, ${back} m back`).toBeGreaterThan(1250);
             }
             expect(poseAt(p, off + 1, pose())).toBeNull();

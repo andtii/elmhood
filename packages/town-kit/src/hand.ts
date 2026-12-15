@@ -98,6 +98,9 @@ export type DoorOptions = {
   /** a door into a room one can walk into (a hall, AGENTS.md section 18): only the opening is built;
    *  the client draws the leaf, shut and swung open (apps/client/src/places/DoorSet.ts) */
   way?: boolean;
+  /** the building's main door (a church's under its tower): the place in the building gets it as its door
+   *  (town/places.gen.json, tools/pipeline/src/places.ts snapDoors), however far it is from the place's point */
+  main?: boolean;
 };
 
 /**
@@ -271,7 +274,7 @@ export class Wall {
     this.holes.push([a0, a1, base, top]);
     this.reveal(a0, a1, base, top, rec, o.casing);
     this.casing(a0, a1, base, top, o.casing, cw, o.crown ?? true, false);
-    recordDoor(this.at(a, base, -rec + 0.035), this.n, w, h, o.double ?? false, o.glazed ?? 0, o.colour.getHex(), o.way);
+    recordDoor(this.at(a, base, -rec + 0.035), this.n, w, h, o.double ?? false, o.glazed ?? 0, o.colour.getHex(), o.way, o.main);
     const leaves = o.double ? 2 : 1, lw = w / leaves;
     const darker = o.colour.clone().multiplyScalar(0.8);
     for (let i = 0; i < leaves && !o.way; i++) {

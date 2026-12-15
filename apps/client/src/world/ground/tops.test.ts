@@ -77,8 +77,8 @@ describe('what furniture stands on', () => {
                 if (y < under - 0.005) low.push(`${id} ${p.kind} ${p.id}: ${(under - y).toFixed(2)} m under`);
             }
         }
-        expect(n).toBeGreaterThan(5000);
-        expect(lifted).toBeGreaterThan(3000);
+        expect(n).toBeGreaterThan(3000);
+        expect(lifted).toBeGreaterThan(1500);
         expect(low.slice(0, 10)).toEqual([]);
     }, 120_000);
 });

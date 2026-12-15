@@ -1,39 +1,56 @@
 import { describe, expect, it } from 'vitest';
-import { INNEBANDY, newMatch, step } from './team.ts';
-import { blend, decodeFrame, decodePad, encodeFrame, encodePad } from './frame.ts';
+import { Follower, NO_PAD, Table } from '@elmhood/gamekit';
+import { A, INNEBANDY, TEAM_GAMES, TeamPlay, sized } from '@elmhood/sports';
+import { BALL, readTeam, teamView } from './frame.ts';
 
-describe('frames and pads', () => {
-    it('a frame comes back as it went, small', () => {
-        const m = newMatch({ ...INNEBANDY, len: 18, wid: 9 }, [true, true], 3);
-        for (let i = 0; i < 200; i++) step(m, [null, null], 1 / 60);
-        const s = encodeFrame(m, [{ k: 'goal', team: 1, who: 4 }, { k: 'whistle' }]);
-        expect(s.length).toBeLessThan(500);
-        const f = decodeFrame(s)!;
-        expect(f.phase).toBe(m.phase);
+const def = TEAM_GAMES.find((d) => d.kind === 'innebandy')!;
+
+describe('a team match as the page draws it', () => {
+    it('reads what the server packs', () => {
+        const p = new TeamPlay(sized(INNEBANDY, 18, 9), 2, 5);
+        p.m.score = [3, 1];
+        p.m.p[2]!.x = 4.25;
+        const f = readTeam(p.pack(), 6)!;
+        expect(f.score).toEqual([3, 1]);
         expect(f.p.length).toBe(6);
-        expect(f.p[2]!.x).toBeCloseTo(m.p[2]!.x, 1);
-        expect(f.ball.owner).toBe(m.ball.owner);
-        expect(f.events).toEqual([{ k: 'goal', team: 1, who: 4 }, { k: 'whistle' }]);
-        expect(f.ctl).toEqual(m.ctl);
+        expect(f.p[2]!.x).toBe(4.25);
+        expect(f.ctl).toEqual(p.m.ctl);
+        expect(readTeam([1, 2, 3], 6)).toBeNull();
     });
-
-    it('refuses what it cannot read', () => {
-        expect(decodeFrame('')).toBeNull();
-        expect(decodeFrame('2,0,0')).toBeNull();
-        expect(decodeFrame('1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,40')).toBeNull();
-        expect(decodePad('1,2')).toBeNull();
+    it('moves our own player ahead and the ball with it', () => {
+        const p = new TeamPlay(sized(INNEBANDY, 18, 9), 2, 5);
+        const v = teamView(6), f = v.read(p.pack());
+        f.on[0] = true;
+        f.ball.owner = f.ctl[0]!;
+        expect(v.led(f, 0)).toEqual([f.ctl[0], BALL]);
+        f.on[0] = false;
+        expect(v.led(f, 0)).toEqual([]);
     });
-
-    it('a pad comes back to a tenth', () => {
-        expect(decodePad(encodePad({ mx: 0.54, my: -1, a: true, b: false, sprint: true }))).toEqual({ mx: 0.5, my: -1, a: true, b: false, sprint: true });
-    });
-
-    it('blends positions but not a jump', () => {
-        const m = newMatch({ ...INNEBANDY, len: 18, wid: 9 }, [false, false], 1);
-        const a = decodeFrame(encodeFrame(m, []))!;
-        const b = { ...a, p: a.p.map((p, i) => ({ ...p, x: p.x + (i === 0 ? 1 : 6) })) };
-        const h = blend(a, b, 0.5);
-        expect(h.p[0]!.x).toBeCloseTo(a.p[0]!.x + 0.5, 5);
-        expect(h.p[1]!.x).toBeCloseTo(b.p[1]!.x, 5);
+    it('follows a match the server plays: our player goes where we steer before the server says so', () => {
+        const t = new Table(def, [18, 9], 3);
+        t.sit(0, 7, true);
+        const fol = new Follower(def, teamView(6), [18, 9]);
+        let now = 0;
+        // past the face-off
+        for (let i = 0; i < 120; i++) t.step();
+        t.pad(0, 1, 0, 0, 0);
+        fol.press(NO_PAD, now);
+        const raw = () => { const n = t.frame().split(',').map(Number); const seats = n[1]!, at = 2 + seats * 2; return { tick: n[0]!, pads: [{ n: n[2]!, held: n[3]! }, { n: n[4]!, held: n[5]! }], state: n.slice(at + 1, at + 1 + n[at]!), told: [] }; };
+        for (let i = 0; i < 4; i++) { t.step(); t.step(); now += 33; fol.take(raw(), now); }
+        const before = fol.shown(0, now)!;
+        const mine = before.ctl[0]!;
+        // right, now: the server hasn't heard yet
+        const n = fol.press({ mx: 1, my: 0, b: 0 }, now);
+        now += 100;
+        const ahead = fol.shown(0, now)!;
+        expect(ahead.p[mine]!.x).toBeGreaterThan(before.p[mine]!.x + 0.05);
+        expect(ahead.p[mine]!.vx).toBeGreaterThan(1.5);
+        // the server takes the pad: its frames say the same in the end
+        t.pad(0, n, 1, 0, 0);
+        for (let i = 0; i < 30; i++) { t.step(); t.step(); now += 33; fol.take(raw(), now); }
+        const server = readTeam(raw().state, 6)!;
+        const shown = fol.shown(0, now)!;
+        expect(Math.abs(shown.p[mine]!.x - server.p[mine]!.x)).toBeLessThan(0.5);
+        void A;
     });
 });

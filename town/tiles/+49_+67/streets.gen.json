@@ -1,0 +1,26 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+49_+67",
+  "osm": "2026-12-13T21:20:59Z",
+  "paint": [
+    {"k":"yield","id":"n2983730760-w294760862:0","p":[12491.32,-16876.08],"a":-0.668,"w":2.75},
+    {"k":"yield","id":"n3261867578-w430158385:0","p":[12441.32,-16953.99],"a":2.459,"w":2.75}
+  ],
+  "signs": [
+    {"p":[12490.37,-16879.96],"a":2.474,"s":["yield"]},
+    {"p":[12442.31,-16950.14],"a":-0.683,"s":["yield"]},
+    {"p":[12433.89,-16986.54],"a":-1.234,"s":["speed40"]},
+    {"p":[12425.8,-16788.1],"names":[{"n":"Villagatan","a":-1.041},{"n":"Mellangatan","a":-2.279}]},
+    {"p":[12496.59,-16871.01],"names":[{"n":"Viregatan","a":0.903},{"n":"Virestadsvägen","a":-1.059}]},
+    {"p":[12378.85,-16870.82],"names":[{"n":"Tubagatan","a":0.888},{"n":"Villagatan","a":-0.748}]},
+    {"p":[12436.05,-16959.04],"names":[{"n":"Tubagatan","a":-2.254},{"n":"Virestadsvägen","a":2.099}]},
+    {"p":[12428.41,-16994.84],"names":[{"n":"Virestadsvägen","a":2.066},{"n":"Gummegatan","a":0.337}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm124228_-169013","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12419.84,-16907.27,0.47]]},
+    {"id":"garage:lm124387_-167518","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12445.25,-16755.62,-1.046]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

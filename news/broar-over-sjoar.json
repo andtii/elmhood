@@ -1,11 +1,11 @@
 {
-  "title": "Broar över sjöar och sänkor",
-  "text": "Fyra broar ute mellan orterna, bland dem E4:ans över sjön, har fått brobana, räcken och pelare. Vägen går nu hela vägen över dem.",
+  "title": "Broar över järnvägen mot Diö",
+  "text": "Vägarna mellan Älmhult och Diö går över stambanan på riktiga broar, med brobana och räcken. Stå på en och se tågen fara under.",
   "date": "2026-12-14",
   "at": {
-    "x": -22767,
-    "z": -7587,
-    "yaw": 0.51
+    "x": 2895,
+    "z": -5530,
+    "yaw": 2.65
   },
   "kind": "place"
 }

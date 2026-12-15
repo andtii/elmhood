@@ -1,0 +1,18 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "+51_+67",
+  "osm": "2026-12-13T21:20:59Z",
+  "paint": [],
+  "signs": [
+    {"p":[12812.26,-16981.68],"names":[{"n":"Larmgatan","a":-1.461},{"n":"Björkgatan","a":3.106}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm127645_-169707","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12765.02,-16978.19,-0.047]]},
+    {"id":"garage:lm127934_-169684","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12793.66,-16975.13,-0.029]]},
+    {"id":"garage:lm127508_-170065","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12750.73,-16998.53,3.131]]},
+    {"id":"garage:lm127809_-170038","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[12780.54,-16996.3,3.107]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

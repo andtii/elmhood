@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { edgeSigs, landingOf, landsAt, remakeDue, LIGHT_MIN, lightCap, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { retryIn } from '../stream/retry.ts';
+import { edgeSigs, landingOf, landsAt, remakeDue, LIGHT_MIN, lightCap, stepGate, wantsLight } from './lightPlan.ts';
 import { light } from './state.ts';
 import { Obstacles } from '../../map/landing.ts';
 import { LAKE_N } from './lightWork.ts';

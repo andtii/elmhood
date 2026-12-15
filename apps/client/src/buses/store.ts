@@ -18,6 +18,7 @@ import { areaKey, type TownBox } from '../world/stream/towns.ts';
 import { BusTowns, RETRY_MS } from './towns.ts';
 import { LINE_TOWNS, withLine } from './line.ts';
 import type { BusTimetable } from '@elmhood/protocol';
+import { watched } from '../version/watch.ts';
 
 const POLL_MS = 20000;
 
@@ -104,7 +105,7 @@ const url = gameUrl(BUSES_PATH);
 const q = new URLSearchParams(location.search).get('buses');
 export const BUSES_OFF = q === 'off';
 const fakeHour = q && q !== 'off' && Number.isFinite(Number(q)) ? Number(q) : null;
-let fakeBase = 0;
+let fakeBase = 0, fakeDay = 0;
 
 /** The time buses are drawn at: the server clock, or the ?buses=H dev clock. */
 export function busNow(): number {
@@ -114,9 +115,20 @@ export function busNow(): number {
     if (!fakeBase) {
         // the next Tuesday-Thursday in the timetable, at that hour, running on in real time
         const d = prepared.tt.dates.find((x) => x >= stockholmDate(t) && [2, 3, 4].includes(new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay()));
-        fakeBase = (d ? serviceBase(d) : t) + fakeHour * 3600000 - t;
+        fakeDay = d ? serviceBase(d) : t - fakeHour * 3600000;
+        fakeBase = fakeDay + fakeHour * 3600000 - t;
     }
     return t + fakeBase;
+}
+
+/** Under ?buses=H: move the dev clock on to `s` seconds into its service day (never back), so a
+ *  check needn't wait while a bus stands. Returns how far it moved (s); 0 without ?buses=H. */
+export function busSkipTo(s: number): number {
+    const now = busNow();
+    if (fakeHour == null || !fakeBase) return 0;
+    const by = Math.max(0, fakeDay + s * 1000 - now);
+    fakeBase += by;
+    return by / 1000;
 }
 
 /** How far the buses' clock is ahead of the server clock (ms): 0 but under ?buses=H. */
@@ -137,7 +149,7 @@ export async function fetchBusFeed(op: string): Promise<BusLive | null> {
 
 async function askBuses() {
     try {
-        // the live data of the operator whose buses are shown (krono's: Älmhult, Diö, Liatorp; skane's: Osby, Lönsboda)
+        // the live data of the operator whose buses are shown (none said: Länstrafiken Kronoberg's)
         const op = busPlan()?.tt.op;
         askedOp = op;
         const r = await fetch(op ? `${url}?op=${op}` : url, { cache: 'no-store' });
@@ -160,7 +172,7 @@ export function startBuses() {
     if (started || BUSES_OFF) return;
     started = true;
     startTimetable();
-    void places.load('', () => import('../../../../town/buses.json')).then(() => {
+    void places.load('', () => watched(() => import('../../../../town/buses.json'))()).then(() => {
         buses.ready = true;
         // for scripted checks (like window.__traffic)
         (window as unknown as { __buses: unknown }).__buses = { plan: busPlan, delays: () => delays, now: busNow, live: () => live, state: buses, town: busTown };

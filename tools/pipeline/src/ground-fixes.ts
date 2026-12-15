@@ -8,7 +8,7 @@
 // building bases all agree.
 import { mapDem, type Dem } from './dem.ts';
 import type { XZ } from './osm.ts';
-import { HALLANDSBRON, UNDERPASS, bridgeHeightAt, deckPoint, underpassAt } from '@elmhood/protocol';
+import { HALLANDSBRON, UNDERPASS, bridgeHeightAt, deckPoint, onRail, underpassAt } from '@elmhood/protocol';
 
 export type GroundFix = {
   name: string;
@@ -22,8 +22,9 @@ export type GroundFix = {
   share?(x: number, z: number): number;
 };
 
-/** Platform top at Älmhult station: rail top 142.3, track bed 0.25 below, platform 0.75 above it. */
-const PLATFORM_TOP = 142.8;
+/** Platform top at Älmhult station: rail top 142.3, track bed 0.25 below, platform 0.75 above it. Read
+ *  against the rail, so it moves with it (railTop.ts in @elmhood/protocol). */
+const PLATFORM_TOP = onRail(142.8);
 /** The station side of the tracks: level with platform 1 at the tracks (a 5 cm lip), rising gently
  *  east towards Knutsgatan and south under the Hallandsvägen bridge. */
 const stationSide = (x: number, z: number) =>
@@ -86,7 +87,7 @@ export const GROUND_FIXES: GroundFix[] = [
     seen: 'Street View, Ikeagatan (May 2026): the street and the car park beside it some 6 m under the deck',
     ring: [[-215, -2], [-196, -2], [-180, 50], [-184, 62], [-222, 72], [-224, 62], [-219.5, 44], [-214.5, 34]],
     blend: 22,
-    level: () => 140.3,
+    level: () => onRail(140.3), // read against the deck over it, which moves with the rail
   },
   ...UNDERPASS.lines.map((l, k): GroundFix => ({
     name: `The hollow the path to the cycle tunnel under Hallandsvägen runs in (${k + 1})`,

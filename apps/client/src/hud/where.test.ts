@@ -20,8 +20,8 @@ describe('where am I', () => {
         expect(whereAt(100, -150, streets, places, games)).toBe('Nära Storgatan');
         expect(whereAt(3000, 3000, streets, places, games)).toBe('');
     });
-    it('in Diö, Liatorp and Killeberg: their own streets, along their whole length', () => {
-        for (const key of ['dio', 'liatorp', 'killeberg']) {
+    it('in Diö and Liatorp: their own streets, along their whole length', () => {
+        for (const key of ['dio', 'liatorp']) {
             const a = town(`areas/${key}/addresses.gen.json`), t = townOf(a, town(`areas/${key}/places.gen.json`).places);
             const first = a.addresses.find((q: { street?: string }) => q.street);
             expect(whereAt(first.x + 1, first.z, t.streets, t.places, []), key).toContain(first.street);
@@ -33,13 +33,14 @@ describe('where am I', () => {
     });
     it("on a platform: its station, not the street behind it", () => {
         const line = town('line.gen.json').stops as Platform[], own = town('rail.gen.json').stops as Platform[];
-        const osby = town('areas/osby/addresses.gen.json'), t = townOf(osby, []);
-        // where a train put a rider off in Osby, and where one gets on in Älmhult
-        expect(platformAt(-8969, 18798, line)).toBe('Osby');
-        expect(whereAt(-8969, 18798, t.streets, [], [], line)).toBe('Osby station');
+        const dio = town('areas/dio/addresses.gen.json'), t = townOf(dio, []);
+        // where a train puts a rider off in Diö, and where one gets on in Älmhult
+        expect(platformAt(4891.8, -9132.8, line)).toBe('Diö');
+        expect(whereAt(4891.8, -9132.8, t.streets, [], [], line)).toBe('Diö station');
         expect(whereAt(-4, 42, streets, [], [], own)).toBe('Älmhult station');
-        // a street in Osby, off the platforms
-        expect(platformAt(-9127, 18823, line)).toBe('');
-        expect(whereAt(-9127, 18823, t.streets, [], [], line)).not.toContain('station');
+        // a street in Diö, off the platforms
+        const st = dio.streets.find((s: { x: number; z: number }) => Math.hypot(s.x - 4891.8, s.z + 9132.8) > 250);
+        expect(platformAt(st.x, st.z, line)).toBe('');
+        expect(whereAt(st.x, st.z, t.streets, [], [], line)).toBe(st.s);
     });
 });

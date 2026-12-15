@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { pointInRing, type XZ } from './osm.ts';
 import { ROOT, TILES } from './paths.ts';
 
-export type HandDoor = { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number; glazed: number };
+export type HandDoor = { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number; glazed: number; main?: boolean };
 
 type Terrain = { step: number; n: number; origin: XZ; heights: number[] };
 
@@ -82,8 +82,8 @@ export async function handDoors(ids: Set<string>): Promise<Map<string, HandDoor[
           const m = await server.ssrLoadModule(file);
           m.default({ props: { gen: b, heightAt: (x: number, z: number) => { const y = ground(tile.terrain, x, z); return Number.isNaN(y) ? b.base : y; } }, onMounted() {}, onUnmounted() {} });
         } catch (e) { console.warn(`hand-made doors of ${id}/${b.id}: ${(e as Error).message}`); }
-        // the ones people walk in through: on the ground, a whole leaf high
-        const doors = [...[...kit.handDoors.values()].filter((d) => d.w < 2), ...streetDoors(halls, b.footprint)].filter((d) => {
+        // the ones people walk in through: on the ground, a whole leaf high (a main door however wide)
+        const doors = [...[...kit.handDoors.values()].filter((d) => d.w < 2 || d.main), ...streetDoors(halls, b.footprint)].filter((d) => {
           const y = ground(tile.terrain, d.x + d.nx, d.z + d.nz);
           return d.h > 1.8 && Math.abs(d.y - (Number.isNaN(y) ? b.base : y)) < 1.1;
         });

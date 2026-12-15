@@ -1,25 +1,30 @@
 // Signing in: everything under /api/account. No passwords: a 6-digit code by mail, a passkey, or
 // Google. A guest who signs in for the first time becomes the account and keeps its public id, name
-// and figure; someone who signs in on another device becomes the account they already have.
+// and figure; someone who signs in on another device becomes the account they already have; someone
+// new with no guest here picks a name and has an account at once (/new).
 // Shared by the Worker (D1 store, deploy/cloudflare/src/players.ts) and the dev middleware
 // (apps/client/vite.config.ts). Not exported from index.ts: the page uses signinTypes.ts.
 // Design: docs/design/sign-in.md.
-import { bannedText, cookieValue, isBanned, joinReply, memoryPlayer, memoryPlayerStore, sameOrigin, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
-import { hmacText, newSecret, sha256Hex } from './jointoken.ts';
+import { addressKey, bannedText, cleanLookCode, cookieValue, isBanned, joinReply, memoryPlayer, memoryPlayerStore, PLAIN, sameOrigin, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
+import { hmacText, newPid, newSecret, sha256Hex } from './jointoken.ts';
 import { NAME_MAX } from './limits.ts';
-import { nameKey } from './names.ts';
+import { checkName, nameKey, type Blocklist } from './names.ts';
 import { googleUrl, googleUser, type GoogleConfig } from './google.ts';
 import { askPasskeyOptions, checkNewPasskey, checkPasskey, newPasskeyOptions, passkeyIdOf, type Site, type StoredPasskey } from './passkeys.ts';
-import { ACCOUNT_PATH, CODE_DIGITS, CODE_SECONDS, GOOGLE_CALLBACK_PATH, type AccountError, type AccountInfo, type SignInMethod } from './signinTypes.ts';
+import { ACCOUNT_PATH, CODE_DIGITS, CODE_SECONDS, GOOGLE_CALLBACK_PATH, type AccountError, type AccountInfo, type CodeSent, type SignInMethod, type SignInNew } from './signinTypes.ts';
 
 /** Changing how an account is signed in to, or deleting it, takes a sign-in this recent (s). */
 export const FRESH_SECONDS = 15 * 60;
 /** Guesses per mailed code. */
 export const CODE_TRIES = 5;
+/** Names somebody new may try before they have to prove who they are again. */
+export const NAME_TRIES = 20;
 /** Mails to one address, and to everyone together (the plan includes 3 000 a month). */
 export const MAILS = { hour: 4, day: 10, allDay: 300 } as const;
 const MAX_METHODS = 10;
 const GOOGLE_COOKIE = 'eh_g';
+/** somebody new came back from Google: the flow that is waiting for their name */
+const NEW_COOKIE = 'eh_n';
 const DAY = 24 * 3600;
 
 /** A way to sign in. `id`: 'email:<address>', 'google:<sub>' or 'passkey:<credential id>'. */
@@ -30,8 +35,9 @@ export type Credential = {
 };
 /** How a session was signed in to. */
 export type Via = '' | SignInMethod['type'];
-/** A sign-in under way. `subject`: the address of a mailed code. */
-export type Flow = { id: string; kind: 'mail' | 'passkey-new' | 'passkey' | 'google'; subject: string; data: string; created: number; expires: number };
+/** A sign-in under way. `subject`: the address of a mailed code. 'new': somebody with no account has
+ *  proved what is theirs, and picks a name. */
+export type Flow = { id: string; kind: 'mail' | 'passkey-new' | 'passkey' | 'google' | 'new'; subject: string; data: string; created: number; expires: number };
 
 export interface AccountStore extends PlayerStore {
     /** the player behind a session, when it signed in (unix s) and how ('': a guest's) */
@@ -41,6 +47,8 @@ export interface AccountStore extends PlayerStore {
     player(id: string): Promise<PlayerRow | null>;
     /** the guest becomes an account with its first credential, both or neither */
     makeAccount(id: string, name: string, nameKey: string, c: Credential): Promise<'ok' | 'name taken' | 'credential taken'>;
+    /** a new player that is an account from the start, with its first credential and session: all or nothing */
+    newAccount(p: PlayerRow, c: Credential, sessionHash: string, now: number, via: Via): Promise<'ok' | 'name taken' | 'credential taken'>;
     /** the player, its sessions and its credentials */
     removePlayer(id: string): Promise<void>;
     credential(id: string): Promise<Credential | null>;
@@ -54,6 +62,8 @@ export interface AccountStore extends PlayerStore {
     addFlow(f: Flow): Promise<void>;
     /** one try at a flow that is neither ended, expired nor out of tries; null otherwise */
     tryFlow(id: string, kind: Flow['kind'], maxTries: number, now: number): Promise<Flow | null>;
+    /** how a flow that takes no more answers came to its end; null: there is no such flow */
+    flowState(id: string): Promise<{ ended: boolean; expires: number } | null>;
     /** true for the one caller that ended it */
     endFlow(id: string): Promise<boolean>;
     /** mails asked for since then, to `address` or (null) to anyone */
@@ -70,12 +80,17 @@ export type SignInConfig = {
     google?: GoogleConfig;
     /** false when this address tries too often */
     allow?: (ip: string) => Promise<boolean>;
+    /** false when `ip` may not make another player now (the same limit as for guests) */
+    allowNew?: (ip: string) => Promise<boolean>;
+    blocklist?: Blocklist;
 };
 
 type Me = { player: PlayerRow; since: number; via: Via };
 type Ctx = { req: Request; url: URL; store: AccountStore; cfg: SignInConfig; site: Site; ip: string; sec: number; me: Me | null; hash: string; body: Record<string, unknown> };
 type Refusal = AccountError & { status: number };
 type Entered = { player: PlayerRow; secret: string; created: boolean };
+/** Nobody has an account with this, and no guest is here to have one: they pick a name (/new). */
+type Nobody = { nobody: true };
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
     status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
@@ -83,10 +98,12 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 const no = (status: number, error: string, code?: AccountError['code']): Refusal => ({ status, error, ...(code ? { code } : {}) });
 const refuse = ({ status, ...body }: Refusal) => json(body, status);
 const refused = (x: object): x is Refusal => 'error' in x;
+const isNobody = (x: object): x is Nobody => 'nobody' in x;
 
 const REAUTH = no(403, 'Bekräfta först att det är du.', 'reauth');
 const TAKEN = no(409, 'Det hör redan till ett annat konto. Logga ut först om du vill byta konto.', 'taken');
-const NO_ACCOUNT = no(404, 'Det finns inget konto där. Skriv ett namn och gå in, så kan du skapa ett i menyn.', 'no-account');
+const NO_ACCOUNT = no(404, 'Det finns inget konto där.', 'no-account');
+const BARRED = no(403, 'Du är avstängd från spelet just nu.');
 const TOO_MANY = no(429, 'För många försök. Vänta en stund.');
 const AGE = no(400, 'Du behöver ha fyllt 13 år för att ha ett konto.');
 const STALE = no(400, 'Det tog för lång tid. Försök igen.');
@@ -146,8 +163,9 @@ async function signInAs(c: Ctx, p: PlayerRow, created: boolean, via: Via): Promi
 }
 
 /** Whoever holds `cred` (proved by now) is in: as the account it belongs to, or it becomes a way in
- *  to the account signed in here, or the guest here becomes an account with it. */
-async function enter(c: Ctx, cred: Credential): Promise<Entered | Refusal> {
+ *  to the account signed in here, or the guest here becomes an account with it. `name`: the one they
+ *  picked. */
+async function enter(c: Ctx, cred: Credential, picked?: string): Promise<Entered | Refusal | Nobody> {
     const me = c.me?.player ?? null;
     const known = await c.store.credential(cred.id);
     if (known) {
@@ -162,10 +180,10 @@ async function enter(c: Ctx, cred: Credential): Promise<Entered | Refusal> {
         if (me?.kind === 'guest') await c.store.removePlayer(me.id);
         return e;
     }
-    if (!me) return NO_ACCOUNT;
-    const out = banned(c, me);
+    const out = me && banned(c, me);
     if (out) return out;
-    if (await c.store.isBarred(await wayIn(c, cred.id), c.sec)) return no(403, 'Du är avstängd från spelet just nu.');
+    if (await c.store.isBarred(await wayIn(c, cred.id), c.sec)) return BARRED;
+    if (!me) return { nobody: true };
     if (me.kind === 'account') {
         if (!isFresh(c)) return REAUTH;
         if ((await c.store.credentialsOf(me.id)).length >= MAX_METHODS) return no(400, `Högst ${MAX_METHODS} sätt att logga in.`);
@@ -176,7 +194,7 @@ async function enter(c: Ctx, cred: Credential): Promise<Entered | Refusal> {
     // an account's name is its own: with a number if another account has it
     for (let n = 1; n < 100; n++) {
         const tail = n === 1 ? '' : ` ${n}`;
-        const name = [...me.name].slice(0, NAME_MAX - tail.length).join('').trim() + tail;
+        const name = [...(picked ?? me.name)].slice(0, NAME_MAX - tail.length).join('').trim() + tail;
         const r = await c.store.makeAccount(me.id, name, nameKey(name), { ...cred, playerId: me.id });
         if (r === 'ok') return signInAs(c, { ...me, kind: 'account', name, nameKey: nameKey(name) }, true, cred.type);
         if (r === 'credential taken') return TAKEN;
@@ -184,8 +202,8 @@ async function enter(c: Ctx, cred: Credential): Promise<Entered | Refusal> {
     return no(409, 'Det namnet är upptaget. Byt namn och försök igen.');
 }
 
-const entered = async (c: Ctx, e: Entered | Refusal): Promise<Response> =>
-    refused(e) ? refuse(e) : joinReply(c.req, e.player, e.secret, c.cfg.key, c.sec, e.created ? 201 : 200, { created: e.created });
+const entered = async (c: Ctx, e: Entered | Refusal | Nobody): Promise<Response> =>
+    isNobody(e) ? refuse(NO_ACCOUNT) : refused(e) ? refuse(e) : joinReply(c.req, e.player, e.secret, c.cfg.key, c.sec, e.created ? 201 : 200, { created: e.created });
 
 async function info(c: Ctx): Promise<Response> {
     const p = c.me?.player;
@@ -224,20 +242,74 @@ async function mailCode(c: Ctx): Promise<Response> {
         console.error(`sign-in: mail not sent: ${(e as { code?: string }).code ?? (e as Error).name}`);
         return refuse(no(503, 'Mailet gick inte att skicka just nu. Försök igen om en stund.'));
     }
-    return json({ flow: id, email });
+    return json({ flow: id, email, several: await severalMails(c, email) } satisfies CodeSent);
 }
 
-/** {flow, code} */
+/** More than one code is on its way to the address: only the last one is asked for. */
+const severalMails = async (c: Ctx, email: string) => (await c.store.mailsSince(email, c.sec - CODE_SECONDS)) > 1;
+
+/** Why a code that may have been right can't be used (any more). */
+async function whyNot(c: Ctx, flow: string): Promise<string> {
+    const f = await c.store.flowState(flow);
+    if (f?.ended) return 'Den koden är redan använd. Be om en ny.';
+    if (f && f.expires > c.sec) return 'Det blev fel för många gånger. Be om en ny kod.';
+    return 'Koden gäller inte längre. Be om en ny.';
+}
+
+/** {flow, code}. The code stays good until it has let somebody in: whoever is new still has a name to pick. */
 async function checkCode(c: Ctx): Promise<Response> {
     if (!(await allowed(c))) return refuse(TOO_MANY);
     const { flow, code } = c.body;
     if (typeof flow !== 'string' || typeof code !== 'string') return refuse(STALE);
     const f = await c.store.tryFlow(flow, 'mail', CODE_TRIES, c.sec);
-    if (!f) return refuse(no(400, 'Koden gäller inte längre. Be om en ny.'));
-    if ((JSON.parse(f.data) as { hash: string }).hash !== (await codeHash(c.cfg.key, f.id, code.replace(/\D/g, '')))) return refuse(no(400, 'Fel kod. Försök igen.'));
-    if (!(await c.store.endFlow(f.id))) return refuse(STALE);
-    return entered(c, await enter(c, credential(c, `email:${f.subject}`, 'email', f.subject)));
+    if (!f) return refuse(no(400, await whyNot(c, flow)));
+    if ((JSON.parse(f.data) as { hash: string }).hash !== (await codeHash(c.cfg.key, f.id, code.replace(/\D/g, '')))) return refuse(no(400, (await severalMails(c, f.subject)) ? 'Fel kod. Vi har skickat flera: skriv den från det senaste mailet.' : 'Fel kod. Försök igen.'));
+    const cred = credential(c, `email:${f.subject}`, 'email', f.subject);
+    if (!c.me && !(await c.store.credential(cred.id))) {
+        if (await c.store.isBarred(await wayIn(c, cred.id), c.sec)) return refuse(BARRED);
+        return json({ pick: await startFlow(c, 'new', '', { cred, from: f.id } satisfies Proved) } satisfies SignInNew);
+    }
+    if (!(await c.store.endFlow(f.id))) return refuse(no(400, await whyNot(c, flow)));
+    return entered(c, await enter(c, cred));
 }
+
+/** What somebody new has proved to be theirs. `mail`: the address Google says is theirs, a way in
+ *  too; `from`: the mailed code it was done with. */
+type Proved = { cred: Credential; mail?: Credential; from?: string };
+
+/** {flow, name, look}: somebody new has picked a name, and has an account. `flow` is in a cookie when
+ *  they come from Google. The same limits and bars as for a new guest. */
+async function newAccount(c: Ctx): Promise<Response> {
+    if (!(await allowed(c))) return refuse(TOO_MANY);
+    const id = typeof c.body.flow === 'string' && c.body.flow ? c.body.flow : cookieValue(c.req.headers.get('cookie'), NEW_COOKIE);
+    const wanted = checkName(c.body.name, c.cfg.blocklist);
+    if (!wanted.ok) return refuse(no(400, wanted.error));
+    const f = id ? await c.store.tryFlow(id, 'new', NAME_TRIES, c.sec) : null;
+    if (!f) return refuse({ ...STALE, code: 'again' });
+    const { cred, mail, from } = JSON.parse(f.data) as Proved;
+    const done = async (e: Entered): Promise<Response> => {
+        await c.store.endFlow(f.id);
+        if (from) await c.store.endFlow(from);
+        // a new account gets its address as a way in too, so it isn't lost with the Google account
+        if (e.created && mail) await c.store.addCredential({ ...mail, playerId: e.player.id });
+        const r = await entered(c, e);
+        r.headers.append('set-cookie', newCookie(c.url, ''));
+        return r;
+    };
+    const e = await enter(c, cred, wanted.name);
+    if (!isNobody(e)) return refused(e) ? refuse(e) : done(e);
+    if (c.cfg.allowNew && !(await c.cfg.allowNew(c.ip))) return refuse(no(429, 'För många nya spelare härifrån just nu. Försök igen om en minut.'));
+    if (await c.store.isBarred(await addressKey(c.cfg.key, c.ip), c.sec)) return refuse(no(403, 'Någon härifrån är avstängd från spelet, så just nu går det inte att skapa ett konto.'));
+    const p: PlayerRow = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'account', name: wanted.name, nameKey: wanted.key, look: cleanLookCode(c.body.look) ?? '', ...PLAIN };
+    const secret = newSecret();
+    const r = await c.store.newAccount(p, { ...cred, playerId: p.id }, await sha256Hex(secret), c.sec, cred.type);
+    if (r === 'name taken') return refuse(no(409, 'Det namnet är upptaget. Välj ett annat.'));
+    if (r === 'credential taken') return refuse(TAKEN);
+    return done({ player: p, secret, created: true });
+}
+
+/** The cookie that remembers who is to pick a name, after Google; '' forgets it. */
+const newCookie = (url: URL, flow: string) => `${NEW_COOKIE}=${flow}; HttpOnly${secure(url)}; SameSite=Lax; Path=${ACCOUNT_PATH}; Max-Age=${flow ? CODE_SECONDS : 0}`;
 
 /** {label, here}: options for a new passkey on the account signed in here. `here`: the device says it keeps them itself */
 async function passkeyNew(c: Ctx): Promise<Response> {
@@ -321,6 +393,7 @@ async function googleBack(c: Ctx): Promise<Response> {
         await c.store.addCredential({ ...cred, playerId: mine.playerId });
     }
     const e = await enter(c, cred);
+    if (isNobody(e)) return back('namn', newCookie(c.url, await startFlow(c, 'new', '', { cred, ...(mail && g.emailSure ? { mail } : {}) } satisfies Proved)));
     if (refused(e)) return back(e.code ?? 'fel');
     // a new account gets its address as a way in too, so it isn't lost with the Google account
     if (e.created && mail && g.emailSure) await c.store.addCredential({ ...mail, playerId: e.player.id });
@@ -369,7 +442,7 @@ async function exportMe(c: Ctx): Promise<Response> {
 
 const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': info, '/export': exportMe, '/google/callback': googleBack };
 const POST: Record<string, (c: Ctx) => Promise<Response>> = {
-    '/email': mailCode, '/code': checkCode,
+    '/email': mailCode, '/code': checkCode, '/new': newAccount,
     '/passkey/new': passkeyNew, '/passkey/add': passkeyAdd, '/passkey/ask': passkeyAsk, '/passkey/login': passkeyLogin,
     '/google': googleStart, '/logout': logout, '/remove': removeMethod, '/delete': removeMe,
 };
@@ -432,6 +505,14 @@ export function memoryAccountStore(start: MemoryRows = { players: [], sessions: 
             rows.credentials.push(c);
             return 'ok';
         },
+        newAccount: async (p, c, hash, now, via) => {
+            if (rows.players.some((x) => x.kind === 'account' && x.nameKey === p.nameKey)) return 'name taken';
+            if (rows.credentials.some((x) => x.id === c.id)) return 'credential taken';
+            rows.players.push({ ...p, created: now, lastSeen: now });
+            rows.sessions.push({ hash, id: p.id, created: now, lastSeen: now, via });
+            rows.credentials.push(c);
+            return 'ok';
+        },
         removePlayer: async (id) => {
             rows.players = rows.players.filter((x) => x.id !== id);
             rows.sessions = rows.sessions.filter((x) => x.id !== id);
@@ -455,6 +536,10 @@ export function memoryAccountStore(start: MemoryRows = { players: [], sessions: 
             const f = rows.flows.find((x) => x.id === id && x.kind === kind && !x.ended && x.expires > now && x.tries < maxTries);
             if (f) f.tries++;
             return f ?? null;
+        },
+        flowState: async (id) => {
+            const f = rows.flows.find((x) => x.id === id);
+            return f ? { ended: f.ended, expires: f.expires } : null;
         },
         endFlow: async (id) => {
             const f = rows.flows.find((x) => x.id === id && !x.ended);

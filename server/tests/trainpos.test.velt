@@ -21,6 +21,8 @@ export function test_place_along_the_line() {
   const dio = placeOf(56.6350, 14.2160);                   // north
   assertEq(dio > 9000 && dio < 12000, true);
   assertEq(placeOf(56.4700, 14.3500), OFF);                // the Olofström line
+  const border = placeOf(56.7499, 14.4111);                // where the line leaves the kommun, north of Eneryda
+  assertEq(border > 26000 && border < 29000, true);
   assertEq(placeOf(57.0, 14.5), OFF);                      // too far
   assertEq(Math.abs(placeOf(56.5506, 14.1368)) < 60, true); // at the platform
 }
@@ -206,7 +208,7 @@ export function test_about_a_train() {
   assertEq(aboutFrom(anns, "1070").stops, true);
   assertEq(aboutFrom(anns, "9").kind, "regional");
   assertEq(aboutQuery("k", ["528", "521"]).includes(`value="528,521"`), true);
-  assertEq(positionQuery("k").includes(`radius="20000m"`), true);
+  assertEq(positionQuery("k").includes(`radius="31000m"`), true);
 }
 
 /** Trafikverket announces a passing train only once it is through: not a freight train of ours. */

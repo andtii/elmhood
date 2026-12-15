@@ -8,12 +8,15 @@ import region from '../../../../town/region.json';
 import grid from '../../../../town/grid.json';
 import { areaKey } from '../world/stream/towns.ts';
 import { LINE_TOWNS } from './line.ts';
+import { watched } from '../version/watch.ts';
 
 /** A timetable the map can show: its key ('' Älmhult's), the box its buses drive in, and how to fetch it. */
 export type BusSource = { key: string; minX: number; maxX: number; minZ: number; maxZ: number; load: () => Promise<BusTimetable> };
 
 const townFiles = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/buses.json');
 const lineFiles = import.meta.glob<{ default: unknown }>('../../../../town/bus-lines/*.json');
+/** How far out of its town a line that leaves the kommun is looked for (m). */
+const OUT = 4000;
 const asTimetable = (m: { default: unknown }) => m.default as BusTimetable;
 
 /** Every timetable the map can show buses from: Älmhult's (town/buses.json) and each town's of the
@@ -21,16 +24,18 @@ const asTimetable = (m: { default: unknown }) => m.default as BusTimetable;
  *  (lines between the towns) is one more entry here, with the box its buses drive in. */
 export function busSources(): BusSource[] {
     const home = { minX: grid.area.txMin * 250, maxX: (grid.area.txMax + 1) * 250, minZ: -(grid.area.tyMax + 1) * 250, maxZ: -grid.area.tyMin * 250 };
-    const out: BusSource[] = [{ key: '', ...home, load: () => import('../../../../town/buses.json').then(asTimetable) }];
+    const out: BusSource[] = [{ key: '', ...home, load: () => watched(() => import('../../../../town/buses.json'))().then(asTimetable) }];
     for (const t of region.towns) {
         const file = townFiles[`../../../../town/areas/${areaKey(t.name)}/buses.json`];
         if (file) out.push({ key: areaKey(t.name), minX: t.minX, maxX: t.maxX, minZ: t.minZ, maxZ: t.maxZ, load: () => file().then(asTimetable) });
     }
-    // the lines between the towns (line.ts): their buses the whole way, in the box round the towns they join
+    // the lines between the towns (line.ts): their buses the whole way, in the box round the towns they join (one that
+    // drives out of the kommun from its only town: OUT round that one)
     for (const [name, keys] of Object.entries(LINE_TOWNS)) {
         const file = lineFiles[`../../../../town/bus-lines/${name}.json`];
         const boxes = out.filter((s) => keys.includes(s.key));
-        if (file && boxes.length) out.push({ key: `line:${name}`, minX: Math.min(...boxes.map((b) => b.minX)), maxX: Math.max(...boxes.map((b) => b.maxX)), minZ: Math.min(...boxes.map((b) => b.minZ)), maxZ: Math.max(...boxes.map((b) => b.maxZ)), load: () => file().then(asTimetable) });
+        const m = boxes.length === 1 ? OUT : 0;
+        if (file && boxes.length) out.push({ key: `line:${name}`, minX: Math.min(...boxes.map((b) => b.minX)) - m, maxX: Math.max(...boxes.map((b) => b.maxX)) + m, minZ: Math.min(...boxes.map((b) => b.minZ)) - m, maxZ: Math.max(...boxes.map((b) => b.maxZ)) + m, load: () => file().then(asTimetable) });
     }
     return out;
 }

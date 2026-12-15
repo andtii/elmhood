@@ -1,4 +1,5 @@
-// Signing in, in real browsers: a guest makes an account with a mailed code, saves a passkey, and
+// Signing in, in real browsers: somebody new goes from the title screen to town with an account of
+// their own (by a mailed code, on a phone; and back from Google); a guest makes an account with a mailed code, saves a passkey, and
 // is the same player on another device, by passkey and by mail; then confirms, logs out, deletes.
 //
 //   JOIN_KEY=dev pnpm server                          (in one terminal)
@@ -25,13 +26,13 @@ let failed = 0;
 const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
 const picture = async (p: Page, name: string) => { if (OUT) await p.screenshot({ path: join(OUT, `${name}.png`) }); };
 
-async function mailedCode(after: number): Promise<string> {
+async function mailedCode(after: number, to = EMAIL): Promise<string> {
     for (let i = 0; i < 100; i++) {
-        const all = [...readFileSync(MAIL, 'utf8').matchAll(new RegExp(`\\[mail\\] ${EMAIL.replaceAll('.', '\\.')}: (\\d{6})`, 'g'))];
+        const all = [...readFileSync(MAIL, 'utf8').matchAll(new RegExp(`\\[mail\\] ${to.replaceAll('.', '\\.')}: (\\d{6})`, 'g'))];
         if (all.length > after) return all.at(-1)![1]!;
         await new Promise((ok) => setTimeout(ok, 100));
     }
-    throw new Error(`no mail to ${EMAIL} in ${MAIL}`);
+    throw new Error(`no mail to ${to} in ${MAIL}`);
 }
 let mails = 0;
 
@@ -81,7 +82,84 @@ async function byMail(d: Device, where: string) {
     await d.page.locator(`${where} .sign-code`).fill(await mailedCode(mails++));
 }
 
+/** Somebody new, from a fresh browser: title screen, code, name, town. */
+async function someoneNew() {
+    const d = await device({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = d.page;
+    const to = `ny${Date.now()}@example.se`, name = `Nya ${String(Date.now()).slice(-4)}`;
+    const handed: string[] = [];
+    p.on('request', (r) => { if (r.url().endsWith('/api/account/code')) handed.push((JSON.parse(r.postData()!) as { code: string }).code); });
+    const says = (text: string) => p.locator('.sign-in', { hasText: text }).waitFor({ timeout: 20000 });
+    await p.locator('.join input').fill(name);
+    await p.locator('.join .sign-link').click();
+    await picture(p, 'n1-sign-in');
+    await p.locator('input[type=email]').fill(to);
+    await p.locator('.sign-age input').check();
+    await p.locator('.sign-go').click();
+    await says('Vi har skickat en kod');
+    await picture(p, 'n2-code');
+    const first = await mailedCode(0, to);
+    await p.locator('.sign-in .sign-link').click();
+    await p.locator('.sign-go').click();
+    await says('den senaste');
+    const second = await mailedCode(1, to);
+    if (first !== second) {
+        await p.locator('.sign-code').fill(first);
+        await says('det senaste mailet');
+        await picture(p, 'n3-older');
+        // the same code isn't handed in again
+        await p.locator('.sign-go').click();
+        await p.waitForTimeout(500);
+        check(handed.length === 1, `an older code says which one to write, and Fortsätt doesn't hand it in again (${handed.length} time)`);
+    }
+    // filled in by the phone, twice, and Fortsätt pressed as well
+    handed.length = 0;
+    await p.evaluate((code) => {
+        const el = document.querySelector<HTMLInputElement>('.sign-code')!;
+        for (let i = 0; i < 2; i++) { el.value = code; el.dispatchEvent(new Event('input', { bubbles: true })); }
+        document.querySelector<HTMLButtonElement>('.sign-in .sign-go')!.click();
+    }, second);
+    await p.locator('.sign-name').waitFor({ timeout: 20000 });
+    check(handed.length === 1, `typed twice and Fortsätt: handed in ${handed.length} time`);
+    check((await p.locator('.sign-name').inputValue()) === name, 'the name from the ticket is there already');
+    await picture(p, 'n4-name');
+    await p.locator('.sign-name').fill('Admin');
+    await p.locator('.sign-go').click();
+    await p.locator('.sign-error').waitFor();
+    await picture(p, 'n5-name-refused');
+    await p.locator('.sign-name').fill(name);
+    await p.locator('.sign-go').click();
+    await inGame(d);
+    const me = await who(d);
+    check(me.kind === 'account' && me.name === name && me.methods.length === 1, `somebody new, from the title screen to town: ${me.kind} "${me.name}" ${me.pid}`);
+    await p.waitForTimeout(1500);
+    await picture(p, 'n6-town');
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await inGame(d);
+    check((await who(d)).pid === me.pid, 'and after a reload straight into town again');
+
+    // back from Google (which isn't asked: the server's word that this is somebody new is put in its file)
+    const g = await device({ viewport: { width: 1100, height: 760 } }), sec = Math.floor(Date.now() / 1000), sub = `g${Date.now()}`;
+    const rows = JSON.parse(readFileSync(PLAYERS, 'utf8')) as { flows: object[] };
+    rows.flows.push({ id: `flow-${sub}`, kind: 'new', subject: '', created: sec, expires: sec + 600, tries: 0, ended: false, data: JSON.stringify({ cred: { id: `google:${sub}`, playerId: '', type: 'google', label: 'Google', publicKey: '', counter: 0, transports: [], created: sec, lastUsed: sec } }) });
+    writeFileSync(PLAYERS, JSON.stringify(rows));
+    await g.page.context().addCookies([{ name: 'eh_n', value: `flow-${sub}`, domain: 'localhost', path: '/api/account', httpOnly: true, sameSite: 'Lax' }]);
+    await g.page.evaluate((n) => sessionStorage.setItem('elmhood:ticket-name', n), `G ${name}`);
+    await g.page.goto(`${URL_}/?probe=1&deer=calm&traffic=off&konto=namn`, { waitUntil: 'domcontentloaded' });
+    await g.page.locator('.sign-name').waitFor({ timeout: 30000 });
+    await picture(g.page, 'n7-google');
+    check((await g.page.locator('.sign-name').inputValue()) === `G ${name}`, 'back from Google, new here: asked for a name, the ticket\'s filled in');
+    await g.page.locator('.sign-name').fill(`Go ${name}`);
+    await g.page.locator('.ti-tag', { hasText: `Go ${name}` }).waitFor({ timeout: 5000 });
+    await g.page.locator('.sign-go').click();
+    await inGame(g);
+    const gw = await who(g);
+    check(gw.kind === 'account' && gw.name === `Go ${name}` && gw.methods[0]?.type === 'google', `and is in town with an account: "${gw.name}"`);
+    for (const [n, x] of [['new', d], ['Google', g]] as const) check(x.errors.length === 0, `no errors for the ${n} one${x.errors.length ? `: ${x.errors.join('; ')}` : ''}`);
+    for (const x of [d, g]) await x.page.context().browser()!.close();
+}
+
 try {
+    await someoneNew();
     // the first device: a guest, then an account
     const a = await device({ viewport: { width: 1100, height: 760 } });
     await a.page.locator('.join input').fill(NAME);

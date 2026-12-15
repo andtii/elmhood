@@ -29,7 +29,7 @@ describe("a tile's own benches", () => {
 });
 
 describe("the towns' own benches", () => {
-    it('are there to check', () => { expect(own.reduce((n, o) => n + o.benches.length, 0)).toBeGreaterThanOrEqual(9); });
+    it('are there to check', () => { expect(own.reduce((n, o) => n + o.benches.length, 0)).toBeGreaterThanOrEqual(5); });
     for (const { id, benches } of own) it(`in ${id}: clear of bicycle stands, parking bays, shops' doors and loose props`, () => {
         const t = json(`${TOWN}/tiles/${id}/tile.gen.json`) as GenTile, streets = json(`${TOWN}/tiles/${id}/streets.gen.json`);
         const stands = [...t.props.filter((p) => p.kind === 'bicycle_parking').map((p) => p.p), ...streets.things.filter((q: { k: string }) => q.k === 'rack' || q.k === 'hoop').map((q: { p: [number, number] }) => q.p)];

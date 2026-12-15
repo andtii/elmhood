@@ -167,3 +167,21 @@ test('the doors into a hall from the street are doors of its building, those bet
   // another building's
   assert.equal(streetDoors([{ floor, doors: [door(5, 9.7, [1, 0, 0])] }], [[30, 0], [40, 0], [40, 10], [30, 10]]).length, 0);
 });
+
+test('a church gets its main door under the tower, not the sacristy door nearer its point', () => {
+  // Virestads kyrka: the place's point near the south wall, the sacristy door there, the main door 25 m off at the west
+  const church: TownPlace = { id: 'w1', name: 'kyrka', kind: 'church', type: 'place_of_worship', x: 0, z: 0, tile: '+0_+0', hours: '', b: 'w1', door: { x: 2, z: 3, nx: 0, nz: 1 } };
+  const sacristy = { x: 2, z: 3, nx: 0, nz: 1, glazed: 0 }, main = { x: -25, z: 0, nx: -1, nz: 0, glazed: 0, main: true };
+  snapDoors([church], new Map([['w1', [sacristy, main]]]));
+  assert.deepEqual(church.door, { x: -25, z: 0, nx: -1, nz: 0 });
+  // without the flag the same door is too far (SNAP) and the sacristy's is kept
+  const plain = { ...church, door: { x: 2, z: 3, nx: 0, nz: 1 } };
+  snapDoors([plain], new Map([['w1', [sacristy, { ...main, main: false }]]]));
+  assert.deepEqual(plain.door, { x: 2, z: 3, nx: 0, nz: 1 });
+  // two places in the building: the one nearer the main door takes it, the other keeps a door near its own point
+  const hall: TownPlace = { ...church, id: 'n2', name: 'hall', kind: 'shop', type: 'x', x: -20, door: { x: -25, z: 0, nx: -1, nz: 0 } };
+  const c2 = { ...church, door: { x: 2, z: 3, nx: 0, nz: 1 } };
+  snapDoors([c2, hall], new Map([['w1', [sacristy, main]]]));
+  assert.equal(hall.door!.x, -25);
+  assert.equal(c2.door!.x, 2);
+});

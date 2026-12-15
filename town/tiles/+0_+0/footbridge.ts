@@ -18,6 +18,7 @@
 // lamps for the night, signs, and walking routes for the commuters.
 import { Color, type BufferGeometry } from 'three';
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { onRail } from '@elmhood/protocol';
 import {
     CAR, DECK, GAP, GLASS_O, ISLAND_EDGE, ISLAND_END, ISLAND_END_Y, ISLAND_NORTH, ISLAND_Y, LIFT_SITES,
     P, PLATFORM1_Y, ROOM, S, SHAFT_WALL, T0, T1, TRACK2, TRACK3, TRUSS_O, U, carAt, tOf, type P3, type XZ,
@@ -284,7 +285,7 @@ export function* footbridgeParts(h: (x: number, z: number) => number): Generator
     // ---- the island stair (tracks 2 and 3), covered -----------------------------------------
     {
         const top = P(ISLAND_T, GLASS_O), foot: XZ = [-3.5, -13.79];
-        const { route } = stair({ top, dir: unit2(top, foot), topY: DECK, foot, footY: 142.8, width: 2.4, maxRisers: 14, landing: 1.6 }, { steel: false, canopy: true, glassRail: true });
+        const { route } = stair({ top, dir: unit2(top, foot), topY: DECK, foot, footY: onRail(142.8), width: 2.4, maxRisers: 14, landing: 1.6 }, { steel: false, canopy: true, glassRail: true });
         paths.island = [Pt(ISLAND_T, 0, DECK), ...route];
         tactile(P(ISLAND_T - 1.2, 1.0), P(ISLAND_T + 1.2, 1.0), DECK, 0.5);
         hang(P(ISLAND_T, 0.4), DECK + 2.42, U, 1.9, 'Spår 2 och 3  ↓');
@@ -326,7 +327,7 @@ export function* footbridgeParts(h: (x: number, z: number) => number): Generator
         hang(P(S1_T, 0.4), DECK + 2.42, U, 1.6, 'Spår 1 · Centrum  ↓');
 
         // the dark tiled block between the flights and the gable, glazed at the top
-        tiledBlock([[19.4, -29.25], [22.4, -28.7], [23.5, -35.5], [20.65, -36.1]], 142.6, DECK + ROOM + 0.55, DECK - 0.25);
+        tiledBlock([[19.4, -29.25], [22.4, -28.7], [23.5, -35.5], [20.65, -36.1]], onRail(142.6), DECK + ROOM + 0.55, DECK - 0.25);
     }
 
     yield;

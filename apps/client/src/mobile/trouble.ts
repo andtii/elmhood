@@ -6,7 +6,7 @@
 import { signal } from 'sigx';
 import { load, loadJson, save, saveJson } from '../storage.ts';
 import { back, type Playing } from '../net/back.ts';
-import { hud, me } from '../state.ts';
+import { hud, player } from '../hudState.ts';
 
 const MAX = 12;
 const LOADING = 'elmhood:loading-world';
@@ -50,7 +50,7 @@ export function worldLoaded() { save(LOADING, null); }
 export const midGame = (p: Playing) => ({ at: new Date(p.at).toISOString(), errors: p.errors, mid: `efter ${Math.max(1, Math.round((p.at - p.from) / 60_000))} min, ${p.doing}` });
 
 /** What the player is doing, in a line (net/back.ts keeps the last). */
-export const doing = () => `vid ${hud.pos}, ${me.anim}, ${hud.tilesLoaded} rutor, ${hud.fps} b/s`;
+export const doing = () => `vid ${hud.pos}, ${player.me?.anim ?? '-'}, ${hud.tilesLoaded} rutor, ${hud.fps} b/s`;
 
 let on = false;
 /** Starts listening (once). */

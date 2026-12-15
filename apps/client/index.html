@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="sv">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -7,12 +7,45 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Älmhult" />
+    <meta name="apple-mobile-web-app-title" content="Elmhood" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Älmhult</title>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Elmhood – hela Älmhult som spel i webbläsaren</title>
+    <meta name="description" content="Gå, cykla, åk tåg och snacka med andra i ett Älmhult byggt hus för hus. Gratis, direkt i webbläsaren, på mobil och dator." />
+    <link rel="canonical" href="https://elmhood.com/" />
+    <!-- what WhatsApp, Facebook, iMessage and the rest show of a link; the picture is `pnpm card`'s -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Elmhood" />
+    <meta property="og:locale" content="sv_SE" />
+    <meta property="og:url" content="https://elmhood.com/" />
+    <meta property="og:title" content="Elmhood – hela Älmhult som spel" />
+    <meta property="og:description" content="Gå, cykla, åk tåg och snacka med andra i ett Älmhult byggt hus för hus. Gratis, direkt i webbläsaren." />
+    <meta property="og:image" content="https://elmhood.com/share/elmhood-876aa91295.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Elmhood: sex figurer på gatan i ett målat Älmhult, en av dem på cykel. Bakom dem vattentornet, stationen och ett tåg." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Elmhood – hela Älmhult som spel" />
+    <meta name="twitter:description" content="Gå, cykla, åk tåg och snacka med andra i ett Älmhult byggt hus för hus. Gratis, direkt i webbläsaren." />
+    <meta name="twitter:image" content="https://elmhood.com/share/elmhood-876aa91295.jpg" />
+    <meta name="twitter:image:alt" content="Elmhood: sex figurer på gatan i ett målat Älmhult, en av dem på cykel. Bakom dem vattentornet, stationen och ett tåg." />
+    <script type="application/ld+json">
+      {"@context": "https://schema.org", "@graph": [
+        {"@type": "WebSite", "@id": "https://elmhood.com/#site", "name": "Elmhood", "url": "https://elmhood.com/", "inLanguage": "sv"},
+        {"@type": "VideoGame", "name": "Elmhood", "url": "https://elmhood.com/", "description": "Hela Älmhult som spel i webbläsaren: gå, cykla, åk tåg och buss efter riktiga tidtabeller och snacka med andra.", "inLanguage": "sv", "image": "https://elmhood.com/share/elmhood-876aa91295.jpg", "genre": ["Simulering", "Socialt"], "gamePlatform": "Webbläsare", "applicationCategory": "Game", "operatingSystem": "Alla med en modern webbläsare", "playMode": "MultiPlayer", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "SEK"}, "isPartOf": {"@id": "https://elmhood.com/#site"}}
+      ]}
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <noscript>
+      <h1>Elmhood – hela Älmhult som spel</h1>
+      <p>Gå, cykla, åk tåg och snacka med andra i ett Älmhult byggt hus för hus. Spelet körs i webbläsaren och behöver JavaScript: slå på det och ladda om sidan.</p>
+      <p><a href="/om">Läs mer om Elmhood</a></p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

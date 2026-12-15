@@ -26,6 +26,7 @@
     "fetch-trails": "pnpm --filter pipeline run fetch-trails",
     "build-trails": "pnpm --filter pipeline run build-trails",
     "build-kommun": "pnpm --filter pipeline run build-kommun",
+    "build-border": "pnpm --filter pipeline run build-border",
     "buses": "node tools/scripts/buses.ts",
     "radio": "node tools/scripts/radio.ts",
     "server": "node tools/scripts/server.ts",
@@ -40,6 +41,7 @@
     "folk": "node tools/scripts/folk.ts",
     "photos": "node tools/scripts/photos.ts",
     "news": "node tools/scripts/news.ts",
+    "card": "node tools/scripts/card.ts",
     "station": "node tools/scripts/station.ts"
   },
   "devDependencies": {

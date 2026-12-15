@@ -1,0 +1,40 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-13T21:20:59Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [
+    {"a":"Eneborgsvägen 12","street":"Eneborgsvägen","num":"12","x":12706.93,"z":-16629.29,"sx":12698.75,"sz":-16676.77,"yaw":-2.97,"b":"w429821708"},
+    {"a":"Tubagatan 4","street":"Tubagatan","num":"4","x":12312.09,"z":-16864.92,"sx":12341.48,"sz":-16841.17,"yaw":0.89,"b":"w430144159"},
+    {"a":"Viregatan 15","street":"Viregatan","num":"15","x":12657.45,"z":-17167.83,"sx":12695.87,"sz":-17139.05,"yaw":0.93,"b":"w430144158"},
+    {"a":"Virestadsvägen 7","street":"Virestadsvägen","num":"7","x":12538.97,"z":-16843.69,"sx":12517.64,"sz":-16831.71,"yaw":-1.06,"b":"w429040207"}
+  ],
+  "streets": [
+    {"s":"Björkgatan","x":12736.49,"z":-16985.79,"yaw":-1.61,"len":161},
+    {"s":"Björkholmsvägen","x":12442.7,"z":-16393.78,"yaw":1.17,"len":364},
+    {"s":"Eneborgsvägen","x":12663.4,"z":-16723.84,"yaw":-2.54,"len":116},
+    {"s":"Enegränd","x":12659.62,"z":-16955.99,"yaw":-0.1,"len":110},
+    {"s":"Frälsegårdsgatan","x":12356.45,"z":-16502.21,"yaw":-0.07,"len":124},
+    {"s":"Gummegatan","x":13068.73,"z":-17752.17,"yaw":-0.65,"len":412},
+    {"s":"Hördagatan","x":12471.7,"z":-16612.72,"yaw":-1.58,"len":143},
+    {"s":"Kullavägen","x":13086.45,"z":-17254.68,"yaw":0.23,"len":212},
+    {"s":"Larmgatan","x":12762.99,"z":-17127.08,"yaw":0.87,"len":214},
+    {"s":"Mellangatan","x":12383.7,"z":-16741.11,"yaw":-0.71,"len":142},
+    {"s":"Smedjegatan","x":12619.19,"z":-17123.74,"yaw":-2.23,"len":114},
+    {"s":"Torggatan","x":12754.35,"z":-17291.99,"yaw":-2.28,"len":111},
+    {"s":"Tubagatan","x":12316.15,"z":-16809.03,"yaw":2.46,"len":164},
+    {"s":"Villagatan","x":12602.47,"z":-16518.46,"yaw":-2.53,"len":157},
+    {"s":"Viregatan","x":12552.2,"z":-16943.79,"yaw":-0.67,"len":191},
+    {"s":"Virestadsvägen","x":11235.32,"z":-19774.84,"yaw":-2.83,"len":4534}
+  ],
+  "places": [
+    {"n":"Eneryda","kind":"village","x":12550.42,"z":-16878.52},
+    {"n":"Fållen","kind":"isolated_dwelling","x":13616,"z":-16601.04},
+    {"n":"Hörda","kind":"hamlet","x":11907.93,"z":-16619.05},
+    {"n":"Kulla","kind":"farm","x":13062.95,"z":-17118.3},
+    {"n":"Lindås","kind":"hamlet","x":13926.17,"z":-15973.47},
+    {"n":"Sjöbo","kind":"isolated_dwelling","x":12940.09,"z":-15853.05},
+    {"n":"Virestadsvägen 7","kind":"apartments","x":12538.97,"z":-16843.69},
+    {"n":"Ängaholm","kind":"isolated_dwelling","x":12409.31,"z":-17723.84},
+    {"n":"Änganäs","kind":"isolated_dwelling","x":11956.98,"z":-17307.99}
+  ]
+}

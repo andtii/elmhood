@@ -16,6 +16,9 @@ const AX = 0.4226;
 const AY = 0.9063;
 /** How near a train is followed, metres. */
 export const NEAR = 20000.0;
+/** Northwards farther: the kommun's border is 28 km off along the line, and a train that passes must be told of before it
+ *  comes over it, or it would appear out of nowhere at Eneryda. */
+export const NEAR_N = 31000.0;
 /** placeOf's answer for what isn't on the main line near Älmhult. */
 export const OFF = 1000000000.0;
 /**
@@ -29,7 +32,7 @@ const SETTLE: number = 190000;
  */
 const TOO_LATE: number = 75000;
 const KEEP: number = 1800000;
-/** A train known by its GPS alone is kept this long after Älmhult: as long as it runs on the line (to Liatorp, Osby). */
+/** A train known by its GPS alone is kept this long after Älmhult: as long as it runs on the line (past Liatorp, or the kommun's border in the south). */
 const ON_LINE: number = 900000;
 const BRAKE = 0.7;            // m/s², as the client's trains brake (trains/plan.ts)
 /** The drivers ease off kilometres before the station and creep in: seconds that takes longer than BRAKE. */
@@ -91,7 +94,7 @@ export function placeOf(lat: number, lon: number): number {
   const dy = (lat - LAT) * M_LAT;
   const d = Math.sqrt(dx * dx + dy * dy);
   const along = dx * AX + dy * AY;
-  if (d > NEAR) {
+  if (d > (along > 0 ? NEAR_N : NEAR)) {
     return OFF;
   }
   if (d < 1500) {
@@ -188,7 +191,7 @@ export function estimate(r: Run, stops: bool, now: number) {
  *
  * It counts from the moment of the fix, so nobody is held for ever: a train standing still moves it on with
  * each new fix, but when the GPS falls silent it stays where it was, at most 9 minutes after the last fix
- * (from 20 km away). From out there it is always more than 4 minutes off, so it never changes when a page
+ * (from 20 km away, 14 from the farthest). From out there it is always more than 4 minutes off, so it never changes when a page
  * is already drawing the train by it, unless the GPS was silent for minutes.
  */
 export function holdOf(r: Run): number {

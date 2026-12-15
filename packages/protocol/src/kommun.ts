@@ -23,3 +23,22 @@ export function inKommun(k: Pick<Kommun, 'rings'>, x: number, z: number): boolea
     }
     return inside;
 }
+
+/** How far the place (x, z) lies outside the kommun (m to its border); 0 inside it. */
+export function outsideBy(k: Pick<Kommun, 'rings'>, x: number, z: number): number {
+    if (inKommun(k, x, z)) return 0;
+    let best = Infinity;
+    for (const r of k.rings) {
+        for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+            const ax = r[j]!, az = r[j + 1]!, dx = r[i]! - ax, dz = r[i + 1]! - az, l = dx * dx + dz * dz;
+            const t = l > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+            const ex = ax + t * dx - x, ez = az + t * dz - z, d = ex * ex + ez * ez;
+            if (d < best) best = d;
+        }
+    }
+    return Math.sqrt(best);
+}
+
+/** The game's world is the kommun. What is drawn past its border is scenery, and ends this far (m) beyond it:
+ *  the ground near by with its roads, the houses on it, and the railway (trains run out of sight there). */
+export const BEYOND = { ground: 500, roads: 600, houses: 300, line: 3000 } as const;

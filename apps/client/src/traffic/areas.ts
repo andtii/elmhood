@@ -102,7 +102,7 @@ export class TrafficAreas {
         this.again();
         const key = nearTown(this.towns, (k) => this.roadsOf(k) !== undefined, x, z, this.area);
         // the towns of every hand-over near (with some slack once there, so it doesn't flicker): both ends of a link, the
-        // town the player is in or not (between Killeberg and Osby one is far from both)
+        // town the player is in or not (between two towns one may be far from both)
         const linked: string[] = [];
         for (const l of this.links) {
             const d = Math.hypot(l.x - x, l.z - z);

@@ -7,7 +7,6 @@ export const LOT_FIXES: Record<string, { use: Use; seen: string }> = {
   w343319388: { use: 'station', seen: 'IKEA: mapped as landuse=construction with parking aisles; the car park west of the museum' },
   w1424673758: { use: 'station', seen: 'IKEA: mapped as landuse=construction; the car park north of the museum' },
   // the region's towns (the aerial picture looked at, nothing measured off it)
-  w289076462: { use: 'shop', seen: 'Osby, Såggatan: mapped as landuse=commercial; Göinge Bil\'s paved car park with painted bays south of its building' },
   w405010764: { use: 'shop', seen: 'Liatorp, the fuel station and the pizzeria: mapped as landuse=commercial; a paved yard east of the pizzeria with cars along its wall (looked at by eye, bays placed by eye, nothing measured)' },
 };
 
@@ -29,7 +28,6 @@ export const KEEP_FREE: { pts: XZ[]; r: number; why: string }[] = [
 ];
 /** Buildings (OSM id) whose surroundings no bay may touch: metres round the footprint, and why. */
 export const KEEP_FREE_AROUND: Record<string, { r: number; why: string }> = {
-  w289055671: { r: 9, why: 'Osby, Såggatan: the fuel station\'s canopy and forecourt, in the car park of w289076462' },
   w192324259: { r: 6, why: 'Liatorp: the fuel station\'s canopy and its pumps, in the car park of w405010764' },
 };
 /** Footways (OSM id) with planting beside them, or that a car park's bays must stay clear of: metres to each side kept free. */

@@ -1,0 +1,55 @@
+// How the town's tick keeps its time over the last minute, for /health: the longest gap between two
+// ticks, and how long a tick's own work takes (mean and longest). A gap much longer than 1000 /
+// TICK_HZ with little work in the ticks: something else held the server.
+
+/** Numbers are kept per slot of this long (ms), and the last SLOTS of them are told of. */
+const SLOT_MS: number = 5000;
+const SLOTS: usize = 12;
+
+type Slot = { n: number; gap: number; sum: number; work: number };
+/** Over the last minute: ticks, the longest gap between two (ms), a tick's work, mean and longest (ms). */
+export type TickTimes = { n: number; gap: number; work: number; workMax: number };
+
+export class TickMeter {
+  private slots: Slot[] = [];
+  private from: number = -1e15;
+  private last: number = -1;
+
+  /** A tick that began at `start` and was done with its work at `end` (ms, one steady clock). */
+  tick(start: number, end: number) {
+    if (start - this.from >= SLOT_MS) {
+      this.from = start;
+      this.slots.push({ n: 0, gap: 0, sum: 0, work: 0 });
+      if (this.slots.length > SLOTS) {
+        this.slots = this.slots.slice(1);
+      }
+    }
+    const s = this.slots[this.slots.length - 1];
+    s.n += 1;
+    if (this.last >= 0) {
+      s.gap = Math.max(s.gap, start - this.last);
+    }
+    this.last = start;
+    s.sum += end - start;
+    s.work = Math.max(s.work, end - start);
+  }
+
+  /** The last minute's numbers, to a tenth of a millisecond. */
+  times(): TickTimes {
+    let n = 0;
+    let gap = 0.0;
+    let sum = 0.0;
+    let work = 0.0;
+    for (const s of this.slots) {
+      n += s.n;
+      gap = Math.max(gap, s.gap);
+      sum += s.sum;
+      work = Math.max(work, s.work);
+    }
+    return { n, gap: tenth(gap), work: tenth(n == 0 ? 0 : sum / n), workMax: tenth(work) };
+  }
+}
+
+function tenth(v: number): number {
+  return Math.round(v * 10) / 10;
+}

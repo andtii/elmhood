@@ -72,7 +72,7 @@ describe('the towns\' lakes', () => {
             edges++;
             for (let j = 0; j < n; j++) { const d = Math.abs(h[j * n + n - 1]! - e[j * n]!); if (d > worst) { worst = d; console.log('step', id, '→', tileId(tx + 1, ty), 'row', j, h[j * n + n - 1], e[j * n]); } }
         }
-        expect(tiles).toBeGreaterThan(100);
+        expect(tiles).toBeGreaterThan(80);
         expect(lakeGround(tileOf('+2_-3')!, lakes.tiles['+2_-3'], () => null)).toBeNull();
         console.log(`${tiles} tiles with lakes, ${inside} vertices under water checked, ${edges} edges between them (largest step ${worst.toFixed(3)} m), ${hollows} hollows by the water, ${high} vertices of water more than 1.5 m over its level`);
         console.log(`steepest made: ${steepest.s.toFixed(2)} at ${steepest.id} ${steepest.x},${steepest.z}; ${cliffs} steeper than 1:1 made, ${atEdges} of them at a tile's edge`);

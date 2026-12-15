@@ -6,11 +6,12 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
 
-  // the built client; unknown paths fall back to index.html (?pos= / ?at= links)
+  // the built client: "/" and its links (?pos=, ?at=) are index.html; an address that is no file gets
+  // 404.html with status 404 (apps/client/public/404.html), not the game
   "assets": {
     "directory": "../../apps/client/dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    "not_found_handling": "404-page",
     "run_worker_first": ["/", "/integritet", "/ws", "/trains", "/planes", "/buses", "/events", "/health", "/notes", "/weather", "/wishes", "/api/*", "/radio/songs/*", "/folk/*"]
   },
 

@@ -11,7 +11,7 @@ const mid = (d: RailData) => { const e = d.edges.find((x) => x.pts.length > 1)!;
 
 describe('the nearest track', () => {
     it('is a town\'s own beside its tracks, where Älmhult\'s are far away', () => {
-        for (const key of ['osby', 'killeberg', 'dio']) {
+        for (const key of ['dio', 'liatorp']) {
             const town = read(`areas/${key}/rail.gen.json`), [x, z] = mid(town);
             expect(trackDist(x + 10, z, 45, [rail])).toBe(Infinity);
             expect(trackDist(x + 10, z, 45, [rail, town])).toBeLessThan(11);

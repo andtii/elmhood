@@ -9,7 +9,7 @@
 .map-btn { pointer-events: auto; min-width: 34px; height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: #2E3A5Ce8; color: #F6EFE4; font: 600 15px Fredoka, Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0003; }
 .map-btn:hover { background: #3d4c75; }
 
-.map-people { position: absolute; top: calc(48px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); margin: 0; padding: 4px; list-style: none; width: 220px; max-width: calc(100vw - 16px); max-height: calc(100% - 110px); overflow-y: auto; background: #2E3A5Cf2; border-radius: 12px; box-shadow: 0 6px 24px #0004; }
+.map-people { position: absolute; z-index: 1; top: calc(48px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); margin: 0; padding: 4px; list-style: none; width: 220px; max-width: calc(100vw - 16px); max-height: calc(100% - 110px); overflow-y: auto; background: #2E3A5Cf2; border-radius: 12px; box-shadow: 0 6px 24px #0004; }
 .map-person { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: #F6EFE4; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; text-align: left; }
 .map-person:hover { background: #F6EFE41a; }
 .map-person i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; flex: none; }

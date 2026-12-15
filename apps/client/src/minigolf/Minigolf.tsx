@@ -30,6 +30,7 @@ import { sendGame } from '../net/net.ts';
 import { openLobby } from '../games/GameLobby.tsx';
 import { pressGame } from '../games/flow.ts';
 import { sounds, themeSound } from './sound.ts';
+import { watched } from '../version/watch.ts';
 
 const byTile = coursesByTile;
 
@@ -165,7 +166,7 @@ export const Minigolf = component((ctx) => {
     const autoHole = async () => {
         const c0 = myMiniCard();
         if (!c0 || c0.turn !== play.myId) return false;
-        const { solve } = await import('./solve.ts');
+        const { solve } = await watched(() => import('./solve.ts'))();
         const k = c0.hole, h = HOLES[k]!, sol = solve(h, clockNow(), h.par + 2);
         if (!sol) return false;
         for (const st of sol.strokes) {

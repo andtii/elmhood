@@ -10,10 +10,11 @@ const at = (name: string) => region.towns.find((t) => t.name === name);
 
 describe('Älmhults kommun\'s border', () => {
     it('has Älmhult, Diö and Liatorp inside, and Osby, Killeberg and Lönsboda outside', () => {
-        // in numbers: the towns outside are leaving the region's file
+        // in numbers: the region's file has only the towns inside
         for (const [name, x, z] of [['Älmhult', 0, 0], ['Diö', 4760, -9160], ['Liatorp', 7920, -12490]] as const) expect(inKommun(k, x, z), name).toBe(true);
         for (const [name, x, z] of [['Osby', -8730, 19060], ['Killeberg', -2440, 8330], ['Lönsboda', 11320, 16860]] as const) expect(inKommun(k, x, z), name).toBe(false);
         expect(at('Diö')).toMatchObject({ x: 4760, z: -9160 });
+        for (const t of region.towns) expect(inKommun(k, t.x, t.z), t.name).toBe(true);
     });
     it('is closed rings in whole metres, the box the file says, some 990 km² in all', () => {
         let area = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;

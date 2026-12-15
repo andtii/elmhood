@@ -78,7 +78,7 @@ function ground(x: number, z: number): number | null {
 }
 
 // The far layer's ground is every 50 m and has a mean's smoothness, the line its own bank. The largest gaps:
-// the main line 4.7 m (in the forest south-west of Osby, still on Copernicus), others 5.6 m (a siding in Osby, the same).
+// as they were with the line to Osby (4.7 m and 5.6 m, down there).
 test('the rails lie on the ground the far layer draws: main tracks within 5 m of it, others within 7 m', () => {
   let seen = 0;
   for (const e of line.edges) for (const p of e.pts) {
@@ -92,9 +92,9 @@ test('the rails lie on the ground the far layer draws: main tracks within 5 m of
 });
 
 test('where a town has tracks of its own, the line has their heights: main tracks, where trains run, within 1.2 m, others within 2 m', () => {
-  // only the towns the line runs through (Lönsboda's tracks are a branch of their own, off the line)
+  // only the towns the line runs through
   const onLine = built.filter((t) => line.edges.some((e) => e.pts.some((p) => p[0] >= t.minX && p[0] < t.maxX && p[2] >= t.minZ && p[2] < t.maxZ)));
-  assert.ok(onLine.length >= 4, `the line runs through only ${onLine.map((t) => t.name).join(', ')}`);
+  assert.ok(onLine.length >= 3, `the line runs through only ${onLine.map((t) => t.name).join(', ')}`);
   for (const t of onLine) {
     const town = JSON.parse(readFileSync(townFile(t.name), 'utf8')) as { edges: Edge[] };
     const mine = new Map<string, number>();

@@ -72,4 +72,4 @@ for (const e of edges) {
 say('level crossings', seen);
 
 console.log('\nLakes: their level now, Lantmäteriet\'s in the middle of them:');
-for (const [x, z, name] of [[1500, -5500, 'Möckeln'], [600, -3400, 'Möckeln, south'], [1800, -8500, 'Möckeln, north'], [-9400, 19700, 'Osbysjön']] as const) console.log(`  ${name}: ${dem.height(x, z).toFixed(2)} at ${x}, ${z}`);
+for (const [x, z, name] of [[1500, -5500, 'Möckeln'], [600, -3400, 'Möckeln, south'], [1800, -8500, 'Möckeln, north']] as const) console.log(`  ${name}: ${dem.height(x, z).toFixed(2)} at ${x}, ${z}`);

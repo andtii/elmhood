@@ -41,7 +41,7 @@ export type Poi = {
 /** Every kind of game a board can be (a new one doesn't typecheck without its word), the arcades and the lit tracks. */
 const GAME_WORD: Record<GameKind | 'arcade' | 'elljus', string> = {
     discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', hockey: 'Ishockey', badminton: 'Badminton',
-    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', arcade: 'Arkad', elljus: 'Elljusspår',
+    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', pingis: 'Pingis', arcade: 'Arkad', elljus: 'Elljusspår',
 };
 
 /** The games' places: one mark each, at its entrance. */
@@ -156,11 +156,9 @@ export const EXTRA: Poi[] = [
 ];
 
 /** The other built towns' stations, as `stationPois` finds them in line.gen.json (300 kB, too much to
- *  fetch for two marks: `pois.test.ts` checks these against it). */
+ *  fetch for one mark: `pois.test.ts` checks these against it). */
 export const STATIONS: Poi[] = [
-    { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4891.8, z: -9132.8, land: { x: 4891.8, z: -9132.8, yaw: -0.792 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
-    { id: 'station:Killeberg', group: 'plats', icon: '🚉', name: 'Killeberg station', what: 'Tågstation', x: -2451.0, z: 8408.9, land: { x: -2451.0, z: 8408.9, yaw: -0.602 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
-    { id: 'station:Osby', group: 'plats', icon: '🚉', name: 'Osby station', what: 'Tågstation', x: -8954.4, z: 18772.2, land: { x: -8954.4, z: 18772.2, yaw: -0.48 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
+    { id: 'station:Diö', group: 'plats', icon: '🚉', name: 'Diö station', what: 'Tågstation', x: 4880.4, z: -9100.3, land: { x: 4880.4, z: -9100.3, yaw: -0.864 }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK },
 ];
 
 /** The school rinks (skating/, section 50), while they are ice: a mark at the gate in the middle of

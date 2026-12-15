@@ -1,11 +1,13 @@
-import './sky/worldShading.ts';   // first: it changes how every material is compiled
+// sky/worldShading.ts comes first in Game.tsx and kuller/Preview.ts, the files that draw with three.js
 import './styles.css';
 import { defineApp } from 'sigx';
 import { App } from './App';
-import { installProbe } from './probe.ts';
+import { probeHooks } from './probeFront.ts';
 import { installNoSelect } from './noselect.ts';
+import { installVersionWatch } from './version/watch.ts';
 
-installProbe(); // window.__elmhood with ?probe=1 (the browser check), else nothing
+probeHooks(); // window.__elmhood with ?probe=1 (the browser check), else nothing; the game adds the rest
+installVersionWatch(); // a banner when a deploy has replaced the files this page still needs
 installNoSelect(); // no text selection, callout or page zoom from a held finger (iPad)
 const app = defineApp(<App />);
 app.mount('#app');

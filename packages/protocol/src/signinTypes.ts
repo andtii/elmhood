@@ -32,8 +32,15 @@ export type AccountInfo = {
 /** After signing in: the same reply as POST /api/join, for `hello`. `created`: the account is new. */
 export type SignInReply = JoinReply & { created: boolean };
 
+/** POST /email: what to hand the code in with, and where it went. `several`: not the only one sent. */
+export type CodeSent = { flow: string; email: string; several: boolean };
+
+/** POST /code when the code is right but the address is new here: pick a name, and POST /new {flow: pick, name, look}. */
+export type SignInNew = { pick: string };
+
 /** Every refusal: `error` in Swedish. `code`: what the page can do about it.
  *  reauth: sign in again first (the last time was too long ago for this change);
  *  no-account: nobody has signed up that way, and there is no guest here to make an account of;
- *  taken: that address, Google account or passkey belongs to another account. */
-export type AccountError = { error: string; code?: 'reauth' | 'no-account' | 'taken' };
+ *  taken: that address, Google account or passkey belongs to another account;
+ *  again: it took too long to pick a name: from the start. */
+export type AccountError = { error: string; code?: 'reauth' | 'no-account' | 'taken' | 'again' };

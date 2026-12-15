@@ -11,13 +11,15 @@
 // signing in is closed, and the tab the only `.sign-link`.
 import { component } from 'sigx';
 import { toSwedish } from '@elmhood/protocol';
-import { hud } from '../state.ts';
+import { hud } from '../hudState.ts';
 import { TOUCH } from '../device.ts';
 import { fetchJoin, type Joined } from '../net/join.ts';
 import { gameUrl } from '../net/poll.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
-import { makePreview } from '../kuller/Preview.ts';
+import type { makePreview } from '../kuller/Preview.ts';
+import { watched } from '../version/watch.ts';
+import { prefetchGame } from '../start/load.ts';
 import { SignIn } from '../account/SignIn.tsx';
 import { account, canSignIn, fromGoogle, isAccount, loadAccount, logout, onSignedIn } from '../account/store.ts';
 import { environment, forecast, shownNow, startWeather, updateEnvironment } from '../sky/environment.ts';
@@ -64,6 +66,8 @@ export const Title = component<TitleProps>((ctx) => {
         clock: '', weather: '', players: -1,
     });
     const back = !!hud.name;
+    // back from Google, new here: straight to the name their account gets
+    if (account.pick) form.signIn = true;
     // (Gate.tsx has asked, and lets an account straight in: here it is only when that came to nothing)
     if (!account.info) void loadAccount();
     onSignedIn((j) => ctx.props.onJoin(j.name, { kind: 'token', token: j.token, name: j.name, pid: j.pid, look: j.look }));
@@ -99,12 +103,18 @@ export const Title = component<TitleProps>((ctx) => {
     };
 
     // ---- the figure ----
+    // a file of its own, with three.js: not in the page's first download, so the words don't wait for it
+    let figureEl: HTMLElement | null = null, gone = false;
     const figure = (el: HTMLElement | null) => {
-        if (!el || preview) return;
-        try { preview = makePreview(el, { stage: false }); } catch { return; }   // no WebGL: no figure
-        preview.setLook(savedLook() ?? DEFAULT_LOOK);
-        preview.play('wave', 1.8);
-        el.addEventListener('click', () => { preview?.play('dance', 2.2); preview?.express('forvanad', 1.2); });
+        if (!el || figureEl) return;
+        figureEl = el;
+        void watched(() => import('../kuller/Preview.ts'))().then(({ makePreview }) => {
+            if (gone) return;
+            try { preview = makePreview(el, { stage: false }); } catch { return; }   // no WebGL: no figure
+            preview.setLook(savedLook() ?? DEFAULT_LOOK);
+            preview.play('wave', 1.8);
+            el.addEventListener('click', () => { preview?.play('dance', 2.2); preview?.express('forvanad', 1.2); });
+        }, () => { /* no figure: the title works without it */ });
     };
 
     // ---- the town as it is now ----
@@ -153,6 +163,7 @@ export const Title = component<TitleProps>((ctx) => {
         root = el;
         updateEnvironment(0);
         paint();
+        prefetchGame(); // the game's files, now that the title screen is up (start/load.ts)
         raf = requestAnimationFrame(frame);
         if (!reduced && !TOUCH) {
             // the layers drift a little with the pointer
@@ -180,13 +191,14 @@ export const Title = component<TitleProps>((ctx) => {
     ctx.onUnmounted(() => {
         cardSize?.disconnect();
         cancelAnimationFrame(raf);
+        gone = true;
         preview?.dispose(); preview = null;
     });
 
     return () => {
         // signing in is on (elmhood.com with accounts): a guest picks a tab; an account has its card
         const signed = isAccount(), tabs = canSignIn() && !signed, signing = tabs && form.signIn;
-        const named = signed ? account.info!.name : form.name.trim();
+        const named = signed ? account.info!.name : signing && account.pick ? account.pick.name.trim() : form.name.trim();
         return (
             <div class={`join title${reduced ? ' still' : ''}${signing ? ' signing' : ''}`} ref={mount}>
                 <Scene refs={refs} />
@@ -227,8 +239,7 @@ export const Title = component<TitleProps>((ctx) => {
                                         <li>Ditt namn och din figur på alla dina enheter</li>
                                         <li>Inget lösenord: en kod på mejlen, en passkey eller Google</li>
                                     </ul>
-                                    <SignIn />
-                                    <p class="tk-guest">Nytt här? Spela som gäst först. Kontot skapar du sedan i menyn, med samma namn och figur.</p>
+                                    <SignIn name={form.name.trim()} />
                                 </div>
                             ) : (
                                 <form class="tk-form join-name" onSubmit={go}>

@@ -3,11 +3,12 @@
 // map opens. Pure but for the drawing and the fetch, tested (kommun.test.ts).
 import { inKommun, type Kommun } from '@elmhood/protocol';
 import { toScreen, type Bounds, type MapView } from './view.ts';
+import { watched } from '../version/watch.ts';
 
 let loading: Promise<Kommun> | null = null;
 /** The border, loaded once (about 11 kB, 5 kB compressed). */
 export function loadKommun(): Promise<Kommun> {
-    loading ??= import('../../../../town/kommun.gen.json').then((m) => (m.default ?? m) as unknown as Kommun).catch((e) => { loading = null; throw e; });
+    loading ??= watched(() => import('../../../../town/kommun.gen.json'))().then((m) => (m.default ?? m) as unknown as Kommun).catch((e) => { loading = null; throw e; });
     return loading;
 }
 

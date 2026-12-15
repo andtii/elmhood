@@ -18,7 +18,7 @@ export type FriendRow = Friend & {
     join: GameInfo | null;
 };
 
-const KIND_WORD: Record<string, string> = { discgolf: 'discgolf', kurragomma: 'kurragömma', minigolf: 'bangolf', pool: 'biljard', shuffleboard: 'shuffleboard' };
+const KIND_WORD: Record<string, string> = { discgolf: 'discgolf', kurragomma: 'kurragömma', minigolf: 'bangolf', pool: 'biljard', shuffleboard: 'shuffleboard', pingis: 'pingis' };
 
 /** Where the online ones are and what they do, online first, then by name. */
 export function friendRows(friends: readonly Friend[], roster: readonly RosterPlayer[], games: readonly GameInfo[], myId: number): FriendRow[] {
@@ -31,7 +31,7 @@ export function friendRows(friends: readonly Friend[], roster: readonly RosterPl
         const mine = games.some((g) => g.phase !== 'over' && g.players.includes(myId));
         const room = !!game && game.seats > 0;
         const join = !game || mine || !room ? null : game.phase === 'lobby' || (game.kind !== 'kurragomma' && game.phase === 'playing') ? game : null;
-        const go: true | string = id < 0 ? 'Inte i stan just nu.'
+        const go: true | string = id < 0 ? 'Inte inne just nu.'
             : game && game.phase !== 'lobby' ? (join ? 'Gå med i stället: hen spelar.' : 'Hen spelar just nu.')
             : !r || Number.isNaN(r.x) ? 'Hittar inte hen just nu.' : true;
         return { ...f, id, x: r?.x ?? NaN, z: r?.z ?? NaN, doing, game, go, join };
@@ -39,12 +39,12 @@ export function friendRows(friends: readonly Friend[], roster: readonly RosterPl
     return rows.sort((a, b) => Number(b.id >= 0) - Number(a.id >= 0) || a.name.localeCompare(b.name, 'sv'));
 }
 
-/** Players online who could be asked: accounts, not us, not friends, not blocked, not asked yet;
- *  those matching `q` (part of a name, case ignored), nearest first. */
-export function strangers(roster: readonly RosterPlayer[], me: string, known: ReadonlySet<string>, q: string, x: number, z: number, most = 12): RosterPlayer[] {
+/** The other players online: not us, not friends, not blocked, not asked yet. Guests too, who can't
+ *  be asked (the panel gives them no button); those matching `q` (part of a name, case ignored), nearest first. */
+export function strangers(roster: readonly RosterPlayer[], me: { id: number; pid: string }, known: ReadonlySet<string>, q: string, x: number, z: number, most = 12): RosterPlayer[] {
     const want = q.trim().toLocaleLowerCase('sv');
     return roster
-        .filter((p) => p.pid && p.pid !== me && !known.has(p.pid) && !p.guest && (!want || p.name.toLocaleLowerCase('sv').includes(want)))
+        .filter((p) => p.id !== me.id && (!p.pid || (p.pid !== me.pid && !known.has(p.pid))) && (!want || p.name.toLocaleLowerCase('sv').includes(want)))
         .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
         .slice(0, most);
 }

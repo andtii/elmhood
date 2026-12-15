@@ -1,5 +1,6 @@
 // A small live 3D preview of a figure for the figure creator: its own renderer and scene, lit
 // like the town (same sun colour and strength), drag to spin it round.
+import '../sky/worldShading.ts';   // first, before any material is compiled: the title screen loads this before the game
 import {
     Color, DirectionalLight, Group, HemisphereLight, CircleGeometry, Mesh, MeshBasicMaterial, PCFShadowMap,
     PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, WebGLRenderer,
