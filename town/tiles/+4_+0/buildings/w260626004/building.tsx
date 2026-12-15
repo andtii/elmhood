@@ -58,7 +58,7 @@ export default detail('haganasskolan', (s) => {
         const w = wall(23), a = (v: number) => v + 70.3, K = a(G0), top = (v: number) => v < G1 ? TW + ((PEAK - TW) * (v - G0)) / (G1 - G0) : DROP + ((SOUTH - DROP) * (v - G1)) / (G2 - G1);
         glaze(w, a(-1.8), 0.8, 1.4, 1.6, { frame: WHITE, cols: 2 });
         for (const v of [1.2, 5, 14.6]) w.door(a(v), FW, 1.1, 2.15, { colour: WHITE, casing: WHITE, casingW: 0.07, glazed: 0.5, crown: false });
-        schoolWall(w, FW, TW, 0, K, [12, 20, 31, 37.5, 41, 45, 48.5, 55.5]);
+        schoolWall(w, FW, TW, 0, K, [12, 20, 31, 37.5, 41, 48.5, 55.5]);
         for (const [v0, v1] of [[6, 13.4], [15.8, 34.4]]) for (let v = v0, n = Math.round((v1 - v0) / 4.6), k = (v1 - v0) / n, i = 0; i < n; i++) glaze(w, a(v + k * (i + 0.5)), FW + 0.95, k - 0.2, 1.4, { frame: WOOD, cols: 3, fw: 0.14, bar: 0.24 });
         w.plain(K, w.len, -2, FW, CONCRETE); w.brick(K, w.len, FW, FW + 0.95, BRICK); w.panels(K, w.len, FW + 0.95, FW + 2.35, WOOD, 1.2, 2); w.panels(K, w.len, FW + 2.35, SOUTH, SHINGLE, 0.6, 0.45);
         for (const [p, q, r] of [[[K, SOUTH], [a(G1), SOUTH], [a(G1), PEAK]], [[K, SOUTH], [a(G1), PEAK], [K, TW]], [[a(G1), SOUTH], [a(G2), SOUTH], [a(G1), DROP]]] as [number, number][][]) w.tri(p, q, r, SHINGLE);
