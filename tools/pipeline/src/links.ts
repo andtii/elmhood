@@ -83,9 +83,32 @@ export function handOver(line: XZ[], avoid: XZ[]): { s: number; at: XZ } | null 
     return null;
 }
 
+/** Where a road leaves `line` near `near`: the end of one of `roads` (not one of the line's own `pieces`) within JOINS m
+ *  of the line, the nearest to `near` within 30 m; and `line` with that point in it (once, between the two points it
+ *  lies between), so a cut can be made there. Null: no road leaves there. */
+export function joinOn(roads: FarRoad[], line: XZ[], pieces: FarRoad[], near: XZ): { at: XZ; line: XZ[] } | null {
+    let at: XZ | null = null, best = 30;
+    for (const r of roads) {
+        if (pieces.includes(r)) continue;
+        const p = pts(r);
+        for (const q of [p[0]!, p[p.length - 1]!]) if (q && offLine(line, q) < JOINS && dist(q, near) < best) { best = dist(q, near); at = q; }
+    }
+    if (!at) return null;
+    if (line.some((q) => dist(q, at!) < 0.05)) return { at, line };
+    let k = 0, d = Infinity;
+    for (let i = 0; i + 1 < line.length; i++) {
+        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1];
+        const u = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+        const e = dist([a[0] + u * dx, a[1] + u * dz], at);
+        if (e < d) { d = e; k = i; }
+    }
+    return { at, line: [...line.slice(0, k + 1), at, ...line.slice(k + 1)] };
+}
+
 /** The edges of one side of a link: `line` from the graph's dead end `endId` to the hand-over node `nodeId`, cut where
- *  the speed limit changes (SLOW within SLOW_NEAR of a deck in `decks`). Ids start with `prefix`. */
-export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: string, decks: XZ[], road: { w: number; l: number }): { nodes: RoadsNode[]; edges: RoadsEdge[] } {
+ *  the speed limit changes (SLOW within SLOW_NEAR of a deck in `decks`), and at each of `cuts` (a point of `line`: a
+ *  node with its id, where a road that another link starts from leaves this one). Ids start with `prefix`. */
+export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: string, decks: XZ[], road: { w: number; l: number }, cuts: { at: XZ; id: string }[] = []): { nodes: RoadsNode[]; edges: RoadsEdge[] } {
     const slow = (p: XZ) => decks.some((d) => dist(d, p) < SLOW_NEAR);
     const nodes: RoadsNode[] = [], edges: RoadsEdge[] = [];
     let from = endId, cur: XZ[] = [line[0]!], speed = slow(line[0]!) ? SLOW : SPEED, k = 0;
@@ -101,12 +124,12 @@ export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: str
     line = fine;
     let run = 0;
     for (let i = 1; i < line.length; i++) {
-        const p = line[i]!, sp = slow(p) ? SLOW : SPEED;
+        const p = line[i]!, sp = slow(p) ? SLOW : SPEED, cut = cuts.find((c) => dist(c.at, p) < 0.05);
         cur.push(p);
         run += dist(line[i - 1]!, p);
-        if ((sp !== speed || run + (i + 1 < line.length ? dist(p, line[i + 1]!) : 0) > PIECE) && i < line.length - 1) {
+        if ((cut || sp !== speed || run + (i + 1 < line.length ? dist(p, line[i + 1]!) : 0) > PIECE) && i < line.length - 1) {
             run = 0;
-            const id = `${prefix}:n${k}`;
+            const id = cut ? cut.id : `${prefix}:n${k}`;
             nodes.push({ id, x: Math.round(p[0] * 100) / 100, z: Math.round(p[1] * 100) / 100 });
             flush(id);
             from = id; cur = [p]; speed = sp;
@@ -114,4 +137,44 @@ export function sideEdges(line: XZ[], endId: string, nodeId: string, prefix: str
     }
     flush(nodeId);
     return { nodes, edges };
+}
+
+/** A dual carriageway where the link meets the graph: the link's `line` starts at `end`, the dead end of one
+ *  carriageway, and `twin` is the other's, a few metres beside it. The link meets both MERGE m along: from there a
+ *  one-way piece to each, the way its carriageway drives (`endIn`: the graph's lane at `end` leads into the town, so
+ *  cars go from the link to `end` and come back from `twin`). The rest of `line`, from the merge node on. Where the
+ *  two carriageways are cut far apart along the road, the way to `twin` is longer than an edge may be (PIECE): it is
+ *  cut into equal pieces, with nodes between them (`nodes`, besides the merge `node`). */
+export const MERGE = 40;
+export function twinEnds(line: XZ[], end: RoadsNode, endIn: boolean, twin: RoadsNode, prefix: string, road: { w: number; l: number }): { line: XZ[]; node: RoadsNode; nodes: RoadsNode[]; edges: RoadsEdge[] } {
+    const cum = lengths(line), at = pointAt(line, cum, MERGE), r = (p: XZ) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
+    const node: RoadsNode = { id: `${prefix}:merge`, x: r(at)[0]!, z: r(at)[1]! };
+    const toEnd = [at, ...line.filter((_, i) => cum[i]! < MERGE).reverse()];
+    const piece = (id: string, from: string, to: string, p: XZ[]): RoadsEdge => ({ id, way: prefix, from, to, kind: 'tertiary', drivable: true, lanes: 1, oneway: true, maxspeed: SLOW, width: road.w / 2, surface: 'asphalt', pts: p.map(r) });
+    // from the twin's end to the merge, in pieces of at most PIECE m
+    const t0: XZ = [twin.x, twin.z], n = Math.max(1, Math.ceil(dist(t0, at) / PIECE));
+    const stops: XZ[] = Array.from({ length: n + 1 }, (_, i) => [t0[0] + ((at[0] - t0[0]) * i) / n, t0[1] + ((at[1] - t0[1]) * i) / n] as XZ);
+    const nodes: RoadsNode[] = stops.slice(1, -1).map((p, i) => ({ id: `${prefix}:twin:n${i + 1}`, x: r(p)[0]!, z: r(p)[1]! }));
+    const ids = [twin.id, ...nodes.map((k) => k.id), node.id];
+    const twins = stops.slice(1).map((p, i) => endIn
+        ? piece(`${prefix}:twin${i ? `:${i}` : ''}`, ids[i]!, ids[i + 1]!, [stops[i]!, p])
+        : piece(`${prefix}:twin${i ? `:${i}` : ''}`, ids[i + 1]!, ids[i]!, [p, stops[i]!]));
+    const edges = endIn
+        ? [piece(`${prefix}:end`, node.id, end.id, toEnd), ...twins]
+        : [piece(`${prefix}:end`, end.id, node.id, [...toEnd].reverse()), ...twins.reverse()];
+    return { line: [at, ...line.filter((_, i) => cum[i]! > MERGE)], node, nodes, edges };
+}
+
+/** A road's end this near a link's line (m) joins it: a junction the hand-over keeps clear of. As wide as a dual
+ *  carriageway, whose other half's junctions lie beside the line the link follows. */
+export const JOINS = 15;
+/** How far `p` is from `line` (m). */
+export function offLine(line: XZ[], p: XZ): number {
+    let d = Infinity;
+    for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1]!, b = line[i]!, dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
+        const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)) : 0;
+        d = Math.min(d, Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]));
+    }
+    return d;
 }

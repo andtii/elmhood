@@ -16,6 +16,9 @@ export type GenBuilding = {
   row?: string;
   /** from the tile's looks.ts (tile-looks.ts): the house's type, its walls, its trim */
   houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; trimColour?: string;
+  /** from the tile's looks.ts: the roof's shape as seen (refineBuildings keeps it), whether it has a
+   *  chimney, how many dormers, and what is over the front door; left out, the id decides */
+  roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; porch?: 'gabled' | 'flat' | 'hung' | 'steps';
 };
 
 export type GenTile = {

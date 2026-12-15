@@ -16,8 +16,8 @@ describe('bridges on the light ground', () => {
         const why: Record<string, number> = {};
         for (const r of bridges) why[String(r.b)] = (why[String(r.b)] ?? 0) + 1;
         expect(why['1']).toBeUndefined();
-        expect(why.over).toBe(5);
-        expect(why.ground).toBeGreaterThan(90);
+        expect(why.over).toBe(3);
+        expect(why.ground).toBeGreaterThan(35);
     });
 
     it('the bridge over Södra stambanan on the road Älmhult-Diö gets ramps: the line is at ground level there', () => {

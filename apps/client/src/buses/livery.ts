@@ -2,8 +2,8 @@
 // and regional buses (dark green), Skånetrafiken's regional buses (yellow). No operator's names or
 // marks, only the colours. Pure.
 
-/** Lines Skånetrafiken runs that Kronoberg's timetable lists as its own too (both feeds have 562,
- *  Älmhult–Lönsboda–Olofström; Skånetrafiken's calls it its regional bus, and its buses are theirs). */
+/** Lines Skånetrafiken runs that Kronoberg's timetable lists as its own too (562, Älmhult–Olofström: its
+ *  buses are Skånetrafiken's). */
 export const SKANE_LINES = new Set(['562']);
 
 export type Livery = 'town' | 'regional' | 'skane';

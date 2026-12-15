@@ -2,11 +2,11 @@
 // ball (or puck), whether the players carry sticks, the markings, the boards' height, the floor. A board's
 // kind picks one; its court gives the size.
 import type { Board, GameKind } from '@elmhood/protocol';
-import { FOTBOLL, HOCKEY, INNEBANDY, type TeamRules } from './team.ts';
+import { FOTBOLL, HOCKEY, INNEBANDY, type SportRules, type TeamRules } from '@elmhood/sports';
 
 export type Sport = {
     kind: GameKind;
-    rules: Omit<TeamRules, 'len' | 'wid'>;
+    rules: SportRules;
     /** players carry a stick (innebandy) or play with their feet */
     stick: boolean;
     /** the ball's look: plain, or a football's dark patches; or a hockey puck */

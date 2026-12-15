@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MID, MID_N, decodeMid, encodeMid, midOf, parseMidId, midId, subOf, type MidBlock, type MidBuilding } from './format.ts';
-import { midGround, midSolids, SINK, type MidMesh } from './mesh.ts';
+import { midGround, midSolids, SINK, WALL, WALL_DOWN, type MidMesh } from './mesh.ts';
 
 const n = MID_N;
 function block(over: Partial<MidBlock> = {}): MidBlock {
@@ -120,6 +120,12 @@ describe('mid blocks', () => {
         expect(new Set(g.cell).size).toBe(400);
         expect(g.index.length / 3).toBe(400 * 18);
         expect(g.pos[1]).toBeCloseTo(148.5, 4);
+        // a wall on one edge of one of them: three quads facing out of it, down under any lake
+        const walls = new Uint8Array(400); walls[21] = WALL.e;
+        const h = midGround(far, { stride: 2, sink: 1.5, skirts: false, walls }), side = tris(h).filter((t) => Math.abs(t.n[1]!) < 1e-4);
+        expect(h.index.length / 3).toBe(400 * 18 + 6);
+        expect(side.every((t) => t.n[0]! > 0.99 && t.c[0] === 500 && t.c[2]! > 250 && t.c[2]! < 500)).toBe(true);
+        expect(Math.min(...h.pos.filter((_, k) => k % 3 === 1))).toBeCloseTo(148.5 - WALL_DOWN, 4);
     });
 
     it('mesh a far block of 5 km in 5 x 5 sub-cells of 1 km', () => {

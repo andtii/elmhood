@@ -1,0 +1,9 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "licence": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "note": "Places and their opening hours (packages/protocol/src/places.ts). b = building id; door = the point on its wall and the normal out of it; guessed: usual hours for the kind, OSM has none; website: its own site (OSM, or place-websites.ts).",
+  "places": [
+    {"id":"w1192365341","name":"Göteryds kyrka","kind":"church","type":"place_of_worship","x":-15417.21,"z":-2472.39,"tile":"-62_+9","hours":"We 10:00-15:00; Su 10:00-13:00","b":"w1192365341","door":{"x":-15410.47,"z":-2491.69,"nx":0.329,"nz":-0.944},"guessed":true}
+  ]
+}

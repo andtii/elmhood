@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seatFor, sidePeople, takesKey } from './sides.ts';
+import { END_SHOWN_MS, EndScreen, seatFor, sideOf, sidePeople, sideWord, takesKey, teams } from './sides.ts';
 
 describe('the keys of a match', () => {
     it('takes its own keys while it is played', () => {
@@ -48,5 +48,56 @@ describe('the keys of another game on the relay', () => {
         const own = new Set(['KeyE', 'Space']);
         expect(takesKey('KeyE', null, true, own)).toBe(true);
         expect(takesKey('ShiftLeft', null, true, own)).toBe(false);
+    });
+});
+
+describe('the end screen of a match', () => {
+    it('goes by itself after a while', () => {
+        const s = new EndScreen();
+        s.open(1000);
+        expect(s.goes(1000 + END_SHOWN_MS - 1, false)).toBe(false);
+        expect(s.goes(1000 + END_SHOWN_MS, false)).toBe(true);
+    });
+    it('goes on Esc', () => {
+        const s = new EndScreen();
+        s.open(0);
+        s.escape();
+        expect(s.goes(10, false)).toBe(true);
+    });
+    it('goes on a move, but not on a stick still held from the match', () => {
+        const s = new EndScreen();
+        s.open(0);
+        expect(s.goes(10, true)).toBe(false);
+        expect(s.goes(20, true)).toBe(false);
+        expect(s.goes(30, false)).toBe(false);
+        expect(s.goes(40, true)).toBe(true);
+    });
+    it('starts again for the next match', () => {
+        const s = new EndScreen();
+        s.open(0);
+        s.escape();
+        s.open(100);
+        expect(s.goes(110, true)).toBe(false);
+    });
+});
+
+describe('the sides of a team game', () => {
+    const g = { players: [4, 9, 2, 7], sides: [0, 0, 1, 0] };
+    it('are the lobby\'s', () => {
+        expect(sideOf(g, 9)).toBe(0);
+        expect(sideOf(g, 2)).toBe(1);
+        expect(teams(g)).toEqual([[4, 9, 7], [2]]);
+    });
+    it('go by the order of the players in a game without them', () => {
+        expect(sideOf({ players: [4, 9] }, 9)).toBe(1);
+        expect(teams({ players: [4, 9, 2] })).toEqual([[4, 2], [9]]);
+    });
+    it('are called by who plays them', () => {
+        expect(sideWord(0, 0, false)).toBe('Ditt lag');            // alone against the computer
+        expect(sideWord(1, 0, false)).toBe('Datorn');
+        expect(sideWord(0, 0, true)).toBe('Du');                    // alone against people
+        expect(sideWord(1, 0, true)).toBe('Motståndarna');
+        expect(sideWord(0, 0, true, true)).toBe('Ditt lag');       // with teammates
+        expect(sideWord(1, 1, false, true)).toBe('Ditt lag');
     });
 });

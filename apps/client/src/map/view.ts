@@ -28,9 +28,9 @@ export function fitScale(v: MapView, b: Bounds): number {
  *  and the screen on the map. */
 export function clampView(v: MapView, b: Bounds): MapView {
     const scale = Math.min(MAX_SCALE, Math.max(v.scale, fitScale(v, b) * 0.9));
-    // the screen's edges stay on the map where it is larger than the screen; else its middle does
+    // the screen's edges stay on the map where it is larger than the screen; else all of the map stays on the screen
     const hw = v.w / 2 / scale, hh = v.h / 2 / scale;
-    const keep = (c: number, lo: number, hi: number, half: number) => (hi - lo > 2 * half ? Math.min(hi - half, Math.max(lo + half, c)) : Math.min(hi, Math.max(lo, c)));
+    const keep = (c: number, lo: number, hi: number, half: number) => (hi - lo > 2 * half ? Math.min(hi - half, Math.max(lo + half, c)) : Math.min(lo + half, Math.max(hi - half, c)));
     return { ...v, scale, cx: keep(v.cx, b.minX, b.maxX, hw), cz: keep(v.cz, b.minZ, b.maxZ, hh) };
 }
 

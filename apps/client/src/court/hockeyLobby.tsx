@@ -6,7 +6,8 @@ import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
 import { registerLobby } from '../games/lobbyScreen.ts';
-import { HOCKEY } from './team.ts';
+import { TeamRoom } from './teamRoom.tsx';
+import { HOCKEY } from '@elmhood/sports';
 
 function Art(props: { looks: CharacterLook[] }) {
     return (
@@ -43,7 +44,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{HOCKEY.seconds / 60}</b><small>minuter</small></span>
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
-            <p class="gl-muted">Fyra utespelare och en målvakt i varje lag, på skridskor: man kommer upp i fart och glider vidare när man släpper, och spelet går runt målen och mot sargen. Spela ensam mot datorn, eller två mot varandra: datorn spelar resten. Lika efter fem minuter: sudden death i två.</p>
+            <p class="gl-muted">Fyra utespelare och en målvakt i varje lag, på skridskor: man kommer upp i fart och glider vidare när man släpper, och spelet går runt målen och mot sargen. Upp till åtta kan spela: välj lag i lobbyn, och datorn spelar resten. Det går att hoppa in i en match som pågår. Lika efter fem minuter: sudden death i två.</p>
             <p class="gl-muted">{TOUCH
                 ? 'Åk med spaken; släpp så glider du, dra åt andra hållet så bromsar du. Skjut (håll för hårdare), Passa, Spurt. Utan pucken: Byt spelare och Tackla.'
                 : 'WASD åker, släpp så glider du och dra åt andra hållet så bromsar du. Shift spurtar. Mellanslag skjuter (håll för hårdare), E passar. Utan pucken: mellanslag byter spelare, E tacklar. Handkontroll fungerar också.'}</p>
@@ -62,5 +63,6 @@ registerLobby({
         ? { ...boardSpec(b), sub: `${HOCKEY.team} mot ${HOCKEY.team} · ${boardMax('hockey')} spelare som mest` }
         : { icon: '🏒', title: 'Ishockey', sub: '', max: boardMax('hockey'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
     words: { solo: 'Spela mot datorn', host: 'Ny match', quick: 'Hoppa in', session: 'match', none: 'Ingen spelar just nu: starta en match' },
+    Room: TeamRoom,
     most: boardMax('hockey'),
 });

@@ -50,7 +50,7 @@ function parasol(m: MeshBuilder, f: LocalFrame, u: number, v: number, y: number,
 }
 
 // Amigos Pizzeria (w555563730): its frame, and the notch with the terrace
-const AMIGOS = { cx: 365.34, cz: -538.44, angle: 0.1708, base: 142.9 };
+const AMIGOS = { cx: 365.34, cz: -538.44, angle: 0.1708 };
 
 export function buildProps(heightAt: HeightAt) {
     const m = new MeshBuilder(), glass = new MeshBuilder(), summer = new MeshBuilder();
@@ -63,9 +63,9 @@ export function buildProps(heightAt: HeightAt) {
         const x = 349.9 - (z + 541.5) * 0.18, f = new LocalFrame(x, z, 1.75, heightAt(x, z));
         for (const t of [m, solid]) frameBox(t, f, -0.74, 0.74, -0.2, 0.2, -0.3, 0.42, STONE.clone().multiplyScalar(0.9 + 0.15 * Math.abs(Math.sin(z))));
     }
-    const a = new LocalFrame(AMIGOS.cx, AMIGOS.cz, AMIGOS.angle, AMIGOS.base);
+    const a = new LocalFrame(AMIGOS.cx, AMIGOS.cz, AMIGOS.angle, 0);
     const [tx, , tz] = a.P(-9.1, -4, 0);
-    const deck = Math.max(heightAt(tx, tz) - a.base, -0.5) + 0.06;
+    const deck = heightAt(tx, tz) + 0.06;   // level, at the ground in its middle
     for (const [u, v] of [[-10.6, -5.6], [-10.6, -2.2], [-9.0, -4.0]] as const) picnic(summer, a, u, v, deck);
     parasol(summer, a, -10.6, -4.0, deck, WHITE);
     parasol(summer, a, -10.2, -1.2, deck, RED);

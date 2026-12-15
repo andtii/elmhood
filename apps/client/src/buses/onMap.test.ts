@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BusTimetable } from '@elmhood/protocol';
 import timetable from '../../../../town/buses.json';
-import osbyTt from '../../../../town/areas/osby/buses.json';
+import dioTt from '../../../../town/areas/dio/buses.json';
 import { placeBus, prepare, schedOf, seenAt, serviceBase, LENGTH, type Live, type Place } from './plan.ts';
 import { busCard, busMarks, busSources, lateText } from './onMap.ts';
 
 const p = prepare(timetable as unknown as BusTimetable);
-const osby = prepare(osbyTt as unknown as BusTimetable);
+const dio = prepare(dioTt as unknown as BusTimetable);
 const none: Live = { delay: new Map(), canceled: new Set() };
 /** a Tuesday in the timetable, at hh:mm Swedish time */
 const DATE = p.tt.dates.find((d) => d >= '20261215' && new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay() === 2)!;
@@ -64,10 +64,10 @@ describe('the buses on the map', () => {
     });
 
     it('are there in the other towns too, each with its town', () => {
-        const d = osby.tt.dates.find((x) => x >= '20261215' && new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay() === 2)!;
-        const marks = busMarks(osby, serviceBase(d) + 12.2 * 3600000, none, 'osby');
+        const d = dio.tt.dates.find((x) => x >= '20261215' && new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay() === 2)!;
+        const marks = Array.from({ length: 24 }, (_, k) => busMarks(dio, serviceBase(d) + (7 + k / 2) * 3600000, none, 'dio')).flat();
         expect(marks.length).toBeGreaterThan(0);
-        for (const m of marks) expect(m.town).toBe('osby');
+        for (const m of marks) expect(m.town).toBe('dio');
     });
 
     it('words a delay as a person would', () => {
@@ -79,8 +79,8 @@ describe('the buses on the map', () => {
 
     it('know every timetable there is, each with the box its buses drive in', async () => {
         const src = busSources();
-        expect(src.map((x) => x.key)).toEqual(['', 'dio', 'liatorp', 'osby', 'lonsboda', 'line:539', 'line:562', 'line:123-157']);
+        expect(src.map((x) => x.key)).toEqual(['', 'dio', 'liatorp', 'eneryda', 'virestad', 'haradsback', 'delary', 'goteryd', 'pjatteryd', 'line:129', 'line:130', 'line:148', 'line:149', 'line:562', 'line:123-157']);
         for (const x of src) expect(x.maxX > x.minX && x.maxZ > x.minZ).toBe(true);
-        expect((await src.find((x) => x.key === 'osby')!.load()).op).toBe('skane');
+        expect((await src.find((x) => x.key === 'dio')!.load()).stops.length).toBeGreaterThan(0);
     });
 });

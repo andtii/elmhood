@@ -73,3 +73,12 @@ test('a server that refuses the save takes nothing back', async () => {
     t.store.set(SAVE_KEY, save(1));
     assert.equal(await handBack(t.x, NOW), 0);
 });
+
+test('a save with only a match in it is kept and handed back like rounds', async () => {
+    const text = JSON.stringify({ v: 1, at: NOW, rounds: [], matches: [{ board: 'paradis', kind: 'innebandy', host: 'p_a', hostName: 'Ann', seats: ['p_a', ''], state: [1, 2] }] } satisfies GamesSave);
+    const t = io((o) => o.act === 'games' ? { status: 200, text } : { status: 200, text: '{"ok":true,"rounds":1}' });
+    assert.equal(await keepRounds(t.x), true);
+    assert.equal(t.store.get(SAVE_KEY), text);
+    assert.equal(await handBack(t.x, NOW + 1000), 1);
+    assert.equal(t.sent[1].body, text);
+});

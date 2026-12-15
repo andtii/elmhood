@@ -105,6 +105,7 @@ export const Ambience = component((ctx) => {
     };
 
     useTimedFrame('ljud', (_, dt) => {
+        engine.prepare();
         acc += dt;
         if (acc < TICK) return;
         const step = acc;

@@ -6,6 +6,7 @@ import region from '../../../../../town/region.json';
 import { townOfTile, type TownBox } from '../stream/towns.ts';
 import { buildRailTile } from './trackMesh.ts';
 import type { RailData } from './railData.ts';
+import { TownRails } from './towns.ts';
 
 const towns = region.towns as TownBox[];
 const read = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), '../../town', f), 'utf8'));
@@ -30,5 +31,25 @@ describe('the towns\' tracks', () => {
         expect(tris).toBeGreaterThan(1000);
         own!.dispose();
         expect(buildRailTile(t)).toBeNull();
+    });
+
+    it('a tile made before its town\'s tracks came has none, and is told of when they come after failures', async () => {
+        const tracks = { edges: [] } as unknown as RailData, waits: number[] = [];
+        let tries = 0, ready = () => {};
+        const online = new Promise<void>((r) => { ready = r; });
+        const rails = new TownRails(async () => { if (++tries < 3) throw new Error('offline'); return tracks; }, async (ms) => { waits.push(ms); await online; });
+        const told: string[] = [];
+        rails.late = (id) => told.push(id);
+        expect(await rails.fetch('dio')).toBeNull();                  // the first try failed: the tile isn't held up
+        expect(rails.draw('dio', '+19_+36')).toBeNull();
+        expect(rails.draw('dio', '+19_+35')).toBeNull();
+        expect(await rails.fetch('dio')).toBeNull();                  // another tile: no fetch of its own
+        expect(tries).toBe(1);
+        ready();
+        await new Promise((r) => setTimeout(r));
+        expect(tries).toBe(3);
+        expect(waits).toEqual([2000, 4000]);
+        expect(told).toEqual(['+19_+36', '+19_+35']);                 // each made again, once
+        expect(rails.draw('dio', '+19_+36')).toBe(tracks);
     });
 });

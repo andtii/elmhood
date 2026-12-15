@@ -1,0 +1,23 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-44_+1",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [
+    {"p":[-10886.99,-346.98],"names":[{"n":"Näsvägen","a":-1.196},{"n":"Vekavägen","a":2.873}]}
+  ],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-108715_-2528","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10861.37,-252.95,-1.556]]},
+    {"id":"garage:lm-108751_-2793","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10866,-281.11,-1.364]]},
+    {"id":"garage:lm-108827_-3075","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10875.12,-309.72,-1.243]]},
+    {"id":"garage:lm-109559_-4016","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10961.5,-396.67,2.298]]},
+    {"id":"garage:lm-109742_-4223","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10979.81,-417.39,2.29]]},
+    {"id":"garage:lm-109747_-3687","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10968.97,-373.84,-0.839]]},
+    {"id":"garage:lm-109754_-4460","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10981.22,-441.01,2.291]]},
+    {"id":"garage:lm-109798_-2540","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10972.97,-254.14,-1.557]]},
+    {"id":"garage:lm-109932_-3895","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-10987.45,-394.66,-0.847]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

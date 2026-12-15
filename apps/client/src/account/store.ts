@@ -2,10 +2,9 @@
 // the ways in. Everything here answers with '' or what to tell the player.
 import { signal } from 'sigx';
 import { ACCOUNT_PATH, type AccountError, type AccountInfo, type CodeSent, type JoinReply, type SignInNew, type SignInReply } from '@elmhood/protocol';
-import { hud, savePosition } from '../state.ts';
+import { hud } from '../hudState.ts';
 import { keepHere, save, takeHere } from '../storage.ts';
 import { stopPlaying } from '../net/back.ts';
-import { rejoin, sendMessage } from '../net/net.ts';
 import { savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
 import { makePasskey } from './passkey.ts';
@@ -70,8 +69,12 @@ async function signedIn(j: SignInReply) {
     hud.name = j.name;
     save('elmhood:name', j.name);
     if (!hud.joined) walkIn?.(j);
-    else if (other) rejoin();
-    else sendMessage({ type: 'look', token: j.token });
+    else {
+        // in the game, whose file has the connection (net.ts is not loaded with the title screen)
+        const net = await watched(() => import('../net/net.ts'))();
+        if (other) net.rejoin();
+        else net.sendMessage({ type: 'look', token: j.token });
+    }
     await loadAccount();
 }
 
@@ -129,7 +132,7 @@ const TICKET_NAME = 'elmhood:ticket-name';
 export async function googleSignIn(age13: boolean, name = ''): Promise<string> {
     const r = await call<{ url: string }>('/google', { age13 });
     if (!r.data) return r.error;
-    if (hud.joined) savePosition();
+    if (hud.joined) (await import('../state.ts')).savePosition();   // in the game, whose file has the player
     keepHere(TICKET_NAME, name);
     location.href = r.data.url;
     return '';

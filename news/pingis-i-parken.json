@@ -1,0 +1,11 @@
+{
+  "title": "Pingis i parken",
+  "text": "Ett pingisbord står nu i parken vid Södra Parkgatan. Spela singel, dubbel eller rundpingis mot datorn eller varandra. Racketen slår själv: flytta den med musen eller fingret.",
+  "date": "2026-12-15",
+  "at": {
+    "x": 340,
+    "z": -8.5,
+    "yaw": 2.72
+  },
+  "kind": "play"
+}

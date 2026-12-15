@@ -65,7 +65,7 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,folk,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,folk,match,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
 //
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
@@ -240,6 +240,7 @@ type Player = { x: number; y: number; z: number; yaw: number };
 type Probe = {
     voice(): { on: boolean; mic: string; talking: boolean };
     busSound(): { cab: boolean; heard: string[]; running: boolean };
+    busSkipTo(s: number): number;
     bus(): { ride: { key: string; seat: number; asked: boolean }; ui: { main: string; seat: string; riding: boolean; note: string }; solid: { key: string; x: number; y: number; z: number; yaw: number; v: number; standing: boolean; open: number; s: number; ahead: boolean; doors: [number, number][]; width: number }[] };
     redrawn(): { times: number; busy: number };
     state(): { joined: boolean; connected: boolean; id: number; players: number; tilesLoaded: number; travelling: boolean; carry: string; fps: number };
@@ -606,6 +607,24 @@ async function checkLoad(a: P, at: Run) {
         + `${s.tilesLoaded} tiles; frames (software WebGL, not gated): median ${ft.median.toFixed(1)} ms, p95 ${ft.p95.toFixed(1)} ms over ${ft.frames} frames; physics tick ${s.physics.tickMs.toFixed(2)} ms, ${s.physics.bodies} bodies`);
 }
 
+/** What the site answers besides the game (as on elmhood.com: deploy/cloudflare/wrangler.jsonc): the
+ *  game at / with its links, /om, robots, the sitemap and the manifest with their types, and 404 for an
+ *  address that is nothing, not the game. */
+async function checkPages() {
+    const want: [string, number, RegExp, RegExp?][] = [
+        ['/', 200, /text\/html/, /<title>Elmhood/], ['/?pos=74,-60', 200, /text\/html/, /<title>Elmhood/], ['/om', 200, /text\/html/, /<h1>Hela Älmhult som spel<\/h1>/],
+        ['/robots.txt', 200, /text\/plain/, /Sitemap: https:\/\/elmhood\.com\/sitemap\.xml/], ['/sitemap.xml', 200, /xml/, /<loc>https:\/\/elmhood\.com\/om<\/loc>/],
+        ['/manifest.webmanifest', 200, /manifest\+json|json/, /"name": "Elmhood"/], ['/favicon.ico', 200, /icon/],
+        ['/finns-inte', 404, /(?:)/], ['/en/gata/som/inte/finns', 404, /(?:)/], ['/assets/borta-123.js', 404, /(?:)/],   // (vite preview gives a 404 no type)
+    ];
+    const bad: string[] = [];
+    for (const [path, status, type, body] of want) {
+        const r = await fetch(`${CLIENT}${path}`), text = await r.text(), ct = r.headers.get('content-type') ?? '';
+        if (r.status !== status || !type.test(ct) || (body && !body.test(text))) bad.push(`${path}: ${r.status} ${ct}${body && !body.test(text) ? ' (not the page it should be)' : ''}`);
+    }
+    report('pages', !bad.length, bad.length ? bad.join('; ') : `${want.length} addresses as they should be: /, /om, robots.txt, sitemap.xml, the manifest; a made-up address 404`);
+}
+
 /** What one frame costs to draw (ms, the best of `n`): software WebGL draws behind the page's back,
  *  so frame times say nothing; this draws one frame at a time and waits until it is done. */
 const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
@@ -631,19 +650,25 @@ const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
 async function checkSky(a: P) {
     const size = a.page.viewportSize()!;
     await a.page.setViewportSize({ width: 320, height: 180 });    // what is gated doesn't need more
-    const show = async (q: string, hour: number) => {
+    const show = async (q: string, hour: number, cost = true) => {
+        const t0 = Date.now(), lap = () => ((Date.now() - t0) / 1000).toFixed(1);
         await probe(a, (e, s) => { e.draw(false); e.sky(s as string); }, q);
         await until(`the sky to show "${q}"`, 60000, () => probe(a, (e, want) => {
             const [h, date] = want as [number, string], now = e.environment();
             return now.date === date && Math.abs(now.hour - h) < 0.1;
         }, [hour, new URLSearchParams(q).get('date')]));
+        const shown = lap();
         await sleep(3500);          // the image-based light follows within 3 s
         await probe(a, (e) => e.draw(true));
         await frameCost(a, 1);
-        return { pic: await picture(a, true), ms: await frameCost(a) };
+        const warm = lap();
+        const pic = await picture(a, true), pictured = lap();
+        const ms = cost ? await frameCost(a, 2) : 0;   // the cheaper of two: the gate is loose (twice + 100 ms)
+        log(`sky "${q}": shown ${shown} s, first frames ${warm} s, picture ${pictured} s, frame cost ${lap()} s`);
+        return { pic, ms };
     };
     const day = await show(new URLSearchParams(NOON).toString(), 13);
-    const snow = await show('time=13&date=2026-12-21&weather=snow', 13);
+    const snow = await show('time=13&date=2026-12-21&weather=snow', 13, false);   // only its picture, to compare the evening with
     const night = await show('time=20&date=2026-12-21&weather=snow', 20);
     writeFileSync(join(OUT, 'sky-noon.png'), Buffer.from(day.pic.png!, 'base64'));
     writeFileSync(join(OUT, 'sky-snow.png'), Buffer.from(snow.pic.png!, 'base64'));
@@ -651,7 +676,10 @@ async function checkSky(a: P) {
     const dark = night.pic.mean < snow.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
     report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (the same snow at 13:00 ${snow.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
     report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
-    await probe(a, (e, s) => e.sky(s as string), new URLSearchParams(NOON).toString());
+    // back to noon as the other steps expect it, its image-based light baked anew too (with drawing on,
+    // software WebGL draws about a frame a second, and the evening's light would stay for half a minute)
+    const back = await show(new URLSearchParams(NOON).toString(), 13, false);
+    report('sky', Math.abs(back.pic.mean - day.pic.mean) < 8, `back at noon: brightness ${back.pic.mean.toFixed(0)} (noon before ${day.pic.mean.toFixed(0)}; within 8)`);
     await a.page.setViewportSize(size);
 }
 
@@ -1532,6 +1560,74 @@ async function checkResume(a: P) {
     }
 }
 
+/** A team game's pitch near the station (tile +4_-1), for the match check. */
+const PITCH = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+4_-1/games.json'), 'utf8')).boards[0] as { id: string; x: number; z: number };
+
+/** A and B play a match the server runs (docs/design/game-engine.md): B picks A's side in the
+ *  lobby, both get its frames on their seats; B reloads mid-match and comes back to the same seat
+ *  while A plays on; B leaves and joins the match under way, on the side with nobody. */
+async function checkMatch(a: P, b: P) {
+    try {
+        await place(a, [PITCH.x + 2, PITCH.z], 0);
+        await place(b, [PITCH.x + 2, PITCH.z - 3], 0);
+        // a game may be entered once every 3 s (GAME_ACT_MS): ask again until it is
+        let asked = 0;
+        const lobby = await until('A and B in one lobby at the pitch', 30000, async () => {
+            if (Date.now() - asked > 3500) { asked = Date.now(); await probe(a, (e, q) => e.play('open', q as string), PITCH.id); await sleep(1200); await probe(b, (e, q) => e.play('open', q as string), PITCH.id); }
+            const g = await probe(a, (e) => e.games());
+            const mine = g.games.find((q) => q.id === g.mine);
+            return mine && mine.players.length === 2 ? mine : null;
+        }, 500);
+        // B plays for A's side: seats 0 and 2 (side s % 2)
+        await probe(b, (e, q) => e.play('side', undefined, q as number, 0), lobby.id);
+        await until('B on A\'s side in the lobby', 10000, async () => {
+            const g = await probe(a, (e) => e.games());
+            const mine = g.games.find((q) => q.id === lobby.id);
+            return mine && JSON.stringify(mine.sides) === '[0,0]';
+        }, 300);
+        await probe(a, (e) => e.play('start'));
+        const going = async (p: P, from: number) => probe(p, (e) => e.court()).then((c) => c.on && c.game === lobby.id && c.seat >= 0 && c.tick > from ? c : null);
+        const [ca, cb] = await Promise.all([a, b].map((p) => until(`${p.name} to get the match's frames`, 30000, () => going(p, 0), 300)));
+        const idB = await probe(b, (e) => e.state().id);
+        const t = Date.now();
+        await b.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+        await until(`${b.name}'s probe`, 30000, () => probe(b, (e) => { e.draw(false); return true; }));
+        const back = await until('B back on its seat, getting frames', 90000, async () => {
+            const [c, s] = await Promise.all([probe(b, (e) => e.court()), probe(b, (e) => e.state())]);
+            return c.on && c.game === lobby.id && c.seat === cb.seat && c.who[c.seat] === s.id && c.here[c.seat] && c.tick > cb.tick ? { c, s } : null;
+        }, 300);
+        const seen = await until('A to see B here again', 20000, () => probe(a, (e) => e.court()).then((c) => c.here[cb.seat] && c.who[cb.seat] === back.s.id ? c : null), 300);
+        const ok = seen.tick > ca.tick && back.s.id !== idB && seen.seat === ca.seat && ca.seat === 0 && cb.seat === 2;
+        report('match', ok, `A and B played ${PITCH.id} (game ${lobby.id}) for one side, on seats ${ca.seat} and ${cb.seat} (must be 0 and 2); B reloaded and was back on seat ${back.c.seat} as #${back.s.id} (before #${idB}) after ${((Date.now() - t) / 1000).toFixed(0)} s, at step ${back.c.tick}; A played on (step ${seen.tick}) and sees B here`);
+        // B leaves and joins again while it is played: a free seat on the side with nobody (1)
+        await probe(b, (e) => e.play('leave'));
+        await until('B out of the match', 10000, () => probe(b, (e) => e.games()).then((g) => g.mine < 0), 300);
+        // a reloaded page starts where it was saved, not at the pitch: B walks back to it, as "Hoppa in" jumps there
+        await place(b, [PITCH.x + 2, PITCH.z - 3], 0);
+        let tried = 0;
+        const joined = await until('B in the match again, under way', 30000, async () => {
+            if (Date.now() - tried > 3500) { tried = Date.now(); await probe(b, (e, q) => e.play('join', undefined, q as number), lobby.id); }
+            const c = await probe(b, (e) => e.court());
+            return c.on && !c.ended && c.game === lobby.id && c.seat >= 0 && c.here[c.seat] && c.tick > back.c.tick ? c : null;
+        }, 300);
+        const sees = await until('A to see B on its new seat', 15000, () => probe(a, (e) => e.court()).then((c) => c.here[joined.seat] && c.who[joined.seat] === back.s.id && !c.here[cb.seat] ? c : null), 300);
+        report('match', joined.seat === 1, `B left and joined the match under way: seat ${joined.seat} (must be 1, the side with nobody), at step ${joined.tick}; A sees B there (step ${sees.tick})`);
+        await Promise.all([a, b].map((p) => probe(p, (e) => e.play('leave'))));
+        // leaving shows the end screen, under which the player stands still: a step closes it (A),
+        // and it goes by itself (B)
+        await Promise.all([a, b].map((p) => until(`${p.name}'s end screen`, 10000, () => probe(p, (e) => !!e.court().result), 200)));
+        const shown = Date.now();
+        await a.page.keyboard.down('KeyW');
+        await until('A off the pitch after a step', 3000 * SLOW, () => probe(a, (e) => !e.court().on), 100).finally(() => a.page.keyboard.up('KeyW'));
+        const stepped = Date.now() - shown;
+        await until('B\'s end screen to go by itself', 15000 * SLOW, () => probe(b, (e) => !e.court().on), 300);
+        report('match', true, `after leaving: A's end screen went at a step (${(stepped / 1000).toFixed(1)} s), B's by itself after ${((Date.now() - shown) / 1000).toFixed(1)} s`);
+    } catch (e) {
+        const s = await Promise.all([a, b].map((p) => probe(p, (e) => JSON.stringify(e.court())).catch(() => '?')));
+        report('match', false, `${(e as Error).message} ${s.join(' ')}`);
+    }
+}
+
 /** A plays a round and the game server restarts under it, as on a deploy: the Worker's part
  *  (gameSave.ts) done here by hand. A's page reconnects by itself and is back in the round. */
 async function checkRestart(a: P) {
@@ -1673,7 +1769,7 @@ async function checkChat(a: P, b: P) {
 /** A town bus that waits at its first stop in town on the next Tuesday–Thursday morning: its trip,
  *  where that stop is, and the hour to open the page at (?buses=H): shortly before it stands there
  *  as itself, a minute or more before it leaves (the page's clock starts at H and runs on). */
-function waitingBus(): { trip: number; x: number; z: number; hour: number; stop: string } | null {
+function waitingBus(): { trip: number; x: number; z: number; hour: number; dep: number; stop: string } | null {
     const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as {
         dates: string[]; services: number[][]; routes: { town: boolean }[]; stops: { name: string; x: number; z: number }[];
         trips: { r: number; svc: number; c: number[] }[];
@@ -1700,7 +1796,7 @@ function waitingBus(): { trip: number; x: number; z: number; hour: number; stop:
     if (!best) return null;
     const b = best as { trip: number; dep: number; vis: number }, st = tt.stops[tt.trips[b.trip]!.c[0]!]!;
     // (the page's clock starts as it loads; it joins about 15 s later: the bus then has about 30 s left there)
-    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, stop: st.name };
+    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, dep: b.dep, stop: st.name };
 }
 
 /** A gets on a town bus at its first stop, sits, rides it to the next stop it asked for and gets off there. */
@@ -1727,7 +1823,9 @@ async function checkBus(a: P) {
         await until('"Sätt dig"', 10000, () => probe(a, (e) => e.bus().ui.seat === 'sit'));
         await a.page.locator('.bus-prompt [data-seat=sit]').tap({ timeout: 10000 * SLOW });
         await until('A to sit', 10000, () => probe(a, (e) => e.bus().ride.seat >= 0));
-        log(`ann sits in the bus of trip ${w.trip}`);
+        // seated: the rest of its time standing there is only waiting (the slower the runner, the longer)
+        const skipped = await probe(a, (e, s) => e.busSkipTo(s as number), w.dep - 3);
+        log(`ann sits in the bus of trip ${w.trip} (its clock moved on ${skipped.toFixed(0)} s to 3 s before it leaves)`);
         const start = (await probe(a, (e) => e.player()))!;
         // it leaves: A rides along, seated, inside it
         const rode = await until('the bus to take A 50 m', 200000, () => probe(a, (e, q) => {
@@ -1775,8 +1873,8 @@ async function checkBus(a: P) {
 
 mkdirSync(OUT, { recursive: true });
 const pages: P[] = [];
-// (the CI job allows 15 minutes, its setup and the build included)
-const watchdog = setTimeout(() => { log('browser-check: timed out after 13 minutes'); finish(2); }, 780000);
+// (the CI job allows 25 minutes, its setup and the build included; a run takes about 13)
+const watchdog = setTimeout(() => { log('browser-check: timed out after 20 minutes'); finish(2); }, 20 * 60000);
 let finishing = false;
 async function finish(code: number) {
     if (finishing) return;
@@ -1800,6 +1898,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => finish(1
 try {
     for (const k of ['tree', 'lamp', 'wall'] as const) if (!runs[k]) throw new Error(`browser-targets found no clear run at a ${k} in tile +0_+0`);
     await serve();
+    if (want('pages')) await checkPages();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays
     if (want('load') || want('sky') || want('context') || want('hud') || want('events')) {
@@ -1821,7 +1920,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk')) {
+    if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk') || want('match')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
         const b = player('bo', true); pages.push(b);
@@ -1836,6 +1935,7 @@ try {
         if (want('folk')) await checkFolk(a, b);
         if (want('map')) await checkMap(a, b);
         if (want('online')) await checkOnline(a, b);
+        if (want('match')) await checkMatch(a, b);
     }
     if (want('ambience')) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);

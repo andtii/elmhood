@@ -1,40 +1,23 @@
 // town/kommun.gen.json: the border of Älmhults kommun, from OpenStreetMap's boundary relation.
-//   node src/build-kommun.ts            fetch it if it isn't in data/raw/kommun.json, and write the file
-//   node src/build-kommun.ts --force    fetch it again
+//   node src/build-kommun.ts            take it from the extract (osm-extract.ts) if it isn't in data/raw/kommun.json, and write the file
+//   node src/build-kommun.ts --force    take it again
 // Deterministic: the same raw file gives the same bytes.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Kommun } from '@elmhood/protocol';
 import { RAW, TOWN } from './paths.ts';
+import { loadExtract } from './osm-extract.ts';
 import { frame, loadGrid } from './proj.ts';
 import { borderRings, type BorderMember } from './kommun.ts';
 
 const NAME = 'Älmhults kommun', FILE = join(RAW, 'kommun.json');
 /** How far (m) the simplified line may lie from OSM's. */
 const TOL = 12;
-const OVERPASS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-];
-const QUERY = `[out:json][timeout:120];relation["boundary"="administrative"]["admin_level"="7"]["name"="${NAME}"];out geom;`;
 
-async function fetchIt() {
-  for (const url of OVERPASS) {
-    console.log('overpass:', url);
-    try {
-      const res = await fetch(url, { method: 'POST', headers: { 'User-Agent': 'boundary-fetch/1.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(QUERY) });
-      const text = await res.text();
-      if (!res.ok || !text.trimStart().startsWith('{') || !JSON.parse(text).elements?.length) { console.warn('  failed:', res.status, text.slice(0, 160).replace(/\s+/g, ' ')); continue; }
-      mkdirSync(RAW, { recursive: true });
-      writeFileSync(FILE, text);
-      return;
-    } catch (e) { console.warn('  error:', (e as Error).message); }
-  }
-  throw new Error('all Overpass endpoints failed; try again later');
+if (!existsSync(FILE) || process.argv.includes('--force')) {
+  mkdirSync(RAW, { recursive: true });
+  writeFileSync(FILE, loadExtract().pick(null, (type, t) => type === 'relation' && t.boundary === 'administrative' && t.admin_level === '7' && t.name === NAME, 'geom'));
 }
-
-if (!existsSync(FILE) || process.argv.includes('--force')) await fetchIt();
 const rel = (JSON.parse(readFileSync(FILE, 'utf8')).elements as { type: string; id: number; members: BorderMember[] }[]).filter((e) => e.type === 'relation');
 if (rel.length !== 1) throw new Error(`${rel.length} relations named ${NAME}`);
 const rings = borderRings(rel[0]!.members, frame(loadGrid()).lonLatToWorld, TOL);

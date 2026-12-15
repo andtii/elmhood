@@ -88,7 +88,7 @@ const isTrack = (name: string) => /spår|elljus|motion|löpar/i.test(name);
 type OsmMember = { type: string; ref: number; role: string; geometry?: ({ lat: number; lon: number } | null)[] };
 type OsmEl = { type: string; id: number; tags?: Record<string, string>; members?: OsmMember[]; geometry?: { lat: number; lon: number }[] };
 
-/** Overpass `out geom` answer → trails: every route relation, and named tracks that are single ways. */
+/** OpenStreetMap's routes and paths with their lines (fetch-trails.ts) → trails: every route relation, and named tracks that are single ways. */
 export function fromOsm(raw: { elements: OsmEl[] }, toWorld: (lon: number, lat: number) => XZ): Trail[] {
   const out: Trail[] = [];
   const line = (g: ({ lat: number; lon: number } | null)[]) => g.filter((p): p is { lat: number; lon: number } => !!p).map((p) => toWorld(p.lon, p.lat));
@@ -247,3 +247,6 @@ export function clipTrails(trails: Trail[], box: { minX: number; minZ: number; m
   }
   return out;
 }
+
+/** The file, one trail per line: small diffs when a trail changes. */
+export const trailsJson = (f: TrailsFile): string => `{"note":${JSON.stringify(f.note)},"sources":${JSON.stringify(f.sources)},"trails":[\n${f.trails.map((t) => JSON.stringify(t)).join(',\n')}\n]}\n`;

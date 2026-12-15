@@ -1,0 +1,13 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "id": "-62_-26",
+  "osm": "2026-12-14T21:21:21Z",
+  "paint": [],
+  "signs": [],
+  "things": [],
+  "bays": [
+    {"id":"garage:lm-154488_63706","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-15450.81,6376.19,2.802]]}
+  ],
+  "aprons": [],
+  "dips": []
+}

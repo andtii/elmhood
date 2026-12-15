@@ -16,11 +16,13 @@ export type HandDoor = {
   colour: number;
   /** it leads into a room one can walk into: an opening without a leaf, which the client draws */
   way: boolean;
+  /** the building's main door (DoorOptions.main) */
+  main?: boolean;
 };
 
 /** By place: a building drawn again (its tile left and came back) replaces its own doors. */
 export const handDoors = new Map<string, HandDoor>();
 
-export function recordDoor(at: V3, n: V3, w: number, h: number, double: boolean, glazed: number, colour: number, way = false) {
-  handDoors.set(`${at[0].toFixed(2)},${at[1].toFixed(2)},${at[2].toFixed(2)}`, { x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], w, h, double, glazed, colour, way });
+export function recordDoor(at: V3, n: V3, w: number, h: number, double: boolean, glazed: number, colour: number, way = false, main = false) {
+  handDoors.set(`${at[0].toFixed(2)},${at[1].toFixed(2)},${at[2].toFixed(2)}`, { x: at[0], y: at[1], z: at[2], nx: n[0], nz: n[2], w, h, double, glazed, colour, way, ...(main ? { main } : {}) });
 }

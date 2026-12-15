@@ -12,9 +12,10 @@ import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
+import { LIGHT, LAKE_N } from './size.ts';
 
-/** A cell's side (m): a tile's. */
-export const LIGHT = 250;
+/** A cell's side (m) and its lake pixels per side: size.ts. */
+export { LIGHT, LAKE_N };
 /** Height samples per side, LIGHT_STEP apart: the full tiles' own step, so a cell's edge has the same
  *  vertices as a tile's (seams, walking). */
 export const LIGHT_N = 51, LIGHT_STEP = 5;
@@ -56,9 +57,6 @@ export type LightCell = {
     /** the houses it draws (houses.ts, houseBuild.ts): one mesh and what is solid of them; set by the worker (lightJob.ts) */
     houses?: { mesh: Packed; solid: Trimesh } | null;
 };
-
-/** Lake pixels per side of a cell. */
-export const LAKE_N = 25;
 
 /** A cell's corner: tile (tx, ty) covers x in [250·tx, 250·(tx+1)), z in (−250·(ty+1), −250·ty]. */
 export const cellCorner = (tx: number, ty: number) => ({ x: tx * LIGHT, z: -(ty + 1) * LIGHT });

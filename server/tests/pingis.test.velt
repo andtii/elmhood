@@ -1,0 +1,107 @@
+// Pingis at a table (AGENTS.md section 56): the lobby picks singel, dubbel or rundpingis, grows
+// into the next when more come, seats people round the table, and the match it starts is the
+// engine's (packages/sports/src/pingisPlay.ts), saved and handed back over a restart.
+import { BoardGames } from "../src/boardgames";
+import { Board } from "../src/protocol";
+import { BOARD_COUNT_MS } from "../../packages/protocol/src/games";
+import { Pos } from "../src/hideseek";
+import { Table } from "../../packages/gamekit/src/table";
+import { PINGIS_GAMES } from "../../packages/sports/src/pingisPlay";
+
+function boards(): Board[] {
+  const out: Board[] = [];
+  out.push({ id: "parken", kind: "pingis", name: "Pingis", x: 0, z: 0, table: { x: 0, y: 150, z: 3, yaw: 0, length: 2.74, width: 1.525 } });
+  return out;
+}
+
+function names(): Map<i64, string> {
+  const n = new Map<i64, string>();
+  n.set(1, "ann");
+  n.set(2, "bo");
+  n.set(3, "cia");
+  n.set(4, "dag");
+  n.set(5, "eva");
+  return n;
+}
+
+function games(): BoardGames {
+  const g = new BoardGames();
+  g.setBoards(boards());
+  return g;
+}
+
+const HERE: Pos = { x: 1, z: 1 };
+
+export function test_alone_against_the_computer_is_singel() {
+  const g = games();
+  assertEq(g.play(1, "ann", "parken", HERE, 0, names()), null);
+  const m = g.matches();
+  assertEq(m.length, 1);
+  assertEq(m[0].kind, "pingis");
+  assertEq(JSON.stringify(m[0].seats), "[1,0]");
+  assertEq(JSON.stringify(m[0].opts), "[0]");
+  assertEq(g.list(0)[0].mode, 0);
+}
+
+export function test_the_host_picks_the_game_and_more_people_move_it_on() {
+  const g = games();
+  assertEq(g.open(1, "ann", "parken", HERE, 0), null);
+  assertEq(g.mode(2, 2), "du väntar inte på någon pingismatch");
+  assertEq(g.open(2, "bo", "parken", HERE, 0), null);
+  assertEq(g.list(0)[0].mode, 0);
+  assertEq(g.mode(2, 1), "den som väntar först väljer");
+  assertEq(g.mode(1, 2), null);
+  assertEq(g.list(0)[0].mode, 2);
+  assertEq(g.mode(1, 0), null);
+  // a third: singel has no place, so dubbel
+  assertEq(g.open(3, "cia", "parken", HERE, 0), null);
+  assertEq(g.list(0)[0].mode, 1);
+  assertEq(g.mode(1, 0), "ni är för många för det");
+  assertEq(g.open(4, "dag", "parken", HERE, 0), null);
+  assertEq(g.open(5, "eva", "parken", HERE, 0), null);
+  assertEq(g.list(0)[0].mode, 2);
+  assertEq(g.start(1, 0, names()), null);
+  const m = g.matches();
+  assertEq(m[0].kind, "rundpingis");
+  assertEq(JSON.stringify(m[0].seats), "[1,2,3,4,5,0]");
+}
+
+export function test_dubbel_seats_by_the_sides() {
+  const g = games();
+  assertEq(g.open(1, "ann", "parken", HERE, 0), null);
+  assertEq(g.open(2, "bo", "parken", HERE, 0), null);
+  assertEq(g.mode(1, 1), null);
+  assertEq(g.side(2, 0), null);               // bo plays with ann against the computer
+  assertEq(g.start(1, 0, names()), null);
+  const m = g.matches();
+  assertEq(m[0].kind, "pingis2");
+  assertEq(JSON.stringify(m[0].seats), "[1,0,2,0]");
+  g.tick(BOARD_COUNT_MS + 1, new Map<i64, Pos>(), names());
+  assertEq(g.matches()[0].waiting, false);
+}
+
+export function test_a_pingis_match_is_saved_and_handed_back() {
+  const g = games();
+  assertEq(g.play(1, "ann", "parken", HERE, 0, names()), null);
+  const id = g.matches()[0].id;
+  const t = new Table(PINGIS_GAMES[0].clone(), [0], 1);
+  t.sit(0, 1, true);
+  for (let i: i64 = 0; i < 300; i++) {
+    t.step();
+  }
+  const states = new Map<i64, number[]>();
+  states.set(id, t.play.pack());
+  const seats = new Map<i64, string>();
+  seats.set(1, "p_ann");
+  const saved = g.saveMatches(seats, states);
+  assertEq(saved.length, 1);
+  assertEq(saved[0].kind, "pingis");
+  const h = games();
+  const ids = new Map<string, i64>();
+  ids.set("p_ann", 11);
+  assertEq(h.restoreMatch(saved[0], ids), true);
+  const m = h.matches();
+  assertEq(m[0].kind, "pingis");
+  assertEq(JSON.stringify(m[0].seats), "[11,0]");
+  assertEq(m[0].state.length > 30, true);
+}

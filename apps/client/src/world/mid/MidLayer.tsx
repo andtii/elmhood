@@ -8,7 +8,9 @@ import { tileData, tileVersion } from '../tileIndex.ts';
 import type { Level } from '../stream/plan.ts';
 import { MID, subOf } from './format.ts';
 import { light } from '../light/state.ts';
+import { cellShown } from '../border.ts';
 import { blockId, blockLayer } from './BlockLayer.tsx';
+import { WALL } from './mesh.ts';
 
 /** Out to where the fog closes on a clear day. */
 export const MID_LEVEL: Level = PHONE
@@ -42,6 +44,22 @@ export function farHidden(bx: number, by: number, near: (tx: number, ty: number)
     }
 }
 
+/** Which edges of far block (bx, by)'s sub-cells have light ground beside them and never any of their own: where the light
+ *  ground ends for good, past the kommun's border (`lit`: cellShown of a cell's middle). The far ground is coarse, so by a
+ *  shore it starts metres over the lake's water there, and one would look in under it: a wall hangs down from it.
+ *  Null: none. Pure. */
+export function farWalls(bx: number, by: number, lit: (x: number, z: number) => boolean): Uint8Array | null {
+    const c = FAR / FAR_SUBS, out = new Uint8Array(FAR_SUBS * FAR_SUBS);
+    let any = false;
+    for (let row = 0; row < FAR_SUBS; row++) for (let col = 0; col < FAR_SUBS; col++) {
+        const x = bx * FAR + (col + 0.5) * c, z = -(by + 1) * FAR + (row + 0.5) * c;
+        if (lit(x, z)) continue;
+        const w = (lit(x, z - c) ? WALL.n : 0) | (lit(x, z + c) ? WALL.s : 0) | (lit(x - c, z) ? WALL.w : 0) | (lit(x + c, z) ? WALL.e : 0);
+        if (w) { out[row * FAR_SUBS + col] = w; any = true; }
+    }
+    return any ? out : null;
+}
+
 /** Whether tile (tx, ty) is drawn nearer than the far layer: in full, in a mid block that has it, or as light ground. */
 function nearer(tx: number, ty: number) {
     if (tileData.has(tileId(tx, ty)) || light.shown.has(tileId(tx, ty))) return true;
@@ -51,9 +69,10 @@ function nearer(tx: number, ty: number) {
 
 const far = blockLayer({
     name: 'far', letter: 'f', level: FAR_LEVEL, label: 'fjärran',
-    // 100 m apart; no skirts, a little lower: what is nearer always lies over it at the seams
+    // 100 m apart; no skirts but where the light ground ends (farWalls), a little lower: what is nearer always lies over it at the seams
     // (on phones and iPads 200 m apart, and only the bigger buildings: a house is a pixel or two at 1.5 km)
     mesh: { stride: TOUCH ? 4 : 2, sink: 1.5, skirts: false, minArea: TOUCH ? 160 : 0 },
+    walls: (bx, by) => farWalls(bx, by, cellShown),
     hidden: (bx, by, out) => farHidden(bx, by, nearer, out),
     waiting: () => tiles.coming > 0 || mid.state.coming.size > 0,
     // all only grow: the sum changes whenever any does

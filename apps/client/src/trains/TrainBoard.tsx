@@ -1,6 +1,6 @@
 // "Next trains from Älmhult": a compact departure board (key T), labelled live or sample. In a town
 // of the line with its own station (Diö) it is that station's board; in a town without one
-// (Liatorp, Lönsboda) the nearest station's, which it says on top (boardAt).
+// (Liatorp) the nearest station's, which it says on top (boardAt).
 import { component } from 'sigx';
 import type { TrainCall } from '@elmhood/protocol';
 import { timetable, serverNow, reported } from './timetable.ts';

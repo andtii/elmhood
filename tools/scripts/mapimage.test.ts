@@ -121,5 +121,5 @@ test('a town of the region has a map of its own over its box, and Älmhult\'s fi
     assert.equal(mids.length, Math.ceil((r.maxX - r.minX) / r.country.mid.size) * Math.ceil((r.maxZ - r.minZ) / r.country.mid.size));
     for (const f of mids) assert.ok(all.has(`region/middle/${f}`), f);
     for (const f of country) assert.ok(all.has(`region/country/${f}`), f);
-    assert.ok(!r.country.files['14_7'], 'under Älmhult\'s map: no country chunk');
+    assert.ok(!r.country.files[`${Math.floor((100 - r.minX) / 2000)}_${Math.floor((-100 - r.minZ) / 2000)}`], 'under Älmhult\'s map: no country chunk');
 });

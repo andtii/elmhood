@@ -5,7 +5,8 @@ import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
 import { registerLobby } from '../games/lobbyScreen.ts';
-import { FOTBOLL, INNEBANDY } from './team.ts';
+import { TeamRoom } from './teamRoom.tsx';
+import { FOTBOLL, INNEBANDY } from '@elmhood/sports';
 
 function Art(props: { looks: CharacterLook[] }) {
     return (
@@ -40,7 +41,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{INNEBANDY.seconds / 60}</b><small>minuter</small></span>
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
-            <p class="gl-muted">Tre utespelare och en målvakt i varje lag. Spela ensam mot datorn, eller två mot varandra: datorn spelar resten. Lika efter fem minuter: sudden death i två.</p>
+            <p class="gl-muted">Tre utespelare och en målvakt i varje lag. Upp till sex kan spela: välj lag i lobbyn, och datorn spelar resten. Det går att hoppa in i en match som pågår. Lika efter fem minuter: sudden death i två.</p>
             <p class="gl-muted">{TOUCH ? 'Styr med spaken. Skjut (håll för hårdare), Passa, Spurt. Utan bollen: Byt spelare och Tackla.' : 'WASD springer, Shift spurtar. Mellanslag skjuter (håll för hårdare), E passar. Utan bollen: mellanslag byter spelare, E tacklar.'}</p>
         </>
     );
@@ -55,6 +56,7 @@ registerLobby({
     Info,
     spec: (b) => (b ? { ...boardSpec(b), sub: `3 mot 3 · ${boardMax('innebandy')} spelare som mest` } : { icon: '🏑', title: 'Innebandy', sub: '', max: boardMax('innebandy'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
     words: { solo: 'Spela mot datorn', host: 'Ny match', quick: 'Hoppa in', session: 'match', none: 'Ingen spelar just nu: starta en match' },
+    Room: TeamRoom,
     most: boardMax('innebandy'),
 });
 
@@ -92,7 +94,7 @@ function FootInfo(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{FOTBOLL.seconds / 60}</b><small>minuter</small></span>
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
-            <p class="gl-muted">Fyra utespelare och en målvakt i varje lag, låg sarg runt planen. Spela ensam mot datorn, eller två mot varandra: datorn spelar resten. Lika efter fem minuter: sudden death i två.</p>
+            <p class="gl-muted">Fyra utespelare och en målvakt i varje lag, låg sarg runt planen. Upp till åtta kan spela: välj lag i lobbyn, och datorn spelar resten. Det går att hoppa in i en match som pågår. Lika efter fem minuter: sudden death i två.</p>
             <p class="gl-muted">{TOUCH ? 'Styr med spaken. Skjut (håll för hårdare och högre), Passa, Spurt. Utan bollen: Byt spelare och Tackla.' : 'WASD springer, Shift spurtar. Mellanslag skjuter (håll för hårdare och högre), E passar. Utan bollen: mellanslag byter spelare, E tacklar.'}</p>
         </>
     );
@@ -107,5 +109,6 @@ registerLobby({
     Info: FootInfo,
     spec: (b) => (b ? { ...boardSpec(b), sub: `4 mot 4 · ${boardMax('fotboll')} spelare som mest` } : { icon: '⚽', title: 'Fotboll', sub: '', max: boardMax('fotboll'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
     words: { solo: 'Spela mot datorn', host: 'Ny match', quick: 'Hoppa in', session: 'match', none: 'Ingen spelar just nu: starta en match' },
+    Room: TeamRoom,
     most: boardMax('fotboll'),
 });

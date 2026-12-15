@@ -41,8 +41,7 @@ function against(p: Plan, ph: Phase) {
 describe.each(TABLE)('%s', (_name, t, dir) => {
     const { town, line: whole } = plans(t, dir), stands = whole.phases.filter((ph) => ph.stand).map((ph) => ({ ph, ...against(whole, ph) }));
     it('stands at every station, wholly along the platform when that is long enough, else as far out at either end', () => {
-        // (the line between the towns may be cut short of the farthest station)
-        for (const s of ['Älmhult', 'Diö', 'Killeberg']) expect(stands.map((q) => q.station)).toContain(s);
+        for (const s of ['Älmhult', 'Diö']) expect(stands.map((q) => q.station)).toContain(s);
         for (const q of stands) {
             if (whole.length < q.length) {
                 expect(q.rear, q.station).toBeGreaterThan(Math.min(12, (q.length - whole.length) / 2) - 0.1);

@@ -125,7 +125,7 @@ export class TownSounds {
     }
 
     /** "Öresundståg mot Malmö ankommer till spår ett." One thing at a time: Älmhult's loudspeakers,
-     *  or those of the town of the line the player is in (Diö, Killeberg, Osby), with its own calls. */
+     *  or those of the town of the line the player is in (Diö), with its own calls. */
     private station(now: number) {
         if (this.speaking) return;
         const x = me.position.x, z = me.position.z, tile = tileOfWorld(x, z);

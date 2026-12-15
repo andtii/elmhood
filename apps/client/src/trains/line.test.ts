@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { Matrix4 } from 'three';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sampleTrains, sampleOthers, lineArrAt, lineDepAt, type TrainCall } from '@elmhood/protocol';
 import { at, type RailData } from '../world/rail/railData.ts';
 import { makePlans, poseAt, type Plan, type Pose } from './plan.ts';
 import { onLine, wayOut, type LineStop } from './line.ts';
+import { carFrame, newAt } from './carPose.ts';
 
 const lineData = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/line.gen.json'), 'utf8')) as RailData & { stops: LineStop[] };
 const now = Date.parse('2026-12-08T13:05:00Z');
@@ -14,15 +16,19 @@ const newPose = (): Pose => ({ line: null as never, head: 0, v: 0, flipped: fals
 const o = { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 };
 const where = (p: Plan, t: number) => { const q = poseAt(p, t, newPose()); return q ? at(q.line, q.head, { ...o }) : null; };
 
+const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Is the head on its line (not past its end, where a plan without the line has no rails)? */
+const onTrack = (q: Pose) => q.head >= 0 && q.head <= q.line.len;
+
 describe('trains on the line', () => {
-    it('the way out from Älmhult\'s north end runs to Diö and Liatorp, on the main track', () => {
+    it('the way out from Älmhult\'s north end runs to Diö and Liatorp and on past Eneryda out of the kommun, on the main track', () => {
         const alm = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/rail.gen.json'), 'utf8')) as RailData;
         const n = alm.portals.filter((x) => x.side === 'N').map((x) => alm.nodes.find((m) => m.id === x.node)!)[0]!;
         const w = wayOut(lineData, n.x, n.z, 0.3, -1);
         expect(w).not.toBeNull();
-        expect(w!.len).toBeGreaterThan(12000);
+        expect(w!.len).toBeGreaterThan(24000);
         const end = w!.pts[w!.pts.length - 1];
-        expect(end[2]).toBeLessThan(-12000);
+        expect(end[2]).toBeLessThan(-22000);
     });
     it('inside Älmhult\'s window a train is exactly where it is without the line', () => {
         const plans = makePlans(trains);
@@ -34,7 +40,7 @@ describe('trains on the line', () => {
             for (let t = p.t0; t <= p.t1; t += 7000) {
                 const a = poseAt(p, t, newPose()), b = poseAt(q, t, newPose());
                 expect(!!a, p.call.id).toBe(!!b);
-                if (a && b) { expect(b.line).toBe(a.line); expect(b.head).toBe(a.head); expect(b.v).toBe(a.v); }
+                if (a && b) { expect(apart(where(q, t)!, where(p, t)!)).toBeLessThan(onTrack(a) ? 1e-6 : Infinity); expect(b.v).toBe(a.v); }
             }
         }
     });
@@ -59,14 +65,39 @@ describe('trains on the line', () => {
             prev = w;
         }
     });
-    it('southbound it stops at Killeberg and Osby after Älmhult, before it never was', () => {
+    it('southbound it has no stop after Älmhult: it runs out of the kommun', () => {
         const ks = trains.find((c) => c.kind === 'krosatag' && c.dir === 'S')!;
         const p = makePlans([ks])[0]!;
         const q = onLine(p, lineData, callsOf(ks.id));
         const stands = q.phases.filter((ph) => ph.stand && ph.from >= p.t1);
-        expect(stands.length).toBe(2);
+        expect(stands.length).toBe(0);
+        expect(q.t1).toBeGreaterThan(p.t1 + 60000);
         const before = q.phases.filter((ph) => ph.stand && ph.to <= p.t0);
         expect(before.length).toBe(1); // Diö, north of Älmhult, before it
+    });
+});
+
+describe('where the tracks of Älmhult end and the line takes over', () => {
+    it('every car of a train runs on: none stands still, none jumps', () => {
+        const A = newAt(), B = newAt(), m = new Matrix4();
+        let seen = 0;
+        for (const p of makePlans(trains)) {
+            const q = onLine(p, lineData, callsOf(p.call.id));
+            for (const at0 of [p.t0, p.t1]) for (const [k, car] of [[0, p.cars[0]!], [p.cars.length - 1, p.cars[p.cars.length - 1]!]] as const) {
+                let was: { x: number; z: number } | null = null;
+                for (let t = Math.max(q.t0, at0 - 25000); t < Math.min(q.t1, at0 + 25000); t += 200) {
+                    const s = poseAt(q, t, newPose());
+                    const e = s && carFrame(s.line, s.head, car, m, A, B) && m.elements, here = e ? { x: e[12]!, z: e[14]! } : null;
+                    if (here && was && s!.v > 5) {
+                        const d = apart(here, was);
+                        seen++;
+                        expect(Math.abs(d - s!.v * 0.2), `${p.call.id} car ${k} at ${Math.round(here.x)}, ${Math.round(here.z)}: ${d.toFixed(2)} m in 0.2 s at ${s!.v.toFixed(0)} m/s`).toBeLessThan(1.5);
+                    }
+                    was = here;
+                }
+            }
+        }
+        expect(seen).toBeGreaterThan(1000);
     });
 });
 
@@ -81,17 +112,13 @@ describe('who fetches the line, whose board', () => {
         const { boardAt } = await import('./lineGraph.ts');
         expect(boardAt(others, 4760, -9160)).toMatchObject({ station: 'Diö', here: true });
         expect(boardAt(others, 0, 0)).toMatchObject({ station: '', here: true });
-        expect(boardAt(others, -8730, 19060)).toMatchObject({ station: 'Osby', here: true });
-        expect(boardAt(others, -2440, 8330)).toMatchObject({ station: 'Killeberg', here: true });
     });
     it('in a town without a station the board is the nearest one\'s, and says so', async () => {
         const { boardAt } = await import('./lineGraph.ts');
-        // Liatorp: Diö's, 4.6 km off; Lönsboda: Killeberg's, some 16 km off; never as if it were here
-        const lia = boardAt(others, 7920, -12490), lon = boardAt(others, 11320, 16860);
+        // Liatorp: Diö's, 4.6 km off; never as if it were here
+        const lia = boardAt(others, 7920, -12490);
         expect(lia).toMatchObject({ station: 'Diö', here: false });
         expect(lia.m).toBeGreaterThan(4000);
-        expect(lon).toMatchObject({ station: 'Killeberg', here: false });
-        expect(lon.m).toBeGreaterThan(15000);
         // and out in the country between Älmhult and Diö, the nearer of the two
         expect(boardAt(others, 1000, -4000)).toMatchObject({ station: '', here: false });
         // without the line's boards (a server from before them) it is Älmhult's everywhere
@@ -143,8 +170,8 @@ describe('the line goes by the settled time', () => {
             expect(seen).toBeGreaterThan(10);
             // and the change is taken up before it comes into Älmhult's tracks: there it is where Älmhult has it
             const pbAlone = makePlans([b])[0]!;
-            const qa = poseAt(pb, pbAlone.t0, newPose())!, qb = poseAt(pbAlone, pbAlone.t0, newPose())!;
-            expect(qa.head).toBe(qb.head);
+            const t = pbAlone.t0 + 5000;
+            expect(apart(where(pb, t)!, where(pbAlone, t)!)).toBeLessThan(1e-6);
         });
     }
 });
@@ -163,7 +190,7 @@ describe('whatever Älmhult\'s times do after the line settled (−6 to +10 minu
         for (let t = alone.t0; t <= alone.t1; t += 3000) {
             const a = poseAt(alone, t, newPose()), b = poseAt(withLine, t, newPose());
             expect(!!b, `${label}: Älmhult at ${t - alone.t0}`).toBe(!!a);
-            if (a && b) { expect(b.line, label).toBe(a.line); expect(b.head, label).toBe(a.head); }
+            if (a && b && onTrack(a)) expect(apart(where(withLine, t)!, where(alone, t)!), label).toBeLessThan(1e-6);
         }
         let prev: { x: number; z: number } | null = null;
         for (let t = withLine.t0; t <= withLine.t1; t += 1000) {

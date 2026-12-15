@@ -97,7 +97,8 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
         return n.y * (1 - w) + own[k][i] * w;
       });
     });
-  } else {
+  } else if (pieces.length) {
+    // a town off the line (Virestad) has no track at all: nothing to pull to
     const refIdx = pieces.reduce((best, pc, i) => (mainLen(pc) > mainLen(pieces[best]) ? i : best), 0);
     const ref = pieces[refIdx], refY = own[refIdx];
     const refIndex = new SegIndex(ref.pos.map((p, i) => [p[0], refY[i], p[1]] as [number, number, number]));
@@ -248,7 +249,7 @@ function trackNumber(t: Record<string, string>): string | undefined {
 const PLATFORM_REACH = 600, STATION_REACH = 3000;
 
 /** The platforms that make stops, with their numbers and station: OSM's `ref`; or, at a station
- *  where no platform has one (Diö, Killeberg), those along a track numbered 1, 2 … from the east
+ *  where no platform has one (Diö), those along a track numbered 1, 2 … from the east
  *  across the tracks (Diö's lie 30 m apart along a slanting line), as Älmhult's are. Platforms near no station keep to OSM's refs, unless the data knows no station
  *  at all (a town's own: then they are one). */
 export function numberedPlatforms<A extends { outer: XZ[]; tags: Record<string, string> }>(all: A[], edges: RailEdge[], stations: { name: string; p: XZ }[] = []): { pl: A; ref: string; station?: string }[] {
@@ -402,7 +403,7 @@ const isMain = (pc: Piece) => pc.tags.usage === 'main' && !pc.tags.service;
  * The line's heights (`named`: town/line.gen.json): its main tracks joined end to end into chains
  * (OpenStreetMap cuts a main line into many ways, some only 20 m long, at every bridge, switch and
  * change of speed), each chain profiled as one, so the smoothing runs along the whole line and not
- * within each way, where a short way took the ground's every bump (6 % near Osby). Then the other
+ * within each way, where a short way took the ground's every bump (up to 6 %). Then the other
  * tracks (sidings, yards, branches) the same way, joined among themselves. The longest chain first;
  * a chain or a track beside one already done takes its heights, as tracks take the reference
  * track's in a town, so tracks that meet at a switch already agree there. Writes `pc.y` of every piece.

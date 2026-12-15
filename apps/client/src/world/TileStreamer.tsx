@@ -18,6 +18,7 @@ import { runSlots, slotTime } from './slots.ts';
 import { makeTextures } from './ground/textures.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../config.ts';
 import { forgetLakes, lateLakes } from './water/townWater.ts';
+import { townRails } from './rail/towns.ts';
 
 export const TileStreamer = component((ctx) => {
     const state = ctx.signal({ ids: [] as string[] });
@@ -69,7 +70,7 @@ export const TileStreamer = component((ctx) => {
         hud.tilesLoaded = state.ids.length;
     };
 
-    // a tile made before its lake field came (water/townWater.ts): made again with it, the new one shown in the
+    // a tile made before its lake field (water/townWater.ts) or its town's tracks (rail/towns.ts) came: made again with them, the new one shown in the
     // old one's place in one go (its colliders are in the world before the old ones leave)
     const made = new Map<string, number>();
     const again = new Set<string>();
@@ -87,9 +88,9 @@ export const TileStreamer = component((ctx) => {
             tileData.set(id, data); tileVersion.n++;
             made.set(id, (made.get(id) ?? 0) + 1);
             state.ids = [...state.ids];
-        })().catch((e) => console.error(`tile ${id} with its lakes:`, e)).finally(() => { pending.delete(id); cancelled.delete(id); tiles.coming = pending.size; });
+        })().catch((e) => console.error(`tile ${id} made again:`, e)).finally(() => { pending.delete(id); cancelled.delete(id); tiles.coming = pending.size; });
     };
-    lateLakes.fn = remake;
+    lateLakes.fn = townRails.late = remake;
 
     let last = performance.now();
     const eye = new Vector3();
@@ -105,7 +106,7 @@ export const TileStreamer = component((ctx) => {
     // (three.js has listened longer: it is ready for it by then)
     const canvas = (three.gl as unknown as WebGLRenderer).domElement;
     canvas.addEventListener('webglcontextrestored', redraw);
-    ctx.onUnmounted(() => { gone = true; lateLakes.fn = null; canvas.removeEventListener('webglcontextrestored', redraw); });
+    ctx.onUnmounted(() => { gone = true; lateLakes.fn = townRails.late = null; canvas.removeEventListener('webglcontextrestored', redraw); });
 
     return () => <group name="tiles">{state.ids.map((id) => <Tile key={`${id}#${made.get(id) ?? 0}`} id={id} />)}</group>;
 });

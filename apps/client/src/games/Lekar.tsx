@@ -11,6 +11,7 @@ import { boardMax, GOLF_REACH, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type 
 import { TOUCH } from '../device.ts';
 import { me, teleport, travel } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
+import { tableHere } from '../hall/tables.ts';
 import { roomHides } from '../hall/shown.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { play, myGame, secondsLeft, endsAt, counting, isHide, back, backText } from './state.ts';
@@ -56,7 +57,10 @@ export function joinable(): GameInfo | null {
 /** The board I stand by, when I am in no game: its game to open, or the one waiting there to join. */
 export function boardHere(): { board: Board; waiting: GameInfo | null } | null {
     if (myGame()) return null;
-    const board = boardNear(me.position.x, me.position.z, undefined, BOARDS.filter((b) => !b.table || !roomHides(loadedHalls(), b.table.x, b.table.y, b.table.z)));
+    const board = boardNear(me.position.x, me.position.z, undefined, BOARDS.filter((b) => {
+        const t = b.table && tableHere(b);
+        return !t || !roomHides(loadedHalls(), t.x, t.y, t.z);
+    }));
     return board ? { board, waiting: waitingAt(board, play.games) } : null;
 }
 

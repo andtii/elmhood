@@ -60,7 +60,7 @@ describe('the places on the map: only those with a room one can go into', () => 
         const names = (await marks('places.gen.json')).map((p) => p.name);
         for (const n of ['Älmhults Bibliotek', 'IKEA Museum', 'IKEA Älmhult', 'Haganässkolan', 'Kulturhuset Blohmé', 'Räddningstjänsten i Älmhult', 'Älmhults kyrka'])
             expect(names, n).not.toContain(n);
-        for (const f of ['places.gen.json', 'areas/dio/places.gen.json', 'areas/osby/places.gen.json', 'areas/lonsboda/places.gen.json'])
+        for (const f of ['places.gen.json', 'areas/dio/places.gen.json', 'areas/liatorp/places.gen.json'])
             for (const p of await marks(f)) expect(['Kyrka', 'Skola', 'Hotell', 'Vandrarhem', 'Bibliotek', 'Sporthall', 'Vårdcentral', 'Varuhus'], `${f} ${p.name}`).not.toContain(p.what);
     });
     it('a place comes on the map by itself once its building has a hall: nothing to list', () => {
@@ -79,11 +79,11 @@ describe('the places on the map: only those with a room one can go into', () => 
                 expect(sightOf(p), p.name).toBeNull();
         }
     });
-    it('the line\'s stations in the built towns where trains stop: Diö, Killeberg, Osby (not Liatorp: they pass it)', () => {
+    it('the line\'s stations in the built towns where trains stop: Diö (not Liatorp: they pass it)', () => {
         const towns = town('region.json').towns as { name: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
         const built = (x: number, z: number) => towns.some((t) => x >= t.minX && x <= t.maxX && z >= t.minZ && z <= t.maxZ);
         const st = stationPois(town('line.gen.json').stops, built).map((p) => p.name);
-        expect(st.toSorted()).toEqual(['Diö station', 'Killeberg station', 'Osby station']);
+        expect(st.toSorted()).toEqual(['Diö station']);
         // the marks the map draws without fetching the line are these
         for (const p of stationPois(town('line.gen.json').stops, built)) {
             const q = STATIONS.find((s) => s.id === p.id)!;

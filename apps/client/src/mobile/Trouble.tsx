@@ -1,7 +1,7 @@
 // On a touch screen only (App.tsx mounts it when TOUCH): a note when the world won't come up or the page started over, with
 // what went wrong (trouble.ts) and buttons to copy it or try again. Says nothing while all is well.
 import { component } from 'sigx';
-import { hud, me, travel } from '../state.ts';
+import { hud, player, travel } from '../hudState.ts';
 import { listen, loadingWorld, reloaded, report, slowNow, trouble, worldLoaded, worldUp } from './trouble.ts';
 import { lightAt } from '../world/light/state.ts';
 import './trouble.css';
@@ -17,7 +17,7 @@ export const Trouble = component((ctx) => {
         if (!s.joinedAt) { s.joinedAt = performance.now(); loadingWorld(); }
         // a jump that waits this long for its ground is told of, whenever it is
         if (travel.target) jumpSince ||= performance.now(); else jumpSince = 0;
-        const now = performance.now(), up = worldUp(hud.tilesLoaded, lightAt(me.position.x, me.position.z));
+        const now = performance.now(), p = player.me, up = worldUp(hud.tilesLoaded, !!p && lightAt(p.position.x, p.position.z));
         if (up) { worldLoaded(); loadedOnce = true; }
         const t = travel.target;
         s.slow = slowNow((now - s.joinedAt) / 1000, jumpSince ? (now - jumpSince) / 1000 : 0, up, loadedOnce, !!t && lightAt(t.x, t.z));

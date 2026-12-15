@@ -1,0 +1,19 @@
+{
+  "generated": "tools/pipeline - do not edit",
+  "osm": "2026-12-14T21:21:21Z",
+  "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
+  "addresses": [],
+  "streets": [
+    {"s":"Axels väg","x":-15599.3,"z":-2416.46,"yaw":-0.35,"len":90},
+    {"s":"Gimmavägen","x":-15983.54,"z":-2692.95,"yaw":0.27,"len":239},
+    {"s":"Göterydsvägen","x":-15304.96,"z":-2322.52,"yaw":-1.99,"len":395},
+    {"s":"Hembygdsvägen","x":-15659.21,"z":-2634.21,"yaw":1.09,"len":195},
+    {"s":"Nya Älmhultsvägen","x":-21986.33,"z":-3612.87,"yaw":-1.75,"len":5901}
+  ],
+  "places": [
+    {"n":"Göteryds kyrka","kind":"church","x":-15417.21,"z":-2472.39},
+    {"n":"Hästberga","kind":"hamlet","x":-16408.75,"z":-1899.68},
+    {"n":"Ljunggårdsköp","kind":"hamlet","x":-15899.02,"z":-1597.99},
+    {"n":"Spångaberg","kind":"isolated_dwelling","x":-15908.53,"z":-3148.15}
+  ]
+}

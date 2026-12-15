@@ -12,6 +12,8 @@ import { useTimedFrame } from '../../meter/timing.ts';
 import { hud, me } from '../../state.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../../config.ts';
 import { planLevel, type Cell, type Level } from '../stream/plan.ts';
+import { retryIn } from '../stream/retry.ts';
+import { blockIndex } from '../mid/blockIndex.ts';
 import { lineGraph, loadLine } from '../../trains/lineGraph.ts';
 import { terrainMaterial } from '../ground/materials.ts';
 import { RoadBatch } from './roadBatch.ts';
@@ -26,7 +28,7 @@ import { waterQuads } from '../water/lake.ts';
 import { tickWater, WATER_ORDER, waterMaterial } from '../water/material.ts';
 import { environment } from '../../sky/environment.ts';
 import { makeLight } from './lightWorker.ts';
-import { edgeSigs, landingOf, lightCap, remakeDue, retryIn, stepGate, wantsLight } from './lightPlan.ts';
+import { edgeSigs, landingOf, lightCap, remakeDue, stepGate, wantsLight } from './lightPlan.ts';
 import { inSlots } from '../slots.ts';
 import { registerTerrain, unregisterTerrain } from '../terrain.ts';
 import { trunkTrimesh } from '../../physics/trunks.ts';
@@ -182,8 +184,9 @@ export const LightGround = component((ctx) => {
     root.add(houses.mesh);
     const made = new Map<string, Made>(), coming = new Set<string>(), cancelled = new Set<string>();
     let far: Set<string> | null = null, version = '', gone = false, acc = 1;
-    fetch(`${import.meta.env.BASE_URL}far/index.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { blocks: [] }))
-        .then((i: { blocks: string[]; hash?: string }) => { far = light.far = new Set(i.blocks); version = i.hash ?? ''; light.farVersion = version || '0'; }).catch(() => { far = new Set(); });
+    void blockIndex(`${import.meta.env.BASE_URL}far/index.json`, () => gone).then((i) => {
+        if (i) { far = light.far = new Set(i.blocks); version = i.hash ?? ''; light.farVersion = version || '0'; }
+    });
     const look = new Vector3();
 
     // cells that failed: how many times, and not to be asked for again before `until` (performance.now())

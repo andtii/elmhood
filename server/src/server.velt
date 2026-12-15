@@ -9,6 +9,9 @@ import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./t
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic } from "./traffic";
 import { loadBoards } from "./boardgames";
+import { TickMeter, TickTimes } from "./meter";
+import { Matches, MatchEnd, LiveMatch, syncMatches } from "./matches";
+import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard, keptTrains, takeTrains, TrainsKept } from "./trains";
@@ -56,7 +59,7 @@ export function whoFrom(token: string, name: string, look: string, keys: string[
 const ORDERS: string = "/orders";
 
 /** Carries out a signed order (token.velt): who is online, or put a player out, or let one in again. */
-async function order(req: Request, world: shared<Mutex<World>>, keys: string[]): Promise<Response> {
+async function order(req: Request, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]): Promise<Response> {
   const now = Date.now() / 1000;
   const o = checkOrder(req.headers.get("x-order") ?? "", keys, now);
   if (o == null) {
@@ -90,8 +93,9 @@ async function order(req: Request, world: shared<Mutex<World>>, keys: string[]):
       return Response.json({ ok: true });
     }
     case "games": {
-      // the rounds being played, for the Worker to keep while this server restarts
-      const save = world.with((w) => w.save(Date.now()));
+      // the rounds and matches being played, for the Worker to keep while this server restarts
+      const states: Map<i64, number[]> = matches.with((m) => m.states());
+      const save = world.with((w) => w.save(Date.now(), states));
       return new Response(JSON.stringify(save), { headers: { "content-type": "application/json; charset=utf-8" } });
     }
     case "quota": {
@@ -144,7 +148,7 @@ async function order(req: Request, world: shared<Mutex<World>>, keys: string[]):
       try {
         const save = JSON.parse<GamesSave>(text);
         const n = world.with((w) => w.restore(save, Date.now()));
-        console.log(`games: ${n} round${n == 1 ? "" : "s"} taken back from before the restart`);
+        console.log(`games: ${n} game${n == 1 ? "" : "s"} taken back from before the restart`);
         return Response.json({ ok: true, rounds: n });
       } catch (e) {
         return new Response("unreadable\n", { status: 400 });
@@ -154,7 +158,7 @@ async function order(req: Request, world: shared<Mutex<World>>, keys: string[]):
   return new Response("no\n", { status: 400 });
 }
 
-async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, keys: string[]): Promise<bool> {
+async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]): Promise<bool> {
   try {
     const msg = decodeClient(text);
     switch (msg.type) {
@@ -392,8 +396,14 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "match": {
+        // what we hold in a match this server runs (matches.velt): never through the world's lock
+        const now = performance.now();
+        matches.with((m) => m.message(id, msg.act, msg.n ?? 0, msg.d ?? "", now));
+        return true;
+      }
       case "court": {
-        // a court game (court.velt): a pad to the host, a frame from it, the end; passed straight on
+        // badminton (court.velt): a pad to the host, a frame from it, the end; passed straight on
         const out: CourtOutgoing[] = world.with((w) => w.court(id, msg.action, msg.data ?? "", msg.a ?? 0, msg.b ?? 0, Date.now()));
         const sends: Promise<void>[] = [];
         for (const o of out) {
@@ -441,10 +451,10 @@ async function receive(ws: WebSocket): Promise<WsMessage | null> {
   }
 }
 
-async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, keys: string[]) {
+async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]) {
   let m = await receive(ws);
   while (m != null) {
-    if (!m.isBinary && !(await handle(ws, id, m.text, world, keys))) {
+    if (!m.isBinary && !(await handle(ws, id, m.text, world, matches, keys))) {
       break;
     }
     m = await receive(ws);
@@ -460,16 +470,32 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, keys
   }
 }
 
-async function tickLoop(world: shared<Mutex<World>>) {
+async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>) {
+  let playing = false; // whether the match loop may have something
   const ticker = new Ticker(1000 / TICK_HZ);
   while (await ticker.tick()) {
+    const start = performance.now();
     const now = Date.now();
     const out: Outgoing[] = world.with((w) => w.snapshots());
+    if (playing) {
+      const over: MatchEnd[] = matches.with((m) => m.over());
+      const strained: bool = matches.with((m) => m.strained());
+      world.with((w) => w.matchesOver(over, strained, now));
+    }
     const games: GameInfo[] = world.with((w) => w.games(now));
+    const live: LiveMatch[] = world.with((w) => w.matches());
+    if (playing || live.length > 0) {
+      syncMatches(matches, live);
+      playing = live.length > 0;
+    }
     const t = performance.now();
     const sends: Promise<void>[] = [];
+    // the same for everybody: the time and the games, encoded once
+    const head = `{"type":"snapshot","t":${JSON.stringify(t)},"entities":`;
+    const tail = `,"games":${JSON.stringify(games)}`;
     for (const o of out) {
-      sends.push(reply(o.socket, { type: "snapshot", t, entities: o.entities, games: games.clone(), peers: o.peers.length > 0 ? o.peers : undefined }));
+      const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
+      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}}`));
     }
     const bodies: BodyOutgoing[] = world.with((w) => w.bodyBatches());
     for (const b of bodies) {
@@ -524,6 +550,8 @@ async function tickLoop(world: shared<Mutex<World>>) {
     for (const b of bikes) {
       sends.push(reply(b.socket, { type: "bikes", list: b.list }));
     }
+    const end = performance.now();
+    meter.with((m) => m.tick(start, end));
     await Promise.all(sends);
   }
 }
@@ -535,9 +563,10 @@ async function tickLoop(world: shared<Mutex<World>>) {
  * `keys`: JOIN_KEY (and the previous key while it changes) to check join tokens with; empty: dev
  * mode, names come from `hello`. `events`: where the billboard's events come from (events.velt:
  * almhult, ics, sample or auto); the tests take the sample, which needs no network.
+ * `matches`: how many matches are played at once (matches.velt).
  * `words`: the private list of words chat lines may not hold (packages/protocol/src/wordfilter.ts).
  */
-export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1, keys: string[] = [], events: string = "sample", words: string = ""): Promise<HttpServer> {
+export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1, keys: string[] = [], events: string = "sample", words: string = "", most: number = MATCHES_MOST): Promise<HttpServer> {
   if (keys.length == 0) {
     console.log("join tokens: no JOIN_KEY, dev mode: names come from hello (never like this in production)");
   }
@@ -558,10 +587,13 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   w0.trafficJoins = joinTraffic(tr, w0.areaTraffic, links);
   const boards = await loadBoards(townDir);
   w0.boardGames.setBoards(boards);
+  w0.boardGames.matchesMost = most as i64;
   console.log(`games: ${boards.length} board${boards.length == 1 ? "" : "s"}`);
   const world = shared(new Mutex<World>(w0));
+  const matches = shared(new Mutex<Matches>(new Matches()));
   const ids = shared(0);
-  spawn(tickLoop(world));
+  const meter = shared(new Mutex<TickMeter>(new TickMeter()));
+  spawn(tickLoop(world, matches, meter));
   spawn(trainLoop());
   spawn(planeLoop());
   spawn(roadLoop());
@@ -609,15 +641,22 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     }
     if (path === "/ws" && isWebSocketRequest(req)) {
       const up = upgradeWebSocket(req);
-      spawn(session(up.socket, ids.add(1), world, keys.clone()));
+      spawn(session(up.socket, ids.add(1), world, matches, keys.clone()));
       return up.response;
     }
     if (path === ORDERS) {
-      return await order(req, world, keys.clone());
+      return await order(req, world, matches, keys.clone());
     }
     if (path === "/health") {
       const n = world.with((w) => w.count());
-      return Response.json({ ok: true, players: n });
+      const played: i64 = matches.with((m) => m.count());
+      const late: number = matches.with((m) => m.worstLate());
+      // where Cloudflare placed the container (its runtime sets these), coarse: the region and the country
+      const region = process.env["CLOUDFLARE_REGION"] ?? "";
+      const country = process.env["CLOUDFLARE_COUNTRY_A2"] ?? "";
+      // how the tick kept its time over the last minute (meter.velt), ms
+      const tick: TickTimes = meter.with((m) => m.times());
+      return Response.json({ ok: true, players: n, region: region, country: country, tick: tick, matches: played, late });
     }
     return new Response("elmhood game server: connect a WebSocket to /ws\n");
   });
