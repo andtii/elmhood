@@ -1,5 +1,5 @@
 {
   "boards": [
-    { "id": "parken-pingis", "kind": "pingis", "name": "Pingisbordet i parken", "x": 338, "z": -7.6, "table": { "x": 338, "y": 146.93, "z": -4, "yaw": 0, "length": 2.74, "width": 1.525 } }
+    { "id": "parken-pingis", "kind": "pingis", "name": "Pingisbordet i parken", "x": 338, "z": -7.6, "table": { "x": 338, "y": 144.83, "z": -4, "yaw": 0, "length": 2.74, "width": 1.525 } }
   ]
 }
