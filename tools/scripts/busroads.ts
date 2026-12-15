@@ -13,6 +13,7 @@
 import type { BusShape, BusTimetable, BusTrip } from '../../packages/protocol/src/buses.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { STOP_ALONG } from './busgtfs.ts';
 import { BAYS, DRIVES, INSTEAD, NO_TURN, ONLY_NORTH, REPLACED, STATION, TURNS } from './bus-terminal.ts';
 
 export type XZ = [number, number];
@@ -560,7 +561,8 @@ export function onRoads(tt: BusTimetable, roads: RoadsFile, depth: Depth, home =
                 if (st < 0) return est;
                 const stop = tt.stops[st], bay = bayOf(tt, t, k, home);
                 const spot: XZ = bay ? [BAYS[bay].x, BAYS[bay].z] : spotOf(stop, line, est);
-                const s = nearest(line, spot, est - 45, est + 45).s;
+                // the feed's point in a side road's mouth: the bus stands a little along from it (STOP_ALONG)
+                const s = nearest(line, spot, est - 45, est + 45).s + (bay ? 0 : STOP_ALONG[stop.id] ?? 0);
                 return bay ? s : straightAt(line, s);
             }).map((v) => Math.round(v * 10) / 10);
             laid = { sh, s };

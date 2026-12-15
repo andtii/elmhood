@@ -92,7 +92,7 @@ export async function test_a_player_gets_cars() {
 export async function test_towns_load_their_own_traffic() {
   const areas = await loadAreaTraffic("../town");
   // every town of the region with a road graph, sorted by key
-  assertEq(areas.length, 8);
+  assertEq(areas.length, 9);
   assertEq(areas[0].key, "delary");
   assertEq(areas[1].key, "dio");
   assertEq(areas[2].key, "eneryda");
@@ -100,7 +100,8 @@ export async function test_towns_load_their_own_traffic() {
   assertEq(areas[4].key, "hallaryd");
   assertEq(areas[5].key, "haradsback");
   assertEq(areas[6].key, "liatorp");
-  assertEq(areas[7].key, "virestad");
+  assertEq(areas[7].key, "pjatteryd");
+  assertEq(areas[8].key, "virestad");
   const none = await loadAreaTraffic("");
   assertEq(none.length, 0);
 }

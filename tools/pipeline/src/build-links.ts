@@ -28,6 +28,8 @@ export const LINKS: { a: string; aEnd: string; b: string; bEnd: string; bTwin?: 
     // graph holds whole from 300 m short of Delary's end west past Göteryd and out of the kommun towards Traryd (no
     // OUT: its own end is past the border already)
     { a: 'delary', aEnd: 'n369556548', b: 'goteryd', bEnd: 'n10168923023', kind: 'secondary' },
+    // Älmhult - Pjätteryd, line 148's way: Ljungbyvägen north-west out of Älmhult, 463 m between the graphs
+    { a: '', aEnd: 'n4031363468', b: 'pjatteryd', bEnd: 'n11818224185', kind: 'tertiary' },
 ];
 
 /** The roads out of the kommun: from a graph's dead end over the far blocks' roads to where they end past the border
@@ -82,7 +84,8 @@ export function buildLinks(root: string): string {
         }
         const decks: XZ[] = [];
         for (const r of c.pieces as FarRoad[]) {
-            if (!r.b) continue;
+            // a bridge the light ground lays on the ground (far-bridges.ts) is road like any other: no deck, no ramps
+            if (!r.b || r.b === 'ground') continue;
             for (let i = 0; i + 1 < r.p.length; i += 2) { avoid.push([r.p[i]! / 10, r.p[i + 1]! / 10]); decks.push([r.p[i]! / 10, r.p[i + 1]! / 10]); }
             for (const s of r.s ?? []) for (let i = 0; i + 2 < s.p.length; i += 3) avoid.push([s.p[i]! / 10, s.p[i + 1]! / 10]);
         }
