@@ -26,9 +26,34 @@ export type TileLook = {
   /** dormers on the roof's front (a storey-and-a-half or a two-storey house with a steep roof) */
   dormers?: 0 | 1 | 2;
   /** over the front door: a gabled porch on posts, a flat roof on posts, a flat roof hung from the
-   *  wall, or bare steps */
-  porch?: 'gabled' | 'flat' | 'hung' | 'steps';
+   *  wall, bare steps, an open veranda with a railing under a gabled roof, or a glazed one */
+  porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed';
+  /** which way the ridge runs, as a compass bearing in degrees (0 or 180: north–south); the
+   *  outline's axis nearest it is taken */
+  ridge?: number;
+  /** which way the front (door, porch, dormers) faces, as a compass bearing in degrees */
+  front?: number;
+  /** how high the roof rises over the walls, in metres (a steep roof of a storey and a half: 4–5) */
+  roofHeight?: number;
+  /** the windows' glazing bars: none, one upright bar, or a cross (spröjs) */
+  windows?: 'plain' | 'split' | 'cross';
+  /** the front door's colour, '#rrggbb' (the nearest of seen-facade.ts's) */
+  door?: string;
+  /** the boards stand (lockpanel) or lie (fasspont) */
+  boards?: 'standing' | 'lying';
+  /** how many chimneys: none, one or two (beats `chimney`) */
+  chimneys?: 0 | 1 | 2;
 };
+
+const RAD = Math.PI / 180;
+
+/** The outline's axis nearest a compass bearing, as an obb with that axis as u. */
+function alongBearing(obb: GenBuilding['obb'], deg: number): GenBuilding['obb'] {
+  // bearing b points at (sin b, -cos b) in world x, z
+  const dx = Math.sin(deg * RAD), dz = -Math.cos(deg * RAD);
+  if (Math.abs(Math.cos(obb.angle) * dx + Math.sin(obb.angle) * dz) >= Math.SQRT1_2) return obb;
+  return { ...obb, angle: (obb.angle + Math.PI / 2) % (2 * Math.PI), len: obb.wid, wid: obb.len };
+}
 
 /** building id -> its look */
 export type HouseLooks = Record<string, TileLook>;
@@ -48,7 +73,14 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
       o.roof = { ...b.roof, shape: l.roofShape, height };
       o.roofSeen = true;
     }
+    if (l.ridge !== undefined) { o.obb = alongBearing(b.obb, l.ridge); o.ridgeSeen = true; }
+    if (l.front !== undefined) o.front = l.front;
+    if (l.roofHeight !== undefined) { o.roofHeightSeen = l.roofHeight; if (o.roof.height > 0) o.roof = { ...o.roof, height: l.roofHeight }; }
+    if (l.windows) o.windows = l.windows;
+    if (l.door) o.doorColour = l.door;
+    if (l.boards) o.boards = l.boards;
     if (l.chimney !== undefined) o.chimney = l.chimney;
+    if (l.chimneys !== undefined) { o.chimneys = l.chimneys; o.chimney = l.chimneys > 0; }
     if (l.dormers !== undefined) o.dormers = l.dormers;
     if (l.porch) o.porch = l.porch;
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';

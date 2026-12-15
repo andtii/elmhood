@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, roofParts, houseLook, houseType, isHouse, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
+import { DOOR_PALETTE, MeshBuilder, TRIM_PALETTE, addBuilding, applyLooks, buildingFacade, facadeCode, frontDoor, readCode, roofParts, houseLook, houseType, isHouse, refineBuildings, withCode, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { hasTile, loadTile, lookLoaders } from './tileIndex.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -100,6 +100,52 @@ describe('looks', () => {
         }
         expect(n).toBeGreaterThan(20);
         expect(same).toBe(n);
+    });
+    it('the ridge, the front and the roof\'s height as seen', () => {
+        // the outline is 12 m east–west; a ridge seen north–south turns the roof across it
+        const [ns] = refineBuildings(applyLooks([house()], { w1: { wall: '#ffffff', type: 'attic', ridge: 0, roofHeight: 4.2 } }));
+        expect(Math.abs(Math.cos(ns.obb.angle))).toBeLessThan(0.01);
+        expect(ns.obb.len).toBe(8);
+        expect(ns.roof.height).toBe(4.2);
+        expect(roofParts(ns)![0].angle).toBeCloseTo(ns.obb.angle);
+        const [ew] = applyLooks([house()], { w1: { wall: '#ffffff', ridge: 95 } });
+        expect(ew.obb).toEqual(house().obb);
+        // the front door goes on the wall facing the way the front was seen to face
+        for (const [front, nx, nz] of [[0, 0, -1], [90, 1, 0], [180, 0, 1], [270, -1, 0]] as const) {
+            const [b] = refineBuildings(applyLooks([house()], { w1: { wall: '#ffffff', type: 'low', front } }));
+            const door = frontDoor(b, buildingFacade(b)!)!;
+            expect([Math.round(door.nx) + 0, Math.round(door.nz) + 0], `front ${front}`).toEqual([nx, nz]);
+        }
+    });
+    it('glazing bars, trim, door and boards ride in the facade style, as the vertices keep it', () => {
+        const all = { windows: 'cross', trimColour: TRIM_PALETTE[2], doorColour: DOOR_PALETTE[4], boards: 'lying' } as const;
+        expect(readCode(withCode(1, facadeCode(all)))).toEqual({ style: 1, mull: 3, trim: 3, door: 5, lying: true, brick: false });
+        // a house of brick or render goes as a house, the code saying so
+        expect(readCode(withCode(13, facadeCode({ windows: 'plain' }, true)))).toEqual({ style: 1, mull: 1, trim: 0, door: 0, lying: false, brick: true });
+        // a house's facade data stays 32-bit (mesh-builder.ts: its windows are scattered by the seed)
+        for (let c = 1; c < 576; c++) {
+            expect(readCode(Math.fround(withCode(1, c))), `code ${c}`).toEqual(readCode(withCode(1, c)));
+            expect(Math.floor(withCode(1, c) + 0.5)).toBe(1);
+            expect(withCode(1, c)).toBeGreaterThan(0.5);
+        }
+        expect(withCode(1, 0)).toBe(1);
+        const [b] = refineBuildings(applyLooks([house()], { w1: { wall: '#ffffff', type: 'attic', windows: 'split', trim: '#1c2124', door: '#7c2219' } }));
+        expect(readCode(buildingFacade(b, { style: houseLook(b).style })!.style)).toMatchObject({ style: 1, mull: 2, trim: 2, door: 4 });
+        // a house nobody saw keeps its plain style
+        expect(buildingFacade(house())!.style % 1).toBe(0);
+    });
+    it('two chimneys and a veranda as seen are drawn', () => {
+        const tris = (l: HouseLooks['w1']) => {
+            const [b] = refineBuildings(applyLooks([house()], { w1: l }));
+            const m = new MeshBuilder(), solid = new MeshBuilder();
+            addBuilding(m, b, { details: { solid } });
+            return m.geometry().getAttribute('position').count;
+        };
+        const base = { wall: '#ffffff', type: 'attic' as const, porch: 'gabled' as const, dormers: 0 as const };
+        expect(tris({ ...base, chimneys: 2 })).toBeGreaterThan(tris({ ...base, chimneys: 1 }));
+        expect(tris({ ...base, chimneys: 1 })).toBeGreaterThan(tris({ ...base, chimneys: 0 }));
+        expect(tris({ ...base, chimneys: 0, porch: 'veranda' })).toBeGreaterThan(tris({ ...base, chimneys: 0 }));
+        expect(tris({ ...base, chimneys: 0, porch: 'glazed' })).toBeGreaterThan(tris({ ...base, chimneys: 0 }));
     });
     it('a tile without looks.ts gets the same buildings out as before', () => {
         for (const id of readdirSync(TILES).slice(0, 40)) {

@@ -20,3 +20,4 @@ export * from './tile-looks.ts';
 export * from './country-look.ts';
 export * from './house-details.ts';
 export * from './block-details.ts';
+export * from './seen-facade.ts';

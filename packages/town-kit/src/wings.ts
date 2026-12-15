@@ -67,7 +67,7 @@ const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1,
  * The gable roofs over a building, the main one first; null when its outline is too odd for them.
  * All share the main roof's slope.
  */
-export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'roof'>): RoofPart[] | null {
+export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'roof' | 'ridgeSeen'>): RoofPart[] | null {
   const { cx, cz, angle, len, wid } = b.obb;
   const whole: RoofPart = { cx, cz, angle, u0: -len / 2, u1: len / 2, W: wid / 2, h: b.roof.height, open: [true, true] };
   if (!(b.roof.height > 0)) return null;
@@ -90,8 +90,9 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
     });
   };
   const first = rects[0], lenU = first.u1 - first.u0, lenV = first.v1 - first.v0;
-  const mainW = Math.min(lenU, lenV) / 2;
-  add(first, lenU >= lenV, Math.min(b.roof.height, slope * mainW * 1.15), [true, true], [0, 0]);
+  // a ridge as seen (looks.ts) runs along the obb's u, which applyLooks turned to it
+  const alongU = b.ridgeSeen ? true : lenU >= lenV, mainW = (alongU ? lenV : lenU) / 2;
+  add(first, alongU, b.ridgeSeen ? b.roof.height : Math.min(b.roof.height, slope * mainW * 1.15), [true, true], [0, 0]);
   const k = out[0].h / mainW;
   for (const r of rects.slice(1)) {
     if (Math.min(r.u1 - r.u0, r.v1 - r.v0) < 1.2) continue; // a notch: the flat ceiling covers it

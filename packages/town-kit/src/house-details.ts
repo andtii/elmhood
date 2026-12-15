@@ -15,6 +15,26 @@ const STONE = new Color('#8f8c86'), CONCRETE = new Color('#a3a19b'), TIMBER = ne
 /** Box without the bottom. */
 const box = frameBox;
 
+const PANE = new Color('#1d2629');
+
+/** A glazed wall from (a0, o0) to (a1, o1) in the door's frame: boards to 0.85 m, panes over them to y1. */
+function glazed(m: MeshBuilder, d: LocalFrame, a0: number, o0: number, a1: number, o1: number, y0: number, y1: number, look: HouseLook) {
+  const L = Math.hypot(a1 - a0, o1 - o0);
+  if (L < 0.3) return;
+  const ua = (a1 - a0) / L, uo = (o1 - o0) / L, t = 0.04;
+  const seg = (p: number, q: number, lo: number, hi: number, c: Color, th: number) => {
+    const pa = a0 + ua * p, po = o0 + uo * p, qa = a0 + ua * q, qo = o0 + uo * q;
+    box(m, d, Math.min(pa, qa) - th, Math.max(pa, qa) + th, Math.min(po, qo) - th, Math.max(po, qo) + th, lo, hi, c);
+  };
+  const sill = y0 + 0.85;
+  seg(0, L, y0, sill, look.wall, t);
+  seg(0, L, sill, y1, PANE, 0.015);
+  seg(0, L, sill - 0.02, sill + 0.06, look.trim, t + 0.01);
+  seg(0, L, y1 - 0.1, y1, look.trim, t + 0.01);
+  const n = Math.max(1, Math.round(L / 0.7));
+  for (let i = 0; i <= n; i++) { const p = (L * i) / n; seg(Math.max(0, p - 0.04), Math.min(L, p + 0.04), sill, y1, look.trim, t); }
+}
+
 /** The door the shader draws on the wall `edge`: how far along it (building-material.ts snaps it to the middle of a window bay). */
 export function doorAlong(L: number, at: number, spacing = 3) {
   const bay = L / Math.max(1, Math.floor(L / spacing + 0.5));
@@ -47,9 +67,11 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const fr = main && new LocalFrame(main.cx, main.cz, main.angle, b.base);
   const midU = main ? (main.u0 + main.u1) / 2 : 0, len = main ? main.u1 - main.u0 : 0;
   if (main && fr) {
-    // chimney
-    if (b.chimney ?? chance(id, 'chimney') < 0.88) {
-      const u = midU + (chance(id, 'cu') - 0.5) * len * 0.5, v = (chance(id, 'cv') - 0.5) * main.W * 0.35;
+    // a chimney, or two as seen (looks.ts) towards the ends
+    const chimneys = b.chimneys ?? (b.chimney ?? chance(id, 'chimney') < 0.88 ? 1 : 0);
+    for (let k = 0; k < chimneys; k++) {
+      const u = chimneys === 2 ? midU + (k ? 1 : -1) * len * (0.2 + 0.08 * chance(id, 'cu')) : midU + (chance(id, 'cu') - 0.5) * len * 0.5;
+      const v = (chance(id, 'cv') - 0.5) * main.W * 0.35;
       const col = look.style === FacadeStyle.BrickHouse || chance(id, 'cc') < 0.5 ? BRICK : chance(id, 'cc') < 0.75 ? PLASTER : METAL;
       const hw = chance(id, 'cw') < 0.3 ? 0.48 : 0.32, t = b.height + main.h + 0.75;
       box(m, fr, u - hw, u + hw, v - 0.28, v + 0.28, b.height + main.h * 0.55, t, col);
@@ -95,10 +117,12 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const room = door.room - 0.15;
   const ground = (o: number) => { const [px, pz] = at(0, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
   // a porch as seen (looks.ts) picks the kind the chance would: gabled < 0.35 < flat on posts < 0.55 < hung < 0.72 < steps
-  const kind = b.porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9 }[b.porch] : chance(id, 'porch');
-  const hw = Math.min(room, kind < 0.35 ? 1.35 : 0.95);
+  const kind = b.porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9, veranda: 0.1, glazed: 0.1 }[b.porch] : chance(id, 'porch');
+  // an open or glazed veranda (looks.ts): wider and deeper, its floor the porch's
+  const veranda = b.porch === 'veranda' || b.porch === 'glazed';
+  const hw = Math.min(room, veranda ? 2.1 : kind < 0.35 ? 1.35 : 0.95);
   if (hw < 0.6 || !clear(hw, 0.9)) return;
-  const deep = clear(hw, 2.2) ? 1.35 : 0.8;
+  const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
   const rise = SILL - ground(deep + 0.4);
   if (rise > 2.2) return; // a hillside: the door is somewhere else
   const low = Math.min(ground(0.3), ground(deep + 1.2)) - 0.4;
@@ -122,11 +146,24 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       m.quad(d.P(s * w, 0, y0 - 0.07), d.P(s * w, deep + 0.2, y0 - 0.07), d.P(0, deep + 0.2, y0 + rh - 0.07), d.P(0, 0, y0 + rh - 0.07), look.trim, d.N(-s * k, 0, -1));
       m.quad(d.P(s * w, deep + 0.22, y0 - 0.16), d.P(0, deep + 0.22, y0 + rh - 0.14), d.P(0, deep + 0.22, y0 + rh + 0.03), d.P(s * w, deep + 0.22, y0 + 0.03), look.trim, d.N(0, 1, 0));
       m.quad(d.P(s * w, 0, y0 - 0.12), d.P(s * w, deep + 0.22, y0 - 0.12), d.P(s * w, deep + 0.22, y0), d.P(s * w, 0, y0), look.trim, d.N(s, 0, 0));
-      // railing along the side
       const rail = s * (hw - 0.03);
+      if (b.porch === 'glazed') {
+        // a glazed veranda: boards to the sill, panes over it in white frames, at the side and the front
+        glazed(m, d, rail, 0, rail, deep - 0.02, SILL, y0, look);
+        glazed(m, d, rail, deep - 0.02, s * 0.55, deep - 0.02, SILL, y0, look);
+        solid.quad(d.P(rail, 0, SILL), d.P(rail, deep, SILL), d.P(rail, deep, y0), d.P(rail, 0, y0), look.trim);
+        continue;
+      }
+      // railing along the side, and on a veranda across the front up to the steps
       box(m, d, rail - 0.03, rail + 0.03, 0, deep - 0.08, SILL + 0.82, SILL + 0.9, look.trim);
       for (let o = 0.1; o < deep - 0.15; o += 0.13) box(m, d, rail - 0.02, rail + 0.02, o - 0.02, o + 0.02, SILL, SILL + 0.82, look.trim);
       solid.quad(d.P(rail, 0, SILL), d.P(rail, deep, SILL), d.P(rail, deep, SILL + 0.9), d.P(rail, 0, SILL + 0.9), look.trim);
+      if (veranda) {
+        const a0 = Math.min(s * 0.8, s * (hw - 0.06)), a1 = s * (hw - 0.06), lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+        box(m, d, lo, hi, deep - 0.11, deep - 0.05, SILL + 0.82, SILL + 0.9, look.trim);
+        for (let a = lo + 0.06; a < hi - 0.02; a += 0.13) box(m, d, a - 0.02, a + 0.02, deep - 0.1, deep - 0.06, SILL, SILL + 0.82, look.trim);
+        solid.quad(d.P(lo, deep - 0.08, SILL), d.P(hi, deep - 0.08, SILL), d.P(hi, deep - 0.08, SILL + 0.9), d.P(lo, deep - 0.08, SILL + 0.9), look.trim);
+      }
     }
     m.tri(d.P(-hw, deep + 0.12, y0), d.P(hw, deep + 0.12, y0), d.P(0, deep + 0.12, y0 + rh - 0.1), look.wall, d.N(0, 1, 0));
   } else if (kind < 0.72) {

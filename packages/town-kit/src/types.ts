@@ -18,7 +18,12 @@ export type GenBuilding = {
   houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; trimColour?: string;
   /** from the tile's looks.ts: the roof's shape as seen (refineBuildings keeps it), whether it has a
    *  chimney, how many dormers, and what is over the front door; left out, the id decides */
-  roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; porch?: 'gabled' | 'flat' | 'hung' | 'steps';
+  roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed';
+  /** from the tile's looks.ts: the ridge runs along obb's u as seen; the front (door, porch, dormers)
+   *  faces this compass bearing (degrees); the roof is this high over the walls (m) */
+  ridgeSeen?: boolean; front?: number; roofHeightSeen?: number;
+  /** from the tile's looks.ts: the windows' glazing bars, the front door's colour, lying boards, two chimneys */
+  windows?: 'plain' | 'split' | 'cross'; doorColour?: string; boards?: 'standing' | 'lying'; chimneys?: 0 | 1 | 2;
 };
 
 export type GenTile = {

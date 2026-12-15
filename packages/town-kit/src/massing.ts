@@ -12,6 +12,7 @@ import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour } from './block-details.ts';
 import { addHouseDetails, type HouseSite } from './house-details.ts';
 import { FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
+import { facadeCode, withCode } from './seen-facade.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
 const OVERHANG = 0.35; // pitched roofs stick out past the walls
@@ -152,10 +153,17 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   if (!style) return undefined;
   const seed = buildingSeed(b.id);
   const levels = facadeLevels(b, style);
+  // a house as seen (looks.ts): its glazing bars, trim, door and boards ride in the style (seen-facade.ts)
+  const house = style === FacadeStyle.House || style === FacadeStyle.BrickHouse;
+  const code = house ? facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards: b.boards }, style === FacadeStyle.BrickHouse) : 0;
+  // and its front faces the way it was seen to: as a street out there would make it
+  const street: XZ | undefined = b.front !== undefined
+    ? [b.obb.cx + 40 * Math.sin((b.front * Math.PI) / 180), b.obb.cz - 40 * Math.cos((b.front * Math.PI) / 180)]
+    : opts.street;
   return {
-    style, base: b.base, seed, wallTop: b.height,
+    style: withCode(style, code), base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
-    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, opts.street, opts.taken ?? opts.details?.site?.taken),
+    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, street, opts.taken ?? opts.details?.site?.taken),
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
   };
 }
