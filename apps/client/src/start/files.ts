@@ -5,5 +5,10 @@ export function gameFiles(content: string | null | undefined, max = 200): string
     return content.split(/\s+/).filter((f) => /^\/[\w./-]+\.(?:js|css)$/.test(f) && !f.includes('..') && !f.startsWith('//')).slice(0, max);
 }
 
+/** How the page fetches `file` ahead without running it: `prefetch` where the browser has it, else (Safari, and every
+ *  browser on an iPhone or iPad) `preload`. Either way the game's import() then uses what came. */
+export const aheadLink = (file: string, prefetch: boolean): { rel: 'prefetch' } | { rel: 'preload'; as: 'script' | 'style' } =>
+    prefetch ? { rel: 'prefetch' } : { rel: 'preload', as: file.endsWith('.css') ? 'style' : 'script' };
+
 /** Fetch the game's files ahead? Not when the browser has been asked to save data. */
 export const shouldPrefetch = (saveData: boolean | undefined) => !saveData;

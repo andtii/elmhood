@@ -1,10 +1,10 @@
 // A tile's looks.ts (town-kit's tile-looks.ts): what a line gives comes through, a tile without one
 // is as it was, and every committed looks.ts names only its own tile's buildings, none hand-made.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, roofParts, houseLook, houseType, isHouse, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
-import { looksByTile } from './tileIndex.ts';
+import { hasTile, loadTile, lookLoaders } from './tileIndex.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 
@@ -108,8 +108,16 @@ describe('looks', () => {
             expect(applyLooks(t.buildings, {})).toEqual(t.buildings);
         }
     });
-    it('every committed looks.ts names its own tile\'s buildings, none with a building.tsx', () => {
-        for (const [id, looks] of looksByTile) {
+    it('a tile comes with its looks on', async () => {
+        const id = '+49_+31', looks = await lookLoaders.get(id)!();
+        await vi.waitFor(() => expect(hasTile(id)).toBe(true));       // its town's list has come
+        const t = await loadTile(id)!;
+        for (const [bid, l] of Object.entries(looks)) expect(t.buildings.find((b) => b.id === bid)?.colour, bid).toBe(l.wall);
+    });
+    it('every committed looks.ts names its own tile\'s buildings, none with a building.tsx', async () => {
+        expect(lookLoaders.size).toBeGreaterThan(10);
+        for (const [id, load] of lookLoaders) {
+            const looks = await load();
             const t = JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
             const ids = new Set(t.buildings.map((b) => b.id));
             for (const [bid, l] of Object.entries(looks)) {
