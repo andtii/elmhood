@@ -11,7 +11,7 @@ const WHITE = new Color('#e3e2dc'), GREY = new Color('#aeb4bb'), EDGE = new Colo
 
 /** u along the front from the south-west corner eastwards, v out to the south. */
 const SW: [number, number] = [1297.3, 119], SE: [number, number] = [1331.5, 124.6];
-const FLOOR = 144.45, L = Math.hypot(SE[0] - SW[0], SE[1] - SW[1]);
+const FLOOR = 145.80, L = Math.hypot(SE[0] - SW[0], SE[1] - SW[1]);
 const frame = () => new LocalFrame(SW[0], SW[1], Math.atan2(SE[1] - SW[1], SE[0] - SW[0]), FLOOR);
 /** The hall: its front set back under the canopy, its back; the low part along the east side; the loading dock; the pier at the front's west end. */
 const HU = 31.6, FRONT = -4, BACK = -67.8, LOW0 = -20.5, LOW1 = -37.8, DOCK = -76.9, DU = 22.2, PIER = 2.4;

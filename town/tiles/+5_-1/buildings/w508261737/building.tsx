@@ -11,7 +11,7 @@ const BOARDS = new Color('#63554b'), RED = new Color('#c9252c'), ROOF = new Colo
 
 /** u along the car park side from its north-east corner westwards, v out over the car park. */
 const NE: [number, number] = [1336.9, 202], NW: [number, number] = [1313.9, 197.4];
-const FLOOR = 144.02, L = Math.hypot(NW[0] - NE[0], NW[1] - NE[1]), D = 10.9, EAVE = 3.35, RIDGE = 4.5;
+const FLOOR = 145.47, L = Math.hypot(NW[0] - NE[0], NW[1] - NE[1]), D = 10.9, EAVE = 3.35, RIDGE = 4.5;
 
 export default detail('sibylla', (s) => {
     const { m } = s, f = new LocalFrame(NE[0], NE[1], Math.atan2(NW[1] - NE[1], NW[0] - NE[0]), FLOOR), gy = groundIn(s, f, FLOOR);

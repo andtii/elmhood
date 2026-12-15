@@ -11,7 +11,7 @@ const BOARD = new Color('#a39e95'), GREEN = new Color('#1d3b2f'), SLAT = new Col
 
 /** u along the drive-through side from the north corner to the west one, v out from it. */
 const N: [number, number] = [1477.2, 176.7], W: [number, number] = [1457, 196.8];
-const FLOOR = 145.75, L = Math.hypot(W[0] - N[0], W[1] - N[1]), D = 30.8, H = 6.2, YARD = 3.2;
+const FLOOR = 146.05, L = Math.hypot(W[0] - N[0], W[1] - N[1]), D = 30.8, H = 6.2, YARD = 3.2;
 const frame = () => new LocalFrame(N[0], N[1], Math.atan2(W[1] - N[1], W[0] - N[0]), FLOOR);
 
 /** The building, and the walled yard at its north corner. */
