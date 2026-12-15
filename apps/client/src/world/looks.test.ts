@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { applyLooks, houseLook, houseType, isHouse, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, applyLooks, houseLook, houseType, isHouse, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { looksByTile } from './tileIndex.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -45,6 +45,32 @@ describe('looks', () => {
         const l = houseLook(refineBuildings(applyLooks([house()], { w1: { wall: '#123456' } }))[0]);
         expect(l.type).toBe(plain.type);
         expect(hex(l.roof)).toBe(hex(plain.roof));
+    });
+    it('the roof shape as seen stays, also where the pipeline would have made gables of a hip', () => {
+        const l: HouseLooks = { w1: { wall: '#ffffff', type: 'low', roofShape: 'hipped' } };
+        const [hip] = refineBuildings(applyLooks([house({ rect: 0.8 })], l));
+        expect(hip.roof.shape).toBe('hipped');
+        expect(refineBuildings([house({ rect: 0.8, roof: { shape: 'hipped', height: 2.5 } })])[0].roof.shape).toBe('gabled');
+        const [flat] = refineBuildings(applyLooks([house()], { w1: { wall: '#ffffff', roofShape: 'flat' } }));
+        expect(flat.roof).toMatchObject({ shape: 'flat', height: 0 });
+        const [up] = refineBuildings(applyLooks([house({ roof: { shape: 'flat', height: 0 } })], { w1: { wall: '#ffffff', type: 'attic', roofShape: 'gabled' } }));
+        expect(up.roof.shape).toBe('gabled');
+        expect(up.roof.height).toBeGreaterThan(2.5);
+    });
+    it('a chimney, dormers and the porch as seen are drawn', () => {
+        const tris = (l: HouseLooks['w1']) => {
+            const [b] = refineBuildings(applyLooks([house()], { w1: l }));
+            const m = new MeshBuilder(), solid = new MeshBuilder();
+            addBuilding(m, b, { details: { solid } });
+            return m.geometry().getAttribute('position').count;
+        };
+        const base = { wall: '#ffffff', type: 'attic' as const, porch: 'steps' as const, dormers: 0 as const };
+        expect(tris({ ...base, chimney: true })).toBeGreaterThan(tris({ ...base, chimney: false }));
+        expect(tris({ ...base, chimney: false, dormers: 1 })).toBeGreaterThan(tris({ ...base, chimney: false }));
+        expect(tris({ ...base, chimney: false, dormers: 2 })).toBeGreaterThan(tris({ ...base, chimney: false, dormers: 1 }));
+        expect(tris({ ...base, chimney: false, porch: 'gabled' })).toBeGreaterThan(tris({ ...base, chimney: false }));
+        // a hipped house keeps its chimney
+        expect(tris({ ...base, roofShape: 'hipped', chimney: true })).toBeGreaterThan(tris({ ...base, roofShape: 'hipped', chimney: false }));
     });
     it('a tile without looks.ts gets the same buildings out as before', () => {
         for (const id of readdirSync(TILES).slice(0, 40)) {
