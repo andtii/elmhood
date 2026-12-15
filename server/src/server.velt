@@ -9,6 +9,7 @@ import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./t
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic } from "./traffic";
 import { loadBoards } from "./boardgames";
+import { TickMeter, TickTimes } from "./meter";
 import { ClaimResult } from "./bodies";
 import { decodeClient, Bike, GamesSave, ServerMessage, GameInfo, PROTOCOL_VERSION, TICK_HZ } from "./protocol";
 import { trainLoop, currentBoard, keptTrains, takeTrains, TrainsKept } from "./trains";
@@ -460,9 +461,10 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, keys
   }
 }
 
-async function tickLoop(world: shared<Mutex<World>>) {
+async function tickLoop(world: shared<Mutex<World>>, meter: shared<Mutex<TickMeter>>) {
   const ticker = new Ticker(1000 / TICK_HZ);
   while (await ticker.tick()) {
+    const start = performance.now();
     const now = Date.now();
     const out: Outgoing[] = world.with((w) => w.snapshots());
     const games: GameInfo[] = world.with((w) => w.games(now));
@@ -524,6 +526,8 @@ async function tickLoop(world: shared<Mutex<World>>) {
     for (const b of bikes) {
       sends.push(reply(b.socket, { type: "bikes", list: b.list }));
     }
+    const end = performance.now();
+    meter.with((m) => m.tick(start, end));
     await Promise.all(sends);
   }
 }
@@ -561,7 +565,8 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   console.log(`games: ${boards.length} board${boards.length == 1 ? "" : "s"}`);
   const world = shared(new Mutex<World>(w0));
   const ids = shared(0);
-  spawn(tickLoop(world));
+  const meter = shared(new Mutex<TickMeter>(new TickMeter()));
+  spawn(tickLoop(world, meter));
   spawn(trainLoop());
   spawn(planeLoop());
   spawn(roadLoop());
@@ -620,7 +625,9 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
       // where Cloudflare placed the container (its runtime sets these), coarse: the region and the country
       const region = process.env["CLOUDFLARE_REGION"] ?? "";
       const country = process.env["CLOUDFLARE_COUNTRY_A2"] ?? "";
-      return Response.json({ ok: true, players: n, region: region, country: country });
+      // how the tick kept its time over the last minute (meter.velt), ms
+      const tick: TickTimes = meter.with((m) => m.times());
+      return Response.json({ ok: true, players: n, region: region, country: country, tick: tick });
     }
     return new Response("elmhood game server: connect a WebSocket to /ws\n");
   });
