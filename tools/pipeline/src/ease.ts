@@ -62,3 +62,11 @@ function lakeDistance(px: readonly [number, number][]) {
     return d >= R ? Infinity : d;
   };
 }
+
+/** Whether `share` gives any of the old ground in `box` (and `pad` metres round it), looked at every `step`
+ *  metres: a town on the new ground whose box no held lake reaches is built on the new alone, byte for byte as
+ *  before. Pure. */
+export function reaches(share: (x: number, z: number) => number, box: Box, pad: number, step = 10): boolean {
+  for (let x = box.minX - pad; x <= box.maxX + pad; x += step) for (let z = box.minZ - pad; z <= box.maxZ + pad; z += step) if (share(x, z) > 0) return true;
+  return false;
+}

@@ -1,8 +1,9 @@
 # The ground from Lantmäteriet
 
 Lane `core:lm-ground`. Status: the far ground, the line and the light ground between the towns have it
-(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages and Liatorp. Diö and Älmhult
-are still on Copernicus, and so is the ground round them and round the lakes by them (below).
+(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages, Liatorp and Diö, but for
+Diö's shore by Möckeln. Älmhult is still on Copernicus, and so is the ground round it and round the lakes by it
+(below).
 
 ## Why
 
@@ -57,6 +58,12 @@ Copernicus has it at 134.0. So a lake that would lie on both keeps the old groun
 150 m out, until the last town by it is switched. Today that is nine lakes; Möckeln, between Älmhult and
 Diö, is the one that shows: the ground round it changes last. Of the region's 2,340 km² some 190 are
 still on the old ground.
+
+A town on the new ground that such a lake reaches into keeps it there too (`loadDem`: its tiles are eased as
+the far blocks round it are, and only where a held lake reaches into them, `reaches` in `ease.ts`). That is Diö
+today: its houses by the lake stand on the old ground, the rest of it on the new. The line round such a town
+is smoothed as a town's (`build-line.ts`), as it was while the town was on the old ground, since on its old
+part the line keeps the heights it had: else it steps where that part ends.
 
 Stenbrohult's church stands by Möckeln with its height written down (`BASE` in
 `town/sites/stenbrohult/church.ts`): it changes in the same pull request as the ground there.
@@ -224,8 +231,9 @@ the ground moved.
    2.5 m (the middle; 90 % between −8.0 and −0.1 m), and its houses with it, 2.0 m (−5.7 to −0.3). Where they fell
    most, Copernicus had them on knolls of its own under the trees and gardens, 2 to 3 m of plinth over a level
    street; on Lantmäteriet's ground they stand on the street's level. On the open bed of the railway the two
-   grounds were 0.5 m apart. Diö lies by Möckeln, so its shore keeps the old ground until Älmhult goes over: a
-   town's own tiles are to be eased round a held lake as the far blocks are. A town new to the region (Eneryda,
+   grounds were 0.5 m apart. Diö is done but for its shore by Möckeln, which keeps the old ground until Älmhult
+   goes over (above): its ground fell 7.0 m where it fell most (5 %), its houses 0.4 m in the middle and 3.6 m
+   where they fell most; the line east of it 3.4 m, onto its bed through the forest. A town new to the region (Eneryda,
    Virestad, Häradsbäck, Delary, Hallaryd, Göteryd, Pjätteryd) stands on Lantmäteriet's ground from the start (`eneryda`, `virestad`, `haradsback`,
    `delary`, `hallaryd`, `goteryd`, `pjatteryd` in `LM_AREAS`).
 4. **Älmhult's heights against one number**: no change in the game, only so that they can move together.

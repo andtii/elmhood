@@ -19,6 +19,7 @@ import { LINE_TOWNS, lineRect } from './line.ts';
 import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { meetLine } from './rail-seam.ts';
 import { cutRail, loadBorder } from './border.ts';
+import { reaches } from './ease.ts';
 
 const grid = loadGrid(), f = frame(grid), r = lineRect(loadRegion()), s = grid.tileSize;
 // the terrain over the whole line
@@ -28,9 +29,12 @@ const dem = withGroundFixes(await loadDem({ ...grid, area: { txMin: Math.floor(r
 // the towns whose tracks are built on their own (town/rail.gen.json, town/areas/<key>/rail.gen.json):
 // there the line keeps to a town's smoothing, so the two agree (rail.ts, mainChainHeights)
 const region = loadRegion(), pad = EXTENT_PAD;
-// (a town whose file says `heights: line` took them from the line: build.ts)
+// (a town whose file says `heights: line` took them from the line: build.ts). A town on the new ground that a
+// lake on the old still reaches (Diö by Möckeln) counts too: on its old part the line keeps the heights it had,
+// and they were smoothed as a town's, so the line round it is smoothed so as well, or it steps where that ends
 const ownHeights = (key: string) => { const f = join(TOWN, 'areas', key, 'rail.gen.json'); return existsSync(f) && JSON.parse(readFileSync(f, 'utf8')).heights !== 'line'; };
-const built = region.towns.filter((t) => t.name === 'Älmhult' || ownHeights(areaKey(t.name)))
+const held = (t: { minX: number; maxX: number; minZ: number; maxZ: number }) => !!dem.eased && reaches(dem.eased.share, t, 0, 25);
+const built = region.towns.filter((t) => t.name === 'Älmhult' || ownHeights(areaKey(t.name)) || (LINE_TOWNS.includes(t.name) && held(t)))
   .map((t) => ({ minX: t.minX - pad, maxX: t.maxX + pad, minZ: t.minZ - pad, maxZ: t.maxZ + pad }));
 const out = join(TOWN, 'line.gen.json');
 /** The towns' own tracks, where they run on beyond their boxes, on the line's heights. */
