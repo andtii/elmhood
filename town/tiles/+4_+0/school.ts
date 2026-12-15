@@ -4,10 +4,12 @@
 import { Color } from 'three';
 import { CladWall, LocalFrame, MeshBuilder, frameBox, glaze, type GenBuilding } from '@elmhood/town-kit';
 
-/** Heights are metres over this, some way under the lowest ground round the school. */
+/** Heights are metres over this: the ground is 1 to 2 m over it, and 1 m under it in the cellar yard to the west. */
 export const BASE = 144;
+/** The parts in the east and south-east, the swimming hall too, count their heights from this much lower. */
+export const EAST = -3.2;
 /** The corner the frame starts from (OSM w260626004's first point) and how the wings lie. */
-export const schoolFrame = () => new LocalFrame(1216.4, -140, 0.1726, BASE);
+export const schoolFrame = (up = 0) => new LocalFrame(1216.4, -140, 0.1726, BASE + up);
 
 export const BRICK = new Color('#e3ded5'), CONCRETE = new Color('#b9b5ac'), WOOD = new Color('#c08350'), SHINGLE = new Color('#9b7d5a'), LEDGE = new Color('#e8e8e4'), ROOF = new Color('#4d5156'), EDGE = new Color('#33373b'), WHITE = new Color('#eceae5'), GALV = new Color('#b4b9bb'), BLACK = new Color('#34383d');
 

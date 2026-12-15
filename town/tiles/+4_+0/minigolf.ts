@@ -5,7 +5,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import type { Course, HolePlace } from '../../../apps/client/src/minigolf/course.ts';
 import { schoolFrame } from './school.ts';
 
-const FLOOR = 139.5, CEILING = 142.6, GROUND = 144.7;
+const FLOOR = 137.7, CEILING = 140.8, GROUND = 142.95;
 // the door in the west wing's cellar wall (u = −89.5), where the rail in front of it has its gap
 const DOOR_V = -26.3;
 // the room in the school's frame (u east, v south): under the plaza and the car park, clear of the school's foundations
@@ -25,7 +25,8 @@ export function course(_tile: GenTile): Course {
         const cols = r % 2 ? [...COLS].reverse() : COLS;
         cols.forEach((u, c) => { const p = at(u, v, FLOOR); holes.push({ n: r * 6 + c + 1, x: p.x, z: p.z, y: FLOOR, yaw: yawOf(north[0], north[2]) }); });
     });
-    const door = at(-89.5, DOOR_V, GROUND), outside = at(-90.6, DOOR_V, GROUND), back = at(-92.4, DOOR_V, GROUND), below = at(-100.2, -21.5, FLOOR), stair = at(-97.5, -20.5, FLOOR);
+    // `outside` is clear of the walk over the door, so that the entrance's sign stands free of it
+    const door = at(-89.5, DOOR_V, GROUND), outside = at(-92.1, DOOR_V, GROUND), back = at(-94, DOOR_V, GROUND), below = at(-100.2, -21.5, FLOOR), stair = at(-97.5, -20.5, FLOOR);
     return {
         id: 'haganas',
         name: 'Bangolfen i Haganäs',
