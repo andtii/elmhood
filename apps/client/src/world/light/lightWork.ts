@@ -11,6 +11,7 @@ import type { Packed, Trimesh } from '../packed.ts';
 import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
+import { crossingGround, levelCrossings } from './crossings.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 import { LIGHT, LAKE_N } from './size.ts';
 import { gridHeight, onSplit } from '../../../../../packages/protocol/src/gridHeight.ts';
@@ -324,6 +325,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     const lakes = lakesOf(b, classes, c.x, c.z, lakeWindow);
     // the banks up to the bridges over the line (banks.ts): the ground raised to them, but never within RAIL_ROOM of a rail
     const { banks, overpasses } = banksNear(farRoads, c.x, c.z, LIGHT, LIGHT_STEP * 2);
+    // the level crossings near it (crossings.ts): the ground raised to the rails where a road goes over the track
+    const crossings = levelCrossings(farRoads, rails, (x, z) => blockHeight(b, x, z), BANK, c.x, c.z, LIGHT);
     const heights = new Float32Array(LIGHT_N * LIGHT_N), shore = new Float32Array(LIGHT_N * LIGHT_N * 2);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP;
@@ -337,6 +340,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         // so that no part of the drawn ground comes up over the rail (in a cutting the bed is that wide)
         const r = nearestRail(rails, x, z, BED_REACH);
         if (r) h = Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2));
+        if (crossings.length) h = crossingGround(crossings, x, z, h);
         heights[j * LIGHT_N + i] = h;
     }
     stitchEdges(heights, edges);
@@ -382,7 +386,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
         if (i >= 0 && i < LIGHT_N && j >= 0 && j < LIGHT_N) return heights[j * LIGHT_N + i]!;
         const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP, r = nearestRail(rails, x, z, BED_REACH);
         const h = site(x, z, banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))));
-        return r ? Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2)) : h;
+        const g = r ? Math.min(h, r.y - BED_UNDER - BED_FALL * Math.max(0, r.d - 2.2)) : h;
+        return crossings.length ? crossingGround(crossings, x, z, g) : g;
     };
     const normals = new Float32Array(LIGHT_N * LIGHT_N * 3);
     for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
@@ -396,7 +401,8 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
             overpasses.filter((o) => { const m = mid(o.pts); return m[0] >= c.x && m[0] < c.x + LIGHT && m[1] >= c.z && m[1] < c.z + LIGHT; }),
             rails, (x, z) => banked(banks, rails, x, z, graded(rails, x, z, blockHeight(b, x, z))),
             // the stone laid on the bank's front under each end of a deck
-            overpasses.filter((o) => o.r.b === 'over').flatMap((o) => conesOf(o, rails, (x, z) => graded(rails, x, z, blockHeight(b, x, z))))) : null };
+            overpasses.filter((o) => o.r.b === 'over').flatMap((o) => conesOf(o, rails, (x, z) => graded(rails, x, z, blockHeight(b, x, z)))),
+            crossings) : null };
 }
 
 /** Ground height `h` at (x, z) with the banks over it, but not within RAIL_ROOM of a rail (a bank's front ends before:

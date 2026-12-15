@@ -8,6 +8,7 @@
 // Draw calls per tile: ballast, masts, cantilevers, wires, and rails (rails.ts) and sleepers by the piece.
 import { deckOver } from './decks.ts';
 import { buildRailBridges, trackFloor } from './bridges.ts';
+import { crossingMesh } from './crossings.ts';
 import {
     BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, LineBasicMaterial, LineSegments, Matrix4,
     MeshStandardMaterial, Mesh, Quaternion, Vector3,
@@ -385,6 +386,9 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     if (pieces.length) root.add(...pieces);
     yield;
     if (sleepers.length) root.add(...sleeperMeshes(sleepers, disposables));
+    // the level crossings' panels and signs (crossings.ts)
+    const crossings = crossingMesh(t, data);
+    if (crossings) { root.add(crossings); disposables.push(crossings.geometry); }
     if (masts.length) {
         const mi = new InstancedMesh(mastGeo, steelMat, masts.length);
         const ci = new InstancedMesh(cantileverGeo, steelMat, masts.length);
