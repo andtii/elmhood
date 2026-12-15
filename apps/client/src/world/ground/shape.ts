@@ -25,12 +25,16 @@ const PAVING = {
 /** Road / pavement / kerb / path / marking / bridge / underpass / platform geometry for one tile. */
 export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly Strip[] = []): GroundShape {
     const surface = new SurfaceBuilder(), marks = new SurfaceBuilder(), struct = new SurfaceBuilder();
-    buildRoads(t, surface, marks, streets);
     // the gardens' paths and drives
-    for (const s of strips) {
-        const [c, type] = PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
-        ribbon(surface, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type);
-    }
+    const gardens = [SLABS, ASPHALT, GRAVEL].map((look) => {
+        const b = new SurfaceBuilder();
+        for (const s of strips) {
+            const [c, type] = PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
+            if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type);
+        }
+        return b;
+    });
+    buildRoads(t, surface, marks, streets, gardens);
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
     const cuts = [...buildGraded(t, graded, struct, marks), ...buildUnderpass(t, struct)];

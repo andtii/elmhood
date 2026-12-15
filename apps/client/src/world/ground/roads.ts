@@ -9,6 +9,7 @@ import { Field, polygonise, type Seg } from './field.ts';
 import { mergedTriangles } from './merge.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './surf.ts';
+import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
@@ -29,6 +30,8 @@ export const KERB_H = 0.12;
 const PAVE_TOP = ROAD_LIFT + KERB_H;
 const KERB_W = STREET.kerb; // shared with the pipeline, which keeps furniture and trees off the road
 const PATH_LIFT = 0.03;
+/** A path less than this (m) under a street, or sticking up through it, is cut away there. */
+const STREET_CLEAR = 0.01;
 const PAVE_W = STREET.pavement;
 const MERGE = 5; // field cells per terrain cell
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
@@ -39,7 +42,8 @@ const C = {
     paintWorn: tint('#d8d7cf'),
 };
 
-export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData): Field {
+/** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else. */
+export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = []): Field {
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
@@ -141,32 +145,6 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         edges(segs, fp, () => 0, (a, b, na, nb) => skirt(surface, g, a, b, na, nb, PAVE_TOP, C.kerb, SURF.granite, true));
     }
 
-    // --- footways, paths, tracks, steps: ribbons
-    for (const r of roads) {
-        if (DRIVE.has(r.kind) || r.bridge) continue;
-        const s = r.surface ?? '';
-        let c: Tint, type: number;
-        if (PAVERS.has(s) || r.kind === 'steps' || r.kind === 'pedestrian') { c = s === 'paving_stones' || s === 'sett' ? C.pavers : C.slabs; type = SURF.slabs; }
-        else if (s === 'asphalt' || (r.kind === 'footway' && !GRAVEL.has(s)) || r.kind === 'cycleway') { c = C.asphaltWalk; type = SURF.asphalt; }
-        else { c = r.kind === 'track' || r.kind === 'bridleway' ? C.track : C.gravel; type = SURF.gravel; }
-        ribbon(surface, g, r.pts, r.width, PATH_LIFT, c, type);
-    }
-    // frontage paving beside a pedestrian street: flat, at path level, in the street's own stone
-    const roadById = new Map(roads.map((r) => [r.edge, r]));
-    for (const a of pavedAreas) {
-        if (a.level !== 'walk') continue;
-        const s = roadById.get(a.road ?? '')?.surface ?? '';
-        const c = s === 'paving_stones' || s === 'sett' ? C.pavers : C.slabs;
-        const ring = a.ring.map(([x, z]) => new Vector2(x, z));
-        const at = (x: number, z: number) => { const [nx, ny, nz] = normal(g, x, z); return surface.v(x, H(x, z) + PATH_LIFT * 0.6, z, nx, ny, nz, c, x, z, SURF.slabs, 0.85); };
-        const ids = a.ring.map(([x, z]) => at(x, z));
-        const tris = ShapeUtils.triangulateShape(ring, []);
-        // a shop's forecourt (pipeline shop-fronts.ts) runs out across the ground: in pieces of at most 2 m,
-        // each on the ground, so the lawn under it never shows through a long triangle
-        if (a.id?.startsWith('front:')) for (const [i, j, k] of tris) drape(a.ring[i], a.ring[j], a.ring[k], 2, (p, q, r) => surface.triUp(at(...p), at(...q), at(...r), true));
-        else for (const [i, j, k] of tris) surface.triUp(ids[i], ids[j], ids[k], true);
-    }
-
     // the cobbled ring round a roundabout's island, which long vehicles cut across: up from a low lip
     for (const a of pavedAreas) {
         const inner = a.holes?.[0];
@@ -208,11 +186,44 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         }
     }
 
+    // --- footways, paths, tracks, steps: ribbons, one kind of surface at a time. Where two lie on the same spot only
+    // one is there (layers.ts): paving over asphalt over gravel over a track, and the streets over them all
+    const looks = [C.pavers, C.slabs, C.asphaltWalk, C.gravel, C.track], byLook = looks.map(() => new SurfaceBuilder()), flat = new SurfaceBuilder();
+    for (const r of roads) {
+        if (DRIVE.has(r.kind) || r.bridge) continue;
+        const s = r.surface ?? '';
+        let c: Tint, type: number;
+        if (PAVERS.has(s) || r.kind === 'steps' || r.kind === 'pedestrian') { c = s === 'paving_stones' || s === 'sett' ? C.pavers : C.slabs; type = SURF.slabs; }
+        else if (s === 'asphalt' || (r.kind === 'footway' && !GRAVEL.has(s)) || r.kind === 'cycleway') { c = C.asphaltWalk; type = SURF.asphalt; }
+        else { c = r.kind === 'track' || r.kind === 'bridleway' ? C.track : C.gravel; type = SURF.gravel; }
+        ribbon(byLook[looks.indexOf(c)], g, r.pts, r.width, PATH_LIFT, c, type);
+    }
+    // frontage paving beside a pedestrian street: flat, at path level, in the street's own stone
+    const roadById = new Map(roads.map((r) => [r.edge, r]));
+    for (const a of pavedAreas) {
+        if (a.level !== 'walk') continue;
+        const s = roadById.get(a.road ?? '')?.surface ?? '';
+        const c = s === 'paving_stones' || s === 'sett' ? C.pavers : C.slabs;
+        const ring = a.ring.map(([x, z]) => new Vector2(x, z));
+        const at = (x: number, z: number) => { const [nx, ny, nz] = normal(g, x, z); return flat.v(x, H(x, z) + PATH_LIFT * 0.6, z, nx, ny, nz, c, x, z, SURF.slabs, 0.85); };
+        const ids = a.ring.map(([x, z]) => at(x, z));
+        const tris = ShapeUtils.triangulateShape(ring, []);
+        // a shop's forecourt (pipeline shop-fronts.ts) runs out across the ground: in pieces of at most 2 m,
+        // each on the ground, so the lawn under it never shows through a long triangle
+        if (a.id?.startsWith('front:')) for (const [i, j, k] of tris) drape(a.ring[i], a.ring[j], a.ring[k], 2, (p, q, r) => flat.triUp(at(...p), at(...q), at(...r), true));
+        else for (const [i, j, k] of tris) flat.triUp(ids[i], ids[j], ids[k], true);
+    }
     // --- markings
     markings(t, drive, fc, compat, marks, g, zebras);
     if (streets) paintStreets(t, streets, marks, fc);
     layIron(t, drive.filter((d) => d.kerb && d.cls === 0 && d.r.kind !== 'service' && !d.r.bridge && !d.r.tunnel).map((d) => ({ pts: d.r.pts, width: d.r.width, edge: d.r.edge })), marks, fc,
         (p) => !dips.some((d) => Math.hypot(p[0] - d.q[0], p[1] - d.q[1]) < d.w / 2 + 2.5));
+
+    // the paths under each other, under the streets and under a zebra's ends
+    const paths = new Layers(), streetsTop = new Layers(), own = new SurfaceBuilder();
+    for (const b of [...byLook, flat, ...gardens]) { paths.lay(b, own); paths.over(b); }
+    streetsTop.over(surface); streetsTop.over(marks);
+    streetsTop.lay(own, surface, STREET_CLEAR);
     return fc;
 }
 
