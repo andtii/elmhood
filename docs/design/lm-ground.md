@@ -1,8 +1,8 @@
 # The ground from Lantmäteriet
 
 Lane `core:lm-ground`. Status: the far ground, the line and the light ground between the towns have it
-(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`). The six towns are still on Copernicus, and so
-is the ground round them and round the lakes by them (below).
+(`LM_AREAS` in `tools/pipeline/src/lm.ts`: `far`, `line`), and so do the villages and Liatorp. Diö and Älmhult
+are still on Copernicus, and so is the ground round them and round the lakes by them (below).
 
 ## Why
 
@@ -220,7 +220,12 @@ the ground moved.
 1. Download, switch, list. Done.
 2. **The far ground, the line and the light ground between the towns** (`far`, `line`), and the credit. Done.
    Then the houses that are missing in Liatorp, which don't wait for the ground.
-3. **Diö, Liatorp**, one at a time, with their landmarks and Diö's ice. A town new to the region (Eneryda,
+3. **Liatorp, then Diö**, one at a time, with their landmarks and Diö's ice. Liatorp is done: its ground fell
+   2.5 m (the middle; 90 % between −8.0 and −0.1 m), and its houses with it, 2.0 m (−5.7 to −0.3). Where they fell
+   most, Copernicus had them on knolls of its own under the trees and gardens, 2 to 3 m of plinth over a level
+   street; on Lantmäteriet's ground they stand on the street's level. On the open bed of the railway the two
+   grounds were 0.5 m apart. Diö lies by Möckeln, so its shore keeps the old ground until Älmhult goes over: a
+   town's own tiles are to be eased round a held lake as the far blocks are. A town new to the region (Eneryda,
    Virestad, Häradsbäck, Delary, Hallaryd, Göteryd, Pjätteryd) stands on Lantmäteriet's ground from the start (`eneryda`, `virestad`, `haradsback`,
    `delary`, `hallaryd`, `goteryd`, `pjatteryd` in `LM_AREAS`).
 4. **Älmhult's heights against one number**: no change in the game, only so that they can move together.
