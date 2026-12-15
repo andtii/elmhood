@@ -468,7 +468,6 @@ async function receive(ws: WebSocket): Promise<WsMessage | null> {
 }
 
 async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]) {
-  opened();
   let m = await receive(ws);
   while (m != null) {
     if (!m.isBinary && !(await handle(ws, id, m.text, world, matches, keys))) {
@@ -662,6 +661,8 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
     }
     if (path === "/ws" && isWebSocketRequest(req)) {
       const up = upgradeWebSocket(req);
+      // counted before it is answered: whoever asks the server next hears of it (`ended` in session)
+      opened();
       spawn(session(up.socket, ids.add(1), world, matches, keys.clone()));
       return up.response;
     }

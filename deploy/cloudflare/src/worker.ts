@@ -540,7 +540,12 @@ export class GameServer extends DurableObject<Env> {
     private async letSleep(): Promise<void> {
         const c = this.ctx.container!;
         const slept = await this.quiet.sleep(Date.now, {
-            save: async () => { await this.keepAll(); await this.history.keep(); },
+            save: () => this.keepAll(),
+            ask: async () => {
+                const s = await this.history.hear(Date.now());
+                await this.history.keep();
+                return s?.emptyMs ?? null;
+            },
             stop: () => this.stop('sleep'),
         }).catch((e: Error) => { console.error(`letting the server sleep failed: ${e.message}`); return false; });
         if (slept) console.log(`server: nobody for ${SLEEP_MS / 60_000} min, stopped${c.running ? ' (still running)' : ''}`);

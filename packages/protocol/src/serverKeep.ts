@@ -157,12 +157,19 @@ export class Quiet {
         return this.coming === 0 && this.from !== null && now - this.from >= SLEEP_MS && now - this.used >= SLEEP_MS;
     }
 
-    /** Lets the server sleep if its time has come. `save`: what outlives it, first. Somebody who comes
+    /** Lets the server sleep if its time has come. `save`: what outlives it, first. `ask`: how long nobody
+     *  has been connected (ms, -1: somebody is, null: no answer), once more before `stop`, as what it said
+     *  last may be ten minutes old; only an empty server that says so is stopped. Somebody who comes
      *  meanwhile is let in: before `stop` it isn't stopped after all, after it they wait (`ready`) and
      *  the server starts again for them. */
-    async sleep(clock: () => number, io: { save: () => Promise<unknown>; stop: () => Promise<void> }): Promise<boolean> {
+    async sleep(clock: () => number, io: { save: () => Promise<unknown>; ask: () => Promise<number | null>; stop: () => Promise<void> }): Promise<boolean> {
         if (this.stopping || !this.due(clock())) return false;
         await io.save();
+        const asked = clock(), emptyMs = await io.ask();
+        if (emptyMs === null || emptyMs < SLEEP_MS) {
+            if (emptyMs !== null) this.heard(asked, emptyMs);
+            return false;
+        }
         if (this.stopping || !this.due(clock())) return false;
         this.stopping = io.stop().finally(() => { this.stopping = null; });
         await this.stopping;

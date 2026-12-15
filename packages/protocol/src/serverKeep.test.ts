@@ -120,7 +120,8 @@ test('a server nobody uses is not asked again, until somebody comes', () => {
 /** A container, and somebody coming in as the Durable Object lets them (`pass` in worker.ts). */
 function container(q: Quiet, at: () => number) {
     const c = {
-        running: true, stops: 0, log: [] as string[],
+        running: true, stops: 0, log: [] as string[], says: SLEEP_MS as number | null,
+        ask: async () => c.says,
         save: async () => { c.log.push('saved'); },
         stop: async () => { c.stops++; c.log.push('stop'); await new Promise((ok) => setTimeout(ok, 5)); c.running = false; },
         come: async () => {
@@ -165,8 +166,8 @@ test('a player who comes just as it is stopped gets in', async () => {
         q.heard(now, SLEEP_MS * 2);
         let player: Promise<void> | undefined;
         const io = when === 'while it stops'
-            ? { save: c.save, stop: () => { const s = c.stop(); player = new Promise<void>((ok) => setTimeout(ok, 1)).then(c.come); return s; } }
-            : { save: async () => { await c.save(); player = c.come(); }, stop: c.stop };
+            ? { save: c.save, ask: c.ask, stop: () => { const s = c.stop(); player = new Promise<void>((ok) => setTimeout(ok, 1)).then(c.come); return s; } }
+            : { save: async () => { await c.save(); player = c.come(); }, ask: c.ask, stop: c.stop };
         assert.equal(await q.sleep(() => now, io), when === 'while it stops');
         await player;
         assert.equal(c.running, true, when);
@@ -174,10 +175,22 @@ test('a player who comes just as it is stopped gets in', async () => {
     }
 });
 
+test('asked once more before it is stopped: somebody after all, or no answer, and it runs on', async () => {
+    const now = SLEEP_MS * 2;
+    for (const says of [-1, 5000, null]) {
+        const q = new Quiet(0), c = container(q, () => now);
+        q.heard(now, SLEEP_MS * 2);
+        c.says = says;
+        assert.equal(await q.sleep(() => now, c), false);
+        assert.deepEqual([c.running, c.stops], [true, 0], String(says));
+        assert.equal(q.empty, says !== -1, 'somebody: it is asked again from now on');
+    }
+});
+
 test('a stop that fails lets the next one in all the same', async () => {
     const now = SLEEP_MS * 2, q = new Quiet(0), c = container(q, () => now);
     q.heard(now, SLEEP_MS * 2);
-    await assert.rejects(q.sleep(() => now, { save: c.save, stop: async () => { throw new Error('no'); } }));
+    await assert.rejects(q.sleep(() => now, { save: c.save, ask: c.ask, stop: async () => { throw new Error('no'); } }));
     await c.come();
     assert.deepEqual(c.log, ['saved', 'in']);
 });

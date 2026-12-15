@@ -88,7 +88,7 @@ everything else here. Numbers only: no names, addresses or chat text. Nothing of
 - **Looking never wakes it, and never keeps it awake.** Every way in passes the Durable Object. Once the
   server has said that nobody is connected and nothing has come since, it isn't asked again. Cloudflare
   doesn't promise what resets its sleep timer, so when that has lasted 10 minutes and somebody looks,
-  the Durable Object keeps the rounds and stops the container itself (`Quiet`). Somebody who comes just
+  the Durable Object keeps the rounds, asks once more, and stops the container itself (`Quiet`). Somebody who comes just
   then waits for the stop and gets a new server.
 - **The line on top** (`strains` in `serverStats.ts`): strained when memory is over 80 %, memory has
   run out, the processor is held back in over 20 % of a minute's periods, two ticks are over 100 ms
