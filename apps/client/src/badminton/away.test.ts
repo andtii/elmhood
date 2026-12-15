@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, GameInfo } from '@elmhood/protocol';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
-import { encodeFrame, encodePad, frameOf } from './frame.ts';
+import { encodeFrame, encodePad } from './frame.ts';
 import { bad, badFrame, badWire } from './session.ts';
 import { newGame, type Game } from './sim.ts';
 
