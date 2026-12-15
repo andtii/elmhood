@@ -49,3 +49,35 @@ export function beside(a: Run, b: Run): { label: string; a: string; b: string; s
     const other = figures(b);
     return figures(a).map(([label, v], i) => ({ label, a: v, b: other[i]![1], same: v === other[i]![1] })).filter((x) => x.a || x.b);
 }
+
+/** A line of the report for every so many seconds. */
+const REPORT_EVERY = 15;
+const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'short', timeStyle: 'medium' });
+/** The columns of the report: the worst of the line's beats, but who are in as it was last. */
+const COLUMNS: [head: string, (x: LoadRow, r: Run) => number, (v: number) => string][] = [
+    ['arbete', (x) => x.work, (v) => v.toFixed(1)], ['längst', (x) => x.workMax, (v) => v.toFixed(1)], ['paus', (x) => x.gap, (v) => v.toFixed(0)], ['sena %', (x) => x.lates, (v) => (v * 100).toFixed(1)],
+    ['sent 50', (x) => x.half, String], ['sent 95', (x) => x.late, String], ['bromsad %', (x) => x.throttled, (v) => (v * 100).toFixed(0)], ['kärnor', (x) => x.cpu, (v) => v.toFixed(3)],
+    ['MB', (x) => x.mem, (v) => (v / 1_048_576).toFixed(0)], ['egen', (x) => x.own, String], ['ut kB/s', (x) => x.down, (v) => (v / 1024).toFixed(1)], ['in kB/s', (x) => x.up, (v) => (v / 1024).toFixed(1)],
+];
+
+function reportOne(r: Run): string {
+    const { setup: s } = r, lines = new Map<number, LoadRow[]>();
+    for (const x of r.rows) { const k = Math.max(1, Math.ceil(x.at / REPORT_EVERY)); lines.set(k, [...(lines.get(k) ?? []), x]); }
+    const table = [['tid', 'inne', 'tappade', 'riktiga', ...COLUMNS.map(([h]) => h)], ...[...lines.values()].map((xs) => {
+        const last = xs.at(-1)!;
+        return [clockOf(last.at), String(last.here), String(xs.reduce((a, x) => a + x.lost, 0)), last.real < 0 ? '-' : String(last.real), ...COLUMNS.map(([, pick, show]) => { const v = Math.max(...xs.map((x) => pick(x, r))); return v < 0 ? '-' : show(v); })];
+    })];
+    const wide = table[0]!.map((_, i) => Math.max(...table.map((l) => l[i]!.length)));
+    return [
+        `${s.name}, ${day.format(r.started)}, version ${r.commit || 'okänd'}`,
+        `${s.players} testspelare i ${s.minutes} min, ${whereText(s.at)}, alla inne efter ${clockOf(s.arrive)}, ${s.guard ? 'stannar om servern blir för ansträngd' : 'stannar inte av ansträngning'}`,
+        `Slutade: ${r.text || whyText(r)} Kvar på servern efteråt: ${r.left < 0 ? 'okänt' : r.left}.`,
+        `Först ansträngd: ${r.first ? `${strained(r)}: ${r.first.text}` : 'aldrig'}`,
+        `Sena uppdateringar över hela testet: hälften ${known(r.half, ms)}, en av tjugo ${known(r.late, ms)}, en av hundra ${known(r.latest, ms)}. Testet hann ${r.slow ? 'INTE ' : ''}med.`,
+        `Serverns gränser: minne ${r.memLimit > 0 ? mb(r.memLimit) : 'okänt'}, processor ${r.cpuLimit > 0 ? `${r.cpuLimit} kärnor` : 'okänd'}. Skickat ${sentText(r.sent)}.${r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}`,
+        '', ...table.map((l) => l.map((c, i) => c.padStart(wide[i]!)).join('  ')),
+    ].join('\n');
+}
+
+/** Runs as plain text, to be pasted somewhere: ms where nothing else is said. */
+export const loadReport = (runs: readonly Run[]) => `Elmhood belastningstest (ms där inget annat står, det värsta av var ${REPORT_EVERY}:e sekund)\n\n${runs.map(reportOne).join('\n\n')}\n`;

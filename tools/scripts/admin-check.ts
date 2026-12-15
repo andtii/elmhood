@@ -243,6 +243,10 @@ try {
     await page.locator('.ad-beside').scrollIntoViewIfNeeded();
     await picture(page, '8g-two');
     const two = await page.locator('.ad-beside tr', { hasText: 'Testspelare' }).first().innerText();
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.locator('.ad-beside button', { hasText: 'Kopiera rapport' }).click();
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    check(report.includes('Tolv hos en spelare,') && report.includes('Fem på torget,') && /\n\s*tid\s+inne/.test(report), 'both copied as a report');
     check(/12\s+5/.test(two), `two tests side by side: ${two.replace(/\s+/g, ' ')}`);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.ad-beside').scrollIntoViewIfNeeded();

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { estimate, MOST, readSetup, type Row, type Run } from '@elmhood/load';
-import { arriveOf, beside, clockOf, costText, figures, most, PACES } from './loadText.ts';
+import { arriveOf, beside, clockOf, costText, figures, loadReport, most, PACES } from './loadText.ts';
 
 it('how they come, how long it has been and what it costs', () => {
     expect([arriveOf(15, 10), arriveOf(1, 10), arriveOf(100, 0), arriveOf(50, 30)]).toEqual([84, 0, 5, 98]);
@@ -35,4 +35,16 @@ it('a run in figures, and two beside each other', () => {
         ['Version', 'abc', 'def'], ['Slutade', 'tiden var ute', 'servern för ansträngd'], ['Först ansträngd', 'aldrig', '1:15, 40 inne'], ['Av vad', '', 'Minnet är fullt'],
     ]);
     expect(beside(run(), run()).some((x) => x.label === 'Av vad')).toBe(false);
+});
+
+it('runs as text to paste: the setup, why it stopped and a line every 15 s with the worst of it', () => {
+    const t = loadReport([run({ rows: [row(5, { work: 2 }), row(10, { work: 4.4, lost: 1 }), row(15, { here: 14 }), row(20, { throttled: 0.5 })], first: { at: 75, here: 40, text: 'Minnet är fullt' } }), run({ id: 'b', setup: { ...run().setup, name: 'Andra' } })]);
+    expect(t).toContain('Femton, 1970-01-01 01:00:00, version abc\n15 testspelare i 5 min, spridda i Älmhult, alla inne efter 1:24, stannar om servern blir för ansträngd');
+    expect(t).toContain('Slutade: Tiden var ute. Kvar på servern efteråt: 0.');
+    expect(t).toContain('Först ansträngd: 1:15, 40 inne: Minnet är fullt');
+    const lines = t.split('\n'), head = lines.findIndex((l) => l.trim().startsWith('tid')), cells = (l: string) => l.trim().split(/\s{2,}/);
+    expect(cells(lines[head + 1]!).slice(0, 6)).toEqual(['0:15', '14', '1', '1', '4.4', '3.0']);
+    expect(Object.fromEntries(cells(lines[head]!).map((h, i) => [h, cells(lines[head + 2]!)[i]]))).toMatchObject({ tid: '0:20', tappade: '0', 'bromsad %': '50', MB: '-', 'sent 95': '2', 'kärnor': '0.031' });
+    expect(lines[head + 3]).toBe('');
+    expect(t).toContain('Andra, ');
 });

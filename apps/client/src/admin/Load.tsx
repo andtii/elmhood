@@ -6,9 +6,10 @@ import { MOST, OWN_MOST, PLACES, STRAIN, estimate, readSetup, whereText, type Lo
 import { LATE_MS, type AdminPlayer } from '@elmhood/protocol';
 import { Curve } from '../chart/Curve.tsx';
 import { niceTop, type Point } from '../chart/curve.ts';
+import { copy } from '../copy.ts';
 import { poll } from '../net/poll.ts';
 import { get, type Got } from './api.ts';
-import { arriveOf, beside, clockOf, costText, most, PACES, SETTLE, sentText, whyText } from './loadText.ts';
+import { arriveOf, beside, clockOf, costText, loadReport, most, PACES, SETTLE, sentText, whyText } from './loadText.ts';
 import { mb, ms, percent, rate } from './serverText.ts';
 
 const EVERY = 5000;
@@ -23,7 +24,7 @@ export type LoadProps = {
 };
 
 export const Load = component<LoadProps>((ctx) => {
-    const ui = ctx.signal({ view: null as LoadView | null, error: '', now: Date.now(), /** runs ticked to be looked at, and those fetched */ picked: [] as string[], open: [] as Run[] });
+    const ui = ctx.signal({ view: null as LoadView | null, error: '', now: Date.now(), /** runs ticked to be looked at, and those fetched */ picked: [] as string[], open: [] as Run[], copied: '' });
     // the first test suggested is a small one
     const f = ctx.signal({ name: 'Första testet', players: 15, minutes: 5, pace: 10, at: 'spread' as Place, pid: '', guard: true });
     const load = async () => {
@@ -98,6 +99,14 @@ export const Load = component<LoadProps>((ctx) => {
             <div class="ad-row"><button class="ad-btn yellow" disabled={!ui.picked.length} onClick={() => void look()}>{ui.picked.length === 2 ? 'Jämför' : 'Visa'}</button></div>
         </section>
     );
+    const take = async (key: string, runs: Run[]) => {
+        ui.copied = `${key}${await copy(loadReport(runs)) ? 'Kopierat' : 'Gick inte'}`;
+        setTimeout(() => { ui.copied = ''; }, 2000);
+    };
+    const copier = (runs: Run[]) => {
+        const key = runs.map((r) => r.id).join() + ' ';
+        return <div class="ad-row"><button class="ad-btn" onClick={() => void take(key, runs)}>{ui.copied.startsWith(key) ? ui.copied.slice(key.length) : 'Kopiera rapport'}</button></div>;
+    };
     const compare = (a: Run, b: Run) => {
         const long = Math.max(a.rows.at(-1)?.at ?? 1, b.rows.at(-1)?.at ?? 1, 1);
         const pair = (title: string, v: (x: Row, r: Run) => number, show: (v: number) => string) => {
@@ -117,6 +126,7 @@ export const Load = component<LoadProps>((ctx) => {
                     <tbody>{beside(a, b).map((x) => <tr key={x.label} class={x.same ? '' : 'differs'}><th scope="row">{x.label}</th><td>{x.a}</td><td>{x.b}</td></tr>)}</tbody>
                 </table></div>
                 <p class="ad-sub">Det som skiljer är i fetstil. De första {SETTLE} sekunderna räknas inte i det som är ”som mest”.</p>
+                {copier([a, b])}
             </section>
             <div class="ad-cards">
                 {pair('Testspelare inne', (x) => x.here, String)}
@@ -169,6 +179,7 @@ export const Load = component<LoadProps>((ctx) => {
             </section>
             {r.rows.length > 0 && (going ? curves() : <details class="ad-card ad-curves"><summary>Kurvorna</summary>{curves()}</details>)}
             {!going && <p class="ad-sub">Version {r.commit || 'okänd'}. Servern skickade {sentText(r.sent)} till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
+            {r.rows.length > 0 && copier([r])}
         </>;
     };
 
