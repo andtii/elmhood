@@ -30,9 +30,6 @@ export function groundWillBe(x: number, z: number): boolean {
 /** Can a jump (a `?pos` link) land at world (x, z)? Where there will be ground (groundWillBe). */
 export const landsAt = groundWillBe;
 
-/** How long to wait (s) before asking again for a cell that failed `n` times (a train out of signal for a
- *  moment is the usual case): 2, 4, 8 … up to a minute. */
-export const retryIn = (n: number) => Math.min(60, 2 ** Math.max(1, n));
 
 /** At least this many light cells may be held, however many full tiles are (the cell underfoot and ahead of a rider). */
 export const LIGHT_MIN = 2;
