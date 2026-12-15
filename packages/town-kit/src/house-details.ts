@@ -72,7 +72,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       // seen ones (looks.ts) sit on the side the front door faces
       const door0 = b.dormers !== undefined ? frontDoor(b, f) : null;
       const [ox, , oz] = fr.P(0, 0, 0), [vx, , vz] = fr.P(0, 1, 0);
-      const side = door0 ? ((vx - ox) * door0.nx + (vz - oz) * door0.nz >= 0 ? -1 : 1) : chance(id, 'dside') < 0.5 ? -1 : 1, two = dormers === 2 && len > 10;
+      const side = door0 ? ((vx - ox) * door0.nx + (vz - oz) * door0.nz >= 0 ? 1 : -1) : chance(id, 'dside') < 0.5 ? -1 : 1, two = dormers === 2 && len > 10;
       const ridge = b.height + Math.min(main.h * 0.86, 2.75), hw = 0.95;
       for (const du of two ? [-len / 5, len / 5] : [0]) {
         const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset: 0.35, eave: ridge - 0.75, ridge, over: 0.25, front: 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });

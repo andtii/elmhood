@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MeshBuilder, addBuilding, applyLooks, houseLook, houseType, isHouse, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, roofParts, houseLook, houseType, isHouse, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { looksByTile } from './tileIndex.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -71,6 +71,35 @@ describe('looks', () => {
         expect(tris({ ...base, chimney: false, porch: 'gabled' })).toBeGreaterThan(tris({ ...base, chimney: false }));
         // a hipped house keeps its chimney
         expect(tris({ ...base, roofShape: 'hipped', chimney: true })).toBeGreaterThan(tris({ ...base, roofShape: 'hipped', chimney: false }));
+    });
+    it('seen dormers stand on the side the front door faces', () => {
+        let same = 0, n = 0;
+        for (const id of ['+19_+37', '+20_+37', '+21_+38']) {
+            const t = JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
+            for (const b0 of t.buildings) {
+                const built = (dormers: 0 | 2) => {
+                    const [b] = refineBuildings(applyLooks([b0], { [b0.id]: { wall: '#ffffff', type: 'attic', roofShape: 'gabled', chimney: false, porch: 'steps', dormers } }));
+                    const m = new MeshBuilder(), solid = new MeshBuilder();
+                    addBuilding(m, b, { details: { solid } });
+                    return { b, p: m.geometry().getAttribute('position') };
+                };
+                const bare = built(0), with2 = built(2);
+                if (with2.p.count <= bare.p.count) continue;
+                const key = (p: typeof bare.p, i: number) => `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+                const had = new Set<string>();
+                for (let i = 0; i < bare.p.count; i++) had.add(key(bare.p, i));
+                let sx = 0, sz = 0, k = 0;
+                for (let i = 0; i < with2.p.count; i++) if (!had.has(key(with2.p, i))) { sx += with2.p.getX(i); sz += with2.p.getZ(i); k++; }
+                const f = buildingFacade(with2.b), door = f && frontDoor(with2.b, f);
+                // a door on the main roof's gable end has no side of it
+                const ang = roofParts(with2.b)?.[0]?.angle ?? with2.b.obb.angle;
+                if (!door || !k || Math.abs(door.nx * Math.cos(ang) + door.nz * Math.sin(ang)) > 0.5) continue;
+                n++;
+                if ((sx / k - with2.b.obb.cx) * door.nx + (sz / k - with2.b.obb.cz) * door.nz > 0) same++;
+            }
+        }
+        expect(n).toBeGreaterThan(20);
+        expect(same).toBe(n);
     });
     it('a tile without looks.ts gets the same buildings out as before', () => {
         for (const id of readdirSync(TILES).slice(0, 40)) {
