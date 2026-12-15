@@ -444,11 +444,21 @@ function ballastSegment(b: SurfaceBuilder, g: Grid, A: Section, B: Section, drop
 /** How far along a track (m) one look for others nearby holds. */
 const CLEAR = 6;
 
+/** The edges that go on where `e` ends: the same track under another name, not one beside it. */
+function goesOn(e: RailEdge, data: RailData): Set<RailEdge> {
+    /** An edge's end and the way it leaves from there. */
+    const ends = (o: RailEdge) => [[o.pts[0]!, o.pts[1]!], [o.pts[o.pts.length - 1]!, o.pts[o.pts.length - 2]!]].map(([a, b]) => { const L = Math.hypot(b![0] - a![0], b![2] - a![2]) || 1; return { x: a![0], z: a![2], dx: (b![0] - a![0]) / L, dz: (b![2] - a![2]) / L }; });
+    const mine = ends(e), out = new Set<RailEdge>();
+    for (const o of data.edges) if (o !== e && (o.from === e.from || o.from === e.to || o.to === e.from || o.to === e.to))
+        for (const a of mine) for (const b of ends(o)) if (Math.hypot(a.x - b.x, a.z - b.z) < 0.1 && a.dx * b.dx + a.dz * b.dz < -0.9) out.add(o);
+    return out;
+}
+
 /** Where the sleepers of edge `e` lie in a tile; `every`: look for other tracks at every sleeper (tests). */
 export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: number) => boolean, out: Matrix4[], data: RailData, every = false) {
     const total = S[S.length - 1].s;
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), sc = new Vector3();
-    const r = rank(e);
+    const r = rank(e), on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
     let i = 0, clearTo = -1;
     for (let d = SLEEPER_GAP / 2; d < total; d += SLEEPER_GAP) {
         while (i < S.length - 2 && S[i + 1].s < d) i++;
@@ -463,9 +473,9 @@ export function placeSleepers(e: RailEdge, S: Section[], inTile: (x: number, z: 
         // along this one as it is short of 2.9 m (along the track is at least as far as straight),
         // so the plain line asks once in ten sleepers. (Same cells as a 2.9 m look: the same answer.)
         let other: ReturnType<typeof nearestTrack> = null;
-        if (every) other = nearestTrack(x, z, 2.9, (o) => o === e, data);
+        if (every) other = nearestTrack(x, z, 2.9, not, data);
         else if (d >= clearTo) {
-            const n = nearestTrack(x, z, 2.9 + CLEAR, (o) => o === e, data);
+            const n = nearestTrack(x, z, 2.9 + CLEAR, not, data);
             if (!n) clearTo = d + CLEAR;
             else if (n.d > 2.9) clearTo = d + (n.d - 2.9);
             else other = n;
