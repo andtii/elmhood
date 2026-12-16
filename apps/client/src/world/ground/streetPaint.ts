@@ -3,6 +3,7 @@
 // BUSS at bus stops, cycle lane lines. All flat quads in the tile's one markings mesh, so they
 // look like, wear like and take snow and wet like the centre lines.
 import type { GenTile, XZ } from '@elmhood/town-kit';
+import { segDist } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import type { SurfaceBuilder, Tint } from './builder.ts';
 import type { Field } from './field.ts';
@@ -60,7 +61,7 @@ export function paintStreets(t: GenTile, d: StreetData, b: SurfaceBuilder, fc: F
     const g = t.terrain[0];
     // bridges and ramps carry their own heights (graded.ts): nothing here lies on them
     const graded = (t.roads as (GenTile['roads'][0] & { h?: number[] })[]).filter((r) => r.h);
-    const onBridge = (p: XZ) => graded.some((r) => r.pts.some((q, i) => i > 0 && segDist(p, r.pts[i - 1], q) < r.width / 2 + 0.5));
+    const onBridge = (p: XZ) => graded.some((r) => r.pts.some((q, i) => i > 0 && segDist(p[0], p[1], r.pts[i - 1], q) < r.width / 2 + 0.5));
     for (const p of d.paint) {
         if (p.k === 'line') {
             if (!onBridge(p.pts[0])) dashed(b, g, p);
@@ -143,12 +144,6 @@ function bar(b: SurfaceBuilder, g: Grid, p: XZ, q: XZ, hw: number, col: Tint) {
 }
 
 const vert = (b: SurfaceBuilder, g: Grid, p: XZ, c: Tint) => b.v(p[0], sampleGrid(g, p[0], p[1]) + LIFT, p[1], 0, 1, 0, c, p[0], p[1], SURF.paint, 0.7);
-
-function segDist(p: XZ, a: XZ, b: XZ) {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
-    const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-    return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dz);
-}
 
 // ---------------------------------------------------------------- lowered kerbs
 

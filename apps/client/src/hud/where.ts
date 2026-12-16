@@ -3,6 +3,7 @@
 // nearest street a little way off; between the towns nothing. Each town's own addresses and places
 // (Älmhult's, and town/areas/<key>/ for the towns of the region), fetched only for the town the
 // player is at. Pure but for that loading.
+import { segDist } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { GAME_SPOTS, type GameSpot } from '../games/spots.ts';
 import { loadPlaces, loadTownPlaces } from '../places/store.ts';
@@ -36,11 +37,7 @@ export type Platform = { station?: string; a: readonly [number, number]; b: read
 
 /** The station whose platform (x, z) is on, or ''. */
 export function platformAt(x: number, z: number, platforms: readonly Platform[]): string {
-    for (const p of platforms) {
-        const [ax, az] = p.a, dx = p.b[0] - ax, dz = p.b[1] - az, L = dx * dx + dz * dz || 1;
-        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
-        if (Math.hypot(x - ax - u * dx, z - az - u * dz) < ON_PLATFORM) return p.station ?? 'Älmhult';
-    }
+    for (const p of platforms) if (segDist(x, z, p.a, p.b) < ON_PLATFORM) return p.station ?? 'Älmhult';
     return '';
 }
 

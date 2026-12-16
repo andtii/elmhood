@@ -24,6 +24,7 @@ import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
+import { nearestOnSeg, segSegDist, segsCross } from '../../packages/protocol/src/segment.ts';
 
 const load = createRequire(import.meta.url);
 
@@ -96,15 +97,6 @@ const CENTRE: XZ = [200, -200];
 export const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const unit = (a: XZ, b: XZ): XZ => { const d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
 
-export function project(p: XZ, a: XZ, b: XZ) {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
-    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
-    const q: XZ = [a[0] + dx * t, a[1] + dz * t];
-    return { t, q, d: dist(p, q) };
-}
-const orient = (p: XZ, q: XZ, r: XZ) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-const crosses = (a: XZ, b: XZ, c: XZ, d: XZ) => (orient(a, b, c) > 0) !== (orient(a, b, d) > 0) && (orient(c, d, a) > 0) !== (orient(c, d, b) > 0);
-const segSeg = (a: XZ, b: XZ, c: XZ, d: XZ) => (crosses(a, b, c, d) ? 0 : Math.min(project(a, c, d).d, project(b, c, d).d, project(c, a, b).d, project(d, a, b).d));
 
 /** The polyline moved `off` m to the right of its direction. */
 function offset(pts: XZ[], off: number): XZ[] {
@@ -168,7 +160,7 @@ type Ring = { id: string; ring: XZ[] };
 export function ringDist(a: XZ, b: XZ, ring: XZ[]): number {
     if (inRing(ring, a[0], a[1])) return 0;
     let d = Infinity;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) d = Math.min(d, segSeg(a, b, ring[j], ring[i]));
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) d = Math.min(d, segSegDist(a, b, ring[j], ring[i]));
     return d;
 }
 
@@ -219,11 +211,11 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
 
     /** May people walk straight from a to b? `own`: a building whose wall may be near (its door). */
     const clear = (a: XZ, b: XZ, up: boolean, own = '', pad = WALL_CLEAR) => {
-        for (const r of walls.near(a, b, pad)) if (r.id !== own ? ringDist(a, b, r.ring) < pad : inRing(r.ring, a[0], a[1]) || inRing(r.ring, b[0], b[1]) || inRing(r.ring, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) || r.ring.some((p, i) => crosses(a, b, p, r.ring[(i + 1) % r.ring.length]))) return false;
+        for (const r of walls.near(a, b, pad)) if (r.id !== own ? ringDist(a, b, r.ring) < pad : inRing(r.ring, a[0], a[1]) || inRing(r.ring, b[0], b[1]) || inRing(r.ring, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) || r.ring.some((p, i) => segsCross(a, b, p, r.ring[(i + 1) % r.ring.length]))) return false;
         if (up) return true;
         for (const r of water.near(a, b, 0.5)) if (ringDist(a, b, r.ring) < 0.5) return false;
-        for (const f of fences.near(a, b, 0)) if (crosses(a, b, f.a, f.b)) return false;
-        if (!overTracks(a, b)) for (const f of rails.near(a, b, 2)) if (segSeg(a, b, f.a, f.b) < 2) return false;
+        for (const f of fences.near(a, b, 0)) if (segsCross(a, b, f.a, f.b)) return false;
+        if (!overTracks(a, b)) for (const f of rails.near(a, b, 2)) if (segSegDist(a, b, f.a, f.b) < 2) return false;
         return true;
     };
 
@@ -293,7 +285,7 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
         let best = Infinity, y = 0;
         for (let i = 0; i + 1 < g.length; i++) {
             if (dist(g[i].p, g[i + 1].p) > 30) continue;
-            const pr = project(p, g[i].p, g[i + 1].p);
+            const pr = nearestOnSeg(p[0], p[1], g[i].p, g[i + 1].p);
             if (pr.d < best) { best = pr.d; y = g[i].h + (g[i + 1].h - g[i].h) * pr.t; }
         }
         return best < e.width / 2 + 0.5 ? y : null;
@@ -349,11 +341,11 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
         if (!e.x && !up) for (const d of drive.near(A.p, B.p, 8)) {
             if (d.e.bridge || d.e.tunnel) continue;
             // in the road: anywhere nearer its middle than half a metre inside its edge
-            if (segSeg(A.p, B.p, d.a, d.b) < d.w - 0.7) { e.x = true; e.extra += BIG.has(d.e.kind) ? 60 : 8; break; }
+            if (segSegDist(A.p, B.p, d.a, d.b) < d.w - 0.7) { e.x = true; e.extra += BIG.has(d.e.kind) ? 60 : 8; break; }
         }
         let post: { q: XZ; t: number } | null = null;
         if (!up) for (const p of posts.near(A.p, B.p, POST_CLEAR)) {
-            const pr = project(p, A.p, B.p);
+            const pr = nearestOnSeg(p[0], p[1], A.p, B.p);
             if (pr.d >= POST_CLEAR || pr.t <= 0.02 || pr.t >= 0.98) continue;
             const u = unit(A.p, B.p), side = (p[0] - A.p[0]) * -u[1] + (p[1] - A.p[1]) * u[0] > 0 ? -1 : 1;
             post = { q: [p[0] - u[1] * side * POST_CLEAR, p[1] + u[0] * side * POST_CLEAR], t: pr.t };
@@ -374,13 +366,13 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
     /** Joins a door at p to the nearest line it has a clear way to; -1: none. */
     const doorAt = (p: XZ, own: string): { v: number; d: number; join: () => number } | null => {
         for (const reach of [12, DOOR_REACH]) {
-            const c = [...segs.near(p, p, reach)].map((s) => ({ s, pr: project(p, s.a, s.b) })).filter((x) => x.pr.d < reach).sort((a, b) => a.pr.d - b.pr.d).slice(0, 4);
+            const c = [...segs.near(p, p, reach)].map((s) => ({ s, pr: nearestOnSeg(p[0], p[1], s.a, s.b) })).filter((x) => x.pr.d < reach).sort((a, b) => a.pr.d - b.pr.d).slice(0, 4);
             for (const { s, pr } of c) {
                 const y = verts[s.e.a].y !== null || verts[s.e.b].y !== null;
                 if (y || !clear(p, pr.q, false, own, 0.4)) continue;
                 // never over a street to the door
                 let road = false;
-                for (const d of drive.near(p, pr.q, 8)) if (segSeg(p, pr.q, d.a, d.b) < d.w - 0.7) { road = true; break; }
+                for (const d of drive.near(p, pr.q, 8)) if (segSegDist(p, pr.q, d.a, d.b) < d.w - 0.7) { road = true; break; }
                 if (road) continue;
                 return { v: -1, d: pr.d, join: () => {
                     const v = vert(p, 2);
@@ -503,7 +495,7 @@ function straighten(edges: E[], verts: V[]) {
         const a = p.a === v ? p.b : p.a, b = q.a === v ? q.b : q.a;
         if (a === b || a === v || b === v) continue;
         const A = verts[a], B = verts[b];
-        const pr = project(verts[v].p, A.p, B.p);
+        const pr = nearestOnSeg(...verts[v].p, A.p, B.p);
         // the terrain under a long stretch is looked up as it is walked; only the surface changes matter
         if (pr.d > 0.12 || pr.t <= 0 || pr.t >= 1 || dist(A.p, B.p) > 60 || A.lift !== verts[v].lift || B.lift !== A.lift || A.y !== null || B.y !== null) continue;
         p.a = a; p.b = b; p.extra += q.extra;

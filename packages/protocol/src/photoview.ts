@@ -8,6 +8,7 @@
 // 10..20°, so finer than that would be guessing.
 import { wrapAngle } from './angle.ts';
 import { inRing } from './ring.ts';
+import { outsideDist } from './segment.ts';
 
 export type Pt = [number, number];          // [x, z] world metres (z = -north)
 
@@ -107,19 +108,6 @@ export function sidesOf(ring: Pt[]): Side[] {
     return out;
 }
 
-/** Metres from a point to a footprint's walls; 0 inside it. */
-export function distanceTo(ring: Pt[], x: number, z: number): number {
-    if (inRing(ring, x, z)) return 0;
-    let best = Infinity;
-    for (let i = 0; i < ring.length; i++) {
-        const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
-        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-        const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
-        best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
-    }
-    return best;
-}
-
 /** The middle of the footprint's box along its sides. */
 function centreOf(ring: Pt[], sides: Side[]): { x: number; z: number; hu: number; hv: number; ux: number; uz: number } {
     const s = sides[0]!, ux = s.nx, uz = s.nz;
@@ -173,7 +161,7 @@ export function sideSeen(ring: Pt[], pose: Pose): number | null {
 export function buildingAt<T extends { footprint: Pt[] }>(all: Iterable<T>, x: number, z: number, bearing?: number, reach = 40): T | null {
     let best: T | null = null, bestCost = Infinity;
     for (const b of all) {
-        const d = distanceTo(b.footprint, x, z);
+        const d = outsideDist(b.footprint, x, z);
         if (d > reach) continue;
         let cost = d;
         if (bearing !== undefined && d > 0) {

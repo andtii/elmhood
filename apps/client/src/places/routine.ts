@@ -1,6 +1,6 @@
 // The town's everyday routine: wheelie bins put out by the road for collection, pavement boards
 // out while a café or shop is open. Ordinary weeks only. Pure, tested; drawn by Routine.tsx.
-import { BUILT_UP_LAND, STREET, isOpen, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
+import { BUILT_UP_LAND, STREET, isOpen, nearestOnSeg, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
 import { isHouse as houseShaped, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import type { Front, XZ } from './fronts.ts';
 
@@ -37,10 +37,8 @@ const REACH = 28;
 function nearest(x: number, z: number, pts: XZ[], closed: boolean) {
     let d = Infinity, at: XZ = [x, z];
     for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) {
-        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length], dx = bx - ax, dz = bz - az;
-        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-        const px = ax + u * dx, pz = az + u * dz, e = Math.hypot(x - px, z - pz);
-        if (e < d) { d = e; at = [px, pz]; }
+        const n = nearestOnSeg(x, z, pts[i], pts[(i + 1) % pts.length]);
+        if (n.d < d) { d = n.d; at = n.q; }
     }
     return { d, at };
 }

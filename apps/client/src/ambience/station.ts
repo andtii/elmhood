@@ -1,9 +1,8 @@
 // What the station's loudspeakers say and when, from the shared timetable and clock, so everyone on
 // the platform hears the same (pure, tested). The words are clips (clips/phrases.txt), one after
 // the other: "Öresundståg mot Malmö," "ankommer till spår ett." "Avgång, klockan" "tolv" "fyrtiofyra."
-import { townTime, type StationBoard, type TrainCall } from '@elmhood/protocol';
+import { segDist, townTime, type StationBoard, type TrainCall } from '@elmhood/protocol';
 import { areaKey } from '../world/stream/towns.ts';
-import { segDist } from '../hud/context.ts';
 
 /** What there is to say about a train: it comes (or runs through), it is late, it is cancelled. */
 export type News = 'comes' | 'late' | 'canceled';

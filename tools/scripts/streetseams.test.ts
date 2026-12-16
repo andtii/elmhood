@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { segDist } from '../../packages/protocol/src/segment.ts';
 
 type XZ = [number, number];
 type Piece = { edge: string; width: number; pts: XZ[]; h?: number[] };
@@ -22,11 +23,6 @@ const piecesOf = (tx: number, ty: number) => {
         tiles.set(id, fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')).roads as Piece[]) : null);
     }
     return tiles.get(id);
-};
-const distSeg = (p: XZ, a: XZ, b: XZ) => {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
-    const s = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-    return Math.hypot(p[0] - a[0] - dx * s, p[1] - a[1] - dz * s);
 };
 
 test('town centre streets have no holes at tile seams', () => {
@@ -51,7 +47,7 @@ test('town centre streets have no holes at tile seams', () => {
                 const pieces = piecesOf(tx, ty);
                 if (!pieces) continue;
                 const mine = pieces.filter((r) => r.edge.split(':')[0] === way);
-                if (!mine.some((r) => r.pts.some((q, k) => k + 1 < r.pts.length && distSeg(p, q, r.pts[k + 1]) <= r.width / 2 + 2.3)))
+                if (!mine.some((r) => r.pts.some((q, k) => k + 1 < r.pts.length && segDist(...p, q, r.pts[k + 1]) <= r.width / 2 + 2.3)))
                     holes.push(`${e.name ?? way} at ${p[0].toFixed(0)},${p[1].toFixed(0)}`);
             }
         }

@@ -1,5 +1,6 @@
 // On the real town tiles with water that has a level (town/lakes.gen.json): what their lakes do to their ground.
 import { describe, expect, it } from 'vitest';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseTileId, tileId } from '@elmhood/protocol';
@@ -10,11 +11,6 @@ import { EMBANK, INSIDE, lakeGround, type LakeTile } from './townLakes.ts';
 const root = resolve(process.cwd(), '../..');
 const lakes = JSON.parse(readFileSync(resolve(root, 'town/lakes.gen.json'), 'utf8')) as { tiles: Record<string, (number | null)[]> };
 const tileOf = (id: string) => { const f = resolve(root, 'town/tiles', id, 'tile.gen.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as LakeTile & { id: string } : null; };
-
-function segDist(a: [number, number], b: [number, number], x: number, z: number) {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0;
-    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
-}
 
 /** The lake field over tile (tx, ty), as the tile worker makes it. */
 const fieldOf = async (tx: number, ty: number) => { const c = cellCorner(tx, ty); return lakesOf(null, null, c.x, c.z, await windowOf(tx, ty)).at; };
@@ -58,7 +54,7 @@ describe('the towns\' lakes', () => {
                     let c = false;
                     for (let p = 0, q = a.ring.length - 1; p < a.ring.length; q = p++) { const A = a.ring[p]!, B = a.ring[q]!; if ((A[1] > z) !== (B[1] > z) && x < ((B[0] - A[0]) * (z - A[1])) / (B[1] - A[1]) + A[0]) c = !c; }
                     if (!c || (a.holes ?? []).length) continue;
-                    if (t.rails.some((r) => r.pts.some((p, q) => q > 0 && segDist(r.pts[q - 1]!, p, x, z) < EMBANK))) continue;    // a track's embankment
+                    if (t.rails.some((r) => r.pts.some((p, q) => q > 0 && segDist(x, z, r.pts[q - 1]!, p) < EMBANK))) continue;    // a track's embankment
                     inside++;
                     expect(r.heights[j * g.n + i]!).toBeLessThanOrEqual(l - INSIDE + 1e-4);
                 }
