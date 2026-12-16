@@ -2,27 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CAST, TRICK_S, castPose } from './cast.ts';
 import { COSTUMES } from '../kuller/costume.ts';
+import { edgeDist, inRing } from '@elmhood/protocol';
 
 const tile = (id: string) => JSON.parse(readFileSync(`${process.cwd()}/../../town/tiles/${id}/tile.gen.json`, 'utf8')) as { buildings: { footprint: [number, number][] }[] };
 const rings = [...tile('+0_+0').buildings, ...tile('-1_+0').buildings].map((b) => b.footprint);
 
-const inside = (x: number, z: number, r: [number, number][]) => {
-    let c = false;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-        const [ax, az] = r[i]!, [bx, bz] = r[j]!;
-        if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) c = !c;
-    }
-    return c;
-};
-const toSeg = (x: number, z: number, a: [number, number], b: [number, number]) => {
-    const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
-};
 const clearance = (x: number, z: number) => {
     let m = Infinity;
     for (const r of rings) {
-        if (inside(x, z, r)) return -1;
-        for (let i = 0; i < r.length; i++) m = Math.min(m, toSeg(x, z, r[i]!, r[(i + 1) % r.length]!));
+        if (inRing(r, x, z)) return -1;
+        m = Math.min(m, edgeDist(r, x, z));
     }
     return m;
 };
