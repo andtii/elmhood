@@ -3,7 +3,8 @@
 // puts a score in. The name is the player's own, never what the page sends. One entry per player
 // and game (their best), the ten best per game, none older than 90 days. Pure but for its store:
 // the Worker's Durable Object storage on elmhood.com, a git-ignored file in dev.
-import { bannedText, cookieValue, isBanned, sameOrigin, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { jsonReply, notOurs } from './api.ts';
+import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
 import { sha256Hex } from './jointoken.ts';
 
 export const SCORES_PATH = '/api/scores';
@@ -113,32 +114,28 @@ export function memoryScoreStore(rows: Record<string, TopEntry[]> = {}) {
     return store;
 }
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-});
 
 /** The whole `/api/scores` API. */
 export async function handleScores(req: Request, players: PlayerStore, store: ScoreStore, cfg: { contact?: string } = {}, now = Date.now()): Promise<Response> {
     const sec = Math.floor(now / 1000);
-    if (req.method === 'GET') return json({ top: await store.all(sec) } satisfies ScoresReply);
-    if (req.method !== 'POST') return json({ error: 'Fel metod.' }, 405);
-    if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
-    if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+    if (req.method === 'GET') return jsonReply({ top: await store.all(sec) } satisfies ScoresReply);
+    if (req.method !== 'POST') return jsonReply({ error: 'Fel metod.' }, 405);
+    const bad = notOurs(req);
+    if (bad) return bad;
     const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
     const p = secret ? await players.bySession(await sha256Hex(secret)) : null;
-    if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.' }, 401);
-    if (isBanned(p, sec)) return json({ error: bannedText(p, cfg.contact) }, 403);
+    if (!p) return jsonReply({ error: 'Inte inloggad. Ladda om sidan.' }, 401);
+    if (isBanned(p, sec)) return jsonReply({ error: bannedText(p, cfg.contact) }, 403);
     const raw = await req.text();
-    if (raw.length > 512) return json({ error: 'För stor.' }, 413);
+    if (raw.length > 512) return jsonReply({ error: 'För stor.' }, 413);
     let b: Partial<NewScore>;
-    try { b = JSON.parse(raw) as Partial<NewScore>; } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
-    if (!b || typeof b.game !== 'string' || !ARCADE_GAMES.includes(b.game)) return json({ error: 'Okänt spel.' }, 400);
-    if (typeof b.score !== 'number' || !Number.isInteger(b.score) || b.score < 1 || b.score > SCORE.max) return json({ error: 'Trasig poäng.' }, 400);
-    if (typeof b.ms !== 'number' || !Number.isInteger(b.ms) || b.ms < 0 || b.ms > PLAY_MAX_MS) return json({ error: 'Trasig speltid.' }, 400);
-    if (b.score > paceLimit(b.game, b.ms)) return json({ error: 'Poängen går inte ihop med speltiden.' }, 422);
+    try { b = JSON.parse(raw) as Partial<NewScore>; } catch { return jsonReply({ error: 'Trasig förfrågan.' }, 400); }
+    if (!b || typeof b.game !== 'string' || !ARCADE_GAMES.includes(b.game)) return jsonReply({ error: 'Okänt spel.' }, 400);
+    if (typeof b.score !== 'number' || !Number.isInteger(b.score) || b.score < 1 || b.score > SCORE.max) return jsonReply({ error: 'Trasig poäng.' }, 400);
+    if (typeof b.ms !== 'number' || !Number.isInteger(b.ms) || b.ms < 0 || b.ms > PLAY_MAX_MS) return jsonReply({ error: 'Trasig speltid.' }, 400);
+    if (b.score > paceLimit(b.game, b.ms)) return jsonReply({ error: 'Poängen går inte ihop med speltiden.' }, 422);
     const list = await store.add(b.game, { pid: p.pid, name: p.name, score: b.score, at: sec }, now);
-    if (!list) return json({ error: 'Vänta en stund.' }, 429);
+    if (!list) return jsonReply({ error: 'Vänta en stund.' }, 429);
     const i = list.findIndex((e) => e.pid === p.pid && e.score === b.score);
-    return json({ top: await store.all(sec), place: i + 1 } satisfies ScoresReply);
+    return jsonReply({ top: await store.all(sec), place: i + 1 } satisfies ScoresReply);
 }

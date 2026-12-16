@@ -17,7 +17,7 @@
 //
 // The page (/foto/) asks with the admin's session cookie; `pnpm photos` (tools/scripts/photos.ts)
 // with `Authorization: Bearer <key>`, a key only for that, from `set-up-photos.sh agent-key`.
-import { sameOrigin } from './accounts.ts';
+import { jsonReply, sameOrigin } from './api.ts';
 import { sha256Hex } from './jointoken.ts';
 
 export const PHOTOS_PATH = '/api/photos';
@@ -103,11 +103,7 @@ export interface PhotoStore {
     removePhoto(p: Photo): Promise<void>;
 }
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-});
-const refuse = (error: string, status: number, code?: 'sign-in') => json({ error, ...(code ? { code } : {}) }, status);
+const refuse = (error: string, status: number, code?: 'sign-in') => jsonReply({ error, ...(code ? { code } : {}) }, status);
 
 const num = (v: unknown, lo: number, hi: number): number | undefined =>
     typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined;
@@ -188,20 +184,20 @@ export async function handlePhotos(req: Request, store: PhotoStore | null, now =
     const method = req.method;
 
     if (!m[1]) {
-        if (method === 'GET') return json({ me, jobs: (await store.jobs()).sort((a, b) => b.id - a.id) } satisfies JobsReply);
+        if (method === 'GET') return jsonReply({ me, jobs: (await store.jobs()).sort((a, b) => b.id - a.id) } satisfies JobsReply);
         if (method !== 'POST') return refuse('Fel metod.', 405);
         const body = await readJson(req);
         const j = cleanJob(body);
         if (!j) return refuse('Trasig förfrågan.', 400);
-        return json({ job: await store.create({ ...j, by: me, at: now, state: 'open' }) });
+        return jsonReply({ job: await store.create({ ...j, by: me, at: now, state: 'open' }) });
     }
 
     const job = await store.job(Number(m[1]));
     if (!job) return refuse('Jobbet finns inte.', 404);
 
     if (!m[2]) {
-        if (method === 'GET') return json({ job, photos: await store.photosOf(job.id) } satisfies JobReply);
-        if (method === 'DELETE') { await store.remove(job.id); return json({ ok: true }); }
+        if (method === 'GET') return jsonReply({ job, photos: await store.photosOf(job.id) } satisfies JobReply);
+        if (method === 'DELETE') { await store.remove(job.id); return jsonReply({ ok: true }); }
         if (method !== 'PATCH') return refuse('Fel metod.', 405);
         const b = (await readJson(req)) as Partial<PhotoJob> | null;
         if (!b || typeof b !== 'object') return refuse('Trasig förfrågan.', 400);
@@ -210,7 +206,7 @@ export async function handlePhotos(req: Request, store: PhotoStore | null, now =
         if (b.state !== undefined) { if (!STATES.includes(b.state)) return refuse('Okänt läge.', 400); next.state = b.state; }
         if (b.pr !== undefined) { const pr = num(b.pr, 1, 1e7); if (!pr) return refuse('Trasig förfrågan.', 400); next.pr = pr; }
         await store.save(next);
-        return json({ job: next });
+        return jsonReply({ job: next });
     }
 
     const id = m[2];
@@ -218,7 +214,7 @@ export async function handlePhotos(req: Request, store: PhotoStore | null, now =
     if (had && had.job !== job.id) return refuse('Bilden hör till ett annat jobb.', 409);
     if (method === 'PUT') {
         if (!PHOTO_ID.test(id)) return refuse('Trasig förfrågan.', 400);
-        if (had) return json({ photo: had });      // a retry after a lost reply
+        if (had) return jsonReply({ photo: had });      // a retry after a lost reply
         const meta = cleanMeta(req.headers.get('x-photo'));
         if (!meta) return refuse('Trasig förfrågan.', 400);
         if (Number(req.headers.get('content-length') ?? 0) > PHOTO.maxBytes) return refuse('Bilden är för stor.', 413);
@@ -228,10 +224,10 @@ export async function handlePhotos(req: Request, store: PhotoStore | null, now =
         if (!isJpeg(jpeg)) return refuse('Bara JPEG-bilder.', 415);
         const photo: Photo = { ...meta, id, job: job.id, by: me, bytes: jpeg.byteLength };
         await store.put(photo, jpeg);
-        return json({ photo });
+        return jsonReply({ photo });
     }
     if (!had) return refuse('Bilden finns inte.', 404);
-    if (method === 'DELETE') { await store.removePhoto(had); return json({ ok: true }); }
+    if (method === 'DELETE') { await store.removePhoto(had); return jsonReply({ ok: true }); }
     if (method !== 'GET') return refuse('Fel metod.', 405);
     const body = await store.jpeg(had);
     if (!body) return refuse('Bilden finns inte.', 404);

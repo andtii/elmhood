@@ -37,6 +37,7 @@
 //   - /api/scores (the arcade's shared top list, packages/protocol/src/scores.ts) too: who posts
 //     from D1, the lists in the Durable Object's storage.
 import { DurableObject } from 'cloudflare:workers';
+import { jsonReply } from '../../../packages/protocol/src/api.ts';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order } from '../../../packages/protocol/src/jointoken.ts';
@@ -222,8 +223,7 @@ function warnAccountsOff(env: Env) {
     console.warn(`accounts off: ${env.DB ? '' : 'no D1 binding DB; '}${env.JOIN_KEY ? '' : 'no JOIN_KEY secret; '}players join with the name they type (deploy/cloudflare/set-up-accounts.sh)`);
 }
 
-const apiError = (error: string, status: number) =>
-    new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const apiError = (error: string, status: number) => jsonReply({ error }, status);
 
 /** GET /api/turn: the relay is for whoever has joined (a session of ours), as it costs money. */
 function turn(request: Request, env: Env): Promise<Response> {
@@ -287,7 +287,7 @@ async function api(request: Request, env: Env): Promise<Response> {
         warnAccountsOff(env);
         if (account || admin || friends || dots || scores) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
-        return new Response(JSON.stringify({ off: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+        return jsonReply({ off: true });
     }
     try {
         await ensureSchema(env.DB!);
@@ -470,7 +470,7 @@ export class GameServer extends DurableObject<Env> {
         const r = await this.forward(request);
         const body: Record<string, unknown> = await r.json<Record<string, unknown>>().catch(() => ({}));
         body.town = { jurisdiction: this.ctx.id.jurisdiction ?? 'none', colo: await dataCentre() ?? '?' };
-        return new Response(JSON.stringify(body), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+        return jsonReply(body, r.status);
     }
 
     private noteStore(): NoteStore {

@@ -5,6 +5,8 @@
 // gets credentials made from it that end by themselves.
 // Cloudflare's API: https://developers.cloudflare.com/realtime/turn/generate-credentials/
 
+import { jsonReply } from './api.ts';
+
 export const TURN_PATH = '/api/turn';
 
 /** One entry of RTCPeerConnection's iceServers. */
@@ -36,10 +38,7 @@ export type TurnConfig = {
     fetch?: typeof fetch;
 };
 
-const reply = (body: TurnReply | { error: string }, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-});
+const reply: (body: TurnReply | { error: string }, status?: number, headers?: Record<string, string>) => Response = jsonReply;
 const stunOnly = (ttl: number) => reply({ iceServers: STUN_SERVERS, relay: false, ttl });
 
 /**

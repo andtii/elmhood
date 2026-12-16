@@ -2,6 +2,8 @@
 // and @mentions. Shared by the Worker that stores them (deploy/cloudflare, Durable Object storage),
 // the dev middleware (apps/client/vite.config.ts) and the client.
 
+import { jsonReply } from './api.ts';
+
 export const NOTES_PATH = '/notes';
 
 export const NOTE = {
@@ -133,52 +135,50 @@ export class PostLimiter {
     }
 }
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-});
 
 /**
  * The whole `/notes` API: GET lists the notes, POST puts one up, PATCH moves one and DELETE takes one
  * down (both its author only). `who` is the caller's address, for the rate limit.
+ * No check of which page asks (notOurs): no cookie or session counts here, and moving or taking down needs the
+ * note's token in the body, which another site can't read.
  */
 export async function handleNotes(req: Request, store: NoteStore, limiter: PostLimiter, who: string, now = Date.now()): Promise<Response> {
     if (req.method === 'GET') {
         const notes = (await store.all()).map((x) => x.note).sort((a, b) => a.at - b.at);
-        return json({ now, notes } satisfies NotesReply);
+        return jsonReply({ now, notes } satisfies NotesReply);
     }
-    if (req.method !== 'POST' && req.method !== 'DELETE' && req.method !== 'PATCH') return json({ error: 'Fel metod.' }, 405);
+    if (req.method !== 'POST' && req.method !== 'DELETE' && req.method !== 'PATCH') return jsonReply({ error: 'Fel metod.' }, 405);
     const raw = await req.text();
-    if (raw.length > 4096) return json({ error: 'För stor.' }, 413);
+    if (raw.length > 4096) return jsonReply({ error: 'För stor.' }, 413);
     let body: unknown;
-    try { body = JSON.parse(raw); } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
+    try { body = JSON.parse(raw); } catch { return jsonReply({ error: 'Trasig förfrågan.' }, 400); }
 
     if (req.method === 'PATCH') {
         const b = body as Partial<MoveNote>;
         const mine = (await store.all()).find((x) => x.note.id === b.id);
-        if (!mine) return json({ error: 'Lappen finns inte.' }, 404);
-        if (typeof b.token !== 'string' || b.token !== mine.token) return json({ error: 'Bara den som satte upp lappen kan flytta den.' }, 403);
+        if (!mine) return jsonReply({ error: 'Lappen finns inte.' }, 404);
+        if (typeof b.token !== 'string' || b.token !== mine.token) return jsonReply({ error: 'Bara den som satte upp lappen kan flytta den.' }, 403);
         const u = Number(b.u), v = Number(b.v);
-        if (!Number.isFinite(u) || !Number.isFinite(v)) return json({ error: 'Trasig plats.' }, 400);
+        if (!Number.isFinite(u) || !Number.isFinite(v)) return jsonReply({ error: 'Trasig plats.' }, 400);
         const note: Note = { ...mine.note, u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)) };
         await store.put(note, mine.token);
-        return json({ note });
+        return jsonReply({ note });
     }
     if (req.method === 'DELETE') {
         const b = body as Partial<TakeDown>;
         const mine = (await store.all()).find((x) => x.note.id === b.id);
-        if (!mine) return json({ error: 'Lappen finns inte.' }, 404);
-        if (typeof b.token !== 'string' || b.token !== mine.token) return json({ error: 'Bara den som satte upp lappen kan ta ner den.' }, 403);
+        if (!mine) return jsonReply({ error: 'Lappen finns inte.' }, 404);
+        if (typeof b.token !== 'string' || b.token !== mine.token) return jsonReply({ error: 'Bara den som satte upp lappen kan ta ner den.' }, 403);
         await store.remove(mine.note.id);
-        return json({ ok: true });
+        return jsonReply({ ok: true });
     }
 
     const id = now.toString(36) + Math.random().toString(36).slice(2, 8);
     const note = makeNote(body, now, id, Math.random);
-    if (typeof note === 'string') return json({ error: note }, 400);
+    if (typeof note === 'string') return jsonReply({ error: note }, 400);
     const onBoard = (await store.all()).filter((x) => x.note.board === note.board).length;
-    if (onBoard >= NOTE.perBoard) return json({ error: 'Tavlan är full. Ta ner en gammal lapp först.' }, 409);
-    if (!limiter.take(who, now)) return json({ error: 'Vänta en stund innan nästa lapp.' }, 429);
+    if (onBoard >= NOTE.perBoard) return jsonReply({ error: 'Tavlan är full. Ta ner en gammal lapp först.' }, 409);
+    if (!limiter.take(who, now)) return jsonReply({ error: 'Vänta en stund innan nästa lapp.' }, 429);
     await store.put(note, (body as NewNote).token);
-    return json({ note });
+    return jsonReply({ note });
 }

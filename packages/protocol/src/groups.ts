@@ -6,7 +6,8 @@
 // Lines are told live through the game server: after writing, the page sends `notice {kind:
 // 'group', game: <group id>}`, and the server passes it to the members online that the writer's
 // pass names (friends.ts `PassGroup`); they ask here again. A forged notice shows nothing.
-import { cookieValue, isBanned, bannedText, sameOrigin, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { jsonReply, notOurs } from './api.ts';
+import { cookieValue, isBanned, bannedText, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
 import { sha256Hex } from './jointoken.ts';
 import { checkName, type Blocklist } from './names.ts';
 import { cleanChat, CHAT_MAX_TEXT } from './chat.ts';
@@ -73,9 +74,7 @@ export async function passGroups(store: GroupStore, pid: string): Promise<PassGr
     return (await store.groupsOf(pid)).map((g) => ({ id: g.id, members: g.members.map((m) => m.pid) }));
 }
 
-const json = (body: GroupsReply | GroupsError, status = 200) => new Response(JSON.stringify(body), {
-    status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-});
+const json: (body: GroupsReply | GroupsError, status?: number) => Response = jsonReply;
 
 const ACTS: readonly GroupAct[] = ['make', 'add', 'remove', 'rename', 'say'];
 const isPid = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 40;
@@ -139,8 +138,8 @@ async function act(groups: GroupStore, friends: FriendStore, me: string, r: Grou
 export async function handleGroups(req: Request, players: PlayerStore, groups: GroupStore, friends: FriendStore, cfg: GroupsConfig, now = Date.now()): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'Fel metod.' }, 405);
     if (req.method === 'POST') {
-        if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
-        if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+        const bad = notOurs(req);
+        if (bad) return bad;
     }
     const sec = Math.floor(now / 1000);
     const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);

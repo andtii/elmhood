@@ -7,8 +7,9 @@
 // the body so neither passes for the other), which the page hands over after every change
 // (`friends {pass}`). Invites go only to someone the pass names; a notice that a request waits
 // only makes its receiver ask the Worker again, so a forged one shows nothing.
+import { jsonReply, notOurs } from './api.ts';
 import { base64url, hmacText, sha256Hex, type PlayerKind } from './jointoken.ts';
-import { bannedText, cookieValue, isBanned, sameOrigin, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
 
 export const FRIENDS_PATH = '/api/friends';
 
@@ -79,9 +80,7 @@ export interface FriendStore {
     unblock(who: string, whom: string): Promise<void>;
 }
 
-const json = (body: FriendsReply | FriendsError, status = 200) => new Response(JSON.stringify(body), {
-    status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-});
+const json: (body: FriendsReply | FriendsError, status?: number) => Response = jsonReply;
 
 export type FriendsConfig = {
     /** JOIN_KEY: signs the pass */
@@ -151,8 +150,8 @@ const ACTS: readonly FriendAct[] = ['ask', 'answer', 'remove', 'block', 'unblock
 export async function handleFriends(req: Request, players: PlayerStore, store: FriendStore, cfg: FriendsConfig, now = Date.now()): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'Fel metod.' }, 405);
     if (req.method === 'POST') {
-        if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
-        if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+        const bad = notOurs(req);
+        if (bad) return bad;
     }
     const sec = Math.floor(now / 1000);
     const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
