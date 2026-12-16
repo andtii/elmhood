@@ -11,7 +11,7 @@ import { along, lengthOf, project, yawOf, RANK, type Bays, type Hold } from './s
  *  (SignKind, speed30...), or the street names on a corner, each with the yaw of its plate. */
 export type Sign = { p: XZ; a: number; s: SignKind[] } | { p: XZ; names: { n: string; a: number }[] };
 export type SignKind = 'yield' | 'stop' | 'roundabout' | 'shared' | 'divided' | 'parking' | 'oneway' | 'noentry' | 'living' | 'town' | 'keepright'
-  | 'speed30' | 'speed40' | 'speed50' | 'speed60' | 'speed70' | 'speed80' | 'speed100';
+  | 'railway' | 'speed30' | 'speed40' | 'speed50' | 'speed60' | 'speed70' | 'speed80' | 'speed100';
 
 const SPEEDS = new Set([30, 40, 50, 60, 70, 80, 100]);
 const r2 = (v: number) => Math.round(v * 100) / 100;

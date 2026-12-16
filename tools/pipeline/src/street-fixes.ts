@@ -5,6 +5,13 @@ import type { Tags } from './osm.ts';
 
 export type StreetFix = { tags: Tags; seen: string };
 
+/** Crossings on foot over the railway with a cross on each side and gates to walk round, and no lights (those with lights are
+ *  in town/crossings.json): the middle of the track there, along the path (a unit vector), and how far out along it the gates
+ *  and the crosses stand (m; a guess). */
+export const RAIL_WALKS: { way: string; at: [number, number]; dir: [number, number]; gate: number; cross: number }[] = [
+    { way: 'w70013845', at: [106.4, 934.3], dir: [0.985, -0.175], gate: 2.9, cross: 3.2 },
+];
+
 export const STREET_FIXES: Record<string, StreetFix> = {
     // Södra Torggatan along Stortorget (Harabas, Klippcenter, S:a Torggatan 4): a marked bay of
     // parallel-parked cars along each kerb (~2.3 m) and between them room for two cars to pass
@@ -21,7 +28,7 @@ export const STREET_FIXES: Record<string, StreetFix> = {
     w70186143: { tags: { width: '3' }, seen: 'Street View, Tulpanvägen by Bäckgatan, May 2026, and the aerial view' },
     w70186140: { tags: { width: '3' }, seen: 'Street View, Bäckgatan looking south, June 2026, and the aerial view' },
     w69879260: { tags: { 'parking:right': 'lane', 'parking:right:orientation': 'parallel' }, seen: 'Street View, 5 Norra Parkgatan looking north-west, May 2026' },
-    // Gölshult: OSM has the road in a tunnel under the Olofström branch. The ground is flat there, within 0.1 m for 40 m
-    // around and as high as the track, and a street meets it 8 m from the track: it crosses the rails on the level.
-    w70013845: { tags: { tunnel: 'no', layer: '0' }, seen: "Lantmäteriet's ground every 2 m (Markhöjdmodell), read December 2026" },
+    // Gölshult: OSM has a street in a tunnel under the Olofström branch. It is a crossing on the level, with the railway's
+    // cross and a gate one walks round (gångfålla), so on foot only: that no car drives over follows from the gate.
+    w70013845: { tags: { highway: 'footway', tunnel: 'no', layer: '0' }, seen: "Trafikverket's open data (RailCrossing 12332, Gölshultsvägen: Kryssmärke, Gångfålla) and Lantmäteriet's ground every 2 m, level across the track, read December 2026" },
 };
