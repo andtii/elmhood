@@ -325,7 +325,7 @@ them (section 39).
 | `pnpm test` | All tests (workspace packages plus `tools/scripts/*.test.ts`) |
 | `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
-| `pnpm typecheck` | TypeScript check of the client and the town |
+| `pnpm typecheck` | TypeScript check of the client and the town; then of `tools/` (the pipeline too), where so far only names and imports that aren't there fail and the rest is counted (`node tools/scripts/typecheck-tools.ts --all` lists it) |
 | `pnpm check:browser` | Build the client and server and play the build in headless Chromium (section 17) |
 | `pnpm photos list\|get\|compare\|done` | Photo jobs: photos of the real town to build from (section 34) |
 | `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
