@@ -14,7 +14,9 @@ const T0 = 1.8e12, TICK = 1000 / 15, CAR = 20000000;
 const VAN = 3 * 16, LONGEST = 5.3;
 const TOWN = join(import.meta.dirname, '../../../town');
 const read = <T>(f: string) => JSON.parse(readFileSync(join(TOWN, f), 'utf8')) as T;
-const file = read<{ crossings: { id: string; x: number; z: number; area: string; line: number }[] }>('crossings.json');
+const all = read<{ crossings: { id: string; x: number; z: number; area: string; line: number }[] }>('crossings.json').crossings;
+// (no car drives on those out in the country: `COUNTRY` in packages/protocol/src/crossings.ts)
+const file = { crossings: all.filter((c) => c.area !== 'country') };
 
 const traffics = new Map<string, () => Traffic>();
 function townOf(area: string, seed = 5): Traffic {
@@ -56,6 +58,16 @@ const watcher = (g: Gate): Spot => ({ id: 1, x: g.x + 60, z: g.z + 60, vx: 0, vz
 
 test('the same run in node and on the server', () => {
   assert.deepEqual(crossingRun(), [36, 8, 1343, 0, 7, 912988]);
+});
+
+test('no town has a road over one in the country', () => {
+  const there = all.filter((c) => c.area === 'country');
+  assert.ok(there.length > 0);
+  for (const area of ['', 'liatorp', 'eneryda']) {
+    const tr = townOf(area);
+    tr.setGates(there.map((c) => ({ id: c.id, x: c.x, z: c.z, line: c.line, shut: false })));
+    for (const c of there) assert.equal(tr.lanesOver(c.id).length, 0, `${c.id}: give it the area '${area}'`);
+  }
 });
 
 test('every crossing has a lane each way over it, and a car waiting at a junction past it is off the track', () => {

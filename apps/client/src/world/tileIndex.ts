@@ -7,10 +7,8 @@ import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
-import { withCrossings } from './rail/crossings.ts';
-import { rail } from './rail/railData.ts';
 import { withBenches, type TileBench } from './props/tileBenches.ts';
-import { loadTownRail, townRailOf } from './rail/towns.ts';
+import { loadTownRail } from './rail/towns.ts';
 import { withLakes } from './water/townWater.ts';
 import { townOfTile } from './stream/towns.ts';
 import { TileLists } from './tileLists.ts';
@@ -80,9 +78,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const [t, s, looks] = await Promise.all([watched(load)(), streets && watched(streets)(), lookLoaders.get(id)?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
-        // its level crossings: the ground under a road over the track a little under the rails (rail/crossings.ts)
-        const crossed = withCrossings(t, townRailOf(tx, ty) ?? rail);
-        const hand = detailLoaders.get(id), wet = await withLakes(crossed, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
+        const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...mtbClearings(tx, ty)]), benchesByTile.get(id));
         return { ...tile, buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b)) };
     })();

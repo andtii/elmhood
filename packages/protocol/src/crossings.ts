@@ -2,19 +2,22 @@
 // (GET /trains) by the server, whose cars stop, and by every client, which draws the barriers: one
 // rule, so nothing about it is sent. What each crossing has, and how far along a train's way it lies,
 // is town/crossings.json. Only + - * / and sqrt. Plain TypeScript that the Velt server compiles too.
-import { approachTime, headAt, leaveTime, legHead, profileOf, runIn, runOut, whenAt, type Leg, type LineHalt } from './trainRun.ts';
+import { approachTime, headAt, leaveTime, legHead, profileOf, runIn, runOut, whenAt, type Leg, type LineHalt, type Profile } from './trainRun.ts';
 import { BRANCH_SPEED } from './branchFreight.ts';
 import { arrives, BRANCH, leaves, lineArrAt, lineDepAt, runs, type FreightRun, type StationBoard, type TrainCall } from './trains.ts';
 
-/** `half`: barriers across the way in only; `full`: across the whole road. */
-export type Barriers = 'half' | 'full';
+/** `half`: barriers across the way in only; `full`: across the whole road; `none`: a light and a bell alone. */
+export type Barriers = 'half' | 'full' | 'none';
+
+/** The `area` of a crossing out in the country, between the towns: on no town's roads, so no car drives there. */
+export const COUNTRY = 'country';
 
 export type Crossing = {
   id: string;
   name: string;
   /** the middle of the road between the outermost tracks */
   x: number; z: number;
-  /** which town's roads it is on ('': Älmhult's; town/areas/<area>) */
+  /** which town's roads it is on ('': Älmhult's; town/areas/<area>; COUNTRY: none's) */
   area: string;
   barriers: string;
   /** a train within this far of the middle, along the track, is on the road (m) */
@@ -54,8 +57,8 @@ export type LineWay = {
 
 export type CrossingFile = { crossings: Crossing[]; ways: LineWay[] };
 
-/** A crossing's closing (epoch ms): lights and bell from `warn`, barriers going down from `down`, a train on the
- *  road between `from` and `to`, barriers rising from `up`. */
+/** A crossing's closing (epoch ms): lights and bell from `warn`, barriers going down from `down` (NEVER: it has none), a
+ *  train on the road between `from` and `to`, open again (barriers rising) from `up`. */
 export type Closing = { id: string; warn: number; down: number; from: number; to: number; up: number };
 
 /** The red light shows this long before a barrier moves (ms; Trafikverket's TRVINFRA-00304 v18, a draft). */
@@ -74,9 +77,12 @@ export const STAYS = 10000;
 /** A train's length isn't known here to the metre, and that moves where it stops: this much either way (ms). */
 const SLACK = 4000;
 
-/** How long before the train the lights come on (ms). */
+/** When the barriers of a crossing that has none go down (ms): after every train. */
+export const NEVER = 8e15;
+
+/** How long before the train the lights come on (ms); without barriers as long as with half ones (a guess). */
 export function leadOf(barriers: string): number {
-  return barriers === 'half' ? WARN_HALF + BARRIER_DOWN + CLEAR_HALF : WARN_FULL + BARRIER_DOWN + CLEAR_FULL;
+  return barriers !== 'full' ? WARN_HALF + BARRIER_DOWN + CLEAR_HALF : WARN_FULL + BARRIER_DOWN + CLEAR_FULL;
 }
 
 /** At least as long as any train of its kind (m): the cars are drawn by the client (trains/consist.ts; crossings.test.ts
@@ -109,9 +115,9 @@ function wayOf(file: CrossingFile, dir: string, track: string): LineWay | null {
   return plain;
 }
 
-/** The train's run along way `w`, stopping at `stations`. */
+/** The train's run along way `w`, stopping at `stations`. (One of the branch's keeps to the branch's speed.) */
 export function legsOn(w: LineWay, c: TrainCall, stations: string[]): Leg[] {
-  const pr = profileOf(c.kind), len = longestOf(c), pass = (c.pass ?? false) || c.kind === 'freight';
+  const kind = profileOf(c.kind), pr: Profile = { V: c.track === BRANCH ? BRANCH_SPEED : kind.V, acc: kind.acc, dec: kind.dec, vPass: kind.vPass }, len = longestOf(c), pass = (c.pass ?? false) || c.kind === 'freight';
   const halts: LineHalt[] = [];
   for (const st of w.stops) {
     if (stations.indexOf(st.station) >= 0) halts.push({ station: st.station, s: headAt(st.p0, st.p1, len, st.by) });
@@ -173,7 +179,7 @@ export function closingsOf(file: CrossingFile, trains: TrainCall[], others: Stat
     const close = (x: Crossing, from: number, to: number) => {
       if (to + AFTER + SLACK + BARRIER_UP < after || (off > 0 && from >= off)) return;
       const warn = from - SLACK - leadOf(x.barriers);
-      all.push({ id: x.id, warn, down: warn + (x.barriers === 'half' ? WARN_HALF : WARN_FULL), from, to, up: to + SLACK + AFTER });
+      all.push({ id: x.id, warn, down: x.barriers === 'none' ? NEVER : warn + (x.barriers === 'half' ? WARN_HALF : WARN_FULL), from, to, up: to + SLACK + AFTER });
     };
     const tp = lineArrAt(c), v = (c.speed ?? 0) > 0 ? (c.speed ?? 0) : profileOf(c.kind).vPass;
     for (const at of w.own ?? []) {
@@ -228,7 +234,7 @@ export function closedAt(closings: readonly Closing[], id: string, t: number): b
   return false;
 }
 
-/** How far down the barriers of crossing `id` are at `t`: 0 up, 1 down. */
+/** How far down the barriers of crossing `id` are at `t`: 0 up (always, where there are none), 1 down. */
 export function barrierAt(closings: readonly Closing[], id: string, t: number): number {
   let down = 0;
   for (const c of closings) {

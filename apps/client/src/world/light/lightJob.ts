@@ -9,6 +9,7 @@ import type { FarRoad } from './roads.ts';
 import { lakesOf } from './lightWork.ts';
 import { sitesNear } from './sites.ts';
 import { SITES } from './siteData.ts';
+import listed from '../../../../../town/crossings.json';
 import { houseCell, housesNear, type FarHouse } from './houses.ts';
 import { houseMesh, standing } from './houseBuild.ts';
 import { buffersOf } from '../packed.ts';
@@ -130,7 +131,7 @@ export async function workLight({ url, tx, ty, rails, edges, colours }: LightJob
     const win = await lakeWindow(url, tx, ty), sites = sitesNear(SITES.values(), tx, ty);
     // the houses reaching into it (no tree on them), and those it draws: the ones whose middle lies in it
     const near = housesNear(all, tx, ty);
-    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near);
+    const cell = lightCell(b, classes, tx, ty, rails, edges, colours, win, roads, sites, near, listed.crossings);
     const own = near.filter((h) => { const c = houseCell(h); return c.tx === tx && c.ty === ty; });
     if (own.length) {
         const keep = keepOf(b, classes, tx, ty, rails, win, roads, sites);

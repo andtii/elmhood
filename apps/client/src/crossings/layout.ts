@@ -29,10 +29,12 @@ export function layoutOf(c: Crossing): Layout {
         // whoever comes from this side drives against (dx, dz)·s: their right is side -s
         for (const right of [true, false]) {
             const side = (right ? -s : s) * (c.half + OFF), [x, z] = at(line, side);
-            if (right || c.barriers === 'full') {
+            if (c.barriers === 'full' || (right && c.barriers === 'half')) {
                 const k = -Math.sign(side);
                 out.arms.push({ x, z, dx: -dz * k, dz: dx * k, len: c.half + OFF - MEET, road: at(line, side / 2) });
             }
+            // (without barriers the one on their right alone)
+            if (!right && c.barriers === 'none') continue;
             const [px, pz] = at(line + s * 0.5, side + Math.sign(side) * 0.75);
             out.posts.push({ x: px, z: pz, ...n, lights: right });
         }
@@ -57,7 +59,7 @@ export function lampsAt(closings: readonly Closing[], id: string, t: number): La
     return { red: 0, white: Math.floor(t / 750) % 2 === 0 };
 }
 
-/** The bell rings from the first red light until the barriers are down. */
+/** The bell rings from the first red light until the barriers are down; where there are none, until it is open again (a guess). */
 export function ringsAt(closings: readonly Closing[], id: string, t: number): boolean {
     return closings.some((c) => c.id === id && t >= c.warn && t < c.up) && barrierAt(closings, id, t) < 1;
 }

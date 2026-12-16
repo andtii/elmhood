@@ -1,8 +1,9 @@
 // Level crossings on the light ground: where a road out there meets the line at the rails' height (the line
 // stands less than `bank` m over or under the natural ground there: lightWork.ts BANK), the road goes over
-// the track. The ground is raised to the rails' top there (the road lies on it, so cars, walkers and the
-// collider all go over), concrete panels lie between and beside the rails, and each way in has an Andreaskors
-// with its light signal on the right of the road. Pure, no three: it runs in the light worker.
+// the track. The ground is raised to the rails' top there (the road lies on it, so walkers, bicycles and the
+// collider all go over), concrete panels lie between and beside the rails, and each way in has a cross on the
+// right of the road. Those with lights are in town/crossings.json: what stands there is ../../crossings/'s.
+// Pure, no three: it runs in the light worker.
 
 import type { FarRoad } from './roads.ts';
 
@@ -87,8 +88,8 @@ export function crossingsOf(lines: CrossLine[], rails: ArrayLike<number>, level:
     return out;
 }
 
-/** Roads on foot or by bicycle get the panels but no signs. */
-const NO_SIGNS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'bridleway']);
+/** Roads on foot or by bicycle get the panels but no cross. */
+const NO_CROSS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'bridleway']);
 
 /** The sine of the angle between the road and a track (kept off 0, a road along the rails). */
 const sinOf = (c: Crossing, t: CrossingTrack) => Math.max(0.25, Math.abs(c.ux * t.rz - c.uz * t.rx));
@@ -155,11 +156,14 @@ export function panelPieces(c: Crossing): PanelPiece[] {
     return out;
 }
 
-/** Where a crossing's signs stand, one for each way in (none on a path), on the right of the road as one comes to the rails, and
+/** A crossing this near one in town/crossings.json is that one (m). */
+export const SAME = 25;
+
+/** Where a crossing's crosses stand, one for each way in (none on a path, nor at one of `listed`: that has its own), on the right of the road as one comes to the rails, and
  *  which way they face (towards the traffic coming). */
-export function signsOf(c: Crossing): { x: number; z: number; fx: number; fz: number }[] {
+export function crossesOf(c: Crossing, listed: readonly { x: number; z: number }[] = []): { x: number; z: number; fx: number; fz: number }[] {
     const out: { x: number; z: number; fx: number; fz: number }[] = [];
-    if (NO_SIGNS.has(c.kind)) return out;
+    if (NO_CROSS.has(c.kind) || listed.some((l) => Math.hypot(l.x - c.x, l.z - c.z) < SAME)) return out;
     // a one-way road is driven along its points: only the way in from its start has a sign
     for (const sg of c.oneway ? [-1] : [1, -1]) {
         // the outermost track on this side, and the sign beyond it
@@ -176,74 +180,38 @@ export function signsOf(c: Crossing): { x: number; z: number; fx: number; fz: nu
     return out;
 }
 
-/** What the signs are built into: the vertex layout of the roads' deck parts (roads.ts). */
-export type SignOut = { pos: number[]; nrm: number[]; col: number[]; tuv: number[]; srf: number[]; idx: number[] };
+/** What the panels are built into: the vertex layout of the roads' deck parts (roads.ts). */
+export type PanelOut = { pos: number[]; nrm: number[]; col: number[]; tuv: number[]; srf: number[]; idx: number[] };
+export type Solid = { v: number[]; i: number[] };
 
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as V3;
-const WHITE = lin('#f1f0ec'), RED = lin('#c4121f'), BLACK = lin('#1c1c1e'), POST = lin('#9a9ea3'), LAMP = lin('#5a0d0d');
 const S_PLAIN = 3;
-/** The sign: a post, the cross's centre over the ground, its arms (length, width, the red rim round them), the light
- *  signal's plate under it, and its two lamps (m). */
-export const POST_TOP = 3.05, CROSS_Y = 2.6, ARM = 1.25, ARM_W = 0.2, RIM = 0.035, PLATE_Y = 1.95, LAMP_R = 0.13;
-
-/** A box: centre `p`, three unit axes, half sizes. */
-function box(o: SignOut, p: V3, ax: V3[], half: V3, c: V3) {
-    for (let k = 0; k < 3; k++) for (const sg of [1, -1]) {
-        const n = ax[k]!, a = ax[(k + 1) % 3]!, b = ax[(k + 2) % 3]!, hn = half[k]! * sg, ha = half[(k + 1) % 3]!, hb = half[(k + 2) % 3]!;
-        const at = (i: number, j: number): V3 => [0, 1, 2].map((d) => p[d]! + n[d]! * hn + a[d]! * ha * i + b[d]! * hb * j) as V3;
-        const q = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], base = o.pos.length / 3, N = n.map((v) => v * sg) as V3;
-        for (const v of q) { o.pos.push(v[0], v[1], v[2]); o.nrm.push(N[0], N[1], N[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(v[0] + v[1], v[2] + v[1]); o.srf.push(S_PLAIN, 0.8, 99); }
-        // wound to face along N
-        const ux = q[1]![0] - q[0]![0], uy = q[1]![1] - q[0]![1], uz = q[1]![2] - q[0]![2], vx = q[2]![0] - q[0]![0], vy = q[2]![1] - q[0]![1], vz = q[2]![2] - q[0]![2];
-        const same = (uy * vz - uz * vy) * N[0] + (uz * vx - ux * vz) * N[1] + (ux * vy - uy * vx) * N[2] > 0;
-        if (same) o.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); else o.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
-    }
-}
-
-/** One crossing sign standing on ground `y` at (x, z), facing (fx, fz): the Andreaskors (white, red rim) with the
- *  light signal under it, as on the line's crossings with lights. */
-export function signMesh(o: SignOut, s: { x: number; z: number; fx: number; fz: number }, y: number) {
-    const N: V3 = [s.fx, 0, s.fz], R: V3 = [-s.fz, 0, s.fx], U: V3 = [0, 1, 0];
-    const at = (r: number, up: number, f: number): V3 => [s.x + R[0] * r + N[0] * f, y + up, s.z + R[2] * r + N[2] * f];
-    box(o, at(0, POST_TOP / 2, 0), [R, U, N], [0.045, POST_TOP / 2, 0.045], POST);
-    const k = Math.SQRT1_2;
-    for (const sg of [1, -1]) {
-        const A: V3 = [R[0] * k * sg, k, R[2] * k * sg], B: V3 = [-R[0] * k, k * sg, -R[2] * k];
-        // the grey back (what one sees from the other side), the red rim on it, the white arm a little in front
-        box(o, at(0, CROSS_Y, 0.05), [A, B, N], [ARM / 2 + RIM, ARM_W / 2 + RIM, 0.012], POST);
-        box(o, at(0, CROSS_Y, 0.07), [A, B, N], [ARM / 2 + RIM, ARM_W / 2 + RIM, 0.008], RED);
-        box(o, at(0, CROSS_Y, 0.085), [A, B, N], [ARM / 2, ARM_W / 2, 0.006], WHITE);
-    }
-    // the light signal: a black plate across the post, a lamp at each end with its hood
-    box(o, at(0, PLATE_Y, 0.07), [R, U, N], [0.42, 0.2, 0.02], BLACK);
-    for (const sg of [1, -1]) {
-        box(o, at(sg * 0.27, PLATE_Y, 0.1), [R, U, N], [LAMP_R, LAMP_R, 0.012], LAMP);
-        box(o, at(sg * 0.27, PLATE_Y + LAMP_R + 0.015, 0.17), [R, U, N], [LAMP_R + 0.02, 0.012, 0.08], BLACK);
-    }
-}
-
 /** How far under the rails' top the panels' top lies, and how deep their edges go into the ground (m). */
 export const PANEL_DOWN = 0.015, PANEL_DEPTH = 0.3;
 const SLAB = lin('#8f8d87'), GROOVE_C = lin('#1e1e1f'), JOINT_C = lin('#5f5e5a'), EDGE = lin('#6e6c67');
 
-/** A flat quad at height `y`, wound to face `up` (or down when -1), with normal `n`. */
-function quad(o: SignOut, q: V3[], n: V3, c: V3) {
+/** A flat quad, wound to face its normal `n`; solid too, where `solid` is given. */
+function quad(o: PanelOut, q: V3[], n: V3, c: V3, solid?: Solid) {
     const base = o.pos.length / 3;
     for (const v of q) { o.pos.push(v[0], v[1], v[2]); o.nrm.push(n[0], n[1], n[2]); o.col.push(c[0], c[1], c[2]); o.tuv.push(v[0] + v[1], v[2] + v[1]); o.srf.push(S_PLAIN, 0.9, 99); }
     const ux = q[1]![0] - q[0]![0], uy = q[1]![1] - q[0]![1], uz = q[1]![2] - q[0]![2], vx = q[2]![0] - q[0]![0], vy = q[2]![1] - q[0]![1], vz = q[2]![2] - q[0]![2];
     const same = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] > 0;
     if (same) o.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); else o.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    if (!solid) return;
+    const at = solid.v.length / 3;
+    for (const v of q) solid.v.push(v[0], v[1], v[2]);
+    for (const k of o.idx.slice(-6)) solid.i.push(at + k - base);
 }
 
 /** The panels of the tracks of `c` that `keep` keeps (by index), level with the rails as real ones are, whatever
  *  the ground under them does: a slab PANEL_DOWN under the rails' top with its edges down into the ground, and
- *  its grooves and joints on it. */
-export function panelMesh(o: SignOut, c: Crossing, keep: (k: number) => boolean = () => true) {
+ *  its grooves and joints on it. What is solid of them goes into `solid`: one walks on the panels, over the road beside them. */
+export function panelMesh(o: PanelOut, c: Crossing, keep: (k: number) => boolean = () => true, solid?: Solid) {
     for (const p of panelPieces(c)) {
         const t = c.tracks[p.track]!;
         if (!keep(p.track)) continue;
         const y = t.y - PANEL_DOWN + (p.kind === 'slab' ? 0 : 0.006);
-        quad(o, p.q.map(([x, z]) => [x, y, z] as V3), [0, 1, 0], p.kind === 'slab' ? SLAB : p.kind === 'groove' ? GROOVE_C : JOINT_C);
+        quad(o, p.q.map(([x, z]) => [x, y, z] as V3), [0, 1, 0], p.kind === 'slab' ? SLAB : p.kind === 'groove' ? GROOVE_C : JOINT_C, p.kind === 'slab' ? solid : undefined);
         if (p.kind !== 'slab') continue;
         // its edges, facing out from its middle
         const mx = p.q.reduce((v, [x]) => v + x, 0) / 4, mz = p.q.reduce((v, [, z]) => v + z, 0) / 4;
@@ -252,7 +220,7 @@ export function panelMesh(o: SignOut, c: Crossing, keep: (k: number) => boolean 
             let nx = bz - az, nz = -(bx - ax);
             const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
             if (nx * ((ax + bx) / 2 - mx) + nz * ((az + bz) / 2 - mz) < 0) { nx = -nx; nz = -nz; }
-            quad(o, [[ax, y, az], [bx, y, bz], [bx, y - PANEL_DEPTH, bz], [ax, y - PANEL_DEPTH, az]], [nx, 0, nz], EDGE);
+            quad(o, [[ax, y, az], [bx, y, bz], [bx, y - PANEL_DEPTH, bz], [ax, y - PANEL_DEPTH, az]], [nx, 0, nz], EDGE, solid);
         }
     }
 }

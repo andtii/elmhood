@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROSS_DROP, crossingGround, crossingPanels, levelCrossings, onPanel, panelPieces, signsOf, signMesh, type SignOut } from './crossings.ts';
+import { CROSS_DROP, crossesOf, crossingGround, crossingPanels, levelCrossings, onPanel, panelPieces } from './crossings.ts';
 import type { FarRoad } from './roads.ts';
 
 // a straight track along z at x = 0, its top at 100.2; a road along x across it at z = 0
@@ -67,11 +67,11 @@ describe('level crossings on the light ground', () => {
         }
     });
 
-    it('stand a sign on the right of each way in, facing the traffic; one for a one-way road, none for a path', () => {
+    it('stand a cross on the right of each way in, facing the traffic; one for a one-way road, none for a path', () => {
         const [c] = levelCrossings([road([-100, 0, 100, 0])], rails, flat, 2, -125, -125, 250);
-        const signs = signsOf(c!);
+        const signs = crossesOf(c!);
         expect(signs).toHaveLength(2);
-        // coming from the west (x < 0, going +x = east): the right is south, +z; the sign faces west
+        // coming from the west (x < 0, going +x = east): the right is south, +z; the cross faces west
         const west = signs.find((s) => s.x < 0)!;
         expect(west.z).toBeGreaterThan(3); expect(west.fx).toBeCloseTo(-1);
         const east = signs.find((s) => s.x > 0)!;
@@ -79,20 +79,12 @@ describe('level crossings on the light ground', () => {
         // clear of the rails
         for (const s of signs) expect(Math.abs(s.x)).toBeGreaterThan(4);
         const [one] = levelCrossings([road([-100, 0, 100, 0], 1)], rails, flat, 2, -125, -125, 250);
-        expect(signsOf(one!)).toHaveLength(1);
-        expect(signsOf(one!)[0]!.x).toBeLessThan(0);
+        expect(crossesOf(one!)).toHaveLength(1);
+        expect(crossesOf(one!)[0]!.x).toBeLessThan(0);
         const [path] = levelCrossings([road([-100, 0, 100, 0], undefined, 'path')], rails, flat, 2, -125, -125, 250);
-        expect(signsOf(path!)).toEqual([]);
-    });
-
-    it('build a sign standing on the ground, as high as the real ones', () => {
-        const o: SignOut = { pos: [], nrm: [], col: [], tuv: [], srf: [], idx: [] };
-        signMesh(o, { x: 10, z: 5, fx: -1, fz: 0 }, 100);
-        let lo = Infinity, hi = -Infinity;
-        for (let k = 1; k < o.pos.length; k += 3) { lo = Math.min(lo, o.pos[k]!); hi = Math.max(hi, o.pos[k]!); }
-        expect(lo).toBeCloseTo(100);
-        expect(hi).toBeGreaterThan(103); expect(hi).toBeLessThan(103.6);
-        expect(o.idx.length % 3).toBe(0);
-        expect(Math.max(...o.idx)).toBe(o.pos.length / 3 - 1);
+        expect(crossesOf(path!)).toEqual([]);
+        // one with lights, in town/crossings.json, has its own
+        expect(crossesOf(c!, [{ x: 3, z: 3 }])).toEqual([]);
+        expect(crossesOf(c!, [{ x: 300, z: 3 }])).toHaveLength(2);
     });
 });
