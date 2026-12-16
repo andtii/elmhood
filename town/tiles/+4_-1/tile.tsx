@@ -4,14 +4,12 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, bar, bench, frameBox, lathe, litterBin, placeChance, type V3, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Stamps, bar, bench, flagpole, frameBox, lathe, litterBin, placeChance, type V3, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
-import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
+import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
-import { flag, type Lamp } from './lot.ts';
 import { townMap } from './marks.ts';
-import { Stamps } from './stamp.ts';
 
 type XZ = [number, number];
 const GALV = new Color('#a3a9ac'), BLACK = new Color('#2a2c2e'), RED = new Color('#d2312b'), GRAVEL = new Color('#57565a'), TURF = new Color('#4c8a4f'), EDGE = new Color('#4a3f36'), PAVING = new Color('#9d9a95'), STONE = new Color('#3f4142'), BARK = new Color('#d8d4ca'), WOOD = new Color('#7b5a3c'), HUT = new Color('#d5d0c2'), ROOF = new Color('#3c3835'), NET = new Color('#7d8886'), CABINET = new Color('#8d979a'), YELLOW = new Color('#e0b21c');
@@ -50,7 +48,7 @@ export default component<TileLayerProps>((ctx) => {
     }
     litterBin(b, ...P(13.6, 1.4), f.angle);
     bench(b, ...P(-1.4, 4.6), f.angle + Math.PI, 1.8);
-    flag(b, 1229, 127.6, 0.5, RED, 10.5, 1.9, 1.2);
+    flagpole(b, 1229, 127.6, 0.5, RED, 10.5, 1.9, 1.2);
 
     // ---- boulders, a lamp with two heads, a cabinet and a marker post by the path
     for (const [x, z, r] of [[1225.6, 128.2, 0.75], [1227.4, 129.1, 0.6], [1228.6, 128.5, 0.5], [1246.6, 132.6, 0.7], [1234.6, 131, 0.55]]) {
