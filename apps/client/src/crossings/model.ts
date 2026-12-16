@@ -1,4 +1,4 @@
-// A level crossing's things as geometry: posts with the cross and the signal, the machines that lift
+// A level crossing's things as geometry: posts with the cross and the signal (post.ts), the machines that lift
 // the barriers and the gantries in one mesh, the barriers in another (one model, an instance each), the
 // lamps apart (they light up). Shapes after the photos and the standard named in docs/design/crossings.md.
 import { BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
@@ -6,47 +6,8 @@ import { Geo, hex, type V3 } from '../world/nature/geo.ts';
 import type { Crossing } from '@elmhood/protocol';
 import { at, project, type Line } from '../world/rail/railData.ts';
 import { RAIL_C } from '../world/rail/rails.ts';
-import { ARM_UP, ARM_Y, type Arm, type Gantry, type Layout, type Post } from './layout.ts';
-
-const GREY = hex('#9aa0a3'), DARK = hex('#4c5154'), BLACK = hex('#17181a'), WHITE = hex('#eeeee6'), YELLOW = hex('#f5c518'), RED = hex('#c8232c');
-
-/** The signal's lamps in a post's own frame (+z front): two red over a white one. */
-const LAMP_Y = 2.1, LAMP_Z = 0.15, LAMP_R = 0.1;
-const LAMPS: Record<'red1' | 'red2' | 'white', [number, number]> = { red1: [-0.2, LAMP_Y], red2: [0.2, LAMP_Y], white: [0, LAMP_Y - 0.36] };
-const CROSS_Y = 3.15;
-
-/** A flat board in the plane z, `w` × `h`, turned `a` about its middle (cx, cy); front and back. */
-function board(g: Geo, cx: number, cy: number, z: number, w: number, h: number, a: number, front: typeof GREY, back = GREY) {
-    const c = Math.cos(a), s = Math.sin(a);
-    const p = (x: number, y: number, d: number): V3 => [cx + x * c - y * s, cy + x * s + y * c, z + d];
-    const pts = [p(-w / 2, -h / 2, 0), p(w / 2, -h / 2, 0), p(w / 2, h / 2, 0), p(-w / 2, h / 2, 0)];
-    g.fan(pts, [0, 0, 1], front);
-    g.fan(pts.map(([x, y, d]) => [x, y, d - 0.015] as V3).reverse(), [0, 0, -1], back);
-}
-
-function post(p: Post, tracks: number): Geo {
-    const g = new Geo();
-    g.tube([0, -0.3, 0], [0, CROSS_Y + 0.45, 0], 0.05, 0.05, 8, GREY);
-    // the cross: yellow with a red edge; over more than one track a half cross below it
-    const A = 0.6;
-    for (const a of [A, -A]) { const z = a > 0 ? 0.07 : 0.085; board(g, 0, CROSS_Y, z, 1.24, 0.17, a, RED); board(g, 0, CROSS_Y, z + 0.006, 1.17, 0.1, a, YELLOW); }
-    if (tracks > 1) for (const k of [1, -1]) {
-        const x = k * 0.29, y = CROSS_Y - 0.5, a = -k * A;
-        board(g, x, y, 0.07, 0.68, 0.17, a, RED); board(g, x, y, 0.076, 0.61, 0.1, a, YELLOW);
-    }
-    if (!p.lights) return g;
-    // the signal: a black three-cornered board with a white edge, point down
-    const tri = (r: number, z: number): V3[] => [[0, LAMP_Y - 0.17 - 0.52 * r, z], [0.5 * r, LAMP_Y - 0.17 + 0.36 * r, z], [-0.5 * r, LAMP_Y - 0.17 + 0.36 * r, z]];
-    g.fan(tri(1, 0.07), [0, 0, 1], WHITE);
-    g.fan(tri(0.9, 0.08), [0, 0, 1], BLACK);
-    g.fan(tri(1, 0.06).reverse(), [0, 0, -1], GREY);
-    for (const [x, y] of Object.values(LAMPS)) g.tube([x, y, 0.08], [x, y, LAMP_Z + 0.06], LAMP_R + 0.02, LAMP_R + 0.02, 10, BLACK);
-    // the bell on top
-    const t = CROSS_Y + 0.45;
-    g.tube([0, t, 0], [0, t + 0.1, 0], 0.15, 0.13, 12, DARK);
-    g.tube([0, t + 0.1, 0], [0, t + 0.17, 0], 0.13, 0.02, 12, DARK);
-    return g;
-}
+import { ARM_UP, ARM_Y, type Arm, type Gantry, type Layout } from './layout.ts';
+import { board, DARK, GREY, LAMPS, LAMP_R, LAMP_Z, post, RED, WHITE, YELLOW } from './post.ts';
 
 function machine(): Geo {
     const g = new Geo();
@@ -74,7 +35,7 @@ export type Heights = (x: number, z: number) => number;
 /** Everything that stands still, in world coordinates. */
 export function standing(l: Layout, tracks: number, y: Heights): BufferGeometry {
     const g = new Geo();
-    for (const p of l.posts) g.append(post(p, tracks), [p.x, y(p.x, p.z), p.z], Math.atan2(p.nx, p.nz));
+    for (const p of l.posts) g.append(post(p.lights, tracks), [p.x, y(p.x, p.z), p.z], Math.atan2(p.nx, p.nz));
     for (const a of l.arms) g.append(machine(), [a.x, y(a.x, a.z), a.z], armYaw(a));
     for (const o of l.gantries) g.append(gantry(o, y(...o.a), y(...o.b)));
     return g.geometry();

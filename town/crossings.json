@@ -1,13 +1,14 @@
 {
   "crossings": [
     {"id":"skanevagen","name":"Skånevägen","x":33,"z":786,"area":"","barriers":"full","reach":8,"line":8,"dir":[0.415,-0.91],"half":3.25,"tracks":1,"path":{"side":5.45,"half":0.75,"at":-4.9,"line":6}},
-    {"id":"vag23","name":"Väg 23","x":509.5,"z":1741.5,"area":"","barriers":"half","reach":10,"line":8,"dir":[0.403,-0.915],"half":3.8,"tracks":1,"gantries":[-1]},
+    {"id":"vag23","name":"Väg 23","x":509.5,"z":1741.5,"area":"","barriers":"half","reach":10,"line":8,"dir":[0.403,-0.915],"half":3.8,"tracks":1,"gantries":[1,-1]},
     {"id":"virdavagen","name":"Virdavägen","x":8575,"z":-12554,"area":"liatorp","barriers":"full","reach":8,"line":8.5,"dir":[0.352,0.936],"half":3.25,"tracks":2,"gantries":[1,-1]},
-    {"id":"virestadsvagen","name":"Virestadsvägen","x":12394,"z":-17037,"area":"eneryda","barriers":"full","reach":8,"line":13,"dir":[0.662,0.75],"half":3.25,"tracks":3}
+    {"id":"virestadsvagen","name":"Virestadsvägen","x":12394,"z":-17037,"area":"eneryda","barriers":"full","reach":8,"line":13,"dir":[0.662,0.75],"half":3.25,"tracks":3,"gantries":[1,-1]},
+    {"id":"falhult","name":"Väg 636, Fälhult","x":1940.6,"z":3779.7,"area":"country","barriers":"none","reach":8,"line":8,"dir":[0.989,0.149],"half":3.25,"tracks":1}
   ],
   "ways": [
-    {"dir":"N","track":"branch","into":true,"len":7275.9,"ref":3217.8,"p0":0,"p1":0,"by":0,"line":0,"bare":0,"stops":[],"crossings":[],"own":[{"id":"skanevagen","s":2443.6},{"id":"vag23","s":1375.8}]},
-    {"dir":"S","track":"branch","into":false,"len":7277,"ref":4059.6,"p0":0,"p1":0,"by":0,"line":0,"bare":0,"stops":[],"crossings":[],"own":[{"id":"skanevagen","s":4833.4},{"id":"vag23","s":5901.2}]},
+    {"dir":"N","track":"branch","into":true,"len":7275.9,"ref":3217.8,"p0":0,"p1":0,"by":0,"line":8495.3,"bare":8495.3,"stops":[],"crossings":[{"id":"falhult","s":7368.6}],"own":[{"id":"skanevagen","s":2443.6},{"id":"vag23","s":1375.8}]},
+    {"dir":"S","track":"branch","into":false,"len":7277,"ref":4059.6,"p0":0,"p1":0,"by":0,"line":8495.3,"bare":8495.3,"stops":[],"crossings":[{"id":"falhult","s":1126.6}],"own":[{"id":"skanevagen","s":4833.4},{"id":"vag23","s":5901.2}]},
     {"dir":"N","track":"","into":false,"len":7005.2,"ref":2947,"p0":0,"p1":0,"by":0,"line":24224.6,"bare":5991.1,"stops":[{"station":"Diö","p0":6432.1,"p1":6552.1,"by":6492.1}],"crossings":[{"id":"virdavagen","s":11552.1},{"id":"virestadsvagen","s":17444.6}]},
     {"dir":"N","track":"1","into":false,"len":7005.7,"ref":2946.2,"p0":2772.9,"p1":3024.8,"by":2989,"line":24219.1,"bare":5994.5,"stops":[{"station":"Diö","p0":6397.1,"p1":6517.6,"by":6457.4}],"crossings":[{"id":"virdavagen","s":11547.4},{"id":"virestadsvagen","s":17440.3}]},
     {"dir":"N","track":"2","into":false,"len":7005.2,"ref":2947,"p0":2764.6,"p1":3002.4,"by":2989.9,"line":24224.6,"bare":5991.1,"stops":[{"station":"Diö","p0":6432.1,"p1":6552.1,"by":6492.1}],"crossings":[{"id":"virdavagen","s":11552.1},{"id":"virestadsvagen","s":17444.6}]},

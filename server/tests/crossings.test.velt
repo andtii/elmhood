@@ -23,7 +23,7 @@ export async function test_trains_close_the_crossings() {
   if (file == null) {
     return;
   }
-  assertEq(file.crossings.length, 4);
+  assertEq(file.crossings.length, 5);
   const now: number = 1796727900000; // 2026-12-08 11:05 UTC, as apps/client/src/trains/crossings.test.ts
   const trains = sampleTrains(now);
   const all = closingsOf(file, trains, sampleOthers(trains), [], 0);

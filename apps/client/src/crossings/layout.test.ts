@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Vector3 } from 'three';
-import { BARRIER_DOWN, BARRIER_UP, type Closing } from '@elmhood/protocol';
+import { barrierAt, BARRIER_DOWN, BARRIER_UP, NEVER, type Closing } from '@elmhood/protocol';
 import { ARM_Y, lampsAt, layoutOf, ringsAt } from './layout.ts';
 import { armMatrix } from './model.ts';
 import { CROSSINGS } from './store.ts';
@@ -23,7 +23,7 @@ describe('what stands at a level crossing', () => {
             const at = (a: (typeof l.arms)[number]) => of(a.x, a.z).along - (c.path && of(a.x, a.z).side > c.half + 1 ? c.path.at : 0);
             const spans = l.arms.filter((a) => Math.sign(at(a)) === s).map((a) => [of(a.x, a.z).side, of(a.x + a.dx * a.len, a.z + a.dz * a.len).side].sort((p, q) => p - q));
             const shut = (side: number) => spans.some(([p, q]) => side > p! - 0.15 && side < q! + 0.15);
-            for (let u = 0.2; u <= c.half; u += 0.2) { expect(shut(-s * u)).toBe(true); expect(shut(s * u)).toBe(c.barriers === 'full'); }
+            for (let u = 0.2; u <= c.half; u += 0.2) { expect(shut(-s * u)).toBe(c.barriers !== 'none'); expect(shut(s * u)).toBe(c.barriers === 'full'); }
             if (c.path) for (const k of [-1, 0, 1]) expect(shut(c.path.side + k * c.path.half)).toBe(true);
         }
     });
@@ -44,5 +44,12 @@ describe('what stands at a level crossing', () => {
         expect(lampsAt(all, 'a', 67_000 + BARRIER_UP).red).toBe(0);
         expect([9_999, 10_000, 20_000 + BARRIER_DOWN - 1, 20_000 + BARRIER_DOWN, 70_000].map((t) => ringsAt(all, 'a', t))).toEqual([false, true, true, false, false]);
         expect(lampsAt(all, 'b', 30_000).red).toBe(0);
+    });
+    it('without barriers: a post on the right of each way in, red and ringing until the train has gone', () => {
+        const l = layoutOf({ ...CROSSINGS[0]!, path: undefined, barriers: 'none' });
+        expect([l.arms.length, l.posts.length, l.posts.every((p) => p.lights)]).toEqual([0, 2, true]);
+        const all: Closing[] = [{ id: 'a', warn: 10_000, down: NEVER, from: 35_000, to: 60_000, up: 67_000 }];
+        for (const t of [10_000, 40_000, 66_999]) { expect(lampsAt(all, 'a', t).red).toBeGreaterThan(0); expect(ringsAt(all, 'a', t)).toBe(true); expect(barrierAt(all, 'a', t)).toBe(0); }
+        expect([lampsAt(all, 'a', 67_000).red, ringsAt(all, 'a', 67_000)]).toEqual([0, false]);
     });
 });

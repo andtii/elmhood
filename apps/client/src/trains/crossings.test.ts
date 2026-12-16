@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { barrierAt, BRANCH, branchRun, busyAt, closedAt, closingsOf, longestOf, sampleOthers, sampleTrains, settleBranch, settleFreight, settleLine, type CrossingFile, type LineWay, type TrainCall } from '@elmhood/protocol';
+import { barrierAt, BRANCH, BRANCH_SPEED, branchRun, busyAt, closedAt, closingsOf, longestOf, NEVER, sampleOthers, sampleTrains, settleBranch, settleFreight, settleLine, type CrossingFile, type LineWay, type TrainCall } from '@elmhood/protocol';
 import { at, line, project, rail, type Line, type RailData } from '../world/rail/railData.ts';
 import { drawnAt } from './lineGraph.ts';
 import { onLine, wayOut, type LineStop } from './line.ts';
@@ -19,24 +19,37 @@ const told = JSON.parse(readFileSync(town('line.gen.json'), 'utf8')) as LineData
 const data: LineData = { ...roundLine(told, drawnAt), stops: told.stops };
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
+/** The line beyond the end of `l`, Älmhult's own tracks, that a train comes `into` them along, else leaves along: from their end (`on`), and in the direction of travel (`way`). */
+function beyond(l: Line, into: boolean) {
+    const o = at(l, into ? 0 : l.len, { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 }), sign = into ? -1 : 1;
+    const on = wayOut(data, o.x, o.z, sign * o.tx, sign * o.tz);
+    if (!on) return null;
+    const way: Line = into ? line(on.pts.slice().reverse()) : on;
+    return { on, way, crossings: file.crossings.flatMap((c) => { const p = project(way, c.x, c.z); return p.d < 15 ? [{ id: c.id, s: r1(p.s) }] : []; }) };
+}
+/** How much of it, from Älmhult on, has nothing drawn (m). */
+function bareOf(on: Line): number {
+    const i = on.pts.findIndex((p) => drawnAt(p[0], p[2]));
+    return r1(i < 0 ? on.len : on.cum[i]!);
+}
+
 /** The ways between Älmhult and the line's crossings as the trains run them. */
 function ways(): LineWay[] {
     const out: LineWay[] = [];
-    // the branch's: its crossings are on Älmhult's own tracks
+    // the branch's: its crossings on Älmhult's own tracks, and those on the line past their end
     for (const dir of ['N', 'S']) {
         const l = route(dir, BRANCH, 'through')!;
         const own = file.crossings.flatMap((c) => { const p = project(l, c.x, c.z); return p.d < 15 ? [{ id: c.id, s: r1(p.s) }] : []; });
-        out.push({ dir, track: BRANCH, into: dir === 'N', len: r1(l.len), ref: r1(stationOn(l)), p0: 0, p1: 0, by: 0, line: 0, bare: 0, stops: [], crossings: [], own });
+        const into = dir === 'N', { way, on, crossings } = beyond(l, into)!;
+        out.push({ dir, track: BRANCH, into, len: r1(l.len), ref: r1(stationOn(l)), p0: 0, p1: 0, by: 0, line: r1(on.len), bare: bareOf(on), stops: [], crossings, own });
+        expect(way.len).toBeCloseTo(on.len);
     }
     for (const dir of ['N', 'S']) for (const track of ['', '1', '2', '3']) for (const into of [true, false]) {
         const l = route(dir, track, 'through') ?? (track ? route(dir, track, into ? 'in' : 'out') : null);
         if (!l) continue;
-        const o = at(l, into ? 0 : l.len, { x: 0, y: 0, z: 0, tx: 0, tz: 0, i: 0 }), sign = into ? -1 : 1;
-        const on = wayOut(data, o.x, o.z, sign * o.tx, sign * o.tz);
-        if (!on) continue;
-        const way: Line = into ? line(on.pts.slice().reverse()) : on;
-        const crossings = file.crossings.flatMap((c) => { const p = project(way, c.x, c.z); return p.d < 15 ? [{ id: c.id, s: r1(p.s) }] : []; });
-        if (!crossings.length) continue;
+        const past = beyond(l, into);
+        if (!past?.crossings.length) continue;
+        const { on, way, crossings } = past;
         const own = rail.stops.filter((s) => s.tracks.includes(track)).map((s) => [project(l, ...s.a), project(l, ...s.b)] as const).find(([a, b]) => a.d <= 15 && b.d <= 15);
         const stops = [...new Set(data.stops.map((s) => s.station))].flatMap((station) => {
             const near = data.stops.filter((s) => s.station === station).map((s) => [project(way, ...s.a), project(way, ...s.b)] as const).map(([a, b]) => ({ a, b, d: Math.max(a.d, b.d) })).sort((p, q) => p.d - q.d)[0]!;
@@ -44,13 +57,10 @@ function ways(): LineWay[] {
             const p0 = Math.min(near.a.s, near.b.s), p1 = Math.max(near.a.s, near.b.s);
             return [{ station, p0: r1(p0), p1: r1(p1), by: r1((p0 + p1) / 2) }];
         });
-        let i = 0;
-        const pts = on.pts;
-        while (i < pts.length && !drawnAt(pts[i]![0], pts[i]![2])) i++;
         out.push({
             dir, track, into, len: r1(l.len), ref: r1(stationOn(l)),
             p0: own ? r1(Math.min(own[0].s, own[1].s)) : 0, p1: own ? r1(Math.max(own[0].s, own[1].s)) : 0, by: own ? r1(project(l, ...WAY_IN).s) : 0,
-            line: r1(on.len), bare: r1(i < pts.length ? on.cum[i]! : on.len), stops, crossings,
+            line: r1(on.len), bare: bareOf(on), stops, crossings,
         });
     }
     return out;
@@ -114,7 +124,7 @@ describe('level crossings', () => {
                     if (x.d > 15 || q.head < x.s - c.reach || q.head - p.length > x.s + c.reach) return;
                     seen++;
                     closed.add(c.id);
-                    expect(barrierAt(closings, c.id, t), `${c.id}: ${p.call.id} at ${new Date(t).toISOString()}`).toBe(1);
+                    expect(barrierAt(closings, c.id, t), `${c.id}: ${p.call.id} at ${new Date(t).toISOString()}`).toBe(c.barriers === 'none' ? 0 : 1);
                     expect(closedAt(closings, c.id, t)).toBe(true);
                 });
             }
@@ -127,12 +137,40 @@ describe('level crossings', () => {
         expect(closings.length).toBeGreaterThan(20);
         for (const c of closings) {
             expect(c.warn).toBeLessThan(c.down);
-            expect(c.down).toBeLessThan(c.from);
+            if (file.crossings.find((x) => x.id === c.id)!.barriers === 'none') expect(c.down).toBe(NEVER);
+            else expect(c.down).toBeLessThan(c.from);
             expect(c.from).toBeLessThan(c.to);
             expect(c.up - c.warn).toBeLessThan(200000);
         }
         const alone = closings.map((c) => c.up - c.warn).sort((a, b) => a - b)[Math.floor(closings.length / 2)]!;
         expect(alone).toBeLessThan(90000);
+    });
+    it('close for a train on the branch as it comes and open as its last wagon has gone: the drawn one, within two seconds', () => {
+        const { plans, closings } = made(CASES[0]!), pose = { line: null, head: 0, v: 0, flipped: false } as unknown as Pose;
+        const seen = new Set<string>();
+        for (const p of plans.filter((q) => q.call.track === BRANCH)) {
+            const over = new Map<string, [number, number]>(), start = Math.ceil(p.t0 / 500) * 500;
+            for (let t = start; t < p.t1; t += 500) {
+                const q = poseAt(p, t, pose);
+                if (!q) continue;
+                for (const c of file.crossings) {
+                    const x = project(q.line, c.x, c.z);
+                    if (x.d > 15 || q.head < x.s - c.reach || q.head - p.length > x.s + c.reach) continue;
+                    over.set(c.id, [over.get(c.id)?.[0] ?? t, t]);
+                }
+            }
+            for (const [id, [from, to]] of over) {
+                const k = closings.find((x) => x.id === id && x.warn <= from && x.up >= from)!;
+                // (one closing for two trains is longer; a plan's first or last moment is no train's)
+                if (from - k.from > 60000 || k.to - k.from > (to - from) + 60000 || from === start || to + 500 >= p.t1) continue;
+                seen.add(id);
+                // (the rule doesn't know its length, only the longest there is)
+                const longer = ((longestOf(p.call) - p.length) / BRANCH_SPEED) * 1000;
+                expect(Math.abs(k.from - from), `${id}: ${p.call.id} comes`).toBeLessThan(2000);
+                expect(Math.abs(k.to - longer - to), `${id}: ${p.call.id} has gone`).toBeLessThan(2000);
+            }
+        }
+        expect([...seen]).toEqual(expect.arrayContaining(['falhult', 'skanevagen', 'vag23']));
     });
     it('are told a length no train is longer than', () => {
         for (const k of CASES) for (const p of made(k).plans) expect(longestOf(p.call), p.call.id).toBeGreaterThanOrEqual(p.length);

@@ -1,6 +1,7 @@
 # Level crossings (core area `crossings`)
 
-Plan, 2026-12-15, measured on main 585bc803. Built so far: the rule, cars, how it looks and sounds, the freight on the branch (1, 2 and 3 below), and buses of 4.
+Plan, 2026-12-15, measured on main 585bc803. Built so far: the rule, cars, how it looks and sounds, the freight on the branch (1, 2 and 3 below), buses of 4, and
+the roads over the branch out in the country ("In the country").
 
 Before this no train in the game used the Olofström branch, so at Skånevägen and väg 23 barriers would never have moved: in
 4.5 hours of a sample day 0 trains there, 23 at each place on the main line. In reality it is a freight line with about
@@ -15,16 +16,42 @@ Before this no train in the game used the Olofström branch, so at Skånevägen 
 | Virdavägen, Liatorp | 8574,-12556 | 2 | yes, 40 | 129 | yes |
 | Virestadsvägen, Eneryda | 12391,-17041 | 2 + siding | yes, 50 | none | yes |
 
-All four have a ground tile. Not built:
+| Väg 636, Fälhult | 1941,3780 | 1 | no | none | the branch's, some 12 a day |
+
+The first four have a ground tile, Fälhult the light ground.
+
+Gölshultsvägen (106,934) is crossed on foot alone: a cross on each side and gates to walk round, no lights and no barriers. So it is not
+in `town/crossings.json` but in `RAIL_WALKS` (`tools/pipeline/src/street-fixes.ts`), and its crosses are among its tile's signs.
+
+Not built:
 
 - **Linnévägen in Diö (4953,-9183) and the road between Liatorp and Eneryda (10591,-14838) are not level crossings.**
   OSM has the railway on a bridge at both (ways 133539911, 309487651, 957659660, 957659663; 3.5 m headroom on
   Linnévägen). The pipeline knows no railway bridges: it levels the ground to the rail, so our road runs over the
   tracks. They need a bridge with the road under it, not barriers: a job of its own.
-- Eight more on the branch south of town (1569,3304; 1941,3780; 2607,4788; 3675,6308; 3990,6749; 4972,8213;
-  5148,8474; 5605,9001): no cars there, and no ground tile at the four looked up. Later, when there is ground.
+- Four more on the branch, 3 km and farther past the border (3990,6749; 4972,8213; 5148,8474; 5605,9001): the game has no
+  ground and no road there.
+- Forest roads over the branch that Trafikverket lists and the game draws no road for (2438,4552; 3261,5717).
+- Fornövägen in Liatorp is none: the street ends 65 m from the track. The crossing there is Virdavägen's.
 - The path at 6517,-10270 north of Diö: OSM draws it across both tracks with no crossing, bridge or tunnel tagged.
   Not known what is there; nothing is built.
+
+## In the country
+
+Where a road on the light ground meets the line at its height, it goes over the track. The crossings are found where the
+cells are made (`apps/client/src/world/light/crossings.ts`, pure), not listed: 1569,3304, 1941,3780, 2607,4788 and
+3675,6308, the last one 214 m outside the kommun, so scenery only.
+
+- **The ground.** The bank and its ballast lay across the road, 0.4 m high. Now the ground under the road climbs to
+  0.12 m under the rails' top (the road on it ends 6 cm under), by at most 8 %, and back down; the ground's grid is 5 m, so a metre of
+  it can be steeper, up to 1 in 7. One walks and cycles over. No car in the game drives on these roads.
+- **Between and beside the rails** lie concrete slabs level with them, with a groove inside each rail. They are solid.
+  In the towns the rails are drawn in the asphalt (`railsIn`), as before. That these four have slabs is a guess.
+- **The cross** is the towns' (`apps/client/src/crossings/post.ts`): one on the right of each way in, none on paths, without
+  lights. Gölshult's are the same (`world/props/signs.ts`). A crossing that is in `town/crossings.json` gets its posts from there and none here.
+- **Fälhult has lights and a bell but no barriers**, so it is in the list, with `barriers` `none` and `area` `country`: it
+  closes by the same rule, is red and rings until the train has gone, and no town's cars look at it.
+- Every level crossing on a town's tile has to be in `town/crossings.json`: `realCrossings.test.ts` holds it.
 
 ## The rule: when a crossing closes
 
@@ -44,6 +71,8 @@ people): `closings(crossing, trains, from, to)` gives a list of { warn, down, tr
 - Server and client don't send each other closings: nothing new on the wire for this.
 
 Times, from Trafikverket's draft rules TRVINFRA-00304 v18:
+
+Without barriers the light comes on as long before the train as with half ones (a guess).
 
 | | Half barriers | Full barriers | Source |
 |---|---|---|---|
@@ -100,19 +129,34 @@ in those sample hours (without the made-up branch trains).
 
 ## What each crossing really has
 
-Looked at on 2026-12-15 in Mapillary. Street View could not be looked at: it gave no picture in the browser used, not
-even of the bus terminal, so that says nothing about these places.
+From Trafikverket's open data (https://api.trafikinfo.trafikverket.se, object type `RailCrossing`, schema version 1.5; a free key), asked
+on 2026-12-16. It says of every crossing what protects it, how many tracks it has and how high the frames over the
+road are: ask it before guessing. How they look was looked at on 2026-12-15 in Mapillary.
 
-| Place | Seen | Guess |
+| Place | Trafikverket's id, last changed | What it has | In the game |
+|---|---|---|---|
+| Skånevägen | 12331, 2025-08-12 | full barriers, no frame | the same |
+| Väg 23 | 12426, 2025-08-12 | half barriers, frames 5.45 m on both sides | the same |
+| Virdavägen ("Liatorp norra") | 10054, 2026-03-31 | full barriers with obstacle detectors, 2 tracks, frames 5 m on both sides | the same, the detectors aren't drawn |
+| Virestadsvägen ("Eneryda södra") | 10048, 2026-06-22 | full barriers with obstacle detectors, 3 tracks, frames 5 m on both sides | the same, the detectors aren't drawn |
+| Väg 636, Fälhult | 12341, 2025-08-12 | light and sound, no barriers, 1 track | the same; a post on the right only is a guess |
+| Gölshultsvägen | 12332 | cross and walkers' gates, 1 track | the same; that no cars use it is read from the gates |
+| 1571,3306, north of Fälhult | 12340 | cross and stop sign | the cross |
+| 2614,4801, north of Stränghult | 12343, 2026-01-26 | cross and stop sign | the cross |
+| 3681,6312, outside the kommun | 12346 | cross and stop sign | the cross |
+
+The stop signs aren't drawn. That a bell without barriers rings until the train has gone is a guess.
+
+| Place | Seen in pictures | Guess |
 |---|---|---|
-| Skånevägen | 16 Sept 2021, from the south: two yellow and red barriers side by side on the right (road and path), one on the far left, one on the far right; kryssmärke for one track with a bell on top; a three-cornered signal, two red lamps over a white one, the white lit. OSM: double half; the path full | the road's fourth barrier (near left) is not in the picture: OSM has it. The path's second barrier is the one far right |
-| Väg 23 | 4 July 2018, from the north: half barriers, one for each direction on its right; kryssmärke, bell and the same signal on the right, a kryssmärke on the far right too; a height gantry over the road south of the track. OSM: half | the north side has no gantry |
-| Virdavägen | 25 July 2019, from the north, and 3 Aug 2024 from a train: barrier, kryssmärke and signal on both sides of the road; a gantry "Livsfarlig ledning" on each side of the tracks | full barriers: four can't be counted for certain |
-| Virestadsvägen | nothing: the only pictures are from trains and show no barrier | all of it: as Virdavägen, the same line at the same speed (200 km/h) |
+| Skånevägen | 16 Sept 2021, from the south: two yellow and red barriers side by side on the right (road and path), one on the far left, one on the far right; kryssmärke for one track with a bell on top; a three-cornered signal, two red lamps over a white one, the white lit | the path's second barrier is the one far right |
+| Väg 23 | 4 July 2018, from the north: half barriers, one for each direction on its right; kryssmärke, bell and the same signal on the right, a kryssmärke on the far right too; a height gantry over the road south of the track | the north side's frame looks like the south's |
+| Virdavägen | 25 July 2019, from the north, and 3 Aug 2024 from a train: barrier, kryssmärke and signal on both sides of the road; a gantry "Livsfarlig ledning" on each side of the tracks | none |
+| Virestadsvägen | nothing: the only pictures are from trains | how it looks: as Virdavägen |
 
 Pictures: https://www.mapillary.com/app/?pKey=834166990591221 (Skånevägen), 506654727170843 (väg 23),
-307877467639819 and 2685456128300674 (Virdavägen). Photos from Virestadsvägen would settle the last row.
-Trafikverket is looking into bridges at Skånevägen and väg 23, so the pictures may go out of date.
+307877467639819 and 2685456128300674 (Virdavägen).
+Trafikverket is looking into bridges at Skånevägen and väg 23, so this may go out of date.
 
 ## Pull requests
 
@@ -128,4 +172,5 @@ Nobody should release 1 alone: cars would stop for barriers that aren't there. M
 
 - https://bransch.trafikverket.se/contentassets/ea2f344039004faaa8d11ab34c374905/samradsunderlag_almhult-olofstrom.pdf
 - https://bransch.trafikverket.se/contentassets/98901742eb6047aeac889f878fcb54c0/trvinfra-00304_plankorsningar_remiss_v18.doc
+- What each crossing has: Trafikverket's open data, `RailCrossing`, 2026-12-16
 - Crossings: OpenStreetMap (© OpenStreetMap contributors), measured against main's road and rail graphs
