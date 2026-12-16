@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, GameInfo } from '@elmhood/protocol';
-import { groupGoal, joinWord, nearestBoard, nextStep, playersIn, teeGoal, within, yawTo, type Pending } from './hub.ts';
+import { boardGoal, groupGoal, joinWord, nearestBoard, nextStep, playersIn, TABLE_STAND, teeGoal, within, yawTo, type Pending } from './hub.ts';
+import { toTable } from '../pool/frame.ts';
 
 const game = (o: Partial<GameInfo>): GameInfo => ({ id: 1048576, kind: 'discgolf', board: 'nine', host: 1, hostName: 'Anna', phase: 'lobby', players: [1], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 3, away: [], ...o });
 const nine: Board = {
@@ -10,6 +11,32 @@ const nine: Board = {
 const pending = (o: Partial<Pending>): Pending => ({ action: 'play', kind: 'discgolf', board: 'nine', goal: teeGoal(nine), began: 0, jumped: 0, there: 0, sent: 0, ...o });
 
 describe('the games hub', () => {
+    it('a game at a table in a cellar jumps to the table, on the cellar\'s floor, not to the board on the street above', () => {
+        // Two Guys' shuffleboard: its board's point lies over the cellar; a jump there landed on the street
+        const shuf: Board = { id: 'shuf', kind: 'shuffleboard', name: 'S', x: 290.17, z: -303.05, table: { x: 290.17, y: 140.29, z: -303.05, yaw: -0.361, length: 4.3, width: 0.75 } };
+        const now = () => shuf.table!, g = teeGoal(shuf, now);
+        expect(g.y!()).toBe(140.29);                                        // the cellar's floor, not the ground
+        const [tx, ty] = toTable(shuf.table!, g.x, g.z);
+        expect(tx).toBeCloseTo(0, 6);
+        expect(ty).toBeCloseTo(-4.3 / 2 - TABLE_STAND, 6);               // behind the head, where the pucks are thrown from
+        expect(Math.max(Math.abs(tx) - 0.4, Math.abs(ty) - 4.3 / 2)).toBeLessThan(1.8);   // within shuffleboard's reach
+        expect(g.yaw).toBeCloseTo(yawTo(g.x, g.z, 290.17, -303.05), 6);  // facing along the table
+        expect(boardGoal(shuf, now)).toMatchObject({ x: g.x, z: g.z, yaw: g.yaw, near: g.near });
+        expect(boardGoal(shuf, now).y!()).toBe(140.29);
+        expect(groupGoal(game({ kind: 'shuffleboard', board: 'shuf' }), shuf, null, now)).toMatchObject({ x: g.x, z: g.z, yaw: g.yaw, near: g.near });
+        expect(groupGoal(game({ kind: 'shuffleboard', board: 'shuf' }), shuf, null, now)!.y!()).toBe(140.29);
+        // standing on the street over it is not being there, nor is 3 m off in the cellar (no puck within reach)
+        expect(within(g, g.x, g.z, 143.5)).toBe(false);
+        expect(within(g, g.x, g.z, 140.29)).toBe(true);
+        expect(within(g, g.x + 3, g.z, 140.29)).toBe(false);
+        const p: Pending = { action: 'play', kind: 'shuffleboard', board: 'shuf', goal: g, began: 0, jumped: 0, there: 0, sent: 0 };
+        expect(nextStep(p, 0, g.x, g.z, false, 143.5)).toBe('jump');
+        expect(nextStep(p, 0, g.x, g.z, false, 140.29)).toBe('send');
+        // a board without a table (or one outdoors: no table given) goes to the board as before
+        expect(boardGoal(shuf)).toMatchObject({ x: 290.17, z: -303.05, near: 10 });
+        expect(boardGoal(shuf).y).toBeUndefined();
+    });
+
     it('sends "Spela nu" to the first tee, facing the basket', () => {
         const g = teeGoal(nine);
         expect([g.x, g.z]).toEqual([0, 0]);

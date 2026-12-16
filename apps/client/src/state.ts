@@ -6,6 +6,7 @@ import { type Aboard } from '@elmhood/protocol';
 import { load, save } from './storage.ts';
 import { pastBorder } from './world/border.ts';
 import { player, travel } from './hudState.ts';
+import type { FloorY } from './player/landJump.ts';
 
 export { hud, travel, jumpWait } from './hudState.ts';
 
@@ -59,7 +60,7 @@ export function resetPosition() {
     teleport(HOME.x, HOME.z, HOME.yaw);
 }
 
-export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside', free?: boolean, y?: number) {
+export function teleport(x: number, z: number, yaw: number, land?: 'spot' | 'beside', free?: boolean, y?: FloorY) {
     travel.target = { x, z, yaw, land, fromX: me.position.x, fromZ: me.position.z, free, y };
     me.position.x = x; // lets the tile streamer start loading the destination at once
     me.position.z = z;

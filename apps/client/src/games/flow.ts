@@ -7,9 +7,15 @@ import { me, teleport, travel, jumpWait } from '../state.ts';
 import { remotes, sendGame } from '../net/net.ts';
 import { roster } from '../map/store.ts';
 import { BOARDS } from './boards.ts';
+import { outdoorTable } from './spots.ts';
+import { tableHere } from '../hall/tables.ts';
 import { lookOf } from './figure.tsx';
 import { busy, isHide, myGame, play } from './state.ts';
 import { boardGoal, groupGoal, hub, nearestBoard, nextStep, quickMatch, teeGoal, within, type Pending } from './hub.ts';
+
+/** A board's table in a room (a pub's pool or shuffleboard), where it stands now: one goes to it, on
+ *  the room's floor; null for every other board (pingis' table stands outdoors). */
+const roomTable = (b: Board | undefined) => (b?.table && !outdoorTable(b) ? () => tableHere(b) : null);
 
 /** Where player `id` is: near ones from the snapshots, the rest from the roster (the views ask for it). */
 export function whereIs(id: number): { x: number; z: number } | null {
@@ -41,7 +47,7 @@ function start(p: Omit<Pending, 'began' | 'jumped' | 'there' | 'sent'>) {
 /** Join group `g`: jump to it, then join (also from a friend's invitation, friends/). */
 export function joinGroup(g: GameInfo) {
     const board = BOARDS.find((b) => b.id === g.board);
-    const goal = groupGoal(g, board, isHide(g) ? whereIs(g.host) : null);
+    const goal = groupGoal(g, board, isHide(g) ? whereIs(g.host) : null, roomTable(board));
     if (!goal) { hub.note = 'Hittar inte gruppen just nu: försök igen om en sekund.'; return; }
     start({ action: 'join', kind: g.kind, game: g.id, goal });
 }
@@ -64,8 +70,8 @@ export function pressGame(kind: GameKind, what: Press, board?: Board | null) {
         const found = quickMatch(play.games.filter((g) => g.board === b.id), kind, play.myId);
         if (found) return joinGroup(found);
     }
-    if (what === 'host') return start({ action: 'host', kind, board: b.id, goal: boardGoal(b) });
-    return start({ action: 'play', kind, board: b.id, goal: teeGoal(b) });
+    if (what === 'host') return start({ action: 'host', kind, board: b.id, goal: boardGoal(b, roomTable(b)) });
+    return start({ action: 'play', kind, board: b.id, goal: teeGoal(b, roomTable(b)) });
 }
 
 /** One step of the press under way; `done` when the game took over (the view closes then). */
@@ -73,16 +79,18 @@ export function carryOut(done: () => void) {
     const p = hub.pending;
     if (!p) return;
     const now = performance.now(), travelling = !!travel.target;
-    if (p.jumped && !travelling && !p.there && p.goal && within(p.goal, me.position.x, me.position.z)) p.there = now;
+    if (p.jumped && !travelling && !p.there && p.goal && within(p.goal, me.position.x, me.position.z, me.position.y)) p.there = now;
     const g = myGame();
     if (p.sent && g && g.phase !== 'over') { hub.pending = null; done(); return; }
     if (p.sent && play.note) { hub.note = play.note; play.note = ''; hub.pending = null; return; }
-    const step = nextStep(p, now, me.position.x, me.position.z, travelling);
+    const step = nextStep(p, now, me.position.x, me.position.z, travelling, me.position.y);
     if (step === 'late') { hub.note = p.sent ? 'Servern svarade inte: försök igen.' : 'Hoppet tog för lång tid: försök igen.'; hub.pending = null; }
     else if (step === 'jump') {
         if (busy()) { hub.note = 'Inga hopp under ett spel: lämna det först.'; hub.pending = null; return; }
         if (jumpWait() > 0 || !p.goal) return;
-        teleport(p.goal.x, p.goal.z, p.goal.yaw, p.kind === 'kurragomma' && p.action === 'join' ? 'beside' : 'spot');
+        // onto a room's floor (`y`, asked for at the landing): the map's landing would take one out of the house
+        if (p.goal.y) teleport(p.goal.x, p.goal.z, p.goal.yaw, undefined, undefined, p.goal.y);
+        else teleport(p.goal.x, p.goal.z, p.goal.yaw, p.kind === 'kurragomma' && p.action === 'join' ? 'beside' : 'spot');
         p.jumped = now;
     } else if (step === 'send') {
         play.note = '';
@@ -94,7 +102,8 @@ export function carryOut(done: () => void) {
 /** What the press under way is doing, in words. */
 export function pendingText(p: Pending): string {
     if (p.sent) return p.action === 'create' ? 'Startar leken…' : p.action === 'join' ? 'Går med…' : p.action === 'host' ? 'Öppnar lobbyn…' : 'Startar…';
-    if (p.jumped || (p.goal && !within(p.goal, me.position.x, me.position.z))) {
+    if (p.jumped || (p.goal && !within(p.goal, me.position.x, me.position.z, me.position.y))) {
+        if (p.goal?.y) return 'Hoppar till bordet…';
         return p.kind === 'kurragomma' ? (p.action === 'join' ? 'Hoppar till värden…' : 'Hoppar till kurragömmans plats…') : p.action === 'play' ? 'Hoppar till första utkastet…' : p.action === 'join' ? 'Hoppar till gruppen…' : 'Hoppar till tavlan…';
     }
     return 'Ett ögonblick…';

@@ -3,6 +3,7 @@
 // again: the game imports it from there.
 import { signal } from 'sigx';
 import { JUMP_EVERY } from '@elmhood/protocol';
+import type { FloorY } from './player/landJump.ts';
 import { load } from './storage.ts';
 
 export const hud = signal({
@@ -40,8 +41,9 @@ export const hud = signal({
  */
 export const travel = {
     /** `free`: a jump a game allows while it is played (back to my own disc after a reload); `y`: a floor
-     *  to stand on there, not the ground (a hall's) */
-    target: null as null | { x: number; z: number; yaw: number; land?: 'spot' | 'beside'; fromX: number; fromZ: number; free?: boolean; y?: number },
+     *  to stand on there, not the ground (a hall's), or where to ask for it when one lands; `waited`: how
+     *  long it has waited for that floor to be solid (player/landJump.ts) */
+    target: null as null | { x: number; z: number; yaw: number; land?: 'spot' | 'beside'; fromX: number; fromZ: number; free?: boolean; y?: FloorY; waited?: number },
     arrived: false,
     /** where the last jump landed; `still` while the player has done nothing since (no key or stick, no
      *  hop, no seat) and the landing hasn't been put right yet (hall/Halls.tsx, `perched`) */

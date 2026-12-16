@@ -29,7 +29,7 @@ const closedBy = (x: number, z: number) => (pastBorder(x, z) ? 1000 + outside(x,
 /** Stopped at (x, z) on the way (vx, vz): at the border it is said. */
 const sayBorder = (x: number, z: number, vx: number, vz: number) => { const l = Math.hypot(vx, vz) || 1; if (pastBorder(x + (vx / l) * 2, z + (vz / l) * 2)) sayNoGround('border'); };
 import { loadedHalls } from '../hall/found.ts';
-import { floorOver, roomAt, wayOut } from '../hall/geom.ts';
+import { landJump } from './landJump.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { costumeOf } from '../kuller/costume.ts';
@@ -58,7 +58,7 @@ import { voiceHud } from '../voice/mic.ts';
 import { showTalking } from '../voice/talkIndicator.ts';
 import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
-import { besideSpot, landingSpot, offFurniture } from '../map/landing.ts';
+import { besideSpot, landingSpot } from '../map/landing.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import { eventsUi } from '../events/store.ts';
 import { hub } from '../games/hub.ts';
@@ -305,18 +305,11 @@ export const Player = component((ctx) => {
             }
             const ground = standAt(t.x, t.z);
             if (ground == null) return;
-            const room = t.y ?? floorOver(loadedHalls(), t.x, t.z, ground);
-            const h = room ?? ground; // into a room: on its floor
-            // a room's furniture isn't in the tiles' data: on a table or in a machine, beside it instead
-            // (the body would be pushed up onto it); when nothing near is free, where it was. Only in a
-            // room, and as high as the body is put (0.3 m up): outside, the ground's own bumps aren't in the way
-            const off = offFurniture(room, t.x, t.z, (px, pz) => b.clearAt(px, h + 0.3, pz));
-            if (off) { t.x = off.x; t.z = off.z; }
-            let y = h;
-            if (room != null && !off) { // nothing near is free: out by the room's door, on the ground
-                const w = roomAt(loadedHalls(), t.x, room, t.z), o = w && wayOut(w), g = o && standAt(o.x, o.z);
-                if (o && g != null) { t.x = o.x; t.z = o.z; t.yaw = o.yaw; y = g; }
-            }
+            // into a room: on its floor, beside its furniture, once the house is solid (landJump.ts)
+            const to = landJump(t, ground, loadedHalls(), (x, y, z) => b.clearAt(x, y, z), standAt, dt);
+            if (!to) return;
+            t.x = to.x; t.z = to.z; t.yaw = to.yaw;
+            const y = to.y;
             b.place(t.x, y + 0.3, t.z);
             me.yaw = t.yaw; camYaw = t.yaw; turnLeft = 0; pitch = -0.1; flying = false; hud.flying = false;
             travel.target = null; travel.arrived = true; travel.landed = { x: t.x, z: t.z, still: !travel.settling }; travel.settling = false;
