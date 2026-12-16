@@ -10,6 +10,7 @@
 // (after a deploy, or waking from sleep), which takes the larger of its own and those.
 //
 // Pure, compiled by the Velt server too: plain numbers and strings only.
+import { swedishDay } from './civil.ts';
 
 /** The operators whose live feeds the server reads (Trafiklab's names). */
 export const BUS_OPERATORS: string[] = ['krono', 'skane'];
@@ -26,41 +27,6 @@ export type BusQuota = { day: string; krono: number; skane: number };
 /** The operator a /buses request asks for: 'skane' only when it says so; anything else is krono's. */
 export function busOp(asked: string): string {
     return asked == 'skane' ? 'skane' : 'krono';
-}
-
-/** Days since 1970-01-01 of a civil date (month 1..12). */
-function daysOf(y: number, m: number, d: number): number {
-    const yy = m <= 2 ? y - 1 : y;
-    const era = Math.floor(yy / 400);
-    const yoe = yy - era * 400;
-    const mp = m > 2 ? m - 3 : m + 9;
-    const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
-    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-    return era * 146097 + doe - 719468;
-}
-
-/** The epoch ms of 01:00 UTC on the last Sunday of a month: when Swedish summer time starts (March) or ends (October). */
-function lastSunday(y: number, m: number): number {
-    const last = daysOf(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1) - 1;
-    const dow = (((last + 4) % 7) + 7) % 7;   // 0 Sunday (1970-01-01 was a Thursday)
-    return (last - dow) * 86400000 + 3600000;
-}
-
-/** "YYYYMMDD" of the Swedish date at epoch ms t (CET, CEST from the last Sunday of March to the last of October). */
-export function swedishDay(t: number): string {
-    const y0 = Math.floor(t / 31556952000) + 1970;
-    const summer = t >= lastSunday(y0, 3) && t < lastSunday(y0, 10);
-    const local = t + (summer ? 7200000 : 3600000);
-    const z = Math.floor(local / 86400000) + 719468;
-    const era = Math.floor(z / 146097);
-    const doe = z - era * 146097;
-    const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
-    const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
-    const mp = Math.floor((5 * doy + 2) / 153);
-    const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
-    const m = mp < 10 ? mp + 3 : mp - 9;
-    const y = yoe + era * 400 + (m <= 2 ? 1 : 0);
-    return `${y}${m < 10 ? '0' : ''}${m}${d < 10 ? '0' : ''}${d}`;
 }
 
 /** A new day's counts. */

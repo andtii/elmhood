@@ -2,7 +2,8 @@
 // game server sends out with every /buses reply, and hands them to a server that has just started
 // (after a deploy, or waking from sleep), so neither resets the day. Pure but for its I/O, which the
 // Worker passes in (deploy/cloudflare/src/worker.ts), tested on made-up I/O.
-import { swedishDay, type BusQuota } from './busQuota.ts';
+import type { BusQuota } from './busQuota.ts';
+import { swedishDay } from './civil.ts';
 import type { KeeperIo } from './gameSave.ts';
 
 /** The storage key the day's counts are kept under. */

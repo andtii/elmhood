@@ -13,7 +13,7 @@ import { environment } from '../sky/environment.ts';
 import { beamMaterial, lightsOn } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { me } from '../state.ts';
-import { hashString } from '@elmhood/protocol';
+import { hashString, toSwedish } from '@elmhood/protocol';
 import { Fleet, NEAR } from '../vehicles/fleet.ts';
 import { BRAKING, DRIVING, HOLLOW, NIGHT, SPRUNG_AT, vehicleMaterial } from '../vehicles/material.ts';
 import { TOUCH } from '../device.ts';
@@ -24,7 +24,7 @@ import { busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
 import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { busUi } from './riding.ts';
-import { headAt, schedOf, seenAt, stockholmOffset } from './plan.ts';
+import { headAt, schedOf, seenAt } from './plan.ts';
 import { frameAt, newFrame, type BusRun } from './frame.ts';
 import { renderTime } from '../physics/loop.ts';
 import { serverNow } from '../net/clock.ts';
@@ -152,7 +152,7 @@ export class BusView {
 
 /** HH:MM in Swedish time, for the displays. */
 function swedishClock(t: number): string {
-    const d = new Date(t + stockholmOffset(t));
+    const d = new Date(toSwedish(t));
     return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 

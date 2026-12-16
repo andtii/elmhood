@@ -7,14 +7,14 @@
 // Dev: ?buses=7.5 pretends it is always 07:30 Swedish time on the next weekday (to watch the
 // morning buses at any hour); ?buses=off hides them.
 import { signal } from 'sigx';
-import { BUSES_PATH, type BusLive, type Closing } from '@elmhood/protocol';
+import { BUSES_PATH, swedishDay, type BusLive, type Closing } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { gameUrl, poll } from '../net/poll.ts';
 import { timed } from '../meter/timing.ts';
 import { startTimetable } from '../trains/timetable.ts';
 import { CROSSINGS, closings } from '../crossings/store.ts';
 import { BusWaits } from './waits.ts';
-import { liveDelays, prepare, serviceBase, stockholmDate, type Live, type Prepared } from './plan.ts';
+import { liveDelays, prepare, serviceBase, type Live, type Prepared } from './plan.ts';
 import region from '../../../../town/region.json';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
 import { BusTowns, RETRY_MS, Together } from './towns.ts';
@@ -129,7 +129,7 @@ export function busNow(): number {
     if (fakeHour == null || !prepared) return t;
     if (!fakeBase) {
         // the next Tuesday-Thursday in the timetable, at that hour, running on in real time
-        const d = prepared.tt.dates.find((x) => x >= stockholmDate(t) && [2, 3, 4].includes(new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay()));
+        const d = prepared.tt.dates.find((x) => x >= swedishDay(t) && [2, 3, 4].includes(new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8))).getUTCDay()));
         fakeDay = d ? serviceBase(d) : t - fakeHour * 3600000;
         fakeBase = fakeDay + fakeHour * 3600000 - t;
     }

@@ -15,7 +15,7 @@ import { at, rail } from '../world/rail/railData.ts';
 import { railTownOf, townRailOf } from '../world/rail/towns.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { heightAt } from '../world/terrain.ts';
-import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { tileId, tileOfWorld, townTime } from '@elmhood/protocol';
 import type { CarPose } from '@elmhood/traffic';
 import type { Air } from './air.ts';
 import type { AmbienceEngine } from './engine.ts';
@@ -213,7 +213,7 @@ export class TownSounds {
 
     private church(now: number) {
         const sec = (now % 3_600_000) / 1000; // Swedish time is whole hours from UTC
-        const n = sec < 60 ? strokes(Number(hourFmt.format(now)), sec) : 0;
+        const n = sec < 60 ? strokes(Math.floor(townTime(now).min / 60), sec) : 0;
         if (n === this.struck) return;
         // only a stroke that begins now: not the ones missed before, nor the end of the hour
         const fresh = this.struck >= 0 && n === this.struck + 1;
@@ -225,6 +225,3 @@ export class TownSounds {
         this.engine.bell(c.note, 0.7 * carry(d, c.reach), this.pan(c.x, c.z), d);
     }
 }
-
-const hourFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23' });
-
