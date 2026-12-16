@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GenTile } from '@elmhood/town-kit';
 import { existsSync } from 'node:fs';
-import { spawnsFor, streetGround, propId, parsePropId, inside, nearestEdge, keepsOf, CLEAR, MAX_PER_TILE } from './spawn.ts';
+import { inRing } from '@elmhood/protocol';
+import { spawnsFor, streetGround, propId, parsePropId, nearestEdge, keepsOf, CLEAR, MAX_PER_TILE } from './spawn.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles') + '/';   // tests run in apps/client
 const tile = (id: string) => JSON.parse(readFileSync(`${TILES}${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -45,8 +46,8 @@ describe('spawnsFor', () => {
                 expect(p.x).toBeLessThan(t.bounds.maxX);
                 expect(p.z).toBeGreaterThan(t.bounds.minZ);
                 expect(p.z).toBeLessThanOrEqual(t.bounds.maxZ);
-                expect(t.buildings.some((b) => inside(b.footprint, p.x, p.z))).toBe(false);
-                expect(t.areas.some((a) => a.kind === 'water' && inside(a.ring, p.x, p.z))).toBe(false);
+                expect(t.buildings.some((b) => inRing(b.footprint, p.x, p.z))).toBe(false);
+                expect(t.areas.some((a) => a.kind === 'water' && inRing(a.ring, p.x, p.z))).toBe(false);
                 kinds.set(p.kind, (kinds.get(p.kind) ?? 0) + 1);
                 total++;
             }

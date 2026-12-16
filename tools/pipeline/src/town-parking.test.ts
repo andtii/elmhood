@@ -7,10 +7,9 @@ import { join } from 'node:path';
 import { TILES, TOWN } from './paths.ts';
 import { townTileIds } from './town-tiles.ts';
 import { lineDist, type Bays } from './streets.ts';
-import type { XZ } from './osm.ts';
+import { pointInRing, type XZ } from './osm.ts';
 
 const ROOT = join(TOWN, '..');
-const inRing = (p: XZ, r: XZ[]) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [d, e] = r[j]; if ((b > p[1]) !== (e > p[1]) && p[0] < ((d - a) * (p[1] - b)) / (e - b) + a) c = !c; } return c; };
 /** A box's corners, middle and the middles of its sides: centre (x, z), half sizes along (ux, uz) and across. */
 const probes = (x: number, z: number, ux: number, uz: number, hu: number, hv: number): XZ[] => {
   const out: XZ[] = [[x, z]];
@@ -44,9 +43,9 @@ for (const key of ['dio', 'liatorp']) {
         for (const k of racks) {
           const kp = probes(k.p[0], k.p[1], Math.cos(k.a), -Math.sin(k.a), 1.8, 0.85), kr = [kp[1], kp[2], kp[3], kp[4]];
           const br = ps.slice(1, 5);
-          if (ps.some((p) => inRing(p, kr)) || kp.some((p) => inRing(p, br))) bad.push(`${at}: on a rack`);
+          if (ps.some((p) => pointInRing(p, kr)) || kp.some((p) => pointInRing(p, br))) bad.push(`${at}: on a rack`);
         }
-        if (!r.id.startsWith('garage:')) for (const h of garages) if (ps.some((p) => inRing(p, h.footprint))) bad.push(`${at}: in garage ${h.id}`);
+        if (!r.id.startsWith('garage:')) for (const h of garages) if (ps.some((p) => pointInRing(p, h.footprint))) bad.push(`${at}: in garage ${h.id}`);
       }
     }
     assert.ok(n > 0, `${key} has bays`);
