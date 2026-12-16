@@ -2,6 +2,7 @@
 // and back in, or dropping in from its deck. The curve is exact (park.ts), so this moves the rider
 // along it itself rather than leaving it to the character controller, which can't ride a wall.
 // Pure, tested.
+import { wrapAngle } from '@elmhood/protocol';
 import { onCurve, quarterArc, quarterDepth, quarterTop, quarterLocal, quarterWorld, ahead, right, type Quarter } from './park.ts';
 
 export type OnQuarter = {
@@ -70,7 +71,7 @@ export function quarterPose(o: OnQuarter, floor: number): { x: number; y: number
     const up = o.air ? o.avy : o.vs;
     // the face's way into the curve is -ahead; out of it is ahead
     const yaw = up >= 0 ? q.yaw + Math.PI : q.yaw;
-    return { x: w.x, y: floor + c.y + (o.air ? o.ay : 0), z: w.z, tip: c.angle, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+    return { x: w.x, y: floor + c.y + (o.air ? o.ay : 0), z: w.z, tip: c.angle, yaw: wrapAngle(yaw) };
 }
 
 /** Rolling out at its foot: the world velocity (out of the curve, and across). */

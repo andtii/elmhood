@@ -2,6 +2,7 @@
 // goes, so nothing is ever run over or fallen through. Somebody is a circle on the floor; seats,
 // tables, screens and walls are boxes; an open door leads out, a gangway into the next car. And who
 // sits where: the nearest seat, how one sits in it, where one stands up. Pure (walk.test.ts).
+import { wrapAngle } from '@elmhood/protocol';
 import type { Aboard } from '@elmhood/protocol';
 import type { CarType } from '../models.ts';
 import { INSIDES } from './rooms.ts';
@@ -178,6 +179,6 @@ export function placeOf(cars: readonly Coach[], a: Aboard): Spot | null {
 /** Between two places of one train, u of the way from a to b: in another car, or down on a seat, at once. */
 export function between(a: Spot, b: Spot, u: number): Spot {
     if (a.car !== b.car || a.seat !== b.seat) return b;
-    const k = Math.max(0, Math.min(1, u)), turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
+    const k = Math.max(0, Math.min(1, u)), turn = wrapAngle(b.yaw - a.yaw);
     return { ...b, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + turn * k };
 }

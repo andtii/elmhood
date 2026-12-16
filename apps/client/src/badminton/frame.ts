@@ -1,5 +1,6 @@
 // What a badminton game looks like, on the wire (AGENTS.md section 46): the host sends it 20 times
 // a second as numbers with commas, the other page draws it a little behind, blending two frames.
+import { r2 } from '@elmhood/protocol';
 import type { BadEvent, Game, Pad, Phase, Shot } from './sim.ts';
 
 export type Frame = {
@@ -14,7 +15,6 @@ export type Frame = {
 const PHASES: Phase[] = ['serve', 'rally', 'point', 'over'];
 const SHOTS: Shot[] = ['serve', 'clear', 'smash', 'drop', 'net'];
 const WHY = ['in', 'out', 'net', 'serve'] as const;
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export function frameOf(g: Game): Frame {
     return {

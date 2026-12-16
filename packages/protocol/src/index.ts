@@ -1,4 +1,6 @@
 export * from './grid.ts';
+export * from './num.ts';
+export * from './angle.ts';
 export * from './messages.ts';
 export * from './limits.ts';
 export * from './playerState.ts';

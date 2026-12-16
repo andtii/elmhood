@@ -2,7 +2,7 @@
 // eight-year-old: walk up the hill, turn round and walk down it, and you sit down on a pulka and
 // slide. It turns to where you look (A and D, the mouse), S brakes, Space or a stop at the bottom gets you up.
 // Nothing is sent: others see the anim 'sled' and draw the pulka under the figure.
-import { LANDFORMS, type Landform } from '@elmhood/protocol';
+import { LANDFORMS, wrapAngle, type Landform } from '@elmhood/protocol';
 
 /** The hills to sled on: the landforms marked `sled`. */
 export const SLED_HILLS: Landform[] = LANDFORMS.filter((f) => f.sled);
@@ -69,7 +69,6 @@ export function sitDown(vx: number, vz: number, yaw: number): Sled {
  *  pulka is out in the loose snow beyond the hill's foot. */
 export type SledInput = { aim: number; brake: boolean; loose?: boolean };
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** One step of a pulka on ground of slope `s`: gravity down it, friction, drag, steering. Changes `p`. */
 export function sledStep(p: Sled, s: Slope, input: SledInput, dt: number): Sled {
@@ -85,8 +84,8 @@ export function sledStep(p: Sled, s: Slope, input: SledInput, dt: number): Sled 
     }
     // steering turns the pulka, more the faster it goes; the motion follows where it points
     const u = Math.hypot(p.vx, p.vz);
-    const turn = TURN * Math.min(1, u / 3) * dt, off = wrap(input.aim - p.yaw);
-    p.yaw = wrap(p.yaw + Math.max(-turn, Math.min(turn, off)));
+    const turn = TURN * Math.min(1, u / 3) * dt, off = wrapAngle(input.aim - p.yaw);
+    p.yaw = wrapAngle(p.yaw + Math.max(-turn, Math.min(turn, off)));
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     const along = p.vx * fx + p.vz * fz, sx = p.vx - fx * along, sz = p.vz - fz * along;
     const keep = Math.exp(-GRIP * dt);

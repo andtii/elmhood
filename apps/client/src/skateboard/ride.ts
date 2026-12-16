@@ -1,6 +1,7 @@
 // How a board rolls on the ground: pushing, coasting, braking, carving, hills and what is underfoot.
 // One step at a time, pure, tested. The body (physics/playerBody.ts) still does the moving: this
 // says which way and how fast it wants to, as bikes/ride.ts does for a bicycle.
+import { wrapAngle } from '@elmhood/protocol';
 import { BOARDS, type BoardKind } from './kinds.ts';
 
 /** `stuck`: for how many ticks something has held it up; `push`: 0..1 how far into a kick. */
@@ -33,12 +34,11 @@ const FOLLOW = 4.5;
 const G = 9.81, HILL = 0.75;
 const CRASH = 40;
 
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const to = (v: number, want: number, by: number) => (v < want ? Math.min(want, v + by) : Math.max(want, v - by));
 
 export const newRoll = (yaw: number, v = 0): Roll => ({ v, yaw, rate: 0, stuck: 0, push: 0, pushing: false });
-export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrap(aim - yaw), -AHEAD, AHEAD);
+export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrapAngle(aim - yaw), -AHEAD, AHEAD);
 
 /** The fastest it goes on the flat, pushing. */
 export function cruiseOf(kind: BoardKind, fast: boolean, grip: Grip, draft: boolean) {
@@ -71,9 +71,9 @@ export function stepRoll(kind: BoardKind, r: Roll, i: RollInput, dt: number) {
     if (r.v > i.block) r.v = Math.max(i.block, r.v - CRASH * dt);
     // turning: towards where one looks, no more than the wheels hold
     const most = Math.min(b.turn, b.grip / Math.max(0.5, Math.abs(r.v)));
-    const want = clamp(wrap(i.aim - r.yaw) * FOLLOW, -most, most);
+    const want = clamp(wrapAngle(i.aim - r.yaw) * FOLLOW, -most, most);
     r.rate = to(r.rate, want, 12 * dt);
-    r.yaw = wrap(r.yaw + r.rate * dt);
+    r.yaw = wrapAngle(r.yaw + r.rate * dt);
 }
 
 /** What came of it: `got`, the speed forward the body ended with. */

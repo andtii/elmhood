@@ -4,6 +4,7 @@
 // close, then wander back. Every species is drawn with three InstancedMeshes (body, head, legs)
 // rewritten every frame, and three coarser ones without shadows for those farther off; young ones
 // are the same parts, scaled down and tinted.
+import { wrapAngle } from '@elmhood/protocol';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -112,7 +113,6 @@ class Pool {
     dispose() { this.root.remove(this.mesh); this.mesh.dispose(); }
 }
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function animalLayer(S: Species) {
     return component((ctx) => {
@@ -199,7 +199,7 @@ export function animalLayer(S: Species) {
                     else if (!pose.moving) wantYaw = pose.yaw;
                     const watching = !CALM && near && dist < S.alert && L.flee <= 0;
                     if (watching && L.speed < 0.3) wantYaw = Math.atan2(dx, dz); // face the player
-                    L.yaw += wrap(wantYaw - L.yaw) * Math.min(1, dt * (L.speed > 3 ? 8 : 3));
+                    L.yaw += wrapAngle(wantYaw - L.yaw) * Math.min(1, dt * (L.speed > 3 ? 8 : 3));
                     L.x = x; L.z = z; L.y = ground;
                     // solid near the player: two capsules along the body (MoverBodies.tsx)
                     if (Math.hypot(x - px, z - pz) < FEED_RANGE) {

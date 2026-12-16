@@ -9,6 +9,7 @@
 // Everything goes through the soundscape's bus (ambience/bus.ts): the menu's "Omgivning" volume,
 // the ducking under voices and the radio hold for it. Outside it goes to `outdoors`, inside to
 // `master`. Run ten times a second by ambience/townSounds.ts.
+import { wrapAngle } from '@elmhood/protocol';
 import { ambienceBus } from '../ambience/bus.ts';
 import type { AmbienceEngine, Grain } from '../ambience/engine.ts';
 import { carry, panOf } from '../ambience/mix.ts';
@@ -58,7 +59,7 @@ export class BusSounds {
             let tr = this.tracks.get(key);
             if (!tr) this.tracks.set(key, tr = { st, seen: 0, sinceLeft: 99, blink: 0, stopping: v.stopping, say: -1, next: v.next, rattle: 0 });
             const dtt = Math.max(1e-3, st.t - tr.st.t);
-            let dy = st.yaw - tr.st.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+            const dy = wrapAngle(st.yaw - tr.st.yaw);
             const yawRate = dy / dtt, accel = (st.v - tr.st.v) / dtt;
             tr.sinceLeft += dt;
             const pan = inside ? 0 : this.pan(f.x, f.z), near = inside ? 1 : carry(d, EAR) * night;

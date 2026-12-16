@@ -8,7 +8,7 @@
 // rules are ride.ts's; this runs them each physics tick (player/Player.tsx).
 import { signal } from 'sigx';
 import { Matrix4, Vector3 } from 'three';
-import { runs } from '@elmhood/protocol';
+import { runs, wrapAngle } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { clock } from '../physics/loop.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
@@ -226,7 +226,7 @@ function inside(b: PlayerBody, p: Plan, dt: number, go: { ahead: number; run: bo
     let s = trainRide.spot!, out: { door: number; side: 1 | -1 } | null = null;
     if (!carFrame(pose.line, pose.head, p.cars[s.car]!, m4, A, B)) return null;
     const e = m4.elements, now = Math.atan2(-e[0]!, -e[2]!);
-    if (!Number.isNaN(heading)) me.yaw += Math.atan2(Math.sin(now - heading), Math.cos(now - heading));
+    if (!Number.isNaN(heading)) me.yaw += wrapAngle(now - heading);
     heading = now;
     at(pose.line, pose.head, H);
     trainRide.yaw = Math.atan2(-H.tx, -H.tz);

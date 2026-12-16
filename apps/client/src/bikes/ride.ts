@@ -1,7 +1,7 @@
 // How a bicycle rides: speed, steering and leaning, one step at a time. Pure, tested. The body
 // (physics/playerBody.ts) still does the moving: this says which way and how fast it wants to.
 
-import { BIKE_CRUISE } from '@elmhood/protocol';
+import { BIKE_CRUISE, wrapAngle } from '@elmhood/protocol';
 
 export const RIDE = {
     cruise: BIKE_CRUISE, sprint: 11,   // m/s
@@ -21,12 +21,11 @@ export type Ride = { v: number; yaw: number; rate: number; stuck: number };
  *  speed forward what stands ahead allows. */
 export type RideInput = { ahead: number; aim: number; fast: boolean; brake: boolean; slope: number; block: number };
 
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const to = (v: number, want: number, by: number) => (v < want ? Math.min(want, v + by) : Math.max(want, v - by));
 
 /** The aim, kept within what the bicycle can be looking at. */
-export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrap(aim - yaw), -RIDE.ahead, RIDE.ahead);
+export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrapAngle(aim - yaw), -RIDE.ahead, RIDE.ahead);
 
 export function stepRide(r: Ride, i: RideInput, dt: number) {
     const s = clamp(i.slope * RIDE.hill, -0.3, 0.6);
@@ -39,9 +38,9 @@ export function stepRide(r: Ride, i: RideInput, dt: number) {
     } else r.v = to(r.v, 0, (RIDE.coast + Math.max(0, s) * 3) * dt);
     if (r.v > i.block) r.v = Math.max(i.block, r.v - RIDE.crash * dt);
     const most = Math.min(RIDE.turn, RIDE.grip / Math.max(0.1, Math.abs(r.v)));
-    const want = clamp(wrap(i.aim - r.yaw) * RIDE.follow, -most, most);
+    const want = clamp(wrapAngle(i.aim - r.yaw) * RIDE.follow, -most, most);
     r.rate = to(r.rate, want, 14 * dt);
-    r.yaw = wrap(r.yaw + r.rate * dt);
+    r.yaw = wrapAngle(r.yaw + r.rate * dt);
 }
 
 /** What came of it: `got`, the speed forward the body ended with. */

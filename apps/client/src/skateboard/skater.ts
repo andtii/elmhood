@@ -4,7 +4,7 @@
 // quarterpipes along their curve, and falling off. Also taking a board from a rack, carrying it and
 // putting it back. The board is a bicycle to the server (protocol bikes.ts: its id is its rack
 // place), so nothing new goes over the wire: others see where we are, and what we do by `anim`.
-import { BIKE_REACH } from '@elmhood/protocol';
+import { BIKE_REACH, wrapAngle } from '@elmhood/protocol';
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { FOOT } from '../physics/playerBody.ts';
 import { PLAYER } from '../physics/motor.ts';
@@ -22,7 +22,7 @@ import { loadJson, saveJson } from '../storage.ts';
 import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { ahead, type Grindable } from './park.ts';
 import { PLACES, boardKindOf, built, isBoardId, parkAt } from './parks.ts';
-import { blockedRoll, boundAim, gripOf, newRoll, popSpeed, STOP_BAIL, stepRoll, wrap, type Grip, type Roll } from './ride.ts';
+import { blockedRoll, boundAim, gripOf, newRoll, popSpeed, STOP_BAIL, stepRoll, type Grip, type Roll } from './ride.ts';
 import { catchRail, onRail, stepGrind, type Grind } from './grind.ts';
 import { enterQuarter, quarterPose, rollOut, stepQuarter, type OnQuarter } from './quarter.ts';
 import { ANIM, endCombo, land, loseCombo, newAir, newCombo, quiet, score, startTrick, stepAir, type Air, type Combo } from './tricks.ts';
@@ -220,7 +220,7 @@ export class Skater {
             poseAt(r, now, pose);
             if (!pose.anim.startsWith('sb')) continue;
             const dx = pose.x - x, dz = pose.z - z, along = dx * f.x + dz * f.z, across = Math.abs(dx * f.z - dz * f.x);
-            if (along > 1 && along < 4 && across < 1 && Math.abs(wrap(pose.yaw - this.roll.yaw)) < 0.45) this.draft = true;
+            if (along > 1 && along < 4 && across < 1 && Math.abs(wrapAngle(pose.yaw - this.roll.yaw)) < 0.45) this.draft = true;
         }
         // rails: the parks', and the town's benches and low walls and guard rails near
         this.rails = [];
@@ -303,7 +303,7 @@ export class Skater {
         this.prevY = c.y;
         b.step(dt, { x: sn * r.v, z: cs * r.v, jump: false });
         blockedRoll(r, b.motor.vx * sn + b.motor.vz * cs, dt);
-        r.yaw = wrap(r.yaw + b.turned);
+        r.yaw = wrapAngle(r.yaw + b.turned);
         // the ground's slope along our way: for hills, and for flying off a kicker's lip
         const g = b.ground;
         this.slope = g && b.motor.grounded ? Math.atan(-(g.nx * sn + g.nz * cs) / Math.max(0.2, g.ny)) : this.slope * 0.9;

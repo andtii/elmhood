@@ -3,6 +3,7 @@
 // hands when cold, sitting, flying, the emotes (dancing, farting, drinking a beer), jogging and
 // skiing on a lit track (elljus/), skating on a rink (skating/), sitting on a pulka (sledding/), and
 // facial expressions (mouth, brows, eyelids, bounce).
+import { wrapAngle } from '@elmhood/protocol';
 import { Vector3, type Bone, type Object3D } from 'three';
 import { FB, type FigureDims } from './figure.ts';
 
@@ -21,7 +22,6 @@ export const SKATE_STAND = 0.07;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (e0: number, e1: number, x: number) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const approach = (cur: number, want: number, rate: number, dt: number) => cur + (want - cur) * clamp01(dt * rate);
 
 /**
@@ -61,13 +61,13 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         // face the way we move (strafing turns the body, backing up walks backwards)
         let want = 0, sign = 1;
         if (rawSpeed > 0.4 && Number.isFinite(dir)) {
-            dir = wrap(dir);
+            dir = wrapAngle(dir);
             if (Math.abs(dir) <= 1.75) want = dir;
             else if (flying) rawSpeed = 0;
-            else { want = wrap(dir - Math.PI); sign = -1; }
+            else { want = wrapAngle(dir - Math.PI); sign = -1; }
             if (flying) want *= 0.5;
         }
-        offset += wrap(want - offset) * clamp01(dt * 8);
+        offset += wrapAngle(want - offset) * clamp01(dt * 8);
         turn.rotation.y = offset;
         speed = approach(speed, sign * rawSpeed, 8, dt);
 

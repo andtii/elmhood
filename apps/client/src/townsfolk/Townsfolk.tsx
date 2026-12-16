@@ -33,7 +33,7 @@ import { mySeatKey } from '../seats/sitting.ts';
 import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
 import type { Place } from '@elmhood/walk';
 import { tileData } from '../world/tileIndex.ts';
-import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
 import { folkNear, nearPush } from '../folksound/near.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
@@ -69,7 +69,6 @@ const HEARD = 45;
 /** How long a wave lasts (ms). */
 const WAVING = 1700;
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Where a bench stands: on the pavement it is on (its prop's `top`, world/ground/tops.ts) or the ground; by bench, once its tile is here. */
 const benchFeet = new Map<string, number>();
@@ -280,7 +279,7 @@ export const Townsfolk = component((ctx) => {
                 }
             } else e.give = NaN;
             const yaw = pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
-            k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrap(yaw - k.yaw) * Math.min(1, dt * 6);
+            k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrapAngle(yaw - k.yaw) * Math.min(1, dt * 6);
             if (k.w.bike) { // both wheels on the ground, up and down kerbs in a moment
                 stance(underOnPath, e.x, y, e.z, k.yaw, stands);
                 const u = fresh ? 1 : Math.min(1, dt * 18);
@@ -289,9 +288,9 @@ export const Townsfolk = component((ctx) => {
             // a wave is turned to all the way, a player passing with a glance
             let to = 0;
             if (d < WAVE + 10 && !k.w.bike && e.sat < 0.5) {
-                if (busy) to = wrap(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
+                if (busy) to = wrapAngle(Math.atan2(e.x - e.wx, e.z - e.wz) - k.yaw);
                 else if (d < GLANCE && me.anim !== RIDE_ANIM) {
-                    const a = wrap(Math.atan2(e.x - px, e.z - pz) - k.yaw);
+                    const a = wrapAngle(Math.atan2(e.x - px, e.z - pz) - k.yaw);
                     if (Math.abs(a) < 1.9) to = Math.max(-0.65, Math.min(0.65, a));
                 }
             }

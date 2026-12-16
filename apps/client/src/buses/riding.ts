@@ -6,6 +6,7 @@
 //
 // Others see a rider where their snapshots put them, but those come late and the bus moves on: so a
 // remote player whose samples lie inside a bus is drawn at the same place in the bus now (`alongBus`).
+import { wrapAngle } from '@elmhood/protocol';
 import { signal } from 'sigx';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PerspectiveCamera, Vector3 } from 'three';
@@ -140,7 +141,7 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
             b.reset();
             b.moveTo(w3.x, w3.y + FOOT + 0.02, w3.z, dt);
             // turn with the bus
-            let d = s.f.yaw - ride.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+            const d = wrapAngle(s.f.yaw - ride.yaw);
             yaw.add = d; ride.yaw = s.f.yaw;
             busUi.main = main; busUi.riding = true; seatUi.act = seat;
             busPress.main = false;
@@ -254,7 +255,7 @@ export function alongBus(r: { samples: Sample[] }, now: number, pose: Pose, dela
         const x = la.x + (lb.x - la.x) * u, y = la.y + (lb.y - la.y) * u, z = la.z + (lb.z - la.z) * u;
         const f = v.frame;
         toWorld(f, Math.max(-plan.wall + 0.3, Math.min(plan.wall - 0.3, x)), Math.max(plan.floor, y), z, pose);
-        let dy = yb - ya; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        const dy = wrapAngle(yb - ya);
         pose.yaw = f.yaw + ya + dy * u;
         return;
     }

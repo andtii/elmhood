@@ -5,7 +5,7 @@ import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
-import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
+import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, wrapAngle, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { aboard, hud, me, sendHold, travel } from '../state.ts';
@@ -307,7 +307,7 @@ export function poseAt(r: { samples: Sample[] }, now: number, out: { x: number; 
     }
     const u = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
     out.x = a.e.x + (b.e.x - a.e.x) * u; out.y = a.e.y + (b.e.y - a.e.y) * u; out.z = a.e.z + (b.e.z - a.e.z) * u;
-    let dy = b.e.yaw - a.e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const dy = wrapAngle(b.e.yaw - a.e.yaw);
     out.yaw = a.e.yaw + dy * u; out.anim = b.e.anim;
     return out;
 }
