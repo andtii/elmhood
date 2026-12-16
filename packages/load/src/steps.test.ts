@@ -7,13 +7,45 @@ import { beatOf, bottleneck, Follow, Tail, type Beat } from './steps.ts';
 test('a snapshot\'s steps add up to how late it came after its update was due', () => {
     const f = new Follow();
     // made at 1000 and handed over 2 ms later, 10 ms on the way: the quickest
-    assert.deepEqual(f.hear(1000, [1, 0, 0, 0, 2], 5012), []);
+    assert.deepEqual(f.hear(1000, [1, 0, 0, 0, 2], 5012, 20), []);
     // due 40 ms before it was handed over, and 30 ms later than the quickest on its way; a later one says that 20 of them were inside the server
-    assert.deepEqual(f.hear(1067, [5, 25, 10, 0, 3, 1000, 0], 5110), [{ late: 1, steps: [1, 0, 0, 0, 0, 0] }]);
+    assert.deepEqual(f.hear(1067, [5, 25, 10, 0, 3, 1000, 0], 5110, 50), [{ late: 1, steps: [1, 0, 0, 0, 0, 0] }]);
     // longer than until the next one: that one can't say it yet
-    assert.deepEqual(f.hear(1134, [1, 0, 0, 0, 2], 5146), []);
+    assert.deepEqual(f.hear(1134, [1, 0, 0, 0, 2], 5146, 20), []);
     // both at once; longer inside the server than it was late is no more than it was late, and one from before we came is nobody's
-    assert.deepEqual(f.hear(1200, [1, 0, 0, 0, 2, 933, 9, 1067, 20, 1134, 500], 5212), [{ late: 70, steps: [5, 25, 10, 0, 20, 10] }, { late: 1, steps: [1, 0, 0, 0, 0, 0] }]);
+    assert.deepEqual(f.hear(1200, [1, 0, 0, 0, 2, 933, 9, 1067, 20, 1134, 500], 5212, 20), [{ late: 70, steps: [5, 25, 10, 0, 20, 10] }, { late: 1, steps: [1, 0, 0, 0, 0, 0] }]);
+});
+
+/** A connection for `s` seconds, 15 snapshots a second and 15 ms each way: how late (ms) half of them, 95 % and the latest were, with `way` longer out,
+ *  `into` longer in and the server's clock `off` from ours (each by the snapshot's number). Every tenth brings nothing back. */
+function heard(s: number, o: { way?: (i: number) => number; into?: (i: number) => number; off?: (i: number) => number; trip?: (i: number) => number }): number[] {
+    const f = new Follow(), all: number[] = [];
+    for (let i = 0; i < s * 15; i++) {
+        const made = (k: number) => 1e6 + k * 67 + Math.round(o.off?.(k) ?? 0), out = 15 + (o.way?.(i) ?? 0);
+        const trip = i % 10 ? Math.max(0, out + 15 + (o.into?.(i) ?? 0) + (o.trip?.(i) ?? 0)) : null;
+        all.push(...f.hear(made(i), i ? [0, 0, 0, 0, 0, made(i - 1), 0] : [0, 0, 0, 0, 0], 1e6 + i * 67 + out, trip).map((x) => x.late));
+    }
+    all.sort((a, b) => a - b);
+    return [0.5, 0.95, 1].map((x) => Math.round(all[Math.ceil(x * all.length) - 1]!));
+}
+
+test('what the clocks do isn\'t lateness; what the way does is', () => {
+    assert.deepEqual(heard(60, {}), [0, 0, 0]);
+    // a single reading 200 ms wrong, the very first one or a later one: all after it were 200 ms late before
+    assert.deepEqual(heard(60, { off: (i) => (i === 0 ? 200 : 0) }), [0, 0, 0]);
+    assert.deepEqual(heard(60, { off: (i) => (i === 300 ? 200 : 0) }), [0, 0, 0]);
+    // the same, and there and back wrong with it (our clock stood still)
+    assert.deepEqual(heard(60, { off: (i) => (i === 301 ? 200 : 0), trip: (i) => (i === 301 ? -200 : 0) }), [0, 0, 0]);
+    // clocks that go apart, 400 ms in two minutes either way
+    assert.deepEqual(heard(120, { off: (i) => -i * 400 / 1800 }), [0, 0, 0]);
+    assert.deepEqual(heard(120, { off: (i) => i * 400 / 1800 }), [0, 0, 0]);
+    // one in ten comes 200 ms late, and all do from half way on: also those that bring nothing back
+    assert.deepEqual(heard(60, { way: (i) => (i % 10 < 1 || i % 10 === 5 ? 200 : 0) }).slice(1), [200, 200]);
+    assert.deepEqual(heard(60, { way: (i) => (i > 450 ? 200 : 0) }).slice(1), [200, 200]);
+    // a stop of 200 ms that begins with one that brings nothing back (those behind it wait as long): it is as late as the next one shows
+    assert.deepEqual(heard(60, { way: (i) => Math.max(0, 200 - i % 30 * 67) }).slice(1), [133, 133]);
+    // a way in that is long (or a server that doesn't come to read) isn't the way out
+    assert.deepEqual(heard(60, { into: (i) => (i % 5 === 1 ? 300 : 0) }), [0, 0, 0]);
 });
 
 test('the latest twentieth, also of several groups and of a part of a step of lateness', () => {

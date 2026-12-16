@@ -38,21 +38,49 @@ export class Tail {
 /** So many snapshots can wait to hear when they were written: ten seconds of them. */
 const WAITING = 150;
 
-/** A connection's snapshots: each is whole only when a later one says how long it took out of the server. */
+/** The quickest of something, which a single wrong reading of a clock doesn't move: of the quickest in every QUICKEST ms, the one that
+ *  a quarter of them are below. Until there are four of those it is the very quickest. */
+const QUICKEST = 2000;
+export class Quickest {
+    private all: number[] = [];
+    private now = Infinity;
+    private until = -Infinity;
+    private is = Infinity;
+    /** `v` came at `at` (ms): how much more it is than the quickest. */
+    over(v: number, at: number): number {
+        if (at >= this.until) {
+            if (this.now < Infinity) this.all.push(this.now);
+            this.all.sort((a, b) => a - b);
+            this.is = this.all[this.all.length >> 2] ?? Infinity;
+            this.now = Infinity;
+            this.until = at + QUICKEST;
+        }
+        this.now = Math.min(this.now, v);
+        return Math.max(0, v - (this.all.length < 4 ? Math.min(this.is, this.now) : this.is));
+    }
+}
+
+/** A connection's snapshots: each is whole only when a later one says how long it took out of the server.
+ *  How much longer than the quickest one was on its way needs both clocks, and a clock that jumps or drifts looks like a way that got
+ *  longer. But its way out is a part of its way there and back (`Trips`), which the test's clock measures alone: it is never later than
+ *  that is longer than the quickest. One that brought nothing back has the longer of those before and after it. */
 export class Follow {
-    private least = Infinity;
-    private open = new Map<number, { first: number[]; way: number }>();
-    /** A snapshot made at `t` (the server's ms) with `steps` came at `at` (ours): how late those it makes whole were, and their steps. */
-    hear(t: number, steps: readonly number[], at: number): { late: number; steps: number[] }[] {
-        const way = at - t - steps[SINCE]!, { open } = this, done: { late: number; steps: number[] }[] = [];
-        this.least = Math.min(this.least, way);
-        open.set(t, { first: steps.slice(0, SINCE), way: way - this.least });
+    private out = new Quickest();
+    private round = new Quickest();
+    private last = 0;
+    private open = new Map<number, { first: number[]; way: number; most: number; sure: boolean }>();
+    /** A snapshot made at `t` (the server's ms) with `steps` came at `at` (ours), `trip` ms there and back (null: not known): how late
+     *  those it makes whole were, and their steps. */
+    hear(t: number, steps: readonly number[], at: number, trip: number | null): { late: number; steps: number[] }[] {
+        const { open } = this, done: { late: number; steps: number[] }[] = [], before = this.last;
+        if (trip !== null) this.last = this.round.over(trip, at);
+        open.set(t, { first: steps.slice(0, SINCE), way: this.out.over(at - t - steps[SINCE]!, at), most: trip === null ? before : this.last, sure: trip !== null });
         if (open.size > WAITING) open.delete(open.keys().next().value!);
         for (let i = WRITTEN; i + 1 < steps.length; i += 2) {
             const was = open.get(steps[i]!);
             if (!was) continue;
             open.delete(steps[i]!);
-            const out = Math.min(was.way, steps[i + 1]!), all = [...was.first, out, was.way - out];
+            const way = Math.min(was.way, was.sure ? was.most : Math.max(was.most, this.last)), out = Math.min(way, steps[i + 1]!), all = [...was.first, out, way - out];
             done.push({ late: all.reduce((a, b) => a + b, 0), steps: all });
         }
         return done;

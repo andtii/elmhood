@@ -52,13 +52,13 @@ Where a late snapshot lost its time. While test players are in town every snapsh
 | began late | nothing was in the way, and still the update began after it was due |
 | waited for a receiver | the update before waited for its sends: one who doesn't take what is sent (over 1 MB queued) holds everybody |
 | on its way out | from handed over until a task queued after its own and at most seven others' writers got its turn: each of them has been written to its socket then. Told by a later update, however long it took |
-| the way | the rest until the test has it: its arrival less that, less the smallest that connection has had |
+| the way | the rest until the test has it: its arrival less that, less the quickest that connection has had, and never more than its way there and back was longer ("What the clocks do isn't lateness") |
 
 - **They add up exactly**, snapshot by snapshot. Two machines' clocks differ, so of the way only what is more than the quickest
   is known: the constant part (a ping) is in no step. If the clocks go apart during a run, that is in it too: how much they do hasn't been
   measured (next part). A Worker's clock has whole ms.
 - **So these rest on two clocks:** how late snapshots come ("sent 50", "sent 95"), the way, the latest twentieth and with it the bottleneck, and the
-  players' own news on its way in. In a container on one's own machine both ends have the same clock. Everything else is one clock's.
+  players' own news on its way in. (The way is held to one since: "What the clocks do isn't lateness", below.) In a container on one's own machine both ends have the same clock. Everything else is one clock's.
 - **The bottleneck** is named from the latest twentieth of the snapshots, when one step has more than half of their lateness;
   else the report says that it can't be told (`bottleneck` in `packages/load/src/steps.ts`). "Stood still" also wants a sign of it:
   the kernel's count of periods held back, time taken from the machine (`steal`), or updates far longer on the clock than in processor time.
@@ -91,6 +91,22 @@ With 50 it stood at 165 ms for five minutes. Lateness can't say whether that was
 - **Real players**: while a test runs their snapshots carry `ask`, the server's clock as it was handed over; the page's next state gives it back (`seen`) and how long the page
   had it (`had`). Here the server's clock measures. Sums only: who it was isn't kept. A page that is busy with a picture when a snapshot comes has that in it too.
   It costs some 12 characters out and 25 in, 15 times a second each, during a test only.
+
+### What the clocks do isn't lateness
+
+25 spread on the live server for two minutes (2026-12-16, version 2de7e31e): 95 % "237 ms late" in all eight rows, half of them from 55 up to 79, and 198 of the latest twentieth's
+219 ms were said to be the way. There and back was 27 to 32 ms for half and at most 79 (once 95) for 95 %, all through. A snapshot's way out is a part of its way there and
+back, so it can't have been 200 ms longer: the zero was wrong. It was the smallest difference between the two clocks a connection had ever had, so one wrong reading
+made all after it late, for as long as the run went on. (In the two rows where the quickest way out jumped by −24 and −33 ms the quickest there and back was 0 ms, which no way can be: a clock had been
+read wrong. 5 % that are always equally late are two connections of 25; the report doesn't say which, nor what made the first reading wrong.)
+
+So now (`Follow` and `Quickest` in `packages/load/src/steps.ts`):
+
+- **The zero** is the quickest of every two seconds, and of those the one that a quarter are below: one wrong reading doesn't move it.
+- **The way is never later than there and back was longer** for that same snapshot, by the test's clock alone. One that brought nothing back (nothing new had come from its player)
+  takes the longer of those before and after it. Both are at most too much, never too little, so the smaller one counts: there and back also has the way in, and what waited for the server to read it.
+- The bottleneck and the stop for strain go by that lateness. **Runs from before this say too much**: "sent 50", "sent 95", the way and a bottleneck that blames it; their reports say so (`held` in a run is the new way). What was measured in a container on one
+  machine had one clock and stands.
 
 ## Rules that must hold
 
