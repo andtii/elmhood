@@ -1,13 +1,13 @@
 // Shared colours. Swedish small-town defaults: falu red / yellow / white wooden houses,
 // brick and render for town buildings, dark tile and metal roofs.
 import { Color } from 'three';
+import { hashString } from '../../protocol/src/hash.ts';
 
 const HOUSE_WALLS = ['#8e2b20', '#e8d9a8', '#f2efe6', '#d9c48a', '#9c3a2c', '#c9c2b0', '#e6e1d3', '#6f8a8c'];
 const TOWN_WALLS = ['#b5654a', '#c8b9a0', '#d8d2c4', '#a5927a', '#9a5a44', '#e0dccf'];
 const ROOFS = ['#3b3a39', '#5a2f26', '#2f3437', '#6b3a2a', '#454a4d'];
 const NAMED: Record<string, string> = { red: '#8e2b20', yellow: '#e8d9a8', white: '#f2efe6', grey: '#8d8d8d', gray: '#8d8d8d', brown: '#6b4a35', black: '#2a2a2a' };
 
-export function hashString(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
 const pick = (list: string[], id: string, salt: string) => list[hashString(id + salt) % list.length];
 
 export function parseColour(c: string | undefined): string | undefined {

@@ -1,10 +1,11 @@
 // The geometry of hedges, fences, walls and guard rails along polylines (pure, numbers only: it
 // runs in the tile worker too, for the gardens: ../gardens/gardenGeo.ts). barriers.ts draws them.
+import { hashString } from '@elmhood/protocol';
 import { Color, Vector3 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { Geo, hsl } from './geo.ts';
-import { hashStr, rng } from './rand.ts';
+import { rng } from './rand.ts';
 
 type XZ = [number, number];
 const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
@@ -82,7 +83,7 @@ export type Barrier = NonNullable<GenTile['barriers']>[0] & { /** what its colou
 export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], hedge: Geo, rest: Geo, col: { v: number[]; i: number[] }, step = 0.8) {
     const H = (p: XZ) => sampleGrid(g, p[0], p[1]);
     for (const b of list) {
-        const r = rng(hashStr(b.seed ?? b.id + b.pts[0].join()));
+        const r = rng(hashString(b.seed ?? b.id + b.pts[0].join()));
         const h = b.h;
         if (b.kind === 'hedge') {
             const hw = Math.min(0.6, 0.3 + h * 0.15);

@@ -3,8 +3,9 @@
 // flocks in town, and sparrows (gråsparvar / pilfinkar) in small quick ones, in town and woods.
 // Like the deer, the flocks are derived from the tile data and the shared clock, so every client
 // sees the same birds; scaring a flock off (birdPose's `scare`) is local to one client.
+import { hashString } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
-import { hashStr, rng } from '../world/nature/rand.ts';
+import { rng } from '../world/nature/rand.ts';
 import { placeTrees, type TreeInst } from '../world/nature/placement.ts';
 
 export type BirdKind = 'jackdaw' | 'sparrow';
@@ -68,7 +69,7 @@ function buildFlock(r: () => number, id: string, kind: BirdKind, pool: TreeInst[
 }
 
 export function makeFlocks(t: GenTile): Flock[] {
-    const r = rng(hashStr(`birds:${t.id}`));
+    const r = rng(hashString(`birds:${t.id}`));
     const all = placeTrees(t);
     const town = all.filter((_, i) => (t.trees[i][3] ?? 'g')[0] !== 'f');
     const woods = all.filter((_, i) => (t.trees[i][3] ?? 'g')[0] === 'f');

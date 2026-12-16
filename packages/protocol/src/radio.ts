@@ -11,6 +11,7 @@
 // Determinism: picks use 32-bit integer hashes of the station, the hour and the slot (Math.imul,
 // exact everywhere), and sorting is by stable keys.
 import { toSwedish } from './events.ts';
+import { hashString } from './hash.ts';
 import { report, type Weather } from './radioTalk.ts';
 
 export const RADIO_MANIFEST = '/radio/manifest.json';
@@ -97,13 +98,6 @@ export const REPORT_EVERY = 10 * 60_000;
 const INTRO_PER_MILLE = 400, OUTRO_PER_MILLE = 250;
 
 // ---------- hashing ----------
-
-/** FNV-1a of a string: 32-bit, unsigned. */
-export function hashString(s: string): number {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-    return h >>> 0;
-}
 
 /** A well-mixed 32-bit hash of a few integers. */
 export function hashInts(...xs: number[]): number {

@@ -2,6 +2,7 @@ export * from './grid.ts';
 export * from './num.ts';
 export * from './angle.ts';
 export * from './api.ts';
+export * from './hash.ts';
 export * from './messages.ts';
 export * from './limits.ts';
 export * from './playerState.ts';

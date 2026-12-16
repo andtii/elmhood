@@ -2,6 +2,7 @@
 // set the layers (mix.ts, engine.ts); birds sing from the trees (singers.ts) and the flocks you
 // see chatter. Everything goes through the menu's "Omgivning" volume and ducks under voices and
 // the radio. Ten light updates a second, nothing per frame, and nothing at all while it is off.
+import { hashString } from '@elmhood/protocol';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -17,7 +18,7 @@ import { voiceHud } from '../voice/mic.ts';
 import { radio } from '../radio/store.ts';
 import { music } from '../music/store.ts';
 import { tileData } from '../world/tileIndex.ts';
-import { hashStr, rng } from '../world/nature/rand.ts';
+import { rng } from '../world/nature/rand.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { birdPose, type BirdPose } from '../wildlife/birds.ts';
 import { liveFlocks, scaredFlocks } from '../wildlife/liveFlocks.ts';
@@ -78,7 +79,7 @@ export const Ambience = component((ctx) => {
         if (late > 1) return; // just started, or back from a pause: from the next slot on
         for (const t of near) {
             birds.length = 0;
-            singersIn(hashStr(`song:${t.id}`), t.nTrees, (i) => t.trees[i * 3 + 2] === 1, s, air, birds);
+            singersIn(hashString(`song:${t.id}`), t.nTrees, (i) => t.trees[i * 3 + 2] === 1, s, air, birds);
             for (const b of birds) {
                 const dx = t.trees[b.tree * 3]! - x, dz = t.trees[b.tree * 3 + 1]! - z;
                 const d = Math.hypot(dx, dz, 8), k = KIND[b.species]; // up in the crown

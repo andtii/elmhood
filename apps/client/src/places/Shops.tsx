@@ -15,7 +15,7 @@ import {
     AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial,
     MeshStandardMaterial, Raycaster, Vector3, type Intersection,
 } from 'three';
-import { isOpen } from '@elmhood/protocol';
+import { hashString, isOpen } from '@elmhood/protocol';
 import { handDoors, MeshBuilder, MAX_SHOPS, shopUniforms, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -39,9 +39,7 @@ const FRAME = ['#2d3133', '#3a2c22', '#e6e2d6', '#26332b'];
 /** Kinds you sit down in: lamps and tables behind the glass instead of shelves. */
 const ROOM = new Set(['cafe', 'restaurant', 'fastfood', 'hair', 'bank', 'office']);
 
-const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-
-const frameOf = (p: Front) => FRAME[(hash(p.id) >>> 8) % FRAME.length];
+const frameOf = (p: Front) => FRAME[(hashString(p.id) >>> 8) % FRAME.length];
 
 /** Where a front is: the wall at its door, the ground there, its drawn shop front (generated
  *  buildings). `sure`: the wall is found (a hand-made one loads later than its tile); `seen`: how
@@ -161,7 +159,7 @@ export const Shops = component((ctx) => {
         for (const p of near) {
             const s = spots.get(p.id);
             if (!s?.sure || !s.shop) continue;
-            const h = hash(p.id), { hw, top } = s.shop;
+            const h = hashString(p.id), { hw, top } = s.shop;
             atlas.name(n++, p.name, BOARD[h % BOARD.length], hw * 4);
             board.set(BOARD[h % BOARD.length]);
             frame.set(frameOf(p));

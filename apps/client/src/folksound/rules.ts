@@ -1,5 +1,6 @@
 // When the townsfolk make a sound, and which: pure, tested (rules.test.ts). FolkSounds.tsx asks
 // these ten times a second about the people near the player.
+import { hashString } from '@elmhood/protocol';
 
 /** What a greeting starts with at a Swedish hour. */
 export function greetingAt(hour: number): 'hej.morgon' | 'hej.dag' | 'hej.kvall' | 'hej.natt' {
@@ -64,10 +65,7 @@ export const murmur = (people: number) => Math.max(0, Math.min(1, (people - 3) /
 
 /** Small whole-number hash: the same everywhere for the same input. */
 export function hash(s: string | number): number {
-    let h = 2166136261;
-    const t = String(s);
-    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return h >>> 0;
+    return hashString(String(s));
 }
 
 /** Which of `n` voices somebody has, and how high it is (a little each way, so two with one voice differ). */

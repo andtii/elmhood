@@ -5,7 +5,8 @@ import { r2 } from '../../protocol/src/num.ts';
 import { Color } from 'three';
 import type { GenBuilding, XZ } from './types.ts';
 import { FacadeStyle, facadeStyle, buildingSeed } from './facade.ts';
-import { hashString, parseColour } from './palette.ts';
+import { hashString } from '../../protocol/src/hash.ts';
+import { parseColour } from './palette.ts';
 
 /** A number 0..1 from a building's id. */
 export const chance = (id: string, salt: string) => (hashString(`${id}/${salt}`) % 9973) / 9973;

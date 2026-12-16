@@ -1,7 +1,7 @@
 // Which cars a train is made of (head first). Trafikverket tells the order of SJ's and Snälltåget's
 // (`order` of a call); the rest, and those nobody tells of, are the formations that usually run here.
 // How many sets: formation.ts.
-import { BRANCH, type TrainCall } from '@elmhood/protocol';
+import { BRANCH, hashString, type TrainCall } from '@elmhood/protocol';
 import { setsOf } from './formation.ts';
 import { CARS, type CarType } from './models.ts';
 
@@ -16,8 +16,6 @@ export type Car = {
     /** the number on it (one for the whole unit), '' when it has none */
     number: string;
 };
-
-export function hash(s: string) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
 
 /** The X11 units that run as Krösatåg (cars/refs.md). */
 export const KROSATAG_UNITS = [3106, 3107, 3108, 3109, 3110, 3111, 3113, 3134, 3135, 3136, 3137, 3138, 3168, 3169, 3170, 3175, 3184, 3185, 3187, 3188];
@@ -86,7 +84,7 @@ const isX55 = (told: string[] | null) => told?.length === 4;
 
 /** The number of unit `i` of a train: made up, but the same for everyone and within its class's series. */
 export function unitNumber(kind: string, ident: string, i: number): string {
-    const h = hash(`${ident}/${i}`);
+    const h = hashString(`${ident}/${i}`);
     if (kind === 'pagatag') return String(1 + (h % 99)).padStart(3, '0');
     if (kind === 'oresund') return String(h % 3 === 0 ? 4501 + (h >>> 4) % 84 : 4321 + (h >>> 4) % 78);
     if (kind === 'krosatag' || kind === 'regional') return String(KROSATAG_UNITS[h % KROSATAG_UNITS.length]);
@@ -127,7 +125,7 @@ export function consist(c: TrainCall): Car[] {
             }
             if (isX55(told)) {
                 // the number at one end is 3341..3360, at the other 400 higher; which end is which is a guess
-                const n = 3341 + hash(`${c.ident}/x55`) % 20;
+                const n = 3341 + hashString(`${c.ident}/x55`) % 20;
                 const set: typeof list = [{ type: 'x55Panto', flip: false, number: String(n) }, { type: 'x55Mid', flip: false, number: '' }, { type: 'x55Mid', flip: true, number: '' }, { type: 'x55End', flip: true, number: String(n + 400) }];
                 if (told![0] !== '1') { set.reverse(); for (const s of set) s.flip = !s.flip; }
                 list.push(...set);
@@ -145,12 +143,12 @@ export function consist(c: TrainCall): Car[] {
             break;
         }
         case 'freight': {
-            const h = hash(c.ident), load = LOADS[c.product] ?? LOADS.box!, n = Math.max(4, Math.min(24, c.cars ?? 16));
+            const h = hashString(c.ident), load = LOADS[c.product] ?? LOADS.box!, n = Math.max(4, Math.min(24, c.cars ?? 16));
             if (c.track === BRANCH) list.push({ type: 'diesel', flip: false, number: '' });   // (no wire there)
             else list.push({ type: 'rd2', flip: false, number: unitNumber('rd2', c.ident, 0) });
             // wagons of one kind stand a few together
             for (let i = 0, k = h % load.length, left = 1 + h % 4; i < n; i++, left--) {
-                if (!left) { const g = hash(`${c.ident}/${i}`); k = (k + 1) % load.length; left = 1 + g % 4; }
+                if (!left) { const g = hashString(`${c.ident}/${i}`); k = (k + 1) % load.length; left = 1 + g % 4; }
                 list.push({ type: load[k]!, flip: false, number: '' });
             }
         }

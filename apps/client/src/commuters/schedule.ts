@@ -9,8 +9,8 @@
 //           not tied to a train
 //
 // Rush hours (Swedish time, weekdays): 06-09 arriving, 15:30-17 leaving. Weekends are quiet.
-import { arrives, leaves, runs, type TrainCall } from '@elmhood/protocol';
-import { hashStr, rng } from '../world/nature/rand.ts';
+import { hashString, arrives, leaves, runs, type TrainCall } from '@elmhood/protocol';
+import { rng } from '../world/nature/rand.ts';
 
 export type P3 = [number, number, number];
 /** One route as a tile's `commuters.ts` gives it (see town/tiles/+0_+0/commuters.ts). */
@@ -126,12 +126,12 @@ export function callTrips(c: TrainCall, routes: Route[], platformOf: (track: str
     const base = BASE[c.kind] ?? 6;
     const ta = arrives(c), td = leaves(c);
     if (ta > 0) {
-        const r = rng(hashStr(`arr:${c.id}:${c.ident}`));
+        const r = rng(hashString(`arr:${c.id}:${c.ident}`));
         const { h: hr, weekend } = swedish(ta);
         const n = stochastic(base * rush('arrive', hr) * (weekend ? WEEKEND : 1), r);
         for (let i = 0; i < n; i++) {
             const route = choose(rs, r), speed = 1.25 + r() * 0.35;
-            const trip: Trip = { id: `a:${c.id}:${i}`, kind: 'arrive', route, seed: hashStr(`a:${c.id}:${i}`), spot: spotOn(route, r, h), dir: 1, start: ta + 15000 + r() * 60000, speed, until: 0, lane: (r() - 0.5) * 0.8 };
+            const trip: Trip = { id: `a:${c.id}:${i}`, kind: 'arrive', route, seed: hashString(`a:${c.id}:${i}`), spot: spotOn(route, r, h), dir: 1, start: ta + 15000 + r() * 60000, speed, until: 0, lane: (r() - 0.5) * 0.8 };
             trip.until = trip.start + (tripLength(trip) / speed) * 1000;
             out.push(trip);
         }
@@ -139,12 +139,12 @@ export function callTrips(c: TrainCall, routes: Route[], platformOf: (track: str
     if (td > 0) {
         // they come by the timetable, and wait until it goes: when that moves, nobody jumps
         const due = c.dep ?? td;
-        const r = rng(hashStr(`dep:${c.id}:${c.ident}`));
+        const r = rng(hashString(`dep:${c.id}:${c.ident}`));
         const { h: hr, weekend } = swedish(due);
         const n = stochastic(base * rush('depart', hr) * (weekend ? WEEKEND : 1), r);
         for (let i = 0; i < n; i++) {
             const route = choose(rs, r), speed = 1.25 + r() * 0.35;
-            const trip: Trip = { id: `d:${c.id}:${i}`, kind: 'depart', route, seed: hashStr(`d:${c.id}:${i}`), spot: spotOn(route, r, h), dir: -1, start: 0, speed, until: td + 4000 + r() * 6000, lane: (r() - 0.5) * 0.8 };
+            const trip: Trip = { id: `d:${c.id}:${i}`, kind: 'depart', route, seed: hashString(`d:${c.id}:${i}`), spot: spotOn(route, r, h), dir: -1, start: 0, speed, until: td + 4000 + r() * 6000, lane: (r() - 0.5) * 0.8 };
             const there = due - (1 + r() * 8) * MIN;          // on the platform 1-9 min before
             trip.start = there - (tripLength(trip) / speed) * 1000;
             out.push(trip);
@@ -159,12 +159,12 @@ export function townTrips(m: number, routes: Route[]): Trip[] {
     if (!rs.length) return [];
     const { h, weekend } = swedish(m * MIN);
     const rate = townRate(h), k = weekend ? WEEKEND : 1;
-    const r = rng(hashStr(`town:${m}`));
+    const r = rng(hashString(`town:${m}`));
     const out: Trip[] = [];
     for (const [dir, n] of [[1, stochastic(rate.to * k, r)], [-1, stochastic(rate.home * k, r)]] as const) {
         for (let i = 0; i < n; i++) {
             const route = choose(rs, r), speed = 1.2 + r() * 0.4, start = m * MIN + r() * MIN;
-            out.push({ id: `t:${m}:${dir}:${i}`, kind: 'town', route, seed: hashStr(`t:${m}:${dir}:${i}`), spot: null, dir, start, speed, until: start + (route.len / speed) * 1000, lane: (r() - 0.5) * 0.8 });
+            out.push({ id: `t:${m}:${dir}:${i}`, kind: 'town', route, seed: hashString(`t:${m}:${dir}:${i}`), spot: null, dir, start, speed, until: start + (route.len / speed) * 1000, lane: (r() - 0.5) * 0.8 });
         }
     }
     return out;
