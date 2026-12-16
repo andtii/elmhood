@@ -2,6 +2,7 @@
 // what the numbers mean. Read by the server (server/src/stats.velt), the Worker (serverKeep.ts) and
 // the page, so it is TypeScript that Velt understands. Never a name, an address or what is said.
 // Design: docs/design/admin.md, "Servern".
+import type { Steps } from './loadSteps.ts';
 
 /** A minute of the game server. What can't be read is -1. Counts are the minute's, the rest as it
  *  was when the minute ended. */
@@ -61,6 +62,8 @@ export type ServerStats = {
   memFrom: string; cpuFrom: string;
   /** where Cloudflare says it runs ('' outside Cloudflare) */
   region: string; country: string; city: string;
+  /** asked for by a load test: where the time has gone since the last such question */
+  steps?: Steps;
 };
 
 /** A tick this long after the one before is late (ms; 67 is on time). */

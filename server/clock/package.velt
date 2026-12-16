@@ -1,0 +1,9 @@
+import type { Package } from "velt/package";
+
+// A package of its own, because only one with native code may call C, and the server allows it by name.
+export const pkg: Package = {
+  name: "clock",
+  version: "0.1.0",
+  velt: "0.6",
+  native: { c: { c: { headers: ["<time.h>", "<string.h>", "<stdlib.h>"] } } },
+};

@@ -7,13 +7,17 @@
 // so much processor and memory, built from this checkout or --server <a Linux build>: no `pnpm run server`
 // then. That is what tells what Cloudflare's container carries.
 //
+// --way 300: the players' way to the server is up to 300 ms slower (slowway.ts).
+//
 // --where: spread, torget, station. Never against elmhood.com: there it is started on the page.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { estimate, readSetup, type Row } from '../../packages/load/src/index.ts';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { buildLinuxServer, SIZES, startBox } from './loadbox.ts';
+import { loadReport } from '../../apps/client/src/admin/loadText.ts';
 import { localLeader } from './loadlocal.ts';
+import { slowWay } from './slowway.ts';
 import { buildLoadTown } from './loadtown.ts';
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? undefined : process.argv[i + 1]; };
@@ -31,7 +35,7 @@ if (typeof setup === 'string') { console.error(setup); process.exit(2); }
 const port = Number(process.env.ELMHOOD_SERVER_PORT ?? ports.serverPort);
 const box = cores ? await startBox({ root: ROOT, server: arg('server') ?? buildLinuxServer(ROOT), port, key, cores, memory: Number(arg('memory') ?? size?.memory ?? 256) }) : null;
 process.on('exit', () => box?.stop());
-const town = buildLoadTown(ROOT), leader = localLeader({ port, key, town: () => town });
+const town = buildLoadTown(ROOT), way = Number(arg('way') ?? 0), leader = localLeader({ port, players: way ? (await slowWay(port, way)).port : undefined, key, town: () => town });
 const no = await leader.start(setup, '');
 if (no) { console.error(no); process.exit(1); }
 process.on('SIGINT', () => void leader.end('asked', 'Avbrutet.'));
@@ -52,6 +56,7 @@ for (let shown = 0; ;) {
     // once everybody is in, and the server's own minute has none from before
     const full = r.rows.filter((x) => x.at > setup.arrive + 10), mid = (pick: (x: Row) => number) => full.map(pick).sort((a, b) => a - b)[Math.floor(full.length / 2)] ?? -1, top = (pick: (x: Row) => number) => Math.max(-1, ...full.map(pick));
     console.log(`All in: late 95 % ${mid((x) => x.late)} ms (worst ${top((x) => x.late)}), half ${mid((x) => x.half)} ms; work ${mid((x) => x.work).toFixed(1)} ms, longest ${top((x) => x.workMax).toFixed(0)}; gap ${top((x) => x.gap).toFixed(0)} ms; held back ${(mid((x) => x.throttled) * 100).toFixed(0)} %; ${mid((x) => x.cpu).toFixed(3)} cores; ${(top((x) => x.mem) / 1048576).toFixed(0)} MB; own ${top((x) => x.own)} ms`);
+    console.log(`\n${loadReport([r])}`);
     const out = arg('json');
     if (out) writeFileSync(out, JSON.stringify(r));
     process.exit(r.left === 0 ? 0 : 1);

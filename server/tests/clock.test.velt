@@ -1,0 +1,18 @@
+// Processor time (clock/src/lib.velt): it runs while something is worked out, and not while one waits.
+import { processMs, threadMs } from "clock";
+import { delay } from "velt/time";
+
+export async function test_a_wait_costs_no_processor_time() {
+  const a = threadMs();
+  const from = performance.now();
+  let x = 1.0;
+  while (performance.now() - from < 30) {
+    x = (x * 1.0000001) % 97 + 1;
+  }
+  const worked = threadMs() - a;
+  assert(x > 0 && worked > 5 && worked < 200, `worked ${worked}`);
+  const p = processMs();
+  await delay(120);
+  const waited = processMs() - p;
+  assert(waited >= 0 && waited < 100, `waited ${waited}`);
+}

@@ -1,0 +1,356 @@
+// Where the time goes, while a load test runs (docs/design/load-test.md, "The steps"): every update
+// from when it was due, its parts on the clock and in processor time, the messages in, and who used
+// the processor. Nothing is measured, and nothing more is sent, when no test player is in town.
+import { readDir, readFile } from "velt/fs";
+import { processMs, threadMs } from "clock";
+import { availableParallelism } from "velt/os";
+import { Machine } from "./machine";
+import { PartTimes, Steps, Threads, Times, addTime, noTimes } from "../../packages/protocol/src/loadSteps";
+import { LATE_MS } from "../../packages/protocol/src/serverStats";
+
+/** Whether test players were in town at the last update: how many servers of this process have some. */
+const on = shared(0);
+export function testing(): bool {
+  return on.add(0) > 0;
+}
+/** A server's test players came (1) or went (-1): `StepMeter.town`. */
+export function townTests(change: i64) {
+  on.add(change);
+}
+
+/** When the Ticker's updates are due (velt/time `Ticker`: every whole ms from when it was made, those missed left out). */
+export class Grid {
+  private every: number;
+  private next: number;
+
+  constructor(every: i64, now: number) {
+    this.every = every as number;
+    this.next = now + this.every;
+  }
+
+  /** The update waited for from `now` on. */
+  due(now: number): number {
+    const due = this.next;
+    let next = due + this.every;
+    if (next <= now) {
+      next = due + Math.ceil((now - due) / this.every) * this.every;
+      if (next <= now) {
+        next += this.every;
+      }
+    }
+    this.next = next;
+    return due;
+  }
+}
+
+function tenth(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+/** One update, followed by the loop itself: every read of the thread's clock is between two `await`s. */
+export class Update {
+  private start: number;
+  private cpu: number;
+  private at: number;
+  private atCpu: number;
+  private seenAt: number;
+  private seenCpu: number;
+  private before: number[]; // work, stood, woke, waited until it began
+  parts: PartTimes[] = [];
+  reads: i64 = 1;
+
+  /** `due`; the one before: when it was done with its work and with its sends, and how much of it was standing still (0..1). */
+  constructor(due: number, start: number, end: number, sent: number, stood: number) {
+    const over = Math.max(0, Math.min(end, start) - due);
+    const waited = Math.max(0, Math.min(sent, start) - Math.max(due, end));
+    this.before = [over * (1 - stood), over * stood, Math.max(0, start - due - over - waited), waited];
+    this.start = start;
+    this.cpu = threadMs();
+    this.at = start;
+    this.atCpu = this.cpu;
+    this.seenAt = start;
+    this.seenCpu = this.cpu;
+  }
+
+  /** A part is over. */
+  part(name: string) {
+    const now = performance.now();
+    const cpu = threadMs();
+    this.reads += 1;
+    this.parts.push({ name, clock: now - this.at, cpu: cpu < 0 ? -1 : cpu - this.atCpu, max: now - this.at });
+    this.at = now;
+    this.atCpu = cpu;
+  }
+
+  /** `steps` of a snapshot handed over now, made at `t`; `written`: what `StepMeter.written` says. */
+  steps(t: number, written: string): string {
+    const now = performance.now();
+    // the thread's clock is read again only where the other shows that something happened
+    if (now - this.seenAt > 0.5) {
+      this.seenCpu = threadMs();
+      this.seenAt = now;
+      this.reads += 1;
+    }
+    const spent = now - this.start;
+    const stood = this.cpu < 0 ? 0 : Math.max(0, this.seenAt - this.start - (this.seenCpu - this.cpu));
+    const b = this.before;
+    return `[${tenth(b[0] + spent - stood)},${tenth(b[1] + stood)},${tenth(b[2])},${tenth(b[3])},${tenth(now - t)}${written}]`;
+  }
+
+  began(): number {
+    return this.start;
+  }
+
+  clock(end: number): number {
+    return end - this.start;
+  }
+
+  late(): number {
+    return this.before[0] + this.before[1] + this.before[2] + this.before[3];
+  }
+
+  /** Its processor time so far (ms), -1: unknown. */
+  worked(): number {
+    this.reads += 1;
+    return this.cpu < 0 ? -1 : threadMs() - this.cpu;
+  }
+}
+
+/** The processor's figures at a moment. */
+type Use = { at: number; process: number; periods: number; held: number; steal: number; threads: Map<string, number[]> };
+
+export class StepMeter {
+  private late: Times = noTimes();
+  private work: Times = noTimes();
+  private cpu: Times = noTimes();
+  private waited: Times = noTimes();
+  private writing: Times = noTimes();
+  private news: Times = noTimes();
+  private parts: PartTimes[] = [];
+  private reads: number = 0;
+  private readCpu: number = 0;
+  private clocks: i64 = 0;
+  private began: number = -1;
+  private gap: number = 0;
+  private tardy: number = 0;
+  private least: Map<i64, number> = new Map<i64, number>();
+  private use: Use = { at: 0, process: -1, periods: -1, held: -1, steal: -1, threads: new Map<string, number[]>() };
+  /** updates handed over and not yet written: their time and when; and those written since it was last told, as it is told */
+  private out: Map<string, number> = new Map<string, number>();
+  private done: string[] = [];
+  private last: Steps | null = null;
+  private tests: bool = false;
+
+  update(u: Update, end: number, cpu: number) {
+    addTime(this.late, u.late());
+    if (this.began >= 0) {
+      const gap = u.began() - this.began;
+      this.gap = Math.max(this.gap, gap);
+      this.tardy += gap > LATE_MS ? 1 : 0;
+    }
+    this.began = u.began();
+    addTime(this.work, u.clock(end));
+    if (cpu >= 0) {
+      addTime(this.cpu, cpu);
+    }
+    this.clocks += u.reads;
+    for (let i: usize = 0; i < u.parts.length; i++) {
+      const p = u.parts[i];
+      if (i >= this.parts.length) {
+        this.parts.push({ name: p.name.clone(), clock: 0, cpu: 0, max: 0 });
+      }
+      const s = this.parts[i];
+      s.clock += p.clock;
+      s.cpu = p.cpu < 0 ? -1 : s.cpu + p.cpu;
+      s.max = Math.max(s.max, p.max);
+    }
+  }
+
+  sent(ms: number) {
+    addTime(this.waited, ms);
+  }
+
+  /** Group `g` of the snapshots made at `t` (loadSteps.ts GROUP) was handed over at `now`. */
+  hand(g: usize, t: number, now: number) {
+    this.out.set(`${g} ${t}`, now);
+  }
+
+  /** They have been written, however many updates later. */
+  turn(g: usize, t: number, now: number) {
+    const key = `${g} ${t}`;
+    const from = this.out.get(key);
+    if (from != null) {
+      const ms = Math.max(0, now - from);
+      this.out.delete(key);
+      while (this.done.length <= g) {
+        this.done.push("");
+      }
+      this.done[g] = `${this.done[g]},${t},${tenth(ms)}`;
+      addTime(this.writing, ms);
+    }
+  }
+
+  /** The updates written since this was last asked, by group (loadSteps.ts WRITTEN). */
+  written(): string[] {
+    const told = this.done;
+    this.done = [];
+    return told;
+  }
+
+  /** A message was read in `cpu` ms; `gap`: our clock less the sender's, when it says (NaN: not). */
+  read(id: i64, cpu: number, gap: number) {
+    this.reads += 1;
+    this.clocks += 2;
+    this.readCpu += Math.max(0, cpu);
+    if (gap == gap) {
+      const least = Math.min(this.least.get(id) ?? gap, gap);
+      this.least.set(id, least);
+      addTime(this.news, gap - least);
+    }
+  }
+
+  /** Everything since the last time; `process`: the server's processor time, `one`: what reading a clock costs (ms). */
+  take(now: number, process: number, one: number, workers: number, m: Machine, cores: number, steal: number, threads: ThreadUse[], queued: number[]): Steps {
+    const was = this.use;
+    // asked again at once, as the answer was lost: the same once more
+    const last = this.last;
+    if (last != null && now - was.at < 1000) {
+      return last.clone();
+    }
+    const map = new Map<string, number[]>();
+    const kinds: Threads[] = [];
+    for (const t of threads) {
+      map.set(t.id.clone(), [t.run, t.ready]);
+      const old = was.threads.get(t.id) ?? [0, 0];
+      let k = kinds.find((x) => x.name == t.name);
+      if (k == null) {
+        const fresh: Threads = { name: t.name.clone(), n: 0, run: 0, ready: 0 };
+        kinds.push(fresh);
+        k = kinds[kinds.length - 1];
+      }
+      k!.n += 1;
+      k!.run = tenth(k!.run + t.run - old[0]);
+      k!.ready = tenth(k!.ready + t.ready - old[1]);
+    }
+    const out: Steps = {
+      span: Math.round(now - was.at), late: this.late, work: this.work, cpu: this.cpu, waited: this.waited, writing: this.writing,
+      parts: this.parts, news: this.news, reads: this.reads, readCpu: tenth(this.readCpu), gap: tenth(this.gap), tardy: this.tardy,
+      process: grown(process, was.process), threads: kinds, workers, cores, periods: grown(m.periods, was.periods), held: grown(m.held, was.held), steal: grown(steal, was.steal),
+      unsent: queued[0], unread: queued[1], cost: tenth(one * (this.clocks as number)),
+    };
+    this.use = { at: now, process, periods: m.periods, held: m.held, steal, threads: map };
+    this.late = noTimes();
+    this.work = noTimes();
+    this.cpu = noTimes();
+    this.waited = noTimes();
+    this.writing = noTimes();
+    this.news = noTimes();
+    this.parts = [];
+    this.reads = 0;
+    this.readCpu = 0;
+    this.clocks = 0;
+    this.gap = 0;
+    this.tardy = 0;
+    this.last = out.clone();
+    return out;
+  }
+
+  /** Test players are in town, or not; 1 when they came, -1 when they went, 0 as before. */
+  town(tests: bool): i64 {
+    if (tests == this.tests) {
+      return 0;
+    }
+    this.tests = tests;
+    this.least.clear();
+    this.out.clear();
+    this.done = [];
+    this.began = -1;
+    return tests ? 1 : -1;
+  }
+}
+
+function grown(now: number, before: number): number {
+  return now < 0 || before < 0 || now < before ? -1 : tenth(now - before);
+}
+
+/** A thread: how long it has run and been ready without a processor (ms). */
+export type ThreadUse = { id: string; name: string; run: number; ready: number };
+
+
+async function text(path: string): Promise<string> {
+  try {
+    return await readFile(path);
+  } catch (e) {
+    return "";
+  }
+}
+
+/** The process's threads, from /proc (none elsewhere). */
+export async function threadsNow(): Promise<ThreadUse[]> {
+  const out: ThreadUse[] = [];
+  let ids: string[] = [];
+  try {
+    ids = await readDir("/proc/self/task");
+  } catch (e) {
+    return out;
+  }
+  for (const id of ids) {
+    const use = (await text(`/proc/self/task/${id}/schedstat`)).trim().split(" ");
+    const name = (await text(`/proc/self/task/${id}/comm`)).trim();
+    if (use.length >= 2 && name != "") {
+      out.push({ id: id.clone(), name, run: parseFloat(use[0]) / 1000000, ready: parseFloat(use[1]) / 1000000 });
+    }
+  }
+  return out;
+}
+
+/** Of /proc/stat: how many processors it lists, and the time taken from the machine (ms): [-1, -1] without it. */
+export function processors(stat: string): number[] {
+  let n = 0;
+  let steal = -1.0;
+  for (const line of stat.split("\n")) {
+    if (line.startsWith("cpu ")) {
+      const f = line.trim().split(" ").filter((x) => x != "");
+      steal = f.length > 8 ? parseFloat(f[8]) * 10 : -1;
+    } else if (line.startsWith("cpu")) {
+      n += 1;
+    }
+  }
+  return n == 0 ? [-1, -1] : [n, steal];
+}
+
+/** Of /proc/net/tcp: what waits in the open connections' queues, out and in (characters). */
+export function queues(tcp: string): number[] {
+  let out = 0;
+  let into = 0;
+  for (const line of tcp.split("\n")) {
+    const f = line.trim().split(" ").filter((x) => x != "");
+    if (f.length > 4 && f[3] == "01") {
+      const q = f[4].split(":");
+      out += q.length == 2 ? parseInt(q[0], 16) : 0;
+      into += q.length == 2 ? parseInt(q[1], 16) : 0;
+    }
+  }
+  return [out, into];
+}
+
+/** Reads all that `StepMeter.take` wants, and takes it. */
+export async function stepsNow(steps: shared<Mutex<StepMeter>>, m: Machine): Promise<Steps> {
+  const cpus = processors(await text("/proc/stat"));
+  const four = await text("/proc/net/tcp");
+  const six = await text("/proc/net/tcp6");
+  const a = queues(four);
+  const b = queues(six);
+  const threads = await threadsNow();
+  const used = processMs();
+  // as Velt's runtime counts them
+  const asked = parseInt(process.env["VELT_THREADS"] ?? "");
+  const workers = asked > 0 ? asked : availableParallelism() as number;
+  // what one read costs, by a hundred of them
+  const from = threadMs();
+  for (let i = 0; i < 99; i++) {
+    threadMs();
+  }
+  const one = Math.max(0, threadMs() - from) / 100;
+  return steps.with((s) => s.take(performance.now(), used, one, workers, m, cpus[0], cpus[1], threads, four == "" ? [-1, -1] : [a[0] + b[0], a[1] + b[1]]));
+}

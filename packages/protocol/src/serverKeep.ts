@@ -44,9 +44,9 @@ const read = <T>(text: string | undefined): T | null => {
     try { return text === undefined ? null : JSON.parse(text) as T; } catch { return null; }
 };
 
-/** The minutes after `since` (epoch ms), or null: no answer. */
-async function ask(io: Pick<KeeperIo, 'order'>, since: number): Promise<ServerStats | null> {
-    const r = await io.order({ act: 'stats', since });
+/** The minutes after `since` (epoch ms), with `steps` where the time has gone too (loadSteps.ts), or null: no answer. */
+async function ask(io: Pick<KeeperIo, 'order'>, since: number, steps: boolean): Promise<ServerStats | null> {
+    const r = await io.order(steps ? { act: 'stats', since, steps } : { act: 'stats', since });
     const s = r?.status === 200 ? read<ServerStats>(r.text) : null;
     return s && Array.isArray(s.now) && Array.isArray(s.rows) ? s : null;
 }
@@ -71,13 +71,13 @@ export class ServerHistory {
     }
 
     /** Asks the running server; its new minutes join the day's, in memory. Null: no answer. */
-    async hear(now: number): Promise<ServerStats | null> {
+    async hear(now: number, steps = false): Promise<ServerStats | null> {
         await this.load();
-        const s = await ask(this.io, this.rows.at(-1)?.[0] ?? 0);
+        const s = await ask(this.io, this.rows.at(-1)?.[0] ?? 0, steps);
         if (!s) return null;
         const newest = this.rows.at(-1)?.[0] ?? 0;
         this.rows = [...this.rows, ...s.rows.filter((r) => r[0]! > newest)].filter((r) => r[0]! > now - DAY);
-        this.last = { at: now, stats: { ...s, rows: [] }, hours: this.last?.hours ?? [] };
+        this.last = { at: now, stats: { ...s, rows: [], steps: undefined }, hours: this.last?.hours ?? [] };
         return s;
     }
 

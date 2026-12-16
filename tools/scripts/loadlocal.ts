@@ -5,12 +5,12 @@ import { BEAT, GroupHost, Leader, placeOf, type Opened, type TownFile } from '..
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
 import type { ServerStats } from '../../packages/protocol/src/serverStats.ts';
 
-/** `origin`: "127.0.0.1:8080"; nothing but this computer. */
-export function localLeader(o: { port: number; key: string; town(): TownFile }): Leader {
+/** Nothing but this computer. `players`: the port the test players use, when it isn't the server's own. */
+export function localLeader(o: { port: number; players?: number; key: string; town(): TownFile }): Leader {
     const origin = `127.0.0.1:${o.port}`, kept = new Map<string, string>(), hosts = new Map<number, GroupHost>();
     let timer: ReturnType<typeof setInterval> | undefined;
     const open = (to: Opened) => new Promise<{ send(t: string): void; close(): void }>((ok, no) => {
-        const ws = new WebSocket(`ws://${origin}/ws`);
+        const ws = new WebSocket(`ws://127.0.0.1:${o.players ?? o.port}/ws`);
         ws.onopen = () => ok({ send: (t) => ws.send(t), close: () => ws.close() });
         ws.onerror = () => no(new Error('no connection'));
         ws.onmessage = (e) => to.text(String(e.data));
@@ -23,7 +23,7 @@ export function localLeader(o: { port: number; key: string; town(): TownFile }):
         sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
         wake: async () => { if (!(await fetch(`http://${origin}/health`)).ok) throw new Error('servern svarar inte'); },
         stats: async () => {
-            const r = await fetch(`http://${origin}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder({ act: 'stats', since: Date.now() }, o.key, Math.floor(Date.now() / 1000)) }, signal: AbortSignal.timeout(BEAT) });
+            const r = await fetch(`http://${origin}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder({ act: 'stats', since: Date.now(), steps: true }, o.key, Math.floor(Date.now() / 1000)) }, signal: AbortSignal.timeout(BEAT) });
             return r.ok ? await r.json() as ServerStats : null;
         },
         start: (i, s) => of(i).start(s),

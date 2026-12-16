@@ -1,0 +1,77 @@
+// Where the time goes during a load test (src/steps.velt): when updates are due, what one says of
+// itself, the files it reads, and that only test players hear of it.
+import { Grid, StepMeter, Update, processors, queues, testing, townTests } from "../src/steps";
+import { machineFrom } from "../src/machine";
+import { WAITED, WOKE, WORK, WRITTEN, STOOD } from "../../packages/protocol/src/loadSteps";
+
+export function test_updates_are_due_as_the_ticker_has_them() {
+  const g = new Grid(66, 1000);
+  assertEq(g.due(1000), 1066);
+  assertEq(g.due(1070), 1132);
+  // two were missed: the one that was due is late, the next is the first after now
+  assertEq(g.due(1300), 1198);
+  assertEq(g.due(1301), 1330);
+}
+
+/** The steps before an update due at 100 that began at 200; the one before was done at `end`, its sends at `sent`. */
+function before(end: number, sent: number, stood: number): string {
+  const s = JSON.parse<number[]>(new Update(100, 200, end, sent, stood).steps(200, ",133,7"));
+  // (its own work so far is the test's clock: left out)
+  assertEq(`${s[WRITTEN]} ${s[WRITTEN + 1]}`, "133 7");
+  return `${Math.round(s[STOOD])} ${s[WOKE]} ${s[WAITED]}`;
+}
+
+export function test_what_made_an_update_late() {
+  assertEq(before(50, 60, 0), "0 100 0");
+  // the one before ran over, three quarters of it standing still, and its sends were waited for
+  assertEq(before(140, 190, 0.75), "30 10 50");
+  // a receiver who was slow from before this one was due
+  assertEq(before(80, 200, 0), "0 0 100");
+  assertEq(WORK, 0);
+}
+
+const NONE = () => machineFrom("", "", "", "", "", "", "", "");
+
+export function test_a_beat_is_what_came_since_the_last() {
+  const s = new StepMeter();
+  s.take(0, 100, 0, 1, NONE(), 2, 50, [{ id: "1", name: "w", run: 10, ready: 1 }], [0, 0]);
+  const u = new Update(0, 0, 0, 0, 0);
+  u.part("a");
+  s.update(u, 5, 2);
+  // an update that isn't out when the next one is handed over is told of when it is
+  s.hand(0, 1000.25, 10);
+  assertEq(s.written().length as number, 0);
+  s.hand(0, 1066, 76);
+  s.hand(1, 1066, 77);
+  s.turn(0, 1000.25, 110);
+  s.turn(0, 1066, 110);
+  s.turn(1, 1066, 78);
+  s.turn(0, 999, 110);
+  assertEq(`${s.written().join("|")} ${s.written().length}`, ",1000.25,100,1066,34|,1066,1 0");
+  s.read(7, 0.5, 1000);
+  s.read(7, 0.5, 1030);
+  s.read(7, 0.5, NaN);
+  const b = s.take(2000, 180, 0.01, 1, NONE(), 2, 450, [{ id: "1", name: "w", run: 60, ready: 11 }, { id: "2", name: "w", run: 5, ready: 0 }], [3, 4]);
+  assertEq(`${b.span} ${b.process} ${b.steal} ${b.periods} ${b.cores} ${b.reads} ${b.readCpu} ${b.unsent} ${b.unread}`, "2000 80 400 -1 2 3 1.5 3 4");
+  assertEq(`${b.news.sum} ${b.news.max} ${b.writing.max} ${b.writing.sum} ${b.work.max} ${b.cpu.max} ${b.parts[0].name}`, "30 30 100 135 5 2 a");
+  assertEq(JSON.stringify(b.threads), `[{"name":"w","n":2,"run":55,"ready":10}]`);
+  // the answer was lost, and asked for again at once
+  assertEq(JSON.stringify(s.take(2002, 181, 0, 1, NONE(), 2, 450, [], [0, 0])), JSON.stringify(b));
+  assertEq(s.take(3500, 180, 0, 1, NONE(), 2, 450, [], [0, 0]).reads, 0);
+}
+
+export function test_nothing_is_measured_without_test_players() {
+  const s = new StepMeter();
+  assertEq(`${s.town(false)} ${testing()}`, "0 false");
+  townTests(s.town(true));
+  assertEq(`${s.town(true)} ${testing()}`, "0 true");
+  townTests(s.town(false));
+  assertEq(testing(), false);
+}
+
+export function test_the_machines_files() {
+  assertEq(JSON.stringify(processors("cpu  6823854 847 772137 1246828254 100947 0 315830 12 0 0\ncpu0 1 2\ncpu1 1 2\nintr 5\n")), "[2,120]");
+  assertEq(JSON.stringify(processors("")), "[-1,-1]");
+  const tcp = "  sl  local_address rem_address   st tx_queue rx_queue tr\n   0: 00000000:1F90 00000000:0000 0A 00000000:00000005 00:00000000\n   1: 0100007F:1F90 0100007F:C001 01 00000010:0000000A 00:00000000\n   2: 0100007F:1F90 0100007F:C002 01 00000001:00000001 00:00000000\n";
+  assertEq(JSON.stringify(queues(tcp)), "[17,11]");
+}

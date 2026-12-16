@@ -1,0 +1,135 @@
+// Which step the lateness of a load test's snapshots is in, and what it names as the bottleneck
+// (docs/design/load-test.md, "The steps"). Every snapshot's steps add up to how late it came; what
+// counts is the latest twentieth of them. Pure.
+import { bucketOf, SINCE, STOOD, WAITED, WOKE, WORK, WRITTEN, type PartTimes, type Steps, type Threads, type Times } from '../../protocol/src/loadSteps.ts';
+import { Spread } from './figures.ts';
+import type { Run } from './runTypes.ts';
+
+/** A snapshot's steps as they are kept: the server's first four (loadSteps.ts), then its way out of the server, and the rest of the way. */
+export const OUT = 4, WAY = 5, STEPS = 6;
+
+/** Snapshots by how late they came (as `Spread`): of each step, how many and the steps' sums. */
+export class Tail {
+    b: number[][];
+    constructor(b: number[][] = []) { this.b = b; }
+    add(late: number, steps: readonly number[]) {
+        const i = bucketOf(late);
+        while (this.b.length <= i) this.b.push([]);
+        this.put(i, [1, ...steps]);
+    }
+    private put(i: number, v: readonly number[]) { v.forEach((x, k) => { this.b[i]![k] = (this.b[i]![k] ?? 0) + x; }); }
+    join(o: readonly (readonly number[])[]) { o.forEach((v, i) => { this.b[i] ??= []; this.put(i, v); }); }
+    /** The mean of each step over the latest `share` of the snapshots; null: none measured. */
+    latest(share: number): number[] | null {
+        const all = this.b.reduce((a, v) => a + (v?.[0] ?? 0), 0);
+        if (!all) return null;
+        const out = Array<number>(STEPS).fill(0), want = all * share;
+        for (let i = this.b.length - 1, left = want; i >= 0 && left > 1e-9; i--) {
+            const [n = 0, ...sums] = this.b[i] ?? [];
+            if (!n) continue;
+            const take = Math.min(n, left);
+            sums.forEach((x, k) => { out[k]! += x / n * take; });
+            left -= take;
+        }
+        return out.map((x) => Math.round(x / want * 10) / 10);
+    }
+}
+
+/** So many snapshots can wait to hear when they were written: ten seconds of them. */
+const WAITING = 150;
+
+/** A connection's snapshots: each is whole only when a later one says how long it took out of the server. */
+export class Follow {
+    private least = Infinity;
+    private open = new Map<number, { first: number[]; way: number }>();
+    /** A snapshot made at `t` (the server's ms) with `steps` came at `at` (ours): how late those it makes whole were, and their steps. */
+    hear(t: number, steps: readonly number[], at: number): { late: number; steps: number[] }[] {
+        const way = at - t - steps[SINCE]!, { open } = this, done: { late: number; steps: number[] }[] = [];
+        this.least = Math.min(this.least, way);
+        open.set(t, { first: steps.slice(0, SINCE), way: way - this.least });
+        if (open.size > WAITING) open.delete(open.keys().next().value!);
+        for (let i = WRITTEN; i + 1 < steps.length; i += 2) {
+            const was = open.get(steps[i]!);
+            if (!was) continue;
+            open.delete(steps[i]!);
+            const out = Math.min(was.way, steps[i + 1]!), all = [...was.first, out, was.way - out];
+            done.push({ late: all.reduce((a, b) => a + b, 0), steps: all });
+        }
+        return done;
+    }
+}
+
+/** Mean, not more than in 95 % of the cases, and the longest (ms); -1: none. */
+export type Three = [mean: number, most: number, longest: number];
+const tenth = (v: number) => Math.round(v * 10) / 10;
+function three(t: Times): Three {
+    const s = new Spread(t.n), n = s.count;
+    return n ? [tenth(t.sum / n), Math.min(s.at(0.95), tenth(t.max)), tenth(t.max)] : [-1, -1, -1];
+}
+/** The server during a beat, small enough to be kept with it: per update, and per second where `Sec`. */
+export type Beat = {
+    n: number; late: Three; work: Three; cpu: Three; waited: Three; writing: Three; news: Three;
+    /** mean on the clock, mean of processor time (-1: unknown), longest on the clock */
+    parts: [name: string, clock: number, cpu: number, longest: number][];
+    readsSec: number; readCpuSec: number; processSec: number; stealSec: number; costSec: number;
+    /** ms a second: ran, and stood ready without a processor */
+    threads: [name: string, n: number, runSec: number, readySec: number][];
+    workers: number; cores: number; unsent: number; unread: number;
+};
+export function beatOf(s: Steps): Beat {
+    const n = new Spread(s.work.n).count, sec = Math.max(0.001, s.span / 1000), per = (v: number) => (v < 0 ? -1 : tenth(v / sec));
+    return {
+        n, late: three(s.late), work: three(s.work), cpu: three(s.cpu), waited: three(s.waited), writing: three(s.writing), news: three(s.news),
+        parts: s.parts.map((p: PartTimes) => [p.name, p.clock / Math.max(1, n), p.cpu < 0 ? -1 : p.cpu / Math.max(1, n), p.max].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)) as Beat['parts'][0]),
+        readsSec: per(s.reads), readCpuSec: per(s.readCpu), processSec: per(s.process), stealSec: per(s.steal), costSec: per(s.cost),
+        threads: s.threads.map((t: Threads) => [t.name, t.n, per(t.run), per(t.ready)]), workers: s.workers, cores: s.cores, unsent: s.unsent, unread: s.unread,
+    };
+}
+
+/** What the latest snapshots waited for. none: they weren't late; unsure: no step has more than half of it, or it isn't known. */
+export type Neck = 'still' | 'queue' | 'work' | 'receiver' | 'way' | 'test' | 'none' | 'unsure';
+/** Less than this late isn't late (ms, the mean of the latest twentieth). */
+export const IN_TIME = 50;
+
+/** A server held back in more than this of its periods, or using more than this of its quota, has no processor left. Both are the
+ *  kernel's counts in 41 runs in a container (docs/design/load-test.md, "When the processor is used up"): every run
+ *  held back in over 75 % of its periods was 95 ms late or more, and no other was; every one that used over 85 % was 32 ms late or more. */
+export const SPENT = { held: 0.75, used: 0.85 } as const;
+
+/** With everybody in: the share of its periods in which the server was held back (-1: it can't see that), the processor time it
+ *  used and what it gets (ms a second, -1: unknown). `spent`: it had no more. It may count more than it gets: where it
+ *  can't see that it stood still, it takes that time for its own. */
+export function processorOf(r: Run): { held: number; used: number; gets: number; spent: boolean } {
+    const rows = r.rows.filter((x) => x.at > r.setup.arrive + 10 && x.beat), mean = (v: number[]) => { const k = v.filter((x) => x >= 0); return k.length ? k.reduce((a, b) => a + b, 0) / k.length : -1; };
+    const held = mean(rows.map((x) => x.throttled)), used = tenth(mean(rows.map((x) => x.beat!.processSec))), gets = r.cpuLimit > 0 ? tenth(r.cpuLimit * 1000) : -1;
+    return { held, used, gets, spent: held > SPENT.held || (gets > 0 && used > SPENT.used * gets) };
+}
+
+/** The bottleneck by the run's own figures: `ms` of the `late` ms. `still`: the server got no processor; `queue`: it
+ *  had one, but what was to be done waited inside it. A server without a processor is late with everything, also with writing out and
+ *  taking what comes in. So with none left that is the bottleneck, `ms` being what is seen inside the server; with only a sign
+ *  of it, neither the way nor a receiver is blamed, and `but` says which of them it would have been. */
+export function bottleneck(r: Run): { neck: Neck; ms: number; late: number; but?: Neck } {
+    const s = r.latestSteps;
+    if (!s) return { neck: 'unsure', ms: 0, late: 0 };
+    const late = tenth(s.reduce((a, b) => a + b, 0));
+    if (late < IN_TIME) return { neck: 'none', ms: 0, late };
+    if (r.slow) return { neck: 'test', ms: 0, late };
+    if (processorOf(r).spent) return { neck: 'still', ms: tenth(late - s[WAY]!), late };
+    const inside = s[STOOD]! + s[WOKE]! + s[OUT]!, sign = stoodStill(r);
+    const sum = ([['work', s[WORK]!], ['receiver', s[WAITED]!], ['way', s[WAY]!], [sign ? 'still' : 'queue', inside]] as [Neck, number][]).sort((a, b) => b[1] - a[1])[0]!;
+    if (sum[1] <= late / 2) return { neck: 'unsure', ms: tenth(sum[1]), late };
+    if (sign && (sum[0] === 'way' || sum[0] === 'receiver')) return { neck: 'unsure', ms: tenth(sum[1]), late, but: sum[0] };
+    return { neck: sum[0], ms: tenth(sum[1]), late };
+}
+
+/** Whether something says that the server stood still: the kernel's own count, time taken from the
+ *  machine, or updates that took much longer on the clock than in processor time. */
+export function stoodStill(r: Run): string {
+    const rows = r.rows.filter((x) => x.beat && x.beat.n), mean = (f: (b: Beat) => number) => rows.reduce((a, x) => a + f(x.beat!), 0) / Math.max(1, rows.length);
+    if (!rows.length) return '';
+    if (r.rows.some((x) => x.throttled > 0.2)) return 'kernel';
+    if (mean((b) => b.stealSec) > 100) return 'steal';
+    const cpu = mean((b) => b.cpu[0]);
+    return cpu >= 0 && mean((b) => b.work[0]) > 1.5 * cpu + 1 ? 'clock' : '';
+}

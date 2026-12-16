@@ -2,6 +2,7 @@
 // Sockets and clock are passed in: a Durable Object, the dev server and `pnpm load` run the same.
 import { PROTOCOL_VERSION, TICK_HZ } from '../../protocol/src/messages.ts';
 import { Spread, type Part } from './figures.ts';
+import { Follow, Tail } from './steps.ts';
 import { TestPlayer, type Around, type Ways } from './player.ts';
 
 /** A connection to the game. */
@@ -24,9 +25,9 @@ export const TICK_EVERY = TICK / PHASES;
 /** Without a word from whoever leads the test for this long (ms), the group stops by itself. */
 export const ALONE = 20_000;
 
-type Seat = { i: number; p: TestPlayer; link: Link | null; /** when it is to come (ms) */ due: number; coming: boolean; welcome: boolean; last: number; /** the smallest arrival less the server's time */ least: number };
+type Seat = { i: number; p: TestPlayer; link: Link | null; /** when it is to come (ms) */ due: number; coming: boolean; welcome: boolean; last: number; /** the smallest arrival less the server's time */ least: number; follow: Follow };
 
-const SNAPSHOT = '{"type":"snapshot","t":';
+const SNAPSHOT = '{"type":"snapshot","t":', STEPS_AT = ',"steps":';
 
 export class Group {
     private io: GroupIo;
@@ -37,6 +38,7 @@ export class Group {
     private c = { lost: 0, inSize: 0, outSize: 0, snapshots: 0, errors: 0, error: '' };
     private late = new Spread();
     private own = new Spread();
+    private tail = new Tail();
     over = false;
 
     /** Players `first`.. of `all`, who come one after the other over `arrive` s. */
@@ -47,7 +49,7 @@ export class Group {
         this.heard = now;
         this.seats = Array.from({ length: o.count }, (_, k) => {
             const i = o.first + k;
-            return { i, p: new TestPlayer(`${o.seed} ${i}`, ways, around, i), link: null, due: now + o.arrive * 1000 * i / o.all, coming: false, welcome: false, last: now, least: Infinity };
+            return { i, p: new TestPlayer(`${o.seed} ${i}`, ways, around, i), link: null, due: now + o.arrive * 1000 * i / o.all, coming: false, welcome: false, last: now, least: Infinity, follow: new Follow() };
         });
     }
 
@@ -76,7 +78,7 @@ export class Group {
             const dt = Math.min(0.5, (now - s.last) / 1000);
             s.last = now;
             const step = s.p.step(dt);
-            for (const m of step.send) this.say(s, JSON.stringify(m));
+            for (const m of step.send) this.say(s, JSON.stringify(m.type === 'state' ? { ...m, sent: this.io.now() } : m));
             if (step.away !== undefined) {
                 // leaves as somebody who closes the page
                 const l = s.link;
@@ -98,6 +100,7 @@ export class Group {
         s.coming = true;
         s.welcome = false;
         s.least = Infinity;
+        s.follow = new Follow();
         // what a connection says after its seat has given it up is nobody's
         let mine = true;
         try {
@@ -131,7 +134,14 @@ export class Group {
         this.c.inSize += t.length;
         if (t.startsWith(SNAPSHOT)) {
             this.c.snapshots++;
-            const was = this.io.now() - parseFloat(t.slice(SNAPSHOT.length, SNAPSHOT.length + 24));
+            const now = this.io.now(), made = parseFloat(t.slice(SNAPSHOT.length, SNAPSHOT.length + 24)), at = t.lastIndexOf(STEPS_AT);
+            if (at > 0) {
+                const steps = JSON.parse(t.slice(at + STEPS_AT.length, -1)) as number[];
+                for (const one of s.follow.hear(made, steps, now)) { this.late.add(one.late); this.tail.add(one.late, one.steps); }
+                return;
+            }
+            // (a server that says nothing of its steps: later than the quickest)
+            const was = now - made;
             if (was < s.least) s.least = was;
             this.late.add(was - s.least);
         } else if (t.startsWith('{"type":"welcome"')) {
@@ -146,10 +156,11 @@ export class Group {
     /** What has been measured since the last time; whoever leads the test asks, and so is there. */
     beat(): Part {
         this.heard = this.io.now();
-        const part: Part = { here: this.seats.filter((s) => s.link && s.welcome).length, wanted: this.seats.filter((s) => s.due <= this.heard || s.link || s.due === Infinity).length, ...this.c, late: this.late.n, own: this.own.n };
+        const part: Part = { here: this.seats.filter((s) => s.link && s.welcome).length, wanted: this.seats.filter((s) => s.due <= this.heard || s.link || s.due === Infinity).length, ...this.c, late: this.late.n, own: this.own.n, steps: this.tail.b };
         this.c = { lost: 0, inSize: 0, outSize: 0, snapshots: 0, errors: 0, error: '' };
         this.late = new Spread();
         this.own = new Spread();
+        this.tail = new Tail();
         return part;
     }
 

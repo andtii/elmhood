@@ -1,5 +1,6 @@
 // What a load test's leader, the admin page and `pnpm load` share of a run. Pure.
 import type { Setup } from './setup.ts';
+import type { Beat } from './steps.ts';
 
 /** When a test stops because the server is too strained, for `seconds` in a row. Guesses (December
  *  2026), to be set from real runs. */
@@ -31,6 +32,9 @@ export type Row = {
     gap: number; work: number; workMax: number; lates: number; mem: number; cpu: number; throttled: number;
     /** the real players in town */
     real: number;
+    /** the steps of the latest twentieth of the beat's snapshots (ms, steps.ts), and the server during the beat; then
+     *  gap … throttled are the beat's too, not the last minute's */
+    steps?: number[]; beat?: Beat;
 };
 
 /** time: it was over; asked: somebody stopped it; strained; deploy: a new version or a stop of the
@@ -59,6 +63,8 @@ export type Run = {
     half: number; late: number; latest: number;
     /** the test itself didn't keep up (OWN_MOST) */
     slow: boolean;
+    /** the steps of the latest twentieth of all snapshots (ms, steps.ts) */
+    latestSteps?: number[];
     /** test players the server still had afterwards: 0, or it isn't known (-1) */
     left: number;
     memLimit: number; cpuLimit: number;

@@ -38,8 +38,39 @@ interest areas. Each has a look of its own, as real players do: what a crowd cos
 - **Is the test measuring itself?** Each object measures how late its own 15-a-second timer comes. The page shows it beside
   the server's figures, and a run where it passed 20 ms at the 95th percentile is marked "testet hann inte med". Objects of
   one class may share a thread at Cloudflare. On a Mac 100 in one process came 3 ms late at most, so 25 is careful.
-- **How late snapshots come:** the snapshot's own time `t` against its arrival, less the smallest difference that
-  connection has had. It is measured beside the server, so a player's own network isn't in it.
+- **How late snapshots come** is counted from when their update was due, and made of the steps below.
+
+## The steps
+
+Where a late snapshot lost its time. While test players are in town every snapshot to one of them carries its own steps
+(`steps`, `packages/protocol/src/loadSteps.ts`); real players get nothing more, and nothing is measured without a test.
+
+| Step | From what |
+|---|---|
+| work | the server worked on an update: this one, or the one before that ran over its time |
+| stood still | it was in the middle of one and got no processor: the clock less the thread's processor time |
+| began late | nothing was in the way, and still the update began after it was due |
+| waited for a receiver | the update before waited for its sends: one who doesn't take what is sent (over 1 MB queued) holds everybody |
+| on its way out | from handed over until a task queued after its own and at most seven others' writers got its turn: each of them has been written to its socket then. Told by a later update, however long it took |
+| the way | the rest until the test has it: its arrival less that, less the smallest that connection has had |
+
+- **They add up exactly**, snapshot by snapshot. Two machines' clocks differ, so of the way only what is more than the quickest
+  is known: the constant part (a ping) is in no step, and the clocks' drift over the run is (a ms or so; a Worker's clock has whole ms).
+- **The bottleneck** is named from the latest twentieth of the snapshots, when one step has more than half of their lateness;
+  else the report says that it can't be told (`bottleneck` in `packages/load/src/steps.ts`). "Stood still" also wants a sign of it:
+  the kernel's count of periods held back, time taken from the machine (`steal`), or updates far longer on the clock than in processor time.
+- **A server without a processor is late with everything**, also with writing out and with taking what comes in, so then the
+  steps don't tell them apart. When it has no processor left (`SPENT`, below) the report names that, with what was seen inside the server and on
+  the way; with only a sign of it the way, or a receiver, is never named: the report says that it can't be told, with both figures.
+- **Beside them, every 5 seconds:** an update's parts on the clock and in processor time, the test players' own news on its way
+  in, the processor time of reading it, of the whole server and of each kind of thread (`/proc/self/task/*/schedstat`), the processors
+  the machine shows, and what waits in the network's queues (`/proc/net/tcp`). The figures of a beat are the beat's, not the last minute's.
+- **What the measuring costs**: 0.5 to 1.3 ms of processor a second with 50 to 100 test players, as every report says. Following
+  the writing in groups of eight is 0.06 of it at 100 players (one mark for all of them: 0.006).
+- **What can't be seen:** Cloudflare runs a container in a small virtual machine, so a limit set outside it isn't visible inside
+  (no limit, never held back). Whether time taken from that machine shows there as `steal`, or is counted as the server's own work, isn't
+  documented. In the latter case "work" is far more than the same players cost in the table below.
+- A thread's processor time is read with C's `clock_gettime`, which Velt 0.6 has nothing for: the package `server/clock`.
 
 ## Rules that must hold
 
@@ -125,6 +156,33 @@ snapshots within 100 ms at 95 %, a `lite` carries 10 to 25 spread players here (
 whom 1 ms, writing the messages 0.3 ms. Players all over town have cars round each of them, so a spread crowd costs the server in
 cars what a gathered one costs in messages. The single update of 21 ms didn't come back in those runs (the longest was 7.5 ms),
 so it may have been the computer's own.
+
+**How much processor the server needs, and idle worker threads.** Velt starts a worker thread per processor it sees, and on Cloudflare
+it doesn't see the limit. Do idle workers use up the little a `lite` has? 50 spread, 1 minute each, in the order 1, 4, 10, 2 and
+then mixed, the number of workers set by hand (`VELT_THREADS`):
+
+| Workers | Snapshots late on a `lite`, 95 %, every run | With a whole core: cores used, two runs | Late, 95 % |
+|---|---|---|---|
+| 1 | 198, 198, 198, 198, 285 ms | 0.086, 0.079 | 5, 6 ms |
+| 2 | 198, 237, 237 ms | | |
+| 4 | 198, 237, 237 ms | 0.085, 0.078 | 6, 5 ms |
+| 10 | 237, 237, 237 ms | 0.091, 0.086 | 5, 5 ms |
+
+They cost little (10 workers some 6 ms a second more than one, the runtime's own monitor thread 4 to 5), and one worker doesn't help. What
+does it is the need itself: 50 spread players take 0.08 to 0.09 of the M4's cores, a `lite` gives 0.0625. Single runs mislead:
+25 players on a `lite` were from 9 to 114 ms late in seven equal runs.
+
+**When the processor is used up.** The kernel's own counts in those runs and the rest of the same series (35 on a `lite`, 6 with a whole core), from when everybody was in. Every run
+held back in over 75 % of its periods was late, and no other was by as much; so it was for every one that used over 85 % of its quota (the
+rest goes to waste: a thread on another processor has to wait for a share of its own). These are the limits in `SPENT`:
+
+| Players | Held back | Of its quota used | Late, 95 % |
+|---|---|---|---|
+| 10 on a `lite` (5 runs) | 1 to 10 % | 42 to 53 % | 2 to 3 ms |
+| 25 on a `lite`, held back at most 75 % (9 runs) | 38 to 74 % | 76 to 88 % | 13 to 95 ms |
+| 25 on a `lite`, more than that (1 run) | 80 % | 87 % | 114 ms |
+| 50 on a `lite` (16 runs) | 76 to 92 % | 84 to 92 % | 198 to 285 ms |
+| 100 on a `lite` (4 runs) | 93 to 95 % | 92 to 94 % | 342 to 591 ms |
 
 ## Results
 

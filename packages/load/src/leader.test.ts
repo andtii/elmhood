@@ -29,7 +29,7 @@ function town() {
             if (!g || t.gone.has(i)) return null;
             const late = Array<number>(60).fill(0);
             late[t.late]! += 100;
-            return { here: g.count, wanted: g.count, lost: 0, inSize: t.size * g.count, outSize: 10, snapshots: 100, late, own: [100], errors: 0, error: '' } satisfies Part;
+            return { here: g.count, wanted: g.count, lost: 0, inSize: t.size * g.count, outSize: 10, snapshots: 100, late, own: [100], steps: [], errors: 0, error: '' } satisfies Part;
         },
         stop: async (i) => { if (t.deaf.has(i)) throw new Error('no answer'); if (t.leave) t.groups.delete(i); },
         place: async () => t.place,

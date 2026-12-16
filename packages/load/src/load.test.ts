@@ -198,6 +198,6 @@ test('stopped while somebody is on their way in: no connection is left', async (
 });
 
 test('the parts of several groups are one', () => {
-    const p = { here: 2, wanted: 3, lost: 1, inSize: 10, outSize: 5, snapshots: 4, late: [0, 4], own: [1], errors: 0, error: '' };
-    assert.deepEqual(joinParts([p, { ...p, late: [1, 0, 2], error: 'x' }]), { here: 4, wanted: 6, lost: 2, inSize: 20, outSize: 10, snapshots: 8, late: [1, 4, 2], own: [2], errors: 0, error: 'x' });
+    const p = { here: 2, wanted: 3, lost: 1, inSize: 10, outSize: 5, snapshots: 4, late: [0, 4], own: [1], steps: [], errors: 0, error: '' };
+    assert.deepEqual(joinParts([p, { ...p, late: [1, 0, 2], error: 'x' }]), { here: 4, wanted: 6, lost: 2, inSize: 20, outSize: 10, snapshots: 8, late: [1, 4, 2], own: [2], steps: [], errors: 0, error: 'x' });
 });
