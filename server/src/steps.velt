@@ -5,7 +5,7 @@ import { readDir, readFile } from "velt/fs";
 import { processMs, threadMs } from "clock";
 import { availableParallelism } from "velt/os";
 import { Machine } from "./machine";
-import { PartTimes, Steps, Threads, Times, addTime, noTimes } from "../../packages/protocol/src/loadSteps";
+import { READ, SENT, PartTimes, Steps, Threads, Times, addTime, noTimes } from "../../packages/protocol/src/loadSteps";
 import { LATE_MS } from "../../packages/protocol/src/serverStats";
 
 /** Whether test players were in town at the last update: how many servers of this process have some. */
@@ -45,6 +45,14 @@ export class Grid {
 
 function tenth(v: number): number {
   return Math.round(v * 10) / 10;
+}
+
+/** What a snapshot handed over now says beside its steps (loadSteps.ts SENT): to a test player what `StepMeter.told` has of it, to a real one our clock. */
+export function echoText(test: bool, told: number[] | null): string {
+  if (!test) {
+    return `,"ask":${tenth(performance.now())}`;
+  }
+  return told == null ? "" : `,"echo":[${told[SENT]},${tenth(told[READ])}]`;
 }
 
 /** One update, followed by the loop itself: every read of the thread's clock is between two `await`s. */
@@ -134,6 +142,9 @@ export class StepMeter {
   private gap: number = 0;
   private tardy: number = 0;
   private least: Map<i64, number> = new Map<i64, number>();
+  /** the test players' latest `sent` not yet told back, and when it was read (loadSteps.ts SENT, READ) */
+  private echoes: Map<i64, number[]> = new Map<i64, number[]>();
+  private real: Times = noTimes();
   private use: Use = { at: 0, process: -1, system: -1, periods: -1, held: -1, steal: -1, threads: new Map<string, number[]>() };
   /** updates handed over and not yet written: their time and when; and those written since it was last told, as it is told */
   private out: Map<string, number> = new Map<string, number>();
@@ -197,6 +208,27 @@ export class StepMeter {
     return told;
   }
 
+  /** A test player's news, `sent` by its clock, was read at `now`. */
+  heard(id: i64, sent: number, now: number) {
+    this.echoes.set(id, [sent, now]);
+  }
+
+  /** What is to be told back now, by player; each once. */
+  told(): Map<i64, number[]> {
+    const out = this.echoes;
+    this.echoes = new Map<i64, number[]>();
+    return out;
+  }
+
+  /** A real player's page sends our `ask` back, having had it for `had` ms. */
+  back(ask: number, had: number, now: number) {
+    const ms = now - ask - had;
+    // (what a page says is only believed where it can be true)
+    if (had >= 0 && ms >= 0 && ms < 60000) {
+      addTime(this.real, ms);
+    }
+  }
+
   /** A message was read in `cpu` ms; `gap`: our clock less the sender's, when it says (NaN: not). */
   read(id: i64, cpu: number, gap: number) {
     this.reads += 1;
@@ -234,7 +266,7 @@ export class StepMeter {
     }
     const out: Steps = {
       span: Math.round(now - was.at), late: this.late, work: this.work, cpu: this.cpu, waited: this.waited, writing: this.writing,
-      parts: this.parts, news: this.news, reads: this.reads, readCpu: tenth(this.readCpu), gap: tenth(this.gap), tardy: this.tardy,
+      parts: this.parts, news: this.news, reads: this.reads, readCpu: tenth(this.readCpu), real: this.real, gap: tenth(this.gap), tardy: this.tardy,
       process: grown(process, was.process), system: grown(m.system, was.system), threads: kinds, workers, cores, periods: grown(m.periods, was.periods), held: grown(m.held, was.held), steal: grown(steal, was.steal),
       unsent: queued[0], unread: queued[1], cost: tenth(one * (this.clocks as number)),
     };
@@ -245,6 +277,7 @@ export class StepMeter {
     this.waited = noTimes();
     this.writing = noTimes();
     this.news = noTimes();
+    this.real = noTimes();
     this.parts = [];
     this.reads = 0;
     this.readCpu = 0;
@@ -262,6 +295,7 @@ export class StepMeter {
     }
     this.tests = tests;
     this.least.clear();
+    this.echoes.clear();
     this.out.clear();
     this.done = [];
     this.began = -1;

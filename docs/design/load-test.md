@@ -43,7 +43,7 @@ interest areas. Each has a look of its own, as real players do: what a crowd cos
 ## The steps
 
 Where a late snapshot lost its time. While test players are in town every snapshot to one of them carries its own steps
-(`steps`, `packages/protocol/src/loadSteps.ts`); real players get nothing more, and nothing is measured without a test.
+(`steps`, `packages/protocol/src/loadSteps.ts`); real players get one number (`ask`, below), and nothing is measured without a test.
 
 | Step | From what |
 |---|---|
@@ -55,7 +55,10 @@ Where a late snapshot lost its time. While test players are in town every snapsh
 | the way | the rest until the test has it: its arrival less that, less the smallest that connection has had |
 
 - **They add up exactly**, snapshot by snapshot. Two machines' clocks differ, so of the way only what is more than the quickest
-  is known: the constant part (a ping) is in no step, and the clocks' drift over the run is (a ms or so; a Worker's clock has whole ms).
+  is known: the constant part (a ping) is in no step. If the clocks go apart during a run, that is in it too: how much they do hasn't been
+  measured (next part). A Worker's clock has whole ms.
+- **So these rest on two clocks:** how late snapshots come ("sent 50", "sent 95"), the way, the latest twentieth and with it the bottleneck, and the
+  players' own news on its way in. In a container on one's own machine both ends have the same clock. Everything else is one clock's.
 - **The bottleneck** is named from the latest twentieth of the snapshots, when one step has more than half of their lateness;
   else the report says that it can't be told (`bottleneck` in `packages/load/src/steps.ts`). "Stood still" also wants a sign of it:
   the kernel's count of periods held back, time taken from the machine (`steal`), or updates far longer on the clock than in processor time.
@@ -73,6 +76,21 @@ Where a late snapshot lost its time. While test players are in town every snapsh
   (no limit, never held back). Whether time taken from that machine shows there as `steal`, or is counted as the server's own work, isn't
   documented. In the latter case "work" is far more than the same players cost in the table below.
 - A thread's processor time is read with C's `clock_gettime`, which Velt 0.6 has nothing for: the package `server/clock`.
+
+### There and back, on one clock
+
+With 25 players (2026-12-16) the typical lateness on the live server climbed from 46 to 114 ms in two minutes, while 95 % stayed within 165 to 198 ms.
+With 50 it stood at 165 ms for five minutes. Lateness can't say whether that was the way, the clocks or the zero it is counted from, so this is measured beside it:
+
+- **There and back:** a test player's news says when it was sent, by the test's clock. Its next snapshot gives that back (`echo`) and when the server read it;
+  the snapshot's own time and `SINCE` say when it was handed over. What is left when the server's time with it is taken away is the way in and out together,
+  with all that waits on it (the sockets' queues, a server that stands still before it has read or after it has handed over). Each is counted once.
+  The report has the quickest, half of them and 95 % for every 5 seconds.
+- **The quickest way out, and in**, for every 5 seconds against the connection's first (`Trips`, the middle one of the connections). Each needs both clocks, so
+  only the change is known. Clocks that go apart make one longer and the other as much shorter, and there and back stays. A way out that gets longer does it alone, and there and back grows with it.
+- **Real players**: while a test runs their snapshots carry `ask`, the server's clock as it was handed over; the page's next state gives it back (`seen`) and how long the page
+  had it (`had`). Here the server's clock measures. Sums only: who it was isn't kept. A page that is busy with a picture when a snapshot comes has that in it too.
+  It costs some 12 characters out and 25 in, 15 times a second each, during a test only.
 
 ## Rules that must hold
 

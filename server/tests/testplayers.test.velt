@@ -11,6 +11,7 @@ import { base64UrlEncode, utf8Encode } from "velt/encoding";
 import { KEY, signed, give } from "./orders.test";
 
 type Told = { t: number; steps: number[] };
+type Asked = { ask: number };
 const STATE: string = `{"type":"state","state":{"kind":"player","x":60,"y":141,"z":-60,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"idle"}}`;
 
 function token(pid: string, name: string, test: bool): string {
@@ -94,6 +95,8 @@ export async function test_only_a_test_player_hears_the_steps() {
   // before a test nothing is measured
   const alone = await give(server.port, signed(`"act":"stats","since":0,"steps":true`));
   assert(alone.includes(`"work":{"n":[],`), alone);
+  const before = await until(ann, `{"type":"snapshot"`, "");
+  assert(before != "" && !before.includes(`"ask"`), before);
   const bot = await enter(url, "t_0000000001", "Test 1", true);
   // the first update it is in has been measured once the second has come
   assert(await until(bot, `{"type":"snapshot"`, `,"steps":[`) != "", "a test player hears the steps");
@@ -104,7 +107,17 @@ export async function test_only_a_test_player_hears_the_steps() {
     const hers = await until(ann, `{"type":"snapshot"`, "");
     assert(hers != "" && !hers.includes(`"steps"`), hers);
   }
+  // what it said last and when that was read comes back, once; a real player is asked for the same the other way round
+  await bot.send(STATE.replace(`"type":"state",`, `"type":"state","sent":1765900000123,`));
+  assert(await until(bot, `{"type":"snapshot"`, `,"echo":[1765900000123,`) != "", "its own time comes back");
+  const next = await until(bot, `{"type":"snapshot"`, "");
+  assert(next != "" && !next.includes(`"echo"`) && !next.includes(`"ask"`), next);
+  const ask = JSON.parse<Asked>(await until(ann, `{"type":"snapshot"`, `,"ask":`)).ask;
+  await ann.send(STATE.replace(`"type":"state",`, `"type":"state","seen":${ask},"had":0,`));
+  await until(bot, `{"type":"snapshot"`, "");
+  await until(bot, `{"type":"snapshot"`, "");
   const asked = await give(server.port, signed(`"act":"stats","since":0,"steps":true`));
+  assert(asked.includes(`"real":{"n":[`) && !asked.includes(`"real":{"n":[],`), asked);
   assert(asked.includes(`"steps":{`) && !asked.includes(`"work":{"n":[],`), asked);
   // the Servern page doesn't ask for them
   const plain = await give(server.port, signed(`"act":"stats","since":0`));

@@ -33,9 +33,9 @@ export function neckText(r: Run): string {
 
 const three = (t: Three) => (t[0] < 0 ? '-' : t.map(decimals).join(' / '));
 /** Rows of figures side by side. */
-function table(rows: string[][]): string[] {
+function table(rows: string[][], right = true): string[] {
     const wide = rows[0]!.map((_, i) => Math.max(...rows.map((l) => l[i]!.length)));
-    return rows.map((l) => l.map((c, i) => (i ? c.padStart(wide[i]!) : c.padEnd(wide[i]!))).join('  '));
+    return rows.map((l) => l.map((c, i) => (i && right ? c.padStart(wide[i]!) : c.padEnd(wide[i]!))).join('  ').trimEnd());
 }
 
 /** The mean over the beats with everybody in, the longest of them all. */
@@ -43,6 +43,22 @@ function over(beats: readonly Beat[], pick: (b: Beat) => Three): Three {
     const t = beats.map(pick).filter((x) => x[0] >= 0);
     return t.length ? [t.reduce((a, x) => a + x[0], 0) / t.length, Math.max(...t.map((x) => x[1])), Math.max(...t.map((x) => x[2]))] : [-1, -1, -1];
 }
+
+/** There and back, by the test's own clock, beat by beat; and whether what came later and later was the way or the clocks. None in runs from before it was measured. */
+function tripLines(r: Run): string[] {
+    const trips = r.rows.filter((x) => x.trip).map((x) => x.trip!), real = r.rows.flatMap((x) => (x.beat?.real && x.beat.real[0] >= 0 ? [x.beat] : []));
+    if (!trips.length) return [];
+    const list = (pick: (t: (typeof trips)[0]) => number | null) => trips.map((t) => { const v = pick(t); return v === null ? '-' : String(Math.round(v)); }).join(' ');
+    return [
+        'Tur och retur mellan testet och servern, var femte sekund från början (en klocka: testets; tiden hos servern är borträknad)',
+        ...table([['  snabbast', list((t) => t.round[0])], ['  hälften', list((t) => t.round[1])], ['  95 %', list((t) => t.round[2])]], false),
+        'Snabbaste vägen, mot anslutningens första sekunder (två klockor: går de isär blir den ena så mycket längre som den andra kortare)',
+        ...table([['  ut till spelaren', list((t) => t.out)], ['  in till servern', list((t) => t.in)]], false),
+        `Riktiga spelares tur och retur, snitt / 95 % / längst (en klocka: serverns): ${three(over(real, (b) => b.real!))}`,
+    ];
+}
+/** Which figures mix the server's clock with the test's. */
+export const CLOCKS = 'Två klockor, serverns mot testets: hur sent uppdateringarna kom ("sent 50", "sent 95", den senaste tjugondelen och så flaskhalsen), "vägen" och spelarnas nytt på väg in. Går klockorna isär växer de utan att något är sent. Allt annat är mätt med en klocka: det inne i servern med serverns.';
 
 /** The steps of a run, for its report; none when the server didn't tell of them. */
 export function stepLines(r: Run): string[] {
@@ -54,11 +70,13 @@ export function stepLines(r: Run): string[] {
     const queue = (pick: (b: Beat) => number) => { const v = Math.max(...beats.map(pick)); return v < 0 ? 'okänt' : `${decimals(v / 1024)} kB`; };
     return [
         `Den senaste tjugondelen, i snitt ${ms(s.reduce((a, b) => a + b, 0))}: ${STEPS.map((n, i) => `${n} ${decimals(s[i]!)}`).join(', ')}`,
+        CLOCKS,
+        ...tripLines(r),
         `Att servern stod still syns av: ${SIGNS[stoodStill(r)]}`,
         ...table([
             ['Varje uppdatering, snitt / 95 % / längst', 'ms'],
             ['  skulle börja till började', three(over(beats, (b) => b.late))], ['  på klockan', three(over(beats, (b) => b.work))], ['  i processortid', three(over(beats, (b) => b.cpu))],
-            ['  väntan på mottagare', three(over(beats, (b) => b.waited))], ['  på väg ut ur servern', three(over(beats, (b) => b.writing))], ['  spelarnas nytt, på väg in', three(over(beats, (b) => b.news))],
+            ['  väntan på mottagare', three(over(beats, (b) => b.waited))], ['  på väg ut ur servern', three(over(beats, (b) => b.writing))], ['  spelarnas nytt, på väg in (två klockor)', three(over(beats, (b) => b.news))],
         ]),
         ...table([['Delar, per uppdatering', 'klocka', 'processor', 'längst'], ...names.map((n) => [`  ${n}`, mean((b) => part(b, n)[1]).toFixed(2), mean((b) => part(b, n)[2]).toFixed(2), decimals(Math.max(...beats.map((b) => part(b, n)[3])))])]),
         ...table([

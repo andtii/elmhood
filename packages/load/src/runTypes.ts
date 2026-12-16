@@ -35,6 +35,9 @@ export type Row = {
     /** the steps of the latest twentieth of the beat's snapshots (ms, steps.ts), and the server during the beat; then
      *  gap … throttled are the beat's too, not the last minute's */
     steps?: number[]; beat?: Beat;
+    /** there and back by the test's own clock (ms): the quickest, half of them, the worst twentieth; and how the quickest way
+     *  out and in have changed since a connection's first beat, of the middle one (null: unknown; steps.ts `Trips`) */
+    trip?: { round: [quickest: number, half: number, most: number]; out: number | null; in: number | null };
 };
 
 /** time: it was over; asked: somebody stopped it; strained; deploy: a new version or a stop of the

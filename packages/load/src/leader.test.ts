@@ -29,7 +29,7 @@ function town() {
             if (!g || t.gone.has(i)) return null;
             const late = Array<number>(60).fill(0);
             late[t.late]! += 100;
-            return { here: g.count, wanted: g.count, lost: 0, inSize: t.size * g.count, outSize: 10, snapshots: 100, late, own: [100], steps: [], errors: 0, error: '' } satisfies Part;
+            return { here: g.count, wanted: g.count, lost: 0, inSize: t.size * g.count, outSize: 10, snapshots: 100, late, own: [100], steps: [], round: [0, 100], quickest: 9, out: [3, 1, 2], in: [], errors: 0, error: '' } satisfies Part;
         },
         stop: async (i) => { if (t.deaf.has(i)) throw new Error('no answer'); if (t.leave) t.groups.delete(i); },
         place: async () => t.place,
@@ -60,6 +60,7 @@ test('a test runs its time, and nobody is left', async () => {
     assert.deepEqual([r.why, r.left, r.rows.length, r.commit, r.first, r.slow], ['time', 0, 24, 'abc1234', null, false]);
     assert.equal(r.rows[3]!.real, 1);
     assert.equal(r.rows[3]!.down, 200);
+    assert.deepEqual(r.rows[3]!.trip, { round: [9, 1, 1], out: 2, in: null });
     assert.equal(v.runs.length, 1);
     assert.ok(!('rows' in v.runs[0]!));
     // and then nothing is asked

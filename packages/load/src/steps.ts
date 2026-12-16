@@ -1,7 +1,7 @@
 // Which step the lateness of a load test's snapshots is in, and what it names as the bottleneck
 // (docs/design/load-test.md, "The steps"). Every snapshot's steps add up to how late it came; what
 // counts is the latest twentieth of them. Pure.
-import { bucketOf, SINCE, STOOD, WAITED, WOKE, WORK, WRITTEN, type PartTimes, type Steps, type Threads, type Times } from '../../protocol/src/loadSteps.ts';
+import { bucketOf, noTimes, READ, SENT, SINCE, STOOD, WAITED, WOKE, WORK, WRITTEN, type PartTimes, type Steps, type Threads, type Times } from '../../protocol/src/loadSteps.ts';
 import { Spread } from './figures.ts';
 import type { Run } from './runTypes.ts';
 
@@ -59,9 +59,43 @@ export class Follow {
     }
 }
 
+/** A connection must have this many in one beat for its quickest to say anything: two seconds of them. */
+export const ENOUGH = 30;
+
+/** A connection's ways there and back (loadSteps.ts SENT). Out and in each need both clocks, so only how their quickest change is
+ *  known: two clocks that go apart make one longer and the other as much shorter, a way that gets longer does only the first. */
+export class Trips {
+    private n = 0;
+    private out = Infinity;
+    private in = Infinity;
+    private first: [out: number, into: number] | null = null;
+    /** A snapshot handed over at `handed` (the server's ms) came at `at` (ours) with `echo`: how long there and back (ms). */
+    hear(handed: number, echo: readonly number[], at: number): number {
+        const out = at - handed, into = echo[READ]! - echo[SENT]!;
+        this.n++;
+        this.out = Math.min(this.out, out);
+        this.in = Math.min(this.in, into);
+        return Math.max(0, out + into);
+    }
+    /** The quickest out and in since the last time, less those of its first beat; null: too few. */
+    beat(): [out: number, into: number] | null {
+        const { n, out } = this, into = this.in;
+        this.n = 0;
+        this.out = this.in = Infinity;
+        if (n < ENOUGH) return null;
+        this.first ??= [out, into];
+        return [tenth(out - this.first[0]), tenth(into - this.first[1])];
+    }
+}
+
+/** The middle one; null: none. */
+export function middle(v: readonly number[]): number | null {
+    return v.length ? [...v].sort((a, b) => a - b)[v.length >> 1]! : null;
+}
+
 /** Mean, not more than in 95 % of the cases, and the longest (ms); -1: none. */
 export type Three = [mean: number, most: number, longest: number];
-const tenth = (v: number) => Math.round(v * 10) / 10;
+export const tenth = (v: number) => Math.round(v * 10) / 10;
 function three(t: Times): Three {
     const s = new Spread(t.n), n = s.count;
     return n ? [tenth(t.sum / n), Math.min(s.at(0.95), tenth(t.max)), tenth(t.max)] : [-1, -1, -1];
@@ -69,6 +103,8 @@ function three(t: Times): Three {
 /** The server during a beat, small enough to be kept with it: per update, and per second where `Sec`. */
 export type Beat = {
     n: number; late: Three; work: Three; cpu: Three; waited: Three; writing: Three; news: Three;
+    /** there and back to the real players' pages; missing in tests from before it was told */
+    real?: Three;
     /** mean on the clock, mean of processor time (-1: unknown), longest on the clock */
     parts: [name: string, clock: number, cpu: number, longest: number][];
     readsSec: number; readCpuSec: number; processSec: number; /** of it, in the system's kernel; missing in tests from before it was told */ systemSec?: number; stealSec: number; costSec: number;
@@ -79,7 +115,7 @@ export type Beat = {
 export function beatOf(s: Steps): Beat {
     const n = new Spread(s.work.n).count, sec = Math.max(0.001, s.span / 1000), per = (v: number) => (v < 0 ? -1 : tenth(v / sec));
     return {
-        n, late: three(s.late), work: three(s.work), cpu: three(s.cpu), waited: three(s.waited), writing: three(s.writing), news: three(s.news),
+        n, late: three(s.late), work: three(s.work), cpu: three(s.cpu), waited: three(s.waited), writing: three(s.writing), news: three(s.news), real: three(s.real ?? noTimes()),
         parts: s.parts.map((p: PartTimes) => [p.name, p.clock / Math.max(1, n), p.cpu < 0 ? -1 : p.cpu / Math.max(1, n), p.max].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)) as Beat['parts'][0]),
         readsSec: per(s.reads), readCpuSec: per(s.readCpu), processSec: per(s.process), systemSec: per(s.system ?? -1), stealSec: per(s.steal), costSec: per(s.cost),
         threads: s.threads.map((t: Threads) => [t.name, t.n, per(t.run), per(t.ready)]), workers: s.workers, cores: s.cores, unsent: s.unsent, unread: s.unread,

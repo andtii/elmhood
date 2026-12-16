@@ -32,15 +32,20 @@ export type Part = {
     late: number[]; own: number[];
     /** the snapshots' steps (steps.ts `Tail.b`) */
     steps: number[][];
+    /** there and back by the test's own clock (steps.ts `Trips`, `Spread.n`), the quickest of them (ms, -1: none), and of
+     *  each connection how its quickest way out and in differ from its first (ms) */
+    round: number[]; quickest: number; out: number[]; in: number[];
     /** what the server refused, and the last of it */
     errors: number; error: string;
 };
 
 export function joinParts(parts: readonly Part[]): Part {
-    const late = new Spread(), own = new Spread(), out: Part = { here: 0, wanted: 0, lost: 0, inSize: 0, outSize: 0, snapshots: 0, late: late.n, own: own.n, steps: [], errors: 0, error: '' };
+    const late = new Spread(), own = new Spread(), round = new Spread(), out: Part = { here: 0, wanted: 0, lost: 0, inSize: 0, outSize: 0, snapshots: 0, late: late.n, own: own.n, steps: [], round: round.n, quickest: -1, out: [], in: [], errors: 0, error: '' };
     for (const p of parts) {
         for (const k of ['here', 'wanted', 'lost', 'inSize', 'outSize', 'snapshots', 'errors'] as const) out[k] += p[k];
-        late.join(p.late); own.join(p.own);
+        late.join(p.late); own.join(p.own); round.join(p.round);
+        out.out.push(...p.out); out.in.push(...p.in);
+        if (p.quickest >= 0) out.quickest = out.quickest < 0 ? p.quickest : Math.min(out.quickest, p.quickest);
         if (p.error) out.error = p.error;
     }
     return out;

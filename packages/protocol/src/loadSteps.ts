@@ -38,6 +38,14 @@ export const WRITTEN = 5;
  *  one that stands still has its own part late, so one mark at the end of them all would come too soon. */
 export const GROUP = 8;
 
+/** Beside `steps`, when something new has come from the test player since the last snapshot: `echo`, its latest `sent` (its own
+ *  clock, ms) and when that was read (the clock of `t`). The snapshot was handed over at t + steps[SINCE], so what is left of
+ *  the time since `sent` is the way in and the way out together, by the test's clock alone.
+ *  A real player's page has `ask` in its snapshots while a test runs: the server's clock as it was handed over. Its next state
+ *  sends that back (`seen`) and how long the page had it (`had`), so here the server's clock alone measures the same. */
+export const SENT = 0;
+export const READ = 1;
+
 /** A part of an update: on the clock and in processor time (-1: unknown), summed, and its longest on the clock (ms). */
 export type PartTimes = { name: string; clock: number; cpu: number; max: number };
 /** Threads of one name: how many, how long they ran and stood ready without a processor (ms). */
@@ -52,6 +60,8 @@ export type Steps = {
   parts: PartTimes[];
   /** how long the test players' own news was on its way in, more than the quickest; messages read, and the processor time of it (ms) */
   news: Times; reads: number; readCpu: number;
+  /** there and back between the server and the real players' pages, less how long each had it (the server's clock alone) */
+  real: Times;
   /** the longest from one update's beginning to the next (ms), and how many came later than LATE_MS after the one before */
   gap: number; tardy: number;
   /** processor time of the whole server (ms), the part of it in the system's kernel (sockets, timers, waking threads), and by kind of thread */

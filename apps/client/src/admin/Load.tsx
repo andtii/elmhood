@@ -153,7 +153,7 @@ export const Load = component<LoadProps>((ctx) => {
         const curves = () => (
             <div class="ad-cards">
                 {card('Testspelare inne', (x) => x.here, String, `riktiga spelare samtidigt: ${known(now?.real, String)}`, undefined, Math.max(r.setup.players, 4))}
-                {card('Så sent får spelarna veta', (x) => x.late, ms, 'för en av tjugo uppdateringar, mätt av testet', { at: STRAIN.snapshots, label: `gräns ${STRAIN.snapshots} ms` })}
+                {card('Så sent får spelarna veta', (x) => x.late, ms, 'för en av tjugo uppdateringar, serverns klocka mot testets', { at: STRAIN.snapshots, label: `gräns ${STRAIN.snapshots} ms` })}
                 {card('Längsta paus mellan två uppdateringar', (x) => x.gap, ms, 'servern, senaste minuten', { at: LATE_MS, label: `gräns ${LATE_MS} ms` })}
                 {card('Arbete per uppdatering', (x) => x.work, ms, `som längst ${known(Math.max(...r.rows.map((x) => x.workMax)), ms)}`)}
                 {card('Till varje testspelare', (x) => x.down, rate, `${rate(now?.up ?? 0)} från var och en`)}

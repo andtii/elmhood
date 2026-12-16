@@ -11,7 +11,7 @@ import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, loadCro
 import { loadBoards } from "./boardgames";
 import { TickMeter, TickTimes } from "./meter";
 import { Stats, reading, statsLoop } from "./stats";
-import { Grid, StepMeter, Update, stepsNow, testing, townTests } from "./steps";
+import { Grid, StepMeter, Update, echoText, stepsNow, testing, townTests } from "./steps";
 import { threadMs } from "clock";
 import { GROUP } from "../../packages/protocol/src/loadSteps";
 import { feedList } from "./feeds";
@@ -231,7 +231,18 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         if (from >= 0) {
           const gap = msg.sent == null ? NaN : Date.now() - msg.sent!;
           const cpu = threadMs() - from;
-          steps.with((s) => s.read(id, cpu, gap));
+          const sent = msg.sent;
+          const seen = msg.seen;
+          const had = msg.had;
+          steps.with((s) => {
+            s.read(id, cpu, gap);
+            if (sent != null) {
+              s.heard(id, sent, now);
+            }
+            if (seen != null && had != null) {
+              s.back(seen, had, now);
+            }
+          });
         }
         if (err != null) {
           await reply(ws, err == SEAT_TAKEN ? { type: "error", message: err, code: "seat" } : { type: "error", message: err });
@@ -561,13 +572,15 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const head = `{"type":"snapshot","t":${JSON.stringify(t)},"entities":`;
     const tail = `,"games":${JSON.stringify(games)}`;
     const written: string[] = u == null ? [] : steps.with((s) => s.written());
+    const told: Map<i64, number[]> = u == null ? new Map<i64, number[]>() : steps.with((s) => s.told());
     let tests = false;
     for (let i: usize = 0; i < out.length; i++) {
       const o = out[i];
       const g = i / GROUP;
       tests = tests || o.test;
       const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
-      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}${u != null && o.test ? `,"steps":${u.steps(t, g < written.length ? written[g] : "")}` : ""}}`, OUT_SNAP));
+      const echo = u == null ? "" : echoText(o.test, told.get(o.id) ?? null);
+      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}${echo}${u != null && o.test ? `,"steps":${u.steps(t, g < written.length ? written[g] : "")}` : ""}}`, OUT_SNAP));
       for (const text of carTexts.get(o.id) ?? []) {
         sends.push(sendQuietly(o.socket, text, OUT_CARS));
       }
