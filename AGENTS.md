@@ -813,6 +813,7 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | Cars, buses, trains, the station's loudspeakers, footsteps, the church clock: what they read and when (the numbers pure, tested) | `townSounds.ts`, `town.ts` |
 | What the station announces, and when (pure, tested); the spoken clips and the tool that makes them (`pnpm station`) | `station.ts`; `clips/`; `tools/scripts/station.ts` |
 | The sounds themselves: looped layers, one-shots, things that move, all synthesized but the announcements | `engine.ts`; what each is made of: `README.md` |
+| Short sounds a game or the player makes, on that bus: `synth` (a `tone` and a `hiss`), `burst` (a breath, a scrape), `whiteNoise`: use them, never a noise buffer of your own (tested) | `synth.ts` |
 | The one way out: master gain, the muffling indoors | `bus.ts` (`ambienceBus()`) |
 | The setting ("Omgivning" in the menu), `elmhood:ambience` in localStorage | `store.ts` |
 | Ten updates a second: look around, set the layers, start the birds | `Ambience.tsx` |

@@ -1,55 +1,10 @@
 // A court match's sounds, made on the spot (no files): the stick on the ball, a shot, the boards,
 // the post, a save, the whistle, the horn and the crowd at a goal. Through the soundscape's bus
 // (section 26): the menu's volume and the ducking hold for them.
-import { ambienceBus } from '../ambience/bus.ts';
+import { synth } from '../ambience/synth.ts';
 import type { TeamEvent } from '@elmhood/sports';
 
-let noise: AudioBuffer | null = null;
-function noiseOf(ac: AudioContext) {
-    if (noise) return noise;
-    noise = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return noise;
-}
-
-function out(gain: number) {
-    const { ac, master } = ambienceBus();
-    if (ac.state !== 'running') return null;
-    const g = ac.createGain();
-    g.gain.value = gain;
-    g.connect(master);
-    return { ac, g, t: ac.currentTime };
-}
-
-function tone(freq: number, len: number, gain: number, type: OscillatorType = 'sine', at = 0, slide = 1) {
-    const o = out(gain);
-    if (!o) return;
-    const { ac, g, t } = o, s = ac.createOscillator();
-    s.type = type;
-    s.frequency.setValueAtTime(freq, t + at);
-    if (slide !== 1) s.frequency.exponentialRampToValueAtTime(freq * slide, t + at + len);
-    g.gain.setValueAtTime(0.0001, t + at);
-    g.gain.exponentialRampToValueAtTime(gain, t + at + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-    s.connect(g);
-    s.start(t + at);
-    s.stop(t + at + len + 0.05);
-}
-
-function hiss(len: number, gain: number, freq: number, q = 1, at = 0, attack = 0.005) {
-    const o = out(gain);
-    if (!o) return;
-    const { ac, g, t } = o, s = ac.createBufferSource(), f = ac.createBiquadFilter();
-    s.buffer = noiseOf(ac);
-    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-    g.gain.setValueAtTime(0.0001, t + at);
-    g.gain.exponentialRampToValueAtTime(gain, t + at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-    s.connect(f); f.connect(g);
-    s.start(t + at);
-    s.stop(t + at + len + 0.05);
-}
+const { tone, hiss } = synth({ tone: 0.008, hiss: 0.005 });
 
 let boardAt = 0;
 

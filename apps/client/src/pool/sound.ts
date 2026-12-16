@@ -2,15 +2,7 @@
 // a ball dropping into a pocket. Through the soundscape's bus (section 26): the menu's volume, the
 // ducking and the muffling indoors hold for them. Louder the harder, quieter the farther off.
 import { ambienceBus } from '../ambience/bus.ts';
-
-let noise: AudioBuffer | null = null;
-function noiseOf(ac: AudioContext) {
-    if (noise) return noise;
-    noise = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.3), ac.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return noise;
-}
+import { whiteNoise } from '../ambience/synth.ts';
 
 /** How loud a sound `d` metres away is (1 up close, silent from 18 m). */
 export const distGain = (d: number) => Math.max(0, 1 - d / 18) ** 2;
@@ -29,7 +21,7 @@ function click(freq: number, len: number, gain: number, q: number, tone: number)
     g.gain.setValueAtTime(gain, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + len);
     const n = ac.createBufferSource();
-    n.buffer = noiseOf(ac);
+    n.buffer = whiteNoise(ac);
     const f = ac.createBiquadFilter();
     f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
     n.connect(f).connect(g);

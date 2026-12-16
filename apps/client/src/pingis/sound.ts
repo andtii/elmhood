@@ -3,31 +3,14 @@
 // run of bounces on the ground that gets quicker and quieter. Through the soundscape's bus (section
 // 26): the menu's volume and the ducking hold for them. `near` 0..1: how close it is to us.
 import { ambienceBus } from '../ambience/bus.ts';
+import { out, whiteNoise } from '../ambience/synth.ts';
 import {
     EV_EDGE, EV_FLOOR, EV_HIT, EV_NET, EV_OVER, EV_POINT, EV_SERVE, EV_SKAR, EV_SKRUV, EV_SMASH, EV_TABLE,
 } from '@elmhood/sports';
 
-let noise: AudioBuffer | null = null;
-function noiseOf(ac: AudioContext) {
-    if (noise) return noise;
-    noise = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return noise;
-}
-
-function out(gain: number) {
-    const { ac, outdoors } = ambienceBus();
-    if (ac.state !== 'running') return null;
-    const g = ac.createGain();
-    g.gain.value = gain;
-    g.connect(outdoors);
-    return { ac, g, t: ac.currentTime };
-}
-
 /** A short knock: a sine that drops a little in pitch and dies fast, with a click of noise on top. */
 function knock(freq: number, len: number, gain: number, click: number, clickFreq: number, at = 0) {
-    const o = out(gain);
+    const o = out(gain, true);
     if (!o) return;
     const { ac, g, t } = o;
     const s = ac.createOscillator();
@@ -41,7 +24,7 @@ function knock(freq: number, len: number, gain: number, click: number, clickFreq
     s.start(t + at); s.stop(t + at + len + 0.03);
     if (click <= 0) return;
     const n = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain();
-    n.buffer = noiseOf(ac);
+    n.buffer = whiteNoise(ac);
     f.type = 'bandpass'; f.frequency.value = clickFreq; f.Q.value = 1.6;
     ng.gain.setValueAtTime(0.0001, t + at);
     ng.gain.exponentialRampToValueAtTime(click, t + at + 0.001);
@@ -88,7 +71,7 @@ export function floorSound(near: number) {
 
 /** A point: a soft two-note chime, up when it was ours. */
 export function pointSound(ours: boolean) {
-    const o = out(0.08);
+    const o = out(0.08, true);
     if (!o) return;
     const { ac, g, t } = o;
     const notes = ours ? [660, 880] : [520, 440];
