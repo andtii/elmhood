@@ -2,6 +2,7 @@
 // building, in water, on a street or on the tracks; the nearest clear spot instead (a pavement,
 // a lawn). Going to a player lands a couple of metres beside them, facing them. Pure, tested
 // (landing.test.ts); the tiles come from the ones loaded around the destination (landingTiles.ts).
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 type XZ = [number, number];
 
@@ -149,12 +150,7 @@ function line(pts: XZ[], r: number): Line {
 /** Even-odd: inside the outer ring and not in a hole. */
 export function inside(rings: XZ[][], x: number, z: number): boolean {
     let c = false;
-    for (const r of rings) {
-        for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-            const [ax, az] = r[j], [bx, bz] = r[i];
-            if ((az > z) !== (bz > z) && x < ax + ((z - az) / (bz - az)) * (bx - ax)) c = !c;
-        }
-    }
+    for (const r of rings) if (inRing(r, x, z)) c = !c;
     return c;
 }
 

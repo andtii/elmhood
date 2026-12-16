@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { bikeHomeX, bikeHomeZ } from '@elmhood/protocol';
+import { bikeHomeX, bikeHomeZ, inRing } from '@elmhood/protocol';
 import { BOARDS, BOARD_KINDS } from './kinds.ts';
-import { alongRail, inside, onCurve, quarterDepth, quarterHeight, quarterLocal, quarterTop, quarterWorld, rackPlaces, type Grindable, type Quarter } from './park.ts';
+import { alongRail, onCurve, quarterDepth, quarterHeight, quarterLocal, quarterTop, quarterWorld, rackPlaces, type Grindable, type Quarter } from './park.ts';
 import { gripOf, newRoll, popSpeed, stepRoll, type RollInput } from './ride.ts';
 import { catchRail, onRail, stepGrind } from './grind.ts';
 import { CATCH, land, newAir, newCombo, quiet, score, startTrick, stepAir, TRICK_TIME } from './tricks.ts';
@@ -51,8 +51,8 @@ describe('park shapes', () => {
         const g: Grindable = { ax: 0, az: 0, ay: 100, bx: 4, bz: 0, by: 99, ledge: false };
         const a = alongRail(g, 1, 0.2);
         expect(a.t).toBeCloseTo(0.25); expect(a.d).toBeCloseTo(0.2); expect(a.y).toBeCloseTo(99.75);
-        expect(inside([[0, 0], [2, 0], [2, 2], [0, 2]], 1, 1)).toBe(true);
-        expect(inside([[0, 0], [2, 0], [2, 2], [0, 2]], 3, 1)).toBe(false);
+        expect(inRing([[0, 0], [2, 0], [2, 2], [0, 2]], 1, 1)).toBe(true);
+        expect(inRing([[0, 0], [2, 0], [2, 2], [0, 2]], 3, 1)).toBe(false);
     });
 });
 

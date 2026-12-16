@@ -9,18 +9,14 @@ import { rng } from '../world/nature/rand.ts';
 import { makeSounders } from './boars.ts';
 import { makeRabbits } from './rabbits.ts';
 import { placedRings, type XZ } from './placed.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 const tile = JSON.parse(readFileSync(resolve(process.cwd(), '../../town/tiles/+0_+0/tile.gen.json'), 'utf8')) as GenTile;
 const trailer = SOLIDS.map((b) => footprint(b));
 
-function inside(f: XZ[], [x, z]: XZ) {
-    let c = false;
-    for (let i = 0, j = f.length - 1; i < f.length; j = i++) if ((f[i]![1] > z) !== (f[j]![1] > z) && x < ((f[j]![0] - f[i]![0]) * (z - f[i]![1])) / (f[j]![1] - f[i]![1]) + f[i]![0]) c = !c;
-    return c;
-}
 /** Does the straight walk a-b touch footprint f? */
 function crosses(f: XZ[], a: XZ, b: XZ) {
-    if (inside(f, a) || inside(f, b)) return true;
+    if (inRing(f, a[0], a[1]) || inRing(f, b[0], b[1])) return true;
     const side = (o: XZ, p: XZ, q: XZ) => Math.sign((p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]));
     for (let i = 0, j = f.length - 1; i < f.length; j = i++) {
         const c = f[j]!, d = f[i]!;
@@ -44,7 +40,7 @@ describe('what is placed in the town', () => {
         const near = herds.filter((h) => h.spots.some(([x, z]) => Math.hypot(x - SPOT.x, z - SPOT.z) < 80));
         expect(near.length).toBeGreaterThan(0);
         for (const h of herds) {
-            for (const p of h.spots) for (const f of trailer) expect(inside(f, p), `${h.id} stands in the billboard at ${p}`).toBe(false);
+            for (const p of h.spots) for (const f of trailer) expect(inRing(f, p[0], p[1]), `${h.id} stands in the billboard at ${p}`).toBe(false);
             for (let i = 0; i < h.spots.length; i++) for (let k = i + 1; k < h.spots.length; k++) {
                 for (const f of trailer) expect(crosses(f, h.spots[i]!, h.spots[k]!), `${h.id} walks through the billboard`).toBe(false);
             }

@@ -6,10 +6,9 @@ import {
     BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, SphereGeometry,
     SRGBColorSpace, TextureLoader, Vector2, type Material,
 } from 'three';
-import { parseTileId, tileBounds, type News, type Work } from '@elmhood/protocol';
+import { parseTileId, tileBounds, type News, type Work, inRing } from '@elmhood/protocol';
 import type { TownModel } from '../../../../tools/scripts/mapimage.ts';
 import type { HallModel } from './types.ts';
-import { insidePolygon } from './geom.ts';
 
 const SCALE = 1 / 500, TOP = 0.86, RIM = 0.05;
 /** The table's size (m): the model's and a rim. */
@@ -24,7 +23,7 @@ export function houses(m: TownModel, here: [number, number]): BufferGeometry {
     for (const b of m.houses) {
         const h = (b[0]! / 10) * SCALE * 1.25, ring: [number, number][] = [];       // a little taller than life: they read better from above
         for (let i = 1; i + 1 < b.length; i += 2) ring.push([(b[i]! / 10) * SCALE, (b[i + 1]! / 10) * SCALE]);
-        const c = insidePolygon(ring, (here[0] - m.minX) * SCALE, (here[1] - m.minZ) * SCALE) ? HERE : WOOD;
+        const c = inRing(ring, (here[0] - m.minX) * SCALE, (here[1] - m.minZ) * SCALE) ? HERE : WOOD;
         const cw = ShapeUtils.area(ring.map(([x, z]) => new Vector2(x, z))) > 0;
         ring.forEach((p, i) => {
             const q = ring[(i + 1) % ring.length]!, [a, e] = cw ? [q, p] : [p, q];

@@ -5,7 +5,7 @@
 // How often 0.5 m of flight through it meets a branch: a spruce or a pine CONIFER, a broad-leaved
 // tree from BARE (bare, in winter) to LEAFY (in full leaf), by the season (sky/season.ts) on the
 // town's date (environment), which is the same for everyone.
-import { TILE_SIZE, tileId } from '@elmhood/protocol';
+import { TILE_SIZE, tileId, inRing } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { tileData } from '../world/tileIndex.ts';
 import { placeTrees, type Species, type TreeInst } from '../world/nature/placement.ts';
@@ -77,16 +77,6 @@ function indexOf(t: GenTile): Index {
 }
 
 const tileAt = (x: number, z: number) => tileData.get(tileId(Math.floor(x / TILE_SIZE), Math.floor(-z / TILE_SIZE)));
-
-/** Whether (x, z) lies in a ring with holes (even-odd). */
-function inRing(ring: readonly (readonly number[])[], x: number, z: number): boolean {
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
-        if ((zi! > z) !== (zj! > z) && x < ((xj! - xi!) * (z - zi!)) / (zj! - zi!) + xi!) inside = !inside;
-    }
-    return inside;
-}
 
 /** The world as a disc in the town meets it. */
 export const around: Around = {

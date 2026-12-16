@@ -8,7 +8,7 @@
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
 import { hashStr, rng } from '../world/nature/rand.ts';
-import { tileOfWorld } from '@elmhood/protocol';
+import { tileOfWorld, inRing } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { placedRings } from './placed.ts';
 
@@ -56,14 +56,7 @@ export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
     for (const a of t.areas) if (a.kind === 'water') take(a.ring);
     for (const f of placedRings()) take(f as XZ[]);
     return {
-        inside: ([x, z]: XZ) => rings.some(({ f, minX, maxX, minZ, maxZ }) => {
-            if (x < minX || x > maxX || z < minZ || z > maxZ) return false;
-            let c = false;
-            for (let i = 0, j = f.length - 1; i < f.length; j = i++) {
-                if ((f[i][1] > z) !== (f[j][1] > z) && x < ((f[j][0] - f[i][0]) * (z - f[i][1])) / (f[j][1] - f[i][1]) + f[i][0]) c = !c;
-            }
-            return c;
-        }),
+        inside: ([x, z]: XZ) => rings.some(({ f, minX, maxX, minZ, maxZ }) => x >= minX && x <= maxX && z >= minZ && z <= maxZ && inRing(f, x, z)),
         /** Smallest distance from the segment a-b to any wall (exact below `limit`). */
         clearance: (a: XZ, b: XZ, limit = 10) => {
             const sx0 = Math.min(a[0], b[0]) - limit, sx1 = Math.max(a[0], b[0]) + limit;
@@ -190,12 +183,7 @@ function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
         if (a.kind !== 'parking' && a.kind !== 'pedestrian') continue;
         const n = a.ring.length;
         const c: XZ = [a.ring.reduce((s, q) => s + q[0], 0) / n, a.ring.reduce((s, q) => s + q[1], 0) / n];
-        let inside = false;
-        for (let i = 0, j = n - 1; i < n; j = i++) {
-            const [xi, zi] = a.ring[i], [xj, zj] = a.ring[j];
-            if ((zi > c[1]) !== (zj > c[1]) && c[0] < ((xj - xi) * (c[1] - zi)) / (zj - zi) + xi) inside = !inside;
-        }
-        if (inside) { out.push(c); sq.push(c); }
+        if (inRing(a.ring, c[0], c[1])) { out.push(c); sq.push(c); }
     }
     const within = ([x, z]: XZ) => x >= t.bounds.minX && x < t.bounds.maxX && z >= t.bounds.minZ && z <= t.bounds.maxZ;
     return { streets: out.filter(within), squares: sq.filter(within) };

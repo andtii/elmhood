@@ -2,11 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
-import { BENCH_FRONT, buildWalkNet, inRing, readTown, tileBenches, type NetTile } from './walknet.ts';
+import { BENCH_FRONT, buildWalkNet, readTown, tileBenches, type NetTile } from './walknet.ts';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { benchPropId, withBenches } from '../../apps/client/src/world/props/tileBenches.ts';
 import { prepNet, Router } from '../../packages/walk/src/net.ts';
+import { inRing } from '../../packages/protocol/src/ring.ts';
 
 const { roads, tiles, places } = readTown(resolve(import.meta.dirname, '..', '..'));
 const json = buildWalkNet(roads, tiles, places);
@@ -32,7 +33,7 @@ function intoBuildings(tiles: NetTile[], net: ReturnType<typeof prepNet>): strin
         const l = Math.hypot(net.x[b] - net.x[a], net.z[b] - net.z[a]), n = Math.max(1, Math.ceil(l / 0.5));
         for (let i = 0; i <= n; i++) {
             const x = net.x[a] + ((net.x[b] - net.x[a]) * i) / n, z = net.z[a] + ((net.z[b] - net.z[a]) * i) / n;
-            for (const h of cells.get(key(x, z)) ?? []) if (inRing([x, z], h.footprint)) bad.push(`${h.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+            for (const h of cells.get(key(x, z)) ?? []) if (inRing(h.footprint, x, z)) bad.push(`${h.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
         }
     }
     return bad.slice(0, 5);

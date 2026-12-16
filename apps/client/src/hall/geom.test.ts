@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, insidePolygon, NOTE_SIZE, noteAt, outsideDoor, perched, roomAt, spotNear, trappedUnder, under, wayOut } from './geom.ts';
+import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, NOTE_SIZE, noteAt, outsideDoor, perched, roomAt, spotNear, trappedUnder, under, wayOut } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
 const board: HallBoard = { id: 'b', origin: [0, 10, 2], right: [0, 0, -1], width: 4, height: 2 };
@@ -86,7 +87,7 @@ describe('halls', () => {
         expect([dry.y0, dry.y1]).toEqual([1.5, 8.3]);
         for (let x = 90; x < 120; x += 0.7) for (let z = 45; z < 70; z += 0.7) {
             const u = (x - dry.x) * dry.dx + (z - dry.z) * dry.dz, v = (z - dry.z) * dry.dx - (x - dry.x) * dry.dz;
-            expect(Math.abs(u) < dry.hu && Math.abs(v) < dry.hv).toBe(insidePolygon(floor, x, z));
+            expect(Math.abs(u) < dry.hu && Math.abs(v) < dry.hv).toBe(inRing(floor, x, z));
         }
         expect(dryRoom([r], 500, 5, 500)).toBeNull();
     });

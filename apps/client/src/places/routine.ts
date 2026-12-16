@@ -1,6 +1,6 @@
 // The town's everyday routine: wheelie bins put out by the road for collection, pavement boards
 // out while a café or shop is open. Ordinary weeks only. Pure, tested; drawn by Routine.tsx.
-import { BUILT_UP_LAND, STREET, isOpen, streetEdges, type TownPlace, type TownTime } from '@elmhood/protocol';
+import { BUILT_UP_LAND, STREET, isOpen, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
 import { isHouse as houseShaped, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import type { Front, XZ } from './fronts.ts';
 
@@ -33,15 +33,6 @@ const ROADS = new Set(['residential', 'tertiary', 'secondary', 'unclassified', '
 /** A house farther than this from the road has its bins collected elsewhere (m). */
 const REACH = 28;
 
-function inRing(x: number, z: number, ring: XZ[]): boolean {
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [ax, az] = ring[i], [bx, bz] = ring[j];
-        if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
-    }
-    return inside;
-}
-
 /** The point of a line nearest (x, z), and how far it is. */
 function nearest(x: number, z: number, pts: XZ[], closed: boolean) {
     let d = Infinity, at: XZ = [x, z];
@@ -58,11 +49,11 @@ function nearest(x: number, z: number, pts: XZ[], closed: boolean) {
 export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>): Bins[] {
     const out: Bins[] = [], built = tile.areas.filter((a) => BUILT_UP_LAND.has(a.kind));
     const roads = tile.roads.filter((r) => ROADS.has(r.kind) && !r.bridge && !r.tunnel).map((r) => {
-        const mid = r.pts[r.pts.length >> 1], pave = streetEdges(r, built.some((a) => inRing(mid[0], mid[1], a.ring))).pave;
+        const mid = r.pts[r.pts.length >> 1], pave = streetEdges(r, built.some((a) => inRing(a.ring, mid[0], mid[1]))).pave;
         // off the carriageway and the pavement, where nobody walks into them
         return { pts: r.pts, edge: r.width / 2 + (pave ? STREET.kerb + STREET.pavement : 0) + 0.5 };
     });
-    const blocked = (x: number, z: number) => tile.buildings.some((b) => inRing(x, z, b.footprint));
+    const blocked = (x: number, z: number) => tile.buildings.some((b) => inRing(b.footprint, x, z));
     for (const b of tile.buildings) {
         if (!isHouse(b)) continue;
         const { cx, cz } = b.obb;

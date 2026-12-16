@@ -4,21 +4,13 @@
 import type { GenTile } from '@elmhood/town-kit';
 import { hashStr, rng } from '../world/nature/rand.ts';
 import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 /** Green areas boar root in. */
 const GREEN = new Set(['grass', 'park', 'village_green', 'meadow', 'recreation_ground']);
 const MIN_AREA = 1500;    // m²: smaller lawns are someone's garden
 const STEP = 7;           // metres between candidate spots inside a green area
 const OPTS: HerdOpts = { clear: 4, spread: [1.2, 2], jitter: [0, 2.5], tries: 4, period: [55, 50] };
-
-function inRing([x, z]: XZ, ring: XZ[]) {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i], [xj, zj] = ring[j];
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-    }
-    return c;
-}
 
 function ringArea(ring: XZ[]) {
     let a = 0;
@@ -38,7 +30,7 @@ export function greenSpots(t: GenTile): XZ[] {
             for (let z = Math.ceil(minZ / STEP) * STEP; z <= maxZ; z += STEP) {
                 const p: XZ = [x, z];
                 if (x < t.bounds.minX || x >= t.bounds.maxX || z < t.bounds.minZ || z > t.bounds.maxZ) continue;
-                if (inRing(p, a.ring) && !(a.holes ?? []).some((h) => inRing(p, h))) out.push(p);
+                if (inRing(a.ring, p[0], p[1]) && !(a.holes ?? []).some((h) => inRing(h, p[0], p[1]))) out.push(p);
             }
         }
     }

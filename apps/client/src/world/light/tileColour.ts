@@ -4,20 +4,11 @@
 import { GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
 import { DRIVE } from '../ground/carriageway.ts';
 import { COLOUR_N, COLOUR_STEP, cellCorner, type EdgeColours } from './lightWork.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 type Painted = Pick<GenTile, 'areas' | 'rails' | 'roads'>;
 
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-
-/** Even-odd: is (x, z) inside `ring`? */
-function inside(ring: XZ[], x: number, z: number): boolean {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i]!, b = ring[j]!;
-        if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
-    }
-    return c;
-}
 
 /** Distance from (x, z) to the polyline `pts`. */
 function dist(pts: XZ[], x: number, z: number): number {
@@ -34,8 +25,8 @@ function dist(pts: XZ[], x: number, z: number): number {
 export function groundColourAt(t: Painted, x: number, z: number): [number, number, number] {
     let c = GROUND.base!;
     for (const a of t.areas) {
-        let n = inside(a.ring, x, z) ? 1 : 0;
-        for (const h of a.holes ?? []) if (inside(h, x, z)) n++;
+        let n = inRing(a.ring, x, z) ? 1 : 0;
+        for (const h of a.holes ?? []) if (inRing(h, x, z)) n++;
         if (n % 2 === 1) c = GROUND[a.kind] ?? GROUND.base!;
     }
     for (const r of t.rails) if (dist(r.pts, x, z) < 2.25) c = '#77706a';

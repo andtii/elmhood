@@ -1,7 +1,7 @@
 // The photo page's map: the town map's picture, the buildings' outlines, where you are, the place
 // chosen and the jobs there are. Drawn only when something changed, to spare the battery.
 import { component } from 'sigx';
-import { buildingAt, directionOf, inside, type PhotoJob, type Pt } from '@elmhood/protocol';
+import { buildingAt, directionOf, inRing, type PhotoJob, type Pt } from '@elmhood/protocol';
 import { clampView, panBy, toScreen, toWorld, visible, zoomAt, type Bounds, type MapView } from '../map/view.ts';
 import { housesIn, loadManifest, picture, streetNames, type House, type Manifest } from './town.ts';
 import { poseNow } from './phone.ts';
@@ -153,7 +153,7 @@ export const FotoMap = component((ctx) => {
         if (!p || pts.size || moved >= 8 || performance.now() - downAt > 700) return;
         const [x, z] = toWorld(view, p.x, p.y);
         let hit: House | null = null;
-        for (const h of shown()) if (inside(h.footprint, x, z)) hit = h;
+        for (const h of shown()) if (inRing(h.footprint, x, z)) hit = h;
         hit ??= buildingAt(shown(), x, z, undefined, TAP / view.scale);
         fotoMap.onTap(x, z, hit);
     };

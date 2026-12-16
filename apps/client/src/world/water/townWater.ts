@@ -2,7 +2,7 @@
 // (town/lakes.gen.json) asks the light worker for the lake field (the far blocks are there), waits for it at
 // most WAIT_MS, and then has its ground lowered (townLakes.ts) before anything reads it; without the field in
 // time it is made as today. Its water's polygons and levels go to waterAt (light/state.ts).
-import { tileId } from '@elmhood/protocol';
+import { tileId, inRing } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { cellCorner } from '../light/lightWork.ts';
 import { lakeHeights } from '../light/lightWorker.ts';
@@ -84,14 +84,6 @@ export const lakesOfTile = (id: string) => waters.get(id);
 /** A tile unloaded: its lakes no longer answer waterAt. */
 export const forgetLakes = (id: string) => { waters.delete(id); shores.delete(id); };
 
-function inRing(ring: [number, number][], x: number, z: number): boolean {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i]!, b = ring[j]!;
-        if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
-    }
-    return c;
-}
 townWater.at = (x, z) => {
     const ls = waters.get(tileId(Math.floor(x / 250), Math.floor(-z / 250)));
     if (!ls) return null;

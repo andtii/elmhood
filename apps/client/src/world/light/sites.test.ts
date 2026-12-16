@@ -6,9 +6,10 @@ import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
 import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, lightCell, nearestRail, pngIndices, railsNear, RAIL_ROOM, type LightCell } from './lightWork.ts';
 import { bankAt, banksNear } from './banks.ts';
-import { CLEAR_PAD, EASE, insideRing, outside, padded, padProblems, sitesNear, siteCell, type Site } from './sites.ts';
+import { CLEAR_PAD, EASE, outside, padded, padProblems, sitesNear, siteCell, type Site } from './sites.ts';
 import { SITES } from './siteData.ts';
 import type { FarRoad } from './roads.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 const root = resolve(process.cwd(), '../..');
 const line = JSON.parse(readFileSync(resolve(root, 'town/line.gen.json'), 'utf8')) as { edges: { kind: string; pts: [number, number, number][] }[] };
@@ -66,7 +67,7 @@ describe('light sites', () => {
         for (let t = 0; t < after.trees.length; t += 3) {
             const x = after.trees[t]!, z = after.trees[t + 1]!;
             expect(outside(RING, x, z)).toBeGreaterThanOrEqual(CLEAR_PAD);
-            expect(insideRing(PAD.clear![0]!, x, z)).toBe(false);
+            expect(inRing(PAD.clear![0]!, x, z)).toBe(false);
         }
         expect(after.trees.length).toBeLessThanOrEqual(before.trees.length);
     });

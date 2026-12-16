@@ -2,7 +2,8 @@
 // 34). Pure, tested.
 import { toSwedish } from '../../packages/protocol/src/events.ts';
 import type { Photo } from '../../packages/protocol/src/photos.ts';
-import { bearingOf, inside, sidesOf, yawOf, type Pt } from '../../packages/protocol/src/photoview.ts';
+import { bearingOf, sidesOf, yawOf, type Pt } from '../../packages/protocol/src/photoview.ts';
+import { inRing } from '../../packages/protocol/src/ring.ts';
 
 /** How much a phone's ordinary camera sees along a picture's long side (degrees). */
 export const LONG_FOV = 65;
@@ -40,7 +41,7 @@ export function viewOf(p: Photo, b: { footprint: Pt[]; height: number; roof?: { 
   const lookUp = (d: number) => Math.atan2(tall / 2 - HELD, d);
 
   // a fix inside the house is no place to stand
-  if (p.x !== undefined && p.z !== undefined && !(b && inside(b.footprint, p.x, p.z))) {
+  if (p.x !== undefined && p.z !== undefined && !(b && inRing(b.footprint, p.x, p.z))) {
     if (p.bearing === undefined && !b) return null;
     const bearing = p.bearing ?? bearingOf(cx - p.x, cz - p.z);
     const pitch = p.pitch !== undefined ? p.pitch * DEG : b ? lookUp(Math.hypot(cx - p.x, cz - p.z)) : 0;

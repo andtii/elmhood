@@ -5,6 +5,7 @@
 // drawn and made solid by the cell its `where` lies in; its landmark.ts, if any, is seen from afar
 // (Landmarks.tsx). Pure, and nothing Vite's own: the light worker and the pipeline's tests read it as
 // well. The sites themselves are found in siteData.ts.
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 /** A light cell's side (m): lightWork.ts's LIGHT, written here so the two don't import each other. */
 const LIGHT = 250;
 
@@ -23,18 +24,9 @@ export type Site = {
 /** How far a pad's ground eases back into the land by default (m), and how far round it no tree stands. */
 export const EASE = 6, CLEAR_PAD = 3;
 
-export function insideRing(ring: Ring, x: number, z: number): boolean {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-    }
-    return c;
-}
-
 /** How far (x, z) is outside `ring` (0 inside it). */
 export function outside(ring: Ring, x: number, z: number): number {
-    if (insideRing(ring, x, z)) return 0;
+    if (inRing(ring, x, z)) return 0;
     let m = Infinity;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
         const [ax, az] = ring[j]!, [bx, bz] = ring[i]!, dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
@@ -84,7 +76,7 @@ export function padded(sites: Site[], levels: number[], x: number, z: number, h:
 export function cleared(sites: Site[], x: number, z: number): boolean {
     for (const s of sites) {
         if (s.pads.some((p) => outside(p.ring, x, z) < CLEAR_PAD)) return true;
-        if (s.clear?.some((r) => insideRing(r, x, z))) return true;
+        if (s.clear?.some((r) => inRing(r, x, z))) return true;
     }
     return false;
 }

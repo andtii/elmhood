@@ -17,7 +17,7 @@ import { figureMaterial } from '../kuller/material.ts';
 import { away, bikes } from '../bikes/store.ts';
 import { stance } from '../bikes/pose.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
-import { ahead, edgeRails, inside, parkRails, quarterDepth, quarterHeight, quarterWorld, right, type Park } from './park.ts';
+import { ahead, edgeRails, parkRails, quarterDepth, quarterHeight, quarterWorld, right, type Park } from './park.ts';
 import { BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { PARKS, PLACES, boardKindOf, built, isBoardId, making } from './parks.ts';
 import { boardGeometry, boardPaint, HALF } from './model.ts';
@@ -25,6 +25,7 @@ import { boardGeometry, boardPaint, HALF } from './model.ts';
 /** How steeply a board leans on the rack (rad up from flat). */
 const LEAN = 1.3;
 import { skateSounds } from './sound.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 const NEAR = 300, DROP = 400;
 const CONCRETE = new Color('#9d9c97'), RAMP = new Color('#b5b3ad'), SIDE = new Color('#86857f'), BANK_C = new Color('#6c7344');
@@ -261,7 +262,7 @@ export const Skateparks = component((ctx) => {
             group.add(mesh);
             root.add(group);
             addLamps(`skate-${p.id}`, b.lamps);
-            const slab = (x: number, z: number) => (inside(p.slab, x, z) ? b.plane(x, z) : null);
+            const slab = (x: number, z: number) => (inRing(p.slab, x, z) ? b.plane(x, z) : null);
             addFloor(`skate-${p.id}`, slab);
             built.set(p.id, {
                 park: p, slab,

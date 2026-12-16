@@ -2,6 +2,7 @@
 // oriented box; an L, T or U shaped one is cut into rectangles, each with a gable roof of the same
 // slope, whose ridges run into the roof they stand against. Pure, tested.
 import type { GenBuilding, XZ } from './types.ts';
+import { inRing } from '../../protocol/src/ring.ts';
 
 /** One gable roof: ridge along u (angle), walls at v = ±W, from u0 to u1 about (cx, cz). */
 export type RoofPart = {
@@ -28,15 +29,6 @@ function lines(vals: number[]): number[] {
   return out.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
 }
 
-function inside(ring: XZ[], x: number, y: number) {
-  let on = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i], [bx, by] = ring[j];
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) on = !on;
-  }
-  return on;
-}
-
 /** Cuts a right-angled outline into rectangles, the largest first; null if it isn't right-angled. */
 export function cutRects(ring: XZ[]): Rect[] | null {
   const us = lines(ring.map((p) => p[0])), vs = lines(ring.map((p) => p[1]));
@@ -48,7 +40,7 @@ export function cutRects(ring: XZ[]): Rect[] | null {
   }
   const nu = us.length - 1, nv = vs.length - 1;
   const free: boolean[][] = Array.from({ length: nu }, (_, i) =>
-    Array.from({ length: nv }, (_, j) => inside(ring, (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)));
+    Array.from({ length: nv }, (_, j) => inRing(ring, (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)));
   const out: Rect[] = [];
   for (;;) {
     let best: Rect | null = null, at = [0, 0, 0, 0];
