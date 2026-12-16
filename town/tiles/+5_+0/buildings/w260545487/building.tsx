@@ -3,7 +3,7 @@
 // Animalix. Porches over the entrances here, the canopy between them in w1421583068, the yards and
 // the car park in tile.tsx. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, bigDoor, downpipe, frameBox, glaze, steelDoor, type LocalFrame, type MeshBuilder, type Site, type V3 } from '@elmhood/town-kit';
+import { CladWall, bigDoor, downpipe, frameBox, glassEntrance, glaze, shopGableRoof, shopPorch, steelDoor, type LocalFrame, type MeshBuilder, type Site, type V3 } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { DEEP, DEPTH, EAVE, ENTRANCES, FLOOR, FRONT, GABLES, rowFrame } from '../../row.ts';
 import { willysSign } from '../../willysMark.ts';
@@ -11,7 +11,8 @@ import { willysSign } from '../../willysMark.ts';
 // each surface its own colour object: CladWall remembers what a wall is made of by it
 const RED = new Color('#a1362d'), RIBBED = new Color('#9b332b'), WHITE = new Color('#e6e5e1');
 const PLINTH = new Color('#b3b0a8'), TRIM = new Color('#dcdcd8'), ROOF = new Color('#a3a7a9'), ROOF_DARK = new Color('#8b8f92');
-const PORCH = new Color('#2f3337'), PORCH_RED = new Color('#a1362d'), SOFFIT = new Color('#8d9194');
+const PORCH = { roof: new Color('#2f3337'), front: new Color('#a1362d'), soffit: new Color('#8d9194'), trim: TRIM };
+const ROOFS = { roof: ROOF, seam: ROOF_DARK, trim: TRIM, out: 0.6, board: 0.42 };
 const FRAME = new Color('#5a6065'), DOOR = new Color('#565d63'), SASH = new Color('#e9e8e4'), GREY = new Color('#6b7075'), DARK = new Color('#2b2e31'), STEEL = new Color('#9aa0a3'), CONCRETE = new Color('#a7a59e');
 
 type Stripe = { a0: number; a1: number };
@@ -44,60 +45,6 @@ function gableWall(w: CladWall, g: Gable, low: number, ribs: boolean) {
     }
 }
 
-/** A gable's roof: two slopes from the front to the back, with white boards along both gables. */
-function gableRoofs(m: MeshBuilder, f: LocalFrame, g: Gable, back: number, first: boolean, last: boolean) {
-    const over = 0.45, v0 = over, v1 = -back - over, lift = 0.16;
-    for (const s of [-1, 1] as const) {
-        const end = s < 0 ? g.a0 : g.a1, k = (g.top - EAVE) / Math.abs(g.peak - end);
-        const out = (s < 0 && first) || (s > 0 && last) ? 0.6 : 0;
-        const e = end + s * out, ye = EAVE + lift - out * k, yp = g.top + lift, n = f.N(s * k, 0, 1);
-        m.quad(f.P(g.peak, v0, yp), f.P(g.peak, v1, yp), f.P(e, v1, ye), f.P(e, v0, ye), ROOF, n);
-        // standing seams
-        for (let t = 0.07; t < 1; t += 0.07) {
-            const u = g.peak + (e - g.peak) * t, y = yp + (ye - yp) * t;
-            m.quad(f.P(u, v0, y + 0.045), f.P(u, v1, y + 0.045), f.P(u, v1, y - 0.01), f.P(u, v0, y - 0.01), ROOF_DARK, f.N(s, 0, 0.2));
-        }
-        // boards and soffits at both ends
-        for (const [v, d] of [[v0, 1], [v1, -1]] as const) {
-            m.quad(f.P(g.peak, v, yp + 0.04), f.P(e, v, ye + 0.04), f.P(e, v, ye - 0.38), f.P(g.peak, v, yp - 0.38), TRIM, f.N(0, d, 0));
-            m.quad(f.P(g.peak, v, yp - 0.2), f.P(e, v, ye - 0.2), f.P(e, v - d * over, ye - 0.2), f.P(g.peak, v - d * over, yp - 0.2), TRIM, [0, -1, 0]);
-        }
-        // the gutter along an outer eave
-        if (out) {
-            const u0 = Math.min(e, e + s * 0.14), u1 = Math.max(e, e + s * 0.14);
-            frameBox(m, f, u0, u1, v1, v0, ye - 0.16, ye + 0.02, TRIM);
-            m.quad(f.P(e, v0, ye - 0.1), f.P(e, v1, ye - 0.1), f.P(end, v1, ye - 0.1), f.P(end, v0, ye - 0.1), TRIM, [0, -1, 0]);
-        }
-    }
-    frameBox(m, f, g.peak - 0.2, g.peak + 0.2, v1, v0, g.top + lift - 0.02, g.top + lift + 0.06, ROOF_DARK);
-}
-
-/** The pitched porch over an entrance: its gable over the canopy's edge, dark roof back to the wall. */
-function porch(s: Site, f: LocalFrame, w: CladWall, u: number, width: number) {
-    const m = s.m, h = width / 2, v1 = 5.7, y0 = 3.3, y1 = y0 + width * 0.27, t = 0.12, o = 0.35;
-    const k = (y1 - y0) / h;
-    for (const d of [-1, 1]) {
-        const ue = u + d * (h + o), ye = y0 - o * k + t;
-        m.quad(f.P(u, 0, y1 + t), f.P(u, v1 + 0.2, y1 + t), f.P(ue, v1 + 0.2, ye), f.P(ue, 0, ye), PORCH, f.N(d * k, 0, 1));
-        m.quad(f.P(u, 0, y1), f.P(u, v1 + 0.2, y1), f.P(ue, v1 + 0.2, ye - t), f.P(ue, 0, ye - t), SOFFIT, f.N(0, 0, -1));
-        m.quad(f.P(u, v1 + 0.2, y1 + t + 0.03), f.P(ue, v1 + 0.2, ye + 0.03), f.P(ue, v1 + 0.2, ye - 0.24), f.P(u, v1 + 0.2, y1 - 0.14), TRIM, f.N(0, 1, 0));
-        m.quad(f.P(ue, 0, ye), f.P(ue, v1 + 0.2, ye), f.P(ue, v1 + 0.2, ye - 0.16), f.P(ue, 0, ye - 0.16), TRIM, f.N(d, 0, 0));
-    }
-    const front = new CladWall(m, f, u - h, v1, 1, 0, 0, 1, width), red = PORCH_RED;
-    front.metal(0, width, y0 - 0.35, y0, red);
-    front.done();
-    front.tri([0, y0], [width, y0], [h, y1], red);
-    m.quad(f.P(u - h, 0, y0 - 0.02), f.P(u + h, 0, y0 - 0.02), f.P(u + h, v1, y0 - 0.02), f.P(u - h, v1, y0 - 0.02), SOFFIT, [0, -1, 0]);
-    void w;
-}
-
-/** A shop's glass entrance: panes on both sides of a pair of glazed doors. */
-function entrance(w: CladWall, a: number, wd: number, gnd: number) {
-    const dw = 2.2, side = (wd - dw) / 2, y = Math.max(gnd, -0.1) + 0.02, top = 2.75;
-    for (const d of [-1, 1]) glaze(w, a + d * (dw / 2 + side / 2), y, side - 0.08, top - y, { frame: FRAME, cols: 2, rows: 1, fw: 0.08, depth: 0.14 });
-    w.door(a, y, dw, top - y - 0.45, { colour: FRAME, casing: FRAME, casingW: 0.06, double: true, glazed: 0.9, fanlight: 0.4, sash: FRAME, crown: false });
-}
-
 /** A white-framed window. */
 const pane = (w: CladWall, a: number, y: number, wd = 1, h = 1.2) => glaze(w, a, y, wd, h, { frame: SASH, cols: wd > 1.2 ? 2 : 1, fw: 0.09 });
 
@@ -125,7 +72,7 @@ const row = detail('willys-row', (s) => {
         { ...GABLES[3], white: { a0: 84.5, a1: 108 }, whiteFrom: 0 },
         { ...GABLES[4], white: { a0: 126, a1: 132.4 }, whiteFrom: 3.2 },
     ];
-    for (const e of ENTRANCES) entrance(front, e.u, e.glass, gy(e.u, 0.6));
+    for (const e of ENTRANCES) { const y = Math.max(gy(e.u, 0.6), -0.1) + 0.02; glassEntrance(front, e.u, e.glass, y, 2.75 - y, FRAME, 2); }
     steelDoor(front, 43.5, DOOR, 1, 2.15, 0, gy(43.5, 0.5)); steelDoor(front, 112.5, DOOR, 1.8, 2.15, 0, gy(112.5, 0.5)); steelDoor(front, 135.6, DOOR, 1, 2.15, 0, gy(135.6, 0.5));
     steelDoor(front, 95.2, DOOR, 1, 2.15, 0, gy(95.2, 0.5)); steelDoor(front, 103.7, DOOR, 1, 2.15, 0, gy(103.7, 0.5));
     pane(front, 50, 1.0, 1.2, 1.5); pane(front, 63.2, 1.0, 1.2, 1.5);
@@ -136,7 +83,7 @@ const row = detail('willys-row', (s) => {
     // concrete shows as a line of red flashing over Willys' white foot
     front.block(84.5, 108, 0.72, 0.82, 0, 0.04, RED);
     for (const [a0, a1] of [[46, 48.2], [116, 118.2]] as const) front.block(a0, a1, 0.42, 0.48, 0.25, 0.75, GREY);   // benches
-    for (const e of ENTRANCES) porch(s, f, front, e.u, e.porch);
+    for (const e of ENTRANCES) shopPorch(m, f, e.u, e.porch, 0, PORCH);
     spots(m, front, 90.2, 102.6, 10.35, 8);
     // "Hämta": where orders are picked up, dark lockers under a red strip
     front.block(75.4, 83.6, 0, 2.5, 0, 1.5, DARK);
@@ -205,7 +152,7 @@ const row = detail('willys-row', (s) => {
     for (const a of [DEPTH - 7.8, 8]) downpipe(yard, a, 0, EAVE - 0.1, TRIM);
 
     // ---- roofs
-    for (const [i, x] of GABLES.entries()) gableRoofs(m, f, x, i < 3 ? DEPTH : DEEP, i === 0, i === GABLES.length - 1);
+    for (const [i, x] of GABLES.entries()) shopGableRoof(m, f, { ...x, eave: EAVE }, ROOFS, i < 3 ? DEPTH : DEEP, i === 0, i === GABLES.length - 1);
     // fans and skylights on them
     for (const [u, v, y] of [[60, -38, 11.6], [92, -20, 12], [101, -48, 11.9], [126, -30, 9], [34, -40, 9.4], [110, -30, 9.6]] as const) {
         frameBox(m, f, u - 0.7, u + 0.7, v - 0.7, v + 0.7, y - 0.4, y + 0.9, ROOF_DARK);
