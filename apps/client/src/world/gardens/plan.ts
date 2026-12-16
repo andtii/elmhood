@@ -4,7 +4,8 @@
 // the streets. All from the house's id, so everybody sees the same gardens. Pure, tested.
 import { buildingFacade, chance, frontDoor, isHouse, houseLook, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
-import { inRing, siteOf, type Site } from '../site.ts';
+import { siteOf, type Site } from '../site.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' | 'greenhouse' | 'grill' | 'sandbox'
     | 'dryer' | 'woodpile' | 'bush' | 'flowers' | 'beds' | 'bins' | 'mailbox' | 'car' | 'tree';

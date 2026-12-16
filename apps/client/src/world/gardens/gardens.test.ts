@@ -6,8 +6,9 @@ import { resolve } from 'node:path';
 import { isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { thingModel } from './models.ts';
-import { inRing, siteOf } from '../site.ts';
+import { siteOf } from '../site.ts';
 import { distToLine } from '../nature/clearings.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const tiles = readdirSync(TILES).map((id) => {

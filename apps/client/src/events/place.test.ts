@@ -8,6 +8,7 @@ import { SOLIDS, SPOT, canOpen, footprint, toLocal, toWorld, viewpoint, SCREEN_F
 import { pickRuns, type TileLike } from '../../../../tools/scripts/browser-targets.ts';
 import { spawnsFor } from '../physics/props/spawn.ts';
 import type { GenTile } from '@elmhood/town-kit';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 /** Where new players start (state.ts HOME; importing it here would start the game's state). */
 const HOME = { x: 74, z: -60 };
 
@@ -23,16 +24,9 @@ const segDist = (p: XZ, a: XZ, b: XZ) => {
     const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l)) : 0;
     return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
 };
-const inside = (ring: XZ[], [x, z]: XZ) => {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        if ((ring[i][1] > z) !== (ring[j][1] > z) && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) c = !c;
-    }
-    return c;
-};
 /** Shortest distance between two closed polygons (0 when they overlap). */
 const polyDist = (a: XZ[], b: XZ[]) => {
-    if (a.some((p) => inside(b, p)) || b.some((p) => inside(a, p))) return 0;
+    if (a.some((p) => inRing(b, p[0], p[1])) || b.some((p) => inRing(a, p[0], p[1]))) return 0;
     let d = Infinity;
     for (const [p, q] of [[a, b], [b, a]]) for (const v of p) for (let i = 0; i < q.length; i++) d = Math.min(d, segDist(v, q[i], q[(i + 1) % q.length]));
     return d;

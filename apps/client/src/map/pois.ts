@@ -17,6 +17,7 @@ import type { GameSpot } from '../games/spots.ts';
 import { world, type Rink } from '../skating/rink.ts';
 import type { Park } from '../skateboard/park.ts';
 import { footOf, type SledHill } from '../sledding/sled.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 export type PoiGroup = 'spel' | 'plats';
 export type Poi = {
@@ -98,20 +99,11 @@ export function withRooms(buildings: readonly { id: string; footprint: [number, 
     for (const f of floors) {
         if (!f.length) continue;
         const x = f.reduce((a, p) => a + p[0], 0) / f.length, z = f.reduce((a, p) => a + p[1], 0) / f.length;
-        const b = buildings.find((q) => inside(q.footprint, x, z));
+        const b = buildings.find((q) => inRing(q.footprint, x, z));
         if (b) out.add(b.id);
     }
     return out;
 }
-function inside(ring: readonly [number, number][], x: number, z: number) {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-    }
-    return c;
-}
-
 /** The places with a room one can go into (`room`: its building has one, withRooms) and a building we have made
  *  (`isMade`): a mark each, before its door, facing it. A church, a school, a hotel … without one is none. */
 export function placePois(places: readonly TownPlace[], hand: (tile: string, building: string) => boolean, room: (p: TownPlace) => boolean = () => false): Poi[] {

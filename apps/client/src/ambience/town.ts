@@ -3,6 +3,7 @@
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import type { Grain } from './engine.ts';
 import { carry } from './mix.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 // ---------- footsteps ----------
 
@@ -12,15 +13,6 @@ const STONE = new Set(['paving_stones', 'sett', 'concrete', 'cobblestone', 'pebb
 const LOOSE = new Set(['gravel', 'fine_gravel', 'compacted', 'unpaved', 'dirt', 'ground', 'sand']);
 const LOOSE_KIND = new Set(['path', 'track', 'bridleway']);
 const HARD_AREA = new Set(['paved', 'parking', 'bus_station', 'pedestrian']);
-
-function inRing(ring: XZ[], x: number, z: number): boolean {
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [ax, az] = ring[j]!, [bx, bz] = ring[i]!;
-        if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
-    }
-    return inside;
-}
 
 function onLine(pts: XZ[], x: number, z: number, half: number): boolean {
     for (let i = 0; i + 1 < pts.length; i++) {

@@ -1,24 +1,16 @@
 // Pure helpers for halls: inside a room, aiming at a board, picking a note, door opening.
 import type { Hall, HallBoard, HallDoor, Pane, V3 } from './types.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 /** Side of a note on the board, metres. */
 export const NOTE_SIZE = 0.42;
 
-export function insidePolygon(poly: [number, number][], x: number, z: number): boolean {
-    let c = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-        const [xi, zi] = poly[i]!, [xj, zj] = poly[j]!;
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-    }
-    return c;
-}
-
 export function inHall(h: Hall, x: number, y: number, z: number): boolean {
-    return y > h.floorY - 1 && y < h.ceilingY && insidePolygon(h.floor, x, z);
+    return y > h.floorY - 1 && y < h.ceilingY && inRing(h.floor, x, z);
 }
 
 /** Below a hall's floor, where nobody should be (the ground under it). */
-export const under = (h: Hall, x: number, y: number, z: number) => y <= h.floorY - 0.3 && y >= h.floorY - 3 && insidePolygon(h.floor, x, z);
+export const under = (h: Hall, x: number, y: number, z: number) => y <= h.floorY - 0.3 && y >= h.floorY - 3 && inRing(h.floor, x, z);
 
 /** Where one stands outside a hall, facing its way in; null when it has none of its own. */
 export const wayOut = (h: Hall) => h.out ?? (h.doors[0] ? outsideDoor(h, h.doors[0]) : null);
@@ -29,7 +21,7 @@ const SLAB = 0.6;
 /** In the cellar `g` of the hall `h`, or on the stairs between the two: from its floor all the way up to
  *  the floor over it, whatever its own ceiling says, so that no height belongs to neither. */
 export const inCellarOf = (g: Hall, h: Hall, x: number, y: number, z: number) =>
-    g.floorY < h.floorY && h.floorY - g.ceilingY <= SLAB && y > g.floorY - 0.3 && y < h.floorY && insidePolygon(g.floor, x, z);
+    g.floorY < h.floorY && h.floorY - g.ceilingY <= SLAB && y > g.floorY - 0.3 && y < h.floorY && inRing(g.floor, x, z);
 
 /** The hall under whose floor somebody stands on the ground (a jump, a reload or a fall put them there),
  *  if any: not one whose cellar or stairs they are in, nor one they are only a step down in. `ground`:
@@ -50,7 +42,7 @@ export const STEP_UP = 1.2;
 /** The floor somebody who jumps to (x, z) stands on: a room's, a little above the ground there; null when
  *  there is none, or it is farther up (then one goes in by the door). */
 export function floorOver(halls: readonly Hall[], x: number, z: number, ground: number): number | null {
-    for (const h of halls) if (h.floorY > ground && h.floorY - ground <= STEP_UP && insidePolygon(h.floor, x, z)) return h.floorY;
+    for (const h of halls) if (h.floorY > ground && h.floorY - ground <= STEP_UP && inRing(h.floor, x, z)) return h.floorY;
     return null;
 }
 
@@ -65,13 +57,13 @@ export const PERCHED = 0.4;
  *  when they moved, stand on its floor, or are more than a body over it (stairs, a gallery). */
 export function perched(halls: readonly Hall[], x: number, y: number, z: number, landed: { x: number; z: number; still: boolean } | null, standing: boolean): Hall | null {
     if (!landed?.still || !standing || Math.hypot(landed.x - x, landed.z - z) >= 1) return null;
-    for (const h of halls) if (y > h.floorY + PERCHED && y < h.floorY + 1.8 && insidePolygon(h.floor, x, z)) return h;
+    for (const h of halls) if (y > h.floorY + PERCHED && y < h.floorY + 1.8 && inRing(h.floor, x, z)) return h;
     return null;
 }
 
 /** The room whose floor at (x, z) lies at `y` (a jump's landing height), if any. */
 export function roomAt(halls: readonly Hall[], x: number, y: number, z: number): Hall | null {
-    return halls.find((h) => Math.abs(h.floorY - y) < 0.01 && insidePolygon(h.floor, x, z)) ?? null;
+    return halls.find((h) => Math.abs(h.floorY - y) < 0.01 && inRing(h.floor, x, z)) ?? null;
 }
 
 /** The box round a hall's floor, turned as its first wall: its middle, that wall's direction, half its sides. */
@@ -106,7 +98,7 @@ export function dryRoom(halls: readonly Hall[], x: number, y: number, z: number)
     for (const h of halls) {
         if (h === best || Math.abs(h.floorY - best.floorY) > 6) continue;
         const b = floorBox(h);
-        if (insidePolygon(best.floor, b.x, b.z)) { y0 = Math.min(y0, h.floorY); y1 = Math.max(y1, h.ceilingY); }
+        if (inRing(best.floor, b.x, b.z)) { y0 = Math.min(y0, h.floorY); y1 = Math.max(y1, h.ceilingY); }
     }
     return { ...floorBox(best), y0: y0 - 0.5, y1: y1 + 0.3 };
 }
@@ -197,7 +189,7 @@ export const doorWanted = (d: number) => (d < 2.6 ? 1 : 0);
 /** A spot `dist` metres outside a hall's door, facing it (for "go there" and getting out from under the floor). */
 export function outsideDoor(h: Hall, d: HallDoor, dist = 5): { x: number; z: number; yaw: number } {
     const px = -d.along[2], pz = d.along[0];
-    const s = insidePolygon(h.floor, d.centre[0] + px * 1.5, d.centre[2] + pz * 1.5) ? -1 : 1;
+    const s = inRing(h.floor, d.centre[0] + px * 1.5, d.centre[2] + pz * 1.5) ? -1 : 1;
     const x = d.centre[0] + px * s * dist, z = d.centre[2] + pz * s * dist;
     // face the door: the player looks along (-sin yaw, -cos yaw)
     return { x, z, yaw: Math.atan2(px * s, pz * s) };

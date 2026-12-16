@@ -9,6 +9,7 @@ import type { HouseSite } from './house-details.ts';
 import { FacadeStyle } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance, weighted } from './house-look.ts';
+import { inRing } from '../../protocol/src/ring.ts';
 
 const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), CONCRETE = new Color('#a09e98');
 
@@ -40,15 +41,6 @@ function edges(m: MeshBuilder, b: GenBuilding): Edge[] {
   });
 }
 
-const inside = (ring: readonly XZ[], x: number, z: number) => {
-  let on = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, az] = ring[i], [bx, bz] = ring[j];
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) on = !on;
-  }
-  return on;
-};
-
 /** The edge round a flat roof: a metal coping standing a little over it. */
 function coping(walls: Edge[], top: number, h: number, col: Color) {
   for (const { w, L } of walls) {
@@ -64,7 +56,7 @@ function roofThings(m: MeshBuilder, b: GenBuilding, style: number, wall: Color) 
   const { cx, cz, angle, len, wid } = b.obb, f = new LocalFrame(cx, cz, angle, b.base), top = b.height;
   const onRoof = (u: number, v: number, hu: number, hv: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([s, t]) => {
     const [x, , z] = f.P(u + s * hu, v + t * hv, 0);
-    return inside(b.footprint, x, z) && !b.holes?.some((o) => inside(o, x, z));
+    return inRing(b.footprint, x, z) && !b.holes?.some((o) => inRing(o, x, z));
   });
   const n = Math.min(style === FacadeStyle.Industrial ? 9 : 6, 1 + Math.floor(b.area / 260));
   for (let i = 0; i < n; i++) {

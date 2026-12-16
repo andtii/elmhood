@@ -3,6 +3,7 @@
 // from tile.gen.json by a fixed rule (nearest to the station square first, eight directions in a
 // fixed order), so every run walks the same lines; when the tile changes, the pick follows it.
 // Pure (no I/O), tested in browser-targets.test.ts.
+import { inRing } from '../../packages/protocol/src/ring.ts';
 
 export type XZ = [number, number];
 type Grid = { step: number; n: number; origin: XZ; heights: number[] };
@@ -60,18 +61,9 @@ function segSeg(a: XZ, b: XZ, c: XZ, d: XZ): number {
     return Math.min(segDist(a, c, d), segDist(b, c, d), segDist(c, a, b), segDist(d, a, b));
 }
 
-export function inside(ring: XZ[], x: number, z: number): boolean {
-    let r = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i], [xj, zj] = ring[j];
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) r = !r;
-    }
-    return r;
-}
-
 /** Distance from (x, z) to the nearest wall of a footprint (0 inside it). */
 export function wallDist(b: { footprint: XZ[]; holes?: XZ[][] }, x: number, z: number): number {
-    if (inside(b.footprint, x, z) && !(b.holes ?? []).some((h) => inside(h, x, z))) return 0;
+    if (inRing(b.footprint, x, z) && !(b.holes ?? []).some((h) => inRing(h, x, z))) return 0;
     let d = Infinity;
     for (const ring of [b.footprint, ...(b.holes ?? [])])
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) d = Math.min(d, segDist([x, z], ring[j], ring[i]));
@@ -91,7 +83,7 @@ function clear(t: TileLike, from: XZ, to: XZ, skip: { tree?: number; prop?: numb
         if (b.id === skip.building) continue;
         for (const ring of [b.footprint, ...(b.holes ?? [])])
             for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (segSeg(from, to, ring[j], ring[i]) < CLEAR) return false;
-        if (inside(b.footprint, from[0], from[1])) return false;
+        if (inRing(b.footprint, from[0], from[1])) return false;
     }
     for (const line of [...(t.barriers ?? []), ...(t.rails ?? [])])
         for (let i = 1; i < line.pts.length; i++) if (segSeg(from, to, line.pts[i - 1], line.pts[i]) < CLEAR + 1) return false;
@@ -134,7 +126,7 @@ function wallRun(t: TileLike, near: XZ): Run | null {
             const mid: XZ = [(ax + bx) / 2, (az + bz) / 2];
             // the normal that points out of the footprint
             let out: XZ = [(bz - az) / len, -(bx - ax) / len];
-            if (inside(ring, mid[0] + out[0] * 0.2, mid[1] + out[1] * 0.2)) out = [-out[0], -out[1]];
+            if (inRing(ring, mid[0] + out[0] * 0.2, mid[1] + out[1] * 0.2)) out = [-out[0], -out[1]];
             walls.push({ b: b.id, mid, out, d: Math.hypot(mid[0] - near[0], mid[1] - near[1]) });
         }
     }

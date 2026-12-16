@@ -10,9 +10,10 @@ import { cutTerrainCollider } from '../world/ground/shape.ts';
 import { sampleGrid } from '../world/terrain.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import { hallsByTile } from './found.ts';
-import { insidePolygon, trappedUnder } from './geom.ts';
+import { trappedUnder } from './geom.ts';
 import type { Hall } from './types.ts';
 import { CELLAR_FLOOR, FLOOR, STAIRS, VF, pubCollider } from '../../../../town/tiles/+1_+1/buildings/w552878075/pub.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
 const load = (id: string) => JSON.parse(readFileSync(`${TILES}/${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -24,7 +25,7 @@ function cellars(list: Hall[]) {
         if (low.floorY >= high.floorY || high.floorY - low.floorY > 5) continue;
         const xs = low.floor.map((p) => p[0]), zs = low.floor.map((p) => p[1]), at: [number, number][] = [];
         for (let x = Math.min(...xs); x < Math.max(...xs); x += 1) for (let z = Math.min(...zs); z < Math.max(...zs); z += 1)
-            if (insidePolygon(low.floor, x, z) && insidePolygon(high.floor, x, z)) at.push([x, z]);
+            if (inRing(low.floor, x, z) && inRing(high.floor, x, z)) at.push([x, z]);
         if (at.length) out.push({ low, high, at });
     }
     return out;

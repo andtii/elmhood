@@ -2,6 +2,7 @@
 // and gardens. Pure.
 import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
 import { distToLine } from './nature/clearings.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 type Box = { x0: number; x1: number; z0: number; z1: number };
 const boxOf = (ring: readonly XZ[]): Box => {
@@ -10,15 +11,6 @@ const boxOf = (ring: readonly XZ[]): Box => {
     return b;
 };
 const meets = (b: Box, x: number, z: number, r: number) => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r;
-
-export function inRing(ring: readonly XZ[], x: number, z: number) {
-    let on = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [ax, az] = ring[i], [bx, bz] = ring[j];
-        if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) on = !on;
-    }
-    return on;
-}
 
 /** Ground that isn't lawn. */
 const OPEN = /^(grass|residential|farmland)$/;

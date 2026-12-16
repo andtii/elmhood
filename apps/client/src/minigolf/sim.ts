@@ -3,6 +3,7 @@
 // move by the clock, so the client only plays the path back. The same hole, place, aim, speed and
 // clock give the same path everywhere.
 import type { Hole, Mover, P2, Zone } from './course.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 /** The ball's radius, the cup's, and how fast the putter can send it (m/s). */
 export const BALL_R = 0.035, CUP_R = 0.07, V_MAX = 6.5, V_MIN = 0.25;
@@ -98,17 +99,7 @@ function capsules(m: Mover, t: number): number[][] {
     return out;
 }
 
-/** Point in polygon (even-odd). */
-export function insideRing(r: P2[], x: number, y: number): boolean {
-    let inside = false;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-        const [xi, yi] = r[i]!, [xj, yj] = r[j]!;
-        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside;
-}
-
-export const onLane = (h: Hole, x: number, y: number) => h.rings.some((r) => insideRing(r, x, y));
+export const onLane = (h: Hole, x: number, y: number) => h.rings.some((r) => inRing(r, x, y));
 
 /** Every wall as segments [x0, y0, x1, y1]: the rings closed, the inner walls open. */
 export function segmentsOf(h: Hole): number[][] {

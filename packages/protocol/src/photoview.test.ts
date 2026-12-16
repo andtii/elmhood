@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bearingOf, buildingAt, cameraDirection, directionOf, distanceTo, frontSide, inside, sideNameEn, sideNameSv, sidesOf, sideSeen, yawOf, type Pt } from './photoview.ts';
+import { bearingOf, buildingAt, cameraDirection, directionOf, distanceTo, frontSide, sideNameEn, sideNameSv, sidesOf, sideSeen, yawOf, type Pt } from './photoview.ts';
+import { inRing } from './ring.ts';
 
 /** 20 m east-west, 10 m north-south, round (0, 0). North is -z. */
 const HOUSE: Pt[] = [[-10, -5], [10, -5], [10, 5], [-10, 5]];
@@ -72,7 +73,7 @@ test('the front is the side facing the street', () => {
 test('distance and inside', () => {
   assert.equal(distanceTo(HOUSE, 0, 0), 0);
   near(distanceTo(HOUSE, 0, 8), 3);
-  assert.ok(inside(HOUSE, 9, 4) && !inside(HOUSE, 11, 4));
+  assert.ok(inRing(HOUSE, 9, 4) && !inRing(HOUSE, 11, 4));
 });
 
 test('the building somebody stands at: the nearest, and rather one in front of them', () => {

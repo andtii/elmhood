@@ -5,6 +5,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import type { XZ } from '@elmhood/town-kit';
 import type { Field } from './field.ts';
 import { FIELD_RES } from './field.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 export type MergeOptions = {
     /** field cells per terrain cell */
@@ -179,10 +180,7 @@ function convex(l: XZ[]): boolean {
 
 /** Whether a hole is in a polygon: the middle of its first edge. */
 function inside(h: XZ[], l: XZ[]): boolean {
-    const x = (h[0]![0] + h[1]![0]) / 2, z = (h[0]![1] + h[1]![1]) / 2;
-    let on = false;
-    for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i]![1] > z !== l[j]![1] > z && x < ((l[j]![0] - l[i]![0]) * (z - l[i]![1])) / (l[j]![1] - l[i]![1]) + l[i]![0]) on = !on;
-    return on;
+    return inRing(l, (h[0]![0] + h[1]![0]) / 2, (h[0]![1] + h[1]![1]) / 2);
 }
 
 /** Calls `tri` with triangles covering the inside (d < 0), each within one triangle of the terrain

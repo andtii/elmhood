@@ -23,6 +23,7 @@ import { isHouse } from '../../packages/town-kit/src/house-look.ts';
 import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
+import { inRing } from '../../packages/protocol/src/ring.ts';
 
 const load = createRequire(import.meta.url);
 
@@ -105,14 +106,6 @@ const orient = (p: XZ, q: XZ, r: XZ) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - 
 const crosses = (a: XZ, b: XZ, c: XZ, d: XZ) => (orient(a, b, c) > 0) !== (orient(a, b, d) > 0) && (orient(c, d, a) > 0) !== (orient(c, d, b) > 0);
 const segSeg = (a: XZ, b: XZ, c: XZ, d: XZ) => (crosses(a, b, c, d) ? 0 : Math.min(project(a, c, d).d, project(b, c, d).d, project(c, a, b).d, project(d, a, b).d));
 
-export function inRing([x, z]: XZ, r: XZ[]): boolean {
-    let c = false;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-        if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
-    }
-    return c;
-}
-
 /** The polyline moved `off` m to the right of its direction. */
 function offset(pts: XZ[], off: number): XZ[] {
     if (!off) return pts.map((p): XZ => [p[0], p[1]]);
@@ -173,7 +166,7 @@ type Ring = { id: string; ring: XZ[] };
 
 /** Distance from segment a-b to a ring's area (0 inside). */
 export function ringDist(a: XZ, b: XZ, ring: XZ[]): number {
-    if (inRing(a, ring)) return 0;
+    if (inRing(ring, a[0], a[1])) return 0;
     let d = Infinity;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) d = Math.min(d, segSeg(a, b, ring[j], ring[i]));
     return d;
@@ -222,11 +215,11 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
     }
     for (const s of SOLIDS) addRing(walls, { id: 'billboard', ring: footprint(s) });
     for (const e of roads.edges) if (CARS.has(e.kind)) for (let i = 0; i + 1 < e.pts.length; i++) addLine(drive, { a: e.pts[i], b: e.pts[i + 1], w: e.width / 2, e });
-    const inside = (c: Cells<Ring>, p: XZ) => [...c.near(p, p, 0)].some((r) => inRing(p, r.ring));
+    const inside = (c: Cells<Ring>, p: XZ) => [...c.near(p, p, 0)].some((r) => inRing(r.ring, p[0], p[1]));
 
     /** May people walk straight from a to b? `own`: a building whose wall may be near (its door). */
     const clear = (a: XZ, b: XZ, up: boolean, own = '', pad = WALL_CLEAR) => {
-        for (const r of walls.near(a, b, pad)) if (r.id !== own ? ringDist(a, b, r.ring) < pad : inRing(a, r.ring) || inRing(b, r.ring) || inRing([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r.ring) || r.ring.some((p, i) => crosses(a, b, p, r.ring[(i + 1) % r.ring.length]))) return false;
+        for (const r of walls.near(a, b, pad)) if (r.id !== own ? ringDist(a, b, r.ring) < pad : inRing(r.ring, a[0], a[1]) || inRing(r.ring, b[0], b[1]) || inRing(r.ring, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) || r.ring.some((p, i) => crosses(a, b, p, r.ring[(i + 1) % r.ring.length]))) return false;
         if (up) return true;
         for (const r of water.near(a, b, 0.5)) if (ringDist(a, b, r.ring) < 0.5) return false;
         for (const f of fences.near(a, b, 0)) if (crosses(a, b, f.a, f.b)) return false;

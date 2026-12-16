@@ -125,13 +125,3 @@ export function rackPlaces(r: Rack): Place[] {
         return { id, kind, x: bikeHomeX(id), z: bikeHomeZ(id), yaw: r.yaw };
     });
 }
-
-/** Is (x, z) inside a ring? */
-export function inside(ring: readonly [number, number][], x: number, z: number): boolean {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i], [xj, zj] = ring[j];
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-    }
-    return c;
-}

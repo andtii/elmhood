@@ -7,6 +7,7 @@
 // face, along the building's own main direction. A phone's GPS is 3..10 m off and its compass
 // 10..20°, so finer than that would be guessing.
 import { wrapAngle } from './angle.ts';
+import { inRing } from './ring.ts';
 
 export type Pt = [number, number];          // [x, z] world metres (z = -north)
 
@@ -106,18 +107,9 @@ export function sidesOf(ring: Pt[]): Side[] {
     return out;
 }
 
-export function inside(ring: Pt[], x: number, z: number): boolean {
-    let on = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
-        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) on = !on;
-    }
-    return on;
-}
-
 /** Metres from a point to a footprint's walls; 0 inside it. */
 export function distanceTo(ring: Pt[], x: number, z: number): number {
-    if (inside(ring, x, z)) return 0;
+    if (inRing(ring, x, z)) return 0;
     let best = Infinity;
     for (let i = 0; i < ring.length; i++) {
         const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
@@ -159,7 +151,7 @@ export function sideSeen(ring: Pt[], pose: Pose): number | null {
         const [dx, dz] = directionOf(pose.bearing);
         for (const s of sides) score.set(s.i, score.get(s.i)! - (s.nx * dx + s.nz * dz));
     }
-    if (pose.x !== undefined && pose.z !== undefined && !inside(ring, pose.x, pose.z)) {
+    if (pose.x !== undefined && pose.z !== undefined && !inRing(ring, pose.x, pose.z)) {
         const c = centreOf(ring, sides);
         // in the box's own units, so in front of a long side counts as in front of it
         const px = pose.x - c.x, pz = pose.z - c.z;
