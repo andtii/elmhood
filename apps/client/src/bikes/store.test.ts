@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bikeHomeX, bikeHomeZ, bikeId, type BikeMsg } from '@elmhood/protocol';
-import { addSlots, away, bikes, freeSlot, leave, nearestBike, onBikes, paintOf, removeSlots, resetBikes, riders, slots, standing, take, type Slot } from './store.ts';
+import { addHandSlots, addSlots, away, bikes, freeSlot, leave, nearestBike, onBikes, paintOf, removeSlots, resetBikes, riders, slots, standing, take, tileSlotsCame, type Slot } from './store.ts';
 
 const sent: BikeMsg[] = [];
 let off = 0;
@@ -68,6 +68,16 @@ describe('bicycles', () => {
         resetBikes();
         expect(off).toBe(1);
         expect(standing(A)).toBe(A.id);
+    });
+    it('a stand put out by hand over the border is back when the tile it stands in comes again', () => {
+        const own = slot(260, -10, true), over = slot(249, -10, true);    // one stand, across x = 250
+        addHandSlots([own, over]);
+        removeSlots('+0_+0');
+        expect([slots.has(own.id), slots.has(over.id)]).toEqual([true, false]);
+        tileSlotsCame('+0_+0', [A]);
+        expect([slots.has(A.id), slots.has(B.id), slots.has(over.id)]).toEqual([true, false, true]);
+        expect(nearestBike(249, 100, -9, 2)?.id).toBe(over.id);
+        removeSlots('+1_+0');
     });
     it('a tile leaves with its places; a bicycle has one colour everywhere', () => {
         removeSlots('+0_+0');

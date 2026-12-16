@@ -46,6 +46,20 @@ export function addSlots(list: Slot[]) {
     }
     if (list.length) bikes.version++;
 }
+/** Places put out by hand, by the tile they stand in: a stand can reach over its own tile's border, and
+ *  whoever put it there doesn't hear when that neighbour goes and comes back. */
+const byHand = new Map<string, Map<number, Slot>>();
+export function addHandSlots(list: Slot[]) {
+    for (const s of list) {
+        const t = tileAt(s.x, s.z);
+        let m = byHand.get(t);
+        if (!m) byHand.set(t, m = new Map());
+        m.set(s.id, s);
+    }
+    addSlots(list);
+}
+/** A tile has come, with the places in its own stands: those put there by hand are back too. */
+export function tileSlotsCame(tile: string, list: Slot[]) { addSlots([...list, ...(byHand.get(tile)?.values() ?? [])]); }
 /** A tile has gone. */
 export function removeSlots(tile: string) {
     const m = tileSlots.get(tile);
@@ -54,7 +68,7 @@ export function removeSlots(tile: string) {
     tileSlots.delete(tile);
     bikes.version++;
 }
-bikePlaces.take = (p) => addSlots([{ ...p, id: bikeId(p.x, p.z) }]);
+bikePlaces.take = (p) => addHandSlots([{ ...p, id: bikeId(p.x, p.z) }]);
 
 /** The bicycle standing in place `s`, or 0. */
 export function standing(s: Slot): number {

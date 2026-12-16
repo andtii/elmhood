@@ -960,7 +960,7 @@ Content workflow: `town/folk/README.md`.
 | "Cykla" / "Ställ cykeln" / "Kliv av" (X, the gamepad's RB, a tap; zone E) | `BikePrompt.tsx`, `ui.ts` |
 
 - **A bicycle's id is its home**: the place in a stand where it lives (`bikeId(x, z)`), so nobody keeps a list of them. Its colour follows from the id. The server knows only those away from home; a ridden one is where its rider is, so nothing is sent while somebody rides.
-- Rideable: the bicycles in the pipeline's stands (`bicycle_parking`, `rack`) and at the kit's `bikeHoops` (town-kit hands the game the places: `bikePlaces`). A tile's own bicycles drawn by hand are scenery.
+- Rideable: the bicycles in the pipeline's stands (`bicycle_parking`, `rack`) and at the kit's `bikeHoops` (town-kit hands the game the places: `bikePlaces`; a stand may reach over its tile's border). A tile's own bicycles drawn by hand are scenery.
 - It stays by whoever takes it: you stay where you are, it comes to you. Get off anywhere and it stands on its kickstand beside you. A loose one nobody has been within 70 m of for 3 minutes goes home, one in another stand's place after 20, when nobody is near its home either. Leaving the game, a jump, flying and kurragömma get you off.
 - Riding: forward pedals (8 m/s, 11 with Shift or Spring), back brakes and then pushes it backwards, Space brakes hard. It turns to where you look; A, D and the stick steer. No stairs, no walls, nothing steeper than about 18°.
 - Cars, animals and townsfolk see a player. For others your `anim` is `idle` while you ride; they draw the bicycle because the server says you ride it.

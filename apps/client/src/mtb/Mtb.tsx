@@ -13,7 +13,7 @@ import { heightAt } from '../world/terrain.ts';
 import { me } from '../state.ts';
 import { sledding } from '../sledding/state.ts';
 import { environment } from '../sky/environment.ts';
-import { addSlots, slots, type Slot } from '../bikes/store.ts';
+import { addHandSlots, type Slot } from '../bikes/store.ts';
 import { HOOPS, MTB_TRAILS, type MtbTrail } from './trails.ts';
 
 /** Drawn within this (m) of a trail's foot, let go beyond DROP. */
@@ -139,7 +139,7 @@ export const Mtb = component((ctx) => {
     dirt.receiveShadow = true; posts.castShadow = true;
     root.add(dirt, posts);
     const rapier = useRapier();
-    let colliders: number[] = [], built = false, lookIn = 0, hoops: Slot[] = [];
+    let colliders: number[] = [], built = false, lookIn = 0;
     let signs: Group[] = [];
     const foot = MTB_TRAILS.map((t) => t.pts.at(-1)!);
 
@@ -147,7 +147,6 @@ export const Mtb = component((ctx) => {
         const world = rapier.world;
         for (const h of colliders) { const c = world?.getCollider(h); if (c) world!.removeCollider(c, false); }
         colliders = [];
-        hoops = [];
         dirt.geometry.dispose(); dirt.geometry = new MeshBuilder().geometry();
         posts.geometry.dispose(); posts.geometry = new MeshBuilder().geometry();
         for (const s of signs) { s.removeFromParent(); disposeSign(s); }
@@ -163,8 +162,6 @@ export const Mtb = component((ctx) => {
         const d = Math.min(...foot.map(([x, z]) => Math.hypot(x - px, z - pz)));
         if (d > DROP) { if (built) drop(); return; }
         dirt.visible = !sledding.snow;    // under the snow
-        // the bicycles' places go with their tile (bikes/store.ts): back with it when it loads again
-        if (built && hoops.some((h) => !slots.has(h.id))) addSlots(hoops);
         if (built || d > NEAR) return;
         const R = rapier.rapier, world = rapier.world;
         if (!R || !world) return;
@@ -178,8 +175,7 @@ export const Mtb = component((ctx) => {
             const col = b.trimesh();
             if (col) colliders.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle);
         }
-        hoops = places;
-        addSlots(hoops);
+        addHandSlots(places);
         dirt.geometry.dispose(); dirt.geometry = dm.geometry();
         posts.geometry.dispose(); posts.geometry = pm.geometry();
         signs = made as Group[];
