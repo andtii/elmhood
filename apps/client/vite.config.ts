@@ -31,6 +31,7 @@ import { POPULATION, townPopulation } from './src/townsfolk/plan.ts';
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
+import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
 import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
@@ -194,21 +195,19 @@ function devSecret(name: string): string {
  * your player's "role" to "admin" in node_modules/.elmhood-players.json.
  */
 function devAccounts(): Plugin {
-    const file = fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url));
-    const load = () => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return undefined; } };
+    const playersFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url)));
     // friends (packages/protocol/src/friends.ts) beside the players, in a file of their own
-    const friendsFile = fileURLToPath(new URL('./node_modules/.elmhood-friends.json', import.meta.url));
-    const loadFriends = () => { try { return JSON.parse(readFileSync(friendsFile, 'utf8')); } catch { return undefined; } };
+    const friendsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-friends.json', import.meta.url)));
     // groups and their kept lines (packages/protocol/src/groups.ts), another file
-    const groupsFile = fileURLToPath(new URL('./node_modules/.elmhood-groups.json', import.meta.url));
+    const groupsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-groups.json', import.meta.url)));
     // the dots on planned wishes (packages/protocol/src/dots.ts), another
-    const dotsFile = fileURLToPath(new URL('./node_modules/.elmhood-dots.json', import.meta.url));
-    const loadDots = () => { try { return JSON.parse(readFileSync(dotsFile, 'utf8')); } catch { return undefined; } };
+    const dotsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-dots.json', import.meta.url)));
     const planned = async () => readBoard(await (await wishesFeed().reply()).json())?.planned.map((w) => w.n) ?? [];
-    const loadGroups = () => { try { return JSON.parse(readFileSync(groupsFile, 'utf8')); } catch { return undefined; } };
     // the arcade's top list (packages/protocol/src/scores.ts), one more file; one store, for its rate limit
-    const scoresFile = fileURLToPath(new URL('./node_modules/.elmhood-scores.json', import.meta.url));
-    const scores = memoryScoreStore((() => { try { return JSON.parse(readFileSync(scoresFile, 'utf8')); } catch { return undefined; } })());
+    const scoresFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-scores.json', import.meta.url)));
+    const scores = memoryScoreStore(scoresFile.load());
+    // one request at a time, from reading the files to writing them
+    const turn = oneAtATime();
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         const key = devSecret('JOIN_KEY');
         const clientId = devSecret('GOOGLE_CLIENT_ID'), clientSecret = devSecret('GOOGLE_CLIENT_SECRET');
@@ -250,33 +249,37 @@ function devAccounts(): Plugin {
         for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, SCORES_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
-            req.on('end', async () => {
+            req.on('end', () => void turn(async () => {
                 if (!key) {
                     res.setHeader('content-type', 'application/json');
                     res.end(JSON.stringify({ off: true }));
                     return;
                 }
-                const store = memoryAdminStore(load());
+                const store = memoryAdminStore(playersFile.load());
                 const headers = new Headers();
                 for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
                 const request = new Request(`http://${req.headers.host ?? 'localhost'}${(req as { originalUrl?: string }).originalUrl ?? path}`, { method: req.method, headers, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body });
-                const friends = memoryFriendStore(() => store.rows.players, loadFriends());
-                const groups = memoryGroupStore(() => store.rows.players, loadGroups());
-                const dots = memoryDotStore(() => store.rows.players, loadDots());
+                const friends = memoryFriendStore(() => store.rows.players, friendsFile.load());
+                const groups = memoryGroupStore(() => store.rows.players, groupsFile.load());
+                const dots = memoryDotStore(() => store.rows.players, dotsFile.load());
                 const r = path === SCORES_PATH ? await handleScores(request, store, scores) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')) }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
-                writeFileSync(file, JSON.stringify(store.rows));
-                if (path === FRIENDS_PATH) writeFileSync(friendsFile, JSON.stringify(friends.rows));
-                if (path === DOTS_PATH) writeFileSync(dotsFile, JSON.stringify(dots.rows));
-                if (path === GROUPS_PATH) writeFileSync(groupsFile, JSON.stringify(groups.rows));
-                if (path === SCORES_PATH && req.method === 'POST') writeFileSync(scoresFile, JSON.stringify(scores.rows));
+                playersFile.save(store.rows);
+                if (path === FRIENDS_PATH) friendsFile.save(friends.rows);
+                if (path === DOTS_PATH) dotsFile.save(dots.rows);
+                if (path === GROUPS_PATH) groupsFile.save(groups.rows);
+                if (path === SCORES_PATH && req.method === 'POST') scoresFile.save(scores.rows);
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
                 res.setHeader('set-cookie', r.headers.getSetCookie());
                 res.end(await r.text());
-            });
+            }).catch((err) => {
+                console.error(err);
+                res.statusCode = 500;
+                res.end();
+            }));
         });
     };
     return { name: 'elmhood:dev-accounts', configureServer: mw, configurePreviewServer: mw };
