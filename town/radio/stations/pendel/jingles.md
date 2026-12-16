@@ -24,7 +24,7 @@ Hundrafyra komma noll!
 [End]
 ```
 
-## 2. I tid, som alltid
+## 2. Häng med ut
 
 ```
 Europop radio jingle, bouncy synth bass, four-on-the-floor, cheerful female and male harmony vocals, short catchy station ident, Swedish lyrics
@@ -33,11 +33,11 @@ Europop radio jingle, bouncy synth bass, four-on-the-floor, cheerful female and 
 ```
 [Intro]
 Pendel hundrafyra
-I tid, som alltid!
+Häng med ut!
 [End]
 ```
 
-## 3. Pendlarnas kanal
+## 3. Alltid på väg
 
 ```
 driving electro jingle, arpeggiated synths, gated snare, vocoder lead, confident female backing vocals, radio ident, short, Swedish lyrics
@@ -45,12 +45,12 @@ driving electro jingle, arpeggiated synths, gated snare, vocoder lead, confident
 
 ```
 [Intro]
-Pendlarnas kanal
+Alltid på väg
 Pendel hundrafyra!
 [End]
 ```
 
-## 4. Tåg, tempo, morgonkaffe
+## 4. Tempo, sol och morgonkaffe
 
 ```
 nu-disco radio jingle, funky slap synth bass, handclaps, bright female vocal trio, sunny morning energy, short station ident, Swedish lyrics
@@ -58,7 +58,7 @@ nu-disco radio jingle, funky slap synth bass, handclaps, bright female vocal tri
 
 ```
 [Intro]
-Tåg, tempo, morgonkaffe
+Tempo, sol och morgonkaffe
 Pendel hundrafyra!
 [End]
 ```
@@ -76,15 +76,15 @@ Hela natten lång
 [End]
 ```
 
-## 6. Alltid på rätt spår
+## 6. Upp och ut
 
 ```
-euphoric synthpop jingle, rising synth arpeggio, big gated drums, train horn sound effect, bright female lead vocal, short radio ident, Swedish lyrics
+euphoric synthpop jingle, rising synth arpeggio, big gated drums, whoosh sound effect, bright female lead vocal, short radio ident, Swedish lyrics
 ```
 
 ```
 [Intro]
-Alltid på rätt spår
+Upp, upp och ut!
 Pendel hundrafyra, komma noll!
 [End]
 ```
