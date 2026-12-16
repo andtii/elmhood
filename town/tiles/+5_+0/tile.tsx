@@ -5,11 +5,13 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { MeshBuilder, Signs, bench, bollard, frameBox, LocalFrame, picnicTable, type SignStyle, type Yard } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, Signs, bench, billboard, blueSign, bollard, flowerBarrel, frameBox, freightContainer, meshFence, picnicTable, planter,
+    rampWall, tallLamp, timberRack, trolleyShelter, type SignStyle, type Yard,
+} from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
-import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
-import { barrel, billboard, blueSign, container, meshFence, planter, rampWall, tallLamp, timberRack, trolleyShelter, type Lamp } from './lot.ts';
+import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { ENTRANCES, rowFrame } from './row.ts';
 import { drawWillys } from './willysMark.ts';
 
@@ -60,7 +62,7 @@ export default component<TileLayerProps>((ctx) => {
     for (const u of [91.2, 106.5, 120.6]) signs.add(blueSign(b, ...P(u, 14.4), A + Math.PI), 0.56, wheelchair);
 
     // ---- along the pavement
-    for (const u of [1.5, 18.5, 24.2, 29, 41, 46.5, 64, 69.4, 80.5, 91, 108.5, 113.8, 124, 136]) barrel(b, ...P(u, 5.75), u);
+    for (const u of [1.5, 18.5, 24.2, 29, 41, 46.5, 64, 69.4, 80.5, 91, 108.5, 113.8, 124, 136]) flowerBarrel(b, ...P(u, 5.75), u);
     for (const e of ENTRANCES) for (const d of [-1, 1]) planter(b, ...P(e.u + d * (e.porch / 2 + 0.2), 6.1), A, Math.round(e.u) + d + 1);
     for (const u of [95.6, 97.2, 101.6, 103.2]) bollard(b, ...P(u, 6.6));
     for (const u of [20, 66, 110]) bench(b, ...P(u, 0.7), A + Math.PI, 1.8);
@@ -73,7 +75,7 @@ export default component<TileLayerProps>((ctx) => {
     for (const [u, w] of [[79.6, 2.2], [84.4, 3]]) { const [x, z] = P(u, -64.4), g = new LocalFrame(x, z, A, b.y(x, z)); frameBox(b.m, g, -w / 2, w / 2, -0.6, 0.6, 0.35, 1.15, new Color('#d9dad7')); for (const e of [-w / 2 + 0.1, w / 2 - 0.1]) frameBox(b.m, g, e - 0.05, e + 0.05, -0.5, 0.5, -0.2, 0.35, new Color('#8f9699')); }
     // Jem & Fix's yard
     const RUST = new Color('#7a2a24'), NAVY = new Color('#1f4f86');
-    container(b, ...P(-13, -62.6), A, 12, RUST); container(b, ...P(-3, -62.6), A, 6, NAVY); container(b, ...P(5, -62.6), A, 6, RUST);
+    freightContainer(b, ...P(-13, -62.6), A, 12, RUST); freightContainer(b, ...P(-3, -62.6), A, 6, NAVY); freightContainer(b, ...P(5, -62.6), A, 6, RUST);
     // (along its south-west edge, from (-7, -19) to (-34, -53))
     for (const t of [0.14, 0.38, 0.62, 0.86]) timberRack(b, ...P(-5.2 - 27.7 * t, -19.6 - 34.4 * t), A + Math.atan2(34.4, 27.7), 8.4);
     for (const [u, v] of [[-5, -24], [-8, -30], [-13, -40], [-18, -50]]) { const [x, z] = P(u, v), g = new LocalFrame(x, z, A, b.y(x, z)); frameBox(b.m, g, -0.6, 0.6, -0.4, 0.4, 0, 0.14, new Color('#b8915f')); frameBox(b.m, g, -0.55, 0.55, -0.38, 0.38, 0.14, 1.1, new Color('#d8d6d0')); frameBox(b.solid, g, -0.6, 0.6, -0.4, 0.4, -0.2, 1.1, RUST); }
