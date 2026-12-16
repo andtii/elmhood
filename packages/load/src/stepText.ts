@@ -63,7 +63,7 @@ export function stepLines(r: Run): string[] {
         ...table([['Delar, per uppdatering', 'klocka', 'processor', 'längst'], ...names.map((n) => [`  ${n}`, mean((b) => part(b, n)[1]).toFixed(2), mean((b) => part(b, n)[2]).toFixed(2), decimals(Math.max(...beats.map((b) => part(b, n)[3])))])]),
         ...table([
             ['Processortid, ms per sekund', 'kör', 'redo men får vänta'], ['  hela servern', sec((b) => b.processSec), ''],
-            ['  varav uppdateringarna', sec((b) => (b.cpu[0] < 0 ? -1 : b.cpu[0] * 15)), ''], ['  varav att läsa meddelanden', sec((b) => b.readCpuSec), ''], ['  varav mätningen själv', sec((b) => b.costSec), ''],
+            ['  varav uppdateringarna', sec((b) => (b.cpu[0] < 0 ? -1 : b.cpu[0] * 15)), ''], ['  varav att läsa meddelanden', sec((b) => b.readCpuSec), ''], ['  varav mätningen själv', sec((b) => b.costSec), ''], ['  i systemets kärna (nätet, klockor, att väcka trådar)', sec((b) => b.systemSec ?? -1), ''],
             ...threads.map((n) => [`  trådar ${n}, ${Math.max(...beats.map((b) => thread(b, n)[1]))} st`, sec((b) => thread(b, n)[2]), sec((b) => thread(b, n)[3])]),
         ]),
         `Maskinen visar ${beats[0]!.cores < 0 ? 'okänt antal' : beats[0]!.cores} processorer, och Velt räknar med ${beats[0]!.workers} arbetstrådar. Tid som togs från den: ${sec((b) => b.stealSec)} ms per sekund. Låg i nätverkets köer, som mest: ${queue((b) => b.unsent)} ut, ${queue((b) => b.unread)} in.`,

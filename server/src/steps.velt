@@ -117,7 +117,7 @@ export class Update {
 }
 
 /** The processor's figures at a moment. */
-type Use = { at: number; process: number; periods: number; held: number; steal: number; threads: Map<string, number[]> };
+type Use = { at: number; process: number; system: number; periods: number; held: number; steal: number; threads: Map<string, number[]> };
 
 export class StepMeter {
   private late: Times = noTimes();
@@ -134,7 +134,7 @@ export class StepMeter {
   private gap: number = 0;
   private tardy: number = 0;
   private least: Map<i64, number> = new Map<i64, number>();
-  private use: Use = { at: 0, process: -1, periods: -1, held: -1, steal: -1, threads: new Map<string, number[]>() };
+  private use: Use = { at: 0, process: -1, system: -1, periods: -1, held: -1, steal: -1, threads: new Map<string, number[]>() };
   /** updates handed over and not yet written: their time and when; and those written since it was last told, as it is told */
   private out: Map<string, number> = new Map<string, number>();
   private done: string[] = [];
@@ -235,10 +235,10 @@ export class StepMeter {
     const out: Steps = {
       span: Math.round(now - was.at), late: this.late, work: this.work, cpu: this.cpu, waited: this.waited, writing: this.writing,
       parts: this.parts, news: this.news, reads: this.reads, readCpu: tenth(this.readCpu), gap: tenth(this.gap), tardy: this.tardy,
-      process: grown(process, was.process), threads: kinds, workers, cores, periods: grown(m.periods, was.periods), held: grown(m.held, was.held), steal: grown(steal, was.steal),
+      process: grown(process, was.process), system: grown(m.system, was.system), threads: kinds, workers, cores, periods: grown(m.periods, was.periods), held: grown(m.held, was.held), steal: grown(steal, was.steal),
       unsent: queued[0], unread: queued[1], cost: tenth(one * (this.clocks as number)),
     };
-    this.use = { at: now, process, periods: m.periods, held: m.held, steal, threads: map };
+    this.use = { at: now, process, system: m.system, periods: m.periods, held: m.held, steal, threads: map };
     this.late = noTimes();
     this.work = noTimes();
     this.cpu = noTimes();

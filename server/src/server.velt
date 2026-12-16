@@ -38,7 +38,7 @@ async function sendQuietly(ws: WebSocket, text: string, kind: i64 = OUT_REST) {
 }
 
 async function reply(ws: WebSocket, msg: ServerMessage) {
-  await sendQuietly(ws, JSON.stringify(msg), msg.type === "cars" ? OUT_CARS : OUT_REST);
+  await sendQuietly(ws, JSON.stringify(msg), OUT_REST);
 }
 
 // Handles one text message; false when the client leaves.
@@ -537,6 +537,26 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     }
     const t = performance.now();
     const sends: Promise<void>[] = [];
+    // the cars before anything is sent: a player's snapshot and cars, handed over one after the other,
+    // go to the socket in one write, and the writes cost more than what is in them
+    const pace = out.length > 0 ? roadPace(now) : 1;
+    if (crossings != null && out.length > 0 && now >= closingsAt) {
+      closingsAt = now + CLOSINGS_EVERY;
+      const closings = closingsNow(crossings, now);
+      world.with((w) => { w.closings = closings; });
+    }
+    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace));
+    const carTexts = new Map<i64, string[]>(); // by player, encoded; more than one where towns meet
+    for (const c of cars) {
+      const text = JSON.stringify(c.msg);
+      const had = carTexts.get(c.id);
+      if (had == null) {
+        carTexts.set(c.id, [text]);
+      } else {
+        had.push(text);
+      }
+    }
+    u?.part("bilarna");
     // the same for everybody: the time and the games, encoded once
     const head = `{"type":"snapshot","t":${JSON.stringify(t)},"entities":`;
     const tail = `,"games":${JSON.stringify(games)}`;
@@ -548,10 +568,21 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       tests = tests || o.test;
       const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
       sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}${u != null && o.test ? `,"steps":${u.steps(t, g < written.length ? written[g] : "")}` : ""}}`, OUT_SNAP));
+      for (const text of carTexts.get(o.id) ?? []) {
+        sends.push(sendQuietly(o.socket, text, OUT_CARS));
+      }
+      carTexts.delete(o.id);
       if (u != null && (i + 1 == out.length || i % GROUP == GROUP - 1)) {
         steps.with((s) => s.hand(g, t, performance.now()));
         spawn(turn(steps, g, t));
       }
+    }
+    // (somebody who gets no snapshot this time: in a match)
+    for (const c of cars) {
+      for (const text of carTexts.get(c.id) ?? []) {
+        sends.push(sendQuietly(c.socket, text, OUT_CARS));
+      }
+      carTexts.delete(c.id);
     }
     u?.part("meddelandena");
     const change = steps.with((s) => s.town(tests));
@@ -563,17 +594,6 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       sends.push(reply(b.socket, { type: "bodies", list: b.list }));
     }
     u?.part("lösa saker");
-    const pace = out.length > 0 ? roadPace(now) : 1;
-    if (crossings != null && out.length > 0 && now >= closingsAt) {
-      closingsAt = now + CLOSINGS_EVERY;
-      const closings = closingsNow(crossings, now);
-      world.with((w) => { w.closings = closings; });
-    }
-    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace));
-    for (const c of cars) {
-      sends.push(reply(c.socket, c.msg));
-    }
-    u?.part("bilarna");
     const online: OnlineOutgoing[] = world.with((w) => w.onlineTick());
     for (const o of online) {
       sends.push(reply(o.socket, { type: "online", players: o.players }));

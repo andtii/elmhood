@@ -283,7 +283,16 @@ longer than 180 s. `packages/traffic/src/gridlock.test.ts` holds each rule, and 
   with no allocation. With 40 cars, the drawing is 4 instanced draw calls, and colliders are ≤ 40
   kinematic cuboids within 80 m. Physics stays ≤ 2 ms per frame on a mid-range phone. Each PR
   measures frame and tick time with and without traffic.
-- Server: 10 Hz, O(cars). A velt test measures the tick time in the real town.
+- Server: 15 Hz, O(cars). A velt test measures the tick time in the real town.
+  - Who knows what is never listed: a client knows the cars round the tile it was in at the last
+    update, as their clients were told of them then (`Car.toldVer`, `toldTile`), so `batches` looks
+    only at what changed since, and at every car only for a client that changed tile.
+  - The players are worked out once an update for all the towns' graphs (`people.ts`): their tiles,
+    who is on foot, who stands still. A graph with no cars and nobody near its lanes does nothing.
+  - `server/tests/traffic.bench.velt` measures it without sockets, on the walks of a load test's
+    players (`tools/scripts/traffic-walk.ts`), and prints a sum over every segment sent to every
+    player: a change that should move no car prints the same sum before and after. 50 spread
+    players and 375 cars: 1.6..1.8 ms an update before this, 0.4..0.5 after (Apple M4, one core).
 - Network: about 1 KB/s per player, measured in the two-browser check.
 
 ## Stages

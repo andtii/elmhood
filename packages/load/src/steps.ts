@@ -71,7 +71,7 @@ export type Beat = {
     n: number; late: Three; work: Three; cpu: Three; waited: Three; writing: Three; news: Three;
     /** mean on the clock, mean of processor time (-1: unknown), longest on the clock */
     parts: [name: string, clock: number, cpu: number, longest: number][];
-    readsSec: number; readCpuSec: number; processSec: number; stealSec: number; costSec: number;
+    readsSec: number; readCpuSec: number; processSec: number; /** of it, in the system's kernel; missing in tests from before it was told */ systemSec?: number; stealSec: number; costSec: number;
     /** ms a second: ran, and stood ready without a processor */
     threads: [name: string, n: number, runSec: number, readySec: number][];
     workers: number; cores: number; unsent: number; unread: number;
@@ -81,7 +81,7 @@ export function beatOf(s: Steps): Beat {
     return {
         n, late: three(s.late), work: three(s.work), cpu: three(s.cpu), waited: three(s.waited), writing: three(s.writing), news: three(s.news),
         parts: s.parts.map((p: PartTimes) => [p.name, p.clock / Math.max(1, n), p.cpu < 0 ? -1 : p.cpu / Math.max(1, n), p.max].map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)) as Beat['parts'][0]),
-        readsSec: per(s.reads), readCpuSec: per(s.readCpu), processSec: per(s.process), stealSec: per(s.steal), costSec: per(s.cost),
+        readsSec: per(s.reads), readCpuSec: per(s.readCpu), processSec: per(s.process), systemSec: per(s.system ?? -1), stealSec: per(s.steal), costSec: per(s.cost),
         threads: s.threads.map((t: Threads) => [t.name, t.n, per(t.run), per(t.ready)]), workers: s.workers, cores: s.cores, unsent: s.unsent, unread: s.unread,
     };
 }

@@ -12,17 +12,16 @@
 import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, densityOf, smallLoops, TILE_SPAN } from './graph.ts';
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
+import { People, type Spot, type TileBox, tileBox } from './people.ts';
 
-/** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s);
- *  `rides`: in a train (apps/client/src/trains/riding.ts), so seen from but never stopped for. */
-export type Spot = { id: number; x: number; z: number; vx: number; vz: number; rides?: boolean };
+export { ACTIVE, type Spot } from './people.ts';
+
 /** Something lying in the road that cars stop for: a loose prop at rest (r: its radius, m). */
 export type Thing = { x: number; z: number; r: number };
 /** What one client should be sent this tick: changed or new segments, and cars it can drop. */
 export type CarBatch = { client: number; list: CarSeg[]; gone: number[] };
 
-/** Tiles within this many tiles of a player have traffic; clients see INTEREST tiles around them. */
-export const ACTIVE = 2;
+/** Clients see the cars within this many tiles of theirs (traffic is within ACTIVE: people.ts). */
 export const INTEREST = 1;
 export const MAX_CARS = 400;
 /** New cars appear at least this far from every player (m), or this far at a dead end or a garage. */
@@ -65,8 +64,6 @@ export const DEADLOCK_WAIT = 3000; // ms: after this long, the car waiting longe
 export const PERSON_WAIT = 60000;
 /** ms: a car that has not moved for this long, farther than SPAWN_HIDDEN from every player, leaves */
 export const STUCK_GONE = 90000;
-/** m a player may shuffle about and still count as standing still */
-const STILL_MOVE = 0.5;
 
 // level crossings (packages/protocol/src/crossings.ts says when they are closed)
 const GATE_LANE = 4;             // m: a lane passing this close to a crossing's middle goes over it
@@ -112,6 +109,8 @@ type Car = {
   hurryAt: number;     // server ms when it was last in the way of getting off a closed one, itself or for a car behind (-1: never)
   leave: boolean;      // the deadlock breaker takes it off the road at the next tick
   ver: number;
+  toldVer: number;     // its version and tile when the clients were last told (batches; 0: they never were)
+  toldTile: number;
 };
 
 type Plan = { req: number; reqV: number; cap: number };
@@ -120,8 +119,8 @@ type Plan = { req: number; reqV: number; cap: number };
 export type Beyond = { gap: number; v: number };
 /** A car that reached a link node, for the other town's graph to take on (links.ts). */
 export type Handed = { id: number; kind: number; v: number; over: number; t: number; node: number };
-/** Where a player stood still from (server ms). */
-type Still = { x: number; z: number; since: number };
+/** A car that went: its id, and the tile the clients were told it was in. */
+type Left = { id: number; tile: number };
 type Proj = { s: number; d: number };
 
 function q(v: number): number { return Math.round(v * 1000) / 1000; }
@@ -189,7 +188,11 @@ function gently(v: number, D: number): boolean {
 export class Traffic {
   g: Graph;
   cars: Map<number, Car> = new Map<number, Car>();
-  private known: Map<number, Map<number, number>> = new Map<number, Map<number, number>>();
+  // the clients of the last batches, and the tile each was in: what one knows follows from that and from what each
+  // car's clients were told (Car.toldVer, toldTile), so only what changed since has to be looked at
+  private toldId: number[] = [];
+  private toldAt: number[] = [];
+  private left: Left[] = [];
   private nextId: number = 1;
   private rng: number = 12345;
   private laneCars: Map<number, Car[]> = new Map<number, Car[]>();
@@ -200,7 +203,6 @@ export class Traffic {
   private loopUse: number[] = [];  // cars on each small loop, and coming into it
   private loopSlots: number[] = []; // cars each small loop's lanes hold waiting, bumper to bumper
   private loopCar: number[] = [];   // a car on each small loop (-1: none), for the wait-for graph
-  private still: Map<number, Still> = new Map<number, Still>();
   private mark: Map<number, number> = new Map<number, number>();
   private personWait: boolean = false; // the car being decided waits for someone at a crossing or in a junction ahead
   private tr: Travel = { d: 0, v: 0 };
@@ -208,9 +210,10 @@ export class Traffic {
   private plan: Plan = { req: 0, reqV: 0, cap: 0 };
   private pr: Proj = { s: 0, d: 0 };
   private now: number = 0;
+  private crowd: People = new People();
   private people: Spot[] = [];
-  /** every player, riders too: where cars may appear out of sight */
-  private all: Spot[] = [];
+  /** the tiles with lanes: with nobody near them and no cars there is nothing to do */
+  private box: TileBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
   private props: Thing[] = [];
   // the paths ahead of the car being decided, and how far ahead of it each starts (m)
   private routeLane: number[] = [];
@@ -254,6 +257,9 @@ export class Traffic {
     this.g = g;
     this.rng = 1 + (Math.abs(Math.floor(seed)) % 2147483646);
     this.loops = smallLoops(g);
+    const tiles: number[] = [];
+    for (const k of g.tileLanes.keys()) tiles.push(k);
+    this.box = tileBox(tiles);
     for (let i = 0; i < this.loops.len.length; i++) { this.loopUse.push(0); this.loopSlots.push(0); this.loopCar.push(-1); }
     for (let i = 0; i < g.paths.length; i++) {
       const k = this.loops.of[i];
@@ -332,26 +338,19 @@ export class Traffic {
     return this.rng / 2147483647;
   }
 
-  /** Moves the traffic to server time `now` (ms) with these players in town and these props at rest. */
-  step(now: number, players: Spot[], props: Thing[] = []) {
+  /** Moves the traffic to server time `now` (ms) with these players in town and these props at rest. `crowd`: the same
+   *  players, worked out once (People.update) for all the graphs stepped to `now`; left out, this graph does it. */
+  step(now: number, players: Spot[], props: Thing[] = [], crowd: People | null = null) {
     const t = Math.floor(now);
     this.now = t;
-    this.handed = [];
-    this.all = players;
-    const walkers: Spot[] = [];
-    for (const p of players) {
-      if (!(p.rides ?? false)) walkers.push(p);
-    }
-    this.people = walkers;
+    if (this.handed.length > 0) this.handed = [];
+    if (crowd !== null) this.crowd = crowd;
+    else this.crowd.update(t, players);
+    this.people = this.crowd.walkers;
+    if (this.cars.size == 0 && !this.crowd.near(this.box)) return;
     this.props = props;
     this.busy = this.fixedBusy >= 0 ? this.fixedBusy : trafficFactor(swedishTime(t, this.local).h, this.local.weekend);
-    const active: Set<number> = new Set<number>();
-    for (const p of players) {
-      const k = tileKey(p.x, p.z);
-      for (let dx = -ACTIVE; dx <= ACTIVE; dx++) {
-        for (let dy = -ACTIVE; dy <= ACTIVE; dy++) active.add(k + dx * TILE_SPAN + dy);
-      }
-    }
+    const active = this.crowd.active;
     // where every car is now; drop cars at the end of their trip or off the active tiles
     const P = this.g.paths;
     const drop: number[] = [];
@@ -373,8 +372,7 @@ export class Traffic {
       // the last resort: a car stuck this long where nobody can see it leaves (another comes)
       else if (c.stillAt >= 0 && t - this.stuckSince(c) >= STUCK_GONE && this.nearestPlayer(c.x, c.z) >= SPAWN_HIDDEN) { drop.push(c.id); this.cleared++; }
     }
-    for (const id of drop) this.cars.delete(id);
-    this.trackStill(t);
+    for (const id of drop) this.remove(id);
 
     // who is on which path (sorted along it) and which junction connectors are reserved
     this.laneCars.clear();
@@ -410,29 +408,18 @@ export class Traffic {
     this.spawn(t, players, active);
   }
 
-  /** Since when each player has stood (nearly) still. */
-  private trackStill(t: number) {
-    const seen: Set<number> = new Set<number>();
-    for (const p of this.people) {
-      seen.add(p.id);
-      const s = this.still.get(p.id);
-      if (s === undefined || len2(p.x - s.x, p.z - s.z) > STILL_MOVE) this.still.set(p.id, { x: p.x, z: p.z, since: t });
-    }
-    const gone: number[] = [];
-    for (const id of this.still.keys()) if (!seen.has(id)) gone.push(id);
-    for (const id of gone) this.still.delete(id);
-  }
-
-  /** ms player `p` has stood still. */
-  private stillFor(p: Spot): number {
-    const s = this.still.get(p.id);
-    return s === undefined ? 0 : this.now - s.since;
+  /** Takes car `id` off the road. */
+  private remove(id: number) {
+    const c = this.cars.get(id);
+    if (c === undefined) return;
+    if (c.toldVer > 0) this.left.push({ id, tile: c.toldTile });
+    this.cars.delete(id);
   }
 
   /** Car `c` has waited PERSON_WAIT for someone, and `o` has stood still that long: it goes on at walking pace. */
   private waitedOut(c: Car, o: Spot): boolean {
     if (this.hurries(c)) return true;
-    return c.personAt >= 0 && this.now - c.personAt >= PERSON_WAIT && this.stillFor(o) >= PERSON_WAIT;
+    return c.personAt >= 0 && this.now - c.personAt >= PERSON_WAIT && this.crowd.stillFor(o) >= PERSON_WAIT;
   }
 
   /**
@@ -486,7 +473,7 @@ export class Traffic {
   /** Distance from (x, z) to the nearest player (m). */
   private nearestPlayer(x: number, z: number): number {
     let best = 1e9;
-    for (const p of this.all) best = Math.min(best, len2(p.x - x, p.z - z));
+    for (const p of this.crowd.all) best = Math.min(best, len2(p.x - x, p.z - z));
     return best;
   }
 
@@ -874,7 +861,7 @@ export class Traffic {
         for (const p of players) if (len2(p.x - c.x, p.z - c.z) < THIN_HIDDEN) far = false;
         if (far) leave.push(c.id);
       }
-      for (const id of leave) this.cars.delete(id);
+      for (const id of leave) this.remove(id);
     }
     let made = 0;
     for (const key of active) {
@@ -922,7 +909,7 @@ export class Traffic {
       id, kind, len: carLength(kind), seg,
       cur: { lane, step: 0, s: seg.s, prev: -1, ended: false }, segD: 0, v: seg.v,
       x: this.pt.x, z: this.pt.z, tile: tileKey(this.pt.x, this.pt.z), holds: [], holdSteps: [], propAt: -1,
-      personAt: -1, stillAt: -1, why: W_NONE, by: -1, waitConn: -1, force: -1, over: null, trainAt: -1, hurryAt: -1, leave: false, ver: 1,
+      personAt: -1, stillAt: -1, why: W_NONE, by: -1, waitConn: -1, force: -1, over: null, trainAt: -1, hurryAt: -1, leave: false, ver: 1, toldVer: 0, toldTile: 0,
     };
     this.cars.set(id, car);
     this.issued++;
@@ -962,7 +949,7 @@ export class Traffic {
     for (const o of this.people) {
       if (len2(o.x - this.g.nodeX[node], o.z - this.g.nodeZ[node]) > 80) continue;
       // someone standing still in the road that long is waited out, as anywhere (waitedOut): the car comes on in
-      if (this.stillFor(o) >= PERSON_WAIT) continue;
+      if (this.crowd.stillFor(o) >= PERSON_WAIT) continue;
       for (const l of lanes) {
         project(P[l], o.x, o.z, this.pr);
         if (this.pr.d >= Math.max(CAR_HALF_WIDTH + PERSON, P[l].half)) continue;
@@ -994,37 +981,47 @@ export class Traffic {
     this.add(id, kind, Math.floor(t), lane, s, v, 0, v);
   }
 
-  /** Per client: segments it hasn't heard (new or changed cars in its area) and cars it can drop. */
+  /** Per client: segments it hasn't heard (new or changed cars in its area) and cars it can drop. `clients`: every one
+   *  there is, each time; one that was left out once is told everything anew. */
   batches(clients: Spot[]): CarBatch[] {
     const out: CarBatch[] = [];
-    for (const cl of clients) {
-      let known = this.known.get(cl.id);
-      if (known === undefined) {
-        known = new Map<number, number>();
-        this.known.set(cl.id, known);
-      }
+    if (this.cars.size == 0 && this.left.length == 0) {
+      if (this.toldId.length > 0) { this.toldId = []; this.toldAt = []; } // nobody knows of any car
+      return out;
+    }
+    const changed: Car[] = [];
+    const all: Car[] = [];
+    for (const c of this.cars.values()) {
+      all.push(c);
+      if (c.ver != c.toldVer || c.tile != c.toldTile) changed.push(c);
+    }
+    const ids: number[] = [], ats: number[] = [];
+    for (let i = 0; i < clients.length; i++) {
+      const cl = clients[i];
       const k = tileKey(cl.x, cl.z);
+      // the tile it was in when it was last told (-1: it knows nothing)
+      const j = i < this.toldId.length && this.toldId[i] == cl.id ? i : this.toldId.indexOf(cl.id);
+      const was = j >= 0 ? this.toldAt[j] : -1;
+      ids.push(cl.id); ats.push(k);
       const list: CarSeg[] = [];
       const gone: number[] = [];
-      for (const c of this.cars.values()) {
-        if (tileDist(c.tile, k) > INTEREST) continue;
-        if (known.get(c.id) !== c.ver) {
-          list.push(c.seg);
-          known.set(c.id, c.ver);
-        }
+      for (const c of was == k ? changed : all) {
+        const knows = was >= 0 && c.toldVer > 0 && tileDist(c.toldTile, was) <= INTEREST;
+        if (tileDist(c.tile, k) > INTEREST) { if (knows) gone.push(c.id); }
+        else if (!knows || c.ver != c.toldVer) list.push(c.seg);
       }
-      for (const [id, _ver] of known) {
-        const c = this.cars.get(id);
-        if (c === undefined || tileDist(c.tile, k) > INTEREST) gone.push(id);
-      }
-      for (const id of gone) known.delete(id);
+      if (was >= 0) for (const c of this.left) if (tileDist(c.tile, was) <= INTEREST) gone.push(c.id);
       if (list.length > 0 || gone.length > 0) out.push({ client: cl.id, list, gone });
     }
+    for (const c of changed) { c.toldVer = c.ver; c.toldTile = c.tile; }
+    if (this.left.length > 0) this.left = [];
+    this.toldId = ids; this.toldAt = ats;
     return out;
   }
 
   /** A client left: forget what it knew. */
   forget(client: number) {
-    this.known.delete(client);
+    const i = this.toldId.indexOf(client);
+    if (i >= 0) { this.toldId.splice(i, 1); this.toldAt.splice(i, 1); }
   }
 }

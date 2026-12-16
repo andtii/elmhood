@@ -54,8 +54,9 @@ export type Join = { a: Traffic; b: Traffic; na: number; nb: number };
 /** Before the graphs step: each sees, at its link node, what lies just past it on the other graph. */
 export function beforeStep(joins: Join[]) {
   for (const j of joins) {
-    j.a.beyond.set(j.na, j.b.front(j.nb));
-    j.b.beyond.set(j.nb, j.a.front(j.na));
+    // only a graph with cars on it asks
+    if (j.a.cars.size > 0) j.a.beyond.set(j.na, j.b.front(j.nb));
+    if (j.b.cars.size > 0) j.b.beyond.set(j.nb, j.a.front(j.na));
   }
 }
 

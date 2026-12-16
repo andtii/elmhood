@@ -54,8 +54,8 @@ export type Steps = {
   news: Times; reads: number; readCpu: number;
   /** the longest from one update's beginning to the next (ms), and how many came later than LATE_MS after the one before */
   gap: number; tardy: number;
-  /** processor time of the whole server (ms), and by kind of thread */
-  process: number; threads: Threads[];
+  /** processor time of the whole server (ms), the part of it in the system's kernel (sockets, timers, waking threads), and by kind of thread */
+  process: number; system: number; threads: Threads[];
   /** worker threads Velt means to have (it starts spares beside them when one seems stuck, so `threads` may have more) */
   workers: number;
   /** processors the machine shows; its periods, those in which we were held back; time taken from the machine (ms) */

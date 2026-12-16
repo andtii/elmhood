@@ -18,6 +18,7 @@ export function test_the_containers_files() {
   assertEq(m.memLimit, 268435456);
   assertEq(m.oom, 1);
   assertEq(m.cpu, 222.662);
+  assertEq(m.system, 43.4);
   assertEq(m.cpuLimit, 0.0625);
   assertEq(`${m.periods} ${m.held} ${m.memFrom} ${m.cpuFrom}`, "56 55 container container");
 }
@@ -31,11 +32,12 @@ export function test_what_cannot_be_read_is_unknown() {
   // without the cgroup's files, the process's own
   const own = machineFrom("", "", "", "", "", "", STATUS, SELF);
   assertEq(`${own.mem} ${own.memFrom} ${own.cpu} ${own.cpuFrom} ${own.cpuLimit}`, `${6368 * 1024} process 200 process -1`);
+  assertEq(own.system, 30);
   assertEq(processTime("garbage"), -1);
 }
 
 function at(t: number, cpu: number, periods: number, held: number, made: i64, wire: number): Reading {
-  const machine: Machine = { mem: 1000, memLimit: 10000, memFrom: "container", cpu, cpuLimit: 0.0625, cpuFrom: "container", periods, held, oom: 0 };
+  const machine: Machine = { mem: 1000, memLimit: 10000, memFrom: "container", cpu, cpuLimit: 0.0625, cpuFrom: "container", system: cpu / 2, periods, held, oom: 0 };
   const w: number[] = [];
   for (let i = 0; i < 12; i++) {
     w.push(wire + i);

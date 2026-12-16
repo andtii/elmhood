@@ -65,6 +65,8 @@ Where a late snapshot lost its time. While test players are in town every snapsh
 - **Beside them, every 5 seconds:** an update's parts on the clock and in processor time, the test players' own news on its way
   in, the processor time of reading it, of the whole server and of each kind of thread (`/proc/self/task/*/schedstat`), the processors
   the machine shows, and what waits in the network's queues (`/proc/net/tcp`). The figures of a beat are the beat's, not the last minute's.
+- **In the system's kernel**: the part of the whole server's processor time that went to sockets, timers and waking threads. It cuts
+  across the other rows: what an update spends in the kernel is in both.
 - **What the measuring costs**: 0.5 to 1.3 ms of processor a second with 50 to 100 test players, as every report says. Following
   the writing in groups of eight is 0.06 of it at 100 players (one mark for all of them: 0.006).
 - **What can't be seen:** Cloudflare runs a container in a small virtual machine, so a limit set outside it isn't visible inside
@@ -171,6 +173,9 @@ then mixed, the number of workers set by hand (`VELT_THREADS`):
 They cost little (10 workers some 6 ms a second more than one, the runtime's own monitor thread 4 to 5), and one worker doesn't help. What
 does it is the need itself: 50 spread players take 0.08 to 0.09 of the M4's cores, a `lite` gives 0.0625. Single runs mislead:
 25 players on a `lite` were from 9 to 114 ms late in seven equal runs.
+
+**One processor.** `--size lite` and anything up to one core now runs on a single processor of the machine (`loadbox.ts`), as the live server
+shows one. Over ten processors a small quota is handed out in slices that get stranded on those no longer in use.
 
 **When the processor is used up.** The kernel's own counts in those runs and the rest of the same series (35 on a `lite`, 6 with a whole core), from when everybody was in. Every run
 held back in over 75 % of its periods was late, and no other was by as much; so it was for every one that used over 85 % of its quota (the

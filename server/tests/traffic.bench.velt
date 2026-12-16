@@ -1,0 +1,161 @@
+// What the cars cost the server, without sockets: every town's road graph as World.trafficTick steps
+// them, with players walking as a load test's do (tools/scripts/traffic-walk.ts). Prints ms per step by
+// graph and a sum over everything sent to every player: two versions that print the same sum sent the
+// same cars. Not a test: velt build --release, then run it in server/ with the walk's file.
+import { readFile } from "velt/fs";
+import { args } from "velt/process";
+import {
+  findTown,
+  loadTraffic,
+  loadAreaTraffic,
+  loadLinks,
+  loadCrossings,
+  setCrossings,
+  joinTraffic,
+  AreaTraffic,
+} from "../src/traffic";
+import { Spot } from "../../packages/traffic/src/sim";
+import { People } from "../../packages/traffic/src/people";
+import { beforeStep, afterStep } from "../../packages/traffic/src/links";
+
+type Walk = { players: number; steps: number; at: number[] };
+
+export async function main(): Promise<void> {
+  const given = args();
+  const file = given[given.length - 1];
+  const walk = JSON.parse<Walk>(await readFile(file));
+  const town = await findTown("auto");
+  const links = await loadLinks(town);
+  const tr = await loadTraffic(town, "", links, 0, 7);
+  const areas = await loadAreaTraffic(town, links, 7);
+  const crossings = await loadCrossings(town);
+  if (tr == null || crossings == null) {
+    return;
+  }
+  setCrossings(tr, crossings, "");
+  for (const a of areas) {
+    setCrossings(a.traffic, crossings, a.key);
+  }
+  const joins = joinTraffic(tr, areas, links);
+  const all: AreaTraffic[] = [{ key: "almhult", traffic: tr }];
+  for (const a of areas) {
+    all.push(a);
+  }
+  const stepMs: number[] = [];
+  const sendMs: number[] = [];
+  for (const _ of all) {
+    stepMs.push(0);
+    sendMs.push(0);
+  }
+  const crowd = new People();
+  let joinMs = 0;
+  let sum = 0;
+  let sent = 0;
+  let messages = 0;
+  let cars = 0;
+  let measured = 0;
+  // the Wednesday afternoon of the live test of 2026-12-16
+  const start = 1797431225501;
+  const warm = 45 * 15;
+  for (let k = 0; k < walk.steps; k++) {
+    const now = start + Math.floor(k * 1000 / 15);
+    const spots: Spot[] = [];
+    for (let i = 0; i < walk.players; i++) {
+      const o = (k * walk.players + i) * 4;
+      if (walk.at[o] < 1e6) {
+        spots.push({
+          id: i + 1,
+          x: walk.at[o],
+          z: walk.at[o + 1],
+          vx: walk.at[o + 2],
+          vz: walk.at[o + 3],
+          rides: false,
+        });
+      } else if (k > 0 && walk.at[o - walk.players * 4] < 1e6) {
+        // it left the game
+        for (const a of all) {
+          a.traffic.forget(i + 1);
+        }
+      }
+    }
+    const on = k >= warm;
+    let t = performance.now();
+    beforeStep(joins);
+    crowd.update(now, spots);
+    let u = performance.now();
+    if (on) {
+      joinMs += u - t;
+    }
+    for (let i = 0; i < all.length; i++) {
+      const a = all[i].traffic;
+      t = performance.now();
+      for (let g = 0; g < a.gates.length; g++) {
+        a.gates[g].shut = (k / 15 + g * 100) % 240 < 70;
+      }
+      a.step(now, spots, [], crowd);
+      u = performance.now();
+      if (on) {
+        stepMs[i] += u - t;
+      }
+    }
+    t = performance.now();
+    afterStep(joins, now);
+    u = performance.now();
+    if (on) {
+      joinMs += u - t;
+    }
+    for (let i = 0; i < all.length; i++) {
+      t = performance.now();
+      const out = all[i].traffic.batches(spots);
+      u = performance.now();
+      if (on) {
+        sendMs[i] += u - t;
+      }
+      messages += on ? out.length : 0;
+      for (const b of out) {
+        sum = (sum * 31 + b.client) % 2147483647;
+        for (const s of b.list) {
+          sum =
+            (
+              sum * 31 +
+              s.id * 7 +
+              s.lane * 5 +
+              s.step * 3 +
+              Math.round(s.s * 1000) +
+              Math.round(s.v * 1000) * 11 +
+              Math.round(s.a * 1000 + 8000) * 13 +
+              Math.round(s.vt * 1000) * 17 +
+              s.t % 1000003
+            ) %
+            2147483647;
+          sent++;
+        }
+        // in whatever order: a page drops them all at once
+        let gone = 0;
+        for (const id of b.gone) {
+          gone += id * id % 1000003;
+        }
+        sum = (sum * 31 + gone) % 2147483647;
+      }
+    }
+    if (on) {
+      measured++;
+      for (const a of all) {
+        cars += a.traffic.cars.size;
+      }
+    }
+  }
+  let steps = 0;
+  let sends = 0;
+  for (let i = 0; i < all.length; i++) {
+    steps += stepMs[i];
+    sends += sendMs[i];
+    console.log(
+      `${all[i].key}: ${all[i].traffic.cars.size} cars, step ${(stepMs[i] / measured).toFixed(4)} ms, sending ${(sendMs[i] / measured).toFixed(4)} ms`,
+    );
+  }
+  console.log(`links ${(joinMs / measured).toFixed(4)} ms`);
+  console.log(
+    `all: ${((steps + sends + joinMs) / measured).toFixed(4)} ms an update (step ${(steps / measured).toFixed(4)}, sending ${(sends / measured).toFixed(4)}), ${(cars / measured).toFixed(1)} cars, ${(messages / measured).toFixed(1)} messages, ${sent} segments sent, sum ${sum}`,
+  );
+}
