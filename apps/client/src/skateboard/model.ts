@@ -2,9 +2,8 @@
 // the figures' material (vertex colours), standing at the origin on their wheels, nose to -z. And
 // a board somebody rides, with the rider on it: sideways on a board, facing ahead on the scooter,
 // crouching, pushing, flipping the board under the feet, grinding.
-import { wrapAngle } from '@elmhood/protocol';
+import { hashString, wrapAngle } from '@elmhood/protocol';
 import { Bone, BoxGeometry, CylinderGeometry, Group, Mesh, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
-import { hashString } from '@elmhood/town-kit';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';

@@ -1,15 +1,16 @@
 // Where the rabbits are. Town rabbits live in small groups on lawns, parks and the grass between
 // houses, nibbling and hopping a few metres on now and then. Deterministic per tile like the deer
 // (see herds.ts): every client sees the same rabbits.
+import { hashString } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
-import { hashStr, rng } from '../world/nature/rand.ts';
+import { rng } from '../world/nature/rand.ts';
 import { greenSpots } from './boars.ts';
 import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
 
 const OPTS: HerdOpts = { clear: 2.5, spread: [0.8, 1.6], jitter: [0, 3], tries: 5, period: [22, 25] };
 
 export function makeRabbits(t: GenTile): Herd[] {
-    const r = rng(hashStr(`rabbit:${t.id}`));
+    const r = rng(hashString(`rabbit:${t.id}`));
     const pool: XZ[] = greenSpots(t);
     for (const [x, z, , hint] of t.trees) if (hint === 'g') pool.push([x, z]);   // garden lawns
     if (pool.length < 15) return [];

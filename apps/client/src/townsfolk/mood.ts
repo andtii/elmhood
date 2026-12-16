@@ -1,12 +1,13 @@
 // How the weather and the player change what people do and wear. Pure, tested.
+import { hashString } from '@elmhood/protocol';
 import type { CharacterLook } from '../kuller/look.ts';
 import { KNIT } from '../kuller/look.ts';
 import type { Weather } from '../sky/weather.ts';
-import { hashStr, rng } from '../world/nature/rand.ts';
+import { rng } from '../world/nature/rand.ts';
 import type { Walk } from './plan.ts';
 
 /** A number 0..1 that stays the same for `key`. */
-export const chance = (key: string) => rng(hashStr(key))();
+export const chance = (key: string) => rng(hashString(key))();
 
 /** Does somebody stay in (or take the car) rather than take walk `w` in this weather? Whoever does, does so all day. */
 export function staysIn(w: Pick<Walk, 'p' | 'day' | 'must' | 'bike'>, a: Weather): boolean {
@@ -42,7 +43,7 @@ export const wearAt = (celsius: number): Wear => (celsius < 5 ? 'cold' : celsius
 
 /** Look `l` dressed for the temperature; `key`: whose it is. */
 export function dressed(l: CharacterLook, wear: Wear, key: string): CharacterLook {
-    const r = rng(hashStr(`wear:${key}`)), look = { ...l, accessories: [...l.accessories] };
+    const r = rng(hashString(`wear:${key}`)), look = { ...l, accessories: [...l.accessories] };
     const u = r(), v = r(), w = r();
     const scarf = (on: boolean) => {
         look.accessories = look.accessories.filter((a) => a !== 'scarf');

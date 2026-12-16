@@ -1,8 +1,8 @@
 // Who lives in Älmhult and which walks each of them takes on a day (docs/design/townsfolk.md).
 // Everything comes from the network's places, the person's number and the date, so every client
 // makes the same plans. Pure, tested.
-import { isOpen } from '@elmhood/protocol';
-import { hashStr, rng } from '../world/nature/rand.ts';
+import { hashString, isOpen } from '@elmhood/protocol';
+import { rng } from '../world/nature/rand.ts';
 import { at, weekend } from './clock.ts';
 import type { Net, Place } from '@elmhood/walk';
 
@@ -89,7 +89,7 @@ export function peopleMaker(net: Net, looks: number): (id: number) => Person | n
     for (const h of homes) upTo.push(sum += h.w);
     return (id) => {
         if (!homes.length) return null;
-        const r = rng(hashStr(`townsfolk:${id}`));
+        const r = rng(hashString(`townsfolk:${id}`));
         const u = r() * sum;
         let lo = 0, hi = homes.length - 1;
         while (lo < hi) { const m = (lo + hi) >> 1; if (upTo[m] < u) lo = m + 1; else hi = m; }
@@ -123,9 +123,9 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
     const time = { day: monday, min: 0 };
     return (p) => {
         const out: Walk[] = [];
-        const r = rng(hashStr(`${p.id}:${day}`));
+        const r = rng(hashString(`${p.id}:${day}`));
         // the benches' own draws, so that nobody else's day changes with them
-        const rb = rng(hashStr(`bench:${p.id}:${day}`));
+        const rb = rng(hashString(`bench:${p.id}:${day}`));
         // when they are free again (hour), and where they are
         let busy = 0, where = p.home.v;
         const add = (to: number, start: number, span: number, speed: number, along?: Along, via?: number[], must = false) => {
@@ -245,7 +245,7 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
 export function guests(net: Net, person: (id: number) => Person | null, key: string, v: number, start: number, end: number, people = POPULATION): Walk[] {
     const homes = net.places.filter((p) => p.k === 'home' && away(net, p.v, v) < 900), out: Walk[] = [];
     if (!homes.length) return out;
-    const r = rng(hashStr(`event:${key}`)), n = 7 + Math.floor(r() * 6);
+    const r = rng(hashString(`event:${key}`)), n = 7 + Math.floor(r() * 6);
     for (let i = 0; i < n; i++) {
         const p = person(Math.floor(r() * people)), home = homes[Math.floor(r() * homes.length)];
         const come = start - (r() * 15 - 3) * 60_000, leave = end + r() * 5 * 60_000;

@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromSwedish } from './events.ts';
 import {
-    adAllowed, dayOrder, hashInts, hashString, hourPlan, onAir, pickVariant, plays, reportPlays,
+    adAllowed, dayOrder, hashInts, hourPlan, onAir, pickVariant, plays, reportPlays,
     GAP, REPORT_EVERY, type RadioAd, type RadioManifest, type RadioStation,
 } from './radio.ts';
+import { hashString } from './hash.ts';
 
 const HOUR = 3_600_000;
 const L = (iso: string) => fromSwedish(Date.parse(iso + 'Z'));

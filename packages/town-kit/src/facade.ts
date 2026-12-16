@@ -1,6 +1,6 @@
 // Facade styles: which procedural facade (windows, doors, cladding) the building shader draws.
 import type { GenBuilding, XZ } from './types.ts';
-import { hashString } from './palette.ts';
+import { hashString } from '../../protocol/src/hash.ts';
 
 export const FacadeStyle = {
   /** plain vertex colour: roofs, soffits, ceilings */

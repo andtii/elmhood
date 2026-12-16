@@ -7,8 +7,8 @@
 // a deer or two that wander the streets and squares (always in the town centre). Each herd picks
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
-import { hashStr, rng } from '../world/nature/rand.ts';
-import { tileOfWorld, inRing } from '@elmhood/protocol';
+import { rng } from '../world/nature/rand.ts';
+import { hashString, inRing, tileOfWorld } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { placedRings } from './placed.ts';
 
@@ -132,7 +132,7 @@ export function buildHerd(t: GenTile, r: () => number, id: string, pool: XZ[], h
 }
 
 export function makeHerds(t: GenTile): Herd[] {
-    const r = rng(hashStr(`deer:${t.id}`));
+    const r = rng(hashString(`deer:${t.id}`));
     const forest: XZ[] = [], garden: XZ[] = [];
     for (const [x, z, , hint] of t.trees) {
         if (isForest(hint)) forest.push([x, z]);

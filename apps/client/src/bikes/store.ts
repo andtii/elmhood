@@ -2,7 +2,8 @@
 // in theirs, as the server has them (server/src/bikes.velt). What this player does shows at once;
 // the server's word replaces it.
 import { bikeId, tileId, tileOfWorld, type Bike, type BikeMsg } from '@elmhood/protocol';
-import { bikePlaces, hashString } from '@elmhood/town-kit';
+import { hashString } from '@elmhood/protocol';
+import { bikePlaces } from '@elmhood/town-kit';
 import { isBoardId } from '../skateboard/parks.ts';
 
 /** A place in a stand: where a bicycle stands, which way it faces, how it fits the ground; `bike`:

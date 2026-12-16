@@ -2,7 +2,7 @@
 // the hour, so every player sees the same cars. The bays and what they are used for are in
 // town/tiles/<id>/streets.gen.json (tools/pipeline/src/streets.ts).
 import { COLOURS, MODELS } from '@elmhood/traffic';
-import { hashString } from '@elmhood/town-kit';
+import { hashString } from '@elmhood/protocol';
 import type { Bays } from '../world/ground/streetPaint.ts';
 
 /** When: Swedish hour 0..24, days since 1970, 1 = Monday .. 7 = Sunday. */

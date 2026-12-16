@@ -1,8 +1,9 @@
 // Where the wild boar are. A sounder (a sow or two with this year's young) roams the town's green
 // areas (lawns, parks, the grass between houses), rooting in the turf, and moves on now and then.
 // Deterministic per tile like the deer (see herds.ts): every client sees the same boar.
+import { hashString } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
-import { hashStr, rng } from '../world/nature/rand.ts';
+import { rng } from '../world/nature/rand.ts';
 import { buildHerd, inCentre, type Herd, type HerdOpts, type XZ } from './herds.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
@@ -39,7 +40,7 @@ export function greenSpots(t: GenTile): XZ[] {
 }
 
 export function makeSounders(t: GenTile): Herd[] {
-    const r = rng(hashStr(`boar:${t.id}`));
+    const r = rng(hashString(`boar:${t.id}`));
     const green = greenSpots(t);
     if (green.length < 25) return [];
     const centre = inCentre(t.tx, t.ty);

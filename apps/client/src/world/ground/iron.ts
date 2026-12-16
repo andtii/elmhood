@@ -1,5 +1,6 @@
 // The iron in the streets: manhole covers in the carriageway and drains along the kerb, in the
 // tile's markings mesh. Where they are follows from the tile's own roads.
+import { hashString } from '@elmhood/protocol';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { tint, type SurfaceBuilder, type Tint } from './builder.ts';
@@ -13,7 +14,7 @@ const IRON = tint('#33353a'), RIM = tint('#26282b'), DARK = tint('#111214');
 const LIFT = 0.066;
 const DRAIN_EVERY = 34, COVER_EVERY = 42;
 
-const num = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
+const num = (s: string) => hashString(s) / 4294967296;
 
 /** Where they lie: `at`, the street's direction there, and which of the two. */
 export function ironOf(streets: Street[], bounds: GenTile['bounds'], edge: (x: number, z: number) => number, free: (p: XZ) => boolean): { k: 'cover' | 'drain'; p: XZ; t: XZ }[] {

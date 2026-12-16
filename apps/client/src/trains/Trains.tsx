@@ -3,6 +3,7 @@
 // fleet.ts, doors, bogies, wheels, lamps and displays and all; here it is worked out what each does
 // this frame. At the platform the doors slide open a few seconds after the stop and close, after the
 // door signal, before leaving.
+import { hashString } from '@elmhood/protocol';
 import { component } from 'sigx';
 import { Frustum, Matrix4, Sphere } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -15,7 +16,6 @@ import { poseAt, type Plan, type Pose } from './plan.ts';
 import { besideCar, bogieTurn, carFrame, currentPlans, newAt } from './carPose.ts';
 import { renderTime } from '../physics/loop.ts';
 import { buildingUniforms } from '@elmhood/town-kit';
-import { hash } from './consist.ts';
 import { SEEN } from './inside/rooms.ts';
 import { signText } from './inside/sign.ts';
 import { doorSide, type Side } from './doorSide.ts';
@@ -59,7 +59,7 @@ export const Trains = component((ctx) => {
             const far = Math.hypot(A.x - mx, A.z - mz);
             if (far > FOLLOWED + pl.length) continue;
             let k = known.get(pl);
-            if (!k) known.set(pl, (k = { seed: (hash(pl.call.ident) % 997) / 997, side: null, line: null }));
+            if (!k) known.set(pl, (k = { seed: (hashString(pl.call.ident) % 997) / 997, side: null, line: null }));
             // doors: open 4 s after stopping, signal and close 8 s before leaving
             let open = 0;
             if (pose.stand && pose.since != null && pose.until != null) {

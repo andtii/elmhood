@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
@@ -57,9 +58,7 @@ const FOREST = 3;
 
 /** A steady hash of a string, 0..1. */
 function hash01(s: string) {
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return ((h >>> 0) % 100000) / 100000;
+    return (hashString(s) % 100000) / 100000;
 }
 
 const HOUSE: [number, number, number][] = [[0x8e, 0x2b, 0x22], [0x8e, 0x2b, 0x22], [0xd8, 0xc0, 0x7a], [0xe6, 0xe2, 0xd6], [0xb8, 0xa8, 0x8c], [0x6d, 0x7f, 0x8a]];

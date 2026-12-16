@@ -1,7 +1,7 @@
 // The music player's library (pure, tested): every song the radio has (town/radio/manifest.json),
 // once each, and the playlists made from them. Nothing here is written by hand: a new song in the
 // manifest is on its station's playlist, its moods' playlists, its artist's and its album's at once.
-import type { RadioManifest, RadioSong } from '@elmhood/protocol';
+import { hashString, type RadioManifest, type RadioSong } from '@elmhood/protocol';
 
 export type Track = RadioSong & {
     /** the station it was made for, and every station that plays it */
@@ -99,13 +99,6 @@ export function search(m: RadioManifest, tracks: Track[], q: string): Track[] {
 
 // ---------- covers ----------
 
-/** A small steady hash of a string (FNV-1a). */
-export function hash(s: string): number {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-    return h >>> 0;
-}
-
 const hex = (c: number) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0');
 /** `colour` turned towards black (k < 0) or white (k > 0), k in -1..1. */
 export function shade(colour: string, k: number): string {
@@ -120,7 +113,7 @@ export function shade(colour: string, k: number): string {
  * its id, the same everywhere. Returns a CSS background.
  */
 export function coverStyle(id: string, colour: string): string {
-    const h = hash(id), a = shade(colour, -0.45), b = colour, c = shade(colour, 0.35);
+    const h = hashString(id), a = shade(colour, -0.45), b = colour, c = shade(colour, 0.35);
     const deg = (h >> 3) % 360, x = 20 + ((h >> 9) % 60), y = 20 + ((h >> 15) % 60);
     switch (h % 6) {
         case 0: return `radial-gradient(circle at ${x}% ${y}%, ${c} 0 18%, transparent 19%), linear-gradient(${deg}deg, ${a}, ${b})`;
