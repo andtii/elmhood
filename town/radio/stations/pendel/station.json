@@ -3,10 +3,10 @@
   "name": "Pendel 104",
   "freq": "104,0",
   "color": "#F2C14E",
-  "sound": "Synthpop, Europop, upbeat electro. Pendlarnas kanal: tåg, tempo, morgonkaffe.",
+  "sound": "Synthpop, Europop, upbeat electro. Kanalen för dig som är på väg: tempo, morgonkaffe och allt man hinner efter jobbet.",
   "dj": {
     "name": "Saga",
-    "about": "Pigg morgonröst, älskar tåg och tidtabeller, peppar pendlarna, skämtar om förseningar.",
+    "about": "Pigg morgonröst, alltid på väg till sjön, backen eller skateparken. Provar allt, vinner sällan, skrattar åt sig själv. Har en svaghet för tidtabeller.",
     "voice": "tPrL2xYfkQnwJhHMMdRM",
     "voiceName": "Saga (ElevenLabs Voice Library)",
     "model": "eleven_v3"
@@ -15,7 +15,7 @@
   "clock": ["ident", "report", "song", "song", "song", "link", "song", "song", "ads:2", "ident", "report", "song", "song", "song", "link", "song", "ads:1", "ident", "song", "song", "song"],
   "rotation": { "noRepeatHours": 3, "boost": { "rush": ["commute"], "night": ["chill"] } },
   "talk": {
-    "intro": ["Här är {artist} med {title}.", "Nästa avgång: {artist}, {title}!", "{title}, med {artist}, på Pendel hundrafyra."],
-    "outro": ["Det var {artist} och {title}.", "{artist}, med {title}. I tid, som alltid.", "Ni lyssnade på {artist}, {title}."]
+    "intro": ["Här är {artist} med {title}.", "Nu åker vi: {artist}, {title}!", "{title}, med {artist}, på Pendel hundrafyra."],
+    "outro": ["Det var {artist} och {title}.", "{artist}, med {title}. En till, sen går vi.", "Ni lyssnade på {artist}, {title}."]
   }
 }

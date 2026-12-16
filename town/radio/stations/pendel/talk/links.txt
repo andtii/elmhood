@@ -1,52 +1,53 @@
 # Pendel 104 — DJ Saga: idents and song-independent links.
 # Format: key | text. ElevenLabs eleven_v3, Saga's voice. Lines starting with # are comments.
+# About what one does in Älmhult, the kommun and Småland; trains in five links at most.
 # Links never say a time, temperature, weather, date or a song: those come from other clips.
 
 # ---------- idents (2–6 s) ----------
-ident.01 | Pendel hundrafyra. I tid, som alltid.
-ident.02 | Du lyssnar på Pendel hundrafyra, pendlarnas kanal!
-ident.03 | [cheerful] Pendel hundrafyra komma noll. Nästa avgång: mer musik!
+ident.01 | Pendel hundrafyra. Fart från första låten.
+ident.02 | Du lyssnar på Pendel hundrafyra, kanalen för dig som är på väg!
+ident.03 | [cheerful] Pendel hundrafyra komma noll. Häng med ut!
 ident.04 | Saga här, på Pendel hundrafyra.
-ident.05 | Pendel hundrafyra. Alltid på rätt spår.
-ident.06 | Tåg, tempo och morgonkaffe. Pendel hundrafyra!
+ident.05 | Pendel hundrafyra. Vi pendlar mellan soffan och sjön.
+ident.06 | Tempo, morgonkaffe och skrubbsår på knäna. Pendel hundrafyra!
 ident.07 | [excited] Hundrafyra komma noll, det här är Pendel!
-ident.08 | Pendel hundrafyra. Vi stannar vid alla stationer.
+ident.08 | Pendel hundrafyra. En låt till, sen går vi. [laughs] En till.
 
 # ---------- links (10–25 s) ----------
-link.01 | [cheerful] Ni som går över Stortorget just nu: titta upp mot den stora skärmen. Där rullar allt som händer i stan, en sak i taget. Jag stod och tittade på den så länge att jag nästan missade ett tåg. Nästan. Saga missar aldrig ett tåg.
-link.02 | Har ni varit inne i vänthallen på stationen? Där finns idéväggen, full med lappar. Vem som helst kan sätta upp en önskan för spelet. Jag satte upp en egen: "Fler tåg, tack." Någon har skrivit under: "Och färre förseningar." [laughs] Touché.
-link.03 | [laughs] En lyssnare frågade om jag kan hela tidtabellen utantill. Svaret är nej. Jag kan bara avgångarna som faktiskt går. De inställda har jag förträngt. Det här är Pendel hundrafyra, och vi är i tid. Åtminstone vi.
-link.04 | Ni som står uppe på gångbron och tittar ner på spåren: vinka till lokföraren! Det är bästa utsikten i Älmhult. Härifrån ser man tågen mot Malmö, tågen mot Stockholm, och ibland ett rådjur som också verkar vänta på tåget.
-link.05 | Ett meddelande från trafikredaktionen, som är jag: det har setts vildsvin på gräsmattorna i stan igen. De bökar, de grymtar, och de bryr sig inte ett dugg om din tidtabell. Ta en liten omväg. Vildsvinen har alltid förtur.
-link.06 | Har ni sett kajorna? De sitter i trädtopparna och väntar, och så plötsligt lyfter hela flocken och flyger till nästa träd. Precis som pendlare när någon ropar ut spårbyte. Ingen vet varför, alla bara springer. Jag känner igen mig.
-link.07 | [whispers] Någon spelar kurragömma i stan just nu. Jag säger inte var. [pause] Okej, en sak: du som gömmer dig bakom pelaren på perrongen, vi ser dig. [laughs] Lycka till! Och kom ihåg, tåget väntar inte på den som räknar till hundra.
-link.08 | Jag vill ge en eloge till alla bilar i stan som stannar vid övergångsställena. Ni är fantastiska. Det är lite som när tåget kommer in exakt i tid: det borde vara självklart, men man blir ändå lite rörd varje gång.
-link.09 | Ser ni flygplanen där uppe? De drar förbi högt över Möckeln på väg till någon storstad. Och vi här nere tar tåget. Det är helt okej. Inget flygplan i världen stannar vid Älmhults station och säger välkommen hem. Det gör bara tåget.
-link.10 | [cheerful] Tips till er som är nya i stan: öppna kartan! Där ser ni hela Älmhult, och alla andra som är ute och rör sig just nu. Leta upp någon, hoppa dit och säg hej. Det är som en perrong, fast utan förseningar.
+link.01 | [cheerful] Ni som går över Stortorget just nu: titta upp mot den stora skärmen. Där rullar allt som händer i stan, en sak i taget. Jag tänkte bara kika lite snabbt. Sen hade jag skrivit upp fyra saker på handen. Nu vågar jag inte tvätta den.
+link.02 | Har ni varit inne i kommunhuset vid torget? Där finns idéväggen, full med lappar. Vem som helst kan sätta upp en önskan för spelet. Jag satte upp en egen: "Längre backar, tack." Någon har skrivit under: "Och kortare vägar upp." [laughs] Touché.
+link.03 | [laughs] En lyssnare frågade om jag verkligen har hoppat från Vattentornet. Ja. Man tar hissen upp, lånar ett par vingar på taket, och springer. Det svåra är inte att flyga. Det svåra är att se oberörd ut när man landar i någons häck.
+link.04 | Till er som har tagit en bräda i skateparken i dag: ni ramlar, ni reser er, ni rullar. Det är hela sporten. Jag höll balansen i nästan hela parken häromdagen. Sen kom det en liten sten. En enda. Vi hälsar på varandra nu.
+link.05 | Ett meddelande från trafikredaktionen, som är jag: det har setts vildsvin på gräsmattorna i stan igen. De bökar, de grymtar, och de bryr sig inte ett dugg om vem som har bråttom. Ta en liten omväg. Vildsvinen har alltid förtur.
+link.06 | Har ni sett kajorna? De sitter i trädtopparna och väntar, och så plötsligt lyfter hela flocken och flyger till nästa träd. Precis som när någon på kontoret ropar att det finns tårta. Ingen frågar varför, alla bara går. Jag känner igen mig.
+link.07 | [whispers] Någon spelar kurragömma i stan just nu. Jag säger inte var. [pause] Okej, en sak: du i häcken, du har löv i håret och din jacka är gul. [laughs] Lycka till! Håll andan. Det är bara tre minuter. De längsta i ditt liv.
+link.08 | Jag vill ge en eloge till alla bilar i stan som stannar vid övergångsställena. Ni är fantastiska. Man vinkar, ni vinkar, och så går man över lite rakare i ryggen. Jag har gått över samma gata tre gånger, bara för stämningens skull.
+link.09 | Ser ni flygplanen där uppe? De drar förbi högt över Möckeln på väg till någon storstad. Och vi här nere har vingar att låna på Vattentornets tak. Ingen bagageavgift, ingen säkerhetskontroll. Man landar på gräset och går hem. Slå det, Köpenhamn.
+link.10 | [cheerful] Tips till er som är nya i stan: öppna kartan! Där ser ni hela Älmhult, och alla andra som är ute och rör sig just nu. Leta upp någon, hoppa dit och säg hej. Det är så man får vänner här. Det, och att ställa tillbaka cykeln.
 link.11 | En liten historia. En man frågade mig en gång vilket spår tåget mot Malmö går från. Jag sa spår ett. Han frågade om jag var säker. Jag sa: jag är Saga från Pendel hundrafyra. Han tog spår två ändå. [laughs] Han är fortfarande på väg mot Stockholm.
-link.12 | Kaninerna på gräsmattorna, har ni sett dem? De sitter helt stilla, och så plötsligt: hopp, hopp, hopp, borta. Jag tror att de övar inför rusningstrafiken. Sitta still, vänta, och sedan springa allt vad man kan när dörrarna öppnas.
-link.13 | Till alla som pendlar: ni gör ett fantastiskt jobb. Ni kliver upp, ni hinner, ni sitter där med kaffet och tittar ut över skogen. Det är inte alltid lätt att vara pendlare. Men ni är världens bästa. Och det här är er kanal.
+link.12 | Kaninerna på gräsmattorna, har ni sett dem? De sitter helt stilla, och så plötsligt: hopp, hopp, hopp, borta. Precis så spelar jag pingis. Helt stilla, helt stilla, och så i fel riktning med väldig kraft.
+link.13 | Till alla som är på väg till jobbet: ni gör det fantastiskt. Ni klev upp, ni hittade båda skorna, ni är här. Och kom ihåg att vägen dit får vara en omväg. En extra backe, en extra låt. Jobbet står kvar. Jag har kollat.
 link.14 | [sighs] Jag har en bekännelse. Jag har en tidtabell på kylskåpet. Inte för att jag behöver den. Bara för att den är så fin. Alla de där raderna, alla avgångar, ordning och reda. Vissa har tavlor på väggen. Jag har tidtabellen.
-link.15 | Ett rådjur stod vid stationen förut och tittade på avgångsskylten, helt lugnt. Jag tror att det väntade på regionaltåget. Eller så undrade det varför vi människor har så bråttom hela tiden. Bra fråga, faktiskt. Ta det lugnt där ute.
+link.15 | Ett rådjur stod mitt på gatan förut och tittade på mig, helt lugnt. Jag kom rullande på en longboard. Vi gjorde båda likadant: ett steg åt vänster. Sen ett åt höger. Till slut niade det. [laughs] Jag svär. Finare möte får man leta efter.
 link.16 | Visste ni att Älmhult knappt fanns innan järnvägen? Här låg några gårdar, tills stambanan drogs förbi på artonhundrasextiotalet och det byggdes en station. Sen växte stan upp runt den. Så jag säger det rakt ut: Älmhult är byggt för pendlare.
-link.17 | Ni som går omkring i stan just nu: hälsa på varandra! Det är fler här än man tror. Någon vid busshållplatsen, någon på torget, någon uppe på gångbron. Ni lyssnar alla på samma station. Det gör er nästan till ett pendlargäng.
-link.18 | Enligt min helt ovetenskapliga undersökning finns det tre saker som får en pendlare att le: ett tåg i tid, en ledig fönsterplats, och bra musik på Pendel hundrafyra. Två av dem kan jag inte lova. Den tredje fixar jag.
-link.19 | Till alla som har flyttat hit från andra länder för att jobba: välkomna! Älmhult är en liten stad med folk från hela världen. På morgontåget hör jag fler språk än i en flygplatshall. Och alla lär sig samma svenska ord först: försening. [laughs]
-link.20 | En lyssnare undrade varför jag alltid säger "i tid, som alltid" när tågen faktiskt är sena ibland. Svaret är enkelt. Jag pratar om mig själv. Jag är alltid i tid. Tågen får göra som de vill. [laughs] Pendel hundrafyra.
+link.17 | Ni som går omkring i stan just nu: hälsa på varandra! Det är fler här än man tror. Någon på torget, någon i skateparken, någon uppe på Vattentornet som just har ångrat sig. Ni hör alla samma låt. Det gör er nästan till ett gäng.
+link.18 | Enligt min helt ovetenskapliga undersökning finns det tre saker som får folk att le: medvind, den sista kanelbullen, och bra musik på Pendel hundrafyra. Två av dem kan jag inte lova. Den tredje fixar jag.
+link.19 | Till alla som har flyttat hit från andra länder för att jobba: välkomna! Älmhult är en liten stad med folk från hela världen. På lunchen hör jag fler språk än i en flygplatshall. Och alla lär sig samma svenska ord först: fika. Det andra är insexnyckel. [laughs]
+link.20 | Rundpingis! Bordet står i parken vid Södra Parkgatan. Man slår bollen och springer, och missar man för många gånger får man stå och titta på. Jag har stått och tittat på väldigt mycket. Jag är snart Sveriges bästa publik.
 
 # ---------- Älmhult: history, places, everyday life ----------
-link.21 | Världens kanske mest kända smålänning var en pendlare. Carl von Linné föddes i Råshult, alldeles utanför Älmhult. Sen for han till Lund, till Uppsala, till Holland och upp genom hela Lappland. Utan tåg. Till fots och till häst. Nästa gång bytet i Hässleholm känns jobbigt: tänk på Linné.
-link.22 | Ett tips för en ledig dag: ta dig ut till Diö och gå de tre kilometerna till Råshult, där Linné föddes. Hagar, gärdsgårdar och ängsblommor, nästan som på sjuttonhundratalet. Ingen tidtabell där ute. [pause] Fast vägen hem har förstås en tidtabell.
-link.23 | Pendlartips: cykeln. Älmhult är så litet att man cyklar från ena änden till den andra på en låt. En lång låt. Och man kommer fram precis när man vill. Det är den enda tidtabell jag bestämmer över själv.
-link.24 | Efter jobbet: discgolf i Haganäsparken. Man kastar en frisbee mot en korg, missar, hämtar den, och missar igen. Det är som att jaga ett tåg man redan har missat, fast i en vacker park. Jag rekommenderar det varmt.
-link.25 | Tranorna är världens bästa pendlare. Varje vår kommer de tillbaka till fälten här i Småland, och varje höst flyger de söderut igen. Samma väg, år efter år. Inga förseningar. Inga ersättningsbussar. [sighs] Jag är ärligt talat lite avundsjuk.
-link.26 | Visste ni att Helge å rinner genom Möckeln? Ån kommer norrifrån, går genom sjön och sedan hela vägen ner genom Skåne till havet vid Åhus. Den har pendlat samma sträcka i tusentals år, och aldrig en enda försening. Vissa har det lätt.
-link.27 | Man känner igen en smålänning på termosen i väskan. Det är sant. Jag har två. En till kaffet på tåget, och en i reserv, om tåget blir stående. Det är inte snålhet. Det är det vi i Småland kallar framförhållning.
-link.28 | Det första IKEA-varuhuset öppnade här i Älmhult, en kort promenad från stationen. Folk kom från hela landet för att titta, många med tåget, med tom väska dit och full väska hem. Huset står kvar och är museum nu. Gå dit en eftermiddag. Det hinner du mellan två tåg.
-link.29 | Ni som jobbar på kontoren i stan: jag ser er på morgonen, med datorväskan och kaffet. Ni kommer från Lund, från Växjö, från Hässleholm och från hela världen, och på kvällen åker ni hem igen. Ni är Älmhults blodomlopp. Tack för att ni kommer.
-link.30 | Allt ligger inte vid rälsen. Det går bussar i stan och ut till byarna runt omkring, genom skogen och förbi sjön. Jag säger inte att bussen är lika bra som tåget. [pause] Men den är nästan lika bra. Och den stannar närmare din dörr.
-link.31 | Älmhults IF har funnits sedan nittonhundranitton och spelar på Älmevallen. Över hundra år! Det är längre än de flesta tidtabeller har hållit. Gå dit en match. Den börjar i tid. Det tycker jag om.
-link.32 | Pendling i Småland: på vintern åker man hemifrån i mörker och kommer hem i mörker. Men på sommaren är det tvärtom. Ljust när man åker, ljust när man kommer hem. Det är naturens sätt att be om ursäkt. Jag tar emot ursäkten.
-link.33 | Kronobergs län, vet ni varifrån namnet kommer? Från Kronobergs slott vid Växjö. Och länet är sjöar, skog och mer skog. Älmhult ligger längst ner i södra hörnet, nästan i Skåne. Perfekt för en pendlare: nära till allting, och lite närmare till Malmö.
+link.21 | Världens kanske mest kända smålänning höll sig aldrig stilla. Carl von Linné föddes i Råshult, alldeles utanför Älmhult. Sen for han till Lund, till Uppsala, till Holland och upp genom hela Lappland. Till fots och till häst. Nästa gång trappan på jobbet känns jobbig: tänk på Linné.
+link.22 | Ett tips för en ledig dag: ta dig ut till Råshult, mellan Älmhult och Diö, där Linné föddes. Hagar, gärdsgårdar och ängsblommor, nästan som på sjuttonhundratalet. Jag satt där en hel eftermiddag och kunde namnet på en enda blomma. Den hette maskros.
+link.23 | Älmhult är så litet att man cyklar från ena änden till den andra på en låt. En lång låt. Man tar en cykel ur ett ställ, cyklar dit man ska, och ställer tillbaka den när man är klar. Det är det finaste avtal jag vet. Och det står inte skrivet någonstans.
+link.24 | Efter jobbet: discgolf. Man kastar en plastskiva mot en korg med kedjor, missar, hämtar den, och missar igen. Men den där gången det skramlar till i kedjorna! [pause] Då ser man sig omkring. Och då är det naturligtvis ingen där.
+link.25 | Tranorna är världens bästa resenärer. Varje vår kommer de tillbaka till fälten här i Småland, och varje höst flyger de söderut igen. Ingen väska, ingen karta, och de dansar när de kommer fram. [sighs] Jag glömmer laddaren om jag ska till Diö.
+link.26 | Visste ni att Helge å rinner genom Möckeln? Ån kommer norrifrån, går genom sjön och sedan hela vägen ner genom Skåne till havet vid Åhus. Den stannar aldrig, men den har aldrig bråttom heller. Jag försöker lära mig av den. Det går långsamt.
+link.27 | Man känner igen en smålänning på termosen i väskan. Det är sant. Jag har två. En med kaffe, och en med kaffe i reserv, om den första skulle ta slut. Det är inte snålhet. Det är det vi i Småland kallar framförhållning.
+link.28 | Det första IKEA-varuhuset öppnade här i Älmhult. Huset står kvar och är museum nu. Gå dit en eftermiddag! Jag gick runt i mormors vardagsrum, sen i mammas, och sen i mitt eget. Det tog ungefär en timme att bli gammal. Men sittplatserna var bra.
+link.29 | Paradisbacken! Den ligger mitt emot Paradisskolan, och den är brantare än den ser ut. På vintern åker man pulka, på sommaren cykel. Det finns en blå led och en röd. Jag är en blå person. [pause] Det tog mig en röd led att förstå det.
+link.30 | Det går bussar från stan ut till byarna runt omkring, genom skogen och förbi sjön. Häradsbäck, Göteryd, Pjätteryd. Sätt dig vid fönstret och åk med en gång, utan ärende. Man kommer hem med huvudet fullt av granar. Det är bättre än det låter.
+link.31 | Älmhults IF har funnits sedan nittonhundranitton och spelar på Älmevallen. Över hundra år! Gå dit en match och ställ dig vid räcket. Efter tio minuter vet du vad alla heter. Efter tjugo har du åsikter. Efter nittio är du från Älmhult.
+link.32 | Elljusspåret i Klöxhult är min favoritplats på vintern. Man åker från lampa till lampa, och däremellan är det bara andning. På sommaren springer man i stället. Samma lampor, samma runda. Den enda skillnaden är att man ramlar mjukare i januari.
+link.33 | Kronobergs län, vet ni varifrån namnet kommer? Från Kronobergs slott vid Växjö. Och länet är sjöar, skog och mer skog. Älmhult ligger längst ner i södra hörnet, nästan i Skåne. Ta ett steg för långt, så får man spettekaka.
 link.34 | En platt kartong är en pendlares bästa vän. Den får plats i bagagehyllan, under sätet och i hjärtat. Jag har burit hem en hel bokhylla på tåget. Konduktören tittade på mig. Jag tittade tillbaka. [laughs] Vi förstod varandra.
-link.35 | Allemansrätten säger att du får gå i skogen, plocka bär och svamp och sitta på en sten och äta din matsäck. Skogen runt Älmhult börjar några minuter från stationen. Kliv av tåget, gå en kvart, och du har den för dig själv. Det är Sveriges bästa förmån. Och den är gratis.
+link.35 | Allemansrätten säger att du får gå i skogen, plocka bär och svamp och sitta på en sten och äta din matsäck. Skogen runt Älmhult börjar nästan där gatan slutar. Gå en kvart, och du har den för dig själv. Det är Sveriges bästa förmån. Och den är gratis.

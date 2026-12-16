@@ -15,8 +15,8 @@ ident.08 | Källaren, nittionio ett. Längst ner i huset, högst upp i hjärtat.
 
 # ---------- links (10–25 s) ----------
 link.01 | Sam här, i Källaren. Jag vet att det är folk som går över Stortorget just nu. Ni vet vilka ni är. Ni som stannar vid skärmen, läser allt som händer i stan, och sen inte går på nåt av det. Respekt. Jag gör precis likadant.
-link.02 | Snabb grej. I vänthallen på stationen finns en vägg full av lappar. Där skriver folk vad de önskar sig av stan. Nån vill ha fler bänkar. Nån vill ha en drake. [laughs] Jag säger inte vem som skrev draken. Men skriv du också. Väggen läser allt.
-link.03 | Till dig som står på gångbron och tittar på tågen. Jag vet att du står där. Alla gör det. Ett tåg mot Malmö, ett mot Stockholm, och du mittemellan, med händerna i fickorna. Det är okej. Stå kvar en stund.
+link.02 | Snabb grej. I kommunhuset vid torget finns en vägg full av lappar. Där skriver folk vad de önskar sig av stan. Nån vill ha fler bänkar. Nån vill ha en drake. [laughs] Jag säger inte vem som skrev draken. Men skriv du också. Väggen läser allt.
+link.03 | Till dig som sitter på kanten i skateparken och tittar på de andra. Jag vet att du sitter där. Alla har suttit där. Brädan i knät, händerna i fickorna. Det är okej. Sitt kvar en stund. Sen åker du.
 link.04 | Ett rådjur stod mitt på gatan nyss och tittade på mig. Länge. Som om det var jag som var den konstiga. [pause] Det kanske jag är. Hälsningar till alla rådjur som lyssnar. Ni har bra smak.
 link.05 | Vildsvinen har grävt upp en gräsmatta igen. Hela familjen, ungarna också, randiga som små tröjor. De letar efter nåt. Jag med, typ. Vi är inte så olika, jag och vildsvinen. Fast jag gräver i skivbackar.
 link.06 | Kajorna i träden har koll på allt. Vem som går förbi, vem som springer efter tåget, vem som snubblade i trappan. [whispers] Det var jag. Kajorna såg det. Nu vet hela stan.
@@ -32,7 +32,7 @@ link.15 | Älmhult betyder en dunge med almar. Det är vad stan heter. En liten 
 link.16 | Jag såg ett gäng som stod och snackade vid stationen nyss. Fem pers, ingen hade bråttom. Det är så det ska vara. Om ni hör det här: ni ser bra ut. Ni ser ut som ett skivomslag. Fortsätt med det.
 link.17 | En sak om Möckeln. Sjön bryr sig inte. Den har legat där sen isen drog sig undan, och den har sett allt. Du kan gå dit och säga vad som helst. Den skvallrar inte. Ganska ovanligt i en liten stad.
 link.18 | Ni som bär omkring på en boll, en kon eller en låda genom stan. Jag ser er. Vad är planen? [laughs] Det finns ingen plan. Det gillar jag. Kasta den till nån. Det är så vänskaper börjar.
-link.19 | Litet tips från Källaren. Ställ dig på perrongen när ett tåg drar förbi utan att stanna. Känn suset. Det är det närmaste en flygtur man kommer i den här stan. Gratis. Håll avstånd bara. Jag vill ha kvar mina lyssnare.
+link.19 | Litet tips från Källaren. Ta hissen upp i Vattentornet en kväll. Stå där. Hela stan ligger nedanför som en påse utspillda lampor. [pause] Det är det närmaste rymden man kommer i den här stan. Gratis. Sen kan du hoppa.
 link.20 | Linné föddes alldeles här utanför. Råshult. Han gick runt och gav namn åt allting. Varenda blomma, varenda skalbagge. [pause] Jag gör samma sak, fast med folk på torget. Killen med kepsen. Tjejen med hunden. Vi är inte så olika, jag och Linné.
 
 # ---------- Älmhult: places, food, people ----------

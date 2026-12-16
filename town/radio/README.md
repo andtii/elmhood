@@ -22,7 +22,7 @@ town/radio/
 ```
 
 Stations: **Möckeln FM** 94,3 (dansband, schlager; DJ Tobbe), **Pendel 104** 104,0 (synthpop for
-commuters; DJ Saga), **Rallarradion** 88,7 (visor, folk-rock; DJ Brage), **Källaren** 99,1 (Swedish
+anyone on the move; DJ Saga), **Rallarradion** 88,7 (visor, folk-rock; DJ Brage), **Källaren** 99,1 (Swedish
 hip-hop, lo-fi; DJ Sam), **Skogsradion** 91,5 (ambient, almost no talk; DJ Louise).
 
 Songs are in **Swedish and English**, about half each (instrumentals aside); the Style block ends
