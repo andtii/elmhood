@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DOOR_PALETTE, MeshBuilder, TRIM_PALETTE, addBuilding, applyLooks, buildingFacade, facadeCode, frontDoor, readCode, roofParts, houseLook, houseType, isHouse, refineBuildings, withCode, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
+import { Color } from 'three';
+import { DOOR_PALETTE, FacadeStyle, KNEE_H, KNEE_V, MeshBuilder, TRIM_PALETTE, addBuilding, addGable, applyLooks, buildingFacade, facadeCode, frontDoor, readCode, roofParts, houseLook, houseType, isHouse, refineBuildings, withCode, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { hasTile, loadTile, lookLoaders } from './tileIndex.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -173,6 +174,57 @@ describe('looks', () => {
         // a shed dormer rises over the roof's slope, in front of the ridge
         const shed = built({ ...base, roofShape: 'gabled', dormers: 1, dormer: 'shed' });
         expect(shed.n).toBeGreaterThan(gable.n);
+    });
+    it('a broken roof is the kit\'s: tiled slopes, five-cornered gables, and no boards at an end that runs into another roof', () => {
+        const c = new Color('#808080'), wall = new Color('#ff0000'), trim = new Color('#00ff00'), gutter = new Color('#0000ff');
+        const part = { cx: 0, cz: 0, angle: 0, u0: -5, u1: 5, W: 4, h: 4, open: [true, false] as [boolean, boolean] };
+        const draw = (g: Color | null) => { const m = new MeshBuilder(); addGable(m, part, 0, { roof: c, wall, trim, gutter: g, gambrel: true }); return m; };
+        const m = draw(gutter), tris = Array.from({ length: m.triangles }, (_, i) => ({ p: m.pos.slice(i * 9, i * 9 + 9), col: m.col.slice(i * 9, i * 9 + 3), fa: m.fa.slice(i * 12, i * 12 + 12), style: m.fb[i * 12] }));
+        const of = (k: Color) => tris.filter((t) => t.col[0] === k.r && t.col[1] === k.g && t.col[2] === k.b);
+        // both slopes of both sides are tiled, the rows counted on from the eave over the knee to the ridge
+        const tiled = tris.filter((t) => t.style === FacadeStyle.Tiles), run = tiled[0]!.fa[2]!;
+        expect(tiled).toHaveLength(8);
+        expect(tiled.every((t) => t.fa[2] === run)).toBe(true);
+        for (const t of tiled) for (let i = 0; i < 3; i++) {
+            const y = t.p[i * 3 + 1]!, v = t.fa[i * 4 + 1]!;
+            if (Math.abs(y - 4) < 1e-9) expect(v).toBeCloseTo(run); else if (y < 0) expect(v).toBe(0);
+        }
+        // one gable wall, of five corners: the house's width at the walls' tops, the knees, the ridge
+        const area = (p: number[]) => Math.abs((p[5]! - p[2]!) * (p[7]! - p[1]!) - (p[8]! - p[2]!) * (p[4]! - p[1]!)) / 2;
+        const kv = 4 * KNEE_V, kh = 4 * KNEE_H;
+        expect(of(wall).every((t) => t.p[0] === -5)).toBe(true);
+        expect(of(wall).reduce((a, t) => a + area(t.p), 0)).toBeCloseTo((4 + kv) * kh + kv * (4 - kh));
+        // the open end stands out with its boards; the other stops at its wall, with none
+        const us = tris.flatMap((t) => [t.p[0]!, t.p[3]!, t.p[6]!]);
+        expect(Math.min(...us)).toBeCloseTo(-5.35);
+        expect(Math.max(...us)).toBe(5);
+        const boards = (u: number) => of(trim).filter((t) => [0, 3, 6].every((i) => Math.abs(t.p[i]! - u) < 1e-9)).length;
+        expect([boards(-5.35), boards(5)]).toEqual([8, 0]);
+        expect([of(gutter).length, m.triangles - draw(null).triangles]).toEqual([12, 12]);
+    });
+    it('a porch, a veranda and a balcony have the same railing: balusters 0.13 m apart under the handrail', () => {
+        const balusters = (porch: 'gabled' | 'veranda' | 'balcony') => {
+            const [b] = refineBuildings(applyLooks([house()], { w1: { wall: '#ffffff', type: 'attic', chimneys: 0, dormers: 0, front: 180, porch } }));
+            const m = new MeshBuilder(), solid = new MeshBuilder(), at: [number, number, number][] = [];
+            addBuilding(m, b!, { details: { solid } });
+            // a baluster's top: a level quad 4 cm wide both ways
+            for (let i = 0; i < m.pos.length; i += 18) {
+                const q = m.pos.slice(i, i + 18), x = [0, 3, 6, 9, 12, 15].map((k) => q[k]!), y = x.map((_, k) => q[k * 3 + 1]!), z = x.map((_, k) => q[k * 3 + 2]!);
+                const w = (l: number[]) => Math.max(...l) - Math.min(...l), mid = (l: number[]) => (Math.max(...l) + Math.min(...l)) / 2;
+                if (w(y) < 1e-9 && Math.abs(w(x) - 0.04) < 1e-6 && Math.abs(w(z) - 0.04) < 1e-6) at.push([mid(x), y[0]!, mid(z)]);
+            }
+            return at;
+        };
+        for (const [porch, sides, up] of [['gabled', 2, 0.3 + 0.82], ['veranda', 4, 0.3 + 0.82], ['balcony', 3, 3.4 - 0.1 + 0.87]] as const) {
+            const at = balusters(porch);
+            expect(at.length, porch).toBeGreaterThan(0);
+            for (const p of at) expect(Math.abs(p[1] - 10 - up) < 1e-6 || Math.abs(p[1] - 10 - up + (up > 2 ? 0.95 - 0.08 : 0.82)) < 1e-6, porch).toBe(true);
+            // top and underside, and all but each side's last have the next 0.13 m away
+            const tops = at.filter((p) => Math.abs(p[1] - 10 - up) < 1e-6);
+            expect(at).toHaveLength(tops.length * 2);
+            const next = tops.filter((p) => tops.some((q) => Math.abs(Math.abs(q[0] - p[0]) + Math.abs(q[2] - p[2]) - 0.13) < 1e-6 && q[0] + q[2] > p[0] + p[2]));
+            expect(tops.length - next.length, porch).toBe(sides);
+        }
     });
     it('a high plinth raises the floor over it', () => {
         const [b] = applyLooks([house()], { w1: { wall: '#ffffff', plinth: 1.0 } });

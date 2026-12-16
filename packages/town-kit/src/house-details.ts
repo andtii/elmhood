@@ -15,6 +15,16 @@ const STONE = new Color('#8f8c86'), CONCRETE = new Color('#a3a19b'), TIMBER = ne
 /** Box without the bottom. */
 const box = frameBox;
 
+/** A railing in the door's frame from (a0, o0) to (a1, o1), along the wall or out from it: a handrail whose top is `h` over the floor at `y`, balusters under it. */
+function railing(m: MeshBuilder, d: LocalFrame, a0: number, o0: number, a1: number, o1: number, y: number, h: number, col: Color) {
+  const L = Math.hypot(a1 - a0, o1 - o0), ua = (a1 - a0) / L, uo = (o1 - o0) / L, ta = Math.abs(uo) * 0.03, to = Math.abs(ua) * 0.03;
+  box(m, d, Math.min(a0, a1) - ta, Math.max(a0, a1) + ta, Math.min(o0, o1) - to, Math.max(o0, o1) + to, y + h - 0.08, y + h, col);
+  for (let q = 0.1; q < L - 0.07; q += 0.13) {
+    const a = a0 + ua * q, o = o0 + uo * q;
+    box(m, d, a - 0.02, a + 0.02, o - 0.02, o + 0.02, y, y + h - 0.08, col);
+  }
+}
+
 const PANE = new Color('#1d2629');
 
 /** A glazed wall from (a0, o0) to (a1, o1) in the door's frame: boards to 0.85 m, panes over them to y1. */
@@ -193,14 +203,12 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
         continue;
       }
       // railing along the side, and on a veranda across the front up to the steps
-      box(m, d, rail - 0.03, rail + 0.03, 0, deep - 0.08, SILL + 0.82, SILL + 0.9, look.trim);
-      for (let o = 0.1; o < deep - 0.15; o += 0.13) box(m, d, rail - 0.02, rail + 0.02, o - 0.02, o + 0.02, SILL, SILL + 0.82, look.trim);
+      railing(m, d, rail, 0, rail, deep - 0.08, SILL, 0.9, look.trim);
       solid.quad(d.P(rail, 0, SILL), d.P(rail, deep, SILL), d.P(rail, deep, SILL + 0.9), d.P(rail, 0, SILL + 0.9), look.trim);
-      if (veranda) {
-        const a0 = Math.min(s * 0.8, s * (hw - 0.06)), a1 = s * (hw - 0.06), lo = Math.min(a0, a1), hi = Math.max(a0, a1);
-        box(m, d, lo, hi, deep - 0.11, deep - 0.05, SILL + 0.82, SILL + 0.9, look.trim);
-        for (let a = lo + 0.06; a < hi - 0.02; a += 0.13) box(m, d, a - 0.02, a + 0.02, deep - 0.1, deep - 0.06, SILL, SILL + 0.82, look.trim);
-        solid.quad(d.P(lo, deep - 0.08, SILL), d.P(hi, deep - 0.08, SILL), d.P(hi, deep - 0.08, SILL + 0.9), d.P(lo, deep - 0.08, SILL + 0.9), look.trim);
+      const near = s * 0.8, far = s * (hw - 0.06), front = deep - 0.08;
+      if (veranda && hw > 1.1) {
+        railing(m, d, near, front, far, front, SILL, 0.9, look.trim);
+        solid.quad(d.P(near, front, SILL), d.P(far, front, SILL), d.P(far, front, SILL + 0.9), d.P(near, front, SILL + 0.9), look.trim);
       }
     }
     m.tri(d.P(-hw, deep + 0.12, y0), d.P(hw, deep + 0.12, y0), d.P(0, deep + 0.12, y0 + rh - 0.1), look.wall, d.N(0, 1, 0));
@@ -211,16 +219,10 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     box(m, d, -hw - 0.15, hw + 0.15, 0, deep + 0.1, t - 0.16, t, look.trim);
     if (kind < 0.55) for (const s of [-1, 1]) box(m, d, s * hw - 0.05, s * hw + 0.05, deep - 0.12, deep - 0.02, SILL, t - 0.16, look.trim);
     if (b.porch === 'balcony') {
-      // a railing round the roof's three open sides: a handrail and balusters
-      const r = 0.95, e = hw + 0.1, o1 = deep + 0.05;
-      for (const [a0, o0, a2, o2] of [[-e, 0, -e, o1], [e, 0, e, o1], [-e, o1, e, o1]] as const) {
-        const L = Math.hypot(a2 - a0, o2 - o0);
-        box(m, d, Math.min(a0, a2) - 0.03, Math.max(a0, a2) + 0.03, Math.min(o0, o2) - 0.03, Math.max(o0, o2) + 0.03, t + r - 0.06, t + r, look.trim);
-        for (let q = 0.06; q < L - 0.03; q += 0.14) {
-          const a = a0 + ((a2 - a0) * q) / L, o = o0 + ((o2 - o0) * q) / L;
-          box(m, d, a - 0.02, a + 0.02, o - 0.02, o + 0.02, t, t + r - 0.06, look.trim);
-        }
-      }
+      // a railing round the roof's three open sides, the front's over the corners
+      const e = hw + 0.1, o1 = deep + 0.05;
+      for (const s of [-1, 1]) railing(m, d, s * e, 0, s * e, o1, t, 0.95, look.trim);
+      railing(m, d, -e - 0.03, o1, e + 0.03, o1, t, 0.95, look.trim);
     }
   }
 }

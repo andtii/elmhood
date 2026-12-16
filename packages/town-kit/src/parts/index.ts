@@ -26,6 +26,7 @@ export * from './frustum.ts';
 export * from './gambrel.ts';
 export * from './glass-front.ts';
 export * from './glaze.ts';
+export * from './gutter.ts';
 export * from './hip-roof.ts';
 export * from './lathe.ts';
 export * from './lattice-rail.ts';

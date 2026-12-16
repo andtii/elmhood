@@ -70,6 +70,19 @@ describe('town-kit parts', () => {
     };
     for (const [name, fn] of Object.entries(parts)) it(name, () => sound(fn));
 
+    it('a gambrel without options comes out as Skolgatan 5 has it, corner by corner', () => {
+        const m = new MeshBuilder(), under = new Color('#d9d4c6'), o = { u0: -8.8, u1: 8.8, W: 5.15, eave: 3.5, knee: 6.2, kneeW: 3.1, ridge: 7.7, colour: c, under };
+        gambrel(m, new LocalFrame(0, 0, 0, 0), o);
+        expect(m.triangles).toBe(64);
+        expect(m.fb.every((v) => v === 0)).toBe(true);
+        // every corner to the millimetre, in order, as one number
+        expect(m.pos.reduce((h, v) => (Math.imul(h, 31) + Math.round(v * 1000)) | 0, 7)).toBe(-693270009);
+        // and what the options say by themselves is what they are without
+        const same = new MeshBuilder();
+        gambrel(same, new LocalFrame(0, 0, 0, 0), { ...o, over: 0.35, ends: [0.25, 0.25], thick: 0.14, flare: 0.5, edge: under, gutter: null });
+        expect(same).toEqual(m);
+    });
+
     it('brick and panels keep to their own height, and stay whole round a window', () => {
         for (const kind of ['brick', 'panels'] as const) {
             const m = new MeshBuilder(), { wall } = wallMaker(m, f), w = wall(-5, 3, 0, 1, 10);
