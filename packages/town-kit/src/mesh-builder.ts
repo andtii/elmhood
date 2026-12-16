@@ -10,7 +10,7 @@
 // The town has millions of these vertices, on phones too: geometry() lets go of the arrays it was
 // built in (whoever keeps the builder would keep over a hundred bytes a vertex), and the geometry
 // is indexed (a quad is four vertices, not six) with normals and colours packed.
-import { Box3, BufferAttribute, BufferGeometry, Color, DataUtils, Float16BufferAttribute, Float32BufferAttribute, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataUtils, Float16BufferAttribute, Vector3 } from 'three';
 
 export type V3 = [number, number, number];
 /** Per-vertex facade data: [u, v, edgeLen, doorU, style, levelHeight, wallTop, seed]. */
@@ -30,6 +30,122 @@ const scattered = (style: number) => style > 0.5 && style < 8.5 || style === 13;
  * is too small to see from where the camera is needn't be drawn (the client's world/lod.ts).
  */
 export const WIDTHS = [0.4, 0.25, 0.16, 0.1, 0.06, 0.03];
+
+// What geometry() does, part by part: `p` positions, `c` colours, `a` and `b` facade data of `n` vertices, three a
+// triangle. Written out, without a vector or an array a triangle: these are the longest steps of most
+// hand-made buildings, and a tablet takes five times as long as a desktop.
+
+/** Each triangle's normal (at the place of its first vertex) and area. */
+function normalsOf(p: readonly number[], n: number) {
+  const normal = new Float32Array(n), area = new Float64Array(n / 3);
+  for (let t = 0, o = 0; t < n; t += 3, o += 9) {
+    const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.sqrt(x * x + y * y + z * z), k = 1 / (l || 1);
+    normal[t] = x * k; normal[t + 1] = y * k; normal[t + 2] = z * k;
+    area[t / 3] = l / 2;
+  }
+  return { normal, area };
+}
+
+/** Which vertex is written for each: one that the triangle before has too (the other half of a quad) is written once. */
+function welded(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, n: number) {
+  const at = new Uint32Array(n), kept = new Uint32Array(n);
+  let k = 0;
+  for (let t = 0; t < n; t += 3) {
+    const flat = t >= 3 && Math.abs(normal[t] - normal[t - 3]) + Math.abs(normal[t + 1] - normal[t - 2]) + Math.abs(normal[t + 2] - normal[t - 1]) < 2e-3;
+    for (let v = t; v < t + 3; v++) {
+      const v3 = v * 3, v4 = v * 4;
+      let w = flat ? t - 3 : t;
+      for (; w < t; w++) {
+        const w3 = w * 3, w4 = w * 4;
+        if (p[v3] === p[w3] && p[v3 + 1] === p[w3 + 1] && p[v3 + 2] === p[w3 + 2] && c[v3] === c[w3] && c[v3 + 1] === c[w3 + 1] && c[v3 + 2] === c[w3 + 2]
+          && a[v4] === a[w4] && a[v4 + 1] === a[w4 + 1] && a[v4 + 2] === a[w4 + 2] && a[v4 + 3] === a[w4 + 3]
+          && b[v4] === b[w4] && b[v4 + 1] === b[w4 + 1] && b[v4 + 2] === b[w4 + 2] && b[v4 + 3] === b[w4 + 3]) break;
+      }
+      if (w < t) at[v] = at[w]; else { at[v] = k; kept[k++] = v; }
+    }
+  }
+  return { at, kept: kept.subarray(0, k) };
+}
+
+/** The kept vertices, packed. */
+function packed(p: readonly number[], c: readonly number[], a: readonly number[], b: readonly number[], normal: Float32Array, kept: Uint32Array): BufferGeometry {
+  const n = p.length / 3, k = kept.length;
+  const pos = new Float32Array(k * 3), nrm = new Int8Array(k * 4), col = new Uint16Array(k * 4), fa = new Float32Array(k * 4);
+  let exact = false;
+  for (let v = 0; v < n && !exact; v += 3) exact = scattered(b[v * 4]);
+  const fb = exact ? new Float32Array(k * 4) : new Uint16Array(k * 4);
+  // (a half float is dear to make, and most vertices have the colour of the one before)
+  let r = NaN, g = NaN, bl = NaN, hr = 0, hg = 0, hb = 0, last = NaN, hl = 0;
+  for (let i = 0; i < k; i++) {
+    const v = kept[i], t = v - v % 3, i3 = i * 3, i4 = i * 4, v3 = v * 3, v4 = v * 4;
+    pos[i3] = p[v3]; pos[i3 + 1] = p[v3 + 1]; pos[i3 + 2] = p[v3 + 2];
+    nrm[i4] = Math.round(normal[t] * 127); nrm[i4 + 1] = Math.round(normal[t + 1] * 127); nrm[i4 + 2] = Math.round(normal[t + 2] * 127);
+    if (c[v3] !== r || c[v3 + 1] !== g || c[v3 + 2] !== bl) {
+      r = c[v3]; g = c[v3 + 1]; bl = c[v3 + 2];
+      hr = half(Math.min(65000, r)); hg = half(Math.min(65000, g)); hb = half(Math.min(65000, bl));
+    }
+    col[i4] = hr; col[i4 + 1] = hg; col[i4 + 2] = hb;
+    col[i4 + 3] = 0x3c00;  // 1
+    for (let j = 0; j < 4; j++) {
+      fa[i4 + j] = a[v4 + j];
+      const f = b[v4 + j];
+      if (exact) fb[i4 + j] = f;
+      else if (f !== 0) { if (f !== last) { last = f; hl = half(f); } fb[i4 + j] = hl; }
+    }
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(pos, 3));
+  out.setAttribute('normal', new BufferAttribute(nrm, 4, true));
+  out.setAttribute('color', new Float16BufferAttribute(col, 4));
+  out.setAttribute('facadeA', new BufferAttribute(fa, 4));
+  out.setAttribute('facadeB', exact ? new BufferAttribute(fb, 4) : new Float16BufferAttribute(fb as Uint16Array, 4));
+  return out;
+}
+
+/** The triangles by how wide they are, the wide ones first: their vertices, and how many of each width. */
+function wideFirst(p: readonly number[], c: readonly number[], normal: Float32Array, area: Float64Array, at: Uint32Array, k: number) {
+  const n = at.length;
+  // A surface: triangles one after the other with an edge in common, of one colour and not at an
+  // angle (a fan, a strip round a pillar)
+  const meets = (t: number, w: number) => {
+    if (normal[t] * normal[w] + normal[t + 1] * normal[w + 1] + normal[t + 2] * normal[w + 2] < 0.45) return false;
+    const t3 = t * 3, w3 = w * 3;
+    if (c[t3] !== c[w3] || c[t3 + 1] !== c[w3 + 1] || c[t3 + 2] !== c[w3 + 2]) return false;
+    let shared = 0;
+    for (let i = t3; i < t3 + 9; i += 3) for (let j = w3; j < w3 + 9; j += 3)
+      if (p[i] === p[j] && p[i + 1] === p[j + 1] && p[i + 2] === p[j + 2]) { shared++; break; }
+    return shared > 1;
+  };
+  const bins = new Uint8Array(n / 3), start = new Uint32Array(WIDTHS.length + 2);
+  for (let from = 0, to = 0; from < n; from = to) {
+    let sum = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    do {
+      sum += area[to / 3];
+      for (let i = to * 3, e = i + 9; i < e; i += 3) {
+        const x = p[i], y = p[i + 1], z = p[i + 2];
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (z < z0) z0 = z; if (z > z1) z1 = z;
+      }
+      to += 3;
+    } while (to < n && (meets(to, to - 3) || (to - from > 3 && meets(to, to - 6))));
+    const dx = x0 - x1, dy = y0 - y1, dz = z0 - z1, width = sum / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
+    let bin = 0;
+    while (bin < WIDTHS.length && width < WIDTHS[bin]) bin++;
+    for (let i = from / 3; i < to / 3; i++) bins[i] = bin;
+    start[bin + 1] += to - from;
+  }
+  for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
+  const wide = Array.from(start.subarray(1, WIDTHS.length + 1));
+  const index = k > 65535 ? new Uint32Array(n) : new Uint16Array(n);
+  for (let t = 0; t < n; t += 3) {
+    const o = start[bins[t / 3]];
+    start[bins[t / 3]] += 3;
+    index[o] = at[t]; index[o + 1] = at[t + 1]; index[o + 2] = at[t + 2];
+  }
+  return { index, wide };
+}
 
 export class MeshBuilder {
   pos: number[] = [];
@@ -68,89 +184,24 @@ export class MeshBuilder {
 
   /** The geometry, once: the builder is empty after it. */
   geometry(): BufferGeometry {
-    const { pos: p, col: c, fa: a, fb: b } = this, n = p.length / 3, normal = new Float32Array(n);   // x, y, z of each triangle's
-    for (let t = 0; t < n; t += 3) {
-      const o = t * 3;
-      _a.set(p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]);
-      _b.set(p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]);
-      _n.crossVectors(_a, _b).normalize();
-      normal[t] = _n.x; normal[t + 1] = _n.y; normal[t + 2] = _n.z;
-    }
-    // a vertex the triangle before has too (the other half of a quad) is written once
-    const same = (v: number, w: number) => {
-      for (let i = 0; i < 3; i++) if (p[v * 3 + i] !== p[w * 3 + i] || c[v * 3 + i] !== c[w * 3 + i]) return false;
-      for (let i = 0; i < 4; i++) if (a[v * 4 + i] !== a[w * 4 + i] || b[v * 4 + i] !== b[w * 4 + i]) return false;
-      return true;
-    };
-    const at = new Uint32Array(n), kept: number[] = [];
-    for (let v = 0; v < n; v++) {
-      const t = v - v % 3;
-      at[v] = kept.length;
-      const flat = t >= 3 && Math.abs(normal[t] - normal[t - 3]) + Math.abs(normal[t + 1] - normal[t - 2]) + Math.abs(normal[t + 2] - normal[t - 1]) < 2e-3;
-      if (flat) for (let w = t - 3; w < t; w++) if (same(v, w)) { at[v] = at[w]; break; }
-      if (at[v] === kept.length) kept.push(v);
-    }
-    const k = kept.length, pos = new Float32Array(k * 3), nrm = new Int8Array(k * 4), col = new Uint16Array(k * 4), fa = new Float32Array(k * 4);
-    let exact = false;
-    for (let v = 0; v < n && !exact; v += 3) exact = scattered(b[v * 4]);
-    const fb = exact ? new Float32Array(k * 4) : new Uint16Array(k * 4);
-    for (let i = 0; i < k; i++) {
-      const v = kept[i], t = v - v % 3;
-      for (let j = 0; j < 3; j++) {
-        pos[i * 3 + j] = p[v * 3 + j];
-        nrm[i * 4 + j] = Math.round(normal[t + j] * 127);
-        col[i * 4 + j] = half(Math.min(65000, c[v * 3 + j]));
-      }
-      col[i * 4 + 3] = 0x3c00;  // 1
-      for (let j = 0; j < 4; j++) { fa[i * 4 + j] = a[v * 4 + j]; fb[i * 4 + j] = exact ? b[v * 4 + j] : half(b[v * 4 + j]); }
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new BufferAttribute(nrm, 4, true));
-    g.setAttribute('color', new Float16BufferAttribute(col, 4));
-    g.setAttribute('facadeA', new Float32BufferAttribute(fa, 4));
-    g.setAttribute('facadeB', exact ? new Float32BufferAttribute(fb, 4) : new Float16BufferAttribute(fb as Uint16Array, 4));
-    // the wide triangles first. A surface: triangles one after the other with an edge in common, of
-    // one colour and not at an angle (a fan, a strip round a pillar)
-    const meets = (t: number, w: number) => {
-      if (normal[t] * normal[w] + normal[t + 1] * normal[w + 1] + normal[t + 2] * normal[w + 2] < 0.45) return false;
-      let shared = 0;
-      for (let i = 0; i < 3; i++) if (c[t * 3 + i] !== c[w * 3 + i]) return false;
-      for (let i = t * 3; i < t * 3 + 9; i += 3) for (let j = w * 3; j < w * 3 + 9; j += 3)
-        if (p[i] === p[j] && p[i + 1] === p[j + 1] && p[i + 2] === p[j + 2]) { shared++; break; }
-      return shared > 1;
-    };
-    const bins = new Uint8Array(n / 3), start = new Uint32Array(WIDTHS.length + 2);
-    const box = new Box3(), at3 = new Vector3();
-    for (let from = 0, to = 0; from < n; from = to) {
-      let area = 0;
-      box.makeEmpty();
-      do {
-        const o = to * 3;
-        _a.set(p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]);
-        _b.set(p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]);
-        area += _n.crossVectors(_a, _b).length() / 2;
-        for (let i = o; i < o + 9; i += 3) box.expandByPoint(at3.set(p[i], p[i + 1], p[i + 2]));
-        to += 3;
-      } while (to < n && (meets(to, to - 3) || (to - from > 3 && meets(to, to - 6))));
-      const width = area / (box.min.distanceTo(box.max) || 1);
-      let bin = 0;
-      while (bin < WIDTHS.length && width < WIDTHS[bin]) bin++;
-      bins.fill(bin, from / 3, to / 3);
-      start[bin + 1] += to - from;
-    }
-    for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
-    g.userData.wide = Array.from(start.subarray(1, WIDTHS.length + 1));
-    const index = k > 65535 ? new Uint32Array(n) : new Uint16Array(n);
-    for (let t = 0; t < n; t += 3) {
-      const o = start[bins[t / 3]];
-      start[bins[t / 3]] += 3;
-      index[o] = at[t]; index[o + 1] = at[t + 1]; index[o + 2] = at[t + 2];
-    }
-    g.setIndex(new BufferAttribute(index, 1));
-    g.computeBoundingSphere();
+    for (const parts = this.geometryParts(); ;) { const r = parts.next(); if (r.done) return r.value; }
+  }
+
+  /** The same in four parts, for a build that yields between its own (`const geo = yield* m.geometryParts()`). */
+  *geometryParts(): Generator<void, BufferGeometry, void> {
+    const { pos: p, col: c, fa: a, fb: b } = this, n = p.length / 3;
     this.pos = []; this.col = []; this.fa = []; this.fb = [];
-    return g;
+    const { normal, area } = normalsOf(p, n);
+    yield;
+    const { at, kept } = welded(p, c, a, b, normal, n);
+    yield;
+    const out = packed(p, c, a, b, normal, kept);
+    yield;
+    const { index, wide } = wideFirst(p, c, normal, area, at, kept.length);
+    out.userData.wide = wide;
+    out.setIndex(new BufferAttribute(index, 1));
+    out.computeBoundingSphere();
+    return out;
   }
 
   /** Positions + sequential indices, for a static physics trimesh. */

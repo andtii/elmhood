@@ -4,7 +4,7 @@
 // signs' one draw call and the drawn badges, and frees them all when the building unloads. A build
 // function that is a generator (`function* (s) { …; yield; … }`) is built a part a frame (world/steps.ts).
 import { component } from 'sigx';
-import { Group, Mesh } from 'three';
+import { Group, Mesh, type BufferGeometry } from 'three';
 import { createBuildingMaterial, makeSite, type Site } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from './detail.ts';
 import { inParts } from './steps.ts';
@@ -15,8 +15,8 @@ export function detail(name: string, build: (s: Site) => void | Parts) {
         const s = makeSite(ctx.props.gen, ctx.props.heightAt);
         const group = new Group();
         let made: { dispose(): void } | null = null;
-        const finish = () => {
-            const geo = s.m.geometry(), mat = createBuildingMaterial();
+        const finish = (geo: BufferGeometry) => {
+            const mat = createBuildingMaterial();
             const mesh = new Mesh(geo, mat);
             mesh.castShadow = mesh.receiveShadow = true;
             mesh.name = name;
@@ -27,8 +27,8 @@ export function detail(name: string, build: (s: Site) => void | Parts) {
         // a generator yields between its parts: built over the frames to come (world/steps.ts)
         const r = build(s);
         if (r && typeof (r as Parts).next === 'function') {
-            void inParts(ctx, group, (function* () { yield* r as Generator; yield; finish(); })(), name).catch((e) => console.warn(`${name}: not built`, e));
-        } else finish();
+            void inParts(ctx, group, (function* () { yield* r as Generator; yield; finish(yield* s.m.geometryParts()); })(), name).catch((e) => console.warn(`${name}: not built`, e));
+        } else finish(s.m.geometry());
         ctx.onUnmounted(() => { made?.dispose(); s.signs.dispose(); s.marks.dispose(); });
         return () => <primitive object={group} />;
     });
