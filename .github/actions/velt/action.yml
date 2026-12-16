@@ -1,0 +1,27 @@
+# Velt, with all it has downloaded, for the jobs that build or test server/ (ci.yml).
+#
+# velt fetches more the first time it needs it, into ~/.velt/cache: the packages the server uses by
+# git, and zig 0.17.1 (57 MB from ziglang.org) to check the C declarations in server/clock. A cache is
+# never saved again under a key that exists, so the key says what asks for those: another Velt or other
+# packages make a new key, which starts from the last one (restore-keys) and is saved with what came
+# on top. A branch finds the caches of main and its own, so most runs download nothing.
+name: velt
+description: Velt (the workflow's VELT_VERSION) on the path, its downloads from the cache
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: ~/.velt
+        key: velt-${{ runner.os }}-${{ env.VELT_VERSION }}-${{ hashFiles('server/package.velt', 'server/clock/package.velt', 'server/velt.lock.json') }}
+        restore-keys: velt-${{ runner.os }}-${{ env.VELT_VERSION }}-
+    - name: Install Velt
+      shell: bash
+      run: |
+        if [ ! -x "$HOME/.velt/bin/velt" ]; then
+          curl -fsSL "https://github.com/velt-lang/velt/releases/download/v$VELT_VERSION/get-velt.sh" \
+            | sh -s -- --version "$VELT_VERSION" --no-modify-path
+        fi
+        echo "$HOME/.velt/bin" >> "$GITHUB_PATH"
+        "$HOME/.velt/bin/velt" --version
+        echo "zig in the cache: $(ls "$HOME/.velt/cache/zig" 2>/dev/null | grep -v build-cache || echo none, velt downloads it when it needs it)"

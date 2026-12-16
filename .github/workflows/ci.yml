@@ -83,18 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: ~/.velt
-          key: velt-${{ runner.os }}-${{ env.VELT_VERSION }}
-      - name: Install Velt
-        run: |
-          if [ ! -x "$HOME/.velt/bin/velt" ]; then
-            curl -fsSL "https://github.com/velt-lang/velt/releases/download/v$VELT_VERSION/get-velt.sh" \
-              | sh -s -- --version "$VELT_VERSION" --no-modify-path
-          fi
-          echo "$HOME/.velt/bin" >> "$GITHUB_PATH"
-      - run: velt --version
+      - uses: ./.github/actions/velt
       - run: velt test
         working-directory: server
 
@@ -111,17 +100,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: actions/cache@v4
-        with:
-          path: ~/.velt
-          key: velt-${{ runner.os }}-${{ env.VELT_VERSION }}
-      - name: Install Velt
-        run: |
-          if [ ! -x "$HOME/.velt/bin/velt" ]; then
-            curl -fsSL "https://github.com/velt-lang/velt/releases/download/v$VELT_VERSION/get-velt.sh" \
-              | sh -s -- --version "$VELT_VERSION" --no-modify-path
-          fi
-          echo "$HOME/.velt/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/velt
       - run: pnpm install --frozen-lockfile
       - name: Playwright version
         id: pw
