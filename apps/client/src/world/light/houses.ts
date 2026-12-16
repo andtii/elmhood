@@ -4,7 +4,8 @@
 // out where it would stand on a road, the track's bed, a bridge's bank, in a lake or on a site's pad; trees
 // are kept off every house of the file. Pure, without three (lightWork.ts imports it, and the pipeline's tests
 // lightWork.ts): the light worker runs it, so every player sees the same. Standing them up is houseBuild.ts.
-import { outside, type Site } from './sites.ts';
+import { outsideDist } from '../../../../../packages/protocol/src/segment.ts';
+import type { Site } from './sites.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 /** A house in a far block's file (tools/pipeline/src/far-houses.ts): lengths in dm. */
@@ -65,7 +66,7 @@ export function blocked(ring: [number, number][], keep: Keep): string {
         if (keep.bank(x, z)) return 'bank';
         if (keep.lake(x, z)) return 'lake';
         for (const s of keep.sites) {
-            for (const p of s.pads) if (outside(p.ring, x, z) < (p.ease ?? 6)) return 'site';
+            for (const p of s.pads) if (outsideDist(p.ring, x, z) < (p.ease ?? 6)) return 'site';
             // a site's clear rings too: a building it draws on the land itself, without a pad, takes the house's place
             for (const r of s.clear ?? []) if (inRing(r, x, z)) return 'site';
         }
@@ -78,7 +79,7 @@ export function onHouse(near: readonly FarHouse[], rings: Map<FarHouse, [number,
     for (const h of near) {
         let r = rings.get(h);
         if (!r) rings.set(h, (r = ringOf(h)));
-        if (outside(r, x, z) < TREE_ROOM) return true;
+        if (outsideDist(r, x, z) < TREE_ROOM) return true;
     }
     return false;
 }

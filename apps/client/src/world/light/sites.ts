@@ -6,6 +6,7 @@
 // (Landmarks.tsx). Pure, and nothing Vite's own: the light worker and the pipeline's tests read it as
 // well. The sites themselves are found in siteData.ts.
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import { outsideDist } from '../../../../../packages/protocol/src/segment.ts';
 /** A light cell's side (m): lightWork.ts's LIGHT, written here so the two don't import each other. */
 const LIGHT = 250;
 
@@ -23,18 +24,6 @@ export type Site = {
 
 /** How far a pad's ground eases back into the land by default (m), and how far round it no tree stands. */
 export const EASE = 6, CLEAR_PAD = 3;
-
-/** How far (x, z) is outside `ring` (0 inside it). */
-export function outside(ring: Ring, x: number, z: number): number {
-    if (inRing(ring, x, z)) return 0;
-    let m = Infinity;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [ax, az] = ring[j]!, [bx, bz] = ring[i]!, dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
-        const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
-        m = Math.min(m, Math.hypot(ax + t * dx - x, az + t * dz - z));
-    }
-    return m;
-}
 
 const box = (rings: Ring[], r: number) => {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -65,7 +54,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 export function padded(sites: Site[], levels: number[], x: number, z: number, h: number): number {
     let k = 0;
     for (const s of sites) for (const p of s.pads) {
-        const y = levels[k++]!, e = p.ease ?? EASE, d = outside(p.ring, x, z);
+        const y = levels[k++]!, e = p.ease ?? EASE, d = outsideDist(p.ring, x, z);
         if (d === 0) return y;
         if (d < e) h = y + (h - y) * smooth(d / e);
     }
@@ -75,7 +64,7 @@ export function padded(sites: Site[], levels: number[], x: number, z: number, h:
 /** Is (x, z) kept clear of trees by one of `sites`: on a pad or within CLEAR_PAD of one, or in a clearing? */
 export function cleared(sites: Site[], x: number, z: number): boolean {
     for (const s of sites) {
-        if (s.pads.some((p) => outside(p.ring, x, z) < CLEAR_PAD)) return true;
+        if (s.pads.some((p) => outsideDist(p.ring, x, z) < CLEAR_PAD)) return true;
         if (s.clear?.some((r) => inRing(r, x, z))) return true;
     }
     return false;

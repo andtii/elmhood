@@ -31,6 +31,7 @@ import { meetLine } from './rail-seam.ts';
 import { checkRailBridges } from './rail-bridges.ts';
 import { loadBorder } from './border.ts';
 import { inKommun } from '../../../packages/protocol/src/kommun.ts';
+import { edgeDist, segDist } from '../../../packages/protocol/src/segment.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { frontageStrips } from './frontage.ts';
 import { asArea, cutDrives, type House } from './lm-houses.ts';
@@ -463,9 +464,7 @@ function nearRoad(p: XZ, g: RoadGraph, margin: number) {
     for (let i = 0; i < e.pts.length - 1; i++) {
       const [ax, az] = e.pts[i], [bx, bz] = e.pts[i + 1];
       if (Math.min(ax, bx) - lim > p[0] || Math.max(ax, bx) + lim < p[0] || Math.min(az, bz) - lim > p[1] || Math.max(az, bz) + lim < p[1]) continue;
-      const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
-      const u = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - az) * dz) / L));
-      if (Math.hypot(p[0] - ax - u * dx, p[1] - az - u * dz) < lim) return true;
+      if (segDist(p[0], p[1], e.pts[i], e.pts[i + 1]) < lim) return true;
     }
   }
   return false;
@@ -477,16 +476,9 @@ function nearBuilding(p: XZ, list: GenBuilding[], margin: number) {
     const o = bl.obb;
     if (Math.hypot(p[0] - o.cx, p[1] - o.cz) > Math.hypot(o.len, o.wid) / 2 + margin + 1) continue;
     if (pointInRing(p, bl.footprint)) return true;
-    const r = bl.footprint;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (segDist(p, r[j], r[i]) < margin) return true;
+    if (edgeDist(bl.footprint, p[0], p[1]) < margin) return true;
   }
   return false;
-}
-
-function segDist(p: XZ, a: XZ, c: XZ) {
-  const dx = c[0] - a[0], dz = c[1] - a[1], L = dx * dx + dz * dz || 1;
-  const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L));
-  return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dz);
 }
 
 var drivableGraph: RoadGraph | undefined;

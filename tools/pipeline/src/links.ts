@@ -2,6 +2,7 @@
 // road out there (the far blocks' roads, town/far/r*.json, the same lines the light ground draws) from one graph's dead
 // end to the other's, cut at a hand-over point on a straight stretch about half way. Each graph gets its half as
 // edges ending at that point (a node with control 'link'), written to town/links.gen.json. Pure.
+import { nearestOnSeg } from '../../../packages/protocol/src/segment.ts';
 
 export type XZ = [number, number];
 type FarRoad = { k: string; w: number; l: number; o?: 1; b?: unknown; p: number[] };
@@ -97,9 +98,7 @@ export function joinOn(roads: FarRoad[], line: XZ[], pieces: FarRoad[], near: XZ
     if (line.some((q) => dist(q, at!) < 0.05)) return { at, line };
     let k = 0, d = Infinity;
     for (let i = 0; i + 1 < line.length; i++) {
-        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1];
-        const u = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-        const e = dist([a[0] + u * dx, a[1] + u * dz], at);
+        const e = nearestOnSeg(at[0], at[1], line[i]!, line[i + 1]!).d;
         if (e < d) { d = e; k = i; }
     }
     return { at, line: [...line.slice(0, k + 1), at, ...line.slice(k + 1)] };
@@ -172,9 +171,7 @@ export const JOINS = 15;
 export function offLine(line: XZ[], p: XZ): number {
     let d = Infinity;
     for (let i = 1; i < line.length; i++) {
-        const a = line[i - 1]!, b = line[i]!, dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-        const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)) : 0;
-        d = Math.min(d, Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]));
+        d = Math.min(d, nearestOnSeg(p[0], p[1], line[i - 1]!, line[i]!).d);
     }
     return d;
 }

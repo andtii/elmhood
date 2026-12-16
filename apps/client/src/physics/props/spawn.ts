@@ -7,7 +7,7 @@
 //   cones       on some car parks
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import type { PropKind } from './kinds.ts';
-import { StreetGround, propId, propIndex, propTileX, propTileY, inRing } from '@elmhood/protocol';
+import { StreetGround, propId, propIndex, propTileX, propTileY, inRing, nearestOnSeg, segDist } from '@elmhood/protocol';
 
 export type Spawn = { id: number; kind: PropKind; x: number; z: number; yaw: number };
 
@@ -54,10 +54,8 @@ export const CLEAR: Record<PropKind, number> = { ball: 0.25, bin: 0.6, crate: 0.
 export function nearestEdge(ring: XZ[], x: number, z: number): { d: number; at: XZ } {
     let d = Infinity, at: XZ = ring[0];
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [ax, az] = ring[j], [bx, bz] = ring[i], dx = bx - ax, dz = bz - az;
-        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-        const px = ax + u * dx, pz = az + u * dz, e = Math.hypot(x - px, z - pz);
-        if (e < d) { d = e; at = [px, pz]; }
+        const n = nearestOnSeg(x, z, ring[j], ring[i]);
+        if (n.d < d) { d = n.d; at = n.q; }
     }
     return { d, at };
 }
@@ -103,11 +101,7 @@ export function streetGround(t: GenTile): StreetGround {
         buildings: t.buildings.filter((b) => b.kind !== 'roof' && b.kind !== 'carport'),
         railDistance: (x, z) => {
             let d = Infinity;
-            for (const [a, b] of segs) {
-                const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1;
-                const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L));
-                d = Math.min(d, Math.hypot(x - a[0] - u * dx, z - a[1] - u * dz));
-            }
+            for (const [a, b] of segs) d = Math.min(d, segDist(x, z, a, b));
             return d;
         },
     });

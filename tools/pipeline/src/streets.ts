@@ -4,6 +4,7 @@
 // Pure (no I/O): build-streets.ts reads the data and writes town/tiles/<id>/streets.gen.json.
 import type { OsmArea, OsmPoint, OsmWay, XZ } from './osm.ts';
 import { pointInRing, signedArea } from './osm.ts';
+import { nearestOnSeg } from '../../../packages/protocol/src/segment.ts';
 import type { BusTimetable } from '@elmhood/protocol';
 import type { RoadEdge, RoadGraph } from './roads.ts';
 
@@ -32,10 +33,8 @@ export const RANK: Record<string, number> = { motorway: 7, trunk: 6, primary: 5,
 const MAIN = 3;
 
 export function project(p: XZ, a: XZ, b: XZ) {
-  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
-  const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-  const q: XZ = [a[0] + u * dx, a[1] + u * dz];
-  return { q, u, d: Math.hypot(p[0] - q[0], p[1] - q[1]), tx: dx / Math.sqrt(l2), tz: dz / Math.sqrt(l2) };
+  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.sqrt(dx * dx + dz * dz || 1), { q, t, d } = nearestOnSeg(p[0], p[1], a, b);
+  return { q, u: t, d, tx: dx / l, tz: dz / l };
 }
 export function lineDist(p: XZ, pts: XZ[]): number {
   let d = Infinity;

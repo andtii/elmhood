@@ -5,6 +5,7 @@
 // it takes the tiles' road material: snow, wet, the lamps. A dashed middle line on a road of two lanes
 // both ways. Pure, no three: it runs in the light worker.
 
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import type { Laid } from './roadEnds.ts';
 
 /** A road of a far block's file: kind, carriageway width (m), lanes, one way, gravel, bridge, points in dm. A bridge's
@@ -213,10 +214,9 @@ export function onRoad(roads: { pts: XZ[]; w: number }[], x: number, z: number):
     for (const r of roads) {
         const lim = r.w / 2 + TREE_ROOM;
         for (let i = 0; i + 1 < r.pts.length; i++) {
-            const a = r.pts[i]!, b = r.pts[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
+            const a = r.pts[i]!, b = r.pts[i + 1]!;
             if (Math.min(a[0], b[0]) - lim > x || Math.max(a[0], b[0]) + lim < x || Math.min(a[1], b[1]) - lim > z || Math.max(a[1], b[1]) + lim < z) continue;
-            const u = l > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0;
-            if (Math.hypot(x - a[0] - u * dx, z - a[1] - u * dz) < lim) return true;
+            if (segDist(x, z, a, b) < lim) return true;
         }
     }
     return false;

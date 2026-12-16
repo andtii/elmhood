@@ -9,7 +9,7 @@
 // building bases all agree.
 import { mapDem, type Dem } from './dem.ts';
 import type { XZ } from './osm.ts';
-import { HALLANDSBRON, KOPMANTUNNELN, UNDERPASS, along, bridgeHeightAt, deckPoint, inRing, onRail, onTunnel, tunnelPoint, underpassAt } from '@elmhood/protocol';
+import { HALLANDSBRON, KOPMANTUNNELN, UNDERPASS, along, bridgeHeightAt, deckPoint, onRail, onTunnel, outsideDist, tunnelPoint, underpassAt } from '@elmhood/protocol';
 
 export type GroundFix = {
   name: string;
@@ -117,21 +117,11 @@ export function withGroundFixes(dem: Dem, fixes: GroundFix[] = GROUND_FIXES): De
     fixes.forEach((f, i) => {
       const b = boxes[i];
       if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) return;
-      const d = inRing(f.ring, x, z) ? 0 : distToRing([x, z], f.ring);
+      const d = outsideDist(f.ring, x, z);
       if (d >= f.blend) return;
       const t = 1 - d / f.blend, wi = t * t * (3 - 2 * t) * (f.share?.(x, z) ?? 1); // smoothstep
       if (wi > w) { w = wi; target = f.level(x, z); }
     });
     return h + (target - h) * w;
   });
-}
-
-function distToRing(p: XZ, ring: XZ[]): number {
-  let best = Infinity;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, az] = ring[j], [bx, bz] = ring[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-    const s = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - az) * dz) / l2));
-    best = Math.min(best, Math.hypot(p[0] - ax - dx * s, p[1] - az - dz * s));
-  }
-  return best;
 }

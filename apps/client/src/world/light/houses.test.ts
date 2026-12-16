@@ -1,3 +1,4 @@
+import { outsideDist } from '../../../../../packages/protocol/src/segment.ts';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { decodeMid } from '../mid/format.ts';
 import { keepOf, lightCell, pngIndices, railsNear, type LightCell } from './lightWork.ts';
 import { housesNear, houseCell, ringOf, TREE_ROOM, type FarHouse, type Keep } from './houses.ts';
 import { houseMesh, standing, STEEPEST } from './houseBuild.ts';
-import { outside, sitesNear } from './sites.ts';
+import { sitesNear } from './sites.ts';
 import { SITES } from './siteData.ts';
 import type { FarRoad } from './roads.ts';
 
@@ -94,7 +95,7 @@ describe('houses in a real cell (between Älmhult and Diö)', () => {
         // a made-up house in the middle of cell (8, 17), forest round the line there
         const h = house('w21', 8 * 250 + 125, -17 * 250 - 125);
         const { cell } = await cellAt(8, 17, [h]), before = (await cellAt(8, 17)).cell, ring = ringOf(h);
-        for (let t = 0; t < cell.trees.length; t += 3) expect(outside(ring, cell.trees[t]!, cell.trees[t + 1]!)).toBeGreaterThanOrEqual(TREE_ROOM);
+        for (let t = 0; t < cell.trees.length; t += 3) expect(outsideDist(ring, cell.trees[t]!, cell.trees[t + 1]!)).toBeGreaterThanOrEqual(TREE_ROOM);
         expect(cell.trees.length).toBeLessThanOrEqual(before.trees.length);
         // everything but the trees is as it was
         expect([...cell.heights]).toEqual([...before.heights]);

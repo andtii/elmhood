@@ -2,6 +2,7 @@
 // Two open sources: OpenStreetMap's route relations (ODbL) and Naturvårdsverket's trail register
 // (Leder och friluftsanordningar, CC0). A trail in both is kept once, from OpenStreetMap.
 import type { XZ } from './osm.ts';
+import { segDist } from '../../../packages/protocol/src/segment.ts';
 
 export type Trail = {
   id: string;            // 'osm-r<relation>', 'osm-w<way>' or 'nv-<Led_ID>'
@@ -31,12 +32,6 @@ export const colourOf = (mark: string | undefined) => {
 };
 
 // ------------------------------------------------------------------ geometry
-const segDist = (p: XZ, a: XZ, b: XZ) => {
-  const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
-  const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l)) : 0;
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
-};
-
 /** Douglas–Peucker: the line with every point closer than `tol` metres to its neighbours' chord left out. */
 export function simplify(pts: XZ[], tol: number): XZ[] {
   if (pts.length < 3) return pts.slice();
@@ -47,7 +42,7 @@ export function simplify(pts: XZ[], tol: number): XZ[] {
     const [i, j] = stack.pop()!;
     let far = -1, d = tol;
     for (let k = i + 1; k < j; k++) {
-      const e = segDist(pts[k]!, pts[i]!, pts[j]!);
+      const e = segDist(...pts[k]!, pts[i]!, pts[j]!);
       if (e > d) { d = e; far = k; }
     }
     if (far >= 0) { keep[far] = 1; stack.push([i, far], [far, j]); }
@@ -198,7 +193,7 @@ export function overlap(t: Trail, others: Trail[], near = 30): number {
   let n = 0, hit = 0;
   for (const l of t.lines) for (const p of unpack(l)) {
     n++;
-    if (segs.some(([a, b]) => segDist(p, a, b) <= near)) hit++;
+    if (segs.some(([a, b]) => segDist(...p, a, b) <= near)) hit++;
   }
   return n ? hit / n : 0;
 }

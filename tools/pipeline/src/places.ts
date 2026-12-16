@@ -1,6 +1,6 @@
 // The town's places: which OSM objects are one, what kind, which building each sits in and where
 // its door is. Pure; build-places.ts reads the files and writes town/places.gen.json.
-import { hoursFor, tileId, tileOfWorld, type PlaceKind, type TownPlace } from '@elmhood/protocol';
+import { hoursFor, nearestOnSeg, tileId, tileOfWorld, type PlaceKind, type TownPlace } from '@elmhood/protocol';
 import { centroid, pointInRing, signedArea, type Tags, type XZ } from './osm.ts';
 import { OUTDOORS, PLACE_SAYS, PLACE_SKIP } from './places-fixes.ts';
 import { WEBSITES } from './place-websites.ts';
@@ -65,17 +65,9 @@ export function websiteOf(id: string, t: Tags, hand: Record<string, string | nul
   return cleanWebsite(t.website) ?? cleanWebsite(t['contact:website']) ?? cleanWebsite(t.url) ?? cleanWebsite(hand[id]);
 }
 
-/** Nearest point of a segment to p, and how far along it is (0..1). */
-function onSegment(p: XZ, a: XZ, b: XZ) {
-  const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1;
-  const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L));
-  const x = a[0] + u * dx, z = a[1] + u * dz;
-  return { x, z, d: Math.hypot(p[0] - x, p[1] - z) };
-}
-
 function ringDistance(p: XZ, ring: XZ[]): number {
   let best = Infinity;
-  for (let i = 0; i < ring.length; i++) best = Math.min(best, onSegment(p, ring[i], ring[(i + 1) % ring.length]).d);
+  for (let i = 0; i < ring.length; i++) best = Math.min(best, nearestOnSeg(...p, ring[i], ring[(i + 1) % ring.length]).d);
   return best;
 }
 
@@ -111,7 +103,7 @@ export function doorOf(s: PlaceSource, b: PlaceBuilding, buildings: PlaceBuildin
   const toStreet = (p: XZ) => {
     let best = 60;
     for (const st of streets) for (let i = 0; i < st.pts.length - 1; i++) {
-      const d = onSegment(p, st.pts[i], st.pts[i + 1]).d;
+      const d = nearestOnSeg(...p, st.pts[i], st.pts[i + 1]).d;
       if (d < best) best = d;
     }
     return best;
@@ -126,7 +118,7 @@ export function doorOf(s: PlaceSource, b: PlaceBuilding, buildings: PlaceBuildin
     const ux = (c[0] - a[0]) / len, uz = (c[1] - a[1]) / len, nx = uz * sign, nz = -ux * sign;
     const along = (p: XZ) => Math.max(DOOR_HALF, Math.min(len - DOOR_HALF, (p[0] - a[0]) * ux + (p[1] - a[1]) * uz));
     const tries: { u: number; cost: number }[] = entrances
-      .filter((e) => onSegment(e, a, c).d < 0.6)
+      .filter((e) => nearestOnSeg(...e, a, c).d < 0.6)
       .map((e) => ({ u: along(e), cost: -8 }));
     tries.push({ u: own ? len / 2 : along(s.p), cost: own ? -Math.min(len, 12) * 0.2 : 0 });
     for (const t of tries) {
@@ -152,7 +144,7 @@ export function spreadDoors(places: TownPlace[], buildings: PlaceBuilding[]): vo
     if (!ring) continue;
     const at: XZ = [p.door!.x, p.door!.z];
     let i = 0;
-    for (let k = 1; k < ring.length; k++) if (onSegment(at, ring[k], ring[(k + 1) % ring.length]).d < onSegment(at, ring[i], ring[(i + 1) % ring.length]).d) i = k;
+    for (let k = 1; k < ring.length; k++) if (nearestOnSeg(...at, ring[k], ring[(k + 1) % ring.length]).d < nearestOnSeg(...at, ring[i], ring[(i + 1) % ring.length]).d) i = k;
     const a = ring[i], c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
     const key = `${p.b}:${i}`, u: XZ = [(c[0] - a[0]) / len, (c[1] - a[1]) / len];
     if (!walls.has(key)) walls.set(key, { a, u, len, on: [] });
