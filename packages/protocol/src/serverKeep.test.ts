@@ -51,6 +51,17 @@ test('a day is kept, an hour to a value, with few writes, and is there for the n
     assert.equal(t.asked.at(-1), t.now - MIN);
 });
 
+test('a limit the server does not see is the one its size has', async () => {
+    const t = made(), order = t.io.order, limits = async (cpuLimit: number, size?: string) => {
+        const h = new ServerHistory({ ...t.io, order: async (o: Order) => { const r = (await order(o))!; return { ...r, text: JSON.stringify({ ...JSON.parse(r.text), cpuLimit, memLimit: cpuLimit }) }; } }, size);
+        const s = (await h.hear(t.now))!;
+        assert.equal((await h.told(0))!.stats.cpuLimit, s.cpuLimit);
+        assert.equal(!!s.unseen, cpuLimit < 0 && size === 'lite');
+        return [s.cpuLimit, s.memLimit];
+    };
+    assert.deepEqual([await limits(-1, 'lite'), await limits(0.5, 'lite'), await limits(-1, 'huge'), await limits(-1)], [[1 / 16, 256 * 1_048_576], [0.5, 0.5], [-1, -1], [-1, -1]]);
+});
+
 test('looking writes nothing, and no answer loses nothing', async () => {
     const t = made(), h = new ServerHistory(t.io);
     t.now += 10 * MIN;

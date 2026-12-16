@@ -36,6 +36,8 @@ export type LeaderIo = {
     get<T>(key: string): Promise<T | undefined>;
     put(key: string, value: unknown): Promise<void>;
     remove(key: string): Promise<void>;
+    /** A run is over: to write it down somewhere else too. */
+    over?(run: Run): Promise<void>;
 };
 
 /** What a run needs besides what is told of it. */
@@ -161,6 +163,8 @@ export class Leader {
                 throttled: told.periods < 0 ? row.throttled : told.periods === 0 ? 0 : told.held / told.periods,
             });
         }
+        // a limit the server can't see: that it was never held back is no news
+        if (stats?.unseen) row.throttled = -1;
         run.rows.push(row);
         const all = new Spread(g.late), mine = new Spread(g.own);
         all.join(p.late); mine.join(p.own);
@@ -210,6 +214,7 @@ export class Leader {
         await io.put(KEPT_RUN(run.id), run);
         await io.put(HEADS, heads.slice(0, KEPT.runs));
         for (const old of heads.slice(KEPT.runs)) await io.remove(KEPT_RUN(old.id));
+        await io.over?.(run).catch((e: Error) => console.error(`writing the run down failed: ${e.message}`));
         await io.remove(RUN);
         await io.beats(false);
         this.g = null;

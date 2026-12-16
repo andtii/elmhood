@@ -2,15 +2,13 @@
 // watches what it does to the server and stops it. Everything comes from /api/admin/load
 // (packages/load/src/api.ts). Design: docs/design/load-test.md.
 import { component } from 'sigx';
-import { MOST, OWN_MOST, PLACES, STRAIN, estimate, readSetup, whereText, type LoadView, type Place, type Row, type Run, type RunHead, type Setup } from '@elmhood/load';
-import { LATE_MS, type AdminPlayer } from '@elmhood/protocol';
+import { arriveOf, beside, clockOf, costText, estimate, loadReport, MOST, most, OWN_MOST, PACES, PLACES, readSetup, sentText, SETTLE, STRAIN, whereText, whyText, type LoadView, type Place, type Row, type Run, type RunHead, type Setup } from '@elmhood/load';
+import { LATE_MS, mb, ms, percent, rate, type AdminPlayer } from '@elmhood/protocol';
 import { Curve } from '../chart/Curve.tsx';
 import { niceTop, type Point } from '../chart/curve.ts';
 import { copy } from '../copy.ts';
 import { poll } from '../net/poll.ts';
 import { get, type Got } from './api.ts';
-import { arriveOf, beside, clockOf, costText, loadReport, most, PACES, SETTLE, sentText, whyText } from './loadText.ts';
-import { mb, ms, percent, rate } from './serverText.ts';
 
 const EVERY = 5000;
 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -72,6 +70,7 @@ export const Load = component<LoadProps>((ctx) => {
                     </label>
                     : <p>Ingen är inne just nu.</p>)}
                 <label class="ad-tick"><input type="checkbox" name="guard" checked={f.guard} onChange={(e: Event) => { f.guard = (e.target as HTMLInputElement).checked; }} />Stanna av sig själv om servern blir för ansträngd</label>
+                <p class="ad-cost">Kryssa ur det för att se hela testet också när servern inte hinner med. Låt dem komma 10 i minuten för att se vid hur många det händer.</p>
                 {cost ? <p class="ad-cost">{costText(cost)}</p> : <p class="ad-why" role="status">{why}</p>}
                 <div class="ad-row">
                     <button class="ad-btn yellow" type="submit" disabled={ctx.props.busy || !!why}>{ctx.props.busy ? 'Ett ögonblick …' : 'Starta testet'}</button>

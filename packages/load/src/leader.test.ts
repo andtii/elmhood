@@ -175,6 +175,18 @@ test('a leader made anew goes on where the old one was, and finishes what it had
     assert.deepEqual([r.why, r.left, tests()], ['asked', 0, 0]);
 });
 
+test('a run that is over is written down, and one that can not be is kept as before', async () => {
+    const { t, io } = town(), down: string[] = [];
+    const leader = new Leader({ ...io, over: async (r) => { down.push(`${r.why} ${r.ended !== null} ${r.left}`); } });
+    await leader.start(SETUP, 'c');
+    await leader.end('asked', 'Stopp');
+    t.now += 1000;
+    const failing = new Leader({ ...io, over: async () => { throw new Error('no such table'); } });
+    await failing.start(SETUP, 'c');
+    await failing.end('asked', 'Stopp');
+    assert.deepEqual([down, await failing.active(), (await failing.view()).runs.length], [['asked true 0'], false, 2]);
+});
+
 test('an object that doesn\'t hear the stop: the leader waits for its players to go, and tells if they don\'t', async () => {
     const { t, leader } = town();
     await leader.start(SETUP, 'c');

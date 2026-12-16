@@ -4,9 +4,10 @@
 // Only the Worker's admin API and the town's object reach these; with no test under way there is no
 // alarm, no connection and nothing running.
 import { DurableObject } from 'cloudflare:workers';
-import { BEAT, GroupHost, Leader, loadApi, placeOf, type GroupSpec, type HostIo, type Opened, type Part, type TownFile } from '../../../packages/load/src/index.ts';
+import { BEAT, GroupHost, KEPT, Leader, loadApi, loadReport, placeOf, type GroupSpec, type HostIo, type Opened, type Part, type TownFile } from '../../../packages/load/src/index.ts';
 import type { LoadAct } from '../../../packages/protocol/src/admin.ts';
 import type { ServerStats } from '../../../packages/protocol/src/serverStats.ts';
+import { ensureSchema, keepRun } from './players.ts';
 
 /** On a test player's way in: the town's object lets it in only while the server runs, so that a test
  *  never wakes a server that has gone. (Sent by anybody else it does no more than that.) */
@@ -15,7 +16,7 @@ export const LOAD_HEADER = 'x-load-test';
 export const LOAD_TOWN = '/load-town.json';
 
 /** What a load test needs of the Worker's environment. */
-export type LoadEnv = { LOAD?: DurableObjectNamespace<LoadTest>; ASSETS: Fetcher; JOIN_KEY?: string; COMMIT?: string };
+export type LoadEnv = { LOAD?: DurableObjectNamespace<LoadTest>; ASSETS: Fetcher; DB?: D1Database; JOIN_KEY?: string; COMMIT?: string };
 /** The town's object, as far as a load test goes. Given by worker.ts, which knows where it stands. */
 export type LoadTown = { fetch(r: Request): Promise<Response>; stats(): Promise<ServerStats | null> };
 let townOf: (env: LoadEnv) => LoadTown;
@@ -61,6 +62,12 @@ export class LoadTest extends DurableObject<LoadEnv> {
         get: (k) => this.ctx.storage.get(k),
         put: (k, v) => this.ctx.storage.put(k, v),
         remove: async (k) => { await this.ctx.storage.delete(k); },
+        over: async (run) => {
+            const db = this.env.DB;
+            if (!db) return;
+            await ensureSchema(db);
+            await keepRun(db, run.id, run.started, loadReport([run]), KEPT.runs);
+        },
     });
     private api = loadApi(this.leader, this.env.COMMIT ?? '');
 

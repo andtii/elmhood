@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { d1AccountStore, d1AdminStore, forgetOld, makeSchema } from '../../deploy/cloudflare/src/players.ts';
+import { d1AccountStore, d1AdminStore, forgetOld, keepRun, makeSchema } from '../../deploy/cloudflare/src/players.ts';
 import { memoryAccountStore, type AccountStore, type Credential } from '../../packages/protocol/src/signin.ts';
 import { memoryAdminStore, type AdminStore } from '../../packages/protocol/src/admin.ts';
 import type { LogEntry } from '../../packages/protocol/src/adminTypes.ts';
@@ -185,4 +185,10 @@ test('what staff did is forgotten after a year, and a bar when it is over', asyn
     await forgetOld(d1(db), NOW);
     assert.equal((await s.logs(9)).length, 1);
     assert.deepEqual(db.prepare('SELECT what FROM barred').all().map((r) => r.what), ['not yet']);
+});
+
+test('the newest load tests are kept, each once', async () => {
+    const db = await sqlite();
+    for (const [id, at] of [['b', 2], ['a', 1], ['c', 3], ['c', 3], ['d', 4]] as const) await keepRun(d1(db), id, at, `report ${id}`, 3);
+    assert.deepEqual(db.prepare('SELECT id, text FROM load_runs ORDER BY started').all().map((r) => `${r.id} ${r.text}`), ['b report b', 'c report c', 'd report d']);
 });

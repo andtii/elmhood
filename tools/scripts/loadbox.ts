@@ -6,8 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-/** Cloudflare's sizes (cores, MB), for --size. */
-export const SIZES: Record<string, { cores: number; memory: number }> = { lite: { cores: 1 / 16, memory: 256 }, basic: { cores: 1 / 4, memory: 1024 } };
 // as deploy/cloudflare/Dockerfile
 const IMAGE = 'gcr.io/distroless/cc-debian12:nonroot';
 

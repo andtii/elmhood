@@ -356,7 +356,7 @@ export class GameServer extends DurableObject<Env> {
     private roundsAt: number | null = null;
     /** how the game server is doing (serverKeep.ts): the day's minutes, when they are next fetched
      *  (null: not while nobody uses the server), and whether anybody does */
-    private history = new ServerHistory(this.keeper());
+    private history = new ServerHistory(this.keeper(), SIZE);
     private statsAt: number | null = null;
     private quiet = new Quiet(Date.now());
     /** the run of the container being watched: a notice of an earlier one's end is none of ours */

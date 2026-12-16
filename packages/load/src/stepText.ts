@@ -1,7 +1,8 @@
 // Where the time went in a load test, in Swedish: the bottleneck by the run's own figures, and every
 // step behind it (docs/design/load-test.md, "The steps"). Pure, tested.
-import { bottleneck, processorOf, stoodStill, type Beat, type Neck, type Run, type Three } from '@elmhood/load';
-import { decimals, ms, percent } from './serverText.ts';
+import { decimals, ms, percent } from '../../protocol/src/amounts.ts';
+import type { Run } from './runTypes.ts';
+import { bottleneck, processorOf, stoodStill, type Beat, type Neck, type Three } from './steps.ts';
 
 const NECKS: Record<Exclude<Neck, 'none' | 'unsure' | 'test'>, string> = {
     still: 'servern stod still, den fick ingen processor', queue: 'kö inuti servern', work: 'serverns arbete med uppdateringarna',
@@ -13,7 +14,7 @@ const STEPS = ['arbete', 'stod still mitt i', 'började sent', 'väntade på en 
 /** How much processor the server used and was without. */
 function processorText(r: Run): string {
     const { held, used, gets } = processorOf(r), more = gets > 0 && used > gets;
-    return `Servern räknar till ${used < 0 ? 'okänd tid' : ms(used)} processor i sekunden ${gets < 0 ? '(hur mycket den får är okänt)' : `av de ${decimals(gets)} den får${more ? ' (tid då den stod still är med)' : ''}`}${held < 0 ? '' : ` och hölls tillbaka ${percent(held)} av tiden`}`;
+    return `Servern räknar till ${used < 0 ? 'okänd tid' : ms(used)} processor i sekunden ${gets < 0 ? '(hur mycket den får är okänt)' : `av de ${decimals(gets)} den får${more ? ' (tid då den stod still är med)' : ''}`}${held < 0 ? ', och hur ofta den hölls tillbaka syns inte inifrån' : ` och hölls tillbaka ${percent(held)} av tiden`}`;
 }
 
 /** "Flaskhals: ..." with its part of the lateness; what isn't known isn't said. */

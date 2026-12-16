@@ -184,11 +184,25 @@ rest goes to waste: a thread on another processor has to wait for a share of its
 | 50 on a `lite` (16 runs) | 76 to 92 % | 84 to 92 % | 198 to 285 ms |
 | 100 on a `lite` (4 runs) | 93 to 95 % | 92 to 94 % | 342 to 591 ms |
 
+It is no sharp line: in five runs afterwards, which the limits weren't chosen from, 50 on a `lite` were 342 ms late held back 66 % of
+the time, and 25 were 237 ms late at 74 %. The steps named the processor there by themselves. Of the other three, 100 on a `lite` were past the limits (79 %, 90 % used),
+100 with a way made 300 ms slower on a whole core got "the way" (269 of 284 ms), and 50 on a `basic` "none" (15 ms).
+
 ## Results
 
 Each run is a row in the leader's storage (the last 50, and 20 saved setups): the setup, the game's commit, the real players online
 during the run (how many), players wanted, connected and lost, bytes a second to and from a player, snapshots' lateness, time between updates and work
 in them, memory and processor, the test's own delay, first strained by what, stopped why.
+
+The report of each, as "Kopiera rapport" gives it, is also in D1 (`load_runs`: id, started, text; the newest 50), so that it
+can be read without the page. It has the test's name and how many real players were in town, never who. The last one:
+
+```sh
+pnpm exec wrangler d1 execute elmhood --remote --json --command "SELECT text FROM load_runs ORDER BY started DESC LIMIT 1"   # in deploy/cloudflare
+```
+
+The container's limits are those of the size the Worker asks for (`sized` in `packages/protocol/src/containerSize.ts`) when the
+server doesn't see them itself.
 
 ## Reused / broken out
 

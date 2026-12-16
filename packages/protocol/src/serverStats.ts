@@ -58,6 +58,8 @@ export type ServerStats = {
   emptyMs: number;
   /** -1: unknown (then the container has no limit we can see) */
   memLimit: number; cpuLimit: number;
+  /** the processor's limit is known only from the size asked for (containerSize.ts): nothing in there tells of being held back */
+  unseen?: boolean;
   /** where memory and processor are read: the container's own figures, or only the process's */
   memFrom: string; cpuFrom: string;
   /** where Cloudflare says it runs ('' outside Cloudflare) */
