@@ -83,6 +83,9 @@ export const W_PROP = 6;     // a prop in the road
 export const W_TRAIN = 7;    // a closed level crossing
 export const W_CLEAR = 8;    // no room past a level crossing
 
+/** So many steps of a car's route are kept (after) before it is asked for anew. */
+const ROUTE_KEPT = 32;
+
 /** A level crossing on the road graph: its middle, how far from it along the road cars stop (m), and whether it is closed now. */
 export type Gate = { id: string; x: number; z: number; line: number; shut: boolean };
 /** Where on a lane a crossing lies. */
@@ -111,6 +114,9 @@ type Car = {
   ver: number;
   toldVer: number;     // its version and tile when the clients were last told (batches; 0: they never were)
   toldTile: number;
+  mark: number;        // the last chain of waiting cars it was in (breakCycles)
+  routeAt: number;     // the route it has been asked for: the path it takes after its path at step `routeAt`, ...
+  route: number[];     // ... after the one at the next step, and so on (after)
 };
 
 type Plan = { req: number; reqV: number; cap: number };
@@ -164,6 +170,17 @@ function tileDist(a: number, b: number): number {
   return Math.max(Math.abs(keyTx(a) - keyTx(b)), Math.abs(keyTy(a) - keyTy(b)));
 }
 
+/** Which path car `c` takes after `lane`, the one at step `step` of its route; -1 when the trip ends there. What `pick`
+ *  says, worked out once: every tick asks for the same few paths ahead of each car. */
+function after(g: Graph, c: Car, lane: number, step: number): number {
+  const i = step - c.routeAt;
+  if (i >= 0 && i < c.route.length) return c.route[i];
+  const next = pick(g, lane, c.id, step);
+  if (i == c.route.length && i < ROUTE_KEPT) c.route.push(next);
+  else if (step >= c.cur.step) { c.routeAt = step; c.route = [next]; }
+  return next;
+}
+
 function held(c: Car, conn: number, step: number): boolean {
   for (let i = 0; i < c.holds.length; i++) if (c.holds[i] == conn && c.holdSteps[i] == step) return true;
   return false;
@@ -195,15 +212,22 @@ export class Traffic {
   private left: Left[] = [];
   private nextId: number = 1;
   private rng: number = 12345;
-  private laneCars: Map<number, Car[]> = new Map<number, Car[]>();
+  // the cars of this tick, and by path the last and the first car on it, as places in `order`, with the one in front
+  // of each (-1: none): numbers in a row, as every car asks for a few of them each tick
+  private order: Car[] = [];
+  private rear: number[] = [];
+  private lead: number[] = [];
+  private inFront: number[] = [];
+  private used: number[] = []; // the paths with a car
   /** lanesFrom, looked up once per node: links.ts asks twice a tick for every link node, people or not */
   private outOf: Map<number, number[]> = new Map<number, number[]>();
-  private holder: Map<number, number> = new Map<number, number>(); // reserved junction connector -> a car holding it
+  private holder: number[] = []; // by path: a car holding this junction connector (-1: none)
+  private heldNow: number[] = [];
   private loops: Loops = { of: [], len: [] };
   private loopUse: number[] = [];  // cars on each small loop, and coming into it
   private loopSlots: number[] = []; // cars each small loop's lanes hold waiting, bumper to bumper
   private loopCar: number[] = [];   // a car on each small loop (-1: none), for the wait-for graph
-  private mark: Map<number, number> = new Map<number, number>();
+  private marks: number = 0; // chains of waiting cars followed so far (Car.mark)
   private personWait: boolean = false; // the car being decided waits for someone at a crossing or in a junction ahead
   private tr: Travel = { d: 0, v: 0 };
   private pt: XZ = { x: 0, z: 0 };
@@ -215,6 +239,12 @@ export class Traffic {
   /** the tiles with lanes: with nobody near them and no cars there is nothing to do */
   private box: TileBox = { x0: 0, x1: 0, y0: 0, y1: 0 };
   private props: Thing[] = [];
+  // the tiles with traffic now that have lanes (wanted), for the crowd's `active` they were worked out from
+  private wantKey: number[] = [];
+  private wantLoad: number[] = [];
+  private wantPart: number[] = [];
+  private want: number[] = [];
+  private wantOf: number = -1;
   // the paths ahead of the car being decided, and how far ahead of it each starts (m)
   private routeLane: number[] = [];
   private routeAt: number[] = [];
@@ -257,6 +287,7 @@ export class Traffic {
     this.g = g;
     this.rng = 1 + (Math.abs(Math.floor(seed)) % 2147483646);
     this.loops = smallLoops(g);
+    for (let i = 0; i < g.paths.length; i++) { this.rear.push(-1); this.lead.push(-1); this.holder.push(-1); }
     const tiles: number[] = [];
     for (const k of g.tileLanes.keys()) tiles.push(k);
     this.box = tileBox(tiles);
@@ -344,8 +375,9 @@ export class Traffic {
     const t = Math.floor(now);
     this.now = t;
     if (this.handed.length > 0) this.handed = [];
-    if (crowd !== null) this.crowd = crowd;
-    else this.crowd.update(t, players);
+    if (crowd !== null) {
+      if (crowd !== this.crowd) { this.crowd = crowd; this.wantOf = -1; }
+    } else this.crowd.update(t, players);
     this.people = this.crowd.walkers;
     if (this.cars.size == 0 && !this.crowd.near(this.box)) return;
     this.props = props;
@@ -375,9 +407,15 @@ export class Traffic {
     for (const id of drop) this.remove(id);
 
     // who is on which path (sorted along it) and which junction connectors are reserved
-    this.laneCars.clear();
-    this.holder.clear();
-    for (const c of this.cars.values()) {
+    for (const l of this.used) { this.rear[l] = -1; this.lead[l] = -1; }
+    for (const l of this.heldNow) this.holder[l] = -1;
+    this.used = [];
+    this.heldNow = [];
+    const order: Car[] = [];
+    for (const c of this.cars.values()) order.push(c);
+    this.order = order;
+    for (let n = 0; n < order.length; n++) {
+      const c = order[n];
       for (let i = c.holds.length - 1; i >= 0; i--) {
         const st = c.holdSteps[i];
         // released once the car has driven through and its back is out of the junction ...
@@ -385,15 +423,13 @@ export class Traffic {
         // ... or when it has stopped before entering (it reserves again when it can go)
         const idle = c.cur.step < st && c.v < 0.3 && c.seg.a <= 0;
         if (past || idle) { c.holds.splice(i, 1); c.holdSteps.splice(i, 1); }
-        else if (!this.holder.has(c.holds[i])) this.holder.set(c.holds[i], c.id);
+        else this.hold(c.holds[i], c.id);
       }
-      const list = this.laneCars.get(c.cur.lane);
-      if (list === undefined) this.laneCars.set(c.cur.lane, [c]); else list.push(c);
+      this.line(n, c);
     }
-    for (const list of this.laneCars.values()) list.sort((a, b) => (a.cur.s != b.cur.s ? a.cur.s - b.cur.s : a.id - b.id));
     // how much of each small loop the cars on it take up
     for (let i = 0; i < this.loopUse.length; i++) { this.loopUse[i] = 0; this.loopCar[i] = -1; }
-    for (const c of this.cars.values()) {
+    for (const c of order) {
       const k = this.loops.of[c.cur.lane];
       if (k >= 0) { this.loopUse[k]++; this.loopCar[k] = c.id; continue; }
       // a car with a way into a loop reserved (or on its way in) counts as on it already
@@ -404,8 +440,31 @@ export class Traffic {
     }
 
     this.breakCycles(t);
-    for (const c of this.cars.values()) this.decide(c, t);
+    for (let n = 0; n < order.length; n++) this.decide(order[n], n, t);
     this.spawn(t, players, active);
+  }
+
+  /** Puts car `c`, the `n`-th, in line on its path: by how far along it is, then by id. */
+  private line(n: number, c: Car) {
+    const lane = c.cur.lane, s = c.cur.s;
+    let behind = -1, k = this.rear[lane];
+    if (k < 0) this.used.push(lane);
+    while (k >= 0) {
+      const o = this.order[k];
+      if (o.cur.s > s || (o.cur.s == s && o.id > c.id)) break;
+      behind = k;
+      k = this.inFront[k];
+    }
+    if (n < this.inFront.length) this.inFront[n] = k; else this.inFront.push(k);
+    if (behind < 0) this.rear[lane] = n; else this.inFront[behind] = n;
+    if (k < 0) this.lead[lane] = n;
+  }
+
+  /** Car `id` has junction connector `conn` reserved, if no other had it before. */
+  private hold(conn: number, id: number) {
+    if (this.holder[conn] >= 0) return;
+    this.holder[conn] = id;
+    this.heldNow.push(conn);
   }
 
   /** Takes car `id` off the road. */
@@ -430,18 +489,17 @@ export class Traffic {
    * STUCK_GONE all the same loses the car in it farthest from every player.
    */
   private breakCycles(t: number) {
-    const mark = this.mark;
-    mark.clear();
-    let round = 0;
-    for (const start of this.cars.values()) {
-      if (mark.has(start.id)) continue;
-      round++;
+    const before = this.marks;
+    for (const start of this.order) {
+      // (one that waits for no car is the end of a chain, never in a cycle)
+      if (start.by < 0 || start.stillAt < 0 || start.mark > before) continue;
+      const round = ++this.marks;
       let c: Car | undefined = start;
-      while (c !== undefined && !mark.has(c.id)) {
-        mark.set(c.id, round);
+      while (c !== undefined && c.mark <= before) {
+        c.mark = round;
         c = c.by >= 0 && c.stillAt >= 0 ? this.cars.get(c.by) : undefined;
       }
-      if (c === undefined || mark.get(c.id) != round) continue; // a chain ending at a moving car, or at an older chain
+      if (c === undefined || c.mark != round) continue; // a chain ending at a moving car, or at an older chain
       // c is on a cycle: walk it once
       let best: Car | null = null;
       let far: Car | null = null;
@@ -484,15 +542,15 @@ export class Traffic {
     const into = this.roomOn(P[conn].next[0], c);
     if (into.shut) return W_TRAIN; // no place to wait for it past the junction
     for (const k of P[conn].conflicts) {
-      const h = this.holder.get(k);
-      if (h !== undefined) { c.by = h; return W_JUNCTION; }
-      const on = this.laneCars.get(k);
-      if (on !== undefined && on.length > 0) { c.by = on[on.length - 1].id; return W_JUNCTION; }
+      const h = this.holder[k];
+      if (h >= 0) { c.by = h; return W_JUNCTION; }
+      const on = this.lead[k];
+      if (on >= 0) { c.by = this.order[on].id; return W_JUNCTION; }
     }
     // don't enter the junction without room to leave it: the car ahead past it, where it would stop
-    const out = this.laneCars.get(P[conn].next[0]);
-    if (out !== undefined && out.length > 0) {
-      const f = out[0];
+    const out = this.rear[P[conn].next[0]];
+    if (out >= 0) {
+      const f = this.order[out];
       let stopAt = f.cur.s + (f.v * f.v) / (2 * LEADER_BRAKE);
       if (f.seg.a < 0 && f.seg.vt < 0.5) stopAt = Math.min(stopAt, f.cur.s + (f.v * f.v) / (2 * -f.seg.a));
       if (stopAt - f.len / 2 - GAP < into.len) { c.by = f.id; return W_ROOM; }
@@ -524,11 +582,11 @@ export class Traffic {
     if (me.from < 0) return false;
     for (const k of me.conflicts) {
       const K = P[k];
-      if (K.from < 0 || !yieldsTo(P, me, K)) continue;
-      const queue = this.laneCars.get(K.from);
-      if (queue === undefined || queue.length == 0) continue;
-      const b = queue[queue.length - 1]; // the first car in that lane
-      if (b === c || pick(this.g, K.from, b.id, b.cur.step) != k) continue;
+      if (K.from < 0) continue;
+      const first = this.lead[K.from];
+      if (first < 0 || !yieldsTo(P, me, K)) continue;
+      const b = this.order[first]; // the first car in that lane
+      if (b === c || after(this.g, b, K.from, b.cur.step) != k) continue;
       const dB = P[K.from].len - b.cur.s - b.len / 2;
       const stopped = b.v < 0.5;
       // a car standing at its line waits to go; one standing for someone or something in the road, or
@@ -578,10 +636,11 @@ export class Traffic {
     const reach = horizon + 15;
     let why = W_NONE, nearest = lineD;
     let person = false;
-    for (let i = 0; i < this.people.length; i++) {
-      const o = this.people[i];
-      const dx = o.x - c.x, dz = o.z - c.z;
+    const px = this.crowd.walkX, pz = this.crowd.walkZ;
+    for (let i = 0; i < px.length; i++) {
+      const dx = px[i] - c.x, dz = pz[i] - c.z;
       if (dx * dx + dz * dz > reach * reach) continue;
+      const o = this.people[i];
       const corridor = CAR_HALF_WIDTH + PERSON;
       let along = this.ahead(c, o.x, o.z, corridor, true);
       // where they will be in a moment: someone stepping into the road
@@ -648,7 +707,7 @@ export class Traffic {
     return false;
   }
 
-  private decide(c: Car, t: number) {
+  private decide(c: Car, n: number, t: number) {
     const g = this.g, P = g.paths;
     const v = c.v;
     const half = c.len / 2;
@@ -659,13 +718,10 @@ export class Traffic {
     // the car in front: on this path, or the first one on the paths ahead
     let leader: Car | null = null;
     let gap = 0;
-    const here = this.laneCars.get(c.cur.lane);
-    if (here !== undefined) {
-      const i = here.indexOf(c);
-      if (i >= 0 && i + 1 < here.length) {
-        leader = here[i + 1];
-        gap = leader.cur.s - c.cur.s - half - leader.len / 2;
-      }
+    const next = this.inFront[n];
+    if (next >= 0) {
+      leader = this.order[next];
+      gap = leader.cur.s - c.cur.s - half - leader.len / 2;
     }
     let lane = c.cur.lane, step = c.cur.step;
     let d = P[lane].len - c.cur.s;
@@ -677,7 +733,7 @@ export class Traffic {
     if (on !== null && len2(c.x - on.x, c.z - on.z) > on.line + half) c.over = null;
     let shut = this.gateAhead(c, lane, -c.cur.s, p);
     while (d < horizon && !shut) {
-      const nx = pick(g, lane, c.id, step);
+      const nx = after(g, c, lane, step);
       if (nx < 0) {
         const b = g.nodeLink[P[lane].node] ? this.beyond.get(P[lane].node) : undefined;
         if (b === undefined) { need(p, v, d - half, 3); break; } // the trip ends here: roll in slowly
@@ -720,7 +776,7 @@ export class Traffic {
             this.chainAdd(cn, cs);
             const out = P[cn].next[0];
             if (P[out].len >= c.len + GAP) break;
-            const n2 = pick(g, out, c.id, cs + 1);
+            const n2 = after(g, c, out, cs + 1);
             if (n2 < 0 || !P[n2].conn || P[n2].conflicts.length == 0 || held(c, n2, cs + 2)) break;
             cn = n2;
             cs += 2;
@@ -731,7 +787,7 @@ export class Traffic {
             const k = this.chainConn[j];
             c.holds.push(k);
             c.holdSteps.push(this.chainStep[j]);
-            if (!this.holder.has(k)) this.holder.set(k, c.id);
+            this.hold(k, c.id);
             const loop = this.loopEntered(k);
             if (loop >= 0) this.loopUse[loop]++;
           }
@@ -745,9 +801,9 @@ export class Traffic {
       this.routeAdd(nx, d);
       need(p, v, d - half, np.speed * this.pace);
       if (leader === null) {
-        const there = this.laneCars.get(nx);
-        if (there !== undefined && there.length > 0 && there[0] !== c) {
-          leader = there[0];
+        const there = this.rear[nx];
+        if (there >= 0 && there != n) {
+          leader = this.order[there];
           gap = d + leader.cur.s - half - leader.len / 2;
         }
       }
@@ -836,22 +892,33 @@ export class Traffic {
     this.issued++;
   }
 
-  private spawn(t: number, players: Spot[], active: Set<number>) {
-    if (players.length == 0 || !this.spawning) return;
-    const count: Map<number, number> = new Map<number, number>();
-    for (const c of this.cars.values()) count.set(c.tile, (count.get(c.tile) ?? 0) + 1);
-    const P = this.g.paths;
-    // cars per tile: lane length by road class (graph tileLoad) times how busy it is now (the
-    // fraction of a car rounds up on some tiles and down on others, so the town as a whole gets
-    // the right number even when every tile wants less than one)
-    const targets: Map<number, number> = new Map<number, number>();
+  /** How many cars each tile round the players should have now (want), and all of them together: lane length by road
+   *  class (graph tileLoad) times how busy it is (the fraction of a car rounds up on some tiles and down on others,
+   *  so the town as a whole gets the right number even when every tile wants less than one). */
+  private wanted(active: Set<number>): number {
+    if (this.wantOf != this.crowd.moves) {
+      this.wantOf = this.crowd.moves;
+      this.wantKey = []; this.wantLoad = []; this.wantPart = []; this.want = [];
+      for (const key of active) {
+        const load = this.g.tileLoad.get(key) ?? 0;
+        if (load <= 0) continue;
+        this.wantKey.push(key); this.wantLoad.push(load); this.wantPart.push((mix(seedOf(key), 7) % 1000) / 1000); this.want.push(0);
+      }
+    }
     let total = 0;
-    for (const key of active) {
-      const want = (this.g.tileLoad.get(key) ?? 0) * this.busy;
-      const target = Math.floor(want) + (want - Math.floor(want) > (mix(seedOf(key), 7) % 1000) / 1000 ? 1 : 0);
-      targets.set(key, target);
+    for (let i = 0; i < this.wantLoad.length; i++) {
+      const want = this.wantLoad[i] * this.busy, whole = Math.floor(want);
+      const target = whole + (want - whole > this.wantPart[i] ? 1 : 0);
+      this.want[i] = target;
       total += target;
     }
+    return total;
+  }
+
+  private spawn(t: number, players: Spot[], active: Set<number>) {
+    if (players.length == 0 || !this.spawning) return;
+    const P = this.g.paths;
+    const total = this.wanted(active);
     // traffic thinning out (evening): a few cars far from everyone leave
     if (this.cars.size > total * THIN_OVER + 1) {
       const leave: number[] = [];
@@ -863,10 +930,14 @@ export class Traffic {
       }
       for (const id of leave) this.remove(id);
     }
+    if (this.cars.size >= MAX_CARS || this.cars.size >= total) return;
+    const count: Map<number, number> = new Map<number, number>();
+    for (const c of this.cars.values()) count.set(c.tile, (count.get(c.tile) ?? 0) + 1);
     let made = 0;
-    for (const key of active) {
+    for (let w = 0; w < this.wantKey.length; w++) {
+      const key = this.wantKey[w];
       if (made >= SPAWNS_PER_TICK || this.cars.size >= MAX_CARS || this.cars.size >= total) return;
-      if ((count.get(key) ?? 0) >= (targets.get(key) ?? 0)) continue;
+      if ((count.get(key) ?? 0) >= this.want[w]) continue;
       const lanes = this.g.tileLanes.get(key);
       if (lanes === undefined) continue;
       const lane = lanes[Math.floor(this.random() * lanes.length) % lanes.length];
@@ -885,8 +956,7 @@ export class Traffic {
       const gate = this.gatesOn.get(lane);
       let free = true;
       if (gate !== undefined) for (const o of gate) if (Math.abs(o.s - s) < o.gate.line + 10) free = false;
-      const others = this.laneCars.get(lane);
-      if (others !== undefined) for (const o of others) if (Math.abs(o.cur.s - s) < 20) free = false;
+      for (let k = this.rear[lane]; k >= 0; k = this.inFront[k]) if (Math.abs(this.order[k].cur.s - s) < 20) free = false;
       // pulling out from a standstill: not in front of a car coming along
       if (source) for (const o of this.cars.values()) if (len2(o.x - this.pt.x, o.z - this.pt.z) < 40) free = false;
       if (!free) continue;
@@ -909,7 +979,7 @@ export class Traffic {
       id, kind, len: carLength(kind), seg,
       cur: { lane, step: 0, s: seg.s, prev: -1, ended: false }, segD: 0, v: seg.v,
       x: this.pt.x, z: this.pt.z, tile: tileKey(this.pt.x, this.pt.z), holds: [], holdSteps: [], propAt: -1,
-      personAt: -1, stillAt: -1, why: W_NONE, by: -1, waitConn: -1, force: -1, over: null, trainAt: -1, hurryAt: -1, leave: false, ver: 1, toldVer: 0, toldTile: 0,
+      personAt: -1, stillAt: -1, why: W_NONE, by: -1, waitConn: -1, force: -1, over: null, trainAt: -1, hurryAt: -1, leave: false, ver: 1, toldVer: 0, toldTile: 0, mark: 0, routeAt: 0, route: [],
     };
     this.cars.set(id, car);
     this.issued++;

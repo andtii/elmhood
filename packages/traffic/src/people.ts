@@ -34,6 +34,11 @@ export class People {
   walkers: Spot[] = [];
   /** the tiles with traffic, the first player's first */
   active: Set<number> = new Set<number>();
+  /** goes up when `active` changes */
+  moves: number = 0;
+  /** where the walkers are: every car looks at them all */
+  walkX: number[] = [];
+  walkZ: number[] = [];
   private now: number = 0;
   private tiles: number[] = [];
   private still: Map<number, Still> = new Map<number, Still>();
@@ -44,19 +49,16 @@ export class People {
     this.all = players;
     const walkers: Spot[] = [];
     const tiles: number[] = [];
-    const active: Set<number> = new Set<number>();
+    const walkX: number[] = [], walkZ: number[] = [];
     for (const p of players) {
-      if (!(p.rides ?? false)) walkers.push(p);
+      if (!(p.rides ?? false)) { walkers.push(p); walkX.push(p.x); walkZ.push(p.z); }
       const k = tileKey(p.x, p.z);
-      if (tiles.indexOf(k) >= 0) continue;
-      tiles.push(k);
-      for (let dx = -ACTIVE; dx <= ACTIVE; dx++) {
-        for (let dy = -ACTIVE; dy <= ACTIVE; dy++) active.add(k + dx * TILE_SPAN + dy);
-      }
+      if (tiles.indexOf(k) < 0) tiles.push(k);
     }
     this.walkers = walkers;
-    this.tiles = tiles;
-    this.active = active;
+    this.walkX = walkX;
+    this.walkZ = walkZ;
+    this.around(tiles);
     const seen: Set<number> = new Set<number>();
     for (const p of walkers) {
       seen.add(p.id);
@@ -67,6 +69,22 @@ export class People {
     const gone: number[] = [];
     for (const id of this.still.keys()) if (!seen.has(id)) gone.push(id);
     for (const id of gone) this.still.delete(id);
+  }
+
+  /** `active` for players in these tiles: worked out again only when somebody has gone from one to another. */
+  private around(tiles: number[]) {
+    let same = tiles.length == this.tiles.length;
+    for (let i = 0; same && i < tiles.length; i++) same = tiles[i] == this.tiles[i];
+    if (same) return;
+    this.tiles = tiles;
+    this.moves++;
+    const active: Set<number> = new Set<number>();
+    for (const k of tiles) {
+      for (let dx = -ACTIVE; dx <= ACTIVE; dx++) {
+        for (let dy = -ACTIVE; dy <= ACTIVE; dy++) active.add(k + dx * TILE_SPAN + dy);
+      }
+    }
+    this.active = active;
   }
 
   /** ms player `p` has stood (nearly) still. */
