@@ -1,10 +1,11 @@
 // Tandvårdshuset, Danska vägen 7: the dental clinic in a yellow wooden villa of two storeys with
 // white trim, a steep dark tile roof, a curved dormer to the street, two sheet-metal chimneys and
 // small blue awnings. See refs.md.
-import { FacadeStyle, TileWall, awning, downpipe, flatRoof, gableRoof, wallFan } from '@elmhood/town-kit';
-import { barePole, chimney, col, detail, endFace, row, stoop, win } from '../../kit.tsx';
+import { Color } from 'three';
+import { FacadeStyle, TileWall, awning, barePole, chimney, downpipe, endFace, flatRoof, gableRoof, plainWindow, stoop, wallFan, windowRow } from '@elmhood/town-kit';
+import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 
-const YELLOW = col('#dfb862'), WHITE = col('#f2f0e9'), STONE = col('#8c8881'), ROOF = col('#403e3f'), BLUE = col('#2f5d94'), STEEL = col('#7d8284'), DOOR = col('#5b4030');
+const YELLOW = new Color('#dfb862'), WHITE = new Color('#f2f0e9'), STONE = new Color('#8c8881'), ROOF = new Color('#403e3f'), BLUE = new Color('#2f5d94'), STEEL = new Color('#7d8284'), DOOR = new Color('#5b4030');
 const FL = 0.55, BELT = 3.35, EAVE = 6.0, RIDGE = 10.2;
 const U0 = -6.6, U1 = 8.7, VC = -2.2, W = 5.0;   // the main house: v -7.2 (the street) .. 2.8
 
@@ -28,10 +29,10 @@ export default detail('Tandvårdshuset', (s) => {
     const rf = f.sub(0, VC, 0);
     for (const [u, d] of [[U0, -1], [U1, 1]] as const) endFace(m, rf, u, d, [[-W, EAVE], [0, RIDGE - 0.12], [W, EAVE]], YELLOW, FacadeStyle.Boards);
     gableRoof(m, rf, { u0: U0, u1: U1, W, eave: EAVE + 0.1, ridge: RIDGE, over: 0.5, gableOver: [0.45, 0.45], thick: 0.16, colour: ROOF, under: WHITE, fascia: WHITE });
-    const o = win(WHITE, 2, { casingW: 0.12, transom: 0.66, crown: true });
+    const o = plainWindow(WHITE, 2, { casingW: 0.12, transom: 0.66, crown: true });
     for (const w of [west, east]) {
         const c = w.len / 2;
-        for (const y of [FL + 0.85, BELT + 0.75]) row(w, 2, y, 1.3, 1.45, o, 1, w.len - 1);
+        for (const y of [FL + 0.85, BELT + 0.75]) windowRow(w, 2, y, 1.3, 1.45, o, 1, w.len - 1);
         if (w === west) {
             w.block(0, w.len, EAVE - 0.1, EAVE + 0.1, 0, 0.06, WHITE);
             s.signs.add(w.at(c - 1.15, BELT + 0.55, 0.06), w.at(c + 1.15, BELT + 0.55, 0.06), 1.0, { bg: '#f6f5f0', fg: '#5c6a70', weight: '600', text: 'Tandvårdshuset' });
@@ -50,7 +51,7 @@ export default detail('Tandvårdshuset', (s) => {
     street.block(dc - r, dc + r, EAVE, y0, -0.3, 0.02, YELLOW);
     wallFan(street, dc, y0, r, 0, Math.PI, 0.02, YELLOW, 14);
     wallFan(street, dc, y0 + 0.75, 0.42, 0, Math.PI * 2, 0.05, WHITE, 14);
-    wallFan(street, dc, y0 + 0.75, 0.33, 0, Math.PI * 2, 0.06, col('#2f3a46'), 14);
+    wallFan(street, dc, y0 + 0.75, 0.33, 0, Math.PI * 2, 0.06, new Color('#2f3a46'), 14);
     for (let i = 0; i < 12; i++) {
         const t0 = (Math.PI * i) / 12, t1 = (Math.PI * (i + 1)) / 12;
         const P = (t: number, k: number, out: number) => street.at(dc + Math.cos(t) * k, y0 + Math.sin(t) * k, out);
@@ -63,11 +64,11 @@ export default detail('Tandvårdshuset', (s) => {
     for (const x of [0.3, street.len - 0.3]) downpipe(street, x, 0.2, EAVE - 0.2, WHITE);
     for (const u of [-1.5, 3.2]) chimney(m, f, u, VC, RIDGE - 0.6, RIDGE + 1.1, STEEL, 0.9);
     const annex = s.near(462, -517.2).w;
-    row(annex, 3, FL + 0.85, 1.2, 1.3, o);
-    row(back, 3, BELT + 0.75, 1.2, 1.3, o, 9.8, 17);
+    windowRow(annex, 3, FL + 0.85, 1.2, 1.3, o);
+    windowRow(back, 3, BELT + 0.75, 1.2, 1.3, o, 9.8, 17);
     back.done();
     const north = s.near(455, -510).w;
-    row(north, 2, FL + 0.85, 1.2, 1.4, o);
+    windowRow(north, 2, FL + 0.85, 1.2, 1.4, o);
     for (const [u, v] of [[3, -10.4], [-1, -10.6]]) barePole(m, f, u, v, s.ground(u, v), 9);
     for (const w of walls) w.done();
 });
