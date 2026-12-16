@@ -4,8 +4,9 @@
 // are drawn by three InstancedMeshes; piglets are the same parts scaled down and tinted red-brown
 // (in winter this year's young have lost their stripes). Standing on y = 0, facing -z, ~0.75 m at
 // the shoulder.
-import { BufferGeometry, Color, Float32BufferAttribute, LatheGeometry, MeshStandardMaterial, SphereGeometry, Vector2 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BufferGeometry, Color, MeshStandardMaterial } from 'three';
+import { painted } from '../world/painted.ts';
+import { body, ell, taper } from './shapes.ts';
 import type { Rig } from './Animals.tsx';
 
 const LEG = 0.42;
@@ -22,36 +23,10 @@ const BLACK = new Color('#120f0d');
 /** multiplied onto the coat for piglets: red-brown */
 export const PIGLET_TINT = new Color(1.55, 1.12, 0.92);
 
-function paint(g: BufferGeometry, c: Color) {
-    g.deleteAttribute('uv');
-    const n = g.attributes.position.count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute('color', new Float32BufferAttribute(col, 3));
-    return g;
-}
-
-const ell = (rx: number, ry: number, rz: number, x: number, y: number, z: number, c: Color, w = 12, h = 8) =>
-    paint(new SphereGeometry(1, w, h).scale(rx, ry, rz).translate(x, y, z), c);
-
-/** Lathe hanging from y = 0 down to y = -len, radius r0 at the top and r1 at the bottom. */
-function taper(r0: number, r1: number, len: number, radial = 8) {
-    const pts: Vector2[] = [];
-    for (let i = 0; i <= 3; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 6; pts.push(new Vector2(r1 * Math.cos(a) + 1e-4, -len + r1 * Math.sin(a))); }
-    for (let i = 0; i <= 3; i++) { const a = (i * Math.PI) / 6; pts.push(new Vector2(r0 * Math.cos(a) + 1e-4, r0 * Math.sin(a))); }
-    return new LatheGeometry(pts, radial);
-}
-
-function merge(parts: BufferGeometry[]) {
-    const g = mergeGeometries(parts.map((p) => p.toNonIndexed()), false)!;
-    g.computeVertexNormals();
-    parts.forEach((p) => p.dispose());
-    return g;
-}
-
 export function boarBody(): BufferGeometry {
-    const tail = paint(taper(0.022, 0.012, 0.24, 5), COAT);
+    const tail = painted(taper(0.022, 0.012, 0.24, 5), COAT);
     tail.rotateX(0.25).translate(0, 0.66, 0.52);
-    return merge([
+    return body([
         ell(0.21, 0.24, 0.5, 0, 0.55, 0.04, COAT, 14, 10),     // barrel
         ell(0.23, 0.29, 0.28, 0, 0.6, -0.2, COAT, 14, 10),     // high shoulders
         ell(0.18, 0.21, 0.22, 0, 0.53, 0.32, COAT),            // slim haunch
@@ -65,7 +40,7 @@ export function boarBody(): BufferGeometry {
 /** Head with the neck (at the origin) behind it; the snout points forward and a little down. */
 export function boarHead(): BufferGeometry {
     const L = 0.48, tilt = 0.4;
-    const wedge = paint(taper(0.17, 0.065, L, 10), COAT);
+    const wedge = painted(taper(0.17, 0.065, L, 10), COAT);
     wedge.rotateX(Math.PI / 2 - tilt);                        // hanging -y -> forward (-z), a little down
     const at = (d: number): [number, number] => [-d * Math.sin(tilt), -d * Math.cos(tilt)]; // [y, z] along the axis
     const [ty, tz] = at(L + 0.03), [ey, ez] = at(0.2);
@@ -76,7 +51,7 @@ export function boarHead(): BufferGeometry {
     };
     const disc = ell(0.068, 0.058, 0.03, 0, 0, 0, SNOUT, 10, 6);
     disc.rotateX(-tilt).translate(0, ty, tz);
-    return merge([
+    return body([
         ell(0.19, 0.21, 0.2, 0, 0.0, 0.06, COAT),            // thick neck into the shoulders
         wedge,
         disc,
@@ -90,10 +65,10 @@ export function boarHead(): BufferGeometry {
 
 /** One leg hanging from its hip at the origin to the trotter at y = -LEG. */
 export function boarLeg(): BufferGeometry {
-    return merge([
-        paint(taper(0.075, 0.04, LEG * 0.5), COAT),
-        paint(taper(0.035, 0.028, LEG * 0.5).translate(0, -LEG * 0.5, 0), COAT),
-        paint(taper(0.03, 0.03, 0.05, 6).translate(0, -LEG + 0.05, 0), BLACK), // trotter
+    return body([
+        painted(taper(0.075, 0.04, LEG * 0.5, 8), COAT),
+        painted(taper(0.035, 0.028, LEG * 0.5, 8).translate(0, -LEG * 0.5, 0), COAT),
+        painted(taper(0.03, 0.03, 0.05, 6).translate(0, -LEG + 0.05, 0), BLACK), // trotter
     ]);
 }
 

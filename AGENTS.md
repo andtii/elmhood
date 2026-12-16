@@ -47,6 +47,7 @@ Where shared things live:
 | A match over the network: seats, dropping out, joining under way, smooth movement | `packages/gamekit/` (`docs/design/game-engine.md`): a new game fills in its rules, nothing else |
 | The rules of the games played on it | `packages/sports/` |
 | Building parts, yards, roofs, materials for anything in the town | `packages/town-kit/` (section 5) |
+| A small model of three.js' shapes, each part in one colour: `painted`, `joined`, `rod` (a figure's gear, a bicycle, an animal) | `apps/client/src/world/painted.ts` |
 | Cars' lanes and motion | `packages/traffic/` |
 | Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
 | Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
