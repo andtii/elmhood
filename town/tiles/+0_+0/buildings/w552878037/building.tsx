@@ -13,9 +13,11 @@
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, TileWall, archWindow, createBuildingMaterial, footprintUV, frameBox, gableRoof, hipRoof, latticeRail, ringWalls, steps,
+    wallFan, windowWithSill, type WindowOptions,
+} from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { TileWall, archWindow, footprintUV, hipRoof, latticeRail, ringWalls, steps, wallFan, windowWithSill } from '../../kit.ts';
 
 const C = {
     beige: new Color('#ddd0b0'),

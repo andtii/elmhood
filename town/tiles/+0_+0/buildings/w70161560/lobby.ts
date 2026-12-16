@@ -2,8 +2,7 @@
 // curved dark counter, grey tub chairs and palms, as in the photos refs.md names. Idéväggen on the
 // north wall and the sliding doors are the client's (apps/client/src/hall/).
 import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { LocalFrame, MeshBuilder, SignSheet, frameBox, type V3 } from '@elmhood/town-kit';
-import { cylinder, disc, wallMaker } from '../../kit.ts';
+import { LocalFrame, MeshBuilder, SignSheet, cylinder, disc, frameBox, wallMaker, type V3 } from '@elmhood/town-kit';
 import { BOARD, BUILDING, CHAIRS, COLUMNS, COUNTER, DOOR, HDOOR, PALMS, PANEL, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
 import { LAMPS, followDay, roomMaterial } from './light.ts';
 

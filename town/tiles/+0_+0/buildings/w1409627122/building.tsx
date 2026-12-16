@@ -2,9 +2,8 @@
 // See refs.md. The generated massing stays as the physics collider.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, createBuildingMaterial, footprintUV, outbuilding, windowWithSill } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { footprintUV, outbuilding, windowWithSill } from '../../kit.ts';
 
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;

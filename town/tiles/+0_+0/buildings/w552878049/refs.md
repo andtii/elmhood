@@ -23,7 +23,7 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 ## Modelled
 
 - **Walls:** follow the generated footprint, with the cut-off corner as its own wall.
-- **Shopfronts** (the shared `shopfront` in `../../kit.ts`): glazed bays, doors, lattice pilasters
+- **Shopfronts** (the kit's `shopfront`): glazed bays, doors, lattice pilasters
   and the fascia box, with the shop names as text signs.
 - **The corner's sign stack:** panels and text signs.
 - **Upper floors:** windows with sills, the open balconies with lattice fronts, and the glazed

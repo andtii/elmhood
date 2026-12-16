@@ -12,9 +12,11 @@
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, Signs, TileWall, boxDormer, createBuildingMaterial, downpipe, flatRoof, frameBox, frustum, gableRoof, latticeRail,
+    mansardFace, shopfront, steps, wallMaker, windowWithSill, type WindowOptions,
+} from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { Signs, TileWall, boxDormer, downpipe, flatRoof, frustum, latticeRail, mansardFace, shopfront, steps, wallMaker, windowWithSill } from '../../kit.ts';
 
 const C = {
     beige: new Color('#cfc2ab'),

@@ -4,8 +4,7 @@
 // wall from, two palms. The timeline wall and the kiosk are the client's (apps/client/src/hall/,
 // History.tsx), from the screens halls.ts gives it.
 import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, SignSheet, frameBox, type V3 } from '@elmhood/town-kit';
-import { cylinder, disc, wallMaker } from '../../kit.ts';
+import { LocalFrame, MeshBuilder, SignSheet, cylinder, disc, frameBox, wallMaker, type V3 } from '@elmhood/town-kit';
 import { BENCH, GABLE, HDOOR, HPALMS, HW, HX, KIOSK, PART, ROOM, ROOM_U, SIGN_Z, VN, WALL, WINDOW, bayAt } from './hall.ts';
 import { followDay, roomMaterial, type RoomLight } from './light.ts';
 

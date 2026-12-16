@@ -15,10 +15,12 @@
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type GenBuilding, type WindowOptions } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, Signs, createBuildingMaterial, cylinder, disc, downpipe, frameBox, hipRoof, latticeRail, spiralStair, steps, wallMaker,
+    windowWithSill, type GenBuilding, type WindowOptions,
+} from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { addLamps, removeLamps } from '../../../../../apps/client/src/sky/lamps.ts';
-import { Signs, cylinder, disc, downpipe, hipRoof, latticeRail, spiralStair, steps, wallMaker, windowWithSill } from '../../kit.ts';
 import { CHAIRS, COLUMNS, COUNTER, DOOR, HDOOR, LANDING, MODEL, PALMS, PANEL, PART, PL, RAMP, ROOM, ROOM_U, STEPS, TABLE, UW0, UW1, VN, VS, WALL, WINDOW, X1, Z0, bayAt } from './hall.ts';
 import { buildHistoriken, historikenFrame, historikenSolids } from './historiken.ts';
 import { arc, buildLobby, roomFrame } from './lobby.ts';
