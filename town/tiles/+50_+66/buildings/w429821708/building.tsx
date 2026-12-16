@@ -3,7 +3,7 @@
 // data; colours and materials guessed. See refs.md.
 import { Color } from 'three';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { drawBlock } from '../../blocks.ts';
+import { drawBlock } from '@elmhood/town-kit';
 
 export default detail('Enelyckans förskola', (s) => drawBlock(s, {
     top: 7, storey: 3.2, walls: 'boards',
