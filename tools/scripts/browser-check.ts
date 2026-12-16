@@ -1199,7 +1199,7 @@ async function checkFolk(a: P, b: P) {
         }, 500).catch((e) => { throw new Error(`${(e as Error).message} (${last})`); });
         const off = Math.max(...same.pairs.map(([f, g]) => Math.hypot(f[1] - g[1], f[2] - g[2])));
         const inside = same.drawn.filter(([, x, z]) => {
-            const f = join(ROOT, 'town', 'tiles', tileIdAt([x, z]), 'tile.gen.json');
+            const f = join(ROOT, 'town', 'tiles', tileIdAt(x, z), 'tile.gen.json');
             return existsSync(f) && (JSON.parse(readFileSync(f, 'utf8')) as { buildings: { kind: string; footprint: XZ[] }[] }).buildings.some((h) => h.kind !== 'roof' && h.kind !== 'carport' && inRing(h.footprint, x, z));
         });
         report('folk', off < 0.05 && !inside.length, `${last}: the same people at most ${off.toFixed(2)} m apart (must be under 0.05), ${inside.length ? `inside a building: ${inside.map((f) => f.join(' ')).join('; ')}` : 'nobody inside a building'}`);
