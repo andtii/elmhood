@@ -16,7 +16,7 @@
 // The freight trains are made up, as the open data has none (packages/protocol/src/freight.ts): settled
 // here, only where the line is free of the real ones, and sent in a list of their own.
 import { delay } from "velt/time";
-import { feedSaid } from "./feeds";
+import { askFeed, feedSaid } from "./feeds";
 import { setting } from "./env";
 import { TrainCall, TrainBoard, TrainKind, StationBoard, LINE_STATIONS, LineKept, settleLine, CameKept, settleCame, GoKept, settleGo, TurnKept, settleTurns, FreightRun, Busy, FREIGHT_LEAD, busyAt, keepPasses, settleFreight, yieldFreight, BRANCH_LEAD, settleBranch, yieldBranch, Made, Told, putMade, settleMade } from "./protocol";
 import { sampleTrains, sampleOthers } from "../../packages/protocol/src/trainSample";
@@ -349,7 +349,7 @@ export function resultOf(text: string, status: number): TvResult {
 }
 
 async function post(xml: string): Promise<TvResult> {
-  const res = await fetch(API, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: xml });
+  const res = await askFeed(API, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: xml });
   const r = resultOf(await res.text(), res.status);
   if (!res.ok) {
     throw new Error(`Trafikverket ${res.status}`);

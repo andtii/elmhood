@@ -1,8 +1,21 @@
-// When each source outside the game last answered, and how often in a row it has failed since: for
-// the admin page (the `stats` order). Only that: an error's text may hold a key's address.
+// The sources outside the game: asking one, with a limit to how long it may take, and when each last
+// answered and how often in a row it has failed since, for the admin page (the `stats` order). Only
+// that: an error's text may hold a key's address.
 import { Feed, feedAfter } from "../../packages/protocol/src/serverStats";
 
 const feeds = shared(new Mutex<Map<string, Feed>>(new Map<string, Feed>()));
+
+/** The longest a source may take, its whole answer read. */
+const ANSWER_MS: number = 20000;
+
+/**
+ * Asks a source outside the game. One that takes longer than `most` ms, to connect, to answer or to
+ * send all of its answer, throws as one that refuses does: a source that accepts and then says
+ * nothing would else stop its loop for good. Always this, never `fetch` itself.
+ */
+export async function askFeed(url: string, init: RequestInit = {}, most: number = ANSWER_MS): Promise<Response> {
+  return await fetch(url, { ...init, signal: AbortSignal.timeout(most) });
+}
 
 /** The feed `name` was asked just now; `ok`: it answered. */
 export function feedSaid(name: string, ok: bool, now: number) {
