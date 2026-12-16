@@ -35,6 +35,7 @@ export * from './pub-furniture.ts';
 export * from './recess.ts';
 export * from './ring-walls.ts';
 export * from './scallop-gable.ts';
+export * from './shop-gables.ts';
 export * from './shop-house.ts';
 export * from './shopfront.ts';
 export * from './sign-sheet.ts';
