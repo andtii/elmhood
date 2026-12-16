@@ -2,6 +2,7 @@
 // full screen: its game (session.ts, loaded when a machine is first in reach) on a glowing screen
 // in a cabinet's frame. Esc or ✕ walks away. Best scores are kept on this device (store.ts).
 import { component } from 'sigx';
+import { PromptButton } from '../hud/PromptButton.tsx';
 import { TOUCH } from '../device.ts';
 import type { Pad } from './games/types.ts';
 import { arcadePress, arcadeUi } from './store.ts';
@@ -68,11 +69,7 @@ export const ArcadeHud = component((ctx) => {
         const a = arcadeUi, s = session, def = s?.def;
         return (
             <>
-                {a.near && !a.open && a.title && (
-                    <button class="chat-prompt arc-prompt" onClick={press} onPointerDown={stop}>
-                        <span>🕹 Spela {a.title} <i class="arc-tag">{a.tag}</i></span>{!TOUCH && <kbd>X</kbd>}
-                    </button>
-                )}
+                {a.near && !a.open && a.title && <PromptButton cls="arc-prompt" text={<>🕹 Spela {a.title} <i class="arc-tag">{a.tag}</i></>} k="X" press={press} />}
                 {a.open && s && def && (
                     <div class="arc-over" data-hud-free onPointerDown={stop} onClick={stop} style={{ '--arc-c': def.colour }}>
                         <div class="arc-cab">

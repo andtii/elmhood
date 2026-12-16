@@ -10,7 +10,7 @@ import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
 import { busy, play, playing } from '../games/state.ts';
 import { joinGroup } from '../games/Hub.tsx';
 import { isAccount } from '../account/store.ts';
-import { promptTaken } from '../chat/Chat.tsx';
+import { promptTaken } from '../hud/promptFree.ts';
 import { currentInvite, dropInvite, friendAct, friends, invite, refreshFriends } from './store.ts';
 import { friendRows, howFar, knownPids, strangers, type FriendRow } from './rules.ts';
 import { answerRing, call, declineRing, ringFriend, ringing } from './calls.ts';

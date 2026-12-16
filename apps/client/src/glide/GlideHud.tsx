@@ -2,9 +2,9 @@
 // under the banner (zone B: the lift's floor, height and speed in the air, what to do on the roof),
 // and the dark of the lift's doors over everything.
 import { component } from 'sigx';
-import { promptTaken } from '../chat/Chat.tsx';
 import { TOUCH } from '../device.ts';
-import { Icon } from '../hud/icons.tsx';
+import { PromptButton } from '../hud/PromptButton.tsx';
+import { promptFree } from '../hud/promptFree.ts';
 import { glidePress, glideUi } from './ui.ts';
 import './glide.css';
 
@@ -18,10 +18,7 @@ const HOW = TOUCH
 const press = () => { glidePress.pressed = true; };
 
 export const GlideHud = component((ctx) => {
-    // (what else is up isn't all reactive)
-    const ui = ctx.signal({ free: true });
-    const timer = window.setInterval(() => { const f = !promptTaken(); if (f !== ui.free) ui.free = f; }, 250);
-    ctx.onUnmounted(() => clearInterval(timer));
+    const ui = promptFree(ctx);
     return () => {
         const g = glideUi, p = g.prompt;
         const line = g.lift ? `Hissen ${g.lift === 'up' ? 'upp' : 'ner'} · ${g.floor} m${TOUCH ? '' : ' · X hoppar över'}`
@@ -37,12 +34,8 @@ export const GlideHud = component((ctx) => {
                         {how && <small>{how}</small>}
                     </div>
                 )}
-                {p && !g.lift && ui.free && (
-                    <button class="chat-prompt glide-prompt" onClick={press} onPointerDown={(e: Event) => e.stopPropagation()}>
-                        <Icon name={ICON[p]} /><span>{TEXT[p]}</span>{!TOUCH && <kbd>X</kbd>}
-                    </button>
-                )}
-                {g.lift && TOUCH && <button class="chat-prompt glide-prompt" onClick={press} onPointerDown={(e: Event) => e.stopPropagation()}><Icon name="lift" /><span>Hoppa över</span></button>}
+                {p && !g.lift && ui.free && <PromptButton cls="glide-prompt" icon={ICON[p]} text={TEXT[p]} k="X" press={press} />}
+                {g.lift && TOUCH && <PromptButton cls="glide-prompt" icon="lift" text="Hoppa över" press={press} />}
             </>
         );
     };

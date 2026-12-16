@@ -3,6 +3,7 @@
 // while I hold the cue the aim's own screen: drag to aim, pull the power bar down and let go to
 // shoot, the spin pad for side and draw, the top view (where the cue ball is put when it is in hand).
 import { component } from 'sigx';
+import { PromptButton } from '../hud/PromptButton.tsx';
 import { POOL_BOT, POOL_WATCH, type PoolCard, type PoolSeat } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
@@ -219,11 +220,7 @@ export const PoolHud = component((ctx) => {
                         <div class="pl-tools"><Out /></div>
                     </div>
                 )}
-                {pool.prompt === 'aim' && !pool.aiming && (
-                    <button class="chat-prompt pl-prompt" onClick={() => { poolPress.pressed = true; }} onPointerDown={stop}>
-                        <span>🎱 Ta kön{mine?.inHand ? ' · fri vit' : ''}</span>{!TOUCH && <kbd>X</kbd>}
-                    </button>
-                )}
+                {pool.prompt === 'aim' && !pool.aiming && <PromptButton cls="pl-prompt" text={`🎱 Ta kön${mine?.inHand ? ' · fri vit' : ''}`} k="X" press={() => { poolPress.pressed = true; }} />}
                 {pool.aiming && <Aim />}
                 {pool.note && !pool.session && <div class="pl-note">{pool.note}</div>}
             </>

@@ -252,7 +252,7 @@ const GolfSign = component((ctx) => {
     );
 });
 
-/** Whether the bottom of the screen is taken by the throw or a card (chat/Chat.tsx `promptTaken`). */
+/** Whether the bottom of the screen is taken by the throw or a card (hud/promptFree.ts). */
 export const golfPromptShown = () => { const m = golfMode(); return m !== '' && (m !== 'walk' || !!round.result); };
 
 /** A round being played, or its winners. */

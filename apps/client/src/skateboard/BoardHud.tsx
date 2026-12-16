@@ -3,9 +3,9 @@
 // riding), the picker by the rack (zone D: three cards with what each kind is good at), and the
 // trick banner (zone B: the trick, the combo, its worth, the balance on a rail).
 import { component } from 'sigx';
-import { promptTaken } from '../chat/Chat.tsx';
 import { TOUCH } from '../device.ts';
-import { Icon } from '../hud/icons.tsx';
+import { PromptButton } from '../hud/PromptButton.tsx';
+import { promptFree } from '../hud/promptFree.ts';
 import { closePanel, isOpen } from '../hud/panels.ts';
 import { hud } from '../state.ts';
 import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
@@ -17,9 +17,7 @@ const KICK_TEXT = { ...TEXT, take: 'Ta sparkcykeln', back: 'Ställ tillbaka' } a
 const stop = (e: Event) => e.stopPropagation();
 
 export const BoardPrompt = component((ctx) => {
-    const ui = ctx.signal({ free: true });
-    const timer = window.setInterval(() => { const f = !promptTaken(); if (f !== ui.free) ui.free = f; }, 250);
-    ctx.onUnmounted(() => clearInterval(timer));
+    const ui = promptFree(ctx);
     return () => {
         // (while the picker is open it is the choice: no prompt under it)
         const p = boardUi.prompt === 'pick' && isOpen('board') ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : TEXT;
@@ -27,9 +25,9 @@ export const BoardPrompt = component((ctx) => {
         if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !trick)) return null;
         return (
             <div class="board-prompts" onPointerDown={stop}>
-                {trick && <button class="chat-prompt board-btn board-trick" onClick={() => { boardPress.trick = true; }}><span>Trick</span></button>}
-                {p && <button class="chat-prompt board-btn" onClick={() => { boardPress.pressed = true; }}><Icon name="board" /><span>{words[p]}</span>{!TOUCH && <kbd>X</kbd>}</button>}
-                {boardUi.alt && <button class="chat-prompt board-btn board-alt" onClick={() => { boardPress.alt = true; }}><span>Ställ den</span>{!TOUCH && <kbd>R</kbd>}</button>}
+                {trick && <PromptButton cls="board-btn board-trick" text="Trick" press={() => { boardPress.trick = true; }} />}
+                {p && <PromptButton cls="board-btn" icon="board" text={words[p]} k="X" press={() => { boardPress.pressed = true; }} />}
+                {boardUi.alt && <PromptButton cls="board-btn board-alt" text="Ställ den" k="R" press={() => { boardPress.alt = true; }} />}
             </div>
         );
     };
