@@ -2,9 +2,9 @@
 // hall under a light metal roof, its shops along the south-east front behind a canopy, a low shed at
 // its north-east end. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, glaze, type GenBuilding, type MeshBuilder } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, glaze, groundIn, signFace, steelDoor, type GenBuilding, type MeshBuilder } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, DOOR, FRAME, PLINTH, STEEL, TRIM, blockAndCanopies, canopy, entrance, face, groundIn, pane, postsAlong, steelDoor, type Canopy } from '../../retail.ts';
+import { DARK, DOOR, FRAME, PLINTH, STEEL, TRIM, blockAndCanopies, canopy, entrance, pane, postsAlong, type Canopy } from '../../retail.ts';
 
 const RED = new Color('#93302a'), RIBBED = new Color('#8c2e28'), WHITE = new Color('#e4e3df'), ROOF = new Color('#b4b8ba'), SEAM = new Color('#999da0'), GREY = new Color('#6b7075');
 
@@ -36,7 +36,7 @@ export default detail('handelsvagen-6', (s) => {
     const glass = (a0: number, a1: number) => glaze(front, (a0 + a1) / 2, 0.5, a1 - a0, 2.3, { frame: FRAME, cols: Math.round((a1 - a0) / 1.4), rows: 1, fw: 0.08, depth: 0.14 });
     for (const a of DOORS) entrance(front, a, a === 4.6 ? 6.6 : 6.4, Math.max(0, gy(a, 0.6)) + 0.02, 2.75);
     glass(19, 24.6); glass(33.6, 37.6); glass(44, 48.6);
-    steelDoor(front, 10.2, gy(10.2, 0.6));
+    steelDoor(front, 10.2, DOOR, 1, 2.15, 0, gy(10.2, 0.6));
     for (const a of [13.8, 15.6, 17.2]) pane(front, a, 1.1, 0.9, 0.9);
     front.plain(0, L, -2.2, 0.5, PLINTH);
     front.metal(0, L, 0.5, 2.9, RIBBED);
@@ -48,7 +48,7 @@ export default detail('handelsvagen-6', (s) => {
         for (const d of [-2.8, 2.8]) frameBox(m, f, a + d - 0.08, a + d + 0.08, v - 0.08, v + 0.08, 3.2, 4.7, GREY);
         frameBox(m, f, a - 3.4, a + 3.4, v - 0.08, v + 0.08, 4.55, 4.75, GREY);
     }
-    s.marks.add(face(front, 34.6, 3.15, 3.6, 0.75), 1.15, REUSE);
+    s.marks.add(signFace(front, 34.6, 3.15, 3.6, 0.75), 1.15, REUSE);
     frameBox(m, f, 32.7, 36.5, 0.5, 0.72, 3.1, 4.35, WHITE);
 
     // ---- the south-west gable, towards Handelsvägen
@@ -69,7 +69,7 @@ export default detail('handelsvagen-6', (s) => {
 
     // ---- the back
     const back = new CladWall(m, f, L, -D, -1, 0, 0, -1, L), b = (u: number) => L - u, by = (u: number) => gy(u, -D - 0.6);
-    for (const u of [3.4, 6.2, 17.5, 37.5, 70.5]) steelDoor(back, b(u), by(u));
+    for (const u of [3.4, 6.2, 17.5, 37.5, 70.5]) steelDoor(back, b(u), DOOR, 1, 2.15, 0, by(u));
     bigDoor(back, b(61), by(61), 2.6, 2.6, DOOR);
     for (const u of [57.4, 55, 51.6]) pane(back, b(u), by(u) + 1.1, 1.1, 1);
     const foot = by(L / 2) + 0.45;
@@ -82,7 +82,7 @@ export default detail('handelsvagen-6', (s) => {
     // ---- the low shed at the end
     const U1 = 88.7, V0 = -7.45, y0 = by(U1) - 1, y1 = by(U1 - 4) + 3.1;
     const shed: [CladWall, number][] = [[new CladWall(m, f, L, V0, 1, 0, 0, 1, U1 - L), U1 - L], [new CladWall(m, f, U1, V0, 0, -1, 1, 0, D + V0), D + V0], [new CladWall(m, f, U1, -D, -1, 0, 0, -1, U1 - L), U1 - L]];
-    steelDoor(shed[2][0], 3.4, by(U1 - 3.4), true);
+    steelDoor(shed[2][0], 3.4, DOOR, 1.8, 2.15, 0, by(U1 - 3.4));
     for (const [w, len] of shed) { w.plain(0, len, y0 - 1, by(U1) + 0.1, PLINTH); w.metal(0, len, by(U1) + 0.1, y1, RIBBED); w.done(); }
     m.quad(f.P(L, V0 + 0.3, y1 + 0.5), f.P(U1 + 0.3, V0 + 0.3, y1 + 0.1), f.P(U1 + 0.3, -D - 0.3, y1 + 0.1), f.P(L, -D - 0.3, y1 + 0.5), ROOF, f.N(0.04, 0, 1));
     for (const [a, c, d, e, n] of [[L, V0 + 0.3, U1 + 0.3, V0 + 0.3, 1], [L, -D - 0.3, U1 + 0.3, -D - 0.3, -1]] as const) m.quad(f.P(a, c, y1 + 0.52), f.P(d, e, y1 + 0.12), f.P(d, e, y1 - 0.1), f.P(a, c, y1 - 0.1), TRIM, f.N(0, n, 0));

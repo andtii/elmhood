@@ -2,9 +2,9 @@
 // black 157 box in front of one of them, porches over the entrances and a canopy along the fronts.
 // Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, type GenBuilding } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, groundIn, signFace, steelDoor, type GenBuilding } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DOOR, PLINTH, STEEL, TRIM, blockAndCanopies, canopy, entrance, face, flip, gableRoofs, gableWall, groundIn, pane, porch, postsAlong, steelDoor, type Canopy, type Gable, type Skin } from '../../retail.ts';
+import { DOOR, PLINTH, STEEL, TRIM, blockAndCanopies, canopy, entrance, flip, gableRoofs, gableWall, pane, porch, postsAlong, type Canopy, type Gable, type Skin } from '../../retail.ts';
 
 const SKIN: Skin = { panel: new Color('#777573'), ribbed: new Color('#6b6a69'), roof: new Color('#5c5f62'), seam: new Color('#4d5053') };
 const SIDE = new Color('#777573'), PORCH_GREY = new Color('#6f6e6d'), PORCH_ROOF = new Color('#33363a'), BLACK = new Color('#1c1d1f'), STUB = new Color('#7d8184');
@@ -48,10 +48,10 @@ export default detail('handelsplats-157', (s) => {
     frameBox(m, f, 31.5, 34.5, 0.02, 0.16, 1.4, 4.4, BLACK);
     for (const [i, e] of ENTRANCES.entries()) porch(m, f, e.u, e.porch, GABLES[i].floor, i === 2 ? BLACK : PORCH_GREY, PORCH_ROOF);
     for (const c of CANOPIES) canopy(m, f, c);
-    s.marks.add(face(front, 42.4, 6.95, 5.2, 0.56), 2.2, ONE57);
+    s.marks.add(signFace(front, 42.4, 6.95, 5.2, 0.56), 2.2, ONE57);
     s.marks.add([f.P(44 - 1.2, 5.78, 4.25), f.P(44 + 1.2, 5.78, 4.25)], 0.95, ONE57);
     for (const [i, t] of ['MÅN-FRE', '10:00-19:00', 'LÖR-SÖN', '10:00-17:00'].entries()) s.signs.on(front, 33, 3.6 - i * 0.6, 2.7, 0.5, 0.2, { text: t, fg: '#f2f1ee', weight: '700' });
-    s.marks.add(face(front, 70, 6.5, 7, 0.14), 2.5, SHOES);
+    s.marks.add(signFace(front, 70, 6.5, 7, 0.14), 2.5, SHOES);
 
     // ---- the south-east side
     const side = new CladWall(m, f, FRONT, 0, 0, -1, 1, 0, DEPTH);
@@ -62,14 +62,14 @@ export default detail('handelsplats-157', (s) => {
 
     // ---- the back, seen from Handelsvägen
     const back = new CladWall(m, f, FRONT, -DEPTH, -1, 0, 0, -1, FRONT), b = (u: number) => FRONT - u, by = (u: number) => gy(u, -DEPTH - 0.6);
-    for (const u of [81.5, 57, 19 - 2.6, 2]) steelDoor(back, b(u), by(u), u === 2);
-    steelDoor(back, b(38.6), by(38.6));
+    for (const u of [81.5, 57, 19 - 2.6, 2]) steelDoor(back, b(u), DOOR, u === 2 ? 1.8 : 1, 2.15, 0, by(u));
+    steelDoor(back, b(38.6), DOOR, 1, 2.15, 0, by(38.6));
     for (const u of [53.6, 51, 46.6, 34.4, 32, 18.6]) pane(back, b(u), by(u) + 1.1, 1.1, 1.1);
     bigDoor(back, b(28), by(28), 3.4, 3, DOOR);
     for (const g of GABLES) gableWall(back, flip(g, FRONT, gy((g.a0 + g.a1) / 2, -DEPTH - 0.6)), SKIN, false);
     back.done();
     for (const u of [48, 36, 20]) downpipe(back, b(u), by(u), EAVE, TRIM);
-    s.marks.add(face(back, b(66.8), 5.4, 2.6, 0.1), 2.6, SQUARE);
+    s.marks.add(signFace(back, b(66.8), 5.4, 2.6, 0.1), 2.6, SQUARE);
     // the little roof over the staff door, and air conditioners
     const y = by(38.6) + 2.5;
     m.quad(f.P(36.9, -DEPTH, y + 0.5), f.P(40.3, -DEPTH, y + 0.5), f.P(40.3, -DEPTH - 2, y), f.P(36.9, -DEPTH - 2, y), PORCH_ROOF, f.N(0, -0.2, 1));
@@ -78,7 +78,7 @@ export default detail('handelsplats-157', (s) => {
 
     // ---- the north-west side
     const far = new CladWall(m, f, 0, -DEPTH, 0, 1, -1, 0, DEPTH), fy = gy(-0.6, -8);
-    steelDoor(far, 4.4, gy(-0.6, -DEPTH + 4.4), true);
+    steelDoor(far, 4.4, DOOR, 1.8, 2.15, 0, gy(-0.6, -DEPTH + 4.4));
     far.plain(0, DEPTH, -1, fy + 0.6, PLINTH);
     far.metal(0, DEPTH, fy + 0.6, EAVE, SIDE);
     far.done();
