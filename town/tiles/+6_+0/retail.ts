@@ -2,7 +2,7 @@
 // pitched porches over the entrances, glass entrances, doors, and the canopy along the fronts.
 // Everything is in the building's own frame: u along the front, v out from it, y over its floor.
 import { Color } from 'three';
-import { CladWall, MeshBuilder, frameBox, glaze, type GenBuilding, type LocalFrame, type Site, type V3 } from '@elmhood/town-kit';
+import { CladWall, MeshBuilder, frameBox, glaze, type GenBuilding, type LocalFrame } from '@elmhood/town-kit';
 
 // each surface its own colour object: CladWall remembers what a wall is made of by it
 export const PLINTH = new Color('#b3b0a8'), TRIM = new Color('#dcdcd8'), STEEL = new Color('#9aa0a3'), DARK = new Color('#2b2e31'), DOOR = new Color('#565d63'), SASH = new Color('#e9e8e4'), FRAME = new Color('#4a4f54');
@@ -12,14 +12,6 @@ const SOFFIT = new Color('#8d9194'), POST = new Color('#8f9699'), CANOPY = new C
 export type Skin = { panel: Color; ribbed: Color; roof: Color; seam: Color };
 /** A gable of a front: from a0 to a1, its ridge at `peak`, the eaves and the ridge this high, and the height of the ground in front of it. */
 export type Gable = { a0: number; a1: number; peak: number; eave: number; top: number; floor: number };
-
-/** How high the ground is over the frame's floor at (u, v). */
-export function groundIn(s: Site, f: LocalFrame, floor: number) {
-    return (u: number, v: number) => {
-        const p = f.P(u, v, 0), dx = p[0] - s.f.cx, dz = p[2] - s.f.cz;
-        return s.ground(dx * s.f.c + dz * s.f.s, -dx * s.f.s + dz * s.f.c) + s.g.base - floor;
-    };
-}
 
 /** The same gable seen from behind, along a wall that starts at u = `e` and runs the other way. */
 export const flip = (g: Gable, e: number, floor: number): Gable => ({ ...g, a0: e - g.a1, a1: e - g.a0, peak: e - g.peak, floor });
@@ -74,16 +66,16 @@ export function porch(m: MeshBuilder, f: LocalFrame, u: number, width: number, f
     return w;
 }
 
-/** A shop's glass entrance: panes on both sides of a pair of glazed doors. */
+/** A shop's glass entrance: panes on both sides of a pair of glazed doors, always two to a side
+ *  (the kit's glassEntrance goes by the width: one, for these). */
 export function entrance(w: CladWall, a: number, wd: number, y: number, top = 2.8) {
     const dw = 2.2, side = (wd - dw) / 2;
     for (const d of [-1, 1]) glaze(w, a + d * (dw / 2 + side / 2), y, side - 0.08, top, { frame: FRAME, cols: 2, rows: 1, fw: 0.08, depth: 0.14 });
     w.door(a, y, dw, top - 0.45, { colour: FRAME, casing: FRAME, casingW: 0.06, double: true, glazed: 0.9, fanlight: 0.4, sash: FRAME, crown: false });
 }
 
-/** A white-framed window, and a plain grey steel door. */
+/** A white-framed window. */
 export const pane = (w: CladWall, a: number, y: number, wd = 1, h = 1.2) => glaze(w, a, y, wd, h, { frame: SASH, cols: Math.max(1, Math.round(wd / 1.6)), fw: 0.09 });
-export const steelDoor = (w: CladWall, a: number, y: number, double = false) => w.door(a, y, double ? 1.8 : 1, 2.15, { colour: DOOR, casing: DOOR, casingW: 0.06, double, crown: false });
 
 /** A stretch of canopy: a flat metal roof on two rows of posts. */
 export type Canopy = { u0: number; u1: number; v0: number; v1: number; y: number; posts: number[] };
@@ -122,6 +114,3 @@ export function blockAndCanopies(gen: GenBuilding, f: LocalFrame, canopies: read
     for (const c of canopies) canopyFrame(m, f, c);
     return m.trimesh();
 }
-
-/** The two ends of a sign on a wall, for Signs.add. */
-export const face = (w: CladWall, a: number, y: number, wd: number, out = 0.08): [V3, V3] => [w.at(a - wd / 2, y, out), w.at(a + wd / 2, y, out)];

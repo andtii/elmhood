@@ -2,9 +2,9 @@
 // low dark roof, its black entrance between the two outdoor courts (which are in tile.tsx).
 // Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, downpipe, frameBox } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, downpipe, frameBox, groundIn, signFace, steelDoor } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, FRAME, PLINTH, STEEL, face, groundIn, steelDoor } from '../../retail.ts';
+import { DARK, DOOR, FRAME, PLINTH, STEEL } from '../../retail.ts';
 
 const LIGHT = new Color('#b3b7ba'), GABLE = new Color('#a9adb0'), ROOF = new Color('#3f4245'), EDGE = new Color('#35383b'), PIPE = new Color('#8f969b'), BLACK = new Color('#1e2022');
 
@@ -19,14 +19,14 @@ export default detail('house-of-padel', (s) => {
     // ---- the front, with its black entrance
     const front = new CladWall(m, f, 0, 0, 1, 0, 0, 1, L);
     front.door(29.6, 0.02, 2, 2.3, { colour: FRAME, casing: BLACK, casingW: 0.06, double: true, glazed: 0.9, sash: FRAME, crown: false });
-    steelDoor(front, 5.4, gy(5.4, 0.6));
+    steelDoor(front, 5.4, DOOR, 1, 2.15, 0, gy(5.4, 0.6));
     wall(front, L, LIGHT);
     front.block(24.8, 28.5, 0, 3.4, 0, 0.25, BLACK); front.block(30.7, 32, 0, 3.4, 0, 0.25, BLACK); front.block(28.5, 30.7, 2.4, 3.4, 0, 0.25, BLACK);
-    s.marks.add(face(front, 3.6, 3.4, 3.2, 0.06), 3.2, RING);
+    s.marks.add(signFace(front, 3.6, 3.4, 3.2, 0.06), 3.2, RING);
 
     // ---- the other sides
     const se = new CladWall(m, f, L, 0, 0, -1, 1, 0, D), nw = new CladWall(m, f, 0, -D, 0, 1, -1, 0, D), back = new CladWall(m, f, L, -D, -1, 0, 0, -1, L);
-    steelDoor(back, 12.4, gy(L - 12.4, -D - 0.6)); steelDoor(back, L - 6.6, gy(6.6, -D - 0.6)); steelDoor(nw, 6, gy(-0.6, -D + 6));
+    steelDoor(back, 12.4, DOOR, 1, 2.15, 0, gy(L - 12.4, -D - 0.6)); steelDoor(back, L - 6.6, DOOR, 1, 2.15, 0, gy(6.6, -D - 0.6)); steelDoor(nw, 6, DOOR, 1, 2.15, 0, gy(-0.6, -D + 6));
     wall(se, D, GABLE); wall(nw, D, GABLE); wall(back, L, LIGHT);
     for (const w of [se, nw]) w.tri([0, EAVE], [D, EAVE], [D / 2, TOP], GABLE);
     for (const a of [0.3, L / 3, (L * 2) / 3, L - 0.3]) { downpipe(back, a, 0, EAVE - 0.1, PIPE); downpipe(front, a, 0, EAVE - 0.1, PIPE); }

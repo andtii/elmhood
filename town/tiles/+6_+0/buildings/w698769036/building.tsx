@@ -2,9 +2,9 @@
 // grey entrance block with its yellow letters, and the long canopy on steel posts that runs on
 // towards IKEA. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, downpipe, frameBox, glaze, type GenBuilding } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, downpipe, frameBox, glaze, groundIn, signFace, steelDoor, type GenBuilding } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, FRAME, PLINTH, STEEL, blockAndCanopies, canopy, face, groundIn, postsAlong, steelDoor, type Canopy } from '../../retail.ts';
+import { DARK, DOOR, FRAME, PLINTH, STEEL, blockAndCanopies, canopy, postsAlong, type Canopy } from '../../retail.ts';
 
 const LIGHT = new Color('#d9dbdb'), BLOCK = new Color('#7f868c'), EDGE = new Color('#8f969b'), ROOF = new Color('#8d9194'), CANOPY_EDGE = new Color('#7f868c');
 
@@ -26,8 +26,8 @@ export default detail('live-almhult', (s) => {
     // ---- the front: light panels, the dark block flush with them (it is the footprint that is solid)
     const front = new CladWall(m, f, 0, 0, 1, 0, 0, 1, L);
     glaze(front, 40.6, 0.8, 6, 2.2, { frame: FRAME, cols: 4, rows: 1, fw: 0.08, depth: 0.14 });
-    steelDoor(front, 8.8, gy(8.8, 0.6));
-    steelDoor(front, 50.4, gy(50.4, 0.6));
+    steelDoor(front, 8.8, DOOR, 1, 2.15, 0, gy(8.8, 0.6));
+    steelDoor(front, 50.4, DOOR, 1, 2.15, 0, gy(50.4, 0.6));
     wall(front, L);
     const block = new CladWall(m, f, 12, 0.12, 1, 0, 0, 1, 24.5);
     glaze(block, 7.6, 0.8, 4.6, 2.1, { frame: FRAME, cols: 3, rows: 1, fw: 0.08, depth: 0.14 });
@@ -39,17 +39,17 @@ export default detail('live-almhult', (s) => {
     frameBox(m, f, 12, 36.5, -0.6, 0.1, H - 0.5, TOP, BLOCK);
     for (const [u, n] of [[12, -1], [36.5, 1]] as const) m.quad(f.P(u, 0, -0.5), f.P(u, 0.12, -0.5), f.P(u, 0.12, TOP), f.P(u, 0, TOP), BLOCK, f.N(n, 0, 0));
     frameBox(m, f, 11.95, 36.55, -0.65, 0.18, TOP, TOP + 0.08, EDGE);
-    s.marks.add(face(block, 13.6, 4.75, 8.4, 0.1), 2.7, LIVE);
+    s.marks.add(signFace(block, 13.6, 4.75, 8.4, 0.1), 2.7, LIVE);
     // the poster board by the corner
     front.block(1.2, 6.8, 0.95, 2.9, 0, 0.08, DARK);
-    s.marks.add(face(front, 5.1, 1.2, 2.6, 0.1), 1, LIVE);
+    s.marks.add(signFace(front, 5.1, 1.2, 2.6, 0.1), 1, LIVE);
 
     // ---- the other sides
     for (let i = 1; i < RING.length; i++) {
         const [u0, v0] = RING[i], [u1, v1] = RING[(i + 1) % RING.length], len = Math.hypot(u1 - u0, v1 - v0), du = (u1 - u0) / len, dv = (v1 - v0) / len;
         const w = new CladWall(m, f, u0, v0, du, dv, -dv, du, len);
-        if (i === 5) { steelDoor(w, len - 2, gy(-0.6, -2)); steelDoor(w, 20, gy(-0.6, len * -0.66)); }
-        if (i === 4) { steelDoor(w, 12, gy(33, -59.8), true); steelDoor(w, 30, gy(15, -59.8)); }
+        if (i === 5) { steelDoor(w, len - 2, DOOR, 1, 2.15, 0, gy(-0.6, -2)); steelDoor(w, 20, DOOR, 1, 2.15, 0, gy(-0.6, len * -0.66)); }
+        if (i === 4) { steelDoor(w, 12, DOOR, 1.8, 2.15, 0, gy(33, -59.8)); steelDoor(w, 30, DOOR, 1, 2.15, 0, gy(15, -59.8)); }
         wall(w, len);
         if (len > 15) for (const a of [0.3, len / 3, (len * 2) / 3, len - 0.3]) downpipe(w, a, 0, H - 0.1, EDGE);
     }

@@ -5,13 +5,14 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, bar, bench, bollard, frameBox, picnicTable, placeChance, type SignStyle, type Yard } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, Stamps, bar, bench, billboard, bollard, flagpole, flowerBarrel, frameBox, freightContainer, meshFence, picnicTable,
+    placeChance, planter, tallLamp, type SignStyle, type Yard,
+} from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
-import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
+import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
-import { barrel, billboard, container, flag, meshFence, planter, tallLamp, type Lamp } from './lot.ts';
-import { Stamps } from './stamp.ts';
 import { drawWillys } from './willysMark.ts';
 
 type XZ = [number, number];
@@ -83,7 +84,7 @@ export default component<TileLayerProps>((ctx) => {
     const F = new LocalFrame(1602.7, -240.1, Math.atan2(63.8, 57.4), 0), P = (u: number, v: number): XZ => { const [x, , z] = F.P(u, v, 0); return [x, z]; };
     for (const [u, v] of [[45, 24], [45, 52], [78.2, 20], [78.2, 46], [98.2, 30], [61, 66]]) tallLamp(b, ...P(u, v), F.angle, lamps);
     signs.add([[61, 20], [28.5, 30]].flatMap(([u, v]) => billboard(b, ...P(u, v), F.angle + Math.PI / 2, 4.2, 2)), 1.88, posters);
-    for (const [i, u] of [4, 15.5, 21.5, 34, 50.5, 57, 63.5, 78.5, 84.5].entries()) (i % 3 === 2 ? planter(b, ...P(u, 5.8), F.angle, i) : barrel(b, ...P(u, 5.8), u));
+    for (const [i, u] of [4, 15.5, 21.5, 34, 50.5, 57, 63.5, 78.5, 84.5].entries()) (i % 3 === 2 ? planter(b, ...P(u, 5.8), F.angle, i) : flowerBarrel(b, ...P(u, 5.8), u));
     for (const u of [51, 60.4]) bench(b, ...P(u, 0.7), F.angle + Math.PI, 1.8);
     // the bins behind it
     for (let i = 0; i < 5; i++) { const [x, z] = P(73 + i * 2.6, -45), g = new LocalFrame(x, z, F.angle, b.y(x, z)); frameBox(b.m, g, -0.9, 0.9, -0.6, 0.6, 0.1, 1.25, GREEN); frameBox(b.m, g, -0.95, 0.95, -0.65, 0.65, 1.25, 1.33, BLACK); frameBox(b.solid, g, -0.9, 0.9, -0.6, 0.6, -0.2, 1.3, GREEN); }
@@ -106,9 +107,9 @@ export default component<TileLayerProps>((ctx) => {
     }
 
     // ---- flags: 157's by their own lane, the centre's red ones on the corner, Willys' along Handelsvägen
-    signs.add(([[1533, -185.4], [1534.6, -187], [1535.8, -184.9], [1538, -186], [1546.2, -188.4], [1548.2, -187.4], [1548.8, -189], [1550, -186]] as XZ[]).flatMap(([x, z]) => flag(b, x, z, 0.2, new Color('#3a3b3d'), 8.4, 1.3, 3)), 2.8, flagText('157', '#3a3b3d'));
-    for (const [x, z] of [[1517.6, -200], [1518.8, -203], [1520, -206], [1519.8, -198.6], [1521, -201.4], [1522.2, -204.4], [1523.6, -196.2], [1524.4, -192.8]]) flag(b, x, z, 0.5, new Color('#c8443f'), 8.2, 1.6, 1.1);
-    signs.add(([[1511.4, -163.4], [1512, -160.8], [1512.8, -158.2], [1513.6, -155.6], [1514.4, -153], [1515.2, -150.4]] as XZ[]).flatMap(([x, z]) => flag(b, x, z, 0.3, new Color('#f1f0ec'), 8.8, 1.1, 3.6)), 3.4, willysFlag);
+    signs.add(([[1533, -185.4], [1534.6, -187], [1535.8, -184.9], [1538, -186], [1546.2, -188.4], [1548.2, -187.4], [1548.8, -189], [1550, -186]] as XZ[]).flatMap(([x, z]) => flagpole(b, x, z, 0.2, new Color('#3a3b3d'), 8.4, 1.3, 3)), 2.8, flagText('157', '#3a3b3d'));
+    for (const [x, z] of [[1517.6, -200], [1518.8, -203], [1520, -206], [1519.8, -198.6], [1521, -201.4], [1522.2, -204.4], [1523.6, -196.2], [1524.4, -192.8]]) flagpole(b, x, z, 0.5, new Color('#c8443f'), 8.2, 1.6, 1.1);
+    signs.add(([[1511.4, -163.4], [1512, -160.8], [1512.8, -158.2], [1513.6, -155.6], [1514.4, -153], [1515.2, -150.4]] as XZ[]).flatMap(([x, z]) => flagpole(b, x, z, 0.3, new Color('#f1f0ec'), 8.8, 1.1, 3.6)), 3.4, willysFlag);
 
     // ---- the advert pillar, and the field by the roundabout with its yellow container
     {
@@ -117,7 +118,7 @@ export default component<TileLayerProps>((ctx) => {
         frameBox(b.solid, g, -0.85, 0.85, -0.16, 0.16, -0.2, 3.1, BLACK);
         signs.add([[g.P(-0.72, 0.17, 0.84), g.P(0.72, 0.17, 0.84)], [g.P(0.72, -0.17, 0.84), g.P(-0.72, -0.17, 0.84)]], 2.12, pillar);
     }
-    container(b, 1535.2, -154.2, Math.atan2(4.6, 4.5), 6, new Color('#d9c23a'));
+    freightContainer(b, 1535.2, -154.2, Math.atan2(4.6, 4.5), 6, new Color('#d9c23a'));
     roundpole(lay, [[1529.4, -160], [1528.8, -155.5], [1532.2, -143], [1536, -134.5], [1541.5, -130.6], [1549, -131.2], [1558, -127], [1566, -121.4], [1578, -120.8]]);
 
     // ---- the padel courts
