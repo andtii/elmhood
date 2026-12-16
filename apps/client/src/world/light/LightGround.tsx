@@ -37,6 +37,7 @@ import type { RailData } from '../rail/railData.ts';
 import type { GenTile } from '@elmhood/town-kit';
 
 import { light, lightLanding, setLake } from './state.ts';
+import { dropCollider } from '../../physics/dropCollider.ts';
 import { solidLater } from '../../physics/later.ts';
 
 /** How long a cell waits for the data of a tile beside it before it is made without (s). */
@@ -172,7 +173,7 @@ export const LightGround = component((ctx) => {
     // a cell's colliders (as the tiles': one trimesh each for the ground, the trunks and the bed)
     const solid: Solid | null = rapier.world && rapier.rapier ? {
         create: (v, i) => rapier.world!.createCollider(rapier.rapier!.ColliderDesc.trimesh(v, i)).handle,
-        remove: (h) => { const c = rapier.world!.getCollider(h); if (c) rapier.world!.removeCollider(c, false); },
+        remove: (h) => dropCollider(rapier.world, h),
     } : null;
     const root = new Group();
     root.name = 'light ground';

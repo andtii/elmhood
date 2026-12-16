@@ -59,6 +59,11 @@ export class MeshBuilder {
     this.tri(a, c, d, colour, outward, fa, fc, fd);
   }
 
+  /** Another builder's triangles after these; that one keeps its own. */
+  append(b: Pick<MeshBuilder, 'pos' | 'col' | 'fa' | 'fb'>) {
+    for (const k of ['pos', 'col', 'fa', 'fb'] as const) { const to = this[k], from = b[k]; for (let i = 0; i < from.length; i++) to.push(from[i]); }
+  }
+
   get triangles() { return this.pos.length / 9; }
 
   /** The geometry, once: the builder is empty after it. */

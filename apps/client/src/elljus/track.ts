@@ -2,6 +2,7 @@
 // You jog on it, with a headband, out of breath; from November to March it is a groomed ski
 // track and you ski. Nothing is sent: every client sees a player on a track from where the player
 // is and the town's date (`anim` 'jog' or 'ski' goes out with the snapshots as any other).
+import { alongLine, type AlongPoint } from '../world/alongLine.ts';
 import data from '../../../../town/elljus.gen.json';
 
 export type Track = { id: string; name: string; len: number; pts: number[] };
@@ -87,17 +88,4 @@ export function glide(cur: number, ahead: number, dt: number, frozen = false): n
 }
 
 /** Points along a track every `step` metres (lamps, markers): x, z and the direction there. */
-export function every(track: Track, step: number, from = step / 2): { x: number; z: number; ux: number; uz: number; along: number }[] {
-    const p = track.pts, out: { x: number; z: number; ux: number; uz: number; along: number }[] = [];
-    let along = 0, next = from;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-        const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, l = Math.hypot(dx, dz);
-        while (l > 0 && next <= along + l) {
-            const t = (next - along) / l;
-            out.push({ x: ax + dx * t, z: az + dz * t, ux: dx / l, uz: dz / l, along: next });
-            next += step;
-        }
-        along += l;
-    }
-    return out;
-}
+export const every = (track: Track, step: number, from = step / 2): AlongPoint[] => alongLine(track.pts, step, from);

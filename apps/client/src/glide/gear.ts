@@ -5,7 +5,7 @@
 //
 // In the figure's own frame: forward is -z, up is +y, the feet at the origin.
 import { BufferGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, Vector3 } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, plainBox, type V3 } from '@elmhood/town-kit';
 import type { Gear } from './flight.ts';
 
 /** The canopy's middle above the feet (m), and where its lines meet at the shoulders. */
@@ -89,26 +89,17 @@ function buildWings(): BufferGeometry {
         m.quad([tipF[0], tipF[1] - 0.12, z + 0.3], [tipB[0], tipB[1] - 0.04, z + 0.3], tipB, tipF, WING_UNDER, [-sx, 0, 0]);
     }
     // the harness plate between them
-    box(m, -0.16, 0.16, -0.45, 0.36, z - 0.04, z + 0.08, STRAP);
+    plainBox(m, -0.16, 0.16, -0.45, 0.36, z - 0.04, z + 0.08, STRAP);
     return m.geometry();
 }
 
 /** The parachute's pack on the back. */
 function buildPack(): BufferGeometry {
     const m = new MeshBuilder();
-    box(m, -0.17, 0.17, 0.72, 1.2, 0.17, 0.36, PACK);
-    box(m, -0.19, 0.19, 1.1, 1.24, 0.16, 0.38, STRAP);
-    for (const x of [-0.13, 0.13]) box(m, x - 0.03, x + 0.03, 0.85, 1.32, -0.02, 0.2, STRAP);
+    plainBox(m, -0.17, 0.17, 0.72, 1.2, 0.17, 0.36, PACK);
+    plainBox(m, -0.19, 0.19, 1.1, 1.24, 0.16, 0.38, STRAP);
+    for (const x of [-0.13, 0.13]) plainBox(m, x - 0.03, x + 0.03, 0.85, 1.32, -0.02, 0.2, STRAP);
     return m.geometry();
-}
-
-function box(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) {
-    m.quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], c, [0, 1, 0]);
-    m.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], c, [0, -1, 0]);
-    m.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], c, [0, 0, 1]);
-    m.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], c, [0, 0, -1]);
-    m.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], c, [1, 0, 0]);
-    m.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], c, [-1, 0, 0]);
 }
 
 function shared(): Parts {

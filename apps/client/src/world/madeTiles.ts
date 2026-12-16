@@ -11,6 +11,7 @@ import { shadersFor } from './shadersAhead.ts';
 import { inSlots } from './slots.ts';
 import { workOn } from './tileWorker.ts';
 import { groundColliders, thinColliders } from './ground/groundRay.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
 import { solidLater } from '../physics/later.ts';
 import { parseTileId, tileBounds } from '@elmhood/protocol';
 
@@ -83,6 +84,6 @@ export function takeMade(id: string): MadeTile {
 /** Takes a tile down again. */
 export function unmake(m: MadeTile, world: RAPIER.World) {
     solidLater.cancel(m.key);   // what still waited is never made
-    for (const h of m.mass >= 0 ? [...m.handles, m.mass] : m.handles) { groundColliders.delete(h); thinColliders.delete(h); const c = world.getCollider(h); if (c) world.removeCollider(c, false); }
+    for (const h of m.mass >= 0 ? [...m.handles, m.mass] : m.handles) { groundColliders.delete(h); thinColliders.delete(h); dropCollider(world, h); }
     m.objs.dispose();
 }
