@@ -24,6 +24,7 @@ import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
+import { People } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
@@ -224,6 +225,8 @@ export class World {
   areaTraffic: AreaTraffic[] = [];
   /** the graphs joined where a road goes on from one town to the next (links.ts): cars are handed over there */
   trafficJoins: Join[] = [];
+  /** the players as every graph sees them, worked out once an update */
+  private crowd: People = new People();
   /** when the level crossings are closed for a train (trains.velt closingsNow): cars stop there then */
   closings: Closing[] = [];
   /** players who dropped out of a game, by `seatKey`: their seat is held until it runs out */
@@ -384,12 +387,13 @@ export class World {
     // every graph steps, then the cars that reached a link go on in the other graph, in this same tick, and only
     // then is anything sent: a car handed over ends in one graph and begins in the other at one server time
     beforeStep(this.trafficJoins);
+    this.crowd.update(Math.floor(now), spots);
     const tr = this.traffic;
     if (tr != null) {
-      stepTraffic(tr, now, pace, spots, props, this.closings);
+      stepTraffic(tr, now, pace, spots, props, this.closings, this.crowd);
     }
     for (const a of this.areaTraffic) {
-      stepTraffic(a.traffic, now, pace, spots, props, this.closings);
+      stepTraffic(a.traffic, now, pace, spots, props, this.closings, this.crowd);
     }
     afterStep(this.trafficJoins, now);
     if (tr != null) {
@@ -1706,10 +1710,10 @@ function copied(a: Aboard | null): Aboard | undefined {
 }
 
 /** One road graph's cars moved on to `now`. */
-function stepTraffic(tr: Traffic, now: number, pace: number, spots: Spot[], props: Thing[], closings: Closing[]) {
+function stepTraffic(tr: Traffic, now: number, pace: number, spots: Spot[], props: Thing[], closings: Closing[], crowd: People) {
   tr.pace = pace;
   for (const g of tr.gates) {
     g.shut = closedAt(closings, g.id, now);
   }
-  tr.step(now, spots, props);
+  tr.step(now, spots, props, crowd);
 }

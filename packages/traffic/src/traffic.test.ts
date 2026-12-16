@@ -4,7 +4,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildGraph, tileKey, type RoadsJson, type Graph } from './graph.ts';
 import { travel, mix, pick, walk, pointOn, type Travel, type CarSeg } from './motion.ts';
-import { Traffic, GAP, SPAWN_HIDDEN, type Spot } from './sim.ts';
+import { People } from './people.ts';
+import { Traffic, GAP, INTEREST, SPAWN_HIDDEN, type CarBatch, type Spot } from './sim.ts';
 import { CarView, type CarPose } from './view.ts';
 import { encodeCars } from '../../protocol/src/cars.ts';
 import { gridRoads, gridSummary } from './testTown.ts';
@@ -269,6 +270,72 @@ test('a client hears new cars once, then only changes, and drops cars that left 
   tr.step(now, r);
   const later = tr.batches(r).find((b) => b.client == 2)!;
   assert.equal(later.gone.length, inArea.length);
+});
+
+/** What a page knows after `list` and `gone` (CarView.apply's order). */
+function hear(knows: Map<number, CarSeg>, b: CarBatch | undefined) {
+  for (const id of b?.gone ?? []) assert.ok(knows.delete(id), `told to drop car ${id}, which it never had`);
+  for (const s of b?.list ?? []) { assert.notEqual(knows.get(s.id), s, `told car ${s.id} twice`); knows.set(s.id, s); }
+}
+
+test('players who walk, jump, leave and come back know exactly the cars round them, each told once', () => {
+  const g = buildGraph(gridRoads(12, 110, -700, 700));
+  const tr = new Traffic(g, 5);
+  let rng = 1, now = 1.8e12, gone = 0, jumps = 0;
+  const random = () => { rng = (rng * 48271) % 2147483647; return rng / 2147483647; };
+  const all: Spot[] = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, x: random() * 900 - 450, z: random() * 900 - 450, vx: 0, vz: 0 }));
+  const knows = new Map(all.map((p) => [p.id, new Map<number, CarSeg>()]));
+  const away = new Set<number>();
+  const tile = (v: number) => Math.floor(v / 250);
+  for (let i = 0; i < 15 * 180; i++) {
+    now += 1000 / 15;
+    for (const p of all) {
+      p.x += Math.cos(p.id + i / 400) * 0.6; p.z += Math.sin(p.id + i / 400) * 0.6;
+      if (random() < 0.002) { p.x = random() * 900 - 450; p.z = random() * 900 - 450; jumps++; }
+      if (random() < 0.003) {
+        if (away.delete(p.id)) continue;
+        away.add(p.id);
+        tr.forget(p.id);
+        knows.get(p.id)!.clear();
+      }
+    }
+    // the order they come in changes too
+    const here = all.filter((p) => !away.has(p.id));
+    if (i % 100 < 50) here.reverse();
+    tr.step(now, here);
+    const out = tr.batches(here);
+    for (const p of here) {
+      const b = out.find((o) => o.client == p.id), mine = knows.get(p.id)!;
+      gone += b?.gone.length ?? 0;
+      hear(mine, b);
+      const round = [...tr.cars.values()].filter((c) => Math.max(Math.abs(tile(c.x) - tile(p.x)), Math.abs(tile(-c.z) - tile(-p.z))) <= INTEREST);
+      assert.equal(mine.size, round.length);
+      for (const c of round) assert.equal(mine.get(c.id), c.seg);
+    }
+  }
+  assert.ok(gone > 100 && jumps > 10, `${gone} dropped, ${jumps} jumps`);
+});
+
+test('graphs that share one look at the players drive as each with its own', () => {
+  const roads = gridRoads(8, 110, -400, 400);
+  const own = new Traffic(buildGraph(roads), 5), shared = new Traffic(buildGraph(roads), 5);
+  const far = new Traffic(buildGraph(straightRoad(200)), 5); // near nobody until the end
+  const crowd = new People();
+  const p: Spot[] = [{ id: 1, x: 3000, z: 0, vx: 0, vz: 0 }, { id: 2, x: 3000, z: 80, vx: 0, vz: 0, rides: true }];
+  let now = 1.8e12;
+  for (let i = 0; i < 15 * 240; i++) {
+    now += 1000 / 15;
+    // a minute where no road is, then into town, where one stands still on a street
+    if (i == 15 * 60) { p[0].x = 1.6; p[0].z = 30; }
+    crowd.update(Math.floor(now), p);
+    own.step(now, p);
+    shared.step(now, p, [], crowd);
+    far.step(now, i < 15 * 60 ? p : [], [], i < 15 * 60 ? crowd : null);
+    assert.equal(far.cars.size, 0);
+    assert.deepEqual([...shared.cars.values()].map((c) => c.seg), [...own.cars.values()].map((c) => c.seg));
+    if (i == 15 * 59) assert.equal(own.cars.size, 0);
+  }
+  assert.ok(own.cars.size > 10, `${own.cars.size} cars`);
 });
 
 const ROADS = join(import.meta.dirname, '..', '..', '..', 'town', 'roads.gen.json');
