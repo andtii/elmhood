@@ -21,9 +21,13 @@ test('a piece shut in between a street, paving and a car park becomes what lies 
     assert.equal(g!.road, 'w1:0');
     const xs = g!.ring.map((p) => p[0]), zs = g!.ring.map((p) => p[1]);
     assert.ok(Math.min(...xs) < 0 && Math.max(...xs) > 20 && Math.min(...zs) < 3 && Math.max(...zs) > 7, 'in under its neighbours all round');
-    // the street farther off than the car park is long: asphalt
-    const park = leftovers(town({ paved: [], parking: [{ outer: [[-5, 3], [25, 3], [25, 25], [-5, 25]], holes: [box(0, 5, 20, 9)] }] }));
-    assert.deepEqual(park.map((p) => [p.road, p.level]), [['', 'road']]);
+});
+
+test('beside a paved street it is paved, however long the car park is; beside asphalt the longest edge decides', () => {
+    const parking = [{ outer: [[-5, 3], [25, 3], [25, 25], [-5, 25]] as XZ[], holes: [box(0, 2, 20, 9)] }];   // round three sides
+    const of = (surface: string) => leftovers(town({ paved: [], parking, edges: [{ ...street, surface }] })).map((g) => [g.road, g.level]);
+    assert.deepEqual(of('paving_stones'), [['w1:0', 'road']]);
+    assert.deepEqual(of('asphalt'), [['', 'road']]);
 });
 
 test('it stays as it is', () => {

@@ -1,6 +1,7 @@
 // The small pieces of ground left over in a town's middle, shut in between a street, a car park, paving and the
 // walls of shops and flats. No map says what such a piece is, so it was drawn as the land round it: a wedge of
-// lawn between the paving and the cars. Here it becomes what lies along most of its edge.
+// lawn between the paving and the cars. Here it becomes the paving of a paved street it lies beside (so the car park
+// behind it keeps its kerb), else what lies along most of its edge.
 //
 // Kept narrow on purpose. A piece stays as it is when it is large, when it lies outside the middle (where the shops
 // stand close), when it touches a mapped lawn, a gravel path, a track, a house that keeps its garden, or a
@@ -95,6 +96,7 @@ function inMiddle(inp: GapInput, shops: XZ[]): Gap[] {
     const ways = inp.edges.filter((e) => !e.tunnel && e.pts.length > 1);
     const gravel = (e: Edge) => GRAVEL_SURFACES.has(e.surface ?? '') || e.kind === 'track' || e.kind === 'path' && !e.surface;
     const paving = (e: Edge) => ['paving_stones', 'sett', 'concrete', 'paved'].includes(e.surface ?? '') || e.kind === 'pedestrian';
+    const stone = new Set(ways.filter((e) => e.drivable && paving(e)).map((e) => e.id));
     const strip = (e: Edge, half: number, kind: number, over = true) => paint(e.pts, half, kind, (p) => lineDist(e.pts, p[0], p[1]) <= half, over);
     for (const e of ways) if (!e.drivable) strip(e, e.width / 2, gravel(e) ? OPEN : paving(e) ? surface(e.id, 'walk') : surface('', 'road'));
     for (const e of ways) {
@@ -134,7 +136,8 @@ function inMiddle(inp: GapInput, shops: XZ[]): Gap[] {
         if (open || cells.length > mostCells || cells.length * S * S < GAP.least || hard < GAP.hard * (hard + walls)) continue;
         const [mx, mz] = [0, 1].map((k) => cells.reduce((s, c) => s + centre(c % w, Math.floor(c / w))[k]!, 0) / cells.length) as XZ;
         if (shops.filter((p) => Math.hypot(p[0] - mx, p[1] - mz) < GAP.near).length < GAP.shops) continue;
-        const { road, level } = surfaces[[...shares].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0] - FIRST]!;
+        const beside = [...shares].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([k]) => surfaces[k - FIRST]!);
+        const { road, level } = beside.find((s) => s.level === 'road' && stone.has(s.road)) ?? beside[0]!;
         // in under its neighbours by a square, so no seam shows; up to a raised pavement it ends at the kerb
         const grown = new Set(cells);
         for (const c of cells) for (const d of [1, -1, w, -w, w + 1, w - 1, 1 - w, -1 - w]) {

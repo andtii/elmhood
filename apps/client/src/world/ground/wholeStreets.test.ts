@@ -30,10 +30,10 @@ it('no wall, railing or trench lies in another street', () => {
     let looked = 0;
     for (const [id, t] of tiles) {
         // the ramps: the decks and the tunnels themselves lie over and under streets, as they should; the measured ones have tests of their own
-        const ramps = t.roads.filter((r): r is GradedRoad => !!r.h && !r.bridge && !r.tunnel && !bridgeOf(r.edge) && !tunnelEdge(r.edge) && !UNDERPASS.ways.includes(r.edge.split(':')[0]!));
+        const ramps = (t.roads as Road[]).filter((r): r is GradedRoad => !!r.h && !r.bridge && !r.tunnel && !bridgeOf(r.edge) && !tunnelEdge(r.edge) && !UNDERPASS.ways.includes(r.edge.split(':')[0]!));
         if (!ramps.length) continue;
         const around = [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => tiles.get(tileId(t.tx + i, t.ty + j))?.roads ?? []));
-        const streets = around.filter((r) => DRIVE.has(r.kind) && !r.h && !r.bridge && !r.tunnel);
+        const streets = (around as Road[]).filter((r) => DRIVE.has(r.kind) && !r.h && !r.bridge && !r.tunnel);
         for (const r of ramps) {
             looked++;
             const b = new SurfaceBuilder(), cuts = buildGraded(t, [r], b, new SurfaceBuilder()), others = streets.filter((s) => s.edge !== r.edge);
