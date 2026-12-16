@@ -4,13 +4,11 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, bar, bench, frameBox, hedge, lathe, litterBin, type V3, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Stamps, bar, bench, frameBox, hedge, lathe, litterBin, planter, rampWall, tallLamp, trolleyShelter, type V3, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
-import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
-import { planter, rampWall, tallLamp, trolleyShelter, type Lamp } from './lot.ts';
+import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { rowSign } from './ikea.ts';
-import { Stamps } from './stamp.ts';
 
 type XZ = [number, number];
 const GALV = new Color('#a3a9ac'), CANOPY = new Color('#7d858b'), UNDER = new Color('#5f666c'), POST = new Color('#8b9196'), WHITE = new Color('#e9e9e6'), PAINT = new Color('#dededa'), RED = new Color('#cf2430'), BLUE = new Color('#2b66bf'), DEEP = new Color('#1d4a92'), BLACK = new Color('#232426'), GRASS = new Color('#66823f'), GREY = new Color('#8d9296'), KIOSK = new Color('#9a9d9c'), FLAG = new Color('#1f5fae'), CROSS = new Color('#f6c90e');

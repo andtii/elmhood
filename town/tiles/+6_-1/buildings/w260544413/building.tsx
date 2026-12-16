@@ -2,11 +2,14 @@
 // yellow entrance block to the north-west, the long yellow canopy along the front, the glazed plant
 // hall at the south corner and the loading yard behind. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, bar, bigDoor, frameBox, glaze, type GenBuilding, type MeshBuilder } from '@elmhood/town-kit';
+import {
+    CladWall, LocalFrame, bar, bigDoor, frameBox, glassEntrance, glassRow, glaze, groundIn, signFace, solidBoxes, steelDoor, type GenBuilding,
+    type MeshBuilder, type SolidBox,
+} from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, FRAME, STEEL, entrance, face, glass, groundIn, solidBoxes, steelDoor, type Box } from '../../retail.ts';
 import { ikeaLetters, poster } from '../../ikea.ts';
 
+const DARK = new Color('#2b2e31'), FRAME = new Color('#3a3f44'), STEEL = new Color('#9aa0a3');
 const BLUE = new Color('#1b58bb'), BLUE_LOW = new Color('#184fae'), YELLOW = new Color('#f4c22a'), FASCIA = new Color('#fccb2a'), LETTER = new Color('#ffdb3a'), CONCRETE = new Color('#a9a79f'), CAP = new Color('#0e3a85'), ROOF = new Color('#8e9396'), SOFFIT = new Color('#6c7177');
 const GALV = new Color('#9da3a6'), GREYBAND = new Color('#6d6e76'), GREYDOOR = new Color('#787e84'), WHITEDOOR = new Color('#dfe1e1'), RED = new Color('#c8202c'), POST = new Color('#7d8388'), BROWN = new Color('#6b4f45'), BUMPER = new Color('#e2b51d'), LIGHT = new Color('#c9d2d8');
 
@@ -22,7 +25,7 @@ const C0 = -10, CS = 25, CD = 6;
 /** Where the yard's low bay of doors ends (along the wall from the plant hall), and how far out it comes. */
 const BAY = 21.7, BAYOUT = 1.2, BAYTOP = 9.2;
 
-const BOXES: Box[] = [
+const BOXES: SolidBox[] = [
     [0, E0, NV, 0, -3, TN], [E0, E1, GV, LV, -3, T], [E0, E1, LV, 4.5, -3, TE], [E0, E1, 4.5, EV, 4.3, TE], [E0 + 20, E1, 4.5, EV, -3, 4.3],
     [E1, WU, GV, LV, -3, T], [NU, GU, YV, NV, -3, T], [E0, GU, GV, NV, -3, T], [E0, GU, NV, GV, -3, T], [GU, WU, SV, GV, -3, TG], [GU - BAY, GU, YV - BAYOUT, YV, -3, BAYTOP],
 ];
@@ -81,10 +84,10 @@ export default detail('IKEA Älmhult', (s) => {
     glaze(front, 57, 5.4, 9.6, 2.9, { frame: FRAME, cols: 7 });
     glaze(front, 86.4, 7.4, 17.6, 0.75, { frame: LIGHT, cols: 9 });
     glaze(front, 99.7, 6.5, 4.2, 2.3, { frame: LIGHT, cols: 3, rows: 2 });
-    glass(front, 18, 30, 0.5, 3.9, DARK, 1.5, 2);
-    glass(front, 37, 44, 0.4, 3.6, DARK, 1.6); entrance(front, 48, 6.5, 0.35, 3.3, DARK); glass(front, 52, 59, 0.4, 3.6, DARK, 1.6);
-    for (const a of [34, 64.5, 72.4, 77.4]) steelDoor(front, a, gnd(front, a), a > 70, GREYDOOR);
-    entrance(front, 86.6, 3.4, 0.1, 2.8, GREYDOOR); entrance(front, 92.4, 3.4, 0.1, 2.8, GREYDOOR);
+    glassRow(front, 18, 30, 0.5, 3.9, DARK, 1.5, 2);
+    glassRow(front, 37, 44, 0.4, 3.6, DARK, 1.6); glassEntrance(front, 48, 6.5, 0.35, 3.3, DARK); glassRow(front, 52, 59, 0.4, 3.6, DARK, 1.6);
+    for (const a of [34, 64.5, 72.4, 77.4]) steelDoor(front, a, GREYDOOR, a > 70 ? 1.8 : 1, 2.15, 0, gnd(front, a));
+    glassEntrance(front, 86.6, 3.4, 0.1, 2.8, GREYDOOR); glassEntrance(front, 92.4, 3.4, 0.1, 2.8, GREYDOOR);
     clad(front, TN, 0, TALL, 0.35); clad(front, T, TALL, E0, 0.35); front.done();
     cap(front, TN, CAP, 0, TALL); cap(front, T, CAP, TALL, E0);
 
@@ -107,10 +110,10 @@ export default detail('IKEA Älmhult', (s) => {
     glaze(ys, 6, 6.2, 11.8, 4, { frame: FRAME, cols: 6, rows: 2, fw: 0.1, depth: 0.2 });
     s.signs.on(yf, 12, 4.75, 4.4, 1.15, 0.12, { text: 'Ingång', fg: '#c8202c', weight: '800' });
     yf.panels(0, yf.len, 4.3, TE, YELLOW, 1.9, 1); yf.plain(20, yf.len, -2, 0.3, CONCRETE); yf.panels(20, yf.len, 0.3, 4.3, YELLOW, 1.9, 1); yf.done();
-    steelDoor(ys, 7.4, gnd(ys, 7.4), false, GREYDOOR); ys.door(14.6, 5.3, 1, 2.1, { colour: GREYDOOR, casing: GREYDOOR, casingW: 0.06, crown: false });
+    steelDoor(ys, 7.4, GREYDOOR, 1, 2.15, 0, gnd(ys, 7.4)); ys.door(14.6, 5.3, 1, 2.1, { colour: GREYDOOR, casing: GREYDOOR, casingW: 0.06, crown: false });
     ys.plain(0, ys.len, -2, 0.4, CONCRETE); ys.panels(0, ys.len, 0.4, TE, YELLOW, 1.9, 1); ys.done();
-    yn.panels(0, yn.len, 4.3, TE, YELLOW, 1.9, 1); glass(yn, 0.1, 4.4, 0.2, 4.1, FRAME, 1.5); yn.plain(0, 4.5, -2, 4.3, YELLOW); yn.done();
-    glass(yi, 0.2, 8, 0.15, 4.1, FRAME, 1.5, 2); glass(yi, 16.2, 19.9, 0.15, 4.1, FRAME, 1.3, 2); entrance(yi, 12.1, 7.6, 0.1, 4, FRAME); yi.plain(0, 20, -2, 4.3, YELLOW); yi.done();
+    yn.panels(0, yn.len, 4.3, TE, YELLOW, 1.9, 1); glassRow(yn, 0.1, 4.4, 0.2, 4.1, FRAME, 1.5); yn.plain(0, 4.5, -2, 4.3, YELLOW); yn.done();
+    glassRow(yi, 0.2, 8, 0.15, 4.1, FRAME, 1.5, 2); glassRow(yi, 16.2, 19.9, 0.15, 4.1, FRAME, 1.3, 2); glassEntrance(yi, 12.1, 7.6, 0.1, 4, FRAME); yi.plain(0, 20, -2, 4.3, YELLOW); yi.done();
     yc.plain(0, yc.len, -2, 0.3, CONCRETE); yc.panels(0, yc.len, 0.3, 4.3, YELLOW, 1.9, 1); yc.done();
     m.quad(f.P(E0, 4.5, 4.3), f.P(E0 + 20, 4.5, 4.3), f.P(E0 + 20, EV, 4.3), f.P(E0, EV, 4.3), SOFFIT, [0, -1, 0]);
     for (const a of [0.7, 8.3, 16.7]) frameBox(m, f, E0 + a - 0.3, E0 + a + 0.3, EV - 0.72, EV - 0.12, -1.5, 4.3, CONCRETE);
@@ -140,7 +143,7 @@ export default detail('IKEA Älmhult', (s) => {
     // ---- the south-west side: letters, a poster, two fire stairs
     const sw = wall(WU, LV, 0, -1, 1, 0, LV - GV);
     ikeaLetters(sw, 3, 18.5, 9.2, 12.6, LETTER, 0.35);
-    s.marks.add(face(sw, 40, 4.6, 12.5, 0.1), 8, poster);
+    s.marks.add(signFace(sw, 40, 4.6, 12.5, 0.1), 8, poster);
     for (const a of [35, 38.4, 41.8, 45]) flood(m, sw, a, T);
     fireStair(m, sw, 18.5, 21.5, gnd(sw, 20, 1) + 4.2, 32, gnd(sw, 32, 1));
     fireStair(m, sw, 57.5, 60.6, gnd(sw, 59, 1) + 4.2, 71.4, gnd(sw, 71, 1));
@@ -149,11 +152,11 @@ export default detail('IKEA Älmhult', (s) => {
 
     // ---- the plant hall: glass to the ground on both sides, blue above
     const g1 = wall(WU, GV, 0, -1, 1, 0, GV - SV), g2 = wall(WU, SV, -1, 0, 0, -1, WU - GU), gi = wall(GU, GV, 0, -1, 1, 0, GV - YV), gb = wall(WU, GV, -1, 0, 0, -1, WU - GU);
-    glaze(g1, 2, 2, 3.4, 5.6, { frame: FRAME, cols: 3, rows: 3 }); entrance(g1, 5.3, 3, 2, 4, GREYDOOR);
+    glaze(g1, 2, 2, 3.4, 5.6, { frame: FRAME, cols: 3, rows: 3 }); glassEntrance(g1, 5.3, 3, 2, 4, GREYDOOR);
     for (let k = 0; k < 5; k++) { const a0 = 7 + k * 4.3; glaze(g1, a0 + 2.1, 2, 4.2, 5.8, { frame: GREYDOOR, cols: 2, rows: 3, fw: 0.12, depth: 0.2 }); }
     for (let k = 0; k < 11; k++) { const a0 = 0.3 + k * 4.35; glaze(g2, a0 + 2.1, 2.4, 4.2, 5.6, { frame: GREYDOOR, cols: 2, rows: 2, fw: 0.12, depth: 0.2 }); }
     bigDoor(g2, 51.4, 5.4, 2.5, 2.2, STEEL);
-    for (const a of [54.6, 58, 60.2, 62.6, 64.8]) steelDoor(g2, a, gnd(g2, a) + 0.1, false, GREYDOOR);
+    for (const a of [54.6, 58, 60.2, 62.6, 64.8]) steelDoor(g2, a, GREYDOOR, 1, 2.15, 0, gnd(g2, a) + 0.1);
     g2.block(51, 52.2, 8.3, 8.8, 0, 0.1, STEEL);
     g1.plain(0, g1.len, -4, 2, CONCRETE); g1.panels(0, g1.len, 2, TG, BLUE, 5.7, 3); g1.done();
     g2.plain(0, 48.6, -4, 2.4, CONCRETE); g2.panels(0, 48.6, 2.4, TG, BLUE, 5.7, 3); clad(g2, TG, 48.6, g2.len, 0.8); g2.done();
@@ -173,7 +176,7 @@ export default detail('IKEA Älmhult', (s) => {
     frameBox(m, f, GU - BAY, GU, YV - BAYOUT, YV, BAYTOP - 0.1, BAYTOP, ROOF);
     for (const [u, nu] of [[GU, 1], [GU - BAY, -1]]) m.quad(f.P(u, YV, -4), f.P(u, YV - BAYOUT, -4), f.P(u, YV - BAYOUT, BAYTOP), f.P(u, YV, BAYTOP), BLUE_LOW, f.N(nu, 0, 0));
     glaze(se, 13.5, 9.7, 16.4, 1.5, { frame: LIGHT, cols: 9 });
-    steelDoor(se, 34.2, gnd(se, 34), true, GREYDOOR);
+    steelDoor(se, 34.2, GREYDOOR, 1.8, 2.15, 0, gnd(se, 34));
     for (const a of [39.4, 43.6, 47.8, 55.4, 61.4, 66]) {
         const y = gnd(se, a, 1) + 0.9;
         bigDoor(se, a, y, 2.8, 2.9, GREYDOOR);
@@ -187,7 +190,7 @@ export default detail('IKEA Älmhult', (s) => {
         for (let a = a0; a <= a1; a += 2) { bar(m, se.at(a, y, 1.28), se.at(a, y + 1, 1.28), 0.025, GALV); if ((a - a0) % 8 < 1) bar(m, se.at(a, y - 1.2, 0), se.at(a, y - 0.1, 1.25), 0.04, GALV); }
         se.door(52.5, y, 1, 1.9, { colour: GREYDOOR, casing: GREYDOOR, casingW: 0.06, crown: false });
     }
-    s.marks.add(face(se, 54.5, 9.3, 10, 0.14), 4.2, poster);
+    s.marks.add(signFace(se, 54.5, 9.3, 10, 0.14), 4.2, poster);
     for (const a of [49, 52, 55, 58, 61]) flood(m, se, a, T);
     ikeaLetters(se, 75, 93.5, 9.6, 12.9, LETTER, 0.35);
     clad(se, T, BAY, se.len); se.panels(0, BAY, BAYTOP - 0.2, T, BLUE, 6, 3.2); se.done(); cap(se, T);
@@ -207,7 +210,7 @@ export default detail('IKEA Älmhult', (s) => {
     for (const a of [103, 106.5, 110, 113.5, 116.8]) flood(m, ne, a, TN);
     glaze(ne, 110.4, 6.3, 13.8, 2.5, { frame: FRAME, cols: 10, rows: 2 });
     glaze(ne, 92, 6.8, 8, 1.6, { frame: FRAME, cols: 6 });
-    for (const a of [114, 93, 76, 58, 36, 14]) steelDoor(ne, a, gnd(ne, a), a === 93, GREYDOOR);
+    for (const a of [114, 93, 76, 58, 36, 14]) steelDoor(ne, a, GREYDOOR, a === 93 ? 1.8 : 1, 2.15, 0, gnd(ne, a));
     bigDoor(ne, 108.6, gnd(ne, 108.6), 2.6, 2.7, GREYDOOR); bigDoor(ne, 86.5, gnd(ne, 86.5), 3, 3, GREYDOOR);
     clad(ne, TN, 0, ne.len, 0.5); ne.done(); cap(ne, TN);
     for (const a of [30, 50, 70, 88]) ne.block(a - 0.05, a + 0.05, 0.5, TN - 0.3, 0, 0.1, CAP);
