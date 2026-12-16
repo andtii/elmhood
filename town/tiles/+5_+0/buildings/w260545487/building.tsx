@@ -3,7 +3,7 @@
 // Animalix. Porches over the entrances here, the canopy between them in w1421583068, the yards and
 // the car park in tile.tsx. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, bigDoor, downpipe, frameBox, glaze, type LocalFrame, type MeshBuilder, type Site, type V3 } from '@elmhood/town-kit';
+import { CladWall, bigDoor, downpipe, frameBox, glaze, steelDoor, type LocalFrame, type MeshBuilder, type Site, type V3 } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { DEEP, DEPTH, EAVE, ENTRANCES, FLOOR, FRONT, GABLES, rowFrame } from '../../row.ts';
 import { willysSign } from '../../willysMark.ts';
@@ -98,9 +98,8 @@ function entrance(w: CladWall, a: number, wd: number, gnd: number) {
     w.door(a, y, dw, top - y - 0.45, { colour: FRAME, casing: FRAME, casingW: 0.06, double: true, glazed: 0.9, fanlight: 0.4, sash: FRAME, crown: false });
 }
 
-/** A white-framed window, and a plain grey steel door. */
+/** A white-framed window. */
 const pane = (w: CladWall, a: number, y: number, wd = 1, h = 1.2) => glaze(w, a, y, wd, h, { frame: SASH, cols: wd > 1.2 ? 2 : 1, fw: 0.09 });
-const steelDoor = (w: CladWall, a: number, y: number, double = false) => w.door(a, y, double ? 1.8 : 1, 2.15, { colour: DOOR, casing: DOOR, casingW: 0.06, double, crown: false });
 
 /** The spotlights on arms over a sign. */
 function spots(m: MeshBuilder, w: CladWall, a0: number, a1: number, y: number, n: number) {
@@ -127,8 +126,8 @@ const row = detail('willys-row', (s) => {
         { ...GABLES[4], white: { a0: 126, a1: 132.4 }, whiteFrom: 3.2 },
     ];
     for (const e of ENTRANCES) entrance(front, e.u, e.glass, gy(e.u, 0.6));
-    steelDoor(front, 43.5, gy(43.5, 0.5)); steelDoor(front, 112.5, gy(112.5, 0.5), true); steelDoor(front, 135.6, gy(135.6, 0.5));
-    steelDoor(front, 95.2, gy(95.2, 0.5)); steelDoor(front, 103.7, gy(103.7, 0.5));
+    steelDoor(front, 43.5, DOOR, 1, 2.15, 0, gy(43.5, 0.5)); steelDoor(front, 112.5, DOOR, 1.8, 2.15, 0, gy(112.5, 0.5)); steelDoor(front, 135.6, DOOR, 1, 2.15, 0, gy(135.6, 0.5));
+    steelDoor(front, 95.2, DOOR, 1, 2.15, 0, gy(95.2, 0.5)); steelDoor(front, 103.7, DOOR, 1, 2.15, 0, gy(103.7, 0.5));
     pane(front, 50, 1.0, 1.2, 1.5); pane(front, 63.2, 1.0, 1.2, 1.5);
     glaze(front, 89, 1.05, 4.2, 1.1, { frame: SASH, cols: 4, fw: 0.08 });
     for (const x of gables) gableWall(front, x, low, true);
@@ -161,7 +160,7 @@ const row = detail('willys-row', (s) => {
     side.plain(0, DEEP, low, 0.95, PLINTH);
     side.panels(0, DEEP, 0.95, EAVE, RED, 6, 1.1);
     pane(side, 17.4, 1.7); pane(side, 40.6, 1.75); pane(side, 45.4, 1.75, 1.8); pane(side, 34.6, 1.75);
-    steelDoor(side, 36.4, sy(36.4), true); steelDoor(side, 42.8, sy(42.8)); steelDoor(side, 49, sy(49));
+    steelDoor(side, 36.4, DOOR, 1.8, 2.15, 0, sy(36.4)); steelDoor(side, 42.8, DOOR, 1, 2.15, 0, sy(42.8)); steelDoor(side, 49, DOOR, 1, 2.15, 0, sy(49));
     side.done();
     for (const a of [9.6, 18.6, 33.6, 57]) downpipe(side, a, 0.2, EAVE - 0.1, TRIM);
     side.block(19.6, 32.4, 1.7, 5.7, 0, 0.12, WHITE);
@@ -175,7 +174,7 @@ const row = detail('willys-row', (s) => {
     const flip = (x: Gable, white: Stripe, from: number, e: number): Gable => ({ a0: e - x.a1, a1: e - x.a0, peak: e - x.peak, top: x.top, white: { a0: e - white.a1, a1: e - white.a0 }, whiteFrom: from });
     const A = flip(GABLES[4], { a0: 126.6, a1: 131.8 }, 5.0, FRONT), B = flip(GABLES[3], { a0: 86.2, a1: 106.2 }, 4.9, FRONT);
     const ba = (u: number) => FRONT - u;
-    steelDoor(back, ba(95.4), by(95.4) + 0.9); steelDoor(back, ba(82), by(82)); steelDoor(back, ba(79.4), by(79.4), true);
+    steelDoor(back, ba(95.4), DOOR, 1, 2.15, 0, by(95.4) + 0.9); steelDoor(back, ba(82), DOOR, 1, 2.15, 0, by(82)); steelDoor(back, ba(79.4), DOOR, 1.8, 2.15, 0, by(79.4));
     gableWall(back, A, low, false); gableWall(back, B, low, false);
     back.done();
     s.marks.add(put(back, ba(96.2), 6.4, 15.4, 0.12), 3.7, willysSign());
@@ -185,8 +184,8 @@ const row = detail('willys-row', (s) => {
 
     const rear = new CladWall(m, f, 72, -DEPTH, -1, 0, 0, -1, 72), ra = (u: number) => 72 - u, ry = (u: number) => by(u, DEPTH);
     for (const [x, white] of [[GABLES[2], { a0: 52.4, a1: 60.6 }], [GABLES[1], { a0: 28.8, a1: 35.2 }], [GABLES[0], { a0: 8.2, a1: 15.8 }]] as const) gableWall(rear, flip(x, white, 5.2, 72), low, false);
-    for (const u of [67.2, 64.8, 45.6, 43.8]) steelDoor(rear, ra(u), ry(u));
-    steelDoor(rear, ra(36), ry(36));
+    for (const u of [67.2, 64.8, 45.6, 43.8]) steelDoor(rear, ra(u), DOOR, 1, 2.15, 0, ry(u));
+    steelDoor(rear, ra(36), DOOR, 1, 2.15, 0, ry(36));
     for (const u of [61, 50.4, 47.2, 38.4]) pane(rear, ra(u), ry(u) + 1.0);
     bigDoor(rear, ra(57.6), ry(57.6), 2.6, 3, DOOR); bigDoor(rear, ra(31.6), ry(31.6), 2.8, 2.9, DOOR);
     rear.done();
@@ -201,7 +200,7 @@ const row = detail('willys-row', (s) => {
     const yard = new CladWall(m, f, 0, -DEPTH, 0, 1, -1, 0, DEPTH), yy = (a: number) => gy(-0.6, a - DEPTH);
     yard.plain(0, DEPTH, low, 0.75, PLINTH); yard.panels(0, DEPTH, 0.75, EAVE, RED, 6, 1.1);
     for (const a of [DEPTH - 4.6, DEPTH - 11.8]) pane(yard, a, 1.0, 1.1, 1.6);
-    steelDoor(yard, DEPTH - 14.2, yy(DEPTH - 14.2)); bigDoor(yard, 18, yy(18), 3.6, 3.4, DOOR);
+    steelDoor(yard, DEPTH - 14.2, DOOR, 1, 2.15, 0, yy(DEPTH - 14.2)); bigDoor(yard, 18, yy(18), 3.6, 3.4, DOOR);
     yard.done();
     for (const a of [DEPTH - 7.8, 8]) downpipe(yard, a, 0, EAVE - 0.1, TRIM);
 
