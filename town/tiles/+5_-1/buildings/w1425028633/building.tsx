@@ -3,11 +3,14 @@
 // outside stair up the east gable and a flat-roofed store before it. OSM's outline is much larger
 // than the house, so it stands by what the pictures show. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, downpipe, frameBox, glaze, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import {
+    CladWall, LocalFrame, blockWalls, downpipe, frameBox, glassEntrance, glassRow, glaze, groundIn, signFace, solidBoxes, steelDoor, type GenBuilding,
+    type V3,
+} from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, PLINTH, STEEL, blockWalls, entrance, face, glass, groundIn, solidBoxes, steelDoor } from '../../retail.ts';
 import { linnea, sushi } from '../../marks.ts';
 
+const DARK = new Color('#2b2e31'), PLINTH = new Color('#a9a7a1'), STEEL = new Color('#9aa0a3'), STEEL_DOOR = new Color('#565d63');
 const BOARD = new Color('#85878a'), BATTEN = new Color('#6b6d70'), ROOF = new Color('#383b3f'), SEAM = new Color('#2c2f32'), SOLAR = new Color('#2a2728'), SOLAR_EDGE = new Color('#45413f'), SHED = new Color('#6f7275'), DOOR = new Color('#9aa39d'), WHITE = new Color('#f0f0ee'), RAIL = new Color('#b4b9bc');
 
 /** u along the south front from its west end, v out over the terrace. */
@@ -30,7 +33,7 @@ export default detail('linnea-basilika', (s) => {
     const batten = (w: CladWall, a: number, top: number) => w.block(a - 0.05, a + 0.05, 0.1, top, 0, 0.04, BATTEN);
 
     // ---- the south front: glass and the doors on the terrace, then a boarded wall with three windows
-    glass(front, 0.5, 5.2, 0.1, 2.9, DARK, 1.4); entrance(front, 7.4, 3.8, Math.max(0, gy(7.4, 0.6)) + 0.02, 2.8, DARK); glass(front, 9.6, 12, 0.1, 2.9, DARK, 1.2);
+    glassRow(front, 0.5, 5.2, 0.1, 2.9, DARK, 1.4); glassEntrance(front, 7.4, 3.8, Math.max(0, gy(7.4, 0.6)) + 0.02, 2.8, DARK); glassRow(front, 9.6, 12, 0.1, 2.9, DARK, 1.2);
     for (const a of [15.6, 22.9]) win(front, a, 1, 1.3, 1.7);
     win(front, 19.2, 1, 1.3, 1.7);
     boards(front, S[1]);
@@ -41,7 +44,7 @@ export default detail('linnea-basilika', (s) => {
     win(east, 2.2, 1, 1, 1.8);
     win(east, 9.1, 4.5, 1.4, 1.5);
     east.door(11.6, 4.4, 1.1, 2.1, { colour: BOARD, casing: BATTEN, casingW: 0.08, double: false, crown: false });
-    steelDoor(east, 8, gy(L + 0.6, -8));
+    steelDoor(east, 8, STEEL_DOOR, 1, 2.15, 0, gy(L + 0.6, -8));
     // (the gable's board wall stops at the eaves; its upper part is drawn round the openings)
     east.plain(0, D, -1.5, 0.2, PLINTH); east.panels(0, D, 0.2, 3.7, BOARD, 4, 0.17); east.panels(8, 12.6, 3.7, 6.6, BOARD, 4, 0.17);
     east.done();
@@ -50,12 +53,12 @@ export default detail('linnea-basilika', (s) => {
     frameBox(m, f, L, L + 0.14, -10.6, -10.4, 6.9, 7.05, WHITE);
 
     // ---- the west gable and the north side
-    win(west, D - 10.4, 1, 1.6, 1.7); win(west, D - 10.4, 4.6, 1.4, 1.5); steelDoor(west, D - 3, gy(-0.6, -3));
+    win(west, D - 10.4, 1, 1.6, 1.7); win(west, D - 10.4, 4.6, 1.4, 1.5); steelDoor(west, D - 3, STEEL_DOOR, 1, 2.15, 0, gy(-0.6, -3));
     west.plain(0, D, -1.5, 0.2, PLINTH); west.panels(0, D, 0.2, 3.7, BOARD, 4, 0.17); west.panels(D - 12.6, D - 8, 3.7, 6.6, BOARD, 4, 0.17);
     west.done();
     gable(west, -1);
     for (const a of [4, 9.5, 20]) win(north, a, 1.2, 1.2, 1.4);
-    steelDoor(north, 14.5, gy(L - 14.5, -D - 0.6), true);
+    steelDoor(north, 14.5, STEEL_DOOR, 1.8, 2.15, 0, gy(L - 14.5, -D - 0.6));
     boards(north, NORTH[1]);
     for (const a of [0.3, 12, L - 0.3]) downpipe(north, a, gy(L - a, -D - 0.4), NORTH[1] - 0.2, DARK);
 
@@ -116,9 +119,9 @@ export default detail('linnea-basilika', (s) => {
 
     // ---- the store in ribbed sheets, its boards and gates
     const st = blockWalls(m, f, STORE.u0, STORE.u1, STORE.v0, STORE.v1);
-    steelDoor(st.front, 1.6, gy(STORE.u0 + 1.6, STORE.v0 + 0.5), false, DOOR);
+    steelDoor(st.front, 1.6, DOOR, 1, 2.15, 0, gy(STORE.u0 + 1.6, STORE.v0 + 0.5));
     for (const w of [st.front, st.right, st.back, st.left]) { w.metal(0, w.len, -1, STORE.h, SHED); w.done(); w.block(-0.1, w.len + 0.1, STORE.h - 0.06, STORE.h + 0.14, 0, 0.1, SEAM); }
     frameBox(m, f, STORE.u0, STORE.u1, STORE.v1, STORE.v0, STORE.h, STORE.h + 0.08, ROOF);
-    for (const [a, style] of [[2.1, linnea], [5.9, sushi]] as const) { st.right.block(a - 1.72, a + 1.72, 1.08, 2.62, 0, 0.08, DARK); s.marks.add(face(st.right, a, 1.12, 3.36, 0.1), 1.46, style); st.right.block(a - 1.7, a + 1.7, 2.74, 2.82, 0.1, 0.3, WHITE); }
+    for (const [a, style] of [[2.1, linnea], [5.9, sushi]] as const) { st.right.block(a - 1.72, a + 1.72, 1.08, 2.62, 0, 0.08, DARK); s.marks.add(signFace(st.right, a, 1.12, 3.36, 0.1), 1.46, style); st.right.block(a - 1.7, a + 1.7, 2.74, 2.82, 0.1, 0.3, WHITE); }
     for (const v of [STORE.v0, STORE.v1]) { const gate = new CladWall(m, f, L, v, 1, 0, 0, 1, STORE.u0 - L), behind = new CladWall(m, f, STORE.u0, v - 0.06, -1, 0, 0, -1, STORE.u0 - L); for (const w of [gate, behind]) { w.metal(0, w.len, -0.6, 2.1, SHED); w.done(); } }
 });
