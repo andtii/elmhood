@@ -3,9 +3,8 @@
 // tap; zone E), a line under the banner, and the dark while the train runs where nothing is drawn
 // faster than trains do (trains/riding.ts).
 import { component } from 'sigx';
-import { promptTaken } from '../chat/Chat.tsx';
-import { TOUCH } from '../device.ts';
-import { Icon } from '../hud/icons.tsx';
+import { PromptButton } from '../hud/PromptButton.tsx';
+import { promptFree } from '../hud/promptFree.ts';
 import { SeatButton } from '../seats/SeatPrompt.tsx';
 import { seatUi } from '../seats/state.ts';
 import { ridePress, rideUi } from './riding.ts';
@@ -15,19 +14,14 @@ import './trains.css';
 const TEXT = { '': '', on: 'Stig på tåget', look: 'Titta in', off: 'Stig av' };
 
 export const RidePrompt = component((ctx) => {
-    const ui = ctx.signal({ free: true });
-    const timer = window.setInterval(() => { const f = !promptTaken(); if (f !== ui.free) ui.free = f; }, 250);
-    ctx.onUnmounted(() => clearInterval(timer));
-    const stop = (e: Event) => e.stopPropagation();
+    const ui = promptFree(ctx);
     return () => (
         <>
             {rideUi.black > 0.001 && <div class="ride-dark" data-hud-free style={{ opacity: String(rideUi.black) }} />}
             {rideUi.main && ui.free ? (
                 <div class="bus-prompt">
-                    <button class="chat-prompt" data-ride={rideUi.main} onClick={() => { ridePress.main = true; }} onPointerDown={stop}>
-                        <Icon name="train" /><span>{TEXT[rideUi.main]}</span>{!TOUCH && <kbd>X</kbd>}
-                    </button>
-                    {seatUi.act && <SeatButton stop={stop} />}
+                    <PromptButton data={{ 'data-ride': rideUi.main }} icon="train" text={TEXT[rideUi.main]} k="X" press={() => { ridePress.main = true; }} />
+                    {seatUi.act && <SeatButton />}
                 </div>
             ) : null}
             {rideUi.note ? <div class="bus-note">{rideUi.note}</div> : null}

@@ -7,28 +7,17 @@ import { TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { remotes } from '../net/net.ts';
 import { play, playing } from '../games/state.ts';
-import { boardHere, joinable } from '../games/Lekar.tsx';
-import { golfPromptShown } from '../discgolf/GolfHud.tsx';
-import { miniPromptShown } from '../minigolf/store.ts';
-import { poolPromptShown } from '../pool/store.ts';
-import { shufPromptShown } from '../shuffle/store.ts';
-import { arcadePromptShown } from '../arcade/store.ts';
 import { eventsUi } from '../events/store.ts';
 import { historyUi } from '../hall/historyUi.ts';
-import { hallUi } from '../hall/notes.ts';
 import { mapState } from '../map/store.ts';
-import { emotes } from '../emotes/state.ts';
-import { searchUi } from '../search/Search.tsx';
-import { Icon } from '../hud/icons.tsx';
+import { PromptButton } from '../hud/PromptButton.tsx';
+import { promptTaken } from '../hud/promptFree.ts';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { seatUi } from '../seats/state.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
 import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted, unhide } from './store.ts';
 import './chat.css';
-import { hub } from '../games/hub.ts';
-import { lobbyScreen } from '../games/lobbyScreen.ts';
-import { afterShown, lateShown } from '../games/Hub.tsx';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { inviteShown } from '../friends/Friends.tsx';
 
@@ -43,10 +32,6 @@ function others(): Spot[] {
     }
     return out;
 }
-
-/** Another prompt, or something that covers the place, is up. */
-export const promptTaken = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || poolPromptShown() || shufPromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
-    || mapState.open || emotes.open || searchUi.isOpen() || hub.open || lobbyScreen.open || afterShown() || lateShown();
 
 /** What a tap on the offer does, in words. */
 const offerText = () => {
@@ -145,9 +130,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <button class={(TOUCH && hud.carry) || bikeUi.prompt || seatUi.act ? 'chat-prompt up' : 'chat-prompt'} onClick={takeOffer} onPointerDown={(e: Event) => e.stopPropagation()}>
-                    <Icon name="chat" /><span>{offerText()}</span>{!TOUCH && <kbd>C</kbd>}
-                </button>
+                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || seatUi.act ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
             )}
         </>
     );

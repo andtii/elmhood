@@ -2,9 +2,8 @@
 // and inside it (X, or a tap; "Sätt dig" / "Res dig" is the seats' button, Z: seats/), and a line
 // under the banner when the bus puts you off.
 import { component } from 'sigx';
-import { promptTaken } from '../chat/Chat.tsx';
-import { TOUCH } from '../device.ts';
-import { Icon } from '../hud/icons.tsx';
+import { PromptButton } from '../hud/PromptButton.tsx';
+import { promptFree } from '../hud/promptFree.ts';
 import { busPress, busUi } from './riding.ts';
 import { SeatButton } from '../seats/SeatPrompt.tsx';
 import { seatUi } from '../seats/state.ts';
@@ -13,18 +12,13 @@ import './buses.css';
 const TEXT = { '': '', on: 'Stig på', off: 'Stig av', stop: 'Stopp' };
 
 export const BusPrompt = component((ctx) => {
-    const ui = ctx.signal({ free: true });
-    const timer = window.setInterval(() => { const f = !promptTaken(); if (f !== ui.free) ui.free = f; }, 250);
-    ctx.onUnmounted(() => clearInterval(timer));
-    const stop = (e: Event) => e.stopPropagation();
+    const ui = promptFree(ctx);
     return () => (
         <>
             {busUi.main && ui.free ? (
                 <div class="bus-prompt">
-                    <button class="chat-prompt" data-bus={busUi.main} onClick={() => { busPress.main = true; }} onPointerDown={stop}>
-                        <Icon name="bus" /><span>{TEXT[busUi.main]}</span>{!TOUCH && <kbd>X</kbd>}
-                    </button>
-                    {seatUi.act && <SeatButton stop={stop} />}
+                    <PromptButton data={{ 'data-bus': busUi.main }} icon="bus" text={TEXT[busUi.main]} k="X" press={() => { busPress.main = true; }} />
+                    {seatUi.act && <SeatButton />}
                 </div>
             ) : null}
             {busUi.note ? <div class="bus-note">{busUi.note}</div> : null}

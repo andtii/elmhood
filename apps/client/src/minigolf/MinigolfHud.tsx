@@ -3,6 +3,7 @@
 // line under the bar ("Birdie!", "Plask!"), the stairs' dark and the round's card after the 18th
 // (every player's strokes; also in the Lekar panel while a round is played).
 import { component } from 'sigx';
+import { PromptButton } from '../hud/PromptButton.tsx';
 import type { MiniCard } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { play } from '../games/state.ts';
@@ -59,7 +60,7 @@ function Card() {
     );
 }
 
-// (the chat's prompt gives way to this one: promptTaken counts it)
+// (the chat's prompt gives way to this one: hud/promptFree.ts counts it)
 export const MinigolfHud = component(() => {
     return () => {
         const m = mini, p = m.prompt, h = HOLES[m.hole];
@@ -79,11 +80,7 @@ export const MinigolfHud = component(() => {
                     </div>
                 )}
                 {m.note && <div class="mg-note"><b>{m.note}</b></div>}
-                {p && !m.ready && (
-                    <button class="chat-prompt mg-prompt" onClick={press} onPointerDown={stop}>
-                        <span>⛳ {TEXT[p]}</span>{!TOUCH && <kbd>X</kbd>}
-                    </button>
-                )}
+                {p && !m.ready && <PromptButton cls="mg-prompt" text={`⛳ ${TEXT[p]}`} k="X" press={press} />}
                 {m.playing && (m.ready || m.charging) && (
                     <div class="mg-meter" onPointerDown={stop}>
                         <div class="mg-how">{m.charging ? 'Släpp för att slå' : TOUCH ? 'Vänd dig dit du siktar · håll Slå' : 'Vänd dig dit du siktar · håll mellanslag'}</div>

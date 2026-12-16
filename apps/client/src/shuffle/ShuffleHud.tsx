@@ -3,6 +3,7 @@
 // the aim's screen: drag the puck across the end, drag or tap down the table to aim, pull the power
 // bar down and let go. Pool's styles (pool/pool.css) and pull rules.
 import { component } from 'sigx';
+import { PromptButton } from '../hud/PromptButton.tsx';
 import { SHUF_BOT, SHUF_TO, SHUF_WATCH, type ShufCard } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
@@ -166,11 +167,7 @@ export const ShuffleHud = component((ctx) => {
                         {shuf.note && <div class="pl-note sh-note">{shuf.note}</div>}
                     </div>
                 )}
-                {shuf.prompt === 'aim' && !shuf.session && (
-                    <button class="chat-prompt pl-prompt" onClick={() => { shufPress.pressed = true; }} onPointerDown={stop}>
-                        <span>🥌 Ta en puck</span>{!TOUCH && <kbd>X</kbd>}
-                    </button>
-                )}
+                {shuf.prompt === 'aim' && !shuf.session && <PromptButton cls="pl-prompt" text="🥌 Ta en puck" k="X" press={() => { shufPress.pressed = true; }} />}
                 {shuf.aiming && <Aim />}
                 {shuf.note && !shuf.session && <div class="pl-note">{shuf.note}</div>}
             </>
