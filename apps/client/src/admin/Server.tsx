@@ -2,12 +2,12 @@
 // Everything comes from /api/admin/server (packages/protocol/src/serverKeep.ts); the rule on top is
 // `strains` in serverStats.ts. Design: docs/design/admin.md, "Servern".
 import { component } from 'sigx';
-import { FEED_FAILS, LATE_MS, MEM_MOST, sampleOf, THROTTLED_MOST, type Feed, type Sample, type ServerView, type Start } from '@elmhood/protocol';
+import { cores, decimals, FEED_FAILS, LATE_MS, mb, MEM_MOST, ms, percent, rate, sampleOf, THROTTLED_MOST, type Feed, type Sample, type ServerView, type Start } from '@elmhood/protocol';
 import { Curve } from '../chart/Curve.tsx';
 import { highest, type Point } from '../chart/curve.ts';
 import { poll } from '../net/poll.ts';
 import { get, type Got } from './api.ts';
-import { ago, cores, decimals, joinRows, mb, ms, percent, rate, startsToday, testSpans } from './serverText.ts';
+import { ago, joinRows, startsToday, testSpans } from './serverText.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR, EVERY = 10_000;
 /** A day's curves have a point for every so long: the highest minute there. */
@@ -85,7 +85,7 @@ export const Server = component<{ lost: (r: Got<unknown>) => void }>((ctx) => {
             <div class="ad-cards">
                 {card('Minne', known(s.mem, mb), t.memLimit > 0 ? `av ${mb(t.memLimit)}` : 'gränsen är okänd', (x) => x.mem, mb, t.memLimit > 0 ? { top: t.memLimit, limit: { at: t.memLimit * MEM_MOST, label: `gräns ${mb(t.memLimit * MEM_MOST)}` } } : { unit: 1024 * 1024 })}
                 {card('Processor', known(share(s), percent), t.cpuLimit > 0 ? `av serverns ${cores(t.cpuLimit)}` : 'av en hel kärna, gränsen är okänd', share, percent)}
-                {card('Bromsad processor', known(s.throttled, percent), 'av tiden', (x) => x.throttled, percent, { limit: { at: THROTTLED_MOST, label: `gräns ${percent(THROTTLED_MOST)}` } })}
+                {card('Bromsad processor', known(t.unseen ? -1 : s.throttled, percent), t.unseen ? 'gränsen syns inte inifrån servern' : 'av tiden', (x) => (t.unseen ? -1 : x.throttled), percent, { limit: { at: THROTTLED_MOST, label: `gräns ${percent(THROTTLED_MOST)}` } })}
                 {card('Anslutna', known(s.sockets, String), `${s.players} i stan${s.tests > 0 ? `, ${s.tests} testspelare` : ''}`, (x) => x.sockets, String)}
                 {card('Längsta paus mellan två uppdateringar', known(s.gap, ms), `67 ms är i tid, ${s.late} sena senaste minuten`, (x) => x.gap, ms, { limit: { at: LATE_MS, label: `gräns ${ms(LATE_MS)}` } })}
                 {card('Arbete per uppdatering', known(s.work, ms), `som längst ${ms(s.workMax)}`, (x) => x.work, ms)}

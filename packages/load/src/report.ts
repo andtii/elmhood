@@ -1,7 +1,8 @@
-// Load tests in Swedish (pure, tested).
-import { MOST, whereText, type Row as LoadRow, type Run, type RunHead, type Why } from '@elmhood/load';
-import { neckText, stepLines } from './loadSteps.ts';
-import { decimals, mb, ms, percent, rate } from './serverText.ts';
+// Load tests in Swedish, for the admin page, `pnpm load` and the table of runs (pure, tested).
+import { decimals, mb, ms, percent, rate } from '../../protocol/src/amounts.ts';
+import type { Row as LoadRow, Run, RunHead, Why } from './runTypes.ts';
+import { MOST, whereText } from './setup.ts';
+import { neckText, stepLines } from './stepText.ts';
 
 /** How fast the test's players come: so many a minute, 0: as good as at once. */
 export const PACES: [perMinute: number, label: string][] = [[10, '10 i minuten'], [30, '30 i minuten'], [0, 'Alla på en gång']];

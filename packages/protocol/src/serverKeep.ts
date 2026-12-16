@@ -3,6 +3,7 @@
 // keeps a day of them, notes every start and why, and answers the page: also while the server
 // sleeps, without waking it or keeping it awake. Pure but for its I/O, which the Worker passes in
 // (deploy/cloudflare/src/worker.ts), tested on made-up I/O.
+import { sized } from './containerSize.ts';
 import type { KeeperIo } from './gameSave.ts';
 import { sampleOf, strains, type Feed, type ServerStats } from './serverStats.ts';
 
@@ -56,7 +57,9 @@ export class ServerHistory {
     private last: Last | null | undefined;
     private rows: number[][] = [];
     private io: KeeperIo;
-    constructor(io: KeeperIo) { this.io = io; }
+    private size: string;
+    /** `size`: the container's, for the limits the server doesn't see. */
+    constructor(io: KeeperIo, size = '') { this.io = io; this.size = size; }
 
     private async load(): Promise<Last | null> {
         if (this.last !== undefined) return this.last;
@@ -73,8 +76,9 @@ export class ServerHistory {
     /** Asks the running server; its new minutes join the day's, in memory. Null: no answer. */
     async hear(now: number, steps = false): Promise<ServerStats | null> {
         await this.load();
-        const s = await ask(this.io, this.rows.at(-1)?.[0] ?? 0, steps);
-        if (!s) return null;
+        const said = await ask(this.io, this.rows.at(-1)?.[0] ?? 0, steps);
+        if (!said) return null;
+        const s = sized(said, this.size);
         const newest = this.rows.at(-1)?.[0] ?? 0;
         this.rows = [...this.rows, ...s.rows.filter((r) => r[0]! > newest)].filter((r) => r[0]! > now - DAY);
         this.last = { at: now, stats: { ...s, rows: [], steps: undefined }, hours: this.last?.hours ?? [] };

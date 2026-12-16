@@ -12,10 +12,10 @@
 // --where: spread, torget, station. Never against elmhood.com: there it is started on the page.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { estimate, readSetup, type Row } from '../../packages/load/src/index.ts';
+import { estimate, loadReport, readSetup, type Row } from '../../packages/load/src/index.ts';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
-import { buildLinuxServer, SIZES, startBox } from './loadbox.ts';
-import { loadReport } from '../../apps/client/src/admin/loadText.ts';
+import { buildLinuxServer, startBox } from './loadbox.ts';
+import { SIZES } from '../../packages/protocol/src/containerSize.ts';
 import { localLeader } from './loadlocal.ts';
 import { slowWay } from './slowway.ts';
 import { buildLoadTown } from './loadtown.ts';

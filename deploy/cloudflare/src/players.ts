@@ -76,6 +76,8 @@ export const SCHEMA = [
         name        TEXT NOT NULL,
         detail      TEXT NOT NULL
     )`,
+    // what load tests came to (docs/design/load-test.md): the report as text, nothing about a player
+    `CREATE TABLE IF NOT EXISTS load_runs (id TEXT PRIMARY KEY, started INTEGER NOT NULL, text TEXT NOT NULL)`,
 ];
 
 /** Columns that tables have got since they were first made. */
@@ -111,6 +113,14 @@ let ready: Promise<void> | null = null;
 export function ensureSchema(db: D1Database): Promise<void> {
     ready ??= makeSchema(db).catch((e) => { ready = null; throw e; });
     return ready;
+}
+
+/** Writes a load test's report down; the newest `kept` stay. `started`: epoch ms. */
+export async function keepRun(db: D1Database, id: string, started: number, text: string, kept: number): Promise<void> {
+    await db.batch([
+        db.prepare(`INSERT OR REPLACE INTO load_runs (id, started, text) VALUES (?, ?, ?)`).bind(id, started, text),
+        db.prepare(`DELETE FROM load_runs WHERE id NOT IN (SELECT id FROM load_runs ORDER BY started DESC LIMIT ?)`).bind(kept),
+    ]);
 }
 
 const PLAYER = ['id', 'pid', 'kind', 'name', 'name_key', 'look', 'banned_until', 'banned_why', 'banned_by', 'role', 'name_refused', 'owner'].map((c) => `p.${c}`).join(', ');

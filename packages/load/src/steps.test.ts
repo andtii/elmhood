@@ -57,6 +57,18 @@ test('the bottleneck is the step with more than half of it, and nothing else is 
     assert.equal(name(run(undefined)), 'unsure 0/0');
 });
 
+test('at Cloudflare, where the limit is set outside the server\'s machine: three real runs on a lite with the kernel\'s count hidden', () => {
+    const size = { cpuLimit: 1 / 16 };
+    for (const [players, steps, processSec, work, cpu] of [[100, [5.4, 103.3, 2.6, 219.9, 438.2, 236], 56, 59.8, 3.1], [50, [10.1, 107, 19.1, 88.5, 209, 108.4], 48.2, 29.5, 2.2], [25, [18.5, 58.9, 18.7, 69.4, 102.9, 14.4], 46.5, 22.1, 1.6]] as const) {
+        // the thread's clock stops while it stands still
+        assert.equal(bottleneck(run([...steps], { work: [work, 99, 199], cpu: [cpu, 5, 9], processSec }, {}, size)).neck, 'still', `${players}`);
+        // it takes that time for its own: work is all one sees, and more processor than it gets
+        const [w, stood, ...rest] = steps;
+        assert.equal(bottleneck(run([w + stood, 0, ...rest], { work: [work, 99, 199], cpu: [work, 99, 199], processSec: 600 }, {}, size)).neck, 'still', `${players}`);
+    }
+    assert.equal(bottleneck(run([1.4, 0, 8, 0, 5.1, 269], { processSec: 181 }, {}, { cpuLimit: 1 })).neck, 'way');
+});
+
 test('a beat of the server, per update and second', () => {
     const work = noTimes(), none = noTimes();
     for (const v of [2, 2, 2, 10]) addTime(work, v);
