@@ -6,6 +6,7 @@ import { buildingFacade, chance, frontDoor, isHouse, houseLook, type GenBuilding
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, type Site } from '../site.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 
 export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' | 'greenhouse' | 'grill' | 'sandbox'
     | 'dryer' | 'woodpile' | 'bush' | 'flowers' | 'beds' | 'bins' | 'mailbox' | 'car' | 'tree';
@@ -74,11 +75,6 @@ function keepOff(b: GenBuilding, o: GenBuilding, l: Line): Line {
     return shift > 0 ? { ...l, x: l.x + l.nx * shift, z: l.z + l.nz * shift } : l;
 }
 
-const nearest = (p: XZ, a: XZ, b: XZ): XZ => {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l));
-    return [a[0] + dx * t, a[1] + dz * t];
-};
 const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** From the middle of a street to where gardens begin: its half, the kerb and the pavement. */
@@ -119,8 +115,8 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
                 // the house's nearest corner to the street decides which side of it the garden is
                 let q: XZ = road.pts[i], p: XZ = c, d = Infinity;
                 for (const corner of b.footprint) {
-                    const n = nearest(corner, road.pts[i], road.pts[i + 1]), e = dist(corner, n);
-                    if (e < d) { d = e; q = n; p = corner; }
+                    const n = nearestOnSeg(corner[0], corner[1], road.pts[i], road.pts[i + 1]);
+                    if (n.d < d) { d = n.d; q = n.q; p = corner; }
                 }
                 if (d > 30 || d < 0.1) continue;
                 const ux = (p[0] - q[0]) / d, uz = (p[1] - q[1]) / d, off = Math.min(verge(road), d - 0.3);

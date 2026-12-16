@@ -9,6 +9,7 @@ import { pickRuns, type TileLike } from '../../../../tools/scripts/browser-targe
 import { spawnsFor } from '../physics/props/spawn.ts';
 import type { GenTile } from '@elmhood/town-kit';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
+import { segDist } from '../../../../packages/protocol/src/segment.ts';
 /** Where new players start (state.ts HOME; importing it here would start the game's state). */
 const HOME = { x: 74, z: -60 };
 
@@ -19,16 +20,11 @@ type Gen = TileLike & {
 };
 const tile = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../town/tiles/+0_+0/tile.gen.json'), 'utf8')) as Gen;
 
-const segDist = (p: XZ, a: XZ, b: XZ) => {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
-    const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l)) : 0;
-    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
-};
 /** Shortest distance between two closed polygons (0 when they overlap). */
 const polyDist = (a: XZ[], b: XZ[]) => {
     if (a.some((p) => inRing(b, p[0], p[1])) || b.some((p) => inRing(a, p[0], p[1]))) return 0;
     let d = Infinity;
-    for (const [p, q] of [[a, b], [b, a]]) for (const v of p) for (let i = 0; i < q.length; i++) d = Math.min(d, segDist(v, q[i], q[(i + 1) % q.length]));
+    for (const [p, q] of [[a, b], [b, a]]) for (const v of p) for (let i = 0; i < q.length; i++) d = Math.min(d, segDist(...v, q[i], q[(i + 1) % q.length]));
     return d;
 };
 /** Shortest distance from a polyline to a polygon. */

@@ -8,6 +8,7 @@ import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { thingModel } from './models.ts';
 import { siteOf } from '../site.ts';
 import { distToLine } from '../nature/clearings.ts';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -53,13 +54,9 @@ describe('gardens', () => {
     });
     it('a garden keeps off the forecourt of a shop, an office or a block of flats', () => {
         // the nearest two rings come to each other (vertex to edge, both ways)
-        const segDist = (p: XZ, a: XZ, b: XZ) => {
-            const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l));
-            return Math.hypot(p[0] - a[0] - dx * k, p[1] - a[1] - dz * k);
-        };
         const ringDist = (r: XZ[], q: XZ[]) => {
             let d = Infinity;
-            for (const [u, v] of [[r, q], [q, r]] as const) for (const p of u) for (let i = 0; i < v.length; i++) d = Math.min(d, segDist(p, v[i]!, v[(i + 1) % v.length]!));
+            for (const [u, v] of [[r, q], [q, r]] as const) for (const p of u) for (let i = 0; i < v.length; i++) d = Math.min(d, segDist(...p, v[i]!, v[(i + 1) % v.length]!));
             return d;
         };
         const bad: string[] = [];

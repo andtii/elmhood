@@ -4,6 +4,7 @@ import type { GenTile, XZ } from '@elmhood/town-kit';
 import type { Grain } from './engine.ts';
 import { carry } from './mix.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
+import { segDist } from '../../../../packages/protocol/src/segment.ts';
 
 // ---------- footsteps ----------
 
@@ -18,9 +19,7 @@ function onLine(pts: XZ[], x: number, z: number, half: number): boolean {
     for (let i = 0; i + 1 < pts.length; i++) {
         const [ax, az] = pts[i]!, [bx, bz] = pts[i + 1]!;
         if (x < Math.min(ax, bx) - half || x > Math.max(ax, bx) + half || z < Math.min(az, bz) - half || z > Math.max(az, bz) + half) continue;
-        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-        const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
-        if (Math.hypot(x - ax - u * dx, z - az - u * dz) <= half) return true;
+        if (segDist(x, z, pts[i]!, pts[i + 1]!) <= half) return true;
     }
     return false;
 }

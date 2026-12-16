@@ -13,7 +13,7 @@ import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
-import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, onBridge, tunnelMouth } from '@elmhood/protocol';
+import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, nearestOnSeg, onBridge, tunnelMouth } from '@elmhood/protocol';
 
 export { DRIVE, type Road } from './carriageway.ts';
 
@@ -448,7 +448,7 @@ function nearestDrive(drive: Info[], p: XZ): Zebra | null {
         if (d.r.kind === 'service' || d.cls === 1) continue;
         const pts = d.r.pts;
         for (let i = 0; i + 1 < pts.length; i++) {
-            const pr = project(p, pts[i], pts[i + 1]);
+            const pr = nearestOnSeg(p[0], p[1], pts[i], pts[i + 1]);
             const lim = d.r.width / 2 + 1.5;
             if (pr.d < lim && (!best || pr.d < best.d)) best = { q: pr.q, t: dir(pts[i], pts[i + 1]), w: d.r.width, d: pr.d, piece: d.i };
         }
@@ -500,7 +500,7 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
             if (p[0] < bb[0] || p[0] > bb[2] || p[1] < bb[1] || p[1] > bb[3]) continue;
             const pts = segsOf[o.i];
             for (let i = 0; i + 1 < pts.length; i++) {
-                const pr = project(p, pts[i], pts[i + 1]);
+                const pr = nearestOnSeg(p[0], p[1], pts[i], pts[i + 1]);
                 if (pr.d >= o.r.width / 2 + margin) continue;
                 if (!compat(o.i, self.i)) return true;
                 // continuing piece of the same street: only a junction if it heads off at an angle
@@ -595,16 +595,9 @@ function stripe(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, hw: number, col: Tint)
     }
 }
 
-function project(p: XZ, a: XZ, c: XZ) {
-    const dx = c[0] - a[0], dz = c[1] - a[1], l2 = dx * dx + dz * dz || 1;
-    const s = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-    const q: XZ = [a[0] + s * dx, a[1] + s * dz];
-    return { q, d: Math.hypot(p[0] - q[0], p[1] - q[1]) };
-}
-
 function nearestDir(pts: XZ[], p: XZ): XZ {
     let best = Infinity, d: XZ = [1, 0];
-    for (let i = 0; i + 1 < pts.length; i++) { const pr = project(p, pts[i], pts[i + 1]); if (pr.d < best) { best = pr.d; d = dir(pts[i], pts[i + 1]); } }
+    for (let i = 0; i + 1 < pts.length; i++) { const pr = nearestOnSeg(p[0], p[1], pts[i], pts[i + 1]); if (pr.d < best) { best = pr.d; d = dir(pts[i], pts[i + 1]); } }
     return d;
 }
 

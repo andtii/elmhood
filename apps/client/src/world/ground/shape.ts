@@ -3,6 +3,7 @@
 // are in ../ground.ts and materials.ts.
 import type { BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
+import { segDist } from '@elmhood/protocol';
 import { SurfaceBuilder, tint } from './builder.ts';
 import { buildRoads, ribbon } from './roads.ts';
 import { buildPlatforms } from './platforms.ts';
@@ -46,11 +47,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
 /** How far (x, z) is from the nearest cut's edge (m; less than 0: in it). */
 function toCuts(cuts: readonly Cut[], x: number, z: number): number {
     let d = Infinity;
-    for (const c of cuts) {
-        const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], l2 = dx * dx + dz * dz || 1;
-        const s = Math.max(0, Math.min(1, ((x - c.a[0]) * dx + (z - c.a[1]) * dz) / l2));
-        d = Math.min(d, Math.hypot(x - c.a[0] - s * dx, z - c.a[1] - s * dz) - c.hw);
-    }
+    for (const c of cuts) d = Math.min(d, segDist(x, z, c.a, c.b) - c.hw);
     return d;
 }
 

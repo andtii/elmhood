@@ -3,6 +3,7 @@
 // a lawn). Going to a player lands a couple of metres beside them, facing them. Pure, tested
 // (landing.test.ts); the tiles come from the ones loaded around the destination (landingTiles.ts).
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
+import { edgeDist, lineDist } from '../../../../packages/protocol/src/segment.ts';
 
 type XZ = [number, number];
 
@@ -63,11 +64,11 @@ export class Obstacles {
     clear(x: number, z: number): boolean {
         for (const s of this.solid) {
             if (x < s.minX - WALL || x > s.maxX + WALL || z < s.minZ - WALL || z > s.maxZ + WALL) continue;
-            if (inside(s.rings, x, z) || edgeDist(s.rings, x, z) < WALL) return false;
+            if (inside(s.rings, x, z) || s.rings.some((r) => edgeDist(r, x, z) < WALL)) return false;
         }
         for (const l of this.lines) {
             if (x < l.minX - l.r || x > l.maxX + l.r || z < l.minZ - l.r || z > l.maxZ + l.r) continue;
-            if (polyDist(l.pts, x, z) < l.r) return false;
+            if (lineDist(l.pts, x, z) < l.r) return false;
         }
         return true;
     }
@@ -152,22 +153,4 @@ export function inside(rings: XZ[][], x: number, z: number): boolean {
     let c = false;
     for (const r of rings) if (inRing(r, x, z)) c = !c;
     return c;
-}
-
-function segDist(x: number, z: number, a: XZ, b: XZ): number {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
-    const t = l > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0;
-    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
-}
-
-function edgeDist(rings: XZ[][], x: number, z: number): number {
-    let d = Infinity;
-    for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) d = Math.min(d, segDist(x, z, r[j], r[i]));
-    return d;
-}
-
-function polyDist(pts: XZ[], x: number, z: number): number {
-    let d = Infinity;
-    for (let i = 0; i + 1 < pts.length; i++) d = Math.min(d, segDist(x, z, pts[i], pts[i + 1]));
-    return d;
 }

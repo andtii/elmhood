@@ -1,25 +1,15 @@
 // The colour a full tile paints its ground at a point (world/ground.ts paintGround: its base, its areas in
 // order, the track bed, the verges), without its noise; and those colours along the edges a light cell shares
 // with tiles, so the cell's colours can blend into them (lightWork.ts blendColours). Pure.
-import { GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
+import { GROUND, type GenTile } from '@elmhood/town-kit';
 import { DRIVE } from '../ground/carriageway.ts';
 import { COLOUR_N, COLOUR_STEP, cellCorner, type EdgeColours } from './lightWork.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 
 type Painted = Pick<GenTile, 'areas' | 'rails' | 'roads'>;
 
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-
-/** Distance from (x, z) to the polyline `pts`. */
-function dist(pts: XZ[], x: number, z: number): number {
-    let best = Infinity;
-    for (let i = 0; i + 1 < pts.length; i++) {
-        const a = pts[i]!, b = pts[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
-        const t = l > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0;
-        best = Math.min(best, Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz));
-    }
-    return best;
-}
 
 /** The tile's painted ground colour at (x, z), as paintGround paints it (later on top). */
 export function groundColourAt(t: Painted, x: number, z: number): [number, number, number] {
@@ -29,10 +19,10 @@ export function groundColourAt(t: Painted, x: number, z: number): [number, numbe
         for (const h of a.holes ?? []) if (inRing(h, x, z)) n++;
         if (n % 2 === 1) c = GROUND[a.kind] ?? GROUND.base!;
     }
-    for (const r of t.rails) if (dist(r.pts, x, z) < 2.25) c = '#77706a';
+    for (const r of t.rails) if (lineDist(r.pts, x, z) < 2.25) c = '#77706a';
     for (const r of t.roads) {
         if (r.tunnel || (r as { h?: number[] }).h) continue;
-        const d = dist(r.pts, x, z);
+        const d = lineDist(r.pts, x, z);
         if (DRIVE.has(r.kind) ? d < (r.width + 1.2) / 2 : d < (r.width + 0.4) / 2) c = DRIVE.has(r.kind) ? '#7d7a62' : '#7f7c62';
     }
     return hex(c);

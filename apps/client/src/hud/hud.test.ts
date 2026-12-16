@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CalmRule, FADE_AFTER, WAKE_AFTER } from './calm.ts';
-import { atStation, nearStop, segDist } from './context.ts';
+import { atStation, nearStop } from './context.ts';
 
 describe('calm mode', () => {
     const run = (r: CalmRule, from: number, to: number, moving: boolean, extra: { pointerAt?: number; busy?: boolean } = {}) => {
@@ -32,11 +32,6 @@ describe('calm mode', () => {
 
 describe('what is near', () => {
     const platforms = [{ a: [-32.74, 210.17] as [number, number], b: [11.41, -37.78] as [number, number] }];
-
-    it('measures to a segment, its ends included', () => {
-        expect(segDist(5, 5, [0, 0], [10, 0])).toBeCloseTo(5);
-        expect(segDist(-3, 4, [0, 0], [10, 0])).toBeCloseTo(5);
-    });
 
     it('is at the station on the platforms and on the square, not across town', () => {
         expect(atStation(0, 0, platforms, [74, -60])).toBe(true);

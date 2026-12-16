@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { bikeRun, pickRuns, segDist, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { segDist } from '../../packages/protocol/src/segment.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const flat = { step: 10, n: 3, origin: [0, -20] as XZ, heights: Array(9).fill(100) };
@@ -34,7 +35,7 @@ test('a run never passes another tree, a prop or a fence', () => {
   for (const b of blocks.slice(4)) t.props.push({ kind: 'bench', p: b });
   const { tree } = pickRuns(t, [0, 0]);
   assert.ok(tree);
-  for (const b of blocks) assert.ok(segDist(b, tree.from, tree.at) > 1, `run passes ${b}`);
+  for (const b of blocks) assert.ok(segDist(...b, tree.from, tree.at) > 1, `run passes ${b}`);
 });
 
 test('a wall run starts outside the building and walks straight at the wall', () => {
@@ -59,7 +60,7 @@ test('the station tile has a tree, a lamp and a wall to walk into', () => {
       if (!(r.lanes && r.lanes > 0)) continue;
       for (let i = 1; i < r.pts.length; i++)
         for (const p of [run.from, run.at])
-          assert.ok(segDist(p, r.pts[i - 1], r.pts[i]) >= r.width / 2 + OFF_ROAD, `${run.what}: ${p.map((v) => v.toFixed(1))} is ${segDist(p, r.pts[i - 1], r.pts[i]).toFixed(1)} m from the middle of a ${r.width} m road`);
+          assert.ok(segDist(...p, r.pts[i - 1], r.pts[i]) >= r.width / 2 + OFF_ROAD, `${run.what}: ${p.map((v) => v.toFixed(1))} is ${segDist(...p, r.pts[i - 1], r.pts[i]).toFixed(1)} m from the middle of a ${r.width} m road`);
     }
   }
 });
@@ -97,7 +98,7 @@ test('a stand to ride from has a clear way out, the stand behind', () => {
   t.props.push({ kind: 'bicycle_parking', p: [5, -5] });
   t.trees.push([15, -5, 1, 't']);
   const r = bikeRun(t, [0, 0])!;
-  assert.ok(r && segDist([15, -5], r.from, r.out) > 1);
+  assert.ok(r && segDist(15, -5, r.from, r.out) > 1);
   assert.ok(Math.abs(Math.hypot(r.out[0] - r.from[0], r.out[1] - r.from[1]) - 21) < 1e-9);
   assert.ok(Math.abs(Math.hypot(r.from[0] - 5, r.from[1] + 5) - 1.5) < 1e-9);
 });

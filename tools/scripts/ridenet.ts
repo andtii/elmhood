@@ -1,7 +1,8 @@
 // Builds the townsfolk's cycling network (docs/design/townsfolk.md): the middle of every street and
 // cycle path, and how far to the right of it one rides. Same shape as the walking network
 // (walknet.ts), without places: whoever cycles gets on at the nearest street.
-import { Cells, dist, length, project, ringDist, trim, type NetTile, type Roads, type RoadsEdge, type XZ } from './walknet.ts';
+import { Cells, dist, length, ringDist, trim, type NetTile, type Roads, type RoadsEdge, type XZ } from './walknet.ts';
+import { nearestOnSeg } from '../../packages/protocol/src/segment.ts';
 import { tunnelEdge } from '../../packages/protocol/src/tunnel.ts';
 import type { NetJson } from '../../packages/walk/src/net.ts';
 
@@ -37,7 +38,7 @@ export function buildRideNet(roads: Roads, tiles: NetTile[]): NetJson {
         let best = Infinity, y = 0;
         for (let i = 0; i + 1 < g.length; i++) {
             if (dist(g[i].p, g[i + 1].p) > 30) continue;
-            const pr = project(p, g[i].p, g[i + 1].p);
+            const pr = nearestOnSeg(p[0], p[1], g[i].p, g[i + 1].p);
             if (pr.d < best) { best = pr.d; y = g[i].h + (g[i + 1].h - g[i].h) * pr.t; }
         }
         return best < 3 ? y : null;
@@ -88,7 +89,7 @@ export function buildRideNet(roads: Roads, tiles: NetTile[]): NetJson {
         };
         // straight stretches need no points of their own
         const line: XZ[] = [pts[0]];
-        for (let i = 1; i + 1 < pts.length; i++) if (heights.has(e.id) || project(pts[i], line[line.length - 1], pts[i + 1]).d > 0.15 || dist(pts[i], line[line.length - 1]) > 60) line.push(pts[i]);
+        for (let i = 1; i + 1 < pts.length; i++) if (heights.has(e.id) || nearestOnSeg(...pts[i], line[line.length - 1], pts[i + 1]).d > 0.15 || dist(pts[i], line[line.length - 1]) > 60) line.push(pts[i]);
         line.push(pts[pts.length - 1]);
         const L = length(line), a = yields(e.from) && L > STUB * 2.5 ? STUB : 0, b = yields(e.to) && L > STUB * 2.5 ? STUB : 0;
         const mid = trim(line, a, b);

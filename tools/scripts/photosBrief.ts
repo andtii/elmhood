@@ -1,7 +1,8 @@
 // What an agent is told about a photo job (`pnpm photos get <n>`, AGENTS.md section 34): which
 // building, what each photo shows and how large that is, what there is already. Pure, tested.
 import type { Photo, PhotoJob } from '../../packages/protocol/src/photos.ts';
-import { bearingOf, distanceTo, sideNameEn, sidesOf, type Pt, type Side } from '../../packages/protocol/src/photoview.ts';
+import { bearingOf, sideNameEn, sidesOf, type Pt, type Side } from '../../packages/protocol/src/photoview.ts';
+import { outsideDist } from '../../packages/protocol/src/segment.ts';
 
 /** The building as its tile's tile.gen.json has it. */
 export type BriefBuilding = {
@@ -66,7 +67,7 @@ const towards = (bearing: number) => EIGHT[Math.round(bearing / 45) % 8]!;
 function from(p: Photo, b: BriefBuilding | null): string {
   if (p.src === 'file') return `not known: a picture the phone had, dated ${day(p.at)}`;
   const parts: string[] = [];
-  if (p.x !== undefined && p.z !== undefined) parts.push(b ? `about ${Math.round(distanceTo(b.footprint, p.x, p.z))} m away` : `(${p.x.toFixed(0)}, ${p.z.toFixed(0)})`, `± ${Math.round(p.acc ?? 0)} m`);
+  if (p.x !== undefined && p.z !== undefined) parts.push(b ? `about ${Math.round(outsideDist(b.footprint, p.x, p.z))} m away` : `(${p.x.toFixed(0)}, ${p.z.toFixed(0)})`, `± ${Math.round(p.acc ?? 0)} m`);
   if (p.bearing !== undefined) parts.push(`looking ${towards(p.bearing)}`);
   return parts.join(', ') || 'not known';
 }

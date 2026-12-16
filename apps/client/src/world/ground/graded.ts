@@ -4,7 +4,7 @@
 // box passage under the track bed (roof = deck for the tracks), portal headwalls. The terrain is
 // cut away along trenches / passages (returned as `cuts` for the terrain shader + collider).
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { UNDERPASS, bridgeOf, tunnelEdge } from '@elmhood/protocol';
+import { UNDERPASS, bridgeOf, segDist, tunnelEdge } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF, type Cut } from './surf.ts';
@@ -30,7 +30,7 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
     const g = t.terrain[0];
     const cuts: Cut[] = [];
     const railPts = t.rails.map((r) => r.pts);
-    const nearRail = (p: XZ, m: number) => railPts.some((pts) => pts.some((_, i) => i + 1 < pts.length && segDist(p, pts[i], pts[i + 1]) < m));
+    const nearRail = (p: XZ, m: number) => railPts.some((pts) => pts.some((_, i) => i + 1 < pts.length && segDist(p[0], p[1], pts[i], pts[i + 1]) < m));
     // tunnel ends shared with another tunnel piece are not portals
     const tunnelEnds = new Map<string, number>();
     const ek = (p: XZ) => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
@@ -416,12 +416,6 @@ function lines(mb: SurfaceBuilder, st: Station[], r: Road) {
     }
 }
 
-function segDist(p: XZ, a: XZ, c: XZ) {
-    const dx = c[0] - a[0], dz = c[1] - a[1], l2 = dx * dx + dz * dz || 1;
-    const s = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
-    return Math.hypot(p[0] - a[0] - s * dx, p[1] - a[1] - s * dz);
-}
-
 /** Drops points closer than `tol` to the line through their neighbours' kept points (greedy). */
 function thin(pts: XZ[], tol: number): XZ[] {
     if (pts.length < 3) return pts;
@@ -429,7 +423,7 @@ function thin(pts: XZ[], tol: number): XZ[] {
     let anchor = 0;
     for (let i = 2; i < pts.length; i++) {
         // can pts[anchor] -> pts[i] replace everything in between?
-        const ok = pts.slice(anchor + 1, i).every((p) => segDist(p, pts[anchor], pts[i]) < tol);
+        const ok = pts.slice(anchor + 1, i).every((p) => segDist(p[0], p[1], pts[anchor], pts[i]) < tol);
         if (!ok) { out.push(pts[i - 1]); anchor = i - 1; }
     }
     out.push(pts[pts.length - 1]);

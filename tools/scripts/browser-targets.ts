@@ -4,6 +4,7 @@
 // fixed order), so every run walks the same lines; when the tile changes, the pick follows it.
 // Pure (no I/O), tested in browser-targets.test.ts.
 import { inRing } from '../../packages/protocol/src/ring.ts';
+import { edgeDist, segDist, segSegDist } from '../../packages/protocol/src/segment.ts';
 
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 
@@ -35,31 +36,11 @@ const LEVEL = 0.5;
  *  which moved a waiting player and left the next one pinned. */
 export const OFF_ROAD = 1.5;
 
-/** Distance from p to the segment a–b. */
-export function segDist(p: XZ, a: XZ, b: XZ): number {
-    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
-    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
-    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
-}
-
-/** Do segments a–b and c–d cross? */
-function crosses(a: XZ, b: XZ, c: XZ, d: XZ): boolean {
-    const o = (p: XZ, q: XZ, r: XZ) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
-    return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
-}
-
-/** Shortest distance between segments a–b and c–d. */
-function segSeg(a: XZ, b: XZ, c: XZ, d: XZ): number {
-    if (crosses(a, b, c, d)) return 0;
-    return Math.min(segDist(a, c, d), segDist(b, c, d), segDist(c, a, b), segDist(d, a, b));
-}
-
 /** Distance from (x, z) to the nearest wall of a footprint (0 inside it). */
 export function wallDist(b: { footprint: XZ[]; holes?: XZ[][] }, x: number, z: number): number {
     if (inRing(b.footprint, x, z) && !(b.holes ?? []).some((h) => inRing(h, x, z))) return 0;
     let d = Infinity;
-    for (const ring of [b.footprint, ...(b.holes ?? [])])
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) d = Math.min(d, segDist([x, z], ring[j], ring[i]));
+    for (const ring of [b.footprint, ...(b.holes ?? [])]) d = Math.min(d, edgeDist(ring, x, z));
     return d;
 }
 
@@ -70,19 +51,19 @@ const DIRS: XZ[] = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) /
 
 /** Is the line from `from` to `to` clear of every collider-making thing except `skip`? */
 function clear(t: TileLike, from: XZ, to: XZ, skip: { tree?: number; prop?: number; building?: string }): boolean {
-    for (let i = 0; i < t.trees.length; i++) if (i !== skip.tree && segDist([t.trees[i][0], t.trees[i][1]], from, to) < CLEAR) return false;
-    for (let i = 0; i < t.props.length; i++) if (i !== skip.prop && segDist(t.props[i].p, from, to) < CLEAR) return false;
+    for (let i = 0; i < t.trees.length; i++) if (i !== skip.tree && segDist(t.trees[i][0], t.trees[i][1], from, to) < CLEAR) return false;
+    for (let i = 0; i < t.props.length; i++) if (i !== skip.prop && segDist(...t.props[i].p, from, to) < CLEAR) return false;
     for (const b of t.buildings) {
         if (b.id === skip.building) continue;
         for (const ring of [b.footprint, ...(b.holes ?? [])])
-            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (segSeg(from, to, ring[j], ring[i]) < CLEAR) return false;
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (segSegDist(from, to, ring[j], ring[i]) < CLEAR) return false;
         if (inRing(b.footprint, from[0], from[1])) return false;
     }
     for (const line of [...(t.barriers ?? []), ...(t.rails ?? [])])
-        for (let i = 1; i < line.pts.length; i++) if (segSeg(from, to, line.pts[i - 1], line.pts[i]) < CLEAR + 1) return false;
+        for (let i = 1; i < line.pts.length; i++) if (segSegDist(from, to, line.pts[i - 1], line.pts[i]) < CLEAR + 1) return false;
     for (const r of t.roads ?? []) {
         if (!(r.lanes && r.lanes > 0)) continue;
-        for (let i = 1; i < r.pts.length; i++) if (segSeg(from, to, r.pts[i - 1], r.pts[i]) < r.width / 2 + OFF_ROAD) return false;
+        for (let i = 1; i < r.pts.length; i++) if (segSegDist(from, to, r.pts[i - 1], r.pts[i]) < r.width / 2 + OFF_ROAD) return false;
     }
     const g = t.terrain[0];
     const h0 = sampleGrid(g, from[0], from[1]);

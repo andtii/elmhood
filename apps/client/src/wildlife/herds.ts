@@ -8,7 +8,7 @@
 // a new spot every period, walks there and grazes (or stands) until the next one.
 import type { GenTile } from '@elmhood/town-kit';
 import { rng } from '../world/nature/rand.ts';
-import { hashString, inRing, tileOfWorld } from '@elmhood/protocol';
+import { hashString, inRing, segSegDist, tileOfWorld } from '@elmhood/protocol';
 import region from '../../../../town/region.json';
 import { placedRings } from './placed.ts';
 
@@ -65,26 +65,13 @@ export function obstaclesNear(t: GenTile, [hx, hz]: XZ, radius: number) {
             for (const { f, minX, maxX, minZ, maxZ } of rings) {
                 if (maxX < sx0 || minX > sx1 || maxZ < sz0 || minZ > sz1) continue; // too far to matter
                 for (let i = 0, j = f.length - 1; i < f.length; j = i++) {
-                    best = Math.min(best, segDist(a, b, f[j], f[i]));
+                    best = Math.min(best, segSegDist(a, b, f[j], f[i]));
                     if (best === 0) return 0;
                 }
             }
             return best;
         },
     };
-}
-
-function pointSeg([px, pz]: XZ, [ax, az]: XZ, [bx, bz]: XZ) {
-    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-    const u = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
-    return Math.hypot(ax + dx * u - px, az + dz * u - pz);
-}
-
-function segDist(a: XZ, b: XZ, c: XZ, d: XZ) {
-    const cross = (o: XZ, p: XZ, q: XZ) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
-    const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
-    if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return 0; // they cross
-    return Math.min(pointSeg(a, c, d), pointSeg(b, c, d), pointSeg(c, a, b), pointSeg(d, a, b));
 }
 
 const isForest = (hint: string | undefined) => hint !== undefined && hint[0] === 'f';

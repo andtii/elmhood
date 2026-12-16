@@ -7,6 +7,7 @@
 // outside, within BANK of the lake field's water, the bank eased down but never under the level + OUTSIDE (ground
 // already lower by nature stays: a hollow, listed); never lowered within KEEP of a road, rail, building or tree
 // (the bank only: under water it may go down freely), nor within HAND of a hand-made collider.
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { setShore, lakeDepth, shoreDistance, shoreGround, BANK, WIDE } from './lake.ts';
 
 export const INSIDE = 0.05, OUTSIDE = 0.02, KEEP = 10, HAND = 2;
@@ -32,19 +33,8 @@ export type Sides = { n: boolean; s: boolean; w: boolean; e: boolean };
 export const ALL: Sides = { n: true, s: true, w: true, e: true };
 export type Field = (x: number, z: number) => { d: number; level: number } | null;
 
-function dist(pts: XZ[], x: number, z: number): number {
-    if (pts.length === 1) return Math.hypot(x - pts[0]![0], z - pts[0]![1]);
-    let best = Infinity;
-    for (let i = 0; i + 1 < pts.length; i++) {
-        const a = pts[i]!, b = pts[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
-        const t = l > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0;
-        best = Math.min(best, Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz));
-    }
-    return best;
-}
-
 type Grid = { n: number; step: number; x0: number; z0: number };
-/** Marks the grid's vertices within `r` of the line `pts` (one point: a circle), by the same sums as `dist`. */
+/** Marks the grid's vertices within `r` of the line `pts` (one point: a circle). */
 function markLine(g: Grid, mask: Uint8Array, pts: XZ[], r: number) {
     const span = (lo: number, hi: number, o: number) => [Math.max(0, Math.ceil((lo - r - o) / g.step)), Math.min(g.n - 1, Math.floor((hi + r - o) / g.step))] as const;
     const segs = pts.length === 1 ? [[pts[0]!, pts[0]!]] : pts.slice(1).map((b, k) => [pts[k]!, b]);
@@ -54,7 +44,7 @@ function markLine(g: Grid, mask: Uint8Array, pts: XZ[], r: number) {
             const k = j * g.n + i;
             if (mask[k]) continue;
             const x = g.x0 + i * g.step, z = g.z0 + j * g.step;
-            if ((pts.length === 1 ? Math.hypot(x - a![0], z - a![1]) : dist([a!, b!], x, z)) < r) mask[k] = 1;
+            if (segDist(x, z, a!, b!) < r) mask[k] = 1;
         }
     }
 }
