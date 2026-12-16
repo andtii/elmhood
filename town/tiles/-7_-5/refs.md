@@ -7,7 +7,7 @@
 
 ## Modelled
 
-Every house within about 35 m of Hökstigen has a `buildings/<id>/building.tsx` built with `house.ts`:
+Every house within about 35 m of Hökstigen has a `buildings/<id>/building.tsx` built with the town-kit's `buildHouse`:
 
 - the generated massing: walls with windows, the front door on the wall facing the street, and the gabled or hipped roof;
 - wall and roof colours from Street View where a house could be seen, otherwise like its neighbours;
