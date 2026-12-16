@@ -10,6 +10,7 @@ import { SurfaceBuilder, tint, type Tint } from '../world/ground/builder.ts';
 import { surfaceMaterial } from '../world/ground/materials.ts';
 import { SURF } from '../world/ground/surf.ts';
 import { groundColliders } from '../world/ground/groundRay.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { BUSES_OFF, busPlan } from './store.ts';
 import type { Prepared } from './plan.ts';
@@ -49,8 +50,7 @@ export const StopPlaces = component((ctx) => {
     root.name = 'bus-stop-places';
     let stops: StopOut[] = [], plan: Prepared | null = null, wait = 0;
     const drop = (m: Made) => {
-        const c = rapier.world?.getCollider(m.collider);
-        if (c) rapier.world!.removeCollider(c, false);
+        dropCollider(rapier.world, m.collider);
         groundColliders.delete(m.collider);
         removeFloor(m.s.key);
         root.remove(m.mesh); m.mesh.geometry.dispose();

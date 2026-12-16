@@ -4,26 +4,12 @@
 // small texture; the cue; the aim line. All in the table's own frame: x across, y up from the
 // floor, z along the bed (the head at -z), so a group turned by the table's yaw puts it in town.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SRGBColorSpace, SphereGeometry, Vector3 } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, openBox, plainBox, type V3 } from '@elmhood/town-kit';
 import { poolRails, POOL_CORNER, POOL_HL, POOL_HW, POOL_POCKETS, POOL_R, POOL_SIDE } from '@elmhood/protocol';
 import { BED_Y } from './frame.ts';
 
 /** The cushion's nose height over the bed, the rail's top over it, the rail's width. */
 const NOSE = 0.036, TOP = 0.042, CUSH = 0.048;
-
-function box(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, col: Color, bottom = false) {
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const q = (a: V3, b: V3, c: V3, d: V3) => {
-        const ox = (a[0] + c[0]) / 2 - cx, oy = (a[1] + c[1]) / 2 - cy, oz = (a[2] + c[2]) / 2 - cz;
-        m.quad(a, b, c, d, col, [ox, oy, oz]);
-    };
-    q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
-    if (bottom) q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
-    q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]);
-    q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
-    q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
-    q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]);
-}
 
 /** A ring of quads between two circles (a lamp's shade, its cap): radius r0 at y0 to r1 at y1. */
 function ring(m: MeshBuilder, cx: number, cz: number, r0: number, y0: number, r1: number, y1: number, col: Color, inward: boolean, n = 14) {
@@ -52,48 +38,48 @@ export function buildTable(look: TableLook): { geo: BufferGeometry; lamps: Buffe
     // cushions along each rail, between the pockets' jaws
     for (const r of poolRails()) {
         const x0 = Math.min(r[0], r[2]), x1 = Math.max(r[0], r[2]), y0 = Math.min(r[1], r[3]), y1 = Math.max(r[1], r[3]);
-        if (x0 === x1) { const o = x0 < 0 ? -CUSH : CUSH; box(m, Math.min(x0, x0 + o), Math.max(x0, x0 + o), bed - 0.01, bed + NOSE, y0, y1, cush); }
-        else { const o = y0 < 0 ? -CUSH : CUSH; box(m, x0, x1, bed - 0.01, bed + NOSE, Math.min(y0, y0 + o), Math.max(y0, y0 + o), cush); }
+        if (x0 === x1) { const o = x0 < 0 ? -CUSH : CUSH; openBox(m, Math.min(x0, x0 + o), Math.max(x0, x0 + o), bed - 0.01, bed + NOSE, y0, y1, cush); }
+        else { const o = y0 < 0 ? -CUSH : CUSH; openBox(m, x0, x1, bed - 0.01, bed + NOSE, Math.min(y0, y0 + o), Math.max(y0, y0 + o), cush); }
     }
     // the wooden rails round it, cut back at the pockets
     const iw = POOL_HW + CUSH, il = POOL_HL + CUSH;
     const c = POOL_CORNER + 0.03, sd = POOL_SIDE + 0.02;
-    box(m, -ow, -iw, bed - 0.12, top, -il + c, -sd, wood); box(m, -ow, -iw, bed - 0.12, top, sd, il - c, wood);
-    box(m, iw, ow, bed - 0.12, top, -il + c, -sd, wood); box(m, iw, ow, bed - 0.12, top, sd, il - c, wood);
-    box(m, -iw + c, iw - c, bed - 0.12, top, -ol, -il, wood); box(m, -iw + c, iw - c, bed - 0.12, top, il, ol, wood);
+    openBox(m, -ow, -iw, bed - 0.12, top, -il + c, -sd, wood); openBox(m, -ow, -iw, bed - 0.12, top, sd, il - c, wood);
+    openBox(m, iw, ow, bed - 0.12, top, -il + c, -sd, wood); openBox(m, iw, ow, bed - 0.12, top, sd, il - c, wood);
+    openBox(m, -iw + c, iw - c, bed - 0.12, top, -ol, -il, wood); openBox(m, -iw + c, iw - c, bed - 0.12, top, il, ol, wood);
     // the pockets' blocks: wood round a black mouth
     for (let i = 0; i < 6; i++) {
         const [px, py] = POOL_POCKETS[i]!;
         const side = i >= 4, hx = side ? 0.075 : 0.1, hz = side ? 0.07 : 0.1;
         const x0 = px < 0 ? -ow : px - hx, x1 = px < 0 ? px + hx : ow;
         const z0 = side ? -hz : py < 0 ? -ol : py - hz, z1 = side ? hz : py < 0 ? py + hz : ol;
-        box(m, x0, x1, bed - 0.12, top - 0.004, z0, z1, wood);
+        openBox(m, x0, x1, bed - 0.12, top - 0.004, z0, z1, wood);
         const r = side ? 0.06 : 0.064;
         m.quad([px - r, top - 0.003, py - r], [px + r, top - 0.003, py - r], [px + r, top - 0.003, py + r], [px - r, top - 0.003, py + r], black, [0, 1, 0]);
-        box(m, px - r * 0.8, px + r * 0.8, bed - 0.2, top - 0.0035, py - r * 0.8, py + r * 0.8, black);
+        openBox(m, px - r * 0.8, px + r * 0.8, bed - 0.2, top - 0.0035, py - r * 0.8, py + r * 0.8, black);
     }
     // sights on the rails' tops
     const dot = (x: number, z: number) => m.quad([x - 0.008, top + 0.001, z - 0.008], [x + 0.008, top + 0.001, z - 0.008], [x + 0.008, top + 0.001, z + 0.008], [x - 0.008, top + 0.001, z + 0.008], sight, [0, 1, 0]);
     for (const k of [1, 2, 3, 5, 6, 7]) for (const sx of [-1, 1]) dot(sx * (iw + ow) / 2, -POOL_HL + (k * 2 * POOL_HL) / 8);
     for (const k of [1, 2, 3]) for (const sz of [-1, 1]) dot(-POOL_HW + (k * 2 * POOL_HW) / 4, sz * (il + ol) / 2);
     // the cabinet under it and its plinth
-    box(m, -ow + 0.05, ow - 0.05, 0.12, bed - 0.12, -ol + 0.05, ol - 0.05, dark);
-    box(m, -ow + 0.12, ow - 0.12, 0, 0.12, -ol + 0.12, ol - 0.12, wood);
+    openBox(m, -ow + 0.05, ow - 0.05, 0.12, bed - 0.12, -ol + 0.05, ol - 0.05, dark);
+    openBox(m, -ow + 0.12, ow - 0.12, 0, 0.12, -ol + 0.12, ol - 0.12, wood);
     // the coin slot's plate at the foot
-    box(m, -0.12, 0.12, bed - 0.42, bed - 0.26, ol - 0.051, ol - 0.04, brass);
+    openBox(m, -0.12, 0.12, bed - 0.42, bed - 0.26, ol - 0.051, ol - 0.04, brass);
     // three lamps on a bar: green enamel outside, white inside, brass caps (a mesh of their own: the
     // top view looks down past them)
     const bar = LAMP_Y + 0.42;
-    box(lm, -0.012, 0.012, bar, bar + 0.02, LAMP_Z[0]! - 0.1, LAMP_Z[2]! + 0.1, brass, true);
-    for (const z of [-0.95, 0.95]) box(lm, -0.006, 0.006, bar + 0.02, bar + 0.9, z * 0.7 - 0.006, z * 0.7 + 0.006, brass);
+    plainBox(lm, -0.012, 0.012, bar, bar + 0.02, LAMP_Z[0]! - 0.1, LAMP_Z[2]! + 0.1, brass);
+    for (const z of [-0.95, 0.95]) openBox(lm, -0.006, 0.006, bar + 0.02, bar + 0.9, z * 0.7 - 0.006, z * 0.7 + 0.006, brass);
     for (const z of LAMP_Z) {
         ring(lm, 0, z, 0.2, LAMP_Y, 0.07, LAMP_Y + 0.2, green, false);
         ring(lm, 0, z, 0.195, LAMP_Y + 0.002, 0.065, LAMP_Y + 0.198, white, true);
         ring(lm, 0, z, 0.07, LAMP_Y + 0.2, 0.03, LAMP_Y + 0.26, brass, false);
-        box(lm, -0.006, 0.006, LAMP_Y + 0.26, bar, z - 0.006, z + 0.006, brass);
+        openBox(lm, -0.006, 0.006, LAMP_Y + 0.26, bar, z - 0.006, z + 0.006, brass);
     }
     // what is solid: the table as a block up to the rails' top
-    box(s, -ow, ow, 0, top, -ol, ol, wood, true);
+    plainBox(s, -ow, ow, 0, top, -ol, ol, wood);
     const solid = s.trimesh();
     s.geometry().dispose();
     return { geo: m.geometry(), lamps: lm.geometry(), solid };

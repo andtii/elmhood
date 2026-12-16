@@ -13,6 +13,7 @@ import {
     type PerspectiveCamera,
 } from 'three';
 import { me } from '../state.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
 import { heightAt } from '../world/terrain.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { mapState } from '../map/store.ts';
@@ -145,8 +146,7 @@ export const Billboard = component((ctx) => {
         stop();
         screenOnPage.rect = null;
         eventsUi.near = false;
-        const world = rapier.world;
-        if (collider >= 0 && world) { const c = world.getCollider(collider); if (c) world.removeCollider(c, false); }
+        dropCollider(rapier.world, collider);
         geo.dispose(); mat.dispose(); tex.dispose(); faceGeo.dispose(); faceMat.dispose(); glowTex.dispose(); glowGeo.dispose(); glowMat.dispose();
     });
     return () => <primitive object={root} />;

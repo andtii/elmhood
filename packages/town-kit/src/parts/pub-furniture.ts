@@ -8,7 +8,7 @@
 //   seats  where one can sit: chairs, stools, and a place every 0.6 m on a bench
 // With only `solid` (a building's `collider`), nothing is drawn, so the tile's loading pays little.
 import { Color } from 'three';
-import { LocalFrame } from '../hand.ts';
+import { frameBox, LocalFrame, type BoxFaces } from '../hand.ts';
 import type { RoomLamp } from '../lamplight.ts';
 import type { MeshBuilder, V3 } from '../mesh-builder.ts';
 
@@ -28,15 +28,8 @@ export class PubFurniture {
   constructor(readonly p: PubParts, readonly f: LocalFrame, readonly floor: number) {}
 
   /** A box in frame g, without its underside. */
-  private box(m: MeshBuilder | undefined, g: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, c: Color, o: { top?: boolean; under?: boolean } = {}) {
-    if (!m) return;
-    const P = (u: number, v: number, y: number): V3 => g.P(u, v, this.floor + y), n = g.N;
-    if (o.top !== false) m.quad(P(u0, v0, y1), P(u1, v0, y1), P(u1, v1, y1), P(u0, v1, y1), c, n(0, 0, 1));
-    if (o.under) m.quad(P(u0, v0, y0), P(u1, v0, y0), P(u1, v1, y0), P(u0, v1, y0), c, n(0, 0, -1));
-    m.quad(P(u0, v0, y0), P(u1, v0, y0), P(u1, v0, y1), P(u0, v0, y1), c, n(0, -1, 0));
-    m.quad(P(u0, v1, y0), P(u1, v1, y0), P(u1, v1, y1), P(u0, v1, y1), c, n(0, 1, 0));
-    m.quad(P(u0, v0, y0), P(u0, v1, y0), P(u0, v1, y1), P(u0, v0, y1), c, n(-1, 0, 0));
-    m.quad(P(u1, v0, y0), P(u1, v1, y0), P(u1, v1, y1), P(u1, v0, y1), c, n(1, 0, 0));
+  private box(m: MeshBuilder | undefined, g: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, c: Color, o: BoxFaces = {}) {
+    if (m) frameBox(m, g, u0, u1, v0, v1, this.floor + y0, this.floor + y1, c, { top: o.top, under: o.under ?? false });
   }
 
   /** A round thing from a profile of [radius, height]. */

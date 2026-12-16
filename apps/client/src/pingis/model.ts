@@ -4,19 +4,8 @@
 // on a light wooden handle. In the table's own frame: x along it (the ends at ±HALF_L), z across,
 // y up from the ground, as pingis.ts has x, y and h.
 import { CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, plainBox } from '@elmhood/town-kit';
 import { HALF_L, HALF_W, NET, TOP } from '@elmhood/sports';
-
-function box(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, col: Color, top?: Color) {
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const q = (a: V3, b: V3, c: V3, d: V3, k = col) => m.quad(a, b, c, d, k, [(a[0] + c[0]) / 2 - cx, (a[1] + c[1]) / 2 - cy, (a[2] + c[2]) / 2 - cz]);
-    q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], top ?? col);
-    q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]);
-    q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
-    q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
-    q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]);
-    q([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
-}
 
 const LINE = 0.02;
 
@@ -27,7 +16,7 @@ export function buildTable(): { geo: BufferGeometry; net: Mesh; solid: { vertice
     const concrete = new Color('#8d8b84'), dark = new Color('#6f6d67'), steel = new Color('#3b3f44');
     const t = TOP, th = 0.05;
     // the top: a slab, its playing face a shade lighter, the lines a hair above it
-    box(m, -HALF_L, HALF_L, t - th, t - 0.001, -HALF_W, HALF_W, edge, blue);
+    plainBox(m, -HALF_L, HALF_L, t - th, t - 0.001, -HALF_W, HALF_W, edge, { top: blue });
     const y = t + 0.0015;
     const flat = (x0: number, x1: number, z0: number, z1: number) => m.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], white, [0, 1, 0]);
     flat(-HALF_L, HALF_L, -HALF_W, -HALF_W + LINE);
@@ -36,21 +25,21 @@ export function buildTable(): { geo: BufferGeometry; net: Mesh; solid: { vertice
     flat(HALF_L - LINE, HALF_L, -HALF_W, HALF_W);
     flat(-HALF_L, HALF_L, -0.0015, 0.0015);
     // a white rim round the edge, as the painted ones have
-    for (const sx of [-1, 1]) box(m, sx * HALF_L - 0.004, sx * HALF_L + 0.004, t - th, t, -HALF_W, HALF_W, white);
+    for (const sx of [-1, 1]) plainBox(m, sx * HALF_L - 0.004, sx * HALF_L + 0.004, t - th, t, -HALF_W, HALF_W, white);
     // two concrete feet, a slab across each, and a low beam between them
     for (const sx of [-1, 1]) {
         const x = sx * (HALF_L - 0.55);
-        box(m, x - 0.09, x + 0.09, 0, t - th, -HALF_W + 0.2, HALF_W - 0.2, concrete, dark);
-        box(m, x - 0.2, x + 0.2, 0, 0.06, -HALF_W + 0.12, HALF_W - 0.12, dark);
+        plainBox(m, x - 0.09, x + 0.09, 0, t - th, -HALF_W + 0.2, HALF_W - 0.2, concrete, { top: dark });
+        plainBox(m, x - 0.2, x + 0.2, 0, 0.06, -HALF_W + 0.12, HALF_W - 0.12, dark);
     }
-    box(m, -HALF_L + 0.55, HALF_L - 0.55, 0.12, 0.24, -0.06, 0.06, dark);
+    plainBox(m, -HALF_L + 0.55, HALF_L - 0.55, 0.12, 0.24, -0.06, 0.06, dark);
     // the net's posts, steel, outside the table
-    for (const sz of [-1, 1]) box(m, -0.02, 0.02, t - 0.06, t + NET + 0.01, sz * (HALF_W + 0.03) - 0.02, sz * (HALF_W + 0.03) + 0.02, steel);
+    for (const sz of [-1, 1]) plainBox(m, -0.02, 0.02, t - 0.06, t + NET + 0.01, sz * (HALF_W + 0.03) - 0.02, sz * (HALF_W + 0.03) + 0.02, steel);
     // its top bar
-    box(m, -0.012, 0.012, t + NET - 0.012, t + NET + 0.008, -HALF_W - 0.03, HALF_W + 0.03, steel);
+    plainBox(m, -0.012, 0.012, t + NET - 0.012, t + NET + 0.008, -HALF_W - 0.03, HALF_W + 0.03, steel);
     // the solid: the top and the feet as one block, the net as a thin wall
-    box(s, -HALF_L, HALF_L, 0, t, -HALF_W, HALF_W, blue);
-    box(s, -0.02, 0.02, t, t + NET, -HALF_W - 0.05, HALF_W + 0.05, blue);
+    plainBox(s, -HALF_L, HALF_L, 0, t, -HALF_W, HALF_W, blue);
+    plainBox(s, -0.02, 0.02, t, t + NET, -HALF_W - 0.05, HALF_W + 0.05, blue);
     const solid = s.trimesh();
     s.geometry().dispose();
     // the net: a perforated steel plate, holes on a small texture

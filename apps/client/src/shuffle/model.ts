@@ -4,22 +4,12 @@
 // one side and red for the other, all eight in one instanced mesh. In the table's own frame: x
 // across, y up from the floor, z along the bed (the thrower's end at -z), as pool's (pool/model.ts).
 import { CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, openBox } from '@elmhood/town-kit';
 import { shufLines, SHUF_HW, SHUF_R } from '@elmhood/protocol';
 
 /** The bed's top above the floor. */
 export const SHUF_BED_Y = 0.8;
 const GUTTER = 0.07;
-
-function box(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, col: Color) {
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const q = (a: V3, b: V3, c: V3, d: V3) => m.quad(a, b, c, d, col, [(a[0] + c[0]) / 2 - cx, (a[1] + c[1]) / 2 - cy, (a[2] + c[2]) / 2 - cz]);
-    q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
-    q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]);
-    q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
-    q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
-    q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]);
-}
 
 /** The cabinet, gutters and legs (vertex colours), its solid, and the bed as a mesh of its own with
  *  its painted lines and speckles on a small texture. `len` the bed's length. */
@@ -28,18 +18,18 @@ export function buildShuffle(len: number, outerLen: number): { geo: BufferGeomet
     const wood = new Color('#3b2416'), panel = new Color('#7a5232'), black = new Color('#0d0d0f'), chrome = new Color('#9a9a9a');
     const hl = Math.max(outerLen, len + 0.3) / 2, hw = SHUF_HW + GUTTER + 0.05, bed = SHUF_BED_Y, end = len / 2;
     // the gutters: black troughs along the sides and round the ends
-    box(m, -SHUF_HW - GUTTER, -SHUF_HW, bed - 0.06, bed - 0.05, -hl + 0.03, hl - 0.03, black);
-    box(m, SHUF_HW, SHUF_HW + GUTTER, bed - 0.06, bed - 0.05, -hl + 0.03, hl - 0.03, black);
-    box(m, -hw, hw, bed - 0.06, bed - 0.05, end, hl - 0.03, black);
-    box(m, -hw, hw, bed - 0.06, bed - 0.05, -hl + 0.03, -end, black);
+    openBox(m, -SHUF_HW - GUTTER, -SHUF_HW, bed - 0.06, bed - 0.05, -hl + 0.03, hl - 0.03, black);
+    openBox(m, SHUF_HW, SHUF_HW + GUTTER, bed - 0.06, bed - 0.05, -hl + 0.03, hl - 0.03, black);
+    openBox(m, -hw, hw, bed - 0.06, bed - 0.05, end, hl - 0.03, black);
+    openBox(m, -hw, hw, bed - 0.06, bed - 0.05, -hl + 0.03, -end, black);
     // the rails round them, the cabinet under it, the lighter panel along its sides
-    box(m, -hw, -SHUF_HW - GUTTER, bed - 0.12, bed + 0.03, -hl, hl, wood);
-    box(m, SHUF_HW + GUTTER, hw, bed - 0.12, bed + 0.03, -hl, hl, wood);
-    box(m, -hw, hw, bed - 0.12, bed + 0.03, hl - 0.03, hl, wood);
-    box(m, -hw, hw, bed - 0.12, bed + 0.03, -hl, -hl + 0.03, wood);
-    box(m, -SHUF_HW, SHUF_HW, bed - 0.12, bed - 0.002, -end, end, wood);
-    box(m, -hw + 0.02, hw - 0.02, bed - 0.3, bed - 0.12, -hl + 0.02, hl - 0.02, wood);
-    for (const sx of [-1, 1]) box(m, sx * (hw - 0.02) - 0.004, sx * (hw - 0.02) + 0.004, bed - 0.27, bed - 0.15, -hl + 0.3, hl - 0.3, panel);
+    openBox(m, -hw, -SHUF_HW - GUTTER, bed - 0.12, bed + 0.03, -hl, hl, wood);
+    openBox(m, SHUF_HW + GUTTER, hw, bed - 0.12, bed + 0.03, -hl, hl, wood);
+    openBox(m, -hw, hw, bed - 0.12, bed + 0.03, hl - 0.03, hl, wood);
+    openBox(m, -hw, hw, bed - 0.12, bed + 0.03, -hl, -hl + 0.03, wood);
+    openBox(m, -SHUF_HW, SHUF_HW, bed - 0.12, bed - 0.002, -end, end, wood);
+    openBox(m, -hw + 0.02, hw - 0.02, bed - 0.3, bed - 0.12, -hl + 0.02, hl - 0.02, wood);
+    for (const sx of [-1, 1]) openBox(m, sx * (hw - 0.02) - 0.004, sx * (hw - 0.02) + 0.004, bed - 0.27, bed - 0.15, -hl + 0.3, hl - 0.3, panel);
     // slanted legs, pairs every 1.4 m or so
     const pairs = Math.max(2, Math.round(len / 1.4));
     for (let i = 0; i < pairs; i++) {
@@ -52,8 +42,8 @@ export function buildShuffle(len: number, outerLen: number): { geo: BufferGeomet
         }
     }
     // the scoreboard's beads at the head end
-    box(m, -0.12, 0.12, bed + 0.03, bed + 0.05, -hl + 0.005, -hl + 0.02, chrome);
-    box(s, -hw, hw, 0, bed + 0.03, -hl, hl, wood);
+    openBox(m, -0.12, 0.12, bed + 0.03, bed + 0.05, -hl + 0.005, -hl + 0.02, chrome);
+    openBox(s, -hw, hw, 0, bed + 0.03, -hl, hl, wood);
     const solid = s.trimesh();
     s.geometry().dispose();
     // the bed: speckled, pale, the lines and numbers at the far end

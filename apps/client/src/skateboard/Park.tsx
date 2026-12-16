@@ -6,11 +6,12 @@
 // nobody rides: in the racks and lying loose. Mounted inside <Physics>.
 import { component } from 'sigx';
 import { Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { away, bikes } from '../bikes/store.ts';
@@ -31,15 +32,6 @@ const COPING = new Color('#c9ced3'), RAIL_C = new Color('#e7b52c'), LEDGE = new 
 const HEAD = new Color('#2b2b30'), LIGHT = new Color('#fff4d6'), STRIPE = new Color('#d9472b'), RACK_C = new Color('#2E6FB0');
 const UP: V3 = [0, 1, 0];
 
-/** A box at (x, z) from y0 to y1, its half-widths `hx` along (ux, uz) and `hz` across. */
-function box(m: MeshBuilder, x: number, z: number, y0: number, y1: number, hx: number, hz: number, ux: number, uz: number, c: Color) {
-    const P = (a: number, b: number, y: number): V3 => [x + ux * a - uz * b, y, z + uz * a + ux * b];
-    m.quad(P(-hx, -hz, y1), P(-hx, hz, y1), P(hx, hz, y1), P(hx, -hz, y1), c, UP);
-    m.quad(P(-hx, -hz, y0), P(hx, -hz, y0), P(hx, -hz, y1), P(-hx, -hz, y1), c, [uz, 0, -ux]);
-    m.quad(P(hx, hz, y0), P(-hx, hz, y0), P(-hx, hz, y1), P(hx, hz, y1), c, [-uz, 0, ux]);
-    m.quad(P(hx, -hz, y0), P(hx, hz, y0), P(hx, hz, y1), P(hx, -hz, y1), c, [ux, 0, uz]);
-    m.quad(P(-hx, hz, y0), P(-hx, -hz, y0), P(-hx, -hz, y1), P(-hx, hz, y1), c, [-ux, 0, -uz]);
-}
 /** A bar from a to b, `r` thick. */
 function bar(m: MeshBuilder, a: V3, b: V3, r: number, c: Color) {
     const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1e-6, ux = dx / l, uz = dz / l;
@@ -114,7 +106,7 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
         for (let k = 0; k < steps; k++) {
             const u0 = d + deck - (k + 1) * 0.32, top = q.h - k * rise;
             const c0 = W(u0 + 0.16, hw + 0.4, 0);
-            box(m, c0[0], c0[2], y0 - 0.3, y0 + top, 0.4, 0.16, r.x, r.z, SIDE);
+            standingBox(m, c0[0], c0[2], y0 - 0.3, y0 + top, 0.4, 0.16, r.x, r.z, SIDE);
         }
         // a painted stripe along its foot
         m.quad(W(0.02, -hw, 0.004), W(0.02, hw, 0.004), W(0.12, hw, quarterHeight(q, 0.12) + 0.004), W(0.12, -hw, quarterHeight(q, 0.12) + 0.004), STRIPE, [f.x, 1, f.z]);
@@ -153,11 +145,11 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
             const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
             for (const t of [0.4 / l, 1 - 0.4 / l]) {
                 const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t;
-                box(m, x, z, plane(x, z) - 0.05, y - 0.05, 0.025, 0.025, 1, 0, RAIL_C);
+                standingBox(m, x, z, plane(x, z) - 0.05, y - 0.05, 0.025, 0.025, 1, 0, RAIL_C);
             }
         } else {
             const cx2 = (a[0] + b[0]) / 2, cz2 = (a[2] + b[2]) / 2, l = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / l, uz = (b[2] - a[2]) / l;
-            box(m, cx2, cz2, plane(cx2, cz2) - 0.05, (a[1] + b[1]) / 2, l / 2, 0.25, ux, uz, LEDGE);
+            standingBox(m, cx2, cz2, plane(cx2, cz2) - 0.05, (a[1] + b[1]) / 2, l / 2, 0.25, ux, uz, LEDGE);
             for (const s of [-1, 1]) bar(m, [a[0] - uz * s * 0.25, a[1] - 0.02, a[2] + ux * s * 0.25], [b[0] - uz * s * 0.25, b[1] - 0.02, b[2] + ux * s * 0.25], 0.02, COPING);
         }
     }
@@ -165,7 +157,7 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
     {
         const rk = p.rack, rt = right(rk.yaw), fw = ahead(rk.yaw), g = heightAt(rk.x, rk.z) ?? plane(rk.x, rk.z);
         const L = 2.35;
-        for (const s of [-1, 1]) box(m, rk.x + rt.x * s * L - fw.x * 0.12, rk.z + rt.z * s * L - fw.z * 0.12, g - 0.2, g + 0.75, 0.03, 0.03, rt.x, rt.z, RACK_C);
+        for (const s of [-1, 1]) standingBox(m, rk.x + rt.x * s * L - fw.x * 0.12, rk.z + rt.z * s * L - fw.z * 0.12, g - 0.2, g + 0.75, 0.03, 0.03, rt.x, rt.z, RACK_C);
         bar(m, [rk.x - rt.x * L - fw.x * 0.12, g + 0.7, rk.z - rt.z * L - fw.z * 0.12], [rk.x + rt.x * L - fw.x * 0.12, g + 0.7, rk.z + rt.z * L - fw.z * 0.12], 0.025, RACK_C);
         bar(m, [rk.x - rt.x * L - fw.x * 0.12, g + 0.08, rk.z - rt.z * L - fw.z * 0.12], [rk.x + rt.x * L - fw.x * 0.12, g + 0.08, rk.z + rt.z * L - fw.z * 0.12], 0.02, RACK_C);
     }
@@ -174,10 +166,10 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
     for (const [x, z] of p.lamps) {
         const g = heightAt(x, z) ?? plane(x, z), dx = cx - x, dz = cz - z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
         const hx = x + ux * 1.1, hz = z + uz * 1.1, top = g + 6.5;
-        box(m, x, z, g - 0.3, top, 0.08, 0.08, ux, uz, POST_C);
-        box(m, (x + hx) / 2, (z + hz) / 2, top - 0.1, top - 0.03, 0.55, 0.04, ux, uz, POST_C);
-        box(m, hx, hz, top - 0.25, top - 0.06, 0.22, 0.14, ux, uz, HEAD);
-        box(m, hx, hz, top - 0.28, top - 0.25, 0.19, 0.11, ux, uz, LIGHT);
+        standingBox(m, x, z, g - 0.3, top, 0.08, 0.08, ux, uz, POST_C);
+        standingBox(m, (x + hx) / 2, (z + hz) / 2, top - 0.1, top - 0.03, 0.55, 0.04, ux, uz, POST_C);
+        standingBox(m, hx, hz, top - 0.25, top - 0.06, 0.22, 0.14, ux, uz, HEAD);
+        standingBox(m, hx, hz, top - 0.28, top - 0.25, 0.19, 0.11, ux, uz, LIGHT);
         lamps.push({ x: hx, y: top - 0.3, z: hz, r: 24, k: 0.85 });
     }
     return { m, lamps, plane };
@@ -193,8 +185,7 @@ export const Skateparks = component((ctx) => {
     const made = new Map<string, Made>();
 
     const drop = (d: Made) => {
-        const world = rapier.world;
-        if (d.collider >= 0 && world) { const c = world.getCollider(d.collider); if (c) world.removeCollider(c, false); }
+        dropCollider(rapier.world, d.collider);
         d.group.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
         d.group.removeFromParent();
         removeLamps(`skate-${d.park.id}`);

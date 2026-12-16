@@ -5,11 +5,12 @@
 // each rink). The lamps are in the lamp map (sky/lamps.ts). Mounted inside <Physics>.
 import { component } from 'sigx';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
 import { BOARD_H, edgeDistance, inGate, local, outline, padHeight, world, type Rink } from './rink.ts';
 import { RINKS, skating } from './state.ts';
@@ -23,17 +24,6 @@ const BANK = 2, POST = 7;
 const ICE = new Color('#dbeaf3'), ICE_LINE = new Color('#c5413a'), COURT = new Color('#56595d'), COURT_LINE = new Color('#d8d6cf');
 const BANK_C = new Color('#6c7344'), BOARD = new Color('#f2f1ec'), RAIL = new Color('#f2c230'), KICK = new Color('#2f5fb0');
 const WOOD = new Color('#5d4a36'), HEAD = new Color('#2b2b30'), LIGHT = new Color('#fff4d6');
-
-function box(m: MeshBuilder, x: number, z: number, y0: number, y1: number, hx: number, hz: number, ux: number, uz: number, c: Color) {
-    // a box standing at (x, z), its x half-width along (ux, uz), its z half-width across
-    const P = (a: number, b: number, y: number): V3 => [x + ux * a - uz * b, y, z + uz * a + ux * b];
-    const q = (a: V3, b: V3, cc: V3, d: V3, n: V3) => m.quad(a, b, cc, d, c, n);
-    q(P(-hx, -hz, y1), P(-hx, hz, y1), P(hx, hz, y1), P(hx, -hz, y1), [0, 1, 0]);
-    q(P(-hx, -hz, y0), P(hx, -hz, y0), P(hx, -hz, y1), P(-hx, -hz, y1), [uz, 0, -ux]);
-    q(P(hx, hz, y0), P(-hx, hz, y0), P(-hx, hz, y1), P(hx, hz, y1), [-uz, 0, ux]);
-    q(P(hx, -hz, y0), P(hx, hz, y0), P(hx, hz, y1), P(hx, -hz, y1), [ux, 0, uz]);
-    q(P(-hx, hz, y0), P(-hx, -hz, y0), P(-hx, -hz, y1), P(-hx, hz, y1), [-ux, 0, -uz]);
-}
 
 /** The surface: the rounded rectangle as a fan from the middle, and its markings a hair above. */
 function surface(r: Rink, y: number, base: Color, line: Color): MeshBuilder {
@@ -77,9 +67,9 @@ function solid(r: Rink, y: number): { m: MeshBuilder; lamps: Lamp[] } | null {
         if (inGate(r, mid.a, mid.b)) continue;
         const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, l = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / l, uz = (b.z - a.z) / l;
         const ix = cx - a.nx * 0.03, iz = cz - a.nz * 0.03;
-        box(m, ix, iz, y, y + 0.2, l / 2 + 0.01, 0.035, ux, uz, KICK);
-        box(m, ix, iz, y + 0.2, y + BOARD_H - 0.06, l / 2 + 0.01, 0.03, ux, uz, BOARD);
-        box(m, ix, iz, y + BOARD_H - 0.06, y + BOARD_H, l / 2 + 0.01, 0.05, ux, uz, RAIL);
+        standingBox(m, ix, iz, y, y + 0.2, l / 2 + 0.01, 0.035, ux, uz, KICK);
+        standingBox(m, ix, iz, y + 0.2, y + BOARD_H - 0.06, l / 2 + 0.01, 0.03, ux, uz, BOARD);
+        standingBox(m, ix, iz, y + BOARD_H - 0.06, y + BOARD_H, l / 2 + 0.01, 0.05, ux, uz, RAIL);
     }
     // a lamp post off each corner, its arm out over the ice
     const lamps: Lamp[] = [];
@@ -87,11 +77,11 @@ function solid(r: Rink, y: number): { m: MeshBuilder; lamps: Lamp[] } | null {
         const [x, z] = world(r, sa * (r.len / 2 - r.corner * 0.3), sb * (r.wid / 2 + 1.2));
         const [hx, hz] = world(r, sa * (r.len / 2 - r.corner * 0.3), sb * (r.wid / 2 - 0.6));
         const ux = Math.cos(r.yaw), uz = Math.sin(r.yaw);
-        box(m, x, z, y - 0.3, y + POST, 0.09, 0.09, ux, uz, WOOD);
+        standingBox(m, x, z, y - 0.3, y + POST, 0.09, 0.09, ux, uz, WOOD);
         const ax = (x + hx) / 2, az = (z + hz) / 2;
-        box(m, ax, az, y + POST - 0.12, y + POST - 0.04, 0.04, 0.95, ux, uz, WOOD);
-        box(m, hx, hz, y + POST - 0.26, y + POST - 0.08, 0.2, 0.14, ux, uz, HEAD);
-        box(m, hx, hz, y + POST - 0.29, y + POST - 0.26, 0.17, 0.11, ux, uz, LIGHT);
+        standingBox(m, ax, az, y + POST - 0.12, y + POST - 0.04, 0.04, 0.95, ux, uz, WOOD);
+        standingBox(m, hx, hz, y + POST - 0.26, y + POST - 0.08, 0.2, 0.14, ux, uz, HEAD);
+        standingBox(m, hx, hz, y + POST - 0.29, y + POST - 0.26, 0.17, 0.11, ux, uz, LIGHT);
         lamps.push({ x: hx, y: y + POST - 0.3, z: hz, r: 26, k: 0.9 });
     }
     return { m, lamps };
@@ -110,8 +100,7 @@ export const Rinks = component((ctx) => {
     const made = new Map<string, Made>();
 
     const drop = (d: Made) => {
-        const world = rapier.world;
-        if (d.collider >= 0 && world) { const c = world.getCollider(d.collider); if (c) world.removeCollider(c, false); }
+        dropCollider(rapier.world, d.collider);
         d.group.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
         d.group.removeFromParent();
         removeLamps(`rink-${d.rink.id}`);
@@ -140,7 +129,7 @@ export const Rinks = component((ctx) => {
             if (!s) continue;
             // the pad's top is solid too (the surface lies on it), then the bank and the boards
             const top = surface(r, y, COURT, COURT_LINE), col = new MeshBuilder();
-            for (const b of [top, s.m]) for (const [to, from] of [[col.pos, b.pos], [col.col, b.col], [col.fa, b.fa], [col.fb, b.fb]] as const) for (const v of from) to.push(v);
+            col.append(top); col.append(s.m);
             const tm = col.trimesh();
             const collider = world.createCollider(R.ColliderDesc.trimesh(tm.vertices, tm.indices)).handle;
             const group = new Group();

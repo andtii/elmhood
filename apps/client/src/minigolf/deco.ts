@@ -2,7 +2,7 @@
 // that move: their models and how each is posed from the clock (sim.ts's moverAt, so what is
 // drawn is what the ball meets).
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
-import { bar, frameBox, lathe, MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { bar, frameBox, lathe, MeshBuilder, openBox, type V3 } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
 import { exitOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
@@ -292,66 +292,57 @@ export function decorate(m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) 
 
 /** A model in its own frame: x along the capsule, y up, −z the hole's +y turned by its angle. */
 type Model = (m: MeshBuilder, mv: Mover) => void;
-const P = (x: number, y: number, z: number): V3 => [x, y, z];
-const mbox = (m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, col: Color) => {
-    const q = (a: V3, b: V3, cc: V3, d: V3, n: V3) => m.quad(a, b, cc, d, col, n);
-    q(P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1), [0, 1, 0]);
-    q(P(x0, y0, z0), P(x1, y0, z0), P(x1, y1, z0), P(x0, y1, z0), [0, 0, -1]);
-    q(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), [0, 0, 1]);
-    q(P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), [-1, 0, 0]);
-    q(P(x1, y0, z0), P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), [1, 0, 0]);
-};
 const mball = (m: MeshBuilder, x: number, y: number, z: number, r: number, col: Color) => bar(m, [x, y - r, z], [x, y + r, z], r, col, 6);
 
 const MODELS: Record<string, Model> = {
     boom: (m, mv) => {
         // pivots at its left end: the layer turns it up
         const L = mv.len * 2;
-        for (let i = 0; i < 6; i++) mbox(m, (L * i) / 6, (L * (i + 1)) / 6, 0.05, 0.09, -0.015, 0.015, i % 2 ? WHITE : RED);
-        mbox(m, -0.05, 0.05, -0.1, 0.12, -0.05, 0.05, GREY);
+        for (let i = 0; i < 6; i++) openBox(m, (L * i) / 6, (L * (i + 1)) / 6, 0.05, 0.09, -0.015, 0.015, i % 2 ? WHITE : RED);
+        openBox(m, -0.05, 0.05, -0.1, 0.12, -0.05, 0.05, GREY);
     },
     train: (m, mv) => {
         const L = mv.len;
-        mbox(m, -L, L * 0.2, 0.03, 0.26, -0.13, 0.13, RED);
-        mbox(m, L * 0.2, L, 0.03, 0.34, -0.13, 0.13, c('#2b5fa8'));
-        mbox(m, L * 0.35, L * 0.9, 0.2, 0.3, -0.135, 0.135, c('#9fc4dd'));
-        mbox(m, -L * 0.6, -L * 0.45, 0.26, 0.4, -0.04, 0.04, BLACK);
+        openBox(m, -L, L * 0.2, 0.03, 0.26, -0.13, 0.13, RED);
+        openBox(m, L * 0.2, L, 0.03, 0.34, -0.13, 0.13, c('#2b5fa8'));
+        openBox(m, L * 0.35, L * 0.9, 0.2, 0.3, -0.135, 0.135, c('#9fc4dd'));
+        openBox(m, -L * 0.6, -L * 0.45, 0.26, 0.4, -0.04, 0.04, BLACK);
         for (const x of [-L * 0.7, -L * 0.2, L * 0.3, L * 0.75]) for (const z of [-0.13, 0.13]) bar(m, [x, 0.04, z * 1.02], [x, 0.04, z * 1.1], 0.04, BLACK, 6);
     },
     door: (m, mv) => {
         const L = mv.len * 2;
-        mbox(m, 0, L, 0.0, 0.48, -0.02, 0.02, WHITE);
-        mbox(m, L * 0.85, L * 0.9, 0.22, 0.28, -0.04, 0.04, STEEL);
+        openBox(m, 0, L, 0.0, 0.48, -0.02, 0.02, WHITE);
+        openBox(m, L * 0.85, L * 0.9, 0.22, 0.28, -0.04, 0.04, STEEL);
     },
     duck: (m) => {
         mball(m, 0, 0.08, 0, 0.09, YELLOW);
         mball(m, 0, 0.19, -0.06, 0.055, YELLOW);
-        mbox(m, -0.02, 0.02, 0.17, 0.19, -0.13, -0.1, ORANGE);
+        openBox(m, -0.02, 0.02, 0.17, 0.19, -0.13, -0.1, ORANGE);
     },
     leg: (m, mv) => {
         bar(m, [0, -0.01, 0], [0, 0.78, 0], mv.r, c('#4a3420'), 6);
-        mbox(m, -mv.r, mv.r, -0.01, 0.05, -mv.r * 1.3, mv.r, BLACK);
+        openBox(m, -mv.r, mv.r, -0.01, 0.05, -mv.r * 1.3, mv.r, BLACK);
     },
     rabbit: (m) => {
         mball(m, 0, 0.07, 0, 0.075, c('#8a7a68'));
         mball(m, 0, 0.16, -0.05, 0.045, c('#8a7a68'));
-        for (const s of [-1, 1]) mbox(m, s * 0.025 - 0.01, s * 0.025 + 0.01, 0.18, 0.28, -0.055, -0.035, c('#a89888'));
+        for (const s of [-1, 1]) openBox(m, s * 0.025 - 0.01, s * 0.025 + 0.01, 0.18, 0.28, -0.055, -0.035, c('#a89888'));
         mball(m, 0, 0.08, 0.075, 0.025, WHITE);
     },
     bus: (m, mv) => {
         const L = mv.len + mv.r * 0.8, W = mv.r;
-        mbox(m, -L, L, 0.04, 0.42, -W, W, c('#2d8a4e'));
-        mbox(m, -L * 0.95, L * 0.95, 0.24, 0.38, -W - 0.005, W + 0.005, c('#1d2a33'));
-        mbox(m, L, L + 0.005, 0.24, 0.38, -W * 0.8, W * 0.8, c('#1d2a33'));
-        mbox(m, -L, L, 0.42, 0.44, -W, W, c('#f2c14e'));
+        openBox(m, -L, L, 0.04, 0.42, -W, W, c('#2d8a4e'));
+        openBox(m, -L * 0.95, L * 0.95, 0.24, 0.38, -W - 0.005, W + 0.005, c('#1d2a33'));
+        openBox(m, L, L + 0.005, 0.24, 0.38, -W * 0.8, W * 0.8, c('#1d2a33'));
+        openBox(m, -L, L, 0.42, 0.44, -W, W, c('#f2c14e'));
         for (const x of [-L * 0.65, L * 0.65]) for (const z of [-W, W]) bar(m, [x, 0.06, z * 0.98], [x, 0.06, z * 1.06], 0.06, BLACK, 6);
     },
     keeper: (m, mv) => {
         // the keeper in green, arms out across the goal
-        for (const z of [-0.03, 0.03]) mbox(m, -0.02, 0.02, -0.01, 0.12, z - 0.015, z + 0.015, BLACK);
-        mbox(m, -0.05, 0.05, 0.12, 0.27, -0.04, 0.04, c('#2e8a4e'));
-        mbox(m, -mv.r - 0.08, mv.r + 0.08, 0.22, 0.25, -0.015, 0.015, c('#2e8a4e'));
-        for (const s of [-1, 1]) mbox(m, s * (mv.r + 0.08) - 0.02, s * (mv.r + 0.08) + 0.02, 0.22, 0.26, -0.02, 0.02, ORANGE);
+        for (const z of [-0.03, 0.03]) openBox(m, -0.02, 0.02, -0.01, 0.12, z - 0.015, z + 0.015, BLACK);
+        openBox(m, -0.05, 0.05, 0.12, 0.27, -0.04, 0.04, c('#2e8a4e'));
+        openBox(m, -mv.r - 0.08, mv.r + 0.08, 0.22, 0.25, -0.015, 0.015, c('#2e8a4e'));
+        for (const s of [-1, 1]) openBox(m, s * (mv.r + 0.08) - 0.02, s * (mv.r + 0.08) + 0.02, 0.22, 0.26, -0.02, 0.02, ORANGE);
         mball(m, 0, 0.31, 0, 0.04, c('#e8b98f'));
     },
     sail: () => { /* the windmill's sails: drawn by the layer from the gate's clock */ },

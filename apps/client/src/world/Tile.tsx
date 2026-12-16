@@ -16,6 +16,7 @@ import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
 import { topAtOf } from './ground/topAt.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
 import { solidLater } from '../physics/later.ts';
 import { fitDetail } from './lod.ts';
 import { AsIs, type DetailModule, type Made } from './detail.ts';
@@ -56,7 +57,8 @@ export const Tile = component<Props>((ctx) => {
     const own = new Set<string>();
     let massHandle = mass;
     const addMass = () => {
-        if (massHandle >= 0) { const c = world.getCollider(massHandle); if (c) world.removeCollider(c, false); massHandle = -1; }
+        dropCollider(world, massHandle);
+        massHandle = -1;
         const detailMass = new MeshBuilder();
         for (const b of t.buildings) if (details.has(b.id) && !own.has(b.id)) addBuilding(detailMass, b);
         if (!detailMass.triangles) return;

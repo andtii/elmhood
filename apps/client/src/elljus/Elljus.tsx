@@ -5,12 +5,14 @@
 // (and one shadow) however many pieces are near; the posts are solid (one trimesh). The lamps are
 // in the lamp map (sky/lamps.ts). Mounted inside <Physics> (it adds a collider).
 import { component } from 'sigx';
-import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
+import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { heightAt } from '../world/terrain.ts';
+import { dropPostSign, postSign } from '../world/postSign.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
 import { elljus } from './state.ts';
 import { every, TRACKS, type Track } from './track.ts';
@@ -36,9 +38,7 @@ const keep = (m: MeshBuilder): Built => ({ pos: m.pos, col: m.col, fa: m.fa, fb:
 /** One builder of every piece's (in the pieces' order, so the same pieces give the same mesh). */
 function joined(parts: Built[]): MeshBuilder {
     const m = new MeshBuilder();
-    for (const b of parts) {
-        for (const [to, from] of [[m.pos, b.pos], [m.col, b.col], [m.fa, b.fa], [m.fb, b.fb]] as const) for (let i = 0; i < from.length; i++) to.push(from[i]!);
-    }
+    for (const b of parts) m.append(b);
     return m;
 }
 
@@ -62,17 +62,6 @@ export function trackLamps(t: Track, y: (x: number, z: number) => number | null)
     return out;
 }
 
-function box(m: MeshBuilder, x: number, z: number, y0: number, y1: number, hx: number, hz: number, ux: number, uz: number, c: Color) {
-    // a box standing at (x, z), its x half-width along (ux, uz), its z half-width across
-    const P = (a: number, b: number, y: number): V3 => [x + ux * a - uz * b, y, z + uz * a + ux * b];
-    const q = (a: V3, b: V3, cc: V3, d: V3, n: V3) => m.quad(a, b, cc, d, c, n);
-    q(P(-hx, -hz, y1), P(-hx, hz, y1), P(hx, hz, y1), P(hx, -hz, y1), [0, 1, 0]);
-    q(P(-hx, -hz, y0), P(hx, -hz, y0), P(hx, -hz, y1), P(-hx, -hz, y1), [uz, 0, -ux]);
-    q(P(hx, hz, y0), P(-hx, hz, y0), P(-hx, hz, y1), P(hx, hz, y1), [-uz, 0, ux]);
-    q(P(hx, -hz, y0), P(hx, hz, y0), P(hx, hz, y1), P(hx, -hz, y1), [ux, 0, uz]);
-    q(P(-hx, hz, y0), P(-hx, -hz, y0), P(-hx, -hz, y1), P(-hx, hz, y1), [-ux, 0, -uz]);
-}
-
 /** A piece's lamp posts, or null while the ground under it isn't there. */
 function buildPosts(p: Piece): Built | null {
     const m = new MeshBuilder();
@@ -81,12 +70,12 @@ function buildPosts(p: Piece): Built | null {
         const x = s.x - s.uz * LAMP_SIDE, z = s.z + s.ux * LAMP_SIDE, g = heightAt(x, z);
         if (g == null) return null;
         // a wooden pole, an arm out over the track, the lamp head under its end
-        box(m, x, z, g - 0.3, g + POST, 0.08, 0.08, s.ux, s.uz, WOOD);
+        standingBox(m, x, z, g - 0.3, g + POST, 0.08, 0.08, s.ux, s.uz, WOOD);
         const ax = x + s.uz * 0.35, az = z - s.ux * 0.35;
-        box(m, ax, az, g + POST - 0.12, g + POST - 0.04, 0.03, 0.42, s.ux, s.uz, ARM);
+        standingBox(m, ax, az, g + POST - 0.12, g + POST - 0.04, 0.03, 0.42, s.ux, s.uz, ARM);
         const hx = x + s.uz * 0.72, hz = z - s.ux * 0.72;
-        box(m, hx, hz, g + POST - 0.24, g + POST - 0.08, 0.13, 0.17, s.ux, s.uz, HEAD);
-        box(m, hx, hz, g + POST - 0.27, g + POST - 0.24, 0.1, 0.13, s.ux, s.uz, LIGHT);
+        standingBox(m, hx, hz, g + POST - 0.24, g + POST - 0.08, 0.13, 0.17, s.ux, s.uz, HEAD);
+        standingBox(m, hx, hz, g + POST - 0.27, g + POST - 0.24, 0.1, 0.13, s.ux, s.uz, LIGHT);
     }
     return keep(m);
 }
@@ -121,26 +110,16 @@ function buildSnow(p: Piece): Built | null {
 }
 
 /** The sign at the start: the track's name and length on a board on two posts. */
-function startSign(t: Track): Group | null {
+function startSign(t: Track, mat: MeshStandardMaterial): Group | null {
     const s = every(t, 1e9, 6)[0], x = s.x + s.uz * 2.6, z = s.z - s.ux * 2.6, g = heightAt(x, z);
     if (g == null) return null;
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 256;
-    const d = c.getContext('2d')!;
-    d.fillStyle = '#1f5a34'; d.fillRect(0, 0, 512, 256);
-    d.strokeStyle = '#f2f2ea'; d.lineWidth = 10; d.strokeRect(12, 12, 488, 232);
-    d.fillStyle = '#f2f2ea'; d.textAlign = 'center';
-    d.font = '700 58px system-ui, sans-serif'; d.fillText(t.name, 256, 104, 470);
-    d.font = '600 44px system-ui, sans-serif'; d.fillText(`Elljusspår ${(t.len / 1000).toFixed(1).replace('.', ',')} km`, 256, 178, 470);
-    const tex = new CanvasTexture(c);
-    tex.colorSpace = SRGBColorSpace;
-    const group = new Group();
-    const board = new Mesh(new PlaneGeometry(1.6, 0.8), new MeshStandardMaterial({ map: tex, roughness: 0.8, side: DoubleSide }));
-    board.position.set(0, 1.75, 0);
-    group.add(board);
-    const m = new MeshBuilder();
-    for (const u of [-0.7, 0.7]) box(m, u, 0, -0.3, 2.2, 0.05, 0.05, 1, 0, WOOD);
-    group.add(new Mesh(m.geometry(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+    const group = postSign({ w: 1.6, y: 1.75, at: 0.7, top: 2.2 }, mat, (d) => {
+        d.fillStyle = '#1f5a34'; d.fillRect(0, 0, 512, 256);
+        d.strokeStyle = '#f2f2ea'; d.lineWidth = 10; d.strokeRect(12, 12, 488, 232);
+        d.fillStyle = '#f2f2ea'; d.textAlign = 'center';
+        d.font = '700 58px system-ui, sans-serif'; d.fillText(t.name, 256, 104, 470);
+        d.font = '600 44px system-ui, sans-serif'; d.fillText(`Elljusspår ${(t.len / 1000).toFixed(1).replace('.', ',')} km`, 256, 178, 470);
+    });
     group.position.set(x, g, z);
     group.rotation.y = Math.atan2(-s.ux, -s.uz) + Math.PI / 2;
     return group;
@@ -152,6 +131,7 @@ export const Elljus = component((ctx) => {
     const postMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const snowMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 });
     snowMat.defines = { NO_WEATHER: '' };
+    const signMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
     const all = pieces();
     const rapier = useRapier();
     // the near pieces, drawn as one mesh each of posts and snow; the posts' collider
@@ -159,11 +139,7 @@ export const Elljus = component((ctx) => {
     posts.castShadow = true; snow.receiveShadow = true; snow.visible = false;
     root.add(posts, snow);
     let collider = -1, postsKey = '', solidKey = '', snowKey = '';
-    const dropCollider = () => {
-        const world = rapier.world;
-        if (collider >= 0 && world) { const c = world.getCollider(collider); if (c) world.removeCollider(c, false); }
-        collider = -1;
-    };
+    const dropPosts = () => { dropCollider(rapier.world, collider); collider = -1; };
     /** Draws the near pieces anew when which of them are made has changed. */
     const merge = () => {
         const withPosts = all.filter((p) => p.post), withSnow = all.filter((p) => p.snow);
@@ -174,7 +150,7 @@ export const Elljus = component((ctx) => {
         if (pk === postsKey && !solid) { /* nothing changed */ } else {
             const m = joined(withPosts.map((p) => p.post!));
             if (solid) {
-                dropCollider();
+                dropPosts();
                 const col = m.pos.length ? m.trimesh() : null;
                 if (col) collider = world!.createCollider(R!.ColliderDesc.trimesh(col.vertices, col.indices)).handle;
                 solidKey = pk;
@@ -217,18 +193,18 @@ export const Elljus = component((ctx) => {
                     if (lamps.length >= t.len / LAMP_STEP - 1) { addLamps(`elljus-${t.id}`, lamps); lampsOf.add(t.id); }
                     else if (lamps.length) addLamps(`elljus-${t.id}`, lamps);
                 }
-                if (!signs[i]) { signs[i] = startSign(t); if (signs[i]) root.add(signs[i]!); }
+                if (!signs[i]) { signs[i] = startSign(t, signMat); if (signs[i]) root.add(signs[i]!); }
             });
         }
     });
 
     ctx.onUnmounted(() => {
         for (const t of TRACKS) removeLamps(`elljus-${t.id}`);
-        dropCollider();
+        dropPosts();
         posts.geometry.dispose(); snow.geometry.dispose();
-        for (const s of signs) s?.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshStandardMaterial).map?.dispose(); (o.material as MeshStandardMaterial).dispose(); } });
+        for (const s of signs) if (s) dropPostSign(s);
         signs = [];
-        postMat.dispose(); snowMat.dispose();
+        postMat.dispose(); snowMat.dispose(); signMat.dispose();
     });
     return () => <primitive object={root} />;
 });

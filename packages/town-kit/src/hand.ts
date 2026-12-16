@@ -38,11 +38,14 @@ export class LocalFrame {
   }
 }
 
-/** An axis-aligned box in a frame, all six faces. */
-export function frameBox(m: MeshBuilder, f: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, col: Color) {
-  const p = f.P, n = f.N;
-  m.quad(p(u0, v0, y1), p(u1, v0, y1), p(u1, v1, y1), p(u0, v1, y1), col, n(0, 0, 1));
-  m.quad(p(u0, v0, y0), p(u1, v0, y0), p(u1, v1, y0), p(u0, v1, y0), col, n(0, 0, -1));
+/** Which of a box's lying faces are left out, and its top's own colour. */
+export type BoxFaces = { top?: boolean | Color; under?: boolean };
+
+/** An axis-aligned box in a frame: all six faces, or without its top or its underside (`o`). */
+export function frameBox(m: MeshBuilder, f: Pick<LocalFrame, 'P' | 'N'>, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, col: Color, o: BoxFaces = {}) {
+  const p = f.P, n = f.N, top = o.top ?? true;
+  if (top) m.quad(p(u0, v0, y1), p(u1, v0, y1), p(u1, v1, y1), p(u0, v1, y1), top === true ? col : top, n(0, 0, 1));
+  if (o.under ?? true) m.quad(p(u0, v0, y0), p(u1, v0, y0), p(u1, v1, y0), p(u0, v1, y0), col, n(0, 0, -1));
   m.quad(p(u0, v0, y0), p(u1, v0, y0), p(u1, v0, y1), p(u0, v0, y1), col, n(0, -1, 0));
   m.quad(p(u0, v1, y0), p(u1, v1, y0), p(u1, v1, y1), p(u0, v1, y1), col, n(0, 1, 0));
   m.quad(p(u0, v0, y0), p(u0, v1, y0), p(u0, v1, y1), p(u0, v0, y1), col, n(-1, 0, 0));

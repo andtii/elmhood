@@ -5,7 +5,7 @@
 // landing's doorway and a sill. Drawn in the car's frame: x across the door wall (`right`), z
 // along `front`, y up from the car's floor.
 import { BoxGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, plainBox } from '@elmhood/town-kit';
 import { doorPlane, liftYaw, toWorld, WALL } from './geom.ts';
 import { doorSides } from './bodies.ts';
 import type { Lift } from './types.ts';
@@ -21,17 +21,6 @@ const steelMat = weatherless(new MeshStandardMaterial({ vertexColors: true, meta
 const leafMat = weatherless(new MeshStandardMaterial({ color: '#b9bec2', metalness: 0.65, roughness: 0.3 }));
 const glassMat = weatherless(new MeshStandardMaterial({ color: '#cfe6ee', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false, side: DoubleSide }));
 const lightMat = new MeshBasicMaterial({ color: '#fff3da' });
-
-/** An axis-aligned box in the builder: every face outward. */
-function box(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) {
-    const p = (x: number, y: number, z: number): V3 => [x, y, z];
-    m.quad(p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1), c, [0, 1, 0]);
-    m.quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y0, z1), p(x0, y0, z1), c, [0, -1, 0]);
-    m.quad(p(x0, y0, z0), p(x0, y1, z0), p(x0, y1, z1), p(x0, y0, z1), c, [-1, 0, 0]);
-    m.quad(p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), p(x1, y0, z1), c, [1, 0, 0]);
-    m.quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0), c, [0, 0, -1]);
-    m.quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1), c, [0, 0, 1]);
-}
 
 /** The four leaves of a two-speed centre-opening door, `dw` wide and `dh` high; `out`: which way is the landing (+1/-1 along z). */
 function leaves(dw: number, dh: number): Mesh[] {
@@ -67,50 +56,50 @@ export function buildLift(l: Lift): LiftView {
     const geos: BufferGeometry[] = [];
 
     // floor: the slab, rubber inside, aluminium sills out to the landing doors on the door sides
-    box(m, -W - WALL, W + WALL, -0.3, -0.005, -D - WALL, D + WALL, FRAME);
+    plainBox(m, -W - WALL, W + WALL, -0.3, -0.005, -D - WALL, D + WALL, FRAME);
     m.quad([-W, 0, -D], [W, 0, -D], [W, 0, D], [-W, 0, D], RUBBER, [0, 1, 0]);
     for (const side of sides) {
         const z0 = side * D, z1 = side * (plane - 0.02);
-        box(m, -dw / 2 - 0.05, dw / 2 + 0.05, -0.04, 0, Math.min(z0, z1), Math.max(z0, z1), ALU);
+        plainBox(m, -dw / 2 - 0.05, dw / 2 + 0.05, -0.04, 0, Math.min(z0, z1), Math.max(z0, z1), ALU);
     }
     // roof and ceiling, with the light in it
-    box(m, -W - WALL, W + WALL, H, H + 0.08, -D - WALL, D + WALL, FRAME);
+    plainBox(m, -W - WALL, W + WALL, H, H + 0.08, -D - WALL, D + WALL, FRAME);
     m.quad([-W, H - 0.001, -D], [W, H - 0.001, -D], [W, H - 0.001, D], [-W, H - 0.001, D], CEILING, [0, -1, 0]);
     lit.quad([-W * 0.6, H - 0.01, -D * 0.6], [W * 0.6, H - 0.01, -D * 0.6], [W * 0.6, H - 0.01, D * 0.6], [-W * 0.6, H - 0.01, D * 0.6], LIT, [0, -1, 0]);
     // the sling over the roof: a crosshead and its uprights down the side walls (seen in a glass shaft)
-    box(m, -W - WALL - 0.08, W + WALL + 0.08, H + 0.08, H + 0.26, -0.09, 0.09, FRAME);
-    for (const s of [-1, 1]) box(m, s * (W + WALL), s * (W + WALL) + s * 0.08, -0.3, H + 0.26, -0.07, 0.07, FRAME);
+    plainBox(m, -W - WALL - 0.08, W + WALL + 0.08, H + 0.08, H + 0.26, -0.09, 0.09, FRAME);
+    for (const s of [-1, 1]) plainBox(m, s * (W + WALL), s * (W + WALL) + s * 0.08, -0.3, H + 0.26, -0.07, 0.07, FRAME);
     // the side walls: brushed steel with a darker kick plate, or glass between steel posts
     for (const s of [-1, 1]) {
         const x0 = s * W, x1 = s * (W + WALL), lo = Math.min(x0, x1), hi = Math.max(x0, x1);
         if (l.glass) {
             g.quad([s * (W + WALL / 2), 0.1, -D], [s * (W + WALL / 2), 0.1, D], [s * (W + WALL / 2), H, D], [s * (W + WALL / 2), H, -D], STEEL, [s, 0, 0]);
-            box(m, lo, hi, 0, 0.1, -D - WALL, D + WALL, STEEL_DARK);
-            for (const z of [-D - WALL, D]) box(m, lo, hi, 0, H, z, z + WALL, STEEL);
+            plainBox(m, lo, hi, 0, 0.1, -D - WALL, D + WALL, STEEL_DARK);
+            for (const z of [-D - WALL, D]) plainBox(m, lo, hi, 0, H, z, z + WALL, STEEL);
         } else {
-            box(m, lo, hi, 0.12, H, -D - WALL, D + WALL, STEEL);
-            box(m, lo - (s < 0 ? 0 : 0.004), hi + (s < 0 ? 0.004 : 0), 0, 0.12, -D - WALL, D + WALL, STEEL_DARK);
+            plainBox(m, lo, hi, 0.12, H, -D - WALL, D + WALL, STEEL);
+            plainBox(m, lo - (s < 0 ? 0 : 0.004), hi + (s < 0 ? 0.004 : 0), 0, 0.12, -D - WALL, D + WALL, STEEL_DARK);
         }
         // the handrail and its brackets
         const rx = s * (W - 0.06);
-        box(m, rx - 0.02, rx + 0.02, 0.88, 0.92, -D + 0.15, D - 0.15, ALU);
-        for (const z of [-D + 0.25, D - 0.25]) box(m, Math.min(rx, s * W), Math.max(rx, s * W), 0.885, 0.915, z - 0.015, z + 0.015, ALU);
+        plainBox(m, rx - 0.02, rx + 0.02, 0.88, 0.92, -D + 0.15, D - 0.15, ALU);
+        for (const z of [-D + 0.25, D - 0.25]) plainBox(m, Math.min(rx, s * W), Math.max(rx, s * W), 0.885, 0.915, z - 0.015, z + 0.015, ALU);
     }
     // the door walls: jambs and the header round each doorway, or a whole wall
     for (const side of [1, -1] as const) {
         const z0 = side * D, z1 = side * (D + WALL), lo = Math.min(z0, z1), hi = Math.max(z0, z1);
-        if (!sides.includes(side)) { box(m, -W - WALL, W + WALL, 0, H, lo, hi, STEEL); continue; }
-        for (const s of [-1, 1]) box(m, Math.min(s * dw / 2, s * (W + WALL)), Math.max(s * dw / 2, s * (W + WALL)), 0, H, lo, hi, STEEL);
-        box(m, -dw / 2, dw / 2, dh, H, lo, hi, STEEL);
+        if (!sides.includes(side)) { plainBox(m, -W - WALL, W + WALL, 0, H, lo, hi, STEEL); continue; }
+        for (const s of [-1, 1]) plainBox(m, Math.min(s * dw / 2, s * (W + WALL)), Math.max(s * dw / 2, s * (W + WALL)), 0, H, lo, hi, STEEL);
+        plainBox(m, -dw / 2, dw / 2, dh, H, lo, hi, STEEL);
     }
     // the button panel: on the jamb right of the first doorway, inside, a button per stop
     {
         const side = sides[0]!, z = side * (D - 0.006), x = (dw / 2 + Math.min(W, dw / 2 + 0.25)) / 2;
         const zIn = side * (D - 0.012);
-        box(m, x - 0.07, x + 0.07, 0.85, 1.45, Math.min(z, zIn), Math.max(z, zIn), STEEL_DARK);
+        plainBox(m, x - 0.07, x + 0.07, 0.85, 1.45, Math.min(z, zIn), Math.max(z, zIn), STEEL_DARK);
         l.stops.forEach((_, i) => {
             const y = 0.95 + i * 0.09, zb = side * (D - 0.022);
-            box(m, x - 0.025, x + 0.025, y, y + 0.05, Math.min(zIn, zb), Math.max(zIn, zb), BUTTON);
+            plainBox(m, x - 0.025, x + 0.025, y, y + 0.05, Math.min(zIn, zb), Math.max(zIn, zb), BUTTON);
         });
     }
 
@@ -148,9 +137,9 @@ export function buildLift(l: Lift): LiftView {
         group.position.set(x, st.y, z);
         group.rotation.y = yaw + (st.side < 0 ? Math.PI : 0);   // its own frame: +z out of the shaft
         const f = new MeshBuilder(), o = plane + 0.1, t = 0.08;
-        for (const s of [-1, 1]) box(f, Math.min(s * dw / 2, s * (dw / 2 + t)), Math.max(s * dw / 2, s * (dw / 2 + t)), 0, dh + t, plane, o, ALU);
-        box(f, -dw / 2, dw / 2, dh, dh + t, plane, o, ALU);
-        box(f, -dw / 2 - 0.05, dw / 2 + 0.05, -0.03, 0.002, plane - 0.04, plane + 0.14, ALU);
+        for (const s of [-1, 1]) plainBox(f, Math.min(s * dw / 2, s * (dw / 2 + t)), Math.max(s * dw / 2, s * (dw / 2 + t)), 0, dh + t, plane, o, ALU);
+        plainBox(f, -dw / 2, dw / 2, dh, dh + t, plane, o, ALU);
+        plainBox(f, -dw / 2 - 0.05, dw / 2 + 0.05, -0.03, 0.002, plane - 0.04, plane + 0.14, ALU);
         const fg = f.geometry();
         geos.push(fg);
         const frame = new Mesh(fg, steelMat);
