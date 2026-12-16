@@ -9,9 +9,11 @@
 // The generated footprint and floor level stay (the physics collider is the generated block).
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type DoorOptions, type WindowOptions } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, createBuildingMaterial, footprintUV, frameBox, gableRoof, ringWalls, steps, wallFan, windowWithSill, type DoorOptions,
+    type WindowOptions,
+} from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { footprintUV, ringWalls, steps, wallFan, windowWithSill } from '../../../+0_+0/kit.ts';
 
 const C = {
     red: new Color('#8a2a20'), white: new Color('#f1efe8'), plinth: new Color('#7d7a74'),
