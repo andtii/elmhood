@@ -1,0 +1,7 @@
+/* Hjältedagen's armour switch (SuitButton.tsx): bottom left, above the mic chip; on a phone under the top bar */
+.suit-btn { position: absolute; left: var(--edge-l); bottom: 64px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: #2E3A5Cd9; color: #F6EFE4; font: 600 14px Nunito, sans-serif; pointer-events: auto; cursor: pointer; }
+.suit-btn.on { background: #B3262A; box-shadow: 0 0 0 2px #E3B341 inset; }
+.suit-dot { width: 12px; height: 12px; border-radius: 50%; background: #E3B341; box-shadow: 0 0 6px #BDF3FF; }
+@media (pointer: coarse) {
+  .suit-btn { bottom: auto; top: calc(var(--banner-top, 0px) + 64px); left: 12px; height: 36px; font-size: 13px; }
+}

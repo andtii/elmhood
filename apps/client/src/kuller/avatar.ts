@@ -13,13 +13,15 @@ import { nameTag } from '../player/avatar.ts';
 import { buildFigure, FB } from './figure.ts';
 import { makeFigureAnimator, type Expression } from './animate.ts';
 import type { CharacterLook } from './look.ts';
+import type { Costume } from './costume.ts';
 import { TrackGear } from '../elljus/gear.ts';
 import { SkateGear } from '../skating/gear.ts';
 import { SledGear } from '../sledding/gear.ts';
 
-export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false): Avatar {
+/** `costume`: a suit over the figure for a day's event (costume.ts). */
+export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume): Avatar {
     const g = new Group();
-    const fig = buildFigure(look, child);
+    const fig = buildFigure(look, child, costume);
     g.add(fig.mesh);
     const anim = makeFigureAnimator(fig.bones, fig.dims, fig.mesh, seed);
     anim.update(0, 0, 'idle');

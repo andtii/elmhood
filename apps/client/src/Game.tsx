@@ -45,6 +45,8 @@ import { Shops } from './places/Shops.tsx';
 import { Routine } from './places/Routine.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
+import { Heroes } from './heroes/Heroes.tsx';
+import { SuitButton } from './heroes/SuitButton.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { Portrait } from './mobile/Portrait.tsx';
@@ -262,6 +264,7 @@ const Hud = component(() => () => (
         <AccountPanel />
         <EmoteWheel />
         <VoicePanel />
+        <SuitButton />
         <HallHud />
         <ScreenHud />
         <EventsView />
@@ -328,6 +331,7 @@ export const Game = component((ctx) => {
                     <RemotePlayers />
                     <Bikes />
                     <Commuters />
+                    <Heroes />
                     <Townsfolk />
                     <Trains />
                     <Planes />

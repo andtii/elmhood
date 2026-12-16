@@ -1611,3 +1611,19 @@ Design, and what is known of each crossing: `docs/design/crossings.md`.
 - Everything goes by the shared clock, so everyone sees the same barrier move. A barrier that is down is solid, and pushes aside whoever it comes down on; players aren't stopped otherwise.
 - A bus is where its timetable has it, so its wait is worked out in the timetable's time: it brakes, stands at the line (behind the buses there before it), sets off and makes up the time. Whether it stops is settled when the light comes on. The buses' boards don't count the wait as a delay. Cars and buses still don't see each other, here as elsewhere.
 - Dev: `?crossings=down` holds them all closed (`&buses=7.6`: with buses waiting on Skånevägen), `?crossings=off` leaves them out. `__elmhood.crossings()` (`?probe=1`) lists them, `__elmhood.addTrain('sj,-,N,60')` sends a train through in a minute (as `?train=`).
+
+## 58. Hjältedagen (core area `heroes`)
+
+A day's event, on until 17 December 2026 at 11:00 Swedish time (`HERO_DAY_END` in `heroes/day.ts`), then gone by itself for everyone, by the server clock.
+
+| What | Where |
+|---|---|
+| When it is on (pure, tested); `?heroes=on` / `?heroes=off` | `apps/client/src/heroes/day.ts` |
+| Who walks where and does which trick when (pure, tested: loops 3 m from the buildings) | `apps/client/src/heroes/cast.ts` |
+| Drawing them, their tricks (green lightning, flying, a stomp's ring, a shield, a spin) | `heroes/Heroes.tsx`, `heroes/effects.ts` |
+| Costumes over a Kuller figure (still one mesh) | `apps/client/src/kuller/costume.ts` (`buildFigure(look, child, costume)`) |
+| The player's armour: the button, kept on the device, sent as `EntityState.costume`; the server passes on only names it knows | `heroes/SuitButton.tsx`, `heroes/suit.ts`; `packages/protocol/src/costume.ts` |
+
+- Like the commuters, the cast is not on the network: every client works out the same places and tricks from the server clock.
+- The tyrant and the heroes are made for the game, in the Kuller style; they copy no film or comic character.
+- To take it out after the day: delete `apps/client/src/heroes/`, its two lines in `Game.tsx`, the costume lines in `Player.tsx`, `net.ts` and `RemotePlayers.tsx`, and this section. `costume.ts` and `EntityState.costume` can stay for the next event.
