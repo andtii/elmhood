@@ -8,61 +8,26 @@
 //
 // The mailed codes are read from the dev server's output. Passkeys come from Chrome's virtual
 // authenticator, which shows no dialog. --out: pictures of each step.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
-import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { GAME, PLAYERS, check, device as newDevice, mailedCode, noErrors, pastCreator, picture, run, stopDrawing, type Device, type Passkey } from './signInDevice.ts';
 
-const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? '' : process.argv[i + 1] ?? ''; };
-const ROOT = resolve(import.meta.dirname, '..', '..');
-const FILE = join(ROOT, WORKTREE_FILE), PLAYERS = join(ROOT, 'apps/client/node_modules/.elmhood-players.json');
-const info = (existsSync(FILE) && parseWorktreeInfo(readFileSync(FILE, 'utf8'))) || portsFor(0);
-// not 127.0.0.1: a passkey belongs to a name
-const URL_ = `http://localhost:${process.env.ELMHOOD_CLIENT_PORT ?? info.clientPort}`;
-const MAIL = arg('mail'), OUT = arg('out');
 const EMAIL = `asa${Date.now()}@example.se`, NAME = `Asa ${String(Date.now()).slice(-4)}`;
 
-let failed = 0;
-const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
-const picture = async (p: Page, name: string) => { if (OUT) await p.screenshot({ path: join(OUT, `${name}.png`) }); };
-
-async function mailedCode(after: number, to = EMAIL): Promise<string> {
-    for (let i = 0; i < 100; i++) {
-        const all = [...readFileSync(MAIL, 'utf8').matchAll(new RegExp(`\\[mail\\] ${to.replaceAll('.', '\\.')}: (\\d{6})`, 'g'))];
-        if (all.length > after) return all.at(-1)![1]!;
-        await new Promise((ok) => setTimeout(ok, 100));
-    }
-    throw new Error(`no mail to ${to} in ${MAIL}`);
-}
 let mails = 0;
 
-const browsers: Browser[] = [];
-/** A device: its own browser and cookies, and an authenticator (`keys`: passkeys synced to it). */
-async function device(opts: BrowserContextOptions, keys: Passkey[] = []) {
-    const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-    browsers.push(browser);
-    const ctx = await browser.newContext(opts);
-    const page = await ctx.newPage();
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    const cdp = await ctx.newCDPSession(page);
-    await cdp.send('WebAuthn.enable');
-    const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-    for (const credential of keys) await cdp.send('WebAuthn.addCredential', { authenticatorId, credential });
-    await page.goto(`${URL_}/?probe=1&deer=calm&traffic=off`, { waitUntil: 'domcontentloaded' });
-    return { page, errors, keys: async () => (await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials };
+/** A device on the title screen. */
+async function device(opts: Parameters<typeof newDevice>[0], keys: Passkey[] = []) {
+    const d = await newDevice(opts, keys);
+    await d.page.goto(GAME, { waitUntil: 'domcontentloaded' });
+    return d;
 }
-type Device = Awaited<ReturnType<typeof device>>;
-type Passkey = Awaited<ReturnType<Device['keys']>>[number];
 
 /** Past the figure creator, into the game. */
 async function inGame(d: Device) {
-    await d.page.locator('.kc-go, .hud').first().waitFor({ timeout: 60000 });
-    if (await d.page.locator('.kc-go').isVisible()) await d.page.locator('.kc-go').click();
+    await pastCreator(d.page);
     await d.page.locator('.hud').waitFor({ timeout: 60000 });
     await d.page.waitForFunction(() => (window as unknown as { __elmhood?: { state?(): { id: number } } }).__elmhood?.state?.().id! >= 0, undefined, { timeout: 60000 });
-    // software WebGL draws the town slowly: don't
-    await d.page.evaluate(() => (window as unknown as { __elmhood: { draw?(on: boolean): void } }).__elmhood.draw?.(false));
+    await stopDrawing(d.page);
 }
 const who = (d: Device) => d.page.evaluate(async () => {
     const r = await fetch('/api/account');
@@ -79,7 +44,7 @@ async function byMail(d: Device, where: string) {
     await d.page.locator(`${where} .sign-age input`).check();
     await d.page.locator(`${where} .sign-go`).click();
     await d.page.locator(`${where} .sign-code`).waitFor();
-    await d.page.locator(`${where} .sign-code`).fill(await mailedCode(mails++));
+    await d.page.locator(`${where} .sign-code`).fill(await mailedCode(mails++, EMAIL));
 }
 
 /** Somebody new, from a fresh browser: title screen, code, name, town. */
@@ -144,7 +109,7 @@ async function someoneNew() {
     writeFileSync(PLAYERS, JSON.stringify(rows));
     await g.page.context().addCookies([{ name: 'eh_n', value: `flow-${sub}`, domain: 'localhost', path: '/api/account', httpOnly: true, sameSite: 'Lax' }]);
     await g.page.evaluate((n) => sessionStorage.setItem('elmhood:ticket-name', n), `G ${name}`);
-    await g.page.goto(`${URL_}/?probe=1&deer=calm&traffic=off&konto=namn`, { waitUntil: 'domcontentloaded' });
+    await g.page.goto(`${GAME}&konto=namn`, { waitUntil: 'domcontentloaded' });
     await g.page.locator('.sign-name').waitFor({ timeout: 30000 });
     await picture(g.page, 'n7-google');
     check((await g.page.locator('.sign-name').inputValue()) === `G ${name}`, 'back from Google, new here: asked for a name, the ticket\'s filled in');
@@ -154,11 +119,11 @@ async function someoneNew() {
     await inGame(g);
     const gw = await who(g);
     check(gw.kind === 'account' && gw.name === `Go ${name}` && gw.methods[0]?.type === 'google', `and is in town with an account: "${gw.name}"`);
-    for (const [n, x] of [['new', d], ['Google', g]] as const) check(x.errors.length === 0, `no errors for the ${n} one${x.errors.length ? `: ${x.errors.join('; ')}` : ''}`);
+    noErrors([['new', d], ['Google', g]], (n) => `for the ${n} one`);
     for (const x of [d, g]) await x.page.context().browser()!.close();
 }
 
-try {
+await run(async () => {
     await someoneNew();
     // the first device: a guest, then an account
     const a = await device({ viewport: { width: 1100, height: 760 } });
@@ -189,7 +154,7 @@ try {
     check(!(await a.page.locator('.account-panel .sign-in').innerText()).includes('passkey'), 'an account without a passkey isn\'t asked to confirm with one');
     await picture(a.page, '3b-confirm');
     await a.page.locator('.account-panel .sign-in .sign-go').click();
-    await a.page.locator('.account-panel .sign-code').fill(await mailedCode(mails++));
+    await a.page.locator('.account-panel .sign-code').fill(await mailedCode(mails++, EMAIL));
     await a.page.locator('.account-panel .sign-go', { hasText: 'Skapa passkey' }).waitFor();
     await picture(a.page, '3c-make');
     await a.page.locator('.account-panel .sign-go', { hasText: 'Skapa passkey' }).click();
@@ -271,11 +236,5 @@ try {
     check(gone.kind === 'none', 'the account is deleted: nobody is signed in');
     const c2 = await a.page.evaluate(async () => (await (await fetch('/api/account')).json()) as { kind: string });
     check(c2.kind === 'none', 'on the other devices too');
-    for (const [n, d] of [['first', a], ['phone', b], ['third', c]] as const) check(d.errors.length === 0, `no errors on the ${n} device${d.errors.length ? `: ${d.errors.join('; ')}` : ''}`);
-} catch (e) {
-    check(false, (e as Error).message);
-    for (const [i, b] of browsers.entries()) for (const p of b.contexts().flatMap((c) => c.pages())) await picture(p, `failed-${i}`);
-} finally {
-    for (const b of browsers) await b.close();
-}
-process.exit(failed ? 1 : 0);
+    noErrors([['first', a], ['phone', b], ['third', c]]);
+});

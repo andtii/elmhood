@@ -2,34 +2,17 @@
 // one: the same steps on it and on the store the other tests use must come out the same.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { d1AccountStore, d1AdminStore, forgetOld, keepRun, makeSchema } from '../../deploy/cloudflare/src/players.ts';
 import { memoryAccountStore, type AccountStore, type Credential } from '../../packages/protocol/src/signin.ts';
 import { memoryAdminStore, type AdminStore } from '../../packages/protocol/src/admin.ts';
 import type { LogEntry } from '../../packages/protocol/src/adminTypes.ts';
 import { PLAIN, type PlayerRow } from '../../packages/protocol/src/accounts.ts';
+import { d1 } from './d1Sqlite.ts';
 
 const NOW = 1_800_000_000;
 const DAY = 24 * 3600;
 
-/** As much of D1 as the Worker uses. */
-function d1(db: DatabaseSync) {
-    const prepare = (sql: string) => {
-        let args: SQLInputValue[] = [];
-        const st = {
-            bind: (...a: SQLInputValue[]) => { args = a; return st; },
-            first: async () => db.prepare(sql).get(...args) ?? null,
-            all: async () => ({ results: db.prepare(sql).all(...args) }),
-            run: async () => db.prepare(sql).run(...args),
-        };
-        return st;
-    };
-    const batch = async (list: ReturnType<typeof prepare>[]) => {
-        db.exec('BEGIN');
-        try { for (const s of list) await s.run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-    };
-    return { prepare, batch } as unknown as Parameters<typeof d1AccountStore>[0];
-}
 async function sqlite(before = '') {
     const db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON');

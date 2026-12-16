@@ -19,23 +19,23 @@ import { SIZES } from '../../packages/protocol/src/containerSize.ts';
 import { localLeader } from './loadlocal.ts';
 import { slowWay } from './slowway.ts';
 import { buildLoadTown } from './loadtown.ts';
+import { opt } from './args.ts';
 
-const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? undefined : process.argv[i + 1]; };
 const ROOT = resolve(import.meta.dirname, '..', '..'), file = join(ROOT, WORKTREE_FILE);
 const ports = (existsSync(file) && parseWorktreeInfo(readFileSync(file, 'utf8'))) || portsFor(0);
-const size = SIZES[arg('size') ?? ''], cores = Number(arg('cores') ?? size?.cores ?? 0);
-if (arg('size') && !size) { console.error(`--size: ${Object.keys(SIZES).join(' or ')}`); process.exit(2); }
+const size = SIZES[opt('size') ?? ''], cores = Number(opt('cores') ?? size?.cores ?? 0);
+if (opt('size') && !size) { console.error(`--size: ${Object.keys(SIZES).join(' or ')}`); process.exit(2); }
 const key = (cores ? 'load-box' : undefined) ?? process.env.JOIN_KEY ?? (existsSync(join(ROOT, 'server/.env')) ? /^JOIN_KEY=(.+)$/m.exec(readFileSync(join(ROOT, 'server/.env'), 'utf8'))?.[1]?.trim() : undefined);
 if (!key) { console.error('Set JOIN_KEY, the same as the server has (or in server/.env).'); process.exit(2); }
 
-const minutes = Number(arg('minutes') ?? 1), players = Number(arg('players') ?? 10);
-const setup = readSetup({ name: 'pnpm load', players, minutes, arrive: Number(arg('arrive') ?? Math.min(15, minutes * 20)), at: arg('where') ?? 'spread', guard: !process.argv.includes('--no-guard') });
+const minutes = Number(opt('minutes') ?? 1), players = Number(opt('players') ?? 10);
+const setup = readSetup({ name: 'pnpm load', players, minutes, arrive: Number(opt('arrive') ?? Math.min(15, minutes * 20)), at: opt('where') ?? 'spread', guard: !process.argv.includes('--no-guard') });
 if (typeof setup === 'string') { console.error(setup); process.exit(2); }
 
 const port = Number(process.env.ELMHOOD_SERVER_PORT ?? ports.serverPort);
-const box = cores ? await startBox({ root: ROOT, server: arg('server') ?? buildLinuxServer(ROOT), port, key, cores, memory: Number(arg('memory') ?? size?.memory ?? 256) }) : null;
+const box = cores ? await startBox({ root: ROOT, server: opt('server') ?? buildLinuxServer(ROOT), port, key, cores, memory: Number(opt('memory') ?? size?.memory ?? 256) }) : null;
 process.on('exit', () => box?.stop());
-const town = buildLoadTown(ROOT), way = Number(arg('way') ?? 0), leader = localLeader({ port, players: way ? (await slowWay(port, way)).port : undefined, key, town: () => town });
+const town = buildLoadTown(ROOT), way = Number(opt('way') ?? 0), leader = localLeader({ port, players: way ? (await slowWay(port, way)).port : undefined, key, town: () => town });
 const no = await leader.start(setup, '');
 if (no) { console.error(no); process.exit(1); }
 process.on('SIGINT', () => void leader.end('asked', 'Avbrutet.'));
@@ -57,7 +57,7 @@ for (let shown = 0; ;) {
     const full = r.rows.filter((x) => x.at > setup.arrive + 10), mid = (pick: (x: Row) => number) => full.map(pick).sort((a, b) => a - b)[Math.floor(full.length / 2)] ?? -1, top = (pick: (x: Row) => number) => Math.max(-1, ...full.map(pick));
     console.log(`All in: late 95 % ${mid((x) => x.late)} ms (worst ${top((x) => x.late)}), half ${mid((x) => x.half)} ms; work ${mid((x) => x.work).toFixed(1)} ms, longest ${top((x) => x.workMax).toFixed(0)}; gap ${top((x) => x.gap).toFixed(0)} ms; held back ${(mid((x) => x.throttled) * 100).toFixed(0)} %; ${mid((x) => x.cpu).toFixed(3)} cores; ${(top((x) => x.mem) / 1048576).toFixed(0)} MB; own ${top((x) => x.own)} ms`);
     console.log(`\n${loadReport([r])}`);
-    const out = arg('json');
+    const out = opt('json');
     if (out) writeFileSync(out, JSON.stringify(r));
     process.exit(r.left === 0 ? 0 : 1);
 }

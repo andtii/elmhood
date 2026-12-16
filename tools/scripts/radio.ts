@@ -27,6 +27,7 @@ import { elevenlabs } from './eleven.ts';
 import { report, weatherAt, type Phrase } from '../../packages/protocol/src/radioTalk.ts';
 import { REPORT_PAUSE } from '../../packages/protocol/src/radio.ts';
 import { parseFrontmatter, fencedUnder, parseClipLines, songFrom, stationClips, clipHash, chars, variantKey, lyricsOf, wordsHash, fileHash, type Song } from './radioContent.ts';
+import { flag, opt } from './args.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const RADIO = join(ROOT, 'town', 'radio');
@@ -40,8 +41,6 @@ type Config = { tts: { model: string; language: string; format: string }; voices
 const config: Config = JSON.parse(readFileSync(join(RADIO, 'radio.json'), 'utf8'));
 const args = process.argv.slice(2);
 const cmd = args[0] ?? 'status';
-const flag = (name: string) => args.includes(`--${name}`);
-const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 
 const readIf = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : '');
 const stationIds = () => readdirSync(join(RADIO, 'stations')).filter((d) => existsSync(join(RADIO, 'stations', d, 'station.json'))).sort();

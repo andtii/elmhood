@@ -19,21 +19,20 @@ import { buildGraph, len2, type RoadsJson } from '../../packages/traffic/src/gra
 import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
+import { opt } from './args.ts';
 
-const argv = process.argv.slice(2);
-const opt = (name: string, dflt: string) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
-const MINUTES = Number(opt('minutes', '180'));
-const SEEDS = opt('seeds', '1,2,3').split(',').map(Number);
-const BUSY = Number(opt('busy', '1'));
-const REPORT = Number(opt('report', '30'));
-const BOUND = Number(opt('bound', '180'));
+const MINUTES = Number(opt('minutes') ?? 180);
+const SEEDS = (opt('seeds') ?? '1,2,3').split(',').map(Number);
+const BUSY = Number(opt('busy') ?? 1);
+const REPORT = Number(opt('report') ?? 30);
+const BOUND = Number(opt('bound') ?? 180);
 const TICK = 1000 / 15;
 const WHY = ['moving', 'behind a car', 'for a junction', 'no room past a junction', 'giving way', 'for a person', 'for a prop', 'for a train', 'no room past a level crossing'];
 
 const root = new URL('../../', import.meta.url);
 const read = <T>(f: string) => JSON.parse(readFileSync(new URL(`town/${f}`, root), 'utf8')) as T;
-const AREA = opt('area', '');
-const TRAINS = opt('trains', 'on') !== 'off';
+const AREA = opt('area') ?? '';
+const TRAINS = (opt('trains') ?? 'on') !== 'off';
 const g = buildGraph(withLinks(read<RoadsJson>(AREA ? `areas/${AREA}/roads.gen.json` : 'roads.gen.json'), AREA, read<LinkFile>('links.gen.json')));
 const crossings = read<CrossingFile>('crossings.json').crossings.filter((c) => c.area === AREA);
 const P = g.paths;

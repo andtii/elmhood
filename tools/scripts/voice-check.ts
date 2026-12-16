@@ -19,13 +19,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+import { opt } from './args.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const f = join(ROOT, WORKTREE_FILE);
 const info = (existsSync(f) && parseWorktreeInfo(readFileSync(f, 'utf8'))) || portsFor(0);
 const argv = process.argv.slice(2);
-const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-const CHROME = opt('--chrome') ?? [
+const CHROME = opt('chrome') ?? [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome', '/usr/bin/chromium',

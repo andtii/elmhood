@@ -23,6 +23,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { elevenlabs as post } from './eleven.ts';
 import { chars, manifestOf, sfxJobs, voiceJobs, type Folk, type SfxJob, type VoiceJob } from './folkContent.ts';
+import { flag, opt } from './args.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const FOLK = join(ROOT, 'town', 'folk');
@@ -32,8 +33,6 @@ const AT_ONCE = 4;             // requests in flight
 const folk: Folk = JSON.parse(readFileSync(join(FOLK, 'folk.json'), 'utf8'));
 const args = process.argv.slice(2);
 const cmd = args[0] ?? 'status';
-const flag = (name: string) => args.includes(`--${name}`);
-const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 
 /** `up`: the hash of the take that is in R2 (`pnpm folk upload`); a take made since isn't up yet */
 type Index = Record<string, { hash: string; chars?: number; dur: number; up?: string }>;

@@ -14,13 +14,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+import { opt } from './args.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const f = join(ROOT, WORKTREE_FILE);
 const info = (existsSync(f) && parseWorktreeInfo(readFileSync(f, 'utf8'))) || portsFor(0);
 const argv = process.argv.slice(2);
-const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-const CHROME = opt('--chrome') ?? [
+const CHROME = opt('chrome') ?? [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
@@ -28,8 +28,8 @@ const CHROME = opt('--chrome') ?? [
 ].find(existsSync);
 if (!CHROME) { console.error('traffic-check: no Chrome found, pass --chrome <path>'); process.exit(1); }
 const CLIENT = `http://localhost:${info.clientPort}`;
-const [AX, AZ] = (opt('--at') ?? '60,-40').split(',').map(Number);
-const SECONDS = Number(opt('--seconds') ?? 30);
+const [AX, AZ] = (opt('at') ?? '60,-40').split(',').map(Number);
+const SECONDS = Number(opt('seconds') ?? 30);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Browser = { proc: ChildProcess; call: (expr: string) => Promise<unknown>; cdp: (method: string, params: object) => Promise<unknown>; close: () => void; dir: string };
@@ -145,7 +145,7 @@ async function carStopsForPlayer(A: Browser, B: Browser): Promise<{ ok: boolean;
         if (cb && cb[4] === 0) stoppedB = true;
         if (stoppedA && stoppedB && i >= 20) break;
     }
-    const stopShot = opt('--stop-shot');
+    const stopShot = opt('stop-shot');
     if (stopShot && stoppedB) { // B looks at the waiting car from behind: its brake lights are on
         const c = (await B.call(`window.__traffic.cars().find((c) => c[0] === ${id}) ?? null`)) as Car | null;
         if (c) {
@@ -279,7 +279,7 @@ try {
     await measure(B, A);
     if (worst > 1e-6 || shared === 0) { failed = true; console.log('FAIL: the clients disagree'); }
     else console.log('OK: both clients see the same cars at the same places');
-    const shot = opt('--shot');
+    const shot = opt('shot');
     if (shot) { // what B sees (it has traffic after the swap), standing at the roadside 25 m ahead of a car and facing it
         const list = ((await B.call(carsAt(''))) as Car[]).filter((c) => c[4] > 5);
         const c = list.sort((p, q) => Math.hypot(p[1] - AX, p[2] - AZ) - Math.hypot(q[1] - AX, q[2] - AZ))[0];
@@ -287,7 +287,7 @@ try {
             const [, x, z, yaw] = c;
             const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
             await B.call(`window.__traffic.teleport(${x + fx * 30 + rx * 7}, ${z + fz * 30 + rz * 7}, ${yaw + Math.PI + 0.25}), true`);
-            await sleep(Number(opt('--shot-wait') ?? 2500));
+            await sleep(Number(opt('shot-wait') ?? 2500));
         }
         const r = (await B.cdp('Page.captureScreenshot', { format: 'png' })) as { result?: { data?: string } };
         if (r.result?.data) { writeFileSync(shot, Buffer.from(r.result.data, 'base64')); console.log(`screenshot: ${shot}`); }
