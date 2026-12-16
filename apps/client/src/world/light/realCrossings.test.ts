@@ -19,10 +19,10 @@ const tileAt = (x: number, z: number) => { const tx = Math.floor(x / LIGHT), ty 
 const line = json<Graph>('line.gen.json');
 
 describe('level crossings in the towns', () => {
-    it('are all in town/crossings.json', () => {
+    it('are all in town/crossings.json, or on foot with a cross on each side among the tile\'s signs', () => {
         const areas = readdirSync(resolve(town, 'areas')).map((a) => `areas/${a}/rail.gen.json`).filter((f) => existsSync(resolve(town, f)));
         const tracks = ['rail.gen.json', ...areas].map((f) => segs(json<Graph>(f)));
-        const seen = new Set<string>(), lacks: string[] = [];
+        const seen = new Set<string>(), lacks: string[] = [], walked: string[] = [];
         for (const id of readdirSync(resolve(town, 'tiles'))) {
             if (!existsSync(resolve(town, 'tiles', id, 'tile.gen.json'))) continue;
             const t = json<{ bounds: { minX: number; minZ: number }; roads: { pts: [number, number][]; width: number; kind: string; h?: number[]; bridge?: boolean }[]; terrain: Parameters<typeof sampleGrid>[0][] }>(`tiles/${id}/tile.gen.json`);
@@ -30,10 +30,14 @@ describe('level crossings in the towns', () => {
             const roads = t.roads.filter((r) => !r.h && !r.bridge).map((r) => ({ pts: r.pts, w: r.width, kind: r.kind }));
             for (const rails of tracks) for (const c of crossingsOf(roads, rails, (x, z, top) => Math.abs(top - sampleGrid(t.terrain[0]!, x, z)) < 2, t.bounds.minX, t.bounds.minZ, LIGHT, 0)) {
                 const l = listed.find((o) => Math.hypot(o.x - c.x, o.z - c.z) < SAME);
-                if (l) seen.add(l.id); else lacks.push(`${c.kind} at ${c.x.toFixed(0)},${c.z.toFixed(0)} in ${id}`);
+                if (l) { seen.add(l.id); continue; }
+                const signs = existsSync(resolve(town, 'tiles', id, 'streets.gen.json')) ? json<{ signs?: { p: [number, number]; s?: string[] }[] }>(`tiles/${id}/streets.gen.json`).signs ?? [] : [];
+                const crosses = signs.filter((s) => s.s?.[0] === 'railway' && Math.hypot(s.p[0] - c.x, s.p[1] - c.z) < 12).length;
+                if (['footway', 'path', 'cycleway'].includes(c.kind) && crosses === 2) walked.push(id); else lacks.push(`${c.kind} at ${c.x.toFixed(0)},${c.z.toFixed(0)} in ${id}`);
             }
         }
         expect(lacks).toEqual([]);
+        expect(walked).toEqual(['+0_-4']);   // Gölshult
         expect([...seen].sort()).toEqual(listed.filter((c) => c.area !== 'country').map((c) => c.id).sort());
     });
 });

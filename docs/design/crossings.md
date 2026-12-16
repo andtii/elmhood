@@ -18,7 +18,12 @@ Before this no train in the game used the Olofström branch, so at Skånevägen 
 
 | Väg 636, Fälhult | 1941,3780 | 1 | no | none | the branch's, some 12 a day |
 
-The first four have a ground tile, Fälhult the light ground. Not built:
+The first four have a ground tile, Fälhult the light ground.
+
+Gölshultsvägen (106,934) is crossed on foot alone: a cross on each side and gates to walk round, no lights and no barriers. So it is not
+in `town/crossings.json` but in `RAIL_WALKS` (`tools/pipeline/src/street-fixes.ts`), and its crosses are among its tile's signs.
+
+Not built:
 
 - **Linnévägen in Diö (4953,-9183) and the road between Liatorp and Eneryda (10591,-14838) are not level crossings.**
   OSM has the railway on a bridge at both (ways 133539911, 309487651, 957659660, 957659663; 3.5 m headroom on
@@ -43,7 +48,7 @@ cells are made (`apps/client/src/world/light/crossings.ts`, pure), not listed: 1
 - **Between and beside the rails** lie concrete slabs level with them, with a groove inside each rail. They are solid.
   In the towns the rails are drawn in the asphalt (`railsIn`), as before. That these four have slabs is a guess.
 - **The cross** is the towns' (`apps/client/src/crossings/post.ts`): one on the right of each way in, none on paths, without
-  lights. A crossing that is in `town/crossings.json` gets its posts from there and none here.
+  lights. Gölshult's are the same (`world/props/signs.ts`). A crossing that is in `town/crossings.json` gets its posts from there and none here.
 - **Fälhult has lights and a bell but no barriers**, so it is in the list, with `barriers` `none` and `area` `country`: it
   closes by the same rule, is red and rings until the train has gone, and no town's cars look at it.
 - Every level crossing on a town's tile has to be in `town/crossings.json`: `realCrossings.test.ts` holds it.
@@ -135,6 +140,7 @@ road are: ask it before guessing. How they look was looked at on 2026-12-15 in M
 | Virdavägen ("Liatorp norra") | 10054, 2026-03-31 | full barriers with obstacle detectors, 2 tracks, frames 5 m on both sides | the same, the detectors aren't drawn |
 | Virestadsvägen ("Eneryda södra") | 10048, 2026-06-22 | full barriers with obstacle detectors, 3 tracks, frames 5 m on both sides | the same, the detectors aren't drawn |
 | Väg 636, Fälhult | 12341, 2025-08-12 | light and sound, no barriers, 1 track | the same; a post on the right only is a guess |
+| Gölshultsvägen | 12332 | cross and walkers' gates, 1 track | the same; that no cars use it is read from the gates |
 | 1571,3306, north of Fälhult | 12340 | cross and stop sign | the cross |
 | 2614,4801, north of Stränghult | 12343, 2026-01-26 | cross and stop sign | the cross |
 | 3681,6312, outside the kommun | 12346 | cross and stop sign | the cross |
