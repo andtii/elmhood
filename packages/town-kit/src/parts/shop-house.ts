@@ -28,10 +28,10 @@ export function blockWalls(m: MeshBuilder, f: LocalFrame, u0: number, u1: number
     };
 }
 
-/** A pair of glazed doors between panes. */
-export function glassEntrance(w: CladWall, a: number, wd: number, y: number, top = 2.8, colour = FRAME) {
+/** A pair of glazed doors between panes: each side in `cols`, or one about every 1.5 m. */
+export function glassEntrance(w: CladWall, a: number, wd: number, y: number, top = 2.8, colour = FRAME, cols?: number) {
     const dw = 2.2, side = (wd - dw) / 2;
-    if (side > 0.3) for (const d of [-1, 1]) glaze(w, a + d * (dw / 2 + side / 2), y, side - 0.08, top, { frame: colour, cols: Math.max(1, Math.round(side / 1.5)), rows: 1, fw: 0.08, depth: 0.14 });
+    if (side > 0.3) for (const d of [-1, 1]) glaze(w, a + d * (dw / 2 + side / 2), y, side - 0.08, top, { frame: colour, cols: cols ?? Math.max(1, Math.round(side / 1.5)), rows: 1, fw: 0.08, depth: 0.14 });
     w.door(a, y, dw, top - 0.45, { colour, casing: colour, casingW: 0.06, double: true, glazed: 0.9, fanlight: 0.4, sash: colour, crown: false });
 }
 
