@@ -1,6 +1,7 @@
 // Which places show a front on the street (an Öppet/Stängt plate, a lit sign), which of them are
 // near enough to draw, and where their things hang. Pure, tested.
-import type { PlaceKind, TownPlace } from '@elmhood/protocol';
+import { inRing, type PlaceKind, type TownPlace } from '@elmhood/protocol';
+import type { GenTile } from '@elmhood/town-kit';
 
 /** Kinds that have customers walking in from the street. */
 const FRONT = new Set<PlaceKind>(['grocery', 'shop', 'hair', 'cafe', 'restaurant', 'fastfood', 'bank', 'pharmacy', 'library', 'museum', 'culture']);
@@ -97,15 +98,15 @@ const LOOK_FAR = 16, LOOK_COS = Math.cos(0.4);
 /**
  * The place whose door the camera looks at, from outside it: near the player, in front of the
  * camera, the one nearest the middle of the view. (cx, cz) the camera, (fx, fz) the way it looks
- * on the map.
+ * on the map. `skip`: places that have no tag now (the house one stands in: `inHouse`).
  */
-export function lookedAt(list: TownPlace[], px: number, pz: number, cx: number, cz: number, fx: number, fz: number): TownPlace | null {
+export function lookedAt(list: TownPlace[], px: number, pz: number, cx: number, cz: number, fx: number, fz: number, skip?: (p: TownPlace) => boolean): TownPlace | null {
     let best: TownPlace | null = null, bestScore = -Infinity;
     for (const p of list) {
         const d = p.door;
         if (!d) continue;
         const dx = d.x - px, dz = d.z - pz, dist = Math.hypot(dx, dz);
-        if (dist > LOOK_FAR || dx * d.nx + dz * d.nz > 0.5) continue;        // too far, or behind its wall
+        if (dist > LOOK_FAR || dx * d.nx + dz * d.nz > 0.5 || skip?.(p)) continue;        // too far, or behind its wall
         const vx = d.x - cx, vz = d.z - cz, v = Math.hypot(vx, vz) || 1;
         const c = (vx * fx + vz * fz) / v;
         if (c < LOOK_COS) continue;
@@ -113,4 +114,11 @@ export function lookedAt(list: TownPlace[], px: number, pz: number, cx: number, 
         if (score > bestScore) { bestScore = score; best = p; }
     }
     return best;
+}
+
+/** Whether `p` is in the house somebody at (x, z) is in: from its rooms, a pub's cellar too, one sees no
+ *  sign over its street door, nor its neighbours' in the same house. `buildings`: those of `p`'s tile. */
+export function inHouse(p: TownPlace, x: number, z: number, buildings: readonly Pick<GenTile['buildings'][0], 'id' | 'footprint'>[] = []): boolean {
+    const b = p.b && buildings.find((q) => q.id === p.b);
+    return !!b && inRing(b.footprint, x, z);
 }

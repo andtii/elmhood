@@ -22,6 +22,10 @@ export function waitingAt(board: Board, games: GameInfo[]): GameInfo | null {
     return games.find((g) => g.board === board.id && g.phase === 'lobby' && g.players.length < boardMax(board.kind)) ?? null;
 }
 
+/** Whether `g` is being played at a table (pool, shuffleboard, pingis): its score has the top of the screen. */
+export const atTable = (g: GameInfo | null, boards: Board[] = BOARDS): boolean =>
+    !!g && (g.phase === 'playing' || g.phase === 'counting') && boards.some((b) => b.id === g.board && !!b.table);
+
 /** A game's sign on its prompt and marker. */
 export const boardIcon = (b: Board) => (b.kind === 'kurragomma' ? '🙈' : b.kind === 'minigolf' ? '⛳' : b.kind === 'innebandy' ? '🏑' : b.kind === 'fotboll' ? '⚽' : b.kind === 'hockey' ? '🏒' : b.kind === 'badminton' ? '🏸' : b.kind === 'pool' ? '🎱' : b.kind === 'shuffleboard' ? '🥌' : b.kind === 'pingis' ? '🏓' : '🥏');
 
