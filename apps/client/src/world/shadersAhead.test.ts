@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
-import { ahead, shaderOf, shadersAhead, shadersFor } from './shadersAhead.ts';
+import { ahead, shaderOf, shadersAhead, shadersFor, waits } from './shadersAhead.ts';
 
 const camera = new PerspectiveCamera(), geo = new BoxGeometry();
 afterEach(() => { ahead.on = true; });
@@ -98,7 +98,7 @@ describe('shadersAhead', () => {
         expect(shown).toBe(2);
         await shadersFor(tile); // no canvas: nothing to wait for
     });
-    it('compiles them itself, a few a frame, where the driver can\'t beside the page (WebKit)', () => {
+    it('compiles them itself, a few a frame, where the driver can\'t beside the page', () => {
         const linked: object[] = [];
         const s = made((h) => ({
             compileAsync: () => { throw new Error('not without KHR_parallel_shader_compile'); },
@@ -121,6 +121,26 @@ describe('shadersAhead', () => {
         it2.step(camera, 5);
         expect(s.frame(...ms)).toEqual(ms);
         expect(it2.waiting()).toBe(0);
+    });
+    it('tells what they cost: to ready, asking for one, the first picture with one and not the next', async () => {
+        Object.assign(waits, { n: 0, ready: 0, ask: 0, draw: 0 });
+        const s = made((h) => ({ renderBufferDirect: () => h.wait(cost) })), a = new Mesh(geo, new MeshStandardMaterial()), b = new Mesh(geo, new MeshStandardMaterial({ color: 'red' }));
+        let cost = 40;
+        s.scene.add(a, b);
+        s.frame(a);
+        s.it.step(camera, 5);
+        s.wait(200);
+        s.compiled[0]!.ready();
+        await Promise.resolve();
+        s.frame(a);
+        cost = 90;
+        s.frame(a, b);
+        expect(waits).toEqual({ n: 1, beside: true, ready: 203, ask: 0, draw: 40 });
+        const own = made((h) => ({ extensions: { has: () => false }, compile: () => { h.wait(7); return new Set([a.material]); }, properties: { get: () => ({ currentProgram: { getUniforms: () => h.wait(60) } }) } }));
+        own.scene.add(a);
+        own.frame(a);
+        own.it.step(camera, 5);
+        expect(waits).toMatchObject({ n: 2, beside: false, ask: 67 });
     });
     it('tells shaders apart by what three.js makes new ones for', () => {
         const m = new MeshStandardMaterial(), n = new MeshStandardMaterial();
