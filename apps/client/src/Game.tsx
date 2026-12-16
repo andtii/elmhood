@@ -46,7 +46,6 @@ import { Routine } from './places/Routine.tsx';
 import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { Heroes } from './heroes/Heroes.tsx';
-import { SuitButton } from './heroes/SuitButton.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { Portrait } from './mobile/Portrait.tsx';
@@ -264,7 +263,6 @@ const Hud = component(() => () => (
         <AccountPanel />
         <EmoteWheel />
         <VoicePanel />
-        <SuitButton />
         <HallHud />
         <ScreenHud />
         <EventsView />

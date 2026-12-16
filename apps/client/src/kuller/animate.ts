@@ -9,7 +9,7 @@ import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
 /** Animation states: the movement ones come from the speed; the rest are gestures. */
-export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled';
+export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled';
 
 /** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
 export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
@@ -45,6 +45,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let tW = 0;                                   // skating (skating/)
     let lW = 0;                                   // on a pulka (sledding/): sitting low, legs out
     const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
+    let iW = 0;                                   // 'iron' (hjältedagen): the right palm held out in front
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
     let expr: Expression = 'glad';
@@ -72,6 +73,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         speed = approach(speed, sign * rawSpeed, 8, dt);
 
         wW = approach(wW, anim === 'wave' ? 1 : 0, 7, dt);
+        iW = approach(iW, anim === 'iron' ? 1 : 0, 6, dt);
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
         lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
@@ -163,6 +165,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
                 const wx = sg * (dims.R + 0.13 * k) + 0.05 * k * Math.sin(t * 13), wy = dims.top - 0.12 * k + 0.015 * k * Math.cos(t * 13);
                 v3.lerp(goal.set(wx, wy, -0.04 * k), wW);
             }
+            // iron: the right arm straight out in front at face height, palm forward
+            if (i === 0 && iW > 0.001) v3.lerp(goal.set(sg * 0.1 * k, mouthY - 0.02 * k + 0.004 * k * Math.sin(t * 9), front - 0.24 * k), iW);
             // blow: both hands cupped in front of the mouth, puffing
             if (bW > 0.001) v3.lerp(goal.set(sg * 0.045 * k, mouthY - 0.03 * k + 0.008 * k * Math.sin(t * 6), front - 0.07 * k - 0.01 * k * Math.sin(t * 3)), bW);
             // dance: hands up high, pumping in turn

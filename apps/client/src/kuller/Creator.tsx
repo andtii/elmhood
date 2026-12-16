@@ -21,22 +21,31 @@ import {
 import { saveProfileLook } from '../net/profile.ts';
 import { makePreview } from './Preview.ts';
 import { creator, closeCreator } from './creatorState.ts';
+import { COSTUMES } from './costume.ts';
+import { suit, setSuit } from '../heroes/suit.ts';
+import { heroDayAt } from '../heroes/day.ts';
+import { serverNow } from '../net/clock.ts';
 
 type ColourKey = 'skin' | 'hair' | 'jacket' | 'trousers' | 'knit';
 
 export const Creator = component((ctx) => {
     const st = ctx.signal({ look: { ...(savedLook() ?? DEFAULT_LOOK) } as CharacterLook });
+    // hjältedagen (heroes/day.ts): the armour is one more choice here, only while the day lasts
+    const heroDay = heroDayAt(serverNow());
+    const dress = ctx.signal({ on: heroDay && suit.on });
     let preview: ReturnType<typeof makePreview> | null = null;
     document.exitPointerLock?.();
 
-    const set = (next: CharacterLook) => { st.look = next; preview?.setLook(next); };
+    const worn = () => (dress.on ? COSTUMES.rustning : undefined);
+    const set = (next: CharacterLook) => { st.look = next; preview?.setLook(next, worn()); };
+    const wear = (on: boolean) => { dress.on = on; preview?.setLook(st.look, worn()); if (on) preview?.play('wave', 1.2); };
     const setColour = (key: ColourKey, v: string) => set({ ...st.look, [key]: v });
     const toggle = (a: Accessory) => {
         const on = st.look.accessories.includes(a);
         set({ ...st.look, accessories: on ? st.look.accessories.filter((x) => x !== a) : [...st.look.accessories, a] });
     };
     const shuffle = () => { set(randomLook(Math.random, true)); preview?.express('forvanad', 0.9); };
-    const go = () => { saveLook(st.look); saveProfileLook(st.look); closeCreator(); };
+    const go = () => { saveLook(st.look); saveProfileLook(st.look); if (heroDay) setSuit(dress.on); closeCreator(); };
 
     // keys typed here must not walk the player behind the creator
     const stop = (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape' && !creator.first) closeCreator(); };
@@ -51,7 +60,7 @@ export const Creator = component((ctx) => {
     const mount = (el: HTMLElement | null) => {
         if (!el || preview) return;
         preview = makePreview(el);
-        preview.setLook(st.look);
+        preview.setLook(st.look, worn());
         preview.play('wave', 1.6);
     };
 
@@ -100,6 +109,16 @@ export const Creator = component((ctx) => {
                     </div>
                 </div>
                 <div class="kc-right">
+                    {heroDay && <h2>Dräkt <span class="kc-tag">bara under hjältedagen</span></h2>}
+                    {heroDay && (
+                        <div class="kc-pills" role="radiogroup">
+                            {([[false, 'Ingen'], [true, 'Rustning']] as const).map(([on, label]) => (
+                                <button type="button" role="radio" aria-checked={dress.on === on} class={dress.on === on ? 'kc-pill on' : 'kc-pill'}
+                                    data-kind="costume" data-value={on ? 'rustning' : 'none'}
+                                    onClick={() => wear(on)}>{label}</button>
+                            ))}
+                        </div>
+                    )}
                     <h2>Hudton</h2>
                     {swatches('skin', SKIN)}
                     <h2>Frisyr</h2>

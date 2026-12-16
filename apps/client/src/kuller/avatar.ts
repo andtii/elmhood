@@ -8,6 +8,7 @@ import { Group, Sprite } from 'three';
 import { me } from '../state.ts';
 import { makeMug, makePuff } from '../emotes/props.ts';
 import { ahhSound, fartSound } from '../emotes/sound.ts';
+import { ironSound } from '../heroes/ironSound.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { nameTag } from '../player/avatar.ts';
 import { buildFigure, FB } from './figure.ts';
@@ -41,6 +42,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     const update = (dt: number, speed: number, a: string, dir?: number) => {
         if (a === 'fly' && last !== 'fly') surprised = 1.2;
         if (a === 'fart' && last !== 'fart') fartT = 0;
+        if (a === 'iron' && last !== 'iron') ironSound(near());
         last = a;
         // the fart lets go 0.45 s in: a puff behind and the sound
         if (fartT >= 0) {
