@@ -26,8 +26,8 @@ describe('labels', () => {
 
 describe('parts', () => {
     const stage = (scene: Scene) => {
-        let ratio = 1.25;
-        return { scene, camera: null!, gl: { getPixelRatio: () => ratio, setPixelRatio: (r: number) => { ratio = r; } } as unknown as WebGLRenderer } as Stage;
+        let ratio = 1.25, cut = false;
+        return { scene, camera: null!, gl: { getPixelRatio: () => ratio, setPixelRatio: (r: number) => { ratio = r; }, setScissorTest: (on: boolean) => { cut = on; }, setScissor: () => {}, isCut: () => cut } as unknown as WebGLRenderer } as Stage;
     };
     it('leaves out one group, and puts it back as it was', () => {
         const t = town(), s = stage(t.scene), all = [t.terrain, t.trees, t.house, t.car];
@@ -44,6 +44,7 @@ describe('parts', () => {
         for (const p of PARTS) p.off(s)();
         expect([t.terrain, t.trees, t.house, t.car].every((o) => o.layers.isEnabled(0))).toBe(true);
         expect(s.gl.getPixelRatio()).toBe(1.25);
+        expect((s.gl as unknown as { isCut(): boolean }).isCut()).toBe(false);
         expect(t.scene.overrideMaterial).toBeNull();
     });
     it('takes the middle, and blocks of about an eighth of a second', () => {
@@ -65,7 +66,7 @@ describe('the test in the report', () => {
         expect(runOf('', []).avg).toBeNaN();
     });
     it('tells what costs most first', () => {
-        const text = trialText([{ name: 'som det är', frames: 80, avg: 26.1, late: 0.56 }], { frame: 21, wall: 22.5, js: 4, shadows: 3.2, parts: [{ name: 'träd', saved: 1.5, low: 1.25, high: 2 }, { name: 'gator', saved: 4.25, low: 4, high: 5.5 }, { name: 'folk', saved: -0.1, low: -0.5, high: 0.3 }, { name: 'hus', saved: -0.3, low: -0.4, high: -0.1 }] });
+        const text = trialText([{ name: 'som det är', frames: 80, avg: 26.1, late: 0.56 }], { frame: 21, wall: 22.5, js: 4, shadows: 3.2, parts: [{ name: 'träd', saved: 1.5, low: 1.25, high: 2 }, { name: 'gator', saved: 4.25, low: 4, high: 5.5 }, { name: 'folk', saved: -0.1, low: -0.5, high: 0.3 }, { name: 'hus', saved: -0.3, low: -0.4, high: -0.1 }, { name: 'kontroll', pair: true, saved: -0.04, low: -0.11, high: 0.12 }, { name: 'sliprarna', pair: true, saved: 0.8, low: 0.25, high: 1.1 }] });
         expect(text.split('\n')).toEqual([
             'test, bilder i spelet (ms per bild, andel över 20 ms):',
             '  som det är: 26,1 ms, 56 %',
@@ -73,6 +74,9 @@ describe('the test in the report', () => {
             '  utan gator: -4,3 ms (-5,5 till -4,0)',
             '  utan träd: -1,5 ms (-2,0 till -1,3)',
             '  märks inte säkert: folk (-0,3 till 0,5), hus (0,1 till 0,4)',
+            'test, på prov mot som det är nu (ms per bild, mittersta hälften av varven):',
+            '  kontroll: +0,04 ms (-0,12 till +0,11)',
+            '  sliprarna: -0,80 ms (-1,10 till -0,25)',
         ]);
     });
 });

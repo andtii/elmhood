@@ -10,7 +10,7 @@ import { deckOver } from './decks.ts';
 import { buildRailBridges, trackFloor } from './bridges.ts';
 import {
     BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, LineBasicMaterial, LineSegments, Matrix4,
-    MeshStandardMaterial, Mesh, Quaternion, Vector3,
+    MeshStandardMaterial, Mesh, Quaternion, Vector3, type Object3D,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import type { Trimesh } from '../tileMeshes.ts';
@@ -102,7 +102,7 @@ const sleeperFar = (() => {
 const SLEEPER_CELL = 50, SLEEPER_LOD = { block: 55, slab: 110, none: 320 };
 
 /** A tile's sleepers: a station yard has seven thousand, so only those near the camera are detailed. */
-function sleeperMeshes(list: Matrix4[], into: { dispose(): void }[]): LOD[] {
+export function sleeperMeshes(list: Matrix4[], into: { dispose(): void }[]): LOD[] {
     const cells = new Map<string, Matrix4[]>();
     for (const m of list) {
         const k = `${Math.floor(m.elements[12] / SLEEPER_CELL)},${Math.floor(m.elements[14] / SLEEPER_CELL)}`;
@@ -131,6 +131,55 @@ function sleeperMeshes(list: Matrix4[], into: { dispose(): void }[]): LOD[] {
     });
 }
 const _v = new Vector3();
+
+/** On trial (meter/pairs.ts): the sleepers under `root` with their pads and clips only within about
+ *  `FAST_FAR` m of the camera (farther off a clip is little more than a pixel), and no face that the
+ *  ballast or the rail hides. Gives back what puts them as they are again. */
+const FAST_CELL = 25, FAST_FAR = 42;
+export function lighterSleepers(root: Object3D): () => void {
+    const P: number[] = [], N: number[] = [], C: number[] = [];
+    // `keep`: of the box's six faces (top, bottom, -z, +z, +x, -x), those that are seen
+    const some = (keep: number[], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: number[]) => {
+        const p: number[] = [], n: number[] = [], k: number[] = [], seen = (_: number, i: number) => keep.includes(Math.floor(i / 18));
+        box(p, n, k, x0, y0, z0, x1, y1, z1, c);
+        P.push(...p.filter(seen)); N.push(...n.filter(seen)); C.push(...k.filter(seen));
+    };
+    for (const x of [-RAIL_C, RAIL_C]) {
+        some([0], x - 0.09, 0, -0.08, x + 0.09, PAD, 0.08, [0.12, 0.12, 0.12]);
+        for (const side of [-1, 1]) some([0, 2, 3, side > 0 ? 4 : 5], x + side * 0.1 - 0.025, 0, -0.05, x + side * 0.1 + 0.025, 0.04, 0.05, [0.28, 0.27, 0.25]);
+    }
+    const fastenings = geo(P, N, C), near: InstancedMesh[] = [], cells = new Map<string, Matrix4[]>(), added = new Group();
+    root.traverse((o) => { if ((o as InstancedMesh).isInstancedMesh && (o as InstancedMesh).geometry === sleeperGeo) near.push(o as InstancedMesh); });
+    for (const im of near) {
+        for (let i = 0; i < im.count; i++) {
+            const m = new Matrix4();
+            im.getMatrixAt(i, m);
+            m.premultiply(im.parent!.matrixWorld);
+            const k = `${Math.floor(m.elements[12] / FAST_CELL)},${Math.floor(m.elements[14] / FAST_CELL)}`, c = cells.get(k);
+            if (c) c.push(m); else cells.set(k, [m]);
+        }
+        im.geometry = sleeperFar.block;
+    }
+    const made = [...cells.values()].map((c) => {
+        const lod = new LOD(), centre = new Vector3(), im = new InstancedMesh(fastenings, sleeperMat, c.length);
+        for (const m of c) centre.add(_v.setFromMatrixPosition(m));
+        lod.position.copy(centre.divideScalar(c.length));
+        c.forEach((m, i) => im.setMatrixAt(i, m.setPosition(m.elements[12] - centre.x, m.elements[13] - centre.y, m.elements[14] - centre.z)));
+        im.receiveShadow = true;
+        im.computeBoundingSphere();
+        lod.addLevel(im, 0);
+        lod.addLevel(new Group(), FAST_FAR);
+        added.add(lod);
+        return im;
+    });
+    root.add(added);
+    return () => {
+        root.remove(added);
+        for (const im of near) im.geometry = sleeperGeo;
+        for (const im of made) im.dispose();
+        fastenings.dispose();
+    };
+}
 
 /** H-beam mast, unit height (scaled per instance), with a foundation block. */
 const mastGeo = (() => {

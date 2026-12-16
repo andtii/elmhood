@@ -3,13 +3,15 @@
 // of the client), garbage collection, memory, and the stalls when tiles load.
 //
 //   pnpm perf [--page phone,desktop] [--spots square,stortorget,...] [--no-build] [--off townsfolk,gardens]
-//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--pieces] [--parts <file>] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
+//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--pieces] [--pairs] [--overlay] [--parts <file>] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
 //
 // The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
 // (--gpu draws them, with the machine's own graphics card, and prices the picture's parts), and times are the main
 // thread's own CPU time, not the clock's, so a busy machine changes them little. CPU times compare
 // between runs on one machine, not with a phone (about four to six times slower).
 // --pieces: what is drawn of hand-made content piece by piece, and the price of the largest.
+// --pairs: nothing but the ways on trial to draw the same cheaper, each against how it is drawn now (meter/pairs.ts).
+// --overlay: nothing but the performance overlay's own test ("Mät"), pressed as a player does, and the report it copies.
 // --parts: a script whose value is a list of meter/parts.ts' Parts of your own ([{ name, off: ({ gl, scene }) => back }]), priced too.
 // --profile: what the main thread is busy with while a spot's tiles load. --off and --query price a part of the client by leaving it out. --root measures another checkout
 // (an older main, with this branch's perf.ts and probe.ts copied in).
@@ -163,14 +165,28 @@ const n2 = (v: number) => v.toFixed(2);
 /** With the machine's graphics card: what a frame costs it, and how much less without each part
  *  (apps/client/src/meter/parts.ts). `labels`: what to price one by one too. */
 async function gpuCosts(page: Page, labels: string[], pieces: string[]): Promise<Prices> {
-    const r = await page.evaluate(([l, n, p]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number, p: string[]): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number, p as string[]), [labels, Number(opt('rounds') ?? 5), pieces] as const);
+    const r = await page.evaluate(([l, n, p, only]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number, p: string[], only: boolean): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number, p as string[], only as boolean), [labels, Number(opt('rounds') ?? 5), pieces, argv.includes('--pairs')] as const);
     if (opt('parts')) {
         const own = await page.evaluate(([src, n]) => (window as unknown as { __elmhood: { perf(): { price(p: Part[], n: number): Promise<Prices> } } }).__elmhood.perf().price((0, eval)(src as string) as Part[], n as number), [readFileSync(opt('parts')!, 'utf8'), Number(opt('rounds') ?? 5)] as const);
         r.parts.push(...own.parts);
     }
     console.log(`  GPU: ${r.frame.toFixed(2)} ms a frame (by the clock ${r.wall.toFixed(2)}, the page's own part ${r.js.toFixed(2)}), + ${r.shadows.toFixed(2)} with the shadow map drawn`);
-    for (const p of r.parts) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less without ${p.name} (${p.low.toFixed(2)} to ${p.high.toFixed(2)})`);
+    for (const p of r.parts.filter((x) => x.pair)) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less with, on trial, ${p.name} (${p.low.toFixed(2)} to ${p.high.toFixed(2)})`);
+    for (const p of r.parts.filter((x) => !x.pair)) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less without ${p.name} (${p.low.toFixed(2)} to ${p.high.toFixed(2)})`);
     return r;
+}
+
+/** `--overlay`: presses Mät, then Kopiera, and gives the report back. */
+async function overlayReport(page: Page): Promise<string> {
+    await page.evaluate(() => { const w = window as unknown as { copied: string }; w.copied = ''; navigator.clipboard.writeText = async (t) => { w.copied = t; }; });
+    const button = page.getByRole('button', { name: /^Mät/ }), t0 = Date.now();
+    await button.click();
+    await sleep(1000);
+    await until('Mät to be done', 240000, () => button.isEnabled(), 250);
+    console.log(`  Mät took ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    await page.getByRole('button', { name: /kopiera/i }).click();
+    await sleep(300);
+    return page.evaluate(() => (window as unknown as { copied: string }).copied);
 }
 
 /** `--shader`: the fragment shaders' text changed on its way to the graphics card, to price a piece of them. */
@@ -212,6 +228,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
         page.on('requestfinished', (r) => { got.push(r.sizes().then((z) => [r.url(), z.responseBodySize] as [string, number], () => [r.url(), 0] as [string, number])); });
         // a browser of its own clock: the same light, weather and people in every run
         const q = new URLSearchParams({ probe: '1', deer: 'calm', time: '12', date: '2026-06-10', weather: 'clear', ...Object.fromEntries(new URLSearchParams(opt('query') ?? '')) });
+        if (argv.includes('--overlay')) q.set('perf', '1');
         for (const f of opt('off')?.split(',') ?? []) q.set(f, 'off');
         const [x0, z0] = SPOTS[spots[0]!]!;
         q.set('pos', `${x0},${z0},0`);
@@ -256,6 +273,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
             if (argv.includes('--hand-made')) console.log(await page.evaluate(() => (window as any).__elmhood.perf().wide()));
             if (GPU) {
                 let pieces: [string, number, number][] = [];
+                if (argv.includes('--overlay')) { console.log(await overlayReport(page)); continue; }
                 if (argv.includes('--pieces')) {
                     // (what the report saw: looking the spot's own way)
                     await go(page, x, z, yaw0);

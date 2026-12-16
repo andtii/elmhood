@@ -3,6 +3,7 @@
 // on; off, it costs nothing.
 import type { BufferAttribute, BufferGeometry, Camera, Material, Object3D, Scene, WebGLRenderer } from 'three';
 import { labelOf, pieceOf } from './meter/labels.ts';
+import { PAIRS } from './meter/pairs.ts';
 import { labelled, PARTS, piece, price, type Part, type Prices } from './meter/parts.ts';
 
 type Row = { draws: number; tris: number; shadowDraws: number; shadowTris: number };
@@ -41,8 +42,8 @@ export function makePerf(gl: WebGLRenderer, scene: Scene, camera: () => Camera) 
     const label = (o: Object3D) => { let l = labels.get(o); if (l === undefined) labels.set(o, l = labelOf(o)); return l; };
     return {
         /** What a frame costs the graphics card, and how much less without each part (meter/parts.ts). */
-        prices(labels: string[], rounds: number, pieces: string[] = []): Promise<Prices> {
-            return price({ gl, scene, camera: camera() }, [...PARTS, ...labels.map(labelled), ...pieces.map(piece)], { rounds });
+        prices(labels: string[], rounds: number, pieces: string[] = [], pairsOnly = false): Promise<Prices> {
+            return price({ gl, scene, camera: camera() }, pairsOnly ? PAIRS : [...PARTS, ...PAIRS, ...labels.map(labelled), ...pieces.map(piece)], { rounds });
         },
         /** What a change of the picture saves: `parts` are made in the page by whoever asks (to price a shader against another). */
         price: (parts: Part[], rounds: number): Promise<Prices> => price({ gl, scene, camera: camera() }, parts, { rounds }),

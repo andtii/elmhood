@@ -76,7 +76,7 @@ const Panel = component((ctx) => {
             <header>
                 <b>{s.fps}</b>
                 {view.perfSmall ? <span>{s.lines[0]}</span> : <>
-                    <button disabled={s.testing} aria-label="Mät vad bilden kostar, del för del (en halv minut)" onClick={measure}>Mät</button>
+                    <button disabled={s.testing} aria-label="Mät vad bilden kostar, del för del (ungefär en minut)" onClick={measure}>Mät</button>
                     <button disabled={s.testing} onClick={take}>{s.copied || 'Kopiera rapport'}</button>
                 </>}
                 <button aria-label={view.perfSmall ? 'Visa mer' : 'Visa mindre'} onClick={() => { setPerfSmall(!view.perfSmall); look(); }}><Icon name={view.perfSmall ? 'down' : 'up'} size={14} /></button>

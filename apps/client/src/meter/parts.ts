@@ -9,10 +9,15 @@ import { ground } from '../sky/worldShading.ts';
 
 export type Stage = { gl: WebGLRenderer; scene: Scene; camera: Camera };
 /** A part of the picture: leaves it out, and gives back what puts it in again. */
-export type Part = { name: string; off(s: Stage): () => void };
+export type Part = {
+    name: string; off(s: Stage): () => void;
+    /** `off` doesn't leave it out but draws it another way, on trial (pairs.ts) */ pair?: boolean;
+    /** looks at it in each round: 1 unless it says */ times?: number;
+};
 export type Price = {
     name: string; /** ms a frame less without it: the middle of the rounds */ saved: number;
     /** between these lie the middle half of the rounds */ low: number; high: number;
+    /** a way on trial: what the picture costs less with it */ pair?: boolean;
 };
 export type Prices = {
     /** ms a frame, its shadow map not drawn: the card's own time, or the clock's where the browser doesn't tell */
@@ -52,6 +57,8 @@ let plain: MeshBasicMaterial | null = null;
 
 export const PARTS: Part[] = [
     { name: 'tre av fyra bildpunkter', off: ({ gl }) => { const was = gl.getPixelRatio(); gl.setPixelRatio(was / 2); return () => gl.setPixelRatio(was); } },
+    // (what the triangles cost before a pixel is coloured: the rest is the pixels')
+    { name: 'alla bildpunkter utom en', off: ({ gl }) => { gl.setScissorTest(true); gl.setScissor(0, 0, 1, 1); return () => { gl.setScissorTest(false); }; } },
     { name: 'ljus och ytor (allt i en färg)', off: ({ scene }) => { scene.overrideMaterial = plain ??= new MeshBasicMaterial({ color: '#808080' }); return () => { scene.overrideMaterial = null; }; } },
     { name: 'frost, snö och väta', off: () => { const { x, y, z } = ground; ground.set(0, 0, 0); return () => { ground.set(x, y, z); }; } },
     ...[...GROUPS.map(([name]) => name), 'annat'].map((name) => ({ name, off: without((l) => groupOf(l) === name) })),
@@ -142,11 +149,11 @@ async function priced(s: Stage, parts: readonly Part[], rounds: number, block: n
         step('skuggkartan', r / rounds);
         const a = await cost(s, n, false), b = await cost(s, n, true), c = await cost(s, n, false);
         shadow.push(ms(b) - (ms(a) + ms(c)) / 2);
-        const turn = [...parts.entries()];
+        const turn = [...parts.entries()].flatMap((e) => Array.from({ length: e[1].times ?? 1 }, () => e));
         if (r % 2) turn.reverse();
         for (const [k, [i, p]] of turn.entries()) {
             await breath();
-            step(p.name, (r + (k + 1) / (parts.length + 1)) / rounds);
+            step(p.name, (r + (k + 1) / (turn.length + 1)) / rounds);
             const before = await cost(s, n, false), back = p.off(s);
             let off: Cost;
             // (once first: what it takes to change is not what it costs)
@@ -157,7 +164,7 @@ async function priced(s: Stage, parts: readonly Part[], rounds: number, block: n
             for (const c of [before, after]) { whole.push(ms(c)); wall.push(c.wall); js.push(c.js); }
         }
     }
-    return { frame: median(whole), wall: median(wall), js: median(js), shadows: median(shadow), parts: parts.map((p, i) => { const [low, high] = middleHalf(saved[i]!); return { name: p.name, saved: median(saved[i]!), low, high }; }) };
+    return { frame: median(whole), wall: median(wall), js: median(js), shadows: median(shadow), parts: parts.map((p, i) => { const [low, high] = middleHalf(saved[i]!); return { name: p.name, ...(p.pair ? { pair: true } : {}), saved: median(saved[i]!), low, high }; }) };
 }
 
 /** One picture that isn't timed. */
