@@ -2,11 +2,12 @@
 // black 157 box in front of one of them, porches over the entrances and a canopy along the fronts.
 // Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, groundIn, signFace, steelDoor, type GenBuilding } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, glassEntrance, groundIn, postsAlong, shopCanopy, shopGableRoof, shopPorch, signFace, steelDoor, type GenBuilding, type ShopCanopy } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DOOR, PLINTH, STEEL, TRIM, blockAndCanopies, canopy, entrance, flip, gableRoofs, gableWall, pane, porch, postsAlong, type Canopy, type Gable, type Skin } from '../../retail.ts';
+import { CANOPY, DOOR, FRAME, PLINTH, SOFFIT, STEEL, TRIM, blockAndCanopies, flip, gableWall, pane, type Gable, type Skin } from '../../retail.ts';
 
-const SKIN: Skin = { panel: new Color('#777573'), ribbed: new Color('#6b6a69'), roof: new Color('#5c5f62'), seam: new Color('#4d5053') };
+const SKIN: Skin = { panel: new Color('#777573'), ribbed: new Color('#6b6a69') };
+const ROOFS = { roof: new Color('#5c5f62'), seam: new Color('#4d5053'), trim: TRIM };
 const SIDE = new Color('#777573'), PORCH_GREY = new Color('#6f6e6d'), PORCH_ROOF = new Color('#33363a'), BLACK = new Color('#1c1d1f'), STUB = new Color('#7d8184');
 
 /** u along the front from its north-west corner to its south-east one, v out south-west over the car park. */
@@ -22,7 +23,7 @@ const GABLES: Gable[] = [
     { a0: 48, a1: FRONT, peak: 66.8, eave: EAVE, top: 10.9, floor: 0.05 },   // Shoes & Bags
 ];
 const ENTRANCES = [{ u: 10, glass: 5.6, porch: 7.4 }, { u: 28, glass: 5.6, porch: 7.4 }, { u: 44, glass: 6.4, porch: 8 }, { u: 71.2, glass: 5.6, porch: 8.8 }];
-const CANOPIES: Canopy[] = GABLES.map((g, i) => {
+const CANOPIES: ShopCanopy[] = GABLES.map((g, i) => {
     const u0 = i ? g.a0 : 1.5, u1 = i === 3 ? FRONT + 2 : g.a1, half = ENTRANCES[i];
     return { u0, u1, v0: 2.1, v1: 5.2, y: g.floor + 3, posts: postsAlong(u0 + 0.25, u1 - 0.25, 5.6, [half.u]) };
 });
@@ -35,7 +36,7 @@ export default detail('handelsplats-157', (s) => {
 
     // ---- the front
     const front = new CladWall(m, f, 0, 0, 1, 0, 0, 1, FRONT);
-    for (const [i, e] of ENTRANCES.entries()) entrance(front, e.u, e.glass, GABLES[i].floor + 0.02);
+    for (const [i, e] of ENTRANCES.entries()) glassEntrance(front, e.u, e.glass, GABLES[i].floor + 0.02, 2.8, FRAME, 2);
     for (const [a0, a1] of [[48.8, 53.6], [54.6, 59.8], [61, 66.2], [75.4, 79.6]]) pane(front, (a0 + a1) / 2, 1.05, a1 - a0, 2.1);
     for (const a of [3.6, 16.4]) pane(front, a, 2.9, 3.6, 2.1);
     pane(front, 22.6, 2.25, 3.2, 2.1);
@@ -46,8 +47,8 @@ export default detail('handelsplats-157', (s) => {
     frameBox(m, f, 34.6, 48.1, 0.05, 0.5, 4.2, 9.7, BLACK);
     frameBox(m, f, 36.2, 40.4, 0.02, 0.2, 0.5, 4.2, BLACK);
     frameBox(m, f, 31.5, 34.5, 0.02, 0.16, 1.4, 4.4, BLACK);
-    for (const [i, e] of ENTRANCES.entries()) porch(m, f, e.u, e.porch, GABLES[i].floor, i === 2 ? BLACK : PORCH_GREY, PORCH_ROOF);
-    for (const c of CANOPIES) canopy(m, f, c);
+    for (const [i, e] of ENTRANCES.entries()) shopPorch(m, f, e.u, e.porch, GABLES[i].floor, { front: i === 2 ? BLACK : PORCH_GREY, roof: PORCH_ROOF, trim: TRIM, soffit: SOFFIT });
+    for (const c of CANOPIES) shopCanopy(m, f, c, CANOPY);
     s.marks.add(signFace(front, 42.4, 6.95, 5.2, 0.56), 2.2, ONE57);
     s.marks.add([f.P(44 - 1.2, 5.78, 4.25), f.P(44 + 1.2, 5.78, 4.25)], 0.95, ONE57);
     for (const [i, t] of ['MÅN-FRE', '10:00-19:00', 'LÖR-SÖN', '10:00-17:00'].entries()) s.signs.on(front, 33, 3.6 - i * 0.6, 2.7, 0.5, 0.2, { text: t, fg: '#f2f1ee', weight: '700' });
@@ -86,7 +87,7 @@ export default detail('handelsplats-157', (s) => {
     frameBox(m, f, -0.6, -0.1, -18, -17, fy + 0.1, fy + 1, STEEL);
 
     // ---- roofs, with the fans and skylights on them
-    for (const [i, g] of GABLES.entries()) gableRoofs(m, f, g, SKIN, DEPTH, i === 0, i === GABLES.length - 1);
+    for (const [i, g] of GABLES.entries()) shopGableRoof(m, f, g, ROOFS, DEPTH, i === 0, i === GABLES.length - 1);
     for (const [u, v, y0] of [[60, -24, 9.4], [74, -10, 9.2], [33, -20, 7.9], [6, -26, 8.4]] as const) {
         frameBox(m, f, u - 0.7, u + 0.7, v - 0.7, v + 0.7, y0 - 0.4, y0 + 0.9, STUB);
         frameBox(m, f, u - 1, u + 1, v - 1, v + 1, y0 + 0.9, y0 + 1.1, STEEL);

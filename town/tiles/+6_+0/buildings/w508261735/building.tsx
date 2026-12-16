@@ -2,9 +2,9 @@
 // hall under a light metal roof, its shops along the south-east front behind a canopy, a low shed at
 // its north-east end. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, glaze, groundIn, signFace, steelDoor, type GenBuilding, type MeshBuilder } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, bigDoor, downpipe, frameBox, glassEntrance, glaze, groundIn, postsAlong, shopCanopy, signFace, steelDoor, type GenBuilding, type MeshBuilder, type ShopCanopy } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, DOOR, FRAME, PLINTH, STEEL, TRIM, blockAndCanopies, canopy, entrance, pane, postsAlong, type Canopy } from '../../retail.ts';
+import { CANOPY as CANOPY_COLOURS, DARK, DOOR, FRAME, PLINTH, STEEL, TRIM, blockAndCanopies, pane } from '../../retail.ts';
 
 const RED = new Color('#93302a'), RIBBED = new Color('#8c2e28'), WHITE = new Color('#e4e3df'), ROOF = new Color('#b4b8ba'), SEAM = new Color('#999da0'), GREY = new Color('#6b7075');
 
@@ -13,7 +13,7 @@ const SW: [number, number] = [1529.4, -195.7], NE: [number, number] = [1595.8, -
 const FLOOR = 147.17, L = Math.hypot(NE[0] - SW[0], NE[1] - SW[1]), D = 19.2, EAVE = 4.3, TOP = 7.5;
 const frame = () => new LocalFrame(SW[0], SW[1], Math.atan2(NE[1] - SW[1], NE[0] - SW[0]), FLOOR);
 const DOORS = [4.6, 28.5, 52.5];
-const CANOPY: Canopy = { u0: -1, u1: L, v0: 2.6, v1: 5.4, y: 2.95, posts: postsAlong(-0.75, L - 0.25, 6, DOORS) };
+const CANOPY: ShopCanopy = { u0: -1, u1: L, v0: 2.6, v1: 5.4, y: 2.95, posts: postsAlong(-0.75, L - 0.25, 6, DOORS) };
 
 /** You walk under the canopy: only its posts and roof are solid, and the building. */
 export const collider = (gen: GenBuilding) => blockAndCanopies(gen, frame(), [CANOPY]);
@@ -34,7 +34,7 @@ export default detail('handelsvagen-6', (s) => {
     // ---- the front: glass where the shops are, ribbed red between them, a white band under the eave
     const front = new CladWall(m, f, 0, 0, 1, 0, 0, 1, L);
     const glass = (a0: number, a1: number) => glaze(front, (a0 + a1) / 2, 0.5, a1 - a0, 2.3, { frame: FRAME, cols: Math.round((a1 - a0) / 1.4), rows: 1, fw: 0.08, depth: 0.14 });
-    for (const a of DOORS) entrance(front, a, a === 4.6 ? 6.6 : 6.4, Math.max(0, gy(a, 0.6)) + 0.02, 2.75);
+    for (const a of DOORS) glassEntrance(front, a, a === 4.6 ? 6.6 : 6.4, Math.max(0, gy(a, 0.6)) + 0.02, 2.75, FRAME, 2);
     glass(19, 24.6); glass(33.6, 37.6); glass(44, 48.6);
     steelDoor(front, 10.2, DOOR, 1, 2.15, 0, gy(10.2, 0.6));
     for (const a of [13.8, 15.6, 17.2]) pane(front, a, 1.1, 0.9, 0.9);
@@ -42,7 +42,7 @@ export default detail('handelsvagen-6', (s) => {
     front.metal(0, L, 0.5, 2.9, RIBBED);
     for (const [a0, a1, c] of [[0, 9, WHITE], [9, 24.8, RED], [24.8, 38, WHITE], [38, 48.2, RED], [48.2, 57, WHITE], [57, L, RED]] as const) front.panels(a0, a1, 2.9, EAVE, c, 6, 1.4);
     front.done();
-    canopy(m, f, CANOPY);
+    shopCanopy(m, f, CANOPY, CANOPY_COLOURS);
     // the tall steel frames where the canopy opens up before an entrance
     for (const a of DOORS) for (const v of [CANOPY.v0 + 0.3, CANOPY.v1 - 0.3]) {
         for (const d of [-2.8, 2.8]) frameBox(m, f, a + d - 0.08, a + d + 0.08, v - 0.08, v + 0.08, 3.2, 4.7, GREY);

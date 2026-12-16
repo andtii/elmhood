@@ -2,9 +2,9 @@
 // grey entrance block with its yellow letters, and the long canopy on steel posts that runs on
 // towards IKEA. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, downpipe, frameBox, glaze, groundIn, signFace, steelDoor, type GenBuilding } from '@elmhood/town-kit';
+import { CladWall, LocalFrame, downpipe, frameBox, glaze, groundIn, postsAlong, shopCanopy, signFace, steelDoor, type GenBuilding, type ShopCanopy } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, DOOR, FRAME, PLINTH, STEEL, blockAndCanopies, canopy, postsAlong, type Canopy } from '../../retail.ts';
+import { CANOPY as CANOPY_COLOURS, DARK, DOOR, FRAME, PLINTH, STEEL, blockAndCanopies } from '../../retail.ts';
 
 const LIGHT = new Color('#d9dbdb'), BLOCK = new Color('#7f868c'), EDGE = new Color('#8f969b'), ROOF = new Color('#8d9194'), CANOPY_EDGE = new Color('#7f868c');
 
@@ -14,7 +14,7 @@ const FLOOR = 146.50, L = Math.hypot(SW[0] - NE[0], SW[1] - NE[1]), H = 7.2, TOP
 const frame = () => new LocalFrame(NE[0], NE[1], Math.atan2(SW[1] - NE[1], SW[0] - NE[0]), FLOOR);
 /** The footprint in the frame: the south corner is cut out. */
 const RING: [number, number][] = [[0, 0], [L, 0], [L, -38.3], [45.6, -38.3], [45.6, -59.2], [0, -59.2]];
-const CANOPY: Canopy = { u0: -9, u1: 60, v0: 3.2, v1: 6.2, y: 3.15, posts: postsAlong(-8.6, 59.6, 6.2, [27.6, 31]) };
+const CANOPY: ShopCanopy = { u0: -9, u1: 60, v0: 3.2, v1: 6.2, y: 3.15, posts: postsAlong(-8.6, 59.6, 6.2, [27.6, 31]) };
 
 /** You walk under the canopy: only its posts and roof are solid, and the building. */
 export const collider = (gen: GenBuilding) => blockAndCanopies(gen, frame(), [CANOPY]);
@@ -62,7 +62,7 @@ export default detail('live-almhult', (s) => {
     }
     for (const [u, v, r] of [[46, -8, 1.3], [40, -20, 1], [18, -30, 1.6], [30, -46, 1.2]] as const) frameBox(m, f, u - r, u + r, v - 1, v + 1, H - 0.4, H + 1.1, STEEL);
 
-    canopy(m, f, CANOPY, CANOPY_EDGE);
+    shopCanopy(m, f, CANOPY, { ...CANOPY_COLOURS, edge: CANOPY_EDGE });
 });
 
 /** The yellow "Live!". */
