@@ -33,7 +33,9 @@ import { loadBorder } from './border.ts';
 import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { edgeDist, segDist } from '../../../packages/protocol/src/segment.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
-import { frontageStrips } from './frontage.ts';
+import { TOWN_KINDS, frontageStrips, shopfronts } from './frontage.ts';
+import { leftovers } from './gaps.ts';
+import { GAPS_LEFT } from './gap-fixes.ts';
 import { asArea, cutDrives, type House } from './lm-houses.ts';
 import { outside, roadBed } from './road-bed.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
@@ -106,16 +108,37 @@ for (const a of osm.areas) {
 }
 const land = landAreas(osm.areas);
 // Paving from the drawn pavement up to the house fronts in town (frontage.ts), town-wide once.
+const isShop = ({ tags: t }: { tags: Record<string, string> }) => !!(t.shop || t.office || t.craft)
+  || ['cafe', 'restaurant', 'fast_food', 'bar', 'pub', 'bank', 'pharmacy', 'dentist', 'doctors', 'clinic', 'library',
+    'townhall', 'post_office', 'ice_cream', 'hairdresser', 'theatre', 'cinema', 'arts_centre', 'marketplace'].includes(t.amenity ?? '');
+const shops = osm.points.filter(isShop).map((p) => p.p);
+const allBuildings = [...buildingsByTile.values()].flat(), gardens = new Set(Object.keys(FRONT_GARDENS));
+const builtUp = land.filter((l) => l.kind === 'residential' || l.kind === 'commercial' || l.kind === 'industrial').map((l) => l.area);
 const frontage = frontageStrips({
   edges: roads.edges,
-  buildings: [...buildingsByTile.values()].flat(),
-  builtUp: land.filter((l) => l.kind === 'residential' || l.kind === 'commercial' || l.kind === 'industrial').map((l) => l.area),
+  buildings: allBuildings,
+  builtUp,
   keep: land.filter((l) => ['grass', 'water', 'pitch', 'cemetery', 'forest', 'sand'].includes(l.kind)).map((l) => l.area),
   // what makes a shopfront: a shop, café, restaurant, office, craft or public service inside
-  gardens: new Set(Object.keys(FRONT_GARDENS)),
-  shops: osm.points.filter((p) => p.tags.shop || p.tags.office || p.tags.craft
-    || ['cafe', 'restaurant', 'fast_food', 'bar', 'pub', 'bank', 'pharmacy', 'dentist', 'doctors', 'clinic', 'library',
-      'townhall', 'post_office', 'ice_cream', 'hairdresser', 'theatre', 'cinema', 'arts_centre', 'marketplace'].includes(p.tags.amenity ?? '')).map((p) => p.p),
+  gardens,
+  shops,
+});
+// and the small pieces shut in between all that in the town's middle (gaps.ts)
+const isFront = shopfronts(allBuildings, shops);
+const gaps = leftovers({
+  edges: roads.edges, builtUp,
+  // a shop drawn as its whole building counts too
+  shops: [...shops, ...osm.areas.filter(isShop).map((a) => centroid(a.outer))],
+  buildings: allBuildings.filter((b) => b.kind !== 'roof' && b.kind !== 'carport')
+    .map((b) => ({ footprint: b.footprint, town: !gardens.has(b.id) && (isFront.has(b.id) || TOWN_KINDS.has(b.kind)) })),
+  keep: land.filter((l) => !['residential', 'commercial', 'industrial', 'parking'].includes(l.kind)).map((l) => l.area),
+  parking: land.filter((l) => l.kind === 'parking').map((l) => l.area),
+  paved: [...frontage, ...AREA_FIXES.map((a) => (a.kind === 'paved' ? { ring: a.ring, level: 'pavement' } : { ring: a.ring, level: 'road' }))],
+  trees: osm.points.filter((p) => p.tags.natural === 'tree').map((p) => p.p),
+  lines: [...osm.ways.filter((w) => (w.tags.barrier && !['kerb', 'fence', 'guard_rail'].includes(w.tags.barrier)) || w.tags.railway).map((w) => w.pts),
+    ...BARRIER_FIXES.map((f) => f.pts)],
+  fences: osm.ways.filter((w) => w.tags.barrier === 'fence' || w.tags.barrier === 'guard_rail').map((w) => w.pts),
+  left: Object.values(GAPS_LEFT).map((g) => g.at),
 });
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
 // carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
@@ -271,10 +294,10 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     areas.push(holes.length ? { id: area.id, kind, ring, holes } : { id: area.id, kind, ring });
   }
   // frontage paving (drawn as pavement by the client, owned by its street for the slab direction)
-  const frontHere = frontage.filter((fr) => bboxHits(fr.ring, b, 0) && !tunnelEdge(fr.road) && !fr.ring.some(([x, z]) => inTunnel(x, z)));
+  const frontHere = [...frontage, ...gaps].filter((fr) => bboxHits(fr.ring, b, 0) && !tunnelEdge(fr.road) && !fr.ring.some(([x, z]) => inTunnel(x, z)));
   for (const fr of frontHere) {
-    const ring = clipPolygon(fr.ring, b);
-    if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', road: fr.road, ...(fr.level !== 'pavement' ? { level: fr.level } : {}), ring });
+    const ring = clipPolygon(fr.ring, b), holes = ('holes' in fr ? fr.holes as XZ[][] : []).map((h) => clipPolygon(h, b)).filter((h) => h.length > 2);
+    if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', ...(fr.road ? { road: fr.road } : {}), ...(fr.level !== 'pavement' ? { level: fr.level } : {}), ring, ...(holes.length ? { holes } : {}) });
   }
   // surfaces OSM lacks as areas (area-fixes.ts): the bus terminal's apron and islands
   const fixHere = AREA_FIXES.filter((f) => bboxHits(f.ring, b, 0) && clipPolygon(f.ring, b).length > 2);

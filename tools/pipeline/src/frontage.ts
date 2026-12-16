@@ -12,7 +12,7 @@ import { STREET, FRONTAGE, streetEdges, type XZ } from '@elmhood/protocol';
 
 /** Streets without a pavement are paved up to these buildings only (shops, flats, offices,
  *  public buildings), never up to houses, sheds or barns along a road. */
-const TOWN_KINDS = new Set(['retail', 'commercial', 'apartments', 'office', 'civic', 'public', 'government', 'hotel',
+export const TOWN_KINDS = new Set(['retail', 'commercial', 'apartments', 'office', 'civic', 'public', 'government', 'hotel',
   'school', 'train_station', 'church', 'kiosk', 'supermarket', 'bank', 'townhall', 'library']);
 /** Streets that get frontage paving without a pavement: not service roads or tracks. */
 const STREETS = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'road']);
@@ -80,20 +80,22 @@ class Bins<T> {
     }
 }
 
+/** The buildings that are shopfronts: by kind, or with a shop / café / office point inside. */
+export function shopfronts(buildings: Building[], shops: XZ[]): Set<string> {
+    const front = new Set<string>(), pts = new Bins<XZ>(25);
+    for (const p of shops) pts.add(p, [p]);
+    for (const b of buildings) {
+        if (FRONT_KINDS.has(b.kind ?? '')) { front.add(b.id); continue; }
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (const [x, z] of b.footprint) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        for (const p of pts.near(x0, z0, x1, z1)) if (pointInRing(p, b.footprint)) { front.add(b.id); break; }
+    }
+    return front;
+}
+
 export function frontageStrips(inp: FrontageInput): FrontageStrip[] {
     const bins = new Bins<Building>(25);
-    // shopfronts: by kind, or with a shop / café / office point inside
-    const front = new Set<string>();
-    {
-        const pts = new Bins<XZ>(25);
-        for (const p of inp.shops ?? []) pts.add(p, [p]);
-        for (const b of inp.buildings) {
-            if (FRONT_KINDS.has(b.kind ?? '')) { front.add(b.id); continue; }
-            let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-            for (const [x, z] of b.footprint) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-            for (const p of pts.near(x0, z0, x1, z1)) if (pointInRing(p, b.footprint)) { front.add(b.id); break; }
-        }
-    }
+    const front = shopfronts(inp.buildings, inp.shops ?? []);
     // canopies and carports are open below: a ray goes on under them to the wall behind
     for (const b of inp.buildings) if (b.kind !== 'roof' && b.kind !== 'carport') bins.add(b, b.footprint);
     // other carriageways as quads, so a ray stops at the next street
