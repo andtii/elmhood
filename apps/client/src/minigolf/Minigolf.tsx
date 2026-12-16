@@ -31,6 +31,7 @@ import { openLobby } from '../games/GameLobby.tsx';
 import { pressGame } from '../games/flow.ts';
 import { sounds, themeSound } from './sound.ts';
 import { watched } from '../version/watch.ts';
+import { typingIn } from '../hud/typing.ts';
 
 const byTile = coursesByTile;
 
@@ -220,8 +221,7 @@ export const Minigolf = component((ctx) => {
     }
 
     // Space holds the meter (Player.tsx doesn't jump while the ball is ready)
-    const typing = (e: Event) => { const t = e.target as HTMLElement | null; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
-    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && !typing(e) && mini.ready) held = true; };
+    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && !typingIn(e.target) && mini.ready) held = true; };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') held = false; };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);

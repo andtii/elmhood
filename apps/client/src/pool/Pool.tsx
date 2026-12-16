@@ -22,6 +22,7 @@ import { aimAt, BED_Y, toTable, toWorld, turn } from './frame.ts';
 import { AimLine, BallSet, bulbs, buildTable, cueStick, LAMP_Y, LAMP_Z, tableGroup } from './model.ts';
 import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
 import { distGain, poolSounds } from './sound.ts';
+import { typingIn } from '../hud/typing.ts';
 
 /** Tables are drawn within this far (m), let go beyond the second. */
 const NEAR = 45, FAR = 60;
@@ -283,8 +284,7 @@ export const Pool = component((ctx) => {
     // keys while aiming: the game's alone (caught before the town's), Esc puts the cue down
     const down = (e: KeyboardEvent) => {
         if (!pool.session) return;
-        const t = e.target as HTMLElement | null;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+        if (typingIn(e.target)) return;
         e.stopPropagation();
         if (e.code === 'Escape') { e.preventDefault(); poolAct.leave(); return; }
         if (!pool.aiming) return;

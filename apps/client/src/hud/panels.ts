@@ -2,6 +2,7 @@
 // chat, the radio, the music player, the account, the menu and the help all open in the same place, under the toolbar on a desktop and as a sheet on a
 // touch screen, and opening one closes the one that was open.
 import { signal } from 'sigx';
+import { typingIn } from './typing.ts';
 
 export type PanelId = '' | 'trains' | 'buses' | 'lekar' | 'chat' | 'radio' | 'music' | 'menu' | 'help' | 'account' | 'friends' | 'board';
 
@@ -14,6 +15,5 @@ export function closePanel(p?: PanelId) { if (!p || panels.open === p) panels.op
 
 /** A key press for the game, not typing in a field. */
 export function gameKey(e: KeyboardEvent) {
-    const el = e.target as HTMLElement | null;
-    return !e.repeat && !(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
+    return !e.repeat && !typingIn(e.target);
 }

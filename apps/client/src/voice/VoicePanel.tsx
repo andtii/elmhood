@@ -11,13 +11,9 @@ import { toggleMic, voiceHud } from './mic.ts';
 import { Icon } from '../hud/icons.tsx';
 import { VOICE_DEBUG, VoiceDebug } from './VoiceDebug.tsx';
 import './voice.css';
+import { typingIn } from '../hud/typing.ts';
 
 export const MIC_KEY = VOICE.micKey.replace(/^Key/, '');
-
-function typing(e: Event) {
-    const el = e.target as HTMLElement | null;
-    return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-}
 
 /** "Samtal: Ann, Bo · ringer Cia · Lägg på": the group call we are in (friends/calls.ts). */
 function CallLine() {
@@ -34,7 +30,7 @@ function CallLine() {
 
 export const VoicePanel = component((ctx) => {
     const down = (e: KeyboardEvent) => {
-        if (e.repeat || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.repeat || typingIn(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.code === VOICE.micKey) toggleMic();
     };
     window.addEventListener('keydown', down);

@@ -16,6 +16,7 @@ import { mapState } from '../map/store.ts';
 import { hub } from '../games/hub.ts';
 import { STAGES, ticketOf } from './boards.ts';
 import { serverNow } from '../net/clock.ts';
+import { typingIn } from '../hud/typing.ts';
 
 const when = (t: number) => new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -101,7 +102,7 @@ export const HallHud = component((ctx) => {
      *  and lets nobody else have them. M is the map's too, Enter the search's, Esc every panel's, and
      *  once a note is down nothing tells them the press was the board's. */
     const onKey = (e: KeyboardEvent) => {
-        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        if (typingIn(e.target)) return;
         if (hallUi.writing || mapState.open || hub.open) return;
         const mine = () => { e.preventDefault(); e.stopPropagation(); return !e.repeat; };
         if (hallUi.moving) {

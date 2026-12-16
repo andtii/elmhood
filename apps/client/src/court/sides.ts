@@ -1,6 +1,7 @@
 // Who is who on a court (AGENTS.md section 45), pure: which keys the match takes from the town,
 // which person plays each side, and which side this page plays after a reload (badminton; the
 // team games have their seats from the server).
+import { typingIn } from '../hud/typing.ts';
 
 /** The keys a match uses (session.ts `readPad`): while it is on they are the match's alone, so
  *  E doesn't open the emote wheel, K the wardrobe or J another game's lobby. */
@@ -59,7 +60,7 @@ export class EndScreen {
  *  played, not typed in a text field. */
 export function takesKey(code: string, target: { tagName?: string; isContentEditable?: boolean } | null, playing: boolean, own: ReadonlySet<string> = COURT_KEYS): boolean {
     if (!playing || !own.has(code)) return false;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return false;
+    if (typingIn(target)) return false;
     return true;
 }
 

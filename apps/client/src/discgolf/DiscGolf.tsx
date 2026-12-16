@@ -29,6 +29,7 @@ import { discLies, tidyCard } from './news.ts';
 import { golfSounds } from './sounds.ts';
 import { Baskets } from './Baskets.tsx';
 import type { Plate } from './chains.ts';
+import { typingIn } from '../hud/typing.ts';
 
 /** Fixed bodies only: the ground, trunks, walls, the basket; GROUND_QUERY_GROUPS leaves out the players' capsules (they have no body, so they count as fixed). */
 const FIXED = 2 | 4 | 8;
@@ -71,10 +72,7 @@ const cast: Cast = (x, y, z, dx, dy, dz, len) => {
     return hit ? { t: hit.timeOfImpact, nx: hit.normal.x, ny: hit.normal.y, nz: hit.normal.z } : null;
 };
 
-const typing = (e: Event) => {
-    const t = e.target as HTMLElement | null;
-    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-};
+const typing = (e: Event) => typingIn(e.target);
 
 export const DiscGolf = component((ctx) => {
     const three = useThree();

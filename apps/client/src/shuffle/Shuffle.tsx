@@ -25,6 +25,7 @@ import { distGain } from '../pool/sound.ts';
 import { buildShuffle, Pucks, SHUF_BED_Y } from './model.ts';
 import { myShufCard, sendShuf, shuf, shufCard, shufNote, shufPress } from './store.ts';
 import { shufSounds } from './sound.ts';
+import { typingIn } from '../hud/typing.ts';
 
 const NEAR = 45, FAR = 60, REACH = 1.8, METER = 2.6, STEPS_FRAME = 1500, HOLD_MS = 2500;
 
@@ -177,8 +178,7 @@ export const Shuffle = component((ctx) => {
 
     const down = (e: KeyboardEvent) => {
         if (!shuf.session) return;
-        const t = e.target as HTMLElement | null;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+        if (typingIn(e.target)) return;
         e.stopPropagation();
         if (e.code === 'Escape') { e.preventDefault(); shufAct.leave(); return; }
         if (!shuf.aiming) return;

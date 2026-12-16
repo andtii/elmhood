@@ -7,6 +7,7 @@ import { gameKey } from '../hud/panels.ts';
 import { placeTime } from '../places/store.ts';
 import { me, teleport } from '../state.ts';
 import { chat, openChat } from '../chat/store.ts';
+import { typingIn } from '../hud/typing.ts';
 
 /** For the toolbar: open the box, and whether it is open. */
 export const searchUi = { open: () => {}, isOpen: () => false };
@@ -40,7 +41,7 @@ export const Search = component((ctx) => {
         if (st.open || e.repeat) return;
         // in a chat Enter writes a line
         if (e.key === 'Enter' && chat.mine && gameKey(e)) { e.preventDefault(); openChat(); return; }
-        if ((e.key === 'Enter' || e.key === '/') && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); open(); }
+        if ((e.key === 'Enter' || e.key === '/') && !typingIn(e.target)) { e.preventDefault(); open(); }
     };
     window.addEventListener('keydown', onKey);
     ctx.onUnmounted(() => window.removeEventListener('keydown', onKey));

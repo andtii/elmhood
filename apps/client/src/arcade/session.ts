@@ -12,6 +12,7 @@ import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
 import { Link } from './link.ts';
 import { myIdNow, online, sendMessage } from '../net/net.ts';
 import { bestOf, refreshTop, sendScore } from './top.ts';
+import { typingIn } from '../hud/typing.ts';
 
 /** Whether a machine plays this game. */
 export const hasGame = (id: string) => !!GAMES[id];
@@ -75,8 +76,7 @@ export class Session {
 
     private down = (e: KeyboardEvent) => {
         e.stopPropagation();
-        const t = e.target as HTMLElement | null;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+        if (typingIn(e.target)) return;
         if (e.code === 'Escape') { e.preventDefault(); this.onClose(); return; }
         const k = KEYS[e.code];
         if (k) { this.keys[k] = true; this.taps[k] = true; e.preventDefault(); }

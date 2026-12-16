@@ -6,6 +6,7 @@ import { jumpWait, teleport } from '../state.ts';
 import { goToNews, historyUi } from './historyUi.ts';
 import { hallUi } from './notes.ts';
 import { screenUi, toggleDot, wishes } from './wishes.ts';
+import { typingIn } from '../hud/typing.ts';
 
 const goThere = () => {
     const at = wishes.all.find((n) => n.id === screenUi.news)?.at;
@@ -15,7 +16,7 @@ const goThere = () => {
 export const ScreenHud = component((ctx) => {
     const onKey = (e: KeyboardEvent) => {
         if (e.repeat || e.metaKey || e.ctrlKey || hallUi.writing || hallUi.moving) return;
-        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        if (typingIn(e.target)) return;
         if (e.code === 'KeyN' && screenUi.wish) { e.preventDefault(); void toggleDot(screenUi.wish); }
         else if (e.code === 'KeyO' && screenUi.news) { e.preventDefault(); goThere(); }
         else if (e.code === 'KeyO' && historyUi.card && !historyUi.open) { e.preventDefault(); goToNews(historyUi.card); }
