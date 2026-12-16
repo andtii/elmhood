@@ -13,9 +13,11 @@
 // See refs.md. The generated massing stays as the physics collider.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, TileWall, archWindow, barRail, createBuildingMaterial, downpipe, footprintUV, frameBox, gableRoof, ringWalls, steps,
+    wallFan, windowWithSill, type WindowOptions,
+} from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { TileWall, archWindow, barRail, downpipe, footprintUV, ringWalls, steps, wallFan, windowWithSill } from '../../kit.ts';
 
 const C = {
     brick: new Color('#8e4632'),
