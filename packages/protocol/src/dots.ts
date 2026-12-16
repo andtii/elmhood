@@ -1,7 +1,8 @@
 // Dots on the planned wishes (Planeras in Idéverkstan, AGENTS.md section 41): "I want this too". One
 // per account and wish; guests see them only. Kept by the Worker in D1 (deploy/cloudflare/src/
 // dots.ts) and in dev in a file (vite.config.ts `devAccounts`). Pure but for its store, tested.
-import { bannedText, cookieValue, isBanned, sameOrigin, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { jsonReply, notOurs } from './api.ts';
+import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
 import { sha256Hex } from './jointoken.ts';
 
 export const DOTS_PATH = '/api/dots';
@@ -28,9 +29,7 @@ export type DotsConfig = {
     allow?: (sessionHash: string) => Promise<boolean>;
 };
 
-const json = (body: DotsReply | { error: string; code?: 'guest' | 'signin' }, status = 200) => new Response(JSON.stringify(body), {
-    status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-});
+const json: (body: DotsReply | { error: string; code?: 'guest' | 'signin' }, status?: number) => Response = jsonReply;
 
 /** The whole of GET and POST /api/dots. `now` in ms. */
 export async function handleDots(req: Request, players: PlayerStore, store: DotStore, cfg: DotsConfig, now = Date.now()): Promise<Response> {
@@ -40,8 +39,8 @@ export async function handleDots(req: Request, players: PlayerStore, store: DotS
     const p = secret ? await players.bySession(hash) : null;
     const can = p?.kind === 'account' && !isBanned(p, Math.floor(now / 1000));
     if (req.method === 'POST') {
-        if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
-        if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+        const bad = notOurs(req);
+        if (bad) return bad;
         if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.', code: 'signin' }, 401);
         if (p.kind !== 'account') return json({ error: 'Skapa ett konto för att sätta prickar.', code: 'guest' }, 403);
         if (!can) return json({ error: bannedText(p, cfg.contact) }, 403);

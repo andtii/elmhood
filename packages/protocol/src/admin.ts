@@ -2,7 +2,8 @@
 // the Worker (D1 store, deploy/cloudflare/src/players.ts) and the dev middleware
 // (apps/client/vite.config.ts). Not exported from index.ts: the page uses adminTypes.ts.
 // Design: docs/design/admin.md.
-import { cookieValue, sameOrigin, SESSION_COOKIE, type PlayerRow, type Role } from './accounts.ts';
+import { isJson, jsonReply, sameOrigin } from './api.ts';
+import { cookieValue, SESSION_COOKIE, type PlayerRow, type Role } from './accounts.ts';
 import { FOREVER, mayAct, mayChangeBan, MODERATOR_BAN, WHY, ADMIN_PATH, type AdminDone, type AdminError, type AdminPlayer, type AdminView, type LogAct, type LogEntry } from './adminTypes.ts';
 import { sha256Hex, TOKEN_SECONDS, type Order } from './jointoken.ts';
 import { nameKey } from './names.ts';
@@ -55,13 +56,10 @@ export interface Town {
 
 type Ctx = { store: AdminStore; town: Town; me: PlayerRow; since: number; sec: number; url: URL; body: Record<string, unknown> };
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-    status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-});
-const refuse = (status: number, error: string, code?: AdminError['code']) => json({ error, ...(code ? { code } : {}) } satisfies AdminError, status);
+const refuse = (status: number, error: string, code?: AdminError['code']) => jsonReply({ error, ...(code ? { code } : {}) } satisfies AdminError, status);
 const NOBODY = () => refuse(404, 'Spelaren finns inte.');
 const NOT_YOURS = () => refuse(403, 'Det får du inte göra.');
-const done = (dropped = true) => json({ ok: true, dropped } satisfies AdminDone);
+const done = (dropped = true) => jsonReply({ ok: true, dropped } satisfies AdminDone);
 
 const show = (p: AdminRow, online: Set<string>, sec: number): AdminPlayer => {
     const banned = (p.bannedUntil ?? 0) > sec;
@@ -95,20 +93,20 @@ async function overview(c: Ctx): Promise<Response> {
         view.staff = await some({ staff: true });
         view.log = await c.store.logs(LOG_SHOWN);
     }
-    return json(view);
+    return jsonReply(view);
 }
 
 /** ?since=<epoch ms>: only the minutes after it (the page has the others). */
 async function server(c: Ctx): Promise<Response> {
     const since = Number(c.url.searchParams.get('since') ?? 0);
-    return json(await c.town.server(Number.isFinite(since) && since > 0 ? since : 0));
+    return jsonReply(await c.town.server(Number.isFinite(since) && since > 0 ? since : 0));
 }
 
 async function search(c: Ctx): Promise<Response> {
     const text = line(c.url.searchParams.get('q'), 40);
-    if (text.length < 2) return json({ players: [] });
+    if (text.length < 2) return jsonReply({ players: [] });
     const on = new Set(await onlinePids(c) ?? []);
-    return json({ players: (await c.store.find({ text })).map((p) => show(p, on, c.sec)) });
+    return jsonReply({ players: (await c.store.find({ text })).map((p) => show(p, on, c.sec)) });
 }
 
 async function target(c: Ctx): Promise<AdminRow | Response> {
@@ -190,7 +188,7 @@ async function loads(c: Ctx): Promise<Response> {
     if (c.me.role !== 'admin') return NOT_YOURS();
     const run = c.url.searchParams.get('run') ?? undefined;
     const v = await c.town.load.view(run);
-    return v ? json(v) : refuse(404, 'Testet finns inte kvar.');
+    return v ? jsonReply(v) : refuse(404, 'Testet finns inte kvar.');
 }
 
 const load = (what: LoadAct) => async (c: Ctx): Promise<Response> => {
@@ -236,7 +234,7 @@ export async function handleAdmin(req: Request, store: AdminStore, town: Town, n
     const table = isGet ? GET : POST;
     const run = Object.hasOwn(table, path) ? table[path] : undefined;
     if (!run || (!isGet && req.method !== 'POST')) return refuse(404, 'Finns inte.');
-    if (!isGet && (!(req.headers.get('content-type') ?? '').startsWith('application/json') || !sameOrigin(req))) return refuse(403, 'Fel ursprung.');
+    if (!isGet && (!isJson(req) || !sameOrigin(req))) return refuse(403, 'Fel ursprung.');
 
     const sec = Math.floor(now / 1000);
     const s = await staffOf(req, store, sec);

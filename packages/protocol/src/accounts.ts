@@ -3,6 +3,7 @@
 // deploy/cloudflare/src/players.ts) and the dev middleware (apps/client/vite.config.ts, a JSON file).
 // Design: docs/design/accounts-and-profiles.md, sections 5 and 8.
 
+import { jsonReply, notOurs } from './api.ts';
 import { checkName, type Blocklist } from './names.ts';
 import { decodeLook, encodeLook } from './look.ts';
 import { hmacText, newPid, newSecret, sha256Hex, signJoinToken, TOKEN_SECONDS, type JoinClaims, type PlayerKind } from './jointoken.ts';
@@ -114,10 +115,7 @@ const NAME_REFUSED = 'Det namnet går inte att ha. Välj ett annat.';
 export const NO_NAME = 'Skriv ett namn.';
 const NAME_HAS_ACCOUNT = 'Det namnet tillhör ett konto. Är det ditt? Logga in. Annars välj ett annat.';
 
-const json = (body: JoinReply | JoinError, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-});
+const json: (body: JoinReply | JoinError, status?: number, headers?: Record<string, string>) => Response = jsonReply;
 
 /** The value of cookie `name` in a Cookie header, or null. */
 export function cookieValue(header: string | null, name: string): string | null {
@@ -128,21 +126,11 @@ export function cookieValue(header: string | null, name: string): string | null 
     return null;
 }
 
-/**
- * The state-changing /api calls take only POST/PUT with a JSON body from our own pages: the
- * Origin must be the request's own host. With SameSite=Lax cookies that is enough against CSRF.
- */
-export function sameOrigin(req: Request): boolean {
-    const origin = req.headers.get('origin');
-    if (!origin) return false;
-    try { return new URL(origin).host === new URL(req.url).host; } catch { return false; }
-}
-
 /** The whole of POST /api/join. `ip`: the caller's address (rate limit of new guests); `now` in ms. */
 export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConfig, ip: string, now = Date.now()): Promise<Response> {
     if (req.method !== 'POST') return json({ error: 'Fel metod.' }, 405, { allow: 'POST' });
-    if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
-    if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+    const bad = notOurs(req);
+    if (bad) return bad;
     const raw = await req.text();
     if (raw.length > 1024) return json({ error: 'För stor.' }, 413);
     let body: JoinRequest;
@@ -211,8 +199,8 @@ export async function joinReply(req: Request, p: PlayerRow, secret: string, key:
  */
 export async function handleProfile(req: Request, store: PlayerStore, cfg: JoinConfig, now = Date.now()): Promise<Response> {
     if (req.method !== 'PUT') return json({ error: 'Fel metod.' }, 405, { allow: 'PUT' });
-    if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Fel innehållstyp.' }, 415);
-    if (!sameOrigin(req)) return json({ error: 'Fel ursprung.' }, 403);
+    const bad = notOurs(req);
+    if (bad) return bad;
     const raw = await req.text();
     if (raw.length > 1024) return json({ error: 'För stor.' }, 413);
     let body: ProfileRequest;

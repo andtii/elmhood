@@ -5,7 +5,8 @@
 // Shared by the Worker (D1 store, deploy/cloudflare/src/players.ts) and the dev middleware
 // (apps/client/vite.config.ts). Not exported from index.ts: the page uses signinTypes.ts.
 // Design: docs/design/sign-in.md.
-import { addressKey, bannedText, cleanLookCode, cookieValue, isBanned, joinReply, memoryPlayer, memoryPlayerStore, PLAIN, sameOrigin, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
+import { jsonReply, notOurs } from './api.ts';
+import { addressKey, bannedText, cleanLookCode, cookieValue, isBanned, joinReply, memoryPlayer, memoryPlayerStore, PLAIN, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
 import { hmacText, newPid, newSecret, sha256Hex } from './jointoken.ts';
 import { NAME_MAX } from './limits.ts';
 import { checkName, nameKey, type Blocklist } from './names.ts';
@@ -92,11 +93,8 @@ type Entered = { player: PlayerRow; secret: string; created: boolean };
 /** Nobody has an account with this, and no guest is here to have one: they pick a name (/new). */
 type Nobody = { nobody: true };
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), {
-    status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-});
 const no = (status: number, error: string, code?: AccountError['code']): Refusal => ({ status, error, ...(code ? { code } : {}) });
-const refuse = ({ status, ...body }: Refusal) => json(body, status);
+const refuse = ({ status, ...body }: Refusal) => jsonReply(body, status);
 const refused = (x: object): x is Refusal => 'error' in x;
 const isNobody = (x: object): x is Nobody => 'nobody' in x;
 
@@ -209,7 +207,7 @@ async function info(c: Ctx): Promise<Response> {
     const p = c.me?.player;
     const methods = p?.kind === 'account' ? await c.store.credentialsOf(p.id) : [];
     const on = signInOn(c.cfg);
-    return json({
+    return jsonReply({
         kind: p?.kind ?? 'none', name: p?.name ?? '', role: p?.role ?? '',
         methods: methods.map(({ id, type, label, created }) => ({ id, type, label, created })),
         can: { email: !!c.cfg.sendCode, google: !!c.cfg.google, passkey: on },
@@ -242,7 +240,7 @@ async function mailCode(c: Ctx): Promise<Response> {
         console.error(`sign-in: mail not sent: ${(e as { code?: string }).code ?? (e as Error).name}`);
         return refuse(no(503, 'Mailet gick inte att skicka just nu. Försök igen om en stund.'));
     }
-    return json({ flow: id, email, several: await severalMails(c, email) } satisfies CodeSent);
+    return jsonReply({ flow: id, email, several: await severalMails(c, email) } satisfies CodeSent);
 }
 
 /** More than one code is on its way to the address: only the last one is asked for. */
@@ -267,7 +265,7 @@ async function checkCode(c: Ctx): Promise<Response> {
     const cred = credential(c, `email:${f.subject}`, 'email', f.subject);
     if (!c.me && !(await c.store.credential(cred.id))) {
         if (await c.store.isBarred(await wayIn(c, cred.id), c.sec)) return refuse(BARRED);
-        return json({ pick: await startFlow(c, 'new', '', { cred, from: f.id } satisfies Proved) } satisfies SignInNew);
+        return jsonReply({ pick: await startFlow(c, 'new', '', { cred, from: f.id } satisfies Proved) } satisfies SignInNew);
     }
     if (!(await c.store.endFlow(f.id))) return refuse(no(400, await whyNot(c, flow)));
     return entered(c, await enter(c, cred));
@@ -319,7 +317,7 @@ async function passkeyNew(c: Ctx): Promise<Response> {
     if (have.length >= MAX_METHODS) return refuse(no(400, `Högst ${MAX_METHODS} sätt att logga in.`));
     const options = await newPasskeyOptions(c.site, c.me.player.id, c.me.player.name, have.filter((k) => k.type === 'passkey').map(asPasskey), c.body.here === true);
     const label = typeof c.body.label === 'string' ? c.body.label.replace(/[^\p{L}\p{N} .-]/gu, '').trim().slice(0, 30) : '';
-    return json({ flow: await startFlow(c, 'passkey-new', '', { challenge: options.challenge, player: c.me.player.id, label }), options });
+    return jsonReply({ flow: await startFlow(c, 'passkey-new', '', { challenge: options.challenge, player: c.me.player.id, label }), options });
 }
 
 /** {flow, response} */
@@ -331,13 +329,13 @@ async function passkeyAdd(c: Ctx): Promise<Response> {
     const key = await checkNewPasskey(c.site, d.challenge, c.body.response);
     if (!key) return refuse(no(400, 'Passkeyn gick inte att spara.'));
     if (!(await c.store.addCredential({ ...credential(c, `passkey:${key.id}`, 'passkey', d.label || 'Passkey', key), playerId: d.player }))) return refuse(TAKEN);
-    return json({ ok: true });
+    return jsonReply({ ok: true });
 }
 
 async function passkeyAsk(c: Ctx): Promise<Response> {
     if (!(await allowed(c))) return refuse(TOO_MANY);
     const options = await askPasskeyOptions(c.site);
-    return json({ flow: await startFlow(c, 'passkey', '', { challenge: options.challenge }), options });
+    return jsonReply({ flow: await startFlow(c, 'passkey', '', { challenge: options.challenge }), options });
 }
 
 /** {flow, response} */
@@ -361,7 +359,7 @@ async function googleStart(c: Ctx): Promise<Response> {
     const verifier = newSecret(), nonce = newSecret();
     const state = await startFlow(c, 'google', '', { verifier, nonce });
     const to = await googleUrl(c.cfg.google, c.url.origin + GOOGLE_CALLBACK_PATH, state, nonce, verifier);
-    return json({ url: to }, 200, { 'set-cookie': `${GOOGLE_COOKIE}=${state}; HttpOnly${secure(c.url)}; SameSite=Lax; Path=${GOOGLE_CALLBACK_PATH}; Max-Age=${CODE_SECONDS}` });
+    return jsonReply({ url: to }, 200, { 'set-cookie': `${GOOGLE_COOKIE}=${state}; HttpOnly${secure(c.url)}; SameSite=Lax; Path=${GOOGLE_CALLBACK_PATH}; Max-Age=${CODE_SECONDS}` });
 }
 
 /** Google sent the player back. They end up on the front page, which reads ?konto=. */
@@ -403,7 +401,7 @@ async function googleBack(c: Ctx): Promise<Response> {
 
 async function logout(c: Ctx): Promise<Response> {
     if (c.me) await c.store.dropSession(c.hash);
-    return json({ ok: true }, 200, { 'set-cookie': noCookie(c.url) });
+    return jsonReply({ ok: true }, 200, { 'set-cookie': noCookie(c.url) });
 }
 
 /** {id}: one of the account's ways in goes. One that works from any device has to stay. */
@@ -416,7 +414,7 @@ async function removeMethod(c: Ctx): Promise<Response> {
     if (!all.some((x) => x !== k && x.type !== 'passkey')) return refuse(no(400, 'E-post eller Google måste finnas kvar, så att du alltid kan komma in igen.'));
     if (c.me.player.role && k.type === 'passkey' && all.filter((x) => x.type === 'passkey').length === 1) return refuse(no(400, 'Den som är moderator eller admin behöver ha en passkey kvar.'));
     await c.store.dropCredential(k.id);
-    return json({ ok: true });
+    return jsonReply({ ok: true });
 }
 
 async function removeMe(c: Ctx): Promise<Response> {
@@ -426,14 +424,14 @@ async function removeMe(c: Ctx): Promise<Response> {
     // a ban isn't got rid of with a new account
     if (isBanned(p, c.sec)) for (const k of await c.store.credentialsOf(p.id)) await c.store.bar(await wayIn(c, k.id), p.bannedUntil!);
     await c.store.removePlayer(p.id);
-    return json({ ok: true }, 200, { 'set-cookie': noCookie(c.url) });
+    return jsonReply({ ok: true }, 200, { 'set-cookie': noCookie(c.url) });
 }
 
 /** Everything we have on the player (GDPR articles 15 and 20). */
 async function exportMe(c: Ctx): Promise<Response> {
     if (!c.me) return refuse(NO_ACCOUNT);
     const p = c.me.player;
-    return json({
+    return jsonReply({
         player: { pid: p.pid, kind: p.kind, name: p.name, look: p.look, bannedUntil: p.bannedUntil, bannedWhy: p.bannedWhy, role: p.role },
         signIn: (await c.store.credentialsOf(p.id)).map(({ id, type, label, created, lastUsed, publicKey }) => ({ id, type, label, created, lastUsed, publicKey })),
         sessions: await c.store.sessionsOf(p.id),
@@ -459,9 +457,9 @@ export async function handleAccount(req: Request, store: AccountStore, cfg: Sign
     if (!run || (!signInOn(cfg) && !ALWAYS.has(path))) return refuse(no(404, 'Finns inte.'));
     let body: Record<string, unknown> = {};
     if (!isGet) {
-        if (req.method !== 'POST') return json({ error: 'Fel metod.' }, 405, { allow: 'POST' });
-        if (!(req.headers.get('content-type') ?? '').startsWith('application/json')) return refuse(no(415, 'Fel innehållstyp.'));
-        if (!sameOrigin(req)) return refuse(no(403, 'Fel ursprung.'));
+        if (req.method !== 'POST') return jsonReply({ error: 'Fel metod.' }, 405, { allow: 'POST' });
+        const bad = notOurs(req);
+        if (bad) return bad;
         const raw = await req.text();
         if (raw.length > 16384) return refuse(no(413, 'För stor.'));
         try {

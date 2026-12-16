@@ -648,6 +648,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 |---|---|
 | Name rules (2–20 characters, Latin letters, digits, `-_'.` and spaces, at most 4 digits), the folded name key, the public reserved list | `packages/protocol/src/names.ts` (tested) |
 | Join tokens: sign and check (HMAC-SHA256, 5 minutes), public ids | `packages/protocol/src/jointoken.ts`; the server's check in `server/src/token.velt` (both test one shared token) |
+| What every `/api` handler answers with (`jsonReply`), and refuses when our own page didn't send it (`notOurs`; tested) | `packages/protocol/src/api.ts` |
 | `POST /api/join`: guest and session cookie on the first visit, a token every (re)connect, renames, CSRF and rate limits | `packages/protocol/src/accounts.ts` (tested), run by the Worker against D1 (`deploy/cloudflare/src/players.ts`) and in dev by a Vite middleware against a file (`apps/client/vite.config.ts`, `devAccounts`) |
 | `hello` with a token, one connection per player, names unique online, `Peer` (who an entity is) once per client | `server/src/server.velt` (`whoFrom`), `world.velt` (`join`, `snapshots`); tests in `server/tests/identity.test.velt`, `token.test.velt` |
 | The way in: an account goes straight into town (`Gate.tsx`), everybody else meets the title screen | `apps/client/src/title/` |
