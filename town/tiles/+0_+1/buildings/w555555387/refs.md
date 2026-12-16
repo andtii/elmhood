@@ -68,7 +68,7 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 
 Floor levels come from the ground in front of each part.
 
-**Signs** are text textures from `../../signs.ts`.
+**Signs** are text textures (the kit's `Signs`).
 
 ## Inside Blackbird (2026-12-13)
 

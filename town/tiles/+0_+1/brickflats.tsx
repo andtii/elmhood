@@ -8,10 +8,8 @@
 // See each building's refs.md.
 import { component } from 'sigx';
 import { Color, Group, Mesh, ShapeUtils, Vector2 } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, type V3, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, type V3, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../apps/client/src/world/detail.ts';
-import { TileWall } from './wall.ts';
-import { Signs } from './signs.ts';
 
 const C = {
     brick: new Color('#d89c56'),

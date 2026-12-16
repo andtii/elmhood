@@ -12,10 +12,8 @@
 // See each building's refs.md.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../apps/client/src/world/detail.ts';
-import { TileWall } from './wall.ts';
-import { Signs } from './signs.ts';
 import { inParts } from '../../../apps/client/src/world/steps.ts';
 
 const C = {

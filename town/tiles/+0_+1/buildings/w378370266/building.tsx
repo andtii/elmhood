@@ -5,9 +5,8 @@
 // gable towards Pingstkyrkan is plain. See refs.md. The generated massing stays as the collider.
 import { component } from 'sigx';
 import { Color, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, TileWall, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { TileWall } from '../../wall.ts';
 
 const C = {
     render: new Color('#e4e2dc'),
