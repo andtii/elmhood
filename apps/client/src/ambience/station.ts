@@ -1,7 +1,7 @@
 // What the station's loudspeakers say and when, from the shared timetable and clock, so everyone on
 // the platform hears the same (pure, tested). The words are clips (clips/phrases.txt), one after
 // the other: "Öresundståg mot Malmö," "ankommer till spår ett." "Avgång, klockan" "tolv" "fyrtiofyra."
-import type { StationBoard, TrainCall } from '@elmhood/protocol';
+import { townTime, type StationBoard, type TrainCall } from '@elmhood/protocol';
 import { areaKey } from '../world/stream/towns.ts';
 import { segDist } from '../hud/context.ts';
 
@@ -30,11 +30,10 @@ const leavesAt = (c: TrainCall) => Math.max(c.depEst ?? c.dep ?? 0, c.arrEst ?? 
 
 const runsThrough = (c: TrainCall) => !!c.pass || c.kind === 'freight';
 
-const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
 /** The clips that say the time in Älmhult: "tolv" "fyrtiofyra." */
 function time(ms: number): string[] {
-    const [h, m] = clock.format(ms).split(':').map(Number);
-    return [`kl-${h}`, `min-${m}`];
+    const { min } = townTime(ms);
+    return [`kl-${Math.floor(min / 60)}`, `min-${min % 60}`];
 }
 
 /** The clips that announce a train (names without .mp3), of those there are; null: nothing to say. */

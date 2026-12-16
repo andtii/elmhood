@@ -14,7 +14,7 @@
 //   TripUpdates prediction for the trip (at its first stop in town, or for the whole trip); else 0.
 // - A closed level crossing holds it at the line (waits.ts); it makes up the time after.
 import { going, type BusWaits, type Going, type OnWay, type Wait } from './waits.ts';
-import { lonLatToWorld, type BusLive, type BusTimetable, type BusTrip } from '@elmhood/protocol';
+import { fromSwedish, lonLatToWorld, swedishDay, type BusLive, type BusTimetable, type BusTrip } from '@elmhood/protocol';
 
 export const MIN_DWELL = 14;        // s at every stop
 export const DWELL_OUT = 9;         // s at a stop between the towns (line.ts `between`): long enough to get on or off
@@ -165,35 +165,9 @@ export function hms(sec: number): string {
 
 // ---------- Swedish time ----------
 
-const fmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Stockholm', hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-});
-const offsets = new Map<number, number>();
-
-/** Stockholm's offset from UTC at epoch ms `t` (ms), cached per 10 minutes. */
-export function stockholmOffset(t: number): number {
-    const k = Math.floor(t / 600000);
-    let o = offsets.get(k);
-    if (o == null) {
-        const p = Object.fromEntries(fmt.formatToParts(new Date(k * 600000)).map((x) => [x.type, x.value]));
-        o = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - k * 600000;
-        if (offsets.size > 512) offsets.clear();
-        offsets.set(k, o);
-    }
-    return o;
-}
-
-/** The Swedish calendar date "YYYYMMDD" at epoch ms `t`. */
-export function stockholmDate(t: number): string {
-    const d = new Date(t + stockholmOffset(t));
-    return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-}
-
 /** Epoch ms of a service day's time 0: noon Swedish time minus 12 h. */
 export function serviceBase(date: string): number {
-    const noonUtc = Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8), 12);
-    return noonUtc - stockholmOffset(noonUtc - 2 * 3600000) - 12 * 3600000;
+    return fromSwedish(Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8), 12)) - 12 * 3600000;
 }
 
 function prevDate(date: string): string {
@@ -449,7 +423,7 @@ const clampDelay = (d: number) => Math.max(DELAY_MIN, Math.min(DELAY_MAX, d));
 export function liveDelays(p: Prepared, live: BusLive | null, prev: Live | null = null): Live {
     const out: Live = { delay: new Map(), canceled: new Set(), ease: new Map() };
     if (!live) return out;
-    const today = live.now ? stockholmDate(live.now) : '';
+    const today = live.now ? swedishDay(live.now) : '';
     // predictions first; GPS fixes in town override them
     for (const u of live.updates) {
         const ti = p.tripById.get(u.trip);
@@ -544,7 +518,7 @@ const NO_WAITS: readonly Wait[] = [], G: Going = { tau: 0, rate: 1 };
 /** The runs that may be on the road at epoch ms t (delays applied; check poseOf for the rest). */
 export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run[] {
     out.length = 0;
-    const today = stockholmDate(t), all: (OnWay & { run: Run })[] = [];
+    const today = swedishDay(t), all: (OnWay & { run: Run })[] = [];
     for (const date of [today, prevDate(today)]) {
         const di = p.dateIdx.get(date);
         if (di == null) continue;
@@ -701,7 +675,7 @@ export type Departure = { trip: BusTrip; line: string; head: string; time: numbe
 /** The next departures (epoch ms, delays applied) from any of `stops` after time t. */
 export function departures(p: Prepared, stops: Set<number>, t: number, live: Live, n: number, horizonMs = 3 * 3600000): Departure[] {
     const out: Departure[] = [];
-    const today = stockholmDate(t);
+    const today = swedishDay(t);
     for (const date of [prevDate(today), today]) {
         const di = p.dateIdx.get(date);
         if (di == null) continue;

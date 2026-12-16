@@ -6,6 +6,7 @@
 //
 // Written as plain TypeScript that the Velt server compiles too (server/src/events.velt).
 import { weekday } from '../../traffic/src/clock.ts';
+import { civilOf } from './civil.ts';
 import { CALENDAR_PAGE, fromSwedish, toSwedish, upcoming, type TownEvent } from './events.ts';
 
 const DAY = 86400000;
@@ -48,27 +49,14 @@ const PATTERNS: Pattern[] = [
         text: 'Brädspel för stora och små. Ta med ditt favoritspel eller låna ett av våra.' },
 ];
 
-/** Month (1..12) and day of month of a day number. */
-function monthDay(days: number): number[] {
-    const z = days + 719468;
-    const era = Math.floor(z / 146097);
-    const doe = z - era * 146097;
-    const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
-    const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
-    const mp = Math.floor((5 * doy + 2) / 153);
-    const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
-    const m = mp < 10 ? mp + 3 : mp - 9;
-    return [m, d];
-}
-
 /** The sample's events from today (Swedish time) to SAMPLE_DAYS ahead that aren't over at `now`. */
 export function sampleEvents(now: number): TownEvent[] {
     const today = Math.floor(toSwedish(now) / DAY);
     const out: TownEvent[] = [];
     for (let day = today; day < today + SAMPLE_DAYS; day++) {
         const wd = weekday(day);
-        const md = monthDay(day);
-        const advent = md[0] == 12 && md[1] <= 23;
+        const date = civilOf(day);
+        const advent = date.m == 12 && date.d <= 23;
         const week = Math.floor((day + 3) / 7);       // weeks since a Monday
         for (const p of PATTERNS) {
             if (p.day != wd || week % p.every != 0) continue;

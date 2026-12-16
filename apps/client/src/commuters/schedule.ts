@@ -9,7 +9,7 @@
 //           not tied to a train
 //
 // Rush hours (Swedish time, weekdays): 06-09 arriving, 15:30-17 leaving. Weekends are quiet.
-import { hashString, arrives, leaves, runs, type TrainCall } from '@elmhood/protocol';
+import { hashString, arrives, leaves, runs, townTime, type TrainCall } from '@elmhood/protocol';
 import { rng } from '../world/nature/rand.ts';
 
 export type P3 = [number, number, number];
@@ -45,7 +45,6 @@ export function prepRoute(r: RouteSpec): Route {
 const seg = (a: P3, b: P3) => Math.hypot(b[0] - a[0], b[2] - a[2]);
 
 // ---- Swedish clock ---------------------------------------------------------------------------
-const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 /**
  * Dev: `?commuters=7.5` pretends it is always that hour of a weekday (7.5 = morning rush,
  * 16.25 = afternoon rush), so you can watch the crowds at any time.
@@ -60,13 +59,8 @@ if (typeof location !== 'undefined') {
 /** Hours since midnight in Sweden, and whether it is a Saturday or Sunday. */
 export function swedish(ms: number): { h: number; weekend: boolean } {
     if (forced != null) return { h: forced, weekend: false };
-    let h = 0, m = 0, wd = '';
-    for (const p of fmt.formatToParts(ms)) {
-        if (p.type === 'hour') h = Number(p.value);
-        else if (p.type === 'minute') m = Number(p.value);
-        else if (p.type === 'weekday') wd = p.value;
-    }
-    return { h: h + m / 60, weekend: wd === 'Sat' || wd === 'Sun' };
+    const t = townTime(ms);
+    return { h: t.min / 60, weekend: t.day > 4 };
 }
 
 /** How many of a full train's commuters get off (arrive) or on (depart) at this hour. */

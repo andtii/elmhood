@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { busOp, mayCall, mergeQuota, newQuota, QUOTA_DAY, QUOTA_SKANE, spendCall, swedishDay } from './busQuota.ts';
+import { busOp, mayCall, mergeQuota, newQuota, QUOTA_DAY, QUOTA_SKANE, spendCall } from './busQuota.ts';
+import { swedishDay } from './civil.ts';
 
 const at = (iso: string) => Date.parse(iso);
 /** the Swedish date by the runtime's own time zone tables, to check the arithmetic against */

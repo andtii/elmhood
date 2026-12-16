@@ -1,6 +1,7 @@
 // The day's quota of Trafiklab calls as the server compiles it (packages/protocol/src/busQuota.ts):
 // the same arithmetic as the client's tests, in Velt's numbers.
-import { busOp, mayCall, mergeQuota, newQuota, spendCall, swedishDay, QUOTA_DAY, QUOTA_SKANE } from "../../packages/protocol/src/busQuota";
+import { busOp, mayCall, mergeQuota, newQuota, spendCall, QUOTA_DAY, QUOTA_SKANE } from "../../packages/protocol/src/busQuota";
+import { swedishDay } from "../../packages/protocol/src/civil";
 
 export function test_swedish_day_and_clock_changes() {
   assertEq(swedishDay(Date.parse("2026-12-14T22:59:59Z")), "20261214");

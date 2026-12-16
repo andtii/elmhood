@@ -1,9 +1,9 @@
 // Bus positions as a pure function of the timetable (town/buses.json), the live feed and time.
 import { describe, expect, it } from 'vitest';
-import type { BusLive, BusTimetable } from '@elmhood/protocol';
+import { swedishDay, type BusLive, type BusTimetable } from '@elmhood/protocol';
 import timetable from '../../../../town/buses.json';
 import {
-    prepare, poseOf, schedOf, headAt, serviceBase, stockholmDate, trapezoid, liveDelays, runsAt, departures, pointAt, hms,
+    prepare, poseOf, schedOf, headAt, serviceBase, trapezoid, liveDelays, runsAt, departures, pointAt, hms,
     delayAt, EASE_RATE, EASE_WAIT, MIN_DWELL, type Live, LAYOVER, type BusPose,
 } from './plan.ts';
 
@@ -18,7 +18,7 @@ describe('Swedish service days', () => {
     it('starts at local midnight in winter and on the DST change day', () => {
         expect(new Date(serviceBase('20261209')).toISOString()).toBe('2026-12-08T23:00:00.000Z');
         expect(new Date(serviceBase('20270328')).toISOString()).toBe('2027-03-27T22:00:00.000Z');  // noon CEST - 12 h
-        expect(stockholmDate(Date.parse('2026-12-08T23:30:00Z'))).toBe('20261209');
+        expect(swedishDay(Date.parse('2026-12-08T23:30:00Z'))).toBe('20261209');
         expect(hms(25 * 3600 + 61)).toBe('25:01:01');
     });
 });
