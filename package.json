@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "pnpm --filter client dev",
     "build": "pnpm --filter client build",
-    "typecheck": "pnpm --filter client exec tsc --noEmit -p .",
+    "typecheck": "pnpm --filter client exec tsc --noEmit -p . && node tools/scripts/typecheck-tools.ts",
     "test": "pnpm -r --if-present test && node --test tools/scripts/*.test.ts",
     "fetch": "pnpm --filter pipeline run fetch",
     "build-tile": "pnpm --filter pipeline build-tile",
@@ -46,6 +46,7 @@
     "station": "node tools/scripts/station.ts"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "playwright-core": "~1.65.2"
   }
 }

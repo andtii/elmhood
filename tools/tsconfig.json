@@ -1,0 +1,9 @@
+{
+    "extends": "../apps/client/tsconfig.json",
+    "compilerOptions": {
+        "types": ["node"],
+        "typeRoots": ["../node_modules/@types"],
+        "verbatimModuleSyntax": true
+    },
+    "include": ["scripts", "pipeline/src"]
+}
