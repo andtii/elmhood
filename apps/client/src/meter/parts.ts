@@ -4,15 +4,20 @@
 // too. For the performance overlay's test (Meter.tsx) and `pnpm perf --gpu`.
 import { ahead } from '../world/shadersAhead.ts';
 import { MeshBasicMaterial, WebGLRenderTarget, type Camera, type Object3D, type Scene, type WebGLRenderer } from 'three';
-import { labelOf } from './labels.ts';
+import { labelOf, pieceOf } from './labels.ts';
 import { ground } from '../sky/worldShading.ts';
 
 export type Stage = { gl: WebGLRenderer; scene: Scene; camera: Camera };
 /** A part of the picture: leaves it out, and gives back what puts it in again. */
-export type Part = { name: string; off(s: Stage): () => void };
+export type Part = {
+    name: string; off(s: Stage): () => void;
+    /** `off` doesn't leave it out but draws it another way, on trial (pairs.ts) */ pair?: boolean;
+    /** looks at it in each round: 1 unless it says */ times?: number;
+};
 export type Price = {
     name: string; /** ms a frame less without it: the middle of the rounds */ saved: number;
     /** between these lie the middle half of the rounds */ low: number; high: number;
+    /** a way on trial: what the picture costs less with it */ pair?: boolean;
 };
 export type Prices = {
     /** ms a frame, its shadow map not drawn: the card's own time, or the clock's where the browser doesn't tell */
@@ -36,13 +41,13 @@ const GROUPS: [string, RegExp][] = [
 ];
 export const groupOf = (label: string) => GROUPS.find(([, re]) => re.test(label))?.[0] ?? 'annat';
 
-/** Leaves out what `want` says, by label. */
-function without(want: (label: string) => boolean): (s: Stage) => () => void {
+/** Leaves out what `want` says, by label (or by the thing itself). */
+function without(want: (label: string, o: Object3D) => boolean): (s: Stage) => () => void {
     return ({ scene }) => {
         const hidden: Object3D[] = [];
         scene.traverse((o) => {
             const m = o as { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
-            if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && o.layers.isEnabled(0) && want(labelOf(o))) { o.layers.disable(0); hidden.push(o); }
+            if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && o.layers.isEnabled(0) && want(labelOf(o), o)) { o.layers.disable(0); hidden.push(o); }
         });
         return () => { for (const o of hidden) o.layers.enable(0); };
     };
@@ -52,12 +57,17 @@ let plain: MeshBasicMaterial | null = null;
 
 export const PARTS: Part[] = [
     { name: 'tre av fyra bildpunkter', off: ({ gl }) => { const was = gl.getPixelRatio(); gl.setPixelRatio(was / 2); return () => gl.setPixelRatio(was); } },
+    // (what the triangles cost before a pixel is coloured: the rest is the pixels')
+    { name: 'alla bildpunkter utom en', off: ({ gl }) => { gl.setScissorTest(true); gl.setScissor(0, 0, 1, 1); return () => { gl.setScissorTest(false); }; } },
     { name: 'ljus och ytor (allt i en färg)', off: ({ scene }) => { scene.overrideMaterial = plain ??= new MeshBasicMaterial({ color: '#808080' }); return () => { scene.overrideMaterial = null; }; } },
     { name: 'frost, snö och väta', off: () => { const { x, y, z } = ground; ground.set(0, 0, 0); return () => { ground.set(x, y, z); }; } },
     ...[...GROUPS.map(([name]) => name), 'annat'].map((name) => ({ name, off: without((l) => groupOf(l) === name) })),
 ];
 /** Everything with exactly this label. */
 export const labelled = (label: string): Part => ({ name: label, off: without((l) => l === label) });
+
+/** One piece of hand-made content (labels.ts `pieceOf`). */
+export const piece = (name: string): Part => ({ name, off: without((l, o) => l === 'hand-made' && pieceOf(o) === name) });
 
 let tiny: WebGLRenderTarget | null = null;
 const px = new Uint8Array(4);
@@ -139,11 +149,11 @@ async function priced(s: Stage, parts: readonly Part[], rounds: number, block: n
         step('skuggkartan', r / rounds);
         const a = await cost(s, n, false), b = await cost(s, n, true), c = await cost(s, n, false);
         shadow.push(ms(b) - (ms(a) + ms(c)) / 2);
-        const turn = [...parts.entries()];
+        const turn = [...parts.entries()].flatMap((e) => Array.from({ length: e[1].times ?? 1 }, () => e));
         if (r % 2) turn.reverse();
         for (const [k, [i, p]] of turn.entries()) {
             await breath();
-            step(p.name, (r + (k + 1) / (parts.length + 1)) / rounds);
+            step(p.name, (r + (k + 1) / (turn.length + 1)) / rounds);
             const before = await cost(s, n, false), back = p.off(s);
             let off: Cost;
             // (once first: what it takes to change is not what it costs)
@@ -154,7 +164,7 @@ async function priced(s: Stage, parts: readonly Part[], rounds: number, block: n
             for (const c of [before, after]) { whole.push(ms(c)); wall.push(c.wall); js.push(c.js); }
         }
     }
-    return { frame: median(whole), wall: median(wall), js: median(js), shadows: median(shadow), parts: parts.map((p, i) => { const [low, high] = middleHalf(saved[i]!); return { name: p.name, saved: median(saved[i]!), low, high }; }) };
+    return { frame: median(whole), wall: median(wall), js: median(js), shadows: median(shadow), parts: parts.map((p, i) => { const [low, high] = middleHalf(saved[i]!); return { name: p.name, ...(p.pair ? { pair: true } : {}), saved: median(saved[i]!), low, high }; }) };
 }
 
 /** One picture that isn't timed. */

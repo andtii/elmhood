@@ -105,7 +105,12 @@ if ( uGround.x > 0.01 || uGround.y > 0.01 || uGround.z > 0.01 ) {
         // sines are dear, and walls have none of it, nor has wet grass)
         vec2 q = gp.xz;
         float n = 0.5, f = 0.5, grain = 0.5;
-        if ( up > 0.24 && ( uGround.x * wxSnow > 0.0 || uGround.z > 0.0 || wxPuddle > 0.0 ) ) {
+        bool patches = up > 0.24 && ( uGround.x * wxSnow > 0.0 || uGround.z > 0.0 || wxPuddle > 0.0 );
+        #ifdef FEWER_PATCHES
+        // (on trial, meter/pairs.ts: a street's only where a puddle can stand, level and wet enough for pool)
+        patches = up > 0.24 && ( uGround.x * wxSnow > 0.0 || uGround.z > 0.0 ) || wxPuddle > 0.0 && up > 0.985 && uGround.y > 0.35;
+        #endif
+        if ( patches ) {
             n = 0.5 + 0.25 * sin( q.x * 0.43 + 1.7 * sin( q.y * 0.31 ) ) + 0.25 * sin( q.y * 0.53 + 1.9 * sin( q.x * 0.37 ) );
             f = 0.5 + 0.5 * sin( q.x * 2.3 + 2.0 * sin( q.y * 1.9 ) ) * sin( q.y * 2.1 + 2.0 * sin( q.x * 1.7 ) );
             if ( uGround.z > 0.0 ) grain = 0.5 + 0.5 * sin( q.x * 9.1 + 2.0 * sin( q.y * 7.3 ) ) * sin( q.y * 8.7 + 2.0 * sin( q.x * 6.9 ) );
