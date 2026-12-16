@@ -2,8 +2,8 @@
 // (probe.ts, only with ?probe=1). Counts every draw call three makes (the shadow map's too) while
 // on; off, it costs nothing.
 import type { BufferAttribute, BufferGeometry, Camera, Material, Object3D, Scene, WebGLRenderer } from 'three';
-import { labelOf } from './meter/labels.ts';
-import { labelled, PARTS, price, type Part, type Prices } from './meter/parts.ts';
+import { labelOf, pieceOf } from './meter/labels.ts';
+import { labelled, PARTS, piece, price, type Part, type Prices } from './meter/parts.ts';
 
 type Row = { draws: number; tris: number; shadowDraws: number; shadowTris: number };
 export type PerfReport = {
@@ -41,11 +41,26 @@ export function makePerf(gl: WebGLRenderer, scene: Scene, camera: () => Camera) 
     const label = (o: Object3D) => { let l = labels.get(o); if (l === undefined) labels.set(o, l = labelOf(o)); return l; };
     return {
         /** What a frame costs the graphics card, and how much less without each part (meter/parts.ts). */
-        prices(labels: string[], rounds: number): Promise<Prices> {
-            return price({ gl, scene, camera: camera() }, [...PARTS, ...labels.map(labelled)], { rounds });
+        prices(labels: string[], rounds: number, pieces: string[] = []): Promise<Prices> {
+            return price({ gl, scene, camera: camera() }, [...PARTS, ...labels.map(labelled), ...pieces.map(piece)], { rounds });
         },
         /** What a change of the picture saves: `parts` are made in the page by whoever asks (to price a shader against another). */
         price: (parts: Part[], rounds: number): Promise<Prices> => price({ gl, scene, camera: camera() }, parts, { rounds }),
+        /** What the picture now draws of hand-made content, by piece (labels.ts), most first: [piece, triangles, draws]. */
+        drawnPieces(): [string, number, number][] {
+            const by = new Map<string, [string, number, number]>(), auto = gl.shadowMap.autoUpdate;
+            gl.shadowMap.autoUpdate = false;
+            (gl as { renderBufferDirect: unknown }).renderBufferDirect = function (camera: Camera, sc: Scene | null, geo: BufferGeometry, mat: Material, o: Object3D, group: unknown) {
+                const before = gl.info.render.triangles;
+                direct.call(gl, camera, sc as Scene, geo, mat, o, group as never);
+                if (sc === null || label(o) !== 'hand-made') return;
+                const name = pieceOf(o), r = by.get(name) ?? [name, 0, 0];
+                r[1] += gl.info.render.triangles - before; r[2]++;
+                by.set(name, r);
+            };
+            try { gl.render(scene, camera()); } finally { gl.renderBufferDirect = direct; gl.shadowMap.autoUpdate = auto; }
+            return [...by.values()].sort((a, b) => b[1] - a[1]);
+        },
         /** The hand-made meshes, largest first: [their names from the tile down, triangles]. */
         handMade(): [string, number][] {
             const out: [string, number][] = [];

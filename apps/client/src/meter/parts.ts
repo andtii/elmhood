@@ -4,7 +4,7 @@
 // too. For the performance overlay's test (Meter.tsx) and `pnpm perf --gpu`.
 import { ahead } from '../world/shadersAhead.ts';
 import { MeshBasicMaterial, WebGLRenderTarget, type Camera, type Object3D, type Scene, type WebGLRenderer } from 'three';
-import { labelOf } from './labels.ts';
+import { labelOf, pieceOf } from './labels.ts';
 import { ground } from '../sky/worldShading.ts';
 
 export type Stage = { gl: WebGLRenderer; scene: Scene; camera: Camera };
@@ -36,13 +36,13 @@ const GROUPS: [string, RegExp][] = [
 ];
 export const groupOf = (label: string) => GROUPS.find(([, re]) => re.test(label))?.[0] ?? 'annat';
 
-/** Leaves out what `want` says, by label. */
-function without(want: (label: string) => boolean): (s: Stage) => () => void {
+/** Leaves out what `want` says, by label (or by the thing itself). */
+function without(want: (label: string, o: Object3D) => boolean): (s: Stage) => () => void {
     return ({ scene }) => {
         const hidden: Object3D[] = [];
         scene.traverse((o) => {
             const m = o as { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
-            if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && o.layers.isEnabled(0) && want(labelOf(o))) { o.layers.disable(0); hidden.push(o); }
+            if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && o.layers.isEnabled(0) && want(labelOf(o), o)) { o.layers.disable(0); hidden.push(o); }
         });
         return () => { for (const o of hidden) o.layers.enable(0); };
     };
@@ -58,6 +58,9 @@ export const PARTS: Part[] = [
 ];
 /** Everything with exactly this label. */
 export const labelled = (label: string): Part => ({ name: label, off: without((l) => l === label) });
+
+/** One piece of hand-made content (labels.ts `pieceOf`). */
+export const piece = (name: string): Part => ({ name, off: without((l, o) => l === 'hand-made' && pieceOf(o) === name) });
 
 let tiny: WebGLRenderTarget | null = null;
 const px = new Uint8Array(4);

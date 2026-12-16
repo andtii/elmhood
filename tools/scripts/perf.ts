@@ -3,12 +3,14 @@
 // of the client), garbage collection, memory, and the stalls when tiles load.
 //
 //   pnpm perf [--page phone,desktop] [--spots square,stortorget,...] [--no-build] [--off townsfolk,gardens]
-//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
+//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--pieces] [--parts <file>] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
 //
 // The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
 // (--gpu draws them, with the machine's own graphics card, and prices the picture's parts), and times are the main
 // thread's own CPU time, not the clock's, so a busy machine changes them little. CPU times compare
 // between runs on one machine, not with a phone (about four to six times slower).
+// --pieces: what is drawn of hand-made content piece by piece, and the price of the largest.
+// --parts: a script whose value is a list of meter/parts.ts' Parts of your own ([{ name, off: ({ gl, scene }) => back }]), priced too.
 // --profile: what the main thread is busy with while a spot's tiles load. --off and --query price a part of the client by leaving it out. --root measures another checkout
 // (an older main, with this branch's perf.ts and probe.ts copied in).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
@@ -18,7 +20,7 @@ import { join, resolve } from 'node:path';
 import type { CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import type { PerfReport } from '../../apps/client/src/perf.ts';
-import type { Prices } from '../../apps/client/src/meter/parts.ts';
+import type { Part, Prices } from '../../apps/client/src/meter/parts.ts';
 import { frames as framesOf, inside, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
 import { groundLoaded } from './probeState.ts';
 import { opt } from './args.ts';
@@ -34,6 +36,7 @@ const GPU = argv.includes('--gpu');
 const SPOTS: Record<string, [number, number, number]> = {
     square: [74, -60, 0],          // the station square (tile +0_+0), where new players start
     station: [66, -54, 25.73],     // the square as an iPad's report had it (2026-12-13)
+    arrived: [-8, 0, 5.59], // between the tracks and the station house as an iPad's report had it (2026-12-16 19:42; --query "time=19.7&date=2026-12-16&weather=rain")
     platform: [6.9, 5.3, 1.39], // track 1's platform, four metres from a train's open door (--query train=krosatag,1,S,-30,900)
     stortorget: [128, -48, 0],     // the event billboard
     street: [380, -120, 0],        // Norra Esplanaden's houses and yards (+1_+0)
@@ -159,8 +162,12 @@ const n2 = (v: number) => v.toFixed(2);
 
 /** With the machine's graphics card: what a frame costs it, and how much less without each part
  *  (apps/client/src/meter/parts.ts). `labels`: what to price one by one too. */
-async function gpuCosts(page: Page, labels: string[]): Promise<Prices> {
-    const r = await page.evaluate(([l, n]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number), [labels, Number(opt('rounds') ?? 5)] as const);
+async function gpuCosts(page: Page, labels: string[], pieces: string[]): Promise<Prices> {
+    const r = await page.evaluate(([l, n, p]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number, p: string[]): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number, p as string[]), [labels, Number(opt('rounds') ?? 5), pieces] as const);
+    if (opt('parts')) {
+        const own = await page.evaluate(([src, n]) => (window as unknown as { __elmhood: { perf(): { price(p: Part[], n: number): Promise<Prices> } } }).__elmhood.perf().price((0, eval)(src as string) as Part[], n as number), [readFileSync(opt('parts')!, 'utf8'), Number(opt('rounds') ?? 5)] as const);
+        r.parts.push(...own.parts);
+    }
     console.log(`  GPU: ${r.frame.toFixed(2)} ms a frame (by the clock ${r.wall.toFixed(2)}, the page's own part ${r.js.toFixed(2)}), + ${r.shadows.toFixed(2)} with the shadow map drawn`);
     for (const p of r.parts) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less without ${p.name} (${p.low.toFixed(2)} to ${p.high.toFixed(2)})`);
     return r;
@@ -248,7 +255,17 @@ async function measure(kind: string, out: Record<string, unknown>) {
             if (argv.includes('--hand-made')) for (const [k, v] of (await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { handMade(): [string, number][] } } }).__elmhood.perf().handMade())).slice(0, 40)) console.log(`    ${n0(v).padStart(8)} ${k}`);
             if (argv.includes('--hand-made')) console.log(await page.evaluate(() => (window as any).__elmhood.perf().wide()));
             if (GPU) {
-                const l = drawn.at(-1)!.rows, prices = await gpuCosts(page, argv.includes('--labels') ? Object.entries(l).sort((a, b) => b[1].tris - a[1].tris).slice(0, 14).map(([k]) => k) : []);
+                let pieces: [string, number, number][] = [];
+                if (argv.includes('--pieces')) {
+                    // (what the report saw: looking the spot's own way)
+                    await go(page, x, z, yaw0);
+                    pieces = await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { drawnPieces(): [string, number, number][] } } }).__elmhood.perf().drawnPieces());
+                    console.log(`  hand-made in the picture: ${n0(pieces.reduce((a, p) => a + p[1], 0))} triangles, ${pieces.reduce((a, p) => a + p[2], 0)} draws`);
+                    for (const [k, tris, d] of pieces.slice(0, 40)) console.log(`    ${n0(tris).padStart(8)} tris ${String(d).padStart(4)} draws  ${k}`);
+                }
+                const l = (argv.includes('--pieces') ? drawn[0]! : drawn.at(-1)!).rows;
+                if (argv.includes('--labels')) for (const [k, r] of Object.entries(l).sort((a, b) => b[1].tris - a[1].tris).slice(0, 30)) console.log(`    ${n0(r.tris).padStart(8)} tris ${n0(r.draws).padStart(4)} draws  ${k}`);
+                const prices = await gpuCosts(page, argv.includes('--labels') ? Object.entries(l).sort((a, b) => b[1].tris - a[1].tris).slice(0, 14).map(([k]) => k) : [], pieces.slice(0, 12).map(([k]) => k));
                 out[`${kind} ${name} gpu`] = prices;
                 if (argv.includes('--gpu-only')) continue;
             }
