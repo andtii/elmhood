@@ -2,7 +2,7 @@
 // the long north-east side. Drawn from the data; colours, materials and doors guessed. See refs.md.
 import { Color } from 'three';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { drawBlock } from '../../blocks.ts';
+import { drawBlock } from '@elmhood/town-kit';
 
 export default detail('Virestadsvägen 7', (s) => drawBlock(s, {
     top: 9.5, storey: 2.9, walls: 'brick',
