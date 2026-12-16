@@ -80,6 +80,27 @@ test('core places lane: refreshes town/places.gen.json on its own, no other gen 
 const OSBY = { key: 'osby', txMin: -44, txMax: -26, tyMin: -86, tyMax: -67 };
 const DIO = { key: 'dio', txMin: 16, txMax: 24, tyMin: 35, tyMax: 44 };
 
+test("core places lane: a town's places, and the streets' data of that town made again with them", () => {
+  const own = ['town/areas/osby/places.gen.json', 'town/areas/osby/streets.gen.json', 'town/tiles/-37_-76/streets.gen.json'];
+  assert.deepEqual(checkScope('core/places-stale', own, [OSBY, DIO]).violations, []);
+  assert.deepEqual(checkScope('core/places-stale', [...own, 'town/areas/dio/places.gen.json', 'town/areas/dio/streets.gen.json'], [OSBY, DIO]).violations, []);
+});
+
+test("core places lane: no other town's streets, nothing else generated, and no other lane", () => {
+  const places = 'town/areas/osby/places.gen.json';
+  const not = [
+    'town/areas/dio/streets.gen.json', 'town/areas/osby/roads.gen.json', 'town/streets.gen.json',
+    'town/tiles/+0_+0/streets.gen.json', 'town/tiles/+20_+40/streets.gen.json', 'town/tiles/-37_-76/tile.gen.json',
+  ];
+  assert.deepEqual(checkScope('core/places-stale', [places, ...not], [OSBY, DIO]).violations, not);
+  // the streets' data without the places, a town that isn't one, and the same files from another lane
+  assert.deepEqual(checkScope('core/places-stale', ['town/areas/osby/streets.gen.json'], [OSBY, DIO]).violations, ['town/areas/osby/streets.gen.json']);
+  assert.deepEqual(checkScope('core/places-stale', [places], [DIO]).violations, [places]);
+  for (const b of ['core/client', 'core/placesx', 'tile/-37_-76']) {
+    assert.deepEqual(checkScope(b, [places, 'town/areas/osby/streets.gen.json'], [OSBY, DIO]).violations, [places, 'town/areas/osby/streets.gen.json'], b);
+  }
+});
+
 test('core town lane: its own generated files on their own', () => {
   const own = [
     'town/areas/osby/roads.gen.json', 'town/areas/osby/places.gen.json',
