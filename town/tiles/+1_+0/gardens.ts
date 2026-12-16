@@ -4,9 +4,8 @@
 import { Color } from 'three';
 import {
     beds, bench, bicycle, bikeHoops, BIKES, carpetRack, compost, dryer, greenhouse, grill, hedge, patio, pickets, picnicTable, playhouse,
-    refuseHouse, sandbox, shrubs, spot, swings, trampoline, woodpile, type Yard,
-} from './furniture.ts';
-import type { UV } from './kit.ts';
+    refuseHouse, sandbox, shrubs, spot, swings, trampoline, woodpile, type UV, type Yard,
+} from '@elmhood/town-kit';
 
 const c = (s: string) => new Color(s);
 const PINK = c('#c9537d'), WHITE = c('#eeeae4'), LILAC = c('#8a5bb8'), FALU = c('#84291c'), BLUE = c('#3a6ea8'), GREEN = c('#4c8a4a');

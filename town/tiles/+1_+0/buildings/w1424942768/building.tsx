@@ -3,7 +3,8 @@
 import { component } from 'sigx';
 import { Color } from 'three';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { handBuilding, lathe } from '../../kit.ts';
+import { lathe } from '@elmhood/town-kit';
+import { handBuilding } from '../../kit.ts';
 
 const C = {
     white: new Color('#eceae2'),

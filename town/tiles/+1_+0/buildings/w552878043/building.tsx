@@ -4,9 +4,9 @@
 // green dome on the corner. A grey metal canopy runs over the shop floor. See refs.md.
 import { component } from 'sigx';
 import { Color } from 'three';
-import { barrel, boxDormer, downpipe, flatRoof, frameBox, mansardFace, offsetRing, wallFan, type V3, type WindowOptions } from '@elmhood/town-kit';
+import { barrel, boxDormer, downpipe, flatRoof, frameBox, lathe, mansardFace, offsetRing, wallFan, type V3, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { handBuilding, lathe, spread } from '../../kit.ts';
+import { handBuilding, spread } from '../../kit.ts';
 
 const C = {
     wall: new Color('#e2cd8c'), pale: new Color('#efe3bb'), plinth: new Color('#77736c'), red: new Color('#7b342a'),

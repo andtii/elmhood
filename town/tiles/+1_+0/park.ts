@@ -1,7 +1,7 @@
 // The little park between Norra Parkgatan and Kommunhuset, where the paths cross: benches and bins
 // along the paths, flowers where they meet, a picnic table on the lawn.
-import { bed, bench, litterBin, picnicTable, shrubs, type Yard } from './furniture.ts';
 import { Color } from 'three';
+import { bed, bench, litterBin, picnicTable, shrubs, type Yard } from '@elmhood/town-kit';
 
 export function park(b: Yard) {
     // benches, the back to the trees, about a metre and a half off the path

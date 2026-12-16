@@ -1,18 +1,17 @@
 // Hand-placed things for tile +1_+0, the blocks east of the station: Norra Esplanaden's pavement,
 // the park by Norra Parkgatan, the gardens of the old villas and the flats' courtyards. The pieces
-// are in furniture.ts; where they stand in esplanaden.ts, park.ts and gardens.ts; what they are
+// are the kit's (packages/town-kit/src/yard.ts); where they stand in esplanaden.ts, park.ts and gardens.ts; what they are
 // modelled on in refs.md.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, SignSheet, frameBox } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, SignSheet, frameBox, placeChance, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, lampHalos, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
 import type { TreeInst } from '../../../apps/client/src/world/nature/placement.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
 import { inParts } from '../../../apps/client/src/world/steps.ts';
-import { chance, type Yard } from './furniture.ts';
 import { STREET_TREES, esplanaden, groundWest, pavedWest } from './esplanaden.ts';
 import { GARDEN_TREES, courtyards, krongatan, villaGardens } from './gardens.ts';
 import { park } from './park.ts';
@@ -61,9 +60,9 @@ export default component<TileLayerProps>((ctx) => {
         draw(yards.m);
         yield;
         const plant = (sp: TreeInst['sp'], s: number, tall = 1) => ([x, z]: [number, number]): TreeInst => {
-            const k = s * (0.9 + 0.2 * chance(x, z)), y = yards.y(x, z);
+            const k = s * (0.9 + 0.2 * placeChance(x, z)), y = yards.y(x, z);
             frameBox(solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
-            return { sp, x, y: y - 0.1, z, yaw: chance(x, z, 1) * 6.28, s: k, sy: k * tall, hsl: [0.21 + 0.04 * chance(x, z, 2), 0.4, 0.66] };
+            return { sp, x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s: k, sy: k * tall, hsl: [0.21 + 0.04 * placeChance(x, z, 2), 0.4, 0.66] };
         };
         const trees = buildTrees(tile, [...STREET_TREES.map(plant('linden', 0.5, 1.4)), ...GARDEN_TREES.map(plant('linden', 0.36))]);
         if (trees) { root.add(trees.object); made.push(trees); }
