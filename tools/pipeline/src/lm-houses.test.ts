@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OsmData, XZ } from './osm.ts';
 import { signedArea } from './osm.ts';
-import { asArea, cutDrives, HALL, idOf, kindOf, missing, onStreet, polygonsOf, Rings, segDist, shared, tidy } from './lm-houses.ts';
+import { asArea, cutDrives, HALL, idOf, kindOf, lineToRing, missing, onStreet, polygonsOf, Rings, shared, tidy } from './lm-houses.ts';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const rect = (x: number, z: number, w: number, d: number): XZ[] => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
@@ -78,10 +78,10 @@ test('an outline to the decimetre, without survey points along a wall; its id is
 
 test('how near a street comes to a house', () => {
     const r = rect(0, 0, 10, 10);
-    assert.equal(segDist([[-5, 5], [15, 5]], r), 0);
-    assert.equal(segDist([[-5, -3], [15, -3]], r), 3);
-    assert.equal(segDist([[5, 5], [5, 6]], r), 0);
-    assert.ok(segDist([[-50, -30], [-45, -30]], r) > 10);
+    assert.equal(lineToRing([[-5, 5], [15, 5]], r), 0);
+    assert.equal(lineToRing([[-5, -3], [15, -3]], r), 3);
+    assert.equal(lineToRing([[5, 5], [5, 6]], r), 0);
+    assert.ok(lineToRing([[-50, -30], [-45, -30]], r) > 10);
 });
 
 test('the committed houses: an id, a kind and an outline, nothing else of anybody\'s, and each is in its tile', () => {

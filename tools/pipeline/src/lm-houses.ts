@@ -4,6 +4,7 @@
 // (docs/design/lm-ground.md). Pure, tested.
 import type { OsmArea, OsmData, OsmWay, XZ } from './osm.ts';
 import { pointInRing, signedArea } from './osm.ts';
+import { segDist } from '../../../packages/protocol/src/segment.ts';
 import { cleanRing } from './buildings.ts';
 
 /** One of theirs, in world metres: its outer ring, what they say it is and what for. */
@@ -128,7 +129,7 @@ export function missing(theirs: Theirs[], osm: XZ[][], keep: (ring: XZ[]) => boo
         // what OSM has first: `keep` is asked only of the ones it lacks (build-lm-houses names those it leaves out)
         if (area < SMALLEST || have.cover(ring) > COVERED || alone.some((o) => twins(ring, o)) || !keep(ring)) continue;
         const id = idOf(ring);
-        const over = t.type === 'Komplementbyggnad' && pumps.some((p) => segDist([p, p], ring) < PUMPS);
+        const over = t.type === 'Komplementbyggnad' && pumps.some((p) => lineToRing([p, p], ring) < PUMPS);
         if (!out.has(id)) out.set(id, { id, kind: over ? 'roof' : kindOf(t.type, t.use, area), ring });
     }
     return [...out.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -138,17 +139,16 @@ export function missing(theirs: Theirs[], osm: XZ[][], keep: (ring: XZ[]) => boo
 export const asArea = (h: House): OsmArea => ({ id: h.id, tags: { building: h.kind, ...(h.kind === 'farm_auxiliary' ? { 'roof:shape': 'gabled' } : {}) }, outer: h.ring, holes: [] });
 
 /** How near a line comes to a ring (0 when it crosses it or runs in it). */
-export function segDist(pts: XZ[], ring: XZ[]): number {
+export function lineToRing(pts: XZ[], ring: XZ[]): number {
     const p = box(pts), q = box(ring), far = Math.max(p[0] - q[2], q[0] - p[2], p[1] - q[3], q[1] - p[3]);
     if (far > 10) return far;
     if (pts.some((v) => pointInRing(v, ring))) return 0;
-    const at = ([x, z]: XZ, a: XZ, b: XZ) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
     const side = (a: XZ, b: XZ, c: XZ) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
     let best = Infinity;
     for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < ring.length; k++) {
         const a = pts[i]!, b = pts[i + 1]!, c = ring[k]!, d = ring[(k + 1) % ring.length]!;
         if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) return 0;
-        best = Math.min(best, at(c, a, b), at(a, c, d), at(b, c, d));
+        best = Math.min(best, segDist(...c, a, b), segDist(...a, c, d), segDist(...b, c, d));
     }
     return best;
 }
@@ -165,9 +165,9 @@ export const isDrive = (kind: string) => DRIVE.has(kind);
  * building (its garage), not run through it, unless the building is a hall (HALL): then cutDrives ends the drive at it.
  */
 export function onStreet(ring: XZ[], bands: { pts: XZ[]; r: number }[], drives: XZ[][]): boolean {
-    if (bands.some((b) => segDist(b.pts, ring) < b.r)) return true;
+    if (bands.some((b) => lineToRing(b.pts, ring) < b.r)) return true;
     if (Math.abs(signedArea(ring)) >= HALL) return false;
-    return drives.some((p) => segDist(p, ring) < 0.5 && [p[0]!, p[p.length - 1]!].every((q) => segDist([q, q], ring) > 3));
+    return drives.some((p) => lineToRing(p, ring) < 0.5 && [p[0]!, p[p.length - 1]!].every((q) => lineToRing([q, q], ring) > 3));
 }
 
 /** Where segment a-b crosses segment c-d: the fraction along a-b, or null. */
@@ -190,7 +190,7 @@ export function cutDrives(osm: OsmData, houses: House[]): string[] {
     const out: OsmWay[] = [];
     for (const w of osm.ways) {
         const nodes = w.nodes.filter((n) => osm.nodePos.has(n)), pts = nodes.map((n) => osm.nodePos.get(n)!);
-        const into = isDrive(w.tags.highway ?? '') && w.tags.area !== 'yes' && pts.length > 1 ? halls.filter((r) => segDist(pts, r) === 0) : [];
+        const into = isDrive(w.tags.highway ?? '') && w.tags.area !== 'yes' && pts.length > 1 ? halls.filter((r) => lineToRing(pts, r) === 0) : [];
         if (!into.length) { out.push(w); continue; }
         // its points, with the walls' crossings between them
         const seq: { p: XZ; n: number }[] = [];

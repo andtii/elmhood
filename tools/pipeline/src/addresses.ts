@@ -1,5 +1,6 @@
 // Address + place index for "jump to address". Each address gets a spawn point on the
 // pavement of its street, facing the building, so teleporting never lands inside a house.
+import { nearestOnSeg } from '../../../packages/protocol/src/segment.ts';
 import type { OsmData, XZ } from './osm.ts';
 import { centroid, pointInRing } from './osm.ts';
 import type { GenBuilding } from './buildings.ts';
@@ -15,10 +16,8 @@ function closestOnPolyline(p: XZ, pts: XZ[]) {
   let best = { d: Infinity, x: 0, z: 0, dx: 1, dz: 0 };
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
-    const u = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - az) * dz) / L));
-    const x = ax + u * dx, z = az + u * dz, d = Math.hypot(p[0] - x, p[1] - z);
-    if (d < best.d) best = { d, x, z, dx, dz };
+    const { q: [x, z], d } = nearestOnSeg(p[0], p[1], pts[i], pts[i + 1]);
+    if (d < best.d) best = { d, x, z, dx: bx - ax, dz: bz - az };
   }
   return best;
 }

@@ -1,3 +1,4 @@
+import { outsideDist } from '../../../../../packages/protocol/src/segment.ts';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { inflateSync } from 'node:zlib';
 import { decodeMid } from '../mid/format.ts';
 import { cellCorner, LIGHT, LIGHT_N, LIGHT_STEP, lightCell, nearestRail, pngIndices, railsNear, RAIL_ROOM, type LightCell } from './lightWork.ts';
 import { bankAt, banksNear } from './banks.ts';
-import { CLEAR_PAD, EASE, outside, padded, padProblems, sitesNear, siteCell, type Site } from './sites.ts';
+import { CLEAR_PAD, EASE, padded, padProblems, sitesNear, siteCell, type Site } from './sites.ts';
 import { SITES } from './siteData.ts';
 import type { FarRoad } from './roads.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -56,7 +57,7 @@ describe('light sites', () => {
         const c = cellCorner(11, 29);
         let level: number | null = null, inside = 0, far = 0;
         for (let j = 0; j < LIGHT_N; j++) for (let i = 0; i < LIGHT_N; i++) {
-            const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP, k = j * LIGHT_N + i, d = outside(RING, x, z);
+            const x = c.x + i * LIGHT_STEP, z = c.z + j * LIGHT_STEP, k = j * LIGHT_N + i, d = outsideDist(RING, x, z);
             if (d === 0) { level ??= after.heights[k]!; expect(after.heights[k]).toBe(level); inside++; }
             else if (d >= EASE) { expect(after.heights[k]).toBe(before.heights[k]); far++; }
             else { const lo = Math.min(level ?? after.heights[k]!, before.heights[k]!), hi = Math.max(level ?? after.heights[k]!, before.heights[k]!); expect(after.heights[k]).toBeGreaterThanOrEqual(lo - 1e-4); expect(after.heights[k]).toBeLessThanOrEqual(hi + 1e-4); }
@@ -66,7 +67,7 @@ describe('light sites', () => {
         // no tree on the pad, within CLEAR_PAD of it, or in the clearing
         for (let t = 0; t < after.trees.length; t += 3) {
             const x = after.trees[t]!, z = after.trees[t + 1]!;
-            expect(outside(RING, x, z)).toBeGreaterThanOrEqual(CLEAR_PAD);
+            expect(outsideDist(RING, x, z)).toBeGreaterThanOrEqual(CLEAR_PAD);
             expect(inRing(PAD.clear![0]!, x, z)).toBe(false);
         }
         expect(after.trees.length).toBeLessThanOrEqual(before.trees.length);
@@ -80,7 +81,7 @@ describe('light sites', () => {
         // the south cell's first row (z = -7500) and the north cell's last row are the same line
         for (let i = 0; i < LIGHT_N; i++) {
             const x = 2750 + i * LIGHT_STEP;
-            if (outside(ring, x, -7500) < EASE) expect(south.heights[i]).toBeCloseTo(north.heights[(LIGHT_N - 1) * LIGHT_N + i]!, 4);
+            if (outsideDist(ring, x, -7500) < EASE) expect(south.heights[i]).toBeCloseTo(north.heights[(LIGHT_N - 1) * LIGHT_N + i]!, 4);
         }
     });
 

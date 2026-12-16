@@ -4,6 +4,7 @@
 // (shop-fronts.test.ts); written as frontage paving (`fronts`) into streets.gen.json by build-streets.ts, drawn
 // by the ground as the pipeline's own frontage strips (world/ground/roads.ts): level with what it meets.
 import { pointInRing, type XZ } from './osm.ts';
+import { nearestOnSeg, segsCross } from '../../../packages/protocol/src/segment.ts';
 
 export type FrontPlace = { id: string; kind: string; b?: string; door?: { x: number; z: number; nx: number; nz: number } };
 export type FrontInput = {
@@ -39,14 +40,6 @@ export const STEEP = 0.15;
 
 const sub = (a: XZ, b: XZ): XZ => [a[0] - b[0], a[1] - b[1]];
 const dot = (a: XZ, b: XZ) => a[0] * b[0] + a[1] * b[1];
-function segDist(p: XZ, a: XZ, b: XZ) {
-  const d = sub(b, a), L2 = dot(d, d) || 1, t = Math.max(0, Math.min(1, dot(sub(p, a), d) / L2));
-  return Math.hypot(a[0] + d[0] * t - p[0], a[1] + d[1] * t - p[1]);
-}
-function crosses(a: XZ, b: XZ, c: XZ, d: XZ) {
-  const o = (p: XZ, q: XZ, r: XZ) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
-  return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
-}
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** The paved strips before the town's shops: one ring each, from the wall to the nearest street or path edge. */
@@ -60,7 +53,7 @@ export function shopFronts({ places, buildings, footprints, ways, paved = [], ba
     const d: XZ = [p.door.x, p.door.z];
     let best = -1, bd = Infinity;
     for (let i = 0; i < ring.length; i++) {
-      const dd = segDist(d, ring[i], ring[(i + 1) % ring.length]);
+      const dd = nearestOnSeg(...d, ring[i], ring[(i + 1) % ring.length]).d;
       if (dd < bd) { bd = dd; best = i; }
     }
     if (best < 0 || bd > 1) continue;
@@ -79,10 +72,10 @@ export function shopFronts({ places, buildings, footprints, ways, paved = [], ba
   const hit = (p: XZ): 'walk' | 'pave' | 'street' | null => {
     if (paved.some((r) => pointInRing(p, r))) return 'pave';
     let walk = false;
-    for (const r of ways) if (r.pts.some((_, i) => i > 0 && segDist(p, r.pts[i - 1], r.pts[i]) < r.width / 2)) { if (!r.walk) return 'street'; walk = true; }
+    for (const r of ways) if (r.pts.some((_, i) => i > 0 && nearestOnSeg(...p, r.pts[i - 1], r.pts[i]).d < r.width / 2)) { if (!r.walk) return 'street'; walk = true; }
     return walk ? 'walk' : null;
   };
-  const across = (p: XZ, q: XZ) => barriers.some((l) => l.some((_, i) => i > 0 && crosses(p, q, l[i - 1], l[i])));
+  const across = (p: XZ, q: XZ) => barriers.some((l) => l.some((_, i) => i > 0 && segsCross(p, q, l[i - 1], l[i])));
   for (const [key, w] of walls) {
     // side by side: one strip where the fronts meet, or nearly
     const spans = w.spans.sort((x, y) => x[0] - y[0]), merged: [number, number, string[]][] = [];

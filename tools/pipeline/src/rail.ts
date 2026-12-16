@@ -18,7 +18,7 @@ import type { OsmData, XZ } from './osm.ts';
 import { pointInRing } from './osm.ts';
 import type { Dem } from './dem.ts';
 import type { Rect } from './clip.ts';
-import { bedGround, underBridges } from '@elmhood/protocol';
+import { bedGround, edgeDist, underBridges } from '@elmhood/protocol';
 
 export type RailNode = { id: string; x: number; y: number; z: number; kind?: string; ref?: string };
 export type RailEdge = {
@@ -220,7 +220,7 @@ export function buildRailNet(osm: OsmData, dem: Dem, area: Rect, centreZ = 0, na
     let dr = Infinity;
     for (const r of platRings) {
       if (pointInRing([x, z], r)) { if (n.d < 16) return R - 0.25; dr = 0; break; }
-      dr = Math.min(dr, ringDist([x, z], r));
+      dr = Math.min(dr, edgeDist(r, x, z));
     }
     if (dr < 1.5 && n.d < dr + 3) return R - 0.25;          // between the platform edge and its track
     if (dr < 30 && n.d > dr + 3) {
@@ -291,7 +291,7 @@ function edgeAlongRing(e: RailEdge, ring: XZ[]): boolean {
   const P = densify(e.pts.map((p) => [p[0], p[2]] as XZ), e.pts.map((p) => p[1]), 3);
   for (let i = 1; i < P.length; i++) {
     const p: XZ = [P[i][0], P[i][2]];
-    const d = ringDist(p, ring);
+    const d = edgeDist(ring, p[0], p[1]);
     if (d < 3.6 && !pointInRing(p, ring)) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]);
   }
   return run >= 30;
@@ -306,12 +306,6 @@ function platformEnds(ring: XZ[]): [XZ, XZ] {
   }
   // south end first (larger z)
   return best[0][1] >= best[1][1] ? best : [best[1], best[0]];
-}
-
-function ringDist(p: XZ, ring: XZ[]): number {
-  let best = Infinity;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) best = Math.min(best, segDist(p, ring[j], ring[i]).d);
-  return best;
 }
 
 function segDist(p: XZ, a: XZ, c: XZ) {

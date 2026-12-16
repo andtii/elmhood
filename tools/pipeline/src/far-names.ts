@@ -2,6 +2,7 @@
 // and the named roads', each with the zoom (px per metre) it shows from, so few
 // show zoomed out: villages and big lakes first, single farms and small roads only close. None inside a town's
 // box (its own map has its labels) and no town's (the map names the towns itself). Pure, deterministic.
+import { nearestOnSeg } from '../../../packages/protocol/src/segment.ts';
 
 type XZ = [number, number];
 /** A named road: its kind (OSM's highway), its name, its points x, z, x, z, … in decimetres (as the far roads'). */
@@ -83,9 +84,7 @@ export function labelPoint(rings: [number, number][][], step = 25): [number, num
     const shore = (x: number, z: number) => {
         let d = Infinity;
         for (const r of outer) for (let i = 1, j = 0; i < r.length; j = i++) {
-            const [ax, az] = r[j]!, [bx, bz] = r[i]!, dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
-            const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
-            d = Math.min(d, Math.hypot(ax + t * dx - x, az + t * dz - z));
+            d = Math.min(d, nearestOnSeg(x, z, r[j]!, r[i]!).d);
         }
         return d;
     };
