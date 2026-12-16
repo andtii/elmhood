@@ -4,6 +4,7 @@ import { signal } from 'sigx';
 import { closePanel } from '../hud/panels.ts';
 import { jumpWait, teleport } from '../state.ts';
 import { wishes } from './wishes.ts';
+import { typingIn } from '../hud/typing.ts';
 
 export const historyUi = signal({
     /** in front of a kiosk, facing it */
@@ -37,8 +38,7 @@ export function closeHistory() {
  * keys itself (HistoryView.tsx); the same press that closed it doesn't open it again.
  */
 export function historyKey() {
-    const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+    if (typingIn(document.activeElement)) return;
     if (!historyUi.open && historyUi.near && performance.now() - closedAt > 400) openHistory();
 }
 

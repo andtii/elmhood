@@ -694,6 +694,7 @@ Design and stages: `docs/design/accounts-and-profiles.md`. Built so far: stage 1
 | Touch: joystick, Hoppa, Spring, the mic (on / off), Hälsa round the bottom right corner; pick up / throw as a prompt | `apps/client/src/touch/TouchControls.tsx`, `touch.css` |
 | The overlap check | `apps/client/src/hud/boxes.ts`, `tools/scripts/hud-overlap.ts`, `hud` in `browser-check.ts` (section 17) |
 
+- A key of the game's isn't one typed in a field: ask `gameKey(e)` (`hud/panels.ts`; not a held key either) or `typingIn(target)` (`hud/typing.ts`).
 - A feature gets a slot, not a position: a panel opens with `openPanel('<id>')` (add the id to `PanelId`), a toolbar or menu entry goes in `Dock.tsx` / `Menu.tsx`, a banner uses `top: var(--banner-top)`, a prompt `bottom: var(--prompt-bottom)`: its button is `PromptButton` (`hud/PromptButton.tsx`), shown while `promptFree(ctx).free` (`hud/promptFree.ts`: what else has the place; a new prompt that others must give way to goes in there). Never place a HUD piece with its own pixel offset: the `hud` browser check fails when two pieces meet.
 - Only search, the map and the menu are always on screen. Everything else is in the menu, and its key works without it (T, B, L, C, K, E, F, V, P, U, H, F3). Labels are Swedish.
 - Calm mode is on by default and can be turned off in the menu (`elmhood:calm` in localStorage). It never hides the touch controls, a prompt, a banner or an open panel, nor the voice chip while you talk.

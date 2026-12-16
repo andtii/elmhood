@@ -4,12 +4,12 @@ import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { EMOTES, emotes, pick, toggleWheel } from './state.ts';
 import './emotes.css';
+import { gameKey } from '../hud/panels.ts';
 
 export const EmoteWheel = component((ctx) => {
     const ui = ctx.signal({ hover: -1 });
     const onKey = (e: KeyboardEvent) => {
-        const el = e.target as HTMLElement | null;
-        if (e.repeat || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))) return;
+        if (!gameKey(e)) return;
         if (e.code === 'KeyE') { toggleWheel(); ui.hover = -1; return; }
         if (!emotes.open) return;
         if (e.code === 'Escape') toggleWheel(false);

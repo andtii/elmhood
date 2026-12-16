@@ -52,6 +52,7 @@ import { prepare as prepareBuses } from '../buses/plan.ts';
 import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
 import { BusGlide, GLIDE_MS, MapBuses } from './buses.ts';
 import { watched } from '../version/watch.ts';
+import { typingIn } from '../hud/typing.ts';
 
 type Manifest = Bounds & {
     overview: { file: string; mpp: number; w: number; h: number };
@@ -361,8 +362,7 @@ export const TownMap = component((ctx) => {
     const early = window.setTimeout(prefetch, 8000);
 
     const onKey = (e: KeyboardEvent) => {
-        const el = e.target as HTMLElement | null;
-        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+        if (typingIn(e.target)) return;
         // in a hall M moves your own note (hall/HallHud.tsx): the map leaves it alone then
         const hallM = hallUi.moving || hallUi.writing || (hallUi.reading && isMine(hallUi.reading));
         if (e.code === 'KeyM' && !e.repeat && (mapState.open || !hallM)) { e.preventDefault(); toggle(); }

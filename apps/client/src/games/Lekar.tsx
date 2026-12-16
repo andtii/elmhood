@@ -23,7 +23,7 @@ import { myMiniCard } from '../minigolf/store.ts';
 import { MiniTable } from '../minigolf/MinigolfHud.tsx';
 import { nameOf } from './names.ts';
 import { holeOf, meOn, myCard } from '../discgolf/store.ts';
-import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
+import { gameKey, closePanel, isOpen, openPanel } from '../hud/panels.ts';
 import { leaveGame, toggleHub } from './Hub.tsx';
 import { pressLeave } from './Leave.tsx';
 import { openLobby } from './GameLobby.tsx';
@@ -169,8 +169,7 @@ const Out = () => <> · <button class="lk-link" onClick={() => pressLeave(leaveG
 export const Lekar = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
     const onKey = (e: KeyboardEvent) => {
-        const el = e.target as HTMLElement | null;
-        if (e.repeat || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'))) return;
+        if (!gameKey(e)) return;
         if (e.code === 'KeyL') { toggleHub(); play.note = ''; }
         if (e.code === 'KeyJ') {
             const g = joinable(), here = boardHere();

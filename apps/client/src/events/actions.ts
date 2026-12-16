@@ -2,6 +2,7 @@
 // (player/Player.tsx), Esc or the close button.
 import { closePanel } from '../hud/panels.ts';
 import { eventsUi, refreshEvents, screenOnPage } from './store.ts';
+import { typingIn } from '../hud/typing.ts';
 
 /** How long the closing animation runs (events.css `ev-unzoom`). */
 const CLOSE_MS = 260;
@@ -37,8 +38,7 @@ export function closeEvents() {
 
 /** O / the gamepad's B: open in front of the screen, close when open (not while typing an "o"). */
 export function eventsKey() {
-    const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+    if (typingIn(document.activeElement)) return;
     if (eventsUi.open) closeEvents();
     else if (eventsUi.near) openEvents();
 }

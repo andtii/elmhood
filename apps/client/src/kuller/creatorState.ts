@@ -2,6 +2,7 @@
 // look yet), and again with the K key.
 import { signal } from 'sigx';
 import { savedLook } from './look.ts';
+import { gameKey } from '../hud/panels.ts';
 
 export const creator = signal({
     /** No figure saved yet: the creator comes before the game starts. */
@@ -21,9 +22,7 @@ export function closeCreator() {
 /** K opens the creator (not while typing in a text field). */
 export function listenForCreatorKey(): () => void {
     const onKey = (e: KeyboardEvent) => {
-        if (e.code !== 'KeyK' || e.repeat || creator.open) return;
-        const el = e.target as HTMLElement | null;
-        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+        if (e.code !== 'KeyK' || creator.open || !gameKey(e)) return;
         openCreator();
     };
     window.addEventListener('keydown', onKey);
