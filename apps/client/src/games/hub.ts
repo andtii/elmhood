@@ -3,38 +3,53 @@
 // own at its board, quick match: bestGroup, joining a group where it is), and the steps of carrying it
 // out (the jump, a moment standing, the message). Pure and tested (hub.test.ts); flow.ts carries it out.
 import { signal } from 'sigx';
-import { bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, JOIN_NEAR, type Board, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
+import { bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, JOIN_NEAR, type Board, type BoardTable, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
+import { toWorld } from '../pool/frame.ts';
 import { load, save } from '../storage.ts';
 
-/** What a press on the hub asks the server for, and where it must happen. */
-export type Goal = { x: number; z: number; yaw: number; near: number };
+/** What a press on the hub asks the server for, and where it must happen; `y`, a room's floor to land
+ *  on (a pub's table in its cellar), else the ground's. */
+export type Goal = { x: number; z: number; yaw: number; near: number; y?: number };
 
 /** Facing from (x, z) towards (tx, tz): forward is (−sin yaw, −cos yaw). */
 export const yawTo = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
 
 /** Disc golf's first tee, facing its basket (or the board, for a course without holes). */
-export function teeGoal(b: Board): Goal {
+export function teeGoal(b: Board, table: BoardTable | null = null): Goal {
     const h = b.holes?.[0];
-    if (!h) return boardGoal(b);
+    if (!h) return boardGoal(b, table);
     // on the tee itself: within throwing reach, or you'd be left to walk the last few metres
     return { x: h.tee.x, z: h.tee.z, yaw: yawTo(h.tee.x, h.tee.z, h.basket.x, h.basket.z), near: GOLF_REACH - 1 };
 }
 
-/** The board itself (a lobby there). */
-export const boardGoal = (b: Board): Goal => ({ x: b.x, z: b.z, yaw: 0, near: BOARD_RANGE - 4 });
+/** The board itself (a lobby there); a game at a table in a room (`table`, where it stands now),
+ *  at the table: `tableGoal`. */
+export const boardGoal = (b: Board, table: BoardTable | null = null): Goal => (table ? tableGoal(table) : { x: b.x, z: b.z, yaw: 0, near: BOARD_RANGE - 4 });
+
+/** How far behind a table's head one stands to play (m): within the tables' reach (pool 1.6, shuffleboard 1.8). */
+export const TABLE_STAND = 0.6;
+
+/** A table in a room (pool, shuffleboard): behind its head (where shuffleboard is thrown from), on the
+ *  room's floor, facing along it, and near enough to take the cue or a puck. Never the board's point
+ *  on the ground: a cellar's floor lies under it, and a jump there lands on the street above. */
+export function tableGoal(t: BoardTable): Goal {
+    const [x, z] = toWorld(t, 0, -t.length / 2 - TABLE_STAND);
+    return { x, z, y: t.y, yaw: yawTo(x, z, t.x, t.z), near: 1 };
+}
 
 /** Where to join group `g`: its board while it waits; the tee of the hole it plays (you play it, or
  *  watch it and take the next); kurragömma's host, where they stand (`hostAt`), or null unknown. */
-export function groupGoal(g: GameInfo, b: Board | undefined, hostAt: { x: number; z: number } | null): Goal | null {
+export function groupGoal(g: GameInfo, b: Board | undefined, hostAt: { x: number; z: number } | null, table: BoardTable | null = null): Goal | null {
     if (g.kind === 'kurragomma') return hostAt ? { x: hostAt.x, z: hostAt.z, yaw: 0, near: HIDE_JOIN_NEAR - 3 } : null;
     if (!b) return null;
-    if (g.phase === 'lobby') return boardGoal(b);
+    if (g.phase === 'lobby') return boardGoal(b, table);
     const h = b.holes?.[Math.max(0, g.hole)];
-    return h ? { x: h.tee.x, z: h.tee.z, yaw: yawTo(h.tee.x, h.tee.z, h.basket.x, h.basket.z), near: JOIN_NEAR - 10 } : boardGoal(b);
+    return h ? { x: h.tee.x, z: h.tee.z, yaw: yawTo(h.tee.x, h.tee.z, h.basket.x, h.basket.z), near: JOIN_NEAR - 10 } : boardGoal(b, table);
 }
 
-/** Already near enough for `goal` (no jump). */
-export const within = (goal: Goal, x: number, z: number) => Math.hypot(goal.x - x, goal.z - z) <= goal.near;
+/** Already near enough for `goal` (no jump): on its floor too, when it has one (`y`: not on the street over a cellar). */
+export const within = (goal: Goal, x: number, z: number, y?: number) =>
+    Math.hypot(goal.x - x, goal.z - z) <= goal.near && (goal.y == null || y == null || Math.abs(goal.y - y) < 1.2);
 
 /** The board of `kind` nearest to (x, z). */
 export function nearestBoard(kind: GameKind, x: number, z: number, boards: Board[]): Board | null {
@@ -93,10 +108,10 @@ export function setAfter(a: After) {
 export const SETTLE_MS = 700, PENDING_MS = 20000;
 
 /** The next step of a press: 'jump' (go there), 'wait', 'send' (ask the server), 'late' (gave up). */
-export function nextStep(p: Pending, now: number, x: number, z: number, travelling: boolean): 'jump' | 'wait' | 'send' | 'late' {
+export function nextStep(p: Pending, now: number, x: number, z: number, travelling: boolean, y?: number): 'jump' | 'wait' | 'send' | 'late' {
     if (now - p.began > PENDING_MS) return 'late';
     if (p.sent) return 'wait';
-    if (!p.goal || (within(p.goal, x, z) && !travelling)) {
+    if (!p.goal || (within(p.goal, x, z, y) && !travelling)) {
         if (!p.jumped) return 'send';                                    // already there
         return p.there && now - p.there >= SETTLE_MS ? 'send' : 'wait';
     }
