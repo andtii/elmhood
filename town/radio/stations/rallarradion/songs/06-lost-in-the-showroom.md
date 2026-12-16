@@ -6,7 +6,9 @@ station: rallarradion
 also: []
 tags: [story]
 length: "2:40–3:10"
-status: todo
+status: made
+audio: rallarradion-06-ab196ad73b.mp3
+duration: 192.8
 ---
 
 # Lost in the Showroom — Hjulsparkarna

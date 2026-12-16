@@ -6,7 +6,9 @@ station: skogsradion
 also: []
 tags: []
 length: "3:00–3:30"
-status: todo
+status: made
+audio: skogsradion-03-576604384e.mp3
+duration: 235.2
 ---
 
 # Viska till tallarna — Kottestigen

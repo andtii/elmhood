@@ -6,7 +6,9 @@ station: pendel
 also: []
 tags: [commute, winter, evening]
 length: "3:10–3:40"
-status: todo
+status: made
+audio: pendel-04-608d83ef9a.mp3
+duration: 248.76
 ---
 
 # Lampa till lampa — Motljus

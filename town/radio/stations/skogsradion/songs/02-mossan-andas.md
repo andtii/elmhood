@@ -6,7 +6,9 @@ station: skogsradion
 also: []
 tags: []
 length: "3:00–3:40"
-status: todo
+status: made
+audio: skogsradion-02-b619937583.mp3
+duration: 141.72
 ---
 
 # Mossan andas — Lavtäcke

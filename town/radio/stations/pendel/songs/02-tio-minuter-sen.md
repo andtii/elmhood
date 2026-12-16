@@ -6,7 +6,9 @@ station: pendel
 also: []
 tags: [commute, morning, party]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: pendel-02-1b3e37c251.mp3
+duration: 196.52
 ---
 
 # Tio minuter sen — Signalfelet

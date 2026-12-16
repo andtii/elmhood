@@ -6,7 +6,9 @@ station: skogsradion
 also: []
 tags: []
 length: "3:20–4:00"
-status: todo
+status: made
+audio: skogsradion-01-7bf5cfd3e9.mp3
+duration: 218.08
 ---
 
 # Dimma över Möckeln — Sjörök

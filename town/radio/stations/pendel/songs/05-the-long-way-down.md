@@ -6,7 +6,9 @@ station: pendel
 also: []
 tags: [commute, morning, summer]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: pendel-05-11713dc339.mp3
+duration: 204.8
 ---
 
 # The Long Way Down — Kullager

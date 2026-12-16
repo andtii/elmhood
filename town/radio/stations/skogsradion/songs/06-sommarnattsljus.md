@@ -6,7 +6,9 @@ station: skogsradion
 also: []
 tags: [summer]
 length: "3:00–3:30"
-status: todo
+status: made
+audio: skogsradion-06-efbaccb92b.mp3
+duration: 189.88
 ---
 
 # Sommarnattsljus — Myrlilja

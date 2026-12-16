@@ -6,7 +6,9 @@ station: rallarradion
 also: []
 tags: [slow]
 length: "3:20–3:50"
-status: todo
+status: made
+audio: rallarradion-02-3f4bc94260.mp3
+duration: 271.32
 ---
 
 # Assembly Required — Vera & Lyktbärarna

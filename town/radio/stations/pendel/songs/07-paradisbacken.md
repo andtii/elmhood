@@ -6,7 +6,9 @@ station: pendel
 also: []
 tags: [party, winter, day]
 length: "2:50–3:20"
-status: todo
+status: made
+audio: pendel-07-39c338ed63.mp3
+duration: 167.56
 ---
 
 # Paradisbacken — Galonbyxorna

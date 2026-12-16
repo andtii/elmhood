@@ -6,7 +6,9 @@ station: rallarradion
 also: []
 tags: [story, summer]
 length: "3:30–4:00"
-status: todo
+status: made
+audio: rallarradion-04-0546eafdbd.mp3
+duration: 218.6
 ---
 
 # Blomsterkungen — Ödemarksfolket

@@ -6,7 +6,9 @@ station: rallarradion
 also: [mockeln]
 tags: [summer]
 length: "2:50–3:20"
-status: todo
+status: made
+audio: rallarradion-05-1965ecebfa.mp3
+duration: 195
 ---
 
 # Saturday on the Square — Bryggkaffet
