@@ -15,7 +15,7 @@ import { boardGoal, groupGoal, hub, nearestBoard, nextStep, quickMatch, teeGoal,
 
 /** A board's table in a room (a pub's pool or shuffleboard), where it stands now: one goes to it, on
  *  the room's floor; null for every other board (pingis' table stands outdoors). */
-const roomTable = (b: Board | undefined) => (b?.table && !outdoorTable(b) ? tableHere(b) : null);
+const roomTable = (b: Board | undefined) => (b?.table && !outdoorTable(b) ? () => tableHere(b) : null);
 
 /** Where player `id` is: near ones from the snapshots, the rest from the roster (the views ask for it). */
 export function whereIs(id: number): { x: number; z: number } | null {
@@ -88,8 +88,8 @@ export function carryOut(done: () => void) {
     else if (step === 'jump') {
         if (busy()) { hub.note = 'Inga hopp under ett spel: lämna det först.'; hub.pending = null; return; }
         if (jumpWait() > 0 || !p.goal) return;
-        // onto a room's floor (`y`) as it is: the map's landing would take one out of the house
-        if (p.goal.y != null) teleport(p.goal.x, p.goal.z, p.goal.yaw, undefined, undefined, p.goal.y);
+        // onto a room's floor (`y`, asked for at the landing): the map's landing would take one out of the house
+        if (p.goal.y) teleport(p.goal.x, p.goal.z, p.goal.yaw, undefined, undefined, p.goal.y);
         else teleport(p.goal.x, p.goal.z, p.goal.yaw, p.kind === 'kurragomma' && p.action === 'join' ? 'beside' : 'spot');
         p.jumped = now;
     } else if (step === 'send') {
@@ -103,6 +103,7 @@ export function carryOut(done: () => void) {
 export function pendingText(p: Pending): string {
     if (p.sent) return p.action === 'create' ? 'Startar leken…' : p.action === 'join' ? 'Går med…' : p.action === 'host' ? 'Öppnar lobbyn…' : 'Startar…';
     if (p.jumped || (p.goal && !within(p.goal, me.position.x, me.position.z, me.position.y))) {
+        if (p.goal?.y) return 'Hoppar till bordet…';
         return p.kind === 'kurragomma' ? (p.action === 'join' ? 'Hoppar till värden…' : 'Hoppar till kurragömmans plats…') : p.action === 'play' ? 'Hoppar till första utkastet…' : p.action === 'join' ? 'Hoppar till gruppen…' : 'Hoppar till tavlan…';
     }
     return 'Ett ögonblick…';

@@ -60,8 +60,8 @@ describe('the places where games are played', () => {
                 const h = all.find((q: Parameters<typeof inHall>[0]) => inHall(q, t.x, t.y + 0.5, t.z) && (!t.hall || (q as { id?: string }).id === t.hall));
                 expect(h, `${b.id}: no hall of ${d.tile} has its table`).toBeTruthy();
                 // "Spela" in its lobby puts one on the hall's floor behind the table's head, within its reach
-                const g = tableGoal(t);
-                expect(inHall(h, g.x, g.y! + 0.5, g.z), `${b.id}: the spot to play from, ${g.x.toFixed(2)}, ${g.z.toFixed(2)}, is outside its hall`).toBe(true);
+                const g = tableGoal(() => t);
+                expect(inHall(h, g.x, g.y!() + 0.5, g.z), `${b.id}: the spot to play from, ${g.x.toFixed(2)}, ${g.z.toFixed(2)}, is outside its hall`).toBe(true);
                 const [tx, ty] = toTable(t, g.x, g.z);
                 const edge = b.kind === 'pool' ? Math.max(Math.abs(tx) - POOL_HW - 0.2, Math.abs(ty) - POOL_HL - 0.2) : Math.max(Math.abs(tx) - 0.4, Math.abs(ty) - t.length / 2);
                 expect(edge, `${b.id}: the spot to play from is out of reach`).toBeLessThan(b.kind === 'pool' ? 1.6 : 1.8);
