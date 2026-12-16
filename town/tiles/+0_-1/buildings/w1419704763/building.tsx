@@ -3,9 +3,8 @@
 // tiled gable roof with its ridge east-west (the long side faces the terminal), a door at the east end.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, gableRoof } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, createBuildingMaterial, footprintUV, gableRoof, ringWalls } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { footprintUV, ringWalls } from '../../../+0_+0/kit.ts';
 
 const C = { red: new Color('#8d2b21'), white: new Color('#efede6'), roof: new Color('#9a4a35'), plinth: new Color('#7d7a74'), door: new Color('#7a2620') };
 const EAVE = 2.3, PITCH = 0.6;
