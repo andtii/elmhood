@@ -2,11 +2,14 @@
 // of roof, a lower wing along its west side, and the entrance in the wing's south end: a red portal
 // behind an open corner under the roof. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, downpipe, frameBox, glaze, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import {
+    CladWall, LocalFrame, blockWalls, downpipe, frameBox, glassEntrance, glaze, groundIn, signFace, solidBoxes, steelDoor, type GenBuilding,
+    type SolidBox, type V3,
+} from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { friskis } from '../../marks.ts';
-import { DARK, DOOR, FRAME, PLINTH, STEEL, blockWalls, entrance, face, groundIn, solidBoxes, steelDoor, type Box } from '../../retail.ts';
 
+const DARK = new Color('#2b2e31'), DOOR = new Color('#565d63'), FRAME = new Color('#3a3f44'), PLINTH = new Color('#a9a7a1'), STEEL = new Color('#9aa0a3');
 const GREY = new Color('#85898b'), EDGE = new Color('#63686b'), ROOF = new Color('#6d7377'), JOINT = new Color('#6f7476'), SOFFIT = new Color('#83888c'), RED = new Color('#e23a30'), WHITE = new Color('#dfe1e0'), POST = new Color('#b9bdbf'), RAIL = new Color('#a9aeb1'), GRILLE = new Color('#7f868a'), LAMP = new Color('#d9d7cb'), SEAT = new Color('#a08a6c');
 
 /** u along the south front from the south-west corner eastwards, v out to the south. */
@@ -29,7 +32,7 @@ export const collider = (_gen: GenBuilding) => solidBoxes(frame(), [
 /** Handrails: along the front's terrace, and along the ramp on the west side. */
 type Rail = readonly [u0: number, v0: number, u1: number, v1: number];
 const RAILS: Rail[] = [[17.2, 3.6, 29.6, 3.6], [29.6, 0.4, 29.6, 3.6], [-1.8, -35, -1.8, -6], [-1.8, -35, -0.3, -35]];
-const railBox = ([u0, v0, u1, v1]: Rail): Box => [Math.min(u0, u1) - 0.05, Math.max(u0, u1) + 0.05, Math.min(v0, v1) - 0.05, Math.max(v0, v1) + 0.05, -1, 1.9];
+const railBox = ([u0, v0, u1, v1]: Rail): SolidBox => [Math.min(u0, u1) - 0.05, Math.max(u0, u1) + 0.05, Math.min(v0, v1) - 0.05, Math.max(v0, v1) + 0.05, -1, 1.9];
 
 export default detail('friskis', (s) => {
     const { m } = s, f = frame(), gy = groundIn(s, f, FLOOR);
@@ -38,17 +41,17 @@ export default detail('friskis', (s) => {
     // ---- the hall's south front: two wide windows with the red badge between and over them
     const g = hall.front;
     for (const [a0, a1] of [[1.6, 6.2], [7.3, 12.8]]) glaze(g, (a0 + a1) / 2, 1.3, a1 - a0, 2.3, { frame: FRAME, cols: 3, rows: 2, fw: 0.08 });
-    s.marks.add(face(g, 3.7, 3.95, 2.6), 2.6, friskis);
+    s.marks.add(signFace(g, 3.7, 3.95, 2.6), 2.6, friskis);
     for (const a of [0.1, 6.8, 13.2, 19.4, 25.1]) g.block(a - 0.05, a + 0.05, 0, hallTop(HU + a) - 0.15, 0, 0.05, JOINT);
 
     // ---- the east side along Handelsvägen: white doors with a lamp beside each, high windows, the badge
     const e = hall.right, ey = (a: number) => gy(L + 0.6, -a);
     for (const a of [6.6, 18.3, 29.7, 48.1]) {
-        steelDoor(e, a, ey(a) + 0.05, false, WHITE);
+        steelDoor(e, a, WHITE, 1, 2.15, 0, ey(a) + 0.05);
         e.block(a - 1.55, a - 0.95, ey(a) + 2.4, ey(a) + 2.5, 0, 0.25, DARK); e.block(a - 0.1, a + 0.1, ey(a) + 2.75, ey(a) + 3, 0, 0.12, LAMP);
     }
     for (const a of [21.8, 36]) glaze(e, a, ey(a) + 2.55, a === 36 ? 3.8 : 2.6, 1.2, { frame: WHITE, cols: 3, fw: 0.08 });
-    s.marks.add(face(e, 12.3, ey(12.3) + 1.35, 2.5), 2.5, friskis);
+    s.marks.add(signFace(e, 12.3, ey(12.3) + 1.35, 2.5), 2.5, friskis);
     for (const a of [0.3, 4.5, 15, 26, 39, 45.2, 51.3]) downpipe(e, a, ey(a), E0 - 0.1, EDGE);
     for (const a of [9.8, 20.4, 33.2, 42]) e.block(a - 0.04, a + 0.04, 0, E0, 0, 0.04, JOINT);
     // the ventilation's louvred box and its pipe, the electric cabinet by the corner
@@ -61,11 +64,11 @@ export default detail('friskis', (s) => {
     const n = hall.back, ny = (a: number) => gy(L - a, BACK - 0.6);
     for (const a of [8.9, 14.9]) glaze(n, a, ny(a) + 2.4, 3.6, 1.2, { frame: WHITE, cols: 4, fw: 0.07 });
     glaze(n, 19.2, ny(19) + 3.6, 1.3, 1.2, { frame: WHITE, fw: 0.09 });
-    entrance(n, 21.6, 2.2, ny(21.6) + 0.05, 2.5, WHITE);
+    glassEntrance(n, 21.6, 2.2, ny(21.6) + 0.05, 2.5, WHITE);
     downpipe(n, 20.2, ny(20), 6.2, POST);
     for (const a of [0.2, 6.2, 12, 17.6]) n.block(a - 0.04, a + 0.04, 0, hallTop(L - a) - 0.1, 0, 0.04, JOINT);
     const wn = wing.back, wy = (a: number) => gy(HU - a, WING - 0.6);
-    s.marks.add(face(wn, 6.8, wy(6.8) + 2.3, 2.5), 2.5, friskis);
+    s.marks.add(signFace(wn, 6.8, wy(6.8) + 2.3, 2.5), 2.5, friskis);
     glaze(wn, 2.3, wy(2.3) + 2.4, 3.2, 1.2, { frame: WHITE, cols: 4, fw: 0.07 });
     const jog = new CladWall(m, f, HU, BACK, 0, -1, 1, 0, BACK - WING), jy = (a: number) => gy(HU + 0.6, BACK - a);
     glaze(jog, 4.2, jy(4) + 2.4, 2.4, 1.2, { frame: WHITE, cols: 3, fw: 0.07 });
@@ -73,15 +76,15 @@ export default detail('friskis', (s) => {
     // ---- the west side: strips of windows over the ramp, a white door by the north end
     const w = wing.left, wa = (v: number) => v - WING, wg = (v: number) => gy(-0.6, v);
     for (const [v0, v1] of [[-33, -18], [-14, -5.6]]) glaze(w, wa((v0 + v1) / 2), wg((v0 + v1) / 2) + 1.7, v1 - v0, 1.4, { frame: WHITE, cols: Math.round((v1 - v0) / 1.7), fw: 0.07 });
-    steelDoor(w, 3, wg(-54.5) + 0.05, false, WHITE); steelDoor(w, wa(-35.8), wg(-35.8) + 0.05, false, WHITE);
+    steelDoor(w, 3, WHITE, 1, 2.15, 0, wg(-54.5) + 0.05); steelDoor(w, wa(-35.8), WHITE, 1, 2.15, 0, wg(-35.8) + 0.05);
     for (const v of [-50, -40, -16, -5]) downpipe(w, wa(v), wg(v), W0 - 0.1, EDGE);
 
     // ---- the entrance in the open corner: window, red portal with glass doors, grey doors, benches
     const b = wing.front;
     glaze(b, 5.5, 0.7, 2.6, 2, { frame: FRAME, cols: 2, fw: 0.08 });
-    steelDoor(b, 13.4, 0.05, true, STEEL);
+    steelDoor(b, 13.4, STEEL, 1.8, 2.15, 0, 0.05);
     const portal = blockWalls(m, f, P0, P1, PV, IN);
-    entrance(portal.front, 2.2, 3, 0.05, 2.7, FRAME);
+    glassEntrance(portal.front, 2.2, 3, 0.05, 2.7, FRAME);
     for (const x of [portal.front, portal.left, portal.right]) { x.panels(0, x.len, -0.5, 3.1, RED, 6, 4); x.done(); }
     frameBox(m, f, P0, P1, IN, PV, 3.05, 3.12, RED);
     for (const [u0, u1] of [[0.6, 3.2], [4.2, 6.6]]) { frameBox(m, f, u0, u1, IN + 0.1, IN + 0.55, 0.38, 0.45, SEAT); for (const u of [u0 + 0.1, u1 - 0.2]) frameBox(m, f, u, u + 0.1, IN + 0.15, IN + 0.5, -0.3, 0.38, STEEL); }
