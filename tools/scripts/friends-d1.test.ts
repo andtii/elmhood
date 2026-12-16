@@ -2,31 +2,14 @@
 // steps on it and on the memory store the rules are tested with must come out the same.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { makeSchema } from '../../deploy/cloudflare/src/players.ts';
 import { d1FriendStore, d1GroupStore, forgetFriends, forgetGroups, makeFriendsSchema } from '../../deploy/cloudflare/src/friends.ts';
 import { GROUP_KEEP_S, GROUP_LINES, memoryGroupStore, type GroupStore } from '../../packages/protocol/src/groups.ts';
 import { ASK_KEEP_S, friendsReply, memoryFriendStore, type FriendStore } from '../../packages/protocol/src/friends.ts';
+import { d1 } from './d1Sqlite.ts';
 
 const NOW = 1_800_000_000;
-
-function d1(db: DatabaseSync) {
-    const prepare = (sql: string) => {
-        let args: SQLInputValue[] = [];
-        const st = {
-            bind: (...a: SQLInputValue[]) => { args = a; return st; },
-            first: async () => db.prepare(sql).get(...args) ?? null,
-            all: async () => ({ results: db.prepare(sql).all(...args) }),
-            run: async () => db.prepare(sql).run(...args),
-        };
-        return st;
-    };
-    const batch = async (list: ReturnType<typeof prepare>[]) => {
-        db.exec('BEGIN');
-        try { for (const s of list) await s.run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-    };
-    return { prepare, batch } as unknown as Parameters<typeof d1FriendStore>[0];
-}
 
 const PEOPLE = ['ann', 'bo', 'cia', 'dan'].map((n) => ({ pid: `p_${n}`, name: n, look: '', kind: 'account' as const }));
 

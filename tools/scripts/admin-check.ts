@@ -8,62 +8,26 @@
 //
 // As account-check.ts: mailed codes from the dev server's output, passkeys from Chrome's virtual
 // authenticator. It makes its own account an admin in the dev server's file of players.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
-import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
+import { readFileSync, writeFileSync } from 'node:fs';
+import type { Page } from 'playwright-core';
+import { GAME, OUT, PLAYERS, URL_, check, device, mailedCode, noErrors, pastCreator, picture, run, stopDrawing, type Device } from './signInDevice.ts';
 
-const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? '' : process.argv[i + 1] ?? ''; };
-const ROOT = resolve(import.meta.dirname, '..', '..');
-const FILE = join(ROOT, WORKTREE_FILE), PLAYERS = join(ROOT, 'apps/client/node_modules/.elmhood-players.json');
-const info = (existsSync(FILE) && parseWorktreeInfo(readFileSync(FILE, 'utf8'))) || portsFor(0);
-// not 127.0.0.1: a passkey belongs to a name
-const URL_ = `http://localhost:${process.env.ELMHOOD_CLIENT_PORT ?? info.clientPort}`;
-const MAIL = arg('mail'), OUT = arg('out');
 const N = String(Date.now()).slice(-4), EMAIL = `eva${Date.now()}@example.se`, NAME = `Eva ${N}`, OTHER = `Bosse ${N}`, NOTE = `En dum lapp ${N}`;
 
-let failed = 0;
-const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
-const picture = async (p: Page, name: string) => { if (OUT) await p.screenshot({ path: join(OUT, `${name}.png`) }); };
-
 let mails = 0;
-async function mailedCode(): Promise<string> {
-    for (let i = 0; i < 100; i++) {
-        const all = [...readFileSync(MAIL, 'utf8').matchAll(new RegExp(`\\[mail\\] ${EMAIL.replaceAll('.', '\\.')}: (\\d{6})`, 'g'))];
-        if (all.length > mails) return all[mails++]![1]!;
-        await new Promise((ok) => setTimeout(ok, 100));
-    }
-    throw new Error(`no mail to ${EMAIL} in ${MAIL}`);
-}
-
-const browsers: Browser[] = [];
-async function device(opts: BrowserContextOptions) {
-    const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-    browsers.push(browser);
-    const ctx = await browser.newContext(opts);
-    const page = await ctx.newPage();
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    const cdp = await ctx.newCDPSession(page);
-    await cdp.send('WebAuthn.enable');
-    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-    return { page, errors };
-}
-type Device = Awaited<ReturnType<typeof device>>;
 
 /** Into the game under `name`, past the figure creator. */
 async function walkIn({ page }: Device, name: string) {
-    await page.goto(`${URL_}/?probe=1&deer=calm&traffic=off`, { waitUntil: 'domcontentloaded' });
+    await page.goto(GAME, { waitUntil: 'domcontentloaded' });
     await page.locator('.join input').fill(name);
     await page.locator('.join button[type=submit]').click();
-    await page.locator('.kc-go, .hud').first().waitFor({ timeout: 60000 });
-    if (await page.locator('.kc-go').isVisible()) await page.locator('.kc-go').click();
+    await pastCreator(page);
     await inGame(page);
-    // software WebGL draws the town slowly: don't
-    await page.evaluate(() => (window as unknown as { __elmhood: { draw?(on: boolean): void } }).__elmhood.draw?.(false));
+    await stopDrawing(page);
 }
+interface Rows { players: { name: string; role?: string }[]; sessions: { created?: number }[] }
 /** The dev server's players (apps/client/vite.config.ts), read again while it is half written. */
-async function players() {
+async function players(): Promise<Rows> {
     for (let i = 0; ; i++) {
         try { return JSON.parse(readFileSync(PLAYERS, 'utf8')); } catch (e) { if (i > 20) throw e; }
         await new Promise((ok) => setTimeout(ok, 50));
@@ -72,7 +36,7 @@ async function players() {
 const inGame = (page: Page) => page.waitForFunction(() => (window as unknown as { __elmhood?: { state?(): { id: number } } }).__elmhood?.state?.().id! >= 0, undefined, { timeout: 60000 });
 const nameOf = (page: Page) => page.evaluate(async () => ((await (await fetch('/api/account')).json()) as { name: string }).name);
 
-try {
+await run(async () => {
     // an account with a passkey, and somebody else in town
     const eva = await device({ viewport: { width: 1100, height: 760 } }), bosse = await device({ viewport: { width: 1100, height: 760 } });
     await walkIn(eva, NAME);
@@ -81,7 +45,7 @@ try {
     await eva.page.locator('.account-panel input[type=email]').fill(EMAIL);
     await eva.page.locator('.account-panel .sign-age input').check();
     await eva.page.locator('.account-panel .sign-go').click();
-    await eva.page.locator('.account-panel .sign-code').fill(await mailedCode());
+    await eva.page.locator('.account-panel .sign-code').fill(await mailedCode(mails++, EMAIL));
     await eva.page.locator('.account-offer').waitFor();
     await walkIn(bosse, OTHER);
     await bosse.page.evaluate(async ([text]) => {
@@ -99,7 +63,7 @@ try {
     await picture(page, '1-no-passkey');
     check(await page.getByText('Visades en QR-kod?').isVisible(), 'without a passkey, signing in says what that was');
     // signed in a while ago: a mailed code first
-    const edit = async (fn: (rows: { players: { name: string; role?: string }[]; sessions: { created?: number }[] }) => void) => {
+    const edit = async (fn: (rows: Rows) => void) => {
         const rows = await players();
         fn(rows);
         writeFileSync(PLAYERS, JSON.stringify(rows));
@@ -108,7 +72,7 @@ try {
     await button('Skapa en').click();
     await button('Skapa passkey').click();
     await button('Skicka en kod').click();
-    await page.locator('.ad-gate input[name=code]').fill(await mailedCode());
+    await page.locator('.ad-gate input[name=code]').fill(await mailedCode(mails++, EMAIL));
     await button('Skapa passkey').waitFor();
     await picture(page, '1b-setup');
     await button('Skapa passkey').click();
@@ -270,7 +234,7 @@ try {
     await page.locator('.foto-locked').waitFor({ state: 'detached', timeout: 30000 });
     await picture(page, '9b-foto-signed-in');
     check(true, 'after twelve hours the photo page asks for the passkey, and is open again with it');
-    await page.goto(`${URL_}/?probe=1&deer=calm&traffic=off`, { waitUntil: 'domcontentloaded' });
+    await page.goto(GAME, { waitUntil: 'domcontentloaded' });
     await inGame(page);
     await page.locator('.dock-menu').click();
     const foto = page.locator('.hud-menu .menu-row', { hasText: 'Fotografera här' });
@@ -281,7 +245,7 @@ try {
     await page.waitForLoadState('networkidle');
 
     // a moderator has no log and no staff, and no photos
-    const again = await players() as typeof rows;
+    const again = await players();
     again.players.find((p) => p.name === NAME)!.role = 'moderator';
     writeFileSync(PLAYERS, JSON.stringify(again));
     await page.reload();
@@ -291,11 +255,5 @@ try {
     await page.goto(`${URL_}/foto/`);
     await page.locator('.foto-locked').waitFor({ timeout: 30000 });
     check((await page.locator('.foto-locked').innerText()).includes('inte admin'), 'and is kept out of it');
-    for (const [n, d] of [['staff', eva], ['player', bosse]] as const) check(d.errors.length === 0, `no errors on the ${n} device${d.errors.length ? `: ${d.errors.join('; ')}` : ''}`);
-} catch (e) {
-    check(false, (e as Error).message);
-    for (const [i, b] of browsers.entries()) for (const p of b.contexts().flatMap((c) => c.pages())) await picture(p, `failed-${i}`);
-} finally {
-    for (const b of browsers) await b.close();
-}
-process.exit(failed ? 1 : 0);
+    noErrors([['staff', eva], ['player', bosse]]);
+});

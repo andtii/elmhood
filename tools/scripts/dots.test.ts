@@ -2,28 +2,15 @@
 // real SQLite, as D1 is one, against the memory one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { makeSchema } from '../../deploy/cloudflare/src/players.ts';
 import { d1DotStore, forgetDots, makeDotsSchema } from '../../deploy/cloudflare/src/dots.ts';
 import { DOT_KEEP_S, handleDots, memoryDotStore, type DotsReply, type DotStore } from '../../packages/protocol/src/dots.ts';
 import { SESSION_COOKIE, type PlayerStore } from '../../packages/protocol/src/accounts.ts';
 import { sha256Hex } from '../../packages/protocol/src/jointoken.ts';
+import { d1 } from './d1Sqlite.ts';
 
 const NOW = 1_800_000_000;
-
-function d1(db: DatabaseSync) {
-    const prepare = (sql: string) => {
-        let args: SQLInputValue[] = [];
-        const st = {
-            bind: (...a: SQLInputValue[]) => { args = a; return st; },
-            first: async () => db.prepare(sql).get(...args) ?? null,
-            all: async () => ({ results: db.prepare(sql).all(...args) }),
-            run: async () => db.prepare(sql).run(...args),
-        };
-        return st;
-    };
-    return { prepare, batch: async (list: ReturnType<typeof prepare>[]) => { for (const s of list) await s.run(); } } as unknown as Parameters<typeof d1DotStore>[0];
-}
 
 const PEOPLE = [{ pid: 'p_ann' }, { pid: 'p_bo' }];
 

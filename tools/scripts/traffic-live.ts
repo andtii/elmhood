@@ -17,20 +17,19 @@ import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 import { CarView, type CarPose } from '../../packages/traffic/src/view.ts';
 import { decodeCars, type CarsMsg } from '../../packages/protocol/src/cars.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
+import { opt } from './args.ts';
 
-const argv = process.argv.slice(2);
-const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const root = new URL('../../', import.meta.url);
-let url = opt('--url'), api = url;
+let url = opt('url'), api = url;
 if (!url) {
     const info = JSON.parse(readFileSync(new URL('.worktree.json', root), 'utf8')) as { serverPort: number; clientPort: number };
     url = `http://localhost:${info.serverPort}`;
     api = `http://localhost:${info.clientPort}`;     // /api/join is the client dev server's (a Vite middleware)
 }
-const AREA = opt('--area') ?? '';
+const AREA = opt('area') ?? '';
 const wsUrl = url.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
-const [AX, AZ] = (opt('--at') ?? '60,-40').split(',').map(Number);
-const SECONDS = Number(opt('--seconds') ?? 20);
+const [AX, AZ] = (opt('at') ?? '60,-40').split(',').map(Number);
+const SECONDS = Number(opt('seconds') ?? 20);
 
 const links = JSON.parse(readFileSync(new URL('town/links.gen.json', root), 'utf8')) as LinkFile;
 const g = buildGraph(withLinks(JSON.parse(readFileSync(new URL(AREA ? `town/areas/${AREA}/roads.gen.json` : 'town/roads.gen.json', root), 'utf8')) as RoadsJson, AREA, links));

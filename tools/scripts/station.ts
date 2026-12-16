@@ -14,6 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { elevenlabs } from './eleven.ts';
+import { flag, opt } from './args.ts';
 
 const CLIPS = resolve(import.meta.dirname, '..', '..', 'apps', 'client', 'src', 'ambience', 'clips');
 const VOICE = '2z4pujvcLHrr5ilDhLnD';        // Karin (ElevenLabs Voice Library)
@@ -25,8 +26,6 @@ const CONFIRM_OVER = 1500;                  // characters: ask for --yes above t
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-48dB,areverse,silenceremove=start_periods=1:start_threshold=-48dB,areverse';
 
 const args = process.argv.slice(2);
-const flag = (name: string) => args.includes(`--${name}`);
-const opt = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 
 /** `take`: which try it is, so that another one can be had of a clip that came out wrong */
 type Index = Record<string, { hash: string; take: number }>;

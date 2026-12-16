@@ -90,18 +90,18 @@ import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike
 import { inRing } from './walknet.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
+import { opt } from './args.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const argv = process.argv.slice(2);
-const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const wf = join(ROOT, WORKTREE_FILE);
 const slot = ((existsSync(wf) && parseWorktreeInfo(readFileSync(wf, 'utf8'))) || portsFor(0)).slot;
 const CLIENT_PORT = Number(process.env.ELMHOOD_CHECK_CLIENT_PORT ?? 6180 + slot);
 const SERVER_PORT = Number(process.env.ELMHOOD_CHECK_SERVER_PORT ?? 9080 + slot);
 const CLIENT = `http://127.0.0.1:${CLIENT_PORT}`;
-const OUT = resolve(opt('--out') ?? join(ROOT, 'browser-check-out'));
-const ONLY = opt('--only')?.split(',');
-const SLOW = Number(opt('--slow') ?? 1);
+const OUT = resolve(opt('out') ?? join(ROOT, 'browser-check-out'));
+const ONLY = opt('only')?.split(',');
+const SLOW = Number(opt('slow') ?? 1);
 const want = (name: string) => !ONLY || ONLY.includes(name);
 /** The station square, where new players start (apps/client/src/state.ts HOME). */
 const HOME: XZ = [74, -60];
@@ -309,7 +309,7 @@ async function launch(): Promise<Browser> {
     chromiumP ??= (await import('playwright-core')).chromium;
     const b = await chromiumP.launch({
         headless: !argv.includes('--headed'),
-        executablePath: opt('--chromium'),
+        executablePath: opt('chromium'),
         // no GPU on CI runners: software WebGL, the same locally so the runs compare; a fake mic,
         // allowed without asking, for the mic step
         args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],

@@ -21,10 +21,10 @@ import type { PerfReport } from '../../apps/client/src/perf.ts';
 import type { Prices } from '../../apps/client/src/meter/parts.ts';
 import { frames as framesOf, inside, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
 import { groundLoaded } from './probeState.ts';
+import { opt } from './args.ts';
 
 const argv = process.argv.slice(2);
-const opt = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-const ROOT = resolve(opt('--root') ?? join(import.meta.dirname, '..', '..'));
+const ROOT = resolve(opt('root') ?? join(import.meta.dirname, '..', '..'));
 const wf = join(ROOT, WORKTREE_FILE);
 const slot = ((existsSync(wf) && parseWorktreeInfo(readFileSync(wf, 'utf8'))) || portsFor(0)).slot;
 const CLIENT_PORT = 6380 + slot, SERVER_PORT = 9280 + slot, CLIENT = `http://127.0.0.1:${CLIENT_PORT}`;
@@ -80,8 +80,8 @@ const PAGES: Record<string, object> = {
     tablet: { viewport: { width: 1366, height: 876 }, screen: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
     desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
 };
-const pages = (opt('--page') ?? 'phone,desktop').split(',');
-const spots = (opt('--spots') ?? 'square,stortorget,street,gardens,villas,forest').split(',');
+const pages = (opt('page') ?? 'phone,desktop').split(',');
+const spots = (opt('spots') ?? 'square,stortorget,street,gardens,villas,forest').split(',');
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(what: string, ms: number, fn: () => Promise<unknown>, every = 250) {
@@ -160,7 +160,7 @@ const n2 = (v: number) => v.toFixed(2);
 /** With the machine's graphics card: what a frame costs it, and how much less without each part
  *  (apps/client/src/meter/parts.ts). `labels`: what to price one by one too. */
 async function gpuCosts(page: Page, labels: string[]): Promise<Prices> {
-    const r = await page.evaluate(([l, n]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number), [labels, Number(opt('--rounds') ?? 5)] as const);
+    const r = await page.evaluate(([l, n]) => (window as unknown as { __elmhood: { perf(): { prices(l: string[], n: number): Promise<Prices> } } }).__elmhood.perf().prices(l as string[], n as number), [labels, Number(opt('rounds') ?? 5)] as const);
     console.log(`  GPU: ${r.frame.toFixed(2)} ms a frame (by the clock ${r.wall.toFixed(2)}, the page's own part ${r.js.toFixed(2)}), + ${r.shadows.toFixed(2)} with the shadow map drawn`);
     for (const p of r.parts) console.log(`    ${p.saved.toFixed(2).padStart(7)} ms less without ${p.name} (${p.low.toFixed(2)} to ${p.high.toFixed(2)})`);
     return r;
@@ -197,15 +197,15 @@ async function measure(kind: string, out: Record<string, unknown>) {
                 const was = HTMLCanvasElement.prototype.getContext as (this: unknown, k: string, o?: object) => unknown;
                 (HTMLCanvasElement.prototype as { getContext: unknown }).getContext = function (k: string, o?: object) { return was.call(this, k, k === 'webgl2' ? { ...o, antialias: false } : o); };
             }
-        }, [GPU, (opt('--shader') ?? '').split(',').flatMap((k) => EDITS[k] ?? []), argv.includes('--no-antialias')] as const);
+        }, [GPU, (opt('shader') ?? '').split(',').flatMap((k) => EDITS[k] ?? []), argv.includes('--no-antialias')] as const);
         const page = await ctx.newPage();
         page.on('pageerror', (e) => console.log(`  uncaught: ${e.message}`));
         // what the page downloads (bodies as sent), until the first spot is measured
         const got: Promise<[string, number]>[] = [];
         page.on('requestfinished', (r) => { got.push(r.sizes().then((z) => [r.url(), z.responseBodySize] as [string, number], () => [r.url(), 0] as [string, number])); });
         // a browser of its own clock: the same light, weather and people in every run
-        const q = new URLSearchParams({ probe: '1', deer: 'calm', time: '12', date: '2026-06-10', weather: 'clear', ...Object.fromEntries(new URLSearchParams(opt('--query') ?? '')) });
-        for (const f of opt('--off')?.split(',') ?? []) q.set(f, 'off');
+        const q = new URLSearchParams({ probe: '1', deer: 'calm', time: '12', date: '2026-06-10', weather: 'clear', ...Object.fromEntries(new URLSearchParams(opt('query') ?? '')) });
+        for (const f of opt('off')?.split(',') ?? []) q.set(f, 'off');
         const [x0, z0] = SPOTS[spots[0]!]!;
         q.set('pos', `${x0},${z0},0`);
         const cdp = await browser.newBrowserCDPSession(), pcdp = await ctx.newCDPSession(page);
@@ -241,7 +241,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
                 await ev(page, (e) => e.perf()!.start());
                 await sleep(700);
                 drawn.push(await ev(page, (e) => e.perf()!.stop()));
-                const shots = opt('--shots');
+                const shots = opt('shots');
                 if (shots && GPU) await page.screenshot({ path: join(shots, `${kind}-${name}-${k}.jpg`), type: 'jpeg', quality: 70, scale: 'css' });
             }
             if (argv.includes('--textures')) for (const [k, mb, n] of (await page.evaluate(() => (window as unknown as { __elmhood: { perf(): { textures(): [string, number, number][] } } }).__elmhood.perf().textures())).slice(0, 25)) console.log(`    ${n1(mb).padStart(8)} MB ${String(n).padStart(4)} ${k}`);
@@ -294,11 +294,11 @@ process.on('SIGINT', () => quit('stopped'));
 process.on('SIGTERM', () => quit('stopped'));
 process.on('unhandledRejection', (e) => quit(String(e)));
 /** At most this long (s), builds and all. */
-setTimeout(() => quit('out of time (--limit)'), Number(opt('--limit') ?? 1500) * 1000);
+setTimeout(() => quit('out of time (--limit)'), Number(opt('limit') ?? 1500) * 1000);
 try {
     await serve();
     for (const p of pages) await measure(p, out);
-    if (opt('--json')) writeFileSync(opt('--json')!, JSON.stringify(out));
+    if (opt('json')) writeFileSync(opt('json')!, JSON.stringify(out));
 } finally {
     stopAll();
 }

@@ -55,6 +55,7 @@ Where shared things live:
 | Points along a track or trail; a painted sign on two posts; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`; `physics/dropCollider.ts` |
 | The clock, polling the server, what a device remembers | `apps/client/src/net/clock.ts`, `net/poll.ts`, `storage.ts` |
 | Hour, weather, light; sounds | `environment` (section 24), `ambienceBus()` (section 26) |
+| A tool's options (`--name value`); D1 on SQLite for the tests; devices with passkeys for the sign-in checks | `tools/scripts/args.ts`, `d1Sqlite.ts`, `signInDevice.ts` |
 
 - **How it is built:** the rules pure and tested in a file of their own, the drawing and the network round them. A shared
   part knows nothing of who uses it: features import `packages/`, never the other way, and a feature that needs
