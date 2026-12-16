@@ -2,11 +2,11 @@
 // hands on the bars and feet going round. The ones standing are townsfolk/company.ts's `bicycle`.
 import { wrapAngle } from '@elmhood/protocol';
 import { Bone, BoxGeometry, CylinderGeometry, Group, Mesh, Object3D, SkinnedMesh, TorusGeometry, Vector3, type BufferGeometry } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
+import { joined, painted, rod } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
-import { SADDLE, figureOf, part, rod } from '../townsfolk/company.ts';
+import { SADDLE, figureOf } from '../townsfolk/company.ts';
 import { FRONT, REAR, stance, type Stance } from './pose.ts';
 import { leanOf } from './ride.ts';
 import { paintOf } from './store.ts';
@@ -16,45 +16,40 @@ const R = 0.325, DARK = '#26304A', STEEL = '#9aa0a6';
 /** Where the handlebars turn (z), and the cranks (y, z). */
 const HEAD = -0.4, CRANK_Y = 0.3, CRANK_Z = 0.05;
 const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
-const merge = (parts: BufferGeometry[]) => {
-    const g = mergeGeometries(parts.map((x) => x.toNonIndexed()))!;
-    for (const x of parts) x.dispose();
-    return g;
-};
 
 let wheel: BufferGeometry | null = null, cranks: BufferGeometry | null = null;
-const painted = new Map<string, { frame: BufferGeometry; front: BufferGeometry }>();
+const frames = new Map<string, { frame: BufferGeometry; front: BufferGeometry }>();
 
 function wheelGeo() {
-    return wheel ??= merge([
-        part(new TorusGeometry(0.3, 0.025, 6, 22).rotateY(Math.PI / 2), DARK),
-        part(new CylinderGeometry(0.03, 0.03, 0.1, 8).rotateZ(Math.PI / 2), STEEL),
-        ...[0, 1, 2, 3].map((i) => { const a = (i / 4) * Math.PI; return part(rod(p(0, Math.cos(a) * 0.29, Math.sin(a) * 0.29), p(0, -Math.cos(a) * 0.29, -Math.sin(a) * 0.29), 0.004), STEEL); }),
+    return wheel ??= joined([
+        painted(new TorusGeometry(0.3, 0.025, 6, 22).rotateY(Math.PI / 2), DARK),
+        painted(new CylinderGeometry(0.03, 0.03, 0.1, 8).rotateZ(Math.PI / 2), STEEL),
+        ...[0, 1, 2, 3].map((i) => { const a = (i / 4) * Math.PI; return painted(rod(p(0, Math.cos(a) * 0.29, Math.sin(a) * 0.29), p(0, -Math.cos(a) * 0.29, -Math.sin(a) * 0.29), 0.004), STEEL); }),
     ]);
 }
 /** The right pedal up, the left one down. */
 function crankGeo() {
-    return cranks ??= merge([1, -1].flatMap((s) => [
-        part(rod(p(s * 0.06, 0, 0), p(s * 0.06, s * 0.15, 0), 0.012), STEEL),
-        part(new BoxGeometry(0.1, 0.02, 0.08).translate(s * 0.12, s * 0.15, 0), DARK),
+    return cranks ??= joined([1, -1].flatMap((s) => [
+        painted(rod(p(s * 0.06, 0, 0), p(s * 0.06, s * 0.15, 0), 0.012), STEEL),
+        painted(new BoxGeometry(0.1, 0.02, 0.08).translate(s * 0.12, s * 0.15, 0), DARK),
     ]));
 }
 function frameGeo(paint: string) {
-    let g = painted.get(paint);
+    let g = frames.get(paint);
     if (!g) {
-        const bar = (a: Vector3, b: Vector3, r: number, c = paint) => part(rod(a, b, r), c);
-        const frame = merge([
+        const bar = (a: Vector3, b: Vector3, r: number, c = paint) => painted(rod(a, b, r), c);
+        const frame = joined([
             bar(p(0, 0.3, 0.05), p(0, 0.72, 0.2), 0.02), bar(p(0, 0.3, 0.05), p(0, 0.72, -0.36), 0.022), bar(p(0, 0.58, 0.15), p(0, 0.74, -0.36), 0.02),
             bar(p(0, 0.3, 0.05), p(0, R, REAR), 0.016), bar(p(0, 0.6, 0.16), p(0, R, REAR), 0.014),
-            part(new BoxGeometry(0.16, 0.06, 0.24).translate(0, 0.75, 0.22), DARK),
-            part(new BoxGeometry(0.06, 0.03, 0.22).translate(0, 0.69, 0.46), DARK),
+            painted(new BoxGeometry(0.16, 0.06, 0.24).translate(0, 0.75, 0.22), DARK),
+            painted(new BoxGeometry(0.06, 0.03, 0.22).translate(0, 0.69, 0.46), DARK),
             ...[-1, 1].map((s) => bar(p(s * 0.02, 0.69, 0.3), p(s * 0.08, R, REAR), 0.01, DARK)),
         ]);
-        const front = merge([
+        const front = joined([
             bar(p(0, 0.96, -0.3 - HEAD), p(0, R, FRONT - HEAD), 0.018),
             bar(p(-0.27, 0.98, -0.28 - HEAD), p(0.27, 0.98, -0.28 - HEAD), 0.018, DARK),
         ]);
-        painted.set(paint, g = { frame, front });
+        frames.set(paint, g = { frame, front });
     }
     return g;
 }

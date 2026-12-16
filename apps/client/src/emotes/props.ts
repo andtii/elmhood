@@ -1,26 +1,19 @@
 // Props for the emotes: a beer mug (Smörgul glass, Björkvit foam) and a little fart cloud.
-import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three';
+import { Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { figureMaterial } from '../kuller/material.ts';
+import { painted } from '../world/painted.ts';
 import { KULLER } from '../kuller/look.ts';
-
-function coloured(geo: BufferGeometry, c: Color) {
-    geo.deleteAttribute('uv');
-    const n = geo.attributes.position.count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-    geo.setAttribute('color', new Float32BufferAttribute(col, 3));
-    return geo;
-}
 
 /** A mug of beer, held at its handle: the hand bone is the origin, the mug stands in front of it. */
 export function makeMug() {
     const beer = new Color(KULLER.smorgul), foam = new Color(KULLER.bjorkvit), glass = new Color('#d9a23a');
     const r = 0.075, h = 0.17, cz = -0.09;  // the mug body sits in front of the hand (-z)
     const geo = mergeGeometries([
-        coloured(new CylinderGeometry(r, r * 0.92, h, 14).translate(0, 0.02, cz), beer),
-        coloured(new CylinderGeometry(r * 1.08, r * 1.05, 0.035, 14).translate(0, 0.02 + h / 2 + 0.01, cz), foam),
-        coloured(new SphereGeometry(r * 0.75, 10, 6).scale(1, 0.45, 1).translate(0.01, 0.02 + h / 2 + 0.03, cz), foam),
-        coloured(new TorusGeometry(0.045, 0.013, 6, 12).rotateY(Math.PI / 2).translate(0, 0.02, cz + r + 0.01), glass),
+        painted(new CylinderGeometry(r, r * 0.92, h, 14).translate(0, 0.02, cz), beer),
+        painted(new CylinderGeometry(r * 1.08, r * 1.05, 0.035, 14).translate(0, 0.02 + h / 2 + 0.01, cz), foam),
+        painted(new SphereGeometry(r * 0.75, 10, 6).scale(1, 0.45, 1).translate(0.01, 0.02 + h / 2 + 0.03, cz), foam),
+        painted(new TorusGeometry(0.045, 0.013, 6, 12).rotateY(Math.PI / 2).translate(0, 0.02, cz + r + 0.01), glass),
     ])!;
     const mesh = new Mesh(geo, figureMaterial);
     mesh.castShadow = true;

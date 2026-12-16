@@ -4,12 +4,12 @@
 // crouching, pushing, flipping the board under the feet, grinding.
 import { wrapAngle } from '@elmhood/protocol';
 import { Bone, BoxGeometry, CylinderGeometry, Group, Mesh, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hashString } from '@elmhood/town-kit';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
+import { joined, painted, rod } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
-import { figureOf, part, rod } from '../townsfolk/company.ts';
+import { figureOf } from '../townsfolk/company.ts';
 import type { BoardKind } from './kinds.ts';
 import { boardTurn, TRICK_TIME, type TrickId } from './tricks.ts';
 import { leanOf } from './ride.ts';
@@ -25,45 +25,40 @@ export const DECK: Record<BoardKind, number> = { skate: 0.1, long: 0.11, kick: 0
 export const HALF: Record<BoardKind, number> = { skate: 0.4, long: 0.5, kick: 0.34 };
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
-const merge = (parts: BufferGeometry[]) => {
-    const g = mergeGeometries(parts.map((x) => x.toNonIndexed()))!;
-    for (const x of parts) x.dispose();
-    return g;
-};
-const wheel = (x: number, y: number, z: number, r: number, w: number, c = WHEEL) => part(new CylinderGeometry(r, r, w, 10).rotateZ(Math.PI / 2).translate(x, y, z), c);
+const wheel = (x: number, y: number, z: number, r: number, w: number, c = WHEEL) => painted(new CylinderGeometry(r, r, w, 10).rotateZ(Math.PI / 2).translate(x, y, z), c);
 
 /** A board of `kind` painted `paint` (its underside, the scooter's frame). */
 export function boardGeometry(kind: BoardKind, paint: string): BufferGeometry {
     const parts: BufferGeometry[] = [];
     if (kind === 'kick') {
         const y = DECK.kick;
-        parts.push(part(new BoxGeometry(0.12, 0.03, 0.5).translate(0, y - 0.015, 0.02), paint));
-        parts.push(part(new BoxGeometry(0.11, 0.004, 0.46).translate(0, y + 0.002, 0.02), GRIP));
+        parts.push(painted(new BoxGeometry(0.12, 0.03, 0.5).translate(0, y - 0.015, 0.02), paint));
+        parts.push(painted(new BoxGeometry(0.11, 0.004, 0.46).translate(0, y + 0.002, 0.02), GRIP));
         parts.push(wheel(0, 0.06, -0.3, 0.06, 0.025), wheel(0, 0.06, 0.32, 0.06, 0.025));
-        parts.push(part(rod(v(0, y, -0.23), v(0, 0.06, -0.3), 0.015), paint));
-        parts.push(part(rod(v(0, 0.06, 0.32), v(0, y - 0.01, 0.26), 0.012), STEEL));
+        parts.push(painted(rod(v(0, y, -0.23), v(0, 0.06, -0.3), 0.015), paint));
+        parts.push(painted(rod(v(0, 0.06, 0.32), v(0, y - 0.01, 0.26), 0.012), STEEL));
         // the stem and the bars, with grips
-        parts.push(part(rod(v(0, 0.08, -0.3), v(0, 0.86, -0.34), 0.016), STEEL));
-        parts.push(part(rod(v(-0.24, 0.86, -0.34), v(0.24, 0.86, -0.34), 0.014), STEEL));
-        for (const s of [-1, 1]) parts.push(part(rod(v(s * 0.16, 0.86, -0.34), v(s * 0.25, 0.86, -0.34), 0.02), DARK));
-        return merge(parts);
+        parts.push(painted(rod(v(0, 0.08, -0.3), v(0, 0.86, -0.34), 0.016), STEEL));
+        parts.push(painted(rod(v(-0.24, 0.86, -0.34), v(0.24, 0.86, -0.34), 0.014), STEEL));
+        for (const s of [-1, 1]) parts.push(painted(rod(v(s * 0.16, 0.86, -0.34), v(s * 0.25, 0.86, -0.34), 0.02), DARK));
+        return joined(parts);
     }
     const long = kind === 'long', L = HALF[kind], W = long ? 0.24 : 0.2, y = DECK[kind], r = long ? 0.036 : 0.027;
     const axle = long ? 0.36 : 0.27, flat = long ? L : L - 0.12;
     // the deck: flat in the middle, its kicktails turned up (a longboard is flat)
-    parts.push(part(new BoxGeometry(W, 0.014, flat * 2).translate(0, y - 0.007, 0), paint));
-    parts.push(part(new BoxGeometry(W - 0.01, 0.003, flat * 2).translate(0, y + 0.0015, 0), GRIP));
+    parts.push(painted(new BoxGeometry(W, 0.014, flat * 2).translate(0, y - 0.007, 0), paint));
+    parts.push(painted(new BoxGeometry(W - 0.01, 0.003, flat * 2).translate(0, y + 0.0015, 0), GRIP));
     if (!long) for (const s of [-1, 1]) {
         const tail = new BoxGeometry(W * 0.94, 0.014, 0.14).translate(0, 0, s * 0.07).rotateX(-s * 0.3).translate(0, y - 0.007, s * flat);
-        parts.push(part(tail, paint));
-        parts.push(part(new BoxGeometry(W * 0.9, 0.003, 0.13).translate(0, 0.009, s * 0.065).rotateX(-s * 0.3).translate(0, y - 0.007, s * flat), GRIP));
+        parts.push(painted(tail, paint));
+        parts.push(painted(new BoxGeometry(W * 0.9, 0.003, 0.13).translate(0, 0.009, s * 0.065).rotateX(-s * 0.3).translate(0, y - 0.007, s * flat), GRIP));
     }
     for (const s of [-1, 1]) {
-        parts.push(part(new BoxGeometry(0.05, y - r - 0.01, 0.05).translate(0, (y + r) / 2 - 0.006, s * axle), TRUCK));
-        parts.push(part(new CylinderGeometry(0.007, 0.007, W * 0.85, 5).rotateZ(Math.PI / 2).translate(0, r, s * axle), TRUCK));
+        parts.push(painted(new BoxGeometry(0.05, y - r - 0.01, 0.05).translate(0, (y + r) / 2 - 0.006, s * axle), TRUCK));
+        parts.push(painted(new CylinderGeometry(0.007, 0.007, W * 0.85, 5).rotateZ(Math.PI / 2).translate(0, r, s * axle), TRUCK));
         for (const t of [-1, 1]) parts.push(wheel(t * W * 0.42, r, s * axle, r, long ? 0.045 : 0.03));
     }
-    return merge(parts);
+    return joined(parts);
 }
 
 const shared = new Map<string, BufferGeometry>();

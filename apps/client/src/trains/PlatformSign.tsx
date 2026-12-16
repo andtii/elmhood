@@ -3,10 +3,11 @@
 // A small two-sided board on two posts, standing on the platform (heightAt), facing along it.
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { BoxGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import type { TrainCall } from '@elmhood/protocol';
 import { heightAt } from '../world/terrain.ts';
 import { figureMaterial } from '../kuller/material.ts';
+import { painted } from '../world/painted.ts';
 import { timetable, serverNow, reported } from './timetable.ts';
 import { due, newTime, type Due } from './due.ts';
 
@@ -69,7 +70,7 @@ export const PlatformSign = component((ctx) => {
     const frameGeo = new BoxGeometry(W + 0.12, H + 0.12, 0.14);
     const postGeo = new BoxGeometry(0.09, TOP, 0.09);
     const faceGeo = new PlaneGeometry(W, H);
-    paint(frameGeo, '#2E3A5C'); paint(postGeo, '#3A4766');
+    painted(frameGeo, '#2E3A5C'); painted(postGeo, '#3A4766');
     const frame = new Mesh(frameGeo, figureMaterial);
     frame.position.y = TOP - H / 2; frame.castShadow = true;
     root.add(frame);
@@ -98,10 +99,3 @@ export const PlatformSign = component((ctx) => {
     ctx.onUnmounted(() => { tex.dispose(); face.dispose(); frameGeo.dispose(); postGeo.dispose(); faceGeo.dispose(); });
     return () => <primitive object={root} />;
 });
-
-function paint(geo: BoxGeometry, hex: string) {
-    const c = new Color(hex);
-    const n = geo.getAttribute('position').count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-    geo.setAttribute('color', new Float32BufferAttribute(col, 3));
-}

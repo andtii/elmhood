@@ -1,19 +1,16 @@
 // People too far away for a figure of their own: all of them in four draw calls at most, a body and a
 // head each, the bicycles and the umbrellas, in the colours of their look.
-import { CapsuleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, SphereGeometry, type BufferGeometry } from 'three';
+import { CapsuleGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, SphereGeometry, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { figureMaterial } from '../kuller/material.ts';
+import { painted } from '../world/painted.ts';
 import { bicycle, SADDLE } from './company.ts';
 import { BROLLY, umbrellaShape } from './umbrella.ts';
 import { lookOf } from './looks.ts';
 
 const WHITE = new Color('#ffffff');
 /** Vertex colour: white takes the instance's colour as it is, dark stays dark in any. */
-function shaded(g: BufferGeometry, v: number): BufferGeometry {
-    g.deleteAttribute('uv');
-    g.setAttribute('color', new Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(v), 3));
-    return g;
-}
+const shaded = (g: BufferGeometry, v: number) => painted(g, new Color(v, v, v));
 
 export class Pawns {
     private n = 0;
