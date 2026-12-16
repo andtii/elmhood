@@ -3,12 +3,12 @@
 // swimming hall, to the south-east; the round gable and the glass front beside it. Sources and
 // guesses in refs.md. Heights are over school.ts's BASE.
 import { Color } from 'three';
-import { CladWall, MeshBuilder, downpipe, frameBox, glaze, lathe, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import { CladWall, MeshBuilder, downpipe, frameBox, glassEntrance, glaze, groundIn, lathe, signFace, steelDoor, type GenBuilding, type SolidBox, type V3 } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { badet, bigFace, schoolSign } from '../../marks.ts';
-import { DARK, FRAME, entrance, face, groundIn, steelDoor, type Box } from '../../retail.ts';
 import { BASE, BLACK, BRICK, CONCRETE, EAST, EDGE, GALV, LEDGE, ROOF, SHINGLE, WHITE, WOOD, edgeWall, flatTop, outline, schoolFrame, schoolWall } from '../../school.ts';
 
+const DARK = new Color('#2b2e31'), FRAME = new Color('#3a3f44');
 const BLUE = new Color('#8ab2de'), YELLOW = new Color('#eab65a'), RED = new Color('#b9474b'), OLIVE = new Color('#8b8a63'), BLIND = new Color('#d3bfae'), CREAM = new Color('#e8dcae'), PLANK = new Color('#8f8576'), ORANGE = new Color('#c8843f'), PORTAL = new Color('#c9552f'), GREY = new Color('#8e979c');
 
 /** Roof heights: the west wing, the middle, the east parts with the swimming hall and the low bits (both over EAST), the sports hall. */
@@ -27,8 +27,8 @@ const PARTS = [
 
 export const collider = (_gen: GenBuilding) => {
     const m = new MeshBuilder(), f = schoolFrame();
-    const boxes: Box[] = [
-        ...PARTS.map(([u0, u1, v0, v1, t]): Box => [u0, u1, v0, v1, -4, t]), [WALL, -72.6, G0, G2, -4, 8],
+    const boxes: SolidBox[] = [
+        ...PARTS.map(([u0, u1, v0, v1, t]): SolidBox => [u0, u1, v0, v1, -4, t]), [WALL, -72.6, G0, G2, -4, 8],
         [PU, WALL, PV0, PV1, -4, FW - 0.05], [PU - 0.1, PU, PV0, S0, -4, 4.3], [PU - 0.1, PU, S1, PV1, -4, 4.3], [PU, WALL, PV0 - 0.1, PV0, -4, 4.3], [PU, WALL, PV1, PV1 + 0.1, -4, 4.3],
         [SOUT, PU, S0 - 0.1, S0, -4, 2.6], [SOUT, PU, S1, S1 + 0.1, -4, 2.6],
     ];
@@ -48,7 +48,7 @@ export default detail('haganasskolan', (s) => {
         [15, 4.2, TE, []], [16, 2, TM, []], [22, FW, SOUTH, []], [24, FW, TW, []], [25, FW, TW, [5]], [26, FW, TM, []], [27, FW, TM, []], [28, 5.8, TE, [20]], [29, 5.8, TE, []], [30, 5.8, TE, [25]], [31, 5.8, TE, []],
     ] as const) {
         const w = wall(i);
-        for (const a of doors) { const [u, v] = [w.at(a, 0, 0.6)[0], w.at(a, 0, 0.6)[2]]; steelDoor(w, a, s.ground((u - s.f.cx) * s.f.c + (v - s.f.cz) * s.f.s, -(u - s.f.cx) * s.f.s + (v - s.f.cz) * s.f.c) + s.g.base - BASE - (inEast(i) ? EAST : 0), false, GREY); }
+        for (const a of doors) { const [u, v] = [w.at(a, 0, 0.6)[0], w.at(a, 0, 0.6)[2]]; steelDoor(w, a, GREY, 1, 2.15, 0, s.ground((u - s.f.cx) * s.f.c + (v - s.f.cz) * s.f.s, -(u - s.f.cx) * s.f.s + (v - s.f.cz) * s.f.c) + s.g.base - BASE - (inEast(i) ? EAST : 0)); }
         schoolWall(w, F, T); w.done();
         for (let a = 0.4; a < w.len; a += 12) downpipe(w, a, F - 1.5, T - 0.2, LEDGE);
     }
@@ -74,7 +74,7 @@ export default detail('haganasskolan', (s) => {
         w.block(a(PV1), w.len, FW + 2.5, FW + 2.58, 0, 0.9, LEDGE);
         for (let v = PV1 + 1; v < 34; v += 2.2) m.quad(w.at(a(v), FW + 3.1, 0), w.at(a(v) + 0.06, FW + 3.1, 0), w.at(a(v) + 0.06, FW + 2.6, 0.85), w.at(a(v), FW + 2.6, 0.85), LEDGE, f.N(-0.5, 0, 0.8));
         w.block(a(14.3), a(17.5), top(16.5) - 2.1, top(16.5) - 0.1, 0, 0.08, WHITE);
-        s.marks.add(face(w, a(15.9), top(16.5) - 2.05, 3, 0.1), 1.9, schoolSign);
+        s.marks.add(signFace(w, a(15.9), top(16.5) - 2.05, 3, 0.1), 1.9, schoolSign);
 
         // the walk along the upper floor, on thin posts, with a stair down
         const x0 = a(-40), x1 = a(-15);
@@ -97,7 +97,7 @@ export default detail('haganasskolan', (s) => {
     // ---- the glass doors between the school and the sports hall
     {
         const w = wall(21), y = gy(-73.4, 38.7);
-        glaze(w, 1.3, y + 0.1, 2.2, 2.7, { frame: PORTAL, cols: 2, rows: 2, fw: 0.1 }); entrance(w, 4, 2.4, y + 0.05, 2.75, PORTAL); glaze(w, 6.6, y + 0.1, 2.2, 2.7, { frame: PORTAL, cols: 2, rows: 2, fw: 0.1 });
+        glaze(w, 1.3, y + 0.1, 2.2, 2.7, { frame: PORTAL, cols: 2, rows: 2, fw: 0.1 }); glassEntrance(w, 4, 2.4, y + 0.05, 2.75, PORTAL); glaze(w, 6.6, y + 0.1, 2.2, 2.7, { frame: PORTAL, cols: 2, rows: 2, fw: 0.1 });
         w.plain(0, w.len, -2, y + 3.1, CONCRETE); w.panels(0, w.len, y + 3.1, TM, WHITE, 1.2, 1.2); w.done();
         w.block(0, w.len, y + 2.95, y + 3.1, 0, 1.2, LEDGE);
     }
@@ -117,8 +117,8 @@ export default detail('haganasskolan', (s) => {
             w.block(0, w.len, TH - 0.12, TH + 0.12, 0, 0.1, EDGE);
         };
         const n = wall(20), west = wall(19), south = wall(18), east = wall(17);
-        steelDoor(n, n.len - 14.5, gy(-102, 42), true, DARK); glaze(n, n.len - 9.6, 5.2, 1.3, 1.3, { frame: GREY });
-        steelDoor(west, 2.2, gy(-117, 45), false, DARK);
+        steelDoor(n, n.len - 14.5, DARK, 1.8, 2.15, 0, gy(-102, 42)); glaze(n, n.len - 9.6, 5.2, 1.3, 1.3, { frame: GREY });
+        steelDoor(west, 2.2, DARK, 1, 2.15, 0, gy(-117, 45));
         colours(n, (d) => n.len - d, n.len); colours(west, (d) => d, west.len); colours(south, (d) => d, south.len); colours(east, (d) => d, east.len);
         const over = new CladWall(m, f, -44.3, 42.7, -1, 0, 0, -1, 28.3), side = new CladWall(m, f, -44.3, 51.8, 0, -1, 1, 0, 9.1);
         for (const x of [over, side]) { x.panels(0, x.len, TM, TH, BLUE, 6, 1.2); x.done(); x.block(0, x.len, TH - 0.12, TH + 0.12, 0, 0.1, EDGE); }
@@ -136,13 +136,13 @@ export default detail('haganasskolan', (s) => {
     // ---- the glass front in the south-east, its white brick corner with the sign
     {
         const w = wall(11), F = 5.2, B = 23.6, n = 5, k = (B - 1.6) / n;
-        for (let i = 0; i < n; i++) { const c = 1.6 + k * (i + 0.5); if (i === 1) { entrance(w, c, k - 0.2, F, 2.6, ORANGE); continue; } glaze(w, c, F + 0.4, k - 0.2, 2.5, { frame: ORANGE, cols: 5, rows: 2, fw: 0.12, bar: 0.12 }); }
+        for (let i = 0; i < n; i++) { const c = 1.6 + k * (i + 0.5); if (i === 1) { glassEntrance(w, c, k - 0.2, F, 2.6, ORANGE); continue; } glaze(w, c, F + 0.4, k - 0.2, 2.5, { frame: ORANGE, cols: 5, rows: 2, fw: 0.12, bar: 0.12 }); }
         w.plain(0, B, -2, F + 0.4, CONCRETE); w.panels(0, B, F + 0.4, F + 2.95, ORANGE, 1, 2.6); w.panels(0, B, F + 2.95, TE, SHINGLE, 0.6, 0.45); w.brick(B, w.len, -2, TE, BRICK); w.done();
         w.block(0, w.len, TE - 0.14, TE + 0.12, 0, 0.35, LEDGE);
         for (const a of [0.2, 7.4, 14.8, 22.4]) downpipe(w, a, F, TE - 0.2, LEDGE);
-        s.marks.add(face(w, B + 3.1, F + 2.1, 2.2), 2.2, schoolSign);
+        s.marks.add(signFace(w, B + 3.1, F + 2.1, 2.2), 2.2, schoolSign);
         const e = wall(10);
-        steelDoor(e, 2.6, gyEast(42.2, 32.9) + 0.1, false, LEDGE);
+        steelDoor(e, 2.6, LEDGE, 1, 2.15, 0, gyEast(42.2, 32.9) + 0.1);
         schoolWall(e, 5.6, TE, 17.5); e.brick(0, 17.5, -2, TE - 0.9, BRICK); e.metal(0, 17.5, TE - 0.9, TE, LEDGE); e.done();
         e.block(0, 17.5, TE - 0.12, TE + 0.12, 0, 0.1, EDGE);
     }
@@ -150,7 +150,7 @@ export default detail('haganasskolan', (s) => {
     // ---- the round gable beside it: shingles, a round window with a white cross, a vaulted roof behind
     {
         const w = wall(12), R = w.len / 2, sp = 10.4, N = 14, arc = (i: number): [number, number] => [R - Math.cos((Math.PI * i) / N) * R, sp + Math.sin((Math.PI * i) / N) * R];
-        steelDoor(w, 3.4, gyEast(9.8, 36.2) + 0.05, false, GREY);
+        steelDoor(w, 3.4, GREY, 1, 2.15, 0, gyEast(9.8, 36.2) + 0.05);
         w.plain(0, w.len, -2, 7.9, WHITE); w.panels(0, w.len, 7.9, sp, SHINGLE, 0.6, 0.45); w.done();
         for (let i = 0; i < N; i++) w.tri([R, sp], arc(i + 1), arc(i), SHINGLE);
         const depth = -22;
@@ -170,11 +170,11 @@ export default detail('haganasskolan', (s) => {
     {
         const w = wall(13), B = 19.4, F = 4.1;
         for (const [a0, a1] of [[0.8, 4.2], [4.9, 8], [8.7, 11.7]]) { w.block(a0 - 0.1, a1 + 0.1, 4.85, 8.25, 0, 0.05, CREAM); w.block(a0, a1, 4.95, 8.15, 0.05, 0.08, BLIND); }
-        s.marks.add(face(w, 15.6, 6.9, 3), 0.75, badet);
+        s.marks.add(signFace(w, 15.6, 6.9, 3), 0.75, badet);
         w.block(17.9, 18.8, 7, 8.2, 0, 0.06, GREY); w.block(18, 18.8, 5.9, 6.5, 0, 0.35, LEDGE);
         w.plain(0, B, -2, F + 0.5, CONCRETE); w.panels(0, B, F + 0.5, 8.3, WHITE, 4, 4); w.panels(0, B, 8.3, TE, OLIVE, 4, 2); w.brick(B, w.len, -2, TE, BRICK); w.done();
         w.block(0, w.len, TE - 0.14, TE + 0.14, 0, 0.12, EDGE); downpipe(w, B, F, TE - 0.2, LEDGE); downpipe(w, 0.3, F, TE - 0.2, LEDGE);
-        s.marks.add(face(w, 23.9, 6.2, 4), 3.4, bigFace);
+        s.marks.add(signFace(w, 23.9, 6.2, 4), 3.4, bigFace);
         const so = wall(14);
         for (let a = 2; a < so.len - 5; a += 7) glaze(so, a + 2.4, F + 0.9, 4.8, 2.6, { frame: FRAME, cols: 4, fw: 0.08 });
         so.plain(0, so.len, -2, F + 0.5, CONCRETE); so.panels(0, so.len, F + 0.5, 8.3, WHITE, 4, 4); so.panels(0, so.len, 8.3, TE, OLIVE, 4, 2); so.done();

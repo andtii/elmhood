@@ -4,15 +4,13 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, bar, bench, frameBox, hedge, lathe, litterBin, placeChance, type V3, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Stamps, bar, bench, blueSign, frameBox, hedge, lathe, litterBin, placeChance, type V3, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
-import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
+import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
-import { blueSign, type Lamp } from './lot.ts';
 import { noSmoking } from './marks.ts';
 import { schoolFrame } from './school.ts';
-import { Stamps } from './stamp.ts';
 
 type XZ = [number, number];
 const GALV = new Color('#a3a9ac'), BLACK = new Color('#26282a'), SETTS = new Color('#a09a92'), ASPHALT = new Color('#6f6a6c'), GRAVEL = new Color('#5c5b5e'), LINE = new Color('#e4e4e0'), STONE = new Color('#8f8b84'), TOP = new Color('#4c4a48'), WARM = new Color('#c07f3f'), LIGHT = new Color('#e9e7da'), TYRE = new Color('#2a2b2d'), BARK = new Color('#6f5a45'), BOULDER = new Color('#8d8a83'), BUSH = new Color('#5f7a3c');
