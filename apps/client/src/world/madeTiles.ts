@@ -7,6 +7,7 @@ import { hallsOf } from '../hall/found.ts';
 import { assembleTile, tileJob, type TileObjects } from './tileMeshes.ts';
 import { detailLoaders, streetData } from './tileIndex.ts';
 import { letGo } from './letGo.ts';
+import { standStill } from './standStill.ts';
 import { shadersFor } from './shadersAhead.ts';
 import { inSlots } from './slots.ts';
 import { workOn } from './tileWorker.ts';
@@ -37,6 +38,7 @@ async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{
         throw e;
     }
     letGo(objs.root);
+    standStill(objs.root);
     return { objs, shown: shadersFor(objs.root) };
 }
 
