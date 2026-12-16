@@ -3,10 +3,9 @@
 // Animalix. Porches over the entrances here, the canopy between them in w1421583068, the yards and
 // the car park in tile.tsx. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, bigDoor, downpipe, frameBox, glassEntrance, glaze, shopGableRoof, shopPorch, steelDoor, type LocalFrame, type MeshBuilder, type Site, type V3 } from '@elmhood/town-kit';
+import { CladWall, bigDoor, downpipe, frameBox, glassEntrance, glaze, shopGableRoof, shopPorch, steelDoor, willysSign, type LocalFrame, type MeshBuilder, type Site, type V3 } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { DEEP, DEPTH, EAVE, ENTRANCES, FLOOR, FRONT, GABLES, rowFrame } from '../../row.ts';
-import { willysSign } from '../../willysMark.ts';
 
 // each surface its own colour object: CladWall remembers what a wall is made of by it
 const RED = new Color('#a1362d'), RIBBED = new Color('#9b332b'), WHITE = new Color('#e6e5e1');

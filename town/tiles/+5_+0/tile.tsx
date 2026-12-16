@@ -7,13 +7,12 @@ import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import {
     LocalFrame, MeshBuilder, Signs, bench, billboard, blueSign, bollard, flowerBarrel, frameBox, freightContainer, meshFence, picnicTable, planter,
-    rampWall, tallLamp, timberRack, trolleyShelter, type SignStyle, type Yard,
+    rampWall, tallLamp, timberRack, trolleyShelter, drawWillys, type SignStyle, type Yard,
 } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { ENTRANCES, rowFrame } from './row.ts';
-import { drawWillys } from './willysMark.ts';
 
 const RED = '#c8262b';
 
