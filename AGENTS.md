@@ -798,7 +798,7 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | Where the hand-made buildings' doors are: at run time (recorded by `Wall.door`), and for `pnpm build-places`, which gives their shops those doors | `packages/town-kit/src/doors.ts`, `tools/pipeline/src/hand-doors.ts` |
 | Everyday routine: wheelie bins out by the road the evening before collection, boards outside open cafés and shops, the fish van on Fridays, the library's book return; what is out when (pure, tested) | `apps/client/src/places/Routine.tsx`, `routine.ts` |
 | The windows of hand-made shops at night: lit while open, dark when closed (the building material's shader, `fShops`) | `packages/town-kit/src/shop-light.ts` |
-| The tag over the place you look at (name, what it is, until when it is open); which one that is in `lookedAt` (`fronts.ts`, pure, tested) | `apps/client/src/places/PlaceTag.tsx` |
+| The tag over the place you look at (name, what it is, until when it is open); which one that is in `lookedAt` (`fronts.ts`, pure, tested): none of a place in the house whose room you are in (`inHouse`), none at all while you play at a table (`atTable`, `games/boards.ts`) | `apps/client/src/places/PlaceTag.tsx` |
 | Places in the search (by name, and by what they are: "frisör") and on the town map (a green dot: open) | `apps/client/src/search/index.ts`, `map/Map.tsx` |
 | Reading opening hours: `townTime(ms)`, `isOpen(place, time)`, `openState`, `hoursText` ("Öppet till 18"), `placeWord` ("Frisör"), usual hours per kind (pure, tested) | `packages/protocol/src/places.ts` |
 
