@@ -7,13 +7,12 @@ import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import {
     LocalFrame, MeshBuilder, Stamps, bar, bench, billboard, bollard, flagpole, flowerBarrel, frameBox, freightContainer, meshFence, picnicTable,
-    placeChance, planter, tallLamp, type SignStyle, type Yard,
+    placeChance, planter, tallLamp, drawWillys, type SignStyle, type Yard,
 } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
-import { drawWillys } from './willysMark.ts';
 
 type XZ = [number, number];
 const RED = '#c8262b', BARK = new Color('#d8d4ca'), POLE = new Color('#958876'), POLE_DARK = new Color('#7a6e5f'), BLACK = new Color('#232426'), GALV = new Color('#a3a9ac'), GREEN = new Color('#1f5a44'), COURT = new Color('#2f6fae'), TURF_LINE = new Color('#e8eef2');
