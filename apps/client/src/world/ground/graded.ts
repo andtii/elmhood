@@ -143,12 +143,6 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
                     sweep(b, g, S, [{ o: () => w, y: (s) => s.h }, { o: () => w, y: (s) => high(s, w) }], C.concrete, SURF.plain, false);
                 }
                 if (under) for (const side of [-1, 1]) lid(b, S, g, side, w, w + 6.5);
-                // where the ground bulges up through it between two stations it is left out
-                else for (let i = 0; i + 1 < S.length; i++) {
-                    const [p, q] = [S[i], S[i + 1]];
-                    const over = [0, 0.25, 0.5, 0.75, 1].some((u) => [-0.9, -0.5, 0, 0.5, 0.9].some((o) => sampleGrid(g, p.p[0] + (q.p[0] - p.p[0]) * u + p.n[0] * o * w, p.p[1] + (q.p[1] - p.p[1]) * u + p.n[1] * o * w) > p.h + (q.h - p.h) * u - 0.04));
-                    if (over) cuts.push({ a: p.p, b: q.p, hw: w - 0.1, square: { a: true, b: true } });
-                }
             } else if (run.k === 'emb') {
                 // earth slopes 1:1.5 down to the ground, both sides
                 for (const side of [-1, 1]) {
