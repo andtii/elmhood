@@ -292,7 +292,11 @@ longer than 180 s. `packages/traffic/src/gridlock.test.ts` holds each rule, and 
   - `server/tests/traffic.bench.velt` measures it without sockets, on the walks of a load test's
     players (`tools/scripts/traffic-walk.ts`), and prints a sum over every segment sent to every
     player: a change that should move no car prints the same sum before and after. 50 spread
-    players and 375 cars: 1.6..1.8 ms an update before this, 0.4..0.5 after (Apple M4, one core).
+    players and 375 cars: 1.6..1.8 ms an update before this, 0.5 after (Apple M4, one core).
+  - A car looks only at what it needs, 0.3 ms after: who is in front of it is known from one pass over
+    the cars (numbers in a row by path, no lists made or sorted), the paths it takes next are asked for
+    once and kept, and what each tile should have is worked out again only when a player changes tile
+    (`People.moves`).
 - Network: about 1 KB/s per player, measured in the two-browser check.
 
 ## Stages
