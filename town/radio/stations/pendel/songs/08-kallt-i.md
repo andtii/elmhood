@@ -6,7 +6,9 @@ station: pendel
 also: []
 tags: [commute, morning]
 length: "2:40–3:10"
-status: todo
+status: made
+audio: pendel-08-67edcb3b54.mp3
+duration: 162
 ---
 
 # Kallt i! — Badrocksligan

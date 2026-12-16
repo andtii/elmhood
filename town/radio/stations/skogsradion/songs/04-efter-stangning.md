@@ -6,7 +6,9 @@ station: skogsradion
 also: []
 tags: [sleep]
 length: "3:30–4:00"
-status: todo
+status: made
+audio: skogsradion-04-80dd5fa62d.mp3
+duration: 203.32
 ---
 
 # Efter stängning — Nattvakt

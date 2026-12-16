@@ -6,7 +6,9 @@ station: skogsradion
 also: []
 tags: [sleep]
 length: "3:00–3:40"
-status: todo
+status: made
+audio: skogsradion-05-1ff7a27be8.mp3
+duration: 227.76
 ---
 
 # Helge å — Åbrinken

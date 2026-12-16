@@ -6,7 +6,9 @@ station: rallarradion
 also: []
 tags: [summer]
 length: "3:20–3:50"
-status: todo
+status: made
+audio: rallarradion-07-31fafb86d4.mp3
+duration: 268.16
 ---
 
 # Lingonberry Summer — Ljungrosorna

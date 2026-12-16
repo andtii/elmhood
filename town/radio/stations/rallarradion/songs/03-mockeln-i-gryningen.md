@@ -6,7 +6,9 @@ station: rallarradion
 also: [skogsradion]
 tags: [slow, summer]
 length: "3:00–3:40"
-status: todo
+status: made
+audio: rallarradion-03-0ec1f89218.mp3
+duration: 221.28
 ---
 
 # Möckeln i gryningen — Tora Vassvik

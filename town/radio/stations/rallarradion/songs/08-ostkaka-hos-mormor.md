@@ -6,7 +6,9 @@ station: rallarradion
 also: []
 tags: [story, winter]
 length: "3:10–3:40"
-status: todo
+status: made
+audio: rallarradion-08-cca895a6e6.mp3
+duration: 221.6
 ---
 
 # Ostkaka hos mormor — Vintervallen

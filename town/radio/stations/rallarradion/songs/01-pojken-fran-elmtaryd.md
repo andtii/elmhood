@@ -6,7 +6,9 @@ station: rallarradion
 also: []
 tags: [story]
 length: "3:10–3:40"
-status: todo
+status: made
+audio: rallarradion-01-7a004df651.mp3
+duration: 180
 ---
 
 # Pojken från Elmtaryd — Gärdsgårdsgänget
