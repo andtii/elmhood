@@ -112,7 +112,9 @@
 .mu-banner .mu-cover { border-radius: 50%; }
 .mu-banner b { font: 600 15px Fredoka, Nunito, sans-serif; }
 
-.touch-ui .music-panel { width: auto; }
+/* a phone: the sheet goes from edge to edge (hud.css); on a wider touch screen (an iPad) it keeps its width,
+   or "auto" on a panel fixed only by its right edge grows to its content and runs off the left of the screen */
+@media (max-width: 600px) { .music-panel { width: auto; } }
 .touch-ui .mu-mini { margin: 0 -16px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .touch-ui .mu-hero, .touch-ui .mu-now { margin: 0 -16px; }
 .touch-ui .mu-icon { width: 40px; height: 40px; }
