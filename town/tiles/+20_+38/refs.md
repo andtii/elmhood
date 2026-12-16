@@ -1,6 +1,6 @@
 # References
 
-## Houses (`buildings/<id>/building.tsx`, `house.ts`)
+## Houses (`buildings/<id>/building.tsx`)
 
 ### Sources
 
@@ -12,7 +12,7 @@
 
 ### Modelled
 
-Every house in the tile has a `buildings/<id>/building.tsx` built with `house.ts` (copied from `-7_-5`): the
+Every house in the tile has a `buildings/<id>/building.tsx` built with the town-kit's `buildHouse`: the
 generated massing (walls with windows, the door on the wall facing the nearest street, the generated roof) in the
 colours seen, with corner boards, a darker plinth and a chimney (none on sheds, garages, outbuildings and barns).
 Diö ishall has its own (`buildings/w368690259/refs.md`).
