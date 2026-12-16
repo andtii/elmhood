@@ -22,7 +22,10 @@ export async function startBox(o: { root: string; server: string; port: number; 
     const name = `elmhood-load-${o.port}`, docker = (...a: string[]) => execFileSync('docker', a, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, JOIN_KEY: o.key } }).toString();
     const stop = () => { try { docker('rm', '-f', name); } catch { /* not there */ } };
     stop();
-    docker('run', '-d', '--name', name, '--cpus', String(o.cores), '--memory', `${o.memory}m`, '--memory-swap', `${o.memory}m`, '-p', `127.0.0.1:${o.port}:8080`, '-e', 'JOIN_KEY',
+    // up to a whole core on one processor, as the live one shows: spread over this computer's, parts of so small a
+    // share lie unused on one while a thread on another waits for the next 100 ms
+    const pin = o.cores <= 1 ? ['--cpuset-cpus', '0'] : [];
+    docker('run', '-d', '--name', name, '--cpus', String(o.cores), ...pin, '--memory', `${o.memory}m`, '--memory-swap', `${o.memory}m`, '-p', `127.0.0.1:${o.port}:8080`, '-e', 'JOIN_KEY',
         '-v', `${resolve(o.server)}:/app/elmhood-server:ro`, '-v', `${join(o.root, 'town')}:/app/town:ro`, '-w', '/app', '--entrypoint', '/app/elmhood-server', IMAGE, 'serve', '--host', '0.0.0.0', '--port', '8080', '--town', '/app/town');
     for (let i = 0; i < 120; i++) {
         try { if ((await fetch(`http://127.0.0.1:${o.port}/health`, { signal: AbortSignal.timeout(2000) })).ok) return { stop }; } catch { /* not yet */ }

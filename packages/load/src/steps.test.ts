@@ -72,7 +72,7 @@ test('at Cloudflare, where the limit is set outside the server\'s machine: three
 test('a beat of the server, per update and second', () => {
     const work = noTimes(), none = noTimes();
     for (const v of [2, 2, 2, 10]) addTime(work, v);
-    const s: Steps = { span: 2000, late: none, work, cpu: work, waited: none, writing: none, parts: [{ name: 'cars', clock: 8, cpu: -1, max: 5 }], news: none, reads: 60, readCpu: 4, gap: 70, tardy: 0, process: 50, threads: [{ name: 'w', n: 2, run: 40, ready: 400 }], workers: 4, cores: 4, periods: 20, held: 1, steal: -1, unsent: 0, unread: 0, cost: 1 };
+    const s: Steps = { span: 2000, late: none, work, cpu: work, waited: none, writing: none, parts: [{ name: 'cars', clock: 8, cpu: -1, max: 5 }], news: none, reads: 60, readCpu: 4, gap: 70, tardy: 0, process: 50, system: 12, threads: [{ name: 'w', n: 2, run: 40, ready: 400 }], workers: 4, cores: 4, periods: 20, held: 1, steal: -1, unsent: 0, unread: 0, cost: 1 };
     const b = beatOf(s);
-    assert.deepEqual([b.n, b.work, b.late, b.parts, b.readsSec, b.processSec, b.stealSec, b.threads], [4, [4, 10, 10], [-1, -1, -1], [['cars', 2, -1, 5]], 30, 25, -1, [['w', 2, 20, 200]]]);
+    assert.deepEqual([b.n, b.work, b.late, b.parts, b.readsSec, b.processSec, b.systemSec, b.stealSec, b.threads], [4, [4, 10, 10], [-1, -1, -1], [['cars', 2, -1, 5]], 30, 25, 6, -1, [['w', 2, 20, 200]]]);
 });

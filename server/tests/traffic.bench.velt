@@ -51,6 +51,7 @@ export async function main(): Promise<void> {
   let joinMs = 0;
   let sum = 0;
   let sent = 0;
+  let messages = 0;
   let cars = 0;
   let measured = 0;
   // the Wednesday afternoon of the live test of 2026-12-16
@@ -110,6 +111,7 @@ export async function main(): Promise<void> {
       if (on) {
         sendMs[i] += u - t;
       }
+      messages += on ? out.length : 0;
       for (const b of out) {
         sum = (sum * 31 + b.client) % 2147483647;
         for (const s of b.list) {
@@ -154,6 +156,6 @@ export async function main(): Promise<void> {
   }
   console.log(`links ${(joinMs / measured).toFixed(4)} ms`);
   console.log(
-    `all: ${((steps + sends + joinMs) / measured).toFixed(4)} ms an update (step ${(steps / measured).toFixed(4)}, sending ${(sends / measured).toFixed(4)}), ${(cars / measured).toFixed(1)} cars, ${sent} segments sent, sum ${sum}`,
+    `all: ${((steps + sends + joinMs) / measured).toFixed(4)} ms an update (step ${(steps / measured).toFixed(4)}, sending ${(sends / measured).toFixed(4)}), ${(cars / measured).toFixed(1)} cars, ${(messages / measured).toFixed(1)} messages, ${sent} segments sent, sum ${sum}`,
   );
 }

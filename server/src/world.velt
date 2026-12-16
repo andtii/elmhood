@@ -92,7 +92,7 @@ type Member = {
 };
 
 /** Car segments one client has not heard yet (traffic). */
-export type CarsOutgoing = { socket: WebSocket; msg: CarsMsg };
+export type CarsOutgoing = { id: i64; socket: WebSocket; msg: CarsMsg };
 /** Body states one client has not heard yet. */
 export type BodyOutgoing = { socket: WebSocket; list: BodyOut[] };
 /** Where a signal goes, or why it is refused. */
@@ -151,7 +151,7 @@ function chatsKey(list: ChatInfo[]): string {
 /** A client's snapshot: the entities it sees, already as JSON (an array: the same text for everyone
  *  in its tile), and who is new to it. */
 /** `test`: to a load test's player. */
-export type Outgoing = { socket: WebSocket; entities: string; peers: Peer[]; test: bool };
+export type Outgoing = { id: i64; socket: WebSocket; entities: string; peers: Peer[]; test: bool };
 /** The players seen from one tile: their ids and their entities as one JSON array. */
 type Seen = { ids: i64[]; text: string };
 
@@ -409,7 +409,7 @@ export class World {
     for (const b of batches) {
       const m = this.members.get(b.client as i64);
       if (m != null) {
-        out.push({ socket: m.socket, msg: encodeCars(Math.floor(now), b.list, b.gone, area) });
+        out.push({ id: b.client as i64, socket: m.socket, msg: encodeCars(Math.floor(now), b.list, b.gone, area) });
       }
     }
   }
@@ -1651,7 +1651,7 @@ export class World {
           }
         }
       }
-      out.push({ socket: m.socket, entities: near.text, peers, test: m.test });
+      out.push({ id, socket: m.socket, entities: near.text, peers, test: m.test });
     }
     return out;
   }

@@ -4,9 +4,9 @@
 // container they tell of the machine it stands on.
 import { readFile } from "velt/fs";
 
-/** -1: can't be read. `cpu`: processor time used since the start (ms); `periods`, `held`: the
+/** -1: can't be read. `cpu`: processor time used since the start (ms), `system` the part of it in the system's kernel (sockets, timers, waking threads); `periods`, `held`: the
  *  kernel's periods, and those in which we were held back. */
-export type Machine = { mem: number; memLimit: number; memFrom: string; cpu: number; cpuLimit: number; cpuFrom: string; periods: number; held: number; oom: number };
+export type Machine = { mem: number; memLimit: number; memFrom: string; cpu: number; cpuLimit: number; cpuFrom: string; system: number; periods: number; held: number; oom: number };
 
 const CGROUP: string = "/sys/fs/cgroup";
 /** Linux tells a process's time in hundredths of a second, whatever the machine. */
@@ -40,19 +40,25 @@ export function field(text: string, name: string): number {
 /** Processor time of /proc/self/stat (ms): user and system, the 14th and 15th field; the name
  *  before them, in brackets, may hold anything. */
 export function processTime(stat: string): number {
+  const [user, system] = userSystem(stat);
+  return user < 0 || system < 0 ? -1 : user + system;
+}
+
+/** The two by themselves (ms), -1: unknown. */
+function userSystem(stat: string): [number, number] {
   const f = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
   if (stat == "" || f.length < 13) {
-    return -1;
+    return [-1, -1];
   }
   const user = whole(f[11]);
   const system = whole(f[12]);
-  return user < 0 || system < 0 ? -1 : (user + system) * JIFFY_MS;
+  return [user < 0 ? -1 : user * JIFFY_MS, system < 0 ? -1 : system * JIFFY_MS];
 }
 
 /** What the files say: `current`, `most`, `stat`, `events` (memory.*), `cpuMax`, `cpuStat`, and the
  *  process's `status` and `self` (/proc/self/stat). An unreadable file is "". */
 export function machineFrom(current: string, most: string, stat: string, events: string, cpuMax: string, cpuStat: string, status: string, self: string): Machine {
-  const m: Machine = { mem: -1, memLimit: whole(most), memFrom: "", cpu: -1, cpuLimit: -1, cpuFrom: "", periods: -1, held: -1, oom: field(events, "oom_kill") };
+  const m: Machine = { mem: -1, memLimit: whole(most), memFrom: "", cpu: -1, cpuLimit: -1, cpuFrom: "", system: -1, periods: -1, held: -1, oom: field(events, "oom_kill") };
   const used = whole(current);
   const rss = field(status, "VmRSS");
   if (used >= 0) {
@@ -67,11 +73,14 @@ export function machineFrom(current: string, most: string, stat: string, events:
   if (usec >= 0) {
     m.cpu = usec / 1000;
     m.cpuFrom = "container";
+    const kernel = field(cpuStat, "system_usec");
+    m.system = kernel < 0 ? -1 : kernel / 1000;
     m.periods = field(cpuStat, "nr_periods");
     m.held = field(cpuStat, "nr_throttled");
   } else if (own >= 0) {
     m.cpu = own;
     m.cpuFrom = "process";
+    m.system = userSystem(self)[1];
   }
   const max = cpuMax.trim().split(" ");
   if (max.length == 2 && whole(max[0]) > 0 && whole(max[1]) > 0) {
