@@ -27,7 +27,7 @@
 // IMAGE_MAX_BYTES each, IMAGES_MAX_BYTES together) until their event leaves the list. They are
 // passed on as the site serves them (800 × 500 WebP, about 35 kB): Velt has no image decoder to
 // make them smaller. An event's `image` is set only once its picture is here.
-import { feedSaid } from "./feeds";
+import { askFeed, feedSaid } from "./feeds";
 import { readFile } from "velt/fs";
 import { delay } from "velt/time";
 import { setting } from "./env";
@@ -191,7 +191,7 @@ async function readText(url: string, accept: string): Promise<string> {
   if (!url.startsWith("https://") && !url.startsWith("http://")) {
     return await readFile(url);
   }
-  const res = await fetch(url, { headers: { "accept": accept, "user-agent": USER_AGENT } });
+  const res = await askFeed(url, { headers: { "accept": accept, "user-agent": USER_AGENT } });
   const text = await res.text();
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
@@ -204,7 +204,7 @@ async function readText(url: string, accept: string): Promise<string> {
 
 /** robots.txt of the site: its text, "" when there is none (404: everything is allowed). */
 async function readRobots(): Promise<string> {
-  const res = await fetch(`${ALMHULT_SITE}/robots.txt`, { headers: { "accept": "text/plain", "user-agent": USER_AGENT } });
+  const res = await askFeed(`${ALMHULT_SITE}/robots.txt`, { headers: { "accept": "text/plain", "user-agent": USER_AGENT } });
   const text = await res.text();
   if (res.status == 404 || res.status == 410) {
     return "";
@@ -216,7 +216,7 @@ async function readRobots(): Promise<string> {
 }
 
 async function readPicture(path: string): Promise<Uint8Array> {
-  const res = await fetch(ALMHULT_SITE + path, { headers: { "accept": "image/webp,image/jpeg,image/png", "user-agent": USER_AGENT } });
+  const res = await askFeed(ALMHULT_SITE + path, { headers: { "accept": "image/webp,image/jpeg,image/png", "user-agent": USER_AGENT } });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }

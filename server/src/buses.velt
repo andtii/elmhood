@@ -17,7 +17,7 @@
 import { readDir, readFile, exists } from "velt/fs";
 import { delay } from "velt/time";
 import { utf8DecodeLossy } from "velt/encoding";
-import { feedSaid } from "./feeds";
+import { askFeed, feedSaid } from "./feeds";
 import { setting } from "./env";
 import { BusVehicle, BusUpdate, BusLive } from "./protocol";
 import { BusQuota, busOp, mayCall, mergeQuota, newQuota, spendCall } from "../../packages/protocol/src/busQuota";
@@ -464,7 +464,7 @@ async function loadTown(dir: string) {
 }
 
 async function getFeed(key: string, op: string, name: string): Promise<u8[]> {
-  const res = await fetch(`${RT}/${op}/${name}.pb?key=${key}`, { headers: { "accept-encoding": "gzip" } });
+  const res = await askFeed(`${RT}/${op}/${name}.pb?key=${key}`, { headers: { "accept-encoding": "gzip" } });
   if (!res.ok) {
     throw new Error(`Trafiklab ${name} HTTP ${res.status}`);
   }

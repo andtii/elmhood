@@ -3,7 +3,7 @@
 // read every 10 minutes while somebody plays. Without TRAFIKVERKET_API_KEY, or without an answer,
 // the roads are dry.
 import { delay } from "velt/time";
-import { feedSaid } from "./feeds";
+import { askFeed, feedSaid } from "./feeds";
 import { setting } from "./env";
 import { RoadReply, MEASURED_KEEP, TRAFIKVERKET_URL, measuredFrom, paceAt, roadQuery } from "../../packages/protocol/src/roadWeather";
 
@@ -22,7 +22,7 @@ export function roadPace(now: number): number {
 }
 
 async function refresh(key: string) {
-  const res = await fetch(TRAFIKVERKET_URL, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: roadQuery(key) });
+  const res = await askFeed(TRAFIKVERKET_URL, { method: "POST", headers: { "content-type": "text/xml; charset=utf-8" }, body: roadQuery(key) });
   if (!res.ok) {
     throw new Error(`Trafikverket ${res.status}`);
   }

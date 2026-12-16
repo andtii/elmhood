@@ -1,0 +1,52 @@
+// A source outside the game that accepts and then says nothing, or stops half way: asking it ends all the same.
+import { listen, TcpStream } from "velt/net";
+import { askFeed } from "../src/feeds";
+
+/** Accepts every connection at a port of its own, says `says` and then nothing more. */
+async function silent(says: string): Promise<number> {
+  const at = await listen("127.0.0.1:0");
+  const held: TcpStream[] = [];
+  void (async () => {
+    while (true) {
+      const c = await at.accept();
+      if (says != "") {
+        await c.readable();
+        await c.write(says);
+      }
+      held.push(c);
+    }
+  })();
+  return at.port;
+}
+
+/** What asking `url` ended in, and after how many ms. */
+async function asked(url: string): Promise<[string, number]> {
+  const from = performance.now();
+  try {
+    const r = await askFeed(url, { headers: { "accept": "text/plain" } }, 300);
+    return [`answered ${await r.text()}`, performance.now() - from];
+  } catch (e) {
+    return [e.message, performance.now() - from];
+  }
+}
+
+export async function test_a_silent_feed_is_given_up() {
+  const half = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhalf";
+  for (const says of ["", half]) {
+    const [said, took] = await asked(`http://127.0.0.1:${await silent(says)}/feed?key=hush`);
+    assert(!said.startsWith("answered"), said);
+    assert(!said.includes("hush"), "the address, which may hold a key, is not told");
+    assert(took >= 290 && took < 5000, `${took} ms`);
+  }
+}
+
+export async function test_one_that_never_shakes_hands_is_given_up() {
+  const [said, took] = await asked(`https://127.0.0.1:${await silent("")}/feed`);
+  assert(!said.startsWith("answered"), said);
+  assert(took < 5000, `${took} ms`);
+}
+
+export async function test_one_that_answers_is_read() {
+  const [said] = await asked(`http://127.0.0.1:${await silent("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")}/`);
+  assertEq(said, "answered hello");
+}
