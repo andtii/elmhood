@@ -140,14 +140,14 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
   for (const b of homes) {
     // the ridge of a terrace runs along the row (across the walls the houses share)
     const w = along.get(b);
-    if (w && Math.abs(Math.cos(b.obb.angle) * w[0] + Math.sin(b.obb.angle) * w[1]) > 0.7)
+    if (w && !b.ridgeSeen && Math.abs(Math.cos(b.obb.angle) * w[0] + Math.sin(b.obb.angle) * w[1]) > 0.7)
       b.obb = { ...b.obb, angle: (b.obb.angle + Math.PI / 2) % Math.PI, len: b.obb.wid, wid: b.obb.len };
     const type = houseType(b);
     b.height = type === 'two' ? 5.4 : type === 'attic' ? 3.4 : 3;
     if (type === 'two') b.levels = 2;
     if (b.roof.shape === 'flat') continue;
     const wid = Math.min(b.obb.wid, 12);
-    const height = r2(type === 'two' ? Math.min(3, wid * 0.27) : type === 'attic' ? Math.min(4.6, wid * 0.44) : Math.min(3, wid * 0.24));
+    const height = b.roofHeightSeen ?? r2(type === 'two' ? Math.min(3, wid * 0.27) : type === 'attic' ? Math.min(4.6, wid * 0.44) : Math.min(3, wid * 0.24));
     // the pipeline's guess for an outline with corners is a hip; its wings get gables
     b.roof = { ...b.roof, height, shape: b.roof.shape === 'hipped' && b.rect < 0.82 && !b.roofSeen ? 'gabled' : b.roof.shape };
   }

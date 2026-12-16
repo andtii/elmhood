@@ -1,0 +1,66 @@
+// What a house's walls look like as seen (looks.ts): its windows' glazing bars, the colour of its
+// corner boards and window casings, and the colour of its front door. The building shader draws
+// all three from the building's seed; a seen house says them instead, and whether its boards stand
+// or lie. They ride in the facade style's fraction (House - code / CODE_SCALE), so no
+// vertex gets bigger. Pure, tested.
+import { Color } from 'three';
+import { parseColour } from './palette.ts';
+
+/** the windows' glazing bars: none, one upright bar, or a cross (spröjs) */
+export type SeenWindows = 'plain' | 'split' | 'cross';
+
+/** corner boards and window casings, as one paints them here */
+export const TRIM_PALETTE = ['#e9e6de', '#1c2124', '#2f4a36', '#5a2a20', '#8c8f8c', '#e8dcb0', '#55697a'] as const;
+/** front doors */
+export const DOOR_PALETTE = ['#e9e6de', '#1f3a2a', '#5a3a22', '#7c2219', '#16181a'] as const;
+
+/** the code's place in the style: House - code / CODE_SCALE, the code 1..575: under half a style,
+ *  and over 0.5, so the vertices keep it 32-bit (mesh-builder.ts `scattered`) */
+export const CODE_SCALE = 1200;
+
+const MULL: Record<SeenWindows, number> = { plain: 1, split: 2, cross: 3 };
+
+/** The palette entry nearest a colour (1-based; 0 for none). */
+export function nearest(palette: readonly string[], colour: string | undefined): number {
+  const c = parseColour(colour);
+  if (!c) return 0;
+  const a = new Color(c);
+  let best = 0, bestD = Infinity;
+  palette.forEach((p, i) => {
+    const b = new Color(p), d = (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2;
+    if (d < bestD) { bestD = d; best = i + 1; }
+  });
+  return best;
+}
+
+export type SeenWalls = { windows?: SeenWindows; trimColour?: string; doorColour?: string; boards?: 'standing' | 'lying' };
+
+/** The code for what was seen of a house's walls (0: nothing, the seed decides). `brick`: a house of
+ *  brick or render (FacadeStyle.BrickHouse), which then goes as House with the code saying so. */
+export function facadeCode(seen: SeenWalls, brick = false): number {
+  const m = seen.windows ? MULL[seen.windows] : 0, t = nearest(TRIM_PALETTE, seen.trimColour), d = nearest(DOOR_PALETTE, seen.doorColour);
+  if (!m && !t && !d && seen.boards !== 'lying') return 0;
+  const kind = brick ? 2 : seen.boards === 'lying' ? 1 : 0;
+  return m + 4 * (t + 8 * (d + 6 * kind));
+}
+
+/** The style value that carries a code: always House's (none: the style itself). */
+export const withCode = (style: number, code: number) => (code ? 1 - code / CODE_SCALE : style);
+
+/** And back: what a style value says (as the shader reads it). */
+export function readCode(style: number): { style: number; mull: number; trim: number; door: number; lying: boolean; brick: boolean } {
+  const s = Math.floor(style + 0.5), f = style - s;
+  const code = f >= 0 || s !== 1 ? 0 : Math.floor(-f * CODE_SCALE + 0.5);
+  const kind = Math.floor(code / 192);
+  return { style: s, mull: code % 4, trim: Math.floor(code / 4) % 8, door: Math.floor(code / 32) % 6, lying: kind === 1, brick: kind === 2 };
+}
+
+const lin = (hex: string) => {
+  const c = new Color(hex); // three keeps colours linear: as the shader's vertex colours
+  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+};
+const pick = (name: string, list: readonly string[]) =>
+  `vec3 ${name}(float i) {\n${list.map((p, k) => `  if (i < ${k + 1}.5) return ${lin(p)};`).join('\n')}\n  return ${lin(list[list.length - 1])};\n}`;
+
+/** The shader's palettes and the code's numbers (the same lists, so the two never drift apart). */
+export const SEEN_GLSL = `${pick('fTrimSeen', TRIM_PALETTE)}\n${pick('fDoorSeen', DOOR_PALETTE)}\nconst float SEEN_SCALE = ${CODE_SCALE.toFixed(1)};\n`;

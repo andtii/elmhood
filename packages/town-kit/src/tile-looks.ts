@@ -19,16 +19,49 @@ export type TileLook = {
   walls?: HouseWalls;
   /** a shed, garage or barn: no chimney, porch or garden of its own */
   plain?: boolean;
-  /** the roof as seen: gable ends, hipped on all four sides, or flat */
-  roofShape?: 'gabled' | 'hipped' | 'flat';
+  /** the roof as seen: gable ends, hipped on all four sides, flat, or broken (brutet tak: steep to a
+   *  knee, then low) */
+  roofShape?: 'gabled' | 'hipped' | 'flat' | 'gambrel';
   /** a chimney or none */
   chimney?: boolean;
   /** dormers on the roof's front (a storey-and-a-half or a two-storey house with a steep roof) */
   dormers?: 0 | 1 | 2;
+  /** what the dormers are: small gabled ones on the roof, a frontispiece (frontespis), a wide gable
+   *  that rises from the wall itself (a broken roof's are always that), or a wide shed dormer
+   *  (släpkupa) with a flat roof */
+  dormer?: 'gabled' | 'frontis' | 'shed';
+  /** how high the plinth (sockel) shows over the ground, in metres: the floor is raised so */
+  plinth?: number;
   /** over the front door: a gabled porch on posts, a flat roof on posts, a flat roof hung from the
-   *  wall, or bare steps */
-  porch?: 'gabled' | 'flat' | 'hung' | 'steps';
+   *  wall, bare steps, an open veranda with a railing under a gabled roof, a glazed one, or a
+   *  balcony with a railing on posts over the door */
+  porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed' | 'balcony';
+  /** which way the ridge runs, as a compass bearing in degrees (0 or 180: north–south); the
+   *  outline's axis nearest it is taken */
+  ridge?: number;
+  /** which way the front (door, porch, dormers) faces, as a compass bearing in degrees */
+  front?: number;
+  /** how high the roof rises over the walls, in metres (a steep roof of a storey and a half: 4–5) */
+  roofHeight?: number;
+  /** the windows' glazing bars: none, one upright bar, or a cross (spröjs) */
+  windows?: 'plain' | 'split' | 'cross';
+  /** the front door's colour, '#rrggbb' (the nearest of seen-facade.ts's) */
+  door?: string;
+  /** the boards stand (lockpanel) or lie (fasspont) */
+  boards?: 'standing' | 'lying';
+  /** how many chimneys: none, one or two (beats `chimney`) */
+  chimneys?: 0 | 1 | 2;
 };
+
+const RAD = Math.PI / 180;
+
+/** The outline's axis nearest a compass bearing, as an obb with that axis as u. */
+function alongBearing(obb: GenBuilding['obb'], deg: number): GenBuilding['obb'] {
+  // bearing b points at (sin b, -cos b) in world x, z
+  const dx = Math.sin(deg * RAD), dz = -Math.cos(deg * RAD);
+  if (Math.abs(Math.cos(obb.angle) * dx + Math.sin(obb.angle) * dz) >= Math.SQRT1_2) return obb;
+  return { ...obb, angle: (obb.angle + Math.PI / 2) % (2 * Math.PI), len: obb.wid, wid: obb.len };
+}
 
 /** building id -> its look */
 export type HouseLooks = Record<string, TileLook>;
@@ -48,8 +81,18 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
       o.roof = { ...b.roof, shape: l.roofShape, height };
       o.roofSeen = true;
     }
+    if (l.ridge !== undefined) { o.obb = alongBearing(b.obb, l.ridge); o.ridgeSeen = true; }
+    if (l.front !== undefined) o.front = l.front;
+    if (l.roofHeight !== undefined) { o.roofHeightSeen = l.roofHeight; if (o.roof.height > 0) o.roof = { ...o.roof, height: l.roofHeight }; }
+    if (l.windows) o.windows = l.windows;
+    if (l.door) o.doorColour = l.door;
+    if (l.boards) o.boards = l.boards;
     if (l.chimney !== undefined) o.chimney = l.chimney;
+    if (l.chimneys !== undefined) { o.chimneys = l.chimneys; o.chimney = l.chimneys > 0; }
     if (l.dormers !== undefined) o.dormers = l.dormers;
+    if (l.dormer) o.dormer = l.dormer;
+    // the shader paints the plinth to 0.38 m over the floor: a higher one raises the floor
+    if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;
     if (l.porch) o.porch = l.porch;
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {

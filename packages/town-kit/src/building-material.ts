@@ -4,6 +4,7 @@
 // Vertices without facade data (style 0: roofs, soffits) keep plain vertex colour.
 import { BackSide, Color, MeshStandardMaterial, type MeshStandardMaterialParameters } from 'three';
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
+import { SEEN_GLSL } from './seen-facade.ts';
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 facadeA;
@@ -55,6 +56,7 @@ void fRoom(float n, vec2 gp, float shade) {
 }
 
 ${SHOPS_GLSL}
+${SEEN_GLSL}
 // Bricks (0.25 x 0.077 m with the joints) at (u, v) on a wall of this colour: fades to their mean far away.
 vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed) {
   float row = floor(v / 0.077);
@@ -132,7 +134,10 @@ float fGlass = 0.0;
 float fRough = -1.0;
 {
   float fStyle = floor(vFB.x + 0.5);
-  bool brickHouse = fStyle == 13.0; // a house without boards and casings
+  // a seen house's code (seen-facade.ts): glazing bars, trim and door colours, lying boards, brick
+  float fCode = vFB.x >= fStyle || fStyle != 1.0 ? 0.0 : floor((fStyle - vFB.x) * SEEN_SCALE + 0.5);
+  float fKind = floor(fCode / 192.0);
+  bool brickHouse = fStyle == 13.0 || fKind == 2.0; // a house without boards and casings
   if (brickHouse) fStyle = 1.0;
   if (fStyle == 10.0) {
     // hand-modelled window pane: dark interior, a light curtain on some, sky reflection (FRAG_REFLECT)
@@ -180,11 +185,20 @@ float fRough = -1.0;
     bool metal = fStyle == 4.0;
     vec3 trim = vec3(0.80, 0.78, 0.72);
     float luma = dot(wall, vec3(0.3, 0.59, 0.11));
+    bool lying = fKind == 1.0;
 
     // ---- cladding
     if (fStyle == 14.0) col = fBricks(wall, u, v, fw, seed);
     else if (fStyle == 15.0) col = fPanels(wall, u, v, Lw, max(doorU, 0.1), fw, seed);
-    else if (wood) {
+    else if (wood && lying) {
+      // lying boards (fasspont): narrow courses, each with a thin shadow under the one above
+      float bw = 0.15;
+      float t = mod(v, bw);
+      float tone = 1.0 + (fH1(floor(v / bw) + seed * 311.0) - 0.5) * 0.05 * fine;
+      float shadow = fBox(t, 0.0, 0.014, fw.y) * fine;
+      float grain = 1.0 + (fNoise(vec2(u * 0.7, v * 30.0)) - 0.5) * 0.06 * fine;
+      col *= tone * grain * (1.0 - 0.32 * shadow);
+    } else if (wood) {
       // board-and-batten (lockpanel): wide boards with a narrow lit batten and its shadow
       float bw = 0.22;
       float t = mod(u, bw);
@@ -262,6 +276,12 @@ float fRough = -1.0;
       corner = 0.0; casing = 0.0; ww += 0.35; frame = 0.08; mull = fract(seed * 3.1) > 0.5 ? 1.0 : 0.0;
       trim = vec3(0.80, 0.78, 0.72); casingCol = trim;
       frameCol = fract(seed * 6.3) < 0.5 ? vec3(0.8, 0.78, 0.72) : vec3(0.07, 0.035, 0.018);
+    }
+    if (fCode > 0.5) {
+      float cm = mod(fCode, 4.0), ct = mod(floor(fCode / 4.0), 8.0), cd = mod(floor(fCode / 32.0), 6.0);
+      if (cm > 0.5) mull = cm - 1.0;
+      if (ct > 0.5) { trim = fTrimSeen(ct); casingCol = trim; frameCol = brickHouse ? trim : mix(trim, vec3(0.8, 0.78, 0.72), 0.15); }
+      if (cd > 0.5) dCol = fDoorSeen(cd);
     }
     if (boardsOnly) {
       // hand-modelled walls: cladding + weathering only, windows/doors/trim are real geometry
