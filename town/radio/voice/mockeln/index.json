@@ -1830,10 +1830,10 @@
   "dur": 19.801
  },
  "link.02": {
-  "hash": "396d448f30af1fb8",
-  "chars": 276,
-  "at": "2026-12-09T21:57:25.268Z",
-  "dur": 19.801
+  "hash": "2feeeecae63c14a0",
+  "chars": 275,
+  "at": "2026-12-16T01:16:35.024Z",
+  "dur": 24.16
  },
  "link.03": {
   "hash": "6e46c092c663b3bd",
@@ -1908,10 +1908,10 @@
   "dur": 18.207
  },
  "link.15": {
-  "hash": "005f6e56f0321398",
-  "chars": 234,
-  "at": "2026-12-09T21:58:25.180Z",
-  "dur": 16.431
+  "hash": "76fed8f394d0e0c0",
+  "chars": 235,
+  "at": "2026-12-16T01:16:39.175Z",
+  "dur": 18.08
  },
  "link.16": {
   "hash": "967e164923140994",
@@ -2320,5 +2320,185 @@
   "chars": 245,
   "at": "2026-12-10T04:16:57.073Z",
   "dur": 21.04
+ },
+ "song.mockeln-09.intro": {
+  "hash": "27683e0ea0801ac8",
+  "chars": 39,
+  "at": "2026-12-16T01:16:40.513Z",
+  "dur": 3.2
+ },
+ "song.mockeln-09.intro~2": {
+  "hash": "aed1d2911ac8a50f",
+  "chars": 33,
+  "at": "2026-12-16T01:16:41.821Z",
+  "dur": 3.04
+ },
+ "song.mockeln-09.intro~3": {
+  "hash": "06899bacb5fe07b2",
+  "chars": 41,
+  "at": "2026-12-16T01:16:43.232Z",
+  "dur": 4.16
+ },
+ "song.mockeln-09.outro": {
+  "hash": "ca36eaf4e56f61f2",
+  "chars": 36,
+  "at": "2026-12-16T01:16:44.410Z",
+  "dur": 3.92
+ },
+ "song.mockeln-09.outro~2": {
+  "hash": "a00f8fb32629e2d2",
+  "chars": 37,
+  "at": "2026-12-16T01:16:45.447Z",
+  "dur": 3.2
+ },
+ "song.mockeln-09.outro~3": {
+  "hash": "1fcaf6e963c523b9",
+  "chars": 52,
+  "at": "2026-12-16T01:16:46.943Z",
+  "dur": 5.36
+ },
+ "song.mockeln-10.intro": {
+  "hash": "88646d56da3fd433",
+  "chars": 38,
+  "at": "2026-12-16T01:16:47.879Z",
+  "dur": 2.48
+ },
+ "song.mockeln-10.intro~2": {
+  "hash": "33bce53ef78171aa",
+  "chars": 32,
+  "at": "2026-12-16T01:16:48.872Z",
+  "dur": 3.52
+ },
+ "song.mockeln-10.intro~3": {
+  "hash": "9e42900582f0abf0",
+  "chars": 40,
+  "at": "2026-12-16T01:16:50.173Z",
+  "dur": 3.2
+ },
+ "song.mockeln-10.outro": {
+  "hash": "d94518cd170c0a87",
+  "chars": 35,
+  "at": "2026-12-16T01:16:50.973Z",
+  "dur": 2.72
+ },
+ "song.mockeln-10.outro~2": {
+  "hash": "fc706c144a26cff9",
+  "chars": 36,
+  "at": "2026-12-16T01:16:52.066Z",
+  "dur": 4.16
+ },
+ "song.mockeln-10.outro~3": {
+  "hash": "a06fef3eb632bd63",
+  "chars": 51,
+  "at": "2026-12-16T01:16:53.491Z",
+  "dur": 4.24
+ },
+ "song.mockeln-11.intro": {
+  "hash": "8befdedf9f2fd1b8",
+  "chars": 58,
+  "at": "2026-12-16T01:16:54.998Z",
+  "dur": 4.48
+ },
+ "song.mockeln-11.intro~2": {
+  "hash": "3beed4a1c3e999ad",
+  "chars": 52,
+  "at": "2026-12-16T01:16:56.532Z",
+  "dur": 5.2
+ },
+ "song.mockeln-11.intro~3": {
+  "hash": "4e6cefc73e1627b3",
+  "chars": 60,
+  "at": "2026-12-16T01:16:57.979Z",
+  "dur": 4.88
+ },
+ "song.mockeln-11.outro": {
+  "hash": "463c4cf5f7d043e0",
+  "chars": 55,
+  "at": "2026-12-16T01:16:59.595Z",
+  "dur": 4.4
+ },
+ "song.mockeln-11.outro~2": {
+  "hash": "2f7e9badd5d1a40d",
+  "chars": 56,
+  "at": "2026-12-16T01:17:01.183Z",
+  "dur": 4.72
+ },
+ "song.mockeln-11.outro~3": {
+  "hash": "94b561b6f0057727",
+  "chars": 71,
+  "at": "2026-12-16T01:17:02.565Z",
+  "dur": 4.96
+ },
+ "song.mockeln-12.intro": {
+  "hash": "4891bf84e1294367",
+  "chars": 35,
+  "at": "2026-12-16T01:17:03.420Z",
+  "dur": 3.12
+ },
+ "song.mockeln-12.intro~2": {
+  "hash": "00ad860e5f90c30b",
+  "chars": 29,
+  "at": "2026-12-16T01:17:04.433Z",
+  "dur": 3.2
+ },
+ "song.mockeln-12.intro~3": {
+  "hash": "9c2b2b06c1b04010",
+  "chars": 37,
+  "at": "2026-12-16T01:17:05.407Z",
+  "dur": 2.96
+ },
+ "song.mockeln-12.outro": {
+  "hash": "c783fc3ef648a076",
+  "chars": 32,
+  "at": "2026-12-16T01:17:06.309Z",
+  "dur": 3.12
+ },
+ "song.mockeln-12.outro~2": {
+  "hash": "8d9b3156bc6022fd",
+  "chars": 33,
+  "at": "2026-12-16T01:17:07.331Z",
+  "dur": 2.96
+ },
+ "song.mockeln-12.outro~3": {
+  "hash": "6b2088a2acbbcf2c",
+  "chars": 48,
+  "at": "2026-12-16T01:17:09.087Z",
+  "dur": 4.64
+ },
+ "song.mockeln-13.intro": {
+  "hash": "5e157ad2f6e1a1dd",
+  "chars": 44,
+  "at": "2026-12-16T01:17:10.306Z",
+  "dur": 3.6
+ },
+ "song.mockeln-13.intro~2": {
+  "hash": "7ede0a01be8278b3",
+  "chars": 38,
+  "at": "2026-12-16T01:17:11.721Z",
+  "dur": 4.16
+ },
+ "song.mockeln-13.intro~3": {
+  "hash": "c4b84faca1b12ec9",
+  "chars": 46,
+  "at": "2026-12-16T01:17:13.073Z",
+  "dur": 3.92
+ },
+ "song.mockeln-13.outro": {
+  "hash": "f43ddea72cf47b10",
+  "chars": 41,
+  "at": "2026-12-16T01:17:14.431Z",
+  "dur": 3.76
+ },
+ "song.mockeln-13.outro~2": {
+  "hash": "1c4f0351a8cac57b",
+  "chars": 42,
+  "at": "2026-12-16T01:17:15.803Z",
+  "dur": 3.44
+ },
+ "song.mockeln-13.outro~3": {
+  "hash": "6e89ca66f927184a",
+  "chars": 57,
+  "at": "2026-12-16T01:17:17.543Z",
+  "dur": 4.88
  }
 }
