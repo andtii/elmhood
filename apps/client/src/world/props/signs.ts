@@ -12,15 +12,15 @@ import { signSpot } from './signSpot.ts';
 export type Sign = { p: XZ; a: number; s: string[] } | { p: XZ; names: { n: string; a: number }[] };
 
 const CELL = 160, COLS = 6;
-/** The atlas: every sign's front, and the grey backs of the five shapes. */
-const FRONTS = ['yield', 'stop', 'roundabout', 'shared', 'divided', 'parking', 'oneway', 'noentry', 'living', 'town', 'crossing', 'bus_stop', 'keepright',
+/** The atlas: every sign's front, and the grey backs of the shapes. */
+const FRONTS = ['yield', 'stop', 'roundabout', 'shared', 'divided', 'parking', 'oneway', 'noentry', 'living', 'town', 'crossing', 'bus_stop', 'keepright', 'railway',
     'speed30', 'speed40', 'speed50', 'speed60', 'speed70', 'speed80', 'speed100'] as const;
-type Shape = 'tri' | 'oct' | 'disc' | 'square' | 'wide';
-const SHAPES: Shape[] = ['tri', 'oct', 'disc', 'square', 'wide'];
-const shapeOf = (k: string): Shape => k === 'yield' ? 'tri' : k === 'stop' ? 'oct' : k === 'oneway' || k === 'town' || k === 'living' ? 'wide'
+type Shape = 'tri' | 'oct' | 'disc' | 'square' | 'wide' | 'cross';
+const SHAPES: Shape[] = ['tri', 'oct', 'disc', 'square', 'wide', 'cross'];
+const shapeOf = (k: string): Shape => k === 'yield' ? 'tri' : k === 'stop' ? 'oct' : k === 'railway' ? 'cross' : k === 'oneway' || k === 'town' || k === 'living' ? 'wide'
     : k === 'parking' || k === 'crossing' || k === 'bus_stop' ? 'square' : 'disc';
 /** Plate sizes (m): a cell's width; a wide plate fills two thirds of its cell's height. */
-const SIZE: Record<Shape, number> = { tri: 0.85, oct: 0.75, disc: 0.62, square: 0.62, wide: 0.9 };
+const SIZE: Record<Shape, number> = { tri: 0.85, oct: 0.75, disc: 0.62, square: 0.62, wide: 0.9, cross: 1.15 };
 const ROWS = Math.ceil((FRONTS.length + SHAPES.length) / COLS);
 
 const BLUE = '#1457a8', RED = '#c8232c', YELLOW = '#f8cf1c', WHITE = '#f4f4f0', BLACK = '#17181a';
@@ -32,6 +32,12 @@ function outline(g: Ctx, s: Shape, inset: number) {
     if (s === 'disc') g.arc(c, c, r, 0, Math.PI * 2);
     else if (s === 'oct') for (let i = 0; i < 8; i++) g.lineTo(c + Math.cos(Math.PI / 8 + (i * Math.PI) / 4) * r, c + Math.sin(Math.PI / 8 + (i * Math.PI) / 4) * r);
     else if (s === 'tri') { const k = inset * 2; g.moveTo(CELL * 0.03 + k * 0.87, CELL * 0.1 + inset); g.lineTo(CELL * 0.97 - k * 0.87, CELL * 0.1 + inset); g.lineTo(c, CELL * 0.92 - k); }
+    // the railway's: two boards across each other, wider than they are high
+    else if (s === 'cross') for (const m of [1, -1]) {
+        const a = 0.6, [ux, uy] = [Math.cos(a), Math.sin(a) * m], h = CELL * 0.07 - inset, l = r;
+        for (const [i, [u, v]] of ([[-l, -h], [l, -h], [l, h], [-l, h]] as const).entries()) { const [x, y] = [c + ux * u - uy * v, c + uy * u + ux * v]; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+        g.closePath();
+    }
     else if (s === 'square') g.roundRect(c - r, c - r, 2 * r, 2 * r, 12);
     else g.roundRect(c - r, c - r * 0.66, 2 * r, r * 1.32, 10);
     g.closePath();
@@ -67,6 +73,7 @@ function face(g: Ctx, k: string) {
     const c = CELL / 2, s = shapeOf(k);
     if (k.startsWith('speed')) { fill(g, 'disc', 0, RED); fill(g, 'disc', 15, YELLOW); text(g, k.slice(5), k.length > 7 ? 56 : 72, BLACK); return; }
     switch (k) {
+        case 'railway': fill(g, s, 0, RED); fill(g, s, 5, YELLOW); break;
         case 'yield': fill(g, s, 0, RED); fill(g, s, 12, YELLOW); break;
         case 'stop': fill(g, s, 0, WHITE); fill(g, s, 5, RED); text(g, 'STOP', 48, WHITE); break;
         case 'roundabout': blue(g, s); for (let i = 0; i < 3; i++) {

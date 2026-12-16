@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { edgeDist, lineDist, nearestOnSeg, outsideDist, segDist, segsCross, segSegDist } from './segment.ts';
+import { edgeDist, inCarriageway, lineDist, nearestOnSeg, outsideDist, segDist, segsCross, segSegDist } from './segment.ts';
 
 test('a stretch: beside it, past its ends, and one without length', () => {
     assert.equal(segDist(5, 5, [0, 0], [10, 0]), 5);
@@ -27,4 +27,10 @@ test('two stretches: crossing, apart, end to end', () => {
     assert.equal(segSegDist([0, 0], [10, 10], [0, 10], [10, 0]), 0);
     assert.equal(segSegDist([0, 0], [10, 0], [0, 3], [10, 3]), 3);
     assert.equal(segSegDist([0, 0], [10, 0], [10, 0], [20, 5]), 0);
+});
+
+test('a carriageway is as wide as its road, and ends squarely', () => {
+    const road = { width: 6, pts: [[0, 0], [10, 0], [10, 10]] as [number, number][] };
+    assert.ok(inCarriageway(road, 5, 2.9) && inCarriageway(road, 12, -1) && inCarriageway(road, 0, -2));   // round its bend too
+    assert.ok(!inCarriageway(road, 5, 3.1) && !inCarriageway(road, -0.5, 0) && !inCarriageway(road, 10, 10.5));
 });

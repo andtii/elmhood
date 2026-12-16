@@ -27,6 +27,19 @@ export function lineDist(pts: readonly P[], x: number, z: number): number {
     return d;
 }
 
+/** Is (x, z) on a road's carriageway, `width` wide along `pts`? It ends squarely at the road's ends. */
+export function inCarriageway(road: { pts: readonly P[]; width: number }, x: number, z: number): boolean {
+    const w = road.width / 2, last = road.pts.length - 2;
+    for (let i = 0; i <= last; i++) {
+        const a = road.pts[i]!, b = road.pts[i + 1]!, n = nearestOnSeg(x, z, a, b);
+        if (n.d >= w) continue;
+        const past = (x - n.q[0]) * (b[0] - a[0]) + (z - n.q[1]) * (b[1] - a[1]);
+        if ((i === 0 && n.t <= 0 && past < -1e-6) || (i === last && n.t >= 1 && past > 1e-6)) continue;
+        return true;
+    }
+    return false;
+}
+
 /** How far (x, z) is from the edge of `ring` (the first point not repeated), from inside or outside. */
 export function edgeDist(ring: readonly P[], x: number, z: number): number {
     let d = Infinity;

@@ -24,11 +24,12 @@ import { buildGraph } from '../../../packages/traffic/src/graph.ts';
 import { landAreas } from './land.ts';
 import { KEEP_FREE, KEEP_FREE_AROUND, KEEP_FREE_WAYS, PAVED_WEST_OF, LOT_FIXES, LOT_USE } from './parking-fixes.ts';
 import { HAND_PLACED, withoutHandPlaced } from './hand-placed.ts';
+import { RAIL_WALKS } from './street-fixes.ts';
 import { made, madeFile } from './streets-made.ts';
 import { ISLAND, SHELTER, barriers, islands, racks, shelters, type Thing } from './street-things.ts';
 import { shopFronts } from './shop-fronts.ts';
 import { FRONT_SKIP } from './shop-front-fixes.ts';
-import { bays, busStops, corners, cycling, garageFronts, holds, kerbside, lineDist, lowered, type Box, type Use } from './streets.ts';
+import { bays, busStops, corners, cycling, garageFronts, holds, kerbside, lineDist, lowered, yawOf, type Box, type Use } from './streets.ts';
 
 const region = loadRegion();
 if (process.argv.includes('--all')) {
@@ -180,11 +181,19 @@ const ground = new StreetGround({
   buildings: footprints.map((footprint) => ({ footprint })),
   railDistance: (x, z) => { let d = Infinity; for (const s of rails) if (Math.abs(s[0][0] - x) < 300 && Math.abs(s[0][1] - z) < 300) d = Math.min(d, lineDist([x, z], s)); return d; },
 });
+// the crosses and the gates where a path crosses the railway without lights
+const walks = RAIL_WALKS.filter((w) => roads.edges.some((e) => e.way === w.way));
+const gates = walks.flatMap((w) => [-1, 1].map((s) => ({ id: w.way, tags: { barrier: 'cycle_barrier' }, p: [w.at[0] + w.dir[0] * w.gate * s, w.at[1] + w.dir[1] * w.gate * s] as XZ })));
 const bayCount = new Map<string, number>();
 for (const r of park) bayCount.set(r.id, (bayCount.get(r.id) ?? 0) + r.at.length);
 const sign = signs({ roads, ways: osm.ways, points: osm.points, holds: hold, ground, standing,
   bays: park,
   lots: osm.areas.filter((a) => bayCount.has(a.id) && !(a.id in LOT_FIXES)).map((area) => ({ area, bays: bayCount.get(area.id)! })) });
+// each to the right of whoever comes to the track, and turned to them
+for (const w of walks) for (const s of [-1, 1]) {
+  const [tx, tz] = [-w.dir[0] * s, -w.dir[1] * s], off = 2;
+  sign.push({ p: [w.at[0] - tx * w.cross - tz * off, w.at[1] - tz * w.cross + tx * off].map((v) => Math.round(v * 100) / 100) as XZ, a: yawOf(-tx, -tz), s: ['railway'] });
+}
 
 // ---- what else stands in the streets
 // buses.json is Älmhult's: a town of the region has none yet; each has its own places.gen.json
@@ -208,7 +217,7 @@ const CYCLED_TO = new Set(['grocery', 'library', 'school', 'sport', 'culture', '
 const doors = (JSON.parse(readFileSync(join(TOWN, area.key ? `areas/${area.key}/places.gen.json` : 'places.gen.json'), 'utf8')).places as { kind: string; door?: { x: number; z: number; nx: number; nz: number } }[])
   .flatMap((p) => (p.door && CYCLED_TO.has(p.kind) ? [p.door] : []));
 const refuge = islands(osm.points, roads, traffic);
-const stood: Thing[] = [...wait, ...refuge, ...ours(barriers(osm.points, osm.ways, roads).filter((t) => traffic(t.p) > 1.6
+const stood: Thing[] = [...wait, ...refuge, ...ours(barriers([...osm.points, ...gates], osm.ways, roads).filter((t) => traffic(t.p) > 1.6
   && !sign.some((s) => Math.hypot(s.p[0] - t.p[0], s.p[1] - t.p[1]) < 0.8) && !inBays.some((r) => pointInRing(t.p, r))), 'bollard', 'block', 'hoop'), ...ours(racks(doors, stands, room), 'rack')];
 // the far end of a refuge tells which side to pass it on
 for (const t of refuge) {

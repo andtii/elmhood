@@ -8,26 +8,32 @@
 import type { RoadGraph, RoadEdge } from './roads.ts';
 import type { XZ } from './osm.ts';
 import type { Dem } from './dem.ts';
-import { KOPMANTUNNELN, UNDERPASS, bridgeHeight, bridgeOf, onBridge, onTunnel, tunnelEdge, tunnelHeight, underpassAt, type Bridge } from '@elmhood/protocol';
+import { KOPMANTUNNELN, UNDERPASS, bridgeHeight, inCarriageway, bridgeOf, onBridge, onTunnel, tunnelEdge, tunnelHeight, underpassAt, type Bridge } from '@elmhood/protocol';
 
 const STEP = 4;
 const LIFT = 0.06;          // road surface above terrain where on the ground (client ROAD_LIFT)
 const EXTEND = 170;         // max approach length searched either side, metres
 const BRIDGE_CLEAR = 7.3;   // road surface above rail ground where a bridge crosses a track
-const ROAD_DEPTH = 5.8;     // road surface below rail ground in a road tunnel (4.7 m clearance + roof)
+const ROAD_DEPTH = 5.8;     // road surface below the rail's top, or the ground where no track crosses, in a road tunnel (4.7 m clearance + roof)
 const PATH_DEPTH = 3.9;     // ... in a foot / cycle tunnel (3 m clearance + roof)
+const WALL = 0.35;          // how far outside its carriageway a trench's walls reach (client graded.ts, WALL_T)
+const CLEAR = 0.5;          // a trench begins this far from another road's carriageway (looked for every 0.25 m)
+const SEEN = 0.12;          // a street this far from the ground as it is drawn isn't on it (client graded.ts)
+/** A ramp on the ground for less than this, m, is still the ramp. */
+const TOUCH = 20;
 const MIN_BRIDGE = 0.4;     // bridge deck at least this above ground
 const ROAD_UNDER = 5.7;     // road surface above a street passing under it (4.7 m clear + deck)
 const WING = 4.5;           // how far out along its paths the cycle tunnel under Hallandsvägen is drawn (wing walls)
 const PATH_UNDER = 4.0;     // ... above a foot / cycle path passing under it (3 m clear + deck)
 
-/** `runs`: the pieces of a bridge measured on the spot, already split where its deck ends */
+/** `runs`: the pieces when they don't follow from the heights: a bridge measured on the spot, split where its deck ends, or a tunnel, whole */
 export type Grade = { pts: XZ[]; h: number[]; ground: number[]; runs?: { pts: XZ[]; h?: number[] }[] };
 
-let memo: Map<string, Grade> | undefined;
-
-export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, Grade> {
-  if (memo) return memo;
+/** `railTop`: the top of the rail at a point of a track (rail.ts). A tunnel under the railway is as deep as it
+ *  must be under that: the measured ground has no bridges in it, so under the track it is often the street itself.
+ *  `drawn`: the ground as the game draws it, with the railway's bank on it and only a height every few metres: a street
+ *  that lies on the measured ground is a ramp still where that is laid over it. */
+export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem, railTop: (x: number, z: number) => number, drawn = (x: number, z: number) => dem.height(x, z)): Map<string, Grade> {
   const out = new Map<string, Grade>();
   const edges = g.edges;
   const byNode = new Map<string, number[]>();
@@ -84,7 +90,6 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
     if (b) out.set(e.id, measured(b, dens[i]));
     if (UNDERPASS.ways.includes(e.way)) out.set(e.id, under(dens[i], e.way === UNDERPASS.tunnel));
   });
-  memo = out;
   return out;
 
   /** A street or path through Köpmantunneln: where it is below the ground, at its height there. */
@@ -201,15 +206,23 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
         S.push(s); P.push(q); G.push(dem.height(q[0], q[1])); isCore.push(it.core); owner.push({ item: ii, k });
       });
     });
+    // a trench begins outside the carriageways of the streets it comes from: that far out on each side
+    const stops = kind === 'tunnel' ? [-1, 1].map((way) => streetStop(way as 1 | -1)) : [];
     const N = S.length;
     // targets on the core part
     const T: { s: number; h: number }[] = [];
-    let coreMaxG = -Infinity;
+    let coreMaxG = -Infinity, underRail = Infinity;
+    const depth = isPath ? PATH_DEPTH : ROAD_DEPTH;
+    if (kind === 'tunnel') for (let k = 0; k + 1 < N; k++) if (isCore[k] && isCore[k + 1]) for (const [a, b] of railSegs) {
+      const x = intersect(P[k], P[k + 1], a, b);
+      if (x !== null) underRail = Math.min(underRail, railTop(P[k][0] + (P[k + 1][0] - P[k][0]) * x, P[k][1] + (P[k + 1][1] - P[k][1]) * x));
+    }
     for (let k = 0; k < N; k++) if (isCore[k]) coreMaxG = Math.max(coreMaxG, G[k]);
     for (let k = 0; k < N; k++) {
       if (!isCore[k]) continue;
       if (kind === 'bridge') T.push({ s: S[k], h: G[k] + MIN_BRIDGE });
-      else T.push({ s: S[k], h: Math.min(G[k], coreMaxG) - (isPath ? PATH_DEPTH : ROAD_DEPTH) });
+      else if (underRail === Infinity) T.push({ s: S[k], h: Math.min(G[k], coreMaxG) - depth });
+      else T.push({ s: S[k], h: Math.min(G[k] + LIFT, underRail - depth) });
     }
     if (kind === 'bridge') for (let k = 0; k + 1 < N; k++) {
       if (!isCore[k] && !isCore[k + 1]) continue;
@@ -265,12 +278,40 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
         h[k] = kind === 'bridge' ? Math.max(h[k], ground) : Math.min(h[k], ground);
       }
     }
+    // ... up to the street in an even slope, and on the ground from there on
+    if (kind === 'tunnel') {
+      for (let k = 0; k + 1 < N; k++) if (S[k] === S[k + 1]) h[k] = h[k + 1] = Math.min(h[k], h[k + 1]);
+      const ends = [isCore.indexOf(true), isCore.lastIndexOf(true)];
+      stops.forEach((stop, i) => {
+        const way = i ? 1 : -1, m = ends[i];
+        if (stop === null) return;
+        const at = S.findIndex((v) => Math.abs(v - stop) < 1e-9), top = G[at] + LIFT;
+        for (let k = m + way; k >= 0 && k < N; k += way) {
+          const u = Math.abs(stop - S[m]) < 1e-9 ? 1 : (S[k] - S[m]) / (stop - S[m]), ground = G[k] + LIFT;
+          h[k] = u >= 1 ? ground : Math.min(ground, Math.max(h[k], h[m] + (top - h[m]) * u));
+        }
+      });
+    }
+    // the ground each piece is held against: out from a tunnel the one that is drawn, until the street lies on that too
+    const over = G.slice();
+    if (kind === 'tunnel') for (const way of [-1, 1]) for (let k = way > 0 ? isCore.indexOf(true) : isCore.lastIndexOf(true); k >= 0 && k < N; k += way) {
+      over[k] = drawn(P[k][0], P[k][1]);
+      // not on into a crossing of paths it is nearly level with: its walls would stand in the others' way
+      if (!isCore[k] && Math.abs(over[k] + LIFT - h[k]) < 0.5 && (crossing(k) || (k + way >= 0 && k + way < N && crossing(k + way)))) { over[k] = G[k]; break; }
+      if (!isCore[k] && Math.abs(h[k] - LIFT - G[k]) < 0.03 && Math.abs(over[k] - G[k]) < SEEN) { over[k] = G[k]; break; }
+    }
+    // a ramp that only touches the ground on its way is one ramp: laid on the ground there it would tilt with it
+    if (kind === 'tunnel') for (let k = 1, last = 0; k < N; k++) {
+      if (Math.abs(h[k] - LIFT - over[k]) < 0.03) continue;
+      if (k - last > 1 && Math.abs(h[last] - LIFT - over[last]) >= 0.03 && S[k] - S[last] < TOUCH) for (let j = last + 1; j < k; j++) over[j] = h[j] - LIFT - 0.04;
+      last = k;
+    }
     // write back per edge (in the edge's own direction); approach edges keep only if graded
     items.forEach((it, ii) => {
       const ks: number[] = [];
       for (let k = 0; k < N; k++) if (owner[k].item === ii) ks.push(k);
       if (!ks.length) return;
-      const hh = ks.map((k) => r2(h[k])), gg = ks.map((k) => r2(G[k]));
+      const hh = ks.map((k) => r2(h[k])), gg = ks.map((k) => r2(over[k]));
       if (!it.core && hh.every((v, j) => Math.abs(v - gg[j] - LIFT) < 0.03)) return;
       const pts = ks.map((k) => P[k]);
       if (it.rev) { pts.reverse(); hh.reverse(); gg.reverse(); }
@@ -278,8 +319,46 @@ export function gradeRoads(g: RoadGraph, rails: XZ[][], dem: Dem): Map<string, G
       if (prev && prev.pts.length === pts.length) {
         // shared approach edge: keep the larger departure from the ground
         for (let j = 0; j < pts.length; j++) if (Math.abs(hh[j] - gg[j]) > Math.abs(prev.h[j] - prev.ground[j])) prev.h[j] = hh[j];
-      } else out.set(edges[it.e].id, { pts, h: hh, ground: gg });
+      } else out.set(edges[it.e].id, { pts, h: hh, ground: gg, ...(type(edges[it.e]) === 'tunnel' ? { runs: [{ pts, h: hh }] } : {}) });   // a tunnel is one, also where the ground lies no higher than its floor
     });
+
+    /** How far along the line, going out of the tunnel one way, the first other street begins, with a sample put
+     *  there; null when there is none before its end. */
+    function streetStop(way: 1 | -1): number | null {
+      const m = way > 0 ? isCore.lastIndexOf(true) : isCore.indexOf(true);
+      for (let k = m; k + way >= 0 && k + way < S.length; k += way) {
+        const L = Math.abs(S[k + way] - S[k]);
+        if (!L) continue;
+        const half = edges[items[owner[k + way].item].e].width / 2 + WALL, [p, q] = [P[k], P[k + way]], n: XZ = [-(q[1] - p[1]) / L, (q[0] - p[0]) / L];
+        for (let d = 0; d <= L; d += 0.25) {
+          const c: XZ = [p[0] + ((q[0] - p[0]) * d) / L, p[1] + ((q[1] - p[1]) * d) / L];
+          if (![-1, -0.5, 0, 0.5, 1].some((o) => onStreet([c[0] + n[0] * half * o, c[1] + n[1] * half * o]))) continue;
+          return sampleAt(Math.max(0, (S[k] + way * d - S[m]) * way - CLEAR) * way + S[m], m, way);
+        }
+      }
+      return null;
+    }
+
+    /** A sample at `s` along the line (the one there, when there is one within 0.3 m). */
+    function sampleAt(s: number, m: number, way: number): number {
+      const near = S.findIndex((v, k) => Math.abs(v - s) < 0.3 && (k - m) * way >= 0);
+      if (near >= 0) return S[near];
+      const k = S.findIndex((v) => v > s) - 1, u = (s - S[k]) / (S[k + 1] - S[k]);
+      const p: XZ = [r2(P[k][0] + (P[k + 1][0] - P[k][0]) * u), r2(P[k][1] + (P[k + 1][1] - P[k][1]) * u)];
+      S.splice(k + 1, 0, s); P.splice(k + 1, 0, p); G.splice(k + 1, 0, dem.height(p[0], p[1])); isCore.splice(k + 1, 0, isCore[k + 1]); owner.splice(k + 1, 0, { ...owner[k + 1] });
+      return s;
+    }
+
+    /** Is the sample where more ways than this one meet? */
+    function crossing(k: number): boolean {
+      const { item, k: at } = owner[k], it = items[item], n = at === 0 ? 0 : P[k] === oriented(it).at(-1) ? 1 : -1;
+      return n >= 0 && (byNode.get(endNode(it, n === 1)) ?? []).length > 2;
+    }
+
+    /** On the carriageway of a street that isn't part of this line. */
+    function onStreet(p: XZ): boolean {
+      return edges.some((e, j) => e.drivable && !type(e) && !used.has(j) && inCarriageway(e, p[0], p[1]));
+    }
   }
 
   function oriented(it: { e: number; rev: boolean }): XZ[] {

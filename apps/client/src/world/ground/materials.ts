@@ -6,7 +6,7 @@
 //   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { PLOUGH_GLSL } from './plough.ts';
-import { MeshStandardMaterial, Vector4, type Texture } from 'three';
+import { MeshStandardMaterial, Vector3, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
 import { detailTexture, macroTexture, DETAIL_PERIOD } from './textures.ts';
 
@@ -172,8 +172,9 @@ for (int i = 0; i < ${MAX_CUTS}; i++) {
     if (i >= uCutN) break;
     vec4 s = uCut[i];
     vec2 ab = s.zw - s.xy, ap = vWxz - s.xy;
-    float t = clamp(dot(ap, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-    if (length(ap - ab * t) < uCutW[i]) discard;
+    vec3 w = uCutW[i];
+    float t = dot(ap, ab) / max(dot(ab, ab), 1e-6);
+    if (t > w.y && t < w.z && length(ap - ab * clamp(t, 0.0, 1.0)) < w.x) discard;
 }
 `;
 
@@ -187,7 +188,8 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
         const c = cuts[i];
         return c ? new Vector4(c.a[0], c.a[1], c.b[0], c.b[1]) : new Vector4();
     });
-    const widths = Array.from({ length: MAX_CUTS }, (_, i) => cuts[i]?.hw ?? 0);
+    // its half width, and how far along it goes, beyond 0 and 1 where its end is round (surf.ts, cutDist)
+    const widths = Array.from({ length: MAX_CUTS }, (_, i) => new Vector3(cuts[i]?.hw ?? 0, cuts[i]?.square?.a ? 0 : -1e6, cuts[i]?.square?.b ? 1 : 1e6));
     m.onBeforeCompile = (s) => {
         s.uniforms.uDetail = { value: detailTexture() };
         s.uniforms.uMacro = { value: macroTexture() };
@@ -204,11 +206,11 @@ export function terrainMaterial(map: Texture, cuts: Cut[] = [], shore = false): 
             .replace('#include <common>', '#include <common>\nattribute vec2 aShore;\nvarying vec2 vShore;\nvarying float vWy;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = aShore; vWy = (modelMatrix * vec4(transformed, 1.0)).y;');
         s.fragmentShader = s.fragmentShader
-            .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uSeason;\n${cut ? `uniform vec4 uCut[${MAX_CUTS}];\nuniform float uCutW[${MAX_CUTS}];\nuniform int uCutN;\n` : ''}varying vec2 vWxz;`)
+            .replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;\nuniform sampler2D uMacro;\nuniform vec4 uSeason;\n${cut ? `uniform vec4 uCut[${MAX_CUTS}];\nuniform vec3 uCutW[${MAX_CUTS}];\nuniform int uCutN;\n` : ''}varying vec2 vWxz;`)
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? CUT_FRAG : ''}`)
             .replace('#include <map_fragment>', `#include <map_fragment>\n${TERRAIN_FRAG}${shore ? SHORE_FRAG : ''}`);
         if (shore) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShore;\nvarying float vWy;');
     };
-    m.customProgramCacheKey = () => `elmhood-ground-terrain-3${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
+    m.customProgramCacheKey = () => `elmhood-ground-terrain-4${cut ? '-cut' : ''}${shore ? '-shore' : ''}`;
     return m;
 }
