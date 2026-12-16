@@ -1,9 +1,10 @@
 // Älmhults Veterinärklinik, Brogatan: a low yellow building under a shallow dark gable roof.
 // See refs.md.
-import { FacadeStyle, barRail, gableRoof } from '@elmhood/town-kit';
-import { col, detail, endFace, row, stoop, win } from '../../kit.tsx';
+import { Color } from 'three';
+import { FacadeStyle, barRail, endFace, gableRoof, plainWindow, stoop, windowRow } from '@elmhood/town-kit';
+import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 
-const YELLOW = col('#dcae52'), WHITE = col('#f1efe8'), PLINTH = col('#807d77'), ROOF = col('#3b3d3f'), GREEN = col('#2f6b4f');
+const YELLOW = new Color('#dcae52'), WHITE = new Color('#f1efe8'), PLINTH = new Color('#807d77'), ROOF = new Color('#3b3d3f'), GREEN = new Color('#2f6b4f');
 const FL = 0.15, EAVE = 3.2, RIDGE = 4.9;
 
 export default detail('Älmhults Veterinärklinik', (s) => {
@@ -21,8 +22,8 @@ export default detail('Älmhults Veterinärklinik', (s) => {
     stoop(s, front, a, FL, 2.4);
     barRail(front, a - 1.2, a - 1.16, FL, 0.95, 0.9, WHITE, 1, 1);
     front.block(a - 1.2, a + 1.2, FL + 2.5, FL + 2.62, 0, 1.3, WHITE);
-    for (const x of [a - 3.4, a + 3.4]) if (x > 1 && x < front.len - 1) front.window(x, FL + 0.8, 1.5, 1.3, win(WHITE, 2));
+    for (const x of [a - 3.4, a + 3.4]) if (x > 1 && x < front.len - 1) front.window(x, FL + 0.8, 1.5, 1.3, plainWindow(WHITE, 2));
     s.signs.on(front, a, EAVE - 0.2, 4.8, 0.5, 0.06, { bg: '#f4f2ea', fg: '#2f6b4f', text: 'Älmhults Veterinärklinik' });
-    for (const w of walls) if (w !== front) row(w, Math.max(2, Math.round(w.len / 3.6)), FL + 0.85, 1.4, 1.25, win(WHITE, 2));
+    for (const w of walls) if (w !== front) windowRow(w, Math.max(2, Math.round(w.len / 3.6)), FL + 0.85, 1.4, 1.25, plainWindow(WHITE, 2));
     for (const w of walls) w.done();
 });

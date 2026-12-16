@@ -1,10 +1,11 @@
 // The yellow three-storey flats at Handverksgatan 24 and 26: yellow brick, white windows and white
 // balconies with solid parapets, a flat roof with a wide white eave. Each building.tsx says on which
 // walls its balconies and entrances are (a world point in front of each).
-import { balcony, downpipe, flatRoof, glaze, type TileWall } from '@elmhood/town-kit';
-import { col, detail, stoop, win } from './kit.tsx';
+import { Color } from 'three';
+import { balcony, downpipe, flatRoof, glaze, plainWindow, stoop, type TileWall } from '@elmhood/town-kit';
+import { detail } from '../../../apps/client/src/world/detailKit.tsx';
 
-const BRICK = col('#cf9a4a'), WHITE = col('#eeece4'), STONE = col('#8b8983'), DOOR = col('#5d4632'), ROOF = col('#55585b'), RAIL = col('#d9d7cf');
+const BRICK = new Color('#cf9a4a'), WHITE = new Color('#eeece4'), STONE = new Color('#8b8983'), DOOR = new Color('#5d4632'), ROOF = new Color('#55585b'), RAIL = new Color('#d9d7cf');
 const F = 2.85, TOP = 9.0;
 
 export type Flats = {
@@ -32,7 +33,7 @@ export const flats = (o: Flats) => detail(o.name, (s) => {
         w.door(a, FL + 0.02, 1.5, 2.15, { colour: DOOR, casing: WHITE, glazed: 0.6, double: true, sash: WHITE, crown: false });
         w.block(a - 1.4, a + 1.4, FL + 2.45, FL + 2.6, 0, 1.3, WHITE);
         stoop(s, w, a, FL, 2.2);
-        for (const lv of [1, 2]) w.window(a, FL + lv * F - 0.3, 0.9, 1.3, win(WHITE, 1));
+        for (const lv of [1, 2]) w.window(a, FL + lv * F - 0.3, 0.9, 1.3, plainWindow(WHITE, 1));
         s.signs.add(w.at(a + 0.95, FL + 1.9, 0.03), w.at(a + 1.35, FL + 1.9, 0.03), 0.26, { fg: '#3a3a3a', text: label });
     }
     for (const [x, z, half] of o.balconies) {

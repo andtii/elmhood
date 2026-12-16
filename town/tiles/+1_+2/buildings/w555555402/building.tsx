@@ -1,9 +1,10 @@
 // Skolgatan 5: a red-brick house of two storeys, the upper one inside a dark gambrel roof, its gables
 // north and south and a brick cross gable to the street. See refs.md.
-import { FacadeStyle, LocalFrame, TileWall, gableRoof } from '@elmhood/town-kit';
-import { chimney, col, detail, endFace, gambrel, row, stoop, win } from '../../kit.tsx';
+import { Color } from 'three';
+import { FacadeStyle, LocalFrame, TileWall, chimney, endFace, gableRoof, gambrel, plainWindow, stoop, windowRow } from '@elmhood/town-kit';
+import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 
-const BRICK = col('#9a5138'), WHITE = col('#ece9df'), STONE = col('#7f7b73'), ROOF = col('#40373a'), UNDER = col('#d9d4c6');
+const BRICK = new Color('#9a5138'), WHITE = new Color('#ece9df'), STONE = new Color('#7f7b73'), ROOF = new Color('#40373a'), UNDER = new Color('#d9d4c6');
 const FL = 0.6, EAVE = 3.5, KNEE = 6.2, RIDGE = 7.7;
 
 export default detail('Skolgatan 5', (s) => {
@@ -14,13 +15,13 @@ export default detail('Skolgatan 5', (s) => {
     }
     // main roof: u -8.8 .. 8.8, v -4.5 .. 5.8
     const vc = 0.65, W = 5.15, kw = 3.1, rf = f.sub(0, vc, 0);
-    const o = win(WHITE, 2, { casingW: 0.1, transom: 0.68 });
+    const o = plainWindow(WHITE, 2, { casingW: 0.1, transom: 0.68 });
     for (const d of [-1, 1] as const)
         endFace(m, rf, d * 8.8, d, [[-W, EAVE], [-kw, KNEE - 0.1], [0, RIDGE - 0.1], [kw, KNEE - 0.1], [W, EAVE]], BRICK, FacadeStyle.Brick);
     gambrel(m, rf, { u0: -8.8, u1: 8.8, W, eave: EAVE, knee: KNEE, kneeW: kw, ridge: RIDGE, colour: ROOF, under: UNDER });
     const north = s.near(334, -599).w, south = s.near(327, -582).w, street = s.near(337, -593).w, back = s.near(325.5, -592).w;
     for (const w of [north, south]) {
-        row(w, 3, FL + 0.85, 1.15, 1.45, o);
+        windowRow(w, 3, FL + 0.85, 1.15, 1.45, o);
         // the upper windows sit in the gable's face
         for (const a of [w.len / 2 - 1.5, w.len / 2 + 1.5]) {
             w.block(a - 0.62, a + 0.62, EAVE + 0.55, EAVE + 2.05, 0, 0.04, WHITE);
@@ -42,12 +43,12 @@ export default detail('Skolgatan 5', (s) => {
     }
     upper.done();
     gableRoof(m, cf, { u0: -5.83, u1: 0.6, W: cW, eave: cEave, ridge: cRidge, over: 0.3, gableOver: [0.35, 0], thick: 0.14, colour: ROOF, under: UNDER, fascia: UNDER });
-    bay.window(bay.len / 2, FL + 0.85, 1.6, 1.45, win(WHITE, 3, { casingW: 0.1 }));
+    bay.window(bay.len / 2, FL + 0.85, 1.6, 1.45, plainWindow(WHITE, 3, { casingW: 0.1 }));
     const da = street.len - 1.6;
-    street.door(da, FL + 0.02, 1.05, 2.15, { colour: col('#5a3a24'), casing: WHITE, glazed: 0.4, crown: true });
+    street.door(da, FL + 0.02, 1.05, 2.15, { colour: new Color('#5a3a24'), casing: WHITE, glazed: 0.4, crown: true });
     stoop(s, street, da, FL, 1.8);
-    row(street, 2, FL + 0.85, 1.15, 1.45, o, 0.4, street.len - 3);
-    row(back, 5, FL + 0.85, 1.15, 1.45, o);
+    windowRow(street, 2, FL + 0.85, 1.15, 1.45, o, 0.4, street.len - 3);
+    windowRow(back, 5, FL + 0.85, 1.15, 1.45, o);
     chimney(m, f, 1.2, vc, RIDGE - 0.6, RIDGE + 1.1, BRICK, 0.9);
     for (const w of walls) w.done();
 });

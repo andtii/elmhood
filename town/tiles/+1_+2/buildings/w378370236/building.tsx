@@ -1,11 +1,12 @@
 // Danska vägen 9: Indo Asien Livs and the gym. The wing towards the street is a long low building of
 // white boards under a pale shallow roof, its gable with big picture-covered windows; the hall
 // behind is flat-roofed. See refs.md.
-import { FacadeStyle, clipU, flatRoof, gableRoof, type TileWall } from '@elmhood/town-kit';
-import { bigDoor, col, detail, endFace, row, win } from '../../kit.tsx';
+import { Color } from 'three';
+import { FacadeStyle, bigDoor, clipU, endFace, flatRoof, gableRoof, plainWindow, windowRow, type TileWall } from '@elmhood/town-kit';
+import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 
-const WHITE = col('#e4e4df'), HALL = col('#c9cbc9'), TRIM = col('#f2f1ec'), PLINTH = col('#85847f'), ROOF = col('#b4b7b8'), FLAT = col('#5d6062'), DARK = col('#2c2f31');
-const FOIL = ['#4f9aa3', '#dfe9ea', '#7fb5b4', '#e8efe9', '#3f7f8c', '#b9d6d6'].map(col);
+const WHITE = new Color('#e4e4df'), HALL = new Color('#c9cbc9'), TRIM = new Color('#f2f1ec'), PLINTH = new Color('#85847f'), ROOF = new Color('#b4b7b8'), FLAT = new Color('#5d6062'), DARK = new Color('#2c2f31');
+const FOIL = ['#4f9aa3', '#dfe9ea', '#7fb5b4', '#e8efe9', '#3f7f8c', '#b9d6d6'].map((c) => new Color(c));
 const FL = 0.05, EAVE = 3.2, RIDGE = 5.3, TOP = 3.9;
 // the wing: u -16.9 .. 26.9, v 6.2 .. 21.4
 const V0 = 6.2, V1 = 21.4, U0 = -16.9, U1 = 26.9;
@@ -47,15 +48,15 @@ export default detail('Danska vägen 9', (s) => {
     const a2 = shop(469.48, -553.29, '#151618', '#f2f2f2', 'SCANDINAVIAN TRAINING CENTER', 5.6);
     for (let a = 2; a < west.len - 1.5; a += 3.3) {
         if (Math.abs(a - a1) < 2.8 || Math.abs(a - a2) < 2.8) continue;
-        if (Math.abs(a - a1) < 10) film(west, a, 2.6, 0.55, 1.7, Math.round(a)); else west.window(a, 0.9, 2.2, 1.4, win(DARK, 2));
+        if (Math.abs(a - a1) < 10) film(west, a, 2.6, 0.55, 1.7, Math.round(a)); else west.window(a, 0.9, 2.2, 1.4, plainWindow(DARK, 2));
     }
-    row(east, 6, 1.1, 1.8, 1.1, win(TRIM, 2));
+    windowRow(east, 6, 1.1, 1.8, 1.1, plainWindow(TRIM, 2));
     for (const w of walls) {
         if (w === gable || w === west || w === east || w.len < 8) continue;
         const n = Math.floor(w.len / 6);
         for (let i = 0; i < n; i++) {
             const a = (w.len * (i + 0.5)) / n;
-            if (i === 1) bigDoor(w, a, s.gnd(w, a) + 0.02, 3.0, 2.7, col('#8e9496')); else w.window(a, 1.8, 2.2, 0.8, win(TRIM, 3));
+            if (i === 1) bigDoor(w, a, s.gnd(w, a) + 0.02, 3.0, 2.7, new Color('#8e9496')); else w.window(a, 1.8, 2.2, 0.8, plainWindow(TRIM, 3));
         }
     }
     for (const w of walls) w.done();
