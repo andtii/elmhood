@@ -316,6 +316,24 @@ test('players who walk, jump, leave and come back know exactly the cars round th
   assert.ok(gone > 100 && jumps > 10, `${gone} dropped, ${jumps} jumps`);
 });
 
+test('the cars go where the players go: round each new place, and none left at the last', () => {
+  const tr = new Traffic(buildGraph(gridRoads(20, 110, -1100, 1100)), 7);
+  const shared = new People(), another = new People();
+  let now = 1800000000000; // 09:00 on a Friday
+  // (the last with players worked out elsewhere, as another server's loop would)
+  for (const [x, z, crowd] of [[-800, 800, shared], [800, -700, shared], [-700, -800, shared], [800, 800, another]] as const) {
+    const players: Spot[] = [{ id: 1, x, z, vx: 0, vz: 0 }];
+    for (let i = 0; i < 60 * 15; i++) {
+      now += 1000 / 15;
+      crowd.update(Math.floor(now), players);
+      tr.step(now, players, [], crowd);
+    }
+    const far = [...tr.cars.values()].map((c) => Math.max(Math.abs(c.x - x), Math.abs(c.z - z)));
+    assert.ok(far.filter((d) => d < 500).length >= 15, `${far.length} cars, ${far.filter((d) => d < 500).length} of them round ${x}, ${z}`);
+    assert.ok(far.every((d) => d < 800), `one is ${Math.max(...far)} m off`);
+  }
+});
+
 test('graphs that share one look at the players drive as each with its own', () => {
   const roads = gridRoads(8, 110, -400, 400);
   const own = new Traffic(buildGraph(roads), 5), shared = new Traffic(buildGraph(roads), 5);
