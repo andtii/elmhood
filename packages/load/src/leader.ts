@@ -3,7 +3,7 @@
 // Durable Object, `pnpm dev` and `pnpm load` run the same. One test at a time.
 import { sampleOf, strains, type Sample, type ServerStats } from '../../protocol/src/serverStats.ts';
 import { joinParts, Spread, type Part } from './figures.ts';
-import { beatOf, Tail } from './steps.ts';
+import { beatOf, middle, Tail } from './steps.ts';
 import type { GroupSpec } from './host.ts';
 import { GATHERED, MOST, PER_OBJECT, PLACES, type Setup } from './setup.ts';
 import type { Around } from './player.ts';
@@ -142,7 +142,7 @@ export class Leader {
         const { run } = g, { guard, minutes } = run.setup, now = this.io.now(), at = (now - run.started) / 1000;
         if (parts.some((x) => x === null)) return ['failed', 'En del av testet startade om, oftast för att en ny version av spelet lades ut.'];
         const p = joinParts(parts.filter((x) => x !== null)), was = run.rows.at(-1)?.at ?? 0, span = Math.max(1, at - was);
-        const s: Sample | null = stats && sampleOf(stats.now), late = new Spread(p.late), own = new Spread(p.own), steps = new Tail(), told = stats?.steps;
+        const s: Sample | null = stats && sampleOf(stats.now), late = new Spread(p.late), own = new Spread(p.own), round = new Spread(p.round), steps = new Tail(), told = stats?.steps;
         for (const x of parts) steps.join(x!.steps ?? []);
         const per = (n: number) => Math.round(n / span / Math.max(1, p.here));
         run.sent += p.inSize;
@@ -154,6 +154,7 @@ export class Leader {
             gap: s?.gap ?? -1, work: s?.work ?? -1, workMax: s?.workMax ?? -1, lates: s && s.ticks > 0 ? s.late / s.ticks : -1, mem: s?.mem ?? -1, cpu: s?.cpu ?? -1, throttled: s?.throttled ?? -1,
             real: s?.players ?? -1,
         };
+        if (p.quickest >= 0) row.trip = { round: [p.quickest, round.at(0.5), round.at(0.95)], out: middle(p.out), in: middle(p.in) };
         const latest = steps.latest(0.05);
         if (latest) row.steps = latest;
         if (told && told.span > 0) {

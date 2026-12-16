@@ -1,6 +1,6 @@
 // Where the time goes during a load test (src/steps.velt): when updates are due, what one says of
 // itself, the files it reads, and that only test players hear of it.
-import { Grid, StepMeter, Update, processors, queues, testing, townTests } from "../src/steps";
+import { Grid, StepMeter, Update, echoText, processors, queues, testing, townTests } from "../src/steps";
 import { machineFrom } from "../src/machine";
 import { WAITED, WOKE, WORK, WRITTEN, STOOD } from "../../packages/protocol/src/loadSteps";
 
@@ -58,6 +58,27 @@ export function test_a_beat_is_what_came_since_the_last() {
   // the answer was lost, and asked for again at once
   assertEq(JSON.stringify(s.take(2002, 181, 0, 1, NONE(), 2, 450, [], [0, 0])), JSON.stringify(b));
   assertEq(s.take(3500, 180, 0, 1, NONE(), 2, 450, [], [0, 0]).reads, 0);
+}
+
+export function test_there_and_back() {
+  const s = new StepMeter();
+  s.heard(7, 1765900000123, 40);
+  s.heard(7, 1765900000190, 106.66);
+  const told = s.told();
+  // the latest, and once
+  assertEq(echoText(true, told.get(7) ?? null), `,"echo":[1765900000190,106.7]`);
+  assertEq(echoText(true, told.get(8) ?? null), "");
+  assertEq(s.told().size as number, 0);
+  assert(echoText(false, null).startsWith(`,"ask":`), "a real player is asked");
+  // handed over at 100, 25 ms with the page, read at 160
+  s.back(100, 25, 160);
+  // what can't be
+  s.back(100, 80, 160);
+  s.back(100, -5, 160);
+  s.back(-70000, 0, 160);
+  const b = s.take(2000, 0, 0, 1, NONE(), 2, 0, [], [0, 0]);
+  assertEq(`${b.real.sum} ${b.real.max}`, "35 35");
+  assertEq(s.take(4000, 0, 0, 1, NONE(), 2, 0, [], [0, 0]).real.n.length as number, 0);
 }
 
 export function test_nothing_is_measured_without_test_players() {

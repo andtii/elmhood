@@ -142,6 +142,30 @@ test('snapshots that come late are told of, less what the clocks differ', async 
     group.stop();
 });
 
+test('two clocks that go apart make snapshots look later and later, and there and back as long as ever', async () => {
+    const beat = async (drift: number, longer: number) => {
+        const { g, io, run } = game(), group = new Group(io, ways, null, { ...of(1), arrive: 0 });
+        await run(group, 1);
+        group.beat();
+        const parts = [];
+        for (let b = 0; b < 2; b++) {
+            for (let i = 0; i < 40; i++) {
+                await run(group, 1 / 15);
+                // the server's clock began long after ours; our news took 10 ms there, and its answer, handed over 20 ms later, 10 ms or more back
+                const theirs = (ours: number) => ours - 1e6 - b * drift, came = g.now - 10 - b * longer, made = theirs(came) - 2;
+                [...g.open.values()][0]!.text(`{"type":"snapshot","t":${made},"entities":[],"echo":[${came - 30},${theirs(came - 20)}],"steps":[1,0,0,0,2,${made},0]}`);
+            }
+            parts.push(group.beat());
+        }
+        group.stop();
+        return parts;
+    };
+    const apart = await beat(60, 0), slower = await beat(0, 60);
+    assert.deepEqual(apart.map((p) => [p.quickest, p.out, p.in]), [[20, [0], [0]], [20, [60], [-60]]]);
+    assert.deepEqual(slower.map((p) => [p.quickest, p.out, p.in]), [[20, [0], [0]], [80, [60], [0]]]);
+    assert.ok(new Spread(apart[1]!.round).at(0.95) < 24);
+});
+
 test('a lost connection is counted and stays lost; one the test itself ends comes back', async () => {
     const { g, io, run } = game(), group = new Group(io, ways, null, { ...of(5), arrive: 0 });
     await run(group, 1);
@@ -198,6 +222,7 @@ test('stopped while somebody is on their way in: no connection is left', async (
 });
 
 test('the parts of several groups are one', () => {
-    const p = { here: 2, wanted: 3, lost: 1, inSize: 10, outSize: 5, snapshots: 4, late: [0, 4], own: [1], steps: [], errors: 0, error: '' };
-    assert.deepEqual(joinParts([p, { ...p, late: [1, 0, 2], error: 'x' }]), { here: 4, wanted: 6, lost: 2, inSize: 20, outSize: 10, snapshots: 8, late: [1, 4, 2], own: [2], steps: [], errors: 0, error: 'x' });
+    const p = { here: 2, wanted: 3, lost: 1, inSize: 10, outSize: 5, snapshots: 4, late: [0, 4], own: [1], steps: [], round: [0, 1], quickest: 8, out: [1], in: [-1], errors: 0, error: '' };
+    assert.deepEqual(joinParts([p, { ...p, late: [1, 0, 2], quickest: -1, error: 'x' }]), { here: 4, wanted: 6, lost: 2, inSize: 20, outSize: 10, snapshots: 8, late: [1, 4, 2], own: [2], steps: [], round: [0, 2], quickest: 8, out: [1, 1], in: [-1, -1], errors: 0, error: 'x' });
+    assert.equal(joinParts([p, { ...p, quickest: 12 }]).quickest, 8);
 });

@@ -89,7 +89,7 @@ export type NoticeKind = 'list' | 'invite' | 'group';
 export type ClientMessage =
   | { type: 'hello'; version: number; token?: string; name?: string; look?: string } // token: POST /api/join (accounts.ts); name: only counts without a join key (dev)
   | { type: 'look'; token?: string; look?: string }  // the player changed their figure: a fresh token from PUT /api/profile (look only counts without a join key, dev)
-  | { type: 'state'; state: EntityState; sent?: number }   // sent: from a load test's player, when by its own clock (ms)
+  | { type: 'state'; state: EntityState; sent?: number; seen?: number; had?: number }   // sent: from a load test's player, when by its own clock (ms); seen, had: the last snapshot's `ask` and how long we have had it (ms)
   | { type: 'teleport'; state: EntityState }        // a jump (address search): skips the speed check, rate-limited
   | { type: 'game'; action: GameAction; game?: number; target?: number; board?: string } // kurragömma, games at a board
   | ClaimMsg | BodiesMsg | ReleaseMsg               // loose physics bodies (bodies.ts)
@@ -123,7 +123,7 @@ export type RosterMsg = { type: 'roster'; players: RosterPlayer[]; hidden: boole
 export type ServerMessage =
   | { type: 'online'; players: number }             // how many are online, you too, wherever they are (a load test's players aren't counted): after your hello and when it changes
   | { type: 'welcome'; id: number; tickHz: number; roads?: number; areas?: AreaRoads[]; pid: string; name: string }  // roads: the lane graph's hash (packages/traffic), 0 = no traffic; areas: the region's towns' graphs (cars.ts); name: ours, maybe with a number
-  | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[]; steps?: number[] }   // (steps: to a load test's player, loadSteps.ts) everything within your interest area, the games, and who is new to you
+  | { type: 'snapshot'; t: number; entities: Entity[]; games?: GameInfo[]; peers?: Peer[]; steps?: number[]; echo?: number[]; ask?: number }   // (while a load test runs, loadSteps.ts: steps and echo to its players, ask to the real ones) everything within your interest area, the games, and who is new to you
   | BodiesOutMsg | OwnMsg | DenyMsg                 // loose physics bodies (bodies.ts)
   | CarsMsg                                         // car traffic near you (cars.ts)
   | { type: 'signal'; from: number; data: string }        // relayed from player `from`, verbatim

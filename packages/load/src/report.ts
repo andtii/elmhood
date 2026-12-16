@@ -39,6 +39,7 @@ export function figures(r: Run): [label: string, value: string][] {
         ['Alla inne efter', s.arrive > 5 ? clockOf(s.arrive) : 'genast'],
         ['Riktiga spelare, som mest', top((x) => x.real, String)], ['Version', r.commit || 'okänd'], ['Slutade', whyText(r)], ['Först ansträngd', strained(r)], ['Av vad', r.first?.text ?? ''],
         ['Så sent får spelarna veta: hälften', known(r.half, ms)], ['… en av tjugo', known(r.late, ms)], ['… en av hundra', known(r.latest, ms)],
+        ['Tur och retur: hälften, som mest', rows.some((x) => x.trip) ? top((x) => x.trip?.round[1] ?? -1, ms) : ''],
         ['Längsta paus mellan två uppdateringar', top((x) => x.gap, ms)], ['Arbete per uppdatering, som mest', top((x) => x.work, ms)], ['Längsta arbetet i en uppdatering', top((x) => x.workMax, ms)],
         ['Processor, som mest', top((x) => (x.cpu < 0 ? -1 : r.cpuLimit > 0 ? x.cpu / r.cpuLimit : x.cpu), percent)], ['Bromsad processor, som mest', top((x) => x.throttled, percent)], ['Minne, som mest', top((x) => x.mem, mb)],
         ['Till varje testspelare, som mest', top((x) => x.down, rate)], ['Skickat', sentText(r.sent)], ['Tappade anslutningar', String(rows.reduce((a, x) => a + x.lost, 0))],

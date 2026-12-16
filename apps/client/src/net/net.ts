@@ -210,6 +210,9 @@ export const signaling = {
     onSignal: null as null | ((from: number, data: string) => void),
 };
 
+/** While a load test runs: the last snapshot's `ask` and when it came. Sent back once, so the server knows how long the way here is. */
+let asked: { ask: number; at: number } | null = null;
+
 function sendState() {
     if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
     if (sendHold.on) return;   // a rider's train going faster than trains do, where nothing is drawn
@@ -218,7 +221,9 @@ function sendState() {
     const type = travel.arrived ? 'teleport' : 'state';
     if (travel.arrived) travel.lastJump = performance.now();
     travel.arrived = false;
-    send({ type, state: {
+    const back = type === 'state' && asked ? { seen: asked.ask, had: Math.round((performance.now() - asked.at) * 10) / 10 } : {};
+    asked = null;
+    send({ type, ...back, state: {
         ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined, aboard: aboard.at,
         costume: myCostume() || undefined,
     } });
@@ -227,7 +232,7 @@ function sendState() {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
+        case 'welcome': asked = null; resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             friendsOnWelcome();
@@ -268,6 +273,7 @@ function onMessage(m: ServerMessage) {
         case 'bodies': case 'own': case 'deny': toBodies(m); break;
         case 'signal': signaling.onSignal?.(m.from, m.data); break;
         case 'snapshot': {
+            asked = m.ask === undefined ? null : { ask: m.ask, at: now };
             // who is new to us (or changed) comes before where they are
             for (const p of m.peers ?? []) {
                 peers.set(p.id, p);
