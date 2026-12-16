@@ -72,7 +72,8 @@ function attrs(osmTags: Tags, way: string): Omit<RoadEdge, 'id' | 'way' | 'from'
   if (t.surface) e.surface = t.surface;
   if (t.layer) e.layer = num(t.layer);
   if (t.bridge && t.bridge !== 'no') e.bridge = true;
-  if (t.tunnel && t.tunnel !== 'no') e.tunnel = true;
+  // a way through a house (building_passage) lies on the ground like any other: nothing goes down to it
+  if (t.tunnel && t.tunnel !== 'no' && t.tunnel !== 'building_passage') e.tunnel = true;
   if (t.junction === 'roundabout') e.roundabout = true;
   if (t.sidewalk) e.sidewalk = t.sidewalk;
   if (pl || pr) e.parking = pl && pr ? 'both' : pl ? 'left' : 'right';

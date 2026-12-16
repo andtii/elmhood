@@ -189,7 +189,7 @@ if (all) {
   console.log(`roads: ${roads.nodes.length} nodes, ${roads.edges.length} edges -> ${area.roadsFile}`);
 }
 
-const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem);
+const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem, railNet.top);
 // the streets lie even on the measured ground (road-bed.ts); Copernicus has nothing so small to even out
 const waters = land.filter((l) => l.kind === 'water').map((l) => l.area.outer).map((ring) => ({ ring,
   x0: Math.min(...ring.map((p) => p[0])) - 6, x1: Math.max(...ring.map((p) => p[0])) + 6, z0: Math.min(...ring.map((p) => p[1])) - 6, z1: Math.max(...ring.map((p) => p[1])) + 6 }));

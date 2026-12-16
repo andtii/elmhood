@@ -21,4 +21,7 @@ export const STREET_FIXES: Record<string, StreetFix> = {
     w70186143: { tags: { width: '3' }, seen: 'Street View, Tulpanvägen by Bäckgatan, May 2026, and the aerial view' },
     w70186140: { tags: { width: '3' }, seen: 'Street View, Bäckgatan looking south, June 2026, and the aerial view' },
     w69879260: { tags: { 'parking:right': 'lane', 'parking:right:orientation': 'parallel' }, seen: 'Street View, 5 Norra Parkgatan looking north-west, May 2026' },
+    // Gölshult: OSM has the road in a tunnel under the Olofström branch. The ground is flat there, within 0.1 m for 40 m
+    // around and as high as the track, and a street meets it 8 m from the track: it crosses the rails on the level.
+    w70013845: { tags: { tunnel: 'no', layer: '0' }, seen: "Lantmäteriet's ground every 2 m (Markhöjdmodell), read December 2026" },
 };
