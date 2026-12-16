@@ -42,10 +42,27 @@ test('under a track the depth goes by the rail, not by the ground, which is the 
   for (const h of dug.h) assert.ok(h < 94.6 && h > 94.2, `${h}`);
 });
 
+test('a tunnel under a track is one piece, and its ramps are cut into the bank the track lies on', () => {
+  // the measured ground is the street itself all the way; the built one has the railway's bank over it, down to the ground 25 m out
+  const street = ground(() => 94.5), track: XZ[][] = [[[70, -100], [70, 100]]], bank = (x: number) => 94.5 + 5.5 * Math.max(0, 1 - Math.max(0, Math.abs(x - 70) - 8) / 25);
+  const g = gradeRoads(graph(...line), track, street, () => 100.3, bank);
+  assert.deepEqual(gradeRuns(g.get('tunnel')!).map((r) => !!r.h), [true]);
+  for (const id of ['in', 'out']) {
+    const r = g.get(id)!;
+    assert.ok(r.pts.some((p, k) => bank(p[0]) - r.h[k]! > 2), `${id}: a trench in the bank`);
+    assert.ok(r.h.every((h, k) => h <= bank(r.pts[k]![0]) + 0.07));
+  }
+});
+
 test('a way through a house is no tunnel: nothing goes down to it', () => {
   const pos: [number, XZ][] = [[1, [0, 0]], [2, [40, 0]], [3, [55, 0]]], ways = [[1, 2, {}], [2, 3, { tunnel: 'building_passage' }]] as [number, number, Tags][];
   const osm = { nodePos: new Map(pos), points: [], areas: [], ways: ways.map(([a, b, tags], i) => ({ id: `w${i}`, tags: { highway: 'footway', ...tags }, nodes: [a, b], pts: [pos[a - 1][1], pos[b - 1][1]] })) } as unknown as OsmData;
   const g = buildRoadGraph(osm);
   assert.ok(g.edges.length === 2 && g.edges.every((e) => !e.tunnel));
   assert.equal(gradeRoads(g, [], flat, noRail).size, 0);
+});
+
+test('a ramp that touches the ground on its way is still one ramp', () => {
+  const hollow = ground((x) => (Math.abs(x - 30) < 4 ? 95 : 100)), g = gradeRoads(graph(...line, ...across), [], hollow, noRail);
+  assert.deepEqual(gradeRuns(g.get('in')!).map((r) => !!r.h), [false, true], 'the street, then the ramp all the way');
 });

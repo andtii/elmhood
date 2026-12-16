@@ -212,7 +212,13 @@ if (all) {
   console.log(`roads: ${roads.nodes.length} nodes, ${roads.edges.length} edges -> ${area.roadsFile}`);
 }
 
-const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem, railNet.top);
+/** The ground as the tiles have it under the streets: a height every TERRAIN_STEP metres, straight between them. */
+const drawn = (x: number, z: number): number => {
+  const i = Math.floor(x / TERRAIN_STEP), j = Math.floor(z / TERRAIN_STEP), u = x / TERRAIN_STEP - i, v = z / TERRAIN_STEP - j;
+  const at = (a: number, b: number) => railNet.grade(a * TERRAIN_STEP, b * TERRAIN_STEP, dem.height(a * TERRAIN_STEP, b * TERRAIN_STEP));
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+};
+const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', 'narrow_gauge'].includes(w.tags.railway ?? '')).map((w) => w.pts), dem, railNet.top, drawn);
 // the streets lie even on the measured ground (road-bed.ts); Copernicus has nothing so small to even out
 const waters = land.filter((l) => l.kind === 'water').map((l) => l.area.outer).map((ring) => ({ ring,
   x0: Math.min(...ring.map((p) => p[0])) - 6, x1: Math.max(...ring.map((p) => p[0])) + 6, z0: Math.min(...ring.map((p) => p[1])) - 6, z1: Math.max(...ring.map((p) => p[1])) + 6 }));
