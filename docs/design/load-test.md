@@ -95,7 +95,31 @@ left in any run:
 | 100 at Stortorget | 165 kB/s | 10.8 % | 5 ms | 2.3 / 4.8 ms |
 | 100 spread | 14 kB/s | 8.3 % | 7 ms | 2.3 / 21 ms |
 
-The container has 1/16 of a core (6.25 %), of a slower kind, so some 50 gathered is likely where it begins to be held back.
+**In a container with Cloudflare's limits** (`pnpm load --size lite`, the same server built for Linux, on the same M4; 2
+minutes each, the test's own delay 2 to 3 ms). The first live runs, 50 and 100 spread on a `lite`, were all late. The
+processor limit alone does that: there is no Cloudflare in these runs.
+
+| Size | Players | Snapshots late, half / 95 % | Held back | Work per update, mean / longest | Cores used | Memory |
+|---|---|---|---|---|---|---|
+| `lite`: 1/16 core, 256 MB | 10 spread | 2 / 3 ms | 7 % | 1.2 / 131 ms | 0.034 | 23 MB |
+| | 25 spread | 4 / 165 ms | 87 % | 21 / 331 ms | 0.050 | 23 MB |
+| | 50 spread | 79 / 342 ms | 92 % | 48 / 388 ms | 0.054 | 30 MB |
+| | 100 spread | 198 / 709 ms | 97 % | 78 / 363 ms | 0.056 | 27 MB |
+| | 50 at Stortorget | 4 / 237 ms | 94 % | 23 / 320 ms | 0.050 | 34 MB |
+| half a `lite`'s core | 10 spread | 2 / 285 ms | 96 % | 38 / 422 ms | 0.018 | 26 MB |
+| `basic`: 1/4 core, 1 GB | 50 spread | 4 / 5 ms | 1 % | 2.2 / 7 ms | 0.082 | 23 MB |
+| | 100 spread | 7 / 11 ms | 8 % | 4.3 / 39 ms | 0.166 | 24 MB |
+| | 50 at Stortorget | 4 / 5 ms | 0 % | 1.1 / 3 ms | 0.074 | 21 MB |
+| | 100 at Stortorget | 6 / 9 ms | 1 % | 2.7 / 14 ms | 0.160 | 33 MB |
+| half a `basic`'s core | 50 spread | 4 / 9 ms | 35 % | 5.4 / 222 ms | 0.104 | 24 MB |
+| | 100 spread | 11 / 114 ms | 89 % | 30 / 111 ms | 0.117 | 29 MB |
+| | 50 at Stortorget | 2 / 5 ms | 16 % | 1.7 / 118 ms | 0.071 | 29 MB |
+| | 100 at Stortorget | 7 / 114 ms | 94 % | 18 / 237 ms | 0.105 | 42 MB |
+
+Cloudflare's core is slower than the M4's, how much isn't known: the halved rows show what half the speed does. With
+snapshots within 100 ms at 95 %, a `lite` carries 10 to 25 spread players here (fewer than 10 at half the speed), a `basic` 100
+(50 to 100). Memory is no limit. The wait comes all at once: a container is given its share of every 100 ms (6 ms on a
+`lite`), and an update that needs more stands still until the next.
 
 **What an update is made of**, 100 spread, two runs with timers in it, its slowest updates (some 6.6 ms): the cars 5 ms, who sees
 whom 1 ms, writing the messages 0.3 ms. Players all over town have cars round each of them, so a spread crowd costs the server in
