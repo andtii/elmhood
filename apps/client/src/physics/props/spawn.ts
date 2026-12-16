@@ -7,7 +7,7 @@
 //   cones       on some car parks
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import type { PropKind } from './kinds.ts';
-import { StreetGround, propId, propIndex, propTileX, propTileY } from '@elmhood/protocol';
+import { StreetGround, propId, propIndex, propTileX, propTileY, inRing } from '@elmhood/protocol';
 
 export type Spawn = { id: number; kind: PropKind; x: number; z: number; yaw: number };
 
@@ -44,15 +44,6 @@ function areaOf(ring: XZ[]): number {
     let a = 0;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
     return Math.abs(a) / 2;
-}
-
-export function inside(ring: XZ[], x: number, z: number): boolean {
-    let r = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i], [xj, zj] = ring[j];
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) r = !r;
-    }
-    return r;
 }
 
 /** How far a prop's middle must stay from a wall (m): half its widest footprint and a little
@@ -143,8 +134,8 @@ export function spawnsFor(t: GenTile, keep: readonly Keep[] = []): Spawn[] {
     const want: Omit<Spawn, 'id'>[] = [];
     const blocked = (x: number, z: number) =>
         x < t.bounds.minX || x >= t.bounds.maxX || z <= t.bounds.minZ || z > t.bounds.maxZ
-        || t.buildings.some((b) => inside(b.footprint, x, z))
-        || t.areas.some((a) => a.kind === 'water' && inside(a.ring, x, z));
+        || t.buildings.some((b) => inRing(b.footprint, x, z))
+        || t.areas.some((a) => a.kind === 'water' && inRing(a.ring, x, z));
     const ground = streetGround(t);
     /** The wall nearest (x, z) closer than r, if any. */
     const wallNear = (x: number, z: number, r: number) => {
@@ -188,7 +179,7 @@ export function spawnsFor(t: GenTile, keep: readonly Keep[] = []): Spawn[] {
         for (let i = 0; i < n; i++) {
             const r = Math.min(8, Math.sqrt(area) * 0.15), ang = rand(`${a.id}b${i}`) * Math.PI * 2;
             const x = cx + Math.cos(ang) * r * rand(`${a.id}r${i}`), z = cz + Math.sin(ang) * r * rand(`${a.id}s${i}`);
-            if (inside(a.ring, x, z)) add('ball', x, z, `${a.id}${i}`);
+            if (inRing(a.ring, x, z)) add('ball', x, z, `${a.id}${i}`);
         }
     }
     for (const p of t.props) {
@@ -221,7 +212,7 @@ export function spawnsFor(t: GenTile, keep: readonly Keep[] = []): Spawn[] {
     for (const a of t.areas) {
         if (a.kind !== 'parking' || rand(a.id + 'cone') > 0.25) continue;
         const [cx, cz] = centroid(a.ring);
-        if (!inside(a.ring, cx, cz)) continue;
+        if (!inRing(a.ring, cx, cz)) continue;
         for (let i = 0; i < 3; i++) add('cone', cx + i * 1.2, cz, `${a.id}${i}`);
     }
     return want.slice(0, MAX_PER_TILE).map((s, k) => ({ id: propId(t.tx, t.ty, k), ...s }));

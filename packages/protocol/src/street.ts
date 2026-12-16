@@ -8,6 +8,7 @@
 // one that lands in the carriageway, on the kerb, on a crossing or by the rails is moved to the
 // nearest clear spot (just outside the kerb on its own side, at the same place along the road)
 // or dropped when none is near (inside a junction, inside a building).
+import { inRing } from './ring.ts';
 
 export type XZ = [number, number];
 
@@ -210,13 +211,4 @@ function project(x: number, z: number, s: Seg) {
     const u = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));
     const qx = s.ax + u * dx, qz = s.az + u * dz;
     return { qx, qz, d: Math.hypot(x - qx, z - qz) };
-}
-
-function inRing(ring: XZ[], x: number, z: number): boolean {
-    let r = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, zi] = ring[i], [xj, zj] = ring[j];
-        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) r = !r;
-    }
-    return r;
 }

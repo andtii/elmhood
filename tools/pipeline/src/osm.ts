@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RAW } from './paths.ts';
 import { fixLines } from './line-fixes.ts';
+import { inRing } from '../../../packages/protocol/src/ring.ts';
 
 export type XZ = [number, number];
 export type Tags = Record<string, string>;
@@ -104,14 +105,7 @@ function joinRings(segs: { nodes: number[] }[], pos: Map<number, XZ>): XZ[][] {
   return rings;
 }
 
-export function pointInRing(p: XZ, ring: XZ[]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, zi] = ring[i], [xj, zj] = ring[j];
-    if ((zi > p[1]) !== (zj > p[1]) && p[0] < ((xj - xi) * (p[1] - zi)) / (zj - zi) + xi) inside = !inside;
-  }
-  return inside;
-}
+export const pointInRing = (p: XZ, ring: XZ[]): boolean => inRing(ring, p[0], p[1]);
 
 /** Signed area in the x/z plane (positive = counter-clockwise when viewed from above, +y). */
 export function signedArea(ring: XZ[]): number {

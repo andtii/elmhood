@@ -12,6 +12,7 @@ import { decodeMid, type MidBlock } from '../../../apps/client/src/world/mid/for
 import { blockHeight, isLake, pngIndices } from '../../../apps/client/src/world/light/lightWork.ts';
 import { RAIL_BRIDGES } from '../../../packages/protocol/src/railBridges.ts';
 import { blockLakes } from '../../../apps/client/src/world/water/blockLakes.ts';
+import { inRing } from '../../../packages/protocol/src/ring.ts';
 
 export const LAKE_PX = 10, LAKE_BLOCK = 5000, LAKE_PER = LAKE_BLOCK / LAKE_PX;
 /** How deep inside a lake (pixels) its level is taken: the far blocks' heights are 50 m samples, so a lake's own
@@ -96,16 +97,6 @@ export function lakeShapes(blocks: Parameters<typeof lakeLevels>[0]): [number, n
     return [...shapes.values()];
 }
 
-/** Even-odd: is (x, z) inside `ring`? */
-function inside(ring: [number, number][], x: number, z: number): boolean {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i]!, b = ring[j]!;
-        if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
-    }
-    return c;
-}
-
 /** The level of the lake a town's water area overlaps most (sampled every 10 m inside it), or null: none with a level. */
 /** The level of the far blocks' lake at (x, z), or undefined. */
 export function lakeAt(x: number, z: number, out: ReturnType<typeof lakeLevels>): number | undefined {
@@ -121,7 +112,7 @@ export function lakeCover(a: { ring: [number, number][]; holes?: [number, number
     for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
     const step = Math.min(LAKE_PX, Math.max(1, Math.min(maxX - minX, maxZ - minZ) / 4));
     for (let z = minZ + step / 2; z < maxZ; z += step) for (let x = minX + step / 2; x < maxX; x += step) {
-        if (!inside(a.ring, x, z) || (a.holes ?? []).some((h) => inside(h, x, z))) continue;
+        if (!inRing(a.ring, x, z) || (a.holes ?? []).some((h) => inRing(h, x, z))) continue;
         n++; if (lakeAt(x, z, out) === l) k++;
     }
     return n ? k / n : 0;
@@ -147,7 +138,7 @@ export function areaLevel(a: { ring: [number, number][]; holes?: [number, number
     for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
     const votes = new Map<number, number>();
     for (let z = Math.floor(minZ / LAKE_PX) * LAKE_PX + LAKE_PX / 2; z < maxZ; z += LAKE_PX) for (let x = Math.floor(minX / LAKE_PX) * LAKE_PX + LAKE_PX / 2; x < maxX; x += LAKE_PX) {
-        if (!inside(a.ring, x, z) || (a.holes ?? []).some((h) => inside(h, x, z))) continue;
+        if (!inRing(a.ring, x, z) || (a.holes ?? []).some((h) => inRing(h, x, z))) continue;
         const bx = Math.floor(x / LAKE_BLOCK), by = Math.floor(-z / LAKE_BLOCK), blk = out.labelled.get(`${bx}_${by}`);
         if (!blk) continue;
         const i = Math.floor((x - bx * LAKE_BLOCK) / LAKE_PX), j = Math.floor((z + (by + 1) * LAKE_BLOCK) / LAKE_PX), name = blk.lake[j * LAKE_PER + i]!;
@@ -211,12 +202,12 @@ if (import.meta.main) {
         // a pond next to a lake, caught by a few of its 10 m pixels, keeps none
         const levels = water.map((a) => {
             // (a river under the railway's bridge is open there, its bed deeper than its water: it has the bridge's level)
-            const l = areaLevel(a, out) ?? RAIL_BRIDGES.find((b) => b.water !== undefined && b.line.some(([x, z]) => inside(a.ring, x, z)))?.water ?? null;
+            const l = areaLevel(a, out) ?? RAIL_BRIDGES.find((b) => b.water !== undefined && b.line.some(([x, z]) => inRing(a.ring, x, z)))?.water ?? null;
             if (l === null) return null;
             const inner: number[] = [];
             for (let j = 1; j < g.n - 1; j++) for (let i = 1; i < g.n - 1; i++) {
                 const x = g.origin[0] + i * g.step, z = g.origin[1] + j * g.step;
-                if (inside(a.ring, x, z) && !(a.holes ?? []).some((h) => inside(h, x, z))) inner.push(g.heights[j * g.n + i]!);
+                if (inRing(a.ring, x, z) && !(a.holes ?? []).some((h) => inRing(h, x, z))) inner.push(g.heights[j * g.n + i]!);
             }
             if (!inner.length) return l;
             inner.sort((p, q) => p - q);

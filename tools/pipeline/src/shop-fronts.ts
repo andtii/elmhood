@@ -3,7 +3,7 @@
 // between it and a shop that stands back from it, so in the towns a shop stood on the lawn. Pure, tested
 // (shop-fronts.test.ts); written as frontage paving (`fronts`) into streets.gen.json by build-streets.ts, drawn
 // by the ground as the pipeline's own frontage strips (world/ground/roads.ts): level with what it meets.
-import type { XZ } from './osm.ts';
+import { pointInRing, type XZ } from './osm.ts';
 
 export type FrontPlace = { id: string; kind: string; b?: string; door?: { x: number; z: number; nx: number; nz: number } };
 export type FrontInput = {
@@ -43,14 +43,6 @@ function segDist(p: XZ, a: XZ, b: XZ) {
   const d = sub(b, a), L2 = dot(d, d) || 1, t = Math.max(0, Math.min(1, dot(sub(p, a), d) / L2));
   return Math.hypot(a[0] + d[0] * t - p[0], a[1] + d[1] * t - p[1]);
 }
-function inRing(p: XZ, r: XZ[]) {
-  let c = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const [a, b] = r[i], [d, e] = r[j];
-    if ((b > p[1]) !== (e > p[1]) && p[0] < ((d - a) * (p[1] - b)) / (e - b) + a) c = !c;
-  }
-  return c;
-}
 function crosses(a: XZ, b: XZ, c: XZ, d: XZ) {
   const o = (p: XZ, q: XZ, r: XZ) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
   return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
@@ -85,7 +77,7 @@ export function shopFronts({ places, buildings, footprints, ways, paved = [], ba
   const out: { id: string; ring: XZ[]; depth: number; places: string[]; level?: 'walk'; dips?: XZ[] }[] = [];
   /** what is at p: a footway or path ('walk'), a pavement, square or car park ('pave'), a street, or nothing */
   const hit = (p: XZ): 'walk' | 'pave' | 'street' | null => {
-    if (paved.some((r) => inRing(p, r))) return 'pave';
+    if (paved.some((r) => pointInRing(p, r))) return 'pave';
     let walk = false;
     for (const r of ways) if (r.pts.some((_, i) => i > 0 && segDist(p, r.pts[i - 1], r.pts[i]) < r.width / 2)) { if (!r.walk) return 'street'; walk = true; }
     return walk ? 'walk' : null;
@@ -117,7 +109,7 @@ export function shopFronts({ places, buildings, footprints, ways, paved = [], ba
       if (ss.some((s, i) => across(at(s, 0.1), at(s, depth[i])))) continue;
       const inner: XZ[] = [];
       for (const [i, s] of ss.entries()) for (let o = 0.6; o < depth[i]; o += 1.5) inner.push(at(Math.min(s1 - 0.3, Math.max(s0 + 0.3, s)), o));
-      if (inner.some((p) => water.some((r) => inRing(p, r)) || footprints.some((r) => inRing(p, r)))) continue;
+      if (inner.some((p) => water.some((r) => pointInRing(p, r)) || footprints.some((r) => pointInRing(p, r)))) continue;
       const steep = ss.some((s, i) => {
         let prev = height(...at(s, 0.3));
         for (let o = 1.3; o <= depth[i] + 0.01; o += 1) { const h = height(...at(s, o)); if (Math.abs(h - prev) > STEEP) return true; prev = h; }
