@@ -10,10 +10,8 @@
 import { component } from 'sigx';
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type V3, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, gableRoof, type V3, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { TileWall } from '../../wall.ts';
-import { Signs } from '../../signs.ts';
 
 const C = {
     brick: new Color('#f4d8ae'),

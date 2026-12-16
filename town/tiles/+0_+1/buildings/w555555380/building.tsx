@@ -5,10 +5,8 @@
 // The gable roof has its ridge along the street, dark tiles and a white fascia. See refs.md.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { TileWall } from '../../wall.ts';
-import { Signs } from '../../signs.ts';
 
 const C = {
     brick: new Color('#d4b27c'),

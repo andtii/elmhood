@@ -14,12 +14,10 @@
 // also opens the arcade; pub-inside.ts: the room; pub-art.ts: its pictures; ../../halls.ts). See refs.md.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, Wall, addFlatRoof, createBuildingMaterial, frameBox, gableRoof, type GenBuilding, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Signs, TileWall, Wall, addFlatRoof, createBuildingMaterial, frameBox, gableRoof, type GenBuilding, type WindowOptions } from '@elmhood/town-kit';
 import { useRoom } from '../../../../../apps/client/src/hall/room.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
-import { TileWall } from '../../wall.ts';
-import { Signs } from '../../signs.ts';
 import { DOOR, FLOOR, PAVING, VR as PUB_V, WINDOW, columns, pubCollider } from './pub.ts';
 import { lid, roomSteps } from './pub-inside.ts';
 

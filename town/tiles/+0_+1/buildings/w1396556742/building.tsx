@@ -4,9 +4,8 @@
 // guessed. See refs.md.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, TileWall, createBuildingMaterial, gableRoof, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { TileWall } from '../../wall.ts';
 
 const C = {
     wood: new Color('#3f3833'),
