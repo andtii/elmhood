@@ -71,3 +71,4 @@ export * from './match.ts';
 export * from './aboard.ts';
 export * from './seats.ts';
 export * from './kommun.ts';
+export * from './gridHeight.ts';
