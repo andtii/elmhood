@@ -2,7 +2,7 @@
 // The generated massing in these colours, door towards the street. See ../../refs.md.
 import { component } from 'sigx';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
-import { buildHouse } from '../../house.ts';
+import { buildHouse } from '@elmhood/town-kit';
 
 export default component<BuildingDetailProps>((ctx) => {
     const house = buildHouse(ctx.props.gen, [5255.3, -9730.6], { wall: '#b8684a', roof: '#a24a36' });
