@@ -2,7 +2,7 @@
 // its double doors to the service road on the west. Drawn from the data; colours guessed. See refs.md.
 import { Color } from 'three';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { drawBlock } from '../../blocks.ts';
+import { drawBlock } from '@elmhood/town-kit';
 
 export default detail('Eneryda hall', (s) => drawBlock(s, {
     top: 6, storey: 3, walls: 'boards',
