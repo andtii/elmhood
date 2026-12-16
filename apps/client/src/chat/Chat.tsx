@@ -10,6 +10,7 @@ import { play, playing } from '../games/state.ts';
 import { eventsUi } from '../events/store.ts';
 import { historyUi } from '../hall/historyUi.ts';
 import { mapState } from '../map/store.ts';
+import { Icon } from '../hud/icons.tsx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptTaken } from '../hud/promptFree.ts';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
