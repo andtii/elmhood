@@ -192,6 +192,22 @@ They cost little (10 workers some 6 ms a second more than one, the runtime's own
 does it is the need itself: 50 spread players take 0.08 to 0.09 of the M4's cores, a `lite` gives 0.0625. Single runs mislead:
 25 players on a `lite` were from 9 to 114 ms late in seven equal runs.
 
+**No spare workers (`VELT_RESCUE=0`).** One worker thread isn't all there is: Velt 0.6 starts up to four spare ones when a worker seems stuck
+for 2 ms, which a server without a processor always seems to be. 50 spread, as it was against `VELT_RESCUE=0`, three runs of each on a `lite`, taken in turn:
+
+| | With spare workers | `VELT_RESCUE=0` |
+|---|---|---|
+| The whole server, processor ms a second (a `lite` gives 62.5) | 61, 62, 62 | 58, 57, 58 |
+| of it in the system's kernel | 26, 26, 27 | 20, 20, 21 |
+| Worker threads | 5 | 1 |
+| Held back, of the periods | 86, 92, 92 % | 56, 44, 62 % |
+| Snapshots late, 95 % | 137, 137, 198 ms | 79, 46, 95 ms |
+| With a whole core, one run: processor ms a second, late 95 % | 75, 27 ms | 59, 18 ms |
+
+So the live container has it set (`deploy/cloudflare/Dockerfile`), and `pnpm load`'s has whatever is set there; `VELT_RESCUE=1 pnpm load …` measures the
+other. What it costs: one long piece of work holds up everybody, for nobody else can take over. Keep long sums out of the server, or in pieces
+(as pool's shots). Velt 0.7 has another scheduler: take it out then and measure anew.
+
 **One processor.** `--size lite` and anything up to one core now runs on a single processor of the machine (`loadbox.ts`), as the live server
 shows one. Over ten processors a small quota is handed out in slices that get stranded on those no longer in use.
 

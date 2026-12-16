@@ -16,7 +16,7 @@ velt test        # here: the tests, some with clients against a server on port 0
 | `src/world.velt` | who is in the town and where, what each client hears (behind a `Mutex`) |
 | `src/bodies.velt`, `chat.velt`, `hideseek.velt`, `bikes.velt` | one feature each, kept inside `World` |
 | `src/traffic.velt` | finds the road graph and starts the car traffic |
-| `src/trains.velt`, `buses.velt`, `planes.velt`, `events.velt` | the outside world: fetched, kept, served over HTTP |
+| `src/trains.velt`, `buses.velt`, `planes.velt`, `events.velt` | the outside world: fetched (always with `askFeed` in `feeds.velt`, which has a time limit), kept, served over HTTP |
 | `src/token.velt` | join tokens and keys |
 
 ## Shared with the client
