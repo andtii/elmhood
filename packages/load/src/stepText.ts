@@ -57,8 +57,9 @@ function tripLines(r: Run): string[] {
         `Riktiga spelares tur och retur, snitt / 95 % / längst (en klocka: serverns): ${three(over(real, (b) => b.real!))}`,
     ];
 }
-/** Which figures mix the server's clock with the test's. */
-export const CLOCKS = 'Två klockor, serverns mot testets: hur sent uppdateringarna kom ("sent 50", "sent 95", den senaste tjugondelen och så flaskhalsen), "vägen" och spelarnas nytt på väg in. Går klockorna isär växer de utan att något är sent. Allt annat är mätt med en klocka: det inne i servern med serverns.';
+/** Which figures mix the server's clock with the test's; and in runs from before the way was held to one, that they may say too much. */
+const CLOCKS = 'Hur sent uppdateringarna kom ("sent 50", "sent 95", den senaste tjugondelen och så flaskhalsen) är tiden inne i servern, med serverns klocka, och vägen, som aldrig räknas längre än tur och retur blev med testets klocka. Två klockor, serverns mot testets, har bara spelarnas nytt på väg in och snabbaste vägen ut och in: går klockorna isär växer de utan att något är sent.';
+const TWO_CLOCKS = 'Två klockor, serverns mot testets: hur sent uppdateringarna kom ("sent 50", "sent 95", den senaste tjugondelen och så flaskhalsen), "vägen" och spelarnas nytt på väg in. De kan vara mycket för höga i det här testet: en enda felaktig avläsning av en klocka räckte, eller att klockorna gick isär. Allt annat är mätt med en klocka: det inne i servern med serverns.';
 
 /** The steps of a run, for its report; none when the server didn't tell of them. */
 export function stepLines(r: Run): string[] {
@@ -70,7 +71,7 @@ export function stepLines(r: Run): string[] {
     const queue = (pick: (b: Beat) => number) => { const v = Math.max(...beats.map(pick)); return v < 0 ? 'okänt' : `${decimals(v / 1024)} kB`; };
     return [
         `Den senaste tjugondelen, i snitt ${ms(s.reduce((a, b) => a + b, 0))}: ${STEPS.map((n, i) => `${n} ${decimals(s[i]!)}`).join(', ')}`,
-        CLOCKS,
+        r.held ? CLOCKS : TWO_CLOCKS,
         ...tripLines(r),
         `Att servern stod still syns av: ${SIGNS[stoodStill(r)]}`,
         ...table([

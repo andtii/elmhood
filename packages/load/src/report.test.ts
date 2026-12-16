@@ -75,13 +75,13 @@ test('the report begins with the bottleneck, and has every step behind it', () =
 
 test('there and back beat by beat, and which figures rest on two clocks', () => {
     const steps = [5, 100, 90, 0, 60, 45], trip = (out: number, into: number | null) => ({ round: [12.4, 20, 35] as [number, number, number], out, in: into });
-    const t = loadReport([run({ latestSteps: steps, rows: [row(95, { beat: beat(), trip: trip(0, null) }), row(100, { beat: beat({ real: [31, 40, 55.5] }), trip: trip(68.2, -67) }), row(105, { beat: beat({ real: [-1, -1, -1] }) })] })]);
+    const t = loadReport([run({ held: true, latestSteps: steps, rows: [row(95, { beat: beat(), trip: trip(0, null) }), row(100, { beat: beat({ real: [31, 40, 55.5] }), trip: trip(68.2, -67) }), row(105, { beat: beat({ real: [-1, -1, -1] }) })] })]);
     assert.match(t, /\n  snabbast +12 12\n  hälften +20 20\n  95 % +35 35\n/);
     assert.match(t, /\n  ut till spelaren +0 68\n  in till servern +- -67\n/);
     assert.ok(t.includes('(en klocka: serverns): 31 / 40 / 56\n'));
-    assert.ok(t.includes('\nTvå klockor, serverns mot testets: hur sent'));
+    assert.ok(t.includes('som aldrig räknas längre än tur och retur blev') && !t.includes('för höga'));
     assert.equal(Object.fromEntries(figures(run({ rows: [row(100, { trip: trip(0, 0) })] })))['Tur och retur: hälften, som mest'], '20 ms');
     // a test from before it was measured
     const old = loadReport([run({ latestSteps: steps, rows: [row(100, { beat: beat() })] })]);
-    assert.ok(!old.includes('Tur och retur') && old.includes('Två klockor'));
+    assert.ok(!old.includes('Tur och retur') && old.includes('\nTvå klockor, serverns mot testets: hur sent') && old.includes('för höga i det här testet'));
 });

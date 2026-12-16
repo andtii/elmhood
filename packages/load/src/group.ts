@@ -141,13 +141,14 @@ export class Group {
             const now = this.io.now(), made = parseFloat(t.slice(SNAPSHOT.length, SNAPSHOT.length + 24)), at = t.lastIndexOf(STEPS_AT);
             if (at > 0) {
                 const steps = JSON.parse(t.slice(at + STEPS_AT.length, -1)) as number[];
-                for (const one of s.follow.hear(made, steps, now)) { this.late.add(one.late); this.tail.add(one.late, one.steps); }
                 const echo = t.lastIndexOf(ECHO_AT, at);
+                let trip: number | null = null;
                 if (echo > 0) {
-                    const ms = s.trips.hear(made + steps[SINCE]!, JSON.parse(t.slice(echo + ECHO_AT.length, at)) as number[], now);
+                    const ms = trip = s.trips.hear(made + steps[SINCE]!, JSON.parse(t.slice(echo + ECHO_AT.length, at)) as number[], now);
                     this.round.add(ms);
                     this.quickest = this.quickest < 0 ? tenth(ms) : Math.min(this.quickest, tenth(ms));
                 }
+                for (const one of s.follow.hear(made, steps, now, trip)) { this.late.add(one.late); this.tail.add(one.late, one.steps); }
                 return;
             }
             // (a server that says nothing of its steps: later than the quickest)

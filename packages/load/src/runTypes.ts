@@ -68,6 +68,8 @@ export type Run = {
     slow: boolean;
     /** the steps of the latest twentieth of all snapshots (ms, steps.ts) */
     latestSteps?: number[];
+    /** the way is held to what there and back says (steps.ts `Follow`); not in runs from before, which may say too much */
+    held?: boolean;
     /** test players the server still had afterwards: 0, or it isn't known (-1) */
     left: number;
     memLimit: number; cpuLimit: number;

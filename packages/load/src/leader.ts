@@ -84,7 +84,7 @@ export class Leader {
             } else if (asked.at !== 'spread') around = { x: PLACES[asked.at].x, z: PLACES[asked.at].z, r: GATHERED };
             const groups = Math.ceil(setup.players / PER_OBJECT);
             const run: Run = {
-                id, setup, commit, started: io.now(), ended: null, why: null, text: '', rows: [], first: null, sent: 0, errors: 0, error: '', half: -1, late: -1, latest: -1, slow: false, left: -1,
+                id, setup, commit, started: io.now(), ended: null, why: null, text: '', rows: [], first: null, sent: 0, errors: 0, error: '', half: -1, late: -1, latest: -1, slow: false, held: true, left: -1,
                 memLimit: before.memLimit, cpuLimit: before.cpuLimit,
             };
             this.g = { run, groups, strained: 0, silent: 0, clean: strains(sampleOf(before.now), before.memLimit, []).length === 0, late: [], own: [], tail: [] };
