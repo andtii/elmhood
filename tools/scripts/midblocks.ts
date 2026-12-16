@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
+import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
@@ -84,15 +85,6 @@ export function midBuilding(b: MidTile['buildings'][0]): MidBuilding | null {
     return { cx: o.cx, cz: o.cz, angle: o.angle, len: o.len, wid: o.wid, base: b.base, height: Math.max(b.height - roofH, 2), roofH, roof, rgb: wallRgb(b.kind, b.id) };
 }
 
-/** Bilinear height in a tile's grid (as world/terrain.ts samples it). */
-function sample(g: MidTile['terrain'][0], x: number, z: number) {
-    const fx = Math.min(Math.max((x - g.origin[0]) / g.step, 0), g.n - 1.0001);
-    const fz = Math.min(Math.max((z - g.origin[1]) / g.step, 0), g.n - 1.0001);
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = g.heights, n = g.n;
-    const a = h[j * n + i]!, b = h[j * n + i + 1]!, c = h[(j + 1) * n + i]!, d = h[(j + 1) * n + i + 1]!;
-    return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
-}
-
 /** One block's bytes from the tiles in it (any others are ignored), or null when it has none. */
 export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | null {
     const tiles = all.filter((t) => Math.floor(t.tx / 4) === bx && Math.floor(t.ty / 4) === by);
@@ -111,7 +103,7 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = c.x + i * step, z = c.z + j * step;
         const t = tileAt(Math.min(x, c.x + MID - 0.01), Math.max(z, c.z + 0.01)) ?? tileAt(x - 1, z + 1);
-        const h = t ? sample(t.terrain[0]!, x, z) : NaN;
+        const h = t ? sampleGrid(t.terrain[0]!, x, z) : NaN;
         heights[j * n + i] = h;
         if (Number.isFinite(h) && !Number.isFinite(fill)) fill = h;
     }

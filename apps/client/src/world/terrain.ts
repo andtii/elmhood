@@ -1,6 +1,6 @@
-// Height lookup across all loaded tiles (bilinear over each tile's sample grid).
+// Height lookup across all loaded tiles (bilinear over each tile's sample grid, gridHeight.ts).
 import type { GenTile } from '@elmhood/town-kit';
-import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge, tileId, tileOfWorld } from '@elmhood/protocol';
+import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge, sampleGrid, tileId, tileOfWorld } from '@elmhood/protocol';
 import { platformTopIn } from './ground/platformTop.ts';
 
 const grids = new Map<string, GenTile['terrain'][0]>();
@@ -24,16 +24,6 @@ export function heightAt(x: number, z: number): number | null {
     return sampleGrid(g, x, z);
 }
 
-export function sampleGrid(g: GenTile['terrain'][0], x: number, z: number): number {
-    const fx = Math.min(Math.max((x - g.origin[0]) / g.step, 0), g.n - 1.0001);
-    const fz = Math.min(Math.max((z - g.origin[1]) / g.step, 0), g.n - 1.0001);
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const h = g.heights, n = g.n;
-    // matches the triangle split used by the terrain mesh (diagonal from (i,j) to (i+1,j+1))
-    const a = h[j * n + i], b = h[j * n + i + 1], c = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1];
-    return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
-}
-
 /** Floors raised over the ground by something in the world (a rink's level pad, skating/Rinks.tsx):
  *  each answers the height of its top at (x, z), or null where it isn't. */
 const floors = new Map<string, (x: number, z: number) => number | null>();
@@ -54,4 +44,4 @@ export function standAt(x: number, z: number): number | null {
 }
 const NO_ROOM = 4;
 
-export { TILE_SIZE };
+export { TILE_SIZE, sampleGrid };

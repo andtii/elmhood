@@ -13,6 +13,7 @@ import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { bankAt, banksNear, FRONT, SIDE, withBank, type Bank, type Overpass } from './banks.ts';
 import { LIGHT, LAKE_N } from './size.ts';
+import { gridHeight, onSplit } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { bedGround, inOpening, underBridges } from '../../../../../packages/protocol/src/railBridges.ts';
 
 /** A cell's side (m) and its lake pixels per side: size.ts. */
@@ -438,11 +439,8 @@ export function mid(pts: [number, number][]): [number, number] {
 
 /** The ground of a cell at world (x, z), as its mesh has it (the same triangle split as the tiles' terrain). */
 export function cellHeight(cell: LightCell, x: number, z: number): number {
-    const c = cellCorner(cell.tx, cell.ty), n = LIGHT_N;
-    const fx = Math.min(Math.max((x - c.x) / LIGHT_STEP, 0), n - 1.0001), fz = Math.min(Math.max((z - c.z) / LIGHT_STEP, 0), n - 1.0001);
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = cell.heights;
-    const a = h[j * n + i]!, bb = h[j * n + i + 1]!, cc = h[(j + 1) * n + i]!, d = h[(j + 1) * n + i + 1]!;
-    return u > v ? a + (bb - a) * u + (d - bb) * v : a + (d - cc) * u + (cc - a) * v;
+    const c = cellCorner(cell.tx, cell.ty);
+    return gridHeight(cell.heights, LIGHT_N, LIGHT_STEP, c.x, c.z, x, z);
 }
 
 /** The rails of `data` within `margin` m of cell (tx, ty), as segments for `graded`. */
@@ -589,8 +587,7 @@ export function groundAt(b: MidBlock, rails: RailSegs, x: number, z: number, lak
         return h;
     };
     const i = Math.floor(x / LIGHT_STEP), j = Math.floor(z / LIGHT_STEP), u = x / LIGHT_STEP - i, v = z / LIGHT_STEP - j;
-    const a = V(i, j), bb = V(i + 1, j), c = V(i, j + 1), d = V(i + 1, j + 1);
-    return u > v ? a + (bb - a) * u + (d - bb) * v : a + (d - c) * u + (c - a) * v;
+    return onSplit(V(i, j), V(i + 1, j), V(i, j + 1), V(i + 1, j + 1), u, v);
 }
 
 /** What a house in cell (tx, ty) may not stand on, and the ground it stands on (houses.ts, houseBuild.ts): the same

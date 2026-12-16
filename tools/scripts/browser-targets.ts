@@ -4,6 +4,8 @@
 // fixed order), so every run walks the same lines; when the tile changes, the pick follows it.
 // Pure (no I/O), tested in browser-targets.test.ts.
 
+import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
+
 export type XZ = [number, number];
 type Grid = { step: number; n: number; origin: XZ; heights: number[] };
 export type TileLike = {
@@ -31,15 +33,6 @@ const LEVEL = 0.5;
  *  car that meets a player standing in its lane stops, waits and nudges past (AGENTS.md section 14),
  *  which moved a waiting player and left the next one pinned. */
 export const OFF_ROAD = 1.5;
-
-export function sampleGrid(g: Grid, x: number, z: number): number {
-    const fx = Math.min(Math.max((x - g.origin[0]) / g.step, 0), g.n - 1.0001);
-    const fz = Math.min(Math.max((z - g.origin[1]) / g.step, 0), g.n - 1.0001);
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const h = g.heights, n = g.n;
-    const a = h[j * n + i], b = h[j * n + i + 1], c = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1];
-    return u > v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
-}
 
 /** Distance from p to the segment a–b. */
 export function segDist(p: XZ, a: XZ, b: XZ): number {

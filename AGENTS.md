@@ -46,6 +46,7 @@ Where shared things live:
 | Messages, limits, rules and numbers that the server and the client both know | `packages/protocol/` |
 | A match over the network: seats, dropping out, joining under way, smooth movement | `packages/gamekit/` (`docs/design/game-engine.md`): a new game fills in its rules, nothing else |
 | The rules of the games played on it | `packages/sports/` |
+| The ground's height between the samples of a grid, as its mesh is drawn | `packages/protocol/src/gridHeight.ts` |
 | Building parts, yards, roofs, materials for anything in the town | `packages/town-kit/` (section 5) |
 | Cars' lanes and motion | `packages/traffic/` |
 | Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
