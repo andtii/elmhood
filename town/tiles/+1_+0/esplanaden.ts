@@ -3,10 +3,11 @@
 // banners (refs.md). All but a few of these things stand in tile +0_+0's square, which begins at
 // x = 250; the ground there is worked out below.
 import { Color } from 'three';
-import { frameBox, type LocalFrame, type MeshBuilder, type SignSheet } from '@elmhood/town-kit';
+import {
+    armchairs, bed, bench, bikeHoops, bollard, bowl, cafeTable, frameBox, lampPost, litterBin, sortingBin, summer, treePit,
+    type LocalFrame, type MeshBuilder, type SignSheet, type UV, type Yard,
+} from '@elmhood/town-kit';
 import type { Lamp } from '../../../apps/client/src/sky/lamps.ts';
-import { armchairs, bed, bench, bikeHoops, bollard, bowl, cafeTable, lampPost, litterBin, sortingBin, summer, treePit, type Yard } from './furniture.ts';
-import type { UV } from './kit.ts';
 
 /** The zebra crossing on the street's centre line; the street runs a little differently north and south of it. */
 const X0 = 233.05, Z0 = -159.66, NORTH: UV = [0.1784, -0.984], SOUTH: UV = [0.1715, -0.9852];

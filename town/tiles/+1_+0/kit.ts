@@ -1,13 +1,11 @@
 // What the hand-detailed buildings of tile +1_+0 share: the scaffolding round a building (its
-// frame, walls, signs, meshes and cleaning up), rows of windows, shop glazing and turned roofs.
+// frame, walls, signs, meshes and cleaning up), rows of windows and shop glazing.
 import { Color, Group, Mesh } from 'three';
 import {
     LocalFrame, MeshBuilder, SignSheet, createBuildingMaterial, footprintUV, glaze, ringWalls,
-    type GenBuilding, type TileWall, type V3, type Wall, type WindowOptions,
+    type GenBuilding, type TileWall, type UV, type Wall, type WindowOptions,
 } from '@elmhood/town-kit';
 import { inParts } from '../../../apps/client/src/world/steps.ts';
-
-export type UV = [number, number];
 
 export type Build = {
     g: GenBuilding;
@@ -99,18 +97,4 @@ export const plainWindow = (frame: Color, sashes = 2): WindowOptions =>
 /** Shop glazing from a0 to a1: sheets of glass in frames, each about `bay` metres wide. */
 export function glazing(w: Wall, a0: number, a1: number, y0: number, y1: number, frame: Color, bay = 2) {
     for (const a of spread(a0, a1, bay)) glaze(w, a, y0, (a1 - a0) / Math.max(1, Math.round((a1 - a0) / bay)), y1 - y0, { frame, fw: 0.06, seed: Math.abs((a * 0.37) % 1) });
-}
-
-/** A many-sided turned shape (a dome, a turret) round (cu, cv): `profile` is [radius, height] from the bottom up. */
-export function lathe(m: MeshBuilder, f: LocalFrame, cu: number, cv: number, profile: readonly UV[], col: Color, sides = 10) {
-    for (let k = 0; k + 1 < profile.length; k++) {
-        const [r0, y0] = profile[k], [r1, y1] = profile[k + 1];
-        for (let i = 0; i < sides; i++) {
-            const t0 = (i / sides) * Math.PI * 2, t1 = ((i + 1) / sides) * Math.PI * 2, tm = (t0 + t1) / 2;
-            const P = (r: number, t: number, y: number): V3 => f.P(cu + Math.cos(t) * r, cv + Math.sin(t) * r, y);
-            const n = f.N(Math.cos(tm) * (y1 - y0), Math.sin(tm) * (y1 - y0), r0 - r1);
-            if (r1 < 0.01) m.tri(P(r0, t0, y0), P(r0, t1, y0), P(0, 0, y1), col, n);
-            else m.quad(P(r0, t0, y0), P(r0, t1, y0), P(r1, t1, y1), P(r1, t0, y1), col, n);
-        }
-    }
 }
