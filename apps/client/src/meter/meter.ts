@@ -5,6 +5,7 @@ import { hud, me } from '../state.ts';
 import { stats as physics } from '../physics/loop.ts';
 import { cause, Frames, HITCH } from './frames.ts';
 import { take, tiles, timing, add } from './timing.ts';
+import { waits } from '../world/shadersAhead.ts';
 import { runTrial } from './trial.ts';
 import type { Stage } from './parts.ts';
 
@@ -177,6 +178,7 @@ export function report(): string {
         `rutor ${hud.tilesLoaded} (på väg ${tiles.coming}), senast ${tiles.last || '-'} ${tiles.ms.toFixed(0)} ms; fysik ${physics.tickMs.toFixed(2)} ms per tick, ${physics.bodies} kroppar${Number.isNaN(heap) ? '' : `; minne ${heap} MB`}`,
         `skärm ${innerWidth}x${innerHeight} (x${devicePixelRatio}), bild ${c?.width ?? 0}x${c?.height ?? 0}; kärnor ${navigator.hardwareConcurrency ?? '?'}`,
         `grafikkort: ${(info && g?.getParameter(info.UNMASKED_RENDERER_WEBGL)) || g?.getParameter(g.RENDERER) || '?'}`,
+        `shaders: ${waits.n}, görs ${waits.beside ? 'bredvid spelet' : 'medan spelet väntar'}; längst till klar ${waits.ready.toFixed(0)} ms, längsta väntan ${waits.ask.toFixed(0)} ms, längsta första ritning ${waits.draw.toFixed(0)} ms`,
         `webbläsare: ${navigator.userAgent}`,
         ...(trial.result ? [trial.result] : []),
     ].join('\n');

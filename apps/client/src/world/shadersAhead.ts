@@ -4,7 +4,7 @@
 // yet isn't drawn: it is compiled after the frame, a few at a time, by the driver beside the page
 // (KHR_parallel_shader_compile), and drawn as soon as it is ready. What should show all at once (a
 // tile) asks for its shaders first (`shadersFor`). Where the browser can't compile beside the page
-// (WebKit: Safari, every browser on an iPad), they are compiled here, one at a time within the
+// (perhaps Safari on an iPad: the overlay's report tells, `waits`), they are compiled here, one at a time within the
 // frame's share, instead of all together in the frame that first draws them.
 import { Mesh, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three';
 
@@ -16,6 +16,11 @@ type Made = { currentProgram?: { getUniforms(): unknown } };
 
 /** Off while the picture is priced (meter/parts.ts): that draws with materials of its own, at once. */
 export const ahead = { on: true };
+
+/** What the shaders have cost on this device, for the overlay's report: how many, whether the driver makes them
+ *  beside the page, the longest one took from started to ready, and the longest the page stood still for one (ms):
+ *  asking for it, or drawing with it the first time. */
+export const waits = { n: 0, beside: true, ready: 0, ask: 0, draw: 0 };
 
 /** A shader still not ready after this (ms) is drawn with all the same: better a stall than nothing. */
 const PATIENCE = 4000;
@@ -42,24 +47,35 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
     const direct = gl.renderBufferDirect;
     /** the driver compiles beside the page (KHR_parallel_shader_compile); without compile and properties, as if it did */
     const parallel = !gl.compile || !gl.properties || (gl.extensions?.has('KHR_parallel_shader_compile') ?? true);
+    waits.beside = parallel;
+    /** the ready ones that nothing has been drawn with yet */
+    const undrawn = new Set<string>();
+    let first = false;
 
     const may = (m: Material, o: Drawn): boolean => {
         if ((m as { isShaderMaterial?: boolean }).isShaderMaterial) return true;   // our own, small: the sky
         const kind = kindOf(o), bits = known.get(m) ?? 0;
         if (bits & (1 << kind)) return true;
         const shader = shaderOf(m, kind);
-        if (ready.has(shader)) { known.set(m, bits | (1 << kind)); return true; }
+        if (ready.has(shader)) { first = undrawn.delete(shader); known.set(m, bits | (1 << kind)); return true; }
         if (!waiting.has(shader)) waiting.set(shader, { o, since: -1, then: [] });
         return false;
     };
     const end = (shader: string, w: Waiting) => {
         if (waiting.get(shader) !== w) return;
-        waiting.delete(shader); ready.add(shader);
+        waiting.delete(shader); ready.add(shader); undrawn.add(shader);
+        waits.n++; waits.ready = Math.max(waits.ready, now() - w.since);
         for (const f of w.then) f();
     };
     const mine: typeof direct = function (camera, sc, geometry, material, object, group) {
         // (the shadow map is drawn with no scene, and with small shaders)
-        if ((sc as unknown) !== scene || !ahead.on || may(material, object) || gl.getRenderTarget()) direct.call(gl, camera, sc, geometry, material, object, group);
+        first = false;
+        if ((sc as unknown) !== scene || !ahead.on || may(material, object) || gl.getRenderTarget()) {
+            if (!first) { direct.call(gl, camera, sc, geometry, material, object, group); return; }
+            const t = now();
+            direct.call(gl, camera, sc, geometry, material, object, group);
+            waits.draw = Math.max(waits.draw, now() - t);
+        }
     };
     gl.renderBufferDirect = mine;
 
@@ -78,10 +94,12 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
                 const alone = { traverse: (f: (o: Object3D) => void) => f(w.o), traverseVisible: () => {} } as unknown as Object3D;
                 if (parallel) gl.compileAsync(alone, camera, scene).then(done, done);
                 else {
-                    // without the driver compiling beside the page (WebKit), three.js says a program is ready at once and
+                    // without the driver compiling beside the page, three.js says a program is ready at once and
                     // the driver compiles it when it is first drawn: a tile's or the town's dozens in one frame. Here,
                     // one at a time within the frame's share instead: made, and waited for, now.
+                    const t = now();
                     for (const m of gl.compile!(alone, camera, scene)) (gl.properties!.get(m) as Made).currentProgram?.getUniforms();
+                    waits.ask = Math.max(waits.ask, now() - t);
                     done();
                 }
                 if (now() - t0 >= ms) break;
@@ -102,7 +120,7 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
         },
         forget() {
             const old = [...waiting.values()];
-            ready.clear(); waiting.clear(); known = new WeakMap();
+            ready.clear(); undrawn.clear(); waiting.clear(); known = new WeakMap();
             for (const w of old) for (const f of w.then) f();
         },
         stop() { if (gl.renderBufferDirect === mine) gl.renderBufferDirect = direct; },
