@@ -1,48 +1,10 @@
 // Badminton's sounds, made on the spot (no files): the racket's swish, the shuttle off the strings
 // (a crack for a smash, a tick for a net shot), the net, the shuttle on the floor, a point's
 // whistle, the end. Through the soundscape's bus (section 26), like the court games'.
-import { ambienceBus } from '../ambience/bus.ts';
+import { synth } from '../ambience/synth.ts';
 import type { BadEvent } from './sim.ts';
 
-let noise: AudioBuffer | null = null;
-function noiseOf(ac: AudioContext) {
-    if (noise) return noise;
-    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return noise;
-}
-function out(gain: number) {
-    const { ac, master } = ambienceBus();
-    if (ac.state !== 'running') return null;
-    const g = ac.createGain();
-    g.gain.value = gain;
-    g.connect(master);
-    return { ac, g, t: ac.currentTime };
-}
-function tone(freq: number, len: number, gain: number, type: OscillatorType = 'sine', at = 0, slide = 1) {
-    const o = out(gain);
-    if (!o) return;
-    const { ac, g, t } = o, s = ac.createOscillator();
-    s.type = type;
-    s.frequency.setValueAtTime(freq, t + at);
-    if (slide !== 1) s.frequency.exponentialRampToValueAtTime(freq * slide, t + at + len);
-    g.gain.setValueAtTime(0.0001, t + at);
-    g.gain.exponentialRampToValueAtTime(gain, t + at + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-    s.connect(g); s.start(t + at); s.stop(t + at + len + 0.05);
-}
-function hiss(len: number, gain: number, freq: number, q = 1, at = 0, attack = 0.004) {
-    const o = out(gain);
-    if (!o) return;
-    const { ac, g, t } = o, s = ac.createBufferSource(), f = ac.createBiquadFilter();
-    s.buffer = noiseOf(ac);
-    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-    g.gain.setValueAtTime(0.0001, t + at);
-    g.gain.exponentialRampToValueAtTime(gain, t + at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-    s.connect(f); f.connect(g); s.start(t + at); s.stop(t + at + len + 0.05);
-}
+const { tone, hiss } = synth({ tone: 0.005, hiss: 0.004 });
 
 export function badSound(events: BadEvent[], seat: number) {
     for (const e of events) {
