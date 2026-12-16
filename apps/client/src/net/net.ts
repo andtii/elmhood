@@ -1,6 +1,7 @@
 // WebSocket client: sends our state at TICK_HZ, keeps a short history of every remote entity
 // so they can be drawn ~100 ms in the past (smooth interpolation), extrapolating with velocity
 // when packets are late (matters once cars move fast).
+import { myCostume } from '../heroes/suit.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
@@ -219,6 +220,7 @@ function sendState() {
     travel.arrived = false;
     send({ type, state: {
         ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined, aboard: aboard.at,
+        costume: myCostume() || undefined,
     } });
 }
 

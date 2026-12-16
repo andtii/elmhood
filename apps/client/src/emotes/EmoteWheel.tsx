@@ -1,8 +1,8 @@
 // The emote wheel: E (or the button on touch screens) pops it up in the middle of the screen; a
-// click on an emote plays it, a click outside the wheel or E again closes it. 1–4 pick too.
+// click on an emote plays it, a click outside the wheel or E again closes it. 1–N pick too.
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
-import { EMOTES, emotes, pick, toggleWheel } from './state.ts';
+import { emotes, pick, toggleWheel, wheelEmotes } from './state.ts';
 import './emotes.css';
 import { gameKey } from '../hud/panels.ts';
 
@@ -13,14 +13,16 @@ export const EmoteWheel = component((ctx) => {
         if (e.code === 'KeyE') { toggleWheel(); ui.hover = -1; return; }
         if (!emotes.open) return;
         if (e.code === 'Escape') toggleWheel(false);
-        const n = Number(e.key);
-        if (n >= 1 && n <= EMOTES.length) pick(EMOTES[n - 1].id);
+        const list = wheelEmotes(), n = Number(e.key);
+        if (n >= 1 && n <= list.length) pick(list[n - 1].id);
     };
     window.addEventListener('keydown', onKey);
     ctx.onUnmounted(() => window.removeEventListener('keydown', onKey));
 
     const R = 92; // px from the centre to each emote
-    return () => (
+    return () => {
+        const EMOTES = wheelEmotes();
+        return (
         <>
             {emotes.open && (
                 <div class="em-backdrop" onPointerDown={(e: PointerEvent) => { if (e.target === e.currentTarget) toggleWheel(false); }}>
@@ -46,5 +48,6 @@ export const EmoteWheel = component((ctx) => {
                 </div>
             )}
         </>
-    );
+        );
+    };
 });

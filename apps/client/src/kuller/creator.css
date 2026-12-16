@@ -22,6 +22,7 @@
 .kc-btn:focus-visible, .kc-pill:focus-visible, .kc-swatch:focus-visible { outline: 3px solid var(--smorgul); outline-offset: 3px; }
 .kc-right { padding-top: 6px; }
 .kc h2 { margin: 18px 0 10px; font-size: 21px; font-weight: 600; }
+.kc h2 .kc-tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #F2C14E; color: #2E3A5C; font: 600 12px Nunito, sans-serif; vertical-align: middle; }
 .kc-right > h2:first-child { margin-top: 0; }
 .kc-swatches { display: flex; flex-wrap: wrap; gap: 12px; }
 .kc-swatch { width: 52px; height: 52px; min-width: 44px; min-height: 44px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px #0000000d; }

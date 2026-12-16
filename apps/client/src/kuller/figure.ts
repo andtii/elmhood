@@ -15,6 +15,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { KULLER, type CharacterLook } from './look.ts';
 import { figureDepthMaterial, figureMaterial } from './material.ts';
 import { FigureSkeleton } from './bones.ts';
+import { addCostume, suited, type Costume } from './costume.ts';
 
 /** Bone indices. */
 export const FB = {
@@ -60,7 +61,9 @@ class Builder {
 const ell = (rx: number, ry: number, rz: number, w = 12, h = 8) => new SphereGeometry(1, w, h).scale(rx, ry, rz);
 const shade = (c: Color, f: number) => c.clone().multiplyScalar(f);
 
-export function buildFigure(look: CharacterLook, child = false) {
+/** `costume`: a suit over the figure for a day's event (costume.ts). */
+export function buildFigure(look: CharacterLook, child = false, costume?: Costume) {
+    if (costume) look = suited(look, costume);
     const k = child ? 0.8 : 1;
     const top = child ? 1.225 : 1.75;
     const R = 0.24 * k, base = 0.27 * k;
@@ -76,7 +79,8 @@ export function buildFigure(look: CharacterLook, child = false) {
     const trousers = new Color(look.trousers), knit = new Color(look.knit);
     const kinder = skin.clone().lerp(new Color(KULLER.kind), 0.45);
     const nose = shade(skin, 0.86).lerp(new Color('#a0522d'), 0.08);
-    const shoes = new Color('#26304A');
+    const shoes = new Color(costume?.boots ?? '#26304A');
+    const handColour = costume ? new Color(costume.hands) : child ? knit : skin;
 
         /** Lathe from a profile listed top to bottom (lathes face outwards when listed bottom-up). */
     const latheDown = (pts: number[][], seg: number, start?: number, len?: number) =>
@@ -214,7 +218,7 @@ export function buildFigure(look: CharacterLook, child = false) {
 
     // --- hands (mittens for children) and legs
     for (const s of [1, -1]) {
-        b.add(ell(0.062 * k, 0.062 * k, 0.062 * k, 12, 10).translate(s * hand.x, hand.y, hand.z), child ? knit : skin, s > 0 ? FB.handR : FB.handL);
+        b.add(ell(0.062 * k, 0.062 * k, 0.062 * k, 12, 10).translate(s * hand.x, hand.y, hand.z), handColour, s > 0 ? FB.handR : FB.handL);
         const bone = s > 0 ? FB.legR : FB.legL;
         const lp = [[0.0001, legTop], [0.074 * k, legTop - 0.02 * k], [0.074 * k, 0.09 * k], [0.0001, 0.08 * k]];
         if (look.bottom === 'trousers') b.add(latheDown(lp, 12).translate(s * legX, 0, 0), trousers, bone);
@@ -231,6 +235,8 @@ export function buildFigure(look: CharacterLook, child = false) {
         const sk = [[J - 0.002 * k, yb - 0.02 * k], [J + 0.02 * k, yb - R + 0.01 * k], [J + 0.055 * k, legTop - 0.11 * k], [0.0001, legTop - 0.1 * k]];
         b.add(latheDown(sk, 24).scale(1, 1, DEPTH), trousers, FB.body);
     }
+
+    if (costume) addCostume((g, c, bone) => b.add(g, c, bone), { k, top, R, yc, yb, base, jacketTop, eyeY, mouthY, J, DEPTH, front, faceAt, body: FB.body }, costume);
 
     const geo = mergeGeometries(b.parts, false)!;
     for (const g of b.parts) g.dispose();

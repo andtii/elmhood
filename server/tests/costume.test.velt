@@ -1,0 +1,67 @@
+// A costume over the figure (packages/protocol/src/costume.ts): a player's state may carry one of
+// PLAYER_COSTUMES and the others see it in snapshots; an unknown name is dropped.
+import { PROTOCOL_VERSION } from "../src/protocol";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { playerCostume } from "../../packages/protocol/src/costume";
+
+export function test_only_known_costumes_go_on() {
+  assertEq(playerCostume("rustning"), "rustning");
+  assertEq(playerCostume("cape"), "");
+  assertEq(playerCostume(undefined), "");
+}
+
+async function state(ws: WebSocket, x: number, costume: string) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle", costume } }));
+}
+
+// Reads snapshots until one lists both players; returns the costume of the one at x ("-" for none), "?" if none comes.
+async function costumeOf(ws: WebSocket, x: number): Promise<string> {
+  let i = 0;
+  while (i < 60) {
+    const m = await ws.receive();
+    if (m == null) {
+      return "?";
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot" && msg.entities.length == 2) {
+      for (const e of msg.entities) {
+        if (e.x == x) {
+          return e.costume ?? "-";
+        }
+      }
+    }
+    i++;
+  }
+  return "?";
+}
+
+async function until(ws: WebSocket, x: number, want: string): Promise<string> {
+  let seen = await costumeOf(ws, x);
+  let i = 0;
+  while (seen != want && i < 30) {
+    seen = await costumeOf(ws, x);
+    i++;
+  }
+  return seen;
+}
+
+export async function test_costume_is_relayed() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await ann.send(JSON.stringify({ type: "hello", name: "ann", version: PROTOCOL_VERSION }));
+  await bo.send(JSON.stringify({ type: "hello", name: "bo", version: PROTOCOL_VERSION }));
+  await state(ann, 10, "");
+  await state(bo, 12, "");
+  assertEq(await until(bo, 10, "-"), "-");
+  await state(ann, 10, "rustning");
+  assertEq(await until(bo, 10, "rustning"), "rustning");
+  await state(ann, 10, "kappa");
+  assertEq(await until(bo, 10, "-"), "-");
+  await ann.close();
+  await bo.close();
+  server.close();
+}

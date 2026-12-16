@@ -38,6 +38,8 @@ export type EntityState = {
   aboard?: Aboard;
   /** Sitting on a seat in a room: its name ('room/<hall>/<n>', roomSeat.ts); whose it is the server settles. */
   seat?: string;
+  /** A costume over the figure, for a day's event: one of PLAYER_COSTUMES (costume.ts). */
+  costume?: string;
 };
 
 /** Where an entity is, 15 times a second. Who it is comes once, in a Peer. */

@@ -32,6 +32,7 @@ import { AreaTraffic } from "./traffic";
 import { type Aboard, okAboard, trainSeat } from "../../packages/protocol/src/aboard";
 import { SeatTable } from "../../packages/protocol/src/seats";
 import { roomSeat } from "../../packages/protocol/src/roomSeat";
+import { playerCostume } from "../../packages/protocol/src/costume";
 
 /** What `update` says when somebody else sits in the seat of a train (they stand there instead). */
 export const SEAT_TAKEN: string = "någon annan sitter där";
@@ -822,6 +823,9 @@ export class World {
     }
     // the others hear of a room seat only while it is theirs
     s.seat = room != "" && !taken ? room : undefined;
+    // a costume (costume.ts): only those the clients know go on
+    const dress = playerCostume(s.costume);
+    s.costume = dress != "" ? dress : undefined;
     // a page sends its state 15 times a second, standing still too: the same one is encoded once
     if (!m.hasState || !sameState(m.state, s) || !sameAboard(m.aboard, a)) {
       m.snap = "";
@@ -1662,7 +1666,8 @@ export class World {
 /** Whether two states show the same to others. */
 function sameState(a: EntityState, b: EntityState): bool {
   return a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && a.vx == b.vx && a.vy == b.vy && a.vz == b.vz
-    && a.kind == b.kind && a.anim == b.anim && (a.talk ?? false) == (b.talk ?? false) && (a.seat ?? "") == (b.seat ?? "");
+    && a.kind == b.kind && a.anim == b.anim && (a.talk ?? false) == (b.talk ?? false) && (a.seat ?? "") == (b.seat ?? "")
+    && (a.costume ?? "") == (b.costume ?? "");
 }
 
 /** Whether two places in a train are the same (both none too). */
@@ -1681,6 +1686,7 @@ function entityOf(oid: i64, o: Member): Entity {
     x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
     aboard: copied(o.aboard),
     seat: s.seat != null ? s.seat.clone() : undefined,
+    costume: s.costume != null ? s.costume.clone() : undefined,
   };
 }
 

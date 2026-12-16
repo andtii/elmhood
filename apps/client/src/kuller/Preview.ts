@@ -8,6 +8,7 @@ import {
 import { buildFigure } from './figure.ts';
 import { makeFigureAnimator, type Expression, type FigureAnim } from './animate.ts';
 import type { CharacterLook } from './look.ts';
+import type { Costume } from './costume.ts';
 import { KULLER } from './look.ts';
 
 /** `stage: false`: no backdrop and no snowy mound, only the figure and its shadow on a transparent
@@ -52,13 +53,14 @@ export function makePreview(host: HTMLElement, { stage = true }: { stage?: boole
     let current = '';
     let yaw = Math.PI - 0.35, drag = false, lastX = 0, gesture: FigureAnim = 'idle', gestureLeft = 0, exprLeft = 0;
 
-    function setLook(look: CharacterLook) {
-        const key = JSON.stringify(look);
+    /** `costume`: a suit worn over the look (hero day's armour), or none. */
+    function setLook(look: CharacterLook, costume?: Costume) {
+        const key = JSON.stringify([look, costume ?? null]);
         if (key === current) return;
         current = key;
         const prev = anim?.expression ?? 'glad';
         if (fig) { holder.remove(fig.mesh); fig.mesh.geometry.dispose(); fig.mesh.skeleton.dispose(); }
-        fig = buildFigure(look);
+        fig = buildFigure(look, false, costume);
         holder.add(fig.mesh);
         anim = makeFigureAnimator(fig.bones, fig.dims, fig.mesh, 0.3);
         anim.setExpression(prev);
