@@ -5,14 +5,15 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, bar, bench, bollard, frameBox, lathe, picnicTable, placeChance, type V3, type Yard } from '@elmhood/town-kit';
+import {
+    LocalFrame, MeshBuilder, Stamps, bar, bench, billboard, bollard, flagpole, frameBox, lathe, picnicTable, placeChance, planter, tallLamp,
+    trolleyShelter, type V3, type Yard,
+} from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
-import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
+import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
-import { billboard, flag, planter, tallLamp, trolleyShelter, type Lamp } from './lot.ts';
 import { beachFlag, bigM, ikeaFlag, lidl, lidlPoster, menu, sibyllaIn, sibyllaPillar, sibyllaWhite, totem } from './marks.ts';
-import { Stamps } from './stamp.ts';
 
 type XZ = [number, number];
 const GALV = new Color('#a3a9ac'), BLACK = new Color('#232426'), RED = new Color('#d2232a'), GREY = new Color('#8d9296'), BLUE = new Color('#0050aa'), WHITE = new Color('#eeeeea'), CANOPY = new Color('#3f444a'), UNDER = new Color('#6b7076'), POST = new Color('#80868b'), WOOD = new Color('#9a938a'), BARK = new Color('#d8d4ca'), KERB = new Color('#b3b0a9'), GRASS = new Color('#66823f'), TRUNK = new Color('#6b5544'), YOUNG = new Color('#8f8a46'), BAG = new Color('#33523a'), FIR = new Color('#3f5a38'), GREEN = new Color('#3d8f4a');
@@ -81,12 +82,12 @@ export default component<TileLayerProps>((ctx) => {
         frameBox(b.solid, g, -0.25, 0.25, -0.25, 0.25, -0.3, 4, GALV);
         signs.add(faces(g, 3, 0.05, 11.5), 2.6, bigM);
     }
-    for (const u of [8, 11, 14]) flag(b, ...Q(u, -35.5), M.angle, RED, 9, 1.5, 1);
+    for (const u of [8, 11, 14]) flagpole(b, ...Q(u, -35.5), M.angle, RED, 9, 1.5, 1);
 
     // ---- IKEA's flags on the grass by the roundabout
     const flags: XZ[] = [[1429.6, 168.6], [1430.4, 172.4], [1430.8, 176.2], [1430.6, 180], [1429.4, 183.6], [1427.2, 187]];
-    signs.add(flags.slice(0, 3).flatMap(([x, z]) => flag(b, x, z, 0.4, new Color('#f2c400'), 9, 1.2, 3.6)), 3.4, ikeaFlag('#f2c400', '#0a4f9e'));
-    signs.add(flags.slice(3).flatMap(([x, z]) => flag(b, x, z, 0.4, new Color('#0a4f9e'), 9, 1.2, 3.6)), 3.4, ikeaFlag('#0a4f9e', '#f2c400'));
+    signs.add(flags.slice(0, 3).flatMap(([x, z]) => flagpole(b, x, z, 0.4, new Color('#f2c400'), 9, 1.2, 3.6)), 3.4, ikeaFlag('#f2c400', '#0a4f9e'));
+    signs.add(flags.slice(3).flatMap(([x, z]) => flagpole(b, x, z, 0.4, new Color('#0a4f9e'), 9, 1.2, 3.6)), 3.4, ikeaFlag('#0a4f9e', '#f2c400'));
 
     // ---- Sibylla: the tall sign, the way in, the drive-in's pillars, the flags, and the tables in the sun
     {

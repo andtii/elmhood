@@ -2,11 +2,14 @@
 // with the drive-through's hatches along the north-west side, rust-red slats at the corners, the
 // golden M. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { LocalFrame, downpipe, frameBox, glaze, type CladWall, type GenBuilding } from '@elmhood/town-kit';
+import {
+    LocalFrame, blockWalls, downpipe, frameBox, glassEntrance, glassRow, glaze, groundIn, signFace, solidBoxes, steelDoor, type CladWall,
+    type GenBuilding,
+} from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
-import { DARK, FRAME, PLINTH, STEEL, blockWalls, entrance, face, glass, groundIn, solidBoxes, steelDoor } from '../../retail.ts';
 import { bigM } from '../../marks.ts';
 
+const DARK = new Color('#2b2e31'), FRAME = new Color('#3a3f44'), PLINTH = new Color('#a9a7a1'), STEEL = new Color('#9aa0a3');
 const BOARD = new Color('#a39e95'), GREEN = new Color('#1d3b2f'), SLAT = new Color('#8c4030'), SLAT_DARK = new Color('#5f2b22'), EDGE = new Color('#2f3336'), ROOF = new Color('#8f9295'), AWNING = new Color('#efeee9'), YELLOW = new Color('#f0b323'), HATCH = new Color('#20272a');
 
 /** u along the drive-through side from the north corner to the west one, v out from it. */
@@ -27,7 +30,7 @@ function slats(w: CladWall, a0: number, a1: number) {
 function bay(w: CladWall, a0: number, a1: number, hatch: boolean) {
     const a = (a0 + a1) / 2, wd = a1 - a0;
     w.plain(a0, a1, 3.7, H, GREEN);
-    if (hatch) { w.plain(a0, a1, 0, 3.7, HATCH); glaze(w, a, 1.1, 1.5, 1.2, { frame: FRAME, cols: 2, fw: 0.06 }); w.block(a - 0.9, a + 0.9, 0.96, 1.08, 0, 0.12, AWNING); } else glass(w, a0 + 0.05, a1 - 0.05, 0.05, 3.55, FRAME, 1.3);
+    if (hatch) { w.plain(a0, a1, 0, 3.7, HATCH); glaze(w, a, 1.1, 1.5, 1.2, { frame: FRAME, cols: 2, fw: 0.06 }); w.block(a - 0.9, a + 0.9, 0.96, 1.08, 0, 0.12, AWNING); } else glassRow(w, a0 + 0.05, a1 - 0.05, 0.05, 3.55, FRAME, 1.3);
     w.block(a0 - 0.1, a1 + 0.1, 3.6, 3.75, 0, wd > 4 ? 1.3 : 0.9, AWNING);
     w.block(a0 - 0.1, a1 + 0.1, 3.55, 3.6, 0, wd > 4 ? 1.3 : 0.9, YELLOW);
 }
@@ -49,26 +52,26 @@ export default detail('mcdonalds', (s) => {
     boards(nw, [[0, 0.6], [2.9, 13.1], [15.6, 21.6], [24.4, L]]);
     s.signs.on(nw, 7.9, 4.35, 5.6, 0.95, 0.1, { text: "McDonald's", fg: '#e4e5e4', weight: '800', font: '"Helvetica Neue", Helvetica, Arial, sans-serif' });
     s.signs.on(nw, 18.6, 4.4, 2.2, 0.85, 0.1, { text: 'McCafé', fg: '#f2f2f0', weight: '800', italic: true, font: '"Snell Roundhand", "Brush Script MT", cursive' });
-    s.marks.add(face(nw, 25.85, 4.1, 1.75, 0.1), 1.5, bigM);
+    s.marks.add(signFace(nw, 25.85, 4.1, 1.75, 0.1), 1.5, bigM);
 
     // ---- the guests' side, towards the car park: glass, the doors, the M again
     slats(sw, 0, 1.2); slats(sw, D - 1.2, D);
     sw.plain(1.2, 15.4, 3.7, H, GREEN);
-    entrance(sw, 8.3, 4.6, Math.max(0, gy(L + 0.6, -8.3)) + 0.03, 3, FRAME);
-    glass(sw, 1.3, 5.9, 0.15, 3.5, FRAME, 1.5); glass(sw, 10.7, 15.3, 0.15, 3.5, FRAME, 1.5);
+    glassEntrance(sw, 8.3, 4.6, Math.max(0, gy(L + 0.6, -8.3)) + 0.03, 3, FRAME);
+    glassRow(sw, 1.3, 5.9, 0.15, 3.5, FRAME, 1.5); glassRow(sw, 10.7, 15.3, 0.15, 3.5, FRAME, 1.5);
     sw.block(1.1, 15.5, 3.6, 3.75, 0, 1.3, AWNING); sw.block(1.1, 15.5, 3.55, 3.6, 0, 1.3, YELLOW);
     bay(sw, 19, 24, false);
     sw.plain(1.2, 15.4, 0, 3.7, EDGE); sw.plain(1.2, 24, -1.2, 0, PLINTH);
     boards(sw, [[0, 1.2], [15.4, 19], [24, D]]);
-    s.marks.add(face(sw, 4, 4.15, 1.75, 0.1), 1.5, bigM);
+    s.marks.add(signFace(sw, 4, 4.15, 1.75, 0.1), 1.5, bigM);
     s.signs.on(sw, 10, 4.4, 5.6, 0.95, 0.1, { text: "McDonald's", fg: '#e4e5e4', weight: '800', font: '"Helvetica Neue", Helvetica, Arial, sans-serif' });
 
     // ---- the two other sides
     slats(se, 0, 0.8); bay(se, 3, 7.5, false); bay(se, 20, 22.4, false);
     for (const [a0, a1] of [[3, 7.5], [20, 22.4]] as const) se.plain(a0, a1, -1.2, 0.05, PLINTH);
     boards(se, [[0, 3], [7.5, 20], [22.4, L]]);
-    s.marks.add(face(se, 13.6, 4.1, 1.75, 0.1), 1.5, bigM);
-    steelDoor(ne, 21, Math.max(0, gy(-0.6, -D + 21)), true, EDGE); steelDoor(ne, 8, Math.max(0, gy(-0.6, -D + 8)), false, EDGE);
+    s.marks.add(signFace(se, 13.6, 4.1, 1.75, 0.1), 1.5, bigM);
+    steelDoor(ne, 21, EDGE, 1.8, 2.15, 0, Math.max(0, gy(-0.6, -D + 21))); steelDoor(ne, 8, EDGE, 1, 2.15, 0, Math.max(0, gy(-0.6, -D + 8)));
     boards(ne, [[0, D]]);
 
     // ---- the yard's wall, the roof and what stands on it
