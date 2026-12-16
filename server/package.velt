@@ -5,10 +5,13 @@ export const pkg: Package = {
   version: "0.1.0",
   velt: "0.6",
   dependencies: {
+    // processor time of a thread, for load tests (clock/src/lib.velt)
+    clock: { path: "clock" },
     "http-server": {
       git: "https://github.com/velt-lang/velt",
       tag: "v0.6.0",
       path: "packages/http-server",
     },
   },
+  allowNative: ["clock"],
 };

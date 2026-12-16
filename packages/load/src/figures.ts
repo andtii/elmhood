@@ -1,4 +1,5 @@
 // What a load test measures from the players' side, in a form that can be added together. Pure.
+import { bucketOf } from '../../protocol/src/loadSteps.ts';
 
 /** How long things took (ms): counted in steps a fifth wider each, so that thousands of them are a
  *  few numbers, from several objects added together. */
@@ -6,7 +7,7 @@ export class Spread {
     n: number[];
     constructor(n: number[] = []) { this.n = n; }
     add(ms: number) {
-        const i = ms <= 1 ? 0 : Math.min(59, Math.ceil(Math.log(ms) / Math.log(1.2)));
+        const i = bucketOf(ms);
         while (this.n.length <= i) this.n.push(0);
         this.n[i]!++;
     }
@@ -29,12 +30,14 @@ export type Part = {
     inSize: number; outSize: number; snapshots: number;
     /** how late snapshots came, and how late the group's own timer (`Spread.n`) */
     late: number[]; own: number[];
+    /** the snapshots' steps (steps.ts `Tail.b`) */
+    steps: number[][];
     /** what the server refused, and the last of it */
     errors: number; error: string;
 };
 
 export function joinParts(parts: readonly Part[]): Part {
-    const late = new Spread(), own = new Spread(), out: Part = { here: 0, wanted: 0, lost: 0, inSize: 0, outSize: 0, snapshots: 0, late: late.n, own: own.n, errors: 0, error: '' };
+    const late = new Spread(), own = new Spread(), out: Part = { here: 0, wanted: 0, lost: 0, inSize: 0, outSize: 0, snapshots: 0, late: late.n, own: own.n, steps: [], errors: 0, error: '' };
     for (const p of parts) {
         for (const k of ['here', 'wanted', 'lost', 'inSize', 'outSize', 'snapshots', 'errors'] as const) out[k] += p[k];
         late.join(p.late); own.join(p.own);

@@ -31,7 +31,7 @@ function signedBy(keys: string[], text: string, sig: string): bool {
 }
 
 /** What the Worker asks of us for the admin page (jointoken.ts `Order`): act who | drop | free | stats … */
-export type Order = { act: string; pid?: string; hold?: number; text?: string; sum?: string; since?: number; exp: number };
+export type Order = { act: string; pid?: string; hold?: number; text?: string; sum?: string; since?: number; steps?: bool; exp: number };
 
 /** Longest save of rounds we take back (60 rounds of 4 players fit many times over). */
 export const MAX_SAVE: usize = 262144;

@@ -11,6 +11,9 @@ import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, loadCro
 import { loadBoards } from "./boardgames";
 import { TickMeter, TickTimes } from "./meter";
 import { Stats, reading, statsLoop } from "./stats";
+import { Grid, StepMeter, Update, stepsNow, testing, townTests } from "./steps";
+import { threadMs } from "clock";
+import { GROUP } from "../../packages/protocol/src/loadSteps";
 import { feedList } from "./feeds";
 import { counted, opened, ended, refused, IN_STATE, IN_REST, OUT_SNAP, OUT_CARS, OUT_REST } from "./wire";
 import { Matches, MatchEnd, LiveMatch, syncMatches } from "./matches";
@@ -64,7 +67,7 @@ export function whoFrom(token: string, name: string, look: string, keys: string[
 const ORDERS: string = "/orders";
 
 /** Carries out a signed order (token.velt): who is online, or put a player out, or let one in again. */
-async function order(req: Request, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, stats: shared<Mutex<Stats>>, keys: string[]): Promise<Response> {
+async function order(req: Request, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, stats: shared<Mutex<Stats>>, steps: shared<Mutex<StepMeter>>, keys: string[]): Promise<Response> {
   const now = Date.now() / 1000;
   const o = checkOrder(req.headers.get("x-order") ?? "", keys, now);
   if (o == null) {
@@ -82,6 +85,9 @@ async function order(req: Request, world: shared<Mutex<World>>, matches: shared<
       const feeds = feedList();
       const since = o.since ?? 0;
       const told = stats.with((s) => s.told(r.clone(), feeds.clone(), since));
+      if (o.steps ?? false) {
+        told.steps = await stepsNow(steps, r.machine);
+      }
       return new Response(JSON.stringify(told), { headers: { "content-type": "application/json; charset=utf-8" } });
     }
     case "drop": {
@@ -171,8 +177,9 @@ async function order(req: Request, world: shared<Mutex<World>>, matches: shared<
   return new Response("no\n", { status: 400 });
 }
 
-async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]): Promise<bool> {
+async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, steps: shared<Mutex<StepMeter>>, keys: string[]): Promise<bool> {
   try {
+    const from = testing() ? threadMs() : -1;
     const msg = decodeClient(text);
     counted(msg.type === "state" ? IN_STATE : IN_REST, 1, text.length as i64);
     switch (msg.type) {
@@ -221,6 +228,11 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         const now = performance.now();
         const state = msg.state.clone(); // (the world keeps it)
         const err = world.with((w) => w.update(id, state, now, false));
+        if (from >= 0) {
+          const gap = msg.sent == null ? NaN : Date.now() - msg.sent!;
+          const cpu = threadMs() - from;
+          steps.with((s) => s.read(id, cpu, gap));
+        }
         if (err != null) {
           await reply(ws, err == SEAT_TAKEN ? { type: "error", message: err, code: "seat" } : { type: "error", message: err });
         }
@@ -468,10 +480,10 @@ async function receive(ws: WebSocket): Promise<WsMessage | null> {
   }
 }
 
-async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, keys: string[]) {
+async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, steps: shared<Mutex<StepMeter>>, keys: string[]) {
   let m = await receive(ws);
   while (m != null) {
-    if (!m.isBinary && !(await handle(ws, id, m.text, world, matches, keys))) {
+    if (!m.isBinary && !(await handle(ws, id, m.text, world, matches, steps, keys))) {
       break;
     }
     m = await receive(ws);
@@ -488,15 +500,27 @@ async function session(ws: WebSocket, id: i64, world: shared<Mutex<World>>, matc
   }
 }
 
+/** Queued after a group of an update's snapshots, so its turn comes when each of them has been written to its socket. */
+async function turn(steps: shared<Mutex<StepMeter>>, g: usize, t: number) {
+  steps.with((s) => s.turn(g, t, performance.now()));
+}
+
 /** The level crossings' closings are worked out again this often (ms): a train is settled 75 s or more before it comes. */
 const CLOSINGS_EVERY: number = 1000;
 
-async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, crossings: CrossingFile | null) {
+async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, steps: shared<Mutex<StepMeter>>, crossings: CrossingFile | null) {
   let closingsAt: number = 0; // when the level crossings' closings are worked out again
   let playing = false; // whether the match loop may have something
   const ticker = new Ticker(1000 / TICK_HZ);
+  // a load test follows every update from when it was due (steps.velt)
+  const grid = new Grid(1000 / TICK_HZ, performance.now());
+  let due = grid.due(performance.now());
+  let ended = 0.0;
+  let sent = 0.0;
+  let stood = 0.0;
   while (await ticker.tick()) {
     const start = performance.now();
+    const u: Update | null = testing() ? new Update(due, start, ended, sent, stood) : null;
     const now = Date.now();
     const out: Outgoing[] = world.with((w) => w.snapshots());
     if (playing) {
@@ -504,6 +528,7 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       const strained: bool = matches.with((m) => m.strained());
       world.with((w) => w.matchesOver(over, strained, now));
     }
+    u?.part("vem som ser vem");
     const games: GameInfo[] = world.with((w) => w.games(now));
     const live: LiveMatch[] = world.with((w) => w.matches());
     if (playing || live.length > 0) {
@@ -515,14 +540,29 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     // the same for everybody: the time and the games, encoded once
     const head = `{"type":"snapshot","t":${JSON.stringify(t)},"entities":`;
     const tail = `,"games":${JSON.stringify(games)}`;
-    for (const o of out) {
+    const written: string[] = u == null ? [] : steps.with((s) => s.written());
+    let tests = false;
+    for (let i: usize = 0; i < out.length; i++) {
+      const o = out[i];
+      const g = i / GROUP;
+      tests = tests || o.test;
       const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
-      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}}`, OUT_SNAP));
+      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}${u != null && o.test ? `,"steps":${u.steps(t, g < written.length ? written[g] : "")}` : ""}}`, OUT_SNAP));
+      if (u != null && (i + 1 == out.length || i % GROUP == GROUP - 1)) {
+        steps.with((s) => s.hand(g, t, performance.now()));
+        spawn(turn(steps, g, t));
+      }
+    }
+    u?.part("meddelandena");
+    const change = steps.with((s) => s.town(tests));
+    if (change != 0) {
+      townTests(change);
     }
     const bodies: BodyOutgoing[] = world.with((w) => w.bodyBatches());
     for (const b of bodies) {
       sends.push(reply(b.socket, { type: "bodies", list: b.list }));
     }
+    u?.part("lösa saker");
     const pace = out.length > 0 ? roadPace(now) : 1;
     if (crossings != null && out.length > 0 && now >= closingsAt) {
       closingsAt = now + CLOSINGS_EVERY;
@@ -533,6 +573,7 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     for (const c of cars) {
       sends.push(reply(c.socket, c.msg));
     }
+    u?.part("bilarna");
     const online: OnlineOutgoing[] = world.with((w) => w.onlineTick());
     for (const o of online) {
       sends.push(reply(o.socket, { type: "online", players: o.players }));
@@ -579,7 +620,19 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     }
     const end = performance.now();
     meter.with((m) => m.tick(start, end));
+    if (u != null) {
+      u.part("resten");
+      const cpu = u.worked();
+      stood = cpu < 0 ? 0 : Math.max(0, 1 - cpu / Math.max(0.001, end - start));
+      steps.with((s) => s.update(u, end, cpu));
+    }
+    ended = end;
     await Promise.all(sends);
+    sent = performance.now();
+    if (u != null) {
+      steps.with((s) => s.sent(sent - end));
+    }
+    due = grid.due(sent);
   }
 }
 
@@ -630,7 +683,8 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   const matches = shared(new Mutex<Matches>(new Matches()));
   const ids = shared(0);
   const meter = shared(new Mutex<TickMeter>(new TickMeter()));
-  spawn(tickLoop(world, matches, meter, crossings));
+  const steps = shared(new Mutex<StepMeter>(new StepMeter()));
+  spawn(tickLoop(world, matches, meter, steps, crossings));
   const first = await reading(world, matches, meter, true);
   const stats = shared(new Mutex<Stats>(new Stats(first)));
   spawn(statsLoop(stats, world, matches, meter));
@@ -683,11 +737,11 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
       const up = upgradeWebSocket(req);
       // counted before it is answered: whoever asks the server next hears of it (`ended` in session)
       opened();
-      spawn(session(up.socket, ids.add(1), world, matches, keys.clone()));
+      spawn(session(up.socket, ids.add(1), world, matches, steps, keys.clone()));
       return up.response;
     }
     if (path === ORDERS) {
-      return await order(req, world, matches, meter, stats, keys.clone());
+      return await order(req, world, matches, meter, stats, steps, keys.clone());
     }
     if (path === "/health") {
       const n = world.with((w) => w.count());

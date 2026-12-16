@@ -545,10 +545,10 @@ export class GameServer extends DurableObject<Env> {
         }, since);
     }
 
-    /** Asks the running server for its minutes. Whether it answered. */
-    private async hearServer(): Promise<ServerStats | null> {
+    /** Asks the running server for its minutes, for a load test with where its time goes. Whether it answered. */
+    private async hearServer(steps = false): Promise<ServerStats | null> {
         const asked = Date.now();
-        const s = await this.history.hear(asked);
+        const s = await this.history.hear(asked, steps);
         if (s) this.quiet.heard(asked, s.emptyMs);
         return s;
     }
@@ -556,7 +556,7 @@ export class GameServer extends DurableObject<Env> {
     /** For a load test: how the running server is doing; null when it doesn't run or answer. */
     async stats(): Promise<ServerStats | null> {
         await this.arrive();
-        const s = this.ctx.container!.running ? await this.hearServer() : null;
+        const s = this.ctx.container!.running ? await this.hearServer(true) : null;
         return s && { ...s, rows: [] };
     }
 

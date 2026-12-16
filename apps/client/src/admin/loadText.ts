@@ -1,5 +1,6 @@
 // Load tests in Swedish (pure, tested).
 import { MOST, whereText, type Row as LoadRow, type Run, type RunHead, type Why } from '@elmhood/load';
+import { neckText, stepLines } from './loadSteps.ts';
 import { decimals, mb, ms, percent, rate } from './serverText.ts';
 
 /** How fast the test's players come: so many a minute, 0: as good as at once. */
@@ -69,12 +70,14 @@ function reportOne(r: Run): string {
     })];
     const wide = table[0]!.map((_, i) => Math.max(...table.map((l) => l[i]!.length)));
     return [
+        neckText(r),
         `${s.name}, ${day.format(r.started)}, version ${r.commit || 'okänd'}`,
         `${s.players} testspelare i ${s.minutes} min, ${whereText(s.at)}, alla inne efter ${clockOf(s.arrive)}, ${s.guard ? 'stannar om servern blir för ansträngd' : 'stannar inte av ansträngning'}`,
         `Slutade: ${r.text || whyText(r)} Kvar på servern efteråt: ${r.left < 0 ? 'okänt' : r.left}.`,
         `Först ansträngd: ${r.first ? `${strained(r)}: ${r.first.text}` : 'aldrig'}`,
         `Sena uppdateringar över hela testet: hälften ${known(r.half, ms)}, en av tjugo ${known(r.late, ms)}, en av hundra ${known(r.latest, ms)}. Testet hann ${r.slow ? 'INTE ' : ''}med.`,
         `Serverns gränser: minne ${r.memLimit > 0 ? mb(r.memLimit) : 'okänt'}, processor ${r.cpuLimit > 0 ? `${r.cpuLimit} kärnor` : 'okänd'}. Skickat ${sentText(r.sent)}.${r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}`,
+        ...stepLines(r),
         '', ...table.map((l) => l.map((c, i) => c.padStart(wide[i]!)).join('  ')),
     ].join('\n');
 }

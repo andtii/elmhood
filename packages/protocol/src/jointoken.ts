@@ -85,8 +85,9 @@ export async function verifyJoinToken(token: string, keys: string[], nowSec: num
  *  restore: a new server takes such rounds back from the request's body, which `sum` signs
  *  (`signSave`); every player's seat is held as after a reload (SEAT_HOLD_MS);
  *  stats: how the server is doing, with its minutes after `since` (epoch ms; serverStats.ts);
+ *  with `steps` (a load test) also where the time has gone since it was last asked so (loadSteps.ts);
  *  trains, settled: the same for the trains and what is settled of them (trainKeep.ts). */
-export type Order = { act: 'who' } | { act: 'drop'; pid: string; hold: number; text: string } | { act: 'free'; pid: string } | { act: 'games' } | { act: 'stats'; since: number } | { act: 'restore'; sum: string } | { act: 'quota'; sum: string } | { act: 'trains' } | { act: 'settled'; sum: string };
+export type Order = { act: 'who' } | { act: 'drop'; pid: string; hold: number; text: string } | { act: 'free'; pid: string } | { act: 'games' } | { act: 'stats'; since: number; steps?: boolean } | { act: 'restore'; sum: string } | { act: 'quota'; sum: string } | { act: 'trains' } | { act: 'settled'; sum: string };
 export const ORDERS_PATH = '/orders';
 /** The header with the signed order, and how long it is good for. */
 export const ORDER_HEADER = 'x-order';

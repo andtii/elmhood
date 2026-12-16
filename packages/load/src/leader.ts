@@ -3,6 +3,7 @@
 // Durable Object, `pnpm dev` and `pnpm load` run the same. One test at a time.
 import { sampleOf, strains, type Sample, type ServerStats } from '../../protocol/src/serverStats.ts';
 import { joinParts, Spread, type Part } from './figures.ts';
+import { beatOf, Tail } from './steps.ts';
 import type { GroupSpec } from './host.ts';
 import { GATHERED, MOST, PER_OBJECT, PLACES, type Setup } from './setup.ts';
 import type { Around } from './player.ts';
@@ -13,6 +14,8 @@ export const BEAT = 5000;
 export const KEPT = { runs: 50, setups: 20 } as const;
 /** How long the server may take to see that the test's players have gone (ms). */
 const PATIENCE = 30_000;
+/** The first seconds after everybody is in say nothing of the server: they aren't in the run's steps (s). */
+const SETTLE = 10;
 /** The server's own minute after a strain from before the test says nothing of the test (s). */
 const WARM = 60;
 
@@ -36,7 +39,7 @@ export type LeaderIo = {
 };
 
 /** What a run needs besides what is told of it. */
-type Going = { run: Run; groups: number; strained: number; silent: number; clean: boolean; late: number[]; own: number[] };
+type Going = { run: Run; groups: number; strained: number; silent: number; clean: boolean; late: number[]; own: number[]; tail: number[][] };
 
 const RUN = 'run', HEADS = 'runs', SETUPS = 'setups', KEPT_RUN = (id: string) => `run:${id}`;
 
@@ -82,7 +85,7 @@ export class Leader {
                 id, setup, commit, started: io.now(), ended: null, why: null, text: '', rows: [], first: null, sent: 0, errors: 0, error: '', half: -1, late: -1, latest: -1, slow: false, left: -1,
                 memLimit: before.memLimit, cpuLimit: before.cpuLimit,
             };
-            this.g = { run, groups, strained: 0, silent: 0, clean: strains(sampleOf(before.now), before.memLimit, []).length === 0, late: [], own: [] };
+            this.g = { run, groups, strained: 0, silent: 0, clean: strains(sampleOf(before.now), before.memLimit, []).length === 0, late: [], own: [], tail: [] };
             await io.put(RUN, this.g);
             await io.beats(true);
             try {
@@ -137,7 +140,8 @@ export class Leader {
         const { run } = g, { guard, minutes } = run.setup, now = this.io.now(), at = (now - run.started) / 1000;
         if (parts.some((x) => x === null)) return ['failed', 'En del av testet startade om, oftast för att en ny version av spelet lades ut.'];
         const p = joinParts(parts.filter((x) => x !== null)), was = run.rows.at(-1)?.at ?? 0, span = Math.max(1, at - was);
-        const s: Sample | null = stats && sampleOf(stats.now), late = new Spread(p.late), own = new Spread(p.own);
+        const s: Sample | null = stats && sampleOf(stats.now), late = new Spread(p.late), own = new Spread(p.own), steps = new Tail(), told = stats?.steps;
+        for (const x of parts) steps.join(x!.steps ?? []);
         const per = (n: number) => Math.round(n / span / Math.max(1, p.here));
         run.sent += p.inSize;
         run.errors += p.errors;
@@ -148,9 +152,21 @@ export class Leader {
             gap: s?.gap ?? -1, work: s?.work ?? -1, workMax: s?.workMax ?? -1, lates: s && s.ticks > 0 ? s.late / s.ticks : -1, mem: s?.mem ?? -1, cpu: s?.cpu ?? -1, throttled: s?.throttled ?? -1,
             real: s?.players ?? -1,
         };
+        const latest = steps.latest(0.05);
+        if (latest) row.steps = latest;
+        if (told && told.span > 0) {
+            const b = row.beat = beatOf(told);
+            Object.assign(row, {
+                gap: told.gap, work: b.work[0], workMax: b.work[2], lates: b.n ? told.tardy / b.n : -1, cpu: told.process < 0 ? row.cpu : told.process / told.span,
+                throttled: told.periods < 0 ? row.throttled : told.periods === 0 ? 0 : told.held / told.periods,
+            });
+        }
         run.rows.push(row);
         const all = new Spread(g.late), mine = new Spread(g.own);
         all.join(p.late); mine.join(p.own);
+        const tail = new Tail(g.tail ??= []);
+        if (at > run.setup.arrive + SETTLE) tail.join(steps.b);
+        run.latestSteps = tail.latest(0.05) ?? undefined;
         run.half = all.at(0.5); run.late = all.at(0.95); run.latest = all.at(0.99);
         run.slow = mine.at(0.95) > OWN_MOST;
         if (s && !run.first) {

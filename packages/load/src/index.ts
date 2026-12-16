@@ -3,6 +3,7 @@ export * from './setup.ts';
 export * from './town.ts';
 export * from './player.ts';
 export * from './figures.ts';
+export * from './steps.ts';
 export * from './group.ts';
 export * from './host.ts';
 export * from './runTypes.ts';
