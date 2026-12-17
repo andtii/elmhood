@@ -18,6 +18,7 @@ import { micSink, micTrack, voiceHud } from './mic.ts';
 import { vlog } from './diag.ts';
 import { ice } from './ice.ts';
 import { apart } from './apart.ts';
+import { sameWorld } from '../adventure/wear.ts';
 
 export const peers = new Map<number, Peer>();
 /** Ids of the players heard speaking right now (RemotePlayers shows an indicator). */
@@ -29,10 +30,11 @@ const current = new Set<number>();
 const cands: Candidate[] = [];
 let listener: AudioListener | null = null;
 
-/** Distance to a remote player from their latest state, or NaN if unknown. */
+/** Distance to a remote player from their latest state, or NaN if unknown (or in the other world of Liatorp Adventures). */
 function distanceTo(id: number): number {
     const r = remotes.get(id);
-    return r ? apart(me, r, performance.now()) : NaN;
+    if (!r || !sameWorld(r.samples[r.samples.length - 1]?.e.adv)) return NaN;
+    return apart(me, r, performance.now());
 }
 
 function countConnected() {

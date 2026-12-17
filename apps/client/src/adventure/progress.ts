@@ -22,6 +22,10 @@ export interface QuestRec {
     doneAt?: number;
     /** how many times it was handed in */
     times?: number;
+    /** its snag (twists.ts): the step under way, or as many as it has once put right; none yet when absent */
+    tw?: number;
+    /** the spots of a `use` step done */
+    tg?: number[];
 }
 
 export interface Save {
@@ -48,7 +52,9 @@ export function readSave(raw: unknown): Save {
     const quests: Record<string, QuestRec> = {};
     for (const [id, q] of Object.entries(r.quests ?? {})) {
         if (!q || (q.s !== 'active' && q.s !== 'done')) continue;
-        quests[id] = { s: q.s, got: Array.isArray(q.got) ? q.got.filter((g) => Number.isInteger(g) && g >= 0) : [], at: num(q.at), doneAt: q.doneAt != null ? num(q.doneAt) : undefined, times: q.times != null ? num(q.times) : undefined };
+        const ints = (a: unknown) => (Array.isArray(a) ? a.filter((g): g is number => Number.isInteger(g) && g >= 0) : []);
+        quests[id] = { s: q.s, got: ints(q.got), at: num(q.at), doneAt: q.doneAt != null ? num(q.doneAt) : undefined, times: q.times != null ? num(q.times) : undefined };
+        if (q.s === 'active' && q.tw != null) { quests[id]!.tw = num(q.tw); quests[id]!.tg = ints(q.tg); }
     }
     return {
         v: 1, xp: num(r.xp), coins: num(r.coins), quests,

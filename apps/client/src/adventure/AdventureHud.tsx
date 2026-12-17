@@ -10,9 +10,12 @@ import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree, promptTakenByOthers } from '../hud/promptFree.ts';
 import { closePanel, gameKey, isOpen, openPanel, panels } from '../hud/panels.ts';
 import { Icon } from '../hud/icons.tsx';
-import { adv, commit, enter, leave, line, note, offerUp } from './store.ts';
+import { adv, commit, leave, line, note, offerUp } from './store.ts';
+import { goIn, hopOut } from './travel.ts';
+import { Timing } from './Timing.tsx';
 import { NPCS, npcById, type NpcId } from './places.ts';
-import { QUESTS, activeQuests, drop, handIn, mark, questsAt, tally, take, type Quest } from './quests.ts';
+import { QUESTS, activeQuests, advance, drop, handIn, mark, questsAt, stepOf, tally, take, taskLine, type Quest } from './quests.ts';
+import { twistOf } from './twists.ts';
 import { levelOf } from './progress.ts';
 import { ARMOURS, SNACK, buy, ownedArmours, worn } from './shop.ts';
 import { CELLS } from './mow.ts';
@@ -28,10 +31,21 @@ const MAIN_IDS = QUESTS.filter((q) => !q.again).map((q) => q.id);
 
 function talkTo(id: NpcId) {
     adv.talk = id;
+    adv.said = { npc: '', text: '' };
     // greeting someone a quest asks to be greeted
     let s = adv.save;
     for (const q of activeQuests(s)) if (q.goal.kind === 'talk') { const i = q.goal.to.indexOf(id); if (i >= 0) s = mark(s, q, i); }
     if (s !== adv.save) { commit(s); line(`Du hälsade på ${npcById(id).name}`); }
+    // asking for help with a snag
+    for (const q of activeQuests(adv.save)) {
+        const st = stepOf(q, adv.save.quests[q.id]);
+        if (st?.k !== 'talk' || st.npc !== id) continue;
+        const next = advance(adv.save, q);
+        commit(next);
+        adv.said = { npc: id, text: st.say };
+        const now = stepOf(q, next.quests[q.id]);
+        line(now ? `Nu: ${now.task}` : `Nu kan du fortsätta: ${q.task.toLowerCase()}`, 4000);
+    }
     openPanel('aventyr');
 }
 
@@ -52,8 +66,10 @@ export const AdventureHud = component((ctx) => {
     const ui = promptFree(ctx, true);
     const tick = ctx.signal({ n: 0 });
     const timer = window.setInterval(() => {
-        const x = me.position.x, z = me.position.z;
-        if (adv.on && !inLiatorp(x, z, -OUT)) leave('Du lämnade Liatorp. Allt du gjort i Liatorp Adventures är sparat.');
+        const x = me.position.x, z = me.position.z, inside = inLiatorp(x, z);
+        if (adv.inside !== inside) adv.inside = inside;
+        document.body.classList.toggle('adv-world', adv.on);
+        if (adv.on && !adv.fade && !inLiatorp(x, z, -OUT)) leave('Du lämnade Liatorp. Allt du gjort i Liatorp Adventures är sparat.');
         if (!adv.on && adv.declined && !inLiatorp(x, z, -OUT)) adv.declined = false;
         // walked away from the one talked to
         if (adv.talk) { const n = npcById(adv.talk); if (Math.hypot(x - n.x, z - n.z) > 7 || !isOpen('aventyr')) adv.talk = ''; }
@@ -61,11 +77,12 @@ export const AdventureHud = component((ctx) => {
     }, 250);
     const onKey = (e: KeyboardEvent) => {
         if (e.code !== 'KeyJ' || !gameKey(e) || promptTakenByOthers()) return;
-        if (offerUp()) { e.preventDefault(); enter(); }
+        if (adv.fade || adv.timing) return;
+        if (offerUp()) { e.preventDefault(); goIn(); }
         else if (adv.on && adv.near && !adv.talk) { e.preventDefault(); talkTo(adv.near); }
     };
     window.addEventListener('keydown', onKey);
-    ctx.onUnmounted(() => { clearInterval(timer); window.removeEventListener('keydown', onKey); });
+    ctx.onUnmounted(() => { clearInterval(timer); window.removeEventListener('keydown', onKey); document.body.classList.remove('adv-world'); });
 
     return () => {
         void tick.n;
@@ -73,18 +90,26 @@ export const AdventureHud = component((ctx) => {
         const top = now < adv.noteUntil ? adv.note : now < adv.lineUntil ? adv.line : '';
         return (
             <>
+                {adv.on && <div class="adv-vignette" aria-hidden="true" />}
+                {adv.fade && (
+                    <div class={`adv-fade ${adv.fade}`} aria-live="polite">
+                        <b>{adv.fadeText}</b>
+                        <span>{adv.fadeText === 'Liatorp Adventures' ? 'Bara ni som är med i äventyret ser varandra här.' : 'Tillbaka bland alla andra.'}</span>
+                    </div>
+                )}
                 {top && <div class={now < adv.noteUntil ? 'adv-note big' : 'adv-note'} aria-live="polite">{top}</div>}
                 {ui.free && offerUp() && (
                     <div class="adv-offer" onPointerDown={(e: Event) => e.stopPropagation()}>
                         <b>🌾 Liatorp Adventures</b>
                         <span>Hjälp byborna med uppdrag, gå upp i nivå, få rustningar och handla på ICA.</span>
                         <div class="adv-row">
-                            <button class="adv-btn go" onClick={() => enter()}>Gå in{!TOUCH && <kbd>J</kbd>}</button>
+                            <button class="adv-btn go" onClick={() => goIn()}>Gå in{!TOUCH && <kbd>J</kbd>}</button>
                             <button class="adv-btn" onClick={() => { adv.declined = true; }}>Inte nu</button>
                         </div>
                     </div>
                 )}
-                {ui.free && adv.on && adv.near && !adv.talk && (
+                {ui.free && adv.on && adv.timing && <Timing />}
+                {ui.free && adv.on && adv.near && !adv.talk && !adv.timing && (
                     <PromptButton data={{ 'data-adv': adv.near }} text={`Prata med ${npcById(adv.near).name}`} k="J" press={() => talkTo(adv.near as NpcId)} />
                 )}
             </>
@@ -94,7 +119,11 @@ export const AdventureHud = component((ctx) => {
 
 /** Zone A, under your name while in the adventure: level, XP, coins; the quests under way. */
 export const AdvCorner = component(() => () => {
-    if (!adv.on) return null;
+    if (!adv.on) {
+        // said "Inte nu" or hopped out: the way back in, while in Liatorp
+        if (!adv.declined || !adv.inside || adv.fade) return null;
+        return <div class="adv-corner"><button class="chip adv-chip" onClick={() => goIn()}>🌾 Liatorp Adventures</button></div>;
+    }
     const s = adv.save, l = levelOf(s.xp), act = activeQuests(s);
     return (
         <div class="adv-corner">
@@ -103,9 +132,13 @@ export const AdvCorner = component(() => () => {
                 <span class="adv-xp" title={l.need ? `${l.into} av ${l.need} XP` : 'Högsta nivån'}><i style={{ width: `${l.need ? Math.round((100 * l.into) / l.need) : 100}%` }} /></span>
                 <span class="adv-coins">🪙 {s.coins}</span>
             </button>
+            <button class="chip adv-out" onClick={() => hopOut()} title="Tillbaka till vanliga Liatorp">Hoppa ur</button>
             {!panels.open && act.length > 0 && (
                 <ul class="adv-track">
-                    {act.slice(0, 3).map((q) => { const t = tally(q, s.quests[q.id], CELLS); return <li class={t.got >= t.need ? 'ready' : ''}><b>{q.title}</b> {t.got >= t.need ? `Lämna in hos ${npcById(q.giver).name}` : `${q.task} ${t.got}/${t.need}`}</li>; })}
+                    {act.slice(0, 3).map((q) => {
+                        const rec = s.quests[q.id], t = tally(q, rec, CELLS), snag = stepOf(q, rec);
+                        return <li class={snag ? 'snag' : t.got >= t.need ? 'ready' : ''}><b>{snag ? `⚠ ${twistOf(q.id)!.title}` : q.title}</b> {taskLine(q, rec, CELLS, (id) => npcById(id).name)}</li>;
+                    })}
                 </ul>
             )}
         </div>
@@ -133,13 +166,14 @@ export const AdventurePanel = component((ctx) => {
             return (
                 <section class="panel hud-menu adv-panel" aria-label={`${n.name}, ${n.role}`} onPointerDown={(e: Event) => e.stopPropagation()}>
                     {head(n.name, n.role)}
-                    {list.length === 0 && <p class="adv-say">”{n.idle}”</p>}
+                    {adv.said.npc === n.id && <div class="adv-quest snag"><p class="adv-say">”{adv.said.text}”</p></div>}
+                    {list.length === 0 && adv.said.npc !== n.id && <p class="adv-say">”{n.idle}”</p>}
                     {list.map(({ q, s: st }) => (
                         <div class={`adv-quest ${st}`}>
                             <h3>{st === 'ready' ? '✔ ' : st === 'available' ? '! ' : ''}{q.title}</h3>
                             {st === 'ready' && <p class="adv-say">”{q.thanks}”</p>}
                             {st === 'available' && <p class="adv-say">”{q.offer}”</p>}
-                            {st === 'active' && (() => { const t = tally(q, s.quests[q.id], CELLS); return <p>{q.task}: {t.got}/{t.need}</p>; })()}
+                            {st === 'active' && <p>{stepOf(q, s.quests[q.id]) ? '⚠ ' : ''}{taskLine(q, s.quests[q.id], CELLS, (id) => npcById(id).name)}</p>}
                             {st !== 'active' && <p class="adv-reward">{rewardText(q)}{s.snack && ' · gurkmackan dubblar XP'}</p>}
                             <div class="adv-row">
                                 {st === 'ready' && <button class="adv-btn go" onClick={() => hand(q)}>Lämna in</button>}
@@ -185,14 +219,15 @@ export const AdventurePanel = component((ctx) => {
                     <div class="adv-log">
                         <p class="muted">Klara uppdrag: {done} av {MAIN_IDS.length}{s.snack ? ' · Gurkmacka: dubbel XP på nästa' : ''}</p>
                         {act.length === 0 && <p>Inga uppdrag just nu. Leta efter folk med ett gult <b class="adv-bang">!</b> över huvudet.</p>}
-                        {act.map((q) => { const t = tally(q, s.quests[q.id], CELLS); return (
-                            <div class="adv-quest active">
+                        {act.map((q) => { const rec = s.quests[q.id], snag = stepOf(q, rec); return (
+                            <div class={snag ? 'adv-quest active snag' : 'adv-quest active'}>
                                 <h3>{q.title}</h3>
-                                <p>{t.got >= t.need ? `Klart! Lämna in hos ${npcById(q.giver).name}.` : `${q.task}: ${t.got}/${t.need}`}</p>
+                                {snag && <p class="adv-snag">⚠ {twistOf(q.id)!.title} {twistOf(q.id)!.text}</p>}
+                                <p>{taskLine(q, rec, CELLS, (id) => npcById(id).name)}</p>
                                 <p class="adv-reward">{rewardText(q)}</p>
                             </div>
                         ); })}
-                        <p class="muted">Gula ljuspelare visar vart du ska. Det du ska hämta plockar du upp genom att gå fram till det.</p>
+                        <p class="muted">Gula ljuspelare visar vart du ska. Det du ska hämta plockar du upp genom att gå fram till det. Mitt i ett uppdrag kan något gå snett: då står det ⚠ och vad du ska göra.</p>
                         <p class="muted">Folk i byn: {NPCS.map((n) => n.name).join(', ')}.</p>
                     </div>
                 ) : (
@@ -209,7 +244,7 @@ export const AdventurePanel = component((ctx) => {
                         })}
                     </div>
                 )}
-                <button class="adv-btn leave" onClick={() => { close(); leave(); }}>Lämna Liatorp Adventures</button>
+                <button class="adv-btn leave" onClick={() => { close(); hopOut(); }}>Hoppa ur till vanliga Liatorp</button>
             </section>
         );
     };

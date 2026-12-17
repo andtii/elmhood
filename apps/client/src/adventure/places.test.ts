@@ -4,6 +4,7 @@ import { edgeDist, inRing } from '@elmhood/protocol';
 import { planGardens } from '../world/gardens/plan.ts';
 import { BEDS, BOOKS, CUCUMBERS, DOORS, DUCKS, HYDRANTS, LITTER, NPCS, PITCH, TEDDIES, TOMATOES } from './places.ts';
 import { inLiatorp } from './zone.ts';
+import { TWISTS, twistSpots } from './twists.ts';
 
 type XZ = [number, number];
 const root = `${process.cwd()}/../../town/tiles`;
@@ -67,6 +68,22 @@ describe('Liatorp Adventures: the places', () => {
         for (const [x, z] of bed) {
             expect(clearance(x, z), `bädd ${x},${z}`).toBeGreaterThanOrEqual(1);
             for (const [tx, tz] of trees) expect(Math.hypot(tx - x, tz - z), `bädd ${x},${z} by a tree`).toBeGreaterThanOrEqual(1.5);
+        }
+    });
+    it('keeps the snags\' spots, and the ground a runaway can cross, clear of houses, water and gardens', () => {
+        for (const [id, [x, z]] of twistSpots()) {
+            expect(inLiatorp(x, z), id).toBe(true);
+            expect(clearance(x, z), `${id} ${x},${z}`).toBeGreaterThanOrEqual(1.5);
+        }
+        for (const [id, t] of Object.entries(TWISTS)) for (const st of t.steps) {
+            const pts: XZ[] = [];
+            if (st.k === 'chase') for (let a = 0; a < 16; a++) for (const f of [0.5, 1]) pts.push([st.from[0] + Math.cos(a * Math.PI / 8) * st.r * f, st.from[1] + Math.sin(a * Math.PI / 8) * st.r * f]);
+            if (st.k === 'fetch' || st.k === 'timing' || st.k === 'chase') pts.push(st.k === 'chase' ? st.from : st.at);
+            if (st.k === 'escort') pts.push(st.from);
+            for (const [x, z] of pts) {
+                expect(clearance(x, z), `${id} ${st.k} ${x.toFixed(1)},${z.toFixed(1)}`).toBeGreaterThanOrEqual(1);
+                expect(plots.some((r) => inRing(r, x, z)), `${id} ${st.k} ${x.toFixed(1)},${z.toFixed(1)} in a garden`).toBe(false);
+            }
         }
     });
 });

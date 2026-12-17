@@ -102,6 +102,7 @@ import { FolkSounds } from './folksound/FolkSounds.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 import { AdventureHud, AdventurePanel } from './adventure/AdventureHud.tsx';
 import { AdventureWorld } from './adventure/World.tsx';
+import { Snags } from './adventure/Snags.tsx';
 import { TownMap } from './map/Map.tsx';
 import { AfterGame, Hub } from './games/Hub.tsx';
 import { GameLobby } from './games/GameLobby.tsx';
@@ -335,6 +336,7 @@ export const Game = component((ctx) => {
                     <Commuters />
                     <Heroes />
                     <AdventureWorld />
+                    <Snags />
                     <Townsfolk />
                     <Trains />
                     <Planes />

@@ -41,7 +41,7 @@ export const NPCS: Npc[] = [
 
 export const npcById = (id: NpcId) => NPCS.find((n) => n.id === id)!;
 
-type XZ = [number, number];
+export type XZ = [number, number];
 
 /** The garden beds behind ICA, for the vegetables: four beds along x, 12 m long. */
 export const BEDS = { x0: 7790, x1: 7806, z: [-12574, -12570, -12566, -12562], w: 1.4 };

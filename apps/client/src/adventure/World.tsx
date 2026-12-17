@@ -17,10 +17,11 @@ import { RADIUS, HEIGHT } from '../physics/playerBody.ts';
 import { adv, commit, line } from './store.ts';
 import { BEDS, CUCUMBERS, NPCS, POND_DUCKS, TOMATOES, type Npc } from './places.ts';
 import { waterAt } from '../world/light/state.ts';
-import { activeQuests, mark, markOf, tally, type Errand, type Item, type Quest } from './quests.ts';
+import { activeQuests, mark, markOf, snagStarted, stepOf, tally, type Errand, type Item, type Quest } from './quests.ts';
+import { snagNote } from './Snags.tsx';
 import { CELLS, cellAt, cellsUnder, onField } from './mow.ts';
 import { makeBeacon, makeBed, makeDuck, makeErrand, makeItem, makeMower, makePlant, markMat, markSprite, sparkle, TUFT, tuftMat } from './models.ts';
-import { pickSound } from './sound.ts';
+import { pickSound, snagSound } from './sound.ts';
 import { inLiatorp } from './zone.ts';
 
 /** How near a thing is picked up, a spot is reached, a person can be talked to (m). */
@@ -41,6 +42,8 @@ type Duck = { g: Group; cx: number; cz: number; r: number; w: number; p: number 
 
 const ground = (x: number, z: number) => heightAt(x, z) ?? me.position.y;
 const gotten = (q: Quest) => adv.save.quests[q.id]?.got ?? [];
+/** A quest held up by its snag: nothing of its goal is shown or counted till it is put right. */
+const held = (q: Quest) => !!stepOf(q, adv.save.quests[q.id]);
 
 export const AdventureWorld = component((ctx) => {
     const root = new Group();
@@ -109,6 +112,7 @@ export const AdventureWorld = component((ctx) => {
         let n = 0;
         for (const q of activeQuests(adv.save)) {
             const g = q.goal, got = gotten(q);
+            if (held(q) && g.kind !== 'mow') continue;
             if (g.kind === 'collect') {
                 const t = tally(q, adv.save.quests[q.id]);
                 if (t.got >= t.need) continue;
@@ -182,10 +186,14 @@ export const AdventureWorld = component((ctx) => {
 
     /** Marks spot or cell `i` of quest `q` done; says how far it has got. */
     function tick(refs: Ref[], say: (q: Quest) => string) {
-        let s = adv.save;
-        for (const r of refs) s = mark(s, r.q, r.i);
+        const before = adv.save;
+        let s = before;
+        for (const r of refs) s = mark(s, r.q, r.i, CELLS);
+        if (s === before) return;
         commit(s);
         const r = refs[0]!, tl = tally(r.q, s.quests[r.q.id], CELLS);
+        const snag = refs.find((x) => snagStarted(before, s, x.q));
+        if (snag) { snagSound(); snagNote(snag.q.id); return; }
         line(`${say(r.q)} ${tl.got}/${tl.need}${tl.got >= tl.need ? ` · Gå tillbaka till ${NPCS.find((n) => n.id === r.q.giver)!.name}` : ''}`);
     }
 
@@ -253,7 +261,7 @@ export const AdventureWorld = component((ctx) => {
             mower.position.set(fx, ground(fx, fz), fz);
             mower.rotation.y = yaw;
             const q = activeQuests(adv.save).find((x) => x.goal.kind === 'mow');
-            if (q) {
+            if (q && !held(q)) {
                 const got = gotten(q), fresh = cellsUnder(fx, fz).filter((i) => !got.includes(i));
                 if (fresh.length) { tick(fresh.map((i) => ({ q, i })), () => 'Klippt:'); return; }
             }

@@ -45,3 +45,33 @@
 .adv-log { display: flex; flex-direction: column; gap: 8px; }
 .adv-bang { color: #F2C14E; }
 .adv-log .muted, .adv-panel .muted { opacity: 0.7; font-size: 13px; }
+
+/* The adventure's own look while in it (travel.ts): warmer, fuller colours and soft dark corners,
+   only on the 3D view. */
+body.adv-world canvas[data-engine] { filter: saturate(1.3) contrast(1.05) sepia(0.12); }
+.adv-vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 55%, #2E3A5C55 85%, #2E3A5C99 100%); box-shadow: inset 0 0 0 3px #F2C14E44; }
+.adv-out { font: 700 13px Nunito, system-ui, sans-serif; padding: 0 12px; }
+.adv-corner { flex-flow: row wrap; }
+.adv-corner .adv-track { flex-basis: 100%; }
+
+/* Going in and out: the screen fades over to a card and back. */
+.adv-fade { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: radial-gradient(circle at 50% 45%, #3E4C74, #2E3A5C 55%, #1C2440); color: #F6EFE4; text-align: center; pointer-events: auto; animation: adv-fade-in 0.65s ease both; }
+.adv-fade.out { animation: adv-fade-out 0.65s ease both; pointer-events: none; }
+.adv-fade b { font: 600 clamp(28px, 6vw, 52px) Fredoka, Nunito, sans-serif; color: #F2C14E; letter-spacing: 0.02em; }
+.adv-fade span { font: 600 16px Nunito, system-ui, sans-serif; opacity: 0.85; padding: 0 16px; }
+@keyframes adv-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes adv-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* A snag under way. */
+.adv-quest.snag { box-shadow: inset 0 0 0 2px #F08F86; }
+.adv-snag { color: #F08F86; font-weight: 700; font-size: 13px; }
+.adv-track li.snag b { color: #F08F86; }
+
+/* The timing game, in the prompt slot. */
+.adv-timing { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 18px; background: #2E3A5Cf2; color: #F6EFE4; font: 14px Nunito, system-ui, sans-serif; box-shadow: 0 0 0 3px #F2C14Eaa, 0 8px 24px #0005; pointer-events: auto; text-shadow: none; }
+.adv-timing.miss { box-shadow: 0 0 0 3px #F08F86, 0 8px 24px #0005; }
+.adv-timing-head { display: flex; justify-content: space-between; font: 600 17px Fredoka, Nunito, sans-serif; }
+.adv-bar { position: relative; height: 22px; border-radius: 11px; background: #F6EFE42a; overflow: hidden; }
+.adv-bar .zone { position: absolute; top: 0; bottom: 0; background: #6FA36B; border-radius: 6px; }
+.adv-bar .mark { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: #F2C14E; border-radius: 3px; box-shadow: 0 0 6px #F2C14E; }
+.adv-timing .adv-btn { justify-content: center; }

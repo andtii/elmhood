@@ -9,7 +9,7 @@ import {
 import type { Errand, Item } from './quests.ts';
 
 const mats = new Map<string, MeshStandardMaterial>();
-const mat = (c: string, rough = 0.8) => {
+export const mat = (c: string, rough = 0.8) => {
     const k = `${c}/${rough}`;
     let m = mats.get(k);
     if (!m) { m = new MeshStandardMaterial({ color: c, roughness: rough }); mats.set(k, m); }
@@ -18,13 +18,13 @@ const mat = (c: string, rough = 0.8) => {
 const geos: BufferGeometry[] = [];
 const g = <T extends BufferGeometry>(x: T) => { geos.push(x); return x; };
 
-const SPHERE = g(new SphereGeometry(1, 12, 8));
-const BOX = g(new BoxGeometry(1, 1, 1));
-const CYL = g(new CylinderGeometry(1, 1, 1, 12));
-const CONE = g(new ConeGeometry(1, 1, 8));
+export const SPHERE = g(new SphereGeometry(1, 12, 8));
+export const BOX = g(new BoxGeometry(1, 1, 1));
+export const CYL = g(new CylinderGeometry(1, 1, 1, 12));
+export const CONE = g(new ConeGeometry(1, 1, 8));
 const CUKE = g(new CapsuleGeometry(0.07, 0.26, 4, 8));
 
-function part(geo: BufferGeometry, m: Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0) {
+export function part(geo: BufferGeometry, m: Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0) {
     const o = new Mesh(geo, m);
     o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz);
     o.castShadow = sy > 0.15;

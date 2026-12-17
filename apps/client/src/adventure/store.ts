@@ -29,6 +29,17 @@ export const adv = signal({
     lineUntil: 0,
     /** a quest's cells or spots changed: the world redraws what is left */
     version: 0,
+    /** what someone said when asked for help with a snag (twists.ts), shown in their panel */
+    said: { npc: '' as NpcId | '', text: '' },
+    /** the quest whose timing game (a snag's step) the player stands at, or '' */
+    timing: '',
+    /** going in or out: the screen fades over ('in', 'hold') and back ('out') */
+    fade: '' as '' | 'in' | 'hold' | 'out',
+    fadeText: '',
+    /** where the player stood when they went in, to go back to when they hop out */
+    back: null as { x: number; z: number; yaw: number } | null,
+    /** the player is in Liatorp (kept by AdventureHud's timer) */
+    inside: false,
 });
 
 /** Has this player ever been in it (a returning player is greeted by level). */
@@ -60,7 +71,7 @@ export function enter() {
 export function leave(why = 'Du lämnade Liatorp Adventures. Allt du gjort är sparat.') {
     if (!adv.on) return;
     adv.on = false;
-    adv.near = ''; adv.talk = '';
+    adv.near = ''; adv.talk = ''; adv.timing = '';
     note(why, 4000);
 }
 
@@ -72,4 +83,4 @@ export const myAdvArmour = () => (adv.on ? worn(adv.save) : '');
 /** The question whether to go in is up: in Liatorp, not in it, not said no to this time. */
 export const offerUp = () => !adv.on && !adv.declined && inLiatorp(me.position.x, me.position.z, 20);
 /** One of the adventure's prompts has the bottom of the screen (hud/promptFree.ts). */
-export const advPromptShown = () => (adv.on ? !!adv.near && !adv.talk : offerUp());
+export const advPromptShown = () => (adv.on ? (!!adv.near && !adv.talk) || !!adv.timing : offerUp());

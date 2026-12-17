@@ -13,6 +13,7 @@ import { isOpen, parseTileId, type TownPlace } from '@elmhood/protocol';
 import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
+import { sameWorld } from '../adventure/wear.ts';
 import { busy, play, playing } from '../games/state.ts';
 import { BOARDS, waitingAt } from '../games/boards.ts';
 import { boardMax, type Kommun } from '@elmhood/protocol';
@@ -282,7 +283,7 @@ const others = (): Dot[] => {
         if (p.id === mine) continue;
         let x = p.x, z = p.z;
         const r = remotes.get(p.id);
-        if (r?.samples.length) { const e = r.samples[r.samples.length - 1].e; x = e.x; z = e.z; }
+        if (r?.samples.length) { const e = r.samples[r.samples.length - 1].e; if (!sameWorld(e.adv)) continue; x = e.x; z = e.z; }
         out.push({ id: p.id, name: p.name, x, z, colour: p.test ? TEST_DOT : colourOf(p.look), test: p.test === true, sx: 0, sy: 0 });
     }
     return out;
