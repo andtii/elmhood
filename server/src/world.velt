@@ -30,6 +30,7 @@ import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
 import { Closing, closedAt } from "../../packages/protocol/src/crossings";
 import { AreaTraffic } from "./traffic";
+import { Showing, isDue } from "./snapdue";
 import { type Aboard, okAboard, trainSeat } from "../../packages/protocol/src/aboard";
 import { SeatTable } from "../../packages/protocol/src/seats";
 import { roomSeat } from "../../packages/protocol/src/roomSeat";
@@ -72,6 +73,11 @@ type Member = {
   aboard: Aboard | null;
   /** what others see of them in a snapshot, as JSON ("" until the next snapshot after a new state) */
   snap: string;
+  /** the snapshots (World.snapNo): the first with their latest news in it, and the last one sent to them, the one before it, and with whom it showed (`Seen.who`) */
+  movedNo: i64;
+  snapNo: i64;
+  beforeNo: i64;
+  sees: string;
   at: number; // ms timestamp of the last accepted state
   spare: number; // m left over of the last wait (STALL), and until when they can be used
   spareUntil: number;
@@ -152,8 +158,9 @@ function chatsKey(list: ChatInfo[]): string {
  *  in its tile), and who is new to it. */
 /** `test`: to a load test's player. */
 export type Outgoing = { id: i64; socket: WebSocket; entities: string; peers: Peer[]; test: bool };
-/** The players seen from one tile: their ids and their entities as one JSON array. */
-type Seen = { ids: i64[]; text: string };
+/** The players seen from one tile: their ids (`who`: as one text), where they are and when they had news, and their entities as one
+ *  JSON array ("" until somebody is sent it). */
+type Seen = { who: string; ids: i64[]; at: Showing[]; text: string };
 
 /** Who joins: from a checked join token, or (dev mode) from `hello` with an empty pid. */
 export type Who = { pid: string; name: string; guest: bool; look: string; test?: bool };
@@ -239,6 +246,9 @@ export class World {
   private held: Map<string, number> = new Map<string, number>();
   /** snapshots sent (a tick each) */
   private snapNo: i64 = 0;
+  /** the games as they were last told, and the first snapshot with them */
+  private gamesKey: string = "";
+  private gamesNo: i64 = 0;
 
   /** How much there is in town, for the admin page: numbers only. */
   stats(): TownStats {
@@ -461,6 +471,10 @@ export class World {
       state: { kind: "player", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" },
       aboard: null,
       snap: "",
+      movedNo: 0,
+      snapNo: 0,
+      beforeNo: 0,
+      sees: "",
       at: 0,
       spare: 0,
       spareUntil: 0,
@@ -768,6 +782,16 @@ export class World {
       }
     }
     return n;
+  }
+
+  /** Whether a load test's players are in town, also when none of them gets a snapshot now. */
+  tested(): bool {
+    for (const m of this.members.values()) {
+      if (m.test && m.hasState) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Accepts a state update unless it is malformed or moves impossibly fast. */
@@ -1598,21 +1622,24 @@ export class World {
 
   /** One snapshot per positioned client, each with the entities in its interest area. Each player's
    *  entity is encoded once per new state, and the list once a tick per tile: everybody in a tile
-   *  sees the same. */
-  snapshots(): Outgoing[] {
+   *  sees the same. With `games` (the games as text, their clocks left out) only to those it says
+   *  something new (snapdue.velt): most of what a snapshot costs is sending it. */
+  snapshots(games: string | null = null): Outgoing[] {
     this.seats.tick(Date.now());
     this.snapNo = this.snapNo + 1;
+    const no = this.snapNo;
+    if (games != null && games != this.gamesKey) {
+      this.gamesKey = games;
+      this.gamesNo = no;
+    }
     // a player in a match sees the town only round the court: a third of the snapshots is enough
-    const playing = this.snapNo % 3 == 0 ? new Set<i64>() : this.boardGames.inMatches();
+    const playing = no % 3 == 0 ? new Set<i64>() : this.boardGames.inMatches();
     const out: Outgoing[] = [];
     // encoded again only after a new state: somebody standing still costs nothing more
-    const texts = new Map<i64, string>();
     for (const [oid, o] of this.members) {
-      if (o.hasState) {
-        if (o.snap == "") {
-          o.snap = JSON.stringify(entityOf(oid, o));
-        }
-        texts.set(oid, o.snap.clone());
+      if (o.hasState && o.snap == "") {
+        o.snap = JSON.stringify(entityOf(oid, o));
+        o.movedNo = no;
       }
     }
     const seen: Seen[] = [];
@@ -1625,14 +1652,16 @@ export class World {
       let k: i64 = tiles.get(key) ?? -1;
       if (k < 0) {
         const ids: i64[] = [];
-        const parts: string[] = [];
+        const at: Showing[] = [];
         for (const [oid, o] of this.members) {
           if (o.hasState && tileDistance(m.tile, o.tile) <= INTEREST) {
             ids.push(oid);
-            parts.push(texts.get(oid) ?? "");
+            // (one who says they move goes on on the pages until they hear otherwise, also when the states stop coming)
+            const moves = o.state.vx != 0 || o.state.vy != 0 || o.state.vz != 0;
+            at.push({ id: oid, x: o.state.x, z: o.state.z, news: moves ? no : o.movedNo });
           }
         }
-        seen.push({ ids, text: `[${parts.join(",")}]` });
+        seen.push({ who: ids.join(","), ids, at, text: "" });
         k = (seen.length - 1) as i64;
         tiles.set(key.clone(), k);
       }
@@ -1651,6 +1680,20 @@ export class World {
           }
         }
       }
+      const told = peers.length > 0 || m.sees != near.who || this.gamesNo > m.snapNo;
+      if (games != null && !told && !isDue(id, m.state.x, m.state.z, near.at, no, m.snapNo, m.beforeNo)) {
+        continue;
+      }
+      if (near.text == "") {
+        const parts: string[] = [];
+        for (const oid of near.ids) {
+          parts.push(this.members.get(oid)?.snap.clone() ?? "");
+        }
+        near.text = `[${parts.join(",")}]`;
+      }
+      m.beforeNo = m.snapNo;
+      m.snapNo = no;
+      m.sees = near.who.clone();
       out.push({ id, socket: m.socket, entities: near.text, peers, test: m.test });
     }
     return out;

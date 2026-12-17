@@ -1,0 +1,138 @@
+// A load test's walks (tools/scripts/traffic-walk.ts) through World with a fixed clock, and a sum over every text it would
+// send, by kind: two builds that print the same lines said the same, to the character, and the number of texts is what the
+// sockets get to do. Nothing is sent, and the cars are seeded. Not a test: in server/
+//   velt build --release tests/session.bench.velt -o /tmp/session && /tmp/session walk50.json
+import { readFile } from "velt/fs";
+import { args } from "velt/process";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer, gamesText } from "../src/server";
+import { World, Who } from "../src/world";
+import { decodeClient } from "../src/protocol";
+import { findTown, loadTraffic, loadAreaTraffic, loadLinks, loadCrossings, setCrossings, joinTraffic } from "../src/traffic";
+
+type Walk = { players: number; steps: number; at: number[] };
+
+class Sum {
+  h: i64 = 7;
+  texts: i64 = 0;
+  chars: i64 = 0;
+  add(s: string) {
+    this.texts += 1;
+    this.chars += s.length as i64;
+    for (let i: i64 = 0; i < (s.length as i64); i += 1) {
+      const c: number = s.charCodeAt(i) as number;
+      const n: number = ((this.h as number) * 31 + c) % 2147483647;
+      this.h = n as i64;
+    }
+  }
+  say(name: string) {
+    console.log(`${name}: ${this.texts} texts, ${this.chars} characters, sum ${this.h}`);
+  }
+}
+
+export async function main(): Promise<void> {
+  const given = args();
+  const walk = JSON.parse<Walk>(await readFile(given[given.length - 1]));
+  // a World wants a socket for each player; nothing is sent on it
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const town = await findTown("auto");
+  const links = await loadLinks(town);
+  const w = new World();
+  const tr = await loadTraffic(town, "", links, 0, 7);
+  w.traffic = tr;
+  w.areaTraffic = await loadAreaTraffic(town, links, 7);
+  const crossings = await loadCrossings(town);
+  if (tr == null || crossings == null) {
+    console.log("no town: run it in server/");
+    server.close();
+    return;
+  }
+  setCrossings(tr, crossings, "");
+  for (const a of w.areaTraffic) {
+    setCrossings(a.traffic, crossings, a.key);
+  }
+  w.trafficJoins = joinTraffic(tr, w.areaTraffic, links);
+  const states = new Sum();
+  const read = new Sum();
+  const snaps = new Sum();
+  const peers = new Sum();
+  const cars = new Sum();
+  const games = new Sum();
+  const rosters = new Sum();
+  const errors = new Sum();
+  const here = new Set<i64>();
+  const start = 1797431225501;
+  for (let k = 0; k < walk.steps; k++) {
+    const t = 1000 + k * 1000 / 15;
+    const now = start + Math.floor(k * 1000 / 15);
+    for (let i = 0; i < walk.players; i++) {
+      const id = (i + 1) as i64;
+      const o = (k * walk.players + i) * 4;
+      if (walk.at[o] >= 1e6) {
+        if (here.has(id)) {
+          w.leave(id, false);
+          here.delete(id);
+        }
+        continue;
+      }
+      if (!here.has(id)) {
+        const who: Who = { pid: `p_${1000000000 + i}`, name: `Åsa "${i}" \\ö`, guest: i % 2 == 0, look: "" };
+        const j = w.join(id, who, ws);
+        if (j.error != "") {
+          errors.add(j.error);
+          const plain: Who = { pid: `p_${1000000000 + i}`, name: `Åsa ${i}`, guest: i % 2 == 0, look: "" };
+          w.join(id, plain, ws);
+        }
+        if (i == 0) {
+          w.setMap(id, true);
+        }
+        here.add(id);
+      }
+      // as a page writes it: numbers of every length, and fields that are there now and then
+      const extra = (k + i) % 40 == 0 ? `,"talk":true` : "";
+      const text = `{"type":"state","state":{"kind":"player","x":${JSON.stringify(walk.at[o])},"y":${JSON.stringify(140 + k % 97 / 7)},"z":${JSON.stringify(walk.at[o + 1])},"yaw":${JSON.stringify((k * 7 + i) % 628 / 100 - 3.14)},"vx":${JSON.stringify(walk.at[o + 2])},"vy":0,"vz":${JSON.stringify(walk.at[o + 3])},"anim":"${walk.at[o + 2] == 0 ? "idle" : "walk"}"${extra}}}`;
+      states.add(text);
+      const msg = decodeClient(text);
+      if (msg.type === "state") {
+        const state = msg.state.clone();
+        read.add(JSON.stringify(state));
+        const err = w.update(id, state, t, false);
+        if (err != null) {
+          errors.add(err);
+        }
+      }
+      if (k == 100 && i < 3) {
+        const err = w.game(id, i == 0 ? "create" : "join", i == 0 ? 0 : 1, 0, now, 0);
+        if (err != null) {
+          errors.add(err);
+        }
+      }
+    }
+    const list = w.games(now);
+    for (const o of w.snapshots(gamesText(list))) {
+      snaps.add(o.entities);
+      if (o.peers.length > 0) {
+        peers.add(JSON.stringify(o.peers));
+      }
+    }
+    games.add(JSON.stringify(list));
+    for (const c of w.trafficTick(now, 1)) {
+      cars.add(`${c.id}${JSON.stringify(c.msg)}`);
+    }
+    for (const r of w.rosters(t)) {
+      rosters.add(JSON.stringify(r.players));
+    }
+  }
+  states.say("states, written here");
+  read.say("states, read and written again");
+  snaps.say("snapshots");
+  peers.say("who they are");
+  cars.say("cars");
+  games.say("games");
+  rosters.say("the map's players");
+  errors.say("refusals");
+  await ws.close();
+  server.close();
+  process.exit(0);
+}

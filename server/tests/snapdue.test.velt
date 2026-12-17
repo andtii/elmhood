@@ -1,0 +1,94 @@
+// Who gets a snapshot (snapdue.velt, World.snapshots with the games' text): whoever it says something new, at once when it
+// is of somebody near, a little later when they are far off, and now and then when nothing is new.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who } from "../src/world";
+import { EntityState } from "../src/protocol";
+import { QUIET_EVERY, FAR_EVERY } from "../src/snapdue";
+
+function at(x: number, vx: number = 0, anim: string = "idle"): EntityState {
+  return { kind: "player", x, y: 140, z: -60, yaw: 0, vx, vy: 0, vz: 0, anim };
+}
+
+const who = (name: string): Who => ({ pid: "", name, guest: true, look: "" });
+
+/** Who gets one now: the ids. */
+function next(w: World, games: string = ""): string {
+  return w.snapshots(games).map((o) => `${o.id}`).join(" ");
+}
+
+export async function test_only_news_is_sent() {
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  for (const [id, name] of [[1, "Ann"], [2, "Bo"], [3, "Cia"]] as [i64, string][]) {
+    w.join(id, who(name), ws);
+  }
+  let t = performance.now();
+  // Ann and Bo stand together, Cia in the same tile 150 m off
+  w.update(1, at(10), t, false);
+  w.update(2, at(14), t, false);
+  w.update(3, at(160), t, false);
+  assertEq(next(w), "1 2 3");
+  assertEq(next(w), "1 2", "once more, for those near");
+  assertEq(next(w), "");
+  assertEq(next(w), "3", "and for the one far off");
+  assertEq(next(w), "", "nobody has done anything");
+  // the same states again say nothing new
+  w.update(2, at(14), t + 66, false);
+  assertEq(next(w), "");
+  // Bo waves: Ann sees it at once and once more, Cia with the third update since her last, Bo himself hears nothing
+  w.update(2, at(14, 0, "wave"), t + 133, false);
+  assertEq(next(w), "1 3", "Cia has waited three already");
+  assertEq(next(w), "1");
+  assertEq(next(w), "");
+  w.update(2, at(14), t + 200, false);
+  assertEq(next(w), "1 3");
+  assertEq(next(w), "1");
+  assertEq(next(w), "");
+  assertEq(next(w), "3", "the last of it comes twice too");
+  assertEq(next(w), "");
+  assertEq(next(w), "");
+  assertEq(next(w), "");
+  // whoever says they move is told of until they say otherwise, also when their states stop coming
+  w.update(2, at(14.1, 1.5, "walk"), t + 400, false);
+  const got: string[] = [];
+  for (let k = 0; k < 6; k++) {
+    got.push(next(w));
+  }
+  assertEq(got.join("|"), "1 3|1|1|1 3|1|1");
+  w.update(2, at(14.2), t + 800, false);
+  assertEq(next(w), "1 3");
+  assertEq(next(w), "1");
+  for (let k = 0; k < 6; k++) {
+    next(w);
+  }
+  assertEq(next(w), "", "all have heard that Bo stands");
+  // news of the games is everybody's, once
+  assertEq(next(w, "a round"), "1 2 3");
+  assertEq(next(w, "a round"), "");
+  // somebody comes, somebody goes: at once for all who see it, however far off
+  w.join(4, who("Dan"), ws);
+  w.update(4, at(200), t + 900, false);
+  assertEq(next(w, "a round"), "1 2 3 4");
+  w.leave(4, false);
+  assertEq(next(w, "a round"), "1 2 3");
+  // a new name too
+  w.setIdentity(3, who("Cilla"), t + 60000);
+  assertEq(next(w, "a round"), "1 2 3");
+  // and nothing at all for two seconds: one all the same
+  for (let k = 0; k < 6; k++) {
+    next(w, "a round");
+  }
+  let quiet: i64 = 0;
+  while (next(w, "a round") == "") {
+    quiet += 1;
+    assert(quiet < 100);
+  }
+  assert(quiet > 15 && quiet < QUIET_EVERY, `${quiet}`);
+  // without the games' text: everybody, always
+  assertEq(w.snapshots().length as number, 3);
+  assertEq(FAR_EVERY, 3);
+  await ws.close();
+  server.close();
+}

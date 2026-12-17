@@ -383,7 +383,7 @@ export async function test_a_reload_mid_round_lands_back_in_it() {
   const first = await hello(a, token);
   assert(first >= 0, "Ann joins");
   await at(a, 527.7, 694.2);                                      // the first tee
-  await gamesOf(a);                                               // the server has her place
+  await nextOf(a, "snapshot");                                    // the server has her place
   await a.send(JSON.stringify({ type: "game", action: "play", board: "discgolf9" }));
   const card0 = await nextOf(a, "golf");
   assert(card0 != null && card0.type === "golf", "a card for her round");

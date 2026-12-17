@@ -42,7 +42,7 @@ export type EntityState = {
   costume?: string;
 };
 
-/** Where an entity is, 15 times a second. Who it is comes once, in a Peer. */
+/** Where an entity is, up to 15 times a second. Who it is comes once, in a Peer. */
 export type Entity = EntityState & { id: number };
 
 /**
