@@ -5,14 +5,16 @@
 // before it merges), so a costumed figure is one draw call like any other.
 //
 // 'rustning' is the one a player may wear (packages/protocol/src/costume.ts); the others are the
-// tyrant's and the heroes' (heroes/cast.ts). Colours are the Kuller palette where it has one.
+// tyrant's and the heroes' (heroes/cast.ts). The 'lia-…' ones are Liatorp Adventures' armours
+// (adventure/shop.ts): an open helmet or a wreath, so the face shows. Colours are the Kuller
+// palette where it has one.
 import {
     BoxGeometry, Color, CylinderGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2,
     type BufferGeometry,
 } from 'three';
 import { KULLER, type CharacterLook } from './look.ts';
 
-export type Helm = 'armor' | 'mask' | 'eyemask' | 'cowl';
+export type Helm = 'armor' | 'mask' | 'eyemask' | 'cowl' | 'open' | 'wreath';
 
 export interface Costume {
     suit: string;
@@ -35,6 +37,8 @@ export interface Costume {
     belt?: string;
     /** shoulder plates */
     shoulders?: string;
+    /** a crest along the top of an open helmet */
+    crest?: string;
 }
 
 const GOLD = '#E3B341', RED = '#B3262A';
@@ -50,6 +54,15 @@ export const COSTUMES = {
     falun: { suit: KULLER.falurott, legs: '#8E3426', hands: KULLER.smorgul, boots: KULLER.smorgul, helm: 'eyemask', helmColour: KULLER.smorgul, eyes: '#FFFFFF', cape: KULLER.smorgul, belt: KULLER.smorgul },
     mossa: { suit: KULLER.mossa, legs: '#3F6E3C', hands: KULLER.skymning, boots: KULLER.skymning, helm: 'armor', helmColour: KULLER.mossa, plate: KULLER.skymning, eyes: '#C8FFD0', chest: '#7CFF8E', belt: KULLER.skymning },
     glod: { suit: KULLER.fonsterglod, legs: '#B25A2A', hands: KULLER.skymning, boots: KULLER.skymning, helm: 'eyemask', helmColour: '#B25A2A', eyes: '#FFFFFF', emblem: '#3FD45A', cape: '#B25A2A' },
+    // Liatorp Adventures (adventure/shop.ts)
+    'lia-vandrare': { suit: KULLER.mossa, legs: '#7A5A3A', hands: '#7A5A3A', boots: '#4E3A26', helm: 'open', helmColour: '#8B6A43', belt: '#4E3A26' },
+    'lia-lader': { suit: '#8B5A2B', legs: '#5E3C1E', hands: '#5E3C1E', boots: '#3E2814', helm: 'open', helmColour: '#7A4E26', shoulders: '#6B4421', belt: '#3E2814', emblem: KULLER.smorgul },
+    'lia-jarn': { suit: '#9AA3AB', legs: '#6E767D', hands: '#B8C0C7', boots: '#4A5056', helm: 'open', helmColour: '#B8C0C7', shoulders: '#C9D0D6', belt: '#5A4527', crest: KULLER.falurott, emblem: KULLER.skymning },
+    'lia-guld': { suit: '#E3B341', legs: '#B88A2A', hands: '#F2D27A', boots: '#8E6A1E', helm: 'open', helmColour: KULLER.smorgul, shoulders: '#F2D27A', belt: '#8E6A1E', crest: KULLER.bjorkvit, emblem: KULLER.skymning },
+    'lia-lingon': { suit: KULLER.falurott, legs: '#8E3426', hands: KULLER.bjorkvit, boots: '#5A2018', helm: 'open', helmColour: '#B3262A', crest: KULLER.mossa, belt: KULLER.bjorkvit },
+    'lia-blabar': { suit: '#3B4F8F', legs: KULLER.skymning, hands: KULLER.mockeln, boots: '#1F2740', helm: 'open', helmColour: '#4A5FA8', crest: KULLER.mossa, belt: KULLER.mockeln },
+    'lia-mossa': { suit: '#5E8A4E', legs: '#3F6E3C', hands: '#A9C98F', boots: '#2E4A28', helm: 'open', helmColour: KULLER.mossa, shoulders: '#A9C98F', crest: KULLER.smorgul, belt: '#2E4A28' },
+    'lia-midsommar': { suit: KULLER.bjorkvit, legs: KULLER.mockeln, hands: KULLER.smorgul, boots: KULLER.skymning, helm: 'wreath', helmColour: KULLER.mossa, emblem: KULLER.smorgul, belt: KULLER.mockeln },
     skymning: { suit: KULLER.skymning, legs: '#1F2740', hands: KULLER.kind, boots: KULLER.kind, helm: 'cowl', helmColour: '#1F2740', eyes: '#FFFFFF', emblem: KULLER.kind, belt: KULLER.kind },
 } satisfies Record<string, Costume>;
 
@@ -100,7 +113,32 @@ export function addCostume(add: Add, f: CostumeFrame, c: Costume) {
     const FRONT = Math.PI;   // a lathe's angle for the front (-z)
 
     // --- the head
-    if (c.helm === 'armor' || c.helm === 'mask') {
+    if (c.helm === 'open') {
+        // a rounded helmet over the top of the head down to the brows, a rim round it, the face free
+        const r = R + 0.025 * k, rim = f.top - 0.17 * k;
+        const lo = Math.asin(Math.max(-1, Math.min(1, (rim - yc) / r)));
+        const pts: number[][] = [];
+        for (let i = 0; i <= 8; i++) { const a = Math.PI / 2 - (i / 8) * (Math.PI / 2 - lo); pts.push([r * Math.cos(a) + 1e-4, yc + r * Math.sin(a)]); }
+        add(latheDown(pts, 28).scale(1, 1, DEPTH), col(c.helmColour), body);
+        const rr = r * Math.cos(lo);
+        add(new TorusGeometry(rr, 0.016 * k, 6, 28).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, rim, 0), new Color(c.helmColour).multiplyScalar(0.75), body);
+        if (c.crest) {
+            // a crest from the brow over the top to the back
+            for (let i = 0; i <= 6; i++) {
+                const a = -1.1 + (i / 6) * 2.2, y = yc + (r + 0.03 * k) * Math.cos(a), z = (r + 0.03 * k) * Math.sin(a) * DEPTH;
+                add(new SphereGeometry(0.035 * k, 8, 6).scale(0.6, 1, 1).translate(0, y, z), col(c.crest), body);
+            }
+        }
+    } else if (c.helm === 'wreath') {
+        // a wreath of leaves round the head with flowers in it
+        const y = f.top - 0.13 * k, r = Math.sqrt(Math.max((R + 0.02 * k) ** 2 - (y - yc) ** 2, 0)) + 0.01 * k;
+        add(new TorusGeometry(r, 0.03 * k, 6, 24).rotateX(Math.PI / 2).scale(1, 1, DEPTH).translate(0, y, 0), col(c.helmColour), body);
+        const blooms = [KULLER.smorgul, KULLER.bjorkvit, KULLER.kind, '#9B7FD1'];
+        for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            add(new SphereGeometry(0.03 * k, 8, 6).translate(Math.sin(a) * r, y + 0.012 * k, Math.cos(a) * r * DEPTH), col(blooms[i % 4]!), body);
+        }
+    } else if (c.helm === 'armor' || c.helm === 'mask') {
         const r = R + 0.03 * k;
         add(latheDown(shellProfile(r, yc, jacketTop - 0.012 * k), 28).scale(1, 1, DEPTH), col(c.helmColour), body);
         // the face plate: a band over the front from the brows to the chin

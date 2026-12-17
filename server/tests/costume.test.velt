@@ -8,6 +8,8 @@ import { playerCostume } from "../../packages/protocol/src/costume";
 
 export function test_only_known_costumes_go_on() {
   assertEq(playerCostume("rustning"), "rustning");
+  assertEq(playerCostume("lia-jarn"), "lia-jarn");
+  assertEq(playerCostume("lia-svard"), "");
   assertEq(playerCostume("cape"), "");
   assertEq(playerCostume(undefined), "");
 }

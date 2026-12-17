@@ -5,6 +5,7 @@
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { remotes, poseAt, INTERP_DELAY } from '../net/net.ts';
+import { sameWorld } from '../adventure/wear.ts';
 import { me } from '../state.ts';
 import { onTick } from './loop.ts';
 import { RADIUS, HEIGHT } from './playerBody.ts';
@@ -26,6 +27,7 @@ export const RemoteBodies = component((ctx) => {
         set.begin();
         for (const [id, r] of remotes) {
             if (!r.samples.length) continue;
+            if (!sameWorld(r.samples[r.samples.length - 1]!.e.adv)) continue;   // Liatorp Adventures: another world (adventure/wear.ts)
             poseAt(r, now, pose);
             alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
             if (pose.anim === RIDE_ANIM || Math.hypot(pose.x - me.position.x, pose.z - me.position.z) > RANGE) continue; // a rider is in a train

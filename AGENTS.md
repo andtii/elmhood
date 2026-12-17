@@ -1639,3 +1639,24 @@ A day's event, on until 17 December 2026 at 11:00 Swedish time (`HERO_DAY_END` i
 - The tyrant and the heroes are made for the game, in the Kuller style; they copy no film or comic character.
 - The riff in `ironSound.ts` is written for the game (power chords): don't swap in a melody from a real song.
 - To take it out after the day: delete `apps/client/src/heroes/`, its line in `Game.tsx`, the costume lines in `Player.tsx`, `net.ts`, `RemotePlayers.tsx` and `Creator.tsx` (the "Dräkt" row, and the costume argument in `Preview.ts`), `HERO_EMOTE` and `iron` (in `emotes/state.ts`, `animate.ts`, `avatar.ts`), and this section. `costume.ts` and `EntityState.costume` can stay for the next event.
+
+## 59. Liatorp Adventures (core area `adventure`)
+
+A friendly adventure inside Liatorp's borders (`town/region.json`): you go up in level by helping people in the village, earn coins, and buy or are given armour. No fighting and nothing magical: the quests are chores and errands (cucumbers and tomatoes for ICA, mowing the football pitch, books back to the school, pizzas to front doors, teddies lost by the preschool, feeding the ducks).
+
+| What | Where |
+|---|---|
+| The border and the offer ("Gå in i Liatorp Adventures?", J), leaving 60 m outside | `apps/client/src/adventure/zone.ts`, `store.ts` (`offerUp`), `AdventureHud.tsx` |
+| People, beds, pitch, books, litter, teddies, hydrants, doors, ducks (world coordinates; a test keeps them off buildings, water and props) | `adventure/places.ts`, `places.test.ts` |
+| Quests, their goals, rewards and states (pure, tested) | `adventure/quests.ts` |
+| Levels and the save (pure, tested): `xpToNext(l) = 100 + 50·(l−1)`, max `ADV_MAX_LEVEL` | `adventure/progress.ts`; `packages/protocol/src/adventure.ts` |
+| Armours (by level, or bought at ICA) and the shop (pure, tested) | `adventure/shop.ts`; the looks in `kuller/costume.ts` (`lia-*`) |
+| Mowing: the south half of the pitch in about 5 m cells | `adventure/mow.ts` |
+| Drawing the people, items, beacons, grass, mower and ducks | `adventure/World.tsx`, `models.ts` |
+| Corner chip (level, XP, coins), tracker, talk prompt, the panel (`'aventyr'`) | `adventure/AdventureHud.tsx`, `adventure.css` |
+
+- **A world of its own.** Players in the adventure see and bump into only each other, and those outside see only those outside (`sameWorld` in `wear.ts`, used by `RemotePlayers.tsx` and `RemoteBodies.tsx`). The houses are the same.
+- **Almost nothing on the network.** The people and the things to pick up are worked out on each client. Only the level (`EntityState.adv`, 1–20, checked by `playerAdv` on the server) and the armour (`EntityState.costume`, a name `playerCostume` knows) are sent. Progress is kept on the device (`elmhood:liatorp`), as `privacy.ts` says.
+- **Keep it kind.** No violence, no weapons, no magic or spooky things in a quest, an armour or a line. Armour is for looks.
+- A new quest is a new entry in `QUESTS` with its places in `places.ts`; run `places.test.ts` so nothing stands in a house or a lake.
+- Dev: `?pos=7797,-12583,0` stands you next to Greta, who hands out the first quest. Clear `localStorage['elmhood:liatorp']` to start over.

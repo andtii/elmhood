@@ -100,6 +100,8 @@ import { Voice } from './voice/Voice.tsx';
 import { Ambience } from './ambience/Ambience.tsx';
 import { FolkSounds } from './folksound/FolkSounds.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
+import { AdventureHud, AdventurePanel } from './adventure/AdventureHud.tsx';
+import { AdventureWorld } from './adventure/World.tsx';
 import { TownMap } from './map/Map.tsx';
 import { AfterGame, Hub } from './games/Hub.tsx';
 import { GameLobby } from './games/GameLobby.tsx';
@@ -263,6 +265,8 @@ const Hud = component(() => () => (
         <AccountPanel />
         <EmoteWheel />
         <VoicePanel />
+        <AdventureHud />
+        <AdventurePanel />
         <HallHud />
         <ScreenHud />
         <EventsView />
@@ -330,6 +334,7 @@ export const Game = component((ctx) => {
                     <Bikes />
                     <Commuters />
                     <Heroes />
+                    <AdventureWorld />
                     <Townsfolk />
                     <Trains />
                     <Planes />

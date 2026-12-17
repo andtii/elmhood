@@ -1,8 +1,7 @@
 // Draws other players from the network state. Objects are managed imperatively (no
 // re-render per packet); positions are written every frame.
 import { costumeOf } from '../kuller/costume.ts';
-import { heroDayAt } from '../heroes/day.ts';
-import { serverNow } from './clock.ts';
+import { remoteDress, sameWorld, shownName } from '../adventure/wear.ts';
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
@@ -39,17 +38,20 @@ const INSIDE = 45;
 export const avatarGroups = new Map<number, Group>();
 
 /** The player's own figure, or (older clients without one) a look picked from their name. */
-function avatarFor(name: string, code: string, dress = ''): Avatar {
+function avatarFor(name: string, code: string, dress = '', tag = name): Avatar {
     let s = Math.floor(seedOf(name) * 2147483646) + 1;
     const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const look = decodeLook(code) ?? (name ? randomLook(r) : DEFAULT_LOOK);
-    return makeKullerAvatar(look, name, seedOf(name), false, heroDayAt(serverNow()) ? costumeOf(dress) : undefined);
+    return makeKullerAvatar(look, tag, seedOf(name), false, costumeOf(dress));
 }
 
-/** The costume a remote player wears now (hjältedagen, heroes/), from their newest state. */
-const dressOf = (r: { samples: { e: { costume?: string } }[] }) => (heroDayAt(serverNow()) ? r.samples[r.samples.length - 1]?.e.costume ?? '' : '');
+type Latest = { samples: { e: { costume?: string; adv?: number } }[] };
+/** A remote player's level in Liatorp Adventures (0: not in it), from their newest state. */
+const advOf = (r: Latest) => r.samples[r.samples.length - 1]?.e.adv ?? 0;
+/** The costume a remote player is drawn in now (adventure/wear.ts), from their newest state. */
+const dressOf = (r: Latest) => remoteDress(r.samples[r.samples.length - 1]?.e.costume, advOf(r));
 
-type Entry = { a: Avatar; look: string; name: string; dress: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; board?: RiddenBoard; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
+type Entry = { a: Avatar; look: string; name: string; tag: string; dress: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; board?: RiddenBoard; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -66,10 +68,10 @@ export const RemotePlayers = component((ctx) => {
         for (const g of play.games) if (g.phase === 'counting' || g.phase === 'seeking') for (const p of g.players) hiding.add(p);
         for (const [id, r] of remotes) {
             let e = avatars.get(id);
-            const dress = dressOf(r);
-            if (e && (e.look !== r.look || e.name !== r.name || e.dress !== dress)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look, dress); e.look = r.look; e.name = r.name; e.dress = dress; root.add(e.a.group); e.bike?.seat(e.a); e.board?.seat(e.a); }
+            const dress = dressOf(r), tag = shownName(r.name, advOf(r));
+            if (e && (e.look !== r.look || e.name !== r.name || e.tag !== tag || e.dress !== dress)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look, dress, tag); e.look = r.look; e.name = r.name; e.tag = tag; e.dress = dress; root.add(e.a.group); e.bike?.seat(e.a); e.board?.seat(e.a); }
             if (!e) {
-                e = { a: avatarFor(r.name, r.look, dress), look: r.look, name: r.name, dress, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, veiled: '' };
+                e = { a: avatarFor(r.name, r.look, dress, tag), look: r.look, name: r.name, tag, dress, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, veiled: '' };
                 avatars.set(id, e); root.add(e.a.group);
             }
             avatarGroups.set(id, e.a.group); // after a look change too
@@ -78,6 +80,8 @@ export const RemotePlayers = component((ctx) => {
             // in a train: at their place in it when it has an inside (trains/inside/others.ts), else not drawn
             const aboard = inTrain(r.samples, now - INTERP_DELAY, pose);
             e.a.group.visible = aboard ? Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < INSIDE : pose.anim !== RIDE_ANIM;
+            // Liatorp Adventures is a world of its own: those in it and those outside don't see each other
+            if (!sameWorld(advOf(r))) e.a.group.visible = false;
             if (!e.a.group.visible) { e.fresh = true; continue; }
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
