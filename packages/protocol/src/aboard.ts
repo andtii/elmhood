@@ -40,3 +40,9 @@ export function trainSeat(a: Aboard | null): string {
     const s = a == null ? null : a.s ?? null;
     return a == null || s == null ? '' : `train/${a.c}/${s}/${a.t}`;
 }
+
+/** Whether two places in a train are the same (both none too). */
+export function sameAboard(a: Aboard | null, b: Aboard | null): boolean {
+    if (a == null || b == null) return a == null && b == null;
+    return a.t == b.t && a.c == b.c && a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && (a.s ?? -1) == (b.s ?? -1);
+}

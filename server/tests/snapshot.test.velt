@@ -49,9 +49,12 @@ export async function test_a_tile_shares_its_list_and_peers_come_once() {
   assertEq(JSON.stringify(met[0].peers.map((p) => p.name)), `["Cia"]`);
   assertEq(JSON.stringify(met[2].peers.map((p) => p.name)), `["Ann","Bo"]`);
   // the same state again is the same text; a change in anything others see is seen
-  assertEq(w.update(1, state(60, -60, "walk"), t + 210, false), null);
-  const again = w.snapshots();
-  assertEq(again[0].entities, met[0].entities);
+  const still = (): EntityState => ({ kind: "player", x: 60, y: 140, z: -60, yaw: 0.5, vx: 0, vy: 0, vz: 0, anim: "walk" });
+  assertEq(w.update(1, still(), t + 210, false), null);
+  const stands = w.snapshots()[0].entities.clone();
+  assertEq(JSON.parse<Entity[]>(stands)[0].at ?? -1, Math.round(t + 210));
+  assertEq(w.update(1, still(), t + 245, false), null);
+  assertEq(w.snapshots()[0].entities, stands);
   assertEq(w.update(1, state(60, -60, "idle"), t + 280, false), null);
   assertEq(JSON.parse<Entity[]>(w.snapshots()[0].entities)[0].anim, "idle");
   const talking = state(60, -60, "idle");

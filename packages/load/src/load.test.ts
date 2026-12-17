@@ -114,7 +114,7 @@ function game() {
 }
 const of = (count: number) => ({ seed: 's', first: 0, count, all: count, arrive: 10 });
 
-test('a group arrives over its time, says hello with its tokens and sends a state 15 times a second', async () => {
+test('a group arrives over its time, says hello with its tokens and tells its states as a page does', async () => {
     const { g, io, run } = game(), group = new Group(io, ways, null, of(10));
     await run(group, 5);
     assert.ok(g.open.size >= 4 && g.open.size <= 6, `${g.open.size} half way`);
@@ -125,7 +125,8 @@ test('a group arrives over its time, says hello with its tokens and sends a stat
     assert.equal(part.here, 10); assert.equal(part.wanted, 10); assert.equal(part.lost, 0);
     g.heard.length = 0;
     await run(group, 4);
-    assert.ok(g.heard.length >= 585 && g.heard.length <= 615, `${g.heard.length} in 4 s`);
+    // (five a second for who walks or rides, hardly any for who stands: protocol stateSend.ts)
+    assert.ok(g.heard.length >= 40 && g.heard.length <= 300, `${g.heard.length} in 4 s`);
     group.stop();
     assert.equal(g.open.size, 0);
 });

@@ -31,7 +31,8 @@ import { RIDE_ANIM } from "../../packages/protocol/src/trains";
 import { Closing, closedAt } from "../../packages/protocol/src/crossings";
 import { AreaTraffic } from "./traffic";
 import { Showing, isDue } from "./snapdue";
-import { type Aboard, okAboard, trainSeat } from "../../packages/protocol/src/aboard";
+import { type Aboard, okAboard, sameAboard, trainSeat } from "../../packages/protocol/src/aboard";
+import { sameState } from "../../packages/protocol/src/playerState";
 import { SeatTable } from "../../packages/protocol/src/seats";
 import { roomSeat } from "../../packages/protocol/src/roomSeat";
 import { playerCostume } from "../../packages/protocol/src/costume";
@@ -73,10 +74,9 @@ type Member = {
   aboard: Aboard | null;
   /** what others see of them in a snapshot, as JSON ("" until the next snapshot after a new state) */
   snap: string;
-  /** the snapshots (World.snapNo): the first with their latest news in it, and the last one sent to them, the one before it, and with whom it showed (`Seen.who`) */
+  /** the snapshots (World.snapNo): the first with their latest news in it, and the last one sent to them, and with whom it showed (`Seen.who`) */
   movedNo: i64;
   snapNo: i64;
-  beforeNo: i64;
   sees: string;
   at: number; // ms timestamp of the last accepted state
   spare: number; // m left over of the last wait (STALL), and until when they can be used
@@ -385,7 +385,8 @@ export class World {
     for (const [id, m] of this.members) {
       if (m.hasState) {
         // a rider in a train (anim "train", trains/riding.ts) sees the cars but is never stopped for
-        spots.push({ id: id as number, x: m.state.x, z: m.state.z, vx: m.state.vx, vz: m.state.vz, rides: m.state.anim == RIDE_ANIM });
+        const p = placeNow(m);
+        spots.push({ id: id as number, x: p.x, z: p.z, vx: m.state.vx, vz: m.state.vz, rides: m.state.anim == RIDE_ANIM });
       }
     }
     const rest: Resting[] = [];
@@ -473,7 +474,6 @@ export class World {
       snap: "",
       movedNo: 0,
       snapNo: 0,
-      beforeNo: 0,
       sees: "",
       at: 0,
       spare: 0,
@@ -854,8 +854,9 @@ export class World {
     // a costume (costume.ts): only those the clients know go on
     const dress = playerCostume(s.costume);
     s.costume = dress != "" ? dress : undefined;
-    // a page sends its state 15 times a second, standing still too: the same one is encoded once
-    if (!m.hasState || !sameState(m.state, s) || !sameAboard(m.aboard, a)) {
+    // a page sends its state now and then, standing still too: the same one is encoded once (but one who says they move and
+    // hasn't, against a wall, has said something: the others would draw them on by their speed)
+    if (!m.hasState || s.vx != 0 || s.vy != 0 || s.vz != 0 || !sameState(m.state, s) || !sameAboard(m.aboard, a)) {
       m.snap = "";
     }
     m.aboard = a;
@@ -879,7 +880,7 @@ export class World {
     const pos = new Map<i64, Pos>();
     for (const [id, m] of this.members) {
       if (m.hasState) {
-        pos.set(id, { x: m.state.x, z: m.state.z });
+        pos.set(id, placeNow(m));
       }
     }
     return pos;
@@ -1656,9 +1657,7 @@ export class World {
         for (const [oid, o] of this.members) {
           if (o.hasState && tileDistance(m.tile, o.tile) <= INTEREST) {
             ids.push(oid);
-            // (one who says they move goes on on the pages until they hear otherwise, also when the states stop coming)
-            const moves = o.state.vx != 0 || o.state.vy != 0 || o.state.vz != 0;
-            at.push({ id: oid, x: o.state.x, z: o.state.z, news: moves ? no : o.movedNo });
+            at.push({ id: oid, x: o.state.x, z: o.state.z, news: o.movedNo });
           }
         }
         seen.push({ who: ids.join(","), ids, at, text: "" });
@@ -1681,7 +1680,7 @@ export class World {
         }
       }
       const told = peers.length > 0 || m.sees != near.who || this.gamesNo > m.snapNo;
-      if (games != null && !told && !isDue(id, m.state.x, m.state.z, near.at, no, m.snapNo, m.beforeNo)) {
+      if (games != null && !told && !isDue(id, m.state.x, m.state.z, near.at, no, m.snapNo)) {
         continue;
       }
       if (near.text == "") {
@@ -1691,7 +1690,6 @@ export class World {
         }
         near.text = `[${parts.join(",")}]`;
       }
-      m.beforeNo = m.snapNo;
       m.snapNo = no;
       m.sees = near.who.clone();
       out.push({ id, socket: m.socket, entities: near.text, peers, test: m.test });
@@ -1710,19 +1708,11 @@ export class World {
   }
 }
 
-/** Whether two states show the same to others. */
-function sameState(a: EntityState, b: EntityState): bool {
-  return a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && a.vx == b.vx && a.vy == b.vy && a.vz == b.vz
-    && a.kind == b.kind && a.anim == b.anim && (a.talk ?? false) == (b.talk ?? false) && (a.seat ?? "") == (b.seat ?? "")
-    && (a.costume ?? "") == (b.costume ?? "");
-}
-
-/** Whether two places in a train are the same (both none too). */
-function sameAboard(a: Aboard | null, b: Aboard | null): bool {
-  if (a == null || b == null) {
-    return a == null && b == null;
-  }
-  return a.t == b.t && a.c == b.c && a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && (a.s ?? -1) == (b.s ?? -1);
+/** Where somebody is now: a page that says they move tells again when that no longer holds (stateSend.ts), so on by their speed,
+ *  no longer than other pages draw it (poseAt in apps/client/src/net/net.ts). */
+function placeNow(m: Member): Pos {
+  const dt = Math.max(0, Math.min(0.25, (performance.now() - m.at) / 1000));
+  return { x: m.state.x + m.state.vx * dt, z: m.state.z + m.state.vz * dt };
 }
 
 /** What others see of member `o` in a snapshot. */
@@ -1733,7 +1723,7 @@ function entityOf(oid: i64, o: Member): Entity {
     x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vy: s.vy, vz: s.vz, anim: s.anim.clone(), talk: (s.talk ?? false) ? true : undefined,
     aboard: copied(o.aboard),
     seat: s.seat != null ? s.seat.clone() : undefined,
-    costume: s.costume != null ? s.costume.clone() : undefined,
+    costume: s.costume != null ? s.costume.clone() : undefined, at: Math.round(o.at),
   };
 }
 

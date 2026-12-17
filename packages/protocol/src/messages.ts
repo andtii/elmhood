@@ -42,8 +42,9 @@ export type EntityState = {
   costume?: string;
 };
 
-/** Where an entity is, up to 15 times a second. Who it is comes once, in a Peer. */
-export type Entity = EntityState & { id: number };
+/** Where an entity is, up to 15 times a second. Who it is comes once, in a Peer.
+ *  `at`: when its page's latest state was read, on the snapshot's clock (`t`): the same one again says nothing new. */
+export type Entity = EntityState & { id: number; at?: number };
 
 /**
  * Who an entity is: in the first snapshot that shows it to a client, and again after a change (a

@@ -11,7 +11,7 @@ sockets, the JSON and the sending are measured too. What a real client sends, fr
 | Message | How often | A test player |
 |---|---|---|
 | `hello` (signed join token) | once per connection | the same |
-| `state` (about 170 characters) | 15 a second, standing still too | the same, each at its own moment in the 67 ms |
+| `state` (about 170 characters) | when the last one no longer holds, at most 15 a second: five on the move, one in two seconds standing still | the same, each at its own moment in the 67 ms |
 | `teleport` | on a jump, at most 1 a second | a few jump, about every 2 minutes |
 | `bike` take / leave | getting on and off | 1 in 10 rides, from the real stands |
 | `map` | when the map is opened | only one, once, to find the player to gather round (below) |
@@ -55,8 +55,7 @@ states. The cars' step is the same work in all of them, and each run's figures a
 So 42 of its 57 ms a second were messages. Docker's network is in it, and Cloudflare's may cost something else.
 
 **Who gets a snapshot** (`server/src/snapdue.velt`): whoever it says something new. At once when it is of somebody within 80 m, at every third
-update when they are farther off, once more after the last news, and every two seconds at least. Somebody who says they move is news for as long as they
-say so: a page carries them on for a quarter of a second by their speed and no longer. Who comes into view, goes, or has a new name, and the
+update when they are farther off, and every two seconds at least. Who comes into view, goes, or has a new name, and the
 games, go out at once. The same recorded walks (`traffic-walk.ts`, 3 minutes) through `World`, before and after
 (`server/tests/session.bench.velt`): the cars, the games and who they are were the same to the character.
 
@@ -66,6 +65,12 @@ games, go out at once. The same recorded walks (`traffic-walk.ts`, 3 minutes) th
 | 25 | 374 | 103 | 26.4 | 9.5 |
 | 50 | 749 | 331 | 106.0 | 60.8 |
 | 100 | 1,492 | 749 | 277.9 | 163.4 |
+
+**When a page tells its state** (`packages/protocol/src/stateSend.ts`, the page and the test players alike): when the last one no longer holds. Somebody
+5 cm off the line its speed gave, turned by 6°, half a metre a second faster or slower, or doing something else, is told at once; else five times a second
+on the move and every two seconds standing still. In the walks above that is 208 states a second with 50 players, not 749, nearly all of them the five a second of
+those who walk and ride. The others draw them on by their speed, and each state at the time the server read it (`Entity.at`), so a simulated walker that
+tells three times a second is drawn as evenly as one that tells fifteen (`apps/client/src/net/samples.test.ts`).
 
 A test player gets its snapshots by the same rule, so one that is alone has few of them: a report's times are from those that were sent.
 

@@ -6,7 +6,7 @@ import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
-import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, TICK_HZ, wrapAngle, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
+import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, StateSends, TICK_HZ, type ClientMessage, type Entity, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
 import { SERVER_URL } from '../config.ts';
 import { aboard, hud, me, sendHold, travel } from '../state.ts';
@@ -28,14 +28,13 @@ import { badWire } from '../badminton/session.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
+import { hear, type Sample } from './samples.ts';
+export { INTERP_DELAY, poseAt } from './samples.ts';
 import { DEFAULT_LOOK, lookUnsaved, saveLook, savedLook, setLookUnsaved } from '../kuller/look.ts';
 import { voiceHud } from '../voice/mic.ts';
 import { talkFlag } from '../voice/talkFlag.ts';
 import { callApi, joinAgain, type Joined } from './join.ts';
 
-export const INTERP_DELAY = 100; // ms
-
-type Sample = { t: number; e: Entity };
 /** Other entities in our interest area. `name`, `pid`, `guest` and `look` (the figure code, '' if
  *  unknown) come from the server's Peer for the id (`peers`). `test`: a load test's, nobody to call
  *  or chat with. */
@@ -129,9 +128,10 @@ export async function connect(name: string, first?: Joined) {
     ws.onopen = () => {
         retry = 1000;
         hud.connected = true;
+        sends.clear();
         send({ type: 'hello', version: PROTOCOL_VERSION, token, name, look: myLook() });
         clearInterval(sendTimer);
-        sendTimer = window.setInterval(sendState, 1000 / TICK_HZ);
+        sendTimer = window.setInterval(() => sendState(), 1000 / TICK_HZ);
     };
     ws.onmessage = (ev) => onMessage(JSON.parse(ev.data) as ServerMessage);
     ws.onclose = () => {
@@ -198,7 +198,11 @@ courtWire.send = send;
 pingisWire.send = send;
 badWire.send = send;
 
-function send(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
+function say(m: ClientMessage) { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
+function send(m: ClientMessage) {
+    if (m.type !== 'hello' && m.type !== 'signal') sendState(true);
+    say(m);
+}
 
 /** Our entity id on the server (-1 until welcomed; it changes on every reconnect). */
 export const myIdNow = () => myId;
@@ -213,20 +217,27 @@ export const signaling = {
 /** While a load test runs: the last snapshot's `ask` and when it came. Sent back once, so the server knows how long the way here is. */
 let asked: { ask: number; at: number } | null = null;
 
-function sendState() {
+/** Ours as the server has it, and when it is told again (protocol stateSend.ts). */
+const sends = new StateSends();
+
+/** Fifteen times a second; `first`: before a message the server takes by where we are. */
+function sendState(first = false) {
     if (travel.target) return; // mid-teleport: the jump goes out as one 'teleport' once we land
     if (sendHold.on) return;   // a rider's train going faster than trains do, where nothing is drawn
     if (sendHold.jump) { sendHold.jump = false; travel.arrived = true; }
     const p = me.position, v = me.velocity;
-    const type = travel.arrived ? 'teleport' : 'state';
-    if (travel.arrived) travel.lastJump = performance.now();
+    const state = {
+        ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined,
+        aboard: aboard.at && { ...aboard.at }, costume: myCostume() || undefined,
+    };
+    const type = travel.arrived ? 'teleport' : 'state', now = performance.now();
+    if (type === 'state' && !(first ? sends.behind(state) : sends.due(state, now))) return;
+    if (travel.arrived) travel.lastJump = now;
     travel.arrived = false;
-    const back = type === 'state' && asked ? { seen: asked.ask, had: Math.round((performance.now() - asked.at) * 10) / 10 } : {};
+    const back = type === 'state' && asked ? { seen: asked.ask, had: Math.round((now - asked.at) * 10) / 10 } : {};
     asked = null;
-    send({ type, ...back, state: {
-        ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined, aboard: aboard.at,
-        costume: myCostume() || undefined,
-    } });
+    sends.sent(state, now);
+    say({ type, ...back, state });
 }
 
 function onMessage(m: ServerMessage) {
@@ -289,8 +300,7 @@ function onMessage(m: ServerMessage) {
                     const p = peers.get(e.id);
                     remotes.set(e.id, (r = { name: p?.name ?? '', pid: p?.pid ?? '', guest: p?.guest ?? true, test: p?.test === true, kind: e.kind, look: p?.look ?? '', samples: [], lastSeen: now }));
                 }
-                r.samples.push({ t: now, e });
-                if (r.samples.length > 20) r.samples.shift();
+                hear(r.samples, e, m.t, now);
                 r.lastSeen = now;
             }
             // the snapshot is everything in our interest area: anything missing has left it
@@ -299,23 +309,4 @@ function onMessage(m: ServerMessage) {
             break;
         }
     }
-}
-
-/** Interpolated pose of a remote entity at render time. */
-export function poseAt(r: { samples: Sample[] }, now: number, out: { x: number; y: number; z: number; yaw: number; anim: string }) {
-    const t = now - INTERP_DELAY;
-    const s = r.samples;
-    let i = s.length - 1;
-    while (i > 0 && s[i - 1].t > t) i--;
-    const b = s[i], a = s[Math.max(0, i - 1)];
-    if (t >= b.t || a === b) { // late: extrapolate from the newest sample (capped)
-        const dt = Math.min((t - b.t) / 1000, 0.25);
-        out.x = b.e.x + b.e.vx * Math.max(dt, 0); out.y = b.e.y + b.e.vy * Math.max(dt, 0); out.z = b.e.z + b.e.vz * Math.max(dt, 0);
-        out.yaw = b.e.yaw; out.anim = b.e.anim; return out;
-    }
-    const u = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
-    out.x = a.e.x + (b.e.x - a.e.x) * u; out.y = a.e.y + (b.e.y - a.e.y) * u; out.z = a.e.z + (b.e.z - a.e.z) * u;
-    const dy = wrapAngle(b.e.yaw - a.e.yaw);
-    out.yaw = a.e.yaw + dy * u; out.anim = b.e.anim;
-    return out;
 }
