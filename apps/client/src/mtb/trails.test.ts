@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { GenTile } from '@elmhood/town-kit';
-import { clearTrees } from '../world/nature/clearings.ts';
 import { LANDFORMS, lift } from '@elmhood/protocol';
-import { HOOPS, MTB_CLEARINGS, MTB_TRAILS, PLANS, JUMPS } from './trails.ts';
+import { MTB_CLEARINGS, MTB_TRAILS, PLANS, JUMPS } from './trails.ts';
 
 const hill = LANDFORMS.find((f) => f.name === 'Paradisbacken')!;
 const h = (x: number, z: number) => lift(hill, x, z);
@@ -11,7 +8,7 @@ const h = (x: number, z: number) => lift(hill, x, z);
 describe('MTB-leder i Paradisbacken', () => {
     it('has a blue and a red trail', () => {
         expect(MTB_TRAILS.map((t) => t.id)).toEqual(['bla', 'rod']);
-        expect(MTB_CLEARINGS).toHaveLength(3);      // and one round the bicycles
+        expect(MTB_CLEARINGS).toHaveLength(2);
     });
 
     for (const t of MTB_TRAILS) {
@@ -33,16 +30,6 @@ describe('MTB-leder i Paradisbacken', () => {
         });
     }
 
-    it('no tree of the town stands over the bicycles at the foot', async () => {
-        const [h] = HOOPS, end = MTB_TRAILS.find((t) => t.id === 'rod')!.pts.at(-1)!;
-        expect(HOOPS).toHaveLength(1);
-        expect(Math.hypot(h!.x - end[0], h!.z - end[1])).toBeGreaterThan(4);       // beside the trail, not on it
-        expect(Math.hypot(h!.x - end[0], h!.z - end[1])).toBeLessThan(7);
-        const tile = JSON.parse(readFileSync(`${import.meta.dirname}/../../../../town/tiles/-7_+3/tile.gen.json`, 'utf8')) as GenTile;
-        const near = (t: GenTile) => t.trees.filter(([x, z]) => Math.hypot(x - h!.x, z - h!.z) < 6.9).length;
-        expect(near(tile)).toBeGreaterThan(0);
-        expect(near(clearTrees(tile, MTB_CLEARINGS))).toBe(0);
-    });
 
     it('the two keep to their own sides of the hill below the top', () => {
         const [b, r] = MTB_TRAILS;

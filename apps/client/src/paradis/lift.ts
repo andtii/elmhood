@@ -130,8 +130,18 @@ export function getOffAt(l: LiftLine): { x: number; z: number; yaw: number } {
 
 /** Where no tree may stand: under both ropes and a few metres beside them, from behind the foot
  *  station to past the top one (points every 8 m, so each tile it crosses finds it). */
-export const LIFT_CLEARINGS: Clearing[] = LIFTS.map((l) => {
-    const pts: [number, number][] = [];
-    for (let s = -9; s <= l.len + 7; s += 8) { const p = onLine(l, s, 0); pts.push([p.x, p.z]); }
-    return { pts, r: LIFT.gauge / 2 + 4.5 };
-});
+export const LIFT_CLEARINGS: Clearing[] = [
+    ...LIFTS.map((l) => {
+        const pts: [number, number][] = [];
+        for (let s = -9; s <= l.len + 7; s += 8) { const p = onLine(l, s, 0); pts.push([p.x, p.z]); }
+        return { pts, r: LIFT.gauge / 2 + 4.5 };
+    }),
+    // round the bicycles and the BMXes beside the foot station (a spruce's branches reach some 4 m)
+    ...LIFTS.map((l): Clearing => { const a = onLine(l, -2, -5), b = onLine(l, -2, -11); return { pts: [[a.x, a.z], [b.x, b.z]], r: 7 }; }),
+];
+
+/** The bicycle hoops at the foot, on the other side of the line from the pulkor: their middle and
+ *  the way their row runs (up the line). One rides a bicycle from here onto the lift. */
+export const BIKE_HOOPS = LIFTS.map((l) => ({ ...onLine(l, -2, -5), ux: l.ux, uz: l.uz }));
+/** The BMX rack beyond the hoops: its boards along the line, its front towards it. */
+export const BMX_RACK = LIFTS.map((l) => ({ ...onLine(l, -2, -10.5), yaw: Math.atan2(-l.uz, l.ux) + Math.PI }))[0]!;

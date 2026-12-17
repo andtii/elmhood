@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { lift as hillLift } from '@elmhood/protocol';
-import { LIFT, LIFTS, atBoarding, chairAt, getOffAt, lineLocal, loopLength, onLine, rideSeat, rideStep, ropeAt, towers, type LiftRide } from './lift.ts';
+import { readFileSync } from 'node:fs';
+import type { GenTile } from '@elmhood/town-kit';
+import { clearTrees } from '../world/nature/clearings.ts';
+import { BIKE_HOOPS, BMX_RACK, LIFT_CLEARINGS, LIFT, LIFTS, atBoarding, chairAt, getOffAt, lineLocal, loopLength, onLine, rideSeat, rideStep, ropeAt, towers, type LiftRide } from './lift.ts';
 import { MTB_TRAILS } from '../mtb/trails.ts';
 
 const l = LIFTS[0]!;
@@ -62,5 +65,17 @@ describe('Paradisbackens linbana', () => {
             const o = lineLocal(l, x, z);
             if (o.s > 6 && o.s < l.len - 6) expect(Math.abs(o.side)).toBeGreaterThan(LIFT.gauge);
         }
+    });
+    it('has the bicycles and the BMXes at its foot, beside it, clear of the trails and with no tree over them', () => {
+        const [h] = BIKE_HOOPS;
+        for (const p of [h!, BMX_RACK]) {
+            const q = lineLocal(l, p.x, p.z);
+            expect(Math.abs(q.s)).toBeLessThan(8);                       // by the foot station
+            expect(q.side).toBeLessThan(-LIFT.gauge / 2 - 2);            // beside the line, not under it, and not where the pulkor stand
+            for (const t of MTB_TRAILS) for (const [x, z] of t.pts) expect(Math.hypot(x - p.x, z - p.z)).toBeGreaterThan(t.half + 3);
+        }
+        const tile = JSON.parse(readFileSync(`${import.meta.dirname}/../../../../town/tiles/-7_+3/tile.gen.json`, 'utf8')) as GenTile;
+        const near = (t: GenTile) => t.trees.filter(([x, z]) => [h!, BMX_RACK].some((p) => Math.hypot(x - p.x, z - p.z) < 5)).length;
+        expect(near(clearTrees(tile, LIFT_CLEARINGS))).toBe(0);
     });
 });

@@ -8,7 +8,8 @@ import {
     BoxGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D,
     Quaternion, TorusGeometry, Vector3, type BufferGeometry,
 } from 'three';
-import { MeshBuilder, standingBox } from '@elmhood/town-kit';
+import { bikeHoops, bikePlaces, MeshBuilder, standingBox, type BikePlace } from '@elmhood/town-kit';
+import { bikeId } from '@elmhood/protocol';
 import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -20,7 +21,9 @@ import { me } from '../state.ts';
 import { sledding } from '../sledding/state.ts';
 import { pulka } from '../sledding/gear.ts';
 import { figureMaterial } from '../kuller/material.ts';
-import { LIFT, LIFTS, chairAt, loopLength, onLine, rideSeat, type LiftLine, type Tower } from './lift.ts';
+import { environment } from '../sky/environment.ts';
+import { addHandSlots, type Slot } from '../bikes/store.ts';
+import { BIKE_HOOPS, LIFT, LIFTS, chairAt, loopLength, onLine, rideSeat, type LiftLine, type Tower } from './lift.ts';
 import { linbana, towersOf } from './state.ts';
 
 /** Made within this (m) of the lift's middle, let go beyond DROP. */
@@ -132,6 +135,17 @@ function pulkaRack(l: LiftLine, ts: readonly Tower[]): BufferGeometry {
     return joined(parts);
 }
 
+/** The bicycle hoops beside the foot station (into `m`, their block into `solid`): the places of
+ *  their bicycles (bikes/), handed to the bicycles' store. */
+function buildHoops(i: number, m: MeshBuilder, solid: MeshBuilder): Slot[] {
+    const h = BIKE_HOOPS[i]!, got: BikePlace[] = [], take = bikePlaces.take;
+    // the hoops hand their places to the bicycles' store (bikes/store.ts): here, to us first
+    bikePlaces.take = (p) => { got.push(p); };
+    try { bikeHoops({ m, solid, y: (px, pz) => heightAt(px, pz) ?? 0, month: Number(environment.date.slice(5, 7)) }, h.x, h.z, Math.atan2(h.ux, h.uz), 5, 1); }
+    finally { bikePlaces.take = take; }
+    return got.map((p) => ({ ...p, id: bikeId(p.x, p.z) }));
+}
+
 export const Linbana = component((ctx) => {
     const root = new Group();
     root.name = 'linbana';
@@ -159,6 +173,7 @@ export const Linbana = component((ctx) => {
         if (!R || !world) return null;
         const parts: BufferGeometry[] = [], m = new MeshBuilder(), solid = new MeshBuilder();
         buildLine(l, ts, parts, m, solid);
+        addHandSlots(buildHoops(0, m, solid));
         const line = new Mesh(joined(parts), mat), frame = new Mesh(m.geometry(), postMat);
         line.castShadow = true; frame.castShadow = true; frame.receiveShadow = true;
         const chairs = new InstancedMesh(chairGeo, mat, n + 1);
