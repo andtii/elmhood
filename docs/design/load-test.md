@@ -40,6 +40,35 @@ interest areas. Each has a look of its own, as real players do: what a crowd cos
   one class may share a thread at Cloudflare. On a Mac 100 in one process came 3 ms late at most, so 25 is careful.
 - **How late snapshots come** is counted from when their update was due, and made of the steps below.
 
+## What a message costs
+
+Most of what the server does with players in town is sending and receiving. 50 players spread out, a whole core to itself, `VELT_RESCUE=0`,
+one minute a run: three as they were (750 snapshots a second), two with a third of the snapshots, two with a third of the players'
+states. The cars' step is the same work in all of them, and each run's figures are held against it, as the computer's speed changed:
+
+| µs of processor time each | A snapshot out | A state in |
+|---|---|---|
+| The whole server | 24 | 39 |
+| of it in the kernel | 16 | 16 |
+| of it our own code | 4 | 7 to 10 |
+
+So 42 of its 57 ms a second were messages. Docker's network is in it, and Cloudflare's may cost something else.
+
+**Who gets a snapshot** (`server/src/snapdue.velt`): whoever it says something new. At once when it is of somebody within 80 m, at every third
+update when they are farther off, once more after the last news, and every two seconds at least. Somebody who says they move is news for as long as they
+say so: a page carries them on for a quarter of a second by their speed and no longer. Who comes into view, goes, or has a new name, and the
+games, go out at once. The same recorded walks (`traffic-walk.ts`, 3 minutes) through `World`, before and after
+(`server/tests/session.bench.velt`): the cars, the games and who they are were the same to the character.
+
+| Players, spread | Snapshots a second before | after | Characters in them before, MB | after |
+|---|---|---|---|---|
+| 10 | 150 | 21 | 5.1 | 1.0 |
+| 25 | 374 | 103 | 26.4 | 9.5 |
+| 50 | 749 | 331 | 106.0 | 60.8 |
+| 100 | 1,492 | 749 | 277.9 | 163.4 |
+
+A test player gets its snapshots by the same rule, so one that is alone has few of them: a report's times are from those that were sent.
+
 ## The steps
 
 Where a late snapshot lost its time. While test players are in town every snapshot to one of them carries its own steps

@@ -519,6 +519,18 @@ async function turn(steps: shared<Mutex<StepMeter>>, g: usize, t: number) {
 /** The level crossings' closings are worked out again this often (ms): a train is settled 75 s or more before it comes. */
 const CLOSINGS_EVERY: number = 1000;
 
+/** The games as text, without what only counts down: a page counts on by itself (setGames in apps/client/src/games/state.ts). */
+export function gamesText(games: GameInfo[]): string {
+  let text = "";
+  for (const g of games) {
+    const left = g.left;
+    g.left = 0;
+    text = `${text}${JSON.stringify(g)}`;
+    g.left = left;
+  }
+  return text;
+}
+
 async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, steps: shared<Mutex<StepMeter>>, crossings: CrossingFile | null) {
   let closingsAt: number = 0; // when the level crossings' closings are worked out again
   let playing = false; // whether the match loop may have something
@@ -533,14 +545,15 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const start = performance.now();
     const u: Update | null = testing() ? new Update(due, start, ended, sent, stood) : null;
     const now = Date.now();
-    const out: Outgoing[] = world.with((w) => w.snapshots());
     if (playing) {
       const over: MatchEnd[] = matches.with((m) => m.over());
       const strained: bool = matches.with((m) => m.strained());
       world.with((w) => w.matchesOver(over, strained, now));
     }
-    u?.part("vem som ser vem");
     const games: GameInfo[] = world.with((w) => w.games(now));
+    const gamesKey = gamesText(games);
+    const out: Outgoing[] = world.with((w) => w.snapshots(gamesKey));
+    u?.part("vem som ser vem");
     const live: LiveMatch[] = world.with((w) => w.matches());
     if (playing || live.length > 0) {
       syncMatches(matches, live);
@@ -571,16 +584,15 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     // the same for everybody: the time and the games, encoded once
     const head = `{"type":"snapshot","t":${JSON.stringify(t)},"entities":`;
     const tail = `,"games":${JSON.stringify(games)}`;
-    const written: string[] = u == null ? [] : steps.with((s) => s.written());
-    const told: Map<i64, number[]> = u == null ? new Map<i64, number[]>() : steps.with((s) => s.told());
-    let tests = false;
+    const tested: i64[] = u == null ? [] : out.map((o) => (o.test ? o.id : -1));
+    const written: string[] = u == null ? [] : steps.with((s) => s.written(tested, t));
+    const told: Map<i64, number[]> = u == null ? new Map<i64, number[]>() : steps.with((s) => s.told(tested));
     for (let i: usize = 0; i < out.length; i++) {
       const o = out[i];
       const g = i / GROUP;
-      tests = tests || o.test;
       const peers = o.peers.length > 0 ? `,"peers":${JSON.stringify(o.peers)}` : "";
       const echo = u == null ? "" : echoText(o.test, told.get(o.id) ?? null);
-      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}${echo}${u != null && o.test ? `,"steps":${u.steps(t, g < written.length ? written[g] : "")}` : ""}}`, OUT_SNAP));
+      sends.push(sendQuietly(o.socket, `${head}${o.entities}${tail}${peers}${echo}${u != null && o.test ? `,"steps":${u.steps(t, written[i])}` : ""}}`, OUT_SNAP));
       for (const text of carTexts.get(o.id) ?? []) {
         sends.push(sendQuietly(o.socket, text, OUT_CARS));
       }
@@ -598,6 +610,7 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
       carTexts.delete(c.id);
     }
     u?.part("meddelandena");
+    const tests: bool = world.with((w) => w.tested());
     const change = steps.with((s) => s.town(tests));
     if (change != 0) {
       townTests(change);

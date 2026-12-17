@@ -144,7 +144,7 @@ export async function test_names_are_unique_online_and_peers_come_once() {
   let peersOfB = 0;
   let snapshots = 0;
   let namesInEntities = false;
-  while (snapshots < 20) {
+  while (snapshots < 4) {
     const m = await a.receive();
     if (m == null) {
       break;
@@ -215,24 +215,25 @@ async function peerOf(ws: WebSocket, pid: string): Promise<string> {
   return "";
 }
 
-/** Sends a look message; returns the error it gets, or "ok" when none comes before a snapshot. */
+/** Sends a look message; returns the error it gets, or "ok" when none comes before the answer to what is sent after it. */
 async function look(ws: WebSocket, body: string): Promise<string> {
   await ws.send(body);
-  let i = 0;
-  while (i < 10) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "npc", x: 12, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  let said = "ok";
+  while (true) {
     const m = await ws.receive();
     if (m == null) {
       return "closed";
     }
     const msg = decodeServer(m.text);
     if (msg.type === "error") {
-      return msg.message.clone();
-    }
-    if (msg.type === "snapshot") {
-      i++;
+      if (msg.message == "clients control players or vehicles") {
+        return said;
+      }
+      said = msg.message.clone();
     }
   }
-  return "ok";
+  return said;
 }
 
 export async function test_profile_changes_need_the_players_own_token() {

@@ -5,7 +5,7 @@ import { readDir, readFile } from "velt/fs";
 import { processMs, threadMs } from "clock";
 import { availableParallelism } from "velt/os";
 import { Machine } from "./machine";
-import { READ, SENT, PartTimes, Steps, Threads, Times, addTime, noTimes } from "../../packages/protocol/src/loadSteps";
+import { GROUP, READ, SENT, PartTimes, Steps, Threads, Times, addTime, noTimes } from "../../packages/protocol/src/loadSteps";
 import { LATE_MS } from "../../packages/protocol/src/serverStats";
 
 /** Whether test players were in town at the last update: how many servers of this process have some. */
@@ -127,6 +127,9 @@ export class Update {
 /** The processor's figures at a moment. */
 type Use = { at: number; process: number; system: number; periods: number; held: number; steal: number; threads: Map<string, number[]> };
 
+/** So many written groups are remembered for those not told yet: some ten seconds of a hundred players'. */
+const DONE: usize = 2000;
+
 export class StepMeter {
   private late: Times = noTimes();
   private work: Times = noTimes();
@@ -146,9 +149,11 @@ export class StepMeter {
   private echoes: Map<i64, number[]> = new Map<i64, number[]>();
   private real: Times = noTimes();
   private use: Use = { at: 0, process: -1, system: -1, periods: -1, held: -1, steal: -1, threads: new Map<string, number[]>() };
-  /** updates handed over and not yet written: their time and when; and those written since it was last told, as it is told */
+  /** updates handed over and not yet written: their time and when; those written, as it is told (the oldest first); and by test
+   *  player the snapshots it hasn't been told of, as the two above name them */
   private out: Map<string, number> = new Map<string, number>();
-  private done: string[] = [];
+  private done: Map<string, string> = new Map<string, string>();
+  private untold: Map<i64, string[]> = new Map<i64, string[]>();
   private last: Steps | null = null;
   private tests: bool = false;
 
@@ -193,19 +198,39 @@ export class StepMeter {
     if (from != null) {
       const ms = Math.max(0, now - from);
       this.out.delete(key);
-      while (this.done.length <= g) {
-        this.done.push("");
+      this.done.set(key, `,${t},${tenth(ms)}`);
+      if (this.done.size > DONE) {
+        for (const old of this.done.keys()) {
+          this.done.delete(old);
+          break;
+        }
       }
-      this.done[g] = `${this.done[g]},${t},${tenth(ms)}`;
       addTime(this.writing, ms);
     }
   }
 
-  /** The updates written since this was last asked, by group (loadSteps.ts WRITTEN). */
-  written(): string[] {
-    const told = this.done;
-    this.done = [];
-    return told;
+  /** The update at `t` goes to `ids` in this order (-1: no test player), in groups of GROUP: for each what it hasn't been told yet of
+   *  when its earlier snapshots were written (loadSteps.ts WRITTEN). Not every update has a snapshot for everybody, so each has its own. */
+  written(ids: i64[], t: number): string[] {
+    const out: string[] = [];
+    for (let i: usize = 0; i < ids.length; i++) {
+      let said = "";
+      if (ids[i] >= 0) {
+        const left: string[] = [];
+        for (const key of this.untold.get(ids[i]) ?? []) {
+          const one = this.done.get(key);
+          if (one != null) {
+            said = `${said}${one}`;
+          } else if (this.out.has(key)) {
+            left.push(key.clone());
+          }
+        }
+        left.push(`${i / GROUP} ${t}`);
+        this.untold.set(ids[i], left);
+      }
+      out.push(said);
+    }
+    return out;
   }
 
   /** A test player's news, `sent` by its clock, was read at `now`. */
@@ -213,10 +238,16 @@ export class StepMeter {
     this.echoes.set(id, [sent, now]);
   }
 
-  /** What is to be told back now, by player; each once. */
-  told(): Map<i64, number[]> {
-    const out = this.echoes;
-    this.echoes = new Map<i64, number[]>();
+  /** What is to be told back now to those of `ids`; each once. */
+  told(ids: i64[]): Map<i64, number[]> {
+    const out = new Map<i64, number[]>();
+    for (const id of ids) {
+      const echo = this.echoes.get(id);
+      if (echo != null) {
+        out.set(id, echo.clone());
+        this.echoes.delete(id);
+      }
+    }
     return out;
   }
 
@@ -297,7 +328,8 @@ export class StepMeter {
     this.least.clear();
     this.echoes.clear();
     this.out.clear();
-    this.done = [];
+    this.done.clear();
+    this.untold.clear();
     this.began = -1;
     return tests ? 1 : -1;
   }

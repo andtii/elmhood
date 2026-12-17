@@ -243,7 +243,7 @@ export async function test_a_round_moves_to_a_new_server_through_the_orders() {
   const a = await connectWebSocket(`ws://127.0.0.1:${before.port}/ws`);
   assert((await hello(a, mint(KEY, "p_annannann", "Ann", exp))) >= 0, "Ann joins");
   await at(a, 527.7, 694.2);                                      // the first tee
-  await gamesOf(a);
+  await nextOf(a, "snapshot");
   await a.send(JSON.stringify({ type: "game", action: "play", board: "discgolf9" }));
   assert((await nextOf(a, "golf")) != null, "a card for her round");
   const got = await give(before.port, order(`"act":"games"`), "");

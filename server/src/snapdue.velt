@@ -1,0 +1,29 @@
+// Whom a snapshot is sent to. A page goes on with what it last heard of somebody (poseAt in apps/client/src/net/net.ts: by
+// their speed, for a quarter of a second), so a snapshot that says nothing new needn't be sent, and one with news of
+// somebody far off can wait a little. Sending one costs the server far more than what is in it (docs/design/load-test.md).
+
+/** News of somebody so near (m) is sent at the next update. */
+export const NEAR_NEWS: number = 80;
+/** News of those farther off is sent every so many updates: five times a second. */
+export const FAR_EVERY: i64 = 3;
+/** A snapshot comes at least every so many updates (two seconds), news or not: a page that missed something is right again. */
+export const QUIET_EVERY: i64 = 30;
+
+/** Somebody who is seen: where, and the snapshot (World.snapNo) that first has their latest news. */
+export type Showing = { id: i64; x: number; z: number; news: i64 };
+
+/** Whether `id` at x, z is to have snapshot `no`; its last one was number `last`, the one before that `before`.
+ *  The last of somebody's news is sent twice: a page draws between its two latest snapshots, and tells by them whether
+ *  somebody in a train walks (inTrain in apps/client/src/trains/inside/others.ts), so one who stopped has to be in both. */
+export function isDue(id: i64, x: number, z: number, seen: Showing[], no: i64, last: i64, before: i64): bool {
+  const since = no - last;
+  if (since >= QUIET_EVERY) {
+    return true;
+  }
+  for (const s of seen) {
+    if (s.id != id && s.news > before && (since >= FAR_EVERY || Math.hypot(s.x - x, s.z - z) < NEAR_NEWS)) {
+      return true;
+    }
+  }
+  return false;
+}
