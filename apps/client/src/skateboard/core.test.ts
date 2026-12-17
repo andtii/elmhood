@@ -11,12 +11,16 @@ const G = 9.81 * 1.6, DT = 1 / 60;
 const Q: Quarter = { x: 0, z: 0, yaw: -Math.PI / 2, w: 8, h: 1.2, r: 1.8 };   // faces +x: its coping is to the west
 
 describe('boards', () => {
-    it('has the three kinds with their numbers in order', () => {
-        expect(BOARD_KINDS).toEqual(['skate', 'long', 'kick']);
+    it('has the four kinds with their numbers in order', () => {
+        expect(BOARD_KINDS).toEqual(['skate', 'long', 'kick', 'bmx']);
+        // the BMX: faster than a skateboard, the highest pop, on bars, made for dirt
+        expect(BOARDS.bmx.cruise).toBeGreaterThan(BOARDS.skate.cruise);
+        expect(BOARDS.bmx.pop).toBeGreaterThan(BOARDS.skate.pop);
+        expect(BOARDS.bmx.bars && BOARDS.kick.bars && !BOARDS.skate.bars && !BOARDS.long.bars).toBe(true);
         expect(BOARDS.long.cruise).toBeGreaterThan(BOARDS.skate.cruise);
         expect(BOARDS.skate.pop).toBeGreaterThan(BOARDS.kick.pop);
         expect(BOARDS.kick.pop).toBeGreaterThan(BOARDS.long.pop);
-        for (const k of BOARD_KINDS) expect(BOARDS[k].stats.map((s) => s[0])).toEqual(['Fart', 'Pop', 'Grind', 'Sväng', 'Lätt att åka']);
+        for (const k of BOARD_KINDS) expect(BOARDS[k].stats.map((s) => s[0])).toEqual(['Fart', 'Pop', 'Grind', 'Sväng', k === 'bmx' ? 'Terräng' : 'Lätt att åka']);
     });
 });
 
