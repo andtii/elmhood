@@ -33,7 +33,7 @@ import { landJump } from './landJump.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { costumeOf } from '../kuller/costume.ts';
-import { myCostume } from '../heroes/suit.ts';
+import { wornCostume } from '../adventure/wear.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { clientId } from '../net/net.ts';
 import { busy, counting, isWaitingHost, play, playing } from '../games/state.ts';
@@ -141,7 +141,7 @@ export const Player = component((ctx) => {
     const onWheel = (e: WheelEvent) => { if (rideView.on) asked.zoom *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015); };
     canvas.addEventListener('wheel', onWheel, { passive: true });
 
-    let dress = myCostume();   // the armour of hjältedagen (heroes/), or ''
+    let dress = wornCostume();   // an armour of Liatorp Adventures or hjältedagen (adventure/wear.ts), or ''
     const mine = () => makeKullerAvatar(savedLook() ?? DEFAULT_LOOK, undefined, 0.42, false, costumeOf(dress));
     let avatar = mine(), lookVersion = creator.version;
     let gesture: EmoteId = 'wave', gestureLeft = 0, stillFor = 0, blowLeft = 0;
@@ -602,9 +602,9 @@ export const Player = component((ctx) => {
         if (skating.on && moving) me.anim = 'skate';
         else if (elljus.mode && moving) me.anim = elljus.mode;
 
-        if (creator.version !== lookVersion || myCostume() !== dress) { // the creator closed: new figure (net/profile.ts tells the others); the armour on or off
+        if (creator.version !== lookVersion || wornCostume() !== dress) { // the creator closed: new figure (net/profile.ts tells the others); the armour on or off
             lookVersion = creator.version;
-            dress = myCostume();
+            dress = wornCostume();
             avatarSlot.remove(avatar.group); avatar.dispose(); avatar = mine(); avatarSlot.add(avatar.group);
             ridden?.seat(avatar);
             sk.model?.seat(avatar);

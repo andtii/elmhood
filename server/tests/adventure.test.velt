@@ -1,0 +1,71 @@
+// Liatorp Adventures (packages/protocol/src/adventure.ts): a player's state may carry their level
+// there and the others see it in snapshots; what isn't a level is dropped.
+import { PROTOCOL_VERSION } from "../src/protocol";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { playerAdv } from "../../packages/protocol/src/adventure";
+
+export function test_only_levels_go_on() {
+  assertEq(playerAdv(3), 3);
+  assertEq(playerAdv(20), 20);
+  assertEq(playerAdv(0), 0);
+  assertEq(playerAdv(21), 0);
+  assertEq(playerAdv(2.5), 0);
+  assertEq(playerAdv(-1), 0);
+  assertEq(playerAdv(undefined), 0);
+}
+
+async function state(ws: WebSocket, x: number, adv: number) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle", adv } }));
+}
+
+// Reads snapshots until one lists both players; returns the level of the one at x (0 for none), -1 if none comes.
+async function levelOf(ws: WebSocket, x: number): Promise<number> {
+  let i = 0;
+  while (i < 60) {
+    const m = await ws.receive();
+    if (m == null) {
+      return -1;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "snapshot" && msg.entities.length == 2) {
+      for (const e of msg.entities) {
+        if (e.x == x) {
+          return e.adv ?? 0;
+        }
+      }
+    }
+    i++;
+  }
+  return -1;
+}
+
+async function until(ws: WebSocket, x: number, want: number): Promise<number> {
+  let seen = await levelOf(ws, x);
+  let i = 0;
+  while (seen != want && i < 30) {
+    seen = await levelOf(ws, x);
+    i++;
+  }
+  return seen;
+}
+
+export async function test_level_is_relayed() {
+  const server = await startServer(0);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await connectWebSocket(url);
+  const bo = await connectWebSocket(url);
+  await ann.send(JSON.stringify({ type: "hello", name: "ann", version: PROTOCOL_VERSION }));
+  await bo.send(JSON.stringify({ type: "hello", name: "bo", version: PROTOCOL_VERSION }));
+  await state(ann, 10, 0);
+  await state(bo, 12, 0);
+  assertEq(await until(bo, 10, 0), 0);
+  await state(ann, 10, 4);
+  assertEq(await until(bo, 10, 4), 4);
+  await state(ann, 10, 99);
+  assertEq(await until(bo, 10, 0), 0);
+  await ann.close();
+  await bo.close();
+  server.close();
+}

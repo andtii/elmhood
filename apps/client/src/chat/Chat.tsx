@@ -6,6 +6,7 @@ import { CHAT_MAX_TEXT } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { remotes } from '../net/net.ts';
+import { sameWorld } from '../adventure/wear.ts';
 import { play, playing } from '../games/state.ts';
 import { eventsUi } from '../events/store.ts';
 import { historyUi } from '../hall/historyUi.ts';
@@ -29,7 +30,7 @@ function others(): Spot[] {
     const out: Spot[] = [];
     for (const [id, r] of remotes) {
         const e = r.samples[r.samples.length - 1]?.e;
-        if (e && r.kind === 'player' && r.name && !r.test && !hiding.has(id) && e.anim !== RIDE_ANIM) out.push({ id, x: e.x, y: e.y, z: e.z });
+        if (e && r.kind === 'player' && r.name && !r.test && !hiding.has(id) && e.anim !== RIDE_ANIM && sameWorld(e.adv)) out.push({ id, x: e.x, y: e.y, z: e.z });
     }
     return out;
 }
