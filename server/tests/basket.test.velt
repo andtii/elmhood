@@ -1,0 +1,147 @@
+// Basket on the server: the simulation compiled from packages/protocol gives exactly what the
+// clients' TypeScript gives, and a game's turns, places, points, the computer, teams and leaving.
+import { bkSummary } from "../../packages/protocol/src/basketCheck";
+import { BK_FIXTURE } from "../../packages/protocol/src/basketCheck.fixture";
+import { bkIdealPower } from "../../packages/protocol/src/basketSim";
+import { BK_BOT } from "../../packages/protocol/src/basket";
+import { BasketRound } from "../src/basket";
+import { BkMsg } from "../src/protocol";
+
+export function test_simulation_matches_typescript() {
+  const s = bkSummary();
+  assertEq(s.length, BK_FIXTURE.length);
+  for (let i = 0; i < s.length; i++) {
+    assertEq(s[i], BK_FIXTURE[i]);
+  }
+}
+
+function shot(spot: number, power: number): BkMsg {
+  return { type: "basket", action: "shot", spot, aim: 0, power, mode: 0, level: 0 };
+}
+
+function act(action: string, n: number): BkMsg {
+  return { type: "basket", action: action == "mode" ? "mode" : action == "level" ? "level" : "side", spot: 0, aim: 0, power: 0, mode: n, level: n };
+}
+
+/** Ticks until the shot is decided and the pages have seen it; the time after. */
+function settle(r: BasketRound, now: number): number {
+  let t = now;
+  const before = r.card().v;
+  for (let i = 0; i < 300; i++) {
+    t = t + 50;
+    r.tick(t, 4000);
+    const c = r.card();
+    const s = c.shot;
+    if (c.over || (c.v != before && s != null && t > s.at + s.steps * 2 + 1400)) {
+      return t;
+    }
+  }
+  return t;
+}
+
+export function test_turns_places_and_points() {
+  const ids: i64[] = [1, 2];
+  const r = new BasketRound(5, "haganas", ids, ["ann", "bo"], 1000);
+  let t = 2000.0;
+  // two players: a Lagmatch, 1 mot 1
+  assertEq(r.card().mode, 3);
+  assertEq(r.card().turn, 1);
+  assertEq(r.msg(2, shot(2, 0.5), t), "det är inte din tur");
+  assertEq(r.msg(2, act("mode", 0), t + 500), "den som startade väljer spel");
+  assertEq(r.msg(1, act("mode", 0), t), null);
+  t = t + 500;
+  // ann a three, in
+  assertEq(r.msg(1, shot(7, bkIdealPower(7)), t), null);
+  assertEq(r.msg(2, shot(7, bkIdealPower(7)), t + 450), "det är inte din tur");
+  t = settle(r, t);
+  const c = r.card();
+  assertEq(c.players[0].pts, 3);
+  assertEq(c.turn, 2);
+  const s = c.shot;
+  assert(s != null && s.made && s.swish);
+  // bo far too soft
+  assertEq(r.msg(2, shot(2, 0.05), t), null);
+  t = settle(r, t);
+  assertEq(r.card().players[1].pts, 0);
+  assertEq(r.card().turn, 1);
+  // the game can't be changed now
+  assertEq(r.msg(1, act("mode", 1), t + 500), "spelet har redan börjat");
+}
+
+export function test_runt_varlden_forces_the_place() {
+  const ids: i64[] = [1];
+  const r = new BasketRound(6, "haganas", ids, ["ann"], 1000);
+  assertEq(r.msg(1, act("mode", 1), 1500), null);
+  assertEq(r.card().spot, 0);
+  assertEq(r.msg(1, shot(4, 0.5), 2000), "du ska skjuta från vänster, nära");
+  assertEq(r.msg(1, shot(0, bkIdealPower(0)), 2500), null);
+  const t = settle(r, 2500);
+  assertEq(r.card().spot, 1);
+  assertEq(r.card().players[0].station, 1);
+  assert(t > 2500);
+}
+
+export function test_against_the_computer() {
+  const ids: i64[] = [1];
+  const r = new BasketRound(7, "haganas", ids, ["ann"], 1000);
+  assertEq(r.msg(1, act("level", 4), 1500), null);
+  const c = r.card();
+  assertEq(c.players.length, 2);
+  assertEq(c.players[1].id, BK_BOT);
+  assertEq(r.msg(1, shot(2, bkIdealPower(2)), 2000), null);
+  let t = settle(r, 2000);
+  assertEq(r.card().turn, BK_BOT);
+  // the computer thinks a moment, then shoots
+  t = settle(r, t + 1600);
+  assertEq(r.card().players[1].shots, 1);
+  assertEq(r.card().turn, 1);
+  assertEq(r.seated().length, 1);
+}
+
+export function test_teams_and_leaving() {
+  const ids: i64[] = [1, 2, 3, 4];
+  const r = new BasketRound(8, "haganas", ids, ["ann", "bo", "cia", "dan"], 1000);
+  assertEq(r.card().mode, 3);
+  assertEq(r.msg(3, act("side", 0), 1500), "det laget är fullt");
+  r.remove(2);
+  r.remove(4);
+  // before the first shot: those left play on, now on one team each
+  assert(!r.isOver());
+  const c = r.card();
+  assertEq(c.players.length, 2);
+  assert(c.players[0].side != c.players[1].side);
+  r.remove(1);
+  r.remove(3);
+  assert(r.isOver());
+}
+
+export function test_the_clock_misses_a_shot() {
+  const ids: i64[] = [1, 2];
+  const r = new BasketRound(9, "haganas", ids, ["ann", "bo"], 1000);
+  r.tick(1000 + 41000, 4000);
+  assertEq(r.card().turn, 2);
+  assertEq(r.card().players[0].shots, 1);
+}
+
+export function test_saved_and_restored() {
+  const ids: i64[] = [1, 2];
+  const r = new BasketRound(10, "haganas", ids, ["ann", "bo"], 1000);
+  assertEq(r.msg(1, shot(7, bkIdealPower(7)), 2000), null);
+  settle(r, 2000);
+  const seats = new Map<i64, string>();
+  seats.set(1, "pa");
+  seats.set(2, "pb");
+  const state = r.save(seats);
+  assert(state != null);
+  const back = new Map<string, i64>();
+  back.set("pa", 11);
+  back.set("pb", 12);
+  const q = BasketRound.restored(20, "haganas", state ?? "", back, 50000);
+  assert(q != null);
+  if (q != null) {
+    const c = q.card();
+    assertEq(c.players[0].id, 11);
+    assertEq(c.players[0].pts, 3);
+    assertEq(c.turn, 12);
+  }
+}

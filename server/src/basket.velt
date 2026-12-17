@@ -1,0 +1,391 @@
+// A game of basket at a hoop in a hall (packages/protocol/src/basket.ts, AGENTS.md section 59). As
+// shuffleboard's table (shuffle.velt): a player sends only the shot; the server runs it with the same
+// simulation every page runs (basketSim.ts), in pieces of the tables' shared budget, says whether it
+// went in, and moves the game on with basket.ts's rules (Poängjakt, Runt världen, HÄST, Lagmatch).
+//
+// One to four players, or one against the computer (BK_BOT). Before the first shot the first player
+// picks the game, anybody may change team, and more may sit down. A shot clock keeps nobody waiting;
+// a player who leaves takes their seat with them. Plain synchronous state, kept inside World.
+import { Round, whole, seatId } from "./round";
+import { BkCard, BkMsg, BkShot } from "./protocol";
+import { BK_BOT, BK_PLAYERS, BK_SHOT_MS, BK_AWAY_MS, BK_IDLE_MS, BK_MSG_MS, BK_STEP_MS, BK_PAUSE_MS, BK_LAG, BkGame, BkPlayer, bkShotOk, bkNew, bkSetMode, bkSwitch, bkShot, bkRemove, bkJoin, bkReset, bkSpotNow, bkTurn, bkIndex, bkPlayer, bkBotSpot, bkBotCue } from "../../packages/protocol/src/basket";
+import { BkCue, BkRun, bkStart, bkStep, bkEffective, bkIdealPower, bkSpot, BK_SPOT_COUNT } from "../../packages/protocol/src/basketSim";
+
+const BOT_THINK_MS: number = 1400;
+
+function botName(level: number): string {
+  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
+}
+
+type Taken = {
+  by: i64;
+  cue: BkCue;
+  at: number;
+};
+
+/** A game as it is saved: the players by seat ("" the computer's) and the rest of the rules' state. */
+type SavedSeat = { seat: string; name: string; side: number; pts: number; shots: number; made: number; station: number; letters: number; out: bool };
+type Saved = { seats: SavedSeat[]; mode: number; level: number; cur: number; copy: number; lead: number; queue: number[]; team: number[]; turns: number[]; begun: bool; shots: number };
+
+export class BasketRound implements Round {
+  private game: i64;
+  private board: string;
+  private g: BkGame;
+  private shot: BkShot | null = null;
+  private taken: Taken | null = null;
+  private run: BkRun | null = null;
+  private readyAt: number = 0;
+  private clock: number = 0;
+  private since: number = 0;
+  private now: number = 0;
+  private lastMsg: Map<i64, number> = new Map<i64, number>();
+  private botAt: number = 0;
+  v: i64 = 1;
+
+  /** A game at hoop `board` for `ids` (in the order they joined). */
+  constructor(game: i64, board: string, ids: i64[], names: string[], now: number) {
+    this.game = game;
+    this.board = board;
+    const nums: number[] = [];
+    for (const id of ids) {
+      nums.push(id as number);
+    }
+    this.g = bkNew(nums, names);
+    this.since = now;
+    this.now = now;
+    this.readyAt = now;
+    this.startClock(now);
+  }
+
+  isOver(): bool {
+    return this.g.over;
+  }
+
+  seated(): i64[] {
+    const out: i64[] = [];
+    for (const p of this.g.players) {
+      if (p.id != BK_BOT) {
+        out.push(p.id as i64);
+      }
+    }
+    return out;
+  }
+
+  holeNow(): number {
+    return this.g.shots;
+  }
+
+  /** Room for more: before the first shot, up to four, never beside the computer. */
+  seats(most: number): number {
+    if (this.g.over || this.g.begun || this.g.level > 0) {
+      return 0;
+    }
+    const n = most - (this.g.players.length as number);
+    return n > 0 ? n : 0;
+  }
+
+  join(id: i64, name: string, now: number) {
+    bkJoin(this.g, id as number, name.clone());
+    this.startClock(now);
+    this.v = this.v + 1;
+  }
+
+  private turnId(): i64 {
+    return bkTurn(this.g) as i64;
+  }
+
+  private startClock(from: number) {
+    const i = this.g.cur;
+    if (this.g.over || i < 0 || i >= (this.g.players.length as number)) {
+      this.clock = 0;
+      return;
+    }
+    const p = this.g.players[i as usize];
+    if (p.id == BK_BOT || (!this.g.begun && this.g.players.length == 1)) {
+      // the computer, and somebody alone before their first shot (choosing), have no clock
+      this.clock = 0;
+      return;
+    }
+    this.clock = from + (p.away ? BK_AWAY_MS : BK_SHOT_MS);
+  }
+
+  msg(id: i64, m: BkMsg, now: number): string | null {
+    this.now = now;
+    if (this.g.over) {
+      return "spelet är slut";
+    }
+    const last = this.lastMsg.get(id);
+    if (last != null && now - last < BK_MSG_MS) {
+      return "lugnt: ett skott i taget";
+    }
+    this.lastMsg.set(id, now);
+    if (bkIndex(this.g, id as number) < 0) {
+      return "du är inte med";
+    }
+    if (m.action == "level") {
+      return this.setLevel(id, m.level, now);
+    }
+    if (m.action == "mode" || m.action == "side") {
+      if (this.taken != null) {
+        return "vänta tills bollen har landat";
+      }
+      if (m.action == "mode" && this.g.players[0].id as i64 != id) {
+        return "den som startade väljer spel";
+      }
+      const why = m.action == "mode" ? bkSetMode(this.g, m.mode) : bkSwitch(this.g, id as number);
+      if (why != "") {
+        return why;
+      }
+      this.startClock(now);
+      this.v = this.v + 1;
+      return null;
+    }
+    if (this.turnId() != id) {
+      return "det är inte din tur";
+    }
+    if (this.taken != null || now < this.readyAt) {
+      return "vänta tills bollen har landat";
+    }
+    if (!bkShotOk(m)) {
+      return "skottet går inte att läsa";
+    }
+    const forced = bkSpotNow(this.g);
+    if (forced >= 0 && m.spot != forced) {
+      return "du ska skjuta från " + bkSpot(forced).name.toLowerCase();
+    }
+    this.take(id, { spot: m.spot, aim: m.aim, power: m.power }, now);
+    return null;
+  }
+
+  private setLevel(id: i64, level: number, now: number): string | null {
+    const human = this.seated();
+    if (human.length != 1 || human[0] != id || this.g.begun || this.taken != null) {
+      return "det går bara när du är ensam, före första skottet";
+    }
+    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+      return "det finns ingen sådan nivå";
+    }
+    const me = this.g.players[bkIndex(this.g, id as number) as usize];
+    const players: BkPlayer[] = [bkPlayer(me.id, me.name.clone(), 0)];
+    if (level > 0) {
+      players.push(bkPlayer(BK_BOT, botName(level), 1));
+    }
+    this.g.players = players;
+    this.g.level = level;
+    // against the computer, a Lagmatch 1 mot 1 to begin with; alone, Poängjakt
+    this.g.mode = level > 0 ? BK_LAG : 0;
+    bkReset(this.g);
+    this.startClock(now);
+    this.v = this.v + 1;
+    return null;
+  }
+
+  private take(id: i64, cue: BkCue, now: number) {
+    this.taken = { by: id, cue, at: now };
+    this.run = bkStart(bkEffective(cue));
+    this.since = now;
+    this.clock = 0;
+  }
+
+  /** The shot is decided: everybody plays it, and the game moves on once they have seen it. */
+  private settle(now: number) {
+    const t = this.taken;
+    const r = this.run;
+    if (t == null || r == null) {
+      return;
+    }
+    this.taken = null;
+    this.run = null;
+    const made = r.made > 0;
+    const pts = made ? bkSpot(t.cue.spot).pts : 0;
+    this.shot = { by: t.by as number, cue: t.cue, at: t.at, steps: r.at, made, pts, swish: made && !r.rim && !r.board, bank: made && r.board };
+    this.readyAt = t.at + r.at * BK_STEP_MS + BK_PAUSE_MS;
+    bkShot(this.g, t.cue.spot, made);
+    this.startClock(this.readyAt > now ? this.readyAt : now);
+    this.v = this.v + 1;
+  }
+
+  setAway(id: i64, on: bool) {
+    const i = bkIndex(this.g, id as number);
+    if (i < 0) {
+      return;
+    }
+    const p = this.g.players[i as usize];
+    if (p.away == on) {
+      return;
+    }
+    p.away = on;
+    if (this.turnId() == id && this.clock > 0 && on) {
+      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + BK_AWAY_MS);
+    }
+    this.v = this.v + 1;
+  }
+
+  rekey(old: i64, id: i64) {
+    for (const p of this.g.players) {
+      if (p.id as i64 == old) {
+        p.id = id as number;
+      }
+    }
+    const t = this.taken;
+    if (t != null && t.by == old) {
+      t.by = id;
+    }
+    const s = this.shot;
+    if (s != null && s.by as i64 == old) {
+      s.by = id as number;
+    }
+    this.v = this.v + 1;
+  }
+
+  remove(id: i64) {
+    const i = bkIndex(this.g, id as number);
+    if (i < 0 || this.g.over) {
+      return;
+    }
+    const name = this.g.players[i as usize].name.clone();
+    const wasTurn = this.turnId() == id;
+    bkRemove(this.g, id as number, name);
+    // alone now, beside nobody but the computer of a game for more: a game alone
+    const t = this.taken;
+    if (t != null && t.by == id) {
+      this.taken = null;
+      this.run = null;
+    }
+    if (wasTurn || this.g.over) {
+      this.startClock(this.now);
+    }
+    this.v = this.v + 1;
+  }
+
+  tick(now: number, budget: number): number {
+    this.now = now;
+    if (this.g.over) {
+      return 0;
+    }
+    if (now - this.since > BK_IDLE_MS && this.taken == null) {
+      this.g.over = true;
+      this.g.winner = -1;
+      this.g.why = "ingen har spelat på länge";
+      this.clock = 0;
+      this.v = this.v + 1;
+      return 0;
+    }
+    const r = this.run;
+    if (r != null) {
+      const before = r.steps;
+      bkStep(r, budget, false);
+      if (r.made != 0) {
+        this.settle(now);
+      }
+      return r.steps - before + 1;
+    }
+    if (now < this.readyAt) {
+      return 0;
+    }
+    if (this.clock > 0 && now >= this.clock) {
+      // the clock ran out: that shot is missed
+      this.shot = null;
+      bkShot(this.g, -1, false);
+      this.startClock(now);
+      this.v = this.v + 1;
+      return 0;
+    }
+    if (this.turnId() == BK_BOT as i64) {
+      if (this.botAt == 0) {
+        this.botAt = now + BOT_THINK_MS;
+      }
+      if (now >= this.botAt) {
+        this.botAt = 0;
+        const seed: number = (this.game as number) * 1000 + this.g.shots * 7;
+        const spot = bkBotSpot(this.g.level, bkSpotNow(this.g), seed);
+        this.take(BK_BOT as i64, bkBotCue(this.g.level, spot, seed, bkIdealPower(spot)), now);
+      }
+    }
+    return 0;
+  }
+
+  /** A ball in the air is taken back: the same shooter shoots again. */
+  save(seats: Map<i64, string>): string | null {
+    if (this.g.over) {
+      return null;
+    }
+    const out: SavedSeat[] = [];
+    for (const p of this.g.players) {
+      const seat = seats.get(p.id as i64);
+      if (seat == null && p.id != BK_BOT) {
+        return null;
+      }
+      out.push({ seat: seat == null ? "" : seat.clone(), name: p.name.clone(), side: p.side, pts: p.pts, shots: p.shots, made: p.made, station: p.station, letters: p.letters, out: p.out });
+    }
+    const g = this.g;
+    const s: Saved = { seats: out, mode: g.mode, level: g.level, cur: g.cur, copy: g.copy, lead: g.lead, queue: g.queue.clone(), team: g.team.clone(), turns: g.turns.clone(), begun: g.begun, shots: g.shots };
+    return JSON.stringify(s);
+  }
+
+  private static fits(s: Saved): bool {
+    const n = s.seats.length as number;
+    if (n == 0 || n > BK_PLAYERS || !whole(s.mode, 0, 3) || !whole(s.level, 0, 4) || !whole(s.cur, 0, n - 1) || !whole(s.lead, 0, n - 1) || !whole(s.copy, -1, BK_SPOT_COUNT - 1) || !whole(s.shots, 0, 1e4)) {
+      return false;
+    }
+    if (s.team.length != 2 || s.turns.length != 2) {
+      return false;
+    }
+    for (const k of s.queue) {
+      if (!whole(k, 0, n - 1)) {
+        return false;
+      }
+    }
+    for (const p of s.seats) {
+      if (!whole(p.side, 0, 1) || !whole(p.station, 0, 10) || !whole(p.letters, 0, 4)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** The game `state` (`save`) played on as game `game`, each seat's player as `ids` gives, all of
+   *  them away until they come back. A player who can't come back has left. */
+  static restored(game: i64, board: string, state: string, ids: Map<string, i64>, now: number): BasketRound | null {
+    const s = JSON.parse<Saved>(state);
+    if (!BasketRound.fits(s)) {
+      return null;
+    }
+    const r = new BasketRound(game, board, [], [], now);
+    const players: BkPlayer[] = [];
+    for (let i = 0; i < s.seats.length; i++) {
+      const c = s.seats[i];
+      const bot = c.seat == "";
+      players.push({ id: bot ? BK_BOT : seatId(ids, c.seat, i as number) as number, name: c.name.clone(), side: c.side, away: !bot, pts: c.pts, shots: c.shots, made: c.made, station: c.station, letters: c.letters, out: c.out });
+    }
+    const g = r.g;
+    g.players = players;
+    g.mode = s.mode;
+    g.level = s.level;
+    g.cur = s.cur;
+    g.copy = s.copy;
+    g.lead = s.lead;
+    g.queue = s.queue.clone();
+    g.team = s.team.clone();
+    g.turns = s.turns.clone();
+    g.begun = s.begun;
+    g.shots = s.shots;
+    r.startClock(now);
+    for (let i = 0; i < s.seats.length; i++) {
+      if (s.seats[i].seat != "" && ids.get(s.seats[i].seat) == null) {
+        r.remove(seatId(ids, s.seats[i].seat, i as number));
+      }
+    }
+    return r.seated().length == 0 ? null : r;
+  }
+
+  card(): BkCard {
+    const g = this.g;
+    const sh = this.shot;
+    return {
+      game: this.game as number, board: this.board.clone(), mode: g.mode, level: g.level, players: g.players.clone(), turn: bkTurn(g), spot: bkSpotNow(g),
+      lead: g.mode == 2 && g.copy < 0 ? bkTurn(g) : g.mode == 2 && g.lead >= 0 && g.lead < (g.players.length as number) ? g.players[g.lead as usize].id : -2,
+      team: g.team.clone(), begun: g.begun, shot: sh == null ? null : sh.clone(), clock: this.clock, over: g.over, winner: g.winner, why: g.why.clone(), v: this.v as number,
+    };
+  }
+}
