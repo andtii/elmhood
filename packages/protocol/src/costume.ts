@@ -7,7 +7,7 @@
 /** One of Liatorp Adventures' armours ('lia-…'). */
 export function advArmour(s: string): boolean {
     return s == 'lia-vandrare' || s == 'lia-lader' || s == 'lia-jarn' || s == 'lia-guld'
-        || s == 'lia-lingon' || s == 'lia-blabar' || s == 'lia-mossa' || s == 'lia-midsommar';
+        || s == 'lia-lingon' || s == 'lia-blabar' || s == 'lia-mossa' || s == 'lia-blomster';
 }
 
 /** The costume as the others may see it: one the clients know, or '' for none. */

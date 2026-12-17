@@ -11,6 +11,13 @@ describe('Liatorp Adventures: armours and ICA', () => {
             expect(advArmour(a.id) && playerCostume(a.id) === a.id, a.id).toBe(true);
         }
     });
+    it('ties no armour, quest or snag to a holiday (the owner\'s rule)', async () => {
+        const { QUESTS } = await import('./quests.ts');
+        const { TWISTS } = await import('./twists.ts');
+        const text = JSON.stringify([ARMOURS, QUESTS, TWISTS]).toLowerCase();
+        for (const bad of ['jul', 'tomte', 'nyår', 'midsommar', 'påsk', 'lucia', 'advent', 'valborg', 'halloween', 'födelsedag'])
+            expect(text.includes(bad), bad).toBe(false);
+    });
     it('gives armours with the levels', () => {
         expect(ownedArmours(fresh())).toEqual([]);
         expect(ownedArmours({ ...fresh(), xp: 100 }).map((a) => a.id)).toEqual(['lia-vandrare']);

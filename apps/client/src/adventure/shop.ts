@@ -21,7 +21,7 @@ export const ARMOURS: Armour[] = [
     { id: 'lia-lingon', name: 'Lingonrustning', price: 60, from: 3 },
     { id: 'lia-blabar', name: 'Blåbärsrustning', price: 90, from: 4 },
     { id: 'lia-mossa', name: 'Mossrustning', price: 120, from: 5 },
-    { id: 'lia-midsommar', name: 'Midsommarrustning', price: 200, from: 7 },
+    { id: 'lia-blomster', name: 'Blomsterkrans', price: 200, from: 7 },
 ];
 
 export const armourById = (id: string) => ARMOURS.find((a) => a.id === id);

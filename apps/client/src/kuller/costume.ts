@@ -62,7 +62,7 @@ export const COSTUMES = {
     'lia-lingon': { suit: KULLER.falurott, legs: '#8E3426', hands: KULLER.bjorkvit, boots: '#5A2018', helm: 'open', helmColour: '#B3262A', crest: KULLER.mossa, belt: KULLER.bjorkvit },
     'lia-blabar': { suit: '#3B4F8F', legs: KULLER.skymning, hands: KULLER.mockeln, boots: '#1F2740', helm: 'open', helmColour: '#4A5FA8', crest: KULLER.mossa, belt: KULLER.mockeln },
     'lia-mossa': { suit: '#5E8A4E', legs: '#3F6E3C', hands: '#A9C98F', boots: '#2E4A28', helm: 'open', helmColour: KULLER.mossa, shoulders: '#A9C98F', crest: KULLER.smorgul, belt: '#2E4A28' },
-    'lia-midsommar': { suit: KULLER.bjorkvit, legs: KULLER.mockeln, hands: KULLER.smorgul, boots: KULLER.skymning, helm: 'wreath', helmColour: KULLER.mossa, emblem: KULLER.smorgul, belt: KULLER.mockeln },
+    'lia-blomster': { suit: KULLER.bjorkvit, legs: KULLER.mockeln, hands: KULLER.smorgul, boots: KULLER.skymning, helm: 'wreath', helmColour: KULLER.mossa, emblem: KULLER.smorgul, belt: KULLER.mockeln },
     skymning: { suit: KULLER.skymning, legs: '#1F2740', hands: KULLER.kind, boots: KULLER.kind, helm: 'cowl', helmColour: '#1F2740', eyes: '#FFFFFF', emblem: KULLER.kind, belt: KULLER.kind },
 } satisfies Record<string, Costume>;
 

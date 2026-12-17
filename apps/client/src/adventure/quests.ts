@@ -104,7 +104,7 @@ export const QUESTS: Quest[] = [
     {
         id: 'hjalte', giver: 'greta', title: 'Liatorps hjälte', level: 6, after: MAIN, xp: 400, coins: 100,
         offer: 'Hela byn pratar om dig! Gå en tackrunda: hälsa på Hasse, Ingvar, Britt och Pino. Sedan är du en riktig Liatorpare.',
-        task: 'Tackrundan: Hasse, Ingvar, Britt och Pino', thanks: 'Där har vi ju Liatorps hjälte! Det här ska firas med fika.',
+        task: 'Tackrundan: Hasse, Ingvar, Britt och Pino', thanks: 'Där har vi ju Liatorps hjälte! Kom in på en kopp kaffe.',
         goal: { kind: 'talk', to: ['hasse', 'ingvar', 'britt', 'pino'] },
     },
     // done again and again, once the first is done
