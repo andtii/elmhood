@@ -28,7 +28,7 @@ import { skateSounds } from './sound.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 const NEAR = 300, DROP = 400;
-const CONCRETE = new Color('#9d9c97'), RAMP = new Color('#b5b3ad'), SIDE = new Color('#86857f'), BANK_C = new Color('#6c7344');
+const DIRT = new Color('#7a5b3c'), CONCRETE = new Color('#9d9c97'), RAMP = new Color('#b5b3ad'), SIDE = new Color('#86857f'), BANK_C = new Color('#6c7344');
 const COPING = new Color('#c9ced3'), RAIL_C = new Color('#e7b52c'), LEDGE = new Color('#8f8e89'), POST_C = new Color('#4a4f57');
 const HEAD = new Color('#2b2b30'), LIGHT = new Color('#fff4d6'), STRIPE = new Color('#d9472b'), RACK_C = new Color('#2E6FB0');
 const UP: V3 = [0, 1, 0];
@@ -75,7 +75,7 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
     // the slab, a fan from its middle, and its edge banked down to the ground
     for (let i = 0; i < n; i++) {
         const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % n];
-        m.tri([cx, plane(cx, cz), cz], [ax, plane(ax, az), az], [bx, plane(bx, bz), bz], CONCRETE, UP);
+        m.tri([cx, plane(cx, cz), cz], [ax, plane(ax, az), az], [bx, plane(bx, bz), bz], p.surface === 'dirt' ? DIRT : CONCRETE, UP);
         const l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l;
         const out = ((ax + bx) / 2 - cx) * nx + ((az + bz) / 2 - cz) * nz > 0 ? 1 : -1;
         const foot = (x: number, z: number) => {
@@ -224,8 +224,9 @@ export const Skateparks = component((ctx) => {
             const g = heightAt(pl.x, pl.z);
             if (g == null) continue;
             const kind = boardKindOf(board);
-            // a scooter stands on its wheels; a board on its tail, leaning on the rack's bar
+            // a scooter stands on its wheels; a BMX on its wheels, its front in the rack; a board on its tail, leaning on the rack's bar
             if (kind === 'kick') put(board, pl.x, g, pl.z, pl.yaw + Math.PI, 0, 0.12);
+            else if (kind === 'bmx') put(board, pl.x - Math.sin(pl.yaw) * 0.45, g, pl.z - Math.cos(pl.yaw) * 0.45, pl.yaw + Math.PI, 0, 0);
             // (its middle half its length up; its nose to the bar, its tail out from the rack)
             else put(board, pl.x, g + HALF[kind] * Math.sin(LEAN) + 0.03, pl.z, pl.yaw + Math.PI, LEAN, 0);
         }

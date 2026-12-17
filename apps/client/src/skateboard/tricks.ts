@@ -52,7 +52,7 @@ export function land(a: Air): { clean: boolean; tricks: string[] } {
 /** How the board turns in a trick at `p` (0..1): roll about its length, spin about up (rad). */
 export function boardTurn(kind: BoardKind, trick: TrickId, p: number): { roll: number; spin: number; lift: number } {
     const e = p * p * (3 - 2 * p);
-    if (kind === 'kick') {
+    if (BOARDS[kind].bars) {
         // a tailwhip spins the deck round the bars; a barspin the bars
         if (trick === 'flip') return { roll: 0, spin: 2 * Math.PI * e, lift: 0.1 * Math.sin(Math.PI * p) };
         if (trick === 'heel' || trick === 'shove') return { roll: 0, spin: 0, lift: 0 };
@@ -77,7 +77,7 @@ export const newCombo = (best = 0): Combo => ({ names: [], points: 0, mult: 0, q
 /** Adds a trick to the combo: its name as the banner says it. */
 export function score(c: Combo, kind: BoardKind, what: string, extra = 0, now = 0): string {
     const anim = what === 'grind' ? 'sb-grind' : what === 'slide' ? 'sb-slide' : `sb-${what}`;
-    const name = what === 'ollie' ? (kind === 'kick' ? 'Bunny hop' : 'Ollie') : what === 'air' ? 'Air' : trickName(kind, anim) || what;
+    const name = what === 'ollie' ? (BOARDS[kind].bars ? 'Bunny hop' : 'Ollie') : what === 'air' ? 'Air' : trickName(kind, anim) || what;
     c.names.push(name);
     c.points += (POINTS[what === 'slide' ? 'grind' : what] ?? 50) + Math.round(extra);
     c.mult++;

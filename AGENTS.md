@@ -1523,8 +1523,8 @@ A school rink (spolad isbana) in a cold winter: whoever steps on the ice gets sk
 
 | What | Where |
 |---|---|
-| A tile's skatepark: its slab, quarterpipes, funboxes, kickers, rails and ledges, the rack, the lamps; plain data | `town/tiles/<id>/skate.ts` exporting `park`; types in `apps/client/src/skateboard/park.ts` |
-| The three kinds and their numbers (speed, pop, turning, grip, what they grind, their tricks), names for the picker (pure, tested) | `apps/client/src/skateboard/kinds.ts` |
+| A tile's skatepark: its slab, quarterpipes, funboxes, kickers, rails and ledges, the rack (`kinds`: what stands in it), the lamps; plain data | `town/tiles/<id>/skate.ts` exporting `park` (a feature's: `apps/client/src/<feature>/skate.ts`); types in `apps/client/src/skateboard/park.ts` |
+| The four kinds (with the BMX, section 54) and their numbers (speed, pop, turning, grip, what they grind, their tricks), names for the picker (pure, tested) | `apps/client/src/skateboard/kinds.ts` |
 | Rolling: pushing, coasting, hills, drafting behind another rider, what the ground lets through; grinds; tricks, landing and the combo; the quarterpipes (pure, tested) | `ride.ts`, `grind.ts`, `tricks.ts`, `quarter.ts`, `core.test.ts` |
 | The rider: on the board, carrying it, the rack, a loose board, five times a second what is underfoot and what can be ground; run by `player/Player.tsx` | `apps/client/src/skateboard/skater.ts` |
 | The park drawn and solid (one trimesh), the boards in the racks and lying loose (one instanced mesh per kind); rolling and grinding sounds | `Park.tsx`, `sound.ts` |
@@ -1541,9 +1541,9 @@ A school rink (spolad isbana) in a cold winter: whoever steps on the ice gets sk
 - Every park has a 🛹 mark on the town map at its rack (`parkPois` in `map/pois.ts`). On a touch screen the picker stands above the buttons (sideways: left of them), as the chat's panel.
 - A park is built within 300 m and let go beyond 400 m. Its slab is a plane fitted to the ground under it: the DEM is rough. `?skate=off` leaves it all out. `?probe=1` adds `__elmhood.skate()`.
 
-## 54. Paradisbacken: sledding and MTB (core areas `landforms`, `sledding`, `mtb`)
+## 54. Paradisbacken: sledding, MTB, BMX and the chairlift (core areas `landforms`, `sledding`, `mtb`, `paradis`)
 
-A hill across Norra Ringvägen from Paradisskolan: Paradishöjden made 30 m high (taller than life, as the owner asked), a pulka run in winter and two mountain-bike trails in summer.
+A hill across Norra Ringvägen from Paradisskolan: Paradishöjden made 30 m high (taller than life, as the owner asked), a pulka run in winter, two mountain-bike trails in summer with BMX jumps on the red one, and a chairlift up it all year.
 
 | What | Where |
 |---|---|
@@ -1553,11 +1553,17 @@ A hill across Norra Ringvägen from Paradisskolan: Paradishöjden made 30 m high
 | The figure's `sled` (sitting low, legs out) and the red pulka under it | `apps/client/src/kuller/animate.ts`; `sledding/gear.ts`, hung on by `kuller/avatar.ts` |
 | The trails, made from the hill (an even grade, hairpins at the edge of their side; blue 8 %, red 15 %); pure, tested | `apps/client/src/mtb/trails.ts` |
 | Their dirt (not in the snow), marker posts in their colour (solid), a sign at each foot; the trees on them cleared where a tile loads | `apps/client/src/mtb/Mtb.tsx`; `world/tileIndex.ts` (`mtbClearings`) |
+| The BMX kickers down the red trail, on its straights (`trailJumps`, `JUMPS`); pure, tested. Drawn in dirt and solid with the posts | `apps/client/src/mtb/trails.ts`; `mtb/Mtb.tsx` |
+| The chairlift (linbanan): its line up the hill, the towers, the chairs round the loop by the shared clock, boarding at the foot, the ride and getting off at the top; pure, tested | `apps/client/src/paradis/lift.ts`; drawn and solid in `Linbana.tsx`, the prompt and the line while riding `LinbanaHud.tsx`, the state `state.ts`; run by `player/Player.tsx` |
+| The places' badges (as kurragömma's): Cyklar & BMX, Pulkor & linbana in the snow, Linbanan without; their place on the map | `apps/client/src/paradis/places.ts`, into `games/spots.ts` (`season`, `note`) |
+| The BMX rack: a park of its own, found by path (`src/*/skate.ts`), its rack only BMXes (`Rack.kinds`), on dirt (`surface`) | `apps/client/src/paradis/skate.ts`; the BMX itself a board kind (section 53: `skateboard/kinds.ts`, `model.ts`) |
 
 - **A landform changes the tiles' terrain**, so everything that reads it (the mid and far views, cars, animals, the server) sees the hill. A new one: add it to `LANDFORMS`, run `pnpm apply-landforms` (or `pnpm build-tile` with the raw data) and commit the tiles from the core branch that changed the pipeline. Then its far block, or the hill pops up at 800 m: `pnpm build-far --ground <px>_<py>` reads that block's ground anew from the terrain model alone (`pnpm run fetch dem`; the region's raw data isn't needed) and keeps the rest of it. Keep its foot clear of roads and buildings (`landforms.test.ts` checks every road and house in the tiles it reaches, and that the far block is as high) and its steepest under 18° so bicycles can ride it.
 - **Sledding** needs snow on the ground (`environment.snowCover` 0.3, off below 0.2), nothing else. Walk down a sledding hill (`sled: true`) at walking speed, steeper than about 7°, and you sit down on a pulka. It turns to where you look (A, D, the mouse), S brakes, Space gets up, and it gets you up by itself once it stops. Past the hill's foot the snow is loose and stops a run well short of the road. A tree or a wall takes the speed. Not with something in the hands, in a game or held still. On the pulka nothing else is offered or taken (a bicycle, a board, a thing to carry, a seat: `isAfoot` in `player/afoot.ts`), and flying (F) gets you off it. Others see the anim `sled`: nothing new is sent.
 - **The MTB trails** start at the top; the blue one ends north-east, the red one south-east by Norra Ringvägen across from Paradisskolan, where a row of hoops holds five bicycles to ride (section 32). In the snow the dirt is not drawn.
-- Dev, in any build: `?sled=on` or `?sled=off` holds the snow on the hills whatever the weather. `?probe=1` adds `__elmhood.sled()`. Try `?pos=-1668,-985&weather=winter` and walk east.
+- **The chairlift** runs east of the trails, from the foot by Norra Ringvägen to the top, at 4.2 m/s, a chair every 11 m; nothing is sent, every client puts the chairs where the clock says. At the foot station (on the right of the line, looking up) "Åk linbanan upp" (X, a tap) sits you on the next chair: a bicycle hangs under it with you on it, a board or a BMX is carried, in the snow you sit with a pulka. At the top you are put off beside the station facing down the hill, on the bicycle or the board again. Jumping away, a game or a jump ends the ride; while riding nothing else is offered (no board, bicycle, carrying or flying). Others see the anim `sit`, `sled` or `idle`. The trees under it are cleared (`LIFT_CLEARINGS`).
+- **BMX**: a board kind (section 53) that is ridden facing ahead, pedalling, hands on the bars; good on dirt, gravel and grass, slow in deep snow. Six stand in their own rack by the hoops at the red trail's foot ("Välj BMX"; the picker shows only the kinds a rack has). The kickers throw it by the board's own launch off a slope; Space pops a bunny hop, F a tailwhip or barspin, G a no-hander.
+- Dev, in any build: `?sled=on` or `?sled=off` holds the snow on the hills whatever the weather. `?probe=1` adds `__elmhood.sled()`. Try `?pos=-1668,-985&weather=winter` and walk east; `?pos=-1538,-981` stands at the chairlift's foot.
 
 ## 55. The card, the tags and the icons (core area `share`)
 

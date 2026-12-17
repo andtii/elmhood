@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GenTile } from '@elmhood/town-kit';
 import { clearTrees } from '../world/nature/clearings.ts';
 import { LANDFORMS, lift } from '@elmhood/protocol';
-import { HOOPS, MTB_CLEARINGS, MTB_TRAILS, PLANS } from './trails.ts';
+import { HOOPS, MTB_CLEARINGS, MTB_TRAILS, PLANS, JUMPS } from './trails.ts';
 
 const hill = LANDFORMS.find((f) => f.name === 'Paradisbacken')!;
 const h = (x: number, z: number) => lift(hill, x, z);
@@ -50,5 +50,20 @@ describe('MTB-leder i Paradisbacken', () => {
         for (const p of b!.pts) for (const q of r!.pts)
             if (Math.hypot(p[0] - hill.x, p[1] - hill.z) > 40) closest = Math.min(closest, Math.hypot(p[0] - q[0], p[1] - q[1]));
         expect(closest).toBeGreaterThan(4);
+    });
+});
+
+describe('the BMX jumps', () => {
+    it('are on the red trail, on its straights, apart, and not at its ends', () => {
+        const red = MTB_TRAILS.find((t) => t.id === 'rod')!;
+        expect(JUMPS.length).toBeGreaterThanOrEqual(3);
+        for (const j of JUMPS) {
+            const near = Math.min(...red.pts.map(([x, z]) => Math.hypot(x - j.x, z - j.z)));
+            expect(near).toBeLessThan(1.6);
+            expect(Math.hypot(j.ux, j.uz)).toBeCloseTo(1);
+        }
+        for (let i = 1; i < JUMPS.length; i++) expect(Math.hypot(JUMPS[i]!.x - JUMPS[i - 1]!.x, JUMPS[i]!.z - JUMPS[i - 1]!.z)).toBeGreaterThan(15);
+        const [tx, tz] = red.pts[0]!, [fx, fz] = red.pts.at(-1)!;
+        for (const j of JUMPS) { expect(Math.hypot(j.x - tx, j.z - tz)).toBeGreaterThan(10); expect(Math.hypot(j.x - fx, j.z - fz)).toBeGreaterThan(10); }
     });
 });

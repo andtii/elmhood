@@ -17,7 +17,7 @@ import { me } from '../state.ts';
 import { sledding } from '../sledding/state.ts';
 import { environment } from '../sky/environment.ts';
 import { addHandSlots, type Slot } from '../bikes/store.ts';
-import { HOOPS, MTB_TRAILS, type MtbTrail } from './trails.ts';
+import { HOOPS, JUMPS, MTB_TRAILS, type Jump, type MtbTrail } from './trails.ts';
 
 /** Drawn within this (m) of a trail's foot, let go beyond DROP. */
 const NEAR = 450, DROP = 550;
@@ -86,6 +86,27 @@ function footSign(t: MtbTrail, posts: MeshStandardMaterial): Group | null {
     return group;
 }
 
+/** A dirt kicker on the trail for the BMXes (into `m`, and solid into `solid`): a wedge from the
+ *  ground at its foot up to its lip, and straight down behind; false without ground. */
+function buildJump(m: MeshBuilder, solid: MeshBuilder, j: Jump): boolean {
+    const rx = -j.uz, rz = j.ux, hw = j.w / 2;
+    const at = (along: number, across: number, up: number): V3 | null => {
+        const x = j.x + j.ux * along + rx * across, z = j.z + j.uz * along + rz * across, g = heightAt(x, z);
+        return g == null ? null : [x, g + up, z];
+    };
+    const fl = at(0, -hw, -0.05), fr = at(0, hw, -0.05), ll = at(j.len, -hw, j.h), lr = at(j.len, hw, j.h);
+    const bl = at(j.len, -hw, -0.3), br = at(j.len, hw, -0.3);
+    if (!fl || !fr || !ll || !lr || !bl || !br) return false;
+    const slope = j.h / j.len, up: V3 = [-j.ux * slope, 1, -j.uz * slope];
+    for (const b of [m, solid]) {
+        b.quad(fl, fr, lr, ll, DIRT, up);
+        b.quad(ll, lr, br, bl, DIRT_EDGE, [j.ux, 0, j.uz]);
+        b.quad(fl, ll, bl, fl, DIRT_EDGE, [-rx, 0, -rz]);
+        b.quad(fr, br, lr, fr, DIRT_EDGE, [rx, 0, rz]);
+    }
+    return true;
+}
+
 /** The bicycle hoops beside the red trail's foot (into `m`, their block into `solid`): the places
  *  of their bicycles, or null without ground. */
 function buildHoops(m: MeshBuilder, solid: MeshBuilder): Slot[] | null {
@@ -135,6 +156,7 @@ export const Mtb = component((ctx) => {
         if (!R || !world) return;
         const dm = new MeshBuilder(), pm = new MeshBuilder(), sm = new MeshBuilder();
         if (!MTB_TRAILS.every((t) => buildDirt(dm, t) && buildPosts(pm, t))) return;
+        if (!JUMPS.every((j) => buildJump(pm, sm, j))) return;
         const places = buildHoops(pm, sm);
         if (!places) return;
         const made = MTB_TRAILS.map((t) => footSign(t, postMat));

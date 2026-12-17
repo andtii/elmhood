@@ -11,8 +11,9 @@ export type BoardPrompt = '' | 'pick' | 'take' | 'ride' | 'back' | 'off';
 export const boardUi = signal({
     prompt: '' as BoardPrompt,
     alt: false,
-    /** boards of each kind in the rack near */
-    counts: { skate: 0, long: 0, kick: 0 } as Record<BoardKind, number>,
+    /** boards of each kind in the rack near, and which kinds the rack has */
+    counts: { skate: 0, long: 0, kick: 0, bmx: 0 } as Record<BoardKind, number>,
+    kinds: [] as BoardKind[],
     riding: false,
     carrying: false,
     kind: 'skate' as BoardKind,

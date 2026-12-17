@@ -11,7 +11,7 @@ const TUB = new Color('#d8342c'), RIM = new Color('#a8231d'), ROPE = new Color('
 const made = new Map<number, BufferGeometry>();
 
 /** The pulka for a figure of feature scale k: along -z (the way the figure faces), its sole at y = 0. */
-function pulka(k: number): BufferGeometry {
+export function pulka(k: number): BufferGeometry {
     const key = Math.round(k * 100);
     let g = made.get(key);
     if (g) return g;

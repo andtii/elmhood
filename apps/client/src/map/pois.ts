@@ -40,9 +40,9 @@ export type Poi = {
 
 /** What a game is called on its mark's card. */
 /** Every kind of game a board can be (a new one doesn't typecheck without its word), the arcades and the lit tracks. */
-const GAME_WORD: Record<GameKind | 'arcade' | 'elljus', string> = {
+const GAME_WORD: Record<GameKind | 'arcade' | 'elljus' | 'paradis', string> = {
     discgolf: 'Discgolf', minigolf: 'Bangolf', innebandy: 'Innebandy', fotboll: 'Fotboll', hockey: 'Ishockey', badminton: 'Badminton',
-    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', bowling: 'Bowling', boule: 'Boule', pingis: 'Pingis', basket: 'Basket', arcade: 'Arkad', elljus: 'Elljusspår',
+    kurragomma: 'Kurragömma', pool: 'Biljard', shuffleboard: 'Shuffleboard', bowling: 'Bowling', boule: 'Boule', pingis: 'Pingis', basket: 'Basket', arcade: 'Arkad', elljus: 'Elljusspår', paradis: 'Paradisbacken',
 };
 
 /** The games' places: one mark each, at its entrance. */
@@ -166,7 +166,8 @@ export function rinkPois(rinks: readonly Rink[]): Poi[] {
 /** The skateparks (skateboard/, section 53): a mark at the rack where the boards are lent; one lands
  *  beside it, facing it, as at a board. */
 export function parkPois(parks: readonly Park[]): Poi[] {
-    return parks.map((p) => ({ id: `skate:${p.id}`, group: 'spel', icon: '🛹', name: p.name, what: 'Skatepark', x: p.rack.x, z: p.rack.z,
+    // (a park whose place has a mark of its own, Paradisbacken's BMX rack, has none)
+    return parks.filter((p) => p.mark !== false).map((p) => ({ id: `skate:${p.id}`, group: 'spel', icon: '🛹', name: p.name, what: 'Skatepark', x: p.rack.x, z: p.rack.z,
         land: { x: p.rack.x, z: p.rack.z, yaw: p.rack.yaw, beside: true }, prio: 3, bg: '#3b3b44', ink: '#ffd23f' }));
 }
 

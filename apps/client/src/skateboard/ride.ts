@@ -16,6 +16,8 @@ export type RollInput = { ahead: number; aim: number; fast: boolean; slope: numb
 /** What each surface does to each kind (surfaces as ambience/town.ts names them, and the park's own). */
 export function gripOf(kind: BoardKind, surface: string): Grip {
     const kick = kind === 'kick', long = kind === 'long';
+    // a BMX's knobbly tyres take dirt, gravel and grass; deep snow slows it
+    if (kind === 'bmx') return surface === 'park' || surface === 'asphalt' ? { top: 1, drag: 0 } : surface === 'stone' || surface === 'gravel' ? { top: 0.95, drag: 0.3 } : surface === 'snow' ? { top: 0.6, drag: 1.2 } : { top: 0.9, drag: 0.5 };
     switch (surface) {
         case 'park': return { top: 1.1, drag: 0 };
         case 'asphalt': return { top: 1, drag: 0 };
@@ -60,7 +62,7 @@ export function stepRoll(kind: BoardKind, r: Roll, i: RollInput, dt: number) {
         // a kick: the push comes in strokes, about one a second
         r.pushing = true;
         const want = cruise * Math.min(1, i.ahead);
-        r.push = (r.push + dt * (kind === 'kick' ? 1.6 : 1.1)) % 1;
+        r.push = (r.push + dt * (kind === 'kick' ? 1.6 : kind === 'bmx' ? 2.4 : 1.1)) % 1;
         const stroke = r.push < 0.45 ? 1.5 : 0.35;
         r.v = to(r.v, want, b.accel * stroke * (r.v < 2 ? 1.4 : 1) * dt);
     }

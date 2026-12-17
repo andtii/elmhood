@@ -103,11 +103,14 @@ import { skateTick, skating } from '../skating/state.ts';
 import { SKATE, SKATE_FAST, skateGlide } from '../skating/rink.ts';
 import { glide, speedFor } from '../elljus/track.ts';
 import { Skater } from '../skateboard/skater.ts';
+import { boardKindOf } from '../skateboard/parks.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import type { BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
+import { linbana, linbanaUi, towersOf } from '../paradis/state.ts';
+import { LIFTS, atBoarding, getOffAt, rideSeat, rideStep } from '../paradis/lift.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
 const BLOW_TIME = 2.6;     // s
@@ -294,6 +297,7 @@ export const Player = component((ctx) => {
         if (sledding.sled && (travel.target || busy() || miniMove.to || flying)) standUp(); // nor the pulka
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
+        if (linbana.ride && (travel.target || busy())) linbana.ride = null; // nor the chairlift (paradis/)
         // on a train between the towns (trains/riding.ts): the train carries us
         const onRail = trainStep(b, !busy() && afoot(), !!travel.target, dt, intent);
         if (onRail) { if (!trainRide.spot) me.yaw = trainRide.yaw; hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, true); intent.jump = false; return; }
@@ -356,8 +360,41 @@ export const Player = component((ctx) => {
         const push = Math.max(-1, Math.min(1, intent.ahead));
         skiGlide = track === 'ski' ? glide(skiGlide, push, dt, intent.frozen) : track === 'skate' ? skateGlide(skiGlide, push, dt, intent.frozen) : 0;
         const a = track === 'ski' || track === 'skate' ? skiGlide : push;
+        // the chairlift up Paradisbacken (paradis/): X at the foot sits one on a chair, with the bicycle,
+        // the board or (in the snow) a pulka hung on; the rope carries one up and lets one off at the top
+        if (linbana.pressed) {
+            linbana.pressed = false;
+            const ts = towersOf(0);
+            if (ts && linbana.prompt && !linbana.ride) {
+                if (hands.held) hands.release(hands.held);
+                const board = sk.on;
+                if (board) sk.stepOff(b);
+                if (sitting.seat) getUp(b);
+                linbana.ride = { line: LIFTS[0]!, s: 0, hung: ride ? 'bike' : board ? 'board' : sledding.snow ? 'pulka' : 'foot' };
+                linbana.prompt = false;
+            }
+        }
         if (seated || onSeat) {
             // (busStep or seatStep moved the body to the seat)
+        } else if (linbana.ride) {
+            const r = linbana.ride, ts = towersOf(0)!;
+            const top = rideStep(r, dt), seat = rideSeat(r, ts);
+            if (top) {
+                const off = getOffAt(r.line), g = heightAt(off.x, off.z) ?? seat.y;
+                b.place(off.x, g + 0.05, off.z);
+                me.yaw = camYaw = aim = off.yaw; turnLeft = 0;
+                if (ride) { ride.yaw = off.yaw; ride.v = 2.5; b.motor.vx = -Math.sin(off.yaw) * 2.5; b.motor.vz = -Math.cos(off.yaw) * 2.5; }
+                if (r.hung === 'board' && sk.carrying) sk.ride(b, off.yaw);
+                linbana.ride = null;
+                upFor = 1;
+            } else {
+                // sitting on the seat; a bicycle hangs under the chair with its rider on it
+                const feet = seat.y - (r.hung === 'bike' ? 0.95 : 0.45);
+                b.reset();
+                b.moveTo(seat.x, feet + FOOT, seat.z, dt);
+                me.yaw = aim = seat.yaw; turnLeft = 0;
+                if (ride) { ride.yaw = seat.yaw; ride.v = 0; }
+            }
         } else if (!flying && pilot.busy) {
             stick.ahead = a; stick.aim = aim; stick.pull = intent.jump;
             pilot.tick(b, stick, dt);
@@ -488,7 +525,7 @@ export const Player = component((ctx) => {
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
         if (sk.on && (input.justPressed('fly') || boardPress.trick)) sk.input.flip = true;
-        else if ((input.justPressed('fly') || touch.flyPressed) && !inRound && !busUi.riding && !onTrain()) { if (ride) getOff(b); if (sk.on) sk.stepOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
+        else if ((input.justPressed('fly') || touch.flyPressed) && !inRound && !busUi.riding && !onTrain() && !linbana.ride) { if (ride) getOff(b); if (sk.on) sk.stepOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
         boardPress.trick = false;
         sk.input.grab = sk.on && input.isDown('wave');
         if (inRound && flying) { flying = false; hud.flying = false; }
@@ -510,28 +547,39 @@ export const Player = component((ctx) => {
             else if (bowl.prompt && free) bowlPress.pressed = true; // the ball at a lane, the rack (bowling/)
             else if (boule.away && boule.board && free) boulePress.pressed = true; // back to the boule court (boule/)
             else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !sledding.sled && !inRound && !travel.target); }
+            else if (linbana.prompt && !inRound) linbana.pressed = true; // the chairlift at Paradisbacken's foot (paradis/)
+            else if (linbana.ride) { /* in the chair: what hangs on it stays there until the top */ }
             else if (!boardKey(b)) bikeKey(b);
             lookIn = 0;
         }
         bikePress.pressed = false; glidePress.pressed = false; boardPress.pressed = false;
         if (boardPress.pick) { pickBoard(b, boardPress.pick); boardPress.pick = ''; lookIn = 0; }
-        if (boardPress.alt) { boardPress.alt = false; if (sk.carrying) sk.putDown(b, me.yaw, true); lookIn = 0; }
+        if (boardPress.alt) { boardPress.alt = false; if (sk.carrying && !linbana.ride) sk.putDown(b, me.yaw, true); lookIn = 0; }
         lookIn -= dt;
         if (lookIn <= 0) { // five times a second: a bicycle here, a place for one?
             lookIn = 0.2;
             const g = pilot.promptAt(b, !ride && !sk.on && !flying && !sledding.sled && !inRound && !travel.target);
             if (glideUi.prompt !== g) glideUi.prompt = g;
             pilot.show(b);
-            const p = bikePrompt(b);
+            const p = linbana.ride ? '' : bikePrompt(b);
             if (bikeUi.prompt !== p) bikeUi.prompt = p;
-            const bp = boardPromptAt(b);
+            const ts = towersOf(0), c = b.curr;
+            const lp = !!ts && !linbana.ride && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !busRide.key && atBoarding(LIFTS[0]!, ts, c.x, c.y, c.z);
+            linbana.prompt = lp;
+            if (linbanaUi.prompt !== lp) linbanaUi.prompt = lp;
+            if (linbanaUi.riding !== !!linbana.ride) linbanaUi.riding = !!linbana.ride;
+            const bp = linbana.ride ? '' : boardPromptAt(b), alt = sk.carrying && !linbana.ride;
             if (boardUi.prompt !== bp) boardUi.prompt = bp;
-            if (boardUi.alt !== sk.carrying) boardUi.alt = sk.carrying;
+            if (boardUi.alt !== alt) boardUi.alt = alt;
+            if (bp === 'take') { const l = sk.looseNear(b.curr.x, b.curr.y, b.curr.z), k = l ? boardKindOf(l.id) : boardUi.kind; if (boardUi.kind !== k) boardUi.kind = k; }
             if (bp !== 'pick' && isOpen('board')) closePanel('board');
-            if (isOpen('board')) { const c = sk.counts(b.curr.x, b.curr.z); if (JSON.stringify(c) !== JSON.stringify(boardUi.counts)) boardUi.counts = c; }
+            if (isOpen('board') || bp === 'pick') {
+                const c = sk.counts(b.curr.x, b.curr.z); if (JSON.stringify(c) !== JSON.stringify(boardUi.counts)) boardUi.counts = c;
+                const k = sk.kindsNear(b.curr.x, b.curr.z); if (k.join() !== boardUi.kinds.join()) boardUi.kinds = k;
+            }
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
-        if (input.justPressed('grab') || touch.grabPressed) { if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        if ((input.justPressed('grab') || touch.grabPressed) && !linbana.ride) { if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
         touch.grabPressed = false;
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
         if (hud.carry !== carry) hud.carry = carry;
@@ -586,13 +634,14 @@ export const Player = component((ctx) => {
         // mid-teleport, me.position already points at the destination (the streamer loads it)
         if (!travel.target) { me.position.copy(drawn); me.velocity.copy(b.vel); }
         saveIn -= dt;
-        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !mini.inside) savePosition(); saveIn = 1; }
+        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !mini.inside && !linbana.ride) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : ride ? 'idle' : sk.on ? sk.anim : busRide.seat >= 0 || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
         // on a pulka: sitting in it (others draw it by the anim); the snow on the hills five times a second
         sledTick(dt);
         if (sledding.sled) me.anim = 'sled';
+        if (linbana.ride) me.anim = linbana.ride.hung === 'bike' ? 'idle' : linbana.ride.hung === 'pulka' ? 'sled' : 'sit';
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') && !sk.on ? 'wave' : null);

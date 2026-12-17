@@ -79,3 +79,36 @@ export const MTB_CLEARINGS: Clearing[] = [
     ...MTB_TRAILS.map((t) => ({ pts: t.pts, r: t.half + 1.5 })),
     ...HOOPS.map((h): Clearing => ({ pts: [[h.x, h.z]], r: 7 })),
 ];
+
+/** A dirt kicker on a trail for the BMXes: its foot at (x, z), facing down the trail (ux, uz), `len` m
+ *  long rising `h` m over the ground to its lip, `w` m wide. */
+export type Jump = { x: number; z: number; ux: number; uz: number; len: number; h: number; w: number };
+
+/** The kickers down a trail (a 22° face: the bikes ride up to 24°): on its straight stretches only (no hairpin from the run-up to the
+ *  landing), the first `from` m below the top, at least `every` m apart, none in the last `end` m. */
+export function trailJumps(t: MtbTrail, every = 32, from = 20, end = 18): Jump[] {
+    const pts = t.pts, out: Jump[] = [];
+    const segs: { ax: number; az: number; ux: number; uz: number; l: number; at: number }[] = [];
+    let at = 0;
+    for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1]!, [bx, bz] = pts[i]!, l = Math.hypot(bx - ax, bz - az);
+        if (l < 1e-6) continue;
+        segs.push({ ax, az, ux: (bx - ax) / l, uz: (bz - az) / l, l, at });
+        at += l;
+    }
+    const dirAt = (d: number) => segs.find((s) => d >= s.at && d < s.at + s.l) ?? segs[segs.length - 1]!;
+    let last = -1e9;
+    for (let d = from; d < at - end; d += 1) {
+        if (d - last < every) continue;
+        // straight from 6 m before the foot to 12 m past it: the run-up, the kicker and the landing
+        const a = dirAt(d - 6), b = dirAt(d + 12), c = dirAt(d);
+        if (a.ux * b.ux + a.uz * b.uz < 0.97 || a.ux * c.ux + a.uz * c.uz < 0.97) continue;
+        const k = d - c.at;
+        out.push({ x: c.ax + c.ux * k, z: c.az + c.uz * k, ux: c.ux, uz: c.uz, len: 2.5, h: 1.0, w: 2.2 });
+        last = d;
+    }
+    return out;
+}
+
+/** The red trail's kickers: that is the BMX run (paradis/). */
+export const JUMPS: Jump[] = MTB_TRAILS.filter((t) => t.id === 'rod').flatMap((t) => trailJumps(t));

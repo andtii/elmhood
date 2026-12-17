@@ -75,11 +75,12 @@ type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
-const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS)];
+const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */
-const HILL_POIS: [Poi[], Poi[]] = [hillPois(SLED_HILLS, false), hillPois(SLED_HILLS, true)];
+// the sledding hills, and the places of one season at their feet (Paradisbacken's pulkor, its lift), bare and in the snow
+const HILL_POIS: [Poi[], Poi[]] = [[...hillPois(SLED_HILLS, false), ...gamePois(GAME_SPOTS.filter((s) => s.season === 'bare'))], [...hillPois(SLED_HILLS, true), ...gamePois(GAME_SPOTS.filter((s) => s.season === 'snow'))]];
 /** Below this zoom (px per metre) the overview is enough; above it the 1 m chunks load (levels.ts). */
 const CHUNKS_FROM = SHARP_FROM;
 /** Chunk images kept decoded at most (each 500 × 500 px, 1 MB): enough to cover a big screen. */

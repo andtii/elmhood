@@ -17,6 +17,7 @@ import { GAME_SPOTS, entranceAt, type GameSpot } from './spots.ts';
 import { hallUi } from '../hall/notes.ts';
 import { busy } from './state.ts';
 import { view } from '../hud/view.ts';
+import { sledding } from '../sledding/state.ts';
 
 /** The pole stands this far to the side of where the game starts, so it never stands in the way. */
 const SIDE = 2.4;
@@ -44,7 +45,7 @@ function signTexture(s: GameSpot): CanvasTexture {
     g.fillText(name, 166, 82);
     g.font = '500 30px Fredoka, system-ui, sans-serif';
     g.globalAlpha = 0.8;
-    g.fillText(s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor november–mars' : 'Spela här!', 168, 140);
+    g.fillText(s.note ?? (s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor november–mars' : 'Spela här!'), 168, 140);
     const t = new CanvasTexture(c);
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = 4;
@@ -147,7 +148,9 @@ export const Entrances = component((ctx) => {
             }
             const d = Math.hypot(b.at.x - cx, b.at.z - cz);
             if (d > LET_GO) { letGo(b); continue; }
-            b.root.visible = d < FAR && group.visible;
+            // a place of one season only (Paradisbacken's pulkor in the snow, its lift without)
+            const season = !b.spot.season || (b.spot.season === 'snow') === sledding.snow;
+            b.root.visible = d < FAR && group.visible && season;
             if (!b.root.visible) continue;
             if (!b.made) make(b);
             const near = d < NEAR;
