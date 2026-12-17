@@ -87,8 +87,8 @@ export class Follow {
     }
 }
 
-/** A connection must have this many in one beat for its quickest to say anything: one in a quiet place has five a second (server/src/snapdue.velt). */
-export const ENOUGH = 20;
+/** A connection must have this many in one beat for its quickest to say anything: one in a quiet place has five a second, one who stands still hardly any (server/src/snapdue.velt, protocol stateSend.ts). */
+export const ENOUGH = 10;
 
 /** A connection's ways there and back (loadSteps.ts SENT). Out and in each need both clocks, so only how their quickest change is
  *  known: two clocks that go apart make one longer and the other as much shorter, a way that gets longer does only the first. */

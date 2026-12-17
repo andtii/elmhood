@@ -30,40 +30,35 @@ export async function test_only_news_is_sent() {
   w.update(2, at(14), t, false);
   w.update(3, at(160), t, false);
   assertEq(next(w), "1 2 3");
-  assertEq(next(w), "1 2", "once more, for those near");
-  assertEq(next(w), "");
-  assertEq(next(w), "3", "and for the one far off");
   assertEq(next(w), "", "nobody has done anything");
+  assertEq(next(w), "");
+  assertEq(next(w), "");
   // the same states again say nothing new
   w.update(2, at(14), t + 66, false);
   assertEq(next(w), "");
-  // Bo waves: Ann sees it at once and once more, Cia with the third update since her last, Bo himself hears nothing
+  // Bo waves: Ann sees it at once, Cia too as she has waited, Bo himself hears nothing
   w.update(2, at(14, 0, "wave"), t + 133, false);
-  assertEq(next(w), "1 3", "Cia has waited three already");
-  assertEq(next(w), "1");
+  assertEq(next(w), "1 3");
   assertEq(next(w), "");
+  // Cia with the third update since her last
   w.update(2, at(14), t + 200, false);
-  assertEq(next(w), "1 3");
   assertEq(next(w), "1");
+  assertEq(next(w), "3");
   assertEq(next(w), "");
-  assertEq(next(w), "3", "the last of it comes twice too");
-  assertEq(next(w), "");
-  assertEq(next(w), "");
-  assertEq(next(w), "");
-  // whoever says they move is told of until they say otherwise, also when their states stop coming
+  // what is told while she waits she hears once, the latest
   w.update(2, at(14.1, 1.5, "walk"), t + 400, false);
-  const got: string[] = [];
-  for (let k = 0; k < 6; k++) {
-    got.push(next(w));
-  }
-  assertEq(got.join("|"), "1 3|1|1|1 3|1|1");
-  w.update(2, at(14.2), t + 800, false);
-  assertEq(next(w), "1 3");
   assertEq(next(w), "1");
-  for (let k = 0; k < 6; k++) {
-    next(w);
+  w.update(2, at(14.2, 1.5, "walk"), t + 466, false);
+  assertEq(next(w), "1 3");
+  for (let k = 0; k < 4; k++) {
+    assertEq(next(w), "", "a page draws him on by his speed");
   }
-  assertEq(next(w), "", "all have heard that Bo stands");
+  // who walks at a wall tells the same again: he is still there, which his speed doesn't say
+  w.update(2, at(14.2, 1.5, "walk"), t + 800, false);
+  assertEq(next(w), "1 3");
+  for (let k = 0; k < 6; k++) {
+    assertEq(next(w), "");
+  }
   // news of the games is everybody's, once
   assertEq(next(w, "a round"), "1 2 3");
   assertEq(next(w, "a round"), "");

@@ -13,6 +13,7 @@ import type { PerspectiveCamera, Vector3 } from 'three';
 import { clock } from '../physics/loop.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { serverNow } from '../net/clock.ts';
+import { around, setsOut } from '../net/samples.ts';
 import { standAt } from '../world/terrain.ts';
 import { liveBuses, type BusView } from './Buses.tsx';
 import { BusBodies } from './bodies.ts';
@@ -221,22 +222,22 @@ export function busCam(cam: PerspectiveCamera, target: Vector3): boolean {
 
 // ---------- others riding ----------
 
-/** How late a snapshot is, about (ms): the sender's half tick, the way to the server and back to us. */
-const LATE = 90;
+/** How late a sample is, about (ms): the way to the server and back to us (its wait there is taken off: samples.ts). */
+const LATE = 60;
 const la = { x: 0, y: 0, z: 0 }, lb = { x: 0, y: 0, z: 0 }, tf = newFrame();
 
 type Sample = { t: number; e: { x: number; y: number; z: number; yaw: number } };
 type Pose = { x: number; y: number; z: number; yaw: number };
 
 /**
- * A remote player whose last two samples were inside the same bus is drawn where they were in that
+ * A remote player who was inside the same bus is drawn where they were in that
  * bus, in the bus as it is now: so they ride along smoothly instead of lagging out of its back.
  * `now`: performance.now(); `pose` is poseAt's (net.ts) and is corrected in place.
  */
 export function alongBus(r: { samples: Sample[] }, now: number, pose: Pose, delay: number) {
     const n = r.samples.length, p = busPlan();
     if (n < 2 || !p || !liveBuses.size) return;
-    const a = r.samples[n - 2]!, b = r.samples[n - 1]!;
+    const [a, b] = around(r.samples, now - delay), from = setsOut(a, b);
     const busT = serverNow() + busOffset();
     for (const v of liveBuses.values()) {
         if (!v.inside || Math.hypot(v.frame.x - b.e.x, v.frame.z - b.e.z) > 12) continue;
@@ -251,7 +252,7 @@ export function alongBus(r: { samples: Sample[] }, now: number, pose: Pose, dela
         const yb = b.e.yaw - tf.yaw;
         if (!insideBus(plan, lb)) continue;
         // between the two, as poseAt goes, and on into the bus as drawn now
-        const u = Math.max(0, Math.min(1, (now - delay - a.t) / Math.max(1, b.t - a.t)));
+        const u = Math.max(0, Math.min(1, (now - delay - from) / Math.max(1, b.t - from)));
         const x = la.x + (lb.x - la.x) * u, y = la.y + (lb.y - la.y) * u, z = la.z + (lb.z - la.z) * u;
         const f = v.frame;
         toWorld(f, Math.max(-plan.wall + 0.3, Math.min(plan.wall - 0.3, x)), Math.max(plan.floor, y), z, pose);

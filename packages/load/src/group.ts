@@ -1,9 +1,10 @@
 // Some of a load test's players with their connections, in one object (docs/design/load-test.md).
 // Sockets and clock are passed in: a Durable Object, the dev server and `pnpm load` run the same.
-import { PROTOCOL_VERSION, TICK_HZ } from '../../protocol/src/messages.ts';
+import { PROTOCOL_VERSION, TICK_HZ, type ClientMessage } from '../../protocol/src/messages.ts';
 import { SINCE } from '../../protocol/src/loadSteps.ts';
 import { Spread, type Part } from './figures.ts';
 import { Follow, Tail, tenth, Trips } from './steps.ts';
+import { StateSends } from '../../protocol/src/stateSend.ts';
 import { TestPlayer, type Around, type Ways } from './player.ts';
 
 /** A connection to the game. */
@@ -26,7 +27,8 @@ export const TICK_EVERY = TICK / PHASES;
 /** Without a word from whoever leads the test for this long (ms), the group stops by itself. */
 export const ALONE = 20_000;
 
-type Seat = { i: number; p: TestPlayer; link: Link | null; /** when it is to come (ms) */ due: number; coming: boolean; welcome: boolean; last: number; /** the smallest arrival less the server's time */ least: number; follow: Follow; trips: Trips };
+type StateMsg = Extract<ClientMessage, { type: 'state' }>;
+type Seat = { i: number; p: TestPlayer; link: Link | null; /** when it is to come (ms) */ due: number; coming: boolean; welcome: boolean; last: number; /** the smallest arrival less the server's time */ least: number; follow: Follow; trips: Trips; /** when it tells its state, as a page does */ sends: StateSends };
 
 const SNAPSHOT = '{"type":"snapshot","t":', STEPS_AT = ',"steps":', ECHO_AT = ',"echo":';
 
@@ -52,7 +54,7 @@ export class Group {
         this.heard = now;
         this.seats = Array.from({ length: o.count }, (_, k) => {
             const i = o.first + k;
-            return { i, p: new TestPlayer(`${o.seed} ${i}`, ways, around, i), link: null, due: now + o.arrive * 1000 * i / o.all, coming: false, welcome: false, last: now, least: Infinity, follow: new Follow(), trips: new Trips() };
+            return { i, p: new TestPlayer(`${o.seed} ${i}`, ways, around, i), link: null, due: now + o.arrive * 1000 * i / o.all, coming: false, welcome: false, last: now, least: Infinity, follow: new Follow(), trips: new Trips(), sends: new StateSends() };
         });
     }
 
@@ -81,7 +83,17 @@ export class Group {
             const dt = Math.min(0.5, (now - s.last) / 1000);
             s.last = now;
             const step = s.p.step(dt);
-            for (const m of step.send) this.say(s, JSON.stringify(m.type === 'state' ? { ...m, sent: this.io.now() } : m));
+            let held: StateMsg | null = null;
+            for (const m of step.send) {
+                if (m.type === 'state' && !s.sends.due(m.state, now)) { held = m; continue; }
+                if (m.type !== 'state' && held && s.sends.behind(held.state)) this.tell(s, held, now);
+                held = null;
+                if (m.type === 'state') this.tell(s, m, now);
+                else {
+                    if (m.type === 'teleport') s.sends.sent(m.state, now);
+                    this.say(s, JSON.stringify(m));
+                }
+            }
             if (step.away !== undefined) {
                 // leaves as somebody who closes the page
                 const l = s.link;
@@ -91,6 +103,11 @@ export class Group {
                 l.close();
             }
         }
+    }
+
+    private tell(s: Seat, m: StateMsg, now: number) {
+        s.sends.sent(m.state, now);
+        this.say(s, JSON.stringify({ ...m, sent: this.io.now() }));
     }
 
     private say(s: Seat, text: string) {
@@ -105,6 +122,7 @@ export class Group {
         s.least = Infinity;
         s.follow = new Follow();
         s.trips = new Trips();
+        s.sends.clear();
         // what a connection says after its seat has given it up is nobody's
         let mine = true;
         try {
