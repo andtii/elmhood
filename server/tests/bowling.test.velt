@@ -1,0 +1,181 @@
+// Bowling on the server: the simulation compiled from packages/protocol gives exactly what the
+// clients' TypeScript gives, and a lane's turns, frames, the sheet, the computer, leaving and a save.
+import { bowlSummary } from "../../packages/protocol/src/bowlingCheck";
+import { BOWL_FIXTURE } from "../../packages/protocol/src/bowlingCheck.fixture";
+import { bowlTotal } from "../../packages/protocol/src/bowling";
+import { BowlingRound } from "../src/bowling";
+import { BowlMsg } from "../src/protocol";
+
+export function test_simulation_matches_typescript() {
+  const s = bowlSummary();
+  assertEq(s.length, BOWL_FIXTURE.length);
+  for (let i = 0; i < s.length; i++) {
+    assertEq(s[i], BOWL_FIXTURE[i]);
+  }
+}
+
+function ball(x: number, dx: number, power: number): BowlMsg {
+  return { type: "bowling", action: "throw", x, dx, dy: 1, power, spin: 0, weight: 12, bumpers: 0, level: 0 };
+}
+
+function gutter(): BowlMsg {
+  return ball(0.44, 0.1, 0.6);
+}
+
+function level(n: number): BowlMsg {
+  return { type: "bowling", action: "level", x: 0, dx: 0, dy: 1, power: 0, spin: 0, weight: 12, bumpers: 0, level: n };
+}
+
+/** Ticks until the ball has been run and the pages played it; the time after. */
+function settle(r: BowlingRound, now: number): number {
+  let t = now;
+  const v = r.card().v;
+  for (let i = 0; i < 600; i++) {
+    t = t + 67;
+    r.tick(t, 4000);
+    const c = r.card();
+    const s = c.shot;
+    if (c.over || (c.v != v && (s == null || t > s.at + s.steps * 1.7 + 1000))) {
+      return t;
+    }
+  }
+  return t;
+}
+
+function two(): BowlingRound {
+  const ids: i64[] = [1, 2];
+  return new BowlingRound(5, "oak-1", ids, ["ann", "bo"], 1000);
+}
+
+export function test_each_bowls_a_whole_frame_in_turn() {
+  const r = two();
+  let t = 2000.0;
+  assertEq(r.card().turn, 1);
+  assertEq(r.msg(2, gutter(), t), "det är inte din tur");
+  assertEq(r.msg(1, gutter(), t), null);
+  t = settle(r, t);
+  let c = r.card();
+  // a gutter ball: still ann's frame, all ten standing
+  assertEq(c.turn, 1);
+  assertEq(c.mark, "gutter");
+  assertEq(c.seats[0].rolls.length, 1);
+  assertEq(c.seats[0].rolls[0], 0);
+  assertEq(c.pins.length, 10);
+  assertEq(r.msg(1, gutter(), t + 500), null);
+  t = settle(r, t + 500);
+  c = r.card();
+  assertEq(c.turn, 2);
+  assertEq(c.pins.length, 10);
+  // bo straight at the head pin: something falls and what stands is left for his second ball
+  assertEq(r.msg(2, ball(0, 0, 0.7), t), null);
+  t = settle(r, t);
+  c = r.card();
+  const first = c.seats[1].rolls[0];
+  assert(first > 0);
+  if (first < 10) {
+    assertEq(c.turn, 2);
+    assertEq(c.pins.length as number, 10 - first);
+  } else {
+    assertEq(c.turn, 1);
+    assertEq(c.mark, "strike");
+  }
+}
+
+export function test_a_whole_game_alone_ends_with_the_score() {
+  const ids: i64[] = [7];
+  const r = new BowlingRound(6, "oak-1", ids, ["ann"], 1000);
+  let t = 2000.0;
+  assertEq(r.card().clock, 0);
+  for (let k = 0; k < 21 && !r.card().over; k++) {
+    assertEq(r.msg(7, ball(0.06, 0, 0.75), t), null);
+    t = settle(r, t) + 500;
+  }
+  const c = r.card();
+  assert(c.over);
+  assertEq(c.winner, 0);
+  assert(bowlTotal(c.seats[0].rolls) > 30);
+  assertEq(c.why, `${bowlTotal(c.seats[0].rolls)} poäng`);
+}
+
+export function test_the_computer_bowls_its_frames() {
+  const ids: i64[] = [1];
+  const r = new BowlingRound(7, "oak-1", ids, ["ann"], 1000);
+  assertEq(r.msg(1, level(3), 1000), null);
+  assertEq(r.card().seats[1].id, -1);
+  assertEq(r.seats(4), 0);
+  let t = 2000.0;
+  for (let k = 0; k < 80 && !r.card().over; k++) {
+    if (r.card().turn == 1) {
+      r.msg(1, gutter(), t);
+    }
+    t = settle(r, t) + 2000;
+  }
+  const c = r.card();
+  assert(c.over);
+  assertEq(c.winner, 1);
+  assert(bowlTotal(c.seats[1].rolls) > 40);
+}
+
+export function test_sitting_down_only_before_the_first_ball() {
+  const r = two();
+  assertEq(r.seats(4), 2);
+  r.join(3, "cia", 1500);
+  assertEq(r.seated().length, 3);
+  assertEq(r.msg(1, gutter(), 2000), null);
+  assertEq(r.seats(4), 0);
+}
+
+export function test_two_against_two() {
+  const ids: i64[] = [1, 2, 3, 4];
+  const r = new BowlingRound(8, "oak-1", ids, ["a", "b", "c", "d"], 1000);
+  assertEq(r.msg(1, { type: "bowling", action: "teams", x: 0, dx: 0, dy: 1, power: 0, spin: 0, weight: 12, bumpers: 0, level: 1 }, 1000), null);
+  const c = r.card();
+  assert(c.teams);
+  assertEq(c.seats[2].side, 0);
+  assertEq(c.seats[3].side, 1);
+}
+
+export function test_leaving_passes_the_turn_and_the_last_ends_it() {
+  const r = two();
+  r.remove(1);
+  let c = r.card();
+  assertEq(c.turn, 2);
+  assert(!c.over);
+  r.remove(2);
+  c = r.card();
+  assert(c.over);
+}
+
+export function test_the_clock_makes_a_miss() {
+  const r = two();
+  r.tick(1000 + 61000, 4000);
+  const c = r.card();
+  assertEq(c.seats[0].rolls.length, 1);
+  assertEq(c.seats[0].rolls[0], 0);
+}
+
+export function test_a_lane_is_saved_and_played_on() {
+  const r = two();
+  let t = 2000.0;
+  r.msg(1, ball(0, 0, 0.7), t);
+  t = settle(r, t);
+  const seats = new Map<i64, string>();
+  seats.set(1, "p_ann");
+  seats.set(2, "p_bo");
+  const s = r.save(seats);
+  assert(s != null);
+  const ids = new Map<string, i64>();
+  ids.set("p_ann", 11);
+  ids.set("p_bo", 12);
+  const back = BowlingRound.restored(5, "oak-1", s ?? "", ids, t);
+  assert(back != null);
+  if (back != null) {
+    const a = r.card();
+    const b = back.card();
+    assertEq(b.seats[0].id, 11);
+    assertEq(b.seats[0].rolls.length, a.seats[0].rolls.length);
+    assertEq(b.pins.length, a.pins.length);
+    assertEq(b.turn == 11 || b.turn == 12, true);
+  }
+  assert(BowlingRound.restored(5, "oak-1", "{\"chairs\":[],\"level\":0,\"teams\":false,\"turn\":0,\"pins\":[]}", ids, t) == null);
+}

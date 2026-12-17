@@ -5,7 +5,7 @@
 // played is its kind's: disc golf's rounds are discgolf.velt's, bangolf's minigolf.velt's, badminton's court.velt's, a team game's matches.velt's. Plain synchronous state, kept inside
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
-import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, SavedRound, SavedMatch, SavedGame } from "./protocol";
+import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, SavedRound, SavedMatch, SavedGame } from "./protocol";
 import { Round } from "./round";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
@@ -14,6 +14,7 @@ import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
 import { PoolRound } from "./pool";
 import { ShuffleRound } from "./shuffle";
 import { BasketRound } from "./basket";
+import { BowlingRound } from "./bowling";
 import { shufLen } from "../../packages/protocol/src/shuffleSim";
 import { boardMax, boardProblem, madeAtBoard, isCourt, isMatch, matchSeats, oneAtATime, pingisFits, pingisMatch, pingisMode, pingisPlaces, BOARD_RANGE, BOARD_LEAVE, BOARD_GONE_MS, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
@@ -59,6 +60,8 @@ export type PoolOut = { ids: i64[]; card: PoolCard; x: number; z: number };
 export type ShufOut = { ids: i64[]; card: ShufCard; x: number; z: number };
 /** A basket game's card, its players, where its hoop's half court is. */
 export type BkOut = { ids: i64[]; card: BkCard; x: number; z: number };
+/** A bowling lane's card, its bowlers, where its foul line is. */
+export type BowlOut = { ids: i64[]; card: BowlCard; x: number; z: number };
 
 /** Steps of pool simulation (shots and the computer's search) all tables share per tick: some 1.5 ms. */
 const POOL_BUDGET: number = 4000;
@@ -624,6 +627,9 @@ export class BoardGames {
     if (g.kind == "basket") {
       g.round = new BasketRound(gid, g.board.clone(), g.players.clone(), called, now);
     }
+    if (g.kind == "bowling") {
+      g.round = new BowlingRound(gid, g.board.clone(), g.players.clone(), called, now);
+    }
     g.phase = "counting";
     g.ends = now + BOARD_COUNT_MS;
     return null;
@@ -733,6 +739,36 @@ export class BoardGames {
       const b = this.board(g.board);
       const t = b == null ? null : b.table;
       if (r instanceof BasketRound && b != null) {
+        out.push({ ids: r.seated(), card: r.card(), x: t == null ? b.x : t.x, z: t == null ? b.z : t.z });
+      }
+    }
+    return out;
+  }
+
+  /** A ball, the computer's strength or two against two, from `id` on their bowling lane. */
+  bowling(id: i64, m: BowlMsg, now: number): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    const round = g == null ? null : g.round;
+    const r = round instanceof BowlingRound ? round : null;
+    if (g == null || r == null || g.phase != "playing") {
+      return "du bowlar inte på någon bana";
+    }
+    const why = r.msg(id, m, now);
+    if (r.isOver()) {
+      this.end(g, now);
+    }
+    return why;
+  }
+
+  /** Every bowling lane's card, its bowlers and where its foul line is. */
+  bowlingCards(): BowlOut[] {
+    const out: BowlOut[] = [];
+    for (const g of this.games.values()) {
+      const r = g.round;
+      const b = this.board(g.board);
+      const t = b == null ? null : b.table;
+      if (r instanceof BowlingRound && b != null) {
         out.push({ ids: r.seated(), card: r.card(), x: t == null ? b.x : t.x, z: t == null ? b.z : t.z });
       }
     }
@@ -882,6 +918,9 @@ export class BoardGames {
       }
       if (b.kind == "basket") {
         return BasketRound.restored(gid, b.id.clone(), s.state, ids, now);
+      }
+      if (b.kind == "bowling") {
+        return BowlingRound.restored(gid, b.id.clone(), s.state, ids, now);
       }
     } catch (e) {
       console.log(`a saved game of ${s.kind} can't be read: ${e.message}`);
@@ -1121,7 +1160,8 @@ export class BoardGames {
     this.poolNext = this.poolNext + 1;
     budget = this.tickTables("pool", now, budget);
     budget = this.tickTables("shuffleboard", now, budget);
-    this.tickTables("basket", now, budget);
+    budget = this.tickTables("basket", now, budget);
+    this.tickTables("bowling", now, budget);
     const gone: i64[] = [];
     for (const [gid, g] of this.games) {
       if (g.ends > 0 && now >= g.ends) {
