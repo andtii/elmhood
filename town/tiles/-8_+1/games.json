@@ -1,0 +1,12 @@
+{
+  "boards": [
+    {"id": "oakvalley-8", "kind": "bowling", "name": "Bana 8 på OakValley bowling", "x": -1964, "z": -318.135, "table": {"x": -1975.8, "y": 162.7, "z": -318.135, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}},
+    {"id": "oakvalley-7", "kind": "bowling", "name": "Bana 7 på OakValley bowling", "x": -1964, "z": -316.405, "table": {"x": -1975.8, "y": 162.7, "z": -316.405, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}},
+    {"id": "oakvalley-6", "kind": "bowling", "name": "Bana 6 på OakValley bowling", "x": -1964, "z": -314.675, "table": {"x": -1975.8, "y": 162.7, "z": -314.675, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}},
+    {"id": "oakvalley-5", "kind": "bowling", "name": "Bana 5 på OakValley bowling", "x": -1964, "z": -312.945, "table": {"x": -1975.8, "y": 162.7, "z": -312.945, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}},
+    {"id": "oakvalley-4", "kind": "bowling", "name": "Bana 4 på OakValley bowling", "x": -1964, "z": -311.215, "table": {"x": -1975.8, "y": 162.7, "z": -311.215, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}},
+    {"id": "oakvalley-3", "kind": "bowling", "name": "Bana 3 på OakValley bowling", "x": -1964, "z": -309.485, "table": {"x": -1975.8, "y": 162.7, "z": -309.485, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}},
+    {"id": "oakvalley-2", "kind": "bowling", "name": "Bana 2 på OakValley bowling", "x": -1964, "z": -307.755, "table": {"x": -1975.8, "y": 162.7, "z": -307.755, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}},
+    {"id": "oakvalley-1", "kind": "bowling", "name": "Bana 1 på OakValley bowling", "x": -1964, "z": -306.025, "table": {"x": -1975.8, "y": 162.7, "z": -306.025, "yaw": -1.5708, "length": 19.6, "width": 1.73, "hall": "oakvalley", "rack": {"x": -1956.1, "z": -314.2, "yaw": 1.5708}}}
+  ]
+}
