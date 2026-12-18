@@ -7,6 +7,7 @@ import { CladWall, MeshBuilder, downpipe, frameBox, glassEntrance, glaze, ground
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { badet, bigFace, schoolSign } from '../../marks.ts';
 import { BASE, BLACK, BRICK, CONCRETE, EAST, EDGE, GALV, LEDGE, ROOF, SHINGLE, WHITE, WOOD, edgeWall, flatTop, outline, schoolFrame, schoolWall } from '../../school.ts';
+import { DOOR_H, DOOR_W, FLOOR as FLOOR_IN, hallInside, hallShell } from '../../sporthall.ts';
 
 const DARK = new Color('#2b2e31'), FRAME = new Color('#3a3f44');
 const BLUE = new Color('#8ab2de'), YELLOW = new Color('#eab65a'), RED = new Color('#b9474b'), OLIVE = new Color('#8b8a63'), BLIND = new Color('#d3bfae'), CREAM = new Color('#e8dcae'), PLANK = new Color('#8f8576'), ORANGE = new Color('#c8843f'), PORTAL = new Color('#c9552f'), GREY = new Color('#8e979c');
@@ -22,7 +23,8 @@ const PU = -92.4, PV0 = -0.5, PV1 = 18.5, S0 = 11, S1 = 13, SOUT = -96.4, WALL =
 const PARTS = [
     [-89.5, -63.3, -70.3, G0, TW], [-72.6, -44.3, -28, 42.7, TM], [-44.3, -25, -28, 51.8, TM], [-25, -4.2, -28, 69.2, TE + EAST], [-4.2, 6.4, 0, 69.2, TE + EAST],
     [0, 41.5, -23.4, 35.5, TE + EAST], [-28.6, -4.2, -62.4, 0, TE + EAST], [0, 41.2, -90.7, -23.4, TE + EAST], [41.2, 50.9, -23.4, -8.1, TL + EAST], [41.2, 48.8, -8.1, 0.9, TL + EAST], [41.2, 46.2, 0.9, 4.2, TL + EAST],
-    [-116.3, -44.3, 42.7, 72.9, TH],
+    // the sports hall: its west part is a room one walks into (sporthall.ts), the east part stays solid
+    [-72.6, -44.3, 42.7, 72.9, TH],
 ] as const;
 
 export const collider = (_gen: GenBuilding) => {
@@ -32,7 +34,7 @@ export const collider = (_gen: GenBuilding) => {
         [PU, WALL, PV0, PV1, -4, FW - 0.05], [PU - 0.1, PU, PV0, S0, -4, 4.3], [PU - 0.1, PU, S1, PV1, -4, 4.3], [PU, WALL, PV0 - 0.1, PV0, -4, 4.3], [PU, WALL, PV1, PV1 + 0.1, -4, 4.3],
         [SOUT, PU, S0 - 0.1, S0, -4, 2.6], [SOUT, PU, S1, S1 + 0.1, -4, 2.6],
     ];
-    for (const b of boxes) frameBox(m, f, ...b, DARK);
+    for (const b of [...boxes, ...hallShell(TH)]) frameBox(m, f, ...b, DARK);
     m.quad(f.P(PU, S0, FW - 0.05), f.P(PU, S1, FW - 0.05), f.P(SOUT, S1, 0.5), f.P(SOUT, S0, 0.5), DARK, f.N(-0.5, 0, 1));
     return m.trimesh();
 };
@@ -117,7 +119,8 @@ export default detail('haganasskolan', (s) => {
             w.block(0, w.len, TH - 0.12, TH + 0.12, 0, 0.1, EDGE);
         };
         const n = wall(20), west = wall(19), south = wall(18), east = wall(17);
-        steelDoor(n, n.len - 14.5, DARK, 1.8, 2.15, 0, gy(-102, 42)); glaze(n, n.len - 9.6, 5.2, 1.3, 1.3, { frame: GREY });
+        // the north door is the way into the hall's room (sporthall.ts): the client draws its leaves
+        n.door(n.len - 14.5, FLOOR_IN, DOOR_W, DOOR_H, { colour: DARK, casing: DARK, casingW: 0.06, double: true, sash: DARK, crown: false, way: true }); glaze(n, n.len - 9.6, 5.2, 1.3, 1.3, { frame: GREY });
         steelDoor(west, 2.2, DARK, 1, 2.15, 0, gy(-117, 45));
         colours(n, (d) => n.len - d, n.len); colours(west, (d) => d, west.len); colours(south, (d) => d, south.len); colours(east, (d) => d, east.len);
         const over = new CladWall(m, f, -44.3, 42.7, -1, 0, 0, -1, 28.3), side = new CladWall(m, f, -44.3, 51.8, 0, -1, 1, 0, 9.1);
@@ -131,6 +134,7 @@ export default detail('haganasskolan', (s) => {
             for (const d of [0, 0.5, 1]) for (const k of [-1, 1]) m.quad(P(1.2, t0, y + d - 0.1), P(1.2, t1, y + d + 0.1), P(1.2, t1, y + d + 0.15), P(1.2, t0, y + d - 0.05), GALV, f.N(Math.cos(t0) * k, Math.sin(t0) * k, 0));
         }
         frameBox(m, f, -117.4, -116.3, 51.2, 53, H - 0.1, H, GALV);
+        hallInside(m, f, TH);
     }
 
     // ---- the glass front in the south-east, its white brick corner with the sign

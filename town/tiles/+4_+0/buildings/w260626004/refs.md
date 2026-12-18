@@ -18,6 +18,7 @@ The wings in white brick, windows between wooden posts, a white ledge and brown 
 - The north and east sides and the inner yards: seen from afar at best. They have the same wall as the rest.
 - The sports hall's south and east sides: the same pattern as the two that can be seen.
 - The figure on the brick wall and the signs are drawn by hand, not copied.
+- The sports hall's inside (`../../sporthall.ts`): nothing of it has been seen. Its west part, from the north steel door in, is one room with the basket court (games.json, `haganas-basket`): a light wooden floor, blue pads up to 2.4 m and pale walls above, a grey ceiling at 10.5 m with rows of lamps, wall bars on the south wall. The floor is 1.25 over BASE, a step up from the path by the door; the steel door there is now a way in (a double leaf the client swings). The east part, beyond u −72.6, stays solid.
 
 ## The ground
 
