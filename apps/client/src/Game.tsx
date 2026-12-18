@@ -47,6 +47,7 @@ import { PlatformSign } from './trains/PlatformSign.tsx';
 import { Commuters } from './commuters/Commuters.tsx';
 import { Heroes } from './heroes/Heroes.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
+import { Snowmen } from './snowmen/Snowmen.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
 import { Portrait } from './mobile/Portrait.tsx';
 import { DPR, TOUCH } from './device.ts';
@@ -354,6 +355,7 @@ export const Game = component((ctx) => {
                     <AdventureWorld />
                     <Snags />
                     <Townsfolk />
+                    <Snowmen />
                     <Trains />
                     <Planes />
                     <Halls />
