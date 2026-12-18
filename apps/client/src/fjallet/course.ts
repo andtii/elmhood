@@ -75,7 +75,7 @@ export const DROP = -baseAt(LENGTH);
 /** How far the run's middle is from x = 0 at `s`: it winds, less where the park and the pipe are. */
 export function mid(s: number): number {
     const calm = s > 250 && s < 840 ? 0.25 : 1;
-    return calm * (22 * Math.sin(s / 150) + 9 * Math.sin(s / 61 + 1.3)) + (1 - calm) * 0;
+    return calm * (22 * Math.sin(s / 150) + 9 * Math.sin(s / 61 + 1.3));
 }
 export const widthAt = (s: number) => eased(s, (x) => x.width, 25);
 
