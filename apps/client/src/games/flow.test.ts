@@ -28,7 +28,7 @@ import { outdoorTable } from './spots.ts';
 const DIO = { x: 4890, y: 148, z: -9090 };
 const load = (id: string) => JSON.parse(readFileSync(`${resolve(process.cwd(), '../../town/tiles')}/${id}/tile.gen.json`, 'utf8')) as GenTile;
 /** Each table's pub: the tile that has its hall (Blackbird's table stands over the border, in the next one) and its house. */
-const PUBS: Record<string, [tile: string, building: string]> = { 'blackbird-pool': ['+0_+1', 'w555555387'], 'two-guys-pool': ['+1_+1', 'w552878075'], 'two-guys-shuffleboard': ['+1_+1', 'w552878075'] };
+const PUBS: Record<string, [tile: string, building: string]> = { 'blackbird-pool': ['+0_+1', 'w555555387'], 'two-guys-pool': ['+1_+1', 'w552878075'], 'two-guys-shuffleboard': ['+1_+1', 'w552878075'], 'haganas-basket': ['+4_+0', 'w260626004'] };
 const colliders = import.meta.glob<(g: unknown) => { vertices: Float32Array; indices: Uint32Array }>('../../../../town/tiles/*/buildings/*/building.tsx', { import: 'collider' });
 
 describe('"Spela" at a pub\'s table, pressed from Diö', () => {
@@ -43,7 +43,8 @@ describe('"Spela" at a pub\'s table, pressed from Diö', () => {
     afterAll(() => { vi.restoreAllMocks(); tileData.clear(); });
 
     const boards = BOARDS.filter((b) => b.table && !outdoorTable(b));
-    it('every pub\'s table is tried', () => expect(boards.map((b) => b.id).toSorted()).toEqual(Object.keys(PUBS).toSorted()));
+    // (a table whose tile hasn't come to main yet may be listed ahead of it)
+    it('every pub\'s table is tried', () => { for (const b of boards) expect(PUBS[b.id], `${b.id}: add its tile and house to PUBS`).toBeTruthy(); });
 
     const group = (b: Board): GameInfo => ({ id: 7, kind: b.kind, board: b.id, host: 2, hostName: 'Anna', phase: 'lobby', players: [2], seeker: -1, found: [], left: 0, winner: '', ready: [], hole: -1, seats: 1, away: [] });
     const ways: [string, (b: Board) => void][] = [

@@ -166,7 +166,7 @@ function townRooms(key: string): Promise<Set<string>> {
     if (!p) {
         const ids = [...hallsByTile.keys()].filter((id) => { const { tx, ty } = parseTileId(id); return townOfTile(towns, tx, ty) === key; });
         p = Promise.all(ids.map((id) => { const t = tileData.get(id); return t ? Promise.resolve(t) : (loadTile(id) ?? Promise.reject(new Error(id))); }))
-            .then((ts) => new Set(ts.flatMap((t) => [...withRooms(t.buildings, hallsOf(t).map((h) => h.floor))])));
+            .then((ts) => new Set(ts.flatMap((t) => [...withRooms(t.buildings, hallsOf(t).filter((h) => h.mark !== false).map((h) => h.floor))])));
         p.catch(() => { if (roomsOf.get(key) === p) roomsOf.delete(key); });
         roomsOf.set(key, p);
     }
