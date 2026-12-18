@@ -1,4 +1,4 @@
-// Boule (AGENTS.md section 59): the balls on the gravel court from a throw until they lie still.
+// Boule (AGENTS.md section 60): the balls on the gravel court from a throw until they lie still.
 // The game server runs it (server/src/boule.velt) and scores from where they lie; every page runs
 // the same throw from the same balls to draw it and comes to the same places bit for bit: fixed
 // steps, only + - * / and sqrt, always the same order of work.

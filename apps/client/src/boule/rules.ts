@@ -1,4 +1,4 @@
-// What boule's HUD says and shows (section 59): the sides' colours and names, who lies nearest the
+// What boule's HUD says and shows (section 60): the sides' colours and names, who lies nearest the
 // jack and by how much, what the round would give if it ended now, the words for whose turn it is
 // and for a round's points. Pure, tested (rules.test.ts).
 import { bouleBest, bouleJack, bouleLeader, bouleScore, BOULE_BOT, type BouleCard, type BouleSpot } from '@elmhood/protocol';

@@ -1,4 +1,4 @@
-// Boule's HUD (section 59): the scoreboard (zone B: each side's dot, name, points and balls left),
+// Boule's HUD (section 60): the scoreboard (zone B: each side's dot, name, points and balls left),
 // "Närmast lillen" beside it once a ball lies by the jack, the computer's strength before the first
 // throw, and while I aim the throw's screen: drag on the court to aim (as far as the finger), the
 // loft's three buttons, the skruv, and the power bar (pull down and let go, or hold Space).

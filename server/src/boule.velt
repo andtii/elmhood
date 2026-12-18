@@ -1,4 +1,4 @@
-// A game of boule at a court (packages/protocol/src/boule.ts, AGENTS.md section 59). As
+// A game of boule at a court (packages/protocol/src/boule.ts, AGENTS.md section 60). As
 // shuffleboard's table (shuffle.velt): a player sends only the throw; the server runs it with the
 // same simulation every page runs (bouleSim.ts), in pieces of the tables' shared budget, judges
 // where the balls lie, and scores the round when all are thrown.

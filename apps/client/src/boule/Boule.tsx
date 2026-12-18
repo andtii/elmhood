@@ -1,4 +1,4 @@
-// Boule (section 59): the courts the tiles' boards stand at (games.json, kind 'boule', with a
+// Boule (section 60): the courts the tiles' boards stand at (games.json, kind 'boule', with a
 // `table`: the court's middle, its yaw and outer size), drawn when the player is near; the balls as
 // the server's card says, and each throw played out here by the same simulation the server ran
 // (bouleSim.ts) on the shared clock, with its clacks and crunches. While I play the court has the
