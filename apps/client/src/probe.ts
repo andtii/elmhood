@@ -63,6 +63,7 @@
 //   __elmhood.shuffle()      shuffleboard: the tables, the card, the prompt, the aim
 //   __elmhood.basket()       basket: the courts, the card, the shot, the prompt, the aim
 //   __elmhood.bowling()      bowling: the lanes, the card, the prompt, the ball, the aim
+//   __elmhood.boule()        boule: the courts, the card, the aim, the camera's state
 //   __elmhood.pool()         pool: the tables, the card of mine or the one I stand by, the prompt, the aim
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
@@ -94,6 +95,7 @@ import { poolProbe } from './pool/Pool.tsx';
 import { shuffleProbe } from './shuffle/Shuffle.tsx';
 import { basketProbe } from './basket/Basket.tsx';
 import { bowlingProbe } from './bowling/Bowling.tsx';
+import { bouleProbe } from './boule/Boule.tsx';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { hud, me, travel, teleport } from './state.ts';
@@ -276,6 +278,7 @@ export function installProbe() {
         shuffle: () => shuffleProbe(),
         basket: () => basketProbe(),
         bowling: () => bowlingProbe(),
+        boule: () => bouleProbe(),
         bus: busProbe,
         busSkipTo,
         /** the view from outside the bus or train one sits in: offered, on, where the camera is */

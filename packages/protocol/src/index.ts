@@ -72,6 +72,8 @@ export * from './basket.ts';
 export * from './basketSim.ts';
 export * from './bowling.ts';
 export * from './bowlingSim.ts';
+export * from './boule.ts';
+export * from './bouleSim.ts';
 export * from './hub.ts';
 export * from './friends.ts';
 export * from './calls.ts';

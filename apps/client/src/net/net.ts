@@ -24,6 +24,7 @@ import { onPoolCard } from '../pool/store.ts';
 import { onShufCard } from '../shuffle/store.ts';
 import { onBkCard } from '../basket/store.ts';
 import { onBowlCard } from '../bowling/store.ts';
+import { onBouleCard } from '../boule/store.ts';
 import { arcadeLink } from '../arcade/store.ts';
 import { courtWire } from '../court/session.ts';
 import { pingisWire } from '../pingis/session.ts';
@@ -266,6 +267,7 @@ function onMessage(m: ServerMessage) {
         case 'shuffle': onShufCard(m.card); break;
         case 'basket': onBkCard(m.card); break;
         case 'bowling': onBowlCard(m.card); break;
+        case 'boule': onBouleCard(m.card); break;
         case 'arcade': arcadeLink.onMsg?.(m); break;
         case 'court': badWire.onMsg(m); break;
         case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); break;

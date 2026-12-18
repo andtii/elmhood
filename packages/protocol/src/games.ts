@@ -13,9 +13,10 @@ import { POOL_PLAYERS } from './pool.ts';
 import { SHUF_PLAYERS } from './shuffle.ts';
 import { BK_PLAYERS } from './basket.ts';
 import { BOWL_PLAYERS } from './bowling.ts';
+import { BOULE_PLAYERS } from './boule.ts';
 
 /** Which game. */
-export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'hockey' | 'badminton' | 'pool' | 'shuffleboard' | 'pingis' | 'basket' | 'bowling';
+export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'fotboll' | 'hockey' | 'badminton' | 'pool' | 'shuffleboard' | 'pingis' | 'basket' | 'bowling' | 'boule';
 
 /** A board: where a game starts. `id` is unique in the town; x, z world metres. Kurragömma's is
  *  only its sign: the place in town whose prompt opens its lobby (its games start where the host
@@ -27,7 +28,7 @@ export type GameKind = 'kurragomma' | 'discgolf' | 'minigolf' | 'innebandy' | 'f
 export type Board = { id: string; kind: GameKind; name: string; x: number; z: number; holes?: CourseHole[]; wind?: number; court?: Court; table?: BoardTable };
 
 /** A table a game is played at (pool, shuffleboard, pingis; a bowling lane, `length` from the foul
- *  line's end of the approach to the pit, its head at the foul line): its middle (x, z world metres), the floor under it (y, a
+ *  line's end of the approach to the pit, its head at the foul line; a boule court, its boards' outer size): its middle (x, z world metres), the floor under it (y, a
  *  room's floor rather than the ground), its long axis along (sin yaw, cos yaw) from the end one
  *  plays from (the head), and its outer size (m); the cloth's colour ('#rrggbb', green when not
  *  given). A table in a hall (its tile's halls.ts) names it, `hall` its id: then it stands on that
@@ -125,7 +126,7 @@ export function pingisFits(mode: number, people: number): number {
 
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
-  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isMatch(kind) ? matchSeats(kind) : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : kind == 'basket' ? BK_PLAYERS : kind == 'bowling' ? BOWL_PLAYERS : 12;
+  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isMatch(kind) ? matchSeats(kind) : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : kind == 'basket' ? BK_PLAYERS : kind == 'bowling' ? BOWL_PLAYERS : kind == 'boule' ? BOULE_PLAYERS : 12;
 }
 
 /** A board read from a tile's games.json, or why it is refused. */
@@ -133,7 +134,7 @@ export function boardProblem(b: Board): string {
   if (b.id.length == 0 || b.id.length > 40) {
     return 'id: 1..40 characters';
   }
-  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'hockey' && b.kind != 'badminton' && b.kind != 'pool' && b.kind != 'shuffleboard' && b.kind != 'pingis' && b.kind != 'basket' && b.kind != 'bowling') {
+  if (b.kind != 'discgolf' && b.kind != 'kurragomma' && b.kind != 'minigolf' && b.kind != 'innebandy' && b.kind != 'fotboll' && b.kind != 'hockey' && b.kind != 'badminton' && b.kind != 'pool' && b.kind != 'shuffleboard' && b.kind != 'pingis' && b.kind != 'basket' && b.kind != 'bowling' && b.kind != 'boule') {
     return `kind: ${b.kind} is not a game`;
   }
   if (b.name.length == 0 || b.name.length > 40) {
@@ -146,7 +147,7 @@ export function boardProblem(b: Board): string {
     const c = b.court;
     return c == null ? 'court: missing' : courtProblem(c);
   }
-  if (b.kind == 'pool' || b.kind == 'shuffleboard' || b.kind == 'pingis' || b.kind == 'basket' || b.kind == 'bowling') {
+  if (b.kind == 'pool' || b.kind == 'shuffleboard' || b.kind == 'pingis' || b.kind == 'basket' || b.kind == 'bowling' || b.kind == 'boule') {
     const t = b.table;
     if (t == null) {
       return 'table: a table game needs its table';
@@ -183,11 +184,11 @@ export function isMatch(kind: GameKind): boolean {
 
 /** Whether only one game at a time is played at a board's place (a table): others wait in the lobby. */
 export function oneAtATime(kind: GameKind): boolean {
-  return kind == 'pool' || kind == 'shuffleboard' || kind == 'pingis' || kind == 'basket' || kind == 'bowling';
+  return kind == 'pool' || kind == 'shuffleboard' || kind == 'pingis' || kind == 'basket' || kind == 'bowling' || kind == 'boule';
 }
 
 /** Whether games of `kind` are made at their board on the server (BoardGames); kurragömma's board
  *  only marks its place in town. */
 export function madeAtBoard(kind: GameKind): boolean {
-  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind) || kind == 'pool' || kind == 'shuffleboard' || kind == 'pingis' || kind == 'basket' || kind == 'bowling';
+  return kind == 'discgolf' || kind == 'minigolf' || isCourt(kind) || kind == 'pool' || kind == 'shuffleboard' || kind == 'pingis' || kind == 'basket' || kind == 'bowling' || kind == 'boule';
 }

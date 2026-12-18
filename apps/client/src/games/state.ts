@@ -52,6 +52,7 @@ export function backText(): string {
     if (g.kind === 'pool') return g.hole >= 0 ? `Du är tillbaka vid bordet · frame ${g.hole + 1}` : 'Du är tillbaka vid bordet';
     if (g.kind === 'basket') return g.hole > 0 ? `Du är tillbaka vid korgen · skott ${g.hole + 1}` : 'Du är tillbaka vid korgen';
     if (g.kind === 'bowling') return g.hole >= 0 ? `Du är tillbaka vid banan · ruta ${g.hole + 1}` : 'Du är tillbaka vid banan';
+    if (g.kind === 'boule') return g.hole >= 0 ? `Du är tillbaka vid banan · omgång ${g.hole + 1}` : 'Du är tillbaka vid banan';
     if (g.kind === 'shuffleboard') return g.hole >= 0 ? `Du är tillbaka vid bordet · omgång ${g.hole + 1}` : 'Du är tillbaka vid bordet';
     return g.hole >= 0 ? `Du är tillbaka i rundan · hål ${g.hole + 1}` : 'Du är tillbaka i rundan';
 }

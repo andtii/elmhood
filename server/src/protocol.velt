@@ -19,6 +19,8 @@ export type { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "../../pack
 export type { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "../../packages/protocol/src/shuffle";
 export type { BkCard, BkMsg, BkShot, BkPlayer } from "../../packages/protocol/src/basket";
 export type { BowlCard, BowlMsg, BowlSeat, BowlShot, BowlSpot } from "../../packages/protocol/src/bowling";
+export type { BouleCard, BouleMsg, BouleSeat, BouleShot, BouleSpot } from "../../packages/protocol/src/boule";
+export type { BouleCue } from "../../packages/protocol/src/bouleSim";
 // the JSON the HTTP paths answer (GET /trains, /planes, /buses, /events)
 export type { TrainCall, TrainBoard, TrainKind, TrainNear, StationBoard, LineKept, FreightRun } from "../../packages/protocol/src/trains";
 export { LINE_STATIONS, settleLine } from "../../packages/protocol/src/trains";

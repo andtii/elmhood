@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, GamesSave, CourtAction } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, GamesSave, CourtAction } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -24,6 +24,7 @@ import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
 import { BK_WATCH } from "../../packages/protocol/src/basket";
 import { BOWL_WATCH } from "../../packages/protocol/src/bowling";
+import { BOULE_WATCH } from "../../packages/protocol/src/boule";
 import { Bodies, Near, ClaimResult, Resting } from "./bodies";
 import { Traffic, Spot, Thing, CarBatch } from "../../packages/traffic/src/sim";
 import { People } from "../../packages/traffic/src/people";
@@ -99,6 +100,7 @@ type Member = {
   shufHeard: string; // the shuffleboard card this client was last sent: "<game>:<v>"
   bkHeard: string; // the basket card this client was last sent: "<game>:<v>"
   bowlHeard: string; // the bowling card this client was last sent: "<game>:<v>"
+  bouleHeard: string; // the boule card this client was last sent: "<game>:<v>"
   poolHeard: string; // the pool card this client was last sent (playing or watching): "<game>:<v>"
 };
 
@@ -143,6 +145,7 @@ export type PoolOutgoing = { socket: WebSocket; card: PoolCard };
 export type ShufOutgoing = { socket: WebSocket; card: ShufCard };
 export type BkOutgoing = { socket: WebSocket; card: BkCard };
 export type BowlOutgoing = { socket: WebSocket; card: BowlCard };
+export type BouleOutgoing = { socket: WebSocket; card: BouleCard };
 
 /** The bicycles one client must hear of. */
 export type BikesOutgoing = { socket: WebSocket; list: Bike[] };
@@ -193,6 +196,33 @@ export type Tick = { out: Outgoing[]; games: GameInfo[] };
  *  else, and the seat is not theirs. */
 export function seatKey(pid: string, name: string): string {
   return pid != "" ? pid.clone() : `~${name.trim().toLowerCase()}`;
+}
+
+/** Which table's card a client is sent (pool, shuffleboard, boule): the newest one it plays at (a
+ *  finished game's result stays a minute, also when one plays on at the table), else the nearest one
+ *  it stands within `watch` m of; -1 for none. `ids`, `xs`, `zs`: every table's players and place. */
+function tableFor(id: i64, m: Member, ids: i64[][], xs: number[], zs: number[], watch: number): i64 {
+  let pick: i64 = -1;
+  for (let i = ids.length as i64 - 1; i >= 0 && pick < 0; i--) {
+    for (const p of ids[i as usize]) {
+      if (p == id) {
+        pick = i;
+      }
+    }
+  }
+  if (pick < 0 && m.hasState) {
+    const st = m.state;
+    let best = watch * watch;
+    for (let i = 0; i < xs.length; i++) {
+      const dx = st.x - xs[i];
+      const dz = st.z - zs[i];
+      if (dx * dx + dz * dz <= best) {
+        best = dx * dx + dz * dz;
+        pick = i as i64;
+      }
+    }
+  }
+  return pick;
 }
 
 /** A look code is short and only letters and digits; anything else becomes "". */
@@ -501,6 +531,7 @@ export class World {
       shufHeard: "",
       bkHeard: "",
       bowlHeard: "",
+      bouleHeard: "",
     });
     this.resume(id, seatKey(who.pid, clean), Date.now());
     return { error: "", name: name.clone(), replaced, replacedId };
@@ -1268,28 +1299,16 @@ export class World {
     if (cards.length == 0) {
       return out;
     }
+    const ids: i64[][] = [];
+    const xs: number[] = [];
+    const zs: number[] = [];
+    for (const c of cards) {
+      ids.push(c.ids.clone());
+      xs.push(c.x);
+      zs.push(c.z);
+    }
     for (const [id, m] of this.members) {
-      let pick = -1;
-      // the newest: a finished game's result stays a minute, also when one plays on at the table
-      for (let i = cards.length as i64 - 1; i >= 0 && pick < 0; i--) {
-        for (const p of cards[i as usize].ids) {
-          if (p == id) {
-            pick = i;
-          }
-        }
-      }
-      if (pick < 0 && m.hasState) {
-        const st = m.state;
-        let best = SHUF_WATCH * SHUF_WATCH;
-        for (let i = 0; i < cards.length; i++) {
-          const dx = st.x - cards[i].x;
-          const dz = st.z - cards[i].z;
-          if (dx * dx + dz * dz <= best) {
-            best = dx * dx + dz * dz;
-            pick = i as i64;
-          }
-        }
-      }
+      const pick = tableFor(id, m, ids, xs, zs, SHUF_WATCH);
       if (pick < 0) {
         continue;
       }
@@ -1349,6 +1368,41 @@ export class World {
     return out;
   }
 
+  /** A boule throw, or the computer's strength, from `id` (boule.velt). */
+  boule(id: i64, m: BouleMsg, now: number): string | null {
+    return this.boardGames.boule(id, m, now);
+  }
+
+  /** The boule cards each client must be sent, as poolTick's: its court's, or the one it stands by. */
+  bouleTick(): BouleOutgoing[] {
+    const out: BouleOutgoing[] = [];
+    const cards = this.boardGames.bouleCards();
+    if (cards.length == 0) {
+      return out;
+    }
+    const ids: i64[][] = [];
+    const xs: number[] = [];
+    const zs: number[] = [];
+    for (const c of cards) {
+      ids.push(c.ids.clone());
+      xs.push(c.x);
+      zs.push(c.z);
+    }
+    for (const [id, m] of this.members) {
+      const pick = tableFor(id, m, ids, xs, zs, BOULE_WATCH);
+      if (pick < 0) {
+        continue;
+      }
+      const c = cards[pick as usize];
+      const key = `${c.card.game}:${c.card.v}`;
+      if (m.bouleHeard != key) {
+        m.bouleHeard = key;
+        out.push({ socket: m.socket, card: c.card.clone() });
+      }
+    }
+    return out;
+  }
+
   /** A pool shot, or the computer's strength, from `id` (pool.velt). */
   pool(id: i64, m: PoolMsg, now: number): string | null {
     return this.boardGames.pool(id, m, now);
@@ -1362,28 +1416,16 @@ export class World {
     if (cards.length == 0) {
       return out;
     }
+    const ids: i64[][] = [];
+    const xs: number[] = [];
+    const zs: number[] = [];
+    for (const c of cards) {
+      ids.push(c.ids.clone());
+      xs.push(c.x);
+      zs.push(c.z);
+    }
     for (const [id, m] of this.members) {
-      let pick = -1;
-      // the newest: a finished game's result stays a minute, also when one plays on at the table
-      for (let i = cards.length as i64 - 1; i >= 0 && pick < 0; i--) {
-        for (const p of cards[i as usize].ids) {
-          if (p == id) {
-            pick = i;
-          }
-        }
-      }
-      if (pick < 0 && m.hasState) {
-        const st = m.state;
-        let best = POOL_WATCH * POOL_WATCH;
-        for (let i = 0; i < cards.length; i++) {
-          const dx = st.x - cards[i].x;
-          const dz = st.z - cards[i].z;
-          if (dx * dx + dz * dz <= best) {
-            best = dx * dx + dz * dz;
-            pick = i as i64;
-          }
-        }
-      }
+      const pick = tableFor(id, m, ids, xs, zs, POOL_WATCH);
       if (pick < 0) {
         continue;
       }

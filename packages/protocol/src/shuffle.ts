@@ -11,6 +11,7 @@
 //
 // Plain TypeScript the Velt server compiles too.
 import { shufStart, shufStep, shufValue, SHUF_HW, SHUF_START, type ShufCue, type ShufPuck, type ShufRun } from './shuffleSim.ts';
+import { hashPair } from './num.ts';
 
 /** Most players at one table: two sides of two. */
 export const SHUF_PLAYERS = 4;
@@ -116,13 +117,6 @@ export type ShufPlan = { cue: ShufCue; score: number };
 /** A search under way (in pieces of a step budget, as pool's). */
 export type ShufSearch = { pucks: ShufSpot[]; len: number; side: number; level: number; seed: number; plans: ShufPlan[]; next: number; run: ShufRun | null; done: boolean; best: number };
 
-function hash(a: number, b: number): number {
-  let h = (a % 1000003) * 7919 + (b % 1000003) * 104729 + 12345;
-  h = h % 2147483647;
-  h = (h * 48271) % 2147483647;
-  h = (h * 48271) % 2147483647;
-  return h;
-}
 
 function aimErr(level: number): number {
   return level == 1 ? 0.06 : level == 2 ? 0.03 : level == 3 ? 0.012 : 0.004;
@@ -185,7 +179,7 @@ export function shufBotStep(s: ShufSearch, budget: number): number {
     used = used + (run.steps - before) + 1;
     if (run.done) {
       const pts = shufScore(s.len, shufKeep(s.len, run.pucks));
-      s.plans[s.next].score = pts[s.side] - pts[1 - s.side] + (hash(s.seed, s.next) % 100) / 1000;
+      s.plans[s.next].score = pts[s.side] - pts[1 - s.side] + (hashPair(s.seed, s.next) % 100) / 1000;
       s.next = s.next + 1;
       s.run = null;
     }
@@ -205,8 +199,8 @@ export function shufBotStep(s: ShufSearch, budget: number): number {
 /** The throw it makes: the best one, with its error in aim and power. */
 export function shufBotThrow(s: ShufSearch): ShufCue {
   const p = s.plans[s.best < 0 ? 0 : s.best].cue;
-  const ea = ((hash(s.seed, 11) % 2001) / 1000 - 1) * aimErr(s.level);
-  const ep = ((hash(s.seed, 22) % 2001) / 1000 - 1) * powerErr(s.level);
+  const ea = ((hashPair(s.seed, 11) % 2001) / 1000 - 1) * aimErr(s.level);
+  const ep = ((hashPair(s.seed, 22) % 2001) / 1000 - 1) * powerErr(s.level);
   let power = p.power + ep;
   power = power < 0.05 ? 0.05 : power > 1 ? 1 : power;
   return { x: p.x, dx: p.dx + ea, dy: 1, power };
