@@ -1,12 +1,36 @@
 // Folkets Hus, Skolgatan 18: the people's house of red-brown brick with the cinema, Folkan Bio. The
 // entrance on Skolgatan is a glazed front up a few steps, a band of white-framed windows and red
-// panels above it, tall windows at the south corner; the cinema hall behind is blind. See refs.md.
+// panels above it, tall windows at the south corner; the cinema hall behind is blind. The coming
+// week's films and stage shows hang on it, from the house's own programme (apps/client/src/folkan/):
+// posters in the entrance's windows and by the cinema door, the week on a lit board beside the
+// entrance. See refs.md.
 import { Color } from 'three';
+import type { Site } from '@elmhood/town-kit';
 import { canopy, downpipe, flatRoof, frameBox, glassFront, plainWindow, stoop, windowRow, type TileWall } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
+import { folkanWall, type FolkanPanel } from '../../../../../apps/client/src/folkan/wall.ts';
 
 const BRICK = new Color('#8a4d39'), WHITE = new Color('#e7e4dc'), DARK = new Color('#37302d'), RED = new Color('#8c2b27'), STONE = new Color('#8a8782'), ROOF = new Color('#4b4d4f'), STEEL = new Color('#9da1a2');
 const FL = 0.35, TOP = 6.5;
+
+/** Where the programme hangs: the same for the cases (in the build) and the posters in them. */
+function programme(s: Site) {
+    const front = s.near(430, -729).w, a = s.near(432.19, -735.12).a;
+    const c = s.near(459.44, -712.63);
+    const ca = Math.max(1.2, Math.min(c.w.len - 1.2, c.a));
+    // the blank brick north of the entrance, towards Skolgatan's corner
+    const board = s.near(435.31, -742.56).a;
+    return {
+        front, c: c.w,
+        // in the outer pane of each window beside the door, just behind the glass
+        windows: [a - 4.52, a - 1.78, a + 1.78, a + 4.52],
+        // three cases by the cinema door
+        cinema: [0, 1, 2].map((i) => ca - 2.95 - i * 1.2),
+        board,
+    };
+}
+const POSTER_W = 1.2, POSTER_H = 1.8, WIN_Y = FL + 1.5, CASE_W = 1.0, CASE_H = 1.5, CASE_Y = 1.15;
+const BOARD_W = 3.2, BOARD_H = 1.6, BOARD_Y = FL + 1.75, CASE_OUT = 0.1;
 
 export default detail('Folkets Hus', (s) => {
     const { m, f, walls, ring } = s;
@@ -52,8 +76,11 @@ export default detail('Folkets Hus', (s) => {
     c.w.door(ca, s.gnd(c.w, ca) + 0.06, 1.7, 2.2, { colour: RED, casing: DARK, glazed: 0.6, double: true, sash: DARK, crown: false });
     c.w.block(ca - 1.15, ca + 1.15, 2.1, 2.25, 0, 1.4, DARK);
     s.signs.add(c.w.at(ca - 3.6, 2.6, 0.05), c.w.at(ca - 0.2, 2.6, 0.05), 0.8, { bg: '#1c1a1c', fg: '#f3c64a', weight: '800', text: 'FOLKAN BIO' });
-    // film posters by it
-    for (const [i, bg] of ['#32465c', '#7a3b2e', '#3f5740'].entries()) c.w.block(ca - 3.4 - i * 1.2, ca - 2.5 - i * 1.2, 0.3, 1.6, 0, 0.05, new Color(bg));
+    // the programme: lit cases by the cinema door and for the week's board (the posters: below)
+    const p = programme(s);
+    for (const x of p.cinema) p.c.block(x - CASE_W / 2 - 0.05, x + CASE_W / 2 + 0.05, CASE_Y - CASE_H / 2 - 0.05, CASE_Y + CASE_H / 2 + 0.05, 0, CASE_OUT, DARK);
+    front.block(p.board - BOARD_W / 2 - 0.08, p.board + BOARD_W / 2 + 0.08, BOARD_Y - BOARD_H / 2 - 0.08, BOARD_Y + BOARD_H / 2 + 0.08, 0, CASE_OUT, DARK);
+    front.block(p.board - BOARD_W / 2 - 0.15, p.board + BOARD_W / 2 + 0.15, BOARD_Y + BOARD_H / 2 + 0.08, BOARD_Y + BOARD_H / 2 + 0.16, 0, 0.32, DARK);
     // office windows on the other sides, the hall's east end left blind
     for (const w of walls) {
         if (w === front || w === south || w === c.w || w.len < 5 || w.nu > 0.9) continue;
@@ -64,4 +91,17 @@ export default detail('Folkets Hus', (s) => {
     const back = s.near(474, -712).w;
     back.door(4, s.gnd(back, 4) + 0.08, 1.8, 2.2, { colour: new Color('#4d5254'), casing: DARK, glazed: 0, double: true, crown: false });
     for (const w of walls) w.done();
+}, (s) => {
+    const p = programme(s);
+    const panel = (w: typeof p.front, a: number, y: number, out: number, wd: number, h: number): FolkanPanel => {
+        const [x, yy, z] = w.at(a, y, out);
+        return { x, y: yy, z, nx: w.n[0], nz: w.n[2], w: wd, h };
+    };
+    return folkanWall({
+        board: panel(p.front, p.board, BOARD_Y, CASE_OUT, BOARD_W, BOARD_H),
+        posters: [
+            ...p.windows.map((x) => panel(p.front, x, WIN_Y, -0.04, POSTER_W, POSTER_H)),
+            ...p.cinema.map((x) => panel(p.c, x, CASE_Y, CASE_OUT, CASE_W, CASE_H)),
+        ],
+    });
 });
