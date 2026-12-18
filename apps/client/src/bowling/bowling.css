@@ -1,0 +1,42 @@
+/* Bowling (bowling/BowlingHud.tsx): pool's styles (pool/pool.css), the score sheet, the ball rack's
+   picker, the spin and bumpers while aiming, the big word on a strike; while the ball is in hand
+   nothing of the town's HUD shows. */
+body.bw-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bw-pick):not(.bw-big), body.bw-aiming .touch { display: none !important; }
+.bw-score { flex-direction: column; gap: 4px; max-width: min(760px, calc(100vw - 20px)); }
+.bw-sheet { border-collapse: collapse; font: 600 12px Nunito, system-ui, sans-serif; }
+.bw-sheet th { text-align: left; padding: 0 8px 0 2px; white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.bw-sheet td { min-width: 30px; padding: 1px 2px; border-left: 1px solid #F6EFE433; text-align: center; vertical-align: top; }
+.bw-sheet td b { display: block; font-size: 13px; min-height: 16px; }
+.bw-boxes { display: flex; justify-content: flex-end; gap: 1px; min-height: 14px; }
+.bw-boxes span { min-width: 9px; font-size: 11px; opacity: 0.9; }
+.bw-boxes .bw-x { color: #ff8f7f; } .bw-boxes .bw-sp { color: #7ef0a2; }
+.bw-sheet .bw-tot { font: 700 16px Fredoka, Nunito, system-ui, sans-serif; color: #F2C14E; min-width: 38px; vertical-align: middle; }
+.bw-sheet tr.bw-turn th { color: #F2C14E; }
+.bw-sheet tr.bw-turn { background: #F2C14E1f; }
+.bw-team { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
+.bw-t0 { background: #2f8cff; } .bw-t1 { background: #e0402f; }
+@media (max-width: 760px) { .bw-sheet td { min-width: 22px; } .bw-sheet { font-size: 10px; } .bw-sheet th { max-width: 60px; } }
+/* the rack's picker */
+.bw-pick { position: fixed; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); box-sizing: border-box; padding: 16px 18px; border-radius: 18px; background: linear-gradient(180deg, #16224df7, #0c1430f5); color: #F6EFE4; font: 600 14px Nunito, system-ui, sans-serif; box-shadow: 0 0 0 2px #ffd23f88, 0 8px 28px #0008; pointer-events: auto; }
+.bw-pick h3 { margin: 0 0 4px; font: 700 20px Fredoka, Nunito, system-ui, sans-serif; color: #ffd23f; }
+.bw-pick p { margin: 0 0 10px; font-weight: 500; opacity: 0.85; font-size: 13px; }
+.bw-balls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bw-balls button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 0; border-radius: 12px; background: #ffffff14; color: inherit; font: inherit; cursor: pointer; }
+.bw-balls button.on { background: #ffd23f33; box-shadow: inset 0 0 0 2px #ffd23f; }
+.bw-balls i { width: 42px; height: 42px; border-radius: 50%; box-shadow: 0 3px 8px #0007; }
+.bw-balls small { opacity: 0.75; font-weight: 500; }
+.bw-bump { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; font-weight: 500; font-size: 13px; cursor: pointer; }
+.bw-bump input { width: 20px; height: 20px; }
+.bw-close { width: 100%; border: 0; border-radius: 12px; padding: 10px; background: #ffd23f; color: #16224d; font: 700 15px Nunito, system-ui, sans-serif; cursor: pointer; }
+/* the spin and the bumpers, bottom left while aiming */
+.bw-spin { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100vw - 110px); }
+.bw-spin small { color: #fff; font: 700 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px #000a; margin-right: 2px; }
+.bw-spin button { min-width: 44px; min-height: 40px; border: 0; border-radius: 12px; padding: 6px 10px; background: #15291fd9; color: #F6EFE4; font: 700 15px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
+.bw-spin button.on { background: #F2C14E; color: #15291f; }
+.bw-spin .bw-bumps { margin-left: 8px; font-size: 13px; }
+/* a strike, a spare: big over the middle a moment */
+.bw-big { position: fixed; z-index: 7; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.bw-big span { font: 800 clamp(48px, 12vw, 130px) Fredoka, Nunito, system-ui, sans-serif; color: #fff27a; text-shadow: 0 0 18px #ff7a2f, 0 6px 0 #c2410c, 0 10px 30px #000a; animation: bw-pop 2.6s ease-out forwards; }
+.bw-confetti { font-style: normal; font-size: clamp(28px, 6vw, 60px); letter-spacing: 0.3em; animation: bw-pop 2.6s ease-out forwards; }
+@keyframes bw-pop { 0% { transform: scale(0.3) rotate(-8deg); opacity: 0; } 12% { transform: scale(1.15) rotate(2deg); opacity: 1; } 22% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1.05) translateY(-20px); opacity: 0; } }
+.pl-watch .bw-note { top: calc(150px + env(safe-area-inset-top)); }

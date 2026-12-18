@@ -18,6 +18,7 @@ import type { MatchMsg, MatchOutMsg } from './match.ts';
 import type { PoolMsg, PoolCardMsg } from './pool.ts';
 import type { ShufMsg, ShufCardMsg } from './shuffle.ts';
 import type { BkMsg, BkCardMsg } from './basket.ts';
+import type { BowlMsg, BowlCardMsg } from './bowling.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
 export const PROTOCOL_VERSION = 5;
@@ -108,6 +109,7 @@ export type ClientMessage =
   | PoolMsg                                         // pool: a shot, the computer's strength (pool.ts)
   | BkMsg                                           // basket: a shot, the game, the computer, the team (basket.ts)
   | ShufMsg                                         // shuffleboard: a throw, the computer's strength (shuffle.ts)
+  | BowlMsg                                         // bowling: a ball, the computer's strength, two against two (bowling.ts)
   | ArcadeMsg                                       // the arcade's machines for more than one: seats and the relay (arcade.ts)
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
   | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
@@ -143,6 +145,7 @@ export type ServerMessage =
   | PoolCardMsg                                     // pool: your table's card, or the one you watch (pool.ts)
   | BkCardMsg                                       // basket: your hoop's card, or the one you watch (basket.ts)
   | ShufCardMsg                                     // shuffleboard: your table's card, or the one you watch (shuffle.ts)
+  | BowlCardMsg                                     // bowling: your lane's card, or the one you watch (bowling.ts)
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)

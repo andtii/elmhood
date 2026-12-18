@@ -4,7 +4,7 @@ import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
 import { Ticker } from "velt/time";
-import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, ShufOutgoing, BkOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
+import { World, Who, SEAT_TAKEN, Outgoing, BodyOutgoing, CarsOutgoing, OnlineOutgoing, RosterOutgoing, ChatResult, ChatsOutgoing, BikesOutgoing, GolfOutgoing, MiniOutgoing, CourtOutgoing, PoolOutgoing, ShufOutgoing, BkOutgoing, BowlOutgoing, CallOutgoing, RingOutgoing, ArcadeOutgoing } from "./world";
 import { checkToken, checkOrder, checkFriendsPass, savedBy, MAX_SAVE } from "./token";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { findTown, loadTraffic, loadAreaTraffic, loadLinks, joinTraffic, loadCrossings, setCrossings } from "./traffic";
@@ -474,6 +474,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "bowling": {
+        // bowling (bowling.velt): a ball, run here; the card goes out once the pins lie still
+        const m = msg.clone();
+        const err = world.with((w) => w.bowling(id, m, Date.now()));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
       case "pool": {
         // pool (pool.velt): a shot, run here; the card goes out once its balls lie still
         const m = msg.clone();
@@ -668,6 +677,10 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const bk: BkOutgoing[] = world.with((w) => w.basketTick());
     for (const g of bk) {
       sends.push(reply(g.socket, { type: "basket", card: g.card }));
+    }
+    const bowl: BowlOutgoing[] = world.with((w) => w.bowlingTick());
+    for (const g of bowl) {
+      sends.push(reply(g.socket, { type: "bowling", card: g.card }));
     }
     const pool: PoolOutgoing[] = world.with((w) => w.poolTick());
     for (const g of pool) {

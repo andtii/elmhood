@@ -82,6 +82,8 @@ import { Shuffle } from './shuffle/Shuffle.tsx';
 import { ShuffleHud } from './shuffle/ShuffleHud.tsx';
 import { Basket } from './basket/Basket.tsx';
 import { BasketHud } from './basket/BasketHud.tsx';
+import { Bowling } from './bowling/Bowling.tsx';
+import { BowlingHud } from './bowling/BowlingHud.tsx';
 import { Arcade } from './arcade/Arcade.tsx';
 import { ArcadeHud } from './arcade/ArcadeHud.tsx';
 import { Chat } from './chat/Chat.tsx';
@@ -118,6 +120,7 @@ import './pingis/lobby.tsx';
 import './pool/lobby.tsx';
 import './shuffle/lobby.tsx';
 import './basket/lobby.tsx';
+import './bowling/lobby.tsx';
 import { installProbe, ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { Halls } from './hall/Halls.tsx';
@@ -258,6 +261,7 @@ const Hud = component(() => () => (
         <PoolHud />
         <ShuffleHud />
         <BasketHud />
+        <BowlingHud />
         <ArcadeHud />
         <Radio />
         <RadioPanel />
@@ -327,6 +331,7 @@ export const Game = component((ctx) => {
                         <Pool />
                         <Shuffle />
                         <Basket />
+                        <Bowling />
                         <Arcade />
                         <Player />
                         <LightGround />

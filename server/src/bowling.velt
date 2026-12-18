@@ -1,0 +1,537 @@
+// A game of bowling on a lane (packages/protocol/src/bowling.ts, AGENTS.md section 59). As the
+// shuffleboard's table (shuffle.velt): a player sends only the ball; the server runs it with the
+// same simulation every page runs (bowlingSim.ts), in pieces of the tables' shared budget, counts
+// the pins that fell and moves the game on by ten-pin's rules.
+//
+// One to four bowlers, each on their own or two against two (`teams`), or one against the computer
+// (BOWL_BOT). Each bowls a whole frame, then the next bowler theirs, ten frames. Bowlers sit down
+// only before the first ball. A clock keeps nobody waiting (its ball counts as a miss); a bowler who
+// leaves takes their seat with them, and with nobody left the game ends. Plain synchronous state,
+// kept inside World.
+import { Round, whole, seatId } from "./round";
+import { BowlCard, BowlMsg, BowlSeat, BowlShot, BowlSpot } from "./protocol";
+import { BOWL_BOT, BOWL_PLAYERS, BOWL_THROW_MS, BOWL_AWAY_MS, BOWL_IDLE_MS, BOWL_MSG_MS, BOWL_STEP_MS, bowlThrowOk, bowlAt, bowlTotal, bowlWinner, bowlSplit, bowlRackSpots, bowlPinsFrom, bowlLeft, bowlBotCue } from "../../packages/protocol/src/bowling";
+import { BowlCue, BowlRun, bowlStart, bowlStep, BOWL_HW, BOWL_PIT } from "../../packages/protocol/src/bowlingSim";
+
+const SETTLE_MS: number = 900;
+const BOT_THINK_MS: number = 1500;
+
+function botName(level: number): string {
+  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
+}
+
+type Seat = {
+  id: i64;
+  name: string;
+  side: number;
+  away: bool;
+  rolls: number[];
+};
+
+type Taken = {
+  by: i64;
+  cue: BowlCue;
+  from: BowlSpot[];
+  at: number;
+};
+
+/** A lane as it is saved: the chairs by seat ("" the computer's), whose turn, the pins standing. */
+type SavedChair = { seat: string; name: string; side: number; rolls: number[] };
+type Saved = { chairs: SavedChair[]; level: number; teams: bool; turn: number; pins: BowlSpot[] };
+
+export class BowlingRound implements Round {
+  private game: i64;
+  private board: string;
+  private chairs: Seat[] = [];
+  private level: number = 0;
+  private teams: bool = false;
+  private pins: BowlSpot[] = [];
+  private turnAt: number = 0;
+  private shot: BowlShot | null = null;
+  private taken: Taken | null = null;
+  private run: BowlRun | null = null;
+  private mark: string = "";
+  private readyAt: number = 0;
+  private clock: number = 0;
+  private over: bool = false;
+  private winner: number = -1;
+  private why: string = "";
+  private since: number = 0;
+  private now: number = 0;
+  private lastMsg: Map<i64, number> = new Map<i64, number>();
+  v: i64 = 1;
+
+  /** A lane for `ids` (in the order they joined): they bowl in that order. */
+  constructor(game: i64, board: string, ids: i64[], names: string[], now: number) {
+    this.game = game;
+    this.board = board;
+    for (let i = 0; i < ids.length && i < BOWL_PLAYERS as usize; i++) {
+      this.chairs.push({ id: ids[i], name: names[i].clone(), side: (i % 2) as number, away: false, rolls: [] });
+    }
+    this.pins = bowlRackSpots();
+    this.since = now;
+    this.now = now;
+    this.readyAt = now;
+    this.startClock(now);
+  }
+
+  isOver(): bool {
+    return this.over;
+  }
+
+  seated(): i64[] {
+    const out: i64[] = [];
+    for (const s of this.chairs) {
+      if (s.id != BOWL_BOT as i64) {
+        out.push(s.id);
+      }
+    }
+    return out;
+  }
+
+  /** The frame the bowler whose turn it is bowls (0..9). */
+  holeNow(): number {
+    const s = this.current();
+    if (s == null) {
+      return 9;
+    }
+    const f = bowlAt(s.rolls).frame;
+    return f > 9 ? 9 : f;
+  }
+
+  private bowled(): bool {
+    for (const s of this.chairs) {
+      if (s.rolls.length > 0) {
+        return true;
+      }
+    }
+    return this.taken != null;
+  }
+
+  private humans(): number {
+    let n = 0;
+    for (const s of this.chairs) {
+      if (s.id != BOWL_BOT as i64) {
+        n = n + 1;
+      }
+    }
+    return n;
+  }
+
+  /** Room for more: up to four, before the first ball, never beside the computer. */
+  seats(most: number): number {
+    if (this.over || this.level > 0 || this.bowled()) {
+      return 0;
+    }
+    const n = most - this.humans();
+    return n > 0 ? n : 0;
+  }
+
+  /** `id` sits down last in the order (only before the first ball: `seats` says so). */
+  join(id: i64, name: string, now: number) {
+    this.chairs.push({ id, name: name.clone(), side: (this.chairs.length % 2) as number, away: false, rolls: [] });
+    this.teams = this.teams && this.chairs.length == 4;
+    this.startClock(now);
+    this.v = this.v + 1;
+  }
+
+  private current(): Seat | null {
+    if (this.over || this.turnAt < 0 || this.turnAt >= (this.chairs.length as number)) {
+      return null;
+    }
+    return this.chairs[this.turnAt as usize];
+  }
+
+  private turnId(): i64 {
+    const s = this.current();
+    return s == null ? -1 : s.id;
+  }
+
+  private find(id: i64): Seat | null {
+    for (const s of this.chairs) {
+      if (s.id == id) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  private startClock(from: number) {
+    const s = this.current();
+    if (s == null || s.id == BOWL_BOT as i64 || this.humans() == 1) {
+      // alone (or beside the computer) nobody waits for you
+      this.clock = 0;
+      return;
+    }
+    this.clock = from + (s.away ? BOWL_AWAY_MS : BOWL_THROW_MS);
+  }
+
+  msg(id: i64, m: BowlMsg, now: number): string | null {
+    this.now = now;
+    if (this.over) {
+      return "spelet är slut";
+    }
+    const last = this.lastMsg.get(id);
+    if (last != null && now - last < BOWL_MSG_MS) {
+      return "lugnt: ett klot i taget";
+    }
+    this.lastMsg.set(id, now);
+    if (m.action == "level") {
+      return this.setLevel(id, m.level, now);
+    }
+    if (m.action == "teams") {
+      return this.setTeams(id, m.level);
+    }
+    if (this.turnId() != id || this.find(id) == null) {
+      return "det är inte din tur";
+    }
+    if (this.taken != null || now < this.readyAt) {
+      return "vänta tills käglorna står still";
+    }
+    if (!bowlThrowOk(m)) {
+      return "kastet går inte att läsa";
+    }
+    this.take(id, { x: m.x, dx: m.dx, dy: m.dy, power: m.power, spin: m.spin, weight: m.weight, bumpers: m.bumpers }, now);
+    return null;
+  }
+
+  private setLevel(id: i64, level: number, now: number): string | null {
+    const human = this.seated();
+    if (human.length != 1 || human[0] != id || this.bowled()) {
+      return "det går bara när du är ensam på banan, före första klotet";
+    }
+    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+      return "det finns ingen sådan nivå";
+    }
+    const me = this.find(id);
+    if (me == null) {
+      return "det går bara när du är ensam på banan, före första klotet";
+    }
+    this.chairs = [{ id: me.id, name: me.name.clone(), side: 0, away: me.away, rolls: [] }];
+    this.level = level;
+    if (level > 0) {
+      this.chairs.push({ id: BOWL_BOT as i64, name: botName(level), side: 1, away: false, rolls: [] });
+    }
+    this.turnAt = 0;
+    this.startClock(now);
+    this.v = this.v + 1;
+    return null;
+  }
+
+  private setTeams(id: i64, on: number): string | null {
+    if (this.find(id) == null || this.bowled() || this.chairs.length != 4 || this.level > 0) {
+      return "lag går bara med fyra på banan, före första klotet";
+    }
+    this.teams = on == 1;
+    this.v = this.v + 1;
+    return null;
+  }
+
+  private take(id: i64, cue: BowlCue, now: number) {
+    this.taken = { by: id, cue, from: this.pins.clone(), at: now };
+    this.run = bowlStart(bowlPinsFrom(this.pins), cue);
+    this.since = now;
+    this.clock = 0;
+  }
+
+  /** A ball bowled by the bowler whose turn it is (`down` pins; `left` standing after it): their
+   *  sheet, then the same bowler again or the next, and the rack. */
+  private rolled(down: number, left: BowlSpot[], now: number) {
+    const s = this.current();
+    if (s == null) {
+      return;
+    }
+    s.rolls.push(down);
+    const at = bowlAt(s.rolls);
+    if (!at.done && at.ball > 0) {
+      // the same bowler's next ball: at what stands, or a new rack (the tenth after a strike or spare)
+      this.pins = at.fresh ? bowlRackSpots() : left;
+      this.startClock(this.readyAt > now ? this.readyAt : now);
+      this.v = this.v + 1;
+      return;
+    }
+    // the frame is bowled: the next bowler who has frames left
+    const n = this.chairs.length as number;
+    let next = -1;
+    for (let k = 1; k <= n && next < 0; k++) {
+      const i = (this.turnAt + k) % n;
+      if (!bowlAt(this.chairs[i as usize].rolls).done) {
+        next = i;
+      }
+    }
+    if (next < 0) {
+      this.finishGame();
+      return;
+    }
+    this.turnAt = next;
+    this.pins = bowlRackSpots();
+    this.startClock(this.readyAt > now ? this.readyAt : now);
+    this.v = this.v + 1;
+  }
+
+  /** The scores at the end: each bowler's, or each side's two against two. */
+  private totals(): number[] {
+    const out: number[] = [];
+    if (this.teams) {
+      out.push(0);
+      out.push(0);
+      for (const s of this.chairs) {
+        out[s.side as usize] = out[s.side as usize] + bowlTotal(s.rolls);
+      }
+      return out;
+    }
+    for (const s of this.chairs) {
+      out.push(bowlTotal(s.rolls));
+    }
+    return out;
+  }
+
+  private finishGame() {
+    const t = this.totals();
+    let why = "";
+    for (let i = 0; i < t.length; i++) {
+      why = i == 0 ? `${t[i]}` : `${why}–${t[i]}`;
+    }
+    this.finish(t.length < 2 ? 0 : bowlWinner(t), t.length < 2 ? `${t[0]} poäng` : why);
+  }
+
+  private settle(now: number) {
+    const t = this.taken;
+    const r = this.run;
+    if (t == null || r == null) {
+      return;
+    }
+    this.taken = null;
+    this.run = null;
+    const left = bowlLeft(r.pins);
+    const down = (t.from.length as number) - (left.length as number);
+    this.shot = { by: t.by as number, cue: t.cue, from: t.from, at: t.at, steps: r.steps, down };
+    this.readyAt = t.at + r.steps * BOWL_STEP_MS + SETTLE_MS;
+    const s = this.current();
+    const fresh = s != null && bowlAt(s.rolls).fresh;
+    const standing: number[] = [];
+    for (const p of left) {
+      standing.push(p.n);
+    }
+    this.mark = fresh && down == 10 ? "strike" : !fresh && left.length == 0 && down > 0 ? "spare" : fresh && bowlSplit(standing) ? "split" : r.ball.gutter && down == 0 ? "gutter" : "";
+    this.rolled(down, left, now);
+  }
+
+  setAway(id: i64, on: bool) {
+    const s = this.find(id);
+    if (s == null || s.away == on) {
+      return;
+    }
+    s.away = on;
+    if (this.turnId() == id && this.clock > 0 && on) {
+      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + BOWL_AWAY_MS);
+    }
+    this.v = this.v + 1;
+  }
+
+  rekey(old: i64, id: i64) {
+    for (const s of this.chairs) {
+      if (s.id == old) {
+        s.id = id;
+      }
+    }
+    const t = this.taken;
+    if (t != null && t.by == old) {
+      t.by = id;
+    }
+    const s = this.shot;
+    if (s != null && s.by as i64 == old) {
+      s.by = id as number;
+    }
+    this.v = this.v + 1;
+  }
+
+  /** `id` leaves: their seat goes; with nobody left (or only the computer) the game ends. */
+  remove(id: i64) {
+    let at = -1;
+    for (let i = 0; i < this.chairs.length; i++) {
+      if (this.chairs[i].id == id) {
+        at = i as number;
+      }
+    }
+    if (at < 0 || this.over) {
+      return;
+    }
+    const name = this.chairs[at as usize].name.clone();
+    const wasTurn = at == this.turnAt;
+    const left: Seat[] = [];
+    for (const s of this.chairs) {
+      if (s.id != id) {
+        left.push(s);
+      }
+    }
+    this.chairs = left;
+    if (this.humans() == 0) {
+      this.finish(-1, `${name} gick från banan`);
+      return;
+    }
+    this.teams = this.teams && this.chairs.length == 4;
+    if (at < this.turnAt) {
+      this.turnAt = this.turnAt - 1;
+    }
+    if (wasTurn) {
+      if (this.taken != null) {
+        // the ball they let go is played out, and counts for nobody
+        this.taken = null;
+        this.run = null;
+      }
+      const n = this.chairs.length as number;
+      let next = -1;
+      for (let k = 0; k < n && next < 0; k++) {
+        const i = (this.turnAt + k) % n;
+        if (!bowlAt(this.chairs[i as usize].rolls).done) {
+          next = i;
+        }
+      }
+      if (next < 0) {
+        this.finishGame();
+        return;
+      }
+      this.turnAt = next;
+      const s = this.current();
+      this.pins = s == null || bowlAt(s.rolls).fresh ? bowlRackSpots() : this.pins;
+      this.startClock(this.now);
+    }
+    this.v = this.v + 1;
+  }
+
+  private finish(winner: number, why: string) {
+    this.over = true;
+    this.winner = winner;
+    this.why = why;
+    this.clock = 0;
+    this.taken = null;
+    this.run = null;
+    this.v = this.v + 1;
+  }
+
+  tick(now: number, budget: number): number {
+    this.now = now;
+    if (this.over) {
+      return 0;
+    }
+    if (now - this.since > BOWL_IDLE_MS && this.taken == null) {
+      this.finish(-1, "ingen har bowlat på länge");
+      return 0;
+    }
+    const r = this.run;
+    if (r != null) {
+      const before = r.steps;
+      bowlStep(r, budget);
+      if (r.done) {
+        this.settle(now);
+      }
+      return r.steps - before + 1;
+    }
+    if (now < this.readyAt) {
+      return 0;
+    }
+    if (this.clock > 0 && now >= this.clock) {
+      // the clock ran out: that ball is a miss
+      this.shot = null;
+      this.mark = "";
+      this.rolled(0, this.pins.clone(), now);
+      return 0;
+    }
+    if (this.turnId() == BOWL_BOT as i64 && now >= this.readyAt + BOT_THINK_MS) {
+      const s = this.current();
+      const seed: number = (this.game as number) * 1000 + (s == null ? 0 : s.rolls.length as number) * 7 + this.pins.length as number;
+      this.take(BOWL_BOT as i64, bowlBotCue(this.pins, this.level, seed), now);
+    }
+    return 0;
+  }
+
+  /** A ball still rolling is taken back: the pins as they stood, the same bowler's ball. */
+  save(seats: Map<i64, string>): string | null {
+    if (this.over) {
+      return null;
+    }
+    const chairs: SavedChair[] = [];
+    for (const s of this.chairs) {
+      const seat = seats.get(s.id);
+      if (seat == null && s.id != BOWL_BOT as i64) {
+        return null;
+      }
+      chairs.push({ seat: seat == null ? "" : seat.clone(), name: s.name.clone(), side: s.side, rolls: s.rolls.clone() });
+    }
+    const t = this.taken;
+    const out: Saved = { chairs, level: this.level, teams: this.teams, turn: this.turnAt, pins: t == null ? this.pins.clone() : t.from.clone() };
+    return JSON.stringify(out);
+  }
+
+  /** Whether `s` is a lane that can be: the chairs, their sheets, whose turn and the pins. */
+  private static fits(s: Saved): bool {
+    if (s.chairs.length == 0 || s.chairs.length > BOWL_PLAYERS as usize || !whole(s.level, 0, 4) || !whole(s.turn, 0, (s.chairs.length as number) - 1)) {
+      return false;
+    }
+    let bots = 0;
+    for (const c of s.chairs) {
+      if (!whole(c.side, 0, 1) || c.rolls.length > 21) {
+        return false;
+      }
+      for (const v of c.rolls) {
+        if (!whole(v, 0, 10)) {
+          return false;
+        }
+      }
+      bots = bots + (c.seat == "" ? 1 : 0);
+    }
+    if (bots != (s.level > 0 ? 1 : 0) || (bots == 1 && (s.chairs.length != 2 || s.chairs[1].seat != "")) || (s.teams && s.chairs.length != 4)) {
+      return false;
+    }
+    if (bowlAt(s.chairs[s.turn as usize].rolls).done || s.pins.length > 10) {
+      return false;
+    }
+    for (const p of s.pins) {
+      if (!whole(p.n, 1, 10) || !(Math.abs(p.x) <= BOWL_HW + 0.1) || !(p.y >= 0 && p.y <= BOWL_PIT)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** The lane `state` (`save`) played on as game `game`, each seat's player as `ids` gives, all of
+   *  them away until they come back. A player who can't come back has left. Null when it isn't a
+   *  lane, or nobody is left. */
+  static restored(game: i64, board: string, state: string, ids: Map<string, i64>, now: number): BowlingRound | null {
+    const s = JSON.parse<Saved>(state);
+    if (!BowlingRound.fits(s)) {
+      return null;
+    }
+    const r = new BowlingRound(game, board, [], [], now);
+    for (let i = 0; i < s.chairs.length; i++) {
+      const c = s.chairs[i];
+      const bot = c.seat == "";
+      r.chairs.push({ id: bot ? BOWL_BOT as i64 : seatId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: !bot, rolls: c.rolls.clone() });
+    }
+    r.level = s.level;
+    r.teams = s.teams;
+    r.turnAt = s.turn;
+    r.pins = s.pins.clone();
+    r.startClock(now);
+    for (let i = 0; i < s.chairs.length; i++) {
+      if (s.chairs[i].seat != "" && ids.get(s.chairs[i].seat) == null) {
+        r.remove(seatId(ids, s.chairs[i].seat, i as number));
+      }
+    }
+    return r.seated().length == 0 ? null : r;
+  }
+
+  card(): BowlCard {
+    const seats: BowlSeat[] = [];
+    for (const s of this.chairs) {
+      seats.push({ id: s.id as number, name: s.name.clone(), side: s.side, away: s.away, rolls: s.rolls.clone() });
+    }
+    const sh = this.shot;
+    return {
+      game: this.game as number, board: this.board.clone(), seats, level: this.level, teams: this.teams, turn: this.turnId() as number,
+      pins: this.pins.clone(), shot: sh == null ? null : sh.clone(), mark: this.mark.clone(), clock: this.clock, over: this.over,
+      winner: this.winner, why: this.why.clone(), v: this.v as number,
+    };
+  }
+}

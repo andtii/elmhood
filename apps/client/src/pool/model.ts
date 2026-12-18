@@ -240,7 +240,8 @@ export class AimLine {
     private dark: Mesh;
     private light: Mesh;
     private static MAX = 48;
-    constructor() {
+    /** `wide`: how many times pool's width the line is drawn (a bowling lane is seen from far off). */
+    constructor(private readonly wide = 1) {
         const mk = (colour: string, opacity: number, y: number) => {
             const g = new BufferGeometry();
             g.setAttribute('position', new BufferAttribute(new Float32Array(AimLine.MAX * 6 * 3), 3));
@@ -265,8 +266,8 @@ export class AimLine {
                 lines.push([ghost[0] + Math.cos(a0) * POOL_R, ghost[1] + Math.sin(a0) * POOL_R, ghost[0] + Math.cos(a1) * POOL_R, ghost[1] + Math.sin(a1) * POOL_R]);
             }
         }
-        this.write(this.dark, lines, 0.0055);
-        this.write(this.light, lines, 0.0022);
+        this.write(this.dark, lines, 0.0055 * this.wide);
+        this.write(this.light, lines, 0.0022 * this.wide);
     }
     hide() { this.dark.geometry.setDrawRange(0, 0); this.light.geometry.setDrawRange(0, 0); }
     private write(m: Mesh, lines: number[][], w: number) {

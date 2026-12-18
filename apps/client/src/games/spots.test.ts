@@ -62,9 +62,13 @@ describe('the places where games are played', () => {
                 // "Spela" in its lobby puts one on the hall's floor behind the table's head, within its reach
                 const g = tableGoal(() => t);
                 expect(inHall(h, g.x, g.y!() + 0.5, g.z), `${b.id}: the spot to play from, ${g.x.toFixed(2)}, ${g.z.toFixed(2)}, is outside its hall`).toBe(true);
-                const [tx, ty] = toTable(t, g.x, g.z);
-                const edge = b.kind === 'pool' ? Math.max(Math.abs(tx) - POOL_HW - 0.2, Math.abs(ty) - POOL_HL - 0.2) : Math.max(Math.abs(tx) - 0.4, Math.abs(ty) - t.length / 2);
-                expect(edge, `${b.id}: the spot to play from is out of reach`).toBeLessThan(b.kind === 'pool' ? 1.6 : 1.8);
+                // a bowling lane's: at the hall's ball rack, which one goes to first
+                if (b.kind === 'bowling' && t.rack) expect(Math.hypot(g.x - t.rack.x, g.z - t.rack.z), `${b.id}: the spot by its rack`).toBeLessThan(1.5);
+                else {
+                    const [tx, ty] = toTable(t, g.x, g.z);
+                    const edge = b.kind === 'pool' ? Math.max(Math.abs(tx) - POOL_HW - 0.2, Math.abs(ty) - POOL_HL - 0.2) : Math.max(Math.abs(tx) - 0.4, Math.abs(ty) - t.length / 2);
+                    expect(edge, `${b.id}: the spot to play from is out of reach`).toBeLessThan(b.kind === 'pool' ? 1.6 : 1.8);
+                }
                 const o = wayOut(h)!;
                 expect(Math.hypot(o.x - d.out.x, o.z - d.out.z), `${d.id}: its hall's way out is ${o.x.toFixed(2)}, ${o.z.toFixed(2)}, yaw ${o.yaw.toFixed(3)}`).toBeLessThan(1);
                 expect(Math.abs(o.yaw - d.out.yaw)).toBeLessThan(0.1);
