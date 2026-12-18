@@ -1,0 +1,773 @@
+// A game of boule at a court (packages/protocol/src/boule.ts, AGENTS.md section 62). As
+// shuffleboard's table (shuffle.velt): a player sends only the throw; the server runs it with the
+// same simulation every page runs (bouleSim.ts), in pieces of the tables' shared budget, judges
+// where the balls lie, and scores the round when all are thrown.
+//
+// Sides: one against one, a player against the computer (BOULE_BOT, the default for one alone), one
+// practising (level 0 alone), every one for themself with 3 or 4, or two teams (the lobby's mode,
+// its sides). People join only before the first throw: a newcomer takes the computer's place. A
+// throw clock keeps nobody waiting; a player who leaves takes their seat and balls with them, and
+// when only one side is left it has won. Plain synchronous state, kept inside World.
+import { Round, whole, seatId } from "./round";
+import { BouleCard, BouleMsg, BouleSeat, BouleShot, BouleSpot } from "./protocol";
+import {
+  BOULE_BOT, BOULE_TO, BOULE_THROW_MS, BOULE_AWAY_MS, BOULE_IDLE_MS, BOULE_MSG_MS, BOULE_STEP_MS, BOULE_AIM_ERR, BOULE_POW_ERR,
+  bouleThrowOk, bouleAllot, bouleNext, bouleScore, bouleJack, bouleJackPlace, bouleBalls, bouleKeep, bouleWobble, jackRange,
+  BouleSearch, bouleBotStart, bouleBotStep, bouleBotThrow,
+} from "../../packages/protocol/src/boule";
+import { BouleCue, BouleRun, bouleStart, bouleStep, circleY } from "../../packages/protocol/src/bouleSim";
+
+const SETTLE_MS: number = 700;
+const BOT_THINK_MS: number = 1300;
+/** The pause (ms) after a round's last throw has rested on the pages, the balls still drawn there. */
+const ROUND_PAUSE_MS: number = 3500;
+
+function botName(level: number): string {
+  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
+}
+
+type Seat = {
+  id: i64;
+  name: string;
+  side: number;
+  away: bool;
+  balls: number;
+  thrown: number;
+};
+
+type Taken = {
+  by: i64;
+  side: number;
+  kind: number;
+  cue: BouleCue;
+  from: BouleSpot[];
+  at: number;
+};
+
+/** A court as it is saved: the chairs by seat ("" the computer's). */
+type SavedChair = { seat: string; name: string; side: number; balls: number; thrown: number };
+type Saved = {
+  chairs: SavedChair[]; level: number; team: bool; sides: number; spots: BouleSpot[]; jackNext: bool; jackSide: number; round: number;
+  score: number[]; last: number[]; turns: number;
+};
+
+export class BouleRound implements Round {
+  private game: i64;
+  private board: string;
+  private len: number;
+  private hw: number;
+  private chairs: Seat[] = [];
+  private level: number = 0;
+  private team: bool = false;
+  private sides: number = 1;
+  private spots: BouleSpot[] = [];
+  private jackNext: bool = true;
+  private jackSide: number = 0;
+  private round: number = 1;
+  private turnSide: number = 0;
+  private turn: i64 = -1;
+  private score: number[] = [0];
+  private last: number[] = [0];
+  /** every throw made at this court, for the hands' wobble and whose turn it is in a side */
+  private turns: number = 0;
+  private shot: BouleShot | null = null;
+  private taken: Taken | null = null;
+  private run: BouleRun | null = null;
+  private readyAt: number = 0;
+  private clock: number = 0;
+  private over: bool = false;
+  private winner: number = -1;
+  private why: string = "";
+  private note: string = "";
+  private since: number = 0;
+  private now: number = 0;
+  private lastMsg: Map<i64, number> = new Map<i64, number>();
+  private bot: BouleSearch | null = null;
+  v: i64 = 1;
+
+  /** A court `len` long and `hw` half wide for `ids` (in the order they joined): two teams by
+   *  `teams` (each player's side, 0 or 1) when `team`, else every one on a side of their own. One
+   *  alone plays the computer (Lätt) until they choose otherwise. */
+  constructor(game: i64, board: string, len: number, hw: number, ids: i64[], names: string[], teams: i64[], team: bool, now: number) {
+    this.game = game;
+    this.board = board;
+    this.len = len;
+    this.hw = hw;
+    const n = ids.length < 4 ? ids.length : 4;
+    let a = 0;
+    let b = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i < teams.length ? teams[i] : (i % 2) as i64;
+      a = a + (t == 0 ? 1 : 0);
+      b = b + (t == 1 ? 1 : 0);
+    }
+    // teams only with more than two, and both sides taken (else one by one)
+    this.team = team && n > 2 && a > 0 && b > 0;
+    for (let i = 0; i < n; i++) {
+      const side: number = this.team ? (i < teams.length ? teams[i] : (i % 2) as i64) as number : i as number;
+      this.chairs.push({ id: ids[i], name: names[i].clone(), side, away: false, balls: 0, thrown: 0 });
+    }
+    if (n == 1) {
+      this.level = 2;
+      this.chairs.push({ id: BOULE_BOT as i64, name: botName(2), side: 1, away: false, balls: 0, thrown: 0 });
+    }
+    this.since = now;
+    this.now = now;
+    this.restart(now);
+  }
+
+  isOver(): bool {
+    return this.over;
+  }
+
+  seated(): i64[] {
+    const out: i64[] = [];
+    for (const s of this.chairs) {
+      if (s.id != BOULE_BOT as i64) {
+        out.push(s.id);
+      }
+    }
+    return out;
+  }
+
+  holeNow(): number {
+    return this.round - 1;
+  }
+
+  private humans(): number {
+    return this.seated().length as number;
+  }
+
+  /** Whether nothing has been thrown in this game yet: people may still sit down. */
+  private fresh(): bool {
+    return this.round == 1 && this.jackNext && this.taken == null && this.shot == null;
+  }
+
+  /** Room for more: up to four, only before the first throw. */
+  seats(most: number): number {
+    if (this.over || !this.fresh()) {
+      return 0;
+    }
+    const n = most - this.humans();
+    return n > 0 ? n : 0;
+  }
+
+  /** `id` sits down before the first throw: in the computer's place, else on a side of their own
+   *  (with two teams, the one with fewer). */
+  join(id: i64, name: string, now: number) {
+    if (this.level > 0) {
+      this.dropBot();
+    }
+    let side: number = 0;
+    if (this.team) {
+      let a = 0;
+      let b = 0;
+      for (const s of this.chairs) {
+        a = a + (s.side == 0 ? 1 : 0);
+        b = b + (s.side == 1 ? 1 : 0);
+      }
+      side = b < a ? 1 : 0;
+    } else {
+      for (const s of this.chairs) {
+        if (s.side >= side) {
+          side = s.side + 1;
+        }
+      }
+    }
+    this.chairs.push({ id, name: name.clone(), side, away: false, balls: 0, thrown: 0 });
+    this.restart(now);
+  }
+
+  private dropBot() {
+    const left: Seat[] = [];
+    for (const s of this.chairs) {
+      if (s.id != BOULE_BOT as i64) {
+        left.push(s);
+      }
+    }
+    this.chairs = left;
+    this.level = 0;
+  }
+
+  private find(id: i64): Seat | null {
+    for (const s of this.chairs) {
+      if (s.id == id) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  private practice(): bool {
+    return this.sideCount() < 2;
+  }
+
+  /** How many sides have somebody on them. */
+  private sideCount(): number {
+    let n = 0;
+    for (let k = 0; k < this.sides; k++) {
+      if (this.onSide(k) > 0) {
+        n = n + 1;
+      }
+    }
+    return n;
+  }
+
+  private onSide(side: number): number {
+    let n = 0;
+    for (const s of this.chairs) {
+      if (s.side == side) {
+        n = n + 1;
+      }
+    }
+    return n;
+  }
+
+  /** The game from nothing, with whoever sits now: the sides numbered anew from 0, scores at 0. */
+  private restart(now: number) {
+    // number the sides 0, 1, 2 … as they are first met, keeping teams together
+    const map: number[] = [];
+    for (const s of this.chairs) {
+      let k = -1;
+      for (let i = 0; i < map.length; i++) {
+        if (map[i] == s.side) {
+          k = i as number;
+        }
+      }
+      if (k < 0) {
+        map.push(s.side);
+        k = (map.length - 1) as number;
+      }
+      s.side = k;
+    }
+    this.sides = map.length as number;
+    this.score = [];
+    this.last = [];
+    for (let k = 0; k < this.sides; k++) {
+      this.score.push(0);
+      this.last.push(0);
+    }
+    this.round = 1;
+    this.jackSide = 0;
+    this.startRound(now);
+  }
+
+  private startRound(now: number) {
+    const players: number[] = [];
+    for (let k = 0; k < this.sides; k++) {
+      players.push(this.onSide(k));
+    }
+    const allot = bouleAllot(players);
+    for (let k = 0; k < this.sides; k++) {
+      // a side's balls go round its players, the first ones the more
+      let given = 0;
+      const n = players[k as usize];
+      for (const s of this.chairs) {
+        if (s.side == k) {
+          const total = allot[k as usize];
+          const each = Math.floor(total / n);
+          s.balls = each + (given < total - each * n ? 1 : 0);
+          s.thrown = 0;
+          given = given + 1;
+        }
+      }
+    }
+    this.spots = [];
+    this.jackNext = true;
+    if (this.onSide(this.jackSide) == 0) {
+      this.jackSide = this.chairs.length > 0 ? this.chairs[0].side : 0;
+    }
+    this.bot = null;
+    this.readyAt = now;
+    this.pass(now);
+  }
+
+  /** Every side's balls still in hand. */
+  private lefts(): number[] {
+    const out: number[] = [];
+    for (let k = 0; k < this.sides; k++) {
+      out.push(0);
+    }
+    for (const s of this.chairs) {
+      out[s.side as usize] = out[s.side as usize] + s.balls - s.thrown;
+    }
+    return out;
+  }
+
+  private thrownAll(): number {
+    let n = 0;
+    for (const s of this.chairs) {
+      n = n + s.thrown;
+    }
+    return n;
+  }
+
+  /** Who throws for `side`: the jack goes round a side's players by the round; a boule is thrown by
+   *  whoever has the most left (the one after the last thrower on a tie). */
+  private thrower(side: number, jack: bool): i64 {
+    const list: Seat[] = [];
+    for (const s of this.chairs) {
+      if (s.side == side) {
+        list.push(s);
+      }
+    }
+    if (list.length == 0) {
+      return -1;
+    }
+    if (jack) {
+      const k = ((this.round - 1) as i64) % (list.length as i64);
+      return list[k as usize].id;
+    }
+    let best: i64 = -1;
+    let most = 0;
+    for (let i = 0; i < list.length; i++) {
+      // from the one after the throws so far, so that the players of a side take turns
+      const s = list[(((this.turns as i64) + (i as i64)) % (list.length as i64)) as usize];
+      if (s.balls - s.thrown > most) {
+        most = s.balls - s.thrown;
+        best = s.id;
+      }
+    }
+    return best;
+  }
+
+  /** On to the next throw: the jack, or the side the rules give; the round's end when all are thrown. */
+  private pass(now: number) {
+    if (this.jackNext) {
+      this.turnSide = this.jackSide;
+      this.turn = this.thrower(this.jackSide, true);
+    } else {
+      const n = bouleNext(this.spots, this.lefts(), this.thrownAll(), this.jackSide);
+      if (n < 0) {
+        this.endRound(now);
+        return;
+      }
+      this.turnSide = n;
+      this.turn = this.thrower(n, false);
+    }
+    this.bot = null;
+    this.startClock(this.readyAt > now ? this.readyAt : now);
+    this.v = this.v + 1;
+  }
+
+  private startClock(from: number) {
+    const s = this.find(this.turn);
+    if (s == null || s.id == BOULE_BOT as i64 || this.practice()) {
+      this.clock = 0;
+      return;
+    }
+    this.clock = from + (s.away ? BOULE_AWAY_MS : BOULE_THROW_MS);
+  }
+
+  /** All are thrown: the round's points, the game's end at 13, else the next round. */
+  private endRound(now: number) {
+    const pts = bouleScore(this.spots, this.sides);
+    this.last = pts;
+    let scorer = -1;
+    for (let k = 0; k < this.sides; k++) {
+      this.score[k as usize] = this.score[k as usize] + pts[k as usize];
+      if (pts[k as usize] > 0) {
+        scorer = k;
+      }
+    }
+    if (!this.practice()) {
+      for (let k = 0; k < this.sides; k++) {
+        if (this.score[k as usize] >= BOULE_TO && !this.over) {
+          this.over = true;
+          this.winner = k;
+        }
+      }
+      if (this.over) {
+        this.why = this.scoreLine();
+        this.turn = -1;
+        this.clock = 0;
+        this.v = this.v + 1;
+        return;
+      }
+    }
+    // the side that scored throws the jack next; nobody scored: the same side again
+    if (scorer >= 0) {
+      this.jackSide = scorer;
+    }
+    this.round = this.round + 1;
+    // everybody looks at the court when a round ends: a moment before the next throw
+    this.readyAt = this.readyAt + ROUND_PAUSE_MS;
+    this.startRound(this.readyAt > now ? this.readyAt : now);
+  }
+
+  private scoreLine(): string {
+    let out = "";
+    for (let k = 0; k < this.sides; k++) {
+      out = k == 0 ? `${this.score[0]}` : `${out}–${this.score[k as usize]}`;
+    }
+    return out;
+  }
+
+  msg(id: i64, m: BouleMsg, now: number): string | null {
+    this.now = now;
+    if (this.over) {
+      return "spelet är slut";
+    }
+    const last = this.lastMsg.get(id);
+    if (last != null && now - last < BOULE_MSG_MS) {
+      return "lugnt: ett klot i taget";
+    }
+    this.lastMsg.set(id, now);
+    if (m.action == "level") {
+      return this.setLevel(id, m.level, now);
+    }
+    if (this.turn != id || this.find(id) == null) {
+      return "det är inte din tur";
+    }
+    if (this.taken != null || now < this.readyAt) {
+      return "vänta tills kloten ligger still";
+    }
+    if (!bouleThrowOk(m)) {
+      return "kastet går inte att läsa";
+    }
+    const cue: BouleCue = { dx: m.dx, dy: m.dy, power: m.power, loft: m.loft, spin: m.spin };
+    this.take(id, bouleWobble(cue, this.seed(), BOULE_AIM_ERR, BOULE_POW_ERR), now);
+    return null;
+  }
+
+  private seed(): number {
+    return (this.game as number) * 1000 + this.turns * 7 + this.round;
+  }
+
+  private setLevel(id: i64, level: number, now: number): string | null {
+    const human = this.seated();
+    if (human.length != 1 || human[0] != id || !this.fresh()) {
+      return "det går bara när du är ensam vid banan, före första kastet";
+    }
+    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+      return "det finns ingen sådan nivå";
+    }
+    const me = this.find(id);
+    if (me == null) {
+      return "det går bara när du är ensam vid banan, före första kastet";
+    }
+    this.chairs = [{ id: me.id, name: me.name.clone(), side: 0, away: me.away, balls: 0, thrown: 0 }];
+    this.level = level;
+    if (level > 0) {
+      this.chairs.push({ id: BOULE_BOT as i64, name: botName(level), side: 1, away: false, balls: 0, thrown: 0 });
+    }
+    this.restart(now);
+    return null;
+  }
+
+  private take(id: i64, cue: BouleCue, now: number) {
+    const kind = this.jackNext ? 1 : 0;
+    this.taken = { by: id, side: this.turnSide, kind, cue, from: this.spots.clone(), at: now };
+    this.run = bouleStart(bouleBalls(this.spots), this.len, this.hw, kind, this.turnSide, cue);
+    this.since = now;
+    this.clock = 0;
+    this.note = "";
+  }
+
+  /** The throw has come to rest: the jack put where it may lie, a boule counted, and on. */
+  private settle(now: number) {
+    const t = this.taken;
+    const r = this.run;
+    if (t == null || r == null) {
+      return;
+    }
+    this.taken = null;
+    this.run = null;
+    this.shot = { by: t.by as number, side: t.side, kind: t.kind, cue: t.cue, from: t.from, at: t.at, steps: r.steps };
+    this.readyAt = t.at + r.steps * BOULE_STEP_MS + SETTLE_MS;
+    this.turns = this.turns + 1;
+    if (t.kind == 1) {
+      const j = r.balls[r.balls.length - 1];
+      this.placeJack(j.x, j.y, j.on);
+      this.jackNext = false;
+      this.pass(now);
+      return;
+    }
+    this.spots = bouleKeep(r.balls);
+    const me = this.find(t.by);
+    if (me != null) {
+      me.thrown = me.thrown + 1;
+    }
+    if (bouleJack(this.spots) == null) {
+      this.jackOut(now);
+      return;
+    }
+    this.pass(now);
+  }
+
+  /** The jack at rest at (x, y) (`on` false: out): where it may lie, and a word when it was moved. */
+  private placeJack(x: number, y: number, on: bool) {
+    const p = bouleJackPlace(this.len, this.hw, x, y, on);
+    this.spots = [{ kind: 1, side: -1, x: p[0], y: p[1] }];
+    const r = jackRange(this.len);
+    this.note = p[2] == 2 ? "Lillen hamnade utanför: den läggs mitt på banan"
+      : p[2] == 1 ? `Lillen ska ligga ${r[0]}–${r[1]} m bort: den flyttades dit` : "";
+  }
+
+  /** The jack was knocked off the court: no points, the round is played again by the same side. */
+  private jackOut(now: number) {
+    for (let k = 0; k < this.sides; k++) {
+      this.last[k as usize] = 0;
+    }
+    this.round = this.round + 1;
+    this.readyAt = this.readyAt + ROUND_PAUSE_MS;
+    this.startRound(this.readyAt > now ? this.readyAt : now);
+    this.note = "Lillen åkte ut: omgången spelas om";
+  }
+
+  setAway(id: i64, on: bool) {
+    const s = this.find(id);
+    if (s == null || s.away == on) {
+      return;
+    }
+    s.away = on;
+    if (this.turn == id && this.clock > 0 && on) {
+      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + BOULE_AWAY_MS);
+    }
+    this.v = this.v + 1;
+  }
+
+  rekey(old: i64, id: i64) {
+    for (const s of this.chairs) {
+      if (s.id == old) {
+        s.id = id;
+      }
+    }
+    if (this.turn == old) {
+      this.turn = id;
+    }
+    const t = this.taken;
+    if (t != null && t.by == old) {
+      t.by = id;
+    }
+    const s = this.shot;
+    if (s != null && s.by as i64 == old) {
+      s.by = id as number;
+    }
+    this.v = this.v + 1;
+  }
+
+  /** `id` leaves with their balls: alone or with the computer the court ends; with one side left,
+   *  it has won. */
+  remove(id: i64) {
+    const me = this.find(id);
+    if (me == null || this.over) {
+      return;
+    }
+    const name = me.name.clone();
+    const left: Seat[] = [];
+    for (const s of this.chairs) {
+      if (s.id != id) {
+        left.push(s);
+      }
+    }
+    this.chairs = left;
+    if (this.humans() == 0) {
+      this.finish(-1, `${name} gick från banan`);
+      return;
+    }
+    if (this.fresh()) {
+      // nothing thrown yet: the game starts again with those left (one alone: the computer comes)
+      if (this.humans() == 1 && this.level == 0 && this.chairs.length == 1) {
+        this.level = 2;
+        this.chairs.push({ id: BOULE_BOT as i64, name: botName(2), side: 1, away: false, balls: 0, thrown: 0 });
+      }
+      this.restart(this.now);
+      return;
+    }
+    if (this.sideCount() < 2) {
+      this.finish(this.chairs[0].side, `${name} gick från banan`);
+      return;
+    }
+    const t = this.taken;
+    if (this.turn == id && t == null) {
+      this.pass(this.now);
+    }
+    this.v = this.v + 1;
+  }
+
+  private finish(winner: number, why: string) {
+    this.over = true;
+    this.winner = winner;
+    this.why = why;
+    this.turn = -1;
+    this.clock = 0;
+    this.bot = null;
+    this.taken = null;
+    this.run = null;
+    this.v = this.v + 1;
+  }
+
+  tick(now: number, budget: number): number {
+    this.now = now;
+    if (this.over) {
+      return 0;
+    }
+    if (now - this.since > BOULE_IDLE_MS && this.taken == null) {
+      this.finish(-1, "ingen har spelat på länge");
+      return 0;
+    }
+    const r = this.run;
+    if (r != null) {
+      const before = r.steps;
+      bouleStep(r, budget);
+      if (r.done) {
+        this.settle(now);
+      }
+      return r.steps - before + 1;
+    }
+    if (now < this.readyAt) {
+      return 0;
+    }
+    if (this.clock > 0 && now >= this.clock) {
+      this.timeUp(now);
+      return 0;
+    }
+    if (this.turn == BOULE_BOT as i64) {
+      let s = this.bot;
+      if (s == null) {
+        s = bouleBotStart(this.spots.clone(), this.len, this.hw, this.turnSide, this.jackNext ? 1 : 0, this.sides, this.level, this.seed());
+        this.bot = s;
+      }
+      const used = bouleBotStep(s, budget);
+      if (s.done && now >= this.readyAt + BOT_THINK_MS) {
+        const cue = bouleBotThrow(s);
+        this.bot = null;
+        this.take(BOULE_BOT as i64, cue, now);
+      }
+      return used;
+    }
+    return 0;
+  }
+
+  /** The clock ran out: the jack is laid out in the middle, a boule is lost. */
+  private timeUp(now: number) {
+    this.shot = null;
+    this.turns = this.turns + 1;
+    if (this.jackNext) {
+      this.placeJack(0, 0, false);
+      this.note = "Tiden tog slut: lillen läggs mitt på banan";
+      this.jackNext = false;
+    } else {
+      const me = this.find(this.turn);
+      if (me != null) {
+        me.thrown = me.thrown + 1;
+      }
+      this.note = "Tiden tog slut: det klotet gick förlorat";
+    }
+    this.pass(now);
+  }
+
+  /** A throw still rolling is taken back: the court as it lay before it, the same player's throw. */
+  save(seats: Map<i64, string>): string | null {
+    if (this.over) {
+      return null;
+    }
+    const chairs: SavedChair[] = [];
+    for (const s of this.chairs) {
+      const seat = seats.get(s.id);
+      if (seat == null && s.id != BOULE_BOT as i64) {
+        return null;
+      }
+      chairs.push({ seat: seat == null ? "" : seat.clone(), name: s.name.clone(), side: s.side, balls: s.balls, thrown: s.thrown });
+    }
+    const t = this.taken;
+    const out: Saved = {
+      chairs, level: this.level, team: this.team, sides: this.sides, spots: t == null ? this.spots.clone() : t.from.clone(),
+      jackNext: t == null ? this.jackNext : t.kind == 1, jackSide: this.jackSide, round: this.round, score: this.score.clone(),
+      last: this.last.clone(), turns: this.turns,
+    };
+    return JSON.stringify(out);
+  }
+
+  /** Whether `s` is a court that can be, `len` long and `hw` half wide. */
+  private static fits(s: Saved, len: number, hw: number): bool {
+    if (s.chairs.length == 0 || s.chairs.length > 4 || !whole(s.level, 0, 4) || !whole(s.round, 1, 1e6) || !whole(s.sides, 1, 4)
+      || !whole(s.jackSide, 0, s.sides - 1) || !whole(s.turns, 0, 1e7)) {
+      return false;
+    }
+    if (s.score.length != s.sides as usize || s.last.length != s.sides as usize) {
+      return false;
+    }
+    let bots = 0;
+    for (const c of s.chairs) {
+      if (!whole(c.side, 0, s.sides - 1) || !whole(c.balls, 0, 4) || !whole(c.thrown, 0, c.balls)) {
+        return false;
+      }
+      bots = bots + (c.seat == "" ? 1 : 0);
+    }
+    if (bots != (s.level > 0 ? 1 : 0)) {
+      return false;
+    }
+    for (let k = 0; k < s.sides; k++) {
+      if (!whole(s.score[k as usize], 0, 1e6) || !whole(s.last[k as usize], 0, 16)) {
+        return false;
+      }
+    }
+    if (s.spots.length > 17) {
+      return false;
+    }
+    let jacks = 0;
+    for (const p of s.spots) {
+      if (!whole(p.kind, 0, 1) || !whole(p.side, -1, s.sides - 1) || !(Math.abs(p.x) <= hw + 0.1) || !(Math.abs(p.y) <= len / 2 + 0.1)) {
+        return false;
+      }
+      jacks = jacks + (p.kind == 1 ? 1 : 0);
+    }
+    return s.jackNext ? jacks == 0 && s.spots.length == 0 : jacks == 1;
+  }
+
+  /** The court `state` (`save`) played on as game `game`, each seat's player as `ids` gives, all of
+   *  them away until they come back, with the whole throw clock from `now`. A player who can't come
+   *  back has left. Null when it isn't a court, or nobody is left. */
+  static restored(game: i64, board: string, len: number, hw: number, state: string, ids: Map<string, i64>, now: number): BouleRound | null {
+    const s = JSON.parse<Saved>(state);
+    if (!BouleRound.fits(s, len, hw)) {
+      return null;
+    }
+    const r = new BouleRound(game, board, len, hw, [], [], [], false, now);
+    r.chairs = [];
+    for (let i = 0; i < s.chairs.length; i++) {
+      const c = s.chairs[i];
+      const bot = c.seat == "";
+      r.chairs.push({ id: bot ? BOULE_BOT as i64 : seatId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: !bot, balls: c.balls, thrown: c.thrown });
+    }
+    r.level = s.level;
+    r.team = s.team;
+    r.sides = s.sides;
+    r.spots = s.spots.clone();
+    r.jackNext = s.jackNext;
+    r.jackSide = s.jackSide;
+    r.round = s.round;
+    r.score = s.score.clone();
+    r.last = s.last.clone();
+    r.turns = s.turns;
+    r.readyAt = now;
+    r.pass(now);
+    for (let i = 0; i < s.chairs.length; i++) {
+      if (s.chairs[i].seat != "" && ids.get(s.chairs[i].seat) == null) {
+        r.remove(seatId(ids, s.chairs[i].seat, i as number));
+      }
+    }
+    return r.over || r.seated().length == 0 ? null : r;
+  }
+
+  card(): BouleCard {
+    const seats: BouleSeat[] = [];
+    for (const s of this.chairs) {
+      seats.push({ id: s.id as number, name: s.name.clone(), side: s.side, away: s.away, balls: s.balls, thrown: s.thrown });
+    }
+    const sh = this.shot;
+    return {
+      game: this.game as number, board: this.board.clone(), len: this.len, hw: this.hw, seats, sides: this.sides, team: this.team, level: this.level,
+      balls: this.spots.clone(), jackNext: this.jackNext, jackSide: this.jackSide, round: this.round, turn: this.turn as number,
+      score: this.score.clone(), last: this.last.clone(), shot: sh == null ? null : sh.clone(), clock: this.clock, over: this.over,
+      winner: this.winner, why: this.why.clone(), note: this.note.clone(), v: this.v as number,
+    };
+  }
+}
+
+/** Where the circle's middle is, for tests. */
+export function bouleCircle(len: number): number {
+  return circleY(len);
+}

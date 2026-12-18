@@ -27,6 +27,7 @@ export type GameSpot = {
 
 /** Each game's colours, as its own lobby has them (lobby.tsx), for the signs and the map. */
 const COLOURS: Record<string, [string, string]> = {
+    boule: ['#3a5230', '#F2C14E'],
     discgolf: ['#1f4d3a', '#ffd45c'], minigolf: ['#3a2350', '#ff8fc4'], innebandy: ['#173b5c', '#7fd3ff'],
     fotboll: ['#1e4a24', '#ffffff'], badminton: ['#20283a', '#ffe27a'], kurragomma: ['#3b2a1a', '#ffb347'],
     pool: ['#123d2c', '#f2c14e'], basket: ['#3a1d0e', '#ff8a2b'], bowling: ['#16224d', '#ffd23f'], pingis: ['#1f3f5e', '#ff8a3d'], arcade: ['#2a1640', '#5ef2ff'], elljus: ['#14344f', '#bfe8ff'],
@@ -40,7 +41,7 @@ export const ARCADE_DOORS: { id: string; tile: string; name: string; x: number; 
     { id: 'lokstallarna', tile: '-1_-2', name: 'Arkaden i Lokstallarna', x: -131.5, z: 409.3, yaw: 1.359 },
 ];
 /** A table that stands outdoors (pingis in a park): its board is a place of its own, beside it. */
-export const outdoorTable = (b: Board) => b.kind === 'pingis';
+export const outdoorTable = (b: Board) => b.kind === 'pingis' || b.kind === 'boule';
 
 /** The pubs (and the sports hall's basket court) whose games stand at a table inside (a board with `table`): one place for the pub, at
  *  its street door, facing it, and a spot before it on the street (`out`, as its hall's `out` in the

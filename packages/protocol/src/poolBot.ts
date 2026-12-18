@@ -6,6 +6,7 @@
 // TypeScript the Velt server compiles too.
 import { poolCanPlace, poolCopy, poolStart, poolStep, POOL_HEAD_Y, POOL_HL, POOL_HW, POOL_R, type PoolBall, type PoolCue, type PoolRun } from './poolSim.ts';
 import { poolGroup, poolHeadSpot, poolJudge } from './pool.ts';
+import { hashPair } from './num.ts';
 
 /** A shot the computer may play: the cue, where it puts the cue ball (in hand), how it went. */
 export type PoolPlan = { cue: PoolCue; cx: number; cy: number; placed: boolean; score: number };
@@ -39,13 +40,6 @@ function powerErr(level: number): number {
 /** The most steps it follows a shot it tries. */
 const FOLLOW = 6000;
 
-function hash(a: number, b: number): number {
-  let h = (a % 1000003) * 7919 + (b % 1000003) * 104729 + 12345;
-  h = h % 2147483647;
-  h = (h * 48271) % 2147483647;
-  h = (h * 48271) % 2147483647;
-  return h;
-}
 
 /** Whether nothing but `skip` and `skip2` lies within two radii of the segment (x0,y0)-(x1,y1). */
 function clear(balls: PoolBall[], x0: number, y0: number, x1: number, y1: number, skip: number, skip2: number): boolean {
@@ -85,7 +79,7 @@ export function poolBotStart(balls: PoolBall[], group: number, other: number, le
   }
   if (kitchen && s.before.length == 16) {
     // the break: from just off the middle of the head string, hard at the apex
-    const off = ((hash(seed, 7) % 1000) / 1000 - 0.5) * 0.3;
+    const off = ((hashPair(seed, 7) % 1000) / 1000 - 0.5) * 0.3;
     s.plans.push({ cue: { dx: -off * 0.04, dy: 1, power: 0.8 + 0.2 * lv / 4, side: 0, spin: 0 }, cx: off, cy: POOL_HEAD_Y, placed: inHand, score: 0 });
     s.best = 0;
     s.done = true;
@@ -252,7 +246,7 @@ export function poolBotStep(s: PoolSearch, budget: number): number {
       } else if (v.again) {
         score = 20 + 5 * run.potted.length;
       }
-      s.plans[s.next].score = score + (hash(s.seed, s.next) % 100) / 1000;
+      s.plans[s.next].score = score + (hashPair(s.seed, s.next) % 100) / 1000;
       s.next = s.next + 1;
       s.run = null;
     }
@@ -272,8 +266,8 @@ export function poolBotStep(s: PoolSearch, budget: number): number {
 /** The shot it plays once the search is done: the best one, with its error in aim and power. */
 export function poolBotShot(s: PoolSearch): PoolPlan {
   const p = s.plans[s.best < 0 ? 0 : s.best];
-  const ea = ((hash(s.seed, 101) % 2001) / 1000 - 1) * aimErr(s.level);
-  const ep = ((hash(s.seed, 202) % 2001) / 1000 - 1) * powerErr(s.level);
+  const ea = ((hashPair(s.seed, 101) % 2001) / 1000 - 1) * aimErr(s.level);
+  const ep = ((hashPair(s.seed, 202) % 2001) / 1000 - 1) * powerErr(s.level);
   // turned by the small angle ea: d + ea * (the perpendicular)
   const dx = p.cue.dx - ea * p.cue.dy, dy = p.cue.dy + ea * p.cue.dx;
   let power = p.cue.power + ep;

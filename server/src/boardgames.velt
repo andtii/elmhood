@@ -5,7 +5,7 @@
 // played is its kind's: disc golf's rounds are discgolf.velt's, bangolf's minigolf.velt's, badminton's court.velt's, a team game's matches.velt's. Plain synchronous state, kept inside
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
-import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, SavedRound, SavedMatch, SavedGame } from "./protocol";
+import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, SavedRound, SavedMatch, SavedGame } from "./protocol";
 import { Round } from "./round";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
@@ -16,6 +16,8 @@ import { ShuffleRound } from "./shuffle";
 import { BasketRound } from "./basket";
 import { BowlingRound } from "./bowling";
 import { shufLen } from "../../packages/protocol/src/shuffleSim";
+import { BouleRound } from "./boule";
+import { bouleLen, bouleHw, BOULE_TEAMS } from "../../packages/protocol/src/boule";
 import { boardMax, boardProblem, madeAtBoard, isCourt, isMatch, matchSeats, oneAtATime, pingisFits, pingisMatch, pingisMode, pingisPlaces, BOARD_RANGE, BOARD_LEAVE, BOARD_GONE_MS, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { Pos } from "./hideseek";
@@ -38,7 +40,7 @@ type Game = {
   match: MatchSeats | null;  // a match the server runs (the team games), once started
   away: i64[];       // who dropped out and is held (World.leave): no host while away
   sides: Map<i64, i64>;  // a team game: who plays for which side (0, 1), chosen in the lobby
-  mode: i64;         // pingis: singel, dubbel or rundpingis (games.ts PINGIS_*), chosen in the lobby
+  mode: i64;         // pingis: singel, dubbel or rundpingis (games.ts PINGIS_*); boule: every one for themself or teams (boule.ts); chosen in the lobby
 };
 
 /** Who sits where in a match (matches.velt plays it): a player per seat, 0 nobody (the computer).
@@ -62,6 +64,8 @@ export type ShufOut = { ids: i64[]; card: ShufCard; x: number; z: number };
 export type BkOut = { ids: i64[]; card: BkCard; x: number; z: number };
 /** A bowling lane's card, its bowlers, where its foul line is. */
 export type BowlOut = { ids: i64[]; card: BowlCard; x: number; z: number };
+/** A boule court's card, its players, where it lies. */
+export type BouleOut = { ids: i64[]; card: BouleCard; x: number; z: number };
 
 /** Steps of pool simulation (shots and the computer's search) all tables share per tick: some 1.5 ms. */
 const POOL_BUDGET: number = 4000;
@@ -93,6 +97,11 @@ export async function loadBoards(town: string): Promise<Board[]> {
     }
   }
   return out;
+}
+
+/** Whether a game's lobby has two sides to pick (the team games, pingis, boule's teams). */
+function sided(kind: GameKind): bool {
+  return isMatch(kind) || kind == "boule";
 }
 
 function contains(list: i64[], id: i64): bool {
@@ -399,7 +408,7 @@ export class BoardGames {
 
   /** Places in a match of `g`: a team game's outfield players, pingis's by its game. */
   private seatsFor(g: Game): i64 {
-    return g.kind == "pingis" ? pingisPlaces(g.mode as number) as i64 : matchSeats(g.kind) as i64;
+    return g.kind == "pingis" ? pingisPlaces(g.mode as number) as i64 : g.kind == "boule" ? boardMax(g.kind) as i64 : matchSeats(g.kind) as i64;
   }
 
   /** Pingis: a lobby that grows past its game's places moves on to the next game that has them
@@ -414,7 +423,7 @@ export class BoardGames {
   mode(id: i64, mode: i64): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    if (g == null || g.kind != "pingis") {
+    if (g == null || (g.kind != "pingis" && g.kind != "boule")) {
       return "du väntar inte på någon pingismatch";
     }
     if (g.phase != "lobby") {
@@ -422,6 +431,20 @@ export class BoardGames {
     }
     if (g.host != id) {
       return "den som väntar först väljer";
+    }
+    if (g.kind == "boule") {
+      // every one for themself (0) or two teams (1)
+      if (mode != 0 && mode != 1) {
+        return "alla mot alla eller lag";
+      }
+      if (mode == 1 && g.mode != 1) {
+        // two teams: in the order they came, the 1st and 3rd against the 2nd and 4th
+        for (let i = 0; i < g.players.length; i++) {
+          g.sides.set(g.players[i], (i % 2) as i64);
+        }
+      }
+      g.mode = mode;
+      return null;
     }
     if (mode < 0 || mode > 2) {
       return "singel, dubbel eller rundpingis";
@@ -457,10 +480,16 @@ export class BoardGames {
 
   /** `id`, new in team game `g`'s lobby, plays for the side with fewer people (side 0 when even). */
   private toSide(g: Game, id: i64) {
-    if (!isMatch(g.kind)) {
+    if (!sided(g.kind)) {
       return;
     }
     g.sides.delete(id);
+    // (whoever made the game has no side yet: it plays for side 0, as the list says)
+    for (const p of g.players) {
+      if (p != id && g.sides.get(p) == null) {
+        g.sides.set(p, 0);
+      }
+    }
     g.sides.set(id, this.onSide(g, 1) < this.onSide(g, 0) ? 1 : 0);
     this.fitMode(g);
   }
@@ -469,7 +498,7 @@ export class BoardGames {
   side(id: i64, side: i64): string | null {
     const gid = this.gameOf(id);
     const g = gid < 0 ? null : this.games.get(gid);
-    if (g == null || !isMatch(g.kind)) {
+    if (g == null || !sided(g.kind)) {
       return "du väntar inte på någon match";
     }
     if (g.phase != "lobby") {
@@ -630,6 +659,14 @@ export class BoardGames {
     if (g.kind == "bowling") {
       g.round = new BowlingRound(gid, g.board.clone(), g.players.clone(), called, now);
     }
+    if (g.kind == "boule") {
+      const t = b == null ? null : b.table;
+      const teams: i64[] = [];
+      for (const p of g.players) {
+        teams.push(g.sides.get(p) ?? 0);
+      }
+      g.round = new BouleRound(gid, g.board.clone(), bouleLen(t == null ? 13 : t.length), bouleHw(t == null ? 3.6 : t.width), g.players.clone(), called, teams, g.mode == BOULE_TEAMS as i64, now);
+    }
     g.phase = "counting";
     g.ends = now + BOARD_COUNT_MS;
     return null;
@@ -769,6 +806,36 @@ export class BoardGames {
       const b = this.board(g.board);
       const t = b == null ? null : b.table;
       if (r instanceof BowlingRound && b != null) {
+        out.push({ ids: r.seated(), card: r.card(), x: t == null ? b.x : t.x, z: t == null ? b.z : t.z });
+      }
+    }
+    return out;
+  }
+
+  /** A throw, or the computer's strength, from `id` at their boule court. */
+  boule(id: i64, m: BouleMsg, now: number): string | null {
+    const gid = this.gameOf(id);
+    const g = gid < 0 ? null : this.games.get(gid);
+    const round = g == null ? null : g.round;
+    const r = round instanceof BouleRound ? round : null;
+    if (g == null || r == null || g.phase != "playing") {
+      return "du spelar inte boule";
+    }
+    const why = r.msg(id, m, now);
+    if (r.isOver()) {
+      this.end(g, now);
+    }
+    return why;
+  }
+
+  /** Every boule court's card, its players and where it lies. */
+  bouleCards(): BouleOut[] {
+    const out: BouleOut[] = [];
+    for (const g of this.games.values()) {
+      const r = g.round;
+      const b = this.board(g.board);
+      const t = b == null ? null : b.table;
+      if (r instanceof BouleRound && b != null) {
         out.push({ ids: r.seated(), card: r.card(), x: t == null ? b.x : t.x, z: t == null ? b.z : t.z });
       }
     }
@@ -921,6 +988,10 @@ export class BoardGames {
       }
       if (b.kind == "bowling") {
         return BowlingRound.restored(gid, b.id.clone(), s.state, ids, now);
+      }
+      if (b.kind == "boule") {
+        const t = b.table;
+        return BouleRound.restored(gid, b.id.clone(), bouleLen(t == null ? 13 : t.length), bouleHw(t == null ? 3.6 : t.width), s.state, ids, now);
       }
     } catch (e) {
       console.log(`a saved game of ${s.kind} can't be read: ${e.message}`);
@@ -1155,13 +1226,14 @@ export class BoardGames {
         }
       }
     }
-    // the tables share one budget, pool's first, then what is left of it to shuffleboard's: in
+    // the tables share one budget, pool's first, then what is left of it to shuffleboard's, basket's, bowling's and boule's: in
     // each the one that waited longest first
     this.poolNext = this.poolNext + 1;
     budget = this.tickTables("pool", now, budget);
     budget = this.tickTables("shuffleboard", now, budget);
     budget = this.tickTables("basket", now, budget);
-    this.tickTables("bowling", now, budget);
+    budget = this.tickTables("bowling", now, budget);
+    this.tickTables("boule", now, budget);
     const gone: i64[] = [];
     for (const [gid, g] of this.games) {
       if (g.ends > 0 && now >= g.ends) {
@@ -1209,10 +1281,10 @@ export class BoardGames {
         players: g.players.map((p) => p as number), seeker: -1, found: [], left, winner: "", ready: g.ready.map((p) => p as number),
         hole, seats, away: [],
       });
-      if (isMatch(g.kind)) {
+      if (sided(g.kind)) {
         out[out.length - 1].sides = g.players.map((p) => (g.sides.get(p) ?? 0) as number);
       }
-      if (g.kind == "pingis") {
+      if (g.kind == "pingis" || g.kind == "boule") {
         out[out.length - 1].mode = g.mode as number;
       }
     }

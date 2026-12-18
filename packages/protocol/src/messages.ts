@@ -19,6 +19,7 @@ import type { PoolMsg, PoolCardMsg } from './pool.ts';
 import type { ShufMsg, ShufCardMsg } from './shuffle.ts';
 import type { BkMsg, BkCardMsg } from './basket.ts';
 import type { BowlMsg, BowlCardMsg } from './bowling.ts';
+import type { BouleMsg, BouleCardMsg } from './boule.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
 export const PROTOCOL_VERSION = 5;
@@ -74,7 +75,7 @@ export type GameInfo = {
   seats: number;      // how many more can join it now (0: nobody; a golf round being played: from the next hole)
   away: number[];     // players who dropped out (a reload, a lost connection): their seat is held SEAT_HOLD_MS (games.ts)
   sides?: number[];   // a team game (games.ts `isMatch`): each player's side (0, 1), in the order of `players`
-  mode?: number;      // pingis: which game (games.ts PINGIS_SINGEL, PINGIS_DUBBEL, PINGIS_RUND)
+  mode?: number;      // pingis: which game (games.ts PINGIS_SINGEL, PINGIS_DUBBEL, PINGIS_RUND); boule: every one for themself or teams (boule.ts BOULE_EACH, BOULE_TEAMS)
 };
 export type GamePhase = 'lobby' | 'counting' | 'seeking' | 'playing' | 'over';
 export type GameWinner = '' | 'seeker' | 'hiders';
@@ -110,6 +111,7 @@ export type ClientMessage =
   | BkMsg                                           // basket: a shot, the game, the computer, the team (basket.ts)
   | ShufMsg                                         // shuffleboard: a throw, the computer's strength (shuffle.ts)
   | BowlMsg                                         // bowling: a ball, the computer's strength, two against two (bowling.ts)
+  | BouleMsg                                        // boule: a throw, the computer's strength (boule.ts)
   | ArcadeMsg                                       // the arcade's machines for more than one: seats and the relay (arcade.ts)
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
   | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
@@ -146,6 +148,7 @@ export type ServerMessage =
   | BkCardMsg                                       // basket: your hoop's card, or the one you watch (basket.ts)
   | ShufCardMsg                                     // shuffleboard: your table's card, or the one you watch (shuffle.ts)
   | BowlCardMsg                                     // bowling: your lane's card, or the one you watch (bowling.ts)
+  | BouleCardMsg                                    // boule: your court's card, or the one you watch (boule.ts)
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`
   | CallState | RingMsg                            // our call, when it changes; a ring into one (calls.ts)
