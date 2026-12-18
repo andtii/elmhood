@@ -78,7 +78,8 @@ describe('the places where games are played', () => {
             if (!b.table) continue;
             for (const s of spots) expect(Math.hypot(entranceAt(s).x - b.table.x, entranceAt(s).z - b.table.z), `${s.id} by ${b.id}'s table`).toBeGreaterThan(3);
         }
-        for (const d of TABLE_DOORS) {
+        // (a door whose tables' tile hasn't come to main yet has no mark yet)
+        for (const d of TABLE_DOORS.filter((d) => boards.some((b) => d.boards.includes(b.id)))) {
             const s = spots.find((q) => q.id === `pub-${d.id}`)!;
             expect(entranceAt(s)).toEqual(d.out);
         }
