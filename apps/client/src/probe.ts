@@ -71,6 +71,7 @@
 //                            screen's dark, height over the ground and speed (km/h) while flying
 //   __elmhood.seats()        sitting (seats/): what Z offers, the seat we sit on, the anim, the seats on offer near
 //   __elmhood.elljus()       the lit track (elljus/): ski tracks or not, what the player does on one ('' / jog / ski), the anim
+//   __elmhood.snowmen()      the snowmen (snowmen/): the season, whether the player may be thrown at, those near [key, x, z, m away, where it faces (rad)], balls thrown, hits
 //   __elmhood.skating()      the rinks (skating/): ice or not, whether the player skates, the anim, the rinks
 //   __elmhood.skate()        boards (skateboard/): the parks and which are made, what the prompt offers, riding or
 //                            carrying which board, the anim, the rack places [id, kind, x, z]
@@ -157,6 +158,7 @@ import { glideUi } from './glide/ui.ts';
 import { seatsOnOffer, seatUi } from './seats/state.ts';
 import { sitting } from './seats/sitting.ts';
 import { elljus } from './elljus/state.ts';
+import { snowmen } from './snowmen/state.ts';
 import { RINKS, skating } from './skating/state.ts';
 import { sledding } from './sledding/state.ts';
 import { liftProbe } from './lift/Lifts.tsx';
@@ -288,6 +290,7 @@ export function installProbe() {
         glide: () => ({ ...glideUi }),
         seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, others: [...remotes.values()].map((r) => r.samples[r.samples.length - 1]?.e.seat ?? '').filter(Boolean), offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
         elljus: () => ({ ...elljus, anim: me.anim }),
+        snowmen: () => ({ on: snowmen.on, aim: snowmen.aim, near: snowmen.items.slice(0, snowmen.n).map((s) => [s.key, Math.round(s.x), Math.round(s.z), Math.round(s.d), Math.round(s.yaw * 100) / 100]), thrown: snowmen.thrown, hits: snowmen.hits }),
         skating: () => ({ ...skating, anim: me.anim, rinks: RINKS.map((r) => r.id) }),
         skate: () => ({ parks: PARKS.map((p) => p.id), made: [...built.keys()], makingMs: making.ms, prompt: boardUi.prompt, riding: boardUi.riding, carrying: boardUi.carrying, kind: boardUi.kind, anim: me.anim, mine: bikeProbe().mine, places: [...PLACES.values()].map((p) => [p.id, p.kind, p.x, p.z]),
             // the others on boards as we see them: [id, anim, their board, x, y, z]; boards lying loose: [id, x, y, z]

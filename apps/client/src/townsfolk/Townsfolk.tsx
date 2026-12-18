@@ -35,6 +35,8 @@ import type { Place } from '@elmhood/walk';
 import { tileData } from '../world/tileIndex.ts';
 import { tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
 import { folkNear, nearPush } from '../folksound/near.ts';
+import { snowmen, snowmanPush } from '../snowmen/state.ts';
+import { isSnowman } from '../snowmen/rules.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
 const BUDGET = PHONE ? { figures: 16, near: 60, view: 160 } : TOUCH ? { figures: 20, near: 70, view: 200 } : { figures: 32, near: 90, view: 260 };
@@ -193,7 +195,7 @@ export const Townsfolk = component((ctx) => {
 
     useTimedFrame('bybor', (_, rawDt) => {
         const dt = Math.min(rawDt, 0.1);
-        solid.n = 0; solid.t = performance.now(); folkNear.n = 0;
+        solid.n = 0; solid.t = performance.now(); folkNear.n = 0; snowmen.n = 0;
         if (++looked % 60 === 0) followPlayer(me.position.x, me.position.z);
         const town = state.off ? null : state.town;
         if (!town) { // after the first rush of loading
@@ -304,12 +306,17 @@ export const Townsfolk = component((ctx) => {
         let made = false;
         for (let i = 0; i < list.length; i++) {
             const e = list[i], p = e.k.path;
-            if (i >= BUDGET.figures + 3 || e.d > BUDGET.near + 8) dropFigure(e);
+            // in winter a few walk as snowmen, drawn by snowmen/Snowmen.tsx
+            const snow = snowmen.on && isSnowman(e.k.w.p.id, !!e.k.w.bike, e.k.w.along);
+            if (snow || i >= BUDGET.figures + 3 || e.d > BUDGET.near + 8) dropFigure(e);
             else if (!e.figure && !made && i < BUDGET.figures && e.d < BUDGET.near) made = takeFigure(e);
             // in and out of doors
             const size = Math.max(0.02, Math.min(1, e.s / DOOR, (p.len - e.s) / DOOR));
             const brolly = (environment.rain > 0.12 || environment.snowfall > 0.3) && umbrella(e.k.w.p.id, e.k.w, environment.rain, environment.snowfall);
-            if (e.figure) {
+            if (snow) {
+                // a throw turns them to the player and holds them still, as a wave does
+                if (snowmanPush(e.k.w.id, e.k.w.p.id, e.x, e.y, e.z, e.k.yaw + e.turn, e.speed, e.d, size, e.k.w.p.role === 'child', e.wave, ms)) { e.wave = ms; e.wx = px; e.wz = pz; }
+            } else if (e.figure) {
                 const g = e.figure.a.group, hello = ms > e.wave && ms < e.wave + WAVING, anim = e.sat > 0.5 ? 'sit' : hello ? 'wave' : e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.set(e.pitch, e.k.yaw + e.turn, 0, 'YXZ');
@@ -330,7 +337,7 @@ export const Townsfolk = component((ctx) => {
             }
             if (e.d < FEED_RANGE && size > 0.9) feedPush(solid, e.k.w.id, e.x, e.y, e.z, RADIUS, HEIGHT);
             // for the folk sounds (folksound/): who is near, what they have along, how they move
-            if (e.d < HEARD && size > 0.5) nearPush(e.k.w.id, e.k.w.p.id, e.x, e.y, e.z, e.d, e.k.yaw, e.speed, e.k.w.p.role === 'child', e.k.w.along ?? null,
+            if (e.d < HEARD && size > 0.5 && !snow) nearPush(e.k.w.id, e.k.w.p.id, e.x, e.y, e.z, e.d, e.k.yaw, e.speed, e.k.w.p.role === 'child', e.k.w.along ?? null,
                 !!e.k.w.bike, !!e.k.pause && e.speed === 0 && Math.abs(e.s - e.k.pause.s) < 0.05, e.wave, e.s, p.len);
         }
         pawns.flush();
@@ -339,7 +346,7 @@ export const Townsfolk = component((ctx) => {
     state.drawn = () => list.map((e) => [e.k.w.id, e.x, e.z]);
     ctx.onUnmounted(() => {
         state.drawn = null;
-        solid.n = 0; folkNear.n = 0;
+        solid.n = 0; folkNear.n = 0; snowmen.n = 0;
         for (const e of seen.values()) if (e.figure) discard(e.figure);
         for (const s of spare) discard(s);
         seen.clear();
