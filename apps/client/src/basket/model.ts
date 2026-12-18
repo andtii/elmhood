@@ -7,7 +7,7 @@
 // from the middle line (-length/2) to the baseline (+length/2). The hoop's frame of basketSim.ts
 // (x across, z out from the rim) is local (-x, y, rimZ - z): see `hoopLocal`.
 import {
-    AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh,
+    AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, InstancedMesh,
     LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, RingGeometry,
     SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Material,
 } from 'three';
