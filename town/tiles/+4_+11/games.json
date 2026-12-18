@@ -1,0 +1,5 @@
+{
+  "boards": [
+    { "id": "fiskevagen-boule", "kind": "boule", "name": "Boulebanan vid Fiskevägen", "x": 1071.2, "z": -2890.2, "table": { "x": 1068, "y": 138.02, "z": -2884, "yaw": 0, "length": 13.1, "width": 3.7 } }
+  ]
+}
