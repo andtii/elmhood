@@ -110,6 +110,8 @@ import { isAfoot } from './afoot.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
 import { linbana, linbanaUi, towersOf } from '../paradis/state.ts';
+import { fjall, fjallPress } from '../fjallet/state.ts';
+import { atPortal, inPortal } from '../paradis/portal.ts';
 import { LIFTS, atBoarding, getOffAt, rideSeat, rideStep } from '../paradis/lift.ts';
 
 const COLD_AFTER = 9;      // s standing still before blowing into the hands
@@ -547,6 +549,7 @@ export const Player = component((ctx) => {
             else if (bowl.prompt && free) bowlPress.pressed = true; // the ball at a lane, the rack (bowling/)
             else if (boule.away && boule.board && free) boulePress.pressed = true; // back to the boule court (boule/)
             else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !sledding.sled && !inRound && !travel.target); }
+            else if (fjall.prompt && !inRound) fjallPress.pressed = true; // the portal to Paradisfjället (paradis/)
             else if (linbana.prompt && !inRound) linbana.pressed = true; // the chairlift at Paradisbacken's foot (paradis/)
             else if (linbana.ride) { /* in the chair: what hangs on it stays there until the top */ }
             else if (!boardKey(b)) bikeKey(b);
@@ -568,6 +571,11 @@ export const Player = component((ctx) => {
             linbana.prompt = lp;
             if (linbanaUi.prompt !== lp) linbanaUi.prompt = lp;
             if (linbanaUi.riding !== !!linbana.ride) linbanaUi.riding = !!linbana.ride;
+            // the portal to Paradisfjället (paradis/portal.ts): on foot, X before it or a step into its ring
+            const fp = !ride && !sk.on && !flying && !pilot.busy && !sledding.sled && !inRound && !travel.target && !onTrain() && !busRide.key && !linbana.ride && !fjall.open;
+            const fat = fp && atPortal(c.x, c.z);
+            if (fjall.prompt !== fat) fjall.prompt = fat;
+            if (fp && inPortal(c.x, c.z)) fjallPress.pressed = true;
             const bp = linbana.ride ? '' : boardPromptAt(b), alt = sk.carrying && !linbana.ride;
             if (boardUi.prompt !== bp) boardUi.prompt = bp;
             if (boardUi.alt !== alt) boardUi.alt = alt;
@@ -589,7 +597,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);

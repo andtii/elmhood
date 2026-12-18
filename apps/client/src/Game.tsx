@@ -70,6 +70,7 @@ import { RidePrompt } from './trains/RidePrompt.tsx';
 import { BusBodies } from './buses/BusBodies.tsx';
 import { GlideHud } from './glide/GlideHud.tsx';
 import { LinbanaHud } from './paradis/LinbanaHud.tsx';
+import { PortalHud } from './paradis/PortalHud.tsx';
 import { GlideSite } from './glide/Site.tsx';
 import { Minigolf } from './minigolf/Minigolf.tsx';
 import { MinigolfHud } from './minigolf/MinigolfHud.tsx';
@@ -134,6 +135,7 @@ import { Elljus } from './elljus/Elljus.tsx';
 import { Rinks } from './skating/Rinks.tsx';
 import { Mtb } from './mtb/Mtb.tsx';
 import { Linbana } from './paradis/Linbana.tsx';
+import { Portal } from './paradis/Portal.tsx';
 import { Lifts } from './lift/Lifts.tsx';
 import { DiscGolf } from './discgolf/DiscGolf.tsx';
 import { HallHud } from './hall/HallHud.tsx';
@@ -260,6 +262,7 @@ const Hud = component(() => () => (
         <RidePrompt />
         <GlideHud />
         <LinbanaHud />
+        <PortalHud />
         <NoGround />
         <NewVersion />
         <MinigolfHud />
@@ -333,6 +336,7 @@ export const Game = component((ctx) => {
                         <Skateparks />
                         <Mtb />
                         <Linbana />
+                        <Portal />
                         <GlideSite />
                         <Minigolf />
                         <Court />

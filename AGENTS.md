@@ -1541,7 +1541,7 @@ A school rink (spolad isbana) in a cold winter: whoever steps on the ice gets sk
 - Every park has a 🛹 mark on the town map at its rack (`parkPois` in `map/pois.ts`). On a touch screen the picker stands above the buttons (sideways: left of them), as the chat's panel.
 - A park is built within 300 m and let go beyond 400 m. Its slab is a plane fitted to the ground under it: the DEM is rough. `?skate=off` leaves it all out. `?probe=1` adds `__elmhood.skate()`.
 
-## 54. Paradisbacken: sledding, MTB, BMX and the chairlift (core areas `landforms`, `sledding`, `mtb`, `paradis`)
+## 54. Paradisbacken: sledding, MTB, BMX, the chairlift and Paradisfjället (core areas `landforms`, `sledding`, `mtb`, `paradis`, `fjallet`)
 
 A hill across Norra Ringvägen from Paradisskolan: Paradishöjden made 30 m high (taller than life, as the owner asked), a pulka run in winter, two mountain-bike trails in summer with BMX jumps on the red one, and a chairlift up it all year.
 
@@ -1564,6 +1564,26 @@ A hill across Norra Ringvägen from Paradisskolan: Paradishöjden made 30 m high
 - **The chairlift** runs east of the trails, from the foot by Norra Ringvägen to the top, at 4.2 m/s, a chair every 11 m; nothing is sent, every client puts the chairs where the clock says. At the foot station (on the right of the line, looking up) "Åk linbanan upp" (X, a tap) sits you on the next chair: a bicycle hangs under it with you on it, a board or a BMX is carried, in the snow you sit with a pulka. At the top you are put off beside the station facing down the hill, on the bicycle or the board again. Jumping away, a game or a jump ends the ride; while riding nothing else is offered (no board, bicycle, carrying or flying). Others see the anim `sit`, `sled` or `idle`. The trees under it are cleared (`LIFT_CLEARINGS`).
 - **BMX**: a board kind (section 53) that is ridden facing ahead, pedalling, hands on the bars; good on dirt, gravel and grass, slow in deep snow. Six stand in their own rack beyond the hoops at the lift's foot (`BMX_RACK`) ("Välj BMX"; the picker shows only the kinds a rack has). The kickers throw it by the board's own launch off a slope; Space pops a bunny hop, F a tailwhip or barspin, G a no-hander.
 - Dev, in any build: `?sled=on` or `?sled=off` holds the snow on the hills whatever the weather. `?probe=1` adds `__elmhood.sled()`. Try `?pos=-1668,-985&weather=winter` and walk east; `?pos=-1538,-981` stands at the chairlift's foot.
+
+### Paradisfjället: snowboard and skis behind the portal
+
+A portal at the top of Paradisbacken, 25 m west of the middle and clear of the trails and the lift, leads to Paradisfjället. This is a big hill with a snowpark, and it is not in the town. It is a full-screen arcade game of its own, in the genre of the big-air snowboard games but entirely original: its own course, rider, look and music, made in code, with no recordings and no pictures. Its look is louder than the town's on purpose, as the owner asked.
+
+| What | Where |
+|---|---|
+| The portal: where it stands and faces, where it is offered, where one walks through it, where one stands on coming back, the clearing round it (pure, tested) | `apps/client/src/paradis/portal.ts` |
+| Drawing it: a stone ring, an icy swirl (one shader), a sign, a lamp at night; the prompt "Gå in i portalen" | `paradis/Portal.tsx`, `PortalHud.tsx` |
+| The course, 1.7 km along −z: its sections (Toppen, Störtloppet, Snöparken, Halfpipen, Ravinen, Storhoppen, Doserna, Målrakan), the ground, the kickers, tables, gap, rollers, rails and boxes, the rings (pure, tested) | `apps/client/src/fjallet/course.ts` |
+| Riding it: carving, tuck, braking, jumping with a charge, spins, flips, grabs, rails, landing or crashing, the combo, boost, turbo, the time (pure, tested) | `fjallet/ride.ts` |
+| The music: a hard breakbeat at 140 BPM in F minor, a distorted reese bass, supersaw stabs, risers and crashes on the phrases, a hook in turbo, closing down in the air (pure, tested) and the synthesizer that plays it, with the sounds of the snow, the edge, the rails and the tricks | `fjallet/score.ts`; `music.ts` |
+| The 3D world, on a canvas of its own: a golden-hour sky, violet peaks, glittering groomed snow, pines, neon posts along the run, the park, glowing rings, the arches, the rider, spray, a glowing trail, wind streaks, falling snow, the chasing camera that leans into the turns; bloom on desktop (none on touch) | `fjallet/scene.ts` |
+| The game: the menu (snowboard or skis, four colours, this device's records), the countdown, the HUD, pause, the result; keys, gamepad, touch | `fjallet/game.ts`, `fjallet.css` |
+| What the town knows of it (open, the prompt, the probe) | `fjallet/state.ts` |
+
+- **Going through.** On foot, press X before the portal or step into its ring. `game.ts` is loaded only then, in its own chunk. While it is open the town's scene isn't drawn (`scene.visible = false` in `Portal.tsx`), the player stands still (`frozen` in `Player.tsx`), and keys go to the game (capture phase, as the arcade's do). On leaving, one stands before the portal again, facing the top (`BACK`, the same jump as a map jump).
+- **Nothing is sent.** It is a single-player run. The records (best time and score per gear) and the choice of gear and colour are kept on this device through `storage.ts`.
+- **Keys**: A/D steer, and spin in the air; W tucks, and in the air flips forward; S brakes, and in the air flips back; hold Space and let go to jump; Shift or E boosts; J K L I (or 1–4) grab; R restarts; Esc pauses; M mutes. A gamepad and the touch stick and buttons do the same. Tricks fill the boost meter, a full one gives turbo (free boost, double points), and the rings give boost.
+- `?probe=1` adds `__elmhood.fjall()`, which gives open, prompt and the run (mode, place, speed, score, draw time, calls and triangles); `__elmhood.fjall('board')` starts a run while it is open. Try `?pos=-1711,-985`.
 
 ## 55. The card, the tags and the icons (core area `share`)
 
