@@ -1575,8 +1575,8 @@ A portal at the top of Paradisbacken, 25 m west of the middle and clear of the t
 | Drawing it: a stone ring, an icy swirl (one shader), a sign, a lamp at night; the prompt "Gå in i portalen" | `paradis/Portal.tsx`, `PortalHud.tsx` |
 | The course, 1.7 km along −z: its sections (Toppen, Störtloppet, Snöparken, Halfpipen, Ravinen, Storhoppen, Doserna, Målrakan), the ground, the kickers, tables, gap, rollers, rails and boxes, the rings (pure, tested) | `apps/client/src/fjallet/course.ts` |
 | Riding it: carving, tuck, braking, jumping with a charge, spins, flips, grabs, rails, landing or crashing, the combo, boost, turbo, the time (pure, tested) | `fjallet/ride.ts` |
-| The music: 128 BPM, four chords, a hook in turbo (pure, tested) and the synthesizer that plays it, with the sounds of the snow, the edge, the rails and the tricks | `fjallet/score.ts`; `music.ts` |
-| The 3D world, on a canvas of its own: sky, peaks, glittering groomed snow, pines, the park, glowing rings, the arches, the rider, spray, falling snow, the chasing camera | `fjallet/scene.ts` |
+| The music: a hard breakbeat at 140 BPM in F minor, a distorted reese bass, supersaw stabs, risers and crashes on the phrases, a hook in turbo, closing down in the air (pure, tested) and the synthesizer that plays it, with the sounds of the snow, the edge, the rails and the tricks | `fjallet/score.ts`; `music.ts` |
+| The 3D world, on a canvas of its own: a golden-hour sky, violet peaks, glittering groomed snow, pines, neon posts along the run, the park, glowing rings, the arches, the rider, spray, a glowing trail, wind streaks, falling snow, the chasing camera that leans into the turns; bloom on desktop (none on touch) | `fjallet/scene.ts` |
 | The game: the menu (snowboard or skis, four colours, this device's records), the countdown, the HUD, pause, the result; keys, gamepad, touch | `fjallet/game.ts`, `fjallet.css` |
 | What the town knows of it (open, the prompt, the probe) | `fjallet/state.ts` |
 

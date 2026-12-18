@@ -207,14 +207,17 @@ export function openFjallet(onClose: () => void): { close(): void } {
         while (tricksEl.children.length > 4) tricksEl.lastChild!.remove();
         setTimeout(() => p.remove(), 1800);
     };
-    let sectionT = 0;
+    let sectionT = 0, bigAir = 0, hold = 0;
+    // a white flash over the screen: a big landing, a big trick
+    const flashEl = el('div', 'fj-flash'); root.append(flashEl);
+    const flash = () => { flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on'); };
     const handle = (ev: Event[]) => {
         for (const e of ev) switch (e.type) {
-            case 'trick': pop(e.name, `+${fmtPts(e.points)}`); sound.trick(e.points); break;
+            case 'trick': pop(e.name, `+${fmtPts(e.points)}`); sound.trick(e.points); if (e.points > 600) flash(); break;
             case 'bank': if (e.mult > 1 || e.points > 800) pop(`${fmtPts(e.points)}`, `kombo ×${e.mult}`, 'bank'); sound.bank(e.points); break;
             case 'crash': pop('VURPA!', '', 'crash'); sound.crash(); scene.bump(0.5); scene.puff(r, 2); sound.muffle(true); setTimeout(() => { if (mode === 'ride') sound.muffle(false); }, 1500); break;
-            case 'land': sound.land(e.hard); if (e.hard > 6) { scene.bump(Math.min(0.35, e.hard * 0.025)); scene.puff(r, Math.min(1.5, e.hard / 8)); } break;
-            case 'takeoff': sound.takeoff(); break;
+            case 'land': sound.land(e.hard); if (e.hard > 5) { scene.bump(Math.min(0.5, e.hard * 0.035)); scene.puff(r, Math.min(2, e.hard / 6)); } if (bigAir > 1.2) { flash(); hold = 0.07; } break;
+            case 'takeoff': bigAir = 0; sound.takeoff(); break;
             case 'ring': pop('FARTRING', '+boost', 'ring'); sound.ring(); break;
             case 'turbo': pop('TURBO!', 'fri boost och dubbla poäng', 'turbo'); sound.turbo(); break;
             case 'section': sectionEl.textContent = e.name; sectionEl.classList.add('on'); sectionT = 2.2; break;
@@ -242,7 +245,9 @@ export function openFjallet(onClose: () => void): { close(): void } {
             if (count <= 0.2) { mode = 'ride'; r.started = true; lastCount = 4; setTimeout(() => { if (mode === 'ride') { overlay.className = 'fj-over'; overlay.innerHTML = ''; } }, 600); }
         }
         if (mode === 'ride' || mode === 'done') {
-            acc += dt;
+            // a hit-stop: the world holds a moment on a big landing
+            if (hold > 0) hold -= dt; else acc += dt;
+            if (r.air) bigAir = Math.max(bigAir, r.airT);
             while (acc >= DT) { acc -= DT; handle(step(r, inp, DT)); }
         }
         // the HUD
@@ -252,20 +257,20 @@ export function openFjallet(onClose: () => void): { close(): void } {
             speedEl.textContent = String(Math.round(v * 3.6));
             scoreEl.textContent = fmtPts(r.score);
             comboEl.textContent = r.combo.points > 0 ? `${fmtPts(r.combo.points)} × ${r.combo.mult}` : '';
-            meterFill.style.width = `${r.turbo > 0 ? (r.turbo / 9) * 100 : r.meter}%`;
+            meterFill.style.width = `${r.turbo > 0 ? (r.turbo / 10) * 100 : r.meter}%`;
             meterEl.classList.toggle('turbo', r.turbo > 0);
             meterEl.classList.toggle('full', r.meter > 60);
             progEl.style.width = `${Math.max(0, Math.min(1, -r.z / FINISH)) * 100}%`;
         }
         if (sectionT > 0) { sectionT -= dt; if (sectionT <= 0) sectionEl.classList.remove('on'); }
         const boosting = mode === 'ride' && inp.boost && (r.turbo > 0 || r.meter > 0);
-        speedFx.style.opacity = String(mode === 'ride' ? Math.min(1, Math.max(0, (v - 22) / 18)) * 0.7 + (boosting ? 0.35 : 0) : 0);
+        speedFx.style.opacity = String(mode === 'ride' ? Math.min(1, Math.max(0, (v - 20) / 22)) * 0.85 + (boosting ? 0.35 : 0) : 0);
         root.classList.toggle('fj-turbo', r.turbo > 0 && mode === 'ride');
         sound.level = mode === 'menu' ? 0 : r.turbo > 0 ? 2 : 1;
-        if (mode === 'ride') sound.ride(v, Math.min(1, Math.abs(inp.steer) * 0.8 + (inp.brake ? 1 : 0)), !!r.grind, r.air);
+        if (mode === 'ride') sound.ride(v, Math.min(1, Math.abs(inp.steer) * 0.8 + (inp.brake ? 1 : 0)), !!r.grind, r.air, r.airT);
         const crouch = r.held ? r.charge / 0.55 : inp.tuck ? 0.75 : 0.25;
         const t0 = performance.now();
-        scene.draw(r, dt, crouch, Math.min(1, Math.abs(inp.steer) + (inp.brake ? 1 : 0)), boosting);
+        scene.draw(r, dt, crouch, Math.min(1, Math.abs(inp.steer) + (inp.brake ? 1 : 0)), boosting, inp.steer);
         drawMs += (performance.now() - t0 - drawMs) * 0.1;
     };
     raf = requestAnimationFrame(frame);

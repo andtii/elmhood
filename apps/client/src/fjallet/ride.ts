@@ -50,10 +50,12 @@ export type Rider = {
     t: number; started: boolean; finished: number | null;
 };
 
-export const G = 11;
-const MU = 0.035, DRAG = 0.0042, TUCK_DRAG = 0.0024, BRAKE_MU = 0.42, MAX = 46;
-const BOOST_ACC = 8.5, BOOST_COST = 24, TURBO_S = 9;
-const SPIN = 2 * Math.PI * 1.3, FLIP = 2 * Math.PI * 0.95;
+export const G = 14;
+const MU = 0.022, DRAG = 0.003, TUCK_DRAG = 0.0016, BRAKE_MU = 0.42, MAX = 62;
+const BOOST_ACC = 15, BOOST_COST = 20, TURBO_S = 10;
+const SPIN = 2 * Math.PI * 1.9, FLIP = 2 * Math.PI * 1.4;
+/** Out of the gate (m/s), and how much harder a kicker's lip throws one up than the snow alone. */
+const PUSH = 13, LIP = 1.3;
 const COMBO_GAP = 2.2;
 export const GRABS: Record<Gear, string[]> = {
     board: ['', 'Indy', 'Melon', 'Method', 'Nosegrab'],
@@ -134,6 +136,7 @@ export function step(r: Rider, inp: Input, dt: number): Event[] {
     const out: Event[] = [];
     if (r.finished !== null) { coast(r, dt); return out; }
     if (!r.started) return out;
+    if (r.t === 0) { r.vx = -Math.sin(r.yaw) * PUSH; r.vz = -Math.cos(r.yaw) * PUSH; }   // out of the gate
     r.t += dt;
     if (r.turbo > 0) r.turbo = Math.max(0, r.turbo - dt);
     const s0 = -r.z;
@@ -150,7 +153,7 @@ export function step(r: Rider, inp: Input, dt: number): Event[] {
         if (r.rings[i] || !(s0 < g.s && s1 >= g.s)) continue;
         if (Math.hypot(r.x - g.x, r.y + 0.9 - g.y) < g.r + 0.4) {
             r.rings[i] = true;
-            const v = speedOf(r) || 1, k = Math.min(MAX, v + 5) / v;
+            const v = speedOf(r) || 1, k = Math.min(MAX, v + 8) / v;
             r.vx *= k; r.vy *= k; r.vz *= k;
             fill(r, 16, out);
             out.push({ type: 'ring' });
@@ -205,7 +208,7 @@ function onSnow(r: Rider, inp: Input, dt: number, out: Event[]) {
     r.vx += G * n.y * n.x * dt; r.vy += (-G + G * n.y * n.y) * dt; r.vz += G * n.y * n.z * dt;
     let sp = speedOf(r);
     // steer: slower turns at speed; skis turn a little sharper
-    const turn = (r.gear === 'ski' ? 2.7 : 2.4) * (1.25 - 0.6 * Math.min(1, sp / 30));
+    const turn = (r.gear === 'ski' ? 3.3 : 3.0) * (1.25 - 0.55 * Math.min(1, sp / 40));
     r.yaw -= inp.steer * turn * dt;
     // the board's direction on the snow, and the speed split along it and across it
     let hx = -Math.sin(r.yaw), hy = 0, hz = -Math.cos(r.yaw);
@@ -239,7 +242,7 @@ function onSnow(r: Rider, inp: Input, dt: number, out: Event[]) {
     // the jump: held down it crouches, let go it pops
     if (inp.jump) { r.charge = Math.min(0.55, r.charge + dt); r.held = true; }
     else if (r.held) {
-        const pop = 3.6 + r.charge * 6.5;
+        const pop = 4.5 + r.charge * 8;
         r.vx += n.x * pop; r.vy += n.y * pop; r.vz += n.z * pop;
         r.held = false; r.charge = 0;
         takeoff(r, out);
@@ -269,6 +272,8 @@ function takeoff(r: Rider, out: Event[]) {
     // out of a halfpipe's wall: straight up, so one comes down into it again
     const s = -r.z, d = r.x - mid(s);
     if (sectionAt(s).pipe && Math.abs(d) > 7.5 && r.vy > 2) r.vx = -Math.sign(d) * 0.8;
+    // off a kicker's lip: thrown up harder than the snow alone would (arcade air)
+    else if (r.vy > 1.5) r.vy *= LIP;
     out.push({ type: 'takeoff' });
 }
 
@@ -276,9 +281,9 @@ function flying(r: Rider, inp: Input, dt: number, out: Event[]) {
     r.airT += dt;
     r.vy -= G * dt;
     // spins and flips come up to speed, and stop when let go
-    const ease = 1 - Math.exp(-9 * dt);
-    r.spinV += (inp.steer * SPIN - r.spinV) * ease;
-    r.flipV += (inp.pitch * FLIP - r.flipV) * ease;
+    const ease = (on: number) => 1 - Math.exp(-(on ? 9 : 20) * dt);
+    r.spinV += (inp.steer * SPIN - r.spinV) * ease(inp.steer);
+    r.flipV += (inp.pitch * FLIP - r.flipV) * ease(inp.pitch);
     r.spin += r.spinV * dt; r.flip += r.flipV * dt;
     r.grab = inp.grab;
     if (inp.grab > 0 && inp.grab < r.grabT.length) r.grabT[inp.grab]! += dt;
@@ -302,10 +307,10 @@ function land(r: Rider, g: number, out: Event[]) {
     r.vx -= n.x * vn; r.vy -= n.y * vn; r.vz -= n.z * vn;
     const hard = Math.max(0, -vn);
     // landed when the board points along or against the way one goes, and the feet are down
-    const ok = nearest(r.spin, Math.PI) < 0.8 && nearest(r.flip, 2 * Math.PI) < 0.9;
+    const ok = nearest(r.spin, Math.PI) < 0.9 && nearest(r.flip, 2 * Math.PI) < 1.0;
     if (!ok) {
-        r.crashT = 1.7;
-        r.vx *= 0.35; r.vz *= 0.35; r.vy = 0;
+        r.crashT = 1.1;
+        r.vx *= 0.5; r.vz *= 0.5; r.vy = 0;
         r.combo = { points: 0, mult: 0, names: [], quiet: 0 };
         out.push({ type: 'crash' });
         return;

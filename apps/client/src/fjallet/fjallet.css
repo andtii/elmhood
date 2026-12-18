@@ -6,7 +6,7 @@
     background: repeating-conic-gradient(from 0deg at 50% 55%, rgba(255,255,255,0) 0deg 5deg, rgba(255,255,255,0.13) 5.4deg 5.8deg, rgba(255,255,255,0) 6.2deg 11deg);
     -webkit-mask: radial-gradient(ellipse at 50% 55%, transparent 28%, #000 75%); mask: radial-gradient(ellipse at 50% 55%, transparent 28%, #000 75%); }
 .fj::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(5,10,40,0.45)); }
-.fj.fj-turbo::after { background: radial-gradient(ellipse at center, transparent 50%, rgba(255,60,138,0.35)); animation: fj-pulse 0.47s infinite alternate; }
+.fj.fj-turbo::after { background: radial-gradient(ellipse at center, transparent 50%, rgba(255,60,138,0.35)); animation: fj-pulse 0.43s infinite alternate; }
 @keyframes fj-pulse { to { opacity: 0.6; } }
 
 /* the HUD */
@@ -104,3 +104,6 @@
 .fj-btns button.big { width: 96px; height: 96px; font-size: 16px; grid-column: 2; grid-row: 1 / span 2; background: linear-gradient(160deg, rgba(255,60,138,0.65), rgba(122,92,255,0.65)); }
 .fj-btns button.on { background: rgba(255,255,255,0.55); }
 @media (max-width: 640px) { .fj-speed b { font-size: 40px; } .fj-score { font-size: 32px; } .fj-pop b { font-size: 28px; } .fj-meter { bottom: 180px; } }
+.fj-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(255,255,255,0.9), rgba(255,200,240,0.4) 60%, transparent); opacity: 0; z-index: 3; }
+.fj-flash.on { animation: fj-flash 0.35s ease-out; }
+@keyframes fj-flash { from { opacity: 0.85; } to { opacity: 0; } }

@@ -6,11 +6,24 @@ import { STEP, hz, notesAt, type Note } from './score.ts';
 
 const VOL_KEY = 'elmhood:fjallet-volume';
 
+/** A soft clipper's curve: `k` how hard. */
+function curve(k: number): Float32Array<ArrayBuffer> {
+    const n = 1024, out = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; out[i] = Math.tanh(k * x) / Math.tanh(k); }
+    return out;
+}
+
 export class Sound {
     readonly ctx: AudioContext;
     private master: GainNode;
     private music: GainNode;
     private musicTone: BiquadFilterNode;
+    /** what ducks under the kick (all but the drums) */
+    private bus: GainNode;
+    private drums: GainNode;
+    private drive: WaveShaperNode;
+    private bassDrive: WaveShaperNode;
+    private echo: DelayNode;
     private sfx: GainNode;
     private noise: AudioBuffer;
     private verb: ConvolverNode;
@@ -34,9 +47,19 @@ export class Sound {
         const comp = c.createDynamicsCompressor();
         comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
         this.master.connect(comp).connect(c.destination);
-        this.music = c.createGain(); this.music.gain.value = 0.55;
+        this.music = c.createGain(); this.music.gain.value = 0.62;
         this.musicTone = c.createBiquadFilter(); this.musicTone.type = 'lowpass'; this.musicTone.frequency.value = 18000;
         this.music.connect(this.musicTone).connect(this.master);
+        this.bus = c.createGain(); this.bus.connect(this.music);
+        this.drums = c.createGain(); this.drums.gain.value = 0.9; this.drums.connect(this.music);
+        this.drive = c.createWaveShaper(); this.drive.curve = curve(2.5);
+        this.bassDrive = c.createWaveShaper(); this.bassDrive.curve = curve(6); this.bassDrive.oversample = '2x';
+        // an echo on the stabs and the lead, a dotted eighth
+        this.echo = c.createDelay(1); this.echo.delayTime.value = STEP * 3;
+        const fb = c.createGain(); fb.gain.value = 0.32;
+        const eTone = c.createBiquadFilter(); eTone.type = 'lowpass'; eTone.frequency.value = 3000;
+        const eOut = c.createGain(); eOut.gain.value = 0.35;
+        this.echo.connect(eTone).connect(fb).connect(this.echo); eTone.connect(eOut).connect(this.bus);
         this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
         // noise, and a short room for the claps and the lead
         const n = c.sampleRate * 2;
@@ -80,7 +103,8 @@ export class Sound {
         this.timer = window.setInterval(() => this.schedule(), 25);
     }
     /** Muffles the music (a menu, a fall) or opens it. */
-    muffle(on: boolean) { this.musicTone.frequency.setTargetAtTime(on ? 900 : 18000, this.ctx.currentTime, on ? 0.05 : 0.4); }
+    muffle(on: boolean) { this.muffled = on; this.musicTone.frequency.setTargetAtTime(on ? 900 : 18000, this.ctx.currentTime, on ? 0.05 : 0.4); }
+    private muffled = false;
 
     private schedule() {
         while (this.next < this.ctx.currentTime + 0.12) {
@@ -91,79 +115,110 @@ export class Sound {
     }
 
     private play(n: Note, t: number) {
-        const c = this.ctx, len = n.len * STEP;
+        const c = this.ctx, len = n.len * STEP, hot = this.level > 1;
         const env = (g: GainNode, a: number, peak: number, d: number) => {
             g.gain.setValueAtTime(0.0001, t);
-            g.gain.exponentialRampToValueAtTime(peak, t + a);
+            g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
             g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        };
+        const noise = (f: number, type: BiquadFilterType, q: number, peak: number, d: number, to: AudioNode = this.music, rate = 1) => {
+            const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+            s.buffer = this.noise; s.playbackRate.value = rate;
+            fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+            env(g, 0.001, peak, d);
+            s.connect(fl).connect(g).connect(to);
+            s.start(t, Math.random()); s.stop(t + d + 0.05);
+            return { g, fl };
+        };
+        /** Saws `det` cents apart through one filter: a supersaw. */
+        const saws = (m: number, dets: number[], f: BiquadFilterNode, end: number) => {
+            for (const det of dets) {
+                const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det;
+                o.connect(f); o.start(t); o.stop(end);
+            }
         };
         switch (n.v) {
             case 'kick': {
+                // a click, a punchy body falling from 170 to 45 Hz, a little drive
                 const o = c.createOscillator(), g = c.createGain();
-                o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-                env(g, 0.002, 0.95 * n.vel, 0.32);
-                o.connect(g).connect(this.music); o.start(t); o.stop(t + 0.35);
-                // the rest of the track ducks under it
-                this.music.gain.setValueAtTime(0.32, t); this.music.gain.linearRampToValueAtTime(0.55, t + 0.18);
+                o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
+                env(g, 0.001, 1.1 * n.vel, 0.38);
+                o.connect(g).connect(this.drive).connect(this.drums); o.start(t); o.stop(t + 0.4);
+                noise(3500, 'highpass', 0.7, 0.25 * n.vel, 0.012, this.drums);
+                // the rest of the music ducks under it, hard: the pump
+                if (n.vel > 0.6) { this.bus.gain.setValueAtTime(0.25, t); this.bus.gain.linearRampToValueAtTime(1, t + 0.16); }
                 break;
             }
-            case 'clap': case 'hat': case 'open': {
-                const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-                s.buffer = this.noise; s.playbackRate.value = 1;
-                f.type = n.v === 'clap' ? 'bandpass' : 'highpass'; f.frequency.value = n.v === 'clap' ? 1400 : 8000; f.Q.value = n.v === 'clap' ? 1.2 : 0.7;
-                env(g, 0.001, (n.v === 'clap' ? 0.7 : 0.25) * n.vel, n.v === 'open' ? 0.22 : n.v === 'clap' ? 0.18 : 0.05);
-                s.connect(f).connect(g).connect(this.music);
-                if (n.v === 'clap') g.connect(this.verb);
-                s.start(t, Math.random()); s.stop(t + 0.3);
+            case 'snare': {
+                const o = c.createOscillator(), g = c.createGain();
+                o.type = 'triangle'; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.06);
+                env(g, 0.001, 0.5 * n.vel, 0.12);
+                o.connect(g).connect(this.drums); o.start(t); o.stop(t + 0.15);
+                const sn = noise(2200, 'bandpass', 0.8, 0.75 * n.vel, n.vel > 0.6 ? 0.22 : 0.08, this.drums);
+                if (n.vel > 0.6) sn.g.connect(this.verb);
+                break;
+            }
+            case 'hat': noise(9000, 'highpass', 0.8, 0.22 * n.vel, 0.035, this.drums); break;
+            case 'open': noise(8000, 'highpass', 0.6, 0.25 * n.vel, 0.25, this.drums); break;
+            case 'crash': { const x = noise(6000, 'highpass', 0.4, 0.4 * n.vel, 2.2, this.drums, 0.8); x.g.connect(this.verb); break; }
+            case 'rise': {
+                // white noise swept up over the bar into the next phrase
+                const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+                s.buffer = this.noise; s.loop = true; fl.type = 'bandpass'; fl.Q.value = 3;
+                fl.frequency.setValueAtTime(300, t); fl.frequency.exponentialRampToValueAtTime(9000, t + len);
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.28 * n.vel, t + len * 0.95); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.05);
+                s.connect(fl).connect(g).connect(this.bus); g.connect(this.verb); s.start(t); s.stop(t + len + 0.1);
                 break;
             }
             case 'bass': {
-                const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
-                o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = hz(n.m); o2.frequency.value = hz(n.m - 12);
-                f.type = 'lowpass'; f.Q.value = 6;
-                f.frequency.setValueAtTime(this.level > 1 ? 1800 : 1100, t); f.frequency.exponentialRampToValueAtTime(160, t + len);
-                env(g, 0.005, 0.32 * n.vel, len * 0.95);
-                o.connect(f); o2.connect(f); f.connect(g).connect(this.music);
-                o.start(t); o2.start(t); o.stop(t + len); o2.stop(t + len);
+                // a reese: two saws a little apart and a sub, driven, the filter opening on each hit
+                const f = c.createBiquadFilter(), g = c.createGain(), sub = c.createOscillator(), sg = c.createGain();
+                f.type = 'lowpass'; f.Q.value = 7;
+                const top = this.level === 0 ? 500 : hot ? 2600 : 1700;
+                f.frequency.setValueAtTime(top, t); f.frequency.exponentialRampToValueAtTime(140, t + Math.max(0.09, len * 0.9));
+                env(g, 0.003, 0.3 * n.vel, len * 0.95 + 0.03);
+                saws(n.m, [-14, 14], f, t + len + 0.06);
+                f.connect(this.bassDrive).connect(g).connect(this.bus);
+                sub.type = 'sine'; sub.frequency.value = hz(n.m - 12);
+                env(sg, 0.003, 0.4 * n.vel, len * 0.95 + 0.03);
+                sub.connect(sg).connect(this.bus); sub.start(t); sub.stop(t + len + 0.06);
                 break;
             }
-            case 'arp': {
-                const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
-                o.type = 'square'; o.frequency.value = hz(n.m);
-                f.type = 'lowpass'; f.frequency.value = this.level > 1 ? 5200 : 2600; f.Q.value = 3;
-                env(g, 0.003, 0.08 * n.vel, len * 0.9);
-                o.connect(f).connect(g).connect(this.music); g.connect(this.verb);
-                o.start(t); o.stop(t + len);
+            case 'stab': {
+                const f = c.createBiquadFilter(), g = c.createGain();
+                f.type = 'lowpass'; f.Q.value = 4;
+                f.frequency.setValueAtTime(hot ? 7000 : 4500, t); f.frequency.exponentialRampToValueAtTime(600, t + 0.16);
+                env(g, 0.002, 0.05 * n.vel, 0.2);
+                saws(n.m, [-22, -8, 0, 8, 22], f, t + 0.24);
+                f.connect(g).connect(this.bus); g.connect(this.verb); g.connect(this.echo);
                 break;
             }
             case 'pad': {
                 const g = c.createGain(), f = c.createBiquadFilter();
-                f.type = 'lowpass'; f.frequency.value = 1500;
-                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.045 * n.vel, t + 0.3); g.gain.setTargetAtTime(0.0001, t + len - 0.2, 0.15);
-                for (const det of [-9, 0, 9]) {
-                    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n.m); o.detune.value = det;
-                    o.connect(f); o.start(t); o.stop(t + len + 0.6);
-                }
-                f.connect(g).connect(this.music); g.connect(this.verb);
+                f.type = 'lowpass'; f.frequency.value = this.level === 0 ? 900 : 1800;
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.04 * n.vel, t + 0.4); g.gain.setTargetAtTime(0.0001, t + len - 0.2, 0.15);
+                saws(n.m, [-12, 0, 12], f, t + len + 0.6);
+                f.connect(g).connect(this.bus); g.connect(this.verb);
                 break;
             }
             case 'lead': {
                 const g = c.createGain(), f = c.createBiquadFilter();
-                f.type = 'lowpass'; f.frequency.value = 3800; f.Q.value = 2;
-                env(g, 0.01, 0.09 * n.vel, len);
-                for (const det of [-7, 7]) {
-                    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n.m); o.detune.value = det;
-                    o.connect(f); o.start(t); o.stop(t + len + 0.05);
-                }
-                f.connect(g).connect(this.music); g.connect(this.verb);
+                f.type = 'lowpass'; f.frequency.value = 6500; f.Q.value = 3;
+                env(g, 0.006, 0.075 * n.vel, len + 0.05);
+                saws(n.m, [-16, -5, 5, 16], f, t + len + 0.1);
+                // and a square an octave down, for body
+                const o = c.createOscillator(); o.type = 'square'; o.frequency.value = hz(n.m - 12); o.connect(f); o.start(t); o.stop(t + len + 0.1);
+                f.connect(g).connect(this.bus); g.connect(this.verb); g.connect(this.echo);
                 break;
             }
         }
     }
 
     /** The loops, every frame: speed (m/s), how hard the edge bites (0..1), on a rail, in the air. */
-    ride(speed: number, edge: number, grinding: boolean, air: boolean) {
-        const t = this.ctx.currentTime, k = Math.min(1, speed / 35);
+    ride(speed: number, edge: number, grinding: boolean, air: boolean, airT = 0) {
+        const t = this.ctx.currentTime, k = Math.min(1, speed / 45);
+        // in the air the music closes down (the longer the jump, the further), and opens on landing
+        if (!this.muffled) this.musicTone.frequency.setTargetAtTime(air && airT > 0.25 ? Math.max(700, 6000 - airT * 3500) : 18000, t, air ? 0.25 : 0.04);
         this.wind.g.gain.setTargetAtTime(0.02 + 0.22 * k * (air ? 1.3 : 1), t, 0.1);
         this.wind.f.frequency.setTargetAtTime(300 + 1500 * k, t, 0.1);
         this.edge.g.gain.setTargetAtTime(air || grinding ? 0 : 0.18 * edge * Math.min(1, speed / 10), t, 0.05);

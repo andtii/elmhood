@@ -11,11 +11,16 @@ import {
     TorusGeometry, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { LineBasicMaterial, LineSegments, Vector2 } from 'three';
 import { BUMPS, FINISH, LENGTH, PIPE, RAILS, RINGS, START, groundAt, mid, normalAt, railEnds, widthAt, worldOf } from './course.ts';
 import { speedOf, type Gear, type Rider } from './ride.ts';
 
-const SUN = new Vector3(-0.45, 0.42, 0.78).normalize();
-const HORIZON = new Color('#cfe6ff');
+const SUN = new Vector3(-0.55, 0.2, -0.82).normalize();
+const HORIZON = new Color('#f4a88f');
 
 /** A small steady random number for a seed. */
 const rnd = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -40,11 +45,13 @@ function sky(): Mesh {
             uniform vec3 sun; varying vec3 vDir;
             void main(){
                 float h = max(vDir.y, 0.0);
-                vec3 zen = vec3(0.04, 0.18, 0.58), hor = vec3(0.72, 0.85, 0.98);
-                vec3 c = mix(hor, zen, pow(h, 0.55));
+                // golden hour: hot orange at the horizon, through rose, to deep violet overhead
+                vec3 zen = vec3(0.09, 0.06, 0.32), mid = vec3(0.78, 0.32, 0.55), hor = vec3(1.0, 0.62, 0.38);
+                vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h));
+                c = mix(c, zen, smoothstep(0.12, 0.75, h));
                 float s = max(dot(vDir, sun), 0.0);
-                c += vec3(1.0, 0.78, 0.5) * (pow(s, 8.0) * 0.35 + pow(s, 64.0) * 0.6) + vec3(1.0, 0.97, 0.9) * smoothstep(0.9993, 0.9997, s) * 3.0;
-                if (vDir.y < 0.0) c = mix(hor, vec3(0.75, 0.84, 0.95), min(1.0, -vDir.y * 4.0));
+                c += vec3(1.0, 0.55, 0.25) * (pow(s, 6.0) * 0.6 + pow(s, 40.0) * 0.9) + vec3(1.0, 0.92, 0.75) * smoothstep(0.9985, 0.9992, s) * 6.0;
+                if (vDir.y < 0.0) c = mix(hor, vec3(0.55, 0.35, 0.5), min(1.0, -vDir.y * 4.0));
                 gl_FragColor = vec4(c, 1.0);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
@@ -72,7 +79,7 @@ function peaks(): Mesh {
         const snowLine = 0.45 + 0.2 * rnd(k);
         for (let i = 0; i < q.count; i += 3) {
             const yMax = Math.max(q.getY(i), q.getY(i + 1), q.getY(i + 2)), t = (yMax + h / 2) / h;
-            const c = t > snowLine ? new Color('#f4f8ff') : new Color('#5d6b80').lerp(new Color('#8a9bb4'), rnd(k + i));
+            const c = t > snowLine ? new Color('#ffe2d6') : new Color('#3e3560').lerp(new Color('#6e5f93'), rnd(k + i));
             for (let j = 0; j < 3; j++) { col[(i + j) * 3] = c.r; col[(i + j) * 3 + 1] = c.g; col[(i + j) * 3 + 2] = c.b; }
         }
         ng.setAttribute('color', new BufferAttribute(col, 3));
@@ -119,7 +126,7 @@ function snowMaterial(): MeshStandardMaterial {
                 float fade = 1.0 - smoothstep(25.0, 70.0, length(cameraPosition - vWp));
                 gl_FragColor.rgb += vec3(1.0, 0.97, 0.9) * glint * 2.5 * fade;
                 float lum = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11));
-                gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.78, 0.88, 1.12), (1.0 - smoothstep(0.35, 0.85, lum)) * 0.6);`);
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.72, 0.7, 1.25), (1.0 - smoothstep(0.3, 0.9, lum)) * 0.75);`);
     };
     return m;
 }
@@ -198,7 +205,7 @@ function park(): Group {
     }
     if (legGeos.length) g.add(new Mesh(merge(legGeos), legs));
     // the kickers' and tables' lips: a bright line, so one sees where the jump ends
-    const lip = new MeshStandardMaterial({ color: '#ff6a1a', emissive: '#ff4d00', emissiveIntensity: 0.35, roughness: 0.6 });
+    const lip = new MeshStandardMaterial({ color: '#ff6a1a', emissive: '#ff3d00', emissiveIntensity: 2.2, roughness: 0.6 });
     for (const b of BUMPS) {
         if (b.kind === 'roller') continue;
         const s = b.s0 + b.len, x = mid(s) + b.d, y = groundAt(x, -s - 0.05);
@@ -214,7 +221,7 @@ function rings(): { group: Group; tori: Mesh[] } {
     const halo = new MeshBasicMaterial({ color: '#7fe9ff', transparent: true, opacity: 0.18, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
     for (const r of RINGS) {
         const [x, y, z] = worldOf(r.s, r.d, r.h);
-        const mat = new MeshStandardMaterial({ color: '#2ee6ff', emissive: '#18d0ff', emissiveIntensity: 1.6, metalness: 0.3, roughness: 0.3 });
+        const mat = new MeshStandardMaterial({ color: '#2ee6ff', emissive: '#18d0ff', emissiveIntensity: 3.2, metalness: 0.3, roughness: 0.3 });
         const t = new Mesh(new TorusGeometry(r.r, 0.16, 12, 48), mat);
         t.position.set(x, y, z);
         const h = new Mesh(new TorusGeometry(r.r, 0.55, 8, 48), halo);
@@ -465,6 +472,100 @@ function snowfall(): Points {
     return pts;
 }
 
+/** Neon posts along both edges of the run, pink and cyan by turns: they glow (bloom) and show its line. */
+function neon(): Group {
+    const g = new Group(), post = new CylinderGeometry(0.07, 0.07, 1.4, 6).translate(0, 0.7, 0), cap = new BoxGeometry(0.22, 0.5, 0.22).translate(0, 1.55, 0);
+    const spots: [number, number, number, number][] = [];
+    let k = 0;
+    for (let s = 24; s < FINISH + 30; s += 9) for (const side of [-1, 1]) {
+        if (s > PIPE.from - 8 && s < PIPE.to + 8) continue;
+        const x = mid(s) + side * (widthAt(s) / 2 + 0.6);
+        spots.push([x, groundAt(x, -s), -s, k++ % 2]);
+    }
+    const e = new Object3D();
+    const posts = new InstancedMesh(post, new MeshStandardMaterial({ color: '#1d1b33', metalness: 0.6, roughness: 0.4 }), spots.length);
+    const caps = [new Color(4, 0.5, 2.2), new Color(0.4, 2.6, 4)].map((c, i) => new InstancedMesh(cap, new MeshBasicMaterial({ color: c, toneMapped: false }), spots.filter((p) => p[3] === i).length));
+    const n = [0, 0];
+    spots.forEach(([x, y, z, c], i) => {
+        e.position.set(x, y, z); e.updateMatrix();
+        posts.setMatrixAt(i, e.matrix); caps[c]!.setMatrixAt(n[c]!++, e.matrix);
+    });
+    g.add(posts, ...caps);
+    return g;
+}
+
+/** The line the board draws in the snow behind it: a glowing ribbon, cyan, pink in the turbo. */
+class Trail {
+    readonly mesh: Mesh;
+    private pts: { x: number; y: number; z: number; sx: number; sz: number; on: boolean }[] = [];
+    private pos: Float32Array; private col: Float32Array;
+    constructor(private n = 90) {
+        const g = new BufferGeometry();
+        this.pos = new Float32Array(n * 2 * 3); this.col = new Float32Array(n * 2 * 3);
+        g.setAttribute('position', new BufferAttribute(this.pos, 3));
+        g.setAttribute('color', new BufferAttribute(this.col, 3));
+        const idx: number[] = [];
+        for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        g.setIndex(idx);
+        this.mesh = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false }));
+        this.mesh.frustumCulled = false;
+    }
+    push(r: Rider, turbo: boolean) {
+        const on = !r.air && !r.grind && r.crashT <= 0 && speedOf(r) > 3;
+        const sx = Math.cos(r.yaw) * 0.16, sz = -Math.sin(r.yaw) * 0.16;
+        this.pts.unshift({ x: r.x, y: r.y + 0.04, z: r.z, sx, sz, on });
+        if (this.pts.length > this.n) this.pts.pop();
+        const c = turbo ? [3.2, 0.5, 2.0] : [0.4, 2.0, 3.0];
+        for (let i = 0; i < this.n; i++) {
+            const p = this.pts[Math.min(i, this.pts.length - 1)]!, f = p.on ? (1 - i / this.n) ** 1.6 : 0;
+            for (let j = 0; j < 2; j++) {
+                const k = (i * 2 + j) * 3, sg = j ? 1 : -1;
+                this.pos[k] = p.x + p.sx * sg; this.pos[k + 1] = p.y; this.pos[k + 2] = p.z + p.sz * sg;
+                this.col[k] = c[0]! * f; this.col[k + 1] = c[1]! * f; this.col[k + 2] = c[2]! * f;
+            }
+        }
+        this.mesh.geometry.getAttribute('position').needsUpdate = true;
+        this.mesh.geometry.getAttribute('color').needsUpdate = true;
+    }
+}
+
+/** Streaks of wind past the camera at speed. */
+class Streaks {
+    readonly lines: LineSegments;
+    private base: Float32Array; private pos: Float32Array;
+    private mat: LineBasicMaterial;
+    constructor(private n = 160) {
+        this.base = new Float32Array(n * 3); this.pos = new Float32Array(n * 6);
+        for (let i = 0; i < n; i++) {
+            const a = rnd(i * 3) * Math.PI * 2, rr = 2.5 + rnd(i * 3 + 1) * 9;
+            this.base[i * 3] = Math.cos(a) * rr; this.base[i * 3 + 1] = Math.sin(a) * rr * 0.7 + 1; this.base[i * 3 + 2] = rnd(i * 3 + 2) * 60 - 30;
+        }
+        const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(this.pos, 3));
+        this.mat = new LineBasicMaterial({ color: new Color(1.4, 1.3, 1.5), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+        this.lines = new LineSegments(g, this.mat);
+        this.lines.frustumCulled = false;
+    }
+    tick(cam: PerspectiveCamera, r: Rider, dt: number, k: number) {
+        this.mat.opacity += (k * 0.55 - this.mat.opacity) * (1 - Math.exp(-5 * dt));
+        this.lines.visible = this.mat.opacity > 0.02;
+        if (!this.lines.visible) return;
+        const v = speedOf(r) || 1, ux = r.vx / v, uy = r.vy / v, uz = r.vz / v;
+        // a frame round the way one goes: across (ax, az), up, along
+        const ax = -uz, az = ux, len = 0.6 + v * 0.06;
+        for (let i = 0; i < this.n; i++) {
+            let along = this.base[i * 3 + 2]! - (this.t * v) % 60;
+            if (along < -30) along += 60;
+            const x = cam.position.x + ax * this.base[i * 3]! + ux * along, y = cam.position.y + this.base[i * 3 + 1]! + uy * along, z = cam.position.z + az * this.base[i * 3]! + uz * along;
+            const o = i * 6;
+            this.pos[o] = x; this.pos[o + 1] = y; this.pos[o + 2] = z;
+            this.pos[o + 3] = x - ux * len; this.pos[o + 4] = y - uy * len; this.pos[o + 5] = z - uz * len;
+        }
+        this.t += dt;
+        this.lines.geometry.getAttribute('position').needsUpdate = true;
+    }
+    private t = 0;
+}
+
 // ---------- the whole ----------
 
 export class FjallScene {
@@ -480,6 +581,12 @@ export class FjallScene {
     private camLook = new Vector3();
     private shake = 0;
     private t = 0;
+    private roll = 0;
+    private trail = new Trail();
+    private streaks = new Streaks();
+    /** the glow (bloom); none on a phone */
+    private composer: EffectComposer | null = null;
+    private bloom: UnrealBloomPass | null = null;
 
     constructor(canvas: HTMLCanvasElement, gear: Gear, look: RiderLook, light: boolean) {
         this.renderer = new WebGLRenderer({ canvas, antialias: !light, powerPreference: 'high-performance' });
@@ -489,13 +596,13 @@ export class FjallScene {
         this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFSoftShadowMap;
         const s = this.scene;
         s.background = HORIZON;
-        s.fog = new Fog(HORIZON, 140, 1400);
+        s.fog = new Fog(HORIZON, 120, 1300);
         s.add(sky());
         // shine on the metal: the sky, baked once
         const pm = new PMREMGenerator(this.renderer), envScene = new Scene(); envScene.add(sky());
         s.environment = pm.fromScene(envScene, 0.02).texture; pm.dispose();
-        s.add(new HemisphereLight('#9cc4ff', '#dfe8f5', 0.42));
-        this.sun = new DirectionalLight('#fff1d6', 3.1);
+        s.add(new HemisphereLight('#7d6cff', '#ffc9a8', 0.55));
+        this.sun = new DirectionalLight('#ffad6b', 3.6);
         this.sun.castShadow = true;
         this.sun.shadow.mapSize.set(light ? 1024 : 2048, light ? 1024 : 2048);
         const sc = this.sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 160;
@@ -507,8 +614,17 @@ export class FjallScene {
         s.add(park(), forest(), flags());
         const r = rings(); this.ringMeshes = r.tori; s.add(r.group);
         s.add(arch(START + 26, 'PARADISFJÄLLET', '#ff3c8a'), arch(FINISH, 'MÅL', '#19c3ff'));
+        s.add(neon());
         this.rider = new RiderModel(gear, look);
-        s.add(this.rider.root, this.spray.points, this.fall);
+        s.add(this.rider.root, this.spray.points, this.fall, this.trail.mesh, this.streaks.lines);
+        if (!light) {
+            const c = new EffectComposer(this.renderer);
+            c.addPass(new RenderPass(s, this.camera));
+            this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.75, 0.55, 0.82);
+            c.addPass(this.bloom);
+            c.addPass(new OutputPass());
+            this.composer = c;
+        }
     }
 
     /** A new rider (another gear or look); the old one goes. */
@@ -519,7 +635,11 @@ export class FjallScene {
         this.scene.add(this.rider.root);
     }
 
-    resize(w: number, h: number) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+    resize(w: number, h: number) {
+        this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+        const pr = this.renderer.getPixelRatio();
+        this.composer?.setPixelRatio(pr); this.composer?.setSize(w, h);
+    }
     bump(k: number) { this.shake = Math.max(this.shake, k); }
 
     /** Snaps the camera behind the rider (a start, a restart). */
@@ -530,13 +650,13 @@ export class FjallScene {
     }
 
     /** One frame: the rider, the camera, the rings, the snow; then draws. */
-    draw(r: Rider, dt: number, crouch: number, edge: number, boosting: boolean) {
+    draw(r: Rider, dt: number, crouch: number, edge: number, boosting: boolean, steer = 0) {
         this.t += dt;
         this.rider.pose(r, crouch, this.t);
         const v = speedOf(r), hv = Math.hypot(r.vx, r.vz);
         // the camera: behind where one goes, a little above, farther and wider with speed
         const head = hv > 1.5 && !r.grind ? Math.atan2(-r.vx, -r.vz) : r.yaw + (r.switch ? Math.PI : 0) + (r.grind && r.gear === 'board' ? -Math.PI / 2 : 0);
-        const dist = 6.2 + Math.min(4, v * 0.09) + (r.air ? 1.5 : 0), height = 2.4 + (r.air ? 1.2 : 0);
+        const dist = 5.2 + Math.min(4.5, v * 0.08) + (r.air ? 1.8 : 0), height = 1.9 + (r.air ? 1.3 : 0);
         const want = new Vector3(r.x + Math.sin(head) * dist, r.y + height, r.z + Math.cos(head) * dist);
         const gy = groundAt(want.x, want.z) + 1.2;
         if (want.y < gy) want.y = gy;
@@ -545,8 +665,12 @@ export class FjallScene {
         this.camLook.lerp(new Vector3(r.x, r.y + 1.1, r.z), 1 - Math.exp(-12 * dt));
         this.camera.position.copy(this.camPos);
         if (this.shake > 0) { this.camera.position.x += (Math.random() - 0.5) * this.shake; this.camera.position.y += (Math.random() - 0.5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2.5); }
+        // lean into the turns
+        this.roll += ((r.air ? 0 : -steer * Math.min(1, v / 25) * 0.09) - this.roll) * (1 - Math.exp(-4 * dt));
+        this.camera.up.set(0, 1, 0);
         this.camera.lookAt(this.camLook);
-        const fov = 62 + Math.min(16, v * 0.32) + (boosting ? 7 : 0) + (r.turbo > 0 ? 4 : 0);
+        this.camera.rotateZ(this.roll);
+        const fov = 60 + Math.min(28, v * 0.42) + (boosting ? 9 : 0) + (r.turbo > 0 ? 5 : 0);
         this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-4 * dt));
         this.camera.updateProjectionMatrix();
         // the sun's shadow follows the rider
@@ -570,7 +694,10 @@ export class FjallScene {
         const fp = this.fall.geometry.getAttribute('position') as BufferAttribute;
         for (let i = 0; i < fp.count; i++) { let y = fp.getY(i) - dt * 1.2; if (y < -10) y += 40; fp.setY(i, y); }
         fp.needsUpdate = true;
-        this.renderer.render(this.scene, this.camera);
+        this.trail.push(r, r.turbo > 0);
+        this.streaks.tick(this.camera, r, dt, Math.max(0, Math.min(1, (v - 18) / 25)) + (boosting ? 0.4 : 0));
+        if (this.bloom) this.bloom.strength = 0.7 + (r.turbo > 0 ? 0.35 : 0) + (boosting ? 0.15 : 0);
+        if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.camera);
     }
     /** A puff of snow where the rider is (a landing, a fall). */
     puff(r: Rider, k: number) { this.spray.emit(r.x, r.y, r.z, r.vx * 0.2, 2, r.vz * 0.2, Math.round(20 * k), 4); }
@@ -583,6 +710,7 @@ export class FjallScene {
             for (const x of mats) { for (const v of Object.values(x)) if (v && typeof v === 'object' && 'isTexture' in v) (v as { dispose(): void }).dispose(); x.dispose(); }
         });
         this.scene.environment?.dispose();
+        this.composer?.dispose();
         this.renderer.dispose();
         this.renderer.forceContextLoss();
     }

@@ -39,12 +39,12 @@ describe('riding Paradisfjället', () => {
         let top = 0;
         const ev = ride(r, () => ({}), (x) => { top = Math.max(top, speedOf(x)); return x.finished !== null; });
         expect(r.finished).not.toBeNull();
-        expect(r.finished!).toBeGreaterThan(50);
-        expect(r.finished!).toBeLessThan(130);
+        expect(r.finished!).toBeGreaterThan(35);
+        expect(r.finished!).toBeLessThan(100);
         expect(ev.filter((e) => e.type === 'crash')).toHaveLength(0);
         expect(ev.filter((e) => e.type === 'section').map((e) => (e as { name: string }).name)).toContain('Halfpipen');
-        expect(top * 3.6).toBeGreaterThan(70);
-        expect(top * 3.6).toBeLessThan(170);
+        expect(top * 3.6).toBeGreaterThan(120);
+        expect(top * 3.6).toBeLessThan(230);
         expect(ev.at(-1)).toMatchObject({ type: 'finish' });
         expect(-r.z).toBeGreaterThanOrEqual(FINISH);
     });
@@ -52,7 +52,7 @@ describe('riding Paradisfjället', () => {
         const k = BUMPS.find((b) => b.kind === 'kicker' && b.h > 2.5)!;
         const r = at(k.s0 - 25, k.d, 17);
         let air = 0;
-        const ev = ride(r, (x) => (x.air ? { steer: Math.abs(x.spin) < 2 * Math.PI - 0.3 ? 1 : 0, grab: 1 } : { steer: 0 }), (x, e) => { air = Math.max(air, x.airT); return e.some((v) => v.type === 'land' || v.type === 'crash'); }, 12);
+        const ev = ride(r, (x) => (x.air ? { steer: Math.abs(x.spin) < 2 * Math.PI - 0.6 ? 1 : 0, grab: 1 } : { steer: 0 }), (x, e) => { air = Math.max(air, x.airT); return e.some((v) => v.type === 'land' || v.type === 'crash'); }, 12);
         expect(air).toBeGreaterThan(0.9);
         const t = ev.find((e) => e.type === 'trick') as { name: string; points: number } | undefined;
         expect(t?.name).toBe('360 Indy');
