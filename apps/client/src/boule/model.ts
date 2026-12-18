@@ -1,4 +1,4 @@
-// What a boule court looks like (section 60): raked pale gravel inside a low frame of tarred
+// What a boule court looks like (section 62): raked pale gravel inside a low frame of tarred
 // boards, a white throwing ring near the near end, and its balls: steel boules with a coloured ring
 // on the gravel under each (the side's colour), and the bright yellow jack. In the court's own frame:
 // x across, y up from the gravel, z along the court (the throwing end at -z), as the simulation's

@@ -1,4 +1,4 @@
-// Boule's sounds, made on the spot (section 60): steel on steel (a bright clack with a ring after
+// Boule's sounds, made on the spot (section 62): steel on steel (a bright clack with a ring after
 // it), the jack's dry tock, the crunch of a ball landing in the gravel and its roll, the dull thud
 // of a board. Through the soundscape's bus, as shuffleboard's (shuffle/sound.ts).
 import { ambienceBus } from '../ambience/bus.ts';

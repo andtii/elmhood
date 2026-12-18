@@ -1,4 +1,4 @@
-// Boule's state on the page (section 60): the card of the court I play at or stand by, the throw
+// Boule's state on the page (section 62): the card of the court I play at or stand by, the throw
 // being aimed (direction, power, loft, skruv), what the camera does. As shuffleboard's (shuffle/store.ts).
 import type { Board, BouleCard } from '@elmhood/protocol';
 import { atMyTable, gameStore } from '../games/gameStore.ts';
