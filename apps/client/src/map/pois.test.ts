@@ -41,8 +41,8 @@ describe('the places on the map: only those with a room one can go into', () => 
     const tiles = readdirSync(`${process.cwd()}/../../town/tiles`).filter((id) => existsSync(`${process.cwd()}/../../town/tiles/${id}/halls.ts`));
     const roomsP = Promise.all(tiles.map(async (id) => {
         const t = town(`tiles/${id}/tile.gen.json`) as GenTile;
-        const m = (await import(`../../../../town/tiles/${id}/halls.ts`)) as { halls(t: GenTile): { floor: [number, number][] }[] };
-        return [...withRooms(t.buildings, m.halls(t).map((h) => h.floor))];
+        const m = (await import(`../../../../town/tiles/${id}/halls.ts`)) as { halls(t: GenTile): { floor: [number, number][]; mark?: false }[] };
+        return [...withRooms(t.buildings, m.halls(t).filter((h) => h.mark !== false).map((h) => h.floor))];
     })).then((l) => new Set(l.flat()));
     const marks = async (f: string) => { const rooms = await roomsP; return placePois(places(f), hand, (p) => !!p.b && rooms.has(p.b)); };
 

@@ -241,7 +241,7 @@ export const Lekar = component((ctx) => {
                 {board && g.phase === 'counting' && (
                     <div class="lk-big dg-countdown"><div class="lk-count">{Math.max(1, s)}</div><div>{titleOf(g)} börjar!</div></div>
                 )}
-                {g && !isHide(g) && g.kind !== 'minigolf' && g.kind !== 'pool' && g.kind !== 'shuffleboard' && g.phase === 'playing' && !isOpen('lekar') && !myCard() && (
+                {g && !isHide(g) && g.kind !== 'minigolf' && g.kind !== 'pool' && g.kind !== 'shuffleboard' && g.kind !== 'basket' && g.phase === 'playing' && !isOpen('lekar') && !myCard() && (
                     <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
                 )}
                 <GolfHud />

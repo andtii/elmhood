@@ -5,6 +5,7 @@ import { golfPromptShown } from '../discgolf/GolfHud.tsx';
 import { miniPromptShown } from '../minigolf/store.ts';
 import { poolPromptShown } from '../pool/store.ts';
 import { shufPromptShown } from '../shuffle/store.ts';
+import { bkPromptShown } from '../basket/store.ts';
 import { arcadePromptShown } from '../arcade/store.ts';
 import { hallUi } from '../hall/notes.ts';
 import { emotes } from '../emotes/state.ts';
@@ -18,7 +19,7 @@ import { mapState } from '../map/store.ts';
 import { advPromptShown } from '../adventure/store.ts';
 
 /** Another prompt than Liatorp Adventures', or something that covers the place, is up. */
-export const promptTakenByOthers = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || poolPromptShown() || shufPromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
+export const promptTakenByOthers = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || poolPromptShown() || shufPromptShown() || bkPromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
     || mapState.open || emotes.open || searchUi.isOpen() || hub.open || lobbyScreen.open || afterShown() || lateShown();
 
 /** Another prompt, or something that covers the place, is up. */

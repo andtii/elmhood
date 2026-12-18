@@ -17,6 +17,7 @@ import type { CourtMsg, CourtOutMsg } from './court.ts';
 import type { MatchMsg, MatchOutMsg } from './match.ts';
 import type { PoolMsg, PoolCardMsg } from './pool.ts';
 import type { ShufMsg, ShufCardMsg } from './shuffle.ts';
+import type { BkMsg, BkCardMsg } from './basket.ts';
 import type { ArcadeMsg, ArcadeOutMsg } from './arcade.ts';
 
 export const PROTOCOL_VERSION = 5;
@@ -105,6 +106,7 @@ export type ClientMessage =
   | CourtMsg                                        // badminton: a pad to the host, a frame from it, the end (court.ts)
   | MatchMsg                                        // a match the server runs: what we hold (match.ts)
   | PoolMsg                                         // pool: a shot, the computer's strength (pool.ts)
+  | BkMsg                                           // basket: a shot, the game, the computer, the team (basket.ts)
   | ShufMsg                                         // shuffleboard: a throw, the computer's strength (shuffle.ts)
   | ArcadeMsg                                       // the arcade's machines for more than one: seats and the relay (arcade.ts)
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
@@ -139,6 +141,7 @@ export type ServerMessage =
   | CourtOutMsg                                     // badminton: a pad or a frame from the other player (court.ts)
   | MatchOutMsg                                     // a match the server runs: who sits where, a frame, the end (match.ts)
   | PoolCardMsg                                     // pool: your table's card, or the one you watch (pool.ts)
+  | BkCardMsg                                       // basket: your hoop's card, or the one you watch (basket.ts)
   | ShufCardMsg                                     // shuffleboard: your table's card, or the one you watch (shuffle.ts)
   | ArcadeOutMsg                                    // the seats of your machine, a pad to its host, a frame from it (arcade.ts)
   | { type: 'notice'; sender: string; senderName: string; kind: NoticeKind; game?: number } // from the player with public id `sender`

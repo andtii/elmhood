@@ -61,6 +61,7 @@
 //   __elmhood.busSkipTo(s)   under ?buses=H, move the buses' clock on to s seconds into its day (never back): how far (s)
 //   __elmhood.busSound()     the buses' sounds (buses/sound.ts): the cab's sound runs, what was played lately
 //   __elmhood.shuffle()      shuffleboard: the tables, the card, the prompt, the aim
+//   __elmhood.basket()       basket: the courts, the card, the shot, the prompt, the aim
 //   __elmhood.pool()         pool: the tables, the card of mine or the one I stand by, the prompt, the aim
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
@@ -90,6 +91,7 @@
 import { solidLater } from './physics/later.ts';
 import { poolProbe } from './pool/Pool.tsx';
 import { shuffleProbe } from './shuffle/Shuffle.tsx';
+import { basketProbe } from './basket/Basket.tsx';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { hud, me, travel, teleport } from './state.ts';
@@ -270,6 +272,7 @@ export function installProbe() {
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
         pool: () => poolProbe(),
         shuffle: () => shuffleProbe(),
+        basket: () => basketProbe(),
         bus: busProbe,
         busSkipTo,
         /** the view from outside the bus or train one sits in: offered, on, where the camera is */

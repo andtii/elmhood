@@ -71,6 +71,9 @@ export type Hall = {
      *  whoever ends up under its floor, when no sliding door of `doors` is its way in (a pub's swinging
      *  one, a cellar). A cellar's `ceilingY` reaches the floor above, so its stairs are inside too. */
     out?: { x: number; z: number; yaw: number };
+    /** false: its building gets no place mark on the map for it (a school's sports hall with a game's
+     *  court in it: the game's own mark at its door, games/spots.ts TABLE_DOORS, stands for it) */
+    mark?: false;
 };
 
 export type HallsModule = { halls: (tile: GenTile) => Hall[] };
