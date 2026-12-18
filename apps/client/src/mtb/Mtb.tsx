@@ -83,23 +83,37 @@ function footSign(t: MtbTrail, posts: MeshStandardMaterial): Group | null {
     return group;
 }
 
-/** A dirt kicker on the trail for the BMXes (into `m`, and solid into `solid`): a wedge from the
- *  ground at its foot up to its lip, and straight down behind; false without ground. */
+/** A kicker of dirt (into `m` and, solid, `solid`), laid on the ground as it is: its face sampled along
+ *  and across, so it follows the hill both down the trail and across it, curving up to its lip (a
+ *  transition, not a flat wedge), with skirts down into the ground at its sides and behind the lip. */
 function buildJump(m: MeshBuilder, solid: MeshBuilder, j: Jump): boolean {
-    const rx = -j.uz, rz = j.ux, hw = j.w / 2;
-    const at = (along: number, across: number, up: number): V3 | null => {
-        const x = j.x + j.ux * along + rx * across, z = j.z + j.uz * along + rz * across, g = heightAt(x, z);
-        return g == null ? null : [x, g + up, z];
-    };
-    const fl = at(0, -hw, -0.05), fr = at(0, hw, -0.05), ll = at(j.len, -hw, j.h), lr = at(j.len, hw, j.h);
-    const bl = at(j.len, -hw, -0.3), br = at(j.len, hw, -0.3);
-    if (!fl || !fr || !ll || !lr || !bl || !br) return false;
-    const slope = j.h / j.len, up: V3 = [-j.ux * slope, 1, -j.uz * slope];
+    const rx = -j.uz, rz = j.ux, hw = j.w / 2, ALONG = 8, ACROSS = 4, SINK = 0.4;
+    const ground = (along: number, across: number) => heightAt(j.x + j.ux * along + rx * across, j.z + j.uz * along + rz * across);
+    const pt = (along: number, across: number, y: number): V3 => [j.x + j.ux * along + rx * across, y, j.z + j.uz * along + rz * across];
+    // the face's height over the ground: from flush at its foot up to `h` at the lip, steepest at the lip
+    const rise = (t: number) => j.h * t * t * (1.6 - 0.6 * t);
+    const top: V3[][] = [], low: V3[][] = [];
+    for (let a = 0; a <= ALONG; a++) {
+        const t = a / ALONG, al = t * j.len, row: V3[] = [], lrow: V3[] = [];
+        for (let c = 0; c <= ACROSS; c++) {
+            const ac = -hw + (c / ACROSS) * j.w, g = ground(al, ac);
+            if (g == null) return false;
+            row.push(pt(al, ac, g + rise(t) + (a === 0 ? -0.04 : 0.02)));
+            lrow.push(pt(al, ac, g - SINK));
+        }
+        top.push(row); low.push(lrow);
+    }
+    const out = (x: number, y: number, zz: number): V3 => [x, y, zz];
     for (const b of [m, solid]) {
-        b.quad(fl, fr, lr, ll, DIRT, up);
-        b.quad(ll, lr, br, bl, DIRT_EDGE, [j.ux, 0, j.uz]);
-        b.quad(fl, ll, bl, fl, DIRT_EDGE, [-rx, 0, -rz]);
-        b.quad(fr, br, lr, fr, DIRT_EDGE, [rx, 0, rz]);
+        for (let a = 0; a < ALONG; a++) for (let c = 0; c < ACROSS; c++)
+            b.quad(top[a]![c]!, top[a]![c + 1]!, top[a + 1]![c + 1]!, top[a + 1]![c]!, DIRT, out(0, 1, 0));
+        for (let a = 0; a < ALONG; a++) {
+            // the sides, down into the ground
+            b.quad(top[a]![0]!, top[a + 1]![0]!, low[a + 1]![0]!, low[a]![0]!, DIRT_EDGE, out(-rx, 0, -rz));
+            b.quad(top[a + 1]![ACROSS]!, top[a]![ACROSS]!, low[a]![ACROSS]!, low[a + 1]![ACROSS]!, DIRT_EDGE, out(rx, 0, rz));
+        }
+        // behind the lip, down into the ground
+        for (let c = 0; c < ACROSS; c++) b.quad(top[ALONG]![c + 1]!, top[ALONG]![c]!, low[ALONG]![c]!, low[ALONG]![c + 1]!, DIRT_EDGE, out(j.ux, 0, j.uz));
     }
     return true;
 }
