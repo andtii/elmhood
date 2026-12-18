@@ -28,7 +28,7 @@ function ledPattern(): HTMLCanvasElement {
 }
 
 /** Text cut to `max` px wide with "…", on one line. */
-function fit(g: CanvasRenderingContext2D, s: string, max: number): string {
+export function fit(g: CanvasRenderingContext2D, s: string, max: number): string {
     if (g.measureText(s).width <= max) return s;
     let lo = 0, hi = s.length;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (g.measureText(s.slice(0, mid) + '…').width <= max) lo = mid; else hi = mid - 1; }
@@ -36,7 +36,7 @@ function fit(g: CanvasRenderingContext2D, s: string, max: number): string {
 }
 
 /** Up to `lines` lines of `s` in `max` px, the last one cut with "…". */
-function wrap(g: CanvasRenderingContext2D, s: string, max: number, lines: number): string[] {
+export function wrap(g: CanvasRenderingContext2D, s: string, max: number, lines: number): string[] {
     const out: string[] = [];
     let line = '';
     const words = s.split(' ');

@@ -38,6 +38,7 @@ import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
 import { readBoard, WishesFeed, WISHES_PATH } from '../../packages/protocol/src/wishes.ts';
+import { FolkanFeed, FOLKAN_PAGE, FOLKAN_PATH } from '../../packages/protocol/src/folkan.ts';
 import { DOTS_PATH, handleDots, memoryDotStore } from '../../packages/protocol/src/dots.ts';
 import type { RadioManifest } from '../../packages/protocol/src/radio.ts';
 
@@ -75,7 +76,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), newsFiles(), prefetchGame()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -758,4 +759,21 @@ function devPhotos(): Plugin {
         });
     };
     return { name: 'elmhood:dev-photos', configureServer: mw, configurePreviewServer: mw };
+}
+
+/** /folkan in dev and preview: Folkets Hus' programme, read as the Worker's Durable Object reads it on
+ *  elmhood.com (at most once a week; here once per dev server; pictures in memory), or the file ELMHOOD_FOLKAN
+ *  names (then no pictures). */
+function devFolkan(): Plugin {
+    const file = process.env.ELMHOOD_FOLKAN;
+    const feed = new FolkanFeed({ fetch: file ? async (u) => (u === FOLKAN_PAGE ? new Response(readFileSync(file, 'utf8')) : new Response('', { status: 404 })) : fetch });
+    const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
+        server.middlewares.use(FOLKAN_PATH, async (req, res) => {
+            const r = await feed.reply(req.url ?? '/');        // only its ?img= is read
+            r.headers.forEach((v, k) => res.setHeader(k, v));
+            res.statusCode = r.status;
+            res.end(Buffer.from(await r.arrayBuffer()));
+        });
+    };
+    return { name: 'elmhood:dev-folkan', configureServer: mw, configurePreviewServer: mw };
 }
