@@ -55,6 +55,11 @@ export type Species = {
         dip: number;       // how much the body sinks with the head down
     };
     youngTint?: Color;
+    /** a part on the head that only the males carry (a bull moose's antlers), in the head's frame */
+    headgear?: () => BufferGeometry;
+    /** called (on this client only) when one of them first looks up at the local player, with its
+     *  place and how far off the player is: a call, a snort */
+    onAlert?: (x: number, y: number, z: number, dist: number) => void;
     /** drawn within this distance of the player (m) */
     view: number;
     /** how coarse it is from farther off (m, coarse.ts) */
@@ -73,6 +78,7 @@ type Local = {
     flee: number; dirX: number; dirZ: number; rest: number;
     x: number; z: number; y: number; yaw: number; speed: number;
     gait: number; head: number;
+    watching: boolean;
 };
 
 const tmp = new Matrix4();
@@ -120,9 +126,12 @@ export function animalLayer(S: Species) {
         root.name = S.name;
         const geos = S.parts();
         const far = { body: coarse(geos.body, S.far), head: coarse(geos.head, S.far * 0.7), leg: coarse(geos.leg, S.far * 0.3) };
+        const gear = S.headgear?.();
+        const gears = gear ? [gear, coarse(gear, S.far * 0.5)] : [];
         const pools = [geos, far].map((g, i) => ({
             bodies: new Pool(g.body, S.material, root, 32, i === 0), heads: new Pool(g.head, S.material, root, 32, i === 0),
             legs: new Pool(g.leg, S.material, root, 128, i === 0),
+            gear: gears[i] ? new Pool(gears[i], S.material, root, 8, i === 0) : null,
         }));
         const three = useThree(), frustum = new Frustum(), view = new Matrix4(), ball = new Sphere(new Vector3(), 2);
         const tint = S.youngTint ?? WHITE;
@@ -165,7 +174,7 @@ export function animalLayer(S: Species) {
                     let L = locals.get(key);
                     const fresh = !L;
                     if (!L) {
-                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), head: 0 };
+                        L = { fx: 0, fz: 0, flee: 0, dirX: 0, dirZ: 0, rest: 0, x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, gait: Math.random(), head: 0, watching: false };
                         locals.set(key, L);
                     }
                     // reacting to the local player
@@ -199,6 +208,8 @@ export function animalLayer(S: Species) {
                     else if (!pose.moving) wantYaw = pose.yaw;
                     const watching = !CALM && near && dist < S.alert && L.flee <= 0;
                     if (watching && L.speed < 0.3) wantYaw = Math.atan2(dx, dz); // face the player
+                    if (watching && !L.watching && S.onAlert) S.onAlert(x, ground, z, dist);
+                    L.watching = watching;
                     L.yaw += wrapAngle(wantYaw - L.yaw) * Math.min(1, dt * (L.speed > 3 ? 8 : 3));
                     L.x = x; L.z = z; L.y = ground;
                     // solid near the player: two capsules along the body (MoverBodies.tsx)
@@ -227,7 +238,7 @@ export function animalLayer(S: Species) {
                     // far off, only what the camera sees; near by, also what may throw a shadow into its picture
                     const close = Math.hypot(x - px, z - pz) < NEAR;
                     if (!close && !frustum.intersectsSphere((ball.center.set(x, ground + 0.5, z), ball))) continue;
-                    const { bodies, heads, legs } = pools[close ? 0 : 1];
+                    const { bodies, heads, legs, gear: gearPool } = pools[close ? 0 : 1];
 
                     const c = mem.young ? tint : WHITE;
                     const s = S.size * k;
@@ -241,6 +252,7 @@ export function animalLayer(S: Species) {
                     e.set(headPitch, sway, 0);
                     part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y, S.rig.neck.z);
                     heads.push(tmp.multiplyMatrices(m, part), c);
+                    if (gearPool && mem.male) gearPool.push(tmp, c);
                     S.rig.legs.forEach(([lx, ly, lz], li) => {
                         const fore = li < 2;
                         const off = bounding ? (fore ? 0 : 0.5) + (li % 2) * 0.08 : [0.25, 0.75, 0, 0.5][li];
@@ -251,13 +263,14 @@ export function animalLayer(S: Species) {
                     });
                 }
             }
-            for (const q of pools) { q.bodies.flush(); q.heads.flush(); q.legs.flush(); }
+            for (const q of pools) { q.bodies.flush(); q.heads.flush(); q.legs.flush(); q.gear?.flush(); }
         });
 
         ctx.onUnmounted(() => {
             solid.n = 0;
-            for (const q of pools) { q.bodies.dispose(); q.heads.dispose(); q.legs.dispose(); }
+            for (const q of pools) { q.bodies.dispose(); q.heads.dispose(); q.legs.dispose(); q.gear?.dispose(); }
             for (const g of [geos, far]) { g.body.dispose(); g.head.dispose(); g.leg.dispose(); }
+            for (const g of gears) g.dispose();
         });
         return () => <primitive object={root} />;
     });

@@ -14,7 +14,7 @@ import { placedRings } from './placed.ts';
 
 export type XZ = [number, number];
 
-export type Member = { ox: number; oz: number; phase: number; scale?: number; young?: boolean };
+export type Member = { ox: number; oz: number; phase: number; scale?: number; young?: boolean; male?: boolean };
 
 export type Herd = {
     id: string;
@@ -26,6 +26,9 @@ export type Herd = {
     period: number;   // seconds per move
     shift: number;    // seconds, so herds don't all move at once
     seed: number;
+    /** which move is in effect at move k (default: k itself); a species that rests at some hours
+     *  keeps one move for several periods then (the same value twice in a row: it stays put) */
+    moves?: (k: number) => number;
 };
 
 /** Pose of one deer at one moment, before local reactions (fleeing) are added. */
@@ -86,6 +89,12 @@ export type HerdOpts = {
     jitter: [number, number];
     tries: number;
     period: [number, number];
+    /** metres: how far its spots spread from its home (default ROAM) */
+    roam?: number;
+    /** how far a young one stands from the herd's spot: [min, extra] (default [0.5, 1.2]) */
+    youngSpread?: [number, number];
+    /** a further test for a spot (a === b) and for the walk between two spots */
+    allow?: (a: XZ, b: XZ) => boolean;
 };
 const WOODS: HerdOpts = { clear: CLEAR, spread: [1.5, 2.5], jitter: [2, 3], tries: 3, period: [40, 40] };
 const STREET: HerdOpts = { clear: STREET_CLEAR, spread: [0.8, 0.7], jitter: [0, 1], tries: 8, period: [40, 40] };
@@ -95,21 +104,22 @@ const STREET: HerdOpts = { clear: STREET_CLEAR, spread: [0.8, 0.7], jitter: [0, 
  *  members are the leader first, then the rest (`young` ones are smaller and stay close). */
 export function buildHerd(t: GenTile, r: () => number, id: string, pool: XZ[], homes: XZ[], adults: number, young: number, o: HerdOpts, youngScale = 0.45): Herd | null {
     const home = homes[Math.floor(r() * homes.length)];
-    const near = pool.filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) < ROAM);
-    const walls = obstaclesNear(t, home, ROAM + 10);
+    const roam = o.roam ?? ROAM, ys = o.youngSpread ?? [0.5, 1.2];
+    const near = pool.filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) < roam);
+    const walls = obstaclesNear(t, home, roam + 10);
     const spots: XZ[] = [];
     for (let i = 0; i < MAX_SPOTS * o.tries && spots.length < MAX_SPOTS && near.length; i++) {
         const [x, z] = near[Math.floor(r() * near.length)];
         const a = r() * Math.PI * 2, d = o.jitter[0] + r() * o.jitter[1];
         const p: XZ = [x + Math.cos(a) * d, z + Math.sin(a) * d];
-        if (walls.inside(p) || walls.clearance(p, p) < o.clear) continue;
-        if (spots.every((q) => walls.clearance(p, q) >= o.clear)) spots.push(p);
+        if (walls.inside(p) || walls.clearance(p, p) < o.clear || (o.allow && !o.allow(p, p))) continue;
+        if (spots.every((q) => walls.clearance(p, q) >= o.clear && (!o.allow || o.allow(p, q)))) spots.push(p);
     }
     if (!spots.length) return null;
     const members: Member[] = [];
     for (let i = 0; i < adults + young; i++) {
         const y = i >= adults;
-        const a = r() * Math.PI * 2, d = i === 0 ? 0 : y ? 0.5 + r() * 1.2 : o.spread[0] + r() * o.spread[1];
+        const a = r() * Math.PI * 2, d = i === 0 ? 0 : y ? ys[0] + r() * ys[1] : o.spread[0] + r() * o.spread[1];
         const m: Member = { ox: Math.cos(a) * d, oz: Math.sin(a) * d, phase: r() * 100 };
         if (y) { m.young = true; m.scale = youngScale * (0.9 + r() * 0.2); }
         members.push(m);
@@ -178,6 +188,7 @@ function streetSpots(t: GenTile): { streets: XZ[]; squares: XZ[] } {
 
 /** Spot index of a herd for move number k (deterministic). */
 function spotAt(h: Herd, k: number): XZ {
+    if (h.moves) k = h.moves(k);
     const i = (Math.imul((k | 0) ^ h.seed, 0x9e3779b1) >>> 7) % h.spots.length;
     return h.spots[i];
 }

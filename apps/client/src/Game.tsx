@@ -54,6 +54,7 @@ import { VIEW } from './config.ts';
 import { Deer } from './wildlife/Deer.tsx';
 import { Boars } from './wildlife/Boars.tsx';
 import { Rabbits } from './wildlife/Rabbits.tsx';
+import { Moose } from './wildlife/Moose.tsx';
 import { Birds } from './wildlife/Birds.tsx';
 import { Creator } from './kuller/Creator.tsx';
 import { Lekar } from './games/Lekar.tsx';
@@ -372,6 +373,7 @@ export const Game = component((ctx) => {
                     <Deer />
                     <Boars />
                     <Rabbits />
+                    <Moose />
                     <Birds />
                     <Voice />
                     <Ambience />

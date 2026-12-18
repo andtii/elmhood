@@ -19,11 +19,12 @@ function ringArea(ring: XZ[]) {
     return Math.abs(a / 2);
 }
 
-/** Candidate spots on a grid inside the tile's larger green areas (and by its park trees). */
-export function greenSpots(t: GenTile): XZ[] {
+/** Candidate spots on a grid inside the tile's larger green areas (and by its park trees); another
+ *  species may ask for other kinds of area, larger ones and no park trees (the moose: fields). */
+export function greenSpots(t: GenTile, kinds: ReadonlySet<string> = GREEN, minArea = MIN_AREA, parkTrees = true): XZ[] {
     const out: XZ[] = [];
     for (const a of t.areas) {
-        if (!GREEN.has(a.kind) || ringArea(a.ring) < MIN_AREA) continue;
+        if (!kinds.has(a.kind) || ringArea(a.ring) < minArea) continue;
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const [x, z] of a.ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
         // grid aligned to the world, so a lawn split across tiles gets the same points
@@ -35,7 +36,7 @@ export function greenSpots(t: GenTile): XZ[] {
             }
         }
     }
-    for (const [x, z, , hint] of t.trees) if (hint === 'p') out.push([x, z]);
+    if (parkTrees) for (const [x, z, , hint] of t.trees) if (hint === 'p') out.push([x, z]);
     return out;
 }
 

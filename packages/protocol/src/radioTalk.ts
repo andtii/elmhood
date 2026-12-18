@@ -124,11 +124,17 @@ const DAYLIGHT: [number, number][] = [
     [6 * 60 + 50, 19 * 60 + 20], [7 * 60 + 50, 18 * 60], [7 * 60 + 40, 16 * 60], [8 * 60 + 30, 15 * 60 + 30],
 ];
 
+/** Sunrise and sunset in Älmhult on the day of this Swedish local wall-clock time (from `toSwedish`),
+ *  and the time itself, all in minutes since that day's midnight. */
+export function daylightSpan(local: number): { up: number; down: number; now: number } {
+    const d = new Date(local), [up, down] = DAYLIGHT[d.getUTCMonth()];
+    return { up, down, now: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+
 /** Is the sun up in Älmhult at this Swedish local wall-clock time (from `toSwedish`)? */
 export function daylight(local: number): boolean {
-    const d = new Date(local), mins = d.getUTCHours() * 60 + d.getUTCMinutes();
-    const [up, down] = DAYLIGHT[d.getUTCMonth()];
-    return mins >= up && mins < down;
+    const { up, down, now } = daylightSpan(local);
+    return now >= up && now < down;
 }
 
 export function skyPhrase(symbol: number, day = true): Phrase | null {
