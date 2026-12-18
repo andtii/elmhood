@@ -29,7 +29,7 @@ import { BOWL_HOLD_MS, bowl, bowlCard, bowlNote, bowlPress, myBowlCard, sendBowl
 import { bowlSounds, murmur, rumble } from './sound.ts';
 import { load, save } from '../storage.ts';
 
-const NEAR = 45, FAR = 60, REACH = 2.6, RACK_REACH = 2.2, METER = 2.4, STEPS_FRAME = 1500, BIG_MS = 2600;
+const NEAR = 45, FAR = 60, RACK_REACH = 2.2, METER = 2.4, STEPS_FRAME = 1500, BIG_MS = 2600;
 /** The power the aim's curve is drawn for (the real one bends the hook a little less or more). */
 const AIM_POWER = 0.6;
 
