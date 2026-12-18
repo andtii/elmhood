@@ -5,11 +5,13 @@ import { rackPlaces, type Grindable, type Park, type Place, type Quarter } from 
 import type { BoardKind } from './kinds.ts';
 
 const files = import.meta.glob<Park>('../../../../town/tiles/*/skate.ts', { eager: true, import: 'park' });
+/** A park that belongs to a feature, not a tile (Paradisbacken's BMX rack): `src/<feature>/skate.ts`, found by path too. */
+const ours = import.meta.glob<Park>('../*/skate.ts', { eager: true, import: 'park' });
 
 /** `?skate=off` leaves the parks and boards out. */
 export const SKATE_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('skate') === 'off';
 
-export const PARKS: Park[] = SKATE_OFF ? [] : Object.values(files).filter((p) => p && p.rack);
+export const PARKS: Park[] = SKATE_OFF ? [] : [...Object.values(files), ...Object.values(ours)].filter((p) => p && p.rack);
 
 /** Every rack place in town, by id: the board that lives there. */
 export const PLACES = new Map<number, Place & { park: string }>();

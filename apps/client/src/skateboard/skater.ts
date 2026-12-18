@@ -183,9 +183,16 @@ export class Skater {
         return best;
     }
 
+    /** Which kinds the rack near has places for, in its order. */
+    kindsNear(x: number, z: number): BoardKind[] {
+        const out = new Set<BoardKind>();
+        for (const p of PLACES.values()) if (Math.hypot(p.x - x, p.z - z) <= RACK_REACH) out.add(p.kind);
+        return BOARD_KINDS.filter((k) => out.has(k));
+    }
+
     /** How many of each kind stand in the rack near. */
     counts(x: number, z: number): Record<BoardKind, number> {
-        const c: Record<BoardKind, number> = { skate: 0, long: 0, kick: 0 };
+        const c: Record<BoardKind, number> = { skate: 0, long: 0, kick: 0, bmx: 0 };
         const inPlace = new Map<number, number>();
         for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) inPlace.set(b.slot, b.id);
         for (const [id, p] of PLACES) {

@@ -58,24 +58,39 @@ export function makeTrail(f: Landform, p: Plan, every = 3): MtbTrail {
 /** The trails of every hill that is a sledding hill in winter: in summer it is for bikes. */
 export const MTB_TRAILS: MtbTrail[] = LANDFORMS.filter((f) => f.sled).flatMap((f) => PLANS.map((p) => makeTrail(f, p)));
 
-/** A place `back` m before a trail's end, `side` m beside it (to the right of the way down), and the way it runs there. */
-export function besideFoot(t: MtbTrail, back: number, side: number): { x: number; z: number; ux: number; uz: number } {
-    let i = t.pts.length - 1, left = back;
-    for (; i > 1; i--) {
-        const l = Math.hypot(t.pts[i]![0] - t.pts[i - 1]![0], t.pts[i]![1] - t.pts[i - 1]![1]);
-        if (left <= l) break;
-        left -= l;
+/** The middle of the row of bicycle hoops by each hill's red trail's foot (Mtb.tsx). */
+/** Where no tree may stand: the trails and a metre and a half either side. */
+export const MTB_CLEARINGS: Clearing[] = MTB_TRAILS.map((t) => ({ pts: t.pts, r: t.half + 1.5 }));
+
+/** A dirt kicker on a trail for the BMXes: its foot at (x, z), facing down the trail (ux, uz), `len` m
+ *  long rising `h` m over the ground to its lip, `w` m wide. */
+export type Jump = { x: number; z: number; ux: number; uz: number; len: number; h: number; w: number };
+
+/** The kickers down a trail (a 22° face: the bikes ride up to 24°): on its straight stretches only (no hairpin from the run-up to the
+ *  landing), the first `from` m below the top, at least `every` m apart, none in the last `end` m. */
+export function trailJumps(t: MtbTrail, every = 32, from = 20, end = 18): Jump[] {
+    const pts = t.pts, out: Jump[] = [];
+    const segs: { ax: number; az: number; ux: number; uz: number; l: number; at: number }[] = [];
+    let at = 0;
+    for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1]!, [bx, bz] = pts[i]!, l = Math.hypot(bx - ax, bz - az);
+        if (l < 1e-6) continue;
+        segs.push({ ax, az, ux: (bx - ax) / l, uz: (bz - az) / l, l, at });
+        at += l;
     }
-    const [ax, az] = t.pts[i - 1]!, [bx, bz] = t.pts[i]!, l = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / l, uz = (bz - az) / l;
-    return { x: bx - ux * left - uz * side, z: bz - uz * left + ux * side, ux, uz };
+    const dirAt = (d: number) => segs.find((s) => d >= s.at && d < s.at + s.l) ?? segs[segs.length - 1]!;
+    let last = -1e9;
+    for (let d = from; d < at - end; d += 1) {
+        if (d - last < every) continue;
+        // straight from 6 m before the foot to 12 m past it: the run-up, the kicker and the landing
+        const a = dirAt(d - 6), b = dirAt(d + 12), c = dirAt(d);
+        if (a.ux * b.ux + a.uz * b.uz < 0.97 || a.ux * c.ux + a.uz * c.uz < 0.97) continue;
+        const k = d - c.at;
+        out.push({ x: c.ax + c.ux * k, z: c.az + c.uz * k, ux: c.ux, uz: c.uz, len: 2.5, h: 1.0, w: 2.2 });
+        last = d;
+    }
+    return out;
 }
 
-/** The middle of the row of bicycle hoops by each hill's red trail's foot (Mtb.tsx). */
-export const HOOPS = MTB_TRAILS.filter((t) => t.id === 'rod').map((t) => besideFoot(t, 4, 4.5));
-
-/** Where no tree may stand: the trails and a metre and a half either side, and round the bicycles
- *  (a spruce's branches reach some 4 m). */
-export const MTB_CLEARINGS: Clearing[] = [
-    ...MTB_TRAILS.map((t) => ({ pts: t.pts, r: t.half + 1.5 })),
-    ...HOOPS.map((h): Clearing => ({ pts: [[h.x, h.z]], r: 7 })),
-];
+/** The red trail's kickers: that is the BMX run (paradis/). */
+export const JUMPS: Jump[] = MTB_TRAILS.filter((t) => t.id === 'rod').flatMap((t) => trailJumps(t));

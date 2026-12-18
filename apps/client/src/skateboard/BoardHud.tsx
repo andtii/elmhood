@@ -14,13 +14,16 @@ import './board.css';
 
 const TEXT = { pick: 'Välj bräda', take: 'Ta brädan', ride: 'Åk', back: 'Ställ tillbaka', off: 'Kliv av' } as const;
 const KICK_TEXT = { ...TEXT, take: 'Ta sparkcykeln', back: 'Ställ tillbaka' } as const;
+const BMX_TEXT = { ...TEXT, pick: 'Välj BMX', take: 'Ta BMX:en', ride: 'Cykla' } as const;
 const stop = (e: Event) => e.stopPropagation();
+/** The kinds the rack near has (all, before it is known). */
+const shownKinds = (): readonly BoardKind[] => (boardUi.kinds.length ? boardUi.kinds : BOARD_KINDS);
 
 export const BoardPrompt = component((ctx) => {
     const ui = promptFree(ctx);
     return () => {
         // (while the picker is open it is the choice: no prompt under it)
-        const p = boardUi.prompt === 'pick' && isOpen('board') ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : TEXT;
+        const p = boardUi.prompt === 'pick' && isOpen('board') ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : boardUi.kind === 'bmx' || (p === 'pick' && boardUi.kinds.length === 1 && boardUi.kinds[0] === 'bmx') ? BMX_TEXT : TEXT;
         const trick = TOUCH && boardUi.riding && BOARDS[boardUi.kind].flips;
         if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !trick)) return null;
         return (
@@ -33,12 +36,12 @@ export const BoardPrompt = component((ctx) => {
     };
 });
 
-/** The picker: one card per kind, with its numbers. 1, 2, 3 pick; Esc closes. */
+/** The picker: one card per kind the rack has, with its numbers. 1, 2, 3, 4 pick; Esc closes. */
 export const BoardPicker = component((ctx) => {
     const key = (e: KeyboardEvent) => {
         if (!isOpen('board')) return;
-        const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-        if (n >= 0) { boardPress.pick = BOARD_KINDS[n]; e.preventDefault(); }
+        const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code), shown = shownKinds();
+        if (n >= 0 && n < shown.length) { boardPress.pick = shown[n]!; e.preventDefault(); }
         else if (e.code === 'Escape') closePanel('board');
     };
     addEventListener('keydown', key);
@@ -58,7 +61,7 @@ export const BoardPicker = component((ctx) => {
     return () => isOpen('board') ? (
         <section class="panel hud-menu board-panel" aria-label="Välj din bräda" onPointerDown={stop}>
             <div class="menu-head"><b>Välj din bräda</b><button class="x" aria-label="Stäng" onClick={() => closePanel('board')}>✕</button></div>
-            {BOARD_KINDS.map(card)}
+            {shownKinds().map(card)}
             <p class="board-keys">{TOUCH ? 'Hoppa: ollie (håll för högre) · Trick: flip · stick: styr' : 'W skjut på · S bromsa · A/D styr · Space håll och släpp: ollie · F flip (A/D: heelflip, shove-it) · G grab'}</p>
         </section>
     ) : null;

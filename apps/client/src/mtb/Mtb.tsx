@@ -2,11 +2,10 @@
 // trail's colour every 25 m, and a sign at the foot of each. In the snow the dirt is under it and
 // the hill is for sledding (sledding/); the posts and signs stand all year. Made once the ground
 // under a trail has loaded, near the player only: one mesh of dirt, one of posts (solid), and a
-// sign each; and a row of bicycle hoops with bicycles to ride (bikes/) at the red trail's foot, the one nearest Paradisskolan.
+// sign each. The bicycles to ride stand at the lift's foot (paradis/Linbana.tsx).
 import { component } from 'sigx';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
-import { bikeHoops, bikePlaces, MeshBuilder, standingBox, type BikePlace, type V3 } from '@elmhood/town-kit';
-import { bikeId } from '@elmhood/protocol';
+import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -15,9 +14,7 @@ import { dropPostSign, postSign } from '../world/postSign.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
 import { sledding } from '../sledding/state.ts';
-import { environment } from '../sky/environment.ts';
-import { addHandSlots, type Slot } from '../bikes/store.ts';
-import { HOOPS, MTB_TRAILS, type MtbTrail } from './trails.ts';
+import { JUMPS, MTB_TRAILS, type Jump, type MtbTrail } from './trails.ts';
 
 /** Drawn within this (m) of a trail's foot, let go beyond DROP. */
 const NEAR = 450, DROP = 550;
@@ -86,17 +83,39 @@ function footSign(t: MtbTrail, posts: MeshStandardMaterial): Group | null {
     return group;
 }
 
-/** The bicycle hoops beside the red trail's foot (into `m`, their block into `solid`): the places
- *  of their bicycles, or null without ground. */
-function buildHoops(m: MeshBuilder, solid: MeshBuilder): Slot[] | null {
-    const s = HOOPS[0]!, { x, z } = s;
-    if (heightAt(x, z) == null) return null;
-    const got: BikePlace[] = [], take = bikePlaces.take;
-    // the hoops hand their places to the bicycles' store (bikes/store.ts): here, to us first
-    bikePlaces.take = (p) => { got.push(p); };
-    try { bikeHoops({ m, solid, y: (px, pz) => heightAt(px, pz) ?? 0, month: Number(environment.date.slice(5, 7)) }, x, z, Math.atan2(s.ux, s.uz), 5, 1); }
-    finally { bikePlaces.take = take; }
-    return got.map((p) => ({ ...p, id: bikeId(p.x, p.z) }));
+/** A kicker of dirt (into `m` and, solid, `solid`), laid on the ground as it is: its face sampled along
+ *  and across, so it follows the hill both down the trail and across it, curving up to its lip (a
+ *  transition, not a flat wedge), with skirts down into the ground at its sides and behind the lip. */
+function buildJump(m: MeshBuilder, solid: MeshBuilder, j: Jump): boolean {
+    const rx = -j.uz, rz = j.ux, hw = j.w / 2, ALONG = 8, ACROSS = 4, SINK = 0.4;
+    const ground = (along: number, across: number) => heightAt(j.x + j.ux * along + rx * across, j.z + j.uz * along + rz * across);
+    const pt = (along: number, across: number, y: number): V3 => [j.x + j.ux * along + rx * across, y, j.z + j.uz * along + rz * across];
+    // the face's height over the ground: from flush at its foot up to `h` at the lip, steepest at the lip
+    const rise = (t: number) => j.h * t * t * (1.6 - 0.6 * t);
+    const top: V3[][] = [], low: V3[][] = [];
+    for (let a = 0; a <= ALONG; a++) {
+        const t = a / ALONG, al = t * j.len, row: V3[] = [], lrow: V3[] = [];
+        for (let c = 0; c <= ACROSS; c++) {
+            const ac = -hw + (c / ACROSS) * j.w, g = ground(al, ac);
+            if (g == null) return false;
+            row.push(pt(al, ac, g + rise(t) + (a === 0 ? -0.04 : 0.02)));
+            lrow.push(pt(al, ac, g - SINK));
+        }
+        top.push(row); low.push(lrow);
+    }
+    const out = (x: number, y: number, zz: number): V3 => [x, y, zz];
+    for (const b of [m, solid]) {
+        for (let a = 0; a < ALONG; a++) for (let c = 0; c < ACROSS; c++)
+            b.quad(top[a]![c]!, top[a]![c + 1]!, top[a + 1]![c + 1]!, top[a + 1]![c]!, DIRT, out(0, 1, 0));
+        for (let a = 0; a < ALONG; a++) {
+            // the sides, down into the ground
+            b.quad(top[a]![0]!, top[a + 1]![0]!, low[a + 1]![0]!, low[a]![0]!, DIRT_EDGE, out(-rx, 0, -rz));
+            b.quad(top[a + 1]![ACROSS]!, top[a]![ACROSS]!, low[a]![ACROSS]!, low[a + 1]![ACROSS]!, DIRT_EDGE, out(rx, 0, rz));
+        }
+        // behind the lip, down into the ground
+        for (let c = 0; c < ACROSS; c++) b.quad(top[ALONG]![c + 1]!, top[ALONG]![c]!, low[ALONG]![c]!, low[ALONG]![c + 1]!, DIRT_EDGE, out(j.ux, 0, j.uz));
+    }
+    return true;
 }
 
 export const Mtb = component((ctx) => {
@@ -135,15 +154,13 @@ export const Mtb = component((ctx) => {
         if (!R || !world) return;
         const dm = new MeshBuilder(), pm = new MeshBuilder(), sm = new MeshBuilder();
         if (!MTB_TRAILS.every((t) => buildDirt(dm, t) && buildPosts(pm, t))) return;
-        const places = buildHoops(pm, sm);
-        if (!places) return;
+        if (!JUMPS.every((j) => buildJump(pm, sm, j))) return;
         const made = MTB_TRAILS.map((t) => footSign(t, postMat));
         if (made.some((s) => !s)) { for (const s of made) if (s) dropPostSign(s); return; }
         for (const b of [pm, sm]) {
             const col = b.trimesh();
             if (col) colliders.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle);
         }
-        addHandSlots(places);
         dirt.geometry.dispose(); dirt.geometry = dm.geometry();
         posts.geometry.dispose(); posts.geometry = pm.geometry();
         signs = made as Group[];

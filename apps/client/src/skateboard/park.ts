@@ -14,8 +14,9 @@ export type Funbox = { x: number; z: number; yaw: number; w: number; d: number; 
 export type Kicker = { x: number; z: number; yaw: number; w: number; len: number; h: number };
 /** A rail or a ledge: its top from a to b ([x, z, height above the park's floor]). */
 export type Rail = { kind: 'rail' | 'ledge'; a: [number, number, number]; b: [number, number, number] };
-/** Where the boards are lent: `x, z` the rack's middle, boards along its local x. */
-export type Rack = { x: number; z: number; yaw: number };
+/** Where the boards are lent: `x, z` the rack's middle, boards along its local x; `kinds`: what stands
+ *  in it, place by place (RACK when it doesn't say). */
+export type Rack = { x: number; z: number; yaw: number; kinds?: readonly BoardKind[] };
 export type Lamp = [number, number];
 
 export type Park = {
@@ -23,6 +24,10 @@ export type Park = {
     name: string;
     /** the concrete slab: a ring of [x, z] */
     slab: [number, number][];
+    /** no 🛹 mark of its own on the map: its place has one (a game's place) */
+    mark?: false;
+    /** what the slab is: concrete (the default) or packed dirt */
+    surface?: 'concrete' | 'dirt';
     /** its top above sea level is the highest ground under it plus this (m) */
     lift?: number;
     quarters: Quarter[];
@@ -110,15 +115,15 @@ export function edgeRails(p: Park, floor: number): Grindable[] {
 
 /** The rack's places: which board stands in each, along its local x. */
 export const RACK: readonly BoardKind[] = ['skate', 'skate', 'skate', 'skate', 'skate', 'skate', 'long', 'long', 'long', 'kick', 'kick', 'kick'];
-const GAP: Record<BoardKind, number> = { skate: 0.32, long: 0.36, kick: 0.5 };
+const GAP: Record<BoardKind, number> = { skate: 0.32, long: 0.36, kick: 0.5, bmx: 0.75 };
 
 export type Place = { id: number; kind: BoardKind; x: number; z: number; yaw: number };
 
 /** Where each board of a rack stands: its id (protocol bikes.ts: the place's), to the decimetre. */
 export function rackPlaces(r: Rack): Place[] {
-    const w = RACK.reduce((s, k) => s + GAP[k], 0), rt = right(r.yaw);
+    const kinds = r.kinds ?? RACK, w = kinds.reduce((s, k) => s + GAP[k], 0), rt = right(r.yaw);
     let along = -w / 2;
-    return RACK.map((kind) => {
+    return kinds.map((kind) => {
         along += GAP[kind] / 2;
         const id = bikeId(r.x + rt.x * along, r.z + rt.z * along);
         along += GAP[kind] / 2;

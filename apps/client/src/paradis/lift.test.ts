@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { lift as hillLift } from '@elmhood/protocol';
+import { readFileSync } from 'node:fs';
+import type { GenTile } from '@elmhood/town-kit';
+import { clearTrees } from '../world/nature/clearings.ts';
+import { BIKE_HOOPS, BMX_RACK, LIFT_CLEARINGS, LIFT, LIFTS, atBoarding, chairAt, getOffAt, lineLocal, loopLength, onLine, rideSeat, rideStep, ropeAt, towers, type LiftRide } from './lift.ts';
+import { MTB_TRAILS } from '../mtb/trails.ts';
+
+const l = LIFTS[0]!;
+const ground = (x: number, z: number) => 157 + hillLift(l.hill, x, z);
+
+describe('Paradisbackens linbana', () => {
+    it('runs from the foot to near the top, up the hill', () => {
+        expect(l.hill.name).toBe('Paradisbacken');
+        expect(l.len).toBeGreaterThan(120);
+        expect(ground(l.top.x, l.top.z) - ground(l.foot.x, l.foot.z)).toBeGreaterThan(25);
+    });
+
+    it('keeps every seat clear of the ground between the stations, and low at them', () => {
+        const ts = towers(l, ground)!;
+        expect(ts.length).toBeGreaterThan(4);
+        for (let s = 0; s <= l.len; s += 1) {
+            const p = onLine(l, s, 0), seat = ropeAt(ts, s) - LIFT.hang, g = ground(p.x, p.z);
+            const near = Math.min(s, l.len - s);
+            expect(seat - g).toBeGreaterThan(near < 20 ? 0.3 : 1.4);
+        }
+        expect(ts[0]!.top - LIFT.hang - ts[0]!.ground).toBeCloseTo(0.5);
+    });
+
+    it('waits for the ground', () => {
+        expect(towers(l, () => null)).toBeNull();
+    });
+
+    it('goes round the loop: up on the right, down on the left, joined at both ends', () => {
+        const ts = towers(l, ground)!, L = loopLength(l);
+        let last = chairAt(l, ts, 0);
+        for (let p = 0.5; p <= L; p += 0.5) {
+            const c = chairAt(l, ts, p);
+            expect(Math.hypot(c.x - last.x, c.z - last.z)).toBeLessThan(0.8);
+            last = c;
+        }
+        const up = lineLocal(l, chairAt(l, ts, l.len / 2).x, chairAt(l, ts, l.len / 2).z);
+        const down = lineLocal(l, chairAt(l, ts, L - l.len / 2).x, chairAt(l, ts, L - l.len / 2).z);
+        expect(up.side).toBeGreaterThan(0);
+        expect(down.side).toBeLessThan(0);
+    });
+
+    it('takes one on at the foot only, and up to the top in about half a minute', () => {
+        const ts = towers(l, ground)!;
+        const at = onLine(l, 0, LIFT.gauge / 2);
+        expect(atBoarding(l, ts, at.x, ts[0]!.ground, at.z)).toBe(true);
+        const mid = onLine(l, l.len / 2, LIFT.gauge / 2);
+        expect(atBoarding(l, ts, mid.x, ground(mid.x, mid.z), mid.z)).toBe(false);
+        const r: LiftRide = { line: l, s: 0 };
+        let t = 0;
+        while (!rideStep(r, 1 / 60)) t += 1 / 60;
+        expect(t).toBeGreaterThan(25);
+        expect(t).toBeLessThan(40);
+        const seat = rideSeat(r, ts), off = getOffAt(l);
+        expect(Math.hypot(seat.x - off.x, seat.z - off.z)).toBeLessThan(5);
+    });
+
+    it('stays clear of the trails: no trail comes within the rope\'s gauge between the stations', () => {
+        for (const t of MTB_TRAILS) for (const [x, z] of t.pts) {
+            const o = lineLocal(l, x, z);
+            if (o.s > 6 && o.s < l.len - 6) expect(Math.abs(o.side)).toBeGreaterThan(LIFT.gauge);
+        }
+    });
+    it('has the bicycles and the BMXes at its foot, beside it, clear of the trails and with no tree over them', () => {
+        const [h] = BIKE_HOOPS;
+        for (const p of [h!, BMX_RACK]) {
+            const q = lineLocal(l, p.x, p.z);
+            expect(Math.abs(q.s)).toBeLessThan(8);                       // by the foot station
+            expect(q.side).toBeLessThan(-LIFT.gauge / 2 - 2);            // beside the line, not under it, and not where the pulkor stand
+            for (const t of MTB_TRAILS) for (const [x, z] of t.pts) expect(Math.hypot(x - p.x, z - p.z)).toBeGreaterThan(t.half + 3);
+        }
+        const tile = JSON.parse(readFileSync(`${import.meta.dirname}/../../../../town/tiles/-7_+3/tile.gen.json`, 'utf8')) as GenTile;
+        const near = (t: GenTile) => t.trees.filter(([x, z]) => [h!, BMX_RACK].some((p) => Math.hypot(x - p.x, z - p.z) < 5)).length;
+        expect(near(clearTrees(tile, LIFT_CLEARINGS))).toBe(0);
+    });
+});

@@ -18,6 +18,7 @@ import home from 'virtual:tiles';
 import towns from 'virtual:tiles-towns';
 import region from '../../../../town/region.json';
 import { MTB_CLEARINGS } from '../mtb/trails.ts';
+import { LIFT_CLEARINGS } from '../paradis/lift.ts';
 import { watched } from '../version/watch.ts';
 const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildings/*/building.tsx');
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
@@ -38,10 +39,10 @@ for (const [p, bs] of Object.entries(benchFiles)) benchesByTile.set(idOf(p, /til
 export const lookLoaders = new Map<string, () => Promise<HouseLooks>>();
 for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tiles\/([^/]+)\/looks\.ts$/), watched(load));
 
-/** The MTB trails' clearings (mtb/trails.ts) that reach into tile (tx, ty). */
+/** The MTB trails' and Paradisbacken's lift's clearings (mtb/trails.ts, paradis/lift.ts) that reach into tile (tx, ty). */
 function mtbClearings(tx: number, ty: number): Clearing[] {
     const b = tileBounds(tx, ty);
-    return MTB_CLEARINGS.filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
+    return [...MTB_CLEARINGS, ...LIFT_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
 }
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
