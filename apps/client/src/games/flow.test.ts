@@ -42,7 +42,9 @@ describe('"Spela" at a pub\'s table, pressed from Diö', () => {
     });
     afterAll(() => { vi.restoreAllMocks(); tileData.clear(); });
 
-    const boards = BOARDS.filter((b) => b.table && !outdoorTable(b));
+    // a bowling lane's table is left out: its jump goes to the hall's ball rack (spots.test.ts checks that), and its hall
+    // is drawn and made solid by its tile's tile.tsx, with no house of its own
+    const boards = BOARDS.filter((b) => b.table && !outdoorTable(b) && !b.table.rack);
     // (a table whose tile hasn't come to main yet may be listed ahead of it)
     it('every pub\'s table is tried', () => { for (const b of boards) expect(PUBS[b.id], `${b.id}: add its tile and house to PUBS`).toBeTruthy(); });
 

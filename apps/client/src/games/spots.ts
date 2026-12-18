@@ -29,7 +29,7 @@ export type GameSpot = {
 const COLOURS: Record<string, [string, string]> = {
     discgolf: ['#1f4d3a', '#ffd45c'], minigolf: ['#3a2350', '#ff8fc4'], innebandy: ['#173b5c', '#7fd3ff'],
     fotboll: ['#1e4a24', '#ffffff'], badminton: ['#20283a', '#ffe27a'], kurragomma: ['#3b2a1a', '#ffb347'],
-    pool: ['#123d2c', '#f2c14e'], basket: ['#3a1d0e', '#ff8a2b'], pingis: ['#1f3f5e', '#ff8a3d'], arcade: ['#2a1640', '#5ef2ff'], elljus: ['#14344f', '#bfe8ff'],
+    pool: ['#123d2c', '#f2c14e'], basket: ['#3a1d0e', '#ff8a2b'], bowling: ['#16224d', '#ffd23f'], pingis: ['#1f3f5e', '#ff8a3d'], arcade: ['#2a1640', '#5ef2ff'], elljus: ['#14344f', '#bfe8ff'],
 };
 const colours = (k: string) => COLOURS[k] ?? ['#2E3A5C', '#F2C14E'];
 
@@ -48,6 +48,7 @@ export const outdoorTable = (b: Board) => b.kind === 'pingis';
  *  here because the map must know it before the tile has loaded. */
 export const TABLE_DOORS: { id: string; tile: string; name: string; boards: string[]; x: number; z: number; out: { x: number; z: number; yaw: number } }[] = [
     { id: 'blackbird', tile: '+0_+1', name: 'Blackbird', boards: ['blackbird-pool'], x: 264.17, z: -313.27, out: { x: 266.31, z: -312.44, yaw: 1.202 } },
+    { id: 'oakvalley', tile: '-8_+1', name: 'OakValley bowling', boards: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `oakvalley-${n}`), x: -1951, z: -311, out: { x: -1948.6, z: -311, yaw: 1.571 } },
     { id: 'two-guys', tile: '+1_+1', name: 'Two Guys', boards: ['two-guys-pool', 'two-guys-shuffleboard'], x: 287.1, z: -296.36, out: { x: 284.23, z: -296.69, yaw: -1.932 } },
     { id: 'haganas-sporthall', tile: '+4_+0', name: 'Haganäs sporthall', boards: ['haganas-basket'], x: 1108.83, z: -115.41, out: { x: 1109.26, z: -117.87, yaw: 2.969 } },
 ];

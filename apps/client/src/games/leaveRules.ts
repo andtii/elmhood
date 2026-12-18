@@ -7,7 +7,7 @@ import { BOARD_LEAVE, type GameInfo, type GameKind } from '@elmhood/protocol';
 export const asksFirst = (g: GameInfo | null, me: number): boolean =>
     !!g && g.phase !== 'lobby' && g.phase !== 'over' && g.players.some((p) => p !== me);
 
-const ASK: Partial<Record<GameKind, string>> = { kurragomma: 'Lämna leken?', discgolf: 'Lämna rundan?', minigolf: 'Lämna rundan?', pool: 'Lämna partiet?', shuffleboard: 'Lämna partiet?', pingis: 'Lämna matchen?', basket: 'Lämna spelet?' };
+const ASK: Partial<Record<GameKind, string>> = { kurragomma: 'Lämna leken?', discgolf: 'Lämna rundan?', minigolf: 'Lämna rundan?', pool: 'Lämna partiet?', shuffleboard: 'Lämna partiet?', bowling: 'Lämna serien?', pingis: 'Lämna matchen?', basket: 'Lämna spelet?' };
 export const askText = (kind: GameKind): string => ASK[kind] ?? 'Lämna matchen?';
 
 /** A new game at the table just left: sit down with whoever began one there meanwhile (the other

@@ -38,6 +38,11 @@ export const TABLE_STAND = 0.6;
  *  on the ground: a cellar's floor lies under it, and a jump there lands on the street above. */
 export function tableGoal(now: TableNow): Goal {
     const t = now();
+    // a bowling lane's: at the ball rack first, facing it (one picks a ball, then walks to the lane)
+    if (t.rack) {
+        const r = t.rack, fx = r.x + Math.sin(r.yaw) * 0.9, fz = r.z + Math.cos(r.yaw) * 0.9;
+        return { x: fx, z: fz, y: () => now().y, yaw: yawTo(fx, fz, r.x, r.z), near: 2 };
+    }
     const [x, z] = toWorld(t, 0, -t.length / 2 - TABLE_STAND);
     return { x, z, y: () => now().y, yaw: yawTo(x, z, t.x, t.z), near: 1 };
 }

@@ -10,7 +10,7 @@
 // balls a strike or a spare needs (three at most). The highest score wins.
 //
 // Plain TypeScript the Velt server compiles too.
-import { BOWL_HW, BOWL_LB_MAX, BOWL_LB_MIN, BOWL_X_MOST, BOWL_HEAD, PIN_SPOTS, bowlAim, type BowlCue, type BowlPin } from './bowlingSim.ts';
+import { BOWL_HW, BOWL_LB_MAX, BOWL_LB_MIN, BOWL_X_MOST, BOWL_HEAD, bowlAim, pinX, pinY, type BowlCue, type BowlPin } from './bowlingSim.ts';
 
 /** Most bowlers on one lane. */
 export const BOWL_PLAYERS = 4;
@@ -70,7 +70,7 @@ export function bowlThrowOk(m: BowlMsg): boolean {
 export function bowlRackSpots(): BowlSpot[] {
   const out: BowlSpot[] = [];
   for (let i = 0; i < 10; i++) {
-    out.push({ n: i + 1, x: PIN_SPOTS[i][0], y: PIN_SPOTS[i][1] });
+    out.push({ n: i + 1, x: pinX(i + 1), y: pinY(i + 1) });
   }
   return out;
 }
@@ -219,12 +219,23 @@ export function bowlTotal(rolls: number[]): number {
   return known + rest;
 }
 
+/** A count of pins as the sheet writes it: '-' for none. */
+function markNum(v: number): string {
+  return v == 0 ? '-' : `${v}`;
+}
+
+/** Whether pins a and b stand next to each other in the rack (front, back and beside). */
+function pinsNear(a: number, b: number): boolean {
+  const ax = pinX(a), ay = pinY(a), bx = pinX(b), by = pinY(b);
+  const dx = ax - bx, dy = ay - by;
+  return dx * dx + dy * dy < 0.32 * 0.32 && !(dy == 0 && dx * dx > 0.31 * 0.31);
+}
+
 /** What each ball shows on the sheet, frame by frame: 'X', '/', '-' or the pins (21 boxes: two a
  *  frame, three in the tenth; '' not bowled). */
 export function bowlMarks(rolls: number[]): string[] {
   const out: string[] = [];
   let i = 0;
-  const num = (v: number): string => (v == 0 ? '-' : `${v}`);
   for (let f = 0; f < BOWL_FRAMES - 1; f++) {
     if (i >= rolls.length) {
       out.push('');
@@ -237,8 +248,8 @@ export function bowlMarks(rolls: number[]): string[] {
       i = i + 1;
       continue;
     }
-    out.push(num(rolls[i]));
-    out.push(i + 1 < rolls.length ? (rolls[i] + rolls[i + 1] == 10 ? '/' : num(rolls[i + 1])) : '');
+    out.push(markNum(rolls[i]));
+    out.push(i + 1 < rolls.length ? (rolls[i] + rolls[i + 1] == 10 ? '/' : markNum(rolls[i + 1])) : '');
     i = i + 2;
   }
   // the tenth: a strike or a spare in any box
@@ -250,7 +261,7 @@ export function bowlMarks(rolls: number[]): string[] {
       t[k] = '/';
       prev = -1;
     } else {
-      t[k] = v == 10 ? 'X' : num(v);
+      t[k] = v == 10 ? 'X' : markNum(v);
       prev = v == 10 ? -1 : prev >= 0 ? -1 : v;
     }
   }
@@ -271,12 +282,6 @@ export function bowlSplit(standing: number[]): boolean {
       return false;
     }
   }
-  // a pin's neighbours in the rack (front, back and beside)
-  const near = (a: number, b: number): boolean => {
-    const ax = PIN_SPOTS[a - 1][0], ay = PIN_SPOTS[a - 1][1], bx = PIN_SPOTS[b - 1][0], by = PIN_SPOTS[b - 1][1];
-    const dx = ax - bx, dy = ay - by;
-    return dx * dx + dy * dy < 0.32 * 0.32 && !(dy == 0 && dx * dx > 0.31 * 0.31);
-  };
   const seen: boolean[] = [];
   for (let i = 0; i < standing.length; i++) {
     seen.push(i == 0);
@@ -287,7 +292,7 @@ export function bowlSplit(standing: number[]): boolean {
     for (let i = 0; i < standing.length; i++) {
       if (!seen[i]) {
         for (let j = 0; j < standing.length; j++) {
-          if (seen[j] && near(standing[i], standing[j])) {
+          if (seen[j] && pinsNear(standing[i], standing[j])) {
             seen[i] = true;
             grew = true;
           }

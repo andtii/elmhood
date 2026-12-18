@@ -140,7 +140,7 @@ export const Hub = component((ctx) => {
 
 /** Zone E after a game, and for whoever dropped into a round: what now. */
 const dismissed = new Set<number>();
-const ownEnd = (k: GameKind) => k === 'pool' || k === 'shuffleboard' || k === 'basket';
+const ownEnd = (k: GameKind) => k === 'pool' || k === 'shuffleboard' || k === 'basket' || k === 'bowling';
 let autoAt = 0;
 export function afterShown(): boolean {
     const g = myGame();

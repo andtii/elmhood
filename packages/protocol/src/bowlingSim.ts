@@ -42,13 +42,21 @@ const E_BALL = 0.72, E_PIN = 0.62, E_WALL = 0.5, E_BUMP = 0.55;
 const KNOCK_BALL = 0.25, KNOCK_PIN = 0.75;
 const ROW = 0.26396, SP = 0.1524;
 
-/** The ten spots, pin 1 to 10: the head pin, then rows of 2, 3 and 4 (7 left, 10 right). */
-export const PIN_SPOTS: number[][] = [
-  [0, BOWL_HEAD],
-  [-SP, BOWL_HEAD + ROW], [SP, BOWL_HEAD + ROW],
-  [-2 * SP, BOWL_HEAD + 2 * ROW], [0, BOWL_HEAD + 2 * ROW], [2 * SP, BOWL_HEAD + 2 * ROW],
-  [-3 * SP, BOWL_HEAD + 3 * ROW], [-SP, BOWL_HEAD + 3 * ROW], [SP, BOWL_HEAD + 3 * ROW], [3 * SP, BOWL_HEAD + 3 * ROW],
-];
+/** Which row pin `n` (1..10) stands in: the head pin, then rows of 2, 3 and 4 (7 left, 10 right). */
+function pinRow(n: number): number {
+  return n < 2 ? 0 : n < 4 ? 1 : n < 7 ? 2 : 3;
+}
+
+/** Where across the lane pin `n` stands (no table of spots: the server may not read module arrays under a lock). */
+export function pinX(n: number): number {
+  const row = pinRow(n), first = row == 0 ? 1 : row == 1 ? 2 : row == 2 ? 4 : 7;
+  return (2 * (n - first) - row) * SP;
+}
+
+/** How far down the lane pin `n` stands. */
+export function pinY(n: number): number {
+  return BOWL_HEAD + pinRow(n) * ROW;
+}
 
 /** A pin: its number (1..10), where, its speed, down (knocked over), on (not yet in the pit),
  *  and the step it went down at with the way it fell (for the drawing). */
@@ -72,7 +80,7 @@ export type BowlRun = { ball: BowlBall; pins: BowlPin[]; bumpers: boolean; steps
 export function bowlRack(): BowlPin[] {
   const out: BowlPin[] = [];
   for (let i = 0; i < 10; i++) {
-    out.push({ n: i + 1, x: PIN_SPOTS[i][0], y: PIN_SPOTS[i][1], vx: 0, vy: 0, down: false, on: true, at: -1, fx: 0, fy: 0 });
+    out.push({ n: i + 1, x: pinX(i + 1), y: pinY(i + 1), vx: 0, vy: 0, down: false, on: true, at: -1, fx: 0, fy: 0 });
   }
   return out;
 }
@@ -390,12 +398,16 @@ export function bowlXAt(cue: BowlCue, toY: number): number {
   return p[p.length - 1][0];
 }
 
+/** How far from `tx` at `ty` a throw in direction dx ends up. */
+function aimMiss(cue: BowlCue, dx: number, tx: number, ty: number): number {
+  return bowlXAt({ x: cue.x, dx, dy: 1, power: cue.power, spin: cue.spin, weight: cue.weight, bumpers: 0 }, ty) - tx;
+}
+
 /** The direction (dx, with dy 1) that brings a throw from cue.x to `tx` at `ty`, with its power
  *  and spin: a few rounds of the secant method on the ball's way. */
 export function bowlAim(cue: BowlCue, tx: number, ty: number): number {
-  const at = (dx: number): number => bowlXAt({ x: cue.x, dx, dy: 1, power: cue.power, spin: cue.spin, weight: cue.weight, bumpers: 0 }, ty) - tx;
-  let a = (tx - cue.x) / ty, fa = at(a);
-  let c = a + 0.01, fc = at(c);
+  let a = (tx - cue.x) / ty, fa = aimMiss(cue, a, tx, ty);
+  let c = a + 0.01, fc = aimMiss(cue, c, tx, ty);
   for (let i = 0; i < 6; i++) {
     if (fc == fa) {
       break;
@@ -404,7 +416,7 @@ export function bowlAim(cue: BowlCue, tx: number, ty: number): number {
     a = c;
     fa = fc;
     c = clampN(n, -0.14, 0.14);
-    fc = at(c);
+    fc = aimMiss(cue, c, tx, ty);
     if (fc < 0.002 && fc > -0.002) {
       break;
     }

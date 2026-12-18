@@ -88,6 +88,8 @@ import { shuf, shufPress } from '../shuffle/store.ts';
 import { shuffleCamera } from '../shuffle/Shuffle.tsx';
 import { bk, bkPress } from '../basket/store.ts';
 import { basketCamera } from '../basket/Basket.tsx';
+import { bowl, bowlPress } from '../bowling/store.ts';
+import { bowlingCamera } from '../bowling/Bowling.tsx';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
 import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
@@ -335,8 +337,8 @@ export const Player = component((ctx) => {
         // near (a machine, bangolf's door, the tower, a bicycle) come before a seat's
         // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's;
         // so do a bus's or a train's door beside a bench)
-        seatWorld.can = afoot() && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session && !bk.session;
-        seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !boardUi.prompt && !pool.prompt && !shuf.prompt && !bk.prompt && !busUi.main && !rideUi.main;
+        seatWorld.can = afoot() && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session && !bk.session && !bowl.session;
+        seatWorld.offer = !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !boardUi.prompt && !pool.prompt && !shuf.prompt && !bk.prompt && !bowl.prompt && !busUi.main && !rideUi.main;
         seatWorld.walk = intent.ahead;
         const wasOnSeat = !!sitting.seat;
         const onSeat = !seated && !busRide.key && seatStep(b, seatWorld, dt, turnBus);
@@ -496,13 +498,14 @@ export const Player = component((ctx) => {
             // at Vattentornet X is the lift's and the rack's (glide/)
             // nothing of these on wheels: a board under the feet steps off first (X again), one carried is put down
             const free = afoot();
-            const machine = free && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || !!bk.prompt || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
+            const machine = free && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || !!bk.prompt || !!bowl.prompt || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
             if (machine && sk.carrying) sk.putDown(b, me.yaw, true);
             if (arcadeUi.near && free) arcadePress.pressed = true; // a machine in the arcade (arcade/)
             else if (mini.prompt && free) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
             else if (pool.prompt && free) poolPress.pressed = true; // the cue at a pool table (pool/)
             else if (shuf.prompt && free) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)
             else if (bk.prompt && free) bkPress.pressed = true; // the ball at a basket hoop (basket/)
+            else if (bowl.prompt && free) bowlPress.pressed = true; // the ball at a lane, the rack (bowling/)
             else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !sledding.sled && !inRound && !travel.target); }
             else if (!boardKey(b)) bikeKey(b);
             lookIn = 0;
@@ -535,7 +538,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
@@ -667,6 +670,7 @@ export const Player = component((ctx) => {
         if (poolCamera(cam, dt)) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;
         if (basketCamera(cam, dt)) avatar.group.visible = false;
+        if (bowlingCamera(cam, dt)) avatar.group.visible = false;
         if (pilot.liftCam(cam)) avatar.group.visible = false;
         if (pinCamera(cam)) avatar.group.visible = false;
         if (courtCam(cam)) avatar.group.visible = false;
