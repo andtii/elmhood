@@ -80,3 +80,4 @@ export * from './kommun.ts';
 export * from './gridHeight.ts';
 export * from './costume.ts';
 export * from './adventure.ts';
+export * from './folkan.ts';

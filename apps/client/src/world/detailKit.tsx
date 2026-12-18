@@ -3,14 +3,16 @@
 // turns them into one mesh in the shared building material (lit windows at night, weather), the
 // signs' one draw call and the drawn badges, and frees them all when the building unloads. A build
 // function that is a generator (`function* (s) { …; yield; … }`) is built a part a frame (world/steps.ts).
+// `also` hangs something of its own on the building once it is built (a live poster wall: folkan/wall.ts),
+// from the same site, and frees it with the building.
 import { component } from 'sigx';
-import { Group, Mesh, type BufferGeometry } from 'three';
+import { Group, Mesh, type BufferGeometry, type Object3D } from 'three';
 import { createBuildingMaterial, makeSite, type Site } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from './detail.ts';
 import { inParts } from './steps.ts';
 import type { Parts } from './slots.ts';
 
-export function detail(name: string, build: (s: Site) => void | Parts) {
+export function detail(name: string, build: (s: Site) => void | Parts, also?: (s: Site) => { object: Object3D; dispose(): void }) {
     return component<BuildingDetailProps>((ctx) => {
         const s = makeSite(ctx.props.gen, ctx.props.heightAt);
         const group = new Group();
@@ -22,7 +24,9 @@ export function detail(name: string, build: (s: Site) => void | Parts) {
             mesh.name = name;
             const sheet = s.signs.build();
             group.add(mesh, ...(sheet ? [sheet] : []), ...s.marks.meshes);
-            made = { dispose() { geo.dispose(); mat.dispose(); } };
+            const extra = also?.(s);
+            if (extra) group.add(extra.object);
+            made = { dispose() { geo.dispose(); mat.dispose(); extra?.dispose(); } };
         };
         // a generator yields between its parts: built over the frames to come (world/steps.ts)
         const r = build(s);
