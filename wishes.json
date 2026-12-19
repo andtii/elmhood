@@ -1,0 +1,236 @@
+{
+ "at": 1797701517214,
+ "planned": [],
+ "building": [
+  {
+   "title": "Paradisfjället: snowboard och skidor bakom portalen",
+   "state": "building",
+   "lane": "fjallet",
+   "since": 1797551973749,
+   "active": 1797625428000
+  },
+  {
+   "title": "Linbana och BMX i Paradisbacken",
+   "state": "building",
+   "lane": "paradis-lift",
+   "since": 1797551233326,
+   "active": 1797623680000
+  },
+  {
+   "n": 677,
+   "title": "Biograf....",
+   "state": "building",
+   "lane": "+1_+2",
+   "since": 1797532934678,
+   "active": 1797603018000
+  },
+  {
+   "title": "Älgar i skog och på fält",
+   "state": "building",
+   "lane": "moose",
+   "since": 1797601248705,
+   "active": 1797602449000
+  },
+  {
+   "title": "Basket i Haganäs sporthall",
+   "state": "building",
+   "lane": "basket",
+   "since": 1797516324106,
+   "active": 1797578996000
+  },
+  {
+   "n": 677,
+   "title": "Biograf....",
+   "state": "building",
+   "lane": "folkan",
+   "since": 1797517265925,
+   "active": 1797576440000
+  },
+  {
+   "title": "Biljard och shuffleboard i källaren",
+   "state": "building",
+   "lane": "pub-tables",
+   "since": 1797430624185,
+   "active": 1797448018000
+  },
+  {
+   "title": "Diö-husen i detalj som på Street View",
+   "state": "building",
+   "lane": "house-detail",
+   "since": 1797357613720,
+   "active": 1797447459000
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+20_+37-detail",
+   "since": 1797360390343,
+   "active": 1797360390343
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+21_+38-detail",
+   "since": 1797360278886,
+   "active": 1797360278886
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+21_+39-detail",
+   "since": 1797360200967,
+   "active": 1797360200967
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+21_+40-detail",
+   "since": 1797360072587,
+   "active": 1797360072587
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+22_+40-detail",
+   "since": 1797359821604,
+   "active": 1797359821604
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+23_+41-detail",
+   "since": 1797359626124,
+   "active": 1797359626124
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+24_+42-detail",
+   "since": 1797359550822,
+   "active": 1797359550822
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+23_+44-detail",
+   "since": 1797359444356,
+   "active": 1797359444356
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+23_+43-detail",
+   "since": 1797359339090,
+   "active": 1797359339090
+  },
+  {
+   "title": "Diö-husen i detalj",
+   "state": "building",
+   "lane": "+23_+42-detail",
+   "since": 1797358913755,
+   "active": 1797358913755
+  },
+  {
+   "title": "Rikets sal",
+   "state": "building",
+   "lane": "+0_-1-riketssal",
+   "since": 1797329069388,
+   "active": 1797347687000
+  },
+  {
+   "title": "Less memory while a town loads: hand-made meshes without the garbage",
+   "state": "building",
+   "lane": "memory",
+   "since": 1797275541139,
+   "active": 1797275541139
+  },
+  {
+   "title": "The banner when a bus goes on names the town you are in",
+   "state": "building",
+   "lane": "bus-left",
+   "since": 1797272138777,
+   "active": 1797272138777
+  },
+  {
+   "title": "Fixes from playing through the towns: the pub's stairs on touch, road ends, the…",
+   "state": "building",
+   "lane": "tour-fixes",
+   "since": 1797268567208,
+   "active": 1797268567208
+  },
+  {
+   "title": "Sitt på bänkarna",
+   "state": "building",
+   "lane": "street-seats",
+   "since": 1797188701918,
+   "active": 1797188995000
+  },
+  {
+   "title": "Sätt dig",
+   "state": "building",
+   "lane": "seats",
+   "since": 1797182916138,
+   "active": 1797188368000
+  },
+  {
+   "title": "Dart",
+   "state": "building",
+   "lane": "darts",
+   "since": 1797155564518,
+   "active": 1797176416000
+  }
+ ],
+ "notes": {
+  "mxukqsgs4cd6ew": 848,
+  "mxuko3qomgvlhj": 847,
+  "mxtmkppvwvnjh9": 836,
+  "mxtey0opncl6it": 833,
+  "mxtekw0ygkw9k8": 832,
+  "mxtefr2gua1tz8": 831,
+  "mxtedh3hlfnpen": 830,
+  "mxt2emikg4rfhs": 827,
+  "mxt2covj7vanws": 826,
+  "mxs3vwm2uumbfq": 814,
+  "mxrm2nusy39wqg": 812,
+  "mxrhmnzsxs5o56": 811,
+  "mxqcu9c4ceykcf": 797,
+  "mxqcmyos3wreru": 796,
+  "mxqckgjkf055cr": 795,
+  "mxqck22hhzw4df": 794,
+  "mxqcjniojudrgo": 793,
+  "mxqcijhpirfxxy": 792,
+  "mxqchxfcnsa4n6": 791,
+  "mxqchkd8fdwjbf": 790,
+  "mxq8rs7gefuphv": 789,
+  "mxp7iz5r8kwy69": 723,
+  "mxp79xtz4o0hq1": 721,
+  "mxp76ekx01i17b": 720,
+  "mxp4o4m9h0eqe5": 715,
+  "mxp4n57eqe7v5k": 714,
+  "mxovmwfvohrdjh": 682,
+  "mxovi2vytss28k": 680,
+  "mxovgf5tuou5oh": 679,
+  "mxovg5cza58h1x": 678,
+  "mxove5e6af85xc": 676,
+  "mxnrzzwrkhos5z": 608,
+  "mxgi4eu6jsu18r": 216
+ },
+ "told": {
+  "217": {
+   "by": "Ronnie",
+   "at": 1796915961000
+  },
+  "218": {
+   "by": "Ron",
+   "at": 1796915962000
+  },
+  "677": {
+   "by": "Ronnie",
+   "at": 1797349466000
+  },
+  "834": {
+   "by": "JC",
+   "at": 1797624224000
+  }
+ }
+}
