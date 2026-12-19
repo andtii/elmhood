@@ -25,7 +25,7 @@ describe('Liatorp Adventures: levels', () => {
         expect(readSave(null)).toEqual(fresh());
         expect(readSave({ v: 2, xp: 9 })).toEqual(fresh());
         const s = readSave({ v: 1, xp: 120.7, coins: -3, quests: { gurkor: { s: 'active', got: [1, 'x', 2], at: 5 }, bad: { s: 'nej' } }, owned: ['lia-lingon', 4], wear: 'lia-lingon', snack: true });
-        expect(s).toEqual({ v: 1, xp: 120, coins: 0, quests: { gurkor: { s: 'active', got: [1, 2], at: 5, doneAt: undefined, times: undefined } }, owned: ['lia-lingon'], wear: 'lia-lingon', snack: true });
+        expect(s).toEqual({ v: 1, xp: 120, quests: { gurkor: { s: 'active', got: [1, 2], at: 5, doneAt: undefined, times: undefined } }, owned: ['lia-lingon'], wear: 'lia-lingon', snack: true });
         expect(readSave({ v: 1, quests: { gurkor: { s: 'active', got: [0], at: 0, tw: 1, tg: [0, -1] } } }).quests.gurkor).toMatchObject({ tw: 1, tg: [0] });
     });
 });
@@ -52,7 +52,7 @@ describe('Liatorp Adventures: quests', () => {
         expect(statusOf(q('valkommen'), t, 0)).toBe('ready');
         expect(markOf('greta', t, 0)).toBe('?');
         const h = handIn(t, q('valkommen'), 1000);
-        expect([h.xp, h.coins, h.save.xp, h.save.coins]).toEqual([50, 10, 50, 10]);
+        expect([h.xp, h.coins, h.save.xp]).toEqual([50, 10, 50]);
         expect(statusOf(q('gurkor'), h.save, 0)).toBe('available');
         expect(markOf('hasse', h.save, 0)).toBe('!');
         expect(statusOf(q('tomater'), h.save, 0)).toBe('locked');        // needs gurkor, and level 2

@@ -15,6 +15,7 @@ import { nearestForest } from './forests.ts';
 import { SELLER } from './stall.ts';
 import { commit, line, svamp, svampPress } from './store.ts';
 import { coinSound } from './sound.ts';
+import { getPaid, kronor, spend } from '../wallet/store.ts';
 import './svamp.css';
 
 const stop = (e: Event) => e.stopPropagation();
@@ -52,8 +53,8 @@ export const SvampCorner = component(() => () => {
     const s = svamp.save, n = inBasket(s);
     if (!n && !svamp.near) return null;
     return (
-        <button class="chip svamp-chip" title="Svampkorgen" aria-label={`Svampkorgen: ${n} av ${capacity(s)}, ${s.coins} kr`} onClick={() => openPanel(isOpen('svamp') ? '' : 'svamp')}>
-            <span>🧺 {n}/{capacity(s)}</span><span class="svamp-coins">{s.coins} kr</span>
+        <button class="chip svamp-chip" title="Svampkorgen" aria-label={`Svampkorgen: ${n} av ${capacity(s)}, ${kronor()} kr`} onClick={() => openPanel(isOpen('svamp') ? '' : 'svamp')}>
+            <span>🧺 {n}/{capacity(s)}</span><span class="svamp-coins">{kronor()} kr</span>
         </button>
     );
 });
@@ -71,12 +72,13 @@ export const SvampPanel = component((ctx) => {
         const sell = () => {
             const r = sellAll(svamp.save, date);
             if (!r.count) return;
-            commit(r.save); coinSound(); ui.why = '';
+            commit(r.save); getPaid(r.got); coinSound(); ui.why = '';
             line(`Du sålde ${r.count} svampar för ${r.got} kr`, 3000);
         };
         const get = (g: Good) => {
-            const b = buy(svamp.save, g);
+            const b = buy(svamp.save, g, kronor());
             if (!b.ok) { ui.why = b.why; return; }
+            if (!spend(b.price)) return;
             commit(b.save); coinSound(); ui.why = '';
             line(`Du köpte ${GOODS[g].name.toLowerCase()}`);
         };
@@ -84,7 +86,7 @@ export const SvampPanel = component((ctx) => {
             <section class="panel hud-menu svamp-panel" aria-label="Svampståndet" onPointerDown={stop}>
                 <header class="menu-head">
                     <b>{at ? `${SELLER.name}s svampstånd` : 'Svampkorgen'}</b>
-                    <span>{s.coins} kr · {inBasket(s)}/{capacity(s)} i korgen</span>
+                    <span>{kronor()} kr · {inBasket(s)}/{capacity(s)} i korgen</span>
                     <button class="x" aria-label="Stäng" onClick={close}><Icon name="close" size={18} /></button>
                 </header>
                 {at && <p class="svamp-say">”{rows.length ? 'Fina svampar! Så här mycket ger jag för dem i dag.' : season ? 'Hej! Jag köper kantareller, trattkantareller och Karl Johan. Plocka i skogen och kom hit med korgen.' : 'Hej! Det växer ingen svamp nu. Kom tillbaka när det blivit sommar.'}”</p>}

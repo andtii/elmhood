@@ -23,19 +23,19 @@ describe('Liatorp Adventures: armours and ICA', () => {
         expect(ownedArmours({ ...fresh(), xp: 100 }).map((a) => a.id)).toEqual(['lia-vandrare']);
         expect(ownedArmours({ ...fresh(), xp: 650 }).map((a) => a.id)).toEqual(['lia-vandrare', 'lia-lader']);
     });
-    it('sells for coins, at a level, once', () => {
-        const s = { ...fresh(), xp: 250, coins: 70 };        // level 3
-        expect(buy(s, 'lia-blabar')).toEqual({ ok: false, why: 'Den kräver nivå 4.' });
-        expect(buy({ ...s, coins: 10 }, 'lia-lingon')).toEqual({ ok: false, why: 'Du har inte råd än.' });
-        const b = buy(s, 'lia-lingon');
-        expect(b.ok && [b.save.coins, b.save.owned, b.save.wear]).toEqual([10, ['lia-lingon'], 'lia-lingon']);
-        expect(b.ok && buy(b.save, 'lia-lingon')).toEqual({ ok: false, why: 'Den har du redan.' });
-        expect(buy(s, 'lia-guld')).toEqual({ ok: false, why: 'Det säljs inte här.' });
+    it('sells for kronor from the purse, at a level, once', () => {
+        const s = { ...fresh(), xp: 250 };        // level 3
+        expect(buy(s, 'lia-blabar', 500)).toEqual({ ok: false, why: 'Den kräver nivå 4.' });
+        expect(buy(s, 'lia-lingon', 10)).toEqual({ ok: false, why: 'Du behöver 50 kr till.' });
+        const b = buy(s, 'lia-lingon', 70);
+        expect(b.ok && [b.price, b.save.owned, b.save.wear]).toEqual([60, ['lia-lingon'], 'lia-lingon']);
+        expect(b.ok && buy(b.save, 'lia-lingon', 500)).toEqual({ ok: false, why: 'Den har du redan.' });
+        expect(buy(s, 'lia-guld', 500)).toEqual({ ok: false, why: 'Det säljs inte här.' });
     });
     it('sells one cucumber sandwich at a time', () => {
-        const b = buy({ ...fresh(), coins: 30 }, 'macka');
-        expect(b.ok && [b.save.coins, b.save.snack]).toEqual([10, true]);
-        expect(b.ok && buy(b.save, 'macka')).toEqual({ ok: false, why: 'Du har redan en gurkmacka.' });
+        const b = buy(fresh(), 'macka', 30);
+        expect(b.ok && [b.price, b.save.snack]).toEqual([20, true]);
+        expect(b.ok && buy(b.save, 'macka', 30)).toEqual({ ok: false, why: 'Du har redan en gurkmacka.' });
     });
     it('wears only what the player has', () => {
         expect(worn({ ...fresh(), wear: 'lia-guld' })).toBe('');

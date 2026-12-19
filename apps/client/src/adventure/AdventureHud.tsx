@@ -20,6 +20,7 @@ import { levelOf } from './progress.ts';
 import { ARMOURS, SNACK, buy, ownedArmours, worn } from './shop.ts';
 import { CELLS } from './mow.ts';
 import { coinSound, doneSound } from './sound.ts';
+import { getPaid, kronor, spend } from '../wallet/store.ts';
 import { inLiatorp } from './zone.ts';
 import './adventure.css';
 
@@ -57,6 +58,7 @@ function accept(q: Quest) {
 function hand(q: Quest) {
     const h = handIn(adv.save, q, serverNow());
     commit(h.save);
+    getPaid(h.coins);
     doneSound();
     if (!adv.note || performance.now() > adv.noteUntil) note(`${q.title}: klart! +${h.xp} XP, +${h.coins} kr`);
 }
@@ -130,7 +132,7 @@ export const AdvCorner = component(() => () => {
             <button class="chip adv-chip" title="Liatorp Adventures" aria-label={`Liatorp Adventures, nivå ${l.level}: öppna uppdragen`} onClick={() => { adv.talk = ''; openPanel(isOpen('aventyr') ? '' : 'aventyr'); }}>
                 <span class="adv-lvl">Nv {l.level}</span>
                 <span class="adv-xp" title={l.need ? `${l.into} av ${l.need} XP` : 'Högsta nivån'}><i style={{ width: `${l.need ? Math.round((100 * l.into) / l.need) : 100}%` }} /></span>
-                <span class="adv-coins">🪙 {s.coins}</span>
+                <span class="adv-coins">🪙 {kronor()}</span>
             </button>
             <button class="chip adv-out" onClick={() => hopOut()} title="Tillbaka till vanliga Liatorp">Hoppa ur</button>
             {!panels.open && act.length > 0 && (
@@ -184,17 +186,17 @@ export const AdventurePanel = component((ctx) => {
                     ))}
                     {n.id === 'hasse' && (
                         <div class="adv-shop">
-                            <h3>ICA-hyllan <span>Du har {s.coins} kr</span></h3>
+                            <h3>ICA-hyllan <span>Du har {kronor()} kr</span></h3>
                             <div class="adv-item">
                                 <span><b>{SNACK.name}</b> {SNACK.what}</span>
-                                <button class="adv-btn" disabled={s.snack} onClick={() => { const b = buy(adv.save, 'macka'); if (b.ok) { commit(b.save); coinSound(); ui.why = ''; } else ui.why = b.why; }}>{s.snack ? 'Köpt' : `${SNACK.price} kr`}</button>
+                                <button class="adv-btn" disabled={s.snack} onClick={() => { const b = buy(adv.save, 'macka', kronor()); if (b.ok && spend(b.price)) { commit(b.save); coinSound(); ui.why = ''; } else if (!b.ok) ui.why = b.why; }}>{s.snack ? 'Köpt' : `${SNACK.price} kr`}</button>
                             </div>
                             {ARMOURS.filter((a) => a.price).map((a) => {
                                 const has = s.owned.includes(a.id);
                                 return (
                                     <div class="adv-item">
                                         <span><b>{a.name}</b> från nivå {a.from}</span>
-                                        <button class="adv-btn" disabled={has || l.level < (a.from ?? 1)} onClick={() => { const b = buy(adv.save, a.id); if (b.ok) { commit(b.save); coinSound(); ui.why = ''; line(`Du köpte ${a.name} och tog på den`); } else ui.why = b.why; }}>
+                                        <button class="adv-btn" disabled={has || l.level < (a.from ?? 1)} onClick={() => { const b = buy(adv.save, a.id, kronor()); if (b.ok && spend(b.price)) { commit(b.save); coinSound(); ui.why = ''; line(`Du köpte ${a.name} och tog på den`); } else if (!b.ok) ui.why = b.why; }}>
                                             {has ? 'Din' : l.level < (a.from ?? 1) ? `Nivå ${a.from}` : `${a.price} kr`}
                                         </button>
                                     </div>
@@ -209,7 +211,7 @@ export const AdventurePanel = component((ctx) => {
         const act = activeQuests(s), done = MAIN_IDS.filter((id) => s.quests[id]?.s === 'done').length, own = ownedArmours(s), wear = worn(s);
         return (
             <section class="panel hud-menu adv-panel" aria-label="Liatorp Adventures" onPointerDown={(e: Event) => e.stopPropagation()}>
-                {head('Liatorp Adventures', `Nivå ${l.level} · ${s.coins} kr`)}
+                {head('Liatorp Adventures', `Nivå ${l.level} · ${kronor()} kr`)}
                 <div class="adv-xpline"><i style={{ width: `${l.need ? Math.round((100 * l.into) / l.need) : 100}%` }} /><span>{l.need ? `${l.into} / ${l.need} XP till nivå ${l.level + 1}` : 'Högsta nivån!'}</span></div>
                 <div class="adv-tabs" role="tablist">
                     <button role="tab" aria-selected={ui.tab === 'uppdrag'} class={ui.tab === 'uppdrag' ? 'on' : ''} onClick={() => { ui.tab = 'uppdrag'; }}>Uppdrag</button>

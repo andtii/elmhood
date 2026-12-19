@@ -31,7 +31,6 @@ export interface QuestRec {
 export interface Save {
     v: 1;
     xp: number;
-    coins: number;
     quests: Record<string, QuestRec>;
     /** armours bought at ICA (shop.ts ids) */
     owned: string[];
@@ -41,7 +40,7 @@ export interface Save {
     snack: boolean;
 }
 
-export const fresh = (): Save => ({ v: 1, xp: 0, coins: 0, quests: {}, owned: [], wear: '', snack: false });
+export const fresh = (): Save => ({ v: 1, xp: 0, quests: {}, owned: [], wear: '', snack: false });
 
 /** A save read back from the device, or a fresh one when it isn't one. */
 export function readSave(raw: unknown): Save {
@@ -57,7 +56,7 @@ export function readSave(raw: unknown): Save {
         if (q.s === 'active' && q.tw != null) { quests[id]!.tw = num(q.tw); quests[id]!.tg = ints(q.tg); }
     }
     return {
-        v: 1, xp: num(r.xp), coins: num(r.coins), quests,
+        v: 1, xp: num(r.xp), quests,
         owned: Array.isArray(r.owned) ? r.owned.filter((o): o is string => typeof o === 'string') : [],
         wear: typeof r.wear === 'string' ? r.wear : '', snack: r.snack === true,
     };

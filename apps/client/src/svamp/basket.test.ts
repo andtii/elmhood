@@ -30,16 +30,16 @@ describe('mushrooms: the basket and the stall', () => {
         expect(offer(s, D).map((r) => r.kind)).toEqual(['kantarell', 'karljohan']);
         const sold = sellAll(s, D);
         expect(sold.got).toBe(5 * priceOn('kantarell', D) + 2 * priceOn('karljohan', D));
-        expect([sold.count, inBasket(sold.save), sold.save.coins, sold.save.earned]).toEqual([7, 0, sold.got, sold.got]);
-        s = { ...fresh(), coins: 100 };
-        expect(buy(s, 'korg')).toEqual({ ok: false, why: 'Du behöver 20 kr till.' });
-        const b = buy(s, 'bok');
-        expect(b.ok && [b.save.bok, b.save.coins]).toEqual([true, 20]);
-        expect(b.ok && buy(b.save, 'bok')).toEqual({ ok: false, why: 'Den har du redan.' });
+        expect([sold.count, inBasket(sold.save)]).toEqual([7, 0]);
+        s = fresh();
+        expect(buy(s, 'korg', 100)).toEqual({ ok: false, why: 'Du behöver 20 kr till.' });
+        const b = buy(s, 'bok', 100);
+        expect(b.ok && [b.save.bok, b.price]).toEqual([true, 80]);
+        expect(b.ok && buy(b.save, 'bok', 100)).toEqual({ ok: false, why: 'Den har du redan.' });
     });
     it('reads a save back, and anything else as a fresh one', () => {
         expect(readSave(null)).toEqual(fresh());
         expect(readSave({ v: 1, day: D, picked: ['a', 3], basket: { kantarell: 2.5, flugsvamp: 3 }, coins: -4, earned: 9, korg: 1, bok: true }))
-            .toEqual({ v: 1, day: D, picked: ['a'], basket: { kantarell: 2 }, coins: 0, earned: 9, korg: false, bok: true });
+            .toEqual({ v: 1, day: D, picked: ['a'], basket: { kantarell: 2 }, korg: false, bok: true });
     });
 });

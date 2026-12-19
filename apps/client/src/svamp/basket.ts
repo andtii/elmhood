@@ -1,7 +1,8 @@
-// A mushroom picker's basket and purse, kept on this device (store.ts): what is in the basket, which
-// mushrooms were picked today (each mushroom once a day; tomorrow the forest has new ones), the
-// kronor from the stall on Stortorget and what they bought. Pure, tested (basket.test.ts).
+// A mushroom picker's basket, kept on this device (store.ts): what is in it, which mushrooms were
+// picked today (each mushroom once a day; tomorrow the forest has new ones) and what was bought at
+// the stall on Stortorget. The kronor are the player's one purse (wallet/). Pure, tested (basket.test.ts).
 import { KINDS, SOLD, priceOn, type Kind } from './season.ts';
+import { cannotBuy } from '../wallet/wallet.ts';
 
 export interface Save {
     v: 1;
@@ -10,9 +11,6 @@ export interface Save {
     /** the mushrooms picked that day (patches.ts ids) */
     picked: string[];
     basket: Partial<Record<Kind, number>>;
-    coins: number;
-    /** all the kronor ever got at the stall */
-    earned: number;
     /** a bigger basket, the mushroom book */
     korg: boolean;
     bok: boolean;
@@ -26,7 +24,7 @@ export const GOODS = {
 } as const;
 export type Good = keyof typeof GOODS;
 
-export const fresh = (): Save => ({ v: 1, day: '', picked: [], basket: {}, coins: 0, earned: 0, korg: false, bok: false });
+export const fresh = (): Save => ({ v: 1, day: '', picked: [], basket: {}, korg: false, bok: false });
 
 export function readSave(raw: unknown): Save {
     if (!raw || typeof raw !== 'object') return fresh();
@@ -38,7 +36,7 @@ export function readSave(raw: unknown): Save {
     return {
         v: 1, day: typeof r.day === 'string' ? r.day : '',
         picked: Array.isArray(r.picked) ? r.picked.filter((p): p is string => typeof p === 'string').slice(-2000) : [],
-        basket, coins: num(r.coins), earned: num(r.earned), korg: r.korg === true, bok: r.bok === true,
+        basket, korg: r.korg === true, bok: r.bok === true,
     };
 }
 
@@ -70,17 +68,15 @@ export function offer(s: Save, date: string): { kind: Kind; n: number; each: num
     });
 }
 
-/** Sells all that is in the basket at today's prices. */
+/** Sells all that is in the basket at today's prices: the empty basket, and the kronor `got` for the purse. */
 export function sellAll(s: Save, date: string): { save: Save; got: number; count: number } {
     const o = offer(s, date);
     const got = o.reduce((a, r) => a + r.sum, 0), count = o.reduce((a, r) => a + r.n, 0);
-    return { save: { ...s, basket: {}, coins: s.coins + got, earned: s.earned + got }, got, count };
+    return { save: { ...s, basket: {} }, got, count };
 }
 
-/** Buys one of the stall's goods. */
-export function buy(s: Save, g: Good): { ok: true; save: Save } | { ok: false; why: string } {
-    if (s[g]) return { ok: false, why: 'Den har du redan.' };
-    const price = GOODS[g].price;
-    if (s.coins < price) return { ok: false, why: `Du behöver ${price - s.coins} kr till.` };
-    return { ok: true, save: { ...s, coins: s.coins - price, [g]: true } };
+/** Buys one of the stall's goods with `kr` kronor in the purse: the save with it, and the price to pay. */
+export function buy(s: Save, g: Good, kr: number): { ok: true; save: Save; price: number } | { ok: false; why: string } {
+    const price = GOODS[g].price, why = cannotBuy(kr, price, s[g]);
+    return why ? { ok: false, why } : { ok: true, save: { ...s, [g]: true }, price };
 }

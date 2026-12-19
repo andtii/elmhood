@@ -1,6 +1,7 @@
 // The mushrooms of the forests round Älmhult: which grow when (by the town's date), what the stall on
 // Stortorget pays for them today, and which are only to look at. Pure, tested (season.test.ts).
 import { hashString } from '@elmhood/protocol';
+import { dayMonthOf } from '../dates/months.ts';
 import type { Species } from '../world/nature/placement.ts';
 
 export type Kind = 'kantarell' | 'trattkantarell' | 'karljohan' | 'flugsvamp';
@@ -46,9 +47,7 @@ export const pickingSeason = (date: string): boolean => SOLD.some((k) => inSeaso
 /** The day the picking season starts, for the stall out of season: "20 juni". */
 export function nextSeason(): string {
     const first = SOLD.map((k) => KINDS[k].from).sort()[0]!;
-    const [m, d] = first.split('-').map(Number) as [number, number];
-    const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
-    return `${d} ${MONTHS[m - 1]}`;
+    return dayMonthOf(first);
 }
 
 /** Today's price of `kind` at the stall: the ordinary price, 20 % up or down by the day, whole kronor, at least 1. */
