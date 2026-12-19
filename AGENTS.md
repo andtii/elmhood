@@ -1756,3 +1756,25 @@ From November to March a few of the townsfolk walk the town as snowmen and now a
 - **A hit does nothing but show**: a puff of snow, a white splat on the screen's side the ball came from that melts in a second and a half, a soft "pof" on the soundscape's bus (section 26). No harm, no push.
 - Dev, in any build: `?snowmen=on` or `?snowmen=off` holds the season whatever the date (`?date=2027-01-15` shows it too). `?probe=1` adds `__elmhood.snowmen()`.
 - No celebrations: ordinary winter snowmen.
+
+## 64. Mushroom picking (core area `svamp`)
+
+In the forests around town mushrooms grow in their season. Walking up to one puts it in the basket, and Ulla buys them at her stall on Stortorget (issue #834).
+
+| What | Where |
+|---|---|
+| The kinds, their seasons (by the town's date, whatever the weather), the trees they grow by, and the stall's price on a day (pure, tested) | `apps/client/src/svamp/season.ts` |
+| The basket, its size, today's picks, selling and buying (pure, tested) | `apps/client/src/svamp/basket.ts` |
+| Where the mushrooms stand today, from the tile's forest trees and the date (pure, tested) | `apps/client/src/svamp/patches.ts` |
+| The forests the stall points to, and the way there in words | `apps/client/src/svamp/forests.ts` |
+| Where the stall and Ulla stand (tested against the square's houses, lamps, trees and paths) | `apps/client/src/svamp/stall.ts` |
+| The saved basket and kronor (`elmhood:svamp`), the line at the top, the X press | `apps/client/src/svamp/store.ts` |
+| Drawing the mushrooms near the player (one instanced mesh a kind), picking, the book's glints | `apps/client/src/svamp/Forest.tsx`, `models.ts`, `sound.ts` |
+| The stall and Ulla; the basket chip (zone A), the prompt (zone E, X), the panel `svamp` (zone D) | `apps/client/src/svamp/Stall.tsx`, `SvampHud.tsx`, `svamp.css` |
+
+- **Kinds:** chanterelle (20 June to October; by birch, spruce, pine), yellowfoot (September to December; by spruce), porcini/Karl Johan (August to mid-October; by pine, spruce, birch) and fly agaric (August to mid-November; by birch and spruce). The fly agaric is poisonous: it is never picked, a line says so. Out of season nothing grows and the panel says when the season starts.
+- **Like the deer, the mushrooms are not network entities:** every client places the same ones from `tile.gen.json` and the date (patches by forest trees, a few mushrooms each, clear of trunks, walls and water). A new day, new patches. Picks are each player's own and kept on the device for the day: another player still finds a mushroom you took.
+- **The stall** (Stortorget, north of the footway, facing it): sell the whole basket at today's prices (they vary a little from day to day), buy the bigger basket (60 instead of 30) or Svampboken (a small glint over the mushrooms within 18 m). The panel also tells the way to the nearest good forest. Opened from the basket chip away from the stall, it only shows the basket and the tips.
+- **Kept on the device only** (`privacy.ts` says so): the basket, the kronor, what has been bought. Nothing is sent.
+- Dev: `?date=2026-09-10` shows high season (chanterelles, porcini, fly agaric); `&pos=690,165` puts you in the forest the stall points to first.
+- No celebrations: an ordinary market stall.

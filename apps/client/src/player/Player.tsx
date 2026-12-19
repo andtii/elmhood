@@ -93,6 +93,7 @@ import { bowlingCamera } from '../bowling/Bowling.tsx';
 import { boule, boulePress } from '../boule/store.ts';
 import { bouleCamera } from '../boule/Boule.tsx';
 import { arcadePress, arcadeUi } from '../arcade/store.ts';
+import { svamp, svampPress } from '../svamp/store.ts';
 import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
 import { courtCam } from '../court/Court.tsx';
@@ -539,9 +540,10 @@ export const Player = component((ctx) => {
             // at Vattentornet X is the lift's and the rack's (glide/)
             // nothing of these on wheels: a board under the feet steps off first (X again), one carried is put down
             const free = afoot();
-            const machine = free && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || !!bk.prompt || !!bowl.prompt || (boule.away && !!boule.board) || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
+            const machine = free && (arcadeUi.near || svamp.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || !!bk.prompt || !!bowl.prompt || (boule.away && !!boule.board) || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
             if (machine && sk.carrying) sk.putDown(b, me.yaw, true);
             if (arcadeUi.near && free) arcadePress.pressed = true; // a machine in the arcade (arcade/)
+            else if (svamp.near && free) svampPress.pressed = true; // the mushroom stall on Stortorget (svamp/)
             else if (mini.prompt && free) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
             else if (pool.prompt && free) poolPress.pressed = true; // the cue at a pool table (pool/)
             else if (shuf.prompt && free) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)

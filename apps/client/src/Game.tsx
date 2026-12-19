@@ -111,6 +111,9 @@ import { Ambience } from './ambience/Ambience.tsx';
 import { FolkSounds } from './folksound/FolkSounds.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 import { AdventureHud, AdventurePanel } from './adventure/AdventureHud.tsx';
+import { SvampHud, SvampPanel } from './svamp/SvampHud.tsx';
+import { SvampForest } from './svamp/Forest.tsx';
+import { SvampStall } from './svamp/Stall.tsx';
 import { AdventureWorld } from './adventure/World.tsx';
 import { Snags } from './adventure/Snags.tsx';
 import { TownMap } from './map/Map.tsx';
@@ -288,6 +291,8 @@ const Hud = component(() => () => (
         <VoicePanel />
         <AdventureHud />
         <AdventurePanel />
+        <SvampHud />
+        <SvampPanel />
         <HallHud />
         <ScreenHud />
         <EventsView />
@@ -364,6 +369,8 @@ export const Game = component((ctx) => {
                     <Snags />
                     <Townsfolk />
                     <Snowmen />
+                    <SvampForest />
+                    <SvampStall />
                     <Trains />
                     <Planes />
                     <Halls />
