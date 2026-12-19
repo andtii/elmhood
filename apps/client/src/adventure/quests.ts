@@ -234,13 +234,13 @@ export function taskLine(q: Quest, rec: QuestRec | undefined, cells = 1, name: (
     return t.got >= t.need ? `Lämna in hos ${name(q.giver)}` : `${q.task} ${t.got}/${t.need}`;
 }
 
-/** Hands quest `q` in: done, with its XP and coins (and the quick coins when it was quick). */
+/** Hands quest `q` in: done, with its XP; and the kronor it pays (the quick ones too when it was quick), for the purse (wallet/). */
 export function handIn(save: Save, q: Quest, now: number): { save: Save; xp: number; coins: number } {
     const rec = save.quests[q.id]!;
     const quick = q.quick && now - rec.at <= q.quick.s * 1000 ? q.quick.coins : 0;
     const got = save.snack ? q.xp * 2 : q.xp;
     const next: Save = {
-        ...save, xp: save.xp + got, coins: save.coins + q.coins + quick, snack: false,
+        ...save, xp: save.xp + got, snack: false,
         quests: { ...save.quests, [q.id]: { s: 'done', got: [], at: rec.at, doneAt: now, times: (rec.times ?? 0) + 1 } },
     };
     return { save: next, xp: got, coins: q.coins + quick };

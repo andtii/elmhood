@@ -1,6 +1,7 @@
 // Liatorp Adventures' armours and ICA's shelf: pure, tested. Armours are only for looking good:
-// some come with a level, the others are bought with the coins from quests.
+// some come with a level, the others are bought with the kronor from quests (the purse, wallet/).
 import { levelOf, type Save } from './progress.ts';
+import { cannotBuy } from '../wallet/wallet.ts';
 
 export interface Armour {
     /** the costume's id (kuller/costume.ts, packages/protocol/src/costume.ts) */
@@ -40,19 +41,19 @@ export const worn = (save: Save) => (ownedArmours(save).some((a) => a.id === sav
 
 export const SNACK = { name: 'Gurkmacka', price: 20, what: 'Dubbel XP på nästa uppdrag du lämnar in.' };
 
-export type Buy = { ok: true; save: Save } | { ok: false; why: string };
+/** A purchase allowed: the save with it, and the price to pay from the purse. */
+export type Buy = { ok: true; save: Save; price: number } | { ok: false; why: string };
 
-/** Buys an armour, or the cucumber sandwich (`id` 'macka'). */
-export function buy(save: Save, id: string): Buy {
+/** Buys an armour, or the cucumber sandwich (`id` 'macka'), with `kr` kronor in the purse. */
+export function buy(save: Save, id: string, kr: number): Buy {
     if (id === 'macka') {
-        if (save.snack) return { ok: false, why: 'Du har redan en gurkmacka.' };
-        if (save.coins < SNACK.price) return { ok: false, why: 'Du har inte råd än.' };
-        return { ok: true, save: { ...save, coins: save.coins - SNACK.price, snack: true } };
+        const why = cannotBuy(kr, SNACK.price, save.snack, 'Du har redan en gurkmacka.');
+        return why ? { ok: false, why } : { ok: true, save: { ...save, snack: true }, price: SNACK.price };
     }
     const a = armourById(id);
     if (!a?.price) return { ok: false, why: 'Det säljs inte här.' };
-    if (ownedArmours(save).includes(a)) return { ok: false, why: 'Den har du redan.' };
-    if (levelOf(save.xp).level < (a.from ?? 1)) return { ok: false, why: `Den kräver nivå ${a.from}.` };
-    if (save.coins < a.price) return { ok: false, why: 'Du har inte råd än.' };
-    return { ok: true, save: { ...save, coins: save.coins - a.price, owned: [...save.owned, a.id], wear: a.id } };
+    const has = ownedArmours(save).includes(a);
+    if (!has && levelOf(save.xp).level < (a.from ?? 1)) return { ok: false, why: `Den kräver nivå ${a.from}.` };
+    const why = cannotBuy(kr, a.price, has);
+    return why ? { ok: false, why } : { ok: true, save: { ...save, owned: [...save.owned, a.id], wear: a.id }, price: a.price };
 }

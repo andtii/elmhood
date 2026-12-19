@@ -4,6 +4,7 @@
 // wall; when the kiosk is in reach. Pure, tested; drawn by historyDraw.ts and History.tsx, browsed
 // in HistoryView.tsx.
 import type { News, NewsKind } from '@elmhood/protocol';
+import { MONTHS, dayMonthOf } from '../dates/months.ts';
 
 /** What each kind is called on the chips and the cards, and its colour. */
 export const KINDS: Record<NewsKind, { label: string; colour: string }> = {
@@ -20,10 +21,9 @@ export const KIND_ORDER = Object.keys(KINDS) as NewsKind[];
 /** A piece that doesn't say: it is about playing. */
 export const kindOf = (n: News): NewsKind => n.kind ?? 'play';
 
-const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
 const ymd = (d: string) => d.split('-').map(Number) as [number, number, number];
 /** "8 december" */
-export const dayLabel = (d: string) => { const [, m, day] = ymd(d); return `${day} ${MONTHS[m - 1]}`; };
+export const dayLabel = (d: string) => dayMonthOf(d);
 /** "december 2026" */
 export const monthLabel = (d: string) => { const [y, m] = ymd(d); return `${MONTHS[m - 1]} ${y}`; };
 /** "8 dec" */

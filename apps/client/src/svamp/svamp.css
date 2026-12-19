@@ -1,0 +1,23 @@
+/* Mushroom picking (SvampHud.tsx). Kuller colours: skymning #2E3A5C, falurött #C9503A,
+   smörgul #F2C14E, mossa #6FA36B, björkvit #F6EFE4. */
+.svamp-line { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); max-width: min(520px, calc(100vw - 24px)); padding: 6px 14px; border-radius: 12px; background: #2E3A5Cd9; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; text-shadow: none; }
+.svamp-chip { gap: 8px; }
+.touch-ui .svamp-chip { width: auto; padding: 0 10px; }
+.svamp-coins { font-weight: 700; color: #F2C14E; }
+.svamp-panel h3 { margin: 0 0 4px; font: 600 16px Fredoka, Nunito, sans-serif; }
+.svamp-panel p { margin: 0 0 6px; }
+.svamp-panel .muted { opacity: 0.7; font-size: 13px; }
+.svamp-say { font-style: italic; }
+.svamp-rows { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px; background: #F6EFE40f; }
+.svamp-row { display: grid; grid-template-columns: 1fr auto 70px; gap: 10px; font-size: 14px; }
+.svamp-row b { text-align: right; }
+.svamp-row.sum { border-top: 1px solid #F6EFE433; padding-top: 4px; font-weight: 700; color: #F2C14E; }
+.svamp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: #F6EFE41f; color: inherit; font: 700 15px Nunito, system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+.svamp-btn.go { background: #6FA36B; color: #fff; margin-top: 4px; }
+.svamp-btn:disabled { opacity: 0.5; cursor: default; }
+.svamp-shop { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid #F6EFE41f; }
+.svamp-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.svamp-item span { flex: 1; }
+.svamp-item b { display: block; }
+.svamp-why { color: #F08F86; font-weight: 700; }
+.svamp-tips { padding-top: 6px; border-top: 1px solid #F6EFE41f; font-size: 14px; }
