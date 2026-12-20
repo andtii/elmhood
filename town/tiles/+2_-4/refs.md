@@ -1,10 +1,10 @@
-# Tile +2_-4: the 9-hole Älmhult Discgolfpark
+# Tile +2_-4: Älmhult Discgolfpark
 
-Hand-placed things in `tile.tsx`: the parts of the 9-hole Älmhult Discgolfpark that stand in this tile, the tees of holes 2, 3, 4, 6, 7, 8 and 9 with their hole signs, and the baskets of holes 5, 6, 7 and 8.
+Nothing here is placed by hand in this tile. The parts of the disc golf courses that stand in it are drawn by the client (`apps/client/src/discgolf/course/`, AGENTS.md section 36) from the holes in tile +2_-3's `games.json`. Of the 9-hole course: the tees of holes 2, 3, 4, 6, 7, 8 and 9 with their hole signs, and the baskets of holes 5, 6, 7 and 8. Of the 18-hole course: the tees of holes 4, 6 and the baskets of holes 5.
 
-The course, its sources and its models are with its start in tile +2_-3: the holes in `discgolf9.ts`, the tees, signs and baskets in `course.ts`, the signs' faces in `boards.ts`, and this tile's layer in `courseTile.tsx`. Its `refs.md` lists the sources (the club's course map and hole signs, UDisc), how the holes were placed and what is guessed.
+The sources (the club's course maps and hole signs, UDisc), how the holes were placed and what is guessed are in tile +2_-3's `refs.md`.
 
-`clearings.ts` keeps the pipeline's scattered forest trees off the fairways, tees and baskets here, with the same list as tile +2_-3 (see its `refs.md`). Trees mapped in OSM stay.
+The client also keeps the pipeline's scattered forest trees off the fairways, tees and baskets here. Trees mapped in OSM stay.
 
 ## Known gaps
 
