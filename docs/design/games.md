@@ -1,7 +1,7 @@
 # Games in Elmhood
 
 Status: **the owner's answers are in** (2026-12-11, at the end). Nothing here is built yet, except kurragömma (below) and
-the 9-hole course's tees, signs and baskets in tiles +2_-3, +2_-4 and +1_-4.
+the 9-hole course's tees, signs and baskets.
 
 The owner's idea, like Rec Room: players standing by a board start a game together. The game is
 a mode with its own controls, HUD and score, played by several players at once, and everyone is
@@ -29,8 +29,8 @@ The design below generalises that, and does not start again.
 server reads at start from `--town` like `roads.gen.json`. A board has an id, a kind
 (`discgolf`), where it stands, how near you must be (8 m), and that kind's data (for disc golf the
 course: tees, baskets, par, lengths, and the area of the course). The 9-hole course's board is the
-course map board by tee 1 (`NINE_BOARD`). Today the course is `discgolf9.ts`. It moves into
-`games.json`, or a test checks that the two agree.
+course map board by tee 1. The holes are in `games.json` alone; the client draws the course from them
+(`apps/client/src/discgolf/course/`).
 
 **Finding a game.** Every board is on the town map (section 19): a marker with the game's name
 ("Discgolf, 9 hål"), and while a lobby is open there, how many are waiting ("2 av 4 väntar"). A tap

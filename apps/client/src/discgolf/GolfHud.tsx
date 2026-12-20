@@ -298,7 +298,10 @@ export const GolfHud = component((ctx) => {
     };
 });
 
-/** The score card: holes, par, each player's strokes, totals and over/under par. */
+/** A course's holes nine at a time, as a score card has them: a phone has no room for eighteen side by side. */
+const nines = <T,>(holes: T[]) => Array.from({ length: Math.ceil(holes.length / 9) }, (_, i) => ({ from: i * 9, part: holes.slice(i * 9, i * 9 + 9), last: i * 9 + 9 >= holes.length }));
+
+/** The score card: holes, par, each player's strokes, totals and over/under par (under the last nine). */
 export function GolfCardTable() {
     const c = myCard();
     if (!c) return null;
@@ -306,21 +309,21 @@ export function GolfCardTable() {
     return (
         <div class="dg-card">
             <div class="lk-title">Protokoll</div>
-            <table>
+            {nines(holes).map(({ from, part, last }) => <table>
                 <thead>
-                    <tr><th>Hål</th>{holes.map((h) => <th class={h.n - 1 === c.hole && !c.over ? 'now' : ''}>{h.n}</th>)}<th>Tot</th><th>±</th></tr>
-                    <tr class="dg-par"><td>Par</td>{holes.map((h) => <td>{h.par}</td>)}<td>{holes.reduce((s, h) => s + h.par, 0)}</td><td /></tr>
+                    <tr><th>Hål</th>{part.map((h) => <th class={h.n - 1 === c.hole && !c.over ? 'now' : ''}>{h.n}</th>)}{last && <><th>Tot</th><th>±</th></>}</tr>
+                    <tr class="dg-par"><td>Par</td>{part.map((h) => <td>{h.par}</td>)}{last && <><td>{holes.reduce((s, h) => s + h.par, 0)}</td><td /></>}</tr>
                 </thead>
                 <tbody>
                     {c.players.map((p, i) => (
                         <tr class={`${p.id === play.myId ? 'me' : ''}${c.winners.includes(p.id) ? ' win' : ''}`}>
                             <td>{c.winners.includes(p.id) ? '🏆 ' : ''}{p.name}{p.away && !c.over ? <small class="dg-gone"> borta</small> : ''}</td>
-                            {holes.map((_, k) => <td class={k === c.hole && !c.over && c.turn === p.id ? 'now' : ''}>{k < p.strokes.length && p.strokes[k] === MISSED ? '–' : k < p.strokes.length && (k < c.hole || p.done || c.over || p.strokes[k]! > 0) ? p.strokes[k] : ''}</td>)}
-                            <td>{t[i]!.strokes}</td><td>{parText(t[i]!.par)}</td>
+                            {part.map((_, i) => from + i).map((k) => <td class={k === c.hole && !c.over && c.turn === p.id ? 'now' : ''}>{k < p.strokes.length && p.strokes[k] === MISSED ? '–' : k < p.strokes.length && (k < c.hole || p.done || c.over || p.strokes[k]! > 0) ? p.strokes[k] : ''}</td>)}
+                            {last && <><td>{t[i]!.strokes}</td><td>{parText(t[i]!.par)}</td></>}
                         </tr>
                     ))}
                 </tbody>
-            </table>
+            </table>)}
         </div>
     );
 }

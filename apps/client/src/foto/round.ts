@@ -10,19 +10,26 @@ export type Round = {
     /** what a photo can be of, and which one it is now ('' : none of them) */
     marks: string[];
     mark: string;
+    /** the last stop, when it is known how many there are */
+    last?: number;
 };
 
+/** What one photographs at a hole of disc golf. */
+const GOLF = ['Utkast', 'Fairway', 'Korg', 'Skylt'] as const;
+
+/** What a round can be of. A new one is a line here, and its button on the page (Foto.tsx). */
 export const ROUNDS = {
-    golf: { step: 'Hål', marks: ['Utkast', 'Fairway', 'Korg', 'Skylt'], name: 'Discgolfbanan' },
-    walk: { step: 'Stopp', marks: [], name: '' },
-} as const satisfies Record<string, { step: string; marks: readonly string[]; name: string }>;
+    golf: { step: 'Hål', marks: GOLF, name: 'Discgolf, 9 hål', last: 9 },
+    golf18: { step: 'Hål', marks: GOLF, name: 'Discgolf, 18 hål', last: 18 },
+    walk: { step: 'Stopp', marks: [], name: '', last: 99 },
+} as const satisfies Record<string, { step: string; marks: readonly string[]; name: string; last: number }>;
 export type RoundKind = keyof typeof ROUNDS;
 
 const MOST = 99;
 
 export function newRound(kind: RoundKind): Round {
-    const { step, marks } = ROUNDS[kind];
-    return { step, n: 1, marks: [...marks], mark: marks[0] ?? '' };
+    const { step, marks, last } = ROUNDS[kind];
+    return { step, n: 1, marks: [...marks], mark: marks[0] ?? '', last };
 }
 
 /** "Hål 3" */
@@ -30,7 +37,7 @@ export const stopName = (r: Round, n = r.n) => `${r.step} ${n}`;
 
 /** On to the next stop, or back to the one before; a new stop starts with the first mark. */
 export function goOn(r: Round, by: 1 | -1) {
-    r.n = Math.max(1, Math.min(MOST, r.n + by));
+    r.n = Math.max(1, Math.min(r.last ?? MOST, r.n + by));
     r.mark = r.marks[0] ?? '';
 }
 

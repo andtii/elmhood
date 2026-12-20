@@ -17,6 +17,7 @@ import { SITES } from './light/siteData.ts';
 import home from 'virtual:tiles';
 import towns from 'virtual:tiles-towns';
 import region from '../../../../town/region.json';
+import { COURSE_CLEARINGS } from '../discgolf/course/courses.ts';
 import { MTB_CLEARINGS } from '../mtb/trails.ts';
 import { LIFT_CLEARINGS } from '../paradis/lift.ts';
 import { PORTAL_CLEARINGS } from '../paradis/portal.ts';
@@ -40,10 +41,11 @@ for (const [p, bs] of Object.entries(benchFiles)) benchesByTile.set(idOf(p, /til
 export const lookLoaders = new Map<string, () => Promise<HouseLooks>>();
 for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tiles\/([^/]+)\/looks\.ts$/), watched(load));
 
-/** The MTB trails' and Paradisbacken's lift's clearings (mtb/trails.ts, paradis/lift.ts) that reach into tile (tx, ty). */
-function mtbClearings(tx: number, ty: number): Clearing[] {
+/** The clearings of what isn't one tile's that reach into tile (tx, ty): the disc golf courses'
+ *  (discgolf/course/courses.ts), the MTB trails', Paradisbacken's lift's and portal's. */
+function madeClearings(tx: number, ty: number): Clearing[] {
     const b = tileBounds(tx, ty);
-    return [...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
+    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
 }
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
@@ -81,7 +83,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
-        const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...mtbClearings(tx, ty)]), benchesByTile.get(id));
+        const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
         return { ...tile, buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b)) };
     })();
 }

@@ -137,6 +137,7 @@ import { Halls } from './hall/Halls.tsx';
 import { Elljus } from './elljus/Elljus.tsx';
 import { Rinks } from './skating/Rinks.tsx';
 import { Mtb } from './mtb/Mtb.tsx';
+import { Courses } from './discgolf/course/Courses.tsx';
 import { Linbana } from './paradis/Linbana.tsx';
 import { Portal } from './paradis/Portal.tsx';
 import { Lifts } from './lift/Lifts.tsx';
@@ -340,6 +341,7 @@ export const Game = component((ctx) => {
                         <Rinks />
                         <Skateparks />
                         <Mtb />
+                        <Courses />
                         <Linbana />
                         <Portal />
                         <GlideSite />
