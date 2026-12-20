@@ -2404,5 +2404,77 @@
   "chars": 42,
   "at": "2026-12-16T01:18:12.910Z",
   "dur": 5.92
+ },
+ "song.kallaren-14.intro": {
+  "hash": "6e1f75ba53e5f23e",
+  "chars": 24,
+  "at": "2026-12-20T15:08:16.676Z",
+  "dur": 3.36
+ },
+ "song.kallaren-14.intro~2": {
+  "hash": "f465939e81ed85b8",
+  "chars": 35,
+  "at": "2026-12-20T15:08:19.014Z",
+  "dur": 3.04
+ },
+ "song.kallaren-14.intro~3": {
+  "hash": "a273f7e79d9c73ca",
+  "chars": 36,
+  "at": "2026-12-20T15:08:20.786Z",
+  "dur": 3.76
+ },
+ "song.kallaren-14.outro": {
+  "hash": "bdfdde6150689933",
+  "chars": 33,
+  "at": "2026-12-20T15:08:23.019Z",
+  "dur": 3.52
+ },
+ "song.kallaren-14.outro~2": {
+  "hash": "f15cfca151d84b33",
+  "chars": 36,
+  "at": "2026-12-20T15:08:24.094Z",
+  "dur": 2.72
+ },
+ "song.kallaren-14.outro~3": {
+  "hash": "55cc569e4a921559",
+  "chars": 34,
+  "at": "2026-12-20T15:08:26.049Z",
+  "dur": 4.32
+ },
+ "song.kallaren-15.intro": {
+  "hash": "125dee797d77ec10",
+  "chars": 12,
+  "at": "2026-12-20T15:08:27.385Z",
+  "dur": 2.16
+ },
+ "song.kallaren-15.intro~2": {
+  "hash": "23cde35982ef9ca2",
+  "chars": 23,
+  "at": "2026-12-20T15:08:28.639Z",
+  "dur": 2.4
+ },
+ "song.kallaren-15.intro~3": {
+  "hash": "b9d4f896e5a7352c",
+  "chars": 24,
+  "at": "2026-12-20T15:08:30.046Z",
+  "dur": 3.84
+ },
+ "song.kallaren-15.outro": {
+  "hash": "4cc11fb2a7224e50",
+  "chars": 21,
+  "at": "2026-12-20T15:08:31.468Z",
+  "dur": 3.2
+ },
+ "song.kallaren-15.outro~2": {
+  "hash": "68608130473dea06",
+  "chars": 24,
+  "at": "2026-12-20T15:08:32.666Z",
+  "dur": 2.4
+ },
+ "song.kallaren-15.outro~3": {
+  "hash": "5b49e0530f9252bf",
+  "chars": 22,
+  "at": "2026-12-20T15:08:34.496Z",
+  "dur": 3.76
  }
 }
