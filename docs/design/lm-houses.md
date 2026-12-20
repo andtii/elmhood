@@ -16,7 +16,7 @@ An outline to the decimetre, in our own metres; what the building is, in OSM's w
 an id made of where it stands (`lm<x>_<z>`, the middle of its box in decimetres). Never a property's name, an owner,
 their ids or any other field: `build-lm-houses.ts` reads three columns only, and a test holds the committed files
 to these three fields. The raw files stay on the machine that fetched them. The credit on the screen
-(`apps/client/src/credits.ts`) names it: "Markhöjdmodell och Byggnad © Lantmäteriet,
+(`apps/client/src/credits.ts`) names it: "Markhöjdmodell, Byggnad och Laserdata skog © Lantmäteriet,
 bearbetade, CC BY 4.0".
 
 ## Which ones
