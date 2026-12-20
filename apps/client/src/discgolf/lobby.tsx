@@ -67,7 +67,9 @@ function courseWind(b: Board | null): { v: number; from: number } {
 function Info(props: { board: Board | null }) {
     const b = props.board, holes = b?.holes ?? [];
     if (!b || !holes.length) return <p class="gl-muted">Det finns ingen bana i stan än.</p>;
-    const W = 320, H = 210, lines = courseMap(holes, W, H, 18), wind = courseWind(b);
+    // as high as the course is long north to south, so eighteen holes aren't a knot in the middle
+    const xs = holes.flatMap((h) => [h.tee.x, h.basket.x]), zs = holes.flatMap((h) => [h.tee.z, h.basket.z]), span = (v: number[]) => Math.max(...v) - Math.min(...v);
+    const W = 320, H = Math.round(Math.max(210, Math.min(420, W * span(zs) / Math.max(1, span(xs))))), lines = courseMap(holes, W, H, 18), wind = courseWind(b);
     // the arrow points where the wind blows to (from + 180°), north up
     const to = wind.from + 180;
     return (
@@ -108,7 +110,7 @@ function Info(props: { board: Board | null }) {
 registerLobby({
     kind: 'discgolf',
     title: 'Discgolf',
-    tagline: 'Nio hål genom skogen vid Haganäs',
+    tagline: 'Genom skogen vid Haganäs',
     theme: { bg: '#143222', panel: '#1f4a35', accent: '#F2C14E', accentInk: '#23304d', accentEdge: '#b88a1f', ink: '#F6EFE4' },
     Art,
     Info,

@@ -48,7 +48,8 @@ const StartRound = component((ctx) => {
             <header><button class="foto-btn icon" aria-label="Tillbaka" onClick={() => { ui.screen = 'map'; }}><Icon name="close" /></button><b>Gå en runda</b></header>
             <p>Gå och fota ett stopp i taget. Allt blir ett fotojobb, sorterat efter stopp.</p>
             <input class="foto-input" placeholder="Vad heter platsen?" maxLength={80} value={f.name} onInput={(e: Event) => { f.name = (e.target as HTMLInputElement).value; }} />
-            <button class="foto-btn yellow big" onClick={() => go('golf')}>Discgolf, hål för hål</button>
+            <button class="foto-btn yellow big" onClick={() => go('golf')}>Discgolf, 9 hål</button>
+            <button class="foto-btn yellow big" onClick={() => go('golf18')}>Discgolf, 18 hål</button>
             <button class="foto-btn big" onClick={() => go('walk')}>Något annat, stopp för stopp</button>
         </div>
     );

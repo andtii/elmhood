@@ -171,6 +171,7 @@
 @keyframes dg-cheer { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
 .dg-card { margin-top: 10px; overflow-x: auto; }
 .dg-card table { border-collapse: collapse; width: 100%; font-size: 12px; text-align: center; }
+.dg-card table + table { margin-top: 8px; }
 .dg-card th, .dg-card td { padding: 3px 4px; border-bottom: 1px solid #F6EFE422; }
 .dg-card td:first-child, .dg-card th:first-child { text-align: left; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .dg-card .dg-par td { opacity: 0.7; }

@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { boardProblem, inRing, sampleGrid, type BoardsFile, type CourseHole } from '@elmhood/protocol';
+import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
+import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { clearTrees, distToLine, inClearing, type XZ } from '../../world/nature/clearings.ts';
+import { addAround, nothingAround } from './around.ts';
+import { clearingsOf, COURSES, coursesOf, fairwayOf, LIT, tileAt, windowTiles, type Course } from './courses.ts';
+import { addCourse, type Parts } from './ground.ts';
+import { night, pathLamps } from './night.ts';
+
+const tiles = resolve(process.cwd(), '../../town/tiles');
+const read = new Map<string, GenTile | null>();
+const tileOf = (id: string): GenTile | null => {
+    if (!read.has(id)) { let t = null; try { t = JSON.parse(readFileSync(resolve(tiles, id, 'tile.gen.json'), 'utf8')) as GenTile; } catch { /* none */ } read.set(id, t); }
+    return read.get(id)!;
+};
+const parts = (): Parts => ({ solid: new MeshBuilder(), walk: new MeshBuilder(), boards: [], lit: night(), baskets: [] });
+
+// a course of eighteen holes over two tiles: each 60 m to the east, a dogleg every third
+const spot = (x: number, z: number) => ({ x, z });
+const eighteen: CourseHole[] = Array.from({ length: 18 }, (_, i) => ({
+    n: i + 1, par: i % 5 === 4 ? 4 : 3, length: 60, tee: spot(215, -10 - i * 12), basket: spot(275, -10 - i * 12), ...(i % 3 === 2 ? { via: [spot(245, -14 - i * 12)] } : {}),
+}));
+const look = { board: 'b18', title: 'Skogen', sign: ['Skogen', 'DiscGolfPark'] as [string, string], at: [210, -4] as XZ, map: { x0: 190, x1: 300, z0: -240, z1: -1 } };
+const flat = { id: '+0_+0', roads: [{ edge: 'w1:0', kind: 'path', width: 2, pts: [[0, -120], [249, -120]] }, { edge: 'w2:0', kind: 'residential', width: 6, pts: [[0, -5], [249, -5]] }], buildings: [{ footprint: [[1, -1], [2, -1], [2, -2]] }], areas: [{ kind: 'residential', ring: [[0, 0], [9, 0], [9, -9]] }, { kind: 'forest', ring: [] }] } as unknown as GenTile;
+
+describe('a disc golf course', () => {
+    const [c] = coursesOf([{ courses: [look, { ...look, board: 'none' }] }], [{ id: 'b18', kind: 'discgolf', name: '18', x: 210, z: -4, holes: eighteen }]);
+    it('is its look and its board\'s holes; a look without a board is none', () => {
+        expect(c!.holes.length).toBe(18);
+        expect(fairwayOf(eighteen[2]!)).toEqual([[215, -34], [245, -38], [275, -34]]);
+        expect(coursesOf([{ courses: [look] }], []).length).toBe(0);
+        expect(windowTiles(look).sort()).toEqual(['+0_+0', '+1_+0']);
+    });
+    it('stands a tile at a time: each tee with its sign and each basket once', () => {
+        const west = parts(), east = parts();
+        addCourse(c!, '+0_+0', () => 100, nothingAround(), west);
+        addCourse(c!, '+1_+0', () => 100, nothingAround(), east);
+        expect([west.boards.length, west.baskets.length, east.boards.length, east.baskets.length]).toEqual([18, 0, 0, 18]);
+        expect(east.baskets[0]).toMatchObject({ x: 275, y: 100, z: -10, yaw: Math.PI / 2 });   // its text down the fairway
+        expect(west.walk.trimesh().indices.length).toBeGreaterThan(0);
+    });
+    it('keeps the scattered trees off its fairways, tees, baskets and map board', () => {
+        const cs = clearingsOf(c!);
+        for (const p of [[245, -10], [215, -16], [275, -4.5], [210, -2]] as XZ[]) expect(inClearing(p, cs)).toBe(true);
+        expect(inClearing([150, -100], cs)).toBe(false);
+    });
+    it('lights its tile\'s paths, not the fairways, and draws a tile once on its boards', () => {
+        const lit = parts();
+        pathLamps(flat, new Set(['w1']), [c!], () => 100, lit.solid, lit.walk, lit.lit);
+        expect(lit.lit.lamps.length).toBeGreaterThan(5);
+        for (const l of lit.lit.lamps) expect(Math.min(...eighteen.map((h) => distToLine([l.x, l.z], fairwayOf(h))))).toBeGreaterThan(3);
+        const none = parts();
+        pathLamps(flat, new Set(), [c!], () => 100, none.solid, none.walk, none.lit);
+        expect(none.lit.lamps.length).toBe(0);
+        const a = nothingAround();
+        expect([addAround(a, flat), addAround(a, flat), a.paths.length, a.streets.length, a.houses.length, a.homes.length]).toEqual([true, false, 1, 1, 1, 1]);
+    });
+});
+
+/** How much the ground differs under a tee pad (m). */
+function slope(line: XZ[], h: (x: number, z: number) => number) {
+    const [t, n] = line as [XZ, XZ], a = Math.atan2(n[1] - t[1], n[0] - t[0]), hs: number[] = [];
+    for (const u of [-1.5, 0, 1.5]) for (const v of [-0.8, 0.8]) hs.push(h(t[0] + Math.cos(a) * u - Math.sin(a) * v, t[1] + Math.sin(a) * u + Math.cos(a) * v));
+    return Math.max(...hs) - Math.min(...hs);
+}
+
+describe('the town\'s courses, on their real ground', () => {
+    it('every disc golf board is one the server takes, and has its look where the tile says one', () => {
+        let boards = 0;
+        for (const id of readdirSync(tiles)) {
+            let f: BoardsFile;
+            try { f = JSON.parse(readFileSync(resolve(tiles, id, 'games.json'), 'utf8')) as BoardsFile; } catch { continue; }
+            for (const b of f.boards) if (b.kind === 'discgolf') { expect(boardProblem(b), b.id).toBe(''); boards++; }
+        }
+        expect(boards).toBeGreaterThan(0);
+        expect(new Set(COURSES.map((c) => c.board)).size).toBe(COURSES.length);
+    });
+    for (const c of COURSES) describe(`${c.board}`, () => check(c));
+});
+
+function check(c: Course) {
+    const spots = c.holes.flatMap((h) => [{ what: `tee ${h.n}`, p: fairwayOf(h)[0]! }, { what: `basket ${h.n}`, p: fairwayOf(h).at(-1)! }]);
+    it('its holes are as long as their signs say', () => {
+        for (const h of c.holes) {
+            const l = fairwayOf(h);
+            let d = 0;
+            for (let i = 1; i < l.length; i++) d += Math.hypot(l[i]![0] - l[i - 1]![0], l[i]![1] - l[i - 1]![1]);
+            expect(Math.abs(d - h.length), `hole ${h.n}: ${d.toFixed(1)} m`).toBeLessThan(3);
+        }
+    });
+    it('no tee, sign, basket or board stands in a house, in water, on a path or by a trunk', () => {
+        const cs = clearingsOf(c);
+        for (const { what, p } of [...spots, { what: 'board', p: c.at }]) {
+            const t = tileOf(tileAt(p));
+            expect(t, `${what}: no tile`).toBeTruthy();
+            for (const b of t!.buildings) expect(inRing(b.footprint, p[0], p[1]), `${what} in ${b.id}`).toBe(false);
+            for (const a of t!.areas) if (a.kind === 'water') expect(inRing(a.ring, p[0], p[1]), `${what} in water`).toBe(false);
+            for (const r of t!.roads) for (let i = 1; i < r.pts.length; i++)
+                expect(segDist(p[0], p[1], r.pts[i - 1]!, r.pts[i]!), `${what} on ${r.edge}`).toBeGreaterThan(r.width / 2 + 0.5);
+            for (const [x, z] of clearTrees(t!, cs).trees) expect(Math.hypot(x - p[0], z - p[1]), `${what}: a trunk`).toBeGreaterThan(1.5);
+        }
+    });
+    it('its tees lie flat enough to stand on', () => {
+        for (const h of c.holes) {
+            const l = fairwayOf(h), g = tileOf(tileAt(l[0]!))!.terrain[0]!;
+            expect(slope(l, (x, z) => sampleGrid(g, x, z)), `tee ${h.n}`).toBeLessThan(0.6);
+        }
+    });
+    it('no hole\'s basket or tee is in the way of another\'s, on either course', () => {
+        const all = COURSES.flatMap((o) => o.holes.flatMap((h) => [{ w: `${o.board} tee ${h.n}`, p: fairwayOf(h)[0]! }, { w: `${o.board} basket ${h.n}`, p: fairwayOf(h).at(-1)! }]));
+        for (const { what, p } of spots) for (const o of all) if (o.w !== `${c.board} ${what}`) expect(Math.hypot(o.p[0] - p[0], o.p[1] - p[1]), `${what} and ${o.w}`).toBeGreaterThan(8);
+    });
+    it('its lit paths are in its tiles', () => {
+        const there = new Set(windowTiles(c).flatMap((id) => tileOf(id)?.roads.map((r) => r.edge.split(':')[0]!) ?? []));
+        expect([...LIT].some((w) => there.has(w))).toBe(true);
+    });
+}

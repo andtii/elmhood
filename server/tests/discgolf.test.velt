@@ -4,7 +4,7 @@
 import { GolfRound } from "../src/discgolf";
 import { BoardGames } from "../src/boardgames";
 import { Board, CourseHole, GolfMsg } from "../src/protocol";
-import { GOLF_LANDED_MS, GOLF_MAX, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
+import { GOLF_LANDED_MS, GOLF_MAX, holesProblem, WIND_WAIT_MS } from "../../packages/protocol/src/discgolf";
 import { BOARD_COUNT_MS } from "../../packages/protocol/src/games";
 import { Pos } from "../src/hideseek";
 
@@ -214,4 +214,33 @@ export function test_into_the_water() {
   assertEq(p.strokes[0], 2);                                          // the throw and a penalty...
   assertEq(p.z, -30);                                                 // ...played from where it went in
   assertEq(r.throwDisc(1, shot(1, -30), 2), null);
+}
+
+// a full course: eighteen holes, two of them par 4, each with its bends
+function eighteen(): CourseHole[] {
+  const out: CourseHole[] = [];
+  for (let i = 0; i < 18; i++) {
+    const n = i + 1;
+    const x = i * 20;
+    out.push({ n, par: i % 8 == 4 ? 4 : 3, length: 60, tee: { x, z: 0 }, basket: { x, z: -60 }, via: [{ x: x + 4, z: -30 }] });
+  }
+  return out;
+}
+
+export function test_a_round_of_eighteen_holes() {
+  assertEq(holesProblem(eighteen()), "");
+  const r = new GolfRound(7, "eighteen", eighteen(), [1], ["p1"], 0);
+  let now = 0;
+  for (let i = 0; i < 18; i++) {
+    const x = i * 20;
+    assertEq(r.card().hole, i);
+    assertEq(r.card().over, false);
+    now += 1;
+    assertEq(r.throwDisc(1, shot(x, 0), now), null);
+    now += 1;
+    assertEq(r.landed(1, rest(x, -60, true), now), null);
+  }
+  assertEq(r.card().over, true);
+  assertEq(r.card().players[0].strokes.length, 18);
+  assertEq(r.card().winners[0], 1);
 }

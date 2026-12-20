@@ -18,7 +18,7 @@ works on them. The credit is the same.
 
 **The credit**, wherever the game names its sources (the menu, the title screen, the corner of the
 picture), from the first pull request that uses it: the product's name, © Lantmäteriet, that it has been
-processed, and the licence: "Markhöjdmodell och Byggnad © Lantmäteriet, bearbetade, CC BY 4.0" (`apps/client/src/credits.ts`). Copernicus stays
+processed, and the licence: "Markhöjdmodell, Byggnad och Laserdata skog © Lantmäteriet, bearbetade, CC BY 4.0" (`apps/client/src/credits.ts`). Copernicus stays
 named for as long as any area uses it.
 
 ## Getting it
