@@ -65,11 +65,16 @@ export function padCollider(walk: MeshBuilder, f: LocalFrame, h: H) {
     }
 }
 
-/** A round patch hugging the ground a little above it. */
+/** A round patch hugging the ground a little above it: in rings half a metre wide, as the slab's
+ *  cells, so it follows a hollow as closely and never comes up through the mat over it. */
 function patch(m: MeshBuilder, f: LocalFrame, h: H, ru: number, rv: number, n: number, lift: number, col: Color) {
     const at = (u: number, v: number): V3 => { const p = f.P(u, v, 0); return [p[0], h(p[0], p[2]) + lift, p[2]]; };
-    const rim = (i: number) => { const a = (i / n) * Math.PI * 2; return at(Math.cos(a) * ru, Math.sin(a) * rv); };
-    for (let i = 0; i < n; i++) m.tri(at(0, 0), rim(i + 1), rim(i), col, [0, 1, 0]);
+    const rings = Math.max(1, Math.ceil(Math.max(ru, rv) / 0.5));
+    const rim = (i: number, k: number) => { const a = (i / n) * Math.PI * 2; return at((Math.cos(a) * ru * k) / rings, (Math.sin(a) * rv * k) / rings); };
+    for (let i = 0; i < n; i++) {
+        m.tri(at(0, 0), rim(i + 1, 1), rim(i, 1), col, [0, 1, 0]);
+        for (let k = 1; k < rings; k++) m.quad(rim(i, k), rim(i + 1, k), rim(i + 1, k + 1), rim(i, k + 1), col, [0, 1, 0]);
+    }
 }
 
 /** A tee: u along the line of play, v to the right of a player throwing. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Mesh, Raycaster, Vector3 } from 'three';
 import { boardProblem, inRing, sampleGrid, type BoardsFile, type CourseHole } from '@elmhood/protocol';
 import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
@@ -107,6 +108,26 @@ function check(c: Course) {
         for (const h of c.holes) {
             const l = fairwayOf(h), g = tileOf(tileAt(l[0]!))!.terrain[0]!;
             expect(slope(l, (x, z) => sampleGrid(g, x, z)), `tee ${h.n}`).toBeLessThan(0.6);
+        }
+    });
+    it('its tees\' mats lie whole on their gravel: turf is what one sees from above', () => {
+        const ray = new Raycaster(), down = new Vector3(0, -1, 0);
+        for (const id of new Set(c.holes.map((h) => tileAt(fairwayOf(h)[0]!)))) {
+            const g = tileOf(id)!.terrain[0]!, p = parts();
+            addCourse(c, id, (x, z) => sampleGrid(g, x, z), nothingAround(), p);
+            const geo = p.solid.geometry(), col = geo.getAttribute('color'), mesh = new Mesh(geo);
+            for (const h of c.holes) {
+                const [t, n] = fairwayOf(h) as [XZ, XZ];
+                if (tileAt(t) !== id) continue;
+                const a = Math.atan2(n[1] - t[1], n[0] - t[0]);
+                for (let u = -1.35; u < 1.4; u += 0.27) for (let v = -0.6; v < 0.7; v += 0.24) {
+                    const x = t[0] + Math.cos(a) * u - Math.sin(a) * v, z = t[1] + Math.sin(a) * u + Math.cos(a) * v;
+                    ray.set(new Vector3(x, sampleGrid(g, x, z) + 0.9, z), down);
+                    const i = ray.intersectObject(mesh)[0]!.face!.a;
+                    expect(col.getY(i), `tee ${h.n} at ${u.toFixed(2)}, ${v.toFixed(2)}`).toBeGreaterThan(col.getX(i) * 1.5);
+                }
+            }
+            geo.dispose();
         }
     });
     it('no hole\'s basket or tee is in the way of another\'s, on either course', () => {
