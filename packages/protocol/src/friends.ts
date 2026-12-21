@@ -10,6 +10,7 @@
 import { jsonReply, notOurs } from './api.ts';
 import { base64url, hmacText, sha256Hex, type PlayerKind } from './jointoken.ts';
 import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { BLOCKS_MOST } from './limits.ts';
 
 export const FRIENDS_PATH = '/api/friends';
 
@@ -32,14 +33,16 @@ export type Friend = Person & { since: number };
 /** A request: who asks whom, when (unix s). */
 export type Asking = Person & { at: number };
 
-/** GET /api/friends, and the answer to every change. `pass` for the game server. */
-export type FriendsReply = { friends: Friend[]; incoming: Asking[]; outgoing: Asking[]; blocked: Person[]; pass: string };
+/** GET /api/friends, and the answer to every change. `pass` for the game server. `muted`: whose
+ *  voice this player doesn't play (a block mutes too, and isn't listed there). */
+export type FriendsReply = { friends: Friend[]; incoming: Asking[]; outgoing: Asking[]; blocked: Person[]; muted: Person[]; pass: string };
 /** guest: friends need an account; signin: no session. */
 export type FriendsError = { error: string; code?: 'guest' | 'signin' };
 
 /** ask: send a request (or accept theirs); answer: yes or no to one; remove: a friend or one's own
- *  request; block / unblock: a player (blocking ends the friendship and any request both ways). */
-export type FriendAct = 'ask' | 'answer' | 'remove' | 'block' | 'unblock';
+ *  request; block / unblock: a player (blocking ends the friendship and any request both ways);
+ *  mute / unmute: their voice, on this player's pages only (docs/design/accounts-and-profiles.md 7.2). */
+export type FriendAct = 'ask' | 'answer' | 'remove' | 'block' | 'unblock' | 'mute' | 'unmute';
 export type FriendRequest = { act: FriendAct; pid: string; yes?: boolean };
 
 /** A group as the pass names it: its id and its members' public ids (groups.ts). */
@@ -76,8 +79,16 @@ export interface FriendStore {
     befriend(a: string, b: string, at: number): Promise<void>;
     /** no longer friends, no request either way */
     part(a: string, b: string): Promise<void>;
+    /** `who` blocks `whom` (a mute of them becomes the block) */
     block(who: string, whom: string, at: number): Promise<void>;
     unblock(who: string, whom: string): Promise<void>;
+    /** whose voice `pid` doesn't play, besides those it blocks */
+    muted(pid: string): Promise<Person[]>;
+    /** `who` mutes `whom`, unless it blocks them already */
+    mute(who: string, whom: string, at: number): Promise<void>;
+    unmute(who: string, whom: string): Promise<void>;
+    /** how many `who` blocks and mutes */
+    blockCount(who: string): Promise<number>;
 }
 
 const json: (body: FriendsReply | FriendsError, status?: number) => Response = jsonReply;
@@ -95,9 +106,15 @@ export type FriendsConfig = {
 /** What a request may not do, in words for the player, or null. */
 async function whyNot(store: FriendStore, me: string, act: FriendAct, them: string, sec: number): Promise<string | null> {
     if (them === me) return 'Det är du.';
+    // taking one's own block or mute away needs nobody else: they may be gone
+    if (act === 'unblock' || act === 'unmute') return null;
     const other = await store.person(them);
     if (!other) return 'Hittar inte den spelaren.';
-    if (act === 'unblock' || act === 'remove' || act === 'block') return null;
+    if (act === 'remove') return null;
+    if (act === 'block' || act === 'mute') {
+        if (act === 'mute' && await store.blocks(me, them)) return null;
+        return (await store.blockCount(me)) >= BLOCKS_MOST ? `Du har redan blockerat eller tystat ${BLOCKS_MOST}.` : null;
+    }
     if (other.kind !== 'account') return 'Hen har inget konto: vänner behöver konto.';
     if (act === 'answer') return (await store.asking(them, me, sec - ASK_KEEP_S)) ? null : 'Den förfrågan finns inte längre.';
     // ask
@@ -129,6 +146,8 @@ async function act(store: FriendStore, me: string, r: FriendRequest, sec: number
         case 'remove': return store.part(me, them);
         case 'block': return store.block(me, them, sec);
         case 'unblock': return store.unblock(me, them);
+        case 'mute': return store.mute(me, them, sec);
+        case 'unmute': return store.unmute(me, them);
     }
 }
 
@@ -140,11 +159,12 @@ export async function friendsReply(store: FriendStore, pid: string, key: string,
         incoming: await store.incoming(pid, sec - ASK_KEEP_S),
         outgoing: await store.outgoing(pid, sec - ASK_KEEP_S),
         blocked: await store.blocked(pid),
+        muted: await store.muted(pid),
         pass: await signFriendsPass(pid, friends.map((f) => f.pid), key, sec, groups),
     };
 }
 
-const ACTS: readonly FriendAct[] = ['ask', 'answer', 'remove', 'block', 'unblock'];
+const ACTS: readonly FriendAct[] = ['ask', 'answer', 'remove', 'block', 'unblock', 'mute', 'unmute'];
 
 /** The whole of GET and POST /api/friends. `now` in ms. */
 export async function handleFriends(req: Request, players: PlayerStore, store: FriendStore, cfg: FriendsConfig, now = Date.now()): Promise<Response> {
@@ -177,7 +197,8 @@ export async function handleFriends(req: Request, players: PlayerStore, store: F
 type Rows = {
     friends: { a: string; b: string; since: number }[];
     asks: { from: string; to: string; at: number; no: boolean }[];
-    blocks: { who: string; whom: string; at: number }[];
+    /** `mute`: only their voice (D1 `blocks.mute`) */
+    blocks: { who: string; whom: string; at: number; mute?: boolean }[];
 };
 
 /** Friendships in memory, over a player store's rows (the tests; the dev middleware saves `rows`). */
@@ -201,9 +222,11 @@ export function memoryFriendStore(people: () => { pid: string; name: string; loo
             .map((q) => { const p = plain(q.from); return p && { ...p, at: q.at }; }).filter((q): q is Asking => !!q).sort((x, y) => y.at - x.at),
         outgoing: async (pid, since) => rows.asks.filter((q) => !q.no && q.from === pid && q.at >= since)
             .map((q) => { const p = plain(q.to); return p && { ...p, at: q.at }; }).filter((q): q is Asking => !!q).sort((x, y) => y.at - x.at),
-        blocked: async (pid) => rows.blocks.filter((b) => b.who === pid).map((b) => plain(b.whom)).filter((p): p is Person => !!p),
+        blocked: async (pid) => rows.blocks.filter((b) => b.who === pid && !b.mute).map((b) => plain(b.whom)).filter((p): p is Person => !!p),
+        muted: async (pid) => rows.blocks.filter((b) => b.who === pid && b.mute).map((b) => plain(b.whom)).filter((p): p is Person => !!p),
+        blockCount: async (who) => rows.blocks.filter((b) => b.who === who).length,
         isFriend: async (a, b) => rows.friends.some((f) => (f.a === a && f.b === b) || (f.a === b && f.b === a)),
-        blocks: async (who, whom) => rows.blocks.some((b) => b.who === who && b.whom === whom),
+        blocks: async (who, whom) => rows.blocks.some((b) => b.who === who && b.whom === whom && !b.mute),
         askedSince: async (from, since) => rows.asks.filter((q) => q.from === from && q.at >= since).length,
         asking: async (from, to, since) => rows.asks.some((q) => !q.no && q.from === from && q.to === to && q.at >= since),
         refusedAt: async (from, to) => Math.max(0, ...rows.asks.filter((q) => q.no && q.from === from && q.to === to).map((q) => q.at)),
@@ -223,9 +246,15 @@ export function memoryFriendStore(people: () => { pid: string; name: string; loo
         part: async (a, b) => drop(a, b),
         block: async (who, whom, at) => {
             drop(who, whom);
-            if (!rows.blocks.some((b) => b.who === who && b.whom === whom)) rows.blocks.push({ who, whom, at });
+            const had = rows.blocks.find((b) => b.who === who && b.whom === whom);
+            if (!had) rows.blocks.push({ who, whom, at });
+            else if (had.mute) { delete had.mute; had.at = at; }
         },
-        unblock: async (who, whom) => { rows.blocks = rows.blocks.filter((b) => !(b.who === who && b.whom === whom)); },
+        unblock: async (who, whom) => { rows.blocks = rows.blocks.filter((b) => !(b.who === who && b.whom === whom && !b.mute)); },
+        mute: async (who, whom, at) => {
+            if (!rows.blocks.some((b) => b.who === who && b.whom === whom)) rows.blocks.push({ who, whom, at, mute: true });
+        },
+        unmute: async (who, whom) => { rows.blocks = rows.blocks.filter((b) => !(b.who === who && b.whom === whom && b.mute)); },
     };
     return store;
 }

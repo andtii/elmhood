@@ -37,6 +37,12 @@ test('friends in D1 answer as the memory store does', async () => {
         ['dan asks ann', (s) => s.ask('p_dan', 'p_ann', NOW + 4)],
         ['ann blocks dan', (s) => s.block('p_ann', 'p_dan', NOW + 5)],
         ['cia and bo', (s) => s.befriend('p_cia', 'p_bo', NOW + 6)],
+        ['cia mutes ann', (s) => s.mute('p_cia', 'p_ann', NOW + 7)],
+        ['bo mutes dan', (s) => s.mute('p_bo', 'p_dan', NOW + 7)],
+        ['cia blocks ann: the mute becomes the block', (s) => s.block('p_cia', 'p_ann', NOW + 8)],
+        ['cia mutes ann again: still blocked', (s) => s.mute('p_cia', 'p_ann', NOW + 8)],
+        ['cia unmutes ann: still blocked', (s) => s.unmute('p_cia', 'p_ann')],
+        ['bo unblocks dan: still muted', (s) => s.unblock('p_bo', 'p_dan')],
     ];
     for (const [what, step] of steps) {
         for (const s of stores) await step(s);
@@ -52,6 +58,10 @@ test('friends in D1 answer as the memory store does', async () => {
         assert.equal(await s.isFriend('p_bo', 'p_ann'), true);
         assert.equal(await s.blocks('p_ann', 'p_dan'), true);
         assert.equal(await s.blocks('p_dan', 'p_ann'), false);
+        assert.equal(await s.blocks('p_cia', 'p_ann'), true);
+        assert.equal(await s.blocks('p_bo', 'p_dan'), false);
+        assert.equal(await s.blockCount('p_bo'), 1);
+        assert.equal(await s.blockCount('p_cia'), 1);
         assert.equal(await s.asking('p_dan', 'p_ann', 0), false);
         await s.part('p_ann', 'p_bo');
         assert.equal(await s.isFriend('p_bo', 'p_ann'), false);

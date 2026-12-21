@@ -116,6 +116,8 @@ export type ClientMessage =
   | { type: 'friends'; pass: string }              // our friends, signed by the Worker (GET /api/friends): who we may invite
   | { type: 'notice'; to: string; kind: NoticeKind; game?: number } // to the player with public id `to`, wherever they are
   | { type: 'call'; action: CallAction; to?: string; call?: number } // group calls between friends (calls.ts)
+  | { type: 'block'; pids: string[] }             // players we block (by public id): no voice, calls or invites between us, either way (limits.ts BLOCKS_*)
+  | { type: 'unblock'; pids: string[] }           // no longer blocked
   | { type: 'bye' };
 
 /** A chat between players standing together (server/src/chat.velt): who is in it, by client id. */

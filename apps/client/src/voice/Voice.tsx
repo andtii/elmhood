@@ -15,6 +15,7 @@ import { voiceGain } from './gain.ts';
 import { peers, selectTick, speaking, startMesh, stopMesh } from './mesh.ts';
 import { CALL_GAIN } from '@elmhood/protocol';
 import { inCall } from '../friends/calls.ts';
+import { silencedId } from '../safety/store.ts';
 import { micSink, micTrack, setMic, shutdownMic, toggleMic, voiceHud, voiceUnsupported } from './mic.ts';
 import { keepAudioRunning } from './unlock.ts';
 import { vlog, voiceDiag } from './diag.ts';
@@ -74,6 +75,7 @@ export const Voice = component((ctx) => {
                 head.copy(g.position); head.y += EAR;
                 gain = voiceGain(head.distanceTo(listener.position), VOICE);
             }
+            if (silencedId(p.id)) gain = 0; // muted or blocked (safety/): not played
             const gp = a.gain.gain;
             if (Math.abs(gp.value - gain) > 0.002) gp.setTargetAtTime(gain, ac.currentTime, 0.05);
         }

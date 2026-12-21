@@ -19,6 +19,15 @@ into the profile on the first join instead of a new `elmhood:profile` key; the w
 figure creator (K) that already existed.
 Stage 4, signing in, is built before stage 3, and differently: **[sign-in.md](sign-in.md)** (mailed
 codes as the base, with passkeys and Google; the privacy page and the cleaning up came with it).
+Stage 3, mute, block and report, is built (AGENTS.md section 20, "Mute, block, report"). Where it
+differs: blocks and mutes are for accounts (members only), kept in the `blocks` table the friends'
+blocks already had (`mute` 1 is the design's `mute_only`), changed through `/api/friends` (acts
+`mute`, `unmute`) rather than a `/api/blocks` of their own; a guest blocks and mutes on its device
+only where members-only is off. `block` / `unblock` on the socket carry a list (`pids`), so a
+page's whole list goes in one message after `welcome`. Reports have no `voice` reason (voice is for
+members, and "Trakasserier" covers it) and no `handled` or `outcome` yet; the reporter's public id
+is cleared when they delete their account. Staff read them on the admin page (section 35 of
+AGENTS.md), not behind Cloudflare Access.
 Prices and limits were checked on 2026-12-08 (sources at the end).
 
 ## 1. Recommendation

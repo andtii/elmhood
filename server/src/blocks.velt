@@ -1,0 +1,72 @@
+// Blocks on the game server (docs/design/accounts-and-profiles.md 7.2): whom each connection blocks,
+// by public id, as its page says after `hello` (`block {pids}`) and after every change. A block
+// works both ways: World refuses voice signals, rings and game invites between the two
+// (`apart`). Nobody is told. Nothing is stored: a reconnect says it again. Plain synchronous state,
+// kept inside World behind its Mutex.
+
+import { BLOCKS_MOST, BLOCKS_A_MINUTE } from "../../packages/protocol/src/limits";
+
+type Tokens = { left: number; at: number };
+
+export class Blocks {
+  private lists: Map<i64, Set<string>> = new Map<i64, Set<string>>(); // connection -> the public ids it blocks
+  private tokens: Map<i64, Tokens> = new Map<i64, Tokens>();
+
+  /** One more `block` or `unblock` message from `id` at `now` (ms): BLOCKS_A_MINUTE at once, then that many a minute. */
+  allow(id: i64, now: number): bool {
+    let t = this.tokens.get(id);
+    if (t == null) {
+      t = { left: BLOCKS_A_MINUTE, at: now };
+    }
+    const left = Math.min(BLOCKS_A_MINUTE, t.left + ((now - t.at) / 60000) * BLOCKS_A_MINUTE);
+    if (left < 1) {
+      this.tokens.set(id, { left, at: now });
+      return false;
+    }
+    this.tokens.set(id, { left: left - 1, at: now });
+    return true;
+  }
+
+  /** Connection `id` blocks these too (at most BLOCKS_MOST in all); `own`: its own public id, never blocked. */
+  add(id: i64, own: string, pids: string[]) {
+    let s = this.lists.get(id);
+    if (s == null) {
+      s = new Set<string>();
+    }
+    for (const p of pids) {
+      if ((s.size as number) >= BLOCKS_MOST) {
+        break;
+      }
+      if (p != "" && p != own) {
+        s.add(p.clone());
+      }
+    }
+    this.lists.set(id, s);
+  }
+
+  /** Connection `id` no longer blocks these. */
+  remove(id: i64, pids: string[]) {
+    const s = this.lists.get(id);
+    if (s == null) {
+      return;
+    }
+    for (const p of pids) {
+      s.delete(p);
+    }
+    this.lists.set(id, s);
+  }
+
+  /** Whether connection `id` blocks the player with public id `pid`. */
+  blocks(id: i64, pid: string): bool {
+    if (pid == "") {
+      return false;
+    }
+    const s = this.lists.get(id);
+    return s != null && s.has(pid);
+  }
+
+  forget(id: i64) {
+    this.lists.delete(id);
+    this.tokens.delete(id);
+  }
+}

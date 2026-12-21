@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { d1AccountStore, d1AdminStore, forgetOld, keepRun, makeSchema, newGuestToday } from '../../deploy/cloudflare/src/players.ts';
+import { d1AccountStore, d1AdminStore, d1ReportStore, forgetOld, keepRun, makeSchema, newGuestToday } from '../../deploy/cloudflare/src/players.ts';
+import { d1FriendStore, makeFriendsSchema } from '../../deploy/cloudflare/src/friends.ts';
+import { memoryReportStore, type ReportStore } from '../../packages/protocol/src/report.ts';
 import { memoryAccountStore, type AccountStore, type Credential } from '../../packages/protocol/src/signin.ts';
 import { memoryAdminStore, type AdminStore } from '../../packages/protocol/src/admin.ts';
 import type { LogEntry } from '../../packages/protocol/src/adminTypes.ts';
@@ -185,4 +187,44 @@ test('new guests are counted per address and day, and the old days forgotten', a
     assert.equal(await newGuestToday(db, 'addr', day + 1), 1);
     await forgetOld(db, NOW + 2 * DAY);
     assert.equal(await newGuestToday(db, 'addr', day), 1, 'that day was forgotten');
+});
+
+test('reports in D1 answer as the memory store does; a year on the cron forgets them', async () => {
+    const db = await sqlite(), D = d1(db);
+    const accounts = d1AccountStore(D);
+    for (const [id, name] of [['ann0000000', 'Ann'], ['bo00000000', 'Bo']] as const) await accounts.create(player(id, name), `h${id}`, NOW);
+    const people = () => [{ pid: 'p_ann0000000', name: 'Ann' }, { pid: 'p_bo00000000', name: 'Bo' }];
+    const stores: ReportStore[] = [memoryReportStore(people), d1ReportStore(D)];
+    for (const s of stores) {
+        await s.add({ reporter: 'p_ann0000000', target: 'p_bo00000000', reason: 'name', note: 'Fult namn', nearby: ['p_bo00000000'], at: NOW - 366 * DAY });
+        await s.add({ reporter: 'p_ann0000000', target: 'p_bo00000000', reason: 'harassment', note: '', nearby: [], at: NOW - 10 });
+    }
+    const [m, d] = await Promise.all(stores.map(async (s) => [await s.known('p_bo00000000'), await s.known('p_cy00000000'), await s.countSince('p_ann0000000', NOW - 3600), await s.list(10)]));
+    assert.deepEqual(d, m);
+    assert.equal((m![3] as unknown[]).length, 2);
+    await forgetOld(D, NOW);
+    assert.deepEqual((await stores[1]!.list(10)).map((r) => r.reason), ['harassment']);
+});
+
+test('deleting an account deletes its blocks and mutes at once; its reports stay without it', async () => {
+    const db = await sqlite(), D = d1(db);
+    const accounts = d1AccountStore(D);
+    for (const [id, name] of [['ann0000000', 'Ann'], ['bo00000000', 'Bo']] as const) await accounts.create(player(id, name), `h${id}`, NOW);
+    await makeFriendsSchema(D);
+    const friends = d1FriendStore(D);
+    await friends.block('p_ann0000000', 'p_bo00000000', NOW);
+    await friends.mute('p_bo00000000', 'p_ann0000000', NOW);
+    await d1ReportStore(D).add({ reporter: 'p_ann0000000', target: 'p_bo00000000', reason: 'other', note: 'x', nearby: [], at: NOW });
+    await d1ReportStore(D).add({ reporter: 'p_bo00000000', target: 'p_ann0000000', reason: 'other', note: 'y', nearby: [], at: NOW });
+    await accounts.removePlayer('ann0000000');
+    assert.deepEqual(db.prepare('SELECT who, whom, mute FROM blocks').all().map((r) => `${r.who} ${r.whom} ${r.mute}`), ['p_bo00000000 p_ann0000000 1']);
+    const reports = await d1ReportStore(D).list(10);
+    // what Ann reported stays, without her; what Bo reported about her stays, her name gone with her
+    assert.deepEqual(reports.map((r) => [r.reporter, r.target, r.targetName]), [['p_bo00000000', 'p_ann0000000', ''], [null, 'p_bo00000000', 'Bo']]);
+});
+
+test('a database whose blocks came with friends gets the mute column', async () => {
+    const db = await sqlite(`CREATE TABLE blocks (who TEXT NOT NULL, whom TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (who, whom));
+        INSERT INTO blocks VALUES ('p_a', 'p_b', 1);`);
+    assert.deepEqual(db.prepare('SELECT who, mute FROM blocks').all().map((r) => `${r.who} ${r.mute}`), ['p_a 0']);
 });

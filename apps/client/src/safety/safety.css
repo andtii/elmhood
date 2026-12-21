@@ -1,0 +1,14 @@
+/* Muting, blocking, reporting (PlayerActions.tsx): the buttons take the look of the place they are
+   in; the report form is a panel in zone D, with the menu's look (hud.css). */
+.sf-act { border: 0; border-radius: 10px; padding: 8px 12px; background: #F6EFE4; color: #2E3A5C; font: 600 13px Nunito, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.sf-what { margin: 6px 4px 10px; line-height: 1.4; }
+.sf-form { display: flex; flex-direction: column; gap: 10px; }
+.sf-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-reasons label { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #ffffff1a; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; }
+.sf-reasons label.on { background: #F2C14E; color: #2E3A5C; }
+.sf-reasons input { position: absolute; opacity: 0; pointer-events: none; }
+/* 16 px: a smaller field makes iOS zoom in on it */
+.sf-note { box-sizing: border-box; width: 100%; resize: vertical; padding: 8px 12px; border: 0; border-radius: 10px; background: #F6EFE4; color: #2E3A5C; font: 16px Nunito, system-ui, sans-serif; }
+.sf-note-out { margin: 0 4px; padding: 6px 10px; border-radius: 10px; background: #F2C14E33; }
+.sf-wide { width: 100%; border: 0; border-radius: 12px; padding: 10px; background: #F6EFE4; color: #2E3A5C; font: 700 14px Nunito, system-ui, sans-serif; cursor: pointer; }
+.sf-wide:disabled { opacity: 0.45; cursor: default; }

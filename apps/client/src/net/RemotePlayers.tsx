@@ -22,6 +22,7 @@ import { showBubble, stateTalks } from '../voice/talkFlag.ts';
 import { RiddenBike } from '../bikes/model.ts';
 import { riders } from '../bikes/store.ts';
 import { speechOf } from '../chat/store.ts';
+import { BLOCKED_TAG, GREY, isBlockedId, silencedId } from '../safety/store.ts';
 import { showSpeech } from '../chat/speech.ts';
 import { GearRig } from '../glide/gear.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
@@ -37,8 +38,12 @@ const INSIDE = 45;
 /** Each remote player's avatar root by id (voice chat hangs their voice on it). */
 export const avatarGroups = new Map<number, Group>();
 
+/** Stands for the look of a player we block: a plain grey figure (safety/). */
+const BLOCKED = 'blocked';
+
 /** The player's own figure, or (older clients without one) a look picked from their name. */
 function avatarFor(name: string, code: string, dress = '', tag = name): Avatar {
+    if (code === BLOCKED) return makeKullerAvatar(GREY, tag, seedOf(name), false);
     let s = Math.floor(seedOf(name) * 2147483646) + 1;
     const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const look = decodeLook(code) ?? (name ? randomLook(r) : DEFAULT_LOOK);
@@ -68,10 +73,12 @@ export const RemotePlayers = component((ctx) => {
         for (const g of play.games) if (g.phase === 'counting' || g.phase === 'seeking') for (const p of g.players) hiding.add(p);
         for (const [id, r] of remotes) {
             let e = avatars.get(id);
-            const dress = dressOf(r), tag = shownName(r.name, advOf(r));
-            if (e && (e.look !== r.look || e.name !== r.name || e.tag !== tag || e.dress !== dress)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, r.look, dress, tag); e.look = r.look; e.name = r.name; e.tag = tag; e.dress = dress; root.add(e.a.group); e.bike?.seat(e.a); e.board?.seat(e.a); }
+            // whom we block is a plain grey figure, called "blockerad" (they aren't told)
+            const blocked = isBlockedId(id);
+            const look = blocked ? BLOCKED : r.look, dress = blocked ? '' : dressOf(r), tag = blocked ? BLOCKED_TAG : shownName(r.name, advOf(r));
+            if (e && (e.look !== look || e.name !== r.name || e.tag !== tag || e.dress !== dress)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, look, dress, tag); e.look = look; e.name = r.name; e.tag = tag; e.dress = dress; root.add(e.a.group); e.bike?.seat(e.a); e.board?.seat(e.a); }
             if (!e) {
-                e = { a: avatarFor(r.name, r.look, dress, tag), look: r.look, name: r.name, tag, dress, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, veiled: '' };
+                e = { a: avatarFor(r.name, look, dress, tag), look, name: r.name, tag, dress, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, veiled: '' };
                 avatars.set(id, e); root.add(e.a.group);
             }
             avatarGroups.set(id, e.a.group); // after a look change too
@@ -125,7 +132,7 @@ export const RemotePlayers = component((ctx) => {
             if (e.glow) { e.glow.group.visible = glowing; e.glow.group.position.copy(e.a.group.position); if (glowing) e.glow.update(dt); }
             const hide = hiding.has(id);
             e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
-            showTalking(e.a.group, showBubble(speaking.has(id), stateTalks(r), hide)); // after the line above, which shows every Sprite
+            showTalking(e.a.group, showBubble(speaking.has(id), stateTalks(r), hide || silencedId(id))); // after the line above, which shows every Sprite
             showSpeech(e.a.group, hide ? '' : speechOf(id, now));
             const veiled = tableSight.now ? inTheWay(tableSight.now, pose.x, pose.y, pose.z, e.veiled) : '';
             veil(e.a.group, veiled, e.veiled);

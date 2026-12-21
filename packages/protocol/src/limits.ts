@@ -30,3 +30,8 @@ export const HIDE_JOIN_RANGE = 20;
 export const HIDE_FIND_NEAR = 2.5;
 /** ...and the server believes it. */
 export const HIDE_FIND_RANGE = 4;
+
+/** Blocking (docs/design/accounts-and-profiles.md 7.2): at most this many players blocked or muted by
+ *  one player, and `block` / `unblock` messages a connection may send a minute (each carries a list). */
+export const BLOCKS_MOST = 500;
+export const BLOCKS_A_MINUTE = 30;

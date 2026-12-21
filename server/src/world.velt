@@ -11,6 +11,7 @@ import { Chats } from "./chat";
 import { FriendBook } from "./friends";
 import { PassGroup } from "./token";
 import { Calls } from "./calls";
+import { Blocks } from "./blocks";
 import { Bikes, Bike } from "./bikes";
 import { Arcades, ArcadeSend } from "./arcade";
 import { CourtSend } from "./court";
@@ -44,6 +45,8 @@ import { playerAdv } from "../../packages/protocol/src/adventure";
 
 /** What `update` says when somebody else sits in the seat of a train (they stand there instead). */
 export const SEAT_TAKEN: string = "någon annan sitter där";
+/** Why a signal, ring or invite doesn't go across a block: the same words as for nobody there, so the blocked aren't told. */
+export const UNREACHABLE: string = "not online";
 
 /** How big a loose prop is to cars (m): they keep clear of it by this much more. */
 const PROP_RADIUS: number = 0.4;
@@ -258,6 +261,7 @@ export class World {
   private seats: SeatTable = new SeatTable();
   private friendBook: FriendBook = new FriendBook();
   private calls: Calls = new Calls();
+  private blockBook: Blocks = new Blocks();
   private bikes: Bikes = new Bikes();
   private arcades: Arcades = new Arcades();
   /** the words a chat line may not hold (none without a list) */
@@ -737,6 +741,7 @@ export class World {
     this.gameActs.delete(id);
     this.chats.forget(id);
     this.friendBook.forget(id);
+    this.blockBook.forget(id);
     this.calls.forget(id);
     this.arcades.forget(id);
     if (m.hasState) {
@@ -1542,6 +1547,10 @@ export class World {
     if (o == null) {
       return { type: "refused", error: `no player ${to}` };
     }
+    // a block holds both ways (blocks.velt)
+    if (this.blockBook.blocks(from, o.pid) || this.blockBook.blocks(to, m.pid)) {
+      return { type: "refused", error: UNREACHABLE };
+    }
     // voice is for accounts: a guest neither calls nor is called
     if (this.membersOnly && (m.guest || o.guest)) {
       return { type: "refused", error: VOICE_MEMBERS };
@@ -1554,6 +1563,39 @@ export class World {
       return { type: "nobody" };
     }
     return { type: "ok", socket: o.socket };
+  }
+
+  /**
+   * Client `id` blocks (`on`) or no longer blocks these public ids (blocks.velt): no voice, ring or
+   * invite between them either way; they aren't told. BLOCKS_A_MINUTE messages a minute.
+   */
+  block(id: i64, pids: string[], on: bool, now: number): string | null {
+    const m = this.members.get(id);
+    if (m == null) {
+      return "say hello first";
+    }
+    if (!this.blockBook.allow(id, now)) {
+      return "too many blocks";
+    }
+    if (on) {
+      this.blockBook.add(id, m.pid, pids);
+    } else {
+      this.blockBook.remove(id, pids);
+    }
+    return null;
+  }
+
+  /** Whether a block stands between client `id` and the player online with public id `pid`, either way. */
+  private blockedWith(id: i64, m: Member, pid: string): bool {
+    if (this.blockBook.blocks(id, pid)) {
+      return true;
+    }
+    for (const [oid, o] of this.members) {
+      if (o.pid == pid && this.blockBook.blocks(oid, m.pid)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Client `id`'s friends, from a pass the server checked (`pid` must be its own). */
@@ -1623,6 +1665,10 @@ export class World {
     if (kind == "invite" && !this.friendBook.has(id, to)) {
       return { type: "refused", error: "not a friend" };
     }
+    // no invite across a block; `list` (ask the Worker again) still goes, and tells nothing
+    if (kind == "invite" && this.blockedWith(id, m, to)) {
+      return { type: "refused", error: UNREACHABLE };
+    }
     if (kind != "invite" && kind != "list") {
       return { type: "refused", error: "unknown notice" };
     }
@@ -1654,6 +1700,9 @@ export class World {
     if (action == "ring") {
       if (!this.friendBook.reach(id, to)) {
         return "not a friend";
+      }
+      if (this.blockedWith(id, m, to)) {
+        return UNREACHABLE;
       }
       if (!this.friendBook.allow(id, now)) {
         return "too many rings";

@@ -14,6 +14,7 @@ import { inviteFriend } from '../games/invite.ts';
 import { roster } from '../map/store.ts';
 import { friendRows } from './rules.ts';
 import { onGroupNotice, refreshGroups } from './groups.ts';
+import { syncBlocks } from '../safety/store.ts';
 
 /** An invitation to a game, from a friend. */
 export type Invite = { from: string; name: string; game: number; at: number };
@@ -48,6 +49,7 @@ async function ask(init?: RequestInit): Promise<boolean> {
             friends.list = b;
             friends.why = '';
             if (connected) sendMessage({ type: 'friends', pass: b.pass });
+            syncBlocks(); // whom we block, as the game server must know it (safety/)
             return true;
         }
         if (r.status === 404) friends.why = 'off';
@@ -71,7 +73,8 @@ export function handPass(pass: string) {
     if (connected) sendMessage({ type: 'friends', pass });
 }
 
-/** Ask, answer, remove, block or unblock; tells the other one's client (if they are online) to look. */
+/** Ask, answer, remove, block or unblock, mute or unmute; tells the other one's client (if they are
+ *  online) to look, unless it was ours alone (a mute, lifting a block). */
 export async function friendAct(r: FriendRequest) {
     if (friends.busy) return;
     friends.busy = true;
@@ -79,7 +82,7 @@ export async function friendAct(r: FriendRequest) {
     const ok = await ask({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r) });
     friends.busy = false;
     // a block reads like a removal to the other one (their list loses us), so it is told the same way
-    if (ok && r.act !== 'unblock') sendMessage({ type: 'notice', to: r.pid, kind: 'list' });
+    if (ok && r.act !== 'unblock' && r.act !== 'mute' && r.act !== 'unmute') sendMessage({ type: 'notice', to: r.pid, kind: 'list' });
 }
 
 /** Invite friend `pid` to the game we are in. */

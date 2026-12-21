@@ -1,7 +1,8 @@
 // Friends in D1 (packages/protocol/src/friends.ts has the rules): who is friends with whom, the
 // requests and the no's, and who blocks whom, all by public id. Its own tables, made on first use
-// next to the players' (players.ts); the daily cron forgets old requests and the rows of players
-// who are gone (an account deleted, a guest forgotten).
+// next to the players' (players.ts; `blocks` is made there, as deleting an account deletes its rows
+// at once); the daily cron forgets old requests and the rows of players who are gone (an account
+// deleted, a guest forgotten).
 import type { PlayerKind } from '../../../packages/protocol/src/jointoken.ts';
 import { ASK_KEEP_S, type Asking, type Friend, type FriendStore, type Person } from '../../../packages/protocol/src/friends.ts';
 import { GROUP_KEEP_S, GROUP_LINES, type GroupInfo, type GroupLine, type GroupStore } from '../../../packages/protocol/src/groups.ts';
@@ -12,7 +13,6 @@ export const FRIENDS_SCHEMA = [
     // a request waiting (no = 0), or a no (no = 1) kept so the same request waits a day
     `CREATE TABLE IF NOT EXISTS friend_asks (src TEXT NOT NULL, dst TEXT NOT NULL, at INTEGER NOT NULL, no INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (src, dst))`,
     `CREATE INDEX IF NOT EXISTS friend_asks_dst ON friend_asks(dst)`,
-    `CREATE TABLE IF NOT EXISTS blocks (who TEXT NOT NULL, whom TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (who, whom))`,
 ];
 
 export async function makeFriendsSchema(db: D1Database): Promise<void> {
@@ -38,6 +38,11 @@ export function d1FriendStore(db: D1Database): FriendStore {
         return r.results.map((x): Asking => ({ ...person(x), at: x.at }));
     };
     const between = (a: string, b: string) => [a, b, b, a] as const;
+    // the blocked (mute 0) or the muted (1)
+    const listed = async (pid: string, mute: number) => {
+        const r = await db.prepare(`SELECT p.pid, p.name, p.look FROM blocks k JOIN players p ON p.pid = k.whom WHERE k.who = ? AND k.mute = ? ORDER BY p.name`).bind(pid, mute).all<P>();
+        return r.results.map(person);
+    };
     return {
         person: async (pid) => {
             const r = await db.prepare(`SELECT pid, name, look, kind FROM players WHERE pid = ?`).bind(pid).first<P & { kind: PlayerKind }>();
@@ -49,12 +54,11 @@ export function d1FriendStore(db: D1Database): FriendStore {
         },
         incoming: (pid, since) => asks('dst', pid, since),
         outgoing: (pid, since) => asks('src', pid, since),
-        blocked: async (pid) => {
-            const r = await db.prepare(`SELECT p.pid, p.name, p.look FROM blocks k JOIN players p ON p.pid = k.whom WHERE k.who = ? ORDER BY p.name`).bind(pid).all<P>();
-            return r.results.map(person);
-        },
+        blocked: (pid) => listed(pid, 0),
+        muted: (pid) => listed(pid, 1),
+        blockCount: async (who) => (await db.prepare(`SELECT COUNT(*) AS n FROM blocks WHERE who = ?`).bind(who).first<{ n: number }>())?.n ?? 0,
         isFriend: (a, b) => one(`SELECT 1 FROM friends WHERE a = ? AND b = ?`, a, b),
-        blocks: (who, whom) => one(`SELECT 1 FROM blocks WHERE who = ? AND whom = ?`, who, whom),
+        blocks: (who, whom) => one(`SELECT 1 FROM blocks WHERE who = ? AND whom = ? AND mute = 0`, who, whom),
         askedSince: async (from, since) => (await db.prepare(`SELECT COUNT(*) AS n FROM friend_asks WHERE src = ? AND at >= ?`).bind(from, since).first<{ n: number }>())?.n ?? 0,
         asking: (from, to, since) => one(`SELECT 1 FROM friend_asks WHERE src = ? AND dst = ? AND no = 0 AND at >= ?`, from, to, since),
         refusedAt: async (from, to) => (await db.prepare(`SELECT at FROM friend_asks WHERE src = ? AND dst = ? AND no = 1`).bind(from, to).first<{ at: number }>())?.at ?? 0,
@@ -81,10 +85,13 @@ export function d1FriendStore(db: D1Database): FriendStore {
             await db.batch([
                 db.prepare(`DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`).bind(...between(who, whom)),
                 db.prepare(`DELETE FROM friend_asks WHERE no = 0 AND ((src = ? AND dst = ?) OR (src = ? AND dst = ?))`).bind(...between(who, whom)),
-                db.prepare(`INSERT OR IGNORE INTO blocks (who, whom, at) VALUES (?, ?, ?)`).bind(who, whom, at),
+                // a mute of them becomes the block
+                db.prepare(`INSERT INTO blocks (who, whom, at, mute) VALUES (?1, ?2, ?3, 0) ON CONFLICT (who, whom) DO UPDATE SET at = ?3, mute = 0 WHERE mute = 1`).bind(who, whom, at),
             ]);
         },
-        unblock: async (who, whom) => { await db.prepare(`DELETE FROM blocks WHERE who = ? AND whom = ?`).bind(who, whom).run(); },
+        unblock: async (who, whom) => { await db.prepare(`DELETE FROM blocks WHERE who = ? AND whom = ? AND mute = 0`).bind(who, whom).run(); },
+        mute: async (who, whom, at) => { await db.prepare(`INSERT OR IGNORE INTO blocks (who, whom, at, mute) VALUES (?, ?, ?, 1)`).bind(who, whom, at).run(); },
+        unmute: async (who, whom) => { await db.prepare(`DELETE FROM blocks WHERE who = ? AND whom = ? AND mute = 1`).bind(who, whom).run(); },
     };
 }
 

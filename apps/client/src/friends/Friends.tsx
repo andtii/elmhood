@@ -1,5 +1,6 @@
 // The friends panel (zone D, from the menu's "Vänner"): requests waiting, friends online first with
-// where they are and what they do (Gå till, Gå med), players in town to ask, the blocked; and
+// where they are and what they do (Gå till, Gå med), players in town to ask, the blocked and the
+// muted (Tysta, Blockera, Anmäl under ⋯: safety/); and
 // choosing whom to invite to your game (the lobby's "+ Bjud in"). The invitation prompt (zone E).
 import { component } from 'sigx';
 import { sendMessage } from '../net/net.ts';
@@ -18,6 +19,8 @@ import { answerRing, call, declineRing, ringFriend, ringing } from './calls.ts';
 import { groups, openGroup, refreshGroups } from './groups.ts';
 import { GroupList, GroupView, MakeGroup } from './Groups.tsx';
 import { CALL_MOST } from '@elmhood/protocol';
+import { PlayerActions } from '../safety/PlayerActions.tsx';
+import { blockedList, mutedList, setBlocked, setMuted } from '../safety/store.ts';
 import './friends.css';
 
 function goTo(f: FriendRow) {
@@ -43,8 +46,10 @@ function FriendLine(p: { f: FriendRow; inviting: boolean }) {
                     {online && <CallButton f={f} />}
                     <details class="fr-more">
                         <summary aria-label={`Mer om ${f.name}`}>⋯</summary>
-                        <button onClick={() => friendAct({ act: 'remove', pid: f.pid })}>Ta bort som vän</button>
-                        <button onClick={() => friendAct({ act: 'block', pid: f.pid })}>Blockera</button>
+                        <div class="fr-menu">
+                            <button class="sf-act" onClick={() => friendAct({ act: 'remove', pid: f.pid })}>Ta bort som vän</button>
+                            <PlayerActions k={f.pid} name={f.name} />
+                        </div>
                     </details>
                 </>}
         </li>
@@ -133,13 +138,11 @@ export const Friends = component((ctx) => {
                     <ul class="fr-list">{others.map((p) => (
                         <li class="fr-row" key={p.id}>
                             <span class="fr-who"><b>{p.name}</b><small>{p.guest ? 'gäst · ' : ''}{howFar(me.position.x, me.position.z, p.x, p.z)}</small></span>
-                            {!p.guest && <>
-                                <button class="fr-act" disabled={friends.busy} onClick={() => friendAct({ act: 'ask', pid: p.pid })}>Bli vänner</button>
-                                <details class="fr-more">
-                                    <summary aria-label={`Mer om ${p.name}`}>⋯</summary>
-                                    <button onClick={() => friendAct({ act: 'block', pid: p.pid })}>Blockera</button>
-                                </details>
-                            </>}
+                            {!p.guest && <button class="fr-act" disabled={friends.busy} onClick={() => friendAct({ act: 'ask', pid: p.pid })}>Bli vänner</button>}
+                            {p.pid && <details class="fr-more">
+                                <summary aria-label={`Mer om ${p.name}`}>⋯</summary>
+                                <div class="fr-menu"><PlayerActions k={p.pid} name={p.name} /></div>
+                            </details>}
                         </li>
                     ))}</ul>
                     {list.outgoing.length > 0 && <>
@@ -151,12 +154,21 @@ export const Friends = component((ctx) => {
                             </li>
                         ))}</ul>
                     </>}
-                    {list.blocked.length > 0 && <>
+                    {blockedList().length > 0 && <>
                         <h3>Blockerade</h3>
-                        <ul class="fr-list">{list.blocked.map((q) => (
-                            <li class="fr-row" key={q.pid}>
+                        <ul class="fr-list">{blockedList().map((q) => (
+                            <li class="fr-row" key={q.key}>
                                 <span class="fr-who"><b>{q.name}</b></span>
-                                <button class="fr-act" onClick={() => friendAct({ act: 'unblock', pid: q.pid })}>Sluta blockera</button>
+                                <button class="fr-act" onClick={() => setBlocked(q.key, q.name, false)}>Sluta blockera</button>
+                            </li>
+                        ))}</ul>
+                    </>}
+                    {mutedList().length > 0 && <>
+                        <h3>Tystade</h3>
+                        <ul class="fr-list">{mutedList().map((q) => (
+                            <li class="fr-row" key={q.key}>
+                                <span class="fr-who"><b>{q.name}</b><small>du hör inte hens röst</small></span>
+                                <button class="fr-act" onClick={() => setMuted(q.key, q.name, false)}>Sluta tysta</button>
                             </li>
                         ))}</ul>
                     </>}

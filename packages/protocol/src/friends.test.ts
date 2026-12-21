@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { memoryPlayerStore, PLAIN, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { sha256Hex, type PlayerKind } from './jointoken.ts';
 import { ASK_AGAIN_S, ASKS_AN_HOUR, FRIENDS_PATH, handleFriends, memoryFriendStore, type FriendRequest, type FriendsReply } from './friends.ts';
+import { BLOCKS_MOST } from './limits.ts';
 
 const KEY = 'test-key';
 const T0 = 1_800_000_000_000;
@@ -97,6 +98,40 @@ test('friends: a block ends the friendship and stops requests both ways', async 
     await t.call('bo', { act: 'unblock', pid: 'p_ann' });
     assert.deepEqual((await t.call('bo')).body.blocked, []);
     assert.equal((await t.call('ann', { act: 'ask', pid: 'p_bo' })).status, 200);
+});
+
+test('friends: a mute only mutes; a block takes its place, and guests can be blocked and muted too', async () => {
+    const t = await town(['ann', 'account'], ['bo', 'account'], ['cy', 'guest']);
+    await t.call('ann', { act: 'ask', pid: 'p_bo' });
+    await t.call('bo', { act: 'answer', pid: 'p_ann', yes: true });
+    const m = await t.call('ann', { act: 'mute', pid: 'p_bo' });
+    assert.deepEqual(m.body.muted.map((p) => p.name), ['bo']);
+    assert.deepEqual(m.body.blocked, []);
+    assert.deepEqual(m.body.friends.map((p) => p.name), ['bo']);   // still friends
+    assert.equal(await t.store.blocks('p_ann', 'p_bo'), false);     // a mute is no block (groups, requests)
+    // blocking a muted player: blocked, no longer listed as muted
+    const b = await t.call('ann', { act: 'block', pid: 'p_bo' });
+    assert.deepEqual(b.body.blocked.map((p) => p.name), ['bo']);
+    assert.deepEqual(b.body.muted, []);
+    // muting a blocked one changes nothing; unmuting doesn't unblock
+    await t.call('ann', { act: 'mute', pid: 'p_bo' });
+    const u = await t.call('ann', { act: 'unmute', pid: 'p_bo' });
+    assert.deepEqual(u.body.blocked.map((p) => p.name), ['bo']);
+    assert.deepEqual((await t.call('ann', { act: 'unblock', pid: 'p_bo' })).body.blocked, []);
+    // a guest
+    assert.deepEqual((await t.call('ann', { act: 'block', pid: 'p_cy' })).body.blocked.map((p) => p.name), ['cy']);
+    assert.deepEqual((await t.call('ann', { act: 'mute', pid: 'p_nobody' })).status, 409);
+    // a guest blocks nobody here: accounts only
+    assert.equal((await t.call('cy', { act: 'block', pid: 'p_ann' })).body.code, 'guest');
+});
+
+test('friends: at most BLOCKS_MOST blocked and muted', async () => {
+    const t = await town(['ann', 'account'], ['bo', 'account']);
+    for (let i = 0; i < BLOCKS_MOST; i++) t.store.rows.blocks.push({ who: 'p_ann', whom: `p_x${i}`, at: 0, mute: i % 2 === 0 });
+    assert.equal((await t.call('ann', { act: 'block', pid: 'p_bo' })).status, 409);
+    assert.equal((await t.call('ann', { act: 'mute', pid: 'p_bo' })).status, 409);
+    await t.call('ann', { act: 'unmute', pid: 'p_x0' });
+    assert.equal((await t.call('ann', { act: 'block', pid: 'p_bo' })).status, 200);
 });
 
 test('friends: bad requests are refused', async () => {
