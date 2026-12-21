@@ -1,27 +1,23 @@
-import { BoxGeometry, CylinderGeometry, DodecahedronGeometry, Group, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
-import { joined, painted, placed } from '../../world/painted.ts';
+import { CylinderGeometry, Group } from 'three';
+import { Model, pine } from '../model.ts';
 import { rng } from '../games/kit.ts';
 import { NX, NY } from '../games/sparvaxel.ts';
 
 const black = '#182335', brass = '#ffae31', milk = '#fff4d2', red = '#ce3421', wood = '#88402b';
 const half = Math.PI / 2;
 
-class Parts {
-    bits: BufferGeometry[] = [];
+class Parts extends Model {
     box(c: string, x: number, y: number, z: number, w: number, h: number, d: number, roll = 0) {
-        this.bits.push(painted(placed(new BoxGeometry(w, h, d), [x,y,z], [1,1,1], [0,0,roll]), c));
+        this.block(c, [x, y, z], [w, h, d], [0, 0, roll]);
     }
     tube(c: string, x: number, y: number, z: number, r: number, h: number, axis = 'y', top = r, sides = 20) {
         const g = new CylinderGeometry(top, r, h, sides);
         if (axis === 'x') g.rotateZ(-half);
         if (axis === 'z') g.rotateX(half);
-        this.bits.push(painted(g.translate(x,y,z), c));
+        this.add(g, c, [x, y, z]);
     }
-    rock(c: string, x: number, y: number, z: number, r: number, h: number) {
-        this.bits.push(painted(placed(new DodecahedronGeometry(1), [x,y,z], [r,h,r]), c));
-    }
-    mesh() {
-        const m = new Mesh(joined(this.bits, true), new MeshStandardMaterial({vertexColors:true, roughness:.74}));
+    override mesh() {
+        const m = super.mesh();
         m.castShadow = m.receiveShadow = true;
         return m;
     }
@@ -97,11 +93,6 @@ export function viaduct() {
     return p.mesh();
 }
 
-function pine(p:Parts,x:number,y:number,z:number,r:number) {
-    p.tube(wood,x,y+r*.45,z,r*.12,r,'y',r*.12,5);
-    for (let j=0;j<3;j++) p.tube(['#09584e','#12805c','#46a764'][j]!,x,y+r*(1+j*.48),z,r*(.86-j*.14),r*1.37,'y',0,7);
-}
-
 function light(p:Parts,x:number,y:number,z:number,r:number) {
     for(let i=0;i<5;i++) p.tube(i%2 ? red : milk,x,y+(i+.5)*r,z,(1-i*.09)*r,r,'y',(.91-i*.09)*r,12);
     p.tube(black,x,y+5*r,z,.86*r,.22*r);
@@ -121,8 +112,8 @@ export function islands(title:boolean) {
         for(let i=0;i<8;i++) {
             const a = i*.785, s = r*(.47+rand()*.36);
             const xx=x+s*Math.cos(a), zz=z+s*Math.sin(a);
-            if(i%3===0) p.rock('#a39885',xx,y,zz,r*.29,r*.3);
-            else pine(p,xx,y,zz,r*(.18+rand()*.26));
+            if(i%3===0) p.oval('#a39885', [xx, y, zz], [r*.29, r*.3, r*.29]);
+            else pine(p, xx, y, zz, 2.6*r*(.18+rand()*.26));
         }
     };
     if(title) {

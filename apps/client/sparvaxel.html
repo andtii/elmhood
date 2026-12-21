@@ -4,36 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spårväxel • Lokstallarna</title>
-<style>body { margin:0; background:#103941; } main > canvas { display:block; margin:auto; max-height:100dvh; max-width:100%; }
-#pair { position:fixed; right:12px; top:12px; font:bold 14px system-ui; color:#fff1ce; background:#10333b; padding:11px 16px; border:none; border-radius:20px; cursor:pointer }
+<style>body { margin:0; background:#103941; }
+#pair { position:fixed; right:120px; top:14px; z-index:21; font:bold 14px system-ui; color:#fff1ce; background:#10333b; padding:11px 16px; border:none; border-radius:20px; cursor:pointer }
 #pair[aria-pressed=true] { background:#195aab; }
-body:has(.rail-lobby[hidden]) #pair { display:none; }
+body:not(:has(.rail-lobby:not([hidden]))) #pair { display:none; }
 @media (pointer:coarse) { #pair { display:none; } }
 </style>
 </head>
-<body>
-<main></main><button id="pair" aria-pressed="false">+ Spelare 2</button>
+<body data-game="sparvaxel" data-title="Spårväxel">
+<div id="app"></div>
+<button id="pair" aria-pressed="false">+ Spelare 2</button>
+<script type="module" src="/src/arcade/preview.tsx"></script>
 <script type="module">
-import { prepareSession } from './src/arcade/session.ts';
-import { ambienceBus } from './src/ambience/bus.ts';
-function unlock() {
-    const { ac, master } = ambienceBus();
-    master.gain.value = .65;
-    void ac.resume();
-}
-window.addEventListener('keydown', unlock, { once: true });
-window.addEventListener('pointerdown', unlock, { once: true });
-const create = await prepareSession('sparvaxel');
-const session = create();
-document.querySelector('main').append(session.display);
 const pair = document.querySelector('#pair');
 pair.onclick = () => {
+    const session = window.__arcade?.session;
+    if (!session) return;
     session.localPair = !session.localPair;
     pair.setAttribute('aria-pressed',String(session.localPair));
     pair.textContent = session.localPair ? '✓ Två spelare' : '+ Spelare 2';
     pair.blur();
 };
-session.onClose = () => location.reload();
-if (import.meta.env.DEV) window.rail = session;
 </script>
 </body></html>
