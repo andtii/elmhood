@@ -6,6 +6,7 @@ import { myAdvLevel } from '../adventure/store.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
+import { safetyOnClose, safetyOnWelcome } from '../safety/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
 import { JUMP_EVERY, playerAt, PROFILE_PATH, PROTOCOL_VERSION, StateSends, TICK_HZ, type ClientMessage, type GameAction, type ServerMessage, type Peer, type BodiesOutMsg, type OwnMsg, type DenyMsg, type CarsMsg } from '@elmhood/protocol';
 import { onWelcome, play, setGames, takeBack } from '../games/state.ts';
@@ -145,6 +146,7 @@ export async function connect(name: string, first?: Joined) {
     ws.onmessage = (ev) => onMessage(JSON.parse(ev.data) as ServerMessage);
     ws.onclose = () => {
         friendsOnClose();
+        safetyOnClose();
         callReset();
         hud.connected = false;
         clearInterval(sendTimer);
@@ -256,6 +258,7 @@ function onMessage(m: ServerMessage) {
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
             friendsOnWelcome();
+            safetyOnWelcome();
             cardsOnWelcome();
             callReset();
             break;

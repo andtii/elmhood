@@ -1,22 +1,19 @@
 // The chat as this client has it: which chats there are round us (the server says), the lines of
 // ours, and what hangs over people's heads. Lines live here only: nothing is kept, on the server
-// or on this device, but whom we have hidden (hidden.ts).
+// or on this device. Whom we block (safety/) writes nothing we see.
 import { signal } from 'sigx';
 import type { ChatInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
-import { load, save } from '../storage.ts';
 import { play } from '../games/state.ts';
 import { closePanel, isOpen, openPanel, panels } from '../hud/panels.ts';
-import { fromSaved, hide, isHidden, keyOf, lasts, show, toSaved, type HiddenPlayer } from './hidden.ts';
+import { isBlockedId } from '../safety/store.ts';
 import { stopGuest } from '../account/members.ts';
 import { changes, chatOf, nameList, speechTime, type Offer } from './rules.ts';
 
 /** A line in the panel: somebody's, or (from -1) what happened. */
 export type Line = { key: number; from: number; name: string; text: string };
 const MAX_LINES = 100;
-const HIDDEN_KEY = 'elmhood:chat-hidden';
-const saved = () => fromSaved(load(HIDDEN_KEY));
 
 export const chat = signal({
     /** every chat round us */
@@ -30,8 +27,6 @@ export const chat = signal({
     note: '',
     /** what the prompt offers now */
     offer: null as Offer | null,
-    /** players whose lines we don't show */
-    hidden: saved() as HiddenPlayer[],
 });
 
 /** Set by net.ts: who somebody is, and sending to the server. */
@@ -44,32 +39,12 @@ export const wire = {
 export const chatInput = { focus: () => {} };
 
 export const nameOf = (id: number) => (id === play.myId ? hud.onlineName || hud.name || 'Du' : wire.who(id)?.name || '…');
-const hideKey = (id: number) => keyOf(id, wire.who(id)?.pid);
-export const isMuted = (id: number) => isHidden(chat.hidden, hideKey(id));
-function setHidden(change: (list: HiddenPlayer[]) => HiddenPlayer[]) {
-    // from what is kept, which another tab may have changed
-    chat.hidden = change([...saved(), ...chat.hidden.filter((h) => !lasts(h.key))]);
-    save(HIDDEN_KEY, toSaved(chat.hidden));
-}
-/** Show what a hidden player writes again. */
-export const unhide = (key: string) => setHidden((list) => show(list, key));
-export function toggleMuted(id: number) {
-    const key = hideKey(id);
-    if (isMuted(id)) { unhide(key); return; }
-    const name = nameOf(id);
-    setHidden((list) => hide(list, key, name));
-    speech.delete(id);
-}
-/** The hidden players who aren't in our chat: those who are have their name in the panel anyway. */
-export const hiddenElsewhere = () => {
-    const here = (chat.mine?.members ?? []).map(hideKey);
-    return chat.hidden.filter((h) => !here.includes(h.key));
-};
 
 /** What each player said last, over their head until then (performance.now). */
 const speech = new Map<number, { text: string; until: number }>();
 /** What hangs over player `id`'s head: their line if they are in our chat, a mark if they are in another, or ''. */
 export function speechOf(id: number, now: number): string {
+    if (isBlockedId(id)) return '';
     const s = speech.get(id);
     if (s && now < s.until) return s.text;
     if (s) speech.delete(id);
@@ -113,7 +88,7 @@ export function onChats(list: ChatInfo[]) {
 /** A line in our chat, from the server (our own ones too). */
 export function onChatLine(id: number, from: number, text: string) {
     enter(id);
-    if (from !== play.myId && isMuted(from)) return;
+    if (from !== play.myId && isBlockedId(from)) return;
     add(from, text);
     if (from === play.myId) { chat.note = ''; return; }
     speech.set(from, { text, until: performance.now() + speechTime(text) });
@@ -127,7 +102,6 @@ export function onChatError(message: string) { chat.note = message; }
 export function resetChat() {
     const was = chat.mine;
     chat.list = []; chat.mine = null; chat.offer = null;
-    chat.hidden = chat.hidden.filter((h) => lasts(h.key)); // connection numbers are dealt out anew
     speech.clear();
     if (was) add(-1, 'Anslutningen bröts.');
     linesOf = -1; leaving = false;

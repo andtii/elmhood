@@ -366,6 +366,18 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         }
         return true;
       }
+      case "block":
+      case "unblock": {
+        // whom this player blocks (blocks.velt): no voice, rings or invites between them, either way
+        const now = Date.now();
+        const pids = msg.pids.clone();
+        const on = msg.type === "block";
+        const err = world.with((w) => w.block(id, pids, on, now));
+        if (err != null) {
+          await reply(ws, { type: "error", message: err });
+        }
+        return true;
+      }
       case "call": {
         // group calls between friends (calls.velt): who is in which call, rings, leaving
         const now = Date.now();

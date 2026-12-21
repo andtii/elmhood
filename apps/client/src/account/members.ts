@@ -1,14 +1,15 @@
 // Members only (packages/protocol/src/members.ts): where accounts can be made, talking, writing in a
-// chat, the top lists, the wardrobe, friends and the wish board's dots are for members. A guest who
-// tries one of them is shown the account panel, headed by what they tried, with what an account
-// gives and the way to make one. The server and the Worker refuse it all the same.
+// chat, the top lists, the wardrobe, friends, the wish board's dots and blocking, muting and reporting
+// (safety/) are for members. A guest who tries one of them is shown the account panel, headed by
+// what they tried, with what an account gives and the way to make one. The server and the Worker
+// refuse it all the same.
 import { signal } from 'sigx';
 import type { AccountInfo } from '@elmhood/protocol';
 import { openPanel } from '../hud/panels.ts';
 import { account } from './store.ts';
 
 /** What a guest tried that is for members. */
-export type MembersOnly = 'voice' | 'chat' | 'top' | 'look' | 'friends' | 'dots' | 'invite' | 'notes';
+export type MembersOnly = 'voice' | 'chat' | 'top' | 'look' | 'friends' | 'dots' | 'invite' | 'notes' | 'block' | 'mute' | 'report';
 
 /** What an account gives, in the order the panel and the title screen list it. */
 export const PERKS: { icon: string; what: string; more: string }[] = [
@@ -30,6 +31,9 @@ export const WHY: Record<MembersOnly, string> = {
     dots: 'Prickarna är för medlemmar',
     invite: 'Att bjuda in vänner är för medlemmar',
     notes: 'Idéväggen är för medlemmar',
+    block: 'Att blockera är för medlemmar',
+    mute: 'Att tysta någon är för medlemmar',
+    report: 'Att anmäla är för medlemmar',
 };
 
 /** What a guest is told on the title screen, beside "Spela som gäst". */

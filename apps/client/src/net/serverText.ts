@@ -23,7 +23,7 @@ export const SERVER_WORDS: Record<string, string> = {
     'too many body messages': 'För mycket på en gång: vänta lite.', 'clients control players or vehicles': 'Det går inte att styra.',
     'bad numbers': 'Fel i det som skickades.',
     // joining
-    'say hello first': 'Anslut först.', 'send your position first': 'Vänta tills du står i stan.', 'join token required': 'Logga in på nytt: ladda om sidan.',
+    'say hello first': 'Anslut först.', 'too many blocks': 'Vänta en stund innan du blockerar fler.', 'send your position first': 'Vänta tills du står i stan.', 'join token required': 'Logga in på nytt: ladda om sidan.',
     'bad signature': 'Logga in på nytt: ladda om sidan.', 'bad version': 'Ladda om sidan.', "that token is another player's": 'Logga in på nytt: ladda om sidan.',
     'put out by a moderator': 'En moderator har tagit ut dig ur spelet.', 'you joined from another window': 'Du spelar i ett annat fönster.',
 };

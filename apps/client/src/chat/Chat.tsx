@@ -1,6 +1,7 @@
 // Chat with those who stand near (C): a prompt at the bottom centre to start one or to join the
 // one somebody here is in (the HUD's zone E), and the panel with its lines (zone D). You walk on
-// while it is open; far from the others you have left it. Enter writes while you are in a chat.
+// while it is open; far from the others you have left it. Enter writes while you are in a chat. A
+// name in it opens what one can do about that player (Tysta, Blockera, Anmäl: safety/).
 import { component } from 'sigx';
 import { CHAT_MAX_TEXT } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
@@ -18,7 +19,9 @@ import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { seatUi } from '../seats/state.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
-import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat, sayChat, takeOffer, toggleMuted, unhide } from './store.ts';
+import { chat, chatInput, leaveChat, nameOf, openChat, sayChat, takeOffer } from './store.ts';
+import { PlayerActions } from '../safety/PlayerActions.tsx';
+import { blockedList, isBlockedId, keyFor, setBlocked } from '../safety/store.ts';
 import './chat.css';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { inviteShown } from '../friends/Friends.tsx';
@@ -45,7 +48,7 @@ const offerText = () => {
 };
 
 const Panel = component((ctx) => {
-    const ui = ctx.signal({ text: '' });
+    const ui = ctx.signal({ text: '', menu: -1 });
     let input: HTMLInputElement | null = null, log: HTMLElement | null = null;
     let shown = -1;
     chatInput.focus = () => input?.focus();
@@ -68,7 +71,10 @@ const Panel = component((ctx) => {
     };
     return () => {
         const mine = chat.mine;
-        const elsewhere = hiddenElsewhere();
+        // those blocked who aren't in our chat: those who are have their name in it anyway
+        const here = (mine?.members ?? []).map(keyFor);
+        const elsewhere = blockedList().filter((h) => !here.includes(h.key));
+        const menu = mine?.members.includes(ui.menu) ? ui.menu : -1;
         const last = chat.lines[chat.lines.length - 1]?.key ?? 0;
         if (last !== shown) { shown = last; setTimeout(() => { if (log) log.scrollTop = log.scrollHeight; }, 0); }
         return (
@@ -81,14 +87,18 @@ const Panel = component((ctx) => {
                 </header>
                 {mine && mine.members.length > 1 && (
                     <div class="chat-who">{mine.members.filter((id) => id !== play.myId).map((id) => (
-                        <button class={isMuted(id) ? 'muted' : ''} title={isMuted(id) ? `Visa det ${nameOf(id)} skriver` : `Dölj det ${nameOf(id)} skriver`} onClick={() => toggleMuted(id)}>
-                            {nameOf(id)}{isMuted(id) ? ' (dold)' : ''}
+                        <button class={`${isBlockedId(id) ? 'muted' : ''}${menu === id ? ' on' : ''}`} aria-expanded={menu === id} title={`Tysta, blockera eller anmäl ${nameOf(id)}`}
+                            onClick={() => { ui.menu = menu === id ? -1 : id; }}>
+                            {nameOf(id)}{isBlockedId(id) ? ' (blockerad)' : ''}
                         </button>
                     ))}</div>
                 )}
+                {menu >= 0 && (
+                    <div class="chat-who chat-acts"><PlayerActions k={keyFor(menu)} name={nameOf(menu)} done={() => { ui.menu = -1; }} /></div>
+                )}
                 {elsewhere.length > 0 && (
-                    <div class="chat-who chat-hidden"><span>Dolda:</span>{elsewhere.map((h) => (
-                        <button title={`Visa det ${h.name} skriver igen`} aria-label={`Visa det ${h.name} skriver igen`} onClick={() => unhide(h.key)}>{h.name} <b>Visa</b></button>
+                    <div class="chat-who chat-hidden"><span>Blockerade:</span>{elsewhere.map((h) => (
+                        <button title={`Sluta blockera ${h.name}`} aria-label={`Sluta blockera ${h.name}`} onClick={() => void setBlocked(h.key, h.name, false)}>{h.name} <b>Sluta blockera</b></button>
                     ))}</div>
                 )}
                 <div class="chat-log" role="log" aria-live="polite" ref={(el: HTMLElement) => { log = el; }}>

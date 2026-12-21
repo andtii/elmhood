@@ -10,6 +10,8 @@ import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
 import { handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH } from '../../packages/protocol/src/accounts.ts';
 import { FRIENDS_PATH, handleFriends, memoryFriendStore } from '../../packages/protocol/src/friends.ts';
+import { handleReport, handleReportList, memoryReportStore } from '../../packages/protocol/src/report.ts';
+import { REPORT_PATH, REPORTS_ADMIN_PATH } from '../../packages/protocol/src/reportTypes.ts';
 import { GROUPS_PATH, handleGroups, memoryGroupStore, passGroups } from '../../packages/protocol/src/groups.ts';
 import { handleScores, memoryScoreStore, SCORES_PATH } from '../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
@@ -218,6 +220,8 @@ function devAccounts(): Plugin {
     const groupsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-groups.json', import.meta.url)));
     // the dots on planned wishes (packages/protocol/src/dots.ts), another
     const dotsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-dots.json', import.meta.url)));
+    // reports about players (packages/protocol/src/report.ts), another
+    const reportsFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-reports.json', import.meta.url)));
     const planned = async () => readBoard(await (await wishesFeed().reply()).json())?.planned.map((w) => w.n) ?? [];
     // the arcade's top list (packages/protocol/src/scores.ts), one more file; one store, for its rate limit
     const scoresFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-scores.json', import.meta.url)));
@@ -278,7 +282,7 @@ function devAccounts(): Plugin {
             gh: developGh, claude: routine && routineToken ? routineClaude(routine, routineToken) : null,
             mail: async (to: string, m: { subject: string }) => { console.log(`[mail] ${to}: ${m.subject}`); },
         };
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, SCORES_PATH, DEVELOP_PATH]) server.middlewares.use(path, (req, res) => {
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, SCORES_PATH, DEVELOP_PATH, REPORT_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', () => void turn(async () => {
@@ -295,13 +299,16 @@ function devAccounts(): Plugin {
                 const groups = memoryGroupStore(() => store.rows.players, groupsFile.load());
                 const dots = memoryDotStore(() => store.rows.players, dotsFile.load());
                 const tasks = memoryAssignments(tasksFile.load() ?? []);
-                const r = path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                const reports = memoryReportStore(() => store.rows.players, reportsFile.load());
+                const listing = path === ADMIN_PATH && new URL(request.url).pathname === REPORTS_ADMIN_PATH;
+                const r = path === REPORT_PATH ? await handleReport(request, store, reports) : listing ? await handleReportList(request, store, reports) : path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')), members }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key, members }) : await handleJoin(request, store, { key, members }, req.socket.remoteAddress ?? 'dev');
                 playersFile.save(store.rows);
                 if (path === FRIENDS_PATH) friendsFile.save(friends.rows);
                 if (path === DOTS_PATH) dotsFile.save(dots.rows);
+                if (path === REPORT_PATH) reportsFile.save(reports.rows);
                 if (path === GROUPS_PATH) groupsFile.save(groups.rows);
                 if (path === DEVELOP_PATH && req.method === 'POST') tasksFile.save(tasks.rows);
                 if (path === SCORES_PATH && req.method === 'POST') scoresFile.save(scores.rows);

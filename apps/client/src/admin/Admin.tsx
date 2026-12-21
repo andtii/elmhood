@@ -6,11 +6,12 @@ import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, 
 import { act, get, passkeySignIn } from './api.ts';
 import { Load } from './Load.tsx';
 import { Server } from './Server.tsx';
+import { Reports } from './Reports.tsx';
 import { Gate } from './Gate.tsx';
 import { DEV_HASH, Develop } from '../develop/Develop.tsx';
 
-type Tab = 'online' | 'server' | 'load' | 'search' | 'banned' | 'notes' | 'staff' | 'log' | 'dev';
-const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['server', 'Servern'], ['load', 'Belastningstest'], ['staff', 'Personal'], ['log', 'Logg'], ['dev', 'Dev']];
+type Tab = 'online' | 'server' | 'load' | 'search' | 'banned' | 'notes' | 'reports' | 'staff' | 'log' | 'dev';
+const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['reports', 'Anmälningar'], ['server', 'Servern'], ['load', 'Belastningstest'], ['staff', 'Personal'], ['log', 'Logg'], ['dev', 'Dev']];
 /** the tabs only admins have */
 const ADMIN_TABS: Tab[] = ['staff', 'log', 'load', 'dev'];
 /** how long to ban for; null: for good */
@@ -176,6 +177,7 @@ export const Admin = component((ctx) => {
             </>;
             case 'banned': return players(v.banned, 'Ingen är avstängd.');
             case 'notes': return notes(v.notes);
+            case 'reports': return <Reports lost={() => void load()} />;
             // (signed out meanwhile: `load` says so)
             case 'server': return <Server lost={() => void load()} />;
             case 'load': return <Load online={v.online ?? []} busy={ui.busy} send={(path, body, said) => work(() => send(path, body, said))} lost={() => void load()} />;

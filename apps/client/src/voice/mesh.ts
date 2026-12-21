@@ -20,6 +20,7 @@ import { ice } from './ice.ts';
 import { apart } from './apart.ts';
 import { sameWorld } from '../adventure/wear.ts';
 import { isHeldBack, mayTalkTo } from '../account/members.ts';
+import { isBlockedId } from '../safety/store.ts';
 
 export const peers = new Map<number, Peer>();
 /** Ids of the players heard speaking right now (RemotePlayers shows an indicator). */
@@ -80,11 +81,12 @@ export function selectTick() {
         current.clear();
         for (const id of peers.keys()) current.add(id);
         callPeers(inCall, wanted);
+        for (const id of wanted) if (isBlockedId(id)) wanted.delete(id);
         return settle(myId, now);
     }
     const shut = isHeldBack();
     for (const [id, r] of remotes) {
-        if (shut || !mayTalkTo(r.guest)) continue;
+        if (shut || !mayTalkTo(r.guest) || isBlockedId(id)) continue; // no call with whom we block (the server refuses it too)
         const d = distanceTo(id);
         if (!(d <= VOICE.dropRadius)) continue;
         if (n < cands.length) { cands[n].id = id; cands[n].d = d; } else cands.push({ id, d });

@@ -1808,7 +1808,8 @@ async function checkChat(a: P, b: P) {
         });
         report('chat', back.lines.some((l) => l[0] === ida && l[1] === 'ja!'), 'A answered while B\'s panel was closed: one unread line on B\'s button, which opens the panel with it');
 
-        // a word on the private list goes to nobody; A hides B by public id and shows B again
+        // a word on the private list goes to nobody; A blocks B by public id (B's name, then Blockera:
+        // a guest's block is this device's, with members-only off) and stops blocking B again
         const writes = async (p: P, text: string) => {
             await p.page.locator('.chat-write input').tap({ timeout: 10000 * SLOW });
             await p.page.keyboard.type(text);
@@ -1818,6 +1819,7 @@ async function checkChat(a: P, b: P) {
         await writes(b, `din b.l.0.r.f`);
         const note = await b.page.locator('.chat-note').innerText({ timeout: 15000 * SLOW });
         await a.page.locator('.chat-who button', { hasText: 'bo' }).tap({ timeout: 10000 * SLOW });
+        await a.page.locator('.chat-acts button', { hasText: 'Blockera' }).tap({ timeout: 10000 * SLOW });
         const kept = await a.page.evaluate(() => localStorage.getItem('elmhood:chat-hidden') ?? '');
         const pidb = (await probe(b, (e) => e.who())).me.pid;
         await writes(b, 'ser du mig?');
@@ -1825,11 +1827,12 @@ async function checkChat(a: P, b: P) {
         await sleep(500);
         const hid = !(await has(a, 'ser du mig?'));
         await a.page.locator('.chat-who button.muted').tap({ timeout: 10000 * SLOW });
+        await a.page.locator('.chat-acts button', { hasText: 'Sluta blockera' }).tap({ timeout: 10000 * SLOW });
         await writes(b, 'och nu?');
         await until('A to see B\'s lines again', 15000, () => has(a, 'och nu?'));
         const stopped = !(await has(a, 'din b.l.0.r.f')) && !(await has(b, 'din b.l.0.r.f'));
         report('chat', stopped && note.includes('går inte att skriva') && hid && kept.includes(pidb),
-            `a filtered line reached ${stopped ? 'nobody' : 'SOMEBODY'} and B was told "${note}"; hidden, B's line ${hid ? 'did not show' : 'SHOWED'} for A, who keeps ${kept} (must have B's pid ${pidb}); shown again, the next one did`);
+            `a filtered line reached ${stopped ? 'nobody' : 'SOMEBODY'} and B was told "${note}"; blocked, B's line ${hid ? 'did not show' : 'SHOWED'} for A, who keeps ${kept} (must have B's pid ${pidb}); unblocked, the next one did`);
 
         // far away B is out of it, and so is A, who has nobody near any more
         await place(b, farSpot().at, 0);

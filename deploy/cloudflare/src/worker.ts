@@ -68,7 +68,9 @@ import { DOTS_PATH, handleDots } from '../../../packages/protocol/src/dots.ts';
 import { d1DotStore, ensureDotsSchema, forgetDots } from './dots.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
-import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld, newGuestToday } from './players.ts';
+import { d1AccountStore, d1AdminStore, d1PlayerStore, d1ReportStore, ensureSchema, forgetOld, newGuestToday } from './players.ts';
+import { handleReport, handleReportList } from '../../../packages/protocol/src/report.ts';
+import { REPORT_PATH, REPORTS_ADMIN_PATH } from '../../../packages/protocol/src/reportTypes.ts';
 import { d1FriendStore, d1GroupStore, ensureFriendsSchema, forgetFriends, forgetGroups } from './friends.ts';
 import { FRIENDS_PATH, handleFriends } from '../../../packages/protocol/src/friends.ts';
 import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protocol/src/groups.ts';
@@ -315,17 +317,21 @@ async function api(request: Request, env: Env): Promise<Response> {
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
     const friends = path === FRIENDS_PATH || path === GROUPS_PATH, dots = path === DOTS_PATH;
     const scores = path === SCORES_PATH;
+    const report = path === REPORT_PATH;
     const develop = path === DEVELOP_PATH || path.startsWith(`${DEVELOP_PATH}/`);
     if (develop) return developApi(request, env);
-    if (!account && !admin && !friends && !dots && !scores && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
+    if (!account && !admin && !friends && !dots && !scores && !report && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
-        if (account || admin || friends || dots || scores) return apiError('Finns inte.', 404);
+        if (account || admin || friends || dots || scores || report) return apiError('Finns inte.', 404);
         // not an error for the page: it joins with the name it has, as before accounts
         return jsonReply({ off: true });
     }
     try {
         await ensureSchema(env.DB!);
+        // reports: made by accounts, listed for staff (packages/protocol/src/report.ts)
+        if (report) return await handleReport(request, d1PlayerStore(env.DB!), d1ReportStore(env.DB!), { contact: env.CONTROLLER_CONTACT });
+        if (path === REPORTS_ADMIN_PATH) return await handleReportList(request, d1AdminStore(env.DB!), d1ReportStore(env.DB!));
         if (admin) {
             const game = town(env);
             const here: Town = { order: (o) => game.order(o), notes: () => game.allNotes(), removeNote: (id) => game.removeNote(id), server: (since) => game.server(since), load: loads(env) };

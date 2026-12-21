@@ -3,6 +3,8 @@ import { Entrances } from './games/Entrances.tsx';
 import { component } from 'sigx';
 import { Friends, FriendInvite } from './friends/Friends.tsx';
 import { startFriends } from './friends/store.ts';
+import { Report } from './safety/PlayerActions.tsx';
+import { startSafety } from './safety/store.ts';
 import { Canvas, useFrame } from '@sigx/three';
 import { Physics } from '@sigx/three-rapier';
 import { hud, me, teleport, travel } from './state.ts';
@@ -304,6 +306,7 @@ const Hud = component(() => () => (
         <GameLobby />
         <Friends />
         <FriendInvite />
+        <Report />
         <Hints />
         <PhotoExit />
         <div class="credit">{CREDITS}</div>
@@ -314,6 +317,7 @@ const Hud = component(() => () => (
 export const Game = component((ctx) => {
     ctx.onUnmounted(listenForCreatorKey());
     startFriends();
+    startSafety();
     return () => (
         // the first time: make a figure before the game starts (kuller/Creator.tsx)
         creator.first && !isHeldBack() ? <Creator /> : (

@@ -28,8 +28,8 @@ function hidden(code: number): boolean {
 }
 
 /** A line as it goes out: one line, no hidden characters, no runs of spaces, not too long; "" if
- *  nothing is left. (U+200D stays: it holds emoji together.) */
-export function cleanChat(text: string): string {
+ *  nothing is left. (U+200D stays: it holds emoji together.) `max`: characters, a report's note has more. */
+export function cleanChat(text: string, max: number = CHAT_MAX_TEXT): string {
     let out = '';
     let n = 0;
     let space = false;
@@ -40,9 +40,9 @@ export function cleanChat(text: string): string {
             continue;
         }
         if (hidden(code)) continue;
-        if (n >= CHAT_MAX_TEXT) break;
+        if (n >= max) break;
         if (space && out != '') {
-            if (n + 1 >= CHAT_MAX_TEXT) break;
+            if (n + 1 >= max) break;
             out += ' ';
             n += 1;
         }

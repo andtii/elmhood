@@ -10,6 +10,8 @@ import type { LogEntry } from '../../../packages/protocol/src/adminTypes.ts';
 import { nameKey } from '../../../packages/protocol/src/names.ts';
 import type { AccountStore, Credential, Flow, Via } from '../../../packages/protocol/src/signin.ts';
 import type { PlayerKind } from '../../../packages/protocol/src/jointoken.ts';
+import type { ReportStore } from '../../../packages/protocol/src/report.ts';
+import { REPORT_KEEP_S, type ReportReason, type ReportShown } from '../../../packages/protocol/src/reportTypes.ts';
 
 /**
  * The tables, created when missing (idempotent), so a deploy works on a new, empty database
@@ -80,6 +82,21 @@ export const SCHEMA = [
     )`,
     // what load tests came to (docs/design/load-test.md): the report as text, nothing about a player
     `CREATE TABLE IF NOT EXISTS load_runs (id TEXT PRIMARY KEY, started INTEGER NOT NULL, text TEXT NOT NULL)`,
+    // whom a player blocks, or (mute = 1, in ADDED) only doesn't hear: by public id; the friends'
+    // rules read and write it (friends.ts)
+    `CREATE TABLE IF NOT EXISTS blocks (who TEXT NOT NULL, whom TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (who, whom))`,
+    // reports about players (packages/protocol/src/report.ts); reporter NULL once they deleted their
+    // account; nearby: a JSON array of public ids; kept a year
+    `CREATE TABLE IF NOT EXISTS reports (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        reporter    TEXT,
+        target      TEXT NOT NULL,
+        reason      TEXT NOT NULL,
+        note        TEXT NOT NULL,
+        nearby      TEXT NOT NULL,
+        at          INTEGER NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS reports_reporter ON reports(reporter, at)`,
 ];
 
 /** Columns that tables have got since they were first made. */
@@ -90,6 +107,7 @@ const ADDED: [table: string, column: string, type: string][] = [
     ['players', 'name_refused', `TEXT NOT NULL DEFAULT ''`],
     ['players', 'owner', `INTEGER NOT NULL DEFAULT 0`],
     ['sessions', 'via', `TEXT NOT NULL DEFAULT ''`],
+    ['blocks', 'mute', `INTEGER NOT NULL DEFAULT 0`],
 ];
 
 /** The tables as they should be, whatever was there before. */
@@ -235,7 +253,11 @@ export function d1AccountStore(db: D1Database): AccountStore {
             }
         },
         async removePlayer(id) {
+            const pid = `(SELECT pid FROM players WHERE id = ?)`;
             await db.batch([
+                // their own blocks and mutes go at once; reports they made stay without them
+                db.prepare(`DELETE FROM blocks WHERE who = ${pid}`).bind(id),
+                db.prepare(`UPDATE reports SET reporter = NULL WHERE reporter = ${pid}`).bind(id),
                 db.prepare(`DELETE FROM credentials WHERE player_id = ?`).bind(id),
                 db.prepare(`DELETE FROM sessions WHERE player_id = ?`).bind(id),
                 db.prepare(`DELETE FROM players WHERE id = ?`).bind(id),
@@ -334,8 +356,8 @@ export function d1AdminStore(db: D1Database): AdminStore {
 }
 
 /** What the privacy page (packages/protocol/src/privacy.ts) promises goes away: guests who haven't
- *  been here for 90 days, sessions unused for a year, yesterday's sign-ins, bars that are over and
- *  what staff did more than a year ago. Once a day (cron). */
+ *  been here for 90 days, sessions unused for a year, yesterday's sign-ins, bars that are over, and
+ *  what staff did and reports made more than a year ago. Once a day (cron). */
 export async function forgetOld(db: D1Database, now: number) {
     const away = `SELECT id FROM players WHERE kind = 'guest' AND last_seen < ?1 AND (banned_until IS NULL OR banned_until < ?2)`;
     await db.batch([
@@ -346,5 +368,26 @@ export async function forgetOld(db: D1Database, now: number) {
         db.prepare(`DELETE FROM barred WHERE until <= ?`).bind(now),
         db.prepare(`DELETE FROM guest_days WHERE day < ?`).bind(Math.floor(now / DAY) - 1),
         db.prepare(`DELETE FROM staff_log WHERE at < ?`).bind(now - 365 * DAY),
+        db.prepare(`DELETE FROM reports WHERE at < ?`).bind(now - REPORT_KEEP_S),
     ]);
+}
+
+/** Reports about players (packages/protocol/src/report.ts). */
+export function d1ReportStore(db: D1Database): ReportStore {
+    type R = { id: number; reporter: string | null; target: string; reason: ReportReason; note: string; nearby: string; at: number; reporter_name: string | null; target_name: string | null };
+    return {
+        known: async (pid) => !!(await db.prepare(`SELECT 1 FROM players WHERE pid = ?`).bind(pid).first()),
+        countSince: async (reporter, since) => (await db.prepare(`SELECT COUNT(*) AS n FROM reports WHERE reporter = ? AND at >= ?`).bind(reporter, since).first<{ n: number }>())?.n ?? 0,
+        async add(r) {
+            await db.prepare(`INSERT INTO reports (reporter, target, reason, note, nearby, at) VALUES (?, ?, ?, ?, ?, ?)`).bind(r.reporter, r.target, r.reason, r.note, JSON.stringify(r.nearby), r.at).run();
+        },
+        async list(n) {
+            const r = await db.prepare(`SELECT r.*, a.name AS reporter_name, b.name AS target_name FROM reports r
+                LEFT JOIN players a ON a.pid = r.reporter LEFT JOIN players b ON b.pid = r.target ORDER BY r.id DESC LIMIT ?`).bind(n).all<R>();
+            return r.results.map((x): ReportShown => ({
+                id: x.id, at: x.at, reason: x.reason, note: x.note, nearby: JSON.parse(x.nearby) as string[],
+                reporter: x.reporter, reporterName: x.reporter_name ?? '', target: x.target, targetName: x.target_name ?? '',
+            }));
+        },
+    };
 }
