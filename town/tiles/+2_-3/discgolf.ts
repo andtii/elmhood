@@ -12,7 +12,7 @@ export const courses: CourseFile['courses'] = [
     {
         // the 18-hole course (2007); its board beside the club's information board, by tee 1
         board: 'discgolf18', title: 'Älmhult Discgolfpark', sign: ['Älmhult', 'DiscGolfPark'],
-        at: [549.5, 673.6], map: { x0: 440, x1: 950, z0: 94, z1: 849 },
+        at: [549.55, 666.5], map: { x0: 440, x1: 950, z0: 94, z1: 849 },
         // what the signs ask for, in short
         notes: {
             1: 'Visa hänsyn till andra i parken', 2: 'Korsande fairway! Vänta tills den är fri',
