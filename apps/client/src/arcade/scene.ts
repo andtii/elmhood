@@ -1,5 +1,5 @@
 // An arcade's machines drawn and made solid: loaded by Arcade.tsx only when the player comes near
-// one (the cabinets, the screens, the people and every game's code are in this chunk), let go when they
+// one (the cabinets, the screens, the people and the cabinet previews are in this chunk), let go when they
 // leave. Cabinets, pinball tables, air hockey, racing seats and skee-ball lanes in one body mesh and
 // one glowing mesh, the screens in the picture tube's material (screens.ts, crt.ts), the people
 // who work there and their guests (people.ts), one collider.
@@ -7,7 +7,7 @@ import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
 import { MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { Screens, INSET, type Cell } from './screens.ts';
 import { buildMachine, solidOf, type ScreenQuad } from './cabinet.ts';
-import { GAMES } from './games/index.ts';
+import { CABINETS } from './games/cabinets.ts';
 import { People } from './people.ts';
 import type { Arcade } from './types.ts';
 
@@ -55,11 +55,11 @@ export type Scene = {
 };
 
 /** How many play a game together at one machine (1: alone against the machine). */
-export const seatsOf = (game: string) => GAMES[game]?.seats ?? 1;
+export const seatsOf = (game: string) => CABINETS[game]?.seats ?? 1;
 
 /** A game's name and tag for the prompt, '' for none. */
 export function titleOf(game: string): { title: string; tag: string } | null {
-    const d = GAMES[game];
+    const d = CABINETS[game];
     return d ? { title: d.title, tag: d.tag } : null;
 }
 

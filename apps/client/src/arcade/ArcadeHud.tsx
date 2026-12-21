@@ -1,5 +1,5 @@
 // The arcade in the HUD: zone E's prompt by a machine ("Spela Rälsrusch", X), and the machine
-// full screen: its game (session.ts, loaded when a machine is first in reach) on a glowing screen
+// full screen: its game (session.ts, loaded when the player opens it) on a glowing screen
 // in a cabinet's frame. Esc or ✕ walks away. Best scores are kept on this device (store.ts).
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
@@ -40,29 +40,47 @@ export const ArcadeHud = component((ctx) => {
     // the session lives outside the signal (a canvas mustn't be proxied); `v` redraws
     const st = ctx.signal({ v: 0 });
     let session: Session | null = null;
-    let lib: typeof import('./session.ts') | null = null, fetching = false;
+    const loadSession = watched(() => import('./session.ts'));
     const close = () => { arcadeUi.open = false; };
-    // open and close follow arcadeUi.open (Arcade.tsx opens it on X); the games come with the
-    // first machine in reach
-    let was = false;
+    let requested = '', generation = 0;
+    const escape = (e: KeyboardEvent) => {
+        if (e.code === 'Escape' && arcadeUi.open && !session) close();
+    };
+    const cleanup = () => {
+        generation++;
+        session?.dispose();
+        session = null;
+        if (import.meta.env.DEV) Object.assign((window as unknown as { __arcade?: object }).__arcade ?? {}, { session });
+    };
     const sync = () => {
-        if (!lib && !fetching && (arcadeUi.near || arcadeUi.open)) {
-            fetching = true;
-            watched(() => import('./session.ts'))().then((m) => { lib = m; }, () => { fetching = false; });
-        }
-        if (arcadeUi.open === was || (arcadeUi.open && !lib)) return;
-        was = arcadeUi.open;
-        session?.dispose(); session = null;
-        if (was && lib?.hasGame(arcadeUi.game)) {
-            document.exitPointerLock?.();
-            session = new lib.Session(arcadeUi.game);
+        const id = arcadeUi.open ? arcadeUi.game : '';
+        if (id === requested) return;
+        requested = id;
+        cleanup();
+        st.v++;
+        if (!id) return;
+        document.exitPointerLock?.();
+        const token = generation;
+        const active = () => generation === token && arcadeUi.open && arcadeUi.game === id;
+        loadSession().then(lib => active() ? lib.prepareSession(id) : null).then(create => {
+            if (!create || !active()) return;
+            session = create();
             session.onClose = close;
             if (import.meta.env.DEV) Object.assign((window as unknown as { __arcade?: object }).__arcade ?? {}, { session });
-        } else if (was) { arcadeUi.open = false; was = false; }
-        st.v++;
+            st.v++;
+        }).catch(error => {
+            if (!active()) return;
+            console.error('Could not open arcade game', id, error);
+            close();
+        });
     };
+    window.addEventListener('keydown', escape, true);
     const timer = setInterval(sync, 50);
-    ctx.onUnmounted(() => { clearInterval(timer); session?.dispose(); });
+    ctx.onUnmounted(() => {
+        clearInterval(timer);
+        window.removeEventListener('keydown', escape, true);
+        cleanup();
+    });
 
     return () => {
         void st.v;
@@ -70,11 +88,17 @@ export const ArcadeHud = component((ctx) => {
         return (
             <>
                 {a.near && !a.open && a.title && <PromptButton cls="arc-prompt" text={<>🕹 Spela {a.title} <i class="arc-tag">{a.tag}</i></>} k="X" press={press} />}
+                {a.open && !s && (
+                    <div class="arc-over" data-hud-free onPointerDown={stop} onClick={stop}>
+                        <span class="arc-how" role="status">Laddar {a.title}…</span>
+                        <button class="arc-x" onClick={close}>Lämna</button>
+                    </div>
+                )}
                 {a.open && s && def && (
-                    <div class="arc-over" data-hud-free onPointerDown={stop} onClick={stop} style={{ '--arc-c': def.colour }}>
+                    <div class="arc-over" data-game-type={s.display === s.canvas ? def.tag : 'PINBALL'} data-hud-free onPointerDown={stop} onClick={stop} style={{ '--arc-c': def.colour }}>
                         <div class="arc-cab">
                             <div class="arc-marquee"><b>{def.title}</b><span>{def.tag}</span></div>
-                            <div class="arc-glass" ref={(el: HTMLElement | null) => { if (el && !el.contains(s.canvas)) el.appendChild(s.canvas); }} />
+                            <div class="arc-glass" ref={(el: HTMLElement | null) => { if (el && !el.contains(s.display)) el.appendChild(s.display); }} />
                             <div class="arc-how">{def.howto}{!TOUCH && ' · Esc går därifrån'}</div>
                         </div>
                         <button class="arc-x" onClick={close}>Lämna</button>

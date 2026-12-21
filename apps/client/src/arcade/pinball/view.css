@@ -1,0 +1,75 @@
+.pin-view { position: absolute; inset: 0; overflow: hidden; color: #fff2cf; background: #070d18; font: bold 14px/1.2 system-ui,sans-serif; touch-action: none; user-select: none; }
+.pin-view canvas { width: 100%; height: 100%; display: block; image-rendering: auto; }
+.pin-score, .pin-status, .pin-camera, .pin-notice, .pin-points { position: absolute; text-shadow: 0 2px 6px #000,0 0 14px #000; }
+.pin-score, .pin-status { left: 3%; top: 10%; font: bold clamp(18px,3vw,46px) monospace; color: #ffcd70; letter-spacing: .04em; }
+.pin-status { margin-top: clamp(25px,4vw,55px); font: bold clamp(11px,1.2vw,15px) system-ui; color: var(--pin); white-space: pre; }
+.pin-notice { bottom: 6%; left: 50%; transform: translateX(-50%); background: #05091aee; border: 1px solid var(--pin); box-shadow: 0 5px 25px #0009; border-radius: 6px; padding: 10px 20px; letter-spacing: .1em; white-space: nowrap; }
+.pin-notice:empty { display: none; }
+.pin-camera { bottom: 5%; left: 3%; border: 1px solid #ffffff47; border-radius: 6px; font: inherit; background: #070919bb; padding: 9px 14px; cursor: pointer; color: white; }
+.pin-points { top: 0; left: 0; pointer-events: none; font: 900 italic 23px Arial,sans-serif; color: #fff696; }
+@media (max-aspect-ratio: 6/5) {
+    .pin-score, .pin-status { top: 1.5%; }
+    .pin-camera { bottom: auto; top: 2%; left: 43%; font-size: 12px; }
+    .pin-notice { font-size: 11px; bottom: 2%; padding: 8px; }
+}
+.pin-view canvas { cursor: grab; }
+.pin-view canvas:active { cursor: grabbing; }
+@media (max-aspect-ratio: 6/5) {
+    .pin-camera { left: auto; right: 3%; }
+    .arc-over .pin-camera { right: 108px; }
+}
+/* Keep the moving scenery behind the score quieter than the lit playfield. */
+.pin-view::before {
+    content: ''; pointer-events: none; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 53%, #04081b24 71%, #02051b99 100%);
+}
+.pin-status { line-height: 1.55; }
+.pin-view:has(.pin-title:not([hidden])) > :is(.pin-score,.pin-status,.pin-camera,.pin-notice,.pin-points),
+.arc-over:has(.pin-title:not([hidden])) :is(.arc-how,.arc-touch) { display: none; }
+.arc-over[data-game-type="PINBALL"]:has(.pin-title:not([hidden])) .arc-glass { bottom: 0; }
+.pin-title:not([hidden]) {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    background: radial-gradient(ellipse, #03061940, #02051499); overflow: auto;
+}
+.pin-marquee {
+    position: relative; text-align: center; box-sizing: border-box;
+    width: min(460px, 90vw); padding: clamp(20px,4vh,36px) 20px;
+    background: linear-gradient(160deg, var(--pin-ink), #080e22 55%, #05091a);
+    border-radius: 26px; border: 2px solid var(--pin);
+    box-shadow: inset 0 0 0 5px #060e20, inset 0 0 0 6px #ffffff38, 0 20px 60px #01020be0, 0 0 25px color-mix(in srgb,var(--pin) 30%,transparent);
+}
+.pin-brand,.pin-sub { display: flex; align-items: center; justify-content: center; gap: 12px; font: 800 11px system-ui; letter-spacing: .22em; color: var(--pin); }
+.pin-brand::before,.pin-brand::after { content: '★'; color: #ffcd70; font-size: 15px; }
+.pin-marquee .pin-name {
+    font: italic 1000 clamp(35px, 10.4vw, 65px)/1.08 'Arial Black',system-ui,sans-serif;
+    margin: 12px 0 5px; letter-spacing: -.05em; color: #fffae7;
+    text-shadow: 0 3px #f3a83c,0 6px #a53237,0 9px 14px #020514;
+}
+.pin-marquee[data-route="express"] .pin-name { font-family: Georgia,serif; font-style: normal; }
+.pin-marquee[data-route="dispatch"] .pin-name { font-style: normal; color: #ffda60; text-shadow: 0 4px #ac5824; }
+.pin-sub { font-size: 14px; letter-spacing: .32em; margin-top: 10px; }
+.pin-sub::before,.pin-sub::after { content: ''; width: 36px; height: 2px; background: currentColor; }
+.pin-goal { margin: 20px auto; font: 500 clamp(14px, 3vw, 17px)/1.4 system-ui; color: #e2e8fa; max-width: 32ch; text-wrap: balance; }
+.pin-marquee .pin-start {
+    display: inline-flex; gap: 12px; align-items: center; justify-content: center;
+    padding: 0 22px; min-height: 58px; width: min(290px, 95%); cursor: pointer;
+    background: linear-gradient(#ffe69b,#ffb536); border: 2px solid #fff3bd; border-radius: 14px;
+    box-shadow: 0 5px #ae501b, 0 6px 26px #ffae3455; color: #1d1020;
+    font: 900 clamp(18px,4vw,22px) system-ui; letter-spacing: .03em; text-transform: uppercase;
+}
+.pin-start::before { content: ''; border-block: 8px solid transparent; border-left: 13px solid currentColor; }
+.pin-start:hover { filter: brightness(1.09); }
+.pin-start:focus-visible { outline: 3px solid white; outline-offset: 7px; }
+.pin-start:active { transform: translateY(3px); }
+.pin-shortcut,.pin-record { margin-top: 17px; color: #bbc8e2; font: 600 13px/1.5 system-ui; white-space: pre-line; }
+.arc-over .pin-shortcut::after { content: ' / A på handkontroll'; }
+.pin-record { color: #ffd883; margin-top: 10px; overflow-wrap: anywhere; }
+.pin-record:empty { display: none; }
+@media (pointer: coarse) { .pin-shortcut { display: none; } }
+@media (max-height: 550px) {
+    .pin-marquee { padding: 14px; }
+    .pin-marquee .pin-name { font-size: 34px; margin: 2px 0; }
+    .pin-brand,.pin-shortcut { display: none; }
+    .pin-goal { margin: 10px auto; font-size: 14px; }
+    .pin-marquee .pin-start { min-height: 44px; }
+}

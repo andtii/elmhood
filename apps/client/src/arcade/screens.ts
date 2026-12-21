@@ -1,10 +1,11 @@
 // The arcade's screens: each game on a canvas of its own at its full 240 × 320 (its attract loop,
-// played by its own demo player), redrawn often where a player stands near one of its machines
+// played by its demo player or drawn as an animated pinball card), redrawn often where a player stands near one of its machines
 // and seldom far off; the wall screens' panels round a game (its name, tag and best score) in
 // one sharper texture, drawn again only when what they say changes; the top list on a screen
 // of its own. All through the picture tube's material (crt.ts).
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, type MeshBasicMaterial } from 'three';
-import { GAMES } from './games/index.ts';
+import { CABINETS } from './games/cabinets.ts';
+import { drawPreview } from './games/tablePreview.ts';
 import { NEON } from './games/kit.ts';
 import { GH, GW, NO_PAD, type Game, type Pad } from './games/types.ts';
 import { bestOf } from './top.ts';
@@ -58,12 +59,12 @@ export class Screens {
     private scoreIn = 0;
 
     constructor(gameIds: string[], shows: string[]) {
-        const ids = [...new Set(gameIds)].filter((id) => GAMES[id]);
+        const ids = [...new Set(gameIds)].filter((id) => CABINETS[id]);
         ids.forEach((id, i) => {
             const { c, g } = canvasOf(GW, GH), tex = texOf(c, true);
             this.games.set(id, { id, canvas: c, g, tex, mat: crtMaterial(tex, { lines: GH, curve: 0.045, bright: 1.3 }), game: null, prev: NO_PAD, seed: i * 977 + 13, overFor: 0, since: 0.5 });
         });
-        const panels = [...new Set(shows)].filter((s) => s !== 'scores' && GAMES[s]);
+        const panels = [...new Set(shows)].filter((s) => s !== 'scores' && CABINETS[s]);
         panels.forEach((s, i) => this.cells.set(s, [(i % COLS) * PW, Math.floor(i / COLS) * PH]));
         const p = canvasOf(COLS * PW, Math.max(1, Math.ceil(panels.length / COLS)) * PH), s = canvasOf(PW, PH);
         this.panels = p.c; this.pg = p.g; this.scores = s.c; this.sg = s.g;
@@ -103,16 +104,18 @@ export class Screens {
 
     /** Plays a game's attract loop on by `dt` and draws it. */
     private run(s: Screen, dt: number) {
-        const steps = Math.min(60, Math.round(dt * 60));
-        if (!s.game || (s.game.over && (s.overFor += dt) > 3)) { s.game = GAMES[s.id]!.make(s.seed++); s.overFor = 0; }
-        for (let i = 0; i < steps && !s.game.over; i++) {
-            const pad = s.game.bot();
-            s.game.step(pad, { left: pad.left && !s.prev.left, right: pad.right && !s.prev.right, up: pad.up && !s.prev.up, down: pad.down && !s.prev.down, a: pad.a && !s.prev.a, b: pad.b && !s.prev.b });
-            s.prev = pad;
-        }
-        const g = s.g;
+        const g = s.g, def = CABINETS[s.id]!;
         g.save();
-        s.game.draw(g, this.t);
+        if ('make' in def) {
+            const steps = Math.min(60, Math.round(dt * 60));
+            if (!s.game || (s.game.over && (s.overFor += dt) > 3)) { s.game = def.make(s.seed++); s.overFor = 0; }
+            for (let i = 0; i < steps && !s.game.over; i++) {
+                const pad = s.game.bot();
+                s.game.step(pad, { left: pad.left && !s.prev.left, right: pad.right && !s.prev.right, up: pad.up && !s.prev.up, down: pad.down && !s.prev.down, a: pad.a && !s.prev.a, b: pad.b && !s.prev.b });
+                s.prev = pad;
+            }
+            s.game.draw(g, this.t);
+        } else drawPreview(g, def, this.t);
         // the attract loop's invitation
         if (Math.floor(this.t * 1.5) % 2 === 0) {
             g.fillStyle = 'rgba(7,6,12,0.7)'; g.fillRect(0, GH - 42, GW, 28);
@@ -127,7 +130,7 @@ export class Screens {
     private drawPanels(best: Record<string, { score: number; name: string } | null>) {
         const g = this.pg;
         for (const [show, [x, y]] of this.cells) {
-            const def = GAMES[show]!;
+            const def = CABINETS[show]!;
             g.save();
             g.beginPath(); g.rect(x, y, PW, PH); g.clip();
             const bg = g.createLinearGradient(x, y, x, y + PH);
@@ -177,7 +180,7 @@ export class Screens {
         g.textBaseline = 'middle'; g.textAlign = 'center';
         g.font = 'bold 34px "Courier New", monospace'; g.fillStyle = hue; g.fillText('TOPPLISTA', W / 2, 34);
         g.shadowBlur = 6;
-        const rows = Object.values(GAMES).slice(0, 10);
+        const rows = Object.values(CABINETS).slice(0, 10);
         g.font = 'bold 19px "Courier New", monospace';
         rows.forEach((d, i) => {
             const b = bestOf(d.id), ry = 72 + i * 21.5;

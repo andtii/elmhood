@@ -2,6 +2,7 @@
 // pins, a ball into the gutter or the pit, a little fanfare on a strike, and the hall's murmur (far
 // pins, voices) while one is in it. Through the soundscape's bus (section 26), as pool's (pool/sound.ts).
 import { ambienceBus } from '../ambience/bus.ts';
+import { Rumble } from '../ambience/rumble.ts';
 import { whiteNoise } from '../ambience/synth.ts';
 
 let lastAt = 0, inFrame = 0;
@@ -36,37 +37,6 @@ function note(freq: number, at: number, len: number, gain: number) {
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g).connect(master);
     o.start(t); o.stop(t + len + 0.02);
-}
-
-/** The rumble of a rolling ball: one looping noise, its loudness and pitch set every frame. */
-class Rumble {
-    private src: AudioBufferSourceNode | null = null;
-    private f: BiquadFilterNode | null = null;
-    private g: GainNode | null = null;
-    set(level: number, speed: number) {
-        const { ac, master } = ambienceBus();
-        if (ac.state !== 'running') return;
-        if (!this.src) {
-            if (level < 0.003) return;
-            this.src = ac.createBufferSource(); this.src.buffer = whiteNoise(ac); this.src.loop = true;
-            this.f = ac.createBiquadFilter(); this.f.type = 'lowpass'; this.f.Q.value = 3;
-            this.g = ac.createGain(); this.g.gain.value = 0;
-            this.src.connect(this.f).connect(this.g).connect(master);
-            this.src.start();
-        }
-        const t = ac.currentTime;
-        this.f!.frequency.setTargetAtTime(90 + speed * 28, t, 0.05);
-        this.g!.gain.setTargetAtTime(level, t, 0.06);
-        if (level < 0.003) this.stop();
-    }
-    stop() {
-        if (!this.src) return;
-        const s = this.src, g = this.g!;
-        const { ac } = ambienceBus();
-        g.gain.setTargetAtTime(0, ac.currentTime, 0.05);
-        s.stop(ac.currentTime + 0.3);
-        this.src = null; this.f = null; this.g = null;
-    }
 }
 
 /** The hall's murmur: low voices and, now and then, pins falling on a lane far off. */
