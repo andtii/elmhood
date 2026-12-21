@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-const loaded = vi.hoisted(() => ({ rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+const loaded = vi.hoisted(() => ({ bricks: vi.fn(), kiln: vi.fn(), rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
 vi.mock('./games/ralsrusch.ts', async original => {
     loaded.rail();
     return original();
@@ -8,6 +8,14 @@ vi.mock('./games/ralsrusch.ts', async original => {
 vi.mock('./rail/world.ts', () => {
     loaded.track();
     return { world: vi.fn() };
+});
+vi.mock('./games/tegelkross.ts', async original => {
+    loaded.bricks();
+    return original();
+});
+vi.mock('./tegel/view.ts', async original => {
+    loaded.kiln();
+    return original();
 });
 vi.mock('./games/algen.ts', async original => {
     loaded.moose();
@@ -33,7 +41,8 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
     for (const id of tables) expect(titleOf(id)?.tag).toBe('FLIPPER');
     expect(titleOf('algen')?.title).toBe('Älgen');
     expect(titleOf('ralsrusch')?.title).toBe('Rälsrusch');
-    await prepareSession('tegelkross');
+    expect(titleOf('tegelkross')?.title).toBe('Tegelkross');
+    await prepareSession('rullboll');
     expect(loaded.moose).not.toHaveBeenCalled();
     expect(loaded.forest).not.toHaveBeenCalled();
     for (let i = 0; i < 2; i++) expect(await prepareSession('algen')).toBeTypeOf('function');
@@ -52,6 +61,11 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
     for (let i = 0; i < 2; i++) expect(await prepareSession('ralsrusch')).toBeTypeOf('function');
     expect(loaded.rail).toHaveBeenCalledTimes(1);
     expect(loaded.track).toHaveBeenCalledTimes(1);
+    expect(loaded.bricks).not.toHaveBeenCalled();
+    expect(loaded.kiln).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) expect(await prepareSession('tegelkross')).toBeTypeOf('function');
+    expect(loaded.bricks).toHaveBeenCalledTimes(1);
+    expect(loaded.kiln).toHaveBeenCalledTimes(1);
 });
 
 it('each preview cabinet loads its own playable definition', async () => {

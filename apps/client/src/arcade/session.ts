@@ -94,12 +94,19 @@ export class Session {
         e.stopPropagation();
         if (typingIn(e.target)) return;
         if (e.code === 'Escape') { e.preventDefault(); this.onClose(); return; }
+        if (e.code === 'KeyP' && !e.repeat && this.phase === 'play' && this.view?.paused !== undefined) {
+            this.view.paused = !this.view.paused;
+        }
         if (e.code === 'KeyC' && !e.repeat) this.view?.toggleCamera?.();
         const k = KEYS[e.code];
         if (k) { this.keys[k] = true; this.taps[k] = true; e.preventDefault(); }
     };
     private up = (e: KeyboardEvent) => { e.stopPropagation(); const k = KEYS[e.code]; if (k) this.keys[k] = false; };
-    private blur = () => { this.keys = { ...NO_PAD }; this.taps = { ...NO_PAD }; };
+    private blur = () => {
+        if (this.phase === 'play' && this.view?.paused !== undefined) this.view.paused = true;
+        this.keys = { ...NO_PAD };
+        this.taps = { ...NO_PAD };
+    };
 
     private pad(): Pad {
         const p = { ...NO_PAD };
@@ -139,6 +146,10 @@ export class Session {
                 if (this.game.over) this.game = this.make();
                 if (anyA) { this.game = this.make(true); this.phase = 'play'; this.played = 0; }
             } else if (this.phase === 'play') {
+                if (this.view?.paused) {
+                    if (hit.a) this.view.paused = false;
+                    continue;
+                }
                 this.played++;
                 if (seats && isSeatGame(this.game)) this.game.stepSeats(seats.pads, seats.hits);
                 else this.game.step(held, hit);
