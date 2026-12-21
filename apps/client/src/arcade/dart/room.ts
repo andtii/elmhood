@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { joined, painted, placed, rod } from '../../world/painted.ts';
-import { CX, CY, drawFields, RB, RING, SECTORS } from '../games/dartCard.ts';
+import { CX, CY, drawFields, RB, type Rings, SECTORS } from '../games/dartCard.ts';
 import { rng } from '../games/kit.ts';
 
 const tau = Math.PI * 2;
@@ -11,7 +11,8 @@ const polar = (a: number, r: number, z: number) => new T.Vector3(Math.sin(a) * r
 
 // One texel grid for the sisal fibres and the painted numbers. The metal spider
 // above the face uses the very same radii and angles as the scoring function.
-function finish(wood: boolean) {
+function finish(rings?: Rings) {
+    const wood = !rings;
     const canvas = document.createElement('canvas'), size = wood ? 1024 : 2048;
     canvas.width = canvas.height = size;
     const c = canvas.getContext('2d')!, random = rng(42);
@@ -35,7 +36,7 @@ function finish(wood: boolean) {
         }
     } else {
         c.fillStyle = '#111a19'; c.fillRect(-128, -128, 256, 256);
-        c.save(); c.translate(-CX, -CY); drawFields(c); c.restore();
+        c.save(); c.translate(-CX, -CY); drawFields(c, 0, 1, rings); c.restore();
         SECTORS.forEach((n, i) => {
             const a = i * tau / 20 - tau / 4;
             c.fillStyle = '#fff1c8'; c.font = 'bold 12px Georgia, serif';
@@ -56,8 +57,18 @@ function finish(wood: boolean) {
     return map;
 }
 
-export function room(scene: T.Scene) {
-    const wood = finish(true), face = finish(false);
+function wires(rings: Rings) {
+    const parts = [...Object.values(rings), 1].map(r => painted(hoop(RB * r, .38).translate(0, 0, .1), '#e6c797'));
+    for (let i = 0; i < 20; i++) {
+        const a = tau * (i + .5) / 20;
+        parts.push(painted(rod(polar(a, RB * rings.outer, .15), polar(a, RB, .15), .36), '#e1cda8'));
+    }
+    return joined(parts);
+}
+
+export function room(scene: T.Scene, initial: Rings) {
+    const wood = finish();
+    let current = initial, face = finish(initial);
     const panel = new T.Mesh(new T.PlaneGeometry(1200, 600), new T.MeshStandardMaterial({ map: wood }));
     panel.position.z = -36;
     // Clip the square print to the rim.
@@ -75,11 +86,9 @@ export function room(scene: T.Scene) {
     part(disk(147, 6), '#075146', -22);
     part(disk(123, 18), dark, -10);
     for (const r of [152, 147, 126, 120]) part(hoop(r, r === 120 ? 2 : 1.4), brass, r === 120 ? -1 : -18);
-    for (const r of [...Object.values(RING), 1]) part(hoop(RB * r, .38), '#e6c797', .1);
-    for (let i = 0; i < 20; i++) {
-        const a = tau * (i + .5) / 20;
-        metal.push(painted(rod(polar(a, RB * RING.outer, .15), polar(a, RB, .15), .36), '#e1cda8'));
-    }
+    const spider = new T.Mesh(wires(initial), new T.MeshStandardMaterial({ vertexColors: true, metalness: .48, roughness: .32 }));
+    spider.castShadow = true;
+    scene.add(spider);
     const lamps = new T.InstancedMesh(new T.SphereGeometry(2, 10, 8), new T.MeshBasicMaterial(), 60);
     const matrix = new T.Matrix4(), tint = new T.Color();
     scene.add(lamps);
@@ -115,6 +124,14 @@ export function room(scene: T.Scene) {
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.00035;
     scene.add(sun, new T.HemisphereLight(0xfff6e5, 0xacc7d9, 1.38));
     return {
+        setRings(rings: Rings) {
+            if (current === rings) return;
+            current = rings;
+            face.dispose();
+            print.material.map = face = finish(rings);
+            spider.geometry.dispose();
+            spider.geometry = wires(rings);
+        },
         light(time: number, power: number, impact: number) {
             for (let i = 0; i < lamps.count; i++) {
                 const chase = Math.pow(.5 + .5 * Math.cos(i * tau / 15 - time * 4), 5);

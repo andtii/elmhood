@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CX, CY, Dart, MODES, RB, RING, scoreAt, spotOf, swayOf, SECTORS } from './dart.ts';
+import { CX, CY, Dart, LEVELS, MODES, RB, RING, scoreAt, spotOf, swayOf, SECTORS } from './dart.ts';
 import { NO_PAD, type Pad } from './types.ts';
 
 const A: Pad = { ...NO_PAD, a: true };
@@ -275,6 +275,61 @@ describe('extra games at the same board', () => {
             expect(guest.mode).toBe(mode);
             expect(guest.winners).toEqual(g.winners);
             expect(guest.players.map(p => p.score)).toEqual(g.players.map(p => p.score));
+        }
+    });
+});
+
+describe('difficulty', () => {
+    it('defaults to Club, lets only the host change it, and sends the choice to guests', () => {
+        const host = new Dart(5), guest = new Dart(6);
+        expect(host.level).toBe('Club');
+        const right = { ...NO_PAD, right: true };
+        run(host, 1, [{ ...NO_PAD, down: true }, NO_PAD]);
+        run(host, 1, [NO_PAD, right]);
+        expect(host.level).toBe('Club');
+        run(host, 1, [right, NO_PAD]);
+        guest.unpack(host.pack());
+        expect(guest.level).toBe('Pro');
+        run(host, 1, [A, NO_PAD]);
+        run(host, 1, [right, NO_PAD]);
+        guest.unpack(host.pack());
+        expect(guest.rings).toEqual(host.rings);
+        expect(guest.level).toBe('Pro');
+        expect(guest.players).toHaveLength(2);
+    });
+
+    it('shortens the release window and increases visible sway without changing the controls', () => {
+        const g = new Dart(1);
+        const widths = [], radii = [];
+        for (const level of LEVELS) {
+            g.level = level;
+            g.held = g.settings.steady;
+            expect(g.release).toBe('steady');
+            radii.push(g.swayRadius);
+            widths.push(Math.round(1000 * (g.settings.shake - g.held)));
+            g.held = g.settings.shake;
+            expect(g.release).toBe('late');
+        }
+        expect(widths).toEqual([750, 400, 200]);
+        expect(radii[0]).toBeLessThan(radii[1]!);
+        expect(radii[1]).toBeLessThan(radii[2]!);
+    });
+
+    it('scores narrower doubles and triples and aims the computer at the actual ring', () => {
+        const g = new Dart(5);
+        g.mode = '501'; g.begin();
+        const p = g.players[0]!;
+        for (const level of LEVELS) {
+            g.level = level;
+            p.score = 40;
+            expect(scoreAt(...g.target(p), g.rings).label).toBe('D20');
+            expect(g.pressure).toBe(level === 'Pro');
+            p.score = 41;
+            expect(g.pressure).toBe(false);
+            expect(scoreAt(...spotOf(20, .92), g.rings).mult).toBe(level === 'Casual' ? 2 : 1);
+            expect(scoreAt(...spotOf(20, .575), g.rings).mult).toBe(level === 'Pro' ? 1 : 3);
+            p.score = 501;
+            expect(scoreAt(...g.target(p), g.rings).label).toBe('T20');
         }
     });
 });

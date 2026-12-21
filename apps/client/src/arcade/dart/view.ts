@@ -4,7 +4,7 @@ import { TOUCH } from '../../device.ts';
 import { arcadeRenderer, fitRenderer } from '../three.ts';
 import { clamp } from '../games/kit.ts';
 import {
-    CX, CY, Dart, FLY, LOOK, MODE_LINE, MODE_NAME, SHAKE_AT, STEADY_AT, SWAY, scoreAt, swayOf,
+    CX, CY, Dart, FLY, LOOK, MODE_LINE, MODE_NAME, LEVEL_INFO, SETTINGS, scoreAt,
 } from '../games/dart.ts';
 import { arrow, room } from './room.ts';
 import './view.css';
@@ -58,7 +58,7 @@ export class DartView {
 
     constructor(canvas: HTMLCanvasElement, start: () => void) {
         this.renderer = arcadeRenderer(canvas);
-        this.room = room(this.scene);
+        this.room = room(this.scene, SETTINGS.Club.rings);
         this.scene.add(...this.darts, this.sight, this.dot, this.sway, this.shock, this.goal, this.particles);
         this.element.className = 'dart-room';
         this.help.textContent = 'Shift   Finsikta\nC         Byt kamera';
@@ -72,8 +72,8 @@ export class DartView {
     toggleCamera() { this.fixed = !this.fixed; }
 
     private overlay(g: Dart, ready: boolean, record: string) {
-        const stage = g.held >= SHAKE_AT ? 3 : g.held >= STEADY_AT ? 2 : g.held ? 1 : 0;
-        const id = ready ? 'ready' + record : [g.phase, g.mode, g.cpu, g.row, g.cur, g.dart, g.round, g.view,
+        const stage = g.release;
+        const id = ready ? 'ready' + record : [g.phase, g.mode, g.level, g.cpu, g.row, g.cur, g.dart, g.round, g.view,
             g.seated.join(), g.players.map(q => q.score + '/' + q.away).join(), stage, record].join('|');
         if (id === this.previousHud) return;
         this.previousHud = id;
@@ -85,10 +85,10 @@ export class DartView {
             const menu = !ready && !g.over;
             this.title.textContent = ready ? 'Dart' : menu ? 'Spelval' : g.players.length === 1 ? 'Resultat' :
                 g.winners.length > 1 ? 'Oavgjort' : g.nameOf(g.players[g.winners[0]!]!).toLowerCase() + ' vann';
-            this.info.textContent = ready ? 'Fem spelsätt   /   1–4 spelare' : menu ? MODE_LINE[g.mode] : MODE_NAME[g.mode];
+            this.info.textContent = ready ? 'Fem spelsätt   /   1–4 spelare' : menu ? (g.row === 1 ? LEVEL_INFO[g.level] : MODE_LINE[g.mode]) : MODE_NAME[g.mode] + '  /  ' + g.level;
             this.options.hidden = ready;
             const seats = g.seated.filter(Boolean).length;
-            const rows = menu ? [MODE_NAME[g.mode], seats === 4 ? 'Fullt bord' : 'Datorn  ·  ' + (g.cpu ? 'På' : 'Av')] :
+            const rows = menu ? [MODE_NAME[g.mode], 'Nivå  ·  ' + g.level, seats === 4 ? 'Fullt bord' : 'Datorn  ·  ' + (g.cpu ? 'På' : 'Av')] :
                 g.players.map(q => g.nameOf(q) + '   ·   ' + g.status(q) + (g.countdown ? ' kvar' : ''));
             if (!ready) {
                 while (this.options.childElementCount > rows.length) this.options.lastChild?.remove();
@@ -105,18 +105,18 @@ export class DartView {
         }
         const player = g.players[g.cur]!;
         const aim = g.phase === 'aim';
-        this.round.textContent = MODE_NAME[g.mode] + '   /   ' + g.round + ' av ' + g.limit;
+        this.round.textContent = MODE_NAME[g.mode] + '  /  ' + g.level + '  /  ' + g.round + ' av ' + g.limit;
         this.points.textContent = g.players.map((q, i) => (g.cur === i ? '◆ ' : '') + g.nameOf(q) + (q.away ? '*' : '') + '  ' + g.status(q)).join('    ');
         this.turn.textContent = g.phase === 'turn' ? g.word : g.phase === 'look' && g.last ? g.last.label + (g.last.mult > 1 ? '  ·  ' + g.last.points : '') :
-            g.nameOf(player) + '   /   Pil ' + (g.dart + 1) + ' av 3';
-        const target = scoreAt(...g.target(player));
+            g.nameOf(player) + (g.pressure ? '   /   Avgörande' : '') + '   /   Pil ' + (g.dart + 1) + ' av 3';
+        const target = scoreAt(...g.target(player), g.rings);
         const goal = g.mode === 'halve' ? 'Mål ' + g.goalName : g.mode === 'runt' ? 'Mål ' + g.status(player) :
             g.countdown ? 'Sikta på ' + target.label : 'Omgång ' + g.turnPts + ' p';
-        const cue = player.seat !== g.view ? 'Vänta på din tur' : g.held >= SHAKE_AT ? 'Ostadigt!' :
-            g.held >= STEADY_AT ? 'Släpp nu!' : g.held ? 'Håll kvar…' : 'Pilarna siktar · Håll ' + key + ' och släpp';
+        const cue = player.seat !== g.view ? 'Vänta på din tur' : g.release === 'late' ? 'Ostadigt!' :
+            g.release === 'steady' ? 'Släpp nu!' : g.held ? 'Håll kvar…' : 'Pilarna siktar · Håll ' + key + ' och släpp';
         const throws = g.stuck.map(q => q.label).join('   ·   ');
         this.prompt.textContent = aim ? goal + '    /    ' + cue : throws;
-        this.prompt.className = aim && g.held >= STEADY_AT && g.held < SHAKE_AT ? 'steady' : '';
+        this.prompt.className = aim && stage === 'steady' ? 'steady' : '';
     }
 
     draw(g: Dart, t: number, phase: string, record: string) {
@@ -124,6 +124,7 @@ export class DartView {
         if (!fit) return;
         const { w, h } = fit, aspect = w / h, portrait = aspect < 1;
         const ready = phase === 'ready', lobby = ready || g.phase === 'menu' || g.over;
+        this.room.setRings(g.rings);
         this.overlay(g, ready, record);
         const aim = !lobby && g.phase === 'aim', flying = !lobby && g.phase === 'fly';
         const landed = !lobby && g.phase === 'look';
@@ -161,8 +162,8 @@ export class DartView {
         this.sight.visible = this.dot.visible = this.sway.visible = aim;
         this.sight.position.set(x, y, 0); this.dot.position.copy(this.sight.position);
         this.sway.position.set(g.ax - CX, CY - g.ay, 0);
-        this.sway.scale.setScalar(SWAY * swayOf(g.held) + 2);
-        this.sway.material.color.set(g.held >= SHAKE_AT ? '#ff5037' : g.held >= STEADY_AT ? '#44ffcd' : '#ffc56d');
+        this.sway.scale.setScalar(g.swayRadius + 2);
+        this.sway.material.color.set(g.release === 'late' ? '#ff5037' : g.release === 'steady' ? '#44ffcd' : '#ffc56d');
         this.goal.visible = aim && g.mode !== 'poang';
         if (this.goal.visible && player) {
             const [tx, ty] = g.target(player);
@@ -205,7 +206,7 @@ export class DartView {
             }
             this.particles.instanceMatrix.needsUpdate = true;
         }
-        this.room.light(this.fixed ? 0 : t, aim && g.held < SHAKE_AT ? Math.min(1, g.held / STEADY_AT) : 0,
+        this.room.light(this.fixed ? 0 : t, aim && g.release !== 'late' ? Math.min(1, g.held / g.settings.steady) : 0,
             landed && !this.fixed ? 2 * (1 - g.t / LOOK) : 0);
         this.renderer.render(this.scene, cam);
     }
