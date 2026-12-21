@@ -14,7 +14,7 @@ const KEYS: [string, string][] = [
     ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare); vid vattentornet: hissen, fallskärmen och vingarna'], [MIC, 'mikrofonen på / av: de som står nära (och de i ditt samtal) hör dig'], ['Enter', 'sök adress (i en chatt: skriv)'],
     ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['X, Z', 'vid ett tåg eller en buss: stig på, sätt dig'], ['L', 'spel: discgolf, kurragömma'], ['Y', 'radio: nästa kanal (och av)'], ['I', 'musik: spellistor, gillade låtar, kö'], ['J', 'gå med i en lek'], ['C', 'chatta med dem som står nära'], ['K', 'ändra figur'],
     ['Tågen', 'går efter Trafikverkets tider; godstågen finns inte i öppna data, så när de kommer är påhittat'],
-    ['Discgolf', 'håll Mellanslag eller musknappen och släpp; Z / X vinkeln, 1–6 disc, F bakhand / forehand'],
+    ['Discgolf', 'dra i bilden för att sikta, dra discen bakåt och släpp eller håll Mellanslag för kraftmätaren. Z / X vinkeln, 1–6 disc, F bakhand / forehand'],
     ['Bräda', 'X vid stället i skateparken: välj skateboard, longboard eller sparkcykel; W skjut på, S bromsa, A / D styr, Mellanslag håll och släpp: ollie, F flip (med A / D: heelflip, shove-it), G grab, X kliv av, R lägg ner den'],
     ['N', 'sätt upp en lapp, eller din prick (i Idéverkstan)'], ['O', 'evenemang (vid skärmen på Stortorget), dit nyheten är (i Idéverkstan)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
 ];

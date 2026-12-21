@@ -1,4 +1,4 @@
-// Disc golf in the scene (docs/design/games.md): reads the throw from the keys, the mouse and the
+// Disc golf in the scene (docs/design/games.md): reads the throw from the keys and the
 // gamepad, flies my disc at the physics' 60 Hz against the world (Rapier ray casts) and the basket,
 // tells the server where it came to rest, flies the others' throws from the card the same way, and
 // draws the discs lying on the course with a beam of light over each (beams.ts), a trail behind the
@@ -116,7 +116,7 @@ export const DiscGolf = component((ctx) => {
         return d;
     };
 
-    // keys and the mouse: Space or the mouse button (while the pointer is locked) throws, Z and X set the angle (A and D while the meter runs), 1..6 pick a disc, F backhand or forehand
+    // Space runs the meter (the mouse pulls the disc in GolfHud), Z and X set the angle (A and D while the meter runs), 1..6 pick a disc, F backhand or forehand
     const held = new Set<string>();
     const stepTilt = (k: number) => {
         if (!myTurn()) return;
@@ -137,15 +137,12 @@ export const DiscGolf = component((ctx) => {
     };
     const onUp = (e: KeyboardEvent) => {
         held.delete(e.code);
-        if (e.code === 'Space' && golf.charging) throwNow();
+        if (e.code === 'Space' && golf.charging && !golf.dragging) throwNow();
     };
-    const onMouseDown = (e: MouseEvent) => { if (e.button === 0 && document.pointerLockElement && golf.ready) charge(); };
-    const onMouseUp = (e: MouseEvent) => { if (e.button === 0 && golf.charging && document.pointerLockElement) throwNow(); };
-    const onBlur = () => { held.clear(); golf.charging = golf.dragging = false; golf.px = golf.py = 0; };
+    const cancelPull = () => { golf.charging = golf.dragging = false; golf.px = golf.py = 0; };
+    const onBlur = () => { held.clear(); cancelPull(); };
     addEventListener('keydown', onDown);
     addEventListener('keyup', onUp);
-    addEventListener('mousedown', onMouseDown);
-    addEventListener('mouseup', onMouseUp);
     addEventListener('blur', onBlur);
 
     /** How far (m) my disc is from where I let it go. */
@@ -181,7 +178,8 @@ export const DiscGolf = component((ctx) => {
         const dt = Math.min(rawDt, 0.05);
         const c = myCard();
         if (!c) {
-            golf.ready = golf.charging = golf.flying = false;
+            if (golf.charging || golf.dragging) cancelPull();
+            golf.ready = golf.flying = false;
             if (local.disc) local.disc = null;
             theirs = null; theirsKey = '';
             if (golf.way.to) golf.way = { to: '', dist: 0 };
@@ -217,7 +215,7 @@ export const DiscGolf = component((ctx) => {
             const ready = d <= throwReach(tee) && !!c.wind && myGame()?.phase === 'playing';
             if (ready && !golf.ready && !tee && round.result?.kind === 'lie') round.result = null;
             golf.ready = ready;
-            if (!ready) golf.charging = false;
+            if (!ready && golf.charging) cancelPull();
             const away = d <= throwReach(tee) ? 0 : Math.round(d);
             if (golf.toLie !== away) golf.toLie = away;
             const toBasket = Math.hypot(hole.basket.x - lx, hole.basket.z - lz);
@@ -227,15 +225,15 @@ export const DiscGolf = component((ctx) => {
             if (key !== lieKey) { lieKey = key; golf.disc = discFor(toBasket); golf.tilt = 0; }
         } else {
             if (golf.ready) golf.ready = false;
-            if (golf.charging) golf.charging = false;
+            if (golf.charging) cancelPull();
             if (golf.toLie) golf.toLie = 0;
         }
         // the gamepad: the right trigger is the meter, the left stick's sideways part the angle while it
         // runs; the d-pad steps the angle (left, right) and the disc (up, down), RB backhand / forehand
         const pad = navigator.getGamepads?.()[0];
         const rt = pad?.buttons[7]?.value ?? 0;
-        if (rt > 0.25 && !padHeld && golf.ready) { padHeld = true; charge(); }
-        else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging) throwNow(); }
+        if (rt > 0.25 && !padHeld && golf.ready && !golf.charging) { padHeld = true; charge(); }
+        else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging && !golf.dragging) throwNow(); }
         if (pad) {
             const pressed = (b: number) => { const now = !!pad.buttons[b]?.pressed, was = !!padWas[b]; padWas[b] = now; return now && !was; };
             if (pressed(PAD_LEFT)) stepTilt(1);
@@ -344,8 +342,6 @@ export const DiscGolf = component((ctx) => {
         offTick();
         removeEventListener('keydown', onDown);
         removeEventListener('keyup', onUp);
-        removeEventListener('mousedown', onMouseDown);
-        removeEventListener('mouseup', onMouseUp);
         removeEventListener('blur', onBlur);
         shape.dispose(); guide.dispose(); beams.dispose(); preview.dispose(); golfSounds.dispose();
         for (const m of mats.values()) m.dispose();

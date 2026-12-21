@@ -133,26 +133,26 @@ function Wind(props: { c: GolfCard }) {
 
 /** The disc on the screen, its ring of power and the cone it leaves in; the bag and the hand beside it. */
 const Aim = component(() => {
-    let x0 = 0, y0 = 0, full = PULL, drag = false;
+    let x0 = 0, y0 = 0, full = PULL, pointer = -1;
     const down = (e: PointerEvent) => {
         e.stopPropagation();
-        if (!golf.ready || golf.charging) return;
+        if (e.button !== 0 || !golf.ready || golf.charging) return;
         const el = e.currentTarget as HTMLElement, r = el.getBoundingClientRect();
         el.setPointerCapture(e.pointerId);
-        x0 = e.clientX; y0 = e.clientY; drag = true;
+        x0 = e.clientX; y0 = e.clientY; pointer = e.pointerId;
         full = pullRoom(r.top + r.height / 2, innerHeight);
         golf.dragging = true; golf.charging = true; golf.power = 0; golf.tilt = 0; golf.px = golf.py = 0;
     };
     const move = (e: PointerEvent) => {
-        if (!drag || !golf.charging) return;
+        if (e.pointerId !== pointer || !golf.dragging) return;
         const dx = e.clientX - x0, dy = e.clientY - y0, p = pullOf(dx, dy, full, OVER, TILT_MAX);
         golf.power = p.power;
         if (golf.style !== 'putt') golf.tilt = p.tilt;
         golf.px = Math.max(-SIDE, Math.min(SIDE, dx)); golf.py = p.power * full;
     };
     const up = (e: PointerEvent) => {
-        if (!drag) return;
-        drag = false; golf.dragging = false;
+        if (e.pointerId !== pointer || !golf.dragging) return;
+        pointer = -1; golf.dragging = false;
         if (e.type !== 'pointercancel' && golf.charging && golf.power >= LEAST) throwNow();
         else { golf.charging = false; golf.power = 0; golf.tilt = 0; }
         golf.px = golf.py = 0;
@@ -180,7 +180,7 @@ const Aim = component(() => {
                     {pull && <div class="dg-angle" style={{ transform: `translateX(calc(-50% + ${Math.max(-110, Math.min(110, tip)).toFixed(0)}px))` }}><b>{angle}</b><small>{pct} %{golf.power > 1 ? ' · för hårt' : ''}</small></div>}
                     {!pull && (TOUCH
                         ? <div class="dg-hint">Dra discen bakåt<svg width="200" height="26" viewBox="0 0 200 26" aria-hidden="true"><path d="M90 5l10 8 10-8M90 14l10 8 10-8" fill="none" stroke="#F6EFE4" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
-                        : <div class="dg-hint">Håll musknappen eller mellanslag, släpp för att kasta{putt ? '' : ' · Z och X vinklar'}</div>)}
+                        : <div class="dg-hint">Dra i bilden för att sikta · Dra discen bakåt och släpp</div>)}
                 </div>
                 {!pull && (!putt || !TOUCH) && (
                     <button class="dg-tile dg-bag" onClick={() => { round.bag = true; golfSounds.bag(); }}><BagIcon />Väskan{!TOUCH && <small>1–6</small>}</button>

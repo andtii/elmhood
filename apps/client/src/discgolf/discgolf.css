@@ -71,6 +71,8 @@
 /* ---- the throw: the disc on the screen, the bag and the hand beside it ---- */
 .dg-disczone { position: absolute; left: 50%; bottom: calc(138px + env(safe-area-inset-bottom)); width: 132px; height: 132px; margin-left: -66px; text-shadow: none; color: #F6EFE4; }
 .dg-ring { position: absolute; left: -64px; top: -64px; overflow: visible; pointer-events: none; }
+.dg-look { cursor: grab; }
+.dg-look:active { cursor: grabbing; }
 .dg-grip { position: absolute; left: 12px; top: 12px; width: 108px; height: 108px; padding: 0; border: 0; border-radius: 54px; box-shadow: inset 0 0 0 5px #0000001f, inset 0 0 0 12px #ffffff26, 0 8px 18px #0008; cursor: grab; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .dg-grip:active { cursor: grabbing; }
 .dg-grip span { position: absolute; left: 17px; top: 17px; width: 74px; height: 74px; border-radius: 37px; background: #F6EFE4; color: #1d2742; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; white-space: nowrap; }

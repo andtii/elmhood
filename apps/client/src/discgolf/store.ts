@@ -30,7 +30,7 @@ export const golf = signal({
     ready: false,
     /** holding the throw: the meter runs */
     charging: false,
-    /** the touch pad is being dragged: the drag sets power and tilt, not the meter */
+    /** the on-screen disc is being dragged: the drag sets power and tilt, not the meter */
     dragging: false,
     /** 0..1: how hard */
     power: 0,

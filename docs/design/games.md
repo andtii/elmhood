@@ -100,9 +100,9 @@ they turn:
 walk there: it is a walk in the park, as the real game is. An arrow in zone B points to your disc
 while it is yours to walk to.
 
-- **Desktop:** aim with the camera (yaw for direction, pitch for height). Hold the mouse button
-  or Space: a meter fills, and releasing sets the power. A and D tilt the disc while you hold
-  (hyzer and anhyzer: it curves).
+- **Desktop:** throw mode releases mouse look. Drag the scenery to aim, then pull the disc
+  back for power and sideways for tilt. Release to throw. Space runs the timed meter instead,
+  with A and D for tilt.
 - **Phone:** drag back from the throw button like a slingshot. The length is the power, and the
   sideways part is the tilt. The camera aims as usual.
 - **Gamepad:** the right trigger is the meter, and the left stick's sideways part is the tilt.

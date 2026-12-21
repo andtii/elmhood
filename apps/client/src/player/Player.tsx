@@ -151,7 +151,7 @@ export const Player = component((ctx) => {
     // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
     let lastPointer = 'mouse';
     const onPointer = (e: PointerEvent) => { lastPointer = e.pointerType; };
-    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value) lock.lock(); };
+    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value && !golfAiming()) lock.lock(); };
     canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
     const onWheel = (e: WheelEvent) => { if (rideView.on) asked.zoom *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015); };
@@ -521,7 +521,10 @@ export const Player = component((ctx) => {
         const b = body;
         hud.locked = lock.isLocked.value;
         rideViewTick();
-        if (lock.isLocked.value) {
+        // Aiming uses a free cursor to pull the disc, even after walking here with mouse look.
+        const aimingDisc = golfAiming();
+        if (aimingDisc && lock.isLocked.value) lock.unlock();
+        else if (lock.isLocked.value) {
             look(-lock.movement.x * 0.0022, -lock.movement.y * 0.0022);
         }
         if (touch.lookX || touch.lookY) { // a full screen-width drag turns about 180°
@@ -617,7 +620,6 @@ export const Player = component((ctx) => {
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
         const within = !!trainRide.spot || busRide.seat >= 0;   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
         // Use the player's eyes for the throw without changing their saved walking view.
-        const aimingDisc = golfAiming();
         const third = hud.view === 'third' && !within && !aimingDisc;
         // sideways turns the player (and so the camera behind it)
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
