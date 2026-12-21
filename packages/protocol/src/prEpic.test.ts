@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { epicOfFiles, fileEpic, hasEpic, namedIssues, pickEpic, withPrEpic } from './prEpic.ts';
+import { parentOf, pullsNaming } from './develop.ts';
+
+test('a file goes to the epic of its longest path', () => {
+    assert.equal(fileEpic('apps/client/src/trains/plan.ts'), 867);
+    assert.equal(fileEpic('apps/client/src/world/rail/build.ts'), 867);
+    assert.equal(fileEpic('apps/client/src/world/tileMeshes.ts'), 870);
+    assert.equal(fileEpic('tools/pipeline/src/rail.ts'), 867);
+    assert.equal(fileEpic('tools/pipeline/src/roads.ts'), 870);
+    assert.equal(fileEpic('apps/client/src/radio/Radio.tsx'), 868);
+    assert.equal(fileEpic('apps/client/src/bowling/Lane.tsx'), 862);
+    assert.equal(fileEpic('apps/client/src/adventure/quests.ts'), 864);
+    assert.equal(fileEpic('.github/workflows/ci.yml'), 861);
+    assert.equal(fileEpic('docs/design/radio.md'), undefined);
+    assert.equal(fileEpic('AGENTS.md'), undefined);
+    assert.equal(fileEpic('town/radio/stations/kallaren/songs/15-dg4.md'), 868);
+    assert.equal(fileEpic('apps/client/src/Game.tsx'), undefined);
+});
+
+test('town tiles: near the station Världen, far out another village', () => {
+    assert.equal(fileEpic('town/tiles/+0_+0/buildings/w1/building.tsx'), 870);
+    assert.equal(fileEpic('town/tiles/-5_-1/tile.tsx'), 870);
+    assert.equal(fileEpic('town/tiles/+20_+38/tile.tsx'), 869);
+    assert.equal(fileEpic('town/tiles/-26_+38/tile.tsx'), 869);
+});
+
+test('most files win; a tie or nothing gives none', () => {
+    assert.equal(epicOfFiles(['apps/client/src/trains/a.ts', 'apps/client/src/trains/b.ts', 'apps/client/src/radio/c.ts', 'README.md']), 867);
+    assert.equal(epicOfFiles(['apps/client/src/trains/a.ts', 'apps/client/src/radio/c.ts']), undefined);
+    assert.equal(epicOfFiles(['docs/x.md', 'apps/client/src/Game.tsx']), undefined);
+});
+
+test('the issues a pull request names, not itself or links', () => {
+    assert.deepEqual(namedIssues({ number: 900, title: 'Radion hackar (#838)', body: 'Önskan: #837\nSe #900 och https://x/#12 och &#39;' }), [838, 837]);
+    assert.deepEqual(namedIssues({ number: 1, title: 't', body: null }), []);
+});
+
+test('the issue\'s epic first, then the files\', only open epics', () => {
+    const epics = new Set([867, 868]);
+    assert.deepEqual(pickEpic([undefined, 868], ['apps/client/src/trains/a.ts'], epics), { epic: 868, reason: 'issue' });
+    assert.deepEqual(pickEpic([999], ['apps/client/src/trains/a.ts'], epics), { epic: 867, reason: 'files' });
+    assert.equal(pickEpic([], ['apps/client/src/bowling/a.ts'], epics), undefined);
+});
+
+test('the line is the board\'s own: the epic\'s card shows the pull request', () => {
+    const body = withPrEpic('Vad och varför\n', 867, 'files');
+    assert.ok(body.startsWith('Vad och varför\n\nDel av #867 (satt automatiskt'));
+    assert.equal(parentOf(body), 867);
+    assert.ok(hasEpic(body));
+    assert.ok(!hasEpic('Önskan saknas'));
+    assert.deepEqual(pullsNaming(867, [{ number: 5, title: 'x', body, html_url: '', draft: false } as never]), [5]);
+});
