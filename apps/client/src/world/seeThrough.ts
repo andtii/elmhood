@@ -1,18 +1,23 @@
-// Seeing the player through what stands in the way: a tree's crown, a trunk, a hedge, a bench between
-// the third-person camera and the player are cut away round the player, softly, with a steady dither
-// (no transparency to sort, no ray casts per object). Walls and the ground aren't cut: the camera is
-// pulled in front of a wall instead (player/Player.tsx, the physics' own walls), and passes the thin
-// things (trunks, lamps, fences: world/ground/groundRay.ts `thinColliders`), which this cuts.
+// Seeing the player through what stands in the way: a tree's crown, a hedge, a bench between the
+// third-person camera and the player are cut away round the player, softly, with a steady dither (no
+// transparency to sort, no ray casts per object). Walls and the ground aren't cut: the camera is pulled
+// in front of a wall instead (player/Player.tsx, the physics' own walls), and passes the thin things
+// (trunks, lamps, fences: world/ground/groundRay.ts `thinColliders`).
 //
-// A material opts in with `seeThrough(shader)` in its onBeforeCompile (vegetationMaterial's `see`):
-// only those get the `discard`, which on a phone's or an iPad's graphics card costs more than its own
-// pixels (AGENTS.md section 29). The ground, buildings, figures and cars never do.
+// A material opts in with `seeThrough(shader, how)` in its onBeforeCompile (vegetationMaterial's `see`):
+//  - 'pixel': each pixel is cut by itself (hedges, benches, fences: their triangles are long);
+//  - 'vertex': the share is worked out at the vertices and drawn between them (leaf cards: small, many);
+//  - 'fold': no pixel is cut, a whole instance whose crown stands in the way is folded away in the vertex
+//    shader (a spruce's solid cones: they were opaque, and a `discard` in an opaque thing costs a phone's or
+//    an iPad's graphics card more than its own pixels, AGENTS.md section 29; 0.8 ms a frame in a forest);
+//    trunks the same way.
+// The ground, buildings, figures and cars never are.
 //
 // What is cut, at a point p, with the camera at c and the player at t:
 //  - in front of the player (nearer the camera than KEEP m short of them), inside a cone from the camera
 //    that is RADIUS m wide where the player stands: a round hole in the picture round the player;
 //  - whatever is within NEAR m of the camera, wherever it is in the picture (the camera inside a crown).
-// `seeCut` is the same sums in TypeScript, for the tests: keep the two alike.
+// `seeCut` and `seeFolds` are the same sums in TypeScript, for the tests: keep them alike.
 import { Vector4, type Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 
 /** The hole's radius where the player stands (m): head to feet and a little round. */
@@ -58,31 +63,98 @@ export function seeCut(c: P, t: P, p: P, w = 1): number {
     return w * Math.max(near, cone);
 }
 
-const GLSL = /* glsl */`
-if ( uSee.w > 0.0 ) {
-    vec3 seeP = - vViewPosition * mat3( viewMatrix );   // from the camera to this point, in the world's axes
-    vec3 seeD = uSee.xyz - cameraPosition;
-    float seeLen = length( seeD );
-    // (smoothstep with its edges the wrong way round is undefined in GLSL: 1 - the other way)
-    float seeCut = 1.0 - smoothstep( ${(NEAR * 0.5).toFixed(3)}, ${NEAR.toFixed(3)}, length( seeP ) );
-    float seeAlong = dot( seeP, seeD ) / max( seeLen, 0.01 );
-    if ( seeAlong > 0.0 && seeLen > 0.01 ) {
-        float seeOff = length( seeP - seeD * ( seeAlong / seeLen ) ) / seeAlong, seeWide = ${RADIUS.toFixed(3)} / seeLen;
-        seeCut = max( seeCut, ( 1.0 - smoothstep( seeWide * ${INNER.toFixed(3)}, seeWide, seeOff ) )
-            * ( 1.0 - smoothstep( seeLen - ${(KEEP + KEEP_FADE).toFixed(3)}, seeLen - ${KEEP.toFixed(3)}, seeAlong ) ) );
+/** A crown, in its model's units (times the instance's scale): from `from` to `to` up, `r` wide at the foot, a cone. */
+export type Crown = { from: number; to: number; r: number };
+
+/** How many points along the way, from the camera to KEEP short of the player, are tried against a crown. */
+export const FOLD_STEPS = 6;
+
+/** Whether a tree standing at `b` (scaled sx across, sy up) with this crown is in the way: its crown
+ *  reaches the hole at one of FOLD_STEPS points between the camera c and the player t (the camera's
+ *  own point with NEAR / 2 to spare). */
+export function seeFolds(c: P, t: P, b: P, sx: number, sy: number, k: Crown, w = 1): boolean {
+    if (w < 0.5) return false;
+    const dx = t.x - c.x, dy = t.y - c.y, dz = t.z - c.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 0.01) return false;
+    const lo = k.from * sy, hi = k.to * sy, end = Math.max(0, 1 - KEEP / len);
+    for (let i = 0; i < FOLD_STEPS; i++) {
+        const s = end * i / (FOLD_STEPS - 1);
+        const y = c.y + dy * s - b.y;
+        const rc = k.r * sx * Math.min(1, Math.max(0, 1 - (y - lo) / (hi - lo))) + 0.25 * sx;
+        const spare = RADIUS * INNER * s + NEAR * 0.5 * Math.max(0, 1 - s * len / NEAR);
+        if (y > lo - spare && y < hi + spare && Math.hypot(c.x + dx * s - b.x, c.z + dz * s - b.z) < rc + spare) return true;
     }
-    // a steady dither: the same pixels go at the same strength, frame after frame
-    if ( uSee.w * seeCut > fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
+    return false;
+}
+
+const f = (n: number) => n.toFixed(4);
+
+/** The share cut of what is at p, p from the camera in the world's axes (seeCut). */
+const SHARE = /* glsl */`
+uniform vec4 uSee;
+float seeShare( vec3 p ) {
+    vec3 d = uSee.xyz - cameraPosition;
+    float len = length( d );
+    // (smoothstep with its edges the wrong way round is undefined in GLSL: 1 - the other way)
+    float cut = 1.0 - smoothstep( ${f(NEAR * 0.5)}, ${f(NEAR)}, length( p ) );
+    float along = dot( p, d ) / max( len, 0.01 );
+    if ( along > 0.0 && len > 0.01 ) {
+        float off = length( p - d * ( along / len ) ) / along, wide = ${f(RADIUS)} / len;
+        cut = max( cut, ( 1.0 - smoothstep( wide * ${f(INNER)}, wide, off ) )
+            * ( 1.0 - smoothstep( len - ${f(KEEP + KEEP_FADE)}, len - ${f(KEEP)}, along ) ) );
+    }
+    return uSee.w * cut;
 }
 `;
+/** A steady dither: the same pixels go at the same strength, frame after frame. */
+const DITHER = 'fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) )';
 
-/** Lets a material's shader be cut round the player (call it in onBeforeCompile; the material needs
- *  `vViewPosition`, as three's lit materials have, and a cache key that says it is cut). */
-export function seeThrough(s: WebGLProgramParametersWithUniforms) {
+/** seeFolds, in the vertex shader before project_vertex, for an instanced mesh. */
+const fold = (k: Crown) => /* glsl */`
+#ifdef USE_INSTANCING
+if ( uSee.w >= 0.5 ) {
+    vec3 b = ( modelMatrix * vec4( instanceMatrix[ 3 ].xyz, 1.0 ) ).xyz;
+    float sx = length( instanceMatrix[ 0 ].xyz ), sy = length( instanceMatrix[ 1 ].xyz );
+    vec3 d = uSee.xyz - cameraPosition;
+    float len = length( d ), lo = ${f(k.from)} * sy, hi = ${f(k.to)} * sy, end = max( 0.0, 1.0 - ${f(KEEP)} / max( len, 0.01 ) );
+    bool hit = false;
+    for ( int i = 0; i < ${FOLD_STEPS}; i ++ ) {
+        float s = end * float( i ) / ${f(FOLD_STEPS - 1)};
+        vec3 at = cameraPosition + d * s;
+        float y = at.y - b.y;
+        float rc = ${f(k.r)} * sx * clamp( 1.0 - ( y - lo ) / ( hi - lo ), 0.0, 1.0 ) + 0.25 * sx;
+        float spare = ${f(RADIUS * INNER)} * s + ${f(NEAR * 0.5)} * max( 0.0, 1.0 - s * len / ${f(NEAR)} );
+        hit = hit || y > lo - spare && y < hi + spare && length( at.xz - b.xz ) < rc + spare;
+    }
+    if ( hit && len > 0.01 ) transformed = vec3( 0.0 );
+}
+#endif
+`;
+
+export type SeeHow = 'pixel' | 'vertex' | { fold: Crown };
+
+/** Lets a material's shader be cut round the player (call it in onBeforeCompile, and say `how` in its
+ *  cache key; the material needs `vViewPosition`, as three's lit materials have). */
+export function seeThrough(s: WebGLProgramParametersWithUniforms, how: SeeHow = 'pixel') {
     s.uniforms.uSee = see;
-    s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec4 uSee;')
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + GLSL);
+    if (how === 'pixel') {
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', '#include <common>\n' + SHARE)
+            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+            if ( uSee.w > 0.0 && seeShare( - vViewPosition * mat3( viewMatrix ) ) > ${DITHER} ) discard;`);
+    } else if (how === 'vertex') {
+        s.vertexShader = s.vertexShader
+            .replace('#include <common>', '#include <common>\n' + SHARE + 'varying float vSee;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvSee = uSee.w > 0.0 ? seeShare( mvPosition.xyz * mat3( viewMatrix ) ) : 0.0;');
+        s.fragmentShader = s.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vSee;')
+            .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+            if ( vSee > ${DITHER} ) discard;`);
+    } else {
+        s.vertexShader = s.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform vec4 uSee;')
+            .replace('#include <project_vertex>', fold(how.fold) + '#include <project_vertex>');
+    }
 }
 
 /** Once a frame, after the camera is placed: cut round `target` while `on` (third person, the player drawn). */

@@ -12,8 +12,8 @@ import { addBarriers } from './barrierGeo.ts';
 export { addBarriers, type Barrier } from './barrierGeo.ts';
 
 type XZ = [number, number];
-export const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6, see: true });
-const restMat = vegetationMaterial({ ambient: 0.45, see: true });
+export const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6, see: 'pixel' });
+const restMat = vegetationMaterial({ ambient: 0.45, see: 'pixel' });
 
 export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; collider: Trimesh | null; dispose(): void } | null {
     const list = (t.barriers ?? []).flatMap((b) => cutLine(b.pts as XZ[], gaps).map((pts) => ({ ...b, pts })));

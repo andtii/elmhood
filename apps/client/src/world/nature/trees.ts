@@ -6,7 +6,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import { vegetationMaterial } from './materials.ts';
 import { barkTexture, leafTexture } from './textures.ts';
 import { seasonLook } from '../../sky/materials.ts';
-import { SPECIES, speciesModels, type Species } from './species.ts';
+import { SPECIES, SPRUCE_CROWN, TRUNK, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
 
@@ -38,9 +38,9 @@ export function sortTrees(at: Float32Array, x: number, z: number, order: Uint16A
 }
 
 const mats = {
-    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: true }),
-    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true, see: true }),
-    bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: true }),
+    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
+    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true, see: { fold: SPRUCE_CROWN } }),
+    bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: { fold: TRUNK } }),
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
     /** the distant model of a tree that sheds its leaves */
     lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'low' }),
