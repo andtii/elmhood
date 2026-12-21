@@ -1,0 +1,11 @@
+{
+  "title": "Kör Spårväxel i 3D i Lokstallarna",
+  "text": "Utmana upp till tre andra förare. Stäng in deras lok med dina spår, hoppa över rälsen med mellanslag och samla guldbiljetter för fler hopp. Sista loket kvar vinner!",
+  "date": "2026-12-21",
+  "at": {
+    "x": -116.6,
+    "z": 365,
+    "yaw": 0.29
+  },
+  "kind": "game"
+}
