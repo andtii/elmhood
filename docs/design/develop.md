@@ -17,7 +17,7 @@ Epics are not in the columns: they stand in a row of their own above the board, 
 - **Tying an issue to an epic:** choose the epic on the card, or make the issue in the epic ("+ Story i epicen", "+ Bugg i epicen"). It writes the line `Del av #n` first in the issue's text, so GitHub stays the state. A card in an epic carries the epic's name as a purple label, and the board can be filtered by epic (or "Utan epic").
 - **An epic opened** shows its description, its checklist (the plan, or its definition of done: the `- [ ]` lines of its text, under "### Klart när"), ticked right there, and its issues.
 - Only an issue that is an epic can have parts, an epic can't be part of another, nor an issue of itself.
-- The first two, made with the board: #861 Operational excellence and #862 In game games (a goal "Improve …" for every game in town and in the arcade).
+- The first ones: #861 Operational excellence; #862 In game games, for refining the games in all of Elmhood and making new ones (a goal "Improve …" for every game in town and in the arcade); #864 Liatorp Adventures, an epic of its own.
 
 ## New issues
 
