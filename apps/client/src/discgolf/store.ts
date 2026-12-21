@@ -65,6 +65,12 @@ export const round = signal({
     result: null as ResultCard | null,
 });
 
+// The round owns the screen from countdown, even before its first score card arrives.
+export function golfRoundActive() {
+    const g = myGame();
+    return g?.kind === 'discgolf' && (g.phase === 'counting' || g.phase === 'playing') && !myCard()?.over;
+}
+
 /** aim: at my lie, my turn; pull: the meter runs or the disc is pulled; fly: mine is in the air;
  *  walk: everything else in a round being played; '': in none. */
 export type GolfMode = '' | 'aim' | 'pull' | 'fly' | 'walk';

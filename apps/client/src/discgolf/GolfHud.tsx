@@ -1,6 +1,6 @@
 // Disc golf in the HUD (docs/design/games.md, "The HUD"): one thing at a time, as in a disc golf game
 // on a phone. At the top the hole (a tap opens the score card), whose turn it is or the way to go, and
-// the menu; under it the players and the wind. At my lie the disc itself lies on the screen: pull it
+// the exit; under it the players and the wind. At my lie the disc itself lies on the screen: pull it
 // back and let go. The bag is a sheet. While the disc flies there is only how far it has come; then a
 // card says where it lies, and one with everyone's results ends the hole. What is hidden meanwhile
 // (the toolbar, the walking buttons) goes by the classes this puts on the page (`dg-…`,
@@ -8,9 +8,10 @@
 import { component, effect } from 'sigx';
 import { DISC_KINDS, MISSED, type DiscKind, type GolfCard, type ThrowStyle } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
-import { isOpen, openPanel, togglePanel } from '../hud/panels.ts';
+import { mapToggle } from '../map/store.ts';
+import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
-import { angleName, colourFor, golf, golfAiming, golfMode, GREEN_FROM, holeOf, holesOf, meOn, myCard, numbersOf, OVER, parText, round, specOf, styleName, TILT_MAX, totals } from './store.ts';
+import { angleName, colourFor, golf, golfAiming, golfMode, golfRoundActive, GREEN_FROM, holeOf, holesOf, meOn, myCard, numbersOf, OVER, parText, round, specOf, styleName, TILT_MAX, totals } from './store.ts';
 import { LEAST, metres, PULL, pullOf, pullRoom, SIDE, statusOf } from './rules.ts';
 import { discLines } from './preview.ts';
 import { throwNow } from './throw.ts';
@@ -252,16 +253,17 @@ const GolfSign = component((ctx) => {
     );
 });
 
-/** Whether the bottom of the screen is taken by the throw or a card (hud/promptFree.ts). */
-export const golfPromptShown = () => { const m = golfMode(); return m !== '' && (m !== 'walk' || !!round.result); };
-
 /** A round being played, or its winners. */
 export const GolfHud = component((ctx) => {
     const cls = document.body.classList;
     // what the page hides meanwhile (discgolf.css)
     const off = effect(() => {
-        const m = golfMode();
-        cls.toggle('dg-round', m !== '');
+        const m = golfMode(), active = golfRoundActive();
+        if (active && !cls.contains('dg-round')) {
+            closePanel('menu');
+            mapToggle.fn?.(false);
+        }
+        cls.toggle('dg-round', active);
         for (const k of MODES) cls.toggle(`dg-${k}`, m === k);
         cls.toggle('dg-busy', golfAiming(m) || m === 'fly' || (m !== '' && !!round.result));
         if (round.bag && m !== 'aim') round.bag = false;

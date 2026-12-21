@@ -14,6 +14,7 @@ import { loadPlaces, loadTownPlaces, placeTime } from '../places/store.ts';
 import { me, teleport, jumpWait } from '../state.ts';
 import { clientId, remotes, sendMessage } from '../net/net.ts';
 import { sameWorld } from '../adventure/wear.ts';
+import { golfRoundActive } from '../discgolf/store.ts';
 import { busy, play, playing } from '../games/state.ts';
 import { BOARDS, waitingAt } from '../games/boards.ts';
 import { boardMax, type Kommun } from '@elmhood/protocol';
@@ -339,7 +340,7 @@ export const TownMap = component((ctx) => {
     const homeBounds = () => layers.get(home)?.man ?? BUILT.find((b) => b.key === home)?.b ?? HOME_BOUNDS;
 
     const open = () => {
-        if (mapState.open) return;
+        if (mapState.open || golfRoundActive()) return;
         document.exitPointerLock?.();
         mapState.open = true; mapState.note = ''; ui.failed = '';
         ui.sel = null; ui.people = false;

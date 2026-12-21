@@ -1,7 +1,7 @@
 // Whether the prompt at the bottom of the screen (zone E) is free, for the features that offer something there.
 import { signal } from 'sigx';
 import { boardHere, joinable } from '../games/Lekar.tsx';
-import { golfPromptShown } from '../discgolf/GolfHud.tsx';
+import { golfRoundActive } from '../discgolf/store.ts';
 import { miniPromptShown } from '../minigolf/store.ts';
 import { poolPromptShown } from '../pool/store.ts';
 import { shufPromptShown } from '../shuffle/store.ts';
@@ -21,7 +21,7 @@ import { mapState } from '../map/store.ts';
 import { advPromptShown } from '../adventure/store.ts';
 
 /** Another prompt than Liatorp Adventures', or something that covers the place, is up. */
-export const promptTakenByOthers = () => !!joinable() || !!boardHere() || golfPromptShown() || miniPromptShown() || poolPromptShown() || shufPromptShown() || bkPromptShown() || bowlPromptShown() || boulePromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
+export const promptTakenByOthers = () => !!joinable() || !!boardHere() || golfRoundActive() || miniPromptShown() || poolPromptShown() || shufPromptShown() || bkPromptShown() || bowlPromptShown() || boulePromptShown() || arcadePromptShown() || eventsUi.near || eventsUi.open || historyUi.near || historyUi.open || !!historyUi.card || !!hallUi.board || !!hallUi.moving || hallUi.writing
     || mapState.open || emotes.open || searchUi.isOpen() || hub.open || lobbyScreen.open || afterShown() || lateShown();
 
 /** Another prompt, or something that covers the place, is up. */
