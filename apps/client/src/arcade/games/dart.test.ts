@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CX, CY, Dart, RB, RING, scoreAt, spotOf, swayOf, SECTORS } from './dart.ts';
+import { CX, CY, Dart, LEVELS, MODES, RB, RING, scoreAt, spotOf, swayOf, SECTORS } from './dart.ts';
 import { NO_PAD, type Pad } from './types.ts';
 
 const A: Pad = { ...NO_PAD, a: true };
@@ -207,5 +207,129 @@ describe('a player who does nothing', () => {
         g.stepSeats([{ ...NO_PAD, left: true }, NO_PAD, null, null], [{ ...NO_PAD, left: true }, NO_PAD, null, null]);
         run(g, 60 * 5, [NO_PAD, NO_PAD, null, null]);
         expect(g.players[0]!.darts).toBe(darts);
+    });
+});
+
+function landAt(g: Dart, number: number, radius = .35) {
+    [g.sx, g.sy] = spotOf(number, radius);
+    g.phase = 'fly'; g.t = .31;
+    run(g, 1);
+}
+describe('extra games at the same board', () => {
+    it('a quick guest tap between packets throws just once', () => {
+        const g = new Dart(98);
+        g.seated[1] = true;
+        g.begin();
+        g.cur = 1;
+        const pads = [NO_PAD, NO_PAD, null, null];
+        run(g, 20, pads);
+        g.stepSeats(pads, [NO_PAD, A, null, null]);
+        run(g, 65, pads);
+        expect(g.players[1]!.darts).toBe(1);
+        expect(g.stuck).toHaveLength(1);
+    });
+
+    it('501 restores the entire turn on a single finish or one left, and accepts a double or bull', () => {
+        for (const [left, number, radius, score] of [[20, 20, .35, 40], [21, 20, .35, 41], [20, 10, .95, 0], [50, 25, 0, 0]] as const) {
+            const g = new Dart(6);
+            g.mode = '501'; g.begin();
+            const p = g.players[0]!;
+            expect(p.score).toBe(501);
+            p.start = p.score = left + 20;
+            landAt(g, 20);
+            run(g, 32);
+            landAt(g, number, radius);
+            expect(p.score).toBe(score);
+            run(g, 120);
+            expect(g.over).toBe(score === 0);
+            expect(g.scoreOf(0)).toBe(0);
+        }
+    });
+
+    it('Halvera counts only the target, halves once on three misses, and ends after bull', () => {
+        const g = new Dart(7);
+        g.mode = 'halve'; g.begin();
+        const p = g.players[0]!;
+        for (const [i, number] of [15, 20, 20, 20, 20, 20, 20, 20, 20].entries()) {
+            landAt(g, number, i === 6 ? .95 : .35);
+            run(g, i === 2 || i === 5 ? 120 : 33);
+        }
+        // 40 + 15, then 27, then one double 20
+        expect(p.score).toBe(67);
+        g.round = 9;
+        run(g, 90);
+        expect(g.over).toBe(true);
+        expect(g.scoreOf(0)).toBe(0);
+    });
+
+    it('all four seats play a complete match in every mode and agree on the result', () => {
+        for (const mode of MODES) {
+            const g = new Dart(98), guest = new Dart(12);
+            g.seated.fill(true); g.cpu = true; g.mode = mode; g.begin();
+            const pads = [NO_PAD, NO_PAD, NO_PAD, NO_PAD];
+            for (let i = 0; i < 60000 && !g.over; i++) g.stepSeats(pads, pads);
+            expect(g.over).toBe(true);
+            expect(g.players).toHaveLength(4);
+            expect(g.players.every(p => p.darts > 0)).toBe(true);
+            guest.unpack(g.pack());
+            expect(guest.mode).toBe(mode);
+            expect(guest.winners).toEqual(g.winners);
+            expect(guest.players.map(p => p.score)).toEqual(g.players.map(p => p.score));
+        }
+    });
+});
+
+describe('difficulty', () => {
+    it('defaults to Club, lets only the host change it, and sends the choice to guests', () => {
+        const host = new Dart(5), guest = new Dart(6);
+        expect(host.level).toBe('Club');
+        const right = { ...NO_PAD, right: true };
+        run(host, 1, [{ ...NO_PAD, down: true }, NO_PAD]);
+        run(host, 1, [NO_PAD, right]);
+        expect(host.level).toBe('Club');
+        run(host, 1, [right, NO_PAD]);
+        guest.unpack(host.pack());
+        expect(guest.level).toBe('Pro');
+        run(host, 1, [A, NO_PAD]);
+        run(host, 1, [right, NO_PAD]);
+        guest.unpack(host.pack());
+        expect(guest.rings).toEqual(host.rings);
+        expect(guest.level).toBe('Pro');
+        expect(guest.players).toHaveLength(2);
+    });
+
+    it('shortens the release window and increases visible sway without changing the controls', () => {
+        const g = new Dart(1);
+        const widths = [], radii = [];
+        for (const level of LEVELS) {
+            g.level = level;
+            g.held = g.settings.steady;
+            expect(g.release).toBe('steady');
+            radii.push(g.swayRadius);
+            widths.push(Math.round(1000 * (g.settings.shake - g.held)));
+            g.held = g.settings.shake;
+            expect(g.release).toBe('late');
+        }
+        expect(widths).toEqual([750, 400, 200]);
+        expect(radii[0]).toBeLessThan(radii[1]!);
+        expect(radii[1]).toBeLessThan(radii[2]!);
+    });
+
+    it('scores narrower doubles and triples and aims the computer at the actual ring', () => {
+        const g = new Dart(5);
+        g.mode = '501'; g.begin();
+        const p = g.players[0]!;
+        for (const level of LEVELS) {
+            g.level = level;
+            p.score = 40;
+            expect(scoreAt(...g.target(p), g.rings).label).toBe('D20');
+            expect(g.pressure).toBe(level === 'Pro');
+            p.score = 41;
+            expect(g.pressure).toBe(false);
+            expect(scoreAt(...spotOf(20, .92), g.rings).mult).toBe(level === 'Casual' ? 2 : 1);
+            expect(scoreAt(...spotOf(20, .575), g.rings).mult).toBe(level === 'Pro' ? 1 : 3);
+            p.score = 501;
+            expect(scoreAt(...g.target(p), g.rings).label).toBe('T20');
+        }
     });
 });

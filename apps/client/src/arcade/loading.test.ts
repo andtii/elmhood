@@ -1,6 +1,14 @@
 import { expect, it, vi } from 'vitest';
 
-const loaded = vi.hoisted(() => ({ bricks: vi.fn(), kiln: vi.fn(), rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+const loaded = vi.hoisted(() => ({ bricks: vi.fn(), kiln: vi.fn(), dart: vi.fn(), room: vi.fn(), rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+vi.mock('./games/dart.ts', async original => {
+    loaded.dart();
+    return original();
+});
+vi.mock('./dart/room.ts', async original => {
+    loaded.room();
+    return original();
+});
 vi.mock('./games/ralsrusch.ts', async original => {
     loaded.rail();
     return original();
@@ -66,6 +74,12 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
     for (let i = 0; i < 2; i++) expect(await prepareSession('tegelkross')).toBeTypeOf('function');
     expect(loaded.bricks).toHaveBeenCalledTimes(1);
     expect(loaded.kiln).toHaveBeenCalledTimes(1);
+    expect(titleOf('dart')?.tag).toBe('1–4P');
+    expect(loaded.dart).not.toHaveBeenCalled();
+    expect(loaded.room).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) expect(await prepareSession('dart')).toBeTypeOf('function');
+    expect(loaded.dart).toHaveBeenCalledTimes(1);
+    expect(loaded.room).toHaveBeenCalledTimes(1);
 });
 
 it('each preview cabinet loads its own playable definition', async () => {

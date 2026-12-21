@@ -2,33 +2,28 @@
 // turn. Aim with the stick; the sight sways like a hand, so the ring round it shows where the dart
 // may land. Tap A to throw at once, or hold A to breathe out (the ring shrinks for a moment) and
 // let go to throw; held too long the hand starts to shake. The host picks the game before it
-// starts: Poängjakt (eight rounds, most points wins: the one on the top list), Jorden runt (1 to 20
-// and the bull, a double moves on two, a triple three) or 301 (down to exactly 0), and whether the
+// starts (only Poängjakt goes on the top list) and whether the
 // machine throws too. Only those seated when it starts play; a player who gets up mid-game has the
 // machine throw for them. Whoever the machine has thrown for (idle or away) scores nothing on the
 // top list for that game; the board still counts the darts, so the round can be finished.
 import { clamp, clear, NEON, rng, text } from './kit.ts';
 import { DT, GH, GW, NO_PAD, type GameDef, type Pad, type SeatGame } from './types.ts';
 
-/** The board on the screen: its middle and the double ring's outside (px). */
-export const CX = GW / 2, CY = 146, RB = 100;
-/** The rings, as parts of RB: wider than a real board's so young players hit them. */
-export const RING = { bull: 0.055, outer: 0.12, tripleIn: 0.55, tripleOut: 0.65, doubleIn: 0.9 } as const;
-/** The numbers clockwise from the top. */
-export const SECTORS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+import { CX, CY, RB, RING, SECTORS, dartCard, drawBoard } from './dartCard.ts';
+export { CX, CY, RB, RING, SECTORS } from './dartCard.ts';
 
 export type Hit = { points: number; n: number; mult: number; label: string };
 
 /** What a dart at (x, y) on the screen scores. */
-export function scoreAt(x: number, y: number): Hit {
+export function scoreAt(x: number, y: number, rings = RING): Hit {
     const dx = x - CX, dy = y - CY, r = Math.hypot(dx, dy) / RB;
     if (r > 1) return { points: 0, n: 0, mult: 0, label: 'MISS' };
-    if (r < RING.bull) return { points: 50, n: 25, mult: 2, label: 'BULL' };
-    if (r < RING.outer) return { points: 25, n: 25, mult: 1, label: '25' };
+    if (r < rings.bull) return { points: 50, n: 25, mult: 2, label: 'BULL' };
+    if (r < rings.outer) return { points: 25, n: 25, mult: 1, label: '25' };
     // clockwise from the top, in degrees; each number has 18°, the 20 from −9° to 9°
     const a = ((Math.atan2(dx, -dy) * 180) / Math.PI + 369) % 360;
     const n = SECTORS[Math.floor(a / 18) % 20]!;
-    const mult = r >= RING.doubleIn ? 2 : r >= RING.tripleIn && r < RING.tripleOut ? 3 : 1;
+    const mult = r >= rings.doubleIn ? 2 : r >= rings.tripleIn && r < rings.tripleOut ? 3 : 1;
     return { points: n * mult, n, mult, label: mult === 3 ? `T${n}` : mult === 2 ? `D${n}` : String(n) };
 }
 
@@ -39,21 +34,45 @@ export function spotOf(n: number, r: number): [number, number] {
     return [CX + Math.sin(a) * r * RB, CY - Math.cos(a) * r * RB];
 }
 
-export type Mode = 'poang' | 'runt' | '301';
-export const MODES: Mode[] = ['poang', 'runt', '301'];
-export const MODE_NAME: Record<Mode, string> = { poang: 'POÄNGJAKT', runt: 'JORDEN RUNT', '301': '301' };
-const MODE_LINE: Record<Mode, string> = { poang: '8 rundor, flest poäng vinner', runt: 'träffa 1 till 20, sist bullseye', '301': 'räkna ner till exakt 0' };
-/** Poängjakt's rounds; the most rounds of the others before the one nearest the end wins. */
+export const MODES = ['poang', 'runt', '301', '501', 'halve'] as const;
+export type Mode = typeof MODES[number];
+export const MODE_NAME = { poang: 'Poängjakt', runt: 'Jorden runt', '301': '301', '501': '501', halve: 'Halvera' };
+export const MODE_LINE = {
+    poang: 'Flest poäng på åtta rundor. Räknas på topplistan.',
+    runt: 'Träffa 1–20 och sedan bull. Dubbel och trippel ger fler steg.',
+    '301': 'Nå exakt noll. Går du under noll stryks hela omgången.',
+    '501': 'Avsluta med dubbel eller röd bull. Ett kvar stryker omgången.',
+    halve: 'Börja på 40. Bara målet ger poäng. Tre missar halverar resultatet.',
+};
+const TARGETS = [15, 16, -2, 17, 18, -3, 19, 20, 25];
 export const ROUNDS = 8, MAX_ROUNDS = 20;
 
 const COLS = [NEON.pink, NEON.cyan, NEON.amber, NEON.green];
 const CPU_COL = NEON.violet;
 
-/** How fast the sight moves (px/s), how far it sways at rest (px), how long A must be held for the
- *  hand to be steadiest, and how long before it shakes (s). */
-export const AIM_SPEED = 85, SWAY = 14, STEADY_AT = 0.45, SHAKE_AT = 1.2;
+export const LEVELS = ['Casual', 'Club', 'Pro'] as const;
+export type Level = typeof LEVELS[number];
+export const AIM_SPEED = 85;
+// Bounds are fractions of the outside double radius. Pro uses WDF board
+// dimensions in mm (traditional 8 mm bands, 170 mm scoring radius).
+export const SETTINGS = {
+    Casual: { rings: RING, sway: 14, steady: .45, shake: 1.20, speed: 1 },
+    Club: {
+        rings: { bull: .046, outer: .106, tripleIn: .565, tripleOut: .635, doubleIn: .93 },
+        sway: 17, steady: .50, shake: .90, speed: 1.15,
+    },
+    Pro: {
+        rings: { bull: 6.35 / 170, outer: 15.9 / 170, tripleIn: 99 / 170, tripleOut: 107 / 170, doubleIn: 162 / 170 },
+        sway: 20, steady: .55, shake: .75, speed: 1.32,
+    },
+};
+export const LEVEL_INFO = {
+    Casual: 'Breda fält. Du har 0,75 s att släppa när siktet blir grönt.',
+    Club: 'Smalare fält. Släpp inom 0,40 s när siktet blir grönt.',
+    Pro: 'Tävlingsmått. Släpp inom 0,20 s. Extra darr vid avgörande kast.',
+};
 /** A dart's flight and the look at where it went (s); no throw before AIM_MIN into a dart. */
-const FLY = 0.3, LOOK = 0.5, AIM_MIN = 0.25, TURN_END = 1.4;
+export const FLY = 0.3, LOOK = 0.5, AIM_MIN = 0.25, TURN_END = 1.4;
 /** After this long without a touch on their turn (s), the machine throws a player's dart. */
 export const IDLE = 15;
 /** The machine's aim is off by about this (px). */
@@ -77,12 +96,15 @@ export type Player = {
 type Stuck = { x: number; y: number; label: string };
 
 /** How hard the hand sways after holding A for `held` seconds (1 at rest). */
-export function swayOf(held: number): number {
+export function swayOf(held: number, level: Level = 'Club'): number {
+    const { steady, shake } = SETTINGS[level];
     if (held <= 0) return 1;
-    if (held < STEADY_AT) return 1 - 0.45 * (held / STEADY_AT);
-    if (held < SHAKE_AT) return 0.55;
-    return Math.min(2, 0.55 + (held - SHAKE_AT) * 1.4);
+    if (held < steady) return 1 - 0.45 * (held / steady);
+    if (held < shake) return 0.55;
+    return Math.min(2, 0.55 + (held - shake) * 1.4);
 }
+
+const r = (v: number) => Math.round(v * 10) / 10;
 
 export class Dart implements SeatGame {
     score = 0;
@@ -92,7 +114,25 @@ export class Dart implements SeatGame {
     phase: 'menu' | 'aim' | 'fly' | 'look' | 'turn' | 'end' = 'menu';
     mode: Mode = 'poang';
     cpu = false;
-    /** the menu's row: 0 the game, 1 the machine */
+    level: Level = 'Club';
+    get settings() { return SETTINGS[this.level]; }
+    get rings() { return this.settings.rings; }
+    get pressure() {
+        const p = this.players[this.cur];
+        if (!p || this.level !== 'Pro' || this.phase !== 'aim') return false;
+        if (this.mode === 'runt') return p.score === 21;
+        if (!this.countdown) return this.round === this.limit && this.dart === 2;
+        const left = p.score;
+        if (this.mode === '501') return left === 50 || (left <= 40 && left % 2 === 0);
+        return left <= 20 || left === 25 || left === 50 || (left <= 40 && left % 2 === 0) || (left <= 60 && left % 3 === 0);
+    }
+    get swayRadius() {
+        return this.settings.sway * swayOf(this.held, this.level) * (this.pressure ? 1.2 : 1);
+    }
+    get release() {
+        return this.held >= this.settings.shake ? 'late' : this.held >= this.settings.steady ? 'steady' : this.held ? 'early' : 'idle';
+    }
+    /** 0 game, 1 difficulty, 2 computer */
     row = 0;
     players: Player[] = [];
     /** whose turn (index in players), which dart (0..2), the round (1..) */
@@ -150,11 +190,14 @@ export class Dart implements SeatGame {
             // a player who does nothing for a long while has the machine throw for them, so nobody waits for ever
             const pad = p.seat >= 0 && !p.away ? pads[p.seat] ?? NO_PAD : null;
             if (pad) {
-                if (pad.left || pad.right || pad.up || pad.down || pad.a) this.idle[p.seat] = 0;
+                if (pad.left || pad.right || pad.up || pad.down || pad.a || pad.b) this.idle[p.seat] = 0;
                 else this.idle[p.seat] = Math.min(IDLE, this.idle[p.seat]! + DT);
             }
             const mine = !!pad && this.idle[p.seat]! < IDLE;
-            this.aim(p, mine ? pad : this.cpuPad(), !mine);
+            // A remote tap may have started and ended between network frames.
+            const tap = mine && !pad.a && hits[p.seat]?.a;
+            const input = mine ? pad : this.cpuPad();
+            this.aim(p, tap ? { ...input, a: true } : input, !mine);
         }
         else if (this.phase === 'fly' && this.t >= FLY) this.land(p);
         else if (this.phase === 'look' && this.t >= LOOK) this.next(p);
@@ -163,17 +206,17 @@ export class Dart implements SeatGame {
     }
 
     private menu(pad: Pad, hit: Pad) {
-        if (hit.up || hit.down) this.row = 1 - this.row;
+        if (hit.up || hit.down) this.row = (this.row + (hit.down ? 1 : 2)) % 3;
         const d = (hit.right ? 1 : 0) - (hit.left ? 1 : 0);
         if (d && this.row === 0) this.mode = MODES[(MODES.indexOf(this.mode) + d + MODES.length) % MODES.length]!;
-        if (d && this.row === 1) this.cpu = !this.cpu;
-        void pad;
-        if (hit.a && this.t > 0.3) this.begin();
+        if (d && this.row === 1) this.level = LEVELS[(LEVELS.indexOf(this.level) + d + LEVELS.length) % LEVELS.length]!;
+        if (d && this.row === 2 && !this.seated.every(Boolean)) this.cpu = !this.cpu;
+        if (hit.a) { this.begin(); this.needUp = pad.a; }
     }
 
     /** Starts the game with whoever sits at the board now, and the machine if asked for. */
     begin() {
-        const first = this.mode === 'poang' ? 0 : this.mode === 'runt' ? 1 : 301;
+        const first = { poang: 0, runt: 1, '301': 301, '501': 501, halve: 40 }[this.mode];
         this.players = [];
         for (let s = 0; s < 4; s++) if (this.seated[s]) this.players.push({ seat: s, score: first, darts: 0, start: first, away: false, helped: false });
         if (!this.players.length) this.players.push({ seat: 0, score: first, darts: 0, start: first, away: false, helped: false });
@@ -197,7 +240,7 @@ export class Dart implements SeatGame {
         // machine held of A isn't theirs to let go
         if (this.byMachine && !machine) { this.held = 0; this.prevA = pad.a; this.needUp = pad.a; }
         this.byMachine = machine;
-        const v = AIM_SPEED * DT;
+        const v = AIM_SPEED * DT * (pad.b ? .32 : 1);
         this.ax = clamp(this.ax + ((pad.right ? 1 : 0) - (pad.left ? 1 : 0)) * v, CX - 118, CX + 118);
         this.ay = clamp(this.ay + ((pad.down ? 1 : 0) - (pad.up ? 1 : 0)) * v, CY - 118, CY + 118);
         if (!pad.a) this.needUp = false;
@@ -221,24 +264,44 @@ export class Dart implements SeatGame {
         this.phase = 'fly'; this.t = 0; this.held = 0;
     }
 
+    get countdown() { return this.mode === '301' || this.mode === '501'; }
+    get limit() { return this.mode === 'halve' ? TARGETS.length : this.mode === 'poang' ? ROUNDS : MAX_ROUNDS; }
+    get goal() { return TARGETS[this.round - 1]!; }
+    get goalName() {
+        return this.goal === -2 ? 'Dubbel' : this.goal === -3 ? 'Trippel' : this.goal === 25 ? 'Bull' : String(this.goal);
+    }
+
     private land(p: Player) {
-        const h = scoreAt(this.sx, this.sy);
+        const h = scoreAt(this.sx, this.sy, this.rings);
         this.last = h;
         this.stuck.push({ x: this.sx, y: this.sy, label: h.label });
         this.phase = 'look'; this.t = 0;
-        if (this.mode === 'poang') { p.score += h.points; this.turnPts += h.points; }
+        if (this.mode === 'halve') {
+            if (h.n === this.goal || h.mult === -this.goal) {
+                this.turnPts += h.points;
+                p.score += h.points;
+            } else if (this.dart === 2 && !this.turnPts) {
+                p.score = Math.floor(p.score / 2);
+                this.word = 'HALVERAT!';
+            }
+        } else if (this.mode === 'poang') { p.score += h.points; this.turnPts += h.points; }
         else if (this.mode === 'runt') {
             if (p.score <= 20 && h.n === p.score) p.score = Math.min(21, p.score + h.mult);
             else if (p.score === 21 && h.n === 25) p.score = 22;
         } else {
             const left = p.score - h.points;
-            if (left < 0) { p.score = p.start; this.word = 'FÖR MYCKET!'; this.dart = 2; }
-            else { p.score = left; this.turnPts += h.points; }
+            const invalidFinish = this.mode === '501' && (left === 1 || (left === 0 && h.mult !== 2));
+            if (left < 0 || invalidFinish) {
+                p.score = p.start;
+                this.word = invalidFinish ? 'KRÄVER DUBBEL!' : 'FÖR MYCKET!';
+                this.turnPts = 0;
+                this.dart = 2;
+            } else { p.score = left; this.turnPts += h.points; }
         }
         this.score = this.scoreOf(0);
     }
 
-    private done(p: Player) { return (this.mode === 'runt' && p.score === 22) || (this.mode === '301' && p.score === 0); }
+    private done(p: Player) { return (this.mode === 'runt' && p.score === 22) || (this.countdown && p.score === 0); }
 
     private next(p: Player) {
         if (this.dart < 2 && !this.done(p)) { this.dart++; this.startDart(false); return; }
@@ -251,7 +314,7 @@ export class Dart implements SeatGame {
         const last = this.cur === this.players.length - 1;
         if (last) {
             const finished = this.players.some((q) => this.done(q));
-            if (finished || (this.mode === 'poang' && this.round >= ROUNDS) || this.round >= MAX_ROUNDS) return this.end();
+            if (finished || this.round >= this.limit) return this.end();
             this.round++;
         }
         this.cur = last ? 0 : this.cur + 1;
@@ -260,7 +323,7 @@ export class Dart implements SeatGame {
     }
 
     private end() {
-        const rank = (q: Player) => (this.mode === 'poang' ? q.score : this.mode === 'runt' ? q.score : -q.score);
+        const rank = (q: Player) => this.countdown ? -q.score : q.score;
         const best = Math.max(...this.players.map(rank));
         this.winners = this.players.map((q, i) => (rank(q) === best ? i : -1)).filter((i) => i >= 0);
         this.phase = 'end'; this.t = 0;
@@ -270,23 +333,32 @@ export class Dart implements SeatGame {
     /** The sight: where the stick points, swaying as a hand does. */
     private sway() {
         if (this.phase !== 'aim') return;
-        const k = SWAY * swayOf(this.held), c = this.clock, ph = this.ph;
+        const k = this.swayRadius, c = this.clock * this.settings.speed, ph = this.ph;
         this.sx = this.ax + k * (0.75 * Math.sin(c * 1.9 + ph) + 0.25 * Math.sin(c * 4.3 + ph * 2));
         this.sy = this.ay + k * (0.75 * Math.cos(c * 1.4 + ph) + 0.25 * Math.sin(c * 3.7 + 1 + ph));
     }
 
     /** Where to aim to do well now. */
-    private target(p: Player): [number, number] {
+    target(p: Player): [number, number] {
+        const double = (this.rings.doubleIn + 1) / 2;
+        const triple = (this.rings.tripleIn + this.rings.tripleOut) / 2;
         if (this.mode === 'runt') return p.score >= 21 ? [CX, CY] : spotOf(p.score, 0.77);
+        if (this.mode === 'halve') return this.goal < 0 ? spotOf(20, this.goal === -2 ? double : triple) : spotOf(this.goal, 0.77);
+        if (this.mode === '501' && p.score <= 60) {
+            if (p.score === 50) return [CX, CY];
+            if (p.score <= 40 && p.score % 2 === 0) return spotOf(p.score / 2, double);
+            return spotOf(p.score < 40 ? 1 : p.score - 40, 0.77);
+        }
         if (this.mode === '301') {
             const left = p.score;
             if (left <= 20) return spotOf(left, 0.77);
-            if (left === 25 || left === 50) return [CX, CY];
-            if (left <= 40 && left % 2 === 0) return spotOf(left / 2, 0.95);
-            if (left <= 60 && left % 3 === 0) return spotOf(left / 3, 0.6);
+            if (left === 25) return [CX, CY - RB * (this.rings.bull + this.rings.outer) / 2];
+            if (left === 50) return [CX, CY];
+            if (left <= 40 && left % 2 === 0) return spotOf(left / 2, double);
+            if (left <= 60 && left % 3 === 0) return spotOf(left / 3, triple);
             if (left <= 60) return spotOf(Math.min(20, left - 20), 0.77);
         }
-        return spotOf(20, 0.6);
+        return spotOf(20, triple);
     }
 
     /** What the machine holds when it throws. */
@@ -324,10 +396,9 @@ export class Dart implements SeatGame {
     // ── between the host and the others at the board
     packAll() { /* every pack is all of it */ }
     pack(): string {
-        const r = (v: number) => Math.round(v * 10) / 10;
         return JSON.stringify({
-            p: this.phase, m: this.mode, c: this.cpu ? 1 : 0, w: this.row, u: this.cur, d: this.dart, n: this.round,
-            a: [r(this.ax), r(this.ay), r(this.sx), r(this.sy), r(this.held), r(this.t)],
+            p: this.phase, m: this.mode, level: this.level, c: this.cpu ? 1 : 0, w: this.row, u: this.cur, d: this.dart, n: this.round,
+            a: [r(this.ax), r(this.ay), r(this.sx), r(this.sy), this.held, this.t],
             s: this.stuck.map((q) => [r(q.x), r(q.y), q.label]),
             l: this.last ? [this.last.points, this.last.n, this.last.mult, this.last.label] : 0,
             q: this.players.map((q) => [q.seat, q.score, q.darts, q.away ? 1 : 0, q.helped ? 1 : 0]),
@@ -337,6 +408,7 @@ export class Dart implements SeatGame {
     unpack(s: string) {
         const o = JSON.parse(s) as Record<string, unknown>;
         if (!o || typeof o !== 'object' || !Array.isArray(o.a) || !Array.isArray(o.q)) return;
+        this.level = LEVELS.find(level => level === o.level) ?? 'Club';
         this.phase = o.p as Dart['phase']; this.mode = o.m as Mode; this.cpu = o.c === 1; this.row = Number(o.w) || 0;
         this.cur = Number(o.u) || 0; this.dart = Number(o.d) || 0; this.round = Number(o.n) || 1;
         [this.ax, this.ay, this.sx, this.sy, this.held, this.t] = o.a as [number, number, number, number, number, number];
@@ -351,11 +423,10 @@ export class Dart implements SeatGame {
     }
 
     // ── the screen
-    private nameOf(p: Player) { return p.seat < 0 ? 'DATORN' : p.seat === this.view ? 'DU' : `SPELARE ${p.seat + 1}`; }
+    nameOf(p: Player) { return p.seat < 0 ? 'DATORN' : p.seat === this.view ? 'DU' : `SPELARE ${p.seat + 1}`; }
     private colOf(p: Player) { return p.seat < 0 ? CPU_COL : COLS[p.seat]!; }
-    private status(p: Player) {
-        if (this.mode === 'poang') return String(p.score);
-        if (this.mode === '301') return String(p.score);
+    status(p: Player) {
+        if (this.mode !== 'runt') return String(p.score);
         return p.score >= 22 ? 'KLAR' : p.score === 21 ? 'BULL' : String(p.score);
     }
 
@@ -364,7 +435,7 @@ export class Dart implements SeatGame {
         if (this.phase === 'menu') return this.drawMenu(g, t);
         const p = this.players[this.cur];
         const aimAt = this.mode === 'runt' && p && this.phase !== 'end' ? p.score : 0;
-        drawBoard(g, aimAt);
+        drawBoard(g, aimAt, 1, this.rings);
         // the darts in the board
         for (const q of this.stuck) drawDart(g, q.x, q.y, 1);
         if (p && this.phase === 'fly') {
@@ -373,8 +444,8 @@ export class Dart implements SeatGame {
         }
         if (p && this.phase === 'aim') {
             // where the dart may land: the ring of the sway, green while the hand is steady
-            const k = SWAY * swayOf(this.held), steady = this.held > 0 && this.held < SHAKE_AT;
-            g.strokeStyle = steady ? NEON.green : this.held >= SHAKE_AT ? NEON.orange : 'rgba(244,240,255,0.55)';
+            const k = this.swayRadius, steady = this.release === 'steady';
+            g.strokeStyle = steady ? NEON.green : this.release === 'late' ? NEON.orange : 'rgba(244,240,255,0.55)';
             g.lineWidth = 1.5;
             g.beginPath(); g.arc(this.ax, this.ay, k + 2, 0, Math.PI * 2); g.stroke();
             const col = this.colOf(p);
@@ -391,14 +462,14 @@ export class Dart implements SeatGame {
         }
         // the top: the game and the round, whose turn
         g.fillStyle = 'rgba(7,6,12,0.8)'; g.fillRect(0, 0, GW, 18);
-        text(g, this.mode === 'poang' ? `RUNDA ${this.round}/${ROUNDS}` : `${this.mode === '301' ? '301' : 'RUNT'} · RUNDA ${this.round}`, 5, 10, 10, NEON.cyan, 'left');
+        text(g, this.mode === 'halve' ? 'MÅL ' + this.goalName : `${MODE_NAME[this.mode]} · ${this.round}/${this.limit}`, 5, 10, 10, NEON.cyan, 'left');
         if (p && this.phase !== 'end') text(g, `${this.nameOf(p)} · PIL ${this.dart + 1}/3`, GW - 5, 10, 10, this.colOf(p), 'right');
         this.drawPlayers(g);
         if (this.phase === 'turn' && p) {
             g.fillStyle = 'rgba(7,6,12,0.82)'; g.fillRect(0, CY - 26, GW, 52);
             text(g, this.word, GW / 2, CY - 10, 18, this.word === 'FÖR MYCKET!' ? NEON.orange : NEON.amber);
             const nx = this.players[(this.cur + 1) % this.players.length]!;
-            const more = !(this.cur === this.players.length - 1 && (this.players.some((q) => this.done(q)) || (this.mode === 'poang' && this.round >= ROUNDS) || this.round >= MAX_ROUNDS));
+            const more = !(this.cur === this.players.length - 1 && (this.players.some((q) => this.done(q)) || this.round >= this.limit));
             if (more && this.players.length > 1) text(g, `NÄSTA: ${this.nameOf(nx)}`, GW / 2, CY + 13, 11, this.colOf(nx));
         }
         if (p && this.phase === 'aim' && this.round === 1 && this.dart === 0 && this.t < 4 && p.seat === this.view) {
@@ -418,26 +489,29 @@ export class Dart implements SeatGame {
             text(g, this.nameOf(q) + (q.away ? '*' : ''), x, y0 + 8, n > 3 ? 8 : 10, col);
             text(g, this.status(q), x, y0 + 28, n > 3 ? 16 : 20, on ? NEON.white : '#b9b2cc');
             if (this.mode === 'runt') text(g, 'NÄSTA', x, y0 + 44, 8, '#8a83a0');
-            else if (this.mode === '301') text(g, 'KVAR', x, y0 + 44, 8, '#8a83a0');
+            else if (this.countdown) text(g, 'KVAR', x, y0 + 44, 8, '#8a83a0');
             else text(g, 'POÄNG', x, y0 + 44, 8, '#8a83a0');
         });
     }
 
     private drawMenu(g: CanvasRenderingContext2D, t: number) {
-        drawBoard(g, 0, 0.35);
+        drawBoard(g, 0, 0.35, this.rings);
         text(g, 'DART', GW / 2, 34, 30, NEON.cyan);
         const humans = this.seated.filter(Boolean).length;
         text(g, humans > 1 ? `${humans} SPELARE VID TAVLAN` : 'DU SPELAR SJÄLV', GW / 2, 62, 11, NEON.white);
         if (humans <= 1) text(g, 'fler kan ställa sig vid tavlan', GW / 2, 75, 9, '#b9b2cc');
-        const rows: [string, string][] = [['SPEL', MODE_NAME[this.mode]], ['DATORN SPELAR', this.cpu ? 'JA' : 'NEJ']];
+        const rows: [string, string][] = [['SPEL', MODE_NAME[this.mode]], ['NIVÅ', this.level], ['DATORN SPELAR', this.cpu ? 'JA' : 'NEJ']];
         rows.forEach(([k, v], i) => {
-            const y = 112 + i * 46, on = this.row === i;
+            const y = 98 + i * 39, on = this.row === i;
             g.fillStyle = on ? 'rgba(45,226,230,0.16)' : 'rgba(7,6,12,0.7)'; g.fillRect(16, y - 16, GW - 32, 38);
             if (on) { g.strokeStyle = NEON.cyan; g.lineWidth = 1.5; g.strokeRect(16, y - 16, GW - 32, 38); }
             text(g, k, GW / 2, y - 6, 9, '#b9b2cc');
             text(g, `◀ ${v} ▶`, GW / 2, y + 9, 14, on ? NEON.amber : NEON.white);
         });
-        text(g, MODE_LINE[this.mode], GW / 2, 214, 10, NEON.white);
+        const description = this.row === 1 ? LEVEL_INFO[this.level] : MODE_LINE[this.mode];
+        const split = description.lastIndexOf(' ', 36);
+        text(g, description.slice(0, split), GW / 2, 206, 9, NEON.white);
+        text(g, description.slice(split + 1), GW / 2, 218, 9, NEON.white);
         g.fillStyle = 'rgba(7,6,12,0.75)'; g.fillRect(0, 232, GW, 44);
         text(g, '↑ ↓ VÄLJ · ← → ÄNDRA', GW / 2, 244, 10, '#b9b2cc');
         if (this.view === 0) { if (Math.floor(t * 2) % 2 === 0) text(g, 'A: STARTA', GW / 2, 264, 14, NEON.pink); }
@@ -451,53 +525,17 @@ export class Dart implements SeatGame {
         const solo = this.players.length === 1;
         const head = solo ? 'BRA KASTAT!' : won ? (this.winners.length > 1 ? 'OAVGJORT!' : 'DU VANN!') : `${this.nameOf(this.players[this.winners[0] ?? 0]!)} VANN`;
         text(g, head, GW / 2, 62, 22, won || solo ? NEON.green : NEON.pink);
-        const order = this.players.map((q, i) => ({ q, i })).sort((a, b) => (this.mode === '301' ? a.q.score - b.q.score : b.q.score - a.q.score));
+        const order = this.players.map((q, i) => ({ q, i })).toSorted((a, b) => (this.countdown ? a.q.score - b.q.score : b.q.score - a.q.score));
         order.forEach(({ q }, k) => {
             const y = 92 + k * 20;
             text(g, `${k + 1}. ${this.nameOf(q)}`, 40, y, 12, this.colOf(q), 'left');
-            const s = this.mode === 'poang' ? `${q.score} p` : this.mode === '301' ? `${q.score} kvar` : q.score >= 22 ? 'klar' : `på ${q.score === 21 ? 'bull' : q.score}`;
+            const s = this.mode === 'poang' || this.mode === 'halve' ? `${q.score} p` : this.countdown ? `${q.score} kvar` : q.score >= 22 ? 'klar' : `på ${q.score === 21 ? 'bull' : q.score}`;
             text(g, s, GW - 40, y, 12, NEON.white, 'right');
         });
         const me = this.players[mine];
         if (solo && me) text(g, `${me.darts} pilar`, GW / 2, 178, 11, '#b9b2cc');
         if (Math.floor(t * 2) % 2 === 0) text(g, 'tryck A', GW / 2, 198, 11, NEON.amber);
     }
-}
-
-const BLACK = '#15131d', CREAM = '#efe4c8', RED = '#e8344e', GREEN = '#22b66a';
-
-/** The board: its sectors, rings, wire and numbers; the number `aim` (Jorden runt) glows. */
-function drawBoard(g: CanvasRenderingContext2D, aim: number, dim = 1) {
-    g.save();
-    g.globalAlpha = dim;
-    g.fillStyle = '#1a1622'; g.beginPath(); g.arc(CX, CY, RB * 1.2, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = NEON.cyan; g.lineWidth = 1.5; g.beginPath(); g.arc(CX, CY, RB * 1.2, 0, Math.PI * 2); g.stroke();
-    const ring = (r0: number, r1: number, a0: number, a1: number, col: string) => {
-        g.fillStyle = col; g.beginPath(); g.arc(CX, CY, r1 * RB, a0, a1); g.arc(CX, CY, r0 * RB, a1, a0, true); g.closePath(); g.fill();
-    };
-    for (let i = 0; i < 20; i++) {
-        const a0 = ((i * 18 - 9 - 90) * Math.PI) / 180, a1 = a0 + (18 * Math.PI) / 180, even = i % 2 === 0;
-        ring(RING.outer, RING.tripleIn, a0, a1, even ? BLACK : CREAM);
-        ring(RING.tripleIn, RING.tripleOut, a0, a1, even ? RED : GREEN);
-        ring(RING.tripleOut, RING.doubleIn, a0, a1, even ? BLACK : CREAM);
-        ring(RING.doubleIn, 1, a0, a1, even ? RED : GREEN);
-        if (aim === SECTORS[i]) { g.globalAlpha = dim * 0.45; ring(RING.outer, 1, a0, a1, NEON.amber); g.globalAlpha = dim; }
-    }
-    g.fillStyle = GREEN; g.beginPath(); g.arc(CX, CY, RING.outer * RB, 0, Math.PI * 2); g.fill();
-    g.fillStyle = RED; g.beginPath(); g.arc(CX, CY, RING.bull * RB, 0, Math.PI * 2); g.fill();
-    if (aim === 21) { g.strokeStyle = NEON.amber; g.lineWidth = 2; g.beginPath(); g.arc(CX, CY, RING.outer * RB + 2, 0, Math.PI * 2); g.stroke(); }
-    // the wire
-    g.strokeStyle = 'rgba(200,200,210,0.5)'; g.lineWidth = 0.6;
-    for (const r of [RING.outer, RING.tripleIn, RING.tripleOut, RING.doubleIn, 1]) { g.beginPath(); g.arc(CX, CY, r * RB, 0, Math.PI * 2); g.stroke(); }
-    for (let i = 0; i < 20; i++) {
-        const a = ((i * 18 - 9) * Math.PI) / 180;
-        g.beginPath(); g.moveTo(CX + Math.sin(a) * RING.outer * RB, CY - Math.cos(a) * RING.outer * RB); g.lineTo(CX + Math.sin(a) * RB, CY - Math.cos(a) * RB); g.stroke();
-    }
-    for (let i = 0; i < 20; i++) {
-        const a = (i * 18 * Math.PI) / 180, n = SECTORS[i]!;
-        text(g, String(n), CX + Math.sin(a) * RB * 1.1, CY - Math.cos(a) * RB * 1.1 + 1, 10, aim === n ? NEON.amber : NEON.white);
-    }
-    g.restore();
 }
 
 /** A dart seen from behind, its tip at (x, y), `s` times its size in the board. */
@@ -512,8 +550,7 @@ function drawDart(g: CanvasRenderingContext2D, x: number, y: number, s: number) 
 }
 
 export const DART: GameDef = {
-    id: 'dart', title: 'Dart', tag: '1–4P', colour: NEON.cyan, seats: 4,
-    blurb: 'Kasta pil själv eller med kompisar: poängjakt, jorden runt eller 301',
+    ...dartCard,
     howto: '← → ↑ ↓ sikta · håll A och släpp för att kasta · ringen visar var pilen kan landa · fler vid tavlan turas om',
     make: (seed) => new Dart(seed),
 };
