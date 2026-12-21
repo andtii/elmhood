@@ -17,10 +17,10 @@ export function sparks(p: Parts) {
     const life = new Float32Array(count);
     let next = 0;
     return {
-        hit(x: number, y: number, points: number) {
+        hit(x: number, y: number, points: number, height = 12) {
             for (let j = 0; j < (points >= 500 ? 30 : 14); j++) {
                 const i = next++ % count, a = i * 2.4, speed = 34 + i % 11 * 7;
-                pos.setXYZ(i, x, 12, y);
+                pos.setXYZ(i, x, height, y);
                 velocity[i]!.set(speed * Math.sin(a), 23 + i % 8 * 12, speed * Math.cos(a));
                 life[i] = .25 + i % 7 * .045;
             }

@@ -1,0 +1,42 @@
+.tivoli { position:absolute; inset:0; color:#ffefd0; font: bold clamp(13px,2vh,20px) system-ui,sans-serif; text-align:center; background:#102439 }
+.tivoli canvas { display:block; width:100%; height:100% }
+.tivoli::after { content:''; pointer-events:none; position:absolute; inset:0; background:radial-gradient(ellipse,#06152900 46%,#040c1b75) }
+.tivoli > div { position:absolute; z-index:1 }
+.rb-panel { bottom:12%; left:50%; transform:translateX(-50%); width:min(80%,420px); padding:1.2em .8em; background:#073339f5; border:3px solid #ffc367; border-radius:45% 45% 22px 22px / 18% 18% 22px 22px; box-shadow:0 0 0 6px #9f2833,0 0 0 8px #fbc778,0 16px 55px #031019bb }
+.rb-panel small { color:#ffd377; letter-spacing:.13em }
+.rb-panel h1 { margin:.04em 0 .18em; font:italic 900 clamp(40px,min(12vw,9vh),88px)/1.07 Georgia,serif; text-shadow:0 .06em #b13339,0 .1em #5e202b; letter-spacing:-.06em }
+.rb-panel p { white-space:pre-line; font-size:.8em; margin:.6em 0; color:#ffe496 }
+.rb-panel button { border:2px solid #fff2bd; padding:.45em 2em; border-radius:2em; color:#471913; background:linear-gradient(#ffe69d,#ffb738); box-shadow:0 4px #a33927; cursor:pointer; font:inherit; font-size:1.1em }
+.rb-panel button:hover { filter:brightness(1.13) }
+.rb-score { top:3%; left:3%; letter-spacing:.16em; font-size:.8em; text-shadow:0 2px 6px #06141c }
+.rb-score strong { display:block; font:900 3em Georgia,serif; color:#ffcf6e }
+.rb-balls { top:15%; left:3%; display:grid; grid-template-columns:repeat(3,2em); gap:.45em }
+.rb-balls span { border:1px solid #fdda8a; background:#092f39; border-radius:50%; line-height:2em; height:2em; font-size:.85em }
+.rb-balls span:empty { background:radial-gradient(circle at 35% 28%,#fff5dd,#ed4138 24%,#95162b 65%,#410c25) }
+.rb-result { top:44%; left:50%; transform:translate(-50%,-50%); white-space:nowrap; font:italic bold min(7vh,9vw) Georgia,serif; color:#fff1b1; text-shadow:0 3px #993029,0 4px 14px #000; animation:rb-rise .35s ease-out }
+@keyframes rb-rise { from {top:52%;opacity:0} }
+.rb-meter { bottom:8%; left:50%; transform:translateX(-50%); width:min(350px,57vw); height:16px; border-radius:16px; background:#081a24; border:2px solid #fff2b7; box-shadow:0 2px 9px #1119 }
+.rb-meter span { display:block; width:var(--power); height:100%; border-radius:inherit; background:linear-gradient(90deg,#2cdebe,#ffde5c 65%,#ff5743); background-size:min(350px,57vw) }
+.rb-meter::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#eee8 calc(10% - 2px) 10%); border-radius:inherit }
+.tivoli:not([data-phase=play]) > div:not(.rb-panel) { display:none }
+.arc-over[data-game-type=rullboll] .arc-how { background:#091b2ada; padding:4px 14px; border-radius:20px; font-size:clamp(11px,1.5vh,16px); max-width:none }
+@media (max-aspect-ratio:1/1) {
+    .rb-balls { top:4%; left:50%; transform:translateX(-50%); grid-template-columns:repeat(3,1.55em); font-size:.82em }
+    .rb-panel { bottom:7% }
+}
+@media (max-height:520px) {
+    .rb-panel { bottom:6%; padding:.7em }
+    .arc-over[data-game-type=rullboll] .arc-how { display:none }
+    .rb-balls { top:24% }
+}
+.rb-meter i { position:absolute; left:var(--gold); top:-5px; height:26px; width:4px; background:#ffdf62; box-shadow:0 0 0 1px #492000,0 0 9px #ffcd52; z-index:1 }
+.rb-meter i::before { content:'★'; position:absolute; transform:translate(-50%,-92%); color:#ffdf62; text-shadow:0 1px 3px #371301; font-size:22px }
+.rb-score,.rb-balls { padding:6px; border-radius:10px; background:#04192ab5 }
+.rb-chain { left:50%; top:1.2%; transform:translateX(-50%); background:#10333a; color:#ffda76; border:1px solid; border-radius:20px; padding:.3em .85em; white-space:nowrap }
+@media (max-aspect-ratio:1/1) {
+    .rb-chain { top:15%; font-size:12px }
+}
+.touch-ui .arc-over[data-game-type=rullboll] .arc-ab .a { background:#bd342e; border:3px solid #ffc871 }
+.touch-ui .arc-over[data-game-type=rullboll] .arc-ab .b { background:#126370; border:2px solid #ffedc7 }
+.touch-ui .arc-over[data-game-type=rullboll] .arc-dpad button { background:#134950; border:1px solid #ffedc7 }
+.touch-ui .arc-over[data-game-type=rullboll] .arc-dpad :is(.u,.d) { display:none }
