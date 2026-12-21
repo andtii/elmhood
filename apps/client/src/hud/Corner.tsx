@@ -13,7 +13,6 @@ import { nearest } from '../elljus/track.ts';
 import { rail } from '../world/rail/railData.ts';
 import { lineGraph } from '../trains/lineGraph.ts';
 import { AdvCorner } from '../adventure/AdventureHud.tsx';
-import { SvampCorner } from '../svamp/SvampHud.tsx';
 
 /** Where the player is, looked at twice a second; a new place shows the corner a few seconds even in calm mode. */
 export const where = { text: '', fresh: false };
@@ -51,7 +50,6 @@ const corner = (_tick: number) => {
                 <span class="you-count"><span class={hud.connected ? 'dot on' : 'dot'} />{hud.connected ? `${hud.players}` : 'frånkopplad'}{hud.connected && <span class="lbl"> inne nu</span>}</span>
             </button>
             <AdvCorner />
-            <SvampCorner />
             {/* not while a panel or the performance overlay is open: it would meet them */}
             {where.text && !panels.open && !view.perf && <div class="hud-where" aria-live="polite">📍 {where.text}</div>}
             {view.debug && !view.perf && <div class="hud-debug">tile {hud.tile} · {hud.pos} · {hud.fps} fps</div>}

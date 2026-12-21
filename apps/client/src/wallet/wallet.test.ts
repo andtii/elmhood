@@ -18,7 +18,7 @@ describe('the purse', () => {
     it('reads a wallet back, and moves the kronor of the old saves in', () => {
         expect(readWallet({ v: 1, kr: 12.7, earned: -3 })).toEqual({ v: 1, kr: 12, earned: 0 });
         expect(readWallet('x')).toEqual(emptyWallet());
-        expect(walletFrom({ v: 1, xp: 300, coins: 40 }, { v: 1, coins: 75, earned: 155 })).toEqual({ v: 1, kr: 115, earned: 195 });
-        expect(walletFrom(null, null)).toEqual(emptyWallet());
+        expect(walletFrom({ v: 1, xp: 300, coins: 40 })).toEqual({ v: 1, kr: 40, earned: 40 });
+        expect(walletFrom(null)).toEqual(emptyWallet());
     });
 });

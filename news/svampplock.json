@@ -1,11 +1,11 @@
 {
-  "title": "Plocka svamp och sälj på torget",
-  "text": "Det växer svamp i skogarna runt byn: kantareller, trattkantareller och Karl Johan. Fyll korgen och sälj den till Ulla i svampståndet på Stortorget. Flugsvampen får stå kvar.",
+  "title": "Svamp i skogarna",
+  "text": "I skogarna runt byn växer det svamp i sin säsong: kantareller, trattkantareller och Karl Johan. Gå fram till en svamp så ser du vad du hittat. Flugsvampen får stå kvar.",
   "date": "2026-12-19",
   "wish": 834,
   "at": {
-    "x": 127.5,
-    "z": -50.5,
+    "x": 609.3,
+    "z": 176.6,
     "yaw": 0
   },
   "kind": "game"
