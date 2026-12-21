@@ -25,3 +25,18 @@ export function groundUnder(x: number, y: number, z: number): number | null {
     const hit = sim.world.castRay(ray as never, ABOVE + BELOW, true, FIXED, GROUND_QUERY_GROUPS, undefined, undefined, isGround as never);
     return hit ? y + ABOVE - hit.timeOfImpact : null;
 }
+
+const way = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 1, z: 0 } };
+const blocksCamera = (c: { handle: number }) => !thinColliders.has(c.handle);
+const blocksAbove = (c: { handle: number }) => !thinColliders.has(c.handle) && !groundColliders.has(c.handle);
+type P3 = { x: number; y: number; z: number };
+
+/** How far a camera gets from `from` along the unit direction `d` before a wall (or, unless `overGround`,
+ *  the ground) stands there, up to `max` m; Infinity when nothing does. Trunks, lamps and fences it
+ *  passes (world/seeThrough.ts cuts them from the picture); so too what moves. */
+export function cameraWay(from: P3, d: P3, max: number, overGround = false): number {
+    if (!sim.world) return Infinity;
+    Object.assign(way.origin, from); Object.assign(way.dir, d);
+    const hit = sim.world.castRay(way as never, max, true, FIXED, GROUND_QUERY_GROUPS, undefined, undefined, (overGround ? blocksAbove : blocksCamera) as never);
+    return hit ? hit.timeOfImpact : Infinity;
+}

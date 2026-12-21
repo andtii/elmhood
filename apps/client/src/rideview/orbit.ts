@@ -83,7 +83,12 @@ export function reach(o: Orbit, free: number, open: boolean, dt: number): number
     const hidden = free - MARGIN < o.now;
     o.hid = hidden ? o.hid + dt : 0;
     if (hidden && open && o.hid < HIDDEN) return o.now;
-    const ease = 1 - Math.exp(-(o.dist < o.now ? ZOOM_IN : OUT) * dt);
-    o.now = Math.max(0.3, Math.min(o.now + (o.dist - o.now) * ease, free - MARGIN));
-    return o.now;
+    return o.now = towards(o.now, o.dist, free, dt);
+}
+
+/** A camera `now` m out that would be `want` m out, where one sees `free` m that way: in at once to
+ *  MARGIN short of what is there, out again softly (the third-person camera, player/Player.tsx, too). */
+export function towards(now: number, want: number, free: number, dt: number): number {
+    const ease = 1 - Math.exp(-(want < now ? ZOOM_IN : OUT) * dt);
+    return Math.max(0.3, Math.min(now + (want - now) * ease, free - MARGIN));
 }
