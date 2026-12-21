@@ -6,13 +6,13 @@ import { drawPreview } from './tablePreview.ts';
 import { LAYOUTS } from './tables.ts';
 import { LUFTPUCK } from './luftpuck.ts';
 import { railCard } from './railCard.ts';
-import { RULLBOLL } from './rullboll.ts';
+import { rollCard } from './rollCard.ts';
 import { SPARVAXEL } from './sparvaxel.ts';
 import { tegelCard } from './tegelCard.ts';
 import type { Game, GameDef } from './types.ts';
 import { depotCard } from './depotCard.ts';
 
-export const STANDARD = [SPARVAXEL, LUFTPUCK, RULLBOLL];
+export const STANDARD = [SPARVAXEL, LUFTPUCK];
 
 export interface GameView {
     element: HTMLElement;
@@ -36,6 +36,7 @@ type LazyCabinet = Omit<GameDef, 'make' | 'howto'> & {
 const loadPinball = watched(() => import('../pinball/play.ts'));
 const lazy: LazyCabinet[] = [
     { ...dartCard, load: watched(() => import('../dart/play.ts')) },
+    { ...rollCard, load: watched(() => import('../rullboll/play.ts')) },
     { ...railCard, load: watched(() => import('../rail/play.ts')) },
     { ...tegelCard, load: watched(() => import('../tegel/play.ts')) },
     { ...ALGEN_CABINET, load: watched(() => import('../algen/play.ts')) },
