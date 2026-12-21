@@ -48,8 +48,9 @@ export const members = signal({ why: '' as MembersOnly | '' });
 
 /** Opens the account panel for a guest who tried `why` (or chose to become a member). */
 export function askToJoin(why: MembersOnly | '' = '') {
-    members.why = why;
+    // open first: a closed panel forgets the reason as it draws (Account.tsx)
     openPanel('account');
+    members.why = why;
 }
 
 /** True, and the panel opened, when a guest may not do `why`: `if (stopGuest('voice')) return;`. */
