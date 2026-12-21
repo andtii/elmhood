@@ -2,6 +2,8 @@
 // of its changed files are about. The workflow pr-epic (tools/scripts/pr-epic.ts) writes it as a line
 // `Del av #n` in the pull request, and the develop board (develop.ts `pullsNaming`) then shows the pull
 // request on that epic. Pure, tested in prEpic.test.ts. The epics are on GitHub (label `epic`).
+import { epicLineOf } from './developTypes.ts';
+
 /** The epics by what they are about: number on GitHub, and the paths of the code that is theirs. A
  *  file goes to the epic with the longest matching path; town tiles by how far out they are. An epic
  *  made on the board says its own folders in its text (`### Mappar`, developTypes.ts `pathsOf`). */
@@ -69,17 +71,15 @@ export function namedIssues(pr: { number: number; title: string; body: string | 
     return [...found].slice(0, most);
 }
 
-/** Does the pull request already say which epic it is part of? Then it is left alone. */
-export const hasEpic = (body: string | null) => /^\s*Del av #\d{1,7}\b/im.test(body ?? '');
+/** Does the pull request already say which epic it is part of (the board's own line, `Del av #n`)?
+ *  Then it is left alone. Not a wish's `Önskat i #n`: that names a wish, not an epic. */
+export const hasEpic = (body: string | null) => epicLineOf(body) !== undefined;
 
 /** How the pull request's epic was found, for the line. */
 export type EpicReason = 'issue' | 'files';
 
-/** The pull request's text with the epic's line at the end. */
-export function withPrEpic(body: string | null, epic: number, reason: EpicReason): string {
-    const why = reason === 'issue' ? 'samma epic som issuet' : 'efter vilka filer som ändrats';
-    return `${(body ?? '').trimEnd()}\n\nDel av #${epic} (satt automatiskt, ${why}: ändra raden om det blev fel)\n`;
-}
+/** The note after the line (`withEpic`), so that anyone sees it was set automatically. */
+export const epicNote = (reason: EpicReason) => `satt automatiskt, ${reason === 'issue' ? 'samma epic som issuet' : 'efter vilka filer som ändrats'}: ändra raden om det blev fel`;
 
 /** Which epic: the one the named issues are part of (the first that is an open epic), else the files'. */
 export function pickEpic(issueParents: (number | undefined)[], files: string[], epics: Set<number>, own: Record<number, string[]> = {}): { epic: number; reason: EpicReason } | undefined {

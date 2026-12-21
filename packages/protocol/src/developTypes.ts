@@ -116,7 +116,7 @@ export function checklistOf(body: string): { text: string; done: boolean }[] {
 
 /** An issue's text without its checklist (and its heading "Klart när") and without the line that ties it to an epic. */
 export function textOf(body: string): string {
-    return withoutPaths(body).split('\n').filter((l) => !CHECK_LINE.test(l) && !/^\s*Del av #\d+\s*$/i.test(l) && !/^#{1,6}\s*Klart när\s*$/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return withoutPaths(body).split('\n').filter((l) => !CHECK_LINE.test(l) && !EPIC_LINE_ONLY.test(l) && !/^#{1,6}\s*Klart när\s*$/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** The text without the section `### Mappar` (the board shows the folders by themselves). */
@@ -139,10 +139,24 @@ export function withCheck(body: string, i: number, done: boolean): string {
     }).join('\n');
 }
 
-/** The text tied to epic #n (null: to none): a line "Del av #n" first, any earlier one gone. */
-export function withEpic(body: string, n: number | null): string {
-    const rest = body.split('\n').filter((l) => !/^\s*Del av #\d+\s*$/i.test(l)).join('\n').replace(/^\n+/, '');
-    return n === null ? rest : `Del av #${n}\n\n${rest}`.trimEnd();
+/** The line that ties an issue or a pull request to its epic: `Del av #n`, maybe with a note after
+ *  it in brackets. The one pattern for it: the board (develop.ts `parentOf`) and the pull requests'
+ *  workflow (prEpic.ts) read it, `withEpic` writes it. */
+export const EPIC_LINE = /^\s*Del av #(\d{1,7})\b/im;
+/** a line that is only that (to take away or hide) */
+const EPIC_LINE_ONLY = /^\s*Del av #\d{1,7}(\s*\(.*\))?\s*$/i;
+
+/** The epic the line names, if there is one. */
+export function epicLineOf(body: string | null): number | undefined {
+    const m = EPIC_LINE.exec(body ?? '');
+    return m ? Number(m[1]) : undefined;
+}
+
+/** The text tied to epic #n (null: to none): a line "Del av #n" first, with `note` after it in
+ *  brackets if given, any earlier one gone. */
+export function withEpic(body: string, n: number | null, note = ''): string {
+    const rest = body.split('\n').filter((l) => !EPIC_LINE_ONLY.test(l)).join('\n').replace(/^\n+/, '');
+    return n === null ? rest : `Del av #${n}${note ? ` (${note})` : ''}\n\n${rest}`.trimEnd();
 }
 
 /** A new issue's text: what it is, its checklist (a plan, or what done means), its epic. */

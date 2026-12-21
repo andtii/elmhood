@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { epicOfFiles, fileEpic, hasEpic, namedIssues, pickEpic, withPrEpic } from './prEpic.ts';
+import { epicNote, epicOfFiles, fileEpic, hasEpic, namedIssues, pickEpic } from './prEpic.ts';
+import { textOf, withEpic } from './developTypes.ts';
 import { parentOf, pullsNaming } from './develop.ts';
 
 test('a file goes to the epic of its longest path', () => {
@@ -44,12 +45,17 @@ test('the issue\'s epic first, then the files\', only open epics', () => {
     assert.equal(pickEpic([], ['apps/client/src/bowling/a.ts'], epics), undefined);
 });
 
-test('the line is the board\'s own: the epic\'s card shows the pull request', () => {
-    const body = withPrEpic('Vad och varför\n', 867, 'files');
-    assert.ok(body.startsWith('Vad och varför\n\nDel av #867 (satt automatiskt'));
+test('the line is the board\'s own: written by withEpic, read by parentOf, the epic\'s card shows the pull request', () => {
+    const body = withEpic('Vad och varför\n', 867, epicNote('files'));
+    assert.ok(body.startsWith('Del av #867 (satt automatiskt, efter vilka filer'));
+    assert.ok(body.endsWith('Vad och varför'));
     assert.equal(parentOf(body), 867);
     assert.ok(hasEpic(body));
-    assert.ok(!hasEpic('Önskan saknas'));
+    assert.equal(textOf(body), 'Vad och varför');
+    // chosen again: the old line, note and all, gives way
+    assert.equal(withEpic(body, 868), 'Del av #868\n\nVad och varför');
+    assert.ok(!hasEpic('Önskan: #837'));
+    assert.ok(!hasEpic('Önskat i #837'));
     assert.deepEqual(pullsNaming(867, [{ number: 5, title: 'x', body, html_url: '', draft: false } as never]), [5]);
 });
 

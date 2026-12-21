@@ -6,8 +6,8 @@
 import { execFileSync } from 'node:child_process';
 import { githubRest, orNull } from '../../packages/protocol/src/githubRest.ts';
 import { parentOf } from '../../packages/protocol/src/develop.ts';
-import { pathsOf } from '../../packages/protocol/src/developTypes.ts';
-import { hasEpic, namedIssues, pickEpic, withPrEpic } from '../../packages/protocol/src/prEpic.ts';
+import { pathsOf, withEpic } from '../../packages/protocol/src/developTypes.ts';
+import { epicNote, hasEpic, namedIssues, pickEpic } from '../../packages/protocol/src/prEpic.ts';
 
 const print = process.argv.includes('--print');
 const repo = process.env.GITHUB_REPOSITORY || 'andtii/elmhood';
@@ -35,5 +35,5 @@ for (const pr of pulls) {
     const pick = pickEpic(parents, files, epics, own);
     if (!pick) { console.log(`#${pr.number}: no epic`); continue; }
     console.log(`#${pr.number}: epic #${pick.epic} (${pick.reason})${print ? ' [--print: not written]' : ''}`);
-    if (!print) await gh('PATCH', `/pulls/${pr.number}`, { body: withPrEpic(pr.body, pick.epic, pick.reason) });
+    if (!print) await gh('PATCH', `/pulls/${pr.number}`, { body: withEpic(pr.body ?? '', pick.epic, epicNote(pick.reason)) });
 }

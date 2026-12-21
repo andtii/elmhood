@@ -11,7 +11,7 @@ import { githubRest, orNull } from './githubRest.ts';
 import { isJson, jsonReply, sameOrigin } from './api.ts';
 import { cookieValue, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { staffOf, type AdminStore } from './admin.ts';
-import { checklistOf, DEVELOP_PATH, isRepoPath, NEW_ISSUE, newIssueText, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type Status, type Task, type WorkType } from './developTypes.ts';
+import { checklistOf, DEVELOP_PATH, epicLineOf, isRepoPath, NEW_ISSUE, newIssueText, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type Status, type Task, type WorkType } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { NOTE_LABEL } from './noteIssues.ts';
 import { DONE_LABEL, partOf, wishTitle } from './wishes.ts';
@@ -128,8 +128,7 @@ const labelNames = (i: { labels: GhLabel[] }) => i.labels.map((l) => (typeof l =
 
 /** "Del av #12" or "Önskat i #12" on a line of its own: it is a part of #12. */
 export function parentOf(body: string | null): number | undefined {
-    const m = /^\s*Del av #(\d{1,7})\b/im.exec(body ?? '');
-    return m ? Number(m[1]) : partOf(body);
+    return epicLineOf(body) ?? partOf(body);
 }
 
 /** A pattern of whole words (Swedish letters count as letters, which \\b doesn't know); `*` at the
