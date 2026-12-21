@@ -33,12 +33,12 @@
 }
 
 
-.arc-over[data-game-type="PINBALL"] .arc-cab { display: contents; }
-.arc-over[data-game-type="PINBALL"] .arc-marquee,
-.arc-over[data-game-type="PINBALL"] .arc-glass::after { display: none; }
-.arc-over[data-game-type="PINBALL"] .arc-glass { position: absolute; inset: 0; height: auto; max-width: none; aspect-ratio: auto; border-radius: 0; }
-.arc-over[data-game-type="PINBALL"] .arc-how { position: absolute; bottom: 1%; color: #fff; text-shadow: 0 1px 5px #000; }
+.arc-over[data-fullscreen="yes"] .arc-cab { display: contents; }
+.arc-over[data-fullscreen="yes"] .arc-marquee,
+.arc-over[data-fullscreen="yes"] .arc-glass::after { display: none; }
+.arc-over[data-fullscreen="yes"] .arc-glass { position: absolute; inset: 0; height: auto; max-width: none; aspect-ratio: auto; border-radius: 0; }
+.arc-over[data-fullscreen="yes"] .arc-how { position: absolute; bottom: 1%; color: #fff; text-shadow: 0 1px 5px #000; }
 @media (orientation: portrait) {
-    .touch-ui .arc-over[data-game-type="PINBALL"] .arc-glass { bottom: 160px; }
-    .touch-ui .arc-over[data-game-type="PINBALL"] .arc-how { display: none; }
+    .touch-ui .arc-over[data-fullscreen="yes"] .arc-glass { bottom: 160px; }
+    .touch-ui .arc-over[data-fullscreen="yes"] .arc-how { display: none; }
 }

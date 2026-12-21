@@ -1,88 +1,182 @@
-// Älgen: a moose wanders the forest eating lingonberries; each berry makes the trail behind it
-// longer. Turn with the stick; walk into a tree or your own trail and it's over.
-import { clear, gameOver, hud, NEON, rng } from './kit.ts';
+import { gameOver, hud, rng } from './kit.ts';
 import { DT, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
+import { ALGEN_CABINET, forest, NX, NY, type Cell } from './algenPreview.ts';
 
-const C = 16, NX = 15, NY = 18, OY = 22;   // cells of 16 px, under the bar
-
-type P = [number, number];
+const directions = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } satisfies Record<string, Cell>;
+const keys = Object.keys(directions) as (keyof typeof directions)[];
+const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
+const inside = ([x, y]: Cell) => x >= 0 && x < NX && y >= 0 && y < NY;
+export const SEASONS = ['Sommar', 'Höst', 'Vinter', 'Vår'];
+export const GOAL = 5;
+const SLOW = 0.42;
+export type Cue = 'jump' | 'fruit' | 'season' | 'crash' | 'turn';
 
 export class Algen implements Game {
     score = 0;
     over = false;
-    body: P[] = [[7, 12], [7, 13], [7, 14]];
-    dir: P = [0, -1];
-    want: P = [0, -1];
-    grow = 0;
-    berry: P = [7, 5];
-    trees: P[] = [];
+    cause = '';
+    body: Cell[] = [
+        [6, 11],
+        [6, 12],
+        [6, 13],
+    ];
+    previous = this.body;
+    dir: Cell = directions.up;
+    private turns: Cell[] = [];
+    berry: Cell = [6, 6];
+    trees: Cell[] = [];
     acc = 0;
-    private r: () => number;
-    constructor(seed: number) {
-        this.r = rng(seed);
-        for (let i = 0; i < 9; i++) { const p: P = [Math.floor(this.r() * NX), Math.floor(this.r() * (NY - 6))]; if (p[0] !== 7) this.trees.push(p); }
-        this.berry = this.free();
-    }
-    get period() { return Math.max(0.06, 0.16 - this.body.length * 0.002); }
-    private taken(p: P) { return this.body.some((b) => b[0] === p[0] && b[1] === p[1]) || this.trees.some((b) => b[0] === p[0] && b[1] === p[1]); }
-    private free(): P { for (let i = 0; i < 200; i++) { const p: P = [Math.floor(this.r() * NX), Math.floor(this.r() * NY)]; if (!this.taken(p)) return p; } return [0, 0]; }
+    eaten = 0;
+    combo = 0;
+    chain = 0;
+    focus = 1;
+    jumps = 2;
+    queued = false;
+    grace = 0.9;
+    slowing = false;
+    sound?: (cue: Cue) => void;
+    private random: () => number;
 
+    constructor(seed: number) {
+        this.random = rng(seed);
+        this.grove();
+    }
+    get season() {
+        return Math.floor(this.eaten / GOAL) % SEASONS.length;
+    }
+    get gold() {
+        return this.eaten % GOAL === GOAL - 1;
+    }
+    get period() {
+        return Math.max(0.123, 0.235 - this.eaten * 0.004);
+    }
+    progress(remainder: number) {
+        if (this.over || this.grace > 0) return 1;
+        return Math.min(1, (this.acc + remainder * (this.slowing ? SLOW : 1)) / this.period);
+    }
+    private blocked(p: Cell) {
+        return this.body.some((b) => same(b, p)) || this.trees.some((b) => same(b, p));
+    }
+    private grove() {
+        this.trees = [];
+        // Scatter on alternate rows and columns. Every row of trees has a clear lane beside it.
+        const pool: Cell[] = [];
+        for (let x = 1; x < NX; x += 2)
+            for (let y = 1; y < NY; y += 2) {
+                if (this.body.every(([a, b]) => Math.abs(x - a) + Math.abs(y - b) > 2)) pool.push([x, y]);
+            }
+        while (pool.length && this.trees.length < 8 + Math.min(10, Math.floor(this.eaten / GOAL) * 2))
+            this.trees.push(...pool.splice(Math.floor(this.random() * pool.length), 1));
+    }
+    private nextBerry() {
+        const [hx, hy] = this.body[0]!,
+            pool: Cell[] = [];
+        for (let x = 0; x < NX; x++)
+            for (let y = 0; y < NY; y++) {
+                if (!this.blocked([x, y]) && Math.abs(hx - x) + Math.abs(hy - y) >= 3) pool.push([x, y]);
+            }
+        this.berry = pool[Math.floor(this.random() * pool.length)]!;
+    }
+    get landing() {
+        const [x, y] = this.body[0]!,
+            [dx, dy] = this.turns[0] ?? this.dir;
+        const near: Cell = [x + dx, y + dy],
+            far: Cell = [x + dx * 2, y + dy * 2];
+        const leap = this.queued && inside(far) && !same(near, this.berry);
+        const next = leap ? far : near;
+        let cause = '';
+        if (!inside(next)) cause = 'I sjön!';
+        else if (this.trees.some((p) => same(p, next))) cause = 'Rakt i en gran!';
+        else if (this.body.slice(0, -1).some((p) => same(p, next))) cause = 'Mitt i flocken!';
+        return { next, leap, cause };
+    }
     step(pad: Pad, hit: Pad) {
         if (this.over) return;
-        const turn = (d: P) => { if (d[0] !== -this.dir[0] || d[1] !== -this.dir[1]) this.want = d; };
-        if (hit.left || (pad.left && !this.dir[0])) turn([-1, 0]);
-        if (hit.right || (pad.right && !this.dir[0])) turn([1, 0]);
-        if (hit.up || (pad.up && !this.dir[1])) turn([0, -1]);
-        if (hit.down || (pad.down && !this.dir[1])) turn([0, 1]);
-        this.acc += DT;
+        // Queue corners even if both taps come between two steps.
+        for (const k of keys) {
+            const d = directions[k],
+                last = this.turns.at(-1) ?? this.dir;
+            if ((hit[k] || (pad[k] && !this.turns.length)) && this.turns.length < 2 && d[0] !== last[0] && d[1] !== last[1])
+                this.turns.push(d);
+        }
+        if (hit.a && this.jumps) this.queued = true;
+        if (this.grace > 0) {
+            this.grace -= DT;
+            return;
+        }
+        const slow = (this.slowing = pad.b && this.focus > 0);
+        if (slow) this.focus = Math.max(0, this.focus - DT / 3);
+        this.chain = Math.max(0, this.chain - DT);
+        this.acc += DT * (slow ? SLOW : 1);
         if (this.acc < this.period) return;
-        this.acc = 0;
-        this.dir = this.want;
-        const h = this.body[0]!, n: P = [h[0] + this.dir[0], h[1] + this.dir[1]];
-        if (n[0] < 0 || n[0] >= NX || n[1] < 0 || n[1] >= NY || this.taken(n)) { this.over = true; return; }
-        this.body.unshift(n);
-        if (n[0] === this.berry[0] && n[1] === this.berry[1]) { this.grow += 2; this.score += 10 * this.body.length; this.berry = this.free(); }
-        if (this.grow > 0) this.grow--; else this.body.pop();
+        this.acc -= this.period;
+        const { next, leap, cause } = this.landing;
+        const turn = this.turns.shift();
+        if (turn) this.dir = turn;
+        this.queued = false;
+        const ate = same(next, this.berry);
+        if (cause) {
+            this.cause = cause;
+            this.over = true;
+            this.sound?.('crash');
+            return;
+        }
+        if (leap) {
+            this.jumps--;
+            this.sound?.('jump');
+        } else if (turn) this.sound?.('turn');
+        this.previous = this.body;
+        this.body = [next, ...this.body];
+        if (!ate) {
+            this.body.pop();
+            return;
+        }
+        this.combo = this.chain > 0 ? Math.min(5, this.combo + 1) : 1;
+        this.chain = 4;
+        const gold = this.gold;
+        this.score += (gold ? 100 : 40) * this.combo;
+        this.eaten++;
+        this.jumps = Math.min(2, this.jumps + 1);
+        this.focus = Math.min(1, this.focus + 0.45);
+        if (gold) {
+            // The oldest calves stay behind as the season turns.
+            this.body.length = Math.min(this.body.length, 6 + Math.min(20, Math.floor(this.eaten / GOAL)));
+            this.grove();
+            this.previous = this.body;
+            this.grace = 0.55;
+        }
+        this.sound?.(gold ? 'season' : 'fruit');
+        this.nextBerry();
     }
 
     bot(): Pad {
-        // towards the berry, never into something
-        const h = this.body[0]!, pad = { ...NO_PAD };
-        const options: [P, keyof Pad][] = [[[1, 0], 'right'], [[-1, 0], 'left'], [[0, 1], 'down'], [[0, -1], 'up']];
-        const ok = (d: P) => { const n: P = [h[0] + d[0], h[1] + d[1]]; return n[0] >= 0 && n[0] < NX && n[1] >= 0 && n[1] < NY && !this.taken(n) && !(d[0] === -this.dir[0] && d[1] === -this.dir[1]); };
-        const dist = (d: P) => Math.abs(h[0] + d[0] - this.berry[0]) + Math.abs(h[1] + d[1] - this.berry[1]);
-        const best = options.filter(([d]) => ok(d)).sort((a, b) => dist(a[0]) - dist(b[0]))[0];
-        if (best) pad[best[1]] = true;
+        const pad = { ...NO_PAD };
+        if (this.turns.length) return pad;
+        const [x, y] = this.body[0]!;
+        let best = Infinity;
+        for (const k of keys) {
+            const [dx, dy] = directions[k],
+                p: Cell = [x + dx, y + dy];
+            if (!inside(p) || this.blocked(p) || (dx === -this.dir[0] && dy === -this.dir[1])) continue;
+            const distance = Math.abs(p[0] - this.berry[0]) + Math.abs(p[1] - this.berry[1]);
+            if (distance < best) {
+                best = distance;
+                Object.assign(pad, NO_PAD);
+                pad[k] = true;
+            }
+        }
         return pad;
     }
 
     draw(g: CanvasRenderingContext2D, t: number) {
-        clear(g, '#04100a');
-        g.fillStyle = '#0a1d12';
-        for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) if ((x + y) % 2) g.fillRect(x * C, OY + y * C, C, C);
-        for (const [x, y] of this.trees) {
-            g.fillStyle = '#1f5a34'; g.beginPath(); g.moveTo(x * C + C / 2, OY + y * C + 1); g.lineTo(x * C + C - 2, OY + y * C + C - 3); g.lineTo(x * C + 2, OY + y * C + C - 3); g.fill();
-            g.fillStyle = '#4a2a1a'; g.fillRect(x * C + C / 2 - 1, OY + y * C + C - 4, 2, 3);
-        }
-        const [bx, by] = this.berry;
-        g.fillStyle = NEON.pink; g.beginPath(); g.arc(bx * C + C / 2, OY + by * C + C / 2, 4 + Math.sin(t * 6), 0, Math.PI * 2); g.fill();
-        this.body.forEach(([x, y], i) => {
-            g.fillStyle = i === 0 ? '#c8935a' : i % 2 ? NEON.green : '#2bc77a';
-            g.fillRect(x * C + 2, OY + y * C + 2, C - 4, C - 4);
-        });
-        // the antlers on the head
-        const [hx, hy] = this.body[0]!;
-        g.strokeStyle = NEON.amber; g.lineWidth = 2;
-        const cx = hx * C + C / 2, cy = OY + hy * C + C / 2;
-        g.beginPath(); g.moveTo(cx - 3, cy - 3); g.lineTo(cx - 8, cy - 8); g.moveTo(cx + 3, cy - 3); g.lineTo(cx + 8, cy - 8); g.stroke();
-        hud(g, this.score, `längd ${this.body.length}`, NEON.green);
+        forest(g, t, this.body, this.trees, this.berry, this.gold);
+        hud(g, this.score, SEASONS[this.season] + ' ' + this.jumps + ' hopp', ALGEN_CABINET.colour);
         if (this.over) gameOver(g, this.score, t);
     }
 }
 
 export const ALGEN: GameDef = {
-    id: 'algen', title: 'Älgen', tag: '1P', colour: NEON.green,
-    blurb: 'Lingon i skogen, spåret växer',
-    howto: '← → ↑ ↓ styr älgen · ät lingonen · gå inte in i spåret eller träden',
+    ...ALGEN_CABINET,
+    howto: 'Pilar styr · A / mellanslag hoppar · B / Shift bromsar · plocka lingon',
     make: (seed) => new Algen(seed),
 };

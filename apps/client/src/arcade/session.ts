@@ -3,12 +3,10 @@
 // X for B; B closes) or the touch buttons; the title and the demo before, the score kept after.
 // At a machine for more than one (GameDef.seats) the player sits down (link.ts): the first one
 // seated runs the game for everybody there, the others send their pads and draw the host's frames.
-// Loaded on entry. Only opening a pinball table requests the Three.js table and its physics.
+// Loaded on entry. Only the open machine requests its 3D view and rules.
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
-import { watched } from '../version/watch.ts';
-import { CABINETS } from './games/cabinets.ts';
-import type { PinballView } from './pinball/view.ts';
+import { CABINETS, type FullScreen, type GameView } from './games/cabinets.ts';
 import { DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
 import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
 import { Link } from './link.ts';
@@ -17,16 +15,13 @@ import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
 
-type Pinball = typeof import('./pinball/play.ts');
-const loadPinball = watched(() => import('./pinball/play.ts'));
-
 /** Resolve the code first. The HUD can cancel before we allocate a renderer or bind input. */
 export async function prepareSession(id: string): Promise<() => Session> {
     const def = CABINETS[id];
     if (!def) throw new Error('Unknown arcade game: ' + id);
     if ('make' in def) return () => new Session(def);
-    const pinball = await loadPinball();
-    return () => new Session(pinball.GAMES[id]!, pinball);
+    const module = await def.load();
+    return () => new Session(module.definition(id), module);
 }
 
 const KEYS: Record<string, keyof Pad> = {
@@ -38,8 +33,8 @@ const KEYS: Record<string, keyof Pad> = {
 export class Session {
     readonly canvas = document.createElement('canvas');
     private g?: CanvasRenderingContext2D;
-    private pinball?: PinballView;
-    get display() { return this.pinball?.element ?? this.canvas; }
+    private view?: GameView;
+    get display() { return this.view?.element ?? this.canvas; }
     game: Game;
     get id() { return this.def.id; }
     /** 'ready': the demo runs under the title; 'play'; 'over' */
@@ -65,10 +60,10 @@ export class Session {
     private heard = false;
     onClose: () => void = () => {};
 
-    constructor(readonly def: GameDef, private readonly module?: Pinball) {
+    constructor(readonly def: GameDef, private readonly module?: FullScreen) {
         this.game = this.def.make(this.seed);
-        if (module && this.game instanceof module.Flipper && this.canvas.getContext('webgl2', { antialias: true })) {
-            this.pinball = new module.PinballView(this.game, this.canvas, () => { this.taps.a = true; });
+        if (module && this.canvas.getContext('webgl2', { antialias: true })) {
+            this.view = module.view(this.game, this.canvas, () => { this.taps.a = true; });
         } else {
             this.canvas.width = GW * 2; this.canvas.height = GH * 2;
             this.canvas.className = 'arc-screen';
@@ -95,7 +90,7 @@ export class Session {
         e.stopPropagation();
         if (typingIn(e.target)) return;
         if (e.code === 'Escape') { e.preventDefault(); this.onClose(); return; }
-        if (e.code === 'KeyC' && !e.repeat) this.pinball?.toggleCamera();
+        if (e.code === 'KeyC' && !e.repeat) this.view?.toggleCamera?.();
         const k = KEYS[e.code];
         if (k) { this.keys[k] = true; this.taps[k] = true; e.preventDefault(); }
     };
@@ -121,7 +116,7 @@ export class Session {
         this.raf = requestAnimationFrame(this.frame);
         const dt = Math.min(0.1, (now - this.last) / 1000);
         this.last = now; this.t += dt;
-        this.acc += dt * (this.phase === 'play' && this.pinball ? this.pinball.playbackRate : 1);
+        this.acc += dt * (this.phase === 'play' && this.view ? this.view.playbackRate ?? 1 : 1);
         let n = 0;
         while (this.acc >= DT && n++ < 6) {
             this.acc -= DT;
@@ -144,7 +139,7 @@ export class Session {
                 if (seats && isSeatGame(this.game)) this.game.stepSeats(seats.pads, seats.hits);
                 else this.game.step(held, hit);
                 if (this.game.over) this.gameOver(this.game.score);
-            } else if (anyA && (this.pinball || this.t - this.overAt > 0.8)) { this.game = this.make(true); this.phase = 'play'; this.played = 0; this.record = false; this.place = 0; }
+            } else if (anyA && (this.view || this.t - this.overAt > 0.8)) { this.game = this.make(true); this.phase = 'play'; this.played = 0; this.record = false; this.place = 0; }
             link?.frame(() => `${this.phase[0]}${this.played}|${(this.game as SeatGame).pack()}`, now);
         }
         this.draw();
@@ -153,7 +148,7 @@ export class Session {
 
     private make(playing = false): Game {
         const g = this.def.make(++this.seed);
-        if (playing && this.module && g instanceof this.module.Flipper) g.onHit = this.module.pinballSound;
+        if (playing) this.module?.begin(g);
         if (isSeatGame(g)) g.view = this.link?.seat ?? 0;
         return g;
     }
@@ -196,13 +191,13 @@ export class Session {
     };
 
     private draw() {
-        if (this.pinball && this.module && this.game instanceof this.module.Flipper) {
+        if (this.view) {
             let record = this.place ? 'PLATS ' + this.place : this.record ? 'NYTT BÄSTA!' : '';
             if (this.phase === 'ready') {
                 const top = bestOf(this.id), mine = bests()[this.id];
-                record = [top && `Rekord: ${top.score} · ${top.name.slice(0, 12)}`, mine && `Ditt bästa: ${mine.score}`].filter(Boolean).join('\n');
+                record = [top && (top.score !== mine?.score || top.name !== mine?.name) && `Rekord: ${top.score} · ${top.name.slice(0, 12)}`, mine && `Ditt bästa: ${mine.score}`].filter(Boolean).join('\n');
             }
-            this.pinball.draw(this.game, this.t, this.phase, record, this.acc);
+            this.view.draw(this.game, this.t, this.phase, record, this.acc);
             return;
         }
         const g = this.g!;
@@ -246,7 +241,7 @@ export class Session {
 
     dispose() {
         cancelAnimationFrame(this.raf);
-        this.pinball?.dispose();
+        this.view?.dispose();
         if (this.link) { this.link.stand(); if (arcadeLink.onMsg === this.link.onMsg) arcadeLink.onMsg = null; }
         window.removeEventListener('keydown', this.down, true);
         window.removeEventListener('keyup', this.up, true);

@@ -5,7 +5,6 @@
 // of its own. All through the picture tube's material (crt.ts).
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, type MeshBasicMaterial } from 'three';
 import { CABINETS } from './games/cabinets.ts';
-import { drawPreview } from './games/tablePreview.ts';
 import { NEON } from './games/kit.ts';
 import { GH, GW, NO_PAD, type Game, type Pad } from './games/types.ts';
 import { bestOf } from './top.ts';
@@ -115,7 +114,7 @@ export class Screens {
                 s.prev = pad;
             }
             s.game.draw(g, this.t);
-        } else drawPreview(g, def, this.t);
+        } else def.preview(g, this.t);
         // the attract loop's invitation
         if (Math.floor(this.t * 1.5) % 2 === 0) {
             g.fillStyle = 'rgba(7,6,12,0.7)'; g.fillRect(0, GH - 42, GW, 28);
