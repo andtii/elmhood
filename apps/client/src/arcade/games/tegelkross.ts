@@ -1,13 +1,22 @@
-// Tegelkross: knock the old stall wall down brick by brick. A paddle (left, right), a ball;
-// pink bricks take two hits, gold ones split the ball in three. Three balls; a cleared wall
-// comes back faster.
-import { clamp, clear, gameOver, hud, NEON, rng } from './kit.ts';
-import { DT, GH, GW, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
+// Fixed-step rules. x runs across the bridge, y from the far wall towards the player.
+import { clamp, clear, gameOver, hud, rng } from './kit.ts';
+import { DT, GW, NO_PAD, type Game, type GameDef, type Pad } from './types.ts';
+import { tegelCard } from './tegelCard.ts';
 
+export const BW = 27, BH = 13, PAD_Y = 285, R = 4, ROOF = 22;
+export const names = ['Porten', 'Tvillingtornen', 'Eldfågeln', 'Kronan', 'Masugnen'];
+const walls = [
+    ['#..##..#','##.##.##','########','##+##+##','###..###','#......#'],
+    ['##....##','###..###','#*#..#*#','###..###','#+####+#','###..###','##....##'],
+    ['...##...','#..##..#','##.++.##','##*##*##','.######.','..####..','..#..#..','.#....#.'],
+    ['#..##..#','#..**..#','##.##.##','########','.+####+.','.######.','.######.'],
+    ['.######.','##*##*##','##....##','##.++.##','##.##.##','##....##','###**###','.######.'],
+];
 type Ball = { x: number; y: number; vx: number; vy: number };
-type Brick = { x: number; y: number; hp: number; gold: boolean };
-
-const COLS = 8, ROWS = 7, BW = 28, BH = 11, TOP = 40, PAD_Y = GH - 26, PAD_W = 40, R = 3.5;
+export type Brick = { x: number; y: number; hp: number; kind: string; colour: string };
+export type Burst = { x: number; y: number; colour: string; kind: string; chain: number };
+const gold = '#ffb21f', aqua = '#43efcf', cream = '#fff6db';
+export const tint = (b: Brick) => b.hp > 1 ? '#747fa1' : b.colour;
 
 export class Tegelkross implements Game {
     score = 0;
@@ -17,105 +26,210 @@ export class Tegelkross implements Game {
     px = GW / 2;
     balls: Ball[] = [];
     bricks: Brick[] = [];
-    stuck = true;    // the ball rests on the paddle until A
-    private r: () => number;
-    constructor(seed: number) { this.r = rng(seed); this.wall(); }
+    drops: { x: number; y: number }[] = [];
+    stuck = true;
+    chain = 0;
+    parry = 0;
+    cooldown = 0;
+    charge = 0;
+    fire = 0;
+    wide = 0;
+    tick = 0;
+    notice = '';
+    until = 0;
+    onBurst?: (e: Burst) => void;
+    private random: () => number;
+    constructor(seed: number) { this.random = rng(seed); this.wall(); }
 
+    get stage() { return (this.level - 1) % walls.length; }
+    get speed() { return Math.min(290, 173 + this.level * 12); }
+    get width() { return this.wide ? 78 : 48; }
+    get aim() { return .75 * Math.sin(this.tick * .035); }
+    private say(s: string) { this.notice = s; this.until = this.tick + 85; }
+    private burst(x: number, y: number, colour: string, kind: string) {
+        this.onBurst?.({ x, y, colour, kind, chain: this.chain });
+    }
+    private serve() {
+        this.fire = this.chain = this.parry = this.cooldown = 0;
+        this.stuck = true;
+        this.balls = [{ x: this.px, y: PAD_Y - R, vx: 0, vy: 0 }];
+    }
     private wall() {
         this.bricks = [];
-        for (let row = 0; row < ROWS; row++) for (let c = 0; c < COLS; c++) {
-            const gold = this.r() < 0.06;
-            this.bricks.push({ x: 4 + c * (BW + 1), y: TOP + row * (BH + 2), hp: !gold && row < 2 ? 2 : 1, gold });
+        this.drops = [];
+        const colours = ['#ea4740','#ff7840','#ffc287','#1ea5a8','#126e91'];
+        walls[this.stage]!.forEach((row, i) => {
+            const split = Math.floor(this.random() * 8);
+            for (let j = 0; j < row.length; j++) {
+                let kind = row[j]!;
+                if (kind === '.') continue;
+                if (kind === '#' && j === split && i % 3 === 1) kind = '*';
+                const hp = kind === '#' && (i === 0 || (this.level > 2 && i === 2)) ? 2 : 1;
+                const colour = kind === '*' ? gold : kind === '+' ? aqua : colours[(i + this.stage) % colours.length]!;
+                this.bricks.push({ x: 5 + j * 29, y: 38 + i * 16, hp, colour, kind });
+            }
+        });
+        // Even a sparse wall always offers a split.
+        if (!this.bricks.some(b => b.kind === '*')) {
+            Object.assign(this.bricks[12]!, { kind: '*', colour: gold, hp: 1 });
         }
-        this.stuck = true;
-        this.balls = [{ x: this.px, y: PAD_Y - R - 1, vx: 0, vy: 0 }];
+        this.serve();
     }
-    get speed() { return 150 + this.level * 18; }
 
     step(pad: Pad, hit: Pad) {
         if (this.over) return;
-        const v = 190;
-        if (pad.left) this.px -= v * DT;
-        if (pad.right) this.px += v * DT;
-        this.px = clamp(this.px, PAD_W / 2, GW - PAD_W / 2);
+        this.tick++;
+        if (this.wide) this.wide--;
+        if (this.fire) this.fire--;
+        const dir = Number(pad.right) - Number(pad.left);
+        this.px = clamp(this.px + dir * 320 * DT, this.width / 2, GW - this.width / 2);
+        for (const d of this.drops) {
+            d.y += 108 * DT;
+            if (Math.abs(d.y - PAD_Y) < 6 && Math.abs(d.x - this.px) <= this.width / 2 + 5) {
+                this.wide = 720;
+                this.px = clamp(this.px, this.width / 2, GW - this.width / 2);
+                this.say('BRED SLÄDE');
+                this.burst(d.x, d.y, aqua, 'wide');
+                d.y = 330;
+            }
+        }
+        this.drops = this.drops.filter(d => d.y < 315);
         if (this.stuck) {
             const b = this.balls[0]!;
-            b.x = this.px; b.y = PAD_Y - R - 1;
-            if (hit.a || hit.up) { this.stuck = false; const a = -Math.PI / 2 + (this.r() - 0.5) * 0.6; b.vx = Math.cos(a) * this.speed; b.vy = Math.sin(a) * this.speed; }
+            b.x = this.px;
+            if (hit.a || hit.up || pad.up) {
+                this.stuck = false;
+                this.aimBall(b, this.aim);
+                this.burst(b.x, b.y, cream, 'launch');
+            }
             return;
         }
-        for (const b of this.balls) {
-            // two half steps so a fast ball doesn't pass through a brick
-            for (let s = 0; s < 2; s++) this.move(b, DT / 2);
+        if (this.parry) this.parry--;
+        if (this.cooldown) this.cooldown--;
+        if (hit.a && !this.cooldown && !this.fire) {
+            this.parry = 14;
+            this.cooldown = 46;
         }
-        this.balls = this.balls.filter((b) => b.y < GH + 10);
-        if (!this.balls.length) {
+        if (hit.b && this.charge >= 8 && !this.fire) {
+            this.charge = 0;
+            this.fire = 205;
+            this.say('ELDKLOT');
+            this.burst(this.px, PAD_Y, gold, 'fire');
+        }
+        // Split balls start on the next tick. Travel at most half a radius per substep.
+        const count = this.balls.length;
+        for (let i = 0; i < count; i++) {
+            for (let s = 0; s < 3; s++) this.move(this.balls[i]!, DT / 3);
+        }
+        this.balls = this.balls.filter(b => b.y < 315);
+        if (!this.bricks.length) {
+            this.score += 250;
+            this.level++;
+            this.lives = Math.min(5, this.lives + 1);
+            this.wall();
+            this.say('MUR RIVEN  +250');
+            this.burst(120, 110, gold, 'clear');
+        } else if (!this.balls.length) {
             this.lives--;
-            if (this.lives <= 0) { this.over = true; return; }
-            this.stuck = true; this.balls = [{ x: this.px, y: PAD_Y - R - 1, vx: 0, vy: 0 }];
+            this.burst(this.px, PAD_Y, '#ff423d', 'lost');
+            if (!this.lives) this.over = true;
+            else { this.serve(); this.say('NYTT KLOT'); }
         }
-        if (!this.bricks.length) { this.level++; this.score += 500; this.wall(); }
+    }
+
+    private aimBall(b: Ball, a: number) {
+        b.vx = Math.sin(a) * this.speed;
+        b.vy = -Math.cos(a) * this.speed;
     }
 
     private move(b: Ball, dt: number) {
+        const oldY = b.y;
         b.x += b.vx * dt; b.y += b.vy * dt;
-        if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); }
-        if (b.x > GW - R) { b.x = GW - R; b.vx = -Math.abs(b.vx); }
-        if (b.y < 20 + R) { b.y = 20 + R; b.vy = Math.abs(b.vy); }
-        // the paddle: where it hits says where it goes
-        if (b.vy > 0 && b.y + R >= PAD_Y && b.y + R <= PAD_Y + 8 && Math.abs(b.x - this.px) <= PAD_W / 2 + R) {
-            const k = clamp((b.x - this.px) / (PAD_W / 2), -1, 1), a = -Math.PI / 2 + k * 1.05, sp = this.speed;
-            b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.y = PAD_Y - R;
+        if (b.x < R || b.x > GW - R) {
+            b.x = clamp(b.x, R, GW - R);
+            b.vx *= -1;
+            this.burst(b.x, b.y, aqua, 'rail');
+        }
+        if (b.y < ROOF + R) { b.y = ROOF + R; b.vy = Math.abs(b.vy); }
+        if (oldY <= PAD_Y - R && b.y >= PAD_Y - R && Math.abs(b.x - this.px) <= this.width / 2 + R) {
+            const k = clamp((b.x - this.px) / (this.width / 2), -1, 1);
+            // A centred return homes in on the last few stones.
+            const target = this.bricks.length <= 3 && Math.abs(k) < .5 && this.bricks[0];
+            const angle = target ? Math.atan2(target.x + BW / 2 - b.x, b.y - target.y - BH / 2) : k * 1.08;
+            this.aimBall(b, !target && Math.abs(angle) < .06 ? .09 : angle);
+            b.y = PAD_Y - R;
+            this.chain = 0;
+            if (this.parry && !this.fire) {
+                this.parry = 0;
+                this.charge = Math.min(8, this.charge + 2);
+                this.say('PERFEKT  +2 ◆');
+                this.burst(b.x, b.y, aqua, 'perfect');
+            } else this.burst(b.x, b.y, cream, 'catch');
         }
         for (const br of this.bricks) {
-            if (b.x + R < br.x || b.x - R > br.x + BW || b.y + R < br.y || b.y - R > br.y + BH) continue;
-            // from the side or from above/below: whichever it is less deep in
-            const dx = Math.min(b.x + R - br.x, br.x + BW - (b.x - R)), dy = Math.min(b.y + R - br.y, br.y + BH - (b.y - R));
-            if (dx < dy) b.vx = -b.vx; else b.vy = -b.vy;
-            br.hp--;
-            this.score += br.gold ? 50 : 10;
-            if (br.hp <= 0 && br.gold && this.balls.length < 6) {
-                for (const a of [-0.5, 0.5]) { const c = Math.cos(a), s = Math.sin(a); this.balls.push({ x: b.x, y: b.y, vx: b.vx * c - b.vy * s, vy: b.vx * s + b.vy * c }); }
+            const x = b.x - br.x - BW / 2, y = b.y - br.y - BH / 2;
+            const dx = BW / 2 + R - Math.abs(x), dy = BH / 2 + R - Math.abs(y);
+            if (dx <= 0 || dy <= 0) continue;
+            if (!this.fire) {
+                if (dx < dy) { b.x += Math.sign(x) * dx; b.vx = Math.sign(x) * Math.abs(b.vx); }
+                else { b.y += Math.sign(y) * dy; b.vy = Math.sign(y) * Math.abs(b.vy); }
             }
-            this.bricks = this.bricks.filter((q) => q.hp > 0);
+            const colour = tint(br);
+            br.hp -= this.fire ? 2 : 1;
+            this.chain++;
+            this.score += 10 + Math.min(5, this.chain - 1) * 2;
+            if (!this.fire) this.charge = Math.min(8, this.charge + 1);
+            const cx = br.x + BW / 2, cy = br.y + BH / 2;
+            this.burst(cx, cy, colour, br.hp > 0 ? 'crack' : br.kind);
+            if (br.hp <= 0) {
+                this.bricks.splice(this.bricks.indexOf(br), 1);
+                if (br.kind === '+') this.drops.push({ x: cx, y: cy });
+                if (br.kind === '*') {
+                    this.say('FLERKLOT');
+                    for (const delta of [-.51, .51]) {
+                        if (this.balls.length >= 5) break;
+                        const copy = { ...b };
+                        this.aimBall(copy, clamp(Math.atan2(b.vx, Math.abs(b.vy)) + delta, -1.12, 1.12));
+                        if (b.vy > 0) copy.vy *= -1;
+                        this.balls.push(copy);
+                    }
+                }
+            }
             break;
         }
     }
 
     bot(): Pad {
         const pad = { ...NO_PAD };
-        if (this.stuck) { pad.a = true; return pad; }
-        // follow the lowest ball coming down, a little off centre so it goes somewhere
-        const b = this.balls.filter((q) => q.vy > 0).sort((p, q) => q.y - p.y)[0] ?? this.balls[0];
-        if (!b) return pad;
-        const want = b.x + 6;
-        if (want < this.px - 4) pad.left = true; else if (want > this.px + 4) pad.right = true;
+        if (this.stuck) { pad.up = true; return pad; }
+        pad.b = this.charge === 8;
+        let b = this.balls[0];
+        for (const q of this.balls) {
+            if (q.vy > 0 && (!b || b.vy <= 0 || q.y > b.y)) b = q;
+        }
+        if (b) {
+            const want = b.x + Math.sin(this.tick * .04) * 10;
+            pad.left = want < this.px - 3;
+            pad.right = want > this.px + 3;
+        }
         return pad;
     }
 
+    // WebGL unavailable.
     draw(g: CanvasRenderingContext2D, t: number) {
-        clear(g, '#0a0612');
-        // the mortar behind: old brick, dark
-        g.fillStyle = '#160c14';
-        for (let y = 24; y < GH; y += 10) for (let x = (y / 10) % 2 ? 0 : -10; x < GW; x += 20) g.fillRect(x + 1, y + 1, 18, 8);
+        clear(g, '#13283e');
         for (const br of this.bricks) {
-            g.fillStyle = br.gold ? NEON.amber : br.hp > 1 ? NEON.pink : [NEON.violet, NEON.cyan, NEON.green][Math.floor((br.y - TOP) / (BH + 2)) % 3]!;
-            g.fillRect(br.x, br.y, BW, BH);
-            g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(br.x, br.y, BW, 2);
+            g.fillStyle = tint(br); g.fillRect(br.x, br.y, BW, BH);
+            if (br.kind !== '#') { g.fillStyle = '#13283e'; g.fillText(br.kind, br.x + 10, br.y + 10); }
         }
-        g.fillStyle = NEON.white;
-        g.fillRect(this.px - PAD_W / 2, PAD_Y, PAD_W, 6);
-        g.fillStyle = NEON.cyan; g.fillRect(this.px - PAD_W / 2, PAD_Y + 6, PAD_W, 2);
-        g.fillStyle = NEON.amber;
-        for (const b of this.balls) { g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill(); }
-        hud(g, this.score, `vägg ${this.level} · ${'●'.repeat(Math.max(0, this.lives))}`, NEON.pink);
+        g.fillStyle = aqua;
+        for (const d of this.drops) g.fillRect(d.x - 6, d.y - 3, 12, 6);
+        g.fillRect(this.px - this.width / 2, PAD_Y, this.width, 7);
+        g.fillStyle = this.fire ? gold : cream;
+        for (const b of this.balls) { g.beginPath(); g.arc(b.x, b.y, R, 0, 7); g.fill(); }
+        hud(g, this.score, '●'.repeat(this.lives) + '  B ' + this.charge + '/8', gold);
         if (this.over) gameOver(g, this.score, t);
     }
 }
 
-export const TEGELKROSS: GameDef = {
-    id: 'tegelkross', title: 'Tegelkross', tag: '1P', colour: NEON.pink,
-    blurb: 'Riv stallväggen, sten för sten',
-    howto: '← → racket · A släpp bollen · guldstenar delar bollen',
-    make: (seed) => new Tegelkross(seed),
-};
+export const TEGELKROSS: GameDef = { ...tegelCard, make: seed => new Tegelkross(seed) };

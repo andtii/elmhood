@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tegelkross • Elmhood</title>
+<style>body{margin:0;background:#172b44;color:white;font: bold 15px system-ui}main{position:absolute;inset:0;display:grid;place-items:center}footer{position:absolute;bottom:1%;width:100%;text-align:center;pointer-events:none}span,button{background:#12233eeb;padding:6px 12px;border-radius:6px}footer button{pointer-events:auto;color:white;border:0;font:inherit;touch-action:none;padding:14px 20px}nav{display:none}@media(max-width:600px){footer{font-size:11px}span{display:inline-block;max-width:90%}}@media(pointer:coarse){nav{display:flex;justify-content:space-around}span{display:none}main{bottom:62px}}
+#leave { position:absolute; z-index:2; top:10px; right:10px; min-height:44px; border:1px solid #fff5; color:white; font:inherit; cursor:pointer; }
+#leave:hover { background:#324e71; }
+#closed { text-align:center; }
+#closed a { display:inline-block; padding:12px; color:#ffca70; }
+@media(max-width:370px) { #leave { top:48px; } }
+</style>
+</head>
+<body>
+<main><p role="status">Laddar Tegelkross…</p></main>
+<button id="leave" type="button" aria-keyshortcuts="Escape" title="Lämna spelet (Esc)">Lämna</button>
+<template id="exit-screen">
+    <section id="closed">
+        <h1>Tegelkross</h1>
+        <p>Du har lämnat spelet.</p>
+        <a href="/">Till Elmhood</a>
+        <a href="/tegelkross.html">Spela igen</a>
+    </section>
+</template>
+<footer><span>← → Flytta　 •　 Mellanslag Skjut / parera　 •　 Shift Eldklot　 •　 P Paus</span><nav><button>◀</button><button>▶</button><button>B 🔥</button><button>A</button></nav></footer>
+<script type="module" src="/src/arcade/tegel/preview.ts"></script>
+</body></html>

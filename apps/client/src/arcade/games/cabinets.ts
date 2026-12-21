@@ -8,15 +8,16 @@ import { LUFTPUCK } from './luftpuck.ts';
 import { railCard } from './railCard.ts';
 import { RULLBOLL } from './rullboll.ts';
 import { SPARVAXEL } from './sparvaxel.ts';
-import { TEGELKROSS } from './tegelkross.ts';
+import { tegelCard } from './tegelCard.ts';
 import type { Game, GameDef } from './types.ts';
 import { VANDSKIVAN } from './vandskivan.ts';
 
-export const STANDARD = [TEGELKROSS, VANDSKIVAN, SPARVAXEL, LUFTPUCK, RULLBOLL, DART];
+export const STANDARD = [VANDSKIVAN, SPARVAXEL, LUFTPUCK, RULLBOLL, DART];
 
 export interface GameView {
     element: HTMLElement;
     playbackRate?: number;
+    paused?: boolean;
     toggleCamera?(): void;
     draw(game: Game, t: number, phase: 'ready' | 'play' | 'over', record: string, remainder: number): void;
     dispose(): void;
@@ -35,6 +36,7 @@ type LazyCabinet = Omit<GameDef, 'make' | 'howto'> & {
 const loadPinball = watched(() => import('../pinball/play.ts'));
 const lazy: LazyCabinet[] = [
     { ...railCard, load: watched(() => import('../rail/play.ts')) },
+    { ...tegelCard, load: watched(() => import('../tegel/play.ts')) },
     { ...ALGEN_CABINET, load: watched(() => import('../algen/play.ts')) },
     ...LAYOUTS.map((table): LazyCabinet => ({
         ...table, tag: 'FLIPPER', load: loadPinball,
