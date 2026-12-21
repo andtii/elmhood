@@ -40,6 +40,13 @@ export const heldBack = (info: AccountInfo | null): boolean => !!info?.can.membe
 /** This player is a guest where members-only holds. */
 export const isHeldBack = () => heldBack(account.info);
 
+/** May this player fly (pure)? Only an admin, wherever there are accounts; with none at all (a dev
+ *  server without JOIN_KEY) anybody, as before. The owner's decision, 2026-12-21. */
+export const canFly = (info: AccountInfo | null): boolean => !info || info.role === 'admin';
+
+/** May this player fly now? */
+export const mayFly = () => canFly(account.info);
+
 /** May a call go to a player who is (or isn't) a guest? Not where voice is for members. */
 export const mayTalkTo = (guest: boolean) => !(guest && !!account.info?.can.members);
 
