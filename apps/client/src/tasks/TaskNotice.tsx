@@ -1,5 +1,5 @@
 // "Dags att jobba!": the banner (zone B) an admin gets in the game when an issue has been assigned to
-// them on the develop board (/develop/, packages/protocol/src/develop.ts). Asked once the account is
+// them on the develop board (the admin page's tab Dev, /admin/#dev, packages/protocol/src/develop.ts). Asked once the account is
 // known and then every few minutes, only for admins; the server answers nobody else anything.
 // "Öppna" opens the issue on the board, both buttons mark it as seen.
 import { component } from 'sigx';
@@ -29,7 +29,7 @@ export const TaskNotice = component((ctx) => {
     const timer = window.setInterval(() => void ask(), EVERY);
     ctx.onUnmounted(() => clearInterval(timer));
     const done = (t: Task, open: boolean) => {
-        if (open) window.open(`/develop/#${t.n}`, '_blank', 'noopener');
+        if (open) window.open(`/admin/#dev/${t.n}`, '_blank', 'noopener');
         ui.tasks = ui.tasks.filter((x) => x.n !== t.n);
         void seen(t.n);
     };

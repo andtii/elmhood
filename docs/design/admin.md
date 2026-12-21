@@ -93,3 +93,9 @@ everything else here. Numbers only: no names, addresses or chat text. Nothing of
 - **The line on top** (`strains` in `serverStats.ts`): strained when memory is over 80 %, memory has
   run out, the processor is held back in over 20 % of a minute's periods, two ticks are over 100 ms
   apart, or a source has failed 3 times in a row. The 20 % and the 3 are guesses, to be set from real days.
+
+## Dev
+
+For admins only: the project's develop board (GitHub issues, epics, assigning, Claude), as its own
+tab. `/admin/#dev` opens it and `/admin/#dev/12` opens issue 12 on it, as the mail and the banner in
+the game do. Design: `docs/design/develop.md`.

@@ -1,4 +1,4 @@
-// The develop page (/develop/, for admins): the project's GitHub issues as a board. What the page and
+// The develop board (the admin page's tab Dev, /admin/#dev, for admins): the project's GitHub issues as a board. What the page and
 // /api/develop say to each other; the rules are in develop.ts. Design: docs/design/develop.md.
 
 export const DEVELOP_PATH = '/api/develop';

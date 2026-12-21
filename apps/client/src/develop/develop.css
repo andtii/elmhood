@@ -1,4 +1,4 @@
-/* The develop board (Develop.tsx), on top of the admin page's (admin.css). Work types: story mossa #6FA36B,
+/* The develop board (Develop.tsx, the admin page's tab Dev), on top of the admin page's (admin.css). Work types: story mossa #6FA36B,
    bug falurött #C9503A, epic lila #8b4fd6 (the owner asked for purple, sparkling epics). */
 .dv-page { max-width: 1240px; }
 .dv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -53,8 +53,10 @@ textarea { width: 100%; padding: 10px 12px; border: 1px solid #2E3A5C55; border-
 }
 
 /* Epics: lila, with a slow shimmer and a few twinkling sparkles (still for those who want less motion) */
-.dv-newbtn { margin-left: auto; min-height: 38px; }
-.ad-head .dv-newbtn + a { margin-left: 0; }
+.dv-dev { display: grid; gap: 14px; }
+.dv-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dv-tools span { opacity: 0.6; font-size: 14px; }
+.dv-tools .ad-btn { min-height: 38px; }
 .dv-epics { display: grid; gap: 8px; }
 .dv-epics h2 { margin: 0; font-size: 17px; }
 .dv-epics h2 i { font-style: normal; opacity: 0.6; }
