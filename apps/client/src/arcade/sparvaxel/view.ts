@@ -8,8 +8,7 @@ import { wrapAngle } from '../../../../../packages/protocol/src/angle.ts';
 import { clamp } from '../games/kit.ts';
 import { DIRS, JUMP, NX, NY, type Sparvaxel } from '../games/sparvaxel.ts';
 import { LIVERY } from '../games/sparvaxelPreview.ts';
-import type { Pad } from '../games/types.ts';
-import type { Link } from '../link.ts';
+import type { CabinetControls } from '../games/cabinets.ts';
 import { board, islands, locomotive, ticket, viaduct } from './models.ts';
 import './view.css';
 
@@ -72,7 +71,7 @@ export class RailView {
     private status = document.createElement('div');
     private hands = document.createElement('div');
 
-    constructor(canvas:HTMLCanvasElement,tap:(key:keyof Pad)=>void) {
+    constructor(canvas:HTMLCanvasElement,private controls: CabinetControls) {
         this.renderer = arcadeRenderer(canvas);
         this.sun.position.set(-18,34,14);
         this.sun.castShadow = true;
@@ -97,7 +96,7 @@ export class RailView {
         this.result.className = 'rail-result';
         this.result.innerHTML = '<small></small><h2>Ur spår!</h2><b></b><p></p><button>Kör igen ➜</button>';
         for(const panel of [this.lobby,this.result]) panel.querySelector('button')!.addEventListener('click', e => {
-            (e.currentTarget as HTMLElement).blur(); tap('a');
+            (e.currentTarget as HTMLElement).blur(); controls.tap('a');
         });
         this.scores.className = 'rail-scores';
         this.status.className = 'rail-status';
@@ -106,7 +105,7 @@ export class RailView {
         this.hands.className = 'rail-hands';
         for(const [key,label] of [['left','↶'],['a','Hoppa'],['right','↷']] as const) {
             const b=document.createElement('button'); b.textContent=label;
-            b.addEventListener('pointerdown', e => { e.preventDefault(); tap(key); });
+            b.addEventListener('pointerdown', e => { e.preventDefault(); controls.tap(key); });
             this.hands.append(b);
         }
         this.element.append(canvas,this.lobby,this.scores,this.marker,this.notice,this.hands,this.result,this.status);
@@ -194,7 +193,8 @@ export class RailView {
         upload(this.sparks);
     }
 
-    draw(g:Sparvaxel,t:number,phase:Phase,record:string,remainder:number,{ link, localPair }: { link: Link | null; localPair: boolean }) {
+    draw(g:Sparvaxel,t:number,phase:Phase,record:string,remainder:number) {
+        const { link, localPair } = this.controls;
         const ready=phase==='ready', over=phase==='over', me=g.riders[g.view]!;
         const dt=t-this.last;
         this.last=t;

@@ -49,9 +49,10 @@ export class Session {
     /** keys pressed since the last step, held or not: a tap shorter than a step still counts */
     private taps: Pad = { ...NO_PAD };
     touch: Pad = { ...NO_PAD };
+    tap(key: keyof Pad) { this.taps[key] = true; }
     pressTouch(key: keyof Pad) {
         this.touch[key] = true;
-        this.taps[key] = true;
+        this.tap(key);
     }
     private demoPad: Pad = NO_PAD;
     private prev: Pad = { ...NO_PAD };
@@ -71,7 +72,7 @@ export class Session {
     constructor(readonly def: GameDef, private readonly module?: FullScreen) {
         this.game = this.def.make(this.seed);
         if (module && this.canvas.getContext('webgl2', { antialias: true })) {
-            this.view = module.view(this.game, this.canvas, (key = 'a') => { this.taps[key] = true; });
+            this.view = module.view(this.game, this.canvas, () => this.tap('a'), this);
         } else {
             this.canvas.width = GW * 2; this.canvas.height = GH * 2;
             this.canvas.className = 'arc-screen';
@@ -224,7 +225,7 @@ export class Session {
                 const top = bestOf(this.id), mine = bests()[this.id];
                 record = [top && (top.score !== mine?.score || top.name !== mine?.name) && `Rekord: ${top.score} · ${top.name.slice(0, 12)}`, mine && `Ditt bästa: ${mine.score}`].filter(Boolean).join('\n');
             }
-            this.view.draw(this.game, this.t, this.phase, record, this.acc, this);
+            this.view.draw(this.game, this.t, this.phase, record, this.acc);
             return;
         }
         const g = this.g!;

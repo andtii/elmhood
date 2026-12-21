@@ -1,6 +1,7 @@
 // Every game the arcade's machines can run, by id (the `game` of a machine in a tile's arcade.ts).
 import { ALGEN_CABINET } from './algenPreview.ts';
 import { dartCard } from './dartCard.ts';
+import type { Link } from '../link.ts';
 import { watched } from '../../version/watch.ts';
 import { drawPreview } from './tablePreview.ts';
 import { LAYOUTS } from './tables.ts';
@@ -19,11 +20,16 @@ export interface GameView {
     playbackRate?: number;
     paused?: boolean;
     toggleCamera?(): void;
-    draw(game: Game, t: number, phase: 'ready' | 'play' | 'over', record: string, remainder: number, seats: { link: import('../link.ts').Link | null; localPair: boolean }): void;
+    draw(game: Game, t: number, phase: 'ready' | 'play' | 'over', record: string, remainder: number): void;
     dispose(): void;
 }
+export interface CabinetControls {
+    readonly link: Link | null;
+    readonly localPair: boolean;
+    tap(key: keyof Pad): void;
+}
 export interface FullScreen {
-    view(game: Game, canvas: HTMLCanvasElement, tap: (key?: keyof Pad) => void): GameView;
+    view(game: Game, canvas: HTMLCanvasElement, start: () => void, controls: CabinetControls): GameView;
     begin(game: Game): void;
     definition(id: string): GameDef;
 }
