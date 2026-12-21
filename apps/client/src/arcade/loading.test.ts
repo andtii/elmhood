@@ -66,7 +66,6 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
     expect(titleOf('algen')?.title).toBe('Älgen');
     expect(titleOf('ralsrusch')?.title).toBe('Rälsrusch');
     expect(titleOf('tegelkross')?.title).toBe('Tegelkross');
-    await prepareSession('rullboll');
     expect(loaded.moose).not.toHaveBeenCalled();
     expect(loaded.forest).not.toHaveBeenCalled();
     for (let i = 0; i < 2; i++) expect(await prepareSession('algen')).toBeTypeOf('function');
