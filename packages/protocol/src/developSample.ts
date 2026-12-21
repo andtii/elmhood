@@ -10,10 +10,11 @@ export function sampleGitHub(): GitHub {
         number: n, title, body, state, labels, html_url: `https://github.com/${repo}/issues/${n}`, created_at: day(d), updated_at: day(d + 1),
     });
     const rows: GhIssueRow[] = [
-        at(901, 'Liatorp Adventures', 'Ett äventyr i Liatorp med quests och nivåer.\n\n- [ ] ICA-gurkor\n- [ ] Gräsklippning\n- [ ] Butiken'),
+        at(901, 'Liatorp Adventures', 'Ett äventyr i Liatorp med quests och nivåer.\n\n### Klart när\n\n- [x] ICA-gurkor\n- [ ] Gräsklippning\n- [ ] Butiken', ['epic']),
+        at(910, 'Operational excellence', 'Spelet ska vara snabbt, stabilt och lätt att släppa.\n\n### Klart när\n\n- [ ] Inga fel i konsolen\n- [ ] 60 fps på en vanlig mobil\n- [ ] Grönt CI på main', ['epic']),
         at(902, 'ICA behöver hjälp att plocka gurkor', 'Del av #901\n\nEn quest där man plockar gurkor.'),
         at(903, 'Klipp gräset på fotbollsplanen', 'Del av #901', ['pågår']),
-        at(904, 'Tåget stannar inte vid perrongen', 'Öresundståget kör förbi utan att stanna. Det fungerar inte sedan i går.'),
+        at(904, 'Tåget stannar inte vid perrongen', 'Del av #910\n\nÖresundståget kör förbi utan att stanna. Det fungerar inte sedan i går.'),
         at(905, 'Knappen för chatt syns inte på mobilen', 'På iPhone 15 i stående läge syns inte knappen.'),
         at(906, 'Lapp: Fler träd i parken', '— **Elsa** på anslagstavlan', ['anslagstavlan']),
         at(907, 'Kyrkans tak har fel färg', 'Taket ska vara grönt.', ['bug']),
@@ -35,6 +36,13 @@ export function sampleGitHub(): GitHub {
             i.updated_at = new Date().toISOString();
         },
         async setOpen(n, open) { find(n)!.state = open ? 'open' : 'closed'; },
+        async create(title, body, labels) {
+            const n = Math.max(...rows.map((i) => i.number)) + 1;
+            const now = new Date().toISOString();
+            rows.push({ ...at(n, title, body, labels), created_at: now, updated_at: now });
+            return n;
+        },
+        async setBody(n, body) { const i = find(n)!; i.body = body; i.updated_at = new Date().toISOString(); },
         async comment(n, text) { comments.set(n, [...comments.get(n) ?? [], { user: { login: 'elmhood-develop' }, created_at: new Date().toISOString(), body: text }]); },
     };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PLAIN, SESSION_COOKIE, type Role } from './accounts.ts';
 import { memoryAdminStore } from './admin.ts';
 import { cachedGitHub, cardsOf, routineClaude, categoryOf, claudeText, CLAUDE_LABEL, handleDevelop, memoryAssignments, parentOf, PROGRESS_LABEL, pullsNaming, statusOf, taskMail, workType, type Claude, type DevelopStore, type GhIssueRow, type GhPullRow, type GitHub, type Mail } from './develop.ts';
-import type { DevelopView, IssueView, MyTasks } from './developTypes.ts';
+import { checklistOf, newIssueText, textOf, withCheck, withEpic, type DevelopView, type IssueView, type MyTasks } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import type { Via } from './signin.ts';
@@ -133,6 +133,13 @@ function fakeGitHub(rows: GhIssueRow[], pulls: GhPullRow[] = []) {
         },
         setOpen: async (n, open) => { done.push(`${open ? 'open' : 'close'} ${n}`); find(n)!.state = open ? 'open' : 'closed'; },
         comment: async (n, text) => { done.push(`comment ${n}: ${text}`); },
+        create: async (title, body, labels) => {
+            const n = Math.max(...rows.map((i) => i.number)) + 1;
+            rows.push(issue(n, title, { body, labels }));
+            done.push(`create ${n} ${labels.join(',')}`);
+            return n;
+        },
+        setBody: async (n, body) => { done.push(`body ${n}`); find(n)!.body = body; },
     };
     return gh;
 }
@@ -281,4 +288,59 @@ test('sending to Claude fires the routine, comments and labels', async () => {
     assert.equal((await anna.post('/claude', { n: 2 })).status, 400);
     w.cfg.claude = null as unknown as Claude;
     assert.equal((await anna.post('/claude', { n: 1 })).status, 503);
+});
+
+test('checklists and the line to an epic, in the text', () => {
+    const body = 'Om detta\n\n### Klart när\n\n- [ ] Ett\n- [x] Två\n* [ ] Tre';
+    assert.deepEqual(checklistOf(body), [{ text: 'Ett', done: false }, { text: 'Två', done: true }, { text: 'Tre', done: false }]);
+    assert.deepEqual(checklistOf(withCheck(body, 2, true)).map((c) => c.done), [false, true, true]);
+    assert.deepEqual(checklistOf(withCheck(body, 1, false)).map((c) => c.done), [false, false, false]);
+    assert.equal(withCheck(body, 9, true), body);
+    assert.equal(withEpic('Hej', 5), 'Del av #5\n\nHej');
+    assert.equal(withEpic('Del av #5\n\nHej', 7), 'Del av #7\n\nHej');
+    assert.equal(withEpic('Del av #5\n\nHej', null), 'Hej');
+    assert.equal(textOf('Del av #5\n\nOm detta\n- [ ] Ett'), 'Om detta');
+    assert.equal(textOf(newIssueText('Mål', ['A'], null)), 'Mål');
+    assert.equal(newIssueText('Mål', ['A', ' ', 'B'], 3), 'Del av #3\n\nMål\n\n### Klart när\n\n- [ ] A\n- [ ] B');
+    assert.equal(newIssueText('Bara text', [], null), 'Bara text');
+    // a card counts its checklist
+    const c = cardsOf([issue(1, 'Epic', { body, labels: ['epic'] })], [], new Map())[0];
+    assert.deepEqual(c.checks, { done: 1, total: 3 });
+});
+
+test('creating issues, tying them to epics and ticking a checklist', async () => {
+    const w = await world();
+    const anna = await w.player('Anna', 'account', 'admin');
+    const made = await (await anna.post('/create', { type: 'epic', title: 'In game games', text: 'Alla spel', checks: ['Improve Bowling', 'Improve Boule'] })).json() as { n: number };
+    assert.equal(made.n, 4);
+    assert.ok(w.gh.done.includes('create 4 epic'));
+    const epic = (await w.gh.issue(4))!;
+    assert.deepEqual(checklistOf(epic.body!).map((x) => x.text), ['Improve Bowling', 'Improve Boule']);
+    // a bug in it, from the start
+    const bug = await (await anna.post('/create', { type: 'bug', title: 'Klotet fastnar', text: '', epic: 4 })).json() as { n: number };
+    assert.match((await w.gh.issue(bug.n))!.body!, /^Del av #4/);
+    // an issue tied afterwards, and untied
+    assert.equal((await anna.post('/epic', { n: 1, epic: 4 })).status, 200);
+    let v = await (await anna.get()).json() as DevelopView;
+    assert.equal(v.cards.find((x) => x.n === 1)!.of, 4);
+    assert.deepEqual(v.cards.find((x) => x.n === 4)!.checks, { done: 0, total: 2 });
+    assert.equal((await anna.post('/epic', { n: 1, epic: null })).status, 200);
+    v = await (await anna.get()).json() as DevelopView;
+    assert.equal(v.cards.find((x) => x.n === 1)!.of, undefined);
+    // only to an epic, never to itself, never an epic in an epic
+    assert.equal((await anna.post('/epic', { n: 1, epic: 2 })).status, 400);
+    assert.equal((await anna.post('/epic', { n: 4, epic: 4 })).status, 400);
+    assert.equal((await anna.post('/create', { type: 'epic', title: 'Inne i', epic: 4 })).status, 400);
+    assert.equal((await anna.post('/create', { type: 'story', title: 'x' })).status, 400);
+    assert.equal((await anna.post('/create', { type: 'task', title: 'Något' })).status, 400);
+    // the checklist
+    assert.equal((await anna.post('/check', { n: 4, i: 1, done: true })).status, 200);
+    assert.deepEqual(checklistOf((await w.gh.issue(4))!.body!).map((x) => x.done), [false, true]);
+    assert.equal((await anna.post('/check', { n: 4, i: 5, done: true })).status, 400);
+    // nobody else
+    await w.player('Mod', 'account', 'moderator');
+    for (const [path, body] of [['/create', { type: 'bug', title: 'Hej hej' }], ['/epic', { n: 1, epic: 4 }], ['/check', { n: 4, i: 0, done: true }]] as const) {
+        assert.equal((await w.as('Mod').post(path, body)).status, 403);
+        assert.equal((await w.as(null).post(path, body)).status, 401);
+    }
 });

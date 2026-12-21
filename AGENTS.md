@@ -1778,7 +1778,7 @@ In the forests around town mushrooms grow at random in their season, to be found
 
 ## 65. Develop board (core area `develop`)
 
-`elmhood.com/develop/` is the project's own simple board, for admins only: every GitHub issue as a card with a work type (Epic, Story, Bugg) and a category, in Backlog, Pågår or Klart. From a card an admin moves it, sets its type, assigns it to another admin, or sends it to Claude, which starts a Claude Code session on it. Design: `docs/design/develop.md`.
+`elmhood.com/develop/` is the project's own simple board, for admins only: every GitHub issue as a card with a work type (Epic, Story, Bugg) and a category, in Backlog, Pågår or Klart. Epics stand above the columns (purple), each with its checklist and its issues; a story or bug is tied to one with a line `Del av #n` and carries its name as a label. Admins make new issues of each type from the page. From a card an admin moves it, sets its type or epic, assigns it to another admin, or sends it to Claude, which starts a Claude Code session on it. Design: `docs/design/develop.md`.
 
 | What | Where |
 |---|---|

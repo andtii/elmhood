@@ -10,6 +10,19 @@ Asked for by the owner in December 2026: a page of our own, like a simple Jira o
 - **Columns:** Klart when the issue is closed or released (`klar`); Pågår when it has the label `pågår` or `claude`, or an open pull request names `#n`; else Backlog. Moving a card changes the label `pågår` and closes or reopens the issue. GitHub stays the state: the board writes nothing of its own about an issue but who it is assigned to.
 - Filters by type, category, who it is assigned to, and words or a number. On a phone one column at a time.
 
+## Epics
+
+Epics are not in the columns: they stand in a row of their own above the board, purple and sparkling (a slow shimmer and a few twinkles; still for those who ask for less motion). Each shows how many of its checklist's goals are ticked and how many of its issues are done; "Visa dess issues" filters the board to them.
+
+- **Tying an issue to an epic:** choose the epic on the card, or make the issue in the epic ("+ Story i epicen", "+ Bugg i epicen"). It writes the line `Del av #n` first in the issue's text, so GitHub stays the state. A card in an epic carries the epic's name as a purple label, and the board can be filtered by epic (or "Utan epic").
+- **An epic opened** shows its description, its checklist (the plan, or its definition of done: the `- [ ]` lines of its text, under "### Klart när"), ticked right there, and its issues.
+- Only an issue that is an epic can have parts, an epic can't be part of another, nor an issue of itself.
+- The first two, made with the board: #861 Operational excellence and #862 In game games (a goal "Improve …" for every game in town and in the arcade).
+
+## New issues
+
+"+ Nytt issue" (and "+ Ny epic") makes an issue on GitHub with its type's label: a title, a description, a checklist of one line each (for an epic its goals and definition of done) and, for a story or a bug, its epic.
+
 ## Assigning
 
 Any admin can assign an issue to any admin (every account with the role admin). The game keeps that in D1 (`develop_tasks`: issue, whom, by whom, when, seen). The admin gets:
@@ -44,7 +57,9 @@ A fine-grained token for this repository only, with **Issues: read and write** a
 - The GitHub token stays in the Worker: the page never sees it, and it reaches only this repository's issues and pull requests.
 - The page's script (under /assets/) has no data in it: everything comes from `/api/develop`, behind the passkey.
 
-![The board](develop-board.jpg)
+![The board, with its epics](develop-board.jpg)
+
+![An epic opened](develop-epic.jpg)
 
 ![Sending to Claude](develop-claude.jpg)
 

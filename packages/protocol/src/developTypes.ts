@@ -35,6 +35,8 @@ export type Card = {
     status: Status;
     /** the epic it is a part of ("Del av #12" / "Önskat i #12" in its text) */
     of?: number;
+    /** its checklist (`- [ ]` lines), when it has one: how many of how many are ticked */
+    checks?: { done: number; total: number };
     /** a note from the game's notice board */
     note: boolean;
     /** a Claude session was started on it (the label `claude`) */
@@ -73,3 +75,47 @@ export type ClaudeStarted = { ok: true; url: string };
 export type Task = { n: number; title: string; by: string; at: number };
 /** GET /api/develop/mine: for any signed-in player (empty for those who aren't admins). */
 export type MyTasks = { tasks: Task[] };
+
+/** The most a new issue's title, text and checklist may hold (characters, lines). */
+export const NEW_ISSUE = { title: 120, text: 8000, checks: 60, check: 200 };
+
+/** A line of a checklist: `- [ ] Gör så` or `- [x] Gjort`. */
+const CHECK_LINE = /^(\s*[-*] \[)([ xX])(\]\s+)(.*)$/;
+
+/** The checklist in an issue's text, in order. */
+export function checklistOf(body: string): { text: string; done: boolean }[] {
+    const out: { text: string; done: boolean }[] = [];
+    for (const line of body.split('\n')) {
+        const m = CHECK_LINE.exec(line);
+        if (m) out.push({ text: m[4].trim(), done: m[2] !== ' ' });
+    }
+    return out;
+}
+
+/** An issue's text without its checklist (and its heading "Klart när") and without the line that ties it to an epic. */
+export function textOf(body: string): string {
+    return body.split('\n').filter((l) => !CHECK_LINE.test(l) && !/^\s*Del av #\d+\s*$/i.test(l) && !/^#{1,6}\s*Klart när\s*$/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Tick or untick the `i`th line of the checklist; the text unchanged when there is none. */
+export function withCheck(body: string, i: number, done: boolean): string {
+    let k = -1;
+    return body.split('\n').map((line) => {
+        const m = CHECK_LINE.exec(line);
+        if (!m || ++k !== i) return line;
+        return `${m[1]}${done ? 'x' : ' '}${m[3]}${m[4]}`;
+    }).join('\n');
+}
+
+/** The text tied to epic #n (null: to none): a line "Del av #n" first, any earlier one gone. */
+export function withEpic(body: string, n: number | null): string {
+    const rest = body.split('\n').filter((l) => !/^\s*Del av #\d+\s*$/i.test(l)).join('\n').replace(/^\n+/, '');
+    return n === null ? rest : `Del av #${n}\n\n${rest}`.trimEnd();
+}
+
+/** A new issue's text: what it is, its checklist (a plan, or what done means), its epic. */
+export function newIssueText(text: string, checks: string[], epic: number | null): string {
+    const list = checks.map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean).map((c) => `- [ ] ${c}`);
+    const body = [text.trim(), list.length ? `### Klart när\n\n${list.join('\n')}` : ''].filter(Boolean).join('\n\n');
+    return withEpic(body, epic);
+}

@@ -10,7 +10,7 @@
 import { isJson, jsonReply, sameOrigin } from './api.ts';
 import { cookieValue, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { staffOf, type AdminStore } from './admin.ts';
-import { DEVELOP_PATH, STATUSES, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type Status, type Task, type WorkType } from './developTypes.ts';
+import { checklistOf, DEVELOP_PATH, NEW_ISSUE, newIssueText, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type Status, type Task, type WorkType } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { NOTE_LABEL } from './noteIssues.ts';
 import { DONE_LABEL, partOf, wishTitle } from './wishes.ts';
@@ -49,6 +49,9 @@ export interface GitHub {
     labels(n: number, add: string[], remove: string[]): Promise<void>;
     setOpen(n: number, open: boolean): Promise<void>;
     comment(n: number, text: string): Promise<void>;
+    /** a new issue: its number */
+    create(title: string, body: string, labels: string[]): Promise<number>;
+    setBody(n: number, body: string): Promise<void>;
 }
 
 /** GitHub's REST API for one repository, with a fine-grained token (Issues: read and write,
@@ -89,6 +92,8 @@ export function restGitHub(repo: string, token: string, fetcher: typeof fetch = 
         },
         async setOpen(n, open) { await call(`/issues/${n}`, { method: 'PATCH', body: open ? { state: 'open' } : { state: 'closed', state_reason: 'completed' } }); },
         async comment(n, text) { await call(`/issues/${n}/comments`, { method: 'POST', body: { body: text } }); },
+        async create(title, body, labels) { return (await call<{ number: number }>(`/issues`, { method: 'POST', body: { title, body, labels } })).number; },
+        async setBody(n, body) { await call(`/issues/${n}`, { method: 'PATCH', body: { body } }); },
     };
 }
 
@@ -121,6 +126,8 @@ export function cachedGitHub(gh: GitHub, now = () => Date.now()): GitHub {
         labels: (n, add, remove) => forget(gh.labels(n, add, remove)),
         setOpen: (n, open) => forget(gh.setOpen(n, open)),
         comment: (n, text) => gh.comment(n, text),
+        create: (title, body, labels) => forget(gh.create(title, body, labels)),
+        setBody: (n, body) => forget(gh.setBody(n, body)),
     };
 }
 
@@ -199,9 +206,11 @@ export function cardsOf(issues: GhIssueRow[], pulls: GhPullRow[], assigned: Assi
         const { type, set } = workType(i, withParts.has(i.number));
         const of = parents.get(i.number);
         const to = assigned.get(i.number);
+        const list = checklistOf(i.body ?? '');
         return {
             n: i.number, title: wishTitle(i.title), type, typeSet: set, category: categoryOf(i.title, i.body), status: statusOf(i, named),
             ...(of !== undefined && of !== i.number ? { of } : {}),
+            ...(list.length ? { checks: { done: list.filter((c) => c.done).length, total: list.length } } : {}),
             note: labelNames(i).includes(NOTE_LABEL), claude: labelNames(i).includes(CLAUDE_LABEL), pulls: named,
             ...(to ? { to } : {}),
             url: i.html_url, at: Date.parse(i.created_at) || 0, updated: Date.parse(i.updated_at) || 0,
@@ -409,9 +418,64 @@ async function claude(c: Ctx): Promise<Response> {
     return jsonReply({ ok: true, url });
 }
 
+/** Text of many lines, without control characters but newlines and tabs. */
+const text = (x: unknown, max: number) => typeof x === 'string'
+    ? [...x.replace(/\r\n?/g, '\n').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => (c === '\n' || c === '\t' ? c : ' ')).trim()].slice(0, max).join('') : '';
+
+/** Is #n an issue the board shows as an epic? */
+async function epicIssue(c: Ctx, n: number): Promise<boolean> {
+    const i = await c.gh.issue(n);
+    if (!i || i.pull_request) return false;
+    return cardsOf([i], [], new Map())[0]?.type === 'epic' || labelNames(i).includes(TYPE_LABELS.epic);
+}
+
+/** {type, title, text, checks?: string[], epic?: n}: a new issue with its type's label; a story or
+ *  a bug may be part of an epic, an epic gets its checklist (its plan, or what done means). */
+async function create(c: Ctx): Promise<Response> {
+    const type = c.body.type as WorkType;
+    if (!WORK_TYPES.includes(type)) return refuse(400, 'Vilken typ?');
+    const title = line(c.body.title, NEW_ISSUE.title);
+    if ([...title].length < 3) return refuse(400, 'Skriv en titel.');
+    const checks = Array.isArray(c.body.checks) ? c.body.checks.slice(0, NEW_ISSUE.checks).map((x) => line(x, NEW_ISSUE.check)).filter(Boolean) : [];
+    const epic = c.body.epic === null || c.body.epic === undefined ? null : issueNumber(c.body.epic);
+    if (c.body.epic != null && !epic) return refuse(400, 'Vilken epic?');
+    if (epic && type === 'epic') return refuse(400, 'En epic kan inte vara del av en annan epic.');
+    try {
+        if (epic && !(await epicIssue(c, epic))) return refuse(400, `#${epic} är ingen epic.`);
+        const n = await c.gh.create(title, newIssueText(text(c.body.text, NEW_ISSUE.text), checks, epic), [TYPE_LABELS[type]]);
+        return jsonReply({ ok: true, n });
+    } catch { return NO_GITHUB(); }
+}
+
+/** {n, epic: number | null}: the issue's line "Del av #epic". */
+async function setEpic(c: Ctx): Promise<Response> {
+    const i = await gotIssue(c);
+    if (i instanceof Response) return i;
+    const epic = c.body.epic === null ? null : issueNumber(c.body.epic);
+    if (c.body.epic !== null && !epic) return refuse(400, 'Vilken epic?');
+    if (epic === i.number) return refuse(400, 'Ett issue kan inte vara del av sig självt.');
+    try {
+        if (epic && !(await epicIssue(c, epic))) return refuse(400, `#${epic} är ingen epic.`);
+        const body = withEpic(i.body ?? '', epic);
+        if (body !== (i.body ?? '')) await c.gh.setBody(i.number, body);
+    } catch { return NO_GITHUB(); }
+    return jsonReply({ ok: true });
+}
+
+/** {n, i, done}: ticks or unticks the i:th line of the issue's checklist. */
+async function check(c: Ctx): Promise<Response> {
+    const i = await gotIssue(c);
+    if (i instanceof Response) return i;
+    const k = c.body.i, done = c.body.done;
+    const list = checklistOf(i.body ?? '');
+    if (!Number.isInteger(k) || (k as number) < 0 || (k as number) >= list.length || typeof done !== 'boolean') return refuse(400, 'Vilken rad?');
+    try { await c.gh.setBody(i.number, withCheck(i.body ?? '', k as number, done)); } catch { return NO_GITHUB(); }
+    return jsonReply({ ok: true });
+}
+
 type Run = (c: Ctx) => Promise<Response>;
 const GET: Record<string, Run> = { '': view, '/issue': one };
-const POST: Record<string, Run> = { '/move': move, '/type': setType, '/assign': assign, '/claude': claude };
+const POST: Record<string, Run> = { '/move': move, '/type': setType, '/assign': assign, '/claude': claude, '/create': create, '/epic': setEpic, '/check': check };
 
 /** Who is signed in (any way), for /mine and /seen: not only staff get an answer. */
 async function player(req: Request, store: Pick<AdminStore, 'session'>): Promise<PlayerRow | null> {
@@ -421,7 +485,7 @@ async function player(req: Request, store: Pick<AdminStore, 'session'>): Promise
 
 async function readBody(req: Request): Promise<Record<string, unknown> | Response> {
     const raw = await req.text();
-    if (raw.length > 4096) return refuse(413, 'För stor.');
+    if (raw.length > 24_000) return refuse(413, 'För stor.');
     try {
         const b = JSON.parse(raw) as unknown;
         if (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('not an object');
