@@ -56,7 +56,7 @@ What a photo round (AGENTS.md section 34, "Discgolf, 18 hål") should settle fir
 
 ## Modelled
 
-- **Discgolf board** (the club's board), facing the path to the west:
+- **Discgolf board** (the club's board), parallel to the 18-hole course’s first tee, facing the mat on its right side (owner’s correction, 2026-12-21):
   - two dark timber posts under a small dark plank roof;
   - a sage-green course board:
     - "Älmhult Discgolfpark" top left, the club badge faint top right;
@@ -79,7 +79,7 @@ What a photo round (AGENTS.md section 34, "Discgolf, 18 hål") should settle fir
 
 ## Guessed
 
-- **Discgolf board:** the size (about 3.2 m wide, roof top 2.8 m), the exact facing and the panel layout are from the photo's look. The panel text is not legible in the photo, so the panels are headings plus lines; the sponsor plates are plain coloured bars, not real logos.
+- **Discgolf board:** the size (about 3.2 m wide, roof top 2.8 m), and the panel layout are from the photo's look. The panel text is not legible in the photo, so the panels are headings plus lines; the sponsor plates are plain coloured bars, not real logos.
 - **Map boards:** their size (1.54 m wide; the 9-hole one 1.04 m high, the print's proportions, bottom 0.81 m up), posts and facing are a typical DiscGolfPark board; there is no photo of them. The 9-hole score card's total is the sum of the holes, 554 m: the club's board says 504 m, which doesn't add up.
 - **Tees, signs and baskets:** sizes are typical DiscGolfPark ones; the look is from the club's photos and signs (turf mats with white edges, signs on one post, galvanised baskets with a yellow band). The other signs' orange notes are lines, not the real text. The 9-hole course's tees 1 and 2 are 1.3 and 1.6 m off the fitted spot, where generated forest trees stood on their pads.
 - **Fairways:** the client keeps the pipeline's scattered forest trees off an 11 m lane along each fairway, 13 m round each tee, 12 m round each basket, a 8 m cut straight from tee to basket on the doglegs, and 6 m round the course map board, on both courses and in every tile they cross. The generated spruces' lowest branches reach 4 m and more from the trunk, so narrower lanes (6 m, as first guessed from the club's photos) were roofed over and hid 7 of the 9-hole course's baskets from their tees; now all but hole 7's (one big spruce) are in view, checked from each tee in the game. The wood itself is still the generic fill, so the trees along a lane are not the real ones.

@@ -1,6 +1,6 @@
 // The things by the football pitch off Radhusvägen that the pipeline doesn't make (see refs.md):
 //   - the club's information board (Älmhult Discgolf), in the wood south-west of
-//     the pitch, facing the path just west of it: two timber posts under a small plank roof, the course board and a
+//     the pitch, facing the first tee: two timber posts under a small plank roof, the course board and a
 //     sponsor banner below it, and a black bin beside it;
 //   - the fire pit south of the pitch (OSM w802866051): a gravel pad, a ring of stones with a grill
 //     grate and log benches round it;
@@ -10,6 +10,7 @@
 // one trimesh of everything you bump into. The text on the
 // boards is in boards.ts, drawn at the places `boards` gives. (The disc golf courses that start here
 // are in discgolf.ts and games.json.)
+import games from './games.json';
 import { Color } from 'three';
 import { LocalFrame, MeshBuilder, beamBetween, frameBox, type V3 } from '@elmhood/town-kit';
 import type { DrawnBoard } from '../../../apps/client/src/world/drawnBoards.ts';
@@ -40,10 +41,12 @@ export function buildPark(h: H) {
         if (collide) frameBox(walk, f, u0, u1, v0, v1, y0, y1, col);
     };
 
-    // ---- the club's board: u along the board (south), v towards the path (west) ----------
+    // ---- the club's board: u back along tee 1, v towards the mat ----------
     {
         const g = h(...TEE_BOARD);
-        const f = new LocalFrame(TEE_BOARD[0], TEE_BOARD[1], Math.PI / 2, g);
+        const first = games.boards.find((b) => b.id === 'discgolf18')!.holes[0]!;
+        const ahead = first.via?.[0] ?? first.basket;
+        const f = new LocalFrame(...TEE_BOARD, Math.atan2(first.tee.z - ahead.z, first.tee.x - ahead.x), g);
         for (const u of [-1.62, 1.62]) box(f, u - 0.075, u + 0.075, -0.075, 0.075, -0.3, 2.42, TIMBER);
         box(f, -1.55, 1.55, -0.04, 0.0, 0.8, 2.2, BOARD_BACK);                   // the board's back
         box(f, -1.55, 1.55, -0.02, 0.05, 2.14, 2.22, TIMBER, false);              // frame round it
@@ -70,7 +73,8 @@ export function buildPark(h: H) {
         box(f, -1.25, 1.25, 0.17, 0.19, 0.18, 0.76, new Color('#f2f2ee'));
         boards.push({ draw: drawBanner, from: f.P(-1.22, 0.195, 0.2), to: f.P(1.22, 0.195, 0.2), h: 0.54 });
         // black bin to the left of the board
-        const bin = f.sub(-2.15, 0.35, 0);
+        const [bx, , bz] = f.P(-2.15, 0.35, 0);
+        const bin = new LocalFrame(bx, bz, f.angle, h(bx, bz));
         box(bin, -0.27, 0.27, -0.27, 0.27, 0, 0.92, BLACK);
         box(bin, -0.3, 0.3, -0.3, 0.3, 0.92, 0.98, BLACK, false);
     }
