@@ -12,7 +12,9 @@ const ahead = new Vector3(), last = new Vector3();
 let w = 0, hold = 0, seen = false;
 
 /** Turn `cam` towards my disc in the air, by how far along the follow is. */
-export function followDisc(cam: PerspectiveCamera, dt: number) {
+export function followDisc(cam: PerspectiveCamera, dt: number, aiming: boolean) {
+    // A short putt can leave us ready again before the previous follow has eased out.
+    if (aiming) { w = hold = 0; seen = false; return; }
     const d = local.disc;
     const flying = !!d && (d.phase === 'air' || d.phase === 'drop' || d.phase === 'chains' || d.phase === 'skid');
     if (d && d.phase !== 'lost' && d.phase !== 'water') { last.set(d.x, d.y + 0.1, d.z); seen = true; }

@@ -10,7 +10,7 @@ import { DISC_KINDS, MISSED, type DiscKind, type GolfCard, type ThrowStyle } fro
 import { TOUCH } from '../device.ts';
 import { isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
-import { angleName, colourFor, golf, golfMode, GREEN_FROM, holeOf, holesOf, meOn, myCard, numbersOf, OVER, parText, round, specOf, styleName, TILT_MAX, totals } from './store.ts';
+import { angleName, colourFor, golf, golfAiming, golfMode, GREEN_FROM, holeOf, holesOf, meOn, myCard, numbersOf, OVER, parText, round, specOf, styleName, TILT_MAX, totals } from './store.ts';
 import { LEAST, metres, PULL, pullOf, pullRoom, SIDE, statusOf } from './rules.ts';
 import { discLines } from './preview.ts';
 import { throwNow } from './throw.ts';
@@ -263,7 +263,7 @@ export const GolfHud = component((ctx) => {
         const m = golfMode();
         cls.toggle('dg-round', m !== '');
         for (const k of MODES) cls.toggle(`dg-${k}`, m === k);
-        cls.toggle('dg-busy', m === 'aim' || m === 'pull' || m === 'fly' || (m !== '' && !!round.result));
+        cls.toggle('dg-busy', golfAiming(m) || m === 'fly' || (m !== '' && !!round.result));
         if (round.bag && m !== 'aim') round.bag = false;
     });
     ctx.onUnmounted(() => { off.stop(); cls.remove('dg-round', 'dg-busy', ...MODES.map((k) => `dg-${k}`)); });
@@ -289,7 +289,7 @@ export const GolfHud = component((ctx) => {
                 {still && (golf.note
                     ? <div class="dg-toast bad" role="alert" data-hud-free=""><small>{golf.note}</small></div>
                     : round.toast && <div class="dg-toast" role="status" data-hud-free="" style={{ '--dg-c': round.toast.colour }}><b>{round.toast.colour && <i class="dg-dot" />}{round.toast.title}</b>{round.toast.text && <small>{round.toast.text}</small>}</div>)}
-                {(m === 'aim' || m === 'pull') && !round.bag && <Aim />}
+                {golfAiming(m) && !round.bag && <Aim />}
                 {m === 'aim' && round.bag && <Bag />}
                 {m === 'fly' && <div class="dg-flown" role="status"><b>{golf.flown}</b> m</div>}
                 {still && round.result && <Result />}

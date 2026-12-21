@@ -19,7 +19,7 @@ import { openPanel } from '../hud/panels.ts';
 import { myGame, play } from '../games/state.ts';
 import { launch, step, type Cast, type Disc } from './flight.ts';
 import { around } from './around.ts';
-import { colourFor, discFor, golf, golfMode, GREEN_FROM, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, round, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
+import { colourFor, discFor, golf, golfAiming, golfMode, GREEN_FROM, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, round, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
 import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
@@ -335,7 +335,7 @@ export const DiscGolf = component((ctx) => {
         } else if (golf.way.to) golf.way = { to: '', dist: 0 };
         const mode = golfMode(), by = hole && !c.over ? heightAt(hole.basket.x, hole.basket.z) : null;
         guide.update({
-            basket: hole && by != null ? { x: hole.basket.x, y: by, z: hole.basket.z } : null, aiming: mode === 'aim' || mode === 'pull', putt: golf.style === 'putt', to,
+            basket: hole && by != null ? { x: hole.basket.x, y: by, z: hole.basket.z } : null, aiming: golfAiming(mode), putt: golf.style === 'putt', to,
             me: me.position, yaw: me.yaw,
         }, three.camera as PerspectiveCamera | undefined);
     });

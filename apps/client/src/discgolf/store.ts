@@ -66,6 +66,8 @@ export const round = signal({
 /** aim: at my lie, my turn; pull: the meter runs or the disc is pulled; fly: mine is in the air;
  *  walk: everything else in a round being played; '': in none. */
 export type GolfMode = '' | 'aim' | 'pull' | 'fly' | 'walk';
+export const golfAiming = (mode = golfMode()) => mode === 'aim' || mode === 'pull';
+
 export function golfMode(): GolfMode {
     const c = myCard();
     if (!c || c.over || myGame()?.phase !== 'playing') return '';
