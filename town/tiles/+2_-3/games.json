@@ -63,8 +63,8 @@
    "id": "discgolf18",
    "kind": "discgolf",
    "name": "Discgolf, 18 hål",
-   "x": 549.5,
-   "z": 673.6,
+   "x": 549.55,
+   "z": 666.5,
    "holes": [
     {
      "n": 1, "par": 3, "length": 110,

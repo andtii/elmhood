@@ -19,8 +19,8 @@ import { drawBanner, drawCourse, drawDogPark } from './boards.ts';
 export type XZ = [number, number];
 type H = (x: number, z: number) => number;
 
-/** The club's board: where the user put it (56.544995, 14.145970), east of the path. */
-export const TEE_BOARD: XZ = [549.8, 667.7];
+/** The club's board: parallel to the mat, about 3 m to its right. */
+export const TEE_BOARD: XZ = [551.35, 665.45];
 /** The fire pit (OSM w802866051), as mapped. */
 export const FIREPIT: XZ[] = [[552.39, 640.04], [557.83, 641.63], [557.01, 646.31], [551.68, 645.99], [552, 643.31]];
 /** Hundleksparken (OSM w1558506102), the fence line as mapped (drawn by the pipeline). */
