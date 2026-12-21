@@ -15,6 +15,7 @@ import { handleScores, memoryScoreStore, SCORES_PATH } from '../../packages/prot
 import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
 import { parseBlocklist } from '../../packages/protocol/src/names.ts';
+import { findPoster } from '../../packages/protocol/src/poster.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
 import type { KeeperIo } from '../../packages/protocol/src/gameSave.ts';
 import { ServerHistory, serverView } from '../../packages/protocol/src/serverKeep.ts';
@@ -152,12 +153,18 @@ function watchTown(): Plugin {
 function devNotes(): Plugin {
     const store = devNoteStore();
     const limiter = new PostLimiter();
+    // with JOIN_KEY, who posts is the session's player, as on elmhood.com (read from devAccounts' file)
+    const playersFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url)));
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
         server.middlewares.use('/notes', (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', async () => {
-                const r = await handleNotes(new Request('http://dev/notes', { method: req.method, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body }), store, limiter, req.socket.remoteAddress ?? 'dev');
+                const reads = req.method === 'GET' || req.method === 'HEAD';
+                const sec = Math.floor(Date.now() / 1000);
+                const poster = !reads && devSecret('JOIN_KEY') ? await findPoster(req.headers.cookie ?? null, memoryAdminStore(playersFile.load()), sec) : undefined;
+                const members = devSecret(MEMBERS_ONLY_SETTING) === '1';
+                const r = await handleNotes(new Request('http://dev/notes', { method: req.method, body: reads ? undefined : body }), store, limiter, req.socket.remoteAddress ?? 'dev', Date.now(), { poster, members });
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => res.setHeader(k, v));
                 res.end(await r.text());

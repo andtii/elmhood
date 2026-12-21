@@ -564,3 +564,14 @@ test('the cookie is as safe as a guest\'s', async () => {
     assert.match(c, /^eh_s=[A-Za-z0-9_-]{43}; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=31536000$/);
     assert.equal(cookieValue(c.split(';')[0]!, SESSION_COOKIE), a.jar.get(SESSION_COOKIE));
 });
+
+test('a banned guest that deletes itself leaves its address barred: no new guest from it while the ban lasts', async () => {
+    const t = town(), g = t.browser();
+    await g.join('Bråkig');
+    t.store.rows.players[0]!.bannedUntil = NOW / 1000 + 3600;
+    assert.equal((await g.post('/delete')).status, 200);
+    assert.equal(t.store.rows.players.length, 0);
+    assert.equal((await t.browser().join('Ny')).status, 403, 'the same address');
+    t.now = NOW + 3601_000;
+    assert.equal((await t.browser().join('Ny')).status, 201, 'after the ban');
+});

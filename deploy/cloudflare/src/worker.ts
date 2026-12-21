@@ -41,7 +41,8 @@
 //     from D1, the lists in the Durable Object's storage.
 import { DurableObject } from 'cloudflare:workers';
 import { jsonReply } from '../../../packages/protocol/src/api.ts';
-import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
+import { handleNotes, NOTE_POSTER_HEADER, NOTES_PATH, posterOf, PostLimiter, type Note, type NoteStore } from '../../../packages/protocol/src/notes.ts';
+import { findPoster } from '../../../packages/protocol/src/poster.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order } from '../../../packages/protocol/src/jointoken.ts';
 import { handBack, keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
@@ -67,7 +68,7 @@ import { DOTS_PATH, handleDots } from '../../../packages/protocol/src/dots.ts';
 import { d1DotStore, ensureDotsSchema, forgetDots } from './dots.ts';
 import { WeatherCache, WEATHER_PATH } from '../../../packages/protocol/src/weather.ts';
 import { handlePhotos, PHOTOS_PATH } from '../../../packages/protocol/src/photos.ts';
-import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld } from './players.ts';
+import { d1AccountStore, d1AdminStore, d1PlayerStore, ensureSchema, forgetOld, newGuestToday } from './players.ts';
 import { d1FriendStore, d1GroupStore, ensureFriendsSchema, forgetFriends, forgetGroups } from './friends.ts';
 import { FRIENDS_PATH, handleFriends } from '../../../packages/protocol/src/friends.ts';
 import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protocol/src/groups.ts';
@@ -234,6 +235,19 @@ const accountsOn = (env: Env) => !!(env.DB && env.JOIN_KEY);
 /** Accounts can be made (sign-in is set up): talking, writing in a chat, the top lists and the
  *  wardrobe are for them (packages/protocol/src/members.ts), here and on the game server. */
 const membersOn = (env: Env) => accountsOn(env) && signInOn(signInConfig(env));
+
+/** A `/notes` request with who sends it in `NOTE_POSTER_HEADER`, found by the session cookie (null:
+ *  nobody), for the Durable Object, which has no D1. A header the page sent is always taken away. With
+ *  accounts off there is none, and anybody posts as before. Only a post, move or take-down asks D1. */
+async function withPoster(request: Request, env: Env): Promise<Request> {
+    const out = new Request(request);
+    out.headers.delete(NOTE_POSTER_HEADER);
+    if (request.method === 'GET' || request.method === 'HEAD' || !accountsOn(env)) return out;
+    await ensureSchema(env.DB!);
+    const poster = await findPoster(request.headers.get('cookie'), d1PlayerStore(env.DB!), Math.floor(Date.now() / 1000), env.CONTROLLER_CONTACT);
+    out.headers.set(NOTE_POSTER_HEADER, JSON.stringify(poster));
+    return out;
+}
 let warned = false;
 function warnAccountsOff(env: Env) {
     if (warned) return;
@@ -347,6 +361,7 @@ async function api(request: Request, env: Env): Promise<Response> {
             contact: env.CONTROLLER_CONTACT,
             blocklist: parseBlocklist(env.NAME_BLOCKLIST),
             allowNewGuest: limit(env.GUEST_LIMIT),
+            newGuestToday: (address, day) => newGuestToday(env.DB!, address, day),
             allowJoin: limit(env.JOIN_LIMIT),
             allowProfile: limit(env.PROFILE_LIMIT),
             members: membersOn(env),
@@ -531,7 +546,12 @@ export class GameServer extends DurableObject<Env> {
     }
 
     private notes(request: Request): Promise<Response> {
-        return handleNotes(request, this.noteStore(), this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown');
+        // who posts: the Worker's fetch below found them by their session (posterOf)
+        words ??= new WordFilter(this.env.NAME_BLOCKLIST ?? '');
+        const filter = words;
+        return handleNotes(request, this.noteStore(), this.limiter, request.headers.get('cf-connecting-ip') ?? 'unknown', Date.now(), {
+            poster: posterOf(request), members: membersOn(this.env), blocked: (t) => filter.hit(t),
+        });
     }
 
     // For the admin page: called by the Worker's own code (api above) once it knows who asks, never
@@ -839,6 +859,7 @@ export default {
         if (url.pathname === PRIVACY_ROUTE) return privacy(env);
         if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env, ctx);
         if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
+        if (url.pathname === NOTES_PATH) return town(env).fetch(await withPoster(request, env));
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return town(env).fetch(request);
         return env.ASSETS.fetch(request);
     },

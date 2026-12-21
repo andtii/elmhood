@@ -62,3 +62,27 @@ test('a full board refuses new notes', async () => {
   assert.equal(store.rows.length, NOTE.perBoard);
   assert.equal((await handleNotes(post('en till'), store, lim, 'new', 0)).status, 409);
 });
+
+test('only Idéväggen takes notes: a made-up board is refused', async () => {
+  const store = memStore(), lim = new PostLimiter();
+  assert.equal((await handleNotes(post('x', { board: 'egen-tavla' }), store, lim, 'a', 0)).status, 400);
+});
+
+test('where there are accounts: a session, the own name, the word list, and members only', async () => {
+  const store = memStore(), lim = new PostLimiter();
+  const guest = { pid: 'p_gggggggggg', name: 'Gästen', kind: 'guest' as const };
+  const ann = { pid: 'p_aaaaaaaaaa', name: 'Ann', kind: 'account' as const };
+  const blocked = (t: string) => t.includes('fult');
+  assert.equal((await handleNotes(post('hej'), store, lim, 'a', 0, { poster: null })).status, 401, 'no session');
+  const g = await handleNotes(post('hej'), store, lim, 'a', 0, { poster: guest, members: true });
+  assert.equal(g.status, 403);
+  assert.equal(((await g.json()) as { code: string }).code, 'guest');
+  assert.equal((await handleNotes(post('hej'), store, lim, 'a', 0, { poster: { ...ann, banned: 'Du är avstängd.' } })).status, 403);
+  assert.equal((await handleNotes(post('ett fult ord'), store, lim, 'a', 0, { poster: ann, blocked })).status, 400);
+  const ok = await handleNotes(post('hej', { author: 'Admin' }), store, lim, 'a', 0, { poster: ann, members: true, blocked });
+  assert.equal(ok.status, 200);
+  assert.equal(((await ok.json()) as { note: Note }).note.author, 'Ann', 'the own name, not the one sent');
+  // a guest may post where only a session is asked for; the limit goes by player, not address
+  assert.equal((await handleNotes(post('två'), store, lim, 'a', 1000, { poster: guest })).status, 200, 'another player on one address');
+  assert.equal((await handleNotes(post('tre'), store, lim, 'b', 2000, { poster: ann })).status, 429, 'the same player from another address');
+});

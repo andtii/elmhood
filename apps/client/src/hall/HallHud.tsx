@@ -17,6 +17,7 @@ import { hub } from '../games/hub.ts';
 import { STAGES, ticketOf } from './boards.ts';
 import { serverNow } from '../net/clock.ts';
 import { typingIn } from '../hud/typing.ts';
+import { stopGuest } from '../account/members.ts';
 
 const when = (t: number) => new Date(t).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -66,6 +67,8 @@ export const HallHud = component((ctx) => {
     const open = () => {
         const b = aim.board;
         if (!b || hallUi.writing) return;
+        // where accounts can be made a note is a member's (notes.ts): the panel says so instead
+        if (stopGuest('notes')) return;
         const onBoard = notes.list.filter((n) => n.board === b.id);
         place = { board: b.id, ...(aim.u >= 0 ? spotNear(b, onBoard, aim.u, aim.v) : freeSpot(b, onBoard)) };
         hallUi.writing = true; st.error = ''; st.sugg = [];

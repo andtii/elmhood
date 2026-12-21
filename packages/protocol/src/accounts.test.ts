@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cookieValue, guestLook, handleJoin, handleProfile, memoryPlayerStore, PLAIN, SESSION_COOKIE, type JoinReply } from './accounts.ts';
+import { cookieValue, GUEST_DAY_CAP, guestLook, handleJoin, handleProfile, memoryPlayerStore, PLAIN, SESSION_COOKIE, type JoinReply } from './accounts.ts';
 import { verifyJoinToken, type JoinClaims } from './jointoken.ts';
 import { DEFAULT_LOOK, decodeLook, encodeLook } from './look.ts';
 import { parseBlocklist } from './names.ts';
@@ -217,4 +217,24 @@ test('PUT /api/profile refusals: no cookie, bad look or name, other origins, too
     // a banned player can't dress up either
     store.rows.players[0]!.bannedUntil = NOW / 1000 + 60;
     assert.equal((await handleProfile(profile({ look: good }, { cookie }), store, { key: KEY }, NOW)).status, 403);
+});
+
+test('new guests are counted by address, one IPv6 household as one, and capped a day', async () => {
+    const store = memoryPlayerStore();
+    const keys: string[] = [];
+    const counts = new Map<string, number>();
+    const cfg = {
+        key: KEY,
+        allowNewGuest: async (a: string) => { keys.push(a); return true; },
+        newGuestToday: async (a: string, day: number) => { const k = `${a}/${day}`; counts.set(k, (counts.get(k) ?? 0) + 1); return counts.get(k)!; },
+    };
+    await handleJoin(join({ name: 'Ett' }), store, cfg, '2001:db8:1:2:aaaa::1', NOW);
+    await handleJoin(join({ name: 'Två' }), store, cfg, '2001:db8:1:2:bbbb::9', NOW);
+    assert.equal(keys[0], keys[1], 'one /64');
+    assert.ok(!keys[0]!.includes('2001'), 'the address itself is not kept');
+    for (let i = 2; i < GUEST_DAY_CAP; i++) assert.equal((await handleJoin(join({ name: `Gäst ${i}` }), store, cfg, '2001:db8:1:2::5', NOW)).status, 201);
+    const full = await handleJoin(join({ name: 'En till' }), store, cfg, '2001:db8:1:2::5', NOW);
+    assert.equal(full.status, 429);
+    assert.equal((await handleJoin(join({ name: 'Annan' }), store, cfg, '2001:db8:9:9::5', NOW)).status, 201, 'another household');
+    assert.equal((await handleJoin(join({ name: 'I morgon' }), store, cfg, '2001:db8:1:2::5', NOW + 86_400_000)).status, 201, 'the next day');
 });

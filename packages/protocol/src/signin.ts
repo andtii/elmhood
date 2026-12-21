@@ -299,8 +299,9 @@ async function newAccount(c: Ctx): Promise<Response> {
     };
     const e = await enter(c, cred, wanted.name);
     if (!isNobody(e)) return refused(e) ? refuse(e) : done(e);
-    if (c.cfg.allowNew && !(await c.cfg.allowNew(c.ip))) return refuse(no(429, 'För många nya spelare härifrån just nu. Försök igen om en minut.'));
-    if (await c.store.isBarred(await addressKey(c.cfg.key, c.ip), c.sec)) return refuse(no(403, 'Någon härifrån är avstängd från spelet, så just nu går det inte att skapa ett konto.'));
+    const address = await addressKey(c.cfg.key, c.ip);
+    if (c.cfg.allowNew && !(await c.cfg.allowNew(address))) return refuse(no(429, 'För många nya spelare härifrån just nu. Försök igen om en minut.'));
+    if (await c.store.isBarred(address, c.sec)) return refuse(no(403, 'Någon härifrån är avstängd från spelet, så just nu går det inte att skapa ett konto.'));
     const p: PlayerRow = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'account', name: wanted.name, nameKey: wanted.key, look: cleanLookCode(c.body.look) ?? '', ...PLAIN };
     const secret = newSecret();
     const r = await c.store.newAccount(p, { ...cred, playerId: p.id }, await sha256Hex(secret), c.sec, cred.type);
@@ -425,7 +426,11 @@ async function removeMe(c: Ctx): Promise<Response> {
     const p = c.me.player;
     if (p.kind === 'account' && !isFresh(c)) return refuse(REAUTH);
     // a ban isn't got rid of with a new account
-    if (isBanned(p, c.sec)) for (const k of await c.store.credentialsOf(p.id)) await c.store.bar(await wayIn(c, k.id), p.bannedUntil!);
+    if (isBanned(p, c.sec)) {
+        for (const k of await c.store.credentialsOf(p.id)) await c.store.bar(await wayIn(c, k.id), p.bannedUntil!);
+        // a guest has no way in to bar: its address makes no new guest while the ban lasts (a week at most)
+        if (p.kind !== 'account') await c.store.bar(await addressKey(c.cfg.key, c.ip), Math.min(p.bannedUntil!, c.sec + 7 * 86400));
+    }
     await c.store.removePlayer(p.id);
     return jsonReply({ ok: true }, 200, { 'set-cookie': noCookie(c.url) });
 }

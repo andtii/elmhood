@@ -8,7 +8,7 @@ import { openPanel } from '../hud/panels.ts';
 import { account } from './store.ts';
 
 /** What a guest tried that is for members. */
-export type MembersOnly = 'voice' | 'chat' | 'top' | 'look' | 'friends' | 'dots' | 'invite';
+export type MembersOnly = 'voice' | 'chat' | 'top' | 'look' | 'friends' | 'dots' | 'invite' | 'notes';
 
 /** What an account gives, in the order the panel and the title screen list it. */
 export const PERKS: { icon: string; what: string; more: string }[] = [
@@ -16,7 +16,7 @@ export const PERKS: { icon: string; what: string; more: string }[] = [
     { icon: '🏆', what: 'Kom med på topplistorna', more: 'i arkaden' },
     { icon: '👋', what: 'Ha vänner', more: 'se var de är, gå dit och bjud in dem till spel' },
     { icon: '🎨', what: 'Klä din figur', more: 'precis som du vill' },
-    { icon: '🔴', what: 'Sätt prickar', more: 'på önskeväggen' },
+    { icon: '🔴', what: 'Sätt upp lappar och prickar', more: 'på Idéväggen och önskeväggen' },
     { icon: '🪪', what: 'Var samma du överallt', more: 'namnet är bara ditt, och figuren följer med till alla dina enheter' },
 ];
 
@@ -29,6 +29,7 @@ export const WHY: Record<MembersOnly, string> = {
     friends: 'Vänner är för medlemmar',
     dots: 'Prickarna är för medlemmar',
     invite: 'Att bjuda in vänner är för medlemmar',
+    notes: 'Idéväggen är för medlemmar',
 };
 
 /** What a guest is told on the title screen, beside "Spela som gäst". */
