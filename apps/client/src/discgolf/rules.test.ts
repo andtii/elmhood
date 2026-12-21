@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MISSED, type GolfCard, type GolfPlayer, type GolfThrow } from '@elmhood/protocol';
-import { bearing, genitive, golfEvents, holeRows, LEAST, metres, names, PULL, pullOf, pullRoom, resultWord, SIDE, signSpot, statusOf, throwReach } from './rules.ts';
+import { bearing, genitive, golfEvents, holeRows, LEAST, metres, names, PULL, pullOf, pullRoom, resultWord, SIDE, signSpot, statusOf, throwPosition, throwReach } from './rules.ts';
 
 const player = (id: number, name: string, strokes: number[], more: Partial<GolfPlayer> = {}): GolfPlayer => ({ id, name, strokes, x: 0, y: 0, z: 0, done: false, ...more });
 const card = (more: Partial<GolfCard> = {}): GolfCard => ({ game: 1, board: 'b', hole: 0, turn: 1, players: [player(1, 'Du', [0]), player(2, 'Anna', [0])], flight: null, wind: { v: 1, from: 0 }, over: false, winners: [], v: 1, ...more });
@@ -10,6 +10,14 @@ const none = { to: '' as const, dist: 0 };
 it('requires a step to reach a landed disc but allows the full tee approach', () => {
     expect(throwReach(false)).toBeCloseTo(0.9);
     expect(throwReach(true)).toBe(3);
+});
+
+it('centres a side approach before aiming, once per tee entry and never at a landed disc', () => {
+    expect(throwPosition(true, 4, false)).toBe('walk');
+    expect(throwPosition(true, 2, false)).toBe('centre');
+    expect(throwPosition(true, 0, false)).toBe('aim');
+    expect(throwPosition(true, 0.3, true)).toBe('aim');
+    expect(throwPosition(false, 0.7, false)).toBe('aim');
 });
 
 describe('a pull of the disc', () => {

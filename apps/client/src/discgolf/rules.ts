@@ -7,6 +7,13 @@ import { GOLF_REACH, MISSED, type GolfCard } from '@elmhood/protocol';
 // inside the server limit for the hand and network delay.
 export const throwReach = (tee: boolean) => tee ? GOLF_REACH - 1 : 0.9;
 
+// The approach circle reaches past the mat and its sign. Centre only on entry,
+// leaving the player free to adjust their stance afterwards.
+export function throwPosition(tee: boolean, distance: number, ready: boolean) {
+    if (distance > throwReach(tee)) return 'walk';
+    return tee && !ready && distance > 0.05 ? 'centre' : 'aim';
+}
+
 /** How far (px) the disc is pulled back for 100 % power, and sideways for the most angle. */
 export const PULL = 130, SIDE = 90;
 /** A pull shorter than this (of full power) is taken back: nothing is thrown. */

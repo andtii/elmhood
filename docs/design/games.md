@@ -98,7 +98,7 @@ they turn:
 
 **Throwing.** On your turn you stand at your lie: the tee, or where your disc came to rest. You
 can walk there using the direction arrow or choose “Gå till discen” after a throw. On entering
-first person at a tee you face along the mat, toward the first bend or the basket.
+first person at a tee you stand in the centre of the mat facing the first bend or the basket.
 
 - **Desktop:** throw mode releases mouse look. Drag the scenery to aim, then pull the disc
   back for power and sideways for tilt. Release to throw. Space runs the timed meter instead,

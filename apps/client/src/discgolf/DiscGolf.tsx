@@ -25,7 +25,7 @@ import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
 import { GuideMarks, TEE_COLOUR, type Guide } from './guide.ts';
-import { bearing, throwReach } from './rules.ts';
+import { bearing, throwPosition, throwReach } from './rules.ts';
 import { discLies, tidyCard } from './news.ts';
 import { golfSounds } from './sounds.ts';
 import { Baskets } from './Baskets.tsx';
@@ -218,11 +218,14 @@ export const DiscGolf = component((ctx) => {
             const lx = tee ? hole.tee.x : mine.x, lz = tee ? hole.tee.z : mine.z;
             const d = Math.hypot(me.position.x - lx, me.position.z - lz);
             // not before the countdown is over: the server takes no throw until then
-            const ready = !travel.target && d <= throwReach(tee) && !!c.wind && myGame()?.phase === 'playing';
+            const position = throwPosition(tee, d, golf.ready);
+            const canThrow = !travel.target && !!c.wind && myGame()?.phase === 'playing';
+            if (canThrow && position === 'centre' && !travel.arrived && !jumpWait()) jumpToLie(c, mine, hole);
+            const ready = canThrow && position === 'aim';
             if (ready && !golf.ready && !tee && round.result?.kind === 'lie') round.result = null;
             golf.ready = ready;
             if (!ready && golf.charging) cancelPull();
-            const away = d <= throwReach(tee) ? 0 : Math.round(d);
+            const away = position === 'walk' ? Math.round(d) : 0;
             if (golf.toLie !== away) golf.toLie = away;
             const toBasket = Math.hypot(hole.basket.x - lx, hole.basket.z - lz);
             const style = toBasket <= PUTT_NEAR ? 'putt' : golf.hand;
