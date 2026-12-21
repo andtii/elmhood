@@ -39,3 +39,10 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
         expect(loaded.view).toHaveBeenCalledTimes(1);
     }
 });
+
+it('each preview cabinet loads its own playable definition', async () => {
+    const { CABINETS } = await import('./games/cabinets.ts');
+    for (const [id, cabinet] of Object.entries(CABINETS)) {
+        if ('load' in cabinet) expect((await cabinet.load()).definition(id).id).toBe(id);
+    }
+});

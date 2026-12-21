@@ -1,5 +1,6 @@
+import { arcadeRenderer, fitRenderer } from '../three.ts';
 import * as T from 'three';
-import { DPR, TOUCH } from '../../device.ts';
+import { TOUCH } from '../../device.ts';
 import { Algen, GOAL, SEASONS } from '../games/algen.ts';
 import { NX, NY } from '../games/algenPreview.ts';
 import { rng } from '../games/kit.ts';
@@ -88,10 +89,7 @@ export class ForestView {
     constructor(canvas: HTMLCanvasElement, start: () => void) {
         const el = this.element;
         el.className = 'elk';
-        this.renderer = new T.WebGLRenderer({ canvas, antialias: true });
-        this.renderer.setPixelRatio(Math.min(devicePixelRatio, DPR[1], 1.6));
-        this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = T.PCFShadowMap;
+        this.renderer = arcadeRenderer(canvas);
         this.light.castShadow = true;
         this.light.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048);
         this.light.shadow.normalBias = 0.018;
@@ -189,18 +187,13 @@ export class ForestView {
     }
 
     draw(g: Algen, t: number, phase: 'ready' | 'play' | 'over', record: string, remainder: number) {
-        const w = this.element.clientWidth,
-            h = this.element.clientHeight;
-        if (!w || !h) return;
+        const size = fitRenderer(this.renderer, this.element);
+        if (!size) return;
+        const { w, h } = size;
         const title = phase === 'ready',
             over = phase === 'over',
             aspect = w / h,
             narrow = aspect < 1.08;
-        if (
-            this.renderer.domElement.width !== Math.floor(w * this.renderer.getPixelRatio()) ||
-            this.renderer.domElement.height !== Math.floor(h * this.renderer.getPixelRatio())
-        )
-            this.renderer.setSize(w, h, false);
         if (this.previousPhase !== phase) {
             this.previousPhase = phase;
             this.element.dataset.phase = phase;

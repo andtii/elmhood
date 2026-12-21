@@ -1,3 +1,4 @@
+import { arcadeRenderer, fitRenderer } from '../three.ts';
 import { PinballCamera, playbackRate } from './camera.ts';
 import * as T from 'three';
 import { R, type Ball, type Flipper } from '../games/flipper.ts';
@@ -67,9 +68,7 @@ export class PinballView {
     private current?: Flipper;
 
     constructor(game: Flipper, canvas: HTMLCanvasElement, start: () => void) {
-        this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
-        this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = T.PCFShadowMap;
+        this.renderer = arcadeRenderer(canvas);
         const p = this.parts = new Parts(game.table);
         this.sparks = sparks(p);
         this.updateWorld = world(p);
@@ -124,13 +123,9 @@ export class PinballView {
         if (this.current !== game) this.bind(game);
         const dt = Math.min(.1, t - this.last);
         this.last = t;
-        const w = this.element.clientWidth, h = this.element.clientHeight;
-        if (!w || !h) return;
-        const scale = Math.min(devicePixelRatio, 2, Math.sqrt(2700000 / (w * h)));
-        const canvas = this.renderer.domElement;
-        if (canvas.width !== Math.floor(w * scale) || canvas.height !== Math.floor(h * scale)) {
-            this.renderer.setSize(w * scale, h * scale, false);
-        }
+        const size = fitRenderer(this.renderer, this.element);
+        if (!size) return;
+        const { w, h } = size;
         this.camera.aspect = w / h;
         // Between slow-motion ticks the shooter lane is a straight, unobstructed run.
         const first = game.balls[0];

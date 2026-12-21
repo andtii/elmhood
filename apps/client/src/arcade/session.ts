@@ -6,8 +6,7 @@
 // Loaded on entry. Only the open machine requests its 3D view and rules.
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
-import { watched } from '../version/watch.ts';
-import { CABINETS } from './games/cabinets.ts';
+import { CABINETS, type FullScreen, type GameView } from './games/cabinets.ts';
 import { DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
 import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
 import { Link } from './link.ts';
@@ -16,27 +15,12 @@ import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
 
-interface GameView {
-    element: HTMLElement;
-    playbackRate?: number;
-    toggleCamera?(): void;
-    draw(game: Game, t: number, phase: Session['phase'], record: string, remainder: number): void;
-    dispose(): void;
-}
-interface FullScreen {
-    view(game: Game, canvas: HTMLCanvasElement, start: () => void): GameView;
-    begin(game: Game): void;
-    definition(id: string): GameDef;
-}
-const loadAlgen = watched(() => import('./algen/play.ts'));
-const loadPinball = watched(() => import('./pinball/play.ts'));
-
 /** Resolve the code first. The HUD can cancel before we allocate a renderer or bind input. */
 export async function prepareSession(id: string): Promise<() => Session> {
     const def = CABINETS[id];
     if (!def) throw new Error('Unknown arcade game: ' + id);
     if ('make' in def) return () => new Session(def);
-    const module = 'preview' in def ? await loadAlgen() : await loadPinball();
+    const module = await def.load();
     return () => new Session(module.definition(id), module);
 }
 
