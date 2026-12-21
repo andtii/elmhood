@@ -3,7 +3,8 @@
 // `Del av #n` in the pull request, and the develop board (develop.ts `pullsNaming`) then shows the pull
 // request on that epic. Pure, tested in prEpic.test.ts. The epics are on GitHub (label `epic`).
 /** The epics by what they are about: number on GitHub, and the paths of the code that is theirs. A
- *  file goes to the epic with the longest matching path; town tiles by how far out they are. */
+ *  file goes to the epic with the longest matching path; town tiles by how far out they are. An epic
+ *  made on the board says its own folders in its text (`### Mappar`, developTypes.ts `pathsOf`). */
 export const EPIC_PATHS: Record<number, string[]> = {
     // Operational excellence
     861: ['.github/', 'deploy/', 'tools/scripts/', ...client('admin', 'develop', 'tasks', 'version', 'mobile', 'touch', 'hud', 'net', 'meter', 'chart')],
@@ -38,21 +39,22 @@ export const VILLAGE_TILES = 12;
 const NEUTRAL = /^(docs|news)\/|^[^/]+\.md$|^pnpm-lock\.yaml$|^package\.json$/;
 
 /** The epic one changed file is about, if any. */
-export function fileEpic(path: string): number | undefined {
+export function fileEpic(path: string, own: Record<number, string[]> = {}): number | undefined {
     if (NEUTRAL.test(path)) return undefined;
     const tile = /^town\/tiles\/([+-]\d+)_([+-]\d+)\//.exec(path);
     if (tile) return Math.max(Math.abs(Number(tile[1])), Math.abs(Number(tile[2]))) >= VILLAGE_TILES ? VILLAGES_EPIC : TOWN_EPIC;
     let best: number | undefined, length = 0;
-    for (const [epic, paths] of Object.entries(EPIC_PATHS)) {
+    // an epic's own folders (its section Mappar) before the ones here, on the same length
+    for (const map of [own, EPIC_PATHS]) for (const [epic, paths] of Object.entries(map)) {
         for (const p of paths) if (path.startsWith(p) && p.length > length) { best = Number(epic); length = p.length; }
     }
     return best;
 }
 
 /** The epic most of the files are about; none on a tie, or if none is about any. */
-export function epicOfFiles(files: string[]): number | undefined {
+export function epicOfFiles(files: string[], own: Record<number, string[]> = {}): number | undefined {
     const count = new Map<number, number>();
-    for (const f of files) { const e = fileEpic(f); if (e !== undefined) count.set(e, (count.get(e) ?? 0) + 1); }
+    for (const f of files) { const e = fileEpic(f, own); if (e !== undefined) count.set(e, (count.get(e) ?? 0) + 1); }
     const [first, second] = [...count].sort((a, b) => b[1] - a[1]);
     return first && (!second || first[1] > second[1]) ? first[0] : undefined;
 }
@@ -80,9 +82,9 @@ export function withPrEpic(body: string | null, epic: number, reason: EpicReason
 }
 
 /** Which epic: the one the named issues are part of (the first that is an open epic), else the files'. */
-export function pickEpic(issueParents: (number | undefined)[], files: string[], epics: Set<number>): { epic: number; reason: EpicReason } | undefined {
+export function pickEpic(issueParents: (number | undefined)[], files: string[], epics: Set<number>, own: Record<number, string[]> = {}): { epic: number; reason: EpicReason } | undefined {
     const fromIssue = issueParents.find((p) => p !== undefined && epics.has(p));
     if (fromIssue !== undefined) return { epic: fromIssue, reason: 'issue' };
-    const fromFiles = epicOfFiles(files);
+    const fromFiles = epicOfFiles(files, own);
     return fromFiles !== undefined && epics.has(fromFiles) ? { epic: fromFiles, reason: 'files' } : undefined;
 }

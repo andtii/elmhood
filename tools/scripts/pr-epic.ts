@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { githubRest, orNull } from '../../packages/protocol/src/githubRest.ts';
 import { parentOf } from '../../packages/protocol/src/develop.ts';
+import { pathsOf } from '../../packages/protocol/src/developTypes.ts';
 import { hasEpic, namedIssues, pickEpic, withPrEpic } from '../../packages/protocol/src/prEpic.ts';
 
 const print = process.argv.includes('--print');
@@ -17,7 +18,10 @@ const gh = githubRest({ repo, token, userAgent: 'elmhood-pr-epic' });
 type Pull = { number: number; title: string; body: string | null; draft?: boolean };
 type Issue = { number: number; body: string | null; pull_request?: unknown };
 
-const epics = new Set((await gh<Issue[]>('GET', '/issues?labels=epic&state=open&per_page=100')).filter((i) => !i.pull_request).map((i) => i.number));
+const open = (await gh<Issue[]>('GET', '/issues?labels=epic&state=open&per_page=100')).filter((i) => !i.pull_request);
+const epics = new Set(open.map((i) => i.number));
+/** the folders each epic names itself (made on the board: its section Mappar) */
+const own = Object.fromEntries(open.map((i) => [i.number, pathsOf(i.body)]).filter(([, p]) => (p as string[]).length));
 const pulls = await gh<Pull[]>('GET', '/pulls?state=open&per_page=100');
 for (const pr of pulls) {
     if (hasEpic(pr.body)) continue;
@@ -28,7 +32,7 @@ for (const pr of pulls) {
         return i && !i.pull_request ? parentOf(i.body) : undefined;
     }));
     const files = (await gh<{ filename: string }[]>('GET', `/pulls/${pr.number}/files?per_page=100`)).map((f) => f.filename);
-    const pick = pickEpic(parents, files, epics);
+    const pick = pickEpic(parents, files, epics, own);
     if (!pick) { console.log(`#${pr.number}: no epic`); continue; }
     console.log(`#${pr.number}: epic #${pick.epic} (${pick.reason})${print ? ' [--print: not written]' : ''}`);
     if (!print) await gh('PATCH', `/pulls/${pr.number}`, { body: withPrEpic(pr.body, pick.epic, pick.reason) });

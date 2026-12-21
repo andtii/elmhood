@@ -52,3 +52,15 @@ test('the line is the board\'s own: the epic\'s card shows the pull request', ()
     assert.ok(!hasEpic('Önskan saknas'));
     assert.deepEqual(pullsNaming(867, [{ number: 5, title: 'x', body, html_url: '', draft: false } as never]), [5]);
 });
+
+test('an epic made on the board names its own folders, and they count first', async () => {
+    const { newIssueText, pathsOf, textOf } = await import('./developTypes.ts');
+    const body = newIssueText('Allt om tunnlar.', ['En tunnel under järnvägen'], null, ['apps/client/src/tunnels/', '../hemligt', 'har mellanslag/']);
+    assert.deepEqual(pathsOf(body), ['apps/client/src/tunnels/']);
+    assert.equal(textOf(body), 'Allt om tunnlar.');
+    assert.deepEqual(pathsOf('Text\n\n### Mappar\n\n- `town/radio/`\n- apps/client/src/music/\n\n---\n_footer_'), ['town/radio/', 'apps/client/src/music/']);
+    const own = { 880: ['apps/client/src/tunnels/'], 881: ['apps/client/src/radio/'] };
+    assert.equal(fileEpic('apps/client/src/tunnels/Tunnel.tsx', own), 880);
+    assert.equal(fileEpic('apps/client/src/radio/Radio.tsx', own), 881);
+    assert.deepEqual(pickEpic([], ['apps/client/src/tunnels/a.ts', 'apps/client/src/tunnels/b.ts'], new Set([880]), own), { epic: 880, reason: 'files' });
+});

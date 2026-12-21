@@ -77,7 +77,29 @@ export type Task = { n: number; title: string; by: string; at: number };
 export type MyTasks = { tasks: Task[] };
 
 /** The most a new issue's title, text and checklist may hold (characters, lines). */
-export const NEW_ISSUE = { title: 120, text: 8000, checks: 60, check: 200 };
+export const NEW_ISSUE = { title: 120, text: 8000, checks: 60, check: 200, paths: 20, path: 120 };
+
+/** An epic's folders: pull requests that mostly change files under them are put on the epic by
+ *  themselves (prEpic.ts). In the issue as a section `### Mappar` with one path per line. */
+export const PATHS_HEADING = 'Mappar';
+const PATHS_TITLE = /^#{1,6}\s*Mappar\s*$/i;
+/** a folder or file in the repository: no spaces, no way up */
+export const isRepoPath = (p: string) => /^[\w.+-]+(\/[\w.+-]+)*\/?$/.test(p) && !p.split('/').includes('..');
+const pathLine = (l: string) => l.replace(/^\s*[-*]\s*/, '').replace(/`/g, '').trim();
+
+/** The epic's folders from its text (the section `### Mappar`). */
+export function pathsOf(body: string | null): string[] {
+    const lines = (body ?? '').split('\n');
+    const at = lines.findIndex((l) => PATHS_TITLE.test(l));
+    if (at < 0) return [];
+    const out: string[] = [];
+    for (const l of lines.slice(at + 1)) {
+        if (/^\s*#/.test(l) || /^---\s*$/.test(l)) break;
+        const p = pathLine(l);
+        if (p && isRepoPath(p)) out.push(p);
+    }
+    return out.slice(0, NEW_ISSUE.paths);
+}
 
 /** A line of a checklist: `- [ ] Gör så` or `- [x] Gjort`. */
 const CHECK_LINE = /^(\s*[-*] \[)([ xX])(\]\s+)(.*)$/;
@@ -94,7 +116,17 @@ export function checklistOf(body: string): { text: string; done: boolean }[] {
 
 /** An issue's text without its checklist (and its heading "Klart när") and without the line that ties it to an epic. */
 export function textOf(body: string): string {
-    return body.split('\n').filter((l) => !CHECK_LINE.test(l) && !/^\s*Del av #\d+\s*$/i.test(l) && !/^#{1,6}\s*Klart när\s*$/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return withoutPaths(body).split('\n').filter((l) => !CHECK_LINE.test(l) && !/^\s*Del av #\d+\s*$/i.test(l) && !/^#{1,6}\s*Klart när\s*$/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** The text without the section `### Mappar` (the board shows the folders by themselves). */
+function withoutPaths(body: string): string {
+    const lines = body.split('\n');
+    const at = lines.findIndex((l) => PATHS_TITLE.test(l));
+    if (at < 0) return body;
+    let end = at + 1;
+    while (end < lines.length && !/^\s*#/.test(lines[end]) && !/^---\s*$/.test(lines[end]) && (!lines[end].trim() || isRepoPath(pathLine(lines[end])))) end++;
+    return [...lines.slice(0, at), ...lines.slice(end)].join('\n');
 }
 
 /** Tick or untick the `i`th line of the checklist; the text unchanged when there is none. */
@@ -114,8 +146,9 @@ export function withEpic(body: string, n: number | null): string {
 }
 
 /** A new issue's text: what it is, its checklist (a plan, or what done means), its epic. */
-export function newIssueText(text: string, checks: string[], epic: number | null): string {
+export function newIssueText(text: string, checks: string[], epic: number | null, paths: string[] = []): string {
     const list = checks.map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean).map((c) => `- [ ] ${c}`);
-    const body = [text.trim(), list.length ? `### Klart när\n\n${list.join('\n')}` : ''].filter(Boolean).join('\n\n');
+    const folders = paths.filter(isRepoPath).slice(0, NEW_ISSUE.paths).map((p) => `- \`${p}\``);
+    const body = [text.trim(), list.length ? `### Klart när\n\n${list.join('\n')}` : '', folders.length ? `### ${PATHS_HEADING}\n\n${folders.join('\n')}` : ''].filter(Boolean).join('\n\n');
     return withEpic(body, epic);
 }
