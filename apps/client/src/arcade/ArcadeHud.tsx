@@ -6,7 +6,7 @@ import { PromptButton } from '../hud/PromptButton.tsx';
 import { TOUCH } from '../device.ts';
 import type { Pad } from './games/types.ts';
 import { arcadePress, arcadeUi } from './store.ts';
-import type { Session } from './session.ts';
+import type { Practice, Session } from './session.ts';
 import './arcade.css';
 import { watched } from '../version/watch.ts';
 
@@ -36,7 +36,7 @@ function TouchPad(props: { s: Session }) {
     );
 }
 
-export const ArcadeHud = component((ctx) => {
+export const ArcadeHud = component<{ practice?: Practice }>((ctx) => {
     // the session lives outside the signal (a canvas mustn't be proxied); `v` redraws
     const st = ctx.signal({ v: 0 });
     let session: Session | null = null;
@@ -62,7 +62,7 @@ export const ArcadeHud = component((ctx) => {
         document.exitPointerLock?.();
         const token = generation;
         const active = () => generation === token && arcadeUi.open && arcadeUi.game === id;
-        loadSession().then(lib => active() ? lib.prepareSession(id) : null).then(create => {
+        loadSession().then(lib => active() ? lib.prepareSession(id, ctx.props.practice) : null).then(create => {
             if (!create || !active()) return;
             session = create();
             session.onClose = close;

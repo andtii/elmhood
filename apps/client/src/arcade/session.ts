@@ -15,11 +15,12 @@ import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
 
+export type Practice = { partner?: { held: Pad; hits: Pad } };
+
 /** Resolve the code first. The HUD can cancel before we allocate a renderer or bind input. */
-export async function prepareSession(id: string, practice = false): Promise<() => Session> {
+export async function prepareSession(id: string, practice?: Practice): Promise<() => Session> {
     const def = CABINETS[id];
     if (!def) throw new Error('Unknown arcade game: ' + id);
-    if ('make' in def) return () => new Session(def, undefined, practice);
     const module = await def.load();
     return () => new Session(module.definition(id), module, practice);
 }
@@ -52,8 +53,7 @@ export class Session {
         this.tap(key);
     }
     private demoPad: Pad = NO_PAD;
-    partner?: Pad;
-    private previousPartner = NO_PAD;
+    private get partner() { return this.practice?.partner; }
     get seats(): CabinetControls['seats'] {
         if (this.partner) return 'local';
         if (!this.link?.together) return this.link?.refused ? 'full' : 'solo';
@@ -73,7 +73,7 @@ export class Session {
     private heard = false;
     onClose: () => void = () => {};
 
-    constructor(readonly def: GameDef, private readonly module?: FullScreen, private readonly practice = false) {
+    constructor(readonly def: GameDef, private readonly module?: FullScreen, private readonly practice?: Practice) {
         this.game = this.def.make(this.seed);
         if (module && this.canvas.getContext('webgl2', { antialias: true })) {
             this.view = module.view(this.game, this.canvas, () => this.tap('a'), this);
@@ -149,8 +149,8 @@ export class Session {
             let seats = link?.pads(held, hit, this.def.seats ?? 1);
             if (!seats && this.partner) {
                 const other = this.partner;
-                seats = { pads: [held, other], hits: [hit, pressed(other, this.previousPartner)] };
-                this.previousPartner = { ...other };
+                seats = { pads: [held, other.held], hits: [hit, other.hits] };
+                other.hits = { ...NO_PAD };
             }
             const anyA = hit.a || !!seats?.hits.some((h, i) => i > 0 && h?.a);
             if (this.phase === 'ready') {

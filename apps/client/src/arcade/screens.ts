@@ -1,5 +1,4 @@
-// The arcade's screens: each game on a canvas of its own at its full 240 × 320 (its attract loop,
-// played by its demo player or drawn as an animated pinball card), redrawn often where a player stands near one of its machines
+// The arcade's animated cabinet cards use 240 × 320 canvases. We redraw them often nearby
 // and seldom far off; the wall screens' panels round a game (its name, tag and best score) in
 // one sharper texture, drawn again only when what they say changes; the top list on a screen
 // of its own. All through the picture tube's material (crt.ts).
@@ -20,7 +19,7 @@ const WHOLE: Cell = { u0: 0, v0: 0, u1: 1, v1: 1 };
 
 type Screen = {
     id: string; canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshBasicMaterial;
-    /** s since it was last drawn; its game steps by that much when it is */
+    /** seconds since the last redraw */
     since: number;
 };
 
@@ -58,7 +57,7 @@ export class Screens {
 
     constructor(gameIds: string[], shows: string[]) {
         const ids = [...new Set(gameIds)].filter((id) => CABINETS[id]);
-        ids.forEach((id, i) => {
+        ids.forEach(id => {
             const { c, g } = canvasOf(GW, GH), tex = texOf(c, true);
             this.games.set(id, { id, canvas: c, g, tex, mat: crtMaterial(tex, { lines: GH, curve: 0.045, bright: 1.3 }), since: 0.5 });
         });
