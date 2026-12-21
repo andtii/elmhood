@@ -334,8 +334,11 @@ test('only our own pages, only JSON, only what there is', async () => {
     assert.equal((await call('/email', { method: 'PUT', headers: { ...type, origin: ORIGIN }, body: '{}' })).status, 405);
     for (const path of ['/nope', '/constructor', '/email', '/delete']) assert.equal((await call(path, {})).status, 404, path);
     // not set up: nothing to sign in with, but the guest's own things work
-    const off = town({ sendCode: undefined });
-    assert.deepEqual((await off.browser().info()).can, { email: false, google: false, passkey: false });
+    const off = town({ sendCode: undefined, members: true });
+    // (members only means nothing where nobody can become one)
+    assert.deepEqual((await off.browser().info()).can, { email: false, google: false, passkey: false, members: false });
+    assert.equal((await town({ members: true }).browser().info()).can.members, true);
+    assert.equal((await town().browser().info()).can.members, false);
     assert.equal((await off.browser().post('/email', { email: 'a@b.se', age13: true })).status, 404);
     assert.equal((await off.browser().post('/passkey/ask')).status, 404);
     assert.equal((await off.browser().post('/logout')).status, 200);

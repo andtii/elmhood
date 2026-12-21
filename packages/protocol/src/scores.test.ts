@@ -6,7 +6,9 @@ import { ARCADE_GAMES, handleScores, memoryScoreStore, mergeTop, paceLimit, PLAY
 
 const T0 = 1_800_000_000_000;
 
-async function hall(...who: [string, PlayerKind][]) {
+const hall = (...who: [string, PlayerKind][]) => hallWith({}, ...who);
+
+async function hallWith(cfg: { members?: boolean }, ...who: [string, PlayerKind][]) {
     const players = memoryPlayerStore();
     for (const [name, kind] of who) {
         const p: PlayerRow = { id: `id-${name}`, pid: `p_${name}`, kind, name, nameKey: name.toLowerCase(), look: '', ...PLAIN };
@@ -22,12 +24,32 @@ async function hall(...who: [string, PlayerKind][]) {
             headers: { cookie: `${SESSION_COOKIE}=secret-${as}`, 'content-type': 'application/json', origin: 'https://elmhood.com', ...extra },
             body: JSON.stringify(body),
         });
-        const res = await handleScores(req, players, store, {}, now);
+        const res = await handleScores(req, players, store, cfg, now);
         return { status: res.status, body: (await res.json()) as ScoresReply & { error?: string } };
     };
-    const get = async () => (await (await handleScores(new Request(`https://elmhood.com${SCORES_PATH}`), players, store, {}, now)).json()) as ScoresReply;
-    return { post, get, players, later: (s: number) => { now += s * 1000; } };
+    const get = async () => (await (await handleScores(new Request(`https://elmhood.com${SCORES_PATH}`), players, store, cfg, now)).json()) as ScoresReply;
+    return { post, get, players, store, later: (s: number) => { now += s * 1000; } };
 }
+
+test('scores: where accounts can be made, the lists are the members\' alone', async () => {
+    const h = await hallWith({ members: true }, ['gus', 'guest'], ['bo', 'account']);
+    // a guest's score from before (no kind) and one an account had before it was kept
+    h.store.rows = { tegelkross: [{ pid: 'p_old', name: 'old', score: 9000, at: T0 / 1000 }] };
+    const g = await h.post('gus', { game: 'tegelkross', score: 1200 });
+    assert.equal(g.status, 403);
+    assert.equal((g.body as { code?: string }).code, 'guest');
+    assert.match(g.body.error!, /medlemmar/);
+    assert.deepEqual((await h.get()).top, {});
+    const b = await h.post('bo', { game: 'tegelkross', score: 800 });
+    assert.equal(b.status, 200);
+    assert.equal(b.body.place, 1);
+    assert.deepEqual(b.body.top.tegelkross!.map((e) => [e.name, e.score, e.kind]), [['bo', 800, 'account']]);
+    // the old entry is gone from the store too, so it never takes a member's place
+    assert.deepEqual(h.store.rows.tegelkross!.map((e) => e.name), ['bo']);
+    // without it, a guest is on the list as before
+    const open = await hall(['gus', 'guest']);
+    assert.equal((await open.post('gus', { game: 'tegelkross', score: 1200 })).status, 200);
+});
 
 test('scores: one entry per player, their best, best first', () => {
     let l = mergeTop([], { pid: 'a', name: 'ann', score: 50, at: 1 });

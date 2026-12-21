@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cookieValue, handleJoin, handleProfile, memoryPlayerStore, PLAIN, SESSION_COOKIE, type JoinReply } from './accounts.ts';
+import { cookieValue, guestLook, handleJoin, handleProfile, memoryPlayerStore, PLAIN, SESSION_COOKIE, type JoinReply } from './accounts.ts';
 import { verifyJoinToken, type JoinClaims } from './jointoken.ts';
 import { DEFAULT_LOOK, decodeLook, encodeLook } from './look.ts';
 import { parseBlocklist } from './names.ts';
@@ -127,6 +127,40 @@ test('the first join keeps this device\'s figure; a later one never overwrites t
     // junk is no look at all
     const r4 = await handleJoin(join({ name: 'Cy', look: '<script>' }), store, { key: KEY }, 'ip2', NOW);
     assert.equal(((await r4.json()) as JoinReply).look, '');
+});
+
+test('where the wardrobe is for members, a guest wears the figure it is given', async () => {
+    const store = memoryPlayerStore();
+    const cfg = { key: KEY, members: true };
+    // a new guest: never this device's figure, but one of its own, the same every time
+    const r1 = await handleJoin(join({ name: 'Gus', look: 'k12530000' }), store, cfg, 'ip', NOW);
+    const j1 = (await r1.json()) as JoinReply;
+    assert.equal(j1.look, guestLook(j1.pid));
+    assert.ok(decodeLook(j1.look, true));
+    assert.equal(guestLook(j1.pid), guestLook(j1.pid));
+    const cookie = cookieOf(r1);
+    // the wardrobe is refused, a rename is not
+    const look = encodeLook({ ...DEFAULT_LOOK, hat: 'sunhat' });
+    const no = await handleProfile(profile({ look }, { cookie }), store, cfg, NOW);
+    assert.equal(no.status, 403);
+    assert.equal(((await no.json()) as { code?: string }).code, 'guest');
+    assert.equal(store.rows.players[0]!.look, j1.look);
+    assert.equal((await handleProfile(profile({ name: 'Gustav' }, { cookie }), store, cfg, NOW)).status, 200);
+    // sending its own figure back is no change
+    assert.equal((await handleProfile(profile({ look: j1.look }, { cookie }), store, cfg, NOW)).status, 200);
+    // a guest with no figure yet is given one, not this device's
+    store.rows.players[0]!.look = '';
+    const j2 = (await (await handleJoin(join({ look: 'k12530000' }, { cookie }), store, cfg, 'ip', NOW)).json()) as JoinReply;
+    assert.equal(j2.look, guestLook(j1.pid));
+    // a guest who dressed before keeps that figure
+    store.rows.players[0]!.look = look;
+    const j3 = (await (await handleJoin(join({}, { cookie }), store, cfg, 'ip', NOW)).json()) as JoinReply;
+    assert.equal(j3.look, look);
+    // an account dresses as it likes
+    store.rows.players[0]!.kind = 'account';
+    const hat = encodeLook({ ...DEFAULT_LOOK, hat: 'cap' });
+    assert.equal((await handleProfile(profile({ look: hat }, { cookie }), store, cfg, NOW)).status, 200);
+    assert.equal(store.rows.players[0]!.look, hat);
 });
 
 test('PUT /api/profile changes the look and name of the cookie\'s player and signs them', async () => {
