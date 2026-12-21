@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAIN, SESSION_COOKIE, type Role } from './accounts.ts';
 import { memoryAdminStore } from './admin.ts';
-import { cachedGitHub, cardsOf, routineClaude, categoryOf, claudeText, CLAUDE_LABEL, handleDevelop, memoryAssignments, parentOf, PROGRESS_LABEL, pullsNaming, statusOf, taskMail, workType, type Claude, type DevelopStore, type GhIssueRow, type GhPullRow, type GitHub, type Mail } from './develop.ts';
+import { cachedGitHub, cardsOf, pullCards, READ_ONLY, READ_ONLY_CACHE_MS, routineClaude, categoryOf, claudeText, CLAUDE_LABEL, handleDevelop, memoryAssignments, parentOf, PROGRESS_LABEL, pullsNaming, statusOf, taskMail, workType, type Claude, type DevelopStore, type GhIssueRow, type GhPullRow, type GitHub, type Mail } from './develop.ts';
 import { checklistOf, newIssueText, pathsOf, textOf, withCheck, withEpic, type DevelopView, type IssueView, type MyTasks } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { nameKey } from './names.ts';
@@ -15,7 +15,7 @@ const issue = (n: number, title: string, more: Partial<GhIssueRow> = {}): GhIssu
     number: n, title, state: 'open', body: '', html_url: `https://github.com/andtii/elmhood/issues/${n}`,
     created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-02T10:00:00Z', labels: [], ...more,
 });
-const pull = (n: number, title: string, body = ''): GhPullRow => ({ number: n, title, body, head: { ref: `core/x${n}` } });
+const pull = (n: number, title: string, body = '', sha?: string): GhPullRow => ({ number: n, title, body, html_url: `https://github.com/andtii/elmhood/pull/${n}`, head: { ref: `core/x${n}`, ...(sha ? { sha } : {}) } });
 
 test('work types: a label wins, else parts or a task list make an epic, words of something wrong a bug', () => {
     assert.deepEqual(workType(issue(1, 'Tåget kraschar', { labels: [{ name: 'story' }] }), false), { type: 'story', set: true });
@@ -117,11 +117,12 @@ test('the cache keeps the lists a while and forgets them after a change', async 
 
 // ---- the API ---------------------------------------------------------------------------------
 
-function fakeGitHub(rows: GhIssueRow[], pulls: GhPullRow[] = []) {
+function fakeGitHub(rows: GhIssueRow[], pulls: GhPullRow[] = [], prFiles: Record<number, string[]> = {}, canWrite = true) {
     const done: string[] = [];
     const find = (n: number) => rows.find((i) => i.number === n) ?? null;
     const gh: GitHub & { done: string[]; fail: boolean } = {
-        repo: 'andtii/elmhood', done, fail: false,
+        repo: 'andtii/elmhood', done, fail: false, canWrite,
+        files: async (n) => { done.push(`files ${n}`); return prFiles[n] ?? []; },
         issues: async () => { if (gh.fail) throw new Error('down'); return rows; },
         pulls: async () => pulls,
         issue: async (n) => find(n),
@@ -349,4 +350,62 @@ test('creating issues, tying them to epics and ticking a checklist', async () =>
         assert.equal((await w.as('Mod').post(path, body)).status, 403);
         assert.equal((await w.as(null).post(path, body)).status, 401);
     }
+});
+
+test('open pull requests on their epics: their own line, an issue they name, else their files', async () => {
+    const rows = [
+        issue(861, 'Operational excellence', { labels: ['epic'] }),
+        issue(867, 'Fordon och resor', { labels: ['epic'] }),
+        issue(880, 'Tunnlar', { labels: ['epic'], body: 'Under järnvägen.\n\n### Mappar\n\n- `apps/client/src/tunnels/`' }),
+        issue(870, 'Gammal epic', { labels: ['epic'], state: 'closed' }),
+        issue(837, 'Radion hackar', { body: 'Del av #867' }),
+    ];
+    const pulls = [
+        pull(1, 'Snabbare', 'Del av #861'),
+        pull(2, 'Fixar radion', 'Önskan: #837', 'a'),
+        pull(3, 'Tåg', 'Inget nämnt', 'b'),
+        pull(4, 'Tunnel', '', 'c'),
+        pull(5, 'Bara Game.tsx', '', 'd'),
+        pull(6, 'Till en stängd epic', 'Del av #870', 'e'),
+    ];
+    const gh = fakeGitHub(rows, pulls, { 3: ['apps/client/src/trains/plan.ts'], 4: ['apps/client/src/tunnels/Tunnel.tsx'], 5: ['apps/client/src/Game.tsx'] });
+    const cards = cardsOf(rows, pulls, new Map());
+    const got = await pullCards(gh, pulls, rows, cards);
+    assert.deepEqual(got.map((p) => [p.n, p.epic, p.how]), [[1, 861, 'line'], [2, 867, 'issue'], [3, 867, 'files'], [4, 880, 'files'], [5, undefined, undefined], [6, undefined, undefined]]);
+    assert.equal(got[0].url, 'https://github.com/andtii/elmhood/pull/1');
+    // files only where nothing else said
+    assert.deepEqual(gh.done.filter((d) => d.startsWith('files')).sort(), ['files 3', 'files 4', 'files 5', 'files 6']);
+});
+
+test('without a token the board reads, and only assigning (kept by the game) changes anything', async () => {
+    const w = await world();
+    (w.gh as { canWrite: boolean }).canWrite = false;
+    const anna = await w.player('Anna', 'account', 'admin');
+    await w.player('Elsa', 'account', 'admin');
+    const v = await (await anna.get()).json() as DevelopView;
+    assert.equal(v.readOnly, true);
+    assert.ok(v.cards.length > 0);
+    assert.deepEqual(v.pulls.map((p) => p.n), [9]);
+    for (const [path, body] of [['/move', { n: 1, to: 'done' }], ['/create', { type: 'story', title: 'Något nytt' }], ['/check', { n: 1, i: 0, done: true }], ['/epic', { n: 1, epic: null }], ['/type', { n: 1, type: 'bug' }]] as const) {
+        const r = await anna.post(path, body);
+        assert.equal(r.status, 503, path);
+        assert.equal(((await r.json()) as { error: string }).error, READ_ONLY);
+    }
+    assert.equal((await anna.post('/assign', { n: 1, pid: 'p_Elsa' })).status, 200);
+    assert.ok(!w.gh.done.some((d) => d.startsWith('comment')), 'nothing written to GitHub');
+});
+
+test('the cache: kept for its time, the last lists when GitHub says no, files by their head', async () => {
+    let t = 0, calls = 0, down = false;
+    const base = fakeGitHub([issue(1, 'a')], [pull(2, 'b')], { 2: ['x.ts'] });
+    const inner: GitHub = { ...base, issues: async () => { calls++; if (down) throw new Error('403 rate limit'); return [issue(1, 'a')]; } };
+    const gh = cachedGitHub(inner, () => t, READ_ONLY_CACHE_MS);
+    await gh.issues(10); t = 4 * 60_000; await gh.issues(10);
+    assert.equal(calls, 1);
+    t = 6 * 60_000; down = true;
+    assert.deepEqual((await gh.issues(10)).map((i) => i.number), [1]);
+    assert.equal(calls, 2);
+    await gh.files(2, 'sha1'); await gh.files(2, 'sha1'); await gh.files(2, 'sha2');
+    assert.equal(base.done.filter((d) => d === 'files 2').length, 2);
+    assert.equal(gh.canWrite, true);
 });

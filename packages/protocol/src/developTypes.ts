@@ -61,9 +61,20 @@ export type DevelopView = {
     cards: Card[];
     /** a Claude session can be started from here (the routine's secrets are set) */
     claude: boolean;
+    /** the open pull requests, each on the epic it belongs to when one is found */
+    pulls: PullCard[];
+    /** no GitHub token yet: the board only reads (public issues and pull requests, a few minutes old) */
+    readOnly: boolean;
     /** GitHub could not be asked: why */
     error?: string;
 };
+
+/** How a pull request's epic was found: its own line `Del av #n`, an issue it names, or its files. */
+export type PullEpicHow = 'line' | 'issue' | 'files';
+export const PULL_EPIC_HOW: Record<PullEpicHow, string> = { line: 'raden i pull requesten', issue: 'via issuet den nämner', files: 'efter filerna den ändrar' };
+
+/** An open pull request on the board. */
+export type PullCard = { n: number; title: string; url: string; draft: boolean; epic?: number; how?: PullEpicHow };
 
 /** One issue opened: its text and its comments (newest last). */
 export type IssueView = { n: number; body: string; comments: { by: string; at: number; text: string }[] };

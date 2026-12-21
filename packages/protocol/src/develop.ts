@@ -11,10 +11,11 @@ import { githubRest, orNull } from './githubRest.ts';
 import { isJson, jsonReply, sameOrigin } from './api.ts';
 import { cookieValue, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { staffOf, type AdminStore } from './admin.ts';
-import { checklistOf, DEVELOP_PATH, epicLineOf, isRepoPath, NEW_ISSUE, newIssueText, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type Status, type Task, type WorkType } from './developTypes.ts';
+import { checklistOf, DEVELOP_PATH, epicLineOf, isRepoPath, NEW_ISSUE, newIssueText, pathsOf, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type PullCard, type Status, type Task, type WorkType } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { NOTE_LABEL } from './noteIssues.ts';
 import { DONE_LABEL, partOf, wishTitle } from './wishes.ts';
+import { namedIssues, pickEpic } from './prEpic.ts';
 
 /** The label of an issue somebody is at. */
 export const PROGRESS_LABEL = 'pågår';
@@ -35,12 +36,16 @@ export type GhIssueRow = {
     number: number; title: string; state: string; body: string | null; html_url: string;
     created_at: string; updated_at: string; labels: GhLabel[]; assignees?: unknown[]; pull_request?: unknown;
 };
-export type GhPullRow = { number: number; title: string; body: string | null; head: { ref: string } };
+export type GhPullRow = { number: number; title: string; body: string | null; html_url: string; draft?: boolean; head: { ref: string; sha?: string } };
 export type GhComment = { user: { login: string } | null; created_at: string; body: string | null };
 
 /** What the board needs of GitHub: the Worker's is fetch with a token (deploy/cloudflare/src/develop.ts). */
 export interface GitHub {
     readonly repo: string;
+    /** false without a token: only the reading methods work */
+    readonly canWrite: boolean;
+    /** the files a pull request changes (at its head `sha`, which is how they are kept) */
+    files(n: number, sha: string): Promise<string[]>;
     /** issues and pull requests, open and closed, newest changed first, at most `most` */
     issues(most: number): Promise<GhIssueRow[]>;
     /** open pull requests */
@@ -56,13 +61,18 @@ export interface GitHub {
 }
 
 /** GitHub's REST API for one repository, with a fine-grained token (Issues: read and write,
- *  Pull requests: read). */
+ *  Pull requests: read). Without one (`token` ''), reading only: the repository is public. */
 export function restGitHub(repo: string, token: string, fetcher: typeof fetch = fetch): GitHub {
     const gh = githubRest({ repo, token, userAgent: 'elmhood-develop', fetch: fetcher });
-    const call = <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => gh<T>(init.method ?? 'GET', path, init.body);
+    const call = <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
+        if (!token && init.method && init.method !== 'GET') return Promise.reject(new Error('the develop board has no GitHub token: reading only'));
+        return gh<T>(init.method ?? 'GET', path, init.body);
+    };
     const get = <T>(path: string) => orNull(call<T>(path));
     return {
         repo,
+        canWrite: !!token,
+        files: async (n) => (await get<{ filename: string }[]>(`/pulls/${n}/files?per_page=100`) ?? []).map((f) => f.filename),
         async issues(most) {
             const all: GhIssueRow[] = [];
             for (let page = 1; all.length < most && page <= 10; page++) {
@@ -88,17 +98,46 @@ export function restGitHub(repo: string, token: string, fetcher: typeof fetch = 
     };
 }
 
-/** The lists of `gh` kept for CACHE_MS; a change through it forgets them. */
-export function cachedGitHub(gh: GitHub, now = () => Date.now()): GitHub {
+/** Without a token GitHub answers 60 calls an hour per address: the lists are kept this long. */
+export const READ_ONLY_CACHE_MS = 5 * 60_000;
+
+/** The lists of `gh` kept for `ms`, an issue and its comments too; a change through it forgets them.
+ *  When GitHub doesn't answer (or says no more for now), the last lists it gave are kept. A pull
+ *  request's files are kept by its head, which they can't change under. */
+export function cachedGitHub(gh: GitHub, now = () => Date.now(), ms = CACHE_MS): GitHub {
     let issues: { at: number; most: number; rows: Promise<GhIssueRow[]> } | null = null;
     let pulls: { at: number; rows: Promise<GhPullRow[]> } | null = null;
-    const forget = <T>(p: Promise<T>) => p.finally(() => { issues = null; pulls = null; });
-    const fresh = (at: number) => now() - at < CACHE_MS;
+    let lastIssues: { most: number; rows: GhIssueRow[] } | null = null, lastPulls: GhPullRow[] | null = null;
+    const one = new Map<string, { at: number; got: Promise<unknown> }>();
+    const files = new Map<string, Promise<string[]>>();
+    const forget = <T>(p: Promise<T>) => p.finally(() => { issues = null; pulls = null; one.clear(); });
+    const fresh = (at: number) => now() - at < ms;
+    const kept = <T>(key: string, get: () => Promise<T>): Promise<T> => {
+        const k = one.get(key);
+        if (k && fresh(k.at)) return k.got as Promise<T>;
+        const got = get();
+        one.set(key, { at: now(), got });
+        got.catch(() => one.delete(key));
+        if (one.size > 200) one.delete(one.keys().next().value!);
+        return got;
+    };
     return {
         repo: gh.repo,
+        canWrite: gh.canWrite,
+        files(n, sha) {
+            const key = `${n}@${sha}`;
+            if (!files.has(key)) {
+                const got = gh.files(n, sha);
+                files.set(key, got);
+                got.catch(() => files.delete(key));
+                if (files.size > 200) files.delete(files.keys().next().value!);
+            }
+            return files.get(key)!;
+        },
         issues(most) {
             if (!issues || !fresh(issues.at) || issues.most < most) {
-                const rows = gh.issues(most);
+                const rows = gh.issues(most).then((r) => { lastIssues = { most, rows: r }; return r; },
+                    (e) => { if (lastIssues && lastIssues.most >= most) return lastIssues.rows; throw e; });
                 issues = { at: now(), most, rows };
                 rows.catch(() => { issues = null; });
             }
@@ -106,17 +145,17 @@ export function cachedGitHub(gh: GitHub, now = () => Date.now()): GitHub {
         },
         pulls() {
             if (!pulls || !fresh(pulls.at)) {
-                const rows = gh.pulls();
+                const rows = gh.pulls().then((r) => { lastPulls = r; return r; }, (e) => { if (lastPulls) return lastPulls; throw e; });
                 pulls = { at: now(), rows };
                 rows.catch(() => { pulls = null; });
             }
             return pulls.rows;
         },
-        issue: (n) => gh.issue(n),
-        comments: (n) => gh.comments(n),
+        issue: (n) => kept(`issue ${n}`, () => gh.issue(n)),
+        comments: (n) => kept(`comments ${n}`, () => gh.comments(n)),
         labels: (n, add, remove) => forget(gh.labels(n, add, remove)),
         setOpen: (n, open) => forget(gh.setOpen(n, open)),
-        comment: (n, text) => gh.comment(n, text),
+        comment: (n, text) => forget(gh.comment(n, text)),
         create: (title, body, labels) => forget(gh.create(title, body, labels)),
         setBody: (n, body) => forget(gh.setBody(n, body)),
     };
@@ -300,17 +339,38 @@ async function admins(store: DevelopStore, sec: number): Promise<PlayerRow[]> {
     return (await store.find({ staff: true })).filter((p) => p.role === 'admin' && p.kind === 'account' && !((p.bannedUntil ?? 0) > sec));
 }
 
+/** The open pull requests on their epics, by the same rules as the workflow that writes the line
+ *  (prEpic.ts): their own line `Del av #n`, else an issue they name (an epic, or part of one), else
+ *  what their files are about. Files are asked for only when nothing else says. */
+export async function pullCards(gh: GitHub, pulls: GhPullRow[], issues: GhIssueRow[], cards: Card[]): Promise<PullCard[]> {
+    const epics = new Set(cards.filter((c) => c.type === 'epic' && c.status !== 'done').map((c) => c.n));
+    const byN = new Map(issues.map((i) => [i.number, i]));
+    const own = Object.fromEntries([...epics].map((n) => [n, pathsOf(byN.get(n)?.body ?? null)]).filter(([, p]) => (p as string[]).length));
+    return Promise.all(pulls.map(async (p): Promise<PullCard> => {
+        const card: PullCard = { n: p.number, title: p.title, url: p.html_url, draft: !!p.draft };
+        const line = epicLineOf(p.body);
+        if (line !== undefined && epics.has(line)) return { ...card, epic: line, how: 'line' };
+        const parents = namedIssues(p).map((n) => (epics.has(n) ? n : parentOf(byN.get(n)?.body ?? null)));
+        let pick = pickEpic(parents, [], epics, own);
+        if (!pick && p.head.sha) {
+            try { pick = pickEpic(parents, await gh.files(p.number, p.head.sha), epics, own); } catch { /* without its files, then */ }
+        }
+        return pick ? { ...card, epic: pick.epic, how: pick.reason } : card;
+    }));
+}
+
 async function view(c: Ctx): Promise<Response> {
     const team = await admins(c.store, c.sec);
     const names = new Map(team.map((p) => [p.pid, p.name]));
     const assigned: Assigned = new Map((await c.store.assignments()).filter((a) => names.has(a.pid)).map((a) => [a.n, { pid: a.pid, name: names.get(a.pid)! }]));
-    const base = { me: adminOf(c.me), admins: team.map(adminOf).sort((a, b) => a.name.localeCompare(b.name, 'sv')), mail: !!c.cfg.mail, repo: c.gh.repo, claude: !!c.cfg.claude };
+    const base = { me: adminOf(c.me), admins: team.map(adminOf).sort((a, b) => a.name.localeCompare(b.name, 'sv')), mail: !!c.cfg.mail, repo: c.gh.repo, claude: !!c.cfg.claude, readOnly: !c.gh.canWrite };
     try {
         const [issues, pulls] = await Promise.all([c.gh.issues(ISSUES_MOST), c.gh.pulls()]);
-        return jsonReply({ ...base, cards: cardsOf(issues, pulls, assigned) } satisfies DevelopView);
+        const cards = cardsOf(issues, pulls, assigned);
+        return jsonReply({ ...base, cards, pulls: await pullCards(c.gh, pulls, issues, cards) } satisfies DevelopView);
     } catch (e) {
         console.error(`develop: GitHub: ${(e as Error).message}`);
-        return jsonReply({ ...base, cards: [], error: 'GitHub svarade inte. Försök igen om en stund.' } satisfies DevelopView);
+        return jsonReply({ ...base, cards: [], pulls: [], error: 'GitHub svarade inte. Försök igen om en stund.' } satisfies DevelopView);
     }
 }
 
@@ -386,7 +446,7 @@ async function assign(c: Ctx): Promise<Response> {
         }
     }
     // the repository is public: no names of players on it
-    try { await c.gh.comment(i.number, 'Tilldelat en admin i Dev i adminportalen.'); } catch { /* the board has it all the same */ }
+    if (c.gh.canWrite) try { await c.gh.comment(i.number, 'Tilldelat en admin i Dev i adminportalen.'); } catch { /* the board has it all the same */ }
     return jsonReply({ ok: true, mailed });
 }
 
@@ -469,6 +529,10 @@ async function check(c: Ctx): Promise<Response> {
 
 type Run = (c: Ctx) => Promise<Response>;
 const GET: Record<string, Run> = { '': view, '/issue': one };
+/** What the board says it can't do without a token. */
+export const READ_ONLY = 'Tavlan läser bara från GitHub tills GitHub-nyckeln är inlagd (se docs/design/develop.md).';
+/** what works without one: kept by the game, not on GitHub */
+const READS_ONLY_OK = new Set(['/assign']);
 const POST: Record<string, Run> = { '/move': move, '/type': setType, '/assign': assign, '/claude': claude, '/create': create, '/epic': setEpic, '/check': check };
 
 /** Who is signed in (any way), for /mine and /seen: not only staff get an answer. */
@@ -516,6 +580,8 @@ export async function handleDevelop(req: Request, store: DevelopStore, cfg: Deve
     if (s instanceof Response) return s;
     if (s.me.role !== 'admin') return refuse(403, `${s.me.name} är inte admin.`);
     if (!cfg.gh) return refuse(503, 'GitHub är inte kopplat än (se docs/design/develop.md).');
+    // without a token the board reads GitHub; assigning is kept by the game, and works all the same
+    if (!isGet && !cfg.gh.canWrite && !READS_ONLY_OK.has(path)) return refuse(503, READ_ONLY);
     let body: Record<string, unknown> = {};
     if (!isGet) {
         const b = await readBody(req);
