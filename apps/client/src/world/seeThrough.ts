@@ -77,6 +77,9 @@ export function seeFolds(c: P, t: P, b: P, sx: number, sy: number, k: Crown, w =
     const dx = t.x - c.x, dy = t.y - c.y, dz = t.z - c.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (len < 0.01) return false;
     const lo = k.from * sy, hi = k.to * sy, end = Math.max(0, 1 - KEEP / len);
+    // (as the shader: most trees are nowhere near the way, and none nearer is missed by this)
+    const hh = dx * dx + dz * dz, qx = b.x - c.x, qz = b.z - c.z, at = Math.min(1, Math.max(0, hh > 1e-4 ? (qx * dx + qz * dz) / hh : 0));
+    if (Math.hypot(qx - dx * at, qz - dz * at) >= (k.r + 0.25) * sx + RADIUS * INNER + NEAR * 0.5) return false;
     for (let i = 0; i < FOLD_STEPS; i++) {
         const s = end * i / (FOLD_STEPS - 1);
         const y = c.y + dy * s - b.y;
@@ -118,7 +121,10 @@ if ( uSee.w >= 0.5 ) {
     vec3 d = uSee.xyz - cameraPosition;
     float len = length( d ), lo = ${f(k.from)} * sy, hi = ${f(k.to)} * sy, end = max( 0.0, 1.0 - ${f(KEEP)} / max( len, 0.01 ) );
     bool hit = false;
-    for ( int i = 0; i < ${FOLD_STEPS}; i ++ ) {
+    // most trees are nowhere near the way: as near as the way comes to the trunk, seen from above, is beyond any crown
+    vec2 q = b.xz - cameraPosition.xz;
+    float near = length( q - d.xz * clamp( dot( q, d.xz ) / max( dot( d.xz, d.xz ), 1e-4 ), 0.0, 1.0 ) );
+    if ( near < ${f(k.r + 0.25)} * sx + ${f(RADIUS * INNER + NEAR * 0.5)} ) for ( int i = 0; i < ${FOLD_STEPS}; i ++ ) {
         float s = end * float( i ) / ${f(FOLD_STEPS - 1)};
         vec3 at = cameraPosition + d * s;
         float y = at.y - b.y;
@@ -149,7 +155,7 @@ export function seeThrough(s: WebGLProgramParametersWithUniforms, how: SeeHow = 
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', '#include <common>\nvarying float vSee;')
             .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-            if ( vSee > ${DITHER} ) discard;`);
+            if ( vSee > 0.0 && vSee > ${DITHER} ) discard;   // (most pixels are nowhere near the hole: no hash for them)`);
     } else {
         s.vertexShader = s.vertexShader
             .replace('#include <common>', '#include <common>\nuniform vec4 uSee;')
