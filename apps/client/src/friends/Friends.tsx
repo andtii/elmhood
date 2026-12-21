@@ -6,7 +6,7 @@ import { sendMessage } from '../net/net.ts';
 import { hud, me, teleport, jumpWait } from '../state.ts';
 import { roster, mapState } from '../map/store.ts';
 import { Icon } from '../hud/icons.tsx';
-import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
+import { closePanel, isOpen } from '../hud/panels.ts';
 import { busy, play, playing } from '../games/state.ts';
 import { joinGroup } from '../games/Hub.tsx';
 import { canSignIn, isAccount } from '../account/store.ts';
