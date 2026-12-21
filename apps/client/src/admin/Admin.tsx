@@ -1,5 +1,5 @@
 // The admin page (/admin/): who is in town, putting someone out, names, notes, and for admins the
-// staff and what has been done. Design: docs/design/admin.md. Every rule is the server's
+// staff, what has been done and the develop board (tab Dev, src/develop/Develop.tsx). Design: docs/design/admin.md. Every rule is the server's
 // (packages/protocol/src/admin.ts); here it only decides which buttons there are.
 import { component } from 'sigx';
 import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, type AdminView, type LogEntry, type Note, type Role } from '@elmhood/protocol';
@@ -7,9 +7,12 @@ import { act, get, passkeySignIn } from './api.ts';
 import { Load } from './Load.tsx';
 import { Server } from './Server.tsx';
 import { Gate } from './Gate.tsx';
+import { DEV_HASH, Develop } from '../develop/Develop.tsx';
 
-type Tab = 'online' | 'server' | 'load' | 'search' | 'banned' | 'notes' | 'staff' | 'log';
-const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['server', 'Servern'], ['load', 'Belastningstest'], ['staff', 'Personal'], ['log', 'Logg']];
+type Tab = 'online' | 'server' | 'load' | 'search' | 'banned' | 'notes' | 'staff' | 'log' | 'dev';
+const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['server', 'Servern'], ['load', 'Belastningstest'], ['staff', 'Personal'], ['log', 'Logg'], ['dev', 'Dev']];
+/** the tabs only admins have */
+const ADMIN_TABS: Tab[] = ['staff', 'log', 'load', 'dev'];
 /** how long to ban for; null: for good */
 const SPANS: [minutes: number | null, label: string][] = [[THROW_OUT, 'Släng ut (10 minuter)'], [60, '1 timme'], [24 * 60, '1 dygn'], [3 * 24 * 60, '3 dygn'], [MODERATOR_BAN, '7 dygn'], [30 * 24 * 60, '30 dygn'], [null, 'För gott']];
 const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'ändrade rollen för', load: 'startade belastningstestet', 'load-stop': 'stoppade belastningstestet' };
@@ -24,7 +27,8 @@ export const Admin = component((ctx) => {
         view: null as AdminView | null,
         /** why there is no view: sign in, not staff, or no answer */
         gate: '' as '' | 'sign-in' | 'no', gateText: '',
-        tab: 'online' as Tab,
+        /** #dev and #dev/12 (a card on the board) open the tab Dev */
+        tab: (location.hash === DEV_HASH || location.hash.startsWith(`${DEV_HASH}/`) ? 'dev' : 'online') as Tab,
         query: '', found: null as AdminPlayer[] | null,
         busy: false, error: '', note: '',
         /** the player a form is open for, and which */
@@ -175,6 +179,7 @@ export const Admin = component((ctx) => {
             // (signed out meanwhile: `load` says so)
             case 'server': return <Server lost={() => void load()} />;
             case 'load': return <Load online={v.online ?? []} busy={ui.busy} send={(path, body, said) => work(() => send(path, body, said))} lost={() => void load()} />;
+            case 'dev': return v.me.role === 'admin' ? <Develop lost={() => void load()} /> : <p class="ad-none">Bara för admins.</p>;
             case 'staff': return players(v.staff ?? [], 'Ingen.');
             case 'log': return v.log?.length ? (
                 <ul class="ad-list">{v.log.map((l) => (
@@ -189,11 +194,11 @@ export const Admin = component((ctx) => {
         if (!v) return <Gate title="Ordning i stan" who="För moderatorer och admins." state={{ gate: ui.gate, text: ui.gateText }} load={load} />;
         const count: Partial<Record<Tab, number>> = { online: v.online?.length, banned: v.banned.length, notes: v.notes.length };
         return (
-            <main class="ad-page">
+            <main class={ui.tab === 'dev' ? 'ad-page dv-page' : 'ad-page'}>
                 <header class="ad-head"><h1>Ordning i stan</h1><span>{v.me.name}, {ROLES[v.me.role]}</span><a href="/">Till Älmhult</a>{v.me.role === 'admin' && <a class="ad-foto" href="/foto/">Fotojobb</a>}</header>
                 <nav class="ad-tabs" aria-label="Delar">
-                    {TABS.filter(([t]) => v.me.role === 'admin' || (t !== 'staff' && t !== 'log' && t !== 'load')).map(([t, label]) => (
-                        <button class={ui.tab === t ? 'on' : ''} aria-current={ui.tab === t ? 'page' : undefined} onClick={() => { shut(); ui.tab = t; ui.note = ''; ui.error = ''; }}>{label}{count[t] ? <i>{count[t]}</i> : null}</button>
+                    {TABS.filter(([t]) => v.me.role === 'admin' || !ADMIN_TABS.includes(t)).map(([t, label]) => (
+                        <button class={ui.tab === t ? 'on' : ''} aria-current={ui.tab === t ? 'page' : undefined} onClick={() => { shut(); ui.tab = t; ui.note = ''; ui.error = ''; history.replaceState(null, '', t === 'dev' ? DEV_HASH : location.pathname); }}>{label}{count[t] ? <i>{count[t]}</i> : null}</button>
                     ))}
                 </nav>
                 {ui.note && <p class="ad-note" role="status">{ui.note}</p>}

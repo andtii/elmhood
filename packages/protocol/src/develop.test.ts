@@ -97,7 +97,7 @@ test('the mail escapes the title', () => {
     const m = taskMail(5, '<b>x</b>', 'Anna', ORIGIN);
     assert.match(m.subject, /issue #5/);
     assert.ok(!m.html.includes('<b>x'));
-    assert.ok(m.text.includes(`${ORIGIN}/develop/#5`));
+    assert.ok(m.text.includes(`${ORIGIN}/admin/#dev/5`));
 });
 
 test('the cache keeps the lists a while and forgets them after a change', async () => {
@@ -249,7 +249,7 @@ test('assigning: only to admins, a mail and a notice in the game for them alone'
     assert.equal(r.mailed, true);
     assert.equal(w.mails[0][0], 'bo@example.se');
     assert.match(w.mails[0][1].subject, /issue #1/);
-    assert.ok(w.gh.done.includes('comment 1: Tilldelat en admin på /develop.'));
+    assert.ok(w.gh.done.includes('comment 1: Tilldelat en admin i Dev i adminportalen.'));
     // the repository is public: no player's name on it
     assert.ok(!w.gh.done.some((d) => d.includes('Anna') || d.includes('Bo')));
     const v = await (await anna.get()).json() as DevelopView;

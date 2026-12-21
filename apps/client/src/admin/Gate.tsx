@@ -1,5 +1,5 @@
-// Before a staff page shows anything: signing in with a passkey (or making one), or why not. Shared
-// by /admin/ and /develop/. `gate` and `text` come from the page's first asking (sign-in: no
+// Before a staff page shows anything: signing in with a passkey (or making one), or why not. Used
+// by /admin/. `gate` and `text` come from the page's first asking (sign-in: no
 // passkey session; no: not staff; '': no answer, `text` says why, or still asking).
 import { component } from 'sigx';
 import { passkeySignIn } from './api.ts';

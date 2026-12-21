@@ -1,12 +1,14 @@
-// The develop board (/develop/, admins only): the project's GitHub issues in three columns, by work
-// type and category, assigned to admins and handed to Claude. Design: docs/design/develop.md. Every
+// The develop board, the admin page's tab Dev (/admin/#dev, admins only): the project's GitHub issues
+// in three columns, by work type and category, assigned to admins and handed to Claude. Design: docs/design/develop.md. Every
 // rule is the server's (packages/protocol/src/develop.ts); here it only shows and asks.
 import { component } from 'sigx';
 import { CATEGORY_NAMES, checklistOf, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
 import { call } from '../admin/api.ts';
-import { Gate, type GateState } from '../admin/Gate.tsx';
 
 const EVERY = 30_000;
+/** the admin page's address for the tab, and for a card in it: #dev, #dev/12 */
+export const DEV_HASH = '#dev';
+const cardHash = (n: number) => `${DEV_HASH}/${n}`;
 /** Klart shows the newest this many, until asked for more. */
 const DONE_SHOWN = 30;
 const NOTE_MAX = 600;
@@ -20,10 +22,11 @@ type Who = '' | 'mine' | 'none' | string;
 type EpicPick = '' | 'none' | number;
 const short = (t: string, n = 26) => ([...t].length > n ? `${[...t].slice(0, n - 1).join('').trimEnd()}…` : t);
 
-export const Develop = component((ctx) => {
+export const Develop = component<{ lost: () => void }>((ctx) => {
     const ui = ctx.signal({
         view: null as DevelopView | null,
-        gate: { gate: '', text: '' } as GateState,
+        /** why there is no board: no answer, or signed out meanwhile */
+        failed: '',
         /** filters */
         type: '' as '' | WorkType, category: '' as '' | Category, who: '' as Who, text: '', epic: '' as EpicPick,
         /** the form for a new issue */
@@ -38,14 +41,15 @@ export const Develop = component((ctx) => {
 
     const load = async () => {
         const r = await call<DevelopView>(DEVELOP_PATH);
-        if (r.data) { ui.view = r.data; ui.gate = { gate: '', text: '' }; return; }
-        if (r.code === 'sign-in') ui.gate = { gate: 'sign-in', text: '' };
-        else if (r.status === 403 || r.status === 404) ui.gate = { gate: 'no', text: r.error };
-        else if (ui.view) { ui.error = r.error; return; }
-        else ui.gate = { gate: '', text: r.error };
-        ui.view = null;
+        if (r.data) { ui.view = r.data; ui.failed = ''; return; }
+        if (r.code === 'sign-in') { ctx.props.lost(); return; }
+        if (ui.view) { ui.error = r.error; return; }
+        ui.failed = r.error;
     };
-    const fromHash = () => { const n = Number(location.hash.slice(1)); if (Number.isInteger(n) && n > 0) void openCard(n); };
+    const fromHash = () => {
+        const n = Number(location.hash.startsWith(`${DEV_HASH}/`) ? location.hash.slice(DEV_HASH.length + 1) : NaN);
+        if (Number.isInteger(n) && n > 0) void openCard(n);
+    };
     void load().then(fromHash);
     const timer = setInterval(() => { if (!document.hidden && ui.view && !ui.busy) void load(); }, EVERY);
     addEventListener('hashchange', fromHash);
@@ -54,12 +58,12 @@ export const Develop = component((ctx) => {
     const card = (n: number) => ui.view?.cards.find((c) => c.n === n);
     async function openCard(n: number) {
         ui.open = n; ui.issue = null; ui.asking = false; ui.claudeNote = ''; ui.started = ''; ui.error = ''; ui.note = '';
-        if (location.hash !== `#${n}`) history.replaceState(null, '', `#${n}`);
+        if (location.hash !== cardHash(n)) history.replaceState(null, '', cardHash(n));
         const r = await call<IssueView>(`${DEVELOP_PATH}/issue?n=${n}`);
         if (ui.open !== n) return;
         if (r.data) ui.issue = r.data; else ui.error = r.error;
     }
-    const shut = () => { ui.open = 0; ui.issue = null; ui.asking = false; history.replaceState(null, '', location.pathname); };
+    const shut = () => { ui.open = 0; ui.issue = null; ui.asking = false; history.replaceState(null, '', DEV_HASH); };
 
     /** does it, says so, shows the board as it is now */
     const send = async <T,>(path: string, body: object, said: string): Promise<T | null> => {
@@ -68,7 +72,7 @@ export const Develop = component((ctx) => {
         const r = await call<T>(DEVELOP_PATH + path, body);
         ui.busy = false;
         if ('status' in r) {
-            if (r.code === 'sign-in') await load(); else ui.error = r.error;
+            if (r.code === 'sign-in') ctx.props.lost(); else ui.error = r.error;
             return null;
         }
         ui.note = said;
@@ -294,12 +298,12 @@ export const Develop = component((ctx) => {
 
     return () => {
         const v = ui.view;
-        if (!v) return <Gate title="Verkstan" who="För admins." state={ui.gate} load={load} />;
+        if (!v) return <p class={ui.failed ? 'ad-error' : 'ad-none'} role={ui.failed ? 'alert' : undefined}>{ui.failed || 'Hämtar tavlan…'}</p>;
         const cards = shown(v);
         const opened = ui.open ? card(ui.open) : undefined;
         return (
-            <main class="ad-page dv-page">
-                <header class="ad-head"><h1>Verkstan</h1><span>{v.me.name} · {v.repo}</span><button class="ad-btn yellow dv-newbtn" onClick={() => startNew('story')}>+ Nytt issue</button><a href="/">Till Älmhult</a><a class="ad-foto" href="/admin/">Ordning i stan</a></header>
+            <section class="dv-dev" aria-label="Dev">
+                <div class="dv-tools"><span>{v.repo}</span><button class="ad-btn yellow" onClick={() => startNew('story')}>+ Nytt issue</button></div>
                 {v.error && <p class="ad-error" role="alert">{v.error}</p>}
                 {!opened && ui.note && <p class="ad-note" role="status">{ui.note}</p>}
                 {!opened && !ui.making && ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
@@ -333,7 +337,7 @@ export const Develop = component((ctx) => {
                 <div class="dv-board">{STATUSES.map((s) => column(v, s, cards))}</div>
                 {opened && detail(v, opened)}
                 {ui.making && newForm(v)}
-            </main>
+            </section>
         );
     };
 });

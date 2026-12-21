@@ -174,15 +174,6 @@ const SONGS_ROUTE = '/radio/songs/*';
 const SONG_FILE = /^[a-z0-9][a-z0-9-]{0,80}\.(mp3|m4a|ogg)$/;
 /** the townsfolk's voices and sounds: the manifest from the build, the clips from R2 */
 const FOLK_ROUTE = '/folk/*';
-/** The develop board's page (developPage): the Worker decides who gets it. */
-const DEVELOP_ROUTES = ['/develop', '/develop/*'];
-/** Is it the develop board's page, however the address is written (//develop/, /%64evelop/, /Develop/)? */
-const isDevelopPage = (pathname: string) => {
-    let p = pathname;
-    try { p = decodeURIComponent(p); } catch { /* as it is */ }
-    p = p.replace(/[\\/]+/g, '/').toLowerCase();
-    return DEVELOP_ROUTES.some((r) => (r.endsWith('/*') ? p.startsWith(r.slice(0, -1)) : p === r));
-};
 /** a clip's path under /folk/ as `pnpm folk` names it (tools/scripts/folkContent.ts) */
 const FOLK_CLIP = /^(voice\/[a-z]+|sfx)\/[a-z.]+(-\d+|\.[0-9a-f]{6})\.mp3$/;
 
@@ -380,29 +371,6 @@ async function developApi(request: Request, env: Env): Promise<Response> {
         console.error(`develop failed: ${(e as Error).message}`);
         return apiError('Det gick inte just nu. Försök igen.', 503);
     }
-}
-
-/** /develop/: the page itself only for an account that is an admin, signed in (any way: the board's
- *  API then wants a passkey, as /api/admin does). Anybody else gets the 404 page, as if there were
- *  none, so not even the page's code is handed out. */
-async function developPage(request: Request, env: Env): Promise<Response> {
-    const nothing = async () => {
-        const r = await env.ASSETS.fetch(new Request(new URL('/404.html', request.url)));
-        return new Response(r.ok ? r.body : 'Finns inte.', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
-    };
-    if (!accountsOn(env)) return nothing();
-    const secret = cookieValue(request.headers.get('cookie'), SESSION_COOKIE);
-    if (!secret) return nothing();
-    try {
-        await ensureSchema(env.DB!);
-        const me = (await d1AdminStore(env.DB!).session(await sha256Hex(secret)))?.player;
-        if (!me || me.kind !== 'account' || me.role !== 'admin' || (me.bannedUntil ?? 0) > Date.now() / 1000) return nothing();
-    } catch { return nothing(); }
-    const r = await env.ASSETS.fetch(request);
-    const out = new Response(r.body, r);
-    out.headers.set('cache-control', 'no-store');
-    out.headers.set('x-robots-tag', 'noindex');
-    return out;
 }
 
 /** Load tests, for the admin API. */
@@ -862,7 +830,6 @@ export default {
         }
         if (url.pathname.startsWith(API_ROUTE.slice(0, -1))) return api(request, env);
         if (url.pathname === PRIVACY_ROUTE) return privacy(env);
-        if (isDevelopPage(url.pathname)) return developPage(request, env);
         if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env, ctx);
         if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return town(env).fetch(request);

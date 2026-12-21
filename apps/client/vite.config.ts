@@ -88,7 +88,7 @@ export default defineConfig({
     // an address that is no page or file is 404, as on elmhood.com (deploy/cloudflare/wrangler.jsonc)
     appType: 'mpa',
     // four pages: the game, /om (om.html, src/om/), the builders' photo page (foto/, src/foto/) and the admin page (admin/, src/admin/)
-    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), om: fileURLToPath(new URL('./om.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), develop: fileURLToPath(new URL('./develop/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
+    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), om: fileURLToPath(new URL('./om.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
     // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });

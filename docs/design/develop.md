@@ -1,6 +1,6 @@
-# The develop board (/develop/)
+# The develop board (Dev, in the admin page)
 
-Asked for by the owner in December 2026: a page of our own, like a simple Jira or Trello but not a copy of either, in the game's design language, for admins only. It takes everything in GitHub issues, sorts it, and can hand an issue to Claude.
+Asked for by the owner in December 2026: a board of our own, like a simple Jira or Trello but not a copy of either, in the game's design language, for admins only. It takes everything in GitHub issues, sorts it, and can hand an issue to Claude.
 
 ## What it shows
 
@@ -48,7 +48,7 @@ A fine-grained token for this repository only, with **Issues: read and write** a
 
 ## Who gets in
 
-- The page (`/develop/` and everything under it) is served only to a session of an account with the role admin that isn't banned. Anyone else, signed in or not, gets the ordinary 404 page, so not even the page's code is handed out.
+- The board is the tab **Dev** of the admin page (`/admin/#dev`, a card `#dev/12`), after the owner asked for it there in December 2026 instead of a page of its own: the same sign-in, menu and design as the other tabs. Only admins have the tab; moderators don't.
 - Every call under `/api/develop` wants an admin signed in **with a passkey** within the last 12 hours (as `/api/admin`, `staffOf` in admin.ts): a moderator, a stolen mailbox or an old session gets nothing. Changes must come from the same site as JSON.
 - `/api/develop/mine` and `/seen` are asked by the game for whoever plays: they answer an admin about their own assignments, and everybody else an empty list or a refusal.
 - Mail has the title escaped; the issue's text is shown as plain text, never as HTML.
