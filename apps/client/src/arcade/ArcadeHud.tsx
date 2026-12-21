@@ -95,7 +95,7 @@ export const ArcadeHud = component((ctx) => {
                     </div>
                 )}
                 {a.open && s && def && (
-                    <div class="arc-over" data-game-type={s.display === s.canvas ? def.tag : 'PINBALL'} data-hud-free onPointerDown={stop} onClick={stop} style={{ '--arc-c': def.colour }}>
+                    <div class="arc-over" data-fullscreen={s.display !== s.canvas ? 'yes' : undefined} data-game-type={s.display === s.canvas ? def.tag : def.tag === 'FLIPPER' ? 'PINBALL' : def.id} data-hud-free onPointerDown={stop} onClick={stop} style={{ '--arc-c': def.colour }}>
                         <div class="arc-cab">
                             <div class="arc-marquee"><b>{def.title}</b><span>{def.tag}</span></div>
                             <div class="arc-glass" ref={(el: HTMLElement | null) => { if (el && !el.contains(s.display)) el.appendChild(s.display); }} />

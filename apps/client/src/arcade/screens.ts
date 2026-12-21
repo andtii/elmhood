@@ -115,7 +115,7 @@ export class Screens {
                 s.prev = pad;
             }
             s.game.draw(g, this.t);
-        } else drawPreview(g, def, this.t);
+        } else if ('preview' in def) def.preview(g, this.t); else drawPreview(g, def, this.t);
         // the attract loop's invitation
         if (Math.floor(this.t * 1.5) % 2 === 0) {
             g.fillStyle = 'rgba(7,6,12,0.7)'; g.fillRect(0, GH - 42, GW, 28);
