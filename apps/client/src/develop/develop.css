@@ -1,0 +1,55 @@
+/* The develop board (Develop.tsx), on top of the admin page's (admin.css). Work types in Kuller
+   colours: epic möckeln #6FB3D2, story mossa #6FA36B, bug falurött #C9503A. */
+.dv-page { max-width: 1240px; }
+.dv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dv-filters .ad-tabs { margin: 0; padding: 2px 0; flex: 1 1 100%; }
+.dv-filters select, .dv-filters input { flex: 1 1 180px; width: auto; }
+
+.dv-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.dv-col { display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: #2E3A5C0d; }
+.dv-col h2 { margin: 0 0 2px; font-size: 17px; }
+.dv-col h2 i { font-style: normal; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.dv-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dv-coltabs { display: none; }
+
+.dv-card { width: 100%; display: grid; gap: 6px; padding: 10px 12px; border: 0; border-left: 5px solid #6FA36B; border-radius: 14px; background: #fff; color: inherit; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 1px 2px #2E3A5C18; }
+.dv-card:hover { box-shadow: 0 2px 8px #2E3A5C2a; }
+.dv-card.epic { border-left-color: #6FB3D2; }
+.dv-card.bug { border-left-color: #C9503A; }
+.dv-top { display: flex; align-items: center; gap: 8px; }
+.dv-type { padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #6FA36B; color: #fff; }
+.dv-type.epic { background: #6FB3D2; color: #2E3A5C; }
+.dv-type.bug { background: #C9503A; }
+.dv-n { font-size: 13px; color: #596382; font-variant-numeric: tabular-nums; }
+.dv-who { margin-left: auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #F2C14E; font-size: 11px; font-weight: 600; }
+.dv-title { font-weight: 600; overflow-wrap: anywhere; }
+.dv-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: #596382; }
+.dv-pr { color: #2E3A5C; font-weight: 600; }
+.dv-claude { color: #b8432e; font-weight: 600; }
+
+.dv-shade { position: fixed; inset: 0; z-index: 10; display: flex; justify-content: flex-end; background: #2E3A5C66; }
+.dv-detail { width: min(560px, 100%); height: 100%; overflow-y: auto; display: grid; align-content: start; gap: 14px; padding: calc(16px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom)); background: #F6EFE4; box-shadow: -4px 0 24px #2E3A5C44; }
+.dv-detail h2 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
+.dv-dhead { display: flex; align-items: center; gap: 12px; }
+.dv-x { margin-left: auto; width: 44px; padding: 0; }
+.dv-sub { color: #596382; font-size: 14px; }
+.dv-field { display: grid; gap: 6px; font-size: 15px; }
+.dv-field small { font-weight: 400; color: #596382; }
+.dv-claudebox { padding: 12px 14px; border-radius: 14px; background: #fff; }
+.dv-ask { padding-top: 0; border-top: 0; }
+.dv-send { background: #2E3A5C; color: #F6EFE4; }
+textarea { width: 100%; padding: 10px 12px; border: 1px solid #2E3A5C55; border-radius: 12px; background: #fff; color: inherit; font: 16px Nunito, system-ui, sans-serif; resize: vertical; }
+.dv-body { display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: #fff; }
+.dv-body .ad-text { overflow-wrap: anywhere; }
+.dv-comments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dv-comments li { padding-top: 10px; border-top: 1px solid #2E3A5C22; }
+.dv-comments small { color: #596382; }
+
+/* a phone: one column at a time, chosen with the tabs */
+@media (max-width: 760px) {
+    .dv-coltabs { display: flex; }
+    .dv-board { grid-template-columns: 1fr; }
+    .dv-col { display: none; padding: 0; background: none; }
+    .dv-col.on { display: grid; }
+    .dv-col h2 { display: none; }
+}

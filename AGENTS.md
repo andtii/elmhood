@@ -1775,3 +1775,20 @@ In the forests around town mushrooms grow at random in their season, to be found
 - **Finding one:** walk up to it (1.4 m): a line says what it was ("Du hittade en kantarell!") with a soft pop, and it is gone for you for the day. The fly agaric is poisonous and stays: the line says so.
 - **Like the deer, the mushrooms are not network entities:** every client places the same ones from `tile.gen.json` and the date (patches by forest trees, a few mushrooms each, clear of trunks, walls and water). A new day, new patches. What one player finds is their own, kept on the device for the day (`privacy.ts` says so): another player still finds the same mushroom.
 - Dev: `?date=2026-09-10` shows high season (chanterelles, porcini, fly agaric); `&pos=690,165` puts you in a forest east of town.
+
+## 65. Develop board (core area `develop`)
+
+`elmhood.com/develop/` is the project's own simple board, for admins only: every GitHub issue as a card with a work type (Epic, Story, Bugg) and a category, in Backlog, Pågår or Klart. From a card an admin moves it, sets its type, assigns it to another admin, or sends it to Claude, which starts a Claude Code session on it. Design: `docs/design/develop.md`.
+
+| What | Where |
+|---|---|
+| Sorting issues (type, category, status), the API, assigning, mail, Claude (pure but for what is handed in, tested) | `packages/protocol/src/develop.ts`, `developTypes.ts` (the page's types), `developSample.ts` (dev without a token) |
+| Assignments in D1, the daily forgetting | `deploy/cloudflare/src/develop.ts` |
+| `/api/develop` and the page only for admins | `deploy/cloudflare/src/worker.ts` (`developApi`, `developPage`) |
+| The page | `apps/client/develop/index.html`, `apps/client/src/develop/` (sign-in shared with /admin/: `src/admin/Gate.tsx`) |
+| The banner in the game ("Dags att jobba!") | `apps/client/src/tasks/TaskNotice.tsx` |
+
+- **GitHub is the state.** The labels say the type (`epic`, `story`, `bug`; else it is guessed) and `pågår`; closed issues are Klart. An open pull request that names `#n` (as "Önskan: #n" does) puts its issue in Pågår, and so does the label `claude`. Only the assignments are kept by the game (D1, `privacy.ts` says so).
+- **Who gets in:** the page is served only to an admin's session (anyone else gets the 404 page), and every call under `/api/develop` wants an admin signed in with a passkey within 12 hours, as `/api/admin`. `/api/develop/mine` and `/seen` answer an admin about their own assignments and nobody else anything.
+- **Secrets** (`deploy/cloudflare/set-develop.sh`, from `server/.env`): `DEVELOP_GITHUB_TOKEN` (fine-grained, this repository, Issues read and write, Pull requests read), and for Claude `CLAUDE_ROUTINE_ID` and `CLAUDE_ROUTINE_TOKEN` (a routine with an API trigger). Without the Claude ones the button says Claude isn't connected.
+- Dev: without `DEVELOP_GITHUB_TOKEN` the board shows made-up issues; to be an admin, set your player's `"role"` to `"admin"` in `node_modules/.elmhood-players.json` and sign in with a passkey at `localhost`. Mails are printed by the dev server.

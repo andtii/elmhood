@@ -18,6 +18,8 @@ export function gamePaths(src: GamePathSources) {
         ...quoted(/SONGS_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
         ...quoted(/PRIVACY_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
         ...quoted(/FOLK_ROUTE = (['"][^'"]*['"])/.exec(src.worker)?.[1] ?? ''),
+        // the develop board's page, only for admins (worker.ts `developPage`)
+        ...quoted(/DEVELOP_ROUTES = \[([^\]]*)\]/.exec(src.worker)?.[1] ?? ''),
     ]),
     wrangler: sorted(quoted(/"run_worker_first":\s*\[([^\]]*)\]/.exec(src.wrangler)?.[1] ?? '')),
     vite: sorted([...(/const proxy = \{([\s\S]*?)\n\};/.exec(src.vite)?.[1] ?? '').matchAll(/^\s*'(\/[a-z]+)':/gm)].map((m) => m[1])),

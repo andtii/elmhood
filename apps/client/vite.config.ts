@@ -19,6 +19,9 @@ import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../pack
 import type { KeeperIo } from '../../packages/protocol/src/gameSave.ts';
 import { ServerHistory, serverView } from '../../packages/protocol/src/serverKeep.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
+import { cachedGitHub, handleDevelop, memoryAssignments, restGitHub, routineClaude } from '../../packages/protocol/src/develop.ts';
+import { sampleGitHub } from '../../packages/protocol/src/developSample.ts';
+import { DEVELOP_PATH } from '../../packages/protocol/src/developTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
 import { privacyPage } from '../../packages/protocol/src/privacy.ts';
@@ -85,7 +88,7 @@ export default defineConfig({
     // an address that is no page or file is 404, as on elmhood.com (deploy/cloudflare/wrangler.jsonc)
     appType: 'mpa',
     // four pages: the game, /om (om.html, src/om/), the builders' photo page (foto/, src/foto/) and the admin page (admin/, src/admin/)
-    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), om: fileURLToPath(new URL('./om.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
+    build: { rolldownOptions: { input: { index: fileURLToPath(new URL('./index.html', import.meta.url)), om: fileURLToPath(new URL('./om.html', import.meta.url)), admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)), develop: fileURLToPath(new URL('./develop/index.html', import.meta.url)), foto: fileURLToPath(new URL('./foto/index.html', import.meta.url)) } } },
     // the dependency scan reads town/'s .tsx files too, which no tsconfig tells their JSX is sigx's
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
@@ -194,6 +197,9 @@ function devSecret(name: string): string {
  * server/.env. Passkeys need the page at localhost, not 127.0.0.1.
  * /api/admin (the page at /admin/, packages/protocol/src/admin.ts) too: to be an admin here, set
  * your player's "role" to "admin" in node_modules/.elmhood-players.json.
+ * /api/develop (the board at /develop/, packages/protocol/src/develop.ts) too: GitHub with
+ * DEVELOP_GITHUB_TOKEN in server/.env, else made-up issues in memory (developSample.ts); mails are
+ * printed here (`[mail]`); Claude only with CLAUDE_ROUTINE_ID and CLAUDE_ROUTINE_TOKEN.
  */
 function devAccounts(): Plugin {
     const playersFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-players.json', import.meta.url)));
@@ -207,6 +213,9 @@ function devAccounts(): Plugin {
     // the arcade's top list (packages/protocol/src/scores.ts), one more file; one store, for its rate limit
     const scoresFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-scores.json', import.meta.url)));
     const scores = memoryScoreStore(scoresFile.load());
+    // who the develop board's issues are assigned to, another
+    const tasksFile = devFile(fileURLToPath(new URL('./node_modules/.elmhood-develop.json', import.meta.url)));
+    let developGh: ReturnType<typeof cachedGitHub> | null = null;
     // one request at a time, from reading the files to writing them
     const turn = oneAtATime();
     const mw = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
@@ -247,7 +256,13 @@ function devAccounts(): Plugin {
             },
         };
         const words = new WordFilter(devSecret('NAME_BLOCKLIST') ?? '');
-        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, SCORES_PATH]) server.middlewares.use(path, (req, res) => {
+        const ghToken = devSecret('DEVELOP_GITHUB_TOKEN'), routine = devSecret('CLAUDE_ROUTINE_ID'), routineToken = devSecret('CLAUDE_ROUTINE_TOKEN');
+        developGh ??= cachedGitHub(ghToken ? restGitHub(devSecret('DEVELOP_GITHUB_REPO') || 'andtii/elmhood', ghToken) : sampleGitHub());
+        const developCfg = {
+            gh: developGh, claude: routine && routineToken ? routineClaude(routine, routineToken) : null,
+            mail: async (to: string, m: { subject: string }) => { console.log(`[mail] ${to}: ${m.subject}`); },
+        };
+        for (const path of [JOIN_PATH, PROFILE_PATH, ACCOUNT_PATH, ADMIN_PATH, FRIENDS_PATH, GROUPS_PATH, DOTS_PATH, SCORES_PATH, DEVELOP_PATH]) server.middlewares.use(path, (req, res) => {
             let body = '';
             req.on('data', (c) => { body += c; });
             req.on('end', () => void turn(async () => {
@@ -263,7 +278,8 @@ function devAccounts(): Plugin {
                 const friends = memoryFriendStore(() => store.rows.players, friendsFile.load());
                 const groups = memoryGroupStore(() => store.rows.players, groupsFile.load());
                 const dots = memoryDotStore(() => store.rows.players, dotsFile.load());
-                const r = path === SCORES_PATH ? await handleScores(request, store, scores) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                const tasks = memoryAssignments(tasksFile.load() ?? []);
+                const r = path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')) }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
@@ -271,6 +287,7 @@ function devAccounts(): Plugin {
                 if (path === FRIENDS_PATH) friendsFile.save(friends.rows);
                 if (path === DOTS_PATH) dotsFile.save(dots.rows);
                 if (path === GROUPS_PATH) groupsFile.save(groups.rows);
+                if (path === DEVELOP_PATH && req.method === 'POST') tasksFile.save(tasks.rows);
                 if (path === SCORES_PATH && req.method === 'POST') scoresFile.save(scores.rows);
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
