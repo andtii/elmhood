@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { halo, palette, print, reflections } from './print.ts';
+import { palette, print } from './print.ts';
+import { halo, reflections } from '../table/print.ts';
 import type { TableDef } from '../games/flipper.ts';
 
 type Parent = T.Object3D;

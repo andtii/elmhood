@@ -13,6 +13,10 @@ export const DT = 1 / 60;
 export type Pad = { left: boolean; right: boolean; up: boolean; down: boolean; a: boolean; b: boolean };
 export const NO_PAD: Pad = Object.freeze({ left: false, right: false, up: false, down: false, a: false, b: false });
 
+export function pressed(pad: Pad, prev: Pad): Pad {
+    return { left: pad.left && !prev.left, right: pad.right && !prev.right, up: pad.up && !prev.up, down: pad.down && !prev.down, a: pad.a && !prev.a, b: pad.b && !prev.b };
+}
+
 export interface Game {
     score: number;
     over: boolean;

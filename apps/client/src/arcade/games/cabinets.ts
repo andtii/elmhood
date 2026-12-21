@@ -10,9 +10,9 @@ import { RULLBOLL } from './rullboll.ts';
 import { SPARVAXEL } from './sparvaxel.ts';
 import { tegelCard } from './tegelCard.ts';
 import type { Game, GameDef } from './types.ts';
-import { VANDSKIVAN } from './vandskivan.ts';
+import { depotCard } from './depotCard.ts';
 
-export const STANDARD = [VANDSKIVAN, SPARVAXEL, LUFTPUCK, RULLBOLL];
+export const STANDARD = [SPARVAXEL, LUFTPUCK, RULLBOLL];
 
 export interface GameView {
     element: HTMLElement;
@@ -39,6 +39,7 @@ const lazy: LazyCabinet[] = [
     { ...railCard, load: watched(() => import('../rail/play.ts')) },
     { ...tegelCard, load: watched(() => import('../tegel/play.ts')) },
     { ...ALGEN_CABINET, load: watched(() => import('../algen/play.ts')) },
+    { ...depotCard, load: watched(() => import('../depot/play.ts')) },
     ...LAYOUTS.map((table): LazyCabinet => ({
         ...table, tag: 'FLIPPER', load: loadPinball,
         preview: (g, t) => drawPreview(g, table, t),
