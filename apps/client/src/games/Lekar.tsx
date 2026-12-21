@@ -9,7 +9,7 @@
 import { component } from 'sigx';
 import { boardMax, GOLF_REACH, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
-import { me, teleport, travel } from '../state.ts';
+import { me, travel } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
 import { roomHides } from '../hall/shown.ts';
@@ -29,7 +29,7 @@ import { leaveGame, toggleHub } from './Hub.tsx';
 import { pressLeave } from './Leave.tsx';
 import { openLobby } from './GameLobby.tsx';
 import { lobbyScreen } from './lobbyScreen.ts';
-import { yawTo } from './hub.ts';
+import { jumpToLie } from '../discgolf/lie.ts';
 import './lekar.css';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -160,7 +160,7 @@ function resumeAtLie() {
     if (!p || !h) return;
     back.jumped = true;
     if (Math.hypot(p.x - me.position.x, p.z - me.position.z) > GOLF_REACH && !travel.target) {
-        teleport(p.x, p.z, yawTo(p.x, p.z, h.basket.x, h.basket.z), undefined, true);
+        jumpToLie(c, p, h);
     }
 }
 

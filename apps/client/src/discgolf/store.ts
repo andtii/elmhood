@@ -55,8 +55,8 @@ export const golf = signal({
 /** What the HUD shows for a while (GolfHud.tsx). */
 export type Toast = { title: string; text: string; colour: string; key: number };
 export type ResultCard =
-    /** my disc lies: how far it went, how far it is to the basket; `again`: I throw from where I stand */
-    | { kind: 'lie'; title: string; text: string; button: string }
+    /** my disc lies: how far it went, how far it is to the basket; `go`: offer a jump or wait for the landing */
+    | { kind: 'lie'; title: string; text: string; button: string; go?: 'disc' | 'waiting' }
     /** the hole is over: alone `text`, else everyone's `rows` */
     | { kind: 'hole'; title: string; text: string; button: string; rows: (HoleRow & { colour: string })[] };
 export const round = signal({

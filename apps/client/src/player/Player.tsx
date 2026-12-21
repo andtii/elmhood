@@ -37,6 +37,7 @@ import { wornCostume } from '../adventure/wear.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { clientId } from '../net/net.ts';
 import { busy, counting, isWaitingHost, play, playing } from '../games/state.ts';
+import { teeFacing } from '../discgolf/lie.ts';
 import { golf, golfAiming } from '../discgolf/store.ts';
 import { makeGlow } from '../games/glow.ts';
 import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
@@ -175,7 +176,7 @@ export const Player = component((ctx) => {
     let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
     // on a pulka (sledding/): how long we have walked down a sledding hill, and a pause after getting up
     let downFor = 0, upFor = 0;
-    let wasReady = false, stopAtLie = false;
+    let wasAiming = false, stopAtLie = false;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
@@ -523,6 +524,10 @@ export const Player = component((ctx) => {
         rideViewTick();
         // Aiming uses a free cursor to pull the disc, even after walking here with mouse look.
         const aimingDisc = golfAiming();
+        if (aimingDisc && !wasAiming) {
+            const yaw = teeFacing();
+            if (yaw != null) { me.yaw = camYaw = aim = yaw; turnLeft = 0; pitch = -0.1; }
+        }
         if (aimingDisc && lock.isLocked.value) lock.unlock();
         else if (lock.isLocked.value) {
             look(-lock.movement.x * 0.0022, -lock.movement.y * 0.0022);
@@ -614,8 +619,8 @@ export const Player = component((ctx) => {
         const keysF = input.axis('forward');
         const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
         // Catch the approach even when running. Release and press again to step away.
-        stopAtLie = golf.ready && (!wasReady || stopAtLie) && Math.abs(forward) > 0.05;
-        wasReady = golf.ready;
+        stopAtLie = aimingDisc && (!wasAiming || stopAtLie) && Math.abs(forward) > 0.05;
+        wasAiming = aimingDisc;
         const f = stopAtLie ? 0 : forward;
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
         const within = !!trainRide.spot || busRide.seat >= 0;   // in a train's inside, and from a seat in a bus, one looks through one's own eyes

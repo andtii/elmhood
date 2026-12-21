@@ -39,10 +39,10 @@ export function tidyCard() {
 export function discLies(d: Disc, hole: CourseHole, flown: number, putt: boolean) {
     const left = metres(Math.hypot(d.x - hole.basket.x, d.z - hole.basket.z), true);
     if (d.phase === 'lost' || offLine(hole, d.x, d.z) > GOLF_OUT) showCard({ kind: 'lie', title: 'Utanför banan', text: 'Ett straffkast. Kasta om från samma plats.', button: 'Kasta om' });
-    else if (d.phase === 'water') showCard({ kind: 'lie', title: 'I vattnet', text: `Ett straffkast, ${left} från korgen`, button: 'Gå till discen' });
+    else if (d.phase === 'water') showCard({ kind: 'lie', title: 'I vattnet', text: `Ett straffkast, ${left} från korgen`, button: 'Gå till discen', go: 'disc' });
     else {
         const here = Math.hypot(d.x - me.position.x, d.z - me.position.z) <= throwReach(false);
-        showCard({ kind: 'lie', title: putt ? 'Nära!' : metres(flown), text: `${left} från korgen`, button: here ? 'Putta igen' : 'Gå till discen' });
+        showCard({ kind: 'lie', title: putt ? 'Nära!' : metres(flown), text: `${left} från korgen`, button: here ? 'Putta igen' : 'Gå till discen', go: here ? undefined : 'disc' });
     }
 }
 

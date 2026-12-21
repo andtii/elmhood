@@ -13,7 +13,8 @@ import { onTick, sim, STEP } from '../physics/loop.ts';
 import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
-import { me } from '../state.ts';
+import { jumpWait, me, travel } from '../state.ts';
+import { jumpToLie } from './lie.ts';
 import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { myGame, play } from '../games/state.ts';
@@ -197,6 +198,11 @@ export const DiscGolf = component((ctx) => {
         if (local.disc && local.landedV >= 0 && c.v > local.landedV && !c.flight) local.disc = null;
 
         const hole = holeOf(c), mine = meOn(c);
+        // A click can beat the network. Wait for the accepted lie, never jump to the last throw.
+        if (round.result?.kind === 'lie' && round.result.go === 'waiting' && !local.disc && !travel.target && !jumpWait()) {
+            if (hole && mine && !mine.done && !c.over && !onTee(c, mine)) jumpToLie(c, mine, hole);
+            round.result = null;
+        }
         // the hole's wind: tell the server the town's, every 2 s until it has one (also while counting down)
         const wk = `${c.game}:${c.hole}`;
         const wt = `${wk}:${Math.floor(performance.now() / 2000)}`;
@@ -212,7 +218,7 @@ export const DiscGolf = component((ctx) => {
             const lx = tee ? hole.tee.x : mine.x, lz = tee ? hole.tee.z : mine.z;
             const d = Math.hypot(me.position.x - lx, me.position.z - lz);
             // not before the countdown is over: the server takes no throw until then
-            const ready = d <= throwReach(tee) && !!c.wind && myGame()?.phase === 'playing';
+            const ready = !travel.target && d <= throwReach(tee) && !!c.wind && myGame()?.phase === 'playing';
             if (ready && !golf.ready && !tee && round.result?.kind === 'lie') round.result = null;
             golf.ready = ready;
             if (!ready && golf.charging) cancelPull();

@@ -46,6 +46,11 @@ describe('the games hub', () => {
         expect(within(g, 6, 8)).toBe(false);                              // 10 m off: jumped onto the tee
         expect(within(g, -30, 0)).toBe(false);                            // the board is 30 m off
     });
+    it('faces along the mat toward the first bend for both a new round and a group', () => {
+        const bent = { ...nine, holes: [{ ...nine.holes![0]!, via: [{ x: 10, z: 0 }, { x: 20, z: -30 }] }] };
+        expect(teeGoal(bent).yaw).toBeCloseTo(-Math.PI / 2);
+        expect(groupGoal(game({ phase: 'playing', hole: 0 }), bent, null)?.yaw).toBeCloseTo(-Math.PI / 2);
+    });
     it('joins a group where it is', () => {
         expect(groupGoal(game({}), nine, null)).toMatchObject({ x: -30, z: 0 });                         // waiting: its board
         expect(groupGoal(game({ phase: 'playing', hole: 1 }), nine, null)).toMatchObject({ x: 0, z: -60 }); // the hole it plays

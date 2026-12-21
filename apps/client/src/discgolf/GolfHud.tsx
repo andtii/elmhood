@@ -222,6 +222,11 @@ const Bag = component(() => {
 /** Where my disc lies, or how the hole went. */
 function Result() {
     const r = round.result!;
+    const waiting = r.kind === 'lie' && r.go === 'waiting';
+    const proceed = () => {
+        if (r.kind === 'lie' && r.go === 'disc') r.go = 'waiting';
+        else round.result = null;
+    };
     return (
         <section class={`dg-result ${r.kind}`} aria-label={r.title}>
             {r.kind === 'hole' && r.rows.length > 0
@@ -236,7 +241,7 @@ function Result() {
                     </>
                 )
                 : <><h2>{r.title}</h2><p>{r.text}</p></>}
-            <button class="dg-btn" onClick={() => { round.result = null; }}>{r.button}</button>
+            <button class="dg-btn" disabled={waiting} onClick={proceed}>{waiting ? 'På väg…' : r.button}</button>
         </section>
     );
 }
