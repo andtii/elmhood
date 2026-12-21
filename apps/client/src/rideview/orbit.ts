@@ -44,7 +44,7 @@ export function zoom(o: Orbit, kind: Kind, k: number) {
 }
 
 /** Turns along with the vehicle, softly (its heading `yaw`). */
-export function follow(o: Orbit, yaw: number, dt: number) {
+export function follow(o: Pick<Orbit, 'yaw'>, yaw: number, dt: number) {
     o.yaw += wrapAngle(yaw - o.yaw) * (1 - Math.exp(-FOLLOW * dt));
 }
 

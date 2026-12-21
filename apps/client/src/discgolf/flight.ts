@@ -217,10 +217,12 @@ function turnLeft(d: Disc, a: number) {
     d.vz = -x * s + z * c;
 }
 
+export const flightEnded = (phase: Phase) => phase === 'rest' || phase === 'basket' || phase === 'lost' || phase === 'water';
+
 /** Moves the disc on by `dt` (seconds; the physics' 1/60 in the game). */
 export function step(d: Disc, dt: number, cast: Cast, basket: Basket | null, around: Around | null = null) {
     d.event = '';
-    if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost' || d.phase === 'water') return;
+    if (flightEnded(d.phase)) return;
     d.hard = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
     d.t += dt;
     if (d.t * 1000 > GOLF_LOST_MS) { d.phase = 'lost'; return; }

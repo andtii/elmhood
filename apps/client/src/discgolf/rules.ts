@@ -1,7 +1,18 @@
 // The disc golf HUD's rules, apart from its drawing (GolfHud.tsx, guide.ts): what a pull of the disc
 // means, what a result is called, what has happened between two cards from the server, whose turn the
 // top of the screen tells of, and where a sign stands on the screen for something in the world.
-import { MISSED, type GolfCard } from '@elmhood/protocol';
+import { GOLF_REACH, MISSED, type GolfCard } from '@elmhood/protocol';
+
+// Stand within a step of a landed disc. Leave room on the tee, with a metre
+// inside the server limit for the hand and network delay.
+export const throwReach = (tee: boolean) => tee ? GOLF_REACH - 1 : 0.9;
+
+// The approach circle reaches past the mat and its sign. Centre only on entry,
+// leaving the player free to adjust their stance afterwards.
+export function throwPosition(tee: boolean, distance: number, ready: boolean) {
+    if (distance > throwReach(tee)) return 'walk';
+    return tee && !ready && distance > 0.05 ? 'centre' : 'aim';
+}
 
 /** How far (px) the disc is pulled back for 100 % power, and sideways for the most angle. */
 export const PULL = 130, SIDE = 90;

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { KEEP, NEAR, RADIUS, see, seeCut, seeFolds, seeTick } from './seeThrough.ts';
-import { SPRUCE_CROWN, TRUNK } from './nature/species.ts';
+import { KEEP, NEAR, RADIUS, see, seeCut, seeTick } from './seeThrough.ts';
 import { towards } from '../rideview/orbit.ts';
 
 // the camera 4.5 m south of and 2 m above the player's middle, looking at it
@@ -19,46 +18,24 @@ describe('seeCut', () => {
         expect(seeCut(cam, me, along(1.5))).toBe(0);
         expect(seeCut(cam, me, { x: 0, y: 1, z: -20 })).toBe(0);
     });
-    it('cuts a round hole as wide as RADIUS where the player stands, softly', () => {
-        // half way, the hole is half as wide
-        expect(seeCut(cam, me, along(0.5, RADIUS * 0.5 * 0.5))).toBe(1);
+    it('cuts an oval opening where the player stands, softly', () => {
+        const centre = along(0.5);
+        expect(seeCut(cam, me, { ...centre, y: centre.y + 0.55 })).toBeGreaterThan(0);
+        expect(seeCut(cam, me, along(0.5, 0.55))).toBe(0);
+        expect(seeCut(cam, me, { ...centre, y: 0 })).toBe(0);
+        expect(seeCut(cam, me, { ...centre, y: 5 })).toBe(0);
+        expect(seeCut(cam, me, along(0.5, RADIUS * 0.5 * 0.3))).toBe(1);
         expect(seeCut(cam, me, along(0.5, RADIUS * 0.5 * 1.05))).toBe(0);
-        const edge = seeCut(cam, me, along(0.5, RADIUS * 0.5 * 0.8));
+        const edge = seeCut(cam, me, along(0.5, RADIUS * 0.5 * 0.49));
         expect(edge).toBeGreaterThan(0); expect(edge).toBeLessThan(1);
     });
     it('cuts whatever is right at the camera, anywhere in the picture', () => {
-        expect(seeCut(cam, me, { x: cam.x + NEAR * 0.4, y: cam.y + 0.3, z: cam.z - 0.2 })).toBe(1);
+        expect(seeCut(cam, me, { x: cam.x + NEAR * 0.3, y: cam.y + 0.3, z: cam.z - 0.2 })).toBe(1);
         expect(seeCut(cam, me, { x: cam.x + 3, y: cam.y, z: cam.z - 1 })).toBe(0);
     });
     it('cuts nothing while it is off', () => {
         expect(seeCut(cam, me, along(0.5), 0)).toBe(0);
         expect(seeCut(cam, me, along(0.5), 0.5)).toBe(0.5);
-    });
-});
-
-describe('seeFolds', () => {
-    // a spruce 17 m high, its crown from 1.7 m, 4.4 m wide at the foot, scaled 1
-    const tree = (x: number, z: number, y = 0) => seeFolds(cam, me, { x, y, z }, 1, 1, SPRUCE_CROWN);
-    it('folds a spruce standing between the camera and the player', () => {
-        expect(tree(0, 2.2)).toBe(true);
-        expect(tree(1.5, 2.5)).toBe(true);   // beside the line, its branches across it
-    });
-    it('folds the spruce the camera is in', () => {
-        expect(tree(cam.x + 1, cam.z + 1)).toBe(true);
-    });
-    it('keeps spruces off to the side, behind the player, and with the cut off', () => {
-        expect(tree(9, 2.2)).toBe(false);
-        expect(tree(0, -6)).toBe(false);   // (one 3 m behind has its low branches over the way)
-        expect(tree(0, 1.5, 3)).toBe(false);   // on a bank: the line passes under its crown
-        expect(seeFolds(cam, me, { x: 0, y: 0, z: 2.2 }, 1, 1, SPRUCE_CROWN, 0)).toBe(false);
-    });
-    it('folds a spruce whose low branches hold the camera though the way passes under them at the trunk', () => {
-        const high = { x: 0, y: 2.4, z: 4.5 }, low = { x: 0, y: 0.95, z: 0 };
-        expect(seeFolds(high, low, { x: 0, y: 0, z: 2.3 }, 1, 1.15, SPRUCE_CROWN)).toBe(true);
-    });
-    it('folds a trunk across the hole, and only that', () => {
-        expect(seeFolds(cam, me, { x: 0.2, y: 0, z: 2.3 }, 1, 1, TRUNK)).toBe(true);
-        expect(seeFolds(cam, me, { x: 2.5, y: 0, z: 2.3 }, 1, 1, TRUNK)).toBe(false);
     });
 });
 

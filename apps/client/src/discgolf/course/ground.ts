@@ -5,7 +5,7 @@
 // needs no scene.
 import { Color } from 'three';
 import { BASKET, LocalFrame, MeshBuilder, frameBox, type DiscBasket, type V3 } from '@elmhood/town-kit';
-import type { CourseHole } from '@elmhood/protocol';
+import { nearestOnSeg, type CourseHole } from '@elmhood/protocol';
 import type { DrawnBoard } from '../../world/drawnBoards.ts';
 import { drawHole, drawMap } from './boards.ts';
 import { fairwayOf, tileAt, type Course } from './courses.ts';
@@ -142,11 +142,21 @@ function addBasket(hole: CourseHole, h: H, { solid, walk, lit, baskets }: Parts)
     lit.lamps.push({ x: top[0], y: top[1], z: top[2], r: 4, k: 0.35 });
 }
 
-/** The course's map board: u along it (south) to the reader's right, v (west) towards the reader. Its face is drawn apart (`mapBoard`). */
-const boardFrame = (c: Course, h: H) => new LocalFrame(c.at[0], c.at[1], Math.PI / 2, h(...c.at));
+// Keep the posts north/south and put the print on the side facing the nearest path.
+function boardFrame(c: Course, h: H, around: Around) {
+    const [x, z] = c.at;
+    let distance = Infinity, angle = Math.PI / 2;
+    for (const path of around.paths) for (let i = 1; i < path.length; i++) {
+        const { q, d } = nearestOnSeg(x, z, path[i - 1]!, path[i]!);
+        if (d >= distance) continue;
+        distance = d;
+        angle = q[0] > x ? -Math.PI / 2 : Math.PI / 2;
+    }
+    return new LocalFrame(x, z, angle, h(x, z));
+}
 
-function addMapBoard(c: Course, h: H, { solid, walk }: Parts) {
-    const f = boardFrame(c, h);
+function addMapBoard(c: Course, h: H, around: Around, { solid, walk }: Parts) {
+    const f = boardFrame(c, h, around);
     const box = (u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, hit = true) => {
         frameBox(solid, f, u0, u1, v0, v1, y0, y1, POST);
         if (hit) frameBox(walk, f, u0, u1, v0, v1, y0, y1, POST);
@@ -159,7 +169,7 @@ function addMapBoard(c: Course, h: H, { solid, walk }: Parts) {
 
 /** The map board's face. */
 export function mapBoard(c: Course, h: H, around: Around): DrawnBoard {
-    const f = boardFrame(c, h);
+    const f = boardFrame(c, h, around);
     return { from: f.P(-0.77, 0.024, 0.81), to: f.P(0.77, 0.024, 0.81), h: 1.04, ppm: 900, draw: (d, w, hh) => drawMap(d, w, hh, c, around) };
 }
 
@@ -170,5 +180,5 @@ export function addCourse(c: Course, id: string, h: H, around: Around, p: Parts)
         if (tileAt(line[0]!) === id) addTee(c, hole, h, around, p);
         if (tileAt(line.at(-1)!) === id) addBasket(hole, h, p);
     }
-    if (tileAt(c.at) === id) addMapBoard(c, h, p);
+    if (tileAt(c.at) === id) addMapBoard(c, h, around, p);
 }

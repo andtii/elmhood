@@ -37,7 +37,8 @@ import { wornCostume } from '../adventure/wear.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { clientId } from '../net/net.ts';
 import { busy, counting, isWaitingHost, play, playing } from '../games/state.ts';
-import { golf } from '../discgolf/store.ts';
+import { teeFacing } from '../discgolf/lie.ts';
+import { golf, golfAiming } from '../discgolf/store.ts';
 import { makeGlow } from '../games/glow.ts';
 import { emoteSeconds, takePicked, type EmoteId } from '../emotes/state.ts';
 import { touch } from '../touch/input.ts';
@@ -151,7 +152,7 @@ export const Player = component((ctx) => {
     // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
     let lastPointer = 'mouse';
     const onPointer = (e: PointerEvent) => { lastPointer = e.pointerType; };
-    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value) lock.lock(); };
+    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value && !golfAiming()) lock.lock(); };
     canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
     const onWheel = (e: WheelEvent) => { if (rideView.on) asked.zoom *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015); };
@@ -175,6 +176,7 @@ export const Player = component((ctx) => {
     let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
     // on a pulka (sledding/): how long we have walked down a sledding hill, and a pause after getting up
     let downFor = 0, upFor = 0;
+    let wasAiming = false, stopAtLie = false;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
@@ -520,7 +522,14 @@ export const Player = component((ctx) => {
         const b = body;
         hud.locked = lock.isLocked.value;
         rideViewTick();
-        if (lock.isLocked.value) {
+        // Aiming uses a free cursor to pull the disc, even after walking here with mouse look.
+        const aimingDisc = golfAiming();
+        if (aimingDisc && !wasAiming) {
+            const yaw = teeFacing();
+            if (yaw != null) { me.yaw = camYaw = aim = yaw; turnLeft = 0; pitch = -0.1; }
+        }
+        if (aimingDisc && lock.isLocked.value) lock.unlock();
+        else if (lock.isLocked.value) {
             look(-lock.movement.x * 0.0022, -lock.movement.y * 0.0022);
         }
         if (touch.lookX || touch.lookY) { // a full screen-width drag turns about 180°
@@ -608,10 +617,15 @@ export const Player = component((ctx) => {
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
         me.pitch = pitch;
         const keysF = input.axis('forward');
-        const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        // Catch the approach even when running. Release and press again to step away.
+        stopAtLie = aimingDisc && (!wasAiming || stopAtLie) && Math.abs(forward) > 0.05;
+        wasAiming = aimingDisc;
+        const f = stopAtLie ? 0 : forward;
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
         const within = !!trainRide.spot || busRide.seat >= 0;   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
-        const third = hud.view === 'third' && !within;
+        // Use the player's eyes for the throw without changing their saved walking view.
+        const third = hud.view === 'third' && !within && !aimingDisc;
         // sideways turns the player (and so the camera behind it)
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
@@ -693,7 +707,7 @@ export const Player = component((ctx) => {
         const yaw = ride || sk.on ? prevYaw + wrapAngle(me.yaw - prevYaw) * alpha() : me.yaw;
         avatar.group.rotation.y = yaw;
         if (!ride && !sk.on) pilot.pose(rig, avatar.group, yaw);   // (a bicycle turns the figure itself)
-        avatar.group.visible = rideView.on ? !onTrain() || within : hud.view === 'third' && !within && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
+        avatar.group.visible = rideView.on ? !onTrain() || within : third && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (ride && ridden) {
             avatar.update(dt, 0, me.anim, 0);
@@ -718,7 +732,7 @@ export const Player = component((ctx) => {
         let behind = false;   // the third-person camera behind the player (world/seeThrough.ts cuts what is between)
         if (rideCam(cam, drawn, dt)) {
             // outside the bus or the train one sits in (rideview/)
-        } else if (hud.view === 'first' || within) {
+        } else if (!third) {
             cam.position.set(nx, ny + EYE - dip - (sitting.seat || busRide.seat >= 0 || (trainRide.spot?.seat ?? -1) >= 0 ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
@@ -737,7 +751,8 @@ export const Player = component((ctx) => {
             else if (camNow < 1.2) avatar.group.visible = false;   // right against a wall: through one's own eyes
             behind = avatar.group.visible;
         }
-        followDisc(cam, dt);
+        const discTarget = followDisc(cam, dt, aimingDisc, !!f);
+        if (discTarget) avatar.group.visible = false;
         tableSight.now = null;
         if (poolCamera(cam, dt)) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;
@@ -748,7 +763,7 @@ export const Player = component((ctx) => {
         if (pinCamera(cam)) avatar.group.visible = false;
         if (courtCam(cam)) avatar.group.visible = false;
         if (pingisCam(cam)) avatar.group.visible = false;
-        seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt);
+        seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
     });
 
     ctx.onUnmounted(() => {

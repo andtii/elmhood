@@ -3,13 +3,14 @@
 // Spring, the mic (a tap: on or off) and Hälsa (zone K in the HUD design). Pick up / throw appears as a prompt
 // when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
 import { component, effect } from 'sigx';
+import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
 import { toggleMic, voiceHud } from '../voice/mic.ts';
 import { toggleWheel } from '../emotes/state.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { Icon } from '../hud/icons.tsx';
-import { golfMode } from '../discgolf/store.ts';
+import { golfAiming } from '../discgolf/store.ts';
 import { hintsDone, view } from '../hud/view.ts';
 import { asked, rideView } from '../rideview/state.ts';
 import './touch.css';
@@ -22,12 +23,10 @@ export const TouchControls = component((ctx) => {
 
     // seen from outside the bus or the train (rideview/) all of the screen looks around, and two fingers zoom
     let pinchId = -1, qx = 0, qy = 0;
-    const aiming = () => golfMode() === 'aim' || golfMode() === 'pull' || rideView.on;
+    const aiming = () => golfAiming() || rideView.on;
     const drop = () => { stickId = -1; ui.stick = false; touch.moveX = 0; touch.moveY = 0; };
-    // there with the thumb on the stick: it looks around from here on
-    const offAim = effect(() => { if (aiming() && stickId >= 0) { if (lookId < 0) { lookId = stickId; lx = sx; ly = sy; } drop(); } });
     const down = (e: PointerEvent) => {
-        if (e.pointerType === 'mouse') return;
+        if (e.pointerType === 'mouse' && (e.button !== 0 || !golfAiming())) return;
         // the left 45 % starts the joystick where the thumb lands; the rest looks around
         // (at my lie in disc golf all of it looks around: discgolf/)
         if (stickId < 0 && e.clientX < innerWidth * 0.45 && !aiming()) {
@@ -70,6 +69,20 @@ export const TouchControls = component((ctx) => {
         else if (e.pointerId === lookId) { lookId = pinchId; lx = qx; ly = qy; pinchId = -1; }
     };
 
+    // On desktop only the aiming surface is needed. It sits behind the HUD so a
+    // drag starting on the disc belongs to the throw, even across the scenery.
+    const surface = { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up };
+    if (!TOUCH) {
+        return () => {
+            if (golfAiming()) return <div class="touch dg-look" {...surface} />;
+            lookId = -1;
+            return null;
+        };
+    }
+
+    // there with the thumb on the stick: it looks around from here on
+    const offAim = effect(() => { if (aiming() && stickId >= 0) { if (lookId < 0) { lookId = stickId; lx = sx; ly = sy; } drop(); } });
+
     // buttons: held ones set a flag while pressed, tap ones raise a one-shot
     const hold = (key: 'jump' | 'down') => ({
         onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); touch[key] = true; },
@@ -93,7 +106,7 @@ export const TouchControls = component((ctx) => {
     });
 
     return () => (
-        <div class="touch" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <div class="touch" {...surface}>
             {ui.stick && (
                 <div class="stick" style={{ left: `${ui.bx}px`, top: `${ui.by}px` }}>
                     <div class="knob" style={{ transform: `translate(${ui.kx}px, ${ui.ky}px)` }} />

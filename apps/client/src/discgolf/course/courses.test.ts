@@ -8,7 +8,7 @@ import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { clearTrees, distToLine, inClearing, type XZ } from '../../world/nature/clearings.ts';
 import { addAround, nothingAround } from './around.ts';
 import { clearingsOf, COURSES, coursesOf, fairwayOf, LIT, tileAt, windowTiles, type Course } from './courses.ts';
-import { addCourse, type Parts } from './ground.ts';
+import { addCourse, mapBoard, type Parts } from './ground.ts';
 import { night, pathLamps } from './night.ts';
 
 const tiles = resolve(process.cwd(), '../../town/tiles');
@@ -78,6 +78,17 @@ describe('the town\'s courses, on their real ground', () => {
         }
         expect(boards).toBeGreaterThan(0);
         expect(new Set(COURSES.map((c) => c.board)).size).toBe(COURSES.length);
+    });
+    it('shows both maps to readers on the path between the two courses', () => {
+        for (const id of ['discgolf9', 'discgolf18']) {
+            const c = COURSES.find(o => o.board === id)!;
+            const around = nothingAround();
+            addAround(around, tileOf(tileAt(c.at))!);
+            const { from, to } = mapBoard(c, () => 0, around);
+            const east = id === 'discgolf9';
+            expect(from[0] > c.at[0]).toBe(east);
+            expect(from[2] > to[2]).toBe(east);
+        }
     });
     for (const c of COURSES) describe(`${c.board}`, () => check(c));
 });

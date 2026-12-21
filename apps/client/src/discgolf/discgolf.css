@@ -2,14 +2,20 @@
    the way to the next hole #8FD3F4. `--dg-c` is a player's (or a sign's) colour. */
 
 /* ---- what a round hides: the classes are on the body (GolfHud's effect) ---- */
-.dg-round .hud { --chip: 48px; --banner-top: calc(var(--edge-t) + 134px); }
-.dg-round .hud-tl, .dg-round .hud-tr > :not(.dock-menu), .dg-round .hud-hints, .dg-round .chat-prompt, .dg-round .voice.chip:not(.talking) { display: none; }
-.dg-busy .touch > :not(.stick), .dg-busy .voice, .dg-aim .touch > .stick, .dg-pull .hud-tr, .dg-fly .hud-tr { display: none; }
-.dg-round .hud .hud-tr { opacity: 1; }
-.dg-round .hud .dock-menu { width: 48px; padding: 0; justify-content: center; border-radius: 24px; background: #2E3A5Ce6; pointer-events: auto; }
-.dg-round .hud .dock-menu.on { background: #F6EFE4; }
-.dg-round .hud .dock-menu .lbl { display: none; }
-.dg-round .hud:has(.dg-toast) .radio-now { display: none; }
+.dg-round .hud { --chip: 48px; --banner-top: calc(var(--edge-t) + 134px); --dg-exit: 96px; }
+.dg-round .hud > :is(.hud-tl, .hud-tr, .hud-hints, .hud-perf, .crosshair, .chat-prompt, .radio-now, .mu-banner, .voice.chip:not(.talking)) { display: none; }
+/* Keep movement between throws and a way to turn off a live microphone. */
+.dg-round .touch > :not(.stick, .tb-run, .tb-mic.on), .dg-round:not(.dg-walk) .touch > .tb-run, .dg-busy .touch > .tb-run, .dg-aim .touch > .stick { display: none; }
+.dg-round .touch .tb-run { right: calc(20px + env(safe-area-inset-right)); }
+.dg-round .touch .tb-mic.on { bottom: calc(88px + env(safe-area-inset-bottom)); }
+.dg-quit { position: absolute; right: var(--edge-r); top: var(--edge-t); width: var(--dg-exit); height: 48px; display: flex; align-items: center; justify-content: center; gap: 5px; background: #2E3A5Ce6; color: #F6EFE4; border: 0; border-radius: 24px; font: 600 16px Fredoka, Nunito, sans-serif; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.dg-quit:hover, .dg-quit:focus-visible { background: #9c3932; }
+@media (max-width: 430px) {
+  .dg-round .hud { --dg-exit: 72px; }
+  .dg-quit svg { display: none; }
+  .dg-top .dg-status { padding: 0 9px; gap: 5px; min-width: 0; font-size: 15px; }
+  .dg-status b { flex: none; }
+}
 /* an open panel lies over the wind and, on a phone, over the players and the throw */
 .hud:has(> .panel) .dg-wind, .hud:has(> .panel) .dg-toast { display: none; }
 @media (max-width: 700px), (max-height: 500px) {
@@ -17,7 +23,7 @@
 }
 
 /* ---- the top row: the hole, whose turn it is ---- */
-.dg-top { position: absolute; left: var(--edge-l); right: calc(var(--edge-r) + 56px); top: var(--edge-t); height: 48px; display: flex; gap: 8px; pointer-events: none; text-shadow: none; }
+.dg-top { position: absolute; left: var(--edge-l); right: calc(var(--edge-r) + var(--dg-exit) + 8px); top: var(--edge-t); height: 48px; display: flex; gap: 8px; pointer-events: none; text-shadow: none; }
 .dg-hole { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px 0 5px; border: 0; border-radius: 24px; background: #2E3A5Ce6; color: #F6EFE4; text-align: left; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .dg-hole i { width: 38px; height: 38px; border-radius: 19px; background: #F2C14E; color: #1d2742; font: 700 21px/38px Fredoka, Nunito, sans-serif; text-align: center; }
 .dg-hole span { display: flex; flex-direction: column; white-space: nowrap; }
@@ -65,6 +71,8 @@
 /* ---- the throw: the disc on the screen, the bag and the hand beside it ---- */
 .dg-disczone { position: absolute; left: 50%; bottom: calc(138px + env(safe-area-inset-bottom)); width: 132px; height: 132px; margin-left: -66px; text-shadow: none; color: #F6EFE4; }
 .dg-ring { position: absolute; left: -64px; top: -64px; overflow: visible; pointer-events: none; }
+.dg-look { cursor: grab; }
+.dg-look:active { cursor: grabbing; }
 .dg-grip { position: absolute; left: 12px; top: 12px; width: 108px; height: 108px; padding: 0; border: 0; border-radius: 54px; box-shadow: inset 0 0 0 5px #0000001f, inset 0 0 0 12px #ffffff26, 0 8px 18px #0008; cursor: grab; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .dg-grip:active { cursor: grabbing; }
 .dg-grip span { position: absolute; left: 17px; top: 17px; width: 74px; height: 74px; border-radius: 37px; background: #F6EFE4; color: #1d2742; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; white-space: nowrap; }

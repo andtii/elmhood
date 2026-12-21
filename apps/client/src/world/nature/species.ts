@@ -120,14 +120,8 @@ function broadleaf(s: CrownSpec): Model {
     return { trunk: trunk.geometry(), crown: crown.geometry(), crownKind: 'cards', midTrunk: midTrunk.geometry(), midCrown: midCrown.geometry(), low: low.geometry(), height: s.H };
 }
 
-/** A spruce's height, and its crown of cones (world/seeThrough.ts folds it away when it is in the way). */
-const SPRUCE_H = 17;
-export const SPRUCE_CROWN = { from: SPRUCE_H * 0.1, to: SPRUCE_H, r: SPRUCE_H * 0.21 * 1.15 + 0.25 };
-/** Every species' trunk, as wide as its foot (0.32 m) all the way up, to the top of the tallest. */
-export const TRUNK = { from: -0.3, to: 18, r: 0.1 };
-
 function spruce(seed: number): Model {
-    const H = SPRUCE_H, r = rng(seed);
+    const H = 17, r = rng(seed);
     const trunk = new Geo(), crown = new Geo(), low = new Geo(), midTrunk = new Geo(), midCrown = new Geo();
     trunk.tube([0, -0.3, 0], [0, H * 0.9, 0], 0.32, 0.06, 6, BARK, 0, 0.5, 0, 1);
     midTrunk.tube([0, -0.3, 0], [0, H * 0.5, 0], 0.32, 0.16, 4, BARK, 0, 0.5, 0, 0.6);

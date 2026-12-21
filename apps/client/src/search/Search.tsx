@@ -3,6 +3,7 @@
 import { component } from 'sigx';
 import { linkAfter, loadIndex, search, townAt, type Hit } from './index.ts';
 import { hoursText } from '@elmhood/protocol';
+import { golfRoundActive } from '../discgolf/store.ts';
 import { gameKey } from '../hud/panels.ts';
 import { placeTime } from '../places/store.ts';
 import { me, teleport } from '../state.ts';
@@ -38,7 +39,7 @@ export const Search = component((ctx) => {
 
     const onKey = (e: KeyboardEvent) => {
         // (a key held down doesn't count: the Enter that put a note down on a board, hall/HallHud.tsx)
-        if (st.open || e.repeat) return;
+        if (st.open || e.repeat || golfRoundActive()) return;
         // in a chat Enter writes a line
         if (e.key === 'Enter' && chat.mine && gameKey(e)) { e.preventDefault(); openChat(); return; }
         if ((e.key === 'Enter' || e.key === '/') && !typingIn(e.target)) { e.preventDefault(); open(); }

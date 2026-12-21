@@ -30,7 +30,7 @@ export const golf = signal({
     ready: false,
     /** holding the throw: the meter runs */
     charging: false,
-    /** the touch pad is being dragged: the drag sets power and tilt, not the meter */
+    /** the on-screen disc is being dragged: the drag sets power and tilt, not the meter */
     dragging: false,
     /** 0..1: how hard */
     power: 0,
@@ -40,6 +40,8 @@ export const golf = signal({
     px: 0, py: 0,
     /** my disc is in the air (or skidding) */
     flying: false,
+    /** The camera still shows the landing. Leave the disc clear of the result card. */
+    landingView: false,
     /** how far (m) it has flown */
     flown: 0,
     /** metres from me to my lie while it is my turn (0 when there) */
@@ -53,8 +55,8 @@ export const golf = signal({
 /** What the HUD shows for a while (GolfHud.tsx). */
 export type Toast = { title: string; text: string; colour: string; key: number };
 export type ResultCard =
-    /** my disc lies: how far it went, how far it is to the basket; `again`: I throw from where I stand */
-    | { kind: 'lie'; title: string; text: string; button: string }
+    /** my disc lies: how far it went, how far it is to the basket; `go`: offer a jump or wait for the landing */
+    | { kind: 'lie'; title: string; text: string; button: string; go?: 'disc' | 'waiting' }
     /** the hole is over: alone `text`, else everyone's `rows` */
     | { kind: 'hole'; title: string; text: string; button: string; rows: (HoleRow & { colour: string })[] };
 export const round = signal({
@@ -63,9 +65,17 @@ export const round = signal({
     result: null as ResultCard | null,
 });
 
+// The round owns the screen from countdown, even before its first score card arrives.
+export function golfRoundActive() {
+    const g = myGame();
+    return g?.kind === 'discgolf' && (g.phase === 'counting' || g.phase === 'playing') && !myCard()?.over;
+}
+
 /** aim: at my lie, my turn; pull: the meter runs or the disc is pulled; fly: mine is in the air;
  *  walk: everything else in a round being played; '': in none. */
 export type GolfMode = '' | 'aim' | 'pull' | 'fly' | 'walk';
+export const golfAiming = (mode = golfMode()) => mode === 'aim' || mode === 'pull';
+
 export function golfMode(): GolfMode {
     const c = myCard();
     if (!c || c.over || myGame()?.phase !== 'playing') return '';

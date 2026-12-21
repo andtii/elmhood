@@ -407,7 +407,7 @@ export const Game = component((ctx) => {
                     <MeterProbe />
                     {PROBE && <ProbeDraw />}
                 </Canvas>
-                {TOUCH && <TouchControls />}
+                <TouchControls />
                 <Hud />
                 {creator.open && <Creator />}
                 {hud.replaced && <Replaced />}

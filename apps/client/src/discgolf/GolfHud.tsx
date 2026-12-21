@@ -1,6 +1,6 @@
 // Disc golf in the HUD (docs/design/games.md, "The HUD"): one thing at a time, as in a disc golf game
 // on a phone. At the top the hole (a tap opens the score card), whose turn it is or the way to go, and
-// the menu; under it the players and the wind. At my lie the disc itself lies on the screen: pull it
+// the exit; under it the players and the wind. At my lie the disc itself lies on the screen: pull it
 // back and let go. The bag is a sheet. While the disc flies there is only how far it has come; then a
 // card says where it lies, and one with everyone's results ends the hole. What is hidden meanwhile
 // (the toolbar, the walking buttons) goes by the classes this puts on the page (`dg-…`,
@@ -8,9 +8,10 @@
 import { component, effect } from 'sigx';
 import { DISC_KINDS, MISSED, type DiscKind, type GolfCard, type ThrowStyle } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
-import { isOpen, openPanel, togglePanel } from '../hud/panels.ts';
+import { mapToggle } from '../map/store.ts';
+import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
-import { angleName, colourFor, golf, golfMode, GREEN_FROM, holeOf, holesOf, meOn, myCard, numbersOf, OVER, parText, round, specOf, styleName, TILT_MAX, totals } from './store.ts';
+import { angleName, colourFor, golf, golfAiming, golfMode, golfRoundActive, GREEN_FROM, holeOf, holesOf, meOn, myCard, numbersOf, OVER, parText, round, specOf, styleName, TILT_MAX, totals } from './store.ts';
 import { LEAST, metres, PULL, pullOf, pullRoom, SIDE, statusOf } from './rules.ts';
 import { discLines } from './preview.ts';
 import { throwNow } from './throw.ts';
@@ -132,26 +133,26 @@ function Wind(props: { c: GolfCard }) {
 
 /** The disc on the screen, its ring of power and the cone it leaves in; the bag and the hand beside it. */
 const Aim = component(() => {
-    let x0 = 0, y0 = 0, full = PULL, drag = false;
+    let x0 = 0, y0 = 0, full = PULL, pointer = -1;
     const down = (e: PointerEvent) => {
         e.stopPropagation();
-        if (!golf.ready || golf.charging) return;
+        if (e.button !== 0 || !golf.ready || golf.charging) return;
         const el = e.currentTarget as HTMLElement, r = el.getBoundingClientRect();
         el.setPointerCapture(e.pointerId);
-        x0 = e.clientX; y0 = e.clientY; drag = true;
+        x0 = e.clientX; y0 = e.clientY; pointer = e.pointerId;
         full = pullRoom(r.top + r.height / 2, innerHeight);
         golf.dragging = true; golf.charging = true; golf.power = 0; golf.tilt = 0; golf.px = golf.py = 0;
     };
     const move = (e: PointerEvent) => {
-        if (!drag || !golf.charging) return;
+        if (e.pointerId !== pointer || !golf.dragging) return;
         const dx = e.clientX - x0, dy = e.clientY - y0, p = pullOf(dx, dy, full, OVER, TILT_MAX);
         golf.power = p.power;
         if (golf.style !== 'putt') golf.tilt = p.tilt;
         golf.px = Math.max(-SIDE, Math.min(SIDE, dx)); golf.py = p.power * full;
     };
     const up = (e: PointerEvent) => {
-        if (!drag) return;
-        drag = false; golf.dragging = false;
+        if (e.pointerId !== pointer || !golf.dragging) return;
+        pointer = -1; golf.dragging = false;
         if (e.type !== 'pointercancel' && golf.charging && golf.power >= LEAST) throwNow();
         else { golf.charging = false; golf.power = 0; golf.tilt = 0; }
         golf.px = golf.py = 0;
@@ -179,7 +180,7 @@ const Aim = component(() => {
                     {pull && <div class="dg-angle" style={{ transform: `translateX(calc(-50% + ${Math.max(-110, Math.min(110, tip)).toFixed(0)}px))` }}><b>{angle}</b><small>{pct} %{golf.power > 1 ? ' · för hårt' : ''}</small></div>}
                     {!pull && (TOUCH
                         ? <div class="dg-hint">Dra discen bakåt<svg width="200" height="26" viewBox="0 0 200 26" aria-hidden="true"><path d="M90 5l10 8 10-8M90 14l10 8 10-8" fill="none" stroke="#F6EFE4" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
-                        : <div class="dg-hint">Håll musknappen eller mellanslag, släpp för att kasta{putt ? '' : ' · Z och X vinklar'}</div>)}
+                        : <div class="dg-hint">Dra i bilden för att sikta · Dra discen bakåt och släpp</div>)}
                 </div>
                 {!pull && (!putt || !TOUCH) && (
                     <button class="dg-tile dg-bag" onClick={() => { round.bag = true; golfSounds.bag(); }}><BagIcon />Väskan{!TOUCH && <small>1–6</small>}</button>
@@ -221,6 +222,11 @@ const Bag = component(() => {
 /** Where my disc lies, or how the hole went. */
 function Result() {
     const r = round.result!;
+    const waiting = r.kind === 'lie' && r.go === 'waiting';
+    const proceed = () => {
+        if (r.kind === 'lie' && r.go === 'disc') r.go = 'waiting';
+        else round.result = null;
+    };
     return (
         <section class={`dg-result ${r.kind}`} aria-label={r.title}>
             {r.kind === 'hole' && r.rows.length > 0
@@ -235,7 +241,7 @@ function Result() {
                     </>
                 )
                 : <><h2>{r.title}</h2><p>{r.text}</p></>}
-            <button class="dg-btn" onClick={() => { round.result = null; }}>{r.button}</button>
+            <button class="dg-btn" disabled={waiting} onClick={proceed}>{waiting ? 'På väg…' : r.button}</button>
         </section>
     );
 }
@@ -252,18 +258,19 @@ const GolfSign = component((ctx) => {
     );
 });
 
-/** Whether the bottom of the screen is taken by the throw or a card (hud/promptFree.ts). */
-export const golfPromptShown = () => { const m = golfMode(); return m !== '' && (m !== 'walk' || !!round.result); };
-
 /** A round being played, or its winners. */
 export const GolfHud = component((ctx) => {
     const cls = document.body.classList;
     // what the page hides meanwhile (discgolf.css)
     const off = effect(() => {
-        const m = golfMode();
-        cls.toggle('dg-round', m !== '');
+        const m = golfMode(), active = golfRoundActive();
+        if (active && !cls.contains('dg-round')) {
+            closePanel('menu');
+            mapToggle.fn?.(false);
+        }
+        cls.toggle('dg-round', active);
         for (const k of MODES) cls.toggle(`dg-${k}`, m === k);
-        cls.toggle('dg-busy', m === 'aim' || m === 'pull' || m === 'fly' || (m !== '' && !!round.result));
+        cls.toggle('dg-busy', golfAiming(m) || m === 'fly' || (m !== '' && !!round.result));
         if (round.bag && m !== 'aim') round.bag = false;
     });
     ctx.onUnmounted(() => { off.stop(); cls.remove('dg-round', 'dg-busy', ...MODES.map((k) => `dg-${k}`)); });
@@ -289,10 +296,10 @@ export const GolfHud = component((ctx) => {
                 {still && (golf.note
                     ? <div class="dg-toast bad" role="alert" data-hud-free=""><small>{golf.note}</small></div>
                     : round.toast && <div class="dg-toast" role="status" data-hud-free="" style={{ '--dg-c': round.toast.colour }}><b>{round.toast.colour && <i class="dg-dot" />}{round.toast.title}</b>{round.toast.text && <small>{round.toast.text}</small>}</div>)}
-                {(m === 'aim' || m === 'pull') && !round.bag && <Aim />}
+                {golfAiming(m) && !round.bag && <Aim />}
                 {m === 'aim' && round.bag && <Bag />}
                 {m === 'fly' && <div class="dg-flown" role="status"><b>{golf.flown}</b> m</div>}
-                {still && round.result && <Result />}
+                {still && !golf.landingView && round.result && <Result />}
             </>
         );
     };

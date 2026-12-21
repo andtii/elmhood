@@ -9,7 +9,7 @@
 import { component } from 'sigx';
 import { boardMax, GOLF_REACH, HIDE_FIND_NEAR, HIDE_JOIN_NEAR, type Board, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
-import { me, teleport, travel } from '../state.ts';
+import { me, travel } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
 import { roomHides } from '../hall/shown.ts';
@@ -22,13 +22,14 @@ import { boardSpec, hideSpec, inLobby, readiness } from './lobbyRules.ts';
 import { myMiniCard } from '../minigolf/store.ts';
 import { MiniTable } from '../minigolf/MinigolfHud.tsx';
 import { nameOf } from './names.ts';
-import { holeOf, meOn, myCard } from '../discgolf/store.ts';
+import { Icon } from '../hud/icons.tsx';
+import { golfRoundActive, holeOf, meOn, myCard } from '../discgolf/store.ts';
 import { gameKey, closePanel, isOpen, openPanel } from '../hud/panels.ts';
 import { leaveGame, toggleHub } from './Hub.tsx';
 import { pressLeave } from './Leave.tsx';
 import { openLobby } from './GameLobby.tsx';
 import { lobbyScreen } from './lobbyScreen.ts';
-import { yawTo } from './hub.ts';
+import { jumpToLie } from '../discgolf/lie.ts';
 import './lekar.css';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -159,7 +160,7 @@ function resumeAtLie() {
     if (!p || !h) return;
     back.jumped = true;
     if (Math.hypot(p.x - me.position.x, p.z - me.position.z) > GOLF_REACH && !travel.target) {
-        teleport(p.x, p.z, yawTo(p.x, p.z, h.basket.x, h.basket.z), undefined, true);
+        jumpToLie(c, p, h);
     }
 }
 
@@ -245,6 +246,11 @@ export const Lekar = component((ctx) => {
                     <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
                 )}
                 <GolfHud />
+                {golfRoundActive() && !isOpen('lekar') && (
+                    <button class="dg-quit" aria-label="Lämna rundan" onClick={() => pressLeave(leaveGame)}>
+                        <Icon name="close" size={18} />Lämna
+                    </button>
+                )}
                 {g && isHide(g) && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div><button class="lk-btn lk-ghost lk-out" onClick={() => pressLeave(leaveGame)}>Lämna leken</button></div>
                     : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}<Out /></div>)}

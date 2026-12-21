@@ -32,6 +32,8 @@ export type Poi = {
     /** where "Ta mig dit" puts one: before the door, facing it (forward (−sin yaw, −cos yaw));
      *  `beside` for a board, a sign one can't stand on: beside it, facing it (map/landing.ts) */
     land: { x: number; z: number; yaw: number; beside?: boolean };
+    /** Nearby course entrances share the space between their marks at town zoom. */
+    pairedZ?: number;
     /** who wins where marks would meet: 3 the most important */
     prio: 1 | 2 | 3;
     /** the mark's colours: its ground and its sign */
@@ -48,6 +50,7 @@ const GAME_WORD: Record<GameKind | 'arcade' | 'elljus' | 'paradis', string> = {
 /** The games' places: one mark each, at its entrance. */
 export function gamePois(spots: readonly GameSpot[]): Poi[] {
     return spots.map((s) => ({
+        pairedZ: s.kind === 'discgolf' ? spots.find((q) => q !== s && q.kind === s.kind && Math.hypot(s.x - q.x, s.z - q.z) < 30)?.z : undefined,
         id: `game:${s.id}`, group: 'spel', icon: s.icon, name: s.name, what: GAME_WORD[s.kind as keyof typeof GAME_WORD] ?? 'Spel',
         x: s.x, z: s.z, land: s.out ?? { x: s.x, z: s.z, yaw: s.yaw, ...(s.board ? { beside: true } : {}) }, prio: 3, bg: s.bg, ink: s.ink,
     }));
@@ -183,7 +186,7 @@ export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>
     extra('vattentornet', '🗼', 'Vattentornet', 'Utsikt', door.x, door.z, door.yaw);
 
 /** A mark drawn: where on the screen, and whether its name fits beside it. */
-export type Placed = { poi: Poi; sx: number; sy: number; label: boolean };
+export type Placed = { poi: Poi; sx: number; sy: number; labelBox?: [number, number, number, number] };
 
 /** How big a mark is on the screen (px), and its name's height. */
 export const MARK = 22, LABEL_H = 15;
@@ -205,17 +208,22 @@ export function layoutPois(pois: readonly Poi[], onScreen: (x: number, z: number
     const minPrio = scale < 0.05 ? 3 : scale < 0.25 ? 2 : 1;
     for (const p of order) {
         if (p.prio < minPrio && p.id !== opts.selected) continue;
-        const [sx, sy] = onScreen(p.x, p.z);
+        const [sx, y] = onScreen(p.x, p.z);
+        // Keep both courses tappable even when selected first. Only the screen positions move.
+        const dz = p.pairedZ == null ? 0 : p.z - p.pairedZ;
+        const shift = scale >= opts.namesFrom && dz ? Math.sign(dz) * Math.max(0, MARK + 6 - Math.abs(dz) * scale) / 2 : 0;
+        const sy = y + shift;
         if (sx < -MARK || sx > w + MARK || sy < -MARK || sy > h + MARK) continue;
         const m = MARK / 2, mark: [number, number, number, number] = [sx - m, sy - m, sx + m, sy + m];
         if (hit(mark)) continue;
         boxes.push(mark);
-        let label = false;
+        let labelBox: Placed['labelBox'];
         if (scale >= opts.namesFrom || p.id === opts.selected) {
-            const tw = width(p.name) / 2 + 3, lb: [number, number, number, number] = [sx - tw, sy - m - LABEL_H - 2, sx + tw, sy - m - 2];
-            if (lb[0] >= 0 && lb[2] <= w && lb[1] >= 0 && !hit(lb) && !meets(soft, lb)) { boxes.push(lb); label = true; }
+            const tw = width(p.name) / 2 + 3, top = dz > 0 ? sy + m + 2 : sy - m - LABEL_H - 2;
+            const lb: [number, number, number, number] = [sx - tw, top, sx + tw, top + LABEL_H];
+            if (lb[0] >= 0 && lb[2] <= w && lb[1] >= 0 && lb[3] <= h && !hit(lb) && !meets(soft, lb)) { boxes.push(lb); labelBox = lb; }
         }
-        out.push({ poi: p, sx, sy, label });
+        out.push({ poi: p, sx, sy, labelBox });
     }
     return out;
 }

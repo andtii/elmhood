@@ -25,6 +25,18 @@ describe('every game on the map', () => {
         expect(games.some((g) => g.what === 'Arkad')).toBe(true);
         expect(new Set(games.map((g) => g.id)).size).toBe(games.length);
     });
+    it('both disc golf courses stay labelled and selectable at phone and desktop zoom', () => {
+        for (const scale of [0.6, 0.8, 3]) for (const selected of [undefined, 'game:discgolf9', 'game:discgolf18']) {
+            const marks = layoutPois(games, (x, z) => [200 + (x - 540) * scale, 150 + (z - 680) * scale],
+                400, 300, scale, (s) => s.length * 6, { namesFrom: 0.12, selected });
+            const nine = marks.find((m) => m.poi.id === 'game:discgolf9')!;
+            const full = marks.find((m) => m.poi.id === 'game:discgolf18')!;
+            expect(nine.sy - full.sy).toBeGreaterThanOrEqual(MARK);
+            expect(nine.labelBox![1]).toBeGreaterThan(nine.sy);
+            expect(full.labelBox![3]).toBeLessThan(full.sy);
+            for (const m of [nine, full]) expect(m.poi.land).toMatchObject({ x: m.poi.x, z: m.poi.z });
+        }
+    });
     it('a pub\'s tables: one lands on the street before its door, facing it, not beside a table', () => {
         const pub = gamePois(gameSpots([{ id: 'blackbird-pool', kind: 'pool', name: 'Biljard', x: 257.35, z: -310.76, table: { x: 257.35, y: 140, z: -310.76, yaw: 0, length: 2.5, width: 1.4 } }]))
             .find((p) => p.id === 'game:pub-blackbird')!;
@@ -111,20 +123,20 @@ describe('drawing them', () => {
         const got = layoutPois([poi('a', 100, 1), poi('b', 105, 3), poi('c', 200, 2)], flat, 400, 300, 1, width, { namesFrom: 0.5 });
         expect(got.map((p) => p.poi.id)).toEqual(['b', 'c']);
         for (const p of got) for (const q of got) if (p !== q) expect(Math.abs(p.sx - q.sx) >= MARK || Math.abs(p.sy - q.sy) >= MARK).toBe(true);
-        expect(got.every((p) => p.label)).toBe(true);
+        expect(got.every((p) => !!p.labelBox)).toBe(true);
     });
     it('far out only the most important, without names; a selected one always', () => {
         const pois = [poi('a', 100, 1), poi('b', 200, 3), poi('c', 300, 2)];
-        expect(layoutPois(pois, flat, 400, 300, 0.02, width, { namesFrom: 0.5 }).map((p) => [p.poi.id, p.label])).toEqual([['b', false]]);
-        expect(layoutPois(pois, flat, 400, 300, 0.02, width, { namesFrom: 0.5, selected: 'a' }).map((p) => [p.poi.id, p.label])).toEqual([['a', true], ['b', false]]);
+        expect(layoutPois(pois, flat, 400, 300, 0.02, width, { namesFrom: 0.5 }).map((p) => [p.poi.id, !!p.labelBox])).toEqual([['b', false]]);
+        expect(layoutPois(pois, flat, 400, 300, 0.02, width, { namesFrom: 0.5, selected: 'a' }).map((p) => [p.poi.id, !!p.labelBox])).toEqual([['a', true], ['b', false]]);
     });
     it('a town\'s name: a mark may cover it (a station by its town), its name may not; what is drawn already nothing covers', () => {
         const name: [number, number, number, number] = [80, 85, 120, 99];
-        expect(layoutPois([poi('a', 100, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5, soft: [name] }).map((p) => [p.poi.id, p.label])).toEqual([['a', false]]);
+        expect(layoutPois([poi('a', 100, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5, soft: [name] }).map((p) => [p.poi.id, !!p.labelBox])).toEqual([['a', false]]);
         expect(layoutPois([poi('a', 100, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5, taken: [name] })).toEqual([]);
     });
     it('a name cut by the screen\'s edge is left out, its mark not', () => {
-        expect(layoutPois([poi('a', 5, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5 }).map((p) => [p.poi.id, p.label])).toEqual([['a', false]]);
+        expect(layoutPois([poi('a', 5, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5 }).map((p) => [p.poi.id, !!p.labelBox])).toEqual([['a', false]]);
     });
     it('marks off the screen are left out', () => {
         expect(layoutPois([poi('a', 900, 3)], flat, 400, 300, 1, width, { namesFrom: 0.5 })).toEqual([]);

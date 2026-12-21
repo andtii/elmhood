@@ -10,7 +10,7 @@ import { mapState } from '../map/store.ts';
 import { TOUCH } from '../device.ts';
 import { isHide, myGame, play } from './state.ts';
 import { hub, playersIn, setAfter } from './hub.ts';
-import { myCard } from '../discgolf/store.ts';
+import { golfRoundActive, myCard } from '../discgolf/store.ts';
 import { myMiniCard } from '../minigolf/store.ts';
 import { closeLobby, openLobby } from './GameLobby.tsx';
 import { lobbyDefs, lobbyScreen, sessionState } from './lobbyScreen.ts';
@@ -27,6 +27,7 @@ export { joinGroup } from './flow.ts';
 
 /** Open the list of all games. */
 export function openHub() {
+    if (golfRoundActive()) return;
     hub.note = '';
     closeLobby();
     hub.open = true;

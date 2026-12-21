@@ -97,12 +97,12 @@ they turn:
 1, 2 and 3 choose one, or a tap on the bag.
 
 **Throwing.** On your turn you stand at your lie: the tee, or where your disc came to rest. You
-walk there: it is a walk in the park, as the real game is. An arrow in zone B points to your disc
-while it is yours to walk to.
+can walk there using the direction arrow or choose “Gå till discen” after a throw. On entering
+first person at a tee you stand in the centre of the mat facing the first bend or the basket.
 
-- **Desktop:** aim with the camera (yaw for direction, pitch for height). Hold the mouse button
-  or Space: a meter fills, and releasing sets the power. A and D tilt the disc while you hold
-  (hyzer and anhyzer: it curves).
+- **Desktop:** throw mode releases mouse look. Drag the scenery to aim, then pull the disc
+  back for power and sideways for tilt. Release to throw. Space runs the timed meter instead,
+  with A and D for tilt.
 - **Phone:** drag back from the throw button like a slingshot. The length is the power, and the
   sideways part is the tilt. The camera aims as usual.
 - **Gamepad:** the right trigger is the meter, and the left stick's sideways part is the tilt.
@@ -186,7 +186,7 @@ Each step is its own pull request, with tests and a `browser-check` step where i
 
 ## The owner's answers (2026-12-11)
 
-- **Getting to your disc:** walk. No button to jump there for now.
+- **Getting to your disc:** walk or jump to your own confirmed lie from the landing card.
 - **Finding the game:** the boards are on the town map, so anyone can get to a game quickly.
 - **Group size:** at most 4 players.
 - **The discs:** three different ones (driver, midrange, putter). Since round 3: six, below.

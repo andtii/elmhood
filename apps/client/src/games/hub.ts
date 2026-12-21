@@ -3,7 +3,7 @@
 // own at its board, quick match: bestGroup, joining a group where it is), and the steps of carrying it
 // out (the jump, a moment standing, the message). Pure and tested (hub.test.ts); flow.ts carries it out.
 import { signal } from 'sigx';
-import { bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, JOIN_NEAR, type Board, type BoardTable, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
+import { bestGroup, BOARD_RANGE, GOLF_REACH, HIDE_JOIN_NEAR, JOIN_NEAR, type Board, type BoardTable, type CourseHole, type GameAction, type GameInfo, type GameKind } from '@elmhood/protocol';
 import { toWorld } from '../pool/frame.ts';
 import { load, save } from '../storage.ts';
 
@@ -18,12 +18,18 @@ export type TableNow = () => BoardTable;
 /** Facing from (x, z) towards (tx, tz): forward is (−sin yaw, −cos yaw). */
 export const yawTo = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
 
-/** Disc golf's first tee, facing its basket (or the board, for a course without holes). */
+// The mat follows the first stretch of the fairway, including on a dogleg.
+export function teeYaw(h: CourseHole) {
+    const next = h.via?.[0] ?? h.basket;
+    return yawTo(h.tee.x, h.tee.z, next.x, next.z);
+}
+
+/** Disc golf's first tee, facing down the fairway (or the board, for a course without holes). */
 export function teeGoal(b: Board, table: TableNow | null = null): Goal {
     const h = b.holes?.[0];
     if (!h) return boardGoal(b, table);
     // on the tee itself: within throwing reach, or you'd be left to walk the last few metres
-    return { x: h.tee.x, z: h.tee.z, yaw: yawTo(h.tee.x, h.tee.z, h.basket.x, h.basket.z), near: GOLF_REACH - 1 };
+    return { x: h.tee.x, z: h.tee.z, yaw: teeYaw(h), near: GOLF_REACH - 1 };
 }
 
 /** The board itself (a lobby there); a game at a table in a room (`table`, where it stands now),
@@ -54,7 +60,7 @@ export function groupGoal(g: GameInfo, b: Board | undefined, hostAt: { x: number
     if (!b) return null;
     if (g.phase === 'lobby') return boardGoal(b, table);
     const h = b.holes?.[Math.max(0, g.hole)];
-    return h ? { x: h.tee.x, z: h.tee.z, yaw: yawTo(h.tee.x, h.tee.z, h.basket.x, h.basket.z), near: JOIN_NEAR - 10 } : boardGoal(b, table);
+    return h ? { x: h.tee.x, z: h.tee.z, yaw: teeYaw(h), near: JOIN_NEAR - 10 } : boardGoal(b, table);
 }
 
 /** Already near enough for `goal` (no jump): on its floor too, when it has one (`y`: not on the street over a cellar). */

@@ -1,4 +1,4 @@
-// Disc golf in the scene (docs/design/games.md): reads the throw from the keys, the mouse and the
+// Disc golf in the scene (docs/design/games.md): reads the throw from the keys and the
 // gamepad, flies my disc at the physics' 60 Hz against the world (Rapier ray casts) and the basket,
 // tells the server where it came to rest, flies the others' throws from the card the same way, and
 // draws the discs lying on the course with a beam of light over each (beams.ts), a trail behind the
@@ -8,23 +8,24 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { AdditiveBlending, CanvasTexture, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial, Vector3, type PerspectiveCamera } from 'three';
 import { lampMap } from '../sky/worldShading.ts';
-import { DISC_KINDS, GOLF_REACH, type GolfThrow, type GolfWind } from '@elmhood/protocol';
+import { DISC_KINDS, type GolfThrow, type GolfWind } from '@elmhood/protocol';
 import { onTick, sim, STEP } from '../physics/loop.ts';
 import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
-import { me } from '../state.ts';
+import { jumpWait, me, travel } from '../state.ts';
+import { jumpToLie } from './lie.ts';
 import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { myGame, play } from '../games/state.ts';
-import { launch, step, type Cast, type Disc } from './flight.ts';
+import { flightEnded, launch, step, type Cast, type Disc } from './flight.ts';
 import { around } from './around.ts';
-import { colourFor, discFor, golf, golfMode, GREEN_FROM, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, round, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
+import { colourFor, discFor, golf, golfAiming, golfMode, GREEN_FROM, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, round, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
 import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
 import { GuideMarks, TEE_COLOUR, type Guide } from './guide.ts';
-import { bearing } from './rules.ts';
+import { bearing, throwPosition, throwReach } from './rules.ts';
 import { discLies, tidyCard } from './news.ts';
 import { golfSounds } from './sounds.ts';
 import { Baskets } from './Baskets.tsx';
@@ -116,7 +117,7 @@ export const DiscGolf = component((ctx) => {
         return d;
     };
 
-    // keys and the mouse: Space or the mouse button (while the pointer is locked) throws, Z and X set the angle (A and D while the meter runs), 1..6 pick a disc, F backhand or forehand
+    // Space runs the meter (the mouse pulls the disc in GolfHud), Z and X set the angle (A and D while the meter runs), 1..6 pick a disc, F backhand or forehand
     const held = new Set<string>();
     const stepTilt = (k: number) => {
         if (!myTurn()) return;
@@ -137,15 +138,12 @@ export const DiscGolf = component((ctx) => {
     };
     const onUp = (e: KeyboardEvent) => {
         held.delete(e.code);
-        if (e.code === 'Space' && golf.charging) throwNow();
+        if (e.code === 'Space' && golf.charging && !golf.dragging) throwNow();
     };
-    const onMouseDown = (e: MouseEvent) => { if (e.button === 0 && document.pointerLockElement && golf.ready) charge(); };
-    const onMouseUp = (e: MouseEvent) => { if (e.button === 0 && golf.charging && document.pointerLockElement) throwNow(); };
-    const onBlur = () => { held.clear(); golf.charging = golf.dragging = false; golf.px = golf.py = 0; };
+    const cancelPull = () => { golf.charging = golf.dragging = false; golf.px = golf.py = 0; };
+    const onBlur = () => { held.clear(); cancelPull(); };
     addEventListener('keydown', onDown);
     addEventListener('keyup', onUp);
-    addEventListener('mousedown', onMouseDown);
-    addEventListener('mouseup', onMouseUp);
     addEventListener('blur', onBlur);
 
     /** How far (m) my disc is from where I let it go. */
@@ -157,7 +155,7 @@ export const DiscGolf = component((ctx) => {
         if (d && local.landedV < 0) {
             step(d, STEP, cast, local.basket, around);
             golfSounds.disc(d, d.plate && d.phase === 'chains' ? local.basket?.chains?.struck ?? 0 : 0, true);
-            if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost' || d.phase === 'water') {
+            if (flightEnded(d.phase)) {
                 local.landedV = myCard()?.v ?? 0;
                 golf.flying = false;
                 const h = holeOf(myCard()!);
@@ -181,7 +179,8 @@ export const DiscGolf = component((ctx) => {
         const dt = Math.min(rawDt, 0.05);
         const c = myCard();
         if (!c) {
-            golf.ready = golf.charging = golf.flying = false;
+            if (golf.charging || golf.dragging) cancelPull();
+            golf.ready = golf.flying = false;
             if (local.disc) local.disc = null;
             theirs = null; theirsKey = '';
             if (golf.way.to) golf.way = { to: '', dist: 0 };
@@ -199,6 +198,11 @@ export const DiscGolf = component((ctx) => {
         if (local.disc && local.landedV >= 0 && c.v > local.landedV && !c.flight) local.disc = null;
 
         const hole = holeOf(c), mine = meOn(c);
+        // A click can beat the network. Wait for the accepted lie, never jump to the last throw.
+        if (round.result?.kind === 'lie' && round.result.go === 'waiting' && !local.disc && !travel.target && !jumpWait()) {
+            if (hole && mine && !mine.done && !c.over && !onTee(c, mine)) jumpToLie(c, mine, hole);
+            round.result = null;
+        }
         // the hole's wind: tell the server the town's, every 2 s until it has one (also while counting down)
         const wk = `${c.game}:${c.hole}`;
         const wt = `${wk}:${Math.floor(performance.now() / 2000)}`;
@@ -214,8 +218,14 @@ export const DiscGolf = component((ctx) => {
             const lx = tee ? hole.tee.x : mine.x, lz = tee ? hole.tee.z : mine.z;
             const d = Math.hypot(me.position.x - lx, me.position.z - lz);
             // not before the countdown is over: the server takes no throw until then
-            golf.ready = d <= GOLF_REACH - 1 && !!c.wind && myGame()?.phase === 'playing';
-            const away = d <= GOLF_REACH - 1 ? 0 : Math.round(d);
+            const position = throwPosition(tee, d, golf.ready);
+            const canThrow = !travel.target && !!c.wind && myGame()?.phase === 'playing';
+            if (canThrow && position === 'centre' && !travel.arrived && !jumpWait()) jumpToLie(c, mine, hole);
+            const ready = canThrow && position === 'aim';
+            if (ready && !golf.ready && !tee && round.result?.kind === 'lie') round.result = null;
+            golf.ready = ready;
+            if (!ready && golf.charging) cancelPull();
+            const away = position === 'walk' ? Math.round(d) : 0;
             if (golf.toLie !== away) golf.toLie = away;
             const toBasket = Math.hypot(hole.basket.x - lx, hole.basket.z - lz);
             const style = toBasket <= PUTT_NEAR ? 'putt' : golf.hand;
@@ -224,15 +234,15 @@ export const DiscGolf = component((ctx) => {
             if (key !== lieKey) { lieKey = key; golf.disc = discFor(toBasket); golf.tilt = 0; }
         } else {
             if (golf.ready) golf.ready = false;
-            if (golf.charging) golf.charging = false;
+            if (golf.charging) cancelPull();
             if (golf.toLie) golf.toLie = 0;
         }
         // the gamepad: the right trigger is the meter, the left stick's sideways part the angle while it
         // runs; the d-pad steps the angle (left, right) and the disc (up, down), RB backhand / forehand
         const pad = navigator.getGamepads?.()[0];
         const rt = pad?.buttons[7]?.value ?? 0;
-        if (rt > 0.25 && !padHeld && golf.ready) { padHeld = true; charge(); }
-        else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging) throwNow(); }
+        if (rt > 0.25 && !padHeld && golf.ready && !golf.charging) { padHeld = true; charge(); }
+        else if (rt < 0.15 && padHeld) { padHeld = false; if (golf.charging && !golf.dragging) throwNow(); }
         if (pad) {
             const pressed = (b: number) => { const now = !!pad.buttons[b]?.pressed, was = !!padWas[b]; padWas[b] = now; return now && !was; };
             if (pressed(PAD_LEFT)) stepTilt(1);
@@ -322,7 +332,7 @@ export const DiscGolf = component((ctx) => {
         if (hole && mine && !mine.done && !local.disc && !c.over) {
             const tee = onTee(c, mine), x = tee ? hole.tee.x : mine.x, z = tee ? hole.tee.z : mine.z, far = Math.hypot(me.position.x - x, me.position.z - z);
             // waiting beside the tee is being there
-            if (far > (tee && c.turn !== play.myId ? TEE_NEAR : GOLF_REACH - 1)) {
+            if (far > (tee && c.turn !== play.myId ? TEE_NEAR : throwReach(tee))) {
                 to = { x, z, y: tee ? (heightAt(x, z) ?? me.position.y) : mine.y, kind: tee ? 'tee' : 'disc', text: tee ? `Hål ${hole.n}` : 'Din disc', colour: tee ? TEE_COLOUR : colourFor(c, play.myId) };
                 const deg = Math.round(bearing(me.position.x, me.position.z, me.yaw, x, z));
                 if (deg !== wayDeg) { wayDeg = deg; document.documentElement.style.setProperty('--dg-way', `${deg}deg`); }
@@ -332,7 +342,7 @@ export const DiscGolf = component((ctx) => {
         } else if (golf.way.to) golf.way = { to: '', dist: 0 };
         const mode = golfMode(), by = hole && !c.over ? heightAt(hole.basket.x, hole.basket.z) : null;
         guide.update({
-            basket: hole && by != null ? { x: hole.basket.x, y: by, z: hole.basket.z } : null, aiming: mode === 'aim' || mode === 'pull', putt: golf.style === 'putt', to,
+            basket: hole && by != null ? { x: hole.basket.x, y: by, z: hole.basket.z } : null, aiming: golfAiming(mode), putt: golf.style === 'putt', to,
             me: me.position, yaw: me.yaw,
         }, three.camera as PerspectiveCamera | undefined);
     });
@@ -341,8 +351,6 @@ export const DiscGolf = component((ctx) => {
         offTick();
         removeEventListener('keydown', onDown);
         removeEventListener('keyup', onUp);
-        removeEventListener('mousedown', onMouseDown);
-        removeEventListener('mouseup', onMouseUp);
         removeEventListener('blur', onBlur);
         shape.dispose(); guide.dispose(); beams.dispose(); preview.dispose(); golfSounds.dispose();
         for (const m of mats.values()) m.dispose();
