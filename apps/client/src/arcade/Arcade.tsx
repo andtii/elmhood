@@ -1,5 +1,5 @@
 // The arcade (AGENTS.md "Arcade"): the machines tiles declare (town/tiles/<id>/arcade.ts). Only
-// their places are here: the machines themselves, their screens and every game are in scene.ts,
+// their places are here: the machines themselves, their screens and cabinet previews are in scene.ts,
 // loaded when the player comes near an arcade and let go when they leave, so the rest of the town
 // never pays for them. While one is near its screens run the games' attract loops; walk up to a
 // machine and X (or a tap) plays it full screen (ArcadeHud.tsx).
