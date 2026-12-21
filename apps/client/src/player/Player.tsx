@@ -73,6 +73,10 @@ import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/ridi
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
 import { asked, rideView } from '../rideview/state.ts';
+import { towards } from '../rideview/orbit.ts';
+import { cameraWay } from '../world/ground/groundRay.ts';
+import { seeTick } from '../world/seeThrough.ts';
+import { view as hudView } from '../hud/view.ts';
 import { solidLater } from '../physics/later.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
 import { seatPress } from '../seats/state.ts';
@@ -172,7 +176,9 @@ export const Player = component((ctx) => {
     // on a pulka (sledding/): how long we have walked down a sledding hill, and a pause after getting up
     let downFor = 0, upFor = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
-    const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3();
+    const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
+    /** how far out the third-person camera is now: pulled in before a wall (m) */
+    let camNow = CAM_DIST;
     const want = { x: 0, z: 0, jump: false };
     const turnBus = { set: NaN, add: 0 };
 
@@ -709,6 +715,7 @@ export const Player = component((ctx) => {
         camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrapAngle(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
         const fc = pilot.flightCam(), up = fc ? fc.up : 1.5, over = fc ? fc.over : 0;
         camDist += ((fc ? fc.dist : ride || sk.on ? BIKE_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
+        let behind = false;   // the third-person camera behind the player (world/seeThrough.ts cuts what is between)
         if (rideCam(cam, drawn, dt)) {
             // outside the bus or the train one sits in (rideview/)
         } else if (hud.view === 'first' || within) {
@@ -717,15 +724,18 @@ export const Player = component((ctx) => {
         } else {
             camTarget.set(nx, ny + up - dip, nz);
             const cp = Math.cos(pitch);
-            cam.position.set(
-                nx + Math.sin(camYaw) * camDist * cp,
-                ny + CAM_UP + up - 1.5 + over - Math.sin(pitch) * camDist - dip,
-                nz + Math.cos(camYaw) * camDist * cp,
-            );
+            camOut.set(Math.sin(camYaw) * camDist * cp, CAM_UP - 1.5 + over - Math.sin(pitch) * camDist, Math.cos(camYaw) * camDist * cp);
+            // a wall between pulls it in (trunks, lamps and fences it passes; seeThrough cuts them away)
+            const want = camOut.length();
+            camOut.multiplyScalar(1 / want);
+            camNow = towards(camNow, want, cameraWay(camTarget, camOut, want + 1, true), dt);
+            cam.position.copy(camTarget).addScaledVector(camOut, camNow);
             const gy = heightAt(cam.position.x, cam.position.z);
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
             cam.lookAt(camTarget);
             if (busCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
+            else if (camNow < 1.2) avatar.group.visible = false;   // right against a wall: through one's own eyes
+            behind = avatar.group.visible;
         }
         followDisc(cam, dt);
         tableSight.now = null;
@@ -738,6 +748,7 @@ export const Player = component((ctx) => {
         if (pinCamera(cam)) avatar.group.visible = false;
         if (courtCam(cam)) avatar.group.visible = false;
         if (pingisCam(cam)) avatar.group.visible = false;
+        seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt);
     });
 
     ctx.onUnmounted(() => {

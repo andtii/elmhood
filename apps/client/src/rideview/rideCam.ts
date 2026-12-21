@@ -4,20 +4,13 @@
 // fingers zoom. It is never in a house, under the ground or a deck: what is in the way pulls it in
 // (the physics' own walls and ground; trunks, lamps and fences it passes). The sums are orbit.ts's.
 import type { PerspectiveCamera, Vector3 } from 'three';
-import { sim } from '../physics/loop.ts';
-import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
 import { heightAt } from '../world/terrain.ts';
-import { thinColliders } from '../world/ground/groundRay.ts';
+import { cameraWay as freeWay } from '../world/ground/groundRay.ts';
 import { liveBuses } from '../buses/Buses.tsx';
 import { ride as busRide } from '../buses/riding.ts';
 import { onTrain, trainRide } from '../trains/riding.ts';
 import { away, DIST, follow, OFF_GROUND, OVER, reach, rise, ROOF, SOON, start, turn, zoom, type Kind, type Orbit, type P3 } from './orbit.ts';
 import { asked, eye, rideView } from './state.ts';
-
-/** Rapier's QueryFilterFlags: only what never moves, and no sensors (so neither trains nor cars). */
-const FIXED = 2 | 4 | 8;
-const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 1, z: 0 } };
-const blocks = (c: { handle: number }) => !thinColliders.has(c.handle);
 
 let orbit: Orbit | null = null;
 /** How far ahead of the rider a bus's middle is (m): the camera turns round that, not round their seat. */
@@ -26,14 +19,6 @@ let ahead = 0;
 const was: P3 = { x: 0, y: 0, z: 0 }, vel: P3 = { x: 0, y: 0, z: 0 }, next: P3 = { x: 0, y: 0, z: 0 };
 const UP: P3 = { x: 0, y: 1, z: 0 };
 const dir: P3 = { x: 0, y: 0, z: 0 };
-
-/** How far one gets from `from` along `d` before something stands there, up to `max` m. */
-function freeWay(from: P3, d: P3, max: number): number {
-    if (!sim.world) return Infinity;
-    Object.assign(ray.origin, from); Object.assign(ray.dir, d);
-    const hit = sim.world.castRay(ray as never, max, true, FIXED, GROUND_QUERY_GROUPS, undefined, undefined, blocks as never);
-    return hit ? hit.timeOfImpact : Infinity;
-}
 
 /** What one sits in, if it can be seen from outside, and whether that is the only view of it. */
 function seatedIn(): { kind: Kind; yaw: number; only: boolean; mid?: { x: number; z: number } } | null {

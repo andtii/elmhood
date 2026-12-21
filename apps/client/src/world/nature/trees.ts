@@ -38,9 +38,9 @@ export function sortTrees(at: Float32Array, x: number, z: number, order: Uint16A
 }
 
 const mats = {
-    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards' }),
-    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true }),
-    bark: vegetationMaterial({ map: barkTexture, ambient: 0.6 }),
+    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: true }),
+    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true, see: true }),
+    bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: true }),
     low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
     /** the distant model of a tree that sheds its leaves */
     lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'low' }),
