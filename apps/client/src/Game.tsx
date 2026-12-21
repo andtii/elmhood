@@ -22,6 +22,7 @@ import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
 import { LightGround } from './world/light/LightGround.tsx';
 import { NoGround, sayNoGround } from './world/light/NoGround.tsx';
 import { NewVersion } from './version/NewVersion.tsx';
+import { TaskNotice } from './tasks/TaskNotice.tsx';
 import { landsAt } from './world/light/lightPlan.ts';
 import { light } from './world/light/state.ts';
 import { tileId } from '@elmhood/protocol';
@@ -269,6 +270,7 @@ const Hud = component(() => () => (
         <PortalHud />
         <NoGround />
         <NewVersion />
+        <TaskNotice />
         <MinigolfHud />
         <CourtHud />
         <PingisHud />
@@ -316,7 +318,9 @@ export const Game = component((ctx) => {
         // the first time: make a figure before the game starts (kuller/Creator.tsx)
         creator.first && !isHeldBack() ? <Creator /> : (
             <>
-                <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
+                {/* high-performance: a laptop with two graphics cards draws the town on the stronger one
+                    (sigx keeps its antialias: true); a phone or a one-card computer has nothing to choose */}
+                <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance' }} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
                     <EnvironmentTick />
                     <ShadersAhead />
                     {TOUCH && <Portrait />}

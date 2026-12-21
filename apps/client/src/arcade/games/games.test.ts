@@ -131,3 +131,102 @@ describe('scores the top list takes', () => {
         });
     }
 });
+
+it('a ball that rolls back into the shooter can be launched again on every table', async () => {
+    const { Flipper, TABLES } = await import('./flipper.ts');
+    for (const table of Object.values(TABLES)) {
+        const f = new Flipper(table, 9);
+        f.balls = [{ x: 223, y: 101, vx: 0, vy: 150, lane: false }];
+        for (let i = 0; i < 240; i++) f.step(NO_PAD, NO_PAD);
+        for (let i = 0; i < 60; i++) f.step({ ...NO_PAD, down: true }, NO_PAD);
+        expect(f.charge).toBe(1);
+        f.step(NO_PAD, NO_PAD);
+        expect(f.balls[0]!.vy).toBeLessThan(-800);
+    }
+});
+
+it('a ramp shot rises above the field and returns towards the bats on all three layouts', async () => {
+    const { Flipper, TABLES } = await import('./flipper.ts');
+    for (const table of Object.values(TABLES)) {
+        const f = new Flipper(table, 11);
+        const first = f.ramp[0]!, last = f.ramp[f.ramp.length - 1]!;
+        f.balls = [{ x: first.x, y: first.y + 1, vx: 0, vy: -200, lane: false }];
+        f.step(NO_PAD, NO_PAD);
+        const b = f.balls[0]!;
+        expect(f.score).toBe(750);
+        let peak = 0;
+        for (let i = 0; b.rail !== undefined && i < 180; i++) {
+            f.step(NO_PAD, NO_PAD);
+            peak = Math.max(peak, b.h ?? 0);
+        }
+        expect(peak).toBeGreaterThan(27);
+        expect(b.rail).toBeUndefined();
+        expect(Math.abs(b.x - last.x)).toBeLessThan(5);
+        expect(b.vy).toBeGreaterThan(0);
+        expect(f.score).toBe(750);
+    }
+});
+
+it('multiball rebounds on contact and scores only one hit per bumper pulse', async () => {
+    const { Flipper, TABLES } = await import('./flipper.ts');
+    const f = new Flipper(TABLES.platta!, 1);
+    const a = { x: 100, y: 203, vx: 100, vy: 0, lane: false };
+    const b = { ...a, x: 111, vx: -100 };
+    f.balls = [a, b];
+    f.step(NO_PAD, NO_PAD);
+    expect(a.vx).toBeLessThan(0);
+    expect(b.vx).toBeGreaterThan(0);
+    const pop = f.bumpers[0]!;
+    for (const ball of f.balls) {
+        Object.assign(ball, { x: pop.x, y: pop.y + pop.r + 4, vx: 0, vy: -100 });
+        f.step(NO_PAD, NO_PAD);
+    }
+    expect(f.score).toBe(100);
+});
+
+describe('pinball table objectives', () => {
+    it('lights the three distinct buoys, then saves a drain after hitting the lighthouse', async () => {
+        const { Flipper, TABLES } = await import('./flipper.ts');
+        const game = new Flipper(TABLES.mockeln!, 5);
+        for (const k of game.bumpers) {
+            game.balls = [{ x: k.x, y: k.y + k.r + 4, vx: 0, vy: -100, lane: false }];
+            game.step(NO_PAD, NO_PAD);
+            if (k !== game.island) expect(game.reward).toBe(0);
+        }
+        expect(game.reward).toBe(12);
+        expect(game.buoys.size).toBe(0);
+        game.balls[0]!.y = 350;
+        game.step(NO_PAD, NO_PAD);
+        expect(game.left).toBe(3);
+        expect(game.balls[0]!.lane).toBe(true);
+    });
+
+    it('spends boiler pressure on the next bridge shot', async () => {
+        const { Flipper, TABLES } = await import('./flipper.ts');
+        const game = new Flipper(TABLES.anga!, 6);
+        for (const k of game.bumpers.slice(0, 3)) {
+            game.balls = [{ x: k.x, y: k.y + k.r + 4, vx: 0, vy: -100, lane: false }];
+            game.step(NO_PAD, NO_PAD);
+        }
+        expect(game.pressure).toBe(3);
+        const first = game.ramp[0]!;
+        game.balls = [{ x: first.x, y: first.y + 1, vx: 0, vy: -200, lane: false }];
+        game.step(NO_PAD, NO_PAD);
+        expect(game.pressure).toBe(0);
+        expect(game.score).toBe(2300);
+    });
+
+    it('awards multiball for either delivery and extra points for the correct order', async () => {
+        const { Flipper, TABLES } = await import('./flipper.ts');
+        for (const sequence of [[0, 1, 2, 3], [1, 0, 2, 3]]) {
+            const game = new Flipper(TABLES.platta!, 3);
+            for (const i of sequence) {
+                const { a, b } = game.targets[i]!;
+                game.balls = [{ x: (a[0] + b[0]) / 2, y: a[1] + 5, vx: 0, vy: -100, lane: false }];
+                game.step(NO_PAD, NO_PAD);
+            }
+            expect(game.balls.length).toBe(2);
+            expect(game.score).toBe(sequence[0] === 0 ? 5500 : 4000);
+        }
+    });
+});

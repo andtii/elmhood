@@ -3,10 +3,12 @@
 // X for B; B closes) or the touch buttons; the title and the demo before, the score kept after.
 // At a machine for more than one (GameDef.seats) the player sits down (link.ts): the first one
 // seated runs the game for everybody there, the others send their pads and draw the host's frames.
-// Loaded with every game's code only when a machine is first in reach.
+// Loaded on entry. Only opening a pinball table requests the Three.js table and its physics.
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
-import { GAMES } from './games/index.ts';
+import { watched } from '../version/watch.ts';
+import { CABINETS } from './games/cabinets.ts';
+import type { PinballView } from './pinball/view.ts';
 import { DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
 import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
 import { Link } from './link.ts';
@@ -15,8 +17,17 @@ import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
 
-/** Whether a machine plays this game. */
-export const hasGame = (id: string) => !!GAMES[id];
+type Pinball = typeof import('./pinball/play.ts');
+const loadPinball = watched(() => import('./pinball/play.ts'));
+
+/** Resolve the code first. The HUD can cancel before we allocate a renderer or bind input. */
+export async function prepareSession(id: string): Promise<() => Session> {
+    const def = CABINETS[id];
+    if (!def) throw new Error('Unknown arcade game: ' + id);
+    if ('make' in def) return () => new Session(def);
+    const pinball = await loadPinball();
+    return () => new Session(pinball.GAMES[id]!, pinball);
+}
 
 const KEYS: Record<string, keyof Pad> = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
@@ -26,9 +37,11 @@ const KEYS: Record<string, keyof Pad> = {
 /** The game being played, its screen and its loop: alive while the machine is open. */
 export class Session {
     readonly canvas = document.createElement('canvas');
-    private g: CanvasRenderingContext2D;
+    private g?: CanvasRenderingContext2D;
+    private pinball?: PinballView;
+    get display() { return this.pinball?.element ?? this.canvas; }
     game: Game;
-    readonly def: GameDef;
+    get id() { return this.def.id; }
     /** 'ready': the demo runs under the title; 'play'; 'over' */
     phase: 'ready' | 'play' | 'over' = 'ready';
     record = false;
@@ -52,12 +65,15 @@ export class Session {
     private heard = false;
     onClose: () => void = () => {};
 
-    constructor(readonly id: string) {
-        this.canvas.width = GW * 2; this.canvas.height = GH * 2;
-        this.canvas.className = 'arc-screen';
-        this.g = this.canvas.getContext('2d')!;
-        this.def = GAMES[id]!;
+    constructor(readonly def: GameDef, private readonly module?: Pinball) {
         this.game = this.def.make(this.seed);
+        if (module && this.game instanceof module.Flipper && this.canvas.getContext('webgl2', { antialias: true })) {
+            this.pinball = new module.PinballView(this.game, this.canvas, () => { this.taps.a = true; });
+        } else {
+            this.canvas.width = GW * 2; this.canvas.height = GH * 2;
+            this.canvas.className = 'arc-screen';
+            this.g = this.canvas.getContext('2d')!;
+        }
         const seats = this.def.seats ?? 1;
         if (seats > 1 && online() && arcadeSpot.machine && isSeatGame(this.game)) {
             const link = new Link(arcadeSpot.machine, sendMessage, myIdNow);
@@ -79,6 +95,7 @@ export class Session {
         e.stopPropagation();
         if (typingIn(e.target)) return;
         if (e.code === 'Escape') { e.preventDefault(); this.onClose(); return; }
+        if (e.code === 'KeyC' && !e.repeat) this.pinball?.toggleCamera();
         const k = KEYS[e.code];
         if (k) { this.keys[k] = true; this.taps[k] = true; e.preventDefault(); }
     };
@@ -103,7 +120,8 @@ export class Session {
     private frame = (now: number) => {
         this.raf = requestAnimationFrame(this.frame);
         const dt = Math.min(0.1, (now - this.last) / 1000);
-        this.last = now; this.t += dt; this.acc += dt;
+        this.last = now; this.t += dt;
+        this.acc += dt * (this.phase === 'play' && this.pinball ? this.pinball.playbackRate : 1);
         let n = 0;
         while (this.acc >= DT && n++ < 6) {
             this.acc -= DT;
@@ -120,21 +138,22 @@ export class Session {
                 const bot = this.game.bot();
                 this.game.step(bot, NO_PAD);
                 if (this.game.over) this.game = this.make();
-                if (anyA) { this.game = this.make(); this.phase = 'play'; this.played = 0; }
+                if (anyA) { this.game = this.make(true); this.phase = 'play'; this.played = 0; }
             } else if (this.phase === 'play') {
                 this.played++;
                 if (seats && isSeatGame(this.game)) this.game.stepSeats(seats.pads, seats.hits);
                 else this.game.step(held, hit);
                 if (this.game.over) this.gameOver(this.game.score);
-            } else if (anyA && this.t - this.overAt > 0.8) { this.game = this.make(); this.phase = 'play'; this.played = 0; this.record = false; this.place = 0; }
+            } else if (anyA && (this.pinball || this.t - this.overAt > 0.8)) { this.game = this.make(true); this.phase = 'play'; this.played = 0; this.record = false; this.place = 0; }
             link?.frame(() => `${this.phase[0]}${this.played}|${(this.game as SeatGame).pack()}`, now);
         }
         this.draw();
     };
     private overAt = 0;
 
-    private make(): Game {
-        const g = GAMES[this.id]!.make(++this.seed);
+    private make(playing = false): Game {
+        const g = this.def.make(++this.seed);
+        if (playing && this.module && g instanceof this.module.Flipper) g.onHit = this.module.pinballSound;
         if (isSeatGame(g)) g.view = this.link?.seat ?? 0;
         return g;
     }
@@ -177,14 +196,23 @@ export class Session {
     };
 
     private draw() {
-        const g = this.g;
-        g.setTransform(2, 0, 0, 2, 0, 0);
+        if (this.pinball && this.module && this.game instanceof this.module.Flipper) {
+            let record = this.place ? 'PLATS ' + this.place : this.record ? 'NYTT BÄSTA!' : '';
+            if (this.phase === 'ready') {
+                const top = bestOf(this.id), mine = bests()[this.id];
+                record = [top && `Rekord: ${top.score} · ${top.name.slice(0, 12)}`, mine && `Ditt bästa: ${mine.score}`].filter(Boolean).join('\n');
+            }
+            this.pinball.draw(this.game, this.t, this.phase, record, this.acc);
+            return;
+        }
+        const g = this.g!;
+        g.setTransform(this.canvas.width / GW, 0, 0, this.canvas.height / GH, 0, 0);
         this.game.draw(g, this.t);
         if (this.phase === 'ready') {
-            const def = GAMES[this.id]!;
+            const def = this.def;
             g.fillStyle = 'rgba(7,6,12,0.72)'; g.fillRect(0, 70, GW, 150);
             g.textAlign = 'center'; g.textBaseline = 'middle';
-            g.font = 'bold 26px "Courier New", monospace'; g.fillStyle = def.colour; g.fillText(def.title.toUpperCase(), GW / 2, 100);
+            g.font = 'bold 26px "Courier New", monospace'; g.fillStyle = def.colour; g.fillText(def.title.toUpperCase(), GW / 2, 100, GW - 20);
             g.font = 'bold 11px "Courier New", monospace'; g.fillStyle = '#f4f0ff';
             wrap(g, def.blurb, GW / 2, 130, GW - 30, 14);
             const b = bestOf(this.id), mine = bests()[this.id];
@@ -218,6 +246,7 @@ export class Session {
 
     dispose() {
         cancelAnimationFrame(this.raf);
+        this.pinball?.dispose();
         if (this.link) { this.link.stand(); if (arcadeLink.onMsg === this.link.onMsg) arcadeLink.onMsg = null; }
         window.removeEventListener('keydown', this.down, true);
         window.removeEventListener('keyup', this.up, true);

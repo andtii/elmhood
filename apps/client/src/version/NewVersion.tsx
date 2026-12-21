@@ -2,13 +2,9 @@
 import { component } from 'sigx';
 import { newVersion } from './watch.ts';
 import { savePosition } from '../state.ts';
-import './version.css';
+import { Banner } from '../hud/Banner.tsx';
 
 export const NewVersion = component(() => () =>
     newVersion.on && !newVersion.closed
-        ? <div class="new-version" role="status">
-            <span>En ny version av spelet finns</span>
-            <button class="nv-reload" onClick={() => { savePosition(); location.reload(); }}>Ladda om</button>
-            <button class="nv-close" aria-label="Stäng" onClick={() => { newVersion.closed = true; }}>✕</button>
-        </div>
+        ? <Banner text="En ny version av spelet finns" act="Ladda om" onAct={() => { savePosition(); location.reload(); }} onClose={() => { newVersion.closed = true; }} />
         : null);

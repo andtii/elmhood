@@ -42,7 +42,7 @@ export const SCORE_PACE: Record<string, { first: number; perS: number; cap?: num
     luftpuck: { first: 500, perS: 100 },
     rullboll: { first: 1_000, perS: 150 },
     anga: { first: 30_000, perS: 5_000 },
-    mockeln: { first: 6_000, perS: 1_000 },
+    mockeln: { first: 30_000, perS: 5_000 },
     platta: { first: 80_000, perS: 15_000 },
     dart: { first: 300, perS: 120 },                  // Poängjakt: 60 a dart at most, a dart takes over a second
 };
