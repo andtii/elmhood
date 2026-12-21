@@ -1518,7 +1518,7 @@ async function checkVersion(a: P) {
     const other = html.replace(/(\/assets\/index-)[^".]+(\.js)/, '$1n3wv3r5i0n$2');
     let asked = 0, failed = 0;
     const errs0 = a.errors.length;
-    const banner = () => a.page.evaluate(() => !!document.querySelector('.new-version'));
+    const banner = () => a.page.evaluate(() => !!document.querySelector('.hud-banner'));
     const route = async (index: string) => {
         await a.page.route(chunk, (r) => { failed++; return r.fulfill({ status: 200, contentType: 'text/html', body: html }); });
         await a.page.route(root, (r) => { asked++; return r.fulfill({ status: 200, contentType: 'text/html', body: index }); });
@@ -1539,13 +1539,13 @@ async function checkVersion(a: P) {
         await until('the banner "En ny version av spelet finns"', 60000, banner, 300);
         const { vw, vh, boxes } = await probe(a, (e) => e.hud());
         const bad = hudProblems(boxes, vw, vh);
-        if (!boxes.some((b) => b.name.startsWith('.new-version'))) bad.push('the banner is not among the HUD pieces');
+        if (!boxes.some((b) => b.name.startsWith('.hud-banner'))) bad.push('the banner is not among the HUD pieces');
         report('version', bad.length === 0, `a building's chunk answered with index.html (${failed} of them), / with another entry (asked ${asked} time(s)): the banner shows; at ${vw} × ${vh} ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
         // "Ladda om": the real site again; the page as a player has it (no ?pos= in the address)
         await unroute();
         await a.page.evaluate(() => { sessionStorage.setItem('check:keep-pos', '1'); const u = new URL(location.href); u.searchParams.delete('pos'); history.replaceState(null, '', u); });
         const id0 = await probe(a, (e) => e.state().id);
-        await Promise.all([a.page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW }), a.page.locator('.nv-reload').click()]);
+        await Promise.all([a.page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 * SLOW }), a.page.locator('.hud-banner-act').click()]);
         if (a.touch) await until(`${a.name}'s probe`, 30000, () => probe(a, (e) => { e.draw(false); return true; }));
         const back = await until('A to be back in town after "Ladda om"', 120000, async () => {
             const r = await probe(a, (e) => ({ s: e.state(), me: e.player() })).catch(() => null);

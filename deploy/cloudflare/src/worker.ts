@@ -74,6 +74,9 @@ import { fresh, handleScores, mergeTop, ScoreLimiter, SCORES_PATH, type TopEntry
 import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 import { LOAD_HEADER, LoadTest, loadLeader, testsTown } from './loadTest.ts';
+import { cachedGitHub, handleDevelop, restGitHub, routineClaude, type GitHub } from '../../../packages/protocol/src/develop.ts';
+import { DEVELOP_PATH } from '../../../packages/protocol/src/developTypes.ts';
+import { d1Assignments, ensureDevelopSchema, forgetTasks } from './develop.ts';
 import { moveIn, pageOf, RETIRED_KEY, type MoveStorage, type Retired } from './move.ts';
 
 interface Env {
@@ -126,6 +129,13 @@ interface Env {
     RADIO?: R2Bucket;
     /** builders' photos of the real town: the private R2 bucket `elmhood-photos` (set-up-photos.sh) */
     PHOTOS?: R2Bucket;
+    /** secrets: the develop board (set-develop.sh). A fine-grained GitHub token for the repository
+     *  (Issues: read and write, Pull requests: read), and which repository (default andtii/elmhood) */
+    DEVELOP_GITHUB_TOKEN?: string;
+    DEVELOP_GITHUB_REPO?: string;
+    /** secrets: the Claude Code routine the board starts sessions with, and its API token */
+    CLAUDE_ROUTINE_ID?: string;
+    CLAUDE_ROUTINE_TOKEN?: string;
 }
 
 /**
@@ -164,6 +174,15 @@ const SONGS_ROUTE = '/radio/songs/*';
 const SONG_FILE = /^[a-z0-9][a-z0-9-]{0,80}\.(mp3|m4a|ogg)$/;
 /** the townsfolk's voices and sounds: the manifest from the build, the clips from R2 */
 const FOLK_ROUTE = '/folk/*';
+/** The develop board's page (developPage): the Worker decides who gets it. */
+const DEVELOP_ROUTES = ['/develop', '/develop/*'];
+/** Is it the develop board's page, however the address is written (//develop/, /%64evelop/, /Develop/)? */
+const isDevelopPage = (pathname: string) => {
+    let p = pathname;
+    try { p = decodeURIComponent(p); } catch { /* as it is */ }
+    p = p.replace(/[\\/]+/g, '/').toLowerCase();
+    return DEVELOP_ROUTES.some((r) => (r.endsWith('/*') ? p.startsWith(r.slice(0, -1)) : p === r));
+};
 /** a clip's path under /folk/ as `pnpm folk` names it (tools/scripts/folkContent.ts) */
 const FOLK_CLIP = /^(voice\/[a-z]+|sfx)\/[a-z.]+(-\d+|\.[0-9a-f]{6})\.mp3$/;
 
@@ -286,6 +305,8 @@ async function api(request: Request, env: Env): Promise<Response> {
     const admin = path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
     const friends = path === FRIENDS_PATH || path === GROUPS_PATH, dots = path === DOTS_PATH;
     const scores = path === SCORES_PATH;
+    const develop = path === DEVELOP_PATH || path.startsWith(`${DEVELOP_PATH}/`);
+    if (develop) return developApi(request, env);
     if (!account && !admin && !friends && !dots && !scores && path !== JOIN_PATH && path !== PROFILE_PATH) return apiError('Finns inte.', 404);
     if (!accountsOn(env)) {
         warnAccountsOff(env);
@@ -339,6 +360,49 @@ async function api(request: Request, env: Env): Promise<Response> {
         console.error(`${path} failed: ${(e as Error).message}`);
         return apiError('Kunde inte logga in just nu. Försök igen.', 503);
     }
+}
+
+let developGh: GitHub | null = null;
+/** /api/develop/*: the board, for admins (packages/protocol/src/develop.ts says who gets what). */
+async function developApi(request: Request, env: Env): Promise<Response> {
+    if (!accountsOn(env)) return apiError('Finns inte.', 404);
+    try {
+        await ensureSchema(env.DB!);
+        await ensureDevelopSchema(env.DB!);
+        if (env.DEVELOP_GITHUB_TOKEN) developGh ??= cachedGitHub(restGitHub(env.DEVELOP_GITHUB_REPO || 'andtii/elmhood', env.DEVELOP_GITHUB_TOKEN));
+        const mail = env.EMAIL;
+        return await handleDevelop(request, { ...d1AdminStore(env.DB!), ...d1Assignments(env.DB!) }, {
+            gh: developGh,
+            claude: env.CLAUDE_ROUTINE_ID && env.CLAUDE_ROUTINE_TOKEN ? routineClaude(env.CLAUDE_ROUTINE_ID, env.CLAUDE_ROUTINE_TOKEN) : null,
+            mail: mail ? async (to, m) => { await mail.send({ to, from: MAIL_FROM, ...m }); } : null,
+        });
+    } catch (e) {
+        console.error(`develop failed: ${(e as Error).message}`);
+        return apiError('Det gick inte just nu. Försök igen.', 503);
+    }
+}
+
+/** /develop/: the page itself only for an account that is an admin, signed in (any way: the board's
+ *  API then wants a passkey, as /api/admin does). Anybody else gets the 404 page, as if there were
+ *  none, so not even the page's code is handed out. */
+async function developPage(request: Request, env: Env): Promise<Response> {
+    const nothing = async () => {
+        const r = await env.ASSETS.fetch(new Request(new URL('/404.html', request.url)));
+        return new Response(r.ok ? r.body : 'Finns inte.', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    };
+    if (!accountsOn(env)) return nothing();
+    const secret = cookieValue(request.headers.get('cookie'), SESSION_COOKIE);
+    if (!secret) return nothing();
+    try {
+        await ensureSchema(env.DB!);
+        const me = (await d1AdminStore(env.DB!).session(await sha256Hex(secret)))?.player;
+        if (!me || me.kind !== 'account' || me.role !== 'admin' || (me.bannedUntil ?? 0) > Date.now() / 1000) return nothing();
+    } catch { return nothing(); }
+    const r = await env.ASSETS.fetch(request);
+    const out = new Response(r.body, r);
+    out.headers.set('cache-control', 'no-store');
+    out.headers.set('x-robots-tag', 'noindex');
+    return out;
 }
 
 /** Load tests, for the admin API. */
@@ -798,6 +862,7 @@ export default {
         }
         if (url.pathname.startsWith(API_ROUTE.slice(0, -1))) return api(request, env);
         if (url.pathname === PRIVACY_ROUTE) return privacy(env);
+        if (isDevelopPage(url.pathname)) return developPage(request, env);
         if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env, ctx);
         if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return town(env).fetch(request);
@@ -813,5 +878,7 @@ export default {
         await forgetGroups(env.DB!, Math.floor(Date.now() / 1000));
         await ensureDotsSchema(env.DB!);
         await forgetDots(env.DB!, Math.floor(Date.now() / 1000));
+        await ensureDevelopSchema(env.DB!);
+        await forgetTasks(env.DB!);
     },
 } satisfies ExportedHandler<Env>;

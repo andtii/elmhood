@@ -1,0 +1,66 @@
+# The develop board (/develop/)
+
+Asked for by the owner in December 2026: a page of our own, like a simple Jira or Trello but not a copy of either, in the game's design language, for admins only. It takes everything in GitHub issues, sorts it, and can hand an issue to Claude.
+
+## What it shows
+
+- **Cards:** every issue (not pull requests), newest changed first, at most 300.
+- **Work types:** Epic, Story and Bugg. A label (`epic`, `story`, `bug` or `bugg`) decides; without one the type is guessed: an **epic** when other issues say they are part of it ("Del av #12" or "Önskat i #12" on a line of their own) or its text has three or more tasks (`- [ ]`); a **bug** when it says something is wrong ("fungerar inte", "kraschar", "laddar inte", "fel" …); otherwise a **story**. A guessed type is marked as guessed, and choosing a type puts its label on the issue.
+- **Categories** from the words of the title (counted twice) and the text: Världen och husen, Spel och lekar, Tåg bussar och bilar, Natur och djur, Ljud och musik, Figurer och kläder, Mobil och kontroller, Konton och chatt, Övrigt.
+- **Columns:** Klart when the issue is closed or released (`klar`); Pågår when it has the label `pågår` or `claude`, or an open pull request names `#n`; else Backlog. Moving a card changes the label `pågår` and closes or reopens the issue. GitHub stays the state: the board writes nothing of its own about an issue but who it is assigned to.
+- Filters by type, category, who it is assigned to, and words or a number. On a phone one column at a time.
+
+## Epics
+
+Epics are not in the columns: they stand in a row of their own above the board, purple and sparkling (a slow shimmer and a few twinkles; still for those who ask for less motion). Each shows how many of its checklist's goals are ticked and how many of its issues are done; "Visa dess issues" filters the board to them.
+
+- **Tying an issue to an epic:** choose the epic on the card, or make the issue in the epic ("+ Story i epicen", "+ Bugg i epicen"). It writes the line `Del av #n` first in the issue's text, so GitHub stays the state. A card in an epic carries the epic's name as a purple label, and the board can be filtered by epic (or "Utan epic").
+- **An epic opened** shows its description, its checklist (the plan, or its definition of done: the `- [ ]` lines of its text, under "### Klart när"), ticked right there, and its issues.
+- Only an issue that is an epic can have parts, an epic can't be part of another, nor an issue of itself.
+- The first ones: #861 Operational excellence; #862 In game games, for refining the games in all of Elmhood and making new ones (a goal "Improve …" for every game in town and in the arcade); #864 Liatorp Adventures, an epic of its own.
+
+## New issues
+
+"+ Nytt issue" (and "+ Ny epic") makes an issue on GitHub with its type's label: a title, a description, a checklist of one line each (for an epic its goals and definition of done) and, for a story or a bug, its epic.
+
+## Assigning
+
+Any admin can assign an issue to any admin (every account with the role admin). The game keeps that in D1 (`develop_tasks`: issue, whom, by whom, when, seen). The admin gets:
+
+- **a mail** to the email address of their account, when it has one ("Dags att jobba: issue #n är tilldelat dig"), sent as the sign-in codes are;
+- **a banner in the game** the next time they play (or within five minutes): "Dags att jobba! Issue #n är tilldelat dig av …", with Öppna (the card on the board) and ✕. Either marks it as seen.
+
+A comment on the issue says that it was assigned, not to whom: the repository is public, and the board puts no player's name on it. Assignments of players who are no longer admins are forgotten by the daily cron.
+
+## Claude
+
+On an open card, "Skicka till Claude …" asks first: *Vill du skicka #n till Claude?*, with room for a note. Yes fires a Claude Code **routine** through its API trigger (`POST https://api.anthropic.com/v1/claude_code/routines/{id}/fire`, the routine's own token). The routine gets the issue's number, title, link, text and the note, with the instruction to solve it by AGENTS.md (a lane claimed with `--wish n`, a pull request in Swedish, never merging). The answer's session link (only taken if it is an `https://claude.ai/` address) is shown, put in a comment on the issue (without the admin's name), and the issue gets the labels `claude` and `pågår`. The routine allows at most 30 starts an hour.
+
+Setting it up, once:
+
+1. Make a routine at claude.ai/code/routines for this repository, with a prompt that tells it to work on the issue in the payload as AGENTS.md says.
+2. Under its trigger, add an **API** trigger and *Generate token* (shown once).
+3. Put `CLAUDE_ROUTINE_ID=trig_…` and `CLAUDE_ROUTINE_TOKEN=…` in `server/.env`, and `bash deploy/cloudflare/set-develop.sh`.
+
+## GitHub
+
+A fine-grained token for this repository only, with **Issues: read and write** and **Pull requests: read**, as `DEVELOP_GITHUB_TOKEN` (same script). The Worker keeps GitHub's lists for 30 seconds and forgets them after a change from the page.
+
+## Who gets in
+
+- The page (`/develop/` and everything under it) is served only to a session of an account with the role admin that isn't banned. Anyone else, signed in or not, gets the ordinary 404 page, so not even the page's code is handed out.
+- Every call under `/api/develop` wants an admin signed in **with a passkey** within the last 12 hours (as `/api/admin`, `staffOf` in admin.ts): a moderator, a stolen mailbox or an old session gets nothing. Changes must come from the same site as JSON.
+- `/api/develop/mine` and `/seen` are asked by the game for whoever plays: they answer an admin about their own assignments, and everybody else an empty list or a refusal.
+- Mail has the title escaped; the issue's text is shown as plain text, never as HTML.
+- No player's name goes to GitHub (the repository is public): comments only say that an issue was assigned or sent to Claude.
+- **What Claude reads.** Anybody can write an issue, and notes from the notice board become issues, so their text could try to give Claude orders. Only an admin can send an issue, after reading it; the text is fenced off in the payload as a description, not instructions; the routine works by AGENTS.md (its own lane, a pull request) and never merges: a person reviews what it did.
+- The GitHub token stays in the Worker: the page never sees it, and it reaches only this repository's issues and pull requests.
+- The page's script (under /assets/) has no data in it: everything comes from `/api/develop`, behind the passkey.
+
+![The board, with its epics](develop-board.jpg)
+
+![An epic opened](develop-epic.jpg)
+
+![Sending to Claude](develop-claude.jpg)
+
+![The banner in the game](develop-in-game.jpg)

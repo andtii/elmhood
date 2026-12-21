@@ -5,7 +5,7 @@ import { ACCOUNT_PATH, ADMIN_PATH, type AdminDone, type AdminError } from '@elmh
 /** `status` 0: no answer at all. */
 export type Got<T> = { data: T; error?: undefined } | { data: null; status: number; error: string; code?: AdminError['code'] };
 
-async function call<T>(url: string, body?: object): Promise<Got<T>> {
+export async function call<T>(url: string, body?: object): Promise<Got<T>> {
     try {
         const r = await fetch(url, {
             method: body ? 'POST' : 'GET', credentials: 'same-origin',

@@ -3,6 +3,7 @@
 // bucket `elmhood-photos` (binding PHOTOS, EU). Nothing serves that bucket but this API, and that
 // only to an admin or the agents' key (set-up-photos.sh).
 import type { Photo, PhotoJob, PhotoStore } from '../../../packages/protocol/src/photos.ts';
+import { onceSchema } from './schema.ts';
 
 /** The tables, created when missing. set-up-photos.sh makes `photo_agent_keys` too (the same way):
  *  it holds a key's sha256, never the key. (`photo_builders`, the people's keys before admins'
@@ -13,13 +14,8 @@ const SCHEMA = [
     `CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, job INTEGER NOT NULL, data TEXT NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS photos_job ON photos(job)`,
 ];
-let ready: Promise<void> | null = null;
-
 /** Creates the tables once per Worker isolate (a failure is retried on the next request). */
-export function ensurePhotoSchema(db: D1Database): Promise<void> {
-    ready ??= db.batch(SCHEMA.map((s) => db.prepare(s))).then(() => undefined).catch((e) => { ready = null; throw e; });
-    return ready;
-}
+export const ensurePhotoSchema = onceSchema(SCHEMA);
 
 type JobRow = { id: number; data: string; n: number };
 const toJob = (r: JobRow): PhotoJob => ({ ...JSON.parse(r.data), id: r.id, photos: r.n });
