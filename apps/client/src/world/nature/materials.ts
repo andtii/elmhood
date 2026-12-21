@@ -8,10 +8,10 @@
 import { Color, DoubleSide, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
-import { seeThrough } from '../seeThrough.ts';
+import { seeThrough, type SeeHow } from '../seeThrough.ts';
 
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
-    /** cut away round the player when it stands between them and the camera (world/seeThrough.ts) */ see?: boolean;
+    /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
     /** a crown that follows the season: 'cards' (the leaf atlas; its pine third doesn't) or 'low' (the distant model) */ season?: 'cards' | 'low' };
 
 const AMBIENT_SKY = new Color('#b9cfe6');
@@ -30,7 +30,7 @@ export function vegetationMaterial(o: Opts = {}) {
         s.uniforms.uPlantLight = plantLight;
         s.uniforms.uTrans = { value: trans };
         if (o.season) seasonal(s, o.season);
-        if (o.see) seeThrough(s);
+        if (o.see) seeThrough(s, o.see);
         if (o.sway) {
             s.uniforms.uSway = windSway;
             s.vertexShader = s.vertexShader
@@ -63,7 +63,7 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${!!o.see}`;
+    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${JSON.stringify(o.see ?? '')}`;
     return m;
 }
 
@@ -115,5 +115,5 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
 
 /** Plain vertex-coloured material for man-made things (lamps, signs, benches, fences): cut away round the player. */
 export function propMaterial(ambient = 0.4) {
-    return vegetationMaterial({ ambient, see: true });
+    return vegetationMaterial({ ambient, see: 'pixel' });
 }
