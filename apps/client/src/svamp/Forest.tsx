@@ -1,9 +1,8 @@
-// The mushrooms in the forests near the player (patches.ts), one instanced mesh a kind, and picking
-// them: walk up to one (PICK m) and it is in the basket, unless it is a fly agaric or the basket is
-// full. With Svampboken, a small glint spins over the ones near by. Picks are this player's own:
-// another player still finds the mushroom you took.
+// The mushrooms in the forests near the player (patches.ts), one instanced mesh a kind, and finding
+// them: walk up to one (PICK m) and a line says what it was; it is picked, unless it is a fly agaric,
+// which is left standing. What one player finds is their own: another still finds the same mushroom.
 import { component } from 'sigx';
-import { Group, InstancedMesh, MeshBasicMaterial, Object3D } from 'three';
+import { Group, InstancedMesh, Object3D } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { FOOT } from '../physics/playerBody.ts';
@@ -12,14 +11,13 @@ import { tileData } from '../world/tileIndex.ts';
 import { environment } from '../sky/environment.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { shroomsOf, type Shroom } from './patches.ts';
-import { KINDS, KIND_LIST, type Kind } from './season.ts';
-import { capacity, inBasket, onDay, pick, wasPicked } from './basket.ts';
-import { commit, line, svamp } from './store.ts';
-import { glintGeo, shroomGeo, shroomMat } from './models.ts';
+import { KINDS, KIND_LIST, foundText, type Kind } from './season.ts';
+import { line, markFound, svamp, wasFound } from './store.ts';
+import { shroomGeo, shroomMat } from './models.ts';
 import { nopeSound, pickSound } from './sound.ts';
 
-/** Drawn within (m), at most so many of a kind; picked within (m); glints within (m). */
-const VIEW = 70, MOST = 300, PICK = 1.4, GLINT = 18, GLINTS = 24;
+/** Drawn within (m), at most so many of a kind; found within (m). */
+const VIEW = 70, MOST = 300, PICK = 1.4;
 /** Drawn this much larger than the models (a mushroom must be seen from a few steps in the shade). */
 const SIZE = 1.5;
 
@@ -36,14 +34,10 @@ export const SvampForest = component((ctx) => {
         meshes[k] = m;
         root.add(m);
     }
-    const gGeo = glintGeo(), gMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false });
-    const glints = new InstancedMesh(gGeo, gMat, GLINTS);
-    glints.count = 0; glints.frustumCulled = false;
-    root.add(glints);
     const o = new Object3D();
     /** tile -> its mushrooms today, with their ground heights */
     const byTile = new Map<string, Placed[]>();
-    let day = '', near: Placed[] = [], every = 0, drawn = -1, t = 0, lastBlock = 0;
+    let day = '', near: Placed[] = [], every = 0, drawn = -1, lastPoison = '';
 
     function tilesFor(day: string) {
         for (const id of [...byTile.keys()]) if (!tileData.has(id)) byTile.delete(id);
@@ -60,11 +54,11 @@ export const SvampForest = component((ctx) => {
         }
     }
     function gather() {
-        const px = me.position.x, pz = me.position.z, s = svamp.save;
+        const px = me.position.x, pz = me.position.z;
         near = [];
         for (const list of byTile.values()) for (const m of list) {
             if (Math.abs(m.x - px) > VIEW || Math.abs(m.z - pz) > VIEW) continue;
-            if (wasPicked(s, day, m.id)) continue;
+            if (wasFound(day, m.id)) continue;
             near.push(m);
         }
         near.sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
@@ -82,51 +76,35 @@ export const SvampForest = component((ctx) => {
         drawn = svamp.version;
     }
 
-    function tryPick(m: Placed) {
-        const s = onDay(svamp.save, day);
-        const r = pick(s, day, m.id, m.kind);
-        if (r.ok) {
-            commit(r.save);
-            pickSound(m.kind === 'karljohan');
-            line(`${KINDS[m.kind].name}! ${inBasket(r.save)}/${capacity(r.save)} i korgen`);
+    function find(m: Placed) {
+        if (KINDS[m.kind].poison) {
+            // said once a mushroom, and it stays
+            if (lastPoison === m.id) return;
+            lastPoison = m.id;
+            line(foundText(m.kind), 3200); nopeSound();
             return;
         }
-        // said once, not again while standing at it
-        const now = performance.now();
-        if (now - lastBlock < 2500) return;
-        lastBlock = now;
-        if (r.why === 'giftig') { line('Flugsvamp är giftig, den låter vi stå', 3000); nopeSound(); }
-        else if (r.why === 'full') { line(`Korgen är full (${capacity(s)} svampar). Sälj dem på torget!`, 3500); nopeSound(); }
+        markFound(day, m.id);
+        line(foundText(m.kind));
+        pickSound(m.kind === 'karljohan');
     }
 
     useTimedFrame('svamp', (_, dt) => {
-        t += dt;
         const d = environment.date;
         if (!d) return;
         if (d !== day) { day = d; byTile.clear(); drawn = -1; }
         every -= dt;
         if (every <= 0) { every = 0.5; tilesFor(day); gather(); }
         else if (drawn !== svamp.version) gather();
-        const px = me.position.x, pz = me.position.z;
-        const feet = me.position.y - FOOT;
-        const afoot = me.anim !== RIDE_ANIM;
-        let g = 0;
+        if (me.anim === RIDE_ANIM) return;
+        const px = me.position.x, pz = me.position.z, feet = me.position.y - FOOT;
         for (const m of near) {
             const dx = m.x - px, dz = m.z - pz, dd = dx * dx + dz * dz;
-            if (dd > GLINT * GLINT) break;
-            if (afoot && dd < PICK * PICK && Math.abs(feet - m.y) < 1.5) tryPick(m);
-            if (svamp.save.bok && m.kind !== 'flugsvamp' && g < GLINTS) {
-                o.position.set(m.x, m.y + 0.55 + Math.sin(t * 2.5 + m.x) * 0.06, m.z);
-                o.rotation.set(0, t * 2 + m.z, 0);
-                o.scale.setScalar(1);
-                o.updateMatrix();
-                glints.setMatrixAt(g++, o.matrix);
-            }
+            if (dd > PICK * PICK) break;
+            if (Math.abs(feet - m.y) < 1.5) find(m);
         }
-        glints.count = g;
-        glints.instanceMatrix.needsUpdate = true;
     });
 
-    ctx.onUnmounted(() => { for (const k of KIND_LIST) meshes[k].dispose(); glints.dispose(); gGeo.dispose(); gMat.dispose(); });
+    ctx.onUnmounted(() => { for (const k of KIND_LIST) meshes[k].dispose(); });
     return () => <primitive object={root} />;
 });

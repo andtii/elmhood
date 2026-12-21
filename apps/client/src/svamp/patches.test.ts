@@ -4,8 +4,10 @@ import type { GenTile } from '@elmhood/town-kit';
 import { inRing } from '@elmhood/protocol';
 import { placeTrees, TRUNK } from '../world/nature/placement.ts';
 import { shroomsOf } from './patches.ts';
-import { FORESTS, nearestForest } from './forests.ts';
 import { KINDS } from './season.ts';
+
+/** Forests near town: east, north-west and further east. */
+const FORESTS: [number, number][] = [[690, 165], [-225, -640], [975, -40]];
 
 const root = `${process.cwd()}/../../town/tiles`;
 const tile = (id: string) => JSON.parse(readFileSync(`${root}/${id}/tile.gen.json`, 'utf8')) as GenTile;
@@ -35,7 +37,7 @@ describe('mushrooms: where they grow', () => {
         expect(shroomsOf(forest, '2026-12-19').every((s) => s.kind === 'trattkantarell')).toBe(true);
         expect(shroomsOf(tile('+0_+0'), '2026-09-10')).toEqual([]);
     });
-    it('has mushrooms near every forest the stall tells of, in high season and in December', () => {
+    it('has mushrooms in the forests near town, in high season and in December', () => {
         for (const [x, z] of FORESTS) {
             const t = tile(idOf(x, z));
             for (const [d, least] of [['2026-09-10', 10], ['2026-12-19', 4]] as const) {
@@ -43,9 +45,5 @@ describe('mushrooms: where they grow', () => {
                 expect(near.length, `${x},${z} ${d}`).toBeGreaterThanOrEqual(least);
             }
         }
-    });
-    it('tells the way to the nearest forest', () => {
-        expect(nearestForest(128, -48)).toEqual({ m: 600, way: 'öster', at: [690, 165] });
-        expect(nearestForest(-200, -600).way).toBe('nordväst');
     });
 });

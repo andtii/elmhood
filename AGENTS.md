@@ -1674,7 +1674,7 @@ A day's event, on until 17 December 2026 at 11:00 Swedish time (`HERO_DAY_END` i
 
 ## 59. Liatorp Adventures (core area `adventure`)
 
-A friendly adventure inside Liatorp's borders (`town/region.json`): you go up in level by helping people in the village, earn kronor (the player's one purse, section 64), and buy or are given armour. No fighting and nothing magical: the quests are chores and errands (cucumbers and tomatoes for ICA, mowing the football pitch, books back to the school, pizzas to front doors, teddies lost by the preschool, feeding the ducks).
+A friendly adventure inside Liatorp's borders (`town/region.json`): you go up in level by helping people in the village, earn kronor (the player's one purse, `apps/client/src/wallet/`: getting paid, paying, and `cannotBuy`, the check every shop makes; kept as `elmhood:wallet`), and buy or are given armour. No fighting and nothing magical: the quests are chores and errands (cucumbers and tomatoes for ICA, mowing the football pitch, books back to the school, pizzas to front doors, teddies lost by the preschool, feeding the ducks).
 
 | What | Where |
 |---|---|
@@ -1760,26 +1760,18 @@ From November to March a few of the townsfolk walk the town as snowmen and now a
 - Dev, in any build: `?snowmen=on` or `?snowmen=off` holds the season whatever the date (`?date=2027-01-15` shows it too). `?probe=1` adds `__elmhood.snowmen()`.
 - No celebrations: ordinary winter snowmen.
 
-## 64. Mushroom picking (core area `svamp`)
+## 64. Mushrooms in the forest (core area `svamp`)
 
-In the forests around town mushrooms grow in their season. Walking up to one puts it in the basket, and Ulla buys them at her stall on Stortorget (issue #834).
+In the forests around town mushrooms grow at random in their season, to be found while walking about (issue #834). There is nothing more to it: no basket, no money, no shop.
 
 | What | Where |
 |---|---|
-| The kinds, their seasons (by the town's date, whatever the weather), the trees they grow by, and the stall's price on a day (pure, tested) | `apps/client/src/svamp/season.ts` |
-| The basket, its size, today's picks, selling and buying (pure, tested) | `apps/client/src/svamp/basket.ts` |
+| The kinds, their seasons (by the town's date, whatever the weather), the trees they grow by, the line when one is found (pure, tested) | `apps/client/src/svamp/season.ts` |
 | Where the mushrooms stand today, from the tile's forest trees and the date (pure, tested) | `apps/client/src/svamp/patches.ts` |
-| The forests the stall points to, and the way there in words | `apps/client/src/svamp/forests.ts` |
-| Where the stall and Ulla stand (tested against the square's houses, lamps, trees and paths) | `apps/client/src/svamp/stall.ts` |
-| The saved basket (`elmhood:svamp`), the line at the top, the X press | `apps/client/src/svamp/store.ts` |
-| The player's one purse: kronor got from quests and the stall, spent at ICA's shelf and the stall, and the check every shop makes (`cannotBuy`) (pure, tested); kept as `elmhood:wallet` | `apps/client/src/wallet/wallet.ts`, `store.ts` |
-| Drawing the mushrooms near the player (one instanced mesh a kind), picking, the book's glints | `apps/client/src/svamp/Forest.tsx`, `models.ts`, `sound.ts` |
-| The stall and Ulla; the basket chip (zone A), the prompt (zone E, X), the panel `svamp` (zone D) | `apps/client/src/svamp/Stall.tsx`, `SvampHud.tsx`, `svamp.css` |
+| The mushrooms found today (`elmhood:svamp`) and the line at the top | `apps/client/src/svamp/store.ts`, `SvampLine.tsx`, `svamp.css` |
+| Drawing the mushrooms near the player (one instanced mesh a kind) and finding them | `apps/client/src/svamp/Forest.tsx`, `models.ts`, `sound.ts` |
 
-- **Kinds:** chanterelle (20 June to October; by birch, spruce, pine), yellowfoot (September to December; by spruce), porcini/Karl Johan (August to mid-October; by pine, spruce, birch) and fly agaric (August to mid-November; by birch and spruce). The fly agaric is poisonous: it is never picked, a line says so. Out of season nothing grows and the panel says when the season starts.
-- **Like the deer, the mushrooms are not network entities:** every client places the same ones from `tile.gen.json` and the date (patches by forest trees, a few mushrooms each, clear of trunks, walls and water). A new day, new patches. Picks are each player's own and kept on the device for the day: another player still finds a mushroom you took.
-- **The stall** (Stortorget, north of the footway, facing it): sell the whole basket at today's prices (they vary a little from day to day), buy the bigger basket (60 instead of 30) or Svampboken (a small glint over the mushrooms within 18 m). The panel also tells the way to the nearest good forest. Opened from the basket chip away from the stall, it only shows the basket and the tips.
-- **One purse** (`wallet/`): the kronor from the stall are the same as those from Liatorp Adventures' quests, and both shops sell through `cannotBuy` and `spend`. A new shop uses them too. The first time, the coins that the adventure's and the basket's saves kept themselves are moved in.
-- **Kept on the device only** (`privacy.ts` says so): the basket, the purse, what has been bought. Nothing is sent.
-- Dev: `?date=2026-09-10` shows high season (chanterelles, porcini, fly agaric); `&pos=690,165` puts you in the forest the stall points to first.
-- No celebrations: an ordinary market stall.
+- **Kinds:** chanterelle (20 June to October; by birch, spruce, pine), yellowfoot (September to December; by spruce), porcini/Karl Johan (August to mid-October; by pine, spruce, birch) and fly agaric (August to mid-November; by birch and spruce). Out of season nothing grows.
+- **Finding one:** walk up to it (1.4 m): a line says what it was ("Du hittade en kantarell!") with a soft pop, and it is gone for you for the day. The fly agaric is poisonous and stays: the line says so.
+- **Like the deer, the mushrooms are not network entities:** every client places the same ones from `tile.gen.json` and the date (patches by forest trees, a few mushrooms each, clear of trunks, walls and water). A new day, new patches. What one player finds is their own, kept on the device for the day (`privacy.ts` says so): another player still finds the same mushroom.
+- Dev: `?date=2026-09-10` shows high season (chanterelles, porcini, fly agaric); `&pos=690,165` puts you in a forest east of town.

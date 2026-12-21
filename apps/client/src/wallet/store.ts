@@ -1,6 +1,5 @@
-// The purse on this page, kept on the device (`elmhood:wallet`). The first time, the kronor that
-// Liatorp Adventures (`elmhood:liatorp`) and the mushroom basket (`elmhood:svamp`) kept themselves
-// before are moved in.
+// The purse on this page, kept on the device (`elmhood:wallet`). The first time, the coins that
+// Liatorp Adventures (`elmhood:liatorp`) kept itself before are moved in.
 import { signal } from 'sigx';
 import { load, loadJson, save } from '../storage.ts';
 import { earn, pay, readWallet, walletFrom, type Wallet } from './wallet.ts';
@@ -9,7 +8,7 @@ const KEY = 'elmhood:wallet';
 
 function first(): Wallet {
     if (load(KEY) != null) return readWallet(loadJson(KEY));
-    const w = walletFrom(loadJson('elmhood:liatorp'), loadJson('elmhood:svamp'));
+    const w = walletFrom(loadJson('elmhood:liatorp'));
     save(KEY, JSON.stringify(w));
     return w;
 }

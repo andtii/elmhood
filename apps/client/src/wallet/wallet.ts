@@ -1,6 +1,6 @@
-// The player's one purse: the kronor earned in Liatorp Adventures' quests and at the mushroom stall,
-// spent at ICA's shelf and at the stall. Getting paid, paying, and the check every shop makes before
-// it sells (pure, tested in wallet.test.ts; kept on the device by store.ts).
+// The player's one purse: the kronor earned in Liatorp Adventures' quests, spent at ICA's shelf.
+// Getting paid, paying, and the check every shop makes before it sells (pure, tested in
+// wallet.test.ts; kept on the device by store.ts). A new shop uses these too.
 export interface Wallet {
     v: 1;
     /** kronor to spend */
@@ -36,10 +36,9 @@ export function pay(w: Wallet, price: number): { ok: true; wallet: Wallet } | { 
     return why ? { ok: false, why } : { ok: true, wallet: { ...w, kr: w.kr - price } };
 }
 
-/** The first wallet on a device that had kronor before there was one: Liatorp Adventures' coins and
- *  the mushroom basket's kronor, as they were kept in their own saves. */
-export function walletFrom(adventure: unknown, svamp: unknown): Wallet {
-    const coins = (raw: unknown, k: string) => (raw && typeof raw === 'object' ? whole((raw as Record<string, unknown>)[k]) : 0);
-    const kr = coins(adventure, 'coins') + coins(svamp, 'coins');
-    return { v: 1, kr, earned: Math.max(kr, coins(svamp, 'earned') + coins(adventure, 'coins')) };
+/** The first wallet on a device that had coins before there was one: Liatorp Adventures' coins, as
+ *  its save kept them. */
+export function walletFrom(adventure: unknown): Wallet {
+    const kr = adventure && typeof adventure === 'object' ? whole((adventure as Record<string, unknown>).coins) : 0;
+    return { v: 1, kr, earned: kr };
 }

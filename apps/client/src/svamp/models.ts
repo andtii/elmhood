@@ -1,8 +1,8 @@
-// The mushrooms and the stall, made once. Each kind of mushroom is one merged geometry with its
-// colours in the vertices (drawn instanced, Forest.tsx); the stall is a few merged pieces too.
+// The mushrooms, made once: each kind one merged geometry with its colours in the vertices (drawn
+// instanced, Forest.tsx).
 // Sizes are a little larger than life, so a mushroom can be seen from a few steps in the moss.
 import {
-    BoxGeometry, ConeGeometry, CylinderGeometry, LatheGeometry, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, Vector2,
+    CylinderGeometry, LatheGeometry, MeshStandardMaterial, SphereGeometry, Vector2,
     type BufferGeometry,
 } from 'three';
 import { joined, painted, placed } from '../world/painted.ts';
@@ -54,43 +54,3 @@ export const shroomGeo = (): Record<Kind, BufferGeometry> => (made ??= { kantare
 
 /** The mushrooms' one material: colours in the vertices. */
 export const shroomMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
-
-/** The book's glint over a mushroom: a small spinning diamond. */
-export const glintGeo = () => part(new OctahedronGeometry(0.06, 0), '#FFD97A');
-
-/** The stall: a wooden counter with crates of mushrooms, a striped awning on posts and a sign.
- *  Its front (the counter) faces +z in its own frame, 2.4 m wide; the seller stands behind, at −z. */
-export function stallGeo(): BufferGeometry {
-    const W = 2.4, D = 0.9, wood = '#8A5A36', dark = '#6B4428';
-    const p: BufferGeometry[] = [
-        // counter: front, top, sides
-        part(new BoxGeometry(W, 0.9, 0.06), wood, [0, 0.45, D / 2]),
-        part(new BoxGeometry(W + 0.1, 0.06, D + 0.1), dark, [0, 0.93, 0]),
-        part(new BoxGeometry(0.06, 0.9, D), wood, [-W / 2, 0.45, 0]),
-        part(new BoxGeometry(0.06, 0.9, D), wood, [W / 2, 0.45, 0]),
-        // the planks drawn on the front
-        ...[0.2, 0.45, 0.7].map((y) => part(new BoxGeometry(W, 0.02, 0.02), dark, [0, y, D / 2 + 0.03])),
-    ];
-    // posts and the awning's red and white stripes, sloping down to the front
-    for (const x of [-W / 2, W / 2]) for (const z of [-D / 2, D / 2]) p.push(part(new BoxGeometry(0.07, z < 0 ? 2.45 : 2.2, 0.07), dark, [x, z < 0 ? 1.225 : 1.1, z]));
-    const stripes = 8, sw = (W + 0.4) / stripes;
-    for (let i = 0; i < stripes; i++) {
-        p.push(part(new BoxGeometry(sw, 0.03, D + 0.5), i % 2 ? '#F6EFE4' : '#C9503A', [-W / 2 - 0.2 + sw * (i + 0.5), 2.33, 0.05], [1, 1, 1], [0.24, 0, 0]));
-        // the scalloped edge hanging at the front
-        p.push(part(new ConeGeometry(sw / 2, 0.16, 4), i % 2 ? '#F6EFE4' : '#C9503A', [-W / 2 - 0.2 + sw * (i + 0.5), 2.14, D / 2 + 0.3], [1, 1, 0.3], [Math.PI, Math.PI / 4, 0]));
-    }
-    // three crates on the counter: chanterelles, yellowfoot, porcini (the heaps are a few bumps)
-    const fill = ['#F2B43C', '#6E4A2C', '#8A5630'];
-    [-0.75, 0, 0.75].forEach((x, i) => {
-        p.push(part(new BoxGeometry(0.6, 0.16, 0.45), '#C49A64', [x, 1.04, 0.05]));
-        for (let j = 0; j < 7; j++) {
-            const a = j * 2.1 + i, r = 0.06 + (j % 3) * 0.06;
-            p.push(part(new SphereGeometry(1, 6, 4), fill[i]!, [x + Math.cos(a) * r * 1.6, 1.13, 0.05 + Math.sin(a) * r], [0.07, 0.04, 0.07]));
-        }
-    });
-    // the price board on a post beside it
-    p.push(part(new BoxGeometry(0.05, 1.3, 0.05), dark, [W / 2 + 0.5, 0.65, 0.5]));
-    p.push(part(new BoxGeometry(0.7, 0.5, 0.04), '#2E3A5C', [W / 2 + 0.5, 1.4, 0.5]));
-    p.push(part(new BoxGeometry(0.62, 0.42, 0.01), '#F6EFE4', [W / 2 + 0.5, 1.4, 0.525]));
-    return joined(p);
-}
