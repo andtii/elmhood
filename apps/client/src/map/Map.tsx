@@ -572,7 +572,7 @@ export const TownMap = component((ctx) => {
         for (const m of placed) {
             const r = MARK / 2;
             boxes.push([m.sx - r, m.sy - r, m.sx + r, m.sy + r]);
-            if (m.label) { const tw = g.measureText(m.poi.name).width / 2 + 3; boxes.push([m.sx - tw, m.sy - r - LABEL_H - 2, m.sx + tw, m.sy - r - 2]); }
+            if (m.labelBox) boxes.push(m.labelBox);
         }
         drawLabels(g, w, h, shown, boxes);
         drawBuses(g, w, h, false);
@@ -660,14 +660,14 @@ export const TownMap = component((ctx) => {
             if (m.poi.group === 'spel') g.roundRect(m.sx - r, m.sy - r, r * 2, r * 2, 5); else g.arc(m.sx, m.sy, r, 0, Math.PI * 2);
             g.fillStyle = m.poi.bg; g.fill(); g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#C9503A' : '#ffffff'; g.stroke();
             g.font = '12px system-ui, sans-serif'; g.fillStyle = m.poi.ink; g.fillText(m.poi.icon, m.sx, m.sy + 1);
-            if (!m.label) continue;
+            if (!m.labelBox) continue;
             g.font = MARK_FONT;
-            const y = m.sy - MARK / 2 - 2 - LABEL_H / 2;
+            const y = m.labelBox[1] + LABEL_H / 2;
             g.lineWidth = 3; g.strokeStyle = '#ffffffe0'; g.strokeText(m.poi.name, m.sx, y);
             g.fillStyle = '#1f2433'; g.fillText(m.poi.name, m.sx, y);
         }
         g.textAlign = 'left';
-        mapProbe.marks = list.map((m) => ({ id: m.poi.id, sx: m.sx, sy: m.sy, label: m.label }));
+        mapProbe.marks = list.map((m) => ({ id: m.poi.id, sx: m.sx, sy: m.sy, label: !!m.labelBox }));
     }
 
     /** The trains: exactly where they run in a town (the plans), and on the line between the towns
