@@ -9,6 +9,7 @@ import { load, save } from '../storage.ts';
 import { play } from '../games/state.ts';
 import { closePanel, isOpen, openPanel, panels } from '../hud/panels.ts';
 import { fromSaved, hide, isHidden, keyOf, lasts, show, toSaved, type HiddenPlayer } from './hidden.ts';
+import { stopGuest } from '../account/members.ts';
 import { changes, chatOf, nameList, speechTime, type Offer } from './rules.ts';
 
 /** A line in the panel: somebody's, or (from -1) what happened. */
@@ -134,13 +135,14 @@ export function resetChat() {
 
 let leaving = false;
 export function leaveChat() { if (chat.mine) { leaving = true; wire.send('leave'); } else closePanel('chat'); }
-export function sayChat(text: string) { if (text.trim()) wire.send('say', undefined, text); }
+export function sayChat(text: string) { if (text.trim() && !stopGuest('chat')) wire.send('say', undefined, text); }
 /** Start or join what is offered. */
 export function takeOffer() {
     const o = chat.offer;
     if (!o) return;
     chat.note = '';
-    if (o.kind === 'join') wire.send('join', o.chat); else wire.send('start');
+    // a guest where chat is for members may join one to read it, not start one
+    if (o.kind === 'join') wire.send('join', o.chat); else if (!stopGuest('chat')) wire.send('start');
 }
 
 /** Opens the panel; with a keyboard the caret goes in it (on a touch screen that would bring up the keys). */

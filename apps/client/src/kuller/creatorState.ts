@@ -3,6 +3,7 @@
 import { signal } from 'sigx';
 import { savedLook } from './look.ts';
 import { gameKey } from '../hud/panels.ts';
+import { stopGuest } from '../account/members.ts';
 
 export const creator = signal({
     /** No figure saved yet: the creator comes before the game starts. */
@@ -12,7 +13,8 @@ export const creator = signal({
     version: 0,
 });
 
-export function openCreator() { creator.open = true; }
+/** Opens the wardrobe; a guest where it is for members is shown the account panel instead. */
+export function openCreator() { if (!stopGuest('look')) creator.open = true; }
 export function closeCreator() {
     creator.open = false;
     creator.first = false;

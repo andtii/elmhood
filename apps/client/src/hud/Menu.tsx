@@ -102,7 +102,7 @@ export const Menu = component(() => {
                     <Tile icon="home" label="Till torget" onClick={act(resetPosition)} />
                 </div>
                 <div class="menu-rows">
-                    {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Skapa konto eller logga in'}</span></button>}
+                    {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Bli medlem eller logga in'}</span></button>}
                     {account.info?.role && <a class="menu-row" href="/admin/" target="_blank"><Icon name="figure" /><span>Ordning i stan: spelare och lappar</span></a>}
                     <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>
                     {account.info?.role === 'admin' && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}

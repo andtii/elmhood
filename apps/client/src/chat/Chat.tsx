@@ -22,6 +22,7 @@ import { chat, chatInput, hiddenElsewhere, isMuted, leaveChat, nameOf, openChat,
 import './chat.css';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { inviteShown } from '../friends/Friends.tsx';
+import { askToJoin, isHeldBack } from '../account/members.ts';
 
 /** Everyone in sight who can chat: not those hiding in a round of kurragömma, nor a load test's players. */
 function others(): Spot[] {
@@ -97,7 +98,9 @@ const Panel = component((ctx) => {
                         : <p class={l.from === play.myId ? 'chat-line own' : 'chat-line'}>{l.from !== play.myId && <b>{l.name}</b>}<span>{l.text}</span></p>)}
                 </div>
                 {chat.note && <div class="chat-note">{chat.note}</div>}
-                {mine ? (
+                {mine && isHeldBack() ? (
+                    <button class="chat-go" onClick={() => askToJoin('chat')}>Bli medlem för att skriva</button>
+                ) : mine ? (
                     <form class="chat-write" onSubmit={send}>
                         <input ref={(el: HTMLInputElement) => { input = el; }} placeholder="Skriv något…" aria-label="Skriv i chatten" maxLength={CHAT_MAX_TEXT} autoComplete="off" enterKeyHint="send"
                             value={ui.text} onInput={(e: Event) => { ui.text = (e.target as HTMLInputElement).value; }} onKeydown={onInputKey} onFocus={() => pressed.clear()} />

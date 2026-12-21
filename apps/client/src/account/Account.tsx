@@ -7,6 +7,8 @@ import { closePanel, isOpen } from '../hud/panels.ts';
 import { account, addPasskey, deleteAccount, isAccount, loadAccount, logout, passkeysHere, googleSignIn, removeMethod } from './store.ts';
 import { saveProfileName } from '../net/profile.ts';
 import { SignIn } from './SignIn.tsx';
+import { Perks } from './Perks.tsx';
+import { members, WHY } from './members.ts';
 import { passkeyHelp } from './passkey.ts';
 import './account.css';
 
@@ -41,13 +43,14 @@ export const AccountPanel = component((ctx) => {
         if (!isOpen('account') || !a) {
             if (ui.deleting) ui.deleting = false;
             if (ui.naming) ui.naming = false;
+            if (members.why) members.why = '';
             return null;
         }
         const has = (t: SignInMethod['type']) => a.methods.some((m) => m.type === t);
         return (
             <section class="panel hud-menu account-panel" aria-label="Konto" onPointerDown={(e: Event) => e.stopPropagation()}>
                 <header class="menu-head">
-                    <b>{isAccount() ? a.name : 'Skapa konto eller logga in'}</b>
+                    <b>{isAccount() ? a.name : members.why ? WHY[members.why] : 'Bli medlem'}</b>
                     <button class="x" aria-label="Stäng" onClick={() => { account.confirm = false; account.then = ''; account.note = ''; account.refused = false; ui.error = ''; closePanel('account'); }}><Icon name="close" size={18} /></button>
                 </header>
                 {account.note && <p class="account-note" role="status">{account.note}</p>}
@@ -57,7 +60,9 @@ export const AccountPanel = component((ctx) => {
                     <button class="sign-link" disabled={ui.busy} onClick={() => run(() => addPasskey(true))}>Spara den på en annan enhet i stället</button>
                 </>}
                 {!isAccount() && <>
-                    <p class="account-what">Med ett konto är du samma person på alla dina enheter, och ditt namn är bara ditt. Din figur följer med.</p>
+                    <p class="account-what">{members.why ? 'Skapa ett konto, det är gratis. ' : ''}Med ett konto kan du:</p>
+                    <Perks />
+                    <p class="account-what">Gratis. Inget lösenord: en kod på mejlen, en passkey eller Google. Har du redan ett konto loggar du in på samma sätt.</p>
                     <SignIn />
                 </>}
                 {isAccount() && account.confirm && <>

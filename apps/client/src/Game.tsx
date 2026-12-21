@@ -95,6 +95,7 @@ import { ArcadeHud } from './arcade/ArcadeHud.tsx';
 import { Chat } from './chat/Chat.tsx';
 import { EmoteWheel } from './emotes/EmoteWheel.tsx';
 import { creator, listenForCreatorKey } from './kuller/creatorState.ts';
+import { isHeldBack } from './account/members.ts';
 import { PhysicsLoop } from './physics/loop.ts';
 import { TrainColliders } from './physics/TrainColliders.tsx';
 import { RemoteBodies } from './physics/RemoteBodies.tsx';
@@ -313,7 +314,7 @@ export const Game = component((ctx) => {
     startFriends();
     return () => (
         // the first time: make a figure before the game starts (kuller/Creator.tsx)
-        creator.first ? <Creator /> : (
+        creator.first && !isHeldBack() ? <Creator /> : (
             <>
                 <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
                     <EnvironmentTick />

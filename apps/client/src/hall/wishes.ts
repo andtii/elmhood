@@ -4,6 +4,8 @@
 import { signal } from 'sigx';
 import { DOTS_PATH, freshNews, NEWS_PATH, NO_WISHES, readBoard, WISHES_PATH, type DotsReply, type News, type WishBoard } from '@elmhood/protocol';
 import { poll } from '../net/poll.ts';
+import { canSignIn, isAccount } from '../account/store.ts';
+import { askToJoin } from '../account/members.ts';
 
 export const wishes = signal({
     board: NO_WISHES as WishBoard,
@@ -73,7 +75,7 @@ function say(text: string) {
 /** Puts your dot on a wish, or takes it off. It shows at once, and goes back if the server says no. */
 export async function toggleDot(wish: number): Promise<void> {
     const was = wishes.dots;
-    if (!was.can) { say('Skapa ett konto i menyn så kan du sätta prickar.'); return; }
+    if (!was.can) { if (canSignIn() && !isAccount()) askToJoin('dots'); else say('Skapa ett konto i menyn så kan du sätta prickar.'); return; }
     const on = !was.mine.includes(wish), n = (was.counts[wish] ?? 0) + (on ? 1 : -1);
     wishes.dots = { ...was, counts: { ...was.counts, [wish]: Math.max(0, n) }, mine: on ? [...was.mine, wish] : was.mine.filter((x) => x !== wish) };
     wishesRev.v++;

@@ -9,7 +9,8 @@ import { Icon } from '../hud/icons.tsx';
 import { closePanel, isOpen, openPanel } from '../hud/panels.ts';
 import { busy, play, playing } from '../games/state.ts';
 import { joinGroup } from '../games/Hub.tsx';
-import { isAccount } from '../account/store.ts';
+import { canSignIn, isAccount } from '../account/store.ts';
+import { askToJoin } from '../account/members.ts';
 import { promptTaken } from '../hud/promptFree.ts';
 import { currentInvite, dropInvite, friendAct, friends, invite, refreshFriends } from './store.ts';
 import { friendRows, howFar, knownPids, strangers, type FriendRow } from './rules.ts';
@@ -87,7 +88,7 @@ export const Friends = component((ctx) => {
                 <section class="panel hud-menu friends-panel" aria-label="Vänner" onPointerDown={(e: Event) => e.stopPropagation()}>
                     {head('Vänner')}
                     <p class="fr-what">Med ett konto kan du bli vän med andra: se var de är, gå dit och bjuda in dem till spel.</p>
-                    <button class="fr-wide" onClick={() => openPanel('account')}>Skapa konto eller logga in</button>
+                    {canSignIn() && <button class="fr-wide" onClick={() => askToJoin('friends')}>Bli medlem</button>}
                 </section>
             );
         }

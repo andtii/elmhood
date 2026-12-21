@@ -5,6 +5,7 @@ import { SCORES_PATH, type ScoresReply, type TopEntry } from '../../../../packag
 import { poll, type Poller } from '../net/poll.ts';
 import { hud } from '../state.ts';
 import { arcadeUi, bests } from './store.ts';
+import { isHeldBack } from '../account/members.ts';
 
 /** Every game's list, best first (empty until the first answer). */
 export const top: { lists: Record<string, TopEntry[]>; live: boolean } = { lists: {}, live: false };
@@ -51,7 +52,8 @@ export const myPlace = (game: string) => (top.lists[game]?.findIndex((e) => e.pi
 /** Sends a score at a game over; resolves with its place on the list (0: not on it, null: not sent). */
 /** Sends a score and how long its game was played (ms): the server refuses more than the game could make in that time. */
 export async function sendScore(game: string, score: number, ms: number): Promise<number | null> {
-    if (score <= 0) return null;
+    // the lists are the members' where accounts can be made: a guest's best stays on this device
+    if (score <= 0 || isHeldBack()) return null;
     try {
         const r = await fetch(SCORES_PATH, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game, score, ms: Math.max(0, Math.round(ms)) }) });
         if (!r.ok) return null;

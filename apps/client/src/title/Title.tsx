@@ -22,6 +22,8 @@ import { watched } from '../version/watch.ts';
 import { prefetchGame } from '../start/load.ts';
 import { SignIn } from '../account/SignIn.tsx';
 import { account, canSignIn, fromGoogle, isAccount, loadAccount, logout, onSignedIn } from '../account/store.ts';
+import { Perks } from '../account/Perks.tsx';
+import { GUEST_NOTE } from '../account/members.ts';
 import { environment, forecast, shownNow, startWeather, updateEnvironment } from '../sky/environment.ts';
 import { moonAt, sunAt } from '../sky/sun.ts';
 import { Scene, type SceneRefs } from './Scene.tsx';
@@ -235,10 +237,7 @@ export const Title = component<TitleProps>((ctx) => {
                             </div>}
                             {signing ? (
                                 <div class="tk-signin">
-                                    <ul class="tk-perks">
-                                        <li>Ditt namn och din figur på alla dina enheter</li>
-                                        <li>Inget lösenord: en kod på mejlen, en passkey eller Google</li>
-                                    </ul>
+                                    <Perks class="tk-perks" />
                                     <SignIn name={form.name.trim()} />
                                 </div>
                             ) : (
@@ -277,7 +276,7 @@ export const Title = component<TitleProps>((ctx) => {
                                         <span>{form.busy ? 'Kliver på…' : 'Spela'}</span>
                                         {!TOUCH && !form.busy && <kbd>Enter</kbd>}
                                     </button>
-                                    {tabs && <p class="tk-guest">Som gäst sparas du bara på den här enheten.</p>}
+                                    {tabs && <p class="tk-guest">{account.info?.can.members ? GUEST_NOTE : 'Som gäst sparas du bara på den här enheten.'}</p>}
                                 </form>
                             )}
                         </div>
