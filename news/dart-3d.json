@@ -1,0 +1,11 @@
+{
+  "title": "Dart i 3D i Lokstallarna",
+  "text": "Spela vid samma tavla med upp till tre andra eller möt datorn. Prova 501 med dubbel ut och Halvera med nya mål varje runda. Håll mellanslag för att sikta stadigt och släpp för att kasta.",
+  "date": "2026-12-21",
+  "at": {
+    "x": -127.7,
+    "z": 458.4,
+    "yaw": 2.65
+  },
+  "kind": "game"
+}

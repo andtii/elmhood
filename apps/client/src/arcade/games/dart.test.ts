@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CX, CY, Dart, RB, RING, scoreAt, spotOf, swayOf, SECTORS } from './dart.ts';
+import { CX, CY, Dart, MODES, RB, RING, scoreAt, spotOf, swayOf, SECTORS } from './dart.ts';
 import { NO_PAD, type Pad } from './types.ts';
 
 const A: Pad = { ...NO_PAD, a: true };
@@ -207,5 +207,74 @@ describe('a player who does nothing', () => {
         g.stepSeats([{ ...NO_PAD, left: true }, NO_PAD, null, null], [{ ...NO_PAD, left: true }, NO_PAD, null, null]);
         run(g, 60 * 5, [NO_PAD, NO_PAD, null, null]);
         expect(g.players[0]!.darts).toBe(darts);
+    });
+});
+
+function landAt(g: Dart, number: number, radius = .35) {
+    [g.sx, g.sy] = spotOf(number, radius);
+    g.phase = 'fly'; g.t = .31;
+    run(g, 1);
+}
+describe('extra games at the same board', () => {
+    it('a quick guest tap between packets throws just once', () => {
+        const g = new Dart(98);
+        g.seated[1] = true;
+        g.begin();
+        g.cur = 1;
+        const pads = [NO_PAD, NO_PAD, null, null];
+        run(g, 20, pads);
+        g.stepSeats(pads, [NO_PAD, A, null, null]);
+        run(g, 65, pads);
+        expect(g.players[1]!.darts).toBe(1);
+        expect(g.stuck).toHaveLength(1);
+    });
+
+    it('501 restores the entire turn on a single finish or one left, and accepts a double or bull', () => {
+        for (const [left, number, radius, score] of [[20, 20, .35, 40], [21, 20, .35, 41], [20, 10, .95, 0], [50, 25, 0, 0]] as const) {
+            const g = new Dart(6);
+            g.mode = '501'; g.begin();
+            const p = g.players[0]!;
+            expect(p.score).toBe(501);
+            p.start = p.score = left + 20;
+            landAt(g, 20);
+            run(g, 32);
+            landAt(g, number, radius);
+            expect(p.score).toBe(score);
+            run(g, 120);
+            expect(g.over).toBe(score === 0);
+            expect(g.scoreOf(0)).toBe(0);
+        }
+    });
+
+    it('Halvera counts only the target, halves once on three misses, and ends after bull', () => {
+        const g = new Dart(7);
+        g.mode = 'halve'; g.begin();
+        const p = g.players[0]!;
+        for (const [i, number] of [15, 20, 20, 20, 20, 20, 20, 20, 20].entries()) {
+            landAt(g, number, i === 6 ? .95 : .35);
+            run(g, i === 2 || i === 5 ? 120 : 33);
+        }
+        // 40 + 15, then 27, then one double 20
+        expect(p.score).toBe(67);
+        g.round = 9;
+        run(g, 90);
+        expect(g.over).toBe(true);
+        expect(g.scoreOf(0)).toBe(0);
+    });
+
+    it('all four seats play a complete match in every mode and agree on the result', () => {
+        for (const mode of MODES) {
+            const g = new Dart(98), guest = new Dart(12);
+            g.seated.fill(true); g.cpu = true; g.mode = mode; g.begin();
+            const pads = [NO_PAD, NO_PAD, NO_PAD, NO_PAD];
+            for (let i = 0; i < 60000 && !g.over; i++) g.stepSeats(pads, pads);
+            expect(g.over).toBe(true);
+            expect(g.players).toHaveLength(4);
+            expect(g.players.every(p => p.darts > 0)).toBe(true);
+            guest.unpack(g.pack());
+            expect(guest.mode).toBe(mode);
+            expect(guest.winners).toEqual(g.winners);
+            expect(guest.players.map(p => p.score)).toEqual(g.players.map(p => p.score));
+        }
     });
 });

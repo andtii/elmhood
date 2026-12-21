@@ -1,6 +1,6 @@
 // Every game the arcade's machines can run, by id (the `game` of a machine in a tile's arcade.ts).
 import { ALGEN_CABINET } from './algenPreview.ts';
-import { DART } from './dart.ts';
+import { dartCard } from './dartCard.ts';
 import { watched } from '../../version/watch.ts';
 import { drawPreview } from './tablePreview.ts';
 import { LAYOUTS } from './tables.ts';
@@ -12,7 +12,7 @@ import { tegelCard } from './tegelCard.ts';
 import type { Game, GameDef } from './types.ts';
 import { VANDSKIVAN } from './vandskivan.ts';
 
-export const STANDARD = [VANDSKIVAN, SPARVAXEL, LUFTPUCK, RULLBOLL, DART];
+export const STANDARD = [VANDSKIVAN, SPARVAXEL, LUFTPUCK, RULLBOLL];
 
 export interface GameView {
     element: HTMLElement;
@@ -35,6 +35,7 @@ type LazyCabinet = Omit<GameDef, 'make' | 'howto'> & {
 
 const loadPinball = watched(() => import('../pinball/play.ts'));
 const lazy: LazyCabinet[] = [
+    { ...dartCard, load: watched(() => import('../dart/play.ts')) },
     { ...railCard, load: watched(() => import('../rail/play.ts')) },
     { ...tegelCard, load: watched(() => import('../tegel/play.ts')) },
     { ...ALGEN_CABINET, load: watched(() => import('../algen/play.ts')) },
