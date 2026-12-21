@@ -65,6 +65,8 @@ export const SCHEMA = [
     `CREATE INDEX IF NOT EXISTS flows_created ON flows(created)`,
     // addresses (hashed) that make no new guests, and ways in to accounts deleted while banned
     `CREATE TABLE IF NOT EXISTS barred (what TEXT PRIMARY KEY, until INTEGER NOT NULL)`,
+    // new guests made per address (hashed) and day, for GUEST_DAY_CAP; kept two days
+    `CREATE TABLE IF NOT EXISTS guest_days (what TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (what, day))`,
     // what moderators and admins have done (docs/design/admin.md); kept a year
     `CREATE TABLE IF NOT EXISTS staff_log (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,6 +107,12 @@ export async function makeSchema(db: D1Database): Promise<void> {
             if (!(e as Error).message.includes('duplicate column')) throw e;
         }
     }
+}
+
+/** Counts a new guest from `what` (an address's key) on `day` and returns that day's count. */
+export async function newGuestToday(db: D1Database, what: string, day: number): Promise<number> {
+    const row = await db.prepare(`INSERT INTO guest_days (what, day, n) VALUES (?, ?, 1) ON CONFLICT (what, day) DO UPDATE SET n = n + 1 RETURNING n`).bind(what, day).first<{ n: number }>();
+    return row?.n ?? 1;
 }
 
 let ready: Promise<void> | null = null;
@@ -336,6 +344,7 @@ export async function forgetOld(db: D1Database, now: number) {
         db.prepare(`DELETE FROM sessions WHERE last_seen < ?`).bind(now - 365 * DAY),
         db.prepare(`DELETE FROM flows WHERE created <= ?`).bind(now - DAY),
         db.prepare(`DELETE FROM barred WHERE until <= ?`).bind(now),
+        db.prepare(`DELETE FROM guest_days WHERE day < ?`).bind(Math.floor(now / DAY) - 1),
         db.prepare(`DELETE FROM staff_log WHERE at < ?`).bind(now - 365 * DAY),
     ]);
 }

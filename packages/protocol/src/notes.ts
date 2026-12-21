@@ -3,8 +3,33 @@
 // the dev middleware (apps/client/vite.config.ts) and the client.
 
 import { jsonReply } from './api.ts';
+import { GUEST_CODE, NOTES_MEMBERS } from './members.ts';
 
 export const NOTES_PATH = '/notes';
+
+/** The boards notes may go up on (a tile's halls.ts names them; Idéväggen's id is still the
+ *  waiting hall's). Any other board is refused, so nobody fills made-up boards. */
+export const NOTE_BOARDS: readonly string[] = ['vanthallen'];
+
+/** Who puts a note up, as the Worker found them by their session (a header only it sets: it takes
+ *  away one a page sends, `posterOf`). */
+export type Poster = { pid: string; name: string; kind: 'guest' | 'account'; banned?: string };
+export const NOTE_POSTER_HEADER = 'x-elmhood-poster';
+
+/** How the API treats who posts: `poster` undefined where there are no accounts (anybody, as
+ *  before), null for somebody without a session; `members` where only accounts may post; `blocked`
+ *  the private word list. */
+export type NotesConfig = { poster?: Poster | null; members?: boolean; blocked?: (text: string) => boolean };
+
+/** The poster the Worker put in a request: `undefined` with no header, `null` for "nobody". */
+export function posterOf(req: Request): Poster | null | undefined {
+    const h = req.headers.get(NOTE_POSTER_HEADER);
+    if (h == null) return undefined;
+    try {
+        const p = JSON.parse(h) as Poster | null;
+        return p && typeof p.pid === 'string' && typeof p.name === 'string' ? p : null;
+    } catch { return null; }
+}
 
 export const NOTE = {
     /** longest note text, in characters */
@@ -98,7 +123,7 @@ const clamp01 = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? M
 /** Checks a POST body. Returns the note to store, or the reason it is refused (Swedish, shown to the player). */
 export function makeNote(body: unknown, now: number, id: string, rand: () => number): Note | string {
     const b = (body ?? {}) as Partial<NewNote>;
-    if (typeof b.board !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(b.board)) return 'Okänd anslagstavla.';
+    if (typeof b.board !== 'string' || !NOTE_BOARDS.includes(b.board)) return 'Okänd anslagstavla.';
     if (typeof b.token !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(b.token)) return 'Saknar nyckel.';
     const text = cleanText(b.text ?? '');
     if (!text) return 'Lappen är tom.';
@@ -118,7 +143,7 @@ export interface NoteStore {
     remove(id: string): Promise<void>;
 }
 
-/** Recent posts per address, for the rate limit (kept in memory: a restart forgets it, which is fine). */
+/** Recent posts per player (or address, where there are no accounts), for the rate limit (kept in memory: a restart forgets it, which is fine). */
 export class PostLimiter {
     private seen = new Map<string, number[]>();
     /** true if `who` may post now (and counts it) */
@@ -138,11 +163,13 @@ export class PostLimiter {
 
 /**
  * The whole `/notes` API: GET lists the notes, POST puts one up, PATCH moves one and DELETE takes one
- * down (both its author only). `who` is the caller's address, for the rate limit.
- * No check of which page asks (notOurs): no cookie or session counts here, and moving or taking down needs the
- * note's token in the body, which another site can't read.
+ * down (both its author only). `who` is the caller's address, for the rate limit where there are no
+ * accounts. Where there are (`cfg.poster` set), a note needs a session, is signed with the player's own
+ * name, goes by the player for the rate limit, and with `members` needs an account.
+ * No check of which page asks (notOurs): the session cookie only says who, and moving or taking down
+ * needs the note's token in the body, which another site can't read.
  */
-export async function handleNotes(req: Request, store: NoteStore, limiter: PostLimiter, who: string, now = Date.now()): Promise<Response> {
+export async function handleNotes(req: Request, store: NoteStore, limiter: PostLimiter, who: string, now = Date.now(), cfg: NotesConfig = {}): Promise<Response> {
     if (req.method === 'GET') {
         const notes = (await store.all()).map((x) => x.note).sort((a, b) => a.at - b.at);
         return jsonReply({ now, notes } satisfies NotesReply);
@@ -173,12 +200,19 @@ export async function handleNotes(req: Request, store: NoteStore, limiter: PostL
         return jsonReply({ ok: true });
     }
 
+    const p = cfg.poster;
+    if (p === null) return jsonReply({ error: 'Inte inloggad. Ladda om sidan.' }, 401);
+    if (p?.banned) return jsonReply({ error: p.banned }, 403);
+    if (p && cfg.members && p.kind !== 'account') return jsonReply({ error: NOTES_MEMBERS, code: GUEST_CODE }, 403);
     const id = now.toString(36) + Math.random().toString(36).slice(2, 8);
     const note = makeNote(body, now, id, Math.random);
     if (typeof note === 'string') return jsonReply({ error: note }, 400);
+    if (cfg.blocked?.(note.text)) return jsonReply({ error: 'Det där går inte att skriva här.' }, 400);
+    // signed with the name the player walks in with, never one the page made up
+    if (p) note.author = cleanAuthor(p.name);
     const onBoard = (await store.all()).filter((x) => x.note.board === note.board).length;
     if (onBoard >= NOTE.perBoard) return jsonReply({ error: 'Tavlan är full. Ta ner en gammal lapp först.' }, 409);
-    if (!limiter.take(who, now)) return jsonReply({ error: 'Vänta en stund innan nästa lapp.' }, 429);
+    if (!limiter.take(p ? p.pid : who, now)) return jsonReply({ error: 'Vänta en stund innan nästa lapp.' }, 429);
     await store.put(note, (body as NewNote).token);
     return jsonReply({ note });
 }

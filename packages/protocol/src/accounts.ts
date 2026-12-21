@@ -60,6 +60,11 @@ export function bannedText(p: PlayerRow, contact = ''): string {
 /** How long a banned player's address makes no new guests (s), at most: others may share it. */
 const BAR_SECONDS = 24 * 3600;
 
+/** New guests one address may make in a day (UTC). A school or a home shares one address, so it is
+ *  roomy; it stops somebody making thousands of throwaway players. An account is never counted. */
+export const GUEST_DAY_CAP = 100;
+export const GUEST_DAY_FULL = 'Det har kommit väldigt många nya gäster härifrån i dag. Försök igen i morgon, eller logga in om du har ett konto.';
+
 /** What is kept of a banned player's address: useless without the key. An IPv6 household has a /64. */
 export function addressKey(key: string, ip: string): Promise<string> {
     let net = ip;
@@ -97,8 +102,12 @@ export type JoinConfig = {
     /** JOIN_KEY: signs the tokens */
     key: string;
     blocklist?: Blocklist;
-    /** false when `ip` may not make another guest now (10 a minute) */
-    allowNewGuest?: (ip: string) => Promise<boolean>;
+    /** false when this address may not make another guest now (10 a minute). It is asked with the
+     *  address's key (`addressKey`): an IPv6 household is one /64, not millions of addresses. */
+    allowNewGuest?: (address: string) => Promise<boolean>;
+    /** counts a new guest from this address (its key) today and says how many it has made today,
+     *  this one too; more than `GUEST_DAY_CAP` are refused */
+    newGuestToday?: (address: string, day: number) => Promise<number>;
     /** false when this session asks for tokens too often (30 a minute) */
     allowJoin?: (sessionHash: string) => Promise<boolean>;
     /** false when this session changes its profile too often */
@@ -156,9 +165,11 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
     let fresh = false;
     if (!p) {
         if (!wanted) return json({ error: NO_NAME }, 400);
-        if (cfg.allowNewGuest && !(await cfg.allowNewGuest(ip))) return json({ error: 'För många nya spelare härifrån just nu. Försök igen om en minut.' }, 429);
-        if (await store.isBarred(await addressKey(cfg.key, ip), sec)) return json({ error: 'Någon härifrån är avstängd från spelet, så just nu går det inte att gå in som ny gäst. Har du ett konto kan du logga in.' }, 403);
+        const address = await addressKey(cfg.key, ip);
+        if (cfg.allowNewGuest && !(await cfg.allowNewGuest(address))) return json({ error: 'För många nya spelare härifrån just nu. Försök igen om en minut.' }, 429);
+        if (await store.isBarred(address, sec)) return json({ error: 'Någon härifrån är avstängd från spelet, så just nu går det inte att gå in som ny gäst. Har du ett konto kan du logga in.' }, 403);
         if (await store.accountHasName(wanted.key, '')) return json({ error: NAME_HAS_ACCOUNT }, 409);
+        if (cfg.newGuestToday && (await cfg.newGuestToday(address, Math.floor(sec / 86400))) > GUEST_DAY_CAP) return json({ error: GUEST_DAY_FULL }, 429);
         secret = newSecret();
         hash = await sha256Hex(secret);
         const pid = newPid();

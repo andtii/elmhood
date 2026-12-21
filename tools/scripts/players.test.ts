@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { d1AccountStore, d1AdminStore, forgetOld, keepRun, makeSchema } from '../../deploy/cloudflare/src/players.ts';
+import { d1AccountStore, d1AdminStore, forgetOld, keepRun, makeSchema, newGuestToday } from '../../deploy/cloudflare/src/players.ts';
 import { memoryAccountStore, type AccountStore, type Credential } from '../../packages/protocol/src/signin.ts';
 import { memoryAdminStore, type AdminStore } from '../../packages/protocol/src/admin.ts';
 import type { LogEntry } from '../../packages/protocol/src/adminTypes.ts';
@@ -174,4 +174,15 @@ test('the newest load tests are kept, each once', async () => {
     const db = await sqlite();
     for (const [id, at] of [['b', 2], ['a', 1], ['c', 3], ['c', 3], ['d', 4]] as const) await keepRun(d1(db), id, at, `report ${id}`, 3);
     assert.deepEqual(db.prepare('SELECT id, text FROM load_runs ORDER BY started').all().map((r) => `${r.id} ${r.text}`), ['b report b', 'c report c', 'd report d']);
+});
+
+test('new guests are counted per address and day, and the old days forgotten', async () => {
+    const db = d1(await sqlite());
+    const day = Math.floor(NOW / DAY);
+    assert.equal(await newGuestToday(db, 'addr', day), 1);
+    assert.equal(await newGuestToday(db, 'addr', day), 2);
+    assert.equal(await newGuestToday(db, 'other', day), 1);
+    assert.equal(await newGuestToday(db, 'addr', day + 1), 1);
+    await forgetOld(db, NOW + 2 * DAY);
+    assert.equal(await newGuestToday(db, 'addr', day), 1, 'that day was forgotten');
 });
