@@ -8,7 +8,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { AdditiveBlending, CanvasTexture, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial, Vector3, type PerspectiveCamera } from 'three';
 import { lampMap } from '../sky/worldShading.ts';
-import { DISC_KINDS, GOLF_REACH, type GolfThrow, type GolfWind } from '@elmhood/protocol';
+import { DISC_KINDS, type GolfThrow, type GolfWind } from '@elmhood/protocol';
 import { onTick, sim, STEP } from '../physics/loop.ts';
 import { GROUND_QUERY_GROUPS } from '../physics/groups.ts';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -24,7 +24,7 @@ import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw
 import { groundCast, previewPath, PreviewLine } from './preview.ts';
 import { Beams, type Lying } from './beams.ts';
 import { GuideMarks, TEE_COLOUR, type Guide } from './guide.ts';
-import { bearing } from './rules.ts';
+import { bearing, throwReach } from './rules.ts';
 import { discLies, tidyCard } from './news.ts';
 import { golfSounds } from './sounds.ts';
 import { Baskets } from './Baskets.tsx';
@@ -214,8 +214,11 @@ export const DiscGolf = component((ctx) => {
             const lx = tee ? hole.tee.x : mine.x, lz = tee ? hole.tee.z : mine.z;
             const d = Math.hypot(me.position.x - lx, me.position.z - lz);
             // not before the countdown is over: the server takes no throw until then
-            golf.ready = d <= GOLF_REACH - 1 && !!c.wind && myGame()?.phase === 'playing';
-            const away = d <= GOLF_REACH - 1 ? 0 : Math.round(d);
+            const ready = d <= throwReach(tee) && !!c.wind && myGame()?.phase === 'playing';
+            if (ready && !golf.ready && !tee && round.result?.kind === 'lie') round.result = null;
+            golf.ready = ready;
+            if (!ready) golf.charging = false;
+            const away = d <= throwReach(tee) ? 0 : Math.round(d);
             if (golf.toLie !== away) golf.toLie = away;
             const toBasket = Math.hypot(hole.basket.x - lx, hole.basket.z - lz);
             const style = toBasket <= PUTT_NEAR ? 'putt' : golf.hand;
@@ -322,7 +325,7 @@ export const DiscGolf = component((ctx) => {
         if (hole && mine && !mine.done && !local.disc && !c.over) {
             const tee = onTee(c, mine), x = tee ? hole.tee.x : mine.x, z = tee ? hole.tee.z : mine.z, far = Math.hypot(me.position.x - x, me.position.z - z);
             // waiting beside the tee is being there
-            if (far > (tee && c.turn !== play.myId ? TEE_NEAR : GOLF_REACH - 1)) {
+            if (far > (tee && c.turn !== play.myId ? TEE_NEAR : throwReach(tee))) {
                 to = { x, z, y: tee ? (heightAt(x, z) ?? me.position.y) : mine.y, kind: tee ? 'tee' : 'disc', text: tee ? `Hål ${hole.n}` : 'Din disc', colour: tee ? TEE_COLOUR : colourFor(c, play.myId) };
                 const deg = Math.round(bearing(me.position.x, me.position.z, me.yaw, x, z));
                 if (deg !== wayDeg) { wayDeg = deg; document.documentElement.style.setProperty('--dg-way', `${deg}deg`); }

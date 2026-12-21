@@ -2,11 +2,11 @@
 // somebody drops out or comes back, the card of my own throw, and everyone's results when a hole is
 // over. From the cards the server sends (rules.ts `golfEvents`) and my own disc's landing
 // (DiscGolf.tsx). The sounds that go with it: sounds.ts.
-import { GOLF_OUT, GOLF_REACH, offLine, SEAT_HOLD_MS, type CourseHole, type GolfCard } from '@elmhood/protocol';
+import { GOLF_OUT, offLine, SEAT_HOLD_MS, type CourseHole, type GolfCard } from '@elmhood/protocol';
 import { play } from '../games/state.ts';
 import { me } from '../state.ts';
 import type { Disc } from './flight.ts';
-import { golfEvents, holeRows, metres, names, resultWord } from './rules.ts';
+import { golfEvents, holeRows, metres, names, resultWord, throwReach } from './rules.ts';
 import { colourFor, golfWire, holesOf, myCard, round } from './store.ts';
 import { golfSounds } from './sounds.ts';
 
@@ -41,7 +41,7 @@ export function discLies(d: Disc, hole: CourseHole, flown: number, putt: boolean
     if (d.phase === 'lost' || offLine(hole, d.x, d.z) > GOLF_OUT) showCard({ kind: 'lie', title: 'Utanför banan', text: 'Ett straffkast. Kasta om från samma plats.', button: 'Kasta om' });
     else if (d.phase === 'water') showCard({ kind: 'lie', title: 'I vattnet', text: `Ett straffkast, ${left} från korgen`, button: 'Gå till discen' });
     else {
-        const here = Math.hypot(d.x - me.position.x, d.z - me.position.z) <= GOLF_REACH - 1;
+        const here = Math.hypot(d.x - me.position.x, d.z - me.position.z) <= throwReach(false);
         showCard({ kind: 'lie', title: putt ? 'Nära!' : metres(flown), text: `${left} från korgen`, button: here ? 'Putta igen' : 'Gå till discen' });
     }
 }

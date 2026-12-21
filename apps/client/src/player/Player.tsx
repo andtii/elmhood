@@ -175,6 +175,7 @@ export const Player = component((ctx) => {
     let pitch = -0.15, flying = false, saveIn = 1, jumpHeld = false, skiGlide = 0;
     // on a pulka (sledding/): how long we have walked down a sledding hill, and a pause after getting up
     let downFor = 0, upFor = 0;
+    let wasReady = false, stopAtLie = false;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
@@ -608,7 +609,11 @@ export const Player = component((ctx) => {
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
         me.pitch = pitch;
         const keysF = input.axis('forward');
-        const f = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
+        // Catch the approach even when running. Release and press again to step away.
+        stopAtLie = golf.ready && (!wasReady || stopAtLie) && Math.abs(forward) > 0.05;
+        wasReady = golf.ready;
+        const f = stopAtLie ? 0 : forward;
         const s = frozen ? 0 : input.axis('strafe') || touch.moveX;
         const within = !!trainRide.spot || busRide.seat >= 0;   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
         const third = hud.view === 'third' && !within;
@@ -737,7 +742,7 @@ export const Player = component((ctx) => {
             else if (camNow < 1.2) avatar.group.visible = false;   // right against a wall: through one's own eyes
             behind = avatar.group.visible;
         }
-        followDisc(cam, dt);
+        const discTarget = followDisc(cam, dt);
         tableSight.now = null;
         if (poolCamera(cam, dt)) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;
@@ -748,7 +753,7 @@ export const Player = component((ctx) => {
         if (pinCamera(cam)) avatar.group.visible = false;
         if (courtCam(cam)) avatar.group.visible = false;
         if (pingisCam(cam)) avatar.group.visible = false;
-        seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt);
+        seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
     });
 
     ctx.onUnmounted(() => {

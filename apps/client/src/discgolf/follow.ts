@@ -23,4 +23,5 @@ export function followDisc(cam: PerspectiveCamera, dt: number) {
     cam.position.y += RISE * w;
     cam.getWorldDirection(ahead).multiplyScalar(12).add(cam.position);
     cam.lookAt(ahead.lerp(last, w));
+    if (want) return last;
 }

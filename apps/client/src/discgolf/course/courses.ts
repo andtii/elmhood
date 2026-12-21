@@ -17,7 +17,7 @@ export type CourseLook = {
     title: string;
     /** the two lines of the name on each hole's sign */
     sign: [string, string];
-    /** where the map board stands; one reads it looking east, as east is up on it */
+    /** where the map board stands; the print faces the path */
     at: XZ;
     /** what the map board shows, east up: world x and z */
     map: { x0: number; x1: number; z0: number; z1: number };

@@ -63,7 +63,7 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${JSON.stringify(o.see ?? '')}`;
+    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${o.see ?? ''}`;
     return m;
 }
 

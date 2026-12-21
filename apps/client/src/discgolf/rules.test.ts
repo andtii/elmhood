@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { MISSED, type GolfCard, type GolfPlayer, type GolfThrow } from '@elmhood/protocol';
-import { bearing, genitive, golfEvents, holeRows, LEAST, metres, names, PULL, pullOf, pullRoom, resultWord, SIDE, signSpot, statusOf } from './rules.ts';
+import { bearing, genitive, golfEvents, holeRows, LEAST, metres, names, PULL, pullOf, pullRoom, resultWord, SIDE, signSpot, statusOf, throwReach } from './rules.ts';
 
 const player = (id: number, name: string, strokes: number[], more: Partial<GolfPlayer> = {}): GolfPlayer => ({ id, name, strokes, x: 0, y: 0, z: 0, done: false, ...more });
 const card = (more: Partial<GolfCard> = {}): GolfCard => ({ game: 1, board: 'b', hole: 0, turn: 1, players: [player(1, 'Du', [0]), player(2, 'Anna', [0])], flight: null, wind: { v: 1, from: 0 }, over: false, winners: [], v: 1, ...more });
 const flight = (id: number): GolfThrow => ({ id, disc: 'mid', style: 'bh', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tilt: 0, at: 0 });
 const none = { to: '' as const, dist: 0 };
+
+it('requires a step to reach a landed disc but allows the full tee approach', () => {
+    expect(throwReach(false)).toBeCloseTo(0.9);
+    expect(throwReach(true)).toBe(3);
+});
 
 describe('a pull of the disc', () => {
     it('is harder the farther back, up to over full power', () => {
