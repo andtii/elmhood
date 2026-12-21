@@ -2,7 +2,7 @@
 // in three columns, by work type and category, assigned to admins and handed to Claude. Design: docs/design/develop.md. Every
 // rule is the server's (packages/protocol/src/develop.ts); here it only shows and asks.
 import { component } from 'sigx';
-import { CATEGORY_NAMES, checklistOf, pathsOf, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
+import { CATEGORY_NAMES, checklistOf, pathsOf, PULL_EPIC_HOW, type PullCard, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
 import { call } from '../admin/api.ts';
 
 const EVERY = 30_000;
@@ -146,6 +146,7 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                         const of = v.cards.filter((c) => c.of === e.n);
                         const done = of.filter((c) => c.status === 'done').length;
                         const share = e.checks ? e.checks.done / e.checks.total : of.length ? done / of.length : 0;
+                        const prs = v.pulls.filter((p) => p.epic === e.n).length;
                         return (
                             <li key={e.n}>
                                 <div class={`dv-epic${ui.epic === e.n ? ' on' : ''}${e.status === 'done' ? ' done' : ''}`}>
@@ -153,14 +154,14 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                                         <span class="dv-n">#{e.n}</span>
                                         <span class="dv-title">{e.title}</span>
                                         <span class="dv-bar" aria-hidden="true"><span style={{ width: `${Math.round(share * 100)}%` }} /></span>
-                                        <span class="dv-meta">{e.checks ? `${e.checks.done}/${e.checks.total} delmål` : 'inga delmål'} · {of.length ? `${done}/${of.length} issues klara` : 'inga issues än'}</span>
+                                        <span class="dv-meta">{e.checks ? `${e.checks.done}/${e.checks.total} delmål` : 'inga delmål'} · {of.length ? `${done}/${of.length} issues klara` : 'inga issues än'}{prs ? ` · ${prs} PR` : ''}</span>
                                     </button>
                                     <button class="dv-epic-show" aria-pressed={ui.epic === e.n} onClick={() => { ui.epic = ui.epic === e.n ? '' : e.n; }}>{ui.epic === e.n ? 'Visar dess issues' : 'Visa dess issues'}</button>
                                 </div>
                             </li>
                         );
                     })}
-                    <li><button class="dv-epic dv-epic-new" onClick={() => startNew('epic')}>+ Ny epic</button></li>
+                    {!v.readOnly && <li><button class="dv-epic dv-epic-new" onClick={() => startNew('epic')}>+ Ny epic</button></li>}
                 </ul>
             </section>
         );
@@ -223,13 +224,19 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
     });
 
     /** an epic opened: what it is for, its checklist to tick, its issues */
+    /** open pull requests, each a link to GitHub, with how its epic was found */
+    const prList = (list: PullCard[], none: string) => list.length ? (
+        <ul class="dv-parts dv-prs">{list.map((p) => (
+            <li><a class="dv-part" href={p.url} target="_blank" rel="noopener noreferrer"><span class="dv-pr">PR</span> #{p.n} {p.title}{p.draft || p.how ? <small>{[p.draft ? 'utkast' : '', p.how ? PULL_EPIC_HOW[p.how] : ''].filter(Boolean).join(' · ')}</small> : null}</a></li>
+        ))}</ul>
+    ) : <p class="dv-sub">{none}</p>;
     const epicBody = (v: DevelopView, c: Card, i: IssueView) => {
         const list = checklistOf(i.body), parts = v.cards.filter((x) => x.of === c.n), folders = pathsOf(i.body);
         return <>
             <p class="ad-text">{textOf(i.body) || 'Ingen beskrivning.'}</p>
             <div class="dv-checks"><b>Delmål och definition of done</b>
                 {list.length ? <ul>{list.map((k, at) => (
-                    <li><label class="dv-tick"><input type="checkbox" checked={k.done} disabled={ui.busy} onChange={(e: Event) => tick(c, at, (e.target as HTMLInputElement).checked)} /><span class={k.done ? 'done' : ''}>{k.text}</span></label></li>
+                    <li><label class="dv-tick"><input type="checkbox" checked={k.done} disabled={ui.busy || v.readOnly} onChange={(e: Event) => tick(c, at, (e.target as HTMLInputElement).checked)} /><span class={k.done ? 'done' : ''}>{k.text}</span></label></li>
                 ))}</ul> : <p class="dv-sub">Ingen checklista än: skriv `- [ ] något` på egna rader i issuet på GitHub.</p>}
             </div>
             {folders.length > 0 && <p class="dv-sub">Pull requests i {folders.map((f, k) => <>{k ? ', ' : ''}<code>{f}</code></>)} kopplas hit av sig själva.</p>}
@@ -237,7 +244,10 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                 {parts.length ? <ul class="dv-parts">{parts.map((x) => (
                     <li><button class="dv-part" onClick={() => void openCard(x.n)}><span class={`dv-type ${x.type}`}>{WORK_TYPE_NAMES[x.type]}</span> #{x.n} {x.title} <small>{STATUS_NAMES[x.status]}</small></button></li>
                 ))}</ul> : <p class="dv-sub">Inga än.</p>}
-                <div class="ad-row"><button class="ad-btn" onClick={() => { shut(); startNew('story', c.n); }}>+ Story i epicen</button><button class="ad-btn" onClick={() => { shut(); startNew('bug', c.n); }}>+ Bugg i epicen</button></div>
+                <div class="dv-checks"><b>Pull requests ({v.pulls.filter((p) => p.epic === c.n).length})</b>
+                    {prList(v.pulls.filter((p) => p.epic === c.n), 'Inga öppna.')}
+                </div>
+                {!v.readOnly && <div class="ad-row"><button class="ad-btn" onClick={() => { shut(); startNew('story', c.n); }}>+ Story i epicen</button><button class="ad-btn" onClick={() => { shut(); startNew('bug', c.n); }}>+ Bugg i epicen</button></div>}
             </div>
         </>;
     };
@@ -256,10 +266,10 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                 {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
 
                 <div class="dv-field"><b>Kolumn</b><div class="ad-row">
-                    {STATUSES.map((s) => <button class={`ad-btn${c.status === s ? ' yellow' : ''}`} aria-pressed={c.status === s} disabled={ui.busy || c.status === s} onClick={() => move(c, s)}>{STATUS_NAMES[s]}</button>)}
+                    {STATUSES.map((s) => <button class={`ad-btn${c.status === s ? ' yellow' : ''}`} aria-pressed={c.status === s} disabled={ui.busy || v.readOnly || c.status === s} onClick={() => move(c, s)}>{STATUS_NAMES[s]}</button>)}
                 </div></div>
                 <div class="dv-field"><b>Typ{!c.typeSet && <small> (gissad)</small>}</b><div class="ad-row">
-                    {WORK_TYPES.map((t) => <button class={`ad-btn${c.type === t && c.typeSet ? ' yellow' : ''}`} aria-pressed={c.type === t} disabled={ui.busy || (c.type === t && c.typeSet)} onClick={() => setType(c, t)}>{WORK_TYPE_NAMES[t]}</button>)}
+                    {WORK_TYPES.map((t) => <button class={`ad-btn${c.type === t && c.typeSet ? ' yellow' : ''}`} aria-pressed={c.type === t} disabled={ui.busy || v.readOnly || (c.type === t && c.typeSet)} onClick={() => setType(c, t)}>{WORK_TYPE_NAMES[t]}</button>)}
                 </div></div>
                 <label class="dv-field"><b>Tilldelat</b>
                     <select disabled={ui.busy} onChange={(e: Event) => assign(c, (e.target as HTMLSelectElement).value)}>
@@ -269,7 +279,7 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                 </label>
 
                 {c.type !== 'epic' && <label class="dv-field"><b>Epic</b>
-                    <select disabled={ui.busy} onChange={(e: Event) => setEpic(c, Number((e.target as HTMLSelectElement).value))}>
+                    <select disabled={ui.busy || v.readOnly} onChange={(e: Event) => setEpic(c, Number((e.target as HTMLSelectElement).value))}>
                         <option value="0" selected={!c.of || !epicOf(v, c.of)}>Ingen</option>
                         {epics(v).filter((x) => x.status !== 'done' || x.n === c.of).map((x) => <option value={String(x.n)} selected={c.of === x.n}>{x.title}</option>)}
                     </select>
@@ -308,7 +318,8 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
         const opened = ui.open ? card(ui.open) : undefined;
         return (
             <section class="dv-dev" aria-label="Dev">
-                <div class="dv-tools"><span>{v.repo}</span><button class="ad-btn yellow" onClick={() => startNew('story')}>+ Nytt issue</button></div>
+                <div class="dv-tools"><span>{v.repo}</span>{!v.readOnly && <button class="ad-btn yellow" onClick={() => startNew('story')}>+ Nytt issue</button>}</div>
+                {v.readOnly && <p class="ad-note dv-readonly">Tavlan läser från GitHub, några minuter i efterhand. Att flytta, skapa och ändra issues härifrån går när GitHub-nyckeln är inlagd. Tilldela går redan nu.</p>}
                 {v.error && <p class="ad-error" role="alert">{v.error}</p>}
                 {!opened && ui.note && <p class="ad-note" role="status">{ui.note}</p>}
                 {!opened && !ui.making && ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
@@ -340,6 +351,10 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                     {STATUSES.map((s) => <button class={ui.column === s ? 'on' : ''} aria-pressed={ui.column === s} onClick={() => { ui.column = s; }}>{STATUS_NAMES[s]}<i>{cards.filter((c) => c.status === s).length}</i></button>)}
                 </nav>
                 <div class="dv-board">{STATUSES.map((s) => column(v, s, cards))}</div>
+                {v.pulls.some((p) => !p.epic) && <details class="dv-loose">
+                    <summary>Pull requests utan epic ({v.pulls.filter((p) => !p.epic).length})</summary>
+                    {prList(v.pulls.filter((p) => !p.epic), '')}
+                </details>}
                 {opened && detail(v, opened)}
                 {ui.making && newForm(v)}
             </section>

@@ -11,6 +11,7 @@ export class GitHubError extends Error {
 /** `method` `path` (after /repos/<repo>, with its query); `body` sent as JSON. 204 gives null. */
 export type GitHubRest = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
+/** `token` '': unauthenticated, which a public repository answers for reading (60 calls an hour per address). */
 export type GitHubRestConfig = { repo: string; token: string; userAgent: string; fetch?: typeof fetch };
 
 export function githubRest(cfg: GitHubRestConfig): GitHubRest {
@@ -19,7 +20,7 @@ export function githubRest(cfg: GitHubRestConfig): GitHubRest {
         const r = await fetcher(`https://api.github.com/repos/${cfg.repo}${path}`, {
             method,
             headers: {
-                authorization: `Bearer ${cfg.token}`,
+                ...(cfg.token ? { authorization: `Bearer ${cfg.token}` } : {}),
                 accept: 'application/vnd.github+json',
                 'x-github-api-version': '2022-11-28',
                 'user-agent': cfg.userAgent,

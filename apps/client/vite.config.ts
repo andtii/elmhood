@@ -19,7 +19,7 @@ import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../pack
 import type { KeeperIo } from '../../packages/protocol/src/gameSave.ts';
 import { ServerHistory, serverView } from '../../packages/protocol/src/serverKeep.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
-import { cachedGitHub, handleDevelop, memoryAssignments, restGitHub, routineClaude } from '../../packages/protocol/src/develop.ts';
+import { cachedGitHub, handleDevelop, memoryAssignments, READ_ONLY_CACHE_MS, restGitHub, routineClaude } from '../../packages/protocol/src/develop.ts';
 import { sampleGitHub } from '../../packages/protocol/src/developSample.ts';
 import { DEVELOP_PATH } from '../../packages/protocol/src/developTypes.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/src/jointoken.ts';
@@ -199,7 +199,8 @@ function devSecret(name: string): string {
  * /api/admin (the page at /admin/, packages/protocol/src/admin.ts) too: to be an admin here, set
  * your player's "role" to "admin" in node_modules/.elmhood-players.json.
  * /api/develop (the board at /develop/, packages/protocol/src/develop.ts) too: GitHub with
- * DEVELOP_GITHUB_TOKEN in server/.env, else made-up issues in memory (developSample.ts); mails are
+ * DEVELOP_GITHUB_TOKEN in server/.env, DEVELOP_GITHUB_READ=1 the real repository read without one, else
+ * made-up issues in memory (developSample.ts); mails are
  * printed here (`[mail]`); Claude only with CLAUDE_ROUTINE_ID and CLAUDE_ROUTINE_TOKEN.
  */
 function devAccounts(): Plugin {
@@ -261,7 +262,11 @@ function devAccounts(): Plugin {
         };
         const words = new WordFilter(devSecret('NAME_BLOCKLIST') ?? '');
         const ghToken = devSecret('DEVELOP_GITHUB_TOKEN'), routine = devSecret('CLAUDE_ROUTINE_ID'), routineToken = devSecret('CLAUDE_ROUTINE_TOKEN');
-        developGh ??= cachedGitHub(ghToken ? restGitHub(devSecret('DEVELOP_GITHUB_REPO') || 'andtii/elmhood', ghToken) : sampleGitHub());
+        // DEVELOP_GITHUB_READ=1: the real repository without a token, reading only, as the site does then
+        const repo = devSecret('DEVELOP_GITHUB_REPO') || 'andtii/elmhood';
+        developGh ??= ghToken ? cachedGitHub(restGitHub(repo, ghToken))
+            : devSecret('DEVELOP_GITHUB_READ') ? cachedGitHub(restGitHub(repo, ''), Date.now, READ_ONLY_CACHE_MS)
+            : cachedGitHub(sampleGitHub());
         const developCfg = {
             gh: developGh, claude: routine && routineToken ? routineClaude(routine, routineToken) : null,
             mail: async (to: string, m: { subject: string }) => { console.log(`[mail] ${to}: ${m.subject}`); },

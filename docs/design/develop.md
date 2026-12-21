@@ -72,3 +72,11 @@ A pull request that doesn't say `Del av #n` gets that line when its CI starts (w
 Anyone making an epic on the board can name its folders ("Mappar i repot", one per line). They go in the issue as a section `### Mappar` with one path per line, anyone can change them on GitHub, and the workflow reads them from the open epics each time, before the paths in the code. The epic's card says which folders are its.
 
 ![A new epic with its folders](develop-epic-folders.jpg)
+
+## Without a token: reading only
+
+Until `DEVELOP_GITHUB_TOKEN` is set the board still shows everything: the Worker reads the public repository without a token (`restGitHub(repo, '')`) and keeps the lists for 5 minutes (`READ_ONLY_CACHE_MS`), and when GitHub says no (60 calls an hour per address, and Cloudflare's addresses are shared) it shows the last lists it got. What would write to GitHub (moving, typing, epics, ticking, new issues) is greyed out or hidden, with a note; assigning works, since the game keeps it. Nothing new is made public: the board is only for admins, as before. Dev: `DEVELOP_GITHUB_READ=1 pnpm dev` reads the real repository the same way.
+
+## Pull requests on the board
+
+Every open pull request is shown on its epic (`pullCards`), by the rules of the workflow above: its own line `Del av #n`, else an issue it names (an epic, or part of one), else its files (asked for only then, and kept by the pull request's head). The epic's card counts them, its detail lists them with how each was found, and the ones without an epic are listed under the board. The board doesn't write anything for this.

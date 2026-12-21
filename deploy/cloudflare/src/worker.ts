@@ -75,7 +75,7 @@ import { fresh, handleScores, mergeTop, ScoreLimiter, SCORES_PATH, type TopEntry
 import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 import { LOAD_HEADER, LoadTest, loadLeader, testsTown } from './loadTest.ts';
-import { cachedGitHub, handleDevelop, restGitHub, routineClaude, type GitHub } from '../../../packages/protocol/src/develop.ts';
+import { cachedGitHub, handleDevelop, READ_ONLY_CACHE_MS, restGitHub, routineClaude, type GitHub } from '../../../packages/protocol/src/develop.ts';
 import { DEVELOP_PATH } from '../../../packages/protocol/src/developTypes.ts';
 import { d1Assignments, ensureDevelopSchema, forgetTasks } from './develop.ts';
 import { moveIn, pageOf, RETIRED_KEY, type MoveStorage, type Retired } from './move.ts';
@@ -366,7 +366,11 @@ async function developApi(request: Request, env: Env): Promise<Response> {
     try {
         await ensureSchema(env.DB!);
         await ensureDevelopSchema(env.DB!);
-        if (env.DEVELOP_GITHUB_TOKEN) developGh ??= cachedGitHub(restGitHub(env.DEVELOP_GITHUB_REPO || 'andtii/elmhood', env.DEVELOP_GITHUB_TOKEN));
+        // with a token the board writes too; without one it reads the public repository, kept a few
+        // minutes (GitHub answers 60 unauthenticated calls an hour per address)
+        developGh ??= env.DEVELOP_GITHUB_TOKEN
+            ? cachedGitHub(restGitHub(env.DEVELOP_GITHUB_REPO || 'andtii/elmhood', env.DEVELOP_GITHUB_TOKEN))
+            : cachedGitHub(restGitHub(env.DEVELOP_GITHUB_REPO || 'andtii/elmhood', ''), Date.now, READ_ONLY_CACHE_MS);
         const mail = env.EMAIL;
         return await handleDevelop(request, { ...d1AdminStore(env.DB!), ...d1Assignments(env.DB!) }, {
             gh: developGh,

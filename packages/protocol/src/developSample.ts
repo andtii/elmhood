@@ -10,7 +10,7 @@ export function sampleGitHub(): GitHub {
         number: n, title, body, state, labels, html_url: `https://github.com/${repo}/issues/${n}`, created_at: day(d), updated_at: day(d + 1),
     });
     const rows: GhIssueRow[] = [
-        at(901, 'Liatorp Adventures', 'Ett äventyr i Liatorp med quests och nivåer.\n\n### Klart när\n\n- [x] ICA-gurkor\n- [ ] Gräsklippning\n- [ ] Butiken', ['epic']),
+        at(901, 'Liatorp Adventures', 'Ett äventyr i Liatorp med quests och nivåer.\n\n### Klart när\n\n- [x] ICA-gurkor\n- [ ] Gräsklippning\n- [ ] Butiken\n\n### Mappar\n\n- `apps/client/src/adventure/`', ['epic']),
         at(910, 'Operational excellence', 'Spelet ska vara snabbt, stabilt och lätt att släppa.\n\n### Klart när\n\n- [ ] Inga fel i konsolen\n- [ ] 60 fps på en vanlig mobil\n- [ ] Grönt CI på main', ['epic']),
         at(902, 'ICA behöver hjälp att plocka gurkor', 'Del av #901\n\nEn quest där man plockar gurkor.'),
         at(903, 'Klipp gräset på fotbollsplanen', 'Del av #901', ['pågår']),
@@ -21,12 +21,21 @@ export function sampleGitHub(): GitHub {
         at(908, 'Svamp i skogarna', 'Man ska kunna hitta svamp.', [], 'closed'),
         at(909, 'Radio i bilen', 'Musik när man kör.', ['story']),
     ];
-    const pulls: GhPullRow[] = [{ number: 950, title: 'Gurkor till ICA', body: 'Önskan: #902', head: { ref: 'core/liatorp' } }];
+    const pr = (number: number, title: string, body: string, ref: string, draft = false): GhPullRow => ({ number, title, body, html_url: `https://github.com/${repo}/pull/${number}`, draft, head: { ref, sha: `sha${number}` } });
+    const pulls: GhPullRow[] = [
+        pr(950, 'Gurkor till ICA', 'Önskan: #902', 'core/liatorp'),
+        pr(951, 'Snabbare start på mobilen', 'Del av #910\n\nLaddar färre rutor först.', 'core/perf'),
+        pr(952, 'Liatorp: en ny quest vid kyrkan', 'En quest till.', 'core/adventure', true),
+        pr(953, 'Bänkar vid torget', 'Två bänkar till.', 'tile/+0_+0'),
+    ];
+    const prFiles: Record<number, string[]> = { 952: ['apps/client/src/adventure/church.ts', 'apps/client/src/adventure/quests.ts'], 953: ['town/tiles/+0_+0/tile.tsx'] };
     const comments = new Map<number, GhComment[]>([[904, [{ user: { login: 'elsa' }, created_at: day(6), body: 'Samma här!' }]]]);
     const find = (n: number) => rows.find((i) => i.number === n) ?? null;
     return {
         repo,
         issues: async (most) => [...rows].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, most).map((i) => ({ ...i, labels: [...i.labels] })),
+        canWrite: true,
+        files: async (n) => prFiles[n] ?? [],
         pulls: async () => pulls,
         issue: async (n) => { const i = find(n); return i && { ...i, labels: [...i.labels] }; },
         comments: async (n) => comments.get(n) ?? [],
