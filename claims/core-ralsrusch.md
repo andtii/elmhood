@@ -7,3 +7,4 @@
 - what: Rälsrusch i 3D
 
 Notes:
+- PR #876 green, awaiting #874 per maintainer. After merge rebase and use shared FullScreen, renderer and cabinet loaders. Coordinate pressTouch with #875.
