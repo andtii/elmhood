@@ -4,7 +4,7 @@ import { Luftpuck } from './luftpuck.ts';
 import { Sparvaxel } from './sparvaxel.ts';
 import { describe, expect, it } from 'vitest';
 import { GAMES } from './index.ts';
-import { NO_PAD, isSeatGame, type Pad } from './types.ts';
+import { pressed, NO_PAD, isSeatGame, type Pad } from './types.ts';
 
 /** Plays a game with its own demo player for `steps` steps, as the attract loop does. */
 function play(id: string, seed: number, steps: number) {
@@ -12,7 +12,7 @@ function play(id: string, seed: number, steps: number) {
     let prev: Pad = NO_PAD;
     for (let i = 0; i < steps && !game.over; i++) {
         const pad = game.bot();
-        const hit: Pad = { left: pad.left && !prev.left, right: pad.right && !prev.right, up: pad.up && !prev.up, down: pad.down && !prev.down, a: pad.a && !prev.a, b: pad.b && !prev.b };
+        const hit: Pad = pressed(pad, prev);
         game.step(pad, hit);
         prev = pad;
     }
@@ -122,7 +122,7 @@ describe('scores the top list takes', () => {
                 let prev: Pad = NO_PAD, worst = 0;
                 for (let i = 1; i <= 60 * 60 * 8 && !g.over; i++) {
                     const pad = who === 'demo' ? g.bot() : masher();
-                    g.step(pad, { left: pad.left && !prev.left, right: pad.right && !prev.right, up: pad.up && !prev.up, down: pad.down && !prev.down, a: pad.a && !prev.a, b: pad.b && !prev.b });
+                    g.step(pad, pressed(pad, prev));
                     prev = pad;
                     worst = Math.max(worst, g.score / paceLimit(id, (i * 1000) / 60));
                 }

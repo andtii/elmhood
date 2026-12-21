@@ -1,3 +1,4 @@
+import { label, release } from '../model.ts';
 import { arcadeRenderer, fitRenderer } from '../three.ts';
 import * as T from 'three';
 import { TOUCH } from '../../device.ts';
@@ -10,17 +11,6 @@ import './view.css';
 
 const X = (NX - 1) / 2,
     Z = (NY - 1) / 2;
-function label(el: HTMLElement, value: string) {
-    if (el.textContent !== value) el.textContent = value;
-}
-function release(root: T.Object3D) {
-    root.traverse((obj) => {
-        if (obj instanceof T.Mesh) {
-            obj.geometry.dispose();
-            obj.material.dispose();
-        }
-    });
-}
 function ring(radius: number, colour: string) {
     const mesh = new T.Mesh(new T.RingGeometry(radius - 0.045, radius, 48), new T.MeshBasicMaterial({ color: colour }));
     mesh.rotation.x = -Math.PI / 2;

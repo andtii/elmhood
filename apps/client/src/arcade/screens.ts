@@ -6,7 +6,7 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, type MeshBasicMaterial } from 'three';
 import { CABINETS } from './games/cabinets.ts';
 import { NEON } from './games/kit.ts';
-import { GH, GW, NO_PAD, type Game, type Pad } from './games/types.ts';
+import { pressed, GH, GW, NO_PAD, type Game, type Pad } from './games/types.ts';
 import { bestOf } from './top.ts';
 import { crtMaterial } from './crt.ts';
 
@@ -110,7 +110,7 @@ export class Screens {
             if (!s.game || (s.game.over && (s.overFor += dt) > 3)) { s.game = def.make(s.seed++); s.overFor = 0; }
             for (let i = 0; i < steps && !s.game.over; i++) {
                 const pad = s.game.bot();
-                s.game.step(pad, { left: pad.left && !s.prev.left, right: pad.right && !s.prev.right, up: pad.up && !s.prev.up, down: pad.down && !s.prev.down, a: pad.a && !s.prev.a, b: pad.b && !s.prev.b });
+                s.game.step(pad, pressed(pad, s.prev));
                 s.prev = pad;
             }
             s.game.draw(g, this.t);

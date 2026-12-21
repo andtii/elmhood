@@ -7,7 +7,7 @@
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { CABINETS, type FullScreen, type GameView } from './games/cabinets.ts';
-import { DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
+import { pressed, DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
 import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
 import { Link } from './link.ts';
 import { myIdNow, online, sendMessage } from '../net/net.ts';
@@ -50,6 +50,7 @@ export class Session {
         this.touch[key] = true;
         this.taps[key] = true;
     }
+    private demoPad: Pad = NO_PAD;
     private prev: Pad = { ...NO_PAD };
     private acc = 0;
     /** steps of the game being played (the host's, for a guest: it comes in its frames) */
@@ -131,7 +132,7 @@ export class Session {
         let n = 0;
         while (this.acc >= DT && n++ < 6) {
             this.acc -= DT;
-            const held = this.pad(), hit = { left: held.left && !this.prev.left, right: held.right && !this.prev.right, up: held.up && !this.prev.up, down: held.down && !this.prev.down, a: held.a && !this.prev.a, b: held.b && !this.prev.b };
+            const held = this.pad(), hit = pressed(held, this.prev);
             this.prev = held;
             const link = this.link;
             // somebody else runs it: our pad goes to them, their frames come back
@@ -142,7 +143,8 @@ export class Session {
             if (this.phase === 'ready') {
                 // the demo plays itself until A
                 const bot = this.game.bot();
-                this.game.step(bot, NO_PAD);
+                this.game.step(bot, pressed(bot, this.demoPad));
+                this.demoPad = bot;
                 if (this.game.over) this.game = this.make();
                 if (anyA) { this.game = this.make(true); this.phase = 'play'; this.played = 0; }
             } else if (this.phase === 'play') {
