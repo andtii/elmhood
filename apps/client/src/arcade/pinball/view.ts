@@ -5,7 +5,7 @@ import { R, type Ball, type Flipper } from '../games/flipper.ts';
 import { Parts, material } from './parts.ts';
 import { cabinet } from './cabinet.ts';
 import { mechanisms } from './mechanisms.ts';
-import { sparks } from './sparks.ts';
+import { sparks } from '../table/sparks.ts';
 import { Rumble } from '../../ambience/rumble.ts';
 import { world } from './world.ts';
 import { titleScreen } from './title.ts';
