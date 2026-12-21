@@ -32,6 +32,7 @@ import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
 import { almhultTileIds, areaKey as areaKeyOf, townKeys, townTileIds as tilesOfTown } from '../../tools/pipeline/src/town-tiles.ts';
 import { POPULATION, townPopulation } from './src/townsfolk/plan.ts';
 import { handleTurn, TURN_PATH } from '../../packages/protocol/src/turn.ts';
+import { MEMBERS_ONLY_SETTING } from '../../packages/protocol/src/members.ts';
 import { handlePhotos, memoryPhotoStore, PHOTO, PHOTOS_PATH } from '../../packages/protocol/src/photos.ts';
 import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.ts';
 import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
@@ -223,6 +224,9 @@ function devAccounts(): Plugin {
         const clientId = devSecret('GOOGLE_CLIENT_ID'), clientSecret = devSecret('GOOGLE_CLIENT_SECRET');
         const google = clientId && clientSecret ? { clientId, clientSecret } : undefined;
         const sendCode = async (to: string, code: string) => { console.log(`[mail] ${to}: ${code}`); };
+        // talking, writing, the top lists and the wardrobe for members only (members.ts): in dev only with
+        // MEMBERS_ONLY=1, which `pnpm run server` reads too (elmhood.com: on wherever sign-in is set up)
+        const members = devSecret(MEMBERS_ONLY_SETTING) === '1';
         server.middlewares.use(PRIVACY_PATH, (_req, res) => {
             res.setHeader('content-type', 'text/html; charset=utf-8');
             res.end(privacyPage({ name: 'Elmhood (dev)', contact: 'dev@example.com' }, !!google));
@@ -279,10 +283,10 @@ function devAccounts(): Plugin {
                 const groups = memoryGroupStore(() => store.rows.players, groupsFile.load());
                 const dots = memoryDotStore(() => store.rows.players, dotsFile.load());
                 const tasks = memoryAssignments(tasksFile.load() ?? []);
-                const r = path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
+                const r = path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
-                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')) }, req.socket.remoteAddress ?? 'dev')
-                    : path === PROFILE_PATH ? await handleProfile(request, store, { key }) : await handleJoin(request, store, { key }, req.socket.remoteAddress ?? 'dev');
+                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')), members }, req.socket.remoteAddress ?? 'dev')
+                    : path === PROFILE_PATH ? await handleProfile(request, store, { key, members }) : await handleJoin(request, store, { key, members }, req.socket.remoteAddress ?? 'dev');
                 playersFile.save(store.rows);
                 if (path === FRIENDS_PATH) friendsFile.save(friends.rows);
                 if (path === DOTS_PATH) dotsFile.save(dots.rows);

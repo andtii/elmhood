@@ -1,5 +1,5 @@
 // Zone A, top left: you (your figure's colours, your name, how many are in town); a click opens
-// the menu. Under it the debug readout (tile, position, fps) when that is on (F3;
+// the menu. A guest, where accounts can be made, has "Bli medlem" under it (account/members.ts). Under it the debug readout (tile, position, fps) when that is on (F3;
 // the performance overlay, meter/, takes its place).
 import { component } from 'sigx';
 import { hud } from '../state.ts';
@@ -13,6 +13,8 @@ import { nearest } from '../elljus/track.ts';
 import { rail } from '../world/rail/railData.ts';
 import { lineGraph } from '../trains/lineGraph.ts';
 import { AdvCorner } from '../adventure/AdventureHud.tsx';
+import { canSignIn, isAccount } from '../account/store.ts';
+import { askToJoin } from '../account/members.ts';
 
 /** Where the player is, looked at twice a second; a new place shows the corner a few seconds even in calm mode. */
 export const where = { text: '', fresh: false };
@@ -49,6 +51,12 @@ const corner = (_tick: number) => {
                 <span class="lbl you-name">{hud.name}</span>
                 <span class="you-count"><span class={hud.connected ? 'dot on' : 'dot'} />{hud.connected ? `${hud.players}` : 'frånkopplad'}{hud.connected && <span class="lbl"> inne nu</span>}</span>
             </button>
+            {/* not while a panel is open, as the place below: it would meet it */}
+            {canSignIn() && !isAccount() && !panels.open && !view.perf && (
+                <button class="chip join-chip" title="Bli medlem: chatta, prata, topplistor, vänner och din egen figur" onClick={() => askToJoin()}>
+                    <span class="join-guest">gäst</span><span class="lbl">Bli medlem</span><span aria-hidden="true">★</span>
+                </button>
+            )}
             <AdvCorner />
             {/* not while a panel or the performance overlay is open: it would meet them */}
             {where.text && !panels.open && !view.perf && <div class="hud-where" aria-live="polite">📍 {where.text}</div>}

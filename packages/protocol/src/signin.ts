@@ -84,6 +84,8 @@ export type SignInConfig = {
     /** false when `ip` may not make another player now (the same limit as for guests) */
     allowNew?: (ip: string) => Promise<boolean>;
     blocklist?: Blocklist;
+    /** talking, writing, the top lists and the wardrobe are for accounts (members.ts) */
+    members?: boolean;
 };
 
 type Me = { player: PlayerRow; since: number; via: Via };
@@ -127,7 +129,8 @@ const codeHash = (key: string, flow: string, code: string) => hmacText(key, `cod
 /** What is kept of a banned account's ways in after it is deleted. */
 const wayIn = (c: Ctx, id: string) => hmacText(c.cfg.key, `way in:${id}`);
 
-const signInOn = (cfg: SignInConfig) => !!(cfg.sendCode || cfg.google);
+/** Somebody can make an account here: by mail or with Google. */
+export const signInOn = (cfg: Pick<SignInConfig, 'sendCode' | 'google'>) => !!(cfg.sendCode || cfg.google);
 /** Signed in just now; staff with their passkey, so that their mailbox is no way to become them. */
 const isFresh = (c: Ctx) => !!c.me && c.sec - c.me.since < FRESH_SECONDS && (!c.me.player.role || c.me.via === 'passkey');
 const banned = (c: Ctx, p: PlayerRow): Refusal | null => isBanned(p, c.sec) ? no(403, bannedText(p, c.cfg.contact)) : null;
@@ -210,7 +213,7 @@ async function info(c: Ctx): Promise<Response> {
     return jsonReply({
         kind: p?.kind ?? 'none', name: p?.name ?? '', role: p?.role ?? '',
         methods: methods.map(({ id, type, label, created }) => ({ id, type, label, created })),
-        can: { email: !!c.cfg.sendCode, google: !!c.cfg.google, passkey: on },
+        can: { email: !!c.cfg.sendCode, google: !!c.cfg.google, passkey: on, members: on && !!c.cfg.members },
     } satisfies AccountInfo);
 }
 

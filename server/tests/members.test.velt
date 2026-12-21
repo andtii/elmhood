@@ -1,0 +1,185 @@
+// Members only (packages/protocol/src/members.ts): where accounts can be made, a guest neither
+// signals voice nor starts a chat or writes in one, but may join one to read it. Without the
+// setting, or without join keys (dev mode), guests do all of it as before.
+import { PROTOCOL_VERSION } from "../src/protocol";
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { decodeServer } from "../src/protocol";
+import { MATCHES_MOST } from "../../packages/protocol/src/match";
+import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members";
+import { mintKind } from "./token.test";
+import { delay } from "velt/time";
+
+const KEY = "members-test-key-0123456789";
+
+function now(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+interface Heard {
+  id: i64;
+  chat: number;
+  lines: string[];
+  signals: i64;
+  errors: string[];
+}
+
+/** Joins as `kind` (guest or account) with a signed token, or by name with no keys; stands at x. */
+async function join(url: string, keyed: bool, pid: string, kind: string, name: string, x: number): Promise<WebSocket> {
+  const ws = await connectWebSocket(url);
+  if (keyed) {
+    await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token: mintKind(KEY, pid, kind, name, "", now() + 300) }));
+  } else {
+    await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, name }));
+  }
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  return ws;
+}
+
+async function listen(ws: WebSocket, ms: number): Promise<Heard> {
+  const h: Heard = { id: -1, chat: -1, lines: [], signals: 0, errors: [] };
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const m = await ws.receive();
+    if (m == null) {
+      break;
+    }
+    const msg = decodeServer(m.text);
+    switch (msg.type) {
+      case "welcome": {
+        h.id = msg.id as i64;
+        break;
+      }
+      case "chats": {
+        if (msg.list.length > 0) {
+          h.chat = msg.list[0].id;
+        }
+        break;
+      }
+      case "chat": {
+        h.lines.push(msg.text.clone());
+        break;
+      }
+      case "signal": {
+        h.signals += 1;
+        break;
+      }
+      case "error": {
+        h.errors.push(msg.message.clone());
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return h;
+}
+
+export async function test_voice_is_for_members() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY], "sample", "", MATCHES_MOST, true);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, true, "p_annannanna", "account", "Ann", 10);
+  const bo = await join(url, true, "p_bobobobobo", "account", "Bo", 13);
+  const gus = await join(url, true, "p_gusgusgusg", "guest", "Gus", 16);
+  const a0 = await listen(ann, 300);
+  const b0 = await listen(bo, 300);
+  const g0 = await listen(gus, 300);
+
+  // two members talk
+  await ann.send(JSON.stringify({ type: "signal", to: b0.id, data: `{"sdp":"offer"}` }));
+  // a guest calls a member, and a member calls the guest: both refused
+  await gus.send(JSON.stringify({ type: "signal", to: a0.id, data: `{"sdp":"offer"}` }));
+  await bo.send(JSON.stringify({ type: "signal", to: g0.id, data: `{"sdp":"offer"}` }));
+  await delay(200);
+  const a1 = await listen(ann, 300);
+  const b1 = await listen(bo, 300);
+  const g1 = await listen(gus, 300);
+  assertEq(b1.signals, 1);
+  assertEq(a1.signals, 0);
+  assertEq(g1.signals, 0);
+  assertEq(g1.errors.length as i64, 1);
+  assertEq(g1.errors[0], VOICE_MEMBERS);
+  assertEq(b1.errors.length as i64, 1);
+  assertEq(b1.errors[0], VOICE_MEMBERS);
+
+  await ann.close();
+  await bo.close();
+  await gus.close();
+  server.close();
+}
+
+export async function test_a_guest_reads_a_chat_but_does_not_write() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY], "sample", "", MATCHES_MOST, true);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, true, "p_annannanna", "account", "Ann", 10);
+  const gus = await join(url, true, "p_gusgusgusg", "guest", "Gus", 13);
+  await listen(ann, 300);
+  await listen(gus, 300);
+
+  // the guest may not start one
+  await gus.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  const g1 = await listen(gus, 300);
+  assertEq(g1.errors.length as i64, 1);
+  assertEq(g1.errors[0], CHAT_MEMBERS);
+
+  // the member starts one, the guest joins it and reads, but its line goes to nobody
+  await ann.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  const g2 = await listen(gus, 300);
+  assert(g2.chat >= 0, "the guest is told of the chat");
+  await gus.send(JSON.stringify({ type: "chat", action: "join", chat: g2.chat }));
+  await delay(200);
+  await ann.send(JSON.stringify({ type: "chat", action: "say", text: "hej Gus" }));
+  await delay(100);
+  await gus.send(JSON.stringify({ type: "chat", action: "say", text: "hej Ann" }));
+  await delay(200);
+  const a3 = await listen(ann, 400);
+  const g3 = await listen(gus, 400);
+  assertEq(g3.lines.length as i64, 1);
+  assertEq(g3.lines[0], "hej Gus");
+  assertEq(a3.lines.length as i64, 1);
+  assertEq(g3.errors.length as i64, 1);
+  assertEq(g3.errors[0], CHAT_MEMBERS);
+
+  await ann.close();
+  await gus.close();
+  server.close();
+}
+
+export async function test_without_the_setting_guests_talk_and_write() {
+  // join keys but nobody can make an account: as before
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, true, "p_annannanna", "guest", "Ann", 10);
+  const gus = await join(url, true, "p_gusgusgusg", "guest", "Gus", 13);
+  await listen(ann, 300);
+  const g0 = await listen(gus, 300);
+  await ann.send(JSON.stringify({ type: "signal", to: g0.id, data: `{"sdp":"offer"}` }));
+  await ann.send(JSON.stringify({ type: "chat", action: "start" }));
+  await delay(200);
+  const a1 = await listen(ann, 300);
+  const g1 = await listen(gus, 300);
+  assertEq(g1.signals, 1);
+  assertEq(a1.errors.length as i64, 0);
+  await ann.close();
+  await gus.close();
+  server.close();
+}
+
+export async function test_dev_mode_ignores_the_setting() {
+  // no join keys: everybody is a guest, so the setting can't hold anything back
+  const server = await startServer(0, "127.0.0.1", "", -1, [], "sample", "", MATCHES_MOST, true);
+  const url = `ws://127.0.0.1:${server.port}/ws`;
+  const ann = await join(url, false, "", "", "ann", 10);
+  const gus = await join(url, false, "", "", "gus", 13);
+  await listen(ann, 300);
+  const g0 = await listen(gus, 300);
+  await ann.send(JSON.stringify({ type: "signal", to: g0.id, data: `{"sdp":"offer"}` }));
+  await delay(200);
+  const g1 = await listen(gus, 300);
+  assertEq(g1.signals, 1);
+  await ann.close();
+  await gus.close();
+  server.close();
+}

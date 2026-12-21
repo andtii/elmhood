@@ -14,6 +14,7 @@ import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
 import { Link } from './link.ts';
 import { myIdNow, online, sendMessage } from '../net/net.ts';
 import { bestOf, refreshTop, sendScore } from './top.ts';
+import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
 
 type Pinball = typeof import('./pinball/play.ts');
@@ -234,6 +235,12 @@ export class Session {
             g.textAlign = 'center'; g.font = 'bold 14px "Courier New", monospace';
             g.fillStyle = Math.floor(this.t * 4) % 2 ? '#3dff9b' : '#2de2e6';
             g.fillText(this.place === 1 ? 'NYTT REKORD!' : this.place ? `PLATS ${this.place} PÅ TOPPLISTAN!` : 'DITT NYA BÄSTA!', GW / 2, GH / 2 + 60);
+        }
+        // a guest where the lists are the members': what it takes to get on them
+        if (this.phase === 'over' && isHeldBack()) {
+            g.textAlign = 'center'; g.font = 'bold 10px "Courier New", monospace'; g.fillStyle = '#ffc845';
+            g.fillText('BLI MEDLEM I MENYN', GW / 2, GH / 2 + 80);
+            g.fillText('FÖR ATT KOMMA MED PÅ TOPPLISTAN', GW / 2, GH / 2 + 93);
         }
     }
 

@@ -6,7 +6,8 @@ import { signal } from 'sigx';
 import { FRIENDS_PATH, type FriendRequest, type FriendsReply, type GameInfo, type ServerMessage } from '@elmhood/protocol';
 import { sendMessage } from '../net/net.ts';
 import { poll, type Poller } from '../net/poll.ts';
-import { isAccount } from '../account/store.ts';
+import { canSignIn, isAccount } from '../account/store.ts';
+import { askToJoin } from '../account/members.ts';
 import { openPanel } from '../hud/panels.ts';
 import { play } from '../games/state.ts';
 import { inviteFriend } from '../games/invite.ts';
@@ -124,7 +125,10 @@ export function dropInvite(from: string) { friends.invites = friends.invites.fil
 /** Starts the slow poll and wires the lobby's "+ Bjud in". Once, at start. */
 export function startFriends() {
     poller ??= poll(async () => { if (isAccount()) { await ask(); await refreshGroups(); } }, EVERY);
-    inviteFriend.fn = (g) => { friends.inviting = g; openPanel('friends'); };
+    inviteFriend.fn = (g) => {
+        if (!isAccount() && canSignIn()) { askToJoin('invite'); return; }
+        friends.inviting = g; openPanel('friends');
+    };
     // a game's own lobby lists the friends online itself (games/GameLobby.tsx)
     inviteFriend.here = () => {
         if (!isAccount()) return { list: [], why: 'Skapa ett konto för att ha vänner att bjuda in.' };

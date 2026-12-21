@@ -96,6 +96,14 @@ let joining = false;
  * `hello` (`name` counts only without accounts). Reconnects by itself, with a new token each time, until another
  * window takes over as the same player (`hud.replaced`).
  */
+/** The profile's figure on this device too: no creator before the game; our own avatar rebuilds. */
+function adoptLook(code: string) {
+    const l = decodeLook(code);
+    if (!l) return;
+    saveLook(l);
+    if (creator.first) closeCreator(); else creator.version++;
+}
+
 export async function connect(name: string, first?: Joined) {
     if (joining) return;
     joining = true;
@@ -105,13 +113,10 @@ export async function connect(name: string, first?: Joined) {
     if (sync.kind === 'push') {
         const p = await callApi(PROFILE_PATH, 'PUT', { look: sync.look });
         if (p.kind === 'token') { j = p; setLookUnsaved(false); }
+        // the wardrobe is for members here: wear the figure the profile has
+        else if (p.kind === 'refused' && j.kind === 'token') { setLookUnsaved(false); adoptLook(j.look); }
     } else if (sync.kind === 'adopt') {
-        const l = decodeLook(sync.look);
-        if (l) {
-            saveLook(l);
-            // a figure from the profile: no creator before the game; our own avatar rebuilds
-            if (creator.first) closeCreator(); else creator.version++;
-        }
+        adoptLook(sync.look);
     }
     joining = false;
     // (the game stays up behind it: taking the whole town down crashes)

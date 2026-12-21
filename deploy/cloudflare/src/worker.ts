@@ -50,7 +50,8 @@ import { handQuota, keepQuota } from '../../../packages/protocol/src/busQuotaKee
 import { KEEP_EVERY_MS, Quiet, ServerHistory, serverView, SLEEP_MS, type ServerView } from '../../../packages/protocol/src/serverKeep.ts';
 import type { ServerStats } from '../../../packages/protocol/src/serverStats.ts';
 import { handTrains, keepTrains } from '../../../packages/protocol/src/trainKeep.ts';
-import { handleAccount, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
+import { handleAccount, signInOn, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
+import { MEMBERS_ONLY_SETTING } from '../../../packages/protocol/src/members.ts';
 import { handleAdmin, photoAdmin, type LoadApi, type Town } from '../../../packages/protocol/src/admin.ts';
 import { ADMIN_PATH } from '../../../packages/protocol/src/adminTypes.ts';
 import { ACCOUNT_PATH } from '../../../packages/protocol/src/signinTypes.ts';
@@ -239,6 +240,9 @@ async function fromR2(request: Request, env: Env, key: string, cache: string): P
 
 /** Accounts need both the database and the key; without either, players join as before. */
 const accountsOn = (env: Env) => !!(env.DB && env.JOIN_KEY);
+/** Accounts can be made (sign-in is set up): talking, writing in a chat, the top lists and the
+ *  wardrobe are for them (packages/protocol/src/members.ts), here and on the game server. */
+const membersOn = (env: Env) => accountsOn(env) && signInOn(signInConfig(env));
 let warned = false;
 function warnAccountsOff(env: Env) {
     if (warned) return;
@@ -248,7 +252,8 @@ function warnAccountsOff(env: Env) {
 
 const apiError = (error: string, status: number) => jsonReply({ error }, status);
 
-/** GET /api/turn: the relay is for whoever has joined (a session of ours), as it costs money. */
+/** GET /api/turn: the relay is for whoever has joined (a session of ours), as it costs money; where
+ *  voice is for members, for members only. */
 function turn(request: Request, env: Env): Promise<Response> {
     const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
     const isPlayer = async () => {
@@ -256,7 +261,7 @@ function turn(request: Request, env: Env): Promise<Response> {
         if (!secret) return false;
         await ensureSchema(env.DB!);
         const p = await d1PlayerStore(env.DB!).bySession(await sha256Hex(secret));
-        return !!p && !((p.bannedUntil ?? 0) > Date.now() / 1000);
+        return !!p && !((p.bannedUntil ?? 0) > Date.now() / 1000) && (p.kind === 'account' || !membersOn(env));
     };
     return handleTurn(request, {
         keyId: env.TURN_KEY_ID,
@@ -324,7 +329,7 @@ async function api(request: Request, env: Env): Promise<Response> {
         if (scores) {
             // the arcade's top list: who from D1, the lists in the Durable Object (one place, no races)
             const game = town(env);
-            return await handleScores(request, d1PlayerStore(env.DB!), { all: (sec) => game.topScores(sec), add: (g, e, now) => game.addScore(g, e, now) }, { contact: env.CONTROLLER_CONTACT });
+            return await handleScores(request, d1PlayerStore(env.DB!), { all: (sec, members) => game.topScores(sec, members), add: (g, e, now, members) => game.addScore(g, e, now, members) }, { contact: env.CONTROLLER_CONTACT, members: membersOn(env) });
         }
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
@@ -345,7 +350,7 @@ async function api(request: Request, env: Env): Promise<Response> {
             }
             return await handleFriends(request, d1PlayerStore(env.DB!), d1FriendStore(env.DB!), { key: env.JOIN_KEY!, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT), groups: (pid) => passGroups(groups, pid) });
         }
-        if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT), allowNew: limit(env.GUEST_LIMIT), blocklist: parseBlocklist(env.NAME_BLOCKLIST) }, ip);
+        if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT), allowNew: limit(env.GUEST_LIMIT), blocklist: parseBlocklist(env.NAME_BLOCKLIST), members: membersOn(env) }, ip);
         const cfg: JoinConfig = {
             key: env.JOIN_KEY!,
             contact: env.CONTROLLER_CONTACT,
@@ -353,6 +358,7 @@ async function api(request: Request, env: Env): Promise<Response> {
             allowNewGuest: limit(env.GUEST_LIMIT),
             allowJoin: limit(env.JOIN_LIMIT),
             allowProfile: limit(env.PROFILE_LIMIT),
+            members: membersOn(env),
         };
         const store = d1PlayerStore(env.DB!);
         return path === PROFILE_PATH ? await handleProfile(request, store, cfg) : await handleJoin(request, store, cfg, ip);
@@ -566,17 +572,17 @@ export class GameServer extends DurableObject<Env> {
     // The arcade's top list (scores.ts): one value per game in this object's storage.
     private scoreLimiter = new ScoreLimiter();
 
-    async topScores(sec: number): Promise<Record<string, TopEntry[]>> {
+    async topScores(sec: number, members = false): Promise<Record<string, TopEntry[]>> {
         await this.arrive();
         const top: Record<string, TopEntry[]> = {};
         for (const [k, v] of await this.ctx.storage.list<TopEntry[]>({ prefix: 'score:' })) top[k.slice(6)] = v;
-        return fresh(top, sec);
+        return fresh(top, sec, members);
     }
 
-    async addScore(game: string, e: TopEntry, now: number): Promise<TopEntry[] | null> {
+    async addScore(game: string, e: TopEntry, now: number, members = false): Promise<TopEntry[] | null> {
         await this.arrive();
         if (!this.scoreLimiter.take(e.pid, now)) return null;
-        const old = fresh({ [game]: (await this.ctx.storage.get<TopEntry[]>(`score:${game}`)) ?? [] }, Math.floor(now / 1000))[game] ?? [];
+        const old = fresh({ [game]: (await this.ctx.storage.get<TopEntry[]>(`score:${game}`)) ?? [] }, Math.floor(now / 1000), members)[game] ?? [];
         const list = mergeTop(old, e);
         await this.ctx.storage.put(`score:${game}`, list);
         return list;
@@ -778,7 +784,7 @@ export class GameServer extends DurableObject<Env> {
         // fingerprint is stored, never the key.
         // a new JOIN_KEY restarts the server too: everyone reconnects with a token under the new key
         const keys = accountsOn(this.env) ? this.env.JOIN_KEY! : '';
-        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}\n${this.env.NAME_BLOCKLIST ?? ''}`);
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}\n${this.env.NAME_BLOCKLIST ?? ''}\n${membersOn(this.env) ? 'members' : ''}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             // the rounds being played go to the new server (gameSave.ts)
             if (accountsOn(this.env)) {
@@ -802,6 +808,7 @@ export class GameServer extends DurableObject<Env> {
             // join tokens: only with the database too, or nobody could get a token to join with
             if (accountsOn(this.env)) {
                 env.JOIN_KEY = this.env.JOIN_KEY!;
+                if (membersOn(this.env)) env[MEMBERS_ONLY_SETTING] = '1';
             } else {
                 warnAccountsOff(this.env);
             }

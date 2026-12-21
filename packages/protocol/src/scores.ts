@@ -1,11 +1,12 @@
 // The arcade's shared top list (AGENTS.md "Arcade"): the best scores of each machine's game, the
-// same on every device. GET lists them; POST, by a player with a session (a guest or an account),
-// puts a score in. The name is the player's own, never what the page sends. One entry per player
+// same on every device. GET lists them; POST, by a player with a session, puts a score in: a guest's
+// too, unless accounts can be made here (members.ts), when the lists are the members' alone. The name is the player's own, never what the page sends. One entry per player
 // and game (their best), the ten best per game, none older than 90 days. Pure but for its store:
 // the Worker's Durable Object storage on elmhood.com, a git-ignored file in dev.
 import { jsonReply, notOurs } from './api.ts';
 import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
-import { sha256Hex } from './jointoken.ts';
+import { sha256Hex, type PlayerKind } from './jointoken.ts';
+import { GUEST_CODE, TOP_MEMBERS } from './members.ts';
 
 export const SCORES_PATH = '/api/scores';
 
@@ -55,7 +56,8 @@ export function paceLimit(game: string, ms: number): number {
     return Math.min(p.cap ?? SCORE.max, SCORE.max, Math.floor(p.first + (p.perS * Math.max(0, ms)) / 1000));
 }
 
-export type TopEntry = { pid: string; name: string; score: number; at: number };
+/** `kind`: whose it is (entries from before it was kept have none, and count as a guest's) */
+export type TopEntry = { pid: string; name: string; score: number; at: number; kind?: PlayerKind };
 /** GET: every game's list. POST: the same, and where the new score came (1.., 0: not on the list). */
 export type ScoresReply = { top: Record<string, TopEntry[]>; place?: number };
 /** POST: the score, and how long its game was played (ms). */
@@ -68,11 +70,11 @@ export function mergeTop(list: TopEntry[], e: TopEntry, keep = SCORE.keep): TopE
     return [...list.filter((x) => x.pid !== e.pid), e].sort((a, b) => b.score - a.score || a.at - b.at).slice(0, keep);
 }
 
-/** The lists without entries older than SCORE.keepS. */
-export function fresh(top: Record<string, TopEntry[]>, sec: number): Record<string, TopEntry[]> {
+/** The lists without entries older than SCORE.keepS, and with `members` without the guests' too. */
+export function fresh(top: Record<string, TopEntry[]>, sec: number, members = false): Record<string, TopEntry[]> {
     const out: Record<string, TopEntry[]> = {};
     for (const [g, list] of Object.entries(top)) {
-        const l = list.filter((e) => sec - e.at < SCORE.keepS);
+        const l = list.filter((e) => sec - e.at < SCORE.keepS && (!members || e.kind === 'account'));
         if (l.length) out[g] = l;
     }
     return out;
@@ -94,8 +96,8 @@ export class ScoreLimiter {
 /** Where the lists live. `add` merges (mergeTop) and returns the game's new list, or null when the
  *  player sends scores too often; it is one place (a Durable Object), so two at once don't race. */
 export interface ScoreStore {
-    all(sec: number): Promise<Record<string, TopEntry[]>>;
-    add(game: string, e: TopEntry, now: number): Promise<TopEntry[] | null>;
+    all(sec: number, members?: boolean): Promise<Record<string, TopEntry[]>>;
+    add(game: string, e: TopEntry, now: number, members?: boolean): Promise<TopEntry[] | null>;
 }
 
 /** The lists in memory (the tests; the dev middleware saves `rows`). */
@@ -103,10 +105,10 @@ export function memoryScoreStore(rows: Record<string, TopEntry[]> = {}) {
     const limiter = new ScoreLimiter();
     const store = {
         rows,
-        async all(sec: number) { return fresh(store.rows, sec); },
-        async add(game: string, e: TopEntry, now: number) {
+        async all(sec: number, members = false) { return fresh(store.rows, sec, members); },
+        async add(game: string, e: TopEntry, now: number, members = false) {
             if (!limiter.take(e.pid, now)) return null;
-            store.rows = { ...fresh(store.rows, Math.floor(now / 1000)) };
+            store.rows = { ...fresh(store.rows, Math.floor(now / 1000), members) };
             store.rows[game] = mergeTop(store.rows[game] ?? [], e);
             return store.rows[game];
         },
@@ -116,9 +118,9 @@ export function memoryScoreStore(rows: Record<string, TopEntry[]> = {}) {
 
 
 /** The whole `/api/scores` API. */
-export async function handleScores(req: Request, players: PlayerStore, store: ScoreStore, cfg: { contact?: string } = {}, now = Date.now()): Promise<Response> {
-    const sec = Math.floor(now / 1000);
-    if (req.method === 'GET') return jsonReply({ top: await store.all(sec) } satisfies ScoresReply);
+export async function handleScores(req: Request, players: PlayerStore, store: ScoreStore, cfg: { contact?: string; members?: boolean } = {}, now = Date.now()): Promise<Response> {
+    const sec = Math.floor(now / 1000), members = !!cfg.members;
+    if (req.method === 'GET') return jsonReply({ top: await store.all(sec, members) } satisfies ScoresReply);
     if (req.method !== 'POST') return jsonReply({ error: 'Fel metod.' }, 405);
     const bad = notOurs(req);
     if (bad) return bad;
@@ -126,6 +128,7 @@ export async function handleScores(req: Request, players: PlayerStore, store: Sc
     const p = secret ? await players.bySession(await sha256Hex(secret)) : null;
     if (!p) return jsonReply({ error: 'Inte inloggad. Ladda om sidan.' }, 401);
     if (isBanned(p, sec)) return jsonReply({ error: bannedText(p, cfg.contact) }, 403);
+    if (members && p.kind !== 'account') return jsonReply({ error: TOP_MEMBERS, code: GUEST_CODE }, 403);
     const raw = await req.text();
     if (raw.length > 512) return jsonReply({ error: 'För stor.' }, 413);
     let b: Partial<NewScore>;
@@ -134,8 +137,8 @@ export async function handleScores(req: Request, players: PlayerStore, store: Sc
     if (typeof b.score !== 'number' || !Number.isInteger(b.score) || b.score < 1 || b.score > SCORE.max) return jsonReply({ error: 'Trasig poäng.' }, 400);
     if (typeof b.ms !== 'number' || !Number.isInteger(b.ms) || b.ms < 0 || b.ms > PLAY_MAX_MS) return jsonReply({ error: 'Trasig speltid.' }, 400);
     if (b.score > paceLimit(b.game, b.ms)) return jsonReply({ error: 'Poängen går inte ihop med speltiden.' }, 422);
-    const list = await store.add(b.game, { pid: p.pid, name: p.name, score: b.score, at: sec }, now);
+    const list = await store.add(b.game, { pid: p.pid, name: p.name, score: b.score, at: sec, kind: p.kind }, now, members);
     if (!list) return jsonReply({ error: 'Vänta en stund.' }, 429);
     const i = list.findIndex((e) => e.pid === p.pid && e.score === b.score);
-    return jsonReply({ top: await store.all(sec), place: i + 1 } satisfies ScoresReply);
+    return jsonReply({ top: await store.all(sec, members), place: i + 1 } satisfies ScoresReply);
 }

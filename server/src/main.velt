@@ -5,6 +5,8 @@ import { args } from "velt/process";
 import { startServer } from "./server";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { joinKeys, blockedWords } from "./token";
+import { setting } from "./env";
+import { MEMBERS_ONLY_SETTING } from "../../packages/protocol/src/members";
 
 function parser(): ArgParser {
   return new ArgParser("elmhood-server", "Multiplayer server for the Älmhult town.")
@@ -26,7 +28,8 @@ async function main() {
       const busy = (opts.getInt("traffic-busy") ?? -1) as number;
       const keys = await joinKeys();
       const words = await blockedWords();
-      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100, keys, opts.getOr("events", "auto"), words, (opts.getInt("matches") ?? (MATCHES_MOST as i64)) as number);
+      const membersOnly = (await setting(MEMBERS_ONLY_SETTING)) == "1";
+      const server = await startServer((opts.getInt("port") ?? 8080) as number, host, town == "none" ? "" : town, busy < 0 ? -1 : busy / 100, keys, opts.getOr("events", "auto"), words, (opts.getInt("matches") ?? (MATCHES_MOST as i64)) as number, membersOnly);
       console.log(`elmhood server on ws://${host}:${server.port}/ws`);
       break;
     }

@@ -17,6 +17,7 @@ import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
 import { current as musicNow, music, MUSIC_OFF } from '../music/store.ts';
 import { openMusic } from '../music/Music.tsx';
 import { account, canSignIn, isAccount, loadAccount } from '../account/store.ts';
+import { mayFly } from '../account/members.ts';
 import { fotoUrl } from '../foto/key.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { closePanel, isOpen, openPanel } from './panels.ts';
@@ -102,13 +103,13 @@ export const Menu = component(() => {
                     <Tile icon="home" label="Till torget" onClick={act(resetPosition)} />
                 </div>
                 <div class="menu-rows">
-                    {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Skapa konto eller logga in'}</span></button>}
+                    {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Bli medlem eller logga in'}</span></button>}
                     {account.info?.role && <a class="menu-row" href="/admin/" target="_blank"><Icon name="figure" /><span>Ordning i stan: spelare och lappar</span></a>}
                     {account.info?.role === 'admin' && <a class="menu-row" href="/develop/" target="_blank"><Icon name="figure" /><span>Verkstan: issues, uppdrag och Claude</span></a>}
                     <button class="menu-row" onClick={act(() => togglePhoto(true))}><Icon name="camera" /><span>Fotoläge: bara staden</span><Key k="P" /></button>
                     {account.info?.role === 'admin' && <button class="menu-row" onClick={act(() => { window.open(fotoUrl(me.position.x, me.position.z), '_blank'); })}><Icon name="camera" /><span>Fotografera här: bilder av det riktiga Älmhult</span></button>}
                     <Toggle icon="calm" label="Lugnt läge: göm knapparna när du går" on={view.calmOn} onChange={() => setCalm(!view.calmOn)} />
-                    <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />
+                    {mayFly() && <Toggle icon="fly" label="Flyg" k="F" on={hud.flying} onChange={() => { touch.flyPressed = true; }} />}
                     {rideView.can
                         ? <Toggle icon="eye" label="Se bussen eller tåget utifrån" k="V" on={rideView.on} onChange={() => { touch.viewPressed = true; }} />
                         : <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />}

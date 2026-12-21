@@ -730,13 +730,17 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
  * almhult, ics, sample or auto); the tests take the sample, which needs no network.
  * `matches`: how many matches are played at once (matches.velt).
  * `words`: the private list of words chat lines may not hold (packages/protocol/src/wordfilter.ts).
+ * `membersOnly`: accounts can be made, so voice and writing in a chat are for them (members.ts);
+ * only with join keys, as without them nobody is anything but a guest.
  */
-export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1, keys: string[] = [], events: string = "sample", words: string = "", most: number = MATCHES_MOST): Promise<HttpServer> {
+export async function startServer(port: number, host: string = "127.0.0.1", town: string = "", busy: number = -1, keys: string[] = [], events: string = "sample", words: string = "", most: number = MATCHES_MOST, membersOnly: bool = false): Promise<HttpServer> {
   if (keys.length == 0) {
     console.log("join tokens: no JOIN_KEY, dev mode: names come from hello (never like this in production)");
   }
   const w0 = new World();
   w0.words = new WordFilter(words);
+  w0.membersOnly = membersOnly && keys.length > 0;
+  console.log(w0.membersOnly ? "members: voice and writing in a chat are for accounts" : "members: off, guests talk and write too");
   console.log(w0.words.size() > 0 ? `chat: ${w0.words.size()} words filtered` : "chat: no NAME_BLOCKLIST, lines are not filtered");
   const townDir = await findTown(town);
   const links = await loadLinks(townDir);

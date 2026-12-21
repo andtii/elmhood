@@ -60,6 +60,7 @@ import { mapState, mapToggle } from '../map/store.ts';
 import { obstaclesAt } from '../map/landingTiles.ts';
 import { besideSpot, landingSpot } from '../map/landing.ts';
 import { closePanel, isOpen, openPanel, togglePanel } from '../hud/panels.ts';
+import { mayFly } from '../account/members.ts';
 import { eventsUi } from '../events/store.ts';
 import { hub } from '../games/hub.ts';
 import { lobbyScreen } from '../games/lobbyScreen.ts';
@@ -527,10 +528,11 @@ export const Player = component((ctx) => {
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
         if (sk.on && (input.justPressed('fly') || boardPress.trick)) sk.input.flip = true;
-        else if ((input.justPressed('fly') || touch.flyPressed) && !inRound && !busUi.riding && !onTrain() && !linbana.ride) { if (ride) getOff(b); if (sk.on) sk.stepOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
+        else if ((input.justPressed('fly') || touch.flyPressed) && mayFly() && !inRound && !busUi.riding && !onTrain() && !linbana.ride) { if (ride) getOff(b); if (sk.on) sk.stepOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
         boardPress.trick = false;
         sk.input.grab = sk.on && input.isDown('wave');
-        if (inRound && flying) { flying = false; hud.flying = false; }
+        // flying is off while a game is played, and for anybody who isn't an admin (signed out, say)
+        if ((inRound || !mayFly()) && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
         if (input.justPressed('bus2')) seatPress.pressed = true;   // Z: sit down, get up (seats/)
         if (input.justPressed('bike') && rideUi.main) { ridePress.main = true; lookIn = 0; } // at a train's door, on a train (trains/riding.ts)

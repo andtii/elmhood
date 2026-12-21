@@ -232,7 +232,7 @@
 .ti-ticket.pass .tk-head { background: #1F5FA8; }
 .tk-perks { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 15px; }
 .tk-perks li { display: flex; gap: 10px; align-items: baseline; }
-.tk-perks li::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--smorgul); transform: rotate(45deg) translateY(-1px); }
+.tk-perks .perk-icon { flex: none; width: 1.4em; text-align: center; }
 .tk-signin { display: grid; gap: 14px; }
 .title .tk-signin .sign-in { border: 0; padding: 0; gap: 10px; }
 .title .tk-signin .sign-in input:not([type=checkbox]) { height: 52px; border: 3px solid #2E3A5C22; border-radius: 16px; font: 600 18px Fredoka, system-ui, sans-serif; }

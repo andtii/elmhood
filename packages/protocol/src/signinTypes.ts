@@ -25,8 +25,9 @@ export type AccountInfo = {
     role: Role;
     name: string;
     methods: SignInMethod[];
-    /** what this server has set up; all false: signing in is off */
-    can: { email: boolean; google: boolean; passkey: boolean };
+    /** what this server has set up; all false: signing in is off. `members`: talking, writing in a
+     *  chat, the top lists and the wardrobe are for accounts (members.ts) */
+    can: { email: boolean; google: boolean; passkey: boolean; members?: boolean };
 };
 
 /** After signing in: the same reply as POST /api/join, for `hello`. `created`: the account is new. */

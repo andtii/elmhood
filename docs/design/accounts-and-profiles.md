@@ -1,6 +1,10 @@
 # Accounts and profiles: design proposal
 
 Status: decided (section 10). Stage 1, signed guest identity, is built (AGENTS.md section 20).
+**Changed 2026-12-21 (the owner):** voice is for accounts only, not for guests after a 13+ check
+(Q1 below): signing up asks 13+, so every member has answered it. Writing in a chat, the arcade's
+top lists and the wardrobe are for accounts too; a guest gets a figure of its own. AGENTS.md
+section 20, "Members only".
 Where stage 1 differs from this text: names may be 2 characters (Bo, Li, Ed are real names);
 `Peer`s ride in the snapshot (`peers`) rather than as separate `peer` messages, so a client never
 sees an entity before it knows who it is; a new `JOIN_KEY` restarts the game server instead of

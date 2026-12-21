@@ -6,6 +6,7 @@
 // to reach the other side). After MIC_IDLE ms off the mic is closed entirely: the track is detached
 // from the calls and the browser's recording indicator goes off.
 import { signal } from 'sigx';
+import { stopGuest } from '../account/members.ts';
 
 /** Voice HUD state (VoicePanel.tsx, TouchControls). */
 export const voiceHud = signal({
@@ -100,7 +101,11 @@ export async function updateTalk() {
 export const micTrack = () => track;
 
 /** The mic on (heard by those near, and in a call) or off. */
-export function setMic(on: boolean) { if (voiceHud.on !== on) { voiceHud.on = on; updateTalk(); } }
+export function setMic(on: boolean) {
+    // voice is for members where accounts can be made: a guest is shown how to become one
+    if (on && stopGuest('voice')) return;
+    if (voiceHud.on !== on) { voiceHud.on = on; updateTalk(); }
+}
 export function toggleMic() { setMic(!voiceHud.on); }
 
 /** Stop everything (leaving the page / unmounting). */

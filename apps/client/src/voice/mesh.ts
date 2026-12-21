@@ -19,6 +19,7 @@ import { vlog } from './diag.ts';
 import { ice } from './ice.ts';
 import { apart } from './apart.ts';
 import { sameWorld } from '../adventure/wear.ts';
+import { isHeldBack, mayTalkTo } from '../account/members.ts';
 
 export const peers = new Map<number, Peer>();
 /** Ids of the players heard speaking right now (RemotePlayers shows an indicator). */
@@ -81,7 +82,9 @@ export function selectTick() {
         callPeers(inCall, wanted);
         return settle(myId, now);
     }
-    for (const id of remotes.keys()) {
+    const shut = isHeldBack();
+    for (const [id, r] of remotes) {
+        if (shut || !mayTalkTo(r.guest)) continue;
         const d = distanceTo(id);
         if (!(d <= VOICE.dropRadius)) continue;
         if (n < cands.length) { cands[n].id = id; cands[n].d = d; } else cands.push({ id, d });

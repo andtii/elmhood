@@ -16,6 +16,7 @@ import { Arcades, ArcadeSend } from "./arcade";
 import { CourtSend } from "./court";
 import { LiveMatch, Placed, MatchEnd } from "./matches";
 import { cleanChat } from "../../packages/protocol/src/chat";
+import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
@@ -261,6 +262,12 @@ export class World {
   private arcades: Arcades = new Arcades();
   /** the words a chat line may not hold (none without a list) */
   words: WordFilter = new WordFilter("");
+  /**
+   * Sign-in is offered (MEMBERS_ONLY from the Worker): talking and writing are for accounts, so a guest
+   * neither signals voice nor starts a chat or writes in one; joining one to read is open. Off in
+   * dev mode and wherever nobody can make an account, where everybody is a guest.
+   */
+  membersOnly: bool = false;
   /** loose physics bodies (bodies.velt) */
   bodies: Bodies = new Bodies();
   /** car traffic (packages/traffic), null without a road graph */
@@ -1088,6 +1095,10 @@ export class World {
       if (this.hideseek.playing(id)) {
         return { error: "ingen chatt under kurragömma", chat: -1, text: "", to: [] };
       }
+      // a guest may join a chat to read it, not start one
+      if (action == "start" && this.membersOnly && (this.members.get(id)?.guest ?? true)) {
+        return { error: CHAT_MEMBERS, chat: -1, text: "", to: [] };
+      }
       const pos = this.chatPositions();
       const err = action == "start" ? this.chats.start(id, pos) : this.chats.join(id, cid, pos);
       return err == null ? none : { error: err, chat: -1, text: "", to: [] };
@@ -1098,6 +1109,9 @@ export class World {
     const mine = this.chats.chatOf(id);
     if (mine < 0) {
       return { error: "du är inte med i någon chatt", chat: -1, text: "", to: [] };
+    }
+    if (this.membersOnly && (this.members.get(id)?.guest ?? true)) {
+      return { error: CHAT_MEMBERS, chat: -1, text: "", to: [] };
     }
     if (!this.chats.allow(id, now)) {
       return { error: "du skriver för fort, vänta lite", chat: -1, text: "", to: [] };
@@ -1527,6 +1541,10 @@ export class World {
     const o = this.members.get(to);
     if (o == null) {
       return { type: "refused", error: `no player ${to}` };
+    }
+    // voice is for accounts: a guest neither calls nor is called
+    if (this.membersOnly && (m.guest || o.guest)) {
+      return { type: "refused", error: VOICE_MEMBERS };
     }
     // members of one call reach each other anywhere in town (calls.velt)
     if (!this.calls.together(from, to) && (!m.hasState || !o.hasState || tileDistance(m.tile, o.tile) > INTEREST)) {

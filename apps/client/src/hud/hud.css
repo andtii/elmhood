@@ -16,12 +16,19 @@
 .hud.perf-small { --perf-h: 32px; }
 /* where you are (zone A, under you) reaches to the middle on a phone held upright: the banner goes below it */
 /* (not where a game hides zone A: disc golf's round and the court set their own; and no more than .hud, so a game's own slot wins) */
+/* and so does a guest's "Bli medlem" under you (--join-h: its height and gap, 0 without it) */
 @media (max-width: 700px) {
-  :where(body:not(.dg-round):not(.court-play)) .hud:where(:has(.hud-where)) { --banner-top: calc(var(--edge-t) + var(--chip) + 6px + var(--where-h) + 8px); }
+  :where(body:not(.dg-round):not(.court-play)) .hud:where(:has(.join-chip)) { --banner-top: calc(var(--edge-t) + var(--chip) + var(--join-h) + 8px); }
+  :where(body:not(.dg-round):not(.court-play)) .hud:where(:has(.hud-where)) { --banner-top: calc(var(--edge-t) + var(--chip) + var(--join-h) + 6px + var(--where-h) + 8px); }
   /* and below the debug readout (F3) when that shows too */
-  :where(body:not(.dg-round):not(.court-play)) .hud:where(:has(.hud-where):has(.hud-debug)) { --banner-top: calc(var(--edge-t) + var(--chip) + 6px + var(--where-h) + 6px + 21px + 8px); }
+  :where(body:not(.dg-round):not(.court-play)) .hud:where(:has(.hud-where):has(.hud-debug)) { --banner-top: calc(var(--edge-t) + var(--chip) + var(--join-h) + 6px + var(--where-h) + 6px + 21px + 8px); }
 }
-.hud { --where-h: 26px; }
+.hud { --where-h: 26px; --join-h: 0px; }
+.hud:has(.join-chip) { --join-h: 32px; }
+/* a guest's way to become a member (account/members.ts): small, under you */
+.chip.join-chip { height: 26px; padding: 0 10px 0 4px; gap: 6px; border-radius: 999px; background: #F2C14Ee6; color: #2E3A5C; font-size: 13px; }
+.chip.join-chip:hover { background: #F2C14E; }
+.join-guest { padding: 1px 7px; border-radius: 999px; background: #2E3A5C26; font-weight: 400; font-size: 12px; }
 /* on a phone held upright it takes the width the banner has: the banner goes below it, and it makes way for a panel */
 @media (max-width: 700px) {
   .hud.perf { --banner-top: calc(var(--perf-top) + var(--perf-h) + 8px); }

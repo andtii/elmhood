@@ -5,7 +5,8 @@
 
 import { jsonReply, notOurs } from './api.ts';
 import { checkName, type Blocklist } from './names.ts';
-import { decodeLook, encodeLook } from './look.ts';
+import { decodeLook, encodeLook, randomLook, seededRandom } from './look.ts';
+import { GUEST_CODE, LOOK_MEMBERS } from './members.ts';
 import { hmacText, newPid, newSecret, sha256Hex, signJoinToken, TOKEN_SECONDS, type JoinClaims, type PlayerKind } from './jointoken.ts';
 
 export const JOIN_PATH = '/api/join';
@@ -24,7 +25,8 @@ export type ProfileRequest = { name?: string; look?: string };
  *  `look` a look code, '' if none). */
 export type JoinReply = { token: string; pid: string; name: string; look: string; kind: PlayerKind; exp: number };
 /** Every refusal: `error` in Swedish, for the join form. */
-export type JoinError = { error: string };
+/** `code: 'guest'`: only members may do that here (members.ts) */
+export type JoinError = { error: string; code?: typeof GUEST_CODE };
 
 export type PlayerRow = {
     id: string;              // internal, never sent to other players
@@ -101,7 +103,12 @@ export type JoinConfig = {
     allowJoin?: (sessionHash: string) => Promise<boolean>;
     /** false when this session changes its profile too often */
     allowProfile?: (sessionHash: string) => Promise<boolean>;
+    /** accounts can be made here, so the wardrobe is theirs: a guest wears the figure it was given (members.ts) */
+    members?: boolean;
 };
+
+/** The figure a guest is given where the wardrobe is for members: steady for its public id. */
+export const guestLook = (pid: string) => encodeLook(randomLook(seededRandom(pid)));
 
 /** A look code as stored: the canonical code of a valid look (old 'k1' codes are rewritten), or null. */
 export function cleanLookCode(code: unknown): string | null {
@@ -154,7 +161,8 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
         if (await store.accountHasName(wanted.key, '')) return json({ error: NAME_HAS_ACCOUNT }, 409);
         secret = newSecret();
         hash = await sha256Hex(secret);
-        p = { id: newSecret().slice(0, 22), pid: newPid(), kind: 'guest', name: wanted.name, nameKey: wanted.key, look: deviceLook ?? '', ...PLAIN };
+        const pid = newPid();
+        p = { id: newSecret().slice(0, 22), pid, kind: 'guest', name: wanted.name, nameKey: wanted.key, look: cfg.members ? guestLook(pid) : deviceLook ?? '', ...PLAIN };
         await store.create(p, hash, sec);
         fresh = true;
     } else {
@@ -173,9 +181,11 @@ export async function handleJoin(req: Request, store: PlayerStore, cfg: JoinConf
         // someone made an account with the name this guest had: it's the account's now
         if (p.kind === 'guest' && (await store.accountHasName(p.nameKey, p.id))) return json({ error: NAME_HAS_ACCOUNT }, 409);
         // a profile from before looks were kept: this device's figure becomes the profile's
-        if (!p.look && deviceLook) {
-            await store.setLook(p.id, deviceLook, sec);
-            p = { ...p, look: deviceLook };
+        // (where the wardrobe is for members, a guest without one is given one instead)
+        const missing = !p.look ? (cfg.members && p.kind === 'guest' ? guestLook(p.pid) : deviceLook) : null;
+        if (missing) {
+            await store.setLook(p.id, missing, sec);
+            p = { ...p, look: missing };
         }
         await store.seen(p.id, hash, sec);
     }
@@ -217,6 +227,7 @@ export async function handleProfile(req: Request, store: PlayerStore, cfg: JoinC
     if (wanted && !wanted.ok) return json({ error: wanted.error }, 400);
     const look = body.look === undefined ? null : cleanLookCode(body.look);
     if (body.look !== undefined && !look) return json({ error: 'Okänd figur.' }, 400);
+    if (look && look !== p.look && cfg.members && p.kind !== 'account') return json({ error: LOOK_MEMBERS, code: GUEST_CODE }, 403);
     if (wanted && wanted.key === p.nameRefused) return json({ error: NAME_REFUSED }, 400);
     if (wanted && wanted.name !== p.name) {
         if (wanted.key !== p.nameKey && (await store.accountHasName(wanted.key, p.id))) return json({ error: 'Det namnet tillhör ett konto. Välj ett annat.' }, 409);

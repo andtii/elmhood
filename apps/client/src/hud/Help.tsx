@@ -5,6 +5,7 @@ import { TOUCH } from '../device.ts';
 import { VOICE } from '../config.ts';
 import { Icon } from './icons.tsx';
 import { closePanel, isOpen } from './panels.ts';
+import { mayFly } from '../account/members.ts';
 
 const MIC = VOICE.micKey.replace(/^Key/, '');
 const KEYS: [string, string][] = [
@@ -28,7 +29,8 @@ const TOUCHES: [string, string][] = [
 
 export const Help = component(() => () => {
     if (!isOpen('help')) return null;
-    const rows = TOUCH ? TOUCHES : KEYS;
+    // flying is an admin's: nobody else is told of it
+    const rows = (TOUCH ? TOUCHES : KEYS).filter(([k]) => mayFly() || k !== 'F').map(([k, w]): [string, string] => [k, mayFly() ? w : w.replace(' (flygande: upp)', '').replace(', flyg,', ',')]);
     return (
         <section class="panel hud-help" aria-label="Hjälp" onPointerDown={(e: Event) => e.stopPropagation()}>
             <header class="menu-head"><b>{TOUCH ? 'Så spelar du' : 'Tangenter'}</b><button class="x" aria-label="Stäng" onClick={() => closePanel('help')}><Icon name="close" size={18} /></button></header>
