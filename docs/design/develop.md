@@ -64,3 +64,11 @@ A fine-grained token for this repository only, with **Issues: read and write** a
 ![Sending to Claude](develop-claude.jpg)
 
 ![The banner in the game](develop-in-game.jpg)
+
+## Pull requests on their epic
+
+A pull request that doesn't say `Del av #n` gets that line when its CI starts (workflow `pr → epic`, `tools/scripts/pr-epic.ts`). Which epic: an issue it names that is an epic, or the epic of an issue it names; else the epic most of its changed files are about, by path (`EPIC_PATHS` in `packages/protocol/src/prEpic.ts`: trains and buses Fordon och resor, radio and music Musik och ljud, games In game games, tiles near the station Världen and far out Utökning av samhällen, and so on). On a tie, or files that are about nothing in particular, it writes nothing. The line says it was set automatically, and anyone may change it. The board then shows the pull request on the epic (`pullsNaming`).
+
+Anyone making an epic on the board can name its folders ("Mappar i repot", one per line). They go in the issue as a section `### Mappar` with one path per line, anyone can change them on GitHub, and the workflow reads them from the open epics each time, before the paths in the code. The epic's card says which folders are its.
+
+![A new epic with its folders](develop-epic-folders.jpg)

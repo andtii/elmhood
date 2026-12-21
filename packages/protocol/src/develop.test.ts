@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PLAIN, SESSION_COOKIE, type Role } from './accounts.ts';
 import { memoryAdminStore } from './admin.ts';
 import { cachedGitHub, cardsOf, routineClaude, categoryOf, claudeText, CLAUDE_LABEL, handleDevelop, memoryAssignments, parentOf, PROGRESS_LABEL, pullsNaming, statusOf, taskMail, workType, type Claude, type DevelopStore, type GhIssueRow, type GhPullRow, type GitHub, type Mail } from './develop.ts';
-import { checklistOf, newIssueText, textOf, withCheck, withEpic, type DevelopView, type IssueView, type MyTasks } from './developTypes.ts';
+import { checklistOf, newIssueText, pathsOf, textOf, withCheck, withEpic, type DevelopView, type IssueView, type MyTasks } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import type { Via } from './signin.ts';
@@ -333,6 +333,12 @@ test('creating issues, tying them to epics and ticking a checklist', async () =>
     assert.equal((await anna.post('/create', { type: 'epic', title: 'Inne i', epic: 4 })).status, 400);
     assert.equal((await anna.post('/create', { type: 'story', title: 'x' })).status, 400);
     assert.equal((await anna.post('/create', { type: 'task', title: 'Något' })).status, 400);
+    // an epic's own folders, for pull requests (prEpic.ts); a story's are ignored, a bad one refused
+    const tunnels = await (await anna.post('/create', { type: 'epic', title: 'Tunnlar', text: '', paths: ['apps/client/src/tunnels/'] })).json() as { n: number };
+    assert.deepEqual(pathsOf((await w.gh.issue(tunnels.n))!.body), ['apps/client/src/tunnels/']);
+    const story = await (await anna.post('/create', { type: 'story', title: 'En tunnel', text: '', paths: ['apps/'] })).json() as { n: number };
+    assert.deepEqual(pathsOf((await w.gh.issue(story.n))!.body), []);
+    assert.equal((await anna.post('/create', { type: 'epic', title: 'Fel', paths: ['../etc'] })).status, 400);
     // the checklist
     assert.equal((await anna.post('/check', { n: 4, i: 1, done: true })).status, 200);
     assert.deepEqual(checklistOf((await w.gh.issue(4))!.body!).map((x) => x.done), [false, true]);

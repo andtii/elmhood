@@ -2,7 +2,7 @@
 // in three columns, by work type and category, assigned to admins and handed to Claude. Design: docs/design/develop.md. Every
 // rule is the server's (packages/protocol/src/develop.ts); here it only shows and asks.
 import { component } from 'sigx';
-import { CATEGORY_NAMES, checklistOf, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
+import { CATEGORY_NAMES, checklistOf, pathsOf, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
 import { call } from '../admin/api.ts';
 
 const EVERY = 30_000;
@@ -30,7 +30,7 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
         /** filters */
         type: '' as '' | WorkType, category: '' as '' | Category, who: '' as Who, text: '', epic: '' as EpicPick,
         /** the form for a new issue */
-        making: false, newType: 'story' as WorkType, newTitle: '', newText: '', newChecks: '', newEpic: 0,
+        making: false, newType: 'story' as WorkType, newTitle: '', newText: '', newChecks: '', newEpic: 0, newPaths: '',
         /** on a phone one column at a time */
         column: 'backlog' as Status,
         moreDone: false,
@@ -167,12 +167,13 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
     };
 
     const startNew = (type: WorkType, epic = 0) => {
-        ui.making = true; ui.newType = type; ui.newTitle = ''; ui.newText = ''; ui.newChecks = ''; ui.newEpic = epic; ui.error = ''; ui.note = '';
+        ui.making = true; ui.newType = type; ui.newTitle = ''; ui.newText = ''; ui.newChecks = ''; ui.newEpic = epic; ui.newPaths = ''; ui.error = ''; ui.note = '';
     };
     const makeIssue = (v: DevelopView) => {
         const checks = ui.newChecks.split('\n').map((x) => x.trim()).filter(Boolean);
         const epic = ui.newType !== 'epic' && ui.newEpic ? ui.newEpic : null;
-        void send<{ n: number }>('/create', { type: ui.newType, title: ui.newTitle, text: ui.newText, checks, epic }, `${WORK_TYPE_NAMES[ui.newType]} skapad.`).then((r) => {
+        const paths = ui.newType === 'epic' ? ui.newPaths.split('\n').map((x) => x.trim()).filter(Boolean) : [];
+        void send<{ n: number }>('/create', { type: ui.newType, title: ui.newTitle, text: ui.newText, checks, epic, paths }, `${WORK_TYPE_NAMES[ui.newType]} skapad.`).then((r) => {
             if (!r) return;
             ui.making = false;
             ui.note = `${WORK_TYPE_NAMES[ui.newType]} #${r.n} är skapad${epic && epicOf(v, epic) ? ` i ${epicOf(v, epic)!.title}` : ''}.`;
@@ -196,6 +197,9 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                     <label>{ui.newType === 'epic' ? 'Delmål och definition of done, en per rad' : 'Klart när (valfritt), en per rad'}
                         <textarea rows={ui.newType === 'epic' ? 6 : 3} value={ui.newChecks} onInput={(e: Event) => { ui.newChecks = (e.target as HTMLTextAreaElement).value; }} />
                     </label>
+                    {ui.newType === 'epic' && <label>Mappar i repot (valfritt), en per rad: pull requests som mest ändrar filer där kopplas till epicen av sig själva
+                        <textarea rows={3} placeholder={'apps/client/src/radio/\ntown/radio/'} value={ui.newPaths} onInput={(e: Event) => { ui.newPaths = (e.target as HTMLTextAreaElement).value; }} />
+                    </label>}
                     {ui.newType !== 'epic' && <label>Epic
                         <select onChange={(e: Event) => { ui.newEpic = Number((e.target as HTMLSelectElement).value); }}>
                             <option value="0" selected={!ui.newEpic}>Ingen</option>
@@ -220,7 +224,7 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
 
     /** an epic opened: what it is for, its checklist to tick, its issues */
     const epicBody = (v: DevelopView, c: Card, i: IssueView) => {
-        const list = checklistOf(i.body), parts = v.cards.filter((x) => x.of === c.n);
+        const list = checklistOf(i.body), parts = v.cards.filter((x) => x.of === c.n), folders = pathsOf(i.body);
         return <>
             <p class="ad-text">{textOf(i.body) || 'Ingen beskrivning.'}</p>
             <div class="dv-checks"><b>Delmål och definition of done</b>
@@ -228,6 +232,7 @@ export const Develop = component<{ lost: () => void }>((ctx) => {
                     <li><label class="dv-tick"><input type="checkbox" checked={k.done} disabled={ui.busy} onChange={(e: Event) => tick(c, at, (e.target as HTMLInputElement).checked)} /><span class={k.done ? 'done' : ''}>{k.text}</span></label></li>
                 ))}</ul> : <p class="dv-sub">Ingen checklista än: skriv `- [ ] något` på egna rader i issuet på GitHub.</p>}
             </div>
+            {folders.length > 0 && <p class="dv-sub">Pull requests i {folders.map((f, k) => <>{k ? ', ' : ''}<code>{f}</code></>)} kopplas hit av sig själva.</p>}
             <div class="dv-checks"><b>Issues i epicen ({parts.length})</b>
                 {parts.length ? <ul class="dv-parts">{parts.map((x) => (
                     <li><button class="dv-part" onClick={() => void openCard(x.n)}><span class={`dv-type ${x.type}`}>{WORK_TYPE_NAMES[x.type]}</span> #{x.n} {x.title} <small>{STATUS_NAMES[x.status]}</small></button></li>

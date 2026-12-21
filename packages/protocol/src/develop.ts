@@ -11,7 +11,7 @@ import { githubRest, orNull } from './githubRest.ts';
 import { isJson, jsonReply, sameOrigin } from './api.ts';
 import { cookieValue, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { staffOf, type AdminStore } from './admin.ts';
-import { checklistOf, DEVELOP_PATH, NEW_ISSUE, newIssueText, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type Status, type Task, type WorkType } from './developTypes.ts';
+import { checklistOf, DEVELOP_PATH, epicLineOf, isRepoPath, NEW_ISSUE, newIssueText, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type Status, type Task, type WorkType } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { NOTE_LABEL } from './noteIssues.ts';
 import { DONE_LABEL, partOf, wishTitle } from './wishes.ts';
@@ -128,8 +128,7 @@ const labelNames = (i: { labels: GhLabel[] }) => i.labels.map((l) => (typeof l =
 
 /** "Del av #12" or "Önskat i #12" on a line of its own: it is a part of #12. */
 export function parentOf(body: string | null): number | undefined {
-    const m = /^\s*Del av #(\d{1,7})\b/im.exec(body ?? '');
-    return m ? Number(m[1]) : partOf(body);
+    return epicLineOf(body) ?? partOf(body);
 }
 
 /** A pattern of whole words (Swedish letters count as letters, which \\b doesn't know); `*` at the
@@ -420,20 +419,24 @@ async function epicIssue(c: Ctx, n: number): Promise<boolean> {
     return cardsOf([i], [], new Map())[0]?.type === 'epic' || labelNames(i).includes(TYPE_LABELS.epic);
 }
 
-/** {type, title, text, checks?: string[], epic?: n}: a new issue with its type's label; a story or
- *  a bug may be part of an epic, an epic gets its checklist (its plan, or what done means). */
+/** {type, title, text, checks?: string[], epic?: n, paths?: string[]}: a new issue with its type's
+ *  label; a story or a bug may be part of an epic, an epic gets its checklist (its plan, or what done
+ *  means) and its folders (pull requests changing them are put on it, prEpic.ts). */
 async function create(c: Ctx): Promise<Response> {
     const type = c.body.type as WorkType;
     if (!WORK_TYPES.includes(type)) return refuse(400, 'Vilken typ?');
     const title = line(c.body.title, NEW_ISSUE.title);
     if ([...title].length < 3) return refuse(400, 'Skriv en titel.');
     const checks = Array.isArray(c.body.checks) ? c.body.checks.slice(0, NEW_ISSUE.checks).map((x) => line(x, NEW_ISSUE.check)).filter(Boolean) : [];
+    const paths = type === 'epic' && Array.isArray(c.body.paths) ? c.body.paths.slice(0, NEW_ISSUE.paths).map((x) => line(x, NEW_ISSUE.path)).filter(Boolean) : [];
+    const wrong = paths.find((p) => !isRepoPath(p));
+    if (wrong) return refuse(400, `”${wrong}” är ingen mapp i repot (till exempel apps/client/src/radio/).`);
     const epic = c.body.epic === null || c.body.epic === undefined ? null : issueNumber(c.body.epic);
     if (c.body.epic != null && !epic) return refuse(400, 'Vilken epic?');
     if (epic && type === 'epic') return refuse(400, 'En epic kan inte vara del av en annan epic.');
     try {
         if (epic && !(await epicIssue(c, epic))) return refuse(400, `#${epic} är ingen epic.`);
-        const n = await c.gh.create(title, newIssueText(text(c.body.text, NEW_ISSUE.text), checks, epic), [TYPE_LABELS[type]]);
+        const n = await c.gh.create(title, newIssueText(text(c.body.text, NEW_ISSUE.text), checks, epic, paths), [TYPE_LABELS[type]]);
         return jsonReply({ ok: true, n });
     } catch { return NO_GITHUB(); }
 }

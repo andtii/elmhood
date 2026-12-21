@@ -1,0 +1,36 @@
+# Each open pull request on its epic (tools/scripts/pr-epic.ts, packages/protocol/src/prEpic.ts): one
+# without a line `Del av #n` gets one, from the epic of an issue it names, else from what its files
+# are about, and the develop board (Dev in the admin page) shows it on that epic. Uses this workflow's
+# own token: nothing to set up.
+#
+# A pull request is noticed when its CI starts (workflow_run), which runs main's version of this file
+# and of the script: the pull request's own code is never checked out or run here. (GitHub blocks
+# pull_request_target in public repositories.)
+name: pr → epic
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+  pull-requests: write
+concurrency:
+  group: pr-epic
+  cancel-in-progress: false
+jobs:
+  epic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/scripts/pr-epic.ts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
