@@ -1,5 +1,0 @@
-.new-version { position: absolute; top: var(--banner-top); left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 6px 5px 14px; border-radius: 999px; background: #2E3A5Cf2; color: #F6EFE4; font: 15px Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; box-shadow: 0 4px 16px #0004; pointer-events: auto; }
-.new-version span { overflow: hidden; text-overflow: ellipsis; }
-.new-version button { border: 0; border-radius: 999px; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; }
-.nv-reload { padding: 5px 12px; background: #F2C14E; color: #1d2742; }
-.nv-close { width: 28px; height: 28px; padding: 0; background: transparent; color: #F6EFE4; }

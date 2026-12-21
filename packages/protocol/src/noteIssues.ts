@@ -6,6 +6,7 @@
 //
 // `syncIssues` reconciles instead of reacting to single events, so a note whose issue failed gets its
 // issue on a later run, and a note taken down meanwhile is closed then.
+import { githubRest } from './githubRest.ts';
 import type { Note } from './notes.ts';
 
 export const NOTE_MILESTONE = 'Anslagstavlan';
@@ -62,21 +63,8 @@ export function issueBody(note: Note): string {
     ].join('\n');
 }
 
-async function gh<T>(cfg: IssueConfig, method: string, path: string, body?: unknown): Promise<T> {
-    const r = await cfg.fetch(`https://api.github.com/repos/${cfg.repo}${path}`, {
-        method,
-        headers: {
-            authorization: `Bearer ${cfg.token}`,
-            accept: 'application/vnd.github+json',
-            'x-github-api-version': '2022-11-28',
-            'user-agent': 'elmhood-notes',
-            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (!r.ok) throw new Error(`GitHub ${method} ${path}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-    return (await r.json()) as T;
-}
+const gh = <T>(cfg: IssueConfig, method: string, path: string, body?: unknown): Promise<T> =>
+    githubRest({ repo: cfg.repo, token: cfg.token, userAgent: 'elmhood-notes', fetch: cfg.fetch })<T>(method, path, body);
 
 /** The milestone's number: remembered, else found by title, else made. */
 async function milestoneNumber(cfg: IssueConfig, store: IssueStore): Promise<number> {

@@ -5,7 +5,7 @@
 import { component } from 'sigx';
 import { DEVELOP_PATH, type MyTasks, type Task } from '@elmhood/protocol';
 import { account } from '../account/store.ts';
-import './tasks.css';
+import { Banner } from '../hud/Banner.tsx';
 
 const EVERY = 5 * 60_000;
 
@@ -38,12 +38,6 @@ export const TaskNotice = component((ctx) => {
         if (!ui.asked && account.info?.role === 'admin') { ui.asked = true; void ask(); }
         const t = ui.tasks[0];
         if (!t) return null;
-        return (
-            <div class="task-notice" role="status">
-                <span><b>Dags att jobba!</b> Issue #{t.n} är tilldelat dig{t.by ? ` av ${t.by}` : ''}: {t.title}</span>
-                <button class="tn-open" onClick={() => done(t, true)}>Öppna</button>
-                <button class="tn-close" aria-label="Okej" onClick={() => done(t, false)}>✕</button>
-            </div>
-        );
+        return <Banner lead="Dags att jobba!" text={`Issue #${t.n} är tilldelat dig${t.by ? ` av ${t.by}` : ''}: ${t.title}`} act="Öppna" onAct={() => done(t, true)} closeLabel="Okej" onClose={() => done(t, false)} />;
     };
 });

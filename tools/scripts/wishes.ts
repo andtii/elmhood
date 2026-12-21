@@ -10,28 +10,16 @@ import {
   type ClaimText, type GhIssue, type GhPull,
 } from '../../packages/protocol/src/wishes.ts';
 import { readNews } from './newsFiles.ts';
+import { githubRest, orNull } from '../../packages/protocol/src/githubRest.ts';
 
 const print = process.argv.includes('--print');
 const repo = process.env.GITHUB_REPOSITORY || 'andtii/elmhood';
 const token = process.env.GITHUB_TOKEN || (print ? execFileSync('gh', ['auth', 'token'], { encoding: 'utf8' }).trim() : '');
 if (!token) { console.error('GITHUB_TOKEN is not set'); process.exit(1); }
 
-class HttpError extends Error {
-  status: number;
-  constructor(status: number, msg: string) { super(msg); this.status = status; }
-}
-
-async function gh<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(`https://api.github.com/repos/${repo}${path}`, {
-    method,
-    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'elmhood-wishes' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!r.ok) throw new HttpError(r.status, `GitHub ${method} ${path}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-  return (await r.json()) as T;
-}
+const gh = githubRest({ repo, token, userAgent: 'elmhood-wishes' });
 /** null where there is none */
-const maybe = <T>(p: Promise<T>) => p.catch((e) => { if (e instanceof HttpError && e.status === 404) return null; throw e; });
+const maybe = orNull;
 
 async function all<T>(path: string): Promise<T[]> {
   const out: T[] = [];

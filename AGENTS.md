@@ -1786,7 +1786,9 @@ In the forests around town mushrooms grow at random in their season, to be found
 | Assignments in D1, the daily forgetting | `deploy/cloudflare/src/develop.ts` |
 | `/api/develop` and the page only for admins | `deploy/cloudflare/src/worker.ts` (`developApi`, `developPage`) |
 | The page | `apps/client/develop/index.html`, `apps/client/src/develop/` (sign-in shared with /admin/: `src/admin/Gate.tsx`) |
-| The banner in the game ("Dags att jobba!") | `apps/client/src/tasks/TaskNotice.tsx` |
+| The banner in the game ("Dags att jobba!"), in the HUD's one banner (`hud/Banner.tsx`, also "En ny version av spelet finns") | `apps/client/src/tasks/TaskNotice.tsx` |
+| GitHub's REST API, one way for the board, the notice board's notes and the wishes | `packages/protocol/src/githubRest.ts` |
+| Tables made once per Worker isolate (`onceSchema`, also photos) | `deploy/cloudflare/src/schema.ts` |
 
 - **GitHub is the state.** The labels say the type (`epic`, `story`, `bug`; else it is guessed) and `pågår`; closed issues are Klart. An open pull request that names `#n` (as "Önskan: #n" does) puts its issue in Pågår, and so does the label `claude`. Only the assignments are kept by the game (D1, `privacy.ts` says so).
 - **Who gets in:** the page is served only to an admin's session (anyone else gets the 404 page), and every call under `/api/develop` wants an admin signed in with a passkey within 12 hours, as `/api/admin`. `/api/develop/mine` and `/seen` answer an admin about their own assignments and nobody else anything.

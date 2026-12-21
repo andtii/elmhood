@@ -7,6 +7,7 @@
 // GitHub is the state of an issue: its labels say the type (`epic`, `story`, `bug`) and whether it is
 // being worked on (`pågår`), and closing it puts it in Klart. Only who it is assigned to on this
 // board is ours (D1), because the admins are accounts in the game, not people on GitHub.
+import { githubRest, orNull } from './githubRest.ts';
 import { isJson, jsonReply, sameOrigin } from './api.ts';
 import { cookieValue, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { staffOf, type AdminStore } from './admin.ts';
@@ -57,37 +58,27 @@ export interface GitHub {
 /** GitHub's REST API for one repository, with a fine-grained token (Issues: read and write,
  *  Pull requests: read). */
 export function restGitHub(repo: string, token: string, fetcher: typeof fetch = fetch): GitHub {
-    const call = async <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => {
-        const r = await fetcher(`https://api.github.com/repos/${repo}${path}`, {
-            method: init.method ?? 'GET',
-            headers: {
-                authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28',
-                'user-agent': 'elmhood-develop', ...(init.body ? { 'content-type': 'application/json' } : {}),
-            },
-            ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-        });
-        if (r.status === 404 && (init.method ?? 'GET') === 'GET') return null as T;
-        if (!r.ok) throw new Error(`GitHub ${r.status} on ${path.split('?')[0]}`);
-        return (r.status === 204 ? null : await r.json()) as T;
-    };
+    const gh = githubRest({ repo, token, userAgent: 'elmhood-develop', fetch: fetcher });
+    const call = <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> => gh<T>(init.method ?? 'GET', path, init.body);
+    const get = <T>(path: string) => orNull(call<T>(path));
     return {
         repo,
         async issues(most) {
             const all: GhIssueRow[] = [];
             for (let page = 1; all.length < most && page <= 10; page++) {
-                const rows = await call<GhIssueRow[]>(`/issues?state=all&sort=updated&direction=desc&per_page=100&page=${page}`) ?? [];
+                const rows = await get<GhIssueRow[]>(`/issues?state=all&sort=updated&direction=desc&per_page=100&page=${page}`) ?? [];
                 all.push(...rows);
                 if (rows.length < 100) break;
             }
             return all.slice(0, most);
         },
-        pulls: async () => await call<GhPullRow[]>(`/pulls?state=open&per_page=100`) ?? [],
-        issue: (n) => call<GhIssueRow | null>(`/issues/${n}`),
-        comments: async (n) => await call<GhComment[]>(`/issues/${n}/comments?per_page=100`) ?? [],
+        pulls: async () => await get<GhPullRow[]>(`/pulls?state=open&per_page=100`) ?? [],
+        issue: (n) => get<GhIssueRow>(`/issues/${n}`),
+        comments: async (n) => await get<GhComment[]>(`/issues/${n}/comments?per_page=100`) ?? [],
         async labels(n, add, remove) {
             if (add.length) await call(`/issues/${n}/labels`, { method: 'POST', body: { labels: add } });
             for (const l of remove) {
-                try { await call(`/issues/${n}/labels/${encodeURIComponent(l)}`, { method: 'DELETE' }); } catch (e) { if (!(e as Error).message.includes('404')) throw e; }
+                await orNull(call(`/issues/${n}/labels/${encodeURIComponent(l)}`, { method: 'DELETE' }));
             }
         },
         async setOpen(n, open) { await call(`/issues/${n}`, { method: 'PATCH', body: open ? { state: 'open' } : { state: 'closed', state_reason: 'completed' } }); },

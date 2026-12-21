@@ -2,18 +2,15 @@
 // issue is assigned to, in D1 next to the players (players.ts). The daily cron forgets assignments of players who are gone, and those of
 // players who are no longer admins.
 import type { Assignment, DevelopStore } from '../../../packages/protocol/src/develop.ts';
+import { onceSchema } from './schema.ts';
 
 export const DEVELOP_SCHEMA = [
     `CREATE TABLE IF NOT EXISTS develop_tasks (n INTEGER PRIMARY KEY, pid TEXT NOT NULL, title TEXT NOT NULL, by_name TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0)`,
     `CREATE INDEX IF NOT EXISTS develop_tasks_pid ON develop_tasks(pid)`,
 ];
 
-let ready: Promise<void> | null = null;
 /** The table, once per Worker isolate (a failure is retried on the next request). */
-export function ensureDevelopSchema(db: D1Database): Promise<void> {
-    ready ??= db.batch(DEVELOP_SCHEMA.map((s) => db.prepare(s))).then(() => undefined).catch((e) => { ready = null; throw e; });
-    return ready;
-}
+export const ensureDevelopSchema = onceSchema(DEVELOP_SCHEMA);
 
 type Row = { n: number; pid: string; title: string; by_name: string; at: number; seen: number };
 const toTask = (r: Row): Assignment => ({ n: r.n, pid: r.pid, title: r.title, by: r.by_name, at: r.at, seen: r.seen === 1 });
