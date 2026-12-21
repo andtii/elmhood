@@ -7,23 +7,23 @@ import { LAYOUTS } from './tables.ts';
 import { LUFTPUCK } from './luftpuck.ts';
 import { railCard } from './railCard.ts';
 import { rollCard } from './rollCard.ts';
-import { SPARVAXEL } from './sparvaxel.ts';
+import { SPARVAXEL_CARD } from './sparvaxelPreview.ts';
 import { tegelCard } from './tegelCard.ts';
-import type { Game, GameDef } from './types.ts';
+import type { Game, GameDef, Pad } from './types.ts';
 import { depotCard } from './depotCard.ts';
 
-export const STANDARD = [SPARVAXEL, LUFTPUCK];
+export const STANDARD = [LUFTPUCK];
 
 export interface GameView {
     element: HTMLElement;
     playbackRate?: number;
     paused?: boolean;
     toggleCamera?(): void;
-    draw(game: Game, t: number, phase: 'ready' | 'play' | 'over', record: string, remainder: number): void;
+    draw(game: Game, t: number, phase: 'ready' | 'play' | 'over', record: string, remainder: number, seats: { link: import('../link.ts').Link | null; localPair: boolean }): void;
     dispose(): void;
 }
 export interface FullScreen {
-    view(game: Game, canvas: HTMLCanvasElement, start: () => void): GameView;
+    view(game: Game, canvas: HTMLCanvasElement, tap: (key?: keyof Pad) => void): GameView;
     begin(game: Game): void;
     definition(id: string): GameDef;
 }
@@ -35,6 +35,7 @@ type LazyCabinet = Omit<GameDef, 'make' | 'howto'> & {
 
 const loadPinball = watched(() => import('../pinball/play.ts'));
 const lazy: LazyCabinet[] = [
+    { ...SPARVAXEL_CARD, load: watched(() => import('../sparvaxel/play.ts')) },
     { ...dartCard, load: watched(() => import('../dart/play.ts')) },
     { ...rollCard, load: watched(() => import('../rullboll/play.ts')) },
     { ...railCard, load: watched(() => import('../rail/play.ts')) },
