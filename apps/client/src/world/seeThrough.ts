@@ -77,9 +77,11 @@ float seeCone( vec3 p, vec3 target, bool small ) {
     if ( along > 0.0 && len > 0.01 ) {
         vec3 delta = p - d * ( along / len );
         if ( !small ) delta.xz /= ${f(ASPECT)};
-        float off = length( delta ) / along, wide = small ? max( 0.025, 0.25 / len ) : ${f(RADIUS)} / len;
-        cut = ( 1.0 - smoothstep( wide * ${f(INNER)}, wide, off ) )
-            * ( 1.0 - smoothstep( len - ${f(KEEP + KEEP_FADE)}, len - ${f(KEEP)}, along ) );
+        float off = length( delta ) / along, wide = small ? 0.68 / len : ${f(RADIUS)} / len;
+        // The small focus can fly into a crown. Clear all the way to it.
+        float depth = small ? smoothstep( -0.15, 0.0, len - along )
+                            : smoothstep( ${f(KEEP)}, ${f(KEEP + KEEP_FADE)}, len - along );
+        cut = ( 1.0 - smoothstep( wide * ${f(INNER)}, wide, off ) ) * depth;
     }
     return cut;
 }

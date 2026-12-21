@@ -292,7 +292,7 @@ export const GolfHud = component((ctx) => {
                 {golfAiming(m) && !round.bag && <Aim />}
                 {m === 'aim' && round.bag && <Bag />}
                 {m === 'fly' && <div class="dg-flown" role="status"><b>{golf.flown}</b> m</div>}
-                {still && round.result && <Result />}
+                {still && !golf.landingView && round.result && <Result />}
             </>
         );
     };

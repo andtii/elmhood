@@ -744,7 +744,8 @@ export const Player = component((ctx) => {
             else if (camNow < 1.2) avatar.group.visible = false;   // right against a wall: through one's own eyes
             behind = avatar.group.visible;
         }
-        const discTarget = followDisc(cam, dt, aimingDisc);
+        const discTarget = followDisc(cam, dt, aimingDisc, !!f);
+        if (discTarget) avatar.group.visible = false;
         tableSight.now = null;
         if (poolCamera(cam, dt)) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;

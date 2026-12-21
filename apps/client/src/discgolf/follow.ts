@@ -1,29 +1,32 @@
-// The camera follows my disc: while it flies (and a moment after it comes to rest) the view turns
-// to it from where the player stands, a little higher, so you see where it goes, day or night;
-// then it eases back to where you were looking. Called after the player's camera is placed.
-import { Vector3, type PerspectiveCamera } from 'three';
+// Follow only my throw. Cut back to the walking camera after the landing
+// instead of flying backwards through the course.
+import type { PerspectiveCamera } from 'three';
+import { towards } from '../rideview/orbit.ts';
+import { cameraWay } from '../world/ground/groundRay.ts';
+import { heightAt } from '../world/terrain.ts';
+import { DiscChase } from './chase.ts';
+import { golf } from './store.ts';
 import { local } from './throw.ts';
 
-/** How fast the view turns to the disc and back (1/s), how long it stays on it after it lands (s),
- *  and how much higher the camera goes while following (m). */
-const IN = 4, OUT = 1.8, HOLD = 1.4, RISE = 1.2;
+const chase = new DiscChase();
+let reach = 0;
 
-const ahead = new Vector3(), last = new Vector3();
-let w = 0, hold = 0, seen = false;
-
-/** Turn `cam` towards my disc in the air, by how far along the follow is. */
-export function followDisc(cam: PerspectiveCamera, dt: number, aiming: boolean) {
-    // A short putt can leave us ready again before the previous follow has eased out.
-    if (aiming) { w = hold = 0; seen = false; return; }
-    const d = local.disc;
-    const flying = !!d && (d.phase === 'air' || d.phase === 'drop' || d.phase === 'chains' || d.phase === 'skid');
-    if (d && d.phase !== 'lost' && d.phase !== 'water') { last.set(d.x, d.y + 0.1, d.z); seen = true; }
-    hold = flying ? HOLD : Math.max(0, hold - dt);
-    const want = seen && (flying || hold > 0) ? 1 : 0;
-    w += (want - w) * Math.min(1, dt * (want ? IN : OUT));
-    if (w < 0.005) { w = 0; if (!d) seen = false; return; }
-    cam.position.y += RISE * w;
-    cam.getWorldDirection(ahead).multiplyScalar(12).add(cam.position);
-    cam.lookAt(ahead.lerp(last, w));
-    if (want) return last;
+export function followDisc(cam: PerspectiveCamera, dt: number, aiming: boolean, walking: boolean) {
+    const active = chase.update(local.disc, dt, aiming, walking);
+    if (golf.landingView !== (active && !golf.flying)) golf.landingView = active && !golf.flying;
+    if (!active) { reach = 0; return; }
+    const { target, offset } = chase;
+    const distance = offset.length();
+    offset.multiplyScalar(1 / distance);
+    // The basket's own collider surrounds a disc in the chains.
+    const free = chase.inBasket
+        ? Infinity : cameraWay(target, offset, distance + 1, true);
+    reach = towards(reach || distance, distance, free, dt);
+    cam.position.copy(target).addScaledVector(offset, reach);
+    const ground = heightAt(cam.position.x, cam.position.z);
+    if (ground != null) cam.position.y = Math.max(cam.position.y, ground + 0.5);
+    cam.lookAt(target);
+    // Leave room above the disc to read the fairway ahead.
+    cam.rotateX(chase.pitch);
+    return target;
 }

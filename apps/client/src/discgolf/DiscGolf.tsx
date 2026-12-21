@@ -17,7 +17,7 @@ import { me } from '../state.ts';
 import { serverNow } from '../net/clock.ts';
 import { openPanel } from '../hud/panels.ts';
 import { myGame, play } from '../games/state.ts';
-import { launch, step, type Cast, type Disc } from './flight.ts';
+import { flightEnded, launch, step, type Cast, type Disc } from './flight.ts';
 import { around } from './around.ts';
 import { colourFor, discFor, golf, golfAiming, golfMode, GREEN_FROM, holeOf, meOn, myCard, myTurn, onTee, OVER, PUTT_NEAR, round, sendGolf, specOf, TILT_MAX, TILT_STEP } from './store.ts';
 import { basketNow, charge, handNow, local, reportWind, throwNow } from './throw.ts';
@@ -157,7 +157,7 @@ export const DiscGolf = component((ctx) => {
         if (d && local.landedV < 0) {
             step(d, STEP, cast, local.basket, around);
             golfSounds.disc(d, d.plate && d.phase === 'chains' ? local.basket?.chains?.struck ?? 0 : 0, true);
-            if (d.phase === 'rest' || d.phase === 'basket' || d.phase === 'lost' || d.phase === 'water') {
+            if (flightEnded(d.phase)) {
                 local.landedV = myCard()?.v ?? 0;
                 golf.flying = false;
                 const h = holeOf(myCard()!);

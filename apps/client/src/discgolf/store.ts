@@ -40,6 +40,8 @@ export const golf = signal({
     px: 0, py: 0,
     /** my disc is in the air (or skidding) */
     flying: false,
+    /** The camera still shows the landing. Leave the disc clear of the result card. */
+    landingView: false,
     /** how far (m) it has flown */
     flown: 0,
     /** metres from me to my lie while it is my turn (0 when there) */
