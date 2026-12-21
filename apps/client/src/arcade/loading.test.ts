@@ -1,6 +1,14 @@
 import { expect, it, vi } from 'vitest';
 
-const loaded = vi.hoisted(() => ({ moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+const loaded = vi.hoisted(() => ({ rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+vi.mock('./games/ralsrusch.ts', async original => {
+    loaded.rail();
+    return original();
+});
+vi.mock('./rail/world.ts', () => {
+    loaded.track();
+    return { world: vi.fn() };
+});
 vi.mock('./games/algen.ts', async original => {
     loaded.moose();
     return original();
@@ -24,6 +32,7 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
     const tables = ['anga', 'mockeln', 'platta'];
     for (const id of tables) expect(titleOf(id)?.tag).toBe('FLIPPER');
     expect(titleOf('algen')?.title).toBe('Älgen');
+    expect(titleOf('ralsrusch')?.title).toBe('Rälsrusch');
     await prepareSession('tegelkross');
     expect(loaded.moose).not.toHaveBeenCalled();
     expect(loaded.forest).not.toHaveBeenCalled();
@@ -38,6 +47,11 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
         expect(loaded.physics).toHaveBeenCalledTimes(1);
         expect(loaded.view).toHaveBeenCalledTimes(1);
     }
+    expect(loaded.rail).not.toHaveBeenCalled();
+    expect(loaded.track).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) expect(await prepareSession('ralsrusch')).toBeTypeOf('function');
+    expect(loaded.rail).toHaveBeenCalledTimes(1);
+    expect(loaded.track).toHaveBeenCalledTimes(1);
 });
 
 it('each preview cabinet loads its own playable definition', async () => {

@@ -1,10 +1,11 @@
 // Full playable definitions. The room uses the smaller cabinet catalog.
 import { ALGEN } from './algen.ts';
+import { RALSRUSCH } from './ralsrusch.ts';
 import { STANDARD } from './cabinets.ts';
 import { FLIPPERS } from './flipper.ts';
 import type { GameDef } from './types.ts';
 
 export const GAMES: Record<string, GameDef> = Object.fromEntries(
-    [...STANDARD, ALGEN, ...FLIPPERS].map(d => [d.id, d]),
+    [...STANDARD, RALSRUSCH, ALGEN, ...FLIPPERS].map(d => [d.id, d]),
 );
 export type { Game, GameDef, Pad } from './types.ts';

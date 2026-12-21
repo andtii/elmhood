@@ -46,6 +46,10 @@ export class Session {
     /** keys pressed since the last step, held or not: a tap shorter than a step still counts */
     private taps: Pad = { ...NO_PAD };
     touch: Pad = { ...NO_PAD };
+    pressTouch(key: keyof Pad) {
+        this.touch[key] = true;
+        this.taps[key] = true;
+    }
     private prev: Pad = { ...NO_PAD };
     private acc = 0;
     /** steps of the game being played (the host's, for a guest: it comes in its frames) */
