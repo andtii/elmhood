@@ -1,0 +1,45 @@
+.rail-run { position:absolute; inset:0; overflow:hidden; background:#1b3242; color:#fff9dd; font: bold 16px/1.35 system-ui,sans-serif; user-select:none; }
+.rail-run canvas { display:block; width:100%; height:100% }
+.rail-run::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(#12183166,transparent 23%,transparent 65%,#0b132caa); }
+.rail-run section { position:absolute; z-index:1; inset:0; background:linear-gradient(100deg,#101934ef,transparent 72%); display:flex; flex-direction:column; align-items:flex-start; justify-content:center; padding:6vw }
+.rail-run [hidden] { display:none }
+.rail-run small,.rail-run aside { font:800 clamp(11px,1vw,17px)/1.6 monospace; letter-spacing:.135em; white-space:pre-line }
+.rail-run h1 { font:italic 1000 clamp(56px,8.35vw,180px)/1 system-ui,sans-serif; letter-spacing:-.088em; margin:0 0 .11em -.05em; text-shadow:0 .055em #8b3738,0 .09em #182537; transform:rotate(-4deg); transform-origin:left }
+.rail-run h1 span,.rail-run em,.rail-run output { color:#ffcb4b }
+.rail-run p,.rail-run aside { margin:1em 0; white-space:pre-line; text-shadow:0 1px 5px #000 }
+.rail-run p { line-height:1.75; font-size:clamp(14px,1.36vw,22px) }
+.rail-run button { font:900 clamp(14px,1.3vw,22px) system-ui; color:#132537; letter-spacing:.04em; text-transform:uppercase; background:#ffca44; border:none; padding:1em 1.65em; border-radius:5px; box-shadow:0 5px #bd5329; cursor:pointer }
+.rail-run button:hover { background:#ffe47b; transform:translateY(-2px) }
+.rail-run header { position:absolute; z-index:1; top:3%; left:3%; right:3%; display:flex; justify-content:space-between; text-shadow:0 2px 6px #14263e }
+.rail-run header div { background:#11243bd9; border-left:5px solid #ffc949; padding:.54em 1.2em; border-radius:5px }
+.rail-run strong { display:block; font-size:clamp(22px,2.4vw,47px); font-style:italic; font-variant-numeric:tabular-nums }
+.rail-run b { color:#ff7861; font-size:21px }
+.rail-run output,.rail-run footer { position:absolute; z-index:1; left:50%; transform:translateX(-50%); white-space:pre; text-shadow:0 2px 6px #14263e; }
+.rail-run output { top:15%; font:italic 1000 clamp(18px,2.6vw,52px) system-ui; }
+.rail-run footer { bottom:3%; font-size:clamp(11px,1.25vw,17px) }
+.arc-over[data-game-type="ralsrusch"] .arc-how { display:none }
+.arc-over .rail-run header { right:115px }
+@media (max-aspect-ratio: 1.14) {
+    .rail-run section { justify-content:flex-start; align-items:center; padding:12vh 1vw 0; background:linear-gradient(#101934df,transparent 70%); text-align:center }
+    .rail-run h1 { font-size:15vw; margin-top:.4em }
+    .rail-run header { font-size:12px; top:8%; }
+    .rail-run header div { padding:5px 8px }
+    .rail-run output { top:24% }
+    .arc-over .rail-run header { right:3%; top:66px }
+}
+@media (max-height:520px) {
+    .rail-run header { font-size:11px }
+    .rail-run header div { padding:3px 8px }
+    .rail-run section { padding:2% 5% }
+    .rail-run output { top:6% }
+}
+.rail-run section small { margin-bottom:2.6vw }
+.rail-run section h1 { font-size:clamp(48px,min(8.35vw,15vh),180px) }
+.rail-run section p { margin-top:.4em }
+.rail-run section aside:empty { display:none }
+.rail-run section aside { line-height:1.55 }
+.arc-over[data-game-type="ralsrusch"] .arc-x { background:#102438cf; color:#fff9dd }
+@media (max-aspect-ratio: 1.14) {
+    .rail-run section h1 { font-size:14vw }
+    .rail-run section small { margin:0 }
+}

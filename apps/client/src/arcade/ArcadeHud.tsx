@@ -15,7 +15,7 @@ const stop = (e: Event) => e.stopPropagation();
 
 function TouchPad(props: { s: Session }) {
     const hold = (k: keyof Pad) => ({
-        onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); props.s.touch[k] = true; },
+        onPointerDown: (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); props.s.pressTouch(k); },
         onPointerUp: () => { props.s.touch[k] = false; },
         onPointerCancel: () => { props.s.touch[k] = false; },
         onPointerLeave: () => { props.s.touch[k] = false; },
