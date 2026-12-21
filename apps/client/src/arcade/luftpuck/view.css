@@ -1,0 +1,69 @@
+.arc-over[data-game-type="luftpuck"] :is(.arc-how,.arc-touch) { display:none }
+.touch-ui .arc-over[data-game-type="luftpuck"] .arc-glass { bottom:0 }
+.rink {
+    position:absolute; inset:0; overflow:hidden; isolation:isolate; color:#fff9e8;
+    font:600 16px/1.5 system-ui,sans-serif; touch-action:none; user-select:none;
+    background:#152944; --navy:#0a2141; --gold:#ffdf91;
+}
+.rink canvas { display:block; width:100%; height:100%; cursor:grab }
+.rink canvas:active { cursor:grabbing }
+.rink::after { content:''; pointer-events:none; position:absolute; inset:0; box-shadow:inset 0 0 14vmin #081c458c }
+.rk-panel {
+    position:absolute; inset:0; padding-left:7vw; display:flex; flex-direction:column; align-items:flex-start;
+    justify-content:center; background:linear-gradient(90deg,#061932f7,#0b2245d9 26%,transparent 62%); z-index:1;
+    white-space:pre-line; text-shadow:0 2px 6px #091c3a;
+}
+.rk-panel small { color:var(--gold); letter-spacing:.18em; font-weight:850; font-size:clamp(11px,1.04vw,18px) }
+.rk-panel h1 {
+    font:italic 1000 min(10vw,18vh)/.8 "Arial Black",system-ui,sans-serif; letter-spacing:-.08em;
+    margin:.17em 0 .24em -.045em; transform:rotate(-4deg); text-shadow:0 .045em #197788,0 .085em #081831;
+}
+.rk-panel h1 span { display:block; color:#55f4db }
+.rk-mode { font-weight:850; font-size:clamp(16px,1.55vw,28px) }
+.rk-guide { margin:1em 0 1.6em; color:#cee7ff; font-size:clamp(13px,1.2vw,20px); line-height:1.75 }
+.rink button {
+    background:var(--gold); color:var(--navy); font:italic 950 18px system-ui; letter-spacing:.06em;
+    cursor:pointer; padding:14px 40px; border:0; box-shadow:0 5px #db742c; transform:skew(-9deg); border-radius:5px;
+}
+.rink button:hover { background:#fff6c4 }
+.rink button:active { translate:0 3px }
+.rk-record { margin-top:1.4em; font-size:14px; color:var(--gold) }
+.rk-team,.rk-call,.rk-hint,.rk-boost,.rink[data-phase=play] .rk-panel { display:none }
+.rink[data-phase=play] :is(.rk-team,.rk-call,.rk-hint) { display:block; position:absolute; z-index:1; pointer-events:none }
+.rk-team {
+    top:50%; transform:translateY(-50%) skew(-6deg); width:clamp(85px,10vw,155px);
+    text-align:center; font:bold italic clamp(15px,1.5vw,25px)/1 system-ui;
+    padding:1em 0; background:#0b1c39ee; color:var(--team); border-top:5px solid; border-radius:6px;
+}
+.rk-home { left:6%; --team:#55f4db }
+.rk-away { right:6%; --team:#ff845d }
+.rk-team b { display:block; font-size:3.4em; font-weight:1000; color:white; margin:.08em 0 .15em }
+.rk-team i { display:block; width:75%; margin:auto; height:6px; background:#ffffff30 }
+.rk-team i::before { content:''; display:block; height:100%; background:currentColor; transform-origin:left; transform:scaleX(var(--ready)) }
+.rk-call,.rk-hint { left:50%; translate:-50%; text-align:center; text-shadow:0 2px 5px #061832; white-space:pre }
+.rk-call { top:2%; font:italic 1000 3vh system-ui; color:var(--gold) }
+.rk-hint { bottom:1%; font-size:clamp(11px,1.6vh,18px) }
+@media (pointer:coarse) {
+    .rink[data-phase=play] .rk-boost { display:block; position:absolute; right:4%; bottom:4%; padding:11px 20px; z-index:1 }
+}
+@media (max-aspect-ratio: 1.24) {
+    .rk-panel { justify-content:flex-end; padding:0 0 6vh; text-align:center; align-items:center; background:linear-gradient(transparent 25%,#091d39ee 63%,#091d39) }
+    .rk-panel h1 { font-size:min(14vw,12vh); margin-bottom:.3em }
+    .rk-panel h1 span { display:inline }
+    .rk-guide { margin:.6em 0 1em }
+    .rk-record { margin-top:.8em; font-size:12px }
+    .rk-team { top:3%; transform:none; padding:.4em; width:68px; font-size:13px }
+    .rk-home { left:3% }
+    .rk-away { right:auto; left:calc(3% + 90px) }
+    .rk-team b { display:inline; font-size:1.4em; margin-left:.4em }
+    .rk-team i { margin-top:5px; height:3px }
+    .rk-call { top:auto; bottom:4% }
+}
+@media (max-height:520px) {
+    .rk-panel { padding-left:4vw }
+    .rk-guide { margin:.35em 0 .8em; font-size:12px }
+    .rk-record { font-size:10px; margin-top:.7em }
+    .rk-team { width:68px; font-size:12px }
+    .rk-hint { visibility:hidden }
+    .rink button { padding:8px 20px; font-size:14px }
+}

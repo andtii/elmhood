@@ -194,7 +194,8 @@ export class RailView {
     }
 
     draw(g:Sparvaxel,t:number,phase:Phase,record:string,remainder:number) {
-        const { link, localPair } = this.controls;
+        const { link, seats } = this.controls;
+        const paired = seats === 'local';
         const ready=phase==='ready', over=phase==='over', me=g.riders[g.view]!;
         const dt=t-this.last;
         this.last=t;
@@ -212,7 +213,7 @@ export class RailView {
                 this.puff(.65-2.8*f*f,1.67+f*1.72,.1*Math.sin(f*12),(.08+f*.42)*Math.min(1,(1-f)*6));
             }
             this.lobby.querySelector('footer')!.textContent=record;
-            this.status.textContent=localPair ? 'Röd   ← → + mellanslag      /      Blå   A D + W' : link?.refused?'Solo · mot datorn':(link?.order.length || 1)+' / 4 förare   •   Mellanslag för start';
+            this.status.textContent=paired ? 'Röd   ← → + mellanslag      /      Blå   A D + W' : link?.refused?'Solo · mot datorn':(link?.order.length || 1)+' / 4 förare   •   Mellanslag för start';
         } else {
             const reset=this.previous==='ready' || (this.previous==='over' && !over) || this.round!==g.round;
             if(reset) {
@@ -225,7 +226,7 @@ export class RailView {
             this.aim.count = 0;
             if (!over) {
                 this.guide(g,g.view);
-                if (localPair) this.guide(g,1);
+                if (paired) this.guide(g,1);
             }
             upload(this.aim);
             this.tickets.forEach((m,i)=>{
@@ -249,7 +250,7 @@ export class RailView {
                 m.position.lerp(pos,reset || g.pause ? 1 : Math.min(1,dt/g.period*7));
                 m.rotation.y+=wrapAngle(-q.d*Math.PI/2-m.rotation.y)*(reset?1:Math.min(1,dt*22));
                 m.rotation.z=q.air?(q.air-2)*.22:0;
-                m.scale.setScalar(i===g.view || (localPair && i===1) ? .96 : .81);
+                m.scale.setScalar(i===g.view || (paired && i===1) ? .96 : .81);
                 if(!g.pause && !over) roll(t*3/g.period);
                 for(let j=0;j<5;j++) {
                     const a=(t*1.7+j/5)%1;
@@ -258,7 +259,7 @@ export class RailView {
                 if(i===g.view && !over) {
                     const p=m.position.clone(); p.y+=2.1; p.project(this.camera);
                     this.marker.style.left=(p.x+1)*50+'%'; this.marker.style.top=(1-p.y)*50+'%';
-                    this.marker.textContent=g.pause?(localPair?'P1 ▼':'DU ▼'):'▼';
+                    this.marker.textContent=g.pause?(paired?'P1 ▼':'DU ▼'):'▼';
                 }
             });
             this.particles(t);
@@ -277,17 +278,17 @@ export class RailView {
             if(this.lastDirection!==me.d) { tone(280,.07,.07,'triangle',0,.5); this.lastDirection=me.d; }
             this.marker.hidden=over || !me.alive;
             this.hands.hidden=over || !me.alive;
-            const won = g.winner===g.view && !localPair ? 'Du vann!' : ['Röd','Blå','Gul','Lila'][g.winner]+' vann!';
+            const won = g.winner===g.view && !paired ? 'Du vann!' : ['Röd','Blå','Gul','Lila'][g.winner]+' vann!';
             this.notice.textContent=g.pause ? (g.winner>=0 && t-this.started<.95?won+' +150':'Omgång '+g.round+'   •   '+beat)
-                : !me.alive && !localPair?'Ur spår! Du tittar på':t-this.started<2.4?'Kör!':'';
+                : !me.alive && !paired?'Ur spår! Du tittar på':t-this.started<2.4?'Kör!':'';
             if (t-this.pickup<.65 && !over && me.alive) this.marker.textContent='+20  ★';
-            const label=g.riders.map((q,i)=>'<span style="--ink:'+LIVERY[i]+'">'+(i===g.view?(localPair?'P1':'DU'):g.humans[i]?'P'+(i+1):'LOK '+(i+1))+' &nbsp;'+(q.alive?Number(g.scoreOf(i)):'×')+'</span>').join('');
+            const label=g.riders.map((q,i)=>'<span style="--ink:'+LIVERY[i]+'">'+(i===g.view?(paired?'P1':'DU'):g.humans[i]?'P'+(i+1):'LOK '+(i+1))+' &nbsp;'+(q.alive?Number(g.scoreOf(i)):'×')+'</span>').join('');
             if(this.scores.dataset.value!==label) { this.scores.innerHTML=label; this.scores.dataset.value=label; }
-            this.status.textContent=over?'':localPair?`Röd   ← →   Mellanslag   ×${me.charges}     /     Blå   A D   W   ×${g.riders[1]!.charges}`:`Omgång ${g.round}   •   ${me.charges} hopp   •   ← → sväng   /   Mellanslag hoppa`;
+            this.status.textContent=over?'':paired?`Röd   ← →   Mellanslag   ×${me.charges}     /     Blå   A D   W   ×${g.riders[1]!.charges}`:`Omgång ${g.round}   •   ${me.charges} hopp   •   ← → sväng   /   Mellanslag hoppa`;
             if(over) {
                 this.result.hidden=t-this.crashed<.8;
                 this.result.querySelector('small')!.textContent='OMGÅNG '+g.round;
-                this.result.querySelector('b')!.textContent=localPair ? `Röd ${g.scoreOf(0)}   •   Blå ${g.scoreOf(1)}` : g.scoreOf(g.view)+' poäng';
+                this.result.querySelector('b')!.textContent=paired ? `Röd ${g.scoreOf(0)}   •   Blå ${g.scoreOf(1)}` : g.scoreOf(g.view)+' poäng';
                 this.result.querySelector('p')!.textContent=record || 'Mellanslag för revansch';
             }
         }

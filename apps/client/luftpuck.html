@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="sv"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luftpuck • Möckeln Winter Cup</title>
+<style>
+body { margin:0; background:#0b1c34; }
+nav { position:fixed; right:2%; top:2%; display:flex; gap:5px }
+button { cursor:pointer; font: bold 13px system-ui; color:white; background:#102340d9; padding:10px 14px; border:0; border-radius:6px }
+[aria-pressed=true] { color:#102340; background:#ffdf91 }
+body:has(.rink[data-phase=play]) nav { display:none }
+</style></head>
+<body><main></main><nav><button>Solo</button><button>2 spelare</button></nav>
+<script type="module" src="/src/arcade/luftpuck/preview.ts"></script></body></html>
