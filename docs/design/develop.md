@@ -75,8 +75,12 @@ Anyone making an epic on the board can name its folders ("Mappar i repot", one p
 
 ## Without a token: reading only
 
+![Reading only](develop-readonly.jpg)
+
 Until `DEVELOP_GITHUB_TOKEN` is set the board still shows everything: the Worker reads the public repository without a token (`restGitHub(repo, '')`) and keeps the lists for 5 minutes (`READ_ONLY_CACHE_MS`), and when GitHub says no (60 calls an hour per address, and Cloudflare's addresses are shared) it shows the last lists it got. What would write to GitHub (moving, typing, epics, ticking, new issues) is greyed out or hidden, with a note; assigning works, since the game keeps it. Nothing new is made public: the board is only for admins, as before. Dev: `DEVELOP_GITHUB_READ=1 pnpm dev` reads the real repository the same way.
 
 ## Pull requests on the board
+
+![An epic with its pull requests](develop-prs.jpg)
 
 Every open pull request is shown on its epic (`pullCards`), by the rules of the workflow above: its own line `Del av #n`, else an issue it names (an epic, or part of one), else its files (asked for only then, and kept by the pull request's head). The epic's card counts them, its detail lists them with how each was found, and the ones without an epic are listed under the board. The board doesn't write anything for this.
