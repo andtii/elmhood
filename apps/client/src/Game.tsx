@@ -315,7 +315,9 @@ export const Game = component((ctx) => {
         // the first time: make a figure before the game starts (kuller/Creator.tsx)
         creator.first ? <Creator /> : (
             <>
-                <Canvas shadows="pcf" dpr={DPR} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
+                {/* high-performance: a laptop with two graphics cards draws the town on the stronger one
+                    (sigx keeps its antialias: true); a phone or a one-card computer has nothing to choose */}
+                <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance' }} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
                     <EnvironmentTick />
                     <ShadersAhead />
                     {TOUCH && <Portrait />}
