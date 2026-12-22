@@ -7,9 +7,9 @@
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import {
-    CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-    PlaneGeometry, RingGeometry, SRGBColorSpace, Sprite, SpriteMaterial,
+    type CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Sprite, SpriteMaterial,
 } from 'three';
+import { canvasPicture } from '@elmhood/town-kit';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
@@ -28,43 +28,34 @@ const NEAR = 220, FAR = 650;
 const LET_GO = 800;
 
 function signTexture(s: GameSpot): CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 192;
-    const g = c.getContext('2d')!;
-    g.fillStyle = s.bg;
-    g.beginPath(); g.roundRect(4, 4, 504, 184, 36); g.fill();
-    g.lineWidth = 8; g.strokeStyle = s.ink; g.stroke();
-    g.font = '96px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
-    g.textBaseline = 'middle'; g.textAlign = 'center';
-    g.fillText(s.icon, 96, 100);
-    g.fillStyle = s.ink;
-    let size = 54;
-    const name = s.name;
-    do { g.font = `600 ${size}px Fredoka, system-ui, sans-serif`; size -= 2; } while (g.measureText(name).width > 326 && size > 16);
-    g.textAlign = 'left';
-    g.fillText(name, 166, 82);
-    g.font = '500 30px Fredoka, system-ui, sans-serif';
-    g.globalAlpha = 0.8;
-    g.fillText(s.note ?? (s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor november–mars' : 'Spela här!'), 168, 140);
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
+    return canvasPicture(512, 192, (g) => {
+        g.fillStyle = s.bg;
+        g.beginPath(); g.roundRect(4, 4, 504, 184, 36); g.fill();
+        g.lineWidth = 8; g.strokeStyle = s.ink; g.stroke();
+        g.font = '96px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
+        g.textBaseline = 'middle'; g.textAlign = 'center';
+        g.fillText(s.icon, 96, 100);
+        g.fillStyle = s.ink;
+        let size = 54;
+        const name = s.name;
+        do { g.font = `600 ${size}px Fredoka, system-ui, sans-serif`; size -= 2; } while (g.measureText(name).width > 326 && size > 16);
+        g.textAlign = 'left';
+        g.fillText(name, 166, 82);
+        g.font = '500 30px Fredoka, system-ui, sans-serif';
+        g.globalAlpha = 0.8;
+        g.fillText(s.note ?? (s.kind === 'arcade' ? 'Spelhall · gå in' : s.kind === 'elljus' ? 'Skidor november–mars' : 'Spela här!'), 168, 140);
+    })!;
 }
 
 function iconTexture(s: GameSpot): CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d')!;
-    g.fillStyle = s.bg;
-    g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 7; g.strokeStyle = s.ink; g.stroke();
-    g.font = '72px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
-    g.textBaseline = 'middle'; g.textAlign = 'center';
-    g.fillText(s.icon, 64, 70);
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
-    return t;
+    return canvasPicture(128, 128, (g) => {
+        g.fillStyle = s.bg;
+        g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
+        g.lineWidth = 7; g.strokeStyle = s.ink; g.stroke();
+        g.font = '72px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
+        g.textBaseline = 'middle'; g.textAlign = 'center';
+        g.fillText(s.icon, 64, 70);
+    }, 1)!;
 }
 
 type Built = { spot: GameSpot; at: { x: number; z: number; yaw: number }; root: Group; sign: Mesh; beacon: Sprite; ring: Mesh; placed: boolean; px: number; pz: number;

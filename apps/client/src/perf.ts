@@ -21,6 +21,9 @@ export type PerfReport = {
     memory: Record<string, number>;
 };
 
+/** A texture's size: a painted picture's canvas is let go of (canvasPicture in town-kit). */
+const sizeOf = (t: { image?: { width?: number; height?: number }; userData: { size?: [number, number] } }): [number, number] => t.userData.size ?? [t.image?.width ?? 0, t.image?.height ?? 0];
+
 /** The bytes of a geometry's vertices on the graphics card. */
 function bytes(g: BufferGeometry): number {
     let n = 0;
@@ -80,10 +83,10 @@ export function makePerf(gl: WebGLRenderer, scene: Scene, camera: () => Camera) 
             scene.traverse((o) => {
                 const m = (o as { material?: Material | Material[] }).material;
                 for (const x of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(x)) {
-                    const t = v as { isTexture?: boolean; image?: { width?: number; height?: number } } | null;
+                    const t = v as { isTexture?: boolean; image?: { width?: number; height?: number }; userData: { size?: [number, number] } } | null;
                     if (!t?.isTexture || seen.has(t)) continue;
                     seen.add(t);
-                    const w = t.image?.width ?? 0, h = t.image?.height ?? 0, what = `${label(o)} / ${o.name} ${w}x${h}`, r = by.get(what) ?? [what, 0, 0];
+                    const [w, h] = sizeOf(t), what = `${label(o)} / ${o.name} ${w}x${h}`, r = by.get(what) ?? [what, 0, 0];
                     r[1] += w * h * 4 / 1e6; r[2]++;
                     by.set(what, r);
                 }
@@ -119,8 +122,8 @@ export function makePerf(gl: WebGLRenderer, scene: Scene, camera: () => Camera) 
                 for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
                     mats.add(x);
                     for (const v of Object.values(x)) {
-                        const t = v as { isTexture?: boolean; image?: { width?: number; height?: number } } | null;
-                        if (t?.isTexture && !texs.has(t)) { texs.add(t); tm += (t.image?.width ?? 0) * (t.image?.height ?? 0) * 4 / 1e6; }
+                        const t = v as { isTexture?: boolean; image?: { width?: number; height?: number }; userData: { size?: [number, number] } } | null;
+                        if (t?.isTexture && !texs.has(t)) { texs.add(t); const [w, h] = sizeOf(t); tm += w * h * 4 / 1e6; }
                     }
                 }
             });

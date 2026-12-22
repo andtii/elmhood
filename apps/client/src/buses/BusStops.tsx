@@ -5,8 +5,8 @@
 // Built lazily for stops near the player (their tile's terrain must be loaded for the height).
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { BufferAttribute, BufferGeometry, type CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { canvasPicture, MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { signSpot } from '../world/props/signSpot.ts';
@@ -50,28 +50,23 @@ function signsOf(p: Prepared): Sign[] {
 
 function atlas(signs: Sign[]): CanvasTexture {
     const rows = Math.ceil(signs.length / COLS);
-    const c = document.createElement('canvas');
-    c.width = COLS * CELL_W; c.height = Math.max(1, rows) * CELL_H;
-    const g = c.getContext('2d')!;
-    for (const s of signs) {
-        const x0 = (s.cell % COLS) * CELL_W, y0 = Math.floor(s.cell / COLS) * CELL_H;
-        g.fillStyle = '#ffffff';
-        g.fillRect(x0, y0, CELL_W, CELL_H);
-        g.strokeStyle = '#1f6b3a';
-        g.lineWidth = 6;
-        g.strokeRect(x0 + 3, y0 + 3, CELL_W - 6, CELL_H - 6);
-        g.fillStyle = '#16301f';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        let fs = 34;
-        g.font = `bold ${fs}px system-ui, sans-serif`;
-        while (fs > 14 && g.measureText(s.label).width > CELL_W - 20) { fs -= 2; g.font = `bold ${fs}px system-ui, sans-serif`; }
-        g.fillText(s.label, x0 + CELL_W / 2, y0 + CELL_H / 2 + 1);
-    }
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
+    return canvasPicture(COLS * CELL_W, Math.max(1, rows) * CELL_H, (g) => {
+        for (const s of signs) {
+            const x0 = (s.cell % COLS) * CELL_W, y0 = Math.floor(s.cell / COLS) * CELL_H;
+            g.fillStyle = '#ffffff';
+            g.fillRect(x0, y0, CELL_W, CELL_H);
+            g.strokeStyle = '#1f6b3a';
+            g.lineWidth = 6;
+            g.strokeRect(x0 + 3, y0 + 3, CELL_W - 6, CELL_H - 6);
+            g.fillStyle = '#16301f';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            let fs = 34;
+            g.font = `bold ${fs}px system-ui, sans-serif`;
+            while (fs > 14 && g.measureText(s.label).width > CELL_W - 20) { fs -= 2; g.font = `bold ${fs}px system-ui, sans-serif`; }
+            g.fillText(s.label, x0 + CELL_W / 2, y0 + CELL_H / 2 + 1);
+        }
+    })!;
 }
 
 /** The plate, both faces (text reads the right way from both sides), in the sign's frame (+z front). */
