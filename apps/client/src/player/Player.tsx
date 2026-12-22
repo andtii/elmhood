@@ -671,6 +671,7 @@ export const Player = component((ctx) => {
     };
     const offTick = onTick('post', tick);
     // read by the dev checks and, with ?probe=1, the browser check (src/probe.ts)
+    if (PROBE) debug.turn = (yaw) => { me.yaw = camYaw = aim = yaw; };
     if (PROBE) debug.player = () => body && ({ p: body.collider.translation(), motor: body.motor, riding: !!body.riding, curr: body.curr });
     if (import.meta.env.DEV) debug.place = (x, y, z) => body?.place(x, y, z);
 

@@ -13,9 +13,10 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 
 import { join, resolve } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
 import { opt } from './args.ts';
-import { complaint, tell, type Complaints } from './complaints.ts';
+import { tell, type Complaints } from './complaints.ts';
 import { LocalTown, sleep, SLOT, until } from './localTown.ts';
 import { SOFTWARE_GL } from './softwareGl.ts';
+import { enterTown, listen } from './townPage.ts';
 import { almhultTileIds, townKeys, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { BACK } from '../../apps/client/src/paradis/portal.ts';
 import type { Board } from '../../packages/protocol/src/games.ts';
@@ -163,19 +164,8 @@ async function enter(name: string, light: string, at: Stop, where: () => string)
     const b = await (WEBKIT ? pw.webkit.launch(OURS) : pw.chromium.launch({ ...OURS, args: [...SOFTWARE_GL] }));
     browsers.add(b);
     const page = await (await b.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 })).newPage();
-    await page.addInitScript((n) => { localStorage.setItem('elmhood:name', n); localStorage.setItem('elmhood:look', '{}'); localStorage.removeItem('elmhood:pos'); }, name);
-    // (a jump that came too soon after the last is this round's own haste: the game sends it again)
-    const add = (kind: string, text: string, stack = '') => { if (!/teleporting too often/.test(text)) complaint(said, kind, text, where(), stack); };
-    page.on('pageerror', (e) => add('uncaught', e.message, e.stack));
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') add(`console ${m.type()}`, m.text(), m.location().url ? `${m.location().url}:${m.location().lineNumber}` : ''); });
-    page.on('response', (r) => { if (r.status() >= 400) add(`HTTP ${r.status()}`, r.url()); });
-    page.on('requestfailed', (r) => add('request failed', `${r.url()} (${r.failure()?.errorText})`));
-    page.on('crash', () => add('crash', 'the page crashed'));
-    const q = new URLSearchParams({ probe: '1', ...LIGHT[light], pos: `${at.x},${at.z},0` });
-    await page.goto(`${town.client}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    await until('the probe', 30_000, () => page.evaluate(() => { (window as unknown as W).__elmhood.draw(false); return true; }));
-    await page.locator('.join button[type=submit]').click({ timeout: 60_000 });
-    await until(`${name} to be in town`, 120_000, () => page.evaluate(() => { const s = (window as unknown as W).__elmhood.state(); return s.connected && s.id >= 0 && !!(window as unknown as W).__elmhood.player(); }), 500);
+    listen(page, said, where);
+    await enterTown(page, town.client, name, at, LIGHT[light]!, false);
     jumped.set(page, Date.now()); // (coming in at a place is one)
     return page;
 }
