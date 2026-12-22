@@ -37,6 +37,11 @@ const hole: Hole = {
         })),
         { k: 'sine', p0: [0.92, 3.73], p1: [1.84, 3.73], len: 0.105, r: 0.065, period: 5, look: 'trolley' },
     ],
+    ways: {
+        safe: [{ aim: Math.PI * 122 / 1260, v: 2.68, t: 0 }, { aim: -Math.PI / 18, v: 3.25, t: 10 }, { aim: -1.55, v: 1.25, t: 16 }],
+        daring: [{ aim: -14 * Math.PI / 180, v: 3.9, t: 0 }, { aim: 0.0175, v: 3.2, t: 8 }],
+        moment: 'books',
+    },
     opening: [{ eye: [2.2, 3.4, 4], at: [-0.55, 6, 0.5], s: 1.7 }, { eye: [0, 1, 5.2], at: [0, 3.4, 0], s: 1.8 }],
 };
 export default hole;
