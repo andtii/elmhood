@@ -17,16 +17,21 @@ const OPEN = /^(grass|residential|farmland)$/;
 
 type Part<T> = { it: T; box: Box };
 
+/** From the middle of a railway track to where anything of ours may begin (m): the ballast and the
+ *  strip beside it that the railway keeps clear. */
+export const TRACK_CLEAR = 5;
+
 export class Site {
     constructor(
         readonly houses: Part<GenBuilding>[], readonly roads: Part<GenTile['roads'][0]>[], readonly areas: Part<GenTile['areas'][0]>[],
         readonly barriers: Part<NonNullable<GenTile['barriers']>[0]>[], readonly points: Part<XZ>[],
+        readonly rails: Part<GenTile['rails'][0]>[] = [],
     ) {}
 
     /** The same, only what is within `r` metres of a point: quicker to ask. */
     near(x: number, z: number, r: number): Site {
         const f = <T>(l: Part<T>[]) => l.filter((p) => meets(p.box, x, z, r));
-        return new Site(f(this.houses), f(this.roads), f(this.areas), f(this.barriers), f(this.points));
+        return new Site(f(this.houses), f(this.roads), f(this.areas), f(this.barriers), f(this.points), f(this.rails));
     }
     /** Whether a point is in a building (but `own`). */
     inHouse(x: number, z: number, own = '') {
@@ -35,6 +40,10 @@ export class Site {
     /** Whether a point is within `gap` metres of a road or path's edge. */
     onRoad(x: number, z: number, gap: number, paths = true) {
         return this.roads.some(({ it, box }) => (paths || it.width > 2) && meets(box, x, z, it.width / 2 + gap) && distToLine([x, z], it.pts) < it.width / 2 + gap);
+    }
+    /** Within `r` metres of the middle of a railway track. */
+    onTrack(x: number, z: number, r: number) {
+        return this.rails.some(({ it, box }) => meets(box, x, z, r) && distToLine([x, z], it.pts) < r);
     }
     /** In a building (but `own`) or on a street: no porch or door there. */
     taken(x: number, z: number, own = '') {
@@ -76,5 +85,6 @@ export function siteOf(t: GenTile, standing: readonly XZ[] = []): Site {
         part(t.buildings, (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
         part(t.areas.filter((a) => !OPEN.test(a.kind)), (a) => a.ring), part(t.barriers ?? [], (b) => b.pts),
         part([...t.trees.map(([x, z]): XZ => [x, z]), ...t.props.map((p) => p.p), ...standing], (p) => [p]),
+        part(t.rails, (r) => r.pts),
     );
 }

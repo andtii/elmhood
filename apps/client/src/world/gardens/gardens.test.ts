@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { thingModel } from './models.ts';
-import { siteOf } from '../site.ts';
+import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { distToLine } from '../nature/clearings.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -45,6 +45,22 @@ describe('gardens', () => {
                 }
             }
         });
+        expect(bad).toEqual([]);
+    });
+    it('nothing of a garden on the railway, nor within the strip beside a track', () => {
+        const bad: string[] = [];
+        let near = 0;
+        tiles.forEach((t, i) => {
+            const site = siteOf(t);
+            if (!site.rails.length) return;
+            for (const g of gardens[i]) {
+                const along = (a: XZ, b: XZ) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1; return Array.from({ length: n + 1 }, (_, k): XZ => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
+                const at: XZ[] = [...g.things.map((x): XZ => [x.x, x.z]), ...g.fences.flatMap((f) => along(f.pts[0], f.pts[1])), ...g.strips.flatMap((s) => along(s.a, s.b))];
+                if (at.some(([x, z]) => site.onTrack(x, z, 15))) near++;
+                if (at.some(([x, z]) => site.onTrack(x, z, TRACK_CLEAR - 0.5))) bad.push(`${t.id} ${g.id}`);
+            }
+        });
+        expect(near).toBeGreaterThan(0);
         expect(bad).toEqual([]);
     });
     it('no hedge or fence across a path or a drive', () => {
