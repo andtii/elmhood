@@ -144,3 +144,43 @@ test('a pack goes on where it was', () => {
     }
     assert.deepEqual(PINGIS_GAMES.map((d) => [d.kind, d.seats]), [['pingis', 2], ['pingis2', 4], ['rundpingis', 6]]);
 });
+
+test('reaching to brush a ball gives less precise depth than meeting it squarely', () => {
+    function returns(offset: number, b: number) {
+        const m = newPingis(SINGEL, 17);
+        m.phase = 1;
+        m.held = false;
+        m.turn = 0;
+        m.last = 1;
+        m.part = 0;
+        m.bounced = 1;
+        m.p[0]!.y = offset;
+        m.ball = { x: -1.19, y: 0, h: 1.03, vx: -4, vy: 0, vh: .4, sp: 0 };
+        stepPingis(m, [{ mx: offset / SIDE_MOST, my: 0, b }, null], DT);
+        assert.equal(m.last, 0);
+        return m.ball;
+    }
+    const clean = returns(0, SKRUV);
+    const reach = returns(.68, SKRUV);
+    assert.ok(clean.sp > .9 && reach.sp > .9);
+    assert.notEqual(clean.vh, reach.vh);
+});
+
+test('two untouched hands get a rally but cannot block forever', () => {
+    const m = newPingis(SINGEL, 9);
+    const rest = { mx: 0, my: 0, b: 0 };
+    const r = play(m, () => [rest, rest], 20);
+    assert.ok(r.hits.length >= 6);
+    assert.ok(r.faults.length > 0);
+});
+
+test('a passive block of a loop can be smashed after its bounce', () => {
+    const m = newPingis(SINGEL, 9);
+    const loop = { mx: 0, my: 0, b: SKRUV };
+    const block = { mx: 0, my: 0, b: 0 };
+    for (let t = 0; t < 60 * 40; t++) {
+        stepPingis(m, [loop, block], DT);
+        if (m.events.some(e => e.k === EV_SMASH && e.who === 0)) return;
+    }
+    assert.fail('no smash off a high block');
+});

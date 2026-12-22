@@ -13,13 +13,12 @@ import { isMatch, type Board, type ClientMessage, type GameInfo, type MatchOutMs
 import { Follower, padText, readFrame, type Pad } from '@elmhood/gamekit';
 import {
     EV_EDGE, EV_FINAL, EV_FLOOR, EV_HIT, EV_LET, EV_LIFE, EV_NET, EV_OUT, EV_OVER, EV_POINT, EV_SERVE, EV_SKAR, EV_SKRUV, EV_SMASH, EV_TABLE,
-    PINGIS_GAMES, PingisPlay, RUND, SERVE, SKAR, SKRUV, SPRINT_B, S_OUT, S_QUEUE, S_RUN,
+    DUBBEL, P_RALLY, P_SERVE, PINGIS_GAMES, PingisPlay, RUND, SERVE, SKAR, SKRUV, SPRINT_B, S_OUT, S_QUEUE, S_RUN,
     W_LATE, W_LONG, W_MISS, W_NET, W_SERVE, W_TWICE,
 } from '@elmhood/sports';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { nameFor } from '../games/flow.ts';
-import { touch } from '../touch/input.ts';
 import { EndScreen, MOVE_KEYS, takesKey } from '../court/sides.ts';
 import { gamepad, moving } from '../court/moving.ts';
 import { pingisView, readPingis, type PingisFrame } from './frame.ts';
@@ -35,7 +34,7 @@ export const PINGIS_KEYS: ReadonlySet<string> = new Set([
 /** What the HUD shows. */
 export const pingis = signal({
     on: false,
-    mode: 0,
+    mode: 0, rally: 0, best: 0, stroke: '',
     name: '',
     seat: 0,
     /** singel and dubbel: the side we play; the score by side */
@@ -77,7 +76,7 @@ const keys = new Set<string>();
 let listening = false;
 const endScreen = new EndScreen();
 /** The hand as the mouse, a finger or A and D put it (-1..1 across, -1 long..1 short). */
-const hand = { x: 0, y: 0, mouse: { l: false, r: false }, finger: -1, fx: 0 };
+const hand = { x: 0, y: 0, mouse: { l: false, r: false }, finger: -1, fx: 0, fy: 0 };
 
 function onKey(e: KeyboardEvent) {
     if (e.type === 'keyup') { keys.delete(e.code); return; }
@@ -102,13 +101,17 @@ function onMove(e: PointerEvent) {
     } else if (e.pointerId === hand.finger) {
         // a finger dragged anywhere on the picture: across moves the hand, as far as it moved
         hand.x = Math.max(-1, Math.min(1, hand.x + (e.clientX - hand.fx) / Math.max(200, innerWidth * 0.38)));
-        hand.fx = e.clientX;
+        hand.y = Math.max(-1, Math.min(1, hand.y + (e.clientY - hand.fy) / Math.max(175, innerHeight * .35)));
+        hand.fx = e.clientX; hand.fy = e.clientY;
     }
 }
 function onDown(e: PointerEvent) {
-    if (!onCanvas(e)) return;
+    // A phone has a full-screen walking surface over the canvas. Own that drag
+    // until release, leaving the mic and HUD buttons to their handlers.
+    if (!onCanvas(e) && !(e.target as HTMLElement | null)?.classList?.contains('touch')) return;
+    if (e.pointerType !== 'mouse') e.stopPropagation();
     if (e.pointerType === 'mouse') { if (e.button === 0) hand.mouse.l = true; if (e.button === 2) hand.mouse.r = true; }
-    else if (hand.finger < 0) { hand.finger = e.pointerId; hand.fx = e.clientX; }
+    else if (hand.finger < 0) { hand.finger = e.pointerId; hand.fx = e.clientX; hand.fy = e.clientY; }
 }
 function onUp(e: PointerEvent) {
     if (e.pointerType === 'mouse') { if (e.button === 0) hand.mouse.l = false; if (e.button === 2) hand.mouse.r = false; }
@@ -161,8 +164,7 @@ export function readPad(now = performance.now()): Pad {
         const bt = (i: number) => !!gp.buttons[i]?.pressed;
         skruv ||= bt(0) || bt(7); skar ||= bt(2) || bt(6); serve ||= bt(1) || bt(3); sprint ||= bt(4) || bt(5);
     }
-    if (Math.abs(touch.moveX) > 0.1) { mx = touch.moveX; hand.x = mx; }
-    skruv ||= pingisTouch.skruv; skar ||= pingisTouch.skar; serve ||= pingisTouch.serve; sprint ||= pingisTouch.sprint || touch.run;
+    skruv ||= pingisTouch.skruv; skar ||= pingisTouch.skar; serve ||= pingisTouch.serve; sprint ||= pingisTouch.sprint;
     return {
         mx: Math.round(Math.max(-1, Math.min(1, mx)) * 100) / 100,
         my: Math.round(Math.max(-1, Math.min(1, my)) * 100) / 100,
@@ -206,7 +208,6 @@ function happened(f: PingisFrame, k: number, side: number, who: number) {
     else if (k === EV_OUT) banner(who === me ? 'Du är ute' : `${nameOf(f, who)} är ute`, who !== me, 1.8);
     else if (k === EV_FINAL) banner(f.finalists.includes(me) ? 'Final! Du är med' : 'Final!', true, 2.2);
     else if (k === EV_LET) banner('Nätserve: om', true, 1.2);
-    else if (k === EV_SMASH && who === me) banner('Smash!', true, 0.8);
     else if (k === EV_OVER) {
         const won = f.mode === RUND ? who === me : side === me % 2;
         banner(won ? 'Du vann!' : 'Slut', won, 3);
@@ -218,6 +219,7 @@ function begin(g: GameInfo): Live | null {
     if (!board) return null;
     live = { game: g.id, board, mode: g.mode ?? 0, follow: null, sent: null, sentAt: -1e9, resting: false, told: -1, ended: false, left: false, last: null };
     pingis.on = true; pingis.name = board.name; pingis.mode = g.mode ?? 0; pingis.result = null; pingis.score = [0, 0];
+    pingis.best = 0; pingis.rally = 0; pingis.stroke = '';
     pingis.banner = ''; pingis.why = '';
     pingisSeats.who = []; pingisSeats.here = []; pingisSeats.mine = -1;
     listen(true);
@@ -359,6 +361,13 @@ function show(f: PingisFrame) {
             if (pingis.alive !== alive) pingis.alive = alive;
         }
     }
+    if (f.phase === P_SERVE && pingis.why && pingis.why !== 'Bordsvyn kunde inte laddas') pingis.why = '';
+    if (pingis.rally !== f.rally) pingis.rally = f.rally;
+    if (f.rally > pingis.best) pingis.best = f.rally;
+    const shot = f.shot === EV_SKAR ? 'Skär' : f.shot === EV_SKRUV ? 'Skruv' : f.shot === EV_SMASH ? 'Smash' : 'Block';
+    const turn = f.mode === DUBBEL && f.turn >= 0 ? ' · ' + (f.turn === me ? 'Din boll' : nameOf(f, f.turn) + ' tar den') : '';
+    const stroke = f.phase === P_RALLY ? (f.rally ? shot : 'Serve') + turn : '';
+    if (pingis.stroke !== stroke) pingis.stroke = stroke;
     if (pingis.banner && performance.now() > pingis.bannerUntil) pingis.banner = '';
 }
 

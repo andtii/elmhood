@@ -18,7 +18,7 @@ test('a team game has a seat for every outfield player, as the lobby counts them
 });
 
 test('a game of pingis comes out the same as on the server (server/tests/table.test.velt)', () => {
-    assert.deepEqual([0, 1, 2].map(pingisSummary), [[5, 11, 4061265], [3, 11, 19292825], [0, 0, 53619512]]);
+    assert.deepEqual([0, 1, 2].map(pingisSummary), [[5, 11, 8501613], [5, 11, 12903507], [0, 0, 54628296]]);
 });
 
 test('pingis has as many places in each game as the lobby counts (protocol games.ts)', () => {

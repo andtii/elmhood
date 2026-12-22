@@ -36,7 +36,10 @@ function knock(freq: number, len: number, gain: number, click: number, clickFreq
 /** The racket on the ball. */
 export function racketSound(kind: number, near: number) {
     const v = 0.35 + 0.65 * near;
-    if (kind === EV_SMASH) knock(820, 0.09, 0.55 * v, 0.5 * v, 2600);
+    if (kind === EV_SMASH) {
+        knock(820, 0.09, 0.55 * v, 0.5 * v, 2600);
+        knock(480, 0.105, 0.24 * v, 0.12 * v, 1600, .008);
+    }
     else if (kind === EV_SKRUV) { knock(900, 0.07, 0.42 * v, 0.45 * v, 3400); knock(1900, 0.03, 0.08 * v, 0, 0, 0.004); }
     else if (kind === EV_SKAR) knock(700, 0.06, 0.3 * v, 0.2 * v, 1800);
     else knock(980, 0.065, 0.36 * v, 0.28 * v, 2800);

@@ -23,8 +23,8 @@ const nth = (n: number) => (n === 1 ? '1:a' : n === 2 ? '2:a' : `${n}:e`);
 function doingText(): string {
     const p = pingis;
     switch (p.doing) {
-        case 'serve': return TOUCH ? 'Din serve! Tryck Serva, eller Skruv för en snabb serve' : 'Din serve! Klicka eller tryck Enter (mellanslag: skruvserve)';
-        case 'run': return TOUCH ? 'Spring runt bordet till andra sidan! Håll Spring' : 'Spring runt bordet till andra sidan! Håll Shift för att springa fortare';
+        case 'serve': return TOUCH ? 'Din serve · tryck Serva' : 'Din serve · Enter eller klick';
+        case 'run': return TOUCH ? 'Runt bordet · håll Spring' : 'Runt bordet · håll Shift';
         case 'queue': return p.place <= 1 ? 'Du är först i kön: nästa boll är din!' : `Du är ${nth(p.place)} i kön · snart din tur`;
         case 'out': return p.final ? 'Du är ute · titta på finalen' : 'Du är ute · titta på resten';
         default: return '';
@@ -35,16 +35,16 @@ export const PingisHud = component(() => {
     let was = false;
     return () => {
         const p = pingis;
-        const on = p.on && !p.result;
+        const on = p.on;
         if (on !== was) { was = on; document.body.classList.toggle('pingis-play', on); }
         if (!p.on && !p.result) return <></>;
         const r = p.result;
         if (r) {
             return (
                 <div class="pg-end" onPointerDown={stop}>
-                    <div class="pg-end-head">{r.won ? '🏆 ' : '🏓 '}{r.word}</div>
+                    <div class="pg-end-head">{r.word}</div>
                     {r.score && <div class="pg-end-score">{r.score}</div>}
-                    <p>Tack för matchen! Spela igen vid tavlan bredvid bordet.</p>
+                    <p>Längsta duellen · {p.best} {p.best === 1 ? 'retur' : 'returer'}</p>
                     <button class="pg-btn" onClick={closeResult}>Stäng</button>
                 </div>
             );
@@ -82,12 +82,13 @@ export const PingisHud = component(() => {
                     )}
                     <button class="pg-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
+                {p.stroke && <div class="pg-stroke">{p.stroke}{p.rally > 0 ? ' · ' + p.rally : ''}</div>}
                 {p.why && <div class="pg-why">{p.why}</div>}
                 {p.banner && <div class={p.good ? 'pg-banner' : 'pg-banner bad'}>{p.banner}</div>}
                 {doing && <div class={`pg-doing pg-${p.doing}`}>{doing}</div>}
                 {!TOUCH && !doing && (
                     <div class="pg-help" onPointerDown={stop}>
-                        <span><kbd>Mus</kbd>/<kbd>A D</kbd> flytta racketen</span>
+                        <span><kbd>Mus</kbd>/<kbd>A D</kbd> följ ringen</span>
                         <span><kbd>Mellanslag</kbd>/<kbd>klick</kbd> skruv</span>
                         <span><kbd>E</kbd>/<kbd>högerklick</kbd> skär</span>
                         <span><kbd>W S</kbd> långt, kort</span>
@@ -106,7 +107,7 @@ export const PingisHud = component(() => {
                             )}
                     </div>
                 )}
-                {TOUCH && p.doing === 'play' && <div class="pg-hint">Dra fingret åt sidorna för att flytta racketen</div>}
+                {TOUCH && p.doing === 'play' && <div class="pg-hint">Följ ringen · slaget går av sig självt</div>}
             </>
         );
     };

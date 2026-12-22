@@ -62,10 +62,10 @@ export function buildTable(): { geo: BufferGeometry; net: Mesh; solid: { vertice
 export function makeRacket(): { group: Group; dispose: () => void } {
     const g = new Group();
     const red = new MeshStandardMaterial({ color: '#c8262b', roughness: 0.7 });
-    const black = new MeshStandardMaterial({ color: '#17181a', roughness: 0.7 });
+    const black = new MeshStandardMaterial({ color: '#172038', roughness: 0.52 });
     const wood = new MeshStandardMaterial({ color: '#d9b77e', roughness: 0.6 });
     const bladeGeo = new CylinderGeometry(0.075, 0.075, 0.004, 28);
-    const a = new Mesh(bladeGeo, red), b = new Mesh(bladeGeo, black), core = new Mesh(new CylinderGeometry(0.076, 0.076, 0.004, 28), wood);
+    const a = new Mesh(bladeGeo, red), b = new Mesh(bladeGeo, black), core = new Mesh(new CylinderGeometry(0.078, 0.078, 0.005, 28), wood);
     // the blade stands up, its face towards ±x, a little oval
     for (const [mesh, x] of [[a, 0.004], [core, 0], [b, -0.004]] as const) {
         mesh.rotation.z = Math.PI / 2;
@@ -77,8 +77,11 @@ export function makeRacket(): { group: Group; dispose: () => void } {
     handle.position.set(0, -0.02, 0);
     handle.scale.set(0.75, 1, 1);
     g.add(handle);
+    const stripe = new Mesh(new CylinderGeometry(.016, .017, .014, 12), red);
+    stripe.position.y = -.046;
+    g.add(stripe);
     return {
         group: g,
-        dispose: () => { bladeGeo.dispose(); core.geometry.dispose(); handle.geometry.dispose(); red.dispose(); black.dispose(); wood.dispose(); },
+        dispose: () => { bladeGeo.dispose(); core.geometry.dispose(); stripe.geometry.dispose(); handle.geometry.dispose(); red.dispose(); black.dispose(); wood.dispose(); },
     };
 }

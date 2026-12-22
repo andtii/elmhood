@@ -23,16 +23,23 @@ function Art(props: { looks: CharacterLook[] }) {
     return (
         <>
             <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="400" height="150" fill="#1f3f5e" />
-                <rect y="112" width="400" height="38" fill="#3d7a46" />
-                <polygon points="80,128 320,128 280,70 120,70" fill="#2d5f86" stroke="#f1f1ea" stroke-width="3" stroke-linejoin="round" />
+                <rect width="400" height="150" fill="#12515a" />
+                <rect y="112" width="400" height="38" fill="#455461" />
+                <path d="M0 102H400" stroke="#ad4938" stroke-width="20" />
+                <path d="M0 92H400" stroke="#ffe0a6" stroke-width="3" />
+                {[75, 110, 294, 358].map(x => <g transform={`translate(${x} 0)`}>
+                    <path d="M0 92L4 25" stroke="#fff1d2" stroke-width="5" />
+                    <path d="M0 92L4 25" stroke="#182f39" stroke-width="5" stroke-dasharray="2 12" />
+                    <circle cy="25" r="32" fill="#418452" /><circle cx="19" cy="21" r="24" fill="#79ac46" />
+                </g>)}
+                <polygon points="80,128 320,128 280,70 120,70" fill="#1777a1" stroke="#f1f1ea" stroke-width="3" stroke-linejoin="round" />
                 <line x1="200" y1="70" x2="200" y2="128" stroke="#f1f1ea" stroke-width="1.5" />
                 <rect x="96" y="92" width="208" height="12" fill="#2e3236" opacity="0.85" />
                 <line x1="96" y1="92" x2="304" y2="92" stroke="#3b3f44" stroke-width="3" />
                 <rect x="128" y="128" width="12" height="16" fill="#8d8b84" /><rect x="260" y="128" width="12" height="16" fill="#8d8b84" />
                 <path d="M150 116 Q 200 40 252 80" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 5" opacity="0.8" />
                 <circle cx="252" cy="80" r="5" fill="#fff6e6" />
-                <g transform="translate(322 58) rotate(25)"><ellipse rx="15" ry="17" fill="#c8262b" /><rect x="-3.5" y="14" width="7" height="20" rx="3" fill="#d9b77e" /></g>
+                <g transform="translate(322 58) rotate(25)"><ellipse rx="15" ry="17" fill="#f05038" /><rect x="-3.5" y="14" width="7" height="20" rx="3" fill="#d9b77e" /></g>
             </svg>
             <div class="gl-folk gl-folk-l" style={{ left: '6%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
@@ -52,8 +59,8 @@ function Info(props: { board: Board | null }) {
             </div>
             <p class="gl-muted">Singel och dubbel till 11 (vinn med två). I rundpingis springer alla runt bordet: slå bollen och spring till andra sidan. Missar du förlorar du ett liv, och de två sista spelar final. Datorn fyller ut om ni är för få.</p>
             <p class="gl-muted">{TOUCH
-                ? 'Racketen slår själv när bollen kommer. Dra fingret åt sidorna för att flytta den. Skruv slår hårt och snabbt, Skär slår lågt och mjukt.'
-                : 'Racketen slår själv när bollen kommer. Flytta den med musen eller A och D, och sikta med rörelsen. Mellanslag (klick) slår skruv, E (högerklick) slår skär, W och S slår långt och kort.'}</p>
+                ? 'Racketen slår själv när bollen kommer. Följ ringen med fingret. Dra uppåt för långt, nedåt för kort. Skruv på en hög boll ger smash. Skär ger underskruv.'
+                : 'Racketen slår själv när bollen kommer. Följ ringen med musen, A och D eller spaken. På handkontroll ger A skruv och X skär. Mellanslag (klick) slår skruv, E (högerklick) slår skär, W och S slår långt och kort.'}</p>
         </>
     );
 }
@@ -100,8 +107,8 @@ function Room(props: { g: GameInfo }) {
 registerLobby({
     kind: 'pingis',
     title: 'Pingis',
-    tagline: 'singel, dubbel och rundpingis',
-    theme: { bg: '#14283d', panel: '#1f3f5e', accent: '#ff8a3d', accentInk: '#1c2230', accentEdge: '#c4652a', ink: '#F6EFE4' },
+    tagline: 'På rasten i parken',
+    theme: { bg: '#092f35', panel: '#12515a', accent: '#ffce58', accentInk: '#1c2230', accentEdge: '#bb662a', ink: '#F6EFE4' },
     Art,
     Info,
     spec: (b) => (b ? { ...boardSpec(b), sub: 'singel, dubbel eller rundpingis · upp till 6' } : { icon: '🏓', title: 'Pingis', sub: '', max: 6, min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
