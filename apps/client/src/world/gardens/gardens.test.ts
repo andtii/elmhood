@@ -9,7 +9,7 @@ import { thingModel } from './models.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { wayIn } from './wayIn.ts';
 import { distToLine } from '../nature/clearings.ts';
-import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { edgeDist, segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -148,6 +148,28 @@ describe('gardens', () => {
         });
         expect(bad).toEqual([]);
         expect(gardens.flat().filter((g) => g.things.some((x) => x.kind === 'mailbox')).length).toBeGreaterThan(1500);
+    });
+    it('nearly every door has a path, round what stands before it: through no house, and over no neighbour\'s lawn', () => {
+        const bad: string[] = [];
+        let doors = 0, without = 0;
+        tiles.forEach((t, i) => {
+            const site = siteOf(t), list = gardens[i]!;
+            for (const g of list) {
+                const d = g.doors?.[0];
+                if (!d) continue;
+                doors++;
+                const on = g.strips.filter((s) => s.kind === 'path');
+                if (!g.strips.some((s) => distToLine([d.x, d.z], [s.a, s.b]) < s.w / 2 + 0.3)) without++;
+                // (the ones led round are those with a corner)
+                if (on.length > 2) for (const s of on) for (let k = 0.1; k < 1; k += 0.1) {
+                    const x = s.a[0] + (s.b[0] - s.a[0]) * k, z = s.a[1] + (s.b[1] - s.a[1]) * k;
+                    if (site.inHouse(x, z)) bad.push(`${t.id} ${g.id} through a house`);
+                    if (list.some((o) => o !== g && inRing(o.plot, x, z) && edgeDist(o.plot, x, z) > 2)) bad.push(`${t.id} ${g.id} over a neighbour's lawn`);
+                }
+            }
+        });
+        expect(bad).toEqual([]);
+        expect(without / doors).toBeLessThan(0.03);
     });
     it('a hand-made building has none', () => {
         const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;

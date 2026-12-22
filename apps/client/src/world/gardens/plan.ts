@@ -6,7 +6,7 @@ import { MeshBuilder, mainGate, placeOpenings, buildingFacade, carportAt, chance
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut } from './ways.ts';
-import { openFences, wayIn } from './wayIn.ts';
+import { openFences, wayIn, wayOut } from './wayIn.ts';
 import { behindOf, frontOf, planSeen, rowOf, sideFence } from './seen.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
@@ -21,7 +21,7 @@ export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: num
 export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
 /** A strip of paving from a to b. */
 export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean };
-export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number }[] };
+export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[] };
 
 /** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
 type Along = { thick: number; o: number; line?: Omit<GardenFence, 'pts'>; row?: 'stone' | 'bush'; high?: number };
@@ -210,7 +210,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(said.shut ? { ...step, laid: true } : step); }
         else if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
         else if (open) g.strips.push(step);
-        g.doors = [{ x: from[0], z: from[1], r: 0.5 }, ...(own && !own.port ? [{ x: own.at[0], z: own.at[1], r: own.w / 2 }] : []), ...placeOpenings(new MeshBuilder(), b).filter((q) => q.o.kind && q.o.kind !== 'hatch').map((q) => { const [x, , z] = q.wall.w.at(q.a, 0, 0.3); return { x, z, r: q.o.w / 2 }; })];
+        g.doors = [{ x: from[0], z: from[1], r: 0.5, nx, nz }, ...(own && !own.port ? [{ x: own.at[0], z: own.at[1], r: own.w / 2 }] : []), ...placeOpenings(new MeshBuilder(), b).filter((q) => q.o.kind && q.o.kind !== 'hatch').map((q) => { const [x, , z] = q.wall.w.at(q.a, 0, 0.3); return { x, z, r: q.o.w / 2 }; })];
         const garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
         const spot = own?.port ? [{ x: own.at[0] - door.nx * 2.8, z: own.at[1] - door.nz * 2.8, r: 2.6 }] : [];
         if (!said && to && (own || b.yard?.drive)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
@@ -317,6 +317,15 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         out.push(g);
     }
     waysOut(out, site, t.bounds);
+    // a door that has no way straight out: a path round what stands there
+    for (const g of out) {
+        const d = g.doors?.[0], b = houses.find((o) => o.id === g.id)!;
+        if (!d || b.garden || g.strips.some((s) => distToLine([d.x, d.z], [s.a, s.b]) < s.w / 2 + 0.3)) continue;
+        const start: XZ = [d.x + d.nx! * 0.9, d.z + d.nz! * 0.9], pts = wayOut(site, t.bounds, out, g, start, 1.1);
+        if (!pts) continue;
+        const v = chance(b.id, 'path'), all: XZ[] = [[d.x, d.z], ...pts];
+        for (let i = 1; i < all.length; i++) g.strips.push({ a: all[i - 1]!, b: all[i]!, w: 1.1, kind: 'path', v });
+    }
     const ways = out.flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
     for (const g of out) {
         const b = houses.find((o) => o.id === g.id)!;

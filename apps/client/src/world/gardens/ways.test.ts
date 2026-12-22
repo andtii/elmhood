@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
+import { distToLine } from '../nature/clearings.ts';
 import { siteOf } from '../site.ts';
 import { planGardens, type Garden, type Strip } from './plan.ts';
 import { cutLine } from '../nature/gaps.ts';
@@ -84,7 +85,7 @@ it('in town no path or drive ends in the grass, but at a hedge or its tile\'s ed
         for (const g of planGardens({ ...t, buildings: refineBuildings(t.buildings) }, undefined, s)) {
             for (const q of g.strips) {
                 n++;
-                const [x, z] = q.b, l = Math.hypot(x - q.a[0], z - q.a[1]) || 1, on = g.strips.some((o) => o !== q && o.a[0] === x && o.a[1] === z);
+                const [x, z] = q.b, l = Math.hypot(x - q.a[0], z - q.a[1]) || 1, on = g.strips.some((o) => o !== q && (o.a[0] === x && o.a[1] === z || o.kind === 'drive' && distToLine([x, z], [o.a, o.b]) < o.w / 2));   // (or to its drive)
                 // (it runs a little way in under what it comes to)
                 if (!on && !s.onPaving(x, z) && !s.onPaving(x - (x - q.a[0]) / l * 0.41, z - (z - q.a[1]) / l * 0.41) && !s.atBarrier(x, z, REACH + 1) && Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z) > 0.1) loose.push(`${id} ${x.toFixed(0)},${z.toFixed(0)}`);
             }
