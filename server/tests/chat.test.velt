@@ -9,7 +9,7 @@ import { Pos } from "../src/hideseek";
 import { cleanChat, CHAT_BURST, CHAT_MAX_PLAYERS } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { delay } from "velt/time";
-import { received, soon } from "./wait";
+import { allHeard, received, soon } from "./wait";
 
 function at(x: number, z: number): Pos {
   return { x, z };
@@ -195,14 +195,8 @@ type Heard = { id: i64; chats: i64; list: ChatInfo[]; lines: string[]; errors: s
 /** What `ws` hears about chats until `ms` have passed. */
 async function listen(ws: WebSocket, ms: number): Promise<Heard> {
   const h: Heard = { id: -1, chats: 0, list: [], lines: [], errors: [] };
-  const t0 = performance.now();
-  const by = soon();
-  while (performance.now() - t0 < ms) {
-    const m = await received(ws, by, "anything to listen to");
-    if (m == null) {
-      break;
-    }
-    const msg = decodeServer(m.text);
+  for (const said of await allHeard(ws, ms)) {
+    const msg = said.msg;
     switch (msg.type) {
       case "welcome": {
         h.id = msg.id as i64;

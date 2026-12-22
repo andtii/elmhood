@@ -3,9 +3,9 @@
 import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
-import { decodeServer, decodeClient, RosterPlayer } from "../src/protocol";
+import { decodeClient, RosterPlayer } from "../src/protocol";
 import { delay } from "velt/time";
-import { received, soon } from "./wait";
+import { allHeard } from "./wait";
 
 async function hello(ws: WebSocket, name: string) {
   await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
@@ -24,17 +24,11 @@ type Heard = { rosters: i64; last: RosterPlayer[]; hidden: bool; firstAt: number
 /** Everything `ws` hears for `ms` milliseconds: how many rosters, the last one, when the first came. */
 async function listen(ws: WebSocket, ms: number): Promise<Heard> {
   const heard: Heard = { rosters: 0, last: [], hidden: false, firstAt: -1 };
-  const t0 = performance.now();
-  const by = soon();
-  while (performance.now() - t0 < ms) {
-    const m = await received(ws, by, "anything to listen to");
-    if (m == null) {
-      break;
-    }
-    const msg = decodeServer(m.text);
+  for (const said of await allHeard(ws, ms)) {
+    const msg = said.msg;
     if (msg.type === "roster") {
       if (heard.rosters == 0) {
-        heard.firstAt = performance.now() - t0;
+        heard.firstAt = said.at;
       }
       heard.rosters++;
       heard.last = msg.players.clone();
@@ -151,14 +145,8 @@ export async function test_kurragomma_players_are_off_the_map() {
 /** The numbers of players online `ws` hears in `ms` milliseconds, in order. */
 async function counts(ws: WebSocket, ms: number): Promise<number[]> {
   const out: number[] = [];
-  const t0 = performance.now();
-  const by = soon();
-  while (performance.now() - t0 < ms) {
-    const m = await received(ws, by, "how many are online");
-    if (m == null) {
-      break;
-    }
-    const msg = decodeServer(m.text);
+  for (const said of await allHeard(ws, ms)) {
+    const msg = said.msg;
     if (msg.type === "online") {
       out.push(msg.players);
     }
