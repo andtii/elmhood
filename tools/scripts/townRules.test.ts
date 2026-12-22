@@ -173,6 +173,9 @@ test('a path that stops short of the street, one that ends in nothing, one that 
     assert.equal(nowhere(alone, { led: () => true }), 0);
     assert.equal(nowhere(alone, { yard: () => true }), 1);
     assert.equal(nowhere({ ...alone, drivable: true }, { yard: () => true }), 0);
+    // a nameless one out on open land ends there; one with a name, or with a house by its end, had somewhere to go
+    const road = { ...alone, drivable: true, kind: 'service' };
+    assert.deepEqual([nowhere(road, {}), nowhere(road, { goal: () => 20 }), nowhere({ ...road, name: 'Storgatan' }, {}), nowhere({ ...road, kind: 'residential' }, {})], [0, 1, 1, 1]);
 });
 
 test('how far a garden\'s path is from what it leads to', () => {

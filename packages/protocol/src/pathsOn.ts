@@ -30,7 +30,7 @@ const BY_WALL = 2.5, BY_FENCE = 1.5, BY_GOAL = 2, BY_EDGE = 3;
 export const BY_BENCH = 5;
 const cm = (v: number) => Math.round(v * 100) / 100;
 
-/** A tile's roads, its footpaths led on. The ones nothing is missing of are the very same. `drives`: the kinds cars drive on. */
+/** A tile's roads, its footpaths led on, without the steps that lead nowhere at all. The ones nothing is missing of are the very same. `drives`: the kinds cars drive on. */
 export function pathsOn<R extends Path>(t: PathTile<R>, drives: ReadonlySet<string>): R[] {
   const ways = t.roads.filter((r) => r.pts.length > 1), { minX, maxX, minZ, maxZ } = t.bounds;
   const by = (pts: readonly XZ[], [x, z]: XZ, r: number) => {
@@ -87,7 +87,9 @@ export function pathsOn<R extends Path>(t: PathTile<R>, drives: ReadonlySet<stri
     }
     return best ? [cm(best[0]), cm(best[1])] : comes(r, p) ? null : 'nowhere';
   };
-  return t.roads.map((r) => {
+  /** A flight of steps by itself on a lawn: no way at either end, no house, wall or ground it leads to. Nobody would see what it is for. */
+  const alone = (r: R) => r.kind === 'steps' && !r.h && !r.bridge && !r.tunnel && r.pts.length > 1 && [r.pts[0]!, r.pts[r.pts.length - 1]!].every((p) => !comes(r, p) && !ways.some((o) => o !== r && by(o.pts, p, BY_WALL + o.width / 2) && lineDist(o.pts, p[0], p[1]) < BY_WALL + o.width / 2));
+  return t.roads.filter((r) => !alone(r)).map((r) => {
     if (drives.has(r.kind) || r.kind === 'steps' || r.kind === 'track' || r.h || r.bridge || r.tunnel || r.pts.length < 2) return r;
     const n = r.pts.length, a = onward(r, r.pts[0]!, r.pts[1]!), b = onward(r, r.pts[n - 1]!, r.pts[n - 2]!);
     if (!a && !b) return r;

@@ -2,10 +2,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
+import { refineBuildings, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf } from '../site.ts';
-import { planGardens, type Garden, type Strip } from './plan.ts';
+import { clearDoors, doorPath } from './doorPath.ts';
+import { planGardens, type Garden, type Strip, type Thing } from './plan.ts';
 import { cutLine } from '../nature/gaps.ts';
 import { openings, REACH, toStreet, waysOut } from './ways.ts';
 
@@ -81,6 +82,31 @@ describe('a way out of a garden', () => {
         const [s] = out(5.2);
         expect([s!.w, Math.floor(s!.b[1])]).toEqual([2.3, 77]);
         expect(Math.abs(s!.b[0] - 50.2)).toBeGreaterThan(s!.w / 2 + 0.2);
+    });
+});
+
+describe('a door with no street to come to', () => {
+    /** A house north of its door at z 50, and the ground worn before it: how far (m), 0 when it isn't. */
+    const worn = (o: Part, ...gardens: Garden[]) => {
+        const b = { id: 'w9', footprint: box(40, 40, 60, 49.7) } as GenBuilding, g: Garden = { id: 'w9', plot: box(35, 35, 65, 60), fences: [], strips: [], things: [], doors: [{ x: 50, z: 50, r: 0.5, nx: 0, nz: 1 }] }, t = { bounds, buildings: [b] } as unknown as GenTile;
+        doorPath(b, g, t, site(o), [g, ...gardens]);
+        return g.strips.length ? g.strips[0]!.b[1] - 50 : 0;
+    };
+    const next = (z: number): Garden => ({ id: 'w8', plot: box(35, z, 65, 90), fences: [], strips: [], things: [] });
+    it('has the grass worn before it, in a wood too, not on a works\' hard yard nor out into water', () => {
+        const on = (kind: string, z = 0) => worn({ areas: [{ id: 'a', kind, ring: box(0, z, 100, 100) }] });
+        expect([worn({}), on('forest'), on('industrial')]).toEqual([9, 9, 0]);
+        expect(on('water', 56)).toBeLessThanOrEqual(6);
+    });
+    it('is worn a couple of steps where the neighbour\'s plot begins right before it', () => {
+        expect([worn({}, next(50.2)), worn({}, next(57))]).toEqual([2, 6]);
+        expect(worn({ houses: [box(40, 51.3, 60, 60)] }, next(50.2))).toBe(0);
+    });
+    it('has no trampoline right before it, the neighbour\'s either; bushes and what stands to the side stay', () => {
+        const thing = (kind: Thing['kind'], x: number, z: number): Thing => ({ kind, x, z, yaw: 0, s: 1, v: 0 }), g: Garden = { ...next(35), doors: [{ x: 50, z: 50, r: 0.5, nx: 0, nz: 1 }] };
+        const other = { ...next(50.2), things: [thing('trampoline', 51, 52), thing('trampoline', 58, 52), thing('bush', 50, 51), thing('sandbox', 50, 52)] };
+        clearDoors([g, other]);
+        expect(other.things.map((x) => `${x.kind} ${x.x}`)).toEqual(['trampoline 58', 'bush 50']);
     });
 });
 

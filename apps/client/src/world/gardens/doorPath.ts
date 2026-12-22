@@ -6,14 +6,22 @@ import type { Site } from '../site.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { Garden, Thing } from './plan.ts';
 import { wayOut } from './wayIn.ts';
+import { SHUT, YARD } from './ways.ts';
 
 /** A building no larger than this (m2) right before a front door is its porch. */
 const PORCH = 16;
-/** So far a path goes straight out from a door between walls, and so far one that comes to nothing, at least and at most (m). */
-const FRONT = 16, LEAST = 4, WORN = 9;
+/** So far a path goes straight out from a door between walls, and so far one that comes to nothing, at least and at most (m); the first
+ *  `LEAST` of it are the door's own, whoever's plot they are drawn in. */
+const FRONT = 16, LEAST = 2, WORN = 9;
 /** Room between such a path and a thing in the garden (m). */
 const room = (x: Thing) => (x.kind === 'trampoline' ? 2.4 : x.kind === 'flowers' || x.kind === 'bush' ? 0 : 1.6);
 const long = (l: readonly XZ[]) => l.slice(1).reduce((n, p, i) => n + Math.hypot(l[i]![0] - p[0], l[i]![1] - p[1]), 0);
+
+/** Takes away what was put right before a front door (not what grows there, nor an edging's stones), in whoever's garden: a house on its plot's edge has the neighbour's lawn there. */
+export function clearDoors(gardens: readonly Garden[]): void {
+    const doors = gardens.flatMap((g) => g.doors?.[0] ?? []).map((d): XZ => [d.x + d.nx!, d.z + d.nz!]);
+    for (const g of gardens) g.things = g.things.filter((x) => /^(car|stone|tree|thuja|flowers|bush)$/.test(x.kind) || !doors.some((d) => Math.hypot(d[0] - x.x, d[1] - x.z) < room(x)));
+}
 
 /** Lays it in garden `g` of house `b`, unless the door has a path all the way. */
 export function doorPath(b: GenBuilding, g: Garden, t: GenTile, site: Site, gardens: readonly Garden[]): void {
@@ -33,7 +41,7 @@ export function doorPath(b: GenBuilding, g: Garden, t: GenTile, site: Site, gard
         for (let u = 0.4; u <= FRONT; u += 0.3) {
             const p = at(u, v);
             if (near.onPaving(...p)) return { u, street: true };
-            if (near.inHouse(...p) || near.onArea(...p) || near.atBarrier(...p, 0.4)) return { u, street: false };
+            if (near.inHouse(...p) || near.onArea(...p, SHUT) || near.atBarrier(...p, 0.4)) return { u, street: false };
         }
         return { u: FRONT, street: false };
     };
@@ -42,9 +50,10 @@ export function doorPath(b: GenBuilding, g: Garden, t: GenTile, site: Site, gard
     // (by a wall or a post beside the door straight out, a narrow one, else a narrow one round it)
     const found = way(1.1) ?? (wall || post ? straight : null) ?? (wall ? way(0.7) : null);
     if (!found) {
-        const clear = (p: XZ) => !near.atPoint(...p, 0.8) && !gardens.some((o) => (o !== g && inRing(o.plot, ...p)) || o.things.some((x) => Math.hypot(x.x - p[0], x.z - p[1]) < room(x)));
+        if (near.onArea(...at(0.9), YARD)) return;
+        const clear = (p: XZ, u: number) => !near.atPoint(...p, 0.8) && !gardens.some((o) => (o !== g && u > LEAST && inRing(o.plot, ...p)) || o.things.some((x) => Math.hypot(x.x - p[0], x.z - p[1]) < room(x)));
         let far = 0;
-        while (far < WORN && lines.every((r) => !r.street && r.u > far + 1) && clear(at(far + 1))) far++;
+        while (far < WORN && lines.every((r) => !r.street && r.u > far + 1) && clear(at(far + 1), far + 1)) far++;
         if (far >= LEAST && !g.strips.some((s) => s.kind === 'path')) g.strips.push({ a: [d.x, d.z], b: at(far), w: 1.1, kind: 'path', v: 0.9, worn: true });
         return;
     }

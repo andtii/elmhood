@@ -28,6 +28,7 @@ import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
 import { surfaceTops } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { YARD } from '../../apps/client/src/world/gardens/ways.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
@@ -79,6 +80,7 @@ function auditGardens(id: string): Fault[] {
     const near = new StreetSides(t, DRIVE);
     return [...auditTile(id, work).filter((f) => /garden|^the /.test(f.what) && /of [wr]\d/.test(f.what)), ...gardenFaults(id, {
         gardens: work.gardens, houses: t.buildings, barriers: t.barriers ?? [], bounds: t.bounds, ground: (x, z) => sampleGrid(t.terrain[0]!, x, z),
+        yard: (x, z) => t.areas.some((a) => YARD.test(a.kind) && inRing(a.ring, x, z)),
         parking: (x, z) => parks.some((a) => inRing(a.ring, x, z) && edgeDist(a.ring, x, z) > 0.2),
         walked: (x, z) => !!near.near([x - 1, z - 1, x + 1, z + 1]).into(x, z, -0.15) || ways.some((e) => lineDist(e.pts, x, z) < e.half - 0.15),
     })].map((f) => { const g = /([wr]\d+(?:~\d+)?)/.exec(f.what)?.[1]; return g && seenOnes.has(g) ? { ...f, what: `${f.what} (seen)` } : f; });
@@ -249,19 +251,21 @@ function printAlike(ids: readonly string[]) {
 
 /** What goes by the whole town's streets, and houses that look the same. */
 function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Fault[]) {
-    const near = <T>(id: string, f: (t: GenTile) => T[]): T[] => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => { const t = tileOf(tileId(x + i, y + j)); return t ? f(t.t) : []; })); };
+    const near = <T>(id: string, f: (t: GenTile, streets?: StreetData) => T[]): T[] => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => { const t = tileOf(tileId(x + i, y + j)); return t ? f(t.t, t.streets) : []; })); };
     const graded = ids.flatMap((id) => tileOf(id)!.t.roads as Road[]).filter((e) => (e.h || e.tunnel) && !e.bridge && e.pts.length > 1);
-    const goal = ([x, z]: XZ) => Math.min(Infinity, ...near(idAt([x, z]), (t) => [
+    const goal = ([x, z]: XZ) => Math.min(Infinity, ...near(idAt([x, z]), (t, streets) => [
+        // (a car park the map has not, but whose bays are painted)
+        ...(streets?.bays ?? []).flatMap((r) => r.at.map(([a, b]) => Math.max(0, Math.hypot(a - x, b - z) - 3))),
         ...t.buildings.filter((b) => Math.abs(b.obb.cx - x) < 80 && Math.abs(b.obb.cz - z) < 80).map((b) => outsideDist(b.footprint, x, z)),
         ...t.props.filter((o) => o.kind === 'bench' && Math.hypot(o.p[0] - x, o.p[1] - z) < BY_BENCH).map(() => 0),
         ...t.areas.filter((a) => /^(parking|bus_station|paved|platform|pitch|water|sand|cemetery|railway)$/.test(a.kind)).map((a) => outsideDist(a.ring, x, z)),
     ]));
     const wild = ([x, z]: XZ) => !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(forest|farmland)$/.test(a.kind) && (inRing(a.ring, x, z) || edgeDist(a.ring, x, z) < 10));
     const paved = (e: Edge) => { const t = tileOf(idAt(e.pts[0]!))?.t; return e.drivable && !!t && !!streetEdges(e, t.areas.some((a) => BUILT_UP_LAND.has(a.kind) && inRing(a.ring, ...e.pts[0]!))).pave; };
-    /** An end the tile's drawing leads on, or lets wear out into the grass (protocol pathsOn.ts). */
-    const led = (e: Edge, [x, z]: XZ) => (tileOf(idAt([x, z]))?.t.roads as Road[] | undefined)?.some((r) => r.edge === e.id && ([0, 1] as const).some((k) => r.worn?.[k] && Math.hypot(r.pts.at(-k)![0] - x, r.pts.at(-k)![1] - z) < 0.05) || r.edge === e.id && r.pts.some((p, i) => i > 0 && i < r.pts.length - 1 && Math.hypot(p[0] - x, p[1] - z) < 0.05)) ?? false;
+    /** An end the tile's drawing leads on, lets wear out into the grass, or leaves out (protocol pathsOn.ts). */
+    const led = (e: Edge, [x, z]: XZ) => e.kind === 'steps' && !tileOf(idAt([x, z]))?.t.roads.some((r) => r.edge === e.id) || ((tileOf(idAt([x, z]))?.t.roads as Road[] | undefined)?.some((r) => r.edge === e.id && ([0, 1] as const).some((k) => r.worn?.[k] && Math.hypot(r.pts.at(-k)![0] - x, r.pts.at(-k)![1] - z) < 0.05) || r.edge === e.id && r.pts.some((p, i) => i > 0 && i < r.pts.length - 1 && Math.hypot(p[0] - x, p[1] - z) < 0.05)) ?? false);
     /** A works' or a shop's land, or where the map of the town is cut off: the road goes on out of it. */
-    const yard = ([x, z]: XZ) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([a, b]) => !tileOf(idAt([x + a!, z + b!]))) || !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(industrial|commercial)$/.test(a.kind) && inRing(a.ring, x, z));
+    const yard = ([x, z]: XZ) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([a, b]) => !tileOf(idAt([x + a!, z + b!]))) || !!tileOf(idAt([x, z]))?.t.areas.some((a) => YARD.test(a.kind) && inRing(a.ring, x, z));
     const heights = new Set(ids.flatMap((id) => (tileOf(id)!.t.roads as Road[]).filter((e) => e.h).map((e) => e.edge)));
     const flat = edges.map((e) => (heights.has(e.id) ? { ...e, h: [0] } : e));
     faults.push(...surfaceFlips(edges, idAt), ...hollows(flat, graded, ground, idAt), ...endFaults(edges, { led, yard, goal, wild, known: (p) => !!tileOf(idAt(p)), paved }, idAt));
