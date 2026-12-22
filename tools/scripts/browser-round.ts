@@ -70,8 +70,13 @@ const lookRound = (page: Page, yaws: number[]) => page.evaluate(async (all) => {
     e.look(null);
 }, yaws);
 
+/** When each page last jumped: the server takes one a second. */
+const jumped = new WeakMap<Page, number>();
+
 /** `now`: told each place it stands at. */
 async function visit(page: Page, s: Stop, now: (s: Stop) => void) {
+    await sleep(Math.max(0, (jumped.get(page) ?? 0) + 1300 - Date.now()));
+    jumped.set(page, Date.now());
     await page.evaluate(([x, z]) => (window as unknown as W).__elmhood.go(x!, z!, 0), [s.x, s.z]);
     let last = '', same = 0;
     await until(`${s.what} to load`, 60_000, async () => {
@@ -107,11 +112,29 @@ async function visit(page: Page, s: Stop, now: (s: Stop) => void) {
 
 const town = new LocalTown({ client: 6580 + SLOT, server: 9480 + SLOT }, OUT, log);
 const browsers = new Set<Browser>();
+/** The signals are ours: playwright's own way with them closes the browsers and leaves us to start new ones. */
+const OURS = { handleSIGINT: false, handleSIGTERM: false };
+/** A page is let go after so many stops: it has the whole of the town behind it in its memory by then, times the browsers. */
+const FRESH = 40;
+/** Pages in a row that never came into town: the server or the machine has had enough. */
+let failed = 0, over = false;
+
+async function shut(page: Page | null) {
+    const b = page?.context().browser();
+    if (b) { browsers.delete(b); await Promise.race([b.close().catch(() => {}), sleep(3000)]); }
+}
+
+/** What has been found so far, in the file too: a round that is stopped has it. */
+function report(): string[] {
+    const lines = [...tell(said), ...missed.map((m) => `NOT LOOKED AT ${m}`)];
+    writeFileSync(join(OUT, 'round.txt'), lines.join('\n') + '\n');
+    return lines;
+}
 
 /** A page in a browser of its own, in town at the first stop. */
 async function enter(name: string, light: string, at: Stop, where: () => string): Promise<Page> {
     const pw = await import('playwright-core');
-    const b = await (WEBKIT ? pw.webkit.launch() : pw.chromium.launch({ args: [...SOFTWARE_GL] }));
+    const b = await (WEBKIT ? pw.webkit.launch(OURS) : pw.chromium.launch({ ...OURS, args: [...SOFTWARE_GL] }));
     browsers.add(b);
     const page = await (await b.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 })).newPage();
     await page.addInitScript((n) => { localStorage.setItem('elmhood:name', n); localStorage.setItem('elmhood:look', '{}'); localStorage.removeItem('elmhood:pos'); }, name);
@@ -131,23 +154,28 @@ async function enter(name: string, light: string, at: Stop, where: () => string)
 
 /** One browser's share, in one light. */
 async function goRound(name: string, light: string, stops: Stop[]) {
-    let at = stops[0]!, page: Page | null = null;
+    let at = stops[0]!;
+    let page: Page | null = null as Page | null;
     const where = () => `${at.what}, ${light}, ?pos=${at.x.toFixed(0)},${at.z.toFixed(0)}`;
     for (const [i, s] of stops.entries()) {
         at = s;
-        for (let k = 0; k < 2; k++) {
-            try { page ??= await enter(name, light, s, where); await visit(page, s, (x) => { at = x; }); looked++; break; } catch (e) {
+        if (i % FRESH === 0) { await shut(page); page = null; }
+        for (let k = 0; k < 2 && !over; k++) {
+            try {
+                if (!page) { failed++; page = await enter(name, light, s, where); failed = 0; }
+                await visit(page, s, (x) => { at = x; }); looked++; break;
+            } catch (e) {
                 // once more in a page of its own, so one bad stop doesn't stand in the way of the rest
-                const b = page?.context().browser();
-                if (b) { browsers.delete(b); await Promise.race([b.close().catch(() => {}), sleep(3000)]); }
+                await shut(page);
                 page = null;
+                if (failed >= 6) { over = true; missed.push(`the rest from ${where()}: no page comes into town any more (${(e as Error).message.split('\n')[0]})`); break; }
                 if (k) missed.push(`${where()}: ${(e as Error).message.split('\n')[0]}`);
             }
         }
-        if (i % 25 === 24) log(`${name} (${light}): ${i + 1} of ${stops.length}, ${said.size} causes so far`);
+        if (over) break;
+        if (i % 25 === 24) { report(); log(`${name} (${light}): ${i + 1} of ${stops.length}, ${said.size} causes so far`); }
     }
-    const b = page?.context().browser();
-    if (b) { browsers.delete(b); await Promise.race([b.close().catch(() => {}), sleep(3000)]); }
+    await shut(page);
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -158,20 +186,20 @@ const [col, row] = [0, 1].map((k) => (id: string) => Number(id.split('_')[k])) a
 const order = opt('tiles') ? ids : keys.flatMap((k) => { const mine = new Set(k ? townTileIds(ROOT, k) : almhultTileIds(ROOT)); return ids.filter((i) => mine.has(i)).sort((a, b) => row(a) - row(b) || (row(a) % 2 ? col(b) - col(a) : col(a) - col(b))); });
 const stops = order.flatMap(stopsOf);
 if (!argv.includes('--no-build')) town.build();
+// stopped by hand: what was found is written, and no browser is left behind
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.once(s, () => { over = true; log(`stopped (${s})`); void Promise.all([...browsers].map(async (b) => b.close().catch(() => {}))); });
 try {
     await town.serve();
     const each = Math.ceil(stops.length / Math.max(1, Math.round(MOST / LIGHTS.length)));
     const shares = LIGHTS.flatMap((light) => Array.from({ length: Math.ceil(stops.length / each) }, (_, i) => ({ light, stops: stops.slice(i * each, (i + 1) * each) })));
     log(`${stops.length} places in ${order.length} tiles, ${LIGHTS.join(' and ')}, ${MOST} browsers (${WEBKIT ? 'WebKit' : 'Chromium'})`);
     let n = 0;
-    await Promise.all(Array.from({ length: MOST }, async () => { for (let s; (s = shares.shift());) await goRound(`r${++n}`, s.light, s.stops); }));
+    await Promise.all(Array.from({ length: MOST }, async () => { for (let s; !over && (s = shares.shift());) await goRound(`r${++n}`, s.light, s.stops); }));
 } finally {
     await Promise.race([Promise.all([...browsers].map((b) => b.close().catch(() => {}))), sleep(3000)]);
     town.stop();
     try { town.writeLogs(); } catch { /* best effort */ }
 }
-const report = [...tell(said), ...missed.map((m) => `NOT LOOKED AT ${m}`)];
-writeFileSync(join(OUT, 'round.txt'), report.join('\n') + '\n');
-console.log(report.join('\n'));
+console.log(report().join('\n'));
 log(`${looked} looks, ${said.size} causes, ${missed.length} not looked at (${join(OUT, 'round.txt')})`);
 process.exit(said.size || missed.length ? 1 : 0);
