@@ -9,21 +9,18 @@
 // As account-check.ts: mailed codes from the dev server's output, passkeys from Chrome's virtual
 // authenticator. It makes its own account an admin in the dev server's file of players.
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { Page } from 'playwright-core';
-import { GAME, OUT, PLAYERS, URL_, check, device, mailedCode, noErrors, pastCreator, picture, run, stopDrawing, type Device } from './signInDevice.ts';
+import { NOTE_BOARDS } from '../../packages/protocol/src/notes.ts';
+import { GAME, OUT, PLAYERS, URL_, byMail, check, device, inGame, mailedCode, noErrors, openAccount, picture, run, type Device } from './signInDevice.ts';
 
 const N = String(Date.now()).slice(-4), EMAIL = `eva${Date.now()}@example.se`, NAME = `Eva ${N}`, OTHER = `Bosse ${N}`, NOTE = `En dum lapp ${N}`;
 
-let mails = 0;
-
 /** Into the game under `name`, past the figure creator. */
-async function walkIn({ page }: Device, name: string) {
+async function walkIn(d: Device, name: string) {
+    const { page } = d;
     await page.goto(GAME, { waitUntil: 'domcontentloaded' });
     await page.locator('.join input').fill(name);
     await page.locator('.join button[type=submit]').click();
-    await pastCreator(page);
-    await inGame(page);
-    await stopDrawing(page);
+    await inGame(d);
 }
 interface Rows { players: { name: string; role?: string }[]; sessions: { created?: number }[] }
 /** The dev server's players (apps/client/vite.config.ts), read again while it is half written. */
@@ -33,24 +30,19 @@ async function players(): Promise<Rows> {
         await new Promise((ok) => setTimeout(ok, 50));
     }
 }
-const inGame = (page: Page) => page.waitForFunction(() => (window as unknown as { __elmhood?: { state?(): { id: number } } }).__elmhood?.state?.().id! >= 0, undefined, { timeout: 60000 });
-const nameOf = (page: Page) => page.evaluate(async () => ((await (await fetch('/api/account')).json()) as { name: string }).name);
+const nameOf = (page: Device['page']) => page.evaluate(async () => ((await (await fetch('/api/account')).json()) as { name: string }).name);
 
 await run(async () => {
     // an account with a passkey, and somebody else in town
     const eva = await device({ viewport: { width: 1100, height: 760 } }), bosse = await device({ viewport: { width: 1100, height: 760 } });
     await walkIn(eva, NAME);
-    await eva.page.locator('.dock-menu').click();
-    await eva.page.locator('.hud-menu .menu-row', { hasText: 'onto' }).first().click();
-    await eva.page.locator('.account-panel input[type=email]').fill(EMAIL);
-    await eva.page.locator('.account-panel .sign-age input').check();
-    await eva.page.locator('.account-panel .sign-go').click();
-    await eva.page.locator('.account-panel .sign-code').fill(await mailedCode(mails++, EMAIL));
+    await openAccount(eva);
+    await byMail(eva, EMAIL);
     await eva.page.locator('.account-offer').waitFor();
     await walkIn(bosse, OTHER);
-    await bosse.page.evaluate(async ([text]) => {
-        await fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board: 'idevagg', token: 'admin-check-token-1', text, author: 'Bosse' }) });
-    }, [NOTE]);
+    await bosse.page.evaluate(async ([text, board]) => {
+        await fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ board, token: 'admin-check-token-1', text, author: 'Bosse' }) });
+    }, [NOTE, NOTE_BOARDS[0]!]);
 
     // the page
     const page = eva.page;
@@ -74,7 +66,7 @@ await run(async () => {
     await button('Skapa en').click();
     await button('Skapa passkey').click();
     await button('Skicka en kod').click();
-    await page.locator('.ad-gate input[name=code]').fill(await mailedCode(mails++, EMAIL));
+    await page.locator('.ad-gate input[name=code]').fill(await mailedCode(EMAIL));
     await button('Skapa passkey').waitFor();
     await picture(page, '1b-setup');
     await button('Skapa passkey').click();
@@ -241,7 +233,7 @@ await run(async () => {
     await picture(page, '9b-foto-signed-in');
     check(true, 'after twelve hours the photo page asks for the passkey, and is open again with it');
     await page.goto(GAME, { waitUntil: 'domcontentloaded' });
-    await inGame(page);
+    await inGame(eva);
     await page.locator('.dock-menu').click();
     const foto = page.locator('.hud-menu .menu-row', { hasText: 'Fotografera här' });
     check(await foto.waitFor({ timeout: 15000 }).then(() => true, () => false), "the game's menu has Fotografera här for an admin");

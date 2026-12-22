@@ -9,11 +9,9 @@
 // The mailed codes are read from the dev server's output. Passkeys come from Chrome's virtual
 // authenticator, which shows no dialog. --out: pictures of each step.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { GAME, PLAYERS, check, device as newDevice, mailedCode, noErrors, pastCreator, picture, run, stopDrawing, type Device, type Passkey } from './signInDevice.ts';
+import { GAME, PLAYERS, byMail, check, device as newDevice, inGame, mailedCode, noErrors, openAccount, picture, run, type Device, type Passkey } from './signInDevice.ts';
 
 const EMAIL = `asa${Date.now()}@example.se`, NAME = `Asa ${String(Date.now()).slice(-4)}`;
-
-let mails = 0;
 
 /** A device on the title screen. */
 async function device(opts: Parameters<typeof newDevice>[0], keys: Passkey[] = []) {
@@ -22,30 +20,11 @@ async function device(opts: Parameters<typeof newDevice>[0], keys: Passkey[] = [
     return d;
 }
 
-/** Past the figure creator, into the game. */
-async function inGame(d: Device) {
-    await pastCreator(d.page);
-    await d.page.locator('.hud').waitFor({ timeout: 60000 });
-    await d.page.waitForFunction(() => (window as unknown as { __elmhood?: { state?(): { id: number } } }).__elmhood?.state?.().id! >= 0, undefined, { timeout: 60000 });
-    await stopDrawing(d.page);
-}
 const who = (d: Device) => d.page.evaluate(async () => {
     const r = await fetch('/api/account');
     const pid = (window as unknown as { __elmhood: { who(): { me: { pid: string } } } }).__elmhood.who().me.pid;
     return { ...(await r.json()) as { kind: string; name: string; methods: { type: string }[] }, pid };
 });
-async function openAccount(d: Device) {
-    await d.page.locator('.dock-menu').click();
-    await d.page.locator('.hud-menu .menu-row', { hasText: 'onto' }).first().click();
-    await d.page.locator('.account-panel').waitFor();
-}
-async function byMail(d: Device, where: string) {
-    await d.page.locator(`${where} input[type=email]`).fill(EMAIL);
-    await d.page.locator(`${where} .sign-age input`).check();
-    await d.page.locator(`${where} .sign-go`).click();
-    await d.page.locator(`${where} .sign-code`).waitFor();
-    await d.page.locator(`${where} .sign-code`).fill(await mailedCode(mails++, EMAIL));
-}
 
 /** Somebody new, from a fresh browser: title screen, code, name, town. */
 async function someoneNew() {
@@ -62,11 +41,11 @@ async function someoneNew() {
     await p.locator('.sign-go').click();
     await says('Vi har skickat en kod');
     await picture(p, 'n2-code');
-    const first = await mailedCode(0, to);
+    const first = await mailedCode(to);
     await p.locator('.sign-in .sign-link').click();
     await p.locator('.sign-go').click();
     await says('den senaste');
-    const second = await mailedCode(1, to);
+    const second = await mailedCode(to);
     if (first !== second) {
         await p.locator('.sign-code').fill(first);
         await says('det senaste mailet');
@@ -140,7 +119,7 @@ await run(async () => {
     await a.page.locator('.account-panel input[type=email]').fill(EMAIL);
     await a.page.locator('.account-panel .sign-go').click();
     check(await a.page.locator('.account-panel .sign-error').innerText().then((t) => t.includes('13')), 'no account without saying 13');
-    await byMail(a, '.account-panel');
+    await byMail(a, EMAIL);
     await a.page.locator('.account-offer').waitFor();
     await picture(a.page, '3-account');
     const acc = await who(a);
@@ -154,7 +133,7 @@ await run(async () => {
     check(!(await a.page.locator('.account-panel .sign-in').innerText()).includes('passkey'), 'an account without a passkey isn\'t asked to confirm with one');
     await picture(a.page, '3b-confirm');
     await a.page.locator('.account-panel .sign-in .sign-go').click();
-    await a.page.locator('.account-panel .sign-code').fill(await mailedCode(mails++, EMAIL));
+    await a.page.locator('.account-panel .sign-code').fill(await mailedCode(EMAIL));
     await a.page.locator('.account-panel .sign-go', { hasText: 'Skapa passkey' }).waitFor();
     await picture(a.page, '3c-make');
     await a.page.locator('.account-panel .sign-go', { hasText: 'Skapa passkey' }).click();
@@ -180,7 +159,7 @@ await run(async () => {
     await c.page.locator('.join button[type=submit]').click();
     await inGame(c);
     await openAccount(c);
-    await byMail(c, '.account-panel');
+    await byMail(c, EMAIL);
     await c.page.locator('.account-method').first().waitFor();
     await c.page.waitForFunction((pid) => (window as unknown as { __elmhood: { who(): { me: { pid: string } } } }).__elmhood.who().me.pid === pid, acc.pid, { timeout: 20000 });
     check((await who(c)).name === NAME, 'a guest on a third device signs in by mail and plays on as the account');
