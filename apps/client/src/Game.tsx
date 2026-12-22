@@ -144,6 +144,7 @@ import './boule/lobby.tsx';
 import { installProbe, ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
 import { NO_LONGER, stands, whenStanding } from './start/standing.ts';
+import { reached } from './start/times.ts';
 import { Halls } from './hall/Halls.tsx';
 import { Elljus } from './elljus/Elljus.tsx';
 import { Rinks } from './skating/Rinks.tsx';
@@ -187,8 +188,9 @@ import './hud/hud.css';
 installProbe(); // the game's hooks on window.__elmhood with ?probe=1 (the browser check), else nothing
 
 const Stats = component(() => {
-    let frames = 0, acc = 0;
+    let frames = 0, acc = 0, drawn = 0;
     useFrame((_, dt) => {
+        if (drawn < 2 && ++drawn === 2) reached('picture');   // (the frame before this one was drawn)
         frames++; acc += dt;
         if (acc >= 0.5) {
             hud.fps = Math.round(frames / acc); frames = 0; acc = 0;
@@ -364,7 +366,7 @@ const LATER = [
 ];
 const Later = component((ctx) => {
     const s = ctx.signal({ n: 0 });
-    const late = setTimeout(stands, NO_LONGER);
+    const late = setTimeout(() => stands(false), NO_LONGER);
     ctx.onUnmounted(() => clearTimeout(late));
     // (the first steps come before them, and they apart: a slow phone has the ground round the player to make too)
     let next = Infinity;

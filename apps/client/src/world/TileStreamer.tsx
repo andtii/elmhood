@@ -19,6 +19,7 @@ import { makeTextures } from './ground/textures.ts';
 import { LOAD_RADIUS, TILE_CAP, UNLOAD_RADIUS } from '../config.ts';
 import { forgetLakes, lateLakes } from './water/townWater.ts';
 import { townRails } from './rail/towns.ts';
+import { reached } from '../start/times.ts';
 
 export const TileStreamer = component((ctx) => {
     const state = ctx.signal({ ids: [] as string[] });
@@ -54,6 +55,7 @@ export const TileStreamer = component((ctx) => {
             const far = () => cancelled.has(id);
             (async () => {
                 const data = await loadTile(id)!;
+                reached('data');
                 if (gone || far()) return;
                 const world = rapier.world!;
                 await makeTile(data, rapier.rapier!, world);

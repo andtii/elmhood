@@ -9,6 +9,7 @@ import { take, tiles, timing, add } from './timing.ts';
 import { waits } from '../world/shadersAhead.ts';
 import { runTrial } from './trial.ts';
 import type { Stage } from './parts.ts';
+import { startLine } from '../start/times.ts';
 
 type Three = { gl: unknown; scene: unknown; camera: unknown; size: { dpr: number; width: number; height: number }; subscribe(cb: () => void, priority?: number): () => void };
 export type Hitch = { at: number; ms: number; what: string };
@@ -179,6 +180,7 @@ export function report(): string {
         `grafikkort: ${(info && g?.getParameter(info.UNMASKED_RENDERER_WEBGL)) || g?.getParameter(g.RENDERER) || '?'}`,
         `shaders: ${waits.n}, görs ${waits.beside ? 'bredvid spelet' : 'medan spelet väntar'}; längst till klar ${waits.ready.toFixed(0)} ms, längsta väntan ${waits.ask.toFixed(0)} ms, längsta första ritning ${waits.draw.toFixed(0)} ms`,
         `webbläsare: ${navigator.userAgent}`,
+        ...(startLine() ? [startLine()] : []),
         ...(trial.result ? [trial.result] : []),
     ].join('\n');
 }

@@ -10,6 +10,7 @@ import { letGo } from './letGo.ts';
 import { standStill } from './standStill.ts';
 import { shadersFor } from './shadersAhead.ts';
 import { inSlots } from './slots.ts';
+import { reached } from '../start/times.ts';
 import { workOn } from './tileWorker.ts';
 import { groundColliders, thinColliders } from './ground/groundRay.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
@@ -29,6 +30,7 @@ const stepOf = (took: { ms: number }) => (label: string, fn: () => void) => () =
 async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{ objs: TileObjects; shown: Promise<void> }> {
     const streets = streetData.get(t.id), halls = hallsOf(t);
     const work = await workOn(tileJob(t, detailLoaders.get(t.id)?.keys() ?? [], streets, halls.flatMap((h) => h.cuts ?? [])));
+    reached('worked');
     // a hall's way in (hall/) opens a gap in the generated fences and rails in front of its door
     const { objs, steps } = assembleTile(t, work, halls.flatMap((h) => h.gaps ?? []), streets);
     try {
@@ -37,6 +39,7 @@ async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{
         objs.dispose();
         throw e;
     }
+    reached('built');
     letGo(objs.root);
     standStill(objs.root);
     return { objs, shown: shadersFor(objs.root) };
@@ -65,7 +68,9 @@ export async function makeTile(t: GenTile, R: typeof RAPIER, world: RAPIER.World
             }, i < objs.ground))),
             step('kollisionsytor', () => { if (objs.mass) m.mass = solid(objs.mass); }),
         ]);
+        reached('solid');
         await shown;
+        reached('shaders');
     } catch (e) {
         unmake(m, world);
         throw e;

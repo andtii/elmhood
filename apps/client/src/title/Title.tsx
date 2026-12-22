@@ -20,6 +20,7 @@ import { encodeLook } from '../kuller/lookCode.ts';
 import type { makePreview } from '../kuller/Preview.ts';
 import { watched } from '../version/watch.ts';
 import { prefetchGame } from '../start/load.ts';
+import { pressed, reached } from '../start/times.ts';
 import { SignIn } from '../account/SignIn.tsx';
 import { account, canSignIn, fromGoogle, isAccount, loadAccount, logout, onSignedIn } from '../account/store.ts';
 import { Perks } from '../account/Perks.tsx';
@@ -83,6 +84,7 @@ export const Title = component<TitleProps>((ctx) => {
         const typed = isAccount() ? account.info!.name : form.name.trim().slice(0, 20);
         if (!typed) { input?.focus(); preview?.express('forvanad', 1); return; }
         if (form.busy) return;
+        pressed();
         // the Worker checks the name (packages/protocol/src/names.ts) and signs who we are
         form.busy = true;
         hud.joinError = '';
@@ -165,6 +167,7 @@ export const Title = component<TitleProps>((ctx) => {
         root = el;
         updateEnvironment(0);
         paint();
+        reached('title');
         prefetchGame(); // the game's files, now that the title screen is up (start/load.ts)
         raf = requestAnimationFrame(frame);
         if (!reduced && !TOUCH) {
