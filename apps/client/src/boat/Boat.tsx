@@ -10,29 +10,11 @@ import { me } from '../state.ts';
 import { BATHS } from '../swim/places.ts';
 import { wakeGeometry, wakeMaterial } from '../vehicles/hull.ts';
 import { frameMatrix } from '../vehicles/cabin.ts';
-import { dropPostSign, postSign } from '../world/postSign.ts';
-import { heightAt } from '../world/terrain.ts';
+import { TimeSigns } from '../world/timeSign.ts';
 import { WATER_ORDER } from '../world/water/material.ts';
 import { buildBoat, HULL, LAMPS } from './model.ts';
 import { byLake, departures, FAST, STOPS } from './route.ts';
 import { boats, boatTick, drawnAt, dropBoats, gateOpen, hour, LEVEL, SEEN, signSpot } from './riding.ts';
-
-/** How far off a sign is made and let go (m). */
-const SIGN = 160;
-
-function paintSign(d: CanvasRenderingContext2D, name: string, rows: [string, string][]) {
-    d.fillStyle = '#1f4d73'; d.fillRect(0, 0, 512, 256);
-    d.strokeStyle = '#eef0ea'; d.lineWidth = 6; d.strokeRect(9, 9, 494, 238);
-    d.fillStyle = '#eef0ea'; d.textBaseline = 'middle';
-    d.font = '700 46px system-ui, sans-serif'; d.fillText('Båten', 34, 54);
-    d.font = '400 28px system-ui, sans-serif'; d.textAlign = 'right'; d.fillText(name, 478, 56);
-    d.fillRect(34, 88, 444, 3);
-    rows.forEach(([to, at], i) => {
-        const y = rows.length > 1 ? 130 + i * 68 : 162;
-        d.textAlign = 'left'; d.font = '500 40px system-ui, sans-serif'; d.fillText(`Till ${to}`, 34, y);
-        d.textAlign = 'right'; d.font = '700 46px system-ui, sans-serif'; d.fillText(at, 478, y);
-    });
-}
 
 export const Boat = component((ctx) => {
     const root = new Group();
@@ -54,20 +36,11 @@ export const Boat = component((ctx) => {
         return { group, gate, wake };
     };
 
-    const signs = new Map<number, { sign: Group; text: string }>();
-    const signTick = (now: number) => {
-        STOPS.forEach((s, k) => {
-            const first = BATHS.find((b) => b.id === s.id)!.decks[0]!, [x, z] = signSpot(first), d = Math.hypot(x - me.position.x, z - me.position.z), have = signs.get(k);
-            if (d > SIGN) { if (have) { dropPostSign(have.sign); signs.delete(k); } return; }
-            const rows = departures(k, now).map((q): [string, string] => [STOPS[q.to.at(-1)!]!.name, hour(q.at)]).sort((a, b) => (a[1] < b[1] ? -1 : 1)), text = rows.flat().join(' '), y = heightAt(x, z);
-            if (have?.text === text || y == null) return;
-            if (have) dropPostSign(have.sign);
-            const sign = postSign({ w: 1.7, y: 1.55, at: 0.75, top: 1.98 }, wood, (g) => paintSign(g, s.name, rows));
-            sign.position.set(x, y, z); sign.rotation.y = first.yaw;
-            root.add(sign);
-            signs.set(k, { sign, text });
-        });
-    };
+    const signs = new TimeSigns(root, wood);
+    const signTick = (now: number) => STOPS.forEach((s, k) => {
+        const first = BATHS.find((b) => b.id === s.id)!.decks[0]!, [x, z] = signSpot(first);
+        signs.keep(s.id, x, z, first.yaw, () => ({ title: 'Båten', name: s.name, rows: departures(k, now).map((q) => [`Till ${STOPS[q.to.at(-1)!]!.name}`, hour(q.at)] as const).sort((a, b) => (a[1] < b[1] ? -1 : 1)) }));
+    });
 
     const rapier = useRapier();
     const off = onTick('pre', (dt, world) => boatTick(rapier.rapier!, world, dt, me.position.x, me.position.z));
@@ -93,7 +66,7 @@ export const Boat = component((ctx) => {
     });
     ctx.onUnmounted(() => {
         off(); if (rapier.world) dropBoats();
-        for (const s of signs.values()) dropPostSign(s.sign);
+        signs.dispose();
         if (shapes) { for (const g of [shapes.hull, shapes.gate, shapes.wake, shapes.lamp]) g.dispose(); for (const m of shapes.lamps) m.dispose(); }
         for (const m of [paint, wood, foam]) m.dispose();
     });

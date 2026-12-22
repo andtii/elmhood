@@ -55,10 +55,10 @@ Where shared things live:
 | Cars' lanes and motion | `packages/traffic/` |
 | Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
 | Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
-| A vehicle people ride standing, walking about and sitting (the buses, the boat): its frame and what is inside, the seat near, the camera kept in it (pure); its rider, and which one the player rides now (`ridden`, `seated`: ask these, not one kind's); the others drawn at their place in it (`ridesAlong`); X's prompt and the line (`vehicleUi`, `sayRide`); boxes that move as one with a floor that carries (the buses, the boat, the lifts) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`, `ui.ts`, `VehiclePrompt.tsx`; `physics/movingBoxes.ts` |
+| A vehicle people ride standing, walking about and sitting (the buses, the boat, the balloon): its frame and what is inside, the seat near, the camera kept in it (pure); its rider, and which one the player rides now (`ridden`, `seated`: ask these, not one kind's); the others drawn at their place in it (`ridesAlong`); X's prompt and the line (`vehicleUi`, `sayRide`); boxes that move as one with a floor that carries (the buses, the boat, the lifts); an open deck with a gate, getting on, off and staying aboard (the boat, the balloon) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`, `ui.ts`, `VehiclePrompt.tsx`; `physics/movingBoxes.ts`; `vehicles/deck.ts` |
 | A closed way something drives round (the boat over Möckeln, the water skiers' boats): its corners rounded, even samples, its speed in the bends and at its calls, where it is after so many seconds; a boat's hull and its wake | `apps/client/src/vehicles/loop.ts`; `vehicles/hull.ts` |
 | A search for a way: the heap it takes the nearest from, ties the same everywhere (the townsfolk's walks, the taxi's streets) | `packages/walk/src/heap.ts` |
-| Points along a track or trail; a painted sign on two posts; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`; `physics/dropCollider.ts` |
+| Points along a track or trail; a painted sign on two posts, and one with the next departures on it; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`, `world/timeSign.ts`; `physics/dropCollider.ts` |
 | The clock, polling the server, what a device remembers | `apps/client/src/net/clock.ts`, `net/poll.ts`, `storage.ts` |
 | Hour, weather, light; sounds | `environment` (section 24), `ambienceBus()` (section 26) |
 | A tool's options (`--name value`); D1 on SQLite for the tests; devices with passkeys for the sign-in checks | `tools/scripts/args.ts`, `d1Sqlite.ts`, `signInDevice.ts` |
@@ -1985,8 +1985,8 @@ A small passenger boat, made up, between Bökhult, Möckelns badplats and Diö (
 |---|---|
 | Its way, its speed and its timetable: where each boat is at a moment (pure, tested on the real lake: deep water under the whole hull, clear of the shores, the jetties and each other) | `apps/client/src/boat/route.ts` |
 | What it is like inside: deck, gate, benches, where one gets on and off (pure) | `apps/client/src/boat/plan.ts` |
-| Riding it: aboard, a bench, off, the line about the next jetty and the next boat; what is solid of it (tested in a Rapier world) | `apps/client/src/boat/riding.ts`, on `vehicles/` and `physics/movingBoxes.ts`; run by `player/Player.tsx` |
-| Drawing it, its wake, and the sign with the next departures at each jetty | `apps/client/src/boat/model.ts`, `Boat.tsx` |
+| Riding it: aboard, a bench, off, the line about the next jetty and the next boat; what is solid of it (tested in a Rapier world) | `apps/client/src/boat/riding.ts`, on `vehicles/deck.ts`; run by `player/Player.tsx` |
+| Drawing it, its wake, and the sign with the next departures at each jetty | `apps/client/src/boat/model.ts`, `Boat.tsx`, on `world/timeSign.ts` |
 
 - **By the shared clock**, like the trains: a round takes 40 minutes, two boats half a round apart, so one leaves Bökhult and Diö at :00, :20 and :40, day and night. Nothing is sent and nobody steers it.
 - It goes 18 m/s over the lake and 3.5 within 60 m of a jetty, always with its port side, where the gate is, to the jetty.
@@ -2037,3 +2037,21 @@ From the jetty in Bökhult, behind a motorboat the game drives (issue #793). Des
 - All year: in a wetsuit while the lake is cold (`wear.ts`). A place out there isn't saved.
 - `?probe=1` adds `__elmhood.waterski()`.
 
+## 76. The hot-air balloon (core area `balloon`)
+
+A balloon over the middle of town, the first Saturday of every month, a flight every half hour from 10 to 20 (issue #682). Design, with what was measured: `docs/design/balloon.md`.
+
+| What | Where |
+|---|---|
+| Which days it flies, when each flight goes, its three ways and where it is at a moment, the burner, and what weather it stays down in (pure, tested on the town's own houses and trees) | `apps/client/src/balloon/flight.ts` |
+| The basket: what is solid of it, its gate, how many it has room for (pure) | `apps/client/src/balloon/plan.ts` |
+| Riding it, and what is said on its field; tested in a Rapier world | `apps/client/src/balloon/riding.ts`, on `vehicles/deck.ts` |
+| Drawing it: the envelope lit from inside, the basket, packed on other days; its sign | `apps/client/src/balloon/model.ts`, `Balloon.tsx` |
+| Its burner, and the town fainter the higher one is; its mark on the map, with when it flies | `ambience/town.ts` (`burnerSound`, `aloft`); `balloonPoi` in `map/pois.ts` |
+
+- **By the shared clock**, as the boat: everybody sees it in the same place, and nothing about it is sent. A rider says `aboard`, so the others draw them where they stand in it.
+- **Whoever is in it stays in it** until it is down: the gate is shut, the edge is solid far over what is drawn, and a page that stood still finds them where they stood. A place in it isn't saved: a reload wakes on the field.
+- It has room for eight, but only the gate says so: with nobody on the server counting, a ninth may slip in, and is never put out.
+- Called off for wind, thunder, fog, heavy rain or snow in the forecast's hours (`badWeather`), before it goes and never in the air. The sign says why.
+- After a change to a way or a new tall thing in town: `flight.test.ts` says what it comes too near.
+- Dev, in any build: `?balloon=<min>` makes every day a flying day, the timetable so many minutes on. `?probe=1` adds `__elmhood.balloon()`. Try `?balloon=0&pos=-336,-412,-1.57`.

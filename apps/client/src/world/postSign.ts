@@ -1,11 +1,12 @@
 // A painted board on two posts: the lit track's start, the foot of a trail.
-import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { type BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshBuilder, standingBox } from '@elmhood/town-kit';
 
 const WOOD = new Color('#6b4a2f');
 
 /**
- * The sign, its foot at the group's origin and its board facing ±z: `w` metres wide and half as
+ * The sign, its foot at the group's origin and its board facing ±z, the same to read from either side: `w` metres wide and half as
  * high, its middle at `y`, on posts `at` metres to either side that reach up to `top`. `paint`
  * draws the board, 512 × 256. `posts` is the caller's material.
  */
@@ -16,7 +17,8 @@ export function postSign(o: { w: number; y: number; at: number; top: number }, p
     const map = new CanvasTexture(c);
     map.colorSpace = SRGBColorSpace;
     const group = new Group(), m = new MeshBuilder();
-    const board = new Mesh(new PlaneGeometry(o.w, o.w / 2), new MeshStandardMaterial({ map, roughness: 0.8, side: DoubleSide }));
+    const side = () => new PlaneGeometry(o.w, o.w / 2);
+    const board = new Mesh(mergeGeometries([side(), side().rotateY(Math.PI)]), new MeshStandardMaterial({ map, roughness: 0.8 }));
     board.position.y = o.y;
     for (const u of [-o.at, o.at]) standingBox(m, u, 0, -0.3, o.top, 0.05, 0.05, 1, 0, WOOD);
     group.add(board, new Mesh(m.geometry(), posts));
@@ -26,7 +28,7 @@ export function postSign(o: { w: number; y: number; at: number; top: number }, p
 /** Takes a sign away and frees it, but for the posts' material. */
 export function dropPostSign(s: Group) {
     s.removeFromParent();
-    const [board, posts] = s.children as Mesh<PlaneGeometry, MeshStandardMaterial>[];
+    const [board, posts] = s.children as Mesh<BufferGeometry, MeshStandardMaterial>[];
     board.geometry.dispose(); posts.geometry.dispose();
     board.material.map!.dispose(); board.material.dispose();
 }

@@ -83,7 +83,7 @@ export class Rider {
 }
 
 /** A kind of vehicle the player may ride: its rider, where the one ridden is drawn, and what its displays say comes next. */
-export type Vehicle = { kind: 'bus' | 'boat'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string; };
+export type Vehicle = { kind: 'bus' | 'boat' | 'balloon'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string; };
 const kinds: Vehicle[] = [];
 export function rides(v: Vehicle) { kinds.push(v); }
 /** What the local player rides now, standing or seated; and only when seated. */

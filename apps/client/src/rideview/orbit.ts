@@ -3,15 +3,15 @@
 // is in its way. rideCam.ts runs it.
 import { wrapAngle } from '@elmhood/protocol';
 
-export type Kind = 'bus' | 'train' | 'boat';
+export type Kind = 'bus' | 'train' | 'boat' | 'balloon';
 
 /** The point the camera turns round, above the rider's feet (m): over the roof of what they sit in. */
-export const OVER: Record<Kind, number> = { bus: 3.7, train: 4.6, boat: 3.4 };
+export const OVER: Record<Kind, number> = { bus: 3.7, train: 4.6, boat: 3.4, balloon: 6 };
 /** Just over the roof, above the feet (m): from there up the way is looked over (a bridge, a tunnel). */
-export const ROOF: Record<Kind, number> = { bus: 3.2, train: 3.4, boat: 2.6 };
+export const ROOF: Record<Kind, number> = { bus: 3.2, train: 3.4, boat: 2.6, balloon: 3 };
 /** How far away the camera is at first, at least and at most (m). */
 export const DIST: Record<Kind, { start: number; min: number; max: number }> = {
-    bus: { start: 15, min: 6, max: 45 }, train: { start: 24, min: 8, max: 70 }, boat: { start: 18, min: 7, max: 60 },
+    bus: { start: 15, min: 6, max: 45 }, train: { start: 24, min: 8, max: 70 }, boat: { start: 18, min: 7, max: 60 }, balloon: { start: 42, min: 20, max: 80 },
 };
 /** How high it looks from (rad over the horizon): never lower than the point it turns round, so the
  *  roof isn't in the way, and never quite straight above. */

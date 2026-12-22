@@ -1,6 +1,8 @@
-// The Swedish month names, and the "20 juni" written from them: one list for the billboard, the news
+// The Swedish names of the months and the weekdays, and the "20 juni" written from them: one list for the billboard, the news
 // history and the mushroom stall (pure, tested in months.test.ts).
 export const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'] as const;
+/** From Sunday, as `getUTCDay` counts. */
+export const DAYS = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'] as const;
 
 /** "20 juni", from the month (1..12) and the day. */
 export const dayMonth = (month: number, day: number) => `${day} ${MONTHS[month - 1]}`;

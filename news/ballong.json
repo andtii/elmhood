@@ -1,0 +1,12 @@
+{
+  "title": "Luftballongen lyfter över Älmhult",
+  "text": "Första lördagen i månaden, kl. 10–20, går en luftballong från fältet väster om järnvägen. Kliv i korgen och se hela stan uppifrån. Kartan säger när den flyger.",
+  "date": "2026-12-22",
+  "wish": 682,
+  "at": {
+    "x": -336,
+    "z": -412,
+    "yaw": -1.57
+  },
+  "kind": "vehicle"
+}
