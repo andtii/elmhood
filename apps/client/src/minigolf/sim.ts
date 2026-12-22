@@ -65,7 +65,16 @@ const inZone = (z: Zone, x: number, y: number) => {
 };
 
 /** How far into its period a clock is at `t`. */
-const into = (c: { period: number; phase?: number }, t: number) => ((((t + (c.phase ?? 0)) % c.period) + c.period) % c.period);
+/** How long ago (s) the clock's last period began: since a train or a lift that `leaves` by it set off. */
+export const into = (c: { period: number; phase?: number }, t: number) => ((((t + (c.phase ?? 0)) % c.period) + c.period) % c.period);
+/** How fast (m/s) what carries the ball goes, `since` seconds after it set off, and how far (m) it has come: the same with nobody aboard. */
+const CARRY_V = 0.3, CARRY_A = 5;
+const carryV = (carry: number, since: number) => Math.min(carry, CARRY_V + CARRY_A * since);
+export function carriedFar(carry: number, since: number): number {
+    if (since <= 0) return 0;
+    const up = Math.max(0, (carry - CARRY_V) / CARRY_A), k = Math.min(since, up);
+    return carry <= CARRY_V ? carry * since : CARRY_V * k + (CARRY_A * k * k) / 2 + carry * (since - k);
+}
 export const clockOn = (c: Clock | undefined, t: number) => !c || into(c, t) <= c.on;
 
 /** Since when each switch is set (the shot's own clock). */
@@ -367,21 +376,21 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             continue;
         }
         if (ride && way) {
-            const r = ride.r;
+            const r = ride.r, carried = !!r.carry && !(r.until !== undefined && gone >= r.until);
             if (t >= wait) {
-                if (r.carry) v = Math.min(r.carry, v + 5 * DT);
+                if (carried) { v = carryV(r.carry!, t - wait); gone = Math.min(r.until ?? Infinity, carriedFar(r.carry!, t - wait)); if (gone === r.until) set(`${r.id}:free`); }
                 else {
                     wayAt(way, gone, spot);
                     v -= G * spot.d[2] * DT;
                     const f = (r.drag ?? 0.3) * DT;
                     v = Math.abs(v) <= f && Math.abs(spot.d[2]) < 0.05 ? 0 : v - Math.sign(v) * Math.min(f, Math.abs(v));
+                    gone += v * DT;
                 }
-                gone += v * DT;
             }
             const back = gone <= 0 && v < 0;
             wayAt(way, clamp(gone, 0, way.len), spot);
             [x, y, z] = spot.p;
-            if (gone >= way.len || back || (!r.carry && v === 0)) {
+            if (gone >= way.len || back || (!carried && t >= wait && v === 0)) {
                 const k = back ? -1 : 1, sp = back ? Math.max(0.35, -v) : r.out ?? Math.max(v, 0.4);
                 if (r.throws && !back) [vx, vy, vz] = arc(r.throws[turnOf(r.throws.length, r.every, t)]!, x, y, z);
                 else {
@@ -540,7 +549,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             if (dx * dx + dy * dy > r.mouth[2] * r.mouth[2] || Math.abs(z - heightOn(g.floor, x, y)) > 0.08) continue;
             const w = g.ways[turnOf(g.ways.length, r.every, t)]!, a = w.p[0]!, b = w.p[1]!, hard = Math.hypot(vx, vy);
             // taken in when it comes the ride's own way (a lift takes it from anywhere)
-            if (!there(r.when, on, t) || !clockOn(r.clock, t) || (r.need && hard < r.need)) continue;
+            if (!there(r.when, on, t) || !clockOn(r.clock, t) || (r.need && hard < r.need) || (r.most && hard > r.most)) continue;
             const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
             if (!r.carry && l > 1e-6 && (vx * (b[0] - a[0]) + vy * (b[1] - a[1])) / l < hard * 0.35) continue;
             ride = g; way = w; which = i; gone = 0; v = r.carry ? 0.3 : hard; wait = r.leaves ? t + (r.leaves.period - into(r.leaves, t)) : t;

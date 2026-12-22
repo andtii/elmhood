@@ -95,15 +95,16 @@ export type Mover = {
  * of `ways[0]` (the first is where it is taken in) and is let go at the end, on or over a deck. With several ways it takes
  * number floor(t / every) of them. By its own speed and weight, uphill slower, and back out if it doesn't
  * make it; or, with `carry`, taken along at so many m/s (a lift, a wagon, a crane).
+ * `until`: carried only so many metres of the way, then on by its own weight (a lift, then a slide): `<id>:free` is set off there.
  * `clock`: the mouth is open only then. `leaves`: it waits at the start until the beginning of that clock's next period.
- * `need`: slower than this it isn't taken in. `drag`: how it slows (m/s², 0.3). `out`: its speed when let go; `throws`: thrown instead,
+ * `need`: slower than this it isn't taken in; `most`: faster than this it rolls on over the mouth. `drag`: how it slows (m/s², 0.3). `out`: its speed when let go; `throws`: thrown instead,
  * number floor(t / every) of them. The ball is seen all the way, and a ride is short (6 s at most: the others wait). A switch by its id when it begins, by `<id>:end` when it is over.
  */
 export type Ride = {
     id: string; mouth: Circle; deck?: string;
     ways: P3[][]; every?: number;
-    carry?: number; clock?: Clock; leaves?: Clock;
-    need?: number; drag?: number; out?: number; throws?: Throw[];
+    carry?: number; until?: number; clock?: Clock; leaves?: Clock;
+    need?: number; most?: number; drag?: number; out?: number; throws?: Throw[];
     when?: When;
 };
 

@@ -11,7 +11,7 @@ import { buildHole, HoleFrame, loneFloor } from './build.ts';
 import type { Hole, HolePlace, Mover, P2, P3, Ride } from './course.ts';
 import { Bulbs, Specks, type BulbStyle, type Burst, type Row } from './fx.ts';
 import { board, type Labels } from './labels.ts';
-import { BALL_R, heightOn, MOVER_H, moverAt, ready, switchesOf, there, turnOf, type Sample, type ShotEvent, type Way } from './sim.ts';
+import { BALL_R, carriedFar, heightOn, MOVER_H, moverAt, ready, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
 import { sounds, voice } from './sound.ts';
 import { is, type Slow } from './tempo.ts';
 import type { Theme } from './themes.ts';
@@ -62,6 +62,9 @@ export type Kit = {
     deck(id: string): T.Group;
     /** a model along a ride's own way: `s` 0..1 of it, where and which way (a wagon under the ball) */
     along(ride: string, s: number, way?: number): { at: V; way: V };
+    /** How much of its way (0..1) what carries the ball has gone `since` seconds after it set off, as the ball does: for
+     *  a train that also goes empty, `k.along(id, k.carried(id, into(clock, n.t)))` (`into`: sim.ts). */
+    carried(ride: string, since: number, way?: number): number;
     /** the points along a line, `gap` m apart, `h` over the floor (for bulbs, posts, a fence) */
     row(line: P2[], gap: number, h?: number, deck?: string): V[];
     bulbs(at: V[], style?: BulbStyle): Row;
@@ -186,8 +189,13 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             return g;
         },
         along(id, s, way = 0) {
-            const w = R.rides.find((r) => r.r.id === id)!.ways[way]!, i = Math.min(w.p.length - 2, Math.max(0, Math.floor(s * (w.p.length - 1)))), a = w.p[i]!, b = w.p[i + 1]!, k = Math.min(1, Math.max(0, s * (w.p.length - 1) - i)), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
-            return { at: at(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k), way: [(b[0] - a[0]) / l, (b[2] - a[2]) / l, -(b[1] - a[1]) / l] };
+            const w = R.rides.find((r) => r.r.id === id)!.ways[way]!, on = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 };
+            wayAt(w, Math.min(1, Math.max(0, s)) * w.len, on);
+            return { at: at(on.p[0], on.p[1], on.p[2]), way: [on.d[0], on.d[2], -on.d[1]] };
+        },
+        carried(id, since, way = 0) {
+            const r = R.rides.find((q) => q.r.id === id)!;
+            return Math.min(1, carriedFar(r.r.carry!, since) / r.ways[way]!.len);
         },
         row(line, gap, k = 0.03, d) {
             const out: V[] = [];

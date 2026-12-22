@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Deck, Hole } from './course.ts';
 import example from './holes/example.ts';
 import { lane, rect } from './holes/shapes.ts';
-import { floorAt, lieHeight, pathAt, shoot, V_MAX, type Shot } from './sim.ts';
+import { carriedFar, floorAt, lieHeight, pathAt, ready, shoot, V_MAX, wayAt, type Shot, type Way } from './sim.ts';
 import { playing, tempo } from './tempo.ts';
 
 /** A lane from y 0 to 3, open at its far end, and what else is given. */
@@ -13,6 +13,7 @@ const hole = (more: Partial<Hole>, decks: Deck[] = []): Hole => ({
 });
 const kinds = (s: Shot) => s.events.map((e) => (e.k === 'on' ? `on ${e.id}` : e.k));
 const beyond = (y0: number, y1: number, k = 0, more: Partial<Deck> = {}): Deck => ({ id: 'b', ring: rect(-0.5, y0, 0.5, y1), h: k, open: [0], ...more });
+const at = (w: Way, far: number) => { const o = { p: [0, 0, 0] as [number, number, number], d: [0, 0, 0] as [number, number, number] }; wayAt(w, far, o); return o.p[2]; };
 
 describe('floors', () => {
     it('rolls from one on to the next where both edges are open, without a jolt', () => {
@@ -85,6 +86,15 @@ describe('what happens', () => {
         const off = (s: Shot) => s.events.find((e) => e.k === 'off')!;
         expect(off(a).t).toBeGreaterThan(4); expect(off(a).x).toBeCloseTo(0, 6); expect(off(b).x).toBeCloseTo(0.3, 6);
         expect(a.s).toBe(1); expect(a.y).toBeGreaterThan(3.3);
+    });
+    it('goes with what carries it just as that goes empty, then slides by its own weight', () => {
+        const h = hole({ rides: [{ id: 'r', mouth: [0, 2, 0.2], ways: [[[0, 2, 0], [0, 2, 1], [0, 2.4, 1], [0, 4.4, 0.02]]], carry: 0.8, until: 1.2, most: 2.5 }] }, [beyond(3, 7.5)]);
+        const s = shoot(h, 0, 0.5, 0, 2, 0), went = s.events.find((e) => e.k === 'ride')!.t, ways = ready(h).rides[0]!.ways[0]!;
+        for (const p of s.path) { const far = carriedFar(0.8, p.t - went); if (p.t > went && far < 1.1) expect(p.z).toBeCloseTo(at(ways, far), 2); }
+        const free = s.events.find((e) => e.id === 'r:free')!, off = s.events.find((e) => e.k === 'off')!;
+        expect(free.t).toBeGreaterThan(went + 1); expect(off.t).toBeGreaterThan(free.t); expect(off.v).toBeGreaterThan(2);
+        // too fast: over the mouth
+        expect(kinds(shoot(h, 0, 0.5, 0, 4.5, 0))).not.toContain('ride');
     });
     it('is taken along by a floor that turns, and leaves it', () => {
         const h = hole({ cupDeck: 'a' });
