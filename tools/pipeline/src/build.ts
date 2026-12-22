@@ -4,7 +4,7 @@
 //   node src/build.ts --area Diö [ids]  a town of the region (town/region.json, area.ts): its tiles,
 //                                and its own roads, rail and addresses in town/areas/<key>/
 // Writes ONLY *.gen.json files. Output is deterministic: same inputs -> same bytes.
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { areaArg, loadRegion, resolveArea } from './area.ts';
 import { BRIDGES, bridgeHeight, deckPoint, inTunnel, tileId, parseTileId, tileBounds, tileOfWorld, tunnelEdge, StreetGround, type TileCoord } from '@elmhood/protocol';
@@ -14,6 +14,7 @@ import { loadDem, type Dem } from './dem.ts';
 import { GROUND_FIXES, withGroundFixes } from './ground-fixes.ts';
 import { AREA_FIXES, BARRIERS_LEFT_OUT, BARRIER_COLOURS, BARRIER_FIXES, LAMP_FIXES, LAMP_SIDES, LAMPS_LEFT_OUT } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
+import { twiceMapped } from './twice-mapped.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
 import { clipPolygon, clipPolyline, type Rect } from './clip.ts';
@@ -100,6 +101,8 @@ writeFileSync(area.railFile, writeLines({
 }, { nodes: railOut.nodes, edges: railOut.edges, stops: railNet.stops, portals: railNet.portals }));
 console.log(`rail: ${railNet.nodes.length} nodes, ${railNet.edges.length} edges, ${railNet.stops.length} stops -> ${area.railFile}`);
 
+/** The buildings a tile draws by hand. */
+const handMade = new Set(readdirSync(TILES).flatMap((t) => (existsSync(join(TILES, t, 'buildings')) ? readdirSync(join(TILES, t, 'buildings')) : [])));
 // Buildings belong to the tile containing their footprint centroid.
 const buildingsByTile = new Map<string, GenBuilding[]>();
 // their roofs as the laser measured them (build-lm-roofs.ts)
@@ -115,6 +118,10 @@ for (const a of osm.areas) {
   if (!buildingsByTile.has(id)) buildingsByTile.set(id, []);
   buildingsByTile.get(id)!.push(b);
 }
+// one that the map has twice stands there once (twice-mapped.ts)
+const twice = twiceMapped([...buildingsByTile.values()].flat(), (id) => handMade.has(id));
+for (const [id, l] of buildingsByTile) buildingsByTile.set(id, l.filter((b) => !twice.has(b.id)));
+if (twice.size) console.log(`mapped twice, left out: ${[...twice].join(' ')}`);
 const land = landAreas(osm.areas);
 // Paving from the drawn pavement up to the house fronts in town (frontage.ts), town-wide once.
 const isShop = ({ tags: t }: { tags: Record<string, string> }) => !!(t.shop || t.office || t.craft)
