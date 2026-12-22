@@ -17,7 +17,7 @@ const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
  * Oriented box along a -> b with half width hw; bottom at ya0/yb0, top at ya1/yb1 (so it
  * follows the slope). Appends render faces to `g` (if given) and collision triangles to `col`.
  */
-function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' = NO_UV, cTop?: Color) {
+function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' = NO_UV, cTop?: Color, /** of the faces below, those drawn (all) */ shown?: readonly number[]) {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
     const nx = (-dz / L) * hw, nz = (dx / L) * hw;
     // corners: 0..3 bottom (a-, a+, b+, b-), 4..7 top
@@ -25,13 +25,13 @@ function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b:
         [a[0] - nx, ya0, a[1] - nz], [a[0] + nx, ya0, a[1] + nz], [b[0] + nx, yb0, b[1] + nz], [b[0] - nx, yb0, b[1] - nz],
         [a[0] - nx, ya1, a[1] - nz], [a[0] + nx, ya1, a[1] + nz], [b[0] + nx, yb1, b[1] + nz], [b[0] - nx, yb1, b[1] - nz],
     ];
-    // faces as corner quads, wound counter-clockwise from outside
+    // faces as corner quads, wound counter-clockwise from outside: top, bottom, the two sides, the ends at a and at b
     const F: [number, number, number, number][] = [[4, 5, 6, 7], [0, 3, 2, 1], [0, 4, 7, 3], [1, 2, 6, 5], [0, 1, 5, 4], [3, 7, 6, 2]];
     if (g) {
         const [u0, v0, u1, v1] = uv === 'world' ? NO_UV : uv;
         const uvs: [number, number][] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
         const e1 = new Vector3(), e2 = new Vector3(), n = new Vector3();
-        for (const f of F) {
+        for (const f of shown ? shown.map((i) => F[i]) : F) {
             const A = P[f[0]], B = P[f[1]], C = P[f[2]];
             e1.set(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
             e2.set(C[0] - A[0], C[1] - A[1], C[2] - A[2]);
@@ -56,15 +56,15 @@ function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b:
     }
 }
 
-/** Points every <= step metres along a polyline (keeps the original vertices). */
-function* pieces(pts: XZ[], step: number): Generator<[XZ, XZ]> {
+/** Points every <= step metres along a polyline (keeps the original vertices); and whether a piece begins or ends a stretch of it. */
+function* pieces(pts: XZ[], step: number): Generator<[XZ, XZ, boolean, boolean]> {
     for (let i = 0; i + 1 < pts.length; i++) {
         const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (L < 0.05) continue;
         const n = Math.max(1, Math.ceil(L / step));
         for (let k = 0; k < n; k++) {
             const t0 = k / n, t1 = (k + 1) / n;
-            yield [[a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1]];
+            yield [[a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1], k === 0, k === n - 1];
         }
     }
 }
@@ -93,10 +93,10 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             const base = hsl(0.22 + r() * 0.05, 0.3, 0.7 + r() * 0.12);
             // smooth, position-based wobble so neighbouring pieces meet without steps
             const wob = (p: XZ) => 0.5 * Math.sin(p[0] * 1.7 + p[1] * 0.9) + 0.5 * Math.sin(p[0] * 0.63 - p[1] * 2.1);
-            for (const [a, c] of pieces(b.pts, step)) {
+            for (const [a, c, first, last] of pieces(b.pts, step)) {
                 const ya = H(a), yc = H(c);
                 const ta = h * (1 + 0.05 * wob(a)), tc = h * (1 + 0.05 * wob(c));
-                obox(hedge, null, a, c, ya - 0.2, yc - 0.2, ya + ta, yc + tc, hw, base.clone().multiplyScalar(0.6), 'world', base);
+                obox(hedge, null, a, c, ya - 0.2, yc - 0.2, ya + ta, yc + tc, hw, base.clone().multiplyScalar(0.6), 'world', base, [0, 2, 3, ...(first ? [4] : []), ...(last ? [5] : [])]); // (the ends within it and its underside nobody sees)
             }
             for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, hw);
         } else if (b.kind === 'fence') {

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Mesh } from 'three';
-import type { GenTile } from '@elmhood/town-kit';
+import { refineBuildings, type GenTile } from '@elmhood/town-kit';
 import { workTile, buffersOfWork } from '../tileWork.ts';
 import { Geo } from '../nature/geo.ts';
 import { buildGardens, drawGardens } from './gardens.ts';
@@ -13,7 +13,8 @@ import { buildGardens, drawGardens } from './gardens.ts';
 vi.mock('../nature/materials.ts', async () => { const { MeshBasicMaterial } = await import('three'); return { propMaterial: () => new MeshBasicMaterial() }; });
 vi.mock('../nature/barriers.ts', async () => { const { MeshBasicMaterial } = await import('three'); return { hedgeMat: new MeshBasicMaterial() }; });
 
-const tile = (id: string) => JSON.parse(readFileSync(resolve(process.cwd(), `../../town/tiles/${id}/tile.gen.json`), 'utf8')) as GenTile;
+/** A tile with its houses as they are loaded (tileIndex.ts): what stands round their gardens is said there. */
+const tile = (id: string) => { const t = JSON.parse(readFileSync(resolve(process.cwd(), `../../town/tiles/${id}/tile.gen.json`), 'utf8')) as GenTile; return { ...t, buildings: refineBuildings(t.buildings) }; };
 const counts = (o: { object: { children: { children: unknown[] }[] } }) => (o.object.children[0]!.children as Mesh[]).map((m) => [m.name, m.geometry.attributes.position!.count]);
 
 describe('the gardens', () => {

@@ -18,6 +18,7 @@ export * from './yard.ts';
 export * from './roofs.ts';
 export * from './house-look.ts';
 export * from './villa-areas.ts';
+export * from './villa-yards.ts';
 export * from './tile-looks.ts';
 export * from './seen-walls.ts';
 export type * from './looks-garden.ts';
