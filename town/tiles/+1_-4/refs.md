@@ -64,10 +64,10 @@ from the left as seen from the street.
 - `w1409241344` is cut into six pieces where its back steps, about 5 m north of the walls between its five homes, so windows
   and doors stand where they were seen but gardens and roof windows are a little off. The sixth piece is the lower roof at the north end.
 - The carports before the terrace are roofs on posts, without their board walls; the third home's, which the map lacks, is left out. The fourth home's solar panels stand in two groups round its roof windows, how many wasn't counted: here one field of eight beside them. The one under the roof at the south end is a dark leaf.
-- `w1409242429` and `w1409242431` have red-brown brick gables: here all walls are as the front. `w1409339861`'s front is white in its southern half.
-- `w1409339857`'s and `…850`'s sun rooms on the south gables, `w1409242429`'s balcony in the gable and `w1409242432`'s black shutters are left out.
+- `w1409339861`'s front is white in its southern half.
+- `w1409339857`'s and `…850`'s sun rooms on the south gables and `w1409242432`'s black shutters are left out.
 - `w1409339859`'s two windows and round window in the dormer are the generator's own.
-- The southern terrace's side walls, where each home steps out before the next, are white brick: here they are boards. The drives slope less, so the garage doors stand a little higher.
+- The southern terrace's drives slope less, so the garage doors stand a little higher.
 - The villas' garages and sheds have their colours and doors: `w1409242428` (`…9859`'s), `w1409242427` (`…2429`'s), `w1409242423` (`…2432`'s), `w1409347788` (`…851`'s), `…789` (`…857`'s), `…790` (`…850`'s). How wide the doors are and where on the wall is by eye. `w1409347791`, `w1409242424` and `…425` were not seen.
 - The filler spruce in front of `w1409242431` is taken away (`clearings.ts`): an open lawn in life.
 - Trims and doors take the nearest of the shared palettes.
@@ -122,9 +122,7 @@ the west side with the gables to it.
 
 ## Different from life
 
-- `w1409229451`'s door and window stand in a recess under the roof, behind a black railing: here they are in the wall, with steps.
-- `w1409229448`'s board screen by its south corner, the glazed rooms at the backs, `w1409229447`'s balcony in the south gable and
-  the steps' railings are left out.
+- `w1409229448`'s board screen by its south corner, the glazed rooms at the backs and the steps' railings are left out.
 - The asphalt before `w1409229452`, where a lawn is in life, lies in tile +0_-4 and goes when that tile's houses are done.
 - `w1409229451`'s hedge ends 2 m before the neighbour's drive: the plots are cut a little differently here.
 
@@ -178,12 +176,12 @@ The west side's southern eight, as north of here (tile +1_-3): houses with rooms
 
 ## Different from life
 
-- The balconies in `w1409347775`'s, `w1409527509`'s and `w1409231336`'s gables are left out: a window or a door stands there.
-- `w1409231335`'s north gable is yellow brick, `w1409527513`'s wing yellow boards and `w1409527509`'s wing blue-grey boards: here all
+- `w1409347775`'s balcony is set into its gable, here it stands out from it; the glazed roof over `w1409231336`'s is left out.
+- `w1409527513`'s wing yellow boards and `w1409527509`'s wing blue-grey boards: here all
   walls are as the front.
 - `w1409527509`'s picket fence before its hedge, the block piers at the drives and the steps' railings are left out.
-- `w1409231335`'s dormer is left out: a dormer is drawn on the door's side, and the door is in the gable. The garage door in its cellar is drawn as a wide door, or the drive would go to it.
-- `w1409527513`'s drive lies in the next tile, where this one's garden doesn't reach: a slab path goes from the street to its steps instead.
+- The garage door in `w1409231335`'s cellar is drawn as a wide door, or the drive would go to it.
+- `w1409527513`'s drive lies in the next tile and isn't laid: a slab path goes from the street to its steps instead.
 - `w1409347776`'s shed has an open roof beside it, left out.
 
 ## Guessed
@@ -198,3 +196,17 @@ The west side's southern eight, as north of here (tile +1_-3): houses with rooms
 
 - The backs of all of them, `w1409347775`'s north gable and `w1409347776`'s south gable.
 - How one drives to the garage in `w1409231335`'s cellar.
+
+# Östra Gölshultsvägen, by Elmiers väg
+
+- Google Street View, looked at in the browser on 2026-12-22: pictures from May 2026. Nothing was downloaded, traced or committed.
+- `w1409192415`, carport `w1409192416`: cream-yellow render, dark brown-black tiles, a dormer and the door in the slope and wall to the
+  north under a small roof, a grey concrete wall along the street, the drive south of the house; the carport of cream boards, open.
+- `w1409192413`: one low storey, white brick and boards, near-black tiles with deep black boards at the eaves, an angled plan with a wide
+  open carport to the south-west and a round window in the wing beside it; a hedge, open lawn, a very large tree.
+- Different from life: the round window is square, the carport's arches straight and its roof the house's own, not flat; the flagpole and the
+  white pergola are left out. The laser took
+  `w1409192415`'s walls 1.6 m higher than they are seen (its dormer, likely): they go by eye.
+- Guessed: where `w1409192415`'s door is in its wall, `w1409192413`'s front door (a glazed one in the wing stands for it), how deep
+  `w1409229451`'s veranda and the terrace's southernmost carport go.
+- Not seen: their backs, and `w1409192413`'s wall with the front door.
