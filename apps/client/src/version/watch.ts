@@ -1,11 +1,16 @@
 // Listens for lazy files of the build that fail to load (Vite's `vite:preloadError`, failed
 // `import()`s nobody caught, and loaders that report with `chunkFailed`), and then asks the site,
 // at most once a minute, whether it serves a newer build. Only then is `newVersion.on` set: the
-// banner (NewVersion.tsx) tells the player. Never reloads by itself.
+// banner (NewVersion.tsx) tells the player. The game server says so too, when it no longer talks
+// with a page as old as this one (`mustReload`). Never reloads by itself.
 import { signal } from 'sigx';
 import { shouldCheck, isNewBuild, isChunkError, entryOf } from './rule.ts';
 
-export const newVersion = signal({ on: false, closed: false });
+/** `must`: this page can't play on: the banner stays until it is loaded again. */
+export const newVersion = signal({ on: false, closed: false, must: false });
+
+/** The game server is too new for this page (net/net.ts). */
+export function mustReload(): void { newVersion.must = true; newVersion.on = true; }
 
 let ours: string | null = null;
 let last: number | null = null;

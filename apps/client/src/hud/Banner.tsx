@@ -12,7 +12,8 @@ export type BannerProps = {
     onAct: () => void;
     /** the close button's label for screen readers */
     closeLabel?: string;
-    onClose: () => void;
+    /** without it the banner stays: there is no close button */
+    onClose?: () => void;
 };
 
 export const Banner = component<BannerProps>((ctx) => () => {
@@ -21,7 +22,7 @@ export const Banner = component<BannerProps>((ctx) => () => {
         <div class="hud-banner" role="status">
             <span>{p.lead && <b>{p.lead} </b>}{p.text}</span>
             <button class="hud-banner-act" onClick={p.onAct}>{p.act}</button>
-            <button class="hud-banner-close" aria-label={p.closeLabel ?? 'Stäng'} onClick={p.onClose}>✕</button>
+            {p.onClose && <button class="hud-banner-close" aria-label={p.closeLabel ?? 'Stäng'} onClick={p.onClose}>✕</button>}
         </div>
     );
 });

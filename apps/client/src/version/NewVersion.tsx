@@ -5,6 +5,6 @@ import { savePosition } from '../state.ts';
 import { Banner } from '../hud/Banner.tsx';
 
 export const NewVersion = component(() => () =>
-    newVersion.on && !newVersion.closed
-        ? <Banner text="En ny version av spelet finns" act="Ladda om" onAct={() => { savePosition(); location.reload(); }} onClose={() => { newVersion.closed = true; }} />
+    newVersion.on && (newVersion.must || !newVersion.closed)
+        ? <Banner text={newVersion.must ? 'Spelet har uppdaterats' : 'En ny version av spelet finns'} act="Ladda om" onAct={() => { savePosition(); location.reload(); }} onClose={newVersion.must ? undefined : () => { newVersion.closed = true; }} />
         : null);

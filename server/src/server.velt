@@ -181,6 +181,9 @@ async function order(req: Request, world: shared<Mutex<World>>, matches: shared<
   return new Response("no\n", { status: 400 });
 }
 
+/** How long a page older than the server is held before its socket is closed (ms). */
+const OLD_PAGE_HOLD: i64 = 30000;
+
 async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, steps: shared<Mutex<StepMeter>>, keys: string[]): Promise<bool> {
   try {
     const from = testing() ? threadMs() : -1;
@@ -190,7 +193,15 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
       case "hello": {
         if (msg.version != PROTOCOL_VERSION) {
           refused();
-          await reply(ws, { type: "error", message: `protocol ${PROTOCOL_VERSION} required, got ${msg.version}: reload the page` });
+          const text = `protocol ${PROTOCOL_VERSION} required, got ${msg.version}: reload the page`;
+          if (msg.version > PROTOCOL_VERSION) {
+            await reply(ws, { type: "error", message: text });
+            return false;
+          }
+          await reply(ws, { type: "error", message: text, code: "version" });
+          // a page from before that code knows nothing better than to come back a second after we close: let it wait first
+          // (a socket that says no hello at all may stay as long as it likes, so this holds nothing more open)
+          await sleep(OLD_PAGE_HOLD);
           return false;
         }
         const who = whoFrom(msg.token ?? "", msg.name ?? "", msg.look ?? "", keys, Date.now() / 1000);
