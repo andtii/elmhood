@@ -194,6 +194,13 @@ describe('the garden before it', () => {
         expect(b![0]).toBeLessThan(22 - STREET.pavement);
         expect(b![0]).toBeGreaterThan(18);
     });
+    it('takes in the large garage beside the house, when a line says that garage was seen', () => {
+        const t = tile(seen({ garden: { street: [{ hedge: 1, m: 16 }, { drive: 'blocks', m: 6 }] } }));
+        const by = house({ id: 'w2', kind: 'garage', footprint: [[16.2, 1], [22.2, 1], [22.2, 14], [16.2, 14]], obb: { cx: 19.2, cz: 7.5, angle: Math.PI / 2, len: 13, wid: 6 }, area: 78, roof: { shape: 'flat', height: 0 } });
+        const drive = (o: GenBuilding) => Math.max(...planGardens({ ...t, buildings: [...t.buildings, o] })[0]!.strips.filter((q) => q.kind === 'drive').map((q) => q.a[0]));
+        expect(drive(by)).toBeLessThan(17);
+        expect(drive({ ...by, front: 180 })).toBeGreaterThan(17);
+    });
     it('ends at the side street of a corner', () => {
         const t = tile(seen({ garden: { street: [{ fence: 0.9, m: 1 }] } })), side = { edge: 's', kind: 'residential', width: 6, pts: [[25, -90], [25, 26]] as XZ[], surface: 'asphalt' };
         const far = (g: GenTile) => Math.max(...planGardens(g)[0]!.fences.filter((f) => f.laid).flatMap((f) => f.pts.map((p) => p[0])));
