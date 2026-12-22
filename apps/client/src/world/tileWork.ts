@@ -7,6 +7,7 @@ import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
 import { binsOf, type Bins } from '../places/routine.ts';
+import { lampsAside, setAside, type Aside } from './props/lampsAside.ts';
 import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
 import { clearBays, standingIn } from './standing.ts';
@@ -27,6 +28,8 @@ export type TileJob = {
 export type TileWork = {
     /** where its houses have their wheelie bins (places/Routine.tsx draws them) */
     bins: Bins[];
+    /** the lamps that stand elsewhere than the tile's data has them, out of the gardens' ways */
+    lamps: Aside;
     gardens: Garden[];
     /** the gardens made (gardens/gardens.ts draws them) */
     garden: GardenGeo | null;
@@ -102,9 +105,9 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     const stands = standsOf(t, streets);
     const surfaces = [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position.array, index: s.index!.array });
     groundStands(stands, g, surfaces);
-    const tops = propTops(t, streets, surfaces);
+    const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
-        bins, gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
+        bins, lamps, gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,
