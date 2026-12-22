@@ -21,14 +21,12 @@ export function gripOf(kind: BoardKind, surface: string): Grip {
     switch (surface) {
         case 'park': return { top: 1.1, drag: 0 };
         case 'asphalt': return { top: 1, drag: 0 };
-        case 'stone': return { top: kick ? 0.8 : long ? 0.75 : 0.7, drag: 0.6 };
-        case 'gravel': return { top: kick ? 0.6 : 0.35, drag: kick ? 1.2 : 2.5 };
-        default: return { top: 0.12, drag: 6 };    // grass, forest, snow: the wheels dig in
+        case 'stone': return { top: kick || long ? 0.96 : 0.92, drag: 0.25 };
+        case 'gravel': return { top: kick ? 0.95 : 0.86, drag: kick ? 0.25 : 0.45 };
+        default: return { top: 0.74, drag: 0.85 };    // grass, forest, snow
     }
 }
 
-/** Faster than this onto ground where the wheels stop (m/s), and one falls off. */
-export const STOP_BAIL = 3.2;
 /** How far one may look away from the board's way while it turns (rad). */
 export const AHEAD = 1.2;
 const FOLLOW = 4.5;
@@ -52,7 +50,8 @@ export function stepRoll(kind: BoardKind, r: Roll, i: RollInput, dt: number) {
     const b = BOARDS[kind];
     // hills: down one rolls faster, up one slows (no pushing past it)
     const hill = -G * HILL * Math.sin(clamp(i.slope, -0.6, 0.6));
-    const top = b.top * Math.max(0.3, i.grip.top) * (i.draft ? 1.15 : 1);
+    // Surface affects how fast we can push, never clips incoming momentum.
+    const top = b.top;
     const cruise = cruiseOf(kind, i.fast, i.grip, i.draft);
     r.pushing = false;
     if (i.ahead < -0.1) {
@@ -66,9 +65,10 @@ export function stepRoll(kind: BoardKind, r: Roll, i: RollInput, dt: number) {
         const stroke = r.push < 0.45 ? 1.5 : 0.35;
         r.v = to(r.v, want, b.accel * stroke * (r.v < 2 ? 1.4 : 1) * dt);
     }
-    r.v += hill * dt;
+    // A rider waiting by the rack holds still on the slab's slight grade.
+    if (r.pushing || Math.abs(r.v) > 0.03 || Math.abs(hill) > 0.6) r.v += hill * dt;
     if (!r.pushing) r.v = to(r.v, 0, (b.coast + i.grip.drag) * dt);
-    else if (i.grip.drag > 1) r.v = to(r.v, 0, (i.grip.drag - 1) * dt);
+    else r.v = to(r.v, 0, i.grip.drag * dt);
     r.v = clamp(r.v, -2, top);
     if (r.v > i.block) r.v = Math.max(i.block, r.v - CRASH * dt);
     // turning: towards where one looks, no more than the wheels hold
@@ -91,6 +91,25 @@ export const leanOf = (v: number, rate: number) => clamp(Math.atan((v * rate) / 
 
 /** The speed (m/s) up from the ground an ollie of `held` seconds' crouch gives, at gravity `g`. */
 export function popSpeed(kind: BoardKind, held: number, g: number): number {
-    const h = BOARDS[kind].pop * (0.6 + 0.4 * clamp(held / 0.3, 0, 1));
+    const h = BOARDS[kind].pop * (0.78 + 0.22 * clamp(held / 0.22, 0, 1));
     return Math.sqrt(2 * g * h);
+}
+
+/** Pump out of a clean trick. A standing flip cannot propel the board. */
+export function pump(kind: BoardKind, speed: number, chain: number) {
+    return speed < 2 ? speed : Math.min(BOARDS[kind].top, speed + Math.min(1.5, 0.65 + chain * 0.18));
+}
+
+/** A jump release just before contact survives until the next grounded tick. */
+export class PopBuffer {
+    left = 0;
+    held = 0;
+
+    tick(released: boolean, held: number, ready: boolean, dt: number, window: number) {
+        if (released) { this.left = window; this.held = held; }
+        else this.left = Math.max(0, this.left - dt);
+        if (!ready || !this.left) return false;
+        this.left = 0;
+        return true;
+    }
 }

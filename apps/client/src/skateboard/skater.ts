@@ -22,10 +22,10 @@ import { loadJson, saveJson } from '../storage.ts';
 import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { ahead, type Grindable } from './park.ts';
 import { PLACES, boardKindOf, built, isBoardId, parkAt } from './parks.ts';
-import { blockedRoll, boundAim, gripOf, newRoll, popSpeed, STOP_BAIL, stepRoll, type Grip, type Roll } from './ride.ts';
+import { blockedRoll, boundAim, gripOf, newRoll, popSpeed, PopBuffer, pump, stepRoll, type Grip, type Roll } from './ride.ts';
 import { catchRail, onRail, stepGrind, type Grind } from './grind.ts';
-import { enterQuarter, quarterPose, rollOut, stepQuarter, type OnQuarter } from './quarter.ts';
-import { ANIM, endCombo, land, loseCombo, newAir, newCombo, quiet, score, startTrick, stepAir, type Air, type Combo } from './tricks.ts';
+import { enterQuarter, quarterPose, quarterView, rollOut, stepQuarter, type OnQuarter } from './quarter.ts';
+import { ANIM, flipOf, endCombo, land, loseCombo, newAir, newCombo, quiet, score, startTrick, stepAir, type Air, type Combo } from './tricks.ts';
 import { RiddenBoard } from './model.ts';
 import { boardSound, clack } from './sound.ts';
 import { boardUi } from './ui.ts';
@@ -36,7 +36,7 @@ export const RACK_NEAR = 3;
 /** Within RACK_NEAR of one place one reaches the whole rack (a rack is some 4 m long): what the picker
  *  counts, what can be taken and where one is put back. */
 export const RACK_REACH = RACK_NEAR + 2;
-const BAIL_TIME = 1.3;
+const BAIL_TIME = 0.78;
 const BEST_KEY = 'elmhood:skate-best';
 
 /** What the frames ask of the ticks: held keys, and presses kept until a tick takes them. */
@@ -65,6 +65,9 @@ export class Skater {
     private bailT = 0;
     private held = 0;          // s the jump key has been held (the crouch)
     private wasHeld = false;
+    private readonly pop = new PopBuffer();
+    private flipLeft = 0;
+    private flipSide = 0;
     private popped = false;
     private fell = false;
     private airFor = 0;
@@ -76,6 +79,11 @@ export class Skater {
     private lookIn = 0;
 
     get yaw() { return this.roll.yaw; }
+    chaseYaw(aim: number, motion: boolean) {
+        const o = this.quarter?.o;
+        if (o?.air && motion) return quarterView(o);
+        return this.yaw + (motion ? wrapAngle(aim - this.yaw) * 0.32 : 0);
+    }
     get speed() { return this.mode === 'quarter' && this.quarter ? Math.hypot(this.quarter.o.vs, this.quarter.o.vl) : Math.abs(this.roll.v); }
     get has() { return this.on || this.carrying; }
 
@@ -96,6 +104,8 @@ export class Skater {
         this.on = true; this.carrying = false;
         this.roll = newRoll(yaw, Math.max(0, -b.motor.vx * Math.sin(yaw) - b.motor.vz * Math.cos(yaw)) * 0.7);
         this.mode = 'ground'; this.grind = null; this.quarter = null; this.bailT = 0; this.held = 0; this.wasHeld = false;
+        this.pop.left = this.flipLeft = this.airFor = this.slope = this.lookIn = 0;
+        this.input.flip = false;
         this.tip = 0; this.anim = 'sb';
         b.cycling(true);
         boardUi.riding = true; boardUi.carrying = false; boardUi.kind = this.kind;
@@ -260,9 +270,17 @@ export class Skater {
         const i = this.input, c = b.curr;
         this.look(c.x, c.y, c.z, dt);
         // the crouch: held, then let go, pops
-        const pop = this.wasHeld && !i.jump && this.mode !== 'bail';
+        const released = this.wasHeld && !i.jump && this.mode !== 'bail';
+        const edge = this.mode === 'ground' && this.airFor > 0 && this.airFor <= PLAYER.coyote;
+        const ready = this.mode === 'grind' || (this.mode === 'ground' && (b.motor.grounded || edge));
+        const pop = this.pop.tick(released, this.held, ready, dt, PLAYER.buffer);
+        if (i.flip && BOARDS[this.kind].flips) {
+            this.flipLeft = 0.18;
+            this.flipSide = i.steer;
+        } else this.flipLeft = Math.max(0, this.flipLeft - dt);
+        i.flip = false;
         if (i.jump) this.held += dt;
-        const heldFor = this.held;
+        const heldFor = this.pop.held;
         if (!i.jump) this.held = 0;
         this.wasHeld = i.jump;
 
@@ -278,30 +296,28 @@ export class Skater {
             for (const bt of built.values()) for (const { q, floor } of bt.quarters) {
                 const o = enterQuarter(q, c.x, c.y, c.z, vx, vz, floor);
                 if (o && (this.mode !== 'air' || b.motor.vy <= 0)) {
-                    if (this.mode === 'air') this.landed(b);
+                    if (this.mode === 'air' && !this.landed(b)) return;
                     this.quarter = { o, floor }; this.mode = 'quarter';
                     return this.quarterTick(b, dt);
                 }
             }
         }
         if (this.mode === 'air') return this.airTick(b, dt);
-        this.groundTick(b, pop, heldFor, dt);
+        this.groundTick(b, pop, heldFor, ready, dt);
     }
 
-    private groundTick(b: PlayerBody, pop: boolean, heldFor: number, dt: number) {
+    private groundTick(b: PlayerBody, pop: boolean, heldFor: number, ready: boolean, dt: number) {
         const i = this.input, r = this.roll, c = b.curr;
         // F on the ground: an ollie with the flip in it
-        let flip = false;
-        if (i.flip) { i.flip = false; if (b.motor.grounded && BOARDS[this.kind].flips) { pop = true; heldFor = 0.3; flip = true; } }
+        const flip = this.flipLeft > 0 && ready;
+        if (flip) { pop = true; heldFor = 0.3; }
         const inPark = !!parkAt(c.x, c.z);
         stepRoll(this.kind, r, { ahead: i.ahead, aim: i.aim, fast: i.fast, slope: this.slope, grip: this.grip, draft: this.draft, block: inPark ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
-        // too fast into the grass: off one goes
-        if (this.grip.top < 0.3 && Math.abs(r.v) > STOP_BAIL) return this.bail(b);
         const sn = -Math.sin(r.yaw), cs = -Math.cos(r.yaw);
         const grounded = b.motor.grounded;
         if (grounded) { b.motor.vx = sn * r.v; b.motor.vz = cs * r.v; }
         this.popped = false;
-        if (pop && grounded) {
+        if (pop) {
             b.motor.vy = popSpeed(this.kind, heldFor, G);
             this.popped = true;
             clack(0.07, 1100);
@@ -319,11 +335,14 @@ export class Skater {
             this.airFor += dt;
             const launch = grounded && !this.popped && slopeBefore > 0.12 ? r.v * Math.sin(slopeBefore) : 0;
             if (launch > 0.5) b.motor.vy = Math.max(b.motor.vy, launch);
-            if (this.popped || launch > 0.5 || this.airFor > 0.12) { this.toAir(this.prevY); if (flip) startTrick(this.kind, this.air, 'flip', i.steer); }
+            if (this.popped || launch > 0.5 || this.airFor > PLAYER.coyote) {
+                this.toAir(this.prevY);
+                if (flip) this.flick();
+            }
         } else this.airFor = 0;
         const done = quiet(this.combo, dt);
         if (done) this.told(`Kombo ${done}`, done);
-        this.anim = i.jump ? 'sb-crouch' : r.pushing ? 'sb-push' : this.kind === 'long' && i.ahead < -0.1 && r.v > 4 ? 'sb-power' : 'sb';
+        this.anim = this.mode === 'air' ? ANIM[this.air.trick] : i.jump ? 'sb-crouch' : r.pushing ? 'sb-push' : this.kind === 'long' && i.ahead < -0.1 && r.v > 4 ? 'sb-power' : 'sb';
         boardSound.on = true; boardSound.v = Math.abs(r.v); boardSound.grinding = false;
     }
 
@@ -334,9 +353,21 @@ export class Skater {
         this.airFor = 0;
     }
 
+    private flick() {
+        if (this.flipLeft && startTrick(this.kind, this.air, 'flip', this.flipSide)) this.flipLeft = 0;
+    }
+
+    /** Give the press a pose even on frames between physics ticks. */
+    previewFlick() {
+        if (this.input.flip && BOARDS[this.kind].flips && (this.mode === 'ground' || (this.mode === 'air' && !this.air.trick))) {
+            this.anim = ANIM[flipOf(this.input.steer)];
+        }
+    }
+
     private airTick(b: PlayerBody, dt: number) {
         const i = this.input, c = b.curr;
-        if (i.flip) { startTrick(this.kind, this.air, 'flip', i.steer); i.flip = false; }
+        // On the last part of the descent save the flick for the next pop.
+        if (b.motor.vy >= 0 || c.y - this.air.from > 0.65) this.flick();
         if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
         stepAir(this.air, c.y, i.grab, dt);
         // A/D steer a little in the air
@@ -350,7 +381,8 @@ export class Skater {
         // onto a rail?
         const g = catchRail(this.kind, this.rails, c.x, c.y, c.z, this.prevY, b.motor.vx, b.motor.vy, b.motor.vz);
         this.prevY = c.y;
-        if (g && !this.air.trick) {
+        if (g && !this.air.trick && !this.fell) {
+            for (const t of this.air.done) this.told(score(this.combo, this.kind, t, 0, performance.now()));
             this.grind = g; this.mode = 'grind';
             clack(0.05, 1800);
             return;
@@ -370,11 +402,15 @@ export class Skater {
         // landed going another way than the board points: the speed along it is kept
         this.roll.v = sp;
         clack(0.06 + Math.min(0.05, a.height * 0.03), 700);
-        if (!res.clean || this.fell) return this.bail(b);
+        if (!res.clean || this.fell) { this.bail(b); return false; }
         let named = '';
         for (const t of res.tricks) named = score(this.combo, this.kind, t, 0, now);
         if (!res.tricks.length && a.t > 0.3 && a.height > 0.15) named = score(this.combo, this.kind, a.height > 0.8 ? 'air' : 'ollie', a.height * 100, now);
-        if (named) this.told(named);
+        if (named) {
+            if (res.tricks.length) this.roll.v = pump(this.kind, sp, this.combo.mult);
+            this.told(named);
+        }
+        return true;
     }
 
     private grindTick(b: PlayerBody, pop: boolean, heldFor: number, dt: number) {
@@ -416,7 +452,7 @@ export class Skater {
         const out = stepQuarter(o, i.steer, dt, G);
         if (o.air && !wasAir) { this.air = newAir(qd.floor + o.q.h); clack(0.03, 1600); }
         if (o.air) {
-            if (i.flip) { startTrick(this.kind, this.air, 'flip', i.steer); i.flip = false; }
+            this.flick();
             if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
             stepAir(this.air, qd.floor + o.q.h + o.ay, i.grab, dt);
         }
@@ -460,7 +496,7 @@ export class Skater {
 
     private bail(b: PlayerBody) {
         this.mode = 'bail'; this.bailT = BAIL_TIME;
-        this.roll.v = 0;
+        this.roll.v = Math.min(4, Math.max(0, this.roll.v * 0.45));
         loseCombo(this.combo);
         boardUi.bailAt = performance.now();
         this.told('Aj!');
