@@ -130,7 +130,7 @@ export default component<TileLayerProps>((ctx) => {
     const dock = (a: number, out: number): XZ => P(107.9 - a, -130.7 - out);
     trailer(b, ...dock(39.4, 1), D, 12.5, BLUE); trailer(b, ...dock(55.4, 1), D, 13.2, WHITE); trailer(b, ...dock(66, 1), D, 13.2, WHITE, true);
     for (const a of [23.6, 27, 30.4]) compactor(b, ...dock(a, 0.8), D);
-    crashRail(lay, [[1608, 172], [1609.4, 178], [1611.5, 186], [1614, 193], [1617.5, 199]]);
+    crashRail(lay, [[1608, 172], [1609.4, 178], [1611.5, 186], [1614, 193], [1616.4, 197.1]]); // (as far as the grass goes)
     {
         const [x, z] = [1672.5, 122], g = at(x, z, A);
         for (const m of [b.m, b.solid]) frameBox(m, g, -2, 2, -1.2, 1.2, -0.4, 2.4, KIOSK);
