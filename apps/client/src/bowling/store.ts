@@ -9,7 +9,7 @@ const store = gameStore<BowlCard>()({
     prompt: '' as '' | 'roll' | 'rack',
     /** the ball in hand: the camera on the approach, the keys are the game's */
     aiming: false,
-    /** my turn at the lane: from taking the ball until the next bowler's turn */
+    /** my turn at the lane: from taking the ball until putting it down */
     session: false,
     /** the ball picker is open (at the rack, or at the lane without a ball) */
     picking: false,
@@ -17,7 +17,7 @@ const store = gameStore<BowlCard>()({
     weight: 0, bumpers: false,
     /** where across the approach it is let go, where on the pins it is aimed (lane metres), the spin -1..1, the pull 0..1 */
     x: 0, aimX: 0, spin: 0, power: 0,
-    pulling: false,
+    pulling: false, short: false,
     rolling: false,
     /** the last ball is still on its way or its pins still falling: the sheet doesn't tell its count yet */
     hiding: false,
@@ -35,7 +35,7 @@ export const myBowlCard = () => atMyTable(bowlCard.card);
 export const bowlPromptShown = () => !!bowl.prompt || bowl.session || bowl.picking;
 
 /** how long the pins lie as they fell before the rack is shown as the card has it */
-export const BOWL_HOLD_MS = 2200;
+export const BOWL_HOLD_MS = 900;
 /** The rolls a seat's sheet shows: the ball under way (and its pins still falling) isn't counted until it has stopped. */
 export function shownRolls(c: BowlCard, s: BowlSeat): number[] {
     const sh = c.shot;
