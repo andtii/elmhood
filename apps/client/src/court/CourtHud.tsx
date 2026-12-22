@@ -3,7 +3,7 @@
 // and Passa with the ball, Byt and Tackla without), and the end screen. While a match is on the
 // body has `court-play`, and court.css hides the town's HUD but the menu.
 import { component } from 'sigx';
-import { FOTBOLL, INNEBANDY } from '@elmhood/sports';
+import { sportOf } from './sports.ts';
 import { TOUCH } from '../device.ts';
 import { pressLeave } from '../games/Leave.tsx';
 import { chances, closeResult, court, courtTouch } from './session.ts';
@@ -26,8 +26,8 @@ export const CourtHud = component(() => {
     return () => {
         const c = court;
         const hall = c.kind === 'innebandy';
-        const styled = c.kind === 'fotboll' || hall;
-        const theme = hall ? ' ct-hall' : styled ? ' ct-foot' : '';
+        const ice = c.kind === 'hockey';
+        const theme = hall ? ' ct-hall' : ice ? ' ct-ice' : ' ct-foot';
         const on = c.on && !c.result;
         if (on !== was) { was = on; document.body.classList.toggle('court-play', on); }
         if (!c.on && !c.result) return <></>;
@@ -43,12 +43,12 @@ export const CourtHud = component(() => {
                         <b>{r.score[0]} – {r.score[1]}</b>
                         <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, r.seat, r.two, r.mates)}</span>
                     </div>
-                    {styled && <div class="ct-stats">
+                    <div class="ct-stats">
                         <small>Sedan du kom in</small>
                         <b>{chances[0]!.shot}</b><span>Skott</span><b>{chances[1]!.shot}</b>
                         <b>{chances[0]!.save}</b><span>Räddningar</span><b>{chances[1]!.save}</b>
-                    </div>}
-                    <p>{styled ? c.name : 'Tack för matchen! Spela igen vid tavlan bredvid planen.'}</p>
+                    </div>
+                    <p>{c.name}</p>
                     <button class="ct-btn" onClick={closeResult}>Stäng</button>
                 </div>
             );
@@ -63,8 +63,8 @@ export const CourtHud = component(() => {
                     <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, c.seat, c.two, c.mates)}</span>
                     <button class="ct-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
-                {styled && !c.ot && c.clock > (hall ? INNEBANDY : FOTBOLL).seconds - 12 && <div class={'ct-tip' + theme}>
-                    {c.seat === 0 ? 'Anfall →' : '← Anfall'} · {c.hasBall ? hall ? 'Håll för dragskott · släpp!' : 'Spurt + passa i djupled' : TOUCH ? hall ? 'Håll Jaga' : 'Håll Byt för att jaga' : 'Håll mellanslag för att jaga'}
+                {!c.ot && c.clock > sportOf(c.kind).rules.seconds - 12 && <div class={'ct-tip' + theme}>
+                    {c.seat === 0 ? 'Anfall →' : '← Anfall'} · {c.hasBall ? ice ? 'Spurt + passa via sargen' : hall ? 'Håll för dragskott · släpp!' : 'Spurt + passa i djupled' : TOUCH ? hall || ice ? 'Håll Jaga' : 'Håll Byt för att jaga' : 'Håll mellanslag för att jaga'}
                 </div>}
                 {c.banner && <div class={'ct-banner' + theme} style={{ color: c.bannerTeam >= 0 ? KITS[c.bannerTeam]!.shirt : '#F6EFE4' }}>{c.banner}</div>}
                 {!TOUCH && (
@@ -78,7 +78,7 @@ export const CourtHud = component(() => {
                 {TOUCH && (
                     <div class={'ct-pad' + theme}>
                         <button class="ct-tb ct-b" {...hold('b')}>{c.hasBall ? 'Passa' : hall ? 'Bryt' : 'Tackla'}</button>
-                        <button class={c.charge >= 0 ? 'ct-tb ct-a on' : 'ct-tb ct-a'} {...hold('a')}>{c.hasBall ? styled && c.charge >= 0 ? 'Släpp!' : 'Skjut' : hall ? 'Jaga' : 'Byt'}</button>
+                        <button class={c.charge >= 0 ? 'ct-tb ct-a on' : 'ct-tb ct-a'} {...hold('a')}>{c.hasBall ? c.charge >= 0 ? 'Släpp!' : 'Skjut' : hall || ice ? 'Jaga' : 'Byt'}</button>
                         <button class="ct-tb ct-s" {...hold('sprint')}>Spurt</button>
                     </div>
                 )}

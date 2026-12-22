@@ -4,20 +4,20 @@ import { painted, joined } from '../world/painted.ts';
 import type { Frame } from './frame.ts';
 
 /** Local pitch coordinates. One receiver marker and one wake, regardless of seats. */
-export function action(parent: Group, hall = false) {
+export function action(parent: Group, hall = false, ice = false) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const marker = hall ? '#69ffda' : '#ffdf55';
+    const marker = ice ? '#006acc' : hall ? '#69ffda' : '#ffdf55';
     const ink = new MeshBasicMaterial({ vertexColors: true });
     const target = new Mesh(joined([
         painted(new RingGeometry(.54, .62, 28).rotateX(-Math.PI / 2), marker),
         painted(new ConeGeometry(.18, .24, 4).rotateX(Math.PI).translate(0, 2.12, 0), marker),
     ]), ink);
     const streak = new Mesh(joined(Array.from({ length: 6 }, (_, i) =>
-        painted(new BoxGeometry(.22, .02, .13 - i * .019).translate(-.3 - i * .26, 0, 0), i < 2 ? '#fffcec' : '#ffe08b'))), ink);
+        painted(new BoxGeometry(.22, .02, .13 - i * .019).translate(-.3 - i * .26, 0, 0), ice ? (i < 2 ? '#121d38' : '#4385c1') : i < 2 ? '#fffcec' : '#ffe08b'))), ink);
     const pulse = new Mesh(new RingGeometry(.85, 1, 24).rotateX(-Math.PI / 2),
         new MeshBasicMaterial({ transparent: true, depthWrite: false }));
     const guide = new Mesh(joined([0, 1, 2, 3].map(i =>
-        painted(new ConeGeometry(.12, .23, 4).rotateZ(-Math.PI / 2).translate(1 + .38 * i, 0, 0), '#fff9c9'))), ink);
+        painted(new ConeGeometry(.12, .23, 4).rotateZ(-Math.PI / 2).translate(1 + .38 * i, 0, 0), ice ? '#cc294b' : '#fff9c9'))), ink);
     parent.add(target, streak, pulse, guide);
     let striker = -1, kick = 0;
     let flash = 0, dive = -1, reach = 0, sign = 1;
@@ -35,7 +35,7 @@ export function action(parent: Group, hall = false) {
                 }
                 if (e.k === 'save' || e.k === 'post' || (hall && e.k === 'board') || e.k === 'tackle' || e.k === 'shot') {
                     flash = .32;
-                    pulse.material.color.set(e.k === 'post' ? '#ff8040' : hall ? '#48ffef' : '#fff3a3');
+                    pulse.material.color.set(e.k === 'post' ? '#ff8040' : ice ? '#2376df' : hall ? '#48ffef' : '#fff3a3');
                     pulse.position.set(f.ball.x, .03, f.ball.y);
                 }
             }
