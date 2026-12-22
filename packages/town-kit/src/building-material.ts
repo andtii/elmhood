@@ -141,7 +141,8 @@ float fRough = -1.0;
   // a seen house's code (seen-facade.ts): glazing bars, trim and door colours, lying boards, brick
   float fCode = vFB.x >= fStyle || !fCoded(fStyle) ? 0.0 : floor((fStyle - vFB.x) * SEEN_SCALE + 0.5);
   float fKind = floor(fCode / 192.0);
-  bool brickHouse = fStyle == 13.0 || fKind == 2.0; // a house without boards and casings
+  bool masonry = fStyle == 13.0 || fKind == 2.0; // brick or render, without boards and casings
+  bool brickHouse = masonry && fStyle != 7.0 && fStyle != 8.0; // (a garage or a shed of it keeps its own door and windows)
   if (brickHouse) fStyle = 1.0;
   if (fStyle == 10.0) {
     // hand-modelled window pane: dark interior, a light curtain on some, sky reflection (FRAG_REFLECT)
@@ -187,7 +188,7 @@ float fRough = -1.0;
     float Lw = abs(L);
     vec3 wall = diffuseColor.rgb;
     vec3 col = wall;
-    bool wood = fStyle == 1.0 && !brickHouse || fStyle == 7.0 || fStyle == 8.0 || fStyle == 9.0;
+    bool wood = !masonry && (fStyle == 1.0 || fStyle == 7.0 || fStyle == 8.0) || fStyle == 9.0;
     bool boardsOnly = fStyle == 9.0 || fStyle > 13.5; // hand-made walls
     bool metal = fStyle == 4.0;
     vec3 trim = vec3(0.80, 0.78, 0.72);
@@ -222,8 +223,8 @@ float fRough = -1.0;
       col *= 1.0 + (0.07 * rib - 0.15 * side) * fine;
     } else {
       // brown to yellow: brick; near white: plaster
-      bool brick = brickHouse ? wall.r > 1.25 * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12;
-      if (brick && (!gable || brickHouse)) {
+      bool brick = masonry ? wall.r > 1.25 * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12;
+      if (brick && (!gable || masonry)) {
         col = fBricks(wall, u, v, fw, seed);
       } else {
         col *= 0.94 + 0.12 * fNoise(vec2(u, v) * 1.1) + 0.04 * (fNoise(vec2(u, v) * 9.0) - 0.5) * fine;
@@ -279,8 +280,9 @@ float fRough = -1.0;
       dw = 0.9; dh = min(1.95, top - 0.2); dy = 0.05;
     }
 
+    if (masonry) { corner = 0.0; casing = 0.0; }
     if (brickHouse) {
-      corner = 0.0; casing = 0.0; ww += 0.35; frame = 0.08; mull = fract(seed * 3.1) > 0.5 ? 1.0 : 0.0;
+      ww += 0.35; frame = 0.08; mull = fract(seed * 3.1) > 0.5 ? 1.0 : 0.0;
       trim = vec3(0.80, 0.78, 0.72); casingCol = trim;
       frameCol = fract(seed * 6.3) < 0.5 ? vec3(0.8, 0.78, 0.72) : vec3(0.07, 0.035, 0.018);
     }
