@@ -7,6 +7,7 @@ import type { Hole, HolePlace, P2, Zone } from './course.ts';
 import { comesAndGoes, CUP_R, cupHeight, floorOf, heightOn, LEG_R, legsOf, lengthOf, lieHeight, postsOf, ready, SLAB, WALL_H, WALL_W, type Floor } from './sim.ts';
 import { board, type Labels } from './labels.ts';
 import { themeOf, type Theme } from './themes.ts';
+import { side as part, type Poly } from '../world/ground/cut.ts';
 
 /** How high the felt lies over the room's floor. */
 export const LANE_UP = 0.1;
@@ -41,7 +42,7 @@ export class HoleFrame {
 }
 
 const c = (s: string) => new Color(s);
-const SAND = c('#d9c38a'), SNOW = c('#f2f5f8'), ICE = c('#cfe6f3'), WATER = c('#2f78c4'), BELT = c('#4b4f57'), BELT2 = c('#f2c14e');
+const STRIPE = 0.16, SAND = c('#d9c38a'), SNOW = c('#f2f5f8'), ICE = c('#cfe6f3'), WATER = c('#2f78c4'), BELT = c('#4b4f57'), BELT2 = c('#f2c14e');
 const CUP = c('#15181c'), RIM = c('#f4f4f0'), POLE = c('#e9e9e4'), MAT = c('#1f4d2c'), DOT = c('#f6f6f2'), FELT_EDGE = c('#163a22');
 
 /** Cuts a triangle into smaller ones until no edge is longer than `most`. */
@@ -64,14 +65,45 @@ function feltAt(zones: readonly Zone[], x: number, y: number, felt: Color, felt2
     if (s === 'ice') return ICE;
     if (s === 'water') return WATER;
     if (s === 'turn') for (const z of zones) if (z.k === 'turn' && Math.hypot(x - z.c[0], y - z.c[1]) <= z.c[2]) return Math.floor((Math.atan2(y - z.c[1], x - z.c[0]) / Math.PI + 1) * 6) % 2 === 0 ? felt : felt2;
-    if (s === 'boost') {
-        for (const z of zones) if (z.k === 'boost' && x >= z.box[0] && x <= z.box[2] && y >= z.box[1] && y <= z.box[3]) {
-            const l = Math.hypot(z.ax, z.ay) || 1, along = (x * z.ax + y * z.ay) / l, across = Math.abs((-x * z.ay + y * z.ax) / l - ((z.box[1] + z.box[3]) / 2 * z.ax - (z.box[0] + z.box[2]) / 2 * z.ay) / l);
-            return Math.floor((along - across * 0.8) / 0.16) % 2 === 0 ? BELT2 : BELT;
-        }
-    }
     // a faint check in the felt, so the slope and the speed read
     return (Math.floor(x / 0.5) + Math.floor(y / 0.5)) % 2 === 0 ? felt : felt2;
+}
+
+/** A piece of a floor cut at its conveyors' edges and at the arrows on them, which point the way they push. */
+function belts(zones: readonly Zone[], tri: P2[], put: (piece: P2[], col: Color | null) => void) {
+    let rest: Poly[] = [tri.map(([x, y]) => [x, 0, y])];
+    const cut = (p: Poly, a: P2, b: P2): [Poly, Poly] => [part(p, a, b, 1), part(p, a, b, -1)];
+    const flat = (p: Poly) => p.map((q): P2 => [q[0]!, q[2]!]);
+    for (const z of zones) {
+        if (z.k !== 'boost') continue;
+        const [x0, y0, x1, y1] = z.box, l = Math.hypot(z.ax, z.ay) || 1, ux = z.ax / l, uy = z.ay / l, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+        const edges: [P2, P2][] = [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]];
+        const out: Poly[] = [];
+        for (let p of rest) {
+            for (const [a, b] of edges) {
+                const [inside, outside] = cut(p, a, b);
+                if (outside.length > 2) out.push(outside);
+                p = inside;
+                if (p.length < 3) break;
+            }
+            if (p.length < 3) continue;
+            // each half of the belt, in stripes that lean back from the middle
+            for (const half of cut(p, [mx, my], [mx + ux, my + uy])) {
+                if (half.length < 3) continue;
+                const far = half.reduce((n, q) => n + (q[0]! - mx) * -uy + (q[2]! - my) * ux, 0) < 0 ? -1 : 1, sx = -uy * far, sy = ux * far;
+                const at = (q: number[]) => ((q[0]! - mx) * ux + (q[2]! - my) * uy + 0.8 * ((q[0]! - mx) * sx + (q[2]! - my) * sy)) / STRIPE;
+                let left = half;
+                for (let k = Math.floor(Math.min(...half.map(at)) + 1e-6); left.length > 2; k++) {
+                    const o: P2 = [mx + ux * (k + 1) * STRIPE, my + uy * (k + 1) * STRIPE], two = cut(left, o, [o[0] + sx - 0.8 * ux, o[1] + sy - 0.8 * uy]);
+                    const low = far > 0 ? 0 : 1;
+                    if (two[low]!.length > 2) put(flat(two[low]!), k % 2 === 0 ? BELT2 : BELT);
+                    left = two[1 - low]!;
+                }
+            }
+        }
+        rest = out;
+    }
+    for (const p of rest) put(flat(p), null);
 }
 
 /** The felt of a floor, cut fine enough to follow its ramps, hills and banks. */
@@ -83,10 +115,12 @@ function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, col: Color, col2: Color, 
         const small: P2[][] = [];
         for (const [i, j, k] of tris) split(ring[i]!, ring[j]!, ring[k]!, shaped ? 0.13 : 0.22, small, cup);
         for (const [a, b, d] of small) {
-            const cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3;
-            const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0;
-            const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) + water);
-            m.tri(P(a), P(d), P(b), feltAt(fl.zones, cx, cy, col, col2), [0, 1, 0]);
+            belts(fl.zones, [a, b, d], (piece, belt) => {
+                const cx = piece.reduce((n, p) => n + p[0], 0) / piece.length, cy = piece.reduce((n, p) => n + p[1], 0) / piece.length;
+                const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0, own = belt ?? feltAt(fl.zones, cx, cy, col, col2);
+                const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) + water);
+                for (let i = 1; i + 1 < piece.length; i++) m.tri(P(piece[0]!), P(piece[i + 1]!), P(piece[i]!), own, [0, 1, 0]);
+            });
         }
     }
 }
