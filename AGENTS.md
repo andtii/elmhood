@@ -121,6 +121,7 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 | `pnpm pr:watch [--pr <n>]` | Follow your pull request: one line per CI result, conflict, comment, review; exits when merged |
 | `pnpm pr:watch --all` | Every open pull request (maintainer) |
 | `pnpm release [<pr>...]` | Merge ready pull requests, deploy the newest green commit of main, check the live site (maintainer) |
+| `pnpm release --check` | Only check the live site, from any clone and without a login: reads only |
 
 ### Roles: one maintainer, many contributors
 
@@ -157,7 +158,7 @@ it is merged. Nobody else fixes it for you.
 - `pnpm release` without numbers deploys the newest commit of `main` that is green and newer than what is live, at once:
   a merge whose CI isn't done doesn't hold the deploy up, and is listed as left out, for the next release. It waits only
   when there is none, and with nothing newer it stops (`--again` deploys the live one once more). With numbers it waits
-  for a green commit that has those merges in it. The release ends well only when the running game server says in `/health` that it is the build just made, with the client's road graphs (`tools/scripts/releaseServer.ts`, tested): the game server restarts a little after the Worker is new. Which commit is live is the `x-elmhood-commit` header of `/health`;
+  for a green commit that has those merges in it. **It checks the live site by itself when the deploy is done** (`tools/scripts/releaseCheck.ts`, tested on a made-up site) and ends with one verdict: `LIVE SITE OK`, or an error with each fault, what to do and how to go back; it never rolls anything back. It looks at the client served (the one just built), the commit and the build `/health` says, with the client's road graphs (`releaseServer.ts`: the game server restarts a little after the Worker is new, so it waits), the protocol, the game's paths, and the title screen in a browser (`releaseLook.ts`: GETs only, nobody joins; without a browser on the machine that is a warning). `--check` does the same alone, against the commit the site says it is: what the server's build should be comes from git (`serverBuild.ts`). Which commit is live is the `x-elmhood-commit` header of `/health`;
   when that is missing only the newest of `main` will do (`tools/scripts/releaseChoose.ts`, tested).
 - On `CONFLICT` it asks the author to rebase (a comment on the pull request); on `CI_FAILED` it
   checks the author is on it. It doesn't fix contributors' branches unless the human asks.
