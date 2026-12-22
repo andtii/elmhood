@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aheadLink, gameFiles, shouldPrefetch } from './files.ts';
+import { aheadLink, gameFiles, inTurn, shouldPrefetch } from './files.ts';
 
 describe('gameFiles', () => {
     it('reads the list the build writes', () => {
@@ -15,7 +15,7 @@ describe('gameFiles', () => {
     });
 
     it('only this site\'s scripts and styles', () => {
-        expect(gameFiles('https://x.example/a.js //x.example/b.js /assets/../a.js /assets/a.wasm /assets/a.js?x assets/a.js /assets/ok.js'))
+        expect(gameFiles('https://x.example/a.js //x.example/b.js /assets/../a.js /assets/a.mp3 /assets/a.js?x assets/a.js /assets/ok.js'))
             .toEqual(['/assets/ok.js']);
     });
 
@@ -28,6 +28,7 @@ describe('aheadLink', () => {
     it('prefetch where there is one, else a preload of the right kind (Safari)', () => {
         expect(aheadLink('/assets/Game-a1.js', true)).toEqual({ rel: 'prefetch' });
         expect(aheadLink('/assets/Game-a1.js', false)).toEqual({ rel: 'preload', as: 'script' });
+        expect(aheadLink('/assets/rapier-a1.wasm', false)).toEqual({ rel: 'preload', as: 'fetch' });
         expect(aheadLink('/assets/Game-b2.css', false)).toEqual({ rel: 'preload', as: 'style' });
     });
 });
@@ -37,5 +38,11 @@ describe('shouldPrefetch', () => {
         expect(shouldPrefetch(true)).toBe(false);
         expect(shouldPrefetch(false)).toBe(true);
         expect(shouldPrefetch(undefined)).toBe(true);
+    });
+});
+
+describe('inTurn', () => {
+    it('has the scripts and styles first, the WebAssembly after', () => {
+        expect(inTurn(['/assets/a.js', '/assets/b.wasm', '/assets/c.css'])).toEqual([['/assets/a.js', '/assets/c.css'], ['/assets/b.wasm']]);
     });
 });

@@ -1,5 +1,5 @@
 // Which built files the page fetches ahead, at the lowest priority, once it has loaded: the game's own
-// file (apps/client/src/Game.tsx) and every file it imports, less what the page has loaded already.
+// file (apps/client/src/Game.tsx), the physics engine, and every file they import, less what the page has loaded already.
 // The browser keeps them, and the game starts from them when the player walks in (start/load.ts).
 // Pure: vite.config.ts's `prefetchGame` hands it the bundle.
 
@@ -12,9 +12,11 @@ export type ChunkInfo = {
     imports: string[];
     /** its CSS */
     css?: string[];
+    /** other files that come with it at once (the physics engine's WebAssembly; not what a chunk only may ask for) */
+    assets?: string[];
 };
 
-/** Every file `from` loads with it: itself, what it imports, and so on, with their CSS. */
+/** Every file `from` loads with it: itself, what it imports, and so on, with their CSS and other files. */
 export function closure(chunks: Map<string, ChunkInfo>, from: string[]): Set<string> {
     const seen = new Set<string>(), todo = [...from];
     while (todo.length) {
@@ -23,18 +25,17 @@ export function closure(chunks: Map<string, ChunkInfo>, from: string[]): Set<str
         seen.add(f);
         const c = chunks.get(f);
         if (!c) continue;
-        for (const css of c.css ?? []) seen.add(css);
+        for (const f of [...c.css ?? [], ...c.assets ?? []]) seen.add(f);
         todo.push(...c.imports);
     }
     return seen;
 }
 
-/** The files to fetch ahead for the chunk of the module whose path ends with `module`, given the page's
- *  entry chunk `entry`: the chunk and all it loads, less what the entry loads. None without such a chunk. */
-export function prefetchList(chunks: ChunkInfo[], entry: string, module: string): string[] {
+/** The files to fetch ahead for the chunks of the modules whose paths end with `modules`, given the page's
+ *  entry chunk `entry`: the chunks and all they load, less what the entry loads. A module without a chunk adds none. */
+export function prefetchList(chunks: ChunkInfo[], entry: string, modules: readonly string[]): string[] {
     const byName = new Map(chunks.map((c) => [c.fileName, c]));
-    const game = chunks.find((c) => c.fileName !== entry && (c.facadeModuleId ?? '').replace(/\\/g, '/').endsWith(module));
-    if (!game) return [];
+    const from = modules.flatMap((m) => chunks.find((c) => c.fileName !== entry && (c.facadeModuleId ?? '').replace(/\\/g, '/').endsWith(m))?.fileName ?? []);
     const loaded = closure(byName, [entry]);
-    return [...closure(byName, [game.fileName])].filter((f) => !loaded.has(f)).sort();
+    return [...closure(byName, from)].filter((f) => !loaded.has(f)).sort();
 }

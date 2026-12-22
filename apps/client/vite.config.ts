@@ -42,6 +42,7 @@ import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.
 import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
+import { withoutWasm } from '../../tools/scripts/physicsFile.ts';
 import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
 import { NEWS_PATH } from '../../packages/protocol/src/news.ts';
@@ -84,7 +85,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), prefetchGame()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -98,8 +99,27 @@ export default defineConfig({
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
 
+/** The physics engine's script, in its package. */
+const PHYSICS = 'rapier3d-compat/dist/rapier.mjs';
+
+/** The physics engine's WebAssembly as a file of its own, not as text inside its script (tools/scripts/physicsFile.ts). Build only. */
+function physicsFile(): Plugin {
+    return {
+        name: 'elmhood:physics-file',
+        apply: 'build',
+        transform(code, id) {
+            const file = id.split('?')[0]!.replace(/\\/g, '/');
+            if (!file.endsWith(PHYSICS)) return;
+            const beside = file.replace(/rapier\.mjs$/, 'rapier_wasm3d_bg.wasm'), r = withoutWasm(code, 'physicsFile(physicsUrl)');
+            if (!r.wasm.equals(readFileSync(beside))) this.error(`${beside} is not the WebAssembly inside ${file}`);
+            const get = fileURLToPath(new URL('./src/start/physicsFile.ts', import.meta.url)).replace(/\\/g, '/');
+            return { code: `import physicsUrl from ${JSON.stringify(`${beside}?url`)};\nimport { physicsFile } from ${JSON.stringify(get)};\n${r.code}`, map: null };
+        },
+    };
+}
+
 /**
- * The game's file (src/Game.tsx) and all it imports, listed in the built index.html (`<meta
+ * The game's file (src/Game.tsx) and all it imports, and the physics engine, without which nobody stands, listed in the built index.html (`<meta
  * name="elmhood-game">`; tools/scripts/prefetch.ts) for src/start/load.ts, which fetches them ahead
  * at the lowest priority once the title screen is drawn: not run until the player walks in. Build only.
  */
@@ -116,10 +136,11 @@ function prefetchGame(): Plugin {
                 const page = fileURLToPath(new URL('./index.html', import.meta.url)).replace(/\\/g, '/');
                 if (!ctx.bundle || !ctx.chunk || ctx.filename.replace(/\\/g, '/') !== page) return;
                 const chunks: ChunkInfo[] = Object.values(ctx.bundle).flatMap((o) => o.type === 'chunk'
-                    ? [{ fileName: o.fileName, facadeModuleId: o.facadeModuleId, imports: o.imports, css: [...(o.viteMetadata?.importedCss ?? [])] }] : []);
+                    ? [{ fileName: o.fileName, facadeModuleId: o.facadeModuleId, imports: o.imports, css: [...(o.viteMetadata?.importedCss ?? [])], 
+                        assets: o.facadeModuleId?.replace(/\\/g, '/').endsWith(PHYSICS) ? [...(o.viteMetadata?.importedAssets ?? [])] : [] }] : []);
                 // a list for start/load.ts, which fetches them once the title screen is drawn (not before: they would
                 // share the line with what the title screen needs)
-                const files = prefetchList(chunks, ctx.chunk.fileName, 'src/Game.tsx').map((f) => base + f);
+                const files = prefetchList(chunks, ctx.chunk.fileName, ['src/Game.tsx', PHYSICS]).map((f) => base + f);
                 return [{ tag: 'meta', attrs: { name: 'elmhood-game', content: files.join(' ') }, injectTo: 'head' as const }];
             },
         },
