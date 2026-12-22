@@ -11,6 +11,10 @@ type XZ = [number, number];
 /** A colour as it is on a house, for this material: made for leaves, it gives a wall less light
  *  than a house's gets, and none of the sky's shine on it. */
 const paint = (c: Color) => c.setRGB(c.r * 1.35 + 0.022, c.g * 1.35 + 0.022, c.b * 1.35 + 0.022);
+/** What the leaves of a hedge or a bush are coloured with (hedgeMat's picture of leaves times this). */
+export const leafColour = (r: () => number) => hsl(0.22 + r() * 0.05, 0.3, 0.7 + r() * 0.12);
+/** How many metres of leaves hedgeMat's picture shows, before it comes again. */
+export const LEAVES = 1.5;
 const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
 
 /**
@@ -41,8 +45,8 @@ function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b:
                 const q = P[ci];
                 let u = uvs[j][0], v = uvs[j][1];
                 if (uv === 'world') { // world-scaled, so the repeat-wrapped texture runs on across pieces
-                    if (Math.abs(n.y) > 0.5) { u = q[0] / 1.5; v = q[2] / 1.5; }
-                    else { u = (q[0] * -n.z + q[2] * n.x) / 1.5; v = q[1] / 1.5; }
+                    if (Math.abs(n.y) > 0.5) { u = q[0] / LEAVES; v = q[2] / LEAVES; }
+                    else { u = (q[0] * -n.z + q[2] * n.x) / LEAVES; v = q[1] / LEAVES; }
                 }
                 g.vert(q, n, u, v, cTop && ci >= 4 ? cTop : c);
             });
@@ -90,7 +94,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
         const h = b.h;
         if (b.kind === 'hedge') {
             const hw = Math.min(0.6, 0.3 + h * 0.15);
-            const base = hsl(0.22 + r() * 0.05, 0.3, 0.7 + r() * 0.12);
+            const base = leafColour(r);
             // smooth, position-based wobble so neighbouring pieces meet without steps
             const wob = (p: XZ) => 0.5 * Math.sin(p[0] * 1.7 + p[1] * 0.9) + 0.5 * Math.sin(p[0] * 0.63 - p[1] * 2.1);
             for (const [a, c, first, last] of pieces(b.pts, step)) {

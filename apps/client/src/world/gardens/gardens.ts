@@ -1,5 +1,5 @@
 // Draws a tile's gardens (plan.ts), made in the tile worker (gardenGeo.ts). The paths and drives join the tile's paving and the fruit trees
-// its trees; the hedges are one mesh per tile and everything else another, drawn only near the camera.
+// its trees; the hedges and bushes are one mesh per tile and everything else another, drawn only near the camera.
 import { Group, LOD, Mesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { hedgeMat } from '../nature/barriers.ts';

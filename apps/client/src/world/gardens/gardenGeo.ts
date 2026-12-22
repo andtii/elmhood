@@ -9,7 +9,7 @@ import type { Garden } from './plan.ts';
 import { SOLID, TRAMPOLINE_MAT, thingModel } from './models.ts';
 import { driveway, type Stall } from '../../parking/parked.ts';
 
-/** A tile's gardens made: everything but the hedges (`things`), the hedges, what is solid of them,
+/** A tile's gardens made: everything but what has leaves (`things`), the hedges and bushes, what is solid of them,
  *  the cars in their drives (drawn with the parked cars), the trampolines' mats (trampoline/ draws them); about the tile's middle (`at`). */
 export type GardenGeo = { at: [number, number]; things: Packed | null; hedges: Packed | null; collider: Trimesh | null; cars: Stall[]; mats: TrampolineMat[] };
 
@@ -25,7 +25,9 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
         const y = sampleGrid(grid, it.x, it.z);
         if (it.kind === 'car') cars.push(driveway(it));   // (drawn with the parked cars)
         else {
-            g.append(thingModel(it.kind, it.v, it.s), [it.x - cx, y, it.z - cz], it.yaw);
+            const m = thingModel(it.kind, it.v, it.s), to: [number, number, number] = [it.x - cx, y, it.z - cz];
+            g.append(m.rest, to, it.yaw);
+            hedge.append(m.leaves, to, it.yaw);
         }
         if (it.kind === 'trampoline') mats.push({ x: it.x, y: y + TRAMPOLINE_MAT, z: it.z });
         const box = SOLID[it.kind];

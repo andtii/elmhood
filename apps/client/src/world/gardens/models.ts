@@ -1,7 +1,8 @@
 // The things in the gardens: small models of plain coloured boxes and tubes, the front at +z, put
 // together into one mesh per tile (gardens.ts). Cheap: 12 to 300 triangles each.
 import { Color } from 'three';
-import { Geo, hex, type V3 } from '../nature/geo.ts';
+import { Geo, hex, hsl, type V3 } from '../nature/geo.ts';
+import { LEAVES, leafColour } from '../nature/barrierGeo.ts';
 import { rng } from '../nature/rand.ts';
 import type { ThingKind } from './plan.ts';
 
@@ -43,9 +44,9 @@ function farthest(pos: readonly number[], way: V3): V3 {
     for (let i = 0; i < pos.length; i += 3) { const d = pos[i]! * way[0] + pos[i + 1]! * way[1] + pos[i + 2]! * way[2]; if (d > far) { far = d; best = i; } }
     return [pos[best]!, pos[best + 1]!, pos[best + 2]!];
 }
-/** Four clusters of three blossoms on a bush's leaves, on its upper half: each cluster where the leaves reach farthest out some way, `half` a blossom's half size. */
-function blossoms(g: Geo, r: () => number, c: Color, half: number) {
-    const leaves = [...g.pos], tris = [...g.idx], p = (i: number): V3 => [leaves[i * 3]!, leaves[i * 3 + 1]!, leaves[i * 3 + 2]!], turn = r() * 6.28;
+/** Four clusters of three blossoms on a bush's leaves (`bush`), on its upper half: each cluster where the leaves reach farthest out some way, `half` a blossom's half size. */
+function blossoms(g: Geo, bush: Geo, r: () => number, c: Color, half: number) {
+    const leaves = bush.pos, tris = bush.idx, p = (i: number): V3 => [leaves[i * 3]!, leaves[i * 3 + 1]!, leaves[i * 3 + 2]!], turn = r() * 6.28;
     for (let k = 0; k < 4; k++) {
         const a = turn + k * 1.57 + r() * 0.8, tip = farthest(leaves, [Math.cos(a), 0.5 + r() * 0.8, Math.sin(a)]);
         const round = Array.from({ length: tris.length / 3 }, (_, i) => tris.slice(i * 3, i * 3 + 3).map(p)).filter((t) => t.some((q) => q.every((v, n) => v === tip[n])));
@@ -57,7 +58,32 @@ function blossoms(g: Geo, r: () => number, c: Color, half: number) {
         }
     }
 }
-const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: number) => void> = {
+/** A crown of leaves about `c`, down into the ground. Its picture of leaves is as large as a hedge's though the model is drawn `s` times
+ *  as large: whole pictures round it, begun some way or other, and along the leaves from its top, so nothing is mirrored or drawn out. */
+function crown(leaves: Geo, s: number, c: V3, r: V3, detail: number, noise: number, rnd: () => number, colOf: (ny: number) => Color) {
+    const t0 = leaves.idx.length, n = leaves.blob(c, r, detail, noise, rnd, colOf), round = Math.max(1, Math.round(6.283 * r[0] * s / LEAVES)), from = rnd();
+    for (let i = n; i < leaves.count; i++) {
+        const x = leaves.pos[i * 3]! - c[0], y = leaves.pos[i * 3 + 1]! - c[1], z = leaves.pos[i * 3 + 2]! - c[2], out = Math.hypot(x, z);
+        leaves.uv[i * 2] = from + (Math.atan2(x, z) / 6.283 + 0.5) * round;
+        leaves.uv[i * 2 + 1] = (y > 0 ? y - out : y + out - 2 * r[0]) * s / LEAVES;
+    }
+    // where the way round ends: the triangles over it have those of their corners that lie past it once more, a round further on
+    const again = new Map<number, number>();
+    for (let t = t0; t < leaves.idx.length; t += 3) {
+        const far = Math.max(...[0, 1, 2].map((k) => leaves.uv[leaves.idx[t + k]! * 2]!));
+        for (let k = t; k < t + 3; k++) {
+            const i = leaves.idx[k]!;
+            if (far - leaves.uv[i * 2]! < round / 2) continue;
+            if (!again.has(i)) {
+                again.set(i, leaves.count);
+                leaves.uv.push(leaves.uv[i * 2]! + round, leaves.uv[i * 2 + 1]!);
+                for (const list of [leaves.pos, leaves.nor, leaves.col]) list.push(...list.slice(i * 3, i * 3 + 3));
+            }
+            leaves.idx[k] = again.get(i)!;
+        }
+    }
+}
+const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: number, leaves: Geo) => void> = {
     shed(g, v) {
         const w = at(WALLS, v), x = 1.5, z = 1.1;
         g.box([-x, -0.4, -z], [x, 2, z], w);
@@ -165,10 +191,10 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: n
         }
         g.box([-1.2, 1, -0.3], [1.3, 1.05, 0.42], ROOF);
     },
-    bush(g, v, s) {
-        const r = rng(v * 1e6), c = LEAF.clone().offsetHSL((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.08);
-        for (let i = 0; i < 2; i++) g.blob([(r() - 0.5) * 0.5, 0.4 + r() * 0.15, (r() - 0.5) * 0.5], [0.45, 0.45 + r() * 0.15, 0.45], 1, 0.16, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
-        if (v > 0.55) blossoms(g, r, at(BLOOM, v * 9 % 1), 0.04 / s);
+    bush(g, v, s, leaves) {
+        const r = rng(v * 1e6), c = leafColour(r);
+        for (let i = 0; i < 2; i++) crown(leaves, s, [(r() - 0.5) * 0.5, 0.32 + r() * 0.15, (r() - 0.5) * 0.5], [0.45, 0.53 + r() * 0.15, 0.45], 1, 0.16, r, (ny) => dim(c, 0.6 + 0.4 * (ny + 1) / 2));
+        if (v > 0.55) blossoms(g, leaves, r, at(BLOOM, v * 9 % 1), 0.04 / s);
     },
     flowers(g, v) {
         const r = rng(v * 1e6);
@@ -195,11 +221,12 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: n
             g.box([x - 0.28, 0.95, -0.33], [x + 0.28, 1.03, 0.32], c);
         });
     },
-    /** a dense evergreen, a metre tall: scaled to what it was seen to be */
-    thuja(g, v) {
-        const r = rng(v * 1e6), c = hex('#38522f').offsetHSL((v - 0.5) * 0.03, 0, (r() - 0.5) * 0.04);
-        g.blob([0, 0.4, 0], [0.16, 0.42, 0.16], 2, 0.07, r, (ny) => dim(c, 0.6 + 0.4 * (ny + 1) / 2));
-        g.blob([0, 0.66, 0], [0.095, 0.34, 0.095], 1, 0.08, r, (ny) => dim(c, 0.75 + 0.3 * (ny + 1) / 2));
+    /** a dense evergreen, a metre tall: scaled to what it was seen to be, a tall one slimmer for its height */
+    thuja(_, v, s, leaves) {
+        const r = rng(v * 1e6), c = hsl(0.3 + (v - 0.5) * 0.03, 0.2, 0.42 + (r() - 0.5) * 0.08);
+        const w = Math.sqrt(Math.min(1, 3 / s));
+        crown(leaves, s, [0, 0.34, 0], [0.16 * w, 0.48, 0.16 * w], 2, 0.07, r, (ny) => dim(c, 0.6 + 0.4 * (ny + 1) / 2));
+        crown(leaves, s, [0, 0.66, 0], [0.095 * w, 0.34, 0.095 * w], 1, 0.08, r, (ny) => dim(c, 0.75 + 0.3 * (ny + 1) / 2));
     },
     /** a boulder a metre high */
     stone(g, v) {
@@ -235,13 +262,22 @@ export function cornersOf(x: { kind: ThingKind; x: number; z: number; yaw: numbe
     return [[0, 0], ...(box ? [[-box[0], -box[2]], [box[0], -box[2]], [box[0], box[2]], [-box[0], box[2]]] : [])].map(([a, b]) => [x.x + a! * c + b! * s, x.z - a! * s + b! * c]);
 }
 
-const cache = new Map<string, Geo>();
+/** A thing's model: `leaves` is drawn as the hedges are (hedgeMat), `rest` in plain colours. */
+export type ThingModel = { rest: Geo; leaves: Geo };
 
-/** A thing's model, in one of eight colourings. */
-export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car'>, v: number, s = 1): Geo {
-    const k = Math.floor(v * 8) % 8, key = `${kind}${k}`, make = (s: number) => { const g = new Geo(); BUILD[kind](g, (k + 0.5) / 8, s); return g; };
-    if (s !== 1) { const g = make(s); g.pos = g.pos.map((p) => p * s); return g; }
-    let g = cache.get(key);
-    if (!g) cache.set(key, g = make(1));
-    return g;
+const cache = new Map<string, ThingModel>();
+
+/** A thing's model, in one of eight colourings, `s` times as large. */
+export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car'>, v: number, s = 1): ThingModel {
+    const k = Math.floor(v * 8) % 8, key = `${kind}${k}`;
+    const make = (): ThingModel => {
+        const rest = new Geo(), leaves = new Geo();
+        BUILD[kind](rest, (k + 0.5) / 8, s, leaves);
+        if (s !== 1) for (const g of [rest, leaves]) g.pos = g.pos.map((p) => p * s);
+        return { rest, leaves };
+    };
+    if (s !== 1) return make();
+    let m = cache.get(key);
+    if (!m) cache.set(key, m = make());
+    return m;
 }
