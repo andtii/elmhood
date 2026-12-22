@@ -6,6 +6,7 @@
 //
 // Dev: ?buses=7.5 pretends it is always 07:30 Swedish time on the next weekday (to watch the
 // morning buses at any hour); ?buses=off hides them.
+import { whenStanding } from '../start/standing.ts';
 import { signal } from 'sigx';
 import { BUSES_PATH, swedishDay, type BusLive, type Closing } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
@@ -187,10 +188,13 @@ export function startBuses() {
     if (started || BUSES_OFF) return;
     started = true;
     startTimetable();
-    void places.load('', () => watched(() => import('../../../../town/buses.json'))()).then(() => {
-        buses.ready = true;
-        // for scripted checks (like window.__traffic)
-        (window as unknown as { __buses: unknown }).__buses = { plan: busPlan, delays: () => delays, now: busNow, live: () => live, state: buses, town: busTown };
-        poll(askBuses, POLL_MS);
+    // (not needed to stand in town: the ground comes first)
+    whenStanding(() => {
+        void places.load('', () => watched(() => import('../../../../town/buses.json'))()).then(() => {
+            buses.ready = true;
+            // for scripted checks (like window.__traffic)
+            (window as unknown as { __buses: unknown }).__buses = { plan: busPlan, delays: () => delays, now: busNow, live: () => live, state: buses, town: busTown };
+            poll(askBuses, POLL_MS);
+        });
     });
 }

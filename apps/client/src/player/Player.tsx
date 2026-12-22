@@ -20,6 +20,7 @@ import { atEdge, slideAlong } from '../world/light/edge.ts';
 import { deepAt, shoreNear, waterAt } from '../world/light/state.ts';
 import { outside, pastBorder } from '../world/border.ts';
 import { sayNoGround } from '../world/light/NoGround.tsx';
+import { stands } from '../start/standing.ts';
 const deep = (x: number, z: number) => deepAt(x, z, heightAt);
 /** How deep the water stands at (x, z) (0: none). */
 const depthAt = (x: number, z: number) => { const l = waterAt(x, z), g = heightAt(x, z); return l == null || g == null ? 0 : l - g; };
@@ -385,6 +386,7 @@ export const Player = component((ctx) => {
         body.place(me.position.x, h + 1.5, me.position.z);
         // told now that there is a town to see, not while it loads
         if (savedOutside) sayNoGround('saved');
+        stands();
         return true;
     };
 
