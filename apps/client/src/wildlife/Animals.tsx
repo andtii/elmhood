@@ -88,6 +88,10 @@ type Local = {
     watching: boolean;
 };
 
+/** A herd with its members' names (in `locals`, and for their hind parts in the physics' feed): made once, not every frame. */
+type Kept = { h: Herd; keys: string[]; backs: string[] };
+const kept = (h: Herd): Kept => ({ h, keys: h.members.map((_, i) => `${h.id}/${i}`), backs: h.members.map((_, i) => `${h.id}/${i}b`) });
+
 const tmp = new Matrix4();
 
 export function animalLayer(S: Species) {
@@ -106,7 +110,7 @@ export function animalLayer(S: Species) {
         const three = useThree(), frustum = new Frustum(), view = new Matrix4(), ball = new Sphere(new Vector3(), 2);
         const tint = S.youngTint ?? WHITE;
 
-        const herds = new Map<string, Herd[]>();
+        const herds = new Map<string, Kept[]>();
         const locals = new Map<string, Local>();
         let sync = 1;
         const pose: DeerPose = { x: 0, z: 0, yaw: 0, moving: false, speed: 0, graze: 0 };
@@ -139,9 +143,9 @@ export function animalLayer(S: Species) {
             sync += dt;
             if (sync > 1) {
                 sync = 0;
-                for (const id of tileData.keys()) if (!herds.has(id)) herds.set(id, S.herds(tileData.get(id)!));
+                for (const id of tileData.keys()) if (!herds.has(id)) herds.set(id, S.herds(tileData.get(id)!).map(kept));
                 for (const id of herds.keys()) if (!tileData.has(id)) {
-                    for (const h of herds.get(id)!) h.members.forEach((__, i) => locals.delete(`${h.id}/${i}`));
+                    for (const { keys } of herds.get(id)!) for (const key of keys) locals.delete(key);
                     herds.delete(id);
                 }
             }
@@ -154,14 +158,15 @@ export function animalLayer(S: Species) {
             let nearest = '', nearestD = Infinity, tame = false;
             if (hadTame) lookForGivers();
             tameKeys.clear();
-            for (const list of herds.values()) for (const h of list) {
+            for (const list of herds.values()) for (const own of list) {
+                const h = own.h;
                 if (!h.spots.length) continue;
                 for (let i = 0; i < h.members.length; i++) {
                     const mem = h.members[i];
                     const k = mem.scale ?? 1;
                     deerPose(h, i, t, pose);
                     if (cars.n > 0) { keepClear(pose.x, pose.z, cars.list, cars.n, clear); pose.x = clear[0]; pose.z = clear[1]; }
-                    const key = `${h.id}/${i}`;
+                    const key = own.keys[i];
                     let L = locals.get(key);
                     const fresh = !L;
                     if (!L) {
@@ -222,7 +227,7 @@ export function animalLayer(S: Species) {
                     if (Math.hypot(x - px, z - pz) < FEED_RANGE) {
                         const sz = S.size * k, a = S.body.along * sz, fx = -Math.sin(L.yaw) * a, fz = -Math.cos(L.yaw) * a;
                         feedPush(solid, key, x + fx, ground, z + fz, S.body.r * sz, S.body.h * sz);
-                        feedPush(solid, `${key}b`, x - fx, ground, z - fz, S.body.r * sz, S.body.h * sz);
+                        feedPush(solid, own.backs[i], x - fx, ground, z - fz, S.body.r * sz, S.body.h * sz);
                     }
                     const headTarget = watching || giver || L.speed > 0.3 ? 0 : pose.graze;
                     L.head += (headTarget - L.head) * Math.min(1, dt * 2.5);
@@ -260,12 +265,13 @@ export function animalLayer(S: Species) {
                     part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y, S.rig.neck.z);
                     heads.push(tmp.multiplyMatrices(m, part), c);
                     if (gearPool && mem.male) gearPool.push(tmp, c);
-                    S.rig.legs.forEach(([lx, ly, lz], li) => {
+                    for (let li = 0; li < S.rig.legs.length; li++) {
+                        const at = S.rig.legs[li];
                         let swing = legSwing(li, ph, amp, bounding);
                         if (!running && L.head > 0.5 && li < 2) swing += (li === 0 ? 0.12 : -0.05) * L.head; // splayed to reach the ground
-                        part.makeRotationX(swing).setPosition(lx, ly, lz);
+                        part.makeRotationX(swing).setPosition(at[0], at[1], at[2]);
                         legs.push(tmp.multiplyMatrices(m, part), c);
-                    });
+                    }
                 }
             }
             // (only the layer that has tame ones: the others know nothing of the offer)

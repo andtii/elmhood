@@ -132,6 +132,9 @@ function fly(b: Bird, a: Perch, c: Perch, from: { x: number; y: number; z: numbe
     void a; void c;
 }
 
+// the bird's places in its two trees (birdPose alone uses them, in one go)
+const pa = { x: 0, y: 0, z: 0 }, pb = { x: 0, y: 0, z: 0 };
+
 /**
  * Where bird m of flock f is at time t (seconds on the shared clock). During move k the flock sits
  * in tree k and, at the end of the period, flies to tree k + 1, each bird a moment after the other.
@@ -145,7 +148,6 @@ export function birdPose(f: Flock, m: number, t: number, out: BirdPose, scare?: 
     out.k = k;
     const A = f.trees[treeAt(f, k)], B = f.trees[treeAt(f, k + 1)];
     const D = flightTime(f, A, B);
-    const pa = { x: 0, y: 0, z: 0 }, pb = { x: 0, y: 0, z: 0 };
     seat(f, b, A, t, out); pa.x = out.x; pa.y = out.y; pa.z = out.z;
     seat(f, b, B, t, out); pb.x = out.x; pb.y = out.y; pb.z = out.z;
     const start = scare && scare.k === k ? scare.at + f.shift - k * f.period + b.delay * 0.4 : f.period - D - 1.4 + b.delay;
