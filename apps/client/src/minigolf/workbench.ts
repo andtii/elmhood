@@ -102,8 +102,8 @@ const bench = {
         const at = (since: number, dt: number) => { mini.ready = !shot && m.fly === undefined; v.update({ ball: shot ? pathAt(shot, since) : lying(), visible: true, colour: PINK, t: m.t + since, dt, turn: 0, s, shot, since }); };
         if (m.fly !== undefined) for (let i = 0; i <= m.fly * 60; i++) at(i / 60, 1 / 60);
         else {
-            at(0, 0.0001);
             v.event('hit', x, y, lying().z);
+            at(0, 0.0001);
             let i = 0;
             for (let since = 0; shot && since < after; since += 1 / 60) { while (i < shot.events.length && shot.events[i]!.t <= since) v.event(shot.events[i++]!); at(since, 1 / 60); }
             if (!shot) for (let j = 0; j < 90; j++) at(after, 0.05);

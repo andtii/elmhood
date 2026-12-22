@@ -17,7 +17,7 @@ import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
 import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole, P2 } from './course.ts';
-import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
+import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, postsOf, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
 
 const { damp, smoothstep } = T.MathUtils;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -116,7 +116,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         stamp.updateMatrix();
         shade.setMatrixAt(shade.count++, stamp.matrix);
     };
-    for (const [i, [x, y, r]] of circlesOf(h).entries()) cast(x, y, made(h).pegs[i]!.lo + 0.006, h.decks ? 8 * r + 0.35 : 18 * r);
+    // (not under a post that can go: its shadow would lie on where it stood)
+    for (const [i, [x, y, r]] of circlesOf(h).entries()) if (!postsOf(h)[i]!.when) cast(x, y, made(h).pegs[i]!.lo + 0.006, h.decks ? 8 * r + 0.35 : 18 * r);
     for (const ring of made(h).floors.filter((f) => !f.deck.legs && !comesAndGoes(f.deck)).flatMap((f) => f.rings))
         for (let j = 0; j < ring.length; j++) {
             const [ax, ay] = ring[j]!,
@@ -245,7 +246,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             // (the town turns its own shadows off on a grey day)
             if (look && (!TOUCH || fresh)) gl.shadowMap.needsUpdate = true;
             // what a putt set off is over once the next can be hit, but for what the lie keeps
-            if (dressed && !rolling && (mini.ready || state < 0) && state !== s) { state = s; dressed.lie(s); }
+            // (one who comes to the table in the midst of a putt sees it as that putt met it)
+            if (dressed && (state === -1 || (!rolling && (mini.ready || state < 0))) && state !== s) { state = s; dressed.lie(s); }
             if (rolling) state = -2;
             dressed?.update({ t: elapsed, x, y, z, hidden: !visible }, rolling ? elapsed : -1, t, dt);
             for (const view of pieces.views) view.update(t);
