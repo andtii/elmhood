@@ -151,7 +151,9 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         strip(f.at(dA, o), f.at(lane.a, o), 1.3, 'path', seen.walk);
     }
     for (const [i, [a, o, kind, high]] of (seen.plants ?? ([] as readonly Plant[])).entries()) {
-        const p = f.at(a, o);
+        // (how far out is by eye: what would stand on the pavement, the side street's too, stands just behind it)
+        let p = f.at(a, o);
+        for (let k = 0, on = sides.into(...p, 0.4); on && k < 3; k++, on = sides.into(...p, 0.4)) p = on.out;
         if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(thing(kind, p, yaw, r(`plant${i}`), high));
     }
     return out;

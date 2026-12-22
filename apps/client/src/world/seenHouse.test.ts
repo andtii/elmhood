@@ -150,6 +150,16 @@ describe('the garden before it', () => {
         expect(out(t)).toBeGreaterThan(21);
         expect(out(paved)).toBeLessThan(23 - STREET.pavement);
     });
+    it('has its trees off the pavements, the side street\'s too', () => {
+        const t = tile(seen({ garden: { plants: [[4, 7.2, 'leafy', 6], [20, 3, 'birch', 8]] } })), side = { edge: 's', kind: 'residential', width: 6, pts: [[25, -90], [25, 26]] as XZ[], surface: 'asphalt', sidewalk: 'both' as const };
+        const trees = (g: GenTile) => planGardens(g)[0]!.things.filter((q) => q.kind === 'tree' && q.z > 15).map((q) => [q.x, q.z] as const);
+        expect(trees(t)).toEqual([[4, 22.2], [20, 18]]);
+        const [a, b] = trees({ ...t, roads: [...t.roads.map((r) => ({ ...r, sidewalk: 'both' as const })), side] });
+        expect(a![1]).toBeLessThan(23 - STREET.pavement);
+        expect(a![1]).toBeGreaterThan(19);
+        expect(b![0]).toBeLessThan(22 - STREET.pavement);
+        expect(b![0]).toBeGreaterThan(18);
+    });
     it('ends at the side street of a corner', () => {
         const t = tile(seen({ garden: { street: [{ fence: 0.9, m: 1 }] } })), side = { edge: 's', kind: 'residential', width: 6, pts: [[25, -90], [25, 26]] as XZ[], surface: 'asphalt' };
         const far = (g: GenTile) => Math.max(...planGardens(g)[0]!.fences.filter((f) => f.laid).flatMap((f) => f.pts.map((p) => p[0])));
