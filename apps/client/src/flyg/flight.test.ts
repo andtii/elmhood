@@ -34,6 +34,6 @@ it('may be left early, and the parachute opened early', () => { const f = start(
 it('is turned back at the border', () => { const f = start(-Math.PI / 2); let out = 0; till(f, { ...FAST }, (q) => { if (q.out) out++; return q.mode === 'chute'; }); expect(Math.hypot(f.x, f.z)).toBeLessThan(40000); });
 it('knows the land: water is flat, the station square has no roof, spores hang free', () => {
     expect(w.g.head.towns.slots.length).toBeGreaterThan(700); expect(w.g.kind(SITE.x, SITE.z)).not.toBe(LAND.water); expect(w.roof(SITE.x, SITE.z, 6)).toBe(-Infinity);
-    const s = makeSpores(w, SITE); expect(s.length).toBeGreaterThan(500); for (const q of s) expect(q.y).toBeGreaterThan(w.g.height(q.x, q.z) + 20);
+    const s = makeSpores(w, SITE); expect(s.length).toBeGreaterThan(500); for (const q of s) expect(q.y).toBeGreaterThan(w.g.height(q.x, q.z) + 180);
     const gone = new Set<number>(), q = s[0]!; expect(caught(s, gone, { ...q, x: q.x - 20 }, { ...q, x: q.x + 20 }, CATCH.jet)).toContain(0); expect(gone.has(0)).toBe(true);
 });

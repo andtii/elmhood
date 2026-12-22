@@ -1,5 +1,5 @@
 // The star spores Kantarellen has lost over the kommun: violet lights in strings through the air, out from the
-// portal towards every village, and a ring of them low over each. The same for everyone. Pure.
+// portal towards every village, and a ring of them over each, all as high as one flies (the ship leaves the pad some 265 m up). The same for everyone. Pure.
 import type { Obstacles } from './flight.ts';
 
 export type Spore = { x: number; y: number; z: number };
@@ -12,12 +12,12 @@ const steady = (n: number) => { const s = Math.sin(n * 91.345) * 47453.5453; ret
 export function makeSpores(w: Obstacles, from: { x: number; z: number }): Spore[] {
     const out: Spore[] = [], put = (x: number, z: number, up: number) => out.push({ x, z, y: w.top(x, z, 10) + up });
     // the first ones, straight ahead of the ship as it leaves the pad
-    const y0 = w.g.height(from.x, from.z) + 262; for (let i = 0; i < 12; i++) { const x = from.x - 26 * (1 - Math.cos(i / 4)), z = from.z - 330 - i * 75; out.push({ x, z, y: Math.max(y0 - i * 5, w.top(x, z, 10) + 40) }); }
+    const y0 = w.g.height(from.x, from.z) + 262; for (let i = 0; i < 12; i++) { const x = from.x - 26 * (1 - Math.cos(i / 4)), z = from.z - 330 - i * 75; out.push({ x, z, y: Math.max(y0 + i * 4, w.top(x, z, 10) + 200) }); }
     w.g.land.things.places.forEach((p, n) => {
         const dx = p.x - from.x, dz = p.z - from.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
         // strings of nine, bending over the woods, with room to look about between them
-        for (let s = 900, k = 0; s < l - 900; s += 1700, k++) { const side = (steady(n * 31 + k) - 0.5) * 420, up = 70 + 190 * steady(n * 17 + k + 5); for (let i = 0; i < 9; i++) { const a = s + i * 46, b = side + Math.sin(i / 8 * Math.PI) * 60 * (k % 2 ? 1 : -1); put(from.x + ux * a - uz * b, from.z + uz * a + ux * b, up); } }
-        for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r = i % 2 ? 190 : 260; put(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, i % 2 ? 26 : 60); }
+        for (let s = 900, k = 0; s < l - 900; s += 1700, k++) { const side = (steady(n * 31 + k) - 0.5) * 420, up = 220 + 200 * steady(n * 17 + k + 5); for (let i = 0; i < 9; i++) { const a = s + i * 46, b = side + Math.sin(i / 8 * Math.PI) * 60 * (k % 2 ? 1 : -1); put(from.x + ux * a - uz * b, from.z + uz * a + ux * b, up); } }
+        for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r = i % 2 ? 190 : 260; put(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, i % 2 ? 190 : 250); }
     });
     return out;
 }
