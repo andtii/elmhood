@@ -135,7 +135,9 @@ export class Session {
 
     private frame = (now: number) => {
         this.raf = requestAnimationFrame(this.frame);
-        const dt = Math.min(0.1, (now - this.last) / 1000);
+        // `now` is when the browser began the frame: on a slow device seconds before `last` the first time. Counted
+        // as time going backwards, the game would stand still, deaf to every key, until that was made up
+        const dt = Math.min(0.1, Math.max(0, now - this.last) / 1000);
         this.last = now; this.t += dt;
         this.acc += dt * (this.phase === 'play' && this.view ? this.view.playbackRate ?? 1 : 1);
         let n = 0;
