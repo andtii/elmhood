@@ -7,6 +7,7 @@ import type { GenBuilding, XZ } from './types.ts';
 import { FacadeStyle, facadeStyle, buildingSeed } from './facade.ts';
 import { hashString } from '../../protocol/src/hash.ts';
 import { parseColour } from './palette.ts';
+import { villaAreas } from './villa-areas.ts';
 
 /** A number 0..1 from a building's id. */
 export const chance = (id: string, salt: string) => (hashString(`${id}/${salt}`) % 9973) / 9973;
@@ -93,9 +94,10 @@ function sharedWall(a: XZ[], b: XZ[], min: number): XZ | null {
 /**
  * The pipeline gives every house without tags the same height. This gives each its own (from its
  * id), makes the small buildings sheds and garages, and finds the terraces: houses of one size
- * sharing walls get one look and one ridge along the row. `skip`: hand-made ones, left as they are.
+ * sharing walls get one look and one ridge along the row, and every house nobody has seen what is usual where it
+ * stands (villa-areas.ts). `skip`: hand-made ones, left as they are. `middle`: how far a place is from its town's middle (m).
  */
-export function refineBuildings(list: readonly GenBuilding[], skip: (id: string) => boolean = () => false): GenBuilding[] {
+export function refineBuildings(list: readonly GenBuilding[], skip: (id: string) => boolean = () => false, middle = (x: number, z: number) => Math.hypot(x, z)): GenBuilding[] {
   const out = list.map((b) => ({ ...b }));
   const houses = out.filter((b) => !skip(b.id) && b.heightSource === 'default' && facadeStyle(b) === FacadeStyle.House && b.area < 330);
 
@@ -122,6 +124,7 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
     for (const m of all) row.set(m, all);
   }
   for (const [b, all] of row) b.row = all.reduce((s, m) => (m.id < s ? m.id : s), b.id);
+  villaAreas(out, skip, middle);
 
   for (const b of out) {
     if (skip(b.id) || b.heightSource !== 'default') continue;

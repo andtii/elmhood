@@ -10,6 +10,7 @@ import { roofParts } from './wings.ts';
 import { addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour } from './block-details.ts';
+import { addVillaParts } from './villa-parts.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
@@ -235,13 +236,13 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const boxy = b.rect >= 0.72 && b.roof.height > 0;
   const details = opts.details;
   /** chimney, dormers, downpipes (on the roof's `parts`), and the steps and porch at the door */
-  const things = (parts: RoofPart[] | null) => { if (details && house && fac) addHouseDetails(m, details.solid, b, house, parts, bare ? { ...fac, doorEdge: -1 } : fac, details.site); };
+  const things = (parts: RoofPart[] | null) => { if (!details || !house || !fac) return; addVillaParts(m, details.solid, b, house, fac, details.site); addHouseDetails(m, details.solid, b, house, parts, bare ? { ...fac, doorEdge: -1 } : fac, details.site); };
   const addPitched = (parts: RoofPart[]) => {
     const small = fac && (fac.style === FacadeStyle.Garage || fac.style === FacadeStyle.Shed);
     const trim = house?.trim ?? (small ? WHITE : wall.clone().multiplyScalar(0.85));
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, roof); // the ceiling, and a notch's roof
     for (const p of parts) addGable(m, p, y1, {
-      roof, wall, trim, over: small ? 0.22 : 0.4, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : null,
+      roof, wall: house && b.gableColour ? new Color(b.gableColour) : wall, trim, over: small ? 0.22 : 0.4, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : null,
       gambrel: shape === 'gambrel' && b.roofSeen,
     }, fac);
     things(parts);
