@@ -68,7 +68,7 @@ export const looks: HouseLooks = {
     openings: { front: [{ at: 2.8, w: 3, h: 2.3, kind: 'open', deep: 2, back: [{ at: 1.7, w: 2.3, h: 1.5, y: 0.6, panes: 3 }] }], right: [] } },
   // the east side from the south
   w1156948468: { ...ORN_E, ridge: 97, type: 'attic', wall: '#dddbd5', gable: '#2b2523', roof: '#474d4b', plinth: 0.2, eaves: 2.9,
-    openings: { front: [{ at: 5, w: 1, h: 1.35, y: 1.3, panes: 2 }], front2: [{ at: 3.1, w: 0.9, h: 1.25, y: 1.2, awning: '#3a3b3d' }], front3: [{ at: 2.4, w: 1.8, h: 1.35, y: 1.2, panes: 2, awning: '#3a3b3d' }, { at: 4.6, w: 0.25, h: 1.3, y: 1.2 }, { at: 5.4, w: 1, h: 2.1, y: 0.35, kind: 'door', colour: WHITE, main: true }],
+    openings: { front: [{ at: 5, w: 1, h: 1.35, y: 1.3, panes: 2 }], front2: [{ at: 3.1, w: 0.9, h: 1.25, y: 1.2, awning: '#3a3b3d' }], front3: [{ at: 2.4, w: 1.8, h: 1.35, y: 1.2, panes: 2, awning: '#3a3b3d' }, { at: 4.6, w: 0.25, h: 1.3, y: 1.2 }, { at: 5.4, w: 1, h: 2.1, y: 0.35, kind: 'door', colour: WHITE, main: true }, { at: 5.4, w: 1.5, h: 1.15, y: 3.5, panes: 2 }],
       left2: [{ at: 2.4, w: 1.6, h: 1.35, y: 1.2, panes: 2 }], left3: [{ at: 0.5, w: 0.8, h: 2, y: 0.1, kind: 'door', colour: WHITE }, { at: 2.9, w: 0.95, h: 2, y: 0.1, kind: 'door', colour: WHITE }, { at: 4.75, w: 2.4, h: 2.1, kind: 'garage', colour: WHITE }] },
     garden: { street: [{ wall: 0.6, colour: BLOCK, behind: 1, m: 6 }, { wall: 0.45, colour: '#6a3a30', m: 9 }, { drive: 'asphalt', m: 9 }, { hedge: 0.9, m: 4 }], left: { hedge: 1 }, plants: [[0.5, -6.6, 'fruit', 2.3], [6.5, -4, 'bins']] } },
   w1156948469: { ...ORN_E, roofHeight: 3, type: 'attic', wall: '#dcdad6', gable: WHITE, roof: '#37363a', plinth: 0.1, eaves: 3, stepRail: BLACK,
