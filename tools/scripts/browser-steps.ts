@@ -4,7 +4,7 @@
 
 /** Every step of browser-check.ts, in the order it runs them. */
 export const STEPS = [
-    'pages', 'load', 'sky', 'context', 'walk', 'solid', 'hud', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match',
+    'pages', 'load', 'sky', 'context', 'desktop', 'walk', 'solid', 'hud', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match',
     'ambience', 'mic', 'places', 'crossing', 'events', 'history', 'lobby', 'arcade', 'bus', 'version', 'resume', 'restart',
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -15,18 +15,18 @@ export const BASE: readonly Step[] = ['pages', 'load'];
 /** The jobs CI runs side by side (ci.yml), each with its own build, server and browsers: every step in one
  *  of them (the arcade in two), about as long each (the seconds CI took are in the pull request that made them). */
 export const PARTS: readonly (readonly Step[])[] = [
-    // the desktop page, which draws the town
-    ['pages', 'load', 'sky', 'context'],
+    // the desktop page, which draws the town; and MOVED
+    ['pages', 'load', 'sky', 'context', 'desktop'],
     // two players near the square
-    ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic', 'crossing', 'version'],
+    ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic', 'crossing'],
     // (history here: a cabinet's pull request has news too, and so needs no third job)
     ['history', 'arcade', 'resume', 'restart'],
-    // the phone's page alone, but for the HUD; and MOVED
-    ['hud', 'events', 'places', 'lobby', 'bus'],
+    // the phone's page alone; and MOVED
+    ['hud', 'events', 'places', 'lobby', 'bus', 'version'],
 ];
-/** When every cabinet is opened, these (a pinball table, the slowest to load) are opened by another part than the
- *  rest: as many as make the two about as long on a slow runner, where opening them all takes 130 s. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
-export const MOVED = { part: 4, games: ['anga'] };
+/** When every cabinet is opened, these (the pinball tables, the slowest to load) are opened by other parts than the
+ *  rest: as many as make the parts about as long on a slow runner, where opening them all takes 130 s. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
+export const MOVED: readonly { part: number; games: readonly string[] }[] = [{ part: 1, games: ['platta', 'mockeln'] }, { part: 4, games: ['anga'] }];
 
 /** What is to run: the steps, and the games whose cabinets the arcade step opens (null: every one, but those in `not`). */
 export type Todo = { steps: Step[]; cabinets: string[] | null; not?: string[] };
@@ -35,10 +35,10 @@ export type Todo = { steps: Step[]; cabinets: string[] | null; not?: string[] };
 export function partOf(all: { steps: readonly Step[]; cabinets: string[] | null }, n: string): Todo {
     const part = PARTS[Number(n) - 1];
     if (!part) throw new Error(`no part "${n}": 1..${PARTS.length}`);
-    const split = all.steps.includes('arcade') && !all.cabinets, moved = split && Number(n) === MOVED.part;
+    const split = all.steps.includes('arcade') && !all.cabinets, moved = split && MOVED.find((m) => m.part === Number(n));
     const steps = all.steps.filter((s) => part.includes(s) || (moved && s === 'arcade'));
-    if (moved) return { steps, cabinets: [...MOVED.games] };
-    return { steps, cabinets: all.cabinets, ...(split && part.includes('arcade') ? { not: [...MOVED.games] } : {}) };
+    if (moved) return { steps, cabinets: [...moved.games] };
+    return { steps, cabinets: all.cabinets, ...(split && part.includes('arcade') ? { not: MOVED.flatMap((m) => m.games) } : {}) };
 }
 
 const ARCADE = 'apps/client/src/arcade/';
