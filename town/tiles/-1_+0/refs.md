@@ -27,6 +27,10 @@ From the Mapillary photos listed in `buildings/w438027514/refs.md` and `building
 - Bike racks with bikes under the goods shed's eave; the hoop railings, bollards and the black
   finger post at the crossing by the footbridge's stair (the post's words are partly guessed).
 
+- The two long, narrow buildings by the footbridge's west stair (`looks.ts`) are bicycle shelters: seen
+  behind the trees along the street in Street View (looked at only, 2026-12-22). Their outlines are
+  Lantmäteriet's. Guessed: the flat dark roof, its posts, the hoops under it and how many bicycles.
+
 ## Trees (`trees.ts`)
 
 - Young maples in the grass along Västergatan ([638266548447087](https://www.mapillary.com/app/?pKey=638266548447087)) and the old lindens at its north end ([225070703868162](https://www.mapillary.com/app/?pKey=225070703868162)), by alexander2010.

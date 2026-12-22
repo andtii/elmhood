@@ -28,6 +28,8 @@ function vastergatan(b: Build, yard: Yard, signs: Signs) {
         const u = -18 + r * 9.5, x = -49.26 + u * ux - 7.9 * uz, z = -6.07 + u * uz + 7.9 * ux;
         bikeHoops(yard, x, z, SHED, 6, 0.75);
     }
+    // and under the two roofs by the footbridge (looks.ts)
+    for (const [x, z] of [[-40.45, -51.15], [-41.23, -46.86]] as const) bikeHoops(yard, x, z, 0.177, 10, 0.5);
     hoopRail(b, -64.7, -46.6, 1.74, 2.4);
     hoopRail(b, -65.3, -43.6, 1.74, 2.4);
     for (let i = 0; i < 4; i++) bollard(b, -65.6 - i * 0.22, -37.6 + i * 1.35);
