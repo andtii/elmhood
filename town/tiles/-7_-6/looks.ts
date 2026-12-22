@@ -202,7 +202,7 @@ export const looks: HouseLooks = {
   w1349806017: { ...SPARV_S, ridge: 99, walls: 'brick', boards: undefined, wall: '#a8916a', gable: '#2e2a27', trim: '#4a4038', band: undefined, roof: '#4e4744', roofWindows: 2, chimneys: 0, eaves: 2.7, plinth: 0.3,
     openings: { front: [{ at: 1.3, w: 1.1, h: 1.2, y: 1, panes: 3, bars: true }, { at: 3.5, w: 1.1, h: 1.2, y: 1, panes: 3, bars: true }, { at: 6.2, w: 0.95, h: 2.05, y: 0.4, kind: 'door', colour: '#3a2c22', main: true }, { at: 9.6, w: 1.3, h: 1.2, y: 1, panes: 3, bars: true }, { at: 12.4, w: 1.4, h: 1.2, y: 1, panes: 3, bars: true }] },
     garden: { street: [{ drive: 'blocks', m: 5 }, { open: true, m: 24 }], walk: 'slabs',
-      plants: [[0.5, 4.5, 'bush', 2.8], [8, 1.5, 'bush', 2.6], [2.4, 2.1, 'thuja', 1.8], [16, -3, 'fruit', 4.5], [-0.6, 6, 'mailbox']] } },
+      plants: [[0.5, 4.5, 'bush', 2.8], [8, 1.5, 'bush', 2.6], [2.4, 2.1, 'thuja', 1.8], [16, -3, 'fruit', 4.5], [-0.4, 8.2, 'mailbox']] } },
   w1349806040: { ...FLAT_CARPORT, wall: '#25211e', trim: BLACK },
   w1349806041: { ...SPARV_B, wall: '#b08d55', gable: '#dcdacb', roof: '#74777a',
     openings: { front: [{ at: 2.9, w: 2, h: 1.3, y: 0.95, panes: 2 }, { at: 5.9, w: 2, h: 1.3, y: 0.95, panes: 2 }, { at: 3.5, w: 0.9, h: 1.2, y: 3.7 }, { at: 5.4, w: 0.9, h: 1.2, y: 3.7 }], left: [{ at: 7.5, w: 0.95, h: 2.05, kind: 'door', colour: WHITE, main: true }, { at: 9.6, w: 0.6, h: 0.6, y: 1.5 }] },
