@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
+import { segDist } from '../../../../packages/protocol/src/segment.ts';
 import { STREET } from '../../../../packages/protocol/src/street.ts';
 import { shapeGround } from './ground/shape.ts';
 import { lookLoaders } from './tileIndex.ts';
@@ -193,6 +194,23 @@ describe('the garden before it', () => {
         expect(front[1]!.hint).toBe('o');
         // (the same house with nothing said has a garden of its own making)
         expect(planGardens({ ...t, buildings: [seen()] })[0]!.strips.some((s) => !s.laid)).toBe(true);
+    });
+    it('leads the door to the drive or to where it is open, never through what was seen at the street', () => {
+        const at = (street: NonNullable<TileLook['garden']>['street']) => plan({ street }).g.strips.filter((s) => s.kind === 'path'), out = (l: { b: XZ }[]) => Math.max(...l.map((s) => s.b[1]));
+        // (the door at 5.2, 10; the drive before the garage at 14.4)
+        const drive = at([{ hedge: 1, m: 14 }, { drive: 'asphalt', m: 4 }, { hedge: 1, m: 8 }]);
+        expect(Math.max(...drive.map((s) => s.b[0]))).toBeGreaterThan(12);
+        expect(out(drive)).toBeLessThan(18);
+        // no drive and no opening: a step before the door
+        expect(at([{ hedge: 1, m: 1 }]).map((s) => Math.round(s.b[1]))).toEqual([11]);
+        const open = at([{ fence: 1, m: 10 }, { open: true, m: 4 }, { fence: 1, m: 10 }]);
+        expect(out(open)).toBeGreaterThan(23);
+        expect(out(at([{ open: true, m: 1 }]))).toBeGreaterThan(23);
+    });
+    it('has its shrubs and trees beside the drive and the path, not in them', () => {
+        const { g } = plan({ street: [{ path: 'slabs', m: 1.4 }, { hedge: 1, m: 14 }, { drive: 'asphalt', m: 4 }], plants: [[14, 3, 'bush', 1], [5, -1, 'leafy', 6]] }), own = g.things.filter((q) => (q.kind === 'bush' || q.kind === 'tree') && q.z > 13);
+        expect(own.length).toBe(2);
+        for (const q of own) for (const s of g.strips) expect(segDist(q.x, q.z, s.a, s.b)).toBeGreaterThan(s.w / 2 + 0.3);
     });
     it('has its path and its paving to the door, all of it drawn', () => {
         const { g, t } = plan({ street: [{ path: 'slabs', m: 1.4 }, { hedge: 1, m: 10 }, { drive: 'blocks', m: 5 }], walk: 'blocks' });
