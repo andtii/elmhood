@@ -24,6 +24,7 @@ import { FarLayer, MidLayer } from './world/mid/MidLayer.tsx';
 import { LightGround } from './world/light/LightGround.tsx';
 import { NoGround, sayNoGround } from './world/light/NoGround.tsx';
 import { NewVersion } from './version/NewVersion.tsx';
+import { FriendNotice } from './friends/FriendNotice.tsx';
 import { TaskNotice } from './tasks/TaskNotice.tsx';
 import { landsAt } from './world/light/lightPlan.ts';
 import { light } from './world/light/state.ts';
@@ -277,6 +278,7 @@ const Hud = component(() => () => (
         <NoGround />
         <NewVersion />
         <TaskNotice />
+        <FriendNotice />
         <MinigolfHud />
         <CourtHud />
         <PingisHud />

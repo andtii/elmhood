@@ -15,6 +15,7 @@ import { roster } from '../map/store.ts';
 import { friendRows } from './rules.ts';
 import { onGroupNotice, refreshGroups } from './groups.ts';
 import { syncBlocks } from '../safety/store.ts';
+import { watchLost } from './watch.ts';
 
 /** An invitation to a game, from a friend. */
 export type Invite = { from: string; name: string; game: number; at: number };
@@ -100,7 +101,7 @@ export function friendsOnWelcome() {
     void refreshGroups();
 }
 
-export function friendsOnClose() { connected = false; }
+export function friendsOnClose() { connected = false; watchLost(); }
 
 /** A notice from another player. */
 export function onNotice(m: Extract<ServerMessage, { type: 'notice' }>) {

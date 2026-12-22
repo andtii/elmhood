@@ -3,9 +3,8 @@
 // muted (Tysta, Blockera, Anmäl under ⋯: safety/); and
 // choosing whom to invite to your game (the lobby's "+ Bjud in"). The invitation prompt (zone E).
 import { component } from 'sigx';
-import { sendMessage } from '../net/net.ts';
 import { hud, me, teleport, jumpWait } from '../state.ts';
-import { roster, mapState } from '../map/store.ts';
+import { roster, mapState, wantRoster } from '../map/store.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, isOpen } from '../hud/panels.ts';
 import { busy, play, playing } from '../games/state.ts';
@@ -20,7 +19,8 @@ import { groups, openGroup, refreshGroups } from './groups.ts';
 import { GroupList, GroupView, MakeGroup } from './Groups.tsx';
 import { CALL_MOST } from '@elmhood/protocol';
 import { PlayerActions } from '../safety/PlayerActions.tsx';
-import { blockedList, mutedList, setBlocked, setMuted } from '../safety/store.ts';
+import { blockedList, mutedList, setBlocked, setMuted, silencedKey } from '../safety/store.ts';
+import { isWatched, setWatched } from './watch.ts';
 import './friends.css';
 
 function goTo(f: FriendRow) {
@@ -34,10 +34,11 @@ function goTo(f: FriendRow) {
 function FriendLine(p: { f: FriendRow; inviting: boolean }) {
     const f = p.f, online = f.id >= 0;
     const where = !online ? 'inte inne' : f.doing || (Number.isNaN(f.x) ? 'inne nu' : howFar(me.position.x, me.position.z, f.x, f.z));
+    const told = isWatched(f.pid) && !silencedKey(f.pid);
     return (
         <li class={`fr-row${online ? ' on' : ''}`}>
             <span class="fr-dot" aria-hidden="true" />
-            <span class="fr-who"><b>{f.name}</b><small>{where}</small></span>
+            <span class="fr-who"><b>{f.name}</b><small>{where}{told ? ' · säger till' : ''}</small></span>
             {p.inviting
                 ? online && <button class="fr-act" onClick={() => friends.inviting && invite(f.pid, friends.inviting)}>Bjud in</button>
                 : <>
@@ -47,6 +48,8 @@ function FriendLine(p: { f: FriendRow; inviting: boolean }) {
                     <details class="fr-more">
                         <summary aria-label={`Mer om ${f.name}`}>⋯</summary>
                         <div class="fr-menu">
+                            {!silencedKey(f.pid) && <button class="sf-act" aria-pressed={told} title={`En rad i spelet när ${f.name} kommer in`}
+                                onClick={() => setWatched(f.pid, !told)}>{told ? 'Säg inte till' : 'Säg till när hen kommer'}</button>}
                             <button class="sf-act" onClick={() => friendAct({ act: 'remove', pid: f.pid })}>Ta bort som vän</button>
                             <PlayerActions k={f.pid} name={f.name} />
                         </div>
@@ -73,8 +76,8 @@ export const Friends = component((ctx) => {
         const open = isOpen('friends');
         if (open !== ui.rosterOn) {
             ui.rosterOn = open;
-            if (open) { sendMessage({ type: 'map', open: true }); if (isAccount()) { void refreshFriends(); void refreshGroups(); } }
-            else if (!mapState.open) sendMessage({ type: 'map', open: false });
+            wantRoster('friends', open);
+            if (open && isAccount()) { void refreshFriends(); void refreshGroups(); }
             if (!open) { friends.inviting = null; friends.note = ''; if (groups.open !== null || groups.making) openGroup(null); }
         }
     }, 250);

@@ -84,3 +84,8 @@
 - What each player has read is kept on their device, not on the server: nothing new about them is stored for it.
 - "Visa inte var jag är" still waits for the owner's answer.
 - Fixed on the way: a ring and a notice took tokens from one bucket by two different clocks (`Date.now()` and `performance.now()`), so after a ring a player's notices were refused; both use `Date.now()` now.
+
+## "Säg till när hen kommer" (wish #831)
+
+- Chosen per friend, on the device, off until then. Built on the roster the panel already goes by, asked for only when the number online changes, so the game server has nothing new to do.
+- Two who come and go within the same tick leave the number as it was: that arrival isn't told of.
