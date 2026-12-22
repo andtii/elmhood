@@ -1,5 +1,6 @@
 // Street facts OSM does not have yet, measured on Street View (looked at only, never downloaded or
-// traced; AGENTS.md section 5). Keyed by OSM way id. Each entry says where it was seen.
+// traced; AGENTS.md section 5). Keyed by OSM way id, or by the edge's (`w552103039:2`) for one stretch of it, between two
+// junctions. Each entry says where it was seen.
 // Better still: add the tags to OSM itself; then the entry here can go.
 import type { Tags } from './osm.ts';
 
@@ -28,6 +29,14 @@ export const STREET_FIXES: Record<string, StreetFix> = {
     w70186143: { tags: { width: '3' }, seen: 'Street View, Tulpanvägen by Bäckgatan, May 2026, and the aerial view' },
     w70186140: { tags: { width: '3' }, seen: 'Street View, Bäckgatan looking south, June 2026, and the aerial view' },
     w69879260: { tags: { 'parking:right': 'lane', 'parking:right:orientation': 'parallel' }, seen: 'Street View, 5 Norra Parkgatan looking north-west, May 2026' },
+    // Garage courts, open at both ends: asphalt from door to door between two rows of garages. No street: no kerb, no pavement,
+    // nobody drives through.
+    w1086056116: { tags: { highway: 'service', width: '6.5' }, seen: 'Street View, May 2026: asphalt 6 to 7 m wide' },
+    w1086056156: { tags: { highway: 'service', width: '6.5' }, seen: 'Street View, May 2026: asphalt 6 to 7 m wide' },
+    w1086057280: { tags: { highway: 'service', width: '6.5' }, seen: 'Street View, May 2026: asphalt 6 to 7 m wide' },
+    // Almgårdsvägen between the garages' back and the gable of the house across: a lane for one car. The map has the walls
+    // 2.4 m apart; they stand 4 to 5 m from each other.
+    'w552103039:2': { tags: { highway: 'service', width: '3' }, seen: 'Street View, Almgårdsvägen, May 2026' },
     // Gölshult: OSM has a street in a tunnel under the Olofström branch. It is a crossing on the level, with the railway's
     // cross and a gate one walks round (gångfålla), so on foot only: that no car drives over follows from the gate.
     w70013845: { tags: { highway: 'footway', tunnel: 'no', layer: '0' }, seen: "Trafikverket's open data (RailCrossing 12332, Gölshultsvägen: Kryssmärke, Gångfålla) and Lantmäteriet's ground every 2 m, level across the track, read December 2026" },
