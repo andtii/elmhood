@@ -87,7 +87,7 @@ export default component<BuildingDetailProps>((ctx) => {
     for (const [w, a0, a1, top] of [
         [north, WING, 2 * L, wallTopM], [north, 0, WING, wallTopW], [south, 0, 2 * L - WING, wallTopM],
         [south, 2 * L - WING, 2 * L, wallTopW], [east, 0, 2 * W, wallTopW], [west, 0, 2 * W, wallTopM],
-    ] as const) w.block(a0, a1, top - 0.32, top - 0.02, 0, 0.035, C.ochre);
+    ] as const) w.block(a0, a1, top - 0.32, top - 0.02, 0, 0.025, C.ochre);    // behind the windows' crowns
     frameBox(body, f, -L - 0.04, L + 0.04, -W - 0.04, W + 0.04, low, PLINTH, C.plinth);
 
     // ---- north facade (towards Stortorget / the station square) -------------------------------

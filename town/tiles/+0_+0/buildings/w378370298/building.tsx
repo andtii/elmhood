@@ -60,9 +60,9 @@ export default component<BuildingDetailProps>((ctx) => {
     // ---- the Kompaniet sign over the corner, with its lamps ----
     {
         const a = south.len - 2.2, sy = y(PL + 3.75);
-        south.block(a - 1.25, a + 1.25, sy, sy + 0.85, 0, 0.08, C.sign);
-        signs.add([south.at(a - 1.15, sy + 0.36, 0.09), south.at(a + 1.15, sy + 0.36, 0.09)], 0.44, { bg: null, fg: '#202020', font: '"Brush Script MT", "Segoe Script", cursive', weight: '700', lines: [{ text: 'Kompaniet' }] });
-        signs.add([south.at(a - 0.6, sy + 0.08, 0.09), south.at(a + 0.6, sy + 0.08, 0.09)], 0.3, { bg: null, fg: '#202020', font: 'Georgia, serif', weight: '600', lines: [{ text: 'Hår' }] });
+        south.block(a - 1.25, a + 1.25, sy, sy + 0.85, 0, 0.1, C.sign);
+        signs.add([south.at(a - 1.15, sy + 0.36, 0.11), south.at(a + 1.15, sy + 0.36, 0.11)], 0.44, { bg: null, fg: '#202020', font: '"Brush Script MT", "Segoe Script", cursive', weight: '700', lines: [{ text: 'Kompaniet' }] });
+        signs.add([south.at(a - 0.6, sy + 0.08, 0.11), south.at(a + 0.6, sy + 0.08, 0.11)], 0.3, { bg: null, fg: '#202020', font: 'Georgia, serif', weight: '600', lines: [{ text: 'Hår' }] });
         for (const s of [-0.75, 0.75]) {
             south.block(a + s - 0.02, a + s + 0.02, sy + 0.85, sy + 1.45, 0.05, 0.09, C.iron);
             south.block(a + s - 0.02, a + s + 0.02, sy + 1.41, sy + 1.45, 0.05, 0.4, C.iron);

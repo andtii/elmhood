@@ -61,7 +61,7 @@ export default component<BuildingDetailProps>((ctx) => {
         south.block(0.9, 2.7, y(0.9), y(2.2), 0, 0.12, C.case);
         south.block(1.0, 2.6, y(1.0), y(2.1), 0.12, 0.13, new Color('#cfc8b4'));
         windowWithSill(south, 3.4, y(1.1), 0.8, 1.0, win, C.white);
-        shopfront(body, south, 4.2, L, sf);
+        shopfront(body, south, 4.2, L + 0.01, sf);     // past the white corner boards, not in their plane
         topLights(south, 4.2, L);
         const sa = 6.1;
         south.block(sa - 0.55, sa + 0.55, y(2.22), y(2.78), -0.06, 0.02, C.white);
@@ -70,7 +70,7 @@ export default component<BuildingDetailProps>((ctx) => {
     // ---- the east side: shopfront round the corner, the door up its steps ----
     {
         const L = east.len;                                                        // a runs north
-        shopfront(body, east, 0, L - 1.6, sf);
+        shopfront(body, east, -0.01, L - 1.6, sf);
         topLights(east, 0, L - 1.6);
         east.door(L - 0.85, y(0.55), 0.95, 2.1, { colour: C.white, casing: C.maroon, glazed: 0.6, sash: C.white, crown: false });
         steps(east, L - 1.45, L - 0.25, ground(0, -6.2), y(0.55) - 0.02, C.plinth, 0.3);

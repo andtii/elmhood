@@ -130,8 +130,8 @@ export default component<BuildingDetailProps>((ctx) => {
         if (w === front || w === north || w.len < 3 || !walls.slice(0, ring.length).includes(w)) continue;
         for (let a = 1.6; a < w.len - 1; a += 3.0) { square(w, a, 1.1, y(PL + 0.8), 1.4); square(w, a, 1.1, y(PL + G + 0.6), 1.4); }
     }
-    downpipe(front, front.len - 0.2, low + 0.3, e, C.roof);
-    downpipe(front, 0.2, low + 0.3, e, C.roof);
+    downpipe(front, front.len - 0.2, low + 0.3, e - 0.02, C.roof);
+    downpipe(front, 0.2, low + 0.3, e - 0.02, C.roof);
 
     // ---- the roofs: low gables over both wings, the chimney ----
     {

@@ -51,7 +51,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const runs: { w: TileWall; a0: number; a1: number; p: keyof typeof H }[] = [];
     for (const w of walls) {
         const cuts = [0, w.len];
-        if (Math.abs(w.tu) > 0.5) for (const b of [UX, UWing]) { const a = (b - w.ou) / w.tu; if (a > 0.01 && a < w.len - 0.01) cuts.push(a); }
+        if (Math.abs(w.tu) > 0.5) for (const b of [UX, UWing]) { const a = (b - w.ou) / w.tu; if (a > 0.3 && a < w.len - 0.3) cuts.push(a); }
         cuts.sort((p, q) => p - q);
         for (let i = 0; i + 1 < cuts.length; i++) {
             const a0 = cuts[i], a1 = cuts[i + 1], [u, v] = w.uv((a0 + a1) / 2, -0.3), p = part(u, v);

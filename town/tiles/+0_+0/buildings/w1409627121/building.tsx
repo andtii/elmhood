@@ -100,7 +100,7 @@ export default component<BuildingDetailProps>((ctx) => {
                     for (const o of [0.25, 1.45]) south.block(r - 0.02, r + 0.02, y(PL) - (o > 1 ? 0.8 : 0), y(PL) + 0.9, o - 0.02, o + 0.02, C.iron);
                 }
             }
-            for (const a of [3.4, 7.0, 10.6]) south.window(a, y(0.2), 0.9, 0.45, win(1, C.white, C.glass));
+            for (const a of [3.4, 7.05, 10.6]) south.window(a, y(0.2), 0.9, 0.45, win(1, C.white, C.glass));
             south.window(27.6, y(0.15), 1.6, 0.6, { ...win(1, C.white, C.white), casingW: 0.04 });    // glass blocks
             for (const a of [1.6, 5.2, 9.0, 12.4, 16.0, 19.8, 23.4, 27.0, 30.0]) windowWithSill(south, a, y2, 1.05, 1.4, win(2, C.white, C.frame), C.white);
             // the iron balcony at the east end of the first floor
@@ -158,7 +158,7 @@ export default component<BuildingDetailProps>((ctx) => {
             flatRoof(body, f, [[CU0, VS - inset], [CU0, -3.47], [5.73, -3.47], [5.75, 5.15], [13.87, 5.15], [13.87, -1.75], [CU1 - inset, -1.75], [CU1 - inset, cB[1] - inset * 0.41], [cA[0] - inset * 0.41, VS - inset]], mt, 0.05, 0.2, C.roof, C.white, C.white);
             frameBox(body, f, 2, 2.8, 4, 4.8, mt, mt + 1.2, C.stoneDark);
             frameBox(body, f, 17, 17.8, 2, 2.8, mt, mt + 1.2, C.stoneDark);
-            for (const a of [0.3]) downpipe(south, a, low + 0.3, eave, C.roof);
+            for (const a of [0.3]) downpipe(south, a, low + 0.3, eave - 0.02, C.roof);
         }
 
         yield;
@@ -226,7 +226,7 @@ export default component<BuildingDetailProps>((ctx) => {
             }
             flatRoof(body, f, [[BU0 + inset, AV1], [BU0 + inset, cA[1] - inset * 0.41], [cB[0] - inset * 0.41, VS - inset], [BU1, VS - inset], [BU1, BV0], [AU1, BV0], [AU1, AV1]], mt, 0.05, 0.2, C.copper, C.white, C.white);
             frameBox(body, f, -14.5, -13.8, 8, 8.7, mt, mt + 1.4, C.stoneDark);
-            downpipe(south, south.len - 0.15, low + 0.3, eave, C.roof);
+            downpipe(south, south.len - 0.15, low + 0.3, eave - 0.02, C.roof);
         }
 
         yield;
@@ -254,7 +254,7 @@ export default component<BuildingDetailProps>((ctx) => {
             gableRoof(body, f.sub((AU0 + AU1) / 2, (AV0 + AV1) / 2, Math.PI / 2), { u0: -(AV1 - AV0) / 2, u1: (AV1 - AV0) / 2, W, eave, ridge, over: 0.45, gableOver: [0.35, 0.2], thick: 0.16, colour: C.roof, under: C.white, fascia: C.white, steps: 0.35 });
             for (const w of [north]) w.gable(0, w.len, eave - 0.16, w.len / 2, ridge - 0.16, C.boards, 0.3);
             frameBox(body, f, (AU0 + AU1) / 2 - 0.3, (AU0 + AU1) / 2 + 0.3, -8, -7.4, ridge - 0.8, ridge + 0.8, C.red.clone().multiplyScalar(0.8));
-            downpipe(front, 0.2, low + 0.3, eave, C.white);
+            downpipe(front, 0.2, low + 0.3, eave - 0.02, C.white);
         }
 
         yield;

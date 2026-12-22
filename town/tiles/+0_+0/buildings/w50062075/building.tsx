@@ -193,19 +193,21 @@ export default component<BuildingDetailProps>((ctx) => {
             if (a < hall.floor) box(body, HD0 - 0.18, HD1 + 0.18, -W - grow, -W + inW, a, hall.floor, col);
         };
         boxDoor(-L, L, -W, W, -0.6, WALL_H, C.render);
-        band(0.05, -0.6, TERRACE_H + 0.35, C.plinth);
+        band(0.055, -0.6, TERRACE_H + 0.35, C.plinth);
         band(0.12, WALL_H - 0.4, WALL_H - 0.1, C.cream);    // cornice
         band(0.06, TERRACE_H + 1.05, TERRACE_H + 1.15, C.cream); // sill band
 
         // quoins at every corner and pilasters between bays
-        const quoin = (u: number, v: number, du: number, dv: number) => {
+        // (laid 7 cm out from the walls: in their plane they flicker)
+        const quoin = (su: number, sv: number) => {
+            const out = 0.07, span = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const;
             for (let y = TERRACE_H + 0.35; y < WALL_H - 0.45; y += 0.5) {
                 const wide = Math.round((y - TERRACE_H) / 0.5) % 2 === 0 ? 0.55 : 0.38;
-                box(body, Math.min(u, u + du * wide), Math.max(u, u + du * wide), Math.min(v, v + dv * 0.06), Math.max(v, v + dv * 0.06), y, y + 0.44, C.cream);
-                box(body, Math.min(u, u + du * 0.06), Math.max(u, u + du * 0.06), Math.min(v, v + dv * wide), Math.max(v, v + dv * wide), y, y + 0.44, C.cream);
+                box(body, ...span(su * (L - wide), su * (L + out)), ...span(sv * W, sv * (W + out)), y, y + 0.44, C.cream);
+                box(body, ...span(su * L, su * (L + out)), ...span(sv * (W - wide), sv * W), y, y + 0.44, C.cream);
             }
         };
-        for (const su of [-1, 1]) for (const sv of [-1, 1]) quoin(su * L, sv * W, -su, -sv);
+        for (const su of [-1, 1]) for (const sv of [-1, 1]) quoin(su, sv);
         for (const u of PILASTERS) for (const sv of [-1, 1])
             box(body, u - 0.28, u + 0.28, Math.min(sv * W, sv * (W + 0.1)), Math.max(sv * W, sv * (W + 0.1)), TERRACE_H + 0.35, WALL_H - 0.4, C.cream);
 
@@ -293,10 +295,11 @@ export default component<BuildingDetailProps>((ctx) => {
             town.block(HD0 - 0.2, HD0, fl, top, 0.07, C.cream);
             town.block(HD1, HD1 + 0.2, fl, top, 0.07, C.cream);
             town.block(HD0 - 0.26, HD1 + 0.26, top, top + 0.24, 0.08, C.cream);
-            // reveals through the wall
-            body.quad(P(HD0, -W, fl), P(HD0, -W + WALL_T, fl), P(HD0, -W + WALL_T, top), P(HD0, -W, top), C.cream, N(1, 0, 0));
-            body.quad(P(HD1, -W + WALL_T, fl), P(HD1, -W, fl), P(HD1, -W, top), P(HD1, -W + WALL_T, top), C.cream, N(-1, 0, 0));
-            body.quad(P(HD0, -W, top), P(HD0, -W + WALL_T, top), P(HD1, -W + WALL_T, top), P(HD1, -W, top), C.cream, N(0, 0, -1));
+            // reveals through the wall, a little inside those the hall's own wall draws (from the street they are all there is)
+            const r = 0.005;
+            body.quad(P(HD0 + r, -W, fl), P(HD0 + r, -W + WALL_T, fl), P(HD0 + r, -W + WALL_T, top), P(HD0 + r, -W, top), C.cream, N(1, 0, 0));
+            body.quad(P(HD1 - r, -W + WALL_T, fl), P(HD1 - r, -W, fl), P(HD1 - r, -W, top), P(HD1 - r, -W + WALL_T, top), C.cream, N(-1, 0, 0));
+            body.quad(P(HD0, -W, top - r), P(HD0, -W + WALL_T, top - r), P(HD1, -W + WALL_T, top - r), P(HD1, -W, top - r), C.cream, N(0, 0, -1));
             body.quad(P(HD0, -W - 0.05, fl + 0.01), P(HD1, -W - 0.05, fl + 0.01), P(HD1, -W + WALL_T, fl + 0.01), P(HD0, -W + WALL_T, fl + 0.01), C.plinth, N(0, 0, 1));
             town.sign(hall.door, top + 0.32, w + 0.5, 0.42, 'VÄNTHALL', '#2a2a2a', '#f3f0e6');
         }
@@ -443,7 +446,7 @@ export default component<BuildingDetailProps>((ctx) => {
                 for (let k = 0; k < 3; k++) ibox(inside, ua, ub, Math.min(vb, vb + back * 0.04), Math.max(vb, vb + back * 0.04), fy + 0.6 + k * 0.17, fy + 0.72 + k * 0.17, I.wood);
                 for (const ue of [ua + 0.08, uc, ub - 0.08]) {
                     ibox(inside, ue - 0.03, ue + 0.03, vc - d / 2, vc + d / 2, fy, fy + 0.46, I.iron);
-                    ibox(inside, ue - 0.03, ue + 0.03, Math.min(vb, vb + back * 0.05), Math.max(vb, vb + back * 0.05), fy, fy + 1.1, I.iron);
+                    ibox(inside, ue - 0.03, ue + 0.03, Math.min(vb + back * 0.01, vb + back * 0.05), Math.max(vb + back * 0.01, vb + back * 0.05), fy, fy + 1.1, I.iron);
                 }
             };
             const mid = (u0 + u1) / 2 + 0.8;
