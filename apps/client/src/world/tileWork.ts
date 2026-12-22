@@ -116,8 +116,8 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges
     groundStands(stands, g, surfaces);
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
-        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
-        surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures), marks: packed(ground.marks),
+        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), clear: drawn.clear, cuts, stands, tops, buildings,
+        surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,
         mass: block.triangles ? block.trimesh() : null,

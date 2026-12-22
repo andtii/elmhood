@@ -7,6 +7,7 @@ import { vegetationMaterial } from './materials.ts';
 import { hedgeTexture } from './textures.ts';
 import type { Trimesh } from '../tileMeshes.ts';
 import { cutLine, type Gap } from './gaps.ts';
+import { drawInView, inParts } from '../inView.ts';
 import { addBarriers } from './barrierGeo.ts';
 
 export { addBarriers, type Barrier } from './barrierGeo.ts';
@@ -27,10 +28,11 @@ export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; co
     const geos: BufferGeometry[] = [];
     for (const [geo, mat, name] of [[hedge, hedgeMat, 'hedges'], [rest, restMat, 'fences']] as const) {
         if (!geo.count) continue;
-        const bg = geo.geometry();
+        const bg = inParts(geo.geometry());
         const mesh = new Mesh(bg, mat);
         mesh.name = name;
         mesh.castShadow = mesh.receiveShadow = true;
+        drawInView(mesh);
         root.add(mesh);
         geos.push(bg);
     }

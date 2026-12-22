@@ -16,6 +16,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import type { Trimesh } from '../tileMeshes.ts';
 import { inOpening, inRing, segDist, tileId, tileOfWorld, type XZ } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
+import { drawInView, inParts } from '../inView.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
 import { GAUGE, RAIL_C, RAIL_H, Rails, type Section } from './rails.ts';
@@ -417,8 +418,9 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     const disposables: { dispose(): void }[] = [];
     const bg = ballast.geometry();
     if (bg) {
-        const m = new Mesh(bg, surfaceMaterial);
+        const m = new Mesh(inParts(bg), surfaceMaterial);
         m.name = 'ballast'; m.receiveShadow = true;
+        drawInView(m);
         root.add(m); disposables.push(bg);
     }
     yield;
