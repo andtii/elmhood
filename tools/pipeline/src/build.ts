@@ -130,7 +130,7 @@ const frontage = frontageStrips({
 });
 // and the small pieces shut in between all that in the town's middle (gaps.ts)
 const isFront = shopfronts(allBuildings, shops);
-const ground: GapInput = {
+const shutIn: GapInput = {
   edges: roads.edges, builtUp,
   // a shop drawn as its whole building counts too
   shops: [...shops, ...osm.areas.filter(isShop).map((a) => centroid(a.outer))],
@@ -146,7 +146,7 @@ const ground: GapInput = {
     ...BARRIER_FIXES.filter((f) => f.kind === 'fence').map((f) => f.pts)],
   left: Object.values(GAPS_LEFT).map((g) => g.at),
 };
-const gaps = [...leftovers(ground), ...slivers(ground, tiles)];
+const gaps = [...leftovers(shutIn), ...slivers(shutIn, tiles)];
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
 // carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
 type Prop = { id: string; kind: string; p: XZ; a?: number; h?: number; y?: number };
