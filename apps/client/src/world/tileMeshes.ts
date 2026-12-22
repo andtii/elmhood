@@ -20,6 +20,7 @@ import { drawGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
 import { setAside } from './props/lampsAside.ts';
+import { addLamps, lampsAt, removeLamps } from '../sky/lamps.ts';
 import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
 import { buildTownWater, shoreAt } from './water/townMesh.ts';
@@ -73,6 +74,10 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     t.props = withoutYards(t.props);
     topProps(t, work.tops);
     t.props = withYards(t.props, work.yards);
+    // the light of the lamps by its houses' doors
+    const doors = lampsAt(work.doorLamps), lampKey = `doors ${t.id}`;
+    addLamps(lampKey, doors);
+    disposables.push({ dispose: () => removeLamps(lampKey, doors) });
     const mesh = (p: Packed | null, material: Material | Material[], name: string, shadow: boolean) => {
         if (!p) return;
         const g = unpack(p), m = new Mesh(g, material);

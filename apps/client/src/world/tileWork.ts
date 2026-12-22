@@ -1,7 +1,7 @@
 // The heavy part of making a tile (its ground, its gardens' plan, its buildings): numbers in,
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
-import { MeshBuilder, addBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, doorLamps, type GenTile, type XZ } from '@elmhood/town-kit';
 import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
@@ -56,6 +56,8 @@ export type TileWork = {
     /** the street surface the props, the street's things and its signs stand on, where it is over the terrain (ground/tops.ts) */
     tops: Tops;
     buildings: Packed | null;
+    /** the lamps by the made-up buildings' doors that are on: x, y, z of each */
+    doorLamps: Float32Array;
     colliders: Trimesh[];
     /** how many of `colliders`, from the first, are the ground one stands on: the terrain and the street surfaces and structures (ground/topAt.ts) */
     groundPieces: number;
@@ -107,13 +109,14 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     const colliders: Trimesh[] = [cutTerrainCollider(pos, idx, cuts), ...ground.colliders];
 
     // Generated buildings, merged into one mesh
-    const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder();
+    const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder(), lit: number[] = [];
     for (const b of t.buildings) {
         if (skip.has(b.id)) { addBuilding(block, b); continue; }
         const opts = site.door(b);
         // a shop's own front stands at its door (places/Shops.tsx): no porch there
         addBuilding(mb, b, { ...opts, details: { solid, site: opts, bare: shopAt } });
         addBuilding(solid, b, { ...opts, against: undefined }); // what you bump into: the house itself, and its porch (its walls whole)
+        for (const at of doorLamps(mb, b, opts, opts)) if (!shopAt(at[0], at[2])) lit.push(...at);
     }
     // what stands in the works' yards, in the buildings' mesh
     drawYards(worksYards(t, (id) => skip.has(id), site), mb, solid, (x, z) => sampleGrid(g, x, z));
@@ -126,7 +129,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, c
     groundStands(stands, g, surfaces);
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
-        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), clear: drawn.clear, cuts, stands, tops, yards: flats.props, buildings,
+        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), clear: drawn.clear, cuts, stands, tops, yards: flats.props, doorLamps: Float32Array.from(lit), buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,
