@@ -13,7 +13,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, cutWindows, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, cutWindows, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, openingsFit, placeOpenings, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
@@ -41,6 +41,8 @@ const ROOT = resolve(import.meta.dirname, '../..'), TILES = join(ROOT, 'town/til
 const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
 /** How far below its lowest ground a generated building's walls go (town-kit's massing.ts). */
 const SINK = 0.6;
+/** (for walls that are only measured) */
+const NOWHERE = null as unknown as MeshBuilder;
 /** The shader's front door on a house stands this high over the floor (town-kit's house-details.ts). */
 const SILL = 0.3;
 
@@ -59,7 +61,7 @@ function tileOf(id: string): Tile | null {
         // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
         const t = { ...paved, roads: paved.roads.map((r) => ({ ...r, paving: 'slabs' as const })) };
         const roads = pathsOn(t, DRIVE);
-        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(trolleySheds(t.buildings, t.areas), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand, looks };
+        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: openingsFit(refineBuildings(trolleySheds(t.buildings, t.areas), (b) => hand.has(b)), t.terrain[0]!) }, streets: json(join(dir, 'streets.gen.json')), hand, looks };
     } else v = null;
     held.set(id, v);
     return v;
@@ -117,6 +119,7 @@ function auditTile(id: string, work = made(id)): Fault[] {
     for (const b of t.buildings) {
         out.push(...standingFaults(id, b, at, SINK));
         if (!hand.has(b.id) && isHouse(b)) out.push(...windowsOf(id, b, site));
+        if (!hand.has(b.id)) out.push(...buriedOf(id, b, at));
         if (!hand.has(b.id)) out.push(...doorOf(id, b, site, at, work.surface && { position: work.surface.attributes.position!.array, index: work.surface.index! }, t));
     }
     return out;
@@ -130,6 +133,14 @@ function windowsOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>):
         const [ax, az] = b.footprint[i]!, [bx, bz] = b.footprint[(i + 1) % b.footprint.length]!, t = (a0 + a1) / 2 / Math.hypot(bx - ax, bz - az);
         return { kind: 'window-cut' as const, tile: id, x: ax + (bx - ax) * t, z: az + (bz - az) * t, size: 1, what: `${called(b)}: a building through its ${f.doorEdge === i ? 'front door\'s bay' : 'window'}` };
     }));
+}
+
+/** The openings somebody saw whose foot is in the ground before them. */
+function buriedOf(id: string, b: GenBuilding, at: (x: number, z: number) => number): Fault[] {
+    return placeOpenings(NOWHERE, b).flatMap(({ wall, a, y, o }) => {
+        const [x, , z] = wall.w.at(a, 0, 0.15), deep = at(x, z) - b.base - y;
+        return deep > 0.03 ? [{ kind: 'opening-buried' as const, tile: id, x, z, size: deep, what: `${called(b)}: its ${o.kind ?? 'window'} stands ${deep.toFixed(2)} m in the ground` }] : [];
+    });
 }
 
 /** The front door of a generated building where the client draws it (world/tileWork.ts), and what is before it. */

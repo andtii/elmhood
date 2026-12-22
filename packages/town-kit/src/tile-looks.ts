@@ -129,8 +129,9 @@ function alongBearing(obb: GenBuilding['obb'], deg: number): GenBuilding['obb'] 
   return { ...obb, angle: (obb.angle + Math.PI / 2) % (2 * Math.PI), len: obb.wid, wid: obb.len };
 }
 
-/** The floor is laid no farther than this into the ground the pipeline put it on, the highest along the walls (m). */
-const DOWN = 1;
+/** The floor is laid no farther than this into the ground the pipeline put it on, the highest along the walls (m): the made-up
+ *  windows at the back and the sides begin 0.85 m over it. */
+const DOWN = 0.8;
 
 /** Lays a house's floor so high that its plinth shows as it was seen in front, and its eaves as high as they were seen (else where they
  *  were): the pipeline's floor is at the highest ground round the house, which is behind it as often as not. */

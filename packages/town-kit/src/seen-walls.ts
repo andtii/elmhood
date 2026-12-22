@@ -3,8 +3,10 @@
 // band at the eaves (`battens`, `band`). All in the house's own mesh, a few triangles each. Pure, tested.
 import { Color } from 'three';
 import type { MeshBuilder } from './mesh-builder.ts';
-import type { GenBuilding } from './types.ts';
-import type { RoofPart } from './wings.ts';
+import { sampleGrid } from '../../protocol/src/gridHeight.ts';
+import { r2 } from '../../protocol/src/num.ts';
+import type { GenBuilding, GenTile } from './types.ts';
+import { roofParts, type RoofPart } from './wings.ts';
 import type { HouseLook } from './house-look.ts';
 import { wallsOf } from './block-details.ts';
 import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
@@ -38,6 +40,8 @@ export type Opening = {
 };
 export type Openings = Partial<Record<WallName, readonly Opening[]>>;
 
+/** (for walls that are only measured) */
+const NOTHING = null as unknown as MeshBuilder;
 type Edge = ReturnType<typeof wallsOf>[number];
 /** An opening on its wall: `a` along the wall's own direction, `y` over the floor. */
 export type Placed = { wall: Edge; a: number; y: number; o: Opening };
@@ -74,11 +78,44 @@ export function placeOpenings(m: MeshBuilder, b: GenBuilding): Placed[] {
   });
 }
 
+/** How wide an opening's frame is (m). */
+const CASING = 0.1;
+/** An awning reaches so far (m) to each side of its window and over it. */
+const AWNING = { side: 0.15, up: 0.12 };
+/** An opening's foot is so far over the ground before it (m) when it is lifted, a window's sill farther; so much wall is left between its
+ *  frame and the eaves, or the frame of the one above; and no door and no garage door is made lower than this but where the wall ends. */
+const CLEAR = 0.02, SILL = 0.15, OVER = 0.02, DOOR = 1.95;
+
+/** The openings that were seen, none of them in the ground and no frame over its wall's top. A floor is laid by the mean of the ground in
+ *  front (tile-looks.ts), so where the street climbs along the wall a door or a garage door at its upper end would stand with its foot in
+ *  it: it is moved up to the ground before its middle, where the drive meets it, and made lower only where the wall has no room for that.
+ *  One that reaches over the eaves, or a gable's slope, is moved down, or made lower where it has something under it. By the house as it
+ *  is drawn: after refineBuildings. */
+export function openingsFit(list: readonly GenBuilding[], terrain: GenTile['terrain'][0]): GenBuilding[] {
+  return list.map((b) => {
+    if (!b.openings) return b;
+    const fit = new Map<Opening, Opening>(), foot = b.foot ?? 0, placed = placeOpenings(NOTHING, b), parts = roofParts(b) ?? [];
+    for (const p of placed) {
+      const { wall, a, y, o } = p, window = !o.kind || o.kind === 'window' || o.kind === 'hatch', reach = o.w / 2 + (o.awning ? AWNING.side : CASING), frame = o.awning ? AWNING.up : CASING;
+      const ground = Math.max(...(window ? [-1, 0, 1] : [0]).map((s) => { const [x, , z] = wall.w.at(a + (s * o.w) / 2, 0, 0.15); return sampleGrid(terrain, x, z) - b.base; }));
+      const others = placed.filter((q) => q !== p && q.wall === wall && Math.abs(q.a - a) < q.o.w / 2 + reach), eaves = Math.min(...[-1, 1].map((s) => wallTopAt(wall, a + s * reach, b, parts)));
+      const top = eaves - frame - OVER, roof = Math.min(top, ...others.filter((q) => q.y >= y + o.h).map((q) => q.y - 2 * CASING)), under = Math.max(ground + (window ? SILL : CLEAR), ...others.filter((q) => q.y + q.o.h <= y).map((q) => q.y + q.o.h + 2 * CASING));
+      let low = ground < y ? y : ground + (window ? SILL : CLEAR), h: number = o.h;
+      if (low > y) h = Math.min(h, Math.max(window ? 0 : DOOR, roof - low));
+      if (window && low + h > top) low = Math.max(Math.min(low, under), top - h);
+      h = Math.min(h, top - low);
+      if (Math.abs(low - y) > 0.005 || o.h - h > 0.005) fit.set(o, { ...o, y: r2(low - foot), h: Math.floor(h * 100 + 0.001) / 100 });
+    }
+    if (!fit.size) return b;
+    return { ...b, openings: Object.fromEntries(Object.entries(b.openings).map(([side, l]) => [side, l!.map((o) => fit.get(o) ?? o)])) };
+  });
+}
+
 /** The front door among them. */
 export function mainDoor(b: GenBuilding, placed: readonly Placed[]): Placed | undefined {
   const doors = placed.filter((p) => p.o.kind === 'door');
   if (doors.length < 2) return doors[0];
-  const named = namedWalls(b, wallsOf(null as unknown as MeshBuilder, b));
+  const named = namedWalls(b, wallsOf(NOTHING, b));
   return doors.find((p) => p.o.main) ?? doors.find((p) => p.wall.i === named.front2?.i) ?? doors.find((p) => p.wall.i === named.front?.i) ?? doors[0];
 }
 
@@ -86,7 +123,7 @@ export function mainDoor(b: GenBuilding, placed: readonly Placed[]): Placed | un
 export const mainGate = (placed: readonly Placed[]): Placed | undefined =>
   placed.filter((p) => p.o.kind === 'garage' || p.o.kind === 'gate').sort((p, q) => q.o.w - p.o.w)[0];
 
-const CASING = 0.1, STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2');
+const STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2');
 
 function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number) {
   const { a, y, o, wall: { w } } = p, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
@@ -112,7 +149,7 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
       }
     }
   }
-  if (o.awning) awning(w.m, w, a, o.w + 0.3, top + 0.12, new Color(o.awning), 0.8, 0.55, 0.16);
+  if (o.awning) awning(w.m, w, a, o.w + 2 * AWNING.side, top + AWNING.up, new Color(o.awning), 0.8, 0.55, 0.16);
 }
 
 /** What is said of the walls of a garage or shed that stands by itself: its `openings`, or else its door's colour (`garage`), and then as many doors
@@ -157,18 +194,18 @@ function addBattens(m: MeshBuilder, b: GenBuilding, placed: readonly Placed[], p
       if (top - y > 0.1) e.w.rect(a - hw, a + hw, y, top, 0.022, col);
     }
     if (band) {
-      // (not over a door as high as the wall)
+      // (not over a door as high as the wall; it stands out from the wall, where the roof is lower: it ends under it)
       const y0 = b.height - 0.3, cuts = mine.filter((p) => p.y - CASING < b.height && p.y + p.o.h + CASING > y0).map((p) => [p.a - p.o.w / 2 - CASING, p.a + p.o.w / 2 + CASING] as const).sort((p, q) => p[0] - q[0]);
       let a = 0;
-      for (const [c0, c1] of [...cuts, [e.L, e.L] as const]) { if (c0 - a > 0.05) e.w.rect(a, c0, y0, b.height + 0.02, 0.034, band); a = Math.max(a, c1); }
+      for (const [c0, c1] of [...cuts, [e.L, e.L] as const]) { if (c0 - a > 0.05) e.w.rect(a, c0, y0, b.height - 0.05, 0.034, band); a = Math.max(a, c1); }
     }
   }
 }
 
 /** The walls whose windows the shader leaves out: those with openings said, an empty list too. */
-export function blindWalls(b: GenBuilding, walls: readonly Edge[] = wallsOf(null as unknown as MeshBuilder, b)): Set<number> {
+export function blindWalls(b: GenBuilding, walls: readonly Edge[] = wallsOf(NOTHING, b)): Set<number> {
   if (!b.openings) return new Set();
-  const named = namedWalls(b, wallsOf(null as unknown as MeshBuilder, b)), said = new Set((Object.keys(b.openings) as WallName[]).flatMap((k) => named[k]?.i ?? []));
+  const named = namedWalls(b, wallsOf(NOTHING, b)), said = new Set((Object.keys(b.openings) as WallName[]).flatMap((k) => named[k]?.i ?? []));
   return new Set(walls.filter((e) => said.has(e.i)).map((e) => e.i));
 }
 
