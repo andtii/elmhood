@@ -1,0 +1,71 @@
+// A garden's paths and drives come to the street (ways.ts): on made-up plots, and in every tile of the town.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
+import { siteOf } from '../site.ts';
+import { planGardens, type Strip } from './plan.ts';
+import { REACH, toStreet } from './ways.ts';
+
+const bounds = { minX: 0, maxX: 100, minZ: 0, maxZ: 100 };
+type Part = Partial<Pick<GenTile, 'roads' | 'areas' | 'barriers' | 'rails'>> & { houses?: XZ[][] };
+const site = ({ houses = [], ...o }: Part) => siteOf({ bounds, terrain: [], areas: [], roads: [], rails: [], trees: [], props: [], ...o, buildings: houses.map((footprint, i) => ({ id: `w${i}`, footprint })) } as unknown as GenTile);
+const street = (z: number): GenTile['roads'][0] => ({ edge: 'e', kind: 'residential', width: 6, pts: [[0, z], [100, z]] });
+const box = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+/** A path from a door at z 50 to the plot's edge at z 60. */
+const path: Strip = { a: [50, 50], b: [50, 60], w: 1.2, kind: 'path', v: 0 };
+const way = (o: Part, s = path, others: XZ[][] = []) => toStreet(s, site(o), bounds, others);
+const ends = (w: ReturnType<typeof way>) => (Array.isArray(w) ? w.at(-1)!.b.map(Math.floor) : w);
+
+describe('a way out of a garden', () => {
+    it('goes on to the street\'s edge, however far that is, but not for ever', () => {
+        expect(ends(way({ roads: [street(66)] }))).toEqual([50, 63]);
+        expect(ends(way({ roads: [street(80)] }))).toEqual([50, 77]);
+        expect(way({ roads: [street(60 + REACH + 5)] })).toBeNull();
+    });
+    it('comes to a car park too', () => expect(ends(way({ areas: [{ id: 'a', kind: 'parking', ring: box(40, 70, 60, 90) }] }))).toEqual([50, 70]));
+    it('bends to a street beside it, a drive less than a path', () => {
+        const aside: GenTile['roads'][0] = { ...street(0), pts: [[60, 0], [60, 65]] }, w = way({ roads: [aside] }) as Strip[] | null;
+        expect(w).toBeNull();   // straight aside is no way on
+        const aslant = { ...aside, pts: [[70, 60], [50, 80]] as XZ[] }, houses = [box(45, 68, 51, 70)];
+        const bent = way({ roads: [aslant], houses }) as Strip[];
+        expect(bent.length).toBe(2);
+        expect(bent[1]!.a).toEqual(bent[0]!.b);
+    });
+    it('goes through no house, neighbour\'s garden, water or railway', () => {
+        const roads = [street(80)];
+        expect(way({ roads, houses: [box(40, 65, 60, 70)] })).toBeNull();
+        expect(way({ roads }, path, [box(40, 65, 60, 70)])).toBeNull();
+        expect(way({ roads, areas: [{ id: 'a', kind: 'water', ring: box(40, 65, 60, 70) }] })).toBeNull();
+        expect(way({ roads, rails: [{ way: 'r', kind: 'main', pts: [[0, 70], [100, 70]] }] })).toBeNull();
+        expect(ends(way({ roads, areas: [{ id: 'a', kind: 'commercial', ring: box(0, 0, 100, 100) }] }))).toEqual([50, 77]);
+    });
+    it('ends at a hedge on the map, and at the edge of its tile', () => {
+        expect(way({ roads: [street(80)], barriers: [{ id: 'b', kind: 'hedge', h: 1, pts: [[0, 66], [100, 66]] }] })).toBe('hedge');
+        expect(ends(way({}, { ...path, a: [50, 85], b: [50, 95] }))).toEqual([50, 100]);
+    });
+});
+
+it('in town no path or drive ends in the grass, but at a hedge or its tile\'s edge', () => {
+    const T = resolve(process.cwd(), '../../town/tiles');
+    let n = 0, cars = 0;
+    const loose: string[] = [];
+    for (const id of readdirSync(T)) {
+        if (!existsSync(`${T}/${id}/tile.gen.json`)) continue;
+        const t = JSON.parse(readFileSync(`${T}/${id}/tile.gen.json`, 'utf8')) as GenTile, s = siteOf(t), b = t.bounds;
+        for (const g of planGardens({ ...t, buildings: refineBuildings(t.buildings) }, undefined, s)) {
+            for (const q of g.strips) {
+                n++;
+                const [x, z] = q.b, l = Math.hypot(x - q.a[0], z - q.a[1]) || 1, on = g.strips.some((o) => o !== q && o.a[0] === x && o.a[1] === z);
+                // (it runs a little way in under what it comes to)
+                if (!on && !s.onPaving(x, z) && !s.onPaving(x - (x - q.a[0]) / l * 0.41, z - (z - q.a[1]) / l * 0.41) && !s.atBarrier(x, z, REACH + 1) && Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z) > 0.1) loose.push(`${id} ${x.toFixed(0)},${z.toFixed(0)}`);
+            }
+            const car = g.things.some((q) => q.kind === 'car');
+            if (car) cars++;
+            if (car && !g.strips.some((q) => q.kind === 'drive')) loose.push(`${id} ${g.id}: a car without a drive`);
+        }
+    }
+    expect(loose).toEqual([]);
+    expect(n).toBeGreaterThan(4500);
+    expect(cars).toBeGreaterThan(700);
+}, 60_000);

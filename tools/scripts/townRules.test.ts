@@ -151,10 +151,14 @@ test('a path that stops short of the street, one that ends in nothing, one that 
 
 test('how far a garden\'s path is from what it leads to', () => {
     const { r } = place([WHOLE]);
-    assert.ok(Math.abs(stripGap(r, [30, 10], [30, 24])! - 3) <= 0.25);
-    assert.ok(stripGap(r, [30, 10], [30, 26.9])! <= 0.25);
-    assert.equal(stripGap(r, [30, 20], [30, 12]), 10);
-    assert.equal(stripGap(r, [30, 10], [30, 3]), null);
+    assert.ok(Math.abs(stripGap(r, [30, 10], [30, 24], 1)! - 2.5) <= 0.5);
+    assert.ok(Math.abs(stripGap(r, [30, 10], [30, 24], 3)! - 1.5) <= 0.5);
+    assert.equal(stripGap(r, [30, 10], [30, 26.9], 1), 0);
+    assert.equal(stripGap(r, [30, 20], [30, 12], 1), 10);
+    assert.equal(stripGap(r, [30, 10], [30, 3], 1), null);
+    // its own round end is no street
+    const own = place([WHOLE, [rect(28.5, 10, 31.5, 25.5), SURF.gravel]]).r;
+    assert.ok(stripGap(own, [30, 10], [30, 24], 3)! > 0.5);
 });
 
 test('small sums', () => {

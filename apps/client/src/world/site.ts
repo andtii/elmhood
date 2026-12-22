@@ -16,6 +16,8 @@ const meets = (b: Box, x: number, z: number, r: number) => x > b.x0 - r && x < b
 /** Ground that isn't lawn. */
 const OPEN = /^(grass|residential|farmland)$/;
 
+const PAVED = /^(paved|parking|bus_station)$/;
+
 type Part<T> = { it: T; box: Box };
 
 /** From the middle of a railway track to where anything of ours may begin (m): the ballast and the
@@ -55,9 +57,13 @@ export class Site {
         const { cx, cz } = b.obb, near = this.near(cx, cz, 45), g = this.terrain;
         return { street: this.street(cx, cz), taken: (x: number, z: number) => near.taken(x, z, b.id), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
     }
-    /** On paving, parking, water, a pitch, in a wood: nobody's lawn. */
-    onArea(x: number, z: number) {
-        return this.areas.some(({ it, box }) => meets(box, x, z, 0) && inRing(it.ring, x, z) && !it.holes?.some((h) => inRing(h, x, z)));
+    /** On paving, parking, water, a pitch, in a wood: nobody's lawn (`kinds`: on one of these only). */
+    onArea(x: number, z: number, kinds?: RegExp) {
+        return this.areas.some(({ it, box }) => (!kinds || kinds.test(it.kind)) && meets(box, x, z, 0) && inRing(it.ring, x, z) && !it.holes?.some((h) => inRing(h, x, z)));
+    }
+    /** On a street, a path, a car park or other paving: where a way may lead. */
+    onPaving(x: number, z: number) {
+        return this.onRoad(x, z, 0) || this.onArea(x, z, PAVED);
     }
     /** Within `r` metres of a hedge, fence or wall on the map. */
     atBarrier(x: number, z: number, r: number) {

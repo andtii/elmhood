@@ -1,0 +1,69 @@
+// Takes a garden's paths and drives on from the plot's edge to the street: a plot ends where the street's
+// verge begins, or 12 m before the house, and a path that stopped there ended in the grass. Straight on
+// where that meets a street, a path or paving, else with a bend to the nearest one. Pure, tested.
+import type { GenTile, XZ } from '@elmhood/town-kit';
+import { TRACK_CLEAR, type Site } from '../site.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import type { Garden, Strip } from './plan.ts';
+
+/** No way goes farther than this beyond its plot (m). */
+export const REACH = 24;
+const STEP = 0.4;
+/** Where no way goes. */
+const SHUT = /^(water|pitch|cemetery|platform|railway)$/;
+/** A way runs this far in under the street's edge, so no grass shows between (m); it is cut away there (ground/layers.ts). */
+const UNDER = 0.4;
+
+export type Way = Strip[] | 'hedge' | null;
+
+/** The strip `s` with what takes it to a street; 'hedge' when a hedge or fence on the map stands in its
+ *  way (it ends there, as at a gate), null when there is no way. */
+export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others: readonly XZ[][]): Way {
+    const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, on: XZ = [(s.b[0] - s.a[0]) / l, (s.b[1] - s.a[1]) / l], half = s.w / 2;
+    let hedge = false;
+    /** The street may lie in the next tile: as far as this one goes. */
+    const edge = (u: XZ): XZ => {
+        const to = (k: 0 | 1, lo: number, hi: number) => (u[k] > 1e-6 ? (hi - s.b[k]) / u[k] : u[k] < -1e-6 ? (lo - s.b[k]) / u[k] : Infinity), d = Math.max(0, Math.min(to(0, bounds.minX, bounds.maxX), to(1, bounds.minZ, bounds.maxZ)));
+        return [s.b[0] + u[0] * d, s.b[1] + u[1] * d];
+    };
+    /** Where a way from the plot's edge towards `u` comes to a street, or null. */
+    const go = (u: XZ, far: number): XZ | null => {
+        const across = [0, half, -half];
+        for (let d = 0; d <= far; d += STEP) {
+            const p: XZ = [s.b[0] + u[0] * d, s.b[1] + u[1] * d];
+            if (p[0] < bounds.minX || p[0] > bounds.maxX || p[1] < bounds.minZ || p[1] > bounds.maxZ) return edge(u);
+            if (site.onPaving(p[0], p[1])) return [p[0] + u[0] * UNDER, p[1] + u[1] * UNDER];
+            if (site.atBarrier(p[0], p[1], 0.4)) { hedge = true; return null; }
+            if (site.onTrack(p[0], p[1], TRACK_CLEAR) || site.atPoint(p[0], p[1], half + 0.2)) return null;
+            for (const o of across) {
+                const x = p[0] - u[1] * o, z = p[1] + u[0] * o;
+                if (site.inHouse(x, z) || site.onArea(x, z, SHUT) || others.some((r) => inRing(r, x, z))) return null;
+            }
+        }
+        return null;
+    };
+    const end = go(on, REACH);
+    if (end) return [{ ...s, b: end }];
+    const q = site.street(s.b[0], s.b[1]), d = q ? Math.hypot(q[0] - s.b[0], q[1] - s.b[1]) : 0;
+    if (q && d > 0.1 && d < REACH) {
+        const u: XZ = [(q[0] - s.b[0]) / d, (q[1] - s.b[1]) / d];
+        // (not back through the garden it comes from)
+        const bent = u[0] * on[0] + u[1] * on[1] > (s.kind === 'drive' ? 0.5 : 0) ? go(u, REACH) : null;
+        if (bent) return [s, { ...s, a: s.b, b: bent }];
+    }
+    return hedge ? 'hedge' : null;
+}
+
+/** Every garden's ways to the street; one that has nowhere to go goes, a drive with its car. */
+export function waysOut(gardens: Garden[], site: Site, bounds: GenTile['bounds']) {
+    for (const g of gardens) {
+        const [x, z] = g.plot[0]!, others = gardens.filter((o) => o !== g && Math.hypot(o.plot[0]![0] - x, o.plot[0]![1] - z) < 90).map((o) => o.plot);
+        g.strips = g.strips.flatMap((s) => {
+            const way = toStreet(s, site.near(s.b[0], s.b[1], REACH + 6), bounds, others);
+            if (way === 'hedge') return [s];
+            if (!way && s.kind === 'drive') g.things = g.things.filter((t) => t.kind !== 'car');
+            return way ?? [];
+        });
+        if (!g.strips.length) g.things = g.things.filter((t) => t.kind !== 'mailbox');
+    }
+}
