@@ -12,7 +12,7 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
 import { GROUND_FIXES, withGroundFixes } from './ground-fixes.ts';
-import { AREA_FIXES, BARRIERS_LEFT_OUT, BARRIER_COLOURS, BARRIER_FIXES, LAMP_FIXES, LAMPS_LEFT_OUT } from './area-fixes.ts';
+import { AREA_FIXES, BARRIERS_LEFT_OUT, BARRIER_COLOURS, BARRIER_FIXES, LAMP_FIXES, LAMP_SIDES, LAMPS_LEFT_OUT } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
@@ -588,7 +588,9 @@ function streetLamps() {
   for (const e of roads.edges) {
     if (!KINDS.has(e.kind) || e.bridge || e.tunnel) continue;
     const r = seeded(`lamp:${e.way}`);
-    const side = r() < 0.5 ? 1 : -1;
+    const by = r() < 0.5 ? 1 : -1, seen = LAMP_SIDES[e.way]?.side;
+    const [ea, eb] = [e.pts[0], e.pts[e.pts.length - 1]], east = -(eb[1] - ea[1]), south = eb[0] - ea[0];   // where side 1 lies
+    const side = seen ? Math.sign({ east, west: -east, south, north: -south }[seen]) || by : by;
     const h = e.width >= 7 || ['primary', 'secondary', 'tertiary'].includes(e.kind) ? 8 : 6;
     const segs: { a: XZ; dx: number; dz: number; L: number }[] = [];
     let total = 0;
