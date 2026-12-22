@@ -33,6 +33,10 @@ export type GenBuilding = {
   /** from the tile's looks.ts or its neighbourhood (villa-areas.ts), '' for none: a garage in a wing with a door of this colour, a bay window
    *  beside the front door, gables of painted boards in this colour over walls of brick */
   garageDoor?: string; garageSide?: 'left' | 'right'; bayWindow?: boolean; gableColour?: string;
+  /** from the tile's looks.ts: two garage doors or a wide one; a carport at the house's end or in the wing (house-extras.ts); boards
+   *  in this colour over the ground floor's brick; roof windows and in which slope; a balcony with a railing of this colour */
+  garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; upperColour?: string;
+  roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string;
 };
 
 export type GenTile = {

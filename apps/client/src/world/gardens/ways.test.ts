@@ -4,9 +4,9 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
 import { siteOf } from '../site.ts';
-import { planGardens, type Strip } from './plan.ts';
+import { planGardens, type Garden, type Strip } from './plan.ts';
 import { cutLine } from '../nature/gaps.ts';
-import { openings, REACH, toStreet } from './ways.ts';
+import { openings, REACH, toStreet, waysOut } from './ways.ts';
 
 const bounds = { minX: 0, maxX: 100, minZ: 0, maxZ: 100 };
 type Part = Partial<Pick<GenTile, 'roads' | 'areas' | 'barriers' | 'rails'>> & { houses?: XZ[][] };
@@ -53,6 +53,17 @@ describe('a way out of a garden', () => {
         expect(way({ roads, barriers: [{ id: 'b', kind: 'guard_rail', h: 1, pts: [[0, 66], [100, 66]] }] })).toBe('hedge');
         expect(way({ roads, barriers: [{ id: 'b', kind: 'hedge', h: 1, pts: [[50, 62], [50, 75]] }] })).toBe('hedge');
         expect(ends(way({}, { ...path, a: [50, 85], b: [50, 95] }))).toEqual([50, 100]);
+    });
+    it('a wide drive goes by a lamp on its one side, a narrow one ends', () => {
+        const props = [{ id: 'l', kind: 'lamp', p: [50.2, 66] as XZ, a: 0 }], out = (w: number) => {
+            const g = { id: 'w', plot: box(30, 40, 70, 60), fences: [], things: [], strips: [{ ...path, kind: 'drive', w }] } as Garden;
+            waysOut([g], site({ roads: [street(80)], props } as Part), bounds);
+            return g.strips;
+        };
+        expect(out(2.8)).toEqual([]);
+        const [s] = out(5.2);
+        expect([s!.w, Math.floor(s!.b[1])]).toEqual([2.3, 77]);
+        expect(Math.abs(s!.b[0] - 50.2)).toBeGreaterThan(s!.w / 2 + 0.2);
     });
 });
 

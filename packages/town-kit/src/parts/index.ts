@@ -37,6 +37,7 @@ export * from './pavilion-roof.ts';
 export * from './pub-furniture.ts';
 export * from './recess.ts';
 export * from './ring-walls.ts';
+export * from './roof-window.ts';
 export * from './scallop-gable.ts';
 export * from './shop-gables.ts';
 export * from './shop-house.ts';

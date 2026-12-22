@@ -1,0 +1,128 @@
+// What a line in looks.ts says stands on or by a house besides its walls, roof and door (tile-looks.ts): roof windows, a balcony
+// at the upper floor, a carport at the house's end or in a wing. All in the house's own mesh; `solid` gets what one bumps into.
+import { Color } from 'three';
+import type { MeshBuilder } from './mesh-builder.ts';
+import type { GenBuilding, XZ } from './types.ts';
+import type { WallFacade } from './massing.ts';
+import type { RoofPart } from './wings.ts';
+import type { HouseLook } from './house-look.ts';
+import type { HouseSite } from './house-details.ts';
+import { bayWidth } from './facade.ts';
+import { LocalFrame, Wall, frameBox } from './hand.ts';
+import { chance } from './house-look.ts';
+import { bayAt, wallsOf } from './block-details.ts';
+import { balcony } from './parts/balcony.ts';
+import { roofWindow } from './parts/roof-window.ts';
+import { inRing } from '../../protocol/src/ring.ts';
+
+const FELT = new Color('#3a3c3e'), PAVING = new Color('#9a9892'), SLAB = new Color('#b9b7b0');
+
+/** The front as the door has it: the way it faces, in world x, z. */
+export type Front = { nx: number; nz: number };
+
+/** Roof windows in the slope that was seen: evenly along it, clear of the dormers (`busy`: [middle, half width] along the
+ *  ridge, on `busySide`) and of the wings' roofs. */
+export function addRoofWindows(m: MeshBuilder, b: GenBuilding, parts: RoofPart[], front: Front, busy: readonly (readonly [number, number])[], busySide: number) {
+  const n = b.roofWindows ?? 0, main = parts[0];
+  if (!n || !main || main.h < 1 || b.roof.shape === 'gambrel') return;
+  const fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), [vx, , vz] = fr.N(0, 1, 0);
+  const out = vx * front.nx + vz * front.nz, right = vx * front.nz - vz * front.nx, where = b.roofWindowSide;
+  // the slope towards the street; where the gable stands there, the one to the right of it unless the left one was seen
+  const side = (where === 'left' || where === 'right') && Math.abs(right) > 0.7 ? (right > 0 === (where === 'right') ? 1 : -1)
+    : Math.abs(out) > 0.7 ? (out > 0 === (where !== 'back') ? 1 : -1) : right > 0 ? 1 : -1;
+  const hip = b.roof.shape === 'hipped' ? main.W : 0, up = Math.min(main.h * 0.42, Math.max(0.35, 3.4 - b.height)), v = side * main.W * (1 - up / main.h - 0.15);
+  const wings = parts.slice(1).map((p) => { const c = Math.cos(p.angle), s = Math.sin(p.angle), at = (u: number, q: number): XZ => [p.cx + u * c - q * s, p.cz + u * s + q * c]; return [at(p.u0 - 0.6, -p.W - 0.6), at(p.u1 + 0.6, -p.W - 0.6), at(p.u1 + 0.6, p.W + 0.6), at(p.u0 - 0.6, p.W + 0.6)]; });
+  const free: number[] = [];
+  for (let u = main.u0 + hip + 1; u <= main.u1 - hip - 1; u += 0.25) {
+    const [x, , z] = fr.P(u, v, 0);
+    if (side === busySide && busy.some(([at, hw]) => Math.abs(u - at) < hw + 0.8) || wings.some((r) => inRing(r, x, z))) continue;
+    free.push(u);
+  }
+  let last = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const u = free[Math.floor(((i + 0.5) / n) * free.length)];
+    if (u === undefined || u - last < 1.1) continue;
+    roofWindow(m, fr, { W: main.W, h: main.h, eave: b.height }, last = u, side, up, { frame: FELT, long: Math.min(1.2, (main.h - up) * 0.75 * Math.hypot(1, main.W / main.h)), seed: chance(b.id, `rw${i}`) });
+  }
+}
+
+/** The balcony at the upper floor: in the gable towards the street with a glazed door out to it, or on a two-storey house's front. */
+export function addBalcony(m: MeshBuilder, b: GenBuilding, look: HouseLook, parts: RoofPart[] | null, f: WallFacade, front: Front) {
+  if (!b.balconyColour) return;
+  const rail = new Color(b.balconyColour);
+  const put = (w: Wall, a: number, y: number, hw: number, h: number, wide: number) => {
+    w.block(a - hw - 0.08, a + hw + 0.08, y, y + h + 0.08, 0, 0.04, look.trim);
+    for (const s of [-1, 1]) w.pane(a + (s < 0 ? -hw : 0.03), a + (s < 0 ? -0.03 : hw), y + 0.12, y + h, 0.055, chance(b.id, `bd${s}`));
+    balcony(w, a, wide, y, { slab: SLAB, rail, depth: 1.3 });
+  };
+  for (const p of look.type === 'two' ? [] : parts ?? []) for (const [u, d, open] of [[p.u0, -1, p.open[0]], [p.u1, 1, p.open[1]]] as const) {
+    const fr = new LocalFrame(p.cx, p.cz, p.angle, b.base), [x, , z] = fr.N(d, 0, 0);
+    if (!open || x * front.nx + z * front.nz < 0.7) continue;
+    const y = Math.min(b.height, 2.75), half = (yy: number) => p.W * (1 - Math.max(0, yy - b.height) / p.h);
+    for (const [hw, h] of [[0.75, 2.05], [0.5, 2.05], [0.5, 1.85]] as const) if (half(y + h + 0.1) > hw + 0.2) return put(Wall.between(m, fr, u, -p.W, u, p.W, d, 0), p.W, y, hw, h, Math.min(3.4, 2 * p.W - 1));
+  }
+  const door = look.type === 'two' ? wallsOf(m, b).find((e) => e.i === f.doorEdge) : undefined;
+  if (door && b.height > f.levelHeight + 2) put(door.w, bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(f.style)), f.levelHeight, 0.75, 2.05, Math.min(3.4, door.L - 0.6));
+}
+
+/** A carport's measures (m): its width, and how deep it is at most. */
+const PORT = { w: 3.1, d: 5.6 };
+
+/** Where the carport at the house's end stands, as seen from the street: a frame with a from the house's wall outwards and o towards
+ *  the street from its back; undefined where there is no room or the ground is too far under the floor. */
+export function carportAt(b: GenBuilding, front: Front, site: HouseSite = {}): { f: LocalFrame; w: number; d: number; ground: number; /** its middle, world x and z */ mid: XZ } | undefined {
+  if (b.carport !== 'left' && b.carport !== 'right') return undefined;
+  const s = b.carport === 'right' ? 1 : -1, rx = front.nz * s, rz = -front.nx * s;
+  // the end wall: of those facing that way the one farthest out, long enough for a car
+  const side = wallsOf(NOWHERE, b).filter((e) => e.w.n[0] * rx + e.w.n[2] * rz > 0.9 && e.L > 3).sort((p, q) => q.w.n[0] * q.w.ou + q.w.n[2] * q.w.ov - p.w.n[0] * p.w.ou - p.w.n[2] * p.w.ov)[0];
+  if (!side) return undefined;
+  const ends = [side.w.at(0, 0), side.w.at(side.L, 0)].sort((p, q) => q[0] * front.nx + q[2] * front.nz - p[0] * front.nx - p[2] * front.nz), d = Math.min(PORT.d, side.L);
+  // (its origin at the back by the wall: a runs along r, o along the front's normal)
+  const x0 = ends[0]![0] - front.nx * d, z0 = ends[0]![2] - front.nz * d;
+  for (const w of [PORT.w, 2.6]) {
+    const spots = [0.4, w / 2, w - 0.05].flatMap((a) => [0.2, d / 2, d, d + 2].map((o): XZ => [x0 + rx * a + front.nx * o, z0 + rz * a + front.nz * o]));
+    if (site.taken && spots.some(([x, z]) => site.taken!(x, z))) continue;
+    const hs = spots.filter((_, i) => i % 4 < 3).map(([x, z]) => site.groundAt?.(x, z) ?? b.base), ground = Math.max(...hs) - b.base;
+    if (ground < -1.2 || ground > 0.5 || ground - (Math.min(...hs) - b.base) > 1.2) continue;
+    return { f: new LocalFrame(x0, z0, Math.atan2(rz, rx), b.base), w, d, ground, mid: [x0 + (rx * w + front.nx * d) / 2, z0 + (rz * w + front.nz * d) / 2] };
+  }
+  return undefined;
+}
+
+/** A flat-roofed carport on posts at the house's end, its floor paved. */
+export function addCarport(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, front: Front, site: HouseSite) {
+  const c = carportAt(b, front, site);
+  if (!c) return;
+  const { f, w, d, ground } = c, y1 = Math.min(ground + 2.5, b.height - 0.38), y0 = y1 - 0.2;
+  if (y0 - ground < 1.9) return;
+  // (o runs along the frame's v or against it, by which end the carport is at)
+  const sg = f.N(0, 1, 0)[0] * front.nx + f.N(0, 1, 0)[2] * front.nz > 0 ? 1 : -1;
+  const box = (t: MeshBuilder, a0: number, a1: number, o0: number, o1: number, lo: number, hi: number, col: Color, top?: Color) => frameBox(t, f, a0, a1, Math.min(sg * o0, sg * o1), Math.max(sg * o0, sg * o1), lo, hi, col, top && { top });
+  for (const t of new Set([m, solid])) {
+    box(t, 0, w + 0.15, -0.1, d + 0.15, y0, y1, look.trim, FELT);
+    for (const o of [0.06, d / 2, d - 0.06]) box(t, w - 0.1, w, o - 0.05, o + 0.05, ground - 1.4, y0, look.trim);
+    box(t, 0, w, 0, d, ground - 1.4, ground + 0.03, PAVING);
+  }
+}
+
+/** A carport in the outline: the wing a garage would lie in stands open towards the street. Which wall, and from where to where. */
+export type OpenWing = { edge: number; a0: number; a1: number; y0: number; y1: number };
+
+/** What one sees in an open wing: its sides, back and ceiling, and its paved floor. */
+export function addOpenWing(m: MeshBuilder, b: GenBuilding, wall: Color, o: OpenWing) {
+  const e = wallsOf(m, b)[o.edge]!, w = e.w, at = w.at, deep = Math.min(5.5, depthBehind(b, e.w, e.L) - 0.3), inside = wall.clone().multiplyScalar(0.62), up = o.y1 + 0.15;
+  m.quad(at(o.a0, o.y0, -deep), at(o.a1, o.y0, -deep), at(o.a1, up, -deep), at(o.a0, up, -deep), inside, w.n);
+  for (const [a, s] of [[o.a0, 1], [o.a1, -1]] as const) m.quad(at(a, o.y0, 0), at(a, o.y0, -deep), at(a, up, -deep), at(a, up, 0), inside, w.f.N(s * w.tu, s * w.tv, 0));
+  m.quad(at(o.a0, up, 0), at(o.a1, up, 0), at(o.a1, up, -deep), at(o.a0, up, -deep), inside, [0, -1, 0]);
+  m.quad(at(o.a0, o.y0, 0), at(o.a1, o.y0, 0), at(o.a1, o.y0, -deep), at(o.a0, o.y0, -deep), PAVING, [0, 1, 0]);
+}
+
+/** How far the house reaches behind the middle of a wall (m). */
+function depthBehind(b: GenBuilding, w: Wall, L: number): number {
+  let d = 0.5;
+  for (; d < 8; d += 0.25) { const [x, , z] = w.at(L / 2, 0, -d); if (!inRing(b.footprint, x, z)) break; }
+  return d;
+}
+
+/** (a builder for walls that are only measured, never drawn) */
+const NOWHERE = null as unknown as MeshBuilder;
