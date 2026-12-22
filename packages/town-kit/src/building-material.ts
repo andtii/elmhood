@@ -313,6 +313,7 @@ float fRough = -1.0;
         // concrete or render, pale as a rule, on some painted white or dark; a little darker at the ground, where it is splashed
         float pk = fract(seed * 17.9);
         vec3 pc = pk < 0.55 ? vec3(0.4, 0.39, 0.36) : pk < 0.77 ? vec3(0.29, 0.285, 0.27) : pk < 0.93 ? vec3(0.6, 0.58, 0.53) : vec3(0.12, 0.12, 0.125);
+        if (luma > 0.45 && pc.r > 0.35) pc = vec3(0.29, 0.285, 0.27); // (a pale wall's shows against it)
         pc *= (0.93 + 0.14 * fNoise(vec2(u, v) * 1.3)) * (0.96 + 0.08 * fNoise(vec2(u, v) * 14.0) * fine);
         pc *= mix(0.8, 1.0, smoothstep(-0.6, 0.1, v));
         if (fStyle == 5.0) pc = vec3(0.3, 0.29, 0.27) * (0.8 + 0.4 * fNoise(vec2(u * 1.5, v * 3.0)));
