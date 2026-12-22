@@ -1,5 +1,6 @@
 // The gardens: every one in its own plot, clear of houses and streets, with a way in, and the same
 // for everybody; nothing of a hand-made building's.
+import { Box3, Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -220,17 +221,22 @@ describe('gardens', () => {
         }
     });
 
-    it('a bush has its blossoms on its leaves, not in the air beside it', () => {
-        // two crowns of 42 points each, then the blossoms' boxes of 24
-        const CROWNS = 84, BOX = 24, off = [0.6, 0.7, 0.8, 0.9, 0.99].flatMap((v) => {
-            const { pos } = thingModel('bush', v), at = (i: number) => pos.slice(i * 3, i * 3 + 3), n = (pos.length / 3 - CROWNS) / BOX;
-            expect(n).toBe(5);
-            return Array.from({ length: n }, (_, k) => {
-                const box = Array.from({ length: BOX }, (_, i) => at(CROWNS + k * BOX + i)), mid = [0, 1, 2].map((c) => (Math.min(...box.map((p) => p[c]!)) + Math.max(...box.map((p) => p[c]!))) / 2);
-                return Math.min(...Array.from({ length: CROWNS }, (_, i) => Math.hypot(...at(i).map((q, c) => q - mid[c]!))));
-            });
-        });
-        expect(Math.max(...off)).toBeLessThan(0.01);
+    it('a bush has its blossoms on its leaves, not in the air beside it, and as small on a tall one', () => {
+        // two crowns of 42 points each, then twelve blossoms of eight faces
+        const CROWNS = 84, FACES = 24;
+        for (const s of [1, 3]) for (const v of [0.6, 0.7, 0.8, 0.9, 0.99]) {
+            const { pos, idx } = thingModel('bush', v, s), at = (i: number) => new Vector3().fromArray(pos, i * 3);
+            const leaves = Array.from({ length: idx.length / 3 }, (_, i) => idx.slice(i * 3, i * 3 + 3)).filter((t) => t[0]! < CROWNS).map((t) => new Triangle(at(t[0]!), at(t[1]!), at(t[2]!)));
+            expect((pos.length / 3 - CROWNS) / FACES).toBe(12);
+            const middle = Math.max(...pos.filter((_, i) => i % 3 === 1)) / 3;
+            for (let k = 0; k < 12; k++) {
+                const box = new Box3().setFromPoints(Array.from({ length: FACES }, (_, i) => at(CROWNS + k * FACES + i))), size = box.getSize(new Vector3()), mid = box.getCenter(new Vector3());
+                expect(size.x).toBeCloseTo(0.08, 4);
+                expect(size.y).toBeCloseTo(0.08, 4);
+                expect(mid.y).toBeGreaterThan(middle);
+                expect(Math.min(...leaves.map((t) => t.closestPointToPoint(mid, new Vector3()).distanceTo(mid)))).toBeLessThan(0.01);
+            }
+        }
     });
 
     it('nothing joins one thing to the next', () => {

@@ -25,9 +25,7 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
         const y = sampleGrid(grid, it.x, it.z);
         if (it.kind === 'car') cars.push(driveway(it));   // (drawn with the parked cars)
         else {
-            let m = thingModel(it.kind, it.v);
-            if (it.s !== 1) { const s = new Geo(); s.append(m); s.pos = s.pos.map((p) => p * it.s); m = s; }
-            g.append(m, [it.x - cx, y, it.z - cz], it.yaw);
+            g.append(thingModel(it.kind, it.v, it.s), [it.x - cx, y, it.z - cz], it.yaw);
         }
         if (it.kind === 'trampoline') mats.push({ x: it.x, y: y + TRAMPOLINE_MAT, z: it.z });
         const box = SOLID[it.kind];
