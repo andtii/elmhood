@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
 import {
-    BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3,
+    BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3,
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { hud, jumpWait, me, savedInstead, teleport, travel } from '../state.ts';
@@ -15,6 +15,7 @@ import { tileData } from '../world/tileIndex.ts';
 import { aimAt, boardNormal, boardPoint, doorWanted, fitOnBoard, floorOver, inHall, NOTE_SIZE, noteAt, perched, trappedUnder, wayOut } from './geom.ts';
 import { drag, hallUi, notes, notesRev, redraw, watchNotes } from './notes.ts';
 import { cellUv, drawNote, newAtlas } from './atlas.ts';
+import { heldSheet, type Sheet } from './sheet.ts';
 import { wishes, wishesRev } from './wishes.ts';
 import type { Hall, HallBoard, HallDoor } from './types.ts';
 import { hallsByTile, hallsOf } from './found.ts';
@@ -28,7 +29,7 @@ export const aim = { board: null as HallBoard | null, u: -1, v: -1 };
 const SHOW = 120;          // metres: boards and doors are drawn within this of the player
 const NEAR_POLL = 60;      // metres: poll notes often within this of a hall
 
-type BoardView = { board: HallBoard; group: Group; notes: Mesh; atlas: HTMLCanvasElement; tex: CanvasTexture; rev: number };
+type BoardView = { board: HallBoard; group: Group; notes: Mesh<BufferGeometry, MeshBasicMaterial>; atlas: Sheet | null; rev: number };
 type DoorView = { door: HallDoor; leaves: Group[]; open: number };
 
 // a hall is lit the same day and night, whatever the sky does
@@ -48,13 +49,18 @@ function boardGroup(b: HallBoard): BoardView {
     const cork = new Mesh(new BoxGeometry(b.width, b.height, 0.02), corkMat);
     cork.position.set(centre[0] + n[0] * 0.05, centre[1], centre[2] + n[2] * 0.05);
     cork.rotation.y = yaw;
-    const atlas = newAtlas();
-    const tex = new CanvasTexture(atlas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
-    const notesMesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ map: tex, color: '#e8e6e0', toneMapped: false }));
+    const notesMesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: '#e8e6e0', toneMapped: false }));
     for (const m of [back, cork, notesMesh]) { m.receiveShadow = false; m.castShadow = false; group.add(m); }
-    return { board: b, group, notes: notesMesh, atlas, tex, rev: -1 };
+    return { board: b, group, notes: notesMesh, atlas: null, rev: -1 };
+}
+
+/** What its notes are drawn on, `d` metres off: made, kept or let go of. */
+function holdNotes(v: BoardView, d: number) {
+    const on = heldSheet(v.atlas, d, SHOW, newAtlas);
+    if (on === v.atlas) return;
+    v.atlas = on; v.rev = -1;
+    v.notes.material.map = on?.tex ?? null;
+    v.notes.visible = !!on;
 }
 
 /** Rebuilds a board's notes: one quad per note (slightly twisted), textured from the atlas. */
@@ -64,12 +70,12 @@ function fillBoard(v: BoardView) {
     // the note being moved is drawn where you aim, on top of the others
     const held = drag.id ? list.find((x) => x.id === drag.id) : undefined;
     if (held) list = [...list.filter((x) => x !== held), { ...held, u: drag.u, v: drag.v }];
-    const g = v.atlas.getContext('2d')!;
-    g.clearRect(0, 0, v.atlas.width, v.atlas.height);
+    const { g, tex } = v.atlas!;
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
     const pos: number[] = [], nor: number[] = [], uv: number[] = [];
     const n = boardNormal(b), h = NOTE_SIZE / 2;
     list.forEach((note, i) => {
-        drawNote(v.atlas, i, note, wishes.board.notes[note.id]);
+        drawNote(g, i, note, wishes.board.notes[note.id]);
         const [u0, v0, u1, v1] = cellUv(i);
         const c = boardPoint(b, note.u, note.v, 0.065 + i * 0.0006);
         const cs = Math.cos(note.tilt), sn = Math.sin(note.tilt);
@@ -88,7 +94,7 @@ function fillBoard(v: BoardView) {
     geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
     v.notes.geometry.dispose();
     v.notes.geometry = geo;
-    v.tex.needsUpdate = true;
+    tex.needsUpdate = true;
     v.rev = notesRev.v + wishesRev.v;
 }
 
@@ -197,6 +203,7 @@ export const Halls = component((ctx) => {
             const c = boardPoint(v.board, 0.5, 0.5);
             const dist = Math.hypot(c[0] - px, c[2] - pz);
             v.group.visible = dist < SHOW;
+            holdNotes(v, dist);
             if (!v.group.visible) continue;
             if (v.rev !== notesRev.v + wishesRev.v) fillBoard(v);
             const hit = aimAt(v.board, [eye.x, eye.y, eye.z], [dir.x, dir.y, dir.z], 7);
@@ -229,7 +236,7 @@ export const Halls = component((ctx) => {
         stopWatch();
         if (forced && hud.view === 'first') hud.view = before;
         root.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
-        for (const b of boards) { b.tex.dispose(); (b.notes.material as MeshBasicMaterial).dispose(); }
+        for (const b of boards) { b.atlas?.drop(); b.notes.material.dispose(); }
     });
     return () => <primitive object={root} />;
 });

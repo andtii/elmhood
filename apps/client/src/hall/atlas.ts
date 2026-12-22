@@ -1,15 +1,12 @@
 // Drawing notes: each note is a square in one canvas per board (10 x 10 cells), so a whole board
 // of notes is one texture and one draw call. The text is drawn small; the HUD shows it in full.
 import { mentionRuns, type Note } from '@elmhood/protocol';
+import { newSheet } from './sheet.ts';
 
 export const CELLS = 10;
 const SIZE = 2048, CELL = Math.floor(SIZE / CELLS);
 
-export function newAtlas(): HTMLCanvasElement {
-    const c = document.createElement('canvas');
-    c.width = c.height = SIZE;
-    return c;
-}
+export const newAtlas = () => newSheet(SIZE, SIZE, 4);
 
 /** Cell `i`'s uv rectangle: [u0, v0, u1, v1] (v up, as three.js textures). */
 export function cellUv(i: number): [number, number, number, number] {
@@ -40,8 +37,7 @@ function wrap(g: CanvasRenderingContext2D, runs: Run[], width: number): Run[][] 
 }
 
 /** `ticket`: the number of the note's wish (AGENTS.md section 41), in the band at the top. */
-export function drawNote(atlas: HTMLCanvasElement, i: number, n: Note, ticket?: number) {
-    const g = atlas.getContext('2d')!;
+export function drawNote(g: CanvasRenderingContext2D, i: number, n: Note, ticket?: number) {
     const x0 = (i % CELLS) * CELL, y0 = Math.floor(i / CELLS) * CELL;
     g.save();
     g.beginPath(); g.rect(x0, y0, CELL, CELL); g.clip();
