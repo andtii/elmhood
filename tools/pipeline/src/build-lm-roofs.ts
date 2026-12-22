@@ -4,7 +4,7 @@
 // they are built. A hand-made building keeps the block it was made on, one of buildHouse's is measured. Deterministic; run again it changes nothing.
 //   node src/build-lm-roofs.ts            measure and put on
 //   node src/build-lm-roofs.ts --theirs   measure only the buildings that are Lantmäteriet's own (lm-houses.ts), after new ones: they go by each other alone
-//   node src/build-lm-roofs.ts --mains    on tiles that have their roofs: only those that lie over another part of an L than its largest rectangle are measured anew
+//   node src/build-lm-roofs.ts --mains    on tiles that have their roofs: only those that lie over another part of an L than its largest rectangle are measured anew, or for the first time
 //   node src/build-lm-roofs.ts --apply    only put on what town/roofs.gen.json says (no raw data needed)
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
@@ -76,7 +76,7 @@ if (!process.argv.includes('--apply')) {
   for (const b of list) {
     const near = own.filter((q) => theirs(q.b) === theirs(b) && Math.hypot(q.b.obb.cx - b.obb.cx, q.b.obb.cz - b.obb.cz) < 150);
     const m: XZ = near.length > 4 ? [mid(near.map((q) => q.s[0])), mid(near.map((q) => q.s[1]))] : [0, 0];
-    if (mains && !('was' in b && b.roof.height > 0)) continue;
+    if (mains && 'was' in b && !(b.roof.height > 0)) continue;
     const s = shiftOf(b, hits.get(b.id)!, m, 1.5) ?? m, r = measureRoof(b, hits.get(b.id)!, s, hand.has(b.id));
     // a shed or a garage as high as a house: the points are of the tree or the hall beside it
     if (r && !(isOutbuilding(b) && b.area < 70 && r.top - b.base > SHED_MOST)) {
@@ -85,7 +85,7 @@ if (!process.argv.includes('--apply')) {
       roofs.push(r);
     }
   }
-  if (mains) { const now = new Map(roofs.map((r) => [r.id, r])); roofs = before.map((r) => now.get(r.id) ?? r); console.log(`${anew} roofs over another part than the largest`); }
+  if (mains) { const now = new Map(roofs.map((r) => [r.id, r])); roofs = [...before.map((r) => now.get(r.id) ?? r), ...roofs.filter((r) => !old.has(r.id))]; console.log(`${anew} roofs over another part than the largest`); }
   // (all the others as they stand, to the last figure)
   if (mains) { const now = new Set(roofs.filter((r) => r.main).map((r) => r.id)); for (const t of tiles.values()) t.buildings = t.buildings.map((b) => ('was' in b ? now.has(b.id) ? (({ was: _, ...q }) => q)(b as GenBuilding & { was: GenBuilding }) : b.was as GenBuilding : b)); }
   roofs.sort((a, b) => (a.id < b.id ? -1 : 1));
