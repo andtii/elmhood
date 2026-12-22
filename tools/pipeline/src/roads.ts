@@ -1,6 +1,7 @@
 // The town-wide road graph: OSM highways split at junctions into edges between nodes.
 // It drives road meshes now and car navigation / AI traffic later, so lane, direction and
 // speed data is kept even though the walking game does not need it yet.
+import { offHouses } from './off-houses.ts';
 import type { OsmData, Tags, XZ } from './osm.ts';
 import { STREET_FIXES } from './street-fixes.ts';
 
@@ -121,5 +122,7 @@ export function buildRoadGraph(osm: OsmData): RoadGraph {
       }
     }
   }
+  const houses = osm.areas.filter((a) => a.tags.building && !/^(no|roof|carport)$/.test(a.tags.building)).map((a) => a.outer);
+  for (const e of edges) e.pts = offHouses(e, houses);
   return { nodes: [...nodes.values()].sort((p, q) => (p.id < q.id ? -1 : 1)), edges };
 }

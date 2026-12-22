@@ -11,6 +11,9 @@ const ROADS = new Set(['w1040197469', 'w4451993', 'w1040197470', 'w70187706', 'w
 /** The south pavement's line lies in the carriageway. */
 const WALK = 'w343282668', WALK_OUT = 2;
 
+/** The ways whose lines are measured: nothing else moves them (off-houses.ts). */
+export const MEASURED: ReadonlySet<string> = new Set([...ROADS, WALK, UNDERPASS.tunnel, ...UNDERPASS.ways]);
+
 /** Moves the points in place: the ways that share a point keep sharing it. */
 export function fixLines(ways: OsmWay[]) {
   // the cycle tunnel's ends lie out past the road's kerbs, not under its edges
