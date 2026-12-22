@@ -11,6 +11,6 @@
 .bd-pad .ct-b { background: #124949; border: 2px solid #ffc567; }
 @media(max-width:600px) {
     .bd-panel.ct-bar { gap: 4px; padding: 5px; }
-    .bd-panel .ct-clock { font-size: 11px; }
-    .bd-panel.ct-help { white-space: normal; font-size: 11px; width: 90%; }
+    .bd-panel .ct-clock { font-size: 13px; padding-inline: 4px; }
+    .bd-panel.ct-help { white-space: normal; font-size: 13px; width: 90%; box-sizing: border-box; flex-wrap: wrap; justify-content: center; gap: 5px 12px; }
 }
