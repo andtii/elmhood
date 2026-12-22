@@ -100,6 +100,7 @@
 //                            closing, moving, remote), how open its doors are, the stop, solid near us
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
 //   __elmhood.skyDue()       the sky's image-based light is still another hour's or weather's: it is to be baked again
+//   __elmhood.halls()        the rooms found so far: [id, the middle of its floor, the spot before its way in or null]
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -134,6 +135,7 @@ import { drawing, probeHooks } from './probeFront.ts';
 import { mapState, roster } from './map/store.ts';
 import { mapProbe } from './map/Map.tsx';
 import { redrawn } from './world/redraw.ts';
+import { knownHalls } from './hall/Halls.tsx';
 import { skyLight } from './sky/Sky.tsx';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
@@ -345,6 +347,7 @@ export function installProbe() {
         said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
         redrawn: () => ({ ...redrawn }),
+        halls: () => knownHalls.map((h) => ({ id: h.id, x: r3(h.floor.reduce((t, p) => t + p[0], 0) / h.floor.length), z: r3(h.floor.reduce((t, p) => t + p[1], 0) / h.floor.length), out: h.out ?? null })),
         radio: () => {
             const p = radioPlayer.current();
             return { station: radio.station, blocked: radio.blocked, loaded: !!radio.manifest, src: p?.src ?? null, at: p?.at ?? null, started: radioPlayer.started(), pos: radioPlayer.position(), t: serverNow() };
