@@ -1,5 +1,6 @@
 // The garden before a house as it was seen (looks.ts `garden`, town-kit's looks-garden.ts): what runs along the street and the plot's
 // sides, what is paved and from where to where, and what stands there. plan.ts makes nothing up in front of such a house. Pure, tested.
+import { layDeck, onDeck, type GardenDeck } from './deck.ts';
 import type { Boundary, Edging, Gate, GenBuilding, Paving, Plant, PlantKind, Stretch, XZ } from '@elmhood/town-kit';
 import { halfThick, type StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -99,7 +100,7 @@ const LANE = 2.6;
 /** The street has the paving under its edge (ground/layers.ts cuts it away there). */
 const UNDER = 0.4;
 
-export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[]; gates: GardenGate[]; /** the whole street side is hedge, fence and the like: no way goes out there that nobody saw */ shut?: boolean };
+export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[]; gates: GardenGate[]; decks: GardenDeck[]; /** the whole street side is hedge, fence and the like: no way goes out there that nobody saw */ shut?: boolean };
 
 /** A carport beside the house, a building of the map's, in the house's frame: from where to where along the front, and its back and its front. */
 type Port = { id: string; a0: number; a1: number; o0: number; o1: number };
@@ -113,7 +114,7 @@ function portOf(f: Front, ports: readonly GenBuilding[], way: Frontage | undefin
 /** Lays out what `b.garden` says. `door`: the front door; `gate`: the middle before the garage's; `ring`: the plot, not cut at the street;
  *  `own`: the carports on it that stand by themselves, and the garages a line says were seen. */
 export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, own: readonly GenBuilding[] = []): SeenPlan {
-    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [], gates: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
+    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [], gates: [], decks: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
     // (a line's stretches are metres: it was laid out as far as the garage or carport beside the house, or past it)
     // (a carport out before its front, as at a terrace, never ends the street's side; what stands beside it, maybe before a wing set back, only where the line goes as far)
     const mids = own.map((o) => ({ o, p: [o.obb.cx, o.obb.cz] as XZ })).map(({ o, p }) => ({ o, beside: f.a(p) < 1 || f.a(p) > f.wide - 1, before: o.kind === 'carport' && f.o(p) > 0 }));
@@ -193,7 +194,12 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         } else if ('open' in it) gaps.push({ a0, a1 });
         if ('gate' in it && it.gate) gateAt(a0, a1, it.gate, 'drive' in it);
     }
-    for (const s of seen.screens ?? []) { const line = barrier(s), [p, q] = [f.at(...s.from), f.at(...s.to)]; if (line && Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.fences.push({ ...line, laid: true, v: r('fv'), pts: [p, q] }); }
+    const screens = (seen.screens ?? []).map((s) => ({ line: barrier(s), pts: [f.at(...s.from), f.at(...s.to)] as [XZ, XZ] }));
+    for (const d of seen.decks ?? []) { const deck = layDeck(d, f, near, screens.map((s) => s.pts)); if (deck) out.decks.push(deck); }
+    for (const { line, pts } of screens) if (line && Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) > 0.3) {
+        const on = out.decks.find((d) => pts.every((p) => onDeck(d, p, 0.1)));
+        out.fences.push({ ...line, laid: true, v: r('fv'), pts, ...(on && { y: on.y }) });
+    }
     // (a path that comes askew to the street takes a little of the fence beside it, and the stones or bushes of a row it goes through)
     const askew = out.strips.filter((s) => s.kind === 'path');
     if (askew.length) out.fences = openFences(out.fences, (p) => askew.some((s) => segDist(...p, s.a, s.b) < s.w / 2 - 0.1), 2);

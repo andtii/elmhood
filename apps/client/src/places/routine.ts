@@ -1,5 +1,6 @@
 // The town's everyday routine: wheelie bins put out by the road for collection, pavement boards
 // out while a café or shop is open. Ordinary weeks only. Pure, tested; drawn by Routine.tsx.
+import { onDeck } from '../world/gardens/deck.ts';
 import { BUILT_UP_LAND, STREET, isOpen, nearestOnSeg, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
 import { isHouse as houseShaped, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import type { Garden } from '../world/gardens/plan.ts';
@@ -66,7 +67,7 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gar
     /** Is there room for both at (x, z), side by side along (ux, uz)? */
     const room = (x: number, z: number, ux: number, uz: number, g: Garden | undefined, fences: boolean) => [-APART, APART].every((s) => {
         const p: XZ = [x + ux * s, z + uz * s];
-        return !blocked(...p) && !strips.some((q) => distToLine(p, [q.a, q.b]) < q.w / 2 + HALF) && !doors.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < q.r + HALF)
+        return !blocked(...p) && !g?.decks?.some((d) => onDeck(d, p, HALF)) && !strips.some((q) => distToLine(p, [q.a, q.b]) < q.w / 2 + HALF) && !doors.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < q.r + HALF)
             && !g?.things.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < (q.kind === 'car' ? 2 : 0.4) + HALF) && !(fences && g?.fences.some((f) => distToLine(p, f.pts) < 0.3 + HALF));
     });
     for (const b of tile.buildings) {

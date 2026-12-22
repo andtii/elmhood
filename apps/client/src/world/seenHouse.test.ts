@@ -334,6 +334,27 @@ describe('the garden before it', () => {
         // (from the house's left corner, and out from its foremost wall at z 15)
         expect(own).toEqual([['fence', 1.8, [[1, 17], [5, 17]]], ['wall', 1, [[14, 16], [14, 19]]]]);
     });
+    it('has a wooden deck that is level and solid, with steps where it is high, and what stands on it on it', () => {
+        // (the front wall at z 15 from x 0; the ground before it 9.4)
+        const of = (d: object, more: object = {}) => plan({ decks: [{ along: [1, 8], out: [0, 3], ...d }], ...more }), low = of({}).g.decks![0]!;
+        expect([low.y, low.w, low.a, low.b].map((v) => (typeof v === 'number' ? +v.toFixed(2) : v.map((q) => +q.toFixed(2))))).toEqual([9.55, 3, [1, 16.5], [8, 16.5]]);
+        expect(low.steps).toBeUndefined();
+        const high = of({ h: 0.6 }).g.decks![0]!;
+        expect([high.steps!.from, high.steps!.to].map((q) => q.map((v) => +v.toFixed(2)))).toEqual([[4.5, 18], [4.5, 18.9]]);
+        expect(of({ h: 0.6, steps: [8.2, 1] }).g.decks![0]!.steps!.from.map((v) => +v.toFixed(2))).toEqual([8, 16]);
+        // a screen on it stands on it, one beside it on the ground; its steps keep clear of the screen
+        const { t, g } = of({ h: 0.6 }, { screens: [{ fence: 1.1, from: [3, 2.95], to: [6, 2.95] }, { fence: 1.1, from: [10, 1], to: [12, 1] }] });
+        expect(g.fences.filter((f) => f.laid && f.h === 1.1).map((f) => f.y && +f.y.toFixed(2))).toEqual([10, undefined]);
+        expect(Math.abs(g.decks![0]!.steps!.from[0] - 4.5)).toBeGreaterThan(1.5);
+        const c = gardenGeo(t, [g])!.collider!, on = [];
+        for (let i = 0; i < c.vertices.length; i += 3) if (Math.abs(c.vertices[i + 1]! - 10) < 0.01) on.push(c.vertices[i]!);
+        expect([Math.min(...on), Math.max(...on)].map((v) => +v.toFixed(2))).toEqual([1, 8]);
+    });
+    it('puts nothing made up on a deck behind the house', () => {
+        const back = (decks: boolean) => Array.from({ length: 40 }, (_, k) => planGardens(tile({ ...seen({ garden: decks ? { decks: [{ along: [0, 16], out: [-21, -15] }] } : {} }), id: `d${k}` }))[0]!.things.filter((x) => x.x > 0 && x.x < 16 && x.z > -6 && x.z < 0).length).reduce((p, q) => p + q);
+        expect(back(false)).toBeGreaterThan(0);
+        expect(back(true)).toBe(0);
+    });
     it('puts nothing made up in a screen behind the house', () => {
         const bare = plan({}).g.things.filter((t) => t.z < 5);
         expect(bare.length).toBeGreaterThan(0);
