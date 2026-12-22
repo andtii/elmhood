@@ -39,6 +39,7 @@ import { leftovers } from './gaps.ts';
 import { GAPS_LEFT } from './gap-fixes.ts';
 import { asArea, cutDrives, type House } from './lm-houses.ts';
 import { outside, roadBed } from './road-bed.ts';
+import { tunnelCover } from './tunnel-cover.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 
 const TERRAIN_STEP = 5; // metres between terrain samples
@@ -227,14 +228,18 @@ const grades = gradeRoads(roads, osm.ways.filter((w) => ['rail', 'light_rail', '
 // the streets lie even on the measured ground (road-bed.ts); Copernicus has nothing so small to even out
 const waters = land.filter((l) => l.kind === 'water').map((l) => l.area.outer).map((ring) => ({ ring,
   x0: Math.min(...ring.map((p) => p[0])) - 6, x1: Math.max(...ring.map((p) => p[0])) + 6, z0: Math.min(...ring.map((p) => p[1])) - 6, z1: Math.max(...ring.map((p) => p[1])) + 6 }));
+const houses = [...buildingsByTile].flatMap(([id, l]) => l.map((b) => ({ footprint: b.footprint, base: b.base, hand: existsSync(join(TILES, id, 'buildings', b.id)) })));
+// a tunnel's trench doesn't go on under the street over it (tunnel-cover.ts): that comes first, the streets are evened out on it
+const cover = dem.source === 'lantmateriet' ? tunnelCover({ edges: roads.edges, height: (x, z) => dem.height(x, z), graded: new Set(grades.keys()), houses }) : (_x: number, _z: number, h: number) => h;
+const covered = (x: number, z: number) => cover(x, z, dem.height(x, z));
 const bed = dem.source === 'lantmateriet' ? roadBed({
-  roads, height: (x, z) => dem.height(x, z), graded: new Set(grades.keys()),
-  houses: [...buildingsByTile].flatMap(([id, l]) => l.map((b) => ({ footprint: b.footprint, base: b.base, hand: existsSync(join(TILES, id, 'buildings', b.id)) }))),
+  roads, height: covered, graded: new Set(grades.keys()),
+  houses,
   fixed: GROUND_FIXES,
   tight: (x, z) => railNet.distance(x, z) < 12 || waters.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && outside(x, z, w.ring) < 6),
   bounds: { minX: grid.area.txMin * grid.tileSize, maxX: (grid.area.txMax + 1) * grid.tileSize, minZ: -(grid.area.tyMax + 1) * grid.tileSize, maxZ: -grid.area.tyMin * grid.tileSize },
 }) : (_x: number, _z: number, h: number) => h;
-const groundAt = (x: number, z: number) => railNet.grade(x, z, bed(x, z, dem.height(x, z)));
+const groundAt = (x: number, z: number) => railNet.grade(x, z, bed(x, z, covered(x, z)));
 const fmt = (m: Moves) => `${m.moved} moved, ${m.dropped} dropped`;
 for (const t of tiles) {
   const id = tileId(t.tx, t.ty);
