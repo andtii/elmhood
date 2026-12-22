@@ -34,8 +34,8 @@ Looked at in the laser's own points, a cut across each roof:
 
 - w1349806017: the laser's figure for the ridge is 8.1 m over the floor, its points lie on one of 7.2 m: `roofHeight` 4.7.
 - w1349806038, the garage: 5.6 m by the laser's figure, 5.0 m in its points: `roofHeight` 3.1.
-- w1349805998: the laser's figure, 4.95 m, is followed, though its points have the main ridge at 6.3 m. In life that roof spans the
-  whole depth, 12.6 m, over the west part of the house; here the outline's longer, narrower part has the main roof, and as high it would be far too steep.
+
+w1349805998's main roof lies over the west part, the whole depth of the house, as in life: the measuring sees that by itself now (`main`).
 
 ## Known gaps
 
