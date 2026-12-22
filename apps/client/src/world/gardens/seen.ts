@@ -182,9 +182,10 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
             pathTo((a0 + a1) / 2, Math.min(1.6, Math.max(1, Math.min(it.m, a1 - a0))), it.path);
         } else if ('open' in it) gaps.push({ a0, a1 });
     }
-    // (a path that comes askew to the street takes a little of the fence beside it)
+    // (a path that comes askew to the street takes a little of the fence beside it, and the stones or bushes of a row it goes through)
     const askew = out.strips.filter((s) => s.kind === 'path');
     if (askew.length) out.fences = openFences(out.fences, (p) => askew.some((s) => segDist(...p, s.a, s.b) < s.w / 2 - 0.1), 2);
+    out.things = out.things.filter((x) => !askew.some((s) => segDist(x.x, x.z, s.a, s.b) < s.w / 2));
     // nobody said how one gets to the door: by the drive, or where the street side is open
     const led = out.strips.some((s) => s.kind === 'path'), gap = gaps.filter((g) => g.a1 - g.a0 > 1.2).map((g) => Math.min(g.a1 - 0.6, Math.max(g.a0 + 0.6, dA))).sort((p, q) => Math.abs(p - dA) - Math.abs(q - dA))[0];
     if (!led && !seen.walk && gap !== undefined && !(lanes.length && Math.abs(gap - dA) > 3)) pathTo(gap, 1.2);

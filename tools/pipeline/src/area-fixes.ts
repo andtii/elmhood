@@ -215,10 +215,11 @@ const RED_FENCE = 'Street View, Hantverksgatan (May 2026): dark red wooden fence
 export const BARRIER_COLOURS: Record<string, { colour: string; seen: string }> = Object.fromEntries(
   ['w1421700844', 'w1421700846', 'w1421700847'].map((id) => [id, { colour: '#7a2a22', seen: RED_FENCE }]));
 const FJALLGATAN_LAMPS = 'Street View, Fjällgatan (May 2026): all on the south side, some 25-35 m apart, and one with two arms on the island at its west end';
+const FJALLGATAN_NORTH = 'Street View, Fjällgatan\'s short branch north and the yard east of it (May 2026): one in the picket fence and one in the hedge along the branch\'s east side, and one with two arms on each of the two islands (which way those arms point is a guess)';
 const LJUNGVAGEN_LAMPS = 'Street View, Ljungvägen (May 2026): one on the island of each turning place, the east one with two arms, and one on the grass between the three streets';
 export const LAMPS_LEFT_OUT: Record<string, string> = {
   // (where it was seen by which house each stands: fix:lamp-fjallgatan-1 .. 8)
-  ...Object.fromEntries(['2-1', '3-0', '4-0', '4-1', '4-2', '5-0', '6-0', '6-1', '7-0', '7-1'].map((n) => [`lamp-w70376147:${n}`, FJALLGATAN_LAMPS])), 'lamp-w70376397:0-0': FJALLGATAN_LAMPS,
+  ...Object.fromEntries(['2-1', '3-0', '4-0', '4-1', '4-2', '5-0', '6-0', '6-1', '7-0', '7-1'].map((n) => [`lamp-w70376147:${n}`, FJALLGATAN_LAMPS])), 'lamp-w70376397:0-0': FJALLGATAN_LAMPS, 'lamp-w394649820:0-0': FJALLGATAN_NORTH, 'lamp-w394649820:1-0': FJALLGATAN_NORTH,
   ...Object.fromEntries(['318:1-0', '318:2-0', '287:0-0', '277:2-0'].map((n) => [`lamp-w70376${n}`, LJUNGVAGEN_LAMPS])),
   'lamp-w388796662:1-0': ROUNDABOUT_LAMPS, 'lamp-w388796663:0-0': ROUNDABOUT_LAMPS, 'lamp-w70376118:0-0': 'it would stand in the turning circle: fix:lamp-rodhakestigen-n is there instead', 'lamp-w70376117:0-0': 'it would stand in the turning circle: fix:lamp-blamesstigen-n is there instead',
 };
@@ -246,7 +247,10 @@ export const LAMP_FIXES: LampFix[] = [
   { id: 'fix:lamp-blamesstigen-n', p: [-1683.5, 1335.2], a: -1.3, h: 6, seen: 'Street View, Blåmesstigen (May 2026): on the east edge of the northern turning circle, between two drives' },
   { id: 'fix:lamp-blamesstigen-s', p: [-1699.7, 1481.5], a: -1.83, h: 6, seen: 'Street View, Blåmesstigen (May 2026): on the east edge of the southern turning circle' },
   ...([[-1258.64, 841.31, -3.04], [-1285.17, 846.68, -2.92], [-1312.21, 853.69, -2.87], [-1345.89, 860.24, -2.98], [-1378.17, 864.99, 3.06], [-1414.82, 862.12, 3.07], [-1436.99, 858.88, 2.99], [-1457.26, 855.8, 2.99]] as const).map(([x, z, a], i): LampFix => ({ id: `fix:lamp-fjallgatan-${i + 1}`, p: [x, z], a, h: 6, seen: FJALLGATAN_LAMPS })),
+  { id: 'fix:lamp-fjallgatan-branch-n', p: [-1387.7, 824.4], a: -1.72, h: 6, seen: FJALLGATAN_NORTH },
+  { id: 'fix:lamp-fjallgatan-branch-s', p: [-1391.3, 850.6], a: -1.72, h: 6, seen: FJALLGATAN_NORTH },
   // two arms: two lamps back to back on one spot
+  ...([['branch', -1395.5, 806, 1.57], ['yard', -1311.8, 841.2, 0.24]] as const).flatMap(([n, x, z, a]) => [a, a - Math.PI].map((b, i): LampFix => ({ id: `fix:lamp-fjallgatan-${n}-island-${i + 1}`, p: [x, z], a: Math.round(b * 100) / 100, h: 6, seen: FJALLGATAN_NORTH }))),
   ...([['fjallgatan', -1482.3, 833.9, FJALLGATAN_LAMPS], ['ljungvagen-e', -1297.5, 955.5, LJUNGVAGEN_LAMPS]] as const).flatMap(([n, x, z, seen]) => [1.57, -1.57].map((a, i): LampFix => ({ id: `fix:lamp-${n}-island-${i + 1}`, p: [x, z], a, h: 6, seen }))),
   { id: 'fix:lamp-ljungvagen-w-island', p: [-1466.3, 974.5], a: 1.57, h: 6, seen: LJUNGVAGEN_LAMPS },
   { id: 'fix:lamp-ljungvagen-grass', p: [-1384, 1007.5], a: 0, h: 6, seen: LJUNGVAGEN_LAMPS },
