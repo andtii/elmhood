@@ -1,0 +1,54 @@
+# Is elmhood.com up and right? Asked every 15 minutes, as the maintainer asks after a deploy (`pnpm release --check`: it only
+# reads). When it isn't, twice in a row, the run fails and GitHub mails whoever last changed the `cron` line below: a squash
+# merge is by the pull request's author. One mail an outage, again after six hours: tools/scripts/siteAlarm.ts.
+# Who gets it and how to turn it off: AGENTS.md section 2. No permissions but reading, no secrets.
+name: site alarm
+
+on:
+  schedule:
+    # not on the full quarters: that is when GitHub is busiest and leaves runs out
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: site-alarm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: elmhood.com
+    if: github.repository == 'andtii/elmhood'
+    runs-on: ubuntu-latest
+    # (a site that is down takes two checks of some minutes and the wait between them)
+    timeout-minutes: 28
+    steps:
+      # as `plan` in ci.yml: the whole history (the live commit is looked up in it), but of files only what is read
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/town/radio/
+            !/town/tiles/
+            !/news/*.jpg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # What the last run that saw a change wrote: is the site down, and since when has the owner been told
+      - uses: actions/cache/restore@v4
+        with:
+          path: site-alarm.json
+          key: site-alarm-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: site-alarm-
+      - id: check
+        run: node tools/scripts/siteAlarm.ts site-alarm.json
+      - if: ${{ !cancelled() && steps.check.outputs.changed == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: site-alarm.json
+          key: site-alarm-${{ github.run_id }}-${{ github.run_attempt }}
