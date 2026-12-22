@@ -7,6 +7,7 @@
 
 import { gridHeight } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { onTriangles } from '../ground/cut.ts';
 import type { Laid } from './roadEnds.ts';
 import { crossesOf, onPanel, panelMesh, type Crossing } from './crossings.ts';
 import { GREY, post } from '../../crossings/post.ts';
@@ -48,7 +49,7 @@ export const CONE_LIFT = 0.04;
 export const SLAB = 0.8, BEAM = 0.45, KERB = 0.2, RAIL_TOP = 1.1, POSTS = 2, PIER = 0.8, SPAN = 30, PIER_ROOM = 3;
 
 type XZ = [number, number];
-/** A vertex of a strip being cut: where it is, how far along the road and across it. */
+/** A corner of a strip: where it is, how far along the road and across it. */
 type V = { x: number; z: number; s: number; t: number };
 
 /** A road's points in metres. */
@@ -136,22 +137,6 @@ function dashes(pts: XZ[], s0: number): V[][] {
     return out;
 }
 
-/** Sutherland-Hodgman: the part of convex polygon `poly` on the side of line a-b that `keep` is on. */
-function clipHalf(poly: V[], a: XZ, b: XZ, keep: XZ): V[] {
-    const side = (x: number, z: number) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
-    const want = Math.sign(side(keep[0], keep[1]));
-    const out: V[] = [];
-    for (let i = 0; i < poly.length; i++) {
-        const p = poly[i]!, q = poly[(i + 1) % poly.length]!, sp = side(p.x, p.z) * want, sq = side(q.x, q.z) * want;
-        if (sp >= 0) out.push(p);
-        if ((sp >= 0) !== (sq >= 0)) {
-            const f = sp / (sp - sq);
-            out.push({ x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f, s: p.s + (q.s - p.s) * f, t: p.t + (q.t - p.t) * f });
-        }
-    }
-    return out;
-}
-
 /** The cell's ground: `n` × `n` heights every `step` m from (x0, z0), split as the tiles' terrain (sampleGrid):
  *  each square's diagonal from (i, j) to (i + 1, j + 1). */
 export type Ground = { x0: number; z0: number; step: number; n: number; heights: ArrayLike<number> };
@@ -160,44 +145,26 @@ export type Ground = { x0: number; z0: number; step: number; n: number; heights:
 export function roadMesh(g: Ground, parts: ({ r: FarRoad } & Laid)[], decks: { r: FarRoad; pts: XZ[]; y: number; y2?: number }[] = [],
     rails: ArrayLike<number> = [], ground: (x: number, z: number) => number = () => 0, cones: XZ[][] = [], crossings: Crossing[] = [], listed: readonly { x: number; z: number }[] = []): RoadMesh | null {
     const pos: number[] = [], nrm: number[] = [], col: number[] = [], tuv: number[] = [], srf: number[] = [], idx: number[] = [];
-    const H = (i: number, j: number) => g.heights[j * g.n + i]!;
+    const samples = { step: g.step, n: g.n, origin: [g.x0, g.z0] as const, heights: g.heights };
     /** Lays convex polygon `q` on the ground, `lift` above it, cut at the ground's triangles. */
     const lay = (q: V[], lift: number, c: [number, number, number], type: number, half: number) => {
-        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (const v of q) { minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minZ = Math.min(minZ, v.z); maxZ = Math.max(maxZ, v.z); }
-        const i0 = Math.max(0, Math.floor((minX - g.x0) / g.step)), i1 = Math.min(g.n - 2, Math.floor((maxX - g.x0) / g.step));
-        const j0 = Math.max(0, Math.floor((minZ - g.z0) / g.step)), j1 = Math.min(g.n - 2, Math.floor((maxZ - g.z0) / g.step));
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-            const ax = g.x0 + i * g.step, az = g.z0 + j * g.step, bx = ax + g.step, bz = az + g.step;
-            // the square's two triangles: (i, j) (i, j+1) (i+1, j+1) and (i, j) (i+1, j+1) (i+1, j)
-            for (const tri of [[[ax, az, H(i, j)], [ax, bz, H(i, j + 1)], [bx, bz, H(i + 1, j + 1)]], [[ax, az, H(i, j)], [bx, bz, H(i + 1, j + 1)], [bx, az, H(i + 1, j)]]] as const) {
-                const [p, r, s] = tri;
-                let poly = q;
-                poly = clipHalf(poly, [p[0], p[1]], [r[0], r[1]], [s[0], s[1]]); if (poly.length < 3) continue;
-                poly = clipHalf(poly, [r[0], r[1]], [s[0], s[1]], [p[0], p[1]]); if (poly.length < 3) continue;
-                poly = clipHalf(poly, [s[0], s[1]], [p[0], p[1]], [r[0], r[1]]); if (poly.length < 3) continue;
-                // the triangle's plane: y = p.y + gx (x - p.x) + gz (z - p.z)
-                const ux = r[0] - p[0], uz = r[1] - p[1], uy = r[2] - p[2], vx = s[0] - p[0], vz = s[1] - p[1], vy = s[2] - p[2];
-                const det = ux * vz - uz * vx;
-                if (Math.abs(det) < 1e-9) continue;
-                const gx = (uy * vz - vy * uz) / det, gz = (vy * ux - uy * vx) / det, nl = Math.hypot(gx, 1, gz);
-                const base = pos.length / 3;
-                for (const v of poly) {
-                    pos.push(v.x, p[2] + gx * (v.x - p[0]) + gz * (v.z - p[1]) + lift, v.z);
-                    nrm.push(-gx / nl, 1 / nl, -gz / nl);
-                    col.push(c[0], c[1], c[2]);
-                    tuv.push(v.x, v.z);
-                    // type, roughness, distance from the road's edge (its rim shows dirt, snow)
-                    srf.push(type, type === S_GRAVEL ? 1 : 0.92, Math.max(0, half - Math.abs(v.t)));
-                }
-                // a fan, wound to face up
-                for (let k = 1; k + 1 < poly.length; k++) {
-                    const A = poly[0]!, B = poly[k]!, C = poly[k + 1]!;
-                    const up = (B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x) < 0;
-                    if (up) idx.push(base, base + k, base + k + 1); else idx.push(base, base + k + 1, base + k);
-                }
+        onTriangles(samples, q.map((v) => [v.x, 0, v.z, v.t]), (poly, gx, gz) => {
+            const base = pos.length / 3, nl = Math.hypot(gx, 1, gz);
+            for (const [x, y, z, t] of poly as [number, number, number, number][]) {
+                pos.push(x, y + lift, z);
+                nrm.push(-gx / nl, 1 / nl, -gz / nl);
+                col.push(c[0], c[1], c[2]);
+                tuv.push(x, z);
+                // type, roughness, distance from the road's edge (its rim shows dirt, snow)
+                srf.push(type, type === S_GRAVEL ? 1 : 0.92, Math.max(0, half - Math.abs(t)));
             }
-        }
+            // a fan, wound to face up
+            for (let k = 1; k + 1 < poly.length; k++) {
+                const A = poly[0]!, B = poly[k]!, C = poly[k + 1]!;
+                const up = (B[0]! - A[0]!) * (C[2]! - A[2]!) - (B[2]! - A[2]!) * (C[0]! - A[0]!) < 0;
+                if (up) idx.push(base, base + k, base + k + 1); else idx.push(base, base + k + 1, base + k);
+            }
+        });
     };
     for (const { r, pts, s0, before, after } of parts) {
         if (pts.length < 2) continue;

@@ -61,6 +61,22 @@ function clashes(...parts: Parts[]): { n: number; paths: number; first: string }
     return { n, paths, first };
 }
 
+/** How many square metres of the paths of `parts` in `t` the ground comes up through. */
+function grass(t: GenTile, { pos, srf, idx }: Parts): number {
+    let m2 = 0;
+    for (let i = 0; i < idx.length; i += 3) {
+        const c = [0, 1, 2].map((k) => idx[i + k]! * 3) as [number, number, number], [a, b, d] = c;
+        if (Math.abs(srf[a + 1]! - 0.95) > 1e-6) continue;
+        const area = Math.abs((pos[b]! - pos[a]!) * (pos[d + 2]! - pos[a + 2]!) - (pos[b + 2]! - pos[a + 2]!) * (pos[d]! - pos[a]!)) / 2, n = Math.ceil(Math.sqrt(area) * 3);
+        for (let u = 0; u < n; u++) for (let v = 0; v < n - u; v++) {
+            const w = [1 - (u + v + 0.66) / n, (u + 0.33) / n, (v + 0.33) / n], [x, y, z] = [0, 1, 2].map((k) => c.reduce((s, q, j) => s + pos[q + k]! * w[j]!, 0)) as [number, number, number];
+            // (beyond the tile's edge the ground is its neighbour's)
+            if (x > t.bounds.minX && x < t.bounds.maxX && z > t.bounds.minZ && z < t.bounds.maxZ && sampleGrid(t.terrain[0]!, x, z) > y) m2 += (area * 2) / (n * (n + 1));
+        }
+    }
+    return m2;
+}
+
 /** The furniture of `t` that stands below the street's surface under its middle; how much was looked at and how much of it was lifted. */
 function sunk(t: GenTile, streets: StreetData | undefined, surfaces: (Surface | null)[]) {
     let n = 0, lifted = 0;
@@ -92,18 +108,20 @@ function sunk(t: GenTile, streets: StreetData | undefined, surfaces: (Surface | 
     return { n, lifted, low };
 }
 
-let looked: { paths: number; crossed: string[]; props: number; lifted: number; low: string[] } | undefined;
+let looked: { paths: number; grass: string[]; crossed: string[]; props: number; lifted: number; low: string[] } | undefined;
 /** Every tile, gone through once: whichever test comes first does it. */
 function everyTile() {
     if (looked) return looked;
-    const o = { paths: 0, crossed: [] as string[], props: 0, lifted: 0, low: [] as string[] };
+    const o = { paths: 0, grass: [] as string[], crossed: [] as string[], props: 0, lifted: 0, low: [] as string[] };
     for (const id of readdirSync(TILES)) {
         const t = json(`${TILES}/${id}/tile.gen.json`) as GenTile | undefined;
         if (!t) continue;
-        const streets = json(`${TILES}/${id}/streets.gen.json`) as StreetData | undefined, ground = shapeGround(t, streets),
+        const streets = json(`${TILES}/${id}/streets.gen.json`) as StreetData | undefined, ground = shapeGround(t, streets), top = ground.surface,
+            green = top ? grass(t, { pos: top.attributes.position!.array, col: [], srf: top.attributes.surf!.array, idx: top.index!.array }) : 0,
             // (the paint in a tunnel's trench or on a bridge may well lie under or over a path)
             c = clashes(...[[ground.surface, Infinity], [ground.marks, ground.onStreets]].flatMap(([g, most]) => { const q = g as BufferGeometry | null; return q ? [{ pos: q.attributes.position!.array, col: q.attributes.color!.array, srf: q.attributes.surf!.array, idx: (q.index!.array as Uint32Array).subarray(0, most as number) }] : []; }));
         o.paths += c.paths;
+        if (green > 0.2) o.grass.push(`tile ${id}: ${green.toFixed(1)} m2`);
         if (c.n) o.crossed.push(`tile ${id} ${c.n} spots, ${c.first}`);
         if (!t.props.length) continue;
         const f = sunk(t, streets, [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position!.array, index: s.index!.array }));
@@ -127,6 +145,14 @@ describe('paths that cross', () => {
             expect(c.n, `tile ${id} ${c.first}`).toBe(0);
         }
     });
+
+    it('nor does the grass come up through a path or a drive', () => {
+        expect(everyTile().grass).toEqual([]);
+        for (const id of ['+2_+6', '-5_-4', '-2_+2']) {
+            const t = json(`${TILES}/${id}/tile.gen.json`) as GenTile, w = workTile({ tile: t, streets: json(`${TILES}/${id}/streets.gen.json`), hand: [], shops: [], gardens: true }), a = w.surface!.attributes;
+            expect(grass(t, { pos: a.position!.array, col: [], srf: a.surf!.array, idx: w.surface!.index! }), `tile ${id}`).toBeLessThan(0.2);
+        }
+    }, 120_000);
 });
 
 describe('what furniture stands on', () => {
