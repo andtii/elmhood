@@ -42,6 +42,9 @@ export function stepThrough(parts: Parts, gone: () => boolean, run: (part: () =>
     });
 }
 
+/** Is there work waiting for its turn? */
+export const slotsWait = () => queue.length > 0;
+
 /** Runs steps for about `ms` milliseconds: one at least. */
 export function runSlots(ms: number, now: () => number = () => performance.now()) {
     const t0 = now();

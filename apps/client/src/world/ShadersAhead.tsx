@@ -2,9 +2,10 @@
 import { component } from 'sigx';
 import type { Scene, WebGLRenderer } from 'three';
 import { useThree } from '@sigx/three';
-import { useTimedFrame } from '../meter/timing.ts';
+import { tiles, useTimedFrame } from '../meter/timing.ts';
 import { me, travel } from '../state.ts';
 import { setCanvas, shadersAhead } from './shadersAhead.ts';
+import { slotsWait } from './slots.ts';
 import { heightAt } from './terrain.ts';
 
 /** ms a frame for starting them; while the player has no ground to see yet */
@@ -22,7 +23,9 @@ export const ShadersAhead = component((ctx) => {
         // what is in the scene from the start but hidden until there is ground: the player's own figure
         if (first) { first = false; void it.all(three.scene as unknown as Scene); }
         const hurry = travel.target || heightAt(me.position.x, me.position.z) == null, t = performance.now();
-        if (!hurry && !it.waiting() && t > next) next = t + (it.behind() ? BEHIND : AGAIN);
+        // never while there is ground on its way: that comes first
+        if (hurry || tiles.coming || slotsWait()) next = t + AGAIN;
+        else if (!it.waiting() && t > next) next = t + (it.behind() ? BEHIND : AGAIN);
         if (it.waiting()) it.step(three.camera, hurry ? URGENT : SHARE);
     });
     setCanvas(it);
