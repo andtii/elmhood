@@ -34,7 +34,8 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 - **…496's carport** is part of the outline: it is drawn as a flat part with dark doors. Its wide dormer in the right slope isn't drawn,
   nor is one of the two upper windows in …494's south gable.
 - **…492** stands in three steps in life; the map has one box. Its wooden deck and screen aren't drawn.
-- No words for: solar panels (…430, 431, 492, 496), flagpoles (…430, 489), …429's black corner boards beside white window frames.
+- Solar panels (…430, 431, 492, 496): the slope as seen, how many by eye; …430's garage and …431's hipped ends have more, and …496's stand on both sides of its dormer.
+- No words for: flagpoles (…430, 489), …429's black corner boards beside white window frames.
 - The hedge by …431's drive and those west of …430 aren't drawn.
 - The small garages at (-1446,996), (-1436,967) and (-1492,937) weren't told of: made up.
 
@@ -81,7 +82,9 @@ The houses …504 to …513, …516 to …528, …530 and their garages have a l
   south is taken for the glazed veranda. Its greenhouse, slatted screen and black shed aren't drawn.
 - **…530** stands on the tile's edge: its drive, the wall by it and the boulders east of it aren't drawn. The hedges are as long as the plots, not as measured by eye.
 - The cellar houses' ground falls 1–2 m in the map and more in life: walls a little higher at the left and lower at the right than seen.
-- No words for: a weeping birch (an ordinary one), solar panels (…525, 526, 527, 528), sloping walls beside a drive (…527), railings on steps (…528, 530), pickets.
+- No words for: a weeping birch (an ordinary one), sloping walls beside a drive (…527), railings on steps (…528, 530), pickets.
+- Solar panels (…508, 511, 516, 519, 525 to 528): the slope as seen, how many by eye. One field is drawn where …508 and …526 have two; …511 has them on its
+  other slope too, …513 on its left hip.
 - The carports of …505, 507, 511 and 513 are part of the outlines: drawn as dark (…513: light) doors.
-- No words for: lying boards in a gable over standing ones, solar panels (…508, 511, 513, 516, 519), …511's arched porch, …518's brown bay
+- No words for: lying boards in a gable over standing ones, …511's arched porch, …518's brown bay
   and its red metal roofs, …517's deep balcony (a railing before the wall), …512's garden wall, dark gravel as a bed.
