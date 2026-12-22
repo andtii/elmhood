@@ -92,7 +92,7 @@ pnpm news new <slug> --title "…" --text "…" && pnpm news picture <slug> --fr
 pnpm check:scope && pnpm test
 git push -u origin tile/+0_+0
 gh pr create --base main --fill
-#    -> CI runs: lane scope, the news, pnpm test, typecheck, lint and client build, server velt test, and the
+#    -> CI runs, as far as your files need them (section 17): lane scope, the news, pnpm test, typecheck, lint and client build, server velt test, and the
 #       browser check (the built game played in headless Chromium, section 17).
 
 # 4. stay with the pull request until it is merged: watch it and act on every line
@@ -322,7 +322,7 @@ them (section 39).
 | `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
 | `pnpm apply-landforms [<id>...]` | Put new landforms (section 54) on the tiles already built, without the raw data |
-| `pnpm test` | All tests: the client's (`pnpm test:client`), then the other packages' and `tools/scripts/*.test.ts` (`pnpm test:rest`). CI runs them side by side, the client's in two halves (`--shard 1/2`) and the server's in thirds (`tools/scripts/server-tests.ts`) |
+| `pnpm test` | All tests: the client's (`pnpm test:client`), then the other packages' and `tools/scripts/*.test.ts` (`pnpm test:rest`). CI runs them side by side, the client's in two halves (`--shard 1/2`) and the server's too (`tools/scripts/server-tests.ts`) |
 | `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town; then of `tools/` (the pipeline too), where so far only names and imports that aren't there fail and the rest is counted (`node tools/scripts/typecheck-tools.ts --all` lists it) |
@@ -565,6 +565,13 @@ the court their steps, news `history`, texts and tests nothing. **Everything run
 `packages/`, `server/`, the build's config, the check itself, a tile, a new feature; so does every push to `main`. The log's
 first lines say which steps run and why. A new cabinet gets a line in `CABINET_FILES`, a new game one in `RULES` once
 a step plays it, never before. A game's file that others use too goes in `SHARED` (the test names it).
+
+**Only the jobs with something to do start** (`tools/scripts/ci-jobs.ts`, pure, tested; run by the job `plan` in
+`ci.yml`): the account runs a limited number of jobs at once, for all pull requests together. So a part of the browser
+check none of whose steps are needed has no job, nor have the server's tests when nothing the server is made from has
+changed (`NOT_SERVER`). `ok` is green only when every job passed, the plan's own too; the server's may be left out only
+when the plan says so. A new push cancels the run before it, and so does merging or closing the pull request
+(`ci-closed.yml`); a run on `main` is never cancelled.
 
 | What it checks | How |
 |---|---|

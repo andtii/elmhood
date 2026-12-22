@@ -20,10 +20,14 @@ env:
   VELT_VERSION: 0.6.0
 
 jobs:
-  scope:
-    name: lane scope
-    if: github.event_name == 'pull_request'
+  # What the others are to do, before they start: tools/scripts/ci-jobs.ts chooses from the changed files, and runs
+  # everything for what it doesn't know, on main and by hand.
+  plan:
+    name: lane scope, plan
     runs-on: ubuntu-latest
+    outputs:
+      browser: ${{ steps.jobs.outputs.browser }}
+      server: ${{ steps.jobs.outputs.server }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,9 +37,16 @@ jobs:
           node-version: 24
       # The pull request's branch must be a lane (tile/<id>, core/<area>, vehicle/<name>) and touch
       # only that lane's files (AGENTS.md section 1).
-      - run: node tools/scripts/check-scope.ts --branch "$HEAD_REF" --base "origin/$BASE_REF"
+      - if: github.event_name == 'pull_request'
+        run: node tools/scripts/check-scope.ts --branch "$HEAD_REF" --base "origin/$BASE_REF"
         env:
           HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+      - id: jobs
+        run: |
+          jobs="$(node tools/scripts/ci-jobs.ts ${BASE_REF:+--changed "origin/$BASE_REF"})"
+          echo "$jobs" | tee -a "$GITHUB_OUTPUT"
+        env:
           BASE_REF: ${{ github.base_ref }}
 
   # What players hear of the change, on the big screen in Idéverkstan (AGENTS.md section 41): a file in
@@ -113,11 +124,13 @@ jobs:
 
   server:
     name: server (velt test) ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.server != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1/3, 2/3, 3/3]
+        shard: ${{ fromJSON(needs.plan.outputs.server) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -130,16 +143,17 @@ jobs:
 
   # The built client and the server played in headless Chromium (tools/scripts/browser-check.ts):
   # it loads, walks, bumps into trees, lamps, walls and players, carries a prop, sees the cars. Its steps are
-  # split over jobs side by side: PARTS in tools/scripts/browser-steps.ts, whose test holds this list to it.
+  # split over jobs side by side: PARTS in tools/scripts/browser-steps.ts, and `plan` leaves out those with nothing to do.
   # One that fails doesn't stop the others, so a run says all that is wrong.
   browser:
     name: browser check ${{ matrix.part }}
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: ${{ fromJSON(needs.plan.outputs.browser) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -177,15 +191,22 @@ jobs:
           path: browser-check-out/
           retention-days: 14
 
-  # The one check main's ruleset requires: green only when every job above passed (or was skipped).
+  # The one check main's ruleset requires: green only when every job above passed. Only two may have been left out:
+  # news outside pull requests, and the server's tests when `plan` itself says so.
   ok:
     name: ok
     if: always()
-    needs: [scope, news, test, test-client, build, server, browser]
+    needs: [plan, news, test, test-client, build, server, browser]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo 'scope=${{ needs.scope.result }} news=${{ needs.news.result }} test=${{ needs.test.result }} test-client=${{ needs.test-client.result }} build=${{ needs.build.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
-          case "${{ join(needs.*.result, ' ') }}" in
-            *failure*|*cancelled*) exit 1 ;;
-          esac
+          bad=0
+          want() { echo "$1: $2"; [ "$2" = success ] || [ "$2" = "$3" ] || bad=1; }
+          want plan '${{ needs.plan.result }}'
+          want news '${{ needs.news.result }}' ${{ github.event_name != 'pull_request' && 'skipped' || '' }}
+          want test '${{ needs.test.result }}'
+          want test-client '${{ needs.test-client.result }}'
+          want build '${{ needs.build.result }}'
+          want server '${{ needs.server.result }}' ${{ needs.plan.outputs.server == '[]' && 'skipped' || '' }}
+          want browser '${{ needs.browser.result }}'
+          exit $bad

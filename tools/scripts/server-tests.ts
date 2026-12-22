@@ -1,7 +1,7 @@
-// The server's tests, a share of them: CI runs them in jobs side by side (ci.yml), since each file is
+// The server's tests, a share of them: CI runs them in jobs side by side (SERVER_SHARDS in ci-jobs.ts), since each file is
 // compiled to a program of its own and that takes most of the time. `velt test` takes one file or all.
 //
-//   node tools/scripts/server-tests.ts --shard 1/3      (all of them: `velt test` in server/)
+//   node tools/scripts/server-tests.ts --shard 1/2      (all of them: `velt test` in server/)
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
