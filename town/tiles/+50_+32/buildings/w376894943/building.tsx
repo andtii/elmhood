@@ -107,7 +107,7 @@ export function church(m: MeshBuilder, g: GenBuilding, low: number, ground: (x: 
     for (const [a, b] of [[T.v0, T.v0 + 0.3], [T.v1 - 0.3, T.v1]]) frameBox(m, f, T.u0, T.u1, a, b, TOWER_TOP + 0.85, TOWER_TOP + 1.0, TRIM);
     for (const [a, b] of [[T.u0, T.u0 + 0.3], [T.u1 - 0.3, T.u1]]) frameBox(m, f, a, b, T.v0, T.v1, TOWER_TOP + 0.85, TOWER_TOP + 1.0, TRIM);
     const di = DRUM.inset, du = su - 2 * di, dv = sv - 2 * di;
-    frameBox(m, f, T.u0 + di, T.u1 - di, T.v0 + di, T.v1 - di, TOWER_TOP, DRUM.top, RENDER);
+    frameBox(m, f, T.u0 + di, T.u1 - di, T.v0 + di, T.v1 - di, TOWER_TOP, DRUM.top - 0.1, RENDER);
     for (const [nu, nv, half] of [[1, 0, dv / 2], [-1, 0, dv / 2], [0, 1, du / 2], [0, -1, du / 2]] as const) {
         const hu = du / 2, hv = dv / 2;
         // a wall on the drum's face, so the clock lies on it
