@@ -5,6 +5,7 @@
 // it takes the tiles' road material: snow, wet, the lamps. A dashed middle line on a road of two lanes
 // both ways. Pure: it runs in the light worker.
 
+import { MAIN_ROAD } from '../ground/asphalt.ts';
 import { gridHeight } from '../../../../../packages/protocol/src/gridHeight.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles } from '../ground/cut.ts';
@@ -39,7 +40,7 @@ export const LINE_W = 0.15, DASH = 3, GAP = 9;
 export const TREE_ROOM = 2.8;
 // the tiles' colours (ground/roads.ts C), linear as three makes them from the same hex
 const lin = (hex: string) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
-const ASPHALT = lin('#5b5c5e'), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196');
+const ASPHALT = lin(MAIN_ROAD), GRAVEL = lin('#8e8573'), TRACK = lin('#867961'), PAINT = lin('#ecebe4'), CONCRETE = lin('#a3a29c'), STONE = lin('#85827a'), UNDER = lin('#77766f'), STEEL = lin('#8d9196');
 // ground/surf.ts SURF
 const S_ASPHALT = 0, S_GRAVEL = 2, S_PLAIN = 3, S_PAINT = 4, S_GRANITE = 5;
 /** A deck over the line: its slab under the road, the edge beam beyond the road, the kerb on it, the railing's top
