@@ -67,7 +67,9 @@ describe('Liatorp Adventures: the places', () => {
         }
         for (const [x, z] of bed) {
             expect(clearance(x, z), `bädd ${x},${z}`).toBeGreaterThanOrEqual(1);
-            for (const [tx, tz] of trees) expect(Math.hypot(tx - x, tz - z), `bädd ${x},${z} by a tree`).toBeGreaterThanOrEqual(1.5);
+            // (the nearest tree, not each of them: asking `expect` for every one took the test's whole time)
+            const tree = trees.reduce((d, [tx, tz]) => Math.min(d, Math.hypot(tx - x, tz - z)), Infinity);
+            expect(tree, `bädd ${x},${z} by a tree`).toBeGreaterThanOrEqual(1.5);
         }
     });
     it('keeps the snags\' spots, and the ground a runaway can cross, clear of houses, water and gardens', () => {

@@ -30,14 +30,26 @@ function walkToRing(a: XZ, b: XZ, ring: XZ[]) {
     return d;
 }
 
+type Boxed = { ring: XZ[]; x0: number; x1: number; z0: number; z1: number };
+const boxed = (ring: XZ[]): Boxed => { const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]); return { ring, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; };
+
+/** How far the walk a-b is from the nearest of `rings`, or `keep` when none is as near: one whose box is farther off isn't
+ *  measured, and the test asks `expect` once a walk (once a ring took most of a minute on a busy machine). */
+function nearest(a: XZ, b: XZ, rings: Boxed[], keep: number) {
+    const x0 = Math.min(a[0], b[0]) - keep, x1 = Math.max(a[0], b[0]) + keep, z0 = Math.min(a[1], b[1]) - keep, z1 = Math.max(a[1], b[1]) + keep;
+    let d = keep;
+    for (const r of rings) if (r.x1 >= x0 && r.x0 <= x1 && r.z1 >= z0 && r.z0 <= z1) d = Math.min(d, walkToRing(a, b, r.ring));
+    return d;
+}
+
 /** The built land and houses of a tile and its eight neighbours. */
 function builtAround(t: GenTile) {
-    const built: XZ[][] = [], houses: XZ[][] = [];
+    const built: Boxed[] = [], houses: Boxed[] = [];
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
         const n = load(tileId(t.tx + dx, t.ty + dy));
         if (!n) continue;
-        for (const a of n.areas) if (BUILT.has(a.kind)) built.push(a.ring as XZ[]);
-        for (const b of n.buildings) houses.push(b.footprint as XZ[]);
+        for (const a of n.areas) if (BUILT.has(a.kind)) built.push(boxed(a.ring as XZ[]));
+        for (const b of n.buildings) houses.push(boxed(b.footprint as XZ[]));
     }
     return { built, houses };
 }
@@ -75,9 +87,9 @@ describe('moose', () => {
             const { built, houses } = builtAround(t);
             for (const h of herds) for (const a of h.spots) for (const b of h.spots) {
                 walks++;
-                for (const c of TOWNS) expect(segDist(c.x, c.z, a, b)).toBeGreaterThanOrEqual(c.r);
-                for (const r of built) expect(walkToRing(a, b, r)).toBeGreaterThanOrEqual(KEEP_OFF);
-                for (const r of houses) expect(walkToRing(a, b, r)).toBeGreaterThanOrEqual(HOUSE_OFF);
+                expect(Math.min(...TOWNS.map((c) => segDist(c.x, c.z, a, b) - c.r))).toBeGreaterThanOrEqual(0);
+                expect(nearest(a, b, built, KEEP_OFF)).toBeGreaterThanOrEqual(KEEP_OFF);
+                expect(nearest(a, b, houses, HOUSE_OFF)).toBeGreaterThanOrEqual(HOUSE_OFF);
             }
         }
         expect(walks).toBeGreaterThan(1000);
@@ -89,8 +101,9 @@ describe('moose', () => {
             const p = pose();
             for (let s = 0; s < 86400; s += 97) for (let m = 0; m < h.members.length; m++) {
                 deerPose(h, m, 1_766_000_000 + s, p);
-                for (const c of TOWNS) expect(Math.hypot(p.x - c.x, p.z - c.z)).toBeGreaterThan(c.r - 10);
-                for (const r of built) expect(walkToRing([p.x, p.z], [p.x, p.z], r)).toBeGreaterThan(KEEP_OFF - 10);
+                const at: XZ = [p.x, p.z];
+                expect(Math.min(...TOWNS.map((c) => Math.hypot(p.x - c.x, p.z - c.z) - c.r))).toBeGreaterThan(-10);
+                expect(nearest(at, at, built, KEEP_OFF)).toBeGreaterThan(KEEP_OFF - 10);
             }
         }
     });
