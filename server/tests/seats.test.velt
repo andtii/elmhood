@@ -1,0 +1,85 @@
+// What every game with seats shares (src/seats.velt).
+import { BOT, Chair, awayClock, botName, findSeat, holdSeat, lostIds, people, rekeySeat, renamed, restoredId, savedSeat, seatIndex, withoutSeat } from "../src/seats";
+import { seatId } from "../src/round";
+import { POOL_BOT } from "../../packages/protocol/src/pool";
+import { SHUF_BOT } from "../../packages/protocol/src/shuffle";
+import { BOWL_BOT } from "../../packages/protocol/src/bowling";
+import { BOULE_BOT } from "../../packages/protocol/src/boule";
+import { BK_BOT } from "../../packages/protocol/src/basket";
+
+/** A game's own seat: a chair and what the game counts. */
+class Seat extends Chair {
+  points: number;
+
+  constructor(id: i64, name: string, away: bool, points: number) {
+    super(id, name, away);
+    this.points = points;
+  }
+}
+
+function table(): Seat[] {
+  return [new Seat(7, "Ann", false, 3), new Seat(BOT, botName(2), false, 1), new Seat(9, "Bo", false, 0)];
+}
+
+export function test_the_computer_is_the_same_in_every_game() {
+  for (const id of [POOL_BOT, SHUF_BOT, BOWL_BOT, BOULE_BOT, BK_BOT]) {
+    assertEq(id as i64, BOT);
+  }
+  assertEq([1, 2, 3, 4].map((l) => botName(l)).join(", "), "Datorn (nybörjare), Datorn (lätt), Datorn (medel), Datorn (svår)");
+}
+
+export function test_finding_a_seat_and_the_people() {
+  const l = table();
+  const bo = findSeat(l, 9);
+  assert(bo != null);
+  if (bo != null) {
+    bo.points = 5;
+  }
+  assertEq(l[2].points, 5);
+  assert(findSeat(l, 8) == null);
+  assertEq(seatIndex(l, 9), 2);
+  assertEq(seatIndex(l, 8), -1);
+  assertEq(people(l), [7, 9]);
+  assertEq(people(withoutSeat(l, 7)), [9]);
+  assertEq(withoutSeat(l, BOT).length, 2);
+  assertEq(withoutSeat(l, 8).length, 3);
+}
+
+export function test_a_seat_is_held_while_its_player_is_away() {
+  const l = table();
+  assert(holdSeat(l, 7, true));
+  assert(l[0].away);
+  assert(!holdSeat(l, 7, true));
+  assert(holdSeat(l, 7, false));
+  assert(!holdSeat(l, 8, true));
+  // the turn's clock gets short, never longer, and starts once the last throw lies still
+  assertEq(awayClock(60000, 1000, 0, 15000), 16000);
+  assertEq(awayClock(60000, 1000, 4000, 15000), 19000);
+  assertEq(awayClock(9000, 1000, 0, 15000), 9000);
+}
+
+export function test_a_player_comes_back_as_somebody_new() {
+  const l = table();
+  rekeySeat(l, 7, 12);
+  assertEq(people(l), [12, 9]);
+  assertEq(l[0].points, 3);
+  assertEq(l[1].id, BOT);
+  assertEq(renamed(7, 7, 12), 12);
+  // somebody else's throw stays theirs
+  assertEq(renamed(9, 7, 12), 9);
+}
+
+export function test_seats_in_a_saved_game() {
+  const seats = new Map<i64, string>();
+  seats.set(7, "p_ann");
+  assertEq(savedSeat(seats, 7), "p_ann");
+  assertEq(savedSeat(seats, BOT), "");
+  assert(savedSeat(seats, 9) == null);
+  const ids = new Map<string, i64>();
+  ids.set("p_ann", 21);
+  assertEq(restoredId(ids, "p_ann", 0), 21);
+  assertEq(restoredId(ids, "", 1), BOT);
+  // Bo can't come back: the id he was given is the one let go of
+  assertEq(restoredId(ids, "p_bo", 2), seatId(ids, "p_bo", 2));
+  assertEq(lostIds(ids, ["p_ann", "", "p_bo"]), [seatId(ids, "p_bo", 2)]);
+}

@@ -6,16 +6,13 @@
 // One to four players, or one against the computer (BK_BOT). Before the first shot the first player
 // picks the game, anybody may change team, and more may sit down. A shot clock keeps nobody waiting;
 // a player who leaves takes their seat with them. Plain synchronous state, kept inside World.
-import { Round, whole, seatId } from "./round";
+import { Round, whole } from "./round";
+import { awayClock, botName, lostIds, renamed, restoredId, savedSeat } from "./seats";
 import { BkCard, BkMsg, BkShot } from "./protocol";
 import { BK_BOT, BK_PLAYERS, BK_SHOT_MS, BK_AWAY_MS, BK_IDLE_MS, BK_MSG_MS, BK_STEP_MS, BK_PAUSE_MS, BK_LAG, BkGame, BkPlayer, bkShotOk, bkNew, bkSetMode, bkSwitch, bkShot, bkRemove, bkJoin, bkReset, bkSpotNow, bkTurn, bkIndex, bkPlayer, bkBotSpot, bkBotCue } from "../../packages/protocol/src/basket";
 import { BkCue, BkRun, bkStart, bkStep, bkEffective, bkIdealPower, bkSpot, BK_SPOT_COUNT } from "../../packages/protocol/src/basketSim";
 
 const BOT_THINK_MS: number = 1400;
-
-function botName(level: number): string {
-  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
-}
 
 type Taken = {
   by: i64;
@@ -162,7 +159,7 @@ export class BasketRound implements Round {
     if (human.length != 1 || human[0] != id || this.g.begun || this.taken != null) {
       return "det går bara när du är ensam, före första skottet";
     }
-    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+    if (!whole(level, 0, 4)) {
       return "det finns ingen sådan nivå";
     }
     const me = this.g.players[bkIndex(this.g, id as number) as usize];
@@ -216,24 +213,22 @@ export class BasketRound implements Round {
     }
     p.away = on;
     if (this.turnId() == id && this.clock > 0 && on) {
-      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + BK_AWAY_MS);
+      this.clock = awayClock(this.clock, this.now, this.readyAt, BK_AWAY_MS);
     }
     this.v = this.v + 1;
   }
 
   rekey(old: i64, id: i64) {
     for (const p of this.g.players) {
-      if (p.id as i64 == old) {
-        p.id = id as number;
-      }
+      p.id = renamed(p.id as i64, old, id) as number;
     }
     const t = this.taken;
-    if (t != null && t.by == old) {
-      t.by = id;
+    if (t != null) {
+      t.by = renamed(t.by, old, id);
     }
     const s = this.shot;
-    if (s != null && s.by as i64 == old) {
-      s.by = id as number;
+    if (s != null) {
+      s.by = renamed(s.by as i64, old, id) as number;
     }
     this.v = this.v + 1;
   }
@@ -312,11 +307,11 @@ export class BasketRound implements Round {
     }
     const out: SavedSeat[] = [];
     for (const p of this.g.players) {
-      const seat = seats.get(p.id as i64);
-      if (seat == null && p.id != BK_BOT) {
+      const seat = savedSeat(seats, p.id as i64);
+      if (seat == null) {
         return null;
       }
-      out.push({ seat: seat == null ? "" : seat.clone(), name: p.name.clone(), side: p.side, pts: p.pts, shots: p.shots, made: p.made, station: p.station, letters: p.letters, out: p.out });
+      out.push({ seat, name: p.name.clone(), side: p.side, pts: p.pts, shots: p.shots, made: p.made, station: p.station, letters: p.letters, out: p.out });
     }
     const g = this.g;
     const s: Saved = { seats: out, mode: g.mode, level: g.level, cur: g.cur, copy: g.copy, lead: g.lead, queue: g.queue.clone(), team: g.team.clone(), turns: g.turns.clone(), begun: g.begun, shots: g.shots };
@@ -355,8 +350,7 @@ export class BasketRound implements Round {
     const players: BkPlayer[] = [];
     for (let i = 0; i < s.seats.length; i++) {
       const c = s.seats[i];
-      const bot = c.seat == "";
-      players.push({ id: bot ? BK_BOT : seatId(ids, c.seat, i as number) as number, name: c.name.clone(), side: c.side, away: !bot, pts: c.pts, shots: c.shots, made: c.made, station: c.station, letters: c.letters, out: c.out });
+      players.push({ id: restoredId(ids, c.seat, i as number) as number, name: c.name.clone(), side: c.side, away: c.seat != "", pts: c.pts, shots: c.shots, made: c.made, station: c.station, letters: c.letters, out: c.out });
     }
     const g = r.g;
     g.players = players;
@@ -371,10 +365,8 @@ export class BasketRound implements Round {
     g.begun = s.begun;
     g.shots = s.shots;
     r.startClock(now);
-    for (let i = 0; i < s.seats.length; i++) {
-      if (s.seats[i].seat != "" && ids.get(s.seats[i].seat) == null) {
-        r.remove(seatId(ids, s.seats[i].seat, i as number));
-      }
+    for (const id of lostIds(ids, s.seats.map((c) => c.seat.clone()))) {
+      r.remove(id);
     }
     return r.seated().length == 0 ? null : r;
   }
