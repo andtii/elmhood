@@ -1,10 +1,10 @@
 // The garden round each generated house: where its plot ends, the hedge or fence along it, the
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
-// plot is what lies nearest the house: a box round it, cut off half way to the neighbours and at
-// the streets. All from the house's id, so everybody sees the same gardens. Pure, tested.
+// plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
+// streets and at the railway. All from the house's id, so everybody sees the same gardens. Pure, tested.
 import { buildingFacade, chance, frontDoor, isHouse, houseLook, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
-import { siteOf, type Site } from '../site.ts';
+import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 
@@ -110,17 +110,21 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             if (o === b || Math.hypot(o.obb.cx - c[0], o.obb.cz - c[1]) > 70) continue;
             clip(keepOff(b, o, between(b, o)));
         }
-        for (const { it: road } of near.roads) {
-            for (let i = 0; i + 1 < road.pts.length; i++) {
+        const lines = [
+            ...near.roads.map(({ it }) => ({ pts: it.pts, off: verge(it), tag: 'street' })),
+            ...near.rails.map(({ it }) => ({ pts: it.pts, off: TRACK_CLEAR, tag: 'track' })),
+        ];
+        for (const { pts, off: keep, tag } of lines) {
+            for (let i = 0; i + 1 < pts.length; i++) {
                 // the house's nearest corner to the street decides which side of it the garden is
-                let q: XZ = road.pts[i], p: XZ = c, d = Infinity;
+                let q: XZ = pts[i], p: XZ = c, d = Infinity;
                 for (const corner of b.footprint) {
-                    const n = nearestOnSeg(corner[0], corner[1], road.pts[i], road.pts[i + 1]);
+                    const n = nearestOnSeg(corner[0], corner[1], pts[i], pts[i + 1]);
                     if (n.d < d) { d = n.d; q = n.q; p = corner; }
                 }
                 if (d > 30 || d < 0.1) continue;
-                const ux = (p[0] - q[0]) / d, uz = (p[1] - q[1]) / d, off = Math.min(verge(road), d - 0.3);
-                clip({ x: q[0] + ux * off, z: q[1] + uz * off, nx: ux, nz: uz, tag: 'street' });
+                const ux = (p[0] - q[0]) / d, uz = (p[1] - q[1]) / d, off = Math.min(keep, d - 0.3);
+                clip({ x: q[0] + ux * off, z: q[1] + uz * off, nx: ux, nz: uz, tag });
             }
         }
         const { minX, maxX, minZ, maxZ } = t.bounds;
@@ -138,7 +142,10 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         // the path from the door, and the drive, out to the street
         const street = near.street(door.x, door.z);
         const ahead = (from: XZ, dx: number, dz: number, far: number): XZ | null => {
-            for (let d = 1.5; d < far; d += 0.4) if (!inPlot(from[0] + dx * d, from[1] + dz * d)) return [from[0] + dx * (d - 0.3), from[1] + dz * (d - 0.3)];
+            for (let d = 1.5; d < far; d += 0.4) if (!inPlot(from[0] + dx * d, from[1] + dz * d)) {
+                const end: XZ = [from[0] + dx * (d - 0.3), from[1] + dz * (d - 0.3)];
+                return near.onTrack(end[0], end[1], TRACK_CLEAR + 1) ? null : end; // no way out over the railway
+            }
             return null;
         };
         const clear = (a: XZ, e: XZ, w: number) => {

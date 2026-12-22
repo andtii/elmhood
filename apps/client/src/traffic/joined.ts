@@ -2,9 +2,21 @@
 // (town/links.gen.json, @elmhood/traffic links.ts), that town's too, so a car is seen driving on where it is handed
 // over. Asked as one CarView by the drawing, the colliders and the sounds (store.ts `traffic.view`). Each car is in one
 // graph at a time (areas.ts takes it out of the other when it comes), and its id is the same in both.
-import type { CarPose, CarView } from '@elmhood/traffic';
+import type { CarPose, CarView, Graph } from '@elmhood/traffic';
 
 type Cars = CarView['cars'];
+
+/** Where on the roads something is: on the edge `edge` (roads.gen.json id); or, from one edge over to
+ *  the next through a node, `k` (0..1) of the way from `edge` to `to`. */
+export type OnRoad = { edge: string; to: string; k: number };
+
+/** The road `s` metres into a path of the graph. */
+export function onRoad(g: Graph, path: number, s: number): OnRoad {
+    const p = g.paths[path], id = (lane: number) => g.edgeIds[g.paths[lane]?.edge ?? -1] ?? '';
+    if (!p) return { edge: '', to: '', k: 0 };
+    if (!p.conn) return { edge: id(path), to: '', k: 0 };
+    return { edge: id(p.from), to: id(p.next[0] ?? -1), k: Math.max(0, Math.min(1, s / (p.len || 1))) };
+}
 
 export class JoinedView {
     /** the graph the player is on first, then the linked towns' loaded near a link */
@@ -34,11 +46,9 @@ export class JoinedView {
     pose(id: number, t: number, out: CarPose): boolean { return this.of(id)?.pose(id, t, out) ?? false; }
     signals(id: number, v: number): number { return this.of(id)?.signals(id, v) ?? 0; }
 
-    /** The road edge (roads.gen.json id, '' in a junction) car `id` is on, as of its last pose. */
-    edgeOf(id: number): string | null {
+    /** The road car `id` is on, as of its last pose: null when we don't have the car. */
+    roadOf(id: number): OnRoad | null {
         const v = this.of(id), c = v?.cars.get(id);
-        if (!v || !c) return null;
-        const p = v.g.paths[c.cur.lane];
-        return p && p.edge >= 0 ? v.g.edgeIds[p.edge]! : '';
+        return v && c ? onRoad(v.g, c.cur.lane, c.cur.s) : null;
     }
 }
