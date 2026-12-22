@@ -5,7 +5,7 @@ import type { GenTile } from '@elmhood/town-kit';
 import { timed, tiles } from '../meter/timing.ts';
 import { hallsOf } from '../hall/found.ts';
 import { assembleTile, tileJob, type TileObjects } from './tileMeshes.ts';
-import { detailLoaders, streetData } from './tileIndex.ts';
+import { detailLoaders, streetData, edgeWays } from './tileIndex.ts';
 import { letGo } from './letGo.ts';
 import { standStill } from './standStill.ts';
 import { shadersFor } from './shadersAhead.ts';
@@ -29,7 +29,7 @@ const stepOf = (took: { ms: number }) => (label: string, fn: () => void) => () =
 /** A tile's objects (its colliders yet to be made); `shown`: when all of it can be drawn. */
 async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{ objs: TileObjects; shown: Promise<void> }> {
     const streets = streetData.get(t.id), halls = hallsOf(t);
-    const work = await workOn(tileJob(t, detailLoaders.get(t.id)?.keys() ?? [], streets, halls.flatMap((h) => h.cuts ?? [])));
+    const work = await workOn(tileJob(t, detailLoaders.get(t.id)?.keys() ?? [], streets, halls.flatMap((h) => h.cuts ?? []), edgeWays[t.id]));
     reached('worked');
     // a hall's way in (hall/) opens a gap in the generated fences and rails in front of its door
     const { objs, steps } = assembleTile(t, work, halls.flatMap((h) => h.gaps ?? []), streets);

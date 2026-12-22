@@ -14,6 +14,7 @@ import type { Gap } from './nature/gaps.ts';
 import { tileBins } from '../places/routine.ts';
 import { openings } from './gardens/ways.ts';
 import { garageCars } from '../parking/parked.ts';
+import type { Edges } from './gardens/overEdges.ts';
 import { drawGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
@@ -48,9 +49,9 @@ export type TileObjects = {
 export const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', skyHorizon: '#c6dbea' });
 
 /** What the worker is to make of a tile (tileWork.ts). */
-export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = []): TileJob {
+export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = [], edges?: Edges): TileJob {
     const ids = new Set(t.buildings.map((b) => b.id));
-    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && p.door && ids.has(p.b) ? [[p.door.x, p.door.z] as [number, number]] : [])), gardens: !GARDENS_OFF, cuts };
+    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && p.door && ids.has(p.b) ? [[p.door.x, p.door.z] as [number, number]] : [])), gardens: !GARDENS_OFF, edges, cuts };
 }
 
 /** A tile's objects, filled in by `steps`: short ones, to run in order over some frames (slots.ts). */

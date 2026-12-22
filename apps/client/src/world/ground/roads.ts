@@ -388,7 +388,8 @@ const WEARS: readonly (readonly [number, number])[] = [[0, 0.06], [0.2, 0.36], [
 const EARTH = tint('#7f7c62');
 
 /** Draped ribbon along a polyline (mitred joints, round end discs), world-space texture. `worn`: it wears out at its first point, its last. */
-export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95, worn?: readonly [boolean, boolean]) {
+export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95, worn?: readonly [boolean, boolean], over?: 'a' | 'b') {
+    if (over) pts = pastEdge(pts, width, over);
     const hw = width / 2, P: XZ[] = [], ends = [pts[0], pts[pts.length - 1]].filter((_, k) => worn?.[k]);
     const wear = ends.length ? Math.min(WEAR, lengthOf(pts) * WEAR_SHARE / ends.length) : 0;
     /** how much of its width is left at a point */
@@ -410,13 +411,20 @@ export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lif
         const k = wear ? left(p) : 1, c1 = k < 1 ? { r: EARTH.r + (col.r - EARTH.r) * k, g: EARTH.g + (col.g - EARTH.g) * k, b: EARTH.b + (col.b - EARTH.b) * k } : col;
         const ox = -tz * hw * k / cosHalf, oz = tx * hw * k / cosHalf;
         const row: Edge = [[p[0] - ox, p[1] - oz, c1], [p[0] + ox, p[1] + oz, c1]];
-        if (prev) laid(b, g, [prev[0], prev[1], row[1], row[0]], lift, type, rough);
+        if (prev) laid(b, g, [prev[0], prev[1], row[1], row[0]], lift, type, rough, !!over);
         prev = row;
     }
-    [P[0], P[P.length - 1]].forEach((e, k) => { if (!worn?.[k]) disc(b, g, e, hw, lift, col, type, rough); });
+    [P[0], P[P.length - 1]].forEach((e, k) => { if (!worn?.[k] && over !== 'ab'[k]) disc(b, g, e, hw, lift, col, type, rough); });
 }
 
 const lengthOf = (pts: readonly XZ[]) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+
+/** The line with its end at the tile's edge drawn on over it, as far as a way that crosses it at a slant is wide there: what is outside is cut away. */
+function pastEdge(pts: readonly XZ[], width: number, end: 'a' | 'b'): XZ[] {
+    const p = end === 'a' ? [...pts].reverse() : [...pts], q = p[p.length - 1], d = dir(p[p.length - 2], q);
+    p[p.length - 1] = [q[0] + d[0] * width, q[1] + d[1] * width];
+    return end === 'a' ? p.reverse() : p;
+}
 
 /** The points of a line, with one at each step of the wear at the ends that wear out. */
 function wearPoints(pts: readonly XZ[], wear: number, worn: readonly [boolean, boolean]): XZ[] {
@@ -436,10 +444,11 @@ type Corner = readonly [number, number, Tint];
 type Edge = [Corner, Corner];
 
 /** Lays convex `p` on the ground: as it is where that lies on the ground, else (the ground would come up through it, or lie
- *  more than HOLLOW under it: the foot of a bank) cut where the ground folds. */
-function laid(b: SurfaceBuilder, g: Grid, p: Corner[], lift: number, type: number, rough: number) {
+ *  more than HOLLOW under it: the foot of a bank) cut where the ground folds. `inside`: only what of it is in the tile. */
+function laid(b: SurfaceBuilder, g: Grid, p: Corner[], lift: number, type: number, rough: number, inside = false) {
     const y = p.map(([x, z]) => sampleGrid(g, x, z)), whole: Poly = p.map(([x, z, c]) => [x, 0, z, c.r, c.g, c.b]);
-    let pieces = [whole], off = false;
+    const [x0, z0] = g.origin, x1 = x0 + (g.n - 1) * g.step, z1 = z0 + (g.n - 1) * g.step;
+    let pieces = [whole], off = inside && p.some(([x, z]) => x < x0 || x > x1 || z < z0 || z > z1);
     // each of its triangles as it would be drawn, against the ground at every fold under it
     for (let k = 1; k + 1 < p.length && !off; k++) {
         const [a, q, r] = [p[0], p[k], p[k + 1]], ux = q[0] - a[0], uz = q[1] - a[1], vx = r[0] - a[0], vz = r[1] - a[1], d = ux * vz - uz * vx, uy = y[k] - y[0], vy = y[k + 1] - y[0];
@@ -453,9 +462,8 @@ function laid(b: SurfaceBuilder, g: Grid, p: Corner[], lift: number, type: numbe
         pieces = [];
         onTriangles(g, whole, (q) => pieces.push(q));
         // and what of it is outside the tile, as it is
-        const [x0, z0] = g.origin, x1 = x0 + (g.n - 1) * g.step, z1 = z0 + (g.n - 1) * g.step;
         let rest = whole;
-        for (const [a, c] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]] as [XZ, XZ][]) {
+        if (!inside) for (const [a, c] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]] as [XZ, XZ][]) {
             const out = side(rest, a, c, -1);
             if (out.length > 2) pieces.push(out);
             rest = side(rest, a, c, 1);

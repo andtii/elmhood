@@ -9,6 +9,11 @@ declare module 'virtual:walknets' {
     const towns: Record<string, () => Promise<{ default: Record<'walk' | 'ride', import('@elmhood/walk').NetJson> & { people: number } }>>;
     export default towns;
 }
+/** The gardens' ways that go on over their tile's edge, by tile (vite.config.ts, `edgeWays`). */
+declare module 'virtual:edge-ways' {
+    const ways: Record<string, import('./world/gardens/overEdges.ts').Edges>;
+    export default ways;
+}
 /** A list of tiles: each one's tile.gen.json and streets.gen.json, fetched when it is (vite.config.ts, `tileLists`). */
 type TileList = Record<string, [() => Promise<import('@elmhood/town-kit').GenTile>, (() => Promise<import('./world/ground/streetPaint.ts').StreetData>) | null]>;
 /** Älmhult's tiles. */

@@ -9,7 +9,7 @@ import { DRIVE } from '../ground/carriageway.ts';
 import { StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { Garden, Strip } from './plan.ts';
-import { toStreet } from './ways.ts';
+import { toStreet, type Beyond } from './ways.ts';
 
 /** How wide such a drive is, and how far out from the door before it may turn: a car's place (m). */
 const WIDE = 2.8, OUT = 5.4, CAR = 5;
@@ -20,7 +20,7 @@ export const garagesOf = (s: StreetData | undefined): string[] => (s?.bays ?? []
 const under = (strips: readonly Strip[], x: number, z: number) => strips.some((s) => s.kind === 'drive' && !s.open && distToLine([x, z], [s.a, s.b]) < s.w / 2);
 
 /** Lays them: in the garden the garage stands in, else as ground of its own. A garden that was seen keeps what was said of it. */
-export function garageDrives(garages: readonly string[], t: GenTile, skip: (id: string) => boolean, site: Site, gardens: readonly Garden[]): Garden[] {
+export function garageDrives(garages: readonly string[], t: GenTile, skip: (id: string) => boolean, site: Site, gardens: readonly Garden[], beyond?: Beyond): Garden[] {
     const out: Garden[] = [], ids = new Set(garages), seen = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id));
     for (const b of t.buildings) {
         if (!ids.has(b.id) || skip(b.id) || isHouse(b)) continue;
@@ -31,7 +31,7 @@ export function garageDrives(garages: readonly string[], t: GenTile, skip: (id: 
         if ([0.6, 1.8, 3, 4.2, OUT].some((u) => [-1.2, 0, 1.2].some((v) => near.inHouse(...at(u, v)) || near.atPoint(...at(u, v), 0.4)))) continue;
         // (no farther than the street, where that is nearer)
         const end = [1, 2, 3, 4, 5].find((u) => near.onPaving(...at(u))) ?? OUT;
-        const way = toStreet({ a: at(0.3), b: at(end), w: WIDE, kind: 'drive', v: 0.5, paving: g?.strips.find((s) => s.kind === 'drive')?.paving }, near, t.bounds, gardens.filter((o) => o !== g).map((o) => o.plot));
+        const way = toStreet({ a: at(0.3), b: at(end), w: WIDE, kind: 'drive', v: 0.5, paving: g?.strips.find((s) => s.kind === 'drive')?.paving }, near, t.bounds, gardens.filter((o) => o !== g).map((o) => o.plot), beyond);
         if (!way || way === 'hedge' || way.some((s) => s.open)) continue;
         // (no fruit tree in it)
         for (const o of gardens) if (!seen.has(o.id)) o.things = o.things.filter((x) => x.kind !== 'tree' || !way.some((s) => distToLine([x.x, x.z], [s.a, s.b]) < s.w / 2 + 0.3));

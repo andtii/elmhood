@@ -5,7 +5,8 @@
 import { MeshBuilder, mainGate, placeOpenings, buildingFacade, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
-import { waysOut } from './ways.ts';
+import { waysOut, type Beyond } from './ways.ts';
+import { comingIn, goesOn, type Edges } from './overEdges.ts';
 import { garageDrives } from './garageDrives.ts';
 import { cornersOf } from './models.ts';
 import { sampleGrid } from '../terrain.ts';
@@ -23,7 +24,7 @@ export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' 
 export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: number; v: number; /** a tree's kind (nature/placement.ts), a fruit tree unless said */ hint?: string };
 export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
 /** A strip of paving from a to b. */
-export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean; /** it ends at the tile's edge, and its street lies farther on in the next one (ways.ts) */ open?: boolean };
+export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean; /** it ends at the tile's edge, and its street lies farther on in the next one (ways.ts) */ open?: boolean; /** at this end it goes on in the next tile (overEdges.ts) */ over?: 'a' | 'b' };
 export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[] };
 
 /** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
@@ -146,15 +147,15 @@ function mailbox(g: Garden, site: Site, sides: StreetSides, inWay: (p: XZ, r: nu
     return undefined;
 }
 
-/** `garages`: those by themselves that a drive goes to (garageDrives.ts). */
-export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t), garages: readonly string[] = []): Garden[] {
+/** The gardens with their ways to the street; what is laid afterwards goes by them (planGardens). `only`: these houses' plots and ways, and nothing else in them. */
+export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, beyond?: Beyond, only?: (b: GenBuilding) => boolean) {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
-    const houses = others.filter((b) => isHouse(b) && !skip(b.id));
+    const houses = others.filter((b) => isHouse(b) && !skip(b.id) && (!only || only(b)));
     const out: Garden[] = [], sides = new StreetSides(t, DRIVE);
 
     for (const b of houses) {
         const c: XZ = [b.obb.cx, b.obb.cz], near = site.near(c[0], c[1], 45);
-        const f = buildingFacade(b, { ...site.door(b), style: houseLook(b).style });
+        const f = buildingFacade(b, { ...site.door(b), ...(only ? { against: undefined } : {}), style: houseLook(b).style });
         const door = f && frontDoor(b, f);
         if (!door) continue;
         const r = (salt: string) => chance(b.id, salt);
@@ -256,6 +257,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             }
             break;
         }
+        if (only) { out.push(g); continue; }
         // the hedge or fence; before a house whose garden was seen only what was said of its sides
         /** What is said of the edge from p to q: the plot's left or right side as seen from the street; at the back what the id gives. */
         const seenLine = (tag: string, p: XZ, q: XZ) => {
@@ -352,7 +354,13 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         out.push(g);
     }
     oneFence(out, (g) => !!houses.find((o) => o.id === g.id)!.garden);
-    waysOut(out, site, t.bounds);
+    waysOut(out, site, t.bounds, beyond);
+    return { out, houses, sides };
+}
+
+/** `garages`: those by themselves that a drive goes to (garageDrives.ts); `edges`: the ways that go on over the tile's edges (overEdges.ts). */
+export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t), garages: readonly string[] = [], edges?: Edges): Garden[] {
+    const beyond = goesOn(edges), { out, houses, sides } = layOut(t, skip, site, beyond);
     // a door that has no way straight out, or only one out of the tile that ends in the grass there: a path round what stands there
     for (const g of out) {
         const d = g.doors?.[0], b = houses.find((o) => o.id === g.id)!;
@@ -367,7 +375,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const v = chance(b.id, 'path'), all: XZ[] = [[d.x, d.z], ...pts];
         for (let i = 1; i < all.length; i++) g.strips.push({ a: all[i - 1]!, b: all[i]!, w: 1.1, kind: 'path', v });
     }
-    const lone = garageDrives(garages, t, skip, site, out);
+    const lone = [...garageDrives(garages, t, skip, site, out, beyond), ...comingIn(edges)];
     const ways = [...out, ...lone].flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
     for (const g of out) {
         const b = houses.find((o) => o.id === g.id)!;

@@ -6,6 +6,7 @@ import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
+import type { Edges } from './gardens/overEdges.ts';
 import { binsOf, type Bins } from '../places/routine.ts';
 import { stallsOf, type Stall } from '../parking/parked.ts';
 import { carsAt, garagesOf } from './gardens/garageDrives.ts';
@@ -24,6 +25,8 @@ export type TileJob = {
     /** where shops have fronts of their own, by their doors: no steps or porch there */
     shops: XZ[];
     gardens: boolean;
+    /** the gardens' ways that go on over its edges (gardens/overEdges.ts) */
+    edges?: Edges;
     /** where a hall has the terrain left out (a stairwell) */
     cuts?: Cut[];
 };
@@ -60,7 +63,7 @@ export const FRONT = 4;
 /** The physics takes about a millisecond for a thousand triangles (on a fast computer). */
 const PIECE = 6000;
 
-export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts: halls = [] }: TileJob): TileWork {
+export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges, cuts: halls = [] }: TileJob): TileWork {
     const skip = new Set(hand), shopAt = (x: number, z: number) => shops.some((p) => Math.hypot(p[0] - x, p[1] - z) < FRONT);
     const g = t.terrain[0], n = g.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
@@ -81,7 +84,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     tg.computeVertexNormals();
 
     const site = siteOf(t, streets ? standingIn(streets) : []);
-    const gardens = garden ? planGardens(t, (id) => skip.has(id), site, garagesOf(streets)) : [];
+    const gardens = garden ? planGardens(t, (id) => skip.has(id), site, garagesOf(streets), edges) : [];
     // a garage with a car parked before it (parking/) has that one
     const garageCars = streets && garden ? carsAt(t, streets, gardens, site) : [];
     if (streets) clearBays(gardens, streets, garageCars);

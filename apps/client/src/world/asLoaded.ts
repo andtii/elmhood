@@ -1,0 +1,36 @@
+// A tile as the game has it: its data (tile.gen.json) with what was seen of its houses, streets and paths. The page does it as a
+// tile loads (tileIndex.ts), and whatever looks at the town without a page (tools/scripts: the audit, the mid blocks, the ways over
+// the tiles' edges) does the same. Its lakes, clearings and benches come beside it. Pure.
+import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
+import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
+import { pavementsOf } from '../../../../packages/protocol/src/pavements.ts';
+import { villaFronts } from '../../../../packages/protocol/src/villaFronts.ts';
+import { applyLooks, isVilla, openingsFit, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../../../packages/town-kit/src/index.ts';
+import type { fromMiddle } from './stream/towns.ts';
+import { DRIVE } from './ground/carriageway.ts';
+
+export type Known = {
+    /** what was seen of its houses (town/tiles/<id>/looks.ts) */
+    looks?: HouseLooks;
+    /** is this one drawn by hand? */
+    hand: (id: string) => boolean;
+    /** the buildings with a shop or another place in them: each stays one house (town-kit's split-rows.ts) */
+    taken: ReadonlySet<string>;
+    /** how far it lies from its town's middle (stream/towns.ts fromMiddle) */
+    middle: ReturnType<typeof fromMiddle>;
+};
+
+const homesOf = (t: GenTile, k: Known) => splitRows(applyLooks(t.buildings, k.looks, t.terrain[0]), (b) => k.hand(b) || k.taken.has(b));
+const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(trolleySheds(homes, t.areas), k.hand, k.middle);
+
+/** Its buildings alone. */
+export const buildingsAsLoaded = (t: GenTile, k: Known): GenBuilding[] => refined(homesOf(t, k), t, k);
+
+/** All of it; `town`: the key of the region's town it is in ('' for Älmhult). */
+export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
+    // its streets' pavements as they are, before the hedges stand off them, and no paving before the villas
+    const seen = villaFronts(pavementsOf(town, { ...t, buildings: homesOf(t, k) }, DRIVE), (b) => isVilla(b) && !k.hand(b.id) && !k.taken.has(b.id));
+    // its paths led on to the doors and streets they stop short of, before the hedges open for them
+    const tile = { ...seen, roads: pathsOn(seen, DRIVE) };
+    return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: openingsFit(refined(tile.buildings, tile, k), t.terrain[0]) };
+}
