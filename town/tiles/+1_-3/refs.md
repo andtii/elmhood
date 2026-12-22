@@ -168,6 +168,7 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - `w1409340099`'s ridge is 2.6 m higher than the laser has it: the window seen in its gable to Tallgatan reaches some 6.4 m up, over where the laser
   puts the ridge, so walls and roof go by eye.
 - The gates in the fences of `w1409184794`, `w1409184797`, `w1409228010` and `w1409347764` were seen; that they are as high as the fences is taken for likely.
+- `w1409228012`'s eaves go by eye, and `roofHeight` puts its ridge where the laser's points have it (some 8.1 m over the floor); it goes when the tile has that roof measured.
 - The laser took `w1409347764`'s walls 1.5 m higher than they are seen (its dormer, likely): they go by eye.
 - The map has `w1409178995`'s porch as a building of its own on the next tile, so its door stands beside that.
 - `w1409178995`'s outline is shorter to the street than the house looks (7 m, not 10). Its balcony over the porch is left out.
