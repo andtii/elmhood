@@ -1,8 +1,9 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
-// x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Themes from Älmhult: the station, the
-// water tower, the flat packs, Möckeln, a football goal, Linné's flowers, the bridge, the moose, hide and
-// seek, a windmill, a loop, winter ice, rabbits, the town bus, the radio, Stortorget, the cinnamon
-// bun, and the town sign. sim.test.ts plays every one of them through.
+// x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
+// here are the first course's that are left, their themes from Älmhult: the flat packs, Möckeln, a
+// football goal, Linné's flowers, the bridge, the moose, hide and seek, a windmill, a loop, winter ice,
+// rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
+// every one of them through.
 import type { Hole, P2 } from './course.ts';
 import { arc, rect } from './holes/shapes.ts';
 
@@ -20,29 +21,6 @@ const bunSpiral = (): P2[] => {
 };
 
 const FIRST: Hole[] = [
-    {
-        n: 1, name: 'Tuff tuff, bommen ner!', theme: 'station', par: 2,
-        rings: [rect(-0.6, 0, 0.6, 7.4)],
-        // the level crossing: two barriers that come down while the train goes by
-        movers: [
-            { k: 'gate', p0: [0, 3.15], len: 0.56, r: 0.035, period: 9, on: 3.6, look: 'boom' },
-            { k: 'gate', p0: [0, 4.25], len: 0.56, r: 0.035, period: 9, on: 3.6, look: 'boom' },
-            { k: 'run', p0: [-2.1, 3.7], p1: [2.1, 3.7], len: 0.34, r: 0.17, period: 9, phase: -0.8, on: 2.0, look: 'train' },
-        ],
-        tee: [0, 0.6], cup: [0, 6.6], line: [[0, 0.6], [0, 6.6]],
-    },
-    {
-        n: 2, name: 'Plask i tornet', theme: 'tower', par: 3,
-        rings: [rect(-0.55, 0, 0.55, 3.62), [[-1.7, 4.45], [1.7, 4.45], [1.7, 7.45], [-1.7, 7.45]]],
-        zones: [
-            { k: 'ramp', box: [-0.55, 2.0, 0.55, 3.3], along: 'y', rise: 0.32 },
-            { k: 'hill', c: [0.7, 6.55, 0.6], h: -0.07 },
-        ],
-        // up the ramp and in at the tower's door, down the pipe on its other side
-        tunnels: [{ a: [0, 3.48], ar: 0.15, to: [{ b: [-1.25, 4.75], dir: 0.55 }], need: 1.1, keep: 0.6, look: 'tower' }],
-        posts: [[-0.3, 6.0, 0.12]],
-        tee: [0, 0.6], cup: [0.7, 6.55], line: [[0, 0.6], [0, 3.5], [-1.25, 4.75], [0.7, 6.55]],
-    },
     {
         n: 3, name: 'Platta paket, raka puttar', theme: 'flatpack', par: 3,
         rings: [rect(-1.2, 0, 1.2, 7.4)],
@@ -197,7 +175,6 @@ const FIRST: Hole[] = [
     },
 ];
 
-// A hole made anew is a file of its own, holes/hNN.ts, and takes its number's place.
+// A hole made anew is a file of its own, holes/hNN.ts, and takes its number's place; what only the old one used goes with it.
 const files = import.meta.glob<Hole>('./holes/h[0-9][0-9].ts', { eager: true, import: 'default' });
-const anew = new Map(Object.values(files).map((h) => [h.n, h]));
-export const HOLES: Hole[] = FIRST.map((h) => anew.get(h.n) ?? h);
+export const HOLES: Hole[] = [...new Map([...FIRST, ...Object.values(files)].map((h) => [h.n, h])).values()].sort((a, b) => a.n - b.n);

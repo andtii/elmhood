@@ -47,7 +47,7 @@ export const sounds = {
 
 /** A theme's own sound when the ball meets its thing (a mover or the theme's tunnel). */
 export function themeSound(theme: string, look: string) {
-    if (look === 'train' || look === 'boom') sounds.crossing();
+    if (look === 'boom') sounds.crossing();
     else if (look === 'duck') sounds.quack();
     else if (look === 'leg') sounds.moose();
     else if (look === 'bus') sounds.horn();

@@ -34,7 +34,6 @@ export function bench(h: Hole, wood = true) {
         }
         for (let j = 0; wood && j < 12; j++) pine(m, side * j * 0.6, -0.65, -9 - Math.sin(j), 1.6 + Math.cos(j * side) * 0.8, 0);
     }
-    if (wood && h.theme === 'station') crossing(m);
     return m.mesh();
 }
 
@@ -52,9 +51,7 @@ export function putter() {
 export function bulbs(h: Hole) {
     const m = new Model();
     const add = (x: number, y: number, d: number) => m.oval('#ffe699', [x, heightOf(h, x, y) + d, -y], [0.026, 0.026, 0.026]);
-    if (h.theme === 'station') {
-        for (const side of [-1, 1]) add(side * 0.82, 2.95, 0.5);
-    } else if (h.theme === 'bun')
+    if (h.theme === 'bun')
         h.walls![0]!.forEach(([x, y], i) => {
             if (i % 2 === 0) add(x, y, 0.136);
         });
@@ -78,34 +75,4 @@ export function bulbs(h: Hole) {
     const mesh = m.mesh();
     mesh.material.emissive.set('#ff9d27');
     return mesh;
-}
-
-/** Enamel arch and brass lintels on each miniature tunnel. */
-function crossing(m: Model) {
-    for (const s of [-1, 1]) {
-        const x = s * 2.1;
-        m.block('#63392d', [x, 0.32, -3.285], [0.46, 0.65, 0.045]);
-        m.block('#201e29', [x, 0.18, -3.25], [0.38, 0.36, 0.04]);
-        m.block('#ffc671', [x, 0.57, -3.24], [0.79, 0.05, 0.06]);
-        m.block('#333341', [x, 0.64, -3.64], [0.83, 0.1, 1.05]);
-        for (let i = 0; i < 11; i++) {
-            const a = (i * Math.PI) / 10;
-            m.block(i % 2 ? '#e79b68' : '#ffce98', [x + 0.233 * Math.cos(a), 0.28 + 0.233 * Math.sin(a), -3.21], [0.086, 0.066, 0.075], [0, 0, a]);
-        }
-        for (const side of [-1, 1])
-            for (let i = 0; i < 4; i++) {
-                m.block('#df8a57', [x + side * 0.233, 0.032 + i * 0.069, -3.21], [0.086, 0.064, 0.075]);
-            }
-        for (const dx of [-0.32, 0.32]) {
-            m.block('#803d2a', [x + dx, 0.23, -3.25], [0.11, 0.57, 0.11]);
-            m.block('#f7bb74', [x + dx, 0.5, -3.25], [0.145, 0.046, 0.15]);
-        }
-        for (let i = 0; i < 7; i++) {
-            m.block('#e99b54', [x - 0.32 + i * 0.105, 0.61, -3.14], [0.054, 0.054, 0.04]);
-        }
-    }
-    for (const dx of [-0.32, -0.17, 0.17, 0.32]) {
-        m.block('#ffe1a0', [1.6 + dx, 0.14, -5.58], [0.09, 0.24, 0.02]);
-        m.block('#aa5231', [1.6 + dx, 0.14, -5.56], [0.012, 0.24, 0.01]);
-    }
 }
