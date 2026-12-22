@@ -7,6 +7,7 @@ import { pavementsOf } from '../../../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../../../packages/protocol/src/villaFronts.ts';
 import { applyLooks, floorsUp, isVilla, openingsFit, refineBuildings, roomsFit, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks, type XZ } from '../../../../packages/town-kit/src/index.ts';
 import type { fromMiddle } from './stream/towns.ts';
+import { lotWays, type LotStreets } from './lotWays.ts';
 import { DRIVE } from './ground/carriageway.ts';
 
 export type Known = {
@@ -19,6 +20,8 @@ export type Known = {
     /** how far it lies from its town's middle (stream/towns.ts fromMiddle) */
     middle: ReturnType<typeof fromMiddle>;
     /** what a paving strip has before it where its house stands over the tile's edge (gardens/overEdges.ts `frontsOf`) */
+    /** what of its streets the ways in to its car parks go by (streets.gen.json) */
+    streets?: LotStreets;
     fronts?: (strip: string, i: number, p: XZ) => boolean | undefined;
 };
 
@@ -37,5 +40,7 @@ export function asLoaded(t: GenTile, town: string, k: Known): GenTile {
     const seen = villaFronts(pavementsOf(town, { ...t, buildings: homesOf(t, k) }, DRIVE), (b) => hasFront(b, k), k.fronts);
     // its paths led on to the doors and streets they stop short of, before the hedges open for them
     const tile = { ...seen, roads: pathsOn(seen, DRIVE) };
-    return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: roomsFit(openingsFit(refined(tile.buildings, tile, k), t.terrain[0]), t.terrain[0], tile.roads) };
+    // a way in to the car parks the map has shut in (lotWays.ts), before the gardens and all else that keeps off asphalt
+    const done: GenTile = { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: roomsFit(openingsFit(refined(tile.buildings, tile, k), t.terrain[0]), t.terrain[0], tile.roads) };
+    return lotWays(done, DRIVE, k.streets);
 }
