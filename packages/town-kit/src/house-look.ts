@@ -6,7 +6,7 @@ import { Color } from 'three';
 import type { GenBuilding, XZ } from './types.ts';
 import { FacadeStyle, facadeStyle, buildingSeed } from './facade.ts';
 import { hashString } from '../../protocol/src/hash.ts';
-import { parseColour } from './palette.ts';
+import { parseColour, roofColour, wallColour } from './palette.ts';
 import { villaAreas } from './villa-areas.ts';
 
 /** A number 0..1 from a building's id. */
@@ -137,6 +137,14 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
   // (a home cut out of one outline has its row: split-rows.ts)
   for (const [b, all] of row) b.row ??= all.reduce((s, m) => (m.id < s ? m.id : s), b.id);
   villaAreas(out, skip, middle);
+  // a row's sheds were built with it: all alike, its colours where nobody has said theirs (beside brick, one of the wooden ones)
+  const leaders = new Map(out.map((b) => [b.id, b]));
+  for (const b of out) {
+    if (!b.rowShed || skip(b.id)) continue;
+    const of = leaders.get(b.rowShed), wood = of && of.walls !== 'brick' ? of.colour : undefined;
+    b.colour ??= wood ?? `#${wallColour({ id: b.rowShed, kind: 'shed' }).getHexString()}`;
+    b.roofColour ??= of?.roofColour ?? `#${roofColour({ id: b.rowShed, roof: { shape: 'gabled' } }).getHexString()}`;
+  }
 
   for (const b of out) {
     if (skip(b.id) || b.heightSource !== 'default') continue;

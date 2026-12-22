@@ -187,7 +187,7 @@ export type BuildingOptions = {
 export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): WallFacade | undefined {
   const style = opts.style === false ? 0 : opts.style ?? facadeStyle(b);
   if (!style) return undefined;
-  const seed = buildingSeed(b.id);
+  const seed = buildingSeed(b.rowShed ?? b.id); // a row's sheds: one door, in one place
   const levels = facadeLevels(b, style);
   // a house as seen (looks.ts): its glazing bars, trim, door and boards ride in the style (seen-facade.ts)
   const house = style === FacadeStyle.House || style === FacadeStyle.BrickHouse;

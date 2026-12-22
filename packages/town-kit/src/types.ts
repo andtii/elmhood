@@ -19,6 +19,8 @@ export type GenBuilding = {
   area: number;
   /** houses in a row share one look: the row's id (house-look.ts) */
   row?: string;
+  /** a shed that stands one to each home of a row: the row's id, whose look it has (homes-counted.ts) */
+  rowShed?: string;
   /** how many homes the outline is, as seen (looks.ts): split-rows.ts cuts it into them; 1: it is one */
   homes?: number;
   /** what each of them has of its own (looks.ts), from the left as seen from the street: split-rows.ts puts it on them */
