@@ -367,7 +367,8 @@ export function aim(b: PBall, tx: number, ty: number, speed: number, sp: number,
     const vx = v * dx / d, vy = v * dy / d;
     let lo = down ? -6 : -1.5, hi = 7;
     let shot: PBall = { x: b.x, y: b.y, h: b.h, vx, vy, vh: lo, sp };
-    for (let k = 0; k < 22; k++) {
+    // 16 halvings resolve the launch velocity to 0.0002 m/s, well below a millimetre over the flight.
+    for (let k = 0; k < 16; k++) {
       const mid = (lo + hi) / 2;
       shot = { x: b.x, y: b.y, h: b.h, vx, vy, vh: mid, sp };
       const l = landing(shot);
@@ -406,7 +407,7 @@ export function stepPingis(m: PMatch, pads: (Pad | null)[], dt: number) {
     m.wait -= dt;
     if (m.wait <= 0) {
       setServe(m);
-      m.wait = 1.4;
+      m.wait = 1.15;
     }
     return;
   }
@@ -790,14 +791,16 @@ function botMisses(m: PMatch): boolean {
   } else if (m.shot == EV_SKAR) {
     p += 0.06;
   }
-  return rnd(m) < Math.min(0.75, p);
+  // Pull the computer wide before changing direction. A stretched block is less reliable.
+  const stretch = Math.abs(m.ball.y - m.p[m.turn].y);
+  return rnd(m) < Math.min(0.75, p + Math.max(0, stretch - 0.28) * 0.45);
 }
 
 /** `i` hits the ball back. */
 function hit(m: PMatch, i: number, pad: Pad | null) {
   const q = m.p[i], b = m.ball, f = facing(q.end);
   const spIn = b.sp;
-  const high = b.h > TOP + 0.42;
+  const high = b.h > TOP + 0.32;
   let kind = EV_HIT;
   let tx = 0, ty = 0, wide = 0;
   const next = nextAfterHit(m, i);
@@ -806,6 +809,12 @@ function hit(m: PMatch, i: number, pad: Pad | null) {
     kind = skruv ? (high ? EV_SMASH : EV_SKRUV) : skar ? EV_SKAR : EV_HIT;
     // the swing aims: the hand's way across, and where on the racket the ball meets it
     ty = clamp(q.vy * 0.2 + (b.y - q.y) * 0.45, -HALF_W + 0.12, HALF_W - 0.12);
+    // Two passive blocks used to converge to the centre forever. In a fast
+    // exchange between people a square block carries down the line. Moving
+    // the hand still steers it, and centring on the new line covers it.
+    if (next >= 0 && m.p[next].human && kind == EV_HIT && m.rally >= 6 && Math.abs(q.vy) < 0.1 && Math.abs(q.y) < 0.1) {
+      ty = (b.y < 0 ? -1 : 1) * (HALF_W - 0.08);
+    }
     // up the screen is long, down is short
     const depth = clamp(0.78 - pad.my * 0.4, 0.32, 1.2);
     tx = f * depth;
@@ -838,14 +847,17 @@ function hit(m: PMatch, i: number, pad: Pad | null) {
   }
   const sp = kind == EV_SMASH ? 0.35 : kind == EV_SKRUV ? 1 : kind == EV_SKAR ? -1 : 0.2;
   let lift = 0;
-  if (kind == EV_HIT && Math.abs(spIn) > 0.55) {
+  if (kind == EV_HIT && Math.abs(spIn) > 0.44) {
     // a plain return of a heavily spun ball pops up
-    speed *= 0.78;
-    tx = f * Math.max(Math.abs(tx), 0.9);
+    // A bounce retains only 55% of the spin, with further decay in flight.
+    // The soft block sits up short on the table so the next player can attack.
+    speed = 2.45;
+    tx = f * 0.55;
   }
   if (pad != null) {
     // a hard shot can go wrong: wide, long, or into the net against backspin
-    const risk = kind == EV_SMASH ? 0.2 : kind == EV_SKRUV ? 0.16 : kind == EV_SKAR ? 0.06 : 0;
+    const base = kind == EV_SMASH ? 0.2 : kind == EV_SKRUV ? 0.16 : kind == EV_SKAR ? 0.06 : 0;
+    const risk = base * (1 + 0.6 * Math.abs(b.y - q.y) / REACH);
     ty += wobble(m) * risk * 2.4;
     tx += (wobble(m) * risk * 3.2 + (kind == EV_SKRUV ? 0.15 : 0)) * f;
     if (kind == EV_SKRUV || kind == EV_SMASH) {
@@ -890,7 +902,7 @@ function nextAfterHit(m: PMatch, i: number): number {
 function fault(m: PMatch, who0: number, why: number) {
   const who = who0 < -1 ? -2 - who0 : who0;
   m.phase = P_POINT;
-  m.wait = 1.5;
+  m.wait = 1.05;
   m.lost = who;
   m.why = why;
   m.turn = -1;

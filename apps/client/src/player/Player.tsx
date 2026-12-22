@@ -102,7 +102,6 @@ import { arcadePress, arcadeUi } from '../arcade/store.ts';
 import { court } from '../court/session.ts';
 import { bad } from '../badminton/session.ts';
 import { courtCam } from '../court/Court.tsx';
-import { pingisCam } from '../pingis/Pingis.tsx';
 import { pingis } from '../pingis/session.ts';
 import { elljus, trackTick } from '../elljus/state.ts';
 import { skateTick, skating } from '../skating/state.ts';
@@ -812,7 +811,6 @@ export const Player = component((ctx) => {
         if (pilot.liftCam(cam)) avatar.group.visible = false;
         if (pinCamera(cam)) avatar.group.visible = false;
         if (courtCam(cam)) avatar.group.visible = false;
-        if (pingisCam(cam)) avatar.group.visible = false;
         seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
     });
 
