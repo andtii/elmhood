@@ -9,7 +9,7 @@ import { segMeet } from './segMeet.ts';
 import { nearestOnSeg, outsideDist } from './segment.ts';
 import { STREET, type XZ } from './street.ts';
 
-type Road = { kind: string; width: number; pts: XZ[]; surface?: string; sidewalk?: string; h?: number[]; bridge?: boolean; tunnel?: boolean };
+type Road = { kind: string; width: number; pts: XZ[]; surface?: string; sidewalk?: string; kerb?: false; h?: number[]; bridge?: boolean; tunnel?: boolean };
 type Ring = { ring: XZ[]; holes?: XZ[][] };
 export type Barrier = { id?: string; kind: string; h: number; pts: XZ[]; /** what its colours come from (default: its id and place) */ seed?: string };
 export type StreetTile<B extends Barrier = Barrier> = { roads: Road[]; areas: (Ring & { kind: string })[]; buildings: { footprint: XZ[] }[]; barriers?: B[] };

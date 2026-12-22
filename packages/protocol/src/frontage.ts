@@ -13,10 +13,10 @@ export const BUILT_UP_LAND = new Set(['residential', 'commercial', 'industrial',
 export type PaveSides = 'both' | 'left' | 'right' | null;
 
 /** A drivable road piece: kerbed or not, and which sides have a raised pavement. */
-export function streetEdges(r: { kind: string; surface?: string; sidewalk?: string }, builtUp: boolean): { kerb: boolean; pave: PaveSides } {
+export function streetEdges(r: { kind: string; surface?: string; sidewalk?: string; /** the asphalt just ends (pavements.ts) */ kerb?: false }, builtUp: boolean): { kerb: boolean; pave: PaveSides } {
     const sw = r.sidewalk;
     const tagged = sw === 'both' || sw === 'left' || sw === 'right';
-    const kerb = KERBED_ROADS.has(r.kind) && !GRAVEL_SURFACES.has(r.surface ?? '') && (tagged || builtUp);
+    const kerb = r.kerb !== false && KERBED_ROADS.has(r.kind) && !GRAVEL_SURFACES.has(r.surface ?? '') && (tagged || builtUp);
     let pave: PaveSides = null;
     if (kerb) pave = tagged ? (sw as PaveSides) : sw === undefined && builtUp && r.kind !== 'unclassified' ? 'both' : null;
     return { kerb, pave };

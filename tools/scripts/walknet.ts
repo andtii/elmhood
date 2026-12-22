@@ -23,6 +23,7 @@ import { isHouse } from '../../packages/town-kit/src/house-look.ts';
 import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
+import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.ts';
 import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
@@ -533,10 +534,10 @@ export function readTown(root: string, key = ''): { roads: Roads; tiles: NetTile
         const streets = join(root, 'town/tiles', id, 'streets.gen.json');
         const t = { ...JSON.parse(readFileSync(f, 'utf8')), ...(existsSync(streets) ? (({ signs, things }) => ({ signs, things }))(JSON.parse(readFileSync(streets, 'utf8'))) : {}) } as NetTile;
         // with the benches it puts up itself, as the client has them
-        tiles.push(withBenches(t, tileBenches(root, id)));
+        tiles.push(withBenches(pavementsOf(key, t, DRIVE), tileBenches(root, id)));
     }
     const places = (JSON.parse(readFileSync(join(root, key ? `town/areas/${key}/places.gen.json` : 'town/places.gen.json'), 'utf8')) as { places: TownPlace[] }).places;
-    return { roads, tiles, places, opts: key ? { anyHouse: true } : {} };
+    return { roads: { ...roads, edges: pavementsOn(key, roads.edges, DRIVE) }, tiles, places, opts: key ? { anyHouse: true } : {} };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {

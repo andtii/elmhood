@@ -3,12 +3,12 @@
 // the kerb). Kept apart from the drawing so that the buses' paths can be laid and checked against
 // the same asphalt without a graphics library (tools/scripts/busroads.ts).
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { BUILT_UP_LAND, GRAVEL_SURFACES, STREET, bridgeOf, onBridge, streetEdges } from '@elmhood/protocol';
+import { type Paving, BUILT_UP_LAND, GRAVEL_SURFACES, STREET, bridgeOf, onBridge, streetEdges } from '@elmhood/protocol';
 import { Field } from './field.ts';
 import { WALL_KERB, housesIn } from './housesIn.ts';
 import { onward } from './onward.ts';
 
-export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; name?: string; h?: number[] };
+export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; kerb?: false; paving?: Paving; name?: string; h?: number[] };
 
 export const DRIVE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
     'living_street', 'service', 'road', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);

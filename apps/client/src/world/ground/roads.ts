@@ -48,6 +48,10 @@ const C = {
     paintWorn: tint('#d8d7cf'),
 };
 
+/** What a pavement is of. */
+type Look = { c: Tint; type: number; rough: number };
+const SLABS: Look = { c: C.slabs, type: SURF.slabs, rough: 0.85 }, SETTS: Look = { c: C.cobbles, type: SURF.setts, rough: 0.9 }, WALK: Look = { c: C.walk, type: SURF.asphalt, rough: 0.92 };
+
 /** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else. */
 export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = []): Field {
     const g = t.terrain[0];
@@ -58,12 +62,13 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const pavedAreas = [...tilePaved, ...(streets?.fronts ?? []).map((f) => ({ id: f.id, kind: 'paved', ring: f.ring, ...(f.level ? { level: f.level } : {}) }) as typeof tilePaved[0])];
     let loose = owner;
     const fp = new Field(t.bounds.minX, t.bounds.minZ, size, compat, FILLET * 0.6);
-    // owners of the pavements that aren't slabs: what of
-    const stuff = new Map<number, { c: Tint; type: number; rough: number }>();
+    // what each owner's pavement is of (slabs for one without a street: before a shop, a square)
+    const stuff = new Map<number, Look>();
     let anyPave = false;
     for (const d of drive) {
         if (!d.pave) continue;
         anyPave = true;
+        if (d.r.paving !== 'slabs') stuff.set(d.i, d.r.paving === 'setts' ? SETTS : WALK);
         const w = d.r.width / 2 + PAVE_W, p = d.r.pts;
         if (d.pave === 'both') fp.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
         else if (d.pave === 'right') fp.stampBand(p, 0, w, d.i, 'flat', 'flat', 0.3);
@@ -73,8 +78,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     for (const a of pavedAreas) {
         if (a.level === 'road' || a.level === 'walk' || a.level === 'apron' || a.level === 'median') continue;
         const owner = byEdge.get(a.road ?? '') ?? loose++;
-        const made = a.surface === 'sett' ? { c: C.cobbles, type: SURF.setts, rough: 0.9 } : a.surface === 'sedum' ? { c: C.sedum, type: SURF.sedum, rough: 1 }
-            : a.surface === 'asphalt' ? { c: a.level === 'island' ? C.island : C.walk, type: SURF.asphalt, rough: 0.92 } : undefined;
+        const made = a.surface === 'sett' ? SETTS : a.surface === 'sedum' ? { c: C.sedum, type: SURF.sedum, rough: 1 }
+            : a.surface === 'asphalt' ? a.level === 'island' ? { ...WALK, c: C.island } : WALK : undefined;
         if (made) stuff.set(owner, made);
         if (a.level === 'island') fc.cutPolygon(a.ring, owner);
         fp.stampPolygon(a.ring, a.holes, owner);
@@ -129,7 +134,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         });
     }
 
-    // --- pavements: concrete slabs aligned with their street
+    // --- pavements: asphalt, or concrete slabs aligned with their street
     if (anyPave) {
         const vmap = new Map<number, number>();
         const vert = (x: number, z: number, owner: number) => {
@@ -140,7 +145,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
                 const ca = Math.cos(d?.ang ?? 0), sa = Math.sin(d?.ang ?? 0), ox = d?.o[0] ?? 0, oz = d?.o[1] ?? 0;
                 const u = (x - ox) * ca + (z - oz) * sa, w = -(x - ox) * sa + (z - oz) * ca;
                 const [nx, ny, nz] = normal(g, x, z);
-                const { c, type, rough } = stuff.get(owner) ?? { c: C.slabs, type: SURF.slabs, rough: 0.85 };
+                const { c, type, rough } = stuff.get(owner) ?? SLABS;
                 v = surface.v(x, H(x, z) + ROAD_LIFT + top(x, z), z, nx, ny, nz, c, type === SURF.asphalt ? x : u, type === SURF.asphalt ? z : w, type, rough);
                 vmap.set(key, v);
             }
