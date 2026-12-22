@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODELS, carLength } from '@elmhood/traffic';
-import { ONE_IN, RARE, drivenModel, rareModel, rareOf } from './rare.ts';
-import { sightingLine } from './sightings.ts';
+import { CAR_WORDS, ONE_IN, RARE, drivenModel, rareModel, rareOf } from './rare.ts';
+import { sightingLine } from '../sightings.ts';
 import { rareSound, RARE_EAR } from '../ambience/town.ts';
 import { carModels, modelOf } from './models.ts';
 
@@ -41,10 +41,10 @@ describe('the rare cars', () => {
     });
 
     it('are told of the first time each is seen', () => {
-        expect(sightingLine([], 'artan')).toBe('Där kör Ärtan! Sällsynt bil 1 av 4');
-        expect(sightingLine(['artan'], 'artan')).toBe('');
-        expect(sightingLine(['artan', 'blixten', 'mullret'], 'dromaket')).toBe('Där kör Drömåket! Nu har du sett alla 4 sällsynta bilar');
-        expect(sightingLine([], 'okänd')).toBe('');
+        expect(sightingLine(RARE, CAR_WORDS, [], 'artan')).toBe('Där kör Ärtan! Sällsynt bil 1 av 4');
+        expect(sightingLine(RARE, CAR_WORDS, ['artan'], 'artan')).toBe('');
+        expect(sightingLine(RARE, CAR_WORDS, ['artan', 'blixten', 'mullret'], 'dromaket')).toBe('Där kör Drömåket! Nu har du sett alla 4 sällsynta bilar');
+        expect(sightingLine(RARE, CAR_WORDS, [], 'okänd')).toBe('');
     });
 
     it('are heard: a V8 also standing still, an electric one only when it drives, none from afar', () => {

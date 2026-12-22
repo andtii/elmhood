@@ -37,6 +37,8 @@ import { tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
 import { folkNear, nearPush } from '../folksound/near.ts';
 import { snowmen, snowmanPush } from '../snowmen/state.ts';
 import { isSnowman } from '../snowmen/rules.ts';
+import { sightings } from '../sightings.ts';
+import { AGAIN, FOLK_WORDS, NOTICE, RARE_FOLK, rareFolk, SEEN_AT, SHOW } from './rare.ts';
 
 /** How many get a figure, how near (m), and how far people are drawn at all. */
 const BUDGET = PHONE ? { figures: 16, near: 60, view: 160 } : TOUCH ? { figures: 20, near: 70, view: 200 } : { figures: 32, near: 90, view: 260 };
@@ -60,7 +62,9 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     /** on a bicycle: how far its front is up (radians) */
     pitch: number;
     /** how far down on a bench (bench.ts seated), and how far their place is theirs (1) or a player's (0; bench.ts toward) */
-    sat: number; give: number };
+    sat: number; give: number;
+    /** which of the rare ones (rare.ts), or -1 */
+    rare: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
 type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
 
@@ -86,6 +90,8 @@ function benchFoot(bench: Place, x: number, z: number): number | null {
     benchFeet.set(bench.id, y);
     return y;
 }
+
+const sawFolk = sightings('elmhood:rare-folk', RARE_FOLK, FOLK_WORDS);
 
 export const Townsfolk = component((ctx) => {
     const root = new Group();
@@ -130,11 +136,12 @@ export const Townsfolk = component((ctx) => {
         const { p } = e.k.w, along = e.k.w.bike ? 'bike' : e.k.w.along, child = p.role === 'child';
         const wear = wearAt(environment.airTemperature), look = p.look;
         // whoever has company brings their own
-        const kind = `${child ? 'child' : 'grown'} ${wear} ${look}${along ? ` ${along} ${p.id}` : ''}`;
+        const rare = RARE_FOLK[e.rare], kind = rare ? `rare ${rare.id} ${look}` : `${child ? 'child' : 'grown'} ${wear} ${look}${along ? ` ${along} ${p.id}` : ''}`;
         const i = spare.findIndex((s) => s.kind === kind);
         if (i >= 0) e.figure = spare.splice(i, 1)[0];
         else {
-            const a = makeKullerAvatar(dressed(child ? childLook(look) : lookOf(look), wear, kind), undefined, (p.id % 97) / 97, child);
+            const a = rare ? makeKullerAvatar({ ...lookOf(look), ...rare.look }, undefined, (p.id % 97) / 97, false, rare.costume)
+                : makeKullerAvatar(dressed(child ? childLook(look) : lookOf(look), wear, kind), undefined, (p.id % 97) / 97, child);
             e.figure = { kind, a, with: along ? makeCompany(along, p.id, a, child) : null, mesh: figureOf(a), umbrella: null };
             if (e.figure.with) a.group.add(e.figure.with.group);
         }
@@ -227,7 +234,7 @@ export const Townsfolk = component((ctx) => {
                 else if (held) slow = 0;
                 break;
             }
-            const known = seen.get(id), busy = !!known && ms > known.wave && ms < known.wave + WAVING;
+            const known = seen.get(id), busy = !!known && ms > known.wave && ms < known.wave + (known.rare < 0 ? WAVING : SHOW);
             // stops to wave
             if (busy && !k.w.bike) { held = true; slow = 0; }
             if (held) k.lag += dt * 1000 * (1 - slow);
@@ -256,7 +263,7 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along) });
             e.k = k; e.d = d; e.s = s; e.used = frame;
             e.speed = pausing ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
@@ -297,6 +304,12 @@ export const Townsfolk = component((ctx) => {
                 }
             }
             e.turn += (to - e.turn) * Math.min(1, dt * 5);
+            // a rare one stops for the player and does their thing, now and then
+            if (e.rare >= 0 && e.sat === 0 && !track && me.anim !== RIDE_ANIM && d < SEEN_AT && !(snowmen.on && isSnowman(k.w.p.id, false, null))) {
+                const ahead = -Math.sin(me.yaw) * (e.x - px) - Math.cos(me.yaw) * (e.z - pz);
+                if (ahead > 0.6 * d) sawFolk(e.rare);
+                if (d < NOTICE && !held && !pausing && (e.wave === 0 || ms > e.wave + AGAIN)) { e.wave = ms; e.wx = px; e.wz = pz; }
+            }
             list.push(e);
         }
         for (const [id, e] of seen) if (e.used !== frame) { dropFigure(e); seen.delete(id); }
@@ -317,14 +330,14 @@ export const Townsfolk = component((ctx) => {
                 // a throw turns them to the player and holds them still, as a wave does
                 if (snowmanPush(e.k.w.id, e.k.w.p.id, e.x, e.y, e.z, e.k.yaw + e.turn, e.speed, e.d, size, e.k.w.p.role === 'child', e.wave, ms)) { e.wave = ms; e.wx = px; e.wz = pz; }
             } else if (e.figure) {
-                const g = e.figure.a.group, hello = ms > e.wave && ms < e.wave + WAVING, anim = e.sat > 0.5 ? 'sit' : hello ? 'wave' : e.k.w.bike ? 'idle' : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
+                const g = e.figure.a.group, rare = RARE_FOLK[e.rare], hello = e.wave > 0 && ms > e.wave && ms < e.wave + (rare ? SHOW : WAVING), anim = e.sat > 0.5 ? 'sit' : hello ? rare?.does ?? 'wave' : e.k.w.bike ? 'idle' : rare?.goes && e.speed > 0 ? rare.goes : e.speed > 2.2 ? 'run' : e.speed > 0 ? 'walk' : 'idle';
                 g.position.set(e.x, e.y, e.z);
                 g.rotation.set(e.pitch, e.k.yaw + e.turn, 0, 'YXZ');
                 g.scale.setScalar(size);
                 if (e.figure.mesh) e.figure.mesh.castShadow = e.d < SHADOW;
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
-                const f = e.figure, up = brolly && !hello;
+                const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
                 if (f.umbrella) f.umbrella.visible = up;
                 if (up && step) f.mesh?.skeleton.bones[FB.handR]?.position.set(GRIP.x, GRIP.y, GRIP.z);

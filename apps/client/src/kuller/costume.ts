@@ -9,7 +9,7 @@
 // (adventure/shop.ts): an open helmet or a wreath, so the face shows. Colours are the Kuller
 // palette where it has one.
 import {
-    BoxGeometry, Color, CylinderGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2,
+    BoxGeometry, Color, ConeGeometry, CylinderGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2,
     type BufferGeometry,
 } from 'three';
 import { KULLER, type CharacterLook } from './look.ts';
@@ -37,6 +37,8 @@ export interface Costume {
     belt?: string;
     /** shoulder plates */
     shoulders?: string;
+    /** a bird's beak under the eyes */
+    beak?: string;
     /** a crest along the top of an open helmet */
     crest?: string;
 }
@@ -63,6 +65,10 @@ export const COSTUMES = {
     'lia-blabar': { suit: '#3B4F8F', legs: KULLER.skymning, hands: KULLER.mockeln, boots: '#1F2740', helm: 'open', helmColour: '#4A5FA8', crest: KULLER.mossa, belt: KULLER.mockeln },
     'lia-mossa': { suit: '#5E8A4E', legs: '#3F6E3C', hands: '#A9C98F', boots: '#2E4A28', helm: 'open', helmColour: KULLER.mossa, shoulders: '#A9C98F', crest: KULLER.smorgul, belt: '#2E4A28' },
     'lia-blomster': { suit: KULLER.bjorkvit, legs: KULLER.mockeln, hands: KULLER.smorgul, boots: KULLER.skymning, helm: 'wreath', helmColour: KULLER.mossa, emblem: KULLER.smorgul, belt: KULLER.mockeln },
+    // the rare townsfolk (townsfolk/rare.ts)
+    kraka: { suit: '#23262C', legs: '#1A1C21', hands: '#2F333B', boots: KULLER.smorgul, helm: 'cowl', helmColour: '#23262C', eyes: '#FFFFFF', beak: KULLER.smorgul, cape: '#2F333B' },
+    glitter: { suit: GOLD, legs: '#C8932A', hands: KULLER.bjorkvit, boots: KULLER.kind, helm: 'eyemask', helmColour: KULLER.kind, eyes: '#FFFFFF', emblem: KULLER.kind, belt: KULLER.bjorkvit, shoulders: '#F2D27A' },
+    rymd: { suit: KULLER.bjorkvit, legs: '#E4E0D8', hands: KULLER.falurott, boots: '#9AA3AB', helm: 'armor', helmColour: KULLER.bjorkvit, plate: KULLER.skymning, eyes: '#BFE3F2', chest: KULLER.mockeln, belt: '#9AA3AB', shoulders: KULLER.falurott },
     skymning: { suit: KULLER.skymning, legs: '#1F2740', hands: KULLER.kind, boots: KULLER.kind, helm: 'cowl', helmColour: '#1F2740', eyes: '#FFFFFF', emblem: KULLER.kind, belt: KULLER.kind },
 } satisfies Record<string, Costume>;
 
@@ -174,6 +180,8 @@ export function addCostume(add: Add, f: CostumeFrame, c: Costume) {
             add(f.faceAt(g, s * 0.082 * k, eyeY + 0.002 * k, 0.017 * k), col(c.eyes ?? '#FFFFFF'), body);
         }
     }
+
+    if (c.beak) add(f.faceAt(new ConeGeometry(0.065 * k, 0.24 * k, 10).rotateX(-Math.PI / 2).scale(1.1, 0.75, 1), 0, (eyeY + mouthY) / 2 - 0.005 * k, 0.1 * k), col(c.beak), body);
 
     // --- hood and cape (the back is +z, a lathe's angle 0)
     if (c.hood) {
