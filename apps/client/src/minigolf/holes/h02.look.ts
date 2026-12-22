@@ -7,14 +7,28 @@ export default look({
     rides: { lift: { as: 'slide', legs: false } },
     slow: [{ on: 'lift:end', for: 0.48, rate: 0.62 }],
     cuts: [
-        { on: 'lift', for: 1.5, follow: true, eye: [0.42, -1.32, 0.28] },
-        { on: 'lift:free', for: 5, round: [-0.15, 3.15], eye: [1.32, 0.65, 0.49] },
-        { on: 'lift:end', for: 3.4, eye: [1.3, 4.12, 1.68] },
+        { on: 'neck', for: 4.5, eye: [2.4, 3.65, 3.6] },
+        { on: 'lift', for: 1.5, follow: true, eye: [0.12, -1.36, 0.61] },
+        { on: 'lift:free', for: 5, round: [-0.15, 3.15], eye: [1.08, 0.47, 1.04] },
+        { on: 'lift:end', for: 3.4, eye: [1.45, 4.18, 2.35] },
     ],
     build(k) {
         const { still, at, glass, fx, sound } = k;
         const white = '#fffdf0', navy = '#14477b', aqua = '#16c0e0', orange = '#ff772c';
         const hub = at(-0.15, 3.15);
+        // Blue inlays flank the tee. Three orange chevrons point up the wet ramp.
+        for (const side of [-1, 1]) {
+            for (let i = 0; i < 10; i++) {
+                const y = 0.17 + i * 0.16;
+                still.block(i % 2 ? aqua : navy, at(side * (0.49 + y * (side > 0 ? 0.33 : 0.23)), y, 0.002),
+                    [0.09, 0.003, 0.14], [0, side > 0 ? -0.32 : 0.23, 0]);
+            }
+            for (const y of [1.96, 2.12, 2.28]) {
+                const tip = 0.32;
+                still.stick(orange, at(tip, y, k.floor(tip, y, 'ramp') + 0.003),
+                    at(tip + side * 0.12, y - 0.064, k.floor(tip, y - 0.064, 'ramp') + 0.003), 0.014);
+            }
+        }
         k.post(0, (m) => {
             m.add(new T.CylinderGeometry(0.7, 0.7, 0.1, 48), navy, [0, 0.05, 0]);
             m.add(new T.CylinderGeometry(0.66, 0.7, 0.03, 48), white, [0, 0.115, 0]);
@@ -39,17 +53,17 @@ export default look({
         }, hub);
 
         // The open front and back let a hard shot skip straight between the guides.
-        for (const x of [0.156, 0.484]) {
-            glass.block('#d6f1ff', at(x, 2.54, 0.76), [0.009, 0.17, 1.05]);
+        for (const x of [0.16, 0.435]) {
+            glass.block('#d6f1ff', at(x, 2.58, 0.76), [0.009, 1.05, 0.08]);
             still.stick(navy, at(x, 2.62, 0.22), at(x, 2.62, 1.4), 0.014);
-            still.stick(white, at(x, 2.46, 0.19), at(x, 2.46, 1.27), 0.01);
-            still.stick(navy, at(x, 2.46, 1.27), at(x, 2.62, 1.27), 0.01);
+            still.stick(white, at(x, 2.54, 0.19), at(x, 2.54, 1.27), 0.01);
+            still.stick(navy, at(x, 2.54, 1.27), at(x, 2.62, 1.27), 0.01);
             still.stick(navy, at(x, 2.62, 1.38), at(0.05, 2.98, 1.38), 0.022);
         }
-        const lamps = k.bulbs(Array.from({ length: 19 }, (_, i) => at(0.156, 2.446, 0.24 + i * 0.056)), { how: 'off', colours: ['#ffcc42'], size: 0.066 });
+        const lamps = k.bulbs(Array.from({ length: 19 }, (_, i) => at(0.16, 2.53, 0.24 + i * 0.056)), { how: 'off', colours: ['#ffcc42'], size: 0.066 });
         const car = k.part((m, light) => {
-            m.block(orange, [0, -0.024, 0], [0.307, 0.04, 0.16]);
-            light.block('#fff49a', [0, -0.025, 0.081], [0.27, 0.012, 0.006]);
+            m.block(orange, [0, -0.024, 0], [0.22, 0.04, 0.16]);
+            light.block('#fff49a', [0, -0.025, 0.081], [0.18, 0.012, 0.006]);
         }, at(0.32, 2.55));
         const weight = k.part((m) => m.block(navy, [0, 0, 0], [0.06, 0.105, 0.055]), at(0.092, 2.62));
         for (const x of [0.092, 0.171]) still.stick('#5e7381', at(x, 2.62, 0.24), at(x, 2.62, 1.35), 0.005);
@@ -74,10 +88,12 @@ export default look({
         });
 
         // Brackets follow the gutter even where the lip turns away towards the pool.
-        const first = k.carried('lift', 1.27);
+        const first = k.carried('lift', 1.23);
         for (let i = 0; i <= 12; i++) {
             const [x, z, y] = k.along('lift', first + (0.984 - first) * (i + 0.4) / 12.4).at;
             const a = Math.atan2(y - hub[2], x - hub[0]);
+            // Keep the bracket and its strut clear of the vertical shaft.
+            if (Math.abs(a - 0.9) < 0.34) continue;
             const root = at(-0.15 + 0.29 * Math.cos(a), 3.15 - 0.29 * Math.sin(a), z - 0.055);
             still.stick(navy, root, [x, z - 0.055, y], 0.017);
             still.stick(white, [root[0], z - 0.22, root[2]], [x, z - 0.055, y], 0.014);
@@ -88,7 +104,8 @@ export default look({
             p[1] += 0.008;
             return p;
         });
-        k.bulbs(stream, { colours: ['#39e4ff', '#28c6ff', '#afffff'], how: 'run', size: 0.09, period: 3.7 });
+        const flow = k.bulbs(stream, { colours: ['#39e4ff', '#28c6ff', '#afffff'], how: 'run', size: 0.075, period: 3.7 });
+        flow.bright = 0.6;
         const ring = k.post(2, (m) => {
             m.add(new T.CylinderGeometry(0.125, 0.13, 0.075, 24), navy, [0, 0.038, 0]);
             for (let i = 0; i < 8; i++) {
@@ -108,6 +125,9 @@ export default look({
             still.add(new T.CylinderGeometry(0.027, 0.038, 0.029, 10), navy, p);
             return p;
         });
+        const jets = nozzles.map((p) => k.part((_m, light) => {
+            light.add(new T.CylinderGeometry(0.01, 0.019, 1, 7), '#71e3ff', [0, 0.5, 0]);
+        }, p));
         let jet = -1;
         k.when('lift:end', () => { jet = 0; });
         k.when('wash', (e) => {
@@ -119,7 +139,13 @@ export default look({
         k.each((n) => {
             const wet = n.on('wash');
             if (n.since < 0) jet = -1;
-            if (wet < 0 || jet < 0 || n.on('lift:end') < 0) return;
+            const splash = wet >= 0 && jet >= 0 && n.on('lift:end') >= 0;
+            jets.forEach((g, i) => {
+                const phase = (wet - i * 0.079) / 0.64;
+                g.visible = splash && phase > 0 && phase < 1;
+                if (g.visible) g.scale.y = Math.sin(phase * Math.PI) * (n.calm ? 0.24 : 0.54);
+            });
+            if (!splash) return;
             while (jet < nozzles.length && wet >= jet * 0.079) {
                 fx.drops(nozzles[jet]!, { n: 22, colours: water, spread: 0.07, life: 0.72, size: 0.038, speed: 3.65 });
                 if (jet % 3 === 0) sound.tone(360 + 40 * jet, 0.21, 0.08, 'sine', 0, 1.3);
