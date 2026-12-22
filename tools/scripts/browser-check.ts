@@ -1717,10 +1717,16 @@ async function checkVersion(a: P) {
         await probe(a, (e, q) => { const [x, z] = q as XZ; e.go(x, z, 0); }, far);
         const at = await landed(far);
         await until('the banner "En ny version av spelet finns"', 60000, banner, 300);
-        const { vw, vh, boxes } = await probe(a, (e) => e.hud());
-        const bad = hudProblems(boxes, vw, vh);
-        if (!boxes.some((b) => b.name.startsWith('.hud-banner'))) bad.push('the banner is not among the HUD pieces');
-        report('version', bad.length === 0, `a building's chunk answered with index.html (${failed} of them), / with another entry (asked ${asked} time(s)): the banner shows; at ${vw} × ${vh} ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
+        // (with a line said meanwhile, as when a rare car goes by)
+        for (const [w, h] of [[844, 390], [390, 844]] as const) {
+            await a.page.setViewportSize({ width: w, height: h });
+            await a.page.evaluate(() => (window as unknown as { __elmhood: Probe }).__elmhood.say('Där kör Drömåket! Sällsynt bil 1 av 4'));
+            await sleep(400);
+            const { vw, vh, boxes } = await probe(a, (e) => e.hud());
+            const bad = hudProblems(boxes, vw, vh);
+            for (const c of ['.hud-banner', '.hud-say']) if (!boxes.some((b) => b.name.startsWith(c))) bad.push(`${c} is not among the HUD pieces`);
+            report('version', bad.length === 0, `a building's chunk answered with index.html (${failed} of them), / with another entry (asked ${asked} time(s)): the banner shows; at ${vw} × ${vh} with a line said ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
+        }
         // "Ladda om": the real site again; the page as a player has it (no ?pos= in the address)
         await unroute();
         await a.page.evaluate(() => { sessionStorage.setItem('check:keep-pos', '1'); const u = new URL(location.href); u.searchParams.delete('pos'); history.replaceState(null, '', u); });
