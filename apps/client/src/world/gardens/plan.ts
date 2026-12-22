@@ -139,7 +139,7 @@ function mailbox(g: Garden, site: Site, sides: StreetSides, inWay: (p: XZ, r: nu
     const ux = (s.b[0] - s.a[0]) / L, uz = (s.b[1] - s.a[1]) / L, near = site.near(s.b[0], s.b[1], L + 3), pavements = sides.near([Math.min(s.a[0], s.b[0]) - 3, Math.min(s.a[1], s.b[1]) - 3, Math.max(s.a[0], s.b[0]) + 3, Math.max(s.a[1], s.b[1]) + 3]);
     for (let d = L - 0.1; d > 0.6; d -= 0.2) for (const k of [1, -1]) {
         const o = k * (s.w / 2 + 0.4), p: XZ = [s.a[0] + ux * d - uz * o, s.a[1] + uz * d + ux * o];
-        if (!near.inHouse(...p) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, c]) => !near.onPaving(p[0] + a!, p[1] + c!) && !pavements.into(p[0] + a!, p[1] + c!, 0)) && !inWay(p, 0.2) && !near.atPoint(...p, 0.4) && !g.fences.some((f) => distToLine(p, f.pts) < 0.25)
+        if ([[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, c]) => !near.inHouse(p[0] + a!, p[1] + c!) && !near.onPaving(p[0] + a!, p[1] + c!) && !pavements.into(p[0] + a!, p[1] + c!, 0)) && !inWay(p, 0.2) && !near.atPoint(...p, 0.4) && !g.fences.some((f) => distToLine(p, f.pts) < 0.25)
             && !g.things.some((x) => Math.hypot(x.x - p[0], x.z - p[1]) < (x.kind === 'car' ? 2.2 : 0.7))) return { kind: 'mailbox', x: p[0], z: p[1], yaw: Math.atan2(ux, uz), s: 1 };
     }
     return undefined;
@@ -233,22 +233,24 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         g.doors = [{ x: from[0], z: from[1], r: 0.5, nx, nz }, ...(own && !own.port ? [{ x: own.at[0], z: own.at[1], r: own.w / 2 }] : []), ...placeOpenings(new MeshBuilder(), b).filter((q) => q.o.kind && q.o.kind !== 'hatch').map((q) => { const [x, , z] = q.wall.w.at(q.a, 0, 0.3); return { x, z, r: q.o.w / 2 }; })];
         const garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
         const spot = own?.port ? [{ x: own.at[0] - door.nx * 2.8, z: own.at[1] - door.nz * 2.8, r: 2.6 }] : [];
+        // the way the drive goes: as the house's front, but from a garage of its own to the street where the front turns away from that
+        const by = garage && near.street(garage.obb.cx, garage.obb.cz), toBy = by ? [by[0] - garage.obb.cx, by[1] - garage.obb.cz] : [nx, nz], facing = ([x, z]: readonly number[]) => (x! * toBy[0]! + z! * toBy[1]!) / (Math.hypot(toBy[0]!, toBy[1]!) || 1);
+        const [vx, vz] = (facing([nx, nz]) > 0.3 ? [nx, nz] : [[rx, rz], [-rx, -rz], [-nx, -nz]].sort((p, q) => facing(q) - facing(p))[0]!) as XZ;
         if (!said && to && (own || b.yard?.drive)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
             const a = s > 0 ? a1 + 2.1 : a0 - 2.1;
             const wide = own?.w ?? 2.8;
             let start = own?.at ?? P(a, o1 - 3), end: XZ | null;
             if (garage) {
-                const gs = (garage.obb.cx - c[0]) * rx + (garage.obb.cz - c[1]) * rz;
-                const go = Math.max(...garage.footprint.map(([x, z]) => (x - c[0]) * nx + (z - c[1]) * nz));
-                start = P(gs, go + 0.3);
+                const { cx, cz } = garage.obb, k = Math.max(...garage.footprint.map(([x, z]) => (x - cx) * vx + (z - cz) * vz)) + 0.3;
+                start = [cx + vx * k, cz + vz * k];
             }
-            end = inPlot(start[0], start[1]) ? ahead(start, nx, nz, 22) : null;
+            end = inPlot(start[0], start[1]) ? ahead(start, vx, vz, 22) : null;
             if (!end || dist(start, end) < (own ? 1 : 4.5) || !clear(start, end, wide - 0.2) || !own && gates.some((q) => dist(q.p, end!) < 2.4)) { if (garage || own) break; continue; }
             g.strips.push({ a: start, b: end, w: wide, kind: 'drive', v: r('paving'), paving: b.yard?.paving });
             gates.push({ p: end, w: wide / 2 + 0.6 });
             if (dist(start, end) > 5.6 && r('car') < 0.5) {
                 const k = 2.9 + Math.min(1.2, dist(start, end) - 5.6) * r('carat');
-                g.things.push({ kind: 'car', x: start[0] + nx * k, z: start[1] + nz * k, yaw: Math.atan2(nx, nz) + (r('carway') < 0.4 ? Math.PI : 0), s: 1, v: r('carcol') });
+                g.things.push({ kind: 'car', x: start[0] + vx * k, z: start[1] + vz * k, yaw: Math.atan2(vx, vz) + (r('carway') < 0.4 ? Math.PI : 0), s: 1, v: r('carcol') });
             }
             break;
         }

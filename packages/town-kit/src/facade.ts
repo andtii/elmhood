@@ -95,6 +95,11 @@ export const DOOR_AT = [0.35, 0.5, 0.65] as const;
 /** Steps up to a door are no trouble below this (m). */
 const STEEP = 1.2;
 
+/** Does something stand at a point outside a house: a building or a street; `built`: a building only. */
+export type Taken = (x: number, z: number, built?: boolean) => boolean;
+/** No door can open at (x, z) on a wall, (ox, oz) out of it, or nobody gets out there: something stands right before it, or a building within a metre and a half. */
+export const shutAt = (taken: Taken, x: number, z: number, ox: number, oz: number) => taken(x + ox * 0.8, z + oz * 0.8) || [0.3, 1.4].some((k) => taken(x + ox * k, z + oz * k, true));
+
 /** A wall a garage's door fits in: a wing's end `len` long, the house's floor `drop` over the drive (m). */
 export const isGarageWall = (len: number, drop: number) => len >= 3.3 && len < 9 && drop < GARAGE_STEP && drop > -0.15;
 /** How far the house's floor may lie over a garage's drive (m): the garage's own is lower then. */
@@ -105,7 +110,7 @@ export const GARAGE_STEP = 0.6;
  * other wall that faces the same way, if something can open there and the ground is near enough. `door` itself when there is none.
  * `drop`: how far the ground at a point lies under the floor (m).
  */
-export function besideGarage(ring: XZ[], door: number, taken?: (x: number, z: number) => boolean, drop: (x: number, z: number) => number = () => 0): number {
+export function besideGarage(ring: XZ[], door: number, taken?: Taken, drop: (x: number, z: number) => number = () => 0): number {
   const wall = (i: number) => {
     const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
     return { a, dx, dz, len, ux: dx / len, uz: dz / len };
@@ -117,7 +122,7 @@ export function besideGarage(ring: XZ[], door: number, taken?: (x: number, z: nu
   for (let i = 0; i < ring.length; i++) {
     const w = wall(i);
     if (i === door || w.len < most || w.ux * d.ux + w.uz * d.uz < 0.9) continue;
-    if (taken && DOOR_AT.every((t) => taken(w.a[0] + w.dx * t + w.uz * s * 0.8, w.a[1] + w.dz * t - w.ux * s * 0.8))) continue;
+    if (taken && DOOR_AT.every((t) => shutAt(taken, w.a[0] + w.dx * t, w.a[1] + w.dz * t, w.uz * s, -w.ux * s))) continue;
     if (DOOR_AT.some((t) => drop(w.a[0] + w.dx * t + w.uz * s, w.a[1] + w.dz * t - w.ux * s) > STEEP)) continue;   // (doorEdge)
     best = i; most = w.len;
   }
@@ -132,7 +137,7 @@ export function besideGarage(ring: XZ[], door: number, taken?: (x: number, z: nu
  * yard) counts as one that doesn't face it. `drop`: how far the ground
  * there lies under the floor (m): a door STEEP or more over it goes on another wall if it can.
  */
-export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number) => boolean, drop?: (x: number, z: number) => number): number {
+export function doorEdge(ring: XZ[], street?: XZ, taken?: Taken, drop?: (x: number, z: number) => number): number {
   const s = Math.sign(ringArea(ring));
   let cx = 0, cz = 0;
   for (const [x, z] of ring) { cx += x; cz += z; }
@@ -144,7 +149,7 @@ export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number)
     if (len < 2.2) continue;
     let score = len;
     const ox = (dz * s) / len, oz = (-dx * s) / len; // outward unit normal
-    const shut = taken ? DOOR_AT.filter((t) => taken(ax + dx * t + ox * 0.8, az + dz * t + oz * 0.8)).length : 0;
+    const shut = taken ? DOOR_AT.filter((t) => shutAt(taken, ax + dx * t, az + dz * t, ox, oz)).length : 0;
     if (shut === DOOR_AT.length) continue;
     if (street) {
       let tx = street[0] - (ax + bx) / 2, tz = street[1] - (az + bz) / 2;

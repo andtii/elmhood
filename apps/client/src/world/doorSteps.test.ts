@@ -2,7 +2,7 @@
 // steps where it still stands over the ground, whatever its roof and whatever it is (town-kit's facade.ts, house-details.ts, block-details.ts).
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { MeshBuilder, addBuilding, buildingFacade, frontDoor, type BuildingOptions, type GenBuilding, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, buildingFacade, doorEdge, frontDoor, type BuildingOptions, type GenBuilding, type XZ } from '@elmhood/town-kit';
 
 const block = (o: Partial<GenBuilding> = {}): GenBuilding => ({
     id: 'w1', kind: 'house', footprint: [[0, 0], [14, 0], [14, 10], [0, 10]], base: 10, ground: 7, height: 3.6, levels: 1,
@@ -69,4 +69,12 @@ describe('a front door', () => {
         expect(before(shop, level(8.8), () => true).up).toBeCloseTo(1.2);
         expect(before(shop, level(8.8), () => false).up).toBeLessThan(0.05);
     });
+});
+
+it('a door goes on another wall than one with a building a metre and a half before it; a street so near is no hindrance', () => {
+    // 12 by 8, the street to the south (z grows); a shed 1.2 m before the whole south wall
+    const ring: [number, number][] = [[0, 0], [12, 0], [12, 8], [0, 8]], street: [number, number] = [6, 20], shed = (_: number, z: number) => z > 9.2 && z < 12;
+    expect(doorEdge(ring, street, () => false)).toBe(2);
+    expect(doorEdge(ring, street, (x, z) => shed(x, z))).not.toBe(2);
+    expect(doorEdge(ring, street, (x, z, built) => !built && shed(x, z))).toBe(2);
 });

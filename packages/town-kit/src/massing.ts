@@ -14,7 +14,7 @@ import { addVillaParts, driveWing } from './villa-parts.ts';
 import { cutWindows, type Bare } from './cut-windows.ts';
 import { addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
-import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea } from './facade.ts';
+import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
 import { addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, placeOpenings } from './seen-walls.ts';
 
@@ -159,7 +159,7 @@ export type BuildingOptions = {
   /** a point on the nearest street: the front door goes on the wall facing it */
   street?: XZ;
   /** whether something stands at a point outside, so the door can't open there */
-  taken?: (x: number, z: number) => boolean;
+  taken?: Taken;
   /** whether another building stands at a point outside, as high as a window: one it would cut through isn't drawn */
   against?: (x: number, z: number) => boolean;
   /** the ground's height: the front door keeps off a wall it would hang high up on */
@@ -208,7 +208,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   };
   // something stands before it there: farther along the wall
   if (taken && opts.doorAt === undefined && b.front === undefined && f.doorAt !== 0.5) {
-    const at = [f.doorAt!, ...DOOR_AT].find((t) => { const d = frontDoor(b, { ...f, doorAt: t }); return !d || !taken(d.x + d.nx * 0.8, d.z + d.nz * 0.8); });
+    const at = [f.doorAt!, ...DOOR_AT].find((t) => { const d = frontDoor(b, { ...f, doorAt: t }); return !d || !shutAt(taken, d.x, d.z, d.nx, d.nz); });
     if (at !== undefined) f.doorAt = at;
   }
   // painted boards over the ground floor: from the upper storey, or over the windows of a single tall one

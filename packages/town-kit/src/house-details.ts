@@ -5,7 +5,7 @@ import type { MeshBuilder } from './mesh-builder.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
-import { FacadeStyle, bayWidth } from './facade.ts';
+import { FacadeStyle, bayWidth, type Taken } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, type HouseLook } from './house-look.ts';
 import { addRoofWindows } from './house-extras.ts';
@@ -99,7 +99,7 @@ export type HouseSite = {
   /** the ground's height */
   groundAt?: (x: number, z: number) => number;
   /** whether something else (another house, a street) stands there */
-  taken?: (x: number, z: number) => boolean;
+  taken?: Taken;
 };
 
 export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, parts: RoofPart[] | null, f: WallFacade, site: HouseSite = {}) {
