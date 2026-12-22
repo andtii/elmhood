@@ -25,8 +25,8 @@ const STEP = 0.5, FAR = 26;
 /** Asphalt that is no road: a street's turning circle, a car park. */
 const ASPHALT = /^(parking|bus_station)$/;
 
-/** Where the street runs before the house, as far to its sides as the plot goes; undefined where there is none. */
-export function frontage(f: Front, near: Site, sides: Sides, ring: readonly XZ[]): Frontage | undefined {
+/** Where the street runs before the house, as far to its sides as the plot goes; undefined where there is none. `open`: what stands on the plot before it and doesn't end it: its own carport or garage, which the drive leads to. */
+export function frontage(f: Front, near: Site, sides: Sides, ring: readonly XZ[], open: readonly GenBuilding[] = []): Frontage | undefined {
     const at = new Map<number, number>();
     const look = (k: number) => {
         const [x, z] = f.at(k * STEP, 0.4);
@@ -35,7 +35,7 @@ export function frontage(f: Front, near: Site, sides: Sides, ring: readonly XZ[]
         if ((k * STEP < 0 || k * STEP > f.wide) && (near.onRoad(x, z, 0) || sides.into(x, z, 0.2))) return false;
         for (let o = 0.4; o < FAR; o += 0.2) {
             const [px, pz] = f.at(k * STEP, o);
-            if (near.inHouse(px, pz)) return false;
+            if (near.inHouse(px, pz) && !open.some((c) => inRing(c.footprint, px, pz))) return false;
             if (near.onRoad(px, pz, 0) || near.onArea(px, pz, ASPHALT)) { at.set(k, o); return true; }
         }
         return false;
@@ -110,9 +110,13 @@ function portOf(f: Front, ports: readonly GenBuilding[], way: Frontage | undefin
 }
 
 /** Lays out what `b.garden` says. `door`: the front door; `gate`: the middle before the garage's; `ring`: the plot, not cut at the street;
- *  `ports`: the carports on it that stand by themselves. */
-export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, ports: readonly GenBuilding[] = []): SeenPlan {
-    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), way = frontage(f, near, sides, ring), port = portOf(f, ports, way);
+ *  `own`: the carports on it that stand by themselves, and the garages a line says were seen. */
+export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, own: readonly GenBuilding[] = []): SeenPlan {
+    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
+    // (a line's stretches are metres: it was laid out as far as the garage or carport beside the house, or past it)
+    const flank = own.filter((o) => { const a = f.a([o.obb.cx, o.obb.cz]); return a < 0 || a > f.wide; });
+    const ways = [frontage(f, near, sides, ring), flank.length ? frontage(f, near, sides, ring, flank) : undefined].filter((w) => w !== undefined), off = (w: Frontage) => Math.abs(w.a1 - w.a0 - long);
+    const way = ways.length > 1 && off(ways[1]!) < off(ways[0]!) ? ways[1] : ways[0], port = portOf(f, own.filter((o) => o.kind === 'carport'), way);
     const strip = (p: XZ, q: XZ, w: number, kind: Strip['kind'], paving?: Paving) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.strips.push({ a: p, b: q, w, kind, v: paving ? 0 : r('path'), ...(paving && { paving }), laid: true }); };
     /** So far in from the street's edge at `a`, and farther where its pavement is in the way of something `r` deep each way. */
     const clear = (a: number, back: number, r: number): number => { while (back < 4 && sides.into(...f.at(a, way!.out(a) - back), r)) back += 0.2; return back; };

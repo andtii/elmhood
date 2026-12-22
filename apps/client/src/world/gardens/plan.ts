@@ -231,7 +231,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         const gates: { p: XZ; w: number }[] = [], pavements = sides.near([c[0] - 45, c[1] - 45, c[0] + 45, c[1] + 45]);
         const to = street && ahead(from, nx, nz, 16);
         // a drive beside the house, on the side with room, or up to its own garage
-        const own = driveway(b, f, door, site), said = seen && planSeen(b, frontOf(b, nx, nz), door, turned && own?.port ? undefined : own?.at, near, pavements, whole, r, t.buildings.filter((o) => o.kind === 'carport' && small(o) && inRing(whole, o.obb.cx, o.obb.cz)));
+        const own = driveway(b, f, door, site), said = seen && planSeen(b, frontOf(b, nx, nz), door, turned && own?.port ? undefined : own?.at, near, pavements, whole, r, t.buildings.filter((o) => (o.kind === 'carport' || (o.kind === 'garage' && o.front !== undefined)) && small(o) && inRing(whole, o.obb.cx, o.obb.cz)));
         if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(said.shut ? { ...step, laid: true } : step); }
         else if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
         else if (open) g.strips.push(step);

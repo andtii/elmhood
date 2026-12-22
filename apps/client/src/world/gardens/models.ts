@@ -43,7 +43,21 @@ function farthest(pos: readonly number[], way: V3): V3 {
     for (let i = 0; i < pos.length; i += 3) { const d = pos[i]! * way[0] + pos[i + 1]! * way[1] + pos[i + 2]! * way[2]; if (d > far) { far = d; best = i; } }
     return [pos[best]!, pos[best + 1]!, pos[best + 2]!];
 }
-const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => void> = {
+/** Four clusters of three blossoms on a bush's leaves, on its upper half: each cluster where the leaves reach farthest out some way, `half` a blossom's half size. */
+function blossoms(g: Geo, r: () => number, c: Color, half: number) {
+    const leaves = [...g.pos], tris = [...g.idx], p = (i: number): V3 => [leaves[i * 3]!, leaves[i * 3 + 1]!, leaves[i * 3 + 2]!], turn = r() * 6.28;
+    for (let k = 0; k < 4; k++) {
+        const a = turn + k * 1.57 + r() * 0.8, tip = farthest(leaves, [Math.cos(a), 0.5 + r() * 0.8, Math.sin(a)]);
+        const round = Array.from({ length: tris.length / 3 }, (_, i) => tris.slice(i * 3, i * 3 + 3).map(p)).filter((t) => t.some((q) => q.every((v, n) => v === tip[n])));
+        for (let i = 0; i < 3; i++) {
+            // on one of the leaves' faces round the tip, as near each other on a tall bush
+            const t = round[Math.floor(r() * round.length)]!, u = Math.min(0.6, half * (4 + r() * 12)), w = r(), [x, y, z] = [0, 1, 2].map((n) => tip[n]! + t.reduce((sum, q, m) => sum + (q[n]! - tip[n]!) * u * [w, 1 - w, 0.5][m]!, 0)) as V3;
+            const e: V3[] = [[x + half, y, z], [x, y, z - half], [x - half, y, z], [x, y, z + half]];
+            for (const up of [1, -1]) for (let q = 0; q < 4; q++) { const m = e[q]!, n = e[(q + 1) % 4]!; g.fan(up > 0 ? [m, n, [x, y + half, z]] : [n, m, [x, y - half, z]], [m[0] + n[0] - 2 * x, up * half, m[2] + n[2] - 2 * z], c); }
+        }
+    }
+}
+const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number, s: number) => void> = {
     shed(g, v) {
         const w = at(WALLS, v), x = 1.5, z = 1.1;
         g.box([-x, -0.4, -z], [x, 2, z], w);
@@ -151,15 +165,10 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => v
         }
         g.box([-1.2, 1, -0.3], [1.3, 1.05, 0.42], ROOF);
     },
-    bush(g, v) {
+    bush(g, v, s) {
         const r = rng(v * 1e6), c = LEAF.clone().offsetHSL((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.08);
         for (let i = 0; i < 2; i++) g.blob([(r() - 0.5) * 0.5, 0.4 + r() * 0.15, (r() - 0.5) * 0.5], [0.45, 0.45 + r() * 0.15, 0.45], 1, 0.16, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
-        // blossoms, each on the leaf that reaches farthest out its way: the two crowns lie to one side
-        const leaves = [...g.pos];
-        if (v > 0.55) for (let i = 0; i < 5; i++) {
-            const a = r() * 6.28, up = r(), way: V3 = [Math.cos(a), up, Math.sin(a)], [x, y, z] = farthest(leaves, way);
-            g.box([x - 0.04, y - 0.04, z - 0.04], [x + 0.04, y + 0.04, z + 0.04], at(BLOOM, v * 9 % 1));
-        }
+        if (v > 0.55) blossoms(g, r, at(BLOOM, v * 9 % 1), 0.04 / s);
     },
     flowers(g, v) {
         const r = rng(v * 1e6);
@@ -229,9 +238,10 @@ export function cornersOf(x: { kind: ThingKind; x: number; z: number; yaw: numbe
 const cache = new Map<string, Geo>();
 
 /** A thing's model, in one of eight colourings. */
-export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car'>, v: number): Geo {
-    const k = Math.floor(v * 8) % 8, key = `${kind}${k}`;
+export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car'>, v: number, s = 1): Geo {
+    const k = Math.floor(v * 8) % 8, key = `${kind}${k}`, make = (s: number) => { const g = new Geo(); BUILD[kind](g, (k + 0.5) / 8, s); return g; };
+    if (s !== 1) { const g = make(s); g.pos = g.pos.map((p) => p * s); return g; }
     let g = cache.get(key);
-    if (!g) { g = new Geo(); BUILD[kind](g, (k + 0.5) / 8); cache.set(key, g); }
+    if (!g) cache.set(key, g = make(1));
     return g;
 }
