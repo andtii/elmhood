@@ -32,6 +32,11 @@ const ONE_HOUSE = new Set(['house', 'detached', 'bungalow', 'semidetached_house'
 export const isHouse = (b: GenBuilding) => ONE_HOUSE.has(b.kind) || houseShaped(b);
 
 const ROADS = new Set(['residential', 'tertiary', 'secondary', 'unclassified', 'living_street']);
+/** So many homes in a hundred have their bins before the house, seen from the street: in the two tiles of Älmhult where bins were noted
+ *  28 homes of 68 had any in sight, before the house or beside it (December 2026). */
+const SHOWN = 25;
+/** They stand elsewhere when that is no more than so much farther to the road, and so near the front door they are in the way (m). */
+const ASIDE = 24, BY_DOOR = 4;
 /** A house farther than this from the road has its bins collected elsewhere (m). */
 const REACH = 28;
 
@@ -90,12 +95,14 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gar
         if (wall.d < 1.5) continue;
         const seen = g?.things.find((x) => x.kind === 'bins');
         let home: XZ | null = seen ? [seen.x, seen.z] : null, homeYaw = seen?.yaw ?? 0, near = Infinity;
-        // the place by a wall nearest the road, their backs to it
+        // the place by a wall nearest the road, their backs to it: round the corner as a rule, and before the house not by its door
+        const shown = (h >>> 16) % 100 < SHOWN, door = g?.doors?.[0];
         if (!home) for (let i = 0; i < b.footprint.length; i++) {
             const p = b.footprint[i], q = b.footprint[(i + 1) % b.footprint.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), vx = (q[0] - p[0]) / L, vz = (q[1] - p[1]) / L;
             const s = inRing(b.footprint, (p[0] + q[0]) / 2 - vz * 0.05, (p[1] + q[1]) / 2 + vx * 0.05) ? -1 : 1, nx = -vz * s, nz = vx * s;
             for (let k = 0.8; k <= L - 0.8; k += 0.4) {
-                const x = p[0] + vx * k + nx * 0.6, z = p[1] + vz * k + nz * 0.6, d = Math.hypot(x - road[0], z - road[1]);
+                const x = p[0] + vx * k + nx * 0.6, z = p[1] + vz * k + nz * 0.6, before = -nx * ux - nz * uz > 0.5, byDoor = door && Math.hypot(x - door.x, z - door.z) < BY_DOOR;
+                const d = Math.hypot(x - road[0], z - road[1]) + (before && !shown ? ASIDE : 0) + (before && byDoor ? ASIDE / 2 : 0);
                 if (d < near && room(x, z, vx, vz, g, true)) { near = d; home = [x, z]; homeYaw = Math.atan2(nx, nz); }
             }
         }
