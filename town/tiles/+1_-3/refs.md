@@ -144,9 +144,9 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 ## Different from life
 
 - `w1409185072`'s drive lies on the next tile, where its garden can't reach: a path by it leads to the door here.
-- The door of `w1409184797` is in its porch's side, not its front, and its gate 2 m farther south.
+- The door of `w1409184797` is in its porch's side, not its front, and its gate 2 m farther south; the gate is of rails, here of boards.
 - The outlines of `w1409184800` and `w1409228012` have a wing to the north, which gets a gable of its own.
-- `w1409184792` has an iron gate and steps to its door from Tallgatan, and its wing a pitched roof: here one comes by the drive,
+- `w1409184792` has a white iron gate in the hedge and steps to its door from Tallgatan, where a garden's side takes no gate yet, and its wing a pitched roof: here one comes by the drive,
   and the wing with the carport is flat.
 - `w1409229446`'s recess with the door lies beside the projection, here in the projection itself; the screen
   on the roof terrace is left out, and the round window is square.
@@ -164,9 +164,10 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - Östergatan: `w1409347769`'s low additions at both ends aren't on the map and are left out, as is `w1409347763`'s glazed veranda
   over a sunk garage. `w1409347762`'s bay is a wide window of three panes, `w1409347761`'s flat sheds aren't there.
 - `w1409528015` is red brick to Östergatan and white to Tallgatan: here all is white. Its birches and lilac on Östergatan are left out.
-- `w1409347764`'s arch and gate and the roofed veranda on `w1409347761`'s gable are left out.
+- `w1409347764`'s arch over its gate and the roofed veranda on `w1409347761`'s gable are left out.
 - `w1409340099`'s ridge is 2.6 m higher than the laser has it: the window seen in its gable to Tallgatan reaches some 6.4 m up, over where the laser
   puts the ridge, so walls and roof go by eye.
+- The gates in the fences of `w1409184794`, `w1409184797`, `w1409228010` and `w1409347764` were seen; that they are as high as the fences is taken for likely.
 - The laser took `w1409347764`'s walls 1.5 m higher than they are seen (its dormer, likely): they go by eye.
 - The map has `w1409178995`'s porch as a building of its own on the next tile, so its door stands beside that.
 - `w1409178995`'s outline is shorter to the street than the house looks (7 m, not 10). Its balcony over the porch is left out.
