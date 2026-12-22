@@ -211,6 +211,28 @@ CPU.
   it. AI cars are obstacles to it through the same client colliders. Nothing changes in the AI
   car segments.
 
+## Buses
+
+The buses are worked out on every page from the timetable, the live feed and the clock (`packages/buses`). The
+server does the same for Älmhult's (`server/src/busroad.velt`), and gives the cars two places on each bus, one at its
+front and one at its back, as a player's car is one (`drives`). So a car keeps behind a bus, waits for it at a stop
+and doesn't drive into it at a junction. A bus is no player: it wakes no tile up, and a car leaves unseen beside one.
+Nothing of it is sent.
+
+- The other way round it does not hold: a bus is where its timetable has it and can't brake. One that catches up with a
+  slower car still drives through it, and one that turns may cut a car's corner.
+- At a closed level crossing the bus still stands at the line, where cars may stand already: the pages put it there and
+  know nothing of the queue.
+- A bus's place is worked out twice a second and goes evenly between (`BusPlaces`): within 0.35 m of where it is drawn.
+  A car looks at the buses only when one is within what it plans ahead. Both are for the server's sake: working out
+  every bus 15 times a second cost 13 to 20 % of the traffic's instructions.
+- Without a timetable, or with `BUSES_IN_TRAFFIC=off` (`wrangler secret put BUSES_IN_TRAFFIC`; it restarts the server),
+  the cars drive as before.
+- The region's towns' buses, and those between the towns, aren't in it yet.
+
+Measured 2026-12-22, a Wednesday's timetable from 07 to 08, a player in every bus, 12 seeds: a car at least 0.3 m into
+a bus 269 times an hour before and 70 after; 795 and 136 s of it in all.
+
 ## Never stuck for good
 
 On 2026-12-09 every car in town stopped and never moved again (106 cars, none moved in 60 s, the

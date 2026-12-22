@@ -40,12 +40,20 @@ export class People {
   /** where the walkers are: every car looks at them all */
   walkX: number[] = [];
   walkZ: number[] = [];
+  /** the same with the places on the buses after them, for the cars with a bus near */
+  withBuses: Spot[] = [];
+  withX: number[] = [];
+  withZ: number[] = [];
+  /** the tiles with a bus in them or beside them */
+  byBus: Set<number> = new Set<number>();
+  private busTiles: number[] = [];
   private now: number = 0;
   private tiles: number[] = [];
   private still: Map<number, Still> = new Map<number, Still>();
 
-  /** The players at server time `t` (whole ms). */
-  update(t: number, players: Spot[]) {
+  /** The players at server time `t` (whole ms). `buses`: places along the buses (packages/buses road.ts), which cars
+   *  stop for as for a player's car; they wake no tile up, and nobody sees by them. */
+  update(t: number, players: Spot[], buses: Spot[] = []) {
     this.now = t;
     this.all = players;
     const walkers: Spot[] = [];
@@ -60,8 +68,9 @@ export class People {
     this.walkX = walkX;
     this.walkZ = walkZ;
     this.around(tiles);
+    this.addBuses(buses);
     const seen: Set<number> = new Set<number>();
-    for (const p of walkers) {
+    for (const p of this.withBuses) {
       seen.add(p.id);
       const s = this.still.get(p.id);
       if (s === undefined || len2(p.x - s.x, p.z - s.z) > STILL_MOVE) this.still.set(p.id, { x: p.x, z: p.z, since: t, waited: false });
@@ -70,6 +79,41 @@ export class People {
     const gone: number[] = [];
     for (const id of this.still.keys()) if (!seen.has(id)) gone.push(id);
     for (const id of gone) this.still.delete(id);
+  }
+
+  /** The buses on the active tiles, after the walkers. */
+  private addBuses(buses: Spot[]) {
+    this.withBuses = this.walkers;
+    this.withX = this.walkX;
+    this.withZ = this.walkZ;
+    if (buses.length == 0) return;
+    const all: Spot[] = [], xs: number[] = [], zs: number[] = [], tiles: number[] = [];
+    for (const p of this.walkers) { all.push(p); xs.push(p.x); zs.push(p.z); }
+    for (const p of buses) {
+      const k = tileKey(p.x, p.z);
+      if (!this.active.has(k)) continue;
+      all.push(p); xs.push(p.x); zs.push(p.z);
+      if (tiles.length == 0 || tiles[tiles.length - 1] != k) tiles.push(k);
+    }
+    this.beside(tiles);
+    this.withBuses = all;
+    this.withX = xs;
+    this.withZ = zs;
+  }
+
+  /** `byBus` for buses in these tiles: worked out again only when one has gone from one to another. */
+  private beside(tiles: number[]) {
+    let same = tiles.length == this.busTiles.length;
+    for (let i = 0; same && i < tiles.length; i++) same = tiles[i] == this.busTiles[i];
+    if (same) return;
+    this.busTiles = tiles;
+    const by: Set<number> = new Set<number>();
+    for (const k of tiles) {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) by.add(k + dx * TILE_SPAN + dy);
+      }
+    }
+    this.byBus = by;
   }
 
   /** `active` for players in these tiles: worked out again only when somebody has gone from one to another. */

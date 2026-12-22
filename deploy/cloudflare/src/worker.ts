@@ -96,6 +96,8 @@ interface Env {
     /** optional: where the billboard's events come from (server/src/events.velt): almhult (the
      *  default: Älmhults kommun's calendar page), ics, sample or auto; a var */
     EVENTS_SOURCE?: string;
+    /** `off`: the cars drive as if there were no buses (server/src/busroad.velt) */
+    BUSES_IN_TRAFFIC?: string;
     /** optional: an iCalendar feed of the town's events for the billboard, used instead of the
      *  kommun's page when set; a var or a secret */
     EVENTS_ICS_URL?: string;
@@ -820,7 +822,7 @@ export class GameServer extends DurableObject<Env> {
         // fingerprint is stored, never the key.
         // a new JOIN_KEY restarts the server too: everyone reconnects with a token under the new key
         const keys = accountsOn(this.env) ? this.env.JOIN_KEY! : '';
-        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}\n${this.env.NAME_BLOCKLIST ?? ''}\n${membersOn(this.env) ? 'members' : ''}`);
+        const fp = await fingerprint(`${this.env.SERVER_BUILD ?? ''}\n${this.env.TRAFIKVERKET_API_KEY ?? ''}\n${this.env.TRAFIKLAB_RT_KEY ?? ''}\n${this.env.EVENTS_ICS_URL ?? ''}\n${this.env.EVENTS_SOURCE ?? ''}\n${keys}\n${this.env.NAME_BLOCKLIST ?? ''}\n${membersOn(this.env) ? 'members' : ''}\n${this.env.BUSES_IN_TRAFFIC ?? ''}`);
         if (c.running && (await this.ctx.storage.get<string>('keyFingerprint')) !== fp) {
             // the rounds being played go to the new server (gameSave.ts)
             if (accountsOn(this.env)) {
@@ -841,6 +843,7 @@ export class GameServer extends DurableObject<Env> {
             if (this.env.TRAFIKLAB_RT_KEY) env.TRAFIKLAB_RT_KEY = this.env.TRAFIKLAB_RT_KEY;
             if (this.env.EVENTS_ICS_URL) env.EVENTS_ICS_URL = this.env.EVENTS_ICS_URL;
             if (this.env.EVENTS_SOURCE) env.EVENTS_SOURCE = this.env.EVENTS_SOURCE;
+            if (this.env.BUSES_IN_TRAFFIC) env.BUSES_IN_TRAFFIC = this.env.BUSES_IN_TRAFFIC;
             if (this.env.NAME_BLOCKLIST) env.NAME_BLOCKLIST = this.env.NAME_BLOCKLIST;
             // join tokens: only with the database too, or nobody could get a token to join with
             if (accountsOn(this.env)) {

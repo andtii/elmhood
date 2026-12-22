@@ -26,6 +26,9 @@ import { planeLoop, currentSky } from "./planes";
 import { CrossingFile } from "../../packages/protocol/src/crossings";
 import { roadLoop, roadPace } from "./road";
 import { busLoop, currentLive, quotaNow, takeQuota } from "./buses";
+import { BusRoad, loadBusRoad } from "./busroad";
+import { REMEMBER } from "../../packages/buses/src/waits";
+import { Spot } from "../../packages/traffic/src/people";
 import { BusQuota } from "../../packages/protocol/src/busQuota";
 import { eventLoop, currentEvents, pictureOf } from "./events";
 
@@ -557,7 +560,9 @@ export function gamesText(games: GameInfo[]): string {
   return text;
 }
 
-async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, steps: shared<Mutex<StepMeter>>, crossings: CrossingFile | null) {
+async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Matches>>, meter: shared<Mutex<TickMeter>>, steps: shared<Mutex<StepMeter>>, crossings: CrossingFile | null, townDir: string) {
+  // the buses, for the cars to keep clear of: this loop's own
+  const buses: BusRoad | null = crossings == null ? null : await loadBusRoad(townDir, crossings);
   let closingsAt: number = 0; // when the level crossings' closings are worked out again
   let playing = false; // whether the match loop may have something
   const ticker = new Ticker(1000 / TICK_HZ);
@@ -592,10 +597,12 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const pace = out.length > 0 ? roadPace(now) : 1;
     if (crossings != null && out.length > 0 && now >= closingsAt) {
       closingsAt = now + CLOSINGS_EVERY;
-      const closings = closingsNow(crossings, now);
+      const closings = closingsNow(crossings, now - REMEMBER);
+      buses?.closed(closings);
       world.with((w) => { w.closings = closings; });
     }
-    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace));
+    const onRoad: Spot[] = buses != null && out.length > 0 ? buses.at(now) : [];
+    const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace, onRoad));
     const carTexts = new Map<i64, string[]>(); // by player, encoded; more than one where towns meet
     for (const c of cars) {
       const text = JSON.stringify(c.msg);
@@ -773,7 +780,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   const ids = shared(0);
   const meter = shared(new Mutex<TickMeter>(new TickMeter()));
   const steps = shared(new Mutex<StepMeter>(new StepMeter()));
-  spawn(tickLoop(world, matches, meter, steps, crossings));
+  spawn(tickLoop(world, matches, meter, steps, crossings, townDir));
   const first = await reading(world, matches, meter, true);
   const stats = shared(new Mutex<Stats>(new Stats(first)));
   spawn(statsLoop(stats, world, matches, meter));

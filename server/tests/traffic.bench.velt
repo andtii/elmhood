@@ -2,6 +2,8 @@
 // them, with players walking as a load test's do (tools/scripts/traffic-walk.ts). Prints ms per step by
 // graph and a sum over everything sent to every player: two versions that print the same sum sent the
 // same cars. Not a test: velt build --release, then run it in server/ with the walk's file.
+// Before the file: "buses" has the cars keep clear of Älmhult's buses as in the server (busroad.velt), and a number
+// is the time it starts at (epoch ms).
 import { readFile } from "velt/fs";
 import { args } from "velt/process";
 import {
@@ -16,6 +18,7 @@ import {
 } from "../src/traffic";
 import { Spot } from "../../packages/traffic/src/sim";
 import { People } from "../../packages/traffic/src/people";
+import { loadBusRoad } from "../src/busroad";
 import { beforeStep, afterStep } from "../../packages/traffic/src/links";
 
 type Walk = { players: number; steps: number; at: number[] };
@@ -55,7 +58,10 @@ export async function main(): Promise<void> {
   let cars = 0;
   let measured = 0;
   // the Wednesday afternoon of the live test of 2026-12-16
-  const start = 1797431225501;
+  const start = given.length > 1 && given[given.length - 2] != "buses" ? Number(given[given.length - 2]) : 1797431225501;
+  const road = given.includes("buses") ? await loadBusRoad(town, crossings) : null;
+  let onBuses = 0;
+  let busMs = 0;
   const warm = 45 * 15;
   for (let k = 0; k < walk.steps; k++) {
     const now = start + Math.floor(k * 1000 / 15);
@@ -81,8 +87,15 @@ export async function main(): Promise<void> {
     const on = k >= warm;
     let t = performance.now();
     beforeStep(joins);
-    crowd.update(now, spots);
+    const buses: Spot[] = road != null ? road.at(now) : [];
     let u = performance.now();
+    if (on) {
+      busMs += u - t;
+      onBuses += buses.length / 2;
+    }
+    t = u;
+    crowd.update(now, spots, buses);
+    u = performance.now();
     if (on) {
       joinMs += u - t;
     }
@@ -154,7 +167,7 @@ export async function main(): Promise<void> {
       `${all[i].key}: ${all[i].traffic.cars.size} cars, step ${(stepMs[i] / measured).toFixed(4)} ms, sending ${(sendMs[i] / measured).toFixed(4)} ms`,
     );
   }
-  console.log(`links ${(joinMs / measured).toFixed(4)} ms`);
+  console.log(`links ${(joinMs / measured).toFixed(4)} ms, ${(onBuses / measured).toFixed(1)} buses' places ${(busMs / measured).toFixed(4)} ms`);
   console.log(
     `all: ${((steps + sends + joinMs) / measured).toFixed(4)} ms an update (step ${(steps / measured).toFixed(4)}, sending ${(sends / measured).toFixed(4)}), ${(cars / measured).toFixed(1)} cars, ${(messages / measured).toFixed(1)} messages, ${sent} segments sent, sum ${sum}`,
   );

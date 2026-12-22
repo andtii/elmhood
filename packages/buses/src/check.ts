@@ -1,0 +1,58 @@
+// The same buses, run by the client's TypeScript (apps/client/src/buses/road.test.ts) and by the Velt server
+// (server/tests/busroad.test.velt): both must have them at the places in check.fixture.ts. Made-up streets and
+// trips: one on time, one late by its GPS, one late by a prediction, one held at a closed level crossing, two at one
+// stop. Plain TypeScript Velt compiles.
+import type { BusLive, BusTimetable, BusTrip } from '../../protocol/src/buses.ts';
+import type { Closing, Crossing } from '../../protocol/src/crossings.ts';
+import { liveDelays, prepare, serviceBase, type Live } from './plan.ts';
+import { BusPlaces } from './road.ts';
+import { BusWaits } from './waits.ts';
+
+const DATE = '20270113', EIGHT = 8 * 3600;
+
+/** An L of a street: 600 m east, round a corner, 500 m north; stops at 60, 480 and 1010 m, tracks over it at 800 m. */
+export function checkTimetable(): BusTimetable {
+    const pts: number[] = [];
+    for (let x = 0; x <= 580; x += 20) { pts.push(x); pts.push(0); }
+    // the corner, in steps a bus's way has
+    pts.push(592); pts.push(-3); pts.push(602); pts.push(-10); pts.push(608); pts.push(-20); pts.push(610); pts.push(-32);
+    for (let z = 50; z <= 550; z += 20) { pts.push(610); pts.push(-z); }
+    const trip = (id: string, at: number, r: number): BusTrip => ({
+        id, r, svc: 0, head: 'Torget', sh: 0, start: at, hs: ['', '', ''],
+        c: [0, at, at, 60, 1, at + 60, at + 60, 480, 2, at + 180, at + 180, 1010],
+    });
+    return {
+        feed: 'check', built: '', origin: { e: 450667.3, n: 6267582.3 }, dates: [DATE], services: [[0]],
+        routes: [{ id: 'town', short: '1', town: true }, { id: 'far', short: '99', town: false }],
+        stops: [0, 1, 2].map((i) => ({ id: `s${i}`, name: `Hållplats ${i}`, code: '', x: 0, z: 0, deps: 1, pole: [] })),
+        shapes: [{ pts }],
+        trips: [trip('a', EIGHT, 0), trip('b', EIGHT + 120, 1), trip('c', EIGHT + 125, 0), trip('d', EIGHT + 400, 1)],
+    };
+}
+const CROSSING: Crossing = { id: 'x', name: 'x', x: 610, z: -215, dir: [0, -1], half: 3, line: 6, reach: 5, barriers: 'full', area: '', tracks: 1 };
+
+/** Epoch ms of `s` seconds after eight that day. */
+export const checkTime = (s: number): number => serviceBase(DATE) + (EIGHT + s) * 1000;
+
+/** What the buses do that morning: the crossing closed as `a` comes, `b` told late, `d` seen 150 m on its way 35 s late. */
+export function checkLive(tt: BusTimetable): Live {
+    const p = prepare(tt), closed: Closing[] = [{ id: 'x', warn: checkTime(95), down: checkTime(105), from: checkTime(130), to: checkTime(150), up: checkTime(158) }];
+    const feed: BusLive = {
+        source: 'live', now: checkTime(20), updated: checkTime(20), note: '',
+        vehicles: [{ trip: 'd', route: '', start: '', date: DATE, vehicle: '4', lat: 56.55, lon: 14.2, bearing: -1, speed: -1, t: checkTime(455) }],
+        updates: [{ trip: 'b', stop: '', time: 0, delay: 45, canceled: false }],
+    };
+    const l = liveDelays(p, feed);
+    return { delay: l.delay, canceled: l.canceled, ease: l.ease, waits: new BusWaits([CROSSING], () => closed) };
+}
+
+/** Every bus's places in turn (id, x, z, vx, vz), every 7.3 s for ten minutes. */
+export function busSummary(): number[] {
+    const tt = checkTimetable(), p = prepare(tt), live = checkLive(tt), places = new BusPlaces(), out: number[] = [];
+    for (let s = -20; s < 640; s += 7.3) {
+        const t = Math.floor(checkTime(s));
+        for (const b of places.at(p, t, live)) { out.push(b.id); out.push(b.x); out.push(b.z); out.push(b.vx); out.push(b.vz); }
+        out.push(0);
+    }
+    return out;
+}
