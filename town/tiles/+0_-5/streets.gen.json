@@ -8,6 +8,9 @@
   ],
   "things": [],
   "bays": [
+    {"id":"garage:lm1252_10309","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[120.71,1037.41,2.591]]},
+    {"id":"garage:lm205_11753","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[24.04,1168.88,-0.469]]},
+    {"id":"garage:lm2384_10523","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[232.47,1055.19,2.014]]},
     {"id":"garage:w1409139897","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[90.06,1038.56,-0.507]]},
     {"id":"garage:w1409143239","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[152.18,1152.49,-1.094]]},
     {"id":"garage:w1409143241","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[141.11,1113.84,-1.134]]},

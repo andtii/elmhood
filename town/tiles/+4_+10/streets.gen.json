@@ -8,7 +8,9 @@
     {"p":[1033.46,-2551.98],"a":-1.896,"s":["shared"]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm12446_-25217","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1237.55,-2523.22,1.359]]}
+  ],
   "aprons": [],
   "dips": []
 }

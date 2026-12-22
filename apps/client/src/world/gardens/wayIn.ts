@@ -59,7 +59,7 @@ function walk(site: Site, bounds: GenTile['bounds'], gardens: readonly Garden[],
     for (const f of fences) line(f.pts, halfThick(f) + body, 1);
     for (const { it } of near.barriers) line(it.pts, halfThick(it) + body, 2);
     // (nobody is led over the railway)
-    for (const { it } of near.rails) line(it.pts, TRACK_CLEAR - 1, 2);
+    for (const { it } of near.rails) line(it.pts, TRACK_CLEAR, 2);
     for (const { it } of near.points) stretch(it, it, body + 0.2, 2, kind);
     // (a house's walls all round shut what is inside)
     for (const { it } of near.houses) line([...it.footprint, it.footprint[0]!], body, 2);

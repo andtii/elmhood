@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { OsmData, XZ } from './osm.ts';
-import { signedArea } from './osm.ts';
-import { asArea, cutDrives, HALL, idOf, kindOf, lineToRing, missing, onStreet, polygonsOf, Rings, shared, tidy } from './lm-houses.ts';
+import { pointInRing, signedArea } from './osm.ts';
+import { asArea, cutDrives, HALL, idOf, isOutbuilding, kindOf, lineToRing, missing, onStreet, polygonsOf, Rings, shared, tidy } from './lm-houses.ts';
+import { HAND_DRAWN } from './hand-drawn.ts';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const rect = (x: number, z: number, w: number, d: number): XZ[] => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
@@ -35,6 +36,8 @@ test('what a building is, in the words the game knows', () => {
     assert.deepEqual([10, 40, 100].map((a) => kindOf('Komplementbyggnad', '', a)), ['shed', 'garage', 'garages']);
     assert.equal(kindOf('Samhällsfunktion', 'Samhällsfunktion;Skola', 900), 'school');
     assert.equal(kindOf('Samhällsfunktion', 'Samhällsfunktion;Ospecificerad', 12), 'service');
+    assert.equal(kindOf('Industri', '', 7), 'service');     // a fuel pump, a transformer: not a hall 7 m high
+    assert.equal(kindOf('Industri', '', 300), 'industrial');
     assert.equal(kindOf('Something new', '', 50), 'yes');
 });
 
@@ -86,11 +89,14 @@ test('how near a street comes to a house', () => {
 
 test('the committed houses: an id, a kind and an outline, nothing else of anybody\'s, and each is in its tile', () => {
     let files = 0;
-    for (const key of readdirSync(join(ROOT, 'town/areas'))) {
-        const f = join(ROOT, 'town/areas', key, 'houses.gen.json');
+    // (Älmhult's own is in town/ itself)
+    for (const key of ['', ...readdirSync(join(ROOT, 'town/areas'))]) {
+        const f = join(ROOT, key ? join('town/areas', key) : 'town', 'houses.gen.json');
         if (!existsSync(f)) continue;
         files++;
         const all = JSON.parse(readFileSync(f, 'utf8')) as { houses: Record<string, unknown>[] };
+        // what a tile draws by hand isn't among them (hand-drawn.ts)
+        for (const h of all.houses) for (const d of HAND_DRAWN) assert.ok(!pointInRing(d.at, h.ring as XZ[]), `${h.id as string} is ${d.what}, which ${d.by} draws`);
         assert.deepEqual(Object.keys(all).sort(), ['generated', 'houses', 'note', 'of', 'source']);
         assert.equal(new Set(all.houses.map((h) => h.id)).size, all.houses.length);
         for (const h of all.houses) {
@@ -105,6 +111,16 @@ test('the committed houses: an id, a kind and an outline, nothing else of anybod
         assert.ok(tiles.some(([i, j]) => { const t = join(ROOT, 'town/tiles', `${sign(i!)}_${sign(j!)}`, 'tile.gen.json'); return existsSync(t) && readFileSync(t, 'utf8').includes(`"${all.houses[0]!.id as string}"`); }), `${key}: build.ts hasn't run since`);
     }
     assert.ok(files > 0);
+});
+
+test('what is left out because a tile draws it by hand: the tile and the file are there', () => {
+    for (const d of HAND_DRAWN) assert.ok(existsSync(join(ROOT, 'town/tiles', d.by)), `${d.what}: no ${d.by} any more: take the line out of hand-drawn.ts and run build-lm-houses`);
+    assert.equal(new Set(HAND_DRAWN.map((d) => d.at.join())).size, HAND_DRAWN.length);
+});
+
+test('an outbuilding: one of theirs that nobody lives or works in', () => {
+    assert.ok(isOutbuilding({ id: 'lm1_2', kind: 'shed' }) && isOutbuilding({ id: 'lm-1_2', kind: 'garages' }) && isOutbuilding({ id: 'lm1_2' }));
+    assert.ok(!isOutbuilding({ id: 'lm1_2', kind: 'detached' }) && !isOutbuilding({ id: 'w12', kind: 'shed' }));
 });
 
 test('a hall of theirs stands where OSM still draws a drive through it; a house there does not', () => {

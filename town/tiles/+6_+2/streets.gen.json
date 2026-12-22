@@ -8,6 +8,7 @@
     {"k":"hoop","p":[1513.09,-620.21],"a":-1.583}
   ],
   "bays": [
+    {"id":"garage:lm15027_-6947","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1500.03,-689.2,2.7]]},
     {"id":"garage:w1422304615","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1602.37,-550.2,-1.535]]},
     {"id":"garage:w1422304616","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1588.57,-583.81,-0.778]]},
     {"id":"garage:w1422304619","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1539.92,-603.11,-0.314]]},

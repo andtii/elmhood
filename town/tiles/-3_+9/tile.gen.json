@@ -15,7 +15,9 @@
   ],
   "roads": [],
   "rails": [],
-  "buildings": [],
+  "buildings": [
+    {"id":"lm-6125_-24895","kind":"garage","footprint":[[-611.9,-2493.9],[-608.1,-2489.8],[-613.2,-2485.1],[-617,-2489.3]],"base":137.78,"ground":137.14,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1.81,"ridge":2.397},"heightSource":"default","rect":0.99,"obb":{"cx":-612.57,"cz":-2489.53,"angle":2.397,"len":6.94,"wid":5.66},"area":38.83}
+  ],
   "trees": [
     [-749.07,-2277.09,0.75,"f"],
     [-748.72,-2284.8,1.12,"f"],

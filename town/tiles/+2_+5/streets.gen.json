@@ -24,7 +24,10 @@
   "things": [
     {"k":"island","p":[600.61,-1452.25],"a":0.103}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm7418_-14215","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[735.25,-1422.23,1.467]]},
+    {"id":"garage:lm7420_-14491","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[735.57,-1449.25,1.555]]}
+  ],
   "aprons": [],
   "dips": [
     [600.35,-1454.79],

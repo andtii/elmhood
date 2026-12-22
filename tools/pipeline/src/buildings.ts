@@ -28,6 +28,8 @@ const SMALL = new Set(['garage', 'garages', 'shed', 'carport', 'roof', 'hut', 'c
 const BIG = new Set(['retail', 'commercial', 'industrial', 'warehouse', 'supermarket', 'office', 'school',
   'college', 'hospital', 'civic', 'public', 'train_station', 'fire_station', 'sports_hall', 'hotel']);
 const LEVEL_H = 3;
+/** A transformer, a pump house: `service`, and no bigger than this (m²). As low as a shed, with a flat roof. */
+export const HUT = 45;
 
 export function cleanRing(ring: XZ[], ccw = true): XZ[] {
   const out: XZ[] = [];
@@ -99,7 +101,7 @@ export function genBuilding(a: OsmArea, dem: Dem): GenBuilding | null {
   else if (levelsTag != null) { height = levels * LEVEL_H + 0.5; heightSource = 'levels'; }
   else {
     heightSource = 'default';
-    height = SMALL.has(kind) ? 2.6 : kind === 'church' ? 9 : kind === 'apartments' ? 3 * LEVEL_H + 0.5
+    height = SMALL.has(kind) || (kind === 'service' && area < HUT) ? 2.6 : kind === 'church' ? 9 : kind === 'apartments' ? 3 * LEVEL_H + 0.5
       : HOUSE.has(kind) || (kind === 'yes' && area < 260) ? 3.6 : BIG.has(kind) || area > 600 ? 7 : 6;
   }
   void roofLevels;

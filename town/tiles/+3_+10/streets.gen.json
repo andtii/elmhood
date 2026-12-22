@@ -10,7 +10,10 @@
     {"p":[894.81,-2599.49],"names":[{"n":"Abborrstigen","a":-0.677},{"n":"Fiskevägen","a":-2.46}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm8884_-25509","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[883.38,-2544.54,2.488]]},
+    {"id":"garage:lm9127_-25337","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[908.81,-2526.99,2.628]]}
+  ],
   "aprons": [],
   "dips": []
 }

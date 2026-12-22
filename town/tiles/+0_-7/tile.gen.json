@@ -38,7 +38,10 @@
     {"edge":"w69879133:14","kind":"unclassified","width":6.5,"lanes":2,"pts":[[167.6,1686.85],[261.25,1641.46]],"name":"Stålgatan"}
   ],
   "rails": [],
-  "buildings": [],
+  "buildings": [
+    {"id":"lm2092_16873","kind":"shed","footprint":[[209.2,1684.8],[211.2,1688.8],[209.2,1689.8],[207.2,1685.9]],"base":149.08,"ground":148.91,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":1.1071},"heightSource":"default","rect":0.98,"obb":{"cx":209.18,"cz":1687.31,"angle":1.1071,"len":4.47,"wid":2.28},"area":10},
+    {"id":"lm2181_17334","kind":"shed","footprint":[[218.9,1731.7],[219.9,1733.9],[217.4,1735.1],[216.3,1732.8]],"base":149.01,"ground":148.91,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":2.6955},"heightSource":"default","rect":0.97,"obb":{"cx":218.12,"cz":1733.34,"angle":2.6955,"len":2.82,"wid":2.55},"area":6.94}
+  ],
   "trees": [
     [0.61,1559.24,0.99,"f"],
     [0.81,1506.2,1.29,"f"],

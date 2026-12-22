@@ -26,7 +26,14 @@
     {"id":"w1422310554","kind":"perpendicular","w":3.01,"l":5.02,"use":"home","at":[[1341.06,-531.98,-1.915],[1342.08,-534.82,-1.915],[1343.09,-537.65,-1.915],[1344.11,-540.49,-1.915]]},
     {"id":"aisle:w1118289291:0","kind":"perpendicular","w":2.5,"l":5,"use":"home","at":[[1351.58,-524.07,1.261],[1352.35,-526.45,1.261],[1346.64,-544.03,-1.881]]},
     {"id":"aisle:w1572234842:0","kind":"perpendicular","w":2.5,"l":5,"use":"home","at":[[1407.26,-591.91,1.319],[1396.17,-592.18,-1.822],[1396.8,-594.6,-1.822]]},
-    {"id":"aisle:w1572234842:1","kind":"perpendicular","w":2.5,"l":5,"use":"home","at":[[1418.41,-636.79,1.331],[1407.92,-639.36,-1.811]]}
+    {"id":"aisle:w1572234842:1","kind":"perpendicular","w":2.5,"l":5,"use":"home","at":[[1418.41,-636.79,1.331],[1407.92,-639.36,-1.811]]},
+    {"id":"garage:lm14213_-4936","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1425.67,-500.19,-0.579]]},
+    {"id":"garage:lm14381_-6757","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1441.28,-682.85,-0.429]]},
+    {"id":"garage:lm14568_-6726","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1459.4,-678.38,-0.434]]},
+    {"id":"garage:lm14707_-5783","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1462.84,-576.85,1.759]]},
+    {"id":"garage:lm14742_-6667","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1477.46,-673.81,-0.429]]},
+    {"id":"garage:lm14800_-5303","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1472.5,-527.76,1.899]]},
+    {"id":"garage:lm14880_-5065","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1480.5,-503.96,1.899]]}
   ],
   "aprons": [
     {"id":"apron:w1422309975","ring":[[1408.98,-603.48],[1408.59,-601.46],[1408.19,-599.43],[1407.8,-597.41],[1407.41,-595.38],[1402.87,-596.55],[1403.38,-598.54],[1403.89,-600.53],[1404.41,-602.53],[1404.92,-604.52]]},

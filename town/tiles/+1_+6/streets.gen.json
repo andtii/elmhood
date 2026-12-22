@@ -11,7 +11,10 @@
     {"p":[448.78,-1610.06],"names":[{"n":"Hagagatan","a":-0.312},{"n":"Allegatan","a":-1.817}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm4225_-15974","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[428.68,-1595.79,-1.805]]},
+    {"id":"garage:lm4460_-15429","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[437.79,-1544.83,1.345]]}
+  ],
   "aprons": [],
   "dips": [
     [418.83,-1508.6]

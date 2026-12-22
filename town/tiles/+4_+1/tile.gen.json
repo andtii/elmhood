@@ -44,6 +44,7 @@
   ],
   "rails": [],
   "buildings": [
+    {"id":"lm11002_-2792","kind":"school","footprint":[[1109.8,-271.2],[1087.7,-278],[1090.6,-287.3],[1112.6,-280.4]],"base":143.99,"ground":143.82,"height":7,"levels":2,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":0.99,"obb":{"cx":1100.18,"cz":-279.26,"angle":0.2985,"len":23.12,"wid":9.74},"area":223.49},
     {"id":"w1429015591","kind":"yes","footprint":[[1110.74,-292.69],[1107.73,-290.79],[1105.51,-294.29],[1103.29,-292.88],[1099.63,-298.66],[1104.86,-301.95]],"base":143.9,"ground":143.75,"height":2.5,"levels":1,"roof":{"shape":"gabled","height":0.5,"ridge":1.005},"heightSource":"laser","rect":0.84,"obb":{"cx":1105.18,"cz":-295.67,"angle":1.005,"len":11,"wid":6.19},"area":56.98},
     {"id":"w1429015592","kind":"yes","footprint":[[1110.07,-302.3],[1108.01,-301.18],[1106.81,-303.38],[1108.88,-304.5]],"base":143.85,"ground":143.8,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":1.0748},"heightSource":"default","rect":1,"obb":{"cx":1108.44,"cz":-302.84,"angle":1.0748,"len":2.51,"wid":2.35},"area":5.88}
   ],
@@ -795,6 +796,7 @@
     [1250.99,-286.57,1.27,"f"]
   ],
   "props": [
+    {"id":"lamp-w198984660:1-0","kind":"lamp","p":[1060.82,-276.39],"a":1.845,"h":6},
     {"id":"lamp-w260546894:2-7","kind":"lamp","p":[1101.46,-332.42],"a":0.721,"h":6}
   ],
   "barriers": []

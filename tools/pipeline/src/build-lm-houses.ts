@@ -7,11 +7,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadRegion, resolveArea } from './area.ts';
 import { frame, loadGrid } from './proj.ts';
-import { centroid, loadOsm, type XZ } from './osm.ts';
+import { centroid, loadOsm, pointInRing, type XZ } from './osm.ts';
 import { KOMMUNER, housesFile } from './fetch-lm-houses.ts';
 import { isDrive, missing, onStreet, polygonsOf, type Theirs } from './lm-houses.ts';
 import { buildRoadGraph } from './roads.ts';
 import { writeLines } from './lines.ts';
+import { HAND_DRAWN, type HandDrawn } from './hand-drawn.ts';
 
 const grid = loadGrid(), region = loadRegion(), { e, n } = grid.origin;
 const theirs: Theirs[] = [];
@@ -30,19 +31,22 @@ for (const name of process.argv.slice(2)) {
     const osm = loadOsm(frame(area.grid).lonLatToWorld, join(area.raw, 'osm.json')), roads = buildRoadGraph(osm);
     const streets = roads.edges.filter((r) => r.drivable && !r.tunnel), drive = (r: { kind: string }) => isDrive(r.kind);
     const bands = streets.filter((r) => !drive(r)).map((r) => ({ pts: r.pts, r: r.width / 2 }));
-    // a drive may end in or at a building (its garage), not run through it, unless it is a hall (onStreet, cutDrives)
-    const drives = streets.filter(drive).map((r) => r.pts);
+    // a drive or a path may end in or at a building (its garage, its door), not run through it, unless it is a hall (onStreet, cutDrives)
+    const drives = [...streets.filter(drive), ...roads.edges.filter((r) => !r.drivable && !r.tunnel)].map((r) => r.pts);
     const rails = osm.ways.filter((w) => w.tags.railway === 'rail').map((w) => ({ pts: w.pts, r: 3 }));
     const pumps = (JSON.parse(readFileSync(area.placesFile, 'utf8')) as { places: { kind: string; x: number; z: number }[] }).places.filter((p) => p.kind === 'fuel').map((p): XZ => [p.x, p.z]);
     // in the town's box, and not on a street or a track (OSM's line is somewhere else than theirs then)
-    const left: string[] = [];
+    const left: string[] = [], drawn = new Set<HandDrawn>();
     const list = missing(theirs, osm.areas.filter((q) => q.tags.building && q.tags.building !== 'no').map((q) => q.outer), (ring) => {
         const [x, z] = centroid(ring);
         if (x < a.txMin * s || x >= (a.txMax + 1) * s || z <= -(a.tyMax + 1) * s || z > -a.tyMin * s) return false;
+        const hand = HAND_DRAWN.find((h) => pointInRing(h.at, ring));
+        if (hand) { drawn.add(hand); return false; }
         const on = onStreet(ring, [...bands, ...rails], drives);
         if (on) left.push(`${Math.round(x)},${Math.round(z)}`);
         return !on;
     }, pumps);
+    if (!area.key) for (const h of HAND_DRAWN) if (!drawn.has(h)) throw new Error(`hand-drawn.ts: ${h.what} at ${h.at} (${h.by}) is none of theirs that OSM lacks any more: take the line away`);
     const kinds = new Map<string, number>();
     for (const h of list) kinds.set(h.kind, (kinds.get(h.kind) ?? 0) + 1);
     const file = join(area.roadsFile, '../houses.gen.json');

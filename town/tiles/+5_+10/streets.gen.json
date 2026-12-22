@@ -14,7 +14,9 @@
   "things": [
     {"k":"shelter","p":[1363.78,-2739.63],"a":1.225}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm12890_-26746","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1282.93,-2676.62,1.249]]}
+  ],
   "aprons": [],
   "dips": []
 }

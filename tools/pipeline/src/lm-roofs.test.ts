@@ -55,5 +55,5 @@ test('put on a building: the height over its floor, the ridge along u, a tagged 
 test('what is committed of the laser data: five fields a roof, no more', () => {
   const { roofs } = JSON.parse(readFileSync(ROOFS_FILE, 'utf8')) as { roofs: Record<string, unknown>[] };
   assert.ok(roofs.length > 2000);
-  for (const r of roofs) assert.ok(Object.keys(r).every((k) => ['id', 'top', 'roof', 'shape', 'across'].includes(k)) && /^[wr]\d+/.test(String(r.id)), JSON.stringify(r));
+  for (const r of roofs) assert.ok(Object.keys(r).every((k) => ['id', 'top', 'roof', 'shape', 'across'].includes(k)) && /^([wr]\d+|lm-?\d+_-?\d+)/.test(String(r.id)), JSON.stringify(r));
 });

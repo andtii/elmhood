@@ -31,7 +31,9 @@
     {"edge":"w395672424:1","kind":"service","width":3.5,"lanes":1,"pts":[[1416.03,-1251.35],[1509.75,-1198.49]],"surface":"asphalt"}
   ],
   "rails": [],
-  "buildings": [],
+  "buildings": [
+    {"id":"lm14629_-11885","kind":"shed","footprint":[[1459.9,-1187.2],[1462.3,-1191.7],[1465.8,-1189.9],[1463.4,-1185.3]],"base":147.43,"ground":146.81,"height":2.37,"levels":1,"roof":{"shape":"gabled","height":0.6,"ridge":2.0517},"heightSource":"laser","rect":0.99,"obb":{"cx":1462.83,"cz":-1188.52,"angle":2.0517,"len":5.19,"wid":3.98},"area":20.36}
+  ],
   "trees": [
     [1251.94,-1000.42,1.01,"f"],
     [1262.66,-1000.08,1.09,"f"],

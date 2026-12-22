@@ -48,6 +48,8 @@
   "bays": [
     {"id":"w1410464763","kind":"perpendicular","w":2.58,"l":5.12,"use":"home","at":[[-771.19,-1298.19,2.159],[-769.76,-1296.04,2.159],[-768.33,-1293.89,2.159]]},
     {"id":"w1410464764","kind":"perpendicular","w":2.5,"l":5,"use":"home","at":[[-785.36,-1297.29,2.156],[-783.97,-1295.2,2.156],[-782.59,-1293.12,2.156],[-781.21,-1291.04,2.156],[-779.83,-1288.95,2.156],[-778.45,-1286.87,2.156],[-777.06,-1284.79,2.156]]},
+    {"id":"garage:lm-7841_-13293","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-790.11,-1325.02,2.273]]},
+    {"id":"garage:lm-8423_-14227","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-834.21,-1423.9,-1.43]]},
     {"id":"garage:w1410464837","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-932.67,-1328.92,2.117]]},
     {"id":"garage:w1410464838","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-935.46,-1332.29,2.118]]},
     {"id":"garage:w1410464842","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-897.2,-1278.51,2.118]]},

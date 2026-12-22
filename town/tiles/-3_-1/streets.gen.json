@@ -8,7 +8,12 @@
     {"p":[-649.84,189.26],"names":[{"n":"Liljegatan","a":-3.085},{"n":"Violgatan","a":1.514}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-6611_2104","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-660.3,203.87,-0.128]]},
+    {"id":"garage:lm-6870_2120","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-685.78,205.48,-0.195]]},
+    {"id":"garage:lm-7452_883","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-743.48,95.21,-2.897]]},
+    {"id":"garage:lm-5891_2513","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-598.15,248.66,1.285]]}
+  ],
   "aprons": [],
   "dips": []
 }

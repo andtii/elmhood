@@ -5,7 +5,7 @@
 import type { OsmArea, OsmData, OsmWay, XZ } from './osm.ts';
 import { pointInRing, signedArea } from './osm.ts';
 import { segDist } from '../../../packages/protocol/src/segment.ts';
-import { cleanRing } from './buildings.ts';
+import { cleanRing, HUT } from './buildings.ts';
 
 /** One of theirs, in world metres: its outer ring, what they say it is and what for. */
 export type Theirs = { ring: XZ[]; type: string; use: string };
@@ -47,16 +47,22 @@ const PUBLIC: Record<string, string> = {
 /** What we call it (OSM's `building` words, which the rest of the pipeline and the game know). */
 export function kindOf(type: string, use: string, area: number): string {
     const sub = use.split(';')[1]?.trim() ?? '';
+    // whoever's it is, one this small is a transformer, a pump, a hut: no works, shop or office
+    if (area < HUT && ['Industri', 'Verksamhet', 'Samhällsfunktion'].includes(type)) return 'service';
     switch (type) {
         case 'Bostad': return sub === 'Flerfamiljshus' ? 'apartments' : sub === 'Småhus radhus' ? 'terrace' : sub === 'Småhus kedjehus' ? 'semidetached_house' : sub.startsWith('Småhus') ? 'detached' : 'house';
         case 'Komplementbyggnad': return area < 24 ? 'shed' : area < 70 ? 'garage' : 'garages';
         case 'Ekonomibyggnad': return 'farm_auxiliary';
         case 'Industri': return 'industrial';
         case 'Verksamhet': return 'commercial';
-        case 'Samhällsfunktion': return PUBLIC[sub] ?? (area < 40 ? 'service' : 'civic');   // (transformers, pump houses)
+        case 'Samhällsfunktion': return PUBLIC[sub] ?? 'civic';
         default: return 'yes';
     }
 }
+
+const OUTBUILDINGS = new Set(['shed', 'garage', 'garages', 'service', 'yes']);
+/** One of theirs, and nothing anybody lives or works in. */
+export const isOutbuilding = (b: { id: string; kind?: string }) => b.id.startsWith('lm') && OUTBUILDINGS.has(b.kind ?? 'yes');
 
 const box = (r: XZ[]) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, z] of r) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } return [a, b, c, d] as const; };
 

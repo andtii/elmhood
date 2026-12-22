@@ -2,7 +2,7 @@
 // fixed spots, what a frame draws (by what draws it), the main thread's CPU time per frame (by part
 // of the client), garbage collection, memory, and the stalls when tiles load.
 //
-//   pnpm perf [--page phone,desktop] [--spots square,stortorget,...] [--no-build] [--off townsfolk,gardens]
+//   pnpm perf [--page phone,desktop] [--spots square,1100/176/0,...] [--no-build] [--off townsfolk,gardens]
 //             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--pieces] [--pairs] [--overlay] [--parts <file>] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
 //
 // The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
@@ -87,6 +87,12 @@ const PAGES: Record<string, object> = {
 };
 const pages = (opt('page') ?? 'phone,desktop').split(',');
 const spots = (opt('spots') ?? 'square,stortorget,street,gardens,villas,forest').split(',');
+/** A spot by its name, or any place at all: `x/z` or `x/z/yaw`. */
+const spotOf = (name: string): [number, number, number] => {
+    const [x, z, yaw = 0] = name.split('/').map(Number), at = SPOTS[name] ?? (Number.isFinite(x) && Number.isFinite(z) ? [x!, z!, yaw] : null);
+    if (!at) throw new Error(`--spots ${name}: no such spot, nor x/z/yaw`);
+    return at as [number, number, number];
+};
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(what: string, ms: number, fn: () => Promise<unknown>, every = 250) {
@@ -230,7 +236,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
         const q = new URLSearchParams({ probe: '1', deer: 'calm', time: '12', date: '2026-06-10', weather: 'clear', ...Object.fromEntries(new URLSearchParams(opt('query') ?? '')) });
         if (argv.includes('--overlay')) q.set('perf', '1');
         for (const f of opt('off')?.split(',') ?? []) q.set(f, 'off');
-        const [x0, z0] = SPOTS[spots[0]!]!;
+        const [x0, z0] = spotOf(spots[0]!);
         q.set('pos', `${x0},${z0},0`);
         const cdp = await browser.newBrowserCDPSession(), pcdp = await ctx.newCDPSession(page);
         const t0 = Date.now();
@@ -249,7 +255,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
         const lines = linesOf(JSON.parse(readFileSync(join(ROOT, 'apps/client/dist', `${main}.map`), 'utf8')));
 
         for (const name of spots) {
-            const [x, z, yaw0] = SPOTS[name]!;
+            const [x, z, yaw0] = spotOf(name);
             // the stalls while its tiles load, coming from the spot before
             if (argv.includes('--profile')) { await pcdp.send('Profiler.enable'); await pcdp.send('Profiler.setSamplingInterval', { interval: 300 }); await pcdp.send('Profiler.start'); }
             const load = await traced(cdp, async () => { await go(page, x, z, yaw0); await settle(page, x, z); });

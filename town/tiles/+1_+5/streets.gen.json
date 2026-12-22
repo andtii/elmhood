@@ -7,7 +7,10 @@
     {"p":[345.41,-1434.65],"names":[{"n":"Borggatan","a":-0.166},{"n":"Gemönsvägen","a":-1.666}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm4478_-14820","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[448.78,-1490.19,-0.119]]},
+    {"id":"garage:lm4799_-14664","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[481.76,-1472.94,-0.286]]}
+  ],
   "aprons": [],
   "dips": [
     [418.83,-1508.6]

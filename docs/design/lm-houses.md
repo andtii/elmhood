@@ -1,13 +1,15 @@
 # Houses OSM lacks, from Lantmäteriet
 
-In Liatorp OpenStreetMap has drawn only 65 of some 530 buildings: whole streets were empty. Lantmäteriet's Byggnad has them all. This adds those OSM lacks and leaves
+In Liatorp OpenStreetMap has drawn only 65 of some 530 buildings: whole streets were empty. In Älmhult the houses are there, but not some 1,280
+of their garages and sheds, and a few dozen houses. Lantmäteriet's Byggnad has them all. This adds those OSM lacks and leaves
 OSM's own buildings alone, hand-made ones included.
 
 | What | Where |
 |---|---|
 | Fetching Byggnad for Älmhults kommun (`pnpm run fetch lm-houses`, with the login in `server/.env`) | `tools/pipeline/src/fetch-lm-houses.ts`, to `data/raw/lm/byggnad/` (ignored by git) |
 | Which ones OSM lacks, their outline, kind and id (pure, tested) | `tools/pipeline/src/lm-houses.ts` |
-| Writing a town's `town/areas/<key>/houses.gen.json` (`pnpm build-lm-houses Liatorp`) | `tools/pipeline/src/build-lm-houses.ts` |
+| Writing a town's `town/areas/<key>/houses.gen.json` (`pnpm build-lm-houses Liatorp`), Älmhult's `town/houses.gen.json` | `tools/pipeline/src/build-lm-houses.ts` |
+| Those a tile in Älmhult draws by hand already (a canopy, a water tower), which are left out | `tools/pipeline/src/hand-drawn.ts` |
 | Adding them to the town's tiles, among OSM's buildings | `tools/pipeline/src/build.ts` |
 
 ## What is in this repository
@@ -27,7 +29,8 @@ bearbetade, CC BY 4.0".
   theirs of much the same size right beside it (middles within 6 m), is that one.
 - At least 6 m², inside the town's box.
 - Not on a street or a track. OSM's street and their house then disagree about a place, and a car would drive
-  through the house. A drive may end in one: that is its garage.
+  through the house. A drive or a path may end in one: that is its garage, its door.
+- Not one a tile draws by hand (`HAND_DRAWN`). A line there that matches none of theirs any more stops the build.
 - What stands over the pumps of a petrol station is a `roof`, open below.
 
 Heights, storeys and roofs are what the game gives an OSM building of the same kind that says nothing about itself.
@@ -45,6 +48,21 @@ pnpm build-streets --area Diö        # after the places: it paves before their 
 
 `build-places` moves shops and schools into buildings that weren't there, `build-streets` gives the new garages
 their parked cars. When somebody draws one of these houses in OSM, running the same again drops ours.
+
+## Älmhult
+
+The same, with its roofs measured. Street lamps don't come nearer for a shed or a garage alone (`isOutbuilding`): those
+stand where they did.
+
+```sh
+pnpm build-lm-houses Älmhult && pnpm build-tile
+pnpm build-lm-roofs --theirs && pnpm build-tile     # only for new ones: the laser's roofs of those not measured yet
+pnpm build-streets --all
+```
+
+`--theirs` measures only Lantmäteriet's, on tiles that have no measured roof for them yet: which way a ridge runs is told by
+the outline's box, which turns with a measured roof. An outbuilding under 70 m² with walls over 4.5 m is a tree over it and is
+not believed.
 
 ## Roofs as measured (Älmhult)
 

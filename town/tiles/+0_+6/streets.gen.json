@@ -10,7 +10,9 @@
     {"p":[164.81,-1502.41],"names":[{"n":"Elmevägen","a":2.894},{"n":"Strandvägen","a":1.248}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm1527_-15584","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[150.86,-1551.54,2.902]]}
+  ],
   "aprons": [],
   "dips": []
 }

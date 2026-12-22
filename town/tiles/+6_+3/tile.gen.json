@@ -33,6 +33,7 @@
   ],
   "rails": [],
   "buildings": [
+    {"id":"lm15030_-9495","kind":"shed","footprint":[[1503.9,-951.7],[1505,-948.5],[1502.1,-947.4],[1500.9,-950.6]],"base":145.39,"ground":145.08,"height":2.2,"levels":1,"roof":{"shape":"gabled","height":0.6,"ridge":1.212},"heightSource":"laser","rect":0.98,"obb":{"cx":1503,"cz":-949.56,"angle":1.212,"len":3.42,"wid":3.2},"area":10.7},
     {"id":"w395672412","kind":"detached","footprint":[[1518.33,-943.76],[1514.9,-952.72],[1525.26,-956.67],[1528.69,-947.71]],"base":146.17,"ground":145.77,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1.8,"ridge":2.7773},"heightSource":"laser","rect":1,"obb":{"cx":1521.8,"cz":-950.21,"angle":2.7773,"len":11.1,"wid":9.59},"area":106.37},
     {"id":"w395672415","kind":"detached","footprint":[[1492.8,-962.26],[1490.52,-968.52],[1509.68,-975.47],[1511.96,-969.21]],"base":145.08,"ground":144.71,"height":2.82,"levels":1,"roof":{"shape":"gabled","height":1.9,"ridge":2.7936},"heightSource":"laser","rect":1,"obb":{"cx":1501.24,"cz":-968.86,"angle":2.7936,"len":20.39,"wid":6.66},"area":135.79},
     {"id":"w395672417","kind":"yes","footprint":[[1549.34,-944.91],[1561.85,-950],[1565.85,-940.21],[1553.33,-935.12]],"base":147.8,"ground":146.97,"height":3.9,"levels":1,"roof":{"shape":"gabled","height":1.3,"ridge":2.7552},"heightSource":"laser","rect":1,"obb":{"cx":1557.6,"cz":-942.56,"angle":2.7552,"len":13.52,"wid":10.58},"area":142.86},
