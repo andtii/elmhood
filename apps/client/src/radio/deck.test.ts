@@ -60,6 +60,23 @@ describe('the radio\'s decks', () => {
         d.el.dispatchEvent(new Event('error')); vi.advanceTimersByTime(RETRY_AFTER);
         expect(d.src).toBe('');
     });
+    it('begin a new song once, not again when the one before it had failed', () => {
+        const d = new Deck(ac, {} as AudioNode), load = vi.spyOn(d.el, 'load');
+        d.load('/radio/songs/a.mp3'); d.el.dispatchEvent(new Event('error')); d.load('/radio/songs/b.mp3');
+        vi.advanceTimersByTime(RETRY_AFTER);
+        expect(load).not.toHaveBeenCalled();
+    });
+    it('play without an AudioContext, for a game with music of its own', async () => {
+        const d = new Deck(), page = new EventTarget();
+        d.load('/radio/songs/a.mp3'); d.play();
+        await settle();
+        const stop = unlockDecks([d], page);
+        tap = true; page.dispatchEvent(new Event('click')); tap = false;
+        await settle();
+        expect(d.el.paused).toBe(false);
+        stop(); d.dispose();
+        expect([d.el.paused, d.src]).toEqual([true, '']);
+    });
 });
 
 describe('a game with music of its own', () => {
