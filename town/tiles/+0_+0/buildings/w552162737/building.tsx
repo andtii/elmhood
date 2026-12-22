@@ -12,7 +12,7 @@
 // See refs.md. Its collider is the generated massing with the lean-to and the flagpoles.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { addBuilding, CladWall, LocalFrame, MeshBuilder, Signs, type GenBuilding, type TileWall, type Wall, createBuildingMaterial, flatRoof, footprintUV, frameBox, mansardFace, ringWalls, shopfront } from '@elmhood/town-kit';
+import { lowestRound, addBuilding, CladWall, LocalFrame, MeshBuilder, Signs, type GenBuilding, type TileWall, type Wall, createBuildingMaterial, flatRoof, footprintUV, frameBox, mansardFace, ringWalls, shopfront } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../../../apps/client/src/sky/environment.ts';
 import { drawBack } from './back.ts';
@@ -52,7 +52,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const z0 = ground(0, -24) + 0.05, y = (h: number) => z0 + h;
     const ring = footprintUV(g as never);
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
+    const low = lowestRound(ring, ground) - 0.3;
     // those with cladding go straight up; the others have the ribbed parapet
     const walls = ringWalls(body, f, ring).map((w) => (clad(w) ? new CladWall(body, f, w.ou, w.ov, w.tu, w.tv, w.nu, w.nv, w.len) : w));
 

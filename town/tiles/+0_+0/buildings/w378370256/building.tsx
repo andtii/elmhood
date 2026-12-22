@@ -10,7 +10,7 @@
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
-    LocalFrame, MeshBuilder, Signs, archWindow, createBuildingMaterial, footprintUV, frameBox, gableRoof, ringWalls, windowWithSill, type WindowOptions,
+    lowestRound, LocalFrame, MeshBuilder, Signs, archWindow, createBuildingMaterial, footprintUV, frameBox, gableRoof, ringWalls, windowWithSill, type WindowOptions,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
@@ -37,7 +37,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const z0 = ground(UN - 1.5, 0) + 0.05, y = (h: number) => z0 + h;
     const ring = footprintUV(g as never);
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
+    const low = lowestRound(ring, ground) - 0.3;
     const walls = ringWalls(body, f, ring);
     const e = y(EAVE), W = (VW - VE) / 2, ridge = e + W * PITCH;
     const win = (sashes: number): WindowOptions => ({ casing: C.frame, sash: C.frame, casingW: 0.06, transom: null, sashes, crown: false, recess: 0.15 });

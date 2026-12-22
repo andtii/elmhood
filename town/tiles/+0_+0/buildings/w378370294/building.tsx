@@ -7,7 +7,7 @@
 // See refs.md. The generated massing stays as the physics collider.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, createBuildingMaterial, downpipe, flatRoof, footprintUV, mansardFace, ringWalls } from '@elmhood/town-kit';
+import { lowestRound, LocalFrame, MeshBuilder, createBuildingMaterial, downpipe, flatRoof, footprintUV, mansardFace, ringWalls } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -29,7 +29,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const ring = footprintUV(g as never);
     const z0 = Math.max(...ring.map(([u, v]) => ground(u, v))) + 0.05, y = (h: number) => z0 + h;
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
+    const low = lowestRound(ring, ground) - 0.3;
     const walls = ringWalls(body, f, ring);
     for (const w of walls) {
         w.plain(0, w.len, low, y(0.3), C.plinth);
