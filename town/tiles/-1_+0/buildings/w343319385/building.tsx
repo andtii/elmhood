@@ -194,8 +194,10 @@ export default component<BuildingDetailProps>((ctx) => {
             }
         }
         // the south end's dark ground floor: a glazed door with a lamp each side
-        south.door(11, GROUND, 1.8, 2.3, { colour: C.frame, casing: C.frame, double: true, glazed: 0.85, sash: C.frame, crown: false });
-        for (const a of [9.7, 12.3]) south.block(a - 0.09, a + 0.09, GROUND + 2.55, GROUND + 2.75, 0, 0.12, C.steel);
+        // (the land is higher there than in the street)
+        const [sx, , sz] = south.at(11, 0, 0.6), sill = Math.max(GROUND, ctx.props.heightAt(sx, sz) - ctx.props.gen.base + 0.05);
+        south.door(11, sill, 1.8, 2.3, { colour: C.frame, casing: C.frame, double: true, glazed: 0.85, sash: C.frame, crown: false });
+        for (const a of [9.7, 12.3]) south.block(a - 0.09, a + 0.09, sill + 2.1, sill + 2.3, 0, 0.12, C.steel);
         // the slim windows along the south end, a wider one first, in a dark band
         {
             const y = PARAPET - 0.15, h = 1.1, wins: [number, number][] = [[4.9, 3.4], [7.9, 1.8], [10.3, 1.8], [12.7, 1.8], [15.1, 1.8], [17.5, 1.8]];

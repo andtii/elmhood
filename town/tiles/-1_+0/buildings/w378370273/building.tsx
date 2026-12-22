@@ -24,7 +24,7 @@ const C = {
 };
 
 // Frame: u runs west, v north; Köpmangatan is at v = -6.7. Heights above the base.
-const U = 28.35, V = 6.7, LOW = -1.6, F1 = 3.1, F2 = 5.9, TOP = 8.8, OUT = 1.35;
+const U = 28.35, V = 6.7, LOW = -2.1, F1 = 3.1, F2 = 5.9, TOP = 8.8, OUT = 1.35;
 const win: WindowOptions = { casing: C.white, casingW: 0.09, sash: C.white, sashes: 2, transom: null, crown: false, recess: 0.08 };
 
 export function collider(gen: GenBuilding) {
