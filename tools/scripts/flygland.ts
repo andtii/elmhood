@@ -90,9 +90,9 @@ export function landBytes(root: string): Uint8Array {
 }
 
 if (import.meta.main) {
-    const t = Date.now(), b = landBytes(resolve(import.meta.dirname, '..', '..')), z = gzipSync(b, { level: 9 }), i = process.argv.indexOf('--out');
+    const t = Date.now(), b = landBytes(resolve(import.meta.dirname, '..', '..')), made = Date.now() - t, z = gzipSync(b, { level: 7 }), i = process.argv.indexOf('--out');
     if (i > 0) writeFileSync(process.argv[i + 1]!, b);
     const n = new DataView(b.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as LandHead, from = (n + 7) & ~3;
-    console.log(`flygland: ${(b.length / 1e6).toFixed(1)} MB, ${(z.length / 1e6).toFixed(2)} MB packed, ${Date.now() - t} ms`, head.minX, head.minZ, head.maxX, head.maxZ);
+    console.log(`flygland: ${(b.length / 1e6).toFixed(1)} MB, ${(z.length / 1e6).toFixed(2)} MB packed, made in ${made} ms, packed in ${Date.now() - t - made} ms`, head.minX, head.minZ, head.maxX, head.maxZ);
     for (const [k, p] of Object.entries(head.parts)) console.log(' ', k, p.len, gzipSync(b.subarray(from + p.at, from + p.at + p.len)).length);
 }

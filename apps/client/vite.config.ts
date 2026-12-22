@@ -434,7 +434,8 @@ function mountainFile(): Plugin {
  */
 function flygLand(): Plugin {
     const id = 'virtual:flygland', path = '/flyg/kommun.bin'; let made: Uint8Array | null = null, build = false;
-    const bytes = () => (made ??= gzipSync(landBytes(root), { level: build ? 9 : 6 }));
+    // (7: a twentieth larger than 9, in a sixth of the time)
+    const bytes = () => (made ??= gzipSync(landBytes(root), { level: build ? 7 : 5 }));
     return {
         name: 'elmhood:flygland',
         configResolved(c) { build = c.command === 'build'; },
