@@ -30,12 +30,15 @@ as seen (`eaves`).
 
 ## Known gaps
 
-- Not drawn, for want of a word: solar panels, heat pumps, the panels over the windows of …6030, 6032, 6034 and 6039,
-  the board walls of the carports (…983, 6029, 6031, 6033, 6018), window trim in another colour than the corner boards (…988,
+- Solar panels (…980, 984, 986, 6013, 6020, 6022, 6034, 6039): the slope as seen; on …980 and …986 their length too, elsewhere how many by eye.
+  …6020 has three fields of 3 x 2, here one; …6013's on the garden side were only glimpsed.
+- The carports' walls of boards as seen; whether …6029's back is closed is a guess from …6031 and 6033. …6018 has boards 1.4 m high along the
+  street with air over them: no word, that side is open here, only its closed left end is drawn.
+- Not drawn, for want of a word: heat pumps, the panels over the windows of …6030, 6032, 6034 and 6039, window trim in another colour than the corner boards (…988,
   6030's black bargeboards), shutters (…6017), a lean-to (…6016), the bin house and rear carport of …6043.
 - …995's balcony lies back in the gable, over a covered terrace: here a wide window. …996's garage door stands 2–3 m in, in an
   open recess: here it is in the front wall. …998's outside stair isn't drawn.
-- …6023 is half garage and half carport, here all garage. …6025's own garage isn't in the map.
+- …6023: the double doors and the carport beside them are a little narrower than seen, to fit the outline. …6025's own garage isn't in the map.
 - …6019's garage door was open: its colour is a guess.
 - On Blåmesstigen: …989's wooden deck and …991's board screen by its terrace aren't drawn; on …6013 the cream boards reach
   round to the west gable, where brick was seen for the nearest 2.7 m; the shed of …6009 keeps its made-up colour; …6010's glazed
