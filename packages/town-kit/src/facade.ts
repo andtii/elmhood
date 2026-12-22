@@ -91,6 +91,8 @@ export const bayWidth = (style: number): number => {
 
 /** Where along its wall a front door may stand (parts of its length). */
 export const DOOR_AT = [0.35, 0.5, 0.65] as const;
+/** And where it goes when something stands before all of those. */
+export const DOOR_ASIDE = [0.22, 0.78, 0.12, 0.88];
 
 /** Steps up to a door are no trouble below this (m). */
 const STEEP = 1.2;
