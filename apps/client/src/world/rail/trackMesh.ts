@@ -14,7 +14,7 @@ import {
 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import type { Trimesh } from '../tileMeshes.ts';
-import { inOpening, tileId, tileOfWorld } from '@elmhood/protocol';
+import { inOpening, inRing, segDist, tileId, tileOfWorld, type XZ } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from '../ground/builder.ts';
 import { SURF, surfaceMaterial } from '../ground/materials.ts';
@@ -27,7 +27,7 @@ export { GAUGE };
 const PAD = 0.012;
 export const SLEEPER_TOP = -(RAIL_H + PAD);   // relative to top of rail
 const CROWN = -0.21;                   // ballast crown relative to top of rail
-const CROWN_W = 1.75, TOE_W = 2.65;
+const CROWN_W = 1.75;
 const STEP = 3;                        // metres between cross-sections
 const SLEEPER_GAP = 0.6;
 export const CONTACT_H = 5.5;          // contact wire above top of rail
@@ -383,26 +383,27 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     const { minX, maxX, minZ, maxZ } = t.bounds;
     const inTile = (x: number, z: number) => x >= minX && x < maxX && z > minZ && z <= maxZ;
     const g = t.terrain[0];
-    const ballast = new SurfaceBuilder();
+    const ballast = new SurfaceBuilder(), mapped = mappedAt(t);
     const rails = new Rails();
     const sleepers: Matrix4[] = [];
     const id = tileId(t.tx, t.ty);
-    let hits = 0;
+    let made = 0;
 
     for (const e of data.edges) {
         let hit = false;
         for (const p of e.pts) if (p[0] >= minX - 30 && p[0] < maxX + 30 && p[2] > minZ - 30 && p[2] <= maxZ + 30) { hit = true; break; }
         if (!hit) continue;
         const S = edgeSections(e);
-        const drop = rank(e) * 0.02;
+        const drop = rank(e) * 0.02, on = goesOn(e, data), not = (o: RailEdge) => o === e || on.has(o);
+        const alone = aloneAlong(not, data), rows: Row[] = [], row = (i: number) => rows[i] ??= { S: S[i]!, at: bedRow(g, S[i]!, drop, bedSides(S[i]!, not, data, mapped, alone(S[i]!))) };
         for (let i = 0; i + 1 < S.length; i++) {
             const a = S[i], b = S[i + 1];
             if (!inTile((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
-            ballastSegment(ballast, g, a, b, drop);
+            ballastSegment(ballast, row(i), row(i + 1));
             rails.track(a, b);
+            if (++made % PART === 0) yield;
         }
         placeSleepers(e, S, inTile, sleepers, data);
-        if (++hits % 6 === 0) yield;
     }
     yield;
 
@@ -474,34 +475,113 @@ export function* railTile(t: GenTile, data: RailData = rail): Generator<void, Ra
     return { object: root, collider: bridges.trimesh(), dispose: () => disposables.forEach((d) => d.dispose()) };
 }
 
-function ballastSegment(b: SurfaceBuilder, g: Grid, A: Section, B: Section, drop: number) {
-    const offs = [-TOE_W, -CROWN_W, -0.78, 0.78, CROWN_W, TOE_W];
-    const row = (S: Section) => {
-        const nx = -S.tz, nz = S.tx;
-        const crown = S.y + CROWN - drop;
-        return offs.map((o, k) => {
-            const x = S.x + nx * o, z = S.z + nz * o;
-            const toe = k === 0 || k === offs.length - 1;
-            const y = toe ? Math.min(crown - 0.25, Math.max(crown - 1.1, trackFloor(x, z, S.y, sampleGrid(g, x, z)) - 0.08)) : crown;
-            const side = toe ? Math.sign(o) : 0;
-            const [gx, gy, gz] = side ? [nx * side * 0.55, 0.84, nz * side * 0.55] : [0, 1, 0];
-            const c = k === 2 || k === 3 ? COL.ballastDirty : COL.ballast;
-            return b.v(x, y, z, gx, gy, gz, c, x, z, SURF.gravel, 1);
-        });
+/** How far out from the middle the ballast lies beside a lone track (m): one steady edge, whatever the ground does. */
+const BED_W = 2.5;
+/** Tracks no farther apart than this (m), and no more than LEVEL m higher or lower, have ballast all the way between
+ *  them, as a yard has, not a strip of lawn. */
+const YARD = 6, LEVEL = 0.3;
+/** The ballast beside the crown lies this much over the ground (m), so the ground's folds don't come through. */
+const LAID = 0.03;
+/** ... and at a fold up to this much more. */
+const FOLD = 0.12;
+/** Land somebody has mapped as something of its own: no ballast is laid over it. */
+const OWN = new Set(['platform', 'grass', 'verge', 'pitch', 'parking', 'bus_station', 'paved', 'water', 'cemetery']);
+
+/** Whether a road, a path, a platform or such land is at (x, z) in tile `t` (a light cell between the towns has none).
+ *  What reaches into a cell of 16 m is picked out once, the first time somebody asks there. */
+export function mappedAt(t: GenTile): (x: number, z: number) => boolean {
+    type Thing = { x0: number; x1: number; z0: number; z1: number; has(x: number, z: number): boolean };
+    const boxed = (pts: readonly XZ[], r: number, has: Thing['has']): Thing => {
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        return { x0: x0 - r, x1: x1 + r, z0: z0 - r, z1: z1 + r, has };
     };
-    const ra = row(A), rb = row(B);
-    // dirty strip between the rails: separate vertices so the colour does not bleed
-    for (let k = 0; k < offs.length - 1; k++) {
-        if (k === 2) {
-            const mk = (S: Section, o: number) => { const nx = -S.tz, nz = S.tx, x = S.x + nx * o, z = S.z + nz * o; return b.v(x, S.y + CROWN - drop, z, 0, 1, 0, COL.ballastDirty, x, z, SURF.gravel, 1); };
-            const a0 = mk(A, -0.78), a1 = mk(A, 0.78), b0 = mk(B, -0.78), b1 = mk(B, 0.78);
+    const things: Thing[] = [], cells = new Map<string, Thing[]>(), CELL = 16;
+    for (const r of t.roads ?? []) if (!r.tunnel) for (let i = 0; i + 1 < r.pts.length; i++) {
+        const a = r.pts[i]!, b = r.pts[i + 1]!, w = r.width / 2 + 0.4;
+        things.push(boxed([a, b], w, (x, z) => segDist(x, z, a, b) < w));
+    }
+    for (const a of t.areas ?? []) if (OWN.has(a.kind)) things.push(boxed(a.ring, 0, (x, z) => inRing(a.ring, x, z) && !(a.holes ?? []).some((h) => inRing(h, x, z))));
+    return (x, z) => {
+        const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), k = `${cx},${cz}`;
+        let near = cells.get(k);
+        if (!near) cells.set(k, near = things.filter((o) => o.x1 >= cx * CELL && o.x0 <= (cx + 1) * CELL && o.z1 >= cz * CELL && o.z0 <= (cz + 1) * CELL));
+        return near.some((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.has(x, z));
+    };
+}
+
+/** A side of a track's bed: how far out the ballast goes, and whether it is laid on the ground there or falls away
+ *  under what is there. */
+type Side = { w: number; laid: boolean };
+
+/** Whether no other track is within YARD of a track, asked for one cross-section after the other. A look farther out
+ *  holds for as far along as it found nothing (as `placeSleepers` does), so a lone track hardly asks. */
+export function aloneAlong(skip: (e: RailEdge) => boolean, data: RailData): (S: Section) => boolean {
+    let until = -1, alone = false;
+    return (S) => {
+        if (S.s < until) return alone;
+        const n = nearestTrack(S.x, S.z, YARD + CLEAR, skip, data);
+        alone = !n || n.d > YARD;
+        // (beside another track: a while without this look, bedSides asks itself)
+        until = S.s + (!n || !alone ? CLEAR : n.d - YARD);
+        return alone;
+    };
+}
+
+/** Both sides of the track at S, left first; `alone`: nothing else is near, no need to look. */
+export function bedSides(S: Section, skip: (e: RailEdge) => boolean, data: RailData, mapped: (x: number, z: number) => boolean, alone = false): Side[] {
+    return [-1, 1].map((side) => {
+        const nx = -S.tz * side, nz = S.tx * side, n = alone ? null : nearestTrack(S.x + nx * 2.6, S.z + nz * 2.6, YARD - 2.6, skip, data);
+        const o = n ? (n.x - S.x) * nx + (n.z - S.z) * nz : Infinity, free = (w: number) => !mapped(S.x + nx * w, S.z + nz * w);
+        // where tracks part at a switch the one's crown lies over the other's side
+        if (o > 0.3 && o < 3.7) return { w: 1.85, laid: false };
+        if (o <= YARD && o > 0.3 && Math.abs(topOf(n!) - S.y) < LEVEL && free(o / 2)) return { w: o / 2 + 0.05, laid: true };
+        return { w: BED_W, laid: free(BED_W) };
+    });
+}
+/** The top of the rail at the place `nearestTrack` found. */
+function topOf({ e, x, z }: { e: RailEdge; x: number; z: number }): number {
+    let best = Infinity, y = 0;
+    for (const p of e.pts) { const d = Math.hypot(p[0] - x, p[2] - z); if (d < best) { best = d; y = p[1]; } }
+    return y;
+}
+
+/** Across the track at S, from left to right: how far from its middle and how high the ballast is. */
+export function bedRow(g: Grid, S: Section, drop: number, sides: Side[]): { o: number; y: number }[] {
+    const crown = S.y + CROWN - drop, edge = (sg: number, { w, laid }: Side) => {
+        const land = (o: number, along = 0) => sampleGrid(g, S.x - S.tz * sg * o + S.tx * along, S.z + S.tx * sg * o + S.tz * along);
+        const here = land(w), floor = trackFloor(S.x - S.tz * sg * w, S.z + S.tx * sg * w, S.y, here);
+        // on a bridge, at a level crossing and on a steep bank it falls away too
+        if (!laid || floor !== here || here > crown + 0.06 || here < crown - 1.1) return { o: sg * w, y: Math.min(crown - 0.25, Math.max(crown - 1.1, floor - 0.08)) };
+        // over the ground's folds up to the next cross-section, and between here and the crown
+        const fold = Math.max(here, land(w, STEP / 2), land(w, -STEP / 2), ...[-1, 0, 1].map((k) => 2 * land((w + CROWN_W) / 2, (k * STEP) / 2) - crown));
+        return { o: sg * w, y: Math.min(fold, here + FOLD) + LAID };
+    };
+    return [edge(-1, sides[0]!), ...[-CROWN_W, -0.78, 0.78, CROWN_W].map((o) => ({ o, y: crown })), edge(1, sides[1]!)];
+}
+
+type Row = { S: Section; at: { o: number; y: number }[] };
+function ballastSegment(b: SurfaceBuilder, A: Row, B: Row) {
+    // darker towards the rails, where the sleepers' ends show against it
+    const row = ({ S, at }: Row) => at.map(({ o, y }) => {
+        const x = S.x - S.tz * o, z = S.z + S.tx * o;
+        return b.v(x, y, z, 0, 1, 0, Math.abs(o) < 1 ? COL.ballastDirty : COL.ballast, x, z, SURF.gravel, 1);
+    });
+    const ra = row(A), rb = row(B), mid = A.at.length / 2 - 1;
+    for (let k = 0; k + 1 < ra.length; k++) {
+        if (k === mid) {
+            // dirty strip between the rails: separate vertices so the colour does not bleed
+            const mk = ({ S, at }: Row, i: number) => { const { o, y } = at[i]!, x = S.x - S.tz * o, z = S.z + S.tx * o; return b.v(x, y, z, 0, 1, 0, COL.ballastDirty, x, z, SURF.gravel, 1); };
+            const a0 = mk(A, k), a1 = mk(A, k + 1), b0 = mk(B, k), b1 = mk(B, k + 1);
             b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
             continue;
         }
-        const useA = [ra[k], ra[k + 1]];
-        b.triUp(useA[0], useA[1], rb[k + 1]); b.triUp(useA[0], rb[k + 1], rb[k]);
+        b.triUp(ra[k]!, ra[k + 1]!, rb[k + 1]!); b.triUp(ra[k]!, rb[k + 1]!, rb[k]!);
     }
 }
+
+/** Cross-sections of track made in one part (`railTile`). */
+const PART = 60;
 
 /** How far along a track (m) one look for others nearby holds. */
 const CLEAR = 6;

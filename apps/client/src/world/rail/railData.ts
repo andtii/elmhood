@@ -54,14 +54,18 @@ export type Near = { e: RailEdge; d: number; x: number; z: number };
 export function nearestTrack(x: number, z: number, max: number, skip?: (e: RailEdge) => boolean, data: RailData = rail): Near | null {
     const g = segGrid(data);
     let best: Near | null = null;
+    // squared, a hair more: most segments are farther off, and cost no more than this comparison
+    let far = max * max * (1 + 1e-9);
     const r = Math.ceil(max / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
-        for (const s of g.get(cellKey(cx + i, cz + j)) ?? []) {
-            if (skip?.(s.e)) continue;
+        const list = g.get(cellKey(cx + i, cz + j));
+        if (list) for (const s of list) {
             const dx = s.bx - s.ax, dz = s.bz - s.az, L = dx * dx + dz * dz || 1;
             const u = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L));
-            const qx = s.ax + u * dx, qz = s.az + u * dz, d = Math.hypot(x - qx, z - qz);
-            if (d <= max && (!best || d < best.d)) best = { e: s.e, d, x: qx, z: qz };
+            const qx = s.ax + u * dx, qz = s.az + u * dz, ox = x - qx, oz = z - qz;
+            if (ox * ox + oz * oz > far || skip?.(s.e)) continue;
+            const d = Math.hypot(ox, oz);
+            if (d <= max && (!best || d < best.d)) { best = { e: s.e, d, x: qx, z: qz }; far = d * d * (1 + 1e-9); }
         }
     }
     return best;
