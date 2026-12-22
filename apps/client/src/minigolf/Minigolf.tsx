@@ -36,6 +36,8 @@ import { openLobby } from '../games/GameLobby.tsx';
 import { pressGame } from '../games/flow.ts';
 import { sounds, soundOf } from './sound.ts';
 import { watched } from '../version/watch.ts';
+/** `?bangolf=ny`: the door leads to the summer course (sommar/), until it takes the cellar's place. */
+const NEW = new URLSearchParams(location.search).get('bangolf') === 'ny';
 const DOOR_REACH = 1.6, COUNTER_REACH = 2.6;
 /** (no ball: the hall is only looked at) */
 const STILL: Sample = { t: 0, x: 0, y: -9, z: 0, hidden: true };
@@ -247,6 +249,17 @@ export const Minigolf = component((ctx) => {
         rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, s: s.s, v: c?.v ?? -1 };
         putted = null; shotMine = false;
     };
+    // the summer course: its own picture over the town's, which isn't drawn meanwhile
+    let summer: { close(): void } | null = null, away = false;
+    const toSummer = () => {
+        if (away) return;
+        away = true;
+        const gl = three.gl!, render = gl.render;
+        const still: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
+        gl.render = still;
+        const back = () => { summer = null; away = false; if (gl.render === still) gl.render = render; };
+        void watched(() => import('./sommar/game.ts'))().then((m) => { if (gone) back(); else summer = m.openSummer(back); }, back);
+    };
     let lookIn = 0, black = 0, fade: { to: { x: number; y: number; z: number; yaw: number }; half: boolean } | null = null, passage = -1;
     useTimedFrame('bangolf', (_, dt) => {
         for (const [id, fn] of coursesByTile) {
@@ -289,11 +302,12 @@ export const Minigolf = component((ctx) => {
             passage = course.passages.findIndex((p) => Math.hypot(px - p.x, pz - p.z) < DOOR_REACH && Math.abs(py - p.y) < 1.6);
             const atCounter = Math.hypot(px - course.start.x, pz - course.start.z) < COUNTER_REACH && Math.abs(py - course.start.y) < 1.6;
             const p = fade ? '' : passage >= 0 ? (course.passages[passage]!.y > course.start.y + 1 ? 'down' : 'up') : atCounter && !myGame() && board() ? 'start' : '';
-            if (mini.prompt !== p) mini.prompt = p;
+            if (mini.prompt !== p) { mini.prompt = p; if (NEW && p === 'down') void import('./sommar/game.ts').then((m) => { m.prepare(); }, () => {}); }
         }
         if (miniPress.pressed) {
             miniPress.pressed = false;
-            if (mini.prompt === 'down' || mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
+            if (NEW && mini.prompt === 'down') toSummer();
+            else if (mini.prompt === 'down' || mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
             else if (mini.prompt === 'start') { const b = board(); if (b) openLobby('minigolf', b.id); }
         }
 
@@ -399,6 +413,7 @@ export const Minigolf = component((ctx) => {
         if (mini.note && now > mini.noteUntil) mini.note = '';
     });
     ctx.onUnmounted(() => {
+        summer?.close();
         view?.dispose();
         drop();
         gone = true;

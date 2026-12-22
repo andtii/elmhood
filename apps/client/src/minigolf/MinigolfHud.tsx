@@ -14,7 +14,7 @@ import { carry } from './sim.ts';
 import { playAgain, pressLeave } from '../games/Leave.tsx';
 import './minigolf.css';
 
-const TEXT = { down: 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
+const TEXT = { down: new URLSearchParams(location.search).get('bangolf') === 'ny' ? 'Gå in genom dörren' : 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
 const press = () => {
     miniPress.pressed = true;
 };

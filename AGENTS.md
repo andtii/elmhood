@@ -1333,6 +1333,7 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 | A round on the server: turns, strokes, lies, water, what a report must hold, the winners (tested) | `server/src/minigolf.velt`; tests in `server/tests/minigolf.test.velt` |
 | Its lobby (section 36): the art, the 18 holes | `apps/client/src/minigolf/lobby.tsx` |
 | Each course on the town map (a ⛳ mark at its door, "Ta mig dit" lands before it) | `apps/client/src/minigolf/places.ts`, `map/pois.ts` (its board has no mark: the door stands for it) |
+| The summer course (`?bangolf=ny`, being tried out, one player): nine holes on an island behind the cellar's door; by itself in `pnpm dev` at `/sommarbanan.html?hal=3` (`&matt`: frame times). Its models are Sculta's, sources in `models/src`, packed by `models/build.sh` (at most 1.5 MB a file, 4 MB in all). Its holes are made of the shared pieces above; `floor.ts` says how high a lane lies, for the land and the drawing | `apps/client/src/minigolf/sommar/` |
 | Where each course's holes lie (in the room, apart; the doors) | `apps/client/src/minigolf/course.test.ts` |
 
 - **Bangolfen i Haganäs**: in the cellar of Haganässkolan (tile `+4_+0`). The door is in the west wing's cellar wall, across the setts from the plaza (the rail has a gap for it). X (or a tap) at the door: a fade, and you are at the counter below; "Gå upp" by the stair door goes back out. The room is drawn under the plaza west of the school, clear of the school's own collider.

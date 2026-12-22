@@ -1,0 +1,69 @@
+# Hole 1's train, ten times its size on the course (the game draws it at 0.1): forward is +x, the rails' top
+# at z = 0, the middle of each vehicle at the origin. A tender engine of the old sort, its tender and a coach.
+# The wheels and the rods are parts of their own, round their own middle: the game turns them.
+# ---- the engine
+_boiler = cyl(0.86,4.3,segs=48) | rot(0,90,0) | move(0.75,0,2.35)
+_belly = box(3.2,1.0,0.7) | bevel(all,0.12,segs=3) | move(-0.6,0,1.5)
+_cabside = box(1.7,2.1,2.0) | bevel(vertical,0.10,segs=3) | cut(box(1.44,1.84,3.0) | move(0,0,0.15)) | cut(box(0.72,3.0,0.74) | bevel(all,0.10,segs=3) | move(0.12,0,0.42)) | cut(box(3.0,0.5,0.55) | bevel(all,0.12,segs=3) | move(0,0.52,0.5)) | cut(box(3.0,0.5,0.55) | bevel(all,0.12,segs=3) | move(0,-0.52,0.5)) | cut(box(0.8,1.0,3.0) | move(-0.8,0,0.2))
+engineGreen = [_boiler, _belly, _cabside | move(-2.35,0,2.55)] | smooth(38) | mat("lack",color=(0.012,0.115,0.062),roughness=0.28,metallic=0.15)
+_smokebox = cyl(0.9,1.05,segs=48) | rot(0,90,0) | move(3.35,0,2.35)
+_door = revolve([(0,0),(0.0,0.16),(0.35,0.14),(0.66,0.06),(0.70,0.0)],segs=40) | rot(0,90,0) | move(3.87,0,2.35)
+_saddle = box(1.0,1.1,0.9) | bevel(all,0.12,segs=2) | move(3.35,0,1.4)
+_chimney = revolve([(0.0,0),(0.46,0),(0.40,0.10),(0.31,0.24),(0.29,0.95),(0.33,1.08),(0.42,1.16),(0.42,1.26),(0.30,1.28),(0.24,1.10),(0.0,1.05)],segs=36) | move(3.35,0,3.13)
+_frame = box(7.6,1.0,0.34) | bevel(all,0.05) | move(0.35,0,1.02)
+_foot = box(6.2,2.24,0.09) | bevel(all,0.03) | move(0.45,0,1.42)
+_steps = [box(0.5,0.10,0.05) | move(-2.3,s*1.02,z) for (s,z) in [(1,0.45),(1,0.8),(-1,0.45),(-1,0.8)]] + [box(0.05,0.06,1.1) | move(x,s*1.02,0.95) for (x,s) in [(-2.52,1),(-2.08,1),(-2.52,-1),(-2.08,-1)]]
+_cylin = [cyl(0.36,1.15,segs=32) | rot(0,90,0) | move(3.05,s*0.98,0.92) for s in [1,-1]] + [cyl(0.20,1.0,segs=24) | rot(0,90,0) | move(3.05,s*0.98,1.38) for s in [1,-1]]
+_roof = extrude2d([(-1.18,0),(-1.14,0.10),(-0.9,0.26),(-0.5,0.38),(0,0.42),(0.5,0.38),(0.9,0.26),(1.14,0.10),(1.18,0),(1.12,0),(0.88,0.16),(0.5,0.28),(0,0.32),(-0.5,0.28),(-0.88,0.16),(-1.12,0)],-1.12,1.12) | rot(90,0,90) | move(-2.4,0,3.50)
+engineBlack = [_smokebox,_door,_saddle,_chimney,_frame,_foot,_roof] + _steps + _cylin | smooth(38) | mat("svart",color=(0.012,0.013,0.015),roughness=0.42,metallic=0.35)
+_dome = revolve([(0.0,0),(0.50,0),(0.42,0.09),(0.36,0.20),(0.36,0.52),(0.32,0.68),(0.20,0.80),(0.0,0.84)],segs=36) | move(1.2,0,3.12)
+_bands = [torus(0.865,0.032,segs=48,rings=10) | rot(0,90,0) | move(x,0,2.35) for x in [-1.35,-0.3,0.75,1.8,2.82]]
+_rim = torus(0.41,0.045,segs=36,rings=10) | move(3.35,0,4.33)
+_whistle = [cyl(0.05,0.42,segs=14) | move(-1.0,0.22,3.35), cyl(0.09,0.20,segs=14) | move(-1.0,0.22,3.60)]
+_rails = [tube([(-1.4,s*0.98,2.72),(3.75,s*0.98,2.72)],r=0.032) for s in [1,-1]] + [cyl(0.026,0.16,segs=8) | rot(90,0,0) | move(x,s*0.91,2.72) for (x,s) in [(-1.2,1),(0.4,1),(2.0,1),(3.6,1),(-1.2,-1),(0.4,-1),(2.0,-1),(3.6,-1)]]
+_handle = [cyl(0.05,0.12,segs=12) | rot(0,90,0) | move(4.07,0,2.35), box(0.05,0.07,0.52) | rot(20,0,0) | move(4.10,0,2.35)]
+_lampr = [torus(0.21,0.035,segs=28,rings=8) | rot(0,90,0) | move(4.42,y,z) for (y,z) in [(0.78,1.72),(-0.78,1.72)]] + [torus(0.21,0.035,segs=28,rings=8) | rot(0,90,0) | move(4.12,0,3.42)]
+_front = [torus(0.24,0.03,segs=24,rings=8) | rot(0,90,0) | move(-1.47,s*0.52,3.05) for s in [1,-1]]
+engineBrass = [_dome,_rim] + _bands + _whistle + _rails + _handle + _lampr + _front | smooth(50) | mat("massing",color=(0.86,0.52,0.13),roughness=0.2,metallic=0.95)
+_beam = box(0.16,2.3,0.46) | bevel(all,0.03) | move(4.22,0,1.08)
+_beam2 = box(0.12,2.2,0.36) | bevel(all,0.03) | move(-3.4,0,1.08)
+engineRed = [_beam,_beam2] | mat("rott",color=(0.52,0.022,0.012),roughness=0.35)
+_buff = [cyl(0.10,0.42,segs=16) | rot(0,90,0) | move(4.48,s*0.72,1.08) for s in [1,-1]] + [cyl(0.26,0.07,segs=28) | rot(0,90,0) | move(4.71,s*0.72,1.08) for s in [1,-1]]
+_hook = tube([(4.3,0,1.08),(4.6,0,1.02),(4.68,0,1.12),(4.62,0,1.22)],r=0.05)
+engineSteel = _buff + [_hook] | smooth(40) | mat("stal",color=(0.45,0.46,0.48),roughness=0.3,metallic=0.9)
+_can = [cyl(0.20,0.26,segs=28) | rot(0,90,0) | move(4.28,y,z) for (y,z) in [(0.78,1.72),(-0.78,1.72)]] + [cyl(0.20,0.26,segs=28) | rot(0,90,0) | move(3.98,0,3.42)]
+engineLampCan = _can + [box(0.14,0.12,0.4) | move(4.26,y,1.42) for y in [0.78,-0.78]] | smooth(40) | mat("svart",color=(0.012,0.013,0.015),roughness=0.42,metallic=0.35)
+engineLamp = [sphere(0.175,segs=20) | scale(0.35,1,1) | move(4.41,y,z) for (y,z) in [(0.78,1.72),(-0.78,1.72)]] + [sphere(0.175,segs=20) | scale(0.35,1,1) | move(4.11,0,3.42)] | smooth(60) | mat("ljus",color=(1.0,0.86,0.55),emissive=(1.0,0.72,0.35),roughness=0.1)
+_glow = box(0.05,0.5,0.35) | move(-1.60,0,2.05)
+engineFire = _glow | mat("eld",color=(1.0,0.25,0.04),emissive=(1.0,0.28,0.04),roughness=0.6)
+# ---- a driving wheel (r 0.78), a small one (r 0.42), with spokes, on the axle's end; and the rod that joins the three
+def _spokes(n=12,ri=0.12,ro=0.66,w=0.055) = [box(ro-ri,w,0.07) | move((ro+ri)/2,0,0) | rot(0,0,i*360/n) for i in range(n)]
+_tyre = revolve([(0.64,-0.075),(0.78,-0.075),(0.78,0.05),(0.85,0.055),(0.85,0.085),(0.64,0.085),(0.64,-0.075)],segs=48)
+_hub = cyl(0.17,0.24,segs=24)
+_weight = extrude2d([(0.66*cos(a),0.66*sin(a)) for a in [-0.75,-0.5,-0.25,0,0.25,0.5,0.75]],-0.05,0.05)
+wheelBig = [_tyre,_hub,_weight] + _spokes(12,0.12,0.67,0.06) | rot(90,0,0) | smooth(38) | mat("rott",color=(0.52,0.022,0.012),roughness=0.35)
+_tyre2 = revolve([(0.32,-0.07),(0.42,-0.07),(0.42,0.04),(0.48,0.045),(0.48,0.08),(0.32,0.08),(0.32,-0.07)],segs=36)
+wheelSmall = [_tyre2, cyl(0.11,0.2,segs=18)] + _spokes(8,0.08,0.34,0.06) | rot(90,0,0) | smooth(38) | mat("rott",color=(0.52,0.022,0.012),roughness=0.35)
+_rodbar = box(3.5,0.07,0.15) | bevel(all,0.025)
+rod = [_rodbar] + [cyl(0.15,0.13,segs=20) | rot(90,0,0) | move(x,0,0) for x in [-1.75,0,1.75]] | smooth(38) | mat("stal",color=(0.55,0.56,0.58),roughness=0.25,metallic=0.95)
+# ---- the tender, coal heaped in it
+_tub = box(3.9,2.1,1.35) | bevel(vertical,0.16,segs=4) | cut(box(3.3,1.8,1.3) | move(0.15,0,0.45)) | move(0,0,2.1)
+tenderGreen = _tub | smooth(38) | mat("lack",color=(0.012,0.115,0.062),roughness=0.28,metallic=0.15)
+tenderBlack = [box(4.3,1.2,0.34) | move(0,0,1.05), box(4.2,2.2,0.09) | bevel(all,0.03) | move(0,0,1.40)] + [box(0.9,0.1,0.42) | bevel(all,0.05) | move(x,s*0.94,0.78) for (x,s) in [(1.2,1),(-1.2,1),(1.2,-1),(-1.2,-1)]] | mat("svart",color=(0.012,0.013,0.015),roughness=0.42,metallic=0.35)
+tenderBrass = [box(3.95,0.03,0.05) | move(0,s*1.055,2.55) for s in [1,-1]] + [box(3.95,0.03,0.05) | move(0,s*1.055,1.62) for s in [1,-1]] | mat("massing",color=(0.86,0.52,0.13),roughness=0.2,metallic=0.95)
+_l = icosphere(0.26,1)
+_coal = [_l | scale(1.0+0.35*sin(i*2.1),1.0+0.3*cos(i*1.7),0.8) | rot(i*37,i*61,i*23) | move(-1.25+0.31*(i%9),-0.62+0.31*((i*5)%5),2.56+0.24*sin(i*1.3)+0.22*cos((i%9-4)*0.35)) for i in range(45)]
+tenderCoal = _coal | flat() | mat("kol",color=(0.012,0.012,0.014),roughness=0.55,metallic=0.1)
+# ---- a coach: cream over red, a round roof, seven windows a side
+_shell = box(7.0,2.2,1.9) | bevel(vertical,0.12,segs=4) | move(0,0,2.3)
+_wh = [box(0.62,3.0,0.74) | bevel(all,0.08,segs=3) | move(-2.7+0.9*i,0,2.72) for i in range(7)]
+_hollow = box(6.7,1.98,1.7) | move(0,0,2.36)
+_body = _shell | cut(_hollow)
+_cutb = _body | cut(_wh)
+coachCream = _cutb | intersect(box(9,4,2.0) | move(0,0,3.25)) | smooth(30) | mat("gradde",color=(0.82,0.70,0.46),roughness=0.38)
+coachRed = _cutb | intersect(box(9,4,1.2) | move(0,0,1.65)) | smooth(30) | mat("rott2",color=(0.42,0.03,0.02),roughness=0.35)
+coachTrim = [box(7.04,0.03,0.05) | move(0,s*1.105,2.25) for s in [1,-1]] + [box(7.04,0.03,0.04) | move(0,s*1.105,1.48) for s in [1,-1]] | mat("massing",color=(0.86,0.52,0.13),roughness=0.2,metallic=0.95)
+_croof = extrude2d([(-1.24,0),(-1.18,0.12),(-0.95,0.28),(-0.5,0.42),(0,0.46),(0.5,0.42),(0.95,0.28),(1.18,0.12),(1.24,0)],-3.7,3.7) | rot(90,0,90) | move(0,0,3.25)
+coachRoof = [_croof] + [cyl(0.12,0.2,segs=16) | move(x,0,3.76) for x in [-2.2,0,2.2]] | smooth(35) | mat("tak",color=(0.10,0.11,0.12),roughness=0.6)
+coachBlack = [box(7.0,1.3,0.3) | move(0,0,1.15)] + [box(1.7,0.1,0.34) | bevel(all,0.05) | move(x,s*0.94,0.74) for (x,s) in [(2.3,1),(-2.3,1),(2.3,-1),(-2.3,-1)]] + [cyl(0.24,0.06,segs=20) | rot(0,90,0) | move(e*3.78,s*0.72,1.1) for (e,s) in [(1,1),(1,-1),(-1,1),(-1,-1)]] + [cyl(0.09,0.3,segs=12) | rot(0,90,0) | move(e*3.62,s*0.72,1.1) for (e,s) in [(1,1),(1,-1),(-1,1),(-1,-1)]] | smooth(38) | mat("svart",color=(0.012,0.013,0.015),roughness=0.42,metallic=0.35)
+coachGlass = [box(6.6,0.02,0.72) | move(0,s*0.985,2.72) for s in [1,-1]] | mat("glas",color=(0.10,0.17,0.20),roughness=0.06,metallic=0.4)
