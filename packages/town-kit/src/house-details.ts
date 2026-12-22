@@ -48,26 +48,32 @@ function glazed(m: MeshBuilder, d: LocalFrame, a0: number, o0: number, a1: numbe
 
 /** A shed dormer (släpkupa): a wide box whose roof falls gently to the front, its front wall in from
  *  the eaves, on the main roof's `side`; `top` is the walls' top over the frame's base. */
-function shedDormer(m: MeshBuilder, fr: LocalFrame, main: RoofPart, top: number, u: number, side: number, hw: number, look: HouseLook, seed: number, wseed: number) {
+function shedDormer(m: MeshBuilder, fr: LocalFrame, main: RoofPart, top: number, u: number, side: number, hw: number, look: HouseLook, seed: number, wseed: number, wall = look.wall) {
   const k = main.h / main.W, d0 = 0.55;
   const V = (d: number) => side * (main.W - d);
   const yb = top + d0 * k, yt = Math.min(top + main.h - 0.45, yb + 1.55);
   if (yt - yb < 1.0) return;
   const yr = yt + 0.25, dr = (yr - top) / k; // the roof's back edge, on the main roof
   const fw = side < 0 ? new Wall(m, fr, u + hw, V(d0), -1, 0, 0, -1, 2 * hw) : new Wall(m, fr, u - hw, V(d0), 1, 0, 0, 1, 2 * hw);
-  fw.boards(0, 2 * hw, yb, yt, look.wall, seed);
+  fw.boards(0, 2 * hw, yb, yt, wall, seed);
   fw.window(hw, yb + 0.3, Math.min(2 * hw - 0.9, 2.6), yt - yb - 0.55, { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: wseed });
   fw.done();
   const P = fr.P;
   for (const e of [-1, 1]) {
     const ue = u + e * hw, dt = (yt - top) / k;
-    m.tri(P(ue, V(d0), yb), P(ue, V(d0), yt), P(ue, V(dt), yt), look.wall, fr.N(e, 0, 0));
-    m.tri(P(ue, V(d0), yt), P(ue, V(d0), yb), P(ue, V(dt), yt), look.wall, fr.N(-e, 0, 0));
-    m.quad(P(ue, V(d0), yt), P(ue, V(dr), yr), P(ue, V(dt), yr - 0.02), P(ue, V(dt), yt), look.wall, fr.N(e, 0, 0));
+    m.tri(P(ue, V(d0), yb), P(ue, V(d0), yt), P(ue, V(dt), yt), wall, fr.N(e, 0, 0));
+    m.tri(P(ue, V(d0), yt), P(ue, V(d0), yb), P(ue, V(dt), yt), wall, fr.N(-e, 0, 0));
+    m.quad(P(ue, V(d0), yt), P(ue, V(dr), yr), P(ue, V(dt), yr - 0.02), P(ue, V(dt), yt), wall, fr.N(e, 0, 0));
   }
   const o = 0.18, kk = (yr - yt) / (dr - d0);
   m.quad(P(u - hw - o, V(d0 - 0.3), yt - 0.3 * kk + 0.08), P(u + hw + o, V(d0 - 0.3), yt - 0.3 * kk + 0.08), P(u + hw + o, V(dr), yr + 0.08), P(u - hw - o, V(dr), yr + 0.08), look.roof, fr.N(0, side * kk, 1));
   frameBox(m, fr, u - hw - o, u + hw + o, Math.min(V(d0 - 0.32), V(d0 - 0.2)), Math.max(V(d0 - 0.32), V(d0 - 0.2)), yt - 0.3 * kk - 0.12, yt - 0.3 * kk + 0.08, look.trim);
+}
+
+/** Where along the ridge of `main` lies what was seen `at` metres from the front's left corner, the front facing (nx, nz)? */
+function seenAlong(b: GenBuilding, main: RoofPart, { nx, nz }: { nx: number; nz: number }, at: number) {
+  const rx = nz, rz = -nx, left = Math.min(...b.footprint.map(([x, z]) => x * rx + z * rz));
+  return (left + at - main.cx * rx - main.cz * rz) * Math.sign(Math.cos(main.angle) * rx + Math.sin(main.angle) * rz);
 }
 
 /** The door the shader draws on the wall `edge`: how far along it (building-material.ts snaps it to the middle of a window bay). */
@@ -143,11 +149,14 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       const off = Math.abs(atDoor) + hw < len / 2 - 0.5 ? atDoor : 0;
       for (const du of two ? [-len / 5, len / 5] : [off]) {
         busySide = side;
-        busy.push([midU + du, b.dormer === 'shed' && !frontis ? Math.min(two ? len * 0.17 : len * 0.3, 3.2) : hw]);
         if (b.dormer === 'shed' && !frontis) {
-          shedDormer(m, fr, main, b.height, midU + du, side, Math.min(two ? len * 0.17 : len * 0.3, 3.2), look, f.seed, chance(id, `dw${du}`));
+          const at = !two && door0 ? b.dormerAt : undefined, half = at ? at.w / 2 : Math.min(two ? len * 0.17 : len * 0.3, 3.2);
+          const u = at ? seenAlong(b, main, door0!, at.at) : midU + du;
+          busy.push([u, half]);
+          shedDormer(m, fr, main, b.height, u, side, half, look, f.seed, chance(id, `dw${du}`), at?.colour ? new Color(at.colour) : undefined);
           continue;
         }
+        busy.push([midU + du, hw]);
         const inset = frontis ? 0 : 0.35, eave = frontis ? ridge - hw * 0.55 : ridge - 0.75;
         const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset, eave, ridge, over: frontis ? 0.35 : 0.25, front: frontis ? 0.3 : 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });
         const yb = b.height + (inset * main.h) / main.W;
