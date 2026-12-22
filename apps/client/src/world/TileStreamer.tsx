@@ -1,7 +1,7 @@
 // Loads tiles near the player and unloads distant ones (with hysteresis), in the order and within
 // the cap stream/plan.ts gives. A tile is made ready first (madeTiles.ts: in a worker, then a little every frame), and shows when all of it is.
 import { component } from 'sigx';
-import { Vector3, type WebGLRenderer } from 'three';
+import { Vector3, type Scene, type WebGLRenderer } from 'three';
 import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { tiles, useTimedFrame } from '../meter/timing.ts';
@@ -12,7 +12,7 @@ import { Tile } from './Tile.tsx';
 import { hud, me, travel } from '../state.ts';
 import { makeTile, takeMade, unmake } from './madeTiles.ts';
 import { heightAt } from './terrain.ts';
-import { fitSeen } from './asSeen.ts';
+import { fitSeen, lookFrom } from './asSeen.ts';
 import { redraw, redrawn } from './redraw.ts';
 import { runSlots, slotTime } from './slots.ts';
 import { makeTextures } from './ground/textures.ts';
@@ -96,6 +96,8 @@ export const TileStreamer = component((ctx) => {
 
     let last = performance.now();
     const eye = new Vector3();
+    // (whatever camera takes the picture, and after everything has moved)
+    const looks: Scene['onBeforeRender'] = (_gl, _scene, camera) => lookFrom(camera);
     useTimedFrame('rutor', (_, dt) => {
         acc += dt;
         if (acc > 0.25) { acc = 0; update(); }
@@ -103,6 +105,7 @@ export const TileStreamer = component((ctx) => {
         // until there is ground to stand on, and to see, that comes first
         runSlots(slotTime(now - last, !!travel.target || redrawn.busy > 0 || heightAt(me.position.x, me.position.z) == null));
         last = now;
+        if (three.scene) (three.scene as unknown as Scene).onBeforeRender = looks;
         if (three.camera) fitSeen(three.camera.getWorldPosition(eye));
     });
     // (three.js has listened longer: it is ready for it by then)

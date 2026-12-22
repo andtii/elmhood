@@ -1,5 +1,6 @@
 // What is many small things in one mesh or a few (a tile's trees, the bushes of its gardens), each of them drawn as
-// how far the camera is from it asks: gone through again as the camera moves.
+// how far the camera is from it asks: gone through again as the camera moves. And of those that are many, only the ones in view.
+import { Vector3, type Camera, type PerspectiveCamera } from 'three';
 import { THROWS } from './nearShadows.ts';
 
 /** Where it is seen from. */
@@ -51,4 +52,55 @@ export function asSeen(b: Bounds, far: number, sort: (x: number, z: number) => v
     fit({ x: b.maxX + 2 * far, z: b.maxZ });
     all.add(fit);
     return () => { all.delete(fit); };
+}
+
+/** What is within this angle (radians) of the picture's edges counts as in view, and the camera may go so far (m), before it is worked out again. */
+const MARGIN = 0.2, SLACK = 6;
+
+/** Where it was last worked out from, and the four sides of what is in view then, facing in; `all`: no camera has looked yet, or it is one without a perspective. */
+const looked = { at: new Vector3(), sides: [new Vector3(), new Vector3(), new Vector3(), new Vector3()] as const, all: true };
+const fills = new Set<() => void>();
+const from = new Vector3(), way = new Vector3();
+
+/** Whether a ball may be in view, until the next time it is worked out. */
+export function mayBeInView(x: number, y: number, z: number, r: number): boolean {
+    if (looked.all) return true;
+    const { at, sides } = looked;
+    for (let i = 0; i < 4; i++) { const n = sides[i]!; if (n.x * (x - at.x) + n.y * (y - at.y) + n.z * (z - at.z) < -r - SLACK) return false; }
+    return true;
+}
+
+/** Has `fill` called now, and each time what is in view is another (`mayBeInView`), until what it gives is called. */
+export function inView(fill: () => void): () => void {
+    fill();
+    fills.add(fill);
+    return () => { fills.delete(fill); };
+}
+
+/** To call right before a picture is drawn, with its camera, wherever it has turned or jumped to: nothing in view is ever left out of the picture. */
+export function lookFrom(camera: Camera) {
+    const c = camera as PerspectiveCamera, m = c.matrixWorld;
+    if (!c.isPerspectiveCamera) {
+        if (!looked.all) { looked.all = true; for (const fill of fills) fill(); }
+        return;
+    }
+    // (how far out the picture's right side and its top are, a metre ahead)
+    const right = 1 / c.projectionMatrix.elements[0]!, top = 1 / c.projectionMatrix.elements[5]!;
+    from.setFromMatrixPosition(m);
+    if (!looked.all && from.distanceToSquared(looked.at) <= SLACK * SLACK) {
+        let still = true;
+        for (let k = 0; k < 4 && still; k++) {
+            way.set(k & 1 ? right : -right, k & 2 ? top : -top, -1).transformDirection(m);
+            for (let i = 0; i < 4; i++) if (looked.sides[i]!.dot(way) < 0) still = false;
+        }
+        if (still) return;
+    }
+    looked.all = false;
+    looked.at.copy(from);
+    const h = Math.min(1.5, Math.atan(right) + MARGIN), v = Math.min(1.5, Math.atan(top) + MARGIN), [a, b, d, e] = looked.sides;
+    a.set(-Math.cos(h), 0, -Math.sin(h)).transformDirection(m);
+    b.set(Math.cos(h), 0, -Math.sin(h)).transformDirection(m);
+    d.set(0, -Math.cos(v), -Math.sin(v)).transformDirection(m);
+    e.set(0, Math.cos(v), -Math.sin(v)).transformDirection(m);
+    for (const fill of fills) fill();
 }
