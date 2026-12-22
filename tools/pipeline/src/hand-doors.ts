@@ -2,12 +2,11 @@
 // building: builds each one without a browser and reads the doors town-kit recorded (doors.ts), and
 // the sliding doors of the rooms one can walk into there (town/tiles/<id>/halls.ts).
 // So a shop's door in town/places.gen.json is one people can see.
-import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { openWorkshop } from './hand-made.ts';
 import { pointInRing, type XZ } from './osm.ts';
-import { ROOT, TILES } from './paths.ts';
+import { TILES } from './paths.ts';
 
 export type HandDoor = { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number; glazed: number; main?: boolean };
 
@@ -35,61 +34,32 @@ export function streetDoors(halls: Hall[], ring: XZ[]): HandDoor[] {
   }));
 }
 
-/** Anything asked of it is itself: the canvas a building paints its signs on. */
-function nothing(): unknown {
-  const p: unknown = new Proxy(function () {}, {
-    get: (_, k) => (k === Symbol.toPrimitive ? () => 1 : k === Symbol.iterator ? [][Symbol.iterator].bind([]) : p),
-    set: () => true, apply: () => p, construct: () => p as object,
-  });
-  return p;
-}
-
 /** The doors of the hand-detailed buildings among `ids`. */
 export async function handDoors(ids: Set<string>): Promise<Map<string, HandDoor[]>> {
-  const client = join(ROOT, 'apps/client'), vite = createRequire(join(client, 'package.json')).resolve('vite/package.json');
-  const { createServer } = await import(pathToFileURL(join(vite, '../dist/node/index.js')).href);
-  const stub = { sigx: 'export const component = (f) => f; export const effect = () => {}; export const signal = (v) => v;', jsx: 'export const jsx = () => null, jsxs = jsx, jsxDEV = jsx, Fragment = null;' };
-  const server = await createServer({
-    root: client, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true },
-    oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
-    ssr: { noExternal: true },
-    // the tiles' files have no node_modules above them
-    resolve: { alias: { three: join(client, 'node_modules/three'), '@elmhood/town-kit': join(ROOT, 'packages/town-kit/src/index.ts') } },
-    plugins: [{
-      name: 'doors', enforce: 'pre',
-      resolveId: (id: string) => id === 'sigx' ? '\0sigx' : id.startsWith('sigx/jsx') ? '\0jsx' : id.startsWith('@sigx/') ? '\0none' : undefined,
-      load: (id: string) => id === '\0sigx' ? stub.sigx : id === '\0jsx' ? stub.jsx : id === '\0none' ? 'export default null; export const RigidBody = null, TrimeshCollider = null, CuboidCollider = null, useFrame = () => {}, useThree = () => ({});' : undefined,
-    }],
-  });
-  // what the client's own files ask a browser for as they load
-  const page = globalThis as { document?: unknown; location?: unknown };
-  page.document ??= nothing();
-  page.location ??= new URL('http://localhost/');
+  const shop = await openWorkshop();
   const out = new Map<string, HandDoor[]>();
   try {
-    const kit = await server.ssrLoadModule(join(ROOT, 'packages/town-kit/src/doors.ts')) as { handDoors: Map<string, HandDoor> };
     for (const id of readdirSync(TILES).sort()) {
       const dir = join(TILES, id, 'buildings');
       if (!existsSync(dir)) continue;
       const tile = JSON.parse(readFileSync(join(TILES, id, 'tile.gen.json'), 'utf8'));
       const rooms = join(TILES, id, 'halls.ts');
-      const halls: Hall[] = existsSync(rooms) ? (await server.ssrLoadModule(rooms)).halls(tile) : [];
+      const halls: Hall[] = existsSync(rooms) ? (await shop.load<{ halls(t: unknown): Hall[] }>(rooms)).halls(tile) : [];
       for (const b of tile.buildings) {
         const file = join(dir, b.id, 'building.tsx');
         if (!ids.has(b.id) || !existsSync(file)) continue;
-        kit.handDoors.clear();
+        let made: HandDoor[] = [];
         try {
-          const m = await server.ssrLoadModule(file);
-          m.default({ props: { gen: b, heightAt: (x: number, z: number) => { const y = ground(tile.terrain, x, z); return Number.isNaN(y) ? b.base : y; } }, onMounted() {}, onUnmounted() {} });
+          made = (await shop.build(file, { gen: b, heightAt: (x: number, z: number) => { const y = ground(tile.terrain, x, z); return Number.isNaN(y) ? b.base : y; } })).doors;
         } catch (e) { console.warn(`hand-made doors of ${id}/${b.id}: ${(e as Error).message}`); }
         // the ones people walk in through: on the ground, a whole leaf high (a main door however wide)
-        const doors = [...[...kit.handDoors.values()].filter((d) => d.w < 2 || d.main), ...streetDoors(halls, b.footprint)].filter((d) => {
+        const doors = [...made.filter((d) => d.w < 2 || d.main), ...streetDoors(halls, b.footprint)].filter((d) => {
           const y = ground(tile.terrain, d.x + d.nx, d.z + d.nz);
           return d.h > 1.8 && Math.abs(d.y - (Number.isNaN(y) ? b.base : y)) < 1.1;
         });
         out.set(b.id, doors.map((d) => ({ ...d })));
       }
     }
-  } finally { await server.close(); }
+  } finally { await shop.close(); }
   return out;
 }

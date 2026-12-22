@@ -1,7 +1,7 @@
 // `pnpm audit:town [tile...]`: finds what looks wrong in the town by itself (townRules.ts has the rules): grass in the
 // roadways, fences on the tracks, buildings over or under the ground, doors into the air, paths that end in nothing.
-// It makes each tile as the client does (world/tileWork.ts: its ground, gardens and houses) and looks at that and at the
-// tile's data; a list to work from, not a gate. Reads only what is committed, writes nothing but what is asked for.
+// It makes each tile as the client does (world/tileWork.ts: its ground, gardens and houses; what is made by hand with
+// tools/pipeline's hand-made.ts, its rules in madeRules.ts) and looks at that and at the tile's data; a list to work from, not a gate. Reads only what is committed, writes nothing but what is asked for.
 //
 //   pnpm audit:town                       all of Älmhult: the count per kind and part of town, and the 30 worst places
 //   pnpm audit:town +0_+0 -1_+0           those tiles
@@ -10,7 +10,7 @@
 //   pnpm audit:town --gardens             instead: what in the gardens can't be so (gardenRules.ts); those a line in looks.ts lays out are marked "seen"
 //   pnpm audit:town --kind on-track       one kind (its name is in townRules.ts, KINDS)
 //   --top <n>   so many places (0: all)   --json <file>   every one of them, as JSON
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { MeshBuilder, NEIGHBOURS, addBuilding, buildingFacade, cutWindows, frontDoor, houseLook, isHouse, isVilla, nearCopy, placeOpenings, type GenBuilding, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
@@ -25,6 +25,7 @@ import { inRing } from '../../packages/protocol/src/ring.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
 import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
+import { surfaceTops } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
@@ -33,6 +34,8 @@ import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
 import { edgeWays } from './edgeWays.ts';
 import { gardenFaults } from './gardenRules.ts';
+import { Heights, airFaults, beforeDoor, hangFaults, madeDoorFaults, met, piecesOf, wayFaults } from './madeRules.ts';
+import { openWorkshop, type HandMade, type Workshop } from '../pipeline/src/hand-made.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { json, loadedTile, type Loaded } from './loadedTiles.ts';
@@ -43,6 +46,8 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const SINK = 0.6;
 /** (for walls that are only measured) */
 const NOWHERE = null as unknown as MeshBuilder;
+/** What a roadway is drawn as. */
+const DRIVEN = [SURF.asphalt, SURF.gravel, SURF.setts];
 /** The shader's front door on a house stands this high over the floor, where it wasn't seen to stand (`doorY`: town-kit's house-details.ts). */
 const SILL = 0.3;
 
@@ -78,7 +83,7 @@ function auditGardens(id: string): Fault[] {
         walked: (x, z) => !!near.near([x - 1, z - 1, x + 1, z + 1]).into(x, z, -0.15) || ways.some((e) => lineDist(e.pts, x, z) < e.half - 0.15),
     })].map((f) => { const g = /([wr]\d+(?:~\d+)?)/.exec(f.what)?.[1]; return g && seenOnes.has(g) ? { ...f, what: `${f.what} (seen)` } : f; });
 }
-function auditTile(id: string, work = made(id)): Fault[] {
+function auditTile(id: string, work = made(id), built?: Awaited<ReturnType<typeof builtBy>>): Fault[] {
     const { t, streets, hand } = tileOf(id)!, out: Fault[] = [];
     const r = new Raster(t.bounds.minX, t.bounds.minZ, t.bounds.maxX - t.bounds.minX);
     for (const p of [work.surface, work.structures]) if (p) r.lay({ position: p.attributes.position!.array, index: p.index! }, p.attributes.surf!.array, p.attributes.surf!.size);
@@ -110,14 +115,42 @@ function auditTile(id: string, work = made(id)): Fault[] {
 
     // the buildings
     const at = (x: number, z: number) => { const y = ground(x, z); return Number.isNaN(y) ? sampleGrid(t.terrain[0]!, x, z) : y; };
-    out.push(...overlapFaults(id, plan, t.buildings, (s) => [SURF.asphalt, SURF.gravel, SURF.setts].some((q) => s === SURFACE + q)));
+    out.push(...overlapFaults(id, plan, t.buildings, (s) => DRIVEN.some((q) => s === SURFACE + q)));
     for (const b of t.buildings) {
-        out.push(...standingFaults(id, b, at, SINK));
+        out.push(...standingFaults(id, b, at, hand.has(b.id) ? Infinity : SINK));
         if (!hand.has(b.id) && isHouse(b)) out.push(...windowsOf(id, b, site));
         if (!hand.has(b.id)) out.push(...buriedOf(id, b, at));
         if (!hand.has(b.id)) out.push(...doorOf(id, b, site, at, work.surface && { position: work.surface.attributes.position!.array, index: work.surface.index! }, t));
     }
+    if (built) out.push(...madeFaults(id, work, plan, built));
     return out;
+}
+
+/** A tile's hand-made buildings and its own things, built as the client does. */
+async function builtBy(shop: Workshop, id: string, work: ReturnType<typeof made>) {
+    const { t, hand } = tileOf(id)!, dir = join(ROOT, 'town/tiles', id), grid = t.terrain[0]!, heightAt = (x: number, z: number) => sampleGrid(grid, x, z);
+    const surfaces = [work.surface, work.structures].map((p) => p && { position: p.attributes.position!.array, index: p.index! });
+    const topAt = (x: number, z: number) => surfaceTops([x], [z], grid, surfaces)[0]!;
+    const houses = new Map<GenBuilding, HandMade>();
+    for (const b of t.buildings) if (hand.has(b.id)) houses.set(b, await shop.build(join(dir, 'buildings', b.id, 'building.tsx'), { gen: b, heightAt }));
+    const file = join(dir, 'tile.tsx');
+    return { houses, things: existsSync(file) ? (await shop.build(file, { tile: t, heightAt, topAt })).meshes : [] };
+}
+/** What is wrong with a tile's hand-made buildings and its own things (madeRules.ts). */
+function madeFaults(id: string, work: ReturnType<typeof made>, plan: Plan, { houses, things }: Awaited<ReturnType<typeof builtBy>>): Fault[] {
+    const { t, streets } = tileOf(id)!, mesh = (p: typeof work.surface) => p && { position: p.attributes.position!.array, index: p.index! };
+    const ground = new Heights(), all = new Heights(), theirs = mesh(work.buildings);
+    for (const p of [work.terrain, work.surface, work.structures]) { const m = mesh(p); if (m) ground.add(m); }
+    for (const m of [...[...houses.values()].flatMap((h) => h.meshes), ...things, ...(theirs ? [theirs] : [])]) all.add(m);
+    const own = things.flatMap(piecesOf), low = met(own, ground);
+    const onRoad = (p: XZ) => { const k = plan.r.at(...p); return k >= 0 && !plan.graded[k] && !plan.parking[k] && plan.deep(plan.road, k) && DRIVEN.some((s) => plan.r.shows[k] === SURFACE + s) ? `in ${plan.roads[plan.road[k]! - 1]!.name ?? 'a roadway'}` : undefined; };
+    const stand: [string, ...XZ][] = [...t.trees.map(([x, z]): [string, ...XZ] => ['a tree', x, z]), ...t.props.filter((p) => !/crossing|bus_stop/.test(p.kind)).map((p): [string, ...XZ] => [`a ${p.kind}`, ...p.p]), ...(streets?.things ?? []).map((q): [string, ...XZ] => [`a ${q.k}`, ...q.p])];
+    const before = (d: HandMade['doors'][0]) => stand.find(([, x, z]) => beforeDoor(d, x, z))?.[0] ?? (low.some((l) => l.some((p) => beforeDoor(d, ...p))) ? 'something the tile puts there' : undefined);
+    return [
+        ...[...houses].flatMap(([b, h]) => [...airFaults(id, b, h.meshes, ground), ...madeDoorFaults(id, b, h.doors, ground, all, before)]),
+        ...hangFaults(id, [...[...houses.values()].flatMap((h) => h.meshes.flatMap(piecesOf)), ...own], theirs ? piecesOf(theirs) : [], ground, (p) => !!plan.graded[plan.r.at(...p)]),
+        ...wayFaults(id, low, onRoad, t.buildings.filter((b) => !houses.has(b))),
+    ];
 }
 
 /** The made-up windows of a home that a building against its wall cuts through, as drawn: none, unless one is drawn all the same. */
@@ -240,7 +273,7 @@ function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Faul
     faults.push(...twins(homes, NEIGHBOURS, (a, b) => nearCopy(a.b, b.b), (a, b) => meantAlike({ row: a.b.row, seen: a.seen }, { row: b.b.row, seen: b.seen })));
 }
 
-function main() {
+async function main() {
     const wanted = process.argv.slice(2).filter((a) => /^[+-]\d+_[+-]\d+$/.test(a)), ids = wanted.length ? wanted : almhultTileIds(ROOT), only = opt('kind');
     const missing = ids.filter((id) => !tileOf(id));
     if (missing.length) { console.error(`audit:town: no tile ${missing.join(', ')}`); process.exit(1); }
@@ -253,7 +286,13 @@ function main() {
     }
     if (flag('alike')) return printAlike(ids);
     const mine = new Set(ids), edges = pavementsOn('', json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges, DRIVE);
-    const gardensOnly = flag('gardens'), faults = ids.flatMap((id) => { const f = gardensOnly ? auditGardens(id) : auditTile(id); process.stderr.write('.'); return f; });
+    const gardensOnly = flag('gardens'), faults: Fault[] = [], shop = gardensOnly ? null : await openWorkshop();
+    for (const id of ids) {
+        if (!shop) faults.push(...auditGardens(id));
+        else { const work = made(id); faults.push(...auditTile(id, work, await builtBy(shop, id, work))); }
+        process.stderr.write('.');
+    }
+    await shop?.close();
     process.stderr.write('\n');
 
     if (!gardensOnly) townFaults(ids, edges, faults);
@@ -278,4 +317,4 @@ function main() {
     const file = opt('json');
     if (file) writeFileSync(file, JSON.stringify(list, null, 1));
 }
-if (import.meta.main ?? process.argv[1] === import.meta.filename) main();
+if (import.meta.main ?? process.argv[1] === import.meta.filename) await main();
