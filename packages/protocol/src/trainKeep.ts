@@ -4,7 +4,7 @@
 // running server for its trains (the `trains` order) just before it stops it for a deploy, and hands them
 // to the next one (`settled`, signed as the rounds are) before any connection reaches it. Pure but for its
 // I/O, which the Worker passes in (deploy/cloudflare/src/worker.ts), tested on made-up I/O.
-import type { KeeperIo } from './gameSave.ts';
+import { OWED_KEY, type KeeperIo } from './gameSave.ts';
 
 /** The storage key the trains are kept under. */
 export const TRAINS_KEY = 'trains';
@@ -25,6 +25,8 @@ function keptAt(text: string): number {
 
 /** Asks the running server for its trains and keeps them. Whether it had any (one that serves the sample has none). */
 export async function keepTrains(io: KeeperIo): Promise<boolean> {
+    // (a server that hasn't got its trains yet: those kept are the ones that ran)
+    if ((await io.get(OWED_KEY)) !== undefined) return false;
     const r = await io.order({ act: 'trains' });
     if (!r || r.status !== 200 || !keptAt(r.text) || new TextEncoder().encode(r.text).length > MAX) return false;
     await io.put(TRAINS_KEY, r.text);
