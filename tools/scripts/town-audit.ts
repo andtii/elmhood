@@ -5,6 +5,7 @@
 //
 //   pnpm audit:town                       all of Älmhult: the count per kind and part of town, and the 30 worst places
 //   pnpm audit:town +0_+0 -1_+0           those tiles
+//   pnpm audit:town --streets             instead: which homes nobody has looked at in life yet, street by street (streetsLeft.ts)
 //   pnpm audit:town --kind on-track       one kind (its name is in townRules.ts, KINDS)
 //   --top <n>   so many places (0: all)   --json <file>   every one of them, as JSON
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,6 +29,7 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { opt } from './args.ts';
+import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { housesWithPlaces } from './midblocks.ts';
 import { KINDS, Plan, Raster, SURFACE, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
@@ -38,7 +40,7 @@ const SINK = 0.6;
 /** The shader's front door on a house stands this high over the floor (town-kit's house-details.ts). */
 const SILL = 0.3;
 
-type Tile = { t: GenTile; streets?: StreetData; hand: Set<string> };
+type Tile = { t: GenTile; streets?: StreetData; hand: Set<string>; looks?: HouseLooks };
 const held = new Map<string, Tile | null>();
 /** A tile as the client loads it (world/tileIndex.ts), but for its lakes and its author's clearings and benches. */
 function tileOf(id: string): Tile | null {
@@ -53,7 +55,7 @@ function tileOf(id: string): Tile | null {
         // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
         const t = { ...paved, roads: paved.roads.map((r) => ({ ...r, paving: 'slabs' as const })) };
         const roads = pathsOn(t, DRIVE);
-        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(t.buildings, (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
+        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(t.buildings, (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand, looks };
     } else v = null;
     held.set(id, v);
     return v;
@@ -138,11 +140,36 @@ export function partOf(id: string): string {
     return ty > 0 ? 'Norr' : 'Söder';
 }
 
+/** The homes of these tiles with what is known of each. A home cut out of a row (`<id>~2`) is known by the row's line. */
+const homesOf = (ids: readonly string[]): Home[] => ids.flatMap((tile) => {
+    const { t, hand, looks } = tileOf(tile)!;
+    return t.buildings.filter(isVilla).map((b) => {
+        const id = b.id.split('~')[0]!, l = looks?.[id];
+        return { id: b.id, tile, x: b.obb.cx, z: b.obb.cz, address: b.address, hand: hand.has(id), line: !!l, openings: !!l?.openings, garden: !!l?.garden };
+    });
+});
+function printStreets(list: readonly StreetLeft[], top: number) {
+    const sum = (k: 'homes' | 'left' | 'line' | 'openings' | 'garden' | 'hand') => list.reduce((s, o) => s + o[k], 0);
+    console.log(`${sum('left')} of ${sum('homes')} homes on ${list.length} streets are made up; ${list.filter((o) => !o.left).length} streets have none left\n`);
+    console.log('| Street | Made up | Homes | With a line | Openings seen | Garden seen | Hand-made | Tiles (made up) | Where |\n|---|--:|--:|--:|--:|--:|--:|---|---|');
+    for (const o of top ? list.slice(0, top) : list) {
+        const { x, z, from } = o.at, d = Math.hypot(from[0] - x, from[1] - z) || 1, out: XZ = [(from[0] - x) / d, (from[1] - z) / d];
+        console.log(`| ${o.street} | ${o.left} | ${o.homes} | ${o.line} | ${o.openings} | ${o.garden} | ${o.hand} | ${o.tiles.map(([t, n]) => `${t} (${n})`).join(', ')} | \`${posOf(from[0] - out[0] * 10, from[1] - out[1] * 10, out)}\` |`);
+    }
+    console.log(`| **All** | ${sum('left')} | ${sum('homes')} | ${sum('line')} | ${sum('openings')} | ${sum('garden')} | ${sum('hand')} | | |`);
+}
+
 function main() {
     const wanted = process.argv.slice(2).filter((a) => /^[+-]\d+_[+-]\d+$/.test(a)), ids = wanted.length ? wanted : almhultTileIds(ROOT), only = opt('kind');
     const missing = ids.filter((id) => !tileOf(id));
     if (missing.length) { console.error(`audit:town: no tile ${missing.join(', ')}`); process.exit(1); }
     if (only && !(only in KINDS)) { console.error(`audit:town: --kind is one of ${Object.keys(KINDS).join(', ')}`); process.exit(1); }
+    if (process.argv.includes('--streets')) {
+        const list = streetsLeft(homesOf(ids), json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges), file = opt('json');
+        printStreets(list, Number(opt('top') ?? 0));
+        if (file) writeFileSync(file, JSON.stringify(list, null, 1));
+        return;
+    }
     const mine = new Set(ids), edges = pavementsOn('', json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges, DRIVE);
     const faults = ids.flatMap((id) => { const f = auditTile(id); process.stderr.write('.'); return f; });
     process.stderr.write('\n');
