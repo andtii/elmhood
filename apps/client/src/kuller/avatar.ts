@@ -21,6 +21,7 @@ import { SkateGear } from '../skating/gear.ts';
 import { SledGear } from '../sledding/gear.ts';
 import { isSwim } from '../swim/rules.ts';
 import { lake } from '../swim/state.ts';
+import { Twig } from '../wildlife/twig.ts';
 import { Torch } from '../flashlight/gear.ts';
 
 /** `costume`: a suit over the figure for a day's event (costume.ts). */
@@ -46,7 +47,9 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let lastY = NaN, rise = 0;                  // how fast it goes up, smoothed (its arms on a trampoline)
     let held: Phone | null = null;              // made the first time the figure takes a selfie
     let torch: Torch | null = null;             // made the first time the figure lights one
+    let twig: Twig | null = null;               // made the first time the figure holds one out to a moose
     const update = (dt: number, speed: number, a: string, dir?: number) => {
+        if (a === 'give' || twig) (twig ??= new Twig(fig.bones[FB.handR], fig.dims.k)).show(a === 'give');
         if (dt > 0) { const v = (g.position.y - lastY) / dt; rise += ((Math.abs(v) < 20 ? v : 0) - rise) * Math.min(1, dt * 15); lastY = g.position.y; }
         if (a === 'fly' && last !== 'fly') surprised = 1.2;
         if (a === 'fart' && last !== 'fart') fartT = 0;
@@ -94,6 +97,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
             skates?.dispose();
             pulka?.dispose();
             torch?.dispose();
+            twig?.dispose();
             mug.geometry.dispose();
             fig.mesh.geometry.dispose();
             fig.mesh.skeleton.dispose();

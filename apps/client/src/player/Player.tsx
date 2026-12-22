@@ -122,6 +122,7 @@ import type { Trick } from '../trampoline/tricks.ts';
 import { Swimmer } from '../swim/swimmer.ts';
 import { lake, swimLines, swimUi } from '../swim/state.ts';
 import { SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
+import { ASK, endOffer, offer, startOffer, tamePress, tameUi, turned } from '../wildlife/tame.ts';
 import { shine, toggleFlashlight } from '../flashlight/state.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
@@ -612,6 +613,7 @@ export const Player = component((ctx) => {
             else if (fjall.prompt && !inRound) fjallPress.pressed = true; // the portal to Paradisfjället (paradis/)
             else if (linbana.prompt && !inRound) linbana.pressed = true; // the chairlift at Paradisbacken's foot (paradis/)
             else if (linbana.ride) { /* in the chair: what hangs on it stays there until the top */ }
+            else if (tameUi.prompt && free) tamePress.pressed = true; // a twig for a moose (wildlife/tame.ts)
             else if (!boardKey(b)) bikeKey(b);
             lookIn = 0;
         }
@@ -642,6 +644,9 @@ export const Player = component((ctx) => {
             // a trampoline beside us, when nothing else is offered here; on one, the way down (trampoline/)
             const tp = tramp.on ? 'off' : !bp && !p && !lp && !fat && !g && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !busRide.key && !busUi.main && !rideUi.main && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
             if (trampUi.prompt !== tp) trampUi.prompt = tp;
+            // a moose that is used to people near, and nothing else offered (wildlife/tame.ts)
+            const mp = !tp && !bp && !p && !lp && !fat && !g && !offer.on && offer.nearD < ASK && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !busRide.key && !sitting.seat;
+            if (tameUi.prompt !== mp) tameUi.prompt = mp;
             if (bp === 'take') { const l = sk.looseNear(b.curr.x, b.curr.y, b.curr.z), k = l ? boardKindOf(l.id) : boardUi.kind; if (boardUi.kind !== k) boardUi.kind = k; }
             if (bp !== 'pick' && isOpen('board')) closePanel('board');
             if (isOpen('board') || bp === 'pick') {
@@ -757,6 +762,9 @@ export const Player = component((ctx) => {
         else if (stillFor > COLD_AFTER && gestureLeft === 0 && !elljus.mode && !skating.on) { blowLeft = BLOW_TIME; stillFor = 0; }
         if (gestureLeft > 0) { me.anim = gesture; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
         // on a lit track: jogging with a headband, or on skis (others see it by the anim)
+        // holding out a twig to a moose, standing still; walking off a little is all right, it follows
+        if (tamePress.pressed) { tamePress.pressed = false; if (startOffer()) tameUi.prompt = false; }
+        if (offer.on) { if (!afoot() || busy() || travel.target || hands.held || sitting.seat) endOffer(); else if (me.anim === 'idle' || me.anim === 'blow') { me.anim = 'give'; if (!s && offer.x) me.yaw = turned(me.yaw, nx, nz, dt); } }
         const free = !flying && !ride && !sk.on && !pilot.busy && !tramp.on && !swimmer.on && busRide.seat < 0 && !busy();
         trackTick(nx, nz, free, dt);
         // on a rink's ice: skates, a helmet and a scarf (others see it by the anim)

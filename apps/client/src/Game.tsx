@@ -147,6 +147,8 @@ import { Linbana } from './paradis/Linbana.tsx';
 import { SelfieCamera, SelfieHud } from './selfie/Selfie.tsx';
 import { Swim } from './swim/Swim.tsx';
 import { SwimHud } from './swim/SwimHud.tsx';
+import { MoosePark } from './wildlife/MoosePark.tsx';
+import { TameHud } from './wildlife/TameHud.tsx';
 import { Trampolines } from './trampoline/Trampolines.tsx';
 import { TrampolineHud } from './trampoline/TrampolineHud.tsx';
 import { Portal } from './paradis/Portal.tsx';
@@ -278,6 +280,7 @@ const Hud = component(() => () => (
         <LinbanaHud />
         <TrampolineHud />
         <SwimHud />
+        <TameHud />
         <PortalHud />
         <NoGround />
         <NewVersion />
@@ -363,6 +366,7 @@ export const Game = component((ctx) => {
                         <Courses />
                         <Linbana />
                         <Portal />
+                        <MoosePark />
                         <GlideSite />
                         <Minigolf />
                         <Court />

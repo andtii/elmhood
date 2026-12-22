@@ -29,6 +29,8 @@ export type Herd = {
     /** which move is in effect at move k (default: k itself); a species that rests at some hours
      *  keeps one move for several periods then (the same value twice in a row: it stays put) */
     moves?: (k: number) => number;
+    /** used to people (tame.ts): it never runs, and comes for what one holds out */
+    tame?: true;
 };
 
 /** Pose of one deer at one moment, before local reactions (fleeing) are added. */

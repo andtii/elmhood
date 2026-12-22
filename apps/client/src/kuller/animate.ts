@@ -51,7 +51,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let zW = 0, oW = 0, nW = 0, lay = 0;          // in the water (swim/): stretched out, upright and floating, curled up; how far forward it lies (rad)
     const turning = new Turning();                // the somersault or spin it is in
     const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
-    let iW = 0;                                   // 'iron' (hjältedagen): the right palm held out in front
+    let iW = 0;                                   // 'iron' (hjältedagen) and 'give' (a twig for a moose, wildlife/tame.ts): the right palm held out in front
     let hW = 0;                                   // a selfie: the right hand holds the phone out in front, a bit to the side
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
@@ -81,7 +81,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         speed = approach(speed, sign * rawSpeed, 8, dt);
 
         wW = approach(wW, anim === 'wave' ? 1 : 0, 7, dt);
-        iW = approach(iW, anim === 'iron' ? 1 : 0, 6, dt);
+        iW = approach(iW, anim === 'iron' || anim === 'give' ? 1 : 0, 6, dt);
         hW = approach(hW, anim === 'selfie' ? 1 : 0, 6, dt);
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);

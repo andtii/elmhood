@@ -188,6 +188,10 @@ export function bathPois(baths: readonly Bath[]): Poi[] {
         land: { x: j!.x + Math.sin(j!.yaw) * 1.5, z: j!.z + Math.cos(j!.yaw) * 1.5, yaw: j!.yaw }, prio: 3, bg: '#2f7ea6', ink: '#ffffff' }));
 }
 
+/** The moose park (wildlife/park.ts): a mark at its glade; one lands on the path by the sign, facing in. */
+export const mooseParkPoi = (at: { x: number; z: number }, land: Poi['land']): Poi =>
+    ({ id: 'moosepark', group: 'spel', icon: '🦌', name: 'Älgparken', what: 'Älgar utan staket', x: at.x, z: at.z, land, prio: 3, bg: '#2f4a2c', ink: '#f6efe4' });
+
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */
 export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>
     extra('vattentornet', '🗼', 'Vattentornet', 'Utsikt', door.x, door.z, door.yaw);
