@@ -334,7 +334,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 if (moment.at) pivot.set(...moment.at); else pivot.set(followX, followZ, -followY);
                 // a narrow screen stands farther off
                 eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
-                ease = 1 - Math.exp(-dt * 7);
+                ease = 1 - Math.exp(-dt * (moment.along ? 16 : 7));
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
                 eye.set(followX, followZ + (1.88 + lift - 0.66 * near) * zoom, -followY + (2.86 + lift - 2.1 * near - push) * zoom);

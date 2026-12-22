@@ -27,10 +27,12 @@ export type Now = {
     /** less motion asked for: nothing blinks or shakes */
     calm: boolean;
 };
-/** The camera's place in a big moment: from event `on` for `for` s of the ball's time, from `eye` at the ball (or at `at`). */
-export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3 };
-/** What a ride is drawn as: half a pipe, a pipe of glass, two rails, a flat track with edges, or nothing (its look draws it). */
-export type Track = 'gutter' | 'pipe' | 'rails' | 'track' | 'none';
+/** The camera's place in a big moment: from event `on` for `for` s of the ball's time, from `eye` at the ball (or at `at`).
+ *  `round`: it goes along with the ball round that middle, and `eye` is how far from the ball: outwards, ahead (anticlockwise seen from above), up. */
+export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2 };
+/** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, or nothing (its look
+ *  draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
+export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'none';
 
 export type Look = {
     colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
@@ -96,7 +98,8 @@ export type Dressed = {
     update(ball: Sample, since: number, t: number, dt: number): void;
     /** the camera's trembling, and its place now if a big moment has it */
     shake(): number;
-    cut(): { eye: V; at: V | null } | null;
+    /** The camera's place now; `along`: it goes with the ball, so it must keep up. */
+    cut(): { eye: V; at: V | null; along?: boolean } | null;
     light: T.PointLight | null;
     dispose(): void;
 };
@@ -132,6 +135,13 @@ function swept(w: Way, profile: P2[], step = 0.05, closed = false): T.BufferGeom
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
+}
+/** What is left of a way after its first `from` metres. */
+function rest(w: Way, from: number): Way {
+    const on = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 };
+    wayAt(w, from, on);
+    const i = w.at.findIndex((d) => d > from + 1e-3);
+    return { p: [on.p, ...w.p.slice(i)], at: [0, ...w.at.slice(i).map((d) => d - from)], len: w.len - from };
 }
 const circle = (r: number, n: number, x = 0, y = 0): P2[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * 2 * Math.PI), y + r * Math.sin((i / n) * 2 * Math.PI)]);
 /** Both sides of a thin sheet. */
@@ -242,13 +252,15 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
     function drawRide(r: Ride, ways: Way[]) {
         const s = l.rides?.[r.id] ?? { as: 'gutter' as Track }, colour = s.colour ?? l.colours.accent, colour2 = s.colour2 ?? l.colours.top;
         if (s.as === 'none') return;
-        ways.forEach((w) => {
+        const half = (n: number) => sheet(Array.from({ length: n }, (_, i) => { const a = Math.PI + (i / (n - 1)) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024] as P2; }), 0.008);
+        ways.map((w) => (r.carry && r.until ? rest(w, r.until) : w)).forEach((w) => {
             const add = (g: T.BufferGeometry, c: string) => still.parts.push(painted(g, c));
             if (s.as === 'pipe') {
                 glassy.push(swept(w, circle(0.064, 12), 0.06, true));
                 // brass collars, close enough to show the way it goes
                 framesOf(w, 0.45).forEach(({ p, a, u }, i, all) => { const q = all[Math.min(all.length - 1, i + 1)]!.p.clone().sub(all[Math.max(0, i - 1)]!.p).normalize(); const g = new T.TorusGeometry(0.066, 0.0065, 6, 18); g.applyMatrix4(new T.Matrix4().makeBasis(a, u, q).setPosition(p)); add(g, i % 2 ? colour2 : colour); });
-            } else if (s.as === 'gutter') add(swept(w, sheet(Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024] as P2; }), 0.008), 0.05, true), colour);
+            } else if (s.as === 'gutter') add(swept(w, half(9), 0.05, true), colour);
+            else if (s.as === 'slide') { glassy.push(swept(w, half(7), 0.05, true)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.008, 6, x, 0.026), 0.05, true), colour); }
             else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
             else {
                 for (const x of [-0.03, 0.03]) add(swept(w, circle(0.0075, 6, x, -BALL_R + 0.001), 0.05, true), colour);
@@ -265,6 +277,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
     if (light) object.add(light);
     object.add(bulbs.object);
     bulbs.object.name = 'fx'; if (specks) specks.object.name = 'fx';
+    let last: Sample | null = null;
     const clear = (id: string) => { const a = on.get(id); return a === undefined ? -1 : Math.max(0, now - a); };
 
     return {
@@ -278,7 +291,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             if (c) cutting = { c, at: t + (c.after ?? 0) };
         },
         update(ball, since, t, dt) {
-            now = t;
+            now = t; last = ball;
             const wanted = new Map<string, number>();
             const n: Now = {
                 t, dt, ball, since, calm, on: clear,
@@ -294,7 +307,13 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             if (cutting && (since < 0 || t > cutting.at + cutting.c.for)) cutting = null;
         },
         shake: () => trembling,
-        cut: () => (cutting && !calm && now >= cutting.at ? { eye: at(...cutting.c.eye), at: cutting.c.at ? at(...cutting.c.at) : null } : null),
+        cut() {
+            if (!cutting || calm || now < cutting.at) return null;
+            const { eye, at: to, round } = cutting.c, a = to ? at(...to) : null;
+            if (!round || !last) return { eye: at(...eye), at: a };
+            const l = Math.hypot(last.x - round[0], last.y - round[1]) || 1, ox = (last.x - round[0]) / l, oy = (last.y - round[1]) / l;
+            return { eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true };
+        },
         dispose() {
             object.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); });
             for (const q of rings) (q.r.material as T.Material).dispose();
