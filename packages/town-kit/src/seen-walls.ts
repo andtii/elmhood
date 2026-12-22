@@ -18,8 +18,8 @@ import { wallFan } from './parts/wall-fan.ts';
 import { Wall } from './hand.ts';
 import { depthBehind, type OpenWing } from './house-extras.ts';
 
-/** Which wall, as seen from the street: the one farthest out of those that look that way, or (`2`) the next one, set back. */
-export type WallName = 'front' | 'front2' | 'left' | 'left2' | 'right' | 'right2' | 'back' | 'back2';
+/** Which wall, as seen from the street: the one farthest out of those that look that way, or (`2`) the next one, set back, or (`3`) the one behind that. */
+export type WallName = `${keyof typeof SIDES}${'' | '2' | '3'}`;
 
 /** An opening in a wall. Heights are over the ground in front of the house. */
 export type Opening = {
@@ -78,6 +78,8 @@ export function namedWalls(b: GenBuilding, walls: readonly Edge[]): Partial<Reco
     // (nor is a short piece of it that stands a little farther out: the wall is its longest piece)
     if (facing[0]) out[side] = facing.filter((e) => far(facing[0]!) - far(e) < 0.4).reduce((p, q) => (q.L > p.L + 0.01 ? q : p));
     if (next) out[`${side}2`] = next;
+    const third = next && facing.find((e) => far(next) - far(e) > 0.6);
+    if (third) out[`${side}3`] = third;
   }
   return out;
 }
@@ -88,10 +90,11 @@ export function sidesSaid(b: GenBuilding): Map<number, NonNullable<NonNullable<G
   if (!b.sides) return out;
   const walls = wallsOf(NOTHING, b);
   for (const [side, turn] of Object.entries(SIDES) as [keyof typeof SIDES, number][]) {
-    const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), back = b.sides[`${side}2`], own = b.sides[side];
-    if (!own && !back) continue;
+    const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), back = b.sides[`${side}2`], third = b.sides[`${side}3`], own = b.sides[side];
+    if (!own && !back && !third) continue;
     const facing = walls.filter((e) => e.w.n[0] * x + e.w.n[2] * z > 0.8), far = (e: Edge) => { const [px, , pz] = e.w.at(0, 0); return px * x + pz * z; }, most = Math.max(...facing.map(far));
-    for (const e of facing) { const said = most - far(e) > 0.6 && back || own; if (said) out.set(e.i, said); }
+    const next = Math.max(...facing.filter((e) => e.L > 1.5).map(far).filter((f) => most - f > 0.6));
+    for (const e of facing) { const said = next - far(e) > 0.6 && third || most - far(e) > 0.6 && back || own; if (said) out.set(e.i, said); }
   }
   return out;
 }
