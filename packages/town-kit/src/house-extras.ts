@@ -11,6 +11,7 @@ import { bayWidth } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance } from './house-look.ts';
 import { bayAt, wallsOf } from './block-details.ts';
+import { boardWall } from './parts/board-wall.ts';
 import { balcony, type BalconyOptions } from './parts/balcony.ts';
 import { namedWalls, wallTopAt } from './seen-walls.ts';
 import { rightAtEnd } from './villa-parts.ts';
@@ -186,6 +187,11 @@ export function addCarport(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, l
     box(t, 0, w + 0.15, -0.1, d + 0.15, y0, y1, look.trim, FELT);
     for (const o of [0.06, d / 2, d - 0.06]) box(t, w - 0.1, w, o - 0.05, o + 0.05, ground - 1.4, y0, look.trim);
     box(t, 0, w, 0, d, ground - 1.4, ground + 0.03, PAVING);
+    // (boards on the side away from the house, and at the back)
+    for (const s of b.carportWalls ?? []) if (s === b.carport || s === 'back') {
+      const e = s === 'back' ? Wall.between(t, f, 0, 0, w, 0, 0, -sg) : Wall.between(t, f, w - 0.02, 0, w - 0.02, sg * d, 1, 0);
+      boardWall(e, 0, e.len, ground - 0.3, y0, b.walls === 'wood' ? look.wall : look.trim, chance(b.id, 'cw'));
+    }
   }
 }
 

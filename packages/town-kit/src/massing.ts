@@ -19,6 +19,7 @@ import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
 import { segDist } from '../../protocol/src/segment.ts';
+import { boardWall } from './parts/board-wall.ts';
 import { sidesSaid, addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, openHoles, placeOpenings } from './seen-walls.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
@@ -294,6 +295,11 @@ export function addCanopy(m: MeshBuilder, b: GenBuilding, colour: Color, sink = 
   for (const h of holes) addWalls(m, h, yBot, yTop, colour, true);
   // a pitched roof on it, where one was seen (looks.ts)
   if (b.roofSeen && b.roof.height > 0 && b.roof.shape !== 'flat') addGable(m, box(b), yTop, { roof: colour, wall: new Color(b.colour), trim: parseColour(b.trimColour) ? new Color(b.trimColour) : colour, over: 0.2, gableOver: 0.2 });
+  // walls of boards, where they were seen: all that look that way
+  for (const side of b.carportWalls ?? []) {
+    const t = (((b.front ?? 0) + { left: 90, back: 180, right: 270 }[side]) * Math.PI) / 180;
+    for (const { w, L } of wallsOf(m, b)) if (w.n[0] * Math.sin(t) - w.n[2] * Math.cos(t) > 0.8) boardWall(w, 0, L, (b.ground ?? b.base) - sink - b.base, yBot - b.base, wallColour(b), buildingSeed(b.id));
+  }
   // posts: at the corners and every ~3.5 m, inset a little towards the centroid
   let cx = 0, cz = 0;
   for (const [x, z] of ring) { cx += x; cz += z; }

@@ -44,7 +44,7 @@ export type GenBuilding = {
   garageDoor?: string; garageSide?: 'left' | 'right'; bayWindow?: boolean; gableColour?: string;
   /** from the tile's looks.ts: two garage doors or a wide one; a carport at the house's end or in the wing (house-extras.ts); boards
    *  in this colour over the ground floor's brick; roof windows and in which slope; a balcony with a railing of this colour */
-  garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; upperColour?: string; /** they begin so high over the ground in front (m) */ upperFrom?: number;
+  garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; /** its sides with a wall of boards, as seen from the street */ carportWalls?: readonly ('left' | 'right' | 'back')[]; upperColour?: string; /** they begin so high over the ground in front (m) */ upperFrom?: number;
   /** from the tile's looks.ts: walls of another colour or material than the rest, and how the boards run in the gables */
   sides?: SeenSides; gableBoards?: 'standing' | 'lying';
   /** from the tile's looks.ts: solar panels, so many beside each other and above each other, and where */

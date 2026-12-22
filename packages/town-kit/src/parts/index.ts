@@ -7,6 +7,7 @@ export * from './bar-rail.ts';
 export * from './bare-pole.ts';
 export * from './barrel.ts';
 export * from './big-door.ts';
+export * from './board-wall.ts';
 export * from './box-dormer.ts';
 export * from './box.ts';
 export * from './bus-shelter.ts';

@@ -84,6 +84,9 @@ export type TileLook = {
   /** a carport the outline lacks, at that end of the house as seen from the street (left out where something stands there), or
    *  the outline's own wing towards the street, open instead of a garage ('wing') */
   carport?: 'left' | 'right' | 'wing';
+  /** which sides of the carport have a wall of boards, as seen from the street, in the colour of `wall`: of one beside the house, or of a
+   *  building that is one (`plain: 'carport'`; needs `front`) */
+  carportWalls?: readonly ('left' | 'right' | 'back')[];
   /** painted boards over the ground floor's brick or render, '#rrggbb': the upper storey of a house of two, and the gables
    *  (only the gables: `gable`) */
   upper?: string;
@@ -203,6 +206,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.bay !== undefined) o.bayWindow = l.bay;
     if (l.garageDoors) o.garageDoors = l.garageDoors;
     if (l.carport) o.carport = l.carport;
+    if (l.carportWalls) o.carportWalls = l.carportWalls;
     if (l.upper) o.upperColour = l.upper;
     if (l.upperFrom !== undefined) o.upperFrom = l.upperFrom;
     if (l.roofWindows) o.roofWindows = l.roofWindows;
