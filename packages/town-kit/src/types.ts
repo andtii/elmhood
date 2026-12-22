@@ -27,7 +27,7 @@ export type GenBuilding = {
   houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; trimColour?: string;
   /** from the tile's looks.ts: the roof's shape as seen (refineBuildings keeps it), whether it has a
    *  chimney, how many dormers, and what is over the front door; left out, the id decides */
-  roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; dormer?: 'gabled' | 'frontis' | 'shed';
+  roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; dormer?: 'gabled' | 'frontis' | 'shed'; dormerAt?: SeenDormer;
   porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed' | 'balcony';
   /** from the tile's looks.ts: the ridge runs along obb's u as seen; the front (door, porch, dormers)
    *  faces this compass bearing (degrees); the roof is this high over the walls (m) */
@@ -51,6 +51,9 @@ export type GenBuilding = {
   /** what stands round the garden of a house nobody has looked at (villa-yards.ts) */
   yard?: HomeYard;
 };
+
+/** A shed dormer as it was seen (looks.ts): its middle from the front's left corner as seen from the street, its width (m), its boards' colour. */
+export type SeenDormer = { at: number; w: number; colour?: string };
 
 export type GenTile = {
   id: string; tx: number; ty: number;

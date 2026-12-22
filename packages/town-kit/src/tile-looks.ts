@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { GenBuilding, GenTile } from './types.ts';
+import type { GenBuilding, GenTile, SeenDormer } from './types.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -36,6 +36,8 @@ export type TileLook = {
    *  that rises from the wall itself (a broken roof's are always that), or a wide shed dormer
    *  (släpkupa) with a flat roof */
   dormer?: 'gabled' | 'frontis' | 'shed';
+  /** a single shed dormer's middle, metres from the front's left corner as seen from the street, its width and its boards' colour */
+  dormerAt?: SeenDormer;
   /** how high the plinth (sockel) shows over the ground, in metres: the floor is raised so, or for a low one (0.38 at most, or
    *  with `openings` or `eaves`) laid so high over the ground in front of the house */
   plinth?: number;
@@ -169,6 +171,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.chimneys !== undefined) { o.chimneys = l.chimneys; o.chimney = l.chimneys > 0; }
     if (l.dormers !== undefined) o.dormers = l.dormers;
     if (l.dormer) o.dormer = l.dormer;
+    if (l.dormerAt) o.dormerAt = l.dormerAt;
     // the shader paints the plinth to 0.38 m over the floor: a higher one raises the floor
     if (terrain && (l.openings || l.eaves !== undefined || l.plinth !== undefined && l.plinth <= 0.38)) onGround(o, b, l, terrain);
     else if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;

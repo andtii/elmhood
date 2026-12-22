@@ -80,6 +80,17 @@ describe('a house as it was seen', () => {
         const boards = draw(seen({ walls: 'brick', upper: '#1c2624', upperFrom: 1 })).filter((q) => Math.round(q.style) !== FacadeStyle.Glass && Math.abs(q.y - 10.4) < 1e-3);
         expect(boards.length).toBeGreaterThan(8);
     });
+    it('has its dormer where it was seen, as wide and in its own colour', () => {
+        const b = house({ footprint: [[0, 0], [16, 0], [16, 10], [0, 10]], obb: { cx: 8, cz: 5, angle: 0, len: 16, wid: 10 }, area: 160, rect: 1, roof: { shape: 'gabled', height: 4 } });
+        for (const front of [180, 0]) {
+            const m = new MeshBuilder();
+            addBuilding(m, seen({ ridge: 90, front, dormers: 1, dormer: 'shed', dormerAt: { at: 5, w: 3, colour: '#00ff00' }, openings: { front: [{ at: 3, w: 0.9, h: 2, kind: 'door' }] } }, b), { street: [8, front ? 26 : -16], details: { solid: new MeshBuilder(), site: { groundAt: () => 9.4 } } });
+            const g = m.geometry(), p = g.getAttribute('position')!, c = g.getAttribute('color')!;
+            const xs = Array.from({ length: p.count }, (_, i) => i).filter((i) => c.getY(i) > 0.5 && c.getX(i) < 0.2 && c.getZ(i) < 0.2).map((i) => p.getX(i));
+            const mid = front ? 5 : 11;
+            expect([Math.min(...xs), Math.max(...xs)].map((x) => Math.round(x * 10) / 10)).toEqual([mid - 1.5, mid + 1.5]);
+        }
+    });
     it('has a flat roof over the end that has one', () => {
         const parts = roofParts(seen({ flat: { side: 'right', w: 4 } }))!, reach = (p: (typeof parts)[0]) => Math.max(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)));
         expect(Math.max(...parts.map(reach))).toBeCloseTo(12, 5);
@@ -153,6 +164,12 @@ describe('the garden before it', () => {
         expect(Math.max(...at(t))).toBeGreaterThan(22);
         expect(Math.max(...at({ ...t, areas: [{ id: 'fix:turning', kind: 'parking', ring: round }] }))).toBeLessThan(21);
         expect(planGardens(t)[0]!.fences.find((f) => f.laid)!.colour).toBe('#8d8a80');
+    });
+    it('is laid at a turning circle that lies before one end of the house only', () => {
+        const t = tile(seen({ garden: { street: [{ wall: 0.4, colour: '#8d8a80', m: 1 }] } })), round = Array.from({ length: 24 }, (_, i): XZ => [17 + 6 * Math.cos((i * Math.PI) / 12), 26 + 6 * Math.sin((i * Math.PI) / 12)]);
+        const laid = planGardens({ ...t, roads: [], areas: [{ id: 'fix:turning', kind: 'parking', ring: round }] })[0]!.fences.filter((f) => f.laid).flatMap((f) => f.pts);
+        expect(laid.length).toBeGreaterThan(0);
+        expect(Math.min(...laid.map((p) => p[0]))).toBeGreaterThan(10);
     });
     it('has nothing in it that was not seen, and what was seen where it was', () => {
         const { g, t } = plan({ plants: [[-3, 2, 'thuja', 5.5], [2, 1, 'fruit', 4], [5, 3, 'stone', 0.7]] });

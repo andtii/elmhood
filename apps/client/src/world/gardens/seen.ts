@@ -39,8 +39,9 @@ export function frontage(f: Front, near: Site, sides: Sides, ring: readonly XZ[]
         }
         return false;
     };
-    let mid = Math.round(f.wide / 2 / STEP);
-    if (!look(mid)) return undefined;
+    // from the middle outwards: a house beside a turning circle may see the asphalt from one end only
+    const half = Math.round(f.wide / 2 / STEP), mid = Array.from({ length: 2 * half + 1 }, (_, i) => half + (i % 2 ? -1 : 1) * Math.ceil(i / 2)).find(look);
+    if (mid === undefined) return undefined;
     let lo = mid, hi = mid;
     while (look(lo - 1)) lo--;
     while (look(hi + 1)) hi++;
