@@ -20,7 +20,8 @@ function sameGround(b: GenBuilding, homes: GenBuilding[]) {
         if (edge(b.footprint, x, z) < 0.02 || homes.some((h) => edge(h.footprint, x, z) < 0.02)) continue;
         expect(homes.filter((h) => inRing(h.footprint, x, z)).length, `${b.id} at ${x}, ${z}`).toBe(inRing(b.footprint, x, z) ? 1 : 0);
     }
-    expect(homes.reduce((s, h) => s + ringArea(h.footprint), 0)).toBeCloseTo(ringArea(b.footprint), 1);
+    // a point up to 1 cm off a wall is no corner of a home: that much ground may differ along a row
+    expect(Math.abs(homes.reduce((s, h) => s + ringArea(h.footprint), 0) - ringArea(b.footprint))).toBeLessThan(0.2);
     // and the outer walls are the outline's own: no corner of a home lies off it but where two homes meet in it
     for (const h of homes) for (const [x, z] of h.footprint) expect(edge(b.footprint, x, z), b.id).toBeLessThan(0.01);
 }
@@ -99,6 +100,23 @@ describe('a line in looks.ts', () => {
         const [b, ...more] = said('+1_-4', 'w1409241344', 1);
         expect(more).toHaveLength(0);
         expect(b!.footprint).toEqual(one('+1_-4', 'w1409241344').footprint);
+    });
+
+    it('leaves each home one front wall where the outline has points along it', () => {
+        const longest = (f: readonly (readonly [number, number])[]) => Math.max(...f.map(([x, z], i) => Math.hypot(f[(i + 1) % f.length]![0] - x, f[(i + 1) % f.length]![1] - z)));
+        // the row is some 13 m a home, with points in its wall every 3 to 6 m
+        expect(Math.min(...said('+1_-3', 'w1409241338', 5).map((h) => longest(h.footprint)))).toBeGreaterThan(12);
+    });
+
+    it('says what each home has of its own, from the left as seen from the street', () => {
+        const doors = ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666'], each = doors.map((door, i) => (i === 3 ? { door, wall: '#ffffff' } : { door }));
+        const row = (front: number) => splitRows(applyLooks([one('+1_-4', 'w1409241344')], { w1409241344: { homes: 6, wall: '#b06a48', front, each } })), east = row(103), west = row(283);
+        // (the row runs north to south: with its front to the east its left end is the southern one)
+        const south = [...east].sort((a, b) => b.obb.cz - a.obb.cz);
+        expect(south.map((h) => h.doorColour)).toEqual(doors);
+        expect(south.map((h) => h.colour)).toEqual(doors.map((_, i) => (i === 3 ? '#ffffff' : '#b06a48')));
+        expect([...west].sort((a, b) => a.obb.cz - b.obb.cz).map((h) => h.doorColour)).toEqual(doors);
+        expect(east.every((h) => !('each' in h))).toBe(true);
     });
 
     it('may say nothing of the colour', () => {

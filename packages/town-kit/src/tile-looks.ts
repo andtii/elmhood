@@ -17,6 +17,9 @@ export type TileLook = {
   wall?: string;
   /** how many homes this one outline is (a row, a semi-detached house): it is drawn as so many; 1: it is one, whatever its outline looks like */
   homes?: number;
+  /** what each home of a row has of its own (its door's colour, its garden, painted walls), from the left as seen from the street
+   *  (`front`), over what the line says of them all; `{}`: nothing. Not what the row is built as: its roof, floor and storeys */
+  each?: readonly HomeLook[];
   roof?: string;
   /** bargeboards, gutters, porch posts */
   trim?: string;
@@ -101,6 +104,9 @@ export type TileLook = {
   balcony?: string;
 };
 
+/** A home's own in a row's line. */
+export type HomeLook = Omit<TileLook, 'homes' | 'each' | 'front' | 'type' | 'plain' | 'ridge' | 'roofShape' | 'roofHeight' | 'plinth' | 'eaves' | 'upperFrom'>;
+
 const RAD = Math.PI / 180;
 
 /** A storey's walls under a broken roof, at most (m), and at most this share of the whole height. Where the laser's points
@@ -152,6 +158,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     const o: GenBuilding = { ...b };
     if (l.wall) o.colour = l.wall;
     if (l.homes !== undefined) o.homes = l.homes;
+    if (l.each) o.each = l.each;
     if (l.roof) o.roofColour = l.roof;
     if (l.trim) o.trimColour = l.trim;
     if (l.walls) o.walls = l.walls;
