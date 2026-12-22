@@ -1,6 +1,7 @@
 // The town's skateparks (every tile's skate.ts) and the boards in their racks: which ids are boards
 // and of which kind, for everybody's drawing; and, once a park has been made near the player
 // (Park.tsx), its slab's height and what can be ridden and ground on it, for the riding (skater.ts).
+import { circuit } from './circuit.ts';
 import { rackPlaces, type Grindable, type Park, type Place, type Quarter } from './park.ts';
 import type { BoardKind } from './kinds.ts';
 
@@ -11,7 +12,7 @@ const ours = import.meta.glob<Park>('../*/skate.ts', { eager: true, import: 'par
 /** `?skate=off` leaves the parks and boards out. */
 export const SKATE_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('skate') === 'off';
 
-export const PARKS: Park[] = SKATE_OFF ? [] : [...Object.values(files), ...Object.values(ours)].filter((p) => p && p.rack);
+export const PARKS: Park[] = SKATE_OFF ? [] : [...Object.values(files), ...Object.values(ours)].filter((p) => p && p.rack).map(circuit);
 
 /** Every rack place in town, by id: the board that lives there. */
 export const PLACES = new Map<number, Place & { park: string }>();

@@ -6,6 +6,7 @@
 // nobody rides: in the racks and lying loose. Mounted inside <Physics>.
 import { useTableRoom } from '../games/table/lazy.ts';
 import { isOpen } from '../hud/panels.ts';
+import { SCHOOL } from './circuit.ts';
 import { boardUi } from './ui.ts';
 import { component } from 'sigx';
 import { Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
@@ -29,7 +30,7 @@ import { skateSounds } from './sound.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 const NEAR = 300, DROP = 400;
-const DIRT = new Color('#7a5b3c'), CONCRETE = new Color('#9d9c97'), RAMP = new Color('#b5b3ad'), SIDE = new Color('#86857f'), BANK_C = new Color('#6c7344');
+const DIRT = new Color('#7a5b3c'), CONCRETE = new Color('#9d9c97'), RAMP = new Color('#b5b3ad'), SIDE = new Color('#455954'), BANK_C = new Color('#6c7344');
 const COPING = new Color('#c9ced3'), RAIL_C = new Color('#e7b52c'), LEDGE = new Color('#8f8e89'), POST_C = new Color('#4a4f57');
 const HEAD = new Color('#2b2b30'), LIGHT = new Color('#fff4d6'), STRIPE = new Color('#d9472b'), RACK_C = new Color('#2E6FB0');
 const UP: V3 = [0, 1, 0];
@@ -66,7 +67,8 @@ export function slabPlane(ring: readonly [number, number][], ground: (x: number,
 }
 
 /** Everything of a park, solid; null while its ground isn't loaded. */
-function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: number) => number } | null {
+type Finish = typeof import('./shaping.ts');
+function build(p: Park, finish?: Finish): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: number) => number } | null {
     const plane = slabPlane(p.slab, heightAt);
     if (!plane) return null;
     const m = new MeshBuilder();
@@ -88,6 +90,7 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
         const fa = foot(ax, az), fb = foot(bx, bz);
         m.quad([ax, plane(ax, az), az], [bx, plane(bx, bz), bz], fb, fa, BANK_C, [nx * out, 1, nz * out]);
     }
+    finish?.banks(m, plane, RAMP, SIDE);
     // the quarterpipes: the curve in strips, its sides, the deck, the coping
     for (const q of p.quarters) {
         const y0 = plane(q.x, q.z), d = quarterDepth(q), deck = q.deck ?? 1.2, f = ahead(q.yaw), r = right(q.yaw);
@@ -95,14 +98,15 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
         const N = 14, hw = q.w / 2;
         for (let i = 0; i < N; i++) {
             const u0 = (d * i) / N, u1 = (d * (i + 1)) / N, h0 = quarterHeight(q, u0), h1 = quarterHeight(q, u1);
-            m.quad(W(u0, -hw, h0), W(u0, hw, h0), W(u1, hw, h1), W(u1, -hw, h1), i % 4 === 3 ? SIDE : RAMP, [f.x, 1, f.z]);
+            m.quad(W(u0, -hw, h0), W(u0, hw, h0), W(u1, hw, h1), W(u1, -hw, h1), !finish && i % 4 === 3 ? SIDE : RAMP, [f.x, 1, f.z]);
             for (const s of [-1, 1]) m.quad(W(u0, s * hw, -0.3), W(u1, s * hw, -0.3), W(u1, s * hw, h1), W(u0, s * hw, h0), SIDE, [r.x * s, 0, r.z * s]);
         }
         // the deck behind the coping, its sides and back down to the slab
         m.quad(W(d, -hw, q.h), W(d, hw, q.h), W(d + deck, hw, q.h), W(d + deck, -hw, q.h), CONCRETE, UP);
         for (const s of [-1, 1]) m.quad(W(d, s * hw, -0.3), W(d + deck, s * hw, -0.3), W(d + deck, s * hw, q.h), W(d, s * hw, q.h), SIDE, [r.x * s, 0, r.z * s]);
         m.quad(W(d + deck, -hw, -0.3), W(d + deck, hw, -0.3), W(d + deck, hw, q.h), W(d + deck, -hw, q.h), SIDE, [-f.x, 0, -f.z]);
-        bar(m, W(d, -hw, q.h - 0.03), W(d, hw, q.h - 0.03), 0.035, COPING);
+        if (finish) finish.coping(m, W(d, -hw, q.h), W(d, hw, q.h), .056);
+        else bar(m, W(d, -hw, q.h - 0.03), W(d, hw, q.h - 0.03), 0.035, COPING);
         // steps up to the deck at its right side, for those carrying a board up to drop in
         const steps = Math.ceil(q.h / 0.3), rise = q.h / steps;
         for (let k = 0; k < steps; k++) {
@@ -111,7 +115,7 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
             standingBox(m, c0[0], c0[2], y0 - 0.3, y0 + top, 0.4, 0.16, r.x, r.z, SIDE);
         }
         // a painted stripe along its foot
-        m.quad(W(0.02, -hw, 0.004), W(0.02, hw, 0.004), W(0.12, hw, quarterHeight(q, 0.12) + 0.004), W(0.12, -hw, quarterHeight(q, 0.12) + 0.004), STRIPE, [f.x, 1, f.z]);
+        if (!finish) m.quad(W(0.02, -hw, 0.004), W(0.02, hw, 0.004), W(0.12, hw, quarterHeight(q, 0.12) + 0.004), W(0.12, -hw, quarterHeight(q, 0.12) + 0.004), STRIPE, [f.x, 1, f.z]);
     }
     // the funboxes: a flat top, banked on every side
     for (const fb of p.funboxes) {
@@ -143,11 +147,13 @@ function build(p: Park): { m: MeshBuilder; lamps: Lamp[]; plane: (x: number, z: 
         const ya = plane(r.a[0], r.a[1]), yb = plane(r.b[0], r.b[1]);
         const a: V3 = [r.a[0], ya + r.a[2], r.a[1]], b: V3 = [r.b[0], yb + r.b[2], r.b[1]];
         if (r.kind === 'rail') {
-            bar(m, [a[0], a[1] - 0.025, a[2]], [b[0], b[1] - 0.025, b[2]], 0.025, RAIL_C);
+            if (finish) finish.coping(m, [a[0], a[1] - .033, a[2]], [b[0], b[1] - .033, b[2]], .038);
+            else bar(m, [a[0], a[1] - 0.025, a[2]], [b[0], b[1] - 0.025, b[2]], 0.025, RAIL_C);
             const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
-            for (const t of [0.4 / l, 1 - 0.4 / l]) {
+            for (const t of finish && l > 6 ? [.4 / l, .33, .67, 1 - .4 / l] : [.4 / l, 1 - .4 / l]) {
                 const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t;
-                standingBox(m, x, z, plane(x, z) - 0.05, y - 0.05, 0.025, 0.025, 1, 0, RAIL_C);
+                standingBox(m, x, z, plane(x, z) - 0.05, y - .045, .033, .033, 1, 0, RAIL_C);
+                if (finish) standingBox(m, x, z, plane(x, z) - .01, plane(x, z) + .022, .106, .106, 1, 0, POST_C);
             }
         } else {
             const cx2 = (a[0] + b[0]) / 2, cz2 = (a[2] + b[2]) / 2, l = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / l, uz = (b[2] - a[2]) / l;
@@ -185,10 +191,14 @@ export const Skateparks = component((ctx) => {
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
     const rapier = useRapier();
     const made = new Map<string, Made>();
+    let finish: Finish | undefined, waiting = false;
 
     const drop = (d: Made) => {
         dropCollider(rapier.world, d.collider);
-        d.group.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
+        d.group.traverse((o) => { if (o instanceof Mesh) {
+                o.geometry.dispose();
+                if (o.material !== mat) { o.material.map?.dispose(); o.material.dispose(); }
+            } });
         d.group.removeFromParent();
         removeLamps(`skate-${d.park.id}`);
         removeFloor(`skate-${d.park.id}`);
@@ -264,11 +274,21 @@ export const Skateparks = component((ctx) => {
             if (have) { if (d > DROP) drop(have); continue; }
             if (d > NEAR || !R || !world) continue;
             const t0 = performance.now();
-            const b = build(p);
+            const school = p.id === SCHOOL;
+            if (school && !finish) {
+                if (!waiting) {
+                    waiting = true;
+                    void import('./shaping.ts').then(f => { finish = f; lookIn = 0; }).catch(e => { waiting = false; console.warn(e); });
+                }
+                continue;
+            }
+            const b = build(p, school ? finish : undefined);
             if (!b) continue;
             const tm = b.m.trimesh();
             const collider = world.createCollider(R.ColliderDesc.trimesh(tm.vertices, tm.indices)).handle;
-            const mesh = new Mesh(b.m.geometry(), mat);
+            const geometry = b.m.geometry();
+            const surface = school && finish ? finish.poured(geometry, p, [CONCRETE, RAMP, LEDGE]) : mat;
+            const mesh = new Mesh(geometry, surface);
             mesh.receiveShadow = mesh.castShadow = true;
             const group = new Group();
             group.add(mesh);
