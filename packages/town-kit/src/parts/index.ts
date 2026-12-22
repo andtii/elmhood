@@ -9,6 +9,7 @@ export * from './barrel.ts';
 export * from './big-door.ts';
 export * from './box-dormer.ts';
 export * from './box.ts';
+export * from './bus-shelter.ts';
 export * from './canopy.ts';
 export * from './car-park.ts';
 export * from './chimney.ts';
