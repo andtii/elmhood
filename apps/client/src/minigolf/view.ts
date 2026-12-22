@@ -15,7 +15,7 @@ import { mini, controls } from './store.ts';
 import { buildHole } from './build.ts';
 import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
-import type { Hole } from './course.ts';
+import type { Hole, P2 } from './course.ts';
 import { BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, moverAt, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
 
 const { damp, smoothstep } = T.MathUtils;
@@ -148,9 +148,27 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     through.scale.setScalar(1.03); through.renderOrder = 4; through.name = 'fx'; ball.name = shadow.name = ring.name = dots.name = stroke.name = 'fx';
     scene.add(ball, through, shadow, stroke, ring, dots);
     /** How far the camera behind the ball has gone up over it (0..1), where it should be, and when that was last looked at: something stands between. */
+    let aside = 0, farther = 1;
+    const edges: P2[] = [];
+    for (const f of made(h).floors) for (const ring of f.rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3); for (let q = 0; q < n; q++) edges.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]); });
+    /** For a narrow screen: how much farther off (times `far` m), and how far to the side, the lane from 1 to 3.4 m ahead (by the cup: the cup) is all in the picture. `half`: half its width at 1 m. */
+    const fit = (half: number, far: number, near: number) => {
+        let zoom = Infinity, side = 0;
+        for (let q = -4; q <= 4; q++) {
+            // never so far to the side that the ball itself is by the edge
+            const c = q * 0.2;
+            let need = Math.abs(c) / (0.7 * half * far);
+            const take = (px: number, on: number, room: number) => { need = Math.max(need, ((Math.abs(px - followX - c) + room) / half - 0.93 * on) / far); };
+            for (const [px, py] of edges) { const on = py - followY; if (on > 1 && on < 3.4 && near < 0.5) take(px, on, 0.06); }
+            const on = h.cup[1] - followY;
+            if (on > -0.8 && on < 2.5) take(h.cup[0], on, 0.12);
+            if (need < zoom - 0.02 || (need < zoom + 0.02 && Math.abs(c) < Math.abs(side))) { zoom = need; side = c; }
+        }
+        return { zoom, side };
+    };
     let over = 0, rise = 0, looked = -1, clearFor = 0;
     const seen = new T.Vector3(), up1 = new T.Vector3();
-    const back = (k: number, out: T.Vector3, height: number, behind: number) => out.set(followX, followZ + height + 1.7 * k, -followY + behind * (1 - 0.72 * k));
+    const back = (k: number, out: T.Vector3, height: number, behind: number) => out.set(followX + aside, followZ + height + 1.7 * k, -followY + behind * (1 - 0.72 * k));
     const free = (k: number, height: number, behind: number) => {
         back(k, up1, height, behind);
         return [-0.7, 0.7].some((a) => !between(scene, seen.set(followX + a * BALL_R, followZ + BALL_R * 1.5, -followY), up1));
@@ -335,8 +353,11 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             followX = fresh ? x : damp(followX, x, 18, dt);
             followY = fresh ? y : damp(followY, y, 18, dt);
             followZ = fresh ? z : damp(followZ, z, 9, dt);
-            const zoom = Math.max(1, 0.7 / aspect);
-            const lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : 0;
+            // a narrow screen stands farther off, and to the side the lane ahead lies on, so that no way in is off the picture
+            const lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : 0, half = Math.tan((43 * Math.PI) / 360) * aspect;
+            const fitted = aspect < 0.9 && h.decks ? fit(half, 3.36 + 1.3 * lift - 2.19 * near, near) : null, wider = Math.max(1, 0.7 / aspect, Math.min(near < 0.5 ? 2.1 : 4, fitted?.zoom ?? 0));
+            farther = fresh ? wider : damp(farther, wider, 5, dt); aside = fresh ? fitted?.side ?? 0 : damp(aside, fitted?.side ?? 0, 5, dt);
+            const zoom = farther;
             let ease = rate;
             const moment = survey ? null : dressed?.cut() ?? null;
             if (survey) {
@@ -361,7 +382,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 }
                 over = fresh || reduced.matches ? rise : damp(over, rise, 5, dt);
                 back(over, eye, height, behind);
-                pivot.set(followX, followZ, -followY - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom * (1 - 0.75 * over));
+                pivot.set(followX + aside, followZ, -followY - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom * (1 - 0.75 * over));
                 if (flying >= 0) {
                     flying += dt;
                     if (flying >= whole) flying = -1;
