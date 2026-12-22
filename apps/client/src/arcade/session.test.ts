@@ -53,6 +53,23 @@ it.each([true, false])('only pauses a view that opts in (pause support %s)', ena
     }
 });
 
+it('starts at once though the first frame began long before the game was made', () => {
+    let next: FrameRequestCallback;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { next = cb; return 1; });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as WebGL2RenderingContext);
+    const view: GameView = { element: document.createElement('div'), draw: vi.fn(), dispose: vi.fn() };
+    const game = new Session(TEGELKROSS, { definition: () => TEGELKROSS, view: () => view, begin: vi.fn() });
+    const began = performance.now() - 5000;
+    try {
+        next!(began);
+        game.pressTouch('a');
+        next!(began + 20);
+        expect(game.phase).toBe('play');
+    } finally {
+        game.dispose();
+    }
+});
+
 it.each([false, true])('keeps and sends a score, but not from a page that hands out its game (?probe=1: %s)', probe => {
     let next: FrameRequestCallback;
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { next = cb; return 1; });
