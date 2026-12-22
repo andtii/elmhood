@@ -1,0 +1,106 @@
+diff --git a/dist/internals.js b/dist/internals.js
+index d204239c38fa3ff8f4c66def0b52549490ea868a..5a6d5d2e10c3d6cfd404e2ac770c611ec2fbba72 100644
+--- a/dist/internals.js
++++ b/dist/internals.js
+@@ -287,7 +287,7 @@ function st(e) {
+ 		if (e == null || e === !1 || e === !0) return;
+ 		if (e.type === y) {
+ 			let i = o(String(e.text));
+-			e.dom = i, i.__vnode = e, t(i, n, r);
++			e.dom = i, t(i, n, r);
+ 			return;
+ 		}
+ 		if (e.type === O) {
+@@ -310,7 +310,7 @@ function st(e) {
+ 		let l = e.type, u = w ? w(l, c) : !1;
+ 		e._ns = u;
+ 		let d = a(l, u);
+-		if (e.dom = d, d.__vnode = e, e.props) {
++		if (e.dom = d, e.props) {
+ 			for (let t in e.props) t !== "children" && t !== "key" && t !== "ref" && (t.charCodeAt(0) === 117 && t.startsWith("use:") ? v && v(d, t.slice(4), null, e.props[t], k) : i(d, t, null, e.props[t], u, k));
+ 			M(e.props.ref, d);
+ 		}
+@@ -319,7 +319,7 @@ function st(e) {
+ 			let t = e.children;
+ 			for (let n = 0; n < t.length; n++) {
+ 				let r = t[n];
+-				r.parent = e, P(r, d, null, f);
++				P(r, d, null, f);
+ 			}
+ 		}
+ 		t(d, n, r), b && b(d);
+@@ -446,11 +446,10 @@ function st(e) {
+ 		if (a.length === 1 && o.length === 1) {
+ 			let e = a[0], i = o[0];
+ 			if (e != null && i != null && Z(e, i)) {
+-				i.parent = t, I(e, i, n, r);
++				I(e, i, n, r);
+ 				return;
+ 			}
+ 		}
+-		for (let e = 0; e < o.length; e++) o[e].parent = t;
+ 		B(n, a, o, r, i);
+ 	}
+ 	function R(e) {
+@@ -541,7 +540,7 @@ function st(e) {
+ 	}
+ 	function V(e, n, i, a, o = !1) {
+ 		let c = s("");
+-		e.dom = c, c.__vnode = e, t(c, n, i);
++		e.dom = c, t(c, n, i);
+ 		let u = null, d = !1, { children: f, slotsFromProps: m, propsWithModels: h, forwardedRef: g } = Je(e.props || {}), v = K(() => Fe(h)), y = e;
+ 		y._componentProps = v;
+ 		let b = K(() => Ke(f, m));
+diff --git a/dist/internals.prod.js b/dist/internals.prod.js
+index 3918249358504fae2a00f6d338204a52cf799e18..53dafabe67061996595d9564de54e784c3267ceb 100644
+--- a/dist/internals.prod.js
++++ b/dist/internals.prod.js
+@@ -258,7 +258,7 @@ function rt(t) {
+ 		if (t == null || t === !1 || t === !0) return;
+ 		if (t.type === f) {
+ 			let e = c(String(t.text));
+-			t.dom = e, e.__vnode = t, n(e, r, a);
++			t.dom = e, n(e, r, a);
+ 			return;
+ 		}
+ 		if (t.type === s) {
+@@ -281,7 +281,7 @@ function rt(t) {
+ 		let d = t.type, p = E ? E(d, l) : !1;
+ 		t._ns = p;
+ 		let m = o(d, p);
+-		if (t.dom = m, m.__vnode = t, t.props) {
++		if (t.dom = m, t.props) {
+ 			for (let e in t.props) e !== "children" && e !== "key" && e !== "ref" && (e.charCodeAt(0) === 117 && e.startsWith("use:") ? S && S(m, e.slice(4), null, t.props[e], k) : i(m, e, null, t.props[e], p, k));
+ 			j(t.props.ref, m);
+ 		}
+@@ -290,7 +290,7 @@ function rt(t) {
+ 			let e = t.children;
+ 			for (let n = 0; n < e.length; n++) {
+ 				let r = e[n];
+-				r.parent = t, N(r, m, null, h);
++				N(r, m, null, h);
+ 			}
+ 		}
+ 		n(m, r, a), C && C(m);
+@@ -417,11 +417,10 @@ function rt(t) {
+ 		if (a.length === 1 && o.length === 1) {
+ 			let e = a[0], i = o[0];
+ 			if (e != null && i != null && Q(e, i)) {
+-				i.parent = t, F(e, i, n, r);
++				F(e, i, n, r);
+ 				return;
+ 			}
+ 		}
+-		for (let e = 0; e < o.length; e++) o[e].parent = t;
+ 		z(n, a, o, r, i);
+ 	}
+ 	function L(t) {
+@@ -511,7 +510,7 @@ function rt(t) {
+ 	}
+ 	function B(e, t, r, i, o = !1) {
+ 		let s = u("");
+-		e.dom = s, s.__vnode = e, n(s, t, r);
++		e.dom = s, n(s, t, r);
+ 		let c = null, d = !1, { children: f, slotsFromProps: p, propsWithModels: m, forwardedRef: h } = qe(e.props || {}), g = G(() => K(m)), y = e;
+ 		y._componentProps = g;
+ 		let b = G(() => Ge(f, p));

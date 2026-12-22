@@ -3,3 +3,6 @@ packages:
   - packages/*
   - tools/pipeline
   - deploy/cloudflare
+
+patchedDependencies:
+  '@sigx/runtime-core@1.0.1': patches/@sigx__runtime-core@1.0.1.patch
