@@ -77,7 +77,7 @@ export default detail('mcdonalds', (s) => {
     // ---- the yard's wall, the roof and what stands on it
     const yard = blockWalls(m, f, -6, 0, -0.6, -7);
     for (const w of [yard.front, yard.back, yard.left]) { w.plain(0, w.len, -1.2, 0.2, PLINTH); w.panels(0, w.len, 0.2, YARD, BOARD, 3.6, 0.2); w.done(); w.block(0, w.len, YARD - 0.06, YARD + 0.08, 0, 0.05, EDGE); }
-    frameBox(m, f, -6, 0, -7, -0.6, YARD - 0.1, YARD, DARK);
+    frameBox(m, f, -5.98, 0, -6.98, -0.62, YARD - 0.1, YARD, DARK);
     m.quad(f.P(0, 0, H - 0.1), f.P(L, 0, H - 0.1), f.P(L, -D, H - 0.1), f.P(0, -D, H - 0.1), ROOF, [0, 1, 0]);
     for (const [u, v, r, h] of [[6.2, -6, 1.3, 0.9], [11, -9, 0.5, 0.6], [18, -14, 1.4, 1], [9, -20, 1, 0.8]]) { frameBox(m, f, u - r, u + r, v - r * 0.8, v + r * 0.8, H - 0.1, H + h, STEEL); frameBox(m, f, u - r * 1.1, u + r * 1.1, v - r * 0.9, v + r * 0.9, H + h, H + h + 0.1, DARK); }
 });
