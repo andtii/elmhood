@@ -108,7 +108,7 @@ function wayUp(b: GenBuilding, f: WallFacade, site: HouseSite) {
   const door = frontDoor(b, f);
   if (!door || houseLook(b).type === 'two' && b.row && b.area < 45) return null;
   // (as addHouseDetails has it: under a balcony in the gable there is no other roof)
-  const { x, z, nx, nz } = door, porch = b.porch ?? (b.balconyColour ? 'steps' : undefined);
+  const { x, z, nx, nz } = door, porch = f.recessed ? 'steps' : b.porch ?? (b.balconyColour ? 'steps' : undefined);
   // a: along the wall, o: out from it
   const d = new LocalFrame(x, z, Math.atan2(nz, nx) - Math.PI / 2, b.base);
   const at = (a: number, o: number): XZ => { const [px, , pz] = d.P(a, o, 0); return [px, pz]; };

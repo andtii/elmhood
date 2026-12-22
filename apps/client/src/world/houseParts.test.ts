@@ -97,7 +97,7 @@ describe('what a line in looks.ts puts on a house', () => {
         const shut = seen({}, wing), open = seen({ carport: 'wing' }, wing), h = how();
         expect(buildingFacade(shut, h.opts)!.open).toBeUndefined();
         const f = buildingFacade(open, h.opts)!;
-        expect(f.open!.edge).toBe(2);
+        expect(f.open!.map((o) => o.edge)).toEqual([2]);
         expect(f.doorEdge).toBe(4);
         const d = draw(open);
         for (const l of [d.m, d.solid]) expect(Math.min(...l.filter((q) => q.x > 12.2 && q.x < 17.8 && q.y > 9.7 && q.y < 11).map((q) => q.z))).toBeLessThan(10);

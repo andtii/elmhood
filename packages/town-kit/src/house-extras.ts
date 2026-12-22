@@ -144,22 +144,24 @@ export function addCarport(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, l
   }
 }
 
-/** A carport in the outline: the wing a garage would lie in stands open towards the street. Which wall, and from where to where. */
-export type OpenWing = { edge: number; a0: number; a1: number; y0: number; y1: number };
+/** Where a wall is open to what lies behind it, under the house's own roof: a carport (looks.ts `carport: 'wing'`, or an opening of the kind
+ *  `open`), a recess with a door, a veranda. Which wall, and from where to where; how deep, and how high its floor lies at its corners
+ *  (at a0 and a1 in front, at a0 and a1 at the back). */
+export type OpenWing = { edge: number; a0: number; a1: number; y0: number; y1: number; deep?: number; floor?: readonly [number, number, number, number] };
 
 /** What one sees in an open wing: its sides, back and ceiling, and its paved floor. */
 export function addOpenWing(m: MeshBuilder, b: GenBuilding, wall: Color, o: OpenWing) {
-  const e = wallsOf(m, b)[o.edge]!, w = e.w, at = w.at, deep = Math.min(5.5, depthBehind(b, e.w, e.L) - 0.3), inside = wall.clone().multiplyScalar(0.62), up = o.y1 + 0.15;
-  m.quad(at(o.a0, o.y0, -deep), at(o.a1, o.y0, -deep), at(o.a1, up, -deep), at(o.a0, up, -deep), inside, w.n);
+  const e = wallsOf(m, b)[o.edge]!, w = e.w, at = w.at, deep = o.deep ?? Math.min(5.5, depthBehind(b, e.w, e.L / 2) - 0.3), shade = deep < 2.5 ? 0.8 : 0.52, inside = wall.clone().multiplyScalar(shade), far = wall.clone().multiplyScalar(shade * 0.8), up = Math.min(o.y1 + 0.15, b.height - 0.03), [f0, f1, b0, b1] = o.floor ?? [o.y0, o.y0, o.y0, o.y0];
+  m.quad(at(o.a0, o.y0, -deep), at(o.a1, o.y0, -deep), at(o.a1, up, -deep), at(o.a0, up, -deep), far, w.n);
   for (const [a, s] of [[o.a0, 1], [o.a1, -1]] as const) m.quad(at(a, o.y0, 0), at(a, o.y0, -deep), at(a, up, -deep), at(a, up, 0), inside, w.f.N(s * w.tu, s * w.tv, 0));
-  m.quad(at(o.a0, up, 0), at(o.a1, up, 0), at(o.a1, up, -deep), at(o.a0, up, -deep), inside, [0, -1, 0]);
-  m.quad(at(o.a0, o.y0, 0), at(o.a1, o.y0, 0), at(o.a1, o.y0, -deep), at(o.a0, o.y0, -deep), PAVING, [0, 1, 0]);
+  m.quad(at(o.a0, up, 0), at(o.a1, up, 0), at(o.a1, up, -deep), at(o.a0, up, -deep), far, [0, -1, 0]);
+  m.quad(at(o.a0, f0, 0), at(o.a1, f1, 0), at(o.a1, b1, -deep), at(o.a0, b0, -deep), PAVING, [0, 1, 0]);
 }
 
-/** How far the house reaches behind the middle of a wall (m). */
-function depthBehind(b: GenBuilding, w: Wall, L: number): number {
+/** How far the house reaches behind a wall, `a` metres along it (m). */
+export function depthBehind(b: GenBuilding, w: Wall, a: number): number {
   let d = 0.5;
-  for (; d < 8; d += 0.25) { const [x, , z] = w.at(L / 2, 0, -d); if (!inRing(b.footprint, x, z)) break; }
+  for (; d < 8; d += 0.25) { const [x, , z] = w.at(a, 0, -d); if (!inRing(b.footprint, x, z)) break; }
   return d;
 }
 

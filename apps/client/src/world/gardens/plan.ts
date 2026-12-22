@@ -111,7 +111,8 @@ function driveway(b: GenBuilding, f: WallFacade, front: { nx: number; nz: number
     const garage = garageAt(walls, b, f, how), port = garage ? undefined : carportAt(b, front, how);
     if (garage) return { at: before(garage.wall.w, garage.a), w: Math.max(2.8, garage.doors.reduce((s, w) => s + w + 0.3, 0)) };
     if (port) return { at: [port.mid[0] + front.nx * (port.d / 2 + 0.3), port.mid[1] + front.nz * (port.d / 2 + 0.3)], w: 2.8, port: true };
-    return f.open ? { at: before(wallsOf(walls, b)[f.open.edge]!.w, (f.open.a0 + f.open.a1) / 2), w: Math.min(5.2, f.open.a1 - f.open.a0) } : null;
+    const open = f.open?.[0];
+    return open ? { at: before(wallsOf(walls, b)[open.edge]!.w, (open.a0 + open.a1) / 2), w: Math.min(5.2, open.a1 - open.a0) } : null;
 }
 
 /** Of the four ways a house's walls look (`wall`: out of one of them), the one nearest a compass bearing. */
