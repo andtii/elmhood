@@ -12,7 +12,7 @@
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
-    LocalFrame, MeshBuilder, Signs, TileWall, awning, canopy, createBuildingMaterial, downpipe, footprintUV, gableRoof, hipRoof, ringWalls, shopfront,
+    lowestRound, LocalFrame, MeshBuilder, Signs, TileWall, awning, canopy, createBuildingMaterial, downpipe, footprintUV, gableRoof, hipRoof, ringWalls, shopfront,
     steps, wallFan, windowWithSill, type WindowOptions,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
@@ -43,7 +43,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const z0 = ground(0, VS + 1.5) + 0.1, y = (h: number) => z0 + h;
     const ring = footprintUV(g as never);
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
+    const low = lowestRound(ring, ground) - 0.3;
     const walls = ringWalls(body, f, ring);
     const e = y(EAVE);
     for (const w of walls) {
@@ -100,8 +100,10 @@ export default component<BuildingDetailProps>((ctx) => {
         // the café's corner windows, a shop door, the stair window column, upper windows
         shopfront(body, east, ea(VS - 0.2), ea(4.0), { ...shop, bay: 3.0 });
         canopy(body, east, ea(VS), ea(-2.0), y(3.15), 1.6, C.metal, C.rib);
-        east.door(ea(1.0), y(0.25), 1.2, 2.3, { colour: C.frame, casing: C.concrete, glazed: 0.7, sash: C.frame, crown: false });
-        east.door(ea(-6.0), y(0.25), 1.0, 2.2, { colour: C.green, casing: C.concrete, glazed: 0.4, sash: C.green, crown: false });
+        // (the pavement climbs along the street: there a door stands on it)
+        const sill = (v: number) => Math.max(y(0.25), ground(UE + 0.4, v) + 0.05);
+        east.door(ea(1.0), sill(1.0), 1.2, 2.3, { colour: C.frame, casing: C.concrete, glazed: 0.7, sash: C.frame, crown: false });
+        east.door(ea(-6.0), sill(-6.0), 1.0, 2.2, { colour: C.green, casing: C.concrete, glazed: 0.4, sash: C.green, crown: false });
         for (const v of [-3.0, -8.6]) windowWithSill(east, ea(v), y(1.0), 1.3, 1.2, win(2), C.white);
         for (let lv = 0; lv < 2; lv++) for (const v of [8.6, 5.0, 1.4, -2.2, -5.8, -9.2]) windowWithSill(east, ea(v), y(G + 0.8 + lv * F), 1.35, 1.35, win(2), C.white);
         downpipe(east, ea(VS - 0.2), low + 0.3, e, C.metal);

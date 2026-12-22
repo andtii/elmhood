@@ -16,7 +16,7 @@ import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
-    LocalFrame, MeshBuilder, Signs, createBuildingMaterial, cylinder, disc, downpipe, frameBox, hipRoof, latticeRail, spiralStair, steps, wallMaker,
+    lowestRound, footprintUV, LocalFrame, MeshBuilder, Signs, createBuildingMaterial, cylinder, disc, downpipe, frameBox, hipRoof, latticeRail, spiralStair, steps, wallMaker,
     windowWithSill, type GenBuilding, type WindowOptions,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
@@ -60,7 +60,7 @@ export default component<BuildingDetailProps>((ctx) => {
         const body = new MeshBuilder();
         const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
         const z0 = Z0;
-        const low = Math.min(ground(UW0, VN), ground(UW0, VS), ground(UE1, VEN), ground(UE1, VES), z0) - 0.3;
+        const low = Math.min(lowestRound(footprintUV(g), ground), z0) - 0.3;
         const y = (h: number) => z0 + h;
         const { walls, wall } = wallMaker(body, f);
         const signs = new Signs();

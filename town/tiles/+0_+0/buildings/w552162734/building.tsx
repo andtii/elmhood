@@ -12,7 +12,7 @@
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
-    LocalFrame, MeshBuilder, Signs, TileWall, barRail, clipU, createBuildingMaterial, downpipe, flatRoof, footprintUV, frameBox, hipRoof, ringWalls,
+    lowestRound, LocalFrame, MeshBuilder, Signs, TileWall, barRail, clipU, createBuildingMaterial, downpipe, flatRoof, footprintUV, frameBox, hipRoof, ringWalls,
     scallopGable, wallFan, windowWithSill, type WindowOptions,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
@@ -41,7 +41,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const z0 = ground(UE + 1.5, 0) + 0.05, y = (h: number) => z0 + h;
     const ring = footprintUV(g as never);
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
+    const low = lowestRound(ring, ground) - 0.3;
     const walls = ringWalls(body, f, ring);
     const e = y(EAVE), eb = y(PL + G + 0.4);                                   // the back wings are one storey
     for (const w of walls) {

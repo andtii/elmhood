@@ -14,7 +14,7 @@ import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
 import {
-    LocalFrame, MeshBuilder, TileWall, archWindow, createBuildingMaterial, footprintUV, frameBox, gableRoof, hipRoof, latticeRail, ringWalls, steps,
+    lowestRound, LocalFrame, MeshBuilder, TileWall, archWindow, createBuildingMaterial, footprintUV, frameBox, gableRoof, hipRoof, latticeRail, ringWalls, steps,
     wallFan, windowWithSill, type WindowOptions,
 } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
@@ -50,7 +50,7 @@ export default component<BuildingDetailProps>((ctx) => {
         const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
         const z0 = ground(0, VW + 1.5) + 0.1, y = (h: number) => z0 + h;
         const ring = footprintUV(g as never);
-        const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
+        const low = lowestRound(ring, ground) - 0.3;
         const walls = ringWalls(body, f, ring);
         const part = (u: number) => (u < UM0 ? 'N' : u < UM1 ? 'M' : 'S') as keyof typeof EAVE;
         const win = (sashes: number, transom: number | null = null): WindowOptions => ({ casing: C.white, sash: C.white, casingW: 0.08, transom, sashes, crown: false, recess: 0.14 });

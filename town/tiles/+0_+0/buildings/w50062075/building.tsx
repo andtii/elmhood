@@ -10,7 +10,7 @@ import { component } from 'sigx';
 import {
     Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshStandardMaterial, type BufferGeometry, type CanvasTexture,
 } from 'three';
-import { MeshBuilder, canvasPicture, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import { lowestRound, footprintUV, MeshBuilder, canvasPicture, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import { GABLE_N, GABLE_S, GABLE_W, hallLayout, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
@@ -189,8 +189,10 @@ export default component<BuildingDetailProps>((ctx) => {
             box(body, HD1 + 0.18, L + grow, -W - grow, -W + inW, a, b, col);
             if (a < hall.floor) box(body, HD0 - 0.18, HD1 + 0.18, -W - grow, -W + inW, a, hall.floor, col);
         };
-        boxDoor(-L, L, -W, W, -0.6, WALL_H, C.render);
-        band(0.055, -0.6, TERRACE_H + 0.35, C.plinth);
+        // the walls go down into the ground all round, which lies some 1.2 m under the floor at the lowest
+        const foot = lowestRound(footprintUV(g), (u, v) => { const [x, , z] = P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; }) - 0.4;
+        boxDoor(-L, L, -W, W, foot, WALL_H, C.render);
+        band(0.055, foot, TERRACE_H + 0.35, C.plinth);
         band(0.12, WALL_H - 0.4, WALL_H - 0.1, C.cream);    // cornice
         band(0.06, TERRACE_H + 1.05, TERRACE_H + 1.15, C.cream); // sill band
 
@@ -240,7 +242,7 @@ export default component<BuildingDetailProps>((ctx) => {
         // ---- cross gables (town side, v < 0) -------------------------------------------------
         const crossGable = (u: number, side: number, kind: 'segment' | 'round') => {
             const gw = GABLE_W / 2, v0 = side * W, v1 = side * (W + 0.45), apex = WALL_H + 4.3;
-            box(body, u - gw, u + gw, Math.min(v0, v1), Math.max(v0, v1), -0.6, WALL_H, C.render);
+            box(body, u - gw, u + gw, Math.min(v0, v1), Math.max(v0, v1), foot, WALL_H, C.render);
             body.tri(P(u - gw, v1, WALL_H - 0.1), P(u + gw, v1, WALL_H - 0.1), P(u, v1, apex), C.render, N(0, side, 0));
             const back = side * W * 0.15;
             for (const k of [-1, 1]) {
@@ -329,11 +331,11 @@ export default component<BuildingDetailProps>((ctx) => {
         yield;
         // ---- terrace along the town facade, steps, railings -----------------------------------
         const tv0 = -W, tv1 = -W - TERRACE_D;
-        box(body, -L + 0.5, L - 0.5, tv1, tv0, -0.6, TERRACE_H, C.terrace);
+        box(body, -L + 0.5, L - 0.5, tv1, tv0, foot, TERRACE_H, C.terrace);
         box(body, -L + 0.45, L - 0.45, tv1 - 0.05, tv1 + 0.2, TERRACE_H - 0.06, TERRACE_H + 0.02, C.plinth); // edge stones
         for (const u of stairs) for (let i = 0; i < 4; i++) {
             const d = 0.36 * (i + 1);
-            box(body, u - 1.6, u + 1.6, tv1 - d, tv1 - d + 0.36, -0.6, TERRACE_H - (i + 1) * (TERRACE_H / 4.2), C.terrace);
+            box(body, u - 1.6, u + 1.6, tv1 - d, tv1 - d + 0.36, foot, TERRACE_H - (i + 1) * (TERRACE_H / 4.2), C.terrace);
         }
         // railing: posts + top rail + mid rail, broken at the steps
         const railY = TERRACE_H + 1.0;
@@ -504,7 +506,7 @@ export function collider(g: GenBuilding): { vertices: Float32Array; indices: Uin
         const p = [P(u0, v0, a), P(u1, v0, a), P(u1, v1, a), P(u0, v1, a), P(u0, v0, b), P(u1, v0, b), P(u1, v1, b), P(u0, v1, b)];
         for (const [i, j, q, r] of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) m.quad(p[i]!, p[j]!, p[q]!, p[r]!, k);
     };
-    const B = -0.6, top = WALL_H, d0 = h.door - h.doorW / 2, d1 = h.door + h.doorW / 2, dt = h.floor + h.doorH;
+    const B = Math.min(-0.6, (g.ground ?? g.base) - g.base - 0.3), top = WALL_H, d0 = h.door - h.doorW / 2, d1 = h.door + h.doorW / 2, dt = h.floor + h.doorH;
     // everything north of the hall, solid
     solid(-L, h.u0, -W, W, B, top);
     // the hall: walls, floor, ceiling
