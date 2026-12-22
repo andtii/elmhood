@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDFORMS, lift } from '@elmhood/protocol';
-import { MTB_CLEARINGS, MTB_TRAILS, PLANS, JUMPS } from './trails.ts';
+import { MTB_CLEARINGS, MTB_TRAILS, PLANS, JUMPS, lipAhead } from './trails.ts';
 
 const hill = LANDFORMS.find((f) => f.name === 'Paradisbacken')!;
 const h = (x: number, z: number) => lift(hill, x, z);
@@ -53,4 +53,13 @@ describe('the BMX jumps', () => {
         const [tx, tz] = red.pts[0]!, [fx, fz] = red.pts.at(-1)!;
         for (const j of JUMPS) { expect(Math.hypot(j.x - tx, j.z - tz)).toBeGreaterThan(10); expect(Math.hypot(j.x - fx, j.z - fz)).toBeGreaterThan(10); }
     });
+});
+
+it('recognises each BMX ramp on the run-up but never from the side or behind', () => {
+    for (const j of JUMPS) {
+        const yaw = Math.atan2(-j.ux, -j.uz);
+        expect(lipAhead(j.x - j.ux, j.z - j.uz, yaw)).toBeCloseTo(j.len + 1);
+        expect(lipAhead(j.x, j.z, yaw + Math.PI)).toBe(Infinity);
+        expect(lipAhead(j.x + j.uz * j.w, j.z - j.ux * j.w, yaw)).toBe(Infinity);
+    }
 });

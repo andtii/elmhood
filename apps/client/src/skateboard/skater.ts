@@ -10,6 +10,7 @@ import { FOOT } from '../physics/playerBody.ts';
 import { PLAYER } from '../physics/motor.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { away, bikes, leave, take } from '../bikes/store.ts';
+import { lipAhead } from '../mtb/trails.ts';
 import { headway, clear } from '../bikes/headway.ts';
 import { genTileAt, heightAt } from '../world/terrain.ts';
 import { sim } from '../physics/loop.ts';
@@ -311,21 +312,28 @@ export class Skater {
         // F on the ground: an ollie with the flip in it
         const flip = this.flipLeft > 0 && ready;
         if (flip) { pop = true; heldFor = 0.3; }
-        const inPark = !!parkAt(c.x, c.z);
-        stepRoll(this.kind, r, { ahead: i.ahead, aim: i.aim, fast: i.fast, slope: this.slope, grip: this.grip, draft: this.draft, block: inPark ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
+        const lip = this.kind === 'bmx' ? lipAhead(c.x, c.z, r.yaw) : Infinity;
+        const ramp = Number.isFinite(lip);
+        stepRoll(this.kind, r, { ahead: i.ahead, aim: i.aim, fast: i.fast, slope: this.slope, grip: this.grip, draft: this.draft, block: ramp || parkAt(c.x, c.z) ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
         const sn = -Math.sin(r.yaw), cs = -Math.cos(r.yaw);
         const grounded = b.motor.grounded;
         if (grounded) { b.motor.vx = sn * r.v; b.motor.vz = cs * r.v; }
         this.popped = false;
-        if (pop) {
-            b.motor.vy = popSpeed(this.kind, heldFor, G);
+        // The front tyre reaches the lip half a metre before the rider. Lift there,
+        // before the controller snaps the bike down the back of the ramp.
+        const takeoff = grounded && r.v > 4 && lip <= 0.5 + r.v * dt;
+        if (pop || takeoff) {
+            b.motor.vy = pop ? popSpeed(this.kind, heldFor, G) : Math.min(4.5, r.v * 0.54);
             this.popped = true;
             clack(0.07, 1100);
         }
         const slopeBefore = this.slope;
         this.prevY = c.y;
         b.step(dt, { x: sn * r.v, z: cs * r.v, jump: false });
-        blockedRoll(r, b.motor.vx * sn + b.motor.vz * cs, dt);
+        // The controller projects horizontal motion onto the inclined dirt face.
+        // That small horizontal shortfall is climbing, not a series of crashes.
+        const got = b.motor.vx * sn + b.motor.vz * cs;
+        blockedRoll(r, ramp && got > r.v * 0.55 ? r.v : got, dt);
         r.yaw = wrapAngle(r.yaw + b.turned);
         // the ground's slope along our way: for hills, and for flying off a kicker's lip
         const g = b.ground;

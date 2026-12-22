@@ -125,6 +125,7 @@ import { boardKindOf } from '../skateboard/parks.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import type { BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
+import { townFov } from '../mobile/portrait.ts';
 import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
@@ -936,15 +937,11 @@ export const Player = component((ctx) => {
         const motion = chasing && !reducedMotion.matches;
         chase += ((chasing ? 1 : 0) - chase) * Math.min(1, dt * 6);
         if (!chasing && chase < 0.001) chase = 0;
-        if (!pin.at && (motion || boardLens)) {
+        if (motion || boardLens) {
             const target = motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) : 0;
-            const lens = Math.abs(target - boardLens) < 0.02 ? target : boardLens + (target - boardLens) * Math.min(1, dt * 4);
-            if (lens !== boardLens) {
-                cam.fov += lens - boardLens;
-                cam.updateProjectionMatrix();
-                boardLens = lens;
-            }
+            boardLens = Math.abs(target - boardLens) < 0.02 ? target : boardLens + (target - boardLens) * Math.min(1, dt * 4);
         }
+        const fov = townFov(cam.aspect, TOUCH, boardLens);
         const facing = chasing ? sk.chaseYaw(aim, motion) : ride || pilot.flight || sk.on || sledding.sled ? aim : skier.ski ? skier.ski.tow.yaw + skier.ski.a * 0.55 : me.yaw;
         camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrapAngle(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
         const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * 0.43, over = fc ? fc.over : car ? CAR_OVER : 0;
@@ -981,7 +978,8 @@ export const Player = component((ctx) => {
         const discTarget = followDisc(cam, dt, aimingDisc, !!f);
         if (discTarget) avatar.group.visible = false;
         tableSight.now = null;
-        if (poolCamera(cam, dt)) avatar.group.visible = false;
+        const atPool = poolCamera(cam, dt, fov);
+        if (atPool) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;
         if (bk.session) avatar.group.visible = false;
         if (bowlingCamera(cam, dt)) avatar.group.visible = false;
@@ -994,6 +992,10 @@ export const Player = component((ctx) => {
         phone.was = selfie.on;
         if (pinCamera(cam)) avatar.group.visible = selfie.on;
         if (courtCam(cam)) avatar.group.visible = false;
+        else if (!pin.at && !atPool && (Math.abs(cam.fov - fov) > 0.01 || (!boardLens && cam.fov !== fov))) {
+            cam.fov = fov;
+            cam.updateProjectionMatrix();
+        }
         seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
     });
 

@@ -53,7 +53,7 @@ import { Heroes } from './heroes/Heroes.tsx';
 import { Townsfolk } from './townsfolk/Townsfolk.tsx';
 import { Snowmen } from './snowmen/Snowmen.tsx';
 import { TouchControls } from './touch/TouchControls.tsx';
-import { Portrait } from './mobile/Portrait.tsx';
+import { BASE_FOV } from './mobile/portrait.ts';
 import { DPR, TOUCH } from './device.ts';
 import { VIEW } from './config.ts';
 import { Deer } from './wildlife/Deer.tsx';
@@ -349,10 +349,9 @@ export const Game = component((ctx) => {
             <>
                 {/* high-performance: a laptop with two graphics cards draws the town on the stronger one
                     (sigx keeps its antialias: true); a phone or a one-card computer has nothing to choose */}
-                <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance' }} camera={{ fov: 65, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
+                <Canvas shadows="pcf" dpr={DPR} gl={{ powerPreference: 'high-performance' }} camera={{ fov: BASE_FOV, near: 0.1, far: VIEW + 200, position: [0, 160, 10] }}>
                     <EnvironmentTick />
                     <ShadersAhead />
-                    {TOUCH && <Portrait />}
                     <Sky />
                     {/* paused: physics/loop.ts steps the world in a fixed order (docs/design/physics.md) */}
                     <Physics gravity={[0, -9.81, 0]} paused>

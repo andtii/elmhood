@@ -174,7 +174,7 @@ function screenToTable(px: number, py: number): [number, number] | null {
 }
 
 const camAt = new Vector3(), camLook = new Vector3();
-let camW = 0, fov0 = 0;
+let camW = 0;
 /** Every camera at a table stays under this height over the floor (the rooms' ceilings are 2.35 m
  *  and up) and within this far of the table's middle along and across it (the rooms leave 1.5 m). */
 const CAM_TOP = 2.25, CAM_OUT_L = POOL_HL + 0.12 + 1.2, CAM_OUT_W = POOL_HW + 0.12 + 1.2;
@@ -189,19 +189,18 @@ function camSpot(t: BoardTable, x: number, y: number, h: number) {
 /** While I play at a table (from taking the cue until my turn is over) the camera is the table's:
  *  over the cue, above the bed, or watching the balls from behind the head rail. Called after the
  *  player's camera is placed. Whether it took the camera (the player's figure is then hidden). */
-export function poolCamera(cam: PerspectiveCamera, dt: number): boolean {
+export function poolCamera(cam: PerspectiveCamera, dt: number, townFov: number): boolean {
     live.cam = cam;
     const b = live.built, c = myPoolCard();
     // Leave the walking camera alone while the dedicated room owns the render pass.
     // These in-world shots also serve as a fallback if the chunk is unavailable.
     const want = !view && pool.session && !!b && !!c ? 1 : 0;
     camW += (want - camW) * Math.min(1, dt * 5);
+    if (view || camW < 0.01 || !b || !c) { camW = want ? camW : 0; return false; }
     const top = want > 0 && pool.aiming && pool.top;
     // the top view looks wider (it is low, under the ceiling): back to the player's own after
-    if (!fov0) fov0 = cam.fov;
-    const fov = top ? (innerHeight > innerWidth ? 96 : 62) : fov0;
+    const fov = top ? (innerHeight > innerWidth ? 96 : 62) : townFov;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); if (Math.abs(cam.fov - fov) < 0.05) cam.fov = fov; cam.updateProjectionMatrix(); }
-    if (view || camW < 0.01 || !b || !c) { camW = want ? camW : 0; return false; }
     const t = b.t, [cx, cy] = cueSpot(c);
     // nobody in the way of it (games/sight.ts)
     const see = () => { tableSight.now = { eye: cam.position.toArray(), bed: bedPoints(t, 2 * POOL_HW, 2 * POOL_HL, BED_Y) }; };
