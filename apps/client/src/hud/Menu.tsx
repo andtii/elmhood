@@ -25,6 +25,7 @@ import { setCalm, toggleDebug, togglePerf, togglePhoto, view } from './view.ts';
 import { openHub } from '../games/Hub.tsx';
 import { waiting } from '../friends/store.ts';
 import { unread } from '../friends/groups.ts';
+import { flashlight, toggleFlashlight } from '../flashlight/state.ts';
 import { CREDITS } from '../credits.ts';
 
 const Key = (p: { k: string }) => (TOUCH ? null : <kbd>{p.k}</kbd>);
@@ -106,6 +107,7 @@ export const Menu = component(() => {
                     {rideView.can
                         ? <Toggle icon="eye" label="Se bussen eller tåget utifrån" k="V" on={rideView.on} onChange={() => { touch.viewPressed = true; }} />
                         : <Toggle icon="eye" label="Första person" k="V" on={hud.view === 'first'} onChange={() => { touch.viewPressed = true; }} />}
+                    {flashlight.dark && <Toggle icon="torch" label="Ficklampa" k="Q" on={flashlight.on} onChange={toggleFlashlight} />}
                     {!AMBIENCE_OFF && <Sounds />}
                     <Toggle icon="mic" label="Mikrofon: de som står nära hör dig" k="U" on={voiceHud.on} onChange={() => toggleMic()} />
                     <Toggle icon="bug" label="Felsökning: ruta, läge, fps" k="F3" on={view.debug} onChange={toggleDebug} />

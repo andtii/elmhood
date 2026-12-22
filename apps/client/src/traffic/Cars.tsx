@@ -5,13 +5,13 @@
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
-import { Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { Euler, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { BRAKE, LEFT, RIGHT, type CarPose } from '@elmhood/traffic';
 import { me, teleport } from '../state.ts';
 import { serverNow, startTimetable } from '../trains/timetable.ts';
 import { renderTime } from '../physics/loop.ts';
 import { environment } from '../sky/environment.ts';
-import { Glare, beamGeometry, beamMaterial, lightsOn } from '../sky/headlights.ts';
+import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf } from './models.ts';
@@ -31,25 +31,6 @@ const BEAM = 130;
 /** The wheels turn and the body sways within this distance (m). */
 const LIVELY = 110;
 const SIDES = [-1, 1] as const;
-
-/** The headlights' light on the road: one quad per car with its lamps on. */
-class Beams {
-    readonly mesh: InstancedMesh;
-    private n = 0;
-    constructor(private geo: BufferGeometry, private cap: number) {
-        this.mesh = new InstancedMesh(geo, beamMaterial(), cap);
-        this.mesh.frustumCulled = false;
-        this.mesh.count = 0;
-    }
-    push(m: Matrix4) { if (this.n < this.cap) this.mesh.setMatrixAt(this.n++, m); }
-    flush() {
-        this.mesh.count = this.n;
-        this.mesh.visible = this.n > 0;
-        if (this.n) this.mesh.instanceMatrix.needsUpdate = true;
-        this.n = 0;
-    }
-    dispose() { this.mesh.dispose(); this.geo.dispose(); }
-}
 
 /** A car's world matrix from its pose and the road under it (wheels on the road, pitched with it). */
 export function carMatrix(p: CarPose, g: Ground, out: Matrix4, q: Quaternion, e: Euler, v: Vector3, s: Vector3): Matrix4 {
@@ -125,8 +106,7 @@ export const Cars = component((ctx) => {
             if (dark) {
                 if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
                 // the glare of lamps that point our way (-z is forward)
-                const ax = cam.x - pose.x, az = cam.z - pose.z;
-                if (-Math.sin(pose.yaw) * ax - Math.cos(pose.yaw) * az > 0.35 * Math.hypot(ax, az)) {
+                if (pointsAt(pose.x, pose.z, pose.yaw, cam.x, cam.z)) {
                     const [hx, hy, hz] = models[type].headlamp;
                     for (const sx of SIDES) { v.set(sx * hx, hy, hz - 0.05).applyMatrix4(m); glare.add(v.x, v.y, v.z); }
                 }

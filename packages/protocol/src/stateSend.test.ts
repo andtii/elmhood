@@ -38,7 +38,7 @@ describe('when a page tells its state', () => {
         assert.ok(fresh(walk).due(at(0), TICK), 'stopped');
         assert.ok(fresh().due(at(0.01, 0.1, { anim: 'idle' }), TICK), 'set out');
         assert.ok(fresh().due(at(0, 0, { anim: 'wave' }), TICK));
-        for (const more of [{ talk: true }, { seat: 'room/h/1' }, { costume: 'hjalte' }, { adv: 3 }, { aboard: { t: 'T1', c: 0, x: 0, y: 1, z: 0, yaw: 0 } }]) assert.ok(fresh().due({ ...at(0), ...more }, TICK), JSON.stringify(more));
+        for (const more of [{ talk: true }, { seat: 'room/h/1' }, { costume: 'hjalte' }, { adv: 3 }, { torch: true }, { aboard: { t: 'T1', c: 0, x: 0, y: 1, z: 0, yaw: 0 } }]) assert.ok(fresh().due({ ...at(0), ...more }, TICK), JSON.stringify(more));
         // a step in a train
         const inTrain = (x: number) => ({ ...at(0), aboard: { t: 'T1', c: 0, x, y: 1, z: 0, yaw: 0 } });
         assert.ok(!fresh(inTrain(1)).due(inTrain(1), TICK) && fresh(inTrain(1)).due(inTrain(1.1), TICK));

@@ -1,5 +1,5 @@
 // A costume over the figure (packages/protocol/src/costume.ts): a player's state may carry one of
-// PLAYER_COSTUMES and the others see it in snapshots; an unknown name is dropped.
+// PLAYER_COSTUMES and the others see it in snapshots; an unknown name is dropped. So with a lit flashlight (`torch`).
 import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
@@ -14,11 +14,11 @@ export function test_only_known_costumes_go_on() {
   assertEq(playerCostume(undefined), "");
 }
 
-async function state(ws: WebSocket, x: number, costume: string) {
-  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle", costume } }));
+async function state(ws: WebSocket, x: number, costume: string, torch: boolean = false) {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle", costume, torch: torch ? true : undefined } }));
 }
 
-// Reads snapshots until one lists both players; returns the costume of the one at x ("-" for none), "?" if none comes.
+// Reads snapshots until one lists both players; returns the costume of the one at x ("-" for none, " torch" after it when lit), "?" if none comes.
 async function costumeOf(ws: WebSocket, x: number): Promise<string> {
   let i = 0;
   while (i < 60) {
@@ -30,7 +30,7 @@ async function costumeOf(ws: WebSocket, x: number): Promise<string> {
     if (msg.type === "snapshot" && msg.entities.length == 2) {
       for (const e of msg.entities) {
         if (e.x == x) {
-          return e.costume ?? "-";
+          return (e.costume ?? "-") + ((e.torch ?? false) ? " torch" : "");
         }
       }
     }
@@ -62,6 +62,10 @@ export async function test_costume_is_relayed() {
   await state(ann, 10, "rustning");
   assertEq(await until(bo, 10, "rustning"), "rustning");
   await state(ann, 10, "kappa");
+  assertEq(await until(bo, 10, "-"), "-");
+  await state(ann, 10, "", true);
+  assertEq(await until(bo, 10, "- torch"), "- torch");
+  await state(ann, 10, "");
   assertEq(await until(bo, 10, "-"), "-");
   await ann.close();
   await bo.close();

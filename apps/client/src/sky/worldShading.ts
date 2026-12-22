@@ -4,7 +4,7 @@
 // pixel of the town, on every phone). It applies only where there is fog, that is, in the town:
 // not in the wardrobe's little scene, nor in anything drawn with `fog: false`.
 //
-// `wxLampLight` (vec3, the lamps' light at this pixel) is there for materials that set their own
+// `wxLampLight` (vec3, the lamps' and the player's flashlight's light at this pixel) is there for materials that set their own
 // light after lights_fragment_end (kuller/material.ts). A material can say how the weather takes to
 // it, in its color_fragment: `wxSnow` (1: snow lies on it; 0: never), `wxPuddle` (1: puddles form).
 // `defines: { NO_WEATHER: '' }` keeps both off (animals).
@@ -20,6 +20,9 @@ lampTexture.wrapS = lampTexture.wrapT = ClampToEdgeWrapping;
 lampTexture.needsUpdate = true;
 /** x, z of the map's north-west corner; 1 / span; how bright the lamps are (0 by day). */
 export const lampMap = new Vector4(0, 0, 1 / LAMP_SPAN, 0);
+/** The player's own flashlight (flashlight/): where it is held and, w, whether it shines (0: it costs a comparison a
+ *  pixel at night, nothing by day); and the way it points. One light of our own, without shadows. */
+export const torch = new Vector4(), torchWay = new Vector3(0, 0, -1);
 /** Lamp heights are kept relative to this (half floats). */
 export const LAMP_Y0 = 100;
 
@@ -34,16 +37,18 @@ shelterY.clone = () => shelterY;
 shelter.clone = () => shelter;
 lampTexture.clone = () => lampTexture;
 lampMap.clone = () => lampMap;
+torch.clone = () => torch;
+torchWay.clone = () => torchWay;
 
-const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap }, uGround: { value: ground }, uShelter: { value: shelter }, uShelterY: { value: shelterY } };
+const uniforms = { tLamps: { value: lampTexture }, uLampMap: { value: lampMap }, uGround: { value: ground }, uShelter: { value: shelter }, uShelterY: { value: shelterY }, uTorch: { value: torch }, uTorchWay: { value: torchWay } };
 for (const lib of ['standard', 'physical', 'lambert', 'toon', 'phong'] as const) Object.assign(ShaderLib[lib].uniforms, uniforms);
 
 ShaderChunk.fog_pars_fragment += /* glsl */`
 #if defined( USE_FOG ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( TOON ) || defined( PHONG ) )
     #define WORLD_SHADING
     uniform sampler2D tLamps;
-    uniform vec4 uLampMap, uShelter;
-    uniform vec3 uGround;
+    uniform vec4 uLampMap, uShelter, uTorch;
+    uniform vec3 uGround, uTorchWay;
     uniform vec4 uShelterY;
     float wxSnow = 1.0, wxPuddle = 0.0;
     vec3 wxLampLight = vec3( 0.0 );
@@ -87,8 +92,17 @@ if ( uLampMap.w > 0.001 ) {
         vec2 e = abs( luv - 0.5 );
         float k = lm.r * facing * smoothstep( -0.4, 0.6, to.y ) * smoothstep( 0.5, 0.42, max( e.x, e.y ) );
         wxLampLight = vec3( 2.6, 1.8, 0.95 ) * k * uLampMap.w;
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight;
     }
+    if ( uTorch.w > 0.0 ) {
+        // the flashlight: a bright middle, a soft edge, weaker the farther off
+        vec3 away = wp - uTorch.xyz;
+        float far = length( away );
+        vec3 ray = away / max( far, 0.001 );
+        float mid = dot( ray, uTorchWay );
+        float beam = ( 0.35 * smoothstep( 0.86, 0.95, mid ) + 0.65 * smoothstep( 0.94, 0.99, mid ) ) * smoothstep( 30.0, 12.0, far ) / ( 1.0 + 0.012 * far * far );
+        if ( beam > 0.0 ) wxLampLight += vec3( 3.6, 3.35, 2.7 ) * beam * ( 0.2 + 0.8 * max( - dot( inverseTransformDirection( normal, viewMatrix ), ray ), 0.0 ) ) * uLampMap.w;
+    }
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * wxLampLight;
 }
 #endif
 `;

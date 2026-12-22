@@ -18,6 +18,7 @@ import type { Costume } from './costume.ts';
 import { TrackGear } from '../elljus/gear.ts';
 import { SkateGear } from '../skating/gear.ts';
 import { SledGear } from '../sledding/gear.ts';
+import { Torch } from '../flashlight/gear.ts';
 
 /** `costume`: a suit over the figure for a day's event (costume.ts). */
 export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume): Avatar {
@@ -40,6 +41,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let skates: SkateGear | null = null;        // made the first time the figure skates
     let pulka: SledGear | null = null;          // made the first time the figure sleds
     let lastY = NaN, rise = 0;                  // how fast it goes up, smoothed (its arms on a trampoline)
+    let torch: Torch | null = null;             // made the first time the figure lights one
     const update = (dt: number, speed: number, a: string, dir?: number) => {
         if (dt > 0) { const v = (g.position.y - lastY) / dt; rise += ((Math.abs(v) < 20 ? v : 0) - rise) * Math.min(1, dt * 15); lastY = g.position.y; }
         if (a === 'fly' && last !== 'fly') surprised = 1.2;
@@ -78,11 +80,13 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     return {
         group: g,
         update,
+        torch: (on) => { if (on || torch) (torch ??= new Torch(fig.bones[FB.handR], fig.dims.k)).show(on); },
         dispose: () => {
             puff?.dispose();
             gear?.dispose();
             skates?.dispose();
             pulka?.dispose();
+            torch?.dispose();
             mug.geometry.dispose();
             fig.mesh.geometry.dispose();
             fig.mesh.skeleton.dispose();

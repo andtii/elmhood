@@ -1,0 +1,12 @@
+{
+  "title": "Ficklampa på kvällen",
+  "text": "När det är mörkt tänder du en ficklampa med Q eller knappen med lampan. Den lyser upp skogen, och de andra ser var du går.",
+  "date": "2026-12-22",
+  "wish": 833,
+  "at": {
+    "x": 602,
+    "z": -452,
+    "yaw": 1.2
+  },
+  "kind": "play"
+}
