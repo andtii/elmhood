@@ -2,7 +2,8 @@
 // ground the client draws from it. Pure; numbers in, faults out. How a street is laid, how high the
 // ground is and how far things are apart come from packages/protocol, never from here.
 import { inRing } from '../../packages/protocol/src/ring.ts';
-import { lineDist, nearestOnSeg, segMeet, segSegDist } from '../../packages/protocol/src/segment.ts';
+import { lineDist, nearestOnSeg, segSegDist } from '../../packages/protocol/src/segment.ts';
+import { segMeet } from '../../packages/protocol/src/segMeet.ts';
 import { GRAVEL_SURFACES, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { STREET, type XZ } from '../../packages/protocol/src/street.ts';
 

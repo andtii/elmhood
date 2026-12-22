@@ -5,7 +5,8 @@
 // audit): the tile's own data has the map's. Pure.
 import { BUILT_UP_LAND, streetEdges } from './frontage.ts';
 import { inRing } from './ring.ts';
-import { nearestOnSeg, outsideDist, segMeet } from './segment.ts';
+import { segMeet } from './segMeet.ts';
+import { nearestOnSeg, outsideDist } from './segment.ts';
 import { STREET, type XZ } from './street.ts';
 
 type Road = { kind: string; width: number; pts: XZ[]; surface?: string; sidewalk?: string; h?: number[]; bridge?: boolean; tunnel?: boolean };

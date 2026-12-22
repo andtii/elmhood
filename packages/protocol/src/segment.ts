@@ -56,13 +56,6 @@ export function segsCross(a: P, b: P, c: P, d: P): boolean {
     return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
 }
 
-/** Where the stretches a–b and c–d cross, or null. */
-export function segMeet(a: P, b: P, c: P, d: P): [number, number] | null {
-    if (!segsCross(a, b, c, d)) return null;
-    const ux = b[0] - a[0], uz = b[1] - a[1], vx = d[0] - c[0], vz = d[1] - c[1], t = ((c[0] - a[0]) * vz - (c[1] - a[1]) * vx) / (ux * vz - uz * vx);
-    return Number.isFinite(t) ? [a[0] + ux * t, a[1] + uz * t] : null;
-}
-
 /** How far the stretches a–b and c–d are apart: 0 when they cross. */
 export const segSegDist = (a: P, b: P, c: P, d: P): number =>
     (segsCross(a, b, c, d) ? 0 : Math.min(segDist(a[0], a[1], c, d), segDist(b[0], b[1], c, d), segDist(c[0], c[1], a, b), segDist(d[0], d[1], a, b)));

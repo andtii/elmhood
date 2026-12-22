@@ -4,7 +4,7 @@
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { TRACK_CLEAR, type Site } from '../site.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
-import { segMeet } from '../../../../../packages/protocol/src/segment.ts';
+import { segMeet } from '../../../../../packages/protocol/src/segMeet.ts';
 import type { Gap } from '../nature/gaps.ts';
 import type { Garden, Strip } from './plan.ts';
 
