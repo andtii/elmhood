@@ -9,7 +9,7 @@ import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), CARDBOARD = c('#c9a26b'), WATERC = c('#3d86cf');
+const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
 
 // ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
 
@@ -35,21 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    flatpack(m, f, _h, L) {
-        // flat boxes in stacks, a bookcase, an allen key the size of a child
-        for (const [x, y, n] of [[-1.75, 1.0, 5], [1.75, 2.8, 7], [-1.8, 5.6, 4], [1.8, 6.8, 3]] as const) for (let i = 0; i < n; i++) {
-            box(m, f, x - 0.35 + (i % 2) * 0.03, x + 0.35, y - 0.25, y + 0.25, i * 0.07, i * 0.07 + 0.065, CARDBOARD);
-            box(m, f, x - 0.36, x + 0.36, y - 0.03, y + 0.03, i * 0.07 + 0.01, i * 0.07 + 0.055, BLUE);
-        }
-        for (const s of [-1, 1]) box(m, f, s * 1.32 - 0.04, s * 1.32 + 0.04, 3.0, 4.6, -0.1, 0.9, WHITE);
-        for (const hh of [0.0, 0.3, 0.6, 0.88]) box(m, f, -1.36 - 0.25, -1.36, 3.0, 4.6, hh, hh + 0.025, WHITE);
-        box(m, f, -1.66, -1.62, 3.0, 4.6, -0.1, 0.9, WHITE);
-        bar(m, f.P(1.55, 0.6, 0.05), f.P(1.55, 1.6, 0.05), 0.05, GREY, 6);
-        bar(m, f.P(1.55, 1.6, 0.05), f.P(1.55, 1.6, 0.5), 0.05, GREY, 6);
-        // the conveyor's rollers at both ends
-        for (const x of [-1.25, 1.25]) bar(m, f.P(x, 4.35, 0.02), f.P(x, 5.15, 0.02), 0.03, STEEL, 6);
-        sign(f, L, 0, 7.75, 0.2, 1.4, 0.3, '#1d4f9e', '#f2c230', 'Platta paket', ['Bygg själv!'], true);
-    },
     lake(m, f, _h, L) {
         // a jetty over the water, reeds along its shores, lily pads and a rowing boat tied up
         for (let y = 2.6; y < 4.6; y += 0.16) box(m, f, -0.25, 0.25, y, y + 0.13, -0.01, 0.012, WOOD);
@@ -264,11 +249,6 @@ type Model = (m: MeshBuilder, mv: Mover) => void;
 const mball = (m: MeshBuilder, x: number, y: number, z: number, r: number, col: Color) => bar(m, [x, y - r, z], [x, y + r, z], r, col, 6);
 
 const MODELS: Record<string, Model> = {
-    door: (m, mv) => {
-        const L = mv.len * 2;
-        openBox(m, 0, L, 0.0, 0.48, -0.02, 0.02, WHITE);
-        openBox(m, L * 0.85, L * 0.9, 0.22, 0.28, -0.04, 0.04, STEEL);
-    },
     duck: (m) => {
         mball(m, 0, 0.08, 0, 0.09, YELLOW);
         mball(m, 0, 0.19, -0.06, 0.055, YELLOW);
@@ -350,22 +330,14 @@ export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): Move
             const cap = moverAt(mv, t, end);
             const ph = ((((t + (mv.phase ?? 0)) % mv.period) + mv.period) % mv.period), on = mv.on ?? mv.period;
             if (mv.k === 'gate') {
-                // a door swings open, a rabbit ducks down: eased round the window's edges
+                // a rabbit ducks down: eased round the window's edges
                 const into = Math.min(ph, on - ph), out = Math.min(ph - on, mv.period - ph);
                 shown = cap ? Math.min(1, 0.5 + into / 0.5) : Math.max(0, 0.5 - out / 0.5);
             } else shown = cap ? 1 : 0;
             const cx = mv.p0[0], cy = mv.p0[1];
             const mx = cap ? (cap[0]! + cap[2]!) / 2 : cx, my = cap ? (cap[1]! + cap[3]!) / 2 : cy;
             const ang = cap ? Math.atan2(cap[3]! - cap[1]!, cap[2]! - cap[0]!) : mv.ang ?? 0;
-            object.visible = shown > 0.01 || mv.look === 'door';
-            if (mv.look === 'door') {
-                // a door turns about its left end
-                const lx = cx - Math.cos(ang) * mv.len, ly = cy - Math.sin(ang) * mv.len, [x, y, z] = f.P(lx, ly, heightOf(h, lx, ly));
-                object.position.set(x, y, z);
-                object.rotation.set(0, f.p.yaw + ang, 0, 'YXZ');
-                mesh.rotation.set(0, (1 - shown) * 1.6, 0);
-                return;
-            }
+            object.visible = shown > 0.01;
             const [x, y, z] = f.P(mx, my, heightOf(h, mx, my) - (mv.look === 'rabbit' ? (1 - shown) * 0.3 : 0));
             object.position.set(x, y, z);
             object.rotation.set(0, f.p.yaw + ang, 0);

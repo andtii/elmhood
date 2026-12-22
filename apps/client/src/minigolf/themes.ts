@@ -9,7 +9,6 @@ const T = (felt: string, wall: string, top: string, post: string, flag: string, 
 };
 
 const THEMES: Record<string, Theme> = {
-    flatpack: T('#2f5fae', '#f2c230', '#ffe27a', '#f2c230', '#f2c230', '#1d4f9e', '#f2c230'),
     lake: T('#3a9a5a', '#8a6b4a', '#bfa27c', '#8a6b4a', '#ffffff', '#2c6a8c', '#9fd4f0'),
     football: T('#3fa14e', '#1d4f9e', '#f2c230', '#e8463a', '#f2c230', '#1d4f9e', '#ffffff', true),
     garden: T('#4a9b3c', '#7d5a3c', '#a07a52', '#c0623a', '#e85a9a', '#3f7a2d', '#f6c3dd', true),

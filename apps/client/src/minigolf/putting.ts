@@ -1,6 +1,6 @@
 import { MathUtils } from 'three';
 import type { Hole } from './course.ts';
-import { carry, climb, cupHeight, lieHeight, onLane } from './sim.ts';
+import { carry, climb, cupHeight, FELT, floorAt, heightOn, inBox, lieHeight, onLane } from './sim.ts';
 
 export const strength = (p: number) => MathUtils.clamp(p, 0, 1);
 
@@ -27,8 +27,17 @@ export function setup(h: Hole, x: number, y: number, s = 0) {
     const first = x === h.tee[0] && y === h.tee[1];
     const [tx, ty] = h.winds ? ahead(h, x, y, s) : first ? h.line[1]! : h.cup;
     const distance = Math.hypot(h.cup[0] - x, h.cup[1] - y);
-    // (a winding lane, after the first putt: all of the way and its climb, or a ball below a slope would roll back to where it lay for ever)
-    const reach = h.winds && !first ? Math.max(0.25, distance + climb(cupHeight(h) - lieHeight(h, x, y, s))) : distance * 0.85;
+    // (a winding lane, after the first putt: all of the way, up to the highest on it, or a ball below a slope would roll back to where it
+    // lay for ever; and what a conveyor against it takes)
+    let top = cupHeight(h), against = 0;
+    const l = Math.hypot(tx - x, ty - y), z = lieHeight(h, x, y, s), step = 0.05;
+    if (h.winds) for (let at = step; at < l; at += step) {
+        const px = x + ((tx - x) * at) / l, py = y + ((ty - y) * at) / l, f = floorAt(h, px, py, s);
+        if (!f) continue;
+        top = Math.max(top, heightOn(f, px, py));
+        for (const q of f.zones) if (q.k === 'boost' && inBox(q.box, px, py)) against += Math.max(0, -(q.ax * (tx - x) + q.ay * (ty - y)) / l) * step;
+    }
+    const reach = h.winds && !first ? Math.max(0.25, distance + climb(Math.max(0, top - z)) + against / FELT) : distance * 0.85;
     let power = 0.01;
     while (power < 1 && carry(power) < reach) power += 0.01;
     return { aim: Math.atan2(tx - x, ty - y), power: strength(power), distance };

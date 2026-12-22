@@ -1,6 +1,6 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
-// here are the first course's that are left, their themes from Älmhult: the flat packs, Möckeln, a
+// here are the first course's that are left, their themes from Älmhult: Möckeln, a
 // football goal, Linné's flowers, the bridge, the moose, hide and seek, a windmill, a loop, winter ice,
 // rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
 // every one of them through.
@@ -21,16 +21,6 @@ const bunSpiral = (): P2[] => {
 };
 
 const FIRST: Hole[] = [
-    {
-        n: 3, name: 'Platta paket, raka puttar', theme: 'flatpack', par: 3,
-        rings: [rect(-1.2, 0, 1.2, 7.4)],
-        // shelves across the lane, a conveyor, and a wardrobe door that opens and shuts
-        walls: [[[-1.2, 2.1], [0.45, 2.1]], [[-0.45, 4.0], [1.2, 4.0]]],
-        movers: [{ k: 'gate', p0: [-0.82, 4.0], len: 0.36, r: 0.04, period: 6, on: 2.6, look: 'door' }],
-        zones: [{ k: 'boost', box: [-1.2, 4.35, 1.2, 5.15], ax: 1.1, ay: 0 }],
-        posts: [[-0.55, 6.1, 0.13]],
-        tee: [-0.5, 0.6], cup: [0.75, 6.65], line: [[-0.5, 0.6], [0.82, 1.6], [0.82, 2.6], [-0.82, 3.6], [-0.82, 4.6], [0.75, 6.65]],
-    },
     {
         n: 4, name: 'Ankans revir', theme: 'lake', par: 3,
         rings: [rect(-1.3, 0, 1.3, 7.4)],
