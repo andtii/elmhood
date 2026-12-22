@@ -11,10 +11,10 @@ const rect = (x0: number, z0: number, x1: number, z1: number, y = 0): Mesh => ({
 const square = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const road = (o: Partial<Road> = {}): Road => ({ edge: 'w1:0', kind: 'residential', width: 6, pts: [[0, 30], [60, 30]], surface: 'asphalt', sidewalk: 'none', ...o });
 /** A place of 60 m with these surfaces, [mesh, what of], and roads. */
-function place(laid: [Mesh, number][], roads: Road[] = [road()], houses: { footprint: XZ[] }[] = [], parking: { ring: XZ[] }[] = []) {
+function place(laid: [Mesh, number][], roads: Road[] = [road()], houses: { footprint: XZ[] }[] = [], parking: { ring: XZ[] }[] = [], strips: { ring: XZ[]; road?: string }[] = []) {
     const r = new Raster(0, 0, 60);
     for (const [m, s] of laid) r.lay(m, [s, 0, s, 0, s, 0, s, 0], 2);
-    return new Plan(r, roads, houses, (k) => k !== 'path' && k !== 'footway', () => false, parking);
+    return new Plan(r, roads, houses, (k) => k !== 'path' && k !== 'footway', () => false, parking, strips);
 }
 const WHOLE: [Mesh, number] = [rect(0, 27, 60, 33, 0.06), SURF.asphalt];
 
@@ -37,13 +37,34 @@ test('a hole in the asphalt, and the ground coming up through it, are found wher
     assert.match(streetFaults(T, p, SURF)[0]!.what, /comes up through/);
 });
 
-test('stone spilling into an asphalt street is another surface and a seam; a car park\'s asphalt over a gravel road is neither', () => {
+test('stone spilling into an asphalt street is another surface; a car park\'s asphalt over a gravel road is neither', () => {
     const spill = streetFaults(T, place([WHOLE, [rect(20, 28, 30, 33, 0.07), SURF.slabs]]), SURF);
-    assert.deepEqual(kinds(spill), ['road-other', 'seam-steps']);
+    assert.deepEqual(kinds(spill), ['road-other']);
     const lane = road({ kind: 'service', surface: 'gravel', width: 4 });
     const parked = place([[rect(0, 20, 60, 40), SURF.asphalt]], [lane], [], [{ ring: square(0, 20, 60, 40) }]);
     assert.deepEqual(streetFaults(T, parked, SURF), []);
     assert.deepEqual(kinds(streetFaults(T, place([[rect(0, 20, 60, 40), SURF.asphalt]], [lane]), SURF)), ['road-other']);
+});
+
+test('a lane of another surface begins at the edge of the street it comes to, not in the middle of it', () => {
+    const lane = road({ edge: 'w2:0', name: 'Gränden', surface: 'sett', pts: [[30, 30], [30, 60]] }), through = [road({ pts: [[0, 30], [30, 30]] }), road({ edge: 'w1:1', pts: [[30, 30], [60, 30]] })];
+    const from = (z: number) => place([WHOLE, [rect(27, z, 33, 60, 0.07), SURF.slabs]], [lane, ...through]);
+    assert.deepEqual(streetFaults(T, from(33), SURF), []);
+    assert.deepEqual(kinds(streetFaults(T, from(29), SURF)), ['road-other']);
+    // where all that meet end there, whichever is laid whole
+    const others = [road({ edge: 'w3:0', pts: [[0, 30], [30, 30]] }), road({ edge: 'w4:0', pts: [[30, 30], [60, 30]] })];
+    for (const z of [30, 33]) assert.deepEqual(streetFaults(T, place([WHOLE, [rect(27, z, 33, 60, 0.07), SURF.slabs]], [lane, ...others]), SURF), [], String(z));
+    // a street's own paving at its side, where a lane comes out through it
+    const strip = (road?: string) => place([[rect(0, 27, 60, 37, 0.06), SURF.asphalt], [rect(27, 37, 33, 60), SURF.slabs]], [lane, ...through], [], [], [{ ring: square(0, 33, 60, 37), road }]);
+    assert.deepEqual([kinds(streetFaults(T, strip('w1:0'), SURF)), kinds(streetFaults(T, strip(), SURF))], [[], ['road-other']]);
+});
+
+test('a seam in a stair of squares, not one that is straight, at any slant', () => {
+    const gravel = road({ edge: 'w2:0', surface: 'gravel', pts: [[30, 30], [60, 30]] }), west = road({ pts: [[0, 30], [30, 30]] });
+    const seams = (stone: [Mesh, number][]) => streetFaults(T, place([WHOLE, ...stone], [west, gravel]), SURF).filter((f) => f.kind === 'seam-steps');
+    const [stair, more] = seams([0, 1, 2, 3, 4, 5].map((i): [Mesh, number] => [rect(28 + (i >> 1), 27 + i, 60, 28 + i, 0.07), SURF.gravel]));
+    assert.ok(stair && !more && Math.abs(stair.x - 29) <= 1.5 && Math.abs(stair.z - 30) <= 3, JSON.stringify(stair));
+    for (const lean of [0, 0.6, 1.5, 3, 6]) assert.deepEqual(seams([[{ position: [28, 0.07, 27, 60, 0.07, 27, 60, 0.07, 33, 28 + lean, 0.07, 33], index: [0, 1, 2, 0, 2, 3] }, SURF.gravel]]), [], String(lean));
 });
 
 test('grass in a pavement', () => {

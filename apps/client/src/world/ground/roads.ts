@@ -105,7 +105,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             return v;
         };
         const strips = tilePaved.filter((a) => a.level === 'road').map((a) => ({ ring: a.ring, holes: a.holes, owner: byEdge.get(a.road ?? '') ?? nDrive })).map((s) => ({ ...s, cls: drive[s.owner]?.cls ?? 0 }));
-        const finer = kindFields(fc, { drive, compat, cap, lots: parking, strips, fillet: FILLET });
+        const finer = kindFields(fc, { drive, compat, lots: parking, strips, fillet: FILLET });
         mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, finer, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : finer ? 0 : drive[0]?.cls ?? 0) },
             (a, b, c, cls) => surface.triUp(vert(a[0], a[1], cls), vert(b[0], b[1], cls), vert(c[0], c[1], cls), true));
         const segs = polygonise(fc, MERGE);
