@@ -71,6 +71,8 @@ const l: P3 = { x: 0, y: 0, z: 0 };
 export class DeckRide<D extends Deck> {
     readonly rider = new Rider();
     private stood = false;
+    /** where the player last stood in the one they ride (its frame) */
+    private readonly last: P3 = { x: 0, y: 0, z: 0 };
     constructor(private readonly k: DeckKind<D>) {
         rides({ kind: k.kind, rider: this.rider, frame: (key) => { const d = this.of(key); return d && k.drawn(d); }, next: (key) => { const d = this.of(key); return d ? k.next(d) : ''; } });
         ridesAlong<D>({ all: () => k.all(), key: (d) => d.key, cabin: () => k.room, frame: (d) => k.drawn(d) });
@@ -113,7 +115,11 @@ export class DeckRide<D extends Deck> {
      */
     step(b: PlayerBody, can: boolean, dt: number, walk: number, turn: Turn, waits: () => string, full: (d: D) => string = () => ''): boolean {
         const { k, rider } = this, feet = b.curr, held = rider.seat >= 0 ? this.of(rider.key) : undefined;
-        const d = !can ? undefined : held ?? k.all().find((q) => q.bodies && inside(k.room, toLocal(q.f, feet.x, feet.y, feet.z, l)));
+        let d = !can ? undefined : held ?? k.all().find((q) => q.bodies && inside(k.room, toLocal(q.f, feet.x, feet.y, feet.z, l)));
+        // Nobody gets out while the gate is shut, nor by the clock jumping (a page that stood still, a tab that was hidden):
+        // it has gone on without its rider then, who is put back where they stood in it
+        const mine = can && !d && this.on ? this.of(rider.key) : undefined;
+        if (mine?.bodies && (!k.gateOpen(mine) || clock.snapped)) { d = mine; rider.enter(b, mine.key, mine.f, this.last); }
         sayTick(dt);
         if (rider.key && d?.key !== rider.key) { const old = this.of(rider.key); if (old && rider.seat >= 0) old.taken.delete(rider.seat); rider.forget(); }
         if (!d) this.tell(b, null);
@@ -123,6 +129,7 @@ export class DeckRide<D extends Deck> {
             if (this.stood && !d.f.standing) sayRide(...k.setsOff(d));
             this.stood = d.f.standing;
             toLocal(d.f, feet.x, feet.y, feet.z, l);
+            Object.assign(this.last, l);
             // the gate shuts on nobody: whoever stands in it is inside
             const x = k.room.wall - 0.45;
             if (rider.seat < 0 && !k.gateOpen(d) && l.x * k.side > x + 0.15) rider.enter(b, d.key, d.f, { x: x * k.side, y: k.room.floor, z: l.z });

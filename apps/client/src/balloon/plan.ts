@@ -19,4 +19,4 @@ export const SOLID = {
 };
 /** In by the gate, and out on the grass before it. */
 export const ON: P3 = { x: -HX + 0.6, y: FLOOR, z: 0 }, OFF: P3 = { x: -X - 0.7, y: 0, z: 0 };
-export const atGate = (l: P3) => l.x < -HX && l.x > -X - 1.8 && Math.abs(l.z) < 1.3 && Math.abs(l.y) < 0.9;
+export const atGate = (l: P3) => l.x < -HX && l.x > -X - 2.9 && Math.abs(l.z) < 1.6 && Math.abs(l.y) < 0.9;

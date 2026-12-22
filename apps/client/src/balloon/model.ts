@@ -6,7 +6,9 @@ import { CROWN, EDGE, FLOOR, GATE, HX, HZ, MOUTH, RIM, WIDE } from './plan.ts';
 
 type V3 = [number, number, number];
 const F = { P: (u: number, v: number, y: number): V3 => [u, y, v], N: (u: number, v: number, y: number): V3 => [u, y, v] };
-const GORES = 20, RINGS = 16;
+const GORES = 20;
+/** The rings, 0 at the mouth to 1 at the top; two close together where the stripes change colour, so that they change there. */
+const BAND = [0.46, 0.72] as const, AT = [0, 0.06, 0.13, 0.21, 0.29, 0.38, BAND[0] - 0.001, BAND[0] + 0.001, 0.54, 0.62, BAND[1] - 0.001, BAND[1] + 0.001, 0.79, 0.85, 0.9, 0.945, 0.98, 1], RINGS = AT.length - 1;
 const RED = new Color('#c8452f'), CREAM = new Color('#f3ead2'), GOLD = new Color('#e9b44c'), BLUE = new Color('#2f5f8a');
 const WICKER = new Color('#a87b45'), DARK = new Color('#8a6236'), LEATHER = new Color('#5c3b22'), STEEL = new Color('#b9bfc3'), ROPE = new Color('#d8cba8'), CANVAS = new Color('#7d8467');
 
@@ -18,8 +20,8 @@ export function envelope(): BufferGeometry {
     const pos: number[] = [], col: number[] = [], glow: number[] = [], idx: number[] = [];
     for (let g = 0; g < GORES; g++) {
         for (let r = 0; r <= RINGS; r++) {
-            const u = r / RINGS, y = MOUTH + (CROWN - MOUTH) * u, w = wide(u);
-            const band = u > 0.46 && u < 0.72, c = band ? (g % 2 ? CREAM : BLUE) : (g >> 1) % 2 ? RED : GOLD;
+            const u = AT[r]!, y = MOUTH + (CROWN - MOUTH) * u, w = wide(u);
+            const band = u > BAND[0] && u < BAND[1], c = band ? (g % 2 ? CREAM : BLUE) : (g >> 1) % 2 ? RED : GOLD;
             for (const s of [0, 0.5, 1]) {
                 // each gore bulges a little between its seams
                 const a = ((g + s) / GORES) * Math.PI * 2, k = w * (s === 0.5 ? 1.025 : 1);

@@ -63,6 +63,27 @@ it('takes one on, holds one in the whole way up, and lets one off on the grass',
     expect(p.curr.y).toBeCloseTo(FIELD.y, 1);
 }, 60_000);
 
+it('loses nobody when the page stands still for a while up there', () => {
+    clock.t = T0 - 5000;
+    p.place(FIELD.x - 2.6, FIELD.y, FIELD.z);
+    run(0.5); vehiclePress.main = true; run(40);
+    expect(p.curr.y).toBeGreaterThan(FIELD.y + 15);
+    for (const secs of [3, 20, 200]) {
+        clock.t += secs * 1000;
+        run(0.1);
+        expect(inBasket(), `${secs} s`).toBe(true);
+        run(1);
+        expect(local().y, `${secs} s`).toBeCloseTo(FLOOR, 1);
+    }
+    // and one who slept through the landing wakes in it, on the grass
+    clock.t = T0 + 22 * 60_000; clock.snapped = true;
+    balloonTick(RAPIER, world, DT, p.curr.x, p.curr.y, p.curr.z); balloonStep(p, true, DT, 0, turn);
+    clock.snapped = false;
+    run(1);
+    expect(inBasket()).toBe(true);
+    expect(p.curr.y).toBeCloseTo(FIELD.y + FLOOR, 1);
+});
+
 it('is full with eight in it, but throws nobody out', () => {
     clock.t = T0 - 60_000;
     const seat = (id: number) => remotes.set(id, { id, kind: 'player', name: '', samples: [{ t: 0, e: { x: 0, y: 0, z: 0, yaw: 0, aboard: { t: KEY, c: 0, x: 0, y: 0, z: 0, yaw: 0 } } }] } as never);

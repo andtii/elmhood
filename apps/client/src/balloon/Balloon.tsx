@@ -2,7 +2,7 @@
 // the grass; its colliders, and the sign on its field. Nothing is made before somebody is near enough to see it.
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
-import { AdditiveBlending, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { onTick } from '../physics/loop.ts';
@@ -19,7 +19,7 @@ import { balloon, balloonDrawn, balloonTick, byBalloon, calledOff, dayText, drop
 export const SIGN = { x: FIELD.x - 5.5, z: FIELD.z + 6.5, yaw: 2.5 };
 
 const flame = { value: 0 }, dark = { value: 0 };
-/** Cloth that the burner shines through: by its `glow`, most in the dark. */
+/** Thin cloth: by day a little light comes through it, in the dark the burner's, by its `glow`. */
 function clothMaterial(): MeshStandardMaterial {
     const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide });
     m.defines = { NO_WEATHER: '' };
@@ -27,7 +27,7 @@ function clothMaterial(): MeshStandardMaterial {
         s.uniforms.uFlame = flame; s.uniforms.uDark = dark;
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlame, uDark;\nvarying float vGlow;')
-            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.72, 0.42 ) * vGlow * uFlame * ( 0.16 + 1.1 * uDark );');
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.72, 0.42 ) * vGlow * uFlame * ( 0.16 + 1.1 * uDark ) + diffuseColor.rgb * 0.2 * ( 1.0 - uDark );');
     };
     m.customProgramCacheKey = () => 'balloon-cloth';
     return m;
@@ -47,10 +47,10 @@ export const Balloon = component((ctx) => {
     it.matrixAutoUpdate = false;
     root.add(it);
     const wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const fireMat = new MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false, fog: false });
+    const fireMat = new MeshBasicMaterial({ color: '#ffa23a', transparent: true, opacity: 0.72, depthWrite: false, fog: false });
     let made: { cloth: MeshStandardMaterial; geos: BufferGeometry[]; envelope: Mesh; gate: Mesh; bag: Mesh; fire: Mesh } | null = null;
     const make = () => {
-        const b = basket(), e = envelope(), cone = new ConeGeometry(0.2, 1.7, 8, 1, true).translate(0, 0.85, 0), cloth = clothMaterial();
+        const b = basket(), e = envelope(), cone = new ConeGeometry(0.17, 1.5, 9, 1, true).translate(0, 0.75, 0), cloth = clothMaterial();
         const env = new Mesh(e, cloth), hold = new Mesh(b.basket, wood), gate = new Mesh(b.gate, wood), bag = new Mesh(b.bag, wood), fire = new Mesh(cone, fireMat);
         env.castShadow = hold.castShadow = true;
         fire.position.set(...FLAME);
