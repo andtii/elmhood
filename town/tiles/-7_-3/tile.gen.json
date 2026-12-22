@@ -35,9 +35,9 @@
   ],
   "rails": [],
   "buildings": [
-    {"id":"w1156921524","kind":"yes","footprint":[[-1514.94,647.12],[-1501.03,649.1],[-1502,655.85],[-1515.91,653.87]],"base":159.37,"ground":158.78,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":2.18,"ridge":0.1414},"heightSource":"default","rect":1,"obb":{"cx":-1508.47,"cz":651.49,"angle":0.1414,"len":14.06,"wid":6.82},"area":95.81},
-    {"id":"w1156921525","kind":"yes","footprint":[[-1533.14,644.58],[-1518.73,646.42],[-1519.8,654.87],[-1534.21,653.04]],"base":159.21,"ground":158.92,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":2.73,"ridge":0.1263},"heightSource":"default","rect":1,"obb":{"cx":-1526.47,"cz":649.73,"angle":0.1263,"len":14.53,"wid":8.53},"area":123.8},
-    {"id":"w1156921526","kind":"yes","footprint":[[-1504.18,657.06],[-1506.29,673.4],[-1516.38,672.11],[-1514.27,655.76]],"base":159.5,"ground":159.05,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":3.26,"ridge":1.6991},"heightSource":"default","rect":1,"obb":{"cx":-1510.28,"cz":664.59,"angle":1.6991,"len":16.49,"wid":10.17},"area":167.65}
+    {"id":"w1156921524","kind":"yes","footprint":[[-1514.94,647.12],[-1501.03,649.1],[-1502,655.85],[-1515.91,653.87]],"base":159.37,"ground":158.78,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":2.5,"ridge":0.1414},"heightSource":"laser","rect":1,"obb":{"cx":-1508.47,"cz":651.49,"angle":0.1414,"len":14.06,"wid":6.82},"area":95.81},
+    {"id":"w1156921525","kind":"yes","footprint":[[-1533.14,644.58],[-1518.73,646.42],[-1519.8,654.87],[-1534.21,653.04]],"base":159.21,"ground":158.92,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":0.1263},"heightSource":"laser","rect":1,"obb":{"cx":-1526.47,"cz":649.73,"angle":0.1263,"len":14.53,"wid":8.53},"area":123.8},
+    {"id":"w1156921526","kind":"yes","footprint":[[-1504.18,657.06],[-1506.29,673.4],[-1516.38,672.11],[-1514.27,655.76]],"base":159.5,"ground":159.05,"height":3,"levels":1,"roof":{"shape":"gabled","height":3.8,"ridge":1.6991},"heightSource":"laser","rect":1,"obb":{"cx":-1510.28,"cz":664.59,"angle":1.6991,"len":16.49,"wid":10.17},"area":167.65}
   ],
   "trees": [
     [-1749.56,695.56,1.11,"f"],

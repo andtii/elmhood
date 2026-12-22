@@ -9,6 +9,7 @@
     "apply-landforms": "node src/apply-landforms.ts",
     "build-places": "node src/build-places.ts",
     "build-lm-houses": "node src/build-lm-houses.ts",
+    "build-lm-roofs": "node src/build-lm-roofs.ts",
     "build-streets": "node src/build-streets.ts",
     "fetch-region": "node src/fetch-region.ts",
     "build-far": "node src/build-far.ts",
@@ -31,6 +32,7 @@
     "proj4": "^2.23.0"
   },
   "devDependencies": {
-    "@types/proj4": "^2.19.0"
+    "@types/proj4": "^2.19.0",
+    "copc": "^0.0.9"
   }
 }

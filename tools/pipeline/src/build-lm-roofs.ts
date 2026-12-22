@@ -1,0 +1,89 @@
+// Measures the roofs of Älmhult's generated buildings (lm-roofs.ts) in Lantmäteriet's Laserdata Nedladdning, skog
+// (data/raw/laserdata-skog/*.copc.laz, git-ignored; this machine's or, for a worktree, the main checkout's:
+// LM_LASER=<folder>), into town/roofs.gen.json. build.ts puts them on the buildings; so does this, on the tiles as
+// they are built. A hand-made building keeps the block it was made on, one of buildHouse's is measured. Deterministic; run again it changes nothing.
+//   node src/build-lm-roofs.ts            measure and put on
+//   node src/build-lm-roofs.ts --apply    only put on what town/roofs.gen.json says (no raw data needed)
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Copc } from 'copc';
+import { loadGrid } from './proj.ts';
+import { writeLines } from './lines.ts';
+import { RAW, ROOFS_FILE, ROOT, TILES } from './paths.ts';
+import { almhultTileIds } from './town-tiles.ts';
+import { measureRoof, shiftOf, withRoof, type Hit, type Roof } from './lm-roofs.ts';
+import type { GenBuilding } from './buildings.ts';
+import type { XZ } from './osm.ts';
+
+const { e, n } = loadGrid().origin;
+const ids = almhultTileIds(ROOT), file = (id: string) => join(TILES, id, 'tile.gen.json');
+const tiles = new Map(ids.map((id) => [id, JSON.parse(readFileSync(file(id), 'utf8')) as Record<string, unknown> & { buildings: GenBuilding[] }]));
+const before: Roof[] = existsSync(ROOFS_FILE) ? JSON.parse(readFileSync(ROOFS_FILE, 'utf8')).roofs : [];
+let roofs = before;
+
+/** Made by hand on the block it has; one that only gives the generated house its colours (buildHouse) isn't. */
+const madeByHand = (tile: string, id: string): boolean => {
+  const f = join(TILES, tile, 'buildings', id, 'building.tsx');
+  return existsSync(f) && !readFileSync(f, 'utf8').includes('buildHouse(ctx.props.gen');
+};
+
+const CELL = 10, key = (x: number, z: number) => Math.floor(x / CELL) * 100_000 + Math.floor(z / CELL);
+if (!process.argv.includes('--apply')) {
+  const dir = process.env.LM_LASER ?? join(RAW, 'laserdata-skog'), had = new Set(before.map((r) => r.id));
+  const list = [...tiles].flatMap(([id, t]) => t.buildings.filter((b) => had.has(b.id) || !madeByHand(id, b.id)));
+  // only the points round the buildings are kept
+  const cells = new Map<number, Hit[]>();
+  const cellsOf = (b: GenBuilding) => {
+    const out: number[] = [], R = Math.hypot(b.obb.len, b.obb.wid) / 2 + 10;
+    for (let x = Math.floor((b.obb.cx - R) / CELL); x <= (b.obb.cx + R) / CELL; x++) for (let z = Math.floor((b.obb.cz - R) / CELL); z <= (b.obb.cz + R) / CELL; z++) out.push(x * 100_000 + z);
+    return out;
+  };
+  for (const b of list) for (const k of cellsOf(b)) if (!cells.has(k)) cells.set(k, []);
+  for (const f of readdirSync(dir).filter((q) => q.endsWith('.copc.laz')).sort()) {
+    const fh = await open(join(dir, f));
+    const get = async (a: number, z: number) => { const u = new Uint8Array(z - a); await fh.read(u, 0, z - a, a); return u; };
+    const c = await Copc.create(get), { nodes } = await Copc.loadHierarchyPage(get, c.info.rootHierarchyPage);
+    for (const node of Object.values(nodes)) {
+      const v = await Copc.loadPointDataView(get, c, node!), X = v.getter('X'), Y = v.getter('Y'), Z = v.getter('Z'), C = v.getter('Classification');
+      for (let i = 0; i < v.pointCount; i++) {
+        const x = X(i) - e, z = n - Y(i), at = cells.get(key(x, z));
+        if (!at) continue;
+        const k = C(i);
+        if (k === 1 || k === 2) at.push({ x, z, y: Z(i), ground: k === 2 });
+      }
+    }
+    await fh.close();
+    console.log(`${f}: ${c.header.pointCount} points`);
+  }
+  const hits = new Map(list.map((b) => [b.id, cellsOf(b).flatMap((k) => cells.get(k)!)]));
+  // each outline's own shift, then the middle of its neighbours', and its own again near that
+  const own = list.map((b) => ({ b, s: b.area > 60 ? shiftOf(b, hits.get(b.id)!) : null })).filter((q): q is { b: GenBuilding; s: XZ } => !!q.s);
+  const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
+  roofs = [];
+  for (const b of list) {
+    const near = own.filter((q) => Math.hypot(q.b.obb.cx - b.obb.cx, q.b.obb.cz - b.obb.cz) < 150);
+    const m: XZ = near.length > 4 ? [mid(near.map((q) => q.s[0])), mid(near.map((q) => q.s[1]))] : [0, 0];
+    const s = shiftOf(b, hits.get(b.id)!, m, 1.5) ?? m, r = measureRoof(b, hits.get(b.id)!, s);
+    if (r) roofs.push(r);
+  }
+  roofs.sort((a, b) => (a.id < b.id ? -1 : 1));
+  writeFileSync(ROOFS_FILE, writeLines({
+    generated: 'tools/pipeline - do not edit', source: 'Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0',
+    note: 'Roofs as measured (lm-roofs.ts), by OpenStreetMap id: top = the walls\' top, metres above the sea; roof = the ridge over it; across = the ridge runs across the outline\'s long side.',
+  }, { roofs }));
+  console.log(`${roofs.length} of ${list.length} buildings measured -> ${ROOFS_FILE}; the outlines lie ${mid(own.map((q) => -q.s[0])).toFixed(1)}, ${mid(own.map((q) => -q.s[1])).toFixed(1)} m (x, z) off the roofs`);
+}
+
+const by = new Map(roofs.map((r) => [r.id, r]));
+let put = 0;
+for (const [id, t] of tiles) {
+  const list = t.buildings.map((b) => withRoof(b, by.get(b.id)));
+  const changed = list.filter((b, i) => b !== t.buildings[i]).length;
+  if (!changed) continue;
+  put += changed;
+  const head: Record<string, unknown> = {}, lists: Record<string, unknown[]> = {};
+  for (const [k, v] of Object.entries({ ...t, buildings: list })) if (Array.isArray(v)) lists[k] = v; else head[k] = v;
+  writeFileSync(file(id), writeLines(head, lists));
+}
+console.log(`${put} buildings changed in the tiles`);

@@ -258,8 +258,8 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   } else if ((shape === 'hipped' || shape === 'mansard') && boxy) {
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, wall);
     addBoxRoof(m, b, y1, roof, wall, true, fac);
-    // a home whose hip was seen (looks.ts) keeps its chimney and downpipes too
-    things(b.roofSeen ? [box(b)] : null);
+    // a home whose hip was seen (looks.ts) or measured keeps its chimney and downpipes too
+    things(b.roofSeen || b.heightSource === 'laser' ? [box(b)] : null);
   } else if (shape === 'pyramidal' && b.roof.height > 0) {
     addPyramidRoof(m, b.footprint, y1, b.roof.height, roof);
     things(null);

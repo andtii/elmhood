@@ -35,9 +35,9 @@
   ],
   "rails": [],
   "buildings": [
-    {"id":"w395180015","kind":"yes","footprint":[[588.42,1260.01],[588.3,1251.79],[614.26,1251.41],[614.38,1259.63]],"base":149.71,"ground":149.01,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":2.63,"ridge":3.127},"heightSource":"default","rect":1,"obb":{"cx":601.34,"cz":1255.71,"angle":3.127,"len":25.96,"wid":8.22},"area":213.44},
-    {"id":"w395180018","kind":"yes","footprint":[[609.36,1280.17],[616.87,1280],[617.2,1294.95],[609.69,1295.12]],"base":150.12,"ground":149.51,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":2.4,"ridge":1.5487},"heightSource":"default","rect":1,"obb":{"cx":613.28,"cz":1287.56,"angle":1.5487,"len":14.96,"wid":7.51},"area":112.33},
-    {"id":"w395180022","kind":"yes","footprint":[[617.8,1259.76],[622.85,1259.7],[623.02,1274.13],[617.96,1274.19]],"base":149.55,"ground":149.08,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":1.62,"ridge":1.559},"heightSource":"default","rect":1,"obb":{"cx":620.4,"cz":1266.95,"angle":1.559,"len":14.43,"wid":5.06},"area":72.95}
+    {"id":"w395180015","kind":"yes","footprint":[[588.42,1260.01],[588.3,1251.79],[614.26,1251.41],[614.38,1259.63]],"base":149.71,"ground":149.01,"height":3.39,"levels":1,"roof":{"shape":"gabled","height":3.3,"ridge":3.127},"heightSource":"laser","rect":1,"obb":{"cx":601.34,"cz":1255.71,"angle":3.127,"len":25.96,"wid":8.22},"area":213.44},
+    {"id":"w395180018","kind":"yes","footprint":[[609.36,1280.17],[616.87,1280],[617.2,1294.95],[609.69,1295.12]],"base":150.12,"ground":149.51,"height":4.78,"levels":1,"roof":{"shape":"gabled","height":2.2,"ridge":1.5487},"heightSource":"laser","rect":1,"obb":{"cx":613.28,"cz":1287.56,"angle":1.5487,"len":14.96,"wid":7.51},"area":112.33},
+    {"id":"w395180022","kind":"yes","footprint":[[617.8,1259.76],[622.85,1259.7],[623.02,1274.13],[617.96,1274.19]],"base":149.55,"ground":149.08,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":0.4,"ridge":1.559},"heightSource":"laser","rect":1,"obb":{"cx":620.4,"cz":1266.95,"angle":1.559,"len":14.43,"wid":5.06},"area":72.95}
   ],
   "trees": [
     [500.78,1361.39,1.23,"f"],

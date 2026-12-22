@@ -24,8 +24,16 @@ export type HouseType = 'low' | 'attic' | 'two';
 /** Houses in a row (terraces) share one look: the row's. */
 export const lookId = (b: Pick<GenBuilding, 'id' | 'row'>) => b.row ?? b.id;
 
-export function houseType(b: Pick<GenBuilding, 'id' | 'row' | 'area' | 'levels' | 'houseType'>): HouseType {
+/** A ridge this high over the walls has rooms under it. */
+const ATTIC_ROOF = 3.4;
+/** Walls this high over the floor have a second storey in them. */
+const TWO_STOREYS = 4.4;
+
+export function houseType(b: Pick<GenBuilding, 'id' | 'row' | 'area' | 'levels' | 'houseType'> & Partial<Pick<GenBuilding, 'heightSource' | 'height' | 'roof'>>): HouseType {
   if (b.houseType) return b.houseType;
+  // measured (lm-roofs.ts in the pipeline): the walls and the roof say it themselves
+  if (b.heightSource === 'laser' && b.height && b.roof)
+    return b.height >= TWO_STOREYS ? 'two' : b.roof.height >= ATTIC_ROOF ? 'attic' : 'low';
   if (b.levels >= 2) return 'two';
   const r = chance(lookId(b), 'type');
   if (b.row) return r < 0.5 ? 'two' : 'low';
@@ -95,11 +103,12 @@ function sharedWall(a: XZ[], b: XZ[], min: number): XZ | null {
  * The pipeline gives every house without tags the same height. This gives each its own (from its
  * id), makes the small buildings sheds and garages, and finds the terraces: houses of one size
  * sharing walls get one look and one ridge along the row, and every house nobody has seen what is usual where it
- * stands (villa-areas.ts). `skip`: hand-made ones, left as they are. `middle`: how far a place is from its town's middle (m).
+ * stands (villa-areas.ts). A house whose roof was measured keeps its height, roof and ridge.
+ * `skip`: hand-made ones, left as they are. `middle`: how far a place is from its town's middle (m).
  */
 export function refineBuildings(list: readonly GenBuilding[], skip: (id: string) => boolean = () => false, middle = (x: number, z: number) => Math.hypot(x, z)): GenBuilding[] {
   const out = list.map((b) => ({ ...b }));
-  const houses = out.filter((b) => !skip(b.id) && b.heightSource === 'default' && facadeStyle(b) === FacadeStyle.House && b.area < 330);
+  const houses = out.filter((b) => !skip(b.id) && (b.heightSource === 'default' || b.heightSource === 'laser') && facadeStyle(b) === FacadeStyle.House && b.area < 330);
 
   // out in the garden
   const outbuilding = new Set<GenBuilding>();
@@ -143,9 +152,10 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
   for (const b of homes) {
     // the ridge of a terrace runs along the row (across the walls the houses share)
     const w = along.get(b);
-    if (w && !b.ridgeSeen && Math.abs(Math.cos(b.obb.angle) * w[0] + Math.sin(b.obb.angle) * w[1]) > 0.7)
+    if (w && !b.ridgeSeen && b.heightSource !== 'laser' && Math.abs(Math.cos(b.obb.angle) * w[0] + Math.sin(b.obb.angle) * w[1]) > 0.7)
       b.obb = { ...b.obb, angle: (b.obb.angle + Math.PI / 2) % Math.PI, len: b.obb.wid, wid: b.obb.len };
     const type = houseType(b);
+    if (b.heightSource === 'laser') { b.levels = type === 'two' ? 2 : 1; continue; }
     b.height = type === 'two' ? 5.4 : type === 'attic' ? 3.4 : 3;
     if (type === 'two') b.levels = 2;
     if (b.roof.shape === 'flat') continue;

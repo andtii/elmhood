@@ -1,0 +1,147 @@
+// How high a building's walls are, and its roof's shape, height and ridge, from the points of Lantmäteriet's laser
+// data over it (build-lm-roofs.ts reads them). A roof is found by trying: over the outline's largest rectangle a flat, a
+// gabled or a hipped roof of every slope, along or across, and the one that lies nearest the points is taken, if it lies
+// near enough. Pure, tested. In the repository goes only what is made here: four numbers a building.
+import { cutRects } from '../../../packages/town-kit/src/wings.ts';
+import { inRing } from '../../../packages/protocol/src/ring.ts';
+import { edgeDist } from '../../../packages/protocol/src/segment.ts';
+import type { GenBuilding } from './buildings.ts';
+import type { XZ } from './osm.ts';
+
+/** A point of the laser's: world x and z, height above the sea, whether it hit the ground. */
+export type Hit = { x: number; z: number; y: number; ground: boolean };
+/** A building's roof as measured: the walls' top above the sea, the roof's height over it, its shape, and
+ *  whether the ridge runs across the outline's long side. */
+export type Roof = { id: string; top: number; roof: number; shape: 'flat' | 'gabled' | 'hipped'; across?: true };
+
+const median = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
+/** Points lower than this over the ground are hedges and cars. */
+const LOW = 1.7;
+/** Points within so much of each other in height lie on the same roof (tiles, ridge caps and the laser's own spread). */
+const NEAR = 0.45;
+/** How far a pitched roof reaches past its walls, and how thick it is over them. */
+const EAVES = 0.35, TILES = 0.1;
+/** Nothing in town but the towers is higher, and those are made by hand. */
+const HIGH = 32;
+
+/** So many points say it all: every nth of more. */
+const ENOUGH = 300;
+const some = <T>(v: T[]): T[] => { const n = Math.ceil(v.length / ENOUGH); return n > 1 ? v.filter((_, i) => i % n === 0) : v; };
+
+const over = (b: GenBuilding, hits: readonly Hit[]) => {
+  const R = Math.hypot(b.obb.len, b.obb.wid) / 2 + 6, near = hits.filter((h) => Math.hypot(h.x - b.obb.cx, h.z - b.obb.cz) < R);
+  const low = some(near.filter((h) => h.ground)).filter((h) => !inRing(b.footprint, h.x, h.z) && edgeDist(b.footprint, h.x, h.z) < 6).map((h) => h.y);
+  if (low.length < 5) return null;
+  const g = median(low);
+  return { g, up: near.filter((h) => !h.ground && h.y > g + LOW && h.y < g + HIGH) };
+};
+
+/**
+ * How far off the outline is drawn: OpenStreetMap's come from pictures taken at a slant, and lie metres
+ * beside the roofs. The step (half metres, at most `most`) with the most of the points in it and the fewest just outside.
+ */
+export function shiftOf(b: GenBuilding, hits: readonly Hit[], around: XZ = [0, 0], most = 4): XZ | null {
+  const o = over(b, hits);
+  if (!o || o.up.length < 30) return null;
+  const up = some(o.up);
+  let best = -Infinity, at: XZ = around;
+  const look = (dx: number, dz: number) => {
+    const sx = around[0] + dx, sz = around[1] + dz;
+    let n = -0.004 * up.length * Math.hypot(dx, dz);
+    for (const h of up) {
+      const x = h.x - sx, z = h.z - sz;
+      if (inRing(b.footprint, x, z)) n++;
+      else if (edgeDist(b.footprint, x, z) < 1.5) n -= 0.7;
+    }
+    if (n > best) { best = n; at = [sx, sz]; }
+  };
+  // every metre, then the half metres round the best
+  for (let dx = -Math.floor(most); dx <= most; dx++) for (let dz = -Math.floor(most); dz <= most; dz++) look(dx, dz);
+  const [mx, mz] = [at[0] - around[0], at[1] - around[1]];
+  for (const dx of [-0.5, 0, 0.5]) for (const dz of [-0.5, 0, 0.5]) if (dx || dz) look(mx + dx, mz + dz);
+  return at;
+}
+
+const SLOPES = [5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 56], OFF = [-1.2, -0.6, 0, 0.6, 1.2];
+const slope = (deg: number) => Math.tan((deg * Math.PI) / 180);
+
+/** The roof over `b`, whose points lie `shift` beside its outline; null when they don't say. */
+export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0, 0]): Roof | null {
+  const o = over(b, hits);
+  if (!o) return null;
+  const { cx, cz, angle, len, wid } = b.obb, c = Math.cos(angle), s = Math.sin(angle);
+  const main = cutRects(b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ))?.[0]
+    ?? { u0: -len / 2, u1: len / 2, v0: -wid / 2, v1: wid / 2 };
+  const mu = (main.u0 + main.u1) / 2, mv = (main.v0 + main.v1) / 2, U = (main.u1 - main.u0) / 2, V = (main.v1 - main.v0) / 2;
+  const on: { u: number; v: number; y: number }[] = [];
+  for (const h of o.up) {
+    const x = h.x - shift[0] - cx, z = h.z - shift[1] - cz, u = x * c + z * s - mu, v = -x * s + z * c - mv;
+    if (Math.abs(u) < U - 0.3 && Math.abs(v) < V - 0.3 && inRing(b.footprint, h.x - shift[0], h.z - shift[1])) on.push({ u, v, y: h.y });
+  }
+  // a black roof gives few points back, and those are of what stands beside it: there have to be some all over
+  const spread = on.length / (4 * U * V), nu = Math.max(1, Math.round(U)), nv = Math.max(1, Math.round(V));
+  const cells = new Set(on.map((p) => Math.floor(((p.u + U) / (2 * U)) * nu) * 1000 + Math.floor(((p.v + V) / (2 * V)) * nv)));
+  if (on.length < 20 || spread < 0.45 || cells.size < 0.6 * nu * nv) return null;
+  const pts = some(on), q = new Float64Array(pts.length);
+  type Fit = { share: number; ridge: number; k: number; across: boolean; shape: Roof['shape'] };
+  // the ridge height at which most of the points lie on the roof, and how many of them do
+  const fit = (below: (u: number, v: number) => number): { share: number; ridge: number } => {
+    pts.forEach((p, i) => { q[i] = p.y + below(p.u, p.v); });
+    q.sort();
+    let most = 0, from = 0;
+    for (let i = 0, j = 0; j < q.length; j++) { while (q[j]! - q[i]! > NEAR) i++; if (j - i + 1 > most) { most = j - i + 1; from = i; } }
+    // of two that hold as many, the one they lie closer to
+    const ridge = q[from + (most >> 1)]!;
+    let off = 0;
+    for (let i = from; i < from + most; i++) off += Math.abs(q[i]! - ridge);
+    return { share: most / q.length - (0.5 * off) / most, ridge };
+  };
+  let best: Fit = { ...fit(() => 0), k: 0, across: false, shape: 'flat' };
+  /** A more complicated roof has to say so much more. */
+  const MORE = 0.05;
+  const gabled = (k: number, across: boolean) => {
+    if (k * (across ? U : V) > 9) return null;
+    let g: Fit | null = null;
+    for (const off of OFF) {
+      const f = fit((u, v) => k * Math.abs((across ? u : v) - off));
+      if (!g || f.share > g.share) g = { ...f, k, across, shape: 'gabled' };
+    }
+    return g;
+  };
+  let g: Fit | null = null;
+  for (const across of [false, true]) for (const d of SLOPES) { const f = gabled(slope(d), across); if (f && (!g || f.share > g.share)) g = f; }
+  if (g) {
+    const d = (Math.atan(g.k) * 180) / Math.PI, side = g.across;
+    for (const e of [-2, -1, 1, 2]) { const f = d + e > 3 ? gabled(slope(d + e), side) : null; if (f && f.share > g.share) g = f; }
+    if (g.share > best.share + MORE) best = g;
+    const W = side ? U : V, L = side ? V : U;
+    if (L >= W) for (const e of [-4, -2, 0, 2, 4]) {
+      const k = slope(Math.max(4, d + e)), f = fit((u, v) => k * Math.max(Math.abs(side ? u : v), Math.abs(side ? v : u) - (L - W)));
+      if (f.share > best.share + MORE) best = { ...f, k, across: side, shape: 'hipped' };
+    }
+  }
+  // most of them must lie on it: the rest are wings, chimneys and branches
+  if (best.share < 0.5 || best.shape === 'flat' && spread < 0.9) return null;
+  // an outline seen from above is the roof's: the walls stand in under its eaves
+  const W = (best.across ? U : V) - EAVES, r1 = (v: number) => Math.round(v * 10) / 10;
+  const roof = best.shape === 'flat' ? 0 : r1(best.k * W), top = r1(best.ridge - best.k * W - (best.shape === 'flat' ? 0 : TILES));
+  if (top - o.g < 1.7) return null; // eaves by the ground: something else grows over it
+  return { id: b.id, top, roof, shape: best.shape, ...(best.across && best.shape !== 'flat' ? { across: true as const } : {}) };
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+/** A storey, floor to floor, by what the building is. */
+const storey = (kind: string) => (/industrial|warehouse|retail|supermarket|sports_hall|church/.test(kind) ? 4 : 3);
+
+/** The building with its measured roof on (what a map tag says of its height stays; so do its storeys). */
+export function withRoof(b: GenBuilding, r: Roof | undefined): GenBuilding {
+  if (!r || b.heightSource === 'osm' || b.heightSource === 'laser') return b;
+  // the floor stays at the highest ground by the walls: lower, and the ground shows over it (pnpm audit:town, 'sunk')
+  const least = b.area >= 70 ? 2.6 : 2.2, height = r2(Math.max(least, r.top - b.base)), o = b.obb;
+  const obb = r.across ? { ...o, angle: Math.round(((o.angle + Math.PI / 2) % Math.PI) * 1e4) / 1e4, len: o.wid, wid: o.len } : o;
+  return {
+    ...b, height, heightSource: 'laser', obb,
+    levels: b.heightSource === 'levels' ? b.levels : Math.max(1, Math.round((height - 0.4) / storey(b.kind))),
+    roof: r.shape === 'flat' ? { shape: 'flat', height: 0 } : { shape: r.shape, height: r.roof, ridge: obb.angle },
+  };
+}
