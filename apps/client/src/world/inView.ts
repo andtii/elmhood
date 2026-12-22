@@ -2,6 +2,7 @@
 // draws all of it as soon as a corner is in the picture, or in the shadow map. So the triangles lie in the index in the
 // order of a curve through the tile (Hilbert's), which seldom goes far off: what is in view is a stretch of it, and
 // only that is drawn. Nothing is left out that can be seen.
+// Cast no ray at these meshes: three.js' Raycaster goes by what is drawn, so it would miss the rest (the physics has the ground and the houses).
 import { Frustum, Matrix4, type BufferGeometry, type Camera, type Mesh } from 'three';
 
 /** The mesh is cut into so many parts each way. */
