@@ -16,7 +16,7 @@ import { GH_FIELDS, isReady, snapshot, type GhPr } from './prwatch-core.ts';
 import { readNews } from './newsFiles.ts';
 import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
 import { liveLine } from './releaseLive.ts';
-import { afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
+import { afterCi, afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -104,27 +104,34 @@ if (o['no-deploy']) process.exit(0);
 
 // 2. Wait for CI on main.
 // Another checkout of the same clone may be fetching at this moment ("cannot lock ref"): retry.
-for (let i = 1; ; i++) {
-  const r = spawnSync('git', ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main'], { encoding: 'utf8' });
-  if (r.status === 0) break;
-  if (i === 5) fail(`git fetch failed: ${(r.stderr || r.stdout).trim().split('\n')[0]}`);
-  await sleep(3000);
+async function newestMain(): Promise<string> {
+  for (let i = 1; ; i++) {
+    const r = spawnSync('git', ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main'], { encoding: 'utf8' });
+    if (r.status === 0) return run('git', ['rev-parse', 'origin/main']);
+    if (i === 5) fail(`git fetch failed: ${(r.stderr || r.stdout).trim().split('\n')[0]}`);
+    await sleep(3000);
+  }
 }
-const sha = run('git', ['rev-parse', 'origin/main']);
-const s7 = sha.slice(0, 7);
-console.log(`main ${s7}: ${run('git', ['log', '-1', '--format=%s', sha])}`);
-let ci = '';
-for (let i = 0; i < 90; i++) {
+const tell = (c: string) => console.log(`main ${c.slice(0, 7)}: ${run('git', ['log', '-1', '--format=%s', c])}`);
+let sha = await newestMain();
+tell(sha);
+let ci = '', next = 'wait';
+// (the run of the merge before may have to finish first: 40 minutes)
+for (let i = 0; i < 240; i++) {
   try {
     ci = await ask('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--commit', sha, '--json', 'status,conclusion', '--jq', '.[0] // {} | "\\(.status) \\(.conclusion)"']);
   } catch (e) {
     fail(`not deployed: could not ask GitHub for CI on main (${((e as { stderr?: string }).stderr || (e as Error).message).trim().split('\n')[0]})`);
   }
-  if (ci.startsWith('completed')) break;
+  const newest = ci === 'completed cancelled' ? await newestMain() : sha;
+  next = afterCi(ci, newest !== sha);
+  if (next === 'newer') { console.log(`CI dropped ${sha.slice(0, 7)} for a newer merge`); sha = newest; tell(sha); }
+  else if (next !== 'wait') break;
   await sleep(10_000);
 }
+const s7 = sha.slice(0, 7);
 console.log(`CI on main: ${ci || 'none'}`);
-if (ci !== 'completed success') fail('not deployed: CI on main is not green');
+if (next !== 'deploy') fail('not deployed: CI on main is not green');
 
 // 3. Deploy from a detached worktree beside the main checkout (never from a working checkout).
 const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir']);

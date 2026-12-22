@@ -1,6 +1,6 @@
 # A pull request that is merged or closed needs its CI no more: this joins the run's concurrency group (ci.yml), which
 # cancels it and frees its places for others. A workflow of its own: were it a part of CI, the skipped `ok` of a
-# closed pull request would stand as passed when it is opened again. main's own runs are never cancelled.
+# closed pull request would stand as passed when it is opened again. main's own runs are in another group.
 name: CI of a closed pull request
 
 on:
