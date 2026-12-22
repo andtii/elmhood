@@ -4,6 +4,7 @@ import type { Tops } from '../ground/tops.ts';
 import { Color, Group, InstancedMesh, LOD, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Points } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
+import { onlySeen } from '../few.ts';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 import { propMaterial } from '../nature/materials.ts';
 import type { Trimesh } from '../tileMeshes.ts';
@@ -158,7 +159,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
     const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;
     const near = new Group();
     near.position.set(-cx, 0, -cz);
-    const meshes: InstancedMesh[] = [];
+    const meshes: InstancedMesh[] = [], stops: (() => void)[] = [];
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pv = new Vector3(), sv = new Vector3();
     for (const [k, list] of per) {
         const im = new InstancedMesh(M[k], k === 'lampGlass' ? glassMat : k === 'shelterPanes' ? glass : mat, list.length);
@@ -168,6 +169,7 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         im.name = k;
         near.add(im);
         meshes.push(im);
+        stops.push(onlySeen(im));
     }
     if (signage) near.add(...signage.objects);
     const lod = new LOD();
@@ -184,5 +186,5 @@ export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [],
         lod.add(halos);
     }
     const collider = ci.length ? { vertices: new Float32Array(cv), indices: new Uint32Array(ci) } : null;
-    return { object: lod, collider, dispose: () => { meshes.forEach((im) => im.dispose()); signage?.dispose(); halos?.geometry.dispose(); removeLamps(`tile ${t.id}`); } };
+    return { object: lod, collider, dispose: () => { stops.forEach((stop) => stop()); meshes.forEach((im) => im.dispose()); signage?.dispose(); halos?.geometry.dispose(); removeLamps(`tile ${t.id}`); } };
 }
