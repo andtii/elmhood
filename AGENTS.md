@@ -1352,6 +1352,7 @@ or `pnpm news small` for a JPEG of your own): the wall and the lists show those 
 | Playing: one `<audio>` streaming `/radio/songs/` or playing a kept copy, the Media Session (lock screen, media keys), never at once with the radio | `apps/client/src/music/player.ts` |
 | Songs kept on the device: what to fetch ahead, what to drop (pure, tested); the browser's Cache Storage `elmhood-songs`, its index `elmhood:song-cache` | `apps/client/src/music/cachePlan.ts`; `songCache.ts` |
 | The panel (zone D: home, a list, Spelas nu with the words, Kö), the small player at its foot, the new song's banner (zone B), I | `apps/client/src/music/Music.tsx`, `music.css`, `icons.tsx` |
+| A link to a song: "Dela låten" on Spelas nu (a phone's or tablet's own share sheet, else the clipboard); `/?song=<id>` opens the game with that song ready in the player, paused, since a browser wants a tap before sound. The id alone is in it, and it leaves the address once read (tested) | `apps/client/src/music/share.ts`, `chooseShared` in `store.ts` |
 | A song's cover and album: `cover:` and `album:` in its `.md`; covers are committed in `town/radio/covers/` | `pnpm radio cover <image> --song <id>`, `pnpm radio manifest` |
 | A song's words: its `## Lyrics` block without Suno's `[tags]`, made at build time as `/radio/lyrics/<id>-<hash>.txt` (never committed); the hash is the manifest's `words` | `lyricsOf`, `wordsHash` in `tools/scripts/radioContent.ts`, `radioFiles()` in `apps/client/vite.config.ts` |
 

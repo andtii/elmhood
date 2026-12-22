@@ -64,16 +64,31 @@ export function loadLibrary(): Promise<RadioManifest | null> {
         void songCache.prune(new Set(music.tracks.map((t) => t.file)));
         const has = (id: string) => music.tracks.some((t) => t.id === id);
         if (music.queue.current) music.queue = prune(music.queue, has);
-        else if (resume.song && has(resume.song)) {
-            // back on the song you left, paused where you were (nothing plays by itself)
-            const list = listById(resume.list) ?? listById('all')!;
-            const ids = list.tracks.map((t) => t.id);
-            const order = ids.includes(resume.song) ? ids : [resume.song];
-            music.queue = { ...music.queue, order, source: order, at: order.indexOf(resume.song), current: resume.song, list: list.id };
-        } else music.pos = 0;
+        // back on the song you left, paused where you were (nothing plays by itself)
+        else if (resume.song && has(resume.song)) ready(resume.song, resume.list);
+        else music.pos = 0;
         return m;
     });
     return loading;
+}
+
+/** Song `id` is the chosen one, in list `listId` (else all songs), not playing. */
+function ready(id: string, listId: string) {
+    const list = listById(listId) ?? listById('all')!;
+    const ids = list.tracks.map((t) => t.id);
+    const order = ids.includes(id) ? ids : [id];
+    music.queue = { ...music.queue, order, source: order, at: order.indexOf(id), current: id, list: list.id };
+}
+
+/** A shared link (share.ts): song `id` from its start, ready for a tap on play. False: there is no such song. */
+export async function chooseShared(id: string): Promise<boolean> {
+    await loadLibrary();
+    const t = trackById(id);
+    if (!t) return false;
+    ready(id, `station:${t.station}`);
+    music.pos = 0;
+    show('now');
+    return true;
 }
 
 export const trackById = (id: string | null): Track | null => (id ? music.tracks.find((t) => t.id === id) ?? null : null);

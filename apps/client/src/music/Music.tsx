@@ -6,15 +6,16 @@ import { component } from 'sigx';
 import { coverSrc } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { Icon } from '../hud/icons.tsx';
-import { closePanel, gameKey, isOpen, panels, togglePanel } from '../hud/panels.ts';
+import { closePanel, gameKey, isOpen, openPanel, panels, togglePanel } from '../hud/panels.ts';
 import { radio } from '../radio/store.ts';
 import { clock, coverStyle, type Playlist, type Track } from './library.ts';
 import { enqueue, playNext, upcoming } from './queue.ts';
 import { MusicPlayer } from './player.ts';
 import { MIcon } from './icons.tsx';
 import {
-    allLists, current, isLiked, listById, loadLibrary, lyricsOf, music, MUSIC_OFF, note, show, toggleLike, trackById,
+    allLists, chooseShared, current, isLiked, listById, loadLibrary, lyricsOf, music, MUSIC_OFF, note, show, toggleLike, trackById,
 } from './store.ts';
+import { shareSong, songIn } from './share.ts';
 import './music.css';
 
 /** The one player: the probe reads it. */
@@ -24,10 +25,22 @@ const BANNER_MS = 4500;
 /** Opens the panel (the menu's tile). */
 export function openMusic() { void loadLibrary(); togglePanel('music'); }
 
+/** The page was opened with a link to a song: the player shows it, ready to play (a browser wants a tap
+ *  before any sound). The link has done its work then: a reload doesn't open it again. */
+async function openShared() {
+    const { id, rest } = songIn(location.href);
+    if (!id) return;
+    history.replaceState(history.state, '', rest);
+    const there = await chooseShared(id);
+    if (!there && !music.failed) { show('home'); note('Den låten finns inte längre', 6000); }
+    openPanel('music');
+}
+
 /** Plays the songs and listens for I. Mounted once, outside the canvas. */
 export const Music = component((ctx) => {
     if (MUSIC_OFF) return () => null;
     musicPlayer.start();
+    void openShared();
     const onKey = (e: KeyboardEvent) => { if (e.code === 'KeyI' && gameKey(e)) openMusic(); };
     window.addEventListener('keydown', onKey);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey); musicPlayer.dispose(); });
@@ -201,6 +214,7 @@ function NowPage() {
                 <button class={`mu-icon big${liked ? ' liked' : ''}`} aria-label={liked ? 'Ta bort ur Gillade låtar' : 'Spara i Gillade låtar'} aria-pressed={liked} onClick={() => toggleLike(t.id)}>
                     <MIcon name={liked ? 'heart' : 'heartLine'} size={24} />
                 </button>
+                <button class="mu-icon big" aria-label="Dela låten" title="Dela låten" onClick={() => { void shareSong(t).then((said) => { if (said) note(said); }); }}><MIcon name="share" size={24} /></button>
             </div>
             <Seek />
             <Controls big />
