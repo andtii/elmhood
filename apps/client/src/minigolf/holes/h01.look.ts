@@ -29,7 +29,7 @@ function platform(k: Kit) {
     for (const s of [-1, 1]) {
         m.block(ink, at(1.02, 4.26 + s * 0.24, 0.905), [1.57, 0.077, 0.57], [-s * 0.48, 0, 0]);
         m.block(cream, at(1.02, 4.26 + s * 0.49, 0.76), [1.59, 0.055, 0.053]);
-        m.add(new T.CylinderGeometry(0.255, 0.255, 3), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.79), [1, 0.04, 1.7], [0, Math.PI / 2, Math.PI / 2]);
+        m.add(new T.CylinderGeometry(0.169, 0.169, 3), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.812), [1.52, 0.04, 2.6], [0, 0, Math.PI / 2]);
     }
     m.block(ink, at(1.02, 4.26, 0.836), [1.35, 0.1, 0.53]);
     m.block('#864030', at(1.49, 4.42, 1), [0.13, 0.38, 0.135]);
@@ -110,13 +110,13 @@ function railway(k: Kit) {
     const home = k.track([
         points[points.length - 1]!, [1.85, 6.8, 0.28], [2.22, 6.45, 0.24],
         [2.25, 5.76, 0.21], [2.22, 3.64, 0.19], [2.08, 3.12, 0.19],
-        [1.68, 2.9, 0.19], points[0]!,
+        [1.68, 2.9, 0.17], points[0]!,
     ], steel);
     const backAt = r.leaves!.period - r.clock!.on;
     const length = ride.ways[0]!.len;
     const line = (s: number) => s <= 1 ? out(s) : home((s - 1) * length / 5.65);
-    const engine = k.mover(2, (m, glow) => {
-        m.block(red, [0, -0.007, 0], [0.366, 0.059, 0.207]);
+    const engine = k.mover(3, (m, glow) => {
+        m.block(red, [0, -0.023, 0], [0.366, 0.094, 0.192]);
         m.add(new T.CylinderGeometry(0.081, 0.081, 0.26, 16), '#166598', [0.054, 0.102, 0], undefined, [0, 0, Math.PI / 2]);
         m.block(red, [-0.111, 0.12, 0], [0.135, 0.201, 0.195]);
         for (const side of [-1, 1]) {
@@ -127,11 +127,12 @@ function railway(k: Kit) {
         m.add(new T.CylinderGeometry(0.047, 0.027, 0.106, 12), ink, [0.109, 0.208, 0]);
         m.add(new T.CylinderGeometry(0.052, 0.052, 0.02, 12), gold, [0.109, 0.263, 0]);
         glow.oval('#fff299', [0.192, 0.107, 0], [0.024, 0.05, 0.05]);
-        m.block(ink, [-0.205, -0.015, 0], [0.104, 0.025, 0.034]);
+        m.block(ink, [-0.198, -0.032, 0], [0.117, 0.05, 0.14]);
     }, () => {});
-    const truck = k.part(m => {
-        m.block(ink, [0, -0.035, 0], [0.318, 0.036, 0.203]);
-    });
+    // At rest the same engine is the fourth mover; both use this one model.
+    const truck = k.mover(2, m => {
+        m.block(ink, [0, -0.035, 0.024], [0.349, 0.045, 0.135]);
+    }, () => {});
     const basket = k.part(m => {
         m.block(gold, [0, -0.01, 0], [0.352, 0.02, 0.286]);
         for (const side of [-1, 1]) {
@@ -143,7 +144,7 @@ function railway(k: Kit) {
     });
     for (const vehicle of [engine, truck]) {
         const wheels = k.part(m => {
-            for (const x of [-0.105, 0.105]) for (const side of [-1, 1]) {
+            for (const x of [-0.128, 0.128]) for (const side of [-1, 1]) {
                 m.add(new T.CylinderGeometry(0.046, 0.046, 0.046, 12), ink, [x, -0.039, side * 0.08], undefined, [Math.PI / 2, 0, 0]);
                 m.oval(red, [x, -0.039, side * 0.104], [0.032, 0.032, 0.009]);
                 m.oval(gold, [x, -0.039, side * 0.112], [0.015, 0.015, 0.006]);
@@ -158,15 +159,15 @@ function railway(k: Kit) {
     }
     k.each(n => {
         const t = into(r.leaves!, n.t), s = k.carried(r.id, t);
-        const returning = s === 1 && t < backAt;
-        const u = returning ? Math.max(0, 1 - (backAt - t) / 1.8) : 0;
+        const returning = s === 1;
+        const u = returning ? Math.min(1, Math.max(0, 1 - (backAt - t) / 1.8)) : 0;
         const here = returning ? home(u) : out(s);
         pose(truck, here);
         const ahead = 0.39;
         pose(engine, returning && (1 - u) * 5.65 < ahead
             ? out((ahead - (1 - u) * 5.65) / length)
             : line((returning ? 1 + u * 5.65 / length : s) + ahead / length));
-        basket.rotation.x = -1.03 * Math.max(0, Math.min(1, (s - 0.954) * 22, 1 - u * 6));
+        basket.rotation.x = -0.62 * Math.max(0, (u - 0.9) * 10, 1 - s * 30) + 1.03 * Math.max(0, Math.min(1, (s - 0.954) * 22, 1 - u * 6));
     });
     k.when(r.id, () => k.sound.bell());
 }

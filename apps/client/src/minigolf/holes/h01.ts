@@ -28,6 +28,7 @@ const hole: Hole = {
         // Only the level part between the booms. The engine is ahead of the wagon.
         { k: 'run', p0: [-0.28, crossing], p1: [-1.82, crossing], len: 0.26, r: 0.112,
             period, phase: -0.5, on: 0.55, tall: 0.24, look: 'express' },
+        { k: 'gate', p0: [0.29, crossing], len: 0.083, r: 0.104, period, phase: stop, on: stop, tall: 0.32, look: 'engine' },
     ],
     plates: [{ id: 'clear', c: [-0.88, crossing, 0.64] }],
     rides: [{
@@ -35,7 +36,7 @@ const hole: Hole = {
         clock: { period, on: stop, phase: stop }, leaves: { period, on: 0 },
         carry: 2.8,
         ways: [[
-            [0.68, crossing, 0.19], [0.25, crossing, 0.145], [-0.35, crossing, 0.085],
+            [0.68, crossing, 0.19], [0.25, crossing, 0.129], [-0.35, crossing, 0.085],
             [-1.2, crossing, 0.085], [-1.59, crossing, 0.23], [-1.91, 3.07, 0.33],
             [-2, 3.5, 0.44], [-2, 4.4, 0.75], [-1.75, 4.93, 0.84],
             [-0.82, 5.4, 0.85], [-0.21, 6.36, 0.68], [0.56, 6.84, 0.49],
