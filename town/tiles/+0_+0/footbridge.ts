@@ -49,13 +49,22 @@ export function buildFootbridge(h: (x: number, z: number) => number): Footbridge
     for (;;) { const r = parts.next(); if (r.done) return r.value; }
 }
 
+/** Takes nothing in. */
+class Unseen extends MeshBuilder { override quad() { /* not drawn */ } }
+
+/** What one stands on and walks into of it, at once: the same build without what is drawn. */
+export function footbridgeSolid(h: (x: number, z: number) => number): Footbridge['collider'] {
+    const parts = footbridgeParts(h, Unseen);
+    for (;;) { const r = parts.next(); if (r.done) return r.value.collider; }
+}
+
 /** The same build in parts: it yields between them (its sections, its stairs, its geometries), each a
- *  few tens of ms on a phone, and returns the footbridge. */
-export function* footbridgeParts(h: (x: number, z: number) => number): Generator<void, Footbridge> {
-    const frame = new MeshBuilder();  // galvanised and dark steel, stainless, aluminium
-    const matte = new MeshBuilder();  // concrete, floors, timber, tiles
-    const glass = new MeshBuilder();
-    const glow = new MeshBuilder();   // light fittings
+ *  few tens of ms on a phone, and returns the footbridge. `Drawn`: what takes in the drawn parts. */
+export function* footbridgeParts(h: (x: number, z: number) => number, Drawn = MeshBuilder): Generator<void, Footbridge> {
+    const frame = new Drawn();  // galvanised and dark steel, stainless, aluminium
+    const matte = new Drawn();  // concrete, floors, timber, tiles
+    const glass = new Drawn();
+    const glow = new Drawn();   // light fittings
     const solid = new MeshBuilder();  // collider only
     const lamps: BridgeLamp[] = [];
     const signs: BridgeSign[] = [];
