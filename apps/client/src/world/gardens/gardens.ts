@@ -3,7 +3,7 @@
 import { Group, LOD, Mesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { hedgeMat } from '../nature/barriers.ts';
-import { propMaterial } from '../nature/materials.ts';
+import { barsShadow, propMaterial } from '../nature/materials.ts';
 import { unpack, type Trimesh } from '../packed.ts';
 import type { Garden } from './plan.ts';
 import { gardenGeo, type GardenGeo } from './gardenGeo.ts';
@@ -13,7 +13,7 @@ import { layMats } from '../../trampoline/mats.ts';
 /** Camera distance from the tile's centre beyond which its gardens are not drawn. */
 const FAR = 260;
 
-const mat = propMaterial(0.45);
+const mat = propMaterial(0.45, true), shadow = barsShadow();
 
 /** How many drawings of a tile's gardens hold its drive cars (gardenCars). */
 const holders = new Map<string, number>();
@@ -47,6 +47,7 @@ export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; 
         if (!geo) return;
         const mesh = new Mesh(geo, i ? hedgeMat : mat);
         mesh.name = i ? 'garden hedges' : 'gardens';
+        if (!i) mesh.customDepthMaterial = shadow;
         mesh.castShadow = mesh.receiveShadow = true;
         near.add(mesh);
     });

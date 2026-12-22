@@ -3,11 +3,16 @@
 
 export type Paving = 'asphalt' | 'gravel' | 'slabs' | 'blocks';
 
+/** A fence, `fence` metres high over the ground with what it stands on. Of boards; `rails`: of a few boards lying, open between them; `iron`: of
+ *  upright iron bars. `on`: it stands on a low wall or an edge of concrete or stone, so high; `pillars`: between pillars of stone or concrete, in
+ *  this colour. */
+export type Fence = { fence: number; colour?: string; rails?: true; iron?: true; on?: { wall: number; colour?: string }; pillars?: string };
+
 /** What stands along a street. Heights in metres. */
 export type Edging =
   | { hedge: number }
-  /** `rails`: of a few boards lying, open between them; `behind`: a hedge so high right behind it */
-  | { fence: number; colour?: string; rails?: true; behind?: number } | { wall: number; colour?: string; behind?: number } | { stones: number; behind?: number } | { shrubs: number };
+  /** `behind`: a hedge so high right behind it */
+  | (Fence & { behind?: number }) | { wall: number; colour?: string; behind?: number } | { stones: number; behind?: number } | { shrubs: number };
 
 /** A stretch along the street, `m` metres long. */
 export type Stretch = { m: number } & (
@@ -27,7 +32,7 @@ export type PlantKind = 'fruit' | 'leafy' | 'birch' | 'spruce' | 'pine' | 'thuja
  *  its front wall (the farthest out), what, and how high it is (m). */
 export type Plant = readonly [along: number, out: number, kind: PlantKind, high?: number];
 
-export type Boundary = { hedge: number } | { fence: number; colour?: string; rails?: true } | { wall: number; colour?: string } | { shrubs: number } | { open: true };
+export type Boundary = { hedge: number } | Fence | { wall: number; colour?: string } | { shrubs: number } | { open: true };
 
 export type SeenGarden = {
   /** along the street from the left, as seen from it. The lengths are fitted to the plot */

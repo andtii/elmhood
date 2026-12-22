@@ -5,13 +5,15 @@
 // therefore gets a patched Lambert: a sky-coloured ambient term (stronger on upward normals),
 // fake translucency when the sun is behind the leaves, and on double-sided leaf cards the
 // normal is NOT flipped for back faces, so the crown keeps its smooth spherical shading.
-import { Color, DoubleSide, FrontSide, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
+import { BARS_GAP, BARS_U } from './barrierGeo.ts';
 
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
+    /** its panes of iron bars (barrierGeo.ts) are cut away between them */ bars?: boolean;
     /** a crown that follows the season: 'cards' (the leaf atlas; its pine third doesn't) or 'low' (the distant model) */ season?: 'cards' | 'low' };
 
 const AMBIENT_SKY = new Color('#b9cfe6');
@@ -31,6 +33,7 @@ export function vegetationMaterial(o: Opts = {}) {
         s.uniforms.uTrans = { value: trans };
         if (o.season) seasonal(s, o.season);
         if (o.see) seeThrough(s, o.see);
+        if (o.bars) barsOnly(s);
         if (o.sway) {
             s.uniforms.uSway = windSway;
             s.vertexShader = s.vertexShader
@@ -63,7 +66,7 @@ export function vegetationMaterial(o: Opts = {}) {
             }`);
     };
     // distinct programs per option set
-    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${o.see ?? ''}`;
+    m.customProgramCacheKey = () => `veg3:${ambient}:${trans}:${!!o.doubleSided}:${!!o.sway}:${o.season ?? ''}:${o.see ?? ''}:${o.bars ? 'bars' : ''}`;
     return m;
 }
 
@@ -113,7 +116,33 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
         }`);
 }
 
+/** Cuts away what lies between the bars of a pane (its u from BARS_U on, in metres; everything else has less). How much of a pixel the bars cover is
+ *  worked out, not looked up at its middle, or they would crawl and shimmer: near by each is whole, a little way off it is a pixel wide, and where they
+ *  stand closer than three pixels so many pixels stay as they would cover, in a dither that stands still. */
+function barsOnly(s: WebGLProgramParametersWithUniforms) {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBars;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBars = uv.x;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying float vBars;
+        // how much of the way from the first to x is bars, each this share of the way from one to the next
+        float barsTo( float x, float bar ) { return floor( x ) * bar + clamp( fract( x ) - 0.5 + 0.5 * bar, 0.0, bar ); }`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float barsAt = ( vBars - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)}, barsWide = max( fwidth( barsAt ), 1e-4 );
+        if ( vBars > ${(BARS_U - 0.5).toFixed(1)} ) {
+            float bar = clamp( barsWide, 0.14, 0.3 ), cover = ( barsTo( barsAt + 0.5 * barsWide, bar ) - barsTo( barsAt - 0.5 * barsWide, bar ) ) / barsWide;
+            float dither = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) );
+            if ( cover <= mix( 0.5, dither, smoothstep( 0.3, 0.5, barsWide ) ) ) discard;
+        }`);
+}
+
 /** Plain vertex-coloured material for man-made things (lamps, signs, benches, fences): cut away round the player. */
-export function propMaterial(ambient = 0.4) {
-    return vegetationMaterial({ ambient, see: 'pixel' });
+export function propMaterial(ambient = 0.4, bars = false) {
+    return vegetationMaterial({ ambient, see: 'pixel', bars });
+}
+
+/** The shadows of a mesh with panes of bars in it: the posts and the rails throw theirs, the bars are too thin for the map to hold. */
+export function barsShadow() {
+    const m = new MeshDepthMaterial();
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif ( uv.x > ${(BARS_U - 0.5).toFixed(1)} ) transformed = vec3( 0.0 );`); };
+    m.customProgramCacheKey = () => 'bars-shadow';
+    return m;
 }

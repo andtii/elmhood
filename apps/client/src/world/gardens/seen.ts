@@ -82,7 +82,7 @@ function thing(kind: PlantKind, p: XZ, yaw: number, v: number, high?: number): T
 
 /** The barrier a stretch or a side is; null when it is none that is drawn as one. */
 export const barrier = (s: Boundary | Edging | Stretch): Omit<GardenFence, 'pts' | 'v'> | null =>
-    'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.rails && 'rails' } : 'wall' in s ? { kind: 'wall', h: s.wall, colour: s.colour } : null;
+    'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.iron ? 'iron' : s.rails && 'rails', ...(s.on && { on: s.on }), ...(s.pillars && { pillars: s.pillars }) } : 'wall' in s ? { kind: 'wall', h: s.wall, colour: s.colour } : null;
 
 /** How far apart things in a row stand, for each metre they are high (flowers: whatever they are). */
 const GAP = { stone: 1.25, bush: 1 };
