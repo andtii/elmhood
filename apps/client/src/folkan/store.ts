@@ -6,6 +6,7 @@
 // too (`/folkan?img=<id>`), never from the house's site.
 import { FOLKAN_PATH, type FolkanShow } from '@elmhood/protocol';
 import { poll, type Poller } from '../net/poll.ts';
+import { Pictures } from '../world/pictures.ts';
 
 /** The server's cache holds the week; this only notices a new read. */
 const POLL_MS = 3 * 3600000;
@@ -16,14 +17,18 @@ export const folkanData = {
     shows: [] as FolkanShow[],
     /** 'live', 'loading', 'down', 'offline' (our server didn't answer), 'none' before the first answer */
     source: 'none',
+    /** another one when there is something else to show: a programme, or its pictures */
     version: 0,
 };
 
 const listeners = new Set<() => void>();
 let poller: Poller | null = null;
 
+const told = () => { folkanData.version++; for (const f of listeners) f(); };
+
 async function ask(): Promise<number | void> {
     let retry: number | undefined;
+    const was = JSON.stringify([folkanData.source, folkanData.shows]);
     try {
         const r = await fetch(FOLKAN_PATH, { cache: 'no-store' });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -37,12 +42,12 @@ async function ask(): Promise<number | void> {
         if (folkanData.source !== 'live') { folkanData.shows = []; folkanData.source = 'offline'; }
         retry = RETRY_MS;
     }
-    folkanData.version++;
-    for (const f of listeners) f();
+    // (the same answer again, every 20 s while the server fetches, is nothing to paint the wall anew for)
+    if (JSON.stringify([folkanData.source, folkanData.shows]) !== was) told();
     return retry;
 }
 
-/** Call `changed` after every answer while mounted; returns a function that stops it. */
+/** Call `changed` when there is something else to show, while mounted; returns a function that stops it. */
 export function watchFolkan(changed: () => void): () => void {
     listeners.add(changed);
     poller ??= poll(ask, POLL_MS);
@@ -52,20 +57,8 @@ export function watchFolkan(changed: () => void): () => void {
     };
 }
 
-const pictures = new Map<string, HTMLImageElement | null>();
+const pictures = new Pictures(() => told());
 
-/** A show's picture once it has loaded (from our own server, so the canvas may read it); `loaded` is
- *  called when one that was asked for comes. Null while loading or when it failed. */
-export function folkanPicture(show: FolkanShow, loaded: () => void): HTMLImageElement | null {
-    const url = show.image;
-    if (!url) return null;
-    const had = pictures.get(url);
-    if (had !== undefined) return had?.complete && had.naturalWidth ? had : null;
-    const img = new Image();
-    img.decoding = 'async';
-    pictures.set(url, img);
-    img.onload = () => loaded();
-    img.onerror = () => { pictures.set(url, null); };
-    img.src = url;
-    return null;
-}
+/** A show's picture once it has come (from our own server, so the canvas may read it), else null; those who watch are told
+ *  when the ones asked for have. */
+export const folkanPicture = (show: FolkanShow): HTMLImageElement | null => (show.image ? pictures.get(show.image) : null);
