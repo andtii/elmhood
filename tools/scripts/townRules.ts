@@ -514,8 +514,8 @@ export function overlapFaults(tile: string, plan: Plan, houses: readonly House[]
 export type Door = { x: number; z: number; nx: number; nz: number };
 /** A door more than this over what is before it, or under it (m), is one nobody walks through. */
 const STEP_UP = 0.6, BURIED = 0.4;
-/** A building's front door (null: it has none): `sill` its foot, `before` the height of what one steps out on, `street` the nearest
- *  point of a street, `wall` what stands in the way before it. */
+/** A building's front door (null: it has none): `sill` its foot, `before` the height of what one steps out on, `street` where
+ *  its street is, `wall` what stands in the way before it. */
 export function doorFaults(tile: string, b: House, middle: XZ, door: Door | null, at: { sill: number; before: number; street?: XZ; wall?: string }): Fault[] {
     if (!door) return [{ kind: 'no-door', tile, x: middle[0], z: middle[1], size: 1, what: `${called(b)} has no door` }];
     const out: Fault[] = [], add = (kind: Kind, size: number, what: string) => out.push({ kind, tile, x: door.x, z: door.z, size, out: [door.nx, door.nz], what: `${called(b)}: ${what}` });
@@ -524,7 +524,8 @@ export function doorFaults(tile: string, b: House, middle: XZ, door: Door | null
     if (-up > BURIED) add('door-buried', -up, `the ground is ${(-up).toFixed(1)} m up the door`);
     if (at.wall) add('door-wall', 1, `the door opens into ${at.wall}`);
     if (at.street) {
-        const dx = at.street[0] - door.x, dz = at.street[1] - door.z, d = Math.hypot(dx, dz);
+        // (from the house's middle: a door in the gable of a house close by its street is sideways to it, not away)
+        const dx = at.street[0] - middle[0], dz = at.street[1] - middle[1], d = Math.hypot(dx, dz);
         if (d > 1 && (dx * door.nx + dz * door.nz) / d < -0.3) add('door-away', 1, 'the front door turns its back on the street');
     }
     return out;

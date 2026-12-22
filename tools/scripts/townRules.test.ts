@@ -155,6 +155,8 @@ test('doors: none, in the air, in the ground, into a wall, away from the street'
     const d = { x: 15, z: 10, nx: 0, nz: -1 }, at = (o: object) => kinds(doorFaults(T, house(), [15, 15], d, { sill: 101, before: 101, ...o }));
     assert.deepEqual(kinds(doorFaults(T, house(), [15, 15], null, { sill: 0, before: 0 })), ['no-door']);
     assert.deepEqual([{}, { before: 100 }, { before: 102 }, { wall: 'a fence' }, { street: [15, 40] }, { street: [15, 0] }].map(at), [[], ['door-air'], ['door-buried'], ['door-wall'], ['door-away'], []]);
+    // in the gable of a house close by its street: sideways, from the house's middle
+    assert.deepEqual(kinds(doorFaults(T, house(), [15, 15], { x: 25, z: 15, nx: 1, nz: 0 }, { sill: 101, before: 101, street: [15, 8] })), []);
 });
 
 test('a path that stops short of the street, one that ends in nothing, one that comes to a door', () => {
