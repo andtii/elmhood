@@ -7,6 +7,8 @@ import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
 import { binsOf, type Bins } from '../places/routine.ts';
+import { stallsOf, type Stall } from '../parking/parked.ts';
+import { carsAt, garagesOf } from './gardens/garageDrives.ts';
 import { lampsAside, setAside, type Aside } from './props/lampsAside.ts';
 import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
@@ -28,6 +30,8 @@ export type TileJob = {
 export type TileWork = {
     /** where its houses have their wheelie bins (places/Routine.tsx draws them) */
     bins: Bins[];
+    /** the places before garages where a car may stand: on a drive (parking/nearby.ts) */
+    garageCars: Stall[];
     /** the lamps that stand elsewhere than the tile's data has them, out of the gardens' ways */
     lamps: Aside;
     gardens: Garden[];
@@ -77,9 +81,10 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     tg.computeVertexNormals();
 
     const site = siteOf(t, streets ? standingIn(streets) : []);
-    const gardens = garden ? planGardens(t, (id) => skip.has(id), site) : [];
+    const gardens = garden ? planGardens(t, (id) => skip.has(id), site, garagesOf(streets)) : [];
     // a garage with a car parked before it (parking/) has that one
-    if (streets) clearBays(gardens, streets);
+    const garageCars = streets && garden ? carsAt(t, streets, gardens, site) : [];
+    if (streets) clearBays(gardens, streets, garageCars);
     const bins = binsOf(t, gardens), has = new Set(bins.map((b) => b.id));
     // (those seen are the same ones: drawn once)
     for (const g of gardens) if (has.has(g.id)) g.things = g.things.filter((x) => x.kind !== 'bins');
@@ -107,7 +112,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     groundStands(stands, g, surfaces);
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
-        bins, lamps, gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
+        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,

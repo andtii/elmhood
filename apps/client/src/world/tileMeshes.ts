@@ -13,6 +13,7 @@ import type { Cut } from './ground/surf.ts';
 import type { Gap } from './nature/gaps.ts';
 import { tileBins } from '../places/routine.ts';
 import { openings } from './gardens/ways.ts';
+import { garageCars } from '../parking/parked.ts';
 import { drawGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
@@ -58,7 +59,9 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     root.name = `tile ${t.id}`;
     const colliders = work.colliders, walls = colliders.length;   // (the parts' are thin: they come after)
     const disposables: { dispose(): void }[] = [];
-    const { gardens, mass, bins } = work;
+    const { gardens, mass, bins, garageCars: cars } = work;
+    garageCars.set(t.id, cars);
+    disposables.push({ dispose: () => { if (garageCars.get(t.id) === cars) garageCars.delete(t.id); } });
     tileBins.set(t.id, bins);
     disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); } });   // (not those of a newer drawing)
     work.mass = null;
