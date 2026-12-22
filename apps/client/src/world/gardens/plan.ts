@@ -22,7 +22,7 @@ export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' 
 export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: number; v: number; /** a tree's kind (nature/placement.ts), a fruit tree unless said */ hint?: string };
 export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
 /** A strip of paving from a to b. */
-export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean };
+export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean; /** it ends at the tile's edge, and its street lies farther on in the next one (ways.ts) */ open?: boolean };
 export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[] };
 
 /** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
@@ -343,12 +343,17 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
     }
     oneFence(out, (g) => !!houses.find((o) => o.id === g.id)!.garden);
     waysOut(out, site, t.bounds);
-    // a door that has no way straight out: a path round what stands there
+    // a door that has no way straight out, or only one out of the tile that ends in the grass there: a path round what stands there
     for (const g of out) {
         const d = g.doors?.[0], b = houses.find((o) => o.id === g.id)!;
-        if (!d || b.garden || g.strips.some((s) => distToLine([d.x, d.z], [s.a, s.b]) < s.w / 2 + 0.3)) continue;
-        const start: XZ = [d.x + d.nx! * 0.9, d.z + d.nz! * 0.9], pts = wayOut(site, t.bounds, out, g, start, 1.1);
+        const loose = g.strips.some((s) => s.kind === 'path' && s.open);
+        if (!d || b.garden || !loose && g.strips.some((s) => distToLine([d.x, d.z], [s.a, s.b]) < s.w / 2 + 0.3)) continue;
+        const start: XZ = [d.x + d.nx! * 0.9, d.z + d.nz! * 0.9], pts = wayOut(site, t.bounds, out, g, start, 1.1, g.strips.filter((s) => !s.open && (!loose || s.kind === 'drive')));
         if (!pts) continue;
+        // (not half round the block, along the very street the straight way comes to in the next tile)
+        const long = (l: readonly XZ[]) => l.slice(1).reduce((n, p, i) => n + dist(l[i]!, p), 0), straight = g.strips.filter((s) => s.kind === 'path').reduce((n, s) => n + dist(s.a, s.b), 0);
+        if (loose && long(pts) > 1.4 * straight + 6) continue;
+        if (loose) g.strips = g.strips.filter((s) => s.kind !== 'path');
         const v = chance(b.id, 'path'), all: XZ[] = [[d.x, d.z], ...pts];
         for (let i = 1; i < all.length; i++) g.strips.push({ a: all[i - 1]!, b: all[i]!, w: 1.1, kind: 'path', v });
     }
