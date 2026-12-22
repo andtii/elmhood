@@ -1,17 +1,22 @@
 // Coop, Norra Esplanaden 7 (OSM w552162737): a one-storey supermarket block filling the space
 // between Norra Esplanaden and Hantverksgatan.
-//   - Walls: white render, with a tall ribbed white metal parapet above and a green stripe at its foot.
+//   - Walls on the shop fronts' side: white render, with a tall ribbed white metal parapet above and a green stripe at its foot.
 //   - The Norra Esplanaden front, south to north:
 //       - Coop: dark poster windows, the opening hours and the entrance;
 //       - Formhult: a big glazed shop with its black square sign;
 //       - Longview: a restaurant with a black-fenced terrace.
-//   - Green "coop" letters on the parapet at both ends of the front and on the Hantverksgatan side.
+//   - Green "coop" letters on the parapet at both ends of the front.
+//   - The back towards Hantverksgatan (back.ts): brick and ribbed metal, the loading door, the staff's door.
+//   - The side towards the car park (carpark.ts): the lean-to, the entrance under its canopy, two flagpoles.
 //   - A flat roof inside the parapet.
-// See refs.md. The generated massing stays as the physics collider.
+// See refs.md. Its collider is the generated massing with the lean-to and the flagpoles.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, flatRoof, footprintUV, frameBox, mansardFace, ringWalls, shopfront } from '@elmhood/town-kit';
+import { addBuilding, CladWall, LocalFrame, MeshBuilder, Signs, type GenBuilding, type TileWall, type Wall, createBuildingMaterial, flatRoof, footprintUV, frameBox, mansardFace, ringWalls, shopfront } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
+import { environment } from '../../../../../apps/client/src/sky/environment.ts';
+import { drawBack } from './back.ts';
+import { carParkSolid, drawCarPark } from './carpark.ts';
 
 const C = {
     render: new Color('#eceae4'),
@@ -27,6 +32,18 @@ const C = {
 
 const GLASS = 3.0, BAND = 3.6, PAR = 5.7;          // glazing top, the fascia band's top, the parapet's top
 
+/** The walls towards the street behind and the car park: clad, and straight up. */
+const clad = (w: TileWall) => w.nv > 0.9 || w.nu > 0.3;
+/** Of those, the one behind the lean-to. */
+const isWest = (w: TileWall) => w.nu > 0.9 && w.ov > 10;
+
+export function collider(g: GenBuilding) {
+    const m = new MeshBuilder(), f = LocalFrame.of(g);
+    addBuilding(m, g);
+    carParkSolid(m, f, ringWalls(new MeshBuilder(), f, footprintUV(g as never)).find(isWest)!);
+    return m.trimesh();
+}
+
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;
     const f = LocalFrame.of(g);
@@ -36,7 +53,8 @@ export default component<BuildingDetailProps>((ctx) => {
     const z0 = ground(0, -24) + 0.05, y = (h: number) => z0 + h;
     const ring = footprintUV(g as never);
     const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
-    const walls = ringWalls(body, f, ring);
+    // those with cladding go straight up; the others have the ribbed parapet
+    const walls = ringWalls(body, f, ring).map((w) => (clad(w) ? new CladWall(body, f, w.ou, w.ov, w.tu, w.tv, w.nu, w.nv, w.len) : w));
 
     // the wall under a point (u, v) of the outline, and how far along it the point is
     const on = (u: number, v: number): [TileWall, number] => {
@@ -56,6 +74,7 @@ export default component<BuildingDetailProps>((ctx) => {
 
     // ---- walls, the band and the ribbed parapet all round ----
     for (const w of walls) {
+        if (clad(w)) continue;
         w.plain(0, w.len, y(0.25), y(BAND), C.render);
         w.plain(0, w.len, low, y(0.25), C.plinth);
     }
@@ -63,11 +82,14 @@ export default component<BuildingDetailProps>((ctx) => {
     const par = ring.map((p, i) => {
         const prev = ring[(i + ring.length - 1) % ring.length], next = ring[(i + 1) % ring.length];
         const n = (a: number[], b: number[]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
-        const n0 = n(prev, p), n1 = n(p, next), k = 1 + n0[0] * n1[0] + n0[1] * n1[1];
-        return [p[0] - (n0[0] + n1[0]) * inset / k, p[1] - (n0[1] + n1[1]) * inset / k] as [number, number];
+        const n0 = n(prev, p), n1 = n(p, next), c = n0[0] * n1[0] + n0[1] * n1[1];
+        const i0 = clad(walls[(i + ring.length - 1) % ring.length]!) ? 0 : inset, i1 = clad(walls[i]!) ? 0 : inset;
+        const k0 = (i0 - i1 * c) / (1 - c * c), k1 = (i1 - i0 * c) / (1 - c * c);
+        return [p[0] - n0[0] * k0 - n1[0] * k1, p[1] - n0[1] * k0 - n1[1] * k1] as [number, number];
     });
     for (let i = 0; i < ring.length; i++) {
         const j = (i + 1) % ring.length;
+        if (clad(walls[i]!)) continue;
         mansardFace(body, f, ring[i], ring[j], par[i], par[j], y(BAND + 0.3), y(PAR), C.rib, C.ribLine);
         const w = walls[i];
         w.block(0, w.len, y(BAND), y(BAND + 0.3), 0, 0.04, C.render);
@@ -121,29 +143,21 @@ export default component<BuildingDetailProps>((ctx) => {
             frameBox(body, f, pu - 0.9, pu + 0.9, pv - 0.9, pv + 0.9, y(gy + 2.3), y(gy + 2.35), new Color('#d9d4c8'));
         }
     }
-    // the parapet's coop letters, and the green stripe over the whole front
-    const coop = (w: TileWall, a: number, size = 1.4) =>
-        signs.add([w.at(a - size * 1.5, y(BAND + 0.75), 0.06), w.at(a + size * 1.5, y(BAND + 0.75), 0.06)], size, { bg: null, fg: '#139447', font: '"Arial Rounded MT Bold", "Helvetica Rounded", Arial, sans-serif', weight: '800', lines: [{ text: 'coop' }] });
+    // the coop letters: on the parapet, and on the back
+    const coop = (w: Wall, a: number, yy = y(BAND + 0.75), size = 1.4, out = 0.06) =>
+        signs.add([w.at(a - size * 1.5, yy, out), w.at(a + size * 1.5, yy, out)], size, { bg: null, fg: '#139447', font: '"Arial Rounded MT Bold", "Helvetica Rounded", Arial, sans-serif', weight: '800', lines: [{ text: 'coop' }] });
     { const [w, a0] = run(22, -23.3, 22, -23.3); coop(w, a0); }
     { const [w, a0] = run(-27, -21.47, -27, -21.47); coop(w, a0); }
 
-    // ---- the Hantverksgatan side: a white wall with two poster frames and the letters ----
+    // ---- the back, towards Hantverksgatan ----
     {
-        const [w, a] = on(18, 23.38);
-        coop(w, a, 1.2);
-        for (const d of [-5, -1.6]) {
-            w.block(a + d, a + d + 2.4, y(0.9), y(2.6), 0, 0.06, C.frame);
-            w.block(a + d + 0.08, a + d + 2.32, y(0.98), y(2.52), 0.06, 0.07, new Color(d < -2 ? '#d9b44a' : '#c8553d'));
-        }
-        w.door(a - 9, y(0.05), 1.8, 2.6, { colour: new Color('#7d8084'), casing: C.frame, glazed: 0, crown: false });
+        const w = on(0, 23.38)[0] as CladWall;
+        drawBack(body, w, signs, low, y(PAR), (a) => ground(...w.uv(a, 0.6)), coop);
     }
-    // ---- the south side: the goods entrance and a few windows ----
+    // ---- the side towards the car park ----
     {
-        const [w, a] = on(25.8, -10);
-        w.door(a, y(0.05), 3.2, 3.0, { colour: new Color('#a7a9ab'), casing: C.frame, glazed: 0, crown: false });
-        for (let k = 0; k < 6; k++) w.block(a - 1.6, a + 1.6, y(0.05 + k * 0.5), y(0.07 + k * 0.5), 0.02, 0.03, C.ribLine);
-        const [w2, b] = on(25.8, -18);
-        w2.door(b, y(0.05), 1.0, 2.2, { colour: new Color('#7d8084'), casing: C.frame, glazed: 0, crown: false });
+        const [west, door, ...rest] = walls.filter((w): w is CladWall => clad(w) && w !== on(0, 23.38)[0]);
+        drawCarPark({ m: body, signs, low, top: y(PAR), ground, coop, yard: { m: body, solid: new MeshBuilder(), y: ctx.props.heightAt, month: Number(environment.date.slice(5, 7)) } }, f, west!, door!, rest);
     }
 
     // ---- assemble ----------------------------------------------------------------------------

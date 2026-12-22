@@ -74,7 +74,7 @@ export default component<BuildingDetailProps>((ctx) => {
         back.plain(0, aw, y(PL), ys + 0.6, C.brick);
         back.door(aw / 2, y(PL), 1.6, 2.3, { colour: C.glass, casing: C.white, glazed: 0.85, sash: C.white, crown: false });
         back.done();
-        for (const s of [0, aw]) front.block(mid - aw / 2 + s - (s ? 0.05 : 0), mid - aw / 2 + s + (s ? 0 : 0.05), y(PL), ys, -D, 0, C.brick);
+        for (const s of [0, aw]) front.block(mid - aw / 2 + s - (s ? 0.05 : 0), mid - aw / 2 + s + (s ? 0 : 0.05), y(PL), ys - 0.03, -D, 0, C.brick);
         front.block(mid - aw / 2, mid + aw / 2, ys - 0.02, ys, -D, 0, C.white);
         front.block(mid - aw / 2, mid + aw / 2, low + 0.3, y(PL), -D, 0, C.plinth);
         for (const s of [-1, 1]) {
@@ -115,8 +115,8 @@ export default component<BuildingDetailProps>((ctx) => {
             if (frontRange) windowWithSill(w, a, y(PL + G + 0.6), 1.2, 1.4, win(2), C.white);
         }
     }
-    downpipe(front, 0.2, low + 0.3, e, C.roof);
-    downpipe(front, front.len - 0.2, low + 0.3, e, C.roof);
+    downpipe(front, 0.2, low + 0.3, e - 0.02, C.roof);
+    downpipe(front, front.len - 0.2, low + 0.3, e - 0.02, C.roof);
 
     // ---- roofs: the front range hipped, the back wings flat ----
     const W = (UE - UF) / 2;

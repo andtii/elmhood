@@ -128,8 +128,8 @@ export default component<BuildingDetailProps>((ctx) => {
             // the middle: the round-arched door with steps and stone posts, a window over it, the pediment
             archWindow(front, ac, y(4.2), 1.1, 1.55, win(2, 1.0), C.trim, C.glass, C.trim);
             front.door(ac, y(0.55), 1.3, 2.3, { colour: C.door, casing: C.trim, glazed: 0, crown: false });
-            wallFan(front, ac, y(2.85), 0.75, 0, Math.PI, 0.02, C.trim);
-            wallFan(front, ac, y(2.85), 0.62, 0, Math.PI, 0.03, C.door);
+            wallFan(front, ac, y(2.85), 0.75, 0, Math.PI, 0.036, C.trim);
+            wallFan(front, ac, y(2.85), 0.62, 0, Math.PI, 0.045, C.door);
             steps(front, ac - 1.3, ac + 1.3, gy(uc), y(0.55) - 0.02, C.stone, 0.3);
             for (const s of [-1, 1]) { const [u, v] = front.uv(ac + s * 2.0, 1.4); frameBox(body, f, u - 0.3, u + 0.3, v - 0.3, v + 0.3, y(gy(uc)), y(gy(uc) + 0.8), C.stone); }
             const pw = 4.6, ph = 2.1;
@@ -152,7 +152,7 @@ export default component<BuildingDetailProps>((ctx) => {
                 d.plain(0, 1.2, e + 0.6, e + 1.6, C.trim);
                 wallFan(d, 0.6, e + 1.6, 0.6, 0, Math.PI, 0, C.trim);
                 wallFan(d, 0.6, e + 1.1, 0.33, 0, Math.PI * 2, 0.02, C.glass, 14);
-                frameBox(body, f, u - 0.65, u + 0.65, v - 1.2, v, e + 1.6, e + 1.75, C.metal);
+                frameBox(body, f, u - 0.65, u + 0.65, v - 1.2, v - 0.02, e + 1.6, e + 1.75, C.metal);
                 d.done();
             }
             for (const du of [-6, 6]) frameBox(body, f, uc + du - 0.4, uc + du + 0.4, 11.5, 12.5, ridge - 1.2, ridge + 1.0, C.cream);
@@ -164,12 +164,15 @@ export default component<BuildingDetailProps>((ctx) => {
             const e = y(EAVE.S), Fh = 2.8, a0 = fa(UM1), a1 = fa(36.35);
             for (let lv = 0; lv < 3; lv++) front.block(a0, a1, y(0.55 + lv * Fh) - 0.05, y(0.55 + lv * Fh) + 0.05, 0, 0.04, C.trim);
             // recessed balconies in the middle bay, windows either side
-            const bm = (a0 + a1) / 2;
+            const bm = (a0 + a1) / 2, shade = C.beige.clone().multiplyScalar(0.8);
             for (let lv = 0; lv < 3; lv++) {
                 const yb = y(0.6 + lv * Fh);
-                front.block(bm - 2.2, bm + 2.2, yb, yb + Fh - 0.2, -0.02, 0.0, C.beige.clone().multiplyScalar(0.8));
-                front.door(bm + 1.0, yb + 0.05, 0.9, 2.15, { colour: C.white, casing: C.white, glazed: 0.7, sash: C.white, crown: false });
-                windowWithSill(front, bm - 1.0, yb + 0.9, 1.2, 1.3, win(2), C.white);
+                front.holes.push([bm - 2.2, bm + 2.2, yb, yb + Fh - 0.2]);                   // the bay's own, darker wall
+                const bay = new TileWall(body, f, ...front.uv(bm - 2.2), front.tu, front.tv, front.nu, front.nv, 4.4);
+                bay.plain(0, 4.4, yb, yb + Fh - 0.2, shade);
+                bay.door(3.2, yb + 0.05, 0.9, 2.15, { colour: C.white, casing: C.white, glazed: 0.7, sash: C.white, crown: false });
+                windowWithSill(bay, 1.2, yb + 0.9, 1.2, 1.3, win(2), C.white);
+                bay.done();
                 front.block(bm - 2.3, bm + 2.3, yb - 0.15, yb, 0, 1.3, C.trim);
                 latticeRail(body, front, bm, yb, 4.5, 1.0, C.rail, 1.28);
                 for (const a of [a0 + 1.6, a1 - 1.6]) windowWithSill(front, a, yb + 0.9, 1.2, 1.35, win(2), C.white);

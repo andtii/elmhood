@@ -110,14 +110,14 @@ export default component<BuildingDetailProps>((ctx) => {
         const t0 = fromEast(2.4), t1 = fromEast(9.6), a0 = Math.min(t0, t1), a1 = Math.max(t0, t1), dy = y(0.3);
         north.block(a0, a1, ground(UE - 6, VN - 1.5) - 0.1, dy, 0, 2.2, C.deck);
         barRail(north, a0, a1, dy, 0.95, 2.2, C.iron, 0.11, 1.8);
-        downpipe(north, fromEast(n - 0.2), low + 0.3, e, C.roof);
+        downpipe(north, fromEast(n - 0.2), low + 0.3, e - 0.02, C.roof);
     }
     // ---- Hantverksgatan: the round-headed café windows and the floors above ----
     {
         const n = east.len, fromCorner = (d: number) => (east.uv(0, 0)[1] < 0 ? d : n - d);
         for (const d of [1.3, 5.2]) archWindow(east, fromCorner(d), y(PL + 0.75), 1.5, 2.25, win(1), C.frame, C.glass, C.sill);
         for (const d of [1.3, 3.7, 6.0]) if (d < n - 0.5) upper(east, fromCorner(d), 0.95);
-        downpipe(east, fromCorner(n - 0.2), low + 0.3, e, C.roof);
+        downpipe(east, fromCorner(n - 0.2), low + 0.3, e - 0.02, C.roof);
         for (const s of [0, 1]) body.tri(
             [east, west][s].at(0, e, 0.002), [east, west][s].at([east, west][s].len, e, 0.002), [east, west][s].at([east, west][s].len / 2, e + (VS - VN) / 2 * 0.62, 0.002), C.render, [east, west][s].n);
     }

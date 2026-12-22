@@ -42,9 +42,10 @@ export default component<BuildingDetailProps>((ctx) => {
     const e = y(EAVE), W = (VW - VE) / 2, ridge = e + W * PITCH;
     const win = (sashes: number): WindowOptions => ({ casing: C.frame, sash: C.frame, casingW: 0.06, transom: null, sashes, crown: false, recess: 0.15 });
     const surround = (w: typeof walls[number], a: number, y0: number, wd: number, h: number) => {
-        w.block(a - wd / 2 - 0.22, a - wd / 2, y0, y0 + h + 0.22, 0, 0.05, C.cream);
-        w.block(a + wd / 2, a + wd / 2 + 0.22, y0, y0 + h + 0.22, 0, 0.05, C.cream);
-        w.block(a - wd / 2, a + wd / 2, y0 + h, y0 + h + 0.22, 0, 0.05, C.cream);
+        const s = wd / 2 + 0.01;                                                         // off the frame's own edges
+        w.block(a - s - 0.21, a - s, y0, y0 + h + 0.22, 0, 0.05, C.cream);
+        w.block(a + s, a + s + 0.21, y0, y0 + h + 0.22, 0, 0.05, C.cream);
+        w.block(a - s, a + s, y0 + h + 0.01, y0 + h + 0.22, 0, 0.05, C.cream);
     };
     for (const w of walls) {
         w.plain(0, w.len, low, y(PL), C.plinth);
@@ -76,8 +77,8 @@ export default component<BuildingDetailProps>((ctx) => {
             surround(north, a, y(PL), 1.9, 2.45);
         }
         const sa = L * 0.53;
-        north.block(sa - 1.3, sa + 1.3, y(PL + 2.52), y(PL + 3.0), 0, 0.05, C.black);
-        signs.add([north.at(sa - 1.22, y(PL + 2.58), 0.06), north.at(sa + 1.22, y(PL + 2.58), 0.06)], 0.36, { bg: null, fg: '#f4f2ec', font: 'Arial, sans-serif', weight: '700', lines: [{ text: 'ÄLMHULT ART CENTER' }] });
+        north.block(sa - 1.3, sa + 1.3, y(PL + 2.52), y(PL + 3.0), 0, 0.08, C.black);
+        signs.add([north.at(sa - 1.22, y(PL + 2.58), 0.09), north.at(sa + 1.22, y(PL + 2.58), 0.09)], 0.36, { bg: null, fg: '#f4f2ec', font: 'Arial, sans-serif', weight: '700', lines: [{ text: 'ÄLMHULT ART CENTER' }] });
         north.block(sa - 0.3, sa + 0.3, y(PL + 1.0), y(PL + 1.8), 0, 0.04, new Color('#d9d4c9'));   // the poster case
         for (const s of [-1, 1]) {
             archWindow(north, L / 2 + s * 0.5, e + 0.45, 0.55, 0.9, win(1), C.cream, C.glass);

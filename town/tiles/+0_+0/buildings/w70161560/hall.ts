@@ -73,7 +73,7 @@ export const COUNTER = { x: -1.9, z: -6.6, r0: 3.7, r1: 4.0, parts: [[35, 78, 1.
 /** The two columns (x, z) and their width. */
 export const COLUMNS = { at: [[-6.3, -2.6], [7.1, -2.6]], w: 0.36 } as const;
 /** Chairs (x, z, the way they face), the round table and the palms (x, z, height). */
-export const CHAIRS = [[4.9, 3.75, 112], [4.5, 2.65, 83], [-6.6, 3.95, 216]] as const;
+export const CHAIRS = [[4.9, 3.75, 112], [4.5, 2.65, 83], [-6.6, 3.95, 330]] as const;
 export const TABLE = [5.75, 3.3] as const;
 export const PALMS = [[7.75, 4.2, 1.5], [-7.75, -4.2, 1.5], [2.25, -4.3, 1.3]] as const;
 /** Historiken's palms (lobby frame): either side of the gable's sign, which hangs round z SIGN_Z. */
