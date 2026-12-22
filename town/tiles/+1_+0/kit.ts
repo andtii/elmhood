@@ -2,6 +2,7 @@
 // frame, walls, signs, meshes and cleaning up), rows of windows and shop glazing.
 import { Color, Group, Mesh } from 'three';
 import {
+    lowestRound,
     LocalFrame, MeshBuilder, SignSheet, createBuildingMaterial, footprintUV, glaze, ringWalls,
     type GenBuilding, type TileWall, type UV, type Wall, type WindowOptions,
 } from '@elmhood/town-kit';
@@ -34,7 +35,7 @@ export function handBuilding(ctx: Ctx, name: string, draw: (b: Build) => void): 
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const ring = footprintUV(g) as UV[];
     const walls = ringWalls(body, f, ring);
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.4;
+    const low = lowestRound(ring, ground) - 0.4;
     const facing = (nu: number, nv: number) => walls.filter((w) => w.nu * nu + w.nv * nv > 0.95).sort((p, q) => q.len - p.len)[0];
     draw({ g, f, body, signs, ring, walls, low, ground, facing });
     for (const w of walls) w.done();
@@ -59,7 +60,7 @@ export function handBuildingInParts(ctx: Ctx, name: string, id: string, draw: (b
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
     const ring = footprintUV(g) as UV[];
     const walls = ringWalls(body, f, ring);
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.4;
+    const low = lowestRound(ring, ground) - 0.4;
     const facing = (nu: number, nv: number) => walls.filter((w) => w.nu * nu + w.nv * nv > 0.95).sort((p, q) => q.len - p.len)[0];
     const group = new Group(), made: { dispose(): void }[] = [signs];
     ctx.onUnmounted(() => { for (const m of made) m.dispose(); });

@@ -19,7 +19,7 @@ const TURRET = 2.0;
 const GABLE = 19, DOORS = [8.64, 13.6, 23, 31.87];
 
 export default component<BuildingDetailProps>((ctx) => {
-    const group = handBuilding(ctx, 'Smålandspostens hus', ({ f, body, signs, ring, walls, low, facing }) => {
+    const group = handBuilding(ctx, 'Smålandspostens hus', ({ f, body, signs, ring, walls, low, ground, facing }) => {
         const front = facing(0, 1), koping = facing(-1, 0), L = front.len;
         const up: WindowOptions = { casing: C.pale, sash: C.red, casingW: 0.1, transom: 0.66, sashes: 2, crown: false, recess: 0.1 };
         const shop: WindowOptions = { ...up, casing: C.red, casingW: 0.07, transom: 0.75 };
@@ -36,8 +36,10 @@ export default component<BuildingDetailProps>((ctx) => {
         for (const a of [2.6, 5.6, 8.7, 11.8, 14.6, 23.5, 26.6, 29.6, 32.4]) front.window(a, 4.15, 1.05, 1.75, up);
         for (const d of [-1.6, 0, 1.6]) front.window(GABLE + d, 4.15, 0.85, 1.75, up);
         for (const a of [2.3, 5.4, 11.1, 16.4, 19.6, 26, 28.9]) front.window(a, 0.9, 1.6, 1.8, shop);
-        for (const d of DOORS) front.door(d, -0.15, 1.15, 2.6, { colour: C.door, casing: C.red, casingW: 0.08, glazed: 0.45, crown: false, fanlight: 0.35 });
-        for (const d of DOORS) front.block(d - 0.8, d + 0.8, low, -0.15, 0, 0.45, C.plinth);
+        // (the pavement climbs along the front: there a door stands on it)
+        const sill = (d: number) => Math.max(-0.15, ground(...front.uv(d, 0.4)) + 0.05);
+        for (const d of DOORS) front.door(d, sill(d), 1.15, 2.6, { colour: C.door, casing: C.red, casingW: 0.08, glazed: 0.45, crown: false, fanlight: 0.35 });
+        for (const d of DOORS) front.block(d - 0.8, d + 0.8, low, sill(d), 0, 0.45, C.plinth);
         // the metal canopy, round the corner into Köpmangatan
         for (const w of [front, koping]) {
             mansardFace(body, f, w.uv(-0.55, 0.55), w.uv(w.len + (w === koping ? 0.55 : 0), 0.55), w.uv(0, 0.04), w.uv(w.len, 0.04), 2.98, 3.75, C.canopy, C.rib);
