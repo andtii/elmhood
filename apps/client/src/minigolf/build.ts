@@ -3,10 +3,10 @@
 // tee mat and sign. Everything into one MeshBuilder in world coordinates.
 import { Color, ShapeUtils, Vector2 } from 'three';
 import { bar, lathe, LocalFrame, type MeshBuilder, type V3 } from '@elmhood/town-kit';
-import type { Hole, HolePlace, P2 } from './course.ts';
-import { CUP_R, heightOf, lengthOf, segmentsOf, surfaceAt, WALL_H, WALL_W } from './sim.ts';
+import type { Hole, HolePlace, P2, Zone } from './course.ts';
+import { CUP_R, cupHeight, floorOf, heightOn, LEG_R, legsOf, lengthOf, lieHeight, postsOf, ready, SLAB, WALL_H, WALL_W, type Floor } from './sim.ts';
 import { board, type Labels } from './labels.ts';
-import { themeOf } from './themes.ts';
+import { themeOf, type Theme } from './themes.ts';
 
 /** How high the felt lies over the room's floor. */
 export const LANE_UP = 0.1;
@@ -56,14 +56,15 @@ function split(a: P2, b: P2, cc: P2, most: number, out: P2[][]) {
 }
 
 /** The felt's colour at (x, y). */
-function feltAt(h: Hole, x: number, y: number, felt: Color, felt2: Color): Color {
-    const s = surfaceAt(h, x, y);
+function feltAt(zones: readonly Zone[], x: number, y: number, felt: Color, felt2: Color): Color {
+    const s = floorOf(zones, x, y);
     if (s === 'sand') return SAND;
     if (s === 'snow') return SNOW;
     if (s === 'ice') return ICE;
     if (s === 'water') return WATER;
+    if (s === 'turn') for (const z of zones) if (z.k === 'turn' && Math.hypot(x - z.c[0], y - z.c[1]) <= z.c[2]) return Math.floor((Math.atan2(y - z.c[1], x - z.c[0]) / Math.PI + 1) * 6) % 2 === 0 ? felt : felt2;
     if (s === 'boost') {
-        for (const z of h.zones ?? []) if (z.k === 'boost' && x >= z.box[0] && x <= z.box[2] && y >= z.box[1] && y <= z.box[3]) {
+        for (const z of zones) if (z.k === 'boost' && x >= z.box[0] && x <= z.box[2] && y >= z.box[1] && y <= z.box[3]) {
             const l = Math.hypot(z.ax, z.ay) || 1, along = (x * z.ax + y * z.ay) / l, across = Math.abs((-x * z.ay + y * z.ax) / l - ((z.box[1] + z.box[3]) / 2 * z.ax - (z.box[0] + z.box[2]) / 2 * z.ay) / l);
             return Math.floor((along - across * 0.8) / 0.16) % 2 === 0 ? BELT2 : BELT;
         }
@@ -72,77 +73,92 @@ function feltAt(h: Hole, x: number, y: number, felt: Color, felt2: Color): Color
     return (Math.floor(x / 0.5) + Math.floor(y / 0.5)) % 2 === 0 ? felt : felt2;
 }
 
-/** The felt over every ring, cut fine enough to follow the ramps and the hills. */
-function felt(m: MeshBuilder, h: Hole, f: HoleFrame, col: Color, col2: Color) {
-    for (const ring of h.rings) {
+/** The felt of a floor, cut fine enough to follow its ramps, hills and banks. */
+function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, col: Color, col2: Color) {
+    const shaped = fl.zones.some((z) => z.k === 'climb' || z.k === 'trough' || z.k === 'funnel');
+    for (const ring of fl.rings) {
         const pts = ring.map(([x, y]) => new Vector2(x, y));
         const tris = ShapeUtils.triangulateShape(pts, []);
         const small: P2[][] = [];
-        for (const [i, j, k] of tris) split(ring[i]!, ring[j]!, ring[k]!, 0.22, small);
+        for (const [i, j, k] of tris) split(ring[i]!, ring[j]!, ring[k]!, shaped ? 0.13 : 0.22, small);
         for (const [a, b, d] of small) {
             const cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3;
-            const water = surfaceAt(h, cx, cy) === 'water' ? -0.025 : 0;
-            const P = (p: P2) => f.P(p[0], p[1], heightOf(h, p[0], p[1]) + water);
-            m.tri(P(a), P(d), P(b), feltAt(h, cx, cy, col, col2), [0, 1, 0]);
+            const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0;
+            const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) + water);
+            m.tri(P(a), P(d), P(b), feltAt(fl.zones, cx, cy, col, col2), [0, 1, 0]);
         }
     }
 }
 
-/** A wall along a segment, its top WALL_H over the felt (and the felt's edge down to the floor outside, for a ring). */
-function wall(m: MeshBuilder, h: Hole, f: HoleFrame, a: P2, b: P2, top: Color, side: Color, outer: boolean) {
+/** A wall along a segment, its top WALL_H over the felt, down to `low` (the ground) or, left out, to just under the felt. */
+function wall(m: MeshBuilder, fl: Floor, f: HoleFrame, a: P2, b: P2, top: Color, side: Color, low?: number, slab = 0.01) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (L < 1e-4) return;
     const n = Math.max(1, Math.ceil(L / 0.3)), nx = -(b[1] - a[1]) / L * WALL_W, ny = (b[0] - a[0]) / L * WALL_W;
     for (let i = 0; i < n; i++) {
         const p: P2 = [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n], q: P2 = [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n];
-        const hp = heightOf(h, p[0], p[1]), hq = heightOf(h, q[0], q[1]);
-        const lo = outer ? -LANE_UP - 0.01 : -0.01;
+        const hp = heightOn(fl, p[0], p[1]), hq = heightOn(fl, q[0], q[1]);
+        const lp = low === undefined ? hp - slab : Math.min(low, hp - 0.01), lq = low === undefined ? hq - slab : Math.min(low, hq - 0.01);
         const pl: V3 = f.P(p[0] + nx, p[1] + ny, hp + WALL_H), ql: V3 = f.P(q[0] + nx, q[1] + ny, hq + WALL_H);
         const pr: V3 = f.P(p[0] - nx, p[1] - ny, hp + WALL_H), qr: V3 = f.P(q[0] - nx, q[1] - ny, hq + WALL_H);
         m.quad(pl, ql, qr, pr, top, [0, 1, 0]);
-        m.quad(f.P(p[0] + nx, p[1] + ny, Math.min(hp, 0) + lo), f.P(q[0] + nx, q[1] + ny, Math.min(hq, 0) + lo), ql, pl, side, f.N(nx, ny, 0));
-        m.quad(qr, f.P(q[0] - nx, q[1] - ny, Math.min(hq, 0) + lo), f.P(p[0] - nx, p[1] - ny, Math.min(hp, 0) + lo), pr, side, f.N(-nx, -ny, 0));
-        if (i === 0) m.quad(f.P(p[0] - nx, p[1] - ny, lo), f.P(p[0] + nx, p[1] + ny, lo), pl, pr, side, f.N(-(b[0] - a[0]), -(b[1] - a[1]), 0));
-        if (i === n - 1) m.quad(f.P(q[0] + nx, q[1] + ny, lo), f.P(q[0] - nx, q[1] - ny, lo), qr, ql, side, f.N(b[0] - a[0], b[1] - a[1], 0));
+        m.quad(f.P(p[0] + nx, p[1] + ny, lp), f.P(q[0] + nx, q[1] + ny, lq), ql, pl, side, f.N(nx, ny, 0));
+        m.quad(qr, f.P(q[0] - nx, q[1] - ny, lq), f.P(p[0] - nx, p[1] - ny, lp), pr, side, f.N(-nx, -ny, 0));
+        if (i === 0) m.quad(f.P(p[0] - nx, p[1] - ny, lp), f.P(p[0] + nx, p[1] + ny, lp), pl, pr, side, f.N(-(b[0] - a[0]), -(b[1] - a[1]), 0));
+        if (i === n - 1) m.quad(f.P(q[0] + nx, q[1] + ny, lq), f.P(q[0] - nx, q[1] - ny, lq), qr, ql, side, f.N(b[0] - a[0], b[1] - a[1], 0));
     }
 }
 
-/** The lane's skirt: the felt's raised edge seen from the room, between the felt and the floor. */
-function skirt(m: MeshBuilder, h: Hole, f: HoleFrame, side: Color) {
-    for (const ring of h.rings) for (let i = 0; i < ring.length; i++) {
-        const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+/** A floor's side under its edge: down to the ground, or as thick as the slab of one on legs. */
+function skirt(m: MeshBuilder, fl: Floor, f: HoleFrame, side: Color) {
+    const legs = !!fl.deck.legs;
+    for (const ring of fl.rings) for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]!, b = ring[(i + 1) % ring.length]!, open = !!fl.deck.open?.includes(i);
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (L < 1e-4) continue;
-        const nx = -(b[1] - a[1]) / L * WALL_W, ny = (b[0] - a[0]) / L * WALL_W;
-        // whichever side is outside: try both, a closed box costs little
-        for (const s of [1, -1]) m.quad(f.P(a[0] + nx * s * 1.02, a[1] + ny * s * 1.02, -LANE_UP), f.P(b[0] + nx * s * 1.02, b[1] + ny * s * 1.02, -LANE_UP), f.P(b[0] + nx * s * 1.02, b[1] + ny * s * 1.02, 0), f.P(a[0] + nx * s * 1.02, a[1] + ny * s * 1.02, 0), side, f.N(nx * s, ny * s, 0));
+        const nx = -(b[1] - a[1]) / L * WALL_W, ny = (b[0] - a[0]) / L * WALL_W, n = Math.max(1, Math.ceil(L / 0.3));
+        // whichever side is outside: try both, a closed box costs little (an open edge has no wall over it: right under the edge)
+        for (const s of open ? [0] : [1, -1]) for (let j = 0; j < n; j++) {
+            const at = (k: number, h: number | null): V3 => { const x = a[0] + ((b[0] - a[0]) * k) / n, y = a[1] + ((b[1] - a[1]) * k) / n, g = heightOn(fl, x, y); return f.P(x + nx * s * 1.02, y + ny * s * 1.02, h === null ? (legs ? g - SLAB : -LANE_UP) : g + h); };
+            m.quad(at(j, null), at(j + 1, null), at(j + 1, 0), at(j, 0), side, f.N(nx * (s || 1), ny * (s || 1), 0));
+            if (open) m.quad(at(j + 1, null), at(j, null), at(j, 0), at(j + 1, 0), side, f.N(-nx, -ny, 0));
+        }
     }
+    if (!legs) return;
+    // the slab's underside, and its legs
+    const pts = fl.rings[0]!, tris = ShapeUtils.triangulateShape(pts.map(([x, y]) => new Vector2(x, y)), []);
+    for (const [i, j, k] of tris) { const P = (p: P2) => f.P(p[0], p[1], heightOn(fl, p[0], p[1]) - SLAB); m.tri(P(pts[i]!), P(pts[j]!), P(pts[k]!), side, [0, -1, 0]); }
+    for (const [x, y] of legsOf(fl)) bar(m, f.P(x, y, -LANE_UP), f.P(x, y, heightOn(fl, x, y) - SLAB), LEG_R, side, 6);
 }
+
+/** One floor with its walls. */
+function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, t: Pick<Theme, 'felt' | 'felt2' | 'top' | 'wall'>, edge: Color) {
+    felt(m, fl, f, t.felt, t.felt2);
+    skirt(m, fl, f, edge);
+    const round = fl.rings.reduce((n, r) => n + r.length, 0);
+    fl.walls.forEach((s, k) => { if (s[4] !== 1) wall(m, fl, f, [s[0]!, s[1]!], [s[2]!, s[3]!], t.top, t.wall, k < round && !fl.deck.legs ? -LANE_UP - 0.01 : undefined, k < round ? SLAB : 0.01); });
+}
+
+/** A floor that comes and goes (a bridge that falls), by itself: for its hole's look to move. */
+export function loneFloor(m: MeshBuilder, fl: Floor, f: HoleFrame, t: Theme) { floor(m, fl, f, t, t.wall); }
 
 /** What of a hole the player stands on and bumps into: the felt and its walls. */
 export function laneSolid(m: MeshBuilder, h: Hole, place: HolePlace) {
-    const f = new HoleFrame(place), grey = new Color('#777');
-    felt(m, h, f, grey, grey);
-    skirt(m, h, f, grey);
-    const ringSegs = h.rings.reduce((n, r) => n + r.length, 0);
-    for (const [k, s] of segmentsOf(h).entries()) wall(m, h, f, [s[0]!, s[1]!], [s[2]!, s[3]!], grey, grey, k < ringSegs);
+    const f = new HoleFrame(place), grey = new Color('#777'), t = { felt: grey, felt2: grey, top: grey, wall: grey };
+    for (const fl of ready(h).floors) if (!fl.deck.when) floor(m, fl, f, t, grey);
 }
 
-/** A hole: felt, walls, posts (unless its theme draws them), cup, flag, tee and the sign. */
-export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Labels): HoleFrame {
-    const f = new HoleFrame(place), t = themeOf(h.theme);
-    felt(m, h, f, t.felt, t.felt2);
-    skirt(m, h, f, FELT_EDGE);
-    const ringSegs = h.rings.reduce((n, r) => n + r.length, 0);
-    for (const [k, s] of segmentsOf(h).entries()) {
-        wall(m, h, f, [s[0]!, s[1]!], [s[2]!, s[3]!], t.top, t.wall, k < ringSegs);
-    }
-    if (!t.ownPosts) for (const [x, y, r] of h.posts ?? []) {
-        const g = f.kit(x, y), hy = heightOf(h, x, y);
-        lathe(m, g, 0, 0, [[r, hy - 0.01], [r, hy + 0.1], [r * 0.85, hy + 0.13], [0, hy + 0.13]], t.post, 14);
-    }
+/** A hole: its floors and walls, posts (but those its theme or its look draws), cup, flag, tee and the sign. */
+export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Labels, t: Theme = themeOf(h.theme), mine: (post: number) => boolean = () => false): HoleFrame {
+    const f = new HoleFrame(place), all = ready(h);
+    for (const fl of all.floors) if (!fl.deck.when) floor(m, fl, f, t, all.old ? FELT_EDGE : t.wall);
+    if (!t.ownPosts) postsOf(h).forEach((p, i) => {
+        if (mine(i)) return;
+        const [x, y] = p.at, r = p.r, g = f.kit(x, y), hy = all.pegs[i]!.lo, up = all.old ? 0.1 : (p.tall ?? 0.2) - 0.03;
+        lathe(m, g, 0, 0, [[r, hy - 0.01], [r, hy + up], [r * 0.85, hy + up + 0.03], [0, hy + up + 0.03]], t.post, 14);
+    });
     // the cup: a dark hole with a white rim, and its flag
-    const [cx, cy] = h.cup, ch = heightOf(h, cx, cy) + 0.002;
+    const [cx, cy] = h.cup, ch = cupHeight(h) + 0.002;
     for (let i = 0; i < 20; i++) {
         const a0 = (i / 20) * Math.PI * 2, a1 = ((i + 1) / 20) * Math.PI * 2;
         const P = (r: number, a: number, dh = 0) => f.P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, ch + dh);
@@ -157,11 +173,11 @@ export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Lab
     m.tri(fl(0, 0, 0.62), fl(0, 0, 0.44), fl(0.2, 0, 0.53), t.flag, f.N(0, -1, 0));
     m.tri(fl(0, 0, 0.62), fl(0.2, 0, 0.53), fl(0, 0, 0.44), t.flag, f.N(0, 1, 0));
     // the tee: a rubber mat with a dot
-    const [tx, ty] = h.tee, th = heightOf(h, tx, ty) + 0.003;
+    const [tx, ty] = h.tee, th = lieHeight(h, tx, ty) + 0.003;
     m.quad(f.P(tx - 0.22, ty - 0.18, th), f.P(tx + 0.22, ty - 0.18, th), f.P(tx + 0.22, ty + 0.18, th), f.P(tx - 0.22, ty + 0.18, th), MAT, [0, 1, 0]);
     m.quad(f.P(tx - 0.025, ty - 0.025, th + 0.002), f.P(tx + 0.025, ty - 0.025, th + 0.002), f.P(tx + 0.025, ty + 0.025, th + 0.002), f.P(tx - 0.025, ty + 0.025, th + 0.002), DOT, [0, 1, 0]);
     // the sign beside the tee, facing the player coming to it
-    const minX = Math.min(...h.rings.flatMap((r) => r.filter(([, y]) => y < 1.5).map(([x]) => x)));
+    const minX = Math.min(...all.floors[0]!.rings.flatMap((r) => r.filter(([, y]) => y < 1.5).map(([x]) => x)));
     const sx = minX - 0.45, sy = 0.15;
     bar(m, f.P(sx, sy, -LANE_UP), f.P(sx, sy, 0.75), 0.02, POLE, 4);
     const len = lengthOf(h).toFixed(1).replace('.', ',');

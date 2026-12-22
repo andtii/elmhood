@@ -6,6 +6,7 @@ import type { CourseModule } from './course.ts';
 import { MINI_PARS, MINI_SIZE } from '@elmhood/protocol';
 import { HOLES } from './holes.ts';
 import { HoleFrame } from './build.ts';
+import { ready } from './sim.ts';
 
 const modules = import.meta.glob<CourseModule['course']>('../../../../town/tiles/*/minigolf.ts', { import: 'course', eager: true });
 
@@ -23,7 +24,7 @@ describe('the courses in the tiles', () => {
             const inRoom = (x: number, z: number, m = 0) => { const dx = x - r.cx, dz = z - r.cz, u = dx * cs + dz * sn, v = -dx * sn + dz * cs; return u > r.u0 + m && u < r.u1 - m && v > r.v0 + m && v < r.v1 - m; };
             const boxes = c.holes.map((p) => {
                 const f = new HoleFrame(p), h = HOLES[p.n - 1]!;
-                const pts = h.rings.flat().map(([x, y]) => f.P(x, y, 0));
+                const pts = ready(h).floors.flatMap((q) => q.rings.flat()).map(([x, y]) => f.P(x, y, 0));
                 for (const [x, , z] of pts) expect(inRoom(x, z, 0.2), `hole ${p.n} pokes out of the room`).toBe(true);
                 expect(p.y).toBe(r.floorY);
                 return pts;

@@ -4,7 +4,7 @@
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
 import { bar, frameBox, lathe, MeshBuilder, openBox, type V3 } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
-import { exitOf, heightOf, moverAt } from './sim.ts';
+import { circlesOf, exitOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
@@ -110,7 +110,7 @@ const DECO: Record<string, Deco> = {
         box(m, f, -0.72, 0.72, 3.62, 3.68, 0.0, 0.2, BLUE);
         sign(f, L, 0, 3.615, 0.02, 1.3, 0.17, '#1d4f9e', '#f2c230', 'HEJA ÄLMHULT!');
         // the defenders: the two posts as players in blue and yellow
-        for (const [x, y, r] of h.posts ?? []) {
+        for (const [x, y, r] of circlesOf(h)) {
             for (const s of [-1, 1]) bar(m, f.P(x + s * r * 0.35, y, 0), f.P(x + s * r * 0.35, y, 0.13), r * 0.28, BLUE, 5);
             lathe(m, f.kit(x, y), 0, 0, [[r * 0.75, 0.12], [r, 0.2], [r * 0.85, 0.3], [0, 0.31]], YELLOW, 10);
             ball(m, f, x, y, r * 0.42, 0.37, c('#e8b98f'), 8);
@@ -132,7 +132,7 @@ const DECO: Record<string, Deco> = {
     garden(m, f, h, L) {
         // flower pots for posts, with Linnaeus' flowers in them, and hedges round the garden
         const blooms = [PINK, YELLOW, c('#8a5bb8'), WHITE, c('#e8463a'), c('#f08a3c'), PINK];
-        (h.posts ?? []).forEach(([x, y, r], i) => {
+        circlesOf(h).forEach(([x, y, r], i) => {
             lathe(m, f.kit(x, y), 0, 0, [[r * 0.8, -0.01], [r, 0.16], [r * 1.05, 0.18], [r * 0.9, 0.18], [0, 0.17]], c('#c0623a'), 14);
             for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + i; ball(m, f, x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, 0.045, 0.24 + (k % 2) * 0.04, blooms[(i + k) % blooms.length]!, 6); }
             cyl(m, f, x, y, r * 0.7, 0.17, 0.2, LEAF, 10);
@@ -199,7 +199,7 @@ const DECO: Record<string, Deco> = {
     },
     ice(m, f, h, L) {
         // snowmen for posts, firs with snow, drifts along the rink
-        for (const [x, y, r] of h.posts ?? []) {
+        for (const [x, y, r] of circlesOf(h)) {
             ball(m, f, x, y, r, r * 0.9, WHITE, 12);
             ball(m, f, x, y, r * 0.72, r * 2.3, WHITE, 12);
             ball(m, f, x, y, r * 0.5, r * 3.3, WHITE, 10);
@@ -235,7 +235,7 @@ const DECO: Record<string, Deco> = {
     radio(m, f, h, L) {
         // loudspeakers whose sound pushes the ball, bumpers that light up, the radio mast
         const cols = [PINK, YELLOW, c('#36d6b8'), ORANGE, c('#8a5bb8')];
-        (h.posts ?? []).forEach(([x, y, r], i) => {
+        circlesOf(h).forEach(([x, y, r], i) => {
             lathe(m, f.kit(x, y), 0, 0, [[r, -0.01], [r, 0.12], [r * 0.8, 0.15], [0, 0.15]], cols[i % cols.length]!, 14);
             cyl(m, f, x, y, r * 0.45, 0.15, 0.17, WHITE, 10);
         });
@@ -250,7 +250,7 @@ const DECO: Record<string, Deco> = {
     },
     square(m, f, h, L) {
         // the fountain (a post), benches, lamp posts and the event screen
-        const [x, y, r] = h.posts![0]!;
+        const [x, y, r] = circlesOf(h)[0]!;
         lathe(m, f.kit(x, y), 0, 0, [[r, -0.01], [r, 0.16], [r * 0.9, 0.16], [r * 0.9, 0.06], [0, 0.06]], c('#b3aca3'), 24);
         lathe(m, f.kit(x, y), 0, 0, [[r * 0.88, 0.1], [0, 0.1]], WATERC, 24);
         cyl(m, f, x, y, 0.07, 0.1, 0.42, c('#b3aca3'), 10);
@@ -264,7 +264,7 @@ const DECO: Record<string, Deco> = {
         // pearl sugar along the bun's spiral wall, a swirl of cinnamon on the plate's rim
         const sp = h.walls![0]!;
         for (let i = 0; i < sp.length; i += 3) { const [x, y] = sp[i]!; box(m, f, x - 0.02, x + 0.02, y - 0.02, y + 0.02, 0.11, 0.14, WHITE); }
-        const r = h.rings[0]!;
+        const r = h.rings![0]!;
         for (let i = 2; i < r.length; i += 2) { const [x, y] = r[i]!; ball(m, f, x * 1.06, 4.6 + (y - 4.6) * 1.06, 0.07, 0.04, c('#a5652c'), 6); }
         lathe(m, f.kit(1.9, 0.6), 0, 0, [[0.25, -0.1], [0.3, 0.12], [0.22, 0.2], [0, 0.22]], c('#c88a4a'), 14);
         for (let k = 0; k < 7; k++) ball(m, f, 1.9 + Math.cos(k) * 0.14, 0.6 + Math.sin(k) * 0.14, 0.02, 0.21, WHITE, 4);

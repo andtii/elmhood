@@ -1,37 +1,56 @@
 // The ball on a bangolf lane (pure, tested): a putt is worked out whole the moment it is hit, at
-// 240 steps a second, against the hole's walls, posts, zones, tunnels, the cup and the things that
-// move by the clock, so the client only plays the path back. The same hole, place, aim, speed and
-// clock give the same path everywhere.
-import type { Hole, Mover, P2, Zone } from './course.ts';
+// 240 steps a second, from the lie, the aim, the speed and the shared clock, so the client only plays
+// the path back and everybody sees the same. The ball rolls on a deck (course.ts), flies when the floor
+// goes from under it, or follows a ride; what it sets off on its way (switches) opens, closes and moves things.
+// Only what is in the hole and the shot decides: no chance, no time of the page's own.
+import type { Clock, Deck, Hole, Mover, P2, P3, Post, Ride, Throw, When, Zone } from './course.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 /** The ball's radius, the cup's, and how fast the putter can send it (m/s). */
 export const BALL_R = 0.035, CUP_R = 0.07, V_MAX = 6.5, V_MIN = 0.25;
 /** The walls' half thickness (m) and how high they stand over the lane. */
 export const WALL_W = 0.04, WALL_H = 0.11;
+/** How high posts and moving things stand when nothing else is said. */
+export const POST_H = 0.2, MOVER_H = 0.35;
 
 const DT = 1 / 240;
 /** Slowing (m/s²) on felt, sand, snow and ice. */
 const FELT = 0.5, SAND = 2.6, SNOW = 1.7, ICE = 0.12;
-/** A rolling ball on a slope: 5/7 of g along it. */
-const G = 9.81 * (5 / 7);
-/** How much speed a bounce keeps off a wall, a post, a moving thing. */
-const WALL_E = 0.72, POST_E = 0.8, MOVER_E = 0.65;
+/** How soon a disc that turns takes the ball along (1/s), and how it falls away from its middle to its rim (m/s²), so nobody goes round for ever. */
+const GRIP = 2.5, CROWN = 0.7;
+/** Gravity in the air, and what a rolling ball feels of it on a slope (5/7). */
+const G_AIR = 9.81, G = G_AIR * (5 / 7);
+/** How much speed a bounce keeps off a wall, a post, a moving thing, the floor. */
+const WALL_E = 0.72, POST_E = 0.8, MOVER_E = 0.65, FLOOR_E = 0.36;
+/** It lands without a bounce slower than this (m/s). */
+const LAND_V = 0.75;
 /** Into the cup slower than this (m/s); right over the middle a little faster still drops. */
 const DROP_V = 1.35, DROP_MID = 2.1;
 /** It stops below this speed where the slope is gentler than this (m/s, m/s²). */
 const STILL_V = 0.03, STILL_A = 0.35;
+/** ...or when it has got no further than this (m) in this long (s), leaning on something. */
+const STUCK_R = 0.015, STUCK_S = 1.2;
+/** Decks this much apart in height (m) are one floor to the ball. */
+const STEP = 0.014;
 /** The longest a putt is followed (s); a sample of the path is kept every SAMPLE steps (60 a second). */
-const LONGEST = 30, SAMPLE = 4;
+export const LONGEST = 30;
+const SAMPLE = 4;
 
-export type Sample = { t: number; x: number; y: number; hidden: boolean };
-export type ShotEvent = { t: number; k: 'wall' | 'post' | 'mover' | 'splash' | 'tunnel' | 'back' | 'lip' | 'cup' | 'note'; i: number; v: number; x: number; y: number };
+/** `z`: the height of the floor under the ball, or of the ball's foot in the air. */
+export type Sample = { t: number; x: number; y: number; z: number; hidden: boolean; air?: boolean };
+export type EventKind = 'wall' | 'post' | 'mover' | 'splash' | 'out' | 'tunnel' | 'back' | 'lip' | 'cup' | 'note'
+    | 'fly' | 'land' | 'pad' | 'ride' | 'off' | 'on';
+/** Something that happened on the way: what, which (`i`, and `id` for a post, a pad, a ride or a switch), how hard, where. */
+export type ShotEvent = { t: number; k: EventKind; i: number; v: number; x: number; y: number; z: number; id?: string };
 export type Shot = {
+    /** the clock (s of the day) it was hit at */
+    t0: number;
     path: Sample[];
     events: ShotEvent[];
-    /** where it came to rest (or the cup, or where it went into the water) */
-    x: number; y: number;
+    /** where it came to rest (or the cup, or where it was lost), and the lie's state (`stateOf`) */
+    x: number; y: number; s: number;
     holed: boolean;
+    /** in the water, or over the edge: played again from where it was hit */
     water: boolean;
     /** seconds from the hit to the end */
     time: number;
@@ -45,10 +64,36 @@ const inZone = (z: Zone, x: number, y: number) => {
     return false;
 };
 
-/** The lane's height (m) over its floor at (x, y): ramps and hills. */
-export function heightOf(h: Hole, x: number, y: number): number {
+/** How far into its period a clock is at `t`. */
+const into = (c: { period: number; phase?: number }, t: number) => ((((t + (c.phase ?? 0)) % c.period) + c.period) % c.period);
+export const clockOn = (c: Clock | undefined, t: number) => !c || into(c, t) <= c.on;
+
+/** Since when each switch is set (the shot's own clock). */
+export type Switches = Map<string, number>;
+export function there(w: When | undefined, on: Switches | null, t: number): boolean {
+    if (!w) return true;
+    const at = on?.get(w.on), since = at === undefined ? -1 : t - at - (w.after ?? 0);
+    const lit = at !== undefined && since >= 0 && (w.for === undefined || since < w.for);
+    return w.not ? !lit : lit;
+}
+
+/** The nearest place on an open line: writes the distance and how far along it is (0..1). */
+function along(line: P2[], x: number, y: number, out: { d: number; k: number }) {
+    let best = Infinity, at = 0, len = 0;
+    for (let i = 0; i + 1 < line.length; i++) {
+        const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        const s = l > 0 ? clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (l * l), 0, 1) : 0;
+        const d = Math.hypot(x - a[0] - dx * s, y - a[1] - dy * s);
+        if (d < best) { best = d; at = len + s * l; }
+        len += l;
+    }
+    out.d = best; out.k = len > 0 ? at / len : 0;
+}
+const near = { d: 0, k: 0 };
+
+function shapeOf(zones: readonly Zone[], x: number, y: number): number {
     let s = 0;
-    for (const z of h.zones ?? []) {
+    for (const z of zones) {
         if (z.k === 'ramp') {
             const [x0, y0, x1, y1] = z.box;
             if (z.along === 'y') { if (x >= x0 && x <= x1) s += z.rise * clamp((y - y0) / (y1 - y0), 0, 1); }
@@ -56,20 +101,166 @@ export function heightOf(h: Hole, x: number, y: number): number {
         } else if (z.k === 'hill') {
             const dx = x - z.c[0], dy = y - z.c[1], q = (dx * dx + dy * dy) / (z.c[2] * z.c[2]);
             if (q < 1) s += z.h * (1 - q) * (1 - q);
-        }
+        } else if (z.k === 'funnel') {
+            const q = Math.hypot(x - z.c[0], y - z.c[1]) / z.c[2];
+            if (q < 1) s -= z.h * (1 - q) * (1 - q);
+        } else if (z.k === 'climb') { along(z.line, x, y, near); s += z.rise * near.k; }
+        else if (z.k === 'trough') { along(z.line, x, y, near); const q = near.d / z.r; s += z.h * q * q; }
     }
     return s;
 }
 
-/** What the floor is at (x, y): the first zone there that isn't a shape of the floor. */
-export function surfaceAt(h: Hole, x: number, y: number): 'felt' | 'sand' | 'snow' | 'ice' | 'water' | 'boost' {
-    for (const z of h.zones ?? []) if (z.k !== 'ramp' && z.k !== 'hill' && inZone(z, x, y)) return z.k;
+/** The floor of deck `d` at (x, y): how high. */
+export const deckHeight = (d: { h?: number; zones?: Zone[] }, x: number, y: number) => (d.h ?? 0) + shapeOf(d.zones ?? [], x, y);
+
+export type Surface = 'felt' | 'sand' | 'snow' | 'ice' | 'water' | 'boost' | 'turn';
+/** What the floor is at (x, y): the first zone there that isn't a shape of the floor, nor wind. */
+export function floorOf(zones: readonly Zone[], x: number, y: number): Surface {
+    for (const z of zones) {
+        if (z.k === 'sand' || z.k === 'snow' || z.k === 'ice' || z.k === 'water' || z.k === 'boost' || z.k === 'turn') if (inZone(z, x, y)) return z.k;
+    }
     return 'felt';
 }
 
+// ---- a hole made ready to be played
+
+/** A deck with its walls [x0, y0, x1, y1, open 0/1], what it covers, and its number. */
+export type Floor = { i: number; id: string; deck: Deck; rings: P2[][]; zones: Zone[]; walls: number[][]; box: [number, number, number, number] };
+type Peg = { x: number; y: number; r: number; lo: number; hi: number; kick: number; id?: string; need?: number; when?: When };
+type Thing = { m: Mover; floor: Floor; tall: number };
+/** A ride's way in short steps, with how far along each point is. */
+export type Way = { p: P3[]; at: number[]; len: number };
+type Going = { r: Ride; ways: Way[]; floor: Floor };
+export type Ready = { old: boolean; floors: Floor[]; byId: Map<string, Floor>; pegs: Peg[]; things: Thing[]; rides: Going[]; cup: Floor; low: number; winds: Extract<Zone, { k: 'wind' }>[] };
+
+/** The first course's posts are plain circles. */
+export const postsOf = (h: Hole): Post[] => (h.posts ?? []).map((p) => (Array.isArray(p) ? { at: [p[0], p[1]], r: p[2] } : p));
+
+export const circlesOf = (h: Hole) => postsOf(h).map((p): [number, number, number] => [p.at[0], p.at[1], p.r]);
+
+/** A smooth way through the points (Catmull-Rom), a step about every 3 cm. */
+export function smooth(pts: P3[]): Way {
+    const p: P3[] = [], n = pts.length;
+    for (let i = 0; i + 1 < n; i++) {
+        const a = pts[Math.max(0, i - 1)]!, b = pts[i]!, c = pts[i + 1]!, d = pts[Math.min(n - 1, i + 2)]!;
+        const m = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]) / 0.03));
+        for (let k = i === 0 ? 0 : 1; k <= m; k++) {
+            const u = k / m, u2 = u * u, u3 = u2 * u;
+            const f = (j: 0 | 1 | 2) => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u3);
+            p.push([f(0), f(1), f(2)]);
+        }
+    }
+    const at = [0];
+    for (let i = 1; i < p.length; i++) at.push(at[i - 1]! + Math.hypot(p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1], p[i]![2] - p[i - 1]![2]));
+    return { p, at, len: at[at.length - 1]! };
+}
+
+/** Where a way is `s` m from its start, and which way it goes there (a unit vector). */
+export function wayAt(w: Way, s: number, out: { p: P3; d: P3 }) {
+    let lo = 0, hi = w.p.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (w.at[mid]! <= s) lo = mid; else hi = mid; }
+    const a = w.p[lo]!, b = w.p[hi]!, l = w.at[hi]! - w.at[lo]!, k = l > 0 ? clamp((s - w.at[lo]!) / l, 0, 1) : 0;
+    for (const j of [0, 1, 2] as const) { out.p[j] = a[j] + (b[j] - a[j]) * k; out.d[j] = l > 0 ? (b[j] - a[j]) / l : 0; }
+}
+
+/** How thick a floor on legs is, and its legs (m). */
+export const SLAB = 0.05, LEG_R = 0.022;
+/** Where a floor's legs stand: under every other corner or so, a little in from the edge. One that comes and goes has none. */
+export function legsOf(f: Floor): P2[] {
+    if (!f.deck.legs || f.deck.when) return [];
+    const pts = f.rings[0]!, mid: P2 = [(f.box[0] + f.box[2]) / 2, (f.box[1] + f.box[3]) / 2], every = Math.max(1, Math.round(pts.length / 6));
+    return pts.filter((_, i) => i % every === 0).map(([x, y]) => { const k = 1 - 0.05 / (Math.hypot(x - mid[0], y - mid[1]) || 1); return [mid[0] + (x - mid[0]) * k, mid[1] + (y - mid[1]) * k]; });
+}
+
+const made = new WeakMap<Hole, Ready>();
+export function ready(h: Hole): Ready {
+    let r = made.get(h);
+    if (r) return r;
+    const old = !h.decks, floors: Floor[] = [];
+    const add = (deck: Deck, rings: P2[][], zones: Zone[]) => {
+        const walls: number[][] = [];
+        for (const g of rings) for (let i = 0; i < g.length; i++) { const a = g[i]!, b = g[(i + 1) % g.length]!; walls.push([a[0], a[1], b[0], b[1], deck.open?.includes(i) ? 1 : 0]); }
+        for (const w of deck.walls ?? []) for (let i = 0; i + 1 < w.length; i++) walls.push([w[i]![0], w[i]![1], w[i + 1]![0], w[i + 1]![1], 0]);
+        const xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]);
+        floors.push({ i: floors.length, id: deck.id, deck, rings, zones, walls, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+    };
+    if (h.decks) for (const d of h.decks) add(d, [d.ring], d.zones ?? []);
+    else add({ id: 'lane', ring: [], walls: h.walls ?? [] }, h.rings ?? [], h.zones ?? []);
+    const byId = new Map(floors.map((f) => [f.id, f])), on = (id?: string) => {
+        const f = id === undefined ? floors[0]! : byId.get(id);
+        if (!f) throw new Error(`hole ${h.n}: no deck called ${id}`);
+        return f;
+    };
+    const pegs = postsOf(h).map((p): Peg => { const f = on(p.deck), z = deckHeight({ h: f.deck.h, zones: f.zones }, p.at[0], p.at[1]); return { x: p.at[0], y: p.at[1], r: p.r, lo: z, hi: old ? 9 : z + (p.tall ?? POST_H), kick: p.kick ?? 0, id: p.id, need: p.need, when: p.when }; });
+    for (const f of floors) for (const [x, y] of legsOf(f)) pegs.push({ x, y, r: LEG_R, lo: -9, hi: heightOn(f, x, y) - SLAB, kick: 0 });
+    const things = (h.movers ?? []).map((m): Thing => ({ m, floor: on(m.deck), tall: old ? 9 : m.tall ?? MOVER_H }));
+    const rides = (h.rides ?? []).map((q): Going => ({ r: q, ways: q.ways.map(smooth), floor: on(q.deck) }));
+    r = {
+        old, floors, byId, pegs, things, rides, cup: on(h.cupDeck),
+        low: Math.min(...floors.map((f) => f.deck.h ?? 0)) - 0.6,
+        winds: floors.flatMap((f) => f.zones.filter((z) => z.k === 'wind')),
+    };
+    made.set(h, r);
+    return r;
+}
+
+/** The height of floor `f` at (x, y). */
+export const heightOn = (f: Floor, x: number, y: number) => (f.deck.h ?? 0) + shapeOf(f.zones, x, y);
+const inside = (f: Floor, x: number, y: number) => x >= f.box[0] && x <= f.box[2] && y >= f.box[1] && y <= f.box[3] && f.rings.some((r) => inRing(r, x, y));
+
+/** The highest floor under height `z` at (x, y), or null. */
+function under(r: Ready, x: number, y: number, z: number, on: Switches | null, t: number): Floor | null {
+    let best: Floor | null = null, top = -Infinity;
+    for (const f of r.floors) {
+        if (!there(f.deck.when, on, t) || !inside(f, x, y)) continue;
+        const g = heightOn(f, x, y);
+        if (g <= z && g > top) { best = f; top = g; }
+    }
+    return best;
+}
+
+// ---- a lie: a place, and one number for the deck it is on and the switches that stay set
+
+const DECKS = 64;
+const stateOf = (h: Hole, floor: number, on: Switches) => {
+    let bits = 0;
+    (h.keeps ?? []).forEach((id, i) => { if (on.has(id)) bits += 2 ** i; });
+    return floor + DECKS * bits;
+};
+/** The switches set in state `s`: long ago, so whatever they set off is over. */
+export function switchesOf(h: Hole, s: number): Switches {
+    const on: Switches = new Map(), bits = Math.floor(s / DECKS);
+    (h.keeps ?? []).forEach((id, i) => { if (Math.floor(bits / 2 ** i) % 2 === 1) on.set(id, -1e9); });
+    return on;
+}
+/** The floor a ball at (x, y) in state `s` lies on; null when this hole has none there (another version of it). */
+export function floorAt(h: Hole, x: number, y: number, s = 0): Floor | null {
+    const r = ready(h), f = r.floors[s % DECKS], on = switchesOf(h, s);
+    if (f && there(f.deck.when, on, 0) && inside(f, x, y)) return f;
+    return under(r, x, y, Infinity, on, 0);
+}
+/** How high the floor is under a ball at (x, y) in state `s`. */
+export const lieHeight = (h: Hole, x: number, y: number, s = 0) => { const f = floorAt(h, x, y, s); return f ? heightOn(f, x, y) : 0; };
+export const cupHeight = (h: Hole) => heightOn(ready(h).cup, h.cup[0], h.cup[1]);
+/** On a floor of the hole at all. */
+export const onLane = (h: Hole, x: number, y: number, s = 0) => floorAt(h, x, y, s) !== null;
+
+/** How high the floor under a ball at height `z` is (its shadow lies there), or null over nothing. */
+export function below(h: Hole, x: number, y: number, z: number, on: Switches | null, t: number) {
+    const f = under(ready(h), x, y, z + STEP, on, t);
+    return f && heightOn(f, x, y);
+}
+
+/** (The first course's holes, drawn by build.ts: all on one floor.) */
+export const heightOf = (h: Hole, x: number, y: number) => shapeOf(h.zones ?? [], x, y);
+export const surfaceAt = (h: Hole, x: number, y: number) => floorOf(h.zones ?? [], x, y);
+export function segmentsOf(h: Hole): number[][] { return ready(h).floors[0]!.walls; }
+
+// ---- what moves
+
 /** A moving thing's capsule at time t: its two ends, or null while it isn't there. */
 export function moverAt(m: Mover, t: number, out: number[] = [0, 0, 0, 0]): number[] | null {
-    const ph = ((((t + (m.phase ?? 0)) % m.period) + m.period) % m.period);
+    const ph = into(m, t);
     let cx = m.p0[0], cy = m.p0[1], a = m.ang ?? 0;
     if (m.k === 'sine') {
         const k = 0.5 - 0.5 * Math.cos((2 * Math.PI * ph) / m.period), p1 = m.p1 ?? m.p0;
@@ -81,6 +272,8 @@ export function moverAt(m: Mover, t: number, out: number[] = [0, 0, 0, 0]): numb
         cx += (p1[0] - cx) * k; cy += (p1[1] - cy) * k;
     } else if (m.k === 'gate') {
         if (ph > (m.on ?? m.period)) return null;
+    } else if (m.k === 'swing') {
+        a += (m.amp ?? 0.6) * Math.sin((2 * Math.PI * ph) / m.period);
     } else {
         a += (2 * Math.PI * ph) / m.period;
     }
@@ -99,19 +292,6 @@ function capsules(m: Mover, t: number): number[][] {
     return out;
 }
 
-export const onLane = (h: Hole, x: number, y: number) => h.rings.some((r) => inRing(r, x, y));
-
-/** Every wall as segments [x0, y0, x1, y1]: the rings closed, the inner walls open. */
-export function segmentsOf(h: Hole): number[][] {
-    const out: number[][] = [];
-    for (const r of h.rings) for (let i = 0; i < r.length; i++) { const a = r[i]!, b = r[(i + 1) % r.length]!; out.push([a[0], a[1], b[0], b[1]]); }
-    for (const w of h.walls ?? []) for (let i = 0; i + 1 < w.length; i++) out.push([w[i]![0], w[i]![1], w[i + 1]![0], w[i + 1]![1]]);
-    return out;
-}
-
-const segs = new WeakMap<Hole, number[][]>();
-const wallsOf = (h: Hole) => { let s = segs.get(h); if (!s) { s = segmentsOf(h); segs.set(h, s); } return s; };
-
 /** Closest point on segment (ax, ay)-(bx, by) to (px, py): writes it to q, returns the parameter. */
 function closest(ax: number, ay: number, bx: number, by: number, px: number, py: number, q: number[]) {
     const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
@@ -122,84 +302,177 @@ function closest(ax: number, ay: number, bx: number, by: number, px: number, py:
 
 /** Which way a tunnel's ball comes out now, at time t. */
 export function exitOf(tn: { to: { b: P2; dir: number }[]; every?: number }, t: number) {
-    const n = tn.to.length, k = n > 1 ? Math.floor(t / (tn.every ?? 5)) % n : 0;
-    return tn.to[(k + n) % n]!;
+    const n = tn.to.length;
+    return tn.to[turnOf(n, tn.every, t)]!;
+}
+/** Whose turn it is of `n`, `every` seconds each. */
+export function turnOf(n: number, every: number | undefined, t: number) {
+    const k = n > 1 ? Math.floor(t / (every ?? 5)) % n : 0;
+    return (k + n) % n;
+}
+
+/** The speed (vx, vy, vz) that throws a ball from (x, y, z) in the arc `a`. */
+export function arc(a: Throw, x: number, y: number, z: number): P3 {
+    const top = Math.max(a.top, z + 0.05, a.to[2] + 0.02), vz = Math.sqrt(2 * G_AIR * (top - z)), t = vz / G_AIR + Math.sqrt((2 * (top - a.to[2])) / G_AIR);
+    return [(a.to[0] - x) / t, (a.to[1] - y) / t, vz];
 }
 
 /**
  * Hits the ball from (x, y) along `aim` (radians from +y towards +x) at `v` m/s, the moving
- * things at clock `t0` (seconds) when it leaves the putter.
+ * things at clock `t0` (seconds) when it leaves the putter; `s` the lie's state.
  */
-export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0: number): Shot {
+export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0: number, s = 0): Shot {
     v = clamp(v, 0, V_MAX);
-    let vx = Math.sin(aim) * v, vy = Math.cos(aim) * v, t = t0;
-    const walls = wallsOf(h), q = [0, 0], q2 = [0, 0];
-    const path: Sample[] = [{ t: 0, x, y, hidden: false }], events: ShotEvent[] = [];
-    const ev = (k: ShotEvent['k'], i: number, s: number) => { if (events.length < 400) events.push({ t: t - t0, k, i, v: s, x, y }); };
-    let hidden = -1, inMouth = -1, cool = 0, lipped = false, step = 0;
+    const R = ready(h), on = switchesOf(h, s), q = [0, 0], q2 = [0, 0];
+    let floor: Floor = floorAt(h, x, y, s) ?? R.floors[0]!;
+    let vx = Math.sin(aim) * v, vy = Math.cos(aim) * v, vz = 0, z = heightOn(floor, x, y), t = t0;
+    const path: Sample[] = [{ t: 0, x, y, z, hidden: false }], events: ShotEvent[] = [];
+    const ev = (k: EventKind, i: number, hard: number, id?: string) => { if (events.length < 600) events.push(id === undefined ? { t: t - t0, k, i, v: hard, x, y, z } : { t: t - t0, k, i, v: hard, x, y, z, id }); };
+    /** Sets switch `id` off (once), and the sums that are then full. */
+    const set = (id: string | undefined) => {
+        if (id === undefined || on.has(id)) return;
+        on.set(id, t);
+        ev('on', 0, 0, id);
+        for (const u of h.sums ?? []) if (!on.has(u.id) && u.of.filter((k) => on.has(k)).length >= (u.n ?? u.of.length)) set(u.id);
+    };
+    const keep = (air: boolean, hidden = false) => { if (step % SAMPLE === 0) path.push(air ? { t: t - t0, x, y, z, hidden, air } : { t: t - t0, x, y, z, hidden }); };
+    const end = (holed: boolean, lost: boolean): Shot => {
+        path.push({ t: t - t0, x, y, z, hidden: false });
+        return { t0, path, events, x, y, s: stateOf(h, floor.i, on), holed, water: lost, time: t - t0 };
+    };
+    let air = false, hidden = -1, inMouth = -1, cool = 0, lipped = false, step = 0;
     let out = { b: [0, 0] as P2, dir: 0 }, outV = 0;
-    const end = (holed: boolean, water: boolean): Shot => { path.push({ t: t - t0, x, y, hidden: false }); return { path, events, x, y, holed, water, time: t - t0 }; };
+    let ride: Going | null = null, way: Way | null = null, gone = 0, wait = 0, which = 0;
+    const spot = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 };
+    let sx = x, sy = y, st = t;
+
+    /** Off a wall or a post along (nx, ny), keeping `e`; how hard it hit. */
+    const bounce = (nx: number, ny: number, e: number) => { const vn = vx * nx + vy * ny; if (vn >= 0) return 0; vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny; return -vn; };
+    /** Lets go of the ball: on the floor right under it, else in the air. */
+    const release = () => {
+        const f = under(R, x, y, z + STEP, on, t);
+        if (f && z - heightOn(f, x, y) < STEP && vz < 0.3) { floor = f; air = false; z = heightOn(f, x, y); vz = 0; } else air = true;
+        cool = 0.25;
+    };
 
     while (t - t0 < LONGEST) {
         t += DT; step++;
         if (hidden >= 0) {
-            // in a tunnel or round a loop: out at the far end once the time is up
+            // (the first course's tunnels: out at the far end once the time is up)
             if (t >= hidden) {
-                hidden = -1; x = out.b[0]; y = out.b[1];
+                hidden = -1; x = out.b[0]; y = out.b[1]; z = heightOn(floor, x, y);
                 vx = Math.sin(out.dir) * outV; vy = Math.cos(out.dir) * outV; cool = 0.25;
             }
-            if (step % SAMPLE === 0) path.push({ t: t - t0, x, y, hidden: hidden >= 0 });
+            keep(false, hidden >= 0);
             continue;
         }
-        // the floor: slope, conveyors, how it slows
-        const surf = surfaceAt(h, x, y);
-        const e = 0.004, gx = (heightOf(h, x + e, y) - heightOf(h, x - e, y)) / (2 * e), gy = (heightOf(h, x, y + e) - heightOf(h, x, y - e)) / (2 * e);
-        let ax = -G * gx, ay = -G * gy;
-        if (surf === 'boost') for (const z of h.zones ?? []) if (z.k === 'boost' && inBox(z.box, x, y)) { ax += z.ax; ay += z.ay; }
-        const slope = Math.hypot(ax, ay);
-        vx += ax * DT; vy += ay * DT;
-        let sp = Math.hypot(vx, vy);
-        const fr = surf === 'sand' ? SAND : surf === 'snow' ? SNOW : surf === 'ice' ? ICE : FELT;
-        if (sp < STILL_V && slope < Math.max(STILL_A, fr * 0.8)) return end(false, false);
-        const ns = Math.max(0, sp - fr * DT);
-        if (sp > 0) { vx *= ns / sp; vy *= ns / sp; sp = ns; }
-        x += vx * DT; y += vy * DT;
-
-        // walls
-        const reach = BALL_R + WALL_W;
-        for (let i = 0; i < walls.length; i++) {
-            const w = walls[i]!;
-            closest(w[0]!, w[1]!, w[2]!, w[3]!, x, y, q);
-            const dx = x - q[0]!, dy = y - q[1]!, d2 = dx * dx + dy * dy;
-            if (d2 >= reach * reach) continue;
-            const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
-            x = q[0]! + nx * reach; y = q[1]! + ny * reach;
-            const vn = vx * nx + vy * ny;
-            if (vn < 0) { vx -= (1 + WALL_E) * vn * nx; vy -= (1 + WALL_E) * vn * ny; vx *= 0.98; vy *= 0.98; if (-vn > 0.25) ev('wall', i, -vn); }
+        if (ride && way) {
+            const r = ride.r;
+            if (t >= wait) {
+                if (r.carry) v = Math.min(r.carry, v + 5 * DT);
+                else {
+                    wayAt(way, gone, spot);
+                    v -= G * spot.d[2] * DT;
+                    const f = (r.drag ?? 0.3) * DT;
+                    v = Math.abs(v) <= f && Math.abs(spot.d[2]) < 0.05 ? 0 : v - Math.sign(v) * Math.min(f, Math.abs(v));
+                }
+                gone += v * DT;
+            }
+            const back = gone <= 0 && v < 0;
+            wayAt(way, clamp(gone, 0, way.len), spot);
+            [x, y, z] = spot.p;
+            if (gone >= way.len || back || (!r.carry && v === 0)) {
+                const k = back ? -1 : 1, sp = back ? Math.max(0.35, -v) : r.out ?? Math.max(v, 0.4);
+                if (r.throws && !back) [vx, vy, vz] = arc(r.throws[turnOf(r.throws.length, r.every, t)]!, x, y, z);
+                else {
+                    // out along the way: back out of the mouth it leaves flat
+                    vx = spot.d[0] * sp * k; vy = spot.d[1] * sp * k; vz = back ? 0 : spot.d[2] * sp;
+                }
+                ev(back ? 'back' : 'off', which, sp, r.id);
+                if (!back) set(`${r.id}:end`);
+                ride = null; way = null;
+                release();
+                if (back) cool = 0.5;
+                sx = x; sy = y; st = t;
+            }
+            keep(z > 0.02);
+            continue;
         }
-        // posts
-        const posts = h.posts ?? [];
-        for (let i = 0; i < posts.length; i++) {
-            const [px, py, pr] = posts[i]!, dx = x - px, dy = y - py, r = pr + BALL_R, d2 = dx * dx + dy * dy;
-            if (d2 >= r * r) continue;
+
+        // what pushes it: wind anywhere under its top, else the floor it rolls on
+        let ax = 0, ay = 0, up = 0;
+        for (const w of R.winds) if (z < w.top && clockOn(w.clock, t) && inZone(w, x, y)) { ax += w.ax; ay += w.ay; up += w.up; }
+        const x0 = x, y0 = y, z0 = z;
+        let surf: Surface = 'felt';
+        if (air) {
+            vx += ax * DT; vy += ay * DT; vz += (up - G_AIR) * DT;
+            x += vx * DT; y += vy * DT; z += vz * DT;
+        } else {
+            surf = floorOf(floor.zones, x, y);
+            const e = 0.004, gx = (heightOn(floor, x + e, y) - heightOn(floor, x - e, y)) / (2 * e), gy = (heightOn(floor, x, y + e) - heightOn(floor, x, y - e)) / (2 * e);
+            ax -= G * gx; ay -= G * gy;
+            if (surf === 'boost') for (const b of floor.zones) if (b.k === 'boost' && inBox(b.box, x, y) && there(b.when, on, t)) { ax += b.ax; ay += b.ay; }
+            // on a disc the floor itself moves: it is that the ball slows down against
+            let ux = 0, uy = 0;
+            if (surf === 'turn') for (const d of floor.zones) if (d.k === 'turn' && inZone(d, x, y)) { const w = (2 * Math.PI) / d.period; ux = -(y - d.c[1]) * w; uy = (x - d.c[0]) * w; ax += (CROWN * (x - d.c[0])) / d.c[2]; ay += (CROWN * (y - d.c[1])) / d.c[2]; }
+            const slope = Math.hypot(ax, ay);
+            vx += ax * DT; vy += ay * DT;
+            const rx = vx - ux, ry = vy - uy, sp = Math.hypot(rx, ry);
+            const fr = surf === 'sand' ? SAND : surf === 'snow' ? SNOW : surf === 'ice' ? ICE : FELT;
+            if (surf !== 'turn' && sp < STILL_V && slope < Math.max(STILL_A, fr * 0.8)) return end(false, false);
+            const k = surf === 'turn' ? 1 - GRIP * DT : sp > 0 ? Math.max(0, sp - fr * DT) / sp : 0;
+            vx = ux + rx * k; vy = uy + ry * k;
+            x += vx * DT; y += vy * DT;
+        }
+
+        // walls: the ball's own floor's, and any other's that stand where it is
+        const reach = BALL_R + WALL_W, ballTop = z + 2 * BALL_R;
+        for (const f of R.floors) {
+            if (x < f.box[0] - reach || x > f.box[2] + reach || y < f.box[1] - reach || y > f.box[3] + reach) continue;
+            if (!there(f.deck.when, on, t)) continue;
+            const own = f === floor && !air;
+            for (let i = 0; i < f.walls.length; i++) {
+                const w = f.walls[i]!, open = w[4] === 1;
+                if (open && (own || f.deck.legs)) continue;
+                if ((w[0]! < x - reach && w[2]! < x - reach) || (w[0]! > x + reach && w[2]! > x + reach) || (w[1]! < y - reach && w[3]! < y - reach) || (w[1]! > y + reach && w[3]! > y + reach)) continue;
+                closest(w[0]!, w[1]!, w[2]!, w[3]!, x, y, q);
+                const dx = x - q[0]!, dy = y - q[1]!, d2 = dx * dx + dy * dy, wide = open ? BALL_R : reach;
+                if (d2 >= wide * wide) continue;
+                if (!own) {
+                    const g = heightOn(f, q[0]!, q[1]!);
+                    if (z > (open ? g - STEP : g + WALL_H) || (f.deck.legs && ballTop < g - 0.03)) continue;
+                }
+                const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
+                x = q[0]! + nx * wide; y = q[1]! + ny * wide;
+                const hard = bounce(nx, ny, WALL_E);
+                if (hard > 0) { vx *= 0.98; vy *= 0.98; if (hard > 0.25) ev('wall', i, hard, R.old ? undefined : f.id); }
+            }
+        }
+        // posts, some of which kick
+        for (let i = 0; i < R.pegs.length; i++) {
+            const p = R.pegs[i]!, dx = x - p.x, dy = y - p.y, r = p.r + BALL_R, d2 = dx * dx + dy * dy;
+            if (d2 >= r * r || z > p.hi || ballTop < p.lo || !there(p.when, on, t)) continue;
             const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
-            x = px + nx * r; y = py + ny * r;
-            const vn = vx * nx + vy * ny;
-            if (vn < 0) { vx -= (1 + POST_E) * vn * nx; vy -= (1 + POST_E) * vn * ny; if (-vn > 0.2) ev(h.notes ? 'note' : 'post', i, -vn); }
+            x = p.x + nx * r; y = p.y + ny * r;
+            const hard = bounce(nx, ny, POST_E);
+            if (hard > 0 && p.kick) { const vn = vx * nx + vy * ny, more = p.kick - vn; if (more > 0) { vx += nx * more; vy += ny * more; } }
+            if (hard > (p.kick || p.id ? 0 : 0.2)) { const soft = hard < (p.need ?? 0); ev(h.notes ? 'note' : 'post', i, hard, soft ? `${p.id}:soft` : p.id); if (!soft) set(p.id); }
         }
         // things that move: bounce off them as they move
-        const movers = h.movers ?? [];
-        for (let i = 0; i < movers.length; i++) {
-            const m = movers[i]!, now = capsules(m, t);
+        for (let i = 0; i < R.things.length; i++) {
+            const { m, floor: f, tall } = R.things[i]!;
+            if (!there(m.when, on, t)) continue;
+            const now = capsules(m, t);
             for (let k = 0; k < now.length; k++) {
-                const c = now[k]!, s = closest(c[0]!, c[1]!, c[2]!, c[3]!, x, y, q);
+                const c = now[k]!, u = closest(c[0]!, c[1]!, c[2]!, c[3]!, x, y, q);
                 const dx = x - q[0]!, dy = y - q[1]!, r = m.r + BALL_R, d2 = dx * dx + dy * dy;
                 if (d2 >= r * r) continue;
+                if (!R.old) { const g = heightOn(f, q[0]!, q[1]!); if (z > g + tall || ballTop < g) continue; }
                 const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
                 // the point it was hit at, a step later: how fast that bit of it moves
                 const nxt = capsules(m, t + DT)[k];
                 let mx = 0, my = 0;
-                if (nxt) { q2[0] = nxt[0]! + (nxt[2]! - nxt[0]!) * s; q2[1] = nxt[1]! + (nxt[3]! - nxt[1]!) * s; mx = (q2[0] - q[0]!) / DT; my = (q2[1] - q[1]!) / DT; }
+                if (nxt) { q2[0] = nxt[0]! + (nxt[2]! - nxt[0]!) * u; q2[1] = nxt[1]! + (nxt[3]! - nxt[1]!) * u; mx = (q2[0] - q[0]!) / DT; my = (q2[1] - q[1]!) / DT; }
                 x = q[0]! + nx * r; y = q[1]! + ny * r;
                 const rx = vx - mx, ry = vy - my, vn = rx * nx + ry * ny;
                 if (vn < 0) { vx = mx + rx - (1 + MOVER_E) * vn * nx; vy = my + ry - (1 + MOVER_E) * vn * ny; if (-vn > 0.15) ev('mover', i, -vn); }
@@ -207,48 +480,111 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
                 if (s2 > cap) { vx *= cap / s2; vy *= cap / s2; }
             }
         }
-        // tunnels and loops
+
+        // the floor: along it, on to the next, off it, or down on one
+        if (air) {
+            const f = under(R, x, y, z0 + STEP, on, t);
+            const g = f ? heightOn(f, x, y) : -Infinity;
+            if (f && z <= g) {
+                const e = 0.004, gx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), gy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
+                const slide = vx * gx + vy * gy, vn = vz - slide;
+                z = g; floor = f;
+                if (-vn > 0.25) ev('land', f.i, -vn, f.id);
+                if (floorOf(f.zones, x, y) === 'water') { ev('splash', 0, Math.hypot(vx, vy)); return end(false, true); }
+                if (-vn > LAND_V) { vz = slide - vn * FLOOR_E; vx *= 0.88; vy *= 0.88; } else { air = false; vz = 0; }
+            } else if (z < R.low) { ev('out', 0, 0); return end(false, true); }
+        } else {
+            const stay = inside(floor, x, y) && there(floor.deck.when, on, t);
+            let g = stay ? heightOn(floor, x, y) : -Infinity;
+            if (!stay && !R.old) {
+                // over an open edge: on to the floor beside, when it is as high
+                let next: Floor | null = null;
+                for (const f of R.floors) if (f !== floor && there(f.deck.when, on, t) && inside(f, x, y)) { const k = heightOn(f, x, y); if (Math.abs(k - z0) < STEP + Math.hypot(x - x0, y - y0) && (!next || k > g)) { next = f; g = k; } }
+                if (next) floor = next;
+            }
+            if (R.old) {
+                if (!stay) { ev('splash', 1, 0); return end(false, true); }
+                z = g;
+            } else {
+                // the floor falls away faster than the ball does: it flies
+                const fall = z0 + vz * DT - 0.5 * G_AIR * DT * DT;
+                if (g < fall - 0.0012) { air = true; z = fall; vz -= (G_AIR - up) * DT; ev('fly', floor.i, Math.hypot(vx, vy), floor.id); }
+                else { vz = (g - z0) / DT; z = g; }
+            }
+        }
+
+        // tunnels (the first course's), rides, pads and plates
         cool -= DT;
         const tunnels = h.tunnels ?? [];
         let mouth = -1;
         for (let i = 0; i < tunnels.length; i++) { const tn = tunnels[i]!, dx = x - tn.a[0], dy = y - tn.a[1]; if (dx * dx + dy * dy < tn.ar * tn.ar) { mouth = i; break; } }
         if (mouth >= 0 && mouth !== inMouth && cool <= 0) {
-            const tn = tunnels[mouth]!, s = Math.hypot(vx, vy);
-            if (tn.need && s < tn.need) {
+            const tn = tunnels[mouth]!, hard = Math.hypot(vx, vy);
+            if (tn.need && hard < tn.need) {
                 // not fast enough up the loop or the ramp: it rolls back out
                 vx = -vx * 0.45; vy = -vy * 0.45; cool = 0.3;
-                ev('back', mouth, s);
+                ev('back', mouth, hard);
             } else {
                 out = exitOf(tn, t);
-                outV = Math.max(0.6, s * (tn.keep ?? 0.85));
+                outV = Math.max(0.6, hard * (tn.keep ?? 0.85));
                 const far = Math.hypot(out.b[0] - tn.a[0], out.b[1] - tn.a[1]);
-                hidden = t + clamp(far / Math.max(1.2, s), 0.35, 1.6);
-                ev('tunnel', mouth, s);
+                hidden = t + clamp(far / Math.max(1.2, hard), 0.35, 1.6);
+                ev('tunnel', mouth, hard);
                 x = tn.a[0]; y = tn.a[1];
             }
         }
         inMouth = mouth;
-        if (hidden >= 0) { if (step % SAMPLE === 0) path.push({ t: t - t0, x, y, hidden: true }); continue; }
+        if (hidden >= 0) { keep(false, true); continue; }
+        if (cool <= 0) for (let i = 0; i < R.rides.length; i++) {
+            const g = R.rides[i]!, r = g.r, dx = x - r.mouth[0], dy = y - r.mouth[1];
+            if (dx * dx + dy * dy > r.mouth[2] * r.mouth[2] || Math.abs(z - heightOn(g.floor, x, y)) > 0.08) continue;
+            const w = g.ways[turnOf(g.ways.length, r.every, t)]!, a = w.p[0]!, b = w.p[1]!, hard = Math.hypot(vx, vy);
+            // taken in when it comes the ride's own way (a lift takes it from anywhere)
+            if (!there(r.when, on, t) || !clockOn(r.clock, t) || (r.need && hard < r.need)) continue;
+            const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (!r.carry && l > 1e-6 && (vx * (b[0] - a[0]) + vy * (b[1] - a[1])) / l < hard * 0.35) continue;
+            ride = g; way = w; which = i; gone = 0; v = r.carry ? 0.3 : hard; wait = r.leaves ? t + (r.leaves.period - into(r.leaves, t)) : t;
+            ev('ride', i, hard, r.id);
+            set(r.id);
+            break;
+        }
+        if (ride) { keep(false); continue; }
+        if (!air || vz < 0.5) for (const p of h.pads ?? []) {
+            const dx = x - p.c[0], dy = y - p.c[1], f = p.deck ? R.byId.get(p.deck)! : R.floors[0]!;
+            if (dx * dx + dy * dy > p.c[2] * p.c[2] || Math.abs(z - heightOn(f, x, y)) > 0.05 || !clockOn(p.clock, t) || !there(p.when, on, t)) continue;
+            [vx, vy, vz] = arc(p.throw, x, y, z);
+            air = true;
+            ev('pad', 0, vz, p.id);
+            set(p.id);
+            break;
+        }
+        for (const p of h.plates ?? []) {
+            if (on.has(p.id)) continue;
+            const dx = x - p.c[0], dy = y - p.c[1], f = p.deck ? R.byId.get(p.deck)! : R.floors[0]!;
+            if (dx * dx + dy * dy <= p.c[2] * p.c[2] && Math.abs(z - heightOn(f, x, y)) < 0.05) set(p.id);
+        }
+
         // the cup
         const cx = x - h.cup[0], cy = y - h.cup[1], cd = Math.hypot(cx, cy);
-        if (cd < CUP_R) {
-            const s = Math.hypot(vx, vy);
-            if (s < DROP_V || (cd < CUP_R * 0.45 && s < DROP_MID)) { ev('cup', 0, s); x = h.cup[0]; y = h.cup[1]; return end(true, false); }
+        if (!air && floor === R.cup && cd < CUP_R) {
+            const hard = Math.hypot(vx, vy);
+            if (hard < DROP_V || (cd < CUP_R * 0.45 && hard < DROP_MID)) { ev('cup', 0, hard); x = h.cup[0]; y = h.cup[1]; z = heightOn(floor, x, y); return end(true, false); }
             if (!lipped) {
                 // round the lip and on: turned a little away from the side it caught, slower
                 lipped = true;
                 const side = cx * vy - cy * vx >= 0 ? 1 : -1, a = 0.35 * side * (1 - cd / CUP_R), c = Math.cos(a), sn = Math.sin(a);
                 const nvx = (vx * c - vy * sn) * 0.75, nvy = (vx * sn + vy * c) * 0.75;
                 vx = nvx; vy = nvy;
-                ev('lip', 0, s);
+                ev('lip', 0, hard);
             }
-        } else lipped = false;
-        // water, or off the lane altogether (it never should be)
-        if (surf === 'water' || surfaceAt(h, x, y) === 'water') { ev('splash', 0, Math.hypot(vx, vy)); return end(false, true); }
-        if (!onLane(h, x, y)) { ev('splash', 1, 0); return end(false, true); }
-        if (step % SAMPLE === 0) path.push({ t: t - t0, x, y, hidden: false });
+        } else if (cd >= CUP_R) lipped = false;
+        if (!air && (surf === 'water' || floorOf(floor.zones, x, y) === 'water')) { ev('splash', 0, Math.hypot(vx, vy)); return end(false, true); }
+        // leaning on something, going nowhere
+        if (Math.hypot(x - sx, y - sy) > STUCK_R || air) { sx = x; sy = y; st = t; } else if (!R.old && t - st > STUCK_S) return end(false, false);
+        keep(air);
     }
-    return end(false, false);
+    // (still in the air or on a ride after all that time: lost)
+    return end(false, air || !!ride);
 }
 
 /** Where the ball is along a shot's path `dt` seconds after the hit. */
@@ -259,8 +595,8 @@ export function pathAt(s: Shot, dt: number): Sample {
     let lo = 0, hi = p.length - 1;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p[mid]!.t <= dt) lo = mid; else hi = mid; }
     const a = p[lo]!, b = p[hi]!, k = b.t > a.t ? (dt - a.t) / (b.t - a.t) : 0;
-    if (a.hidden || b.hidden) return { t: dt, x: a.x, y: a.y, hidden: true };
-    return { t: dt, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, hidden: false };
+    if (a.hidden || b.hidden) return { t: dt, x: a.x, y: a.y, z: a.z, hidden: true };
+    return { t: dt, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, hidden: false, air: a.air && b.air };
 }
 
 /** The putter's swing: the meter's 0..1 to the ball's speed (fine at the low end). */

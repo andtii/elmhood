@@ -177,3 +177,52 @@ export function test_a_round_from_a_board() {
   assertEq(cards[0].card.players[0].strokes[0], 1);
   assertEq(g.cards().length, 0);                                       // no disc golf card for it
 }
+
+// which floor of the hole a ball lies on, and what it has set off there, go along with the lie
+export function test_the_lies_state_is_kept_with_it() {
+  const r = round(1);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);                   // a page from before this sends none
+  assertEq(r.card().players[0].s, 0);
+  const up: MiniMsg = { type: "minigolf", action: "rest", x: 0.5, y: 3, aim: 0, v: 0, t: 0, holed: false, water: false, s: 66 };
+  assertEq(r.rest(1, up), null);
+  assertEq(r.card().players[0].s, 66);
+  const on: MiniMsg = { type: "minigolf", action: "hit", x: 0.5, y: 3, aim: 0, v: 2, t: 1, holed: false, water: false, s: 66 };
+  assertEq(r.hit(1, on, 1000), null);
+  const rolling = r.card().shot;
+  assertEq(rolling != null && (rolling.s ?? 0) == 66, true);
+  assertEq(r.rest(1, splash()), null);                                 // back where it was hit from, with what it had set off
+  assertEq(r.card().players[0].s, 66);
+  // saved and played on at the next server
+  const seats: Map<i64, string> = new Map();
+  seats.set(1, "p1");
+  const ids: Map<string, i64> = new Map();
+  ids.set("p1", 9);
+  const kept = r.save(seats) ?? "";
+  const back = MiniRound.restored(8, "haganas", kept, ids);
+  assertEq(back != null, true);
+  if (back != null) {
+    assertEq(back.card().players[0].s, 66);
+  }
+  // a save from the server before this one has no state in it
+  const before = MiniRound.restored(8, "haganas", kept.replace(",\"s\":66", ""), ids);
+  assertEq(before != null, true);
+  if (before != null) {
+    assertEq(before.card().players[0].s, 0);
+    assertEq(before.card().players[0].x, 0.5);
+  }
+  // no such state: none
+  const odd: MiniMsg = { type: "minigolf", action: "hit", x: 0.5, y: 3, aim: 0, v: 2, t: 1, holed: false, water: false, s: 1.5 };
+  assertEq(r.hit(1, odd, 1000), null);
+  assertEq(r.card().players[0].s, 0);
+}
+
+export function test_a_ball_where_the_new_lane_has_no_floor_is_putted_from_the_tee() {
+  const r = round(1);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), null);
+  assertEq(r.rest(1, stop(0.5, 3)), null);
+  assertEq(r.hit(1, hit(0, 0.4, 1000), 1000), "slå från där bollen ligger");
+  const lost: MiniMsg = { type: "minigolf", action: "hit", x: 0, y: 0.4, aim: 0, v: 2, t: 1, holed: false, water: false, s: 0, lost: true };
+  assertEq(r.hit(1, lost, 1000), null);
+  assertEq(r.card().players[0].y, 0.4);
+  assertEq(r.card().players[0].strokes[0], 2);                         // the strokes stay
+}

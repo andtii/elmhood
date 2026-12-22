@@ -15,7 +15,7 @@
 // MINI_IDLE_MS ends. Plain synchronous state, kept inside World behind its Mutex.
 import { Round, whole } from "./round";
 import { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "./protocol";
-import { MINI_PARS, MINI_MOST, MINI_V_MAX, MINI_SIZE, MINI_REACH, MINI_REST_MS, MINI_CLOCK_S, MINI_IDLE_MS } from "../../packages/protocol/src/minigolf";
+import { MINI_PARS, MINI_MOST, MINI_V_MAX, MINI_SIZE, MINI_REACH, MINI_REST_MS, MINI_CLOCK_S, MINI_IDLE_MS, MINI_STATE_MAX } from "../../packages/protocol/src/minigolf";
 
 /** A hole played before the player joined (as disc golf's MISSED). */
 const MISSED: number = -1;
@@ -26,16 +26,22 @@ type Player = {
   strokes: number[];
   x: number;
   y: number;
+  s: number;   // which floor of the hole the ball lies on, and what it has set off (sim.ts's number)
   done: bool;
   away: bool;  // dropped out (a reload, a lost connection): their seat is held, their turn skipped
 };
 
 /** A round as it is saved: the players in their order, by seat (`late`: from the next hole), whose turn. */
-type SavedPlayer = { seat: string; name: string; strokes: number[]; x: number; y: number; done: bool; late: bool };
+type SavedPlayer = { seat: string; name: string; strokes: number[]; x: number; y: number; done: bool; late: bool; s?: number };
 type Saved = { hole: number; turn: string; players: SavedPlayer[] };
 
 function ok(v: number): bool {
   return v == v && v > -1e6 && v < 1e6;
+}
+
+/** A lie's state as it was sent: 0 when it is no such number. */
+function lieState(n: number): number {
+  return whole(n, 0, MINI_STATE_MAX) ? n : 0;
 }
 
 /** The shared clock in seconds of the day, as the clients' sim.ts runs on it. */
@@ -64,7 +70,7 @@ export class MiniRound implements Round {
     this.game = game;
     this.board = board;
     for (let i = 0; i < ids.length; i++) {
-      this.players.push({ id: ids[i], name: names[i].clone(), strokes: [], x: 0, y: 0, done: false, away: false });
+      this.players.push({ id: ids[i], name: names[i].clone(), strokes: [], x: 0, y: 0, s: 0, done: false, away: false });
     }
     this.startHole();
   }
@@ -119,10 +125,10 @@ export class MiniRound implements Round {
     }
     if (this.fresh()) {
       strokes.push(0);
-      this.players.push({ id, name: name.clone(), strokes, x: 0, y: 0, done: false, away: false });
+      this.players.push({ id, name: name.clone(), strokes, x: 0, y: 0, s: 0, done: false, away: false });
     } else {
       strokes.push(MISSED);
-      this.late.push({ id, name: name.clone(), strokes, x: 0, y: 0, done: true, away: false });
+      this.late.push({ id, name: name.clone(), strokes, x: 0, y: 0, s: 0, done: true, away: false });
     }
     this.v = this.v + 1;
   }
@@ -146,6 +152,7 @@ export class MiniRound implements Round {
       p.strokes.push(0);
       p.x = 0;    // on the tee: the client knows where that is (holes.ts); the first putt says
       p.y = 0;
+      p.s = 0;
       p.done = false;
     }
     this.turn = -1;
@@ -271,7 +278,8 @@ export class MiniRound implements Round {
       return "slaget går inte att läsa";
     }
     const k = this.hole as usize;
-    if (p.strokes[k] > 0 && Math.hypot(m.x - p.x, m.y - p.y) > MINI_REACH) {
+    // (`lost`: the hole has no floor where the ball lies, so it is putted from the tee)
+    if (p.strokes[k] > 0 && !(m.lost ?? false) && Math.hypot(m.x - p.x, m.y - p.y) > MINI_REACH) {
       return "slå från där bollen ligger";
     }
     if (Math.abs(m.x) > MINI_SIZE || m.y < -2 || m.y > MINI_SIZE) {
@@ -284,8 +292,9 @@ export class MiniRound implements Round {
     // the first putt on a hole is from its tee (the server knows no lanes): that is the lie from now on
     p.x = m.x;
     p.y = m.y;
+    p.s = lieState(m.s ?? 0);
     p.strokes[k] = p.strokes[k] + 1;
-    this.shot = { id: id as number, x: m.x, y: m.y, aim: m.aim, v: m.v, t: m.t, at: now };
+    this.shot = { id: id as number, x: m.x, y: m.y, aim: m.aim, v: m.v, t: m.t, at: now, s: p.s };
     this.v = this.v + 1;
     return null;
   }
@@ -311,6 +320,7 @@ export class MiniRound implements Round {
     } else {
       p.x = m.x;
       p.y = m.y;
+      p.s = lieState(m.s ?? 0);
     }
     if (!p.done && p.strokes[k] >= MINI_MOST) {
       p.strokes[k] = MINI_MOST;
@@ -451,7 +461,7 @@ export class MiniRound implements Round {
       if (s != null && s.id as i64 == p.id && strokes[k] > 0) {
         strokes[k] = strokes[k] - 1;
       }
-      players.push({ seat: seat.clone(), name: p.name.clone(), strokes, x: p.x, y: p.y, done: p.done, late: this.find(p.id) == null });
+      players.push({ seat: seat.clone(), name: p.name.clone(), strokes, x: p.x, y: p.y, done: p.done, late: this.find(p.id) == null, s: p.s });
     }
     const out: Saved = { hole: this.hole as number, turn: seats.get(this.turn) ?? "", players };
     return JSON.stringify(out);
@@ -480,7 +490,7 @@ export class MiniRound implements Round {
           return null;
         }
       }
-      const q: Player = { id, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, done: p.done, away: true };
+      const q: Player = { id, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, s: lieState(p.s ?? 0), done: p.done, away: true };
       if (p.late) {
         r.late.push(q);
       } else {
@@ -502,12 +512,12 @@ export class MiniRound implements Round {
   card(): MiniCard {
     const players: MiniPlayer[] = [];
     for (const p of this.players) {
-      players.push({ id: p.id as number, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, done: p.done, away: p.away });
+      players.push({ id: p.id as number, name: p.name.clone(), strokes: p.strokes.clone(), x: p.x, y: p.y, done: p.done, away: p.away, s: p.s });
     }
     const s = this.shot;
     return {
       game: this.game as number, board: this.board.clone(), hole: this.hole as number, turn: this.turn as number, players,
-      shot: s == null ? null : { id: s.id, x: s.x, y: s.y, aim: s.aim, v: s.v, t: s.t, at: s.at },
+      shot: s == null ? null : { id: s.id, x: s.x, y: s.y, aim: s.aim, v: s.v, t: s.t, at: s.at, s: s.s },
       over: this.over, winners: this.winners.map((w) => w as number), v: this.v as number,
     };
   }

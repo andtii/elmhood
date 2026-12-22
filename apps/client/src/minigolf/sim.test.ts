@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Hole } from './course.ts';
 import { HOLES } from './holes.ts';
-import { BALL_R, CUP_R, heightOf, moverAt, onLane, pathAt, shoot, speedOf, V_MAX } from './sim.ts';
+import { BALL_R, CUP_R, heightOf, moverAt, onLane, pathAt, ready, shoot, speedOf, V_MAX } from './sim.ts';
 import { solve } from './solve.ts';
 
 const straight: Hole = { n: 0, name: 't', theme: 't', par: 2, rings: [[[-0.5, 0], [0.5, 0], [0.5, 8], [-0.5, 8]]], tee: [0, 0.5], cup: [0, 6], line: [[0, 0.5], [0, 6]] };
@@ -86,8 +86,8 @@ describe('the course', () => {
         expect(HOLES.map((h) => h.n)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
         for (const h of HOLES) {
             expect(onLane(h, h.tee[0], h.tee[1]), `hole ${h.n} tee`).toBe(true);
-            expect(onLane(h, h.cup[0], h.cup[1]), `hole ${h.n} cup`).toBe(true);
-            for (const r of h.rings) for (const [x, y] of r) {
+            expect(onLane(h, h.cup[0], h.cup[1], ready(h).cup.i), `hole ${h.n} cup`).toBe(true);
+            for (const r of ready(h).floors.flatMap((f) => f.rings)) for (const [x, y] of r) {
                 expect(Math.abs(x), `hole ${h.n} width`).toBeLessThanOrEqual(2.3);
                 expect(y, `hole ${h.n} length`).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(7.6);
             }
@@ -100,7 +100,7 @@ describe('the course', () => {
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         for (const h of HOLES) for (let i = 0; i < 60; i++) {
             const s = shoot(h, h.tee[0], h.tee[1], rnd() * 2 * Math.PI, speedOf(rnd()), rnd() * 30);
-            if (!s.water) expect(onLane(h, s.x, s.y), `hole ${h.n}: (${s.x.toFixed(2)}, ${s.y.toFixed(2)})`).toBe(true);
+            if (!s.water) expect(onLane(h, s.x, s.y, s.s), `hole ${h.n}: (${s.x.toFixed(2)}, ${s.y.toFixed(2)})`).toBe(true);
         }
     });
 
