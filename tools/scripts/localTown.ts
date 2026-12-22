@@ -105,7 +105,8 @@ export class LocalTown {
         this.startServer('server');
         this.start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(this.ports.client), '--strictPort', '--host', '127.0.0.1'], ROOT,
             // songs as silent stand-ins of their length: the real ones live in R2, not on the runner
-            { ELMHOOD_SERVER_PORT: String(this.ports.server), JOIN_KEY: this.joinKey, ELMHOOD_RADIO_STANDIN: '1', ELMHOOD_FOLK_STANDIN: '1' });
+            // (and Folkets Hus' programme from the saved page: its site is read once a week, by elmhood.com alone)
+            { ELMHOOD_SERVER_PORT: String(this.ports.server), JOIN_KEY: this.joinKey, ELMHOOD_RADIO_STANDIN: '1', ELMHOOD_FOLK_STANDIN: '1', ELMHOOD_FOLKAN: join(ROOT, 'packages/protocol/src/folkan.fixture.html') });
         await until(`the server on :${this.ports.server}/health`, 60000 * this.slow, async () => (await fetch(`http://127.0.0.1:${this.ports.server}/health`)).ok, 300);
         await until(`the client on ${this.client}`, 60000 * this.slow, async () => (await fetch(this.client)).ok, 300);
         this.log(`server :${this.ports.server}, client ${this.client}`);
