@@ -13,6 +13,9 @@ import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
 import { chance } from './house-look.ts';
 import { bayWidth } from './facade.ts';
 import { awning } from './parts/awning.ts';
+import { barRail } from './parts/bar-rail.ts';
+import { Wall } from './hand.ts';
+import { depthBehind, type OpenWing } from './house-extras.ts';
 
 /** Which wall, as seen from the street: the one farthest out of those that look that way, or (`2`) the next one, set back. */
 export type WallName = 'front' | 'front2' | 'left' | 'left2' | 'right' | 'right2' | 'back' | 'back2';
@@ -23,10 +26,15 @@ export type Opening = {
   at: number;
   /** width and height (m) */
   w: number; h: number;
-  /** its lower edge (m): a window's sill (0.95 left out), a door's step (the plinth's top left out), a garage's floor (the ground) */
+  /** its lower edge (m): a window's sill (0.95 left out), a door's step (the plinth's top left out), a garage's floor (the ground), as an open
+   *  one's, unless a door stands in it: then as the door's */
   y?: number;
-  /** window (left out); a door; a garage door with a ribbed leaf, or `gate`: two leaves of boards; a hatch or shutter of boards */
-  kind?: 'window' | 'door' | 'garage' | 'gate' | 'hatch';
+  /** window (left out); a door; a garage door with a ribbed leaf, or `gate`: two leaves of boards; a hatch or shutter of boards; `open`: nothing at
+   *  all, one goes in under the house's own roof (a carport in the outline, a door in a recess, a veranda) */
+  kind?: 'window' | 'door' | 'garage' | 'gate' | 'hatch' | 'open';
+  /** an open one: how far in it goes (m; left out: a car's length, or as far as the house does), what is in the wall behind it (`at` from the
+   *  opening's own left edge, heights over its floor), and a railing before it, in this colour, open at the front door */
+  deep?: number; back?: readonly Opening[]; rail?: string;
   /** the leaf's colour, '#rrggbb' (the walls' own for a hatch) */
   colour?: string;
   /** panes beside each other in a window (1), or small ones at the top of a door (none) */
@@ -44,7 +52,13 @@ export type Openings = Partial<Record<WallName, readonly Opening[]>>;
 const NOTHING = null as unknown as MeshBuilder;
 type Edge = ReturnType<typeof wallsOf>[number];
 /** An opening on its wall: `a` along the wall's own direction, `y` over the floor. */
-export type Placed = { wall: Edge; a: number; y: number; o: Opening };
+export type Placed = { wall: Edge; a: number; y: number; o: Opening; /** it stands in the wall behind an open one, so far in (m) */ deep?: number };
+
+/** How wide an opening's frame is (m). */
+const CASING = 0.1;
+
+/** How far in an open one goes: as was seen, no farther than the house. */
+const openDepth = (b: GenBuilding, p: Placed) => Math.max(0.3, Math.min(p.o.deep ?? 5.5, depthBehind(b, p.wall.w, p.a) - 0.3));
 
 const SIDES = { front: 0, left: 90, back: 180, right: 270 } as const;
 
@@ -71,15 +85,19 @@ export function placeOpenings(m: MeshBuilder, b: GenBuilding): Placed[] {
   return (Object.entries(b.openings) as [WallName, readonly Opening[]][]).flatMap(([name, list]) => {
     const wall = named[name];
     if (!wall) return [];
-    return list.map((o): Placed => {
-      const left = o.at < 0 ? wall.L + o.at : o.at, y = o.y ?? (o.kind === 'door' ? b.plinthSeen ?? 0.2 : o.kind === 'garage' || o.kind === 'gate' ? 0.02 : 0.95);
-      return { wall, a: rightAtEnd(wall.w) ? left : wall.L - left, y: foot + y, o };
+    return list.flatMap((o): Placed[] => {
+      const step = o.kind === 'door' || o.kind === 'open' && !!o.back?.some((q) => q.kind === 'door');
+      const left = o.at < 0 ? wall.L + o.at : o.at, y = foot + (o.y ?? (step ? b.plinthSeen ?? 0.2 : o.kind === 'garage' || o.kind === 'gate' || o.kind === 'open' ? 0.02 : 0.95)), along = (l: number) => (rightAtEnd(wall.w) ? l : wall.L - l), p: Placed = { wall, a: along(left), y, o };
+      if (o.kind !== 'open') return [p];
+      const deep = openDepth(b, p);
+      return [p, ...(o.back ?? []).map((q): Placed => {
+        const y0 = q.y ?? (q.kind && q.kind !== 'hatch' ? 0.02 : 0.75);
+        return { wall, a: along(left - o.w / 2 + (q.at < 0 ? o.w + q.at : q.at)), y: y + y0, o: q.h > o.h - y0 - CASING ? { ...q, h: o.h - y0 - CASING } : q, deep };
+      })];
     });
   });
 }
 
-/** How wide an opening's frame is (m). */
-const CASING = 0.1;
 /** An awning reaches so far (m) to each side of its window and over it. */
 const AWNING = { side: 0.15, up: 0.12 };
 /** An opening's foot is so far over the ground before it (m) when it is lifted, a window's sill farther; so much wall is left between its
@@ -96,10 +114,11 @@ export function openingsFit(list: readonly GenBuilding[], terrain: GenTile['terr
     if (!b.openings) return b;
     const fit = new Map<Opening, Opening>(), foot = b.foot ?? 0, placed = placeOpenings(NOTHING, b), parts = roofParts(b) ?? [];
     for (const p of placed) {
+      if (p.deep !== undefined) continue; // (it goes with the opening before it)
       const { wall, a, y, o } = p, window = !o.kind || o.kind === 'window' || o.kind === 'hatch', reach = o.w / 2 + (o.awning ? AWNING.side : CASING), frame = o.awning ? AWNING.up : CASING;
       const ground = Math.max(...(window ? [-1, 0, 1] : [0]).map((s) => { const [x, , z] = wall.w.at(a + (s * o.w) / 2, 0, 0.15); return sampleGrid(terrain, x, z) - b.base; }));
-      const others = placed.filter((q) => q !== p && q.wall === wall && Math.abs(q.a - a) < q.o.w / 2 + reach), eaves = Math.min(...[-1, 1].map((s) => wallTopAt(wall, a + s * reach, b, parts)));
-      const top = eaves - frame - OVER, roof = Math.min(top, ...others.filter((q) => q.y >= y + o.h).map((q) => q.y - 2 * CASING)), under = Math.max(ground + (window ? SILL : CLEAR), ...others.filter((q) => q.y + q.o.h <= y).map((q) => q.y + q.o.h + 2 * CASING));
+      const others = placed.filter((q) => q !== p && q.deep === undefined && q.wall === wall && Math.abs(q.a - a) < q.o.w / 2 + reach), eaves = Math.min(...[-1, 1].map((s) => wallTopAt(wall, a + s * reach, b, parts)));
+      const top = (o.kind === 'open' ? Math.min(eaves, b.height) : eaves) - frame - OVER, roof = Math.min(top, ...others.filter((q) => q.y >= y + o.h).map((q) => q.y - 2 * CASING)), under = Math.max(ground + (window ? SILL : CLEAR), ...others.filter((q) => q.y + q.o.h <= y).map((q) => q.y + q.o.h + 2 * CASING));
       let low = ground < y ? y : ground + (window ? SILL : CLEAR), h: number = o.h;
       if (low > y) h = Math.min(h, Math.max(window ? 0 : DOOR, roof - low));
       if (window && low + h > top) low = Math.max(Math.min(low, under), top - h);
@@ -119,14 +138,27 @@ export function mainDoor(b: GenBuilding, placed: readonly Placed[]): Placed | un
   return doors.find((p) => p.o.main) ?? doors.find((p) => p.wall.i === named.front2?.i) ?? doors.find((p) => p.wall.i === named.front?.i) ?? doors[0];
 }
 
-/** The garage door the drive leads to: the widest. */
+/** The garage door the drive leads to, or the open carport: the widest. */
 export const mainGate = (placed: readonly Placed[]): Placed | undefined =>
-  placed.filter((p) => p.o.kind === 'garage' || p.o.kind === 'gate').sort((p, q) => q.o.w - p.o.w)[0];
+  placed.filter((p) => p.o.kind === 'garage' || p.o.kind === 'gate' || p.o.kind === 'open' && (p.o.deep ?? 5.5) > 3.5).sort((p, q) => q.o.w - p.o.w)[0];
+
+/** What the open ones cut out of the walls, along each from its start. `ground`: a carport's floor goes by it, or grass would stand up through it. */
+export function openHoles(b: GenBuilding, placed: readonly Placed[], ground?: (x: number, z: number) => number): OpenWing[] {
+  const out: OpenWing[] = [];
+  for (const p of placed.filter((q) => q.o.kind === 'open').sort((q, r) => q.a - r.a)) {
+    const a0 = Math.max(0.05, p.a - p.o.w / 2, ...out.filter((o) => o.edge === p.wall.i).map((o) => o.a1 + 0.05)), a1 = Math.min(p.wall.L - 0.05, p.a + p.o.w / 2), y1 = Math.min(p.y + p.o.h, b.height - 0.08), deep = openDepth(b, p);
+    if (a1 - a0 < 0.4 || y1 - p.y < 1) continue;
+    const floor = (a: number, o: number) => { const [x, , z] = p.wall.w.at(a, 0, o); return Math.max(p.y, Math.min(p.y + 0.8, (ground?.(x, z) ?? -Infinity) - b.base + 0.05)); };
+    out.push({ edge: p.wall.i, a0, a1, y0: p.y, y1, deep, floor: [floor(a0, 0), floor(a1, 0), floor(a0, -deep), floor(a1, -deep)] });
+  }
+  return out;
+}
 
 const STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2');
 
 function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number) {
-  const { a, y, o, wall: { w } } = p, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
+  const { a, y, o, wall } = p, w = p.deep ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -p.deep), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
+  if (kind === 'open') return;
   if (kind === 'hatch') {
     w.block(a - hw, a + hw, y, top, 0, 0.05, col);
     for (const [x0, x1, y0, y1] of [[a - hw, a + hw, y, y + 0.05], [a - hw, a + hw, top - 0.05, top], [a - hw, a - hw + 0.05, y, top], [a + hw - 0.05, a + hw, y, top]] as const) w.rect(x0, x1, y0, y1, 0.07, line);
@@ -183,7 +215,7 @@ function addBattens(m: MeshBuilder, b: GenBuilding, placed: readonly Placed[], p
   const col = b.battens ? new Color(b.battens).multiplyScalar(b.battens === b.colour ? 0.86 : 1) : null, band = b.band ? new Color(b.band) : null, foot = Math.max(0.38, b.foot ?? 0), hw = 0.06;
   for (const e of wallsOf(m, b)) {
     if (e.L < 0.8) continue;
-    const mine = placed.filter((p) => p.wall.i === e.i), n = Math.max(1, Math.round(e.L / 1.05)), bays = Math.max(1, Math.floor(e.L / bayWidth(style) + 0.5)), bay = e.L / bays;
+    const mine = placed.filter((p) => p.wall.i === e.i && p.deep === undefined), n = Math.max(1, Math.round(e.L / 1.05)), bays = Math.max(1, Math.floor(e.L / bayWidth(style) + 0.5)), bay = e.L / bays;
     // (where the shader draws the windows, one in the middle of each bay, between them)
     const at = b.openings && (mine.length || blindWalls(b, [e]).has(e.i)) || e.L < 1.5 ? Array.from({ length: n - 1 }, (_, i) => (e.L * (i + 1)) / n)
       : Array.from({ length: bays }, (_, i) => [i * bay + 0.45, (i + 1) * bay - 0.45]).flat();
@@ -209,13 +241,24 @@ export function blindWalls(b: GenBuilding, walls: readonly Edge[] = wallsOf(NOTH
   return new Set(walls.filter((e) => said.has(e.i)).map((e) => e.i));
 }
 
+/** The railing before an open one, between its sides, with room to go in to the front door. */
+function openRail(solid: MeshBuilder, p: Placed, main: Placed | undefined) {
+  const { wall: { w }, a, y, o } = p, a0 = a - o.w / 2 + 0.05, a1 = a + o.w / 2 - 0.05, inside = main?.deep !== undefined && main.wall.i === p.wall.i && Math.abs(main.a - a) < o.w / 2;
+  for (const [s, e] of inside ? [[a0, main.a - 0.6], [main.a + 0.6, a1]] as const : [[a0, a1]] as const) {
+    if (e - s < 0.3) continue;
+    barRail(w, s, e, y, 0.95, -0.08, new Color(o.rail), 0.16, e - s);
+    for (const out of [-0.04, -0.12]) w.rect(s, e, y, y + 0.95, out, STEP, undefined, solid);
+  }
+}
+
 /** Draws a house's openings, battens and band. `solid` gets the steps at its other doors. */
 export function addSeenWalls(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, parts: readonly RoofPart[] | null, style: number) {
   if (!b.openings && !b.battens && !b.band) return;
   const placed = placeOpenings(m, b), main = mainDoor(b, placed);
   placed.forEach((p, k) => {
     draw(p, b, look, k);
-    if (p.o.kind === 'door' && p !== main) for (const t of new Set([m, solid])) p.wall.w.block(p.a - p.o.w / 2 - 0.15, p.a + p.o.w / 2 + 0.15, (b.foot ?? 0) - 0.4, p.y, 0, 0.5, STEP, t);
+    if (p.o.rail) openRail(solid, p, main);
+    if (p.o.kind === 'door' && p !== main && p.deep === undefined) for (const t of new Set([m, solid])) p.wall.w.block(p.a - p.o.w / 2 - 0.15, p.a + p.o.w / 2 + 0.15, (b.foot ?? 0) - 0.4, p.y, 0, 0.5, STEP, t);
   });
   addBattens(m, b, placed, parts ?? [], style);
 }

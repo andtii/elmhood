@@ -158,6 +158,44 @@ describe('a house as it was seen', () => {
         const left = roofParts(seen({ flat: { side: 'left', w: 6 } }))!;
         expect(Math.min(...left.map((p) => Math.min(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)))))).toBeCloseTo(6, 5);
     });
+    it('is open where it was seen open: a carport in the outline, for the eye and the feet, and the drive goes to it', () => {
+        const front = [{ at: -2.9, w: 5, h: 2.3, kind: 'open' }] as const, b = seen({ openings: { ...LOOK.openings, front } }), f = buildingFacade(b, { groundAt: () => 9.4 })!;
+        const [hole] = f.open!;
+        expect(f.open).toHaveLength(1);
+        expect([hole!.a1 - hole!.a0, hole!.deep, b.base + hole!.y0, b.base + hole!.y1].map((v) => Math.round(v! * 100) / 100)).toEqual([5, 5.5, 9.42, 11.72]);
+        const solid = new MeshBuilder();
+        addBuilding(solid, b, { groundAt: () => 9.4 });
+        // no wall in it, before its back wall 5.5 m in, and a floor to stand on
+        const t = solid.trimesh(), pt = (i: number) => [0, 1, 2].map((k) => t.vertices[3 * t.indices[i]! + k]!), quads = Array.from({ length: t.indices.length / 3 }, (_, i) => [pt(3 * i), pt(3 * i + 1), pt(3 * i + 2)]);
+        const inside = (x: number, y: number) => quads.filter((q) => q.every((p) => Math.abs(p[2]! - 15) < 0.01) && [0, 1].every((k) => Math.min(...q.map((p) => p[k]!)) < [x, y][k]! && Math.max(...q.map((p) => p[k]!)) > [x, y][k]!));
+        expect(inside(13, 10.5)).toHaveLength(0);
+        expect(inside(8, 10.5).length).toBeGreaterThan(0);
+        expect(quads.some((q) => q.every((p) => Math.abs(p[2]! - 9.5) < 0.01 && p[0]! > 10))).toBe(true);
+        expect(quads.some((q) => q.every((p) => Math.abs(p[1]! - 9.42) < 0.05 && p[0]! > 10))).toBe(true);
+        expect(planGardens(tile(b))[0]!.strips.some((s) => s.kind === 'drive' && [s.a, s.b].some(([x, z]) => Math.abs(x - 13.1) < 1 && z < 16.5))).toBe(true);
+    });
+    it('has its door in a recess, with a railing before it and steps up to its floor', () => {
+        const front2 = [{ at: 3, w: 4, h: 2.3, kind: 'open', deep: 1.2, rail: '#101010', back: [{ at: 0.8, w: 0.9, h: 2, kind: 'door' }, { at: -1.1, w: 1.2, h: 1.2 }] }] as const;
+        const b = seen({ plinth: 0.6, openings: { front: [], front2 } }), f = buildingFacade(b, { groundAt: () => 9.4 })!, d = frontDoor(b, f)!, placed = placeOpenings(new MeshBuilder(), b);
+        expect([f.recessed, Math.round(d.x * 10) / 10, d.z, f.open![0]!.deep]).toEqual([true, 1.8, 10, 1.2]);
+        expect(placed.map((p) => p.deep)).toEqual([undefined, 1.2, 1.2]);
+        // the floor as high as the plinth, the leaf in the wall behind
+        expect(b.base + f.open![0]!.y0).toBeCloseTo(10, 1);
+        const pts = draw(b), glass = pts.filter((q) => q.style === FacadeStyle.Glass);
+        expect(glass.length).toBeGreaterThan(0);
+        for (const q of glass) expect(q.z).toBeCloseTo(8.866, 2);
+        // nothing of the railing before the door
+        const rail = pts.filter((q) => q.z > 9.8 && q.z < 9.99 && q.y > 10.8 && q.y < 11);
+        expect(rail.length).toBeGreaterThan(0);
+        expect(rail.filter((q) => Math.abs(q.x - 1.8) < 0.55)).toHaveLength(0);
+    });
+    it('is open no deeper than the house, no higher than its eaves, and through the boards over its brick too', () => {
+        const wide = seen({ openings: { front: [{ at: -5, w: 4, h: 9, kind: 'open', deep: 40 }], front2: [] } }), f = buildingFacade(wide)!, [o] = f.open!;
+        expect(o!.deep!).toBeLessThan(8);
+        expect(o!.y1).toBeLessThan(wide.height);
+        const b = seen({ walls: 'brick', upper: '#224422', upperFrom: 1, openings: { front: [{ at: -5, w: 4, h: 2.3, kind: 'open' }], front2: [] } }), pts = draw(b);
+        expect(pts.filter((q) => q.z === 15 && q.x > 9.1 && q.x < 12.9 && q.y < 11.6 && q.y > 9.6)).toHaveLength(0);
+    });
     it('has battens that keep clear of what is in the wall', () => {
         const plain = draw(seen()).length, l = draw(seen({ battens: '#1e1f21', band: '#1e1f21' }));
         // the band at the eaves ends under the roof
