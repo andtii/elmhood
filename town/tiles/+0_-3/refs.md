@@ -65,7 +65,7 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 | `w1408922130` | brown picket fence 0.8 m on concrete | reddish blocks, south side (?) | lawn |
 | `w1409183097` | low concrete wall, thin iron rails, planting behind | north side, reddish asphalt | lawn |
 | `w1409183100` | stone wall 0.6 m | north side (?) | flowers, lawn, a slab path |
-| `w1408888990` | shrubs, no edge | not seen | pines, a tall spruce |
+| `w1408888990` | shrubs, no edge or gate; the way in is from Jonsgatan by the north gable, over the grass here | Jonsgatan, by the gable: 4 m of old concrete slabs, grown over (not drawn) | pines, a tall spruce |
 | `w1409192747` | thuja hedge 1 m on low concrete | south side, asphalt; paving to the north | |
 | `w1408918130` | fieldstone wall 0.5 m, a white picket fence at the corner | not seen | shrubs 1.5 to 2 m |
 | `w1408916564` | hedge 1 m on a low grey wall | none | a slab path |
