@@ -1,7 +1,7 @@
 // Basket's court in a hall (section 59): the painted floor of a whole court (the board's `table` is
 // its half with the hoop one plays at; the other half and its hoop are drawn too), two hoops on
 // padded stands with glass boards, rims and nets, the ball, the places to shoot from, the arc
-// before a shot, the ball's trail and the confetti of a basket. Our own drawing: no models loaded.
+// before a shot, the ball's trail and the moving net. Our own drawing: no models loaded.
 //
 // The group stands at the half court's middle turned by its yaw: local x across, local z along it
 // from the middle line (-length/2) to the baseline (+length/2). The hoop's frame of basketSim.ts
@@ -158,11 +158,9 @@ export class Court {
     /** the places to shoot from: a ring each */
     spots: Mesh[] = [];
     trail: Points;
-    confetti: Points;
     private geos: BufferGeometry[] = [];
     private mats: Material[] = [];
     private tex: CanvasTexture[] = [];
-    private parts: { p: Vector3; v: Vector3; life: number }[] = [];
     private trailAt: Vector3[] = [];
 
     constructor(readonly t: BoardTable) {
@@ -204,7 +202,7 @@ export class Court {
         this.group.add(this.ball, this.held);
         this.geos.push(ballGeo); this.mats.push(ballMat);
         // the arc: bright dots, drawn over the floor
-        const dotGeo = new SphereGeometry(0.035, 8, 6), dotMat = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthTest: false });
+        const dotGeo = new SphereGeometry(0.017, 8, 6), dotMat = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.84, depthWrite: false });
         this.dots = new InstancedMesh(dotGeo, dotMat, 48);
         this.dots.count = 0; this.dots.renderOrder = 5; this.dots.frustumCulled = false;
         this.group.add(this.dots);
@@ -219,20 +217,13 @@ export class Court {
             hoopLocal(t, s.x, 0.02, s.z, r.position);
             this.group.add(r); this.spots.push(r); this.mats.push(m);
         }
-        // the trail behind the ball, and confetti
+        // the trail behind the ball, in motion
         const tg = new BufferGeometry();
-        tg.setAttribute('position', new BufferAttribute(new Float32Array(30 * 3), 3));
-        const tm = new PointsMaterial({ color: '#ffb36b', size: 0.12, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false });
-        this.trail = new Points(tg, tm); this.trail.frustumCulled = false;
-        const cg = new BufferGeometry();
-        cg.setAttribute('position', new BufferAttribute(new Float32Array(90 * 3), 3));
-        const cols = new Float32Array(90 * 3), pal = ['#ff7a1a', '#2f8cff', '#ffd45c', '#36c96b', '#ffffff', '#ff4fa3'].map((c) => new Color(c));
-        for (let i = 0; i < 90; i++) { const c = pal[i % pal.length]!; cols.set([c.r, c.g, c.b], i * 3); }
-        cg.setAttribute('color', new BufferAttribute(cols, 3));
-        const cm = new PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, depthWrite: false });
-        this.confetti = new Points(cg, cm); this.confetti.frustumCulled = false; this.confetti.visible = false;
-        this.group.add(this.trail, this.confetti);
-        this.geos.push(tg, cg); this.mats.push(tm, cm);
+        tg.setAttribute('position', new BufferAttribute(new Float32Array(9 * 3), 3));
+        const tm = new PointsMaterial({ color: '#ffb36b', size: 7, sizeAttenuation: false, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false });
+        this.trail = new Points(tg, tm); this.trail.frustumCulled = false; this.trail.visible = false;
+        this.group.add(this.trail);
+        this.geos.push(tg); this.mats.push(tm);
     }
 
     /** Shows the arc's points (hoop frame, flat x, y, z), green when the pull is "perfekt". */
@@ -262,41 +253,19 @@ export class Court {
         }
     }
 
-    /** The ball's trail: where it has been (local), and a burst of confetti at the rim. */
+    /** The ball's trail: where it has been (local), sampled only during a shot. */
     trailPush(p: Vector3 | null) {
+        if (!p && !this.trailAt.length) return;
+        this.trail.visible = !!p;
         if (p) this.trailAt.unshift(p.clone()); else this.trailAt.length = 0;
-        if (this.trailAt.length > 30) this.trailAt.length = 30;
+        if (this.trailAt.length > 9) this.trailAt.pop();
         const a = this.trail.geometry.getAttribute('position') as BufferAttribute;
-        for (let i = 0; i < 30; i++) { const q = this.trailAt[Math.min(i, this.trailAt.length - 1)]; if (q) a.setXYZ(i, q.x, q.y, q.z); else a.setXYZ(i, 0, -50, 0); }
+        this.trail.geometry.setDrawRange(0, this.trailAt.length);
+        this.trailAt.forEach((q,i) => a.setXYZ(i, q.x, q.y, q.z));
         a.needsUpdate = true;
-    }
-    burst(big: boolean) {
-        const c = hoopLocal(this.t, 0, BK_RIM_Y - 0.2, 0);
-        this.parts = [];
-        for (let i = 0; i < 90; i++) {
-            const a = Math.random() * Math.PI * 2, up = 2 + Math.random() * (big ? 4 : 2.5), out = 0.8 + Math.random() * 1.8;
-            this.parts.push({ p: c.clone(), v: new Vector3(Math.cos(a) * out, up, Math.sin(a) * out), life: 1.4 + Math.random() * 0.8 });
-        }
-        this.confetti.visible = true;
-        this.hoops[0]!.swing = 0.9;
     }
     update(dt: number) {
         for (const h of this.hoops) h.update(dt);
-        if (!this.confetti.visible) return;
-        const a = this.confetti.geometry.getAttribute('position') as BufferAttribute;
-        let alive = 0;
-        this.parts.forEach((q, i) => {
-            q.life -= dt;
-            if (q.life > 0) {
-                alive++;
-                q.v.y -= 4.5 * dt; q.v.multiplyScalar(1 - 1.2 * dt);
-                q.p.addScaledVector(q.v, dt);
-                if (q.p.y < 0.03) { q.p.y = 0.03; q.v.set(0, 0, 0); }
-            }
-            a.setXYZ(i, q.p.x, q.life > 0 ? q.p.y : -50, q.p.z);
-        });
-        a.needsUpdate = true;
-        if (!alive) this.confetti.visible = false;
     }
 
     dispose() {

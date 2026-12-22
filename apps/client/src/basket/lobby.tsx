@@ -10,9 +10,10 @@ function Art(props: { looks: CharacterLook[] }) {
     return (
         <>
             <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="400" height="150" fill="#1b110a" />
-                <polygon points="0,150 400,150 330,92 70,92" fill="#d9a66a" />
-                <polygon points="160,150 240,150 228,104 172,104" fill="#c2471f" opacity="0.85" />
+                <rect width="400" height="150" fill="#14152f" />
+                {['#ff552e','#ff922b','#ffedcb'].map((stroke,i) => <path d="M0 10 C110 10 80 78 162 78 M400 10 C290 10 320 78 238 78" transform={`translate(0 ${i*8})`} stroke={stroke} stroke-width="6" fill="none" />)}
+                <polygon points="0,150 400,150 330,92 70,92" fill="#605fb0" />
+                <polygon points="160,150 240,150 228,104 172,104" fill="#ff6028" opacity="0.85" />
                 <path d="M 92 150 Q 200 70 308 150" fill="none" stroke="#fff" stroke-width="2" />
                 <rect x="186" y="24" width="4" height="70" fill="#1d3f7a" />
                 <rect x="164" y="18" width="72" height="44" rx="2" fill="#dff3ff55" stroke="#fff" stroke-width="2" />
@@ -38,7 +39,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>4</b><small>spel</small></span>
                 <span class="dgl-fact"><b>2 mot 2</b><small>i lag</small></span>
             </div>
-            <p class="gl-muted">Dra bakåt och släpp, som en slangbella, eller håll Space. Släpp i det gröna så blir kastet perfekt. Välj var du kastar från: inne vid korgen ger 2 poäng, bakom linjen 3.</p>
+            <p class="gl-muted">Dra nedåt eller håll Space eller A på handkontrollen. Sikta rakt och släpp i det gröna. Det vita strecket visar ditt förra skott. Välj var du kastar från: inne vid korgen ger 2 poäng, bakom linjen 3.</p>
             <p class="gl-muted"><b>Poängjakt</b>: {BK_SHOTS} skott var. <b>Runt världen</b>: sätt korgen från {BK_ROUND_N} platser i tur och ordning. <b>HÄST</b>: sätter någon en korg måste nästa sätta samma, annars en bokstav. <b>Lag 2 mot 2</b>: först till {BK_TO}. Ensam kan du träna eller spela mot datorn.</p>
         </>
     );
@@ -47,8 +48,8 @@ function Info(props: { board: Board | null }) {
 registerLobby({
     kind: 'basket',
     title: 'Basket',
-    tagline: 'Korgar i sporthallen, ensam eller i lag',
-    theme: { bg: '#1b110a', panel: '#3a1d0e', accent: '#ff8a2b', accentInk: '#1b110a', accentEdge: '#c25f12', ink: '#F6EFE4' },
+    tagline: 'Under takåsarna på Haganäs',
+    theme: { bg: '#14152f', panel: '#313164', accent: '#ff8a2b', accentInk: '#14152f', accentEdge: '#cb4422', ink: '#F6EFE4' },
     Art,
     Info,
     spec: (b) => (b ? boardSpec(b) : { icon: '🏀', title: 'Basket', sub: '', max: boardMax('basket'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
