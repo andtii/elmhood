@@ -149,6 +149,7 @@ async function enter(name: string, light: string, at: Stop, where: () => string)
     await until('the probe', 30_000, () => page.evaluate(() => { (window as unknown as W).__elmhood.draw(false); return true; }));
     await page.locator('.join button[type=submit]').click({ timeout: 60_000 });
     await until(`${name} to be in town`, 120_000, () => page.evaluate(() => { const s = (window as unknown as W).__elmhood.state(); return s.connected && s.id >= 0 && !!(window as unknown as W).__elmhood.player(); }), 500);
+    jumped.set(page, Date.now()); // (coming in at a place is one)
     return page;
 }
 
