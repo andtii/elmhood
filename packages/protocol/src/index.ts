@@ -93,4 +93,4 @@ export * from './folkan.ts';
 export { barriersOff, StreetSides } from './barriersOff.ts';
 export { pavementsOf, pavementsOn, type Paving, type SeenPavement } from './pavements.ts';
 export { villaFronts } from './villaFronts.ts';
-export { pathsOn } from './pathsOn.ts';
+export { pathsOn, type Worn } from './pathsOn.ts';

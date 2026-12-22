@@ -65,7 +65,8 @@ export type GenTile = {
   /** platforms only: top = the surface height at each ring corner (rail top + 0.5); land[k] = the edge
    *  from corner k to k+1 is the town side (away from the tracks) */
   areas: { id: string; kind: string; ring: XZ[]; holes?: XZ[][]; top?: number[]; land?: boolean[]; /** paved: 'sett' = cobbled, not slabs */ surface?: string }[];
-  roads: { edge: string; kind: string; width: number; pts: XZ[]; layer?: number; bridge?: boolean; tunnel?: boolean; surface?: string; name?: string }[];
+  roads: { edge: string; kind: string; width: number; pts: XZ[]; layer?: number; bridge?: boolean; tunnel?: boolean; surface?: string; name?: string;
+    /** a path that wears out into the grass at its first point, at its last: set as its tile is loaded (protocol pathsOn.ts) */ worn?: readonly [boolean, boolean] }[];
   rails: { way: string; kind: string; pts: XZ[] }[];
   buildings: GenBuilding[];
   /** [x, z, scale, hint]; hint = species mix: f/fb/fn forest, t/tb/tn mapped tree, g garden, p park */

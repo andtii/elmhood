@@ -214,7 +214,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
         if (PAVERS.has(s) || r.kind === 'steps' || r.kind === 'pedestrian') { c = s === 'paving_stones' || s === 'sett' ? C.pavers : C.slabs; type = SURF.slabs; }
         else if (s === 'asphalt' || (r.kind === 'footway' && !GRAVEL.has(s)) || r.kind === 'cycleway') { c = C.asphaltWalk; type = SURF.asphalt; }
         else { c = r.kind === 'track' || r.kind === 'bridleway' ? C.track : C.gravel; type = SURF.gravel; }
-        ribbon(byLook[looks.indexOf(c)], g, r.pts, r.width, PATH_LIFT, c, type);
+        ribbon(byLook[looks.indexOf(c)], g, r.pts, r.width, PATH_LIFT, c, type, undefined, r.worn);
     }
     // frontage paving beside a pedestrian street: flat, at path level, in the street's own stone
     const roadById = new Map(roads.map((r) => [r.edge, r]));
@@ -380,10 +380,22 @@ function skirt(b: SurfaceBuilder, g: Grid, a: XZ, c: XZ, na: XZ, nc: XZ, lift: n
     b.quadFacing(p0, p1, p2, p3, na[0] + nc[0], na[1] + nc[1], solid);
 }
 
-/** Draped ribbon along a polyline (mitred joints, round end discs), world-space texture. */
-export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95) {
-    const hw = width / 2, fine = width > 2.2, P: XZ[] = [];
-    for (const q of densify(pts, 4)) {
+/** Over how many metres before its end a path wears out into the grass (at most this share of it), and in what steps: how far from
+ *  the end, and how wide it is there. What is left of it is trodden earth, as the ground beside it is painted (ground.ts). */
+export const WEAR = 6, WEAR_SHARE = 0.7;
+const WEARS: readonly (readonly [number, number])[] = [[0, 0.06], [0.2, 0.36], [0.5, 0.72], [1, 1]];
+const EARTH = tint('#7f7c62');
+
+/** Draped ribbon along a polyline (mitred joints, round end discs), world-space texture. `worn`: it wears out at its first point, its last. */
+export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95, worn?: readonly [boolean, boolean]) {
+    const hw = width / 2, fine = width > 2.2, P: XZ[] = [], ends = [pts[0], pts[pts.length - 1]].filter((_, k) => worn?.[k]);
+    const wear = ends.length ? Math.min(WEAR, lengthOf(pts) * WEAR_SHARE / ends.length) : 0;
+    /** how much of its width is left at a point */
+    const left = (p: XZ) => {
+        const d = Math.min(1, ...ends.map((e) => Math.hypot(p[0] - e[0], p[1] - e[1]) / wear)), k = WEARS.findIndex(([u]) => u >= d - 1e-9), [u1, w1] = WEARS[k], [u0, w0] = WEARS[Math.max(0, k - 1)];
+        return u1 > u0 ? w0 + ((w1 - w0) * (d - u0)) / (u1 - u0) : w1;
+    };
+    for (const q of densify(wear ? wearPoints(pts, wear, worn!) : pts, 4)) {
         const p = P[P.length - 1];
         if (p) P.push(...creases(g, p, q, hw, lift));
         P.push(q);
@@ -398,12 +410,28 @@ export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lif
         if (i === 0) [tx, tz] = dir(p, c); else if (i === P.length - 1) [tx, tz] = dir(a, p);
         const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
         const cosHalf = i > 0 && i < P.length - 1 ? Math.max(0.5, d1[0] * tx + d1[1] * tz) : 1;
-        const ox = -tz * hw / cosHalf, oz = tx * hw / cosHalf;
-        const row = (fine ? [-1, 0, 1] : [-1, 1]).map((s) => vtx(b, g, p[0] + ox * s, p[1] + oz * s, lift, col, type, rough));
+        const k = wear ? left(p) : 1, c1 = k < 1 ? { r: EARTH.r + (col.r - EARTH.r) * k, g: EARTH.g + (col.g - EARTH.g) * k, b: EARTH.b + (col.b - EARTH.b) * k } : col;
+        const ox = -tz * hw * k / cosHalf, oz = tx * hw * k / cosHalf;
+        const row = (fine ? [-1, 0, 1] : [-1, 1]).map((s) => vtx(b, g, p[0] + ox * s, p[1] + oz * s, lift, c1, type, rough));
         if (prev) for (let k = 0; k + 1 < row.length; k++) { b.triUp(prev[k], prev[k + 1], row[k + 1]); b.triUp(prev[k], row[k + 1], row[k]); }
         prev = row;
     }
-    for (const e of [P[0], P[P.length - 1]]) disc(b, g, e, hw, lift, col, type, rough);
+    [P[0], P[P.length - 1]].forEach((e, k) => { if (!worn?.[k]) disc(b, g, e, hw, lift, col, type, rough); });
+}
+
+const lengthOf = (pts: readonly XZ[]) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+
+/** The points of a line, with one at each step of the wear at the ends that wear out. */
+function wearPoints(pts: readonly XZ[], wear: number, worn: readonly [boolean, boolean]): XZ[] {
+    const L = lengthOf(pts), at = WEARS.slice(1).flatMap(([u]) => [...(worn[0] ? [u * wear] : []), ...(worn[1] ? [L - u * wear] : [])]).sort((a, c) => a - c), out: XZ[] = [];
+    let s = 0;
+    pts.forEach((p, i) => {
+        const a = pts[i - 1], l = a ? Math.hypot(p[0] - a[0], p[1] - a[1]) : 0;
+        if (a) for (const u of at) if (u > s + 0.05 && u < s + l - 0.05) out.push([a[0] + ((p[0] - a[0]) * (u - s)) / l, a[1] + ((p[1] - a[1]) * (u - s)) / l]);
+        out.push(p);
+        s += l;
+    });
+    return out;
 }
 
 /** The points from p to q where the ground folds under a ribbon's sides or middle, if it would come
