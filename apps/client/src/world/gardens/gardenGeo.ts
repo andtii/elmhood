@@ -4,6 +4,7 @@ import type { GenTile, TrampolineMat } from '@elmhood/town-kit';
 import { addBarriers, type Barrier } from '../nature/barrierGeo.ts';
 import { Geo, smallNormals } from '../nature/geo.ts';
 import { sampleGrid } from '../terrain.ts';
+import { inParts } from '../inView.ts';
 import { pack, type Packed, type Trimesh } from '../packed.ts';
 import type { Garden } from './plan.ts';
 import { SOLID, TRAMPOLINE_MAT, thingModel } from './models.ts';
@@ -49,7 +50,7 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
     if (!g.count && !hedge.count && !cars.length) return null;
     return {
         at: [cx, cz],
-        things: g.count ? pack(smallNormals(g.geometry())) : null,
+        things: g.count ? pack(inParts(smallNormals(g.geometry()))) : null,
         hedges: hedge.count ? pack(smallNormals(hedge.geometry())) : null,
         bushes,
         collider: idx.length ? { vertices: Float32Array.from(v), indices: Uint32Array.from(idx) } : null,
