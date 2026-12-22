@@ -257,7 +257,9 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         // the hedge or fence; before a house whose garden was seen only what was said of its sides
         /** What is said of the edge from p to q: the plot's left or right side as seen from the street; at the back what the id gives. */
         const seenLine = (tag: string, p: XZ, q: XZ) => {
-            if (tag === 'street' || tag === 'front' || tag === 'track') return null;
+            // (planSeen has laid out the street before the house; at a corner the other street runs along the plot's side)
+            const aside = Math.abs((q[0] - p[0]) * nx + (q[1] - p[1]) * nz) > Math.abs((q[0] - p[0]) * rx + (q[1] - p[1]) * rz);
+            if (tag === 'front' || tag === 'track' || (tag === 'street' && !aside)) return null;
             const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], a = mx * -rx + mz * -rz, o = mx * nx + mz * nz;
             if (o < o0 && Math.abs(a) < (a1 - a0) / 2 + 2) return style;
             return sideFence(a < 0 ? seen!.left : seen!.right, r('fv'));
@@ -278,7 +280,13 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             for (const { line, row, high, thick, o } of !seen && (tag === 'street' || tag === 'front') ? toStreet : side ? [{ line: side, thick: halfThick(side), o: 0 } as Along] : []) {
                 const ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L, n = Math.max(1, Math.round(L / 0.5));
                 const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], s = mx * -uz + mz * ux > 0 ? -1 : 1; // inwards
-                const at = (k: number): XZ => [p[0] + ux * L * k - uz * s * (0.35 + o), p[1] + uz * L * k + ux * s * (0.35 + o)];
+                const inward = (k: number, back: number): XZ => [p[0] + ux * L * k - uz * s * back, p[1] + uz * L * k + ux * s * back];
+                /** At `k` of the edge, `o` in from it; what was seen by a side street stands behind its pavement. */
+                const at = (k: number): XZ => {
+                    let back = 0.35 + o;
+                    if (seen && tag === 'street') while (back < 3 && pavements.into(...inward(k, back), thick)) back += 0.2;
+                    return inward(k, back);
+                };
                 // (the cheapest questions first)
                 const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w + o * 0.3) && !near.atPoint(x, z, 0.85) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6) && !pavements.into(x, z, thick)
                     && !MARGIN.some(([dx, dz]) => near.inHouse(x + dx, z + dz)) && !near.onArea(x, z);
