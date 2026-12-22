@@ -21,7 +21,7 @@ export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: num
 export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
 /** A strip of paving from a to b. */
 export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean };
-export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[] };
+export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number }[] };
 
 /** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
 type Along = { thick: number; o: number; line?: Omit<GardenFence, 'pts'>; row?: 'stone' | 'bush'; high?: number };
@@ -197,6 +197,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(step); }
         else if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
         else if (open) g.strips.push(step);
+        g.doors = [{ x: from[0], z: from[1], r: 0.5 }, ...(own && !own.port ? [{ x: own.at[0], z: own.at[1], r: own.w / 2 }] : []), ...placeOpenings(new MeshBuilder(), b).filter((q) => q.o.kind && q.o.kind !== 'hatch').map((q) => { const [x, , z] = q.wall.w.at(q.a, 0, 0.3); return { x, z, r: q.o.w / 2 }; })];
         const garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
         const spot = own?.port ? [{ x: own.at[0] - door.nx * 2.8, z: own.at[1] - door.nz * 2.8, r: 2.6 }] : [];
         if (!said && to && (own || b.yard?.drive)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
@@ -280,7 +281,6 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         // the terrace behind the house
         if (r('table') < 0.6) put('table', ...P(a0 + (a1 - a0) * (0.25 + 0.5 * r('ta')), o0 - 2.3), 1.2, backYaw);
         if (r('grill') < 0.35) put('grill', ...P(a0 + (a1 - a0) * r('ga'), o0 - 1.4), 0.4, backYaw);
-        if (r('bins') < 0.6) for (const s of [a1 + 0.7, a0 - 0.7]) if (put('bins', ...P(s, o1 - 1.5), 0.45, front)) break;
         if (r('wood') < 0.15) put('woodpile', ...P(a0 + (a1 - a0) * r('wa'), o0 - 0.6), 0.5, backYaw);
         if (r('flowers') < 0.65) for (const k of [0.15, 0.4, 0.65, 0.88]) if (r(`fl${k}`) < 0.7) put('flowers', ...P(a0 + (a1 - a0) * k, o1 + 0.6), 0.45, front, 0.8 + 0.5 * r(`fs${k}`));
         // anywhere on the lawn, mostly behind

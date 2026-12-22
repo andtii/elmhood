@@ -2,6 +2,8 @@
 // out while a café or shop is open. Ordinary weeks only. Pure, tested; drawn by Routine.tsx.
 import { BUILT_UP_LAND, STREET, isOpen, nearestOnSeg, streetEdges, type TownPlace, type TownTime, inRing } from '@elmhood/protocol';
 import { isHouse as houseShaped, type GenBuilding, type GenTile } from '@elmhood/town-kit';
+import type { Garden } from '../world/gardens/plan.ts';
+import { distToLine } from '../world/nature/clearings.ts';
 import type { Front, XZ } from './fronts.ts';
 
 const DAY = 86_400_000;
@@ -21,8 +23,8 @@ export const isLibrary = (p: TownPlace) => p.type === 'library' && !!p.door;
 // ---------- wheelie bins ----------
 
 /** A house's two bins (each with four compartments, as in Älmhult): by the house, and by the road
- *  when they are out. [x, z] and the way they face (yaw). */
-export type Bins = { id: string; home: XZ; road: XZ; yaw: number; day: number; week: number; early: number };
+ *  when they are out. [x, z] and the way they face (`yaw` by the road, `homeYaw` by the house). */
+export type Bins = { id: string; home: XZ; homeYaw: number; road: XZ; yaw: number; day: number; week: number; early: number };
 
 const ONE_HOUSE = new Set(['house', 'detached', 'bungalow', 'semidetached_house', 'terrace']);
 /** Is it somebody's house? Tagged as one, or what town-kit draws as a house (its look, size and
@@ -43,8 +45,16 @@ function nearest(x: number, z: number, pts: XZ[], closed: boolean) {
     return { d, at };
 }
 
-/** Where a tile's houses have their bins. */
-export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>): Bins[] {
+/** The two stand so far to each side of their place, and each is so wide from its middle (m). */
+export const APART = 0.38;
+const HALF = 0.32;
+
+/** The loaded tiles' bins, worked out in the tile worker (world/tileWork.ts). */
+export const tileBins = new Map<string, Bins[]>();
+
+/** Where a tile's houses have their bins: clear of drives, paths and doors (`gardens`: the tile's), by the wall towards the road
+ *  when there is room, or where they were seen. None for a house with no such place. */
+export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gardens: readonly Garden[] = []): Bins[] {
     const out: Bins[] = [], built = tile.areas.filter((a) => BUILT_UP_LAND.has(a.kind));
     const roads = tile.roads.filter((r) => ROADS.has(r.kind) && !r.bridge && !r.tunnel).map((r) => {
         const mid = r.pts[r.pts.length >> 1], pave = streetEdges(r, built.some((a) => inRing(a.ring, mid[0], mid[1]))).pave;
@@ -52,6 +62,13 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>): Bi
         return { pts: r.pts, edge: r.width / 2 + (pave ? STREET.kerb + STREET.pavement : 0) + 0.5 };
     });
     const blocked = (x: number, z: number) => tile.buildings.some((b) => inRing(b.footprint, x, z));
+    const strips = gardens.flatMap((g) => g.strips), doors = gardens.flatMap((g) => g.doors ?? []), own = new Map(gardens.map((g) => [g.id, g]));
+    /** Is there room for both at (x, z), side by side along (ux, uz)? */
+    const room = (x: number, z: number, ux: number, uz: number, g: Garden | undefined, fences: boolean) => [-APART, APART].every((s) => {
+        const p: XZ = [x + ux * s, z + uz * s];
+        return !blocked(...p) && !strips.some((q) => distToLine(p, [q.a, q.b]) < q.w / 2 + HALF) && !doors.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < q.r + HALF)
+            && !g?.things.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < (q.kind === 'car' ? 2 : 0.4) + HALF) && !(fences && g?.fences.some((f) => distToLine(p, f.pts) < 0.3 + HALF));
+    });
     for (const b of tile.buildings) {
         if (!isHouse(b)) continue;
         const { cx, cz } = b.obb;
@@ -65,14 +82,27 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>): Bi
         if (l < edge + 2) continue;                              // the house stands at the road itself
         const ux = (cx - spot[0]) / l, uz = (cz - spot[1]) / l;   // from the road to the house
         const h = hash(b.id), side = ((h % 100) / 100 - 0.5) * 4;   // a little to one side of the gate
-        const road: XZ = [spot[0] + ux * edge - uz * side, spot[1] + uz * edge + ux * side];
-        const wall = nearest(road[0], road[1], b.footprint, true).at, k = Math.hypot(road[0] - wall[0], road[1] - wall[1]) || 1;
-        if (k < 1.5) continue;
-        const home: XZ = [wall[0] + ((road[0] - wall[0]) / k) * 0.6, wall[1] + ((road[1] - wall[1]) / k) * 0.6];
-        if (blocked(...road) || blocked(...home)) continue;
+        const g = own.get(b.id), by = (k: number): XZ => [spot![0] + ux * edge - uz * k, spot![1] + uz * edge + ux * k];
+        // (a little farther along the road where a drive is in the way; before a hedge if it must be)
+        const along = Array.from({ length: 29 }, (_, i) => side + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5), at = [true, false].flatMap((f) => along.find((k) => room(...by(k), -uz, ux, g, f)) ?? [])[0];
+        if (at === undefined) continue;
+        const road = by(at), wall = nearest(...by(side), b.footprint, true);
+        if (wall.d < 1.5) continue;
+        const seen = g?.things.find((x) => x.kind === 'bins');
+        let home: XZ | null = seen ? [seen.x, seen.z] : null, homeYaw = seen?.yaw ?? 0, near = Infinity;
+        // the place by a wall nearest the road, their backs to it
+        if (!home) for (let i = 0; i < b.footprint.length; i++) {
+            const p = b.footprint[i], q = b.footprint[(i + 1) % b.footprint.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), vx = (q[0] - p[0]) / L, vz = (q[1] - p[1]) / L;
+            const s = inRing(b.footprint, (p[0] + q[0]) / 2 - vz * 0.05, (p[1] + q[1]) / 2 + vx * 0.05) ? -1 : 1, nx = -vz * s, nz = vx * s;
+            for (let k = 0.8; k <= L - 0.8; k += 0.4) {
+                const x = p[0] + vx * k + nx * 0.6, z = p[1] + vz * k + nz * 0.6, d = Math.hypot(x - road[0], z - road[1]);
+                if (d < near && room(x, z, vx, vz, g, true)) { near = d; home = [x, z]; homeYaw = Math.atan2(nx, nz); }
+            }
+        }
+        if (!home) continue;
         // one day for a whole neighbourhood (500 m squares), weeks alternating
         const block = hash(`${Math.floor(cx / 500)},${Math.floor(cz / 500)}`);
-        out.push({ id: b.id, home, road, yaw: Math.atan2(-ux, -uz), day: block % 5, week: (block >>> 8) % 2, early: ((h >>> 8) % 100) / 100 });
+        out.push({ id: b.id, home, homeYaw, road, yaw: Math.atan2(-ux, -uz), day: block % 5, week: (block >>> 8) % 2, early: ((h >>> 8) % 100) / 100 });
     }
     return out;
 }

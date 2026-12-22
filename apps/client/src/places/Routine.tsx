@@ -15,10 +15,9 @@ import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { environment } from '../sky/environment.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
-import { tileData } from '../world/tileIndex.ts';
 import { onPlaces, placeTime, PLACES_OFF } from './store.ts';
 import { frontsOf, nearFronts, type Front } from './fronts.ts';
-import { binOut, binsOf, boardOf, isFishVan, isLibrary, type Bins, type BoardText } from './routine.ts';
+import { APART, binOut, boardOf, isFishVan, isLibrary, tileBins, type Bins, type BoardText } from './routine.ts';
 
 const FAR = 90, MAX_BINS = 120, EVERY = 0.5, MAX_BOARDS = 10;
 /** A bin is moved only when the player isn't this near (m): nobody sees it jump. */
@@ -169,7 +168,7 @@ export const Routine = component((ctx) => {
         fishVans = list.filter(isFishVan);
         libraries = list.filter(isLibrary);
     });
-    const byTile = new Map<string, Bin[]>(), near: Front[] = [];
+    const byTile = new Map<string, { from: Bins[]; bins: Bin[] }>(), near: Front[] = [];
     const solids: Solid[] = [], binSolids: Solid[] = [], body = feed('routine');
     const m = new Matrix4();
     let clock = 0, built = '', binsBuilt = '';
@@ -177,15 +176,11 @@ export const Routine = component((ctx) => {
     /** The bins near the player: where each stands now. */
     function drawBins() {
         const px = me.position.x, pz = me.position.z;
-        for (const [id, t] of tileData) {
-            if (byTile.has(id)) continue;
-            byTile.set(id, binsOf(t).map((b) => ({ ...b, y: null, out: null })));
-            break;                                                   // one tile's a look
-        }
+        for (const [id, from] of tileBins) if (byTile.get(id)?.from !== from) byTile.set(id, { from, bins: from.map((b) => ({ ...b, y: null, out: null })) });
         let state = '';
         const show: Bin[] = [];
-        for (const [id, list] of byTile) {
-            if (!tileData.has(id)) { byTile.delete(id); continue; }
+        for (const [id, { bins: list }] of byTile) {
+            if (!tileBins.has(id)) { byTile.delete(id); continue; }
             for (const b of list) {
                 const d = Math.hypot(b.road[0] - px, b.road[1] - pz);
                 if (d > FAR) { b.out = null; continue; }
@@ -201,10 +196,10 @@ export const Routine = component((ctx) => {
         binSolids.length = routineProbe.out = 0;
         for (const b of show) for (const k of [0, 1] as const) {
             if (n >= MAX_BINS) break;
-            const out = b.out![k], [x, z] = out ? b.road : b.home, side = (k ? 1 : -1) * 0.38;
-            const bx = x + Math.cos(b.yaw) * side, bz = z - Math.sin(b.yaw) * side, y = heightAt(bx, bz);
+            const out = b.out![k], [x, z] = out ? b.road : b.home, yaw = out ? b.yaw : b.homeYaw, side = (k ? 1 : -1) * APART;
+            const bx = x + Math.cos(yaw) * side, bz = z - Math.sin(yaw) * side, y = heightAt(bx, bz);
             if (y === null) { binsBuilt = ''; continue; }            // its ground isn't there yet: look again
-            bins.setMatrixAt(n++, m.makeRotationY(b.yaw + (out ? 0.12 * (b.early - 0.5) : 0)).setPosition(bx, y + 0.02, bz));
+            bins.setMatrixAt(n++, m.makeRotationY(yaw + (out ? 0.12 * (b.early - 0.5) : 0)).setPosition(bx, y + 0.02, bz));
             binSolids.push({ key: `${b.id}${k}`, x: bx, y, z: bz, r: 0.34, h: 1.07 });
             if (out) routineProbe.out++;
         }
