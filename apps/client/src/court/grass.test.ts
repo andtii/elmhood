@@ -17,7 +17,8 @@ it('paints the grass once, a little a step, and the match finishes what is left'
     expect(whole).toBeGreaterThan(52_000);
     // ahead, all of it: the match has nothing left to paint
     const steps: number[] = [];
-    for (const _ of grassAhead()) steps.push(took());
+    const ahead = grassAhead();
+    while (!ahead.next().done) steps.push(took());
     steps.push(took());
     expect(steps.reduce((a, b) => a + b)).toBe(whole);
     expect(Math.max(...steps)).toBeLessThan(whole / 10);
