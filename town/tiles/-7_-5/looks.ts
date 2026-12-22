@@ -54,6 +54,7 @@ export const looks: HouseLooks = {
   w1156948455: { ...HOK_E, ...HOKH, plinth: 0.3, eaves: 3, wall: '#6e2022', trim: BLACK, battens: '#6e2022', band: BLACK, roof: '#4a4542', chimneys: 1,
     openings: { front: [{ at: 0.7, w: 0.9, h: 2, y: 0.35, kind: 'door', colour: BLACK, main: true }, { at: 2.2, w: 0.85, h: 2, kind: 'door', colour: BLACK }, { at: -2, w: 2.8, h: 2.1, kind: 'gate', colour: BLACK }], front2: [{ at: 1.2, w: 1.2, h: 1, y: 1, panes: 2 }], left2: [] },
     garden: { street: [{ fence: 0.8, colour: WHITE, rails: true, behind: 1.1, m: 5.5 }, { open: true, m: 1.5 }, { drive: 'asphalt', m: 7.5 }, { fence: 0.8, colour: WHITE, rails: true, behind: 1.1, m: 3 }], walk: 'blocks', plants: [[-3, 1.8, 'mailboxes'], [0, 2.5, 'birch', 2.8], [-1, -2, 'thuja', 4]] } },
+  'lm-15341_11899': { wall: '#6e2022', walls: 'wood', trim: '#6e2022', roof: '#8b9094', plain: true },
   w1156948456: { ...HOK_E, ...HOKH, ...LIKE_THEM, eaves: 3, wall: '#742226', trim: BLACK, battens: BLACK, band: BLACK, roof: '#45403d',
     openings: { front: [{ at: -1.9, w: 2.75, h: 2.1, kind: 'gate', colour: BLACK }], front2: [{ at: 1.8, w: 1.6, h: 1.25, y: 1, panes: 2 }, { at: -0.5, w: 0.9, h: 2, y: 0.4, kind: 'door', colour: BLACK, main: true }], left2: [] },
     garden: { street: [{ stones: 0.4, behind: 1, m: 6 }, { path: 'slabs', m: 1.2 }, { stones: 0.4, m: 2 }, { drive: 'asphalt', m: 3.8 }, { stones: 0.4, behind: 0.8, m: 5.5 }], left: { hedge: 1.4 }, plants: [[7.4, 3, 'bush', 2], [2.5, 8, 'mailbox'], [1.5, -4, 'bush', 0.8]] } },

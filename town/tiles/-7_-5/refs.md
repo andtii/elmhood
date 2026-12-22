@@ -50,6 +50,7 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
 ## What still differs, and why
 
 - **455**'s shed is the map's own since Lantmäteriet's buildings came (`lm-15341_11899`): the one its line had stood in it.
+  Seen: red with a grey metal gabled roof. Its shade of red is taken from the house, and its trim wasn't noted: it is red too.
 - **455**: a small bay by the entrance is finer than the map's outline. There and on **456** the window pair high in the gable
   isn't drawn: the outline leaves the roof too low at that place.
 - Behind the houses stand birches in life and mostly spruces here: the map's wood has no kinds of trees.
