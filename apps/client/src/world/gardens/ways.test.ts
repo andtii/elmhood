@@ -84,9 +84,9 @@ describe('a way out of a garden', () => {
     });
 });
 
-it('in town no path or drive ends in the grass, but at a hedge or its tile\'s edge', () => {
+it('in town no path or drive ends in the grass, but at a hedge or its tile\'s edge, or worn out where no street lies ahead', () => {
     const T = resolve(process.cwd(), '../../town/tiles');
-    let n = 0, cars = 0;
+    let n = 0, cars = 0, worn = 0;
     const loose: string[] = [];
     for (const id of readdirSync(T)) {
         if (!existsSync(`${T}/${id}/tile.gen.json`)) continue;
@@ -94,6 +94,12 @@ it('in town no path or drive ends in the grass, but at a hedge or its tile\'s ed
         for (const g of planGardens({ ...t, buildings: refineBuildings(t.buildings) }, undefined, s)) {
             for (const q of g.strips) {
                 n++;
+                if (q.worn) {
+                    worn++;
+                    const L = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), ahead = Array.from({ length: 16 }, (_, k): [number, number] => [q.a[0] + ((q.b[0] - q.a[0]) / L) * (k + 0.5), q.a[1] + ((q.b[1] - q.a[1]) / L) * (k + 0.5)]), end = ahead.findIndex((p) => s.onPaving(...p));
+                    if (end >= 0 && !ahead.slice(0, end).some((p) => s.inHouse(...p) || s.onArea(...p) || s.atBarrier(...p, 0.6))) loose.push(`${id} ${g.id}: worn out ${end} m before a street`);
+                    continue;
+                }
                 const [x, z] = q.b, l = Math.hypot(x - q.a[0], z - q.a[1]) || 1, on = g.strips.some((o) => o !== q && (o.a[0] === x && o.a[1] === z || o.kind === 'drive' && distToLine([x, z], [o.a, o.b]) < o.w / 2));   // (or to its drive)
                 // (it runs a little way in under what it comes to)
                 if (!on && !s.onPaving(x, z) && !s.onPaving(x - (x - q.a[0]) / l * 0.41, z - (z - q.a[1]) / l * 0.41) && !s.atBarrier(x, z, REACH + 1) && Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z) > 0.1) loose.push(`${id} ${x.toFixed(0)},${z.toFixed(0)}`);
@@ -105,5 +111,6 @@ it('in town no path or drive ends in the grass, but at a hedge or its tile\'s ed
     }
     expect(loose).toEqual([]);
     expect(n).toBeGreaterThan(4500);
+    expect(worn / n).toBeLessThan(0.02);
     expect(cars).toBeGreaterThan(700);
 }, 60_000);
