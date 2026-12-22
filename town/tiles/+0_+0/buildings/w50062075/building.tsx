@@ -8,9 +8,9 @@
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
 import {
-    CanvasTexture, Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace, type BufferGeometry,
+    Color, DoubleSide, Group, Float32BufferAttribute, Mesh, MeshStandardMaterial, type BufferGeometry, type CanvasTexture,
 } from 'three';
-import { MeshBuilder, type GenBuilding, type V3 } from '@elmhood/town-kit';
+import { MeshBuilder, canvasPicture, type GenBuilding, type V3 } from '@elmhood/town-kit';
 import { GABLE_N, GABLE_S, GABLE_W, hallLayout, stationFrame, TERRACE_D, TERRACE_H, townBays, WALL_H, WALL_T } from './hall.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
@@ -133,16 +133,13 @@ export default component<BuildingDetailProps>((ctx) => {
             };
             /** A painted sign board with text (canvas texture). */
             const sign = (a: number, y: number, w: number, h: number, text: string, fg: string, bg: string, font = 'bold') => {
-                const cv = document.createElement('canvas');
-                cv.width = Math.round(256 * (w / h)); cv.height = 256;
-                const g2 = cv.getContext('2d')!;
-                g2.fillStyle = bg; g2.fillRect(0, 0, cv.width, cv.height);
-                g2.strokeStyle = fg; g2.lineWidth = 8; g2.strokeRect(12, 12, cv.width - 24, cv.height - 24);
-                g2.fillStyle = fg; g2.textAlign = 'center'; g2.textBaseline = 'middle';
-                g2.font = `${font} 150px Georgia, 'Times New Roman', serif`;
-                g2.fillText(text, cv.width / 2, cv.height / 2 + 8, cv.width - 60);
-                const tex = new CanvasTexture(cv);
-                tex.colorSpace = SRGBColorSpace;
+                const tex = canvasPicture(Math.round(256 * (w / h)), 256, (g2, W, H) => {
+                    g2.fillStyle = bg; g2.fillRect(0, 0, W, H);
+                    g2.strokeStyle = fg; g2.lineWidth = 8; g2.strokeRect(12, 12, W - 24, H - 24);
+                    g2.fillStyle = fg; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+                    g2.font = `${font} 150px Georgia, 'Times New Roman', serif`;
+                    g2.fillText(text, W / 2, H / 2 + 8, W - 60);
+                }, 1)!;
                 const m = new MeshBuilder();
                 rect(m, a - w / 2, a + w / 2, y, y + h, 0.09, C.cream);
                 const geo = m.geometry();

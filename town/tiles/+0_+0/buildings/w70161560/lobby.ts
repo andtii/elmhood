@@ -1,8 +1,8 @@
 // Kommunhuset's lobby as drawn: grey floor, white walls, a panelled ceiling with round lights, a
 // curved dark counter, grey tub chairs and palms, as in the photos refs.md names. Idéväggen on the
 // north wall and the sliding doors are the client's (apps/client/src/hall/).
-import { CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { LocalFrame, MeshBuilder, SignSheet, cylinder, disc, frameBox, wallMaker, type V3 } from '@elmhood/town-kit';
+import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { LocalFrame, MeshBuilder, SignSheet, canvasPicture, cylinder, disc, frameBox, wallMaker, type V3 } from '@elmhood/town-kit';
 import { BOARD, BUILDING, CHAIRS, COLUMNS, COUNTER, DOOR, HDOOR, PALMS, PANEL, ROOM, ROOM_U, TABLE, VN, WALL, WINDOW, bayAt } from './hall.ts';
 import { LAMPS, followDay, roomMaterial } from './light.ts';
 
@@ -34,17 +34,12 @@ export function arc(m: MeshBuilder, r: LocalFrame, x: number, z: number, r0: num
 
 /** The mat inside the doors, with the game's name. */
 function mat(r: LocalFrame): { mesh: Mesh; dispose(): void } | null {
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 180;
-    const c = canvas.getContext('2d');
-    if (!c) return null;
-    c.fillStyle = '#2e3a5c'; c.fillRect(0, 0, 512, 180);
-    c.fillStyle = '#f2c14e'; c.font = '600 104px Fredoka, Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('Elmhood', 256, 95);
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
+    const tex = canvasPicture(512, 180, (c) => {
+        c.fillStyle = '#2e3a5c'; c.fillRect(0, 0, 512, 180);
+        c.fillStyle = '#f2c14e'; c.font = '600 104px Fredoka, Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('Elmhood', 256, 95);
+    });
+    if (!tex) return null;
     // read by whoever comes in: its foot is towards the doors
     const geo = new PlaneGeometry(3.4, 1.2).rotateX(-Math.PI / 2), material = new MeshStandardMaterial({ map: tex, roughness: 1 });
     const mesh = new Mesh(geo, material), [dx, , dz] = r.N(1, 0, 0);
