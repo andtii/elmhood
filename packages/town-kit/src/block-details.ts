@@ -10,6 +10,7 @@ import { FacadeStyle, bayWidth } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance, weighted } from './house-look.ts';
 import { sideSteps } from './parts/side-steps.ts';
+import { plainStyle } from './seen-facade.ts';
 import { steps } from './parts/steps.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
@@ -98,7 +99,7 @@ function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder) {
 }
 
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
-  const style = f.style, id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
+  const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
   if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, chance(id, 'cop') < 0.5 ? DARK : STEEL); roofThings(m, b, style, wall); }
   const free = (e: Edge, a: number, out: number) => { const [x, , z] = e.w.at(a, 0, out); return !site.taken?.(x, z); };
   const rise = (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; };

@@ -135,7 +135,7 @@ float fRough = -1.0;
 {
   float fStyle = floor(vFB.x + 0.5);
   // a seen house's code (seen-facade.ts): glazing bars, trim and door colours, lying boards, brick
-  float fCode = vFB.x >= fStyle || fStyle != 1.0 ? 0.0 : floor((fStyle - vFB.x) * SEEN_SCALE + 0.5);
+  float fCode = vFB.x >= fStyle || !fCoded(fStyle) ? 0.0 : floor((fStyle - vFB.x) * SEEN_SCALE + 0.5);
   float fKind = floor(fCode / 192.0);
   bool brickHouse = fStyle == 13.0 || fKind == 2.0; // a house without boards and casings
   if (brickHouse) fStyle = 1.0;

@@ -151,6 +151,11 @@ describe('looks', () => {
         expect(withCode(1, 0)).toBe(1);
         const [b] = refineBuildings(applyLooks([house()], { w1: { wall: '#ffffff', type: 'attic', windows: 'split', trim: '#1c2124', door: '#7c2219' } }));
         expect(readCode(buildingFacade(b, { style: houseLook(b).style })!.style)).toMatchObject({ style: 1, mull: 2, trim: 2, door: 4 });
+        // a garage or a shed keeps its own style, with its trim and lying boards
+        for (const style of [FacadeStyle.Garage, FacadeStyle.Shed]) {
+            const [g] = applyLooks([house()], { w1: { plain: true, wall: '#3a2a22', trim: '#1c2124', boards: 'lying' } });
+            expect(readCode(Math.fround(buildingFacade(g, { style })!.style)), `style ${style}`).toEqual({ style, mull: 0, trim: 2, door: 0, lying: true, brick: false });
+        }
         // a house nobody saw keeps its plain style
         expect(buildingFacade(house())!.style % 1).toBe(0);
     });
