@@ -4,7 +4,7 @@
   "note": "x/z = the address point; sx/sz/yaw = where to stand on the pavement, facing it; b = building id",
   "addresses": [],
   "streets": [
-    {"s":"Axels väg","x":-15599.3,"z":-2416.46,"yaw":-0.35,"len":90},
+    {"s":"Axels väg","x":-15609.41,"z":-2392.8,"yaw":-0.4,"len":90},
     {"s":"Gimmavägen","x":-15983.54,"z":-2692.95,"yaw":0.27,"len":239},
     {"s":"Göterydsvägen","x":-15304.96,"z":-2322.52,"yaw":-1.99,"len":395},
     {"s":"Hembygdsvägen","x":-15659.21,"z":-2634.21,"yaw":1.09,"len":195},
