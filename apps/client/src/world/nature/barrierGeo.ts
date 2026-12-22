@@ -4,10 +4,13 @@ import { hashString } from '@elmhood/protocol';
 import { Color, Vector3 } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
-import { Geo, hsl } from './geo.ts';
+import { Geo, hex, hsl, picked } from './geo.ts';
 import { rng } from './rand.ts';
 
 type XZ = [number, number];
+/** A colour as it is on a house, for this material: made for leaves, it gives a wall less light
+ *  than a house's gets, and none of the sky's shine on it. */
+const paint = (c: Color) => c.setRGB(c.r * 1.35 + 0.022, c.g * 1.35 + 0.022, c.b * 1.35 + 0.022);
 const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
 
 /**
@@ -98,7 +101,8 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, hw);
         } else if (b.kind === 'fence') {
             const metal = b.material === 'metal' || /chain|metal|mesh|railing|bars/.test(b.type ?? '');
-            const wood = metal ? hsl(0.55, 0.05, 0.42) : r() < 0.35 ? hsl(0.1, 0.08, 0.86) : r() < 0.5 ? hsl(0.02, 0.45, 0.32) : hsl(0.08, 0.2, 0.4);
+            // painted white, falu red, or bare wood gone grey-brown
+            const wood = b.colour ? paint(hex(b.colour)) : metal ? hsl(0.55, 0.05, 0.42) : r() < 0.35 ? hsl(0.1, 0.08, 0.86) : paint(r() < 0.5 ? picked(0.02, 0.5, 0.31) : picked(0.08, 0.16, 0.45));
             const ps = posts(b.pts, metal ? 2.5 : 2);
             for (const p of ps) { const y = H(p); obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h, y + h, 0.05, wood); }
             const rails = metal ? [0.15, 0.55, 0.97] : [0.3, 0.8];
@@ -119,7 +123,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             }
         } else { // wall, retaining_wall
             const brick = b.material === 'brick', wooden = b.material === 'wood';
-            const base = brick ? hsl(0.03, 0.45, 0.4) : wooden ? hsl(0.07, 0.3, 0.38) : b.kind === 'retaining_wall' ? hsl(0.1, 0.04, 0.6) : hsl(0.08, 0.06, 0.55 + r() * 0.12);
+            const base = brick ? paint(picked(0.03, 0.42, 0.42)) : wooden ? paint(picked(0.07, 0.3, 0.38)) : b.kind === 'retaining_wall' ? hsl(0.1, 0.04, 0.6) : hsl(0.08, 0.06, 0.55 + r() * 0.12);
             const hw = wooden ? 0.05 : b.kind === 'retaining_wall' ? 0.2 : 0.18;
             for (const [a, c] of pieces(b.pts, 1.6)) {
                 const ya = H(a), yc = H(c);

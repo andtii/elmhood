@@ -1,0 +1,74 @@
+// What a tile's carriageways are laid with where streets of different kinds meet: a paved street's stones and the
+// asphalt of a lane out of it. The carriageway's own field (field.ts) gives each square metre to the street it is
+// deepest in, so at a junction each of the two had half, in steps of a metre, with asphalt out to the middle of the
+// paved street. Here each kind has a field of its own, whose zero line is the edge between them: the street that
+// goes on through a junction is laid whole, and the lane that ends there begins at its edge. Pure, tested.
+import type { XZ } from '@elmhood/town-kit';
+import { CUT, Field, type Cap } from './field.ts';
+import type { Info } from './carriageway.ts';
+
+/** 1 gravel, 2 stone (carriageway.ts `cls`); what is neither is asphalt, 0. */
+const KINDS = [2, 1] as const;
+/** How far from a junction the street through it is laid once more, over the lanes that end there (m). */
+const OVER = 9;
+
+export type KindInput = {
+    drive: Info[];
+    /** whether two owners are the same street (a lot's or a strip's: with any) */
+    compat(a: number, b: number): boolean;
+    cap(d: Info, p: XZ): Cap;
+    /** car parks and aprons: asphalt */
+    lots: { ring: XZ[]; holes?: XZ[][] }[];
+    /** paving at the street's level (frontage.ts, gaps.ts): what the street it belongs to is laid with */
+    strips: { ring: XZ[]; holes?: XZ[][]; cls: number; owner: number }[];
+    /** the corners' radius, as the carriageway's */
+    fillet: number;
+};
+
+/** Which of two streets lies over the other where they only cross: the bigger. */
+const RANK: Record<string, number> = { service: 0, living_street: 1, residential: 2, road: 2, unclassified: 3, tertiary: 4, secondary: 5, primary: 6, trunk: 7, motorway: 8 };
+const rank = (d: Info) => RANK[d.r.kind.replace('_link', '')] ?? 2;
+
+/** The first `far` metres of a line, from its one end. */
+function start(pts: XZ[], far: number): XZ[] {
+    const out = [pts[0]!];
+    for (let i = 1, left = far; i < pts.length; i++) {
+        const a = pts[i - 1]!, b = pts[i]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L >= left) { out.push([a[0] + (b[0] - a[0]) * left / L, a[1] + (b[1] - a[1]) * left / L]); break; }
+        out.push(b); left -= L;
+    }
+    return out;
+}
+
+/** A field per kind there is beside asphalt (mergedTriangles' `finer`), or undefined where all is one kind. */
+export function kindFields(f: Field, inp: KindInput): { kind: number; at: Float32Array }[] | undefined {
+    const { drive, compat, cap } = inp, size = f.n - 1;
+    const has = new Set([...drive.map((d) => d.cls), ...inp.strips.map((s) => s.cls), ...(inp.lots.length ? [0] : [])]);
+    if (has.size < 2) return undefined;
+    const kinds = KINDS.filter((k) => has.has(k));
+    // each kind joined with round corners as the carriageway is, and taken out of the others
+    const fields = kinds.map((kind) => ({ kind, of: new Field(f.minX, f.minZ, size, compat, inp.fillet) }));
+    const lay = (cls: number, owner: number, stamp: (to: Field, owner: number) => void) => { for (const { kind, of } of fields) stamp(of, kind === cls ? owner : CUT); };
+    const band = (d: Info, pts: XZ[], a: Cap, b: Cap) => lay(d.cls, d.i, (to, o) => to.stampBand(pts, -d.r.width / 2, d.r.width / 2, o, a, b));
+
+    // asphalt matters only where it may meet another kind
+    const box = (pts: XZ[], by: number) => [Math.min(...pts.map((p) => p[0])) - by, Math.min(...pts.map((p) => p[1])) - by, Math.max(...pts.map((p) => p[0])) + by, Math.max(...pts.map((p) => p[1])) + by] as const;
+    const others = [...drive.filter((d) => d.cls).map((d) => box(d.r.pts, d.r.width / 2 + inp.fillet + 1)), ...inp.strips.filter((q) => q.cls).map((q) => box(q.ring, 1))];
+    const near = (pts: XZ[], by: number) => { const b = box(pts, by); return others.some((o) => o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1]); };
+
+    for (const a of inp.lots) if (near(a.ring, 0)) lay(0, drive.length, (to, o) => to.stampPolygon(a.ring, a.holes, o));
+    for (const s of inp.strips) if (s.cls || near(s.ring, 0)) lay(s.cls, s.owner, (to, o) => to.stampPolygon(s.ring, s.holes, o));
+    for (const d of [...drive].sort((a, b) => rank(a) - rank(b) || a.i - b.i)) if (d.cls || near(d.r.pts, d.r.width / 2)) band(d, d.r.pts, cap(d, d.r.pts[0]!), cap(d, d.r.pts[d.r.pts.length - 1]!));
+    // and where a lane ends at a street of another kind that goes on: that street over it
+    const ends = new Map<string, { d: Info; pts: XZ[] }[]>();
+    for (const d of drive) for (const pts of [d.r.pts, [...d.r.pts].reverse()]) {
+        const k = `${Math.round(pts[0]![0] * 10)},${Math.round(pts[0]![1] * 10)}`, l = ends.get(k);
+        if (l) l.push({ d, pts }); else ends.set(k, [{ d, pts }]);
+    }
+    for (const at of ends.values()) {
+        const on = (e: { d: Info }) => at.some((o) => o !== e && o.d.cls === e.d.cls && compat(o.d.i, e.d.i));
+        if (at.every((e) => e.d.cls === at[0]!.d.cls) || at.every(on)) continue;
+        for (const e of at) if (on(e)) band(e.d, start(e.pts, OVER), 'round', 'flat');
+    }
+    return fields.map(({ kind, of }) => ({ kind, at: of.d }));
+}

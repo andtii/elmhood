@@ -1,0 +1,61 @@
+// No hand-made building has two colours in one plane where one sees it (samePlane.ts): it flickers.
+import { expect, it, vi } from 'vitest';
+import { render } from 'sigx';
+import { readFileSync } from 'node:fs';
+import { Color } from 'three';
+import { MeshBuilder, type GenBuilding } from '@elmhood/town-kit';
+import type { BuildingDetailProps } from './detail.ts';
+import { clashes, facesOf, type Face } from './samePlane.ts';
+import { runSlots } from './slots.ts';
+
+/** So little of it isn't seen (m2, a building). */
+const LEAST = 0.1;
+/** Those that had it when this was first looked at (issue #840), until their tiles are gone through: lay the one 2 cm
+ *  or more over the other, then take it off the list. None may be added. */
+const STILL = new Set(`
+    w376894943 w1421583068 w552878037 w698769036 w378370310 w50062075 w1408763417 w378370273 w1421578305 w378370266
+    w555555395 w555555394 w438027514 w343319387 r19283295 w343319385 w1409450840 w1409450839 w1409450838 w555555385
+    w555555377 w1409197428 w343319386 w555555365 w555555376 w260544413 w555555379 w552162728 w555555378 w1413571652
+    w378370256 w260624536 w378370237 w552878079 w1408945087 w555555381 w552873167 w508261735 w552162735 w378370298
+    w555555369 w1408876888 w260626004 w552878046 w378370301 w508261733 w552878041 w378370290 w1421745009 w260545487
+    w555555393 w1409627121 w378370238 w552162734 w555555382`.trim().split(/\s+/));
+/** These want the whole game round them (a hall, an arcade), so they aren't built here. */
+const NOT_ALONE = new Set(['w552878075', 'w50059521', 'w555555387', 'w368690259', 'w1408926450']);
+
+it('finds a trim laid in its wall, not one laid on it, nor what nobody sees', () => {
+    const wall = (z: number, x0: number, x1: number, colour: string) => { const m = new MeshBuilder(); m.quad([x0, 0, z], [x1, 0, z], [x1, 3, z], [x0, 3, z], new Color(colour), [0, 0, 1]); return facesOf(m.pos, m.col); };
+    const red = wall(0, 0, 10, '#8a2020');
+    const m2 = (l: Face[]) => clashes(l).reduce((s, c) => s + c.area, 0);
+    expect(m2([...red, ...wall(0, 0, 0.5, '#f0e0b0')])).toBeCloseTo(1.5, 3);
+    expect(m2([...red, ...wall(0.02, 0, 0.5, '#f0e0b0')])).toBe(0);
+    expect(m2([...red, ...wall(0, 0, 0.5, '#8a2020')])).toBe(0);
+    expect(m2([...red, ...wall(0, 0, 0.5, '#f0e0b0'), ...wall(0.5, -20, 20, '#ffffff')])).toBe(0);
+});
+
+it('no hand-made building has it', async () => {
+    // drawn text needs no picture here
+    const any: object = new Proxy(function () { /* a canvas */ }, { get: (_t, k) => (k === 'width' ? 50 : k === Symbol.toPrimitive ? () => 0 : k === 'data' ? new Uint8ClampedArray(4 * 512 * 512) : any), set: () => true, apply: () => any });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => any) as never);
+    const faces: Face[] = [], parts = MeshBuilder.prototype.geometryParts;
+    vi.spyOn(MeshBuilder.prototype, 'geometryParts').mockImplementation(function* (this: MeshBuilder) { for (const f of facesOf(this.pos, this.col)) faces.push(f); return yield* parts.call(this); });
+    const wrong: string[] = [];
+    let looked = 0, tile = '', gen: GenBuilding[] = [];
+    for (const [path, load] of Object.entries(import.meta.glob<{ default: unknown }>('../../../../town/tiles/*/buildings/*/building.tsx'))) {
+        const [, t, id] = path.match(/tiles\/([^/]+)\/buildings\/([^/]+)\//)!;
+        if (NOT_ALONE.has(id!) || STILL.has(id!)) continue;
+        if (t !== tile) { tile = t!; gen = JSON.parse(readFileSync(`../../town/tiles/${t}/tile.gen.json`, 'utf8')).buildings; }
+        const b = gen.find((g) => g.id === id);
+        if (!b) continue;
+        const C = (await load()).default as (p: BuildingDetailProps) => never, ground = () => b.ground ?? b.base, root = document.createElement('div');
+        faces.length = 0;
+        render(<C gen={b} heightAt={ground} />, root);
+        for (let i = 0; i < 5; i++) { runSlots(1e6); await Promise.resolve(); } // those built in parts
+        if (faces.length) looked++;
+        const found = clashes(faces), m2 = found.reduce((s, c) => s + c.area, 0), worst = found.sort((p, q) => q.area - p.area)[0];
+        if (m2 > LEAST) wrong.push(`${t} ${id}: ${m2.toFixed(2)} m2, such as at ${worst!.at.map((v) => v.toFixed(2))} facing ${worst!.a.n.map((v) => v.toFixed(1))}`);
+        render(null as never, root);
+    }
+    vi.restoreAllMocks();
+    expect(looked).toBeGreaterThan(200);
+    expect(wrong).toEqual([]);
+}, 240_000);
