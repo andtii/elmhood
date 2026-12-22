@@ -152,7 +152,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
                 strip(f.at(a, o), f.at(a, top + UNDER), w + 0.2, 'drive', it.drive);
             }
         } else if ('path' in it) {
-            pathTo((a0 + a1) / 2, Math.min(1.6, Math.max(1, it.m)), it.path);
+            pathTo((a0 + a1) / 2, Math.min(1.6, Math.max(1, Math.min(it.m, a1 - a0))), it.path);
         } else if ('open' in it) gaps.push({ a0, a1 });
     }
     // nobody said how one gets to the door: by the drive, or where the street side is open
