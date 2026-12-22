@@ -14,7 +14,7 @@ import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { voiceGain } from './gain.ts';
 import { peers, selectTick, speaking, startMesh, stopMesh } from './mesh.ts';
 import { CALL_GAIN } from '@elmhood/protocol';
-import { inCall } from '../friends/calls.ts';
+import { group, switchTalk, talk } from './talk.ts';
 import { silencedId } from '../safety/store.ts';
 import { micSink, micTrack, setMic, shutdownMic, toggleMic, voiceHud, voiceUnsupported } from './mic.ts';
 import { keepAudioRunning } from './unlock.ts';
@@ -50,7 +50,7 @@ export const Voice = component((ctx) => {
 
     startMesh(listener);
     // dev builds only: lets tools/scripts/voice-check.ts drive two browsers and read the calls
-    if (import.meta.env.DEV) Object.assign(window, { __voice: { peers, speaking, hud: voiceHud, me, listener, setMic, toggleMic, teleport, micTrack } });
+    if (import.meta.env.DEV) Object.assign(window, { __voice: { peers, speaking, hud: voiceHud, me, listener, setMic, toggleMic, teleport, micTrack, talk, switchTalk } });
     const timer = window.setInterval(selectTick, VOICE.selectEvery);
 
     const head = new Vector3();
@@ -58,20 +58,21 @@ export const Voice = component((ctx) => {
     useTimedFrame('röst', (_, dt) => {
         listener.position.set(me.position.x, me.position.y + EAR, me.position.z);
         listener.quaternion.copy(three.camera!.quaternion);
+        const to = talk.to;
         for (const p of peers.values()) {
             const a = p.audio;
             if (!a) continue;
             const g = avatarGroups.get(p.id);
-            if (g && a.parent !== g) { g.add(a); a.position.set(0, EAR, 0); }
+            // a call: from where they stand if near, else just ahead; a game: always just ahead, so nobody hears
+            // where in the kurragömma somebody hides
+            const ahead = to === 'game' || (to === 'call' && !g);
+            if (ahead) {
+                if (a.parent !== three.scene) three.scene?.add(a);
+                a.position.set(0, 0, -1).applyQuaternion(listener.quaternion).add(listener.position);
+            } else if (g && a.parent !== g) { g.add(a); a.position.set(0, EAR, 0); }
             let gain = 0;
-            if (inCall.has(p.id)) {
-                // a call: as loud wherever they are; from where they stand if near, else just ahead
-                if (!g) {
-                    if (a.parent !== three.scene) three.scene?.add(a);
-                    a.position.set(0, 0, -1).applyQuaternion(listener.quaternion).add(listener.position);
-                }
-                gain = CALL_GAIN;
-            } else if (g && a.parent === g) {
+            if (to !== 'near') gain = group.has(p.id) ? CALL_GAIN : 0; // as loud wherever they are
+            else if (g && a.parent === g) {
                 head.copy(g.position); head.y += EAR;
                 gain = voiceGain(head.distanceTo(listener.position), VOICE);
             }

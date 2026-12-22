@@ -4,11 +4,13 @@
 // Web Audio level of A's voice, the distance gain, and the resulting output level.
 //
 //   pnpm run server & pnpm dev          (this checkout's ports, .worktree.json)
-//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--relay] [--webkit [--touch]]
+//   node tools/scripts/voice-check.ts [--chrome <path>] [--keep] [--relay | --game] [--webkit [--touch]]
 //
 // Needs Chrome (or Edge, or Chrome for Testing); talks to it over the DevTools protocol.
 // --relay: both browsers may use only the TURN relay (?voice=relay); checks that A is heard by B
 // through it, and nothing else. `pnpm dev` needs TURN_KEY_ID and TURN_KEY_API_TOKEN in server/.env.
+// --game: A and B play a round of disc golf 200 m apart, and C stands beside A without being in it: A and B
+// hear each other, C hears nobody and nobody calls C; when B has left the round, B hears A no more.
 // --webkit: B (the listener, and the sender with the mic switch later) is Playwright's WebKit instead
 // of a second Chrome, the closest thing to Safari on an iPad without one (install it once with
 // `pnpm exec playwright-core install webkit`). --touch gives that page a touch screen. WebKit's
@@ -204,6 +206,48 @@ async function relayCheck(A: Browser, B: Browser, call: Record<string, unknown>)
     console.log(ok ? 'relay: OK' : 'relay: FAILED');
     if (!ok) { process.exitCode = 1; for (const e of ends) console.log(`\n${e.report ?? 'no report'}`); }
 }
+/** Two in one round 200 m apart hear each other; one who stands beside the one of them hears nothing. */
+async function gameCheck(A: Browser, B: Browser, C: Browser) {
+    const send = (b: Browser, what: string) => b.call(`import('/src/net/net.ts').then((n) => { n.sendGame(${what}); return true; })`);
+    const seen = (b: Browser) => b.call(`(() => { const v = window.__voice; return { to: v.talk.to, n: v.talk.n, calls: v.peers.size, x: Math.round(v.me.position.x), z: Math.round(v.me.position.z) }; })()`) as Promise<{ to: string; n: number; calls: number; x: number; z: number }>;
+    const until = async (what: string, ok: () => Promise<boolean>) => {
+        for (let i = 0; i < 80; i++) { if (await ok()) return; await sleep(500); }
+        throw new Error(`game: ${what}: never\nA ${JSON.stringify(await seen(A))} B ${JSON.stringify(await seen(B))} C ${JSON.stringify(await seen(C))}`);
+    };
+    const results: boolean[] = [];
+    const say = (ok: boolean, what: string) => { results.push(ok); console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
+    const heard = async (b: Browser) => ((await b.call(probe(4000))) as { peers: number; peak?: number; gain?: number });
+    for (const b of [A, B, C]) await b.call('window.__elmhood.draw(false), true');
+    for (const b of [A, B]) { await b.call(PAGE_MIC); await b.call('window.__voice.setMic(true), true'); }
+    await until('all three near each other talk', async () => (await seen(C)).n === 2);
+    console.log('ok   before the game C, who stands near, is connected to both');
+    await send(A, `'open', undefined, undefined, '${GAME.board}'`); await sleep(1500);
+    await send(B, `'open', undefined, undefined, '${GAME.board}'`);
+    await until('A and B are in one game', async () => (await seen(A)).to === 'game' && (await seen(B)).to === 'game');
+    await send(A, `'start'`); await sleep(5000);
+    await B.call(`window.__voice.teleport(${GAME.x + 200}, ${GAME.z}, 0), true`);
+    await sleep(8000);
+    const [a, b, c] = [await seen(A), await seen(B), await seen(C)];
+    const apart = Math.hypot(a.x - b.x, a.z - b.z);
+    say(apart > 150, `A and B are ${apart.toFixed(0)} m apart, C ${Math.hypot(a.x - c.x, a.z - c.z).toFixed(0)} m from A`);
+    await until('A and B are connected', async () => (await seen(A)).n === 1 && (await seen(B)).n === 1);
+    for (const [n, x] of [['A', A], ['B', B]] as const) { const h = await heard(x); say((h.peak ?? 0) > 0.02 && (h.gain ?? 0) > 0.8, `${n} hears the other in the game: ${JSON.stringify(h)}`); }
+    const h = await heard(C);
+    say(h.peers === 0 && (await seen(C)).to === 'near', `C, beside A, has no call and hears nothing: ${JSON.stringify(h)}`);
+    // hung up on both sides, and it stays so
+    await send(B, `'leave'`);
+    await until('B is out of the game', async () => (await seen(B)).to === 'near');
+    await sleep(3000);
+    say((await seen(B)).calls === 0 && (await seen(A)).calls === 0, `B has left the game: no call between them (A ${JSON.stringify(await seen(A))}, B ${JSON.stringify(await seen(B))})`);
+    console.log(results.every(Boolean) ? 'game: OK' : 'game: FAILED');
+    if (!results.every(Boolean)) process.exitCode = 1;
+}
+/** Where they play: Älmhult's nine holes. */
+const GAME = (() => {
+    const { boards } = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+2_-3/games.json'), 'utf8')) as { boards: { id: string; x: number; z: number }[] };
+    const b = boards.find((x) => x.id === 'discgolf9')!;
+    return { board: b.id, x: b.x, z: b.z };
+})();
 // never leave browsers behind, even if a step hangs
 const watchdog = setTimeout(() => { console.error('voice-check: timed out'); cleanup().then(() => process.exit(2)); }, 600000);
 check: try {
@@ -213,6 +257,12 @@ check: try {
     }
     const A = await launch('ann', 9311); browsers.push(A);
     const B = argv.includes('--webkit') ? await launchWebkit('bo') : await launch('bo', 9312); browsers.push(B);
+    if (argv.includes('--game')) {
+        const C = await launch('cy', 9313); browsers.push(C);
+        await joinGame(A, 'ann', GAME.x + 2, GAME.z); await joinGame(B, 'bo', GAME.x + 4, GAME.z); await joinGame(C, 'cy', GAME.x + 2, GAME.z + 3);
+        await gameCheck(A, B, C);
+        break check;
+    }
     await joinGame(A, 'ann', 74, -60);
     await joinGame(B, 'bo', 76, -60);
     // without a graphics card drawing holds the page up for seconds at a time; the relay needs no picture

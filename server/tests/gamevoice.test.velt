@@ -1,0 +1,118 @@
+// Voice in a game (routeSignal, sameGame): those in one game reach each other however far apart they stand,
+// from its lobby until they leave it; another game's players, those standing by, guests and the blocked don't.
+import { connectWebSocket, WebSocket } from "velt/net/websocket";
+import { startServer } from "../src/server";
+import { World, Who, SignalRoute, UNREACHABLE } from "../src/world";
+import { Board, EntityState } from "../src/protocol";
+import { MAX_SIGNAL } from "../../packages/protocol/src/limits";
+
+function who(name: string, guest: bool): Who {
+  return { pid: `p_${name}`, name: name.clone(), guest, look: "" };
+}
+
+function at(x: number): EntityState {
+  return { kind: "player", x, y: 140, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" };
+}
+
+/** What became of a signal: "ok", or why not. */
+function said(r: SignalRoute): string {
+  if (r.type === "refused") {
+    return r.error.clone();
+  }
+  return r.type.clone();
+}
+
+/** Two boards 2 km apart; Ann (1) and Bo (2) at the first one's lobby, Cy (3) at the other's, Di (4) standing by. */
+function town(ws: WebSocket): World {
+  const w = new World();
+  const boards: Board[] = [];
+  boards.push({ id: "nine", kind: "discgolf", name: "Nio hål", x: 0, z: 0 });
+  boards.push({ id: "far", kind: "discgolf", name: "Långt bort", x: 2000, z: 0 });
+  w.boardGames.setBoards(boards);
+  w.join(1, who("ann", false), ws);
+  w.join(2, who("bo", false), ws);
+  w.join(3, who("cy", false), ws);
+  w.join(4, who("di", false), ws);
+  w.update(1, at(0), 1000, false);
+  w.update(2, at(2), 1000, false);
+  w.update(3, at(2000), 1000, false);
+  w.update(4, at(4), 1000, false);
+  assertEq(w.game(1, "open", 0, 0, 10000, 0, "nine"), null);
+  assertEq(w.game(2, "open", 0, 0, 10000, 0, "nine"), null);
+  assertEq(w.game(3, "open", 0, 0, 10000, 0, "far"), null);
+  assertEq(w.boardGames.gameOf(1), w.boardGames.gameOf(2));
+  // Bo goes far off: walks, for the test, in one step a long while later
+  w.update(2, at(1500), 60000, false);
+  return w;
+}
+
+async function socket(port: number): Promise<WebSocket> {
+  return await connectWebSocket(`ws://127.0.0.1:${port}/ws`);
+}
+
+export async function test_one_game_hears_itself_far_apart() {
+  const server = await startServer(0);
+  const ws = await socket(server.port);
+  const w = town(ws);
+  assertEq(said(w.routeSignal(1, 2, 10, 60000)), "ok");
+  assertEq(said(w.routeSignal(2, 1, 10, 60000)), "ok");
+  // neither another game's player nor one standing by where Ann is
+  assertEq(said(w.routeSignal(2, 3, 10, 60000)), "player 3 is too far away");
+  assertEq(said(w.routeSignal(1, 3, 10, 60000)), "player 3 is too far away");
+  assertEq(said(w.routeSignal(2, 4, 10, 60000)), "player 4 is too far away");
+  assertEq(said(w.routeSignal(4, 2, 10, 60000)), "player 2 is too far away");
+  // left the game: refused
+  assertEq(w.game(2, "leave", 0, 0, 60100, 0, ""), null);
+  assertEq(said(w.routeSignal(1, 2, 10, 60100)), "player 2 is too far away");
+  assertEq(said(w.routeSignal(2, 1, 10, 60100)), "player 1 is too far away");
+  await ws.close();
+  server.close();
+}
+
+export async function test_hide_and_seek_too() {
+  const server = await startServer(0);
+  const ws = await socket(server.port);
+  const w = town(ws);
+  w.join(5, who("eli", false), ws);
+  w.join(6, who("fia", false), ws);
+  w.update(5, at(20), 1000, false);
+  w.update(6, at(22), 1000, false);
+  assertEq(w.game(5, "create", 0, 0, 70000, 0, ""), null);
+  assertEq(w.game(6, "join", 1, 0, 70000, 0, ""), null);
+  w.update(6, at(1200), 130000, false);
+  assertEq(said(w.routeSignal(5, 6, 10, 130000)), "ok");
+  assertEq(said(w.routeSignal(6, 5, 10, 130000)), "ok");
+  assertEq(said(w.routeSignal(6, 1, 10, 130000)), "player 1 is too far away");
+  await ws.close();
+  server.close();
+}
+
+export async function test_blocks_guests_size_and_rate_hold_in_a_game() {
+  const server = await startServer(0);
+  const ws = await socket(server.port);
+  const w = town(ws);
+  assertEq(said(w.routeSignal(1, 2, MAX_SIGNAL + 1, 60000)), `signal data must be 1-${MAX_SIGNAL} bytes`);
+  // a block, either one's, holds both ways
+  assertEq(w.block(2, ["p_ann"], true, 60000), null);
+  assertEq(said(w.routeSignal(1, 2, 10, 60000)), UNREACHABLE);
+  assertEq(said(w.routeSignal(2, 1, 10, 60000)), UNREACHABLE);
+  assertEq(w.block(2, ["p_ann"], false, 60000), null);
+  assertEq(said(w.routeSignal(1, 2, 10, 60000)), "ok");
+  // as many at once as before, and no more
+  let n = 0;
+  while (n < 300 && said(w.routeSignal(1, 2, 10, 60000)) == "ok") {
+    n++;
+  }
+  assert(n < 200, `${n} at once`);
+  assertEq(said(w.routeSignal(1, 2, 10, 60000)), "signaling too fast");
+  // members only: a guest in the game neither calls nor is called
+  w.membersOnly = true;
+  w.join(7, who("gäst", true), ws);
+  w.update(7, at(1), 1000, false);
+  assertEq(w.game(7, "open", 0, 0, 80000, 0, "nine"), null);
+  assertEq(w.boardGames.gameOf(7), w.boardGames.gameOf(2));
+  assert(said(w.routeSignal(7, 2, 10, 80000)) != "ok", "a guest calls");
+  assert(said(w.routeSignal(2, 7, 10, 80000)) != "ok", "a guest is called");
+  await ws.close();
+  server.close();
+}
