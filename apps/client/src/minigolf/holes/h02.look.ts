@@ -36,20 +36,36 @@ export default look({
             m.add(new T.CylinderGeometry(0.34, 0.48, 0.1, 40), aqua, [0, 0.18, 0]);
         });
         k.post(1, (m) => {
-            // Cast concrete stem, flared bowl, the walk around its windows and a shallow blue cap.
+            m.add(new T.CylinderGeometry(0.31, 0.31, 1.26, 48), white, [0, 0.63, 0]);
+        });
+        // The concrete stem stays solid when the brim above the player clears.
+        const bowl = k.part((m) => {
             m.add(new T.LatheGeometry([
-                [0.31, 0], [0.31, 1.26], [0.34, 1.35], [0.49, 1.43], [0.79, 1.54],
+                [0.31, 1.26], [0.34, 1.35], [0.49, 1.43], [0.79, 1.54],
                 [0.86, 1.6], [0.86, 1.67], [0.79, 1.67], [0.79, 1.85], [0.87, 1.85], [0.87, 1.9],
             ].map(([x, y]) => new T.Vector2(x, y)), 48), white, [0, 0, 0]);
             m.add(new T.CylinderGeometry(0.35, 0.86, 0.08, 48), navy, [0, 1.94, 0]);
             m.add(new T.CylinderGeometry(0.862, 0.862, 0.027, 48), aqua, [0, 1.63, 0]);
             m.add(new T.CylinderGeometry(0.795, 0.795, 0.154, 48), navy, [0, 1.76, 0]);
+            for (let i = 0; i < 24; i++) {
+                const a = i * Math.PI / 12 + Math.PI / 24;
+                m.block(white, [0.8 * Math.sin(a), 1.76, 0.8 * Math.cos(a)], [0.022, 0.18, 0.028], [0, a, 0]);
+            }
+        }, hub);
+        // Allow for the width of the ball at the edge of the brim. The lift and
+        // slide run above the low lane and keep their view of the lit windows.
+        const fadeBowl = k.fade(bowl);
+        let opacity = 1;
+        k.each(({ ball, dt }) => {
+            const under = ball.z < 0.1 && Math.hypot(ball.x - hub[0], ball.y + hub[2]) < 0.95;
+            opacity = T.MathUtils.damp(opacity, under ? 0.2 : 1, 15, dt);
+            if (opacity > 0.999) opacity = 1;
+            fadeBowl(opacity);
         });
         const panes = k.part((_m, light) => {
             for (let i = 0; i < 24; i++) {
                 const a = i * Math.PI / 12;
                 light.block('#ffe88b', [0.796 * Math.sin(a), 1.76, 0.796 * Math.cos(a)], [0.17, 0.11, 0.014], [0, a, 0]);
-                still.block(white, at(-0.15 + 0.8 * Math.sin(a + Math.PI / 24), 3.15 - 0.8 * Math.cos(a + Math.PI / 24), 1.76), [0.022, 0.18, 0.028], [0, a + Math.PI / 24, 0]);
             }
         }, hub);
 
