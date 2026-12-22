@@ -366,7 +366,7 @@ function person(m: Match, s: number, pad: Pad, dt: number, ahead: boolean) {
         if (a && pl.charge < 0) pl.charge = 0;
         if (pl.charge >= 0 && a) chargeShot(r, pl, dt);
         if (relA && pl.charge >= 0) shoot(m, i, pl.charge, ahead);
-        if ((r.floorball ? b : pressB) && m.ball.owner === i) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face, !r.floorball && sprint);
+        if ((r.floorball ? b : pressB) && (r.football || m.ball.owner === i)) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face, !r.floorball && sprint);
     } else {
         pl.charge = -1;
         if (pressA && !(m.ball.owner < 0 && (r.glide || hyp(m.ball.x - pl.x, m.ball.y - pl.y) < 3))) m.ctl[s] = nearestTo(m, side, m.ball.x, m.ball.y, i);
