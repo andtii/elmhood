@@ -33,7 +33,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 - **…433's garage** stands in the next tile (-6_-5): its drive and the rest of the garden's front are laid over the edge from this line.
 - **…496's carport** is part of the outline: open, a car's length in (a guess), with the white door at its back. The dormer in the right slope is
   4.5 m wide, its place along the roof by eye. One of the two upper windows in …494's south gable isn't drawn.
-- **…492** stands in three steps in life; the map has one box. Its wooden deck and screen aren't drawn.
+- **…492** stands in three steps in life; the map has one box. Its wooden deck isn't drawn; the screen of boards on it is (2.1 m of it, before the middle window; how far out it stands and its grey, the deck's, are guesses), from the ground, so 1.5 m.
 - Solar panels (…430, 431, 492, 496): the slope as seen, how many by eye; …430's garage and …431's hipped ends have more, and …496's stand on both sides of its dormer: the left field is drawn.
 - No words for: flagpoles (…430, 489), …429's black corner boards beside white window frames.
 - The hedge by …431's drive and those west of …430 aren't drawn.
