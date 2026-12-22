@@ -94,6 +94,7 @@ import { closingsOf, WARN_FULL, type CrossingFile } from '../../packages/protoco
 import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, twoFar, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
+import { goNow, LEAD, trainNow, type Shut } from './crossing-moment.ts';
 import { handMadeTiles, ownColliders } from './ownColliders.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
@@ -866,6 +867,9 @@ async function checkProps(a: P, b: P) {
     }
 }
 
+/** The closings to come as the page tells them. */
+const shutsOf = (next: number[][]): Shut[] => next.map((c) => ({ warn: c[0]!, up: c[4]! }));
+
 /** Virdavägen's level crossing in Liatorp with a test train on its way: the barriers go down before it comes, a player
  *  who walks at one stops there, and they open when it has gone. */
 async function checkCrossing(a: P) {
@@ -888,15 +892,15 @@ async function checkCrossing(a: P) {
             }
             throw new Error('no test train reaches it');
         };
-        // a train that is due within a minute anyway does as well; else one of our own, when no other closes the crossing meanwhile (it takes 75 s)
+        // a train that is due soon anyway does as well; else one of our own, when no other closes the crossing meanwhile (crossing-moment.ts)
         const due = await until('a train on its way, or time for one of ours', 400000, async () => {
-            const s = await state(), n = s.next[0]?.[0] ?? Infinity;
-            return s.down === 0 && s.red === 0 && (n > 75000 ? 'our own' : n > 4000 && n < 60000 && 'one that was due');
+            const s = await state();
+            return s.down === 0 && s.red === 0 && trainNow(shutsOf(s.next));
         }, 500);
-        if (due === 'our own') await probe(a, (e, q) => e.addTrain(q as string), `oresund,-,N,${runs(5000)}`);
+        if (due === 'our own') await probe(a, (e, q) => e.addTrain(q as string), `oresund,-,N,${runs(LEAD)}`);
         const first = await state();
         if (first.down !== 0 || first.red !== 0) throw new Error('it was closed before the train was near');
-        const lit = await until('the red light', 70000, async () => { const s = await state(); return s.red > 0 && s; });
+        const lit = await until('the red light', 90000, async () => { const s = await state(); return s.red > 0 && s; });
         // how long the light is on before a barrier moves (the rule: WARN_FULL)
         const warned = lit.next[0]![1]!;
         const shut = await until('the barriers to be down', 40000, async () => { const s = await state(); return s.down === 1 && s; });
@@ -923,10 +927,11 @@ async function checkCrossing(a: P) {
         const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
         // (another train close behind makes it one longer closing, STAYS in crossings.ts; one after that leaves 12 s before a barrier moves)
         const open = await until('the barriers to go up', 180000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
-        // from the same spot again: a car may have pushed the player off the road meanwhile, and may do so on the way
+        // From the lane again. After a train that was due the cars on the far side set off against the player and stop them there:
+        // then along the road's edge (not on the other side: a car from behind squeezes them against the barrier's foot). Again if one has pushed them
         let over = false;
         for (let tries = 0; tries < 3 && !over; tries++) {
-            await place(a, spot(side * c.half / 2), yaw);
+            await place(a, spot(side * (due === 'our own' ? c.half / 2 : c.half - 0.2)), yaw);
             await keys.down('KeyW');
             over = await until('the player to walk on over it', 8000, async () => along((await state()).me) < c.line - 2).catch(() => false).finally(() => keys.up('KeyW'));
         }
@@ -2184,6 +2189,17 @@ try {
     }
     // the crossing keeps to a train's time, most of a minute: B is at it while A does what one does alone (without B: A, in its turn)
     let crossing: Promise<void> | null = null;
+    const alone = async () => {
+        if (want('ambience')) {
+            if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+            await checkAmbience(a);
+        }
+        if (want('mic')) {
+            if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+            await checkMic(a);
+        }
+    };
+    let done = false;   // `alone`
     if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk') || want('match')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
@@ -2192,24 +2208,37 @@ try {
         else await enterAlone(b, a, runs.wall!.from, runs.wall!.yaw);
         if (want('identity')) await checkIdentity(a, b);
         if (want('chat')) await checkChat(a, b);
-        if (want('props')) await checkProps(a, b);
-        if (want('cars')) await checkCars(a, b);
-        if (want('bike')) await checkBike(a, b);
-        if (want('radio')) await checkRadio(a, b);
-        if (want('folk')) await checkFolk(a, b);
-        if (want('map')) await checkMap(a, b);
-        if (want('online')) await checkOnline(a, b);
-        if (want('match')) await checkMatch(a, b);
-        if (want('crossing')) crossing = checkCrossing(b);
+        // The crossing comes last, or before one of these when other trains would keep it closed then. (How long each takes, in
+        // CI: only to guess what time it will be.)
+        const rest: { s: number; run: () => Promise<void>; wanted: boolean }[] = [
+            { s: 3, run: () => checkProps(a, b), wanted: want('props') },
+            { s: 3, run: () => checkCars(a, b), wanted: want('cars') },
+            { s: 14, run: () => checkBike(a, b), wanted: want('bike') },
+            { s: 1, run: () => checkRadio(a, b), wanted: want('radio') },
+            { s: 4, run: () => checkFolk(a, b), wanted: want('folk') },
+            { s: 4, run: () => checkMap(a, b), wanted: want('map') },
+            { s: 23, run: () => checkOnline(a, b), wanted: want('online') },
+            { s: 28, run: () => checkMatch(a, b), wanted: want('match') },
+        ].filter((o) => o.wanted);
+        for (let i = 0; i < rest.length; i++) {
+            if (want('crossing') && !crossing) {
+                const next = shutsOf((await probe(b, (e) => e.crossings().find((x) => x.id === 'virdavagen')!)).next);
+                const starts = rest.slice(i).map((_, k, l) => l.slice(0, k + 1).reduce((t, o) => t + o.s * 1000, 0)), end = starts.pop()!;
+                if (goNow(next, starts, end)) {
+                    log(`the crossing now: a train closes it when the other steps are done (about ${(end / 1000).toFixed(0)} s)`);
+                    const [at, bt] = await Promise.all([a, b].map((p) => probe(p, (e) => e.player()!)));
+                    crossing = checkCrossing(b);
+                    await alone(); done = true;
+                    await crossing;
+                    // back to where they were: what comes next begins with the two near each other
+                    await place(a, [at!.x, at!.z], at!.yaw); await place(b, [bt!.x, bt!.z], bt!.yaw);
+                }
+            }
+            await rest[i]!.run();
+        }
+        if (want('crossing')) crossing ??= checkCrossing(b);
     }
-    if (want('ambience')) {
-        if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
-        await checkAmbience(a);
-    }
-    if (want('mic')) {
-        if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
-        await checkMic(a);
-    }
+    if (!done) await alone();
     if (want('places')) await checkPlaces(a);
     if (want('crossing') && !crossing) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
