@@ -1,10 +1,10 @@
 // A round through the whole town in a browser, looking for errors: every tile of Älmhult and of each other town is
 // visited by day and on a snowy evening and looked at a turn round, every room is gone into, and a game is begun at
-// each board. All the page complains of on the way (uncaught errors, the console's errors and warnings, what three.js and
+// each board; the menu's panels are opened and a run is made at Paradisfjället. All the page complains of on the way (uncaught errors, the console's errors and warnings, what three.js and
 // WebGL say, requests that fail) is told once a cause, with where it came first. Run by hand, never in CI (it takes about
 // an hour): what CI plays at fixed places is browser-check.ts. (The arcade's cabinets are all opened there.)
 //
-//   pnpm browser:round [--no-build] [--browsers 3] [--only tiles,rooms,games] [--town dio] [--tiles +0_+0,-1_-2]
+//   pnpm browser:round [--no-build] [--browsers 3] [--only tiles,rooms,games,screens] [--town dio] [--tiles +0_+0,-1_-2]
 //                      [--light day,night] [--webkit] [--out <dir>]
 //
 // --webkit: in Playwright's WebKit, the nearest to an iPad there is without one (once: pnpm exec playwright-core
@@ -17,18 +17,19 @@ import { complaint, tell, type Complaints } from './complaints.ts';
 import { LocalTown, sleep, SLOT, until } from './localTown.ts';
 import { SOFTWARE_GL } from './softwareGl.ts';
 import { almhultTileIds, townKeys, townTileIds } from '../pipeline/src/town-tiles.ts';
+import { BACK } from '../../apps/client/src/paradis/portal.ts';
 import type { Board } from '../../packages/protocol/src/games.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..'), OUT = resolve(opt('out') ?? join(ROOT, 'browser-check-out'));
 const argv = process.argv.slice(2), WEBKIT = argv.includes('--webkit'), MOST = Number(opt('browsers') ?? 3);
-const ONLY = opt('only')?.split(',') ?? ['tiles', 'rooms', 'games'], LIGHTS = opt('light')?.split(',') ?? ['day', 'night'];
+const ONLY = opt('only')?.split(',') ?? ['tiles', 'rooms', 'games', 'screens'], LIGHTS = opt('light')?.split(',') ?? ['day', 'night'];
 const LIGHT: Record<string, Record<string, string>> = {
     day: { time: '13', date: '2026-06-21', weather: 'clear' },
     night: { time: '20', date: '2026-12-21', weather: 'snow' },
 };
 
 /** A place to look from; `board`: the game begun there; `rooms`: go into the rooms of the tile too, which the page knows once it is there. */
-type Stop = { what: string; x: number; z: number; board?: Board; rooms?: boolean };
+type Stop = { what: string; x: number; z: number; board?: Board; rooms?: boolean; /** what is done there; the page isn't used after it */ then?: (page: Page) => Promise<void> };
 const read = <T>(f: string) => JSON.parse(readFileSync(f, 'utf8')) as T;
 const tileDir = (id: string) => join(ROOT, 'town/tiles', id);
 
@@ -73,6 +74,30 @@ const lookRound = (page: Page, yaws: number[]) => page.evaluate(async (all) => {
 /** When each page last jumped: the server takes one a second. */
 const jumped = new WeakMap<Page, number>();
 
+/** Every panel and screen a key opens, one after the other. */
+async function openAll(page: Page) {
+    for (const key of ['KeyT', 'KeyB', 'KeyL', 'KeyK', 'KeyM', 'KeyI', 'KeyH', 'KeyY', 'KeyY', 'KeyE', 'KeyP', 'KeyP', 'F3', 'F3']) {
+        await page.keyboard.press(key);
+        await sleep(1200);
+        if (!['KeyY', 'KeyP', 'F3'].includes(key)) await page.keyboard.press('Escape');
+        await sleep(200);
+    }
+}
+
+/** Through the portal and down Paradisfjället for a while. */
+async function downTheHill(page: Page) {
+    type F = { __elmhood: { fjall(g?: string): { open: boolean; prompt: boolean; run: { mode?: string } | null } } };
+    await until('the portal to open', 60_000, async () => {
+        const f = await page.evaluate(() => (window as unknown as F).__elmhood.fjall());
+        if (!f.open && f.prompt) await page.keyboard.press('KeyX');
+        return f.open && f.run;
+    }, 500);
+    for (const gear of ['board', 'ski']) {
+        await page.evaluate((g) => (window as unknown as F).__elmhood.fjall(g), gear);
+        for (const key of ['KeyW', 'KeyA', 'KeyD', 'Space', 'KeyW']) { await page.keyboard.down(key); await sleep(1500); await page.keyboard.up(key); }
+    }
+}
+
 /** `now`: told each place it stands at. */
 async function visit(page: Page, s: Stop, now: (s: Stop) => void) {
     await sleep(Math.max(0, (jumped.get(page) ?? 0) + 1300 - Date.now()));
@@ -94,6 +119,7 @@ async function visit(page: Page, s: Stop, now: (s: Stop) => void) {
             for (const at of [h.out && { ...h.out, what: `before ${h.id}` }, { x: h.x, z: h.z, what: `in ${h.id}` }]) if (at) { now(at); await visit(page, at, now); looked++; }
         }
     }
+    if (s.then) return s.then(page);
     if (!s.board) return;
     // a game of our own; kurragömma needs others, so its lobby alone
     const hide = s.board.kind === 'kurragomma';
@@ -164,7 +190,9 @@ async function goRound(name: string, light: string, stops: Stop[]) {
         for (let k = 0; k < 2 && !over; k++) {
             try {
                 if (!page) { failed++; page = await enter(name, light, s, where); failed = 0; }
-                await visit(page, s, (x) => { at = x; }); looked++; break;
+                await visit(page, s, (x) => { at = x; }); looked++;
+                if (s.then) { await shut(page); page = null; }
+                break;
             } catch (e) {
                 // once more in a page of its own, so one bad stop doesn't stand in the way of the rest
                 await shut(page);
@@ -186,6 +214,7 @@ const ids = opt('tiles')?.split(',') ?? keys.flatMap((k) => (k ? townTileIds(ROO
 const [col, row] = [0, 1].map((k) => (id: string) => Number(id.split('_')[k])) as [(id: string) => number, (id: string) => number];
 const order = opt('tiles') ? ids : keys.flatMap((k) => { const mine = new Set(k ? townTileIds(ROOT, k) : almhultTileIds(ROOT)); return ids.filter((i) => mine.has(i)).sort((a, b) => row(a) - row(b) || (row(a) % 2 ? col(b) - col(a) : col(a) - col(b))); });
 const stops = order.flatMap(stopsOf);
+if (ONLY.includes('screens') && !opt('tiles') && (!opt('town') || opt('town') === 'almhult')) stops.push({ what: 'the panels', x: 69.2, z: -51.8, then: openAll }, { what: 'Paradisfjället', x: BACK.x, z: BACK.z, then: downTheHill });
 if (!argv.includes('--no-build')) town.build();
 // stopped by hand: what was found is written, and no browser is left behind
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.once(s, () => { over = true; log(`stopped (${s})`); void Promise.all([...browsers].map(async (b) => b.close().catch(() => {}))); });
