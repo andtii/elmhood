@@ -169,7 +169,7 @@ function loadingBay(m: MeshBuilder, f: LocalFrame, by: (u: number) => number) {
     shed.metal(5.6, 17.8, floor, floor + 3.2, GREY); shed.done();
     const end = new CladWall(m, f, 100.6, v1, 0, 1, -1, 0, 6.4);
     end.metal(0, 6.4, floor, floor + 3.2, GREY); end.done();
-    frameBox(m, f, 100.2, 118.8, v1 - 0.7, v0, floor + 3.2, floor + 3.45, STEEL);
+    frameBox(m, f, 100.2, 118.8, v1 - 0.7, v0 + 0.05, floor + 3.2, floor + 3.45, STEEL);
     for (const u of [112.6, 115.5, 118.2]) frameBox(m, f, u - 0.08, u + 0.08, v1, v1 + 0.16, floor, floor + 3.2, GREY);
     m.quad(f.P(112.8, v1 + 0.6, floor), f.P(118.4, v1 + 0.6, floor), f.P(118.4, v1 + 0.6, floor + 3.2), f.P(112.8, v1 + 0.6, floor + 3.2), DARK, f.N(0, -1, 0));
     // the gate
