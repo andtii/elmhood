@@ -1,7 +1,7 @@
 ---
 id: sport-01
 title: Enter Elmhood
-artist: Artist saknas
+artist: Drejan brothers
 station: sport
 also: []
 tags: []
@@ -11,16 +11,15 @@ audio: sport-01-8b956c4058.mp3
 duration: 180.036
 ---
 
-# Enter Elmhood — Artist saknas
+# Enter Elmhood — Drejan brothers
 
-PLATSHÅLLARE: artist, ursprung och rättigheter är inte bekräftade än. Titeln kommer från filnamnet
-(`Enter Elmhood.mp3`). Låten kom färdig, så Style- och Lyrics-blocken nedan bara beskriver den (`[Instrumental]`:
-spelaren visar ingen text).
+Låten kom färdig från ägaren, gjord med ett AI-verktyg (vilket är inte sagt). Style- och Lyrics-blocken nedan
+är därför inte en prompt: `[Instrumental]` betyder här bara att spelaren inte visar någon text.
 
 ## Style (paste into Suno: Style of Music)
 
 ```
-Sport station: own recording, style not yet described (not made in Suno)
+Made by the owner with an AI tool; prompt and style not written down
 ```
 
 ## Lyrics (paste into Suno: Lyrics)
@@ -31,4 +30,4 @@ Sport station: own recording, style not yet described (not made in Suno)
 
 ## Notes
 
-- Rights: NOT CONFIRMED YET. Do not release before the owner has said where the song comes from.
+- Rights: made by the owner with an AI tool, who says it may be used in the game.
