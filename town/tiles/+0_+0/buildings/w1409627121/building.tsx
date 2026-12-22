@@ -222,7 +222,7 @@ export default component<BuildingDetailProps>((ctx) => {
                 const d = boxDormer(body, f, w, a, 1.3, eave + 0.1, 1.7, k, 0.2, C.sage, C.copper);
                 walls.push(d);
                 d.window(0.65, eave + 0.35, 0.9, 1.1, win(2, C.white, C.frame));
-                d.block(-0.08, 1.38, eave + 1.8, eave + 1.95, 0, 0.18, C.white);
+                d.block(-0.1, 1.4, eave + 1.8, eave + 1.95, 0, 0.18, C.white);
             }
             flatRoof(body, f, [[BU0 + inset, AV1], [BU0 + inset, cA[1] - inset * 0.41], [cB[0] - inset * 0.41, VS - inset], [BU1, VS - inset], [BU1, BV0], [AU1, BV0], [AU1, AV1]], mt, 0.05, 0.2, C.copper, C.white, C.white);
             frameBox(body, f, -14.5, -13.8, 8, 8.7, mt, mt + 1.4, C.stoneDark);
@@ -237,7 +237,7 @@ export default component<BuildingDetailProps>((ctx) => {
             const front = wall(AU0, AV0, -1, 0, AV1 - AV0);          // Hantverksgatan, a = 0 at the north end
             const north = wall(AU1, AV0, 0, -1, AU1 - AU0);
             const southA = wall(AU0, AV1, 0, 1, BU0 - AU0);
-            const backA = wall(AU1, -11.0, 1, 0, -11.0 - AV0);
+            const backA = wall(AU1, BV0, 1, 0, BV0 - AV0);           // the yard side, the low part before it below
             for (const w of [front, north, southA, backA]) {
                 w.plain(0, w.len, low, y(G), C.granite);
                 w.boards(0, w.len, y(G), eave, C.boards, 0.3);
@@ -249,6 +249,15 @@ export default component<BuildingDetailProps>((ctx) => {
             for (const a of [2.4, 6.4, 10.4, 14.4, 17.6]) windowWithSill(front, a, y(G + 0.75), 1.0, 1.4, wA, C.white);
             for (const a of [4.0, 12.0]) windowWithSill(front, a, y(0.9), 1.1, 1.2, { ...wA, crown: false }, C.white);
             front.door(8.4, y(0.05), 1.0, 2.2, { colour: C.red, casing: C.white, glazed: 0.3, sash: C.white, crown: false });
+            // the low part along the yard, in two steps out: granite under a flat roof
+            for (const [u, v0, v1] of [[-12.7, -11, -2.8], [-14.4, -2.8, BV0]] as const) {
+                const out = wall(u, v1, 1, 0, v1 - v0), top = y(G) - 0.1;
+                const ends = [wall(u, v0, 0, -1, u - AU1), ...(v1 < BV0 ? [wall(AU1, v1, 0, 1, u - AU1)] : [])];
+                for (const w of [out, ...ends]) w.plain(0, w.len, low, top, C.granite);
+                frameBox(body, f, AU1, u + 0.15, v0 - 0.15, v1 + (v1 < BV0 ? 0.15 : 0), top, top + 0.14, C.roof);
+                windowWithSill(out, out.len / 2, y(0.9), 1.1, 1.2, { ...wA, crown: false }, C.white);
+            }
+            for (const a of [3.4, 7.4, 13.0]) windowWithSill(backA, a, y(G + 0.75), 1.0, 1.4, wA, C.white);
             for (const a of [2.2, 5.2, 8.2]) windowWithSill(north, a, y(G + 0.75), 1.0, 1.4, wA, C.white);
             windowWithSill(southA, 2.6, y(G + 0.75), 1.0, 1.4, wA, C.white);
             gableRoof(body, f.sub((AU0 + AU1) / 2, (AV0 + AV1) / 2, Math.PI / 2), { u0: -(AV1 - AV0) / 2, u1: (AV1 - AV0) / 2, W, eave, ridge, over: 0.45, gableOver: [0.35, 0.2], thick: 0.16, colour: C.roof, under: C.white, fascia: C.white, steps: 0.35 });

@@ -39,7 +39,8 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 
 ## Known gaps / guesses
 
-- The yard sides were not seen. Their windows are guesses.
+- The yard sides were not seen. Their windows are guesses, and so is the wooden house's yard side: a low granite part in two
+  steps, as the footprint has it, under boards with windows.
 - B's north side and the narrow strip that joins it to A are plain.
 - There are no shop names: the shops on Norra Torggatan 9 have only small signs in their windows,
   which aren't modelled.

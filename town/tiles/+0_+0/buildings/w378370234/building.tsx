@@ -98,7 +98,7 @@ export default component<BuildingDetailProps>((ctx) => {
         for (let a = 1.6; a < south.len - 1; a += 2.75) row(south, a, 1.5, true);
         {
             const a0 = 0.6, a1 = 6.4;
-            south.block(a0, a1, y(PL + 2.75), y(PL + 3.75), 0, 0.06, C.blue);
+            south.block(a0, a1, y(PL + 2.75), y(PL + 3.72), 0, 0.06, C.blue);
             signs.add([south.at(a0 + 0.2, y(PL + 2.95), 0.07), south.at(a1 - 0.2, y(PL + 2.95), 0.07)], 0.6, { bg: null, fg: '#ffffff', font: '"Gill Sans", "Trebuchet MS", sans-serif', weight: '500', spacing: 0.04, lines: [{ text: '✧ LUMINOR REVISION' }] });
         }
         // the north and east sides, and the chamfered corner

@@ -58,6 +58,7 @@ export default component<BuildingDetailProps>((ctx) => {
         front.block(p0, p0 + 0.05, y(PL - 0.15), y(PL + 2.6), -D, 0, C.porch);
         front.block(p1 - 0.05, p1, y(PL - 0.15), y(PL + 2.6), -D, 0, C.porch);
         front.block(p0, p1, y(PL + 2.55), y(PL + 2.6), -D, 0, C.porch);
+        front.rect(p0, p1, y(PL - 0.15), y(PL + 2.6), -D - 0.01, C.porch);             // round the door one saw out through the house
         front.block(p0 + 0.4, p1 - 0.4, y(PL), y(PL + 2.2), -D - 0.01, -D + 0.02, C.frame);
         front.block(p0 + 0.5, p1 - 0.5, y(PL + 0.1), y(PL + 2.1), -D + 0.02, -D + 0.03, new Color('#4a5560'));
         steps(front, p0 - 0.1, p1 + 0.1, ground(...front.uv((p0 + p1) / 2, 1)), y(PL - 0.15), C.plinth, 0.3);
