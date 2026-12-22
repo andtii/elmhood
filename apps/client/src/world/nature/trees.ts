@@ -10,7 +10,7 @@ import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
-import { asSeen, IN_FULL, sortSeen } from '../asSeen.ts';
+import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
 const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
@@ -74,6 +74,16 @@ class Stand {
     }
 }
 
+/** A ball round all of a model, its middle straight over the foot. */
+function ballOf(g: BufferGeometry) {
+    const p = g.getAttribute('position').array;
+    let low = Infinity, high = -Infinity, r = 0;
+    for (let i = 1; i < p.length; i += 3) { low = Math.min(low, p[i]!); high = Math.max(high, p[i]!); }
+    const y = (low + high) / 2;
+    for (let i = 0; i < p.length; i += 3) r = Math.max(r, Math.hypot(p[i]!, p[i + 1]! - y, p[i + 2]!));
+    return { y, r };
+}
+
 type Trees = {
     object: Group;
     dispose(): void;
@@ -108,18 +118,30 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
             { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: leaf, tinted: true, shadow },
         ], object);
         return {
-            at, matrices, colours, order: new Uint16Array(n),
+            at, matrices, colours, order: new Uint16Array(n), shown: new Uint16Array(n), far: 0, ball: ballOf(md.low),
             near: stand(md.trunk, md.crown), mid: stand(md.midTrunk, md.midCrown),
             low: new Stand(n, [{ geo: md.low, mat: broad ? mats.lowBroad : mats.low, tinted: true, shadow: false }], object),
         };
     });
+    /** Those far off are by far the most, and throw no shadow: only the ones in view are drawn. */
+    const fillFar = (k: (typeof kinds)[number]) => {
+        const { matrices: m, order, shown, ball } = k;
+        let n = 0;
+        for (let i = k.far; i < order.length; i++) {
+            const o = order[i]! * 16, tall = m[o + 5]!;
+            if (mayBeInView(m[o + 12]!, m[o + 13]! + ball.y * tall, m[o + 14]!, ball.r * Math.max(tall, Math.hypot(m[o]!, m[o + 2]!)))) shown[n++] = order[i]!;
+        }
+        k.low.set(m, k.colours, shown, 0, n, 0);
+    };
     const unseen = asSeen(t.bounds, MID, (x, z) => {
         for (const k of kinds) {
-            const c = sortSeen(k.at, x, z, k.order, IN_FULL ? Infinity : NEAR, MID), all = k.order.length;
+            const c = sortSeen(k.at, x, z, k.order, IN_FULL ? Infinity : NEAR, MID);
             k.near.set(k.matrices, k.colours, k.order, 0, c.near, c.near);
             k.mid.set(k.matrices, k.colours, k.order, c.near, c.near + c.mid, c.shadow);
-            k.low.set(k.matrices, k.colours, k.order, c.near + c.mid, all, 0);
+            k.far = c.near + c.mid;
+            fillFar(k);
         }
     });
-    return { object, dispose: () => { unseen(); kinds.forEach((k) => [k.near, k.mid, k.low].forEach((s) => s.meshes.forEach((im) => im.dispose()))); } };
+    const away = inView(() => kinds.forEach(fillFar));
+    return { object, dispose: () => { unseen(); away(); kinds.forEach((k) => [k.near, k.mid, k.low].forEach((s) => s.meshes.forEach((im) => im.dispose()))); } };
 }

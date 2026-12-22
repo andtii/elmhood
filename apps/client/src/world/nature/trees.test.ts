@@ -10,9 +10,9 @@ vi.hoisted(() => {
     });
     HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
 });
-import { Vector3, type InstancedMesh } from 'three';
+import { Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { fitSeen, sortSeen } from '../asSeen.ts';
+import { fitSeen, inView, lookFrom, sortSeen } from '../asSeen.ts';
 import { buildTrees } from './trees.ts';
 import { SPECIES, speciesModels } from './species.ts';
 import type { TreeInst } from './placement.ts';
@@ -55,6 +55,58 @@ describe('buildTrees', () => {
         }
         w.dispose();
     });
+    it('has every far tree that is in view drawn, however the camera turns or jumps, few of the others, and all the near ones', () => {
+        let r = 3;
+        const next = () => (r = (r * 16807) % 2147483647) / 2147483647;
+        const wood: TreeInst[] = Array.from({ length: 1500 }, (_, k) => ({ sp: SPECIES[k % 5]!, x: next() * 250, y: 130 + next() * 20, z: -next() * 250, yaw: k, s: 0.5 + next(), sy: 0.5 + next(), hsl: [0.2, 0.4, 0.5] }));
+        const w = buildTrees(tile, wood)!, m = speciesModels(), far = new Set(Object.values(m).map((q) => q.low)), crowns = new Set(Object.values(m).flatMap((q) => [q.crown, q.midCrown]));
+        const eye = new PerspectiveCamera(65, 0.46, 0.1, 2000), v = new Vector3(), mat = new Matrix4(), shares: number[] = [];
+        let fills = 0, looks = 0;
+        const away = inView(() => { fills++; });
+        const check = () => {
+            looks++;
+            eye.updateMatrixWorld(true);
+            lookFrom(eye);
+            const drawn = new Set<string>(), f = new Frustum().setFromProjectionMatrix(mat.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+            let n = 0;
+            w.object.traverse((o) => {
+                const im = o as InstancedMesh;
+                if (!im.isInstancedMesh || !(far.has(im.geometry) || crowns.has(im.geometry))) return;
+                for (let i = 0; i < im.count; i++) drawn.add(`${im.instanceMatrix.array[i * 16 + 12]}, ${im.instanceMatrix.array[i * 16 + 14]}`);
+                if (far.has(im.geometry)) n += im.count;
+            });
+            let missing = 0, others = 0;
+            for (const t of wood) {
+                const has = drawn.has(`${Math.fround(t.x)}, ${Math.fround(t.z)}`), away = Math.hypot(t.x - eye.position.x, t.z - eye.position.z) > 150;
+                if (!away) { if (!has && Math.hypot(t.x - eye.position.x, t.z - eye.position.z) < 120) missing++; continue; }
+                others++;
+                if (has) continue;
+                // not drawn: no corner of its model is in view
+                const p = m[t.sp].low.getAttribute('position');
+                mat.compose(v.set(t.x, t.y, t.z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), t.yaw), new Vector3(t.s, t.sy, t.s));
+                for (let i = 0; i < p.count; i++) if (f.containsPoint(v.fromBufferAttribute(p, i).applyMatrix4(mat))) { missing++; break; }
+            }
+            expect(missing).toBe(0);
+            shares.push(others ? n / others : 0);
+        };
+        for (const [aspect, fov] of [[0.46, 65], [1.44, 65], [2.2, 40]] as const) {
+            eye.aspect = aspect; eye.fov = fov; eye.updateProjectionMatrix();
+            for (const [x, y, z] of [[-40, 142, -120], [125, 145, -10], [240, 150, -240], [100, 260, 80]] as const) {
+                eye.position.set(x, y, z);
+                fitSeen(eye.position, true);
+                for (let k = 0; k < 14; k++) { eye.rotation.set(y > 200 ? -0.7 : (k % 5) * 0.1 - 0.2, k < 8 ? k * 0.785 : k * 0.05, 0, 'YXZ'); check(); }
+                // a few steps on, with nothing sorted again
+                eye.position.x += 4; eye.position.z -= 3.5; check();
+            }
+        }
+        expect(shares.reduce((a, b) => a + b) / shares.length).toBeLessThan(0.45);
+        // (small turns don't work it all out again)
+        expect(fills).toBeLessThan(looks * 0.95);
+        away();
+        // a camera without a perspective: all of them
+        lookFrom(new OrthographicCamera());
+        w.dispose();
+    }, 60_000);
     it('the coarse models are less than half the triangles, and about as large', () => {
         for (const m of Object.values(speciesModels())) {
             const n = (g: typeof m.low) => g.index!.count;
