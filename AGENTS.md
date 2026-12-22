@@ -1325,7 +1325,7 @@ Byggs nu, Nytt. **GitHub is the state and nobody reports anything**: the work it
 | Where the wish is | What makes it so |
 |---|---|
 | Idéväggen | Somebody puts a note up; within 10 minutes it has an issue (label `anslagstavlan`), whose number is its ticket |
-| Planeras | The owner puts the label `planerad` on the issue. Only the owner does that |
+| Planeras | The owner puts the label `planerad` on the issue on GitHub, or any admin with Planera on its card in Dev (`/admin/#dev`). Nobody else does that |
 | Byggs nu | You start: `pnpm wt new <lane> --wish 217` writes the number in your claim |
 | Byggs nu, "Testas" | Your pull request is open (not a draft) |
 | Nytt | `pnpm release` has put it live, with your file in `news/`; it says so on the issue, and closes a planned one with the label `klar` |

@@ -23,6 +23,12 @@ Epics are not in the columns: they stand in a row of their own above the board, 
 
 "+ Nytt issue" (and "+ Ny epic") makes an issue on GitHub with its type's label: a title, a description, a checklist of one line each (for an epic its goals and definition of done) and, for a story or a bug, its epic.
 
+## Planning a wish
+
+A card that is a player's wish (a note from Idéväggen, label `anslagstavlan`, or a part of one, `Önskat i #n` in its text) has **Planera** under "Idéväggen". It puts the label `planerad` on the issue, and within ten minutes the wish is on the game's board Planeras in Idéverkstan, where players can put their dot on it (AGENTS.md section 41). "Ta bort från Planeras" takes the label off again. The card shows a tag "Planerad". Anything that isn't a wish can't be planned (400), and without the GitHub token the button is off, like the others.
+
+![A wish from Idéväggen, planned in Dev: the card says Planerad](develop-plan.jpg)
+
 ## Assigning
 
 Any admin can assign an issue to any admin (every account with the role admin). The game keeps that in D1 (`develop_tasks`: issue, whom, by whom, when, seen). The admin gets:
