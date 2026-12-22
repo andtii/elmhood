@@ -1,14 +1,13 @@
 // A lift's colliders, as plain code over a Rapier world (tested in bodies.test.ts with the real
-// player body). The car is a set of colliders without a body, moved by pose each tick (Rapier's
-// character controller sticks now and then on a kinematic body's floor while walking across it,
-// never on a loose or fixed collider's): its floor is a carrier
-// (physics/carriers.ts), so whoever stands on it rides; its walls and roof keep you in, with a
+// player body). The car is boxes moved by pose each tick (physics/movingBoxes.ts), whose floor carries
+// whoever stands on it; its walls and roof keep you in, with a
 // doorway on each side it has doors, filled by a blocker while those doors are shut. Each stop has
 // a fixed blocker in its landing doorway, there whenever that landing's doors aren't open, so
 // nobody walks into an empty shaft, and a sill under the doorway.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { addCarrier, moveCarrier, newCarrier, removeCarrier, type Carrier } from '../physics/carriers.ts';
+import type { Carrier } from '../physics/carriers.ts';
+import { MovingBoxes } from '../physics/movingBoxes.ts';
 import { doorPlane, liftYaw, toWorld, WALL } from './geom.ts';
 import type { LiftState } from './machine.ts';
 import { SHAFT_GAP, type Lift } from './types.ts';
@@ -36,35 +35,24 @@ export class LiftBodies {
     readonly floor: RAPIER.Collider;
     readonly carrier: Carrier;
     private readonly carDoors: { side: 1 | -1; col: RAPIER.Collider }[] = [];
-    /** the car's colliders and where each sits in the car's frame */
-    private readonly parts: { col: RAPIER.Collider; off: Vector3 }[] = [];
-    private readonly at = new Vector3();
+    private readonly car: MovingBoxes;
     private readonly fixed: RAPIER.RigidBody;
     private readonly landings: RAPIER.Collider[] = [];
     private readonly q = new Quaternion();
     private readonly m = new Matrix4();
     private readonly pos = new Vector3();
     private readonly one = new Vector3(1, 1, 1);
-    private lastY = NaN;
 
     constructor(R: R, private readonly world: RAPIER.World, private readonly lift: Lift, y: number) {
         const l = lift, yaw = liftYaw(l);
         this.q.setFromAxisAngle(new Vector3(0, 1, 0), yaw);
         const rot = { x: this.q.x, y: this.q.y, z: this.q.z, w: this.q.w };
-        const box = (hx: number, hy: number, hz: number, cx: number, cy: number, cz: number) => {
-            const off = new Vector3(cx, cy, cz);
-            const w = this.at.copy(off).applyQuaternion(this.q).add(this.pos.set(l.x, y, l.z));
-            const col = world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(w.x, w.y, w.z).setRotation(rot).setFriction(0.9));
-            this.parts.push({ col, off });
-            return col;
-        };
+        this.car = new MovingBoxes(R, world, this.pose(y));
+        const box = this.car.box.bind(this.car);
         const W = l.width / 2 + WALL, D = l.depth / 2 + WALL, H = l.height;
         // floor: out to just short of the landing doors, so there is no gap to step over
         const reach = l.depth / 2 + SHAFT_GAP - 0.02;
-        const fb = { cx: 0, cy: -FLOOR / 2, cz: 0, hx: W, hy: FLOOR / 2, hz: reach };
-        this.floor = box(fb.hx, fb.hy, fb.hz, fb.cx, fb.cy, fb.cz);
-        this.carrier = newCarrier(this.pose(y), fb);
-        addCarrier(this.floor.handle, this.carrier);
+        ({ floor: this.floor, carrier: this.carrier } = this.car.floor(W, FLOOR / 2, reach, 0, -FLOOR / 2, 0));
         box(W, 0.05, D, 0, H + 0.05, 0);                                   // roof
         for (const s of [-1, 1]) box(WALL / 2, H / 2, D, s * (l.width / 2 + WALL / 2), H / 2, 0);   // side walls
         const sides = doorSides(l);
@@ -91,25 +79,19 @@ export class LiftBodies {
     }
 
     private pose(y: number): Matrix4 {
-        return this.m.compose(this.pos.set(this.lift.x, y, this.lift.z), this.q, this.one).clone();
+        return this.m.compose(this.pos.set(this.lift.x, y, this.lift.z), this.q, this.one);
     }
 
     /** Before the world steps: the car to the state's height (`dt`: the sim time this tick took), the doors' blockers. */
     update(s: LiftState, dt: number) {
         const l = this.lift;
-        this.m.compose(this.pos.set(l.x, s.y, l.z), this.q, this.one);
-        moveCarrier(this.carrier, this.m, dt, false);
-        if (s.y !== this.lastY) {
-            this.lastY = s.y;
-            for (const p of this.parts) p.col.setTranslation(this.at.copy(p.off).applyQuaternion(this.q).add(this.pos));
-        }
+        this.car.move(this.pose(s.y), dt, false);
         for (const d of this.carDoors) d.col.setEnabled(!carDoorOpen(l, s, d.side));
         this.landings.forEach((c, k) => c.setEnabled(!landingOpen(l, s, k)));
     }
 
     dispose() {
-        removeCarrier(this.floor.handle);
-        for (const p of this.parts) this.world.removeCollider(p.col, false);
+        this.car.dispose();
         this.world.removeRigidBody(this.fixed);
     }
 }
