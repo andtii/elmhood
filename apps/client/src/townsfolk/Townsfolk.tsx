@@ -34,7 +34,7 @@ import { mySeatKey } from '../seats/sitting.ts';
 import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
 import type { Place } from '@elmhood/walk';
 import { tileData } from '../world/tileIndex.ts';
-import { DRIVE_ANIM, tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
+import { atWheel, tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
 import { folkNear, nearPush } from '../folksound/near.ts';
 import { snowmen, snowmanPush } from '../snowmen/state.ts';
 import { isSnowman } from '../snowmen/rules.ts';
@@ -166,7 +166,7 @@ export const Townsfolk = component((ctx) => {
             if (Math.abs(right) > 0.8) return;
             out += (0.8 - Math.abs(right)) * (right > 0.05 ? -1 : 1);
         };
-        if (e.d < 6 && me.anim !== RIDE_ANIM && me.anim !== DRIVE_ANIM) round(me.position.x, me.position.z);
+        if (e.d < 6 && me.anim !== RIDE_ANIM && !atWheel(me.anim)) round(me.position.x, me.position.z);
         if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) round(o.x, o.z);
         return out > ASIDE ? ASIDE : out < -ASIDE ? -ASIDE : out;
     }

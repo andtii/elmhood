@@ -2,8 +2,8 @@
 import { wrapAngle } from '@elmhood/protocol';
 import { tileKey, TILE_SPAN, type Graph } from '@elmhood/traffic';
 
-/** Lane `lane` of the graph, the point of it nearest to a place, how far off that is (m) and the way it goes there. */
-export type OnLane = { lane: number; x: number; z: number; d: number; yaw: number };
+/** Lane `lane` of the graph, the point of it nearest to a place, how far off that is (m) and the way it goes there; how far along it (m). */
+export type OnLane = { lane: number; s: number; x: number; z: number; d: number; yaw: number };
 /** One that goes the other way counts as this much farther off (m). */
 const AGAINST = 3;
 
@@ -18,7 +18,7 @@ export function nearestLane(g: Graph, x: number, z: number, yaw: number, within 
             const u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), qx = ax + ex * u, qz = az + ez * u, d = Math.hypot(qx - x, qz - z);
             if (d > within || d > least) continue;
             const way = Math.atan2(-ex, -ez), cost = d + (Math.abs(wrapAngle(way - yaw)) > Math.PI / 2 ? AGAINST : 0);
-            if (cost < least) { least = cost; best = { lane, x: qx, z: qz, d, yaw: way }; }
+            if (cost < least) { least = cost; best = { lane, s: p.cum[n]! + u * Math.sqrt(l2), x: qx, z: qz, d, yaw: way }; }
         }
     }
     return best;

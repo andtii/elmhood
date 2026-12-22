@@ -5,10 +5,12 @@ import { TOUCH } from '../device.ts';
 import { bikePress } from '../bikes/ui.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { gameKey } from '../hud/panels.ts';
 import { hud } from '../state.ts';
 import { taxiPress, taxiUi } from './ui.ts';
 import '../glide/glide.css';
 import '../skateboard/board.css';
+import './taxi.css';
 
 const WAITS = { '': '', who: 'Väntar: någon är i vägen', train: 'Väntar på tåget', wall: '' };
 const HOW = TOUCH ? 'Spaken kör och styr · Broms' : 'W, S gas och back · A, D styr · mellanslag bromsar';
@@ -17,7 +19,7 @@ export const TaxiPrompt = component((ctx) => {
     const ui = promptFree(ctx), press = () => { bikePress.pressed = true; };
     return () => {
         const p = taxiUi.prompt;
-        if (!ui.free || (TOUCH && hud.carry) || (!p && !taxiUi.road)) return null;
+        if (!ui.free || taxiUi.offer || (TOUCH && hud.carry) || (!p && !taxiUi.road)) return null;
         if (p === 'none') return <div class="chat-prompt" role="status"><span>Alla taxibilar är ute. En kommer snart tillbaka.</span></div>;
         return (
             <div class="board-prompts" onPointerDown={(e: Event) => e.stopPropagation()}>
@@ -28,5 +30,29 @@ export const TaxiPrompt = component((ctx) => {
     };
 });
 
-export const TaxiLine = component(() => () => taxiUi.driving
-    ? <div class="glide-line" role="status"><b>{WAITS[taxiUi.held] || `${taxiUi.kmh} km/h`}</b><small>{taxiUi.fresh ? HOW : `Högst ${taxiUi.limit} här`}</small></div> : null);
+export const TaxiLine = component(() => () => {
+    if (!taxiUi.driving || taxiUi.offer) return null;   // (the offer has its place)
+    const speed = `${taxiUi.kmh} km/h`, waits = WAITS[taxiUi.held];
+    return taxiUi.trip
+        ? <div class="glide-line" role="status"><b>{waits || taxiUi.trip}</b><small>{`${taxiUi.tripSmall} · ${speed}`}</small></div>
+        : <div class="glide-line" role="status"><b>{waits || speed}</b><small>{taxiUi.fresh ? HOW : `Högst ${taxiUi.limit} här`}</small></div>;
+});
+
+/** A trip one can take: J or a tap takes it, N or a tap lets it go. */
+export const TaxiOffer = component((ctx) => {
+    const key = (e: KeyboardEvent) => {
+        if (!taxiUi.offer || !gameKey(e)) return;
+        if (e.code === 'KeyJ') taxiPress.take = true;
+        else if (e.code === 'KeyN') taxiPress.pass = true;
+    };
+    addEventListener('keydown', key);
+    ctx.onUnmounted(() => removeEventListener('keydown', key));
+    return () => taxiUi.offer ? (
+        <div class="taxi-offer" onPointerDown={(e: Event) => e.stopPropagation()}>
+            <small>Någon vill åka</small><b>{taxiUi.offer}</b>
+            <div>
+                <PromptButton cls="board-btn" icon="car" text="Ta turen" k="J" press={() => { taxiPress.take = true; }} />
+                <PromptButton cls="board-btn" text="Nej tack" k="N" press={() => { taxiPress.pass = true; }} />
+            </div>
+        </div>) : null;
+});

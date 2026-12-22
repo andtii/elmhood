@@ -2,7 +2,7 @@
 // re-render per packet); positions are written every frame.
 import { costumeOf } from '../kuller/costume.ts';
 import { remoteDress, sameWorld, shownName } from '../adventure/wear.ts';
-import { DRIVE_ANIM, wrapAngle } from '@elmhood/protocol';
+import { atWheel, wrapAngle } from '@elmhood/protocol';
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
@@ -140,7 +140,7 @@ export const RemotePlayers = component((ctx) => {
                 e.bike.update(dt, pose.x, pose.y, pose.z, pose.yaw, speed * Math.cos(dir));
             } else e.a.update(dt, speed, pose.anim, pose.anim === 'sled' ? 0 : dir);   // (a pulka points the way it slides)
             // in a taxi they are the head behind its glass (traffic/Cars.tsx draws it); the name stays over its roof
-            const sits = taxi && pose.anim === DRIVE_ANIM;
+            const sits = taxi && atWheel(pose.anim);
             if (sits !== !!e.inCar) { e.inCar = sits; const f = figureOf(e.a); if (f) f.visible = !sits; }
             // under a parachute or on wings from Vattentornet (glide/gear.ts)
             const gear = pose.anim === 'chute' || pose.anim === 'wings' ? pose.anim : '';

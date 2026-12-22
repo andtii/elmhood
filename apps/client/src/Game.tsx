@@ -110,7 +110,8 @@ import { ParkedCars } from './parking/ParkedCars.tsx';
 import { ParkedColliders } from './parking/ParkedColliders.tsx';
 import { Cars } from './traffic/Cars.tsx';
 import { TaxiBodies } from './taxi/TaxiBodies.tsx';
-import { TaxiLine, TaxiPrompt } from './taxi/TaxiHud.tsx';
+import { Trips } from './taxi/Trips.tsx';
+import { TaxiLine, TaxiOffer, TaxiPrompt } from './taxi/TaxiHud.tsx';
 import { CarColliders } from './traffic/CarColliders.tsx';
 import { CrossingColliders } from './crossings/CrossingColliders.tsx';
 import { Crossings } from './crossings/Crossings.tsx';
@@ -289,6 +290,7 @@ const Hud = component(() => () => (
         <TameHud />
         <TaxiPrompt />
         <TaxiLine />
+        <TaxiOffer />
         <PortalHud />
         <NoGround />
         <NewVersion />
@@ -421,6 +423,7 @@ export const Game = component((ctx) => {
                     <BusStops />
                     <ParkedCars />
                     <Cars />
+                    <Trips />
                     <Crossings />
                     <PlatformSign />
                     <Shops />

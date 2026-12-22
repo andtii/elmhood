@@ -1,8 +1,8 @@
 # A taxi to drive (core area `taxi`)
 
 Wishes: #827 (a taxi zone where one becomes a taxi driver) and #796 (drive a car). One car answers both: whoever takes a
-taxi at the rank may just drive, or take trips. Status: the car, the rank, the braking and what the server knows are built (what
-became otherwise: "As built", last); the trips are not. The numbers were measured on main
+taxi at the rank may just drive, or take trips. Status: built, both parts (what became
+otherwise: "As built", last). The numbers were measured on main
 `110d1c61`..`1035ec5d`, 2026-12-22, in a Linux container with 4 cores unless it says otherwise; what is a guess says so.
 
 ## In short
@@ -199,3 +199,14 @@ chunk of their own, fetched when somebody sits down. While driving, the tick abo
 - 11 km through the nine tiles round the station, on their real colliders, 60 starts: nothing else holds it up.
 - **The town's cars with three such drivers among them** (rush hour, each stopping in a lane or a junction every two minutes for up to a minute and a half;
   12 seeds of 3 hours): the longest a car stood was 87 to 258 s, over the bound of 180 s in one of 12. Without drivers it is over it in 2 of 24.
+
+## As built (the trips, #827)
+
+- The call names two places and what it pays, not who calls: "Luminor Revision → Älmhults kyrka · 25 kr". 178 stops, all places with a door by a street that are open then.
+- **Not at schools and preschools.** A stranger's taxi that picks up children isn't something to play.
+- The way is a yellow line on the street, some 130 m ahead, and a ring where one stops. It is looked for again when one has left it by 22 m. A search is
+  under 40 pieces of 300 lanes, two a frame.
+- A head in the back seat is drawn by the cars' own window shader: no figure, no draw call. While somebody waits or walks there is one figure, the line and the ring.
+- "Soft" counts the driver's own hard braking alone, one is forgiven: what the car does by itself for somebody in the way costs nothing.
+- Townsfolk who only walk by a zebra along the pavement don't hold the taxi there: with everybody within 5 m counted it stood at one by the square for three minutes.
+- Driven whole in a browser (a phone held sideways, noon in June, the town's traffic and people on): 100 m to fetch, 1.4 km to the church, 3 min 15 s, 30 kr.

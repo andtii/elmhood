@@ -183,6 +183,14 @@ describe('nobody is hit', () => {
         t.go(6);
         expect(t.car.z).toBeLessThan(-70);
     });
+    it('drives on past people who walk by a zebra along the pavement', () => {
+        const t = town();
+        t.round.zebras = [{ x: 0, z: -40 }];
+        for (let i = 0; i < 40; i++) t.who.push(person(4.2, -80 + i * 3, 0, -1.4));
+        t.go(14);
+        expect(t.car.z).toBeLessThan(-60);
+        expect(t.least()).toBeGreaterThan(1);
+    });
     it('is not held for ever by somebody who only stands at a zebra', () => {
         const t = town();
         t.round.zebras = [{ x: 0, z: -40 }];

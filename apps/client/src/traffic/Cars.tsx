@@ -20,7 +20,7 @@ import { sightings } from '../sightings.ts';
 import { MID, levelAt } from '../vehicles/fleet.ts';
 import { TOUCH } from '../device.ts';
 import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
-import { BRAKING, DRIVING, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
+import { BRAKING, DRIVING, FARE, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
 import { carGround, newGround, type Ground } from './ground.ts';
 import { pruneHeights } from './heights.ts';
@@ -93,8 +93,8 @@ export const Cars = component((ctx) => {
         uWipe.value.x = (uWipe.value.x + dt * (3 + 3 * wet)) % (2000 * Math.PI);
         const cam = three.camera.position;
         const px = me.position.x, pz = me.position.z;
-        /** Car `id` as `pose` and `ground` have it: `lit` its signals, `driven`: somebody is in it. */
-        const draw = (id: number, rare: number, type: number, paint: Color, seed: number, lit: number, driven: boolean) => {
+        /** Car `id` as `pose` and `ground` have it: `lit` its signals, `driven`: somebody is in it, `fare`: and in the back seat. */
+        const draw = (id: number, rare: number, type: number, paint: Color, seed: number, lit: number, driven: boolean, fare = false) => {
             const dx = pose.x - px, dz = pose.z - pz, model = rare < 0 ? models[type]! : rareModel(rare);
             carMatrix(pose, ground, m, q, e, v, one);
             const d2 = dx * dx + dz * dz;
@@ -104,7 +104,7 @@ export const Cars = component((ctx) => {
                 if (r.fresh) rides.set(id, r);
                 ride(r, rare < 0 ? springs[type] : rareSprings[rare] ??= springOf(model), t, pose.x, pose.z, pose.yaw, pose.v, ground.y, ground.pitch);
             }
-            const lamps = !driven ? 0 : DRIVING + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
+            const lamps = !driven ? 0 : DRIVING + (fare ? FARE : 0) + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
             const level = rare < 0 ? levelAt(d2, levels.get(id)) : levelAt(d2, levels.get(id), MID, RARE_NEAR);
             levels.set(id, level);
             (rare < 0 ? fleet : rares.of(rare)).push(type, level, m, paint, r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seed);
@@ -141,7 +141,7 @@ export const Cars = component((ctx) => {
             if ((c.x - px) ** 2 + (c.z - pz) ** 2 > VIEW * VIEW || (mine.hidden && c.id === bikes.mine)) continue;
             pose.x = c.x; pose.z = c.z; pose.yaw = c.yaw; pose.v = c.v; pose.kind = 0; pose.len = models[TAXI]!.len;
             ground.y = c.y; ground.pitch = c.pitch;
-            draw(c.id, -1, TAXI, TAXI_PAINT, (c.id % 9973) / 9973, c.brake ? BRAKE : 0, c.driven);
+            draw(c.id, -1, TAXI, TAXI_PAINT, (c.id % 9973) / 9973, c.brake ? BRAKE : 0, c.driven, c.fare);
         }
         fleet.flush();
         rares.flush();

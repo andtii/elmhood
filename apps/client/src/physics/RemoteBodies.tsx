@@ -11,7 +11,7 @@ import { onTick } from './loop.ts';
 import { RADIUS, HEIGHT } from './playerBody.ts';
 import { addMoverSource } from './movers.ts';
 import { CapsuleSet } from './capsules.ts';
-import { DRIVE_ANIM } from '@elmhood/protocol';
+import { atWheel } from '@elmhood/protocol';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { alongVehicle } from '../vehicles/along.ts';
 
@@ -31,7 +31,7 @@ export const RemoteBodies = component((ctx) => {
             if (!sameWorld(r.samples[r.samples.length - 1]!.e.adv)) continue;   // Liatorp Adventures: another world (adventure/wear.ts)
             poseAt(r, now, pose);
             alongVehicle(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (vehicles/along.ts)
-            if (pose.anim === DRIVE_ANIM) continue; // in a car, which is solid itself (taxi/TaxiBodies.tsx)
+            if (atWheel(pose.anim)) continue; // in a car, which is solid itself (taxi/TaxiBodies.tsx)
             if (pose.anim === RIDE_ANIM || Math.hypot(pose.x - me.position.x, pose.z - me.position.z) > RANGE) continue; // a rider is in a train
             set.put(world, id, pose.x, pose.y, pose.z, RADIUS, HEIGHT, now);
         }

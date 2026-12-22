@@ -1,0 +1,6 @@
+/* A trip offered to a taxi driver (TaxiHud.tsx): in the place of the line about the speed. */
+.taxi-offer { position: absolute; top: calc(var(--banner-top) + 44px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(520px, calc(100vw - 24px)); padding: 8px 14px 10px; border-radius: 16px; background: #2E3A5Ce6; color: #F6EFE4; font: 15px Nunito, system-ui, sans-serif; }
+.taxi-offer small { font-size: 12.5px; opacity: 0.85; }
+.taxi-offer b { font-weight: 700; text-align: center; }
+.taxi-offer div { display: flex; gap: 8px; margin-top: 4px; }
+.taxi-offer .chat-prompt { position: static; transform: none; }
