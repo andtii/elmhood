@@ -36,7 +36,7 @@ export class TimeSigns {
         const s = say(), text = JSON.stringify(s), y = heightAt(x, z);
         if (have?.text === text || y == null) return;
         if (have) this.drop(key);
-        const sign = postSign({ w: 1.7, y: 1.55, at: 0.75, top: 1.98 }, this.posts, (d) => paint(d, s));
+        const sign = postSign({ w: 1.7, y: 1.55, at: 0.82, top: 1.98 }, this.posts, (d) => paint(d, s));
         sign.position.set(x, y, z); sign.rotation.y = yaw;
         this.root.add(sign);
         this.made.set(key, { sign, text });
