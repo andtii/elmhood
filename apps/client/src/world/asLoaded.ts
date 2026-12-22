@@ -19,9 +19,9 @@ export type Known = {
     taken: ReadonlySet<string>;
     /** how far it lies from its town's middle (stream/towns.ts fromMiddle) */
     middle: ReturnType<typeof fromMiddle>;
-    /** what a paving strip has before it where its house stands over the tile's edge (gardens/overEdges.ts `frontsOf`) */
     /** what of its streets the ways in to its car parks go by (streets.gen.json) */
     streets?: LotStreets;
+    /** what a paving strip has before it where its house stands over the tile's edge (gardens/overEdges.ts `frontsOf`) */
     fronts?: (strip: string, i: number, p: XZ) => boolean | undefined;
 };
 
