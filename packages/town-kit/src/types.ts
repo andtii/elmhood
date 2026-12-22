@@ -52,7 +52,7 @@ export type GenBuilding = {
   stepRail?: string;
   /** from the tile's looks.ts: solar panels, so many beside each other and above each other, and where */
   solar?: SeenSolar;
-  roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string; balconies?: readonly SeenBalcony[];
+  roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string; balconies?: readonly SeenBalcony[]; glassRooms?: readonly SeenRoom[];
   /** from the tile's looks.ts: the openings of the walls that were seen (seen-walls.ts), battens on the walls and a board along the
    *  eaves in these colours, and the end of the house that has a flat roof, `w` m of it */
   openings?: Openings; battens?: string; band?: string; flatEnd?: { side: 'left' | 'right'; w: number };
@@ -86,6 +86,13 @@ type CarportSide = 'front' | 'left' | 'right' | 'back';
  *  railing's colour, with upright bars or whole panels; and on posts to the ground. It has a glazed door out to it unless `openings` says what is
  *  in that wall. */
 export type SeenBalcony = { wall?: WallName; at?: number; w?: number; y?: number; deep?: number; colour: string; bars?: boolean; posts?: boolean };
+
+/** A room of glass built onto a wall, outside the map's outline, as it was seen (looks.ts): on which wall, its middle from that wall's left corner (as an
+ *  opening's; the wall's middle left out), how wide (3.5 m) and how far out (2.5 m), how high its outer wall is (2.4 m) and its sill (0.7 m) over the
+ *  ground before the house; the colour of the boards under the panes (the walls' left out) and of its roof (dark felt). */
+export type SeenRoom = { wall: WallName; at?: number; w?: number; deep?: number; h?: number; sill?: number; colour?: string; roof?: string;
+  /** where it stands, worked out as the tile loads (glass-room.ts `roomsFit`), never written in looks.ts: along the wall `edge`, heights over the floor */
+  stands?: { edge: number; a0: number; a1: number; deep: number; ring: XZ[]; foot: number; zero: number; low: number } };
 
 /** Solar panels in one slope of the main roof as they were seen (looks.ts): `cols` beside each other (each 1.05 m wide) and `rows` of them up the
  *  slope (1.75 m each; 2). `side`: the slope as `roofWindowSide` says it. `at`: the field's middle, metres from the front's left corner, or

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { roomsFit, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -43,6 +43,41 @@ const draw = (b: GenBuilding) => {
 const gutterOf = (b: GenBuilding, over = OVER_HOME) => b.base + b.height - (over * b.roof.height) / (roofParts(b)?.[0]?.W ?? b.obb.wid / 2);
 
 describe('a house as it was seen', () => {
+    describe('a room of glass built onto a wall', () => {
+        // on the right wall (x 16, z 0 to 15; seen from the street its left corner is the one by the street), out over the lawn to the east
+        const room = { wall: 'right', at: 7.5, w: 4, deep: 3, h: 2.4 } as const, fit = (o: Partial<TileLook> = {}, others: GenBuilding[] = [], roads?: GenTile['roads']) => roomsFit([seen({ glassRooms: [room], ...o }), ...others], terrain, roads)[0]!;
+        const ringOf = (b: GenBuilding) => b.glassRooms!.map((o) => o.stands!.ring.map((p) => p.map((v) => Math.round(v * 100) / 100)));
+        it('stands where it was seen, lit as the other windows and solid', () => {
+            const b = fit(), [r] = ringOf(b);
+            expect([Math.min(...r!.map((p) => p[0]!)), Math.max(...r!.map((p) => p[0]!)), Math.min(...r!.map((p) => p[1]!)), Math.max(...r!.map((p) => p[1]!))]).toEqual([16, 19, 5.5, 9.5]);
+            const out = draw(b).filter((v) => v.x > 16.5 && v.z > 5 && v.z < 10);
+            expect(out.filter((v) => v.style === FacadeStyle.Glass).length).toBeGreaterThan(20);
+            const m = new MeshBuilder(), solid = new MeshBuilder(), site = { groundAt: () => 9.4 };
+            addBuilding(m, b, { street: [8, 26], ...site, details: { solid, site } });
+            const p = solid.geometry().getAttribute('position')!, far = Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i)] as const).filter(([x]) => x > 18.9);
+            // (from under the ground there to its roof)
+            expect(Math.min(...far.map((v) => v[1]))).toBeLessThan(9.4);
+            expect(Math.max(...far.map((v) => v[1]))).toBeGreaterThan(11.5);
+        });
+        it('keeps to its own half of what lies between two homes, out of the street, and from the front door', () => {
+            const next = (x: number) => ({ ...house(), id: 'w2', area: 210, footprint: ring.map(([a, z]): XZ => [a + x, z]), obb: { ...house().obb, cx: 8 + x } });
+            expect(Math.max(...ringOf(fit({}, [next(40)]))[0]!.map((p) => p[0]!))).toBe(19);
+            // (4 m between them: 2 m each)
+            expect(Math.max(...ringOf(fit({}, [next(20)]))[0]!.map((p) => p[0]!))).toBe(18);
+            expect(fit({}, [next(17.5)]).glassRooms).toEqual([]);
+            expect(fit({}, [], [{ edge: 'r', kind: 'residential', width: 6, pts: [[19, -50], [19, 50]], surface: 'asphalt' }]).glassRooms).toEqual([]);
+            expect(fit({ glassRooms: [{ wall: 'front2', at: 5 }] }).glassRooms).toEqual([]);
+        });
+        it('has nothing of the garden in it, and no path through it', () => {
+            const all = (rooms: boolean) => { let n = 0; for (let k = 0; k < 60; k++) {
+                const b = { ...fit({ glassRooms: [{ ...room, w: 12, deep: 4 }], garden: { plants: [[17, -4, 'bush', 1]] } }), id: `h${k}` }, g = planGardens(tile(rooms ? b : { ...b, glassRooms: undefined }))[0]!;
+                const inside = (x: number, z: number) => x > 16.05 && x < 19.95 && z > 1.6 && z < 13.4;
+                n += g.things.filter((t) => inside(t.x, t.z)).length + g.strips.flatMap((s) => [0, 0.25, 0.5, 0.75, 1].map((q): XZ => [s.a[0] + (s.b[0] - s.a[0]) * q, s.a[1] + (s.b[1] - s.a[1]) * q])).filter((q) => inside(...q)).length;
+            } return n; };
+            expect(all(false)).toBeGreaterThan(0);
+            expect(all(true)).toBe(0);
+        });
+    });
     it('has a round window, or the upper half of one, where somebody saw it', () => {
         // (the house's own front, at z 15 from x 6 to 16; the floor a plinth's height over the ground before it)
         const glass = (round: true | 'half') => {
