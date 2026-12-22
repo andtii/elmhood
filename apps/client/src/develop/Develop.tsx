@@ -31,7 +31,6 @@ const itemOf = (c: Card): Item => ({ n: c.n, status: c.status, updated: c.update
 const pullItem = (p: PullCard): Item => ({ n: p.n, status: 'progress', updated: p.updated ?? 0, pull: p });
 /** which epic's issues: all, those in none, or one */
 type EpicPick = '' | 'none' | number;
-const short = (t: string, n = 26) => ([...t].length > n ? `${[...t].slice(0, n - 1).join('').trimEnd()}…` : t);
 
 export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => void }>((ctx) => {
     const ui = ctx.signal({
