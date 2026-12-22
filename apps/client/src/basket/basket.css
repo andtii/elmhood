@@ -67,3 +67,7 @@ body.bk-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bk-word):no
     .bk-mini .bk-score { top: max(10px,env(safe-area-inset-top)); max-width: 45vw; }
     .bk-mini .bk-score:not(:has(.bk-setup)) { left: 12px; top: 90px; transform: none; max-width: 25vw; }
 }
+@media (orientation: portrait) and (min-height: 640px) {
+    .bk-map { width: min(60vw,230px); }
+    .bk-aim .pl-hint { font-size: 13px; }
+}
