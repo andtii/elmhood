@@ -9,7 +9,10 @@
     {"p":[4825.37,-9299.37],"names":[{"n":"Store Backegatan","a":1.057},{"n":"Skyttegatan","a":-0.417}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm47618_-93305","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[4761.17,-9323.66,3.064]]},
+    {"id":"garage:lm48540_-93216","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[4860.68,-9318.11,-2.056]]}
+  ],
   "aprons": [],
   "dips": []
 }

@@ -18,7 +18,9 @@
   "things": [
     {"k":"rack","p":[5106.18,-9713.91],"a":-2.202}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm52137_-96649","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5206.48,-9668.42,1.132]]}
+  ],
   "aprons": [],
   "dips": []
 }

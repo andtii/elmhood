@@ -8,7 +8,10 @@
     {"p":[5845.09,-11002.19],"names":[{"n":"Hasselvägen","a":-0.576},{"n":"Gamlegårdsvägen","a":-2.128}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm59724_-111572","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5978.41,-11154.53,-1.989]]},
+    {"id":"garage:lm59801_-111859","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5986.86,-11182.82,-1.993]]}
+  ],
   "aprons": [],
   "dips": []
 }

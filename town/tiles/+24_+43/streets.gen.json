@@ -18,7 +18,10 @@
     {"p":[6073.09,-10871.11],"names":[{"n":"Gästgivarevägen","a":2.082},{"n":"Växjövägen","a":0.484}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm60584_-109323","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[6052.17,-10929.14,2.04]]},
+    {"id":"garage:lm61784_-109751","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[6180.82,-10970.36,-2.626]]}
+  ],
   "aprons": [],
   "dips": [
     [6054.47,-10855.64],

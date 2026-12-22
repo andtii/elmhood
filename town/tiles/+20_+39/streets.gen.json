@@ -10,7 +10,9 @@
     {"p":[5188.2,-9909.38],"names":[{"n":"Gemlagatan","a":0.342},{"n":"Store Backegatan","a":-2.141}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm52354_-99749","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5234.79,-9968.22,3.045]]}
+  ],
   "aprons": [],
   "dips": []
 }

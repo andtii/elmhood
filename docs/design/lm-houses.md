@@ -49,10 +49,12 @@ pnpm build-streets --area Diö        # after the places: it paves before their 
 `build-places` moves shops and schools into buildings that weren't there, `build-streets` gives the new garages
 their parked cars. When somebody draws one of these houses in OSM, running the same again drops ours.
 
+A town that was built before its houses came keeps its street lamps where they stand: they don't come nearer for a shed or
+a garage alone (`LIT_BEFORE` in `build.ts`: Älmhult and Diö). A village new to the map gets them by all its buildings.
+
 ## Älmhult
 
-The same, with its roofs measured. Street lamps don't come nearer for a shed or a garage alone (`isOutbuilding`): those
-stand where they did.
+The same, with its roofs measured.
 
 ```sh
 pnpm build-lm-houses Älmhult && pnpm build-tile

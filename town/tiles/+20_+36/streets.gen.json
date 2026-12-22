@@ -13,7 +13,10 @@
     {"p":[5046.93,-9053.41],"names":[{"n":"Linnévägen","a":1.339},{"n":"Åviksgatan","a":-0.218}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm50115_-91952","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5016.22,-9189.69,-2.436]]},
+    {"id":"garage:lm50181_-92092","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5022.54,-9203.63,-2.473]]}
+  ],
   "aprons": [],
   "dips": []
 }

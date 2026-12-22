@@ -15,7 +15,9 @@
     {"p":[5761.45,-10606.51],"names":[{"n":"Växjövägen","a":-2.154},{"n":"Bryggerivägen","a":2.59}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm59648_-107451","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5967.88,-10740.53,-2.541]]}
+  ],
   "aprons": [],
   "dips": [
     [5767.35,-10611.07]

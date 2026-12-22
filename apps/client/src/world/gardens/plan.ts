@@ -280,7 +280,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
                 const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], s = mx * -uz + mz * ux > 0 ? -1 : 1; // inwards
                 const at = (k: number): XZ => [p[0] + ux * L * k - uz * s * (0.35 + o), p[1] + uz * L * k + ux * s * (0.35 + o)];
                 // (the cheapest questions first)
-                const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w + o * 0.3) && !near.atPoint(x, z, 0.7) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6) && !pavements.into(x, z, thick)
+                const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w + o * 0.3) && !near.atPoint(x, z, 0.85) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6) && !pavements.into(x, z, thick)
                     && !MARGIN.some(([dx, dz]) => near.inHouse(x + dx, z + dz)) && !near.onArea(x, z);
                 let run: XZ[] = [];
                 const flush = () => {
