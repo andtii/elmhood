@@ -6,7 +6,7 @@ describe('the keys of a badminton game', () => {
         for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyE', 'KeyK']) {
             __keysForTest.clear(); __keysForTest.add(code);
             const p = readPad();
-            const moved = p.mx !== 0 || p.my !== 0 || p.a || p.b;
+            const moved = p.mx !== 0 || p.my !== 0 || !!p.b;
             expect(moved, code).toBe(true);
             expect(BAD_KEYS.has(code), code).toBe(true);
         }

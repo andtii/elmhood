@@ -279,8 +279,8 @@ function onMessage(m: ServerMessage) {
         case 'bowling': onBowlCard(m.card); break;
         case 'boule': onBouleCard(m.card); break;
         case 'arcade': arcadeLink.onMsg?.(m); break;
-        case 'court': badWire.onMsg(m); break;
-        case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); break;
+        case 'court': break;
+        case 'match': courtWire.onMsg(m); pingisWire.onMsg(m); badWire.onMsg(m); break;
         case 'chat': onChatLine(m.chat, m.from, m.text); break;
         case 'cars': toCars(m); break;
         case 'error':

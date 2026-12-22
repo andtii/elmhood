@@ -1,6 +1,7 @@
 // A match of each sport with one person on a fixed plan, as a few numbers: the same on the page
 // and on the server, or moving ahead of the server's answer would be wrong (tested in Node here
 // and in Velt by server/tests/table.test.velt).
+import { BADMINTON } from './badminton.ts';
 import { Table } from '../../gamekit/src/table.ts';
 import { TEAM_GAMES } from './teamPlay.ts';
 import { PINGIS_GAMES } from './pingisPlay.ts';
@@ -30,7 +31,14 @@ export function matchSummary(i: number): number[] {
 /** Two minutes of pingis's game `mode` (singel, dubbel, rundpingis) with one person on a fixed plan,
  *  as a few numbers, the same in Node and in Velt. */
 export function pingisSummary(mode: number): number[] {
-  const t = new Table(PINGIS_GAMES[mode], [mode], 5);
+  return racketSummary(new Table(PINGIS_GAMES[mode], [mode], 5));
+}
+
+export function badmintonSummary(): number[] {
+  return racketSummary(new Table(BADMINTON, [], 5));
+}
+
+function racketSummary(t: Table): number[] {
   t.sit(0, 7, true);
   let sum = 0;
   let sent = 0;
