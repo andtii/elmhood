@@ -25,7 +25,7 @@
     {"edge":"w194942433:2","kind":"residential","width":6.5,"lanes":2,"pts":[[12488.75,-16692.52],[12530.72,-16627.73]],"name":"Villagatan"},
     {"edge":"w194942433:3","kind":"residential","width":6.5,"lanes":2,"pts":[[12530.72,-16627.73],[12560.66,-16585.2]],"name":"Villagatan"},
     {"edge":"w194942433:4","kind":"residential","width":6.5,"lanes":2,"pts":[[12560.66,-16585.2],[12628.59,-16488.75]],"name":"Villagatan"},
-    {"edge":"w194942434:2","kind":"residential","width":6.5,"lanes":2,"pts":[[12488.75,-16617.29],[12530.72,-16627.73]],"name":"Hördagatan"},
+    {"edge":"w194942434:2","kind":"residential","width":6.5,"lanes":2,"pts":[[12488.75,-16617.29],[12530.72,-16627.73]],"noPave":"left","name":"Hördagatan"},
     {"edge":"w194942435:3","kind":"residential","width":6.5,"lanes":2,"pts":[[12488.75,-16702.02],[12559.24,-16747.95]],"name":"Frälsegårdsgatan"},
     {"edge":"w429821714:0","kind":"path","width":1.5,"lanes":0,"pts":[[12722.2,-16699.85],[12697.94,-16681.45]]},
     {"edge":"w429821715:0","kind":"path","width":1.5,"lanes":0,"pts":[[12634.66,-16631.19],[12639.49,-16635.71],[12697.94,-16681.45]]},

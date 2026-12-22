@@ -23,7 +23,7 @@
     {"edge":"w192324260:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8004.04,-12478.05],[8029.3,-12505.83],[8035.43,-12511.25]],"name":"Värpeshultsvägen"},
     {"edge":"w192324263:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8142.31,-12338.03],[8203.3,-12398.46]],"name":"Medborgargatan"},
     {"edge":"w192324268:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8056.92,-12374.14],[8142.26,-12459.52]],"name":"Tegnérvägen"},
-    {"edge":"w192324268:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8142.26,-12459.52],[8193.97,-12511.25]],"name":"Tegnérvägen"},
+    {"edge":"w192324268:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8142.26,-12459.52],[8193.97,-12511.25]],"noPave":"left","name":"Tegnérvägen"},
     {"edge":"w198163713:0","kind":"residential","width":6.5,"lanes":2,"pts":[[7988.75,-12489.08],[8004.04,-12478.05]],"name":"Boklidsvägen"},
     {"edge":"w405011481:0","kind":"service","width":3.5,"lanes":1,"pts":[[8093.34,-12288.03],[8146.01,-12240.25]]},
     {"edge":"w405011486:0","kind":"service","width":3.5,"lanes":1,"pts":[[8085.21,-12362.18],[8083.37,-12357.83]],"name":"Mekanvägen"},

@@ -17,8 +17,8 @@
   "roads": [
     {"edge":"w192324260:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8013.77,-12488.75],[8029.3,-12505.83],[8049.75,-12523.92],[8063.76,-12537.53]],"name":"Värpeshultsvägen"},
     {"edge":"w192324260:2","kind":"residential","width":6.5,"lanes":2,"pts":[[8063.76,-12537.53],[8206.44,-12660.41],[8219.2,-12667.42],[8237.97,-12675.48]],"name":"Värpeshultsvägen"},
-    {"edge":"w192324260:3","kind":"residential","width":6.5,"lanes":2,"pts":[[8237.97,-12675.48],[8261.25,-12684.22]],"name":"Värpeshultsvägen"},
-    {"edge":"w192324268:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8171.48,-12488.75],[8234.46,-12551.76],[8261.25,-12524.1]],"name":"Tegnérvägen"},
+    {"edge":"w192324260:3","kind":"residential","width":6.5,"lanes":2,"pts":[[8237.97,-12675.48],[8261.25,-12684.22]],"noPave":"left","name":"Värpeshultsvägen"},
+    {"edge":"w192324268:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8171.48,-12488.75],[8234.46,-12551.76],[8261.25,-12524.1]],"noPave":"left","name":"Tegnérvägen"},
     {"edge":"w192324272:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8217.31,-12741.33],[8237.97,-12675.48]],"name":"Trädgårdsvägen"},
     {"edge":"w192324272:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8237.97,-12675.48],[8253.52,-12643.7],[8261.25,-12630.6]],"name":"Trädgårdsvägen"},
     {"edge":"w198163713:0","kind":"residential","width":6.5,"lanes":2,"pts":[[7988.75,-12489.08],[7989.2,-12488.75]],"name":"Boklidsvägen"},

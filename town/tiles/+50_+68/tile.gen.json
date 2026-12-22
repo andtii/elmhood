@@ -46,7 +46,7 @@
     {"edge":"w319726480-1:1","kind":"service","width":3.5,"lanes":1,"pts":[[12541.3,-17191.77],[12577.01,-17162.12]]},
     {"edge":"w430158380:1","kind":"residential","width":6.5,"lanes":2,"pts":[[12761.25,-17122.99],[12717.43,-17159.92]],"name":"Larmgatan"},
     {"edge":"w430158380:2","kind":"residential","width":6.5,"lanes":2,"pts":[[12717.43,-17159.92],[12632.02,-17229.9]],"name":"Larmgatan"},
-    {"edge":"w430158381:0","kind":"residential","width":6.5,"lanes":2,"pts":[[12577.01,-17162.12],[12666.6,-17092.06]],"name":"Smedjegatan"},
+    {"edge":"w430158381:0","kind":"residential","width":6.5,"lanes":2,"pts":[[12577.01,-17162.12],[12666.6,-17092.06]],"noPave":"right","name":"Smedjegatan"},
     {"edge":"w430158382:0","kind":"service","width":3.5,"lanes":1,"pts":[[12541.3,-17191.77],[12490.25,-17131.99]]},
     {"edge":"w44483020:1","kind":"tertiary","width":6.5,"lanes":2,"pts":[[12488.75,-17055.41],[12521.84,-17094.5]],"name":"Gummegatan"},
     {"edge":"w44483020:2","kind":"tertiary","width":6.5,"lanes":2,"pts":[[12521.84,-17094.5],[12577.01,-17162.12]],"name":"Gummegatan"},

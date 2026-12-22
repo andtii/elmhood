@@ -19,7 +19,7 @@
     {"edge":"w198163719:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8562.12,-12511.25],[8535.52,-12482.15],[8529.26,-12473.78],[8523.84,-12464.42],[8515.94,-12448.52]],"name":"Virkenhultsvägen"},
     {"edge":"w198163719:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8515.94,-12448.52],[8511.08,-12434.4]],"name":"Virkenhultsvägen"},
     {"edge":"w198163719:2","kind":"residential","width":6.5,"lanes":2,"pts":[[8511.08,-12434.4],[8488.75,-12411.13]],"name":"Virkenhultsvägen"},
-    {"edge":"w198163721:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8599.68,-12353.39],[8511.08,-12434.4]],"name":"Skånegatan"},
+    {"edge":"w198163721:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8599.68,-12353.39],[8511.08,-12434.4]],"noPave":"right","name":"Skånegatan"},
     {"edge":"w216167595:0","kind":"unclassified","width":6.5,"lanes":2,"pts":[[8693.9,-12329.4],[8693.8,-12311.13],[8702.41,-12293.87],[8733.38,-12238.75]],"name":"Baggåsvägen","surface":"gravel"},
     {"edge":"w307214254:6","kind":"secondary","width":6.5,"lanes":2,"pts":[[8598.15,-12511.25],[8599.03,-12509.69],[8612.44,-12499.65]],"name":"Virdavägen","surface":"asphalt"},
     {"edge":"w307214254:7","kind":"secondary","width":6.5,"lanes":2,"pts":[[8612.44,-12499.65],[8635.72,-12490.14],[8652.52,-12483.66]],"name":"Virdavägen","surface":"asphalt"},
@@ -28,7 +28,7 @@
     {"edge":"w324327638:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8488.75,-12361.64],[8490.63,-12358.75],[8492.91,-12342.03]],"name":"Smålandsgatan"},
     {"edge":"w324327638:1","kind":"residential","width":6.5,"lanes":2,"pts":[[8492.91,-12342.03],[8489.86,-12321.42],[8501.41,-12298.21],[8519.27,-12313.61],[8503.77,-12335.1],[8492.91,-12342.03]],"name":"Smålandsgatan"},
     {"edge":"w405011861:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8716.11,-12459.17],[8761.25,-12506.19]],"name":"Gölshults gränd"},
-    {"edge":"w558914696:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8676.41,-12511.25],[8652.52,-12483.66]],"name":"Lyckans gränd"},
+    {"edge":"w558914696:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8676.41,-12511.25],[8652.52,-12483.66]],"noPave":"left","name":"Lyckans gränd"},
     {"edge":"w69074413:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8612.44,-12499.65],[8611.79,-12494.7],[8612.73,-12490.09],[8616.93,-12483.16],[8638.73,-12460.61],[8656.57,-12438.1],[8666.35,-12421.52],[8676.62,-12396.8],[8688.14,-12367.14],[8693.9,-12329.4]],"name":"Baggåsvägen"}
   ],
   "rails": [

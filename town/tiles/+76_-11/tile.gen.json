@@ -17,7 +17,7 @@
   ],
   "roads": [
     {"edge":"w151952271:2","kind":"residential","width":6.5,"lanes":2,"pts":[[19259.71,2488.75],[19261.25,2489.34]],"name":"Långhultsvägen"},
-    {"edge":"w217135487:0","kind":"residential","width":6.5,"lanes":2,"pts":[[19074.46,2488.75],[19069.1,2508.3],[19069.97,2527.86]],"name":"Älmhultsvägen"},
+    {"edge":"w217135487:0","kind":"residential","width":6.5,"lanes":2,"pts":[[19074.46,2488.75],[19069.1,2508.3],[19069.97,2527.86]],"noPave":"right","name":"Älmhultsvägen"},
     {"edge":"w217135491:0","kind":"secondary","width":6.5,"lanes":2,"pts":[[18988.75,2530.34],[19043.82,2528.35],[19069.97,2527.86]],"name":"Älmhultsvägen","surface":"asphalt"},
     {"edge":"w217135491:1","kind":"secondary","width":6.5,"lanes":2,"pts":[[19069.97,2527.86],[19080.59,2527.65],[19261.25,2523.51]],"name":"Älmhultsvägen","surface":"asphalt"}
   ],

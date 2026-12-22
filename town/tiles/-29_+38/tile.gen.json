@@ -13,7 +13,7 @@
     {"id":"w610417960","kind":"residential","ring":[[-7000,-9500],[-7012.46,-9500],[-7000,-9531.7]]}
   ],
   "roads": [
-    {"edge":"w1124112364:0","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-7005.52,-9488.75],[-6988.75,-9528.98]],"name":"Lönshultsvägen","surface":"asphalt"}
+    {"edge":"w1124112364:0","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-7005.52,-9488.75],[-6988.75,-9528.98]],"noPave":"left","name":"Lönshultsvägen","surface":"asphalt"}
   ],
   "rails": [],
   "buildings": [],

@@ -42,7 +42,7 @@ export type FrontageInput = {
 };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const inArea = (p: XZ, a: Area) => pointInRing(p, a.outer) && !a.holes.some((h) => pointInRing(p, h));
+export const inArea = (p: XZ, a: Area) => pointInRing(p, a.outer) && !a.holes.some((h) => pointInRing(p, h));
 
 /** Distance along the ray o + t*d to the first crossing with a ring, or Infinity. */
 function rayRing(ox: number, oz: number, dx: number, dz: number, ring: XZ[], tMax: number) {
@@ -58,7 +58,7 @@ function rayRing(ox: number, oz: number, dx: number, dz: number, ring: XZ[], tMa
 }
 
 /** Simple grid of items by bounding box, for the ray queries. */
-class Bins<T> {
+export class Bins<T> {
     private m = new Map<string, T[]>();
     private size: number;
     constructor(size: number) { this.size = size; }

@@ -26,7 +26,7 @@
     {"edge":"w198163708:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8704.92,-12937.41],[8643.79,-12875.05],[8630.68,-12865.44],[8590.79,-12906.43]],"name":"Norrgatan"},
     {"edge":"w198163716:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8761.25,-12775.72],[8721.28,-12738.75]],"name":"Allbogatan"},
     {"edge":"w307214254:1","kind":"secondary","width":6.5,"lanes":2,"pts":[[8488.75,-12793.01],[8501.36,-12759.32]],"name":"Virdavägen","surface":"asphalt"},
-    {"edge":"w307214254:2","kind":"secondary","width":6.5,"lanes":2,"pts":[[8501.36,-12759.32],[8509.06,-12738.75]],"name":"Virdavägen","surface":"asphalt"},
+    {"edge":"w307214254:2","kind":"secondary","width":6.5,"lanes":2,"pts":[[8501.36,-12759.32],[8509.06,-12738.75]],"noPave":"left","name":"Virdavägen","surface":"asphalt"},
     {"edge":"w390181548:4","kind":"residential","width":6.5,"lanes":2,"pts":[[8488.75,-12846.57],[8590.79,-12906.43]],"name":"Växjövägen"},
     {"edge":"w390181548:5","kind":"residential","width":6.5,"lanes":2,"pts":[[8590.79,-12906.43],[8677.73,-13004.24],[8682.27,-13011.25]],"name":"Växjövägen"},
     {"edge":"w553234501:0","kind":"residential","width":6.5,"lanes":2,"pts":[[8501.36,-12759.32],[8562.05,-12781.21]],"name":"Liljansvägen"}
