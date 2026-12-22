@@ -111,7 +111,7 @@ function grove(p: Parts, len: number, hw: number) {
     return sky;
 }
 
-export function evening(gl: T.WebGLRenderer, town: T.Scene, x: Built) {
+export function room(gl: T.WebGLRenderer, town: T.Scene, x: Built) {
     const p = new Parts('#ffd78a'),
         sky = grove(p, x.len, x.hw);
     const camera = new T.PerspectiveCamera(48, 1, 0.025, 80);

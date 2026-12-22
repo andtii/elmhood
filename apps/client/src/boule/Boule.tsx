@@ -6,8 +6,7 @@
 // flies and rolls, over the jack when it has stopped. My throw is aimed with the arc that shows where
 // it lands and rolls (the same simulation, on the balls lying there: the hand's wobble on the server
 // makes the real one a little off). Keys here, pointers and touch in BouleHud.tsx.
-import { useThree } from '@sigx/three';
-import type { WebGLRenderer, Scene } from 'three';
+import { useTableRoom } from '../games/table/lazy.ts';
 import { padNav } from '../games/pad.ts';
 import { gamepad } from '../court/moving.ts';
 import { component } from 'sigx';
@@ -50,8 +49,8 @@ export type Built = {
     preview: string; previewAt: number;
 };
 
-type Evening = typeof import('./evening.ts');
-let view: ReturnType<Evening['evening']> | undefined;
+type View = ReturnType<typeof import('./evening.ts')['room']>;
+let view: View | undefined;
 const live: { built: Built | null; cam: PerspectiveCamera | null } = { built: null, cam: null };
 
 function cardFor(b: Board): BouleCard | null {
@@ -180,9 +179,8 @@ function previewOf(c: BouleCard, x: Built, side: number): { flight: number[][]; 
 }
 
 export const Boule = component((ctx) => {
-    const three = useThree();
+    const room = useTableRoom<Built, View>(() => import('./evening.ts'), bouleNote);
     const pad = padNav('.bl-end', '.on');
-    let module: Evening | undefined, loading = false;
     let court: Built | undefined;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
@@ -363,15 +361,8 @@ export const Boule = component((ctx) => {
         const card = bouleCard.card;
         const finished = card?.over && !isPutAway(card.game) && card.seats.some(s => s.id === play.myId) && play.games.some(g => g.id === card.game);
         const wanted = !boule.away && (mine || finished) && card ? built.get(card.board) : undefined;
-        if (wanted && !loading) {
-            loading = true;
-            void import('./evening.ts').then(m => { module = m; }).catch(() => bouleNote('Kvällsvyn kunde inte laddas'));
-        }
-        if (module && wanted !== court) {
-            view?.dispose();
-            court = wanted;
-            view = court ? module.evening(three.gl as unknown as WebGLRenderer, three.scene as unknown as Scene, court) : undefined;
-        }
+        court = wanted;
+        view = room(wanted ?? null);
         if (wanted && card) {
             const gp = gamepad();
             if (gp && finished) pad.step(gp, () => document.querySelectorAll<HTMLButtonElement>('.bl-end button')[1]?.click());
@@ -401,7 +392,7 @@ export const Boule = component((ctx) => {
         window.removeEventListener('keydown', down, true);
         window.removeEventListener('keyup', up, true);
         window.removeEventListener('blur', blur);
-        view?.dispose(); view = undefined;
+        view = room(null);
         for (const [id, x] of built) drop(id, x);
         mat.dispose();
         live.built = null;
