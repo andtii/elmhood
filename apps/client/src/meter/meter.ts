@@ -1,6 +1,7 @@
 // The performance overlay's numbers: what a frame takes and what it is spent on, measured in the
 // running game. Started and stopped by Meter.tsx; while stopped nothing of it runs.
 import type { Camera, Scene, WebGLRenderer } from 'three';
+import { renderView } from '../world/renderView.ts';
 import { hud, me } from '../state.ts';
 import { stats as physics } from '../physics/loop.ts';
 import { cause, Frames, HITCH } from './frames.ts';
@@ -89,8 +90,7 @@ export function start(three: Three) {
         sumJs = summed = 0; sumFrom = t;
     };
 
-    const render = r.render;
-    const mine: typeof render = (sc, cam) => {
+    const restore = renderView(r, 'meter', render => (sc, cam) => {
         if (sc !== scene) { render.call(r, sc, cam); return; }
         if (held.blank) return;
         if (held.flat) r.shadowMap.autoUpdate = false;
@@ -113,8 +113,7 @@ export function start(three: Three) {
         const i = r.info;
         now.draws = i.render.calls; now.tris = i.render.triangles;
         now.programs = i.programs?.length ?? 0; now.geometries = i.memory.geometries; now.textures = i.memory.textures;
-    };
-    r.render = mine;
+    });
     stage = () => ({ gl: r, scene, camera: three.camera as Camera });
     r.info.autoReset = false;
     frames.clear();
@@ -131,7 +130,7 @@ export function start(three: Three) {
         clearTimeout(beatTimer);
         r.domElement.removeEventListener('webglcontextrestored', back);
         if (query) g.deleteQuery(query);
-        if (r.render === mine) r.render = render;
+        restore();
         r.info.autoReset = true;
         gl = null; stage = null;
     };

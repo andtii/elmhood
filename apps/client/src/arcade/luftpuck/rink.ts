@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Parts, lit, material } from '../table/parts.ts';
-import { print } from '../table/print.ts';
+import { Parts, lit, material } from '../../games/table/parts.ts';
+import { print } from '../../games/table/print.ts';
 import { rng } from '../games/kit.ts';
 import { TOP, BOT, MID, L, R, MR, GOAL, PR } from '../games/luftpuck.ts';
 

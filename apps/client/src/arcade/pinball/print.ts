@@ -1,4 +1,4 @@
-import { print } from '../table/print.ts';
+import { print } from '../../games/table/print.ts';
 export { print };
 import type { TableDef } from '../games/flipper.ts';
 import { RAMPS } from '../games/ramp.ts';

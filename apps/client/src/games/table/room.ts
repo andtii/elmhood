@@ -1,12 +1,12 @@
 import { MeshStandardMaterial, RepeatWrapping, type WebGLRenderer, type Scene, type Camera } from 'three';
+import { renderView } from '../../world/renderView.ts';
 import { print } from './print.ts';
 
 // Swap only the final town pass. Keep the existing context, pixel budget,
 // frame clock, environment captures and any probe installed before play.
 export function showRoom(gl: WebGLRenderer, town: Scene, room: Scene, view: Camera) {
-    const render = gl.render;
-    gl.render = (scene, camera) => scene === town ? render.call(gl, room, view) : render.call(gl, scene, camera);
-    return () => { gl.render = render; };
+    return renderView(gl, 'view', render => (scene, camera) =>
+        scene === town ? render.call(gl, room, view) : render.call(gl, scene, camera));
 }
 
 export function timber(base: string) {

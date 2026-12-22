@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { synth } from '../../ambience/synth.ts';
 import { TOUCH } from '../../device.ts';
-import { Parts } from '../table/parts.ts';
+import { Parts } from '../../games/table/parts.ts';
 import { sparks } from '../table/sparks.ts';
 import { clamp } from '../games/kit.ts';
 import { arcadeRenderer, fitRenderer } from '../three.ts';

@@ -49,3 +49,22 @@ automatic potting. A rematch against the same opponent should be one tap.
   Follow only one moving ball, never hunt between balls on the break.
   Hold still when aiming and under reduced motion. Show contact at the jaw
   or pocket with local light and sound. No time dilation on the shared clock.
+
+## Playing the revision
+
+A practice player kept the previous cut when a friend arrived. Reset the aim
+for that new rack. Space for the power pull now comes out of the phone's
+side margin. The first wood sections stopped at the jaws and the two rooms
+were hard to distinguish. Brass castings now bridge the rails. Blackbird has
+backlit bottle shelves and green cloth. Two Guys keeps its red cloth and
+ochre cellar, with beams and dartboards.
+
+![Old aim](pool-before.jpg)
+![New aim](pool-after.jpg)
+![Two Guys](pool-cellar.jpg)
+
+The [break](pool-break.jpg) stays wide while the rack splits. A short ring
+marks hard contact as the clacks spread out. The [pot](pool-pot.jpg) at the
+lower right leaves a warm glint and a second knock below the table. The
+camera stays wide for both. With one ball rolling it eases towards that
+ball by at most 5.5% of its displacement from centre.

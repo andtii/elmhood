@@ -2,8 +2,8 @@ import * as T from 'three';
 import { rng } from '../games/kit.ts';
 import { cups } from '../games/rollCard.ts';
 import { floor, lip, radius, slope } from '../games/rullboll.ts';
-import { Parts, lit, material } from '../table/parts.ts';
-import { print } from '../table/print.ts';
+import { Parts, lit, material } from '../../games/table/parts.ts';
+import { print } from '../../games/table/print.ts';
 
 const tau = Math.PI * 2;
 const red = '#b52031', mint = '#0e6871', cream = '#fff2bf';

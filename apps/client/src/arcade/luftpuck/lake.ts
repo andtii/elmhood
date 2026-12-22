@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Parts, lit, material } from '../table/parts.ts';
+import { Parts, lit, material } from '../../games/table/parts.ts';
 import { rng } from '../games/kit.ts';
 import { MID } from '../games/luftpuck.ts';
 
