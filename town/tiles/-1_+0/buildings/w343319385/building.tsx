@@ -132,7 +132,7 @@ export default component<BuildingDetailProps>((ctx) => {
             }
             back.door(door, GROUND, 2.0, 2.2, { colour: C.frame, casing: C.frame, double: true, glazed: 0.9, sash: C.frame, crown: false });
             back.done();
-            for (const a of GROUND_VEES) vee(body, west, a, y0, GLASS_TOP, 1.75, 0, 0.36, 0.26, 0.5);
+            for (const a of GROUND_VEES) vee(body, west, a, y0, GLASS_TOP, 1.75, 0.02, 0.36, 0.26, 0.5);
             // the glass turns the corner: two bays on the north side
             for (const a of [north.len - 2.0, north.len - 5.1]) north.window(a, GROUND + 0.12, 2.9, GLASS_TOP - GROUND - 0.2, { ...ribbon, sashes: 2, recess: 0.08 });
             // a black railing along the pavement in front of it, open at the door
@@ -213,9 +213,9 @@ export default component<BuildingDetailProps>((ctx) => {
             for (let i = 0; i < n; i++) {
                 const a = FOOT + i * run, y = GROUND + (i + 1) * rise;
                 west.block(a, a + run + 0.02, y - rise - 0.25, y, 0, OUT - 0.1, C.floor);
-                body.quad(west.at(a, y - rise, 0), west.at(a, y, 0), west.at(a, y, OUT), west.at(a, y - rise, OUT), C.floor, f.N(-1, 0, 0));
+                body.quad(west.at(a, y - rise, 0), west.at(a, y, 0), west.at(a, y, OUT - 0.14), west.at(a, y - rise, OUT - 0.14), C.floor, f.N(-1, 0, 0));
             }
-            west.block(LAND[0], LAND[1], FLOOR - 0.3, FLOOR, 0, OUT - 0.1, C.floor);
+            west.block(LAND[0], LAND[1] - 0.03, FLOOR - 0.3, FLOOR, 0, OUT - 0.1, C.floor);
             // the white stair band (the parapet folded down): its outer face, its inner face and its top
             const p = (a: number, y: number, o: number) => west.at(a, y, o);
             const slab = (o: number, n1: number) => {

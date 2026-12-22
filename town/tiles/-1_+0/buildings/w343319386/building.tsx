@@ -84,7 +84,7 @@ export default component<BuildingDetailProps>((ctx) => {
         for (const a of [0.06, w.len - 0.06]) w.block(a - 0.06, a + 0.06, LOW, top, 0, 0.03, C.trim);
     }
     // the main halls' wall above the lower south part
-    body.quad(f.P(SU, 30.6, SOUTH), f.P(SU, -9.1, SOUTH), f.P(SU, -9.1, MAIN), f.P(SU, 30.6, MAIN), C.steel, f.N(1, 0, 0));
+    body.quad(f.P(SU, 30.6, SOUTH), f.P(SU, -9.1, SOUTH), f.P(SU, -9.1, MAIN - 0.06), f.P(SU, 30.6, MAIN - 0.06), C.steel, f.N(1, 0, 0));
 
     // ---- Västergatan (a runs north from the south corner) -------------------------------------
     {

@@ -96,7 +96,7 @@ export default component<BuildingDetailProps>((ctx) => {
         for (const v of POSTS) frameBox(body, f, -14.65, -14.5, v - 0.08, v + 0.08, LOW, LOWEAVE, C.trim);
         // the deck lies flush with the lawn, the guests' door opens on it
         const y = g(w, 4.8) + 0.06;
-        frameBox(body, f, -14.8, -12.2, -2, 7.6, LOW, y - 0.02, C.deck);
+        frameBox(body, f, -14.8, -12.2, -2, 7.57, LOW, y - 0.02, C.deck);
         w.door(4.8, y, 1.8, 2.15, { colour: C.trim, casing: C.trim, double: true, glazed: 0.75, sash: C.trim, crown: false });
         for (const a of [1.7, 7.6]) w.window(a, 0.1, 2.2, 1.8, win);
         // the low part towards Köpmangatan
