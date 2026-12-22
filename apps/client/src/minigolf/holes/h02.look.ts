@@ -53,24 +53,30 @@ export default look({
         }, hub);
 
         // The open front and back let a hard shot skip straight between the guides.
-        for (const x of [0.16, 0.435]) {
+        for (const x of [0.176, 0.452]) {
             glass.block('#d6f1ff', at(x, 2.58, 0.76), [0.009, 1.05, 0.08]);
+            glass.block('#65dbfd', at(x + (x < 0.32 ? 0.026 : -0.026), 2.54, 0.77), [0.05, 1.01, 0.009]);
             still.stick(navy, at(x, 2.62, 0.22), at(x, 2.62, 1.4), 0.014);
-            still.stick(white, at(x, 2.54, 0.19), at(x, 2.54, 1.27), 0.01);
+            still.stick(white, at(x, 2.54, 0.19), at(x, 2.54, 1.27), 0.016);
             still.stick(navy, at(x, 2.54, 1.27), at(x, 2.62, 1.27), 0.01);
             still.stick(navy, at(x, 2.62, 1.38), at(0.05, 2.98, 1.38), 0.022);
         }
-        const lamps = k.bulbs(Array.from({ length: 19 }, (_, i) => at(0.16, 2.53, 0.24 + i * 0.056)), { how: 'off', colours: ['#ffcc42'], size: 0.066 });
+        const lamps = k.bulbs(Array.from({ length: 19 }, (_, i) => at(0.176, 2.526, 0.24 + i * 0.056)), { how: 'off', colours: ['#ffcc42'], size: 0.066 });
         const car = k.part((m, light) => {
-            m.block(orange, [0, -0.024, 0], [0.22, 0.04, 0.16]);
+            m.block(orange, [0, -0.024, 0], [0.24, 0.04, 0.16]);
+            for (const x of [-0.111, 0.111]) {
+                m.block(orange, [x, 0.046, -0.061], [0.017, 0.11, 0.021]);
+                m.block('#ffc346', [x, 0.095, 0], [0.017, 0.018, 0.155]);
+                m.block(orange, [x, 0.046, 0.066], [0.017, 0.11, 0.021]);
+            }
             light.block('#fff49a', [0, -0.025, 0.081], [0.18, 0.012, 0.006]);
         }, at(0.32, 2.55));
         const weight = k.part((m) => m.block(navy, [0, 0, 0], [0.06, 0.105, 0.055]), at(0.092, 2.62));
-        for (const x of [0.092, 0.171]) still.stick('#5e7381', at(x, 2.62, 0.24), at(x, 2.62, 1.35), 0.005);
-        still.add(new T.CylinderGeometry(0.045, 0.045, 0.028, 16), orange, at(0.132, 2.62, 1.35), undefined, [Math.PI / 2, 0, 0]);
+        for (const x of [0.092, 0.201]) still.stick('#5e7381', at(x, 2.62, 0.24), at(x, 2.62, 1.35), 0.005);
+        still.add(new T.CylinderGeometry(0.055, 0.055, 0.028, 16), orange, at(0.146, 2.62, 1.35), undefined, [Math.PI / 2, 0, 0]);
         k.each((n) => {
             const rise = n.on('lift'), free = n.on('lift:free');
-            car.position.y = rise < 0 ? 0.21 : free < 0 ? Math.min(1.19, n.ball.z) : Math.max(0.21, 1.19 - free * 0.64);
+            car.position.y = rise < 0 ? 0.21 : free < 0 ? Math.min(1.17, n.ball.z) : Math.max(0.21, 1.17 - free * 0.64);
             weight.position.y = 1.45 - car.position.y;
             lamps.how = rise >= 0 && free < 0 ? 'run' : 'off';
             panes.visible = free >= 0 && n.on('lift:end') < 0;
@@ -89,15 +95,15 @@ export default look({
 
         // Brackets follow the gutter even where the lip turns away towards the pool.
         const first = k.carried('lift', 1.23);
-        for (let i = 0; i <= 12; i++) {
-            const [x, z, y] = k.along('lift', first + (0.984 - first) * (i + 0.4) / 12.4).at;
+        for (let i = 0; i <= 6; i++) {
+            const [x, z, y] = k.along('lift', first + (0.984 - first) * (i + 0.4) / 6.4).at;
             const a = Math.atan2(y - hub[2], x - hub[0]);
             // Keep the bracket and its strut clear of the vertical shaft.
             if (Math.abs(a - 0.9) < 0.34) continue;
             const root = at(-0.15 + 0.29 * Math.cos(a), 3.15 - 0.29 * Math.sin(a), z - 0.055);
-            still.stick(navy, root, [x, z - 0.055, y], 0.017);
-            still.stick(white, [root[0], z - 0.22, root[2]], [x, z - 0.055, y], 0.014);
-            still.block(aqua, [x, z - 0.034, y], [0.14, 0.06, 0.042], [0, -a, 0]);
+            still.stick('#75b7c8', root, [x, z - 0.055, y], 0.013);
+            still.stick(white, [root[0], z - 0.22, root[2]], [x, z - 0.055, y], 0.009);
+            still.block(aqua, [x, z - 0.034, y], [0.092, 0.06, 0.037], [0, -a, 0]);
         }
         const stream = Array.from({ length: 205 }, (_, i) => {
             const p = k.along('lift', first + (1 - first) * i / 204).at;
