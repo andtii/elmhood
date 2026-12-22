@@ -1,5 +1,6 @@
 // What the photo page is doing: the place chosen, the visit being photographed, what is on its way
 // to the server, and the jobs there are. Plain data; `ui.tick` goes up when it changes.
+import { jpegOf } from '../canvas.ts';
 import { signal } from 'sigx';
 import { PHOTO, sideSeen, type JobState, type PhotoJob, type PhotoMeta, type Pt } from '@elmhood/protocol';
 import { api, ApiError } from './api.ts';
@@ -139,11 +140,7 @@ export async function addPhoto(src: CanvasImageSource, w: number, h: number, how
     if (v.shots.length >= PHOTO.perJob) { ui.msg = `Ett jobb har högst ${PHOTO.perJob} bilder. Skicka det här först.`; return; }
     const c = canvasOf(src, w, h, PHOTO.longSide);
     const thumb = canvasOf(c, c.width, c.height, 240).toDataURL('image/jpeg', 0.6);
-    let jpeg: Blob | null = null;
-    for (const q of [0.88, 0.7, 0.5]) {
-        jpeg = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', q));
-        if (jpeg && jpeg.size <= PHOTO.maxBytes) break;
-    }
+    const jpeg = await jpegOf(c, PHOTO.maxBytes);
     const meta: PhotoMeta = { at, w: c.width, h: c.height, side: null, src: how, ...pose };
     c.width = c.height = 0; // an iPhone has little room for large canvases
     if (!jpeg) throw new Error('Bilden gick inte att spara.');

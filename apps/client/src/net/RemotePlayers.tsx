@@ -2,6 +2,7 @@
 // re-render per packet); positions are written every frame.
 import { costumeOf } from '../kuller/costume.ts';
 import { remoteDress, sameWorld, shownName } from '../adventure/wear.ts';
+import { wrapAngle } from '@elmhood/protocol';
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import { Group } from 'three';
@@ -13,6 +14,8 @@ import { decodeLook } from '../kuller/lookCode.ts';
 import { DEFAULT_LOOK, randomLook } from '../kuller/look.ts';
 import { isWaitingHost, play } from '../games/state.ts';
 import { makeGlow, type Glow } from '../games/glow.ts';
+import { towards, FRIENDS_IN } from '../selfie/frame.ts';
+import { isFriend, phone, selfie } from '../selfie/state.ts';
 import { inTheWay, tableSight } from '../games/sight.ts';
 import { veil } from '../games/veil.ts';
 import { Sprite } from 'three';
@@ -63,7 +66,7 @@ const advOf = (r: Latest) => r.samples[r.samples.length - 1]?.e.adv ?? 0;
 /** The costume a remote player is drawn in now (adventure/wear.ts), from their newest state. */
 const dressOf = (r: Latest) => remoteDress(r.samples[r.samples.length - 1]?.e.costume, advOf(r));
 
-type Entry = { a: Avatar; look: string; name: string; tag: string; dress: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; bike?: RiddenBike; board?: RiddenBoard; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
+type Entry = { a: Avatar; look: string; name: string; tag: string; dress: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; /** which way they are drawn turned while they look into our phone */ facing: number; bike?: RiddenBike; board?: RiddenBoard; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
 
 export const RemotePlayers = component((ctx) => {
     const root = new Group();
@@ -87,7 +90,7 @@ export const RemotePlayers = component((ctx) => {
             const look = blocked ? BLOCKED : r.look, dress = blocked ? '' : dressOf(r), tag = blocked ? BLOCKED_TAG : shownName(r.name, advOf(r));
             if (e && (e.look !== look || e.name !== r.name || e.tag !== tag || e.dress !== dress)) { root.remove(e.a.group); e.a.dispose(); e.a = avatarFor(r.name, look, dress, tag); e.look = look; e.name = r.name; e.tag = tag; e.dress = dress; root.add(e.a.group); e.bike?.seat(e.a); e.board?.seat(e.a); }
             if (!e) {
-                e = { a: avatarFor(r.name, look, dress, tag), look, name: r.name, tag, dress, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, veiled: '' };
+                e = { a: avatarFor(r.name, look, dress, tag), look, name: r.name, tag, dress, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fresh: true, facing: 0, veiled: '' };
                 avatars.set(id, e); root.add(e.a.group);
             }
             avatarGroups.set(id, e.a.group); // after a look change too
@@ -99,6 +102,7 @@ export const RemotePlayers = component((ctx) => {
             e.a.group.visible = aboard ? Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < INSIDE : pose.anim !== RIDE_ANIM;
             // Liatorp Adventures is a world of its own: those in it and those outside don't see each other
             if (!sameWorld(advOf(r))) e.a.group.visible = false;
+            if (blocked && selfie.on) e.a.group.visible = false;   // nobody blocked in a selfie
             if (!e.a.group.visible) { e.fresh = true; continue; }
             e.a.group.position.set(pose.x, pose.y, pose.z);
             e.a.group.rotation.y = pose.yaw;
@@ -113,6 +117,10 @@ export const RemotePlayers = component((ctx) => {
             const speed = aboard ? pose.speed : Math.hypot(e.vx, e.vz);
             // direction of travel relative to facing, in rotation.y sense (forward = -z at yaw 0)
             const dir = aboard ? pose.dir : speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
+            // a friend who stands near looks into our phone and waves, or smiles: on our screen alone (selfie/)
+            const poses = selfie.on && phone.at && speed < 0.3 && (pose.anim === 'idle' || pose.anim === 'blow') && Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < FRIENDS_IN && isFriend(r.pid);
+            if (poses) { pose.anim = (selfie.count > 0 || phone.snap) && id % 3 ? 'wave' : 'idle'; e.facing += wrapAngle(towards(pose.x, pose.z, phone.at!) - e.facing) * Math.min(1, dt * 6); e.a.group.rotation.y = e.facing; }
+            else e.facing = pose.yaw;
             const ridden = riders.get(id), board = isBoardId(ridden) ? ridden : undefined;
             if (e.bike && e.bike.id !== ridden) { e.bike.unseat(); e.bike = undefined; }
             if (e.board && e.board.id !== board) { e.board.dispose(); e.board = undefined; }
@@ -144,7 +152,7 @@ export const RemotePlayers = component((ctx) => {
             const glowing = isWaitingHost(id);
             if (glowing && !e.glow) { e.glow = makeGlow(); root.add(e.glow.group); }
             if (e.glow) { e.glow.group.visible = glowing; e.glow.group.position.copy(e.a.group.position); if (glowing) e.glow.update(dt); }
-            const hide = hiding.has(id);
+            const hide = hiding.has(id) || selfie.on;
             e.a.group.traverse((o) => { if (o instanceof Sprite) o.visible = !hide; });
             showTalking(e.a.group, showBubble(speaking.has(id), stateTalks(r), hide || silencedId(id))); // after the line above, which shows every Sprite
             showSpeech(e.a.group, hide ? '' : speechOf(id, now));

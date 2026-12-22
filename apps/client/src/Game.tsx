@@ -144,6 +144,7 @@ import { Rinks } from './skating/Rinks.tsx';
 import { Mtb } from './mtb/Mtb.tsx';
 import { Courses } from './discgolf/course/Courses.tsx';
 import { Linbana } from './paradis/Linbana.tsx';
+import { SelfieCamera, SelfieHud } from './selfie/Selfie.tsx';
 import { Trampolines } from './trampoline/Trampolines.tsx';
 import { TrampolineHud } from './trampoline/TrampolineHud.tsx';
 import { Portal } from './paradis/Portal.tsx';
@@ -315,6 +316,7 @@ const Hud = component(() => () => (
         <Report />
         <Hints />
         <PhotoExit />
+        <SelfieHud />
         <div class="credit">{CREDITS}</div>
     </div>
 ));
@@ -379,6 +381,7 @@ export const Game = component((ctx) => {
                     <RemotePlayers />
                     <Pets />
                     <Trampolines />
+                    <SelfieCamera />
                     <Bikes />
                     <Commuters />
                     <Heroes />

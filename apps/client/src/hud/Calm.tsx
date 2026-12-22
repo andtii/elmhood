@@ -10,6 +10,7 @@ import { voiceHud } from '../voice/mic.ts';
 import { creator } from '../kuller/creatorState.ts';
 import { CalmRule } from './calm.ts';
 import { closePanel, gameKey, panels, togglePanel } from './panels.ts';
+import { selfie } from '../selfie/state.ts';
 import { hintsDone, toggleDebug, togglePhoto, view } from './view.ts';
 
 /** Walking this long (s, all told) is enough of a first lesson: the hints go for good. */
@@ -43,7 +44,7 @@ export const CalmWatch = component((ctx) => {
 });
 
 /** In photo mode the only thing on screen: a way back, which fades after a moment. */
-export const PhotoExit = component(() => () => view.photo && (
+export const PhotoExit = component(() => () => view.photo && !selfie.on && (
     <button class="chip photo-exit" onClick={() => togglePhoto(false)}>Avsluta fotoläge{TOUCH ? '' : <kbd>P</kbd>}</button>
 ));
 

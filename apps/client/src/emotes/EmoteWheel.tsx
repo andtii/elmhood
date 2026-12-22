@@ -3,8 +3,12 @@
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { emotes, pick, toggleWheel, wheelEmotes } from './state.ts';
+import { openSelfie } from '../selfie/state.ts';
 import './emotes.css';
 import { gameKey } from '../hud/panels.ts';
+
+/** What the wheel offers: the emotes, and last a selfie (selfie/). */
+const items = () => [...wheelEmotes().map((e) => ({ label: e.label, icon: e.icon, go: () => pick(e.id) })), { label: 'Selfie', icon: '🤳', go: () => { toggleWheel(false); openSelfie(); } }];
 
 export const EmoteWheel = component((ctx) => {
     const ui = ctx.signal({ hover: -1 });
@@ -13,15 +17,15 @@ export const EmoteWheel = component((ctx) => {
         if (e.code === 'KeyE') { toggleWheel(); ui.hover = -1; return; }
         if (!emotes.open) return;
         if (e.code === 'Escape') toggleWheel(false);
-        const list = wheelEmotes(), n = Number(e.key);
-        if (n >= 1 && n <= list.length) pick(list[n - 1].id);
+        const list = items(), n = Number(e.key);
+        if (n >= 1 && n <= list.length) list[n - 1].go();
     };
     window.addEventListener('keydown', onKey);
     ctx.onUnmounted(() => window.removeEventListener('keydown', onKey));
 
     const R = 92; // px from the centre to each emote
     return () => {
-        const EMOTES = wheelEmotes();
+        const EMOTES = items();
         return (
         <>
             {emotes.open && (
@@ -36,7 +40,7 @@ export const EmoteWheel = component((ctx) => {
                                     style={{ transform: `translate(${(R * Math.cos(a)).toFixed(1)}px, ${(R * Math.sin(a)).toFixed(1)}px)` }}
                                     onPointerEnter={() => { ui.hover = i; }}
                                     onPointerLeave={() => { if (ui.hover === i) ui.hover = -1; }}
-                                    onClick={() => pick(em.id)}
+                                    onClick={em.go}
                                 >
                                     <span class="em-icon">{em.icon}</span>
                                     <span class="em-label">{em.label}</span>

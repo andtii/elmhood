@@ -17,7 +17,7 @@ const KEYS: [string, string][] = [
     ['Discgolf', 'dra i bilden för att sikta, dra discen bakåt och släpp eller håll Mellanslag för kraftmätaren. Z / X vinkeln, 1–6 disc, F bakhand / forehand'],
     ['Bräda', 'X vid stället i skateparken: välj skateboard, longboard eller sparkcykel; W skjut på, S bromsa, A / D styr, Mellanslag håll och släpp: ollie, F flip (med A / D: heelflip, shove-it), G grab, X kliv av, R lägg ner den'],
     ['Studsmatta', 'X vid en i en trädgård (eller hoppa upp på den): Mellanslag precis när du landar tar dig högre, W / S i luften: volt, A / D: snurr, X kliv av'],
-    ['N', 'sätt upp en lapp, eller din prick (i Idéverkstan)'], ['O', 'evenemang (vid skärmen på Stortorget), dit nyheten är (i Idéverkstan)'], ['P', 'fotoläge'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
+    ['N', 'sätt upp en lapp, eller din prick (i Idéverkstan)'], ['O', 'evenemang (vid skärmen på Stortorget), dit nyheten är (i Idéverkstan)'], ['P', 'fotoläge'], ['E', 'hälsa, dansa eller ta en selfie'], ['F3', 'felsökning'], ['H', 'den här hjälpen'],
 ];
 const TOUCHES: [string, string][] = [
     ['Dra till vänster', 'gå'], ['Dra till höger', 'titta runt'], ['Hoppa', 'hoppa (flygande: upp)'], ['Spring', 'spring på / av'],

@@ -67,7 +67,7 @@ import { hub } from '../games/hub.ts';
 import { lobbyScreen } from '../games/lobbyScreen.ts';
 import { eventsKey } from '../events/actions.ts';
 import { historyKey, historyUi } from '../hall/historyUi.ts';
-import { pinCamera } from './pin.ts';
+import { pin, pinCamera } from './pin.ts';
 import { followDisc } from '../discgolf/follow.ts';
 import { Pilot } from '../glide/pilot.ts';
 import { busCam, busPress, busStep, busUi, ride as busRide } from '../buses/riding.ts';
@@ -75,6 +75,8 @@ import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/ridi
 import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
 import { asked, rideView } from '../rideview/state.ts';
 import { towards } from '../rideview/orbit.ts';
+import { ARM, heldOut } from '../selfie/frame.ts';
+import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../selfie/state.ts';
 import { cameraWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
 import { view as hudView } from '../hud/view.ts';
@@ -145,7 +147,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'], selfie: ['GamepadDown'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -628,7 +630,7 @@ export const Player = component((ctx) => {
             }
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
-        if ((input.justPressed('grab') || touch.grabPressed) && !linbana.ride) { if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        if ((input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
         touch.grabPressed = false;
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
         if (hud.carry !== carry) hud.carry = carry;
@@ -636,9 +638,15 @@ export const Player = component((ctx) => {
         // gamepad Back opens and closes the town map (M and the button: map/Map.tsx)
         if (input.justPressed('map')) mapToggle.fn?.();
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
-        if (input.justPressed('events')) { eventsKey(); historyKey(); }
+        if (input.justPressed('events') && !selfie.on) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on || selfie.on;
+        // a selfie (the emote wheel, the menu, the d-pad's down): Space or A takes it, X saves it, B goes on
+        if (selfie.on) {
+            if (input.justPressed('jump')) shoot();
+            else if (input.justPressed('grab')) savePicture();
+            else if (input.justPressed('events')) closeSelfie();
+        } else if (input.justPressed('selfie') && !frozen && !aimingDisc && !inRound) openSelfie();
         // Q or the d-pad's up: the flashlight (flashlight/); in a game's own screen the key is the game's
         if (input.justPressed('torch') && !frozen && !aimingDisc) toggleFlashlight();
         me.pitch = pitch;
@@ -648,7 +656,7 @@ export const Player = component((ctx) => {
         stopAtLie = aimingDisc && (!wasAiming || stopAtLie) && Math.abs(forward) > 0.05;
         wasAiming = aimingDisc;
         // on a trampoline the stick and WASD ask for tricks, they don't walk (trampoline/)
-        const side = frozen ? 0 : input.axis('strafe') || touch.moveX, onTramp = !!tramp.on;
+        const side = frozen && !selfie.on ? 0 : input.axis('strafe') || touch.moveX, onTramp = !!tramp.on;
         bounceIn.trick = !onTramp || Math.max(Math.abs(forward), Math.abs(side)) < TRICK_STICK ? null
             : Math.abs(forward) >= Math.abs(side) ? (forward > 0 ? 'front' : 'back') : side < 0 ? 'left' : 'right';
         const f = stopAtLie || onTramp ? 0 : forward;
@@ -656,7 +664,7 @@ export const Player = component((ctx) => {
         const within = !!trainRide.spot || busRide.seat >= 0;   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
         // Use the player's eyes for the throw without changing their saved walking view.
         // (nor through them on a trampoline: the camera takes it calmly, outside)
-        const third = (hud.view === 'third' || onTramp) && !within && !aimingDisc;
+        const third = (hud.view === 'third' || onTramp || selfie.on) && !within && !aimingDisc;
         // sideways turns the player (and so the camera behind it)
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
@@ -733,6 +741,12 @@ export const Player = component((ctx) => {
         if (skating.on && moving) me.anim = 'skate';
         else if (elljus.mode && moving) me.anim = elljus.mode;
 
+        // a selfie, on one's own two feet: the phone held out, seen from it
+        if (selfie.on) {
+            if (!free || onTrain() || busRide.key || linbana.ride || sledding.sled || sitting.seat || hands.held || sk.has || travel.target || !b.motor.grounded) closeSelfie('Stå på dina egna ben för att ta en selfie.');
+            else me.anim = 'selfie';
+        }
+
         if (creator.version !== lookVersion || wornCostume() !== dress) { // the creator closed: new figure (net/profile.ts tells the others); the armour on or off
             lookVersion = creator.version;
             dress = wornCostume();
@@ -764,7 +778,7 @@ export const Player = component((ctx) => {
         }
         // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)
         avatar.torch(shine(!onTrain() && !busRide.key && !(frozen && inRound), nx, ny, nz, yaw, pitch));
-        showTalking(avatar.group, voiceHud.speaking);
+        showTalking(avatar.group, voiceHud.speaking && !selfie.on);
 
         // a hard landing dips the camera, which springs back
         dip *= Math.exp(-7 * dt);
@@ -809,7 +823,12 @@ export const Player = component((ctx) => {
         if (bowlingCamera(cam, dt)) avatar.group.visible = false;
         if (bouleCamera(cam, dt)) avatar.group.visible = false;
         if (pilot.liftCam(cam)) avatar.group.visible = false;
-        if (pinCamera(cam)) avatar.group.visible = false;
+        if (selfie.on) {
+            const f = { x: -Math.sin(me.yaw), y: 0, z: -Math.cos(me.yaw) };
+            pin.at = phone.at = heldOut(drawn, me.yaw, pitch, cameraWay({ x: nx, y: ny + 1.4, z: nz }, f, ARM + 0.5), innerWidth, innerHeight);
+        } else if (phone.was) pin.at = null;
+        phone.was = selfie.on;
+        if (pinCamera(cam)) avatar.group.visible = selfie.on;
         if (courtCam(cam)) avatar.group.visible = false;
         seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
     });

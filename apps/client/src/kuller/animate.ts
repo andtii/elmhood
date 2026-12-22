@@ -11,7 +11,7 @@ import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
 /** Animation states: the movement ones come from the speed; the rest are gestures. */
-export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled';
+export type FigureAnim = 'idle' | 'walk' | 'run' | 'fly' | 'wave' | 'blow' | 'sit' | 'dance' | 'fart' | 'beer' | 'iron' | 'chute' | 'wings' | 'jog' | 'ski' | 'skate' | 'sled' | 'selfie';
 
 /** Seconds into one sip of beer: the mug goes up at RAISE, is tipped until LOWER, down by CYCLE. */
 export const SIP = { RAISE: 0.6, TIP: 1.0, LOWER: 1.8, CYCLE: 2.4 };
@@ -50,6 +50,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     const turning = new Turning();                // the somersault or spin it is in
     const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
     let iW = 0;                                   // 'iron' (hjältedagen): the right palm held out in front
+    let hW = 0;                                   // a selfie: the right hand holds the phone out in front, a bit to the side
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
     let sip = 0;                                  // 0..1: the mug from the chest up to the mouth
     let expr: Expression = 'glad';
@@ -79,6 +80,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
 
         wW = approach(wW, anim === 'wave' ? 1 : 0, 7, dt);
         iW = approach(iW, anim === 'iron' ? 1 : 0, 6, dt);
+        hW = approach(hW, anim === 'selfie' ? 1 : 0, 6, dt);
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
         lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
@@ -174,6 +176,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             }
             // iron: the right arm straight out in front at face height, palm forward
             if (i === 0 && iW > 0.001) v3.lerp(goal.set(sg * 0.1 * k, mouthY - 0.02 * k + 0.004 * k * Math.sin(t * 9), front - 0.24 * k), iW);
+            if (i === 0 && hW > 0.001) v3.lerp(goal.set(sg * 0.38 * k, mouthY - 0.36 * k, front - 0.5 * k), hW);
             // blow: both hands cupped in front of the mouth, puffing
             if (bW > 0.001) v3.lerp(goal.set(sg * 0.045 * k, mouthY - 0.03 * k + 0.008 * k * Math.sin(t * 6), front - 0.07 * k - 0.01 * k * Math.sin(t * 3)), bW);
             // dance: hands up high, pumping in turn
@@ -211,7 +214,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bones[FB.lids].scale.setScalar(Math.max(ex.lids, squeeze, sip > 0.9 ? 1 : 0));
         // waving, dancing and beer look glad; just after the fart: oh!
         const oh = Math.max(ex.oh, pW * smooth(0.4, 0.5, pT) * (1 - smooth(1.2, 1.4, pT)), pant);
-        const happy = Math.max(wW, dW, aW, mW * (1 - sip), pW * smooth(1.2, 1.4, pT));
+        const happy = Math.max(wW, dW, aW, hW, mW * (1 - sip), pW * smooth(1.2, 1.4, pT));
         const glad = Math.max(ex.smile, happy) * (1 - oh);
         bones[FB.smile].scale.setScalar(glad);
         bones[FB.oh].scale.setScalar(oh * (1 - wW));
