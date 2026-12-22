@@ -85,11 +85,11 @@ export class LocalTown {
         }
     }
 
-    /** `readable`: the client with its functions' names, for a profile. */
+    /** `readable`: the client with its functions' names and source maps, for a profile (perf-read.ts). */
     build(readable = false) {
         this.log('building the client (pnpm build) and the server (velt build)');
         // (the town map's picture packed quickly, where CI has none kept: nobody downloads this one)
-        execFileSync('pnpm', readable ? ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false'] : ['build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32', env: { ...process.env, ELMHOOD_MAP_QUICK: '1' } });
+        execFileSync('pnpm', readable ? ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false', '--sourcemap', 'true'] : ['build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32', env: { ...process.env, ELMHOOD_MAP_QUICK: '1' } });
         execFileSync('velt', ['build'], { cwd: join(ROOT, 'server'), stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
     }
 

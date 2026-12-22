@@ -49,20 +49,33 @@ export function partOf(path: string): string | null {
     return m[1] === 'sky' || m[1] === 'world' || m[1] === 'physics' ? `${m[1]}/${m[2]}` : m[1]!;
 }
 
+/** The source file a line of a built file comes from ('' unknown, null: not one of ours). */
+export type Source = (url: string, line: number) => string | null;
+/** `lines`: each built file's (`Game-….js`), by linesOf; asked for once. */
+export function sourceIn(lines: (file: string) => string[] | null): Source {
+    const had = new Map<string, string[] | null>();
+    return (url, line) => {
+        const file = /assets\/([^/?]+\.js)/.exec(url)?.[1];
+        if (!file) return null;
+        if (!had.has(file)) had.set(file, lines(file));
+        const l = had.get(file);
+        return l ? l[line] ?? '' : null;
+    };
+}
+
 type Node = { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; children?: number[] };
 export type Profile = { nodes: Node[]; samples: number[]; timeDeltas: number[] };
 
 /** Time (ms) by the first part of the client on the way from the frame loop down, longest first. */
-export function systemsOf(p: Profile, bundle: string, lines: string[]): [string, number][] {
+export function systemsOf(p: Profile, src: Source): [string, number][] {
     const byId = new Map(p.nodes.map((n) => [n.id, n])), self = new Map<number, number>();
     p.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000));
-    const at = (line: number) => lines[line] ?? '';
     const out = new Map<string, number>();
     const walk = (n: Node, part: string | null) => {
         const f = n.callFrame;
         if (/^\((program|idle|root)\)$/.test(f.functionName)) { if (f.functionName === '(program)') out.set('(browser)', (out.get('(browser)') ?? 0) + (self.get(n.id) ?? 0)); if (f.functionName !== '(root)') return; }
         if (f.functionName === '(garbage collector)') part = '(gc)';
-        const mine = f.url.includes(bundle) ? partOf(at(f.lineNumber)) : null;
+        const from = src(f.url, f.lineNumber), mine = from === null ? null : partOf(from);
         // the physics loop runs other parts' ticks: those are theirs
         if (mine && (part === null || (part.startsWith('physics/loop') && mine !== 'rapier'))) part = mine;
         if (part === 'probe' || part === null || part === 'three: render') {
@@ -71,7 +84,7 @@ export function systemsOf(p: Profile, bundle: string, lines: string[]): [string,
             else if (/updateMatrixWorld/.test(f.functionName)) part = 'three: matrices';
             else if (f.functionName === 'renderObject' && part !== 'three: shadow map') part = 'three: draw';
         }
-        const key = part ?? (f.url.includes(bundle) && at(f.lineNumber).includes('three') ? 'three: other' : 'other');
+        const key = part ?? (from?.includes('three') ? 'three: other' : 'other');
         const ms = self.get(n.id) ?? 0;
         if (ms) out.set(key, (out.get(key) ?? 0) + ms);
         for (const c of n.children ?? []) walk(byId.get(c)!, part);
@@ -81,13 +94,43 @@ export function systemsOf(p: Profile, bundle: string, lines: string[]): [string,
     return [...out].sort((a, b) => b[1] - a[1]);
 }
 
+const nameOf = (n: Node, src: Source) => { const f = n.callFrame; return `${f.functionName || '(anonymous)'} ${(src(f.url, f.lineNumber) ?? f.url).replace(/^.*\/(?!.*town\/(tiles|sites)\/)(?=[^/]*$)|^.*town\/(tiles|sites)\//, '')}:${f.lineNumber + 1}`; };
+
+/** The profile's part from `a` to `b` (µs, the clock of its startTime and of the traces). */
+export function cut(p: Profile & { startTime: number }, a: number, b: number): Profile {
+    const samples: number[] = [], timeDeltas: number[] = [];
+    let t = p.startTime;
+    // a sample stands for the time until the next one
+    p.samples.forEach((id, i) => {
+        t += p.timeDeltas[i] ?? 0;
+        const next = t + (p.timeDeltas[i + 1] ?? 0), ms = Math.min(next, b) - Math.max(t, a);
+        if (ms > 0) { samples.push(id); timeDeltas.push(ms); }
+    });
+    return { nodes: p.nodes, samples, timeDeltas };
+}
+
+/** What took the time: from the top down, as long as one call has more than `share` of it all. */
+export function heaviest(p: Profile, src: Source, share = 0.5): string[] {
+    const byId = new Map(p.nodes.map((n) => [n.id, n])), time = new Map<number, number>(), kids = new Set(p.nodes.flatMap((n) => n.children ?? []));
+    p.samples.forEach((id, i) => time.set(id, (time.get(id) ?? 0) + (p.timeDeltas[i] ?? 0)));
+    const all = [...time.values()].reduce((a, b) => a + b, 0);
+    const sum = (n: Node): number => { let t = time.get(n.id) ?? 0; for (const c of n.children ?? []) t += sum(byId.get(c)!); return t; };
+    const out: string[] = [];
+    let at = p.nodes.filter((n) => !kids.has(n.id));
+    for (;;) {
+        const best = at.map((n) => [n, sum(n)] as const).sort((a, b) => b[1] - a[1])[0];
+        if (!best || !all || best[1] < all * share) return out;
+        if (best[0].callFrame.functionName !== '(root)') out.push(nameOf(best[0], src));
+        at = (best[0].children ?? []).map((c) => byId.get(c)!);
+    }
+}
+
 /** Time (ms) inside each function, what it calls included (once per way down), longest first: the profile's answer to "what took so long". */
-export function inside(p: Profile, bundle: string, lines: string[]): [string, number][] {
+export function inside(p: Profile, src: Source): [string, number][] {
     const byId = new Map(p.nodes.map((n) => [n.id, n])), self = new Map<number, number>(), out = new Map<string, number>();
     p.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000));
     const walk = (n: Node, on: Set<string>): number => {
-        const f = n.callFrame, file = f.url.includes(bundle) ? (lines[f.lineNumber] ?? '').replace(/^.*\//, '') : f.url.replace(/^.*\//, '');
-        const key = `${f.functionName || '(anonymous)'} ${file}:${f.lineNumber + 1}`, first = !on.has(key);
+        const key = nameOf(n, src), first = !on.has(key);
         if (first) on.add(key);
         let ms = self.get(n.id) ?? 0;
         for (const c of n.children ?? []) ms += walk(byId.get(c)!, on);

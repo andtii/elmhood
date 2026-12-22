@@ -20,6 +20,7 @@
 //                            for the end of a ride and those made later (physics/later.ts), riding, the vehicle's speed
 //   __elmhood.go(x, z, yaw)  jump there, like ?pos=x,z,yaw (lands once the ground has loaded;
 //                            state().travelling until then; the server takes one jump a second)
+//   __elmhood.turn(yaw)      face that way, on foot or on a bicycle, as the mouse does
 //   __elmhood.look(pin)      hold the camera at { x, y?, z, yaw, pitch, fov } (player/pin.ts), without our
 //                            figure, until look(null): for a picture from where a photo was taken
 //   __elmhood.map()          the town map: open, hidden (kurragömma), the roster [id, name, x, z], and
@@ -267,6 +268,7 @@ export function installProbe() {
         props: () => debug.props?.() ?? [],
         physics: () => ({ tickMs: stats.tickMs, ticks: stats.ticks, bodies: stats.bodies, waiting: solidLater.pending(), madeLater: solidLater.made, riding: solidLater.rider.on, speed: solidLater.rider.speed }),
         go: (x: number, z: number, yaw: number) => { teleport(x, z, yaw); },
+        turn: (yaw: number) => { debug.turn?.(yaw); },
         look: (at: Pin | null) => { pin.at = at; },
         map: () => {
             const r = mapProbe.canvas?.getBoundingClientRect();

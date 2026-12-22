@@ -23,7 +23,7 @@ import type { CDPSession, Page } from 'playwright-core';
 import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import type { PerfReport } from '../../apps/client/src/perf.ts';
 import type { Part, Prices } from '../../apps/client/src/meter/parts.ts';
-import { frames as framesOf, inside, linesOf, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
+import { frames as framesOf, inside, linesOf, sourceIn, systemsOf, type Profile, type TraceEvent } from './perf-read.ts';
 import { groundLoaded } from './probeState.ts';
 import { opt } from './args.ts';
 
@@ -250,9 +250,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
         const roads = files.filter(([u]) => /roads\.gen/.test(u));
         console.log(`  downloaded ${(files.reduce((a, [, n]) => a + n, 0) / 1e6).toFixed(2)} MB in ${files.length} files by then (road graphs: ${roads.length}, ${(roads.reduce((a, [, n]) => a + n, 0) / 1e6).toFixed(2)} MB)`);
 
-        const src = await (await fetch(CLIENT)).text();
-        const main = src.match(/assets\/index-[^"']+\.js/)![0];
-        const lines = linesOf(JSON.parse(readFileSync(join(ROOT, 'apps/client/dist', `${main}.map`), 'utf8')));
+        const src = sourceIn((f) => { const map = join(ROOT, 'apps/client/dist/assets', `${f}.map`); return existsSync(map) ? linesOf(JSON.parse(readFileSync(map, 'utf8'))) : null; });
 
         for (const name of spots) {
             const [x, z, yaw0] = spotOf(name);
@@ -261,7 +259,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
             const load = await traced(cdp, async () => { await go(page, x, z, yaw0); await settle(page, x, z); });
             if (argv.includes('--profile')) {
                 const { profile } = await pcdp.send('Profiler.stop');
-                console.log(`\n${kind} ${name}, loading, ms inside:\n${inside(profile as unknown as Profile, main, lines).slice(0, 70).map(([k, v]) => `    ${n0(v).padStart(6)} ${k}`).join('\n')}`);
+                console.log(`\n${kind} ${name}, loading, ms inside:\n${inside(profile as unknown as Profile, src).slice(0, 70).map(([k, v]) => `    ${n0(v).padStart(6)} ${k}`).join('\n')}`);
             }
             await sleep(2500);
             // what is drawn, looking four ways
@@ -305,7 +303,7 @@ async function measure(kind: string, out: Record<string, unknown>) {
             const use = await pcdp.send('Runtime.getHeapUsage') as { usedSize: number; backingStorageSize?: number };
             const heap = use.usedSize / 1e6, arrays = (use.backingStorageSize ?? NaN) / 1e6;
             const phys = await ev(page, (e) => e.physics());
-            const f = framesOf(busy), l = framesOf(load), sys = systemsOf(profile as unknown as Profile, main, lines);
+            const f = framesOf(busy), l = framesOf(load), sys = systemsOf(profile as unknown as Profile, src);
 
             const sum = (r: PerfReport, k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => Object.values(r.rows).reduce((s, v) => s + v[k], 0);
             const mean = (k: 'draws' | 'tris' | 'shadowDraws' | 'shadowTris') => drawn.reduce((s, r) => s + sum(r, k), 0) / drawn.length;
