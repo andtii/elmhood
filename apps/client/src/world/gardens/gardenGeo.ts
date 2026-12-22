@@ -22,7 +22,7 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
     const g = new Geo(), hedge = new Geo(), bushes: Bushes = { at: [], size: [], from: [] }, v: number[] = [], idx: number[] = [], cars: Stall[] = [], mats: TrampolineMat[] = [];
     const grid = t.terrain[0];
     const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;
-    const fences = gardens.flatMap((q) => q.fences.map((f): Barrier => ({ id: q.id, seed: q.id, kind: f.kind, h: f.h, pts: f.pts, colour: f.colour, type: f.type, on: f.on, pillars: f.pillars })));
+    const fences = gardens.flatMap((q) => q.fences.map((f): Barrier => ({ id: q.id, seed: q.id, kind: f.kind, h: f.h, pts: f.pts, colour: f.colour, type: f.type, on: f.on, pillars: f.pillars })).concat((q.gates ?? []).map((f): Barrier => ({ id: q.id, seed: q.id, kind: 'fence', h: f.h, pts: f.pts, colour: f.colour, type: f.iron ? 'iron' : undefined, gate: true }))));
     addBarriers(grid, fences, hedge, g, { v, i: idx }, 1.6);
     for (const q of [hedge, g]) for (let i = 0; i < q.pos.length; i += 3) { q.pos[i] -= cx; q.pos[i + 2] -= cz; }
     for (const garden of gardens) for (const it of garden.things) {

@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
+import { gardenGeo } from './gardens/gardenGeo.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { segDist } from '../../../../packages/protocol/src/segment.ts';
 import { STREET } from '../../../../packages/protocol/src/street.ts';
@@ -262,6 +263,20 @@ describe('the garden before it', () => {
         expect(new Set(street.map((f) => `${f.kind} ${f.h}`))).toEqual(new Set(['hedge 1', 'wall 0.5']));
         const x = (k: string) => street.filter((f) => f.kind === k).flatMap((f) => f.pts.map((p) => p[0]));
         expect(Math.max(...x('hedge'))).toBeLessThan(Math.min(...x('wall')) - 3.5);
+    });
+    it('has its gates in the openings, open and swung in, a leaf or two, and nobody bumps into them', () => {
+        const street = [{ fence: 1, iron: true, m: 5 }, { path: 'slabs', m: 1.5, gate: { h: 1, iron: true, colour: '#1f2022' } }, { fence: 1, iron: true, m: 3 }, { drive: 'gravel', m: 4, gate: { h: 1.1 } }] as const, { t, g } = plan({ street }), bare = plan({ street: street.map(({ ...s }) => { delete (s as { gate?: unknown }).gate; return s; }) });
+        expect(g.gates!.map((q) => [q.h, !!q.iron])).toEqual([[1, true], [1.1, false], [1.1, false]]);
+        const z = Math.max(...g.fences.map((f) => f.pts[0]![1]));
+        const open = g.gates!.map(({ pts: [p, q] }) => { expect(Math.abs(p[1] - z)).toBeLessThan(0.3); return Math.atan2(p[1] - q[1], Math.abs(p[0] - q[0])) * 57.3; });
+        expect(open.map(Math.round)).toEqual([60, 78, 78]);
+        // into its own opening, with room beside it, and the fences as they were
+        const [path] = g.gates!, s = g.strips.find((x) => x.kind === 'path' && x.b[1] > z)!;
+        expect(Math.abs(path!.pts[1][0] - s.b[0])).toBeLessThan(Math.abs(path!.pts[0][0] - s.b[0]));
+        expect(g.fences).toEqual(bare.g.fences);
+        const [a, b] = [g, bare.g].map((o) => gardenGeo(t, [o])!);
+        expect(a!.collider).toEqual(b!.collider);
+        expect(a!.things!.attributes.position!.array.length).toBeGreaterThan(b!.things!.attributes.position!.array.length);
     });
     it('has a hedge right behind a fence or a row of stones, where one was seen', () => {
         const { g } = plan({ street: [{ fence: 0.8, rails: true, behind: 1.1, m: 1 }] }), z = (k: string) => Math.max(...g.fences.filter((f) => f.kind === k && f.pts[0]![1] > 15).map((f) => f.pts[0]![1]));

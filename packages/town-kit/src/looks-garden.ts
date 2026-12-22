@@ -8,6 +8,10 @@ export type Paving = 'asphalt' | 'gravel' | 'slabs' | 'blocks';
  *  this colour. */
 export type Fence = { fence: number; colour?: string; rails?: true; iron?: true; mesh?: true; on?: { wall: number; colour?: string }; pillars?: string };
 
+/** A gate in the opening of a path, a drive or a piece left open, `h` metres high: of boards, or `iron`; one leaf, before a drive two
+ *  (`leaves`). It stands ajar, swung in, and is not solid: nobody is shut out. */
+export type Gate = { h: number; colour?: string; iron?: true; leaves?: 1 | 2 };
+
 /** What stands along a street. Heights in metres. */
 export type Edging =
   | { hedge: number }
@@ -20,11 +24,11 @@ export type Stretch = { m: number } & (
   /** flowers at the street's edge */
   | { bed: number }
   /** paved from the street to the house, or `deep` metres in: a drive, a forecourt. It lies before the garage door when there is one to lie before */
-  | { drive: Paving; deep?: number }
+  | { drive: Paving; deep?: number; gate?: Gate }
   /** a path to the front door */
-  | { path: Paving }
+  | { path: Paving; gate?: Gate }
   /** lawn, open to the street */
-  | { open: true });
+  | { open: true; gate?: Gate });
 
 export type PlantKind = 'fruit' | 'leafy' | 'birch' | 'spruce' | 'pine' | 'thuja' | 'bush' | 'flowers' | 'bins' | 'shed' | 'mailbox' | 'mailboxes' | 'stone';
 

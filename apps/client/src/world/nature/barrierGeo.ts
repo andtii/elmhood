@@ -84,7 +84,7 @@ function posts(pts: XZ[], spacing: number): XZ[] {
     return out;
 }
 
-export type Barrier = NonNullable<GenTile['barriers']>[0] & { /** what its colours come from (default: its id and place) */ seed?: string; /** a fence's wall under it, and the pillars it stands between */ on?: { wall: number; colour?: string }; pillars?: string };
+export type Barrier = NonNullable<GenTile['barriers']>[0] & { /** what its colours come from (default: its id and place) */ seed?: string; /** a fence's wall under it, and the pillars it stands between */ on?: { wall: number; colour?: string }; pillars?: string; /** a gate's leaf, from its hinge to its free end: with a stouter post at the hinge, and not solid */ gate?: boolean };
 
 /** What a pane of bars says in its uvs, for the material that cuts the space between them away (materials.ts `BARS`): u from here on, in metres. */
 export const BARS_U = 10;
@@ -134,6 +134,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             const metal = b.material === 'metal' || /chain|metal|mesh|railing|bars/.test(b.type ?? '');
             // painted white, falu red, or bare wood gone grey-brown
             const wood = b.colour ? paint(hex(b.colour)) : metal ? hsl(0.55, 0.05, 0.42) : r() < 0.35 ? hsl(0.1, 0.08, 0.86) : paint(r() < 0.5 ? picked(0.02, 0.5, 0.31) : picked(0.08, 0.16, 0.45));
+            if (b.gate) { const p = b.pts[0], y = H(p); obox(rest, null, [p[0] - 0.045, p[1]], [p[0] + 0.045, p[1]], y - 0.2, y - 0.2, y + h + 0.1, y + h + 0.1, 0.045, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
             // (what it stands on: its own height is what is left over it)
             const foot = b.on ? b.on.wall + 0.03 : 0, net = b.type === 'net', iron = net || b.type === 'iron', stone = b.pillars && hex(b.pillars);
             if (b.on) wall(b.pts, b.on.wall, 0.11, hex(b.on.colour ?? '#a3a19a'), () => 1, false);
@@ -144,7 +145,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             if (iron) {
                 if (!stone) for (const p of posts(b.pts, 2.5)) { const y = H(p); obox(rest, null, [p[0] - 0.02, p[1]], [p[0] + 0.02, p[1]], y + foot - 0.1, y + foot - 0.1, y + h, y + h, 0.02, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
                 for (const [a, c] of pieces(b.pts, 3)) pane(net, rest, a, c, H(a), H(c), foot, h, wood);
-                for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, b.on ? 0.11 : 0.08);
+                if (!b.gate) for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, b.on ? 0.11 : 0.08);
                 continue;
             }
             const ps = posts(b.pts, metal ? 2.5 : 2);
@@ -158,7 +159,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
                     obox(rest, null, a, c, ya + 0.08, yc + 0.08, ya + own * 0.9, yc + own * 0.9, 0.012, wood.clone().multiplyScalar(0.92));
                 }
             }
-            for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, 0.08);
+            if (!b.gate) for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, 0.08);
         } else if (b.kind === 'guard_rail') {
             const steel = hsl(0.55, 0.06, 0.62);
             for (const p of posts(b.pts, 2)) { const y = H(p); obox(rest, null, [p[0] - 0.06, p[1]], [p[0] + 0.06, p[1]], y - 0.2, y - 0.2, y + h - 0.05, y + h - 0.05, 0.06, steel.clone().multiplyScalar(0.8)); }
