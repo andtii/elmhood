@@ -6,14 +6,14 @@
 // the others follow (docs/design/physics.md, stage c).
 import { component } from 'sigx';
 import { useTimedFrame } from '../../meter/timing.ts';
-import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { tileBounds, parseTileId } from '@elmhood/protocol';
 import { streetData, tileData } from '../../world/tileIndex.ts';
 import { heightAt } from '../../world/terrain.ts';
-import { firstThrow, THROWS } from '../../world/nearShadows.ts';
+import { inView, mayBeInView, mayThrow } from '../../world/asSeen.ts';
+import { firstThrow } from '../../world/nearShadows.ts';
 import { onTick, alpha, stats } from '../loop.ts';
 import { debug, PROBE } from '../debug.ts';
 import { KINDS, propGeometry, type PropKind } from './kinds.ts';
@@ -37,13 +37,15 @@ function mounted(id: string, solid = false): boolean {
 }
 
 export const Props = component((ctx) => {
-    const rapier = useRapier(), three = useThree();
+    const rapier = useRapier();
     const R = rapier.rapier!;
     const root = new Group();
     root.name = 'props';
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
     const meshes = new Map<PropKind, InstancedMesh>(), throwing = new Map<PropKind, number>();
     const geos = KIND_LIST.map((k) => propGeometry(k));
+    /** no part of one is farther from its middle than this (m), nor from where it was a tick ago */
+    const reach = new Map(KIND_LIST.map((k, i) => { const g = geos[i]!; g.computeBoundingSphere(); return [k, g.boundingSphere!.center.length() + g.boundingSphere!.radius + 1] as const; }));
     const grow = (k: PropKind, need: number) => {
         const old = meshes.get(k);
         if (old && old.instanceMatrix.count >= need) return old;
@@ -132,11 +134,10 @@ export const Props = component((ctx) => {
 
     const m4 = new Matrix4(), pos = new Vector3(), to = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), one = new Vector3(1, 1, 1);
     const n = new Map<PropKind, number>();
-    useTimedFrame('föremål', () => {
+    const write = () => {
         const a = alpha();
         for (const k of KIND_LIST) n.set(k, 0);
-        const cam = three.camera!.position;
-        // those near enough to throw a shadow first
+        // those that throw a shadow into the map first, then the others in view
         const draw = (p: Prop) => {
             const i = n.get(p.kind)!;
             const mesh = grow(p.kind, i + 1);
@@ -146,20 +147,24 @@ export const Props = component((ctx) => {
             mesh.setMatrixAt(i, m4.compose(pos, qa, one));
             n.set(p.kind, i + 1);
         };
-        const throws = (p: Prop) => { const dx = p.curr[0] - cam.x, dz = p.curr[2] - cam.z; return dx * dx + dz * dz < THROWS * THROWS; };
+        const throws = (p: Prop) => mayThrow(p.curr[0], p.curr[1], p.curr[2], reach.get(p.kind)!);
         for (const p of props.values()) if (throws(p)) draw(p);
         for (const k of KIND_LIST) throwing.set(k, n.get(k)!);
-        for (const p of props.values()) if (!throws(p)) draw(p);
+        for (const p of props.values()) if (!throws(p) && mayBeInView(p.curr[0], p.curr[1], p.curr[2], reach.get(p.kind)!)) draw(p);
         for (const k of KIND_LIST) {
             const mesh = meshes.get(k);
             if (!mesh) continue;
             mesh.count = n.get(k)!;
+            mesh.visible = mesh.count > 0;
             mesh.instanceMatrix.needsUpdate = true;
         }
-    });
+    };
+    useTimedFrame('föremål', write);
+    // (and once more right before the picture, when the camera has turned or jumped since)
+    const unseen = inView(write);
 
     ctx.onUnmounted(() => {
-        off(); offPre();
+        off(); offPre(); unseen();
         onBodyMessages(null);
         hooks.touched = null;
         for (const list of spawned.values()) for (const p of list) drop(rapier.world, p);
