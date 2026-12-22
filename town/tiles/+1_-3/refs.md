@@ -1,4 +1,4 @@
-# Tile +1_-3: Radhusvägen and Dalgatan
+# Tile +1_-3: Radhusvägen, Dalgatan and Östergatan
 
 How the houses look is in `looks.ts`: one line a house, and for a terrace what each home has of its own (`each`), from
 the left as seen from the street.
@@ -7,7 +7,7 @@ the left as seen from the street.
 
 - Google Street View, looked at in the browser on 2026-12-22. Radhusvägen: pictures from May 2026. Dalgatan: from May
   2026 but for `w1409184800`, `w1409184796`, `w1409184792`, `w1409340104`, `w1409340100` and `w1409340105`: June 2011 (they
-  may have changed since). Nothing was
+  may have changed since). Östergatan and the corner of Tallgatan: May 2026. Nothing was
   downloaded, traced or committed (AGENTS.md, section 5). Colours and lengths are by eye.
 - Outlines: OpenStreetMap. Walls' heights, roofs' heights and ridges: Lantmäteriet's laser, where it could measure.
 
@@ -53,6 +53,22 @@ street and the way in at the side, the east side with the long side to it.
 | `w1409229453`, garage `w1409239438` | Cream-yellow render, glossy black tiles, a wide dormer; the garage black |
 | `w1409229446`, garage `w1409239439` | White render, blue boards in the gables, black tiles, a gabled projection with a round window; the garage blue |
 
+### Östergatan
+
+The west side, most of them with the long side to the street, rooms in the roof over a cellar.
+
+| Building | What it is |
+|---|---|
+| `w1409347765`, garage `w1409347768` | From the north: cream render, orange-red tiles, a low wide dormer, a white door up six steps |
+| `w1409347769` | Grey boards, dark mossy tiles, a black door |
+| `w1409347764` | Pale grey render, near-black tiles, a dormer, a small window each side of the white door |
+| `w1409347763` | Grey render, grey tiles, the door in the north gable |
+| `w1409347762`, garage `w1409347770` | Blue-grey boards, small panes, a black door in the north gable; the garage dark grey, almost flat |
+| `w1409347761` | The corner of Tallgatan: white render, ochre boards in the gables and the dormer, four windows in a row in the gable to Tallgatan |
+| `w1409528015`, garage `w1409347795` | The other corner: one low storey, white brick, an angled plan, the brown door to Tallgatan up broad steps |
+| `w1409627124`, garage `w1409527510` | Pale olive boards, orange-red tiles, a gabled dormer, a door in the north gable under a balcony |
+| `w1409228009` | The garage of `w1409228006` in tile +1_-4 (Dalgatan): white render, red-brown tiles |
+
 ## The gardens towards the street
 
 "South side" is where the drive lies in the plot.
@@ -86,6 +102,14 @@ street and the way in at the side, the east side with the long side to it.
 | `w1409228012` | mossy fieldstone wall 0.75 m | north side, 5 m, gravel | a dark red tree to the south |
 | `w1409229453` | black three-rail fence 0.9 m | north side, 6.5 m, gravel | a big rhododendron by the south wall |
 | `w1409229446` | white pickets 0.9 m | north side, 6 m, asphalt | paving by the steps |
+| `w1409347765` | black iron fence between grey pillars 1 m, a gap before the door | north side, 3.3 m, gravel | lawn, two white rhododendrons, a tall hedge to the north |
+| `w1409347769` | a row of small new conifers 0.6 m | north side, 8 m, gravel | young lawn, slabs along the front, a dark cypress behind |
+| `w1409347764` | black iron fence between stone pillars 1.1 m, a double gate under an arch of climbers | south side, 4.5 m, gravel | lawn, slabs to the steps, columnar conifers, a small tree |
+| `w1409347763` | low grey wall with black railings, a gap by the north corner | south side, 3 m, asphalt, with gravel beside it | lawn, a small red-flowering tree |
+| `w1409347762` | dense conifer hedge 2.1 m | north side, 5.5 m, pale slabs | a strip of lawn, a big round tree by the garage |
+| `w1409347761` | two lying ochre boards between brick posts 0.9 m, along Tallgatan too | north side, 4 m, gravel | lawn, a pruned small tree at the corner, a cypress behind |
+| `w1409528015` | low dry-stone wall 0.5 m along both streets | not seen | broad steps from Tallgatan, birches, a lilac, two dark-red maples |
+| `w1409627124` | clipped beech hedge 1.7 m on a low wall | north side, 7 m, gravel | lawn, a dark-red small tree |
 
 ## Different from life
 
@@ -108,6 +132,11 @@ street and the way in at the side, the east side with the long side to it.
 - `w1409339888` has a flat-roofed garage at its back to the north and `w1409339889` a raised deck before the set-back wing: not drawn.
 - The solar panels on `w1409241338`'s southernmost home are left out.
 - Trims and doors take the nearest of the shared palettes.
+- Östergatan: `w1409347769`'s low additions at both ends aren't on the map and are left out, as is `w1409347763`'s glazed veranda
+  over a sunk garage. `w1409347762`'s bay is a wide window of three panes, `w1409347761`'s flat sheds aren't there.
+- `w1409528015` is red brick to Östergatan and white to Tallgatan: here all is white. Its birches and lilac on Östergatan are left out.
+- `w1409347764`'s arch and gate, the railings on `w1409347763`'s wall and the roofed veranda on `w1409347761`'s gable are left out.
+- The laser took `w1409347764`'s walls 1.5 m higher than they are seen (its dormer, likely): they go by eye.
 
 ## Guessed
 
@@ -117,9 +146,12 @@ street and the way in at the side, the east side with the long side to it.
 - The left half of `w1409339888`'s front, behind the trees.
 - The front doors of `w1409230980`, `w1409339889`, `w1409339849` and `w1409242437`'s southernmost home.
 - How far each stretch of a garden's edge runs, and the sizes of trees and shrubs.
+- What runs along the street south of `w1409627124`'s hedge (open lawn here), and the wall `w1409347765`'s fence goes on along to the north.
+- That `w1409347768`'s, `w1409228009`'s and `w1409347795`'s doors are where they stand: the first stood open, the others weren't seen.
 
 ## Not seen from the street: a photo would tell
 
 - The backs of all of them, and most side walls.
 - How the southern houses on Dalgatan look today.
 - What the terraces' carports hide, and whether the wing north of `w1409242437` is a home of its own.
+- `lm3911_5959` between `w1409347764` and `w1409347763`: not looked at yet. It has the generator's look.
