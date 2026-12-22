@@ -103,6 +103,12 @@ function driveway(b: GenBuilding, f: WallFacade, front: { nx: number; nz: number
     return f.open ? { at: before(wallsOf(walls, b)[f.open.edge]!.w, (f.open.a0 + f.open.a1) / 2), w: Math.min(5.2, f.open.a1 - f.open.a0) } : null;
 }
 
+/** Of the four ways a house's walls look (`wall`: out of one of them), the one nearest a compass bearing. */
+function towards(bearing: number, wall: { nx: number; nz: number }): { nx: number; nz: number } {
+    const t = (bearing * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), { nx, nz } = wall;
+    return [{ nx, nz }, { nx: -nz, nz: nx }, { nx: nz, nz: -nx }, { nx: -nx, nz: -nz }].reduce((p, q) => (q.nx * x + q.nz * z > p.nx * x + p.nz * z + 1e-6 ? q : p));
+}
+
 export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t)): Garden[] {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id));
@@ -114,7 +120,8 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const door = f && frontDoor(b, f);
         if (!door) continue;
         const r = (salt: string) => chance(b.id, salt);
-        const { nx, nz } = door, rx = -nz, rz = nx; // out of the front, and along it
+        // out of the front, and along it: the front door's side, but before a garden that was seen the side to the street (`front`), wherever the door is
+        const { nx, nz } = b.garden && b.front !== undefined ? towards(b.front, door) : door, rx = -nz, rz = nx, turned = nx !== door.nx || nz !== door.nz;
         const P = (a: number, o: number): XZ => [c[0] + rx * a + nx * o, c[1] + rz * a + nz * o];
         const along = b.footprint.map(([x, z]) => (x - c[0]) * rx + (z - c[1]) * rz), outw = b.footprint.map(([x, z]) => (x - c[0]) * nx + (z - c[1]) * nz);
         const a0 = Math.min(...along), a1 = Math.max(...along), o0 = Math.min(...outw), o1 = Math.max(...outw);
@@ -147,9 +154,9 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         }
         const { minX, maxX, minZ, maxZ } = t.bounds;
         for (const l of [[minX + 0.3, 0, 1, 0], [maxX - 0.3, 0, -1, 0], [0, minZ + 0.3, 0, 1], [0, maxZ - 0.3, 0, -1]]) clip({ x: l[0], z: l[1], nx: l[2], nz: l[3], tag: 'side' });
-        const from: XZ = [door.x + nx * 0.3, door.z + nz * 0.3];
+        const from: XZ = [door.x + door.nx * 0.3, door.z + door.nz * 0.3];
         /** The first metre out of the door, where the plot has no room for the path: waysOut leads it on to the street. */
-        const step: Strip = { a: from, b: [from[0] + nx, from[1] + nz], w: 1.2, kind: 'path', v: r('path') }, open = !near.inHouse(...step.b) && !near.onPaving(...step.b);
+        const step: Strip = { a: from, b: [from[0] + door.nx, from[1] + door.nz], w: 1.2, kind: 'path', v: r('path') }, open = !near.inHouse(...step.b) && !near.onPaving(...step.b);
         if (ring.length < 3 || ringArea(ring) < b.area + 60 || !inRing(ring, c[0], c[1])) {
             if (open) out.push({ id: b.id, plot: b.footprint, fences: [], strips: [step], things: [] });
             continue;
@@ -183,12 +190,12 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const gates: { p: XZ; w: number }[] = [], pavements = sides.near([c[0] - 45, c[1] - 45, c[0] + 45, c[1] + 45]);
         const to = street && ahead(from, nx, nz, 16);
         // a drive beside the house, on the side with room, or up to its own garage
-        const own = driveway(b, f, door, site), said = seen && planSeen(b, frontOf(b, nx, nz), [door.x, door.z], own?.at, near, pavements, whole, r);
+        const own = driveway(b, f, door, site), said = seen && planSeen(b, frontOf(b, nx, nz), door, turned && own?.port ? undefined : own?.at, near, pavements, whole, r);
         if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(step); }
         else if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
         else if (open) g.strips.push(step);
         const garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
-        const spot = own?.port ? [{ x: own.at[0] - nx * 2.8, z: own.at[1] - nz * 2.8, r: 2.6 }] : [];
+        const spot = own?.port ? [{ x: own.at[0] - door.nx * 2.8, z: own.at[1] - door.nz * 2.8, r: 2.6 }] : [];
         if (!said && to && (own || r('drive') < 0.75)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
             const a = s > 0 ? a1 + 2.1 : a0 - 2.1;
             const wide = own?.w ?? 2.8;
