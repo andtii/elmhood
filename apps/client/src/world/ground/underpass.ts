@@ -83,7 +83,10 @@ function onStairs(x: number, z: number): boolean {
 }
 
 class Draw {
-    constructor(private t: GenTile, private b: SurfaceBuilder) {}
+    // (Plain fields, not parameter properties: Node runs this file as it is, only without its types.)
+    private t: GenTile;
+    private b: SurfaceBuilder;
+    constructor(t: GenTile, b: SurfaceBuilder) { this.t = t; this.b = b; }
 
     ground(x: number, z: number) { return sampleGrid(this.t.terrain[0], x, z); }
 

@@ -2,7 +2,7 @@
 // tile's gardens are laid out as the game does it, and where a path or a drive leaves the tile the next one is asked, by the same rules,
 // whether it comes to a street there. A seen garden that reaches over an edge is laid out by what stands on both sides. Printed as JSON by tile; the client's build runs it beside the rest (vite.config.ts `edgeWays`).
 //
-//   node --experimental-transform-types tools/scripts/edgeWays.ts
+//   node tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
 import { chance, isVilla, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';

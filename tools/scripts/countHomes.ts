@@ -3,8 +3,8 @@
 // say nothing, the outline stays whole until somebody has seen it (`homes` in looks.ts, which always wins). What is found is written to
 // packages/town-kit/src/homes-counted.ts, so a page has nothing to count. Run it after the tiles' buildings have changed:
 //
-//   node --experimental-transform-types tools/scripts/countHomes.ts           writes the file
-//   node --experimental-transform-types tools/scripts/countHomes.ts --list    shows what it finds, and how it does on the known rows
+//   node tools/scripts/countHomes.ts           writes the file
+//   node tools/scripts/countHomes.ts --list    shows what it finds, and how it does on the known rows
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { axisOf, homesOf } from '../../packages/town-kit/src/split-rows.ts';
