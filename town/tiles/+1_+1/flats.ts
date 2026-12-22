@@ -52,7 +52,7 @@ export function flats(s: Site, o: FlatsOptions) {
                     continue;
                 }
                 glaze(w, a, y + 0.85, 1.5, 1.35, { frame: o.frame, cols: 2, sill: o.trim });
-                if (o.panel) for (const e of [-1, 1]) w.block(a + e * 1.08 - 0.28, a + e * 1.08 + 0.28, y + 0.85, y + 2.2, 0, 0.03, o.panel);
+                if (o.panel) for (const e of [-1, 1]) if (k || !doors.some((d) => Math.abs(d - a - e * 1.08) < 1.05)) w.block(a + e * 1.08 - 0.28, a + e * 1.08 + 0.28, y + 0.85, y + 2.2, 0, 0.03, o.panel);
             }
         });
         for (const d of doors) {
