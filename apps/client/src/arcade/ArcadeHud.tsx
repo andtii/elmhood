@@ -5,6 +5,7 @@ import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { TOUCH } from '../device.ts';
 import type { Pad } from './games/types.ts';
+import { PROBE } from '../physics/debug.ts';
 import { arcadePress, arcadeUi } from './store.ts';
 import type { Practice, Session } from './session.ts';
 import './arcade.css';
@@ -50,7 +51,7 @@ export const ArcadeHud = component<{ practice?: Practice }>((ctx) => {
         generation++;
         session?.dispose();
         session = null;
-        if (import.meta.env.DEV) Object.assign((window as unknown as { __arcade?: object }).__arcade ?? {}, { session });
+        if (PROBE) Object.assign((window as unknown as { __arcade?: object }).__arcade ?? {}, { session });
     };
     const sync = () => {
         const id = arcadeUi.open ? arcadeUi.game : '';
@@ -66,7 +67,7 @@ export const ArcadeHud = component<{ practice?: Practice }>((ctx) => {
             if (!create || !active()) return;
             session = create();
             session.onClose = close;
-            if (import.meta.env.DEV) Object.assign((window as unknown as { __arcade?: object }).__arcade ?? {}, { session });
+            if (PROBE) Object.assign((window as unknown as { __arcade?: object }).__arcade ?? {}, { session });
             st.v++;
         }).catch(error => {
             if (!active()) return;

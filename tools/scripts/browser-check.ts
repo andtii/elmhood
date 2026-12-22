@@ -57,6 +57,10 @@
 //                a deploy: the round is asked for (the `games` order), the server is stopped and a
 //                new one started and given the round back (`restore`), and A's page, reconnecting
 //                by itself, is back in it on the same hole (gameSave.ts); so is B, at a pool table
+//      arcade    in Lokstallarna A walks up to a machine of each game (or only of those --cabinets, or the
+//                changed files, name), X opens it: it loads, draws in 3D where it has a 3D view, Space starts
+//                it, a held key reaches the game, the picture moves, nothing goes to the console as an
+//                error, and Esc walks away
 //      bus       A opens the game a little before a town bus leaves its first stop (?buses=H), walks
 //                to its front door, gets on ("Stig på"), sits down ("Sätt dig"), rides it at least
 //                50 m along its route, seated and inside it, sees it from outside and back, presses stop ("Stopp") and is put off
@@ -67,8 +71,10 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only load,sky,context,walk,...,map,online,identity,chat,hud,events,bike,radio,ambience,mic,crossing,folk,match,lobby,bus,version,resume,restart] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only <step>,...] [--cabinets <game>,...] [--changed <ref>] [--out <dir>] [--slow <k>] [--keep]
 //
+// The steps and which of them a change needs: browser-steps.ts. --changed origin/main runs those of the files
+// changed since then (committed or not); without it, or --only, every step runs.
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
 // Ports: the client on 6180 + slot, the server on 9080 + slot (slot from .worktree.json, 0 in
@@ -91,6 +97,10 @@ import { inRing } from '../../packages/protocol/src/ring.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
 import { opt } from './args.ts';
+import { committedChanges, workingChanges } from './changed.ts';
+import { STEPS, stepsFor, type Step } from './browser-steps.ts';
+import { arcade } from '../../town/tiles/-1_-2/arcade.ts';
+import { standOf } from '../../apps/client/src/arcade/reach.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const argv = process.argv.slice(2);
@@ -100,9 +110,13 @@ const CLIENT_PORT = Number(process.env.ELMHOOD_CHECK_CLIENT_PORT ?? 6180 + slot)
 const SERVER_PORT = Number(process.env.ELMHOOD_CHECK_SERVER_PORT ?? 9080 + slot);
 const CLIENT = `http://127.0.0.1:${CLIENT_PORT}`;
 const OUT = resolve(opt('out') ?? join(ROOT, 'browser-check-out'));
-const ONLY = opt('only')?.split(',');
+const changedSince = opt('changed');
+/** The steps the changed files need; null: not asked for. */
+const plan = changedSince ? stepsFor(((c) => c && [...c, ...workingChanges()])(committedChanges(changedSince))) : null;
+const ONLY = opt('only')?.split(',') ?? plan?.steps;
+for (const s of ONLY ?? []) if (!(STEPS as readonly string[]).includes(s)) throw new Error(`no step "${s}": ${STEPS.join(', ')}`);
 const SLOW = Number(opt('slow') ?? 1);
-const want = (name: string) => !ONLY || ONLY.includes(name);
+const want = (name: Step) => !ONLY || ONLY.includes(name);
 /** The station square, where new players start (apps/client/src/state.ts HOME). */
 const HOME: XZ = [74, -60];
 
@@ -1492,6 +1506,90 @@ async function checkLobby(a: P) {
     }
 }
 
+/** Lokstallarna's first machine of each game. */
+function machines() {
+    const hall = arcade(JSON.parse(readFileSync(join(ROOT, 'town/tiles/-1_-2/tile.gen.json'), 'utf8')))!;
+    return new Map([...hall.machines].reverse().map((m) => [m.game, m]));
+}
+
+/** What the arcade leaves on the page (arcade/Arcade.tsx, ArcadeHud.tsx), as far as the check reads it. */
+type Cabinet = {
+    ui: { near: string; game: string; open: boolean };
+    session: { id: string; phase: string; module?: unknown; view?: unknown; canvas: HTMLCanvasElement; game: { step(pad: { right: boolean }, hit: unknown): void } } | null;
+};
+const cabinet = <T>(p: P, fn: (c: Cabinet) => T): Promise<T> => p.page.evaluate((src) => {
+    const c = (window as unknown as { __arcade?: Cabinet }).__arcade;
+    if (!c) throw new Error('window.__arcade is missing');
+    return (0, eval)(`(${src})`)(c);
+}, fn.toString()) as Promise<T>;
+
+/** The open machine's screen as it draws it: brightness spread, colours, and a small grey copy to compare with. */
+const cabinetPicture = (p: P) => p.page.evaluate(() => new Promise<{ spread: number; colours: number; grey: number[] }>((done) => {
+    // asked for after the machine's own frame, so it runs after it, while a WebGL canvas still holds the picture
+    requestAnimationFrame(() => {
+        const from = (window as unknown as { __arcade: Cabinet }).__arcade.session!.canvas;
+        const g = new OffscreenCanvas(120, 90).getContext('2d')!;
+        g.drawImage(from, 0, 0, 120, 90);
+        const d = g.getImageData(0, 0, 120, 90).data, grey: number[] = [], seen = new Set<number>();
+        for (let i = 0; i < d.length; i += 4) {
+            grey.push(Math.round(0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!));
+            seen.add(((d[i]! >> 4) << 8) | ((d[i + 1]! >> 4) << 4) | (d[i + 2]! >> 4));
+        }
+        const mean = grey.reduce((x, y) => x + y, 0) / grey.length;
+        done({ spread: Math.sqrt(grey.reduce((x, y) => x + (y - mean) ** 2, 0) / grey.length), colours: seen.size, grey });
+    });
+}));
+
+/** A plays the machines the change is about (every game's, when it isn't about some), one after the other. */
+async function checkArcade(a: P) {
+    const all = machines();
+    const games = opt('cabinets')?.split(',') ?? plan?.cabinets ?? [...all.keys()];
+    for (const game of games) {
+        const m = all.get(game), t = Date.now(), errs = a.errors.length;
+        if (!m) { report('arcade', false, `${game}: no machine in Lokstallarna plays it`); continue; }
+        try {
+            const [x, z] = standOf(m);
+            await place(a, [x, z], Math.atan2(m.fx, m.fz));
+            await until(`"Spela" at ${game}'s machine`, 60000, () => cabinet(a, (c) => c.ui.game).then((g) => g === game));
+            await a.page.keyboard.press('KeyX');
+            // a machine that can't be opened says so in the console and shuts again
+            const opened = async (what: string, ms: number, fn: () => Promise<boolean>) => until(what, ms, async () => {
+                if (a.errors.length > errs) throw new Abort(`${what}: ${a.errors[errs]}`);
+                return fn();
+            }, 100);
+            await opened(`${game} to load`, 60000, () => cabinet(a, (c) => c.session?.phase ?? '').then((p) => p === 'ready'));
+            const three = await cabinet(a, (c) => ({ id: c.session!.id, needs: !!c.session!.module, has: !!c.session!.view }));
+            const title = await cabinetPicture(a);
+            await a.page.keyboard.press('Space');
+            await opened(`${game} to start`, 30000, () => cabinet(a, (c) => c.session!.phase).then((p) => p === 'play'));
+            // what the game is stepped with from here on
+            await cabinet(a, (c) => {
+                const g = c.session!.game as Cabinet['session'] extends infer S ? NonNullable<S>['game'] & { stepSeats?: (pads: ({ right: boolean } | null)[], hits: unknown[]) => void } : never;
+                const seen = { steps: 0, right: 0 };
+                (window as unknown as { __steps: typeof seen }).__steps = seen;
+                const step = g.step.bind(g), seats = g.stepSeats?.bind(g);
+                g.step = (pad, hit) => { seen.steps++; if (pad.right) seen.right++; step(pad, hit); };
+                if (seats) g.stepSeats = (pads, hits) => { seen.steps++; if (pads[0]?.right) seen.right++; seats(pads, hits); };
+            });
+            const before = await cabinetPicture(a);
+            await a.page.keyboard.down('ArrowRight');
+            const steps = await opened(`${game} to take a held key for half a second`, 30000, () => a.page.evaluate(() => (window as unknown as { __steps: { right: number } }).__steps.right > 30)).finally(() => a.page.keyboard.up('ArrowRight'));
+            const now = await cabinetPicture(a);
+            const moved = now.grey.filter((v, i) => Math.abs(v - before.grey[i]!) > 8).length;
+            await a.page.keyboard.press('Escape');
+            await opened(`${game} to close`, 10000, () => cabinet(a, (c) => !c.ui.open && !c.session));
+            const drawn = [title, now].every((q) => q.spread > 8 && q.colours > 12);
+            report('arcade', steps && three.id === game && three.has === three.needs && drawn && moved > 20 && a.errors.length === errs,
+                `${game} (${m.id}): opened with X${three.needs ? `, its 3D view ${three.has ? 'drawn' : 'MISSING'}` : ''}; brightness spread ${title.spread.toFixed(0)} on the title, ${now.spread.toFixed(0)} in play (>8), ${title.colours} and ${now.colours} colours (>12); Space started it, → reached the game, ${moved} of ${now.grey.length} points of the picture changed meanwhile (>20); `
+                + `${a.errors.length === errs ? 'no errors' : a.errors.slice(errs).join('; ')}; Esc closed it; ${((Date.now() - t) / 1000).toFixed(0)} s`);
+        } catch (e) {
+            report('arcade', false, `${game}: ${(e as Error).message}`);
+            // the next machine is tried on a fresh page
+            await close(a);
+        }
+    }
+}
+
 /** A spot on a path or street in tile `id` nearest its hand-made buildings (whose chunks load only near it). */
 function handMadeSpot(id: string): XZ {
     const t = JSON.parse(readFileSync(join(ROOT, `town/tiles/${id}/tile.gen.json`), 'utf8')) as { roads: { pts: XZ[] }[]; buildings: { id: string; footprint: XZ[] }[] };
@@ -1961,6 +2059,8 @@ async function finish(code: number) {
     finishing = true;
     clearTimeout(watchdog);
     for (const p of pages) for (const e of p.errors) report('errors', false, `${p.name}: ${e}`);
+    // a step that was to run and said nothing has not been checked (a run that broke off says why itself)
+    if (!results.some((r) => !r.ok)) for (const s of STEPS) if (want(s) && !results.some((r) => r.name === s)) report(s, false, 'the step did not run');
     if (!pages.some((p) => p.errors.length)) report('errors', true, `no uncaught errors or console errors on ${pages.length} page(s) (allowed: ${ALLOWED.map((x) => x.why).join('; ')})`);
     const failed = code !== 0 || results.some((r) => !r.ok);
     for (const p of pages) {
@@ -1977,6 +2077,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => finish(1
 
 try {
     for (const k of ['tree', 'lamp', 'wall'] as const) if (!runs[k]) throw new Error(`browser-targets found no clear run at a ${k} in tile +0_+0`);
+    log(`steps: ${STEPS.filter(want).join(', ')}${plan && !opt('only') ? `\n  for what has changed since ${changedSince}:\n    ${plan.why.join('\n    ')}` : ''}`);
     await serve();
     if (want('pages')) await checkPages();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
@@ -2033,6 +2134,7 @@ try {
     if (want('events')) await checkEvents(a);
     if (want('history')) await checkHistory(a);
     if (want('lobby')) await checkLobby(a);
+    if (want('arcade')) await checkArcade(a);
     // it opens the page anew, with the buses' clock set
     if (want('bus')) await checkBus(a);
     // it reloads the page and closes it

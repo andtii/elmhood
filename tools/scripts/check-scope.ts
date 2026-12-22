@@ -2,39 +2,14 @@
 // Changed files = committed since merge-base with main + staged/unstaged + untracked.
 //
 //   node tools/scripts/check-scope.ts [--base <ref>] [--branch <name>]
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { committedChanges, git, splitZ, tryGit, workingChanges } from './changed.ts';
 import { checkScope, sitePlace, type Deletions, type TownTiles } from './scope.ts';
 import { areaKey, townTiles } from '../pipeline/src/town-tiles.ts';
-
-function git(args: string[]): string {
-  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-}
-
-function tryGit(args: string[]): string | null {
-  try { return git(args); } catch { return null; }
-}
-
-const splitZ = (s: string) => s.split('\0').filter((x) => x.length > 0);
 
 function currentBranch(): string {
   // symbolic-ref works on an unborn branch too; fails on detached HEAD.
   return tryGit(['symbolic-ref', '--short', 'HEAD'])?.trim() ?? 'HEAD';
-}
-
-function committedChanges(base: string): string[] {
-  const mb = tryGit(['merge-base', 'HEAD', base])?.trim();
-  if (!mb) {
-    console.warn(`check:scope: no merge-base between HEAD and ${base}; checking only uncommitted files.`);
-    return [];
-  }
-  return splitZ(git(['diff', '--name-only', '--no-renames', '-z', mb, 'HEAD']));
-}
-
-function workingChanges(): string[] {
-  // -z: NUL-separated, unquoted paths. --no-renames: report old and new path separately.
-  const out = git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all']);
-  return splitZ(out).map((e) => e.slice(3));
 }
 
 /** The files the base has that are gone here, and origin/main's border and sites to judge them by (scope.ts).
@@ -72,7 +47,9 @@ function main() {
     process.exit(0);
   }
 
-  const files = [...committedChanges(base), ...workingChanges()];
+  const committed = committedChanges(base);
+  if (!committed) console.warn(`check:scope: no merge-base between HEAD and ${base}; checking only uncommitted files.`);
+  const files = [...(committed ?? []), ...workingChanges()];
   const { lane, violations } = checkScope(branch, files, regionTowns(), vehicleFolders(), deletions(base));
 
   if (lane === 'unknown') {

@@ -95,6 +95,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -113,7 +115,11 @@ jobs:
       # doesn't start without them, and apt gets 90 s, twice
       - name: Headless browser
         run: bash tools/scripts/ci-browser.sh
-      - run: pnpm check:browser
+      # a pull request: the steps for the files it changes (tools/scripts/browser-steps.ts, which runs
+      # everything for what it doesn't know); on main and by hand: every step
+      - run: pnpm check:browser ${BASE_REF:+--changed "origin/$BASE_REF"}
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - name: Upload screenshots and console logs
         if: failure()
         uses: actions/upload-artifact@v4
