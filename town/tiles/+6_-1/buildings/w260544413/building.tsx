@@ -173,14 +173,14 @@ export default detail('IKEA Älmhult', (s) => {
         s.signs.on(bay, a, yard + 3.4, 0.7, 0.7, 0.06, { text: t, fg: '#f2f2f0' });
     }
     clad(bay, BAYTOP, 0, BAY, 0.4, BLUE_LOW); bay.done(); cap(bay, BAYTOP);
-    frameBox(m, f, GU - BAY, GU, YV - BAYOUT, YV, BAYTOP - 0.1, BAYTOP, ROOF);
+    frameBox(m, f, GU - BAY + 0.02, GU - 0.02, YV - BAYOUT, YV, BAYTOP - 0.1, BAYTOP, ROOF);
     for (const [u, nu] of [[GU, 1], [GU - BAY, -1]]) m.quad(f.P(u, YV, -4), f.P(u, YV - BAYOUT, -4), f.P(u, YV - BAYOUT, BAYTOP), f.P(u, YV, BAYTOP), BLUE_LOW, f.N(nu, 0, 0));
     glaze(se, 13.5, 9.7, 16.4, 1.5, { frame: LIGHT, cols: 9 });
     steelDoor(se, 34.2, GREYDOOR, 1.8, 2.15, 0, gnd(se, 34));
     for (const a of [39.4, 43.6, 47.8, 55.4, 61.4, 66]) {
         const y = gnd(se, a, 1) + 0.9;
         bigDoor(se, a, y, 2.8, 2.9, GREYDOOR);
-        se.block(a - 1.75, a - 1.4, y - 0.9, y + 3.3, 0, 0.7, DARK); se.block(a + 1.4, a + 1.75, y - 0.9, y + 3.3, 0, 0.7, DARK); se.block(a - 1.75, a + 1.75, y + 3, y + 3.5, 0, 0.7, DARK);
+        se.block(a - 1.75, a - 1.42, y - 0.9, y + 3.3, 0, 0.7, DARK); se.block(a + 1.42, a + 1.75, y - 0.9, y + 3.3, 0, 0.7, DARK); se.block(a - 1.75, a + 1.75, y + 3, y + 3.5, 0, 0.7, DARK);
         for (const d of [-1.95, 1.95]) se.block(a + d - 0.08, a + d + 0.08, y - 1.2, y + 1.6, 0.6, 0.78, BUMPER);
     }
     {
