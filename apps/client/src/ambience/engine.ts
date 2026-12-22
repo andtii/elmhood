@@ -16,7 +16,7 @@ const MAX_SHOTS = 10;
 type Running = { gain: GainNode; pan: StereoPannerNode; stop: () => void; level: number; offAt: number };
 type Mover = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; sources: AudioScheduledSourceNode[]; stamp: number };
 /** Something that moves and sounds all the while: a car, a bus, a train. */
-export type MoverKind = 'car' | 'bus' | 'train' | 'squeal';
+export type MoverKind = 'car' | 'bus' | 'train' | 'squeal' | 'v8' | 'whine' | 'putter';
 /** A puff of noise: at `t` s, `d` long, through a filter at `f` Hz. */
 export type Grain = { t: number; d: number; f: number; q: number; g: number; low?: boolean };
 type Noise = { pink: AudioBuffer; brown: AudioBuffer; slow: AudioBuffer; cricket: AudioBuffer; drops: AudioBuffer };
@@ -385,6 +385,10 @@ export class AmbienceEngine {
             };
             if (kind === 'car') { noise(N.pink, 0.6); noise(N.brown, 0.5); }
             else if (kind === 'bus') { noise(N.brown, 0.7); engine(38, 0.14); engine(57.5, 0.08); }
+            // the rare cars (traffic/rare.ts)
+            else if (kind === 'v8') { noise(N.brown, 0.5); engine(21.5, 0.3); engine(43, 0.34); engine(64.7, 0.16); }
+            else if (kind === 'putter') { noise(N.brown, 0.35); engine(31, 0.3); engine(62.4, 0.24); }
+            else if (kind === 'whine') { noise(N.pink, 0.3); engine(180, 0.1); engine(271, 0.06); }
             else if (kind === 'train') { noise(N.brown, 0.8); noise(N.pink, 0.45); }
             else noise(N.pink, 2);
             this.movers.set(key, m = { gain: g, pan: p, filter, sources, stamp: 0 });
@@ -393,6 +397,8 @@ export class AmbienceEngine {
         m.gain.gain.setTargetAtTime(gain, t, 0.12);
         m.pan.pan.setTargetAtTime(pan, t, 0.1);
         m.filter.frequency.setTargetAtTime(bright, t, 0.15);
+        // their engines turn faster with the speed, as `bright` does
+        if (kind === 'v8' || kind === 'putter' || kind === 'whine') for (const s of m.sources) if (s instanceof OscillatorNode) s.detune.setTargetAtTime(kind === 'whine' ? bright : bright * 2, t, 0.2);
     }
 
     /** Fade out the moving things `move` was not called for since the last sweep. */

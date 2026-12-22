@@ -1,5 +1,5 @@
 // The mushrooms this player has found today (kept on this device, `elmhood:svamp`; a new day, new
-// mushrooms) and the short line at the top when one is found. Nothing is sent: everyone finds their
+// mushrooms). Nothing is sent: everyone finds their
 // own copy of the same mushrooms.
 import { signal } from 'sigx';
 import { loadJson, save } from '../storage.ts';
@@ -17,9 +17,6 @@ export function readFound(raw: unknown): Found {
 
 export const svamp = signal({
     found: readFound(loadJson(KEY)),
-    /** a short line at the top: "Du hittade en kantarell!"; until when (performance.now()) */
-    line: '',
-    lineUntil: 0,
     /** bumped when one is found, so the forest redraws what is left */
     version: 0,
 });
@@ -35,4 +32,3 @@ export function markFound(day: string, id: string) {
     save(KEY, JSON.stringify(svamp.found));
 }
 
-export function line(text: string, ms = 2600) { svamp.line = text; svamp.lineUntil = performance.now() + ms; }

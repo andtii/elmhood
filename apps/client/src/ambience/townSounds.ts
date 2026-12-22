@@ -24,7 +24,8 @@ import { ringsAt } from '../crossings/layout.ts';
 import { carry, panOf } from './mix.ts';
 import type { Place } from './sense.ts';
 import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts';
-import { braking, carSound, churchAt, hum, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { RARE, rareOf } from '../traffic/rare.ts';
+import { RARE_EAR, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -87,6 +88,12 @@ export class TownSounds {
             if (!view.pose(id, t, this.car)) continue;
             const { x, z, v } = this.car, d = Math.hypot(x - me.position.x, z - me.position.z);
             sum += hum(d, v);
+            const rare = d < RARE_EAR ? rareOf(this.car.kind, id) : -1;
+            if (rare >= 0) {
+                // a rare one is heard by its engine, farther off and over the others (traffic/rare.ts)
+                const kind = RARE[rare]!.sound, s = rareSound(kind, d, v);
+                this.engine.move(`rare${id}`, kind, s.gain, this.pan(x, z), s.bright);
+            }
             if (d > 55) continue;
             // the CARS nearest, in order
             let i = Math.min(n, CARS - 1);

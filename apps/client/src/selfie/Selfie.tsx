@@ -103,7 +103,7 @@ export const SelfieHud = component((ctx) => {
     window.addEventListener('keydown', onKey, true);
     ctx.onUnmounted(() => { window.removeEventListener('resize', onSize); window.removeEventListener('keydown', onKey, true); closeSelfie(); });
     return () => {
-        if (!selfie.on) return selfie.note ? <div class="selfie-note" role="status">{selfie.note}</div> : null;
+        if (!selfie.on) return null;
         const k = crop(size.w, size.h);
         if (selfie.url) return (
             <div class="selfie done">

@@ -98,6 +98,14 @@ export const hum = (d: number, v: number) => carry(d, 260) * Math.min(1, v / 8) 
 
 /** How loud a car passing `d` metres away at `v` m/s is, and how bright (Hz): tyres hiss on a wet street. */
 export const carSound = (d: number, v: number, wet = 0) => ({ gain: carry(d, 55) * (0.04 + 0.24 * Math.min(1, v / 16)) * (1 + 0.3 * wet), bright: 250 + v * (85 + 170 * wet) });
+/** How far a rare car's engine carries (m). */
+export const RARE_EAR = 110;
+/** Its engine, `d` metres away at `v` m/s: a V8 rumbles standing still too, an electric one whines the faster it goes. */
+export function rareSound(kind: 'v8' | 'whine' | 'putter', d: number, v: number): { gain: number; bright: number } {
+    const c = carry(d, RARE_EAR), f = Math.min(1, v / 16);
+    if (kind === 'whine') return { gain: c * 0.16 * f, bright: 500 + v * 90 };
+    return kind === 'v8' ? { gain: c * (0.2 + 0.24 * f), bright: 170 + v * 26 } : { gain: c * (0.09 + 0.13 * f), bright: 320 + v * 45 };
+}
 /** The same for a train at `v` m/s: standing, its fans. */
 export const trainSound = (d: number, v: number) => ({ gain: carry(d, 260) * (0.1 + 0.5 * Math.min(1, v / 30)), bright: 300 + v * 70 });
 

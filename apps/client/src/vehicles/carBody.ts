@@ -27,6 +27,8 @@ export type CarSpec = {
     /** a van: no window in the tailgate but two small ones */
     van?: boolean;
     taxi?: boolean;
+    /** a roof in a colour of its own */
+    roof?: string;
 };
 
 const BODY = surface('#ffffff', 0.3, 0.2, PAINT);
@@ -149,7 +151,7 @@ export function carBody(b: VehicleBuilder, s: CarSpec) {
     const end: Rib = { d: c.end, y: foot(c.end), w: hw - 0.13, bow: -0.06, crown: 0.02 };
     const between = (p: Rib, q: Rib, k: number): Rib => ({ d: p.d + (q.d - p.d) * k, y: p.y + (q.y - p.y) * k, w: p.w + (q.w - p.w) * k, bow: p.bow + (q.bow - p.bow) * k, crown: p.crown + (q.crown - p.crown) * k });
     const point = (r: Rib, t: number): V3 => [t * r.w, r.y + r.crown * (1 - t * t), z(r.d - r.bow * (1 - t * t))];
-    const roof = s.darkRoof ? GLOSS : BODY;
+    const roof = s.roof ? surface(s.roof, 0.3, 0.2) : s.darkRoof ? GLOSS : BODY;
     /** a strip of it, `across` columns: its middle columns `inner`, its edges `outer` */
     const strip = (p: Rib, q: Rib, across: number[], inner: Surface, outer: Surface, out: V3) => {
         for (let i = 0; i + 1 < across.length; i++) {

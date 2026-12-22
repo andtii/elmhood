@@ -1,2 +1,0 @@
-/* Finding mushrooms (SvampHud.tsx). Kuller colours: skymning #2E3A5C, björkvit #F6EFE4. */
-.svamp-line { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); max-width: min(520px, calc(100vw - 24px)); padding: 6px 14px; border-radius: 12px; background: #2E3A5Cd9; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; text-shadow: none; }
