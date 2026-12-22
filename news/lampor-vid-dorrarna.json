@@ -1,0 +1,11 @@
+{
+  "title": "Lampor vid dörrarna",
+  "text": "När det är mörkt lyser det vid ytterdörrarna, över trappan och gången, och under taket vid portarna till lägenhetshusen.",
+  "date": "2026-12-22",
+  "at": {
+    "x": 412,
+    "z": -1163,
+    "yaw": -3.05
+  },
+  "kind": "sky"
+}

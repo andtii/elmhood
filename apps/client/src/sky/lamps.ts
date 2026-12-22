@@ -8,7 +8,10 @@ import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DataUtils, Floa
 import { LAMP_SPAN, LAMP_TEXELS, LAMP_Y0, lampMap, lampTexture } from './worldShading.ts';
 
 /** A lamp: where its light comes from (world), how far it reaches along the ground (m), how bright (1: a street lamp). */
-export type Lamp = { x: number; y: number; z: number; r: number; k: number };
+export type Lamp = { x: number; y: number; z: number; r: number; k: number; /** a small one by a door: its glow is drawn with the others' (doorHalos) */ small?: boolean };
+
+/** The lamps by doors, from x, y, z of each: a soft light on the steps and the wall. */
+export const lampsAt = (at: ArrayLike<number>): Lamp[] => Array.from({ length: at.length / 3 }, (_, i) => ({ x: at[3 * i]!, y: at[3 * i + 1]!, z: at[3 * i + 2]!, r: 6, k: 0.8, small: true }));
 
 const groups = new Map<string, Lamp[]>();
 let dirty = true;
@@ -47,7 +50,9 @@ export function addLamps(key: string, list: Lamp[]) {
     groups.set(key, list);
     dirty = true;
 }
-export function removeLamps(key: string) {
+/** (`list`: only if it is this one: a tile drawn anew is there before the old one goes) */
+export function removeLamps(key: string, list?: Lamp[]) {
+    if (list && groups.get(key) !== list) return;
     if (groups.delete(key)) dirty = true;
 }
 
@@ -87,6 +92,7 @@ function redraw() {
     for (let i = 0; i < acc.length; i++) data[i] = acc[i] === 0 ? 0 : DataUtils.toHalfFloat(acc[i]);
     lampTexture.needsUpdate = true;
     lampMap.x = x0; lampMap.y = z0;
+    glow();
     dirty = false;
 }
 
@@ -94,7 +100,8 @@ function redraw() {
 export function updateLamps(x: number, z: number, night: number) {
     lampMap.w = night;
     haloMaterial.opacity = 0.95 * night;
-    haloMaterial.visible = night > 0.02;
+    haloMaterial.visible = doorHalos.visible = night > 0.02;
+    doorMaterial.opacity = 0.9 * night;
     bulb.value.setRGB(1, 0.84, 0.58).multiplyScalar(0.5 + 0.7 * night);
     if (night <= 0.001) return;
     if (!dirty && Math.abs(x - cx) < MOVE && Math.abs(z - cz) < MOVE) return;
@@ -120,6 +127,20 @@ export function haloTexture() {
 /** The glow round a lamp's head, seen from far off. */
 const haloMaterial = new PointsMaterial({ map: haloTexture(), size: 5, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
 haloMaterial.visible = false;
+
+/** The glow of every small lamp round the player, in one draw call; none by day. */
+const MOST = 512, doorMaterial = new PointsMaterial({ map: haloMaterial.map, size: 1.8, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+export const doorHalos = new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(new Float32Array(MOST * 3), 3)), doorMaterial);
+doorHalos.name = 'door-halos';
+doorHalos.frustumCulled = doorHalos.visible = false;
+doorHalos.renderOrder = 6;
+function glow() {
+    const at = doorHalos.geometry.getAttribute('position');
+    let n = 0;
+    for (const list of groups.values()) for (const l of list) if (l.small && n < MOST && Math.abs(l.x - cx) < LAMP_SPAN / 2 && Math.abs(l.z - cz) < LAMP_SPAN / 2) at.setXYZ(n++, l.x, l.y, l.z);
+    at.needsUpdate = true;
+    doorHalos.geometry.setDrawRange(0, n);
+}
 
 /** Halos at lamp heads (world positions), one draw call; dispose its geometry. */
 export function lampHalos(lamps: readonly Lamp[]): Points {

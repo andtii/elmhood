@@ -30,6 +30,7 @@ export * from './split-rows.ts';
 export * from './country-look.ts';
 export * from './house-details.ts';
 export * from './block-details.ts';
+export { doorLamps } from './door-lamps.ts';
 export * from './seen-facade.ts';
 export * from './window-life.ts';
 export { carportAt } from './house-extras.ts';
