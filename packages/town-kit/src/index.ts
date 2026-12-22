@@ -5,6 +5,7 @@ export * from './canvas-picture.ts';
 export * from './facade.ts';
 export * from './cut-windows.ts';
 export * from './trolley-sheds.ts';
+export { floorsUp } from './floors.ts';
 export * from './massing.ts';
 export * from './building-material.ts';
 export * from './hand.ts';

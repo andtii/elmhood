@@ -36,7 +36,7 @@ import { gardenFaults } from './gardenRules.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { json, loadedTile, type Loaded } from './loadedTiles.ts';
-import { KINDS, Plan, Raster, SURFACE, called, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
+import { KINDS, Plan, Raster, SURFACE, called, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, stuffOf, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 /** How far below its lowest ground a generated building's walls go (town-kit's massing.ts). */
@@ -85,7 +85,9 @@ function auditTile(id: string, work = made(id)): Fault[] {
     r.grow((x, z) => sampleGrid(t.terrain[0]!, x, z), (x, z) => work.cuts.some((c) => cutDist(c, x, z) < 0));
     const land = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind)), builtUp = ([x, z]: XZ) => land.some((a) => inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)));
     const roads = t.roads as Road[], plan = new Plan(r, roads, t.buildings, (k) => DRIVE.has(k), builtUp, t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'), (t.areas as (GenTile['areas'][0] & { level?: string; road?: string })[]).filter((a) => a.kind === 'paved' && a.level === 'road'));
-    out.push(...streetFaults(id, plan, SURF), ...scraps(id, plan, (x, z) => work.gardens.some((g) => g.strips.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 0.3))));
+    const walks = roads.filter((e) => !DRIVE.has(e.kind) && e.pts.length > 1 && stuffOf(e.surface) !== 'stone');
+    const islands = t.areas.filter((a) => a.kind === 'verge' && (a as { kerb?: boolean }).kerb);
+    out.push(...streetFaults(id, plan, SURF), ...scraps(id, plan, { garden: (x, z) => work.gardens.some((g) => g.strips.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 0.3)), walk: (x, z) => walks.some((e) => lineDist(e.pts, x, z) < e.width / 2 + 0.25), island: (x, z) => islands.some((a) => inRing(a.ring, x, z)) }));
 
     const site = siteOf(t);
     // what stands where: the map's barriers, the gardens', the streets' things (not the hoops: they are the gates at a crossing)
@@ -139,7 +141,7 @@ function buriedOf(id: string, b: GenBuilding, at: (x: number, z: number) => numb
 /** The front door of a generated building where the client draws it (world/tileWork.ts), and what is before it. */
 function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at: (x: number, z: number) => number, street: { position: ArrayLike<number>; index: ArrayLike<number> } | null, t: GenTile): Fault[] {
     const { cx, cz } = b.obb, near = site.near(cx, cz, 45), how = site.door(b), house = isHouse(b);
-    const f = buildingFacade(b, { ...how, ...(house ? { style: houseLook(b).style } : {}) });
+    const facade = (at: Partial<typeof how>) => buildingFacade(b, { ...how, ...at, ...(house ? { style: houseLook(b).style } : {}) }), f = facade({});
     if (!f || b.area < 45 || /shed|garage|carport|roof|hut|greenhouse|silo|tank|barn|farm_auxiliary|transformer|service/.test(b.kind)) return [];
     const d = frontDoor(b, f);
     if (!d) return doorFaults(id, b, [cx, cz], null, { sill: 0, before: 0 });
@@ -156,7 +158,9 @@ function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at:
     }
     const [wx, wz] = out(1), fence = (t.barriers ?? []).find((q) => lineDist(q.pts, wx, wz) < 0.8);
     const wall = near.inHouse(...out(0.8), b.id) ? 'another building' : fence ? `a ${fence.kind}` : near.onRoad(...out(0.6), 0, false) ? 'a roadway' : undefined;
-    return doorFaults(id, b, [cx, cz], d, { sill, before, street: site.street(d.x, d.z), wall });
+    // it looks to the street the house does (`how`: a corner's door has another nearer); where the land falls to that one it is on the level side, as it was made to be
+    const flat = facade({ groundAt: undefined }), e = flat && frontDoor(b, flat), turned = !!e && Math.hypot(e.x - d.x, e.z - d.z) > 1;
+    return doorFaults(id, b, [cx, cz], d, { sill, before, street: turned ? undefined : how.street, wall });
 }
 
 /** The middle of town, as issue #891 has it. */

@@ -21,6 +21,8 @@ export const GAP = {
     /** Outside the middle, no larger than this (m2), and this much of its hard edge of one surface: grass between a pavement
      *  and a cycle path is a verge, a larger patch in the paving a green island. */
     scrap: 12, one: 0.9,
+    /** ... or this much of it a street laid with stone, which has no verges. */
+    stone: 0.35,
     /** An island of ground the asphalt shuts in on works' and shops' land is grass, up to this large (m2): larger is a yard. */
     island: 700,
     /** At least this much of its edge lies along street, car park or paving, not walls. */
@@ -61,11 +63,13 @@ const BARE = 0, OPEN = 1, WALL = 2, LAWN = 3, FIRST = 4;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export function leftovers(inp: GapInput): Gap[] {
-    const shops = inp.shops.filter((p) => inp.shops.filter((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < GAP.near).length >= GAP.shops);
     const out: Gap[] = [];
-    for (const group of clusters(shops, 2 * GAP.near)) out.push(...inMiddle(inp, group));
+    for (const group of middles(inp.shops)) out.push(...inMiddle(inp, group));
     return out.map((g, i) => ({ ...g, id: `gap:${i}` }));
 }
+
+/** The towns' middles: the shops of each that stand close. */
+const middles = (shops: XZ[]) => clusters(shops.filter((p) => among(shops, p)), 2 * GAP.near);
 
 function clusters(pts: XZ[], far: number): XZ[][] {
     const left = new Set(pts), out: XZ[][] = [];
@@ -90,7 +94,8 @@ function inMiddle(inp: GapInput, shops: XZ[]): Gap[] {
 /** The scraps of ground (GAP.scrap) in the midst of one surface in built-up land, outside the middles `leftovers` sees to.
  *  `tiles`: those being built (all, when left out); a piece may reach in from the next one. */
 export function slivers(inp: GapInput, tiles?: readonly { tx: number; ty: number }[]): Gap[] {
-    return bySquare(inp, inp.builtUp, tiles, 15, (part, box, own) => within(part, box, GAP.scrap, (p) => own(p) && !among(inp.shops, p), GAP.one), 'scrap');
+    const mid = middles(inp.shops);
+    return bySquare(inp, inp.builtUp, tiles, 15, (part, box, own) => within(part, box, GAP.scrap, (p) => own(p) && !mid.some((g) => among(g, p)), GAP.one), 'scrap');
 }
 
 /** The islands of ground shut in by asphalt on works' and shops' land (`land`), which the map says nothing of: the middle of a
@@ -99,8 +104,9 @@ export function slivers(inp: GapInput, tiles?: readonly { tx: number; ty: number
  *  `leftovers` and `slivers` pave. */
 export function islands(inp: GapInput, land: Area[], lawns: Area[], tiles?: readonly { tx: number; ty: number }[]): Gap[] {
     // a tree on it is no reason to leave it bare
+    const mid = middles(inp.shops);
     return bySquare({ ...inp, trees: [] }, land, tiles, 60, (part, box, own) => within(part, box, GAP.island, own, 1, lawns)
-        .filter((g) => (g.lawn || g.m2 > (among(inp.shops, g.ring[0]!) ? GAP.most : GAP.scrap)) && !rows(part, g)), 'island');
+        .filter((g) => (g.lawn || g.m2 > (mid.some((m) => among(m, g.ring[0]!)) ? GAP.most : GAP.scrap)) && !rows(part, g)), 'island');
 }
 
 /** Between the drives of a car park the map has only the drives of: more than half of its edge along them, and no car park beside it. */
@@ -236,7 +242,8 @@ function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, o
         if (one) {
             const kinds = new Map<string, number>();
             for (const [k, m] of shares) { const s = surfaces[k - FIRST]!, kind = s.level === 'road' ? (stone.has(s.road) ? 'stone' : 'asphalt') : s.level!; kinds.set(kind, (kinds.get(kind) ?? 0) + m); }
-            if (Math.max(...kinds.values()) < one * hard || (lawns && (walls || !kinds.has('asphalt')))) continue;
+            // (a street laid with stone has no verge: a scrap by it is paved, whatever else it lies beside)
+            if (Math.max(...kinds.values()) < one * hard && !(!lawns && (kinds.get('stone') ?? 0) > GAP.stone * hard) || (lawns && (walls || !kinds.has('asphalt')))) continue;
         }
         const { road, level } = next.find((s) => s.level === 'road' && stone.has(s.road)) ?? next[0]!;
         // in under its neighbours by a square, so no seam shows; up to a raised pavement it ends at the kerb

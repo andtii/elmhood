@@ -5,7 +5,7 @@ import { barriersOff } from '../../../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../../../packages/protocol/src/pathsOn.ts';
 import { pavementsOf } from '../../../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../../../packages/protocol/src/villaFronts.ts';
-import { applyLooks, isVilla, openingsFit, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../../../packages/town-kit/src/index.ts';
+import { applyLooks, floorsUp, isVilla, openingsFit, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../../../packages/town-kit/src/index.ts';
 import type { fromMiddle } from './stream/towns.ts';
 import { DRIVE } from './ground/carriageway.ts';
 
@@ -20,7 +20,7 @@ export type Known = {
     middle: ReturnType<typeof fromMiddle>;
 };
 
-const homesOf = (t: GenTile, k: Known) => splitRows(applyLooks(t.buildings, k.looks, t.terrain[0]), (b) => k.hand(b) || k.taken.has(b));
+const homesOf = (t: GenTile, k: Known) => splitRows(floorsUp(applyLooks(t.buildings, k.looks, t.terrain[0]), t.terrain[0]!, k.hand), (b) => k.hand(b) || k.taken.has(b));
 const refined = (homes: GenBuilding[], t: GenTile, k: Known) => refineBuildings(trolleySheds(homes, t.areas), k.hand, k.middle);
 
 /** Its buildings alone. */
