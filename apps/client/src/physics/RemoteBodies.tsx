@@ -12,7 +12,7 @@ import { RADIUS, HEIGHT } from './playerBody.ts';
 import { addMoverSource } from './movers.ts';
 import { CapsuleSet } from './capsules.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
-import { alongBus } from '../buses/riding.ts';
+import { alongVehicle } from '../vehicles/along.ts';
 
 /** Players farther than this from the local player have no body (m). */
 export const RANGE = 40;
@@ -29,7 +29,7 @@ export const RemoteBodies = component((ctx) => {
             if (!r.samples.length) continue;
             if (!sameWorld(r.samples[r.samples.length - 1]!.e.adv)) continue;   // Liatorp Adventures: another world (adventure/wear.ts)
             poseAt(r, now, pose);
-            alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
+            alongVehicle(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (vehicles/along.ts)
             if (pose.anim === RIDE_ANIM || Math.hypot(pose.x - me.position.x, pose.z - me.position.z) > RANGE) continue; // a rider is in a train
             set.put(world, id, pose.x, pose.y, pose.z, RADIUS, HEIGHT, now);
         }

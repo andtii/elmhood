@@ -1,12 +1,12 @@
 // Getting on, riding and getting off a bus: the rules, pure (tested in board.test.ts). riding.ts
-// runs them for the local player every physics tick; bodies.ts makes the bus solid.
+// runs them for the local player every physics tick; bodies.ts makes the bus solid. What any vehicle one rides in
+// shares (its frame, inside or not, the nearest seat, the camera) is vehicles/cabin.ts's.
 // A bus's frame (models.ts): x to the right (the doors' side), y up from the road, -z forward.
+import type { CabinFrame, P3 } from '../vehicles/cabin.ts';
 import type { BusSpec, SeatPlan } from './seats.ts';
 
-export type BusFrame = {
-    x: number; y: number; z: number;   // the middle of the bus on the road
-    yaw: number;                       // rotation.y: the front (-z) points along (-sin, -cos)
-    slope: number;                     // rotation.x: up the hill
+/** Its middle on the road (vehicles/cabin.ts), and how it goes. */
+export type BusFrame = CabinFrame & {
     v: number;                         // m/s
     standing: boolean;                 // stands at a stop
     stop: number;                      // which (stop index), else -1
@@ -15,37 +15,10 @@ export type BusFrame = {
 
 export const newFrame = (): BusFrame => ({ x: 0, y: 0, z: 0, yaw: 0, slope: 0, v: 0, standing: false, stop: -1, s: 0 });
 
-/** A point in the bus's frame (x right, y up from the road, -z forward) -> world. */
-export function toWorld(f: BusFrame, x: number, y: number, z: number, out: { x: number; y: number; z: number }) {
-    const c = Math.cos(f.yaw), s = Math.sin(f.yaw), cp = Math.cos(f.slope), sp = Math.sin(f.slope);
-    // pitch about x first (YXZ: yaw of a pitched frame)
-    const y1 = y * cp - z * sp, z1 = y * sp + z * cp;
-    out.x = f.x + x * c + z1 * s; out.y = f.y + y1; out.z = f.z - x * s + z1 * c;
-    return out;
-}
-
-/** A world point -> the bus's frame (the inverse of toWorld). */
-export function toLocal(f: BusFrame, x: number, y: number, z: number, out: { x: number; y: number; z: number }) {
-    const c = Math.cos(f.yaw), s = Math.sin(f.yaw), cp = Math.cos(f.slope), sp = Math.sin(f.slope);
-    const dx = x - f.x, dy = y - f.y, dz = z - f.z;
-    const lx = dx * c - dz * s, z1 = dx * s + dz * c;
-    out.x = lx; out.y = dy * cp + z1 * sp; out.z = -dy * sp + z1 * cp;
-    return out;
-}
-
-type P3 = { x: number; y: number; z: number };
-
 /** Within this of a door (m, out from the bus's side) a player standing outside may get on. */
 export const DOOR_REACH = 2.6;
-/** Within this of a seat (m) one may sit down on it. */
-export const SEAT_REACH = 1.2;
 /** Doors at least this open let people through. */
 export const OPEN = 0.6;
-
-/** Is a player's feet at `l` (bus frame) inside the bus? */
-export function insideBus(p: SeatPlan, l: P3): boolean {
-    return Math.abs(l.x) < p.wall + 0.05 && l.z > p.front - 0.1 && l.z < p.rear + 0.1 && l.y > p.floor - 0.35 && l.y < p.ceil;
-}
 
 /** The door a player outside at `l` stands at (index), or -1. */
 export function doorNear(s: BusSpec, l: P3): number {
@@ -75,17 +48,6 @@ export function alightSpot(s: BusSpec, i: number): P3 {
 export function nearestDoor(s: BusSpec, l: P3): number {
     let best = 0, d = Infinity;
     s.doors.forEach(([a, b], i) => { const m = Math.abs(l.z - (a + b) / 2); if (m < d) { d = m; best = i; } });
-    return best;
-}
-
-/** The free seat nearest `l`, within reach (index into the plan's seats), or -1. `taken`: who sits there already. */
-export function seatNear(p: SeatPlan, l: P3, taken: ReadonlySet<number>): number {
-    let best = -1, d = SEAT_REACH;
-    p.seats.forEach((st, i) => {
-        if (st.fold || taken.has(i) || Math.abs(l.y - st.y) > 0.7) return;
-        const e = Math.hypot(l.x - st.x, l.z - (st.z + 0.25));
-        if (e < d) { d = e; best = i; }
-    });
     return best;
 }
 
@@ -140,28 +102,4 @@ export function keepSolid<V extends { inside?: unknown; model: { spec: unknown }
 /** Does the bus put the player off now? Doors open and stop pressed, or doors open where it goes no farther in town. */
 export function putOff(open: boolean, asked: boolean, stopAhead: boolean): boolean {
     return open && (asked || !stopAhead);
-}
-
-/**
- * How far along the way from the player's head (`from`, bus frame, inside) to the camera (`to`) it
- * may go and stay inside the bus, 0..1: so the third-person camera never looks through a wall.
- */
-export function camInside(p: SeatPlan, from: P3, to: P3, margin = 0.15): number {
-    const lo = [-p.wall + margin, p.floor + 0.25, p.front + 0.3], hi = [p.wall - margin, p.ceil - margin, p.rear - margin];
-    const a = [from.x, from.y, from.z], d = [to.x - from.x, to.y - from.y, to.z - from.z];
-    let t = 1;
-    for (let k = 0; k < 3; k++) {
-        const s = Math.max(lo[k]!, Math.min(hi[k]!, a[k]!));
-        if (d[k]! > 1e-9) t = Math.min(t, (hi[k]! - s) / d[k]!);
-        else if (d[k]! < -1e-9) t = Math.min(t, (lo[k]! - s) / d[k]!);
-    }
-    return Math.max(0, Math.min(1, t));
-}
-
-/** Nearer than this to the head (m), the camera would see into the rider's own figure: it is hidden then. */
-export const CAM_NEAR = 0.8;
-/** `camInside`, and whether the camera then stands so near the head (`from`) that the rider's own figure must be hidden. */
-export function camPull(p: SeatPlan, from: P3, to: P3): { k: number; near: boolean } {
-    const k = camInside(p, from, to), len = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
-    return { k, near: k * len < CAM_NEAR };
 }

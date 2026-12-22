@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { TOWN, REGIONAL } from './models.ts';
 import { seatPlan } from './seats.ts';
-import { actions, keepSolid, alightSpot, boardSpot, camInside, camPull, doorNear, insideBus, nearestDoor, newFrame, putOff, seatNear, seatSpot, standSpot, toLocal, toWorld, type Situation } from './board.ts';
+import { camInside, camPull, inside as insideBus, seatNear, toLocal, toWorld } from '../vehicles/cabin.ts';
+import { actions, keepSolid, alightSpot, boardSpot, doorNear, nearestDoor, newFrame, putOff, seatSpot, standSpot, type Situation } from './board.ts';
 
 const o = () => ({ x: 0, y: 0, z: 0 });
 

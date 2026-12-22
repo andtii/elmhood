@@ -29,7 +29,7 @@ import { BLOCKED_TAG, GREY, isBlockedId, silencedId } from '../safety/store.ts';
 import { showSpeech } from '../chat/speech.ts';
 import { GearRig } from '../glide/gear.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
-import { alongBus } from '../buses/riding.ts';
+import { alongVehicle } from '../vehicles/along.ts';
 import { inTrain, type Rider } from '../trains/inside/others.ts';
 import { RiddenBoard } from '../skateboard/model.ts';
 import { boardKindOf, isBoardId } from '../skateboard/parks.ts';
@@ -95,7 +95,7 @@ export const RemotePlayers = component((ctx) => {
             }
             avatarGroups.set(id, e.a.group); // after a look change too
             poseAt(r, now, pose);
-            const inBus = alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
+            const inBus = alongVehicle(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (vehicles/along.ts)
             // in a train: at their place in it when it has an inside (trains/inside/others.ts), else not drawn
             const aboard = inTrain(r.samples, now - INTERP_DELAY, pose);
             if (inBus || aboard) ridesIn.add(id); else ridesIn.delete(id);
