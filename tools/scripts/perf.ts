@@ -3,7 +3,7 @@
 // of the client), garbage collection, memory, and the stalls when tiles load.
 //
 //   pnpm perf [--page phone,desktop] [--spots square,1100/176/0,...] [--no-build] [--off townsfolk,gardens]
-//             [--query "time=20&weather=rain"] [--json <file>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--pieces] [--pairs] [--overlay] [--parts <file>] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
+//             [--query "time=20&weather=rain"] [--json <file>] [--chromium <path>] [--root <checkout>] [--gpu [--shots <folder>] [--gpu-only] [--labels] [--pieces] [--pairs] [--overlay] [--parts <file>] [--rounds 5] [--shader weather,cuts] [--no-antialias]] [--hand-made] [--textures] [--profile]
 //
 // The numbers don't depend on the graphics card: WebGL's draw calls are counted and then skipped
 // (--gpu draws them, with the machine's own graphics card, and prices the picture's parts), and times are the main
@@ -57,6 +57,9 @@ const SPOTS: Record<string, [number, number, number]> = {
     rink: [-1296, 145, 0],         // on the ice by Klöxhultsskolan (-6_-1): the rink, its boards and lamps (--query rink=ice)
     skatepark: [488, -772, 0],     // on the skatepark's slab (+1_+3), its ramps ahead (skateboard/; --query skate=off without it)
     twoguys: [290, -293, 0],       // inside Two Guys, on the street floor (+1_+1)
+    dalgatan: [328, 568, -0.22],   // Dalgatan's houses, drawn as seen (+1_-3)
+    ljungvagen: [-1302, 1051, -0.16], // Ljungvägen's (-6_-5)
+    hokstigen: [-1535, 1165, -0.17], // Hökstigen's, by Klöxhult (-7_-5)
     dio: [4760, -9160, 0],         // Diö's station (+19_+36), a town of the region
     eneryda: [12550, -16878, 0],   // Eneryda, the village in the north (+50_+67), a town of the region
     borox: [12692, -17122, 0],     // on Viregatan at Borox in Eneryda (+50_+68): the hall south of it, Tubagatan 4's works
@@ -209,7 +212,7 @@ const EDITS: Record<string, [string, string][]> = {
 async function measure(kind: string, out: Record<string, unknown>) {
     const { chromium } = await import('playwright-core');
     const browser = await chromium.launch({
-        headless: true, channel: GPU ? 'chromium' : undefined,
+        headless: true, channel: GPU ? 'chromium' : undefined, executablePath: opt('chromium'),
         args: GPU ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     });
     try {
