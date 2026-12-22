@@ -81,19 +81,28 @@ function onKey(e: KeyboardEvent) {
     e.stopPropagation();
     keys.add(e.code);
 }
-const onBlur = () => keys.clear();
+const mouse = new Set<number>();
+function mouseAction(e: MouseEvent) {
+    if (e.type === 'mouseup') { mouse.delete(e.button); return; }
+    if (court.kind !== 'fotboll' || live?.ended || (e.target as HTMLElement)?.closest('button,input,a')) return;
+    if (e.type === 'contextmenu') e.preventDefault();
+    else mouse.add(e.button);
+}
+const onBlur = () => { keys.clear(); mouse.clear(); courtTouch.a = courtTouch.b = courtTouch.sprint = false; };
 /** A hidden tab gets no frames and the computer plays for it; shown again, it plays on. */
 const onShow = () => rest(document.hidden);
 function listen(on: boolean) {
     if (on === listening) return;
     listening = on;
     if (on) {
+        for (const event of ['mousedown', 'mouseup', 'contextmenu'] as const) addEventListener(event, mouseAction, true);
         addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true); addEventListener('blur', onBlur);
         document.addEventListener('visibilitychange', onShow);
     } else {
+        for (const event of ['mousedown', 'mouseup', 'contextmenu'] as const) removeEventListener(event, mouseAction, true);
         removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); removeEventListener('blur', onBlur);
         document.removeEventListener('visibilitychange', onShow);
-        keys.clear();
+        onBlur();
     }
 }
 
@@ -119,7 +128,7 @@ export function readPad(): Pad {
         a ||= bt(0) || bt(7); b ||= bt(2) || bt(1); sprint ||= bt(4) || bt(5) || bt(6);
     }
     if (Math.hypot(touch.moveX, touch.moveY) > 0.1) { mx = touch.moveX; my = -touch.moveY; }
-    a ||= courtTouch.a; b ||= courtTouch.b; sprint ||= courtTouch.sprint || touch.run;
+    a ||= courtTouch.a || mouse.has(0); b ||= courtTouch.b || mouse.has(2); sprint ||= courtTouch.sprint || touch.run;
     const len = Math.hypot(mx, my);
     if (len > 1) { mx /= len; my /= len; }
     // to a hundredth, as it goes on the wire: what we move ahead with is what the server gets
@@ -140,7 +149,8 @@ function happened(events: TeamEvent[], seat: number) {
     for (const e of events) {
         if (e.k === 'goal') banner('MÅL!', e.team ?? -1, 2.4);
         else if (e.k === 'ot') banner('Sudden death!', -1, 2.2);
-        else if (e.k === 'save' && Math.random() < 0.3) banner('Räddning!', e.team ?? -1, 1);
+        else if (e.k === 'post' && court.kind === 'fotboll') banner('Stolpen!', -1, .7);
+        else if (e.k === 'save' && (court.kind === 'fotboll' || Math.random() < 0.3)) banner('Räddning!', e.team ?? -1, 1);
     }
     if (events.length) courtEvents.on(events, seat);
 }

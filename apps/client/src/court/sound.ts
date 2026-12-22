@@ -9,8 +9,9 @@ const { tone, hiss } = synth({ tone: 0.008, hiss: 0.005 });
 let boardAt = 0;
 
 /** The sounds of what just happened on the court (`seat`: our side, for the crowd's cheer). */
-export function courtSound(events: TeamEvent[], seat: number) {
+export function courtSound(events: TeamEvent[], seat: number, sport?: (event: TeamEvent) => boolean) {
     for (const e of events) {
+        if (sport?.(e)) continue;
         switch (e.k) {
             case 'shot': hiss(0.07, 0.5, 2400, 1.5); tone(900, 0.05, 0.25, 'triangle'); break;
             case 'pass': hiss(0.05, 0.25, 2000, 2); break;
