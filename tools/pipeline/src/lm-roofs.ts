@@ -72,6 +72,8 @@ type Rect = { u0: number; u1: number; v0: number; v1: number };
  *  And as many more of all the house's on its roofs as they are then drawn: a low wing may fit well, and the house be wrong for it.
  *  Nor may more than ABOVE of them lie half a metre over its ridge: the main roof is the highest, a low wing never. */
 const OTHER = 0.6, CLEARLY = 0.1, TIGHT = 0.15, ABOVE = 0.05;
+/** So many of the points must lie on a roof (0..1): the rest are wings, chimneys and branches. */
+const MOST = 0.5;
 
 /** The roof over `b`, whose points lie `shift` beside its outline; null when they don't say. `onlyLargest`: over the outline's largest part whatever they say. */
 export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0, 0], onlyLargest = false): Roof | null {
@@ -80,27 +82,31 @@ export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0
   const { cx, cz, angle, len, wid } = b.obb, c = Math.cos(angle), s = Math.sin(angle);
   const ring = b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ);
   const largest = cutRects(ring)?.[0], first = roofOver(b, o, shift, largest ?? { u0: -len / 2, u1: len / 2, v0: -wid / 2, v1: wid / 2 });
-  if (!first || !largest || onlyLargest || first.roof.shape === 'flat') return first?.roof ?? null;
+  if (!largest || onlyLargest || first?.roof.shape === 'flat') return first?.roof ?? null;
   const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0), same = (r: Rect) => (['u0', 'u1', 'v0', 'v1'] as const).every((k) => r[k] === largest[k]);
   let best = first;
+  // (with nothing over the largest part, another has to be better than the house as it was drawn unmeasured, and good as well: most of the points of
+  // the whole house on its roofs, as is asked of any measured one's over its main part)
+  const before = asDrawn(b, o.up, shift, first ? withRoof(b, first.roof) : b).on;
   for (const r of mainRects(ring)) {
     if (same(r) || area(r) < OTHER * area(largest)) continue;
     const q = roofOver(b, o, shift, r);
-    if (!q || q.roof.shape === 'flat' || q.on / q.of < first.on / first.of + CLEARLY || q.on < first.on * 1.1 || best !== first && q.on <= best.on) continue;
+    if (!q || q.roof.shape === 'flat' || first && (q.on / q.of < first.on / first.of + CLEARLY || q.on < first.on * 1.1) || best && best !== first && q.on <= best.on) continue;
     const mu = (r.u0 + r.u1) / 2, mv = (r.v0 + r.v1) / 2, r1 = (v: number) => Math.round(v * 10) / 10;
     const roof: Roof = { ...q.roof, main: [r1(cx + mu * c - mv * s), r1(cz + mu * s + mv * c)] };
-    const now = asDrawn(b, o.up, shift, roof);
-    if (now.above <= ABOVE && now.on >= asDrawn(b, o.up, shift, first.roof).on + CLEARLY) best = { ...q, roof };
+    const now = asDrawn(b, o.up, shift, withRoof(b, roof));
+    if (now.above <= ABOVE && now.on >= before + CLEARLY && (first || now.near >= MOST)) best = { ...q, roof };
   }
-  return best.roof;
+  return best?.roof ?? null;
 }
 
-/** Of the points over the whole house: how many lie on its roofs as `r` has them drawn, and how many over its ridge (0..1). */
-function asDrawn(b: GenBuilding, up: readonly Hit[], [dx, dz]: XZ, r: Roof): { on: number; above: number } {
-  const d = withRoof(b, r), parts = roofParts(d) ?? [], top = d.base + d.height;
+/** Of the points over the whole house: how many lie on its roofs as `d` has them drawn (within TIGHT, and as near as a measured roof's), and how many over its ridge (0..1). */
+function asDrawn(b: GenBuilding, up: readonly Hit[], [dx, dz]: XZ, d: GenBuilding): { on: number; near: number; above: number } {
+  const parts = roofParts(d) ?? [], top = d.base + d.height;
   const mine = up.map((h) => [h.x - dx, h.z - dz, h.y] as const).filter(([x, z]) => inRing(b.footprint, x, z) && edgeDist(b.footprint, x, z) > 0.3);
   const share = (of: (q: readonly [number, number, number]) => boolean) => mine.filter(of).length / (mine.length || 1);
-  return { on: share(([x, z, y]) => Math.abs(y - top - roofUp(parts, x, z)) < TIGHT), above: share(([, , y]) => y > r.top + r.roof + 0.5) };
+  const within = (m: number) => share(([x, z, y]) => Math.abs(y - top - roofUp(parts, x, z)) < m);
+  return { on: within(TIGHT), near: within(NEAR / 2), above: share(([, , y]) => y > top + d.roof.height + 0.5) };
 }
 
 /** The roof the points over one rectangle of `b` make, and how many `of` them lie `on` it (within TIGHT). */
@@ -154,8 +160,7 @@ function roofOver(b: GenBuilding, o: NonNullable<ReturnType<typeof over>>, shift
       if (f.share > best.share + MORE) best = { ...f, k, across: side, shape: 'hipped' };
     }
   }
-  // most of them must lie on it: the rest are wings, chimneys and branches
-  if (best.share < 0.5 || best.shape === 'flat' && spread < 0.9) return null;
+  if (best.share < MOST || best.shape === 'flat' && spread < 0.9) return null;
   // an outline seen from above is the roof's: the walls stand in under its eaves
   const W = (best.across ? U : V) - EAVES, r1 = (v: number) => Math.round(v * 10) / 10;
   const roof = best.shape === 'flat' ? 0 : r1(best.k * W), top = r1(best.ridge - best.k * W - (best.shape === 'flat' ? 0 : TILES));

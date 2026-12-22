@@ -63,6 +63,12 @@ test('an L: the main roof lies over the part the points say, the largest unless 
   assert.equal(beside(104.2, 104, 0.5)?.main, undefined); // the floor is higher than it can be drawn on: all the house's points lie off its roofs
   assert.deepEqual(withRoof(ell(), r).roof.main, [10.5, 7]);
 });
+test('an L that says nothing of its largest part: the other counts when most of the whole house lies on its roofs', () => {
+  // (the wing is black and gives no points back; or it is of many small roofs, and gives more than the part with a gable)
+  const wing = (keep: number, main: number, y: (x: number, z: number) => number) => measureRoof(ell(), flown((x, z) => (x < 7 ? y(x, z) : two(107, 0)(x, z)), [0, 0], inEll).filter((h, i) => h.ground || i % (h.x > 7 ? main : keep) === 0));
+  assert.deepEqual(wing(1000, 1, () => 103)?.main, [10.5, 7]);
+  assert.equal(wing(1, 3, (x, z) => 102.2 + ((x * 7.3 + z * 3.1) % 4)), null);
+});
 test('a roof taken off again leaves the building it was put on', () => {
   for (const b of [house(), ell(), house({ levels: 3, heightSource: 'levels' })]) for (const r of [{ id: 'w1', top: 105.6, roof: 3, shape: 'gabled' as const }, { id: 'w1', top: 103.6, roof: 2, shape: 'gabled' as const, across: true as const }]) {
     const on = withRoof(b, r), off = withoutRoof(on, r);

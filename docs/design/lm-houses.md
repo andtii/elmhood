@@ -81,7 +81,8 @@ Lantmäteriet's Laserdata Nedladdning, skog has points on the roofs themselves.
   Of an L (which can be cut two ways) also the middle of the part the main roof lies over (`main`), where that isn't the outline's largest
   rectangle: only where at least ten of a hundred more of its points lie on the roof, more of them in all, and ten of a hundred more of the whole
   house's on all its roofs as they are then drawn (a low wing may fit well, and the house be wrong for it),
-  and hardly any of them over its ridge: the main roof is the highest. `cutRects` begins with that part,
+  and hardly any of them over its ridge: the main roof is the highest.
+  Where the largest part says nothing, another is taken by the same rules if most of the whole house's points lie on its roofs too; else the house stays unmeasured. `cutRects` begins with that part,
   so the house near and far and what is solid of it follow. `pnpm build-lm-roofs --mains` asks this alone of tiles that have their roofs, and leaves every other as it stands.
   No points. The files (`data/raw/laserdata-skog/*.copc.laz`, or `LM_LASER=<folder>`) stay on the Mac.
 - **What beats what**: a height mapped in OSM, then the laser, then storeys mapped in OSM, then the type's default. A line in
