@@ -131,7 +131,7 @@ export class Signs {
             // how low the tallest of them is, for when they are too far off to be seen (apps/client/src/world/lod.ts)
             geo.userData.narrow = Math.max(...on.map(({ s }) => Math.min(s.h, s.lens[s.lens.length - 1])));
             const board = !!on[0]!.s.style.bg;
-            const mat = new MeshStandardMaterial({ map: tex, transparent: !board, alphaTest: board ? 0 : 0.05, roughness: 0.75, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+            const mat = new MeshStandardMaterial({ map: tex, transparent: !board, alphaTest: board ? 0 : 0.05, roughness: 0.75, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2 });
             const mesh = new Mesh(geo, mat);
             mesh.receiveShadow = true;
             this.items.push({ geo, mat, tex });

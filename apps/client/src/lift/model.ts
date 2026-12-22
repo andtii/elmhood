@@ -19,7 +19,7 @@ function weatherless<T extends MeshStandardMaterial | MeshBasicMaterial>(m: T): 
 }
 const steelMat = weatherless(new MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.35 }));
 const leafMat = weatherless(new MeshStandardMaterial({ color: '#b9bec2', metalness: 0.65, roughness: 0.3 }));
-const glassMat = weatherless(new MeshStandardMaterial({ color: '#cfe6ee', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false, side: DoubleSide }));
+const glassMat = weatherless(new MeshStandardMaterial({ color: '#cfe6ee', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.25, depthWrite: false, side: DoubleSide, forceSinglePass: true }));
 const lightMat = new MeshBasicMaterial({ color: '#fff3da' });
 
 /** The four leaves of a two-speed centre-opening door, `dw` wide and `dh` high; `out`: which way is the landing (+1/-1 along z). */

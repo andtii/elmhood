@@ -80,7 +80,7 @@ export class SignSheet {
         geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
         geo.setIndex(idx);
         geo.computeVertexNormals();
-        const mat = new MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.75, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+        const mat = new MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.75, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2 });
         this.made = { geo, mat, tex };
         const mesh = new Mesh(geo, mat);
         mesh.receiveShadow = true;
