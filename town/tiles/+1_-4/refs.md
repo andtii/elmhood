@@ -1,4 +1,4 @@
-# Tile +1_-4: the 9-hole Älmhult Discgolfpark, Radhusvägen's south end and Dalgatan
+# Tile +1_-4: the 9-hole Älmhult Discgolfpark, Radhusvägen's south end, Dalgatan and Östergatan
 
 ## The disc golf course
 
@@ -63,7 +63,7 @@ from the left as seen from the street.
 
 - `w1409241344` is cut into six pieces where its back steps, about 5 m north of the walls between its five homes, so windows
   and doors stand where they were seen but gardens and roof windows are a little off. The sixth piece is the lower roof at the north end.
-- The carports before the terrace are roofs on posts, without their board walls; the third home's, which the map lacks, and the solar panels are left out. The one under the roof at the south end is a dark leaf.
+- The carports before the terrace are roofs on posts, without their board walls; the third home's, which the map lacks, is left out. The fourth home's solar panels stand in two groups round its roof windows, how many wasn't counted: here one field of eight beside them. The one under the roof at the south end is a dark leaf.
 - `w1409242429` and `w1409242431` have red-brown brick gables: here all walls are as the front. `w1409339861`'s front is white in its southern half.
 - `w1409339857`'s and `…850`'s sun rooms on the south gables, `w1409242429`'s balcony in the gable and `w1409242432`'s black shutters are left out.
 - `w1409339859`'s two windows and round window in the dormer are the generator's own.
@@ -138,3 +138,63 @@ the west side with the gables to it.
 ## Not seen from the street: a photo would tell
 
 - The backs of all of them, and the south walls of `w1409229447`, `…448` and `…452`.
+
+# Östergatan
+
+The west side's southern eight, as north of here (tile +1_-3): houses with rooms in the roof over a cellar, all with the long side to the street.
+
+## Sources
+
+- Google Street View, looked at in the browser on 2026-12-22 from Östergatan and the corner of Elmiers väg: pictures from
+  May 2026. Nothing was downloaded, traced or committed (AGENTS.md, section 5). Colours and lengths are by eye.
+- Outlines: OpenStreetMap. Walls' and roofs' heights: Lantmäteriet's laser, but for `w1409527511`, `w1409527509` and
+  `w1409231336`, which are by eye.
+
+## Seen
+
+| Building | What it is |
+|---|---|
+| `w1409527513` | From the north: yellow brick, near-black tiles, a white door under a small flat roof on posts |
+| `w1409347775`, garage `w1409347798` | White-painted brick, black boards in the gable and round the wide dormer, brown tiles, a gabled porch; the garage of white boards |
+| `w1409347776`, shed `w1409347799` | Yellow brick, glossy black tiles, a white door under a thin canopy; the shed black |
+| `w1409527511` | Strong blue standing boards, white trim, dark tiles, a gabled porch |
+| `w1409347793`, garage `w1409347800` | Pale painted brick, red-brown tiles, a white door under a canopy; the garage of dark brown boards |
+| `w1409527509`, garage `w1409347792` | Yellow brick, dark grey tiles, a dark wooden door in the north gable under a balcony; a low wing to the south; the garage of white brick under a flat roof |
+| `w1409231336`, garage `w1409231334` | Light grey standing boards, black tiles, a small dormer, a gabled white porch; the garage of grey boards |
+| `w1409231335`, garage `w1409239437` | White lying boards, black tiles, a small dormer, the door in the north gable; a garage in the cellar and a black one behind |
+
+## The gardens towards the street
+
+| Building | Along the street | Drive | In front of the house |
+|---|---|---|---|
+| `w1409527513` | brown-grey rail fence on a low stone wall 0.9 m | north side, 6 m, gravel | lawn, a small birch, a rhododendron |
+| `w1409347775` | black ornamental fence 1 m, a hedge 1.7 m along the south side | north side, 5 m, asphalt, with 2 m of paving beside it | lawn, a shrub |
+| `w1409347776` | black rail fence 0.8 m on both sides of the drive | north side, 4 m, asphalt | lawn, young trees |
+| `w1409527511` | grey rail fence 0.8 m on both sides of the drive | north side, 3.5 m, gravel | lawn, a lilac |
+| `w1409347793` | grey-brown board fence 0.7 m on both sides of the drive | north side, 4 m, gravel | lawn, a yellow-green shrub |
+| `w1409527509` | clipped hedge 1.8 m | north side, 6 m, gravel | lawn, two tall columnar conifers |
+| `w1409231336` | brown-grey picket fence 0.9 m with a gate before the door | south side, 4 m, gravel | lawn, a slab path, three shrubs |
+| `w1409231335` | black picket fence 0.75 m, along the side street too | north side, 7 m, gravel | lawn, a large shrub |
+
+## Different from life
+
+- The balconies in `w1409347775`'s, `w1409527509`'s and `w1409231336`'s gables are left out: a window or a door stands there.
+- `w1409231335`'s north gable is yellow brick, `w1409527513`'s wing yellow boards and `w1409527509`'s wing blue-grey boards: here all
+  walls are as the front.
+- `w1409527509`'s picket fence before its hedge, the block piers at the drives and the steps' railings are left out.
+- `w1409231335`'s dormer is left out: a dormer is drawn on the door's side, and the door is in the gable. The garage door in its cellar is drawn as a wide door, or the drive would go to it.
+- `w1409527513`'s drive lies in the next tile, where this one's garden doesn't reach: a slab path goes from the street to its steps instead.
+- `w1409347776`'s shed has an open roof beside it, left out.
+
+## Guessed
+
+- `w1409347775`'s garage: that it is the building the map has there, and that its dark opening is a gate.
+- How wide `w1409231334`'s opening is; a dark gate stands for it.
+- `w1409239437`'s and `w1409527509`'s garage doors' places in their walls.
+- That a paved walk leads from each drive to the steps where the picture shows only that one goes that way.
+- How far each stretch of a garden's edge runs, and the sizes of trees and shrubs.
+
+## Not seen from the street: a photo would tell
+
+- The backs of all of them, `w1409347775`'s north gable and `w1409347776`'s south gable.
+- How one drives to the garage in `w1409231335`'s cellar.
