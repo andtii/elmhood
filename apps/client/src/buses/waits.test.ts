@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AFTER, BARRIER_DOWN, CLEAR_FULL, WARN_FULL, type BusTimetable, type Closing, type CrossingFile } from '@elmhood/protocol';
-import { DOOR, LENGTH, passes, prepare, runsAt, schedOf, seenAt, serviceBase, type Live, type Prepared } from './plan.ts';
-import { BusWaits, linesOn } from './waits.ts';
+import { DOOR, LENGTH, passes, prepare, runsAt, schedOf, seenAt, serviceBase, BusWaits, linesOn, type Live, type Prepared } from '@elmhood/buses';
 
 const town = (f: string) => JSON.parse(readFileSync(resolve(process.cwd(), '../../town', f), 'utf8')) as unknown;
 const { crossings } = town('crossings.json') as CrossingFile;

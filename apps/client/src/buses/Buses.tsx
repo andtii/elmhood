@@ -1,5 +1,5 @@
 // Buses driving through Älmhult on the real timetable, late or early as the live feed says (see
-// plan.ts and store.ts). Every client computes the same bus at the same place from the timetable,
+// packages/buses and store.ts). Every client computes the same bus at the same place from the timetable,
 // the live delays and the shared server clock; nothing is streamed per frame.
 //
 // A handful of buses are on the road at once, so each visible bus has a small group of its own: its
@@ -24,7 +24,7 @@ import { busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
 import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
 import { ride as myRide } from './riding.ts';
-import { headAt, schedOf, seenAt } from './plan.ts';
+import { headAt, schedOf, seenAt } from '@elmhood/buses';
 import { frameAt, newFrame, type BusRun } from './frame.ts';
 import { renderTime } from '../physics/loop.ts';
 import { serverNow } from '../net/clock.ts';

@@ -483,7 +483,7 @@ function serviceHours(now: number): bool {
 }
 
 /** Merges fresh vehicles into the kept list (a bus missing from one poll stays for KEEP_MS). Each fresh fix carries the
- *  trip's fix before it (plat, plon, pt), so clients ease from the one delay to the other (buses/plan.ts). */
+ *  trip's fix before it (plat, plon, pt), so clients ease from the one delay to the other (packages/buses/src/plan.ts). */
 export function mergeVehicles(old: BusVehicle[], fresh: BusVehicle[], now: number): BusVehicle[] {
   const out: BusVehicle[] = [];
   const seen = new Set<string>();
@@ -514,7 +514,7 @@ export function mergeVehicles(old: BusVehicle[], fresh: BusVehicle[], now: numbe
 }
 
 /** Fresh predictions, each carrying the trip's one before it when that differs (ptime, pdelay) and when the change was
- *  taken in (pat), so clients ease from the one delay to the other (buses/plan.ts); a trip missing from them keeps its
+ *  taken in (pat), so clients ease from the one delay to the other (packages/buses/src/plan.ts); a trip missing from them keeps its
  *  last one while its predicted time is less than KEEP_MS gone. */
 export function mergeUpdates(old: BusUpdate[], fresh: BusUpdate[], now: number): BusUpdate[] {
   const before = new Map<string, BusUpdate>();

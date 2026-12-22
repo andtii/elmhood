@@ -20,6 +20,9 @@ importers:
       '@dimforge/rapier3d-compat':
         specifier: ^0.21.0
         version: 0.21.0
+      '@elmhood/buses':
+        specifier: workspace:*
+        version: link:../../packages/buses
       '@elmhood/gamekit':
         specifier: workspace:*
         version: link:../../packages/gamekit
@@ -99,6 +102,12 @@ importers:
       wrangler:
         specifier: ^4.171.1
         version: 4.171.1(@cloudflare/workers-types@5.20261207.1)(@types/node@26.6.11)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)))
+
+  packages/buses:
+    dependencies:
+      '@elmhood/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   packages/gamekit: {}
 

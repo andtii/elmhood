@@ -53,6 +53,8 @@ Where shared things live:
 | Building parts, yards, roofs, materials for anything in the town | `packages/town-kit/` (section 5) |
 | A small model of three.js' shapes, each part in one colour: `painted`, `joined`, `rod` (a figure's gear, a bicycle, an animal) | `apps/client/src/world/painted.ts` |
 | Cars' lanes and motion | `packages/traffic/` |
+| Where each bus is at a moment, its waits at level crossings, the next departures | `packages/buses/` (section 16) |
+| sin, cos, atan, acos, exp for code the server compiles too (Velt has none); a game's step has quicker ones in `packages/gamekit/src/num.ts` | `packages/protocol/src/trig.ts` |
 | Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
 | Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
 | A vehicle people ride standing, walking about and sitting (the buses, the boat, the balloon): its frame and what is inside, the seat near, the camera kept in it (pure); its rider, and which one the player rides now (`ridden`, `seated`: ask these, not one kind's); the others drawn at their place in it (`ridesAlong`); X's prompt and the line (`vehicleUi`, `sayRide`); boxes that move as one with a floor that carries (the buses, the boat, the lifts); an open deck with a gate, getting on, off and staying aboard (the boat, the balloon) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`, `ui.ts`, `VehiclePrompt.tsx`; `physics/movingBoxes.ts`; `vehicles/deck.ts` |
@@ -559,7 +561,7 @@ then that thing's own step and build: `pnpm run fetch osm` and `pnpm build-tile`
 | The terminal's bays and the ways in and out of them | `tools/scripts/bus-terminal.ts` |
 | Types for the timetable and for `GET /buses` | `packages/protocol/src/buses.ts`; WGS84 → world without proj4 in `sweref.ts` |
 | Live positions and delays, `GET /buses` | `server/src/buses.velt` (GTFS-RT protocol buffers decoded by hand) |
-| Where each bus is at a moment, and queueing at the stops (pure, tested) | `apps/client/src/buses/plan.ts` |
+| Where each bus is at a moment, and queueing at the stops; the boards' departures; the nearest place on a bus's way (pure, tested in `apps/client/src/buses/`; `plan.ts` and `waits.ts` are TypeScript that Velt compiles) | `packages/buses/src/` (`plan.ts`, `boards.ts`, `project.ts`); a timetable made ready for the page, its lines kept: `apps/client/src/buses/ready.ts` |
 | Drawing buses, stop name plates, the departure board (key B) | `apps/client/src/buses/` (`Buses.tsx`, `BusStops.tsx`, `BusBoard.tsx`, `models.ts`) |
 | The inside of the one or two buses nearest the player: seats, poles, straps, stop buttons, the cab, the card reader, the pram place, the next-stop display, the lights (far buses keep the windows' painted-in saloon; a bus with an inside is pushed `HOLLOW`) | `apps/client/src/buses/interior.ts`; where the seats stand (pure, tested) `seats.ts`; what the display says (pure, tested) `next.ts` |
 | Getting on and riding: where a bus is at any moment, for the drawing, its colliders and its riders alike (`frame.ts`); its colliders, the floor a carrier (`bodies.ts`, `BusBodies.tsx`, on `physics/movingBoxes.ts`); the rules: doors, seats, the prompt, putting off, the camera inside (pure, tested) `board.ts`; running them for the player, and others riding drawn in the bus as it is now (`riding.ts`); the prompt (`vehicles/VehiclePrompt.tsx`) | `apps/client/src/buses/` |
@@ -1706,7 +1708,7 @@ Design, and what is known of each crossing: `docs/design/crossings.md`.
 | The roads over the line out in the country: finding them, the ground under the road, the slabs between the rails (pure, tested); the cross, the towns' own | `apps/client/src/world/light/crossings.ts`, drawn by `light/roads.ts`; `apps/client/src/crossings/post.ts`; the real ones held by `light/realCrossings.test.ts` |
 | Drawing the one you are near, with the rails in its street; its posts and barriers, solid | `Crossings.tsx`, `model.ts`; `CrossingColliders.tsx` |
 | The bell | `crossing` in `apps/client/src/ambience/townSounds.ts` |
-| Buses at them (pure, tested) | `apps/client/src/buses/waits.ts`, called from `runsAt` in `plan.ts` |
+| Buses at them (pure, tested) | `packages/buses/src/waits.ts`, called from `runsAt` in `plan.ts` |
 | People on foot and bicycles at them (pure, tested) | `apps/client/src/townsfolk/tracks.ts`, `Town.wait` in `town.ts` |
 | The server: closings once a second, the gates of each town's roads | `closingsNow` in `server/src/trains.velt`, `setCrossings` in `traffic.velt`, `stepTraffic` in `world.velt`; `server/tests/crossings.test.velt` |
 

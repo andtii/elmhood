@@ -3,7 +3,7 @@
 // From the same timetable, delays and clock as the buses in the streets (seenAt, plan.ts), so the map
 // and the street agree. Pure.
 import type { BusTimetable } from '@elmhood/protocol';
-import { headAt, pointAt, schedOf, seenAt, type Live, type Prepared } from './plan.ts';
+import { headAt, pointAt, schedOf, seenAt, type Live, type Prepared } from '@elmhood/buses';
 import region from '../../../../town/region.json';
 import grid from '../../../../town/grid.json';
 import { areaKey } from '../world/stream/towns.ts';

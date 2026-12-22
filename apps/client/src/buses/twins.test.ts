@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BusTimetable } from '@elmhood/protocol';
 import timetable from '../../../../town/buses.json';
-import { departures, LENGTH, pointAt, prepare, runsAt, seenAt, serviceBase, tripsOn, TWIN_LAG, type Live } from './plan.ts';
+import { departures, LENGTH, pointAt, prepare, runsAt, seenAt, serviceBase, tripsOn, TWIN_LAG, type Live } from '@elmhood/buses';
 
 const tt = timetable as unknown as BusTimetable;
 const p = prepare(tt);

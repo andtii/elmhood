@@ -2,7 +2,7 @@
 // pavement, so it gets what country stops have, a low kerbed strip of asphalt along the road's edge, from behind the
 // bus's rear door to a little ahead of the pole, with a ramp down to the verge at each end. Pure, no three (tested);
 // drawn and made solid by StopPlaces.tsx.
-import { pointAt, project, type Line, type Prepared } from './plan.ts';
+import { pointAt, project, type Line, type Prepared } from '@elmhood/buses';
 
 /** Across, from the middle of the bus's way (m): the kerb at the carriageway's edge, and the verge side. The pole
  *  stands between them (tools/scripts/busline.ts `polesOutThere`), and so does whoever gets off (board.ts alightSpot). */

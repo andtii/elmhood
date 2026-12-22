@@ -13,12 +13,12 @@ import { gameUrl, poll } from '../net/poll.ts';
 import { timed } from '../meter/timing.ts';
 import { startTimetable } from '../trains/timetable.ts';
 import { CROSSINGS, closings } from '../crossings/store.ts';
-import { BusWaits } from './waits.ts';
-import { liveDelays, prepare, serviceBase, type Live, type Prepared } from './plan.ts';
+import { BusWaits, liveDelays, serviceBase, type Live, type Prepared } from '@elmhood/buses';
 import region from '../../../../town/region.json';
 import { areaKey, type TownBox } from '../world/stream/towns.ts';
 import { BusTowns, RETRY_MS, Together } from './towns.ts';
 import { LINE_TOWNS, withLine } from './line.ts';
+import { ready } from './ready.ts';
 import type { BusTimetable } from '@elmhood/protocol';
 import { watched } from '../version/watch.ts';
 
@@ -51,7 +51,7 @@ const towns = region.towns as TownBox[];
 /** the towns' timetables, each its own chunk, fetched only near the town */
 const townFiles = import.meta.glob<{ default: unknown }>('../../../../town/areas/*/buses.json');
 const places = new BusTowns<Prepared>(towns, (k) => townFiles[`../../../../town/areas/${k}/buses.json`],
-    (tt) => timed('bussar', () => prepare(tt)), () => recompute(), Date.now, Object.values(LINE_TOWNS));
+    (tt) => timed('bussar', () => ready(tt)), () => recompute(), Date.now, Object.values(LINE_TOWNS));
 
 /** The lines between the towns (town/bus-lines/<name>.json, line.ts), each its own chunk: fetched only after the first
  *  picture and only for a town it joins, laid over that town's timetable once it comes. Meanwhile, or when it

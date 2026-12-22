@@ -5,7 +5,7 @@ import type { BusTimetable } from '@elmhood/protocol';
 import timetable from '../../../../town/buses.json';
 import { TOWN, REGIONAL } from './models.ts';
 import { seatPlan, inDoorway, SEAT_W, CUSHION } from './seats.ts';
-import { prepare } from './plan.ts';
+import { prepare } from '@elmhood/buses';
 import { displayText, nextCall, endsInTown } from './next.ts';
 
 describe('the seat plan', () => {

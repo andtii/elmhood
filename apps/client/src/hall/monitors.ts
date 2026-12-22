@@ -2,7 +2,7 @@
 // and where they all are at this moment. Drawn by monitorDraw.ts.
 import { arrives, leaves, turnsAt, turnsBack, type TrainCall, type TrainNear } from '@elmhood/protocol';
 import { due, newTime } from '../trains/due.ts';
-import { departures, pointAt, seenAt, type Live, type Prepared } from '../buses/plan.ts';
+import { departures, pointAt, seenAt, type Live, type Prepared } from '@elmhood/buses';
 
 const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 export const clock = (ms: number) => fmt.format(new Date(ms));

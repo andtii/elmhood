@@ -27,6 +27,7 @@
             "@elmhood/sports": ["../../packages/sports/src/index.ts"],
             "@elmhood/traffic": ["../../packages/traffic/src/index.ts"],
             "@elmhood/load": ["../../packages/load/src/index.ts"],
+            "@elmhood/buses": ["../../packages/buses/src/index.ts"],
             "@elmhood/walk": ["../../packages/walk/src/index.ts"]
         }
     },

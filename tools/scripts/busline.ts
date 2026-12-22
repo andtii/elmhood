@@ -175,7 +175,7 @@ export function polesOutThere(tt: BusTimetable, side = 3.2): BusTimetable {
 }
 
 /** Marks each trip's calls whose times are timepoints in the feed (stop_times `timepoint` 1): between two of them the
- *  feed's times are estimates, which the client spreads by what each hop takes to drive (buses/plan.ts schedOf). */
+ *  feed's times are estimates, which the client spreads by what each hop takes to drive (packages/buses/src/plan.ts schedOf). */
 export function withTimepoints(tt: BusTimetable, stopTimes: string): BusTimetable {
     const ids = new Set(tt.trips.map((t) => t.id)), tp = new Map<string, Set<string>>();
     for (const r of parseCsv(stopTimes)) {

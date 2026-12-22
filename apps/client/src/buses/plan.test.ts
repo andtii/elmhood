@@ -5,7 +5,7 @@ import timetable from '../../../../town/buses.json';
 import {
     prepare, poseOf, schedOf, headAt, serviceBase, trapezoid, liveDelays, runsAt, departures, pointAt, hms,
     delayAt, EASE_RATE, EASE_WAIT, MIN_DWELL, type Live, LAYOVER, type BusPose,
-} from './plan.ts';
+} from '@elmhood/buses';
 
 const tt = timetable as unknown as BusTimetable;
 const p = prepare(tt);

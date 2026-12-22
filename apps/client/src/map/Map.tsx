@@ -56,7 +56,7 @@ import { SLED_HILLS } from '../sledding/sled.ts';
 import { sledding } from '../sledding/state.ts';
 import { DOOR as TOWER_DOOR } from '../glide/site.ts';
 import { BUSES_OFF, busNow, busWaits, fetchBusFeed, townPlan, worldFeed } from '../buses/store.ts';
-import { prepare as prepareBuses } from '../buses/plan.ts';
+import { prepare as prepareBuses } from '@elmhood/buses';
 import { busCard, busSources, type BusMark } from '../buses/onMap.ts';
 import { BusGlide, GLIDE_MS, MapBuses } from './buses.ts';
 import { watched } from '../version/watch.ts';

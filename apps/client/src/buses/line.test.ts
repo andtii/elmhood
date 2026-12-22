@@ -6,7 +6,7 @@ import dio from '../../../../town/areas/dio/buses.json';
 import liatorp from '../../../../town/areas/liatorp/buses.json';
 import line from '../../../../town/bus-lines/123-157.json';
 import { LINES } from '../../../../tools/scripts/busline.ts';
-import { departures, DWELL_OUT, MIN_DWELL, pointAt, prepare, runsAt, schedOf, seenAt, serviceBase, type Live } from './plan.ts';
+import { departures, DWELL_OUT, MIN_DWELL, pointAt, prepare, runsAt, schedOf, seenAt, serviceBase, type Live } from '@elmhood/buses';
 import { endsInTown, nextCall } from './next.ts';
 import { LINE_TOWNS, withLine } from './line.ts';
 

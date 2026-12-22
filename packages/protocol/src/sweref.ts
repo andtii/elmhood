@@ -2,7 +2,8 @@
 // proj4: Gauss–Krüger forward projection with Lantmäteriet's series (GRS80, central meridian 15°,
 // scale 0.9996, false easting 500 000 m). Accurate to well under a millimetre in Sweden.
 // The pipeline uses proj4 (tools/pipeline/src/proj.ts); this is for code that cannot, such as the
-// client turning live bus GPS positions into world coordinates.
+// client and the server turning live bus GPS positions into world coordinates.
+import { atan, atanh, cos, cosh, sin, sinh } from './trig.ts';
 
 const A = 6378137;                    // GRS80 semi-major axis
 const F = 1 / 298.257222101;          // GRS80 flattening
@@ -26,20 +27,20 @@ const b4 = 49561 * n ** 4 / 161280;
 export function wgs84ToSweref(lat: number, lon: number): [number, number] {
     const phi = lat * Math.PI / 180;
     const dl = lon * Math.PI / 180 - LON0;
-    const s = Math.sin(phi), s2 = s * s;
-    const phiStar = phi - s * Math.cos(phi) * (Ac + Bc * s2 + Cc * s2 * s2 + Dc * s2 * s2 * s2);
-    const xiP = Math.atan(Math.tan(phiStar) / Math.cos(dl));
-    const etaP = Math.atanh(Math.cos(phiStar) * Math.sin(dl));
+    const s = sin(phi), s2 = s * s;
+    const phiStar = phi - s * cos(phi) * (Ac + Bc * s2 + Cc * s2 * s2 + Dc * s2 * s2 * s2);
+    const xiP = atan(sin(phiStar) / cos(phiStar) / cos(dl));
+    const etaP = atanh(cos(phiStar) * sin(dl));
     const x = K0 * aRoof * (xiP
-        + b1 * Math.sin(2 * xiP) * Math.cosh(2 * etaP)
-        + b2 * Math.sin(4 * xiP) * Math.cosh(4 * etaP)
-        + b3 * Math.sin(6 * xiP) * Math.cosh(6 * etaP)
-        + b4 * Math.sin(8 * xiP) * Math.cosh(8 * etaP));
+        + b1 * sin(2 * xiP) * cosh(2 * etaP)
+        + b2 * sin(4 * xiP) * cosh(4 * etaP)
+        + b3 * sin(6 * xiP) * cosh(6 * etaP)
+        + b4 * sin(8 * xiP) * cosh(8 * etaP));
     const y = K0 * aRoof * (etaP
-        + b1 * Math.cos(2 * xiP) * Math.sinh(2 * etaP)
-        + b2 * Math.cos(4 * xiP) * Math.sinh(4 * etaP)
-        + b3 * Math.cos(6 * xiP) * Math.sinh(6 * etaP)
-        + b4 * Math.cos(8 * xiP) * Math.sinh(8 * etaP));
+        + b1 * cos(2 * xiP) * sinh(2 * etaP)
+        + b2 * cos(4 * xiP) * sinh(4 * etaP)
+        + b3 * cos(6 * xiP) * sinh(6 * etaP)
+        + b4 * cos(8 * xiP) * sinh(8 * etaP));
     return [y + FE, x];
 }
 

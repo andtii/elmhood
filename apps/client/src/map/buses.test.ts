@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { BusLive, BusTimetable } from '@elmhood/protocol';
 import home from '../../../../town/buses.json';
 import dio from '../../../../town/areas/dio/buses.json';
-import { prepare, serviceBase } from '../buses/plan.ts';
+import { prepare, serviceBase } from '@elmhood/buses';
 import { BusGlide, MapBuses, POLL_MS } from './buses.ts';
 import type { BusMark, BusSource } from '../buses/onMap.ts';
 
