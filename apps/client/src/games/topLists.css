@@ -1,0 +1,21 @@
+/* "Topplistor" (TopLists.tsx), a page of Alla spel: hub.css has its frame, buttons and notes. */
+.tl-open { margin: 0 0 14px; }
+.tl-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 60px 14px 0; }
+.hub-btn.tl-on { background: #F2C14E; color: #23304d; }
+.tl-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; align-items: start; }
+.tl-list { border-radius: 16px; background: #2E3A5C; padding: 12px; }
+.tl-list header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tl-icon { font-size: 26px; }
+.tl-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tl-name b { font: 600 18px/1.15 Fredoka, Nunito, system-ui, sans-serif; }
+.tl-name small { opacity: 0.8; }
+.tl-list ol { list-style: none; margin: 0; padding: 0; }
+.tl-list li { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 8px; border-radius: 8px; }
+.tl-place { width: 22px; text-align: right; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.tl-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-who small { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: #0003; }
+.tl-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tl-list li.tl-me { background: #F2C14E; color: #23304d; font-weight: 700; }
+.tl-list li.tl-friend { background: #9be3a533; }
+.tl-list li.tl-blocked .tl-who { opacity: 0.6; }
+.tl-none { margin: 0; padding: 4px 8px; opacity: 0.75; }

@@ -90,3 +90,14 @@ test('a save with only a pool table in it is kept and handed back like rounds', 
     assert.equal(await handBack(t.x, NOW + 1000), 1);
     assert.equal(t.sent[1].body, text);
 });
+
+test('the scores that come with the rounds are handed on, also when no round is left, and never cost the save', async () => {
+    const results = [{ game: 'bowling', pid: 'p_a', name: 'Ann', guest: false, score: 120, at: NOW / 1000 }];
+    const heard: unknown[] = [];
+    const over = io(() => ({ status: 200, text: JSON.stringify({ ...JSON.parse(save(0)), results }) }));
+    assert.equal(await keepRounds(over.x, async (r) => { heard.push(...r); }), false);
+    assert.deepEqual(heard, results);
+    const on = io(() => ({ status: 200, text: JSON.stringify({ ...JSON.parse(save(1)), results }) }));
+    assert.equal(await keepRounds(on.x, async () => { throw new Error('storage'); }), true);
+    assert.equal(on.store.has(SAVE_KEY), true);
+});

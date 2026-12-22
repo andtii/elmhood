@@ -90,7 +90,18 @@ export type SavedGame = { kind: GameKind; board: string; host: string; hostName:
 /** The rounds and matches the game server hands the Worker (the `games` order) to keep while it
  *  restarts (a deploy, a new key) and to hand back to the new server (the `restore` order). `at`:
  *  when (ms). `matches` and `games` are missing in a save from a server that had none of them. */
-export type GamesSave = { v: number; at: number; rounds: SavedRound[]; matches?: SavedMatch[]; games?: SavedGame[] };
+export type GamesSave = { v: number; at: number; rounds: SavedRound[]; matches?: SavedMatch[]; games?: SavedGame[]; results?: GameResult[] };
+
+/** A score the game server itself worked out, for the top lists (scores.ts `SERVER_LISTS`): which
+ *  list, whose it is (as their join token says), and when (s). It rides in the `games` order's answer
+ *  for RESULT_TOLD_MS, so it is told several times over: the lists keep a player's best, so that does
+ *  no harm, and an answer that got lost costs nothing. A server that takes a save back ignores them. */
+export type GameResult = { game: string; pid: string; name: string; guest: boolean; score: number; at: number };
+export const RESULT_TOLD_MS = 120000;
+/** At most this many are held to be told. */
+export const RESULTS_MOST = 200;
+/** The lists of what the server decides alone: it rolls the ball and shoots the basketball itself. */
+export const LIST_BOWLING = 'bowling', LIST_BOWLING_BUMPERS = 'bowling-barnracken', LIST_BASKET = 'basket';
 
 /** A save older than this (ms) is not handed back: its seats would have run out anyway. */
 export const SAVE_FRESH_MS = 600000;

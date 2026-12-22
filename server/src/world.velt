@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, GamesSave, CourtAction } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, GameResult, GamesSave, CourtAction } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -21,7 +21,7 @@ import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
 import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
-import { GAME_ACT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
+import { GAME_ACT_MS, RESULT_TOLD_MS, RESULTS_MOST, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
 import { BK_WATCH } from "../../packages/protocol/src/basket";
@@ -288,6 +288,8 @@ export class World {
   private away: Map<string, Away> = new Map<string, Away>();
   /** whether rounds a server before this one saved have been taken (once only) */
   private restored: bool = false;
+  /** the scores worked out here lately, for the top lists: told with every save (games.ts GameResult) */
+  private results: GameResult[] = [];
   /** the next id for a restored seat whose player hasn't come back yet: far above any connection's */
   private heldId: i64 = HELD_IDS;
   /** players (by pid) a moderator put out, and until when they stay out (unix s) */
@@ -608,7 +610,9 @@ export class World {
     for (const [k, a] of this.away) {
       seats.set(a.id, k.clone());
     }
-    return { v: SAVE_VERSION, at: now, rounds: this.boardGames.save(seats), matches: this.boardGames.saveMatches(seats, states), games: this.boardGames.saveGames(seats) };
+    const results = this.results.filter((r) => now - r.at * 1000 < RESULT_TOLD_MS);
+    this.results = results.clone();
+    return { v: SAVE_VERSION, at: now, results, rounds: this.boardGames.save(seats), matches: this.boardGames.saveMatches(seats, states), games: this.boardGames.saveGames(seats) };
   }
 
   /**
@@ -1500,11 +1504,27 @@ export class World {
     }
   }
 
+  /** The scores the games have made, with whose they are. A load test's player, and one without a
+   *  public id (dev mode), has no place on a list. */
+  private hearResults(now: number) {
+    for (const s of this.boardGames.takeMade()) {
+      const m = this.members.get(s.id);
+      if (m == null || m.pid == "" || m.test) {
+        continue;
+      }
+      this.results.push({ game: s.list.clone(), pid: m.pid.clone(), name: m.asked.clone(), guest: m.guest, score: s.score, at: Math.floor(now / 1000) });
+      if (this.results.length > RESULTS_MOST as usize) {
+        this.results.splice(0, 1);
+      }
+    }
+  }
+
   /** Moves the games on and lists them (sent with every snapshot). */
   games(now: number): GameInfo[] {
     this.expireAway(now);
     this.hideseek.tick(now);
     this.boardGames.tick(now, this.positions(), this.names());
+    this.hearResults(now);
     const out = this.hideseek.list(now);
     for (const g of this.boardGames.list(now)) {
       out.push(g);

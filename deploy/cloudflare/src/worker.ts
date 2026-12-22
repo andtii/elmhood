@@ -74,7 +74,7 @@ import { REPORT_PATH, REPORTS_ADMIN_PATH } from '../../../packages/protocol/src/
 import { d1FriendStore, d1GroupStore, ensureFriendsSchema, forgetFriends, forgetGroups } from './friends.ts';
 import { FRIENDS_PATH, handleFriends } from '../../../packages/protocol/src/friends.ts';
 import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protocol/src/groups.ts';
-import { fresh, handleScores, mergeTop, ScoreLimiter, SCORES_PATH, type TopEntry } from '../../../packages/protocol/src/scores.ts';
+import { fresh, handleScores, listKeys, ScoreLimiter, SCORES_PATH, SERVER_LISTS, takeResults, withScore, type TopEntry, type TopLists } from '../../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 import { LOAD_HEADER, LoadTest, loadLeader, testsTown } from './loadTest.ts';
@@ -567,12 +567,12 @@ export class GameServer extends DurableObject<Env> {
     // For the admin page: called by the Worker's own code (api above) once it knows who asks, never
     // from outside.
 
-    // The arcade's top list (scores.ts): one value per game in this object's storage.
+    // The top lists (scores.ts): two values per game (listKeys) in this object's storage.
     private scoreLimiter = new ScoreLimiter();
 
-    async topScores(sec: number, members = false): Promise<Record<string, TopEntry[]>> {
+    async topScores(sec: number, members = false): Promise<TopLists> {
         await this.arrive();
-        const top: Record<string, TopEntry[]> = {};
+        const top: TopLists = {};
         for (const [k, v] of await this.ctx.storage.list<TopEntry[]>({ prefix: 'score:' })) top[k.slice(6)] = v;
         return fresh(top, sec, members);
     }
@@ -580,10 +580,28 @@ export class GameServer extends DurableObject<Env> {
     async addScore(game: string, e: TopEntry, now: number, members = false): Promise<TopEntry[] | null> {
         await this.arrive();
         if (!this.scoreLimiter.take(e.pid, now)) return null;
-        const old = fresh({ [game]: (await this.ctx.storage.get<TopEntry[]>(`score:${game}`)) ?? [] }, Math.floor(now / 1000), members)[game] ?? [];
-        const list = mergeTop(old, e);
-        await this.ctx.storage.put(`score:${game}`, list);
-        return list;
+        const lists = withScore(await this.scoresOf([game]), game, e, Math.floor(now / 1000), members);
+        await this.putScores(lists);
+        return lists[game]!;
+    }
+
+    private async scoresOf(games: string[]): Promise<TopLists> {
+        const keys = games.flatMap(listKeys);
+        const kept = await this.ctx.storage.get<TopEntry[]>(keys.map((k) => `score:${k}`));
+        return Object.fromEntries(keys.map((k) => [k, kept.get(`score:${k}`) ?? []]));
+    }
+
+    private async putScores(lists: TopLists): Promise<void> {
+        await this.ctx.storage.put(Object.fromEntries(Object.entries(lists).map(([k, list]) => [`score:${k}`, list])));
+    }
+
+    /** The rounds kept (gameSave.ts), and the scores the game server told with them put on the top lists. */
+    private keepGames(): Promise<boolean> {
+        return keepRounds(this.keeper(), async (results) => {
+            const rows = await this.scoresOf(Object.keys(SERVER_LISTS));
+            const changed = takeResults(rows, results, Math.floor(Date.now() / 1000), membersOn(this.env));
+            if (Object.keys(changed).length) await this.putScores(changed);
+        });
     }
 
     async allNotes(): Promise<Note[]> {
@@ -656,7 +674,7 @@ export class GameServer extends DurableObject<Env> {
     /** What outlives the server: the rounds being played (gameSave.ts), and the trains as they run
      *  (trainKeep.ts): last, so they are as fresh as can be. */
     private async keepAll(): Promise<void> {
-        await keepRounds(this.keeper()).catch((e: Error) => { console.error(`keeping the rounds failed: ${e.message}`); return false; });
+        await this.keepGames().catch((e: Error) => { console.error(`keeping the rounds failed: ${e.message}`); return false; });
         await keepTrains(this.keeper()).catch((e: Error) => { console.error(`keeping the trains failed: ${e.message}`); return false; });
     }
 
@@ -760,7 +778,7 @@ export class GameServer extends DurableObject<Env> {
         const wait = eventsHere(this.env) ? await this.eventsFeed().nextPicture(now) : null;
         let next = wait === null ? null : now + wait;
         if (this.roundsAt !== null && now >= this.roundsAt) {
-            const playing = accountsOn(this.env) && (await keepRounds(this.keeper()));
+            const playing = accountsOn(this.env) && (await this.keepGames());
             this.roundsAt = playing ? now + SAVE_EVERY_MS : null;
         }
         if (this.statsAt !== null && now >= this.statsAt) {

@@ -28,6 +28,9 @@ export interface Round {
   save(seats: Map<i64, string>): string | null;
 }
 
+/** A score the server worked out itself, for the list `list` (games.ts LIST_*), by connection `id`. */
+export type Made = { list: string; id: i64; score: number };
+
 /** Whether `v` is a whole number from `min` to `max` (a saved state is checked like a message). */
 export function whole(v: number, min: number, max: number): bool {
   return v >= min && v <= max && Math.floor(v) == v;

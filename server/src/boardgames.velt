@@ -6,7 +6,7 @@
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, SavedRound, SavedMatch, SavedGame } from "./protocol";
-import { Round } from "./round";
+import { Made, Round } from "./round";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
 import { CourtMatch, CourtSend } from "./court";
@@ -134,6 +134,8 @@ export class BoardGames {
   private poolNext: i64 = 0;
   /** players of a table (pool, shuffleboard) who are far from it, and since when (BOARD_GONE_MS) */
   private strayed: Map<i64, number> = new Map<i64, number>();
+  /** scores the rounds made, until `takeMade` */
+  private made: Made[] = [];
 
   setBoards(boards: Board[]) {
     this.boards = boards;
@@ -1254,12 +1256,31 @@ export class BoardGames {
       const r = g.round;
       if (r != null) {
         left = left - r.tick(now, Math.max(200, left));
+        this.gather(r);
         if (r.isOver()) {
           this.end(g, now);
         }
       }
     }
     return left;
+  }
+
+  /** The scores the server worked out in `r` since the last time, for the top lists. */
+  private gather(r: Round) {
+    if (r instanceof BowlingRound) {
+      this.made = this.made.concat(r.made);
+      r.made = [];
+    } else if (r instanceof BasketRound) {
+      this.made = this.made.concat(r.made);
+      r.made = [];
+    }
+  }
+
+  /** The scores since the last time: world.velt knows whose they are. */
+  takeMade(): Made[] {
+    const out = this.made;
+    this.made = [];
+    return out;
   }
 
   /** Game `g` is over: its result shows for a while. */

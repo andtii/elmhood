@@ -13,13 +13,13 @@ import { FRIENDS_PATH, handleFriends, memoryFriendStore } from '../../packages/p
 import { handleReport, handleReportList, memoryReportStore } from '../../packages/protocol/src/report.ts';
 import { REPORT_PATH, REPORTS_ADMIN_PATH } from '../../packages/protocol/src/reportTypes.ts';
 import { GROUPS_PATH, handleGroups, memoryGroupStore, passGroups } from '../../packages/protocol/src/groups.ts';
-import { handleScores, memoryScoreStore, SCORES_PATH } from '../../packages/protocol/src/scores.ts';
+import { handleScores, memoryScoreStore, SCORES_PATH, takeResults } from '../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
 import { parseBlocklist } from '../../packages/protocol/src/names.ts';
 import { findPoster } from '../../packages/protocol/src/poster.ts';
 import { handleAdmin, memoryAdminStore, photoAdmin, type Town } from '../../packages/protocol/src/admin.ts';
-import type { KeeperIo } from '../../packages/protocol/src/gameSave.ts';
+import { keepRounds, type KeeperIo } from '../../packages/protocol/src/gameSave.ts';
 import { ServerHistory, serverView } from '../../packages/protocol/src/serverKeep.ts';
 import { ADMIN_PATH } from '../../packages/protocol/src/adminTypes.ts';
 import { cachedGitHub, handleDevelop, memoryAssignments, READ_ONLY_CACHE_MS, restGitHub, routineClaude } from '../../packages/protocol/src/develop.ts';
@@ -253,7 +253,13 @@ function devAccounts(): Plugin {
         };
         // a day of the server's minutes, in memory only
         const kept = new Map<string, string>();
-        const history = new ServerHistory({ order, sign: async () => '', get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } });
+        const keeper: KeeperIo = { order, sign: async () => '', get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
+        const history = new ServerHistory(keeper);
+        // the scores the game server worked out, fetched as somebody looks at the lists (elmhood.com: with the rounds, every 20 s)
+        const hearScores = () => keepRounds(keeper, async (results) => {
+            Object.assign(scores.rows, takeResults(scores.rows, results, Math.floor(Date.now() / 1000), members));
+            scoresFile.save(scores.rows);
+        });
         const town: Town = {
             order: async (o) => {
                 const r = await order(o);
@@ -302,6 +308,7 @@ function devAccounts(): Plugin {
                 const tasks = memoryAssignments(tasksFile.load() ?? []);
                 const reports = memoryReportStore(() => store.rows.players, reportsFile.load());
                 const listing = path === ADMIN_PATH && new URL(request.url).pathname === REPORTS_ADMIN_PATH;
+                if (path === SCORES_PATH) await hearScores();
                 const r = path === REPORT_PATH ? await handleReport(request, store, reports) : listing ? await handleReportList(request, store, reports) : path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
                     : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')), members }, req.socket.remoteAddress ?? 'dev')
