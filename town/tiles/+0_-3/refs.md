@@ -37,18 +37,26 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1408915549` | Off-white render between red brick gables, dark red windows |
 | `w1408915543` | Grey painted brick, dark roof |
 | `w1408914122` | A row of carports: red brick, orange-red tiles |
+| `w1408915552`, `…553` | Södra Esplanaden: grey render and orange-red tiles; pale grey brick, its gable to the street |
+| `w1408916564`, `…567` | The east side: two storeys and rooms in the roof, a door in the middle; yellow brick with cream balconies, cream render with a wide dormer |
+| `w1408916572`, `…570` | Peach render with dark red windows, and its carport |
+| `w1489515669` | A shop: red-brown brick under a deep pale metal edge |
+| `w1192364636` | A shop in three parts: here in the pale sheet metal of its north part |
 
 ## Different from life
 
 - `w1408923586` has a part of two storeys, and blue sheds and cream fences to the street: not drawn.
 - Garages in the flats' cellar storeys, their stairwells of glass and brick, the wide dormer of `w1408915549` and the red
   balconies: not drawn, or as the generator puts them.
+- `w1192364636`'s middle and south parts are dark grey-green sheet metal with a red band, its windows have green awnings: it
+  deserves a `building.tsx`. `w1408915553`'s open stairwell and `w1408916572`'s roofed balcony to the street: not drawn.
 - The dormer of `w1409183100` has a balcony before it.
 
 ## Guessed
 
 - The way the ridges of `w1408922127` and `…122` run is seen, not measured; the heights of the houses on Kungsgatan the laser
   has not are the generator's.
+- That `w1408923586` is five homes: five sheds and fences between them at the street, no doors seen.
 - In which slope the roof windows of `w1408916565` and `w1408918130` lie.
 - The ridge and height of the roofs of `w1408920749`, `w1408918124` and `…131`, which the laser has not: the ridge along the
   street is seen, the height is `w1408920748`'s.

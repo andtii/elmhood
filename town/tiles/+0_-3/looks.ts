@@ -15,8 +15,8 @@ const STEEP = { ...BARE, type: 'attic', walls: 'brick', plinth: 0.8 } as const s
 const UNMEASURED = { ridge: NORTH, roofHeight: 4 } as const satisfies Partial<TileLook>;
 // Kungsgatan's: the long side to the street, the door in it under a small roof
 const VILLA = { ...BARE, type: 'attic', walls: 'brick', trim: WHITE, windows: 'split', chimneys: 1, porch: 'hung', plinth: 0.6 } as const satisfies Partial<TileLook>;
-/** Björnstigen bends: its houses look east by south. */
-const BJORN = 108;
+/** Björnstigen bends: its houses look east by south; Södra Esplanaden's east side looks west. */
+const BJORN = 108, WEST_E = 270;
 // two blocks of flats of one kind
 const RED = { walls: 'brick', trim: WHITE, windows: 'plain' } as const satisfies Partial<TileLook>;
 
@@ -47,7 +47,17 @@ export const looks: HouseLooks = {
   w1409183097: { ...VILLA, wall: '#dcd9cf', roof: '#4b3b38', front: WEST, dormers: 1, dormer: 'shed', porch: 'steps' },
   w1409183100: { ...VILLA, roofShape: 'gabled', wall: '#cfcec6', roof: '#453d38', door: '#7c2219', front: WEST, dormers: 1, dormer: 'shed', plinth: 0.7 },
   // Jonsgatan
-  w1408923586: { ...BARE, type: 'low', walls: 'brick', wall: '#84493a', trim: '#e8dcb0', roof: '#b5604a' },
+  w1408923586: { ...BARE, homes: 5, type: 'low', walls: 'brick', wall: '#84493a', trim: '#e8dcb0', roof: '#b5604a' },
+  // Södra Esplanaden, the west side from the north, with the shops
+  w1408915552: { wall: '#a2a2a4', walls: 'render', trim: WHITE, windows: 'split', roof: '#a8583c', plinth: 0.7 },
+  w1408915553: { wall: '#9a9da6', walls: 'brick', trim: WHITE, windows: 'split', roof: '#46393d' },
+  w1489515669: { wall: '#84412f', walls: 'brick', trim: '#8c8f8c', roof: '#8c8f8c', roofShape: 'flat' },
+  w1192364636: { wall: '#cdccc4', trim: '#8c8f8c' },
+  // the east side
+  w1408916572: { wall: '#d9996c', walls: 'render', trim: '#5a2a20', windows: 'split', roof: '#3b3a38' },
+  w1408916570: { plain: 'carport', roofShape: 'gabled', wall: '#e6e6e2', trim: WHITE, roof: '#3a3a3a' },
+  w1408916564: { ...BARE, type: 'two', walls: 'brick', wall: '#b59a5e', trim: WHITE, roof: '#57302b', windows: 'plain', door: '#8c8f8c', chimneys: 1, front: WEST_E, balcony: '#d3c295', roofWindows: 2, plinth: 0.6 },
+  w1408916567: { ...BARE, type: 'two', walls: 'render', wall: '#e6d6ab', trim: WHITE, roof: '#7d4435', windows: 'plain', door: '#8c8f8c', dormers: 1, dormer: 'shed', front: WEST_E, porch: 'hung', plinth: 0.8 },
   // Björnstigen
   w1408888990: { ...BARE, type: 'attic', walls: 'render', wall: '#e8e6e0', gable: '#3a2c26', trim: BROWN, roof: '#6b625c', windows: 'plain', front: BJORN, dormers: 1 },
   w1409192747: { ...BARE, type: 'attic', roofShape: 'gabled', walls: 'brick', wall: '#a84f3c', gable: '#33291f', trim: WHITE, roof: '#5f544b', windows: 'plain', door: WHITE, chimneys: 1, front: BJORN, roofWindows: 2, plinth: 0.3 },
@@ -55,7 +65,7 @@ export const looks: HouseLooks = {
   w1408918130: { ...BARE, type: 'attic', walls: 'render', wall: '#eeece6', trim: WHITE, roof: '#5b4a40', windows: 'split', chimneys: 1, front: EAST, roofWindows: 1, plinth: 0.5 },
   w1408922126: { plain: 'carport', roofShape: 'gabled', walls: 'wood', wall: '#e6e6e2', trim: WHITE, roof: '#b5644a' },
   // the flats and their carports
-  w1408916565: { ...BARE, type: 'two', walls: 'render', wall: '#e6dab4', trim: WHITE, roof: '#b04f3c', windows: 'split', door: '#7c2219', chimneys: 2, front: 270, roofWindows: 1, porch: 'hung', plinth: 0.6 },
+  w1408916565: { ...BARE, type: 'two', walls: 'render', wall: '#e6dab4', trim: WHITE, roof: '#b04f3c', windows: 'split', door: '#7c2219', chimneys: 2, front: WEST_E, roofWindows: 1, porch: 'hung', plinth: 0.6 },
   w1192364639: { wall: '#e3c88f', walls: 'render', trim: WHITE, windows: 'split', roof: '#5a3a34', plinth: 0.8 },
   w1192364640: { wall: '#e2c48a', walls: 'render', trim: BROWN, windows: 'plain', roof: '#5b4a40', plinth: 1.5 },
   w1192364637: { ...RED, wall: '#9a4f38', roof: '#6e3a30', plinth: 0.7 },
