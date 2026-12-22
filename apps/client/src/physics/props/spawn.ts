@@ -202,9 +202,9 @@ export function spawnsFor(t: GenTile, keep: readonly Keep[] = []): Spawn[] {
         add(kind, x, z, b.id);
         if (kind === 'crate' && rand(b.id + 'two') < 0.5) add('crate', x + dz * 0.75, z - dx * 0.75, b.id + '2');
     }
-    // cones on some car parks
+    // cones on some car parks (a turning circle, `kerb: false`, is none)
     for (const a of t.areas) {
-        if (a.kind !== 'parking' || rand(a.id + 'cone') > 0.25) continue;
+        if (a.kind !== 'parking' || (a as { kerb?: boolean }).kerb === false || rand(a.id + 'cone') > 0.25) continue;
         const [cx, cz] = centroid(a.ring);
         if (!inRing(a.ring, cx, cz)) continue;
         for (let i = 0; i < 3; i++) add('cone', cx + i * 1.2, cz, `${a.id}${i}`);

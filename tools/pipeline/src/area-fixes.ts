@@ -22,6 +22,8 @@ export type AreaFix = {
    *  roundabout's island (ring and hole, corner for corner), a little above the asphalt; or a kerbed
    *  strip too narrow to cut out, on the asphalt (its one side's points, then the other's back again) */
   level?: 'island' | 'apron' | 'median';
+  /** the asphalt just ends in the grass, and no loose things stand on it: a turning circle, no car park */
+  kerb?: false;
   seen: string;
 };
 
@@ -38,12 +40,12 @@ const circle = (x: number, z: number, r: number, n = 24): XZ[] => Array.from({ l
 const ENDS = 'without a kerb, a path going on from it (where its middle is, is a guess)';
 const TURNING = `asphalt some 18 to 20 m across at its south end, ${ENDS}`;
 export const TURNING_CIRCLES: AreaFix[] = [
-  { id: 'fix:hokstigen-turning', kind: 'parking', ring: circle(-1549.5, 1221, 9.5), seen: `Street View, Hökstigen (June 2011): ${TURNING}` },
-  { id: 'fix:ugglestigen-turning', kind: 'parking', ring: circle(-1443.5, 1238.5, 9.5), seen: `Street View, Ugglestigen (June 2011): ${TURNING}` },
-  { id: 'fix:rodhakestigen-turning-n', kind: 'parking', ring: circle(-1557.5, 1325.5, 8.5), seen: `Street View, Rödhakestigen (May 2026): asphalt some 18 m across before the two northernmost houses of the east side, ${ENDS}` },
-  { id: 'fix:rodhakestigen-turning-s', kind: 'parking', ring: circle(-1585.5, 1480, 9), seen: `Street View, Rödhakestigen (May 2026): much the same at its south end, ${ENDS}` },
-  { id: 'fix:blamesstigen-turning-n', kind: 'parking', ring: circle(-1691, 1345, 9), seen: `Street View, Blåmesstigen (May 2026): a rounded bulb of asphalt some 20 m across at its north end, ${ENDS}` },
-  { id: 'fix:blamesstigen-turning-s', kind: 'parking', ring: circle(-1709.2, 1479, 9), seen: `Street View, Blåmesstigen (May 2026): the same at its south end, less even in shape, ${ENDS}` },
+  { id: 'fix:hokstigen-turning', kind: 'parking', kerb: false, ring: circle(-1549.5, 1221, 9.5), seen: `Street View, Hökstigen (June 2011): ${TURNING}` },
+  { id: 'fix:ugglestigen-turning', kind: 'parking', kerb: false, ring: circle(-1443.5, 1238.5, 9.5), seen: `Street View, Ugglestigen (June 2011): ${TURNING}` },
+  { id: 'fix:rodhakestigen-turning-n', kind: 'parking', kerb: false, ring: circle(-1557.5, 1325.5, 8.5), seen: `Street View, Rödhakestigen (May 2026): asphalt some 18 m across before the two northernmost houses of the east side, ${ENDS}` },
+  { id: 'fix:rodhakestigen-turning-s', kind: 'parking', kerb: false, ring: circle(-1585.5, 1480, 9), seen: `Street View, Rödhakestigen (May 2026): much the same at its south end, ${ENDS}` },
+  { id: 'fix:blamesstigen-turning-n', kind: 'parking', kerb: false, ring: circle(-1691, 1345, 9), seen: `Street View, Blåmesstigen (May 2026): a rounded bulb of asphalt some 20 m across at its north end, ${ENDS}` },
+  { id: 'fix:blamesstigen-turning-s', kind: 'parking', kerb: false, ring: circle(-1709.2, 1479, 9), seen: `Street View, Blåmesstigen (May 2026): the same at its south end, less even in shape, ${ENDS}` },
 ];
 
 export const AREA_FIXES: AreaFix[] = [
