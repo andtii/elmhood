@@ -93,8 +93,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const dips: Dip[] = [...zebras, ...(streets?.dips ?? []).flatMap((p) => nearestDrive(drive, p) ?? [])];
     const top = (x: number, z: number) => KERB_H * (1 - 0.85 * dipAt(dips, x, z));
 
-    // a yard of gravel just ends in the grass
-    const kerbOf = (o: number) => (o >= nDrive ? !parking[o - nDrive]?.cls : o >= 0 && drive[o].kerb);
+    // a yard of gravel, and a turning circle, just end in the grass
+    const kerbOf = (o: number) => (o >= nDrive ? parking[o - nDrive]?.kerb !== false : o >= 0 && drive[o].kerb);
     // a green island in the asphalt has a kerb, also where the roads round it have none
     const isles = t.areas.filter((a) => a.kind === 'verge' && (a as { kerb?: boolean }).kerb);
     const onIsle = (x: number, z: number) => isles.some((a) => inRing([x, z], a.ring));

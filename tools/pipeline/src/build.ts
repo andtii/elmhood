@@ -333,7 +333,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
     const past = grow(b, 8), whole = f.level === 'median', ring = whole ? f.ring : clipPolygon(f.ring, past);
     if (ring.length < 3 || (whole && !(f.ring[0][0] >= b.minX && f.ring[0][0] < b.maxX && f.ring[0][1] > b.minZ && f.ring[0][1] <= b.maxZ))) continue;
     const holes = (f.holes ?? []).map((h) => clipPolygon(h, past)).filter((h) => h.length > 2);
-    areas.push({ id: f.id, kind: f.kind, ...(f.level ? { level: f.level } : {}), ...(f.surface ? { surface: f.surface } : {}), ring, ...(holes.length ? { holes } : {}) });
+    areas.push({ id: f.id, kind: f.kind, ...(f.level ? { level: f.level } : {}), ...(f.surface ? { surface: f.surface } : {}), ...(f.kerb === false ? { kerb: false } : {}), ring, ...(holes.length ? { holes } : {}) });
   }
   // railway platforms as raised areas
   for (const a of osm.areas) if (a.tags.railway === 'platform' && bboxHits(a.outer, b, 0)) {

@@ -18,7 +18,7 @@ export type Info = { r: Road; i: number; way: string; kerb: boolean; pave: 'both
 /** Kerb radius where streets meet (m). */
 export const FILLET = STREET.fillet;
 
-type Paved = GenTile['areas'][0] & { road?: string; level?: string; surface?: string };
+type Paved = GenTile['areas'][0] & { road?: string; level?: string; surface?: string; kerb?: boolean };
 type Apron = { ring: XZ[]; holes?: XZ[][] };
 
 export function carriageway(t: GenTile, aprons: Apron[] = []) {
@@ -40,9 +40,10 @@ export function carriageway(t: GenTile, aprons: Apron[] = []) {
         drive.push({ r, i: drive.length, way: r.edge.split(':')[0], kerb, pave, cls, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), o: a });
     }
     const nDrive = drive.length;
-    // car parks and the bus terminal's apron (pipeline area-fixes.ts): kerbed, of asphalt, or of gravel where it was seen
-    const parking: { ring: XZ[]; holes?: XZ[][]; cls: number }[] = [...(t.areas as Paved[]).filter((a) => a.kind === 'parking' || a.kind === 'bus_station'), ...aprons]
-        .map((a) => ({ ring: a.ring, holes: a.holes, cls: GRAVEL_SURFACES.has((a as Paved).surface ?? '') ? 1 : 0 }));
+    // car parks and the bus terminal's apron (pipeline area-fixes.ts): kerbed, of asphalt; or of gravel where it was seen, which just ends
+    // in the grass, as a turning circle does (`kerb: false`)
+    const parking: { ring: XZ[]; holes?: XZ[][]; cls: number; kerb: boolean }[] = [...(t.areas as Paved[]).filter((a) => a.kind === 'parking' || a.kind === 'bus_station'), ...aprons]
+        .map((a) => { const gravel = GRAVEL_SURFACES.has((a as Paved).surface ?? ''); return { ring: a.ring, holes: a.holes, cls: gravel ? 1 : 0, kerb: !gravel && (a as Paved).kerb !== false }; });
     const compat = (a: number, b: number) => {
         if (a >= nDrive || b >= nDrive) return true;
         const p = drive[a], q = drive[b];
