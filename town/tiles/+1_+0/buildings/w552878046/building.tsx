@@ -52,7 +52,7 @@ export default component<BuildingDetailProps>((ctx) => {
                 front.door(d, -0.1, 1.15, 2.45, { colour: C.frame, casing: C.frame, casingW: 0.07, glazed: 0.85, crown: false, fanlight: 0.3 });
                 a = d + 0.75;
             }
-            if (s.band) front.block(s.a0, s.a1, 2.75, 3.4, 0, 0.32, s.band);
+            if (s.band) front.block(s.a0, s.a1, 2.75, 3.42, 0, 0.32, s.band);
             if (s.sign) {
                 const [at, len, style] = s.sign;
                 signs.on(front, at + len / 2, 2.82, len, 0.5, 0.34, style);
@@ -70,9 +70,9 @@ export default component<BuildingDetailProps>((ctx) => {
         for (const k of [0, 1]) {
             const y = F1 + k * STOREY, top = y + STOREY - 0.2;
             back.plain(0, L, y, top, C.back);
-            front.block(0, L, y - 0.1, y, -DEEP, 0, C.slab);
-            front.block(0, L, top, top + 0.1, -DEEP, 0, C.back);
-            front.block(0, L, y - 0.25, y + 0.95, -0.06, 0.28, C.parapet);
+            front.block(0.02, L - 0.02, y - 0.1, y, -DEEP, 0, C.slab);
+            front.block(0.02, L - 0.02, top, top + 0.1, -DEEP, 0, C.back);
+            front.block(-0.03, L + 0.03, y - 0.25, y + 0.95, -0.06, 0.28, C.parapet);
             front.block(0, L, y + 0.4, y + 0.46, 0.28, 0.3, C.fin);                  // the seam in the concrete
             front.block(0, 0.3, y, top, -DEEP, 0, C.concrete);
             front.block(L - 0.3, L, y, top, -DEEP, 0, C.concrete);
@@ -83,14 +83,14 @@ export default component<BuildingDetailProps>((ctx) => {
                 const r0 = a + (i % 2 ? b - 1.9 : 0.1), r1 = r0 + 1.8, o0 = i % 2 ? a + 0.1 : r1, o1 = i % 2 ? r0 : a + b - 0.1;
                 front.plain(r0, r1, y + 0.9, top, C.concrete);
                 front.window((r0 + r1) / 2, y + 1.05, 1.3, 1.2, winDark);
-                for (const e of [r0, r1]) front.block(e - 0.06, e + 0.06, y, top, -DEEP, -0.01, C.concrete);
+                for (const e of [r0, r1]) front.block(e - 0.06, e + 0.06, y, top + 0.02, -DEEP, -0.01, C.concrete);
                 const m = (o0 + o1) / 2;
                 back.door(m - 0.85, y + 0.05, 0.9, 2.15, { colour: C.wood, casing: C.white, casingW: 0.05, glazed: 0.75, crown: false });
                 back.window(m + 0.5, y + 0.85, 1.4, 1.35, winDark);
             }
         }
         back.done();
-        front.block(0, L, EAVE - 0.35, EAVE + 0.35, -DEEP, 0.38, C.parapet);
+        front.block(-0.03, L + 0.03, EAVE - 0.35, EAVE + 0.35, -DEEP, 0.38, C.parapet);
 
         yield;
         // ---- the other sides: grey render, the flats' windows, the shops' back doors ----
