@@ -35,7 +35,7 @@ const THICK = 0.13;
 export const SKIN = 0.02;
 
 /** One gable roof, or a broken one, on walls whose tops are at `y`. */
-export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook, facade?: WallFacade) {
+export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook, facade?: WallFacade, /** what stands under a gable whose middle is there, where it differs from the rest */ other?: (x: number, z: number) => { wall: Color; facade: WallFacade } | undefined) {
   const f = new LocalFrame(p.cx, p.cz, p.angle, y), P = f.P, N = f.N;
   const over = look.over ?? 0.4, gover = look.gableOver ?? 0.35;
   const k = p.h / p.W, ve = p.W + over, ye = -over * k;
@@ -73,12 +73,13 @@ export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook,
   // the gable walls, in the walls' plane (and, for a wing, the wall it runs into)
   for (const [i, u, d] of [[0, p.u0, -1], [1, p.u1, 1]] as const) {
     if (!p.open[i] && !p.bare?.[i]) continue;
-    const g = facade && ((a: number, yy: number): FacadeVertex => [a, y + yy - facade.base, -2 * p.W, facade.blind ? 0 : p.h, facade.style, facade.levelHeight, facade.wallTop, facade.seed]);
+    const mid = P(u, 0, 0), own = other?.(mid[0], mid[2]), h = own?.facade ?? facade, wall = own?.wall ?? look.wall;
+    const g = h && ((a: number, yy: number): FacadeVertex => [a, y + yy - h.base, -2 * p.W, h.blind ? 0 : p.h, h.style, h.levelHeight, h.wallTop, h.seed]);
     const corner = ([v, yy]: [number, number]) => [P(u, v, yy), g?.(v + p.W, yy)] as const;
     const [p0, g0] = corner(gable[0]);
     for (let i = 1; i + 1 < gable.length; i++) {
       const [p1, g1] = corner(gable[i]), [p2, g2] = corner(gable[i + 1]);
-      m.tri(p0, p1, p2, look.wall, N(d, 0, 0), g0, g1, g2);
+      m.tri(p0, p1, p2, wall, N(d, 0, 0), g0, g1, g2);
     }
   }
 }

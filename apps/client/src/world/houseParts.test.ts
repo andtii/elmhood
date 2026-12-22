@@ -154,6 +154,20 @@ describe('what a line in looks.ts puts on a house', () => {
         expect(Math.min(...at({ upper: '#00ff00' }).map((q) => q.y))).toBeCloseTo(13, 5);
         expect(at({ gable: '#00ff00' }).length).toBe(6);
     });
+    it('a wall of another colour or material than the rest, its gable too, and the boards of a gable that run another way', () => {
+        const sides = { left: { wall: '#00ff00', walls: 'wood' }, right: { wall: '#00ff00' } } as const, q = green(draw(seen({ sides, gable: '#ffffff' })).m), at = (x: number) => q.filter((p) => Math.abs(p.x - x) < 0.01);
+        expect(at(0).length + at(16).length).toBe(q.length);
+        for (const x of [0, 16]) expect([Math.min(...at(x).map((p) => p.y)) < 9.8, Math.round(Math.max(...at(x).map((p) => p.y)) * 10) / 10]).toEqual([true, 16.4]);
+        // the left one of boards, the right one of brick as the rest
+        expect([at(0).every((p) => readCode(p.style).brick || p.style === FacadeStyle.BrickHouse), at(16).every((p) => p.style === FacadeStyle.BrickHouse || readCode(p.style).brick)]).toEqual([false, true]);
+        // the house's own colour stays on the others, and a wall set back may differ from the foremost
+        const back = green(draw(seen({ sides: { front2: { wall: '#00ff00' } } }, wing)).m);
+        expect(back.length).toBeGreaterThan(0);
+        expect(back.every((p) => p.z === 8)).toBe(true);
+        const lying = (l: Partial<TileLook>) => draw(seen({ walls: 'wood', boards: 'standing', ...l })).m.filter((p) => readCode(p.style).lying).map((p) => p.y);
+        expect(lying({})).toHaveLength(0);
+        expect(Math.min(...lying({ gableBoards: 'lying' }))).toBeCloseTo(13, 5);
+    });
     it('two garage doors or a wide one, where there is room; else one', () => {
         const h = how(), doors = (l: Partial<TileLook>, b: GenBuilding) => { const s = seen({ garage: '#00ff00', ...l }, b); return garageAt(new MeshBuilder(), s, buildingFacade(s, h.opts)!, h.site)?.doors; };
         expect(doors({}, wing)).toEqual([2.5]);
