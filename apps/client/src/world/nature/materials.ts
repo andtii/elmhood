@@ -116,26 +116,24 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
         }`);
 }
 
-/** Cuts away what lies between the bars of a pane (its u from BARS_U on, in metres), and the wires of a net (from NET_U down); everything else lies between. How much of a pixel the bars cover is
- *  worked out, not looked up at its middle, or they would crawl and shimmer: near by each is whole, a little way off it is a pixel wide, and where they
- *  stand closer than three pixels so many pixels stay as they would cover, in a dither that stands still. */
+/** Cuts away what lies between the bars of a pane (its u from BARS_U on, in metres), and the wires of a net (from NET_U down); everything else lies
+ *  between. Near by each is as thick as it is, farther off a pixel wide; where they would stand closer than three pixels every second goes, then
+ *  every fourth; a net's wires are gone then, and its posts and top wire are left, as one sees it. So the far look is the fence's own and stays where it is as one walks by: a dither in the picture's pixels flickered. */
 function barsOnly(s: WebGLProgramParametersWithUniforms) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBars;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBars = uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec2 vBars;
-        // how much of the way from the first to x is bars, each this share of the way from one to the next
-        float barsTo( float x, float bar ) { return floor( x ) * bar + clamp( fract( x ) - 0.5 + 0.5 * bar, 0.0, bar ); }
-        // how much of a pixel so wide (w) they cover, none drawn narrower than a pixel while there is room between them
-        float barsIn( float x, float w, float bar ) { bar = clamp( w, bar, 0.3 ); return ( barsTo( x + 0.5 * w, bar ) - barsTo( x - 0.5 * w, bar ) ) / w; }`)
+        // is x on a bar? They stand in the middles from whole number to whole number, each this share of the way; a pixel is w wide. None is left
+        // where more than so many have gone between each
+        bool onBar( float x, float w, float bar, float most ) {
+            float every = exp2( max( 0.0, ceil( log2( w * 3.0 ) ) ) );
+            return every <= most && abs( fract( ( x - 0.5 ) / every + 0.5 ) - 0.5 ) * every < 0.5 * max( w, bar );
+        }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         // (a net's wires go up both ways)
         vec2 barsAt = vBars.x > 0.0 ? vec2( ( vBars.x - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)} ) : vec2( vBars.x + vBars.y, vBars.x - vBars.y ) / ${NET_GAP.toFixed(3)};
         vec2 barsW = max( fwidth( barsAt ), vec2( 1e-4 ) );
-        if ( abs( vBars.x ) > ${(BARS_U - 0.5).toFixed(1)} ) {
-            float barsWide = max( barsW.x, barsW.y ), cover = vBars.x > 0.0 ? barsIn( barsAt.x, barsW.x, 0.14 ) : max( barsIn( barsAt.x, barsW.x, 0.05 ), barsIn( barsAt.y, barsW.y, 0.05 ) );
-            float dither = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) );
-            if ( cover <= mix( 0.5, dither, smoothstep( 0.3, 0.5, barsWide ) ) ) discard;
-        }`);
+        if ( abs( vBars.x ) > ${(BARS_U - 0.5).toFixed(1)} && !( vBars.x > 0.0 ? onBar( barsAt.x, barsW.x, 0.14, 1e3 ) : onBar( barsAt.x, barsW.x, 0.05, 2.0 ) || onBar( barsAt.y, barsW.y, 0.05, 2.0 ) ) ) discard;`);
 }
 
 /** Plain vertex-coloured material for man-made things (lamps, signs, benches, fences): cut away round the player. */
