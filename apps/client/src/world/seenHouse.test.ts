@@ -245,6 +245,14 @@ describe('the garden before it', () => {
         expect(laid.every((s) => s.paving === 'slabs')).toBe(true);
         // (nor farther than its back)
         expect(on(laid, -3.7, -1)).toBe(false);
+        // one that stands out before the house's front doesn't hide the street from it, where the line's metres go past it
+        const past = tile(seen({ openings, garage: false, garden: { street: [{ hedge: 1, m: 10 }, { drive: 'slabs', m: 3.5 }, { hedge: 1, m: 34 }] } }));
+        const out = { ...port, footprint: port.footprint.map(([x, z]) => [x, z + 9]) as GenBuilding['footprint'], obb: { ...port.obb, cz: 15 } }, there = drives({ ...past, buildings: [...past.buildings, out] });
+        for (let z = 10.5; z < 23; z += 0.5) expect(on(there, -3.7, z), `out before it, at ${z}`).toBe(true);
+        // nor does a garage that a line says was seen: the drive goes up to its door
+        const garage = drives({ ...past, buildings: [...past.buildings, { ...out, kind: 'garage', front: 180 }] });
+        for (let z = 20.5; z < 23; z += 0.5) expect(on(garage, -3.7, z), `before the garage, at ${z}`).toBe(true);
+        expect(on(garage, -3.7, 18)).toBe(false);
     });
     it('takes in the large garage beside the house, when a line says that garage was seen', () => {
         const t = tile(seen({ garden: { street: [{ hedge: 1, m: 16 }, { drive: 'blocks', m: 6 }] } }));
