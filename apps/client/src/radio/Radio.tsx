@@ -10,7 +10,7 @@ import { serverNow } from '../trains/timetable.ts';
 import { Icon } from '../hud/icons.tsx';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { RadioPlayer } from './player.ts';
-import { describe, loadManifest, nextStation, nowOn, radio, RADIO_OFF, setVolume, stationById, tune } from './store.ts';
+import { describe, loadManifest, nextStation, nowOn, openStations, radio, RADIO_OFF, setVolume, stationById, tune } from './store.ts';
 import './radio.css';
 
 /** The one player: the probe reads it. */
@@ -88,7 +88,7 @@ export const RadioPanel = component(() => {
                     <button class="x" aria-label="Stäng" onClick={() => closePanel('radio')}><Icon name="close" size={18} /></button>
                 </header>
                 {!m && <p class="muted">{radio.failed ? 'Radion svarar inte just nu.' : 'Letar kanaler…'}</p>}
-                {m && <div class="radio-list">{m.stations.map((s) => <StationRow st={s} on={s.id === radio.station} />)}</div>}
+                {m && <div class="radio-list">{openStations().map((s) => <StationRow st={s} on={s.id === radio.station} />)}</div>}
                 {st && on?.item && (
                     <div class="radio-progress" style={{ '--st': st.color, '--p': String(Math.min(1, Math.max(0, (now - on.item.at) / (on.item.dur * 1000)))) }}>
                         <span>{clock((now - on.item.at) / 1000)}</span><i /><span>{clock(on.item.dur)}</span>

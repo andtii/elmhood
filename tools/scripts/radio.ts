@@ -35,7 +35,7 @@ const OUT = join(ROOT, 'data', 'radio');
 const CONFIRM_OVER = 1500;     // characters: ask for --yes above this
 
 /** `dj: null`: a station with no DJ yet (no voice chosen): it plays its songs, nothing is voiced for it. */
-type Station = { id: string; name: string; dj: { voice: string; model?: string; name: string } | null; talk?: { intro?: string[]; outro?: string[] }; ads?: boolean };
+type Station = { id: string; name: string; dj: { voice: string; model?: string; name: string } | null; talk?: { intro?: string[]; outro?: string[] }; ads?: boolean; places?: string[] };
 type Config = { tts: { model: string; language: string; format: string }; voices: { ads: { voice: string } }; weather: { url: string };
     ads: { maxSecondsPerHour: number; sameAdGapMinutes: number }; audio: { loudnessLufs: number; truePeakDb: number } };
 
@@ -277,6 +277,7 @@ function manifest() {
             clips, hashes: hashes(id, clips), report, songs: playable.map((s) => ({ id: s.id, title: s.title, artist: s.artist, dur: s.duration!, file: s.audio!, tags: s.tags,
                 ...(s.also.length ? { also: s.also } : {}), ...(s.album ? { album: s.album } : {}),
                 ...(s.cover && existsSync(join(RADIO, 'covers', s.cover)) ? { cover: s.cover } : {}), ...words(s) })),
+            ...(st.places?.length ? { places: st.places } : {}),
         };
     });
     const adLen = lengths('ads'), adHash = hashes('ads', adLen);

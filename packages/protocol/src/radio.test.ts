@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromSwedish } from './events.ts';
 import {
-    adAllowed, dayOrder, hashInts, hourPlan, onAir, pickVariant, plays, reportPlays,
+    adAllowed, dayOrder, hashInts, hourPlan, onAir, pickVariant, plays, reportPlays, stationHere, stationOpen,
     GAP, REPORT_EVERY, type RadioAd, type RadioManifest, type RadioStation,
 } from './radio.ts';
 import { hashString } from './hash.ts';
@@ -195,4 +195,17 @@ test('a station with no DJ yet and two songs plays only its songs, the whole hou
         const a = items[i - 1], b = items[i];
         if (a.kind === 'song' && b.kind === 'song') assert.notEqual(a.song.id, b.song.id, `item ${i}`);
     }
+});
+
+test('a place\'s station is open only there; the one to play falls back to the one before, then off', () => {
+    const everywhere = station({ id: 'mockeln' }), sport = station({ id: 'sport', places: ['paradisfjallet', 'skatepark'] });
+    assert.ok(stationOpen(everywhere, []));
+    assert.ok(!stationOpen(sport, []));
+    assert.ok(stationOpen(sport, ['skatepark']));
+    const all = [everywhere, sport];
+    assert.equal(stationHere(all, ['paradisfjallet'], 'sport', 'mockeln'), 'sport');
+    assert.equal(stationHere(all, [], 'sport', 'mockeln'), 'mockeln');
+    assert.equal(stationHere(all, [], 'sport', ''), '');
+    assert.equal(stationHere(all, [], 'mockeln', ''), 'mockeln');
+    assert.equal(stationHere(all, [], 'gone', 'mockeln'), 'mockeln');
 });

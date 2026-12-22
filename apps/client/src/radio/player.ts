@@ -19,7 +19,7 @@
 import type { RadioManifest, RadioPlay, RadioStation } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
 import { keepAudioRunning } from '../voice/unlock.ts';
-import { playsAround, radio, stationById, loadManifest } from './store.ts';
+import { playsAround, radio, openById, loadManifest } from './store.ts';
 import { ahead, manifestFiles, radioSongs } from './cache.ts';
 import { hasData, keepInStep, onDeck, type SongOn } from './inStep.ts';
 import { Deck, unlockDecks } from './deck.ts';
@@ -114,7 +114,7 @@ export class RadioPlayer {
 
     private tick() {
         const id = document.hidden || musicTaken() ? '' : radio.station;
-        const st = id ? stationById(id) : null;
+        const st = id ? openById(id) : null;   // (never another place's station)
         if (id && !radio.manifest) { void loadManifest(); return; }
         if (st !== this.station) { this.stopAll(); this.station = st; }
         if (!st) { radio.blocked = false; return; }

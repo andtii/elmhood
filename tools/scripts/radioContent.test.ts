@@ -87,6 +87,9 @@ test('town/radio: stations, songs, ads and talk files are well-formed', () => {
         // `dj: null`: no DJ yet (nothing is voiced for the station); a DJ needs an ElevenLabs voice id
         if (station.dj !== null) assert.match(station.dj.voice, /^[A-Za-z0-9]{20}$/, `${st}: DJ voice id`);
         assert.ok(Array.isArray(station.clock) && station.clock.length > 0, `${st}: clock`);
+        // `places`: a station heard only at those places (a game's id, as it calls `atPlace`)
+        if (station.places !== undefined) assert.ok(Array.isArray(station.places) && station.places.length > 0
+            && station.places.every((p: unknown) => typeof p === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(p)), `${st}: places`);
         for (const item of station.clock) assert.match(item, /^(ident|report|song|link|ads:\d)$/, `${st}: clock item ${item}`);
         const songsDir = join(stationsDir, st, 'songs');
         for (const f of existsSync(songsDir) ? readdirSync(songsDir).filter((f) => f.endsWith('.md')) : []) {

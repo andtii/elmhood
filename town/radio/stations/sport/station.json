@@ -6,5 +6,6 @@
   "sound": "Blandat med fart: pop, punk, rock, drum & bass. Musiken till skidorna, skateparken och BMX-banan.",
   "dj": null,
   "ads": false,
+  "places": ["paradisfjallet"],
   "clock": ["song"]
 }
