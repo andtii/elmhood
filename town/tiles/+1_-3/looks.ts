@@ -57,13 +57,13 @@ export const looks: HouseLooks = {
   w1409241338: { ...ROW, homes: 5, roofWindows: 1, each: [
     { ...front('#7a4526', { k: 1.2 }), garden: { street: [{ wall: 0.5, colour: '#8b8377', m: 9 }, { path: 'slabs', m: 1.5 }, { wall: 0.5, colour: '#8b8377', m: 5 }, { drive: 'asphalt', m: 3 }, { open: true, m: 0.6 }], plants: [[-2, 4.5, 'fruit', 3.5], [1.5, 5, 'fruit', 3]] } },
     { ...front('#e6e0cf', { from: 4.1 }), garden: { street: [{ hedge: 1.2, m: 9 }, { drive: 'blocks', m: 4 }, { open: true, m: 0.6 }], plants: [[2, 3.5, 'bush', 2.4]] } },
-    { ...front('#5e2c1e'), garden: { street: [{ fence: 0.8, colour: '#7d7468', m: 3 }, { path: 'slabs', m: 1.5 }, { fence: 0.8, colour: '#7d7468', m: 5.5 }, { drive: 'asphalt', m: 3 }, { open: true, m: 0.6 }] } },
+    { ...front('#5e2c1e'), garden: { street: [{ fence: 0.8, colour: '#7d7468', m: 3.8 }, { path: 'slabs', m: 1.9 }, { fence: 0.8, colour: '#7d7468', m: 4.3 }, { drive: 'asphalt', m: 3 }, { open: true, m: 0.6 }] } },
     { ...front('#eeeae0'), garden: { street: [{ open: true, m: 4 }, { path: 'gravel', m: 1.5 }, { fence: 1, rails: true, colour: '#6e6f6e', m: 5 }, { drive: 'blocks', m: 4 }, { open: true, m: 0.6 }] } },
     { ...front('#a5622d', { awning: '#c9b8a0' }), garden: { street: [{ fence: 0.9, colour: BLACK, m: 2.5 }, { path: 'slabs', m: 1.5 }, { fence: 0.9, colour: BLACK, m: 6 }, { drive: 'asphalt', m: 5 }, { open: true, m: 0.6 }] } },
   ] },
   w1409242437: { ...ROW, homes: 6, each: [
     { ...front('#6b5a4a'), garden: { street: [{ fence: 0.5, colour: WHITE, behind: 1.5, m: 7 }, { drive: 'asphalt', m: 3 }, { open: true, m: 0.6 }] } },
-    { ...front('#46545a', { trim: '#46545a' }), garden: { street: [{ wall: 0.7, colour: '#77767a', m: 4 }, { path: 'blocks', m: 2 }, { wall: 0.7, colour: '#77767a', m: 4 }, { drive: 'blocks', m: 3.5 }, { open: true, m: 0.6 }] } },
+    { ...front('#46545a', { trim: '#46545a' }), garden: { street: [{ wall: 0.7, colour: '#77767a', m: 5.5 }, { path: 'blocks', m: 2 }, { wall: 0.7, colour: '#77767a', m: 2.5 }, { drive: 'blocks', m: 3.5 }, { open: true, m: 0.6 }] } },
     { ...front('#b9b3a6'), garden: { street: [{ hedge: 1.5, m: 4 }, { path: 'slabs', m: 1.5 }, { hedge: 1.5, m: 4.5 }, { drive: 'asphalt', m: 3 }, { open: true, m: 0.6 }] } },
     { ...front('#2c3f94'), garden: { street: [{ fence: 1.3, colour: '#8f3b37', m: 5 }, { open: true, m: 2 }, { fence: 1.3, colour: '#8f3b37', m: 1.5 }, { drive: 'blocks', m: 4 }, { open: true, m: 0.6 }] } },
     { wall: '#ecece8', trim: '#4a4d50',
