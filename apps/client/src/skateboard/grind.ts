@@ -4,7 +4,7 @@ import { BOARDS, type BoardKind } from './kinds.ts';
 import { alongRail, railLength, type Grindable } from './park.ts';
 
 /** How near (m, across) the board must come down to a rail to catch it, and how far above its top. */
-export const SNAP = 0.5, ABOVE = 0.35, BELOW = 0.2;
+export const SNAP = 0.75, ABOVE = 0.35, BELOW = 0.2;
 /** Within this of the rail's way it is a 50-50; up to WIDE a boardslide; more and one goes over it. */
 export const STRAIGHT = (35 * Math.PI) / 180, WIDE = (70 * Math.PI) / 180;
 /** The slowest one catches a rail at (m/s along it). */
@@ -42,7 +42,7 @@ export function catchRail(kind: BoardKind, rails: readonly Grindable[], x: numbe
         const v = Math.abs(vx * rx + vz * rz);
         if (v < SLOWEST * 0.8) continue;
         bestD = a.d;
-        best = { rail: g, t: a.t, dir: along >= 0 ? 1 : -1, v: Math.max(v, SLOWEST), slide: angle > STRAIGHT, balance: 0, time: 0, seed: (Math.abs(x * 7.13 + z * 3.71) % 6.28) };
+        best = { rail: g, t: a.t, dir: along >= 0 ? 1 : -1, v: Math.max(v, sp * 0.83, SLOWEST), slide: angle > STRAIGHT, balance: 0, time: 0, seed: (Math.abs(x * 7.13 + z * 3.71) % 6.28) };
     }
     return best;
 }

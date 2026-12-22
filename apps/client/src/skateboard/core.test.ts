@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { bikeHomeX, bikeHomeZ, inRing } from '@elmhood/protocol';
 import { BOARDS, BOARD_KINDS } from './kinds.ts';
 import { alongRail, onCurve, quarterDepth, quarterHeight, quarterLocal, quarterTop, quarterWorld, rackPlaces, type Grindable, type Quarter } from './park.ts';
-import { gripOf, newRoll, popSpeed, stepRoll, type RollInput } from './ride.ts';
+import { gripOf, newRoll, popSpeed, PopBuffer, pump, stepRoll, type RollInput } from './ride.ts';
 import { catchRail, onRail, stepGrind } from './grind.ts';
 import { CATCH, land, newAir, newCombo, quiet, score, startTrick, stepAir, TRICK_TIME } from './tricks.ts';
-import { enterQuarter, quarterPose, rollOut, stepQuarter } from './quarter.ts';
+import { enterQuarter, quarterPose, quarterView, rollOut, stepQuarter } from './quarter.ts';
 
 const G = 9.81 * 1.6, DT = 1 / 60;
 const Q: Quarter = { x: 0, z: 0, yaw: -Math.PI / 2, w: 8, h: 1.2, r: 1.8 };   // faces +x: its coping is to the west
@@ -68,6 +68,9 @@ describe('rolling', () => {
         expect(roll('skate', 8, {}).v).toBeCloseTo(BOARDS.skate.cruise, 0);
         expect(roll('long', 10, { grip: gripOf('long', 'asphalt') }).v).toBeGreaterThan(BOARDS.skate.cruise + 1);
     });
+    it('holds still on the park slab while waiting to push', () => {
+        expect(roll('kick', 5, { ahead: 0, slope: 0.04 }).v).toBe(0);
+    });
     it('coasts on, slowly, and stops with a foot down', () => {
         const r = roll('skate', 8, {});
         roll('skate', 2, { ahead: 0 }, r);
@@ -75,11 +78,38 @@ describe('rolling', () => {
         roll('skate', 3, { ahead: -1 }, r);
         expect(r.v).toBe(0);
     });
-    it('stops in the grass, and the scooter rolls on gravel better than a board', () => {
-        const r = roll('skate', 8, {});
-        roll('skate', 1.5, { ahead: 0, grip: gripOf('skate', 'grass') }, r);
-        expect(r.v).toBeLessThan(0.5);
-        expect(roll('kick', 6, { grip: gripOf('kick', 'gravel') }).v).toBeGreaterThan(roll('skate', 6, { grip: gripOf('skate', 'gravel') }).v + 1);
+    it('crosses a verge with a live combo and can push off from rest on any board', () => {
+        for (const kind of BOARD_KINDS) for (const surface of ['grass', 'gravel']) {
+            const grip = gripOf(kind, surface), r = newRoll(0, 12), c = newCombo();
+            score(c, kind, 'grab');
+            for (let i = 0; i < 60; i++) {
+                stepRoll(kind, r, flat({ ahead: 0, grip }), DT);
+                expect(quiet(c, DT)).toBe(0);
+            }
+            expect(r.v).toBeGreaterThan(10.5);
+            expect(r.v).toBeLessThan(12);
+            expect(c.mult).toBe(1);
+            r.v = 0;
+            for (let i = 0; i < 180; i++) stepRoll(kind, r, flat({ grip }), DT);
+            expect(r.v).toBeGreaterThan(6);
+        }
+    });
+    it('gets moving in two seconds and carries speed earned on a line', () => {
+        const r = roll('skate', 2, {});
+        expect(r.v).toBeGreaterThan(8.5);
+        for (let i = 1; i <= 6; i++) r.v = pump('skate', r.v, i);
+        expect(r.v).toBe(14);
+        expect(roll('skate', 2, {}, r).v).toBeGreaterThan(13);
+        expect(pump('skate', 0, 8)).toBe(0);
+    });
+    it('buffers one charged release across contact and expires old presses', () => {
+        const pop = new PopBuffer();
+        expect(pop.tick(true, 0.25, false, DT, 0.12)).toBe(false);
+        expect(pop.tick(false, 0, true, 0.1, 0.12)).toBe(true);
+        expect(pop.held).toBe(0.25);
+        expect(pop.tick(false, 0, true, DT, 0.12)).toBe(false);
+        pop.tick(true, 0.25, false, DT, 0.12);
+        expect(pop.tick(false, 0, true, 0.15, 0.12)).toBe(false);
     });
     it('rolls faster down a hill, and drafting adds to it', () => {
         expect(roll('skate', 6, { ahead: 0, slope: -0.15 }).v).toBeGreaterThan(3);
@@ -181,6 +211,25 @@ describe('the quarterpipe', () => {
         expect(top).toBeGreaterThan(floor + 1.2 + 0.5);
         const v = rollOut(o);
         expect(v.vx).toBeGreaterThan(5);   // out east again, a little slower
+    });
+    it('gives a park cruise about a second and a half above the coping', () => {
+        const o = enterQuarter(Q, 0, floor, 0, -BOARDS.skate.cruise * gripOf('skate', 'park').top, 0, floor)!;
+        let time = 0;
+        for (let n = 0; n < 300 && stepQuarter(o, 0, DT, G) === 'on'; n++) if (o.air) time += DT;
+        expect(time).toBeGreaterThan(1.35);
+        expect(time).toBeLessThan(1.65);
+        expect(rollOut(o).vx).toBeGreaterThan(12);
+    });
+    it('sweeps the view smoothly through the turn at the apex', () => {
+        const o = enterQuarter(Q, 0, floor, 0, -10, 0, floor)!;
+        let last = 0;
+        for (let n = 0; n < 300 && stepQuarter(o, 0, DT, G) === 'on'; n++) {
+            if (!o.air) continue;
+            const angle = quarterView(o);
+            if (last) expect(Math.abs(angle - last)).toBeLessThan(0.08);
+            last = angle;
+        }
+        expect(last).toBeCloseTo(Q.yaw);
     });
     it('too slow, it rolls back before the top', () => {
         const o = enterQuarter(Q, 0, floor, 0, -3, 0, floor)!;

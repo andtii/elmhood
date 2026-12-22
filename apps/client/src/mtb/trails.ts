@@ -94,3 +94,15 @@ export function trailJumps(t: MtbTrail, every = 32, from = 20, end = 18): Jump[]
 
 /** The red trail's kickers: that is the BMX run (paradis/). */
 export const JUMPS: Jump[] = MTB_TRAILS.filter((t) => t.id === 'rod').flatMap((t) => trailJumps(t));
+
+/** Distance to a lip down the face, including the few metres where a bicycle's
+ *  obstacle probe would see the ramp as a wall. Only on the approach side. */
+export function lipAhead(x: number, z: number, yaw: number) {
+    for (const j of JUMPS) {
+        const dx = x - j.x, dz = z - j.z;
+        const along = dx * j.ux + dz * j.uz;
+        if (along < -4 || along > j.len || Math.abs(dz * j.ux - dx * j.uz) > j.w / 2) continue;
+        if (-Math.sin(yaw) * j.ux - Math.cos(yaw) * j.uz > 0.9) return j.len - along;
+    }
+    return Infinity;
+}

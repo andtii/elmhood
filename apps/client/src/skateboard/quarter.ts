@@ -53,8 +53,9 @@ export function stepQuarter(o: OnQuarter, steer: number, dt: number, g: number):
     o.vs -= (g * Math.sin(angle) + DRAG * Math.sign(o.vs)) * dt;
     o.s += o.vs * dt;
     if (o.s >= arc && o.vs > 0) {
-        // over the coping: straight up, and back down onto it
-        o.air = true; o.ay = 0; o.avy = o.vs; o.s = arc;
+        // Pump at the lip. At park cruise this gives about 1.5 s above the coping.
+        o.air = true; o.ay = 0; o.s = arc;
+        o.avy = Math.min(13, o.vs * 1.45);
         return 'on';
     }
     if (o.s <= 0 && o.vs < 0) { o.s = 0; return 'out'; }
@@ -78,4 +79,10 @@ export function quarterPose(o: OnQuarter, floor: number): { x: number; y: number
 export function rollOut(o: OnQuarter): { vx: number; vz: number } {
     const f = ahead(o.q.yaw), r = right(o.q.yaw), out = Math.abs(o.vs);
     return { vx: f.x * out + r.x * o.vl, vz: f.z * out + r.z * o.vl };
+}
+
+/** Arc round the rider during hang time instead of whipping round at the apex. */
+export function quarterView(o: OnQuarter) {
+    const up = Math.min(1, Math.max(0, 0.5 + o.avy / 18));
+    return o.q.yaw + Math.PI * up * up * (3 - 2 * up);
 }

@@ -6,7 +6,7 @@ export type TrickId = '' | 'flip' | 'heel' | 'shove' | 'grab';
 /** How long each takes (s); a grab is held as long as the key is. */
 export const TRICK_TIME: Record<Exclude<TrickId, ''>, number> = { flip: 0.42, heel: 0.42, shove: 0.38, grab: 0.3 };
 /** A trick this far round when the wheels touch lands (the feet catch the board). */
-export const CATCH = 0.82;
+export const CATCH = 2 / 3;
 
 export type Air = { t: number; trick: TrickId; p: number; held: boolean; done: string[]; height: number; from: number };
 export const newAir = (from: number): Air => ({ t: 0, trick: '', p: 0, held: false, done: [], height: 0, from });
@@ -14,12 +14,16 @@ export const newAir = (from: number): Air => ({ t: 0, trick: '', p: 0, held: fal
 /** The anim others see for what is happening in the air. */
 export const ANIM: Record<TrickId, string> = { '': 'sb-air', flip: 'sb-flip', heel: 'sb-heel', shove: 'sb-shove', grab: 'sb-grab' };
 
+export function flipOf(steer: number): TrickId {
+    return steer < -0.3 ? 'heel' : steer > 0.3 ? 'shove' : 'flip';
+}
+
 /** A press in the air: F (`steer` picks: none flip, left heel, right shove), G a grab. */
 export function startTrick(kind: BoardKind, a: Air, which: 'flip' | 'grab', steer: number): boolean {
     if (a.trick && a.p < 1) return false;
     if (which === 'flip') {
         if (!BOARDS[kind].flips) return false;
-        a.trick = steer < -0.3 ? 'heel' : steer > 0.3 ? 'shove' : 'flip';
+        a.trick = flipOf(steer);
     } else a.trick = 'grab';
     a.p = 0; a.held = true;
     return true;

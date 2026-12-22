@@ -125,6 +125,7 @@ import { boardKindOf } from '../skateboard/parks.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import type { BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
+import { townFov } from '../mobile/portrait.ts';
 import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
@@ -217,6 +218,8 @@ export const Player = component((ctx) => {
     // on a pulka (sledding/): how long we have walked down a sledding hill, and a pause after getting up
     let downFor = 0, upFor = 0;
     let wasAiming = false, stopAtLie = false;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let chase = 0, boardLens = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
@@ -539,7 +542,7 @@ export const Player = component((ctx) => {
             b.moveTo(x, h == null ? p.y + dy : Math.max(p.y + dy, h + FOOT), z, dt);
         } else if (sk.on) {
             const i = sk.input;
-            i.ahead = intent.ahead; i.aim = aim; i.fast = intent.run; i.jump = intent.up && !intent.frozen;
+            i.ahead = intent.ahead; i.aim = aim; i.fast = intent.run; i.jump = (intent.up || intent.jump) && !intent.frozen;
             if (intent.frozen) i.ahead = 0;
             b.movers = movers.pool;
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
@@ -554,7 +557,7 @@ export const Player = component((ctx) => {
             me.yaw = sk.yaw;
             // a board doesn't go past the border: off it there
             if (pastBorder(b.curr.x, b.curr.z)) { sk.putDown(b, me.yaw, true); sayNoGround('border'); }
-            if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);
+            if (b.impact > 3 && !reducedMotion.matches) dip = Math.min(0.12, b.impact * 0.015);
             b.impact = 0;
             const p = b.collider.translation();
             b.rescue(heightAt(p.x, p.z));
@@ -804,6 +807,7 @@ export const Player = component((ctx) => {
         else if (s) { aim = (ride ? ride.yaw : sk.yaw) - s * STEER; steering = true; }
         else if (steering) { aim = ride ? ride.yaw : sk.yaw; steering = false; }
         sk.input.steer = s;
+        if (sk.on) sk.previewFlick();
         // backwards: in third person turn round once per press and walk the other way
         let ahead = f;
         if (third && f < -0.3 && !ride && !sk.on && !pilot.flight && !sledding.sled) {
@@ -929,10 +933,19 @@ export const Player = component((ctx) => {
         dip *= Math.exp(-7 * dt);
         const cam = three.camera as PerspectiveCamera;
         // the camera swings in behind the way the player faces (and walks)
-        const facing = ride || sk.on || pilot.flight || sledding.sled ? aim : skier.ski ? skier.ski.tow.yaw + skier.ski.a * 0.55 : me.yaw;
+        const chasing = sk.on && third && !selfie.on;
+        const motion = chasing && !reducedMotion.matches;
+        chase += ((chasing ? 1 : 0) - chase) * Math.min(1, dt * 6);
+        if (!chasing && chase < 0.001) chase = 0;
+        if (motion || boardLens) {
+            const target = motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) : 0;
+            boardLens = Math.abs(target - boardLens) < 0.02 ? target : boardLens + (target - boardLens) * Math.min(1, dt * 4);
+        }
+        const fov = townFov(cam.aspect, TOUCH, boardLens);
+        const facing = chasing ? sk.chaseYaw(aim, motion) : ride || pilot.flight || sk.on || sledding.sled ? aim : skier.ski ? skier.ski.tow.yaw + skier.ski.a * 0.55 : me.yaw;
         camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrapAngle(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
-        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5, over = fc ? fc.over : car ? CAR_OVER : 0;
-        camDist += ((fc ? fc.dist : car ? CAR_DIST : ride || sk.on ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
+        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * 0.43, over = fc ? fc.over : car ? CAR_OVER : 0;
+        camDist += ((fc ? fc.dist : car ? CAR_DIST : sk.on ? 3.6 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         // on a trampoline the camera goes up and down less than we do, and comes and goes softly
         if (tramp.on) matY = tramp.on.mat.y;
         calm += ((tramp.on ? TRAMP_CALM : 0) - calm) * Math.min(1, dt * 4);
@@ -965,7 +978,8 @@ export const Player = component((ctx) => {
         const discTarget = followDisc(cam, dt, aimingDisc, !!f);
         if (discTarget) avatar.group.visible = false;
         tableSight.now = null;
-        if (poolCamera(cam, dt)) avatar.group.visible = false;
+        const atPool = poolCamera(cam, dt, fov);
+        if (atPool) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;
         if (bk.session) avatar.group.visible = false;
         if (bowlingCamera(cam, dt)) avatar.group.visible = false;
@@ -978,6 +992,10 @@ export const Player = component((ctx) => {
         phone.was = selfie.on;
         if (pinCamera(cam)) avatar.group.visible = selfie.on;
         if (courtCam(cam)) avatar.group.visible = false;
+        else if (!pin.at && !atPool && (Math.abs(cam.fov - fov) > 0.01 || (!boardLens && cam.fov !== fov))) {
+            cam.fov = fov;
+            cam.updateProjectionMatrix();
+        }
         seeTick(behind && avatar.group.visible && !hudView.photo, middle.set(nx, ny + 0.95 - dip, nz), dt, hudView.photo ? undefined : discTarget);
     });
 
