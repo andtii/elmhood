@@ -44,7 +44,9 @@ function tileOf(id: string): Tile | null {
     if (v !== undefined) return v;
     const dir = join(TILES, id), gen = json<GenTile>(join(dir, 'tile.gen.json'));
     if (gen) {
-        const t = pavementsOf('', gen, DRIVE);
+        const paved = pavementsOf('', gen, DRIVE);
+        // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
+        const t = { ...paved, roads: paved.roads.map((r) => ({ ...r, paving: 'slabs' as const })) };
         const hand = new Set(t.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
         const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
         const roads = pathsOn(t, DRIVE);
