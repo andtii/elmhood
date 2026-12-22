@@ -22,6 +22,7 @@ test('partOf: the part of the client a file belongs to', () => {
     assert.equal(partOf('../../src/townsfolk/Townsfolk.tsx'), 'townsfolk');
     assert.equal(partOf('../../src/world/Tile.tsx'), 'world/Tile');
     assert.equal(partOf('../../src/App.tsx'), null);
+    assert.equal(partOf('../../src/meter/timing.ts'), null);
     assert.equal(partOf('../../../../node_modules/three/src/math/Vector3.js'), null);
 });
 

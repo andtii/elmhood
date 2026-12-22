@@ -186,8 +186,12 @@ const TRIPS: Record<string, () => Trip> = {
             await p.keyboard.press('KeyZ');
         }, go: async (p) => { const end = Date.now() + MINUTES * 60_000; await until('the bus to arrive', MINUTES * 60_000 + 5000, async () => Date.now() > end || !(await ev(p, (e) => e.bus().ride.key)), 1000); } };
     },
-    // the first train at the platforms that goes on to another town with ground (the sample's timetable)
+    // a train that goes on to another town with ground: the sample's timetable (protocol trainSample.ts) has one to Diö every
+    // other hour, five past an odd one by winter time, so it is ridden only when that is near
     train: () => ({ at: [6.9, 5.3], ready: async (p) => {
+        const two = 2 * 3600_000, wait = ((5 * 60_000 - Date.now()) % two + two) % two / 60_000;
+        if (wait > 40) throw new Error(`the next train to Diö comes in ${wait.toFixed(0)} min: try again then`);
+        log(`waiting ${wait.toFixed(0)} min for the train to Diö`);
         const tried = new Set<string>();
         await until('a train to ride', 40 * 60_000, async () => {
             const door = (await ev(p, (e) => e.trainDoors())).find((q) => !tried.has(q.id));
@@ -216,11 +220,15 @@ const town = new LocalTown({ client: 6780 + SLOT, server: 9680 + SLOT }, OUT, lo
 mkdirSync(OUT, { recursive: true });
 if (!argv.includes('--no-build')) town.build(true);
 let trip = '';
+let open: { close(): Promise<void> } | null = null;
+// stopped by hand: nothing is left behind (what was measured is in --json)
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.once(s, () => { log(`stopped (${s})`); town.stop(); void Promise.race([open?.close().catch(() => {}), sleep(3000)]).then(() => process.exit(1)); });
 const { chromium } = await import('playwright-core');
 try {
     await town.serve();
     for (let n = 0; n < TIMES; n++) for (trip of ONLY) {
-        const t = TRIPS[trip]!(), b = await chromium.launch({ args: [...SOFTWARE_GL] });
+        const t = TRIPS[trip]!(), b = await chromium.launch({ args: [...SOFTWARE_GL], handleSIGINT: false, handleSIGTERM: false });
+        open = b;
         try {
             // an iPad on its side: a touch screen, so the client draws as it does there
             const ctx = await b.newContext({ viewport: { width: 1366, height: 876 }, screen: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });

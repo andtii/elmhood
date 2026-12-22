@@ -44,7 +44,7 @@ export function partOf(path: string): string | null {
     if (/three-rapier|rapier3d/.test(path)) return 'rapier';
     const m = path.match(/(?:^|\/)src\/([^/]+)(?:\/([^/]+?))?(?:\.[a-z]+)?$/);
     if (path.includes('node_modules') || !m) return null;
-    if (/packages\//.test(path)) return null;
+    if (/packages\//.test(path) || /meter\/timing\./.test(path)) return null;   // (what times the others runs them)
     if (m[2] === undefined) return /^(App|state|probe|main)$/.test(m[1]!.replace(/\..*/, '')) ? null : m[1]!;
     return m[1] === 'sky' || m[1] === 'world' || m[1] === 'physics' ? `${m[1]}/${m[2]}` : m[1]!;
 }
