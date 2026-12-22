@@ -29,7 +29,7 @@ export default detail('live-almhult', (s) => {
     steelDoor(front, 8.8, DOOR, 1, 2.15, 0, gy(8.8, 0.6));
     steelDoor(front, 50.4, DOOR, 1, 2.15, 0, gy(50.4, 0.6));
     wall(front, L);
-    const block = new CladWall(m, f, 12, 0.12, 1, 0, 0, 1, 24.5);
+    const block = new CladWall(m, f, 12, 0.17, 1, 0, 0, 1, 24.5);
     glaze(block, 7.6, 0.8, 4.6, 2.1, { frame: FRAME, cols: 3, rows: 1, fw: 0.08, depth: 0.14 });
     for (const a of [15.4, 19.4]) block.door(a, 0.02, 2.2, 2.35, { colour: FRAME, casing: FRAME, casingW: 0.06, double: true, glazed: 0.9, fanlight: 0.4, sash: FRAME, crown: false });
     glaze(block, 17.4, 0.02, 1.5, 2.8, { frame: FRAME, cols: 1, rows: 1, fw: 0.08, depth: 0.14 });
@@ -37,8 +37,8 @@ export default detail('live-almhult', (s) => {
     block.panels(0, 24.5, 0.6, TOP, BLOCK, 3, 0.75);
     block.done();
     frameBox(m, f, 12, 36.5, -0.6, 0.1, H - 0.5, TOP, BLOCK);
-    for (const [u, n] of [[12, -1], [36.5, 1]] as const) m.quad(f.P(u, 0, -0.5), f.P(u, 0.12, -0.5), f.P(u, 0.12, TOP), f.P(u, 0, TOP), BLOCK, f.N(n, 0, 0));
-    frameBox(m, f, 11.95, 36.55, -0.65, 0.18, TOP, TOP + 0.08, EDGE);
+    for (const [u, n] of [[12, -1], [36.5, 1]] as const) m.quad(f.P(u, 0, -0.5), f.P(u, 0.17, -0.5), f.P(u, 0.17, TOP), f.P(u, 0, TOP), BLOCK, f.N(n, 0, 0));
+    frameBox(m, f, 11.95, 36.55, -0.65, 0.22, TOP, TOP + 0.08, EDGE);
     s.marks.add(signFace(block, 13.6, 4.75, 8.4, 0.1), 2.7, LIVE);
     // the poster board by the corner
     front.block(1.2, 6.8, 0.95, 2.9, 0, 0.08, DARK);
