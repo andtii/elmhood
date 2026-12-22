@@ -75,6 +75,8 @@ The houses …504 to …513, …516 to …528, …530 and their garages have a l
 - **…504** stands on the tile's edge; its garden goes on over it: open lawn to the left. The stone edging and the hedge there aren't drawn.
 - **…513's bed** is drawn 10 m long, not 15: its first metres would stand on the pavement's end.
 - **…518**: how one gets in from the street wasn't seen (no opening on its east side).
+- **w1156948521**: the laser's figure for the ridge is 6.8 m over the floor, its points lie on one of 6.25 m: `roofHeight` 4.25.
+- **w1156948495**: the laser's figure for the ridge is 7.6 m over the floor, its points lie on one of 7.3 to 7.4 m, as seen: `roofHeight` stays.
 - **…518's south gable** has an eave where the wing behind it begins: its window upstairs isn't drawn. **…519's garage** is a box of the laser's; …518's own wasn't identified.
 - North side, not seen: the backs but …525's, …521's front door (put in the right wall, where the paving leads) and its roof, …530's garage
   door (it stood open: drawn dark). …530's lower part at the far left isn't in the outline.
