@@ -319,7 +319,11 @@ function viaduct(k: Kit, out: Track, home: Track) {
     }
     const lamps = Array.from({ length: 14 }, (_, i) => {
         const s = 0.49 + i * 0.037, { at, way } = out(s);
-        at[0] += 0.136 * way[2]; at[2] -= 0.136 * way[0];
+        // The basket swings outside the rails on a bend. Carry each lamp
+        // clear of its rim on a bracket attached below the sleepers.
+        const [x, h, z] = at;
+        at[0] += 0.225 * way[2]; at[2] -= 0.225 * way[0];
+        m.stick(iron, [x, h - 0.15, z], [at[0], h - 0.16, at[2]], 0.021);
         m.stick(iron, [at[0], at[1] - 0.16, at[2]], at, 0.015);
         m.oval(gold, at, [0.034, 0.04, 0.034]);
         return { s, row: k.bulbs([at], { size: 0.173, colours: ['#ffda56'] }) };
