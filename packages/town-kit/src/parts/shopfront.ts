@@ -32,7 +32,7 @@ export function shopfront(m: MeshBuilder, w: Wall, a0: number, a1: number, o: Sh
         w.holes.push([g0, g1, o.y0 + 0.4, o.glassTop]);
         w.pane(g0, g1, o.y0 + 0.4, o.glassTop, -0.08, 0.15 + (i % 3) * 0.12);
         w.block(g0, g1, o.y0 + 0.36, o.y0 + 0.42, -0.08, 0.04, o.frame);
-        w.block(g0, g1, o.glassTop - 0.03, o.glassTop + 0.03, -0.08, 0.03, o.frame);
+        w.block(g0, g1, o.glassTop - 0.03, o.glassTop + 0.03, -0.08, 0.04, o.frame);
         w.block(mid - 0.02, mid + 0.02, o.y0 + 0.4, o.glassTop, -0.07, -0.03, o.frame);
         w.block(g0, g1, o.y0 - 0.2, o.y0 + 0.36, 0, 0.02, o.panel);
     }

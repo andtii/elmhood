@@ -15,6 +15,6 @@ export function recess(m: MeshBuilder, f: LocalFrame, w: Wall, a0: number, a1: n
     w.block(a0, a0 + 0.04, y0, y1, -depth, 0, wallCol);
     w.block(a1 - 0.04, a1, y0, y1, -depth, 0, wallCol);
     w.block(a0, a1, y1 - 0.04, y1, -depth, 0, wallCol);
-    w.block(a0, a1, y0 - 0.1, y0, -depth, 0, floorCol);
+    w.block(a0, a1, y0 - 0.1, y0, -depth, 0.01, floorCol);
     return back;
 }
