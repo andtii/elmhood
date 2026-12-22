@@ -14,7 +14,9 @@ const STEP = 0.4;
 /** So far to the side a path turns to come round something (radians). */
 const ROUND = [0.2, -0.2, 0.4, -0.4, 0.6, -0.6];
 /** Where no way goes. */
-const SHUT = /^(water|pitch|cemetery|platform|railway)$/;
+export const SHUT = /^(water|pitch|cemetery|platform|railway)$/;
+/** A works' or a shop's land: its ground is hard and bare, so no path is worn there. */
+export const YARD = /^(industrial|commercial)$/;
 /** A way goes through a hedge, a fence or a wall on the map that it meets across (m of it): it has an opening there. */
 const THROUGH = 1.6, OPENS = /^(hedge|fence|wall)$/;
 /** A street or a path no farther past the tile's edge than this is as good as reached there (m). */

@@ -30,6 +30,11 @@ describe('pathsOn', () => {
       'cut at the tile\'s edge': tile(path(250), { buildings: [house(255)] }),
     })) assert.equal(pathsOn(t, DRIVES)[1], t.roads[1], why);
   });
+  it('leaves out a flight of steps by itself on a lawn, not one that comes from or to something', () => {
+    const steps = { kind: 'steps', width: 2, pts: [[50, 130], [50, 132]] as XZ[] }, n = (more: Partial<PathTile>, ...ways: PathTile['roads']) => pathsOn({ ...tile(path(120)), roads: [street, steps, ...ways], ...more }, DRIVES).length;
+    assert.equal(n({}), 1);
+    assert.deepEqual([n({ buildings: [house(133)] }), n({}, { ...path(130) }), n({ barriers: [{ pts: [[40, 133], [60, 133]] }] })], [2, 3, 2]);
+  });
   it('wears one out that comes to nothing, at that end alone, and leaves its points', () => {
     for (const [why, t] of Object.entries({
       'nothing there': tile(path(130)), 'too far': tile(path(130), { buildings: [house(146)] }), 'a garage': tile(path(130), { buildings: [house(138, { kind: 'garage' })] }), 'a lamp': tile(path(130), { props: [{ kind: 'lamp', p: [52, 133] }] }),

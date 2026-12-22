@@ -536,6 +536,8 @@ export function doorFaults(tile: string, b: House, middle: XZ, door: Door | null
 
 /** No fault when a way ends this near what one goes to (m); a road's yard may be this wide. */
 const THERE = 4, YARD = 15;
+/** A nameless road out on open land, with nothing one goes to this near (m), ends there as one in a field does: at a clearing, a gate, a stack of timber. */
+const OUT = 40;
 /** Beyond this (m) a way that stops isn't on its way to the next one. */
 const SHORT = 8;
 /** Ways that stop before the next one, or in nothing. `goal`: how far it is to something one goes to (a building, a car park, a pitch, water);
@@ -556,7 +558,7 @@ export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wil
         });
         if (gap < 0.6) continue;
         if (gap < SHORT) out.push({ kind: 'path-short', tile: tileOf(p), x: p[0], z: p[1], size: gap, what: `a ${e.kind} stops ${gap.toFixed(1)} m short of ${nameOf(to!)}` });
-        else if (!at.wild(p) && !(e.drivable && at.yard?.(p))) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
+        else if (!at.wild(p) && !(e.drivable && (at.yard?.(p) || (!e.name && /^(service|track)$/.test(e.kind) && at.goal(p) > OUT)))) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
     }
     return out;
 }

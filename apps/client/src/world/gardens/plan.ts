@@ -11,7 +11,7 @@ import { garageDrives } from './garageDrives.ts';
 import { cornersOf } from './models.ts';
 import { sampleGrid } from '../terrain.ts';
 import { openFences, wayIn } from './wayIn.ts';
-import { doorPath } from './doorPath.ts';
+import { clearDoors, doorPath } from './doorPath.ts';
 import { behindOf, frontOf, planSeen, rowOf, sideFence } from './seen.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
@@ -383,6 +383,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
     }
     oneFence(all, seen);
     waysOut(out, site, t.bounds, beyond, guests.map((g) => g.plot));
+    clearDoors(all);
     // a door that has no way straight out, or only one out of the tile that ends in the grass there: a path round what stands there
     for (const g of out) { const b = houses.find((o) => o.id === g.id)!; if (!b.garden) doorPath(b, g, t, site, all); }
     return { out, houses, sides, guests };
