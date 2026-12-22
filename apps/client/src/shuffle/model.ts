@@ -1,6 +1,6 @@
 // What a shuffleboard table looks like (section 51): Two Guys' kind, a long dark brown wooden
 // cabinet on slanted legs with a lighter panel, black gutters round a pale, speckled bed with sand
-// on it, the lines and numbers at the far end; and its pucks, steel with a chrome rim, black for
+// on it, the lines and numbers at the far end; and its pucks, steel with a chrome rim, turquoise for
 // one side and red for the other, all eight in one instanced mesh. In the table's own frame: x
 // across, y up from the floor, z along the bed (the thrower's end at -z), as pool's (pool/model.ts).
 import { CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry } from 'three';
@@ -57,15 +57,7 @@ export function buildShuffle(len: number, outerLen: number): { geo: BufferGeomet
         r = (r * 48271) % 2147483647; const y = r % H;
         g.fillStyle = i % 3 ? '#b9a98a' : '#8c7d62'; g.fillRect(x, y, 1, 1);
     }
-    const yAt = (e: number) => (e / len) * H;   // e metres from the far end, from the top
-    const [l3, l2, foul] = shufLines(len) as [number, number, number];
-    g.fillStyle = '#7a1c1c';
-    for (const e of [l3, l2, foul]) g.fillRect(0, yAt(e) - 1.5, W, 3);
-    g.fillRect(0, H - yAt(foul) - 1.5, W, 3);
-    g.font = 'bold 22px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('3', W / 2, yAt(l3 / 2));
-    g.fillText('2', W / 2, yAt((l3 + l2) / 2));
-    g.fillText('1', W / 2, yAt(l2 + 0.12));
+    markings(g, len, 3);
     const tex = new CanvasTexture(cv);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = 4;
@@ -96,7 +88,7 @@ export class Pucks {
         if (this.n >= 12) return;
         this.mat.makeTranslation(x, 0, y);
         this.mesh.setMatrixAt(this.n, this.mat);
-        this.mesh.setColorAt(this.n, side === 0 ? BLACK : RED);
+        this.mesh.setColorAt(this.n, side === 0 ? BLUE : RED);
         this.n++;
     }
     end() {
@@ -106,6 +98,19 @@ export class Pucks {
     }
     dispose() { this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardMaterial).dispose(); }
 }
-const BLACK = new Color('#1b1b1e'), RED = new Color('#b3202a');
+const BLUE = new Color('#22ece4'), RED = new Color('#ff5349');
 /** A side's colour on the HUD. */
-export const SIDE_COLOUR = ['#1b1b1e', '#b3202a'];
+export const SIDE_COLOUR = ['#22ece4', '#ff5349'];
+
+export function markings(g: CanvasRenderingContext2D, len: number, weight: number) {
+    const { width: W, height: H } = g.canvas;
+    const yAt = (e: number) => (e / len) * H;   // e metres from the far end, from the top
+    const [l3, l2, foul] = shufLines(len) as [number, number, number];
+    g.fillStyle = '#7a1c1c';
+    for (const e of [l3, l2, foul]) g.fillRect(0, yAt(e) - weight / 2, W, weight);
+    g.fillRect(0, H - yAt(foul) - weight / 2, W, weight);
+    g.font = `bold ${W * .34}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('3', W / 2, yAt(l3 / 2));
+    g.fillText('2', W / 2, yAt((l3 + l2) / 2));
+    g.fillText('1', W / 2, yAt(l2 + 0.12));
+}

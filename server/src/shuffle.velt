@@ -11,13 +11,10 @@
 import { Round, whole } from "./round";
 import { awayClock, botName, Chair, findSeat, holdSeat, lostIds, people, rekeySeat, renamed, restoredId, savedSeat, withoutSeat } from "./seats";
 import { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "./protocol";
-import { SHUF_BOT, SHUF_PUCKS, SHUF_TO, SHUF_THROW_MS, SHUF_AWAY_MS, SHUF_IDLE_MS, SHUF_MSG_MS, SHUF_STEP_MS, shufThrowOk, shufScore, shufKeep, shufPucks, ShufSearch, shufBotStart, shufBotStep, shufBotThrow } from "../../packages/protocol/src/shuffle";
+import { SHUF_BOT, SHUF_PUCKS, SHUF_TO, SHUF_THROW_MS, SHUF_AWAY_MS, SHUF_IDLE_MS, SHUF_MSG_MS, SHUF_STEP_MS, SHUF_SETTLE_MS, SHUF_ROUND_MS, shufThrowOk, shufScore, shufKeep, shufPucks, ShufSearch, shufBotStart, shufBotStep, shufBotThrow } from "../../packages/protocol/src/shuffle";
 import { ShufCue, ShufRun, shufStart, shufStep, SHUF_HW } from "../../packages/protocol/src/shuffleSim";
 
-const SETTLE_MS: number = 700;
-const BOT_THINK_MS: number = 1300;
-/** The pause (ms) after a round's last throw has rested on the pages, the pucks still drawn there. */
-const ROUND_PAUSE_MS: number = 2500;
+const BOT_THINK_MS: number = 550;
 
 class Seat extends Chair {
   side: number;
@@ -277,7 +274,7 @@ export class ShuffleRound implements Round {
       this.first = pts[0] > 0 ? 0 : pts[1] > 0 ? 1 : 1 - this.first;
       this.round = this.round + 1;
       // everybody looks at the bed when a round ends: a moment before the next throw
-      this.readyAt = this.readyAt + ROUND_PAUSE_MS;
+      this.readyAt = this.readyAt + SHUF_ROUND_MS;
       this.startRound(this.readyAt > now ? this.readyAt : now);
       return;
     }
@@ -298,7 +295,7 @@ export class ShuffleRound implements Round {
     this.taken = null;
     this.run = null;
     this.shot = { by: t.by as number, side: t.side, cue: t.cue, from: t.from, at: t.at, steps: r.steps };
-    this.readyAt = t.at + r.steps * SHUF_STEP_MS + SETTLE_MS;
+    this.readyAt = t.at + r.steps * SHUF_STEP_MS + SHUF_SETTLE_MS;
     this.pucks = shufKeep(this.len, r.pucks);
     this.next(t.side, now);
     if (!this.over && this.practice() && this.late.length > 0) {

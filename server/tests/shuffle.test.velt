@@ -2,6 +2,7 @@
 // clients' TypeScript gives, and a table's turns, rounds, points, leaving and the computer.
 import { shufSummary } from "../../packages/protocol/src/shuffleCheck";
 import { SHUF_FIXTURE } from "../../packages/protocol/src/shuffleCheck.fixture";
+import { SHUF_STEP_MS, SHUF_SETTLE_MS, SHUF_ROUND_MS } from "../../packages/protocol/src/shuffle";
 import { shufLen } from "../../packages/protocol/src/shuffleSim";
 import { ShuffleRound } from "../src/shuffle";
 import { ShufMsg } from "../src/protocol";
@@ -30,9 +31,9 @@ function settle(r: ShuffleRound, now: number): number {
     r.tick(t, 4000);
     const c = r.card();
     const s = c.shot;
-    if (c.over || (s != null && t > s.at + s.steps * 1.7 + 800)) {
+    if (c.over || (s != null && t > s.at + s.steps * SHUF_STEP_MS + SHUF_SETTLE_MS)) {
       // after a round's last throw the table pauses a moment more
-      return c.thrown[0] + c.thrown[1] == 0 ? t + 2600 : t;
+      return c.thrown[0] + c.thrown[1] == 0 ? t + SHUF_ROUND_MS : t;
     }
   }
   return t;

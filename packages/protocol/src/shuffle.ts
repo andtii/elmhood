@@ -29,6 +29,8 @@ export const SHUF_IDLE_MS = 300000, SHUF_MSG_MS = 400;
 export const SHUF_WATCH = 12;
 /** Ms of a step as the pages play it. */
 export const SHUF_STEP_MS = 1000 / 600;
+/** Time to see a resting puck before the next throw, and the extra look at a scored round. */
+export const SHUF_SETTLE_MS = 700, SHUF_ROUND_MS = 750;
 
 /** A puck at rest on the card. */
 export type ShufSpot = { side: number; x: number; y: number };

@@ -1,13 +1,13 @@
 // Shuffleboard (section 51): the long tables the tiles' boards stand at (games.json, kind
 // 'shuffleboard', with a `table`), drawn when the player is near; the pucks as the server's card
 // says, and each throw played out here by the same simulation the server ran (shuffleSim.ts) on
-// the shared clock. On my turn by the table X takes a puck: the camera stands at my end; a drag on
+// the shared clock. X returns after stepping away: the camera stands at my end; a drag on
 // the puck moves it across the end, a drag or tap down the table aims, the power bar (or Space)
 // pulled and let go slides it. As pool's (pool/Pool.tsx), whose frame, aim line and lamp light it uses.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
-import { SHUF_BOT, SHUF_HW, SHUF_R, SHUF_START, SHUF_STEP_MS, shufLen, shufPucks, shufStart, shufStep, type Board, type BoardTable, type ShufCard, type ShufRun } from '@elmhood/protocol';
+import { shufValue, SHUF_HW, SHUF_R, SHUF_START, SHUF_STEP_MS, SHUF_SETTLE_MS, SHUF_ROUND_MS, shufLen, shufPucks, shufStart, shufStep, type Board, type BoardTable, type ShufCard, type ShufRun } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -16,18 +16,31 @@ import { roomHides } from '../hall/shown.ts';
 import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { BOARDS } from '../games/boards.ts';
-import { play } from '../games/state.ts';
+import { myGame, play } from '../games/state.ts';
 import { bedPoints, tableSight } from '../games/sight.ts';
 import { toTable, toWorld } from '../pool/frame.ts';
 import { AimLine, tableGroup } from '../pool/model.ts';
 import { lampLit } from '../pool/Pool.tsx';
 import { distGain } from '../pool/sound.ts';
 import { buildShuffle, Pucks, SHUF_BED_Y } from './model.ts';
-import { myShufCard, sendShuf, shuf, shufCard, shufNote, shufPress } from './store.ts';
+import { canChooseLevel, myShufCard, sendShuf, setLevel, shuf, shufCard, shufNote, shufPress } from './store.ts';
 import { shufSounds } from './sound.ts';
 import { typingIn } from '../hud/typing.ts';
 
-const NEAR = 45, FAR = 60, REACH = 1.8, METER = 2.6, STEPS_FRAME = 1500, HOLD_MS = 2500;
+import { padNav } from '../games/pad.ts';
+import { gamepad } from '../court/moving.ts';
+import { useTableRoom } from '../games/table/lazy.ts';
+import { verdict } from './shot.ts';
+
+type View = ReturnType<typeof import('./room.ts').room>;
+let view: View | undefined;
+
+function aimBy(change: number) {
+    const a = Math.max(-.33, Math.min(.33, Math.atan2(shuf.dx, shuf.dy) + change));
+    shuf.dx = Math.sin(a); shuf.dy = Math.cos(a);
+}
+
+const NEAR = 45, FAR = 60, REACH = 1.8, METER = 2.6, STEPS_FRAME = 1500;
 
 /** What the last round gave, in words: "2 poäng till Ann", or that nobody scored. */
 export function roundWords(c: ShufCard): string {
@@ -65,6 +78,7 @@ function screenToTable(px: number, py: number): [number, number] | null {
     const b = live.built, cam = live.cam;
     if (!b || !cam) return null;
     ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
+    if (view) return view.point(ray, ndc, bedP, hitP);
     ray.setFromCamera(ndc, cam);
     bedP.constant = -(b.t.y + SHUF_BED_Y);
     if (!ray.ray.intersectPlane(bedP, hitP)) return null;
@@ -82,6 +96,10 @@ export const shufAct = {
         shuf.aiming = false; shuf.power = 0;
     },
     leave() { shuf.aiming = false; shuf.session = false; shuf.pulling = false; shuf.power = 0; },
+    target(x: number, distance: number) {
+        const angle = Math.atan2(x - shuf.x, Math.max(.3, distance));
+        aimBy(angle - Math.atan2(shuf.dx, shuf.dy));
+    },
     /** a point on the screen: near the puck moves it across the end, farther down the table aims */
     touch(px: number, py: number, moving: 'puck' | 'aim' | null): 'puck' | 'aim' | null {
         const b = live.built, p = screenToTable(px, py);
@@ -89,15 +107,7 @@ export const shufAct = {
         const y0 = -b.len / 2 + SHUF_START;
         const what = moving ?? (Math.abs(p[1] - y0) < 0.25 ? 'puck' : 'aim');
         if (what === 'puck') shuf.x = Math.max(-SHUF_HW + SHUF_R, Math.min(SHUF_HW - SHUF_R, p[0]));
-        else {
-            let dx = p[0] - shuf.x, dy = p[1] - y0;
-            if (dy < 0.3) dy = 0.3;
-            const l = Math.hypot(dx, dy);
-            dx /= l; dy /= l;
-            // as the simulation lets it: at most some 20° off straight
-            if (dy < 0.94) { dx = Math.sign(dx) * 0.3412; dy = 0.94; }
-            shuf.dx = dx; shuf.dy = dy;
-        }
+        else shufAct.target(p[0], p[1] - y0);
         return what;
     },
 };
@@ -107,6 +117,7 @@ let camW = 0;
 /** My turn at the table: the camera low behind my end, looking down the table. */
 export function shuffleCamera(cam: PerspectiveCamera, dt: number): boolean {
     live.cam = cam;
+    if (view) { camW = 0; return false; }
     const b = live.built, c = myShufCard();
     const want = shuf.session && !!b && !!c ? 1 : 0;
     camW += (want - camW) * Math.min(1, dt * 5);
@@ -130,6 +141,10 @@ export function shuffleCamera(cam: PerspectiveCamera, dt: number): boolean {
 }
 
 export const Shuffle = component((ctx) => {
+    const endNav = padNav('.sh-ticket.pl-result', '.pl-again');
+    const room = useTableRoom<Built, View>(() => import('./room.ts'), shufNote);
+    let levelHeld = false;
+    let entered = -1, trigger = 0, lastSound = 0;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
     root.name = 'shuffleboard';
@@ -182,13 +197,17 @@ export const Shuffle = component((ctx) => {
         e.stopPropagation();
         if (e.code === 'Escape') { e.preventDefault(); shufAct.leave(); return; }
         if (!shuf.aiming) return;
+        if (/^Digit[0-4]$/.test(e.code) && canChooseLevel(myShufCard())) {
+            if (!e.repeat) setLevel(Number(e.code.slice(-1)));
+            return;
+        }
         if (e.code === 'Space') { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; meterAt = performance.now(); shuf.pulling = true; } return; }
         const step = e.shiftKey ? 0.005 : 0.02;
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); shuf.x = Math.max(-SHUF_HW + SHUF_R, shuf.x - step); }
         if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); shuf.x = Math.min(SHUF_HW - SHUF_R, shuf.x + step); }
         if (e.code === 'KeyQ' || e.code === 'KeyE') {
-            const a = Math.max(-0.33, Math.min(0.33, Math.atan2(shuf.dx, shuf.dy) + (e.code === 'KeyQ' ? -1 : 1) * (e.shiftKey ? 0.004 : 0.015)));
-            shuf.dx = Math.sin(a); shuf.dy = Math.cos(a);
+            e.preventDefault();
+            aimBy((e.code === 'KeyQ' ? -1 : 1) * (e.shiftKey ? .001 : .006));
         }
     };
     // only Space's own keyup is the game's (as pool's): a key held when the puck was taken is let go in town
@@ -198,7 +217,7 @@ export const Shuffle = component((ctx) => {
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', blur);
 
-    useTimedFrame('shuffleboard', () => {
+    useTimedFrame('shuffleboard', (_, dt) => {
         const px = me.position.x, pz = me.position.z, now = performance.now(), sNow = serverNow();
         for (const b of SHUF_BOARDS) {
             const t = tableHere(b), d = Math.hypot(t.x - px, t.z - pz), have = built.get(b.id);
@@ -206,8 +225,39 @@ export const Shuffle = component((ctx) => {
             // (far off, or its hall's tile has come and its floor isn't where it was written: built anew)
             else if (have && (d > FAR || have.t.y !== t.y)) drop(b.id, have);
         }
-        const mine = myShufCard();
+        const card = shufCard.card;
+        const active = myShufCard();
+        const mine = active && myGame()?.phase === 'playing' ? active : (card?.over && shuf.session && myGame()?.id === card.game ? card : null);
         live.built = mine ? built.get(mine.board) ?? null : null;
+        if (!mine) { entered = -1; shuf.rolling = false; if (shuf.session) shufAct.leave(); }
+        if (mine && !mine.over && entered !== mine.game && live.built) {
+            entered = mine.game;
+            shuf.sentAt = 0; shuf.sentV = -1; shuf.note = '';
+            shuf.session = true;
+        }
+        view = room(shuf.session ? live.built : null);
+        if (shuf.session && mine?.over && !shuf.rolling) {
+            const pad = gamepad();
+            if (pad) endNav.step(pad, shufAct.leave);
+        } else endNav.reset();
+        if (shuf.aiming && mine?.turn === play.myId) {
+            const pad = gamepad(), stick = pad?.axes[0] ?? 0;
+            const level = !!pad?.buttons[3]?.pressed;
+            if (level && !levelHeld && canChooseLevel(mine)) setLevel((mine.level + 1) % 5);
+            levelHeld = level;
+            if (Math.abs(stick) > .16) aimBy(stick * Math.abs(stick) * dt * .12);
+            const shift = Number(!!pad?.buttons[15]?.pressed) - Number(!!pad?.buttons[14]?.pressed);
+            if (shift) shuf.x = Math.max(-SHUF_HW + SHUF_R, Math.min(SHUF_HW - SHUF_R, shuf.x + shift * dt * .21));
+            const pressure = pad?.buttons[7]?.value ?? 0;
+            if (pressure > .05) {
+                trigger = Math.max(trigger, pressure);
+                shuf.pulling = true; shuf.power = trigger;
+            } else if (trigger) {
+                trigger = 0;
+                if (pad) shufAct.shoot();
+                else blur();
+            }
+        } else { trigger = 0; spaceHeld = false; }
         let prompt: '' | 'aim' = '';
         for (const x of built.values()) {
             x.group.visible = !roomHides(loadedHalls(), x.t.x, x.t.y, x.t.z);
@@ -216,6 +266,7 @@ export const Shuffle = component((ctx) => {
             const key = c && shot ? `${c.game}:${shot.at}` : '';
             if (key && key !== x.key) {
                 x.key = key;
+                x.holdUntil = 0; x.hold = [];
                 const late = sNow - shot!.at > shot!.steps * SHUF_STEP_MS + 200;
                 x.run = late ? null : shufStart(shufPucks(shot!.from), x.len, shot!.side, shot!.cue);
                 // a round's last throw this page didn't see: its points are said at once
@@ -229,13 +280,31 @@ export const Shuffle = component((ctx) => {
                 if (want - run.steps > STEPS_FRAME * 4) x.run = null;
                 else {
                     shufStep(run, Math.min(STEPS_FRAME, Math.max(0, want - run.steps)));
-                    while (x.hit < run.hits.length) { const h = run.hits[x.hit++]!; if (h.k === 0) shufSounds.clack(h.v, g); else shufSounds.drop(g); }
+                    if (x === live.built && view) {
+                        if (now - lastSound > 115) {
+                            const puck = run.pucks.at(-1)!;
+                            if (puck.on && puck.vy > .02) shufSounds.glide(Math.hypot(puck.vx, puck.vy));
+                            lastSound = now;
+                        }
+                        if (run.hits.length > x.hit) view.impact(run);
+                    }
+                    while (x.hit < run.hits.length) {
+                        const h = run.hits[x.hit++]!;
+                        if (g <= 0) continue;
+                        if (h.k === 0) shufSounds.clack(h.v, g);
+                        else shufSounds.drop(g);
+                    }
                     if (run.done || run.steps >= x.steps) {
                         x.run = null;
+                        if (x === live.built && view) {
+                            x.holdUntil = now + SHUF_SETTLE_MS;
+                            shufNote(verdict(run), 2.8);
+                            if (run.pucks.some((p, i) => p.on && shufValue(x.len, p.y) === 4 && shufValue(x.len, shot!.from[i]?.y ?? 0) !== 4)) shufSounds.glass();
+                        }
                         // the round's last throw: its pucks stay on the bed a moment, where everybody looks
                         if (c && c.thrown[0]! + c.thrown[1]! === 0) {
                             x.hold = run.pucks.filter((p) => p.on).map((p) => ({ side: p.side, x: p.x, y: p.y }));
-                            x.holdUntil = now + HOLD_MS;
+                            x.holdUntil = now + SHUF_SETTLE_MS + SHUF_ROUND_MS;
                             // and the round's points, now that everybody sees where the pucks lie
                             if (c.round > 1 || c.over) shufNote(roundWords(c), 3.5);
                         }
@@ -256,19 +325,23 @@ export const Shuffle = component((ctx) => {
                 x.lines.set([[shuf.x, y0, shuf.x + shuf.dx * 0.9, y0 + shuf.dy * 0.9]], null);
             } else x.lines.hide();
             x.pucks.end();
-            if (x === live.built) shuf.rolling = !!r;
+            if (x === live.built) {
+                shuf.rolling = !!r;
+                if (view && c) {
+                    const spots = c.pucks.length || now >= x.holdUntil ? c.pucks : x.hold;
+                    view.frame(r, spots, aiming, mySide);
+                }
+            }
             const [tx, tz] = toTable(x.t, px, pz);
             const edge = Math.max(Math.abs(tx) - 0.4, Math.abs(tz) - x.t.length / 2);
-            if (mine && mine.board === x.board.id && mine.turn === play.myId && !r && edge < REACH && !shuf.aiming) prompt = 'aim';
+            if (mine && mine.board === x.board.id && !mine.over && edge < REACH && !shuf.session) prompt = 'aim';
         }
         if (shuf.prompt !== prompt) shuf.prompt = prompt;
-        if (shufPress.pressed) { shufPress.pressed = false; if (prompt === 'aim') takePuck(); }
-        const otherHuman = !!mine && mine.turn !== play.myId && mine.turn !== SHUF_BOT;
-        if (shuf.session && (!mine || mine.over || (otherHuman && !shuf.rolling))) shufAct.leave();
-        if (shuf.aiming && mine && mine.turn !== play.myId) { shuf.aiming = false; shuf.pulling = false; shuf.power = 0; }
+        if (shufPress.pressed) { shufPress.pressed = false; if (prompt === 'aim' && !shuf.session) shuf.session = true; }
+        if (shuf.aiming && mine && (mine.over || mine.turn !== play.myId)) { shuf.aiming = false; shuf.pulling = false; shuf.power = 0; }
         const waiting = shuf.sentV === mine?.v && now - shuf.sentAt < 5000;
         const held = !!live.built && now < live.built.holdUntil;
-        if (shuf.session && !shuf.aiming && mine && mine.turn === play.myId && !shuf.rolling && !waiting && !held) takePuck();
+        if (shuf.session && !shuf.aiming && mine && !mine.over && mine.turn === play.myId && !shuf.rolling && !waiting && !held) takePuck();
         document.body.classList.toggle('sh-aiming', shuf.session);
         shuf.board = mine ? SHUF_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (shuf.note && now > shuf.noteUntil) shuf.note = '';
@@ -279,6 +352,7 @@ export const Shuffle = component((ctx) => {
         window.removeEventListener('keyup', up, true);
         window.removeEventListener('blur', blur);
         for (const [id, x] of built) drop(id, x);
+        view = room(null);
         mat.dispose();
         live.built = null;
     });
