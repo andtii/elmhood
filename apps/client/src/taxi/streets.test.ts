@@ -31,7 +31,6 @@ const SIDE = ['-1', '+0', '+1'];
  *  again and again; somebody who looks goes round. It only gets shorter. */
 const TIGHT: [x: number, z: number, what: string][] = [
     [232.4, -165.2, 'the bicycle stand on the corner of Norra Esplanaden'],
-    [257, -59.4, 'the corner of the flats in the bend of Norra Parkgatan'],
     [34.4, -253.8, 'the wall in the bend down to Köpmantunneln'],
 ];
 /** The streets are kept to within the nine tiles by this (m). */
