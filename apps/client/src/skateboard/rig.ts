@@ -14,6 +14,7 @@ import { onSteel } from './grind.ts';
 import { ANIM, isGrab, boardTurn, TRICK_TIME, type TrickId } from './tricks.ts';
 import { BARS, frame } from './bars.ts';
 import { deckMaterial, laminate, wheels } from './deck.ts';
+export { deckMaterial };
 import { DECK, HALF, riding, designOf, type BoardPose } from './model.ts';
 import { BAIL_TIME, leanOf } from './ride.ts';
 
@@ -32,6 +33,9 @@ function makeBoard(kind: BoardKind, design: number) {
     const parked = joined([deck.clone(), pair.clone().translate(0, radius, axle), pair.clone().translate(0, radius, -axle)]);
     return { deck, axle, radius, pair, parked, material: deckMaterial(), steering: null, crank: null };
 }
+
+/** Whether that finish is built already: then `boardOf` costs nothing. */
+export const boardMade = (kind: BoardKind, design: number) => designs.has(kind + design);
 
 /** Each finish is built once, the first time someone sees it. */
 export function boardOf(kind: BoardKind, design: number) {
