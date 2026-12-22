@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import {
-    LocalFrame, MeshBuilder, Stamps, bar, bench, billboard, bollard, flagpole, frameBox, lathe, picnicTable, placeChance, planter, tallLamp,
+    LocalFrame, MeshBuilder, Stamps, bar, bench, billboard, bollard, boulder, flagpole, frameBox, lathe, picnicTable, placeChance, planter, tallLamp,
     trolleyShelter, type V3, type Yard,
 } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
@@ -177,8 +177,11 @@ export default component<TileLayerProps>((ctx) => {
     }
     bench(b, 1431.6, 14.6, Math.atan2(23, -4.4) + Math.PI, 1.8);
 
-    // ---- birches
-    const trees = buildTrees(ctx.props.tile, ([[1429.8, 3.4], [1426.8, 8.4], [1424.2, 40], [1356.6, 221.4], [1309.6, 176.6], [1291, 146.4]] as XZ[]).map(([x, z]) => {
+    // ---- the roundabout by IKEA: a low heap of boulders in the grass of its island, birches round it
+    for (const [x, z, r, up] of [[1391.6, 193.2, 0.95, 0.25], [1392.9, 192.2, 0.75], [1390.3, 192.4, 0.7], [1391.2, 194.8, 0.8], [1393, 194.2, 0.6], [1389.7, 194, 0.55], [1391.9, 191.4, 0.6], [1393.9, 193.1, 0.45], [1390.1, 195.4, 0.4]] as [number, number, number, number?][]) boulder(b, x, z, r, up);
+
+    // ---- birches, four of them on that island
+    const trees = buildTrees(ctx.props.tile, ([[1386.8, 190.4], [1394.6, 187.8], [1397, 196.4], [1388.4, 199], [1429.8, 3.4], [1426.8, 8.4], [1424.2, 40], [1356.6, 221.4], [1309.6, 176.6], [1291, 146.4]] as XZ[]).map(([x, z]) => {
         const s = 0.42 * (0.9 + 0.2 * placeChance(x, z)), y = b.y(x, z);
         frameBox(b.solid, new LocalFrame(x, z, 0, y), -0.15, 0.15, -0.15, 0.15, -0.2, 2, BARK);
         return { sp: 'birch' as const, x, y: y - 0.1, z, yaw: placeChance(x, z, 1) * 6.28, s, sy: s * 1.1, hsl: [0.19, 0.45, 0.72] as [number, number, number] };
