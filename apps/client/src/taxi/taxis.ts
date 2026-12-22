@@ -1,7 +1,7 @@
 // Every taxi there is now, and where: in its bay, left somewhere, or with whoever drives it. Who has
 // which is the bicycles' list (bikes/store.ts); a driven one is where its driver is, so nothing more is
 // sent. Read by the drawing (traffic/Cars.tsx), the bodies (TaxiBodies.tsx) and the sounds.
-import { DRIVE_ANIM, DRIVE_HALF_LEN } from '@elmhood/protocol';
+import { DRIVE_HALF_LEN, FARE_ANIM, atWheel } from '@elmhood/protocol';
 import type { PlayerBody } from '../physics/playerBody.ts';
 import { onWheels } from './car.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
@@ -12,10 +12,10 @@ import { heightAt } from '../world/terrain.ts';
 import { BAYS } from './rank.ts';
 
 /** `v` m/s forward; `driven`: somebody is in it. */
-export type Taxi = { id: number; x: number; y: number; z: number; yaw: number; pitch: number; v: number; driven: boolean; brake: boolean };
+export type Taxi = { id: number; x: number; y: number; z: number; yaw: number; pitch: number; v: number; driven: boolean; brake: boolean; /** somebody sits in the back */ fare: boolean };
 
 /** The one this player drives, as it is drawn now; `hidden`: they look out of it. */
-export const mine = { on: false, hidden: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, v: 0, brake: false };
+export const mine = { on: false, hidden: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, v: 0, brake: false, /** the driver's own foot on the brake */ pressed: false, fare: false };
 
 /** Standing ones: their height and tilt are looked up once the ground is there, and again when they have been moved. */
 const stood = new Map<number, { x: number; z: number; yaw: number; y: number; pitch: number }>();
@@ -24,9 +24,9 @@ const fit = { y: 0, pitch: 0 }, pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' };
 const moved = new Map<number, { x: number; z: number; t: number; v: number; brake: boolean; y: number; pitch: number }>();
 const pool: Taxi[] = [];
 
-function put(n: number, id: number, x: number, y: number, z: number, yaw: number, pitch: number, v: number, driven: boolean, brake: boolean) {
+function put(n: number, id: number, x: number, y: number, z: number, yaw: number, pitch: number, v: number, driven: boolean, brake: boolean, fare = false) {
     const t = pool[n] ??= {} as Taxi;
-    t.id = id; t.x = x; t.y = y; t.z = z; t.yaw = yaw; t.pitch = pitch; t.v = v; t.driven = driven; t.brake = brake;
+    t.id = id; t.x = x; t.y = y; t.z = z; t.yaw = yaw; t.pitch = pitch; t.v = v; t.driven = driven; t.brake = brake; t.fare = fare;
 }
 
 function standing(id: number, x: number, y: number | null, z: number, yaw: number) {
@@ -52,12 +52,12 @@ export function taxis(now: number): { list: readonly Taxi[]; n: number } {
     let n = 0;
     for (const b of BAYS) {
         const a = away.get(b.id);
-        if (bikes.mine === b.id) { if (mine.on) put(n++, b.id, mine.x, mine.y, mine.z, mine.yaw, mine.pitch, mine.v, true, mine.brake); continue; }
+        if (bikes.mine === b.id) { if (mine.on) put(n++, b.id, mine.x, mine.y, mine.z, mine.yaw, mine.pitch, mine.v, true, mine.brake, mine.fare); continue; }
         if (a?.rider) {
             const who = driverOf(b.id), r = who && remotes.get(who.id);
             if (!r || !r.samples.length || !sameWorld(r.samples[r.samples.length - 1]!.e.adv)) continue;
             poseAt(r, now, pose);
-            if (pose.anim !== DRIVE_ANIM) continue;
+            if (!atWheel(pose.anim)) continue;
             let m = moved.get(b.id);
             if (!m || Math.hypot(pose.x - m.x, pose.z - m.z) > 20) moved.set(b.id, m = { x: pose.x, z: pose.z, t: now, v: 0, brake: false, y: pose.y, pitch: 0 });
             const dt = (now - m.t) / 1000;
@@ -71,7 +71,7 @@ export function taxis(now: number): { list: readonly Taxi[]; n: number } {
                 if (on) m.pitch += (fit.pitch - m.pitch) * Math.min(1, dt * 12);
                 m.x = pose.x; m.z = pose.z; m.t = now;
             }
-            put(n++, b.id, pose.x, m.y, pose.z, pose.yaw, m.pitch, m.v, true, m.brake);
+            put(n++, b.id, pose.x, m.y, pose.z, pose.yaw, m.pitch, m.v, true, m.brake, pose.anim === FARE_ANIM);
             continue;
         }
         const s = a ? standing(b.id, a.x, a.y, a.z, a.yaw) : standing(b.id, b.x, null, b.z, b.yaw);

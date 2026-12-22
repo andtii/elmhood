@@ -9,6 +9,8 @@ export const PLAN = 6.5, SHORT = 2.5, LATE = 0.25;
 const ASIDE = 0.45, SOON = 1.2;
 /** Somebody this near a zebra's middle is about to cross (m, as the town's cars have it: packages/traffic CROSS_NEAR). */
 export const AT_ZEBRA = 5;
+/** At a zebra: so near the middle of the road one is on it (m); farther out whoever walks counts when they walk at the road, not along it (this share of their speed). */
+const IN_ROAD = 3, TOWARDS = 0.4;
 const FAR = 99;
 
 /** Somebody: where, how fast, how wide (physics/crowd.ts Mover). */
@@ -68,7 +70,8 @@ export function forZebras(c: Going, zebras: readonly Place[], who: readonly Who[
         if (s >= FAR || s < DRIVE_HALF_LEN + 1) continue;
         for (let i = 0; i < n; i++) {
             const w = who[i]!;
-            if (waited && Math.hypot(w.vx, w.vz) < 0.2) continue;
+            const v = Math.hypot(w.vx, w.vz), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw), side = (w.x - q.x) * rx + (w.z - q.z) * rz, over = w.vx * rx + w.vz * rz;
+            if (v < 0.2 ? waited : Math.abs(side) > IN_ROAD && (side > 0 ? -over : over) < TOWARDS * v) continue;
             if (Math.min(Math.hypot(w.x - q.x, w.z - q.z), Math.hypot(w.x + w.vx * 0.5 - q.x, w.z + w.vz * 0.5 - q.z)) < AT_ZEBRA) { most = Math.min(most, stopping(s - DRIVE_HALF_LEN - SHORT)); break; }
         }
     }

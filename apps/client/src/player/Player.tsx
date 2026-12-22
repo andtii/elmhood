@@ -60,7 +60,7 @@ import { taxiPress, taxiUi } from '../taxi/ui.ts';
 import { say } from '../hud/say.ts';
 import { touchProp, type Prop } from '../physics/props/registry.ts';
 import { hands } from '../physics/props/hands.ts';
-import { BIKE_REACH, DRIVE_ANIM, RUN_SPEED, WALK_SPEED, wrapAngle } from '@elmhood/protocol';
+import { BIKE_REACH, DRIVE_ANIM, FARE_ANIM, RUN_SPEED, WALK_SPEED, wrapAngle } from '@elmhood/protocol';
 import { PlayerBody, FOOT } from '../physics/playerBody.ts';
 import * as movers from '../physics/movers.ts';
 import { voiceHud } from '../voice/mic.ts';
@@ -298,7 +298,7 @@ export const Player = component((ctx) => {
     const putOff = () => {
         ride = null;
         ridden?.unseat(); ridden = null;
-        car = null; myTaxi.on = false; taxiUi.driving = false; taxiUi.road = false; taxiUi.prompt = '';
+        car = null; myTaxi.on = myTaxi.fare = false; taxiUi.driving = false; taxiUi.road = false; taxiUi.prompt = '';
         body?.cycling(false);
         bikeUi.riding = false; bikeUi.prompt = '';
     };
@@ -756,7 +756,7 @@ export const Player = component((ctx) => {
             }
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
-        if ((input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) taxiPress.road = taxiUi.road; else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        if ((input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
         touch.grabPressed = false;
         if (taxiPress.road) { taxiPress.road = false; if (car) toRoad(b); lookIn = 0; }
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
@@ -847,7 +847,7 @@ export const Player = component((ctx) => {
         if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !mini.inside && !linbana.ride && !tramp.on && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
-        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? DRIVE_ANIM : ride ? 'idle' : sk.on ? sk.anim : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
+        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.anim : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
         // on a pulka: sitting in it (others draw it by the anim); the snow on the hills five times a second
         sledTick(dt);
         if (sledding.sled) me.anim = 'sled';
@@ -908,7 +908,7 @@ export const Player = component((ctx) => {
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (car) {
             avatar.group.visible = false;
-            Object.assign(myTaxi, { on: true, hidden: !third, x: nx, y: ny - 0.04, z: nz, yaw, pitch: car.pitch, v: car.ride.v, brake: wheel.brake || Math.abs(car.ride.v) < 0.1 || !!car.held || (wheel.ahead < 0 && car.ride.v > 0) });
+            Object.assign(myTaxi, { on: true, hidden: !third, x: nx, y: ny - 0.04, z: nz, yaw, pitch: car.pitch, v: car.ride.v, pressed: wheel.brake || (wheel.ahead < 0 && car.ride.v > 0), brake: wheel.brake || Math.abs(car.ride.v) < 0.1 || !!car.held || (wheel.ahead < 0 && car.ride.v > 0) });
         } else if (ride && ridden) {
             avatar.update(dt, 0, me.anim, 0);
             ridden.update(dt, nx, ny, nz, yaw, ride.v);

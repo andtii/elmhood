@@ -9,6 +9,8 @@ import { GLASS, HEAD, LEFT_LAMP, INSIDE, PAINT, PLATE, RIGHT_LAMP, SALOON, SIGN,
 export const NIGHT = 1, BRAKING = 2, TO_LEFT = 4, TO_RIGHT = 8, DRIVING = 16;
 /** Not a lamp: a bus with a real inside drawn (buses/interior.ts): its painted-in saloon, entrance walls and windscreen are left out. */
 export const HOLLOW = 32;
+/** Somebody in a car's back seat; a taxi's sign on the roof is out then. */
+export const FARE = 64;
 /** The body turns on its springs about a point this high (m). */
 export const SPRUNG_AT = 0.5;
 
@@ -96,14 +98,18 @@ vec3 cabin( vec3 p, vec3 d, vec3 sky, float driven ) {
         if ( lump( p, d, vec3( -x, y - 0.02, z - 0.02 ), vec3( 0.095, 0.13, 0.105 ), near ) ) col = p.y + d.y * near > y + 0.03 || p.z + d.z * near > z + 0.02 ? mix( vec3( 0.04, 0.025, 0.015 ), vec3( 0.36, 0.23, 0.1 ), k * k ) : vec3( 0.5, 0.31, 0.21 );
         if ( lump( p, d, vec3( -x, y - 0.36, z - 0.5 ), vec3( 0.19, 0.17, 0.03 ), near ) ) col = vec3( 0.015 );   // the wheel
     }
+    if ( driven > 1.5 ) {   // and whoever it drives, behind on the right
+        if ( lump( p, d, vec3( x, y - 0.42, z + 0.78 ), vec3( 0.21, 0.28, 0.15 ), near ) ) col = vec3( 0.2, 0.11, 0.05 );
+        if ( lump( p, d, vec3( x, y - 0.04, z + 0.76 ), vec3( 0.095, 0.13, 0.105 ), near ) ) col = p.y + d.y * near > y + 0.01 || p.z + d.z * near > z + 0.8 ? vec3( 0.05, 0.03, 0.02 ) : vec3( 0.5, 0.31, 0.21 );
+    }
     return col;
 }
 float pick( float k, float of ) { return floor( fract( sin( vSeed * 917.3 + k * 78.233 ) * 43758.5453 ) * of ); }
 `;
 
 const COLOUR = /* glsl */ `
-vSurf = vec4( aSurf.x, aSurf.yz / 255.0, mod( iCar.z, 32.0 ) > 15.5 ? 1.0 : 0.0 );
-vHollow = iCar.z > 31.5 ? 1.0 : 0.0;
+vSurf = vec4( aSurf.x, aSurf.yz / 255.0, mod( iCar.z, 32.0 ) > 15.5 ? iCar.z > 63.5 ? 2.0 : 1.0 : 0.0 );
+vHollow = mod( iCar.z, 64.0 ) > 31.5 ? 1.0 : 0.0;
 vSnow = aPart.w > 0.5 ? 0.0 : iCar.w;
 vGlow = vec3( 0.0 );
 vSeed = iBody.w;
@@ -115,7 +121,7 @@ else if ( aSurf.x > ${GLASS}.5 ) {
     else if ( aSurf.x == ${TAIL}.0 ) vGlow = brake ? vec3( 1.25, 0.035, 0.015 ) : dark ? vec3( 0.5, 0.012, 0.006 ) : vec3( 0.0 );
     else if ( aSurf.x == ${LEFT_LAMP}.0 ) vGlow = left ? vec3( 1.5, 0.5, 0.01 ) : vec3( 0.0 );
     else if ( aSurf.x == ${RIGHT_LAMP}.0 ) vGlow = right ? vec3( 1.5, 0.5, 0.01 ) : vec3( 0.0 );
-    else if ( aSurf.x == ${SIGN}.0 ) vGlow = dark ? vec3( 0.55, 0.4, 0.1 ) : vec3( 0.0 );
+    else if ( aSurf.x == ${SIGN}.0 ) vGlow = dark && iCar.z < 63.5 ? vec3( 0.55, 0.4, 0.1 ) : vec3( 0.0 );
     else if ( aSurf.x == ${SALOON}.0 ) vGlow = dark ? vec3( 0.9, 0.72, 0.45 ) : vec3( 0.0 );
     else if ( aSurf.x == ${INSIDE}.0 ) vGlow = dark ? color.rgb * vec3( 1.0, 0.8, 0.5 ) : vec3( 0.0 );
 }

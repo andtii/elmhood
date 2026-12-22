@@ -7,7 +7,7 @@ import { EntityState } from "../src/protocol";
 import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
 import { Traffic, Spot } from "../../packages/traffic/src/sim";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
-import { DRIVE_ANIM, DRIVE_HALF_LEN } from "../../packages/protocol/src/drive";
+import { atWheel, DRIVE_HALF_LEN } from "../../packages/protocol/src/drive";
 import { JUMP_EVERY } from "../../packages/protocol/src/limits";
 
 const T0 = 1800000000000;
@@ -48,7 +48,7 @@ export function test_cars_stop_for_a_walker_not_for_a_rider() {
 
 /** World tells the cars who drives, by what their page says: they stop a car's length short of them. */
 export function test_cars_stop_a_cars_length_short_of_a_driver() {
-  assertEq(DRIVE_ANIM, "drive");
+  assert(atWheel("drive") && atWheel("taxi") && !atWheel("idle") && !atWheel("train"));
   const g = buildGraph(road());
   const tr = new Traffic(g, 1);
   tr.spawning = false;

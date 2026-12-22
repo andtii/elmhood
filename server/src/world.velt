@@ -32,7 +32,7 @@ import { People } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
-import { DRIVE_ANIM } from "../../packages/protocol/src/drive";
+import { atWheel } from "../../packages/protocol/src/drive";
 import { Closing, closedAt } from "../../packages/protocol/src/crossings";
 import { AreaTraffic } from "./traffic";
 import { Showing, isDue } from "./snapdue";
@@ -441,7 +441,7 @@ export class World {
           vx: m.state.vx,
           vz: m.state.vz,
           rides: m.state.anim == RIDE_ANIM,
-          drives: m.state.anim == DRIVE_ANIM,
+          drives: atWheel(m.state.anim),
         });
       }
     }

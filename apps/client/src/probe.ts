@@ -141,6 +141,8 @@ import { away as bikeAway, riders as bikeRiders } from './bikes/store.ts';
 import { boardUi } from './skateboard/ui.ts';
 import { mine as myTaxi, taxis } from './taxi/taxis.ts';
 import { taxiUi } from './taxi/ui.ts';
+import { round as taxiRound } from './taxi/around.ts';
+import { tripProbe } from './taxi/Trips.tsx';
 import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
 import { boatProbe } from './boat/riding.ts';
@@ -295,7 +297,7 @@ export function installProbe() {
         },
         chat: () => ({ id: chat.mine?.id ?? 0, members: [...chat.mine?.members ?? []], offer: chat.offer?.kind ?? '', unread: chat.unread, lines: chat.lines.map((l) => [l.from, l.text]) }),
         bikes: () => ({ ...bikeProbe(), prompt: bikeUi.prompt }),
-        taxi: () => { const { list, n } = taxis(performance.now()); return { mine: { ...myTaxi }, ui: { ...taxiUi }, all: list.slice(0, n).map((t) => ({ ...t })) }; },
+        taxi: () => { const { list, n } = taxis(performance.now()); return { mine: { ...myTaxi }, ui: { ...taxiUi }, all: list.slice(0, n).map((t) => ({ ...t })), trip: tripProbe.run?.probe() ?? null, who: taxiRound.who.slice(0, taxiRound.n).map((w) => ({ ...w })) }; },
         pool: () => poolProbe(),
         shuffle: () => shuffleProbe(),
         basket: () => basketProbe(),

@@ -1,0 +1,12 @@
+{
+  "title": "Taxiturer: kör bybor för kronor",
+  "text": "Kör du taxi ringer det nu bybor som vill åka. Hämta dem, följ den gula linjen och få betalt. Mjuk körning ger lite extra.",
+  "date": "2026-12-22",
+  "wish": 827,
+  "at": {
+    "x": 58.4,
+    "z": -29.6,
+    "yaw": 0.2
+  },
+  "kind": "vehicle"
+}
