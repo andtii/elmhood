@@ -2,7 +2,7 @@
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
 // streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
-import { MeshBuilder, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type Fence, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut, type Beyond } from './ways.ts';
@@ -23,7 +23,7 @@ export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' 
 
 /** `yaw`: the way its front (+z) faces; `s`: size; `v`: 0..1, its colour. */
 export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: number; v: number; /** a tree's kind (nature/placement.ts), a fruit tree unless said */ hint?: string };
-export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
+export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** what a fence stands on, and what it stands between (looks-garden.ts) */ on?: Fence['on']; pillars?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
 /** A strip of paving from a to b. */
 export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean; /** it ends at the tile's edge, and its street lies farther on in the next one (ways.ts) */ open?: boolean; /** at this end it goes on in the next tile (overEdges.ts) */ over?: 'a' | 'b'; /** it wears out into the grass at its `b` */ worn?: boolean; /** it goes on from its `b` in the next tile */ on?: boolean; /** by its end stands the mailbox of the garden it comes from, in the next tile (its colour, 0..1) */ mail?: number };
 export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[];

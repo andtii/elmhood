@@ -10,7 +10,7 @@ import { Geo } from '../nature/geo.ts';
 import { buildGardens, drawGardens } from './gardens.ts';
 
 // (the page's materials draw their textures on a canvas: not here. The worker's part needs none.)
-vi.mock('../nature/materials.ts', async () => { const { MeshBasicMaterial } = await import('three'); return { propMaterial: () => new MeshBasicMaterial() }; });
+vi.mock('../nature/materials.ts', async () => { const { MeshBasicMaterial } = await import('three'); return { propMaterial: () => new MeshBasicMaterial(), barsShadow: () => new MeshBasicMaterial() }; });
 vi.mock('../nature/barriers.ts', async () => { const { MeshBasicMaterial } = await import('three'); return { hedgeMat: new MeshBasicMaterial() }; });
 
 /** A tile with its houses as they are loaded (tileIndex.ts): what stands round their gardens is said there. */
