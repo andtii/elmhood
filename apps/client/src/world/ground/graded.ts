@@ -128,7 +128,6 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
             if (run.k === 'spur') {
                 // the path out of the cycle tunnel, cut into the ground: a low face of earth beside it
                 for (const side of [-1, 1]) {
-                    lid(b, S, g, side, w, w + 6.5);
                     for (const flip of [false, true]) sweep(b, g, S, [{ o: () => side * (w - 0.06), y: (s) => s.h - 0.1 }, { o: () => side * (w + 0.02), y: (s) => Math.max(s.h, sampleAt(g, s, side * (w + 0.02))) + 0.01 }], C.grass, SURF.grass, false, 1, false, flip);
                 }
                 const cp = trim(S.map((s) => s.p), 1, portalDist(S[0].p) > 0.5, portalDist(S[S.length - 1].p) > 0.5);
@@ -142,7 +141,6 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
                     sweep(b, g, S, [{ o: () => -w, y: (s) => high(s, -w) }, { o: () => -w, y: (s) => s.h }], C.concrete, SURF.plain, false);
                     sweep(b, g, S, [{ o: () => w, y: (s) => s.h }, { o: () => w, y: (s) => high(s, w) }], C.concrete, SURF.plain, false);
                 }
-                if (under) for (const side of [-1, 1]) lid(b, S, g, side, w, w + 6.5);
             } else if (run.k === 'emb') {
                 // earth slopes 1:1.5 down to the ground, both sides
                 for (const side of [-1, 1]) {
@@ -171,8 +169,6 @@ export function buildGraded(t: GenTile, roads: GradedRoad[], b: SurfaceBuilder, 
                         sweep(b, g, S, prof, wall, SURF.granite, true);
                         if (!under) railing(b, S, side * (w + WALL_T / 2), crest, RAIL_H - 0.1);
                     }
-                    // walk-on lid beyond the wall where the terrain collider was removed
-                    lid(b, S, g, side, w + WALL_T, w + WALL_T + 6.5);
                 }
                 if (tunnel) {
                     // ceiling, and the roof top as the bed the tracks are laid on
@@ -448,18 +444,6 @@ export function column(b: SurfaceBuilder, c: XZ, r: number, y0: number, y1: numb
 function headwall(b: SurfaceBuilder, s: Station, dirSign: number, half: number, y0: number, y1: number, col = C.concrete) {
     const p: XZ = [s.p[0] + s.t[0] * dirSign * 0.25, s.p[1] + s.t[1] * dirSign * 0.25];
     box(b, p, s.t, s.n, 0.5, half * 2, y0, y1, col, SURF.granite, true, true);
-}
-
-/** Collider-only ground strip beside a trench (the terrain collider is removed there). */
-function lid(b: SurfaceBuilder, st: Station[], g: Grid, side: number, o0: number, o1: number) {
-    let prev: [number, number] | null = null;
-    for (const s of st) {
-        const a = side * o0, c = side * o1;
-        const i0 = b.v(s.p[0] + s.n[0] * a, sampleAt(g, s, a), s.p[1] + s.n[1] * a, 0, 1, 0, C.grass, 0, 0, SURF.grass, 1);
-        const i1 = b.v(s.p[0] + s.n[0] * c, sampleAt(g, s, c), s.p[1] + s.n[1] * c, 0, 1, 0, C.grass, 0, 0, SURF.grass, 1);
-        if (prev) { b.solid.push(prev[0], i0, i1, prev[0], i1, prev[1]); }
-        prev = [i0, i1];
-    }
 }
 
 /** Lane / centre / edge lines on a graded carriageway (heights from the profile). */
