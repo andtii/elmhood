@@ -138,6 +138,8 @@ describe('what a line in looks.ts puts on a house', () => {
         // the back one goes from the house to that side, and the house's own side has none
         const [back] = own({ carportWalls: ['back', 'left'] });
         expect([Math.min(...back!.map((p) => p.z)), Math.max(...back!.map((p) => p.z))].map((v) => Math.round(v * 10) / 10)).toEqual([3.4, 3.5]);
+        // only so high as was seen
+        expect(Math.max(...own({ carportWalls: [{ side: 'right', h: 1.4 }] })[0]!.map((p) => p.y))).toBeCloseTo(11.2, 5);
         // a building that is a carport
         const lone = house({ footprint: [[0, 0], [4, 0], [4, 7], [0, 7]], obb: { cx: 2, cz: 3.5, angle: 0, len: 4, wid: 7 }, area: 28, height: 2.3 }), l = applyLooks([lone], { w1: { plain: 'carport', wall: '#00ff00', trim: '#ffffff', front: 180, carportWalls: ['left'] } })[0]!;
         const m = new MeshBuilder();
@@ -145,6 +147,10 @@ describe('what a line in looks.ts puts on a house', () => {
         const c = m.geometry(), col = c.getAttribute('color')!, p = c.getAttribute('position')!, xs = Array.from({ length: p.count }, (_, i) => i).filter((i) => col.getY(i) > 5 * Math.max(col.getX(i), 0.01)).map((i) => p.getX(i));
         expect(xs.length).toBeGreaterThan(0);
         expect(Math.max(...xs)).toBeLessThan(0.1);
+        const low = new MeshBuilder();
+        addBuilding(low, { ...l, carportWalls: [{ side: 'front', h: 1.4 }] });
+        const q = low.geometry(), qc = q.getAttribute('color')!, qp = q.getAttribute('position')!, ys = Array.from({ length: qp.count }, (_, i) => i).filter((i) => qc.getY(i) > 5 * Math.max(qc.getX(i), 0.01)).map((i) => [qp.getY(i), qp.getZ(i)]);
+        expect([Math.max(...ys.map((v) => v[0]!)), Math.min(...ys.map((v) => v[1]!))].map((v) => Math.round(v * 100) / 100)).toEqual([11.2, 6.94]);
     });
     it('a wing open as a carport: no wall there, for the eye or the feet', () => {
         const shut = seen({}, wing), open = seen({ carport: 'wing' }, wing), h = how();
@@ -175,6 +181,10 @@ describe('what a line in looks.ts puts on a house', () => {
         for (const x of [0, 16]) expect([Math.min(...at(x).map((p) => p.y)) < 9.8, Math.round(Math.max(...at(x).map((p) => p.y)) * 10) / 10]).toEqual([true, 16.4]);
         // the left one of boards, the right one of brick as the rest
         expect([at(0).every((p) => readCode(p.style).brick || p.style === FacadeStyle.BrickHouse), at(16).every((p) => p.style === FacadeStyle.BrickHouse || readCode(p.style).brick)]).toEqual([false, true]);
+        // boards in that one's gable alone, over its own brick
+        const west = draw(seen({ walls: 'brick', gable: false, sides: { left: { wall: '#6a4a3e', walls: 'brick', gable: '#00ff00' } } })).m.filter((p) => p.x === 0 && p.g > 5 * Math.max(p.r, 0.01));
+        expect(west).toHaveLength(3);
+        expect(west.every((p) => p.y >= 13 - 1e-4 && !readCode(p.style).brick && p.style !== FacadeStyle.BrickHouse)).toBe(true);
         // the house's own colour stays on the others, and a wall set back may differ from the foremost
         const back = green(draw(seen({ sides: { front2: { wall: '#00ff00' } } }, wing)).m);
         expect(back.length).toBeGreaterThan(0);

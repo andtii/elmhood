@@ -44,7 +44,7 @@ export type GenBuilding = {
   garageDoor?: string; garageSide?: 'left' | 'right'; bayWindow?: boolean; gableColour?: string;
   /** from the tile's looks.ts: two garage doors or a wide one; a carport at the house's end or in the wing (house-extras.ts); boards
    *  in this colour over the ground floor's brick; roof windows and in which slope; a balcony with a railing of this colour */
-  garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; /** its sides with a wall of boards, as seen from the street */ carportWalls?: readonly ('left' | 'right' | 'back')[]; upperColour?: string; /** they begin so high over the ground in front (m) */ upperFrom?: number;
+  garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; /** its sides with a wall of boards, as seen from the street */ carportWalls?: readonly CarportWall[]; upperColour?: string; /** they begin so high over the ground in front (m) */ upperFrom?: number;
   /** from the tile's looks.ts: walls of another colour or material than the rest, and how the boards run in the gables */
   sides?: SeenSides; gableBoards?: 'standing' | 'lying';
   /** from the tile's looks.ts: solar panels, so many beside each other and above each other, and where */
@@ -70,8 +70,13 @@ export type SeenDormer = {
 };
 
 /** Walls that differ from the rest as they were seen (looks.ts): every wall that looks that way, up into its gable; `front2` and the like: those set
- *  back, if they differ from the foremost. Boards said of the gables or the upper storey aren't on them. */
-export type SeenSides = Partial<Record<WallName, { wall: string; walls?: 'wood' | 'brick' | 'render' }>>;
+ *  back, if they differ from the foremost. Boards said of the gables or the upper storey aren't on them; `gable`: boards of this colour in this one's
+ *  own gable, over the wall. */
+export type SeenSides = Partial<Record<WallName, { wall: string; walls?: 'wood' | 'brick' | 'render'; gable?: string }>>;
+
+/** A side of a carport with a wall of boards (looks.ts), up to the roof or so high over the ground (m). */
+export type CarportWall = CarportSide | { side: CarportSide; h: number };
+type CarportSide = 'front' | 'left' | 'right' | 'back';
 
 /** A balcony as it was seen (looks.ts): on which wall (the front left out), its middle from that wall's left corner (as an opening's; the wall's middle
  *  left out), its width (3 m), its floor over the ground in front (the upper storey's left out) and how far it stands out (1.3 m), in metres; its

@@ -2,7 +2,7 @@
 // at the upper floor, a carport at the house's end or in a wing. All in the house's own mesh; `solid` gets what one bumps into.
 import { Color } from 'three';
 import type { MeshBuilder } from './mesh-builder.ts';
-import type { GenBuilding, SeenDormer, XZ } from './types.ts';
+import type { CarportWall, GenBuilding, SeenDormer, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
 import type { HouseLook } from './house-look.ts';
@@ -174,6 +174,9 @@ export function carportAt(b: GenBuilding, front: Front, site: HouseSite = {}): {
   return undefined;
 }
 
+/** Which side a wall of a carport is on, and how high it goes: to the roof where nothing was said. */
+export const carportWall = (w: CarportWall) => (typeof w === 'string' ? { side: w, h: Infinity } : w);
+
 /** A flat-roofed carport on posts at the house's end, its floor paved. */
 export function addCarport(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, front: Front, site: HouseSite) {
   const c = carportAt(b, front, site);
@@ -188,9 +191,9 @@ export function addCarport(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, l
     for (const o of [0.06, d / 2, d - 0.06]) box(t, w - 0.1, w, o - 0.05, o + 0.05, ground - 1.4, y0, look.trim);
     box(t, 0, w, 0, d, ground - 1.4, ground + 0.03, PAVING);
     // (boards on the side away from the house, and at the back)
-    for (const s of b.carportWalls ?? []) if (s === b.carport || s === 'back') {
+    for (const { side: s, h } of (b.carportWalls ?? []).map(carportWall)) if (s === b.carport || s === 'back') {
       const e = s === 'back' ? Wall.between(t, f, 0, 0, w, 0, 0, -sg) : Wall.between(t, f, w - 0.02, 0, w - 0.02, sg * d, 1, 0);
-      boardWall(e, 0, e.len, ground - 0.3, y0, b.walls === 'wood' ? look.wall : look.trim, chance(b.id, 'cw'));
+      boardWall(e, 0, e.len, ground - 0.3, Math.min(y0, ground + h), b.walls === 'wood' ? look.wall : look.trim, chance(b.id, 'cw'));
     }
   }
 }
