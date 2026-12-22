@@ -34,13 +34,14 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 - **…496's carport** is part of the outline: it is drawn as a flat part with dark doors. Its wide dormer in the right slope isn't drawn,
   nor is one of the two upper windows in …494's south gable.
 - **…492** stands in three steps in life; the map has one box. Its wooden deck and screen aren't drawn.
-- No words for: solar panels (…430, 431, 492, 496), flagpoles (…430, 489), …429's black corner boards beside white window frames.
+- Solar panels (…430, 431, 492, 496): the slope as seen, how many by eye; …430's garage and …431's hipped ends have more, and …496's stand on both sides of its dormer.
+- No words for: flagpoles (…430, 489), …429's black corner boards beside white window frames.
 - The hedge by …431's drive and those west of …430 aren't drawn.
 - The small garages at (-1446,996), (-1436,967) and (-1492,937) weren't told of: made up.
 
-# Fjällgatan's south side and west end
+# Fjällgatan
 
-The houses …504 to …513, …516 to …519 and their garages have a line each. The rest of the street (…520 to …532) isn't done.
+The houses …504 to …513, …516 to …528, …530 and their garages have a line each. …532 at the east end isn't done, nor are …514 and …515 (tile -7_-4) and …529 and …531 (-5_-4).
 
 ## Sources
 
@@ -58,6 +59,13 @@ The houses …504 to …513, …516 to …519 and their garages have a line each
   **513** pale brick on a high cellar with small windows, a hipped roof.
 - **The turning place**: **516** two storeys, white brick and dark red boards behind a red balcony; **517** white brick, two storeys, a
   flat roof, a red double door. **518** blue with a grey block wall round its corner; **519** ochre and cream behind a white veranda.
+- **The north side, round its turning place**: **521** dark grey with its gable to the street, **520** its double garage before the left corner;
+  **523** brown-black under orange tiles, a barred window over the door, and before its right corner **522**, a long low garage wing with one
+  white door, a cherry tree and boulders before it; **525** brown-black behind two weeping birches and a grey picket fence, **524** its carport.
+- **The yard**: **526** black under orange tiles, its door in the gable to the yard, a hedge over two metres high along the whole street.
+- **On the slope**, each long side to the street, the garage underneath at the right, light brick below and boards from the sills up:
+  **527** brown-black with a glazed veranda at the left and a drive of grid pavers; **528** pale grey behind field stones, a carport at the
+  right; **530** grey, a gabled porch over the door, boulders and conifers.
 - The south side has a kerb and an asphalt pavement; the north side has neither west of the side street. All lamps stand on the south side.
 
 ## Guessed, or not as it is
@@ -68,6 +76,15 @@ The houses …504 to …513, …516 to …519 and their garages have a line each
 - **…513's bed** is drawn 10 m long, not 15: its first metres would stand on the pavement's end.
 - **…518**: how one gets in from the street wasn't seen (no opening on its east side).
 - **…518's south gable** has an eave where the wing behind it begins: its window upstairs isn't drawn. **…519's garage** is a box of the laser's; …518's own wasn't identified.
+- North side, not seen: the backs but …525's, …521's front door (put in the right wall, where the paving leads) and its roof, …530's garage
+  door (it stood open: drawn dark). …530's lower part at the far left isn't in the outline.
+- **…526's garage** (a flat box before the gable, with a link to the house) is in no map: the line gives it a carport at that end. The part of the outline to the
+  south is taken for the glazed veranda. Its greenhouse, slatted screen and black shed aren't drawn.
+- **…530** stands on the tile's edge: its drive, the wall by it and the boulders east of it aren't drawn. The hedges are as long as the plots, not as measured by eye.
+- The cellar houses' ground falls 1–2 m in the map and more in life: walls a little higher at the left and lower at the right than seen.
+- No words for: a weeping birch (an ordinary one), sloping walls beside a drive (…527), railings on steps (…528, 530), pickets.
+- Solar panels (…508, 511, 516, 519, 525 to 528): the slope as seen, how many by eye. One field is drawn where …508 and …526 have two; …511 has them on its
+  other slope too, …513 on its left hip.
 - The carports of …505, 507, 511 and 513 are part of the outlines: drawn as dark (…513: light) doors.
-- No words for: lying boards in a gable over standing ones, solar panels (…508, 511, 513, 516, 519), …511's arched porch, …518's brown bay
+- No words for: lying boards in a gable over standing ones, …511's arched porch, …518's brown bay
   and its red metal roofs, …517's deep balcony (a railing before the wall), …512's garden wall, dark gravel as a bed.
