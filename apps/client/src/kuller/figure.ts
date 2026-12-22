@@ -266,6 +266,7 @@ export function buildFigure(look: CharacterLook, child = false, costume?: Costum
         if (p >= 0) { bn.position.sub(P[p]); bones[p].add(bn); }
     });
     const mesh = new SkinnedMesh(geo, figureMaterial);
+    mesh.userData.look = look;
     mesh.add(bones[0]);
     mesh.updateMatrixWorld(true);
     const skeleton = new FigureSkeleton(bones);

@@ -165,22 +165,22 @@ export class Skater {
         return best;
     }
 
-    /** The boards in the rack within reach of (x, z): of each kind, the nearest of them. */
-    rackNear(x: number, z: number): Map<BoardKind, { id: number; x: number; z: number }> | null {
-        let near = false;
-        const out = new Map<BoardKind, { id: number; x: number; z: number; d: number }>();
-        const inPlace = new Map<number, number>();
-        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) inPlace.set(b.slot, b.id);
+    /** Each physical board stays tied to its home id, even in a different slot. */
+    choices(x: number, z: number) {
+        const slots = new Map<number, number>();
+        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) slots.set(b.slot, b.id);
+        const ids: number[] = [];
         for (const [id, p] of PLACES) {
-            const d = Math.hypot(p.x - x, p.z - z);
-            if (d > RACK_REACH) continue;
-            if (d <= RACK_NEAR) near = true;
-            const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
-            if (!board) continue;
-            const kind = boardKindOf(board), have = out.get(kind);
-            if (!have || d < have.d) out.set(kind, { id: board, x: p.x, z: p.z, d });
+            if (Math.hypot(p.x - x, p.z - z) > RACK_REACH) continue;
+            const board = slots.get(id) ?? (away.has(id) ? 0 : id);
+            if (board) ids.push(board);
         }
-        return near ? out : null;
+        return ids;
+    }
+
+    rackNear(x: number, z: number) {
+        for (const p of PLACES.values()) if (Math.hypot(p.x - x, p.z - z) <= RACK_NEAR) return true;
+        return false;
     }
 
     /** A loose board on the ground within reach, nobody's. */
@@ -199,19 +199,6 @@ export class Skater {
         const out = new Set<BoardKind>();
         for (const p of PLACES.values()) if (Math.hypot(p.x - x, p.z - z) <= RACK_REACH) out.add(p.kind);
         return BOARD_KINDS.filter((k) => out.has(k));
-    }
-
-    /** How many of each kind stand in the rack near. */
-    counts(x: number, z: number): Record<BoardKind, number> {
-        const c: Record<BoardKind, number> = { skate: 0, long: 0, kick: 0, bmx: 0 };
-        const inPlace = new Map<number, number>();
-        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) inPlace.set(b.slot, b.id);
-        for (const [id, p] of PLACES) {
-            if (Math.hypot(p.x - x, p.z - z) > RACK_REACH) continue;
-            const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
-            if (board) c[boardKindOf(board)]++;
-        }
-        return c;
     }
 
     // ---------- five times a second ----------
