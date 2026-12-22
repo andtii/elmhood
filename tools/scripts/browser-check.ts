@@ -1560,8 +1560,19 @@ async function checkArcade(a: P) {
             await opened(`${game} to load`, 60000, () => cabinet(a, (c) => c.session?.phase ?? '').then((p) => p === 'ready'));
             const three = await cabinet(a, (c) => ({ id: c.session!.id, needs: !!c.session!.module, has: !!c.session!.view }));
             const title = await cabinetPicture(a);
+            // counted in the page's own frames: software WebGL can be seconds behind with one, and that is not the game's fault
+            await a.page.evaluate(() => {
+                const w = window as unknown as { __frames: number };
+                w.__frames = 0;
+                const f = () => { w.__frames++; if ((window as unknown as { __arcade: Cabinet }).__arcade.session) requestAnimationFrame(f); };
+                requestAnimationFrame(f);
+            });
             await a.page.keyboard.press('Space');
-            await opened(`${game} to start`, 30000, () => cabinet(a, (c) => c.session!.phase).then((p) => p === 'play'));
+            await opened(`${game} to start`, 120000, async () => {
+                const [phase, frames] = await a.page.evaluate(() => [(window as unknown as { __arcade: Cabinet }).__arcade.session?.phase, (window as unknown as { __frames: number }).__frames] as const);
+                if (phase !== 'play' && frames > 60) throw new Abort(`${frames} frames after Space it is still '${phase}'`);
+                return phase === 'play';
+            });
             // what the game is stepped with from here on
             await cabinet(a, (c) => {
                 const g = c.session!.game as Cabinet['session'] extends infer S ? NonNullable<S>['game'] & { stepSeats?: (pads: ({ right: boolean } | null)[], hits: unknown[]) => void } : never;
@@ -1573,7 +1584,7 @@ async function checkArcade(a: P) {
             });
             const before = await cabinetPicture(a);
             await a.page.keyboard.down('ArrowRight');
-            const steps = await opened(`${game} to take a held key for half a second`, 30000, () => a.page.evaluate(() => (window as unknown as { __steps: { right: number } }).__steps.right > 30)).finally(() => a.page.keyboard.up('ArrowRight'));
+            const steps = await opened(`${game} to take a held key for half a second`, 120000, () => a.page.evaluate(() => (window as unknown as { __steps: { right: number } }).__steps.right > 30)).finally(() => a.page.keyboard.up('ArrowRight'));
             const now = await cabinetPicture(a);
             const moved = now.grey.filter((v, i) => Math.abs(v - before.grey[i]!) > 8).length;
             await a.page.keyboard.press('Escape');
