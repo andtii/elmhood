@@ -12,7 +12,7 @@ import { Tile } from './Tile.tsx';
 import { hud, me, travel } from '../state.ts';
 import { makeTile, takeMade, unmake } from './madeTiles.ts';
 import { heightAt } from './terrain.ts';
-import { fitTrees } from './nature/trees.ts';
+import { fitSeen } from './asSeen.ts';
 import { redraw, redrawn } from './redraw.ts';
 import { runSlots, slotTime } from './slots.ts';
 import { makeTextures } from './ground/textures.ts';
@@ -103,7 +103,7 @@ export const TileStreamer = component((ctx) => {
         // until there is ground to stand on, and to see, that comes first
         runSlots(slotTime(now - last, !!travel.target || redrawn.busy > 0 || heightAt(me.position.x, me.position.z) == null));
         last = now;
-        if (three.camera) fitTrees(three.camera.getWorldPosition(eye));
+        if (three.camera) fitSeen(three.camera.getWorldPosition(eye));
     });
     // (three.js has listened longer: it is ready for it by then)
     const canvas = (three.gl as unknown as WebGLRenderer).domElement;

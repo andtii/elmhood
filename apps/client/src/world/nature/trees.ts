@@ -9,32 +9,13 @@ import { seasonLook } from '../../sky/materials.ts';
 import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
-import { firstThrow, THROWS } from '../nearShadows.ts';
+import { firstThrow } from '../nearShadows.ts';
+import { asSeen, IN_FULL, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
 const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
-/** The camera may go this far (m) before the trees are gone through again. */
-const STEP = 4;
 /** A tree reaches at most this far (m) from its foot. */
 const REACH = 26;
-
-/** ?lod=off: every tree in full, for comparing. */
-const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lod') === 'off';
-
-/** Which trees (by place, [x, z] each) are drawn in full, coarse and as one mesh, seen from (x, z):
- *  sets `order` to their numbers in that order, the ones near enough to throw a shadow first among
- *  the coarse; gives how many of each. Pure. */
-export function sortTrees(at: Float32Array, x: number, z: number, order: Uint16Array, near = NEAR, mid = MID, shadow = THROWS): { near: number; shadow: number; mid: number } {
-    const n = at.length / 2, counts = [0, 0, 0, 0];
-    const ring = (k: number) => {
-        const d = Math.hypot(at[k * 2]! - x, at[k * 2 + 1]! - z);
-        return d < near ? 0 : d >= mid ? 3 : d < shadow ? 1 : 2;
-    };
-    for (let k = 0; k < n; k++) counts[ring(k)]++;
-    const next = [0, counts[0], counts[0] + counts[1], counts[0] + counts[1] + counts[2]];
-    for (let k = 0; k < n; k++) order[next[ring(k)]++] = k;
-    return { near: counts[0], shadow: counts[1], mid: counts[1] + counts[2] };
-}
 
 const mats = {
     leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
@@ -93,24 +74,10 @@ class Stand {
     }
 }
 
-type Eye = { x: number; z: number };
 type Trees = {
     object: Group;
     dispose(): void;
 };
-
-/** Every tile's trees, and those the hand-made tiles place themselves: each sets which of its trees
- *  are drawn how, as seen from somewhere. */
-const woods = new Set<(eye: Eye) => void>();
-let turn = 0;
-
-/** To call every frame: sees to the trees as seen from `eye`, some of the woods at a time (all of
- *  them in a dozen frames). */
-export function fitTrees(eye: Eye, all = false) {
-    const part = turn++ % 12;
-    let k = 0;
-    for (const fit of woods) if (all || k++ % 12 === part) fit(eye);
-}
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
     if (!trees.length) return null;
@@ -121,7 +88,6 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
         per.get(it.sp)!.push(it);
     }
 
-    const { minX, maxX, minZ, maxZ } = t.bounds;
     const object = new Group();
     object.name = 'trees';
     const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), sv = new Vector3(), up = new Vector3(0, 1, 0);
@@ -147,20 +113,13 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
             low: new Stand(n, [{ geo: md.low, mat: broad ? mats.lowBroad : mats.low, tinted: true, shadow: false }], object),
         };
     });
-    let far: boolean | null = null, lx = 0, lz = 0;
-    const fit = ({ x, z }: Eye) => {
-        const off = Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minZ - z, 0, z - maxZ)) > MID;
-        if (off && far || far !== null && Math.hypot(x - lx, z - lz) < STEP) return;
-        far = off; lx = x; lz = z;
+    const unseen = asSeen(t.bounds, MID, (x, z) => {
         for (const k of kinds) {
-            const c = OFF ? sortTrees(k.at, x, z, k.order, Infinity) : sortTrees(k.at, x, z, k.order), all = k.order.length;
+            const c = sortSeen(k.at, x, z, k.order, IN_FULL ? Infinity : NEAR, MID), all = k.order.length;
             k.near.set(k.matrices, k.colours, k.order, 0, c.near, c.near);
             k.mid.set(k.matrices, k.colours, k.order, c.near, c.near + c.mid, c.shadow);
             k.low.set(k.matrices, k.colours, k.order, c.near + c.mid, all, 0);
         }
-    };
-    // until somebody looks: as from far away
-    fit({ x: maxX + 2 * MID, z: maxZ });
-    woods.add(fit);
-    return { object, dispose: () => { woods.delete(fit); kinds.forEach((k) => [k.near, k.mid, k.low].forEach((s) => s.meshes.forEach((im) => im.dispose()))); } };
+    });
+    return { object, dispose: () => { unseen(); kinds.forEach((k) => [k.near, k.mid, k.low].forEach((s) => s.meshes.forEach((im) => im.dispose()))); } };
 }

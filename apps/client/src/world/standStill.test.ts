@@ -20,7 +20,7 @@ import { LOD, PerspectiveCamera, Scene, type Object3D } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { hallsOf } from '../hall/found.ts';
 import { drawTile } from './madeTiles.ts';
-import { fitTrees } from './nature/trees.ts';
+import { fitSeen } from './asSeen.ts';
 import { detailLoaders, streetData } from './tileIndex.ts';
 import { runSlots } from './slots.ts';
 import { buildTile } from './tileMeshes.ts';
@@ -44,7 +44,7 @@ it.each(['+0_+0', '+2_+1'])('%s stands where three.js puts it', async (id) => {
         const eye = new PerspectiveCamera();
         eye.position.set(cx + dx, 150, cz + dz);
         eye.updateMatrixWorld();
-        fitTrees(eye.position, true);
+        fitSeen(eye.position, true);
         for (const s of [still, moving]) {
             s.updateMatrixWorld();
             s.traverse((o) => { if ((o as LOD).isLOD) (o as LOD).update(eye); });

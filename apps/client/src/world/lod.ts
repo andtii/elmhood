@@ -5,6 +5,8 @@
 // What else a tile draws (a shop's sign, a pane) is left out whole when it is too low to see.
 import { Vector3, type BufferGeometry, type InstancedMesh, type Mesh, type MeshBasicMaterial, type Object3D, type PerspectiveCamera, type ShaderMaterial, type SkinnedMesh } from 'three';
 import { WIDTHS } from '@elmhood/town-kit';
+import { IN_FULL } from './asSeen.ts';
+import { firstThrowRange } from './nearShadows.ts';
 
 /** What is narrower than this many pixels is left out... */
 const PIXELS = 0.6;
@@ -39,14 +41,11 @@ export function narrow(g: BufferGeometry): number {
     return (g.userData.narrow = n);
 }
 
-/** ?lod=off: everything, for comparing. */
-const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lod') === 'off';
-
 const centre = new Vector3(), eye = new Vector3();
 
 /** Sets what the meshes under `root` draw, as seen by `camera` in a picture `height` pixels tall. */
 export function fitDetail(root: Object3D, camera: PerspectiveCamera, height: number) {
-    if (OFF) return;
+    if (IN_FULL) return;
     camera.getWorldPosition(eye);
     /** metres across a pixel, at a metre's distance */
     const pixel = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, height);
@@ -60,10 +59,7 @@ export function fitDetail(root: Object3D, camera: PerspectiveCamera, height: num
             geo.setDrawRange(0, drawnAt(wide, total, Math.min(WIDEST, d * pixel * PIXELS)));
             if (!geo.userData.shadow) {
                 geo.userData.shadow = drawnAt(wide, total, SHADOW_WIDTH);
-                // (its own range comes back right after)
-                let range = total;
-                mesh.onBeforeShadow = () => { range = geo.drawRange.count; geo.drawRange.count = Math.min(range, geo.userData.shadow); };
-                mesh.onAfterShadow = () => { geo.drawRange.count = range; };
+                firstThrowRange(mesh, () => geo.userData.shadow as number);
             }
         } else if (mesh.name === 'signs') {
             if (d > SIGNS) mesh.layers.disable(0); else mesh.layers.enable(0);

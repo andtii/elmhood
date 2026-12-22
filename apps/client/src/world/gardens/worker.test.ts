@@ -7,6 +7,8 @@ import type { Mesh } from 'three';
 import { refineBuildings, type GenTile } from '@elmhood/town-kit';
 import { workTile, buffersOfWork } from '../tileWork.ts';
 import { Geo } from '../nature/geo.ts';
+import { fitSeen } from '../asSeen.ts';
+import { THROWS } from '../nearShadows.ts';
 import { buildGardens, drawGardens } from './gardens.ts';
 
 // (the page's materials draw their textures on a canvas: not here. The worker's part needs none.)
@@ -38,6 +40,59 @@ describe('the gardens', () => {
         expect(drawn.collider!.indices.length).toBe(here.collider!.indices.length);
         expect(drawGardens(t, null)).toBeNull();
         here.dispose(); drawn.dispose();
+    });
+});
+
+describe('the bushes', () => {
+    const t = tile('+1_-3'), made = workTile({ tile: t, hand: [], shops: [], gardens: true }).garden!;
+    const { at, size, from } = made.bushes, every = made.hedges!.index!.slice(), place = made.hedges!.attributes.position!.array.slice();
+    const sizes = (k: number) => [from[k * 2 + 1]! - from[k * 2]!, from[k * 2 + 2]! - from[k * 2 + 1]!] as const;
+
+    it('are drawn in full near the camera and of a quarter of the triangles far off, the hedges always, no shadow thrown beyond where shadows are drawn', () => {
+        expect(at.length / 2).toBeGreaterThan(25);
+        const made = workTile({ tile: t, hand: [], shops: [], gardens: true }).garden!, drawn = drawGardens(t, made)!;
+        const mesh = (drawn.object.children[0]!.children as Mesh[]).find((m) => m.name === 'garden hedges')!, index = mesh.geometry.index!, range = mesh.geometry.drawRange;
+        for (const [x, z] of [[at[0]!, at[1]!], [t.bounds.minX, t.bounds.minZ], [t.bounds.maxX + 100, t.bounds.maxZ]] as const) {
+            index.array = new Uint16Array(0);   // (let go of since)
+            fitSeen({ x, z }, true);
+            const want = new Map<string, number>(), key = (i: ArrayLike<number>, o: number) => `${i[o]} ${i[o + 1]} ${i[o + 2]}`;
+            const put = (a: number, b: number) => { for (let i = a; i < b; i += 3) want.set(key(every, i), (want.get(key(every, i)) ?? 0) + 1); };
+            let throwing = from[0]!;
+            put(0, from[0]!);
+            for (let k = 0; k < at.length / 2; k++) {
+                const d = Math.hypot(at[k * 2]! - x, at[k * 2 + 1]! - z), far = d < Math.max(60, 45 * size[k]!) ? 0 : 1;
+                put(from[k * 2 + far]!, from[k * 2 + far + 1]!);
+                if (!far || d < THROWS) throwing += sizes(k)[far];
+            }
+            for (let i = 0; i < range.count; i += 3) { const q = key(index.array, i); expect(want.get(q)).toBeGreaterThan(0); want.set(q, want.get(q)! - 1); }
+            expect([...want.values()].every((n) => n === 0)).toBe(true);
+            const all = range.count;
+            (mesh.onBeforeShadow as () => void)();
+            expect(range.count).toBe(throwing);
+            (mesh.onAfterShadow as () => void)();
+            expect(range.count).toBe(all);
+        }
+        drawn.dispose();
+    });
+    it('are as large from far off as near', () => {
+        for (let k = 0; k < at.length / 2; k++) {
+            const [full, far] = sizes(k).map((n, i) => {
+                const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], a = from[k * 2 + i]!;
+                let holds = 0;
+                const p = (j: number) => [0, 1, 2].map((c) => place[every[j]! * 3 + c]!);
+                for (let j = a; j < a + n; j += 3) {
+                    const [u, v, w] = [p(j), p(j + 1), p(j + 2)] as [number[], number[], number[]];
+                    for (const q of [u, v, w]) q.forEach((x, c) => { lo[c] = Math.min(lo[c]!, x); hi[c] = Math.max(hi[c]!, x); });
+                    const y = u[1]! + v[1]! + w[1]!;
+                    holds += (y / 3) * ((v[2]! - u[2]!) * (w[0]! - u[0]!) - (v[0]! - u[0]!) * (w[2]! - u[2]!)) / 2;
+                }
+                return { n, holds, wide: hi.map((x, c) => x - lo[c]!) };
+            }) as [{ n: number; holds: number; wide: number[] }, { n: number; holds: number; wide: number[] }];
+            expect(far.n).toBeLessThan(0.65 * full.n);
+            expect(far.holds / full.holds).toBeGreaterThan(0.85);
+            expect(far.holds / full.holds).toBeLessThan(1.15);
+            far.wide.forEach((w, c) => expect(Math.abs(w - full.wide[c]!)).toBeLessThan(0.2 * full.wide[c]! + 0.02));
+        }
     });
 });
 
