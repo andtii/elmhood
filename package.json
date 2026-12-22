@@ -48,7 +48,7 @@
     "photos": "node tools/scripts/photos.ts",
     "news": "node tools/scripts/news.ts",
     "card": "node tools/scripts/card.ts",
-    "audit:town": "node --experimental-transform-types --no-warnings tools/scripts/town-audit.ts",
+    "audit:town": "node --no-warnings tools/scripts/town-audit.ts",
     "station": "node tools/scripts/station.ts"
   },
   "devDependencies": {

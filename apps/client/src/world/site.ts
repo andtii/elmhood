@@ -31,11 +31,27 @@ export const TRACK_CLEAR = 5;
 const FRONT = 35;
 
 export class Site {
+    // (Plain fields, not parameter properties: Node runs this file as it is, only without its types.)
+    readonly houses: Part<GenBuilding>[];
+    readonly roads: Part<GenTile['roads'][0]>[];
+    readonly areas: Part<GenTile['areas'][0]>[];
+    readonly barriers: Part<NonNullable<GenTile['barriers']>[0]>[];
+    readonly points: Part<XZ>[];
+    readonly rails: Part<GenTile['rails'][0]>[];
+    readonly terrain?: GenTile['terrain'][0];
+
     constructor(
-        readonly houses: Part<GenBuilding>[], readonly roads: Part<GenTile['roads'][0]>[], readonly areas: Part<GenTile['areas'][0]>[],
-        readonly barriers: Part<NonNullable<GenTile['barriers']>[0]>[], readonly points: Part<XZ>[],
-        readonly rails: Part<GenTile['rails'][0]>[] = [], readonly terrain?: GenTile['terrain'][0],
-    ) {}
+        houses: Site['houses'], roads: Site['roads'], areas: Site['areas'], barriers: Site['barriers'], points: Site['points'],
+        rails: Site['rails'] = [], terrain?: Site['terrain'],
+    ) {
+        this.houses = houses;
+        this.roads = roads;
+        this.areas = areas;
+        this.barriers = barriers;
+        this.points = points;
+        this.rails = rails;
+        this.terrain = terrain;
+    }
 
     /** The same, only what is within `r` metres of a point: quicker to ask. */
     near(x: number, z: number, r: number): Site {

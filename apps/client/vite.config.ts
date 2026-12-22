@@ -536,7 +536,7 @@ function edgeWays(): Plugin {
     const id = 'virtual:edge-ways', LATER = '"__EDGE_WAYS__"';
     let made: Promise<string> | null = null, build = false;
     const make = () => {
-        const p = promisify(execFile)(process.execPath, ['--experimental-transform-types', '--no-warnings', join(root, 'tools/scripts/edgeWays.ts')], { maxBuffer: 1 << 26 }).then((r) => r.stdout.trim());
+        const p = promisify(execFile)(process.execPath, ['--no-warnings', join(root, 'tools/scripts/edgeWays.ts')], { maxBuffer: 1 << 26 }).then((r) => r.stdout.trim());
         p.catch(() => { if (made === p) made = null; });   // (whoever loads it hears of it)
         return p;
     };
