@@ -67,8 +67,21 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
         waits.n++; waits.ready = Math.max(waits.ready, now() - w.since);
         for (const f of w.then) f();
     };
+    /** The shadow map is drawn with one material of three.js' own for nearly all: each time it goes from a single thing to
+     *  an instanced one or back three.js looks its shader up anew, some 15 times a frame. So the instanced have one of their own. */
+    const depths = new WeakMap<Material, Material[]>();
+    const depthOf = (m: Material, o: Drawn): Material => {
+        const kind = kindOf(o) & 3;
+        if (!kind || !(m as { isMeshDepthMaterial?: boolean }).isMeshDepthMaterial || m.alphaTest > 0) return m;
+        const own = depths.get(m) ?? [];
+        if (!own.length) depths.set(m, own);
+        const twin = own[kind] ??= m.clone();
+        twin.side = m.side;   // (three.js sets it for each thing)
+        return twin;
+    };
     const mine: typeof direct = function (camera, sc, geometry, material, object, group) {
-        // (the shadow map is drawn with no scene, and with small shaders)
+        if (!sc) { direct.call(gl, camera, sc, geometry, depthOf(material, object), object, group); return; }
+        // (the shadow map above is drawn with no scene, and with small shaders)
         first = false;
         if ((sc as unknown) !== scene || !ahead.on || may(material, object) || gl.getRenderTarget()) {
             if (!first) { direct.call(gl, camera, sc, geometry, material, object, group); return; }
