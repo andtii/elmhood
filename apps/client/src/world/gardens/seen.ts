@@ -167,8 +167,10 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         // (a drive that ends before the house)
         if (lane.o0 > o) strip(f.at(lane.a, o), f.at(lane.a, lane.o0 + 0.3), 1.3, 'path', seen.walk);
     }
-    // (what nobody saw doesn't go through the house either: a door at the back has its step)
-    if (!led && out.strips.some((s) => s.kind === 'path' && [0.25, 0.5, 0.75].some((k) => near.inHouse(s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k)))) { out.strips = out.strips.filter((s) => s.kind !== 'path'); out.shut = true; }
+    // (what nobody saw doesn't go through the house either, nor through the fence or the bushes somebody did see where the house stands by the street: a door there has its step)
+    const stand = (seen.plants ?? []).filter(([, , kind]) => kind !== 'flowers').map(([a, o]) => f.at(a, o)), through = (s: Strip) => Array.from({ length: 9 }, (_, i): XZ => [s.a[0] + ((s.b[0] - s.a[0]) * i) / 8, s.a[1] + ((s.b[1] - s.a[1]) * i) / 8])
+        .some((p, i) => (i > 1 && i < 7 && near.inHouse(...p)) || out.fences.some((q) => segDist(...p, q.pts[0], q.pts[1]) < s.w / 2 - 0.15)) || stand.some((p) => segDist(...p, s.a, s.b) < s.w / 2 + 0.2);
+    if (!led && !seen.walk && out.strips.some((s) => s.kind === 'path' && through(s))) { out.strips = out.strips.filter((s) => s.kind !== 'path'); out.shut = true; }
     /** The two places beside the way that `p` stands in, `room` clear of it, the nearer first; undefined where it is in none. */
     const inWay = (p: XZ, room: number): XZ[] | undefined => {
         for (const s of out.strips) if (segDist(...p, s.a, s.b) < s.w / 2 + room) {

@@ -114,6 +114,12 @@ describe('a house as it was seen', () => {
 
 describe('the garden before it', () => {
     const plan = (garden: TileLook['garden'], l: Partial<TileLook> = {}) => { const t = tile(seen({ ...l, garden })); return { t, g: planGardens(t)[0]! }; };
+    it('has a step before its door where the way to the drive that nobody saw has no room for the bushes somebody did see', () => {
+        const near = plan({ street: [{ fence: 0.9, m: 22 }, { drive: 'asphalt', m: 4 }] }).g, bush = plan({ street: [{ fence: 0.9, m: 22 }, { drive: 'asphalt', m: 4 }], plants: Array.from({ length: 14 }, (_, i) => [i, 0.9, 'bush'] as const) }).g;
+        const paths = (g: typeof near) => g.strips.filter((s) => s.kind === 'path');
+        expect(paths(near).length).toBeGreaterThan(1);
+        expect(paths(bush).length).toBe(1);
+    });
     it('is laid along the street from the left, the drive before the garage door', () => {
         const laid = layStretches([{ hedge: 1, m: 6 }, { drive: 'asphalt', m: 4 }, { hedge: 1, m: 6 }], 0, 32, 26);
         expect(laid.map((l) => [l.a0, l.a1])).toEqual([[0, expect.closeTo(23.4, 5)], [expect.closeTo(23.4, 5), expect.closeTo(27.4, 5)], [expect.closeTo(27.4, 5), 32]]);
