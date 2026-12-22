@@ -19,6 +19,7 @@ const hole: Hole = {
         { id: 'pool', ring: [d, c, ...arc(0, 6, 1.48, -0.65, Math.PI + 0.65, 32)], open: [0],
             zones: [{ k: 'ramp', box: [-2, c[1], 2, 5.38], along: 'y', rise: 0.1 }, { k: 'funnel', c: [...cup, 0.64], h: 0.025 }] },
     ],
+    plates: [{ id: 'wash', deck: 'pool', c: [0, 5.94, 1.12] }, { id: 'bob', deck: 'ring', c: [-1.24, 3.48, 0.53] }],
     posts: [{ at: [-0.15, 3.15], r: 0.7, tall: 0.13 }, { at: [-0.15, 3.15], r: 0.31, tall: 1.42 }, { at: [-1.24, 3.48], r: 0.135, id: 'float' }],
     rides: [{
         id: 'lift', deck: 'ramp', mouth: [0.32, 2.62, 0.105],
