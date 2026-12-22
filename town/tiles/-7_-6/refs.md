@@ -28,6 +28,15 @@ as seen (`eaves`).
 - The front doors of …6025 and 6030 on Rödhakestigen, of which only a glimpse was seen.
 - The far sides, which can't be seen from the street, and what stands behind the houses.
 
+## Where the laser's figure isn't followed
+
+Looked at in the laser's own points, a cut across each roof:
+
+- w1349806017: the laser's figure for the ridge is 8.1 m over the floor, its points lie on one of 7.2 m: `roofHeight` 4.7.
+- w1349806038, the garage: 5.6 m by the laser's figure, 5.0 m in its points: `roofHeight` 3.1.
+- w1349805998: the laser's figure, 4.95 m, is followed, though its points have the main ridge at 6.3 m. In life that roof spans the
+  whole depth, 12.6 m, over the west part of the house; here the outline's longer, narrower part has the main roof, and as high it would be far too steep.
+
 ## Known gaps
 
 - Solar panels (…980, 984, 986, 6013, 6020, 6022, 6034, 6039): the slope as seen; on …980 and …986 their length too, elsewhere how many by eye.
