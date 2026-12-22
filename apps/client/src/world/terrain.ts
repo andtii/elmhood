@@ -1,6 +1,7 @@
 // Height lookup across all loaded tiles (bilinear over each tile's sample grid, gridHeight.ts).
 import type { GenTile } from '@elmhood/town-kit';
-import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge, sampleGrid, tileId, tileOfWorld } from '@elmhood/protocol';
+import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge, tileId, tileOfWorld } from '@elmhood/protocol';
+import { sampleGrid } from './pastEdge.ts';
 import { platformTopIn } from './ground/platformTop.ts';
 
 const grids = new Map<string, GenTile['terrain'][0]>();

@@ -1,12 +1,19 @@
 // The gardens' ways that go on over their tile's edge to a street in the next tile. A tile is planned by itself, so which do is
 // worked out once for the whole town as the client is built (tools/scripts/edgeWays.ts): the tile a way comes from is told that it goes
 // on, and the next one lays the rest of it. Pure.
-import type { XZ } from '@elmhood/town-kit';
+import type { GenTile, XZ } from '@elmhood/town-kit';
+import { unpackPast, type Runs } from '../pastEdge.ts';
 import type { Garden, Strip } from './plan.ts';
 import type { Beyond } from './ways.ts';
 
 /** A tile's: where its own ways leave it and go on (dm), and the rest of its neighbours', each from the edge to its street. */
-export type Edges = { out: XZ[]; in: Strip[] };
+export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where something of the tile stands on it (pastEdge.ts) */ past?: Runs };
+
+/** The tile with the ground past its edges. */
+export function withPast(t: GenTile, e: Edges | undefined): GenTile {
+    const past = unpackPast(t.terrain[0], e?.past);
+    return past ? { ...t, terrain: [{ ...t.terrain[0], past } as GenTile['terrain'][0], ...t.terrain.slice(1)] as GenTile['terrain'] } : t;
+}
 
 export const outAt = ([x, z]: XZ): XZ => [Math.round(x * 10), Math.round(z * 10)];
 

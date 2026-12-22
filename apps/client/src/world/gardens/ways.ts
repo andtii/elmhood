@@ -47,9 +47,9 @@ export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others
             if (outside(p)) {
                 // (a way that has left its tile bends nowhere in it; one that begins past its edge is as it is)
                 if (outside(s.b) && u !== on) return null;
-                if (outside(s.a)) { loose ??= [{ ...s, open: true }]; return null; }
+                if (outside(s.a)) { if (beyond(s)) over = [{ ...s, on: true }]; else loose ??= [{ ...s, open: true }]; return null; }
                 const e = edge(u), last: Strip = { ...s, a: u === on ? s.a : s.b, b: e }, first = u === on ? [] : [s];
-                if (beyond(last)) { over = [...first, { ...last, over: 'b' }]; return null; }
+                if (beyond(last)) { over = [...first, { ...last, over: 'b', on: true }]; return null; }
                 for (let k = 0; k <= PAST; k += 0.3) if (site.onPaving(e[0] + u[0] * k, e[1] + u[1] * k)) return e;
                 loose ??= [...first, { ...last, open: true }];
                 return null;
