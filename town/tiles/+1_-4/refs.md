@@ -40,7 +40,7 @@ from the left as seen from the street.
 | `w1409241344` | The terrace on the west side: five homes, orange-red brick, red tiles, two or three roof windows each |
 | `w1409347784`, `…783`, `…782`, `…781`, `…780`, `…779`, `…778`, `…785` | The southern terrace from the south, stepped back home by home: white boards, lying or standing, almost flat roofs with a dark edge, a garage in the cellar at the right end; the first has its garage beside it, the last a bent fence round the corner |
 | `w1409347777` | The black boarded outbuilding at its north end |
-| `w1409241345`–`347`, `w1409241339`, `…340` | The terraces' carports |
+| `w1409241345`–`347`, `lm3959_8292`, `w1409241339`, `…340` | The terraces' carports |
 
 ## The gardens towards the street
 
@@ -61,9 +61,9 @@ from the left as seen from the street.
 
 ## Different from life
 
-- `w1409241344` is cut into six pieces where its back steps, about 5 m north of the walls between its five homes, so windows
-  and doors stand where they were seen but gardens and roof windows are a little off. The sixth piece is the lower roof at the north end.
-- The carports before the terrace are roofs on posts, without their board walls; the third home's, which the map lacks, is left out. The fourth home's solar panels stand in two groups round its roof windows, how many wasn't counted: here one field of eight beside them. The one under the roof at the south end is a dark leaf.
+- `w1409241344` is cut into six pieces where its back steps, about 5 m north of the walls between its five homes, so windows,
+  doors and gardens stand where they were seen (each piece's street begins with the end of the home to the south) but roof windows are a little off. The sixth piece is the lower roof at the north end.
+- The carports before the terrace have their long board wall to the neighbour, no more; the third home's (`lm3959_8292`) has its colours by the fourth's, which it was like. The fourth home's solar panels stand in two groups round its roof windows, how many wasn't counted: here one field of eight beside them. The one under the roof at the south end is a dark leaf.
 - `w1409339861`'s front is white in its southern half.
 - `w1409339857`'s and `…850`'s sun rooms on the south gables and `w1409242432`'s black shutters are left out.
 - `w1409339859`'s two windows and round window in the dormer are the generator's own.
@@ -176,6 +176,8 @@ The west side's southern eight, as north of here (tile +1_-3): houses with rooms
 
 ## Different from life
 
+- `w1409231336`'s ridge is 3.3 m higher than the laser has it: a steep roof was seen with a window in its gable some 4.2 to 5.6 m up, over where the
+  laser puts the ridge, so walls and roof go by eye.
 - `w1409347775`'s balcony is set into its gable, here it stands out from it; the glazed roof over `w1409231336`'s is left out.
 - `w1409527513`'s wing yellow boards and `w1409527509`'s wing blue-grey boards: here all
   walls are as the front.
@@ -207,6 +209,6 @@ The west side's southern eight, as north of here (tile +1_-3): houses with rooms
 - Different from life: the round window is square, the carport's arches straight and its roof the house's own, not flat; the flagpole and the
   white pergola are left out. The laser took
   `w1409192415`'s walls 1.6 m higher than they are seen (its dormer, likely): they go by eye.
-- Guessed: where `w1409192415`'s door is in its wall, `w1409192413`'s front door (a glazed one in the wing stands for it), how deep
+- Guessed: that the carport `w1409192416` has boards on all sides but the front, where `w1409192415`'s door is in its wall, `w1409192413`'s front door (a glazed one in the wing stands for it), how deep
   `w1409229451`'s veranda and the terrace's southernmost carport go.
 - Not seen: their backs, and `w1409192413`'s wall with the front door.
