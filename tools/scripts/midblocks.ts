@@ -16,7 +16,7 @@ import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { fromMiddle, townOfTile, type TownBox } from '../../apps/client/src/world/stream/towns.ts';
-import { applyLooks, coloursOf, refineBuildings, splitRows, type GenBuilding, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { applyLooks, coloursOf, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, roofTint, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
@@ -151,7 +151,7 @@ function asDrawn(root: string, dir: string, t: MidTile): MidTile {
     const list = applyLooks(t.buildings as unknown as GenBuilding[], existsSync(looks) ? (createRequire(looks)(looks) as { looks: HouseLooks }).looks : undefined, t.terrain[0]);
     const bytes = (c: { getHex(): number }) => { const h = c.getHex(); return [h >> 16, (h >> 8) & 255, h & 255] as [number, number, number]; };
     const hand = (id: string) => existsSync(join(dir, 'buildings', id, 'building.tsx')), taken = housesWithPlaces(root, towns, t.tx, t.ty);
-    return { ...t, buildings: refineBuildings(splitRows(list, (id) => hand(id) || taken.has(id)), hand, fromMiddle(towns, t.tx, t.ty)).map((b) => {
+    return { ...t, buildings: refineBuildings(trolleySheds(splitRows(list, (id) => hand(id) || taken.has(id)), (t as unknown as GenTile).areas), hand, fromMiddle(towns, t.tx, t.ty)).map((b) => {
         const { wall, roof } = coloursOf(b);
         return { ...b, seen: { rgb: bytes(wall), tint: roofTint(...bytes(roof)) } } as unknown as MidTile['buildings'][0];
     }) };

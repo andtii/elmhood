@@ -151,7 +151,7 @@ export function topOf({ position, index }: Mesh, x: number, z: number, most: num
 
 // ---------------------------------------------------------------- streets
 
-export type Road = { edge: string; kind: string; width: number; pts: XZ[]; surface?: string; name?: string; sidewalk?: string; h?: number[]; bridge?: boolean; tunnel?: boolean };
+export type Road = { edge: string; kind: string; width: number; pts: XZ[]; surface?: string; name?: string; sidewalk?: string; h?: number[]; bridge?: boolean; tunnel?: boolean; worn?: readonly [boolean, boolean] };
 /** What a roadway is made of, as the client sorts it. */
 export type Stuff = 'asphalt' | 'gravel' | 'stone';
 const STUFFS: readonly Stuff[] = ['asphalt', 'gravel', 'stone'];
