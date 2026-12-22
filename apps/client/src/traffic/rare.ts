@@ -8,11 +8,15 @@ import { MODELS, carLength, mix } from '@elmhood/traffic';
 import { HEAD, TAIL, VehicleBuilder, surface } from '../vehicles/builder.ts';
 import { type CarSpec } from '../vehicles/carBody.ts';
 import { Fleet } from '../vehicles/fleet.ts';
+import type { Words } from '../sightings.ts';
 import { vehicleMaterial } from '../vehicles/material.ts';
 import { axles, carModels, modelFrom, modelOf, type CarModel } from './models.ts';
 
 /** One driving car in so many is rare. */
 export const ONE_IN = 45;
+/** So near one is seen (m), when it is in the picture; and what is said the first time (sightings.ts). */
+export const SEEN_AT = 45;
+export const CAR_WORDS: Words = { there: 'Där kör', one: 'Sällsynt bil', all: 'sällsynta bilar' };
 
 /** Dev: `?rare=all`, every car is one. */
 const ALL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('rare') === 'all';

@@ -15,8 +15,8 @@ import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlight
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
 import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
-import { RARE, RareFleets, rareModel, rareOf } from './rare.ts';
-import { SEEN_AT, sawCar } from './sightings.ts';
+import { CAR_WORDS, RARE, SEEN_AT, RareFleets, rareModel, rareOf } from './rare.ts';
+import { sightings } from '../sightings.ts';
 import { MID, levelAt } from '../vehicles/fleet.ts';
 import { TOUCH } from '../device.ts';
 import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
@@ -44,6 +44,8 @@ export function carMatrix(p: CarPose, g: Ground, out: Matrix4, q: Quaternion, e:
     v.set(p.x, g.y, p.z);
     return out.compose(v, q, s);
 }
+
+const sawCar = sightings('elmhood:rare-cars', RARE, CAR_WORDS);
 
 export const Cars = component((ctx) => {
     const three = useThree();

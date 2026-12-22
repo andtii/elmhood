@@ -1920,7 +1920,7 @@ One driving car in forty-five is a rare one (issue #676): Ärtan (a little round
 | What | Where |
 |---|---|
 | Which car is rare, the four (their numbers for `carBody`, what is added to them, their sound), making and drawing them | `apps/client/src/traffic/rare.ts` (tested) |
-| Which of them this player has seen (`elmhood:rare-cars`, on the device) and the line the first time | `apps/client/src/traffic/sightings.ts` (tested) |
+| Which of them this player has seen (`elmhood:rare-cars`, on the device) and the line the first time, for the rare townsfolk too | `apps/client/src/sightings.ts` (tested) |
 | Their engines, heard out to 110 m | `rareSound` in `ambience/town.ts`, `v8`, `whine` and `putter` in `engine.ts` |
 
 - **The simulation knows nothing of it**: which car is rare follows from its number, as its paint does, so everybody sees the same one and nothing is sent. There is one for each of the simulation's four lengths, and it is just as long. Whatever draws, bumps into or hears a driving car asks `rareOf` or `drivenModel`, never `modelOf` alone. Parked cars are never rare.
@@ -1946,3 +1946,12 @@ One rule at every water with a level (`waterAt`, section 44), so no tile says an
 - During a game the deep water is closed as before; bicycles, boards and pulkas never go in.
 - A new bathing place is a line in `places.ts`; `places.test.ts` holds that its jetty begins on land and ends over water deep enough to jump into.
 - `?probe=1` adds `__elmhood.swim()`. Try `?date=2026-07-10` and the map's 🏊, `?date=2027-01-15` for the cold.
+
+## 72. Rare townsfolk (core area `rare-people`)
+
+One grown resident in a hundred and twenty is somebody out of the ordinary (issue #676): Kråkan (a black bird who flaps), Sportisen (always jogging, with a headband), Glittret (in gold, dances) and Rymdis (in a space suit). Names and looks are the game's own: no film, comic or real person, here or in a new one.
+
+- Who is, what they wear, how they go and what they do: `apps/client/src/townsfolk/rare.ts` (tested); drawn by `Townsfolk.tsx` as any figure, in a costume of `kuller/costume.ts`.
+- **They are townsfolk** (section 27): the same walks at the same places on every page, from the resident's number, as the snowmen are. Never a child, nor anybody on a bicycle or with company. Nothing is sent.
+- When the player comes within 7 m they stop, turn and do their thing for a few seconds, at most every 40 s: each page's own, like a wave. The first time each is seen a line says so (`elmhood:rare-folk`, on the device).
+- Dev, in any build: `?rare=all` makes every grown one on foot rare, and every car.
