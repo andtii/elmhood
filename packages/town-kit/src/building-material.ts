@@ -60,14 +60,15 @@ ${SHOPS_GLSL}
 ${SEEN_GLSL}
 ${LIFE_GLSL}
 // Bricks (0.25 x 0.077 m with the joints) at (u, v) on a wall of this colour: fades to their mean far away.
-vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed) {
+// pale: 1 for white brick, laid in joints a little darker than itself and with bricks more alike, or it would be a grid across the street.
+vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed, float pale) {
   float row = floor(v / 0.077);
   float bx = u / 0.25 + 0.5 * mod(row, 2.0);
   float bf = 1.0 - smoothstep(0.006, 0.02, max(fw.x, fw.y));
   float mortar = max(1.0 - fBox(fract(v / 0.077), 0.14, 1.0, fw.y / 0.077), 1.0 - fBox(fract(bx), 0.05, 1.0, fw.x / 0.25));
-  vec3 col = wall * (1.0 + (fH2(vec2(floor(bx), row) + seed) - 0.5) * 0.25 * bf);
-  col = mix(col, vec3(0.32, 0.31, 0.29), mortar * bf * 0.85);
-  return mix(col, wall * 1.05 + 0.02, (1.0 - bf) * 0.25); // far: average of brick + mortar
+  vec3 col = wall * (1.0 + (fH2(vec2(floor(bx), row) + seed) - 0.5) * mix(0.25, 0.13, pale) * bf);
+  col = mix(col, mix(vec3(0.32, 0.31, 0.29), wall * 0.74, pale), mortar * bf * 0.85);
+  return mix(col, mix(wall * 1.05 + 0.02, wall * 0.8, pale), (1.0 - bf) * 0.25); // far: average of brick + mortar
 }
 // Cladding panels, pw x ph metres, with open joints between them.
 vec3 fPanels(vec3 wall, float u, float v, float pw, float ph, vec2 fw, float seed) {
@@ -141,7 +142,7 @@ float fRough = -1.0;
   // a seen house's code (seen-facade.ts): glazing bars, trim and door colours, lying boards, brick
   float fCode = vFB.x >= fStyle || !fCoded(fStyle) ? 0.0 : floor((fStyle - vFB.x) * SEEN_SCALE + 0.5);
   float fKind = floor(fCode / 192.0);
-  bool masonry = fStyle == 13.0 || fKind == 2.0; // brick or render, without boards and casings
+  bool masonry = fStyle == 13.0 || fKind >= 2.0, laid = fKind == 3.0; // brick or render, without boards and casings; brick for sure
   bool brickHouse = masonry && fStyle != 7.0 && fStyle != 8.0; // (a garage or a shed of it keeps its own door and windows)
   if (brickHouse) fStyle = 1.0;
   if (fStyle == 10.0) {
@@ -196,7 +197,7 @@ float fRough = -1.0;
     bool lying = fKind == 1.0;
 
     // ---- cladding
-    if (fStyle == 14.0) col = fBricks(wall, u, v, fw, seed);
+    if (fStyle == 14.0) col = fBricks(wall, u, v, fw, seed, 0.0);
     else if (fStyle == 15.0) col = fPanels(wall, u, v, Lw, max(doorU, 0.1), fw, seed);
     else if (wood && lying) {
       // lying boards (fasspont): narrow courses, each with a thin shadow under the one above
@@ -222,10 +223,10 @@ float fRough = -1.0;
       float side = fBox(t, 0.3, 0.38, fw.x / 0.3);
       col *= 1.0 + (0.07 * rib - 0.15 * side) * fine;
     } else {
-      // brown to yellow: brick; near white: plaster
-      bool brick = masonry ? wall.r > 1.25 * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12;
+      // brown to yellow: brick; near white: plaster, unless it was seen to be brick
+      bool brick = laid || (masonry ? wall.r > BRICK_RED * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12);
       if (brick && (!gable || masonry)) {
-        col = fBricks(wall, u, v, fw, seed);
+        col = fBricks(wall, u, v, fw, seed, laid ? smoothstep(0.15, 0.4, luma) : 0.0);
       } else {
         col *= 0.94 + 0.12 * fNoise(vec2(u, v) * 1.1) + 0.04 * (fNoise(vec2(u, v) * 9.0) - 0.5) * fine;
       }
@@ -475,6 +476,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-9';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-10';
   return mat;
 }
