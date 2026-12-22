@@ -12,6 +12,7 @@ import { kindFields } from './kinds.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles, side, type Poly } from './cut.ts';
+import { wheelTracks } from './wheelTracks.ts';
 import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
@@ -592,6 +593,11 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
     // along the street's edge would run out in the middle of it
     const wide = t.areas.filter((a) => a.kind === 'bus_station' && a.id.startsWith('fix:') && !a.id.includes('under-median'));
     const astray = (p: XZ) => fc.at(p[0], p[1]) < -0.6 && wide.some((a) => inRing(p, a.ring));
+
+    // a gravel road has the tracks of what drives on it; they go on into the next piece of it, and into the next tile
+    const { minX, maxX, minZ, maxZ } = t.bounds, outside = ([x, z]: XZ) => Math.max(minX - x, x - maxX, minZ - z, z - maxZ);
+    for (const d of drive) if (d.cls === 1) wheelTracks(mb, g, d.r.edge, d.r.pts, d.r.width, MARK_LIFT, (p) => outside(p) < 1.5 && !nearZebra(p) && !inJunction(p, d, 1),
+        (p) => outside(p) > -1.5 || drive.some((o) => o !== d && o.cls === 1 && compat(o.i, d.i) && [o.r.pts[0], o.r.pts[o.r.pts.length - 1]].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.2)));
 
     for (const d of drive) {
         const r = d.r;
