@@ -6,7 +6,7 @@
 // It fills in what looks.ts would have said (tile-looks.ts), so nothing else needs to know. Pure, tested.
 import { Color } from 'three';
 import type { GenBuilding, XZ } from './types.ts';
-import { chance, houseLook, isHouse, lookId, weighted, type HouseType } from './house-look.ts';
+import { chance, houseLook, isHouse, lookId, weighted, type Mix, type HouseType } from './house-look.ts';
 import { parseColour } from './palette.ts';
 import { yardOf } from './villa-yards.ts';
 import { hashString } from '../../protocol/src/hash.ts';
@@ -14,7 +14,6 @@ import { TILE_SIZE } from '../../protocol/src/grid.ts';
 
 /** `group`: the 1970s' and 80s' low houses, often with a garage in them. */
 export type Era = 'old' | 'fifties' | 'brick' | 'group' | 'new';
-type Mix<T> = readonly (readonly [T, number])[];
 type Porch = NonNullable<GenBuilding['porch']>;
 type Pack = {
   types: Mix<HouseType>; walls: Mix<'wood' | 'brick' | 'render'>;

@@ -12,8 +12,10 @@ import { villaAreas } from './villa-areas.ts';
 /** A number 0..1 from a building's id. */
 export const chance = (id: string, salt: string) => (hashString(`${id}/${salt}`) % 9973) / 9973;
 
+/** Things to choose from, each with how often. */
+export type Mix<T> = readonly (readonly [T, number])[];
 /** One of a weighted list, for a number 0..1. */
-export function weighted<T>(list: readonly (readonly [T, number])[], r: number): T {
+export function weighted<T>(list: Mix<T>, r: number): T {
   let u = r * list.reduce((s, e) => s + e[1], 0);
   for (const [v, w] of list) { if (u < w) return v; u -= w; }
   return list[list.length - 1][0];

@@ -73,7 +73,7 @@ const TREES: Partial<Record<PlantKind, { hint: string; tall: number }>> = {
 const HIGH: Partial<Record<ThingKind, number>> = { bush: 0.95, thuja: 1, stone: 1, flowers: 0.3 };
 
 /** A thing `high` metres tall. */
-function thing(kind: PlantKind, p: XZ, yaw: number, v: number, high?: number): Thing {
+export function plant(kind: PlantKind, p: XZ, yaw: number, v: number, high?: number): Thing {
     const tree = TREES[kind];
     if (tree) return { kind: 'tree', x: p[0], z: p[1], yaw, s: (high ?? 6) / tree.tall, v, hint: tree.hint };
     const k = kind as ThingKind;
@@ -91,7 +91,7 @@ export const behindOf = (s: Edging) => ('stones' in s ? s.stones * 1.2 : 0.35);
 /** Stones, bushes or flowers in a row from `a0` to `a1` (m); `at`: where each stands, `k` its own chance. */
 export function rowOf(kind: 'stone' | 'bush' | 'flowers', a0: number, a1: number, high: number, at: (a: number, k: number) => XZ, yaw: number, r: (salt: string) => number): Thing[] {
     const n = Math.max(1, Math.round((a1 - a0) / (kind === 'flowers' ? 1.3 : GAP[kind] * high)));
-    return Array.from({ length: n }, (_, i) => { const a = a0 + ((a1 - a0) * (i + 0.5)) / n, k = r(`${kind}${a.toFixed(1)}`); return thing(kind, at(a, k), yaw + (kind === 'stone' ? 6 * k : 0), k, (kind === 'flowers' ? Math.min(high, 0.36) : high) * (0.8 + 0.35 * k)); });
+    return Array.from({ length: n }, (_, i) => { const a = a0 + ((a1 - a0) * (i + 0.5)) / n, k = r(`${kind}${a.toFixed(1)}`); return plant(kind, at(a, k), yaw + (kind === 'stone' ? 6 * k : 0), k, (kind === 'flowers' ? Math.min(high, 0.36) : high) * (0.8 + 0.35 * k)); });
 }
 
 /** So wide is each lane of a paved forecourt at most: a wide strip in one doesn't follow the ground (m). */
@@ -235,7 +235,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
             if (near.inHouse(q[0] - f.nx * wide * 0.6, q[1] - f.nz * wide * 0.6) || inWay(q, room)) break;
             p = q;
         }
-        if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(thing(kind, p, yaw, r(`plant${i}`), high));
+        if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(plant(kind, p, yaw, r(`plant${i}`), high));
     }
     return out;
 }
