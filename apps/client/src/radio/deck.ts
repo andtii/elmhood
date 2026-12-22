@@ -21,14 +21,14 @@ export class Deck {
     unlocked = false;
     /** the browser refused the last play(): it wants a tap */
     refused = false;
-    private node: MediaElementAudioSourceNode;
+    private node: MediaElementAudioSourceNode | null = null;
     private failed = 0;
     private retry = 0;
 
-    constructor(ac: AudioContext, out: AudioNode) {
+    /** Heard through `out`, or without one straight from the element (a game's own music, berget/music.ts). */
+    constructor(ac?: AudioContext, out?: AudioNode) {
         this.el.preload = 'auto';
-        this.node = ac.createMediaElementSource(this.el);
-        this.node.connect(out);
+        if (ac && out) { this.node = ac.createMediaElementSource(this.el); this.node.connect(out); }
         this.el.addEventListener('error', () => {
             // a lost connection, a server that hiccuped: the song is minutes long, so ask again
             if (!this.src || this.el.getAttribute('src') !== this.src || this.failed >= RETRIES) return;
@@ -39,6 +39,7 @@ export class Deck {
     }
 
     load(src: string) {
+        clearTimeout(this.retry); // the song before's: it would begin this one again
         this.src = src;
         this.failed = 0;
         this.el.playbackRate = 1;
@@ -70,7 +71,7 @@ export class Deck {
         this.el.load();
     }
 
-    dispose() { this.free(); this.node.disconnect(); }
+    dispose() { this.free(); this.node?.disconnect(); }
 }
 
 /** Unlock the decks in the player's taps and keys until all may play. Returns a function that stops. */
