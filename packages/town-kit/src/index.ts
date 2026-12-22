@@ -19,6 +19,7 @@ export * from './roofs.ts';
 export * from './house-look.ts';
 export * from './villa-areas.ts';
 export * from './tile-looks.ts';
+export * from './split-rows.ts';
 export * from './country-look.ts';
 export * from './house-details.ts';
 export * from './block-details.ts';

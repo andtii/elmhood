@@ -1,7 +1,7 @@
 // Discovers town content by file convention - no hand-edited registry, so agents adding
 // tiles or buildings never touch a shared file.
 import { barriersOff, parseTileId, pathsOn, pavementsOf, tileBounds, tileId } from '@elmhood/protocol';
-import { refineBuildings, applyLooks, type GenTile, type HouseLooks } from '@elmhood/town-kit';
+import { refineBuildings, applyLooks, splitRows, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
@@ -81,15 +81,17 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const { tx, ty } = parseTileId(id);
         // a town of the region's tile draws its town's tracks (rail/towns.ts) and has its town's places
         // (places/store.ts): both fetched with its first tile
-        const [t, s, looks] = await Promise.all([watched(load)(), streets && watched(streets)(), lookLoaders.get(id)?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
+        const [t, s, looks, ...inTown] = await Promise.all([watched(load)(), streets && watched(streets)(), lookLoaders.get(id)?.(), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
+        // a house with a shop or another place in it stays one house (town-kit's split-rows.ts)
+        const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
         // its streets' pavements as they are (protocol pavements.ts), before the hedges stand off them
         const seen = pavementsOf(townOfTile(region.towns, tx, ty), wet, DRIVE);
         // its paths led on to the doors and streets they stop short of (protocol pathsOn.ts), before the hedges open for them
         const tile = withBenches(clearTrees({ ...seen, roads: pathsOn(seen, DRIVE) }, [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
-        return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b), fromMiddle(region.towns, tx, ty)) };
+        return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: refineBuildings(splitRows(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b) || taken.has(b)), (b) => !!hand?.has(b), fromMiddle(region.towns, tx, ty)) };
     })();
 }
 

@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, areaAt, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, areaAt, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, nearCopy, refineBuildings, splitRows, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
@@ -27,6 +27,7 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { opt } from './args.ts';
+import { housesWithPlaces } from './midblocks.ts';
 import { KINDS, Plan, Raster, SURFACE, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..'), TILES = join(ROOT, 'town/tiles'), load = createRequire(import.meta.url);
@@ -50,7 +51,7 @@ function tileOf(id: string): Tile | null {
         const hand = new Set(t.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
         const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
         const roads = pathsOn(t, DRIVE);
-        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(applyLooks(t.buildings, looks), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
+        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(splitRows(applyLooks(t.buildings, looks), (b) => hand.has(b) || housesWithPlaces(ROOT, [], t.tx, t.ty).has(b)), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
     } else v = null;
     held.set(id, v);
     return v;

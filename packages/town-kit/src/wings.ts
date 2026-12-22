@@ -29,8 +29,8 @@ function lines(vals: number[]): number[] {
   return out.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
 }
 
-/** Cuts a right-angled outline into rectangles, the largest first; null if it isn't right-angled. */
-export function cutRects(ring: XZ[]): Rect[] | null {
+/** Cuts a right-angled outline into rectangles, the largest first (or `body`, from end to end, where there is one); null if it isn't right-angled. */
+export function cutRects(ring: XZ[], body?: { v0: number; v1: number }): Rect[] | null {
   const us = lines(ring.map((p) => p[0])), vs = lines(ring.map((p) => p[1]));
   if (us.length < 2 || vs.length < 2 || us.length > 9 || vs.length > 9) return null;
   for (let i = 0; i < ring.length; i++) {
@@ -42,6 +42,12 @@ export function cutRects(ring: XZ[]): Rect[] | null {
   const free: boolean[][] = Array.from({ length: nu }, (_, i) =>
     Array.from({ length: nv }, (_, j) => inRing(ring, (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)));
   const out: Rect[] = [];
+  if (body) {
+    const js = free[0].flatMap((_, j) => { const v = (vs[j] + vs[j + 1]) / 2; return v > body.v0 && v < body.v1 ? [j] : []; });
+    if (!js.length) return null;
+    for (const f of free) for (const j of js) f[j] = false;
+    out.push({ u0: us[0], u1: us[nu], v0: vs[js[0]], v1: vs[js[js.length - 1] + 1] });
+  }
   for (;;) {
     let best: Rect | null = null, at = [0, 0, 0, 0];
     for (let i0 = 0; i0 < nu; i0++) for (let j0 = 0; j0 < nv; j0++) {
@@ -67,14 +73,19 @@ const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1,
  * The gable roofs over a building, the main one first; null when its outline is too odd for them.
  * All share the main roof's slope.
  */
-export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'roof' | 'ridgeSeen'> & Partial<Pick<GenBuilding, 'heightSource'>>): RoofPart[] | null {
+export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'roof' | 'ridgeSeen'> & Partial<Pick<GenBuilding, 'heightSource' | 'rowBody'>>): RoofPart[] | null {
   const { cx, cz, angle, len, wid } = b.obb;
   const whole: RoofPart = { cx, cz, angle, u0: -len / 2, u1: len / 2, W: wid / 2, h: b.roof.height, open: [true, true] };
   if (!(b.roof.height > 0)) return null;
+  const c = Math.cos(angle), s = Math.sin(angle), body = b.rowBody;
+  // a home cut out of a row (split-rows.ts): its main roof lies over the row's own body and goes on over the next home
+  if (body) {
+    const mid = (body.v0 + body.v1) / 2;
+    Object.assign(whole, { cx: cx - mid * s, cz: cz + mid * c, W: (body.v1 - body.v0) / 2, open: [!body.on[0], !body.on[1]] });
+  }
   if (b.rect >= 0.96) return [whole];
-  const c = Math.cos(angle), s = Math.sin(angle);
-  const rects = cutRects(b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ));
-  if (!rects) return b.rect >= 0.72 ? [whole] : null;
+  const rects = cutRects(b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ), body);
+  if (!rects) return b.rect >= 0.72 || body ? [whole] : null;
 
   const slope = b.roof.height / (wid / 2);
   type Placed = { r: Rect; alongU: boolean; W: number; h: number };
@@ -94,9 +105,10 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
   const known = b.ridgeSeen || b.heightSource === 'laser';
   const alongU = known ? true : lenU >= lenV, mainW = (alongU ? lenV : lenU) / 2;
   add(first, alongU, known ? b.roof.height : Math.min(b.roof.height, slope * mainW * 1.15), [true, true], [0, 0]);
-  const k = out[0].h / mainW;
+  if (body) out[0] = whole;
+  const k = out[0].h / out[0].W;
   for (const r of rects.slice(1)) {
-    if (Math.min(r.u1 - r.u0, r.v1 - r.v0) < 1.2) continue; // a notch: the flat ceiling covers it
+    if (Math.min(r.u1 - r.u0, r.v1 - r.v0) < (body ? 2 : 1.2)) continue; // a notch (or a home a little deeper than its row): the flat ceiling covers it
     // the roof it stands against: the one it shares the longest wall with
     let best: { p: Placed; side: 'u0' | 'u1' | 'v0' | 'v1'; o: number } | null = null;
     for (const p of placed) {
@@ -105,7 +117,7 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
       const sides = [['u0', near(r.u0, p.r.u1), ov], ['u1', near(r.u1, p.r.u0), ov], ['v0', near(r.v0, p.r.v1), ou], ['v1', near(r.v1, p.r.v0), ou]] as const;
       for (const [side, on, o] of sides) if (on && o > 0.5 && (!best || o > best.o)) best = { p, side, o };
     }
-    if (!best) return b.rect >= 0.72 ? [whole] : null;
+    if (!best) return b.rect >= 0.72 || body ? [whole] : null;
     const alongU = best.side[0] === 'u', lowEnd = best.side[1] === '0';
     const W = (alongU ? r.v1 - r.v0 : r.u1 - r.u0) / 2, p = best.p;
     const h = Math.min(k * W, p.h * 0.94);
