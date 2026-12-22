@@ -12,7 +12,8 @@ import { cornersOf } from './models.ts';
 import { sampleGrid } from '../terrain.ts';
 import { openFences, wayIn } from './wayIn.ts';
 import { clearDoors, doorPath } from './doorPath.ts';
-import { behindOf, frontOf, planSeen, rowOf, sideFence } from './seen.ts';
+import { behindOf, frontOf, plant, planSeen, rowOf, sideFence } from './seen.ts';
+import { frontPlants, reach } from './front.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -164,6 +165,8 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
     const out: Garden[] = [], sides = new StreetSides(t, DRIVE), copy = (g: Garden): Garden => ({ ...g, fences: [...g.fences], strips: [...g.strips], things: [...g.things] });
     /** The parts of gardens whose houses stand in the next tile. */
     const guests = parts.filter((p) => !p.id).map(copy);
+    /** What grows before each house. */
+    const planted: (() => void)[] = [];
 
     for (const b of houses) {
         const laid = parts.find((p) => p.id === b.id);
@@ -333,7 +336,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
 
         // the things in it
         const placed: { x: number; z: number; r: number }[] = spot.concat(g.things.filter((x) => x.kind === 'car').map((x) => ({ x: x.x, z: x.z, r: 2.6 })));
-        const put = (kind: ThingKind, x: number, z: number, rad: number, yaw: number, s = 1) => {
+        const put = (kind: ThingKind, x: number, z: number, rad: number, yaw: number, s = 1, hint?: string) => {
             // (before a house whose garden was seen stands what was seen)
             if (seen && (x - c[0]) * nx + (z - c[1]) * nz > (o0 + o1) / 2) return false;
             if (!free(x, z, rad) || placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + rad + 0.3) || g.strips.some((q) => distToLine([x, z], [q.a, q.b]) < q.w / 2 + rad + 0.2)) return false;
@@ -341,7 +344,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
             const at = cornersOf({ kind, x, z, yaw }), foot = t.terrain[0] && sampleGrid(t.terrain[0], x, z);
             if (at.some((q) => near.inHouse(...q) || (foot !== undefined && Math.abs(sampleGrid(t.terrain[0]!, ...q) - foot) > LEVEL))) return false;
             placed.push({ x, z, r: rad });
-            g.things.push({ kind, x, z, yaw, s, v: chance(b.id, `v${g.things.length}`) });
+            g.things.push({ kind, x, z, yaw, s, v: chance(b.id, `v${g.things.length}`), ...(hint && { hint }) });
             return true;
         };
         const front = Math.atan2(nx, nz), backYaw = front + Math.PI;
@@ -374,6 +377,20 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
             const a = a0 - sideL + (a1 - a0 + sideL + sideR) * r(`ba${i}`), o = o0 - back + (o1 - o0 + back + 8) * r(`bo${i}`);
             put('bush', ...P(a, o), 0.6, 0, 0.7 + 0.6 * r(`bs${i}`));
         }
+        // before the house as many trees and bushes as before those seen, mostly within some metres of the wall (what stands there already counts), when every way is laid
+        if (!seen) planted.push(() => {
+            let there = g.things.filter((x) => (x.kind === 'tree' || x.kind === 'bush') && (x.x - c[0]) * nx + (x.z - c[1]) * nz > o1).length;
+            for (const [i, { kind, high }] of frontPlants(b.id).entries()) {
+                if (there-- > 0) continue;
+                for (let k = 0; k < 18; k++) {
+                    // (where there is no room for a tree: a low one, then a bush)
+                    const low = k > 5 && kind !== 'bush', as = k > 11 ? 'bush' : low && (kind === 'leafy' || kind === 'birch' || kind === 'spruce') ? 'fruit' : kind, tall = as === 'bush' ? Math.min(kind === 'bush' ? high : 1.4, high) : low ? Math.min(3, high) : high;
+                    const rad = reach(as, tall), a = a0 - 3 + (a1 - a0 + 6) * r(`pa${i}${k}`), o = o1 + rad + 0.3 + (low ? 3 : 6) * r(`po${i}${k}`) ** 2, p = P(a, o), it = plant(as, p, front, 0, tall);
+                    if (g.fences.some((q) => distToLine(p, q.pts) < (it.kind === 'tree' ? 0.5 : rad + 0.15)) || g.things.some((x) => x.kind === 'stone' && dist([x.x, x.z], p) < rad + 0.3) || guests.some((q) => inRing(q.plot, ...p))) continue;
+                    if (put(it.kind, ...p, rad, front, it.s, it.hint)) break;
+                }
+            }
+        });
         out.push(g);
     }
     const seen = (g: Garden) => !g.id || !!houses.find((o) => o.id === g.id)!.garden, all = [...out, ...guests];
@@ -388,6 +405,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
     clearDoors(all);
     // a door that has no way straight out, or only one out of the tile that ends in the grass there: a path round what stands there
     for (const g of out) { const b = houses.find((o) => o.id === g.id)!; if (!b.garden) doorPath(b, g, t, site, all); }
+    for (const grow of planted) grow();
     return { out, houses, sides, guests };
 }
 

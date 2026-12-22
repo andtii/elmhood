@@ -1,13 +1,12 @@
 // What stands round the garden of a house nobody has looked at, and what its drive is laid with, in the words a seen garden is
 // told in (looks-garden.ts). The street's side and the sides towards the neighbours are told apart, as in life: a dark fence to the
 // street, a hedge, a low wall, or boulders with a hedge behind. apps/client/src/world/gardens/plan.ts lays it out. Pure, tested.
-import { chance, weighted } from './house-look.ts';
+import { chance, weighted, type Mix } from './house-look.ts';
 import type { Boundary, Edging, Paving } from './looks-garden.ts';
 import type { Era } from './villa-areas.ts';
 
 /** `street`: towards the street; `sides`: towards the neighbours and behind; `drive`: is there one also where the house has no garage; `paving`: what a drive is laid with. */
 export type HomeYard = { street?: Edging; sides?: Boundary; drive: boolean; paving: Paving };
-type Mix<T> = readonly (readonly [T, number])[];
 
 /** To the street, and what drives are laid with. By the 85 gardens seen in Street View in five tiles of Älmhult (looks.ts, December 2026):
  *  a fence 32 %, a hedge 25, a wall 20, boulders 15, nothing 7, bushes 1; drives of asphalt 32, slabs 19, gravel 16, blocks 9, none seen 24.
