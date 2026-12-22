@@ -3,11 +3,14 @@
 // vehicle's own to say (buses/riding.ts); this does it. Tested in rider.test.ts.
 import { wrapAngle } from '@elmhood/protocol';
 import type { PerspectiveCamera, Vector3 } from 'three';
+import { seatPress, seatUi } from '../seats/state.ts';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { camPull, inside, toLocal, toWorld, type Cabin, type CabinFrame, type P3 } from './cabin.ts';
 
 /** What the player's tick turns the player by: to a yaw (`set`, NaN: no) and along with the vehicle (`add`). */
 export type Turn = { set: number; add: number };
+/** What the seats' prompt (Z, seats/) does in a vehicle. */
+export type SeatAction = '' | 'sit' | 'up';
 /** The vehicle as its rider needs it: where it is this tick, and which seats somebody has. */
 export type Ridden = { f: CabinFrame; taken: Set<number> };
 
@@ -16,6 +19,8 @@ const w = { x: 0, y: 0, z: 0 };
 export class Rider {
     /** the vehicle's key ('' none), the seat (-1: standing) and the vehicle's yaw at the last tick on it */
     key = ''; seat = -1; yaw = 0;
+    /** the server says somebody else had our seat first: up again */
+    refused = false;
 
     /** In it from now, standing at `at` (its frame). */
     enter(b: PlayerBody, key: string, f: CabinFrame, at: P3) {
@@ -36,6 +41,22 @@ export class Rider {
         b.moveTo(w.x, w.y + FOOT + 0.02, w.z, dt);
         turn.add = wrapAngle(v.f.yaw - this.yaw);
         this.yaw = v.f.yaw;
+    }
+
+    /** Sitting down and getting up this tick: by the seats' prompt (Z, a tap), and walking gets one up. `near`: the free seat
+     *  within reach (-1: none); `at`, `up`: where one sits on a seat and stands up from it. True while seated: then the
+     *  seat moves the player, not their own feet. */
+    seats(b: PlayerBody, v: Ridden, near: number, at: (seat: number) => P3, up: (seat: number) => P3, walk: number, dt: number, turn: Turn): boolean {
+        const press = seatPress.pressed;
+        seatPress.pressed = false;
+        if (this.seat < 0) { if (press && near >= 0) this.sit(v, near, turn); }
+        else if (press || this.refused || Math.abs(walk) > 0.5) this.stand(b, v, up(this.seat));
+        this.refused = false;
+        const act: SeatAction = this.seat >= 0 ? 'up' : near >= 0 ? 'sit' : '';
+        if (seatUi.act !== act) seatUi.act = act;
+        if (this.seat < 0) return false;
+        this.hold(b, v, at(this.seat), dt, turn);
+        return true;
     }
 
     /** Up from the seat, to `at` beside it. */
@@ -60,6 +81,14 @@ export class Rider {
         b.place(w.x, w.y, w.z);
     }
 }
+
+/** A kind of vehicle the player may ride: its rider, where the one ridden is drawn, and what its displays say comes next. */
+export type Vehicle = { kind: 'bus' | 'boat'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string; };
+const kinds: Vehicle[] = [];
+export function rides(v: Vehicle) { kinds.push(v); }
+/** What the local player rides now, standing or seated; and only when seated. */
+export const ridden = (): Vehicle | null => kinds.find((v) => v.rider.key !== '') ?? null;
+export const seated = (): Vehicle | null => kinds.find((v) => v.rider.key !== '' && v.rider.seat >= 0) ?? null;
 
 /** The third-person camera kept inside the vehicle the player rides, `f` as it is drawn (it would look through a wall).
  *  True when that leaves it so near the head that the player's own figure must be hidden (just

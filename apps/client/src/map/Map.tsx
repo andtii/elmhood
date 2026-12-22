@@ -38,11 +38,12 @@ import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { at as atLine } from '../world/rail/railData.ts';
+import { BOATS, boatAt, newBoatFrame, STOPS as BOAT_STOPS } from '../boat/route.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { bathPois, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { bathPois, boatPois, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
 import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
@@ -78,7 +79,7 @@ type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
-const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), mooseParkPoi(PARK, LAND)];
+const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS, BATHS), mooseParkPoi(PARK, LAND)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */
@@ -264,6 +265,7 @@ function colourOf(look: string): string {
 }
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
+const boatOnMap = newBoatFrame();
 export const mapProbe = { busMs: 0, buses: [] as { key: string; town: string; line: string; sx: number; sy: number; standing: boolean }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
 
 /** For a game's mark: who waits at its board (" · 2 av 4 väntar"), else nothing. */
@@ -686,15 +688,18 @@ export const TownMap = component((ctx) => {
             const [x, z] = onTheLine(regionMan.line, o.s);
             out.push({ x, z });
         }
+        const trains = out.length;
+        // the boats on Möckeln, as they go
+        for (let k = 0; k < BOATS; k++) { const { x, z } = boatAt(k, t, 0, boatOnMap); out.push({ x, z }); }
         g.font = '13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        for (const q of out) {
+        for (const [i, q] of out.entries()) {
             const [sx, sy] = toScreen(view, q.x, q.z);
             if (sx < -20 || sy < -20 || sx > view.w + 20 || sy > view.h + 20) continue;
             g.beginPath(); g.roundRect(sx - 9, sy - 9, 18, 18, 5);
             g.fillStyle = '#2E3A5C'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
-            g.fillText('🚆', sx, sy + 1);
+            g.fillText(i < trains ? '🚆' : '⛴️', sx, sy + 1);
         }
-        mapProbe.trains = out.length;
+        mapProbe.trains = trains;
     }
 
     /** The buses: a plate with the line number, a point the way it drives. Driving ones under the

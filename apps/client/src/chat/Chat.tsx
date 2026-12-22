@@ -15,6 +15,7 @@ import { mapState } from '../map/store.ts';
 import { Icon } from '../hud/icons.tsx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptTaken } from '../hud/promptFree.ts';
+import { vehicleUi } from '../vehicles/ui.ts';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { seatUi } from '../seats/state.ts';
@@ -145,7 +146,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || seatUi.act ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
+                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || seatUi.act || vehicleUi.main ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
             )}
         </>
     );

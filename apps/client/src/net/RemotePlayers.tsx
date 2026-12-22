@@ -114,9 +114,9 @@ export const RemotePlayers = component((ctx) => {
                 else { const k = Math.min(1, dt * 15); e.vx += (vx - e.vx) * k; e.vy += (vy - e.vy) * k; e.vz += (vz - e.vz) * k; }
             }
             e.x = pose.x; e.y = pose.y; e.z = pose.z; e.fresh = false;
-            const speed = aboard ? pose.speed : Math.hypot(e.vx, e.vz);
+            const rides = inBus || aboard, speed = rides ? pose.speed : Math.hypot(e.vx, e.vz);
             // direction of travel relative to facing, in rotation.y sense (forward = -z at yaw 0)
-            const dir = aboard ? pose.dir : speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
+            const dir = rides ? pose.dir : speed > 0.05 ? Math.atan2(-e.vx, -e.vz) - pose.yaw : 0;
             // a friend who stands near looks into our phone and waves, or smiles: on our screen alone (selfie/)
             const poses = selfie.on && phone.at && speed < 0.3 && (pose.anim === 'idle' || pose.anim === 'blow') && Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < FRIENDS_IN && isFriend(r.pid);
             if (poses) { pose.anim = (selfie.count > 0 || phone.snap) && id % 3 ? 'wave' : 'idle'; e.facing += wrapAngle(towards(pose.x, pose.z, phone.at!) - e.facing) * Math.min(1, dt * 6); e.a.group.rotation.y = e.facing; }

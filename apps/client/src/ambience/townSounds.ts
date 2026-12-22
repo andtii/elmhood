@@ -25,7 +25,8 @@ import { carry, panOf } from './mix.ts';
 import type { Place } from './sense.ts';
 import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts';
 import { RARE, rareOf } from '../traffic/rare.ts';
-import { RARE_EAR, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { boats } from '../boat/riding.ts';
+import { BOAT_EAR, RARE_EAR, boatSound, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -73,6 +74,7 @@ export class TownSounds {
         this.cars(t);
         busSounds.tick(this.engine, dt, now, fx, fz);
         this.trains(t);
+        this.boats();
         this.station(now);
         this.myStep(dt);
         this.others(dt);
@@ -109,6 +111,17 @@ export class TownSounds {
         for (let i = 0; i < n; i++) {
             const c = near[i]!, s = carSound(c.d, c.v, this.air.wet);
             this.engine.move(c.key, 'car', s.gain, this.pan(c.x, c.z), s.bright);
+        }
+    }
+
+    /** The boats on Möckeln: the engine, slow at the jetties, and the water along the hull. */
+    private boats() {
+        for (const b of boats) {
+            const { x, z, v } = b.frame, d = Math.hypot(x - me.position.x, z - me.position.z);
+            if (d > BOAT_EAR) continue;
+            const s = boatSound(d, v), pan = this.pan(x, z);
+            this.engine.move(b.key, 'putter', s.gain, pan, s.bright);
+            if (v > 1) this.engine.move(`${b.key}w`, 'car', s.wash, pan, s.hiss);
         }
     }
 

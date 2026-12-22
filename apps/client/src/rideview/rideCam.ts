@@ -6,10 +6,9 @@
 import type { PerspectiveCamera, Vector3 } from 'three';
 import { heightAt } from '../world/terrain.ts';
 import { cameraWay as freeWay } from '../world/ground/groundRay.ts';
-import { liveBuses } from '../buses/Buses.tsx';
-import { ride as busRide } from '../buses/riding.ts';
 import { onTrain, trainRide } from '../trains/riding.ts';
 import { away, DIST, follow, OFF_GROUND, OVER, reach, rise, ROOF, SOON, start, turn, zoom, type Kind, type Orbit, type P3 } from './orbit.ts';
+import { seated } from '../vehicles/rider.ts';
 import { asked, eye, rideView } from './state.ts';
 
 let orbit: Orbit | null = null;
@@ -26,8 +25,8 @@ function seatedIn(): { kind: Kind; yaw: number; only: boolean; mid?: { x: number
         const inside = trainRide.spot;
         return inside && inside.seat < 0 ? null : { kind: 'train', yaw: trainRide.yaw, only: !inside };
     }
-    const bus = busRide.seat >= 0 ? liveBuses.get(busRide.key) : undefined;
-    return bus ? { kind: 'bus', yaw: bus.frame.yaw, only: false, mid: bus.frame } : null;
+    const v = seated(), f = v?.frame(v.rider.key);
+    return v && f ? { kind: v.kind, yaw: f.yaw, only: false, mid: f } : null;
 }
 
 /** V, the gamepad's Y, the button: out, or back to one's own eyes. False: it means nothing here. */

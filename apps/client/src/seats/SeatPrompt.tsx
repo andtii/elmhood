@@ -1,9 +1,9 @@
 // "Sätt dig" / "Res dig": the one prompt for sitting down (zone E; Z, or a tap), for a room's seats
 // a bus's and a train's alike (seats/state.ts). While a bus or a train has a prompt of its own ("Stig av",
-// "Stopp"), the button stands in that one (buses/BusPrompt.tsx, trains/RidePrompt.tsx), so the two never meet.
+// "Stopp"), the button stands in that one (vehicles/VehiclePrompt.tsx, trains/RidePrompt.tsx), so the two never meet.
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
-import { busUi } from '../buses/riding.ts';
+import { vehicleUi } from '../vehicles/ui.ts';
 import { rideUi } from '../trains/riding.ts';
 import { Icon } from '../hud/icons.tsx';
 import { PromptButton } from '../hud/PromptButton.tsx';
@@ -34,8 +34,8 @@ export const SeatPrompt = component((ctx) => {
     const ui = promptFree(ctx);
     return () => (
         <>
-            {seatUi.act && !busUi.main && !rideUi.main && ui.free ? <div class="bus-prompt seat-prompt"><SeatButton /></div> : null}
-            {seatUi.note && !busUi.note ? <div class="bus-note">{seatUi.note}</div> : null}
+            {seatUi.act && !vehicleUi.main && !rideUi.main && ui.free ? <div class="bus-prompt seat-prompt"><SeatButton /></div> : null}
+            {seatUi.note && !vehicleUi.note ? <div class="bus-note">{seatUi.note}</div> : null}
         </>
     );
 });

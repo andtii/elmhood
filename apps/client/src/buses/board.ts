@@ -3,6 +3,8 @@
 // shares (its frame, inside or not, the nearest seat, the camera) is vehicles/cabin.ts's.
 // A bus's frame (models.ts): x to the right (the doors' side), y up from the road, -z forward.
 import type { CabinFrame, P3 } from '../vehicles/cabin.ts';
+import type { SeatAction } from '../vehicles/rider.ts';
+import type { Action } from '../vehicles/ui.ts';
 import type { BusSpec, SeatPlan } from './seats.ts';
 
 /** Its middle on the road (vehicles/cabin.ts), and how it goes. */
@@ -64,9 +66,6 @@ export function standSpot(p: SeatPlan, i: number): P3 {
     return { x: 0, y: p.floor, z: st.z + 0.2 };
 }
 
-export type Action = '' | 'on' | 'off' | 'stop';
-/** What the seats' prompt (Z) does in a bus (seats/). */
-export type SeatAction = '' | 'sit' | 'up';
 
 /** What the player can do now. `can`: no game, flying, bicycle or jump in the way. */
 export type Situation = {
