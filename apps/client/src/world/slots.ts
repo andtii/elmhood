@@ -1,11 +1,16 @@
 // Work that is too much for one frame, spread over several: a list of short steps, as many a frame
 // as there is time for. TileStreamer.tsx runs them. Pure.
 
-type Job = { step: () => void; failed: (e: unknown) => void; last?: () => void };
+/** What a step returns that has more to do: it is run again, before what comes after it. */
+export const AGAIN = Symbol('again');
+/** A piece of work for one frame. */
+export type Step = () => unknown;
+
+type Job = { step: Step; failed: (e: unknown) => void; last?: () => void };
 const queue: Job[] = [];
 
-/** Runs the steps, in order, over the frames to come; resolves after the last. One that throws ends it. */
-export function inSlots(steps: (() => void)[]): Promise<void> {
+/** Runs the steps, in order, over the frames to come; resolves after the last. One that throws ends it, one that returns AGAIN is run again. */
+export function inSlots(steps: Step[]): Promise<void> {
     return new Promise((done, reject) => {
         if (!steps.length) { done(); return; }
         const jobs: Job[] = [];
@@ -34,7 +39,8 @@ export function stepThrough(parts: Parts, gone: () => boolean, run: (part: () =>
                 if (gone()) { parts.return?.(undefined); done(false); return; }
                 let end = false;
                 run(() => { end = !!parts.next().done; });
-                if (end) done(true); else queue.unshift(job);
+                if (!end) return AGAIN;
+                done(true);
             },
             failed: (e) => { try { parts.return?.(undefined); } finally { reject(e); } },
         };
@@ -50,7 +56,7 @@ export function runSlots(ms: number, now: () => number = () => performance.now()
     const t0 = now();
     while (queue.length) {
         const job = queue.shift()!;
-        try { job.step(); job.last?.(); } catch (e) { job.failed(e); }
+        try { if (job.step() === AGAIN) queue.unshift(job); else job.last?.(); } catch (e) { job.failed(e); }
         if (now() - t0 >= ms) return;
     }
 }

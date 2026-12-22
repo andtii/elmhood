@@ -26,6 +26,7 @@ import { shoreOfTile } from './water/townWater.ts';
 import { tracksOf } from './rail/towns.ts';
 import { drawInView } from './inView.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
+import { AGAIN, type Step } from './slots.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
 
 /** ?gardens=off: the town without its gardens, for comparing. */
@@ -56,7 +57,7 @@ export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData
 }
 
 /** A tile's objects, filled in by `steps`: short ones, to run in order over some frames (slots.ts). */
-export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], streets?: StreetData): { objs: TileObjects; steps: (() => void)[] } {
+export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], streets?: StreetData): { objs: TileObjects; steps: Step[] } {
     const root = new Group();
     root.name = `tile ${t.id}`;
     const colliders = work.colliders, walls = colliders.length;   // (the parts' are thin: they come after)
@@ -89,21 +90,17 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         if (p.collider) colliders.push(p.collider);
         disposables.push(p);
     };
-    /** A part made over `n` steps, a piece of it each (the last one finishes it). */
-    const inSteps = (make: () => Generator<void, Part, void>, n: number) => {
-        let it: Generator<void, Part, void> | null = null, done = false;
-        return Array.from({ length: n }, (_, k) => () => {
-            if (done) return;
-            it ??= make();
-            for (;;) {
-                const r = it.next();
-                if (r.done) { done = true; part(() => r.value)(); return; }
-                if (k < n - 1) return;
-            }
-        });
+    /** A part made a piece at a time, up to its next `yield` each time it is run. */
+    const byPiece = (make: () => Generator<void, Part, void>): Step => {
+        let it: Generator<void, Part, void> | null = null;
+        return () => {
+            const r = (it ??= make()).next();
+            if (!r.done) return AGAIN;
+            part(() => r.value)();
+        };
     };
     const trees = placeTrees(withGardens(t, gardens));
-    const steps = [
+    const steps: Step[] = [
         () => {
             const tex = paintGround(t);
             tex.flipY = true;
@@ -126,7 +123,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, [...gaps, ...openings(gardens, t.barriers ?? [])])),
         part(() => buildProps(setAside(t, work.lamps), streets?.signs, streets?.things, work.stands, work.tops)),
-        ...inSteps(function* () { const tracks = tracksOf(t.id, t.tx, t.ty); return tracks && (yield* railTile(t, tracks)); }, 12),
+        byPiece(function* () { const tracks = tracksOf(t.id, t.tx, t.ty); return tracks && (yield* railTile(t, tracks)); }),
         part(() => drawGardens(t, work.garden)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
         () => { if (trees.length) colliders.push(trunkTrimesh(trunkColliders(trees))); },
@@ -137,6 +134,6 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
 /** A tile all at once, here and now. */
 export function buildTile(t: GenTile, skipBuildings: Set<string>, gaps: Gap[] = [], streets?: StreetData): TileObjects {
     const { objs, steps } = assembleTile(t, workTile(tileJob(t, skipBuildings, streets)), gaps, streets);
-    for (const s of steps) s();
+    for (const s of steps) while (s() === AGAIN);
     return objs;
 }

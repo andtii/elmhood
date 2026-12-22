@@ -9,7 +9,7 @@ import { detailLoaders, streetData, edgeWays } from './tileIndex.ts';
 import { letGo } from './letGo.ts';
 import { standStill } from './standStill.ts';
 import { shadersFor } from './shadersAhead.ts';
-import { inSlots } from './slots.ts';
+import { inSlots, type Step } from './slots.ts';
 import { reached } from '../start/times.ts';
 import { workOn } from './tileWorker.ts';
 import { groundColliders, thinColliders } from './ground/groundRay.ts';
@@ -24,7 +24,7 @@ const made = new Map<string, MadeTile>();
 let serial = 0;
 
 /** A step of the work, its time added to `took`. */
-const stepOf = (took: { ms: number }) => (label: string, fn: () => void) => () => timed(label, () => { const t0 = performance.now(); fn(); took.ms += performance.now() - t0; });
+const stepOf = (took: { ms: number }) => (label: string, fn: Step) => () => timed(label, () => { const t0 = performance.now(), more = fn(); took.ms += performance.now() - t0; return more; });
 
 /** A tile's objects (its colliders yet to be made); `shown`: when all of it can be drawn. */
 async function objectsOf(t: GenTile, step: ReturnType<typeof stepOf>): Promise<{ objs: TileObjects; shown: Promise<void> }> {
