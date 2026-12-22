@@ -44,7 +44,7 @@ const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metr
 
 const C = {
     asphalt: tint('#5b5c5e'), asphaltWalk: tint('#66676a'), gravel: tint('#8e8573'), track: tint('#867961'),
-    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
+    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), redSlabs: tint('#a5776a'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
     paintWorn: tint('#d8d7cf'),
 };
 
@@ -78,7 +78,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     for (const a of pavedAreas) {
         if (a.level === 'road' || a.level === 'walk' || a.level === 'apron' || a.level === 'median') continue;
         const owner = byEdge.get(a.road ?? '') ?? loose++;
-        const made = a.surface === 'sett' ? SETTS : a.surface === 'sedum' ? { c: C.sedum, type: SURF.sedum, rough: 1 }
+        const made = a.surface === 'sett' ? SETTS : a.surface === 'red' ? { ...SLABS, c: C.redSlabs } : a.surface === 'sedum' ? { c: C.sedum, type: SURF.sedum, rough: 1 }
             : a.surface === 'asphalt' ? a.level === 'island' ? { ...WALK, c: C.island } : WALK : undefined;
         if (made) stuff.set(owner, made);
         if (a.level === 'island') fc.cutPolygon(a.ring, owner);
@@ -94,6 +94,9 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const top = (x: number, z: number) => KERB_H * (1 - 0.85 * dipAt(dips, x, z));
 
     const kerbOf = (o: number) => (o >= nDrive ? true : o >= 0 && drive[o].kerb);
+    // a green island in the asphalt has a kerb, also where the roads round it have none
+    const isles = t.areas.filter((a) => a.kind === 'verge' && (a as { kerb?: boolean }).kerb);
+    const onIsle = (x: number, z: number) => isles.some((a) => inRing([x, z], a.ring));
 
     // --- carriageway surface
     {
@@ -121,7 +124,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             if (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) return;
             if (tunnelMouth(mx, mz)) return;
             // a pavement beside it has a kerb even where the street has none
-            if (kerbed || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
+            if (kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
                 // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
                 const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
                 const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) ? Math.max(1, Math.ceil(L / 0.55)) : 1;

@@ -35,8 +35,8 @@ import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { edgeDist, segDist } from '../../../packages/protocol/src/segment.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { TOWN_KINDS, frontageStrips, shopfronts } from './frontage.ts';
-import { leftovers, slivers, type GapInput } from './gaps.ts';
-import { GAPS_LEFT } from './gap-fixes.ts';
+import { islands, leftovers, slivers, type GapInput } from './gaps.ts';
+import { GAPS_LEFT, ISLANDS_PAVED } from './gap-fixes.ts';
 import { asArea, cutDrives, type House } from './lm-houses.ts';
 import { outside, roadBed } from './road-bed.ts';
 import { tunnelCover } from './tunnel-cover.ts';
@@ -147,6 +147,9 @@ const shutIn: GapInput = {
   left: Object.values(GAPS_LEFT).map((g) => g.at),
 };
 const gaps = [...leftovers(shutIn), ...slivers(shutIn, tiles)];
+// and the islands of ground the asphalt shuts in on works' and shops' land: grass inside a kerb
+const green = islands(shutIn, land.filter((l) => l.kind === 'commercial' || l.kind === 'industrial').map((l) => l.area),
+  land.filter((l) => l.kind === 'grass').map((l) => l.area), tiles);
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
 // carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
 type Prop = { id: string; kind: string; p: XZ; a?: number; h?: number; y?: number };
@@ -315,6 +318,10 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
   for (const fr of frontHere) {
     const ring = clipPolygon(fr.ring, b), holes = ('holes' in fr ? fr.holes as XZ[][] : []).map((h) => clipPolygon(h, b)).filter((h) => h.length > 2);
     if (ring.length > 2) areas.push({ id: fr.id, kind: 'paved', ...(fr.road ? { road: fr.road } : {}), ...(fr.level !== 'pavement' ? { level: fr.level } : {}), ring, ...(holes.length ? { holes } : {}) });
+  }
+  for (const g of green) if (bboxHits(g.ring, b, 0)) {
+    const ring = clipPolygon(g.ring, b), holes = g.holes.map((h) => clipPolygon(h, b)).filter((h) => h.length > 2);
+    if (ring.length > 2) areas.push({ id: g.id, ...(ISLANDS_PAVED.some((o) => pointInRing(g.ring[0], o.ring)) ? { kind: 'paved' } : { kind: 'verge', kerb: true }), ring, ...(holes.length ? { holes } : {}) });
   }
   // surfaces OSM lacks as areas (area-fixes.ts): the bus terminal's apron and islands
   const fixHere = AREA_FIXES.filter((f) => bboxHits(f.ring, b, 0) && clipPolygon(f.ring, b).length > 2);

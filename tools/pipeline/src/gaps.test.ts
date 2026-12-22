@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leftovers, slivers, type GapInput } from './gaps.ts';
+import { islands, leftovers, slivers, type GapInput } from './gaps.ts';
 
 type XZ = [number, number];
 const box = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -78,4 +78,43 @@ test('a verge between two surfaces, an island, a front garden and the country ke
 test('a scrap is the same whichever tiles are built, and there only for those near it', () => {
     assert.deepEqual(slivers(slab(), [{ tx: 0, ty: -1 }]), slivers(slab()));
     assert.deepEqual(slivers(slab(), [{ tx: 5, ty: 5 }]), []);
+});
+
+/** A turning loop 6 m wide round 14 x 14 m, on a works' land. */
+const loop = (over: Partial<GapInput> = {}): GapInput => town({
+    edges: [{ id: 'w3:0', drivable: true, kind: 'service', roundabout: true, surface: 'asphalt', width: 6, pts: [[90, 90], [110, 90], [110, 110], [90, 110], [90, 90]] as XZ[] }], parking: [], paved: [], shops: [], ...over,
+});
+const works = [area(50, 50, 150, 150)];
+
+test('the middle of a roundabout or a turning loop on works land is a green island', () => {
+    const [g, ...more] = islands(loop(), works, []);
+    assert.equal(more.length, 0);
+    assert.equal(g!.id, 'island:0_0:0');
+    assert.ok(Math.abs(g!.m2 - 196) < 8, `${g!.m2} m2`);
+    assert.equal(islands(loop({ trees: [[100, 100]] }), works, []).length, 1, 'with a tree on it too');
+});
+
+test('between the drives of a car park with only its drives in the map there are cars, not grass; at the end of a row there is', () => {
+    const drives = loop().edges.map((e) => ({ ...e, roundabout: false }));
+    assert.deepEqual(islands(loop({ edges: drives }), works, []), []);
+    assert.equal(islands(loop({ edges: drives, parking: [area(93, 93, 107, 100)] }), works, []).length, 1);
+});
+
+test('the rim between a mapped lawn and the street round it is grass too', () => {
+    const lawn = area(96, 96, 104, 104), [g, ...more] = islands(loop({ keep: [lawn] }), works, [lawn]);
+    assert.equal(more.length, 0);
+    assert.equal(g!.holes.length, 1);
+    assert.ok(Math.abs(g!.m2 - (196 - 64)) < 8, `${g!.m2} m2`);
+});
+
+test('no island: other land, a house in it, a mapped lawn or gravel beside it, a place left as it is, a whole yard', () => {
+    assert.deepEqual(islands(loop(), [area(300, 300, 400, 400)], []), []);
+    const not: Record<string, Partial<GapInput>> = {
+        'a hall': { buildings: [{ footprint: box(95, 95, 105, 105), town: true }] },
+        'water': { keep: [area(95, 95, 105, 105)] },
+        'gravel': { edges: loop().edges.map((e) => ({ ...e, surface: 'gravel' })) },
+        'left': { left: [[100, 100]] },
+        'too large': { edges: [{ ...loop().edges[0]!, pts: [[60, 60], [140, 60], [140, 140], [60, 140], [60, 60]] }] },
+    };
+    for (const [why, over] of Object.entries(not)) assert.deepEqual(islands(loop(over), works, []), [], why);
 });
