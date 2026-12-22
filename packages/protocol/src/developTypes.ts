@@ -78,7 +78,15 @@ export type PullEpicHow = 'line' | 'issue' | 'files';
 export const PULL_EPIC_HOW: Record<PullEpicHow, string> = { line: 'raden i pull requesten', issue: 'via issuet den nämner', files: 'efter filerna den ändrar' };
 
 /** An open pull request on the board. */
-export type PullCard = { n: number; title: string; url: string; draft: boolean; epic?: number; how?: PullEpicHow };
+export type PullCard = {
+    n: number; title: string; url: string; draft: boolean; epic?: number; how?: PullEpicHow;
+    /** the issues it names ("Önskan: #12", "Fixes #12"), as namedIssues finds them */
+    issues?: number[];
+    /** the admin it is assigned to on this board, as an issue can be */
+    to?: Admin;
+    /** when it was opened, last changed (ms) */
+    at?: number; updated?: number;
+};
 
 /** One issue opened: its text and its comments (newest last). */
 export type IssueView = { n: number; body: string; comments: { by: string; at: number; text: string }[] };

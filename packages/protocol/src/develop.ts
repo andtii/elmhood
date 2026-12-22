@@ -36,7 +36,7 @@ export type GhIssueRow = {
     number: number; title: string; state: string; body: string | null; html_url: string;
     created_at: string; updated_at: string; labels: GhLabel[]; assignees?: unknown[]; pull_request?: unknown;
 };
-export type GhPullRow = { number: number; title: string; body: string | null; html_url: string; draft?: boolean; head: { ref: string; sha?: string } };
+export type GhPullRow = { number: number; title: string; body: string | null; html_url: string; draft?: boolean; head: { ref: string; sha?: string }; created_at?: string; updated_at?: string };
 export type GhComment = { user: { login: string } | null; created_at: string; body: string | null };
 
 /** What the board needs of GitHub: the Worker's is fetch with a token (deploy/cloudflare/src/develop.ts). */
@@ -338,12 +338,17 @@ async function admins(store: DevelopStore, sec: number): Promise<PlayerRow[]> {
 /** The open pull requests on their epics, by the same rules as the workflow that writes the line
  *  (prEpic.ts): their own line `Del av #n`, else an issue they name (an epic, or part of one), else
  *  what their files are about. Files are asked for only when nothing else says. */
-export async function pullCards(gh: GitHub, pulls: GhPullRow[], issues: GhIssueRow[], cards: Card[]): Promise<PullCard[]> {
+export async function pullCards(gh: GitHub, pulls: GhPullRow[], issues: GhIssueRow[], cards: Card[], assigned: Assigned = new Map()): Promise<PullCard[]> {
     const epics = new Set(cards.filter((c) => c.type === 'epic' && c.status !== 'done').map((c) => c.n));
     const byN = new Map(issues.map((i) => [i.number, i]));
     const own = Object.fromEntries([...epics].map((n) => [n, pathsOf(byN.get(n)?.body ?? null)]).filter(([, p]) => (p as string[]).length));
     return Promise.all(pulls.map(async (p): Promise<PullCard> => {
-        const card: PullCard = { n: p.number, title: p.title, url: p.html_url, draft: !!p.draft };
+        const to = assigned.get(p.number), named = namedIssues(p).filter((n) => byN.has(n));
+        const card: PullCard = {
+            n: p.number, title: p.title, url: p.html_url, draft: !!p.draft,
+            ...(named.length ? { issues: named } : {}), ...(to ? { to } : {}),
+            ...(p.created_at ? { at: Date.parse(p.created_at) || 0 } : {}), ...(p.updated_at ? { updated: Date.parse(p.updated_at) || 0 } : {}),
+        };
         const line = epicLineOf(p.body);
         if (line !== undefined && epics.has(line)) return { ...card, epic: line, how: 'line' };
         const parents = namedIssues(p).map((n) => (epics.has(n) ? n : parentOf(byN.get(n)?.body ?? null)));
@@ -363,7 +368,7 @@ async function view(c: Ctx): Promise<Response> {
     try {
         const [issues, pulls] = await Promise.all([c.gh.issues(ISSUES_MOST), c.gh.pulls()]);
         const cards = cardsOf(issues, pulls, assigned);
-        return jsonReply({ ...base, cards, pulls: await pullCards(c.gh, pulls, issues, cards) } satisfies DevelopView);
+        return jsonReply({ ...base, cards, pulls: await pullCards(c.gh, pulls, issues, cards, assigned) } satisfies DevelopView);
     } catch (e) {
         console.error(`develop: GitHub: ${(e as Error).message}`);
         return jsonReply({ ...base, cards: [], pulls: [], error: 'GitHub svarade inte. Försök igen om en stund.' } satisfies DevelopView);
@@ -384,12 +389,13 @@ async function one(c: Ctx): Promise<Response> {
     } catch { return NO_GITHUB(); }
 }
 
-async function gotIssue(c: Ctx): Promise<GhIssueRow | Response> {
+/** The issue `n` in the body; with `pulls`, an open pull request too (they share GitHub's numbers). */
+async function gotIssue(c: Ctx, pulls = false): Promise<GhIssueRow | Response> {
     const n = issueNumber(c.body.n);
     if (!n) return refuse(400, 'Vilket issue?');
     try {
         const i = await c.gh.issue(n);
-        return i && !i.pull_request ? i : refuse(404, 'Issuet finns inte.');
+        return i && (!i.pull_request || (pulls && i.state === 'open')) ? i : refuse(404, 'Issuet finns inte.');
     } catch { return NO_GITHUB(); }
 }
 
@@ -436,10 +442,10 @@ async function setType(c: Ctx): Promise<Response> {
     return jsonReply({ ok: true });
 }
 
-/** {n, pid} (pid null: nobody). The admin gets a mail, when they have an address, and the notice
+/** {n, pid} (pid null: nobody): an issue, or an open pull request. The admin gets a mail, when they have an address, and the notice
  *  in the game the next time they play. */
 async function assign(c: Ctx): Promise<Response> {
-    const i = await gotIssue(c);
+    const i = await gotIssue(c, true);
     if (i instanceof Response) return i;
     if (c.body.pid === null) {
         await c.store.assign(i.number, null);

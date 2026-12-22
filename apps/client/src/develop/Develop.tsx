@@ -1,6 +1,7 @@
 // The develop board, Dev on the admin page (admins only), three of its pages: Tavlan (#dev), the project's
-// GitHub issues in three columns, by work type and category, assigned to admins and handed to Claude;
-// Epics (#epics) and Pull requests (#pull-requests). Design: docs/design/develop.md. Every
+// GitHub issues, epics and open pull requests as cards in three columns, by work type and category,
+// assigned to admins, dragged between the columns and handed to Claude; Epics (#epics); and Pull
+// requests (#pull-requests), the same board with only them. Design: docs/design/develop.md. Every
 // rule is the server's (packages/protocol/src/develop.ts); here it only shows and asks.
 import { component } from 'sigx';
 import { CATEGORY_NAMES, checklistOf, pathsOf, PULL_EPIC_HOW, type PullCard, DEVELOP_PATH, NEW_ISSUE, textOf, STATUS_NAMES, STATUSES, WORK_TYPE_NAMES, WORK_TYPES, type Card, type Category, type ClaudeStarted, type DevelopView, type IssueView, type Status, type WorkType } from '@elmhood/protocol';
@@ -10,6 +11,7 @@ import { icon } from '../admin/icons.tsx';
 import { cardHash, cardOf, PAGES } from '../admin/pages.ts';
 import { poll } from '../net/poll.ts';
 import { epicSum, epicSums, type EpicSum } from './epics.ts';
+import { boardDrag } from './drag.ts';
 
 const EVERY = 30_000;
 /** Klart shows the newest this many, until asked for more. */
@@ -21,9 +23,14 @@ const when = (ms: number) => day.format(ms);
 
 const TAG: Record<WorkType, string> = { epic: 'purple', story: 'blue', bug: 'red' };
 type Who = '' | 'mine' | 'none' | string;
+/** what the type filter picks: a work type, or the pull requests */
+type Kind = '' | WorkType | 'pull';
+/** A card on the board: an issue (an epic too) or an open pull request, which is in Pågår while it is open. */
+type Item = { n: number; status: Status; updated: number; card?: Card; pull?: PullCard };
+const itemOf = (c: Card): Item => ({ n: c.n, status: c.status, updated: c.updated, card: c });
+const pullItem = (p: PullCard): Item => ({ n: p.n, status: 'progress', updated: p.updated ?? 0, pull: p });
 /** which epic's issues: all, those in none, or one */
 type EpicPick = '' | 'none' | number;
-const short = (t: string, n = 26) => ([...t].length > n ? `${[...t].slice(0, n - 1).join('').trimEnd()}…` : t);
 
 export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => void }>((ctx) => {
     const ui = ctx.signal({
@@ -31,7 +38,7 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
         /** why there is no board: no answer, or signed out meanwhile */
         failed: '',
         /** filters */
-        type: '' as '' | WorkType, category: '' as '' | Category, who: '' as Who, text: '', epic: '' as EpicPick,
+        type: '' as Kind, category: '' as '' | Category, who: '' as Who, text: '', epic: '' as EpicPick,
         /** the form for a new issue */
         making: false, newType: 'story' as WorkType, newTitle: '', newText: '', newChecks: '', newEpic: 0, newPaths: '',
         /** on a phone one column at a time */
@@ -77,9 +84,17 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
     ctx.onUnmounted(() => { poller.stop(); removeEventListener('hashchange', moved); removeEventListener('keydown', key); });
 
     const card = (n: number) => ui.view?.cards.find((c) => c.n === n);
+    const pullOf = (n: number) => ui.view?.pulls.find((p) => p.n === n);
+    // a card dragged to another column moves there; pull requests follow GitHub, and nothing moves without the key
+    const drag = boardDrag((n) => !!ui.view && !ui.view.readOnly && !ui.busy && !!card(n), (n, to) => {
+        const c = card(n);
+        if (c && (STATUSES as string[]).includes(to)) move(c, to as Status);
+    });
+    ctx.onUnmounted(() => drag.stop());
     async function openCard(n: number) {
         ui.open = n; ui.issue = null; ui.asking = false; ui.claudeNote = ''; ui.started = ''; ui.error = ''; ui.note = '';
         if (location.hash !== cardHash(n)) history.replaceState(null, '', cardHash(n));
+        if (pullOf(n)) return;
         const r = await call<IssueView>(`${DEVELOP_PATH}/issue?n=${n}`);
         if (ui.open !== n) return;
         if (r.data) ui.issue = r.data; else ui.error = r.error;
@@ -103,9 +118,9 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
     const move = (c: Card, to: Status) => void send('/move', { n: c.n, to }, `#${c.n} ligger nu i ${STATUS_NAMES[to]}.`);
     const setType = (c: Card, type: WorkType) => void send('/type', { n: c.n, type }, `#${c.n} är nu ${WORK_TYPE_NAMES[type].toLowerCase()}.`);
     const plan = (c: Card, on: boolean) => void send('/plan', { n: c.n, on }, on ? `#${c.n} är planerad: spelarna ser den på Planeras.` : `#${c.n} är inte planerad längre.`);
-    const assign = (c: Card, pid: string) => {
+    const assign = (c: { n: number }, pid: string) => {
         const who = ui.view!.admins.find((a) => a.pid === pid);
-        void send<{ mailed?: boolean }>('/assign', { n: c.n, pid: pid || null }, who ? `#${c.n} är tilldelat ${who.name}.` : `#${c.n} är inte tilldelat någon.`).then((r) => {
+        void send<{ mailed?: boolean }>('/assign', { n: c.n, pid: pid || null }, who ? `#${c.n} är tilldelad ${who.name}.` : `#${c.n} är inte tilldelad någon.`).then((r) => {
             if (r && who && who.pid !== ui.view!.me.pid) ui.note += r.mailed ? ' Hen har fått ett mejl och får se det i spelet.' : ' Hen får se det i spelet nästa gång.';
         });
     };
@@ -113,35 +128,52 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
         if (r) { ui.started = r.url; ui.asking = false; }
     });
 
-    const shown = (v: DevelopView) => {
-        const t = ui.text.trim().toLowerCase();
-        return v.cards.filter((c) => c.type !== 'epic' && (!ui.type || c.type === ui.type)
-            && (ui.epic === '' || (ui.epic === 'none' ? !c.of || !epicOf(v, c.of) : c.of === ui.epic)) && (!ui.category || c.category === ui.category)
-            && (!ui.who || (ui.who === 'mine' ? c.to?.pid === v.me.pid : ui.who === 'none' ? !c.to : c.to?.pid === ui.who))
-            && (!t || c.title.toLowerCase().includes(t) || `#${c.n}` === t || String(c.n) === t));
+    /** the type filter: on the page of pull requests always them */
+    const kind = (): Kind => (ctx.props.page === 'pulls' ? 'pull' : ui.type);
+    /** the cards the filters let through: issues, epics and open pull requests */
+    const shown = (v: DevelopView): Item[] => {
+        const t = ui.text.trim().toLowerCase(), k = kind();
+        const who = (to?: { pid: string }) => !ui.who || (ui.who === 'mine' ? to?.pid === v.me.pid : ui.who === 'none' ? !to : to?.pid === ui.who);
+        const text = (n: number, title: string) => !t || title.toLowerCase().includes(t) || `#${n}` === t || String(n) === t;
+        const inEpic = (of: number | undefined, self = 0) => ui.epic === '' || (ui.epic === 'none' ? !of || !epicOf(v, of) : of === ui.epic || self === ui.epic);
+        const cards = k === 'pull' ? [] : v.cards.filter((c) => (!k || c.type === k) && inEpic(c.of, c.type === 'epic' ? c.n : 0)
+            && (!ui.category || c.category === ui.category) && who(c.to) && text(c.n, c.title));
+        const pulls = k && k !== 'pull' || ui.category ? [] : v.pulls.filter((p) => inEpic(p.epic) && who(p.to) && text(p.n, p.title));
+        return [...cards.map(itemOf), ...pulls.map(pullItem)];
     };
     const epicOf = (v: DevelopView, n: number) => v.cards.find((c) => c.n === n && c.type === 'epic');
     const epics = (v: DevelopView) => epicSums(v).map((e) => e.epic);
 
     const typeTag = (t: WorkType) => <span class={`ad-tag ${TAG[t]}`}>{WORK_TYPE_NAMES[t]}</span>;
-    const tile = (v: DevelopView, c: Card) => {
-        const epic = c.of ? epicOf(v, c.of) : undefined;
+    /** one card: the same for an issue, an epic (with how far it has come) and a pull request */
+    const tile = (v: DevelopView, it: Item) => {
+        const c = it.card, p = it.pull;
+        const of = c?.of ?? p?.epic, epic = of ? epicOf(v, of) : undefined, sum = c?.type === 'epic' ? epicSum(v, c) : undefined;
+        const title = c?.title ?? p!.title, to = c?.to ?? p?.to;
+        const where = epic ? epic.title : of ? `Del av #${of}` : c ? CATEGORY_NAMES[c.category] : 'Ingen epic';
+        const movable = !!c && !v.readOnly;
         return (
-            <li key={c.n}>
-                <button class="ad-card dv-card" onClick={() => void openCard(c.n)} aria-label={`#${c.n} ${c.title}`}>
-                    <span class="dv-top">{typeTag(c.type)}<span>#{c.n}</span>{c.planned && <span class="ad-tag">Planerad</span>}{c.claude && <span class="ad-tag">Claude</span>}{c.pulls.length > 0 && <span class="dv-pr">PR #{c.pulls[0]}</span>}</span>
-                    <b>{c.title}</b>
-                    <span class="dv-meta"><span>{epic ? epic.title : c.of ? `Del av #${c.of}` : CATEGORY_NAMES[c.category]}{c.note ? ', från en lapp' : ''}</span><span>{c.to?.name ?? 'Inte tilldelad'}</span></span>
+            <li key={`${p ? 'p' : 'i'}${it.n}`} data-card={it.n}>
+                <button class={`ad-card dv-card${movable ? ' dv-movable' : ''}${sum ? ' dv-epiccard' : ''}`} aria-label={`${p ? 'Pull request' : ''} #${it.n} ${title}`}
+                    onPointerDown={(e: PointerEvent) => drag.down(e, it.n)} onClick={() => { if (!drag.dropped()) void openCard(it.n); }}>
+                    <span class="dv-top">
+                        {c ? typeTag(c.type) : <span class="ad-tag yellow">PR</span>}<span>#{it.n}</span>
+                        {p?.draft && <span class="ad-tag">Utkast</span>}{c?.planned && <span class="ad-tag">Planerad</span>}{c?.claude && <span class="ad-tag">Claude</span>}
+                        {c && c.pulls.length > 0 && <span class="dv-pr">PR #{c.pulls[0]}</span>}
+                    </span>
+                    <b>{title}</b>
+                    {sum && <span class="dv-sum">{bar(sum.share)}<small>{sum.done}/{sum.total} klara · {sum.said}</small></span>}
+                    <span class="dv-meta"><span>{sum ? (c!.checks ? `${c!.checks.total} delmål` : 'Epic') : where}{c?.note ? ', från en lapp' : ''}{p?.issues?.length ? `, för #${p.issues.join(', #')}` : ''}</span><span>{to?.name ?? 'Inte tilldelad'}</span></span>
                 </button>
             </li>
         );
     };
 
-    const column = (v: DevelopView, s: Status, cards: Card[]) => {
-        const all = cards.filter((c) => c.status === s).sort((a, b) => s === 'done' ? b.updated - a.updated : b.updated - a.updated);
+    const column = (v: DevelopView, s: Status, items: Item[]) => {
+        const all = items.filter((c) => c.status === s).sort((a, b) => b.updated - a.updated);
         const list = s === 'done' && !ui.moreDone ? all.slice(0, DONE_SHOWN) : all;
         return (
-            <section class={`dv-col${ui.column === s ? ' on' : ''}`} aria-label={STATUS_NAMES[s]}>
+            <section class={`dv-col${ui.column === s ? ' on' : ''}`} aria-label={STATUS_NAMES[s]} data-status={s}>
                 <h2>{STATUS_NAMES[s]} <i>{all.length}</i></h2>
                 {list.length ? <ul>{list.map((c) => tile(v, c))}</ul> : <p class="ad-none">Inget här.</p>}
                 {list.length < all.length && <button class="ad-btn" onClick={() => { ui.moreDone = true; }}>Visa alla {all.length}</button>}
@@ -188,19 +220,6 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
     };
     /** an open pull request in a list, a link to GitHub */
     const pull = (p: PullCard) => <li><a class="dv-part" href={p.url} target="_blank" rel="noopener noreferrer"><span class="ad-tag purple">PR</span><span>{p.title} <i>#{p.n}</i></span><small>{p.draft ? 'Utkast' : 'Öppen'}</small></a></li>;
-    /** and on the page of them, with its epic and how that was found */
-    const pullCard = (v: DevelopView, p: PullCard) => {
-        const epic = p.epic ? epicOf(v, p.epic) : undefined;
-        const how = p.epic ? `Kopplad${p.how ? `: ${PULL_EPIC_HOW[p.how]}` : ''}.` : `Skriv ”Del av #” och epicens nummer i texten på GitHub, så kopplas den.`;
-        return (
-            <li class="ad-card ad-item" key={p.n}>
-                <div><p class="ad-title"><b>{p.title}</b><span class="ad-sub-text">#{p.n}</span></p><p class="ad-sub-text">{how}{p.draft ? ' Utkast.' : ''}</p></div>
-                {p.epic && <button class="ad-tag purple" onClick={() => void openCard(p.epic!)}>{epic ? short(epic.title) : `#${p.epic}`}</button>}
-                <a class="ad-btn" href={p.url} target="_blank" rel="noopener noreferrer">Öppna på GitHub</a>
-            </li>
-        );
-    };
-
     const startNew = (type: WorkType, epic = 0) => {
         ui.making = true; ui.newType = type; ui.newTitle = ''; ui.newText = ''; ui.newChecks = ''; ui.newEpic = epic; ui.newPaths = ''; ui.error = ''; ui.note = '';
     };
@@ -271,6 +290,39 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
         </>;
     };
 
+    /** a pull request opened: its epic, the issues it names, whom it is assigned to; GitHub has the rest */
+    const pullDetail = (v: DevelopView, p: PullCard) => {
+        const epic = p.epic ? epicOf(v, p.epic) : undefined;
+        const named = (p.issues ?? []).map((n) => card(n)).filter((x): x is Card => !!x);
+        return (
+            <div class="dv-shade" onClick={(e: Event) => { if (e.target === e.currentTarget) shut(); }}>
+                <aside class="dv-detail" role="dialog" aria-modal="true" aria-label={`Pull request #${p.n} ${p.title}`}>
+                    <header class="dv-dhead">
+                        <span class="ad-tag yellow">PR</span>
+                        <a href={p.url} target="_blank" rel="noopener noreferrer">#{p.n} på GitHub</a>
+                        <button class="ad-x" onClick={shut} aria-label="Stäng">{icon('shut', 20)}</button>
+                    </header>
+                    <h2>{p.title}</h2>
+                    <p class="ad-sub-text">{p.draft ? 'Utkast' : 'Öppen, väntar på granskning'}{p.at ? ` · öppnad ${when(p.at)}` : ''}</p>
+                    {ui.note && <p class="ad-note" role="status">{ui.note}</p>}
+                    {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+                    <div class="dv-field"><b>Kolumn</b><p class="ad-sub-text">Pågår så länge den är öppen. Den lämnar tavlan när den slås ihop eller stängs på GitHub.</p></div>
+                    <label class="dv-field"><b>Tilldelad</b>
+                        <select disabled={ui.busy} onChange={(e: Event) => assign(p, (e.target as HTMLSelectElement).value)}>
+                            <option value="" selected={!p.to}>Ingen</option>
+                            {v.admins.map((a) => <option value={a.pid} selected={p.to?.pid === a.pid}>{a.name}{a.pid === v.me.pid ? ' (du)' : ''}</option>)}
+                        </select>
+                    </label>
+                    <div class="dv-field"><b>Epic</b>
+                        {p.epic ? <p><button class="ad-link" onClick={() => void openCard(p.epic!)}>{epic ? epic.title : `#${p.epic}`}</button><small> {p.how ? `(${PULL_EPIC_HOW[p.how]})` : ''}</small></p>
+                            : <p class="ad-sub-text">Ingen än. Skriv ”Del av #” och epicens nummer i texten på GitHub, så kopplas den.</p>}
+                    </div>
+                    {named.length > 0 && <div class="dv-field"><b>Issues den löser</b><ul class="ad-lines">{named.map(part)}</ul></div>}
+                </aside>
+            </div>
+        );
+    };
+
     const detail = (v: DevelopView, c: Card) => (
         <div class="dv-shade" onClick={(e: Event) => { if (e.target === e.currentTarget) shut(); }}>
             <aside class="dv-detail" role="dialog" aria-modal="true" aria-label={`#${c.n} ${c.title}`}>
@@ -296,7 +348,7 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
                         : <button class="ad-btn" disabled={ui.busy || v.readOnly} onClick={() => plan(c, true)}>Planera</button>}
                     <small>{c.planned ? 'Spelarna ser den på Planeras i Idéverkstan.' : 'Planera den, så ser spelarna den på Planeras i Idéverkstan.'}</small>
                 </div></div>}
-                <label class="dv-field"><b>Tilldelat</b>
+                <label class="dv-field"><b>Tilldelad</b>
                     <select disabled={ui.busy} onChange={(e: Event) => assign(c, (e.target as HTMLSelectElement).value)}>
                         <option value="" selected={!c.to}>Ingen</option>
                         {v.admins.map((a) => <option value={a.pid} selected={c.to?.pid === a.pid}>{a.name}{a.pid === v.me.pid ? ' (du)' : ''}</option>)}
@@ -337,19 +389,20 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
     );
 
     const board = (v: DevelopView) => {
-        const cards = shown(v);
+        const cards = shown(v), pulls = ctx.props.page === 'pulls';
         const pick = (e: Event) => (e.target as HTMLSelectElement).value;
         return <>
-            {epicStrip(v)}
+            {!pulls && epicStrip(v)}
             <div class="dv-filters">
-                <select aria-label="Typ" onChange={(e: Event) => { ui.type = pick(e) as '' | WorkType; }}>
-                    <option value="" selected={!ui.type}>Alla typer</option>
-                    {WORK_TYPES.filter((t) => t !== 'epic').map((t) => <option value={t} selected={ui.type === t}>{WORK_TYPE_NAMES[t]}</option>)}
-                </select>
-                <select aria-label="Kategori" onChange={(e: Event) => { ui.category = pick(e) as '' | Category; }}>
+                {!pulls && <select aria-label="Typ" onChange={(e: Event) => { ui.type = pick(e) as Kind; }}>
+                    <option value="" selected={!ui.type}>Allt</option>
+                    {WORK_TYPES.map((t) => <option value={t} selected={ui.type === t}>{WORK_TYPE_NAMES[t]}</option>)}
+                    <option value="pull" selected={ui.type === 'pull'}>Pull requests</option>
+                </select>}
+                {!pulls && <select aria-label="Kategori" onChange={(e: Event) => { ui.category = pick(e) as '' | Category; }}>
                     <option value="" selected={!ui.category}>Alla kategorier</option>
                     {(Object.keys(CATEGORY_NAMES) as Category[]).map((k) => <option value={k} selected={ui.category === k}>{CATEGORY_NAMES[k]}</option>)}
-                </select>
+                </select>}
                 <select aria-label="Epic" onChange={(e: Event) => { const x = pick(e); ui.epic = x === '' || x === 'none' ? x : Number(x); }}>
                     <option value="" selected={ui.epic === ''}>Alla epics</option>
                     <option value="none" selected={ui.epic === 'none'}>Utan epic</option>
@@ -361,7 +414,7 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
                     <option value="none" selected={ui.who === 'none'}>Inte tilldelade</option>
                     {v.admins.filter((a) => a.pid !== v.me.pid).map((a) => <option value={a.pid} selected={ui.who === a.pid}>{a.name}</option>)}
                 </select>
-                <input type="search" placeholder="Sök titel eller #nummer" aria-label="Sök issue" value={ui.text} onInput={(e: Event) => { ui.text = (e.target as HTMLInputElement).value; }} />
+                <input type="search" placeholder="Sök titel eller #nummer" aria-label="Sök" value={ui.text} onInput={(e: Event) => { ui.text = (e.target as HTMLInputElement).value; }} />
             </div>
             {segment('Kolumn', STATUSES.map((s) => [s, `${STATUS_NAMES[s]} ${cards.filter((c) => c.status === s).length}`] as const), ui.column, (s) => { ui.column = s; }, 'dv-coltabs')}
             <div class="dv-board">{STATUSES.map((s) => column(v, s, cards))}</div>
@@ -375,27 +428,23 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
             {done.length > 0 && <details class="ad-card"><summary>Klara epics ({done.length})</summary><ul class="ad-lines">{done.map((e) => part(e.epic))}</ul></details>}
         </>;
     };
-    const pullPage = (v: DevelopView) => {
-        const some = (title: string, list: PullCard[]) => list.length > 0 && <section class="ad-part"><h2>{title}</h2><ul class="ad-list">{list.map((p) => pullCard(v, p))}</ul></section>;
-        return v.pulls.length ? <>{some('Saknar epic', v.pulls.filter((p) => !p.epic))}{some('Med epic', v.pulls.filter((p) => p.epic))}</> : <section class="ad-card"><p class="ad-none">Inga öppna.</p></section>;
-    };
-
     return () => {
         const v = ui.view, page = ctx.props.page;
         const loose = v?.pulls.filter((p) => !p.epic).length ?? 0;
-        const sub = page === 'epics' ? 'De stora målen, med sina delmål och issues' : !v ? '' : page === 'dev' ? `Alla issues i ${v.repo}` : `${v.pulls.length} ${v.pulls.length === 1 ? 'öppen' : 'öppna'}${loose ? `, varav ${loose} utan epic` : ''}`;
+        const sub = page === 'epics' ? 'De stora målen, med sina delmål och issues' : !v ? '' : page === 'dev' ? `Issues, epics och pull requests i ${v.repo}` : `${v.pulls.length} ${v.pulls.length === 1 ? 'öppen' : 'öppna'}${loose ? `, varav ${loose} utan epic` : ''}`;
         const make = page === 'epics' ? 'epic' as const : 'story' as const;
         const top = head({ page, admin: true, sub, beside: v && !v.readOnly && page !== 'pulls' ? <button class="ad-btn main" onClick={() => startNew(make)}>{icon('plus')}{make === 'epic' ? 'Ny epic' : 'Nytt issue'}</button> : undefined });
         if (!v) return <>{top}<p class={ui.failed ? 'ad-error' : 'ad-none'} role={ui.failed ? 'alert' : undefined}>{ui.failed || 'Hämtar från GitHub …'}</p></>;
-        const opened = ui.open ? card(ui.open) : undefined;
+        const opened = ui.open ? card(ui.open) : undefined, openedPull = ui.open && !opened ? pullOf(ui.open) : undefined;
         return <>
             {top}
             {v.readOnly && <p class="ad-note">Tavlan läser från GitHub, några minuter i efterhand. Att flytta, skapa och ändra issues härifrån går när GitHub-nyckeln är inlagd. Tilldela går redan nu.</p>}
             {v.error && <p class="ad-error" role="alert">{v.error}</p>}
-            {!opened && ui.note && <p class="ad-note" role="status">{ui.note}</p>}
-            {!opened && !ui.making && ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
-            {page === 'dev' ? board(v) : page === 'epics' ? epicPage(v) : pullPage(v)}
+            {!opened && !openedPull && ui.note && <p class="ad-note" role="status">{ui.note}</p>}
+            {!opened && !openedPull && !ui.making && ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+            {page === 'epics' ? epicPage(v) : board(v)}
             {opened && detail(v, opened)}
+            {openedPull && pullDetail(v, openedPull)}
             {ui.making && newForm(v)}
         </>;
     };

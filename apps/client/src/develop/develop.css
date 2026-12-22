@@ -22,6 +22,18 @@
 .dv-top { display: flex; align-items: center; gap: 10px; }
 .dv-pr { margin-left: auto; font-size: 14px; }
 .dv-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.dv-sum { display: grid; gap: 8px; color: var(--mut); font-size: 14px; }
+.dv-sum .ad-gauge { margin: 0; }
+.dv-epiccard { border-left: 3px solid var(--pur); }
+
+/* Dragging a card to another column (drag.ts): held, lifted, the copy that follows, the column under it */
+.dv-movable { cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.dv-holding .dv-card { transform: scale(.98); box-shadow: 0 0 0 2px var(--pur); }
+.dv-lifted { opacity: .35; }
+.dv-ghost { position: fixed; z-index: 20; margin: 0; list-style: none; pointer-events: none; transform: rotate(2deg); cursor: grabbing; }
+.dv-ghost .dv-card { box-shadow: 0 12px 32px rgb(0 0 0 / .25); border-color: var(--pur); }
+.dv-col { border-radius: 16px; transition: background-color .12s, box-shadow .12s; }
+.dv-col.dv-over { background: var(--soft); box-shadow: 0 0 0 2px var(--pur); }
 
 .dv-whole { display: grid; gap: 16px; }
 .dv-whole h2 { font-size: 20px; }
