@@ -4,10 +4,11 @@
 //
 //   node --experimental-transform-types tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
+import { chance } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/garageDrives.ts';
 import { outAt, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
-import { layOut, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
+import { hasMail, layOut, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
@@ -17,6 +18,8 @@ import { townTileIds } from './midblocks.ts';
 const r2 = ([x, z]: readonly [number, number]): [number, number] => [Math.round(x * 100) / 100, Math.round(z * 100) / 100];
 
 type XZ = [number, number];
+/** Nor does one go on that hardly crosses the edge but runs along it (the sine of the angle between them). */
+const ACROSS = 0.25;
 /** A way over the edge comes from no house farther from it than this, and meets no garden farther in (m). */
 const NEAR = 60;
 type Left = { s: Strip; from: string; to: string };
@@ -40,10 +43,11 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         if (to !== id && tiles.has(to)) left.push({ s: { ...s }, from: id, to });
         return false;
     }).map((g) => g.plot);
-    const taken = new Set<string>(), joined = new Map<string, { from: string; to: string; rest: Strip[] }>();
+    const taken = new Map<string, Strip[]>(), joined = new Map<string, { from: string; to: string; rest: Strip[] }>();
     for (const { s, from, to } of left) {
         const n = tiles.get(to)!, d = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, key = String(outAt(s.b));
-        if (joined.has(key)) continue;
+        const on = Math.min(Math.abs(s.b[0] - n.t.bounds.minX), Math.abs(s.b[0] - n.t.bounds.maxX)) < 0.05 ? 0 : 1;
+        if (joined.has(key) || Math.abs(s.b[on]! - s.a[on]!) / d < ACROSS) continue;
         // (a hair's breadth in, where it is this tile's to say)
         const b: [number, number] = [s.b[0] + ((s.b[0] - s.a[0]) / d) * 0.02, s.b[1] + ((s.b[1] - s.a[1]) / d) * 0.02], way = toStreet({ ...s, b }, n.site.near(b[0], b[1], 45), n.t.bounds, n.plots);
         if (!way || way === 'hedge' || way.some((w) => w.open)) continue;
@@ -52,11 +56,15 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         joined.set(key, { from, to, rest: rest.map((w, i) => ({ a: r2(i ? w.a : s.b), b: r2(w.b), w: w.w, kind: w.kind, v: w.v, ...(w.paving ? { paving: w.paving } : {}), ...(i ? {} : { over: 'a' as const }) })) });
     }
     // then those that are taken: a way that could go two ways goes the first
-    for (const id of new Set([...joined.values()].map((j) => j.from))) lay(id, (s) => {
+    for (const id of new Set([...joined.values()].map((j) => j.from))) for (const g of lay(id, (s) => {
         const at = outAt(s.b), key = String(at), j = joined.get(key);
-        if (j) { joined.delete(key); taken.add(key); of(id).out.push(at); of(j.to).in.push(...j.rest); }
+        if (j) { joined.delete(key); taken.set(key, j.rest); of(id).out.push(at); of(j.to).in.push(...j.rest); }
         return taken.has(key);
-    });
+    })) {
+        // its mailbox, which the garden has by the last way out of it, stands by the street too
+        const last = g.strips[g.strips.length - 1], rest = last?.over === 'b' && g.strips.some((s) => s.kind === 'path') && hasMail(g.id) && !tiles.get(id)!.t.buildings.find((b) => b.id === g.id)?.garden && taken.get(String(outAt(last.b)));
+        if (rest) rest[rest.length - 1]!.mail = chance(g.id, 'mailcol');
+    }
     return out;
 }
 

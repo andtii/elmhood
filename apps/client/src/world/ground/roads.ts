@@ -389,7 +389,7 @@ const EARTH = tint('#7f7c62');
 
 /** Draped ribbon along a polyline (mitred joints, round end discs), world-space texture. `worn`: it wears out at its first point, its last. */
 export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95, worn?: readonly [boolean, boolean], over?: 'a' | 'b') {
-    if (over) pts = pastEdge(pts, width, over);
+    if (over) pts = pastEdge(g, pts, width / 2, over);
     const hw = width / 2, P: XZ[] = [], ends = [pts[0], pts[pts.length - 1]].filter((_, k) => worn?.[k]);
     const wear = ends.length ? Math.min(WEAR, lengthOf(pts) * WEAR_SHARE / ends.length) : 0;
     /** how much of its width is left at a point */
@@ -420,9 +420,10 @@ export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lif
 const lengthOf = (pts: readonly XZ[]) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
 
 /** The line with its end at the tile's edge drawn on over it, as far as a way that crosses it at a slant is wide there: what is outside is cut away. */
-function pastEdge(pts: readonly XZ[], width: number, end: 'a' | 'b'): XZ[] {
+function pastEdge(g: Grid, pts: readonly XZ[], hw: number, end: 'a' | 'b'): XZ[] {
     const p = end === 'a' ? [...pts].reverse() : [...pts], q = p[p.length - 1], d = dir(p[p.length - 2], q);
-    p[p.length - 1] = [q[0] + d[0] * width, q[1] + d[1] * width];
+    const x = q[0] - g.origin[0], size = (g.n - 1) * g.step, [out, by] = Math.min(Math.abs(x), Math.abs(x - size)) < 0.05 ? d : [d[1], d[0]], on = (hw * Math.abs(by)) / Math.max(0.1, Math.abs(out)) + 0.05;
+    p[p.length - 1] = [q[0] + d[0] * on, q[1] + d[1] * on];
     return end === 'a' ? p.reverse() : p;
 }
 
