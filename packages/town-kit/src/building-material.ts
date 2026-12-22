@@ -5,6 +5,7 @@
 import { BackSide, Color, MeshStandardMaterial, type MeshStandardMaterialParameters } from 'three';
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { SEEN_GLSL } from './seen-facade.ts';
+import { LIFE_GLSL } from './window-life.ts';
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 facadeA;
@@ -57,6 +58,7 @@ void fRoom(float n, vec2 gp, float shade) {
 
 ${SHOPS_GLSL}
 ${SEEN_GLSL}
+${LIFE_GLSL}
 // Bricks (0.25 x 0.077 m with the joints) at (u, v) on a wall of this colour: fades to their mean far away.
 vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed) {
   float row = floor(v / 0.077);
@@ -96,7 +98,9 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   vec3 gc = vec3(0.022, 0.026, 0.03) * (0.7 + 0.6 * rnd);
   float valance = step(0.5, rnd) * step(0.84, gp.y) * (1.0 - step(2.5, mull) * 1.0);
   float sides = step(0.78, rnd) * (step(gp.x, 0.13) + step(0.87, gp.x));
-  gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.5 + 0.5 * fH1(rnd * 91.0)), clamp(valance + sides, 0.0, 1.0) * 0.8);
+  vec2 held = vec2(clamp(valance + sides, 0.0, 1.0), 0.0);
+  if (fHomes < 0.5) gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.5 + 0.5 * fH1(rnd * 91.0)), held.x * 0.8);
+  else held = inGlass > 0.0 ? fLife(vec2(p.x, p.y - gy0), gw, gy1 - gy0, rnd, px, gc) : vec2(0.0);
   gc *= mix(0.55, 1.0, smoothstep(0.0, 0.14, gy1 - p.y)); // recess shadow under the top frame
   float m = 0.0;
   float mfade = 1.0 - smoothstep(0.035, 0.09, px);
@@ -122,7 +126,7 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   glass = max(glass, inGlass * (1.0 - m));
   if (inGlass > 0.0 && uNight > 0.01) {
     fLit = 0.0;
-    fRoom(rnd, gp, 1.0 - 0.45 * clamp(valance + sides, 0.0, 1.0));
+    fRoom(rnd, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
     fLit *= inGlass * (1.0 - m);
   }
 }
@@ -145,13 +149,16 @@ float fRough = -1.0;
     vec2 gp = vFUV; // 0..1 across the pane
     vec3 gc = vec3(0.022, 0.026, 0.03) * (0.7 + 0.6 * seed);
     float curtain = step(0.5, seed) * step(0.86, gp.y) + step(0.8, seed) * (step(gp.x, 0.12) + step(0.88, gp.x));
-    gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.6 + 0.4 * fract(seed * 7.3)), clamp(curtain, 0.0, 1.0) * 0.8);
+    vec2 held = vec2(clamp(curtain, 0.0, 1.0), 0.0);
+    // (a home's says how wide and high it is)
+    if (vFC.x > 0.0) held = fLife(vec2(gp.x - 0.5, gp.y) * vFC, vFC.x * 0.5, vFC.y, seed, max(fwidth(gp.x) * vFC.x, fwidth(gp.y) * vFC.y), gc);
+    else gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.6 + 0.4 * fract(seed * 7.3)), held.x * 0.8);
     gc *= mix(0.55, 1.0, smoothstep(0.0, 0.12, 1.0 - gp.y));
     diffuseColor.rgb = gc;
     fGlass = 1.0;
     fRough = 0.08;
     fShare = uLitShare;
-    if (uNight > 0.01) fRoom(seed, gp, 1.0 - 0.45 * clamp(curtain, 0.0, 1.0));
+    if (uNight > 0.01) fRoom(seed, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
   } else if (fStyle == 11.0 || fStyle == 12.0) {
     // roofs: u along the ridge, v up the slope
     vec2 q = vFUV;
@@ -290,6 +297,7 @@ float fRough = -1.0;
       float H = doorU, gy = v - top;
       if (fStyle == 1.0 && H > 2.3 && (Lw * 0.5) * (1.0 - 1.75 / H) > 0.6) {
         float wv = H > 3.2 ? 1.0 : 0.85;
+        fHomes = 1.0;
         fWindow(vec2(u - Lw * 0.5, gy), vec3(0.38, 0.55, 0.55 + wv), 0.0, frame, casing, frameCol, casingCol,
                 1.0, px, fine, fH1(seed * 17.0), col, fGlass);
       }
@@ -368,6 +376,8 @@ float fRough = -1.0;
           if (r < prob) {
             float wy0 = sill, wy1 = min(wtop, lvH - 0.2);
             if (fStyle == 4.0 || fStyle == 5.0) { wy1 = wtop; }
+            if (fStyle == 1.0) fSize(bi * 1.7 + edgeSeed * 9.1 + seed * 5.7, bay, hw, wy0, wy1, mull);
+            fHomes = fStyle < 2.5 || fStyle == 3.0 ? 1.0 : 0.0;
             if (wy1 - wy0 > 0.4) {
               if (fStyle == 1.0 || fStyle == 2.0 || fStyle == 3.0) { // sill (fönsterbleck) with a soft shadow under it
                 float sy = wy0 - casing;
@@ -458,6 +468,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-8';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-9';
   return mat;
 }

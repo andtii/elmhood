@@ -194,7 +194,7 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
     w.block(a - hw - CASING, a + hw + CASING, kind === 'window' ? y - CASING : y, top + CASING, 0, 0.045, look.trim);
     if (kind === 'window') {
       const n = o.panes ?? 1, seed = chance(b.id, `op${k}`);
-      w.pane(a - hw, a + hw, y, top, 0.066, seed);
+      w.pane(a - hw, a + hw, y, top, 0.066, seed, true);
       for (let i = 1; i < n; i++) { const x = a - hw + (o.w * i) / n; w.rect(x - 0.045, x + 0.045, y, top, 0.09, look.trim); }
       if (o.bars) w.rect(a - hw, a + hw, y + o.h * 0.62, y + o.h * 0.62 + 0.05, 0.09, look.trim);
       w.block(a - hw - CASING - 0.02, a + hw + CASING + 0.02, y - CASING - 0.03, y - CASING + 0.02, 0, 0.08, look.trim);
