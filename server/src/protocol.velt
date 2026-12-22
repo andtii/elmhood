@@ -13,7 +13,7 @@ export type { Bike } from "../../packages/protocol/src/bikes";
 export type { Board, BoardTable, BallRack, BoardsFile, GameKind, GameResult, GamesSave, SavedRound, SavedGolfer, SavedGame } from "../../packages/protocol/src/games";
 export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfMsg, GolfWind, ThrowStyle } from "../../packages/protocol/src/discgolf";
 export type { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "../../packages/protocol/src/minigolf";
-export type { Court, CourtAction, CourtMsg, CourtOutMsg } from "../../packages/protocol/src/court";
+export type { Court } from "../../packages/protocol/src/court";
 export type { MatchAction, MatchMsg, MatchOutMsg, SavedMatch } from "../../packages/protocol/src/match";
 export type { PoolCard, PoolMsg, PoolSeat, PoolShot, PoolSpot } from "../../packages/protocol/src/pool";
 export type { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "../../packages/protocol/src/shuffle";

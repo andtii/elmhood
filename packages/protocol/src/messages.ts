@@ -13,7 +13,6 @@ import type { BikeMsg, BikesMsg } from './bikes.ts';
 import type { GameKind } from './games.ts';
 import type { GolfMsg, GolfCardMsg } from './discgolf.ts';
 import type { MiniMsg, MiniCardMsg } from './minigolf.ts';
-import type { CourtMsg, CourtOutMsg } from './court.ts';
 import type { MatchMsg, MatchOutMsg } from './match.ts';
 import type { PoolMsg, PoolCardMsg } from './pool.ts';
 import type { ShufMsg, ShufCardMsg } from './shuffle.ts';
@@ -107,7 +106,6 @@ export type ClientMessage =
   | BikeMsg                                         // getting on and off a bicycle (bikes.ts)
   | GolfMsg                                         // disc golf: a throw, where it came to rest (discgolf.ts)
   | MiniMsg                                         // bangolf: a putt, where it stopped (minigolf.ts)
-  | CourtMsg                                        // badminton: a pad to the host, a frame from it, the end (court.ts)
   | MatchMsg                                        // a match the server runs: what we hold (match.ts)
   | PoolMsg                                         // pool: a shot, the computer's strength (pool.ts)
   | BkMsg                                           // basket: a shot, the game, the computer, the team (basket.ts)
@@ -146,7 +144,6 @@ export type ServerMessage =
   | RosterMsg                                       // the town map: every player (only while your map is open)
   | GolfCardMsg                                     // disc golf: your round's card, when it changes (discgolf.ts)
   | MiniCardMsg                                     // bangolf: your round's card, when it changes (minigolf.ts)
-  | CourtOutMsg                                     // badminton: a pad or a frame from the other player (court.ts)
   | MatchOutMsg                                     // a match the server runs: who sits where, a frame, the end (match.ts)
   | PoolCardMsg                                     // pool: your table's card, or the one you watch (pool.ts)
   | BkCardMsg                                       // basket: your hoop's card, or the one you watch (basket.ts)

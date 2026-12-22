@@ -6,7 +6,7 @@
 //
 // Written as plain TypeScript that the Velt server compiles too (like chat.ts).
 import type { SavedMatch } from './match.ts';
-import { courtProblem, COURT_PLAYERS, type Court } from './court.ts';
+import { courtProblem, type Court } from './court.ts';
 import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
 import { MINI_PLAYERS } from './minigolf.ts';
 import { POOL_PLAYERS } from './pool.ts';
@@ -137,7 +137,7 @@ export function pingisFits(mode: number, people: number): number {
 
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
-  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isMatch(kind) ? matchSeats(kind) : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : kind == 'basket' ? BK_PLAYERS : kind == 'bowling' ? BOWL_PLAYERS : kind == 'boule' ? BOULE_PLAYERS : 12;
+  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isMatch(kind) ? matchSeats(kind) : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : kind == 'basket' ? BK_PLAYERS : kind == 'bowling' ? BOWL_PLAYERS : kind == 'boule' ? BOULE_PLAYERS : 12;
 }
 
 /** A board read from a tile's games.json, or why it is refused. */

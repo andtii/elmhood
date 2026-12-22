@@ -13,4 +13,3 @@ export function sendPad<F>(wire: { send(m: ClientMessage): void }, seat: number,
     wire.send({ type: 'match', act: 'pad', n, d: padText(pad) });
     l.sent = pad; l.sentAt = now;
 }
-

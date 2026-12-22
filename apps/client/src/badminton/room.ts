@@ -5,19 +5,11 @@ import { build } from './hall.ts';
 import { badEvents, badSeats, badView } from './session.ts';
 import { badSound } from './sound.ts';
 import { BoxGeometry, CircleGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
-import { decodeLook, lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
-import { play } from '../games/state.ts';
-import { peers } from '../net/net.ts';
+import { lookFromSeed, type Board } from '@elmhood/protocol';
+import { lookFor } from '../games/flow.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
-import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { inKit } from '../court/Court.tsx';
 type Fig = ReturnType<typeof makeKullerAvatar> & { racket: Group; px: number; py: number; speed: number };
-
-const lookOf = (id: number): CharacterLook => {
-    if (id === play.myId) return savedLook() ?? DEFAULT_LOOK;
-    const p = peers.get(id);
-    return decodeLook(p?.look) ?? lookFromSeed(p?.name ?? String(id));
-};
 
 export function room(gl: T.WebGLRenderer, town: T.Scene, board: Board) {
     const parts = build(), hall = { group: parts.scene };
@@ -65,7 +57,7 @@ export function room(gl: T.WebGLRenderer, town: T.Scene, board: Board) {
         dropCast();
         castFor = key;
         for (const t of [0, 1]) {
-            const look = inKit(humans[t] ? lookOf(humans[t]!) : lookFromSeed(`badminton-${board.id}-${t}`), t);
+            const look = inKit(humans[t] ? lookFor(humans[t]!, String(humans[t])) : lookFromSeed(`badminton-${board.id}-${t}`), t);
             const a = makeKullerAvatar(look, undefined, t * 0.3);
             const r = racket(t);
             a.group.add(r);
