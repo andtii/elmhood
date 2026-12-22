@@ -90,6 +90,16 @@ function crossing(k: Kit) {
         }
     }
 
+    // A little platform sign outside the sloping right edge. Its posts stand on the table.
+    const boardX = 1.15, boardY = 1.82, turn = -0.4;
+    for (const side of [-1, 1]) {
+        const x = boardX + side * 0.17 * Math.cos(turn), y = boardY + side * 0.17 * Math.sin(turn);
+        m.block(oak, at(x, y, 0.141), [0.049, 0.474, 0.049], [0, turn, 0]);
+        m.block(ink, at(x, y, -0.031), [0.094, 0.13, 0.094]);
+    }
+    m.block(ink, at(boardX, boardY, 0.348), [0.562, 0.246, 0.051], [0, turn, 0]);
+    k.sign(boardX + 0.03 * Math.sin(turn), boardY - 0.03 * Math.cos(turn), 0.242, 0.527, 0.212, 'Tåg', { bg: gold, fg: ink, turn });
+
     // Matching arrows: follow the lane or turn right up the little ramp.
     for (const aim of [0, k.hole.ways!.daring[0]!.aim]) for (const d of [1.48, 1.73, 1.98]) {
         for (const side of [-1, 1]) {
@@ -119,7 +129,9 @@ function crossing(k: Kit) {
     m.stick(iron, at(-1.595, 2.4, -0.1), at(-1.595, 2.4, 0.77), 0.026);
     for (const side of [-1, 1]) m.block(cream, at(-1.595, 2.36, 0.686), [0.41, 0.058, 0.03], [0, 0, side * 0.49]);
     const warning = k.bulbs(lights, { colours: ['#ff2613'], period: 0.44, size: 0.25 });
-    k.each(n => { warning.how = into(bar, n.t + 0.42) <= bar.on! + 0.5 ? 'blink' : 'off'; });
+    // Give the lamps two blinks before even the first movement of an arm.
+    const lead = 1.12;
+    k.each(n => { warning.how = into(bar, n.t + lead) <= bar.on! + lead + 0.18 ? 'blink' : 'off'; });
     k.when('mover', e => { if (e.i < 2) k.sound.bell(); });
 }
 
@@ -159,11 +171,12 @@ function railway(k: Kit) {
     const truck = k.mover(2, m => {
         m.block(ink, [0, -0.044, 0], [0.349, 0.029, 0.102]);
     }, visible);
-    const basket = k.part(m => {
+    const basket = k.part((m, glow) => {
         m.block(gold, [0, -0.01, 0], [0.352, 0.02, 0.286]);
         for (const side of [-1, 1]) {
             m.block('#f07917', [side * 0.154, 0.058, 0], [0.048, 0.123, 0.286]);
             m.block(cream, [side * 0.154, 0.124, 0], [0.054, 0.016, 0.298]);
+            glow.block('#ffedac', [side * 0.129, 0.084, 0], [0.006, 0.021, 0.236]);
         }
         m.block(red, [0, 0.044, 0.135], [0.335, 0.096, 0.018]);
         m.block(cream, [0, 0.094, 0.135], [0.345, 0.013, 0.025]);
@@ -201,13 +214,15 @@ function railway(k: Kit) {
         basket.position.y = -0.004 + 0.012 * loading;
         lights(u > 0 ? 0 : s);
         const aboard = n.since >= 0 && n.on(r.id) >= 0 && n.on('express:end') < 0;
+        // Keep the passenger lit in the shadow of the tunnel and on the bank.
+        if (aboard) k.fx.flash(here.at, '#ffe4b2', 0.045, 1);
         if (aboard && previous > t) {
             k.sound.hiss(0.7, 0.18, 2200, 1);
             for (const f of [440, 554, 660]) {
                 k.sound.tone(f, 0.23, 0.063, 'triangle', 0, 1.07);
                 k.sound.tone(f, 0.65, 0.074, 'triangle', 0.28, 1.12);
             }
-            k.fx.flash(here.at, '#ffb030', 0.5);
+            k.fx.sparks(here.at, { n: 9, colours: ['#ffb030', '#ffe4a0'], speed: 0.78, life: 0.29 });
         }
         if (aboard && previous < 0.5 && t >= 0.5 && t < 1) k.sound.crossing();
         previous = t;
