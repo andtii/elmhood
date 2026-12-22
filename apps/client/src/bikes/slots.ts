@@ -25,10 +25,13 @@ export function slotsIn(p: XZ, a: number): Slot[] {
     return out;
 }
 
+/** A stand of five hoops at `p` facing `a`, at height 0. */
+export const standAt = (p: XZ, a: number): Stand => ({ x: p[0], y: 0, z: p[1], a, slots: slotsIn(p, a) });
+
 /** Every stand of a tile, at height 0. */
 export function standsOf(t: GenTile, streets?: StreetData): Stand[] {
     const at: [XZ, number][] = [];
     for (const p of t.props) if (p.kind === 'bicycle_parking') at.push([p.p, p.a ?? 0]);
     for (const q of streets?.things ?? []) if (q.k === 'rack') at.push([q.p, q.a]);
-    return at.map(([p, a]) => ({ x: p[0], y: 0, z: p[1], a, slots: slotsIn(p, a) }));
+    return at.map(([p, a]) => standAt(p, a));
 }

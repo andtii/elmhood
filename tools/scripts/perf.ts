@@ -44,6 +44,7 @@ const SPOTS: Record<string, [number, number, number]> = {
     street: [380, -120, 0],        // Norra Esplanaden's houses and yards (+1_+0)
     gardens: [602, -452, 0],       // a street of houses nobody has detailed (+2_+1)
     works: [-167, 1045, 2.6],      // a works' yard, its walls and what stands there (-1_-5)
+    flats: [590, -95, 0.8],         // a lawn among flats nobody has made by hand, their yards round it (+2_+0)
     villas: [-1625, 1375, 0],      // the tile with the most houses (-7_-6)
     forest: [1125, -1625, 0],      // nothing but trees (+4_+6)
     discgolf: [530, 690, 0],       // the 9-hole disc golf course's first tee, in the wood (+2_-3)

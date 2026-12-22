@@ -337,7 +337,8 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         const now = performance.now();
         const route = world.with((w) => w.routeSignal(id, msg.to as i64, msg.data.length, now));
         if (route.type === "refused") {
-          await reply(ws, { type: "error", message: route.error });
+          const why = route.error;    // first: Velt 0.6.0 frees a field moved straight in beside `code`
+          await reply(ws, { type: "error", message: why, code: "signal" });
         } else if (route.type === "ok") {
           await reply(route.socket, { type: "signal", from: id as number, data: msg.data });
         }
@@ -427,7 +428,8 @@ async function handle(ws: WebSocket, id: i64, text: string, world: shared<Mutex<
         const now = performance.now();
         const r: ChatResult = world.with((w) => w.chat(id, msg.action, (msg.chat ?? -1) as i64, msg.text ?? "", now));
         if (r.error != "") {
-          await reply(ws, { type: "error", message: r.error, code: "chat" });
+          const why = r.error;    // first: Velt 0.6.0 frees a field moved straight in beside `code`
+          await reply(ws, { type: "error", message: why, code: "chat" });
         }
         const sends: Promise<void>[] = [];
         for (const s of r.to) {

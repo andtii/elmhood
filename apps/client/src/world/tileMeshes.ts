@@ -15,6 +15,7 @@ import { tileBins } from '../places/routine.ts';
 import { openings } from './gardens/ways.ts';
 import { garageCars } from '../parking/parked.ts';
 import type { Edges } from './gardens/overEdges.ts';
+import { withYards, withoutYards } from './flatYard.ts';
 import { drawGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
@@ -69,7 +70,9 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); } });   // (not those of a newer drawing)
     work.mass = null;
     // what stands on a pavement stands on it, for whatever places it (furniture, seats, the townsfolk's benches)
+    t.props = withoutYards(t.props);
     topProps(t, work.tops);
+    t.props = withYards(t.props, work.yards);
     const mesh = (p: Packed | null, material: Material | Material[], name: string, shadow: boolean) => {
         if (!p) return;
         const g = unpack(p), m = new Mesh(g, material);

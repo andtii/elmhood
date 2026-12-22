@@ -2,7 +2,7 @@
 // the gates, the roads, the parking and everything on the map. A guess of what is there, from the building's id. Pure.
 import { Color } from 'three';
 import { FacadeStyle, buildingFacade, chance, facadeStyle, freightContainer, gatesOf, goodsPack, palletStack, skip, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
-import { sampleGrid } from './terrain.ts';
+import { hasRoom } from './yardSpot.ts';
 import type { Site } from './site.ts';
 
 export type YardThing = { kind: 'container' | 'pallets' | 'goods' | 'skip'; x: number; z: number; /** the way its long side runs */ angle: number; k: number };
@@ -15,12 +15,10 @@ const COLOURS = ['#7c3a2d', '#2f5577', '#3f6148', '#8c8f8e', '#b0a897', '#a9562b
 const YARD = /^industrial$/, KEPT = /^(grass|forest|wood|parking|paved|bus_station|water|scrub|verge|meadow|pitch)$/;
 /** So far before a gate a lorry stands, and so wide (m). */
 const LORRY = 14, WIDE = 3;
-/** The ground under a thing is as level as this (m). */
-const LEVEL = 0.3;
 
 export function worksYards(t: GenTile, skipped: (id: string) => boolean, site: Site): YardThing[] {
-    const out: (YardThing & { r: number })[] = [], g = t.terrain[0];
-    if (!g || !t.areas.some((a) => YARD.test(a.kind))) return out;
+    const out: (YardThing & { r: number })[] = [];
+    if (!t.areas.some((a) => YARD.test(a.kind))) return out;
     for (const b of t.buildings) {
         if (skipped(b.id) || b.area < 250 || facadeStyle(b) !== FacadeStyle.Industrial) continue;
         const { cx, cz, len, wid } = b.obb, near = site.near(cx, cz, Math.hypot(len, wid) / 2 + 20), how = site.door(b), f = buildingFacade(b, how);
@@ -41,15 +39,10 @@ export function worksYards(t: GenTile, skipped: (id: string) => boolean, site: S
             }
             if (any) put++;
         }
-        /** Is there room for it: all of it on the yard, on level ground, and nothing else there. */
+        /** Is there room for it, off a lorry's way to a gate. */
         function free(it: YardThing): boolean {
-            const [hl, hw] = SIZE[it.kind], c = Math.cos(it.angle), s = Math.sin(it.angle), rad = Math.hypot(hl, hw), foot = sampleGrid(g!, it.x, it.z);
-            if (before(it.x, it.z, hl) || near.onRoad(it.x, it.z, rad + 0.8) || near.atBarrier(it.x, it.z, rad + 0.5) || near.onTrack(it.x, it.z, rad + 5) || out.some((q) => Math.hypot(q.x - it.x, q.z - it.z) < (hl > 2 || q.r > 2 ? q.r + rad : 1.35))) return false;
-            const { minX, maxX, minZ, maxZ } = t.bounds;
-            return near.points.every(({ it: p }) => Math.hypot(p[0] - it.x, p[1] - it.z) > rad + 0.8) && [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [0, 0]].every(([u, v]) => {
-                const x = it.x + c * u! * hl - s * v! * hw, z = it.z + s * u! * hl + c * v! * hw;
-                return x > minX && x < maxX && z > minZ && z < maxZ && !near.inHouse(x, z) && near.onArea(x, z, YARD) && !near.onArea(x, z, KEPT) && Math.abs(sampleGrid(g!, x, z) - foot) < LEVEL;
-            });
+            const half = SIZE[it.kind], big = half[0] > 2;
+            return !before(it.x, it.z, half[0]) && hasRoom(t, near, { ...it, half }, { land: (x, z) => near.onArea(x, z, YARD) && !near.onArea(x, z, KEPT), ways: 0.8, barriers: 0.5, points: 0.8, taken: out, gap: (r) => (big || r > 2 ? r : 0.35) });
         }
     }
     return out.map(({ r: _, ...it }) => it);

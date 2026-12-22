@@ -11,7 +11,7 @@ const MIC = VOICE.micKey.replace(/^Key/, '');
 const KEYS: [string, string][] = [
     ['Klick', 'styr med musen (Esc släpper)'], ['W', 'gå'], ['A / D', 'vänd'], ['S', 'vänd om'], ['Shift', 'spring'],
     ['Mellanslag', 'hoppa'], ['V', 'kameran: första / tredje person; i buss och tåg: se utifrån'], ['F', 'flyg (Mellanslag / C upp och ner)'],
-    ['E', 'hälsa och gester'], ['Q', 'ficklampan på / av, när det är mörkt'], ['R', 'plocka upp / kasta; på Idéväggen: flytta din lapp'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare); vid vattentornet: hissen, fallskärmen och vingarna'], [MIC, 'mikrofonen på / av: de som står nära (och de i ditt samtal) hör dig'], ['Enter', 'sök adress (i en chatt: skriv)'],
+    ['E', 'hälsa och gester'], ['Q', 'ficklampan på / av, när det är mörkt'], ['R', 'plocka upp / kasta; på Idéväggen: flytta din lapp'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare); vid vattentornet: hissen, fallskärmen och vingarna'], [MIC, 'mikrofonen på / av: de som står nära hör dig, i ett spel de som är med, i ett samtal de du ringt'], ['Enter', 'sök adress (i en chatt: skriv)'],
     ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['X, Z', 'vid ett tåg eller en buss: stig på, sätt dig'], ['L', 'spel: discgolf, kurragömma'], ['Y', 'radio: nästa kanal (och av)'], ['I', 'musik: spellistor, gillade låtar, kö'], ['J', 'gå med i en lek'], ['C', 'chatta med dem som står nära'], ['K', 'ändra figur'],
     ['Tågen', 'går efter Trafikverkets tider; godstågen finns inte i öppna data, så när de kommer är påhittat'],
     ['Discgolf', 'dra i bilden för att sikta, dra discen bakåt och släpp eller håll Mellanslag för kraftmätaren. Z / X vinkeln, 1–6 disc, F bakhand / forehand'],
@@ -21,7 +21,7 @@ const KEYS: [string, string][] = [
 ];
 const TOUCHES: [string, string][] = [
     ['Dra till vänster', 'gå'], ['Dra till höger', 'titta runt'], ['Hoppa', 'hoppa (flygande: upp)'], ['Spring', 'spring på / av'],
-    ['Mikrofonen', 'tryck: på (grön, de som står nära hör dig) / av'], ['Smilet', 'hälsa och gester'], ['Ficklampan', 'på / av: knappen kommer när det är mörkt'], ['Nära någon', 'Chatta: skriv till varandra'], ['Nära en cykel', 'Cykla: spaken styr, dra den bakåt för att bromsa'], ['Karta', 'hela staden, hoppa till någon'], ['Skärmen på Stortorget', 'gå fram till den: Öppna evenemang'], ['Vattentornet', 'hissen upp vid dörren; på taket fallskärm eller vingar: hoppa från kanten, spaken styr'],
+    ['Mikrofonen', 'tryck: på (grön: de som står nära hör dig, i ett spel de som är med) / av'], ['Smilet', 'hälsa och gester'], ['Ficklampan', 'på / av: knappen kommer när det är mörkt'], ['Nära någon', 'Chatta: skriv till varandra'], ['Nära en cykel', 'Cykla: spaken styr, dra den bakåt för att bromsa'], ['Karta', 'hela staden, hoppa till någon'], ['Skärmen på Stortorget', 'gå fram till den: Öppna evenemang'], ['Vattentornet', 'hissen upp vid dörren; på taket fallskärm eller vingar: hoppa från kanten, spaken styr'],
     ['Tågen', 'går efter Trafikverkets tider; godstågen finns inte i öppna data, så när de kommer är påhittat'],
     ['Discgolf', 'dra discen bakåt och släpp: längden är kraften, i sidled vinkeln; byt disc i väskan; hålets skylt öppnar protokollet'],
     ['Bräda', 'Välj bräda vid stället i skateparken; spaken styr och skjuter på, Hoppa: ollie (håll för högre), Trick: flip, Kliv av'],

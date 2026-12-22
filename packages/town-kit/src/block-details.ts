@@ -114,6 +114,23 @@ export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): { x: nu
   return [...(own ? [own] : []), ...worksGates(b, walls, door, aroundOf(b, site))].map(({ e, a }: Pick<Gate, 'e' | 'a'>) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2] }; });
 }
 
+/** Where the stairwell doors of a block of flats stand along wall `door`, the shader's own (`main`) among them. */
+function stairsAt(door: Edge, f: WallFacade): { at: number[]; main: number } {
+  const at: number[] = [], main = bayAt(door.L, door.L * (f.doorAt ?? 0.5), 2.7), n = Math.max(1, Math.round(door.L / 18));
+  for (let i = 0; i < n; i++) at.push(bayAt(door.L, (door.L * (i + 0.5)) / n, 2.7));
+  const near = at.findIndex((a) => Math.abs(a - main) < 9);
+  if (near < 0) at.push(main); else at[near] = main;
+  return { at, main };
+}
+
+/** The doors of a made-up block of flats that one can get out of: where each is and the way out of it. */
+export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number }[] {
+  const door = wallsOf(new MeshBuilder(), b).find((e) => e.i === f.doorEdge), { free } = aroundOf(b, site);
+  if (!door) return [];
+  const { at, main } = stairsAt(door, f);
+  return at.filter((a) => free(door, a, 1.4) && (a === main || (a >= 1.6 && a <= door.L - 1.6))).map((a) => { const [x, , z] = door.w.at(a, 0, 0); return { x, z, nx: door.w.n[0], nz: door.w.n[2] }; });
+}
+
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
   const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
   if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, roofMetal(id)); roofThings(m, b, style, wall); }
@@ -150,11 +167,8 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   if (style === FacadeStyle.Apartments) {
     const levels = Math.round(top / f.levelHeight), lh = f.levelHeight;
     // stairwell doors along the entrance side, each under a canopy
-    const at: number[] = [];
+    const { at, main } = door && !bare ? stairsAt(door, f) : { at: [], main: 0 };
     if (door && !bare) {
-      const main = bayAt(door.L, door.L * (f.doorAt ?? 0.5), 2.7), n = Math.max(1, Math.round(door.L / 18));
-      for (let i = 0; i < n; i++) at.push(bayAt(door.L, (door.L * (i + 0.5)) / n, 2.7));
-      if (!at.some((a) => Math.abs(a - main) < 9)) at.push(main); else at[at.findIndex((a) => Math.abs(a - main) < 9)] = main;
       for (const a of at) {
         if (a === main && !free(door, a, 1.4)) beside(door, a);
         if (a < 1.6 || a > door.L - 1.6 || !free(door, a, 1.4)) continue;
