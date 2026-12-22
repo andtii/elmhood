@@ -24,9 +24,9 @@ export const PARTS: readonly (readonly Step[])[] = [
     // the phone's page alone, but for the HUD; and MOVED
     ['hud', 'events', 'places', 'lobby', 'bus'],
 ];
-/** When every cabinet is opened, these (the pinball tables, the slowest to load) are opened by another part than the
- *  rest. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
-export const MOVED = { part: 4, games: ['anga', 'mockeln', 'platta'] };
+/** When every cabinet is opened, these (a pinball table, the slowest to load) are opened by another part than the
+ *  rest: as many as make the two about as long on a slow runner, where opening them all takes 130 s. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
+export const MOVED = { part: 4, games: ['anga'] };
 
 /** What is to run: the steps, and the games whose cabinets the arcade step opens (null: every one, but those in `not`). */
 export type Todo = { steps: Step[]; cabinets: string[] | null; not?: string[] };

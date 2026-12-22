@@ -576,7 +576,7 @@ Every pull request's CI plays the game in a real browser before it can be releas
 check` jobs run `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the `ok` check that
 `main` requires needs them. They are four side by side, each with a part of the steps (`--part 1`..`4`: `PARTS` in
 `tools/scripts/browser-steps.ts`), its own server and browsers: a new step goes in one of them, the shortest. (When every
-cabinet is opened the pinball tables are part 4's, `MOVED`.) A wait of real time is what a faster runner doesn't shorten: move the
+cabinet is opened a pinball table is part 4's, `MOVED`.) A wait of real time is what a faster runner doesn't shorten: move the
 page's clock on instead where it can be (`busSkipTo`), and open a page anew only when the step is about that.
 
 **A pull request runs only the steps its files need.** `RULES` in `tools/scripts/browser-steps.ts` (pure, tested) is
