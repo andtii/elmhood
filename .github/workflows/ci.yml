@@ -31,8 +31,17 @@ jobs:
       server: ${{ steps.jobs.outputs.server }}
     steps:
       - uses: actions/checkout@v4
+        # (The browser's and the server's jobs wait for this one.) The whole history, but of files only those it checks out:
+        # all but the heavy ones that nothing here reads
         with:
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/town/radio/
+            !/town/tiles/
+            !/news/*.jpg
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -62,8 +71,15 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@v4
+        # as in `plan`, with the news' pictures
         with:
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/town/radio/
+            !/town/tiles/
       - uses: actions/setup-node@v4
         with:
           node-version: 24
