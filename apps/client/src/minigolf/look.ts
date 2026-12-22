@@ -270,7 +270,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
     function drawRide(r: Ride, ways: Way[]) {
         const s = l.rides?.[r.id] ?? { as: 'gutter' as Track }, colour = s.colour ?? l.colours.accent, colour2 = s.colour2 ?? l.colours.top;
         if (s.as === 'none') return;
-        const half = (n: number) => sheet(Array.from({ length: n }, (_, i) => { const a = Math.PI + (i / (n - 1)) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024] as P2; }), 0.008);
+        const bowl = (n: number) => Array.from({ length: n }, (_, i): P2 => { const a = Math.PI + (i / (n - 1)) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024]; }), half = (n: number) => sheet(bowl(n), 0.008);
         ways.map((w) => (r.carry && r.until ? rest(w, r.until) : w)).forEach((w) => {
             const add = (g: T.BufferGeometry, c: string) => still.parts.push(painted(g, c));
             if (s.as === 'pipe') {
@@ -278,7 +278,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
                 // brass collars, close enough to show the way it goes
                 framesOf(w, 0.45).forEach(({ p, a, u }, i, all) => { const q = all[Math.min(all.length - 1, i + 1)]!.p.clone().sub(all[Math.max(0, i - 1)]!.p).normalize(); const g = new T.TorusGeometry(0.066, 0.0065, 6, 18); g.applyMatrix4(new T.Matrix4().makeBasis(a, u, q).setPosition(p)); add(g, i % 2 ? colour2 : colour); });
             } else if (s.as === 'gutter') add(swept(w, half(9), 0.05, true), colour);
-            else if (s.as === 'slide') { panes.parts.push(painted(swept(w, half(7), 0.05, true), clearGlass)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.008, 6, x, 0.026), 0.05, true), colour); }
+            else if (s.as === 'slide') { panes.parts.push(painted(swept(w, bowl(7), 0.07), clearGlass)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.009, 4, x, 0.026), 0.07, true), colour); }
             else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
             else {
                 rails(w, { colour, colour2 });
