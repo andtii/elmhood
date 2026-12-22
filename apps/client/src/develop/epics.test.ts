@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '@elmhood/protocol';
 import { epicSums } from './epics.ts';
 
-const card = (n: number, o: Partial<Card> = {}): Card => ({ n, title: `#${n}`, type: 'story', typeSet: true, category: 'ovrigt', status: 'backlog', note: false, claude: false, pulls: [], url: '', at: 0, updated: 0, ...o });
+const card = (n: number, o: Partial<Card> = {}): Card => ({ n, title: `#${n}`, type: 'story', typeSet: true, category: 'ovrigt', status: 'backlog', note: false, wish: false, planned: false, claude: false, pulls: [], url: '', at: 0, updated: 0, ...o });
 
 describe('how far the epics have come', () => {
     it('goes by the checklist, else by the issues; those done last', () => {

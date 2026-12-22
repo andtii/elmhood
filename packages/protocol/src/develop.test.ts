@@ -8,6 +8,7 @@ import { parentOf } from './prEpic.ts';
 import { sha256Hex } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import type { Via } from './signin.ts';
+import { NOTE_LABEL, PLANNED_LABEL } from './noteIssues.ts';
 
 const NOW = 1_800_000_000;
 const ORIGIN = 'https://elmhood.com';
@@ -146,11 +147,11 @@ function fakeGitHub(rows: GhIssueRow[], pulls: GhPullRow[] = [], prFiles: Record
     return gh;
 }
 
-async function world() {
+async function world(more: GhIssueRow[] = []) {
     const accounts = memoryAdminStore();
     const tasks = memoryAssignments();
     const store: DevelopStore = { ...accounts, ...tasks };
-    const gh = fakeGitHub([issue(1, 'Svamp i skogen'), issue(2, 'Tåget kraschar', { labels: [PROGRESS_LABEL] }), issue(3, 'PR', { pull_request: {} })], [pull(9, 'x', 'Önskan: #1')]);
+    const gh = fakeGitHub([issue(1, 'Svamp i skogen'), issue(2, 'Tåget kraschar', { labels: [PROGRESS_LABEL] }), issue(3, 'PR', { pull_request: {} }), ...more], [pull(9, 'x', 'Önskan: #1')]);
     const mails: [string, Mail][] = [];
     const fired: string[] = [];
     const claude: Claude = { start: async (text) => { fired.push(text); return 'https://claude.ai/code/session_x'; } };
@@ -239,6 +240,23 @@ test('moving and typing change labels and open or close the issue', async () => 
         `labels 1 +${PROGRESS_LABEL} -`, `labels 2 + -${PROGRESS_LABEL}`, 'close 2', 'open 2',
         'labels 1 +epic -', 'labels 1 +bug -epic',
     ]);
+});
+
+const WISHES = () => [issue(4, 'Lapp: Minigolf', { labels: [NOTE_LABEL] }), issue(5, 'Minigolf vid sjön', { body: 'Önskat i #4' })];
+
+test('planning: only a wish from Idéväggen (a note, or a part of one), and back off again', async () => {
+    const w = await world(WISHES());
+    const anna = await w.player('Anna', 'account', 'admin');
+    const cards = () => anna.get().then(async (r) => ((await r.json()) as DevelopView).cards);
+    const c4 = (await cards()).find((c) => c.n === 4)!, c1 = (await cards()).find((c) => c.n === 1)!;
+    assert.deepEqual([c4.wish, c4.planned, c1.wish], [true, false, false]);
+    assert.equal((await anna.post('/plan', { n: 4, on: true })).status, 200);
+    assert.equal((await anna.post('/plan', { n: 5, on: true })).status, 200);
+    assert.equal((await anna.post('/plan', { n: 4, on: true })).status, 200);       // planned already: nothing to do
+    assert.equal((await anna.post('/plan', { n: 1, on: true })).status, 400);       // not a wish
+    assert.equal((await anna.post('/plan', { n: 5, on: false })).status, 200);
+    assert.deepEqual(w.gh.done, [`labels 4 +${PLANNED_LABEL} -`, `labels 5 +${PLANNED_LABEL} -`, `labels 5 + -${PLANNED_LABEL}`]);
+    assert.equal((await cards()).find((c) => c.n === 4)!.planned, true);
 });
 
 test('assigning: only to admins, a mail and a notice in the game for them alone', async () => {
@@ -379,7 +397,7 @@ test('open pull requests on their epics: their own line, an issue they name, els
 });
 
 test('without a token the board reads, and only assigning (kept by the game) changes anything', async () => {
-    const w = await world();
+    const w = await world(WISHES());
     (w.gh as { canWrite: boolean }).canWrite = false;
     const anna = await w.player('Anna', 'account', 'admin');
     await w.player('Elsa', 'account', 'admin');
@@ -387,7 +405,7 @@ test('without a token the board reads, and only assigning (kept by the game) cha
     assert.equal(v.readOnly, true);
     assert.ok(v.cards.length > 0);
     assert.deepEqual(v.pulls.map((p) => p.n), [9]);
-    for (const [path, body] of [['/move', { n: 1, to: 'done' }], ['/create', { type: 'story', title: 'Något nytt' }], ['/check', { n: 1, i: 0, done: true }], ['/epic', { n: 1, epic: null }], ['/type', { n: 1, type: 'bug' }]] as const) {
+    for (const [path, body] of [['/move', { n: 1, to: 'done' }], ['/create', { type: 'story', title: 'Något nytt' }], ['/check', { n: 1, i: 0, done: true }], ['/epic', { n: 1, epic: null }], ['/type', { n: 1, type: 'bug' }], ['/plan', { n: 4, on: true }]] as const) {
         const r = await anna.post(path, body);
         assert.equal(r.status, 503, path);
         assert.equal(((await r.json()) as { error: string }).error, READ_ONLY);

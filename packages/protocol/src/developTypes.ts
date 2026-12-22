@@ -39,6 +39,10 @@ export type Card = {
     checks?: { done: number; total: number };
     /** a note from the game's notice board */
     note: boolean;
+    /** a player's wish: a note from Idéväggen, or a part of one ("Önskat i #n"); only a wish can be planned */
+    wish: boolean;
+    /** planned (the label `planerad`): the game's board Planeras shows it */
+    planned: boolean;
     /** a Claude session was started on it (the label `claude`) */
     claude: boolean;
     /** open pull requests that name it */

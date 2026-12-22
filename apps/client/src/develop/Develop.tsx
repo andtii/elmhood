@@ -102,6 +102,7 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
     };
     const move = (c: Card, to: Status) => void send('/move', { n: c.n, to }, `#${c.n} ligger nu i ${STATUS_NAMES[to]}.`);
     const setType = (c: Card, type: WorkType) => void send('/type', { n: c.n, type }, `#${c.n} är nu ${WORK_TYPE_NAMES[type].toLowerCase()}.`);
+    const plan = (c: Card, on: boolean) => void send('/plan', { n: c.n, on }, on ? `#${c.n} är planerad: spelarna ser den på Planeras.` : `#${c.n} är inte planerad längre.`);
     const assign = (c: Card, pid: string) => {
         const who = ui.view!.admins.find((a) => a.pid === pid);
         void send<{ mailed?: boolean }>('/assign', { n: c.n, pid: pid || null }, who ? `#${c.n} är tilldelat ${who.name}.` : `#${c.n} är inte tilldelat någon.`).then((r) => {
@@ -128,7 +129,7 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
         return (
             <li key={c.n}>
                 <button class="ad-card dv-card" onClick={() => void openCard(c.n)} aria-label={`#${c.n} ${c.title}`}>
-                    <span class="dv-top">{typeTag(c.type)}<span>#{c.n}</span>{c.claude && <span class="ad-tag">Claude</span>}{c.pulls.length > 0 && <span class="dv-pr">PR #{c.pulls[0]}</span>}</span>
+                    <span class="dv-top">{typeTag(c.type)}<span>#{c.n}</span>{c.planned && <span class="ad-tag">Planerad</span>}{c.claude && <span class="ad-tag">Claude</span>}{c.pulls.length > 0 && <span class="dv-pr">PR #{c.pulls[0]}</span>}</span>
                     <b>{c.title}</b>
                     <span class="dv-meta"><span>{epic ? epic.title : c.of ? `Del av #${c.of}` : CATEGORY_NAMES[c.category]}{c.note ? ', från en lapp' : ''}</span><span>{c.to?.name ?? 'Inte tilldelad'}</span></span>
                 </button>
@@ -289,6 +290,12 @@ export const Develop = component<{ page: 'dev' | 'epics' | 'pulls'; lost: () => 
                 <div class="dv-field"><b>Typ{!c.typeSet && <small> (gissad)</small>}</b><div class="ad-row">
                     {WORK_TYPES.map((t) => <button class={`ad-btn${c.type === t && c.typeSet ? ' on' : ''}`} aria-pressed={String(c.type === t)} disabled={ui.busy || v.readOnly || (c.type === t && c.typeSet)} onClick={() => setType(c, t)}>{WORK_TYPE_NAMES[t]}</button>)}
                 </div></div>
+                {c.wish && <div class="dv-field"><b>Idéväggen</b><div class="ad-row">
+                    {c.planned
+                        ? <button class="ad-btn" disabled={ui.busy || v.readOnly} onClick={() => plan(c, false)}>Ta bort från Planeras</button>
+                        : <button class="ad-btn" disabled={ui.busy || v.readOnly} onClick={() => plan(c, true)}>Planera</button>}
+                    <small>{c.planned ? 'Spelarna ser den på Planeras i Idéverkstan.' : 'Planera den, så ser spelarna den på Planeras i Idéverkstan.'}</small>
+                </div></div>}
                 <label class="dv-field"><b>Tilldelat</b>
                     <select disabled={ui.busy} onChange={(e: Event) => assign(c, (e.target as HTMLSelectElement).value)}>
                         <option value="" selected={!c.to}>Ingen</option>

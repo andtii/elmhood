@@ -13,8 +13,8 @@ import { cookieValue, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { staffOf, type AdminStore } from './admin.ts';
 import { checklistOf, DEVELOP_PATH, epicLineOf, isRepoPath, NEW_ISSUE, newIssueText, pathsOf, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type PullCard, type Status, type Task, type WorkType } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
-import { NOTE_LABEL } from './noteIssues.ts';
-import { DONE_LABEL, wishTitle } from './wishes.ts';
+import { NOTE_LABEL, PLANNED_LABEL } from './noteIssues.ts';
+import { DONE_LABEL, partOf, wishTitle } from './wishes.ts';
 import { namedIssues, parentOf, pickEpic } from './prEpic.ts';
 
 /** The label of an issue somebody is at. */
@@ -235,7 +235,8 @@ export function cardsOf(issues: GhIssueRow[], pulls: GhPullRow[], assigned: Assi
             n: i.number, title: wishTitle(i.title), type, typeSet: set, category: categoryOf(i.title, i.body), status: statusOf(i, named),
             ...(of !== undefined && of !== i.number ? { of } : {}),
             ...(list.length ? { checks: { done: list.filter((c) => c.done).length, total: list.length } } : {}),
-            note: labelNames(i).includes(NOTE_LABEL), claude: labelNames(i).includes(CLAUDE_LABEL), pulls: named,
+            note: labelNames(i).includes(NOTE_LABEL), wish: isWish(i), planned: labelNames(i).includes(PLANNED_LABEL),
+            claude: labelNames(i).includes(CLAUDE_LABEL), pulls: named,
             ...(to ? { to } : {}),
             url: i.html_url, at: Date.parse(i.created_at) || 0, updated: Date.parse(i.updated_at) || 0,
         };
@@ -408,6 +409,21 @@ async function move(c: Ctx): Promise<Response> {
     return jsonReply({ ok: true });
 }
 
+/** A player's wish: a note from Idéväggen, or a part of one (wishes.ts `partOf`). */
+const isWish = (i: Pick<GhIssueRow, 'body' | 'labels'>) => labelNames(i).includes(NOTE_LABEL) || partOf(i.body) !== undefined;
+
+/** {n, on}: plan a wish (the label `planerad`, AGENTS.md section 41), so the game's board Planeras
+ *  shows it, or take it off again. Only a wish can be planned. */
+async function plan(c: Ctx): Promise<Response> {
+    const i = await gotIssue(c);
+    if (i instanceof Response) return i;
+    const on = c.body.on === true;
+    if (on && !isWish(i)) return refuse(400, 'Bara önskningar från Idéväggen kan planeras.');
+    if (on === labelNames(i).includes(PLANNED_LABEL)) return jsonReply({ ok: true });
+    try { await c.gh.labels(i.number, on ? [PLANNED_LABEL] : [], on ? [] : [PLANNED_LABEL]); } catch { return NO_GITHUB(); }
+    return jsonReply({ ok: true });
+}
+
 /** {n, type}: the type's label, and no other type's. */
 async function setType(c: Ctx): Promise<Response> {
     const i = await gotIssue(c);
@@ -528,7 +544,7 @@ const GET: Record<string, Run> = { '': view, '/issue': one };
 export const READ_ONLY = 'Tavlan läser bara från GitHub tills GitHub-nyckeln är inlagd (se docs/design/develop.md).';
 /** what works without one: kept by the game, not on GitHub */
 const READS_ONLY_OK = new Set(['/assign']);
-const POST: Record<string, Run> = { '/move': move, '/type': setType, '/assign': assign, '/claude': claude, '/create': create, '/epic': setEpic, '/check': check };
+const POST: Record<string, Run> = { '/move': move, '/type': setType, '/assign': assign, '/claude': claude, '/create': create, '/epic': setEpic, '/check': check, '/plan': plan };
 
 /** Who is signed in (any way), for /mine and /seen: not only staff get an answer. */
 async function player(req: Request, store: Pick<AdminStore, 'session'>): Promise<PlayerRow | null> {
