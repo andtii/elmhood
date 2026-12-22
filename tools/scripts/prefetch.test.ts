@@ -23,19 +23,25 @@ test('closure follows static imports and takes their CSS', () => {
 });
 
 test('the game and what it loads, less what the page has already', () => {
-    assert.deepEqual(prefetchList(bundle, 'assets/index.js', 'src/Game.tsx'),
+    assert.deepEqual(prefetchList(bundle, 'assets/index.js', ['src/Game.tsx']),
         ['assets/Game.css', 'assets/Game.js', 'assets/net.js', 'assets/proto.js', 'assets/three.js']);
 });
 
 test('another page\'s entry sharing a file does not count as loaded', () => {
-    assert.ok(prefetchList(bundle, 'assets/index.js', 'src/Game.tsx').includes('assets/proto.js'));
+    assert.ok(prefetchList(bundle, 'assets/index.js', ['src/Game.tsx']).includes('assets/proto.js'));
 });
 
 test('no such module: nothing', () => {
-    assert.deepEqual(prefetchList(bundle, 'assets/index.js', 'src/Nothing.tsx'), []);
+    assert.deepEqual(prefetchList(bundle, 'assets/index.js', ['src/Nothing.tsx']), []);
 });
 
 test('Windows paths match too', () => {
     const win = bundle.map((c) => (c.fileName === 'assets/Game.js' ? { ...c, facadeModuleId: 'C:\\app\\src\\Game.tsx' } : c));
-    assert.equal(prefetchList(win, 'assets/index.js', 'src/Game.tsx').length, 5);
+    assert.equal(prefetchList(win, 'assets/index.js', ['src/Game.tsx']).length, 5);
+});
+
+test('a file loaded later within the game, asked for by name, comes with the files it asks for', () => {
+    const with_ = bundle.map((c) => (c.fileName === 'assets/rapier.js' ? { ...c, assets: ['assets/rapier.wasm'] } : c));
+    assert.deepEqual(prefetchList(with_, 'assets/index.js', ['src/Game.tsx', 'rapier/index.js']),
+        ['assets/Game.css', 'assets/Game.js', 'assets/net.js', 'assets/proto.js', 'assets/rapier.js', 'assets/rapier.wasm', 'assets/three.js']);
 });

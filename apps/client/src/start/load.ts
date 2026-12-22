@@ -6,7 +6,8 @@ import { signal } from 'sigx';
 import { watched } from '../version/watch.ts';
 import { keepHere, takeHere } from '../storage.ts';
 import { afterFailure, once } from './once.ts';
-import { aheadLink, gameFiles, shouldPrefetch } from './files.ts';
+import { aheadLink, gameFiles, inTurn, shouldPrefetch } from './files.ts';
+import { physicsAhead } from './physicsFile.ts';
 
 type GameModule = typeof import('../Game.tsx');
 
@@ -30,12 +31,18 @@ export function prefetchGame(after = 1000): void {
     setTimeout(() => {
         if (mod) return;
         const prefetch = document.createElement('link').relList?.supports?.('prefetch') ?? false;
-        for (const href of files) {
+        const fetchAhead = (href: string, done: () => void) => {
             const l = document.createElement('link');
+            l.onload = l.onerror = done;
             // crossOrigin: as the game's import() fetches them (Vite's own preloads too), so the browser uses what it has
             Object.assign(l, aheadLink(href, prefetch), { crossOrigin: '', fetchPriority: 'low', href });
             document.head.append(l);
-        }
+        };
+        // the scripts first: the game shows something with them, before the physics engine's binary, the largest, has come
+        const [first, last] = inTurn(files);
+        let left = first.length;
+        const then = () => { if (--left <= 0) for (const f of last.splice(0)) physicsAhead(f); };
+        for (const f of first) fetchAhead(f, then);
     }, after);
 }
 
