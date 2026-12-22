@@ -19,7 +19,9 @@ browser ──► Worker "elmhood" ──► static assets (apps/client/dist: th
 - A deploy that changes the server restarts it: `build.sh` writes a build id (the git trees of
   `server/` and the shared packages it imports, `town/roads.gen.json` and the Dockerfile) that `pnpm run deploy` passes as `SERVER_BUILD`, and the
   Worker restarts the running container on the next request when the id differs. Connected
-  players drop for a few seconds and reconnect. Client-only deploys keep the server running.
+  players drop for a few seconds and reconnect. Client-only deploys keep the server running, but every deploy resets the
+  Durable Object, so connections drop then too. It takes the new code at once (`code_update_strategy` in `wrangler.jsonc`;
+  by Cloudflare's default it may keep the old for five minutes).
   The id is in the image too, and the server says it in `/health` (`build`, with its road graphs' hashes, `roads` and
   `areas`): `pnpm release` waits, 10 minutes at most, until that is what it built, and fails when it isn't.
 - Velt's own Cloudflare adapter (`--host host-cloudflare`) can't host this server yet:
