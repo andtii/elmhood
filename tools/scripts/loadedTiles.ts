@@ -29,11 +29,11 @@ export function knownOf(root: string, t: { id: string; tx: number; ty: number })
     };
 }
 
-export type Loaded = { t: GenTile; streets?: StreetData; hand: Set<string>; looks?: HouseLooks };
-/** Tile `id` as the game has it, but for its lakes, clearings and benches; null where there is none. */
-export function loadedTile(root: string, id: string): Loaded | null {
+export type Loaded = { t: GenTile; streets?: StreetData; hand: Set<string>; taken: ReadonlySet<string>; looks?: HouseLooks };
+/** Tile `id` as the game has it, but for its lakes, clearings and benches; null where there is none. `fronts`: what the next one says of its strips (edgeWays.ts). */
+export function loadedTile(root: string, id: string, fronts?: Known['fronts']): Loaded | null {
     const dir = join(root, 'town/tiles', id), gen = json<GenTile>(join(dir, 'tile.gen.json'));
     if (!gen) return null;
     const known = knownOf(root, gen), hand = new Set(gen.buildings.filter((b) => known.hand(b.id)).map((b) => b.id));
-    return { t: asLoaded(gen, known.town, known), streets: json(join(dir, 'streets.gen.json')), hand, looks: known.looks };
+    return { t: asLoaded(gen, known.town, { ...known, fronts }), streets: json(join(dir, 'streets.gen.json')), hand, taken: known.taken, looks: known.looks };
 }
