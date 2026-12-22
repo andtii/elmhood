@@ -12,8 +12,8 @@ export const ACTIVE = 2;
 /** m a player may shuffle about and still count as standing still */
 const STILL_MOVE = 0.5;
 
-/** Where a player stood still from (server ms). */
-type Still = { x: number; z: number; since: number };
+/** Where a player stands still, since when (server ms), and whether a car has waited its full time for them there. */
+type Still = { x: number; z: number; since: number; waited: boolean };
 /** The tiles a road graph has lanes in, as a box of tile coordinates. */
 export type TileBox = { x0: number; x1: number; y0: number; y1: number };
 
@@ -64,7 +64,7 @@ export class People {
     for (const p of walkers) {
       seen.add(p.id);
       const s = this.still.get(p.id);
-      if (s === undefined || len2(p.x - s.x, p.z - s.z) > STILL_MOVE) this.still.set(p.id, { x: p.x, z: p.z, since: t });
+      if (s === undefined || len2(p.x - s.x, p.z - s.z) > STILL_MOVE) this.still.set(p.id, { x: p.x, z: p.z, since: t, waited: false });
     }
     if (this.still.size == seen.size) return;
     const gone: number[] = [];
@@ -92,6 +92,18 @@ export class People {
   stillFor(p: Spot): number {
     const s = this.still.get(p.id);
     return s === undefined ? 0 : this.now - s.since;
+  }
+
+  /** Whether a car has waited its full time for player `p` where they stand (forgotten once they move). */
+  waitedFor(p: Spot): boolean {
+    const s = this.still.get(p.id);
+    return s !== undefined && s.waited;
+  }
+
+  /** A car has waited its full time for player `p`, who stands still. */
+  waitedOut(p: Spot) {
+    const s = this.still.get(p.id);
+    if (s !== undefined) s.waited = true;
   }
 
   /** Whether any tile in `box` may have traffic now. */

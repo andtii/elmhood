@@ -63,6 +63,8 @@ export const DEADLOCK_WAIT = 3000; // ms: after this long, the car waiting longe
 // never stuck for good
 /** ms: a car waiting this long for someone standing still in its lane creeps on (and nudges them aside); one waiting at a crossing goes */
 export const PERSON_WAIT = 60000;
+/** ms: the cars after it wait this long for someone who still stands where the first one waited PERSON_WAIT for them */
+export const PERSON_AGAIN = 10000;
 /** ms: a car that has not moved for this long, farther than SPAWN_HIDDEN from every player, leaves */
 export const STUCK_GONE = 90000;
 /** ms: a car that has stood this long at a junction for the room past it goes before the others who want the same place */
@@ -489,10 +491,15 @@ export class Traffic {
     this.cars.delete(id);
   }
 
-  /** Car `c` has waited PERSON_WAIT for someone, and `o` has stood still that long: it goes on at walking pace. */
+  /** Car `c` has waited PERSON_WAIT for someone, and `o` has stood still that long: it goes on at walking pace. Those
+   *  that come after it wait PERSON_AGAIN, until `o` moves. */
   private waitedOut(c: Car, o: Spot): boolean {
     if (this.hurries(c)) return true;
-    return c.personAt >= 0 && this.now - c.personAt >= PERSON_WAIT && this.crowd.stillFor(o) >= PERSON_WAIT;
+    if (c.personAt < 0 || this.crowd.stillFor(o) < PERSON_WAIT) return false;
+    const waits = this.now - c.personAt;
+    if (waits < PERSON_WAIT) return waits >= PERSON_AGAIN && this.crowd.waitedFor(o);
+    this.crowd.waitedOut(o);
+    return true;
   }
 
   /**

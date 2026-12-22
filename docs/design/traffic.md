@@ -192,7 +192,8 @@ CPU.
   is within 5 m of the crossing's middle (at the kerb or on it), unless it would need more than
   4 m/s² to stop: then it goes on over. Someone who stands still (within 0.5 m) for a minute
   while a car waits for them is waited out: in the lane, the car creeps past at 1.5 m/s and its
-  collider nudges them aside; at a crossing or in a junction, it goes. Latency: the local player
+  collider nudges them aside; at a crossing or in a junction, it goes. The cars after it wait 10 s
+  (`PERSON_AGAIN`) for as long as they stand there; once they move they are waited for as anybody. Latency: the local player
   sees the car react about one round trip after stepping in. The 0.5 s extrapolation covers most
   of that, and the car's collider is the last resort (below).
 - **Props:** the server knows where every loose body lies at rest (`Bodies.resting`). A prop in
