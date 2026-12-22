@@ -227,3 +227,22 @@ test('the parts of several groups are one', () => {
     assert.deepEqual(joinParts([p, { ...p, late: [1, 0, 2], quickest: -1, error: 'x' }]), { here: 4, wanted: 6, lost: 2, inSize: 20, outSize: 10, snapshots: 8, late: [1, 4, 2], own: [2], steps: [], round: [0, 2], quickest: 8, out: [1, 1], in: [-1, -1], errors: 0, error: 'x' });
     assert.equal(joinParts([p, { ...p, quickest: 12 }]).quickest, 8);
 });
+
+test('one in eight drives a taxi while there is one in the rank, and says so', () => {
+    const cabs = readTownFile({ walk: grid(), ride: grid(), bikes: [], taxis: [[9, 1, 140, 1, 0]] });
+    const w: Ways = { town: cabs, walk: new Router(cabs.walk), ride: new Router(cabs.ride) };
+    let drivers = 0;
+    for (let n = 0; n < 24; n++) {
+        const p = new TestPlayer(`cab ${n}`, w, null, n);
+        let took = 0, far = 0, drove = false;
+        for (let i = 0; i < 15 * 60; i++) for (const m of p.step(1 / 15).send) {
+            if (m.type === 'bike') took = m.bike;
+            if (m.type === 'state' && m.state.anim === 'drive') { drove = true; far = Math.max(far, Math.hypot(m.state.vx, m.state.vz)); }
+        }
+        if (!drove) continue;
+        drivers++;
+        assert.equal(took, 9);
+        assert.ok(far > 10 && far < 13.9, `${far} m/s`);
+    }
+    assert.equal(drivers, 1);
+});

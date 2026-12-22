@@ -4,6 +4,7 @@
 import { wrapAngle } from '../../protocol/src/angle.ts';
 import { BIKE_CRUISE, JUMP_SPEED, PLAYER_GRAVITY, RUN_SPEED, WALK_SPEED } from '../../protocol/src/limits.ts';
 import type { ClientMessage, EntityState } from '../../protocol/src/messages.ts';
+import { DRIVE_ANIM } from '../../protocol/src/drive.ts';
 import { playerAt } from '../../protocol/src/playerState.ts';
 import { seededRandom } from '../../protocol/src/look.ts';
 import type { Net, Router } from '../../walk/src/net.ts';
@@ -12,6 +13,8 @@ import { round, type LoadTown, type StandingBike } from './town.ts';
 
 /** Of the players: how many ride a bicycle, jump about (about every JUMP_AFTER s), and leave and come back. */
 export const MIX = { riders: 0.1, jumpers: 0.2, leavers: 0.05 } as const;
+/** Of every so many players one drives a taxi, while there are any in the rank (all over town only); how fast (m/s: what one gets to between the bends), and how far they go. */
+const DRIVES_EVERY = 8, DRIVE = 11, FARE = 1500;
 const JUMP_AFTER = 120, LEAVE_AFTER = [60, 180] as const, AWAY = [10, 20] as const;
 /** The farthest the next place one walks to lies (m), and how far a rider goes. */
 const STROLL = 250, TRIP = 600;
@@ -30,6 +33,8 @@ export class TestPlayer {
     /** the points it goes between */
     private points: readonly number[];
     private bike: StandingBike | null = null;
+    /** what it rides is a taxi */
+    private taxi = false;
     private riding = false;
     private at: number;
     private path: Path | null = null;
@@ -52,6 +57,8 @@ export class TestPlayer {
         const r = this.rnd = seededRandom(`load ${seed}`), { town } = ways;
         const near = around ? town.bikes.filter((b) => Math.hypot(b[1] - around.x, b[3] - around.z) < Math.max(around.r, 150)) : town.bikes;
         if (r() < MIX.riders && near.length) this.bike = near[i % near.length]!;
+        const cab = around || i % DRIVES_EVERY !== DRIVES_EVERY - 1 ? undefined : town.taxis[Math.floor(i / DRIVES_EVERY)];
+        if (cab) { this.bike = cab; this.taxi = true; }
         this.net = this.bike ? town.ride : town.walk;
         this.router = this.bike ? ways.ride : ways.walk;
         const all = this.bike ? town.main.ride : town.main.walk;
@@ -75,7 +82,7 @@ export class TestPlayer {
 
     /** Somewhere to go: near enough to walk, if there is such a place. */
     private setOut() {
-        const { net, at } = this, far = this.bike ? TRIP : STROLL;
+        const { net, at } = this, far = this.taxi ? FARE : this.bike ? TRIP : STROLL;
         for (let i = 0; i < 40; i++) {
             const v = this.any();
             if (v === at || Math.hypot(net.x[v]! - net.x[at]!, net.z[v]! - net.z[at]!) > far) continue;
@@ -86,7 +93,7 @@ export class TestPlayer {
             this.goal = v;
             this.s = 0;
             this.back = false;
-            this.speed = this.bike ? BIKE_CRUISE : this.rnd() < 0.3 ? RUN_SPEED : WALK_SPEED;
+            this.speed = this.taxi ? DRIVE : this.bike ? BIKE_CRUISE : this.rnd() < 0.3 ? RUN_SPEED : WALK_SPEED;
             return;
         }
         this.still = 2;
@@ -142,8 +149,8 @@ export class TestPlayer {
             vy = JUMP_SPEED - PLAYER_GRAVITY * this.air;
             if (up <= 0) { up = 0; vy = 0; this.air = -1; }
         }
-        // on a bicycle a page says 'idle': the server knows who rides
-        const anim = this.bike ? 'idle' : v > 5 ? 'run' : v > 0 ? 'walk' : this.waving > 0 ? 'wave' : 'idle';
+        // on a bicycle a page says 'idle': the server knows who rides; in a taxi that it drives
+        const anim = this.taxi && this.riding ? DRIVE_ANIM : this.bike ? 'idle' : v > 5 ? 'run' : v > 0 ? 'walk' : this.waving > 0 ? 'wave' : 'idle';
         send.push({ type: 'state', state: this.state(v, vy, anim, up) });
         if (this.bike && !this.riding && !this.fresh) {
             this.riding = true;

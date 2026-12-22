@@ -1979,3 +1979,23 @@ A small passenger boat, made up, between Bökhult, Möckelns badplats and Diö (
 - A swimmer beside it climbs up on it as on a jetty (`decksAfloat`). A place on the boat isn't saved: a reload lands where one last stood on land.
 - After a change to the way: `route.test.ts` says where it is too near a shore, a jetty or the other boat, and whether it still keeps the timetable.
 - Dev, in any build: `?boat=600` has the boats 600 s further on in their round. `?probe=1` adds `__elmhood.boat()`.
+
+## 74. The taxis (core area `taxi`)
+
+Three taxis stand in a rank by the station, and whoever gets into one drives it (issue #796). Design, with what was measured: `docs/design/taxi.md`; trips for the townsfolk with pay are its next part (#827).
+
+| What | Where |
+|---|---|
+| The rank: where, which way, how many. Plain data, a guess of the place; moving it is `RANK` alone | `apps/client/src/taxi/rank.ts` |
+| What the taxi stops for: people and animals on its way or stepping into it, a zebra with somebody at it, a closed level crossing (pure) | `apps/client/src/taxi/ahead.ts` |
+| Driving it: the bicycle's going (`bikes/ride.ts`) with a car's numbers, a box cast ahead against what is solid, a ray under each axle, pulling out of the rank; tested in a Rapier world, and along the streets of the middle of town | `apps/client/src/taxi/car.ts`, `car.test.ts`, `streets.test.ts` |
+| What is round it in the loaded town: who is near, the zebras, the street's limit | `apps/client/src/taxi/around.ts`, `lanes.ts` |
+| Every taxi and where it is now, for the drawing (`traffic/Cars.tsx`, in the cars' own fleet), the bodies (`TaxiBodies.tsx`, `traffic/carBodies.ts`), the sounds and the townsfolk at the kerb | `apps/client/src/taxi/taxis.ts` |
+| The town's cars stop a car's length short of a driver, and don't take one for somebody at a zebra | `drives` in `packages/traffic/src/people.ts`, from the anim `drive` (`packages/protocol/src/drive.ts`) |
+
+- **Nobody is hit.** The car brakes by itself, whatever the driver does, for everybody `ahead.ts` is given. **Whatever new moves about in the town and can be met in a street goes into the physics' feeds** (section 13): that is where the taxi has them from. Who jumps out too near is pushed aside as by any car: no harm, no sound of a crash, no points. Never a reason to drive at anybody, and no player rides with another.
+- **To the server a taxi is a bicycle** (section 32), as a board is: its id is its bay. New is only that a ridden thing may be sent home from anywhere (`leaveAt` with its own id): a taxi left in a street drives back to the rank; left beside one it stands there until nobody has been near for 3 minutes. Nothing is kept.
+- **Driving:** W and S gas, brake and back, A and D (or where one looks) steer, Hoppa brakes, X gets out, V looks out of it, R "Till vägen" when it is stuck or the wrong way round. The street's own limit, never over 50; 30 through a junction, 15 in a yard, 7 on grass. It comes down in speed by itself when it is turned hard. Not in a game; the border and deep water stop it.
+- A lane too near something for a car is in `TIGHT` in `streets.test.ts`: the list only gets shorter.
+- `traffic-soak.ts --drivers 3` has such drivers among the town's cars; one in eight of a load test's players drives while there is a taxi left.
+- `?probe=1` adds `__elmhood.taxi()`. Try `?pos=58.4,-29.6,0.2` and press X.

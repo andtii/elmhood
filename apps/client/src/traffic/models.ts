@@ -70,6 +70,8 @@ const SPECS: CarSpec[] = [
         panes: [[1.65, 2.45], [2.53, 3.12]], doors: [1.45, 2.49, 3.3], handles: [2.25, 3.05],
     },
 ];
+/** The taxi among them: what a player drives too (taxi/). */
+export const TAXI = SPECS.findIndex((s) => s.taxi);
 /** How many of a length's cars have the first of its two shapes. */
 const FIRST = [0.64, 0.58, 0.88, 0.68];
 

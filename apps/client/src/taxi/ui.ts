@@ -1,0 +1,6 @@
+// What the HUD shows of the taxi one drives (TaxiHud.tsx), and its presses until the player takes them.
+import { signal } from 'sigx';
+
+/** `prompt`: what X does here; `road`: "Till vägen" is offered; `kmh`, `limit`: on the little plate; `held`: why it waits. */
+export const taxiUi = signal({ prompt: '' as '' | 'in' | 'out' | 'none', driving: false, road: false, kmh: 0, limit: 0, held: '' as '' | 'who' | 'train' | 'wall', fresh: false });
+export const taxiPress = { road: false };

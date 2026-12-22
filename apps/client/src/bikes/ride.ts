@@ -13,7 +13,10 @@ export const RIDE = {
     ahead: 1.3,              // rad: how far from its own way you can look while it turns
     hill: 2.2,               // how much slower up a slope (per rad)
     lean: 0.42,              // rad at most
+    round: 0,                // m: the tightest turn it can make (0: on the spot)
 };
+/** How something ridden or driven goes: a bicycle (RIDE), a car (taxi/car.ts). */
+export type RideKind = typeof RIDE;
 
 /** `stuck`: for how many ticks something has held it up. */
 export type Ride = { v: number; yaw: number; rate: number; stuck: number };
@@ -25,20 +28,20 @@ const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi 
 const to = (v: number, want: number, by: number) => (v < want ? Math.min(want, v + by) : Math.max(want, v - by));
 
 /** The aim, kept within what the bicycle can be looking at. */
-export const boundAim = (aim: number, yaw: number) => yaw + clamp(wrapAngle(aim - yaw), -RIDE.ahead, RIDE.ahead);
+export const boundAim = (aim: number, yaw: number, k: RideKind = RIDE) => yaw + clamp(wrapAngle(aim - yaw), -k.ahead, k.ahead);
 
-export function stepRide(r: Ride, i: RideInput, dt: number) {
-    const s = clamp(i.slope * RIDE.hill, -0.3, 0.6);
-    if (i.brake || (i.ahead < -0.1 && r.v > 0.05)) r.v = to(r.v, 0, RIDE.brake * dt);
-    else if (i.ahead < -0.1) r.v = to(r.v, -RIDE.back * -i.ahead, RIDE.accel * dt);
+export function stepRide(r: Ride, i: RideInput, dt: number, k: RideKind = RIDE) {
+    const s = clamp(i.slope * k.hill, -0.3, 0.6);
+    if (i.brake || (i.ahead < -0.1 && r.v > 0.05)) r.v = to(r.v, 0, k.brake * dt);
+    else if (i.ahead < -0.1) r.v = to(r.v, -k.back * -i.ahead, k.accel * dt);
     else if (i.ahead > 0.05) {
-        const want = (i.fast ? RIDE.sprint : RIDE.cruise) * Math.min(1, i.ahead) * (1 - s);
+        const want = (i.fast ? k.sprint : k.cruise) * Math.min(1, i.ahead) * (1 - s);
         // (from a run it keeps rolling rather than stops)
-        r.v = r.v > want ? to(r.v, want, RIDE.coast * 2 * dt) : to(r.v, want, RIDE.accel * (r.v < 3 ? 1.6 : 1) * (1 - s * 0.6) * dt);
-    } else r.v = to(r.v, 0, (RIDE.coast + Math.max(0, s) * 3) * dt);
-    if (r.v > i.block) r.v = Math.max(i.block, r.v - RIDE.crash * dt);
-    const most = Math.min(RIDE.turn, RIDE.grip / Math.max(0.1, Math.abs(r.v)));
-    const want = clamp(wrapAngle(i.aim - r.yaw) * RIDE.follow, -most, most);
+        r.v = r.v > want ? to(r.v, want, k.coast * 2 * dt) : to(r.v, want, k.accel * (r.v < 3 ? 1.6 : 1) * (1 - s * 0.6) * dt);
+    } else r.v = to(r.v, 0, (k.coast + Math.max(0, s) * 3) * dt);
+    if (r.v > i.block) r.v = Math.max(i.block, r.v - k.crash * dt);
+    const v = Math.abs(r.v), most = Math.min(k.turn, k.grip / Math.max(0.1, v), k.round ? v / k.round : 9);
+    const want = clamp(wrapAngle(i.aim - r.yaw) * k.follow, -most, most);
     r.rate = to(r.rate, want, 14 * dt);
     r.yaw = wrapAngle(r.yaw + r.rate * dt);
 }

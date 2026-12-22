@@ -5,6 +5,10 @@ import { bikeId, tileId, tileOfWorld, type Bike, type BikeMsg } from '@elmhood/p
 import { hashString } from '@elmhood/protocol';
 import { bikePlaces } from '@elmhood/town-kit';
 import { isBoardId } from '../skateboard/parks.ts';
+import { isTaxiId } from '../taxi/rank.ts';
+
+/** Whether a ridden thing's id (protocol bikes.ts) is a bicycle's: a board and a taxi have such ids too. */
+export const isBicycle = (id: number) => !isBoardId(id) && !isTaxiId(id);
 
 /** A place in a stand: where a bicycle stands, which way it faces, how it fits the ground; `bike`:
  *  one lives there. `id`: the place's, and that bicycle's. */
@@ -140,8 +144,8 @@ export function nearestBike(x: number, y: number, z: number, reach: number): { i
         if (e < d && Math.abs(p.y - y) < 1.5) { d = e; best = { id, x: p.x, y: p.y, z: p.z }; }
     };
     nearSlots(x, z, reach, (s) => { const id = standing(s); if (id) look(id, s); });
-    // (a board lying loose is skateboard/'s, not a bicycle)
-    for (const b of away.values()) if (!b.rider && !b.slot && !isBoardId(b.id)) look(b.id, b);
+    // (a board lying loose is skateboard/'s, a taxi taxi/'s)
+    for (const b of away.values()) if (!b.rider && !b.slot && isBicycle(b.id)) look(b.id, b);
     return best;
 }
 

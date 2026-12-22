@@ -23,6 +23,7 @@ test('Älmhult: a height everywhere, nearly all in one piece, people to place at
     for (const p of Object.values(PLACES)) assert.ok(t.main.walk.filter((v) => Math.hypot(t.walk.x[v]! - p.x, t.walk.z[v]! - p.z) < 40).length >= 20, `few ways at ${p.name}`);
     assert.ok(round(t.walk, t.main.walk, 5000, 5000, 40).length === 20);
     assert.ok(t.bikes.length >= 10);
+    assert.ok(t.taxis.length >= 2, "taxis near enough a point of the network to be got into");
     // the server lends one only to somebody beside it
     for (const [id, x, , z, v] of t.bikes) assert.ok(Math.hypot(bikeHomeX(id) - x, bikeHomeZ(id) - z) < 0.2 && Math.hypot(t.ride.x[v]! - x, t.ride.z[v]! - z) < 6);
 });

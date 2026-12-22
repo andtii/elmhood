@@ -8,6 +8,7 @@ export * from './limits.ts';
 export * from './playerState.ts';
 export * from './stateSend.ts';
 export * from './trains.ts';
+export * from './drive.ts';
 export * from './trainRun.ts';
 export * from './crossings.ts';
 export * from './trainGo.ts';

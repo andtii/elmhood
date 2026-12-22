@@ -1,0 +1,12 @@
+{
+  "title": "Kör taxi från stationen",
+  "text": "Tre gula taxibilar står vid stationen. Kliv in och kör vart du vill i stan. Bilen bromsar själv för alla som är i vägen.",
+  "date": "2026-12-22",
+  "wish": 796,
+  "at": {
+    "x": 58.4,
+    "z": -29.6,
+    "yaw": 0.2
+  },
+  "kind": "vehicle"
+}

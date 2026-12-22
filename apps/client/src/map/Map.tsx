@@ -43,7 +43,8 @@ import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
-import { bathPois, boatPois, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { RANK } from '../taxi/rank.ts';
+import { bathPois, boatPois, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
 import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
@@ -79,7 +80,7 @@ type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
-const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS, BATHS), mooseParkPoi(PARK, LAND)];
+const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS, BATHS), mooseParkPoi(PARK, LAND), taxiPoi(RANK)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */

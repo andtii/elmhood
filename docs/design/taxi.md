@@ -1,7 +1,8 @@
 # A taxi to drive (core area `taxi`)
 
 Wishes: #827 (a taxi zone where one becomes a taxi driver) and #796 (drive a car). One car answers both: whoever takes a
-taxi at the rank may just drive, or take trips. Status: **a design, nothing is built.** The numbers were measured on main
+taxi at the rank may just drive, or take trips. Status: the car, the rank, the braking and what the server knows are built (what
+became otherwise: "As built", last); the trips are not. The numbers were measured on main
 `110d1c61`..`1035ec5d`, 2026-12-22, in a Linux container with 4 cores unless it says otherwise; what is a guess says so.
 
 ## In short
@@ -184,3 +185,17 @@ chunk of their own, fetched when somebody sits down. While driving, the tick abo
 | May it leave Älmhult? | Yes, the roads are there. Trips only in Älmhult at first |
 | Guests too? | Yes: nobody is reached and nothing is kept by us |
 | Is money in the purse for this all right? | Yes, the same kronor as Liatorp's, no new kind |
+
+## As built (the car, #796)
+
+- **Three taxis, not four**: a lamp stands in the second of the four bays. They are close before and behind each other, so the taxi pulls out
+  into the lane by itself when somebody gets in, unless somebody or something is there.
+- **Left in a street it drives home at once.** The server's cars don't know of a car nobody sits in, and would go through it. Beside the
+  street it stays, as a bicycle. For that one line changed in `bikes.velt`: its own place may be given from anywhere.
+- **It comes down to 19 km/h by itself when it is turned hard**, and to 30 through a junction. Without it a taxi at 40 ran wide in every bend.
+- The seven places: five are gone now that it steers instead of being put along the lane. Two are left, and driving found one more, where something
+  stands closer to the lane than a car needs: the bicycle stand on the corner of Norra Esplanaden (232,-165), the flats' corner in Norra Parkgatan's bend
+  (257,-59) and the wall in the bend down to Köpmantunneln (34,-254). One steers round them, or backs. They are listed in `streets.test.ts`.
+- 11 km through the nine tiles round the station, on their real colliders, 60 starts: nothing else holds it up.
+- **The town's cars with three such drivers among them** (rush hour, each stopping in a lane or a junction every two minutes for up to a minute and a half;
+  12 seeds of 3 hours): the longest a car stood was 87 to 258 s, over the bound of 180 s in one of 12. Without drivers it is over it in 2 of 24.

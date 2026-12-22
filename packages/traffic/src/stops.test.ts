@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { buildGraph, type RoadsJson, type Graph } from './graph.ts';
 import { pick } from './motion.ts';
 import { Traffic, STOP_GAP, CREEP, PROP_WAIT, type Spot, type Thing } from './sim.ts';
+import { DRIVE_HALF_LEN } from '../../protocol/src/drive.ts';
 import { CarView, BRAKE, LEFT, RIGHT, type CarPose } from './view.ts';
 import type { CarSeg } from './motion.ts';
 
@@ -313,4 +314,34 @@ test('a player riding a train (rides) is seen but never stopped for', () => {
     if (c) minV = Math.min(minV, c.v);
   });
   assert.ok(minV > 13, `the car keeps its speed (min ${minV.toFixed(2)} m/s)`);
+});
+
+test('a car stops behind a player\'s car as behind any other, bumper to bumper', () => {
+  const g = buildGraph(road(600));
+  const tr = new Traffic(g, 1);
+  tr.spawning = false;
+  tr.place(CAR, 16, T0, northbound(g), 20, 13.9);
+  const taxi: Spot = { id: 1, x: 1.6, z: -200, vx: 0, vz: 0, drives: true };
+  let maxFront = 0;
+  const now = run(tr, [taxi], [], T0, 30, () => { maxFront = Math.max(maxFront, front(tr, CAR)); });
+  assert.equal(tr.cars.get(CAR)!.v, 0, 'it has stopped');
+  assert.ok(200 - DRIVE_HALF_LEN - maxFront > 1.3 && 200 - DRIVE_HALF_LEN - maxFront < 5, `room to the taxi's bumper: ${(200 - DRIVE_HALF_LEN - maxFront).toFixed(2)} m`);
+  taxi.z = -500;
+  run(tr, [taxi], [], now, 15, () => {});
+  assert.ok(front(tr, CAR) > 260, 'and drives on when it has gone');
+});
+
+test('somebody who drives past a zebra crossing isn\'t about to walk over it', () => {
+  const slowest = (drives: boolean) => {
+    const g = buildGraph(road(600, 200));
+    const tr = new Traffic(g, 1);
+    tr.spawning = false;
+    tr.place(CAR, 16, T0, northbound(g), 20, 13.9);
+    let least = Infinity;
+    // in the other lane, beside the crossing
+    run(tr, [{ id: 1, x: -2.6, z: -200, vx: 0, vz: 0, drives }], [], T0, 20, () => { const c = tr.cars.get(CAR); if (c) least = Math.min(least, c.v); });
+    return least;
+  };
+  assert.ok(slowest(false) < 0.1, 'it stops for one on foot');
+  assert.ok(slowest(true) > 10, 'not for one in a car');
 });

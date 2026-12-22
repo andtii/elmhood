@@ -12,6 +12,7 @@ import { PHONE, TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { traffic } from '../traffic/store.ts';
+import { taxis } from '../taxi/taxis.ts';
 import { heightAt } from '../world/terrain.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import type { Avatar } from '../player/avatar.ts';
@@ -33,7 +34,7 @@ import { mySeatKey } from '../seats/sitting.ts';
 import { benchPlace, MAKE_ROOM, seated, SIT_LIFT, toward } from './bench.ts';
 import type { Place } from '@elmhood/walk';
 import { tileData } from '../world/tileIndex.ts';
-import { tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
+import { DRIVE_ANIM, tileId, tileOfWorld, wrapAngle } from '@elmhood/protocol';
 import { folkNear, nearPush } from '../folksound/near.ts';
 import { snowmen, snowmanPush } from '../snowmen/state.ts';
 import { isSnowman } from '../snowmen/rules.ts';
@@ -113,14 +114,20 @@ export const Townsfolk = component((ctx) => {
         if (now - carsAt < 100) return;
         carsAt = now;
         nCars = 0;
+        const add = (x: number, z: number, yaw: number, v: number) => {
+            if (Math.hypot(x - me.position.x, z - me.position.z) > BUDGET.view + 40) return;
+            const c = cars[nCars] ??= { x: 0, z: 0, hx: 0, hz: 0, v: 0 };
+            nCars++;
+            c.x = x; c.z = z; c.hx = -Math.sin(yaw); c.hz = -Math.cos(yaw); c.v = v;
+        };
+        // the taxis players drive (taxi/)
+        const cabs = taxis(performance.now());
+        for (let i = 0; i < cabs.n; i++) { const c = cabs.list[i]!; if (c.driven) add(c.x, c.z, c.yaw, c.v); }
         const view = traffic.view;
         if (!view || traffic.mismatch) return;
         for (const id of view.cars.keys()) {
             if (!view.exact(id, now, pose)) continue;
-            if (Math.hypot(pose.x - me.position.x, pose.z - me.position.z) > BUDGET.view + 40) continue;
-            const c = cars[nCars] ??= { x: 0, z: 0, hx: 0, hz: 0, v: 0 };
-            nCars++;
-            c.x = pose.x; c.z = pose.z; c.hx = -Math.sin(pose.yaw); c.hz = -Math.cos(pose.yaw); c.v = pose.v;
+            add(pose.x, pose.z, pose.yaw, pose.v);
         }
     }
 
@@ -159,7 +166,7 @@ export const Townsfolk = component((ctx) => {
             if (Math.abs(right) > 0.8) return;
             out += (0.8 - Math.abs(right)) * (right > 0.05 ? -1 : 1);
         };
-        if (e.d < 6 && me.anim !== RIDE_ANIM) round(me.position.x, me.position.z);
+        if (e.d < 6 && me.anim !== RIDE_ANIM && me.anim !== DRIVE_ANIM) round(me.position.x, me.position.z);
         if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) round(o.x, o.z);
         return out > ASIDE ? ASIDE : out < -ASIDE ? -ASIDE : out;
     }

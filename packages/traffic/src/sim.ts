@@ -12,6 +12,7 @@
 import { type Graph, type Path, type Loops, tileKey, keyTx, keyTy, len2, densityOf, smallLoops, TILE_SPAN } from './graph.ts';
 import { type LocalTime, swedishTime, trafficFactor } from './clock.ts';
 import { type CarSeg, type Cursor, type Travel, type XZ, travel, pick, walk, pointOn, carLength, MODELS, COLOURS, mix } from './motion.ts';
+import { DRIVE_HALF_LEN, DRIVE_HALF_WID } from '../../protocol/src/drive.ts';
 import { People, type Spot, type TileBox, tileBox } from './people.ts';
 
 export { ACTIVE, type Spot } from './people.ts';
@@ -196,6 +197,11 @@ function need(p: Plan, v: number, D: number, V: number) {
   const allow = Math.sqrt(V * V + 2 * BRAKE_PLAN * Math.max(D, 0));
   if (allow < p.cap) p.cap = allow;
 }
+
+/** How far to each side somebody reaches (m): a person, or the car they drive. */
+function wideOf(o: Spot): number { return (o.drives ?? false) ? DRIVE_HALF_WID : PERSON; }
+/** How far short of their middle a car's front stops (m): of a person, or behind a car's bumper. */
+function shortOf(o: Spot): number { return (o.drives ?? false) ? DRIVE_HALF_LEN + GAP : STOP_GAP; }
 
 /** Can a car going `v` stop within `D` m without braking hard? */
 function gently(v: number, D: number): boolean {
@@ -641,7 +647,7 @@ export class Traffic {
       const dx = px[i] - c.x, dz = pz[i] - c.z;
       if (dx * dx + dz * dz > reach * reach) continue;
       const o = this.people[i];
-      const corridor = CAR_HALF_WIDTH + PERSON;
+      const corridor = CAR_HALF_WIDTH + wideOf(o);
       let along = this.ahead(c, o.x, o.z, corridor, true);
       // where they will be in a moment: someone stepping into the road
       const sp = len2(o.vx, o.vz);
@@ -650,7 +656,7 @@ export class Traffic {
       if (along < -1e8 || (later > -1e8 && later < along)) along = later;
       if (along < -1e8) continue;
       person = true;
-      const D = Math.max(along - half - STOP_GAP, 0);
+      const D = Math.max(along - half - shortOf(o), 0);
       const creep = this.waitedOut(c, o);
       need(p, v, D, creep ? CREEP : 0);
       if (!creep && D < nearest) { nearest = D; why = W_PERSON; }
@@ -680,7 +686,7 @@ export class Traffic {
     for (let i = 0; i < this.people.length; i++) {
       const o = this.people[i];
       if (len2(o.x - c.x, o.z - c.z) > d + 5) continue;
-      const along = this.ahead(c, o.x, o.z, CAR_HALF_WIDTH + PERSON, true);
+      const along = this.ahead(c, o.x, o.z, CAR_HALF_WIDTH + wideOf(o), true);
       if (along > -1e8 && along < d && !this.waitedOut(c, o)) return true;
     }
     if (this.hurries(c) || (c.propAt >= 0 && this.now - c.propAt >= PROP_WAIT)) return false;
@@ -700,6 +706,7 @@ export class Traffic {
     const nx = g.nodeX[L.node], nz = g.nodeZ[L.node];
     for (let i = 0; i < this.people.length; i++) {
       const o = this.people[i];
+      if (o.drives ?? false) continue; // on the road beside it, not about to cross
       if (len2(o.x - nx, o.z - nz) >= CROSS_NEAR && len2(o.x + o.vx * LOOK_AHEAD - nx, o.z + o.vz * LOOK_AHEAD - nz) >= CROSS_NEAR) continue;
       this.personWait = true;
       if (!this.waitedOut(c, o)) return true;
@@ -1022,8 +1029,8 @@ export class Traffic {
       if (this.crowd.stillFor(o) >= PERSON_WAIT) continue;
       for (const l of lanes) {
         project(P[l], o.x, o.z, this.pr);
-        if (this.pr.d >= Math.max(CAR_HALF_WIDTH + PERSON, P[l].half)) continue;
-        const at = this.pr.s - STOP_GAP;
+        if (this.pr.d >= Math.max(CAR_HALF_WIDTH + wideOf(o), P[l].half)) continue;
+        const at = this.pr.s - shortOf(o);
         if (at < out.gap) { out.gap = Math.max(at, 0); out.v = 0; }
       }
     }

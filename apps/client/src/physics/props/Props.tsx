@@ -15,6 +15,7 @@ import { heightAt } from '../../world/terrain.ts';
 import { onTick, alpha, stats } from '../loop.ts';
 import { debug, PROBE } from '../debug.ts';
 import { KINDS, propGeometry, type PropKind } from './kinds.ts';
+import { inRank } from '../../taxi/rank.ts';
 import { keepsOf, spawnsFor, type Spawn } from './spawn.ts';
 import { solidLater } from '../later.ts';
 import { props, addProp, removeProp, afterStep, createProp, hooks, type Prop } from './registry.ts';
@@ -105,7 +106,11 @@ export const Props = component((ctx) => {
             for (const [id, t] of tileData) {
                 if (spawned.has(id) || !mounted(id, true)) continue;
                 const list: Prop[] = [];
-                for (const s of spawnsFor(t, keepsOf(t, streetData.get(id)?.things))) { const p = create(world, s, id); if (p) list.push(p); }
+                for (const s of spawnsFor(t, keepsOf(t, streetData.get(id)?.things))) {
+                    if (inRank(s.x, s.z)) continue;   // (no cones under the taxis: taxi/rank.ts)
+                    const p = create(world, s, id);
+                    if (p) list.push(p);
+                }
                 spawned.set(id, list);
             }
             for (const [id, list] of spawned) {
