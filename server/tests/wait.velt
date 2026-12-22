@@ -63,10 +63,47 @@ export async function nextOf(ws: WebSocket, type: string): Promise<ServerMessage
   return null;
 }
 
+/** What the server answers with an error, whatever else it is doing: a state no client may send. */
+const ASK: string = JSON.stringify({ type: "state", state: { kind: "npc", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } });
+const ANSWER: string = "clients control players or vehicles";
+
+/** Something the server said, and how long into the listening it came (ms). */
+export interface Said {
+  at: number;
+  msg: ServerMessage;
+}
+
+/** All that `ws` hears in `ms` milliseconds. When they are over it asks the server something and reads up to the answer,
+ *  so nothing said before then is missed, and it doesn't wait for a message to see that the time is up: a server with
+ *  nothing new sends one every other second. */
+export async function allHeard(ws: WebSocket, ms: number): Promise<Said[]> {
+  const out: Said[] = [];
+  const t0 = performance.now();
+  const by = t0 + ms + WAIT_MS;
+  const ask = async () => {
+    await delay(ms as i64);
+    await ws.send(ASK);
+  };
+  const asked = ask();
+  while (true) {
+    const m = await received(ws, by, "the answer that ends the listening");
+    if (m == null) {
+      return out;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "error" && msg.message == ANSWER) {
+      break;
+    }
+    out.push({ at: performance.now() - t0, msg });
+  }
+  await asked;
+  return out;
+}
+
 /** Waits until the server has read all that `ws` has sent: a state no client may send is answered with
  *  an error. The other errors that came before it; what else it says meanwhile is skipped. */
 export async function settled(ws: WebSocket): Promise<string[]> {
-  await ws.send(JSON.stringify({ type: "state", state: { kind: "npc", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  await ws.send(ASK);
   const errors: string[] = [];
   const by = soon();
   while (true) {
@@ -77,7 +114,7 @@ export async function settled(ws: WebSocket): Promise<string[]> {
     }
     const msg = decodeServer(m.text);
     if (msg.type === "error") {
-      if (msg.message == "clients control players or vehicles") {
+      if (msg.message == ANSWER) {
         return errors;
       }
       errors.push(msg.message.clone());
