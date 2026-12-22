@@ -14,11 +14,8 @@ const LEAST = 0.1;
  *  ledges from the side too, until their tiles are gone through: lay the one 2 cm or more over the other, then take it
  *  off the list. None may be added. */
 const STILL = new Set(`
-    w376894943 w378370310 w378370273 w698769036 w1421578305 w378370266 w555555385 w438027514 w343319387
-    r19283295 w555555377 w343319386 w555555376 w555555365 w260544413 w555555379 w555555378 w552878046
-    w1413571652 w260624536 w552878079 w1408945087 w50062075 w555555381 w343319385 w552873167 w554354779
-    w555555395 w555555394 w555555369 w260626004 w508261735 w378370238 w554354777 w554354778 w260545487
-    w1408877541 w555555393 w378370234 w554354785 w554354786 w552873179 w1409627121 w552162735 w554354781`.trim().split(/\s+/));
+    w376894943 w378370310 w50062075 w552873167 w554354779 w260626004 w378370238 w554354777 w554354778
+    w1408877541 w378370234 w554354785 w554354786 w552873179 w1409627121 w552162735 w554354781`.trim().split(/\s+/));
 /** These want the whole game round them (a hall, an arcade), so they aren't built here. */
 const NOT_ALONE = new Set(['w552878075', 'w50059521', 'w555555387', 'w368690259', 'w1408926450']);
 
@@ -34,6 +31,10 @@ it('finds a trim laid in its wall, not one laid on it, nor what nobody sees', ()
     const flat = (y: number, z1: number, colour: string) => { const m = new MeshBuilder(); m.quad([0, y, 0], [2, y, 0], [2, y, z1], [0, y, z1], new Color(colour), [0, 1, 0]); return facesOf(m.pos, m.col); };
     expect(m2([...flat(1, 0.1, '#efeee9'), ...flat(1, 0.1, '#9ea3a8'), ...flat(3, 0.6, '#ffffff')])).toBeCloseTo(0.2, 3);
     expect(m2([...flat(1, 0.1, '#efeee9'), ...flat(1.02, 0.1, '#9ea3a8'), ...flat(3, 0.6, '#ffffff')])).toBe(0);
+    // half a degree apart and a metre and a half from each other, far from the origin, with the same n · x: not one plane
+    const turned = (x: number, z: number, deg: number, colour: string) => { const m = new MeshBuilder(), c = Math.cos(deg * Math.PI / 180), n = Math.sin(deg * Math.PI / 180); m.quad([x - n, 0, z + c], [x + n, 0, z - c], [x + n, 3, z - c], [x - n, 3, z + c], new Color(colour), [c, 0, n]); return facesOf(m.pos, m.col); };
+    const half = Math.PI / 360, near = turned(200, 172, 0, '#8a2020'), far = turned((200 - Math.sin(half) * 172) / Math.cos(half), 172, 0.5, '#f0e0b0');
+    expect(m2([...near, ...far])).toBe(0);
 });
 
 it('no hand-made building has it', async () => {
