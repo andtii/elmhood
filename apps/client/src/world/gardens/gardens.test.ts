@@ -5,7 +5,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { STREET, isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
-import { thingModel } from './models.ts';
+import { cornersOf, thingModel } from './models.ts';
+import { sampleGrid } from '../terrain.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { wayIn } from './wayIn.ts';
 import { distToLine } from '../nature/clearings.ts';
@@ -170,6 +171,19 @@ describe('gardens', () => {
         });
         expect(bad).toEqual([]);
         expect(without / doors).toBeLessThan(0.03);
+    });
+    it('what stands in a garden stands on level ground, with no corner in a wall', () => {
+        const bad: string[] = [];
+        tiles.forEach((t, i) => {
+            const site = siteOf(t), y = (p: readonly [number, number]) => sampleGrid(t.terrain[0]!, ...p);
+            for (const g of gardens[i]!) for (const x of g.things) {
+                if (x.kind === 'car') continue;
+                const at = cornersOf(x);
+                if (at.some((q) => site.inHouse(...q))) bad.push(`${t.id} ${g.id} ${x.kind} in a wall`);
+                if (at.some((q) => Math.abs(y(q) - y(at[0]!)) > 0.31)) bad.push(`${t.id} ${g.id} ${x.kind} on a slope`);
+            }
+        });
+        expect(bad).toEqual([]);
     });
     it('a hand-made building has none', () => {
         const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;
