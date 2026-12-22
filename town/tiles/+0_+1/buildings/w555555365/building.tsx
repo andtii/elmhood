@@ -59,7 +59,7 @@ export default component<BuildingDetailProps>((ctx) => {
             const e = a + side * (wd / 2);
             for (let i = 0, yb = yy; yb < yy + h - 0.05; i++, yb += 0.3) {
                 const wide = i % 2 === 0 ? s : s * 0.55;
-                w.block(side < 0 ? e - wide : e, side < 0 ? e : e + wide, yb, Math.min(yb + 0.28, yy + h), 0, 0.04, C.trim);
+                w.block(side < 0 ? e - wide : e + 0.02, side < 0 ? e - 0.02 : e + wide, yb, Math.min(yb + 0.28, yy + h), 0, 0.04, C.trim);
             }
         }
     };
@@ -99,7 +99,7 @@ export default component<BuildingDetailProps>((ctx) => {
         for (const s of [-1, 1]) {
             const A = gw.at(GW + s * (GW + 0.25), knee - 0.05, 0.1), B = gw.at(GW, gRidge + 0.08, 0.1);
             body.quad(A, B, [B[0], B[1] - 0.3, B[2]], [A[0], A[1] - 0.3, A[2]], C.trim, gw.n);
-            gw.block(s < 0 ? -0.25 : gw.len - 0.15, s < 0 ? 0.15 : gw.len + 0.25, knee - 0.35, knee + 0.05, 0, 0.2, C.trim);
+            gw.block(s < 0 ? -0.27 : gw.len - 0.15, s < 0 ? 0.15 : gw.len + 0.27, knee - 0.35, knee + 0.05, 0, 0.2, C.trim);
         }
         gw.block(0, gw.len, knee - 0.45, knee - 0.3, 0, 0.1, C.trim);
         // cheeks where the mansard's lower face slopes back behind the gable's sides

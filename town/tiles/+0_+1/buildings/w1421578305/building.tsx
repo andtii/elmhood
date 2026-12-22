@@ -93,7 +93,7 @@ export default component<BuildingDetailProps>((ctx) => {
     const top = eave - T;
     for (const w of [south, corner, west, north, northE]) w.plain(0, w.len, y(PLINTH), top, C.red);
     // the party wall: plain red render, mostly hidden by the cream building next door
-    gableE.plain(0, gableE.len, low, top, C.red);
+    gableE.plain(0, gableE.len, y(PLINTH) - 0.08, top, C.red);
     body.tri(gableE.at(0, top), gableE.at(gableE.len, top), gableE.at(W, ridge - T), C.red, gableE.n);
 
     // windows: south (street), from the corner eastwards; a = u - (UW + CH)
@@ -214,7 +214,7 @@ export default component<BuildingDetailProps>((ctx) => {
         for (const w of [n, e, wv]) { w.plain(0, w.len, y(PLINTH), st, C.red); w.plain(0, w.len, low, y(PLINTH), C.plinth); w.block(0, w.len, st - 0.04, st + 0.08, 0, 0.1, C.white); }
         n.window(n.len / 2, y(PLINTH + 1.3), 0.8, 1.5, win);
         n.window(n.len / 2, y(FLOOR2 + 0.9), 0.8, 1.4, win);
-        frameBox(body, f, UB0, UB1, VB, VN, st - 0.1, st, C.roof);
+        frameBox(body, f, UB0 + 0.02, UB1 - 0.02, VB + 0.02, VN, st - 0.1, st, C.roof);
     }
 
     // ---- assemble ----------------------------------------------------------------------------

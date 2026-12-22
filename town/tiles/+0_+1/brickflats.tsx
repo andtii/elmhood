@@ -121,8 +121,7 @@ export function brickFlats(features: Feature[]) {
                 allWalls.push(bw);
                 bw.plain(0, a1 - a0, y(0), top, C.boards);
                 bw.plain(0, a1 - a0, low, y(0), C.plinth);
-                w.block(a0, a0 + 0.12, low, top, 0, D, C.boards);
-                w.block(a1 - 0.12, a1, low, top, 0, D, C.boards);
+                for (const b of [a0, a1 - 0.12]) { w.block(b, b + 0.12, y(0), top, 0, D, C.boards); w.block(b, b + 0.12, low, y(0), 0, D, C.plinth); }
                 const bandW = Math.max(1.2, a1 - a0 - 0.9);
                 const ent = features.find((x) => x.kind === 'entrance' && inBay(x) === ft);
                 if (ent) entrance(bw, locate(ft.side, ent.from)!.a - a0 - 0.4, ent.label);

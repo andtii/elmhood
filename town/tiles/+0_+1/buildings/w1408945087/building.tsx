@@ -199,7 +199,7 @@ export default component<BuildingDetailProps>((ctx) => {
             const lN = wall(UL0, VEW, -1, 0, VWE - VEW);       // facing the north yard: a from west to east
             const lS = wall(UL1, VWE, 1, 0, VWE - VEW);
             for (const w of [lN, lS]) { w.plain(0, w.len, low, yw(2.9), C.band); w.plain(0, w.len, yw(2.9), yw(EAVEW), C.renderW); w.window(w.len / 2, yw(3.9), 1.0, 1.3, win); w.block(0, w.len, yw(EAVEW) - 0.04, yw(EAVEW) + 0.08, 0, 0.1, C.metal); }
-            frameBox(body, f, UL0, UL1, VEW, VWE, yw(EAVEW) - 0.1, yw(EAVEW), C.roofW);
+            frameBox(body, f, UL0 + 0.02, UL1 - 0.02, VEW, VWE, yw(EAVEW) - 0.1, yw(EAVEW), C.roofW);
         }
         // lean-to on the west side (Studio 19, Punkan): one storey, red tiles sloping west
         {

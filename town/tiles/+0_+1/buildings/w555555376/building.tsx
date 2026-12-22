@@ -55,7 +55,7 @@ export default component<BuildingDetailProps>((ctx) => {
     /** a window with a brick soldier-course head and a sloping sill */
     const brickWin = (w: TileWall, a: number, yy: number, wd: number, h: number, o: WindowOptions = win) => {
         w.window(a, yy, wd, h, o);
-        w.block(a - wd / 2 - 0.08, a + wd / 2 + 0.08, yy + h, yy + h + 0.24, 0, 0.03, C.brick.clone().multiplyScalar(0.9));
+        w.block(a - wd / 2 - 0.1, a + wd / 2 + 0.1, yy + h, yy + h + 0.24, 0, 0.05, C.brick.clone().multiplyScalar(0.9));
         w.block(a - wd / 2 - 0.06, a + wd / 2 + 0.06, yy - 0.07, yy, -0.02, 0.09, C.white);
     };
     const triple = (w: TileWall, a: number, yy: number, h: number, recess = 0.2) => {
@@ -172,7 +172,7 @@ export default component<BuildingDetailProps>((ctx) => {
             const t0 = Math.PI - (i / n) * Math.PI, t1 = Math.PI - ((i + 1) / n) * Math.PI;
             const p = (k: number, t: number, o: number): V3 => w.at(a + k * Math.cos(t), ys + k * Math.sin(t), o);
             body.tri(p(0, 0, 0.01), p(r, t0, 0.01), p(r, t1, 0.01), fill, w.n);
-            body.quad(p(r, t0, 0.03), p(r, t1, 0.03), p(r + 0.2, t1, 0.03), p(r + 0.2, t0, 0.03), C.brick.clone().multiplyScalar(0.88), w.n);
+            body.quad(p(r, t0, 0.05), p(r, t1, 0.05), p(r + 0.2, t1, 0.05), p(r + 0.2, t0, 0.05), C.brick.clone().multiplyScalar(0.88), w.n);
         }
     }
 });

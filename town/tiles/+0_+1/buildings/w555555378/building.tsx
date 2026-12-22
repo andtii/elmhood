@@ -97,14 +97,15 @@ export default component<BuildingDetailProps>((ctx) => {
     // ---- north gable: balconies stacked at the back corner, windows towards the street ----
     {
         const gb = ground(UN - 1, VE + 2.5);
-        const floors = [gb + 0.15, y(PL), y(F2)];
+        // the lowest one only where there is room for its door under the next: our ground falls less than the real one
+        const floors = [gb + 0.15, y(PL), y(F2)].filter((fl, i) => i > 0 || y(PL) - fl > 2.3);
         for (const fl of floors) {
             const a = 2.4;
             north.door(a, fl, 0.9, 2.05, { colour: C.white, casing: C.white, glazed: 0.6, sash: C.white, crown: false });
             north.window(a + 1.15, fl + 0.9, 0.7, 1.15, win1);
             if (fl > gb + 0.5) {   // the two upper ones stand out on brackets; the lowest is a terrace at the ground
                 const u0 = UN - 1.35, v0 = VE + 0.9, v1 = VE + 4.3;
-                frameBox(body, f, u0, UN, v0, v1, fl - 0.18, fl, C.plinth);
+                frameBox(body, f, u0 - 0.02, UN, v0 - 0.02, v1 + 0.02, fl - 0.18, fl, C.plinth);
                 frameBox(body, f, u0, u0 + 0.05, v0, v1, fl, fl + 1.0, C.balcony);
                 frameBox(body, f, u0, UN, v0, v0 + 0.05, fl, fl + 1.0, C.balcony);
                 frameBox(body, f, u0, UN, v1 - 0.05, v1, fl, fl + 1.0, C.balcony);

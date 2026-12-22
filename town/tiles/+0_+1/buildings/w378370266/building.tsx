@@ -96,14 +96,14 @@ export default component<BuildingDetailProps>((ctx) => {
 
     // ---- roof: grey sheet metal, red barge boards on the gables, gutters ----
     gableRoof(body, f.sub(0, VC, 0), { u0: UN, u1: US, W, eave, ridge, over: 0.3, gableOver: [0.2, 0.2], thick: T, colour: C.roof, under: C.soffit, fascia: C.white });
-    for (const [u, s] of [[UN - 0.2, -1], [US + 0.2, 1]] as const) {
+    for (const [u, s] of [[UN - 0.22, -1], [US + 0.22, 1]] as const) {
         for (const side of [-1, 1]) {
             const v0 = VC + side * (W + 0.3), ye = eave - 0.3 * PITCH;
             const A = f.P(u, v0, ye), B = f.P(u, VC, ridge + 0.02), Cc = f.P(u, VC, ridge - 0.26), D = f.P(u, v0, ye - 0.28);
             if (side * s > 0) body.quad(A, B, Cc, D, C.barge, f.N(s, 0, 0)); else body.quad(B, A, D, Cc, C.barge, f.N(s, 0, 0));
         }
     }
-    for (const side of [-1, 1]) frameBox(body, f, UN - 0.2, US + 0.2, VC + side * (W + 0.3) - 0.07, VC + side * (W + 0.3) + 0.07, eave - 0.3 * PITCH - T - 0.12, eave - 0.3 * PITCH - T + 0.02, C.pipe);
+    for (const side of [-1, 1]) frameBox(body, f, UN - 0.24, US + 0.24, VC + side * (W + 0.3) - 0.07, VC + side * (W + 0.3) + 0.07, eave - 0.3 * PITCH - T - 0.12, eave - 0.3 * PITCH - T + 0.02, C.pipe);
 
     // ---- assemble ----------------------------------------------------------------------------
     for (const w of walls) w.done();

@@ -39,6 +39,8 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 
 ## Known gaps
 
+- The basement storey's door and terrace on the north gable are left out where our ground lies too high for them (they
+  stood through the balcony above).
 - The back is not visible from any street. Its windows mirror the front, and the basement doors are
   guesses.
 - The brick is flat colour, because town-kit has no hand-modelled brick style yet (noted for core).

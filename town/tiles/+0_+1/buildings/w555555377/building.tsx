@@ -53,9 +53,9 @@ export default component<BuildingDetailProps>((ctx) => {
         w.window(a, yy, wd, h, o);
         const s = 0.24;
         w.block(a - wd / 2 - s, a + wd / 2 + s, yy + h, yy + h + s, 0, 0.025, C.surround);
-        w.block(a - wd / 2 - s, a + wd / 2 + s, yy - s, yy, 0, 0.025, C.surround);
-        w.block(a - wd / 2 - s, a - wd / 2, yy, yy + h, 0, 0.025, C.surround);
-        w.block(a + wd / 2, a + wd / 2 + s, yy, yy + h, 0, 0.025, C.surround);
+        w.block(a - wd / 2 - s, a + wd / 2 + s, yy - s, yy - 0.035, 0, 0.025, C.surround);
+        w.block(a - wd / 2 - s, a - wd / 2 - 0.03, yy - 0.035, yy + h, 0, 0.025, C.surround);
+        w.block(a + wd / 2 + 0.03, a + wd / 2 + s, yy - 0.035, yy + h, 0, 0.025, C.surround);
         w.block(a - wd / 2 - 0.04, a + wd / 2 + 0.04, yy - 0.05, yy, 0, 0.07, C.white);
     };
 
@@ -110,7 +110,7 @@ export default component<BuildingDetailProps>((ctx) => {
         framed(aE, 1.8, y(0.75), 1.0, 1.15);
         aS.door(2.0, ground(AU0 + 2, AV1 + 1) + 0.05, 0.95, 2.05, { colour: C.door, casing: C.white, glazed: 0.4, sash: C.white, crown: false });
         frameBox(body, f, AU0 - 0.2, AU1 + 0.3, AV0 - 0.3, AV1 + 0.3, ya, ya + 0.22, C.felt);
-        frameBox(body, f, AU0 - 0.2, AU1 + 0.3, AV0 - 0.32, AV1 + 0.32, ya + 0.04, ya + 0.18, C.white);
+        frameBox(body, f, AU0 - 0.22, AU1 + 0.32, AV0 - 0.32, AV1 + 0.32, ya + 0.04, ya + 0.18, C.white);
     }
 
     // ---- the roof ----
