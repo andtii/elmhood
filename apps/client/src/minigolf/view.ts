@@ -5,37 +5,62 @@ import { showRoom } from '../games/table/room.ts';
 import { disposeScene } from '../world/disposeScene.ts';
 import { padNav } from '../games/pad.ts';
 import { typingIn } from '../hud/typing.ts';
+import { TOUCH } from '../device.ts';
 import { strength, setup } from './putting.ts';
 import { bench, bulbs, putter } from './bench.ts';
 import { lane } from './lane.ts';
 import { Labels } from './labels.ts';
 import { LANE_UP } from './build.ts';
 import { mini, controls } from './store.ts';
+import { buildHole } from './build.ts';
+import { dress, type Look } from './look.ts';
 import type { Hole } from './course.ts';
-import { BALL_R, heightOf, onLane, moverAt, pathAt, type Shot, type ShotEvent } from './sim.ts';
+import { BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, moverAt, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
 
 const { damp, smoothstep } = T.MathUtils;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
+/** A moment of the hole: the ball (where, and whether it shows), whose, the clock, the lie's state, the putt it is on and since when. */
+export type Moment = { ball: Sample; visible: boolean; colour: string; t: number; dt: number; turn: number; s: number; shot: Shot | null; since: number };
+
+export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | null = null) {
     const scene = new T.Scene(),
         camera = new T.PerspectiveCamera(43, 1, 0.025, 40);
-    scene.background = new T.Color('#123642');
-    const fog = (scene.fog = new T.FogExp2('#123642', 0.039));
+    const sky = look?.colours.sky ?? '#123642';
+    scene.background = new T.Color(sky);
+    const fog = (scene.fog = new T.FogExp2(sky, 0.039));
     scene.environment = reflections('#ffd6a2');
     scene.environmentIntensity = 0.38;
+    const wood = bench(h);
     const sun = new T.DirectionalLight('#ffdfaa', 2.3);
-    sun.position.set(-4, 7, 2);
+    sun.position.set(-4, 7, 0.5);
+    sun.target.position.set(0, 0, -3.8);
+    if (look) {
+        // real shadows, so one sees what is over what; on a touch screen drawn once, of what stands still
+        sun.castShadow = true;
+        sun.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048);
+        Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 18 });
+        sun.shadow.normalBias = 0.012;
+        sun.shadow.radius = 2.5;
+        sun.shadow.autoUpdate = !TOUCH;
+        sun.shadow.needsUpdate = true;
+        wood.receiveShadow = true;
+    }
     const pool = new T.PointLight('#ffd29a', 5, 5);
     pool.position.set(0.5, 1.8, -3.6);
-    scene.add(sun, pool, new T.HemisphereLight('#fff8e8', '#5a8897', 1.65), bench(h));
+    scene.add(sun, sun.target, pool, new T.HemisphereLight('#fff8e8', '#5a8897', 1.65), wood);
     const m = new MeshBuilder(),
         labels = new Labels(2);
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 });
-    const pieces = lane(
+    const place = { x: 0, y: -LANE_UP, z: 0, yaw: 0, n: h.n };
+    // a hole made anew has a look of its own (look.ts), one of the first course's its theme (deco.ts)
+    const dressed = look && dress(h, look, m, labels, place);
+    if (dressed) scene.add(dressed.object);
+    else if (h.decks) buildHole(m, h, place, labels);
+    const pieces: Pick<ReturnType<typeof lane>, 'views' | 'tower'> = h.decks ? { views: [], tower: null } : lane(
         m,
         h,
-        { x: 0, y: -LANE_UP, z: 0, yaw: 0, n: h.n },
+        place,
         labels,
         mat,
         new T.MeshBasicMaterial({ color: '#78ff98' }),
@@ -58,9 +83,12 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     const surface = mat.clone();
     surface.map = cloth;
-    scene.add(new T.Mesh(geo, surface), ...pieces.views.map((v) => v.object));
+    const ground = new T.Mesh(geo, surface);
+    ground.name = 'floors';
+    ground.castShadow = ground.receiveShadow = true;
+    scene.add(ground, ...pieces.views.map((v) => v.object));
     const signs = labels.mesh(),
-        lights = bulbs(h);
+        lights = h.decks ? null : bulbs(h);
     if (signs) scene.add(signs);
     if (lights) scene.add(lights);
     let tower: T.Group | undefined;
@@ -80,7 +108,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
         };
     });
 
-    const ball = new T.Mesh(new T.SphereGeometry(BALL_R, 32, 20), new T.MeshStandardMaterial({ roughness: 0.16, envMapIntensity: 2 }));
+    const ball = new T.Mesh(new T.SphereGeometry(BALL_R, 32, 20), new T.MeshStandardMaterial({ map: stripe(), roughness: 0.16, envMapIntensity: 2 }));
+    ball.castShadow = !TOUCH;
     const club = putter(),
         stroke = new T.Group();
     stroke.add(club);
@@ -99,8 +128,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
         stamp.updateMatrix();
         shade.setMatrixAt(shade.count++, stamp.matrix);
     };
-    for (const [x, y, r] of h.posts ?? []) cast(x, y, heightOf(h, x, y) + 0.006, 18 * r);
-    for (const ring of h.rings)
+    for (const [i, [x, y, r]] of circlesOf(h).entries()) cast(x, y, made(h).pegs[i]!.lo + 0.006, h.decks ? 8 * r + 0.35 : 18 * r);
+    for (const ring of made(h).floors.filter((f) => !f.deck.legs && !f.deck.when).flatMap((f) => f.rings))
         for (let j = 0; j < ring.length; j++) {
             const [ax, ay] = ring[j]!,
                 [bx, by] = ring[(j + 1) % ring.length]!;
@@ -124,6 +153,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
     };
     const down = (e: KeyboardEvent) => {
         if ((typingIn(e.target) && !(e.target instanceof HTMLInputElement && e.target.type === 'range')) || document.querySelector('.lv-ask')) return;
+        skip();
         if (e.code.startsWith('Arrow') || e.code === 'ShiftLeft') {
             if (!e.repeat && mini.ready) {
                 // A tap is a fine adjustment regardless of the frame rate.
@@ -149,21 +179,49 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
         size = 0,
         followX = 0,
         followY = 0,
+        followZ = 0,
         fresh = true;
     const target = new T.Quaternion();
     const pivot = new T.Vector3(),
-        eye = new T.Vector3();
-    function contact(x: number, y: number, kind: ShotEvent['k'] | 'hit') {
+        eye = new T.Vector3(),
+        from = new T.Vector3(),
+        to = new T.Vector3(),
+        shaken = new T.Vector3();
+    let clock = 0;
+    /** A ring where the ball met something. */
+    function contact(x: number, y: number, z: number, kind: ShotEvent['k'] | 'hit') {
         pulse = 0.42;
         size = kind === 'cup' ? 0.6 : kind === 'lip' ? 0.38 : 0.23;
-        ring.position.set(x, heightOf(h, x, y) + 0.018, -y);
+        ring.position.set(x, z + 0.018, -y);
         ring.material.color.set(kind === 'lip' ? '#ff6435' : kind === 'cup' ? '#ffda45' : '#aefffa');
     }
+    // the flight over the hole before the first putt: any press ends it
+    const views = reduced.matches ? [] : h.opening ?? [], whole = views.reduce((n, v) => n + v.s, 0);
+    let flying = views.length ? 0 : -1;
+    const skip = () => { if (flying > 0.15) flying = -1; };
+    window.addEventListener('pointerdown', skip);
+    const spin = new T.Quaternion(), axle = new T.Vector3(), was = new T.Vector3();
+    let state = -1, quake = 0;
     return {
         hole: h,
-        contact,
-        update(x: number, y: number, visible: boolean, colour: string, t: number, dt: number, turn: number, shot: Shot | null, elapsed: number) {
+        /** still flying over it: nobody putts yet */
+        get opening() { return flying >= 0; },
+        /** What the ball did on its way, as it is played back; `hit`: the putt itself. */
+        event(e: ShotEvent | 'hit', x = 0, y = 0, z = 0) {
+            if (e === 'hit') { skip(); flying = -1; contact(x, y, z, 'hit'); return; }
+            if (e.k !== 'on' && e.k !== 'fly' && e.k !== 'off') contact(e.x, e.y, e.z, e.k);
+            if (!dressed) return;
+            dressed.event(e, clock);
+        },
+        update({ ball: { x, y, z }, visible, colour, t, dt, turn, s, shot, since: elapsed }: Moment) {
             const rolling = !!shot;
+            clock = t;
+            // (the town turns its own shadows off on a grey day)
+            if (look && (!TOUCH || fresh)) gl.shadowMap.needsUpdate = true;
+            // what a putt set off is over once the next can be hit, but for what the lie keeps
+            if (dressed && !rolling && (mini.ready || state < 0) && state !== s) { state = s; dressed.lie(s); }
+            if (rolling) state = -2;
+            dressed?.update({ t: elapsed, x, y, z, hidden: !visible }, rolling ? elapsed : -1, t, dt);
             if (lights && h.theme === 'station') {
                 const closed = moverAt(h.movers![0]!, t) !== null;
                 lights.material.emissive.set(closed ? '#ff2400' : '#30ff8b');
@@ -171,9 +229,8 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
             }
             for (const view of pieces.views) view.update(t);
             if (lights) lights.material.emissiveIntensity = reduced.matches ? 0.8 : 1 + 0.68 * Math.sin(t * 4);
-            const z = heightOf(h, x, y),
-                ready = mini.ready;
-            const key = turn + ':' + x + ':' + y;
+            const ready = mini.ready;
+            const key = turn + ':' + x + ':' + y + ':' + s;
             if (ready && key !== lie) {
                 lie = key;
                 const start = setup(h, x, y);
@@ -189,7 +246,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
                 if (gamepad) pad.step(gamepad, () => document.querySelector<HTMLButtonElement>('.lv-ask button')?.click());
             } else {
                 if (gamepad && pad.pressed(gamepad, 3) && !fresh) mini.survey = !mini.survey;
-                if (gamepad && pad.pressed(gamepad, 0) && ready && !fresh) controls.strike = true;
+                if (gamepad && pad.pressed(gamepad, 0) && !fresh) { if (ready) controls.strike = true; else skip(); }
                 if (ready) {
                     const axis = (i: number, lo: string, hi: string) => {
                         const v = gamepad?.axes[i] ?? 0;
@@ -206,7 +263,17 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
             ball.visible = shadow.visible = visible;
             ball.position.set(x, z + BALL_R, -y);
             ball.material.color.set(colour);
-            shadow.position.set(x + 0.009, z + 0.007, -y - 0.006);
+            if (was.distanceToSquared(ball.position) < 0.25) {
+                // it rolls: turned by as far as it went
+                axle.set(ball.position.z - was.z, 0, was.x - ball.position.x);
+                const far = axle.length();
+                if (far > 1e-6) ball.quaternion.premultiply(spin.setFromAxisAngle(axle.divideScalar(far), far / BALL_R));
+            }
+            was.copy(ball.position);
+            const under = h.decks ? below(h, x, y, z, null, t) ?? -9 : z, up = Math.max(0, z - under);
+            shadow.position.set(x + 0.009, under + 0.007, -y - 0.006);
+            shadow.scale.setScalar(1 + Math.min(1.4, up * 1.6));
+            shadow.material.opacity = 0.94 / (1 + up * 2.2);
             stroke.visible = dots.visible = ready;
             if (ready) {
                 stroke.position.copy(ball.position);
@@ -216,8 +283,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
                 for (let i = 1; i <= 18; i++) {
                     const u = x + Math.sin(aim) * i * 0.09,
                         v = y + Math.cos(aim) * i * 0.09;
-                    if (!onLane(h, u, v)) break;
-                    dots.setMatrixAt(dots.count++, matrix.makeTranslation(u, heightOf(h, u, v) + 0.021, -v));
+                    const f = floorAt(h, u, v, s);
+                    if (!f) break;
+                    dots.setMatrixAt(dots.count++, matrix.makeTranslation(u, heightOn(f, u, v) + 0.021, -v));
                 }
                 dots.instanceMatrix.needsUpdate = true;
             }
@@ -231,7 +299,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
                     if (p.hidden) break;
                     const scale = (13 - i) / 12;
                     matrix.makeScale(scale, scale, scale);
-                    matrix.setPosition(p.x, heightOf(h, p.x, p.y) + BALL_R, -p.y);
+                    matrix.setPosition(p.x, p.z + BALL_R, -p.y);
                     dots.setMatrixAt(dots.count++, matrix);
                 }
                 dots.instanceMatrix.needsUpdate = true;
@@ -250,21 +318,47 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
             if (tower) tower.visible = survey || y < 4.4;
             fog.density = survey ? 0.009 : 0.039;
             const rate = fresh || reduced.matches ? 1 : 1 - Math.exp(-dt * 12);
-            const near = 1 - smoothstep(Math.hypot(x - h.cup[0], y - h.cup[1]), 0.22, 2.4);
+            const near = 1 - smoothstep(Math.hypot(x - h.cup[0], y - h.cup[1], h.decks ? 2 * (z - lieHeight(h, h.cup[0], h.cup[1], made(h).cup.i)) : 0), 0.22, 2.4);
             followX = fresh ? x : damp(followX, x, 18, dt);
             followY = fresh ? y : damp(followY, y, 18, dt);
+            followZ = fresh ? z : damp(followZ, z, 9, dt);
             const zoom = Math.max(1, 0.7 / aspect);
             const lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : 0;
+            let ease = rate;
+            const moment = survey ? null : dressed?.cut() ?? null;
             if (survey) {
                 eye.set(0, Math.max(16, 6.6 / aspect), -3.68);
                 pivot.set(0, 0, -3.7);
+            } else if (moment) {
+                eye.set(...moment.eye);
+                if (moment.at) pivot.set(...moment.at); else pivot.set(followX, followZ, -followY);
+                // a narrow screen stands farther off
+                eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
+                ease = 1 - Math.exp(-dt * 7);
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
-                eye.set(followX, z + (1.88 + lift - 0.66 * near) * zoom, -followY + (2.86 + lift - 2.1 * near - push) * zoom);
-                pivot.set(followX, z, -followY - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom);
+                eye.set(followX, followZ + (1.88 + lift - 0.66 * near) * zoom, -followY + (2.86 + lift - 2.1 * near - push) * zoom);
+                pivot.set(followX, followZ, -followY - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom);
+                if (flying >= 0) {
+                    flying += dt;
+                    if (flying >= whole) flying = -1;
+                    else {
+                        // from each view on to the next, the last one on to the ball
+                        let i = 0, left = flying;
+                        while (left > views[i]!.s) left -= views[i++]!.s;
+                        const a = views[i]!, b = views[i + 1], k = smoothstep(left / a.s, i ? 0.15 : 0.35, 1);
+                        from.set(a.eye[0], a.eye[2], -a.eye[1]); eye.lerpVectors(from, b ? to.set(b.eye[0], b.eye[2], -b.eye[1]) : to.copy(eye), k);
+                        from.set(a.at[0], a.at[2], -a.at[1]); pivot.lerpVectors(from, b ? to.set(b.at[0], b.at[2], -b.at[1]) : to.copy(pivot), k);
+                        eye.sub(pivot).multiplyScalar(b || k < 1 ? 1 + (Math.max(1, 0.95 / aspect) - 1) * (b ? 1 : 1 - k) : 1).add(pivot);
+                        ease = 1;
+                    }
+                }
             }
-            camera.position.lerp(eye, rate);
-            camera.quaternion.slerp(target.setFromRotationMatrix(matrix.lookAt(eye, pivot, camera.up)), rate);
+            camera.position.sub(shaken).lerp(eye, ease);
+            quake = dressed && !survey ? dressed.shake() : 0;
+            shaken.set(Math.sin(t * 71), Math.sin(t * 83 + 1), 0).multiplyScalar(0.022 * quake);
+            camera.position.add(shaken);
+            camera.quaternion.slerp(target.setFromRotationMatrix(matrix.lookAt(eye, pivot, camera.up)), ease);
             fresh = false;
         },
         dispose() {
@@ -273,11 +367,22 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
             window.removeEventListener('keydown', down);
             window.removeEventListener('keyup', up);
             window.removeEventListener('blur', clear);
+            window.removeEventListener('pointerdown', skip);
             restore();
             releaseTower?.();
             shade.dispose();
             dots.dispose();
+            dressed?.dispose();
             disposeScene(scene);
         },
     };
+}
+
+/** The ball's skin: white bands on its colour, so one sees it roll. */
+function stripe() {
+    return print(128, 64, (g) => {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 64);
+        g.fillStyle = '#d9d2d2'; g.fillRect(0, 26, 128, 12);
+        g.fillStyle = '#c2b6b8'; for (const x of [16, 80]) g.fillRect(x, 0, 8, 64);
+    });
 }

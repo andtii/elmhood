@@ -1,0 +1,128 @@
+// The pieces the new holes are made of (course.ts, sim.ts), each by itself on a small lane, and a putt played back (tempo.ts).
+import { describe, expect, it } from 'vitest';
+import type { Deck, Hole } from './course.ts';
+import example from './holes/example.ts';
+import { lane, rect } from './holes/shapes.ts';
+import { floorAt, lieHeight, pathAt, shoot, V_MAX, type Shot } from './sim.ts';
+import { playing, tempo } from './tempo.ts';
+
+/** A lane from y 0 to 3, open at its far end, and what else is given. */
+const hole = (more: Partial<Hole>, decks: Deck[] = []): Hole => ({
+    n: 0, name: 't', theme: 't', par: 3, tee: [0, 0.5], cup: [0, 7], cupDeck: decks.at(-1)?.id, line: [[0, 0.5], [0, 7]], ...more,
+    decks: [{ id: 'a', ring: rect(-0.5, 0, 0.5, 3), open: [2] }, ...decks],
+});
+const kinds = (s: Shot) => s.events.map((e) => (e.k === 'on' ? `on ${e.id}` : e.k));
+const beyond = (y0: number, y1: number, k = 0, more: Partial<Deck> = {}): Deck => ({ id: 'b', ring: rect(-0.5, y0, 0.5, y1), h: k, open: [0], ...more });
+
+describe('floors', () => {
+    it('rolls from one on to the next where both edges are open, without a jolt', () => {
+        const s = shoot(hole({}, [beyond(3, 7.5)]), 0, 0.5, 0, 2, 0);
+        expect(s.y).toBeGreaterThan(4); expect(s.y).toBeCloseTo(0.5 + 4, 0); expect(s.s).toBe(1);
+        expect(kinds(s)).toEqual([]);
+    });
+    it('flies over an open edge, falls on the lower floor, bounces and rolls on', () => {
+        const s = shoot(hole({}, [beyond(3, 7.5, -0.4)]), 0, 0.5, 0, 2.6, 0);
+        expect(kinds(s)[0]).toBe('fly'); expect(kinds(s)).toContain('land');
+        const land = s.events.find((e) => e.k === 'land')!, fly = s.events[0]!;
+        // 0.4 m down takes 0.286 s
+        expect(land.t - fly.t).toBeCloseTo(Math.sqrt(0.8 / 9.81), 1);
+        expect(lieHeight(hole({}, [beyond(3, 7.5, -0.4)]), s.x, s.y, s.s)).toBeCloseTo(-0.4, 6);
+    });
+    it('is stopped by the side of a higher floor, and passes under one on legs', () => {
+        const up = (legs: boolean) => hole({ cupDeck: 'a' }, [{ id: 'b', ring: rect(-0.5, 1.5, 0.5, 2.5), h: 0.4, open: [0, 2], legs }]);
+        expect(shoot(up(false), 0, 0.5, 0, 1.8, 0).y).toBeLessThan(1.5);
+        const s = shoot(up(true), 0, 0.5, 0, 1.8, 0);
+        expect(s.y).toBeGreaterThan(2.5); expect(s.s).toBe(0);
+        expect(floorAt(up(true), 0, 2, 0)!.id).toBe('a'); expect(floorAt(up(true), 0, 2, 1)!.id).toBe('b');
+    });
+    it('jumps off a ramp over a gap, or is lost in it when too slow', () => {
+        const h = hole({}, [beyond(3.6, 7.5)]);
+        h.decks![0]!.zones = [{ k: 'ramp', box: [-0.5, 2.5, 0.5, 3], along: 'y', rise: 0.12 }];
+        const far = shoot(h, 0, 0.5, 0, 4, 0), near = shoot(h, 0, 0.5, 0, 2.6, 0);
+        expect(far.water).toBe(false); expect(far.y).toBeGreaterThan(3.6);
+        expect(Math.max(...far.path.map((p) => p.z))).toBeGreaterThan(0.15);
+        expect(near.water).toBe(true); expect(kinds(near).at(-1)).toBe('out');
+    });
+    it('winds up a lane that climbs, and a bobsleigh run turns it', () => {
+        const line: [number, number][] = [[0, 0.3], [0, 3], [0.6, 4.2], [0.6, 7]];
+        const h: Hole = { ...hole({}), tee: [0, 0.5], cup: [0.6, 6.5], cupDeck: 'run', decks: [{ id: 'run', ring: lane(line, 0.35), zones: [{ k: 'climb', line, rise: 0.3 }, { k: 'trough', line, r: 0.35, h: 0.18 }] }] };
+        expect(lieHeight(h, 0.6, 6.9)).toBeGreaterThan(0.28);
+        const s = shoot(h, 0, 0.5, 0, 4, 0);
+        expect(s.water).toBe(false); expect(s.y).toBeGreaterThan(4.5); expect(s.x).toBeGreaterThan(0.25);
+    });
+});
+
+describe('what happens', () => {
+    it('a post that kicks, a pad that throws, a switch that lets a bridge down, kept for the next putt', () => {
+        const kick = hole({ posts: [{ at: [0, 1.5], r: 0.06, kick: 2, id: 'p' }], cupDeck: 'a' }), s = shoot(kick, 0, 0.5, 0, 1.2, 0);
+        expect(kinds(s)).toContain('on p'); expect(Math.min(...s.path.map((p) => p.y))).toBeLessThan(0.3);
+        const pad = hole({ pads: [{ id: 'up', c: [0, 1.5, 0.1], throw: { to: [0, 5, 0], top: 0.8 } }] }, [beyond(4, 7.5)]), q = shoot(pad, 0, 0.5, 0, 1.4, 0);
+        const down = q.events.find((e) => e.k === 'land')!;
+        expect(down.y).toBeCloseTo(5, 1); expect(Math.max(...q.path.map((p) => p.z))).toBeCloseTo(0.8, 1);
+        const gap = hole({ plates: [{ id: 'plate', c: [0, 2, 0.2] }], keeps: ['plate'] }, [beyond(3, 7.5, 0, { when: { on: 'plate', after: 0.2 } })]);
+        const over = shoot(gap, 0, 0.5, 0, 2.2, 0);
+        expect(over.y).toBeGreaterThan(3); expect(over.s).toBe(1 + 64);
+        // the next putt goes from there, the bridge still down; without what it had set off there is no floor
+        expect(floorAt(gap, over.x, over.y, over.s)!.id).toBe('b'); expect(floorAt(gap, over.x, over.y, 0)).toBeNull();
+        expect(shoot(gap, over.x, over.y, 0, 0.5, 9, over.s).y).toBeGreaterThan(over.y);
+    });
+    it('a post that wants a hard hit is only told of a soft one', () => {
+        const h = hole({ posts: [{ at: [0, 2], r: 0.1, id: 'box', need: 2 }] });
+        const ids = (v: number) => shoot(h, 0, 0.5, 0, v, 0).events.map((e) => e.id).filter((id) => id?.startsWith('box'));
+        expect(ids(1.6)[0]).toBe('box:soft'); expect(ids(1.6)).not.toContain('box');
+        expect(ids(4)[0]).toBe('box');
+    });
+    it('goes round a loop by its speed, or rolls back out of it', () => {
+        const loop = hole({ rides: [{ id: 'loop', mouth: [0, 2.8, 0.2], ways: [[[0, 2.8, 0], [0, 3.1, 0], [0.02, 3.4, 0.25], [0.04, 3.1, 0.5], [0.06, 2.8, 0.25], [0.08, 3.1, 0], [0.08, 3.6, 0]]] }] }, [beyond(3.5, 7.5)]);
+        const fast = shoot(loop, 0, 0.5, 0, 4.6, 0), slow = shoot(loop, 0, 0.5, 0, 2.2, 0);
+        expect(kinds(fast).slice(0, 4)).toEqual(['ride', 'on loop', 'off', 'on loop:end']); expect(Math.max(...fast.path.map((p) => p.y))).toBeGreaterThan(5);
+        expect(fast.path.every((p) => !p.hidden)).toBe(true);
+        expect(kinds(slow)).toContain('back'); expect(kinds(slow)).not.toContain('on loop:end'); expect(slow.y).toBeLessThan(2.9);
+    });
+    it('is carried by a lift that leaves by the clock, and let out by whose turn it is', () => {
+        const lift = hole({ rides: [{ id: 'lift', mouth: [0, 2.5, 0.2], ways: [[[0, 2.5, 0], [0, 2.5, 0.6], [0, 3.3, 0.6]], [[0, 2.5, 0], [0, 2.5, 0.6], [0.3, 3.3, 0.6]]], every: 10, carry: 1, leaves: { period: 4, on: 1 }, out: 0.5 }] }, [beyond(3.2, 7.5, 0.6)]);
+        const a = shoot(lift, 0, 0.5, 0, 2, 0), b = shoot(lift, 0, 0.5, 0, 2, 10);
+        const off = (s: Shot) => s.events.find((e) => e.k === 'off')!;
+        expect(off(a).t).toBeGreaterThan(4); expect(off(a).x).toBeCloseTo(0, 6); expect(off(b).x).toBeCloseTo(0.3, 6);
+        expect(a.s).toBe(1); expect(a.y).toBeGreaterThan(3.3);
+    });
+    it('is taken along by a floor that turns, and leaves it', () => {
+        const h = hole({ cupDeck: 'a' });
+        h.decks![0]!.zones = [{ k: 'turn', c: [0, 1.6, 0.4], period: 4 }];
+        const s = shoot(h, 0, 0.5, 0, 1.4, 0);
+        expect(s.time).toBeLessThan(20); expect(Math.hypot(s.x, s.y - 1.6)).toBeGreaterThan(0.38); expect(Math.abs(s.x)).toBeGreaterThan(0.05);
+    });
+    it('hangs on the wind and comes down on the other side', () => {
+        const h = hole({}, [beyond(5, 7.5)]);
+        h.decks![0]!.zones = [{ k: 'ramp', box: [-0.5, 2.7, 0.5, 3], along: 'y', rise: 0.08 }, { k: 'wind', box: [-0.6, 3, 0.6, 4.6], ax: 0, ay: 0.5, up: 11, top: 0.6 }];
+        const s = shoot(h, 0, 0.5, 0, 3.4, 0);
+        expect(s.water).toBe(false); expect(s.events.find((e) => e.k === 'land')!.y).toBeGreaterThan(5);
+    });
+    it('the example has a bit of all of it, and is the same whoever works it out', () => {
+        const a = shoot(example, 0, 0.5, 0.41, 5, 3), b = shoot(example, 0, 0.5, 0.41, 5, 3);
+        expect(a).toEqual(b); expect(a.events.length).toBeGreaterThan(3);
+        expect(shoot(example, 0, 0.5, 0, V_MAX, 3).time).toBeLessThan(30);
+    });
+});
+
+describe('a putt played back', () => {
+    const shot = shoot(hole({}, [beyond(3, 7.5, -0.4)]), 0, 0.5, 0, 2.6, 0), fly = shot.events[0]!.t;
+    it('is slow through its moment, and no other than it was', () => {
+        const at = tempo(shot, [{ on: 'fly', for: 0.4, rate: 0.25 }]);
+        expect(at(fly - 0.05)).toBeCloseTo(fly - 0.05, 2);
+        // 0.4 s of it takes a good second
+        let real = 0;
+        while (at(real) < fly + 0.4) real += 0.01;
+        expect(real - fly).toBeGreaterThan(0.9); expect(real - fly).toBeLessThan(1.7);
+        for (let r = 0; r < 5; r += 0.05) expect(at(r + 0.05)).toBeGreaterThan(at(r));
+        expect(tempo(shot)(2.2)).toBe(2.2);
+        expect(tempo(shot, [{ on: 'nothing of it', for: 1, rate: 0.2 }])(2.2)).toBe(2.2);
+    });
+    it('tells each event once, in order, and ends where it stopped', () => {
+        const p = playing(shot, 1000), seen: string[] = [];
+        for (let ms = 1000; ms < 1000 + shot.time * 1000 + 100; ms += 90) p.step(ms, (e) => seen.push(e.k));
+        expect(seen).toEqual(shot.events.map((e) => e.k));
+        const end = p.step(1e6, () => { throw new Error('again'); });
+        expect(end.done).toBe(true); expect(end.ball).toEqual(pathAt(shot, shot.time));
+    });
+});

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Model, pine } from '../world/model.ts';
-import { heightOf } from './sim.ts';
+import { circlesOf, heightOf } from './sim.ts';
 import type { Hole } from './course.ts';
 
 /** Inlaid measuring strips, turned pegs and a little forest cut from stained wood. */
@@ -71,7 +71,7 @@ export function bulbs(h: Hole) {
                 add(x + (ar + 0.045) * Math.cos(a), y - 0.07, 0.04 + (ar + 0.045) * Math.sin(a));
             }
     } else
-        for (const [x, y, r] of h.posts ?? []) {
+        for (const [x, y, r] of circlesOf(h)) {
             for (let i = 0; i < 12; i++) add(x + (r + 0.025) * Math.sin((i * Math.PI) / 6), y + (r + 0.025) * Math.cos((i * Math.PI) / 6), 0.04);
         }
     if (!m.parts.length) return null;

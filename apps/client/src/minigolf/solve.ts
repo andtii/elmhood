@@ -2,13 +2,13 @@
 // the things that move, a few strokes deep, keeping the balls that got furthest along the line of
 // play. It proves a hole can be holed, and in how many strokes at best.
 import type { Hole } from './course.ts';
-import { shoot, V_MAX, V_MIN } from './sim.ts';
+import { cupHeight, lieHeight, shoot, V_MAX, V_MIN } from './sim.ts';
 
-export type Stroke = { x: number; y: number; aim: number; v: number; t: number };
+export type Stroke = { x: number; y: number; aim: number; v: number; t: number; s?: number };
 export type Solution = { strokes: Stroke[]; t0: number };
 
-/** How far the ball still is from the cup along the line of play (plus how far off it). */
-export function remaining(h: Hole, x: number, y: number): number {
+/** How far the ball still is from the cup along the line of play (plus how far off it, and how far under it when it lies in state `s`). */
+export function remaining(h: Hole, x: number, y: number, s = 0): number {
     const L = h.line;
     let best = Infinity, after = 0;
     const lens: number[] = [];
@@ -21,19 +21,19 @@ export function remaining(h: Hole, x: number, y: number): number {
         if (r < best) best = r;
         after += l;
     }
-    return best;
+    return best + (h.decks ? 1.5 * Math.max(0, cupHeight(h) - lieHeight(h, x, y, s) - 0.05) : 0);
 }
 
-type Lie = { x: number; y: number; t: number; plan: Stroke[] };
+type Lie = { x: number; y: number; s: number; t: number; plan: Stroke[] };
 
 /**
  * The fewest strokes found (up to `most`) from the tee with the clock starting at t0, or null.
  * `aims` and `speeds` set how fine the search is; `keep` how many balls go on to the next stroke.
  */
 export function solve(h: Hole, t0: number, most: number, aims = 120, speeds = 18, keep = 6): Solution | null {
-    const moving = (h.movers?.length ?? 0) > 0 || (h.tunnels ?? []).some((t) => t.to.length > 1);
+    const moving = (h.movers?.length ?? 0) > 0 || !!h.pads?.some((p) => p.clock) || !!h.rides?.some((r) => r.clock || r.leaves || r.every) || (h.tunnels ?? []).some((t) => t.to.length > 1);
     const waits = moving ? [0, 0.7, 1.4, 2.1, 2.8, 3.5] : [0];
-    let lies: Lie[] = [{ x: h.tee[0], y: h.tee[1], t: t0, plan: [] }];
+    let lies: Lie[] = [{ x: h.tee[0], y: h.tee[1], s: 0, t: t0, plan: [] }];
     for (let n = 1; n <= most; n++) {
         const next: (Lie & { r: number })[] = [];
         for (const lie of lies) {
@@ -43,11 +43,11 @@ export function solve(h: Hole, t0: number, most: number, aims = 120, speeds = 18
                     const aim = (i / aims) * 2 * Math.PI;
                     for (let j = 0; j < speeds; j++) {
                         const v = V_MIN + ((V_MAX - V_MIN) * (j + 1)) / speeds;
-                        const s = shoot(h, lie.x, lie.y, aim, v, t);
-                        const stroke = { x: lie.x, y: lie.y, aim, v, t };
+                        const s = shoot(h, lie.x, lie.y, aim, v, t, lie.s);
+                        const stroke = { x: lie.x, y: lie.y, aim, v, t, s: lie.s };
                         if (s.holed) return { strokes: [...lie.plan, stroke], t0 };
                         if (s.water) continue;
-                        next.push({ x: s.x, y: s.y, t: t + s.time, plan: [...lie.plan, stroke], r: remaining(h, s.x, s.y) });
+                        next.push({ x: s.x, y: s.y, s: s.s, t: t + s.time, plan: [...lie.plan, stroke], r: remaining(h, s.x, s.y, s.s) });
                     }
                 }
             }

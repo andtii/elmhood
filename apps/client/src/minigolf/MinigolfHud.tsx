@@ -192,7 +192,7 @@ export const MinigolfHud = component(() => {
                             </button>
                             <button onClick={() => pressLeave(quit)}>Lämna</button>
                         </div>
-                        <div class="mg-tip">{m.note || tips[m.hole]}</div>
+                        <div class="mg-tip">{m.note || (HOLES[m.hole]?.tip ?? tips[m.hole])}</div>
                         <div class="mg-score">
                             {solo
                                 ? `Hål ${from + 1}–${from + 6} · ${parText(overPar() - miniToPar(m.strokes, from))}`

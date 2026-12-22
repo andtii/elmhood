@@ -10,6 +10,8 @@ import { useThree } from '@sigx/three';
 import { BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, SphereGeometry, type WebGLRenderer, type Scene } from 'three';
 import { lane } from './lane.ts';
 import type { table } from './view.ts';
+import { dress, lookOf, type Dressed, type Look } from './look.ts';
+import { playing, type Playing } from './tempo.ts';
 import { MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -19,7 +21,7 @@ import { addLamps, removeLamps } from '../sky/lamps.ts';
 import type { Course } from './course.ts';
 import { coursesByTile } from './places.ts';
 import { HOLES } from './holes.ts';
-import { BALL_R, V_MAX, heightOf, pathAt, shoot, speedOf, type Shot } from './sim.ts';
+import { BALL_R, V_MAX, floorAt, lieHeight, shoot, speedOf, type Sample, type Shot } from './sim.ts';
 import { HoleFrame, laneSolid } from './build.ts';
 import { type MoverView } from './deco.ts';
 
@@ -32,12 +34,14 @@ import { BOARDS } from '../games/boards.ts';
 import { sendGame } from '../net/net.ts';
 import { openLobby } from '../games/GameLobby.tsx';
 import { pressGame } from '../games/flow.ts';
-import { sounds, themeSound } from './sound.ts';
+import { sounds, soundOf } from './sound.ts';
 import { watched } from '../version/watch.ts';
 const DOOR_REACH = 1.6, COUNTER_REACH = 2.6;
+/** (no ball: the hall is only looked at) */
+const STILL: Sample = { t: 0, x: 0, y: -9, z: 0, hidden: true };
 const clockNow = () => (serverNow() / 1000) % 86400;
 
-type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; objs: Object3D[]; geos: BufferGeometry[]; extras: (() => void)[] };
+type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; lanes: Group; dressed: { d: Dressed; f: HoleFrame }[]; objs: Object3D[]; geos: BufferGeometry[]; extras: (() => void)[] };
 
 /** The hall is built when the player comes within NEAR metres of it and let go beyond FAR (not
  *  while it is played or the player is inside): nothing ahead of time, nothing kept. */
@@ -66,7 +70,9 @@ export const Minigolf = component((ctx) => {
     root.add(ball);
 
     function build(id: string, course: Course) {
-        const m = new MeshBuilder(), solid = new MeshBuilder(), labels = new Labels();
+        // the room and the way down to it by themselves: the lanes are drawn only for somebody in there
+        const m = new MeshBuilder(), floors = new MeshBuilder(), solid = new MeshBuilder(), labels = new Labels(), signs = new Labels();
+        const lanes = new Group(), dressed: Built['dressed'] = [];
         const objs: Object3D[] = [], own: BufferGeometry[] = [], extras: (() => void)[] = [];
         buildRoom(m, solid, course, labels);
         buildEntrance(m, solid, course, labels);
@@ -74,11 +80,12 @@ export const Minigolf = component((ctx) => {
         places.forEach((p, i) => {
             const h = HOLES[i];
             if (!h) return;
-            const part = lane(m,h,p,labels,mat,lit,dark);
             laneSolid(solid, h, p);
+            if (h.decks) { frames.push(new HoleFrame(p)); return; }
+            const part = lane(floors, h, p, signs, mat, lit, dark);
             frames.push(part.frame);
             views.push(...part.views);
-            void part.tower?.then((t) => { if (!t) return; if (gone || built?.extras !== extras) { t.dispose(); return; } root.add(t.object); objs.push(t.object); extras.push(t.dispose); });
+            void part.tower?.then((t) => { if (!t) return; if (gone || built?.extras !== extras) { t.dispose(); return; } lanes.add(t.object); extras.push(t.dispose); });
         });
         cols.length = 0;
         cols.push(solid.trimesh());
@@ -87,10 +94,35 @@ export const Minigolf = component((ctx) => {
         const mesh = new Mesh(geo, mat);
         mesh.castShadow = true;
         objs.push(mesh);
-        const signs = labels.mesh();
-        if (signs) { objs.push(signs); own.push(signs.geometry); }
-        for (const v of views) objs.push(v.object);
+        /** What is drawn of some lanes: their floors in one mesh, their signs in another. */
+        const lay = (b: MeshBuilder, l: Labels) => {
+            const g = b.geometry(), s = l.mesh();
+            own.push(g);
+            lanes.add(new Mesh(g, mat));
+            if (s) { lanes.add(s); own.push(s.geometry); }
+        };
+        lay(floors, signs);
+        const boards = labels.mesh();
+        if (boards) { objs.push(boards); own.push(boards.geometry); }
+        for (const v of views) lanes.add(v.object);
+        objs.push(lanes);
         root.add(...objs);
+        // the holes made anew, once their looks are here (nobody waits for them: one comes down the stairs first)
+        const anew = places.filter((p) => HOLES[p.n - 1]?.decks);
+        if (anew.length) void Promise.all(anew.map((p) => watched(() => lookOf(p.n))())).then((looks) => {
+            if (gone || built?.extras !== extras) return;
+            const b = new MeshBuilder(), l = new Labels();
+            anew.forEach((p, i) => {
+                const at = looks[i];
+                if (!at) return;
+                const d = dress(HOLES[p.n - 1]!, at, b, l, p, true), f = new HoleFrame(p);
+                d.object.position.set(p.x, f.y0, p.z);
+                d.object.rotation.y = p.yaw;
+                lanes.add(d.object);
+                dressed.push({ d, f });
+            });
+            lay(b, l);
+        });
         // lights: a grid under the ceiling, one over the stair house's door
         const r = course.room;
         if (r) {
@@ -99,7 +131,7 @@ export const Minigolf = component((ctx) => {
             addLamps(`bangolf-${id}`, list);
         }
         if (course.entrance) addLamps(`bangolf-${id}-door`, [{ x: course.entrance.x - Math.sin(course.entrance.yaw) * 0.6, z: course.entrance.z - Math.cos(course.entrance.yaw) * 0.6, y: course.entrance.y + 2.3, r: 6, k: 0.7 }]);
-        built = { id, course, frames, views, objs, geos: own, extras };
+        built = { id, course, frames, views, lanes, dressed, objs, geos: own, extras };
         st.v++;
     }
 
@@ -110,6 +142,7 @@ export const Minigolf = component((ctx) => {
         built = null;
         root.remove(...b.objs);
         b.views.forEach((v) => v.dispose());
+        b.dressed.forEach(({ d }) => d.dispose());
         b.extras.forEach((d) => d());
         b.geos.forEach((g) => g.dispose());
         removeLamps(`bangolf-${b.id}`); removeLamps(`bangolf-${b.id}-door`);
@@ -122,33 +155,52 @@ export const Minigolf = component((ctx) => {
 
     // a round: the server's card (a game at a board) says whose turn, which hole and where each
     // ball lies; a putt rolls on every player's screen from the same lie, aim, speed and clock
-    let shot: Shot | null = null, shotAt = 0, evAt = 0, shotMine = false, shotBy = -1, shotHole = -1, seenShot = '';
+    let putted: Playing | null = null, shotMine = false, shotBy = -1, shotHole = -1, seenShot = '';
     /** where the last putt stopped, shown until the card moves on (its `v` then) */
-    let rest: { x: number; y: number; v: number } | null = null;
+    let rest: { x: number; y: number; s: number; v: number } | null = null;
+    /** how far the hole's clock is behind everybody's (s): a putt played back slowly, or another's that came late */
+    let lag = 0;
+    const holeClock = () => (clockNow() - lag + 86400) % 86400;
+    /** the looks fetched so far (null: a hole of the first course has none) */
+    const looks = new Map<number, Look | null>();
+    const fetchLook = (k: number) => { if (k < 0 || k >= HOLES.length || asked.has(k)) return; asked.add(k); void watched(() => lookOf(k + 1))().catch(() => null).then((l) => looks.set(k, l)); };
+    const asked = new Set<number>();
     let inCup = false, shownHole = -1, shownTurn = -1, shownOver = -1, downFor = -1;
     // back on a new connection, and the card has no putt of mine rolling: it is putted again from where
     // the card says the ball lies (a new server numbers its games anew, so its results are new too)
     miniCards.back = (c) => {
         shownOver = -1;
         if (c.shot?.id === play.myId) return;
-        shot = null; shotMine = false; rest = null; mini.rolling = false;
+        putted = null; shotMine = false; rest = null; mini.rolling = false;
     };
     const note = (text: string, s = 2.2) => { mini.note = text; mini.noteUntil = performance.now() + s * 1000; };
     const nameIn = (c: MiniCard, id: number) => (id === play.myId ? 'Du' : c.players.find((p) => p.id === id)?.name ?? '…');
-    /** Where player `p`'s ball lies on hole `k`: the tee before the first putt. */
-    const lieOf = (p: MiniPlayer, k: number): [number, number] => ((p.strokes[k] ?? 0) <= 0 ? [...HOLES[k]!.tee] as [number, number] : [p.x, p.y]);
+    type Lie = { x: number; y: number; s: number; lost: boolean };
+    /** Where player `p`'s ball lies on hole `k`: the tee before the first putt, and where this hole has no floor
+     *  under it any more (`lost`: it was made anew under the round). */
+    const lieOf = (p: MiniPlayer, k: number): Lie => {
+        const h = HOLES[k]!, first = (p.strokes[k] ?? 0) <= 0, s = p.s ?? 0;
+        if (!first && floorAt(h, p.x, p.y, s)) return { x: p.x, y: p.y, s, lost: false };
+        return { x: h.tee[0], y: h.tee[1], s: 0, lost: !first };
+    };
+    const ballAt = (k: number, l: { x: number; y: number; s: number }): Sample => ({ t: 0, x: l.x, y: l.y, z: lieHeight(HOLES[k]!, l.x, l.y, l.s), hidden: false });
+    /** Plays a putt back, slowly through its big moment unless one wants less motion or looks from above. */
+    const roll = (k: number, s: Shot, start: number) => {
+        const p0 = s.path[0]!;
+        putted = playing(s, start, mini.survey || matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : looks.get(k)?.slow);
+        view?.event('hit', p0.x, p0.y, p0.z);
+    };
     const board = () => BOARDS.find((b) => b.kind === 'minigolf') ?? null;
     const quit = () => { if (myGame()?.kind === 'minigolf') sendGame('leave'); };
     (window as unknown as { __minigolfQuit?: () => void }).__minigolfQuit = quit;
 
-    /** Putt from `lie` on hole `k`: rolls here at once, and goes to the server. */
-    const putt = (k: number, lie: [number, number], aim: number, v: number) => {
-        const t = clockNow();
-        shot = shoot(HOLES[k]!, lie[0], lie[1], aim, v, t);
-        view?.contact(...lie, "hit");
-        shotAt = performance.now(); evAt = 0; shotMine = true; shotBy = play.myId; shotHole = k; rest = null;
+    /** Putt from `lie` on hole `k`: rolls here at once, and goes to the server. By the hole's clock, as one sees it. */
+    const putt = (k: number, lie: Lie, aim: number, v: number) => {
+        const t = holeClock();
+        roll(k, shoot(HOLES[k]!, lie.x, lie.y, aim, v, t, lie.s), performance.now());
+        shotMine = true; shotBy = play.myId; shotHole = k; rest = null;
         mini.rolling = true; mini.ready = false;
-        sendMini({ type: 'minigolf', action: 'hit', x: lie[0], y: lie[1], aim, v, t, holed: false, water: false });
+        sendMini({ type: 'minigolf', action: 'hit', x: lie.x, y: lie.y, aim, v, t, holed: false, water: false, s: lie.s, ...(lie.lost && { lost: true }) });
     };
     const hit = (p: number) => {
         const c = myMiniCard(), meP = c && meOnCard(c);
@@ -162,13 +214,13 @@ export const Minigolf = component((ctx) => {
         const c0 = myMiniCard();
         if (!c0 || c0.turn !== play.myId) return false;
         const { solve } = await watched(() => import('./solve.ts'))();
-        const k = c0.hole, h = HOLES[k]!, sol = solve(h, clockNow(), h.par + 2);
+        const k = c0.hole, h = HOLES[k]!, sol = solve(h, holeClock(), h.par + 2);
         if (!sol) return false;
         for (const st of sol.strokes) {
-            while (clockNow() < st.t) await new Promise((r) => setTimeout(r, 5));
-            putt(k, [st.x, st.y], st.aim, st.v);
+            while (holeClock() < st.t) await new Promise((r) => setTimeout(r, 5));
+            putt(k, { x: st.x, y: st.y, s: st.s ?? 0, lost: false }, st.aim, st.v);
             sounds.putt(0.5);
-            while (shot || rest) await new Promise((r) => setTimeout(r, 20));
+            while (putted || rest) await new Promise((r) => setTimeout(r, 20));
             await new Promise((r) => setTimeout(r, 400));   // the card after the report
             const now = myMiniCard();
             if (!now || now.hole !== k || meOnCard(now)?.done) return true;
@@ -181,21 +233,21 @@ export const Minigolf = component((ctx) => {
     const finish = (s: Shot, c: MiniCard | null) => {
         const k = shotHole, h = HOLES[k]!;
         mini.rolling = false;
-        if (shotMine) sendMini({ type: 'minigolf', action: 'rest', x: s.x, y: s.y, aim: 0, v: 0, t: 0, holed: s.holed, water: s.water });
+        if (shotMine) sendMini({ type: 'minigolf', action: 'rest', x: s.x, y: s.y, aim: 0, v: 0, t: 0, holed: s.holed, water: s.water, s: s.s });
         const n = c?.players.find((p) => p.id === shotBy)?.strokes[k] ?? 0, who = shotBy === play.myId ? '' : `${c ? nameIn(c, shotBy) : ''}: `;
         if (s.holed) {
             note(who + scoreWord(n, h.par), 2.6);
             sounds.fanfare(n === 1);
             inCup = true;
-        } else if (s.water) note(shotBy === play.myId ? 'Plask! +1 slag, tillbaka dit du slog' : `${who}plask! +1 slag`, 2.2);
+        } else if (s.water) { const wet = s.events.at(-1)?.k === 'splash' ? 'Plask!' : 'Över kanten!'; note(shotBy === play.myId ? `${wet} +1 slag, tillbaka dit du slog` : `${who}${wet} +1 slag`, 2.2); }
         else if (Math.hypot(s.x-h.cup[0],s.y-h.cup[1])<.24 && n < MOST) {
             note(who+'Så nära!',1.4);
             sounds.near();
         }
         else if (n + 1 > MOST && shotBy === play.myId) note(`${MOST} slag: bollen plockas upp`, 2.4);
         // shown where it stopped until the card says so: by whoever putted, or while the card still has the putt rolling
-        rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, v: c?.v ?? -1 };
-        shot = null; shotMine = false;
+        rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, s: s.s, v: c?.v ?? -1 };
+        putted = null; shotMine = false;
     };
     let lookIn = 0, black = 0, fade: { to: { x: number; y: number; z: number; yaw: number }; half: boolean } | null = null, passage = -1;
     useTimedFrame('bangolf', (_, dt) => {
@@ -219,7 +271,11 @@ export const Minigolf = component((ctx) => {
         }
         if (mini.inside !== inside) mini.inside = inside;
         // the moving things: only while someone (we) can see them
-        if (!view && (inside || Math.hypot(px - course.holes[0]!.x, pz - course.holes[0]!.z) < 60)) for (const v of built.views) v.update(t);
+        if (!view && (inside || Math.hypot(px - course.holes[0]!.x, pz - course.holes[0]!.z) < 60)) {
+            for (const v of built.views) v.update(t);
+            for (const { d, f } of built.dressed) { d.object.visible = Math.hypot(px - f.p.x, pz - f.p.z) < 14; if (d.object.visible) d.update(STILL, -1, t, dt); }
+        }
+        built.lanes.visible = inside && !view;
 
         // the stairs: a fade to black, the move, the fade back
         if (fade) {
@@ -260,7 +316,7 @@ export const Minigolf = component((ctx) => {
             sounds.fanfare(c.winners.includes(play.myId));
         }
         if (!live || !c) {
-            if (shot) { shot = null; shotMine = false; mini.rolling = false; }
+            if (putted) { putted = null; shotMine = false; mini.rolling = false; }
             ball.visible = false;
             mini.ready = false;
             if(view) {
@@ -279,10 +335,12 @@ export const Minigolf = component((ctx) => {
             void watched(() => import('./view.ts'))().then(module => { make = module.table; });
         }
         // the hole shown: a putt still rolling keeps its own (the card may have moved on to the next)
-        const k = shot ? shotHole : c.hole, h = HOLES[k]!, f = built.frames[k]!;
-        if (make && view?.hole !== h) {
+        const k = putted ? shotHole : c.hole, h = HOLES[k]!, f = built.frames[k]!;
+        fetchLook(k);
+        if (make && view?.hole !== h && looks.has(k)) {
             view?.dispose();
-            view = make(three.gl as WebGLRenderer, three.scene as Scene, h);
+            view = make(three.gl as WebGLRenderer, three.scene as Scene, h, looks.get(k));
+            fetchLook(k + 1);
             mini.previous = 0;
             mini.card = false;
         }
@@ -290,7 +348,7 @@ export const Minigolf = component((ctx) => {
             shownHole = k; mini.hole = k; inCup = false; rest = null;
 
         }
-        if (!shot && c.turn !== shownTurn) {
+        if (!putted && c.turn !== shownTurn) {
             shownTurn = c.turn; inCup = false;
             if (c.players.length > 1 && c.turn >= 0) setTimeout(() => { if (!mini.note) note(c.turn === play.myId ? 'Din tur!' : `${nameIn(c, c.turn)}s tur`, 2); }, 1200);
         }
@@ -303,11 +361,10 @@ export const Minigolf = component((ctx) => {
             if (key !== seenShot) {
                 seenShot = key;
                 if (!(c.shot.id === play.myId && shotMine)) {
-                    shot = shoot(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t);
-                    shotAt = now - Math.max(0, serverNow() - c.shot.at); evAt = 0; shotMine = false;
+                    roll(c.hole, shoot(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t, c.shot.s ?? 0), now - Math.max(0, serverNow() - c.shot.at));
+                    shotMine = false;
                     mini.rolling = true;
                     sounds.putt(c.shot.v / V_MAX);
-                    view?.contact(c.shot.x, c.shot.y, 'hit');
                     shotBy = c.shot.id; shotHole = c.hole; rest = null;
                 }
             }
@@ -315,33 +372,30 @@ export const Minigolf = component((ctx) => {
         if (rest && rest.v !== c.v && !c.shot) rest = null;
         // the ball: rolling along its putt, or lying where the one whose turn it is left it
         const active = k === c.hole ? c.players.find((p) => p.id === c.turn) ?? null : null;
-        let bx = 0, by = 0, hidden = false, who = active?.id ?? -1;
-        if (shot) {
-            const el = (now - shotAt) / 1000, s = pathAt(shot, el);
-            bx = s.x; by = s.y; hidden = s.hidden; who = shotBy;
-            while (evAt < shot.events.length && shot.events[evAt]!.t <= el) {
-                const e = shot.events[evAt++]!;
-                view?.contact(e.x, e.y, e.k);
-                if (e.k === 'wall') sounds.wall(e.v);
-                else if (e.k === 'post') { if (h.notes) sounds.note(e.i); else sounds.post(e.v); }
-                else if (e.k === 'mover') themeSound(h.theme, h.movers?.[e.i]?.look ?? '');
-                else if (e.k === 'splash') sounds.splash();
-                else if (e.k === 'tunnel') { if (h.theme === 'football') sounds.goal(); else sounds.tunnel(); }
-                else if (e.k === 'back') sounds.back();
-                else if (e.k === 'lip') { sounds.lip(); note('På hålkanten!', 1); }
-                else if (e.k === 'cup') sounds.cup();
-            }
-            if (el >= shot.time) finish(shot, c);
-        } else if (rest) { bx = rest.x; by = rest.y; who = shotBy; }
-        else if (active) [bx, by] = lieOf(active, k);
-        else hidden = true;
-        const [wx, wy, wz] = f.P(bx, by, heightOf(h, bx, by) + BALL_R);
+        let at: Sample | null = null, s = 0, since = 0, who = active?.id ?? -1, ht = t;
+        const rolling = putted;
+        if (rolling) {
+            const p = rolling.step(now, (e) => { view?.event(e); soundOf(h, e); if (e.k === 'lip') note('På hålkanten!', 1); });
+            at = p.ball; since = p.since; who = shotBy;
+            // what moves goes by the ball's own time while it rolls
+            ht = rolling.shot.t0 + since;
+            const d = (clockNow() - ht + 86400) % 86400;
+            lag = d < 20 ? d : 0;
+            if (p.done) finish(rolling.shot, c);
+        } else {
+            lag = lag < 0.004 ? 0 : lag * Math.exp(-dt * 1.5);
+            ht = holeClock();
+            const lie = rest ?? (active && lieOf(active, k));
+            if (rest) who = shotBy;
+            if (lie) { at = ballAt(k, lie); s = lie.s; }
+        }
+        const b = at ?? STILL, [wx, wy, wz] = f.P(b.x, b.y, b.z + BALL_R);
         ball.position.set(wx, wy, wz);
-        ball.visible = !hidden && !inCup;
+        ball.visible = !b.hidden && !inCup;
         if (who >= 0) ballMat.color.set(ballColour(c, who));
-        mini.ready = !inCup && !!view && c.turn === play.myId && !!meP && !meP.done && !shot && !rest && !c.shot && !fade;
+        mini.ready = !inCup && !!view && !view.opening && c.turn === play.myId && !!meP && !meP.done && !rolling && !putted && !rest && !c.shot && !fade;
         mini.turnStroke = active?.strokes[k] ?? 0;
-        view?.update(bx, by, ball.visible, ballColour(c, who), t, dt, c.turn, shot, (now - shotAt) / 1000);
+        view?.update({ ball: b, visible: ball.visible, colour: ballColour(c, who), t: ht, dt, turn: c.turn, s, shot: rolling?.shot ?? null, since });
         if (controls.strike && mini.ready) hit(mini.power);
         controls.strike = false;
         if (mini.note && now > mini.noteUntil) mini.note = '';

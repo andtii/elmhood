@@ -4,15 +4,7 @@
 // seek, a windmill, a loop, winter ice, rabbits, the town bus, the radio, Stortorget, the cinnamon
 // bun, and the town sign. sim.test.ts plays every one of them through.
 import type { Hole, P2 } from './course.ts';
-
-const rect = (x0: number, y0: number, x1: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-
-/** An arc of points round (cx, cy) from angle a0 to a1 (radians, standard). */
-const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: number): P2[] => {
-    const out: P2[] = [];
-    for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
-    return out;
-};
+import { arc, rect } from './holes/shapes.ts';
 
 // the cinnamon bun: a lane into a round plate, and a spiral wall winding in to the cup in the middle
 const BUN: P2 = [0, 4.6], BUN_R = 2.05, BUN_IN = 0.45;
@@ -27,7 +19,7 @@ const bunSpiral = (): P2[] => {
     return out;
 };
 
-export const HOLES: Hole[] = [
+const FIRST: Hole[] = [
     {
         n: 1, name: 'Tuff tuff, bommen ner!', theme: 'station', par: 2,
         rings: [rect(-0.6, 0, 0.6, 7.4)],
@@ -204,3 +196,8 @@ export const HOLES: Hole[] = [
         tee: [0, 0.6], cup: [0, 6.4], line: [[0, 0.6], [0, 6.4]],
     },
 ];
+
+// A hole made anew is a file of its own, holes/hNN.ts, and takes its number's place.
+const files = import.meta.glob<Hole>('./holes/h[0-9][0-9].ts', { eager: true, import: 'default' });
+const anew = new Map(Object.values(files).map((h) => [h.n, h]));
+export const HOLES: Hole[] = FIRST.map((h) => anew.get(h.n) ?? h);

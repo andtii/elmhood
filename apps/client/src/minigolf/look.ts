@@ -1,0 +1,307 @@
+// What a hole looks like, and what happens on it: holes/hNN.look.ts fills in a Look, and `dress` makes it. The kit
+// has everything two holes could share, so a look only says what is where: still things and glowing ones, things that
+// follow the clock (posed as the ball meets them), rides drawn from the very way the ball takes, bulbs, sparks, light,
+// sound, signs, and where the camera goes when the ball sets something off. All in the hole's own frame: `k.at(x, y, h)`.
+import * as T from 'three';
+import { MeshBuilder } from '@elmhood/town-kit';
+import { TOUCH } from '../device.ts';
+import { Model } from '../world/model.ts';
+import { joined, painted } from '../world/painted.ts';
+import { buildHole, HoleFrame, loneFloor } from './build.ts';
+import type { Hole, HolePlace, Mover, P2, P3, Ride } from './course.ts';
+import { Bulbs, Specks, type BulbStyle, type Burst, type Row } from './fx.ts';
+import { board, type Labels } from './labels.ts';
+import { BALL_R, heightOn, MOVER_H, moverAt, ready, switchesOf, there, turnOf, type Sample, type ShotEvent, type Way } from './sim.ts';
+import { sounds, voice } from './sound.ts';
+import { is, type Slow } from './tempo.ts';
+import type { Theme } from './themes.ts';
+
+type V = [number, number, number];
+/** Now: the hole's clock (s of the day), the frame's length, the ball, how long it has rolled (-1: it lies still). */
+export type Now = {
+    t: number; dt: number; ball: Sample; since: number;
+    /** how long ago switch `id` was set off (s), -1 when it isn't */
+    on(id: string): number;
+    /** 0..1: eases up when switch `id` is set off (`up` s), and down when it no longer is */
+    ease(id: string, up?: number, down?: number): number;
+    /** less motion asked for: nothing blinks or shakes */
+    calm: boolean;
+};
+/** The camera's place in a big moment: from event `on` for `for` s of the ball's time, from `eye` at the ball (or at `at`). */
+export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3 };
+/** What a ride is drawn as: half a pipe, a pipe of glass, two rails, a flat track with edges, or nothing (its look draws it). */
+export type Track = 'gutter' | 'pipe' | 'rails' | 'track' | 'none';
+
+export type Look = {
+    colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
+    /** by the ride's id; a gutter in the accent's colour when left out */
+    rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
+    slow?: Slow[];
+    cuts?: Cut[];
+    build(k: Kit): void;
+};
+/** So that a look file is checked as it is written. */
+export const look = (l: Look) => l;
+
+export type Kit = {
+    hole: Hole;
+    /** (x right, y ahead, h up from the ground) as three has it */
+    at(x: number, y: number, h?: number): V;
+    /** the floor's height at (x, y), on `deck` (else the first) */
+    floor(x: number, y: number, deck?: string): number;
+    /** still things, in the light; and things that shine by themselves */
+    still: Model; glow: Model;
+    /** something by itself, to be moved in `each`: made round its own middle, stood at `at` */
+    part(make: (m: Model, glow: Model) => void, at?: V): T.Group;
+    /** thing `i` that moves (hole.movers) made round its own middle, its long way along x, standing on y = 0; posed by the clock.
+     *  `pose`: more than that (a barrier that swings up instead of being gone): `there` 0..1 eases in and out */
+    mover(i: number, make: (m: Model, glow: Model, mv: Mover) => void, pose?: (g: T.Group, there: number, n: Now) => void): T.Group;
+    /** post `i` (hole.posts), made round its foot; the look's to move */
+    post(i: number, make: (m: Model, glow: Model) => void): T.Group;
+    /** a floor that comes or goes (`when`), the look's to show and move: its origin is the hole's */
+    deck(id: string): T.Group;
+    /** a model along a ride's own way: `s` 0..1 of it, where and which way (a wagon under the ball) */
+    along(ride: string, s: number, way?: number): { at: V; way: V };
+    /** the points along a line, `gap` m apart, `h` over the floor (for bulbs, posts, a fence) */
+    row(line: P2[], gap: number, h?: number, deck?: string): V[];
+    bulbs(at: V[], style?: BulbStyle): Row;
+    each(fn: (n: Now) => void): void;
+    /** when the ball sets off switch `name`, or for every event of that kind ('land', 'cup', 'wall', …) */
+    when(name: string, fn: (e: ShotEvent) => void): void;
+    fx: {
+        sparks(at: V, b?: Burst): void; puff(at: V, b?: Burst): void; drops(at: V, b?: Burst): void; crumbs(at: V, b?: Burst): void;
+        /** a light that flares up and dies (one at a time) */
+        flash(at: V, colour?: string, strength?: number, s?: number): void;
+        /** a ring that widens over the floor, `r` m at last */
+        ring(at: V, colour?: string, r?: number): void;
+        /** the camera trembles, 1 a lot */
+        shake(k?: number): void;
+    };
+    /** sounds.ts's, and `tone` and `hiss` for one's own */
+    sound: typeof sounds & typeof voice;
+    /** a painted board, its foot's middle at (x, y, h), facing the tee (or `turn` radians from that) */
+    sign(x: number, y: number, h: number, w: number, high: number, text: string, more?: { small?: string[]; bg?: string; fg?: string; turn?: number }): void;
+};
+
+export type Dressed = {
+    /** in the hole's frame, but the signs */
+    object: T.Group;
+    look: Look; theme: Theme;
+    /** the switches as they are when a ball lies in state `s` */
+    lie(s: number): void;
+    event(e: ShotEvent, t: number): void;
+    update(ball: Sample, since: number, t: number, dt: number): void;
+    /** the camera's trembling, and its place now if a big moment has it */
+    shake(): number;
+    cut(): { eye: V; at: V | null } | null;
+    light: T.PointLight | null;
+    dispose(): void;
+};
+
+const theme = (l: Look): Theme => {
+    const c = l.colours, felt = new T.Color(c.felt);
+    return { felt, felt2: felt.clone().multiplyScalar(0.93), wall: new T.Color(c.wall), top: new T.Color(c.top), post: new T.Color(c.post ?? c.accent), flag: new T.Color(c.flag), sign: c.sign, accent: c.accent };
+};
+
+/** The frames along a way (its own up, turned with it, so a loop's inside stays its inside): the ball's middle, across, up. */
+function framesOf(w: Way, step: number) {
+    const out: { p: T.Vector3; a: T.Vector3; u: T.Vector3 }[] = [], n = Math.max(2, Math.round(w.len / step)), up = new T.Vector3(0, 1, 0), d = new T.Vector3(), was = new T.Vector3();
+    const P = (i: number) => { const k = Math.round((i / n) * (w.p.length - 1)), p = w.p[k]!; return new T.Vector3(p[0], p[2] + BALL_R, -p[1]); };
+    for (let i = 0; i <= n; i++) {
+        d.copy(P(Math.min(n, i + 1))).sub(P(Math.max(0, i - 1))).normalize();
+        if (i) up.applyQuaternion(new T.Quaternion().setFromUnitVectors(was, d)); else if (Math.abs(d.y) > 0.95) up.set(d.x, 0, d.z).negate();
+        up.addScaledVector(d, -up.dot(d)).normalize();
+        was.copy(d);
+        out.push({ p: P(i), a: new T.Vector3().crossVectors(d, up).normalize(), u: up.clone() });
+    }
+    return out;
+}
+/** A profile (across, up from the ball's middle) drawn along a way. `closed`: its last point joins its first. */
+function swept(w: Way, profile: P2[], step = 0.05, closed = false): T.BufferGeometry {
+    const f = framesOf(w, step), pos: number[] = [], idx: number[] = [], m = profile.length, q = new T.Vector3();
+    for (const { p, a, u } of f) for (const [x, y] of profile) { q.copy(p).addScaledVector(a, x).addScaledVector(u, y); pos.push(q.x, q.y, q.z); }
+    for (let i = 0; i + 1 < f.length; i++) for (let j = 0; j < (closed ? m : m - 1); j++) {
+        const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m;
+        idx.push(a, b, c, b, d, c);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+}
+const circle = (r: number, n: number, x = 0, y = 0): P2[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * 2 * Math.PI), y + r * Math.sin((i / n) * 2 * Math.PI)]);
+/** Both sides of a thin sheet. */
+const sheet = (p: P2[], thick: number): P2[] => [...p, ...p.map(([x, y]): P2 => { const l = Math.hypot(x, y) || 1; return [x * (1 + thick / l), y * (1 + thick / l)]; }).reverse()];
+
+/** Makes hole `h` as its look has it. The floors go into `floors` and the signs into `labels` (the hall draws many holes'
+ *  as one); `quiet`: seen in the hall, not played (no specks, no sound, no light). */
+export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, place: HolePlace, quiet = false): Dressed {
+    const R = ready(h), object = new T.Group(), th = theme(l), f = new HoleFrame(place), own = new HoleFrame({ n: h.n, x: 0, y: -0.1, z: 0, yaw: 0 });
+    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04, side: T.DoubleSide }), shine = new T.MeshBasicMaterial({ vertexColors: true });
+    const glass = new T.MeshStandardMaterial({ color: '#d6f1ff', roughness: 0.08, transparent: true, opacity: 0.24, side: T.DoubleSide, depthWrite: false, envMapIntensity: 2 });
+    const still = new Model(), glow = new Model(), glassy: T.BufferGeometry[] = [];
+    const specks = quiet ? null : new Specks(), bulbs = new Bulbs(), light = quiet ? null : new T.PointLight('#ffffff', 0, 4, 1.6);
+    const each: ((n: Now) => void)[] = [], whens: [string, (e: ShotEvent) => void][] = [];
+    const on = new Map<string, number>(), eased = new Map<string, number>(), took = { movers: new Set<number>(), posts: new Set<number>(), decks: new Set<string>() };
+    const at = (x: number, y: number, k = 0): V => [x, k, -y];
+    const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let now = 0, trembling = 0, flare = { s: 1, left: 0, k: 0 }, cutting: { c: Cut; at: number } | null = null;
+
+    const solid = (m: Model, g: Model, to: T.Object3D, name = '') => {
+        for (const [q, w] of [[m, mat], [g, shine]] as const) if (q.parts.length) { const mesh = new T.Mesh(joined(q.parts), w); mesh.castShadow = w === mat; mesh.receiveShadow = w === mat; mesh.name = name; to.add(mesh); }
+    };
+    const part: Kit['part'] = (make, p) => { const g = new T.Group(), m = new Model(), s = new Model(); make(m, s); solid(m, s, g); if (TOUCH) g.traverse((o) => { o.castShadow = false; }); if (p) g.position.set(...p); object.add(g); return g; };
+    const rings = quiet ? [] : Array.from({ length: 3 }, () => { const r = new T.Mesh(new T.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); r.visible = false; r.name = 'fx'; object.add(r); return { r, left: 0, to: 1 }; });
+    let ring = 0;
+    const none = () => {};
+    const kit: Kit = {
+        hole: h, at, still, glow, part,
+        floor: (x, y, d) => heightOn(d ? R.byId.get(d)! : R.floors[0]!, x, y),
+        mover(i, make, pose) {
+            const mv = h.movers![i]!, g = part((m, s) => make(m, s, mv)), fl = R.things[i]!.floor, end = [0, 0, 0, 0];
+            took.movers.add(i);
+            g.name = `mover ${i}`;
+            each.push((n) => {
+                const cap = there(mv.when, on, n.t) ? moverAt(mv, n.t, end) : null, on2 = mv.on ?? mv.period, ph = (((n.t + (mv.phase ?? 0)) % mv.period) + mv.period) % mv.period;
+                const x = cap ? (cap[0]! + cap[2]!) / 2 : mv.p0[0], y = cap ? (cap[1]! + cap[3]!) / 2 : mv.p0[1];
+                g.position.set(x, heightOn(fl, x, y), -y);
+                g.rotation.y = cap ? (mv.k === 'spin' ? (mv.ang ?? 0) + (2 * Math.PI * ph) / mv.period : Math.atan2(cap[3]! - cap[1]!, cap[2]! - cap[0]!)) : mv.ang ?? 0;
+                if (mv.len === 0) g.rotation.y = mv.ang ?? 0;
+                if (!pose) { g.visible = !!cap; return; }
+                // half a second to come and to go, half of it on either side of the moment the ball meets it
+                pose(g, mv.k === 'gate' ? (cap ? Math.min(1, 0.5 + Math.min(ph, on2 - ph) / 0.4) : Math.max(0, 0.5 - Math.min(ph - on2, mv.period - ph) / 0.4)) : cap ? 1 : 0, n);
+            });
+            return g;
+        },
+        post(i, make) { took.posts.add(i); const p = R.pegs[i]!; const g = part(make, at(p.x, p.y, p.lo)); g.name = `post ${i}`; return g; },
+        deck(id) {
+            const g = new T.Group(), m = new MeshBuilder();
+            took.decks.add(id);
+            loneFloor(m, R.byId.get(id)!, own, th);
+            const mesh = new T.Mesh(m.geometry(), mat);
+            mesh.castShadow = mesh.receiveShadow = true;
+            g.name = `deck ${id}`;
+            g.add(mesh); object.add(g);
+            return g;
+        },
+        along(id, s, way = 0) {
+            const w = R.rides.find((r) => r.r.id === id)!.ways[way]!, i = Math.min(w.p.length - 2, Math.max(0, Math.floor(s * (w.p.length - 1)))), a = w.p[i]!, b = w.p[i + 1]!, k = Math.min(1, Math.max(0, s * (w.p.length - 1) - i)), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+            return { at: at(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k), way: [(b[0] - a[0]) / l, (b[2] - a[2]) / l, -(b[1] - a[1]) / l] };
+        },
+        row(line, gap, k = 0.03, d) {
+            const out: V[] = [];
+            let left = 0;
+            for (let i = 0; i + 1 < line.length; i++) {
+                const a = line[i]!, b = line[i + 1]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                for (; left <= len; left += gap) { const x = a[0] + ((b[0] - a[0]) * left) / len, y = a[1] + ((b[1] - a[1]) * left) / len; out.push(at(x, y, kit.floor(x, y, d) + k)); }
+                left -= len;
+            }
+            return out;
+        },
+        bulbs: (p, s) => bulbs.add(p, s),
+        each: (fn) => { each.push(fn); },
+        when: (name, fn) => { whens.push([name, fn]); },
+        fx: quiet ? { sparks: none, puff: none, drops: none, crumbs: none, flash: none, ring: none, shake: none } : {
+            sparks: (p, b) => specks!.sparks(p, b), puff: (p, b) => specks!.puff(p, b), drops: (p, b) => specks!.drops(p, b), crumbs: (p, b) => specks!.crumbs(p, b),
+            flash(p, colour = '#ffe2a8', k = 1, s = 0.5) { light!.position.set(p[0], p[1] + 0.25, p[2]); light!.color.set(colour); flare = { s, left: s, k: k * (calm ? 1.5 : 6) }; },
+            ring(p, colour = '#ffffff', r = 0.5) { const q = rings[ring = (ring + 1) % 3]!; q.r.position.set(p[0], p[1] + 0.02, p[2]); (q.r.material as T.MeshBasicMaterial).color.set(colour); q.left = 0.5; q.to = r; },
+            shake(k = 0.5) { if (!calm) trembling = Math.max(trembling, k); },
+        },
+        sound: quiet ? new Proxy({}, { get: () => none }) as Kit['sound'] : { ...sounds, ...voice },
+        sign(x, y, k, w, high, text, more = {}) {
+            const c = Math.cos(more.turn ?? 0) * w / 2, s = Math.sin(more.turn ?? 0) * w / 2;
+            labels.add(f.P(x - c, y - s, k), f.P(x + c, y + s, k), high, board(more.bg ?? l.colours.sign, more.fg ?? '#fff', text, more.small), w / high > 3 ? 2 : 1);
+        },
+    };
+    l.build(kit);
+
+    // what the look didn't make itself: the floors and their walls, the posts, what moves, the rides
+    buildHole(floors, h, place, labels, th, (i) => took.posts.has(i) || !!R.pegs[i]!.when);
+    for (const fl of R.floors) if (fl.deck.when && !took.decks.has(fl.id)) { const g = kit.deck(fl.id); each.push((n) => { g.visible = there(fl.deck.when, on, n.t); }); }
+    R.pegs.forEach((p, i) => { if (p.when && !took.posts.has(i)) { const g = kit.post(i, (m) => m.add(new T.CylinderGeometry(p.r, p.r, p.hi - p.lo, 16), `#${th.post.getHexString()}`, [0, (p.hi - p.lo) / 2, 0])); each.push((n) => { g.visible = there(p.when, on, n.t); }); } });
+    (h.movers ?? []).forEach((mv, i) => { if (!took.movers.has(i)) kit.mover(i, (m) => { const tall = mv.tall ?? MOVER_H; for (let a = 0; a < (mv.arms ?? 1); a++) m.block(l.colours.accent, [0, tall / 2, 0], [2 * (mv.len + mv.r), tall, 2 * mv.r], [0, (a * Math.PI) / (mv.arms ?? 1), 0]); }); });
+    for (const fl of R.floors) for (const z of fl.zones) if (z.k === 'turn') {
+        // a floor that turns: wedges of felt in a brass rim, going round as the ball feels it
+        const [x, y, r] = z.c, g = part((m) => {
+            for (let i = 0; i < 12; i++) m.add(new T.CircleGeometry(r, 4, (i * Math.PI) / 6, Math.PI / 6).rotateX(-Math.PI / 2), i % 2 ? l.colours.accent : `#${th.felt2.getHexString()}`, [0, 0, 0]);
+            m.add(new T.RingGeometry(r - 0.02, r, 48).rotateX(-Math.PI / 2), '#e8c06a', [0, 0.001, 0]);
+        }, at(x, y, heightOn(fl, x, y) + 0.003));
+        g.name = 'turn';
+        each.push((n) => { g.rotation.y = (2 * Math.PI * (n.t % Math.abs(z.period))) / z.period; });
+    }
+    for (const { r, ways } of R.rides) drawRide(r, ways);
+    function drawRide(r: Ride, ways: Way[]) {
+        const s = l.rides?.[r.id] ?? { as: 'gutter' as Track }, colour = s.colour ?? l.colours.accent, colour2 = s.colour2 ?? l.colours.top;
+        if (s.as === 'none') return;
+        ways.forEach((w) => {
+            const add = (g: T.BufferGeometry, c: string) => still.parts.push(painted(g, c));
+            if (s.as === 'pipe') {
+                glassy.push(swept(w, circle(0.064, 12), 0.06, true));
+                // brass collars, close enough to show the way it goes
+                framesOf(w, 0.45).forEach(({ p, a, u }, i, all) => { const q = all[Math.min(all.length - 1, i + 1)]!.p.clone().sub(all[Math.max(0, i - 1)]!.p).normalize(); const g = new T.TorusGeometry(0.066, 0.0065, 6, 18); g.applyMatrix4(new T.Matrix4().makeBasis(a, u, q).setPosition(p)); add(g, i % 2 ? colour2 : colour); });
+            } else if (s.as === 'gutter') add(swept(w, sheet(Array.from({ length: 9 }, (_, i) => { const a = Math.PI + (i / 8) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024] as P2; }), 0.008), 0.05, true), colour);
+            else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
+            else {
+                for (const x of [-0.03, 0.03]) add(swept(w, circle(0.0075, 6, x, -BALL_R + 0.001), 0.05, true), colour);
+                framesOf(w, 0.1).forEach(({ p, a, u }) => { const b = new T.BoxGeometry(0.1, 0.008, 0.022); b.applyMatrix4(new T.Matrix4().makeBasis(a, u, new T.Vector3().crossVectors(a, u)).setPosition(p.clone().addScaledVector(u, -BALL_R - 0.012))); add(b, colour2); });
+            }
+            // legs under the parts that lie low enough and the right way up, not on the floors the ball rolls on
+            if (s.legs === false) return;
+            framesOf(w, 0.5).forEach(({ p, u }) => { const y = p.y - BALL_R - 0.03; if (u.y > 0.5 && y > 0.12 && !R.floors.some((q) => !q.deck.when && p.x > q.box[0] && p.x < q.box[2] && -p.z > q.box[1] && -p.z < q.box[3])) still.stick(colour2, [p.x, -0.1, p.z], [p.x, y, p.z], 0.012); });
+        });
+    }
+    solid(still, glow, object, 'still');
+    if (glassy.length) { const g = new T.Mesh(joined(glassy), glass); g.name = 'glass'; g.renderOrder = 3; object.add(g); }
+    if (specks) object.add(specks.object);
+    if (light) object.add(light);
+    object.add(bulbs.object);
+    bulbs.object.name = 'fx'; if (specks) specks.object.name = 'fx';
+    const clear = (id: string) => { const a = on.get(id); return a === undefined ? -1 : Math.max(0, now - a); };
+
+    return {
+        object, look: l, theme: th, light,
+        lie(s) { on.clear(); for (const [k, v] of switchesOf(h, s)) on.set(k, v); cutting = null; },
+        event(e, t) {
+            if (e.k === 'on' && e.id && !on.has(e.id)) on.set(e.id, t);
+            now = t;
+            for (const [name, fn] of whens) if (is(e, name)) fn(e);
+            const c = l.cuts?.find((q) => is(e, q.on));
+            if (c) cutting = { c, at: t + (c.after ?? 0) };
+        },
+        update(ball, since, t, dt) {
+            now = t;
+            const wanted = new Map<string, number>();
+            const n: Now = {
+                t, dt, ball, since, calm, on: clear,
+                ease(id, up = 0.35, down = 0.7) { const k = `${id} ${up} ${down}`, v = eased.get(k) ?? 0, q = clear(id) >= 0 ? Math.min(1, clear(id) > 3600 ? 1 : v + dt / up) : Math.max(0, v - dt / down); wanted.set(k, q); return q; },
+            };
+            for (const fn of each) fn(n);
+            for (const [k, v] of wanted) eased.set(k, v);
+            specks?.step(dt);
+            bulbs.step(t, calm);
+            if (light) { flare.left = Math.max(0, flare.left - dt); light.intensity = flare.k * (flare.left / flare.s) ** 2; }
+            trembling *= Math.exp(-dt * 6);
+            for (const q of rings) { q.left = Math.max(0, q.left - dt); q.r.visible = q.left > 0; q.r.scale.setScalar(0.04 + q.to * (1 - (q.left / 0.5) ** 2)); (q.r.material as T.MeshBasicMaterial).opacity = q.left / 0.5; }
+            if (cutting && (since < 0 || t > cutting.at + cutting.c.for)) cutting = null;
+        },
+        shake: () => trembling,
+        cut: () => (cutting && !calm && now >= cutting.at ? { eye: at(...cutting.c.eye), at: cutting.c.at ? at(...cutting.c.at) : null } : null),
+        dispose() {
+            object.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); });
+            for (const q of rings) (q.r.material as T.Material).dispose();
+            [mat, shine, glass].forEach((m) => m.dispose());
+            specks?.dispose(); bulbs.dispose();
+        },
+    };
+}
+
+/** Which of a ride's ways the ball would take at `t` (its lamp, its pointer). */
+export const wayOf = (r: Ride, t: number) => turnOf(r.ways.length, r.every, t);
+
+const files = import.meta.glob<Look>('./holes/h[0-9][0-9].look.ts', { import: 'default' });
+/** The look of hole `n` (fetched once), or null for one of the first course's. */
+export async function lookOf(n: number): Promise<Look | null> {
+    const load = files[`./holes/h${String(n).padStart(2, '0')}.look.ts`];
+    return load ? load() : null;
+}

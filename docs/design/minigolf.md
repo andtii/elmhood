@@ -1,4 +1,102 @@
-# Haganäs • Slöjdsalen
+# Bangolfen i Haganäs
+
+Two parts: the 18 holes made anew (#1163, below), and the view and controls they are played in (#900, "Slöjdsalen", at the end).
+
+## The 18 holes made anew: crazy golf
+
+The owner, after #900: "some are just a straight shoot ... I want a game that has some cool effects and
+things happening like crazy minigolf". Played as it was, 14 of 18 holes were one straight box, nothing
+the ball did set anything off, and nothing flew: a jump, a loop or a pipe hid the ball and put it back
+somewhere else (the faults, hole by hole, are on #1163).
+
+**What every hole must have**
+
+1. From the tee (or the flight over it that opens each hole) one sees where to go: every way in, every way out, the cup.
+2. A safe way that a child finds, within par, and a daring one that saves a stroke.
+3. No plain straight putt that goes in, but on the holes marked *easy*.
+4. One big moment of its own that **the ball** sets off, with sound and light.
+5. A shape and a thing to do that no other hole has.
+6. Nothing drawn that isn't there, nothing there that isn't drawn.
+
+**The arc.** 1 is easy and shows the idea at once: roll into something and something happens. 2 to 4 build
+(up a tower, a chain that falls, a jump). 5 is a rest: a penalty anybody can score. 6 to 9 play with
+what moves. 10 to 12 are the fast ones: air, loops, ice. 13 to 16 are the maddest. 17 is the long climb and
+18 fires the ball over a small Älmhult that holds something from the holes before it.
+
+| # | Hole | Shape of the lane | What one does | Safe | Daring | The big moment | Par |
+|---|---|---|---|---|---|---|---|
+| 1 | Tuff tuff, alla ombord! (*easy*) | An L: up over the level crossing, round a banked bend to the right | Catch the train | Over the crossing behind the train, bank round the bend, putt | Into the open wagon while the train stands at the platform | Bells, steam: the train takes the ball through the tunnel, over the viaduct and tips it out by the cup | 2 |
+| 2 | Plask i tornet | A short lane to the tower's foot, a ring round it, a round pool green behind | Up inside, down outside | Round the tower's foot in the ring and out to the green | Up the ramp into the glass lift | The lift rises, the ball rushes down the water slide, two and a half turns round the tower, and out with a splash; the water jets shoot up | 3 |
+| 3 | Platta paket, stora smällen | A zigzag between shelves in a store on two floors | Knock over the first box | The aisles, with conveyors along and against | Hit the first tall box hard | Eleven flat packs fall like dominoes round the corner; the last one lands as a bridge up to the shelf with the cup. It lies there for the next stroke | 3 |
+| 4 | Ankans revir | The lake Möckeln with a jetty that winds round it | Jump | The jetty, three bends, no rail at one of them | The ski jump: over the water to the island, which slopes to the cup | In the air the picture slows; the duck dives, the pike leaps | 3 |
+| 5 | Straffen i krysset (*easy*) | A short, wide arena, the goal across its whole end | Shoot a penalty | Low past the keeper: in behind the net one still has a putt | Up the small ramp in the top corner: a gutter down to the cup | GOAL: the net bulges, the stands jump, the floodlights sweep | 3 |
+| 6 | Linnés blomsterur | A round garden: a great flower clock that turns, three gates in its rim | Ride a floor that turns | Onto the disc, wait, off through the wide gate | Straight over the hub between two petals | Each flower one touches opens; with the last the whole clock blooms out from the middle | 3 |
+| 7 | Puckelbron | A road on top, a street under it, a bridge that opens by the clock | Time the bridge | Down the side road, under the bridge among the cars, up again | Over just as the leaves begin to lift: they are a ramp | A flight over a lorry's roof; the cars hoot and flash | 3 |
+| 8 | Älgen på vift | A winding forest path, a hill with the cup on top | Get thrown | The path in curves up the back of the hill | Into the moose's antlers when it bends down to drink | The moose looks up, bellows, and throws the ball over the spruces onto the hill | 3 |
+| 9 | Vilket rör, vilket rör? | A gallery with three big glass pipes, then a peg wall down to four gates | Choose, then hope | The wide pipe: a slow way that always comes out well | The pipe whose lamp is lit: the peg wall's best gate | One follows the ball in the glass; it falls through the pegs, each with its note, and the gate lights up | 3 |
+| 10 | Vindsnurran | An island each side of a ditch of tulips, the mill in the middle | Ride the wind | Through the mill's big door between the sails, one bend after | Off the lip into the mill's blast of air | The ball hangs and spins on the wind, over the roof and down in the hay | 2 |
+| 11 | Snurr i loopen | A track, not a lane: a hill, loops, a banked turn | Full speed | The single loop | The double loop with a corkscrew, faster still | A real loop the ball goes round, lights running along with it, the camera beside it | 2 |
+| 12 | Snögubbarnas bob | A bobsleigh run downhill in three banked curves, a bowl of snow | Steer by the banks | Slow, low in the curves | High up the banks and through the drift | The ball rolls itself into a snowball, bigger and bigger, and bursts through three snowmen; the hats fly | 3 |
+| 13 | Kaninkaos | A meadow with three mounds, no straight edge | Get kicked | Round the mounds | Over the burrows as the rabbits come up | A rabbit pops up under the ball and tosses it on to the next, three hops to the carrots | 3 |
+| 14 | Kranen på återvinningen | Two yards with a pit of scrap between them | Get picked up | The narrow ramp round the pit | Onto the plate under the magnet | Click: the crane lifts the ball, swings over the pit and lets go at a place that goes by the clock | 3 |
+| 15 | Discoputten | A pinball table that leans towards the tee | Play the bumpers | Up the outer lane, one bounce | Between the bumpers, off both slingshots | Bumpers that really kick; three hit and the ball of mirrors comes down, the floor lights up and the bass begins | 3 |
+| 16 | Fontänfintan | Stortorget with the fountain as one great funnel, a floor below | Spin round | Slow along the wall down to the lower floor | Fast round the funnel: more turns, out of the best mouth | The ball circles quicker and quicker down the drain, the jets rise with it, and it shoots out below | 3 |
+| 17 | Kanelbullespiralen | A lane that climbs one and a half turns up a bun, the cup in the middle on top | Climb | The spiral, a landing half way to rest on | The springy dough at the foot, up onto the second turn | A rolling pin rolls down towards one; in the cup: steam from the oven and a shower of pearl sugar | 3 |
+| 18 | Hem till Älmhult! | A lane into a cannon, a small town below, Stortorget as the target | Aim a cannon that turns by itself | The street through the town, with its bends | The cannon as it points at the square | BOOM: slowly over the roofs and the water tower, down in the rings; the train, the mill, the moose and the fountain of the holes before all go off, one after another | 3 |
+
+The seasons are kept (snow on 12), but nothing is a celebration. The bus of old hole 14 goes: it did what the train does.
+
+**Pars stay as they are**, so no hole needs the server changed.
+
+### The pieces
+
+The rule: a hole says what it is in two files of its own, and draws or computes nothing that another hole could use.
+
+- `holes/hNN.ts`: plain data. Its decks, walls, things that move, rides, switches, the opening flight, and two **ways** played through (safe, daring).
+- `holes/hNN.look.ts`: what it looks like and what happens when the ball does something. Fetched only when the hole is played or the hall is walked into.
+
+| Piece | What it does |
+|---|---|
+| Deck | A floor at a height, with its own edge, walls, ramps, bowls, troughs. Several lie over each other. An edge can be **open**: the ball rolls on to the deck beside it, or falls |
+| Flight | Over an open edge or a crest the ball is in the air until it meets a deck. It flies over what is lower than it, bounces, and is lost if there is nothing under it |
+| Ride | A way in three dimensions the ball follows: a loop, a pipe, a slide (its own speed and weight carry it, too slow and it comes back), or carried (a lift, a wagon, a crane). It may be open only part of the time and end in different places by the clock |
+| Floor | Felt, sand, snow, ice, water, a conveyor, wind that also lifts, a disc that turns |
+| Post and pad | A post that kicks; a pad that throws the ball up, always or by the clock |
+| Switch | Set off by a post, a plate or a ride. Opens a gate, lowers a bridge, starts a chain; may stay that way for the player's next strokes |
+| Effects | Sparks, puffs, drops, splinters, a flash of light, rings, the running lights; slow motion and the camera's place for the big moment. A hole says which, when |
+
+The whole putt is still worked out in the moment it is hit, 240 steps a second, from the lie, the aim, the speed and
+the shared clock, so everybody sees the same. The card carries one more number per lie, `s`: which deck it lies on and which
+switches are set. It may be missing, so older pages and rounds under way play on; a ball that lies where the new lane has no floor
+is putted from the tee.
+
+Slow motion is in the playing back alone: what moves on the hole follows the ball's time, not the clock's, until it lies still.
+Reduced motion: no slow motion, no shaking, no flight over the hole; the view from above, and the light without the flashes.
+
+### Making a hole
+
+1. Read `holes/example.ts` and `example.look.ts` (every piece once; `/bangolf.html?hole=0` in `pnpm dev`), the types in `course.ts`, `Kit` in `look.ts`.
+2. `holes/hNN.ts` first, without a look that matters: floors, walls, the way through. Two floors that meet have the same two points in both rings and the edge open in both. Heights of floors one above the other: 0.3 m and more on `legs` (the ball is 7 cm).
+   A ride's track must not lie low over a floor where a ball can roll through it: begin it at an open edge or in a nook, and let it end on another floor.
+3. Find its ways: `node tools/scripts/minigolf-try.ts --hole N` (`--want <switch>`, `--from=x,y,s`), and `--play` for how a child gets on. Put the surest in `ways`. Change the lane until the safe way is easy to find and the daring one is worth it. A child should average at most par + 2.
+4. The look: what is seen from the tee must read at a glance on a phone. Few, big, clear shapes in strong colours; the moment gets light, sound, sparks and the camera. Put what moves in by `k.mover` and `k.along`, never by numbers of your own.
+5. `npx vitest run src/minigolf/holes -t "hole N,"` in `apps/client`; then pictures of every step of both ways (`minigolf-shots.ts --moments`), on a phone's screen too, and look at each.
+
+### What the tests hold every hole to (`holes/holes.test.ts`)
+
+- both ways replay: the safe one is in within par, the daring one saves a stroke and sets off the big moment; near misses (half a degree, 2 %) still do well enough
+- plain putts straight ahead or at the flag, at any strength and moment, don't go in (*easy* holes: at most one in eight)
+- 400 putts at random end on a deck, in the cup or lost, never stuck in a wall or for ever on their way
+- each way in and out and the cup is seen from the tee or in the opening flight
+- what is drawn in the ball's way is solid, and what is solid is drawn
+- any ride is at most 6 s: with four players three wait
+- nearly right does about as well on the safe way, and seldom loses the ball on the daring one: it fails in a fun way, not in three strokes
+- at most 36 draw calls and 42 000 triangles of its own; with the table and its trees 45 and 60 000 (the holes of #900: 13 and 29 000)
+
+Played by hand too, on a phone's screen and by two: `/bangolf.html?hole=3` in `pnpm dev` plays one hole alone in the game's own view,
+`node tools/scripts/minigolf-shots.ts` takes its pictures.
+
+# Slöjdsalen (#900)
 
 At the first tee in Chromium I could see a ceiling and the back wall but the ball
 was below the frame. The touch meter covered the crossing. Holding Space for
@@ -47,4 +145,4 @@ gold. Carry the colours through the lobby, small score tabs and final card.
 Build controls and scoring first, then the lazy single-lane scene on the town's
 renderer, then camera, contact cues and panels. Batch scenery, inspect both
 orientations and measure again. Leave collision shapes, server protocol, shared
-town hall and other games alone. No new levels, currencies or borrowed assets.
+town hall and other games alone. No new levels, currencies or borrowed assets. (The holes themselves came after: above.)
