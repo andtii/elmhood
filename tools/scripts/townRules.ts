@@ -33,6 +33,19 @@ export const KINDS = {
     'path-nowhere': { what: 'a path or road that ends in nothing', worth: 3, full: 1 },
     'twin-house': { what: 'a house that is a near copy of a neighbour (not in one row)', worth: 1, full: 25 },
     'drive-short': { what: 'a garden\'s path or drive that doesn\'t reach the street', worth: 2, full: 4 },
+    // (pnpm audit:town --gardens: gardenRules.ts)
+    'fence-house': { what: 'a garden\'s fence, hedge or wall through a building', worth: 6, full: 3 },
+    'fence-plot': { what: 'a garden\'s fence, hedge or wall in a neighbour\'s plot', worth: 4, full: 6 },
+    'fence-way': { what: 'a garden\'s fence, hedge or wall across a drive or a path', worth: 5, full: 2 },
+    'fence-double': { what: 'two fences or hedges side by side along one border', worth: 3, full: 8 },
+    'in-parking': { what: 'a garden\'s fence or thing in a car park', worth: 5, full: 4 },
+    'thing-pavement': { what: 'a garden\'s thing on a pavement or a cycle path', worth: 5, full: 1 },
+    'thing-way': { what: 'a garden\'s thing in a drive or a path', worth: 5, full: 1 },
+    'thing-house': { what: 'a garden\'s thing in a building', worth: 5, full: 1 },
+    'thing-slope': { what: 'a garden\'s thing in the air or in the ground on a slope', worth: 3, full: 1 },
+    'drive-wall': { what: 'a drive that ends at a wall with no garage door in it', worth: 4, full: 3 },
+    'car-out': { what: 'a car that reaches out of its drive', worth: 6, full: 2 },
+    'path-door': { what: 'a front door no path leads to', worth: 3, full: 1 },
 } as const;
 export type Kind = keyof typeof KINDS;
 export type Fault = { kind: Kind; tile: string; x: number; z: number; /** m, or m2 for what covers ground */ size: number; what: string; /** a way one can stand from it and see it (a unit vector) */ out?: XZ };
