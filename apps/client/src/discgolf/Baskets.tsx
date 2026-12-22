@@ -4,16 +4,19 @@
 // then whoever flies the disc ticks them (flight.ts).
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
-import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { Box3, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Sphere, Vector3, type BufferGeometry } from 'three';
 import { discBaskets, type DiscBasket } from '@elmhood/town-kit';
 import { TOUCH } from '../device.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { onTick, STEP } from '../physics/loop.ts';
 import { lampMap } from '../sky/worldShading.ts';
 import { me } from '../state.ts';
+import { firstThrow, THROWS } from '../world/nearShadows.ts';
 import { bandShape, bandTexture, BAND_YELLOW, capShape, linkShape, rackShape, steelShape, strandsShape } from './basketModel.ts';
 import { Chains, strandAngle, strandLinks, strandStart, STRANDS } from './chains.ts';
 
+/** No part of a basket is farther than this (m) from its foot. */
+const TALL = 2;
 /** Nearer than this (m) to the camera a basket's links are drawn; one whose chains swing from farther. */
 const NEAR = TOUCH ? 13 : 20, NEAR_SWINGING = 45;
 /** This near (m) the pole a player walking into it shakes the chains. */
@@ -45,7 +48,7 @@ export const Baskets = component((ctx) => {
     const black = new MeshStandardMaterial({ color: '#17181a', roughness: 0.6 });
     const made: { dispose(): void }[] = [steel, chain, yellow, black];
     let band: MeshStandardMaterial | null = null;
-    let far: { mesh: InstancedMesh; chains: boolean }[] = [];
+    let far: { mesh: InstancedMesh; chains: boolean }[] = [], throwing = 0;
     let shapes: { steel: BufferGeometry; rack: BufferGeometry; cap: BufferGeometry; band: BufferGeometry; link: BufferGeometry } | null = null;
     const near: Near[] = [];
 
@@ -64,7 +67,8 @@ export const Baskets = component((ctx) => {
             const mesh = new InstancedMesh(geo, mat, 32);
             mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
             mesh.name = 'discgolf-baskets';
-            mesh.frustumCulled = false;                       // a handful, a few hundred triangles each
+            mesh.boundingSphere = new Sphere();               // round them all: none is drawn with the back to the course
+            firstThrow(mesh, () => throwing);
             root.add(mesh);
             return { mesh, chains: isChain };
         });
@@ -116,7 +120,7 @@ export const Baskets = component((ctx) => {
         mesh.instanceMatrix.needsUpdate = true;
     };
 
-    const m4 = new Matrix4();
+    const m4 = new Matrix4(), round = new Box3(), foot = new Vector3();
     let lx = NaN, lz = NaN, ticks = 0;
     const offTick = onTick('post', () => {
         if (!discBaskets.list.length) return;
@@ -149,16 +153,23 @@ export const Baskets = component((ctx) => {
             const d = Math.hypot(b.x - cam.x, b.y + 1 - cam.y, b.z - cam.z);
             return d < NEAR || (d < NEAR_SWINGING && chains.get(b)?.awake);
         });
-        const key = close.map((b) => list.indexOf(b)).join();
+        const reached = list.filter((b) => !close.includes(b) && Math.hypot(b.x - cam.x, b.z - cam.z) < THROWS);
+        const key = `${close.map((b) => list.indexOf(b)).join()}|${reached.map((b) => list.indexOf(b)).join()}`;
         if (version !== discBaskets.version || key !== shown) {
             version = discBaskets.version; shown = key;
             let n = 0;
-            for (const b of list) {
-                if (close.includes(b) || n === 32) continue;
+            throwing = reached.length;
+            round.makeEmpty();
+            for (const b of [...reached, ...list.filter((x) => !close.includes(x) && !reached.includes(x))]) {
+                if (n === 32) break;
+                round.expandByPoint(foot.set(b.x, b.y, b.z));
                 for (const f of far) f.mesh.setMatrixAt(n, f.chains ? m4.makeTranslation(b.x, b.y, b.z) : m4.makeRotationY(b.yaw).setPosition(b.x, b.y, b.z));
                 n++;
             }
-            for (const f of far) { f.mesh.count = n; f.mesh.instanceMatrix.needsUpdate = true; }
+            for (const f of far) {
+                f.mesh.count = n; f.mesh.instanceMatrix.needsUpdate = true; f.mesh.visible = n > 0;
+                if (n) round.getBoundingSphere(f.mesh.boundingSphere!).radius += TALL;
+            }
             for (let i = 0; i < Math.max(close.length, near.length); i++) {
                 const one = nearOne(i), b = close[i] ?? null;
                 one.frame.visible = one.links.visible = !!b;
