@@ -7,6 +7,7 @@
 //   pnpm audit:town +0_+0 -1_+0           those tiles
 //   pnpm audit:town --streets             instead: which homes nobody has looked at in life yet, street by street (streetsLeft.ts)
 //   pnpm audit:town --alike               instead: how alike neighbours are, those seen in life and those made up (alike.ts)
+//   pnpm audit:town --gardens             instead: what in the gardens can't be so (gardenRules.ts); those a line in looks.ts lays out are marked "seen"
 //   pnpm audit:town --kind on-track       one kind (its name is in townRules.ts, KINDS)
 //   --top <n>   so many places (0: all)   --json <file>   every one of them, as JSON
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, facad
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
-import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
+import { StreetSides, barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../packages/protocol/src/villaFronts.ts';
 import { pathsOn } from '../../packages/protocol/src/pathsOn.ts';
@@ -30,6 +31,7 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
+import { gardenFaults } from './gardenRules.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { housesWithPlaces } from './midblocks.ts';
@@ -69,9 +71,20 @@ const ground = (x: number, z: number) => { const t = tileOf(idAt([x, z])); retur
 const shops = Map.groupBy(json<{ places: { b?: string; door?: { x: number; z: number } }[] }>(join(ROOT, 'town/places.gen.json'))!.places.filter((p) => p.b && p.door), (p) => p.b!);
 const fronts = (b: string): XZ[] => (shops.get(b) ?? []).map((p) => [p.door!.x, p.door!.z]);
 
-function auditTile(id: string): Fault[] {
+const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true }); };
+/** What in a tile's gardens can't be so: on its streets as auditTile has it, and by itself (gardenRules.ts). */
+function auditGardens(id: string): Fault[] {
+    const { t } = tileOf(id)!, parks = t.areas.filter((a) => a.kind === 'parking'), seenOnes = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id)), work = made(id);
+    const ways = (t.roads as Road[]).filter((e) => !e.h && !e.bridge && !e.tunnel).filter((e) => !DRIVE.has(e.kind)).map((e) => ({ pts: e.pts, half: e.width / 2 }));
+    const near = new StreetSides(t, DRIVE);
+    return [...auditTile(id, work).filter((f) => /garden|^the /.test(f.what) && /of [wr]\d/.test(f.what)), ...gardenFaults(id, {
+        gardens: work.gardens, houses: t.buildings, barriers: t.barriers ?? [], bounds: t.bounds, ground: (x, z) => sampleGrid(t.terrain[0]!, x, z),
+        parking: (x, z) => parks.some((a) => inRing(a.ring, x, z) && edgeDist(a.ring, x, z) > 0.2),
+        walked: (x, z) => !!near.near([x - 1, z - 1, x + 1, z + 1]).into(x, z, -0.15) || ways.some((e) => lineDist(e.pts, x, z) < e.half - 0.15),
+    })].map((f) => { const g = /([wr]\d+(?:~\d+)?)/.exec(f.what)?.[1]; return g && seenOnes.has(g) ? { ...f, what: `${f.what} (seen)` } : f; });
+}
+function auditTile(id: string, work = made(id)): Fault[] {
     const { t, streets, hand } = tileOf(id)!, out: Fault[] = [];
-    const work = workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true });
     const r = new Raster(t.bounds.minX, t.bounds.minZ, t.bounds.maxX - t.bounds.minX);
     for (const p of [work.surface, work.structures]) if (p) r.lay({ position: p.attributes.position!.array, index: p.index! }, p.attributes.surf!.array, p.attributes.surf!.size);
     r.grow((x, z) => sampleGrid(t.terrain[0]!, x, z), (x, z) => work.cuts.some((c) => cutDist(c, x, z) < 0));
@@ -179,23 +192,8 @@ function printAlike(ids: readonly string[]) {
     TRAITS.forEach((k, i) => { const [s, m] = [a[i]!, b[i]!], list = (c: typeof s) => c.shares.slice(0, 5).map(([n, p]) => `${n} ${pc(p)}`).join(', '); console.log(`| ${k} | ${pc(s.same)} | ${s.pairs} | ${pc(s.chance)} | ${pc(m.same)} | ${pc(m.chance)} | ${list(s)} | ${list(m)} |`); });
 }
 
-function main() {
-    const wanted = process.argv.slice(2).filter((a) => /^[+-]\d+_[+-]\d+$/.test(a)), ids = wanted.length ? wanted : almhultTileIds(ROOT), only = opt('kind');
-    const missing = ids.filter((id) => !tileOf(id));
-    if (missing.length) { console.error(`audit:town: no tile ${missing.join(', ')}`); process.exit(1); }
-    if (only && !(only in KINDS)) { console.error(`audit:town: --kind is one of ${Object.keys(KINDS).join(', ')}`); process.exit(1); }
-    if (process.argv.includes('--streets')) {
-        const list = streetsLeft(homesOf(ids), json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges), file = opt('json');
-        printStreets(list, Number(opt('top') ?? 0));
-        if (file) writeFileSync(file, JSON.stringify(list, null, 1));
-        return;
-    }
-    if (flag('alike')) return printAlike(ids);
-    const mine = new Set(ids), edges = pavementsOn('', json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges, DRIVE);
-    const faults = ids.flatMap((id) => { const f = auditTile(id); process.stderr.write('.'); return f; });
-    process.stderr.write('\n');
-
-    // what goes by the whole town's streets
+/** What goes by the whole town's streets, and houses that look the same. */
+function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Fault[]) {
     const near = <T>(id: string, f: (t: GenTile) => T[]): T[] => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => { const t = tileOf(tileId(x + i, y + j)); return t ? f(t.t) : []; })); };
     const graded = ids.flatMap((id) => tileOf(id)!.t.roads as Road[]).filter((e) => (e.h || e.tunnel) && !e.bridge && e.pts.length > 1);
     const goal = ([x, z]: XZ) => Math.min(Infinity, ...near(idAt([x, z]), (t) => [
@@ -218,6 +216,25 @@ function main() {
         return t ? t.t.buildings.filter((b) => isHouse(b) && !t.hand.has(b.id)).map((b) => ({ id: b.id, tile, x: b.obb.cx, z: b.obb.cz, b })) : [];
     });
     faults.push(...twins(homes, NEIGHBOURS, (a, b) => nearCopy(a.b, b.b), (a, b) => (!!a.b.row && a.b.row === b.b.row)));
+}
+
+function main() {
+    const wanted = process.argv.slice(2).filter((a) => /^[+-]\d+_[+-]\d+$/.test(a)), ids = wanted.length ? wanted : almhultTileIds(ROOT), only = opt('kind');
+    const missing = ids.filter((id) => !tileOf(id));
+    if (missing.length) { console.error(`audit:town: no tile ${missing.join(', ')}`); process.exit(1); }
+    if (only && !(only in KINDS)) { console.error(`audit:town: --kind is one of ${Object.keys(KINDS).join(', ')}`); process.exit(1); }
+    if (process.argv.includes('--streets')) {
+        const list = streetsLeft(homesOf(ids), json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges), file = opt('json');
+        printStreets(list, Number(opt('top') ?? 0));
+        if (file) writeFileSync(file, JSON.stringify(list, null, 1));
+        return;
+    }
+    if (flag('alike')) return printAlike(ids);
+    const mine = new Set(ids), edges = pavementsOn('', json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges, DRIVE);
+    const gardensOnly = flag('gardens'), faults = ids.flatMap((id) => { const f = gardensOnly ? auditGardens(id) : auditTile(id); process.stderr.write('.'); return f; });
+    process.stderr.write('\n');
+
+    if (!gardensOnly) townFaults(ids, edges, faults);
 
     const list = joined(faults.filter((f) => mine.has(f.tile) && (!only || f.kind === only)), 1).map((f) => {
         const [tile, x, z] = [tileOf(f.tile)!.t, f.x, f.z], site = siteOf(tile).near(x, z, 70), from = site.street(x, z);
