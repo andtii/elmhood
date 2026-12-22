@@ -1,0 +1,22 @@
+// What the server says of itself in /health: its build (the id in the image, build.velt) and its road graphs.
+import { startServer } from "../src/server.velt";
+import { buildOf } from "../src/build.velt";
+import { mkdir, writeFile, exists } from "velt/fs";
+
+export async function test_health_says_which_build_runs() {
+  const server = await startServer(0);
+  const health = await (await fetch(`http://127.0.0.1:${server.port}/health`)).text();
+  assert(health.includes(`"build":"","roads":0,"areas":[]`), health);
+  server.close();
+}
+
+export async function test_the_build_is_the_one_beside_the_town() {
+  assertEq(await buildOf(""), "");
+  assertEq(await buildOf("./no-such-folder"), "");
+  const dir = "/tmp/elmhood-build-test";
+  if (!(await exists(dir))) {
+    await mkdir(dir);
+  }
+  await writeFile(`${dir}/server-build`, "a1b2c3\n");
+  assertEq(await buildOf(dir), "a1b2c3");
+}

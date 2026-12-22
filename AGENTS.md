@@ -155,7 +155,7 @@ it is merged. Nobody else fixes it for you.
 - `pnpm release` without numbers deploys the newest commit of `main` that is green and newer than what is live, at once:
   a merge whose CI isn't done doesn't hold the deploy up, and is listed as left out, for the next release. It waits only
   when there is none, and with nothing newer it stops (`--again` deploys the live one once more). With numbers it waits
-  for a green commit that has those merges in it. Which commit is live is the `x-elmhood-commit` header of `/health`;
+  for a green commit that has those merges in it. The release ends well only when the running game server says in `/health` that it is the build just made, with the client's road graphs (`tools/scripts/releaseServer.ts`, tested): Cloudflare changes the container some minutes after the Worker. Which commit is live is the `x-elmhood-commit` header of `/health`;
   when that is missing only the newest of `main` will do (`tools/scripts/releaseChoose.ts`, tested).
 - On `CONFLICT` it asks the author to rebase (a comment on the pull request); on `CI_FAILED` it
   checks the author is on it. It doesn't fix contributors' branches unless the human asks.

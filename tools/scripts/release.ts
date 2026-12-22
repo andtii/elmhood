@@ -13,11 +13,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { GH_FIELDS, isReady, snapshot, type GhPr } from './prwatch-core.ts';
 import { readNews } from './newsFiles.ts';
 import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
 import { liveLine } from './releaseLive.ts';
+import { notBuilt, type Built } from './releaseServer.ts';
 import { choose, liveCommit, type Choice, type CiRun } from './releaseChoose.ts';
 import { afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
 
@@ -192,6 +194,20 @@ try {
     speaks = said !== '' && !said.startsWith('error:') && !/protocol \d+ required/.test(said);
   }
   console.log(`protocol ${protocol}: ${speaks ? 'the live server accepts it' : `NOT accepted after 10 min (${said.slice(0, 80)})`}`);
+  // And it must be the server that was built, not the image before (issue #990): it says its build and its road graphs
+  // in /health. The graphs by the released commit's own code, not this checkout's.
+  const { roadHashes } = (await import(pathToFileURL(join(wt, 'tools/scripts/roadGraph.ts')).href)) as { roadHashes: (root: string) => Record<string, number> };
+  const want: Built = { build: readFileSync(join(wt, 'deploy/cloudflare/bin/server-build'), 'utf8').trim(), roads: roadHashes(wt) };
+  const since = Date.now();
+  let wrong = notBuilt(await fetchText(`${SITE}/health`), want);
+  for (let i = 0; i < 40 && wrong; i++) {
+    if (!i) console.log(`game server: ${wrong}; waiting for it, 10 min at most`);
+    await sleep(15_000);
+    wrong = notBuilt(await fetchText(`${SITE}/health`), want);
+  }
+  const took = Math.round((Date.now() - since) / 1000);
+  console.log(`game server: ${wrong ? `NOT the one that was built, after ${took} s: ${wrong}` : `build ${want.build.slice(0, 12)}, ${Object.keys(want.roads).length} road graphs the same as the client's${took > 5 ? ` (after ${took} s)` : ''}`}`);
+  if (wrong) warnings.push(`the game server that runs is NOT the one just built: ${wrong}. Restart it (a deploy with another SERVER_BUILD), and see issue #990`);
   // The game server's plain GET paths must reach it, not fall through to the client's index.html; and the trains
   // and buses should be the real ones (a server that has just started needs a moment to ask for them).
   let routed = true;
@@ -202,7 +218,7 @@ try {
     console.log(l.line);
     if (l.warning) warnings.push(l.warning);
   }
-  ok = bundle === built && !health.startsWith('error') && routed && speaks;
+  ok = bundle === built && !health.startsWith('error') && routed && speaks && !wrong;
 
   // 5. The wishes that are live now: their issues say so, and the boards in the game follow (AGENTS.md section 41).
   if (ok) for (const n of wishesToMark(readNews(join(wt, 'news')).news, Date.now())) {

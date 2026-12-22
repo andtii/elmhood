@@ -12,12 +12,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildGraph, type RoadsJson } from '../../packages/traffic/src/graph.ts';
-import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
+import { fileURLToPath } from 'node:url';
 import { CarView, type CarPose } from '../../packages/traffic/src/view.ts';
 import { decodeCars, type CarsMsg } from '../../packages/protocol/src/cars.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { opt } from './args.ts';
+import { roadGraph } from './roadGraph.ts';
 
 const root = new URL('../../', import.meta.url);
 let url = opt('url'), api = url;
@@ -31,8 +31,7 @@ const wsUrl = url.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
 const [AX, AZ] = (opt('at') ?? '60,-40').split(',').map(Number);
 const SECONDS = Number(opt('seconds') ?? 20);
 
-const links = JSON.parse(readFileSync(new URL('town/links.gen.json', root), 'utf8')) as LinkFile;
-const g = buildGraph(withLinks(JSON.parse(readFileSync(new URL(AREA ? `town/areas/${AREA}/roads.gen.json` : 'town/roads.gen.json', root), 'utf8')) as RoadsJson, AREA, links));
+const g = roadGraph(fileURLToPath(root), AREA);
 
 /** A join token, or '' where the server takes a name (no accounts): POST /api/join as the page does. */
 async function token(): Promise<string> {

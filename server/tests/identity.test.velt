@@ -101,7 +101,7 @@ export async function test_hello_needs_a_good_token() {
   const health = await fetch(`http://127.0.0.1:${server.port}/health`);
   const text = await health.text();
   assertEq(text.startsWith(`{"ok":true,"players":1,"region":"","country":"","tick":{"n":`), true);
-  assertEq(text.endsWith(`"matches":0,"late":0}`), true);
+  assertEq(text.endsWith(`"matches":0,"late":0,"build":"","roads":0,"areas":[]}`), true);
   await good.close();
   server.close();
 }
@@ -125,7 +125,7 @@ export async function test_one_connection_per_player() {
   const health = await fetch(`http://127.0.0.1:${server.port}/health`);
   const text = await health.text();
   assertEq(text.startsWith(`{"ok":true,"players":1,"region":"","country":"","tick":{"n":`), true);
-  assertEq(text.endsWith(`"matches":0,"late":0}`), true);
+  assertEq(text.endsWith(`"matches":0,"late":0,"build":"","roads":0,"areas":[]}`), true);
   await second.close();
   server.close();
 }
