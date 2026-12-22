@@ -19,8 +19,9 @@ export const TRICKS: Record<Trick, Turn> = {
 export const TOLD_EARLY = 0.16;
 
 export const trickOf = (anim: string): Trick | null => {
-    const t = anim.slice(BOUNCE_ANIM.length + 1);
-    return isBounce(anim) && t in TRICKS ? t as Trick : null;
+    // (on water skis the same ones: waterski/ski.ts)
+    const t = anim.slice(anim.indexOf('-') + 1);
+    return (isBounce(anim) || anim.startsWith('wski-')) && Object.hasOwn(TRICKS, t) ? t as Trick : null;
 };
 
 /** How far round (0..1) after `t` s of `time`: off gently, and gently in. */

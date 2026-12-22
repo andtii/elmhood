@@ -65,6 +65,8 @@ export const COSTUMES = {
     'lia-blabar': { suit: '#3B4F8F', legs: KULLER.skymning, hands: KULLER.mockeln, boots: '#1F2740', helm: 'open', helmColour: '#4A5FA8', crest: KULLER.mossa, belt: KULLER.mockeln },
     'lia-mossa': { suit: '#5E8A4E', legs: '#3F6E3C', hands: '#A9C98F', boots: '#2E4A28', helm: 'open', helmColour: KULLER.mossa, shoulders: '#A9C98F', crest: KULLER.smorgul, belt: '#2E4A28' },
     'lia-blomster': { suit: KULLER.bjorkvit, legs: KULLER.mockeln, hands: KULLER.smorgul, boots: KULLER.skymning, helm: 'wreath', helmColour: KULLER.mossa, emblem: KULLER.smorgul, belt: KULLER.mockeln },
+    /** A wetsuit with its hood, on water skis while the lake is cold (waterski/). */
+    vatdrakt: { suit: '#20262D', legs: '#20262D', hands: '#20262D', boots: '#15191E', helm: 'open', helmColour: '#20262D', emblem: KULLER.mockeln },
     // the rare townsfolk (townsfolk/rare.ts)
     kraka: { suit: '#23262C', legs: '#1A1C21', hands: '#2F333B', boots: KULLER.smorgul, helm: 'cowl', helmColour: '#23262C', eyes: '#FFFFFF', beak: KULLER.smorgul, cape: '#2F333B' },
     glitter: { suit: GOLD, legs: '#C8932A', hands: KULLER.bjorkvit, boots: KULLER.kind, helm: 'eyemask', helmColour: KULLER.kind, eyes: '#FFFFFF', emblem: KULLER.kind, belt: KULLER.bjorkvit, shoulders: '#F2D27A' },

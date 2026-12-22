@@ -58,6 +58,7 @@
 //                            (null: the town's again); tag: the one shown over the place you look at
 //   __elmhood.bus()          riding a bus (buses/riding.ts): the ride (bus, seat, stop pressed), the prompt, and the
 //                            solid buses near us (where, speed, standing, doors open, stop ahead, their doors)
+//   __elmhood.waterski()     water skiing (waterski/): the prompt, the line, the anim, the motorboats drawn
 //   __elmhood.boat()         the boat over Möckeln (boat/): our ride, where both are, when the next ones go from each jetty
 //   __elmhood.busSkipTo(s)   under ?buses=H, move the buses' clock on to s seconds into its day (never back): how far (s)
 //   __elmhood.busSound()     the buses' sounds (buses/sound.ts): the cab's sound runs, what was played lately
@@ -143,6 +144,7 @@ import { taxiUi } from './taxi/ui.ts';
 import { rideViewProbe } from './rideview/rideCam.ts';
 import { busProbe } from './buses/riding.ts';
 import { boatProbe } from './boat/riding.ts';
+import { skiBoats, skiUi } from './waterski/state.ts';
 import { busSkipTo } from './buses/store.ts';
 import { busSounds } from './buses/sound.ts';
 import { bikeUi } from './bikes/ui.ts';
@@ -301,6 +303,7 @@ export function installProbe() {
         boule: () => bouleProbe(),
         bus: busProbe,
         boat: boatProbe,
+        waterski: () => ({ ...skiUi, anim: me.anim, boats: skiBoats.map((b) => ({ ...b })) }),
         busSkipTo,
         /** the view from outside the bus or train one sits in: offered, on, where the camera is */
         rideView: rideViewProbe,

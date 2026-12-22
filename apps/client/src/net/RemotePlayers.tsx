@@ -29,6 +29,7 @@ import { BLOCKED_TAG, GREY, isBlockedId, silencedId } from '../safety/store.ts';
 import { showSpeech } from '../chat/speech.ts';
 import { GearRig } from '../glide/gear.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
+import { coldSki, WETSUIT } from '../waterski/wear.ts';
 import { alongVehicle } from '../vehicles/along.ts';
 import { inTrain, type Rider } from '../trains/inside/others.ts';
 import { RiddenBoard } from '../skateboard/model.ts';
@@ -62,11 +63,11 @@ function avatarFor(name: string, code: string, dress = '', tag = name): Avatar {
     return makeKullerAvatar(look, tag, seedOf(name), false, costumeOf(dress));
 }
 
-type Latest = { samples: { e: { costume?: string; adv?: number; torch?: boolean } }[] };
+type Latest = { samples: { e: { anim?: string; costume?: string; adv?: number; torch?: boolean } }[] };
 /** A remote player's level in Liatorp Adventures (0: not in it), from their newest state. */
 const advOf = (r: Latest) => r.samples[r.samples.length - 1]?.e.adv ?? 0;
 /** The costume a remote player is drawn in now (adventure/wear.ts), from their newest state. */
-const dressOf = (r: Latest) => remoteDress(r.samples[r.samples.length - 1]?.e.costume, advOf(r));
+const dressOf = (r: Latest) => (coldSki(r.samples[r.samples.length - 1]?.e.anim ?? '') ? WETSUIT : remoteDress(r.samples[r.samples.length - 1]?.e.costume, advOf(r)));
 
 type Entry = { a: Avatar; look: string; name: string; tag: string; dress: string; glow?: Glow; x: number; y: number; z: number; vx: number; vy: number; vz: number; fresh: boolean; /** which way they are drawn turned while they look into our phone */ facing: number; bike?: RiddenBike; /** in a taxi: the figure isn't drawn */ inCar?: boolean; board?: RiddenBoard; gear?: GearRig; /** left out of a table's camera (games/sight.ts) */ veiled: '' | 'tag' | 'all' };
 

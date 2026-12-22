@@ -53,7 +53,7 @@ function shared(): Parts {
     return parts = { ski, pole };
 }
 
-export type TrackPose = { jog: number; ski: number; puff: number; stride: number };
+export type TrackPose = { jog: number; ski: number; puff: number; stride: number; /** on water skis (waterski/): the skis without poles */ water?: number };
 
 /** One figure's track gear, made the first time it is worn. */
 export class TrackGear {
@@ -86,10 +86,10 @@ export class TrackGear {
 
     update(t: TrackPose) {
         this.band.visible = t.jog > 0.3 || t.ski > 0.3;
-        const skis = t.ski > 0.3;
+        const water = (t.water ?? 0) > 0.3, skis = t.ski > 0.3 || water;
         for (let i = 0; i < 2; i++) {
             const ski = this.skis[i], pole = this.poles[i];
-            ski.visible = skis; pole.visible = skis;
+            ski.visible = skis; pole.visible = skis && !water;
             if (!skis) continue;
             const leg = this.bones[i === 0 ? FB.legR : FB.legL];
             ski.rotation.x = -leg.rotation.x;
