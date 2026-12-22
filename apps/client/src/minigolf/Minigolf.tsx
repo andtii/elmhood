@@ -41,7 +41,7 @@ const DOOR_REACH = 1.6, COUNTER_REACH = 2.6;
 const STILL: Sample = { t: 0, x: 0, y: -9, z: 0, hidden: true };
 const clockNow = () => (serverNow() / 1000) % 86400;
 
-type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; lanes: Group; dressed: { d: Dressed; f: HoleFrame }[]; objs: Object3D[]; geos: BufferGeometry[]; extras: (() => void)[] };
+type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; lanes: Group; dressed: { d: Dressed; f: HoleFrame }[]; objs: Object3D[]; geos: BufferGeometry[] };
 
 /** The hall is built when the player comes within NEAR metres of it and let go beyond FAR (not
  *  while it is played or the player is inside): nothing ahead of time, nothing kept. */
@@ -73,7 +73,7 @@ export const Minigolf = component((ctx) => {
         // the room and the way down to it by themselves: the lanes are drawn only for somebody in there
         const m = new MeshBuilder(), floors = new MeshBuilder(), solid = new MeshBuilder(), labels = new Labels(), signs = new Labels();
         const lanes = new Group(), dressed: Built['dressed'] = [];
-        const objs: Object3D[] = [], own: BufferGeometry[] = [], extras: (() => void)[] = [];
+        const objs: Object3D[] = [], own: BufferGeometry[] = [];
         buildRoom(m, solid, course, labels);
         buildEntrance(m, solid, course, labels);
         const places = [...course.holes].sort((a, b) => a.n - b.n), frames: HoleFrame[] = [], views: MoverView[] = [];
@@ -85,7 +85,6 @@ export const Minigolf = component((ctx) => {
             const part = lane(floors, h, p, signs, mat, lit, dark);
             frames.push(part.frame);
             views.push(...part.views);
-            void part.tower?.then((t) => { if (!t) return; if (gone || built?.extras !== extras) { t.dispose(); return; } lanes.add(t.object); extras.push(t.dispose); });
         });
         cols.length = 0;
         cols.push(solid.trimesh());
@@ -110,7 +109,7 @@ export const Minigolf = component((ctx) => {
         // the holes made anew, once their looks are here (nobody waits for them: one comes down the stairs first)
         const anew = places.filter((p) => HOLES[p.n - 1]?.decks);
         if (anew.length) void Promise.all(anew.map((p) => watched(() => lookOf(p.n))())).then((looks) => {
-            if (gone || built?.extras !== extras) return;
+            if (gone || built?.objs !== objs) return;
             const b = new MeshBuilder(), l = new Labels();
             anew.forEach((p, i) => {
                 const at = looks[i];
@@ -131,7 +130,7 @@ export const Minigolf = component((ctx) => {
             addLamps(`bangolf-${id}`, list);
         }
         if (course.entrance) addLamps(`bangolf-${id}-door`, [{ x: course.entrance.x - Math.sin(course.entrance.yaw) * 0.6, z: course.entrance.z - Math.cos(course.entrance.yaw) * 0.6, y: course.entrance.y + 2.3, r: 6, k: 0.7 }]);
-        built = { id, course, frames, views, lanes, dressed, objs, geos: own, extras };
+        built = { id, course, frames, views, lanes, dressed, objs, geos: own };
         st.v++;
     }
 
@@ -143,7 +142,6 @@ export const Minigolf = component((ctx) => {
         root.remove(...b.objs);
         b.views.forEach((v) => v.dispose());
         b.dressed.forEach(({ d }) => d.dispose());
-        b.extras.forEach((d) => d());
         b.geos.forEach((g) => g.dispose());
         removeLamps(`bangolf-${b.id}`); removeLamps(`bangolf-${b.id}-door`);
         cols.length = 0;

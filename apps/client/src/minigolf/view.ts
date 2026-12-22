@@ -17,7 +17,7 @@ import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
 import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole, P2 } from './course.ts';
-import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, moverAt, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
+import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
 
 const { damp, smoothstep } = T.MathUtils;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -61,7 +61,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     const dressed = look && dress(h, look, m, labels, place);
     if (dressed) scene.add(dressed.object);
     else if (h.decks) buildHole(m, h, place, labels);
-    const pieces: Pick<ReturnType<typeof lane>, 'views' | 'tower'> = h.decks ? { views: [], tower: null } : lane(
+    const pieces: Pick<ReturnType<typeof lane>, 'views'> = h.decks ? { views: [] } : lane(
         m,
         h,
         place,
@@ -95,22 +95,6 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         lights = h.decks ? null : bulbs(h);
     if (signs) scene.add(signs);
     if (lights) scene.add(lights);
-    let tower: T.Group | undefined;
-    let gone = false,
-        releaseTower: (() => void) | undefined;
-    void pieces.tower?.then((t) => {
-        if (!t) return;
-        if (gone) {
-            t.dispose();
-            return;
-        }
-        tower = t.object;
-        scene.add(t.object);
-        releaseTower = () => {
-            scene.remove(t.object);
-            t.dispose();
-        };
-    });
 
     const ball = new T.Mesh(new T.SphereGeometry(BALL_R, 32, 20), new T.MeshStandardMaterial({ map: stripe(), roughness: 0.16, envMapIntensity: 2 }));
     ball.castShadow = !TOUCH;
@@ -264,11 +248,6 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             if (dressed && !rolling && (mini.ready || state < 0) && state !== s) { state = s; dressed.lie(s); }
             if (rolling) state = -2;
             dressed?.update({ t: elapsed, x, y, z, hidden: !visible }, rolling ? elapsed : -1, t, dt);
-            if (lights && h.theme === 'station') {
-                const closed = moverAt(h.movers![0]!, t) !== null;
-                lights.material.emissive.set(closed ? '#ff2400' : '#30ff8b');
-                lights.material.color.copy(lights.material.emissive);
-            }
             for (const view of pieces.views) view.update(t);
             if (lights) lights.material.emissiveIntensity = reduced.matches ? 0.8 : 1 + 0.68 * Math.sin(t * 4);
             const ready = mini.ready;
@@ -358,7 +337,6 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 camera.updateProjectionMatrix();
             }
             const survey = mini.survey;
-            if (tower) tower.visible = survey || y < 4.4;
             fog.density = survey ? 0.009 : 0.039;
             const rate = fresh || reduced.matches ? 1 : 1 - Math.exp(-dt * 12);
             const near = 1 - smoothstep(Math.hypot(x - h.cup[0], y - h.cup[1], h.decks ? 2 * (z - lieHeight(h, h.cup[0], h.cup[1], made(h).cup.i)) : 0), 0.22, 2.4);
@@ -425,14 +403,12 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             fresh = false;
         },
         dispose() {
-            gone = true;
             clear();
             window.removeEventListener('keydown', down);
             window.removeEventListener('keyup', up);
             window.removeEventListener('blur', clear);
             window.removeEventListener('pointerdown', skip);
             restore();
-            releaseTower?.();
             shade.dispose();
             dots.dispose();
             dressed?.dispose();
