@@ -61,9 +61,9 @@ test('it never jerks from side to side: no bend over 25 degrees, whatever stands
   }
 });
 
-/** Houses a car still touches; the list only gets shorter. Five stand by short cross pieces between two houses, where the
- *  turn at the junction cuts the corner; Almgårdsvägen's two are 2.4 m from each other in the map; one is by Oxtorget's turn. */
-const LEFT = new Set(['w1086056118', 'w1086056119', 'w1086056155', 'w1086057286', 'w1086057287', 'w552103043', 'w552103046', 'w1408888414']);
+/** Houses a car still touches; the list only gets shorter. One stands by Almgårdsvägen's narrow lane, where the turn cuts the corner,
+ *  one by Oxtorget's turn. */
+const LEFT = new Set(['w552103046', 'w1408888414']);
 test('no car in Älmhult drives through a house: the roads as they are built', () => {
   const g = buildGraph(JSON.parse(readFileSync(join(ROOT, 'town/roads.gen.json'), 'utf8')) as RoadsJson), cells = new Map<string, { id: string; f: XZ[] }[]>(), hit = new Set<string>();
   const at = (x: number, z: number) => `${Math.floor(x / 20)} ${Math.floor(z / 20)}`;

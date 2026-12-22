@@ -54,8 +54,8 @@ function parkingLanes(t: Tags): [number, number] {
 
 const num = (v?: string) => { const n = parseFloat(v ?? ''); return Number.isFinite(n) ? n : undefined; };
 
-function attrs(osmTags: Tags, way: string): Omit<RoadEdge, 'id' | 'way' | 'from' | 'to' | 'pts'> {
-  const t: Tags = { ...osmTags, ...(STREET_FIXES[way]?.tags ?? {}) };
+function attrs(osmTags: Tags, way: string, edge = ''): Omit<RoadEdge, 'id' | 'way' | 'from' | 'to' | 'pts'> {
+  const t: Tags = { ...osmTags, ...STREET_FIXES[way]?.tags, ...STREET_FIXES[edge]?.tags };
   const kind = t.highway;
   const drivable = DRIVABLE.has(kind);
   const oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === '-1' || t.junction === 'roundabout' || kind === 'motorway';
@@ -107,7 +107,6 @@ export function buildRoadGraph(osm: OsmData): RoadGraph {
     return rn;
   };
   for (const w of ways) {
-    const a = attrs(w.tags, w.id);
     let ids = w.nodes.filter((n) => osm.nodePos.has(n));
     if (w.tags.oneway === '-1') ids = ids.slice().reverse(); // store edges in driving direction
     let start = 0, k = 0;
@@ -116,7 +115,8 @@ export function buildRoadGraph(osm: OsmData): RoadGraph {
         const seg = ids.slice(start, i + 1);
         const from = nodeFor(seg[0]), to = nodeFor(seg[seg.length - 1]);
         from.deg++; to.deg++;
-        edges.push({ id: `${w.id}:${k++}`, way: w.id, from: from.id, to: to.id, ...a,
+        const id = `${w.id}:${k++}`;
+        edges.push({ id, way: w.id, from: from.id, to: to.id, ...attrs(w.tags, w.id, id),
           pts: seg.map((n) => osm.nodePos.get(n)!) });
         start = i;
       }
