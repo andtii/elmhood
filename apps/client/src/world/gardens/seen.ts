@@ -5,6 +5,7 @@ import { halfThick, type StreetSides } from '../../../../../packages/protocol/sr
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import type { Site } from '../site.ts';
+import { openFences } from './wayIn.ts';
 import type { GardenFence, Strip, Thing, ThingKind } from './plan.ts';
 
 /** A house's frame as seen from the street: a to the right along its front, o out towards the street, from its left corner and its foremost wall. */
@@ -181,6 +182,9 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
             pathTo((a0 + a1) / 2, Math.min(1.6, Math.max(1, Math.min(it.m, a1 - a0))), it.path);
         } else if ('open' in it) gaps.push({ a0, a1 });
     }
+    // (a path that comes askew to the street takes a little of the fence beside it)
+    const askew = out.strips.filter((s) => s.kind === 'path');
+    if (askew.length) out.fences = openFences(out.fences, (p) => askew.some((s) => segDist(...p, s.a, s.b) < s.w / 2 - 0.1), 2);
     // nobody said how one gets to the door: by the drive, or where the street side is open
     const led = out.strips.some((s) => s.kind === 'path'), gap = gaps.filter((g) => g.a1 - g.a0 > 1.2).map((g) => Math.min(g.a1 - 0.6, Math.max(g.a0 + 0.6, dA))).sort((p, q) => Math.abs(p - dA) - Math.abs(q - dA))[0];
     if (!led && !seen.walk && gap !== undefined && !(lanes.length && Math.abs(gap - dA) > 3)) pathTo(gap, 1.2);
@@ -210,7 +214,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         let p = f.at(a, o);
         for (let k = 0, on = sides.into(...p, 0.4); on && k < 3; k++, on = sides.into(...p, 0.4)) p = on.out;
         // (nor in the drive or the path: beside it, on the side with room)
-        const room = kind in TREES ? 0.5 : 0.2 + (high ?? 1) * 0.25;
+        const room = kind === 'shed' ? 1.6 : kind in TREES ? 0.5 : 0.2 + (high ?? 1) * 0.25;
         for (let k = 0, w = inWay(p, room); w && k < 3; k++, w = inWay(p, room)) p = w.find((q) => !near.inHouse(...q) && !sides.into(...q, Math.max(0.4, room)) && !inWay(q, room)) ?? w[0]!;
         if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(thing(kind, p, yaw, r(`plant${i}`), high));
     }

@@ -14,6 +14,8 @@ export type Gardens = {
     ground(x: number, z: number): number; parking(x: number, z: number): boolean; /** on a pavement, a path or a cycle path */ walked(x: number, z: number): boolean;
 };
 const STEP = 0.25, CAR = 2.1;
+/** Whose garden: a part of one in the next tile goes by its house there. */
+const nameOf = (g: Garden) => g.id || (g.house?.id ?? 'a house in the next tile');
 const points = (pts: readonly XZ[]): XZ[] => pts.slice(1).flatMap((b, i) => { const a = pts[i]!, n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)); return Array.from({ length: n + 1 }, (_, k): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
 
 export function gardenFaults(tile: string, t: Gardens): Fault[] {
@@ -23,11 +25,11 @@ export function gardenFaults(tile: string, t: Gardens): Fault[] {
     const strips = t.gardens.flatMap((g) => g.strips.map((s) => ({ g, s }))), lines = [...t.gardens.flatMap((g) => g.fences.map((f) => ({ id: g.id, kind: f.kind as string, pts: f.pts }))), ...t.barriers.filter((b) => b.kind !== 'guard_rail')];
     for (const g of t.gardens) {
         g.fences.forEach((f) => {
-            const pts = points(f.pts), name = `the ${f.kind} of ${g.id}`;
+            const pts = points(f.pts), name = `the ${f.kind} of ${nameOf(g)}`;
             /** The spots of it where `at` holds, as one fault when they are more than `least` metres. */
             const where = (kind: Kind, least: number, what: string, at: (p: XZ) => unknown) => { const l = pts.filter(at); if (l.length * STEP > least) say(kind, l[l.length >> 1]!, l.length * STEP, `${name} ${what}`); };
             where('fence-house', 0.3, 'goes through a building', (p) => houseAt(...p, 0.1));
-            for (const o of t.gardens) if (o !== g && !o.fences.includes(f)) { const box = boxOf(o.plot); where('fence-plot', 1, `stands in the plot of ${o.id}`, ([x, z]) => x > box[0] && x < box[2] && z > box[1] && z < box[3] && inRing(o.plot, x, z) && edgeDist(o.plot, x, z) > 0.8); }
+            for (const o of t.gardens) if (o !== g && !o.fences.includes(f)) { const box = boxOf(o.plot); where('fence-plot', 1, `stands in the plot of ${nameOf(o)}`, ([x, z]) => x > box[0] && x < box[2] && z > box[1] && z < box[3] && inRing(o.plot, x, z) && edgeDist(o.plot, x, z) > 0.8); }
             where('fence-way', 0.2, 'stands in a drive or a path', ([x, z]) => strips.some(({ s }) => segDist(x, z, s.a, s.b) < s.w / 2 - 0.15));
             where('in-parking', 1, 'stands in a car park', ([x, z]) => t.parking(x, z));
             // another one within a metre along it (told once a pair)
@@ -35,7 +37,7 @@ export function gardenFaults(tile: string, t: Gardens): Fault[] {
             for (const o of lines.filter((o) => o.pts !== f.pts && o.id !== g.id && !(f.laid && f.kind === o.kind) && !(o.id < g.id && t.gardens.some((q) => q.id === o.id)))) where('fence-double', 2.5, `runs beside the ${o.kind} of ${o.id}`, ([x, z]) => lineDist(o.pts, x, z) < 1.1);
         });
         for (const x of g.things) {
-            const at = cornersOf(x), name = `the ${x.kind} of ${g.id}`, p: XZ = [x.x, x.z];
+            const at = cornersOf(x), name = `the ${x.kind} of ${nameOf(g)}`, p: XZ = [x.x, x.z];
             const inside = at.map((q) => houseAt(...q, 0.1)).find(Boolean);
             if (inside) say('thing-house', p, 1, `${name} stands in ${inside.id}`);
             if (at.some((q) => t.parking(...q))) say('in-parking', p, 1, `${name} stands in a car park`);

@@ -142,8 +142,8 @@ export function wayOut(site: Site, bounds: GenTile['bounds'], gardens: readonly 
     return out;
 }
 
-/** Opens the hedges and fences where `gap` says so, what is left of them at least 3.3 m long. */
-export function openFences(fences: readonly GardenFence[], gap: (p: XZ) => boolean): GardenFence[] {
+/** Opens the hedges and fences where `gap` says so, what is left of them at least 3.3 m long (or `least` quarters of a metre). */
+export function openFences(fences: readonly GardenFence[], gap: (p: XZ) => boolean, least = 13): GardenFence[] {
     return fences.flatMap((f) => {
         const [a, b] = f.pts, d = Math.hypot(a[0] - b[0], a[1] - b[1]);
         const n = Math.ceil(d / 0.25), at = (k: number): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
@@ -153,7 +153,7 @@ export function openFences(fences: readonly GardenFence[], gap: (p: XZ) => boole
             const open = k > n || gap(at(k));
             if (k <= n && open) whole = false;
             if (!open && from < 0) from = k;
-            if (open && from >= 0) { if (k - from > 13) cuts.push({ ...f, pts: [at(from), at(k - 1)] }); from = -1; }
+            if (open && from >= 0) { if (k - from > least) cuts.push({ ...f, pts: [at(from), at(k - 1)] }); from = -1; }
         }
         return whole ? [f] : cuts;
     });
