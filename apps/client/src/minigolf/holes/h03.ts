@@ -27,7 +27,7 @@ const hole: Hole = {
             [2.12, 5.97], [0.92, 7.17], [-1.37, 7.17], [-1.84, 6.7], [-1.84, 5.87],
         ], open: [0, 2], h: height, zones: [{ k: 'funnel', c: [...cup, 0.84], h: 0.075 }] },
     ],
-    posts: [{ at: [-1.61, 2.91], r: 0.23, tall: 0.8, id: 'books', need: 2.2, when: { on: 'books', not: true } }],
+    posts: [{ at: [-1.61, 2.91], r: 0.23, tall: 0.8, id: 'books', need: 3.37, when: { on: 'books', not: true } }],
     keeps: ['books'],
     movers: [
         // The two brass bookends sink out of sight when the bridge lands.
