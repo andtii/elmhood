@@ -70,10 +70,21 @@ const sidesOf = (tx: number, ty: number) => {
     return { n: there(tx, ty + 1), s: there(tx, ty - 1), w: there(tx - 1, ty), e: there(tx + 1, ty) };
 };
 
+/** A tile asked for before the world is there to make it (`loadAhead`): the next loadTile of it has that. */
+let early: { id: string; tile: Promise<GenTile> } | null = null;
+
+/** Fetch tile `id`'s data now: the one the player starts on, while the physics engine is still on its way. */
+export function loadAhead(id: string): void {
+    const tile = loadTile(id);
+    tile?.catch(() => {});   // (whoever takes it hears of it)
+    early = tile ? { id, tile } : null;
+}
+
 /** A tile's data, with its clearings already applied (nature/clearings.ts), its own benches among its props (props/tileBenches.ts), its hedges and fences off the streets (protocol barriersOff.ts), and its houses of
  *  different heights, its sheds and its terraces (town-kit's house-look.ts); undefined for a tile
  *  that isn't listed (yet: hasTile). */
 export function loadTile(id: string): Promise<GenTile> | undefined {
+    if (early?.id === id) { const { tile } = early; early = null; return tile; }
     const files = lists.files.get(id);
     if (!files) return undefined;
     const [load, streets] = files;
