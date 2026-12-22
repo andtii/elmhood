@@ -14,7 +14,7 @@ export const TRIM_PALETTE = ['#e9e6de', '#1c2124', '#2f4a36', '#5a2a20', '#8c8f8
 /** front doors */
 export const DOOR_PALETTE = ['#e9e6de', '#1f3a2a', '#5a3a22', '#7c2219', '#16181a'] as const;
 
-/** the code's place in the style: House - code / CODE_SCALE, the code 1..575: under half a style,
+/** the code's place in the style: its number - code / CODE_SCALE, the code 1..575: under half a style,
  *  and over 0.5, so the vertices keep it 32-bit (mesh-builder.ts `scattered`) */
 export const CODE_SCALE = 1200;
 
@@ -44,13 +44,19 @@ export function facadeCode(seen: SeenWalls, brick = false): number {
   return m + 4 * (t + 8 * (d + 6 * kind));
 }
 
-/** The style value that carries a code: always House's (none: the style itself). */
-export const withCode = (style: number, code: number) => (code ? 1 - code / CODE_SCALE : style);
+/** The styles that carry a code: a house's, and a garage's or a shed's (FacadeStyle: a file of plain numbers, the shader's own). */
+const CODED = [1, 7, 8];
+
+/** The style value that carries a code: House's, for a garage or a shed its own (none: the style itself). */
+export const withCode = (style: number, code: number) => (code ? (CODED.includes(style) ? style : 1) - code / CODE_SCALE : style);
+
+/** The style without its code. */
+export const plainStyle = (style: number) => Math.floor(style + 0.5);
 
 /** And back: what a style value says (as the shader reads it). */
 export function readCode(style: number): { style: number; mull: number; trim: number; door: number; lying: boolean; brick: boolean } {
-  const s = Math.floor(style + 0.5), f = style - s;
-  const code = f >= 0 || s !== 1 ? 0 : Math.floor(-f * CODE_SCALE + 0.5);
+  const s = plainStyle(style), f = style - s;
+  const code = f >= 0 || !CODED.includes(s) ? 0 : Math.floor(-f * CODE_SCALE + 0.5);
   const kind = Math.floor(code / 192);
   return { style: s, mull: code % 4, trim: Math.floor(code / 4) % 8, door: Math.floor(code / 32) % 6, lying: kind === 1, brick: kind === 2 };
 }
@@ -63,4 +69,4 @@ const pick = (name: string, list: readonly string[]) =>
   `vec3 ${name}(float i) {\n${list.map((p, k) => `  if (i < ${k + 1}.5) return ${lin(p)};`).join('\n')}\n  return ${lin(list[list.length - 1])};\n}`;
 
 /** The shader's palettes and the code's numbers (the same lists, so the two never drift apart). */
-export const SEEN_GLSL = `${pick('fTrimSeen', TRIM_PALETTE)}\n${pick('fDoorSeen', DOOR_PALETTE)}\nconst float SEEN_SCALE = ${CODE_SCALE.toFixed(1)};\n`;
+export const SEEN_GLSL = `bool fCoded(float s) { return ${CODED.map((s) => `s == ${s}.0`).join(' || ')}; }\n${pick('fTrimSeen', TRIM_PALETTE)}\n${pick('fDoorSeen', DOOR_PALETTE)}\nconst float SEEN_SCALE = ${CODE_SCALE.toFixed(1)};\n`;

@@ -17,7 +17,7 @@ import { PLASTIC, trolleyShelter } from './parts/car-park.ts';
 import { addBalconies, addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
-import { facadeCode, withCode } from './seen-facade.ts';
+import { facadeCode, plainStyle, withCode } from './seen-facade.ts';
 import { segDist } from '../../protocol/src/segment.ts';
 import { boardWall } from './parts/board-wall.ts';
 import { sidesSaid, addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, openHoles, placeOpenings } from './seen-walls.ts';
@@ -207,9 +207,9 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   if (!style) return undefined;
   const seed = buildingSeed(b.rowShed ?? b.id); // a row's sheds: one door, in one place
   const levels = facadeLevels(b, style);
-  // a house as seen (looks.ts): its glazing bars, trim, door and boards ride in the style (seen-facade.ts)
+  // a house as seen (looks.ts): its glazing bars, trim, door and boards ride in the style, a shed's trim and boards too (seen-facade.ts)
   const house = style === FacadeStyle.House || style === FacadeStyle.BrickHouse;
-  const code = house ? facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards: b.boards }, style === FacadeStyle.BrickHouse) : 0;
+  const code = house ? facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards: b.boards }, style === FacadeStyle.BrickHouse) : isOutbuilding(style) ? facadeCode({ trimColour: b.trimColour, boards: b.boards }) : 0;
   // and its front faces the way it was seen to: as a street out there would make it
   const street: XZ | undefined = b.front !== undefined
     ? [b.obb.cx + 40 * Math.sin((b.front * Math.PI) / 180), b.obb.cz - 40 * Math.cos((b.front * Math.PI) / 180)]
@@ -268,7 +268,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
 }
 
 /** A garage or a shed that stands by itself. */
-const isOutbuilding = (style: number) => style === FacadeStyle.Garage || style === FacadeStyle.Shed;
+const isOutbuilding = (style: number) => { const s = plainStyle(style); return s === FacadeStyle.Garage || s === FacadeStyle.Shed; };
 /** The facade style of a house's boards, whatever its other walls are of. */
 const boardStyle = (b: GenBuilding, boards = b.boards) => withCode(FacadeStyle.House, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards }));
 /** (for walls that are only measured) */
