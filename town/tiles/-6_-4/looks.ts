@@ -1,4 +1,4 @@
-// How the houses of Ljungvägen look, as seen in Street View (refs.md says what is seen and what is guessed).
+// How the houses of Ljungvägen and Fjällgatan look, as seen in Street View (refs.md says what is seen and what is guessed).
 // Heights, pitches and ridges are the laser's (heightSource 'laser') where it could measure; a line gives a roof's height
 // where it got nothing, or where the eaves were seen lower than its walls.
 import type { HouseLooks, TileLook } from '@elmhood/town-kit';
@@ -9,6 +9,8 @@ const BARE = { roofShape: 'gabled', dormers: 0, bay: false, chimneys: 1, porch: 
 /** The low brick houses by the turning places: the gable to the street, black boards in it, and a carport before its right part. */
 const BRICK_GABLE = { ...BARE, walls: 'brick', boards: 'standing', gable: '#26262a', trim: BLACK, roof: '#27282b', plinth: 0.15 } as const satisfies Partial<TileLook>;
 const FLAT_CARPORT = { plain: 'carport', roofShape: 'flat' } as const satisfies Partial<TileLook>;
+/** Fjällgatan's south row: storey and a half of boards, the gable to the street with a balcony or a pair of windows in it, the door under it and a band of panes to its right. */
+const FJALL = { ...BARE, front: 8, ridge: 8, type: 'attic', walls: 'wood', boards: 'standing', door: WHITE, plinth: 0.15, eaves: 2.4 } as const satisfies Partial<TileLook>;
 
 export const looks: HouseLooks = {
   // the west end, round its turning place
@@ -78,4 +80,74 @@ export const looks: HouseLooks = {
     openings: { front: [{ at: 2.4, w: 4.2, h: 2.2, kind: 'gate', colour: '#34383c' }, { at: 5.1, w: 0.9, h: 2.05, kind: 'door', colour: WHITE, main: true }, { at: 10, w: 1.6, h: 1.2, y: 0.95, panes: 2 }, { at: 10.05, w: 2, h: 1.35, y: 3.6, panes: 2 }] },
     garden: { street: [{ open: true, m: 2 }, { drive: 'slabs', m: 7.5 }, { hedge: 2.5, m: 10 }], right: { hedge: 3 },
       plants: [[-3, 4, 'bush', 1.5], [7, 6.6, 'mailbox']] } },
+  // Fjällgatan, the south side from the east
+  w1156948504: { ...FJALL, wall: '#9b2a2a', roof: '#34312f', balcony: '#9b2a2a', carport: 'right',
+    openings: { front: [{ at: 5.2, w: 2, h: 2, y: 2.75, panes: 2 }, { at: 5, w: 0.95, h: 2.05, kind: 'door', colour: WHITE, main: true }, { at: 8.6, w: 1.9, h: 1.25, y: 0.95, panes: 3 }], left: [{ at: -1.6, w: 1.2, h: 1.2, y: 0.95, panes: 2 }, { at: 5, w: 0.5, h: 1.2, y: 0.95 }] },
+    garden: { street: [{ open: true, m: 2 }, { drive: 'asphalt', m: 5.5 }, { shrubs: 2, m: 3.5 }], left: { hedge: 1.4 }, walk: 'blocks',
+      plants: [[5.2, 3.6, 'bush', 3], [2, 5, 'fruit', 4], [-2.5, 10, 'bush', 1.8], [1, 8, 'bush', 1.7], [9, 7, 'bush', 1.7]] } },
+  w1156948505: { ...FJALL, wall: '#26352f', trim: '#c5c8c6', roof: '#3a3532',
+    openings: { front: [{ at: 2.3, w: 3.6, h: 2.1, kind: 'gate', colour: '#141617' }],
+      front2: [{ at: 4.5, w: 0.95, h: 2.05, kind: 'door', colour: WHITE, main: true }, { at: 6.4, w: 1.9, h: 1.2, y: 0.95, panes: 2 }, { at: 4.75, w: 1.2, h: 1.9, y: 2.75, bars: true }], right: [] },
+    garden: { street: [{ open: true, m: 1 }, { drive: 'gravel', m: 5, deep: 6 }, { wall: 0.5, colour: '#9a7463', m: 12 }, { drive: 'asphalt', m: 5.5 }, { shrubs: 1.4, m: 4 }], walk: 'blocks',
+      plants: [[4, 1.5, 'birch', 8], [17.8, 1, 'bush', 2.5], [18.3, -1, 'bins']] } },
+  w1156948506: { ...FJALL, boards: 'lying', wall: '#f0f1ee', roof: '#45484c', balcony: WHITE, plinth: 0.05,
+    openings: { front: [{ at: 5.4, w: 1.9, h: 1.2, kind: 'window', y: 3.4, panes: 2 }, { at: 5.5, w: 0.95, h: 2.05, kind: 'door', colour: '#dcdcd8', main: true }, { at: 8.4, w: 3.1, h: 1.2, y: 1.1, panes: 4 }] },
+    garden: { street: [{ hedge: 1.2, m: 9 }, { fence: 1.1, colour: WHITE, m: 2 }, { drive: 'slabs', m: 10 }], walk: 'slabs',
+      plants: [[4.2, 1.8, 'fruit', 2], [3, 6, 'bush', 1.3], [-1, 6, 'bush', 1.7], [-4, 2, 'bush', 4], [5.8, 16, 'bins']] } },
+  'lm-13082_8639': { front: 8, plain: true, roofShape: 'flat', walls: 'wood', boards: 'lying', wall: '#f0f1ee', trim: '#d8d9d7',
+    openings: { front: [{ at: 1.9, w: 2.9, h: 2.1, kind: 'garage', colour: '#e4e4e1' }, { at: -1.9, w: 2.9, h: 2.1, kind: 'garage', colour: '#e4e4e1' }] } },
+  w1156948507: { ...FJALL, wall: '#252423', trim: '#d6d7d4', roof: '#b5533a', balcony: '#252423', flat: { side: 'right', w: 6.9 },
+    openings: { front: [{ at: 1.9, w: 3.4, h: 2.1, kind: 'gate', colour: '#0f1011' }],
+      front2: [{ at: 5, w: 1.8, h: 2, y: 2.75, panes: 2 }, { at: 4.6, w: 1, h: 2.05, kind: 'door', colour: WHITE, panes: 3, main: true }, { at: 7.9, w: 3.4, h: 1.2, y: 1, panes: 4 }], right: [] },
+    garden: { street: [{ stones: 0.9, m: 18 }, { drive: 'asphalt', m: 8 }, { open: true, m: 1 }, { fence: 1.6, colour: '#6b4a33', m: 1.5 }], walk: 'slabs',
+      plants: [[7.2, 1.2, 'leafy', 8]] } },
+  w1156948508: { ...FJALL, wall: '#ecedea', trim: '#d9dad7', roof: '#36383a', door: '#868d90', flat: { side: 'right', w: 3.7 },
+    openings: { front: [{ at: 4.85, w: 1.6, h: 1.2, y: 3.8, panes: 2 }, { at: 5.1, w: 0.85, h: 2.05, kind: 'door', colour: '#868d90', panes: 3, main: true }, { at: 7.9, w: 3, h: 1.25, y: 1.1, panes: 4 }], front2: [], right2: [] },
+    garden: { street: [{ hedge: 1.6, m: 13 }, { drive: 'asphalt', m: 7 }, { fence: 1.3, colour: '#8f9498', m: 4 }], walk: 'slabs',
+      plants: [[8, 5, 'bush', 3.5], [7.8, 0.9, 'bush', 1.7], [-1.5, 2, 'bush', 3.5]] } },
+  'lm-13606_8747': { front: 8, plain: true, roofShape: 'flat', walls: 'wood', boards: 'standing', wall: '#ecedea', trim: '#26282a',
+    openings: { front: [{ at: 2.2, w: 2.8, h: 2.1, kind: 'garage', colour: '#f0f0ed' }] } },
+  w1156948510: { ...FJALL, wall: '#aeb9c6', roof: '#b5614a', balcony: '#dfe6e6', door: '#3a4046',
+    openings: { front: [{ at: 5.3, w: 1.65, h: 2, y: 2.75, panes: 2, bars: true }, { at: 4.6, w: 0.95, h: 2.05, kind: 'door', colour: '#3a4046', panes: 1, main: true }, { at: 8, w: 2.9, h: 1.2, y: 1, panes: 4 }], left: [{ at: -1.2, w: 0.5, h: 1.2, y: 1 }, { at: -2.8, w: 0.7, h: 1.9, y: 0.3 }] },
+    garden: { street: [{ hedge: 2.2, m: 13.5 }, { drive: 'asphalt', m: 6.5 }, { hedge: 1.4, m: 2 }], walk: 'slabs',
+      plants: [[7.8, 1.6, 'bush', 1.5]] } },
+  w1156948509: { front: 8, plain: true, roofShape: 'flat', walls: 'wood', boards: 'lying', wall: '#aeb9c6', trim: WHITE,
+    openings: { front: [{ at: 2, w: 2.4, h: 2.1, kind: 'gate', colour: '#16181a' }] } },
+  w1156948511: { ...FJALL, wall: '#d6a63f', roof: '#c4633d', balcony: '#d6a63f', flat: { side: 'right', w: 8.4 },
+    openings: { front: [{ at: 2.3, w: 3.7, h: 2.1, kind: 'gate', colour: '#16181a' }, { at: 7.2, w: 0.95, h: 2.05, kind: 'door', colour: WHITE }],
+      front2: [{ at: 4.8, w: 2, h: 2, y: 2.75, panes: 2 }, { at: 4.4, w: 1.2, h: 2.05, kind: 'door', colour: WHITE, panes: 2, main: true }, { at: 7.8, w: 3.2, h: 1.3, y: 0.8, panes: 4 }], right: [] },
+    garden: { street: [{ hedge: 1.5, m: 14.5 }, { fence: 1.4, colour: '#6b4a33', m: 1.5 }, { drive: 'asphalt', m: 8 }, { open: true, m: 2.5 }], left: { fence: 1.3, colour: WHITE }, right: { hedge: 1.3 }, walk: 'slabs',
+      plants: [[0.5, -6.6, 'bush', 1.5], [7.8, -6.7, 'flowers'], [-2, 3, 'leafy', 4]] } },
+  // by the cycle path
+  w1156948512: { ...BARE, front: 8, ridge: 98, type: 'attic', walls: 'brick', boards: 'standing', wall: '#eceeee', upper: '#221d1b', upperFrom: 1.3, gable: '#3a2a22', roof: '#2b2c2e', door: WHITE, roofWindows: 2, plinth: 0.3, eaves: 2.7, roofHeight: 4.7,
+    openings: { front: [{ at: 1.65, w: 1.15, h: 1.25, y: 1.25 }, { at: 4.2, w: 1.15, h: 1.25, y: 1.25 }, { at: 6.9, w: 1.15, h: 2.05, y: 0.5, kind: 'door', colour: WHITE, panes: 3, main: true }, { at: 10.7, w: 1.15, h: 1.25, y: 1.25 }],
+      front2: [{ at: 2.1, w: 2.8, h: 2.1, kind: 'gate', colour: BLACK }, { at: 5.6, w: 2.8, h: 2.1, kind: 'gate', colour: BLACK }], left: [{ at: 3.5, w: 0.6, h: 1.1, y: 3.2 }, { at: 4.4, w: 0.6, h: 1.1, y: 3.2 }] },
+    garden: { street: [{ hedge: 1.8, m: 5.5 }, { drive: 'asphalt', m: 8 }, { open: true, m: 24.5 }], left: { hedge: 1.8 }, walk: 'slabs',
+      plants: [[17.5, 1.2, 'bush', 1], [28, -5, 'fruit', 4.5]] } },
+  w1156948513: { ...BARE, front: 8, ridge: 98, roofShape: 'hipped', chimneys: 1, walls: 'brick', boards: 'lying', wall: '#dcdedb', roof: '#36383a', door: '#33302f', flat: { side: 'left', w: 6.7 }, plinth: 0.75, eaves: 3.3,
+    openings: { front: [{ at: 1.7, w: 1.7, h: 1.05, y: 1.8, panes: 2 }, { at: 4.9, w: 1.8, h: 1.05, y: 1.8, panes: 2 }, { at: 7.6, w: 0.9, h: 1.05, y: 1.8 }, { at: 9.1, w: 0.95, h: 1.05, y: 1.8 }, { at: 1.7, w: 0.9, h: 0.35, y: 0.25 }, { at: 4.9, w: 0.9, h: 0.35, y: 0.25 }, { at: 7.6, w: 0.9, h: 0.35, y: 0.25 }, { at: 9.1, w: 0.9, h: 0.35, y: 0.25 }],
+      front2: [{ at: 1.5, w: 2.5, h: 2.1, kind: 'garage', colour: '#5a2f35' }, { at: 3.3, w: 0.75, h: 2.05, kind: 'door', colour: '#5a2f35' }, { at: 5.2, w: 2.6, h: 2.1, kind: 'gate', colour: '#d8d9d6' }], left: [{ at: 3.4, w: 0.95, h: 2.05, kind: 'door', colour: '#33302f', main: true }] },
+    garden: { street: [{ bed: 0.4, m: 7 }, { drive: 'asphalt', m: 7 }, { open: true, m: 6.2 }, { bed: 0.5, m: 10 }, { open: true, m: 11.3 }], left: { hedge: 1.5 },
+      plants: [[22, 2, 'bush', 2]] } },
+  // round the turning place and on the north side
+  w1156948516: { ...BARE, front: 188, ridge: 98, type: 'two', chimneys: 2, walls: 'brick', boards: 'standing', wall: '#e6e6e2', upper: '#6b2424', upperFrom: 2.7, roof: '#34363a', door: '#6b2424', balcony: '#b23a38', eaves: 5.4,
+    openings: { front: [{ at: 1.9, w: 1.6, h: 1.2, y: 3.7, panes: 2 }, { at: 5, w: 1.6, h: 1.2, y: 3.7, panes: 2 }, { at: 8, w: 0.8, h: 1.2, y: 3.7 }, { at: 11.2, w: 2, h: 1.2, y: 3.7, panes: 2 }, { at: 15.4, w: 0.9, h: 2, y: 2.9 }, { at: 1.6, w: 0.6, h: 1.1, y: 1 }, { at: 4, w: 1.8, h: 1.3, y: 0.8, panes: 2 }, { at: 6.7, w: 0.6, h: 1.1, y: 1 }, { at: 8.6, w: 0.95, h: 2.05, kind: 'door', colour: '#6b2424', main: true }, { at: 14.6, w: 2.6, h: 2.1, kind: 'garage', colour: '#6b2424' }] },
+    garden: { street: [{ hedge: 1.2, m: 3 }, { open: true, m: 1.2 }, { path: 'asphalt', m: 1.6 }, { open: true, m: 2.8 }, { drive: 'asphalt', m: 4.9 }],
+      plants: [[19.5, 2, 'leafy', 8], [11.4, 1, 'bins']] } },
+  w1156948517: { ...BARE, front: 188, type: 'two', roofShape: 'flat', chimneys: 0, walls: 'brick', wall: '#ebe9e1', trim: '#9a3b2b', roof: '#252b38', door: '#a23a26', band: '#252b38', balcony: '#252b38', eaves: 5.6, flat: { side: 'left', w: 5.7 },
+    openings: { front: [{ at: 2.9, w: 2.5, h: 2.1, kind: 'garage', colour: WHITE }, { at: 8.3, w: 3.7, h: 1.2, y: 3.8, panes: 4 }, { at: 11.6, w: 1.7, h: 1.9, y: 3.1, panes: 2 }, { at: 14, w: 0.8, h: 1.2, y: 3.8 }, { at: 8.5, w: 3.9, h: 1.2, y: 1.1, panes: 4 }, { at: 12.1, w: 1.4, h: 2.05, kind: 'door', colour: '#a23a26', panes: 2, main: true }, { at: 18.8, w: 1.45, h: 1.05, y: 3.9, panes: 2, awning: '#7e92a8' }, { at: 18.8, w: 1.45, h: 1.05, y: 1.2, panes: 2 }] },
+    garden: { street: [{ open: true, m: 6 }, { drive: 'asphalt', m: 5.5 }, { wall: 0.5, colour: '#8d8d89', m: 19 }, { shrubs: 2, m: 3 }, { open: true, m: 3 }], left: { fence: 1, colour: '#3f6a4a', rails: true }, walk: 'gravel',
+      plants: [[6.6, 3, 'fruit', 2.5], [11, 5, 'fruit', 2], [17, 4, 'fruit', 3], [21, 6, 'fruit', 6], [-1, 3, 'bush', 2.5]] } },
+  w1156948518: { ...BARE, front: 98, ridge: 8, type: 'attic', walls: 'wood', boards: 'standing', wall: '#3f7fb5', roof: '#c8643f', bay: false, plinth: 0.2, eaves: 2.7,
+    openings: { front: [{ at: 1.8, w: 2, h: 1.2, y: 1, panes: 3, awning: '#c8502f' }], left: [{ at: -2, w: 2.4, h: 1.3, y: 0.8, panes: 3 }, { at: -5.4, w: 0.95, h: 2.05, kind: 'door', colour: WHITE, main: true }],
+      right: [{ at: 4.3, w: 0.6, h: 1.3, y: 3.5 }, { at: 5.5, w: 0.6, h: 1.3, y: 3.5 }, { at: 3.5, w: 2, h: 1.2, y: 1, panes: 3 }] },
+    garden: { street: [{ wall: 0.45, colour: '#8d8d89', m: 32 }],
+      plants: [[-3.5, 1.5, 'fruit', 3.5], [-5, -3, 'fruit', 3.5], [3.8, 1, 'bush', 2.2], [14.2, -2, 'thuja', 1.8], [14.2, -4, 'thuja', 1.8], [14.2, -6, 'thuja', 1.8], [14.2, -8, 'thuja', 1.8], [14.2, -10, 'thuja', 1.8]] } },
+  w1156948519: { ...BARE, front: 98, ridge: 98, type: 'attic', walls: 'wood', boards: 'lying', wall: '#d9a84a', upper: '#f1ecd6', gable: '#f1ecd6', roof: '#c8643f', door: '#4f7a4a', porch: 'veranda', plinth: 0.3, eaves: 2.6, roofHeight: 4.5,
+    openings: { front: [{ at: 5.5, w: 1.5, h: 1.2, y: 3.7, panes: 2 }, { at: 5.6, w: 0.95, h: 2.05, y: 0.3, kind: 'door', colour: '#4f7a4a', panes: 1, main: true }, { at: 3, w: 2.5, h: 1.2, y: 1.1, panes: 4 }] },
+    garden: { street: [{ open: true, m: 2 }, { drive: 'asphalt', m: 7.5 }, { wall: 0.12, colour: '#a9a79f', m: 16 }], right: { hedge: 1.5 }, walk: 'slabs',
+      plants: [[9, 3, 'fruit', 2], [-10.3, 9, 'bins']] } },
+  'lm-14179_8106': { front: 98, plain: true, roofShape: 'flat', walls: 'wood', boards: 'standing', wall: '#eadca4', trim: WHITE,
+    openings: { front: [{ at: 1.3, w: 1.7, h: 2, kind: 'gate', colour: WHITE }, { at: -2.3, w: 3.6, h: 2.1, kind: 'gate', colour: '#1a1b1c' }] } },
+  'lm-14216_8259': { plain: true, walls: 'wood', boards: 'standing', wall: '#6b5440', trim: WHITE },
 };

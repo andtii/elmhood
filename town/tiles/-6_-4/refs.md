@@ -1,7 +1,7 @@
 # Ljungvägen's north side, Klöxhult
 
 The thirteen houses round Ljungvägen's two turning places and the yard between them have a line each in `looks.ts`.
-Fjällgatan's houses, in the same tile, aren't done yet.
+Fjällgatan's, in the same tile, are further down.
 Their outlines are OpenStreetMap's; how high the walls and the ridge are and the roof's shape are measured from
 Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`), but for …496, whose roof is by the look of it.
 
@@ -37,3 +37,37 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`),
 - No words for: solar panels (…430, 431, 492, 496), flagpoles (…430, 489), …429's black corner boards beside white window frames.
 - The hedge by …431's drive and those west of …430 aren't drawn.
 - The small garages at (-1446,996), (-1436,967) and (-1492,937) weren't told of: made up.
+
+# Fjällgatan's south side and west end
+
+The houses …504 to …513, …516 to …519 and their garages have a line each. The rest of the street (…520 to …532) isn't done.
+
+## Sources
+
+- Google Street View, **May 2026**, looked at only: nothing downloaded, traced or committed.
+- Widths by the doors: some 10 % off in front, 20 % in depth and along the gardens. Heights of walls and ridges are the laser's, the eaves as seen.
+
+## Seen
+
+- **The south row**: seven gables of one kind, a storey and a half of boards with the door under a balcony (or a pair of windows, …508) and a band of
+  four panes to its right, each with a garage or a carport to the right and nearer the street. What tells them apart: **504** red with
+  a white rail; **505** black-green, its garage's gable foremost, a low red-brown block wall and a large weeping birch; **506** all
+  white, two garage doors, a drive of slabs; **507** near black under red tiles, boulders along the street; **508** white behind a
+  light green hedge; **510** pale blue behind a hedge over two metres high; **511** yellow, a carport and store along the cycle path.
+- **512** white brick with black-brown boards over it, its long side to the street, two pairs of black doors in the garage at its left.
+  **513** pale brick on a high cellar with small windows, a hipped roof.
+- **The turning place**: **516** two storeys, white brick and dark red boards behind a red balcony; **517** white brick, two storeys, a
+  flat roof, a red double door. **518** blue with a grey block wall round its corner; **519** ochre and cream behind a white veranda.
+- The south side has a kerb and an asphalt pavement; the north side has neither west of the side street. All lamps stand on the south side.
+
+## Guessed, or not as it is
+
+- Not seen: the backs, most side walls, the doors of …504, 510 and 518, …516's right wall, …518's drive and garage, the street's east end.
+- **…504's garage and shed** are in no map: the line gives it a carport there. **…508's shed** right of its garage isn't drawn either.
+- **…504** stands on the tile's edge: of its garden only the right part is drawn, not the lawn, its stone edging and the hedge to the left.
+- **…513's bed** is drawn 10 m long, not 15: its first metres would stand on the pavement's end.
+- **…518**: how one gets in from the street wasn't seen (no opening on its east side).
+- **…518's south gable** has an eave where the wing behind it begins: its window upstairs isn't drawn. **…519's garage** is a box of the laser's; …518's own wasn't identified.
+- The carports of …505, 507, 511 and 513 are part of the outlines: drawn as dark (…513: light) doors.
+- No words for: lying boards in a gable over standing ones, solar panels (…508, 511, 513, 516, 519), …511's arched porch, …518's brown bay
+  and its red metal roofs, …517's deep balcony (a railing before the wall), …512's garden wall, dark gravel as a bed.
