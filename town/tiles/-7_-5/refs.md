@@ -1,39 +1,35 @@
-# Hökstigen
+# Hökstigen, Falkstigen and the west end of Ljungvägen, Klöxhult
+
+Every house of the tile has a line in `looks.ts`. Their outlines are OpenStreetMap's; how high the walls and the ridge are
+and the roof's shape are measured from Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 
 ## Sources
 
-- OSM footprints, as generated in `tile.gen.json`.
-- Google Street View along Hökstigen (the newest Street View along Hökstigen). Looked at only, through the browser: nothing was downloaded, traced or committed (AGENTS.md §5). The imagery is old and low-resolution, so colours are approximate.
+- Google Street View, looked at only: nothing downloaded, traced or committed. Hökstigen June 2011, Falkstigen and Ljungvägen
+  May 2026, Fågelvägen October 2019. Hökstigen's colours may have changed since.
+- Seven black roofs gave the laser nothing: the houses …438, 440, 452, 453, 456, 479 and 480. Their height is by the look of
+  them, or as their neighbours'.
 
-## Modelled
+## Seen
 
-Every house within about 35 m of Hökstigen has a `buildings/<id>/building.tsx` built with the town-kit's `buildHouse`:
-
-- the generated massing: walls with windows, the front door on the wall facing the street, and the gabled or hipped roof;
-- wall and roof colours from Street View where a house could be seen, otherwise like its neighbours;
-- white corner boards, a darker plinth and a chimney (not on outbuildings).
-
-| Building | Kind | Wall / roof | Seen |
-|---|---|---|---|
-| `w1156948446` | house | #8e2b20 / #2f2f31 | guessed (like its neighbours) |
-| `w1156948448` | house | #8e2b20 / #2f2f31 | falu red boards |
-| `w1156948449` | house | #5f6b74 / #38393b | grey-blue stained boards |
-| `w1156948450` | house | #8e2b20 / #2f2f31 | falu red boards, black roof |
-| `w1156948451` | house | #8d968f / #3e4042 | grey-green boards, one and a half storeys |
-| `w1156948452` | house | #f0efea / #46494c | guessed (like its neighbours) |
-| `w1156948453` | house | #5f6b74 / #38393b | guessed (like its neighbours) |
-| `w1156948454` | house | #f0efea / #46494c | white, with a white garage |
-| `w1156948455` | house | #8e2b20 / #2f2f31 | guessed (like its neighbours) |
-| `w1156948456` | house | #8e2b20 / #2f2f31 | falu red boards, dark roof |
-| `w1156948457` | house | #f0efea / #46494c | guessed (like its neighbours) |
-| `w1156948458` | house | #8d968f / #3e4042 | guessed (like its neighbours) |
+- **Hökstigen** was built as one group: a storey and a half with the gable to the street, a low roof, lying boards, no dormers, a
+  lower wing towards the street with the entrance beside it. What differs is the colour of walls, trim, door and roof, and
+  the garage.
+- **Falkstigen** was built house by house: brick, wood or render, most with their long side to the street, one hipped.
+- **Ljungvägen**: brick, a storey and a half, two of them with a wide shed dormer or white gables.
+- Garage doors where they were seen, in the wing or in the front wall itself (`garageSide`).
 
 ## Guessed
 
-- The colours of the houses marked "guessed". Trees and hedges hide most of them.
-- Chimney positions.
+- The house …457 wasn't seen: like its neighbours, in a colour of its own. Its garage is the neighbourhood's.
+- Glazing bars on Hökstigen, and the sides of the houses that can't be seen from the street.
+- The far sides and the sheds of the two buildings by Fågelvägen.
 
 ## Known gaps
 
-- No garages, carports, porches, dormers or window shutters beyond what the generated facade draws.
-- Fences and hedges along the street aren't modelled.
+- Hökstigen and Falkstigen have asphalt from edge to edge in life, no kerb and no pavement; the generated street has both.
+  The lamps stand on the east side of both.
+- Carports, roof windows, balconies in a gable, and walls that are brick below and wood above aren't drawn. A double garage has
+  one door. The garage of …441 stands back from the front and isn't drawn, nor are those of …454 and …455: their wings
+  end within 3 m of the drawn street.
+- The gardens' hedges and drives are the generated ones. In life Hökstigen's hedges are about a metre high.
