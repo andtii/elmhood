@@ -101,7 +101,7 @@ function auditTile(id: string, work = made(id)): Fault[] {
     for (const g of work.gardens) {
         for (const f of g.fences) out.push(...lineFaults(id, plan, t.rails, f.pts, `the garden ${f.kind} of ${g.id}`));
         for (const s of g.strips) {
-            if (g.strips.some((o) => o !== s && (Math.hypot(o.a[0] - s.b[0], o.a[1] - s.b[1]) < 0.05 || o.kind === 'drive' && segDist(...s.b, o.a, o.b) < o.w / 2))) continue;   // it goes on round a bend, or by the drive
+            if (g.strips.some((o) => o !== s && (Math.hypot(o.a[0] - s.b[0], o.a[1] - s.b[1]) < 0.05 || o.kind === 'drive' && segDist(...s.b, o.a, o.b) < o.w / 2 + 0.2))) continue;   // it goes on round a bend, or by the drive (beside it: two lanes of one)
             if (site.onPaving(...s.b)) continue;
             // (the step before a door in a street side that is shut: seen.ts)
             if (s.laid && s.kind === 'path' && Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) < 1.1) { out.push({ kind: 'way-unsaid', tile: id, x: s.a[0], z: s.a[1], size: 1, what: g.strips.some((o) => o.kind === 'drive') ? `the garden of ${g.id} has no room for a path from the door to the drive` : `the garden of ${g.id} has no way in: neither path, drive nor opening` }); continue; }
