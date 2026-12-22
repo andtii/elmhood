@@ -1308,7 +1308,7 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 | What | Where |
 |---|---|
 | A course's place: its room (a basement), the door down, the counter, where each of the 18 holes lies; plain data | `town/tiles/<id>/minigolf.ts` exporting `course(tile)`; types in `apps/client/src/minigolf/course.ts`. The room is also a hall (`halls.ts`, section 18): first-person, no rain |
-| A hole made anew (#1163), two files of its own: what it is, plain data (floors at heights, rides, posts, pads, switches, what moves; in its own frame: x right, y ahead, h up, 4.6 × 7.6 m), and its look, fetched when it is played or the hall is walked into. How to make one: `docs/design/minigolf.md`; all the pieces, once each: `example.ts` | `apps/client/src/minigolf/holes/hNN.ts`, `hNN.look.ts`; types in `course.ts` |
+| A hole made anew (#1163), two files of its own: what it is, plain data (floors at heights, rides, posts, pads, switches, what moves; in its own frame: x right, y ahead, h up, 4.6 × 7.6 m), and its look, fetched when it is played or the hall is walked into. How to make one: `docs/design/minigolf.md`; all the pieces, once each: `example.ts` | `apps/client/src/minigolf/holes/`: `hNN.ts`, `hNN.look.ts`; types in `course.ts` |
 | The first course's holes, each until its number is made anew | `apps/client/src/minigolf/holes.ts`, `deco.ts` |
 | What a look is made with (`Kit`): models, things posed by the clock, rides drawn from the ball's own way, bulbs, sparks, light, sound, signs, the camera's places | `apps/client/src/minigolf/look.ts`, `fx.ts` |
 | A putt played back, slowly through its big moment (pure, tested) | `apps/client/src/minigolf/tempo.ts` |
