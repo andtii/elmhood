@@ -40,6 +40,8 @@ describe('buses at closed level crossings', () => {
         // one trip of each way and line, the light at every second round its passing
         const all = over(id, file), ways = [...new Map(all.map((o) => [o.p.tt.trips[o.trip]!.sh, o])).values()];
         let waited = 0, wentOn = 0;
+        // (looked at a hundred thousand times: told of once)
+        const bad: string[] = [], ok = (right: boolean, what: () => string) => { if (!right) bad.push(what()); };
         for (const o of ways) for (let d = -75; d <= 25; d += 1) {
             const there = o.base + o.tau * 1000, c = train(id, there + d * 1000), l = live([c]), key = `${o.trip}|${o.date}`;
             let last: number | null = null, stood = false, r0 = 1;
@@ -48,12 +50,12 @@ describe('buses at closed level crossings', () => {
                 if (!me) continue;
                 const nose = me.s + DOOR, tail = nose - o.len;
                 // the track and a little each side of it, from before the barriers are down until the train has gone
-                if (t > c.down && t < c.to) expect(nose < o.s - o.line || tail > o.s + 4, `${key} ${d} s: ${(nose - o.s).toFixed(1)} at ${(t - c.warn) / 1000}`).toBe(true);
+                if (t > c.down && t < c.to) ok(nose < o.s - o.line || tail > o.s + 4, () => `${key} ${d} s: on the track, ${(nose - o.s).toFixed(1)} at ${(t - c.warn) / 1000}`);
                 if (last !== null) {
-                    expect(me.s).toBeGreaterThan(last - 0.01);
+                    const was = last;
+                    ok(me.s > was - 0.01, () => `${key} ${d} s: back from ${was} to ${me.s} at ${(t - c.warn) / 1000}`);
                     // no jump: it slows down and speeds up evenly, and drives no more than a quarter faster than its timetable
-                    expect(Math.abs(me.run.rate - r0), `${key} ${d} s at ${(t - c.warn) / 1000}`).toBeLessThan(0.15);
-                    expect(me.run.rate).toBeLessThan(1.2501);
+                    ok(Math.abs(me.run.rate - r0) < 0.15 && me.run.rate < 1.2501, () => `${key} ${d} s: ${me.run.rate} times as fast after ${r0} at ${(t - c.warn) / 1000}`);
                 }
                 r0 = me.run.rate;
                 last = me.s;
@@ -61,6 +63,7 @@ describe('buses at closed level crossings', () => {
             }
             if (stood) waited++; else wentOn++;
         }
+        expect(bad.slice(0, 10)).toEqual([]);
         expect(waited).toBeGreaterThan(40 * ways.length);
         expect(wentOn).toBeGreaterThan(20 * ways.length);
     });

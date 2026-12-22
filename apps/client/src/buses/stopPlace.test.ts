@@ -41,11 +41,13 @@ describe('a place to stand at a stop between the towns', () => {
 describe('the stops of the lines there are', () => {
     const root = join(import.meta.dirname, '../../../../town'), read = (f: string) => JSON.parse(readFileSync(join(root, f), 'utf8'));
     const roads = readdirSync(join(root, 'far')).filter((f) => /^r-?\d+_-?\d+\.json$/.test(f))
-        .flatMap((f) => (read(`far/${f}`).roads as { w: number; p: number[] }[]));
+        .flatMap((f) => (read(`far/${f}`).roads as { w: number; p: number[] }[]))
+        .map((r) => { const x = r.p.filter((_, i) => !(i % 2)).map((v) => v / 10), z = r.p.filter((_, i) => i % 2).map((v) => v / 10); return { ...r, x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) }; });
     /** how far (x, z) is past the edge of the nearest road (negative: on it) */
     const pastEdge = (x: number, z: number) => {
         let best = Infinity;
-        for (const r of roads) for (let k = 0; k + 3 < r.p.length; k += 2) {
+        // (one whose box is farther off than the best so far isn't nearer)
+        for (const r of roads) if (Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)) - r.w / 2 < best) for (let k = 0; k + 3 < r.p.length; k += 2) {
             const ax = r.p[k]! / 10, az = r.p[k + 1]! / 10, dx = r.p[k + 2]! / 10 - ax, dz = r.p[k + 3]! / 10 - az;
             const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
             best = Math.min(best, Math.hypot(ax + u * dx - x, az + u * dz - z) - r.w / 2);

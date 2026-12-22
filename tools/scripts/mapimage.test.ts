@@ -65,11 +65,16 @@ function readPng(buf: Buffer) {
     return { w, h, type, plte, raw: inflateSync(Buffer.concat(idat)) };
 }
 
+const renderMapBytes = (files: Map<string, Buffer>) => [...files.values()].reduce((s, f) => s + f.length, 0);
+
 test('writes PNGs: an overview, 1 m chunks, and a manifest; the same bytes every time', () => {
     const b = { minX: 0, minZ: -750, maxX: 1000, maxZ: 0 };
     const tiles = [tile];
     const files = renderMap(tiles, b);
     const again = renderMap(tiles, b);
+    process.env.ELMHOOD_MAP_QUICK = '1';
+    const quick = renderMap(tiles, b);
+    delete process.env.ELMHOOD_MAP_QUICK;
     assert.deepEqual([...files.keys()], [...again.keys()]);
     for (const [k, v] of files) assert.ok(v.equals(again.get(k)!), `${k} differs between two runs`);
     const m = JSON.parse(files.get('manifest.json')!.toString());
@@ -82,6 +87,7 @@ test('writes PNGs: an overview, 1 m chunks, and a manifest; the same bytes every
     assert.equal(last.raw.length, 250 * (CHUNK + 1));
     const first = readPng(files.get(m.chunk.files[0])!);
     assert.equal(first.raw[0], 0, 'filter byte');
+    assert.ok(renderMapBytes(files) < renderMapBytes(quick), 'the game\'s are packed as small as they go');
     const ov = readPng(files.get(m.overview.file)!);
     assert.equal(ov.w, 1000 / OVERVIEW_MPP); assert.equal(ov.h, Math.floor(750 / OVERVIEW_MPP));
     assert.equal(ov.type, 3);
@@ -103,8 +109,11 @@ test('the town on the table: its houses without the sheds, in decimetres from it
   assert.ok(files.get(m.picture)!.length > 50);
 });
 
-test('a town of the region has a map of its own over its box, and Älmhult\'s files are as they were', async () => {
+test('a town of the region has a map of its own over its box, and Älmhult\'s files are as they were', async (t) => {
     const { renderAll, renderTown } = await import('./mapimage.ts');
+    // the pixels are what counts here: packed quickly
+    process.env.ELMHOOD_MAP_QUICK = '1';
+    t.after(() => { delete process.env.ELMHOOD_MAP_QUICK; });
     const root = resolve(import.meta.dirname, '..', '..');
     const all = await renderAll(root), alm = renderTown(root);
     for (const [k, v] of alm) assert.ok(all.get(k)?.equals(v), k);

@@ -14,7 +14,7 @@ import type { StreetData } from './streetPaint.ts';
 import type { Trimesh } from '../packed.ts';
 import type { Strip } from '../gardens/plan.ts';
 
-export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[] };
+export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[]; /** this many of `marks`' indices come first that are painted on the streets on the ground (the others: in trenches and on bridges) */ onStreets: number };
 
 const SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint('#5e5f61');
 const PAVING = {
@@ -35,12 +35,13 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
         return b;
     });
     buildRoads(t, surface, marks, streets, gardens);
+    const onStreets = marks.idx.length;
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
     const cuts = [...buildGraded(t, graded, struct, marks), ...buildUnderpass(t, struct)];
     buildDecks(t, struct, marks);
     const colliders = [surface, struct].flatMap((b) => b.trimesh() ?? []);
-    return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts };
+    return { surface: surface.geometry(), structures: struct.geometry(), marks: marks.geometry(), colliders, cuts, onStreets };
 }
 
 /** How far (x, z) is from the nearest cut's edge (m; less than 0: in it). */

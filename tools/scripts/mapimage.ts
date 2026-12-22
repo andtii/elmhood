@@ -201,6 +201,9 @@ function chunk(type: string, data: Uint8Array): Buffer {
     b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length);
     return b;
 }
+/** How hard the pixels are packed: as small as they go, which takes two thirds of the time it takes to draw the map. The
+ *  tests that look at the pixels pack them quickly (ELMHOOD_MAP_QUICK, which reaches the drawing's worker threads too). */
+const packed = () => (process.env.ELMHOOD_MAP_QUICK ? 1 : 9);
 /** A PNG of filtered-none `rows`; a palette one may have a transparency per palette entry (`trns`). */
 export function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: Uint8Array, trns?: Uint8Array): Buffer {
     const ihdr = Buffer.alloc(13);
@@ -211,7 +214,7 @@ export function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, p
         chunk('IHDR', ihdr),
         ...(plte ? [chunk('PLTE', plte)] : []),
         ...(trns ? [chunk('tRNS', trns)] : []),
-        chunk('IDAT', deflateSync(rows, { level: 9 })),
+        chunk('IDAT', deflateSync(rows, { level: packed() })),
         chunk('IEND', new Uint8Array(0)),
     ]);
 }

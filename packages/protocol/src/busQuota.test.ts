@@ -5,7 +5,8 @@ import { swedishDay } from './civil.ts';
 
 const at = (iso: string) => Date.parse(iso);
 /** the Swedish date by the runtime's own time zone tables, to check the arithmetic against */
-const byIntl = (t: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)).replaceAll('-', '');
+const stockholm = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
+const byIntl = (t: number) => stockholm.format(new Date(t)).replaceAll('-', '');
 
 describe('the Swedish day', () => {
     it('turns at Swedish midnight, in winter and in summer', () => {
