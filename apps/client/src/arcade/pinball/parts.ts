@@ -1,4 +1,4 @@
-import { Parts as TableParts, lit, material } from '../table/parts.ts';
+import { Parts as TableParts, lit, material } from '../../games/table/parts.ts';
 import { palette } from './print.ts';
 import type { TableDef } from '../games/flipper.ts';
 export { lit, material };

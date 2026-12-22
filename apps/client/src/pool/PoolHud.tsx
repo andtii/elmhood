@@ -55,7 +55,7 @@ const leaveTable = () => { poolAct.leave(); quitGame(); };
 /** While I am at the table: step away from it and play on later, or leave the game. */
 const Out = () => (
     <>
-        <button onClick={() => poolAct.leave()}>Lägg ner kön</button>
+        <button onClick={() => poolAct.leave()}>Res dig</button>
         <button class="pl-quit" onClick={() => pressLeave(leaveTable)}>Lämna</button>
     </>
 );
@@ -79,9 +79,10 @@ function again(last: PoolCard) {
 
 function Score(props: { c: PoolCard; level?: boolean }) {
     const c = props.c, secs = c.clock > 0 ? Math.max(0, Math.ceil((c.clock - serverNow()) / 1000)) : -1;
+    const result = c.over && !pool.rolling && c.seats.some(s => s.id === play.myId);
     const name = (s: PoolSeat) => (s.id === play.myId ? 'Du' : s.name);
     return (
-        <div class="pl-score" onPointerDown={stop}>
+        <div class={result ? 'pl-score pl-result' : 'pl-score'} onPointerDown={stop}>
             {c.seats.map((s) => (
                 <div class={`pl-seat${c.turn === s.id && !c.over ? ' pl-turn' : ''}${s.away ? ' pl-away' : ''}`}>
                     <b>{name(s)}</b>
@@ -90,19 +91,19 @@ function Score(props: { c: PoolCard; level?: boolean }) {
                     {s.away && <small> borta</small>}
                 </div>
             ))}
-            {c.seats.some((s) => s.id === play.myId) && !pool.session && (
+            {c.seats.some((s) => s.id === play.myId) && (!pool.session || result) && (
                 <div class="pl-end">
                     {c.over && <button class="pl-again" onClick={() => again(c)}>Ny frame</button>}
                     <button onClick={() => (c.over ? quitGame() : pressLeave(leaveTable))}>Lämna</button>
                 </div>
             )}
             <div class="pl-line">
-                {!c.over && c.seats.some((s) => s.id === play.myId) && walkedOff(POOL_BOARDS.find((b) => b.id === c.board) ?? null, me.position.x, me.position.z) ? 'Du har gått från bordet: partiet slutar strax'
+                {pool.rolling ? (c.shot?.by === play.myId ? 'Din stöt' : 'Vid bordet · ' + (c.seats.find(s => s.id === c.shot?.by)?.name ?? '')) : !c.over && c.seats.some((s) => s.id === play.myId) && walkedOff(POOL_BOARDS.find((b) => b.id === c.board) ?? null, me.position.x, me.position.z) ? 'Du har gått från bordet: partiet slutar strax'
                     : c.over ? (c.winner === play.myId ? `Du vann! ${c.why}` : c.winner === 0 ? `Slut: ${c.why}` : `${c.seats.find((s) => s.id === c.winner)?.name ?? ''} vann · ${c.why}`)
-                    : c.seats.length === 1 ? (c.inHand ? 'Träning · lägg den vita och stöt' : 'Träning')
+                    : c.seats.length === 1 ? (c.inHand ? 'Träning · fri vit' : 'Träning')
                     : c.turn === POOL_BOT ? 'Datorn tänker…'
-                    : `${c.turn === play.myId ? 'Din tur' : `${c.seats.find((s) => s.id === c.turn)?.name ?? ''}s tur`}${c.inHand ? ' · fri vit' : ''}${secs >= 0 && secs <= 20 ? ` · ${secs} s` : ''}`}
-                {c.foul && !c.over ? <em> · Foul: {c.foul}</em> : ''}
+                    : `${c.turn === play.myId ? 'Din tur' : `Vid bordet · ${c.seats.find((s) => s.id === c.turn)?.name ?? ''}`}${c.inHand ? ' · fri vit' : ''}${secs >= 0 && secs <= 20 ? ` · ${secs} s` : ''}`}
+                {c.foul && !pool.rolling && !c.over ? <em> · Foul: {c.foul}</em> : ''}
             </div>
             {props.level && <Level c={c} />}
         </div>
@@ -122,7 +123,7 @@ function Level(props: { c: PoolCard }) {
 }
 
 /** The screen while I hold the cue. */
-const Aim = component(() => {
+const Aim = component<{ strength: boolean }>((ctx) => {
     let drag: { id: number; x: number; y: number; what: 'turn' | 'place' | 'point' } | null = null;
     let bar: { id: number; y: number; h: number; x: number; w: number } | null = null;
     const down = (e: PointerEvent) => {
@@ -183,14 +184,21 @@ const Aim = component(() => {
                     <button onClick={() => { pool.top = !pool.top; }}>{pool.top ? 'Bakom kön' : 'Ovanifrån'}</button>
                     <Out />
                 </div>
+                {c && <Score c={c} />}
+                {c && ctx.props.strength && <Level c={c} />}
+                <div class="pl-trim" onPointerDown={stop}>
+                    <button aria-label="Sikta lite åt vänster" onClick={() => poolAct.rotate(.003)}>‹</button>
+                    <b class={pool.contact.startsWith('Fel') ? 'warning' : ''}>{pool.contact}</b>
+                    <button aria-label="Sikta lite åt höger" onClick={() => poolAct.rotate(-.003)}>›</button>
+                </div>
                 <div class="pl-hint">
                     {pool.pulling ? (pulls < 3 ? 'Släpp för att stöta · dra tillbaka upp eller ut åt sidan för att ångra' : 'Släpp för att stöta')
-                        : c?.inHand && pool.top ? 'Dra den vita dit du vill ha den · tryck på bordet för att sikta' : pool.top ? 'Tryck där du vill sikta' : TOUCH ? 'Dra åt sidan för att sikta' : 'Dra eller A/D för att sikta · Skift fint · V ovanifrån'}
+                        : c?.inHand && pool.top ? 'Dra vit · tryck för att sikta · dra ner kraften' : pool.top ? 'Tryck för att sikta · finjustera med pilarna' : TOUCH ? 'Dra åt sidan för att sikta' : 'Dra eller A/D för att sikta · Skift fint · V ovanifrån'}
                     {pool.note ? <b> · {pool.note}</b> : ''}
                 </div>
-                <div class="pl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={barUp}>
+                <div class="pl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={() => { bar = null; pool.power = 0; pool.pulling = false; }}>
                     <div class="pl-fill" style={{ height: `${Math.round(pool.power * 100)}%` }} />
-                    <span>{pool.pulling ? `${Math.round(pool.power * 100)} %` : TOUCH ? 'Dra ner\nsläpp' : 'Håll\nSpace'}</span>
+                    <span>{pool.pulling ? `${Math.round(pool.power * 100)} %` : TOUCH ? 'Dra ner\nsläpp' : 'Dra ner\neller håll\nSpace'}</span>
                 </div>
                 <div class="pl-spin" onPointerDown={spin} onPointerMove={spin}>
                     <small>{pool.spin > 0.2 ? 'Följ' : pool.spin < -0.2 ? 'Dra' : 'Effekt'}</small>
@@ -217,11 +225,11 @@ export const PoolHud = component((ctx) => {
                 {pool.session && !pool.aiming && (
                     <div class="pl-watch" onPointerDown={stop}>
                         {c && <Score c={c} />}
-                        <div class="pl-tools"><Out /></div>
+                        {!c?.over && <div class="pl-tools"><Out /></div>}
                     </div>
                 )}
                 {pool.prompt === 'aim' && !pool.aiming && <PromptButton cls="pl-prompt" text={`🎱 Ta kön${mine?.inHand ? ' · fri vit' : ''}`} k="X" press={() => { poolPress.pressed = true; }} />}
-                {pool.aiming && <Aim />}
+                {pool.aiming && <Aim strength={strength} />}
                 {pool.note && !pool.session && <div class="pl-note">{pool.note}</div>}
             </>
         );

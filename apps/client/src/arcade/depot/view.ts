@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { print, halo } from '../table/print.ts';
+import { print, halo } from '../../games/table/print.ts';
 import { arcadeRenderer, fitRenderer } from '../three.ts';
 import { label, release, Model } from '../model.ts';
 import { Vandskivan } from '../games/vandskivan.ts';

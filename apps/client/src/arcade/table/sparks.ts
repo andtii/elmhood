@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { Parts } from './parts.ts';
+import type { Parts } from '../../games/table/parts.ts';
 
 // A single dynamic point buffer for all overlapping hits.
 export function sparks(p: Parts) {

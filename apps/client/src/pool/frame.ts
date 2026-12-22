@@ -4,7 +4,7 @@
 // In the world the long axis runs along (sin yaw, cos yaw) from the head, so a point (x, y) on the
 // table is at  (cx + x cos yaw + y sin yaw,  cz - x sin yaw + y cos yaw)  — the frame a three.js
 // group at (cx, cz) turned by `yaw` about +y gives, with y along its local +z.
-import { POOL_HL, POOL_HW, POOL_R, type Board, type BoardTable, type PoolSpot } from '@elmhood/protocol';
+import { POOL_CORNER, POOL_SIDE, poolGroup, POOL_HL, POOL_HW, POOL_R, type Board, type BoardTable, type PoolSpot } from '@elmhood/protocol';
 
 /** The bed's top above the floor (m): a pub table's 0.79 m. */
 export const BED_Y = 0.79;
@@ -88,3 +88,15 @@ export function padSpin(px: number, py: number, r: number): [number, number] {
 
 /** The groups' words on the card. */
 export const groupWord = (g: number) => (g === 1 ? 'Hela' : g === 2 ? 'Halva' : '');
+
+/** One rail only. Don't draw a bank through the jaws of a pocket. */
+export function bank(a: Aim, dx: number, dy: number): number[] | null {
+    if (a.hit >= 0) return null;
+    const side = Math.abs(a.gx) >= POOL_HW - POOL_R - 1e-6;
+    if (side ? Math.abs(a.gy) < POOL_SIDE || Math.abs(a.gy) > POOL_HL - POOL_CORNER : Math.abs(a.gx) > POOL_HW - POOL_CORNER) return null;
+    return [a.gx, a.gy, a.gx + (side ? -dx : dx) * .28, a.gy + (side ? dy : -dy) * .28];
+}
+
+export function target(n: number, group: number, left: boolean) {
+    return n > 0 && (group === 0 ? n !== 8 : left ? poolGroup(n) === group : n === 8);
+}

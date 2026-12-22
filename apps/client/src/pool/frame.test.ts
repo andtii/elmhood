@@ -1,6 +1,6 @@
 import { assert, test } from 'vitest';
 import { POOL_R } from '@elmhood/protocol';
-import { aimAt, padSpin, pullPower, toTable, toWorld, turn, yawOf } from './frame.ts';
+import { bank, target, aimAt, padSpin, pullPower, toTable, toWorld, turn, yawOf } from './frame.ts';
 
 const t = { x: 100, y: 0, z: -50, yaw: 0.7, length: 2.2, width: 1.25 };
 const near = (a: number, b: number, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
@@ -50,4 +50,21 @@ test('turning, the pull and the spin pad', () => {
     assert.deepEqual(padSpin(0, -30, 30), [0, 1]);
     const [s, f] = padSpin(60, 60, 30);
     assert.ok(Math.hypot(s, f) <= 1.0001);
+});
+
+test('bank preview reflects off the rail but never across the side pocket', () => {
+    const a = aimAt([], 0, .3, 1, 0);
+    const line = bank(a, 1, 0)!;
+    near(line[2]!, a.gx - .28);
+    near(line[3]!, .3);
+    assert.isNull(bank(aimAt([], 0, 0, 1, 0), 1, 0));
+    assert.isNull(bank(aimAt([{ n: 1, x: .2, y: .3 }], 0, .3, 1, 0), 1, 0));
+});
+
+test('first contact switches to the eight only once the group is clear', () => {
+    assert.isFalse(target(8, 0, false));
+    assert.isTrue(target(9, 0, false));
+    assert.isFalse(target(9, 1, true));
+    assert.isTrue(target(9, 2, true));
+    assert.isTrue(target(8, 1, false));
 });
