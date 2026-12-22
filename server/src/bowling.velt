@@ -8,7 +8,8 @@
 // only before the first ball. A clock keeps nobody waiting (its ball counts as a miss); a bowler who
 // leaves takes their seat with them, and with nobody left the game ends. Plain synchronous state,
 // kept inside World.
-import { Round, whole, seatId } from "./round";
+import { Round, whole } from "./round";
+import { awayClock, botName, Chair, findSeat, holdSeat, lostIds, people, rekeySeat, renamed, restoredId, savedSeat, seatIndex, withoutSeat } from "./seats";
 import { BowlCard, BowlMsg, BowlSeat, BowlShot, BowlSpot } from "./protocol";
 import { BOWL_BOT, BOWL_PLAYERS, BOWL_THROW_MS, BOWL_AWAY_MS, BOWL_IDLE_MS, BOWL_MSG_MS, BOWL_STEP_MS, bowlThrowOk, bowlAt, bowlTotal, bowlWinner, bowlSplit, bowlRackSpots, bowlPinsFrom, bowlLeft, bowlBotCue } from "../../packages/protocol/src/bowling";
 import { BowlCue, BowlRun, bowlStart, bowlStep, BOWL_HW, BOWL_PIT } from "../../packages/protocol/src/bowlingSim";
@@ -16,17 +17,16 @@ import { BowlCue, BowlRun, bowlStart, bowlStep, BOWL_HW, BOWL_PIT } from "../../
 const SETTLE_MS: number = 900;
 const BOT_THINK_MS: number = 1500;
 
-function botName(level: number): string {
-  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
-}
-
-type Seat = {
-  id: i64;
-  name: string;
+class Seat extends Chair {
   side: number;
-  away: bool;
   rolls: number[];
-};
+
+  constructor(id: i64, name: string, away: bool, side: number, rolls: number[]) {
+    super(id, name, away);
+    this.side = side;
+    this.rolls = rolls;
+  }
+}
 
 type Taken = {
   by: i64;
@@ -66,7 +66,7 @@ export class BowlingRound implements Round {
     this.game = game;
     this.board = board;
     for (let i = 0; i < ids.length && i < BOWL_PLAYERS as usize; i++) {
-      this.chairs.push({ id: ids[i], name: names[i].clone(), side: (i % 2) as number, away: false, rolls: [] });
+      this.chairs.push(new Seat(ids[i], names[i].clone(), false, (i % 2) as number, []));
     }
     this.pins = bowlRackSpots();
     this.since = now;
@@ -80,13 +80,7 @@ export class BowlingRound implements Round {
   }
 
   seated(): i64[] {
-    const out: i64[] = [];
-    for (const s of this.chairs) {
-      if (s.id != BOWL_BOT as i64) {
-        out.push(s.id);
-      }
-    }
-    return out;
+    return people(this.chairs);
   }
 
   /** The frame the bowler whose turn it is bowls (0..9). */
@@ -109,13 +103,7 @@ export class BowlingRound implements Round {
   }
 
   private humans(): number {
-    let n = 0;
-    for (const s of this.chairs) {
-      if (s.id != BOWL_BOT as i64) {
-        n = n + 1;
-      }
-    }
-    return n;
+    return people(this.chairs).length as number;
   }
 
   /** Room for more: up to four, before the first ball, never beside the computer. */
@@ -129,7 +117,7 @@ export class BowlingRound implements Round {
 
   /** `id` sits down last in the order (only before the first ball: `seats` says so). */
   join(id: i64, name: string, now: number) {
-    this.chairs.push({ id, name: name.clone(), side: (this.chairs.length % 2) as number, away: false, rolls: [] });
+    this.chairs.push(new Seat(id, name.clone(), false, (this.chairs.length % 2) as number, []));
     this.teams = this.teams && this.chairs.length == 4;
     this.startClock(now);
     this.v = this.v + 1;
@@ -148,12 +136,7 @@ export class BowlingRound implements Round {
   }
 
   private find(id: i64): Seat | null {
-    for (const s of this.chairs) {
-      if (s.id == id) {
-        return s;
-      }
-    }
-    return null;
+    return findSeat(this.chairs, id);
   }
 
   private startClock(from: number) {
@@ -200,17 +183,17 @@ export class BowlingRound implements Round {
     if (human.length != 1 || human[0] != id || this.bowled()) {
       return "det går bara när du är ensam på banan, före första klotet";
     }
-    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+    if (!whole(level, 0, 4)) {
       return "det finns ingen sådan nivå";
     }
     const me = this.find(id);
     if (me == null) {
       return "det går bara när du är ensam på banan, före första klotet";
     }
-    this.chairs = [{ id: me.id, name: me.name.clone(), side: 0, away: me.away, rolls: [] }];
+    this.chairs = [new Seat(me.id, me.name.clone(), me.away, 0, [])];
     this.level = level;
     if (level > 0) {
-      this.chairs.push({ id: BOWL_BOT as i64, name: botName(level), side: 1, away: false, rolls: [] });
+      this.chairs.push(new Seat(BOWL_BOT as i64, botName(level), false, 1, []));
     }
     this.turnAt = 0;
     this.startClock(now);
@@ -318,54 +301,37 @@ export class BowlingRound implements Round {
   }
 
   setAway(id: i64, on: bool) {
-    const s = this.find(id);
-    if (s == null || s.away == on) {
+    if (!holdSeat(this.chairs, id, on)) {
       return;
     }
-    s.away = on;
     if (this.turnId() == id && this.clock > 0 && on) {
-      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + BOWL_AWAY_MS);
+      this.clock = awayClock(this.clock, this.now, this.readyAt, BOWL_AWAY_MS);
     }
     this.v = this.v + 1;
   }
 
   rekey(old: i64, id: i64) {
-    for (const s of this.chairs) {
-      if (s.id == old) {
-        s.id = id;
-      }
-    }
+    rekeySeat(this.chairs, old, id);
     const t = this.taken;
-    if (t != null && t.by == old) {
-      t.by = id;
+    if (t != null) {
+      t.by = renamed(t.by, old, id);
     }
     const s = this.shot;
-    if (s != null && s.by as i64 == old) {
-      s.by = id as number;
+    if (s != null) {
+      s.by = renamed(s.by as i64, old, id) as number;
     }
     this.v = this.v + 1;
   }
 
   /** `id` leaves: their seat goes; with nobody left (or only the computer) the game ends. */
   remove(id: i64) {
-    let at = -1;
-    for (let i = 0; i < this.chairs.length; i++) {
-      if (this.chairs[i].id == id) {
-        at = i as number;
-      }
-    }
+    const at = seatIndex(this.chairs, id);
     if (at < 0 || this.over) {
       return;
     }
     const name = this.chairs[at as usize].name.clone();
     const wasTurn = at == this.turnAt;
-    const left: Seat[] = [];
-    for (const s of this.chairs) {
-      if (s.id != id) {
-        left.push(s);
-      }
-    }
-    this.chairs = left;
+    this.chairs = withoutSeat(this.chairs, id);
     if (this.humans() == 0) {
       this.finish(-1, `${name} gick från banan`);
       return;
@@ -453,11 +419,11 @@ export class BowlingRound implements Round {
     }
     const chairs: SavedChair[] = [];
     for (const s of this.chairs) {
-      const seat = seats.get(s.id);
-      if (seat == null && s.id != BOWL_BOT as i64) {
+      const seat = savedSeat(seats, s.id);
+      if (seat == null) {
         return null;
       }
-      chairs.push({ seat: seat == null ? "" : seat.clone(), name: s.name.clone(), side: s.side, rolls: s.rolls.clone() });
+      chairs.push({ seat, name: s.name.clone(), side: s.side, rolls: s.rolls.clone() });
     }
     const t = this.taken;
     const out: Saved = { chairs, level: this.level, teams: this.teams, turn: this.turnAt, pins: t == null ? this.pins.clone() : t.from.clone() };
@@ -506,18 +472,15 @@ export class BowlingRound implements Round {
     const r = new BowlingRound(game, board, [], [], now);
     for (let i = 0; i < s.chairs.length; i++) {
       const c = s.chairs[i];
-      const bot = c.seat == "";
-      r.chairs.push({ id: bot ? BOWL_BOT as i64 : seatId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: !bot, rolls: c.rolls.clone() });
+      r.chairs.push(new Seat(restoredId(ids, c.seat, i as number), c.name.clone(), c.seat != "", c.side, c.rolls.clone()));
     }
     r.level = s.level;
     r.teams = s.teams;
     r.turnAt = s.turn;
     r.pins = s.pins.clone();
     r.startClock(now);
-    for (let i = 0; i < s.chairs.length; i++) {
-      if (s.chairs[i].seat != "" && ids.get(s.chairs[i].seat) == null) {
-        r.remove(seatId(ids, s.chairs[i].seat, i as number));
-      }
+    for (const id of lostIds(ids, s.chairs.map((c) => c.seat.clone()))) {
+      r.remove(id);
     }
     return r.seated().length == 0 ? null : r;
   }
