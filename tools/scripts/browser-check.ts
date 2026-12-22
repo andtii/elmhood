@@ -94,6 +94,7 @@ import { closingsOf, type CrossingFile } from '../../packages/protocol/src/cross
 import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
+import { ownColliders } from './ownColliders.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
@@ -615,6 +616,7 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
 }
 
 const tile = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike;
+tile.ownColliders = ownColliders(ROOT, '+0_+0');
 const runs = pickRuns(tile, HOME);
 
 async function checkLoad(a: P, at: Run) {

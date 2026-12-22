@@ -15,6 +15,9 @@ export type TileLike = {
     trees: [number, number, number, string?][];
     props: { kind: string; p: XZ }[];
     buildings: { id: string; footprint: XZ[]; holes?: XZ[][] }[];
+    /** the buildings with a collider of their own (`hasOwnCollider`): what is solid there isn't the
+     *  footprint (the station house has a terrace of stone 2.9 m out from its wall) */
+    ownColliders?: string[];
     barriers?: { pts: XZ[] }[];
     rails?: { pts: XZ[] }[];
     /** the tile's ways; those with lanes carry cars */
@@ -88,10 +91,15 @@ function pointRun(t: TileLike, what: string, points: { at: XZ; skip: { tree?: nu
     return null;
 }
 
-/** A run straight at the middle of a building wall at least 6 m long, from outside. */
+/** Does a `building.tsx` give its building a collider of its own (AGENTS.md section 13)? */
+export const hasOwnCollider = (source: string) => /^export (const|function|let) collider\b|^export \{[^}]*\bcollider\b/m.test(source);
+
+/** A run straight at the middle of a building wall at least 6 m long, from outside; the wall of a
+ *  building that is solid as its footprint. */
 function wallRun(t: TileLike, near: XZ): Run | null {
     const walls: { b: string; mid: XZ; out: XZ; d: number }[] = [];
     for (const b of t.buildings) {
+        if (t.ownColliders?.includes(b.id)) continue;
         const ring = b.footprint;
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
             const [ax, az] = ring[j], [bx, bz] = ring[i];

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { bikeRun, hasOwnCollider, pickRuns, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { ownColliders } from './ownColliders.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -48,8 +49,20 @@ test('a wall run starts outside the building and walks straight at the wall', ()
   assert.ok(wallDist(t.buildings[0], wall.at[0], wall.at[1]) < 1e-9);
 });
 
+test('a building with a collider of its own is not the wall to walk into', () => {
+  const t = empty();
+  t.buildings.push({ id: 'w1', footprint: [[0, 0], [10, 0], [10, -8], [0, -8]] }, { id: 'w2', footprint: [[0, -30], [10, -30], [10, -38], [0, -38]] });
+  t.ownColliders = ['w1'];
+  assert.equal(pickRuns(t, [5, 5]).wall!.building, 'w2');
+  assert.ok(hasOwnCollider('const a = 1;\nexport function collider(b: Gen) {}') && hasOwnCollider('export const collider = 1;'));
+  assert.ok(!hasOwnCollider("import { collider } from './x.ts';\nexport const colliders = 1;"));
+});
+
 test('the station tile has a tree, a lamp and a wall to walk into', () => {
   const t = JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike;
+  t.ownColliders = ownColliders(ROOT, '+0_+0');
+  // the station house has a terrace of stone on its town side
+  assert.ok(t.ownColliders.includes('w50062075'));
   const runs = pickRuns(t, [74, -60]);
   if (process.env.TARGETS_VERBOSE) console.log(JSON.stringify(runs));
   assert.ok(runs.tree && runs.lamp && runs.wall);
