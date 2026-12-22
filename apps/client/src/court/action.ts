@@ -4,12 +4,13 @@ import { painted, joined } from '../world/painted.ts';
 import type { Frame } from './frame.ts';
 
 /** Local pitch coordinates. One receiver marker and one wake, regardless of seats. */
-export function action(parent: Group) {
+export function action(parent: Group, hall = false) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const marker = hall ? '#69ffda' : '#ffdf55';
     const ink = new MeshBasicMaterial({ vertexColors: true });
     const target = new Mesh(joined([
-        painted(new RingGeometry(.54, .62, 28).rotateX(-Math.PI / 2), '#ffdf55'),
-        painted(new ConeGeometry(.18, .24, 4).rotateX(Math.PI).translate(0, 2.12, 0), '#ffdf55'),
+        painted(new RingGeometry(.54, .62, 28).rotateX(-Math.PI / 2), marker),
+        painted(new ConeGeometry(.18, .24, 4).rotateX(Math.PI).translate(0, 2.12, 0), marker),
     ]), ink);
     const streak = new Mesh(joined(Array.from({ length: 6 }, (_, i) =>
         painted(new BoxGeometry(.22, .02, .13 - i * .019).translate(-.3 - i * .26, 0, 0), i < 2 ? '#fffcec' : '#ffe08b'))), ink);
@@ -32,9 +33,9 @@ export function action(parent: Group) {
                     reach = .55;
                     sign = Math.sign(f.ball.y - (f.keepers[dive] ?? 0)) || 1;
                 }
-                if (e.k === 'save' || e.k === 'post' || e.k === 'tackle' || e.k === 'shot') {
+                if (e.k === 'save' || e.k === 'post' || (hall && e.k === 'board') || e.k === 'tackle' || e.k === 'shot') {
                     flash = .32;
-                    pulse.material.color.set(e.k === 'post' ? '#ff8040' : '#fff3a3');
+                    pulse.material.color.set(e.k === 'post' ? '#ff8040' : hall ? '#48ffef' : '#fff3a3');
                     pulse.position.set(f.ball.x, .03, f.ball.y);
                 }
             }
@@ -44,8 +45,8 @@ export function action(parent: Group) {
         },
         keeper(t: number, group: Group) {
             const leap = dive === t && !reduced.matches ? Math.sin(Math.PI * reach / .55) : 0;
-            group.rotation.x = sign * leap * 1.18;
-            group.position.y = leap * .48;
+            group.rotation.x = (hall ? .28 : 1) * sign * leap * 1.18;
+            group.position.y = hall ? -.36 : leap * .48;
         },
         update(f: Frame, rules: TeamRules, mine: number, direction: number, dt: number) {
             const b = f.ball;

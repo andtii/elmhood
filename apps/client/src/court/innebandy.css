@@ -1,0 +1,17 @@
+.ct-hall {
+    --mint: #69ffda;
+    --ink: #092238;
+}
+.ct-bar.ct-hall, .ct-end.ct-hall, .ct-tip.ct-hall {
+    color: #fff;
+    background: linear-gradient(115deg, #0d2339 22%, #165269);
+    border-radius: 9px;
+    box-shadow: 0 3px var(--mint), 0 6px 16px #04253777;
+}
+.ct-hall .ct-clock { color: var(--mint); font: bold 18px ui-monospace, monospace; }
+.ct-hall .ct-score { font: italic 900 24px system-ui, sans-serif; }
+.ct-hall .ct-b, .ct-hall .ct-btn { background: var(--mint); color: var(--ink); }
+.ct-hall .ct-s { background: var(--ink); }
+.ct-end.ct-hall { border-top: 8px solid #e8a467; max-height: 94dvh; overflow-y: auto; }
+.ct-hall .ct-end-head, .ct-hall .ct-stats small { color: var(--mint); }
+.ct-banner.ct-hall { top: 24%; font: italic 900 clamp(22px, 4vw, 42px) system-ui, sans-serif; }

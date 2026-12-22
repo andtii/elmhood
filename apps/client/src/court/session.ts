@@ -84,7 +84,7 @@ function onKey(e: KeyboardEvent) {
 const mouse = new Set<number>();
 function mouseAction(e: MouseEvent) {
     if (e.type === 'mouseup') { mouse.delete(e.button); return; }
-    if (court.kind !== 'fotboll' || live?.ended || (e.target as HTMLElement)?.closest('button,input,a')) return;
+    if (court.kind === 'hockey' || live?.ended || (e.target as HTMLElement)?.closest('button,input,a')) return;
     if (e.type === 'contextmenu') e.preventDefault();
     else mouse.add(e.button);
 }
@@ -152,8 +152,8 @@ function happened(events: TeamEvent[], seat: number) {
         if (team && (e.k === 'shot' || e.k === 'save')) team[e.k]++;
         if (e.k === 'goal') banner('MÅL!', e.team ?? -1, 2.4);
         else if (e.k === 'ot') banner('Sudden death!', -1, 2.2);
-        else if (e.k === 'post' && court.kind === 'fotboll') banner('Stolpen!', -1, .7);
-        else if (e.k === 'save' && (court.kind === 'fotboll' || Math.random() < 0.3)) banner('Räddning!', e.team ?? -1, 1);
+        else if (e.k === 'post' && court.kind !== 'hockey') banner('Stolpen!', -1, .7);
+        else if (e.k === 'save' && (court.kind !== 'hockey' || Math.random() < 0.3)) banner('Räddning!', e.team ?? -1, 1);
     }
     if (events.length) courtEvents.on(events, seat);
 }

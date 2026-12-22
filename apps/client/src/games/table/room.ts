@@ -4,14 +4,14 @@ import { print } from './print.ts';
 
 // Swap only the final town pass. Keep the existing context, pixel budget,
 // frame clock, environment captures and any probe installed before play.
-export function showRoom(gl: WebGLRenderer, town: Scene, room: Scene, view: Camera, exposure?: number) {
+export function showRoom(gl: WebGLRenderer, town: Scene, room: Scene, view?: Camera, exposure?: number) {
     return renderView(gl, 'view', render => (scene, camera) => {
         if (scene !== town) return render.call(gl, scene, camera);
-        if (exposure === undefined) return render.call(gl, room, view);
+        if (exposure === undefined) return render.call(gl, room, view ?? camera);
         const previous = gl.toneMappingExposure;
         gl.toneMappingExposure = exposure;
         try {
-            render.call(gl, room, view);
+            render.call(gl, room, view ?? camera);
         } finally {
             gl.toneMappingExposure = previous;
         }

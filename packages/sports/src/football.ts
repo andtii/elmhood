@@ -10,12 +10,6 @@ export const FOTBOLL: SportRules = {
     ball: 0.13, loft: 1.9, keeperReach: 1.15, keeperSpeed: 5.6,
 };
 
-// How much time the computer gives a lone side on the ball. Both human
-// sides (or neither) always play at the normal tempo.
-export function pressTempo(margin: number): number {
-    return clamp(0.9 + margin * 0.1, 0.72, 1.06);
-}
-
 // Lateral acceleration in metres/s². Bend back towards the far corner.
 // A tapped shot stays straight and low.
 export function bend(y: number, charge: number): number {

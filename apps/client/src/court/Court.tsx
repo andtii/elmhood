@@ -22,7 +22,7 @@ import { keeperX, type TeamRules } from '@elmhood/sports';
 import { isTeamSport, rulesFor, sportOf, type Sport } from './sports.ts';
 import type { Frame } from './frame.ts';
 import { useTableRoom } from '../games/table/lazy.ts';
-import type { Pitch, room } from './football.ts';
+import type { Pitch, surface } from './pitch.ts';
 import { courtSound } from './sound.ts';
 
 /** Courts are drawn within this far (m). */
@@ -100,8 +100,9 @@ export const Court = component((ctx) => {
 
     // the match's things: a group in the court's frame (x along it, z across, y up)
     const field = new Group();
-    const football = useTableRoom<Pitch, ReturnType<typeof room>>(() => import('./football.ts'), console.warn, 'Gräset kunde inte laddas');
-    let pitch: Pitch | null = null, view: ReturnType<typeof room> | undefined;
+    const football = useTableRoom<Pitch, ReturnType<typeof surface>>(() => import('./football.ts'), console.warn, 'Gräset kunde inte laddas');
+    const floorball = useTableRoom<Pitch, ReturnType<typeof import('./innebandy.ts').room>>(() => import('./innebandy.ts'), console.warn, 'Hallen kunde inte laddas');
+    let pitch: Pitch | null = null, view: ReturnType<typeof surface> | undefined;
     let shown: Frame | undefined;
     field.visible = false;
     root.add(field);
@@ -128,16 +129,16 @@ export const Court = component((ctx) => {
     let figs: Figure[] = [];
     let keepers: Figure[] = [];
     let castFor = '';
-    ctx.onUnmounted(() => { courtEvents.on = () => {}; football(null); dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
+    ctx.onUnmounted(() => { courtEvents.on = () => {}; football(null); floorball(null); dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
     let fieldBoard: Board | null = null;
     let floor = 0;
 
     /** The ball for a sport, drawn a little larger than it plays, to be seen from the camera. */
     function ballFor(sp: Sport, r: TeamRules) {
         ball.geometry.dispose();
-        ballR = r.ball * (sp.ball.puck ? 2.8 : sp.ball.patches ? 1.55 : 1.5);
+        ballR = r.ball * (sp.ball.puck ? 2.8 : sp.ball.patches ? 1.55 : 2.25);
         ball.geometry = sp.ball.puck ? puckGeometry(ballR, sp.ball.colour) : ballGeometry(ballR, sp.ball.colour, sp.ball.patches);
-        ballMat.emissive.set(sp.ball.patches ? '#48483c' : '#000000');
+        ballMat.emissive.set(sp.ball.puck ? '#000000' : sp.ball.patches ? '#48483c' : '#a9b5b5');
         ballLift = sp.ball.puck ? ballR * 0.33 : ballR;
         ballShadow.scale.setScalar(ballR * 1.2);
     }
@@ -163,13 +164,13 @@ export const Court = component((ctx) => {
     }
 
     /** The figures for a match: people in their own looks, the computer's in seeded ones. */
-    function cast(frame: Frame, rules: TeamRules, game: number, sp: Sport) {
+    function cast(frame: Frame, rules: TeamRules, game: number, sp: Sport, hall: ReturnType<typeof floorball>) {
         // the people by the player they start on: seat s plays side s % 2, its (s / 2)th player
         // (team.ts `faceOff`)
         const people = new Map<number, number>();
         courtSeats.who.forEach((id, s) => { if (id) people.set((s % 2) * rules.team + Math.floor(s / 2) % rules.team, id); });
         if (![...people.values()].includes(play.myId) && !people.has(court.seat * rules.team)) people.set(court.seat * rules.team, play.myId);
-        const key = `${game}:${[...people].join(';')}:${frame.p.length}`;
+        const key = `${!!hall}:${game}:${[...people].join(';')}:${frame.p.length}`;
         if (key === castFor) return;
         dropCast();
         castFor = key;
@@ -184,7 +185,8 @@ export const Court = component((ctx) => {
             const person = who !== undefined ? lookOf(who) : null;
             const look = inKit(person?.look ?? lookFromSeed(`${sp.kind}-${t}-${i}`), t);
             const a = makeKullerAvatar(look, undefined, i * 0.13);
-            const stick = sp.stick ? makeStick(t) : null;
+            const stick = hall ? new Group() : sp.stick ? makeStick(t) : null;
+            if (hall) stick!.add(hall.kit(false));
             if (stick) a.group.add(stick);
             field.add(a.group);
             figs.push({ ...a, stick, px: frame.p[i]!.x, py: frame.p[i]!.y, speed: 0 });
@@ -192,6 +194,7 @@ export const Court = component((ctx) => {
         for (const t of [0, 1]) {
             const a = makeKullerAvatar(inKit(lookFromSeed(`${sp.kind}-keeper-${t}`), t, true), undefined, 0.7 + t * 0.1);
             field.add(a.group);
+            if (hall) a.group.add(hall.kit(true));
             keepers.push({ ...a, stick: null, px: keeperX(rules, t), py: 0, speed: 0 });
         }
     }
@@ -255,7 +258,7 @@ export const Court = component((ctx) => {
         const now = performance.now();
         const live = courtFrame(Math.min(dt, 0.1), now);
         if (!live) {
-            if (field.visible) { field.visible = false; dropCast(); view = football(null); pitch = null; }
+            if (field.visible) { field.visible = false; dropCast(); football(null); view = floorball(null); pitch = null; }
             courtView.on = false; camInit = false;
             return;
         }
@@ -272,26 +275,35 @@ export const Court = component((ctx) => {
         }
         const g = play.games.find((q) => q.players.includes(play.myId) && q.board === board.id);
         const bc = built.get(board.id);
-        if (!rules.football || !bc) pitch = null;
+        if (!(rules.football || rules.floorball) || !bc) pitch = null;
         else if (pitch?.mesh !== bc.mesh) pitch = { ...bc, field, court: c };
-        view = football(pitch);
+        const grass = football(rules.football ? pitch : null);
+        const hall = floorball(rules.floorball ? pitch : null);
+        view = grass ?? hall;
         shown = frame;
-        cast(frame, rules, g?.id ?? -1, sp);
+        cast(frame, rules, g?.id ?? -1, sp, hall);
         field.visible = true;
 
         frame.p.forEach((p, i) => {
             const f = figs[i];
             if (!f) return;
             place(f, p.x, p.y, p.face, dt, !!rules.glide);
-            if (view) {
-                const wind = Math.max(0, p.charge), kick = view.fx.swing(i);
+            if (grass) {
+                const wind = Math.max(0, p.charge), kick = grass.fx.swing(i);
                 f.group.rotation.x = p.stun ? .4 : wind * .16 - kick * .2;
                 f.bones[FB.legR]!.rotation.x += kick * 1.35 - wind * .82;
                 f.bones[FB.handL]!.position.x -= wind * .17;
             }
             if (f.stick) {
                 // the stick swings back while a shot is wound up, and drops when stumbling
-                f.stick.rotation.x = p.charge >= 0 ? -0.4 - p.charge * 1.1 : p.stun ? 0.5 : 0;
+                if (hall) {
+                    hall.shadow(i, p.x, p.y);
+                    const pull = Math.max(0, p.charge), sweep = hall.fx.swing(i);
+                    f.stick.rotation.x = sweep * .36;
+                    f.stick.rotation.y = pull * .4 - sweep * .55;
+                    f.stick.position.z = pull * .2;
+                    f.bones[FB.handR]!.position.z += pull * .16 - sweep * .3;
+                } else f.stick.rotation.x = p.charge >= 0 ? -0.4 - p.charge * 1.1 : p.stun ? 0.5 : 0;
             }
         });
         keepers.forEach((k, t) => place(k, keeperX(rules, t), frame.keepers[t]!, t === 0 ? 0 : Math.PI, dt));
@@ -300,7 +312,15 @@ export const Court = component((ctx) => {
             view.ripple(dt);
             ball.rotation.z -= frame.ball.vx * dt / ballR;
             ball.rotation.x += frame.ball.vy * dt / ballR;
-            keepers.forEach((f, t) => view!.fx.keeper(t, f.group));
+            keepers.forEach((f, t) => {
+                view!.fx.keeper(t, f.group);
+                if (hall) {
+                    hall.shadow(figs.length + t, f.group.position.x, f.group.position.z);
+                    f.bones[FB.legL]!.rotation.x = f.bones[FB.legR]!.rotation.x = -1.35;
+                    f.bones[FB.handL]!.position.x -= .16;
+                    f.bones[FB.handR]!.position.x += .16;
+                }
+            });
         }
         ball.position.set(frame.ball.x, ballLift + frame.ball.h, frame.ball.y);
         ballShadow.position.set(frame.ball.x, 0.012, frame.ball.y);
@@ -332,7 +352,9 @@ export const Court = component((ctx) => {
             const direction = Math.hypot(pad.mx, pad.my) > .3 ? Math.atan2(pad.my, pad.mx) : mine?.face ?? 0;
             lead = view.fx.update(frame, rules, frame.ctl[courtSeats.mine] ?? -1, direction, dt);
         }
-        const targetX = Math.max(-rules.len * (big ? 0.38 : 0.32), Math.min(rules.len * (big ? 0.38 : 0.32), frame.ball.x * 0.8 + lead * frame.ball.vx));
+        const narrow = Math.min(1, Math.max(0, 1.5 - innerWidth / innerHeight));
+        const limit = 3 + narrow * 3;
+        const targetX = hall ? Math.max(-limit, Math.min(limit, frame.ball.x * (.32 + narrow * .48) + lead * frame.ball.vx * .35)) : Math.max(-rules.len * (big ? 0.38 : 0.32), Math.min(rules.len * (big ? 0.38 : 0.32), frame.ball.x * 0.8 + lead * frame.ball.vx));
         const across = rules.wid * (view ? .36 : .25);
         const targetY = big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
         const k = camInit ? Math.min(1, dt * 3) : 1;
@@ -343,8 +365,7 @@ export const Court = component((ctx) => {
         let back = big ? camY + 13 + rink : rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = big ? 12 + rink : Math.max(7, rules.len * 0.45);
         if (view) {
             // Keep the near touchline and a second passing option on narrow screens.
-            const narrow = Math.min(1, Math.max(0, 1.5 - innerWidth / innerHeight));
-            up += narrow * 6;
+            up += narrow * 6 + (hall ? 2 : 0);
             back += narrow * 5 - 2;
         }
         // In a hall stay under its roof and inside its wall.

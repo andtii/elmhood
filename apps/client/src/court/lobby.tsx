@@ -12,8 +12,11 @@ function Art(props: { looks: CharacterLook[] }) {
     return (
         <>
             <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="400" height="150" fill="#1d2b48" />
-                <polygon points="30,140 370,140 330,62 70,62" fill="#3f6fae" stroke="#f2f2ee" stroke-width="4" stroke-linejoin="round" />
+                <rect width="400" height="150" fill="#11364a" />
+                <rect y="20" width="400" height="46" fill="#61392b" />
+                {Array.from({ length: 50 }, (_, i) => <rect x={i * 8} y="20" width="7" height="46" fill={i % 3 ? '#dd9458' : '#f5bc76'} />)}
+                <rect y="54" width="400" height="6" fill="#69ffda" />
+                <polygon points="30,140 370,140 330,62 70,62" fill="#238895" stroke="#f2f2ee" stroke-width="4" stroke-linejoin="round" />
                 <line x1="200" y1="62" x2="200" y2="140" stroke="#f2f2ee" stroke-width="2" />
                 <ellipse cx="200" cy="100" rx="26" ry="11" fill="none" stroke="#f2f2ee" stroke-width="2" />
                 {[[78, 1], [322, -1]].map(([x, s]) => (
@@ -42,7 +45,8 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
             <p class="gl-muted">Tre utespelare och en målvakt i varje lag. Upp till sex kan spela: välj lag i lobbyn, och datorn spelar resten. Det går att hoppa in i en match som pågår. Lika efter fem minuter: sudden death i två.</p>
-            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Skjut (håll för hårdare), Passa, Spurt. Utan bollen: Byt spelare och Tackla.' : 'WASD springer, Shift spurtar. Mellanslag skjuter (håll för hårdare), E passar. Utan bollen: mellanslag byter spelare, E tacklar.'}</p>
+            <p class="gl-muted">{TOUCH ? 'Håll Jaga och släpp för att skjuta. Styr med spaken. Håll Passa för direktpass.' : 'Håll mellanslag, vänster musknapp eller A för att jaga. Släpp för att skjuta. Styr med WASD eller spaken. Håll E, höger musknapp eller X för direktpass.'}</p>
+            <p class="gl-muted">Den gröna ringen visar vem som får passningen. Ladda dragskottet för att lyfta bollen över klubban.</p>
         </>
     );
 }
@@ -50,8 +54,8 @@ function Info(props: { board: Board | null }) {
 registerLobby({
     kind: 'innebandy',
     title: 'Innebandy',
-    tagline: '3 mot 3, fem minuter',
-    theme: { bg: '#13203a', panel: '#1d2b48', accent: '#ffdf55', accentInk: '#13203a', accentEdge: '#c9a93f', ink: '#F6EFE4' },
+    tagline: 'Paradisskolan · 3 mot 3',
+    theme: { bg: '#091e31', panel: '#11364a', accent: '#69ffda', accentInk: '#091e31', accentEdge: '#268c87', ink: '#F6EFE4' },
     Art,
     Info,
     spec: (b) => (b ? { ...boardSpec(b), sub: `3 mot 3 · ${boardMax('innebandy')} spelare som mest` } : { icon: '🏑', title: 'Innebandy', sub: '', max: boardMax('innebandy'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
