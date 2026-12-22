@@ -30,9 +30,12 @@ export type Throw = { to: P3; top: number };
  * - `sand`, `snow`: slow; `ice`: hardly slows; `water`: the ball is lost, back to where it was hit from (+1);
  * - `boost`: a conveyor, pushing at (ax, ay) m/s²;
  * - `wind`: pushes at (ax, ay) and lifts at `up` m/s² whatever is under height `top`, in the air too (gravity is 9.8);
+ * - `sway`: a floor afloat, rocking: it pushes at up to (ax, ay) m/s² and as much the other way, there and back once every `period` s;
  * - `turn`: a disc that turns, once round every `period` s (below 0: clockwise);
  * and how it lies, all of them added together:
  * - `ramp`: the floor rises by `rise` across the box along x or y (beyond its far edge it stays up);
+ * - `rise`: the same in any direction and without a kink: up by `h` (or down) from the line across `from` to the one across `to`, level beyond both;
+ * - `ridge`: a smooth back across the floor, `h` high half way between `from` and `to`, nothing at them and beyond;
  * - `hill`: a smooth bump (`h` > 0) or bowl (`h` < 0) of radius r;
  * - `funnel`: ever steeper towards its middle, `h` deep;
  * - `climb`: rises evenly by `rise` along `line`, from its first point to its last (a lane that winds upwards);
@@ -42,8 +45,10 @@ export type Zone =
     | { k: 'sand' | 'snow' | 'ice' | 'water'; box?: Box; c?: Circle }
     | { k: 'boost'; box: Box; ax: number; ay: number; when?: When }
     | { k: 'wind'; box?: Box; c?: Circle; ax: number; ay: number; up: number; top: number; clock?: Clock }
+    | { k: 'sway'; box: Box; ax: number; ay: number; period: number; phase?: number }
     | { k: 'turn'; c: Circle; period: number }
     | { k: 'ramp'; box: Box; along: 'x' | 'y'; rise: number }
+    | { k: 'rise' | 'ridge'; from: P2; to: P2; h: number }
     | { k: 'hill' | 'funnel'; c: Circle; h: number }
     | { k: 'climb'; line: P2[]; rise: number }
     | { k: 'trough'; line: P2[]; r: number; h: number };
@@ -52,12 +57,13 @@ export type Zone =
  * A floor. `ring`: its edge (the first point isn't repeated), a wall all round but along the edges in `open`
  * (edge i goes from point i to the next). Two decks that meet: the edge is open in both, at the same height,
  * with the same two points in both rings. `h`: how high it lies. `legs`: it stands on legs, so the ball can roll under it (else it is solid
- * down to the ground, and its side stops the ball).
+ * down to the ground, and its side stops the ball). `clock`: there only while that is on (a ferry, a drawbridge). No ball is left lying
+ * on such a floor: it waits, and falls when the floor goes, so let it lean (a `ramp`) towards where one is going.
  */
 export type Deck = {
     id: string; ring: P2[]; h?: number;
     open?: number[]; walls?: P2[][]; zones?: Zone[];
-    legs?: boolean; when?: When;
+    legs?: boolean; when?: When; clock?: Clock;
 };
 
 /** A round post, `tall` m high. `kick`: throws the ball off at so many m/s at least. `id`: a switch too;
@@ -161,6 +167,8 @@ export type Hole = {
     tunnels?: Tunnel[];
     tee: P2;
     cup: P2;
+    /** a lane that winds: a lie is pointed along the line of play, as far as one sees, not at the flag, with strength for the whole way and its climb */
+    winds?: boolean;
     /** the line of play from the tee to the cup (the sign's length, and what the solver follows) */
     line: P2[];
 };

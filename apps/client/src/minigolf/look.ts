@@ -11,7 +11,7 @@ import { buildHole, HoleFrame, loneFloor } from './build.ts';
 import type { Hole, HolePlace, Mover, P2, P3, Ride } from './course.ts';
 import { Bulbs, Specks, type BulbStyle, type Burst, type Row } from './fx.ts';
 import { board, type Labels } from './labels.ts';
-import { BALL_R, carriedFar, heightOn, MOVER_H, moverAt, ready, smooth, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
+import { comesAndGoes, deckThere, BALL_R, carriedFar, heightOn, MOVER_H, moverAt, ready, smooth, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
 import { sounds, voice } from './sound.ts';
 import { is, type Slow } from './tempo.ts';
 import type { Theme } from './themes.ts';
@@ -255,7 +255,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
 
     // what the look didn't make itself: the floors and their walls, the posts, what moves, the rides
     buildHole(floors, h, place, labels, th, (i) => took.posts.has(i) || !!R.pegs[i]!.when);
-    for (const fl of R.floors) if (fl.deck.when && !took.decks.has(fl.id)) { const g = kit.deck(fl.id); each.push((n) => { g.visible = there(fl.deck.when, on, n.t); }); }
+    for (const fl of R.floors) if (comesAndGoes(fl.deck) && !took.decks.has(fl.id)) { const g = kit.deck(fl.id); each.push((n) => { g.visible = deckThere(fl.deck, on, n.t); }); }
     R.pegs.forEach((p, i) => { if (p.when && !took.posts.has(i)) { const g = kit.post(i, (m) => m.add(new T.CylinderGeometry(p.r, p.r, p.hi - p.lo, 16), `#${th.post.getHexString()}`, [0, (p.hi - p.lo) / 2, 0])); each.push((n) => { g.visible = there(p.when, on, n.t); }); } });
     (h.movers ?? []).forEach((mv, i) => { if (!took.movers.has(i)) kit.mover(i, (m) => { const tall = mv.tall ?? MOVER_H; for (let a = 0; a < (mv.arms ?? 1); a++) m.block(l.colours.accent, [0, tall / 2, 0], [2 * (mv.len + mv.r), tall, 2 * mv.r], [0, (a * Math.PI) / (mv.arms ?? 1), 0]); }); });
     for (const fl of R.floors) for (const z of fl.zones) if (z.k === 'turn') {
@@ -286,7 +286,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             }
             // legs under the parts that lie low enough and the right way up, not on the floors the ball rolls on
             if (s.legs === false) return;
-            framesOf(w, 0.5).forEach(({ p, u }) => { const y = p.y - BALL_R - 0.03; if (u.y > 0.5 && y > 0.12 && !R.floors.some((q) => !q.deck.when && p.x > q.box[0] && p.x < q.box[2] && -p.z > q.box[1] && -p.z < q.box[3])) still.stick(colour2, [p.x, -0.1, p.z], [p.x, y, p.z], 0.012); });
+            framesOf(w, 0.5).forEach(({ p, u }) => { const y = p.y - BALL_R - 0.03; if (u.y > 0.5 && y > 0.12 && !R.floors.some((q) => !comesAndGoes(q.deck) && p.x > q.box[0] && p.x < q.box[2] && -p.z > q.box[1] && -p.z < q.box[3])) still.stick(colour2, [p.x, -0.1, p.z], [p.x, y, p.z], 0.012); });
         });
     }
     solid(still, glow, object, 'still');

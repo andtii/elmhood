@@ -86,6 +86,11 @@ export function there(w: When | undefined, on: Switches | null, t: number): bool
     return w.not ? !lit : lit;
 }
 
+/** Whether a floor is there: by its switch and by its clock. */
+export const deckThere = (d: Pick<Deck, 'when' | 'clock'>, on: Switches | null, t: number) => there(d.when, on, t) && clockOn(d.clock, t);
+/** A floor that comes and goes is drawn by itself, and has no legs. */
+export const comesAndGoes = (d: Pick<Deck, 'when' | 'clock'>) => !!(d.when ?? d.clock);
+
 /** The nearest place on an open line: writes the distance and how far along it is (0..1). */
 function along(line: P2[], x: number, y: number, out: { d: number; k: number }) {
     let best = Infinity, at = 0, len = 0;
@@ -99,6 +104,8 @@ function along(line: P2[], x: number, y: number, out: { d: number; k: number }) 
     out.d = best; out.k = len > 0 ? at / len : 0;
 }
 const near = { d: 0, k: 0 };
+/** How far (x, y) is on the way from the line across `a` to the one across `b`: 0 at the first, 1 at the second. */
+function across(a: P2, b: P2, x: number, y: number) { const dx = b[0] - a[0], dy = b[1] - a[1]; return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); }
 
 function shapeOf(zones: readonly Zone[], x: number, y: number): number {
     let s = 0;
@@ -107,7 +114,9 @@ function shapeOf(zones: readonly Zone[], x: number, y: number): number {
             const [x0, y0, x1, y1] = z.box;
             if (z.along === 'y') { if (x >= x0 && x <= x1) s += z.rise * clamp((y - y0) / (y1 - y0), 0, 1); }
             else if (y >= y0 && y <= y1) s += z.rise * clamp((x - x0) / (x1 - x0), 0, 1);
-        } else if (z.k === 'hill') {
+        } else if (z.k === 'rise') { const k = across(z.from, z.to, x, y); s += z.h * k * k * k * (k * (6 * k - 15) + 10); }
+        else if (z.k === 'ridge') { const b = Math.sin(Math.PI * across(z.from, z.to, x, y)); s += z.h * b * b; }
+        else if (z.k === 'hill') {
             const dx = x - z.c[0], dy = y - z.c[1], q = (dx * dx + dy * dy) / (z.c[2] * z.c[2]);
             if (q < 1) s += z.h * (1 - q) * (1 - q);
         } else if (z.k === 'funnel') {
@@ -176,7 +185,7 @@ export function wayAt(w: Way, s: number, out: { p: P3; d: P3 }) {
 export const SLAB = 0.05, LEG_R = 0.022;
 /** Where a floor's legs stand: under every other corner or so, a little in from the edge. One that comes and goes has none. */
 export function legsOf(f: Floor): P2[] {
-    if (!f.deck.legs || f.deck.when) return [];
+    if (!f.deck.legs || comesAndGoes(f.deck)) return [];
     const pts = f.rings[0]!, mid: P2 = [(f.box[0] + f.box[2]) / 2, (f.box[1] + f.box[3]) / 2], every = Math.max(1, Math.round(pts.length / 6));
     return pts.filter((_, i) => i % every === 0).map(([x, y]) => { const k = 1 - 0.05 / (Math.hypot(x - mid[0], y - mid[1]) || 1); return [mid[0] + (x - mid[0]) * k, mid[1] + (y - mid[1]) * k]; });
 }
@@ -217,11 +226,11 @@ export function ready(h: Hole): Ready {
 export const heightOn = (f: Floor, x: number, y: number) => (f.deck.h ?? 0) + shapeOf(f.zones, x, y);
 const inside = (f: Floor, x: number, y: number) => x >= f.box[0] && x <= f.box[2] && y >= f.box[1] && y <= f.box[3] && f.rings.some((r) => inRing(r, x, y));
 
-/** The highest floor under height `z` at (x, y), or null. */
-function under(r: Ready, x: number, y: number, z: number, on: Switches | null, t: number): Floor | null {
+/** The highest floor under height `z` at (x, y), or null. Without a time `t`: of those a ball can be left lying on. */
+function under(r: Ready, x: number, y: number, z: number, on: Switches | null, t: number | null): Floor | null {
     let best: Floor | null = null, top = -Infinity;
     for (const f of r.floors) {
-        if (!there(f.deck.when, on, t) || !inside(f, x, y)) continue;
+        if (!(t === null ? !f.deck.clock && there(f.deck.when, on, 0) : deckThere(f.deck, on, t)) || !inside(f, x, y)) continue;
         const g = heightOn(f, x, y);
         if (g <= z && g > top) { best = f; top = g; }
     }
@@ -245,8 +254,8 @@ export function switchesOf(h: Hole, s: number): Switches {
 /** The floor a ball at (x, y) in state `s` lies on; null when this hole has none there (another version of it). */
 export function floorAt(h: Hole, x: number, y: number, s = 0): Floor | null {
     const r = ready(h), f = r.floors[s % DECKS], on = switchesOf(h, s);
-    if (f && there(f.deck.when, on, 0) && inside(f, x, y)) return f;
-    return under(r, x, y, Infinity, on, 0);
+    if (f && !f.deck.clock && there(f.deck.when, on, 0) && inside(f, x, y)) return f;
+    return under(r, x, y, Infinity, on, null);
 }
 /** How high the floor is under a ball at (x, y) in state `s`. */
 export const lieHeight = (h: Hole, x: number, y: number, s = 0) => { const f = floorAt(h, x, y, s); return f ? heightOn(f, x, y) : 0; };
@@ -421,6 +430,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             const e = 0.004, gx = (heightOn(floor, x + e, y) - heightOn(floor, x - e, y)) / (2 * e), gy = (heightOn(floor, x, y + e) - heightOn(floor, x, y - e)) / (2 * e);
             ax -= G * gx; ay -= G * gy;
             if (surf === 'boost') for (const b of floor.zones) if (b.k === 'boost' && inBox(b.box, x, y) && there(b.when, on, t)) { ax += b.ax; ay += b.ay; }
+            for (const b of floor.zones) if (b.k === 'sway' && inBox(b.box, x, y)) { const k = Math.sin((2 * Math.PI * into(b, t)) / b.period); ax += b.ax * k; ay += b.ay * k; }
             // on a disc the floor itself moves: it is that the ball slows down against
             let ux = 0, uy = 0;
             if (surf === 'turn') for (const d of floor.zones) if (d.k === 'turn' && inZone(d, x, y)) { const w = (2 * Math.PI) / d.period; ux = -(y - d.c[1]) * w; uy = (x - d.c[0]) * w; ax += (CROWN * (x - d.c[0])) / d.c[2]; ay += (CROWN * (y - d.c[1])) / d.c[2]; }
@@ -428,7 +438,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             vx += ax * DT; vy += ay * DT;
             const rx = vx - ux, ry = vy - uy, sp = Math.hypot(rx, ry);
             const fr = surf === 'sand' ? SAND : surf === 'snow' ? SNOW : surf === 'ice' ? ICE : FELT;
-            if (surf !== 'turn' && sp < STILL_V && slope < Math.max(STILL_A, fr * 0.8)) return end(false, false);
+            if (surf !== 'turn' && !floor.deck.clock && sp < STILL_V && slope < Math.max(STILL_A, fr * 0.8)) return end(false, false);
             const k = surf === 'turn' ? 1 - GRIP * DT : sp > 0 ? Math.max(0, sp - fr * DT) / sp : 0;
             vx = ux + rx * k; vy = uy + ry * k;
             x += vx * DT; y += vy * DT;
@@ -438,7 +448,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
         const reach = BALL_R + WALL_W, ballTop = z + 2 * BALL_R;
         for (const f of R.floors) {
             if (x < f.box[0] - reach || x > f.box[2] + reach || y < f.box[1] - reach || y > f.box[3] + reach) continue;
-            if (!there(f.deck.when, on, t)) continue;
+            if (!deckThere(f.deck, on, t)) continue;
             const own = f === floor && !air;
             for (let i = 0; i < f.walls.length; i++) {
                 const w = f.walls[i]!, open = w[4] === 1;
@@ -503,12 +513,12 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
                 if (-vn > LAND_V) { vz = slide - vn * FLOOR_E; vx *= 0.88; vy *= 0.88; } else { air = false; vz = 0; }
             } else if (z < R.low) { ev('out', 0, 0); return end(false, true); }
         } else {
-            const stay = inside(floor, x, y) && there(floor.deck.when, on, t);
+            const stay = inside(floor, x, y) && deckThere(floor.deck, on, t);
             let g = stay ? heightOn(floor, x, y) : -Infinity;
             if (!stay && !R.old) {
                 // over an open edge: on to the floor beside, when it is as high
                 let next: Floor | null = null;
-                for (const f of R.floors) if (f !== floor && there(f.deck.when, on, t) && inside(f, x, y)) { const k = heightOn(f, x, y); if (Math.abs(k - z0) < STEP + Math.hypot(x - x0, y - y0) && (!next || k > g)) { next = f; g = k; } }
+                for (const f of R.floors) if (f !== floor && deckThere(f.deck, on, t) && inside(f, x, y)) { const k = heightOn(f, x, y); if (Math.abs(k - z0) < STEP + Math.hypot(x - x0, y - y0) && (!next || k > g)) { next = f; g = k; } }
                 if (next) floor = next;
             }
             if (R.old) {
@@ -589,7 +599,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
         } else if (cd >= CUP_R) lipped = false;
         if (!air && (surf === 'water' || floorOf(floor.zones, x, y) === 'water')) { ev('splash', 0, Math.hypot(vx, vy)); return end(false, true); }
         // leaning on something, going nowhere
-        if (Math.hypot(x - sx, y - sy) > STUCK_R || air) { sx = x; sy = y; st = t; } else if (!R.old && t - st > STUCK_S) return end(false, false);
+        if (Math.hypot(x - sx, y - sy) > STUCK_R || air) { sx = x; sy = y; st = t; } else if (!R.old && !floor.deck.clock && t - st > STUCK_S) return end(false, false);
         keep(air);
     }
     // (still in the air or on a ride after all that time: lost)
@@ -620,3 +630,5 @@ export function lengthOf(h: Hole): number {
 
 /** Rollout in metres on level felt without obstacles. */
 export const carry = (power: number) => speedOf(power) ** 2 / (2 * FELT);
+/** How much further (m of level felt) a climb of `up` m costs the ball. */
+export const climb = (up: number) => (G * up) / FELT;

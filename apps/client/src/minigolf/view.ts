@@ -17,7 +17,7 @@ import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
 import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole, P2 } from './course.ts';
-import { BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, moverAt, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
+import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, moverAt, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
 
 const { damp, smoothstep } = T.MathUtils;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -133,7 +133,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         shade.setMatrixAt(shade.count++, stamp.matrix);
     };
     for (const [i, [x, y, r]] of circlesOf(h).entries()) cast(x, y, made(h).pegs[i]!.lo + 0.006, h.decks ? 8 * r + 0.35 : 18 * r);
-    for (const ring of made(h).floors.filter((f) => !f.deck.legs && !f.deck.when).flatMap((f) => f.rings))
+    for (const ring of made(h).floors.filter((f) => !f.deck.legs && !comesAndGoes(f.deck)).flatMap((f) => f.rings))
         for (let j = 0; j < ring.length; j++) {
             const [ax, ay] = ring[j]!,
                 [bx, by] = ring[(j + 1) % ring.length]!;
@@ -266,7 +266,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             const key = turn + ':' + x + ':' + y + ':' + s;
             if (ready && key !== lie) {
                 lie = key;
-                const start = setup(h, x, y);
+                const start = setup(h, x, y, s);
                 mini.distance = start.distance;
                 mini.power = start.power;
                 controls.aim = start.aim;
