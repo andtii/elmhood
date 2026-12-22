@@ -9,6 +9,7 @@ import type { HouseSite } from './house-details.ts';
 import { FacadeStyle, bayWidth } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance, weighted } from './house-look.ts';
+import { sideSteps } from './parts/side-steps.ts';
 import { steps } from './parts/steps.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
@@ -82,9 +83,11 @@ export const bayAt = (L: number, a: number, sp: number) => { const bay = L / Mat
 /** A door higher than this over the ground (m) has no steps: no wall has the ground nearer (facade.ts doorEdge). */
 const HIGHEST = 3;
 
+/** A gate has a ramp up to so high over the ground (m), steps over that. */
+const RAMP = 1.5;
+
 /** A concrete ramp from the ground (`g` under the floor) up to a gate at `a`, 1 in 6. */
 function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder) {
-  if (g < -1.5) return;
   const out = 0.4 - 6 * g, foot = g - 0.4, lo = g + 0.02, side = (s: number) => w.f.N(s * w.tu, s * w.tv, 0);
   for (const m of new Set([w.m, solid])) {
     const p = (s: number, y: number, o: number) => w.at(a + s * hw, y, o);
@@ -102,8 +105,8 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const door = walls.find((e) => e.i === f.doorEdge);
 
   /** Steps from the ground up to a door at `a`: a landing, with a rail at its sides when it is high, and a flight out from it. */
-  const up = (e: Edge, a: number) => {
-    const g = Math.min(0, rise(e, a)), hw = 1.2;
+  const up = (e: Edge, a: number, hw = 1.2) => {
+    const g = Math.min(0, rise(e, a));
     if (g < -HIGHEST) return;
     for (const s of new Set([m, solid])) {
       e.w.block(a - hw, a + hw, g - 0.4, 0.02, 0, 0.8, CONCRETE, s);
@@ -114,10 +117,18 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       }
     }
   };
+  /** The same where a street or a wall is too near for them: along the wall. */
+  const beside = (e: Edge, a: number) => {
+    if (rise(e, a) < -HIGHEST) return;
+    const way = sideSteps(0.02, (u, o) => free(e, a + u, o), (u, o) => { const [x, , z] = e.w.at(a + u, 0, o); return (site.groundAt?.(x, z) ?? b.base) - b.base; }, [a, e.L - a], [1.2, 0.9, 0.6]);
+    for (const s of new Set([m, solid])) for (const [a0, a1, y0, y1, o0, o1] of way?.blocks ?? []) e.w.block(a + a0, a + a1, y0, y1, o0, o1, CONCRETE, s);
+  };
   // the door the shader draws, where it stands over the ground (the flats' are below, all alike)
   if (door && !bare && style !== FacadeStyle.Apartments) {
     const a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)), g = style === FacadeStyle.Garage || style === FacadeStyle.Shed ? 0 : rise(door, a);
-    if (g < -0.15 && free(door, a, 1.4)) { if (style === FacadeStyle.Industrial) ramp(door.w, a, 2.1, g, solid); else up(door, a); }
+    if (g < -0.15 && !free(door, a, 1.4)) beside(door, a);
+    // (a gate higher up than a ramp goes: a loading dock, its steps in front)
+    else if (g < -0.15) { if (style === FacadeStyle.Industrial && g > -RAMP) ramp(door.w, a, 2.1, g, solid); else up(door, a, style === FacadeStyle.Industrial ? 2.1 : undefined); }
   }
 
   if (style === FacadeStyle.Apartments) {
@@ -129,6 +140,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       for (let i = 0; i < n; i++) at.push(bayAt(door.L, (door.L * (i + 0.5)) / n, 2.7));
       if (!at.some((a) => Math.abs(a - main) < 9)) at.push(main); else at[at.findIndex((a) => Math.abs(a - main) < 9)] = main;
       for (const a of at) {
+        if (a === main && !free(door, a, 1.4)) beside(door, a);
         if (a < 1.6 || a > door.L - 1.6 || !free(door, a, 1.4)) continue;
         const w = door.w;
         if (a !== main) { // (the shader draws that one's door)

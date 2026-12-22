@@ -210,7 +210,11 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   };
   // something stands before it there: farther along the wall, towards its ends if it must be
   if (taken && opts.doorAt === undefined && b.front === undefined && f.doorAt !== 0.5) {
-    const at = [f.doorAt!, ...DOOR_AT, ...DOOR_ASIDE].find((t) => { const d = frontDoor(b, { ...f, doorAt: t }); return !d || !shutAt(taken, d.x, d.z, d.nx, d.nz); });
+    // the whole leaf free, or its middle at least; `wide`: half of it, its casing too
+    const free = (wide: number) => [f.doorAt!, ...DOOR_AT, ...DOOR_ASIDE].find((t) => {
+      const d = frontDoor(b, { ...f, doorAt: t });
+      return !d || !shutAt(taken, d.x, d.z, d.nx, d.nz) && (!wide || [-wide, wide].every((a) => !taken(d.x + d.nz * a + d.nx * 0.5, d.z - d.nx * a + d.nz * 0.5, true)));
+    }), at = free(0.65) ?? free(0);
     if (at !== undefined) f.doorAt = at;
   }
   // painted boards over the ground floor: from the upper storey, or over the windows of a single tall one
