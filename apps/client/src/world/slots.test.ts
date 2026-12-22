@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inSlots, runSlots, stepThrough } from './slots.ts';
+import { AGAIN, inSlots, runSlots, stepThrough } from './slots.ts';
 
 describe('slots', () => {
     const clock = () => { let t = 0; return { now: () => t, take: (ms: number) => () => { t += ms; } }; };
@@ -25,6 +25,20 @@ describe('slots', () => {
         expect(await why).toBe('no');
         await good;
         expect(ran).toEqual(['good']);
+    });
+    it('runs a step again that has more to do, a frame at a time, before what comes after it', async () => {
+        const c = clock(), ran: string[] = [];
+        let left = 3, done = false;
+        const all = inSlots([() => { ran.push(`rails ${left}`); c.take(5)(); return --left ? AGAIN : undefined; }, () => { ran.push('garden'); }]).then(() => { done = true; });
+        const other = inSlots([() => { ran.push('other'); }]);
+        runSlots(4, c.now);
+        expect(ran).toEqual(['rails 3']);
+        runSlots(4, c.now);
+        await Promise.resolve();
+        expect([ran.length, done]).toEqual([2, false]);
+        runSlots(4, c.now); runSlots(4, c.now);
+        await Promise.all([all, other]);
+        expect(ran).toEqual(['rails 3', 'rails 2', 'rails 1', 'garden', 'other']);
     });
     it('is done at once with nothing to do', async () => { await inSlots([]); runSlots(5); });
     it('builds a generator a part a step, the parts right after each other, as long as there is time', async () => {
