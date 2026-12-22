@@ -60,6 +60,8 @@ export type Kit = {
     glass: Model;
     /** something by itself, to be moved in `each`: made round its own middle, stood at `at` */
     part(make: (m: Model, glow: Model) => void, at?: V): T.Group;
+    /** A part that can turn to glass (a roof over a ball that lies under it): call what comes back with how much of it shows, 1 all of it. */
+    fade(part: T.Group): (shows: number) => void;
     /** thing `i` that moves (hole.movers) made round its own middle, its long way along x, standing on y = 0; posed by the clock.
      *  `pose`: more than that (a barrier that swings up instead of being gone): `there` 0..1 eases in and out */
     mover(i: number, make: (m: Model, glow: Model, mv: Mover) => void, pose?: (g: T.Group, there: number, n: Now) => void): T.Group;
@@ -160,6 +162,7 @@ const sheet = (p: P2[], thick: number): P2[] => [...p, ...p.map(([x, y]): P2 => 
  *  as one); `quiet`: seen in the hall, not played (no specks, no sound, no light). */
 export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, place: HolePlace, quiet = false): Dressed {
     const R = ready(h), object = new T.Group(), th = theme(l), f = new HoleFrame(place), own = new HoleFrame({ n: h.n, x: 0, y: -0.1, z: 0, yaw: 0 });
+    const faded: T.Material[] = [];
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04, side: T.DoubleSide }), shine = new T.MeshBasicMaterial({ vertexColors: true });
     const glass = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, transparent: true, opacity: 0.24, side: T.DoubleSide, depthWrite: false, envMapIntensity: 2 });
     const still = new Model(), glow = new Model(), panes = new Model(), clearGlass = '#d6f1ff';
@@ -206,6 +209,12 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
                 pose(g, mv.k === 'gate' ? (cap ? Math.min(1, 0.5 + Math.min(ph, on2 - ph) / 0.4) : Math.max(0, 0.5 - Math.min(ph - on2, mv.period - ph) / 0.4)) : cap ? 1 : 0, n);
             });
             return g;
+        },
+        fade(g) {
+            // materials of its own, or all that shares them would fade with it
+            const own = new Map<T.Material, T.Material>();
+            g.traverse((o) => { if (o instanceof T.Mesh) { const m = o.material as T.Material; if (!own.has(m)) { const c = m.clone(); own.set(m, c); faded.push(c); } o.material = own.get(m)!; } });
+            return (shows) => { for (const m of own.values()) { const clear = shows < 0.99; if (m.transparent !== clear) { m.transparent = clear; m.depthWrite = !clear; m.needsUpdate = true; } m.opacity = clear ? shows : 1; } g.userData.through = shows < 0.6; };
         },
         post(i, make) { took.posts.add(i); const p = R.pegs[i]!; const g = part(make, at(p.x, p.y, p.lo)); g.name = `post ${i}`; return g; },
         deck(id) {
@@ -336,7 +345,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         dispose() {
             object.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); });
             for (const q of rings) (q.r.material as T.Material).dispose();
-            [mat, shine, glass].forEach((m) => m.dispose());
+            [mat, shine, glass, ...faded].forEach((m) => m.dispose());
             specks?.dispose(); bulbs.dispose();
         },
     };
