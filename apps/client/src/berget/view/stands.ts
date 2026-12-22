@@ -1,6 +1,6 @@
 // What stands on the mountain, drawn from the models: spruces and rocks many at once, in three steps of
 // detail by how far they are; the kickers laid on the slope; the hut, the lift, the piste's poles.
-import { BufferGeometry, Euler, Group, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3, BufferAttribute, type Camera, type MeshStandardMaterial, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, ConeGeometry, Euler, Group, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3, type Camera, type MeshStandardMaterial, type Object3D } from 'three';
 import { KICKER, KICKERS, type World } from '../features.ts';
 import { RAMP } from '../rails.ts';
 import { heightAt } from '../terrain.ts';
@@ -40,12 +40,15 @@ export function makeStands(w: World, models: { trees: Group; rocks: Group; thing
     made.push(needles, needlesFar, bark);
     // the farthest one has no trunk: its lowest branches go down into the snow, or it would hang over a slope
     const rooted = (m: Mesh) => { const g = m.geometry.clone(), p = g.getAttribute('position') as BufferAttribute; g.computeBoundingBox(); const low = g.boundingBox!.min.y + 0.3; for (let i = 0; i < p.count; i++) if (p.getY(i) < low) p.setY(i, -0.7); g.computeBoundingSphere(); made.push(g); return new Mesh(g); };
+    // where the machine is small, one a long way off is a cone: it is a few points high there, and there are thousands of them
+    const cone = (m: Mesh) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!, g = new ConeGeometry((b.max.x - b.min.x) * 0.36, b.max.y + 0.7, 5, 1, true); g.translate(0, (b.max.y - 0.7) / 2, 0); made.push(g); return new Mesh(g); };
     (['A', 'B', 'C'] as const).forEach((k, kind) => {
         const list = w.trees.filter((t) => t.kind === kind), near = [46, 36, 24][kind]! * detail, mid = [190, 150, 90][kind]! * (0.4 + 0.6 * detail);
         add(list, (i) => { const t = list[i]!; return M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(YA, t.yaw), S.set(t.size, t.size * (0.92 + 0.16 * ((t.yaw * 7) % 1)), t.size)); }, [
             { to: near, cap: 90, meshes: [[part(models.trees, `spruce${k}0Needles`), needles], [part(models.trees, `spruce${k}0Trunk`), bark]] },
             { to: mid, cap: 900, meshes: [[part(models.trees, `spruce${k}1Needles`), needles], [part(models.trees, `spruce${k}1Trunk`), bark]] },
-            { to: 1e9, cap: 9000, meshes: [[rooted(part(models.trees, `spruce${k}2Needles`)), needlesFar]] },
+            { to: light ? 350 + 600 * detail : 1e9, cap: 9000, meshes: [[rooted(part(models.trees, `spruce${k}2Needles`)), needlesFar]] },
+            ...(light ? [{ to: 1e9, cap: 9000, meshes: [[cone(part(models.trees, `spruce${k}2Needles`)), needlesFar]] as [Mesh, ShaderMaterial][] }] : []),
         ], [12, 8, 4][kind]!, true);
     });
     // (where the machine is small, a rock some way off has fewer folds)

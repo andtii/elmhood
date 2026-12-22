@@ -33,6 +33,8 @@ const GRADES = {
     high: { points: 1920 * 1080, page: 0, press: 0, samples: 4, shade: 2048, reach: 46, track: 4096, bloom: true, levels: 8, cell: 0.5, detail: 1, spray: 1500, drift: 900, cloud: 420 },
     low: { points: 1.9e6, page: 2.6e6, press: 3, samples: 0, shade: 1024, reach: 32, track: 2048, bloom: false, levels: 7, cell: 0.75, detail: 0.6, spray: 500, drift: 250, cloud: 170 },
 };
+// a phone's screen is small: the near trees with every needle, and the middling ones, reach less far
+const PHONE_SET = { detail: 0.3 };
 export type Shot = 'ride' | 'menu' | 'map';
 
 export class MountainView {
@@ -60,8 +62,8 @@ export class MountainView {
     /** the graphics card's time for a picture (ms), where the browser tells it */
     gpuMs = 0; private timer: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; q: WebGLQuery | null } = { ext: null, q: null };
 
-    constructor(readonly canvas: HTMLCanvasElement, b: Baked, models: Models, readonly grade: Grade) {
-        const s = this.set = GRADES[grade];
+    constructor(readonly canvas: HTMLCanvasElement, b: Baked, models: Models, readonly grade: Grade, phone = false) {
+        const s = this.set = phone ? { ...GRADES[grade], ...PHONE_SET } : GRADES[grade];
         this.r = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
         this.r.autoClear = false; this.r.setPixelRatio(1); this.r.info.autoReset = false;
         this.world = makeWorld(b.field);

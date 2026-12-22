@@ -1,7 +1,7 @@
 // Paradisfjället, the open mountain: loaded when one goes in. The loading screen, the choice of skis or
 // snowboard, the ride and its few words on the screen, pause. The music is already playing (music.ts).
 import mountainUrl from 'virtual:mountain';
-import { TOUCH } from '../device.ts';
+import { PHONE, TOUCH } from '../device.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import type { Baked } from './bake.ts';
 import { among, BEAST_DT, hunter, makeBeasts, stepBeasts, type BeastEvent } from './beasts.ts';
@@ -213,7 +213,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const t0 = performance.now(); let ready = 0;
     Promise.all([makeMountain((p) => { parts.mountain = p; bar(); }), loadModels((p) => { parts.models = p; bar(); })]).then(([b, m]: [Baked, Models]) => {
         if (closed) return;
-        view = new MountainView(canvas, b, m, TOUCH ? 'low' : 'high'); view.evening = evening; berget.probe.view = view; resize(); top(); ready = performance.now() - t0; menu(); root.classList.add('ready');
+        view = new MountainView(canvas, b, m, TOUCH ? 'low' : 'high', PHONE); view.evening = evening; berget.probe.view = view; resize(); top(); ready = performance.now() - t0; menu(); root.classList.add('ready');
     }, (e: Error) => { if (closed) return; console.error(e); over.innerHTML = `<div class="bg-title"><h1>Fjället gick inte att öppna</h1><p>Ladda om sidan och försök igen.</p></div><button class="bg-leave">Tillbaka</button>`; q('.bg-leave').addEventListener('click', close); });
     raf = requestAnimationFrame(frame);
 
