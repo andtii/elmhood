@@ -7,6 +7,8 @@
 //       - Elgiganten under three blue awnings, a door with a ramp, and a flower shop under black
 //         awnings.
 //   - N: a two-storey cream block with a flat roof, big shop windows and wide upper windows.
+// Behind them, towards Coop's car park (yard.ts): a low brick house, the cream house's wing with a terrace, the
+// hairdresser's green wooden house, and annexes.
 // See refs.md. The generated massing stays as the physics collider.
 import { inParts } from '../../../../../apps/client/src/world/steps.ts';
 import { component } from 'sigx';
@@ -15,6 +17,7 @@ import {
     LocalFrame, MeshBuilder, Signs, TileWall, boxDormer, clipU, createBuildingMaterial, flatRoof, footprintUV, frameBox, gableRoof, latticeRail,
     ringWalls, shopfront, steps, windowWithSill, type WindowOptions,
 } from '@elmhood/town-kit';
+import { YARD, annexes, brickHouse, gabledDormer, greenHouse, wing, yardFront } from './yard.ts';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -33,6 +36,8 @@ const C = {
     grey: new Color('#7a7e83'),
     chimney: new Color('#9d4c3b'),
     pent: new Color('#e9e7e1'),
+    mansard: new Color('#2f2d2d'),
+    balcony: new Color('#2f6fc4'),
 };
 
 // frame: u runs south, v west; Norra Esplanaden is the east side (v = VE)
@@ -51,9 +56,11 @@ export default component<BuildingDetailProps>((ctx) => {
         const signs = new Signs();
         const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return ctx.props.heightAt(x, z) - g.base; };
         const z0 = ground(0, VE - 1.5) + 0.12, y = (h: number) => z0 + h;
-        const ring = footprintUV(g as never);
-        const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.3;
+        const low = Math.min(...footprintUV(g as never).map(([u, v]) => ground(u, v))) - 0.3;
+        // the houses at the street: what stands behind them has walls of its own (yard.ts)
+        const ring: [number, number][] = [[UMS, YARD.block], [29.93, YARD.block], [29.9, VE], [-37.16, VE], [-37.1, YARD.street], [UMS, YARD.street]];
         const walls = ringWalls(body, f, ring);
+        const behind = { m: body, f, signs, low, ground };
         const part = (u: number) => (u < UNM ? 'N' : u < UMS ? 'M' : 'S') as keyof typeof EAVE;
         const col = { N: C.creamN, M: C.cream, S: C.brick };
         const win = (sashes: number, sash = C.white): WindowOptions => ({ casing: C.white, sash, casingW: 0.08, transom: null, sashes, crown: false, recess: 0.14 });
@@ -99,18 +106,25 @@ export default component<BuildingDetailProps>((ctx) => {
                 front.block(a - 1.0, a + 1.0, yb + 0.92, yb + 0.97, 0.82, 0.9, C.frame);
             }
             // the penthouse, set back, with its overhanging white roof
-            const top = y(EAVE.S), pr: [number, number][] = [[23.0, VE + 1.6], [35.5, VE + 1.6], [35.5, 0.8], [23.0, 0.8]];
+            const top = y(EAVE.S), pr: [number, number][] = [[22.4, VE + 1.6], [29.2, VE + 1.6], [29.2, YARD.block - 0.5], [22.4, YARD.block - 0.5]];
             flatRoof(body, f, clipU(ring, UMS, 40), top, 0.05, 0.25, C.grey, C.white, C.white);
             const pw = ringWalls(body, f, footprintUV({ footprint: pr.map(([u, v]) => f.P(u, v, 0)).map((p) => [p[0], p[2]] as [number, number]), obb: g.obb }));
             for (const w of pw) {
-                w.plain(0, w.len, top + 0.25, top + 2.7, C.pent);
+                w.plain(0, w.len, top + 0.25, top + 2.7, w.nv > 0.9 ? C.mansard : C.pent);
                 for (let a = 1.3; a < w.len - 0.8; a += 2.4) w.window(a, top + 0.45, 1.6, 1.9, { ...win(2), casingW: 0.05 });
                 latticeRail(body, w, w.len / 2, top + 0.25, w.len, 1.0, C.frame, 1.4);
                 w.done();
             }
             flatRoof(body, f, pr, top + 2.7, 0.9, 0.22, C.grey, C.white, C.white);
-            // the other brick sides
-            for (const r of runs) if (r.p === 'S' && r.w !== front) for (let a = r.a0 + 1.4; a < r.a1 - 1; a += 2.6) for (let lv = 0; lv < 3; lv++) windowWithSill(r.w, a, y(1.1 + lv * Fh), 1.4, 1.4, win(2), C.white);
+            // the back, over the annex: the windows in white bands, a blue balcony; the end towards the cream house is plain
+            for (const r of runs) if (r.p === 'S' && r.w.nv > 0.9) for (let lv = 1; lv < 3; lv++) {
+                const yb = y(0.3 + lv * Fh + 0.2);
+                r.w.block(r.a0, r.a1, yb + 0.55, yb + 0.68, 0, 0.04, C.white);
+                r.w.block(r.a0, r.a1, yb + 2.17, yb + 2.3, 0, 0.04, C.white);
+                for (let a = r.a0 + 1.2; a < r.a1 - 1; a += 2) windowWithSill(r.w, a, yb + 0.7, 1.3, 1.45, win(2), C.white);
+                if (lv === 2) { r.w.block(r.a0 + 0.2, r.a0 + 2.6, yb, yb + 1.1, 1, 1.05, C.balcony); r.w.block(r.a0 + 0.2, r.a0 + 2.6, yb - 0.1, yb, 0, 1.05, C.white); for (const a of [r.a0 + 0.2, r.a0 + 2.55]) r.w.block(a, a + 0.05, yb, yb + 1.1, 0, 1, C.balcony); }
+            }
+            for (const r of runs) if (r.p === 'S' && r.w !== front && r.w.nu > 0.9) for (let a = r.a0 + 1.4; a < r.a1 - 1; a += 2.6) for (let lv = 0; lv < 3; lv++) windowWithSill(r.w, a, y(1.1 + lv * Fh), 1.4, 1.4, win(2), C.white);
         }
 
         yield;
@@ -144,27 +158,14 @@ export default component<BuildingDetailProps>((ctx) => {
             // upper windows
             for (let u = UNM + 1.6; u < UMS - 1; u += 2.75) windowWithSill(front, fa(u), y(3.9), 1.05, 1.35, win(2), C.trim);
             // the tile roof over the front range, with gabled dormers and chimneys
-            const W = 6.0, vc = VE + W, ridge = e + W * 0.8;
+            const W = (YARD.street - VE) / 2, vc = VE + W, ridge = e + 4.8;
             flatRoof(body, f, clipU(ring, UNM, UMS), e, 0.05, 0.2, C.grey, C.trim, C.trim);
             gableRoof(body, f.sub((UNM + UMS) / 2, vc, 0), { u0: -(UMS - UNM) / 2, u1: (UMS - UNM) / 2, W, eave: e, ridge, over: 0.45, gableOver: [0, 0], thick: 0.16, colour: C.tile, under: C.trim, fascia: C.trim });
-            for (const u of [-15.0, 2.0, 14.0]) {
-                const a = fa(u), k = (ridge - e) / W;
-                const d = boxDormer(body, f, front, a - 0.8, 1.6, e + 0.15, 1.5, k, 0.5, C.white, C.tile);
-                d.window(0.8, e + 0.35, 1.0, 1.0, win(2));
-                d.done();
-                // its little gable roof, running back into the main slope
-                const y1 = e + 1.62, y2 = e + 2.35, o0 = -0.32, o1 = -(0.5 + (y2 - e) / k + 0.2);
-                for (const s of [-1, 1]) {
-                    const q = [front.at(a + s * 0.95, y1, o0), front.at(a, y2, o0), front.at(a, y2, o1), front.at(a + s * 0.95, y1, o1)];
-                    body.quad(q[0], q[1], q[2], q[3], C.tile, [0, 1, 0]);
-                    body.quad(q[3], q[2], q[1], q[0], C.tile, [0, 1, 0]);
-                }
-                const tri = (o: number) => [front.at(a - 0.8, e + 1.65, o), front.at(a + 0.8, e + 1.65, o), front.at(a, e + 2.3, o)] as const;
-                const [p, q, r] = tri(-0.5);
-                body.tri(p, q, r, C.white, front.n);
-            }
+            const yard = runs.find((r) => r.p === 'M' && r.w.nv > 0.9)!.w, ya = (u: number) => (u - yard.ou) / yard.tu;
+            for (const u of [-15.0, 2.0, 14.0]) gabledDormer(body, f, front, fa(u), e, (ridge - e) / W, C.white, C.tile, win(2));
+            for (const u of [-6.5, 1.0, 5.0]) gabledDormer(body, f, yard, ya(u), e, (ridge - e) / W, C.white, C.tile, win(2));
+            yardFront(behind, yard, ya, (h) => ground(0, YARD.street + 1) + h);
             for (const u of [-8.0, 9.0]) frameBox(body, f, u - 0.35, u + 0.35, vc - 0.35, vc + 0.35, ridge - 0.9, ridge + 0.9, C.chimney);
-            for (const r of runs) if (r.p === 'M' && r.w !== front) for (let a = r.a0 + 1.4; a < r.a1 - 1; a += 2.8) { windowWithSill(r.w, a, y(1.0), 1.05, 1.3, win(2), C.trim); windowWithSill(r.w, a, y(3.9), 1.05, 1.3, win(2), C.trim); }
         }
 
         yield;
@@ -174,8 +175,16 @@ export default component<BuildingDetailProps>((ctx) => {
             shopfront(body, front, a0 + 0.3, a1 - 0.3, { y0: y(0.3), glassTop: y(2.8), band0: y(2.9), band1: y(3.3), frame: C.frame, band: C.creamN.clone().multiplyScalar(0.92), panel: C.black, bay: 2.8, doors: [a0 + 4.5, a1 - 3.0], bandOut: 0.08 });
             for (let a = a0 + 1.6; a < a1 - 1; a += 2.75) windowWithSill(front, a, y(4.1), 1.9, 1.45, { ...win(3, C.grey), casing: C.grey }, C.trim);
             flatRoof(body, f, clipU(ring, -40, UNM), e, 0.25, 0.22, C.grey, C.trim, C.trim);
-            for (const r of runs) if (r.p === 'N' && r.w !== front) for (let a = r.a0 + 1.4; a < r.a1 - 1; a += 2.8) { windowWithSill(r.w, a, y(1.0), 1.3, 1.3, win(2), C.trim); windowWithSill(r.w, a, y(4.1), 1.3, 1.35, win(2), C.trim); }
+            // over the low brick house behind it
+            for (const r of runs) if (r.p === 'N' && r.w.nv > 0.9) for (let a = r.a0 + 1.4; a < r.a1 - 1; a += 2.8) windowWithSill(r.w, a, y(5), 1.3, 1.1, win(2), C.trim);
         }
+
+        yield;
+        // ================================ the yard, towards Coop's car park ================================
+        brickHouse(behind);
+        wing(behind);
+        greenHouse(behind);
+        annexes(behind);
 
         yield;
         // ---- assemble ----------------------------------------------------------------------------
