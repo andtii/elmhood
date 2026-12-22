@@ -54,10 +54,12 @@ await run(async () => {
 
     // the page
     const page = eva.page;
+    /** a page by its address, as its link in the menu has it (apps/client/src/admin/pages.ts) */
+    const open = async (hash: string) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(300); };
     const button = (text: string) => page.locator('.ad-gate button', { hasText: text });
     await page.goto(`${URL_}/admin/`);
     await button('Logga in med passkey').waitFor();
-    check(!(await page.locator('.ad-tabs').isVisible()), `a player is kept out: "${(await page.locator('.ad-gate p').first().innerText())}"`);
+    check(!(await page.locator('.ad-side').isVisible()), `a player is kept out: "${(await page.locator('.ad-gate p').first().innerText())}"`);
     await button('Logga in med passkey').click();
     await page.locator('.ad-gate .ad-error').waitFor({ timeout: 90000 });
     await picture(page, '1-no-passkey');
@@ -80,29 +82,31 @@ await run(async () => {
     check(true, 'a mailed code, and the passkey is made there');
     await button('Logga in med passkey').click();
     await page.getByText('varken moderator eller admin').waitFor();
-    check(!(await page.locator('.ad-tabs').isVisible()), 'a player with a passkey is kept out too');
+    check(!(await page.locator('.ad-side').isVisible()), 'a player with a passkey is kept out too');
 
     await edit((r) => { r.players.find((p) => p.name === NAME)!.role = 'admin'; });
     await page.reload();
-    await page.locator('.ad-tabs').waitFor();
+    await page.locator('.ad-side').waitFor();
 
-    const item = page.locator('.ad-item', { hasText: OTHER });
+    await page.locator('.ad-side .ad-it', { hasText: 'Spelare' }).click();
+    await page.locator('.ad-sub a', { hasText: 'I stan nu' }).click();
+    const item = page.locator('.ad-table tbody tr', { hasText: OTHER }), panel = page.locator('.ad-panel');
     await item.waitFor({ timeout: 20000 });
     await picture(page, '2-online');
-    check(true, 'with it the page opens, and shows who is in town');
+    check(true, 'with it the page opens, and the menu leads to who is in town');
 
     // put out
-    await item.locator('button', { hasText: 'Stäng av' }).click();
-    await page.locator('.ad-form input[name=why]').fill('Elak i chatten');
+    await item.locator('button', { hasText: 'Hantera' }).click();
+    await panel.locator('input[name=why]').fill('Elak i chatten');
     await picture(page, '3-ban');
-    await page.locator('.ad-form button[type=submit]').click();
+    await panel.locator('button[type=submit]').click();
     await page.locator('.ad-note').waitFor();
     const said = await page.locator('.ad-note').innerText();
     check(!said.includes('svarade inte'), `put out: "${said}"`);
     await bosse.page.getByText('Elak i chatten').first().waitFor({ timeout: 30000 });
     await picture(bosse.page, '4-put-out');
     check(true, `the player is out, and reads why`);
-    await page.locator('.ad-tabs button', { hasText: 'Avstängda' }).click();
+    await open('#avstangda');
     await item.waitFor();
     await picture(page, '5-banned');
     await item.locator('button', { hasText: 'Släpp in' }).click();
@@ -111,28 +115,29 @@ await run(async () => {
     check(true, 'let in again, the player walks in');
 
     // another name
-    await page.locator('.ad-tabs button', { hasText: 'I stan nu' }).click();
+    await open('#spelare');
     await item.waitFor({ timeout: 30000 });
-    await item.locator('button', { hasText: 'Ta bort namnet' }).click();
-    await page.locator('.ad-form button.red').click();
+    await item.locator('button', { hasText: 'Hantera' }).click();
+    await panel.locator('button', { hasText: 'Ta bort namnet' }).click();
+    await panel.locator('.ad-form button.red').click();
     await bosse.page.getByText('Namnlös').first().waitFor({ timeout: 30000 });
     await picture(bosse.page, '6-renamed');
     check((await nameOf(bosse.page)).startsWith('Namnlös'), `another name: ${await nameOf(bosse.page)}, and the player is told`);
 
     // the log, the notes, and a phone
-    await page.locator('.ad-tabs button', { hasText: 'Logg' }).click();
-    await page.locator('.ad-item').first().waitFor();
-    check((await page.locator('.ad-item').allInnerTexts()).slice(0, 3).some((t) => t.includes('släppte in')), 'the log has what was done');
+    await open('#logg');
+    await page.locator('.ad-log li').first().waitFor();
+    check((await page.locator('.ad-log li').allInnerTexts()).slice(0, 3).some((t) => t.includes('släppte in')), 'the log has what was done');
     await picture(page, '7-log');
-    await page.locator('.ad-tabs button', { hasText: 'Lappar' }).click();
-    const note = page.locator('.ad-item', { hasText: NOTE });
+    await open('#lappar');
+    const note = page.locator('.ad-lapp', { hasText: NOTE });
     await note.locator('button').click();
     await note.locator('button.red').click();
     await note.waitFor({ state: 'detached' });
     check(true, 'a note comes down');
 
     // how the server is doing
-    await page.locator('.ad-tabs button', { hasText: 'Servern' }).click();
+    await open('#servern');
     await page.locator('.ad-cards .ad-num').first().waitFor({ timeout: 20000 });
     // (the player just given another name may be between two connections: the next reading has them)
     await page.locator('.ad-card', { hasText: 'Cyklar ute' }).locator('div', { hasText: /^Spelare\s*[1-9]/ }).waitFor({ timeout: 25000 }).catch(() => undefined);
@@ -142,16 +147,16 @@ await run(async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await picture(page, '7c-server-phone');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and on a phone without scrolling sideways');
-    await page.locator('.ad-tabs button', { hasText: 'I stan nu' }).click();
-    await page.locator('.ad-item').first().waitFor();
-    await page.locator('.ad-item button', { hasText: 'Stäng av' }).first().click();
+    await open('#spelare');
+    await page.locator('.ad-table tbody tr').first().waitFor();
+    await page.locator('.ad-table button', { hasText: 'Hantera' }).first().click();
     await picture(page, '8-phone');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a phone shows it without scrolling sideways');
 
     // a load test round the other player, with the passkey once more; he sees them; stopped, they are gone
     await page.setViewportSize({ width: 1100, height: 760 });
     await edit((r) => { for (const x of r.sessions) x.created = (x.created ?? 0) - 20 * 60; });
-    await page.locator('.ad-tabs button', { hasText: 'Belastningstest' }).click();
+    await open('#belastningstest');
     const load = page.locator('.ad-load');
     await load.locator('input[name=players]').fill('500');
     check(await load.locator('button[type=submit]').isDisabled() && await load.getByText('Välj mellan 1 och 100 spelare').isVisible(), 'a load test of 500 can not be started');
@@ -164,7 +169,7 @@ await run(async () => {
     await load.locator('button', { hasText: 'Spara' }).click();
     await page.locator('.ad-saved li', { hasText: 'Tolv hos en spelare' }).waitFor();
     await load.locator('button[type=submit]').click();
-    await page.locator('.ad-again button.yellow').click();
+    await page.locator('.ad-again button.main').click();
     await page.getByText('12 av 12 är inne').waitFor({ timeout: 40000 });
     type Probe = { __elmhood: { who(): { others: { name: string }[] } } };
     const tests = () => bosse.page.evaluate(() => (window as unknown as Probe).__elmhood.who().others.filter((p) => p.name.startsWith('Test ')).length);
@@ -216,12 +221,13 @@ await run(async () => {
     await page.locator('.ad-beside').scrollIntoViewIfNeeded();
     await picture(page, '8h-two-phone');
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'also on a phone');
-    await page.locator('.ad-tabs button', { hasText: 'Logg' }).click();
-    await page.locator('.ad-item').first().waitFor();
-    check((await page.locator('.ad-item').first().innerText()).includes('stoppade belastningstestet'), 'and the log says who stopped it');
+    await open('#logg');
+    await page.locator('.ad-log li').first().waitFor();
+    check((await page.locator('.ad-log li').first().innerText()).includes('stoppade belastningstestet'), 'and the log says who stopped it');
 
     // photo jobs: an admin's way in, from this page and from the game's menu, with no key
-    await page.locator('.ad-head a', { hasText: 'Fotojobb' }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('.ad-side a', { hasText: 'Fotojobb' }).click();
     await page.locator('.foto-top').waitFor({ timeout: 30000 });
     const jobs = await page.evaluate(async () => (await fetch('/api/photos/jobs')).status);
     await page.waitForTimeout(2000);
@@ -241,7 +247,7 @@ await run(async () => {
     check(await foto.waitFor({ timeout: 15000 }).then(() => true, () => false), "the game's menu has Fotografera här for an admin");
     await page.goto(`${URL_}/admin/`);
     // (its requests write the players back: done before the change below)
-    await page.locator('.ad-tabs').waitFor();
+    await page.locator('.ad-side').waitFor();
     await page.waitForLoadState('networkidle');
 
     // a moderator has no log and no staff, and no photos
@@ -249,9 +255,9 @@ await run(async () => {
     again.players.find((p) => p.name === NAME)!.role = 'moderator';
     writeFileSync(PLAYERS, JSON.stringify(again));
     await page.reload();
-    await page.locator('.ad-tabs').waitFor();
-    check(!(await page.locator('.ad-tabs').innerText()).includes('Logg'), 'a moderator has neither staff nor log');
-    check(!(await page.locator('.ad-head a', { hasText: 'Fotojobb' }).isVisible()), 'nor the way to the photo page');
+    await page.locator('.ad-side').waitFor();
+    check(!(await page.locator('.ad-side').innerText()).includes('Team'), 'a moderator has neither staff nor log');
+    check(!(await page.locator('.ad-side a', { hasText: 'Fotojobb' }).isVisible()), 'nor the way to the photo page');
     await page.goto(`${URL_}/foto/`);
     await page.locator('.foto-locked').waitFor({ timeout: 30000 });
     check((await page.locator('.foto-locked').innerText()).includes('inte admin'), 'and is kept out of it');

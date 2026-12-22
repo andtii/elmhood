@@ -21,12 +21,12 @@ export const Gate = component<{ title: string; who: string; state: GateState; lo
     return () => {
         const { gate, text } = ctx.props.state;
         return (
-            <main class="ad-page ad-gate">
+            <main class="ad-gate">
                 <h1>{ctx.props.title}</h1>
                 {gate === 'sign-in' && <>
                     <p>{ctx.props.who} Logga in med din passkey.</p>
                     {ui.note && <p class="ad-note" role="status">{ui.note}</p>}
-                    {!ui.setup && <button class="ad-btn yellow" disabled={ui.busy} onClick={() => void signIn()}>Logga in med passkey</button>}
+                    {!ui.setup && <button class="ad-btn main" disabled={ui.busy} onClick={() => void signIn()}>Logga in med passkey</button>}
                     {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
                     {ui.missed && !ui.setup && <p>Visades en QR-kod? Då finns ingen passkey på den här enheten. Läs av koden med enheten som har den, eller skapa en här.</p>}
                     {ui.setup ? <><Setup done={made} /><button class="ad-btn" onClick={() => { ui.setup = false; }}>Jag har redan en passkey</button></> : <button class="ad-btn" onClick={() => { ui.setup = true; ui.error = ''; ui.note = ''; }}>Ingen passkey än? Skapa en</button>}

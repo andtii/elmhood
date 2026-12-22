@@ -1,64 +1,91 @@
-// The admin page (/admin/): who is in town, putting someone out, names, notes, and for admins the
-// staff, what has been done and the develop board (tab Dev, src/develop/Develop.tsx). Design: docs/design/admin.md. Every rule is the server's
+// The admin page (/admin/): an overview, the players and what staff may do to them, reports, notes,
+// the server, and for admins load tests, the develop board (src/develop/Develop.tsx), the staff and
+// what has been done. Design: docs/design/admin.md. Every rule is the server's
 // (packages/protocol/src/admin.ts); here it only decides which buttons there are.
+// The menu is Menu.tsx, the pages and their addresses pages.ts, the colours theme.ts and admin.css.
 import { component } from 'sigx';
-import { mayAct, mayChangeBan, MODERATOR_BAN, THROW_OUT, WHY, type AdminPlayer, type AdminView, type LogEntry, type Note, type Role } from '@elmhood/protocol';
-import { act, get, passkeySignIn } from './api.ts';
-import { Load } from './Load.tsx';
-import { Server } from './Server.tsx';
-import { Reports } from './Reports.tsx';
+import { REPORTS_ADMIN_PATH, type AdminPlayer, type AdminView, type Note, type ReportShown } from '@elmhood/protocol';
+import { poll } from '../net/poll.ts';
+import { act, call, get, passkeySignIn } from './api.ts';
+import { Develop } from '../develop/Develop.tsx';
 import { Gate } from './Gate.tsx';
-import { DEV_HASH, Develop } from '../develop/Develop.tsx';
+import { head } from './Head.tsx';
+import { Load } from './Load.tsx';
+import { log } from './Log.tsx';
+import { Menu, type Counts } from './Menu.tsx';
+import { findBox, newReports, Overview } from './Overview.tsx';
+import { pageOf, PAGES, type Page } from './pages.ts';
+import { kindOf, PlayerPanel, PlayerTable, type TableKind } from './Players.tsx';
+import { reports } from './Reports.tsx';
+import { Server } from './Server.tsx';
+import { startServerFeed } from './serverFeed.ts';
+import { when } from './when.ts';
 
-type Tab = 'online' | 'server' | 'load' | 'search' | 'banned' | 'notes' | 'reports' | 'staff' | 'log' | 'dev';
-const TABS: [Tab, string][] = [['online', 'I stan nu'], ['search', 'Sök'], ['banned', 'Avstängda'], ['notes', 'Lappar'], ['reports', 'Anmälningar'], ['server', 'Servern'], ['load', 'Belastningstest'], ['staff', 'Personal'], ['log', 'Logg'], ['dev', 'Dev']];
-/** the tabs only admins have */
-const ADMIN_TABS: Tab[] = ['staff', 'log', 'load', 'dev'];
-/** how long to ban for; null: for good */
-const SPANS: [minutes: number | null, label: string][] = [[THROW_OUT, 'Släng ut (10 minuter)'], [60, '1 timme'], [24 * 60, '1 dygn'], [3 * 24 * 60, '3 dygn'], [MODERATOR_BAN, '7 dygn'], [30 * 24 * 60, '30 dygn'], [null, 'För gott']];
-const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'ändrade rollen för', load: 'startade belastningstestet', 'load-stop': 'stoppade belastningstestet' };
-const ROLES = { '': '', moderator: 'moderator', admin: 'admin' } as const;
-const EVERY = 10_000;
-
-const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const when = (sec: number) => day.format(sec * 1000);
+const EVERY = 10_000, SELDOM = 60_000;
 
 export const Admin = component((ctx) => {
     const ui = ctx.signal({
         view: null as AdminView | null,
         /** why there is no view: sign in, not staff, or no answer */
         gate: '' as '' | 'sign-in' | 'no', gateText: '',
-        /** #dev and #dev/12 (a card on the board) open the tab Dev */
-        tab: (location.hash === DEV_HASH || location.hash.startsWith(`${DEV_HASH}/`) ? 'dev' : 'online') as Tab,
+        page: 'home' as Page,
+        reports: [] as ReportShown[], reportsError: '', reportsCame: false,
         query: '', found: null as AdminPlayer[] | null,
         busy: false, error: '', note: '',
-        /** the player a form is open for, and which */
-        open: '', form: '' as '' | 'ban' | 'rename' | 'role',
-        minutes: THROW_OUT as number | null, why: '',
+        /** the player whose panel is open (pid) */
+        picked: '',
         /** the note about to be taken down */
         taking: '',
         /** to do again once the passkey has been shown */
         again: null as null | { path: string; body: object; said: string },
     });
+    const admin = () => ui.view?.me.role === 'admin';
 
     const load = async () => {
         const r = await get<AdminView>();
-        if (r.data) { ui.view = r.data; ui.gate = ''; return; }
+        if (r.data) {
+            const first = !ui.view;
+            ui.view = r.data; ui.gate = '';
+            // (what waited for somebody to be let in)
+            if (first) { go(); for (const p of polls) p.refresh(EVERY); }
+            return;
+        }
         if (r.code === 'sign-in') ui.gate = 'sign-in';
         else if (r.status === 403 || r.status === 404) ui.gate = 'no';
         else if (ui.view) { ui.error = r.error; return; }
         ui.view = null;
         ui.gateText = r.error;
     };
+    const lost = () => void load();
+    const loadReports = async () => {
+        const r = await call<{ reports: ReportShown[] }>(REPORTS_ADMIN_PATH);
+        if (r.data) { ui.reports = r.data.reports; ui.reportsError = ''; ui.reportsCame = true; } else if (r.code === 'sign-in') lost(); else ui.reportsError = r.error;
+    };
     const look = async () => {
         const r = await get<{ players: AdminPlayer[] }>(`/players?q=${encodeURIComponent(ui.query)}`);
         if (r.data) ui.found = r.data.players; else ui.error = r.error;
     };
-    void load();
-    const timer = setInterval(() => { if (!document.hidden && ui.view && !ui.busy) void load(); }, EVERY);
-    ctx.onUnmounted(() => clearInterval(timer));
 
-    const shut = () => { ui.open = ''; ui.form = ''; ui.taking = ''; ui.why = ''; ui.minutes = THROW_OUT; };
+    const shut = () => { ui.picked = ''; ui.taking = ''; };
+    /** the page the address says */
+    const go = () => {
+        const to = pageOf(location.hash, admin());
+        if (to === ui.page) return;
+        shut();
+        ui.page = to; ui.note = ''; ui.error = '';
+        document.title = `${PAGES[to].title}: Elmhood admin`;
+        scrollTo(0, 0);
+    };
+    const polls = [
+        // (as soon as one is let in, then now and then: they are few)
+        poll(async () => { if (ui.view) await loadReports(); }, () => (!ui.view ? Infinity : ui.reportsCame ? SELDOM : EVERY)),
+        startServerFeed(() => (!ui.view ? Infinity : ui.page === 'home' || ui.page === 'server' ? EVERY : SELDOM), lost),
+    ];
+    // asks at once, and is what lets one in
+    const viewing = poll(async () => { if (!ui.gate && !ui.busy) await load(); }, EVERY);
+    addEventListener('hashchange', go);
+    ctx.onUnmounted(() => { for (const p of [viewing, ...polls]) p.stop(); removeEventListener('hashchange', go); });
+
     const work = async (fn: () => Promise<void>) => {
         if (ui.busy) return;
         ui.busy = true; ui.error = ''; ui.note = '';
@@ -87,130 +114,98 @@ export const Admin = component((ctx) => {
         ui.again = null;
         await send(a.path, a.body, a.said);
     });
+    /** looks for a player, by name or public id, and shows them when there is only one */
+    const find = (q: string) => void work(async () => {
+        ui.query = q; ui.found = null;
+        location.hash = PAGES.search.hash;
+        await look();
+        const got = ui.found as AdminPlayer[] | null;
+        ui.picked = got?.length === 1 ? got[0]!.pid : '';
+    });
 
-    const now = () => Date.now() / 1000;
-    const spans = () => SPANS.filter(([m]) => ui.view!.me.role === 'admin' || (m !== null && m <= MODERATOR_BAN));
-
-    const form = (p: AdminPlayer) => {
-        if (ui.open !== p.pid) return null;
-        if (ui.form === 'ban') return (
-            <form class="ad-form" onSubmit={(e: Event) => { e.preventDefault(); tell('/ban', { pid: p.pid, minutes: ui.minutes, why: ui.why }, `${p.name} är avstängd.`); }}>
-                <label>Hur länge?
-                    <select value={String(ui.minutes)} onChange={(e: Event) => { const v = (e.target as HTMLSelectElement).value; ui.minutes = v === 'null' ? null : Number(v); }}>
-                        {spans().map(([m, label]) => <option value={String(m)} selected={m === ui.minutes}>{label}</option>)}
-                    </select>
-                </label>
-                <label>Orsak, som spelaren får läsa
-                    <input name="why" required minLength={WHY.min} maxLength={WHY.max} value={ui.why} onInput={(e: Event) => { ui.why = (e.target as HTMLInputElement).value; }} />
-                </label>
-                <div class="ad-row"><button class="ad-btn red" type="submit" disabled={ui.busy}>Stäng av {p.name}</button><button class="ad-btn" type="button" onClick={shut}>Avbryt</button></div>
-            </form>
-        );
-        if (ui.form === 'rename') return (
-            <div class="ad-form">
-                <p>{p.name} får heta ”Namnlös” och ett nummer, och kan sedan välja vad som helst utom det här namnet.</p>
-                <div class="ad-row"><button class="ad-btn red" disabled={ui.busy} onClick={() => tell('/rename', { pid: p.pid }, `${p.name} har fått ett nytt namn.`)}>Ta bort namnet</button><button class="ad-btn" onClick={shut}>Avbryt</button></div>
-            </div>
-        );
-        const to = (role: Role, label: string, said: string) => p.role === role ? null
-            : <button class={role ? 'ad-btn red' : 'ad-btn'} disabled={ui.busy} onClick={() => tell('/role', { pid: p.pid, role }, said)}>{label}</button>;
+    const table = (kind: TableKind, list: AdminPlayer[], none: string) => {
+        const picked = list.find((p) => p.pid === ui.picked), beside = kind === 'online' || kind === 'found';
         return (
-            <div class="ad-form">
-                <p>En moderator stänger av spelare i högst sju dygn, tar bort namn och tar ner lappar. En admin gör allt det, och stänger av för gott, ger och tar roller och ser loggen.</p>
-                <div class="ad-row">
-                    {to('moderator', 'Gör till moderator', `${p.name} är moderator.`)}
-                    {to('admin', 'Gör till admin', `${p.name} är admin.`)}
-                    {to('', 'Ta bort rollen', `${p.name} har ingen roll längre.`)}
-                    <button class="ad-btn" onClick={shut}>Avbryt</button>
-                </div>
+            <div class={beside && list.length ? 'ad-grid wide top' : 'ad-grid'}>
+                <PlayerTable kind={kind} list={list} none={none} me={ui.view!.me} picked={ui.picked} busy={ui.busy} pick={(pid) => { ui.picked = ui.picked === pid ? '' : pid; ui.error = ''; }} tell={tell} />
+                {picked ? <PlayerPanel key={picked.pid} player={picked} me={ui.view!.me} busy={ui.busy} error={ui.error} reported={ui.reports.filter((r) => r.target === picked.pid).length} beside={beside} tell={tell} shut={shut} />
+                    : beside && list.length > 0 && <section class="ad-card ad-nobody"><p class="ad-none">Välj en spelare för att se mer.</p></section>}
             </div>
         );
     };
-    const show = (p: AdminPlayer, what: typeof ui.form) => { const same = ui.open === p.pid && ui.form === what; shut(); if (!same) { ui.open = p.pid; ui.form = what; } };
-
-    const player = (p: AdminPlayer) => {
-        const me = ui.view!.me;
-        const may = mayAct(me, p), ban = may && mayChangeBan(me, p, now());
-        return (
-            <li class="ad-item" key={p.pid}>
-                <div class="ad-who">
-                    <b>{p.name}</b>
-                    {p.role && <span class="ad-tag yellow">{p.owner ? 'ägare' : ROLES[p.role]}</span>}
-                    {p.bannedUntil && <span class="ad-tag red">avstängd</span>}
-                    <small>{p.kind === 'guest' ? 'gäst' : 'konto'} · {p.online ? 'inne nu' : `sågs ${when(p.lastSeen)}`}{p.pid === me.pid ? ' · du' : ''}</small>
-                    {p.bannedUntil && <small>{p.bannedUntil > 7e9 ? 'för gott' : `till ${when(p.bannedUntil)}`}: {p.bannedWhy}</small>}
-                </div>
-                {may && <div class="ad-row">
-                    {ban && p.bannedUntil && <button class="ad-btn" disabled={ui.busy} onClick={() => tell('/unban', { pid: p.pid }, `${p.name} får komma in igen.`)}>Släpp in</button>}
-                    {ban && <button class="ad-btn" onClick={() => show(p, 'ban')}>{p.bannedUntil ? 'Ändra' : 'Stäng av'}</button>}
-                    <button class="ad-btn" onClick={() => show(p, 'rename')}>Ta bort namnet</button>
-                    {me.role === 'admin' && (p.kind === 'account' || p.role) && <button class="ad-btn" onClick={() => show(p, 'role')}>Roll</button>}
-                </div>}
-                {form(p)}
-            </li>
-        );
-    };
-    const players = (list: AdminPlayer[], none: string) => list.length ? <ul class="ad-list">{list.map(player)}</ul> : <p class="ad-none">{none}</p>;
 
     const notes = (list: Note[]) => list.length ? (
-        <ul class="ad-list">{list.map((n) => (
-            <li class="ad-item" key={n.id}>
-                <div class="ad-who"><b>{n.author}</b><small>{when(n.at / 1000)}</small><p class="ad-text">{n.text}</p></div>
+        <ul class="ad-grid notes">{list.map((n) => (
+            <li class="ad-card ad-lapp" key={n.id}>
+                <b>{n.author}</b><small>{when(n.at)}</small><p class="ad-text">{n.text}</p>
                 <div class="ad-row">
                     {ui.taking === n.id
-                        ? <><button class="ad-btn red" disabled={ui.busy} onClick={() => tell('/note', { id: n.id }, 'Lappen är borta.')}>Ta ner den för gott</button><button class="ad-btn" onClick={shut}>Avbryt</button></>
-                        : <button class="ad-btn" onClick={() => { shut(); ui.taking = n.id; }}>Ta ner</button>}
+                        ? <><button class="ad-btn red" disabled={ui.busy} onClick={() => tell('/note', { id: n.id }, 'Lappen är borta.')}>Ta ner för gott</button><button class="ad-btn" onClick={() => { ui.taking = ''; }}>Avbryt</button></>
+                        : <button class="ad-btn" aria-label={`Ta ner lappen av ${n.author}`} onClick={() => { ui.taking = n.id; }}>Ta ner</button>}
                 </div>
             </li>
         ))}</ul>
-    ) : <p class="ad-none">Inga lappar.</p>;
+    ) : <section class="ad-card"><p class="ad-none">Inga lappar.</p></section>;
 
-    const body = (v: AdminView) => {
-        switch (ui.tab) {
-            case 'online': return v.online ? players(v.online, 'Ingen är inne just nu.') : <p class="ad-none">Spelservern svarar inte.</p>;
-            case 'search': return <>
-                <form class="ad-search" onSubmit={(e: Event) => { e.preventDefault(); void work(look); }}>
+    const online = (v: AdminView) => {
+        const on = v.online, guests = on?.filter((p) => kindOf(p) === 'gäst').length ?? 0;
+        return !on ? 'Spelservern svarar inte' : `${on.length} spelare är inne: ${on.length - guests} ${on.length - guests === 1 ? 'konto' : 'konton'} och ${guests} ${guests === 1 ? 'gäst' : 'gäster'}`;
+    };
+    const body = (v: AdminView, counts: Counts) => {
+        const top = (sub: string, beside = true) => head({ page: ui.page, admin: admin(), sub, counts, beside: beside ? findBox(find) : undefined });
+        switch (ui.page) {
+            case 'home': return <Overview view={v} reports={ui.reports} find={find} />;
+            case 'online': return <>{top(online(v))}{messages()}{v.online ? table('online', v.online, 'Ingen är inne just nu.') : <section class="ad-card"><p class="ad-none">Spelservern svarar inte.</p></section>}</>;
+            case 'search': return <>{top('Hitta en spelare, också den som inte är inne just nu', false)}
+                <form class="ad-search" role="search" onSubmit={(e: Event) => { e.preventDefault(); shut(); void work(look); }}>
                     <input type="search" name="q" placeholder="Namn eller spelar-id" aria-label="Namn eller spelar-id" value={ui.query} onInput={(e: Event) => { ui.query = (e.target as HTMLInputElement).value; }} />
-                    <button class="ad-btn yellow" type="submit" disabled={ui.busy}>Sök</button>
+                    <button class="ad-btn main" type="submit" disabled={ui.busy}>Sök</button>
                 </form>
-                {ui.found && players(ui.found, 'Ingen heter så.')}
+                {messages()}
+                {ui.found && <>{ui.found.length > 0 && <h2>{ui.found.length} spelare{ui.found.length === 50 ? ', de senaste som var inne' : ''}</h2>}{table('found', ui.found, 'Ingen heter så.')}</>}
             </>;
-            case 'banned': return players(v.banned, 'Ingen är avstängd.');
-            case 'notes': return notes(v.notes);
-            case 'reports': return <Reports lost={() => void load()} />;
-            // (signed out meanwhile: `load` says so)
-            case 'server': return <Server lost={() => void load()} />;
-            case 'load': return <Load online={v.online ?? []} busy={ui.busy} send={(path, body, said) => work(() => send(path, body, said))} lost={() => void load()} />;
-            case 'dev': return v.me.role === 'admin' ? <Develop lost={() => void load()} /> : <p class="ad-none">Bara för admins.</p>;
-            case 'staff': return players(v.staff ?? [], 'Ingen.');
-            case 'log': return v.log?.length ? (
-                <ul class="ad-list">{v.log.map((l) => (
-                    <li class="ad-item"><div class="ad-who"><span><b>{l.byName}</b> {ACTS[l.act]} <b>{l.name}</b></span><small>{when(l.at)}</small>{l.detail && <p class="ad-text">{l.detail}</p>}</div></li>
-                ))}</ul>
-            ) : <p class="ad-none">Inget har hänt än.</p>;
+            case 'banned': return <>{top(v.banned.length ? `${v.banned.length} spelare får inte komma in just nu` : 'Alla får komma in')}{messages()}{table('banned', v.banned, 'Ingen är avstängd.')}
+                <p class="ad-sub-text ad-foot-text">En moderator stänger av i högst sju dygn. Bara en admin stänger av för gott, och kan ändra en avstängning som någon annan har gjort.</p></>;
+            case 'reports': return <>{top('Det spelare har anmält, det nyaste först. Sparas i ett år.')}{messages()}{ui.reportsError && <p class="ad-error" role="alert">{ui.reportsError}</p>}{ui.reportsCame ? reports(ui.reports, find) : !ui.reportsError && <p class="ad-none">Hämtar …</p>}</>;
+            case 'notes': return <>{top(`${v.notes.length} ${v.notes.length === 1 ? 'lapp' : 'lappar'} sitter uppe på Idéväggen`)}{messages()}{notes(v.notes)}</>;
+            case 'server': return <Server admin={admin()} />;
+            case 'load': return <>{top('Låt testspelare gå runt i stan och se vad servern klarar', false)}{messages()}<Load online={v.online ?? []} busy={ui.busy} send={(path, body, said) => work(() => send(path, body, said))} lost={lost} /></>;
+            // (one component for the three, so a card opened or a filter set stays between them)
+            case 'dev': case 'epics': case 'pulls': return <Develop page={ui.page} lost={lost} />;
+            case 'staff': {
+                const staff = v.staff ?? [];
+                return <>{top(`${staff.length} ${staff.length === 1 ? 'person' : 'personer'} håller ordning i stan`, false)}{messages()}
+                    <div class="ad-grid wide top">{table('staff', staff, 'Ingen.')}
+                        <div class="ad-stack">
+                            <section class="ad-card"><h2>En moderator kan</h2><ul class="ad-lines"><li>Stänga av i högst sju dygn</li><li>Ta bort namn</li><li>Ta ner lappar</li></ul></section>
+                            <section class="ad-card"><h2>En admin kan också</h2><ul class="ad-lines"><li>Stänga av för gott</li><li>Ge och ta bort roller</li><li>Se loggen, köra test och använda Dev</li></ul></section>
+                        </div>
+                    </div>
+                    <p class="ad-sub-text ad-foot-text">Ge någon en roll genom att söka upp spelaren under <a href={PAGES.search.hash}>Sök</a>. Du bekräftar med din passkey.</p></>;
+            }
+            case 'log': return <>{top('Det som personalen har gjort. Sparas i ett år.', false)}{log(v.log ?? [])}</>;
         }
     };
+    const messages = () => <>
+        {ui.note && <p class="ad-note" role="status">{ui.note}</p>}
+        {ui.error && !ui.picked && !ui.again && <p class="ad-error" role="alert">{ui.error}</p>}
+    </>;
 
     return () => {
         const v = ui.view;
         if (!v) return <Gate title="Ordning i stan" who="För moderatorer och admins." state={{ gate: ui.gate, text: ui.gateText }} load={load} />;
-        const count: Partial<Record<Tab, number>> = { online: v.online?.length, banned: v.banned.length, notes: v.notes.length };
+        const counts: Counts = { online: v.online?.length, banned: v.banned.length, reports: newReports(ui.reports).length, notes: v.notes.length };
         return (
-            <main class={ui.tab === 'dev' ? 'ad-page dv-page' : 'ad-page'}>
-                <header class="ad-head"><h1>Ordning i stan</h1><span>{v.me.name}, {ROLES[v.me.role]}</span><a href="/">Till Älmhult</a>{v.me.role === 'admin' && <a class="ad-foto" href="/foto/">Fotojobb</a>}</header>
-                <nav class="ad-tabs" aria-label="Delar">
-                    {TABS.filter(([t]) => v.me.role === 'admin' || !ADMIN_TABS.includes(t)).map(([t, label]) => (
-                        <button class={ui.tab === t ? 'on' : ''} aria-current={ui.tab === t ? 'page' : undefined} onClick={() => { shut(); ui.tab = t; ui.note = ''; ui.error = ''; history.replaceState(null, '', t === 'dev' ? DEV_HASH : location.pathname); }}>{label}{count[t] ? <i>{count[t]}</i> : null}</button>
-                    ))}
-                </nav>
-                {ui.note && <p class="ad-note" role="status">{ui.note}</p>}
-                {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
-                {ui.again && <div class="ad-form ad-again">
-                    <p>Det här går inte att göra av misstag: bekräfta att det är du.</p>
-                    <div class="ad-row"><button class="ad-btn yellow" disabled={ui.busy} onClick={confirm}>Bekräfta med passkey</button><button class="ad-btn" onClick={() => { ui.again = null; }}>Avbryt</button></div>
-                </div>}
-                {body(v)}
-            </main>
+            <div class="ad-app">
+                <Menu page={ui.page} me={v.me} owner={!!v.staff?.some((p) => p.pid === v.me.pid && p.owner)} counts={counts} />
+                <main class="ad-main">{body(v, counts)}</main>
+                {ui.again && <div class="ad-modal"><section class="ad-card ad-again" role="dialog" aria-modal="true" aria-label="Bekräfta att det är du">
+                    <h2>Bekräfta att det är du</h2>
+                    <p>Det här går inte att göra av misstag: visa din passkey en gång till.</p>
+                    {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
+                    <div class="ad-row"><button class="ad-btn main" disabled={ui.busy} onClick={confirm}>Bekräfta med passkey</button><button class="ad-btn" onClick={() => { ui.again = null; ui.error = ''; }}>Avbryt</button></div>
+                </section></div>}
+            </div>
         );
     };
 });

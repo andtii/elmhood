@@ -9,9 +9,9 @@ import { niceTop, type Point } from '../chart/curve.ts';
 import { copy } from '../copy.ts';
 import { poll } from '../net/poll.ts';
 import { get, type Got } from './api.ts';
+import { when } from './when.ts';
 
 const EVERY = 5000;
-const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export type LoadProps = {
     online: AdminPlayer[];
@@ -40,17 +40,20 @@ export const Load = component<LoadProps>((ctx) => {
     };
     const value = (e: Event) => (e.target as HTMLInputElement).value;
 
-    const form = (saved: Setup[]) => {
-        const s = setup(), why = typeof s === 'string' ? s : '', cost = typeof s === 'string' ? null : estimate(s);
-        return <>
-            {saved.length > 0 && <section class="ad-card">
-                <h3>Sparade test</h3>
+    const kept = (saved: Setup[]) => saved.length > 0 && (
+<section class="ad-card">
+                <h2>Sparade test</h2>
                 <ul class="ad-saved">{saved.map((o) => (
                     <li key={o.name}><span><b>{o.name}</b> {o.players} spelare i {o.minutes} min, {whereText(o.at)}</span>
                         <span class="ad-row"><button class="ad-btn" onClick={() => use(o)}>Välj</button><button class="ad-btn" disabled={ctx.props.busy} aria-label={`Ta bort ${o.name}`} onClick={() => void send('/load/forget', { name: o.name }, `${o.name} är borttaget.`)}>Ta bort</button></span></li>
                 ))}</ul>
-            </section>}
+            </section>
+    );
+    const form = () => {
+        const s = setup(), why = typeof s === 'string' ? s : '', cost = typeof s === 'string' ? null : estimate(s);
+        return <>
             <form class="ad-card ad-form ad-load" onSubmit={(e: Event) => { e.preventDefault(); if (typeof s !== 'string') void send('/load/start', { setup: s }, 'Testet är startat.'); }}>
+                <h2>Nytt test</h2>
                 <label>Vad ska testet heta?<input name="name" maxLength={40} value={f.name} onInput={(e: Event) => { f.name = value(e); }} /></label>
                 <label>Antal testspelare<input name="players" type="number" inputMode="numeric" min={1} max={MOST.players} value={String(f.players)} onInput={(e: Event) => { f.players = Number(value(e)); }} /></label>
                 <label>Hur många minuter?<input name="minutes" type="number" inputMode="numeric" min={1} max={MOST.minutes} value={String(f.minutes)} onInput={(e: Event) => { f.minutes = Number(value(e)); }} /></label>
@@ -73,7 +76,7 @@ export const Load = component<LoadProps>((ctx) => {
                 <p class="ad-cost">Kryssa ur det för att se hela testet också när servern inte hinner med. Låt dem komma 10 i minuten för att se vid hur många det händer.</p>
                 {cost ? <p class="ad-cost">{costText(cost)}</p> : <p class="ad-why" role="status">{why}</p>}
                 <div class="ad-row">
-                    <button class="ad-btn yellow" type="submit" disabled={ctx.props.busy || !!why}>{ctx.props.busy ? 'Ett ögonblick …' : 'Starta testet'}</button>
+                    <button class="ad-btn main" type="submit" disabled={ctx.props.busy || !!why}>{ctx.props.busy ? 'Ett ögonblick …' : 'Starta testet'}</button>
                     <button class="ad-btn" type="button" disabled={ctx.props.busy || typeof setup(true) === 'string'} onClick={() => { const k = setup(true); if (typeof k !== 'string') void send('/load/keep', { setup: k }, `${k.name} är sparat.`); }}>Spara till en annan gång</button>
                 </div>
                 <details><summary>Vad händer?</summary><p>Testspelarna ansluter som vanliga spelare och går, springer och cyklar i stan. Alla som är inne ser dem. De heter ”Test” och ett nummer, pratar inte och räknas inte som spelare. Testet stannar när tiden är ute, när du stoppar det och innan servern startas om. Det stannar också av sig själv om i {STRAIN.seconds} sekunder var femte uppdatering är sen, det spelarna får veta kommer mer än {STRAIN.snapshots} ms sent eller minnet är fullt till {percent(STRAIN.memory)}.</p></details>
@@ -89,13 +92,13 @@ export const Load = component<LoadProps>((ctx) => {
     };
     const earlier = (runs: RunHead[]) => (
         <section class="ad-card">
-            <h2 class="ad-h2">Tidigare test</h2>
-            <p class="ad-sub">Kryssa för ett test för att se det igen, eller två för att jämföra dem.</p>
+            <h2>Tidigare test</h2>
+            <p class="ad-sub-text">Kryssa för ett test för att se det igen, eller två för att jämföra dem.</p>
             <ul class="ad-saved">{runs.map((r) => (
                 <li key={r.id}><label class="ad-tick"><input type="checkbox" checked={ui.picked.includes(r.id)} onChange={() => pick(r.id)} />
-                    <span><b>{r.setup.name}</b> {day.format(r.started)}<br />{r.setup.players} spelare, {whereText(r.setup.at)}. {r.first ? `Ansträngd med ${r.first.here} inne` : 'Aldrig ansträngd'}, {whyText(r)}.</span></label></li>
+                    <span><b>{r.setup.name}</b> {when(r.started)}<br />{r.setup.players} spelare, {whereText(r.setup.at)}. {r.first ? `Ansträngd med ${r.first.here} inne` : 'Aldrig ansträngd'}, {whyText(r)}.</span></label></li>
             ))}</ul>
-            <div class="ad-row"><button class="ad-btn yellow" disabled={!ui.picked.length} onClick={() => void look()}>{ui.picked.length === 2 ? 'Jämför' : 'Visa'}</button></div>
+            <div class="ad-row"><button class="ad-btn main" disabled={!ui.picked.length} onClick={() => void look()}>{ui.picked.length === 2 ? 'Jämför' : 'Visa'}</button></div>
         </section>
     );
     const take = async (key: string, runs: Run[]) => {
@@ -111,20 +114,20 @@ export const Load = component<LoadProps>((ctx) => {
         const pair = (title: string, v: (x: Row, r: Run) => number, show: (v: number) => string) => {
             const top = niceTop(Math.max(...[a, b].map((r) => most(r.rows, (x) => v(x, r)))));
             return (
-                <section class="ad-card" key={title}><h3>{title}</h3>{[a, b].map((r, i) => <>
-                    <p class="ad-sub">{i + 1}. {r.setup.name}</p>
+                <section class="ad-card" key={title}><h2>{title}</h2>{[a, b].map((r, i) => <>
+                    <p class="ad-sub-text">{i + 1}. {r.setup.name}</p>
                     <Curve label={`${title}, ${r.setup.name}.`} points={r.rows.map((x): Point => [x.at * 1000, v(x, r) < 0 ? null : v(x, r)])} from={0} to={long * 1000} gap={4 * EVERY} show={show} time={(t) => clockOf(t / 1000)} top={top} />
                 </>)}</section>
             );
         };
         return <>
             <section class="ad-card ad-beside">
-                <h2 class="ad-h2">Två test bredvid varandra</h2>
+                <h2>Två test bredvid varandra</h2>
                 <div class="ad-scroll"><table>
-                    <thead><tr><th></th>{[a, b].map((r, i) => <th>{i + 1}. {r.setup.name}<br />{day.format(r.started)}</th>)}</tr></thead>
+                    <thead><tr><th></th>{[a, b].map((r, i) => <th>{i + 1}. {r.setup.name}<br />{when(r.started)}</th>)}</tr></thead>
                     <tbody>{beside(a, b).map((x) => <tr key={x.label} class={x.same ? '' : 'differs'}><th scope="row">{x.label}</th><td>{x.a}</td><td>{x.b}</td></tr>)}</tbody>
                 </table></div>
-                <p class="ad-sub">Det som skiljer är i fetstil. De första {SETTLE} sekunderna räknas inte i det som är ”som mest”.</p>
+                <p class="ad-sub-text">Det som skiljer är i fetstil. De första {SETTLE} sekunderna räknas inte i det som är ”som mest”.</p>
                 {copier([a, b])}
             </section>
             <div class="ad-cards">
@@ -144,7 +147,7 @@ export const Load = component<LoadProps>((ctx) => {
             const big = going ? known(now && pick(now), show) : known(peak, show);
             return (
                 <section class="ad-card" key={title}>
-                    <h3>{title}</h3><p class="ad-num">{going ? big : `som mest ${big}`}</p><p class="ad-sub">{sub}</p>
+                    <h2>{title}</h2><p class="ad-num">{going ? big : `som mest ${big}`}</p><p class="ad-sub-text">{sub}</p>
                     <Curve label={`${title} under testet, ${going ? 'nu' : 'som mest'} ${big}.`} points={points} from={r.started} to={r.started + full * 1000} gap={4 * EVERY} show={show} time={(t) => clockOf((t - r.started) / 1000)} limit={limit} top={top ?? niceTop(Math.max(limit?.at ?? 0, peak))} />
                 </section>
             );
@@ -177,7 +180,7 @@ export const Load = component<LoadProps>((ctx) => {
                 {going && !r.why && <div class="ad-row"><button class="ad-btn red" disabled={ctx.props.busy} onClick={() => void send('/load/stop', {}, 'Testet är stoppat och alla testspelare har gått.')}>Stoppa testet</button></div>}
             </section>
             {r.rows.length > 0 && (going ? curves() : <details class="ad-card ad-curves"><summary>Kurvorna</summary>{curves()}</details>)}
-            {!going && <p class="ad-sub">Version {r.commit || 'okänd'}. Servern skickade {sentText(r.sent)} till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
+            {!going && <p class="ad-sub-text">Version {r.commit || 'okänd'}. Servern skickade {sentText(r.sent)} till testet.{r.errors > 0 ? ` Servern sa nej ${r.errors} gånger: ${r.error}` : ''}</p>}
             {r.rows.length > 0 && copier([r])}
         </>;
     };
@@ -186,10 +189,9 @@ export const Load = component<LoadProps>((ctx) => {
         const v = ui.view;
         if (!v) return <p class="ad-none">{ui.error || 'Ett ögonblick …'}</p>;
         return (
-            <div class="ad-server">
+            <div class="ad-stack">
                 {ui.error && <p class="ad-error" role="alert">{ui.error}</p>}
-                {v.going ? result(v.run!, true) : <>{v.run && <>{result(v.run, false)}<h2 class="ad-h2">Nytt test</h2></>}{form(v.setups)}
-                    {v.runs.length > 0 && earlier(v.runs)}
+                {v.going ? result(v.run!, true) : <>{v.run && <>{result(v.run, false)}</>}<div class="ad-grid wide top">{form()}<div class="ad-stack">{kept(v.setups)}{v.runs.length > 0 && earlier(v.runs)}</div></div>
                     {ui.open.length === 1 && result(ui.open[0]!, false)}
                     {ui.open.length === 2 && compare(ui.open[0]!, ui.open[1]!)}</>}
             </div>

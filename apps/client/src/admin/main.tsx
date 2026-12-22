@@ -1,5 +1,7 @@
-import '@fontsource/nunito/latin-400.css';
-import '@fontsource/nunito/latin-600.css';
+import '@fontsource/schibsted-grotesk/latin-400.css';
+import '@fontsource/schibsted-grotesk/latin-500.css';
+import '@fontsource/schibsted-grotesk/latin-600.css';
+import '@fontsource/schibsted-grotesk/latin-700.css';
 import './admin.css';
 import '../develop/develop.css';
 import { defineApp } from 'sigx';
