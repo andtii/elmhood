@@ -131,6 +131,7 @@ import { drawing, probeHooks } from './probeFront.ts';
 import { mapState, roster } from './map/store.ts';
 import { mapProbe } from './map/Map.tsx';
 import { redrawn } from './world/redraw.ts';
+import { skyLight } from './sky/Sky.tsx';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
@@ -353,6 +354,8 @@ export function installProbe() {
         },
         addTrain,
         sky: (q: string) => setOverrides(q),
+        /** the image-based light is still another sky's (it is baked every 3 s at most) */
+        skyDue: () => skyLight.due(),
         tune: (id: string) => tune(id),
         ambience: () => {
             const a = ambienceProbe.engine;

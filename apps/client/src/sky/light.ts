@@ -129,10 +129,13 @@ export function litShare(hour: number): number {
 /** Has the light changed so much since `was` that the image-based light should be baked again? */
 export class BakedLook {
     private v: number[] | null = null;
+    private now(sun: number, l: Light) { return [sun / 0.8, l.zenith.r * 40, l.horizon.r * 40, l.horizon.b * 40, l.grey * 12]; }
+    /** Is it so? */
+    differs(sun: number, l: Light): boolean { return !this.v || this.now(sun, l).some((x, i) => Math.abs(x - this.v![i]) >= 1); }
+    /** Is it so, and if it is: baked now. */
     changed(sun: number, l: Light): boolean {
-        const now = [sun / 0.8, l.zenith.r * 40, l.horizon.r * 40, l.horizon.b * 40, l.grey * 12];
-        if (this.v && now.every((x, i) => Math.abs(x - this.v![i]) < 1)) return false;
-        this.v = now;
+        if (!this.differs(sun, l)) return false;
+        this.v = this.now(sun, l);
         return true;
     }
 }
