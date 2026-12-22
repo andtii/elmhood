@@ -50,6 +50,17 @@ test('the junctions stay', () => {
   assert.ok(nearestOnSeg(15, -(need - 1.5), pts[Math.floor(pts.length / 2) - 1]!, pts[Math.floor(pts.length / 2)]!).d < 0.3);
 });
 
+test('it never jerks from side to side: no bend over 25 degrees, whatever stands on both sides', () => {
+  let seed = 7;
+  const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const across = [box(20, 1.2, 40, 9), box(40.8, -9, 60, -1.2)];
+  for (let n = 0; n < 200; n++) {
+    const houses = n ? Array.from({ length: 6 }, () => { const x = chance() * 90, z = 1 + chance() * 3, l = 3 + chance() * 15; return chance() < 0.5 ? box(x, z, x + l, z + 8) : box(x, -z - 8, x + l, -z); }) : across;
+    const pts = offHouses(street(), houses), way = (i: number) => Math.atan2(pts[i]![1] - pts[i - 1]![1], pts[i]![0] - pts[i - 1]![0]);
+    for (let i = 1; i < pts.length; i++) for (let j = i + 1; j < pts.length && pts[j - 1]![0] - pts[i]![0] < 2; j++) assert.ok(Math.abs(way(j) - way(i)) < (25 * Math.PI) / 180, `${n}: ${JSON.stringify(pts)}`);
+  }
+});
+
 /** Houses a car still touches; the list only gets shorter. Five stand by short cross pieces between two houses, where the
  *  turn at the junction cuts the corner; Almgårdsvägen's two are 2.4 m from each other in the map; one is by Oxtorget's turn. */
 const LEFT = new Set(['w1086056118', 'w1086056119', 'w1086056155', 'w1086057286', 'w1086057287', 'w552103043', 'w552103046', 'w1408888414']);

@@ -14,6 +14,8 @@ export const CAR = 1, AIR = 0.5;
 /** Back on the map's line within this (m), and where a junction is nearer than NODE, before it. */
 const EASE = 12, NODE = 5;
 const STEP = 1;
+/** It goes aside by no more than this a metre: between two houses across from each other's ends it would jerk from side to side. */
+const SLOPE = 0.2;
 /** A line that would move less than this stays (m). */
 const LEAST = 0.2;
 /** The game's cars keep off these (packages/traffic). */
@@ -61,11 +63,17 @@ export function offHouses(e: Pick<RoadEdge, 'way' | 'kind' | 'pts' | 'lanes' | '
   const room = (here: number, there: number) => (there === Infinity ? Infinity : there + here >= 2 * need ? there - need : Math.max(0, (there - here) / 2));
   const push = line.map((q) => (q.left < need && q.left <= q.right ? Math.min(need - q.left, room(q.left, q.right)) : q.right < need ? -Math.min(need - q.right, room(q.right, q.left)) : 0));
   if (!push.some((v) => Math.abs(v) >= LEAST)) return pts;
-  const moved = line.map((q) => {
+  const eased = line.map((q) => {
     let v = 0;
     line.forEach((o, j) => { const w = push[j]! * smooth(1 - Math.abs(o.s - q.s) / EASE); if (Math.abs(w) > Math.abs(v)) v = w; });
     v = v > 0 ? Math.min(v, Math.max(0, room(q.left, q.right))) : Math.max(v, -Math.max(0, room(q.right, q.left)));
     return v * smooth(Math.min(q.s, s0 - q.s) / NODE);
+  });
+  const part = (v: number, sign: number) => Math.max(0, v * sign);
+  // (half a step off, as two neighbours on either side of the line share the step between them)
+  const moved = line.map((q, i) => {
+    const sign = Math.sign(eased[i]!);
+    return sign * eased.reduce((least, v, j) => Math.min(least, part(v, sign) + (j === i ? 0 : v * sign > 0 ? SLOPE * Math.abs(line[j]!.s - q.s) : SLOPE * (Math.abs(line[j]!.s - q.s) - STEP / 2))), Infinity);
   });
   const out: XZ[] = [];
   let run: XZ[] = [];
