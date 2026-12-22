@@ -68,6 +68,8 @@ export type Prepared = {
     between: Set<number>;
     /** the trips running on a date, as a set, once asked for */
     onDate: Map<number, Set<number>>;
+    /** from when to when each of them is on the road (Sched from and to, two numbers a trip, in tripsOn's order), once asked for */
+    spans: Map<number, number[]>;
     /** what the runs do at closed crossings, by the BusWaits that settled it (waits.ts) */
     met: Map<number, Map<string, Wait[]>>;
 };
@@ -136,6 +138,7 @@ export function prepare(tt: BusTimetable, made: Line[] = []): Prepared {
         away: new Set<number>(tt.away ?? []),
         between: new Set<number>(tt.between ?? []),
         onDate: new Map<number, Set<number>>(),
+        spans: new Map<number, number[]>(),
         met: new Map<number, Map<string, Wait[]>>(),
     };
 }
@@ -519,10 +522,11 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
         if (di == null) continue;
         const base = serviceBase(date), on = onSet(p, di);
         const tau = (t - base) / 1000;
-        for (const ti of tripsOn(p, di)) {
-            const sc = schedOf(p, ti);
-            if (tau < sc.from + DELAY_MIN || tau > sc.to + DELAY_MAX) continue;
-            const key = runKey(ti, date);
+        const trips = tripsOn(p, di), spans = spansOn(p, di);
+        for (let i = 0; i < trips.length; i++) {
+            // (most of the day's trips, every frame: so from the list, not from each one's schedule)
+            if (tau < spans[2 * i] + DELAY_MIN || tau > spans[2 * i + 1] + DELAY_MAX) continue;
+            const ti = trips[i], sc = schedOf(p, ti), key = runKey(ti, date);
             if (live.canceled.has(key)) continue;
             // (s behind the twins it follows)
             const behind = leadsOn(p, ti, on, date, live.canceled).length * TWIN_LAG, delay = delayAt(live, key, t) + behind;
@@ -542,6 +546,17 @@ export function runsAt(p: Prepared, t: number, live: Live, out: Run[] = []): Run
         if (run.tau >= sc.from && run.tau <= sc.to) out.push(run);
     }
     return out;
+}
+
+/** When the trips running on a date are on the road (Prepared.spans; cached). */
+function spansOn(p: Prepared, di: number): number[] {
+    let l = p.spans.get(di);
+    if (l === undefined) {
+        l = [];
+        for (const ti of tripsOn(p, di)) { const sc = schedOf(p, ti); l.push(sc.from); l.push(sc.to); }
+        p.spans.set(di, l);
+    }
+    return l;
 }
 
 /** The trips running on a date, as a set (cached). */

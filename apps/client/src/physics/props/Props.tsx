@@ -130,7 +130,7 @@ export const Props = component((ctx) => {
         stats.props = props.size;
     });
 
-    const m4 = new Matrix4(), pos = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), one = new Vector3(1, 1, 1);
+    const m4 = new Matrix4(), pos = new Vector3(), to = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), one = new Vector3(1, 1, 1);
     const n = new Map<PropKind, number>();
     useTimedFrame('föremål', () => {
         const a = alpha();
@@ -140,14 +140,13 @@ export const Props = component((ctx) => {
         const draw = (p: Prop) => {
             const i = n.get(p.kind)!;
             const mesh = grow(p.kind, i + 1);
-            const P = p.prev, C = p.curr;
-            pos.set(P[0] + (C[0] - P[0]) * a, P[1] + (C[1] - P[1]) * a, P[2] + (C[2] - P[2]) * a);
-            qa.set(P[3], P[4], P[5], P[6]); qb.set(C[3], C[4], C[5], C[6]);
-            qa.slerp(qb, a);
+            // (read from the lists by three.js: a number handed over is a new object, eleven a thing a frame)
+            pos.fromArray(p.prev).lerp(to.fromArray(p.curr), a);
+            qa.fromArray(p.prev, 3).slerp(qb.fromArray(p.curr, 3), a);
             mesh.setMatrixAt(i, m4.compose(pos, qa, one));
             n.set(p.kind, i + 1);
         };
-        const throws = (p: Prop) => Math.hypot(p.curr[0] - cam.x, p.curr[2] - cam.z) < THROWS;
+        const throws = (p: Prop) => { const dx = p.curr[0] - cam.x, dz = p.curr[2] - cam.z; return dx * dx + dz * dz < THROWS * THROWS; };
         for (const p of props.values()) if (throws(p)) draw(p);
         for (const k of KIND_LIST) throwing.set(k, n.get(k)!);
         for (const p of props.values()) if (!throws(p)) draw(p);
