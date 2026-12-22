@@ -71,8 +71,9 @@ export function shopCanopyFrame(m: MeshBuilder, f: LocalFrame, c: ShopCanopy, co
 /** All of a canopy: the frame, its edges, and the corrugated sheet on cross beams under it. */
 export function shopCanopy(m: MeshBuilder, f: LocalFrame, c: ShopCanopy, col: CanopyColours) {
     shopCanopyFrame(m, f, c, col);
-    for (const v of [c.v0, c.v1 - 0.06]) frameBox(m, f, c.u0, c.u1, v, v + 0.06, c.y, c.y + 0.3, col.edge);
-    for (const u of [c.u0, c.u1 - 0.06]) frameBox(m, f, u, u + 0.06, c.v0, c.v1, c.y, c.y + 0.3, col.edge);
+    // the edges stand 2 cm out from the roof they hide: in one plane with it they flickered
+    for (const [a, b] of [[c.v0 - 0.02, c.v0 + 0.06], [c.v1 - 0.06, c.v1 + 0.02]] as const) frameBox(m, f, c.u0 - 0.02, c.u1 + 0.02, a, b, c.y, c.y + 0.3, col.edge);
+    for (const [a, b] of [[c.u0 - 0.02, c.u0 + 0.06], [c.u1 - 0.06, c.u1 + 0.02]] as const) frameBox(m, f, a, b, c.v0 - 0.02, c.v1 + 0.02, c.y, c.y + 0.3, col.edge);
     for (let u = c.u0 + 0.6; u < c.u1; u += 0.6) frameBox(m, f, u - 0.1, u + 0.1, c.v0 + 0.06, c.v1 - 0.06, c.y + 0.12, c.y + 0.18, col.under);
-    for (const u of c.beams ?? c.posts) frameBox(m, f, u - 0.06, u + 0.06, c.v0, c.v1, c.y, c.y + 0.14, col.post);
+    for (const u of c.beams ?? c.posts) frameBox(m, f, u - 0.06, u + 0.06, c.v0 + 0.06, c.v1 - 0.06, c.y, c.y + 0.14, col.post);
 }
