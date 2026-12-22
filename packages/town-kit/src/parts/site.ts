@@ -4,6 +4,7 @@ import { LocalFrame } from '../hand.ts';
 import { MeshBuilder } from '../mesh-builder.ts';
 import type { GenBuilding } from '../types.ts';
 import { footprintUV } from './footprint-uv.ts';
+import { lowestRound } from './lowest-round.ts';
 import { ringWalls } from './ring-walls.ts';
 import { SignSheet } from './sign-sheet.ts';
 import { Signs } from './signs.ts';
@@ -21,7 +22,7 @@ export function makeSite(g: GenBuilding, heightAt: (x: number, z: number) => num
     /** ground height at (u, v) above the base */
     const ground = (u: number, v: number) => { const [x, , z] = f.P(u, v, 0); return heightAt(x, z) - g.base; };
     /** a little below the lowest ground round the footprint: where walls start */
-    const low = Math.min(...ring.map(([u, v]) => ground(u, v))) - 0.4;
+    const low = lowestRound(ring, ground) - 0.4;
     /** the wall of the footprint nearest to a world point, and where along it that point is */
     const near = (x: number, z: number, list = walls) => {
         let best = list[0], at = 0, d = Infinity;
