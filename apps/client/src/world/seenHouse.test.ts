@@ -186,6 +186,14 @@ describe('the garden before it', () => {
         expect(laid.length).toBeGreaterThan(0);
         expect(Math.min(...laid.map((p) => p[0]))).toBeGreaterThan(10);
     });
+    it('follows the edge of a turning circle where it runs steeply out', () => {
+        const t = tile(seen({ garden: { street: [{ wall: 0.4, colour: '#8d8a80', m: 1 }] } })), round = Array.from({ length: 48 }, (_, i): XZ => [14 + 8 * Math.cos((i * Math.PI) / 24), 27 + 8 * Math.sin((i * Math.PI) / 24)]);
+        const laid = planGardens({ ...t, roads: [], areas: [{ id: 'fix:turning', kind: 'parking', ring: round }] })[0]!.fences.filter((f) => f.laid);
+        expect(laid.length).toBeGreaterThan(3);
+        // (no piece of it comes out on the asphalt)
+        const deepest = Math.max(...laid.flatMap(({ pts: [p, q] }) => [0.25, 0.5, 0.75].map((k) => 8 - Math.hypot(p![0] + (q![0] - p![0]) * k - 14, p![1] + (q![1] - p![1]) * k - 27))));
+        expect(deepest).toBeLessThan(0);
+    });
     it('has nothing in it that was not seen, and what was seen where it was', () => {
         const { g, t } = plan({ plants: [[-3, 2, 'thuja', 5.5], [2, 1, 'fruit', 4], [5, 3, 'stone', 0.7]] });
         expect(g.fences.filter((f) => f.pts.some((p) => p[1] > 15))).toEqual([]);

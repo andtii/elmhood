@@ -126,7 +126,12 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
             const thick = halfThick(line), n = Math.max(1, Math.ceil((a1 - a0) / 3));
             // off the street, and behind its pavement where it has one; what stands behind another thing is as far behind it there
             const at = (a: number) => f.at(a, way.out(a) - clear(a, thick + 0.25, thick) - o);
-            for (let i = 0; i < n; i++) out.fences.push({ ...line, laid: true, v: r('fv'), pts: [at(a0 + ((a1 - a0) * i) / n), at(a0 + ((a1 - a0) * (i + 1)) / n)] });
+            // (where the edge runs steeply out, round a turning circle, a piece as wide would cut across it: shorter ones follow it)
+            const lay = (p0: number, p1: number): void => {
+                const p = at(p0), q = at(p1), mid = (p0 + p1) / 2;
+                if (p1 - p0 > STEP && Math.hypot(p[0] - q[0], p[1] - q[1]) > 3.5) { lay(p0, mid); lay(mid, p1); } else out.fences.push({ ...line, laid: true, v: r('fv'), pts: [p, q] });
+            };
+            for (let i = 0; i < n; i++) lay(a0 + ((a1 - a0) * i) / n, a0 + ((a1 - a0) * (i + 1)) / n);
         };
         if (line) along(line, 0);
         if ('behind' in it && it.behind) along({ kind: 'hedge', h: it.behind }, behindOf(it));
