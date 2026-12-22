@@ -1,7 +1,7 @@
 // Shared parts for the hand-detailed buildings of tile +1_+1. What @elmhood/town-kit has is
 // re-exported from here, so a building in this tile imports from this file only.
 import { Color, Group, Mesh } from 'three';
-import { CladWall, LocalFrame, MeshBuilder, SignSheet, createBuildingMaterial, footprintUV, frameBox, glaze, type GenBuilding, type TileWall } from '@elmhood/town-kit';
+import { lowestRound, CladWall, LocalFrame, MeshBuilder, SignSheet, createBuildingMaterial, footprintUV, frameBox, glaze, type GenBuilding, type TileWall } from '@elmhood/town-kit';
 export { CladWall, SignSheet, TileWall, awning, balcony, barRail, barrel, clipU, downpipe, flatRoof, frenchRail, glaze, hipRoof, mansard, steps, wallFan } from '@elmhood/town-kit';
 
 export type UV = [number, number];
@@ -19,7 +19,7 @@ export class Site {
     constructor(readonly g: GenBuilding, private readonly heightAt: HeightAt) {
         this.f = LocalFrame.of(g);
         this.ring = footprintUV(g);
-        this.low = Math.min(...this.ring.map(([u, v]) => this.ground(u, v))) - 0.4;
+        this.low = lowestRound(this.ring, (u, v) => this.ground(u, v)) - 0.4;
     }
     /** Ground height at (u, v), above the base. */
     ground = (u: number, v: number) => { const [x, , z] = this.f.P(u, v, 0); return this.heightAt(x, z) - this.g.base; };

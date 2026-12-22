@@ -174,7 +174,7 @@ export function buildYards(solid: MeshBuilder, soft: MeshBuilder, summer: MeshBu
     bikeRack(soft, heightAt, 266.6, -418.2, 0.98, 0.17, 7);
     sandPit(by(276.5, -421.5, 0.98, 0.17), 1.1);
     // ---- Skolgatan 4B and the yellow house ----
-    beds(by(357.6, -496.3, 0.05, 1), 3);
+    beds(by(360.5, -503.6, 0.05, 1), 3); // (behind the garage, clear of its gate)
     cafeTable(on(355.2, -490.6, 0.05, 1), WHITE, true);
     trampoline(on(360.6, -488.9));
     compost(on(363.5, -497, 1, 0));
