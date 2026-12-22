@@ -11,9 +11,10 @@ import type { HouseLook } from './house-look.ts';
 import { wallsOf } from './block-details.ts';
 import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
 import { chance } from './house-look.ts';
-import { bayWidth } from './facade.ts';
+import { FacadeStyle, bayWidth } from './facade.ts';
 import { awning } from './parts/awning.ts';
 import { barRail } from './parts/bar-rail.ts';
+import { wallFan } from './parts/wall-fan.ts';
 import { Wall } from './hand.ts';
 import { depthBehind, type OpenWing } from './house-extras.ts';
 
@@ -42,6 +43,8 @@ export type Opening = {
   panes?: number;
   /** a bar across a window too */
   bars?: boolean;
+  /** a round window, as wide as `w` (and no higher than `h`); `half`: only its upper half, flat below */
+  round?: true | 'half';
   /** an awning over it, in this colour */
   awning?: string;
   /** of several doors, the one that is the front door (else the first in the wall set back, or in the front) */
@@ -182,7 +185,20 @@ export function openHoles(b: GenBuilding, placed: readonly Placed[], ground?: (x
   return out;
 }
 
-const STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2');
+const STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2'), BLACK = new Color(0, 0, 0);
+
+/** A round window or the upper half of one: a disc of a casing with the glass on it. */
+function drawRound(w: Wall, a: number, y: number, o: Opening, trim: Color, seed: number) {
+  const half = o.round === 'half', r = Math.min(o.w / 2, half ? o.h : o.h / 2), cy = half ? y : y + r, from = half ? 0 : -Math.PI, n = half ? 8 : 16, R = r + CASING;
+  wallFan(w, a, cy, R, from, Math.PI, 0.045, trim, n);
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [i, i + 1].map((j) => from + ((Math.PI - from) * j) / n) as [number, number], mid = (p + q) / 2;
+    const on = (t: number, out: number) => w.at(a + R * Math.cos(t), cy + R * Math.sin(t), out);
+    w.m.quad(on(p, 0), on(q, 0), on(q, 0.045), on(p, 0.045), trim, w.f.N(w.tu * Math.cos(mid), w.tv * Math.cos(mid), Math.sin(mid)));
+  }
+  wallFan(w, a, cy, r, from, Math.PI, 0.066, BLACK, n, (x, h) => [(x - a + r) / (2 * r), (h - cy + r) / (2 * r), 0, 0, FacadeStyle.Glass, 0, 0, seed]);
+  if (half) w.block(a - R - 0.02, a + R + 0.02, y - CASING, y, 0, 0.08, trim);
+}
 
 function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number) {
   const { a, y, o, wall } = p, w = p.deep ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -p.deep), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
@@ -191,6 +207,7 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
     w.block(a - hw, a + hw, y, top, 0, 0.05, col);
     for (const [x0, x1, y0, y1] of [[a - hw, a + hw, y, y + 0.05], [a - hw, a + hw, top - 0.05, top], [a - hw, a - hw + 0.05, y, top], [a + hw - 0.05, a + hw, y, top]] as const) w.rect(x0, x1, y0, y1, 0.07, line);
   } else {
+    if (kind === 'window' && o.round) return drawRound(w, a, y, o, look.trim, chance(b.id, `op${k}`));
     w.block(a - hw - CASING, a + hw + CASING, kind === 'window' ? y - CASING : y, top + CASING, 0, 0.045, look.trim);
     if (kind === 'window') {
       const n = o.panes ?? 1, seed = chance(b.id, `op${k}`);
