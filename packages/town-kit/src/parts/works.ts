@@ -95,6 +95,8 @@ export function works(s: Site, o: WorksOptions) {
     const fl = o.floor ?? Math.round((s.ring.reduce((t, [u, v]) => t + s.ground(u, v), 0) / s.ring.length) * 10) / 10;
     const f = new LocalFrame(s.f.cx, s.f.cz, s.f.angle, s.f.base + fl), low = s.low - fl;
     const walls = cladRing(s.m, f, s.ring);
+    // the floor is at the mean ground, so on the high side a door on it would have its foot in the ground
+    for (const w of walls) w.stands = (a, wd) => Math.max(0, ...[-0.5, 0, 0.5].map((k) => s.gnd(w, a + k * wd, 0.4) - fl + 0.03));
     const out = walls.map((w, i) => ({ w, side: sideOf(f, w, o.street), i }));
     let top: Band | undefined;
     for (const x of out) {
@@ -139,14 +141,14 @@ export function windowSet(w: CladWall, n: number, y: number, wd: number, h: numb
     for (let i = 0; i < n; i++) glaze(w, a0 + step * (i + 0.5), y, wd, h, { frame, cols, fw: 0.07 });
 }
 
-/** n roller doors evenly along a0..a1, each wd x h, standing at y. */
-export function rollers(w: CladWall, n: number, wd: number, h: number, colour: Color, a0 = 0, a1 = w.len, y = 0) {
+/** n roller doors evenly along a0..a1, each wd x h, standing at y (left out: on the floor, or on the ground where that is higher). */
+export function rollers(w: CladWall, n: number, wd: number, h: number, colour: Color, a0 = 0, a1 = w.len, y?: number) {
     const step = (a1 - a0) / n;
-    for (let i = 0; i < n; i++) bigDoor(w, a0 + step * (i + 0.5), y, wd, h, colour);
+    for (let i = 0; i < n; i++) { const a = a0 + step * (i + 0.5); bigDoor(w, a, y ?? w.stands?.(a, wd) ?? 0, wd, h, colour); }
 }
 
-/** A plain steel or glazed door at a. */
-export function steelDoor(w: CladWall, a: number, colour: Color, wd = 1, h = 2.1, glazed = 0, y = 0) {
+/** A plain steel or glazed door at a, standing at y (left out: as `rollers`). */
+export function steelDoor(w: CladWall, a: number, colour: Color, wd = 1, h = 2.1, glazed = 0, y = w.stands?.(a, wd) ?? 0) {
     w.door(a, y, wd, h, { colour, casing: colour, casingW: 0.06, double: wd > 1.4, glazed, sash: colour, crown: false });
 }
 

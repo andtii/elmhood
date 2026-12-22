@@ -9,6 +9,8 @@ import { TileWall } from './tile-wall.ts';
  * whose brick and panels keep within their own height round the windows.
  */
 export class CladWall extends TileWall {
+    /** How high over the floor a door at `a`, `wd` wide, stands on the ground before it (0: on the floor, where the ground is no higher). Set by `works`. */
+    stands?: (a: number, wd: number) => number;
     private readonly seed = Math.abs((this.ou * 0.137 + this.ov * 0.311) % 1);
     private readonly how = new Map<Color, [number, number, number]>();
     private clad = (a: number, y: number, col?: Color): FacadeVertex => {
