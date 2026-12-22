@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { segDist } from '../../../../packages/protocol/src/segment.ts';
@@ -66,6 +66,24 @@ describe('a house as it was seen', () => {
         const glass = l.filter((q) => q.style === FacadeStyle.Glass);
         expect(glass).toHaveLength(4);
         expect(Math.max(...glass.map((q) => q.x)) - Math.min(...glass.map((q) => q.x))).toBeCloseTo(1.6, 3);
+    });
+    it('draws the door of a garage by itself in its colour, as many as were seen, instead of the made-up white one', () => {
+        const alone = (l: Partial<TileLook>, w = 7) => refineBuildings(applyLooks([{ ...house(), kind: 'garage', footprint: [[0, 0], [w, 0], [w, 6], [0, 6]], rect: 1, obb: { cx: w / 2, cz: 3, angle: 0, len: w, wid: 6 }, area: 6 * w, height: 2.5 }], { w1: { wall: '#a03232', plain: true, front: 180, ...l } }, terrain))[0]!;
+        const doors = (b: GenBuilding) => garageOpenings(new MeshBuilder(), b, buildingFacade(b)!.doorEdge!).map((d) => { const [x, , z] = d.wall.w.at(d.a, 0); return [Math.round(x * 10) / 10, z, d.o.w, d.o.colour]; }).sort();
+        expect(doors(alone({}))).toEqual([]);
+        expect(doors(alone({ garage: '#223344' }))).toEqual([[3.5, 6, 2.5, '#223344']]);
+        expect(doors(alone({ garage: '#223344', garageDoors: 2 }))).toEqual([[2.1, 6, 2.4, '#223344'], [4.9, 6, 2.4, '#223344']]);
+        // no room for two
+        expect(doors(alone({ garage: '#223344', garageDoors: 2 }, 5))).toEqual([[2.5, 6, 2.5, '#223344']]);
+        const said = alone({ openings: { front: [{ at: 1.6, w: 2.4, h: 2, kind: 'gate', colour: '#111111' }, { at: 5, w: 0.9, h: 2, kind: 'door', colour: '#eeeeee' }] } });
+        expect(doors(said)).toEqual([[1.6, 6, 2.4, '#111111'], [5, 6, 0.9, '#eeeeee']]);
+        // the shader draws none in that wall, and its windows only in the others
+        for (const b of [said, alone({ garage: '#223344' })]) {
+            const walls = draw(b).filter((q) => Math.round(q.style) === FacadeStyle.Garage && q.y < 9.5);
+            expect(walls.filter((q) => q.door === -2).every((q) => q.z > 5.9)).toBe(true);
+            expect(walls.some((q) => q.door === -2)).toBe(true);
+            expect(walls.some((q) => q.door >= 0)).toBe(false);
+        }
     });
     it('stands by the ground in front of it, its plinth and its eaves as high as they were seen', () => {
         const b = seen({ plinth: 0.2, eaves: 2.8 });
@@ -257,5 +275,10 @@ describe('every committed line', () => {
             }
         }
         expect(bad).toEqual([]);
+    });
+    it('ends its garden at the edge of its tile: the street and what stands by it are the next one\'s there', () => {
+        const garden = { street: [{ wall: 0.7, m: 20 }] } as const, t = tile(seen({ garden })), walls = (g: GenTile) => planGardens(g)[0]!.fences.filter((f) => f.kind === 'wall').flatMap((f) => f.pts.map((p) => p[0]));
+        expect(Math.max(...walls(t))).toBeGreaterThan(25);
+        expect(Math.max(...walls({ ...t, bounds: { ...t.bounds, maxX: 20 } }))).toBeLessThanOrEqual(20);
     });
 });

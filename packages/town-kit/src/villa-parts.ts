@@ -13,10 +13,10 @@ import type { Wall } from './hand.ts';
 /** A garage door's width and height, and how far it reaches down past the floor (m). */
 const GATE = { w: 2.5, h: 2.1, sill: 0.35 };
 /** The doors there are, their widths (m): one, two side by side, or one as wide as two cars. */
-const GATES = { 1: [GATE.w], 2: [2.4, 2.4], wide: [4.8] } as const;
+export const GATES = { 1: [GATE.w], 2: [2.4, 2.4], wide: [4.8] } as const;
 /** Between two doors side by side (m). */
-const PIER = 0.35;
-const across = (ws: readonly number[]) => ws.reduce((s, w) => s + w, 0) + PIER * (ws.length - 1);
+export const PIER = 0.35;
+export const across = (ws: readonly number[]) => ws.reduce((s, w) => s + w, 0) + PIER * (ws.length - 1);
 
 /** Whether a wall's far end (a = its length) is its right one, as seen from outside. */
 export function rightAtEnd(w: Wall): boolean {

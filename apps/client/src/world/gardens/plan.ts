@@ -170,6 +170,8 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             if (o === b || Math.hypot(o.obb.cx - c[0], o.obb.cz - c[1]) > 70) continue;
             clip(keepOff(b, o, between(b, o)));
         }
+        const { minX, maxX, minZ, maxZ } = t.bounds;
+        for (const l of [[minX + 0.3, 0, 1, 0], [maxX - 0.3, 0, -1, 0], [0, minZ + 0.3, 0, 1], [0, maxZ - 0.3, 0, -1]]) clip({ x: l[0], z: l[1], nx: l[2], nz: l[3], tag: 'side' });
         const whole = ring;   // (not cut at the streets)
         const lines = [
             ...near.roads.map(({ it }) => ({ pts: it.pts, off: verge(it), tag: 'street' })),
@@ -188,8 +190,6 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
                 clip({ x: q[0] + ux * off, z: q[1] + uz * off, nx: ux, nz: uz, tag });
             }
         }
-        const { minX, maxX, minZ, maxZ } = t.bounds;
-        for (const l of [[minX + 0.3, 0, 1, 0], [maxX - 0.3, 0, -1, 0], [0, minZ + 0.3, 0, 1], [0, maxZ - 0.3, 0, -1]]) clip({ x: l[0], z: l[1], nx: l[2], nz: l[3], tag: 'side' });
         const from: XZ = [door.x + door.nx * 0.3, door.z + door.nz * 0.3];
         /** The first metre out of the door, where the plot has no room for the path: waysOut leads it on to the street. */
         const step: Strip = { a: from, b: [from[0] + door.nx, from[1] + door.nz], w: 1.2, kind: 'path', v: r('path') }, open = !near.inHouse(...step.b) && !near.onPaving(...step.b);
