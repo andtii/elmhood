@@ -39,6 +39,9 @@ export class MovingBoxes {
         return (this.carried = { floor, carrier });
     }
 
+    /** What its floor carries by. */
+    get carrier(): Carrier | null { return this.carried?.carrier ?? null; }
+
     /** Before the world steps: to `next`, over `dt` s of the sim's time (`snapped`: its clock jumped). */
     move(next: Matrix4, dt: number, snapped: boolean) {
         if (this.carried) moveCarrier(this.carried.carrier, next, dt, snapped);

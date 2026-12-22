@@ -48,14 +48,14 @@ export const Balloon = component((ctx) => {
     root.add(it);
     const wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const fireMat = new MeshBasicMaterial({ color: '#ffa23a', transparent: true, opacity: 0.72, depthWrite: false, fog: false });
-    let made: { cloth: MeshStandardMaterial; geos: BufferGeometry[]; envelope: Mesh; gate: Mesh; bag: Mesh; fire: Mesh } | null = null;
+    let made: { cloth: MeshStandardMaterial; geos: BufferGeometry[]; envelope: Mesh; ropes: Mesh; gate: Mesh; bag: Mesh; fire: Mesh } | null = null;
     const make = () => {
         const b = basket(), e = envelope(), cone = new ConeGeometry(0.17, 1.5, 9, 1, true).translate(0, 0.75, 0), cloth = clothMaterial();
-        const env = new Mesh(e, cloth), hold = new Mesh(b.basket, wood), gate = new Mesh(b.gate, wood), bag = new Mesh(b.bag, wood), fire = new Mesh(cone, fireMat);
+        const env = new Mesh(e, cloth), hold = new Mesh(b.basket, wood), ropes = new Mesh(b.ropes, wood), gate = new Mesh(b.gate, wood), bag = new Mesh(b.bag, wood), fire = new Mesh(cone, fireMat);
         env.castShadow = hold.castShadow = true;
         fire.position.set(...FLAME);
-        it.add(env, hold, gate, bag, fire);
-        return { cloth, geos: [e, b.basket, b.gate, b.bag, cone], envelope: env, gate, bag, fire };
+        it.add(env, hold, ropes, gate, bag, fire);
+        return { cloth, geos: [e, b.basket, b.ropes, b.gate, b.bag, cone], envelope: env, ropes, gate, bag, fire };
     };
     const signs = new TimeSigns(root, wood), rapier = useRapier();
     const off = onTick('pre', (dt, world) => balloonTick(rapier.rapier!, world, dt, me.position.x, me.position.y, me.position.z));
@@ -72,7 +72,7 @@ export const Balloon = component((ctx) => {
         m.envelope.visible = f.fill > 0.02;
         const k = 0.25 + 0.75 * f.fill;
         if (m.envelope.visible) m.envelope.scale.set(k, f.fill, k);
-        m.bag.visible = f.fill < 0.5; m.gate.visible = !(f.standing && f.fill === 1);
+        m.ropes.visible = f.fill > 0.9; m.bag.visible = f.fill < 0.5; m.gate.visible = !(f.standing && f.fill === 1);
         const flicker = f.fire * (0.86 + 0.14 * Math.sin(performance.now() * 0.031) * Math.sin(performance.now() * 0.047));
         flame.value = flicker; dark.value = light.night;
         m.fire.visible = f.fire > 0.02;

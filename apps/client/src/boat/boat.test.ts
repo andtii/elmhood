@@ -41,6 +41,7 @@ function aboard(s: number, at = { x: 0, y: DECK.floor, z: 1 }) {
     p.place(w.x, w.y + 0.02, w.z);
 }
 beforeEach(() => {
+    clock.snapped = false;
     dropBoats(); ride.forget(); boats[0]!.taken.clear(); vehiclePress.main = seatPress.pressed = false; vehicleUi.note = '';
     world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); p = new PlayerBody(RAPIER, world);
 });

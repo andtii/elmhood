@@ -59,6 +59,8 @@ class DeckBodies {
         this.boxes.move(frameMatrix(f, this.m), dt, snapped);
         if (open !== this.open) { this.open = open; this.gate.setEnabled(!open); }
     }
+    /** Does its floor carry `b`? */
+    carries(b: PlayerBody) { return b.riding !== null && b.riding === this.boxes.carrier; }
     dispose() { for (const c of this.low) thinColliders.delete(c); this.boxes.dispose(); }
 }
 export type { DeckBodies };
@@ -103,8 +105,8 @@ export class DeckRide<D extends Deck> {
         return false;
     }
     /** Our place in it, for our state: as a train's (trains/riding.ts). */
-    private tell(b: PlayerBody, d: D | null) {
-        if (d) { toLocal(d.f, b.curr.x, b.curr.y, b.curr.z, l); aboard.at = placeAboard(d.key, l, me.yaw - d.f.yaw, this.rider.seat); }
+    private tell(b: PlayerBody, d: D | null, at = d && toLocal(d.f, b.curr.x, b.curr.y, b.curr.z, l)) {
+        if (d && at) { aboard.at = placeAboard(d.key, at, me.yaw - d.f.yaw, this.rider.seat); }
         else if (this.of(aboard.at?.t ?? '')) { aboard.at = undefined; aboard.refused = false; }
     }
 
@@ -116,10 +118,11 @@ export class DeckRide<D extends Deck> {
     step(b: PlayerBody, can: boolean, dt: number, walk: number, turn: Turn, waits: () => string, full: (d: D) => string = () => ''): boolean {
         const { k, rider } = this, feet = b.curr, held = rider.seat >= 0 ? this.of(rider.key) : undefined;
         let d = !can ? undefined : held ?? k.all().find((q) => q.bodies && inside(k.room, toLocal(q.f, feet.x, feet.y, feet.z, l)));
-        // Nobody gets out while the gate is shut, nor by the clock jumping (a page that stood still, a tab that was hidden):
-        // it has gone on without its rider then, who is put back where they stood in it
-        const mine = can && !d && this.on ? this.of(rider.key) : undefined;
-        if (mine?.bodies && (!k.gateOpen(mine) || clock.snapped)) { d = mine; rider.enter(b, mine.key, mine.f, this.last); }
+        // Nobody gets out while the gate is shut. When the clock jumps (a page that stood still, a tab that was hidden, a
+        // device so slow that it jumps at every picture) it has gone on: its floor takes along whoever stands on it (b.step,
+        // after this), anybody else in it is put back where they stood
+        const mine = can && rider.seat < 0 ? this.of(rider.key) : undefined, jumped = !!mine?.bodies && clock.snapped;
+        if (mine?.bodies && (jumped || (!d && !k.gateOpen(mine)))) { d = mine; if (!jumped || !mine.bodies.carries(b)) rider.enter(b, mine.key, mine.f, this.last); }
         sayTick(dt);
         if (rider.key && d?.key !== rider.key) { const old = this.of(rider.key); if (old && rider.seat >= 0) old.taken.delete(rider.seat); rider.forget(); }
         if (!d) this.tell(b, null);
@@ -128,17 +131,16 @@ export class DeckRide<D extends Deck> {
             if (!rider.key) { rider.key = d.key; this.stood = d.f.standing; }
             if (this.stood && !d.f.standing) sayRide(...k.setsOff(d));
             this.stood = d.f.standing;
-            toLocal(d.f, feet.x, feet.y, feet.z, l);
-            Object.assign(this.last, l);
-            // the gate shuts on nobody: whoever stands in it is inside
-            const x = k.room.wall - 0.45;
-            if (rider.seat < 0 && !k.gateOpen(d) && l.x * k.side > x + 0.15) rider.enter(b, d.key, d.f, { x: x * k.side, y: k.room.floor, z: l.z });
+            if (jumped) Object.assign(l, this.last); else Object.assign(this.last, toLocal(d.f, feet.x, feet.y, feet.z, l));
+            // the gate shuts on nobody: whoever stands in it is inside (leaning on it when it is shut, one's middle is 0.3 m from it)
+            const { wall, floor, front, rear } = k.room;
+            if (rider.seat < 0 && !jumped && !k.gateOpen(d) && l.x * k.side > wall - 0.2) rider.enter(b, d.key, d.f, { x: (wall - 0.45) * k.side, y: floor, z: Math.max(front + 0.4, Math.min(rear - 0.4, l.z)) });
             if (d.f.standing) main = 'off';
             if (vehiclePress.main && main) { rider.leave(b, d, k.off, (gx, gz) => k.ground(d, gx, gz)); this.tell(b, null); offer(k.icon, main, false); return false; }
             if (aboard.refused) { aboard.refused = false; rider.refused = true; sayRide('Någon annan sitter där'); }
             const s = k.seats, on = !!s && rider.seats(b, d, rider.seat < 0 ? s.near(l, { has: (i) => d.taken.has(i) || this.otherOn(d.key, i) }) : -1, s.at, s.up, walk, dt, turn);
             offer(k.icon, main, true);
-            this.tell(b, d);
+            this.tell(b, d, jumped ? this.last : undefined);
             return on;
         }
         let no = '';

@@ -27,6 +27,7 @@ function run(secs: number, go: [number, number] = [0, 0]) {
 }
 const local = () => toLocal(balloon.f, p.curr.x, p.curr.y, p.curr.z, { x: 0, y: 0, z: 0 });
 beforeEach(() => {
+    clock.snapped = false;
     dropBalloon(); remotes.clear(); vehiclePress.main = false; vehicleUi.note = '';
     world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); p = new PlayerBody(RAPIER, world);
     world.createCollider(RAPIER.ColliderDesc.cuboid(60, 1, 60).setTranslation(FIELD.x, FIELD.y - 1, FIELD.z));
@@ -77,11 +78,25 @@ it('loses nobody when the page stands still for a while up there', () => {
     }
     // and one who slept through the landing wakes in it, on the grass
     clock.t = T0 + 22 * 60_000; clock.snapped = true;
-    balloonTick(RAPIER, world, DT, p.curr.x, p.curr.y, p.curr.z); balloonStep(p, true, DT, 0, turn);
+    balloonTick(RAPIER, world, DT, p.curr.x, p.curr.y, p.curr.z); balloonStep(p, true, DT, 0, turn); p.step(DT, { x: 0, z: 0, jump: false });
     clock.snapped = false;
     run(1);
     expect(inBasket()).toBe(true);
     expect(p.curr.y).toBeCloseTo(FIELD.y + FLOOR, 1);
+});
+
+it('lets nobody slide on a page so slow that its clock jumps at every picture', () => {
+    clock.t = T0 - 5000;
+    p.place(FIELD.x - 2.6, FIELD.y, FIELD.z);
+    run(0.5); vehiclePress.main = true; run(60);
+    const at = { ...local() };
+    for (let k = 0; k < 60; k++) {
+        clock.t += 700; clock.snapped = true;
+        balloonTick(RAPIER, world, DT, p.curr.x, p.curr.y, p.curr.z); world.step(); balloonStep(p, true, DT, 0, turn); p.step(DT, { x: 0, z: 0, jump: false });
+        clock.snapped = false;
+        run(3 * DT);
+    }
+    expect(Math.hypot(local().x - at.x, local().z - at.z)).toBeLessThan(0.05);
 });
 
 it('is full with eight in it, but throws nobody out', () => {
