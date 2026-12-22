@@ -42,14 +42,14 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 | `w552873181` | hedge 2 m with an arch over the gate | south side, gravel | hidden |
 | `w552873182` | hedge 1.3 m | north side, slabs | |
 | `w1408861638`, `…639`, `…640` | open lawn | slabs (?) | low planters |
-| `w552873178` | wire mesh 0.9 m on a low kerb, stone posts, an iron gate (its place, and the door in the north wall by its steps: guesses) | none seen | tall evergreens to the north |
+| `w552873178` | wire mesh 0.9 m on a low kerb, stone posts, an iron gate (as high as the fence; its place, and the door in the north wall by its steps: guesses); to Södra Parkgatan an arch 2 m wide cut in the tall hedge, no gate seen in it (May 2026, not drawn) | none seen | tall evergreens to the north |
 | `w552873177` | hedge 2 m with a cut arch | south side, gravel | hidden |
 | `w552873176` | black two-rail fence 0.8 m | gravel (?) | lawn |
 | `w552873191` | black mesh 0.9 m on a fieldstone edge | east side, to the carport | lawn |
 | `w552873190` | iron fence 0.8 m on low concrete | west side, gravel, to the shed behind | lawn |
 | `w552873186` | hedge 2 m; the way in is the drive, then a black metal gate 1.2 m wide between the garage and the hedge (not drawn) | Södra Krongatan, south of the hedge: gravel, 7 m wide, to the garage | hidden |
 | `w552873183` | black iron fence 0.9 m | east side, to the carport behind | shrubs, lawn |
-| `w552873184` | hedge 1.1 m on low fieldstone, stone posts, a white gate | east side | |
+| `w552873184` | hedge 1.1 m on low fieldstone, stone posts, before the drive a pale iron gate of upright bars, 1.4 m, open inward (May 2026; one leaf seen, two drawn; its curved top is straight here) | east side | |
 | `w552873185` | black iron fence 1 m, stone posts | west side, gravel | round clipped bushes |
 | `w1106018892` | white rendered wall 0.6 m, black coping | north side, to the garage | clipped shrubs, lawn |
 | `w1106018891` | brown board fence 1.2 m on concrete, then a brick wall 1.5 m; between them the fence steps back round a paved bay 5 to 7 m wide, taken for the way in (no gate seen) | asphalt beside the fence, perhaps the neighbour's | a large tree |
