@@ -32,7 +32,7 @@ export type GenBuilding = {
   houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; trimColour?: string;
   /** from the tile's looks.ts: the roof's shape as seen (refineBuildings keeps it), whether it has a
    *  chimney, how many dormers, and what is over the front door; left out, the id decides */
-  roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; dormer?: 'gabled' | 'frontis' | 'shed'; dormerAt?: SeenDormer;
+  roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; dormer?: 'gabled' | 'frontis' | 'shed'; dormerAt?: SeenDormer; /** all it has, each where it was seen */ dormersSeen?: readonly SeenDormer[];
   porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed' | 'balcony';
   /** from the tile's looks.ts: the ridge runs along obb's u as seen; the front (door, porch, dormers)
    *  faces this compass bearing (degrees); the roof is this high over the walls (m) */
@@ -60,7 +60,12 @@ export type GenBuilding = {
 };
 
 /** A shed dormer as it was seen (looks.ts): its middle from the front's left corner as seen from the street, its width (m), its boards' colour. */
-export type SeenDormer = { at: number; w: number; colour?: string };
+export type SeenDormer = {
+  at: number; w: number; colour?: string;
+  /** in a list of them: the slope, as `roofWindowSide` says it (the one to the street left out); where the gable stands towards the street `at` goes
+   *  from that gable in. And what this one is (as the line's `dormer` left out, or a gabled one) */
+  side?: 'left' | 'right' | 'back'; kind?: 'gabled' | 'frontis' | 'shed';
+};
 
 /** Solar panels in one slope of the main roof as they were seen (looks.ts): `cols` beside each other (each 1.05 m wide) and `rows` of them up the
  *  slope (1.75 m each; 2). `side`: the slope as `roofWindowSide` says it. `at`: the field's middle, metres from the front's left corner, or

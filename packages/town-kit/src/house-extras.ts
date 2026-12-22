@@ -2,7 +2,7 @@
 // at the upper floor, a carport at the house's end or in a wing. All in the house's own mesh; `solid` gets what one bumps into.
 import { Color } from 'three';
 import type { MeshBuilder } from './mesh-builder.ts';
-import type { GenBuilding, XZ } from './types.ts';
+import type { GenBuilding, SeenDormer, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
 import type { HouseLook } from './house-look.ts';
@@ -32,6 +32,28 @@ function slopeSide(fr: LocalFrame, front: Front, where?: 'left' | 'right' | 'bac
     : Math.abs(out) > 0.7 ? (out > 0 === (where !== 'back') ? 1 : -1) : right > 0 ? 1 : -1;
 }
 
+/** The way the front looks as it was seen, also where the door is in a side wall. */
+export function frontSeen(b: GenBuilding, door: Front): Front {
+  if (b.front === undefined) return door;
+  const t = (b.front * Math.PI) / 180;
+  return { nx: Math.sin(t), nz: -Math.cos(t) };
+}
+
+/** Where along the ridge of `main` lies what was seen `at` metres from the front's left corner; where the gable stands towards the street, from that gable. */
+export function ridgeAt(b: GenBuilding, main: RoofPart, { nx, nz }: Front, at: number): number {
+  const c = Math.cos(main.angle), s = Math.sin(main.angle), across = Math.abs(c * nz - s * nx) > 0.7, [x, z] = across ? [nz, -nx] : [-nx, -nz];
+  return (Math.min(...b.footprint.map((p) => p[0] * x + p[1] * z)) + at - main.cx * x - main.cz * z) * Math.sign(c * x + s * z);
+}
+
+/** The dormers that were seen, each in its slope: where along the ridge, no farther out than the roof has room for. */
+export function dormersAt(b: GenBuilding, main: RoofPart, front: Front): (Busy & { side: 1 | -1; o: SeenDormer })[] {
+  const fr = new LocalFrame(main.cx, main.cz, main.angle, 0), hip = b.roof.shape === 'hipped' ? main.W * 0.5 : 0;
+  return (b.dormersSeen ?? []).map((o) => {
+    const hw = Math.min(o.w / 2, (main.u1 - main.u0) / 2 - hip - 0.4), lo = main.u0 + hip + hw + 0.4, hi = main.u1 - hip - hw - 0.4;
+    return { o, hw, side: slopeSide(fr, front, o.side), u: Math.max(lo, Math.min(hi, ridgeAt(b, main, front, o.at))) };
+  }).filter((d) => d.hw > 0.5);
+}
+
 /** The ground the wings' roofs lie over, a little more. */
 const wingRings = (parts: readonly RoofPart[]) => parts.slice(1).map((p) => { const c = Math.cos(p.angle), s = Math.sin(p.angle), at = (u: number, q: number): XZ => [p.cx + u * c - q * s, p.cz + u * s + q * c]; return [at(p.u0 - 0.6, -p.W - 0.6), at(p.u1 + 0.6, -p.W - 0.6), at(p.u1 + 0.6, p.W + 0.6), at(p.u0 - 0.6, p.W + 0.6)]; });
 
@@ -40,17 +62,13 @@ const wingRings = (parts: readonly RoofPart[]) => parts.slice(1).map((p) => { co
 export function addSolar(m: MeshBuilder, b: GenBuilding, parts: readonly RoofPart[], front: Front, busy: readonly Busy[]): Busy | null {
   const s = b.solar, main = parts[0];
   if (!s || !main || main.h < 0.3 || b.roof.shape === 'gambrel') return null;
-  // (the front as it was seen, also where the door is in a side wall)
-  const t = ((b.front ?? 0) * Math.PI) / 180, to = b.front === undefined ? front : { nx: Math.sin(t), nz: -Math.cos(t) };
-  const fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), side = slopeSide(fr, to, s.side), up = PANEL.h / Math.hypot(1, main.h / main.W);
+  const to = frontSeen(b, front), fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), side = slopeSide(fr, to, s.side), up = PANEL.h / Math.hypot(1, main.h / main.W);
   // from the eaves to the ridge, or to the chimney (house-details.ts), as seen from above
   const low = 0.25, high = b.chimneys === 0 || b.chimney === false ? main.W - 0.2 : main.W * 0.825 - 0.4, rows = Math.min(s.rows ?? 2, Math.floor((high - low) / up));
   if (rows < 1) return null;
   const d0 = low + (high - low - rows * up) / 2, d1 = d0 + rows * up, hip = b.roof.shape === 'hipped' ? Math.min(1, (main.u1 - main.u0) / 2 / main.W) * d1 : 0, wings = wingRings(parts);
   const free = (u: number) => !busy.some((o) => o.side === side && Math.abs(u - o.u) < o.hw + 0.25) && [d0, (d0 + d1) / 2, d1].every((d) => { const [x, , z] = fr.P(u, side * (main.W - d), 0); return !wings.some((r) => inRing(r, x, z)); });
-  // along the ridge from the front's left corner, or from the front where the gable stands there
-  const [ux, , uz] = fr.N(1, 0, 0), along = ux * to.nz - uz * to.nx, back = -(ux * to.nx + uz * to.nz), dir = Math.sign(Math.abs(along) > 0.7 ? along : back);
-  const mid = s.at === undefined ? (main.u0 + main.u1) / 2 : dir > 0 ? main.u0 + s.at : main.u1 - s.at;
+  const mid = s.at === undefined ? (main.u0 + main.u1) / 2 : ridgeAt(b, main, to, s.at);
   const runs: [number, number][] = [];
   let from: number | null = null;
   for (let u = main.u0 + hip + 0.3; ; u += 0.1) {
