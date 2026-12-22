@@ -1,7 +1,8 @@
 // A bicycle somebody rides: its wheels, handlebars and pedals turn, and the rider sits on it,
 // hands on the bars and feet going round. The ones standing are townsfolk/company.ts's `bicycle`.
 import { wrapAngle } from '@elmhood/protocol';
-import { Bone, BoxGeometry, CylinderGeometry, Group, Mesh, Object3D, SkinnedMesh, TorusGeometry, Vector3, type BufferGeometry } from 'three';
+import { Bone, BoxGeometry, Group, Mesh, Object3D, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
+import { pedals, spokedWheel } from '../world/cycle.ts';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';
@@ -12,7 +13,7 @@ import { leanOf } from './ride.ts';
 import { paintOf } from './store.ts';
 import { underOnPath } from './wheelGround.ts';
 
-const R = 0.325, DARK = '#26304A', STEEL = '#9aa0a6';
+const R = 0.325, DARK = '#26304A';
 /** Where the handlebars turn (z), and the cranks (y, z). */
 const HEAD = -0.4, CRANK_Y = 0.3, CRANK_Z = 0.05;
 const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -20,20 +21,8 @@ const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
 let wheel: BufferGeometry | null = null, cranks: BufferGeometry | null = null;
 const frames = new Map<string, { frame: BufferGeometry; front: BufferGeometry }>();
 
-function wheelGeo() {
-    return wheel ??= joined([
-        painted(new TorusGeometry(0.3, 0.025, 6, 22).rotateY(Math.PI / 2), DARK),
-        painted(new CylinderGeometry(0.03, 0.03, 0.1, 8).rotateZ(Math.PI / 2), STEEL),
-        ...[0, 1, 2, 3].map((i) => { const a = (i / 4) * Math.PI; return painted(rod(p(0, Math.cos(a) * 0.29, Math.sin(a) * 0.29), p(0, -Math.cos(a) * 0.29, -Math.sin(a) * 0.29), 0.004), STEEL); }),
-    ]);
-}
-/** The right pedal up, the left one down. */
-function crankGeo() {
-    return cranks ??= joined([1, -1].flatMap((s) => [
-        painted(rod(p(s * 0.06, 0, 0), p(s * 0.06, s * 0.15, 0), 0.012), STEEL),
-        painted(new BoxGeometry(0.1, 0.02, 0.08).translate(s * 0.12, s * 0.15, 0), DARK),
-    ]));
-}
+function wheelGeo() { return wheel ??= spokedWheel(R, .025); }
+function crankGeo() { return cranks ??= pedals(.15); }
 function frameGeo(paint: string) {
     let g = frames.get(paint);
     if (!g) {

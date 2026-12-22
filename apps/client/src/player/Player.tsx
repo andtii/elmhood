@@ -122,11 +122,10 @@ import { skateTick, skating } from '../skating/state.ts';
 import { SKATE, SKATE_FAST, skateGlide } from '../skating/rink.ts';
 import { glide, speedFor } from '../elljus/track.ts';
 import { Skater } from '../skateboard/skater.ts';
-import { BOARDS } from '../skateboard/kinds.ts';
 import { designOf } from '../skateboard/model.ts';
 import { boardKindOf } from '../skateboard/parks.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
-import type { BoardKind } from '../skateboard/kinds.ts';
+import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
 import { townFov } from '../mobile/portrait.ts';
 import { TOUCH } from '../device.ts';
@@ -967,7 +966,7 @@ export const Player = component((ctx) => {
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
             // Look just past the trailing shoulder so the feet and the rail stay in sight.
-            const shoulder = motion && !BOARDS[sk.kind].bars ? .42 * chase : 0;
+            const shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;
             camTarget.set(nx + shoulder * Math.cos(camYaw), ny + up - dip + lift, nz - shoulder * Math.sin(camYaw));
             const cp = Math.cos(pitch);
             const angle = camYaw + shoulder * .28;

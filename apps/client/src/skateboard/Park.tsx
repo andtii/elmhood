@@ -199,12 +199,13 @@ export const Skateparks = component((ctx) => {
     // One instance batch per visible model, sharing the actual finish with the rider.
     const BOARDS_MAX = 60;
     const meshes = new Map<string, InstancedMesh>();
+    let warming = false;
     const batch = (id: number) => {
         const kind = boardKindOf(id), design = designOf(id), key = kind + design;
-        const made = meshes.get(key);
-        if (made) return made;
+        const batchMesh = meshes.get(key);
+        if (batchMesh) return batchMesh;
         const module = nearBoards();
-        if (module && !warming) { warming = true; void import('./showroom.ts'); }
+        if (module && !warming) { warming = true; void import('./showroom.ts').catch(() => { warming = false; }); }
         const model = module?.boardOf(kind, design);
         if (!model) return;
         const im = new InstancedMesh(model.parked, model.material, BOARDS_MAX);
@@ -226,7 +227,7 @@ export const Skateparks = component((ctx) => {
         const inPlace = new Map<number, number>();
         for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot) && isBoardId(b.id)) inPlace.set(b.slot, b.id);
         for (const [id, pl] of PLACES) {
-            if (Math.hypot(pl.x - px, pl.z - pz) > NEAR) continue;
+            if (Math.hypot(pl.x - px, pl.z - pz) > 54) continue;
             const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
             if (!board) continue;
             const g = heightAt(pl.x, pl.z);
@@ -240,7 +241,7 @@ export const Skateparks = component((ctx) => {
         }
         // loose, on their wheels where they were left
         for (const b of away.values()) {
-            if (b.rider || b.slot || !isBoardId(b.id) || Math.hypot(b.x - px, b.z - pz) > 120) continue;
+            if (b.rider || b.slot || !isBoardId(b.id) || Math.hypot(b.x - px, b.z - pz) > 54) continue;
             stance(underOnPath, b.x, b.y, b.z, b.yaw, fit);
             put(b.id, b.x, fit.y, b.z, b.yaw, 0, 0);
         }
@@ -248,7 +249,6 @@ export const Skateparks = component((ctx) => {
     };
 
     const showroom = useTableRoom(() => import('./showroom.ts'), console.warn);
-    let warming = false;
     let lookIn = 0, drawn = -1, since = 0;
     useTimedFrame('skatepark', (_s, dt) => {
         showroom(isOpen('board') ? true : null)?.update(boardUi.selected, boardUi.design, dt);

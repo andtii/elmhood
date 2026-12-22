@@ -39,9 +39,10 @@ export const BoardPrompt = component((ctx) => {
     };
 });
 
+const available = (kind: BoardKind, design: number) => boardUi.choices.some(id => boardKindOf(id) === kind && designOf(id) === design);
+
 /** The picker chooses an actual available finish, so other players see the same print. */
 export const BoardPicker = component((ctx) => {
-    const available = (kind: BoardKind, design: number) => boardUi.choices.some(id => boardKindOf(id) === kind && designOf(id) === design);
     const select = (kind: BoardKind) => {
         boardUi.selected = kind;
         if (!available(kind, boardUi.design)) boardUi.design = Math.max(0, PRINTS.findIndex((_, i) => available(kind, i)));

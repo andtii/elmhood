@@ -9,7 +9,7 @@ import { PRINTS } from './finishes.ts';
 export function room(gl: WebGLRenderer, town: Scene, _rack: boolean) {
     const scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .1, 30);
     camera.position.z = 6;
-    scene.background = new Color('#172337');
+    const navy = new Color('#172337'), pale = new Color('#94a9bb');
     const key = new DirectionalLight('#fff4e2', 2.4), rim = new DirectionalLight('#c3eaff', 3.1);
     key.position.set(-4, 5, 6); rim.position.set(3, 2, -2);
     scene.add(key, rim, new HemisphereLight('#fffaff', '#c3c4db', 1.65));
@@ -25,6 +25,7 @@ export function room(gl: WebGLRenderer, town: Scene, _rack: boolean) {
         update(kind: BoardKind, design: number, dt: number) {
             const aspect = innerWidth / innerHeight, tall = aspect < 1;
             const bars = BOARDS[kind].bars;
+            scene.background = bars ? pale : navy;
             if (last !== kind + design) {
                 last = kind + design;
                 time = 0;

@@ -2,7 +2,6 @@ import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, MeshStandardM
 import { Model } from '../world/model.ts';
 import { joined } from '../world/painted.ts';
 import { artwork } from './prints.ts';
-
 import { PRINTS } from './finishes.ts';
 
 let finish: MeshStandardMaterial | undefined;
@@ -13,7 +12,7 @@ export function laminate(long: boolean, half: number, height: number, design: nu
     const m = new Model(), halfWidth = long ? 0.125 : 0.109;
     const profile = long ? [[0, 1], [.38, .98], [.61, .91], [.79, .67], [.91, .54], [.95, .47], [.973, .39], [.988, .29], [.997, .18], [1, .07]]
         : [[0, 1], [.52, .99], [.7, 1], [.82, .98], [.86, .96], [.895, .91], [.924, .83], [.95, .72], [.97, .59], [.985, .45], [.995, .30], [1, .12]];
-    const rows = [...profile.slice(1).reverse().map(([z, w]) => [-z, w]), ...profile];
+    const rows = [...profile.slice(1).toReversed().map(([z, w]) => [-z, w]), ...profile];
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
     const plywood = ['#ffc377', '#743b29', '#ffdb91'];
     const point = (r: number, a: number, layer: number): [number, number, number] => {
@@ -74,7 +73,7 @@ export function wheels(long: boolean, radius: number, design: number) {
     const m = new Model(), { ink, paint, light } = PRINTS[design];
     for (const side of [-1, 1]) {
         const x = (long ? .099 : .089) * side;
-        const ring = (r: number, width: number, c: string) => m.add(new CylinderGeometry(r, r, width, 16), c, [x, 0, 0], undefined, [0, 0, Math.PI / 2]);
+        const ring = (r: number, width: number, c: string) => m.add(new CylinderGeometry(r, r, width, r === radius ? 16 : 9), c, [x, 0, 0], undefined, [0, 0, Math.PI / 2]);
         ring(radius, .029, long ? light : '#fff1cc');
         ring(radius * .7, .031, ink);
         ring(radius * .53, .033, paint);

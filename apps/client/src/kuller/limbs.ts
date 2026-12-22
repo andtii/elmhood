@@ -57,7 +57,7 @@ export class Limbs {
             elbow.y -= bend * .38;
             this.segment(i * 2, shoulder, elbow, .071 * k);
             this.segment(i * 2 + 1, elbow, hand, .058 * k);
-            this.hip.set(s * .095 * k, .07 * k, 0).add(body.position);
+            this.hip.set(s * .088 * k, .012 * k, 0).add(body.position);
             this.segment(4 + i, this.hip, knee, .08 * k);
         }
         this.mesh.instanceMatrix.needsUpdate = true;

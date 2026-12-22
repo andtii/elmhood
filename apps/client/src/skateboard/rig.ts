@@ -1,74 +1,24 @@
-// The boards: a skateboard, a longboard, a kick scooter and a BMX, built from a few boxes and
-// cylinders in the figures' material (vertex colours), standing at the origin on their wheels, nose
-// to -z. And a board somebody rides, with the rider on it: sideways on a board, facing ahead with
-// the hands on the bars on the scooter and the BMX, crouching, pushing or pedalling, flipping the
-// board under the feet, grinding.
+// Shared rack meshes and rider animation, facing -Z. Loaded on approach.
 import { wrapAngle } from '@elmhood/protocol';
-import { Bone, BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Float32BufferAttribute, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
+import { Bone, Group, InstancedMesh, Matrix4, Mesh, Float32BufferAttribute, SkinnedMesh, Vector3 } from 'three';
+import { Contact } from './contact.ts';
 import { Limbs } from '../kuller/limbs.ts';
 import { FB } from '../kuller/figure.ts';
 import { figureMaterial } from '../kuller/material.ts';
-import { joined, painted, rod } from '../world/painted.ts';
+import { joined } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { figureOf } from '../townsfolk/company.ts';
 import { BOARDS, type BoardKind } from './kinds.ts';
 import { boardTurn, TRICK_TIME, type TrickId } from './tricks.ts';
-import { PRINTS } from './finishes.ts';
+import { BARS, frame } from './bars.ts';
 import { deckMaterial, laminate, wheels } from './deck.ts';
-import { leanOf } from './ride.ts';
-
-const GRIP = '#1d1e22', WHEEL = '#f1ead2', STEEL = '#9aa0a6', DARK = '#26304A';
 import { DECK, HALF, riding, designOf, type BoardPose } from './model.ts';
-/** Where the bars' grips are on a board with bars: height over the ground, and how far ahead (z). */
-const BARS: Partial<Record<BoardKind, { y: number; z: number; stand: number }>> = { kick: { y: 0.86, z: -0.44, stand: 0.1 }, bmx: { y: 1.0, z: -0.46, stand: 0.02 } };
-
-const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
-const wheel = (x: number, y: number, z: number, r: number, w: number, c = WHEEL) => painted(new CylinderGeometry(r, r, w, 10).rotateZ(Math.PI / 2).translate(x, y, z), c);
-
-/** A board of `kind` painted `paint` (its underside, the scooter's frame). */
-function frame(kind: 'bmx' | 'kick', paint: string): BufferGeometry {
-    const parts: BufferGeometry[] = [];
-    if (kind === 'bmx') {
-        // 20" wheels with fat tyres, a low frame, high bars, pegs on the axles; the pedals level at DECK
-        const r = 0.25, fz = -0.48, bz = 0.47, tyre = '#1b1c1f';
-        for (const z of [fz, bz]) {
-            parts.push(painted(new CylinderGeometry(r, r, 0.06, 18).rotateZ(Math.PI / 2).translate(0, r, z), tyre));
-            parts.push(painted(new CylinderGeometry(r * 0.72, r * 0.72, 0.065, 14).rotateZ(Math.PI / 2).translate(0, r, z), STEEL));
-            parts.push(painted(new CylinderGeometry(0.035, 0.035, 0.24, 8).rotateZ(Math.PI / 2).translate(0, r, z), STEEL));   // pegs
-        }
-        const head = v(0, 0.62, -0.36), seat = v(0, 0.66, 0.2), crank = v(0, 0.28, 0.02);
-        parts.push(painted(rod(head, crank, 0.022), paint), painted(rod(seat, crank, 0.022), paint), painted(rod(head, seat, 0.02), paint));
-        parts.push(painted(rod(crank, v(0, r, bz), 0.016), paint), painted(rod(seat, v(0, r, bz), 0.016), paint));
-        parts.push(painted(rod(head, v(0, r, fz), 0.02), STEEL));
-        parts.push(painted(new BoxGeometry(0.1, 0.04, 0.24).translate(0, 0.7, 0.24), DARK));                      // the saddle
-        parts.push(painted(rod(head, v(0, 1.0, -0.4), 0.018), STEEL));
-        parts.push(painted(rod(v(-0.3, 1.0, -0.46), v(0.3, 1.0, -0.46), 0.016), STEEL));
-        parts.push(painted(rod(v(-0.1, 0.86, -0.42), v(0.1, 0.86, -0.42), 0.014), STEEL));
-        for (const s of [-1, 1]) parts.push(painted(rod(v(s * 0.2, 1.0, -0.46), v(s * 0.31, 1.0, -0.46), 0.024), DARK));
-        for (const s of [-1, 1]) parts.push(painted(new BoxGeometry(0.1, 0.025, 0.09).translate(s * 0.16, DECK.bmx, crank.z), DARK));
-        return joined(parts);
-    }
-    if (kind === 'kick') {
-        const y = DECK.kick;
-        parts.push(painted(new BoxGeometry(0.12, 0.03, 0.5).translate(0, y - 0.015, 0.02), paint));
-        parts.push(painted(new BoxGeometry(0.11, 0.004, 0.46).translate(0, y + 0.002, 0.02), GRIP));
-        parts.push(wheel(0, 0.06, -0.3, 0.06, 0.025), wheel(0, 0.06, 0.32, 0.06, 0.025));
-        parts.push(painted(rod(v(0, y, -0.23), v(0, 0.06, -0.3), 0.015), paint));
-        parts.push(painted(rod(v(0, 0.06, 0.32), v(0, y - 0.01, 0.26), 0.012), STEEL));
-        // the stem and the bars, with grips
-        parts.push(painted(rod(v(0, 0.08, -0.3), v(0, 0.86, -0.34), 0.016), STEEL));
-        parts.push(painted(rod(v(-0.24, 0.86, -0.34), v(0.24, 0.86, -0.34), 0.014), STEEL));
-        for (const s of [-1, 1]) parts.push(painted(rod(v(s * 0.16, 0.86, -0.34), v(s * 0.25, 0.86, -0.34), 0.02), DARK));
-        return joined(parts);
-    }
-    throw new Error('Missing frame');
-}
+import { BAIL_TIME, leanOf } from './ride.ts';
 
 const designs = new Map<string, ReturnType<typeof makeBoard>>();
 function makeBoard(kind: BoardKind, design: number) {
     if (kind === 'bmx' || kind === 'kick') {
-        const deck = frame(kind, PRINTS[design].paint);
-        return { deck, parked: deck, material: figureMaterial, axle: 0, radius: 0, pair: null };
+        return { ...frame(kind, design), material: figureMaterial };
     }
     const long = kind === 'long';
     const { deck, axle, radius } = laminate(long, HALF[kind], DECK[kind], design);
@@ -77,7 +27,7 @@ function makeBoard(kind: BoardKind, design: number) {
     for (let i = 0; i < uv.length; i += 2) { uv[i] = .5; uv[i + 1] = .03; }
     pair.setAttribute('uv', new Float32BufferAttribute(uv, 2));
     const parked = joined([deck.clone(), pair.clone().translate(0, radius, axle), pair.clone().translate(0, radius, -axle)]);
-    return { deck, axle, radius, pair, parked, material: deckMaterial() };
+    return { deck, axle, radius, pair, parked, material: deckMaterial(), steering: null, crank: null };
 }
 
 /** Each finish is built once, the first time someone sees it. */
@@ -94,6 +44,7 @@ const smooth = (a: number, b: number, k: number) => a + (b - a) * k;
 export class Rig {
     readonly group = new Group();
     private readonly deck = new Group();
+    private contact?: Contact;
     private limbs?: Limbs;
     private rider: Avatar | null = null;
     private figure: SkinnedMesh | null = null;
@@ -105,27 +56,36 @@ export class Rig {
     private grab = 0;
     private anim = ''; private animT = 0; private stride = 0; private crouch = 0; private air = 0;
 
-    private rolling: InstancedMesh | null = null;
+    private steer?: Mesh;
+    private crank?: Mesh;
+    private readonly rolling: InstancedMesh;
     private readonly hub = new Matrix4();
     private angle = 0;
-    private radius = 0;
-    private axle = 0;
+    private readonly radius: number;
+    private readonly axle: number;
     constructor(readonly id: number, readonly kind: BoardKind) {
-        const { deck, material, pair, radius, axle } = boardOf(kind, designOf(id));
+        const { deck, material, pair, radius, axle, steering, crank } = boardOf(kind, designOf(id));
         const m = new Mesh(deck, material);
-        if (pair) {
-            this.radius = radius; this.axle = axle;
-            this.rolling = new InstancedMesh(pair, figureMaterial, 2);
-            this.deck.add(this.rolling);
-            this.rollWheels(0);
+        if (steering && (kind === 'bmx' || kind === 'kick')) {
+            this.steer = new Mesh(steering, material);
+            this.steer.position.z = BARS[kind].z;
+            this.deck.add(this.steer);
         }
+        if (crank) {
+            this.crank = new Mesh(crank, material);
+            this.crank.position.set(0, DECK.bmx, .02);
+            this.deck.add(this.crank);
+        }
+        this.radius = radius; this.axle = axle;
+        this.rolling = new InstancedMesh(pair, figureMaterial, 2);
+        this.deck.add(this.rolling);
+        this.rollWheels(0);
         m.castShadow = true;
         this.deck.add(m);
         this.group.add(this.deck);
     }
 
     private rollWheels(distance: number) {
-        if (!this.rolling) return;
         this.angle = (this.angle - distance / this.radius) % (2 * Math.PI);
         this.hub.makeRotationX(this.angle);
         this.rolling.setMatrixAt(0, this.hub.setPosition(0, this.radius, this.axle));
@@ -173,6 +133,7 @@ export class Rig {
     update(dt: number, x: number, y: number, z: number, yaw: number, p: BoardPose) {
         const g = this.rider?.group, fig = this.figure, b = this.bones;
         if (!g || !fig) return;
+        if (p.contact && g.parent) (this.contact ??= new Contact()).step(g.parent, dt, x, y, z, yaw, p.v, p.contact.surface, p.anim, p.contact.ledge);
         if (this.limbs) this.limbs.mesh.visible = riding(p.anim);
         if (p.anim !== this.anim) {
             if (riding(this.anim) && !riding(p.anim)) this.resetPose();
@@ -184,10 +145,11 @@ export class Rig {
         const fresh = Number.isNaN(this.yaw);
         if (!fresh && dt > 0) this.rate += (wrapAngle(yaw - this.yaw) / dt - this.rate) * Math.min(1, dt * 8);
         this.yaw = yaw;
-        const kick = BOARDS[this.kind].bars, a = p.anim, bars = BARS[this.kind];
+        const kick = BOARDS[this.kind].bars, a = p.anim;
+        const bars = this.kind === 'kick' || this.kind === 'bmx' ? BARS[this.kind] : null;
         const inAir = a === 'sb-air' || a === 'sb-flip' || a === 'sb-heel' || a === 'sb-shove' || a === 'sb-grab';
         if (!inAir && p.v && a !== 'sb-grind' && a !== 'sb-slide') this.rollWheels(p.v * dt);
-        this.impact = this.airborne && !inAir ? 1 : Math.max(0, this.impact - dt * 3.8);
+        this.impact = this.airborne && !inAir ? 1 : Math.max(0, this.impact - dt * 3.25);
         this.airborne = inAir;
         this.grab = smooth(this.grab, a === 'sb-grab' ? 1 : 0, Math.min(1, dt * 17));
         this.air = inAir ? smooth(this.air, 1, k) : 0;
@@ -215,58 +177,50 @@ export class Rig {
         this.deck.rotation.set(reveal * 1.01, t.spin + slide, t.roll, 'YXZ');
         this.deck.position.sub(this.pivot.set(0, centre, 0).applyQuaternion(this.deck.quaternion));
         if (a === 'sb-bail') {
-            const skip = Math.sin(Math.PI * Math.min(1, this.animT / .78));
+            const skip = Math.sin(Math.PI * Math.min(1, this.animT / BAIL_TIME));
             this.deck.position.set(.56 * skip, .19 * skip, -.84 * skip);
             this.deck.rotation.set(0, .66 * skip, 2.8 * skip, 'YZX');
         }
 
         // the rider
-        const deckTop = DECK[this.kind] + tuck + t.lift * 0.6;
+        const deckTop = DECK[this.kind] + tuck + t.lift;
         const pushing = a === 'sb-push';
         this.stride += dt * (pushing ? (kick ? 7 : 5.5) : 0);
         const ph = Math.sin(this.stride);
         if (a === 'sb-bail') {
-            const roll = Math.min(1, this.animT / .78) * Math.PI * 2;
+            const roll = Math.min(1, this.animT / BAIL_TIME) * Math.PI * 2;
             fig.rotation.set(-roll, 0, .25 * Math.sin(roll));
             fig.position.set(-.2 * Math.sin(roll / 2), .1 + .83 * (1 - Math.cos(roll)), .83 * Math.sin(roll));
             if (b[FB.body]) b[FB.body].rotation.x = -0.4;
             this.limbs?.update();
             return;
         }
-        if (kick && this.kind === 'bmx') {
-            // standing on the pedals: pedalling turns the legs round, the body forward over the bars
-            fig.rotation.set(0, 0, 0);
-            fig.position.set(0, deckTop - this.crouch * 0.12, bars!.stand);
-            const pedal = pushing ? ph : 0;
-            if (b[FB.legL]) b[FB.legL].rotation.x = 0.1 + 0.45 * pedal - this.air * 0.35;
-            if (b[FB.legR]) b[FB.legR].rotation.x = 0.1 - 0.45 * pedal - this.air * 0.35;
+        if (bars && this.steer) {
+            const bike = this.kind === 'bmx';
             const spin = trick === 'heel' || trick === 'shove' ? 2 * Math.PI * tp : 0;
-            for (const [s, hand] of [[1, FB.handR], [-1, FB.handL]] as const) {
-                if (a === 'sb-grab' && s === 1) { b[hand]?.position.set(0.45, 0.9 - deckTop, 0.1); continue; }   // a no-hander
-                const hx = 0.28 * Math.cos(spin) * s, hz = bars!.z - bars!.stand + 0.28 * Math.sin(spin) * s * 0.3;
-                b[hand]?.position.set(hx, bars!.y - deckTop + tuck * 0.5, hz);
-            }
-            if (b[FB.body]) b[FB.body].rotation.x = -0.35 - this.crouch * 0.25;
-            this.limbs?.update();
-            return;
-        }
-        if (kick) {
+            // Keep the grips fixed on a tailwhip, steering around the stem.
+            this.deck.position.add(this.pivot.set(0, 0, -bars.z).applyQuaternion(this.deck.quaternion));
+            this.deck.position.z += bars.z;
+            this.steer.rotation.y = spin - t.spin;
+            const load = this.crouch * .11 + this.impact * .14;
             fig.rotation.set(0, 0, 0);
-            fig.position.set(0, deckTop - this.crouch * 0.05, 0.1);
-            // one foot on the deck, the other kicks back along the ground
-            if (b[FB.legL]) { b[FB.legL].rotation.x = 0.05 - this.air * 0.4; }
-            if (b[FB.legR]) {
-                const back = pushing ? Math.max(0, ph) : 0;
-                b[FB.legR].rotation.x = -0.15 - 0.55 * back - this.air * 0.4;
-                b[FB.legR].position.z += 0.06 + 0.1 * back;
-                b[FB.legR].position.y -= pushing ? 0.06 * Math.max(0, -ph) : 0;
+            fig.position.set(0, deckTop - load, bars.stand);
+            if (this.crank) this.crank.rotation.x = this.stride;
+            for (const sign of [-1, 1]) {
+                const right = sign > 0;
+                const hand = b[right ? FB.handR : FB.handL];
+                if (a === 'sb-grab') hand.position.set(.56 * sign, .96, .08);
+                else hand.position.set(sign * bars.width * Math.cos(spin), bars.y - DECK[this.kind] + load, bars.z - bars.stand - sign * bars.width * Math.sin(spin));
+                const leg = b[right ? FB.legR : FB.legL], ankle = leg.position.y;
+                const back = pushing && right && !bike ? Math.max(0, ph) : 0;
+                const pedal = bike ? .12 * sign : 0;
+                leg.rotation.x = -.35 - load * 2 - .35 * back;
+                this.pivot.set(0, ankle, 0).applyQuaternion(leg.quaternion);
+                leg.position.set(bike ? sign * .12 : right && pushing ? .21 : .02 * sign,
+                    load + pedal * Math.cos(this.stride) + .015 + .16 * flick - back * DECK.kick,
+                    bike ? pedal * ph : sign * .105 + back * .31).add(this.pivot);
             }
-            const spin = trick === 'heel' || trick === 'shove' ? 2 * Math.PI * tp : 0;
-            for (const [s, hand] of [[1, FB.handR], [-1, FB.handL]] as const) {
-                const hx = 0.22 * Math.cos(spin) * s, hz = -0.34 - 0.1 + 0.22 * Math.sin(spin) * s * 0.3;
-                b[hand]?.position.set(hx, 0.86 - deckTop + this.air * 0.1, hz);
-            }
-            if (b[FB.body]) b[FB.body].rotation.x = -0.18 - this.crouch * 0.2;
+            b[FB.body].rotation.x = (bike ? -.4 : -.22) - load * 1.4;
             this.limbs?.update();
             return;
         }
@@ -274,16 +228,18 @@ export class Rig {
         // then draw the hip in towards the jacket as the rider sinks down.
         const rail = a === 'sb-grind' || a === 'sb-slide';
         const reach = this.grab;
-        const load = Math.min(1, this.crouch + this.air * .34 + this.impact * .85 + reach * .35);
-        const compression = .145 * load - reveal * .12;
+        const drive = pushing ? .55 + .45 * Math.max(0, ph) : 0;
+        const load = Math.min(1, this.crouch + .43 * drive + this.air * .34 + this.impact * .85 + reach * .35);
+        const sink = this.impact * this.impact * (3 - 2 * this.impact);
+        const compression = .145 * load - reveal * .09 + .078 * sink;
         const footY = DECK[this.kind] + tuck + t.lift;
         fig.rotation.set(0, -Math.PI / 2 + slide, 0, 'YXZ');
         fig.position.set(0, footY - compression, 0);
         const chest = b[FB.body];
         // Turn towards the nose. Wind into the rotation before the board comes round.
-        chest.rotation.set(-.11 - load * .22 - .28 * reach, .35 + .21 * flick + .15 * this.lean + .57 * reach, -.08 - .04 * this.impact - .41 * reach, 'YXZ');
-        chest.position.x -= .012;
-        chest.position.z += load * .12;
+        chest.rotation.set(-.11 - load * .22 - .28 * reach - .22 * sink - .17 * drive, .35 + .21 * flick + .15 * this.lean + .57 * reach, -.08 + .27 * sink + .19 * drive - .41 * reach, 'YXZ');
+        chest.position.x += .048 * sink - .012;
+        chest.position.z += load * .12 + .085 * sink;
         const spread = this.kind === 'long' ? .35 : .265;
         for (const sign of [-1, 1]) {
             const front = sign === -1;
@@ -291,14 +247,14 @@ export class Rig {
             const kickBack = pushing && !front ? Math.max(0, ph) : 0;
             const ankle = leg.position.y;
             const out = front ? Math.sin(tp * Math.PI * 2) * (trick === 'heel' ? .09 : -.09) : (pushing ? -.22 : 0);
-            const lift = flick * (front ? .27 : .11) + this.air * .01 - kickBack * DECK[this.kind];
+            const lift = flick * (front ? .27 : .18) + this.air * .01 - kickBack * DECK[this.kind];
             const toe = front ? .34 + .32 * flick : -.06;
-            leg.rotation.set(-.35 - .46 * load - kickBack * .32, toe, sign * (.19 + .18 * load), 'YXZ');
+            leg.rotation.set(-.31 - .44 * load - kickBack * .32 - .26 * sink - .56 * reveal, toe, sign * (.19 + .18 * load + .13 * sink), 'YXZ');
             this.pivot.set(0, ankle, 0).applyQuaternion(leg.quaternion);
             leg.position.set(sign * (spread + (front ? 0 : .036) - reveal * .106) + kickBack * .2, compression + lift, out).add(this.pivot);
             const hand = b[front ? FB.handL : FB.handR];
-            const wide = .48 + .17 * this.air + (rail ? .18 : 0);
-            const high = .68 - sign * reach * .21 + this.air * .28 + sign * (this.lean * .48 + p.balance * .21) - .18 * this.impact;
+            const wide = .48 + .17 * this.air + .1 * sink + (rail ? .18 : 0);
+            const high = .68 - sign * reach * .21 + this.air * .28 + sign * (this.lean * .48 + p.balance * .21) - .16 * sink + sign * .16 * drive;
             hand.position.set(sign * wide, high, sign * (.24 + .18 * this.air) - .08);
             if (!front && reach > 0) hand.position.lerp(this.pivot.set(.067, compression + .012, this.kind === 'long' ? -.125 : -.109), reach);
         }
@@ -327,5 +283,5 @@ export class Rig {
         this.yaw = NaN;
     }
 
-    dispose() { this.rolling?.dispose(); this.unseat(); }
+    dispose() { this.contact?.dispose(); this.rolling.dispose(); this.unseat(); }
 }

@@ -43,6 +43,7 @@ export function artwork() {
                     const h = 60 + 33 * Math.sin(j) + Math.abs(j - 10) * 14;
                     pine(j * 14, 477 - h, h, j % 3 ? ink : '#176371');
                 }
+                path('M0 419 Q53 413 112 428 Q185 420 256 406 V457 H0Z', ink);
                 for (let j = 0; j < 21; j++) {
                     g.fillStyle = [ink, '#58d5be', cream, '#177b8c'][j % 4];
                     g.fillRect((j * 79) % 310 - 67, 475 + j * 10, 58 + 40 * Math.sin(j), 4);

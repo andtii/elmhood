@@ -1,3 +1,4 @@
+import type { boardSound } from './sound.ts';
 import type { Avatar } from '../player/avatar.ts';
 import type { BoardKind } from './kinds.ts';
 import { PLACES } from './parks.ts';
@@ -11,7 +12,7 @@ export const DECK: Record<BoardKind, number> = { skate: 0.1, long: 0.11, kick: 0
 /** Half the board's length (m): its wheels or its nose and tail. */
 export const HALF: Record<BoardKind, number> = { skate: 0.4, long: 0.5, kick: 0.34, bmx: 0.6 };
 /** What the rider does, as others see it: from the anim (`sb…`) or, carrying it, the walk. */
-export type BoardPose = { anim: string; tip: number; v: number; balance: number };
+export type BoardPose = { anim: string; tip: number; v: number; balance: number; contact?: typeof boardSound };
 
 export const riding = (anim: string) => anim.startsWith('sb');
 type Models = typeof import('./rig.ts');

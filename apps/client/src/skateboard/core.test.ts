@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bikeHomeX, bikeHomeZ, inRing } from '@elmhood/protocol';
-import { BOARDS, BOARD_KINDS } from './kinds.ts';
+import { PRINTS } from './finishes.ts';
+import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { alongRail, onCurve, quarterDepth, quarterHeight, quarterLocal, quarterTop, quarterWorld, rackPlaces, type Grindable, type Quarter } from './park.ts';
 import { gripOf, newRoll, popSpeed, PopBuffer, pump, stepRoll, type RollInput } from './ride.ts';
 import { catchRail, onRail, stepGrind } from './grind.ts';
@@ -50,6 +51,16 @@ describe('park shapes', () => {
         expect(places.filter((p) => p.kind === 'long')).toHaveLength(3);
         expect(places.filter((p) => p.kind === 'kick')).toHaveLength(3);
         for (const p of places) { expect(bikeHomeX(p.id)).toBe(p.x); expect(bikeHomeZ(p.id)).toBe(p.z); expect(Math.abs(p.x - 484.5)).toBeLessThan(0.1); }
+    });
+    it('keeps each finish tied to a real loan, including the BMX rack', () => {
+        for (const kinds of [undefined, Array<BoardKind>(6).fill('bmx')]) {
+            const rack = { x: 484, z: -771, yaw: Math.PI / 2, kinds };
+            const places = rackPlaces(rack);
+            for (const kind of new Set(places.map(p => p.kind))) {
+                const designs = places.filter(p => p.kind === kind).map(p => p.design);
+                expect(new Set(designs)).toEqual(new Set(PRINTS.keys()));
+            }
+        }
     });
     it('finds the nearest point of a rail', () => {
         const g: Grindable = { ax: 0, az: 0, ay: 100, bx: 4, bz: 0, by: 99, ledge: false };
