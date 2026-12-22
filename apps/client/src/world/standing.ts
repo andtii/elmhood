@@ -15,6 +15,14 @@ export function standingIn(s: StreetData): XZ[] {
     ];
 }
 
+/** What a tile's own code (tile.tsx) puts by houses nobody has made by hand, which nothing here can know of: racks and a playhouse, by the
+ *  middle, the way each runs and how far along it. A line goes when the thing does. */
+const BY_HAND: Readonly<Record<string, readonly (readonly [number, number, number, number, number])[]>> = {
+    '+1_+1': [[437.4, -321.5, -0.19, 0.98, 2.2], [466, -345.4, 0.98, 0.19, 2.2], [440.5, -303.5, 0.97, 0.2, 1.2], [419.6, -280, -0.16, 0.99, 1.7], [388.1, -314.2, -0.3, 0.95, 1.7]],
+};
+/** Points of what stands on tile `id` by hand, a metre or so apart. */
+export const byHand = (id: string): XZ[] => (BY_HAND[id] ?? []).flatMap(([x, z, dx, dz, l]) => along(x, z, dx, dz, [-l, -l / 2, 0, l / 2, l]));
+
 /** Takes a garden's car away where a bay is (`garages`: the rows before garages a car stands in): one of them would stand in the other. */
 export function clearBays(gardens: Garden[], s: StreetData, garages: readonly Bays[] = []) {
     const bays = [...(s.bays ?? []).filter((r) => !beforeGarage(r)), ...garages].flatMap((r) => r.at);
