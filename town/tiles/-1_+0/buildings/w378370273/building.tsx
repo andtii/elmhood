@@ -110,7 +110,7 @@ export default component<BuildingDetailProps>((ctx) => {
         yield;
         // ---- the roof ---------------------------------------------------------------------------------
         flatRoof(body, f, footprintUV(gen), TOP, 0.1, 0.22, C.roof, C.under, C.edge);
-        front.block(-0.06, front.len + 0.06, TOP - 0.06, TOP + 0.22, 0, OUT + 0.25, C.edge);
+        front.block(-0.06, front.len + 0.06, TOP - 0.06, TOP + 0.245, 0, OUT + 0.25, C.edge);
         front.rect(0, front.len, TOP + 0.05, TOP + 0.2, OUT + 0.256, C.edge);
         for (const u of [-18, -4, 10, 22]) frameBox(body, f, u - 0.5, u + 0.5, 0.5, 2, TOP, TOP + 1.1, C.beige);
 

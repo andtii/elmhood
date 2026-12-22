@@ -58,7 +58,7 @@ export default component<BuildingDetailProps>((ctx) => {
             const a = (i + 0.5) * bay;
             if (i % 2) {
                 w.block(a - 1.1, a + 1.1, FLOOR, FLOOR + 2.55, 0, 0.05, C.ochre);
-                for (const x of [-1.1, -0.04, 1.02]) w.block(a + x, a + x + 0.08, FLOOR, FLOOR + 2.55, 0, 0.07, C.dark);
+                for (const x of [-1.12, -0.04, 1.04]) w.block(a + x, a + x + 0.08, FLOOR, FLOOR + 2.55, 0, 0.07, C.dark);
                 w.block(a - 1.4, a + 1.4, FLOOR + 2.55, FLOOR + 2.68, 0, 0.1, C.dark);
             } else w.window(a, FLOOR + 1.05, 1.05, 1.7, win);
         }
