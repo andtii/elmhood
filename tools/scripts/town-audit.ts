@@ -65,14 +65,17 @@ function auditTile(id: string): Fault[] {
     const roads = t.roads as Road[], plan = new Plan(r, roads, t.buildings, (k) => DRIVE.has(k), builtUp, t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'));
     out.push(...streetFaults(id, plan, SURF), ...scraps(id, plan));
 
+    const site = siteOf(t);
     // what stands where: the map's barriers, the gardens', the streets' things (not the hoops: they are the gates at a crossing)
     const paths = roads.filter((e) => !DRIVE.has(e.kind) && !e.h && !e.bridge && !e.tunnel);
     for (const b of t.barriers ?? []) if (b.kind !== 'guard_rail') out.push(...lineFaults(id, plan, t.rails, b.pts, `a ${b.kind} (${b.id})`), ...overPaths(id, t.bounds, paths, b.pts, `a ${b.kind} (${b.id})`));
     for (const g of work.gardens) {
         for (const f of g.fences) out.push(...lineFaults(id, plan, t.rails, f.pts, `the garden ${f.kind} of ${g.id}`));
         for (const s of g.strips) {
-            const gap = stripGap(r, s.a, s.b);
-            if (gap !== null && gap > 1) out.push({ kind: 'drive-short', tile: id, x: s.b[0], z: s.b[1], size: gap, what: `the ${s.kind} of ${g.id} stops ${gap < 10 ? gap.toFixed(1) : 'over 10'} m short` });
+            if (g.strips.some((o) => o !== s && o.a[0] === s.b[0] && o.a[1] === s.b[1])) continue;   // it goes on round a bend
+            if (site.onPaving(...s.b)) continue;
+            const gap = stripGap(r, s.a, s.b, s.w);
+            if (gap !== null && gap > 0.4) out.push({ kind: 'drive-short', tile: id, x: s.b[0], z: s.b[1], size: gap, what: `the ${s.kind} of ${g.id} stops ${gap < 10 ? gap.toFixed(1) : 'over 10'} m short` });
         }
         for (const q of g.things) out.push(...thingFaults(id, plan, t.rails, [q.x, q.z], 0.5, `the ${q.kind} of ${g.id}`));
     }
@@ -80,7 +83,7 @@ function auditTile(id: string): Fault[] {
     for (const [x, z] of t.trees) out.push(...thingFaults(id, plan, t.rails, [x, z], 0.3, 'a tree'));
 
     // the buildings
-    const site = siteOf(t), at = (x: number, z: number) => { const y = ground(x, z); return Number.isNaN(y) ? sampleGrid(t.terrain[0]!, x, z) : y; };
+    const at = (x: number, z: number) => { const y = ground(x, z); return Number.isNaN(y) ? sampleGrid(t.terrain[0]!, x, z) : y; };
     out.push(...overlapFaults(id, plan, t.buildings));
     for (const b of t.buildings) {
         out.push(...standingFaults(id, b, at, SINK));

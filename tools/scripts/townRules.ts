@@ -463,13 +463,13 @@ export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wil
     return out;
 }
 
-/** How far a garden's strip is from the street it leads to, straight on from its end `b` (m): null when that lies in the next tile. */
-export function stripGap(r: Raster, a: XZ, b: XZ, most = 10): number | null {
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    for (let d = r.cell; d < most; d += r.cell) {
+/** How far a garden's strip `w` wide is from the street it leads to, straight on from its round end at `b` (m): null when that lies in the next tile. */
+export function stripGap(r: Raster, a: XZ, b: XZ, w: number, most = 10): number | null {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, end = w / 2 + r.cell / 2;
+    for (let d = end; d < most + end; d += r.cell) {
         const k = r.at(b[0] + ((b[0] - a[0]) / l) * d, b[1] + ((b[1] - a[1]) / l) * d);
         if (k < 0) return null;
-        if (r.shows[k] !== BARE) return d - r.cell / 2;
+        if (r.shows[k] !== BARE) return d - end;
     }
     return most;
 }

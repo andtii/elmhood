@@ -1,10 +1,11 @@
 // The garden round each generated house: where its plot ends, the hedge or fence along it, the
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
-// streets and at the railway. All from the house's id, so everybody sees the same gardens. Pure, tested.
+// streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
 import { buildingFacade, chance, frontDoor, isHouse, houseLook, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
+import { waysOut } from './ways.ts';
 import { openFences, wayIn } from './wayIn.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
@@ -247,6 +248,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         }
         out.push(g);
     }
+    waysOut(out, site, t.bounds);
     // a way through the hedges, the neighbours' too, wherever there is a path or a drive
     const strips = out.flatMap((g) => g.strips);
     for (const g of out) g.fences = g.fences.flatMap((f) => {
