@@ -1,6 +1,8 @@
 // Steady noise for the mountain: made of whole-number hashes and sums only (no sin), so every browser
 // makes the same mountain. Pure.
+import { clamp } from '@elmhood/gamekit';
 
+export { clamp };
 /** A whole number for a corner of the noise's grid. */
 export function hash2(x: number, z: number, seed: number): number {
     let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(z, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1);
@@ -37,7 +39,6 @@ export function ridged(x: number, z: number, seed: number, octaves: number): num
     }
     return s;
 }
-export const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** A steady stream of random numbers. */

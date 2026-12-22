@@ -5,6 +5,7 @@
 // machine, so other riders can be sent as inputs or as this state (a few numbers) one day.
 //
 // Facing: yaw 0 looks down the mountain (+z); forward is (sin yaw, cos yaw), and one's right is -x.
+import { turn as wrap } from '@elmhood/gamekit';
 import { beyond, ground, hard, KICKERS, kickerOf, type Solid, type World } from './features.ts';
 import { along, beside, steepAt, topAt } from './rails.ts';
 import { START } from './terrain.ts';
@@ -111,7 +112,6 @@ export function newRider(w: World, gear: Gear, x = START.x, z = START.z, yaw = 0
     };
 }
 export const speedOf = (r: Rider) => Math.hypot(r.vx, r.vy, r.vz);
-const wrap = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 const toward = (a: number, b: number, d: number) => (a < b ? Math.min(b, a + d) : Math.max(b, a - d));
 
 export const GRABS: Record<Gear, string[]> = {

@@ -2,6 +2,7 @@
 // one is going, when somebody comes. Bears sleep by the runs: they wake, rear up and roar (that is one's
 // warning), and give chase, first faster than a rider who dawdles, then tired. Pure and in fixed steps,
 // like sim.ts: the same rides give the same animals on any machine.
+import { turn as wrap } from '@elmhood/gamekit';
 import { heightAt, forestX, pisteX, ravineX, surface } from './terrain.ts';
 import { clamp, rand2 } from './noise.ts';
 import { KICKER, KICKERS, type World } from './features.ts';
@@ -61,7 +62,7 @@ function offKicker(rails: World['rails'], x: number, z: number, d: number): { x:
     }
     return null;
 }
-const turnTo = (b: Beast, dx: number, dz: number, rate: number, dt: number) => { let d = Math.atan2(dx, dz) - b.yaw; d -= Math.round(d / 6.283185307) * 6.283185307; b.yaw += clamp(d, -rate * dt, rate * dt); };
+const turnTo = (b: Beast, dx: number, dz: number, rate: number, dt: number) => { const d = wrap(Math.atan2(dx, dz) - b.yaw); b.yaw += clamp(d, -rate * dt, rate * dt); };
 
 export function stepBeasts(w: World, all: Beast[], who: readonly Seen[], out: BeastEvent[], dt = BEAST_DT) {
     // each herd's middle, and whether one of it has taken fright

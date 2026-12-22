@@ -1,5 +1,6 @@
 // The mountain on the screen: puts the parts together, follows the rider with the camera, and keeps the
 // pictures coming (fewer points when the machine is slow).
+import { turn as wrap } from '@elmhood/gamekit';
 import { Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import type { Baked } from '../bake.ts';
 import { makeBeasts, type Beast } from '../beasts.ts';
@@ -155,7 +156,7 @@ export class MountainView {
             // the rider stands to the right of the menu
             Q.set(Math.cos(a), 0, -Math.sin(a)); this.to.addScaledVector(Q, -0.95 * Math.min(1, Math.max(0, c.aspect - 0.9))); c.up.set(0, 1, 0); c.lookAt(this.to); this.fov += (40 - this.fov) * ease(3); this.roll = 0; this.high = r.y; this.way = r.yaw;
         } else {
-            const go = Math.atan2(r.vx, r.vz), want = v > 2 ? go : r.yaw; let d = want - this.way; d -= Math.round(d / 6.28318) * 6.28318;
+            const go = Math.atan2(r.vx, r.vz), want = v > 2 ? go : r.yaw; const d = wrap(want - this.way);
             this.way += d * ease(r.air ? 1.6 : 3.2 + 0.06 * v);
             // it looks into the turn, where one is going, and sinks with the legs when one lands
             this.lead += ((r.air ? 0 : -r.edge * 0.2 * Math.min(1, v / 12)) - this.lead) * ease(4.5); this.dip *= Math.exp(-5.5 * dt);
