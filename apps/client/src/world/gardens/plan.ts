@@ -94,7 +94,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
 
     for (const b of houses) {
         const c: XZ = [b.obb.cx, b.obb.cz], near = site.near(c[0], c[1], 45);
-        const f = buildingFacade(b, { street: site.street(c[0], c[1]), style: houseLook(b).style, taken: (x, z) => near.taken(x, z, b.id) });
+        const f = buildingFacade(b, { ...site.door(b), style: houseLook(b).style });
         const door = f && frontDoor(b, f);
         if (!door) continue;
         const r = (salt: string) => chance(b.id, salt);

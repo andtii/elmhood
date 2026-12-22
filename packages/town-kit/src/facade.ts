@@ -81,12 +81,22 @@ function ringArea(r: XZ[]) {
   return a / 2;
 }
 
+/** How wide the shader's window bays are, by style (building-material.ts, `sp`): a door stands in the middle of one. */
+export const bayWidth = (style: number): number => {
+  const s = Math.floor(style + 0.5);
+  return s === FacadeStyle.Apartments ? 2.7 : s === FacadeStyle.Shop ? 2.8 : s === FacadeStyle.Industrial ? 6 : s === FacadeStyle.Church ? 4 : s === FacadeStyle.Office ? 3.2 : s === FacadeStyle.Garage || s === FacadeStyle.Shed ? 3.5 : 3;
+};
+
+/** Steps up to a door are no trouble below this (m). */
+const STEEP = 1.2;
+
 /**
  * Index of the footprint edge that gets the front door: the edge facing `street` (if given),
  * weighted by length, otherwise the longest edge. -1 if no edge is long enough. `taken`: whether
- * something else stands at a point outside, so no door can open there.
+ * something else stands at a point outside, so no door can open there. `drop`: how far the ground
+ * there lies under the floor (m): a door STEEP or more over it goes on another wall if it can.
  */
-export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number) => boolean): number {
+export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number) => boolean, drop?: (x: number, z: number) => number): number {
   const s = Math.sign(ringArea(ring));
   let cx = 0, cz = 0;
   for (const [x, z] of ring) { cx += x; cz += z; }
@@ -105,6 +115,8 @@ export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number)
       tx /= tl; tz /= tl;
       score = (ox * tx + oz * tz) * 10 + Math.min(len, 12) * 0.25;
     }
+    // a metre over STEEP costs more than facing sideways to the street, a metre and a half more than turning away from it
+    if (drop) score -= 15 * Math.max(0, Math.max(...[0.35, 0.5, 0.65].map((t) => drop(ax + dx * t + ox, az + dz * t + oz))) - STEEP);
     if (score > bestScore) { bestScore = score; best = i; }
   }
   return best;

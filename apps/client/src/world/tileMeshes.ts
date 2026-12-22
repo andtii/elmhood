@@ -46,7 +46,7 @@ export const buildingMaterial = createBuildingMaterial({ skyZenith: '#86aed3', s
 /** What the worker is to make of a tile (tileWork.ts). */
 export function tileJob(t: GenTile, hand: Iterable<string>, streets?: StreetData, cuts: Cut[] = []): TileJob {
     const ids = new Set(t.buildings.map((b) => b.id));
-    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && ids.has(p.b) ? [p.b] : [])), gardens: !GARDENS_OFF, cuts };
+    return { tile: t, streets, hand: [...hand], shops: places.list.flatMap((p) => (p.b && p.door && ids.has(p.b) ? [[p.door.x, p.door.z] as [number, number]] : [])), gardens: !GARDENS_OFF, cuts };
 }
 
 /** A tile's objects, filled in by `steps`: short ones, to run in order over some frames (slots.ts). */

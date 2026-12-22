@@ -1,0 +1,55 @@
+// A generated building's front door can be walked up to: it goes on a wall where the ground is near the floor, and has
+// steps where it still stands over the ground, whatever its roof and whatever it is (town-kit's facade.ts, house-details.ts, block-details.ts).
+import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { MeshBuilder, addBuilding, buildingFacade, frontDoor, type BuildingOptions, type GenBuilding, type XZ } from '@elmhood/town-kit';
+
+const block = (o: Partial<GenBuilding> = {}): GenBuilding => ({
+    id: 'w1', kind: 'house', footprint: [[0, 0], [14, 0], [14, 10], [0, 10]], base: 10, ground: 7, height: 3.6, levels: 1,
+    roof: { shape: 'gabled', height: 2.5 }, heightSource: 'osm', rect: 1, obb: { cx: 7, cz: 5, angle: 0, len: 14, wid: 10 }, area: 140, ...o,
+});
+/** The street lies south of it (z > 10). */
+const street: XZ = [7, 30];
+/** The highest thing one can stand on in front of the door, no higher than its foot; the ground where there is nothing. */
+function before(b: GenBuilding, groundAt: (x: number, z: number) => number, bare?: (x: number, z: number) => boolean) {
+    const opts: BuildingOptions = { street, groundAt }, solid = new MeshBuilder();
+    addBuilding(new MeshBuilder(), b, { ...opts, details: { solid, site: { groundAt }, bare } });
+    const d = frontDoor(b, buildingFacade(b, opts)!)!, x = d.x + d.nx * 0.5, z = d.z + d.nz * 0.5, { vertices: v, indices: t } = solid.trimesh();
+    let top = groundAt(x, z);
+    const [p, q, r, at] = [0, 0, 0, 0].map(() => new Vector3()) as [Vector3, Vector3, Vector3, Vector3];
+    for (let i = 0; i < t.length; i += 3) {
+        [p, q, r].forEach((c, k) => c.fromArray(v, t[i + k]! * 3));
+        const area = (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+        if (Math.abs(area) < 1e-6) continue;
+        const u = ((q.x - x) * (r.z - z) - (q.z - z) * (r.x - x)) / area, w = ((r.x - x) * (p.z - z) - (r.z - z) * (p.x - x)) / area;
+        at.copy(p).multiplyScalar(u).addScaledVector(q, w).addScaledVector(r, 1 - u - w);
+        if (u >= 0 && w >= 0 && u + w <= 1 && at.y < b.base + 0.5) top = Math.max(top, at.y);
+    }
+    return { door: d, up: b.base - top };
+}
+const level = (y: number) => () => y;
+
+describe('a front door', () => {
+    it('faces the street, but not from high up when another wall stands at the ground', () => {
+        const facing = (g: (x: number, z: number) => number) => { const d = before(block(), g).door; return [Math.round(d.nx) + 0, Math.round(d.nz) + 0]; };
+        expect(facing(level(10))).toEqual([0, 1]);
+        expect(facing((_, z) => (z > 10 ? 9 : 10))).toEqual([0, 1]);    // a metre: steps
+        expect(facing((_, z) => (z > 10 ? 6.5 : 10))).not.toEqual([0, 1]);
+        expect(facing(level(6.5))).toEqual([0, 1]);                       // no wall is better
+    });
+    it('that was seen to face the street stays there', () => {
+        expect(Math.round(before(block({ front: 180 }), (_, z) => (z > 10 ? 6.5 : 10)).door.nz)).toBe(1);
+    });
+    it('has steps under it, on every roof and in every kind of building', () => {
+        for (const shape of ['gabled', 'hipped', 'flat', 'pyramidal']) expect(before(block({ roof: { shape, height: shape === 'flat' ? 0 : 2.5 } }), level(8.8)).up, shape).toBeLessThan(0.05);
+        const big = { footprint: [[0, 0], [40, 0], [40, 10], [0, 10]] as XZ[], obb: { cx: 20, cz: 5, angle: 0, len: 40, wid: 10 }, area: 400, roof: { shape: 'flat', height: 0 }, height: 6 };
+        for (const kind of ['apartments', 'office', 'retail', 'school', 'church']) expect(before(block({ ...big, kind }), level(8.8)).up, kind).toBeLessThan(0.05);
+        // a gate has a ramp: half a metre out it is a little lower
+        expect(before(block({ ...big, kind: 'industrial' }), level(8.8)).up).toBeLessThan(0.15);
+    });
+    it('has none where a shop\'s own front is, and has them where that is by another door', () => {
+        const shop = block({ kind: 'retail', roof: { shape: 'flat', height: 0 } });
+        expect(before(shop, level(8.8), () => true).up).toBeCloseTo(1.2);
+        expect(before(shop, level(8.8), () => false).up).toBeLessThan(0.05);
+    });
+});

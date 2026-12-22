@@ -1,7 +1,7 @@
 // The heavy part of making a tile (its ground, its gardens' plan, its buildings): numbers in,
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
-import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
@@ -9,7 +9,6 @@ import { planGardens, type Garden } from './gardens/plan.ts';
 import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
 import { clearBays, standingIn } from './standing.ts';
-import { sampleGrid } from './terrain.ts';
 import { groundStands, standsOf, type Stand } from '../bikes/stands.ts';
 import { propTops, type Tops } from './ground/tops.ts';
 import { buffersOf, inPieces, pack, type Packed, type Trimesh } from './packed.ts';
@@ -18,8 +17,8 @@ export type TileJob = {
     tile: GenTile; streets?: StreetData;
     /** hand-made buildings (building ids): drawn by their own code */
     hand: string[];
-    /** buildings with a shop's own front: no porch there */
-    shops: string[];
+    /** where shops have fronts of their own, by their doors: no steps or porch there */
+    shops: XZ[];
     gardens: boolean;
     /** where a hall has the terrain left out (a stairwell) */
     cuts?: Cut[];
@@ -45,11 +44,14 @@ export type TileWork = {
     mass: Trimesh | null;
 };
 
+/** A shop's front reaches this far from its door (m). */
+export const FRONT = 4;
+
 /** The physics takes about a millisecond for a thousand triangles (on a fast computer). */
 const PIECE = 6000;
 
 export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts: halls = [] }: TileJob): TileWork {
-    const skip = new Set(hand), shop = new Set(shops);
+    const skip = new Set(hand), shopAt = (x: number, z: number) => shops.some((p) => Math.hypot(p[0] - x, p[1] - z) < FRONT);
     const g = t.terrain[0], n = g.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -81,13 +83,11 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
 
     // Generated buildings, merged into one mesh
     const mb = new MeshBuilder(), solid = new MeshBuilder(), block = new MeshBuilder();
-    const groundAt = (x: number, z: number) => sampleGrid(g, x, z);
     for (const b of t.buildings) {
         if (skip.has(b.id)) { addBuilding(block, b); continue; }
-        const { cx, cz } = b.obb, around = site.near(cx, cz, 45);
-        const opts = { street: site.street(cx, cz), taken: (x: number, z: number) => around.taken(x, z, b.id) };
+        const opts = site.door(b);
         // a shop's own front stands at its door (places/Shops.tsx): no porch there
-        addBuilding(mb, b, { ...opts, details: { solid, site: { taken: opts.taken, groundAt }, bare: shop.has(b.id) } });
+        addBuilding(mb, b, { ...opts, details: { solid, site: opts, bare: shopAt } });
         addBuilding(solid, b, opts); // what you bump into: the house itself, and its porch
     }
     const buildings = mb.triangles ? pack(mb.geometry()) : null;
