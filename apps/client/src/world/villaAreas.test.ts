@@ -1,12 +1,13 @@
-// Ordinary houses are like those of a Swedish villa area (town-kit's villa-areas.ts, villa-parts.ts): alike in a group built in one go,
-// else no near copies of each other, the same for everybody, and never against what is known of them.
+// Ordinary houses are like those of a Swedish villa area (town-kit's villa-areas.ts, villa-parts.ts): as alike as neighbours are in life,
+// no near copies of each other, the same for everybody, and never against what is known of them.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, PACKS, addBuilding, applyLooks, areaAt, buildingFacade, houseLook, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
+import { MeshBuilder, NEIGHBOURS, PACKS, addBuilding, applyLooks, areaAt, buildingFacade, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { almhultTileIds } from '../../../../tools/pipeline/src/town-tiles.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
+const looksOf = new Map(Object.entries(import.meta.glob<HouseLooks>('../../../../town/tiles/*/looks.ts', { import: 'looks', eager: true })).map(([p, l]) => [`${ROOT}/${p.replace('../../../../', '')}`, l]));
 const tiles = almhultTileIds(ROOT).map((id) => JSON.parse(readFileSync(`${ROOT}/town/tiles/${id}/tile.gen.json`, 'utf8')) as GenTile);
 const town = tiles.map((t) => refineBuildings(t.buildings).filter(isHouse));
 const area = (b: GenBuilding) => areaAt(b.obb.cx, b.obb.cz, Math.hypot(b.obb.cx, b.obb.cz));
@@ -16,30 +17,45 @@ const house = (o: Partial<GenBuilding> = {}): GenBuilding => ({
 });
 
 describe('the houses nobody has looked at', () => {
-    it('are no near copies of a neighbour, but in a row or a group built in one go', () => {
+    it('are no near copies of a neighbour, but in a row', () => {
         let n = 0, copies = 0;
         for (const l of town) for (const b of l) {
-            if (b.row || area(b).era === 'group') continue;
+            if (b.row) continue;
             n++;
-            if (l.some((o) => o !== b && !o.row && area(o).era !== 'group' && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS && nearCopy(b, o))) copies++;
+            if (l.some((o) => o !== b && !o.row && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS && nearCopy(b, o))) copies++;
         }
-        expect(n).toBeGreaterThan(1200);
+        expect(n).toBeGreaterThan(1900);
         expect(copies / n).toBeLessThan(0.01);
     });
     it('are seldom copies over a tile\'s edge either', () => {
-        const all = town.flat().filter((b) => !b.row && area(b).era !== 'group');
+        const all = town.flat().filter((b) => !b.row);
         const copies = all.filter((b) => all.some((o) => o !== b && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS && nearCopy(b, o))).length;
         expect(copies / all.length).toBeLessThan(0.02);
     });
-    it('of a group share their form and differ in colour', () => {
-        const groups = Map.groupBy(town.flat().filter((b) => area(b).era === 'group' && !b.row && b.heightSource === 'default'), (b) => area(b).id);
-        let mixed = 0;
-        for (const l of groups.values()) {
-            expect(new Set(l.map((b) => `${houseLook(b).type} ${b.walls} ${b.windows} ${b.boards} ${b.chimney} ${b.roofColour}`)).size).toBe(1);
-            if (l.length > 4 && new Set(l.map((b) => b.colour)).size > 2) mixed++;
+    it('are as alike as those seen in life, not more: a neighbourhood has its habits, no two of its homes the same form by rule', () => {
+        const homes = town.flat().filter((b) => !b.row && b.walls), near = (b: GenBuilding) => homes.filter((o) => o !== b && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS);
+        const same = (f: (b: GenBuilding) => unknown) => { let n = 0, y = 0; for (const b of homes) for (const o of near(b)) { n++; if (f(o) === f(b)) y++; } return y / n; };
+        // (what was seen, `pnpm audit:town --alike`: 59–71 %, 61–65 %, 67 %, 78 %; chance alone gives some 45, 37, 43 and 56)
+        for (const [what, least, most] of [['walls', 0.5, 0.65], ['porch', 0.38, 0.6], ['windows', 0.46, 0.65]] as const) {
+            const v = same((b) => b[what]);
+            expect(v, what).toBeGreaterThan(least);
+            expect(v, what).toBeLessThan(most);
         }
-        expect(groups.size).toBeGreaterThan(20);
-        expect(mixed).toBeGreaterThan(10);
+        const garage = same((b) => !!b.garageDoor);
+        expect(garage).toBeGreaterThan(0.57);
+        expect(garage).toBeLessThan(0.75);
+        // and no neighbourhood is of one mould
+        for (const l of Map.groupBy(homes.filter((b) => b.heightSource === 'default' || b.heightSource === 'laser'), (b) => area(b).id).values()) if (l.length > 8) expect(new Set(l.map((b) => `${b.walls} ${b.windows} ${b.porch} ${b.roofColour}`)).size).toBeGreaterThan(3);
+    });
+    it('a home with a line keeps every word of it', () => {
+        let n = 0;
+        almhultTileIds(ROOT).forEach((id, i) => {
+            const f = `${ROOT}/town/tiles/${id}/looks.ts`;
+            if (!looksOf.has(f)) return;
+            const said = applyLooks(tiles[i]!.buildings, looksOf.get(f), tiles[i]!.terrain[0]), now = new Map(refineBuildings(said).map((b) => [b.id, b]));
+            for (const b of said) if (looksOf.get(f)![b.id]) { n++; for (const k of ['colour', 'roofColour', 'trimColour', 'doorColour', 'walls', 'windows', 'boards', 'porch', 'chimney', 'bayWindow', 'garageDoor', 'gableColour', 'dormers', 'dormer', 'houseType'] as const) if (b[k] !== undefined) expect(now.get(b.id)![k], `${b.id} ${k}`).toEqual(b[k]); }
+        });
+        expect(n).toBeGreaterThan(100);
     });
     it('are of every age, older towards the middle', () => {
         const far = (era: string) => { const l = town.flat().filter((b) => area(b).era === era).map((b) => Math.hypot(b.obb.cx, b.obb.cz)); return l.reduce((s, d) => s + d, 0) / l.length; };
