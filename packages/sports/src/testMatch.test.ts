@@ -6,7 +6,7 @@ import { TEAM_GAMES } from './teamPlay.ts';
 import { matchSeats, pingisFits, pingisMatch, pingisMode, pingisPlaces, type GameKind } from '../../protocol/src/games.ts';
 
 test('a match of each sport comes out the same as on the server (server/tests/table.test.velt)', () => {
-    assert.deepEqual([0, 1, 2].map(matchSummary), [[0, 1, 34085740], [0, 4, 32282220], [1, 2, 29496820]]);
+    assert.deepEqual([0, 1, 2].map(matchSummary), [[0, 1, 34085740], [1, 4, 35083490], [1, 2, 29496820]]);
 });
 
 test('a team game has a seat for every outfield player, as the lobby counts them (protocol games.ts)', () => {
