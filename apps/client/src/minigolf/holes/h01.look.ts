@@ -135,6 +135,10 @@ function crossing(k: Kit) {
     k.when('mover', e => { if (e.i < 2) k.sound.bell(); });
 }
 
+// The engine at the platform and the train on the crossing have separate
+// collision times. Both parts stay in sight as they follow the rails.
+const keepTrainVisible = (g: T.Group) => { g.visible = true; };
+
 // The locomotive runs a coupling length ahead of the basket, even on bends.
 function railway(k: Kit) {
     const ride = ready(k.hole).rides[0]!, r = ride.r, points = r.ways[0]!;
@@ -151,9 +155,6 @@ function railway(k: Kit) {
     const length = ride.ways[0]!.len;
     const backLength = 5.65; // approximate metres on the empty return, for the coupling only
     const line = (s: number) => s <= 1 ? out(s) : home((s - 1) * length / backLength);
-    // The engine at the platform and the train on the crossing have separate
-    // collision times. Both parts stay in sight as they follow the rails.
-    const visible = (g: T.Group) => { g.visible = true; };
     const engine = k.mover(3, (m, glow) => {
         m.block(red, [0, -0.023, 0], [0.366, 0.094, 0.192]);
         m.add(new T.CylinderGeometry(0.081, 0.081, 0.26, 16), '#166598', [0.054, 0.102, 0], undefined, [0, 0, Math.PI / 2]);
@@ -167,10 +168,10 @@ function railway(k: Kit) {
         m.add(new T.CylinderGeometry(0.052, 0.052, 0.02, 12), gold, [0.109, 0.263, 0]);
         glow.oval('#fff299', [0.192, 0.107, 0], [0.024, 0.05, 0.05]);
         m.block(ink, [-0.198, -0.032, 0], [0.117, 0.05, 0.14]);
-    }, visible);
+    }, keepTrainVisible);
     const truck = k.mover(2, m => {
         m.block(ink, [0, -0.044, 0], [0.349, 0.029, 0.102]);
-    }, visible);
+    }, keepTrainVisible);
     const basket = k.part((m, glow) => {
         m.block(gold, [0, -0.01, 0], [0.352, 0.02, 0.286]);
         for (const side of [-1, 1]) {
