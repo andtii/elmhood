@@ -101,6 +101,7 @@ import { inRing } from '../../packages/protocol/src/ring.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
 import { opt } from './args.ts';
+import { SOFTWARE_GL } from './softwareGl.ts';
 import { committedChanges, workingChanges } from './changed.ts';
 import { partOf, STEPS, stepsFor, type Step, type Todo } from './browser-steps.ts';
 import { arcade } from '../../town/tiles/-1_-2/arcade.ts';
@@ -338,7 +339,7 @@ async function launch(): Promise<Browser> {
         executablePath: opt('chromium'),
         // no GPU on CI runners: software WebGL, the same locally so the runs compare; a fake mic,
         // allowed without asking, for the mic step
-        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+        args: [...SOFTWARE_GL, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
     });
     browsers.add(b);
     return b;

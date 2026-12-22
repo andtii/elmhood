@@ -1,9 +1,10 @@
 // Does playwright-core's headless Chromium start here, draw WebGL and write text? Exit 0 when it does. CI asks
 // before it installs anything (ci-browser.sh): a missing system library shows as a browser that won't start.
 import { chromium } from 'playwright-core';
+import { SOFTWARE_GL } from './softwareGl.ts';
 
 try {
-    const b = await chromium.launch({ timeout: 20_000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    const b = await chromium.launch({ timeout: 20_000, args: [...SOFTWARE_GL] });
     const page = await b.newPage();
     const got = await page.evaluate(() => {
         const c = document.createElement('canvas').getContext('2d')!;

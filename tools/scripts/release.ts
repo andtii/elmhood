@@ -2,13 +2,15 @@
 // given pull request after checking it again (open, not a draft, CI `ok` green, mergeable), takes
 // the newest commit of main whose CI is green (releaseChoose.ts: newer than what is live, and with
 // the merges just made in it; it waits only while there is none), deploys it from a temporary
-// detached worktree next to this checkout, and checks the live site serves the new client and answers /health. Then the issues of
-// the players' wishes that are live with it are marked done.
+// detached worktree next to this checkout, and checks the live site (releaseCheck.ts): it ends with one verdict, and with an
+// error and what to do when something is wrong. Then the issues of the players' wishes that are live with it are marked done.
 //
 //   pnpm release 20 21            merge #20 and #21, then deploy
 //   pnpm release                  deploy the newest green commit of main that isn't live yet
 //   --again                       deploy also when the newest is live already (a deploy that went wrong)
 //   --no-deploy                   merge only
+//   --check                       only check the live site, against the commit it says it is (or --commit <sha>). Reads
+//                                 only, and needs no login: any clone will do
 //   ELMHOOD_URL=https://…         the site to check (default https://elmhood.com)
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,14 +20,16 @@ import { parseArgs } from 'node:util';
 import { GH_FIELDS, isReady, snapshot, type GhPr } from './prwatch-core.ts';
 import { readNews } from './newsFiles.ts';
 import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
-import { liveLine } from './releaseLive.ts';
-import { notBuilt, type Built } from './releaseServer.ts';
+import { AFTER_DEPLOY, ALONE, checkSite, verdictLines, type Expected, type Site, type Verdict } from './releaseCheck.ts';
+import { lookAt } from './releaseLook.ts';
+import { roadHashesOf } from './roadGraph.ts';
+import { serverBuild } from './serverBuild.ts';
 import { choose, liveCommit, type Choice, type CiRun } from './releaseChoose.ts';
 import { afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
-  options: { 'no-deploy': { type: 'boolean', default: false }, again: { type: 'boolean', default: false } },
+  options: { 'no-deploy': { type: 'boolean', default: false }, again: { type: 'boolean', default: false }, check: { type: 'boolean', default: false }, commit: { type: 'string' } },
 });
 const SITE = (process.env.ELMHOOD_URL ?? 'https://elmhood.com').replace(/\/$/, '');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -57,19 +61,57 @@ async function ask(cmd: string, args: string[], cwd?: string): Promise<string> {
     }
   }
 }
-/** A page of the live site as text, fetched again after a network error (not after an answer). */
-async function fetchText(url: string, timeoutMs = 60_000): Promise<string> {
-  for (let n = 1; ; n++) {
-    try { return await fetch(url, { signal: AbortSignal.timeout(timeoutMs) }).then((r) => r.text()); } catch (e) {
-      if (n >= 4) return `error: ${e}`;
-      await sleep(waitBefore(n));
+/** The live site, asked again after a network error (not after an answer). */
+const site: Site = {
+  async get(path) {
+    for (let n = 1; ; n++) {
+      try {
+        // (the page by an address of its own each time, so no cache answers)
+        const r = await fetch(`${SITE}${path}${path === '/' ? `?v=${Date.now()}` : ''}`, { signal: AbortSignal.timeout(60_000) });
+        return { status: r.status, body: await r.text(), commit: liveCommit(r.headers.get('x-elmhood-commit')), type: r.headers.get('content-type') ?? '' };
+      } catch (e) {
+        if (n >= 4) return { status: 0, body: `error: ${e}`, commit: '', type: '' };
+        await sleep(waitBefore(n));
+      }
     }
-  }
-}
+  },
+  hello: (protocol) => helloReply(`${SITE.replace(/^http/, 'ws')}/ws`, protocol),
+  look: () => lookAt(SITE),
+  sleep,
+};
 
 function fail(msg: string): never {
   console.error(`release: ${msg}`);
   process.exit(1);
+}
+
+const PROTOCOL = /PROTOCOL_VERSION = (\d+)/;
+
+/** What the site should be at `commit`, from git alone: nothing is built. */
+function expectedAt(commit: string): Expected {
+  const show = (path: string) => execFileSync('git', ['show', `${commit}:${path}`], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const areas = run('git', ['ls-tree', '-r', '--name-only', commit, 'town/areas']).split('\n').flatMap((f) => /^town\/areas\/([^/]+)\/roads\.gen\.json$/.exec(f)?.[1] ?? []);
+  // the graphs are made by this checkout's code: when that isn't the commit's, their hashes may differ and say nothing. The
+  // server's build, which has that code and the roads in it, is compared all the same
+  const code = 'packages/traffic/src', ours = run('git', ['rev-parse', `HEAD:${code}`]) === run('git', ['rev-parse', `${commit}:${code}`]) && !run('git', ['status', '--porcelain', '--', code]);
+  if (!ours) console.log('  (this checkout makes road graphs another way than that commit: they are compared by the server\'s build alone)');
+  return { commit, protocol: Number(PROTOCOL.exec(show('packages/protocol/src/messages.ts'))?.[1]), server: { build: serverBuild('.', commit), roads: ours ? roadHashesOf(show, areas) : {} } };
+}
+
+if (o.check) {
+  process.chdir(run('git', ['rev-parse', '--show-toplevel']));
+  const said = o.commit ?? (await site.get('/health')).commit;
+  const known = () => (said ? spawnSync('git', ['rev-parse', '-q', '--verify', `${said}^{commit}`], { encoding: 'utf8' }).stdout.trim() : '');
+  if (said && !known()) await newestMain();
+  const commit = known();
+  if (!commit) {
+    console.log(`LIVE SITE NOT OK: ${said ? `it says it is ${said}, which is no commit of this clone's` : `/health of ${SITE} doesn't say which commit is live`}\n   What to do: open ${SITE}/health; when it doesn't answer, look at the game server's log in Cloudflare's dashboard, then deploy again: pnpm release --again`);
+    process.exit(1);
+  }
+  console.log(`checking ${SITE}: ${title(commit)}`);
+  const v = await checkSite(expectedAt(commit), site, console.log, ALONE);
+  for (const l of verdictLines(v, commit)) console.log(l);
+  process.exit(v.ok ? 0 : 1);
 }
 
 // 1. Merge.
@@ -117,11 +159,11 @@ async function newestMain(): Promise<string> {
     await sleep(3000);
   }
 }
-const title = (c: string) => `${c.slice(0, 7)} ${run('git', ['log', '-1', '--format=%s', c])}`;
+function title(c: string) { return `${c.slice(0, 7)} ${run('git', ['log', '-1', '--format=%s', c])}`; }
 
 /** The commit that is live, in full; '' when the site doesn't say, or says one that isn't on main. */
 async function liveNow(): Promise<string> {
-  const said = liveCommit(await fetch(`${SITE}/health`, { signal: AbortSignal.timeout(60_000) }).then((r) => r.headers.get('x-elmhood-commit')).catch(() => null));
+  const said = (await site.get('/health')).commit;
   if (!said) return '';
   const full = spawnSync('git', ['rev-parse', '-q', '--verify', `${said}^{commit}`], { encoding: 'utf8' }).stdout.trim();
   return full && spawnSync('git', ['merge-base', '--is-ancestor', full, 'origin/main']).status === 0 ? full : '';
@@ -162,8 +204,7 @@ const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-
 const wt = join(dirname(dirname(common)), `deploy-${s7}`);
 if (existsSync(wt)) fail(`${wt} exists: another release of ${s7} running? Remove it with git worktree remove --force`);
 run('git', ['worktree', 'add', '-q', '--detach', wt, sha]);
-let ok = false;
-const warnings: string[] = [];
+let ok = false, verdict: Verdict | null = null;
 try {
   const step = (cmd: string, args: string[], cwd: string, timeoutMs: number) => {
     const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', timeout: timeoutMs });
@@ -172,53 +213,16 @@ try {
   step('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--reporter=silent'], wt, 600_000);
   step('pnpm', ['run', 'deploy'], join(wt, 'deploy/cloudflare'), 1_500_000);
 
-  // 4. Check the live site.
-  const built = readFileSync(join(wt, 'apps/client/dist/index.html'), 'utf8').match(/assets\/index-[^"]*\.js/)?.[0];
-  let bundle = '';
-  for (let i = 0; i < 9 && bundle !== built; i++) {
-    if (i) await sleep(10_000);
-    bundle = (await fetchText(`${SITE}/?v=${Date.now()}`)).match(/assets\/index-[^"]*\.js/)?.[0] ?? '';
-  }
-  console.log(`client bundle: built ${built}, live ${bundle || 'none'}`);
-  const health = await fetchText(`${SITE}/health`);
-  console.log(`health: ${health.trim()}`);
-  // The live game server must speak the new client's protocol, or new players are turned away.
-  // The Durable Object takes the new code at once (code_update_strategy in wrangler.jsonc; five minutes
-  // before that), then restarts its container: wait for it. No token is sent: a server that has the new protocol
-  // answers with something other than "protocol N required" (`auth`, or a welcome in dev mode).
-  const protocol = Number(readFileSync(join(wt, 'packages/protocol/src/messages.ts'), 'utf8').match(/PROTOCOL_VERSION = (\d+)/)?.[1]);
-  let speaks = false, said = '';
-  for (let i = 0; i < 40 && !speaks; i++) {
-    if (i) await sleep(15_000);
-    said = await helloReply(`${SITE.replace(/^http/, 'ws')}/ws`, protocol);
-    speaks = said !== '' && !said.startsWith('error:') && !/protocol \d+ required/.test(said);
-  }
-  console.log(`protocol ${protocol}: ${speaks ? 'the live server accepts it' : `NOT accepted after 10 min (${said.slice(0, 80)})`}`);
-  // And it must be the server that was built, not the image before (issue #990): it says its build and its road graphs
-  // in /health. The graphs by the released commit's own code, not this checkout's.
+  // 4. Check the live site. The road graphs by the released commit's own code, not this checkout's.
   const { roadHashes } = (await import(pathToFileURL(join(wt, 'tools/scripts/roadGraph.ts')).href)) as { roadHashes: (root: string) => Record<string, number> };
-  const want: Built = { build: readFileSync(join(wt, 'deploy/cloudflare/bin/server-build'), 'utf8').trim(), roads: roadHashes(wt) };
-  const since = Date.now();
-  let wrong = notBuilt(await fetchText(`${SITE}/health`), want);
-  for (let i = 0; i < 40 && wrong; i++) {
-    if (!i) console.log(`game server: ${wrong}; waiting for it, 10 min at most`);
-    await sleep(15_000);
-    wrong = notBuilt(await fetchText(`${SITE}/health`), want);
-  }
-  const took = Math.round((Date.now() - since) / 1000);
-  console.log(`game server: ${wrong ? `NOT the one that was built, after ${took} s: ${wrong}` : `build ${want.build.slice(0, 12)}, ${Object.keys(want.roads).length} road graphs the same as the client's${took > 5 ? ` (after ${took} s)` : ''}`}`);
-  if (wrong) warnings.push(`the game server that runs is NOT the one just built: ${wrong}. Restart it (a deploy with another SERVER_BUILD), and see issue #990`);
-  // The game server's plain GET paths must reach it, not fall through to the client's index.html; and the trains
-  // and buses should be the real ones (a server that has just started needs a moment to ask for them).
-  let routed = true;
-  for (const path of ['/trains', '/planes', '/buses', '/events']) {
-    let l = liveLine(path, await fetchText(`${SITE}${path}`));
-    for (let i = 0; i < 6 && l.routed && l.starting; i++) { await sleep(10_000); l = liveLine(path, await fetchText(`${SITE}${path}`)); }
-    if (!l.routed) routed = false;
-    console.log(l.line);
-    if (l.warning) warnings.push(l.warning);
-  }
-  ok = bundle === built && !health.startsWith('error') && routed && speaks && !wrong;
+  const bundle = /assets\/index-[^"]*\.js/.exec(readFileSync(join(wt, 'apps/client/dist/index.html'), 'utf8'))?.[0];
+  if (!bundle) throw new Error('the client that was built has no assets/index-….js in its index.html');
+  console.log(`checking ${SITE}: ${title(sha)}`);
+  verdict = await checkSite({
+    commit: sha, bundle, protocol: Number(PROTOCOL.exec(readFileSync(join(wt, 'packages/protocol/src/messages.ts'), 'utf8'))?.[1]),
+    server: { build: readFileSync(join(wt, 'deploy/cloudflare/bin/server-build'), 'utf8').trim(), roads: roadHashes(wt) },
+  }, site, console.log, AFTER_DEPLOY);
+  ok = verdict.ok;
 
   // 5. The wishes that are live now: their issues say so, and the boards in the game follow (AGENTS.md section 41).
   if (ok) for (const n of wishesToMark(readNews(join(wt, 'news')).news, Date.now())) {
@@ -235,5 +239,5 @@ try {
   spawnSync('git', ['worktree', 'remove', '--force', wt]);
 }
 console.log(`${ok ? 'released' : 'RELEASE FAILED'}: ${merged.map((n) => `#${n}`).join(' ') || 'nothing merged'} -> ${s7}${choice.left.length ? ` (${choice.left.length} newer left out)` : ''}`);
-for (const w of warnings) console.log(`\n!!! WARNING: ${w}`);
+if (verdict) for (const l of verdictLines(verdict, sha)) console.log(l);
 process.exit(ok ? 0 : 1);
