@@ -79,6 +79,7 @@
 //                           with 'board' or 'ski' (game open) a run starts
 //   __elmhood.pets()         the animals that follow players (pets/): how many are drawn, and each: whose (-1: ours), kind, place, speed, sitting (0..1), glad (s, -1: not)
 //   __elmhood.tramp()        trampolines (trampoline/): the prompt, the lines on the screen, the anim, the nearest five
+//   __elmhood.swim()         swimming (swim/): the line on the screen, the anim, the water's level, depth and warmth here
 //   __elmhood.sled()         sledding (sledding/): snow on the hills, the pulka (speed, way), the anim
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
 //                            its lines [from, text], and what hangs over player `id`'s head: said(id)
@@ -169,6 +170,7 @@ import { sledding } from './sledding/state.ts';
 import { pets } from './pets/state.ts';
 import { trampUi } from './trampoline/state.ts';
 import { allMats } from './trampoline/mats.ts';
+import { lakeTemp, swimUi } from './swim/state.ts';
 import { liftProbe } from './lift/Lifts.tsx';
 import { golf, golfMode, round } from './discgolf/store.ts';
 import { local as golfLocal } from './discgolf/throw.ts';
@@ -309,6 +311,7 @@ export function installProbe() {
         sled: () => ({ snow: sledding.snow, on: !!sledding.sled, speed: sledding.sled ? Math.hypot(sledding.sled.vx, sledding.sled.vz) : 0, yaw: sledding.sled?.yaw ?? null, anim: me.anim }),
         pets: () => ({ drawn: pets.drawn, near: [...(pets.all ?? [])].map(([id, { kind, f, d }]) => ({ id, kind, x: f.x, y: f.y, z: f.z, yaw: f.yaw, v: f.v, sit: f.sit, glad: f.glad, here: f.here, d })) }),
         tramp: () => ({ ...trampUi, anim: me.anim, near: [...allMats()].map((m) => ({ ...m, d: Math.hypot(m.x - me.position.x, m.z - me.position.z) })).sort((a, b) => a.d - b.d).slice(0, 5) }),
+        swim: () => ({ ...swimUi, anim: me.anim, y: me.position.y, level: waterAt(me.position.x, me.position.z), ground: heightAt(me.position.x, me.position.z), temp: lakeTemp() }),
         golf: () => {
             const d = golfLocal.disc;
             return { card: golf.card, disc: golf.disc, ready: golf.ready, charging: golf.charging, power: golf.power, tilt: golf.tilt, toLie: golf.toLie, note: golf.note, mode: golfMode(), way: { ...golf.way }, result: round.result ? { title: round.result.title, rows: round.result.kind === 'hole' ? round.result.rows.length : 0 } : null, flying: d && { x: d.x, y: d.y, z: d.z, phase: d.phase } };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isAfoot, type Doing } from './afoot.ts';
 import player from './Player.tsx?raw';
 
-const still: Doing = { flying: false, bicycle: false, board: false, gear: false, pulka: false, trampoline: false };
+const still: Doing = { flying: false, bicycle: false, board: false, gear: false, pulka: false, trampoline: false, swimming: false };
 
 describe('on foot', () => {
     it('is standing or walking, and nothing else', () => {

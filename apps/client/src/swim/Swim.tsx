@@ -1,0 +1,168 @@
+// What swimming looks like round the swimmers, ours and the others': rings on the water and drops from a splash (two
+// draw calls, only while somebody near is in it), with their sounds; and the bathing places' jetties, made near the
+// player: drawn, solid, and a floor to land on.
+import { component } from 'sigx';
+import { useRapier } from '@sigx/three-rapier';
+import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, RingGeometry } from 'three';
+import { MeshBuilder, standingBox } from '@elmhood/town-kit';
+import { useTimedFrame } from '../meter/timing.ts';
+import { avatarGroups } from '../net/RemotePlayers.tsx';
+import { remotes } from '../net/net.ts';
+import { dropCollider } from '../physics/dropCollider.ts';
+import { me } from '../state.ts';
+import { waterAt } from '../world/light/state.ts';
+import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
+import { WATER_ORDER, WATER_RGB } from '../world/water/material.ts';
+import { DECK_UP, onJetty, over, type Jetty } from './jetty.ts';
+import { BATHS } from './places.ts';
+import { inWater, isSwim } from './rules.ts';
+import { splashSound, strokeSound } from './sound.ts';
+
+const NEAR = 220, DROP = 300;           // m: a jetty is made and let go
+const SEEN = 60;                        // m: others' rings
+const RINGS = 40, RING_S = 1.8, DROPS = 90, DROP_S = 0.9;
+const PLANK = new Color('#9a7f5c'), DARK = new Color('#6d5840'), STEEL = new Color('#c9ced2');
+
+/** The deck of `j` over water at `level`, into `m`: planks, posts down to the bottom, and a ladder at its end if it is the `last`.
+ *  False when the ground there isn't loaded. `up`: a hair over the deck it meets. */
+function deck(m: MeshBuilder, j: Jetty, level: number, last: boolean, up: number): boolean {
+    const ux = -Math.sin(j.yaw), uz = -Math.cos(j.yaw), y = level + DECK_UP + up, n = Math.round(j.len / 0.16);
+    for (let i = 0; i < n; i++) {
+        const [x, z] = onJetty(j, ((i + 0.5) / n) * j.len, 0);
+        standingBox(m, x, z, y - 0.05, y, j.len / n / 2 - 0.008, j.wid / 2, ux, uz, i % 3 ? PLANK : PLANK.clone().multiplyScalar(0.93));
+    }
+    for (const b of [-1, 1]) {
+        const [x, z] = onJetty(j, j.len / 2, b * (j.wid / 2 - 0.1));
+        standingBox(m, x, z, y - 0.2, y - 0.05, j.len / 2, 0.05, ux, uz, DARK);
+        for (let a = 1; a < j.len; a += 3) {
+            const [px, pz] = onJetty(j, a, b * (j.wid / 2 - 0.1)), g = heightAt(px, pz);
+            if (g == null) return false;
+            if (g < y - 0.3) standingBox(m, px, pz, g - 0.4, y - 0.05, 0.08, 0.08, ux, uz, DARK);
+        }
+        if (!last) continue;
+        const [lx, lz] = onJetty(j, j.len + 0.06, b * 0.22);
+        standingBox(m, lx, lz, level - 1.1, y + 0.75, 0.02, 0.02, ux, uz, STEEL);
+    }
+    if (last) for (let k = 0; k < 5; k++) { const [x, z] = onJetty(j, j.len + 0.06, 0); standingBox(m, x, z, y - 0.25 - k * 0.27, y - 0.21 - k * 0.27, 0.03, 0.22, ux, uz, STEEL); }
+    return true;
+}
+
+export const Swim = component((ctx) => {
+    const root = new Group();
+    root.name = 'swim';
+    // lit by the scene, so neither glows at night; clear of snow and puddles
+    const foam = new MeshStandardMaterial({ roughness: 0.6, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const wet = new MeshStandardMaterial({ color: '#cfe4ec', roughness: 0.3 }), wood = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    foam.defines = { NO_WEATHER: '' }; wet.defines = { NO_WEATHER: '' };
+    const rings = new InstancedMesh(new RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2), foam, RINGS);
+    const drops = new InstancedMesh(new IcosahedronGeometry(1, 0), wet, DROPS);
+    for (const m of [rings, drops]) { m.count = 0; m.visible = false; m.frustumCulled = false; root.add(m); }
+    rings.renderOrder = WATER_ORDER + 1;
+    const ringList: { x: number; y: number; z: number; t: number; r: number }[] = [], dropList: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number }[] = [];
+    const m4 = new Matrix4(), FOAM = new Color('#dcebf0'), WATER = new Color(WATER_RGB), tone = new Color();
+    rings.setColorAt(0, FOAM);
+
+    const ring = (x: number, y: number, z: number, r: number) => { if (ringList.length >= RINGS) ringList.shift(); ringList.push({ x, y: y + 0.02, z, t: 0, r }); };
+    const splash = (x: number, y: number, z: number, hard: number, near: number) => {
+        splashSound(hard, near);
+        const k = Math.min(1, hard / 7);
+        ring(x, y, z, 0.8 + 1.1 * k);
+        for (let i = Math.round(4 + 26 * k); i > 0; i--) {
+            if (dropList.length >= DROPS) dropList.shift();
+            const a = Math.random() * Math.PI * 2, out = (0.4 + Math.random() * 1.6) * (0.5 + k);
+            dropList.push({ x: x + Math.cos(a) * 0.25, y, z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * out, vy: (1.5 + Math.random() * 3) * (0.4 + k), vz: Math.sin(a) * out, t: 0, r: 0.02 + Math.random() * 0.035 });
+        }
+    };
+
+    /** Each one in the water: whether they were, and how long to their next ring. */
+    const seen = new Map<number, { in: boolean; next: number; y: number }>();
+    const swimmer = (id: number, anim: string, x: number, y: number, z: number, d: number, dt: number) => {
+        const was = seen.get(id), wet = inWater(anim);
+        if (!was && !isSwim(anim)) return;
+        const s = was ?? { in: false, next: 0, y };
+        if (!was) seen.set(id, s);
+        const l = wet || s.in ? waterAt(x, z) : null, near = Math.max(0, 1 - d / 40), fall = dt > 0 ? (s.y - y) / dt : 0;
+        s.y = y;
+        if (l != null) {
+            if (wet && !s.in) splash(x, l, z, Math.max(0.6, Math.min(9, fall)), near);
+            s.next -= dt;
+            if (wet && s.next <= 0) {
+                const on = anim === 'swim';
+                s.next = on ? 0.75 : anim === 'swim-under' ? 0.5 : 1.3;
+                ring(x, l, z, anim === 'swim-under' ? 0.4 : on ? 0.75 : 0.65);
+                if (on) strokeSound(near);
+            }
+        }
+        s.in = wet;
+        if (!isSwim(anim)) seen.delete(id);
+    };
+
+    // ---------- the jetties ----------
+    const rapier = useRapier();
+    const made = new Map<string, { mesh: Mesh; collider: number }>();
+    const drop = (id: string) => {
+        const d = made.get(id)!;
+        dropCollider(rapier.world, d.collider); removeFloor(`jetty-${id}`);
+        d.mesh.geometry.dispose(); d.mesh.removeFromParent(); made.delete(id);
+    };
+    const jetties = () => {
+        for (const p of BATHS) {
+            const j = p.decks[0]!, d = Math.hypot(j.x - me.position.x, j.z - me.position.z), R = rapier.rapier, world = rapier.world;
+            if (made.has(p.id)) { if (d > DROP) drop(p.id); continue; }
+            if (d > NEAR || !R || !world) continue;
+            const [ex, ez] = onJetty(j, Math.min(j.len - 0.5, 15), 0), l = waterAt(ex, ez), m = new MeshBuilder();
+            // (a deck ends where no other goes on from it)
+            const ends = (q: Jetty) => { const [x, z] = onJetty(q, q.len, 0); return !p.decks.some((o) => o !== q && over(o, x, z, 0.1)); };
+            if (l == null || !p.decks.every((q, i) => deck(m, q, l, ends(q), i * 0.004))) continue;
+            const t = m.trimesh(), mesh = new Mesh(m.geometry(), wood);
+            mesh.castShadow = mesh.receiveShadow = true;
+            root.add(mesh);
+            made.set(p.id, { mesh, collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
+            addFloor(`jetty-${p.id}`, (x, z) => (p.decks.some((q) => over(q, x, z)) ? l + DECK_UP : null));
+        }
+    };
+
+    let lookIn = 0;
+    useTimedFrame('bad', (_, raw) => {
+        const dt = Math.min(raw, 0.05);
+        if ((lookIn -= dt) <= 0) { lookIn = 0.5; jetties(); }
+        swimmer(-1, me.anim, me.position.x, me.position.y, me.position.z, 0, dt);
+        for (const [id, r] of remotes) {
+            const anim = r.samples[r.samples.length - 1]?.e.anim ?? '';
+            if (!isSwim(anim) && !seen.has(id)) continue;
+            const g = avatarGroups.get(id), p = g?.position;
+            if (!p || !g.visible) { seen.delete(id); continue; }
+            const d = Math.hypot(p.x - me.position.x, p.z - me.position.z);
+            if (d < SEEN) swimmer(id, anim, p.x, p.y, p.z, d, dt); else seen.delete(id);
+        }
+        for (const id of seen.keys()) if (id >= 0 && !remotes.has(id)) seen.delete(id);
+        if (!ringList.length && !dropList.length) { if (rings.visible || drops.visible) rings.visible = drops.visible = false; return; }
+        let n = 0;
+        for (let i = ringList.length - 1; i >= 0; i--) {
+            const r = ringList[i]!;
+            r.t += dt;
+            if (r.t > RING_S) { ringList.splice(i, 1); continue; }
+            // out it goes, and into the water's own colour as it dies
+            const u = r.t / RING_S, k = r.r * (0.25 + 0.95 * Math.sqrt(u));
+            rings.setColorAt(n, tone.copy(FOAM).lerp(WATER, u));
+            rings.setMatrixAt(n++, m4.makeScale(k, 1, k).setPosition(r.x, r.y, r.z));
+        }
+        rings.count = n; rings.visible = n > 0; rings.instanceMatrix.needsUpdate = true;
+        if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+        n = 0;
+        for (let i = dropList.length - 1; i >= 0; i--) {
+            const p = dropList[i]!;
+            p.t += dt; p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+            if (p.t > DROP_S) { dropList.splice(i, 1); continue; }
+            drops.setMatrixAt(n++, m4.makeScale(p.r, p.r, p.r).setPosition(p.x, p.y, p.z));
+        }
+        drops.count = n; drops.visible = n > 0; drops.instanceMatrix.needsUpdate = true;
+    });
+
+    ctx.onUnmounted(() => {
+        for (const id of [...made.keys()]) drop(id);
+        for (const m of [rings, drops]) { m.geometry.dispose(); m.dispose(); }
+        for (const m of [foam, wet, wood]) m.dispose();
+    });
+    return () => <primitive object={root} />;
+});

@@ -12,6 +12,7 @@
 // A tap on one selects it; "Ta mig dit" jumps to just before its door or entrance, facing it
 // (`land`; map/landing.ts finds a clear spot there). Nothing is opened or started from the map:
 // one enters at the place, as one does walking there.
+import type { Bath } from '../swim/places.ts';
 import type { GameKind, TownPlace } from '@elmhood/protocol';
 import type { GameSpot } from '../games/spots.ts';
 import { world, type Rink } from '../skating/rink.ts';
@@ -179,6 +180,12 @@ export function parkPois(parks: readonly Park[]): Poi[] {
 export function hillPois(hills: readonly SledHill[], snow: boolean): Poi[] {
     return hills.map((h) => ({ id: `hill:${h.name}`, group: 'spel', icon: snow ? '🛷' : '🚵', name: h.name, what: snow ? 'Pulka' : 'MTB', x: h.x, z: h.z,
         land: footOf(h), prio: 3, bg: snow ? '#1d3f5e' : '#d5ecb4', ink: snow ? '#e8f6ff' : '#27401b' }));
+}
+
+/** The bathing places (swim/places.ts): a mark at the jetty; one lands at its foot, facing the water. */
+export function bathPois(baths: readonly Bath[]): Poi[] {
+    return baths.map(({ id, name, decks: [j] }) => ({ id: `bath:${id}`, group: 'spel', icon: '🏊', name, what: 'Bad', x: j!.x, z: j!.z,
+        land: { x: j!.x + Math.sin(j!.yaw) * 1.5, z: j!.z + Math.cos(j!.yaw) * 1.5, yaw: j!.yaw }, prio: 3, bg: '#2f7ea6', ink: '#ffffff' }));
 }
 
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */

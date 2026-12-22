@@ -19,6 +19,8 @@ import { TrackGear } from '../elljus/gear.ts';
 import { Phone } from '../selfie/gear.ts';
 import { SkateGear } from '../skating/gear.ts';
 import { SledGear } from '../sledding/gear.ts';
+import { isSwim } from '../swim/rules.ts';
+import { lake } from '../swim/state.ts';
 import { Torch } from '../flashlight/gear.ts';
 
 /** `costume`: a suit over the figure for a day's event (costume.ts). */
@@ -65,7 +67,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         if (puff && !puff.update(dt)) { g.remove(puff.group); puff.dispose(); puff = null; }
         surprised = Math.max(0, surprised - dt);
         if (a === 'run') { ran += dt; rest = 0; } else if (a === 'idle' || a === 'blow') { rest += dt; if (rest > 4) ran = 0; }
-        const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' ? 'frusen' : ran > 8 ? 'trott' : 'glad';
+        const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' || (isSwim(a) && lake.cold) ? 'frusen' : ran > 8 ? 'trott' : 'glad';
         if (anim.expression !== e) anim.setExpression(e);
         anim.update(dt, speed, a, dir, rise);
         const tp = anim.track;
