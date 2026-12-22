@@ -60,8 +60,8 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => v
         g.box([0.45, 0.5, 0.5], [0.68, 0.8, 0.53], DARK);
     },
     trampoline(g, v) {
-        const r = 1.55, y = 0.75, pad = v < 0.6 ? hex('#3a6ea8') : hex('#4c8a4a');
-        ring(g, r - 0.25, y, 16, DARK);
+        // (its mat gives: trampoline/Trampolines.tsx draws it)
+        const r = 1.55, y = TRAMPOLINE_MAT, pad = v < 0.6 ? hex('#3a6ea8') : hex('#4c8a4a');
         ring(g, r, y, 16, pad, r - 0.28);
         for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -183,6 +183,9 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => v
         g.box([-0.14, 1.15, 0.14], [0.14, 1.18, 0.15], DARK);
     },
 };
+
+/** A trampoline's mat over the ground (m). */
+export const TRAMPOLINE_MAT = 0.75;
 
 /** What you bump into: half width, height, half depth (none: walk through it). */
 export const SOLID: Partial<Record<ThingKind, readonly [number, number, number]>> = {

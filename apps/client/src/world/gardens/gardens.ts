@@ -8,6 +8,7 @@ import { unpack, type Trimesh } from '../packed.ts';
 import type { Garden } from './plan.ts';
 import { gardenGeo, type GardenGeo } from './gardenGeo.ts';
 import { gardenCars } from '../../parking/parked.ts';
+import { layMats } from '../../trampoline/mats.ts';
 
 /** Camera distance from the tile's centre beyond which its gardens are not drawn. */
 const FAR = 260;
@@ -54,7 +55,9 @@ export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; 
     object.position.set(made.at[0], 0, made.at[1]);
     object.addLevel(near, 0);
     object.addLevel(new Group(), FAR);
+    layMats(object, made.mats);
     return { object, collider: made.collider, dispose: () => {
+        layMats(object, []);
         if (cars) {
             const n = (holders.get(t.id) ?? 1) - 1;
             if (n > 0) holders.set(t.id, n);

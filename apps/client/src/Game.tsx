@@ -142,6 +142,8 @@ import { Rinks } from './skating/Rinks.tsx';
 import { Mtb } from './mtb/Mtb.tsx';
 import { Courses } from './discgolf/course/Courses.tsx';
 import { Linbana } from './paradis/Linbana.tsx';
+import { Trampolines } from './trampoline/Trampolines.tsx';
+import { TrampolineHud } from './trampoline/TrampolineHud.tsx';
 import { Portal } from './paradis/Portal.tsx';
 import { Lifts } from './lift/Lifts.tsx';
 import { DiscGolf } from './discgolf/DiscGolf.tsx';
@@ -269,6 +271,7 @@ const Hud = component(() => () => (
         <RidePrompt />
         <GlideHud />
         <LinbanaHud />
+        <TrampolineHud />
         <PortalHud />
         <NoGround />
         <NewVersion />
@@ -371,6 +374,7 @@ export const Game = component((ctx) => {
                     <FarLayer />
                     <Precipitation />
                     <RemotePlayers />
+                    <Trampolines />
                     <Bikes />
                     <Commuters />
                     <Heroes />

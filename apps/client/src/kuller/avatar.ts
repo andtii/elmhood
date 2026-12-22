@@ -39,7 +39,9 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let gear: TrackGear | null = null;          // made the first time the figure is on a lit track
     let skates: SkateGear | null = null;        // made the first time the figure skates
     let pulka: SledGear | null = null;          // made the first time the figure sleds
+    let lastY = NaN, rise = 0;                  // how fast it goes up, smoothed (its arms on a trampoline)
     const update = (dt: number, speed: number, a: string, dir?: number) => {
+        if (dt > 0) { const v = (g.position.y - lastY) / dt; rise += ((Math.abs(v) < 20 ? v : 0) - rise) * Math.min(1, dt * 15); lastY = g.position.y; }
         if (a === 'fly' && last !== 'fly') surprised = 1.2;
         if (a === 'fart' && last !== 'fart') fartT = 0;
         if (a === 'iron' && last !== 'iron') ironSound(near());
@@ -61,7 +63,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         if (a === 'run') { ran += dt; rest = 0; } else if (a === 'idle' || a === 'blow') { rest += dt; if (rest > 4) ran = 0; }
         const e: Expression = surprised > 0 ? 'forvanad' : a === 'blow' ? 'frusen' : ran > 8 ? 'trott' : 'glad';
         if (anim.expression !== e) anim.setExpression(e);
-        anim.update(dt, speed, a, dir);
+        anim.update(dt, speed, a, dir, rise);
         const tp = anim.track;
         if (gear || tp.jog > 0.01 || tp.ski > 0.01) (gear ??= new TrackGear(fig.bones, fig.dims)).update(tp);
         if (skates || tp.skate > 0.01) (skates ??= new SkateGear(fig.bones, fig.dims, seed)).update(tp, dt, speed);
