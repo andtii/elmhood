@@ -36,10 +36,12 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1409175617` | White render, black tiles, a black door in a white gabled porch |
 | `w1409178300` | Yellow brick, red-brown tiles, the door in a recessed porch |
 | `w1408922616` | Trädgårdsgatan's north side: white render, two storeys, the way in to the west under a white balcony |
-| `w1409178699` | White render, low, black roof with solar panels |
-| `w1409178302` | Off-white render, red tiles, a small pale balcony in the gable |
+| `w1409178699` | White render, low, black roof with solar panels; a dark door in the north wall, by the garage |
+| `lm3659_4383` | Its garage: white, two black doors |
+| `w1409178302` | Off-white render, red tiles, a small pale balcony in the gable to Trädgårdsgatan (not drawn: the front with the door is Östergatan's) |
 | `w1409178994` | The south side: dark grey boards, a white balcony over the veranda |
 | `w1409178700` | Dark red boards, white corners, the white door to the east |
+| `w1408922614` | Kungsgatan's east side: pale grey render under a hipped orange-red tiled roof, low wide dormers |
 | `w1408922617` | Kungsgatan's east side: pale grey-blue boards, two storeys, black tiles, the way in to the north under a gabled porch |
 | `w1408922619` | Flats: pale yellow render, two storeys over a high cellar, one glazed door in the middle, grey-brown tiles |
 | `w1408922618` | The rendered garage behind `w1408922614`, a red-orange hipped roof |
@@ -47,7 +49,9 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1409332316` | The west side: a shed of unpainted grey-brown boards |
 | `w1409178301` | Östergatan's west side: cream render, dark brown tiles, a dark brown door up six steps |
 | `w1409178303` | Yellow-brown brick, orange-red tiles, a white dormer, the white door to the north |
+| `w1408923708` | The carport beside `w1408923706`: dark brown posts and boards under a flat roof (June 2011) |
 | `w1408923706` | Orange-red brick on a high plinth, the gable to the street, faded red awnings |
+| `lm4443_2831` | Its garage, built on to the north and set back: a flat roof, dark brown door and fascia (June 2011) |
 | `w1409178299` | Cream render, a steep red-brown roof, a wide low dormer, a white door up a steep stair |
 | `w1409347766` | Yellow brick, red tiles, dark red trims, a dark grey door up six steps |
 | `w1409179876` | The brick garage behind `w1409178303`; its roof's colour is a guess |
@@ -64,7 +68,7 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1409178696` | clipped hedge 1.2 m on a concrete edge | north side, 4 m, grey slabs | a strip of lawn, a large broad-leaved tree to the south |
 | `w1409179875` | dark green picket fence 0.8 m | straight ahead, 3 m, asphalt | lawn on both sides |
 | `w1106018893` | black iron railing on a concrete wall, 0.9 m together | from the lane to the north, short | lawn, shrubs |
-| `w1408922675` | rough stone wall 0.8 m along both streets | not seen | a wild bank, dense trees and shrubs |
+| `w1408922675` | rough stone wall 0.8 m along both streets, a gap 1 m wide on Storgatan west of the house, an earth path up | a strip of gravel for parking on Storgatan, west in the plot | a wild bank, dense trees and shrubs |
 | `w1408922620` | two terraced walls of charcoal blocks, 0.8 m each, wide steps | north side, 4 m, asphalt between stone walls | planting, an old fruit tree to the south |
 | `w1408922621` | rough stone wall 0.6 m and wire mesh 0.5 m, stone gateposts | north side, 3 m, gravel with a strip of grass | lawn, small trees, a boulder |
 | `w1408922615` | grey block wall 0.7 m with brown caps | south side, 5 m, gravel | slabs with small clipped trees, lawn to the north |
@@ -77,11 +81,12 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1408922624` | mossy concrete wall 0.6 m, lilacs above | east side, 4 m, worn slabs | raised lawn, a tall birch |
 | `w1409175617` | stone wall 0.7 m with a hedge above, 1.8 m together; a low white picket fence at the west corner | not seen | lawn, an old fruit tree |
 | `w1409178300` | concrete kerb wall 0.3 m with bare iron posts | not seen | lawn, large shrubs, one with red leaves |
-| `w1408922616` | clipped conifer hedge, 1.2 m to the west and 1.8 m to the east | none here | lawn, clipped cones |
-| `w1409178699` | concrete wall 0.4 m, a hedge 1.5 m to the east | from the side street | |
-| `w1409178302` | clipped hedge 1.6 m | not seen | |
+| `w1408922616` | clipped conifer hedge, 1.2 m to the west and 1.8 m to the east; the way in from Kungsgatan, a gap 1.3 m wide in the hedge | Kungsgatan, north of the house, 8 m of grey paving blocks | lawn, clipped cones |
+| `w1409178699` | concrete wall 0.4 m, a hedge 1.5 m to the east | from Dalgatan, some 11 m of asphalt to the garage; the way in too, no gate | |
+| `w1409178302` | clipped hedge 1.6 m | Östergatan, north of the house, 3.5 m of asphalt; the way in too | |
 | `w1409178994` | brown pickets 0.8 m, a hedge to the east | east side, 4 m, slabs | a small pruned tree, a larger one to the east |
 | `w1409178700` | brown pickets 0.8 m | east side, 4 m, pavers | lawn, a big evergreen shrub |
+| `w1408922614` | concrete wall 1.1 m with a clipped hedge 2 m on it | south side, 4 m, slabs | a planted bank, small trees to the north |
 | `w1408922617` | rough stone wall 0.9 m with a clipped hedge 2 m on it | north side, 4 m, dark gravel | lawn |
 | `w1408922619` | clipped hedge 1.4 m | south side, 3.5 m, gravel | lawn, a slab path to the door, a tall broad-leaved tree to the south |
 | `w1409178996` | mossy concrete kerb 0.2 m with stone posts | north side, 3 m, gravel and grass, to an open carport | lawn, two big shrubs by the steps, apple trees to the south |
@@ -95,7 +100,7 @@ How the houses look is in `looks.ts`, one line a house.
 ## Different from life
 
 - `w1408923444`, `w1409184791` and `w1106018893` have a garage in the cellar, down from the street or the lane: not drawn.
-- `w1409178696`'s open white carport is made as the generator makes one, at the same side.
+- `lm3797_4129` is `w1409178696`'s open white carport, on the map since Lantmäteriet's buildings came; the other garages that came then (`lm…`) have not been looked at and keep the generator's colours.
 - `w1408922620`, `…621` have dormers on both slopes and `w1408922615`, `…623` one on the south; here there is at most
   one, on the side the door is.
 - `w1409178300`'s door is in a recess in the wall, under the main roof; here it stands in the wall under a small flat roof.
@@ -103,6 +108,7 @@ How the houses look is in `looks.ts`, one line a house.
   iron posts are left out.
 - `w1408922619` has four balconies with pale blue-grey fronts, two at each end of the street side: not drawn, only the windows
   behind them. `w1408922617`'s small balcony on the street side is a window here, and its red-brown band between the storeys is left out.
+- `w1408922614` has dormers on three sides; here one, to the street. Its house stands some two metres over the street, with a stair from the drive.
 - `w1409185070`'s open double carport in the garage wing is a dark leaf in the wall here.
 - `w1409178303` has a low white extension to the south; here it is brick as the rest.
 - `w1409178996`'s kerb has stone posts a metre high: left out.
@@ -113,17 +119,18 @@ How the houses look is in `looks.ts`, one line a house.
 ## Guessed
 
 - Where along the side wall each front door is, and the windows beside it. On which side it is was hardly seen at
-  `w1409178697`, `…696`, `w1408922621`, `…623` and `w1409178302`.
+  `w1409178697`, `…696`, `w1408922621` and `…623`.
 - How far each stretch of a garden's edge runs, and the sizes of trees and shrubs (by eye).
 - `w1408923442`'s use: an outbuilding by its place.
 
 ## Not seen from the street: a photo would tell
 
 - The backs of all of them.
-- The front doors of `w1408922675`, `w1408923441`, `w1408922624` and `w1409178699` (made to the west, towards the side street: a guess).
+- The front doors of `w1408923441` and `w1408922624` (made to the west, towards the side street: a guess).
 - `w1408923711` on Storgatan is blurred in Street View: it has no line and looks as the generator makes it.
 - What stands today on Dalgatan north of Storgatan: the pictures are from 2011.
-- The front door of `w1408923706` (made to the north, by the drive: a guess).
+- The front door of `w1408923706` (made to the south: the garage is built on to the north wall. A guess).
 - `w1409168160`: newer than the pictures there (June 2011), it has no line.
-- `w1408922614` on Kungsgatan, `w1408923440` and `w1408923708` on Östergatan: to be looked at again, they have no line yet.
+- `w1408922614`'s front door: behind the hedge, under the small canopy that shows (its colour is a guess).
+- `w1408923440` on Östergatan is blurred in Street View: it has no line and looks as the generator makes it.
 - The lower part of the north gables of `w1408922619` and `w1409178996`, and `w1408922618`'s sides.
