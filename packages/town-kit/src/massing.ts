@@ -7,7 +7,7 @@ import { type RoofPart } from './wings.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import { wallColour, roofColour, parseColour } from './palette.ts';
 import { roofParts } from './wings.ts';
-import { addGable } from './roofs.ts';
+import { SKIN, addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour, wallsOf } from './block-details.ts';
 import { addVillaParts, driveWing } from './villa-parts.ts';
@@ -112,9 +112,9 @@ export function addBoxRoof(m: MeshBuilder, b: GenBuilding, y: number, roof: Colo
   const at = (u: number, v: number, yy: number): V3 => [cx + u * c - v * s, yy, cz + u * s + v * c];
   const dir = (u: number, v: number, yy: number): V3 => [u * c - v * s, yy, u * s + v * c];
   // eaves drop a little with the overhang so slopes stay continuous
-  const ye = y - (OVERHANG * h) / (wid / 2);
+  const top = y + SKIN, ye = top - (OVERHANG * h) / (wid / 2);
   const hip = hipped ? Math.min(wid / 2, len / 2) : 0;
-  const r1 = at(-L + hip, 0, y + h), r2 = at(L - hip, 0, y + h);
+  const r1 = at(-L + hip, 0, top + h), r2 = at(L - hip, 0, top + h);
   const e = [at(-L, -W, ye), at(L, -W, ye), at(L, W, ye), at(-L, W, ye)];
   m.quad(e[0], e[1], r2, r1, roof, dir(0, -1, 1));
   m.quad(e[2], e[3], r1, r2, roof, dir(0, 1, 1));

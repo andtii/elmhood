@@ -30,6 +30,9 @@ export type RoofLook = {
 export const KNEE_V = 0.58, KNEE_H = 0.7;
 
 const THICK = 0.13;
+/** A roof's upper side lies so far (m) over the walls' and the gables' tops: in one plane with them their edges came through it as a
+ *  dotted line. */
+export const SKIN = 0.02;
 
 /** One gable roof, or a broken one, on walls whose tops are at `y`. */
 export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook, facade?: WallFacade) {
@@ -47,18 +50,18 @@ export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook,
     const kneeW = p.W * KNEE_V, knee = p.h * KNEE_H;
     gable.splice(2, 1, [kneeW, knee], [0, p.h], [-kneeW, knee]);
     gambrel(m, f, {
-      u0: p.u0, u1: p.u1, W: p.W, eave: 0, knee, kneeW, ridge: p.h, over, ends, thick: THICK, flare: 1,
+      u0: p.u0, u1: p.u1, W: p.W, eave: 0, knee, kneeW, ridge: p.h, over, ends, thick: THICK, skin: SKIN, flare: 1,
       colour: look.roof, under, edge: look.trim, gutter: look.gutter, cover: { style: cover, seed },
     });
   } else for (const s of [-1, 1]) {
-    m.quad(P(ua, s * ve, ye), P(ub, s * ve, ye), P(ub, 0, p.h), P(ua, 0, p.h), look.roof, N(0, s * k, 1),
+    m.quad(P(ua, s * ve, ye + SKIN), P(ub, s * ve, ye + SKIN), P(ub, 0, p.h + SKIN), P(ua, 0, p.h + SKIN), look.roof, N(0, s * k, 1),
       fv(ua, 0), fv(ub, 0), fv(ub, run), fv(ua, run));
     m.quad(P(ua, s * ve, ye - THICK), P(ub, s * ve, ye - THICK), P(ub, 0, p.h - THICK), P(ua, 0, p.h - THICK), under, N(0, -s * k, -1));
-    m.quad(P(ua, s * ve, ye - THICK), P(ub, s * ve, ye - THICK), P(ub, s * ve, ye), P(ua, s * ve, ye), look.trim, N(0, s, 0));
+    m.quad(P(ua, s * ve, ye - THICK), P(ub, s * ve, ye - THICK), P(ub, s * ve, ye + SKIN), P(ua, s * ve, ye + SKIN), look.trim, N(0, s, 0));
     for (const [u, d, on] of [[ua, -1, p.open[0]], [ub, 1, p.open[1]]] as const) {
       if (!on || gover < 0.1) continue;
       // bargeboard: a board deeper than the roof, its top edge just over the tiles
-      const t = 0.03, b = THICK + 0.1, o = u + d * 0.03;
+      const t = 0.03 + SKIN, b = THICK + 0.1, o = u + d * 0.03;
       m.quad(P(o, 0, p.h + t), P(o, s * ve, ye + t), P(o, s * ve, ye - b), P(o, 0, p.h - b), look.trim, N(d, 0, 0));
       m.quad(P(o, 0, p.h + t), P(o, s * ve, ye + t), P(u - d * 0.09, s * ve, ye + t), P(u - d * 0.09, 0, p.h + t), look.trim, N(0, s * k, 1));
     }
