@@ -6,6 +6,7 @@
 import { Color } from 'three';
 import { LocalFrame, frameBox } from './hand.ts';
 import { bikePlaces, type BikePlace } from './bike-places.ts';
+import { trampolines } from './trampolines.ts';
 import type { MeshBuilder, V3 } from './mesh-builder.ts';
 import { cylinder } from './parts/cylinder.ts';
 import { lathe, type UV } from './parts/lathe.ts';
@@ -317,14 +318,15 @@ export function trampoline(b: Yard, x: number, z: number, pad: Color) {
     const f = spot(b, x, z, 0), m = b.m, r = 1.55, y = 0.78, n = 12;
     for (let i = 0; i < n; i++) {
         const t = (i / n) * Math.PI * 2, t1 = ((i + 1) / n) * Math.PI * 2, P = (w: number, q: number, h: number): V3 => f.P(Math.cos(w) * q, Math.sin(w) * q, h);
-        m.tri(P(t, r - 0.28, y), P(t1, r - 0.28, y), f.P(0, 0, y - 0.04), BLACK, [0, 1, 0]);
+        if (!trampolines.take) m.tri(P(t, r - 0.28, y), P(t1, r - 0.28, y), f.P(0, 0, y - 0.04), BLACK, [0, 1, 0]);
         m.quad(P(t, r, y), P(t1, r, y), P(t1, r - 0.28, y), P(t, r - 0.28, y), pad, [0, 1, 0]);
         m.quad(P(t, r, y), P(t1, r, y), P(t1, r, y - 0.12), P(t, r, y - 0.12), pad, f.N(Math.cos(t), Math.sin(t), 0));
-        m.tri(P(t, r, y - 0.02), P(t1, r, y - 0.02), f.P(0, 0, y - 0.06), BLACK, [0, -1, 0]);
+        if (!trampolines.take) m.tri(P(t, r, y - 0.02), P(t1, r, y - 0.02), f.P(0, 0, y - 0.06), BLACK, [0, -1, 0]);
         bar(m, P(t, r, 2.4), P(t1, r, 2.4), 0.02, DARK);
         if (i % 2 === 0) bar(m, P(t, r, -0.2), P(t, r, 2.4), 0.03, DARK, 4);
     }
     block(b, f, 1.2, 1.2, y);
+    trampolines.take?.({ x, y: b.y(x, z) + y, z });
 }
 
 /** A swing frame with two swings, along u. */

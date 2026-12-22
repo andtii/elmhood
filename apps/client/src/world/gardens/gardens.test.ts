@@ -7,6 +7,7 @@ import { isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-k
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { thingModel } from './models.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
+import { wayIn } from './wayIn.ts';
 import { distToLine } from '../nature/clearings.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -100,6 +101,24 @@ describe('gardens', () => {
             for (const o of list) if (o !== g && inRing(o.plot, x.x, x.z)) bad.push(`${g.id} ${x.kind} in ${o.id}`);
         }
         expect(bad).toEqual([]);
+    });
+    it('every trampoline can be walked to from the street, on every tile: no hedge shuts it in', () => {
+        let n = 0, ms = 0;
+        const shut: string[] = [];
+        tiles.forEach((t, i) => {
+            const on = gardens[i].flatMap((g) => g.things.filter((x) => x.kind === 'trampoline').map((x) => ({ g, x })));
+            if (!on.length) return;
+            const site = siteOf(t);
+            for (const { g, x } of on) {
+                n++;
+                const s = performance.now(), through = wayIn(site, t.bounds, gardens[i], x.x, x.z);
+                ms += performance.now() - s;
+                if (!through || through.length) shut.push(`${t.id} ${g.id}: ${through ? `a hedge at ${through[0]}` : 'no way'}`);
+            }
+        });
+        console.log(`trampolines: ${n}, the way to each ${(ms / n).toFixed(1)} ms`);
+        expect(shut).toEqual([]);
+        expect(n).toBeGreaterThan(500);
     });
     it('a hand-made building has none', () => {
         const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;

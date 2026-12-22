@@ -1,20 +1,20 @@
 // The geometry of a tile's gardens (plan.ts): numbers in, numbers out, so it is made in the tile
 // worker with the plan (tileWork.ts); gardens.ts draws it. Pure.
-import type { GenTile } from '@elmhood/town-kit';
+import type { GenTile, TrampolineMat } from '@elmhood/town-kit';
 import { addBarriers, type Barrier } from '../nature/barrierGeo.ts';
 import { Geo } from '../nature/geo.ts';
 import { sampleGrid } from '../terrain.ts';
 import { pack, type Packed, type Trimesh } from '../packed.ts';
 import type { Garden } from './plan.ts';
-import { SOLID, thingModel } from './models.ts';
+import { SOLID, TRAMPOLINE_MAT, thingModel } from './models.ts';
 import { driveway, type Stall } from '../../parking/parked.ts';
 
 /** A tile's gardens made: everything but the hedges (`things`), the hedges, what is solid of them,
- *  the cars in their drives (drawn with the parked cars); about the tile's middle (`at`). */
-export type GardenGeo = { at: [number, number]; things: Packed | null; hedges: Packed | null; collider: Trimesh | null; cars: Stall[] };
+ *  the cars in their drives (drawn with the parked cars), the trampolines' mats (trampoline/ draws them); about the tile's middle (`at`). */
+export type GardenGeo = { at: [number, number]; things: Packed | null; hedges: Packed | null; collider: Trimesh | null; cars: Stall[]; mats: TrampolineMat[] };
 
 export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
-    const g = new Geo(), hedge = new Geo(), v: number[] = [], idx: number[] = [], cars: Stall[] = [];
+    const g = new Geo(), hedge = new Geo(), v: number[] = [], idx: number[] = [], cars: Stall[] = [], mats: TrampolineMat[] = [];
     const grid = t.terrain[0];
     const cx = (t.bounds.minX + t.bounds.maxX) / 2, cz = (t.bounds.minZ + t.bounds.maxZ) / 2;
     const fences = gardens.flatMap((q) => q.fences.map((f): Barrier => ({ id: q.id, seed: q.id, kind: f.kind, h: f.h, pts: f.pts })));
@@ -29,6 +29,7 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
             if (it.s !== 1) { const s = new Geo(); s.append(m); s.pos = s.pos.map((p) => p * it.s); m = s; }
             g.append(m, [it.x - cx, y, it.z - cz], it.yaw);
         }
+        if (it.kind === 'trampoline') mats.push({ x: it.x, y: y + TRAMPOLINE_MAT, z: it.z });
         const box = SOLID[it.kind];
         if (!box) continue;
         const [hw, h, hd] = box, c = Math.cos(it.yaw), s = Math.sin(it.yaw), k = v.length / 3;
@@ -41,6 +42,6 @@ export function gardenGeo(t: GenTile, gardens: Garden[]): GardenGeo | null {
         things: g.count ? pack(g.geometry()) : null,
         hedges: hedge.count ? pack(hedge.geometry()) : null,
         collider: idx.length ? { vertices: Float32Array.from(v), indices: Uint32Array.from(idx) } : null,
-        cars,
+        cars, mats,
     };
 }

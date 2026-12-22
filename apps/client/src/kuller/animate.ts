@@ -1,10 +1,12 @@
 // Procedural motion for a Kuller figure (no skeletal clips): a light bouncy walk with swinging
 // hands, a forward lean when running, idle breathing and blinking, waving, blowing into the
 // hands when cold, sitting, flying, the emotes (dancing, farting, drinking a beer), jogging and
-// skiing on a lit track (elljus/), skating on a rink (skating/), sitting on a pulka (sledding/), and
+// skiing on a lit track (elljus/), skating on a rink (skating/), sitting on a pulka (sledding/),
+// bouncing on a trampoline with its somersaults and spins (trampoline/), and
 // facial expressions (mouth, brows, eyelids, bounce).
 import { wrapAngle } from '@elmhood/protocol';
 import { Vector3, type Bone, type Object3D } from 'three';
+import { Turning, isBounce } from '../trampoline/tricks.ts';
 import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
@@ -44,6 +46,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let jW = 0, kW = 0, puff = 0;                 // jogging, skiing (elljus/); out of breath 0..1
     let tW = 0;                                   // skating (skating/)
     let lW = 0;                                   // on a pulka (sledding/): sitting low, legs out
+    let aW = 0;                                   // on a trampoline (trampoline/): the arms up on the way up, out on the way down
+    const turning = new Turning();                // the somersault or spin it is in
     const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
     let iW = 0;                                   // 'iron' (hjältedagen): the right palm held out in front
     let pT = 0, mT = 0, lastAnim = '';            // seconds into the fart, into the beer
@@ -54,7 +58,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
 
     function setExpression(e: Expression) { expr = e; }
 
-    function update(dt: number, rawSpeed: number, anim: string, dir = 0) {
+    /** `rise`: how fast the figure goes up (m/s), for the arms on a trampoline. */
+    function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0) {
         dt = Math.min(Math.max(dt, 0), 0.1);
         t += dt;
         if (!Number.isFinite(rawSpeed) || rawSpeed < 0) rawSpeed = 0;
@@ -77,6 +82,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bW = approach(bW, anim === 'blow' ? 1 : 0, 5, dt);
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
         lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
+        aW = approach(aW, isBounce(anim) ? 1 : 0, 9, dt);
+        const over = turning.update(dt, anim), tuck = over.tuck, rising = smooth(-3, 4, rise);
         fW = approach(fW, flying ? 1 : 0, 5, dt);
         dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
         pW = approach(pW, anim === 'fart' ? 1 : 0, 8, dt);
@@ -144,7 +151,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             leg.position.set(restLeg[i].x, restLeg[i].y + lift + bounce * 0.5, restLeg[i].z - kW * 0.3 * k * mov * sg * s);
             // sitting: legs point forwards; flying: trail behind and kick slowly
             leg.rotation.x = lerp(lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW), 0.35 + 0.12 * Math.sin(t * 1.4 + i * 2), cW)
-                + gW * 0.35
+                + gW * 0.35 + aW * (0.12 + 0.25 * (1 - rising)) * (1 - tuck) + 1.5 * tuck
                 + dW * 0.3 * Math.sin(beat / 2 + i * Math.PI);
             leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI)) + sg * 0.32 * push;
         }
@@ -189,6 +196,8 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             if (fW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.25 * k), dims.top * 0.62, 0.05 * k), fW);
             // under a parachute: both hands up on the steering lines
             if (cW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.06 * k), dims.top + 0.05 * k, 0.02 * k), cW);
+            // on a trampoline: the arms swing up on the way up and out on the way down; round a somersault they hold the legs
+            if (aW > 0.001) v3.lerp(goal.set(sg * (dims.R + (0.2 - 0.1 * rising) * k), lerp(r.y + 0.12 * k, dims.top - 0.02 * k, rising), -0.05 * k).lerp(goal2.set(sg * dims.R * 0.7, dims.leg + 0.2 * k, front - 0.06 * k), tuck), aW);
             h.position.copy(v3);
         }
 
@@ -202,7 +211,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bones[FB.lids].scale.setScalar(Math.max(ex.lids, squeeze, sip > 0.9 ? 1 : 0));
         // waving, dancing and beer look glad; just after the fart: oh!
         const oh = Math.max(ex.oh, pW * smooth(0.4, 0.5, pT) * (1 - smooth(1.2, 1.4, pT)), pant);
-        const happy = Math.max(wW, dW, mW * (1 - sip), pW * smooth(1.2, 1.4, pT));
+        const happy = Math.max(wW, dW, aW, mW * (1 - sip), pW * smooth(1.2, 1.4, pT));
         const glad = Math.max(ex.smile, happy) * (1 - oh);
         bones[FB.smile].scale.setScalar(glad);
         bones[FB.oh].scale.setScalar(oh * (1 - wW));
@@ -218,6 +227,11 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bones[FB.root].position.y = -(sW - lW) * (dims.leg - 0.06 * k) * 0.35 - lW * (dims.leg - 0.17 * k)
             // on skis the figure stands on them, on top of the groomed snow (elljus/Elljus.tsx)
             + kW * SKI_STAND + tW * SKATE_STAND;
+        // a somersault goes round the figure's middle, a spin round its own axis
+        const root = bones[FB.root], mid = dims.top * 0.5;
+        root.rotation.set(over.x, over.y, 0);
+        root.position.y += mid * (1 - Math.cos(over.x));
+        root.position.z = -mid * Math.sin(over.x);
     }
 
     return {

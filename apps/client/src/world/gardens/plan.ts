@@ -5,6 +5,7 @@
 import { buildingFacade, chance, frontDoor, isHouse, houseLook, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
+import { openFences, wayIn } from './wayIn.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 
@@ -250,15 +251,13 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
     const strips = out.flatMap((g) => g.strips);
     for (const g of out) g.fences = g.fences.flatMap((f) => {
         const [a, b] = f.pts, cross = strips.filter((s) => distToLine([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [s.a, s.b]) < dist(a, b) / 2 + 3);
-        if (!cross.length) return [f];
-        const n = Math.ceil(dist(a, b) / 0.25), at = (k: number): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
-        const cuts: GardenFence[] = [];
-        for (let k = 0, from = -1; k <= n + 1; k++) {
-            const open = k > n || cross.some((s) => distToLine(at(k), [s.a, s.b]) < s.w / 2 + 0.25);
-            if (!open && from < 0) from = k;
-            if (open && from >= 0) { if (k - from > 13) cuts.push({ ...f, pts: [at(from), at(k - 1)] }); from = -1; }
-        }
-        return cuts;
+        return cross.length ? openFences([f], (p) => cross.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + 0.25)) : [f];
     });
+    // and to each trampoline: one jumps on them (trampoline/), so somebody on foot gets there from the street
+    for (const g of out) for (const x of g.things.filter((y) => y.kind === 'trampoline')) {
+        const through = wayIn(site, t.bounds, out, x.x, x.z);
+        if (!through) g.things = g.things.filter((y) => y !== x);
+        else if (through.length) for (const o of out) o.fences = openFences(o.fences, (p) => through.some((q) => dist(p, q) < 1.05));
+    }
     return out;
 }
