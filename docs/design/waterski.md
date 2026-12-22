@@ -17,7 +17,6 @@
 
 **Cost.** Nothing away from Bökhult. A skier near is one boat, a rope and a wake.
 
-## Questions
+## Decided with the maintainer
 
-1. A boat of one's own for each skier (recommended), or one boat by the clock that one waits for?
-2. All year with a wetsuit (recommended), or May to October only?
+A boat each, and all year with a wetsuit while the lake is cold. At most 4 boats are drawn near (of the others only the skier); a skier's boat never goes through swimmers or jetties; the touch controls work on an iPad; the server is checked to pass the new anim on. The shared parts of `boat/` come first, in a small pull request of their own.
