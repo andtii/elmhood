@@ -601,7 +601,8 @@ a step plays it, never before. A game's file that others use too goes in `SHARED
 **Only the jobs with something to do start** (`tools/scripts/ci-jobs.ts`, pure, tested; run by the job `plan` in
 `ci.yml`): the account runs a limited number of jobs at once, for all pull requests together. So a part of the browser
 check none of whose steps are needed has no job, nor have the server's tests when nothing the server is made from has
-changed (`NOT_SERVER`). `ok` is green only when every job passed, the plan's own too; the server's may be left out only
+changed (`NOT_SERVER`). The jobs `plan` and `news` check out without the tiles, the radio's
+files and (`plan`) the news' pictures, so what they run may ask git about those files but not read them. `ok` is green only when every job passed, the plan's own too; the server's may be left out only
 when the plan says so. A new push cancels the run before it, and so does merging or closing the pull request
 (`ci-closed.yml`). On `main` one run goes at a time and finishes, and only the newest merge waits after it: the runs of
 the merges between are dropped (`cancelled`, not a fault). So a red `main` points to the merges since the last run that
