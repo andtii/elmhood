@@ -31,6 +31,9 @@ function open(): Worker | null {
     return worker;
 }
 
+/** Start the worker before there is a tile for it: its script takes a phone a while, beside the page. */
+export function workerAhead(): void { open(); }
+
 export function workOn(job: TileJob): Promise<TileWork> {
     return new Promise((done, failed) => {
         const n = ++asked;

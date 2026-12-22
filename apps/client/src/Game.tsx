@@ -28,8 +28,9 @@ import { FriendNotice } from './friends/FriendNotice.tsx';
 import { TaskNotice } from './tasks/TaskNotice.tsx';
 import { landsAt } from './world/light/lightPlan.ts';
 import { light } from './world/light/state.ts';
-import { tileId } from '@elmhood/protocol';
-import { hasTile } from './world/tileIndex.ts';
+import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { hasTile, loadAhead } from './world/tileIndex.ts';
+import { workerAhead } from './world/tileWorker.ts';
 import { Landmarks } from './world/Landmarks.tsx';
 import { ShadersAhead } from './world/ShadersAhead.tsx';
 import { TileStreamer } from './world/TileStreamer.tsx';
@@ -376,6 +377,10 @@ const Later = component((ctx) => {
 /** The game, once the player has walked in (App.tsx loads this module then). */
 export const Game = component((ctx) => {
     ctx.onUnmounted(listenForCreatorKey());
+    // what the ground under the player takes, begun before the world is there for it (the physics engine is on its way)
+    workerAhead();
+    const at = tileOfWorld(me.position.x, me.position.z);
+    loadAhead(tileId(at.tx, at.ty));
     startFriends();
     startSafety();
     return () => (
