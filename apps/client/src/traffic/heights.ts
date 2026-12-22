@@ -2,8 +2,8 @@
 // On bridges, embankments and underpasses the pipeline gives the road absolute heights (`h` on a
 // tile's road pieces, tools/pipeline grade.ts): there we follow those.
 import type { GenTile } from '@elmhood/town-kit';
-import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { heightAt } from '../world/terrain.ts';
+import { tileAt } from '../world/tileAt.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
 import { deckOver } from '../world/rail/decks.ts';
@@ -39,12 +39,16 @@ export function pruneHeights() {
 const NEXT_TO = 5;
 const BESIDE = [[NEXT_TO, 0], [-NEXT_TO, 0], [0, NEXT_TO], [0, -NEXT_TO]] as const;
 
-/** The height of `edge`'s graded pieces in a tile where they pass nearest (x, z), within `r` metres. */
+/** The height of `edge`'s graded pieces in a tile where they pass nearest (x, z), within `r` metres. Asked for each car twice
+ *  a frame: it makes nothing. */
 function gradedIn(id: string, edge: string, x: number, z: number, r: number): number | null {
     let best = r * r, h: number | null = null;
-    for (const p of piecesOf(id)?.get(edge) ?? []) {
+    const pieces = piecesOf(id)?.get(edge);
+    if (!pieces) return null;
+    for (let k = 0; k < pieces.length; k++) {
+        const p = pieces[k]!;
         for (let i = 0; i + 1 < p.pts.length; i++) {
-            const [ax, az] = p.pts[i], [bx, bz] = p.pts[i + 1];
+            const a = p.pts[i]!, b = p.pts[i + 1]!, ax = a[0], az = a[1], bx = b[0], bz = b[1];
             const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
             const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
             const ex = ax + dx * u - x, ez = az + dz * u - z, d = ex * ex + ez * ez;
@@ -60,12 +64,12 @@ function gradedIn(id: string, edge: string, x: number, z: number, r: number): nu
  */
 export function roadHeight(edge: string, x: number, z: number): number | null {
     if (edge !== '') {
-        const own = tileOfWorld(x, z), id = tileId(own.tx, own.ty);
+        const id = tileAt(x, z);
         const h = gradedIn(id, edge, x, z, 10);
         if (h !== null) return h;
         // a lane beside a tile's edge: the road's own line, and its heights, may lie in the next tile
-        for (const [dx, dz] of BESIDE) {
-            const t = tileOfWorld(x + dx, z + dz), next = tileId(t.tx, t.ty);
+        for (let i = 0; i < BESIDE.length; i++) {
+            const by = BESIDE[i]!, next = tileAt(x + by[0], z + by[1]);
             const k = next === id ? null : gradedIn(next, edge, x, z, NEXT_TO);
             if (k !== null) return k;
         }

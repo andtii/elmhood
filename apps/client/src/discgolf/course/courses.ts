@@ -4,6 +4,7 @@
 // baskets, map board, lamps and the fairways through the wood are the same for every course, and a
 // new one is two plain files in a tile. Pure, tested.
 import { tileId, tileOfWorld, type Board, type CourseHole } from '@elmhood/protocol';
+import { tileAt as tileOf } from '../../world/tileAt.ts';
 import { BOARDS } from '../../games/boards.ts';
 import type { Clearing, XZ } from '../../world/nature/clearings.ts';
 
@@ -77,7 +78,7 @@ export function clearingsOf(c: Pick<Course, 'holes' | 'at'>): Clearing[] {
 export const COURSE_CLEARINGS: Clearing[] = COURSES.flatMap(clearingsOf);
 
 /** The tile a spot lies in. */
-export const tileAt = ([x, z]: XZ): string => { const t = tileOfWorld(x, z); return tileId(t.tx, t.ty); };
+export const tileAt = ([x, z]: XZ): string => tileOf(x, z);
 
 /** The tiles a course's map board shows. */
 export function windowTiles({ map }: Pick<CourseLook, 'map'>): string[] {

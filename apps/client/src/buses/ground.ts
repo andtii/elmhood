@@ -1,8 +1,8 @@
 // How high the road is under a bus: the deck of a bridge or a graded ramp running its way (between the towns the
 // deck over the line), else the ground. (The road crossing under a bridge runs another way, so its buses stay down there.)
 import type { GenTile } from '@elmhood/town-kit';
-import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { heightAt } from '../world/terrain.ts';
+import { tileAt } from '../world/tileAt.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
 import { deckOver } from '../world/rail/decks.ts';
@@ -25,20 +25,21 @@ function gradedIn(id: string): Graded[] {
 
 /** The road's height at (x, z) for a bus heading (dx, dz), or null where the tile isn't loaded. */
 export function busGround(x: number, z: number, dx: number, dz: number): number | null {
-    const t = tileOfWorld(x, z), l = Math.hypot(dx, dz) || 1;
+    const id = tileAt(x, z), l = Math.sqrt(dx * dx + dz * dz) || 1, list = gradedIn(id);
     let best = Infinity, h = 0;
-    for (const g of gradedIn(tileId(t.tx, t.ty))) {
+    for (let k = 0; k < list.length; k++) {
+        const g = list[k]!;
         for (let i = 0; i + 1 < g.pts.length; i++) {
-            const [ax, az] = g.pts[i], [bx, bz] = g.pts[i + 1], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez;
+            const a = g.pts[i]!, b = g.pts[i + 1]!, ax = a[0], az = a[1], ex = b[0] - ax, ez = b[1] - az, L2 = ex * ex + ez * ez;
             if (L2 < 1e-6 || Math.abs(ex * dx + ez * dz) < 0.8 * Math.sqrt(L2) * l) continue;
             const u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2));
-            const d = Math.hypot(ax + ex * u - x, az + ez * u - z);
+            const px = ax + ex * u - x, pz = az + ez * u - z, d = Math.sqrt(px * px + pz * pz);
             if (d < g.half && d < best) { best = d; h = g.h[i] + (g.h[i + 1] - g.h[i]) * u; }
         }
     }
     if (best < Infinity) return h;
     // between the towns (no tile): on a bridge's deck over the line (world/rail/decks.ts), as the cars there
-    if (!tileData.has(tileId(t.tx, t.ty))) {
+    if (!tileData.has(id)) {
         const under = deckOver(x, z);
         if (under !== null) return under + SLAB + ROAD_LIFT;
     }

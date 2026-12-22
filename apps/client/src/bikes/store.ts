@@ -2,6 +2,7 @@
 // in theirs, as the server has them (server/src/bikes.velt). What this player does shows at once;
 // the server's word replaces it.
 import { bikeId, tileId, tileOfWorld, type Bike, type BikeMsg } from '@elmhood/protocol';
+import { tileAt } from '../world/tileAt.ts';
 import { hashString } from '@elmhood/protocol';
 import { bikePlaces } from '@elmhood/town-kit';
 import { isBoardId } from '../skateboard/parks.ts';
@@ -38,8 +39,6 @@ export const bikes = {
     send: (_: BikeMsg) => {},
     putOff: () => {},
 };
-
-const tileAt = (x: number, z: number) => { const t = tileOfWorld(x, z); return tileId(t.tx, t.ty); };
 
 export function addSlots(list: Slot[]) {
     for (const s of list) {
