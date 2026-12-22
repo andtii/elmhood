@@ -28,7 +28,7 @@ const km = (m: number) => (m < 950 ? `${Math.round(m / 50) * 50} m` : `${(m / 10
 
 /** Opens the game over the page. `sound` was started in the press that opened it; `leave` is told where one landed. */
 export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade = TOUCH ? 'low' : 'high') {
-    const el = document.createElement('div'); el.className = 'fk'; el.tabIndex = -1;
+    const el = document.createElement('div'); el.className = TOUCH ? 'fk fk-t' : 'fk'; el.tabIndex = -1;
     el.innerHTML = `<canvas></canvas><div class="fk-hud off"><div class="fk-nums"><div><b data-v="kmh">0</b><small>km/h</small></div><div><b data-v="up">0</b><small>m över marken</small></div></div><div class="fk-clock"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="47"/><circle cx="52" cy="52" r="47" pathLength="100" stroke-dasharray="100 100"/></svg><b data-v="left"></b><span data-v="what"></span></div><div class="fk-spores"><b data-v="spores">0</b><small>stjärnsporer</small></div><div class="fk-labels"></div></div>
         <div class="fk-say" aria-live="polite"></div><div class="fk-keys"></div><button class="fk-pausebtn" aria-label="Paus">❚❚</button><div class="fk-card fk-pause" hidden></div><div class="fk-card fk-done" hidden></div><div class="fk-card fk-load"><h1>Kantarellen</h1><p>En främmande planet har dykt upp över Älmhult. Skeppet Kantarellen har tappat sina stjärnsporer över hela kommunen.</p><div class="fk-bar"><i></i></div></div>`;
     document.body.append(el); el.focus();
@@ -56,8 +56,8 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         const aimM = new ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: AdditiveBlending, uniforms: { t: shared.uTime }, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float t; void main() { gl_FragColor = vec4(vec3(0.75, 0.45, 1.0) * (1.6 + 0.6 * sin(t * 4.0)), 1.0); }' }), aimG = new RingGeometry(0.82, 1, 48), aim = new Mesh(aimG, aimM); aim.rotation.x = -Math.PI / 2; aim.renderOrder = 50; aim.visible = false;
         w.scene.add(pad, ship.root, who.root, chute, clouds.root, lights.root, aim); ship.root.rotation.order = who.root.rotation.order = 'YXZ'; w.cam.rotation.order = 'YXZ';
 
-        // how many pixels: Full HD's worth at the most, fewer while the machine can't keep up
-        let share = 1, slow = 0, fine = 0, wait = 12; const sizes = () => { const k = Math.min(1, Math.sqrt((1920 * 1080) / (innerWidth * innerHeight * devicePixelRatio ** 2))) * devicePixelRatio * share; w.resize(Math.round(innerWidth * k), Math.round(innerHeight * k), innerWidth / innerHeight); }; sizes(); addEventListener('resize', sizes);
+        // how many pixels: Full HD's worth at the most (three quarters of it on a tablet), fewer while the machine can't keep up
+        let share = 1, slow = 0, fine = 0, wait = 12; const sizes = () => { const k = Math.min(1, Math.sqrt((TOUCH ? 1.5e6 : 1920 * 1080) / (innerWidth * innerHeight * devicePixelRatio ** 2))) * devicePixelRatio * share; w.resize(Math.round(innerWidth * k), Math.round(innerHeight * k), innerWidth / innerHeight); }; sizes(); addEventListener('resize', sizes);
         const pace = (ms: number) => { if (ms > 100) return; if (ms > 19.5) { slow += ms; fine = 0; } else { slow = Math.max(0, slow - ms * 0.12); fine += ms; } if (slow > 900 && share > 0.62) { share = Math.max(0.62, share - 0.12); slow = 0; sizes(); wait *= 1.6; } else if (fine > wait * 1000 && share < 1) { share = Math.min(1, share + 0.12); fine = 0; sizes(); } };
 
         // --- what goes on
@@ -139,7 +139,7 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         begin(); chute.visible = aim.visible = true; who.push = 1; ship.set(1, 1, 1, 0); w.cam.position.set(SITE.x + 20, deck + 12, SITE.z + 60); w.cam.rotation.set(-0.3, 0.3, 0); w.draw(0.016); await new Promise((r) => setTimeout(r, 60)); w.draw(0.016); if (closed) return; part(1);
         const ms: number[] = [], cpu: number[] = []; let last = performance.now(); begin(); $('.fk-load').classList.add('gone');
         const loop = (n: number) => { raf = requestAnimationFrame(loop); const d = n - last; last = n; if (paused) return; ms.push(d); if (ms.length > 9000) ms.shift(); pace(d); const a = performance.now(); tick(Math.min(0.05, Math.max(0.001, d / 1000))); cpu.push(performance.now() - a); if (cpu.length > 9000) cpu.shift(); }; raf = requestAnimationFrame(loop);
-        flygProbe.state = () => ({ phase, mode: f.mode, t, f: { ...f }, p: { ...p }, got, extra, share, ms, cpu, counts: w.counts, size: [w.r.domElement.width, w.r.domElement.height], spores: spores.length, landedAt, w, go: (x: number, z: number, y: number, yaw: number) => { Object.assign(f, { x, y, z, yaw }); was = { ...f }; }, skip: () => { if (phase === 'pad') t = Math.max(t, STANDS + 1.4); }, left: (s: number) => { f.left = s; } });
+        flygProbe.state = () => ({ phase, mode: f.mode, t, f: { ...f }, p: { ...p }, got, extra, share, ms, cpu, counts: w.counts, size: [w.r.domElement.width, w.r.domElement.height], spores: spores.length, landedAt, w, go: (x: number, z: number, y: number, yaw: number) => { Object.assign(f, { x, y, z, yaw }); was = { ...f }; }, skip: () => { if (phase === 'pad') t = Math.max(t, STANDS + 1.25); }, left: (s: number) => { f.left = s; } });
     })().catch((e: unknown) => { console.error('flyg:', e); if (closed) return; card(doneEl, '<h1>Det gick inte att starta</h1><p>Flygspelet kunde inte laddas. Prova igen om en stund.</p>', [['Tillbaka till stan', () => close()]]); });
     return { close: () => close() };
 }

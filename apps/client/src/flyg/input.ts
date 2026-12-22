@@ -10,12 +10,15 @@ const PRESS: Record<string, Press> = { Space: 'act', KeyX: 'act', KeyE: 'act', E
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 export function makeControls(canvas: HTMLElement, on: (p: Press) => void) {
-    const held = new Set<Act>(), touch = { x: 0, y: 0, fast: false, slow: false }, mouse = { x: 0, y: 0 }, now = { x: 0, y: 0 }; let was: boolean[] = [], pad: HTMLElement | null = null;
+    const held = new Set<Act>(), touch = { x: 0, y: 0, fast: false, slow: false }, mouse = { x: 0, y: 0 }, now = { x: 0, y: 0 }; let was: boolean[] = [], own = false, had = false, pad: HTMLElement | null = null;
     const down = (e: KeyboardEvent) => { e.stopPropagation(); if (typingIn(e.target) || e.metaKey || e.ctrlKey) return; const a = HOLD[e.code], p = PRESS[e.code]; if (a) { held.add(a); e.preventDefault(); } else if (p && !e.repeat && !(e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space'))) { e.preventDefault(); on(p); } };
     const up = (e: KeyboardEvent) => { e.stopPropagation(); const a = HOLD[e.code]; if (a) held.delete(a); }, clear = () => { held.clear(); Object.assign(touch, { x: 0, y: 0, fast: false, slow: false }); mouse.x = mouse.y = 0; };
     const locked = () => document.pointerLockElement === canvas, move = (e: MouseEvent) => { if (locked()) { mouse.x = clamp(mouse.x + e.movementX / 260); mouse.y = clamp(mouse.y - e.movementY / 260); } };
     const press = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; if (!locked()) { try { void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); } catch { /* not here: the keys do */ } } else if (e.button === 0) held.add('fast'); else if (e.button === 2) held.add('slow'); }, lift = (e: PointerEvent) => { if (e.pointerType === 'mouse') { held.delete(e.button === 2 ? 'slow' : 'fast'); } }, menu = (e: Event) => e.preventDefault();
-    addEventListener('keydown', down, true); addEventListener('keyup', up, true); addEventListener('blur', clear); addEventListener('mousemove', move); canvas.addEventListener('pointerdown', press); addEventListener('pointerup', lift); canvas.addEventListener('contextmenu', menu);
+    // (Esc with the mouse held only lets the mouse go: that is a pause too)
+    const letGo = () => { if (locked()) had = true; else if (had) { had = false; if (!own) on('pause'); own = false; } };
+    if (document.pointerLockElement) document.exitPointerLock(); // (the town had it)
+    addEventListener('keydown', down, true); addEventListener('keyup', up, true); addEventListener('blur', clear); addEventListener('mousemove', move); canvas.addEventListener('pointerdown', press); addEventListener('pointerup', lift); canvas.addEventListener('contextmenu', menu); document.addEventListener('pointerlockchange', letGo);
     return {
         read(dt: number): Input {
             let x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0), y = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0), fast = held.has('fast') || touch.fast, slow = held.has('slow') || touch.slow, fine = false;
@@ -38,7 +41,7 @@ export function makeControls(canvas: HTMLElement, on: (p: Press) => void) {
         },
         /** What the big touch button does now; '' hides it. */
         name(t: string) { const b = pad?.querySelector<HTMLElement>('.big'); if (b && b.textContent !== t) { b.textContent = t; b.style.visibility = t ? '' : 'hidden'; } },
-        clear, free() { if (locked()) document.exitPointerLock(); },
-        close() { this.free(); removeEventListener('keydown', down, true); removeEventListener('keyup', up, true); removeEventListener('blur', clear); removeEventListener('mousemove', move); canvas.removeEventListener('pointerdown', press); removeEventListener('pointerup', lift); canvas.removeEventListener('contextmenu', menu); },
+        clear, free() { if (locked()) { own = true; document.exitPointerLock(); } },
+        close() { this.free(); document.removeEventListener('pointerlockchange', letGo); removeEventListener('keydown', down, true); removeEventListener('keyup', up, true); removeEventListener('blur', clear); removeEventListener('mousemove', move); canvas.removeEventListener('pointerdown', press); removeEventListener('pointerup', lift); canvas.removeEventListener('contextmenu', menu); },
     };
 }
