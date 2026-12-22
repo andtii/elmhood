@@ -80,6 +80,13 @@ test('the object and its server', async (t) => {
     assert.deepEqual([slow.s.starts, slow.s.playing], [1, 1]);
   });
 
+  await t.test('from the last save when the old server went with the old object', async () => {
+    const { s, wake } = town(0);
+    s.store.set('games', save(2));
+    assert.equal(await ask(wake()), 200);
+    assert.deepEqual([s.starts, s.playing], [1, 2]);
+  });
+
   await t.test('and when the object itself is made anew meanwhile', async () => {
     const { s, wake } = town(100);
     s.running = true; s.asked = 1000; s.playing = 3; s.store.set('keyFingerprint', 'of the build before');

@@ -25,7 +25,10 @@
   ],
   "durable_objects": {
     // LOAD: load tests from the admin page (src/loadTest.ts), nothing while none runs
-    "bindings": [{ "name": "GAME", "class_name": "GameServer" }, { "name": "LOAD", "class_name": "LoadTest" }]
+    "bindings": [{ "name": "GAME", "class_name": "GameServer" }, { "name": "LOAD", "class_name": "LoadTest" }],
+    // a deploy reaches the running object at once. Cloudflare's default lets it go on with its old code for five minutes,
+    // and only the new code restarts the game server: new clients would meet the old server until then (issue #990)
+    "code_update_strategy": { "mode": "immediate" }
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServer"] }, { "tag": "v2", "new_sqlite_classes": ["LoadTest"] }],
 

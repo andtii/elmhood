@@ -183,8 +183,8 @@ try {
   const health = await fetchText(`${SITE}/health`);
   console.log(`health: ${health.trim()}`);
   // The live game server must speak the new client's protocol, or new players are turned away.
-  // Cloudflare rolls a deploy out to the Durable Object and its container gradually (about 5
-  // minutes has been seen), so wait for it. No token is sent: a server that has the new protocol
+  // The Durable Object takes the new code at once (code_update_strategy in wrangler.jsonc; five minutes
+  // before that), then restarts its container: wait for it. No token is sent: a server that has the new protocol
   // answers with something other than "protocol N required" (`auth`, or a welcome in dev mode).
   const protocol = Number(readFileSync(join(wt, 'packages/protocol/src/messages.ts'), 'utf8').match(/PROTOCOL_VERSION = (\d+)/)?.[1]);
   let speaks = false, said = '';
