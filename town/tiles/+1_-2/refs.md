@@ -1,0 +1,100 @@
+# Tile +1_-2: Dalgatan, Storgatan, Trädgårdsgatan, Kungsgatan, Östergatan
+
+How the houses look is in `looks.ts`, one line a house.
+
+## Sources
+
+- Google Street View, looked at in the browser on 2026-12-22, from the streets: Dalgatan south of Storgatan May 2026;
+  Dalgatan north of it June 2011, so what stands there may have changed; Trädgårdsgatan and Storgatan's west end
+  May 2026, Storgatan at `w1409178300`, `w1408923441` and `w1408923711` October 2019. Nothing was downloaded, traced or
+  committed (AGENTS.md, section 5). Colours, pitches and plinths are by eye.
+- Outlines: OpenStreetMap. Walls' heights, roofs' heights and ridges: Lantmäteriet's laser, where it could measure.
+
+## Seen
+
+| Building | What it is |
+|---|---|
+| `w1408923446` | Dalgatan's east side: red brick, low, windows of many small panes, a pale door to the north |
+| `w1408923442` | The low brick outbuilding behind it, mostly hidden |
+| `w1408923444` | Yellow brick over a high cellar, a turquoise balcony in the gable |
+| `w1409178698` | Red brick, an arched dormer, a brown door under a flat roof on white posts |
+| `w1409178697` | Off-white render, red tiles, a wide dormer |
+| `w1409178696` | White render, red tiles, a dormer to the north |
+| `w1409179875` | A red garage with a lean-to roof |
+| `w1106018893` | The west side: red brick, a small balcony in the gable |
+| `w1408922675` | Beige render, red-brown tiles, behind trees |
+| `w1408922620`, `w1409168473` | White render under pale grey sheet metal, and its garage |
+| `w1408922621` | Cream render, red tiles, dark green trim |
+| `w1408922615` | White render, grey tiles, a brown door to the north |
+| `w1408922623`, `…622` | Blue-grey boards with white corners, and the garage |
+| `w1409184791`, `…798` | Boarded houses, yellow and sage green, white doors to the north |
+| `w554354788` | Storgatan's north side: a tall red-brown brick hall under a steep slate-dark roof, five tall windows, a low wing to the east |
+| `w1106018895` | White boards, one storey, black tiles |
+| `w1106018896` | Orange-red brick, black tiles with solar panels, a dark door |
+| `w1408923441` | Pink-red brick, mossy grey tiles, hidden by shrubs |
+| `w1408922624` | The south side: yellow brick, the garage in its left half |
+| `w1409175617` | White render, black tiles, a black door in a white gabled porch |
+| `w1409178300` | Yellow brick, red-brown tiles, the door in a recessed porch |
+| `w1408922616` | Trädgårdsgatan's north side: white render, two storeys, the way in to the west under a white balcony |
+| `w1409178699` | White render, low, black roof with solar panels |
+| `w1409178302` | Off-white render, red tiles, a small pale balcony in the gable |
+| `w1409178994` | The south side: dark grey boards, a white balcony over the veranda |
+| `w1409178700` | Dark red boards, white corners, the white door to the east |
+
+## Gardens towards the street
+
+| Building | Edge | Drive | Before the house |
+|---|---|---|---|
+| `w1408923446` | white scalloped picket fence 0.9 m, an arched gate to the south | north side, 4 m, brown pavers | lawn, shrubs |
+| `w1408923444` | brown picket fence 0.9 m | south side, 4 m, reddish asphalt | lawn, a big shrub at the gable |
+| `w1409178698` | brown picket fence 0.9 m on low concrete, shrubs | north side, 7 m, grey slabs | lawn, a large magnolia, an apple tree to the south |
+| `w1409178697` | grey block wall 0.6 m with a low red-brown hedge, steps to the north | south side, 4 m, grey-beige pavers | lawn, old apple trees to the north |
+| `w1409178696` | clipped hedge 1.2 m on a concrete edge | north side, 4 m, grey slabs | a strip of lawn, a large broad-leaved tree to the south |
+| `w1409179875` | dark green picket fence 0.8 m | straight ahead, 3 m, asphalt | lawn on both sides |
+| `w1106018893` | black iron railing on a concrete wall, 0.9 m together | from the lane to the north, short | lawn, shrubs |
+| `w1408922675` | rough stone wall 0.8 m along both streets | not seen | a wild bank, dense trees and shrubs |
+| `w1408922620` | two terraced walls of charcoal blocks, 0.8 m each, wide steps | north side, 4 m, asphalt between stone walls | planting, an old fruit tree to the south |
+| `w1408922621` | rough stone wall 0.6 m and wire mesh 0.5 m, stone gateposts | north side, 3 m, gravel with a strip of grass | lawn, small trees, a boulder |
+| `w1408922615` | grey block wall 0.7 m with brown caps | south side, 5 m, gravel | slabs with small clipped trees, lawn to the north |
+| `w1408922623` | weathered board fence 0.9 m | north side, shared asphalt before the garage, 8 m | lawn, a broad-leaved tree, lilacs to the south |
+| `w1409184791` | green wire mesh 0.8 m on a concrete edge | south side, 3 m, sunken, to the cellar | lawn, a dark red weeping shrub, a large round evergreen |
+| `w1409184798` | black iron railing 0.6 m on low concrete | north side, 7 m, gravel, then pink flagstones | lawn, a crooked broad-leaved tree at the corner |
+| `w1106018895` | clipped hedge 1.6 m | west side, 3 m, gravel or worn paving | hidden |
+| `w1106018896` | black picket fence 0.8 m with concrete posts; a conifer hedge 2 m behind it west of the drive | west side, 3 m, pavers | lawn, a small pruned tree |
+| `w1408923441` | red picket fence 0.9 m on low concrete | an opening to the east | dense shrubs, a large birch to the west |
+| `w1408922624` | mossy concrete wall 0.6 m, lilacs above | east side, 4 m, worn slabs | raised lawn, a tall birch |
+| `w1409175617` | stone wall 0.7 m with a hedge above, 1.8 m together; a low white picket fence at the west corner | not seen | lawn, an old fruit tree |
+| `w1409178300` | concrete kerb wall 0.3 m with bare iron posts | not seen | lawn, large shrubs, one with red leaves |
+| `w1408922616` | clipped conifer hedge, 1.2 m to the west and 1.8 m to the east | none here | lawn, clipped cones |
+| `w1409178699` | concrete wall 0.4 m, a hedge 1.5 m to the east | from the side street | |
+| `w1409178302` | clipped hedge 1.6 m | not seen | |
+| `w1409178994` | brown pickets 0.8 m, a hedge to the east | east side, 4 m, slabs | a small pruned tree, a larger one to the east |
+| `w1409178700` | brown pickets 0.8 m | east side, 4 m, pavers | lawn, a big evergreen shrub |
+
+## Different from life
+
+- `w1408923444`, `w1409184791` and `w1106018893` have a garage in the cellar, down from the street or the lane: not drawn.
+- `w1409178696`'s open white carport is made as the generator makes one, at the same side.
+- `w1408922620`, `…621` have dormers on both slopes and `w1408922615`, `…623` one on the south; here there is at most
+  one, on the side the door is.
+- `w1409178300`'s door is in a recess in the wall, under the main roof; here it stands in the wall under a small flat roof.
+- `w1106018896`'s black screen by the drive, `w1408922621`'s wire mesh over its stone wall and `w1409178300`'s bare
+  iron posts are left out.
+- `w554354788` is made by the generator in its own colours: the low wing's dark metal roof, the five tall windows and the
+  canopy over the way in need a `building.tsx`, and photos.
+- Trims and doors take the nearest of the shared palettes.
+
+## Guessed
+
+- Where along the side wall each front door is, and the windows beside it. On which side it is was hardly seen at
+  `w1409178697`, `…696`, `w1408922621`, `…623` and `w1409178302`.
+- How far each stretch of a garden's edge runs, and the sizes of trees and shrubs (by eye).
+- `w1408923442`'s use: an outbuilding by its place.
+
+## Not seen from the street: a photo would tell
+
+- The backs of all of them.
+- The front doors of `w1408922675`, `w1408923441`, `w1408922624` and `w1409178699` (made to the west, towards the side street: a guess).
+- `w1408923711` on Storgatan is blurred in Street View: it has no line and looks as the generator makes it.
+- What stands today on Dalgatan north of Storgatan: the pictures are from 2011.
+- Kungsgatan and Östergatan: not looked at yet.
