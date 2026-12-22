@@ -282,6 +282,20 @@ describe('the garden before it', () => {
         expect(a!.collider).toEqual(b!.collider);
         expect(a!.things!.attributes.position!.array.length).toBeGreaterThan(b!.things!.attributes.position!.array.length);
     });
+    it('has the screens somebody saw where they stand, and a wall round a corner', () => {
+        const { g } = plan({ screens: [{ fence: 1.8, colour: '#3a3532', from: [1, 2], to: [5, 2] }, { wall: 1, from: [14, 1], to: [14, 4] }] }), bare = plan({}).g;
+        const own = g.fences.filter((f) => !bare.fences.some((o) => o.kind === f.kind && JSON.stringify(o.pts) === JSON.stringify(f.pts))).map((f) => [f.kind, f.h, f.pts.map((p) => p.map((v) => Math.round(v * 10) / 10))]);
+        // (from the house's left corner, and out from its foremost wall at z 15)
+        expect(own).toEqual([['fence', 1.8, [[1, 17], [5, 17]]], ['wall', 1, [[14, 16], [14, 19]]]]);
+    });
+    it('puts nothing made up in a screen behind the house', () => {
+        const bare = plan({}).g.things.filter((t) => t.z < 5);
+        expect(bare.length).toBeGreaterThan(0);
+        for (const t of bare) {
+            const from = [t.x - 1, t.z - 15] as const, { g } = plan({ screens: [{ fence: 1.8, from, to: [t.x + 1, t.z - 15] }] });
+            expect(g.things.some((o) => o.kind === t.kind && Math.hypot(o.x - t.x, o.z - t.z) < 0.2), t.kind).toBe(false);
+        }
+    });
     it('has a hedge right behind a fence or a row of stones, where one was seen', () => {
         const { g } = plan({ street: [{ fence: 0.8, rails: true, behind: 1.1, m: 1 }] }), z = (k: string) => Math.max(...g.fences.filter((f) => f.kind === k && f.pts[0]![1] > 15).map((f) => f.pts[0]![1]));
         expect(z('fence') - z('hedge')).toBeGreaterThan(0.3);

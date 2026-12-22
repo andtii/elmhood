@@ -45,5 +45,8 @@ export type SeenGarden = {
   left?: Boundary; right?: Boundary;
   /** a walk along the house from the front door to the drive */
   walk?: Paving;
+  /** what stands by itself in the garden, straight from one place to another, each `[along, out]` as a plant's: a screen of boards by a terrace or a drive, a
+   *  wall round a corner */
+  screens?: readonly (Boundary & { from: readonly [along: number, out: number]; to: readonly [along: number, out: number] })[];
   plants?: readonly Plant[];
 };
