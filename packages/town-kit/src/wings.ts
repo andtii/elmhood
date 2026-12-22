@@ -12,6 +12,8 @@ export type RoofPart = {
   h: number;
   /** whether the end at u0 / u1 is a gable out in the open (the others run into another roof) */
   open: [boolean, boolean];
+  /** ends against another roof whose ridge runs the same way, where some of this one stands outside it: they need a gable too */
+  bare?: [boolean, boolean];
 };
 
 /** Points this close in one direction are on one line. */
@@ -105,13 +107,13 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
   type Placed = { r: Rect; alongU: boolean; W: number; h: number };
   const placed: Placed[] = [];
   const out: RoofPart[] = [];
-  const add = (r: Rect, alongU: boolean, h: number, open: [boolean, boolean], ext: [number, number]) => {
+  const add = (r: Rect, alongU: boolean, h: number, open: [boolean, boolean], ext: [number, number], bare = false) => {
     const mu = (r.u0 + r.u1) / 2, mv = (r.v0 + r.v1) / 2;
     const half = alongU ? (r.u1 - r.u0) / 2 : (r.v1 - r.v0) / 2, W = alongU ? (r.v1 - r.v0) / 2 : (r.u1 - r.u0) / 2;
     placed.push({ r, alongU, W, h });
     out.push({
       cx: cx + mu * c - mv * s, cz: cz + mu * s + mv * c, angle: alongU ? angle : angle + Math.PI / 2,
-      u0: -half - ext[0], u1: half + ext[1], W, h, open,
+      u0: -half - ext[0], u1: half + ext[1], W, h, open, ...(bare && { bare: [!open[0], !open[1]] as [boolean, boolean] }),
     });
   };
   const first = rects[0], lenU = first.u1 - first.u0, lenV = first.v1 - first.v0;
@@ -137,7 +139,8 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
     const h = Math.min(k * W, p.h * 0.94);
     // against a long side the ridge runs on until it meets the other roof's slope
     const ext = alongU === p.alongU ? 0.02 : (h / p.h) * p.W;
-    add(r, alongU, h, lowEnd ? [false, true] : [true, false], lowEnd ? [ext, 0] : [0, ext]);
+    const [r0, r1, q0, q1] = alongU ? [r.v0, r.v1, p.r.v0, p.r.v1] : [r.u0, r.u1, p.r.u0, p.r.u1];
+    add(r, alongU, h, lowEnd ? [false, true] : [true, false], lowEnd ? [ext, 0] : [0, ext], alongU === p.alongU && (r0 < q0 - 0.1 || r1 > q1 + 0.1));
   }
   return out;
 }
