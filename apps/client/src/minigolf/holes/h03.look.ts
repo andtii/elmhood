@@ -1,14 +1,14 @@
 import * as T from 'three';
 import type { Model } from '../../world/model.ts';
 import { look, type Kit } from '../look.ts';
-import { postsOf } from '../sim.ts';
+import { CUP_R, postsOf } from '../sim.ts';
 
 const ink = '#302039', oak = '#8b4134', honey = '#d37b43', gilt = '#ffbd47', paper = '#fff1be';
-const jackets = ['#fa302e', '#12adac', '#ffae20', '#6043ac', '#ed4673', '#1573b6', '#76bd46'];
+const jackets = ['#fa302e', '#12adac', '#ffae20', '#6043ac', '#ed4673', '#1573b6', '#76bd46', '#ff763d', '#a548ac', '#23c9c4'];
 const half = Math.PI / 2;
 
 function volume(m: Model, colour: string, w: number, h: number, target: boolean) {
-    const t = target ? 0.095 : 0.045;
+    const t = target ? 0.095 : 0.054;
     m.block(paper, [0, h / 2, 0], [w - 0.02, h - 0.028, t * 1.8]);
     for (const z of [-t, t]) m.block(colour, [0, h / 2, z], [w, h, 0.018]);
     m.block(colour, [-w / 2, h / 2, 0], [0.038, h, t * 2.2]);
@@ -32,11 +32,11 @@ function cascade(k: Kit) {
     });
     // The last two turn inward to tip the atlas-sized book off its long edge.
     const row = Array.from({ length: 10 }, (_, i) => {
-        const h = i ? 0.34 + 0.04 * i : post.tall! - 0.15;
+        const h = i ? 0.49 + 0.052 * i : post.tall! - 0.15;
         const a = i === 0 ? -0.5 : i < 7 ? 0 : (i - 6) * Math.PI / 6;
         const cx = i === 0 ? x : i < 8 ? -1.99 : i === 8 ? -1.86 : -1.64;
         const cy = i === 0 ? y : i < 8 ? 3.13 + i * 0.217 : 4.82;
-        const book = k.part(b => volume(b, jackets[i % jackets.length]!, i ? 0.32 : 0.43, h, !i), at(cx, cy, 0.15));
+        const book = k.part(b => volume(b, jackets[i % jackets.length]!, i ? 0.34 : 0.43, h, !i), at(cx, cy, 0.15));
         return { book, cx, cy, a };
     });
     const deck = k.deck('bridge');
@@ -54,14 +54,24 @@ function cascade(k: Kit) {
     }, at(-1.42, 4.325, 0.23));
     // Printed lines on both pages stay on the slope after the dust settles.
     const print = k.part(b => {
-        for (const side of [-1, 1]) for (let j = 0; j < 10; j++)
+        // A mouse with round ears and a curling tail, opposite a drop capital B.
+        b.oval(ink, [0.29, 0.006, -0.58], [0.12, 0.002, 0.21]);
+        for (const u of [0.19, 0.39]) b.oval(ink, [u, 0.006, -0.58], [0.067, 0.002, 0.067]);
+        for (const u of [0.25, 0.33]) b.oval(paper, [u, 0.009, -0.48], [0.02, 0.001, 0.021]);
+        b.oval('#d44659', [0.29, 0.008, -0.37], [0.03, 0.002, 0.03]);
+        b.add(new T.RingGeometry(0.074, 0.092, 16, 1, 0, Math.PI).rotateX(-half), ink, [0.38, 0.006, -0.77]);
+        b.block(oak, [-0.44, 0.005, -0.8], [0.04, 0.003, 0.28]);
+        for (const z of [-0.87, -0.73]) b.add(new T.RingGeometry(0.05, 0.087, 20, 1, -half, Math.PI).rotateX(-half), oak, [-0.43, 0.007, z]);
+        for (const side of [-1, 1]) for (let j = side < 0 ? 2 : 4; j < 10; j++)
             b.block('#c79768', [side * 0.29, 0.004, (j - 4.5) * 0.2], [j % 4 ? 0.41 : 0.29, 0.002, 0.02]);
         b.block('#9f5347', [0, 0.005, 0], [0.015, 0.002, length]);
     }, at(-0.8, 4.325, 0.23));
     print.rotation.x = slope;
     const pages = Array.from({ length: 4 }, () => k.part(b => {
-        b.block(paper, [0, 0, 0], [0.21, 0.006, 0.27]);
-        for (let i = -2; i < 3; i++) b.block(ink, [0, 0.004, i * 0.034], [0.13, 0.002, 0.009]);
+        for (const i of [-1, 0, 1]) {
+            b.block(paper, [i * 0.25, 0, i * 0.19], [0.16, 0.006, 0.2], [0.3 * i, 0, i]);
+            if (!i) for (let j = -2; j < 3; j++) b.block(ink, [0, 0.004, j * 0.03], [0.1, 0.002, 0.008]);
+        }
     }));
     let rock = 0, last = -1;
     k.when('post', e => { if (e.id === 'books:soft') rock = 0.42; });
@@ -71,11 +81,11 @@ function cascade(k: Kit) {
         foot.visible = t < 0.25;
         foot.scale.y = t < 0 ? 1 : Math.max(0.001, 1 - t * 4);
         row.forEach(({ book, cx, cy, a }, i) => {
-            const start = i * 0.22;
-            const p = T.MathUtils.clamp((t - start) / 0.36, 0, 1);
-            const lean = !i && t < 0 ? rock * Math.sin(rock * 22) * 0.4 : p * p * (i === 9 ? 1.32 : 1.14);
+            const start = i * 0.205;
+            const p = T.MathUtils.clamp((t - start) / 0.37, 0, 1);
+            const lean = !i && t < 0 ? rock * Math.sin(rock * 22) * 0.4 : p * p * (i === 9 ? 0.21 : i === 8 ? 0.38 : i === 7 ? 0.69 : i ? 0.96 : 0.8);
             book.rotation.set(-lean, -a, 0, 'YXZ');
-            if (!i) book.position.set(x - p * 0.21, 0.15, -y - p * 0.37);
+            if (!i) book.position.set(x - p * 0.19, 0.15, -y - p ** 3 * 0.315);
             if (t >= start && last < start && t < land) {
                 sound.tone(88 + i * 19, 0.16, 0.28, 'triangle', 0, 0.55);
                 sound.hiss(0.075, 0.13, 800 + 90 * i, 2);
@@ -94,7 +104,7 @@ function cascade(k: Kit) {
             fx.shake(0.65);
             for (const u of [3.45, 4.15, 5]) {
                 const edge = at(-0.23, u, k.floor(-0.23, u, 'bridge') + 0.06);
-                fx.puff(edge, { n: 11, speed: 0.9 });
+                fx.puff(edge, { n: 16, speed: 1.15, size: 0.24, colours: [paper, honey] });
                 fx.crumbs(edge, { colours: [paper, '#fff'], n: 14, size: 0.075 });
             }
         }
@@ -138,7 +148,17 @@ function library(k: Kit) {
         m.block(gilt, at(x, y + 0.018, h + 0.15), [1.56, 0.36, 0.05]);
         k.sign(x, y - 0.015, h, 1.5, 0.3, title, { fg: paper, bg: ink });
     }
-    // Raised page edges and ribbon on the atlas.
+    // A mug by the short bookcase and the reader's abandoned spectacles under the bridge.
+    m.add(new T.CylinderGeometry(0.17, 0.135, 0.29, 24), '#e65240', at(0.29, 1.42, 0.045));
+    m.add(new T.CylinderGeometry(0.153, 0.153, 0.01, 24), '#69281c', at(0.29, 1.42, 0.19));
+    m.add(new T.TorusGeometry(0.1, 0.023, 8, 24), '#e65240', at(0.46, 1.42, 0.045));
+    for (const x of [-1.03, -0.55]) {
+        m.add(new T.TorusGeometry(0.19, 0.018, 6, 24).rotateX(half), gilt, at(x, 4.12, -0.075));
+        const edge = x < -0.8 ? x - 0.19 : x + 0.19;
+        m.stick(ink, at(edge, 4.12, -0.07), at(edge + 0.09, 4.93, -0.07), 0.018);
+    }
+    m.stick(gilt, at(-0.84, 4.12, -0.07), at(-0.74, 4.12, -0.07), 0.019);
+    // Raised page edges on the atlas.
     for (const x of [0.594, 2.166]) {
         for (let i = 0; i < 4; i++) m.stick(i ? paper : honey, at(x, 3.8, -0.02 * i), at(x, 5.45, 0.46 - 0.02 * i), 0.009);
     }
@@ -167,16 +187,25 @@ function reading(k: Kit) {
     // The reading light hangs from a brass crook on the side of the shelf.
     m.add(new T.CylinderGeometry(0.18, 0.24, 0.57, 16), oak, at(-2.04, 6.35, 0.185));
     m.stick(gilt, at(-2.04, 6.35, 0.44), at(-2.04, 6.35, 1.94), 0.043);
-    m.stick(gilt, at(-2.04, 6.35, 1.94), at(-1.36, 6.35, 2.21), 0.043);
-    m.stick(gilt, at(-1.36, 6.35, 2.21), at(-1.08, 6.35, 2.21), 0.043);
-    for (const [x, h] of [[-2.04, 1.94], [-1.36, 2.21], [-1.08, 2.21]] as const) m.oval(gilt, at(x, 6.35, h), [0.076, 0.076, 0.076]);
+    m.stick(gilt, at(-2.04, 6.35, 1.94), at(-1.63, 6.35, 2.21), 0.043);
+    m.stick(gilt, at(-1.63, 6.35, 2.21), at(-1.42, 6.35, 2.21), 0.043);
+    for (const [x, h] of [[-2.04, 1.94], [-1.63, 2.21], [-1.42, 2.21]] as const) m.oval(gilt, at(x, 6.35, h), [0.076, 0.076, 0.076]);
     const lamp = k.part((b, light) => {
         b.stick(ink, [0, 0, 0], [0, -0.25, 0], 0.023);
         b.add(new T.CylinderGeometry(0.13, 0.41, 0.265, 24), '#0b8978', [0, -0.36, 0]);
         b.add(new T.CylinderGeometry(0.418, 0.418, 0.04, 24), gilt, [0, -0.49, 0]);
         light.oval('#fff099', [0, -0.5, 0], [0.29, 0.245, 0.29], undefined, 1);
-    }, at(-1.08, 6.35, 2.21));
-    k.bulbs([at(-1.08, 6.35, 1.58)], { colours: ['#ffda71'], size: 0.8 });
+    }, at(-1.42, 6.35, 2.21));
+    k.bulbs([at(-1.42, 6.35, 1.58)], { colours: ['#ffda71'], size: 0.8 });
+    // Warm circle of lamplight, following the hollow round the cup.
+    const [cx, cy] = k.hole.cup;
+    for (let j = 0; j < 9; j++) {
+        const r = CUP_R + 0.024 + j * 0.078;
+        const ring = new T.RingGeometry(r, r + 0.078, 36).rotateX(-half);
+        const pos = ring.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) pos.setY(i, k.floor(cx + pos.getX(i), cy - pos.getZ(i), 'shelf') + 0.005);
+        m.add(ring, '#' + new T.Color('#ffcc62').lerp(new T.Color('#175850'), j / 8).getHexString(), at(cx, cy));
+    }
     // The owl's notice is tucked behind its folded wing.
     const x = 0.22, y = 4.82;
     for (let i = 0; i < 6; i++) {
@@ -220,9 +249,12 @@ function reading(k: Kit) {
 }
 
 export default look({
-    colours: { felt: '#237585', wall: '#512548', top: '#ffcb75', flag: '#ff483c', sign: '#31234c', accent: '#fdab39', sky: '#25205d' },
-    decks: { atlas: { felt: '#68ac85' }, bridge: { felt: '#ffe6ad', wall: '#913355' }, shelf: { felt: '#337c68' } },
-    cuts: [{ on: 'books', for: 3.4, eye: [-6.25, 1.55, 4.1], at: [-0.96, 2.98, 0.02] }],
+    colours: { felt: '#154568', wall: '#512548', top: '#ffcb75', flag: '#ff483c', sign: '#31234c', accent: '#fdab39', sky: '#25205d' },
+    decks: { atlas: { felt: '#68ac85' }, bridge: { felt: '#ffe6ad', wall: '#913355' }, shelf: { felt: '#175850' } },
+    cuts: [
+        { on: 'books', for: 1.53, eye: [-2.86, 3.42, 2.7], at: [-1.94, 4.13, 0.46] },
+        { on: 'books', after: 1.53, for: 2.1, eye: [0.2, -2.35, 5.2], at: [-0.91, 3.26, 0.06] },
+    ],
     build(k) {
         library(k);
         cascade(k);
