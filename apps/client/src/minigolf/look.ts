@@ -117,13 +117,14 @@ const theme = (l: Look): Theme => {
     return { ...lane({}), decks: Object.fromEntries(Object.entries(l.decks ?? {}).map(([id, o]) => [id, lane(o)])), post: new T.Color(c.post ?? c.accent), flag: new T.Color(c.flag), sign: c.sign, accent: c.accent };
 };
 
-/** The frames along a way (its own up, turned with it, so a loop's inside stays its inside): the ball's middle, across, up. */
-function framesOf(w: Way, step: number) {
+/** The frames along a way: the ball's middle, across, up. Its up is turned with it, so a loop's inside stays its inside; `upright`: it never leans
+ *  to a side (a slide round a tower, a train's track: turned with it they would roll over bit by bit). */
+function framesOf(w: Way, step: number, upright = false) {
     const out: { p: T.Vector3; a: T.Vector3; u: T.Vector3 }[] = [], n = Math.max(2, Math.round(w.len / step)), up = new T.Vector3(0, 1, 0), d = new T.Vector3(), was = new T.Vector3();
     const P = (i: number) => { const k = Math.round((i / n) * (w.p.length - 1)), p = w.p[k]!; return new T.Vector3(p[0], p[2] + BALL_R, -p[1]); };
     for (let i = 0; i <= n; i++) {
         d.copy(P(Math.min(n, i + 1))).sub(P(Math.max(0, i - 1))).normalize();
-        if (i) up.applyQuaternion(new T.Quaternion().setFromUnitVectors(was, d)); else if (Math.abs(d.y) > 0.95) up.set(d.x, 0, d.z).negate();
+        if (upright && Math.abs(d.y) < 0.95) up.set(0, 1, 0); else if (i) up.applyQuaternion(new T.Quaternion().setFromUnitVectors(was, d)); else if (Math.abs(d.y) > 0.95) up.set(d.x, 0, d.z).negate();
         up.addScaledVector(d, -up.dot(d)).normalize();
         was.copy(d);
         out.push({ p: P(i), a: new T.Vector3().crossVectors(d, up).normalize(), u: up.clone() });
@@ -131,8 +132,8 @@ function framesOf(w: Way, step: number) {
     return out;
 }
 /** A profile (across, up from the ball's middle) drawn along a way. `closed`: its last point joins its first. */
-function swept(w: Way, profile: P2[], step = 0.05, closed = false): T.BufferGeometry {
-    const f = framesOf(w, step), pos: number[] = [], idx: number[] = [], m = profile.length, q = new T.Vector3();
+function swept(w: Way, profile: P2[], step = 0.05, closed = false, upright = false): T.BufferGeometry {
+    const f = framesOf(w, step, upright), pos: number[] = [], idx: number[] = [], m = profile.length, q = new T.Vector3();
     for (const { p, a, u } of f) for (const [x, y] of profile) { q.copy(p).addScaledVector(a, x).addScaledVector(u, y); pos.push(q.x, q.y, q.z); }
     for (let i = 0; i + 1 < f.length; i++) for (let j = 0; j < (closed ? m : m - 1); j++) {
         const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m;
@@ -172,10 +173,10 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         return { at: at(on.p[0], on.p[1], on.p[2]), way: [on.d[0], on.d[2], -on.d[1]] as V };
     };
     /** Two rails on sleepers along a way, as wide as a ball needs, or a train. */
-    const rails = (w: Way, { colour, colour2, gauge = 0.06, top = 0.0085 }: { colour: string; colour2: string; gauge?: number; top?: number }) => {
+    const rails = (w: Way, { colour, colour2, gauge = 0.06, top = 0.0085 }: { colour: string; colour2: string; gauge?: number; top?: number }, upright = false) => {
         const y = top - 0.0075 - BALL_R;
-        for (const x of [-gauge / 2, gauge / 2]) still.parts.push(painted(swept(w, circle(0.0075, 6, x, y), 0.05, true), colour));
-        framesOf(w, 0.1).forEach(({ p, a, u }) => { const b = new T.BoxGeometry(gauge + 0.04, 0.008, 0.022); b.applyMatrix4(new T.Matrix4().makeBasis(a, u, new T.Vector3().crossVectors(a, u)).setPosition(p.clone().addScaledVector(u, y - 0.013))); still.parts.push(painted(b, colour2)); });
+        for (const x of [-gauge / 2, gauge / 2]) still.parts.push(painted(swept(w, circle(0.0075, 6, x, y), 0.05, true, upright), colour));
+        framesOf(w, 0.1, upright).forEach(({ p, a, u }) => { const b = new T.BoxGeometry(gauge + 0.04, 0.008, 0.022); b.applyMatrix4(new T.Matrix4().makeBasis(a, u, new T.Vector3().crossVectors(a, u)).setPosition(p.clone().addScaledVector(u, y - 0.013))); still.parts.push(painted(b, colour2)); });
     };
     const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     let now = 0, trembling = 0, flare = { s: 1, left: 0, k: 0 }, cutting: { c: Cut; at: number } | null = null;
@@ -220,7 +221,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         along(id, s, way = 0) {
             return onWay(R.rides.find((r) => r.r.id === id)!.ways[way]!, s);
         },
-        track(line, o = {}) { const w = smooth(line); rails(w, { colour: o.colour ?? l.colours.accent, colour2: o.colour2 ?? l.colours.top, gauge: o.gauge, top: o.top }); return (s) => onWay(w, s); },
+        track(line, o = {}) { const w = smooth(line); rails(w, { colour: o.colour ?? l.colours.accent, colour2: o.colour2 ?? l.colours.top, gauge: o.gauge, top: o.top }, true); return (s) => onWay(w, s); },
         carried(id, since, way = 0) {
             const r = R.rides.find((q) => q.r.id === id)!;
             return Math.min(1, carriedFar(r.r.carry!, since) / r.ways[way]!.len);
@@ -277,8 +278,8 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
                 panes.parts.push(painted(swept(w, circle(0.064, 12), 0.06, true), clearGlass));
                 // brass collars, close enough to show the way it goes
                 framesOf(w, 0.45).forEach(({ p, a, u }, i, all) => { const q = all[Math.min(all.length - 1, i + 1)]!.p.clone().sub(all[Math.max(0, i - 1)]!.p).normalize(); const g = new T.TorusGeometry(0.066, 0.0065, 6, 18); g.applyMatrix4(new T.Matrix4().makeBasis(a, u, q).setPosition(p)); add(g, i % 2 ? colour2 : colour); });
-            } else if (s.as === 'gutter') add(swept(w, half(9), 0.05, true), colour);
-            else if (s.as === 'slide') { panes.parts.push(painted(swept(w, bowl(7), 0.07), clearGlass)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.009, 4, x, 0.026), 0.07, true), colour); }
+            } else if (s.as === 'gutter') add(swept(w, half(9), 0.05, true, true), colour);
+            else if (s.as === 'slide') { panes.parts.push(painted(swept(w, bowl(7), 0.07, false, true), clearGlass)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.009, 4, x, 0.026), 0.07, true, true), colour); }
             else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
             else {
                 rails(w, { colour, colour2 });
