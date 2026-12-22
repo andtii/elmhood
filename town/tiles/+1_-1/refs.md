@@ -66,7 +66,9 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 - `w552873182`'s curved roof halves are one low gable.
 - The flats' balconies: in life recessed with red fronts, in the game where the generator puts them.
 - `w553840432` steps down to two storeys in its south part; here it is one height.
-- `w1408923439` has its garage in the cellar, in the gable: not drawn. `w1106018892` is one colour here, two in life.
+- The low bases under the fences of `w552873178`, `w552873190` and `w552873191` are left out: how high they are wasn't noted. The stone posts'
+  grey is a guess.
+- `w1408923439` has its garage in the cellar, in the gable: not drawn. `w1106018892` is red-orange brick with its south wall white; what its north and west walls are wasn't seen (red here).
 - `w552873187` stands before its house: the drive goes past its doors on their north side, not up to them.
 - Trims and doors take the nearest of the shared palettes.
 
