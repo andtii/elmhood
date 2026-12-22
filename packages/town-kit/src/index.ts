@@ -3,6 +3,7 @@ export * from './palette.ts';
 export * from './mesh-builder.ts';
 export * from './facade.ts';
 export * from './cut-windows.ts';
+export * from './trolley-sheds.ts';
 export * from './massing.ts';
 export * from './building-material.ts';
 export * from './hand.ts';

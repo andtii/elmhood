@@ -12,6 +12,8 @@ import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour, wallsOf } from './block-details.ts';
 import { addVillaParts, driveWing } from './villa-parts.ts';
 import { cutWindows, type Bare } from './cut-windows.ts';
+import { TROLLEYS } from './trolley-sheds.ts';
+import { PLASTIC, trolleyShelter } from './parts/car-park.ts';
 import { addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
@@ -293,6 +295,7 @@ const box = (b: GenBuilding): RoofPart => ({ cx: b.obb.cx, cz: b.obb.cz, angle: 
 
 /** The colours a generated building's walls and roof are drawn in (the view from afar uses them too: tools/scripts/midblocks.ts). */
 export function coloursOf(b: GenBuilding, house = isHouse(b) ? houseLook(b) : null, styled = false): { wall: Color; roof: Color } {
+  if (b.kind === TROLLEYS) return { wall: PLASTIC.clone(), roof: PLASTIC.clone() }; // (a box, far off)
   return { wall: house?.wall ?? (parseColour(b.colour) || styled ? null : blockColour(b, facadeStyle(b))) ?? wallColour(b), roof: house?.roof ?? roofColour(b) };
 }
 
@@ -303,6 +306,11 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   if (house && !opts.wallColour) opts = { ...opts, style: house.style };
   const sink = opts.sink ?? SINK;
   if (CANOPY_KINDS.has(b.kind)) return addCanopy(m, b, opts.roofColour ?? roofColour({ ...b, roof: { ...b.roof, shape: 'flat' } }).multiplyScalar(b.roofSeen ? 1 : 0.7), sink);
+  if (b.kind === TROLLEYS) {
+    // (its collider is asked for by itself, without details)
+    const { cx, cz, angle, len, wid } = b.obb, none = new MeshBuilder(), y = opts.groundAt ?? (() => b.ground ?? b.base);
+    return trolleyShelter({ m: opts.details ? m : none, solid: opts.details ? none : m, y, month: 6 }, null, cx, cz, angle, len, wid);
+  }
   const y0 = (b.ground ?? b.base) - sink, y1 = b.base + b.height;
   const fac = buildingFacade(b, opts);
   addWalls(m, b.footprint, y0, y1, wall, false, fac);

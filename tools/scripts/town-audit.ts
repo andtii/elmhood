@@ -13,7 +13,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, cutWindows, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, refineBuildings, splitRows, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, cutWindows, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
@@ -59,7 +59,7 @@ function tileOf(id: string): Tile | null {
         // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
         const t = { ...paved, roads: paved.roads.map((r) => ({ ...r, paving: 'slabs' as const })) };
         const roads = pathsOn(t, DRIVE);
-        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(t.buildings, (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand, looks };
+        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(trolleySheds(t.buildings, t.areas), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand, looks };
     } else v = null;
     held.set(id, v);
     return v;

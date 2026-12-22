@@ -9,6 +9,8 @@ import { lathe } from './lathe.ts';
 
 const GALV = new Color('#a3a9ac'), DARK = new Color('#2c2f32'), CONCRETE = new Color('#b5b2aa'), OAK = new Color('#8a6f55'), HOOP = new Color('#5d4a38'), EARTH = new Color('#463527');
 const LEAF = new Color('#55763a'), DRY = new Color('#6b6048'), WHITE = new Color('#e9e9e6'), BLUE = new Color('#1b57a6'), HANDLE = new Color('#c8262b'), TIMBER = new Color('#b8915f'), CURB = new Color('#a9a69e');
+/** Milky plastic. */
+export const PLASTIC = new Color('#cfd6d8');
 const BLOOM = [new Color('#b8456f'), new Color('#d9c24a'), new Color('#8a5bb8')];
 /** Where a lamp shines, for the game's addLamps: the place, how far it reaches, how bright. */
 export type LampSpot = { x: number; y: number; z: number; r: number; k: number };
@@ -27,14 +29,17 @@ export function tallLamp(b: Yard, x: number, z: number, angle: number, lamps: La
     frameBox(b.solid, f, -0.12, 0.12, -0.12, 0.12, -0.3, 4, GALV);
 }
 
-/** An arched trolley shelter `l` long (along u) and `w` wide, with its rows of trolleys. */
-export function trolleyShelter(b: Yard, glass: MeshBuilder, x: number, z: number, angle: number, l: number, w: number) {
+/** An arched trolley shelter `l` long (along u) and `w` wide, with its rows of trolleys. `glass`: a see-through mesh's builder for
+ *  its sheets; without one only the arch over it is sheeted, in white plastic, drawn with the rest (its sides stand open). */
+export function trolleyShelter(b: Yard, glass: MeshBuilder | null, x: number, z: number, angle: number, l: number, w: number) {
     const f = spot(b, x, z, angle), n = 8, H = 2.35, low = 0.9;
     const arc = (i: number): [number, number] => { const t = (Math.PI * i) / n; return [-Math.cos(t) * (w / 2), low + Math.sin(t) * (H - low)]; };
     const prof: [number, number][] = [[-w / 2, 0.15], ...Array.from({ length: n + 1 }, (_, i) => arc(i)), [w / 2, 0.15]];
     for (let i = 0; i + 1 < prof.length; i++) {
         const [v0, y0] = prof[i], [v1, y1] = prof[i + 1];
-        glass.quad(f.P(-l / 2, v0, y0), f.P(l / 2, v0, y0), f.P(l / 2, v1, y1), f.P(-l / 2, v1, y1), WHITE, f.N(0, (v0 + v1) / 2, (y0 + y1) / 2 - 0.6));
+        const at = [f.P(-l / 2, v0, y0), f.P(l / 2, v0, y0), f.P(l / 2, v1, y1), f.P(-l / 2, v1, y1)] as const, out = f.N(0, (v0 + v1) / 2, (y0 + y1) / 2 - 0.6);
+        if (glass) glass.quad(...at, WHITE, out);
+        else if (i > 0 && i + 2 < prof.length) { b.m.quad(...at, PLASTIC, out); b.m.quad(...at, PLASTIC, [-out[0], -out[1], -out[2]]); }
     }
     const hoops = Math.max(2, Math.round(l / 1.3));
     for (let k = 0; k <= hoops; k++) {

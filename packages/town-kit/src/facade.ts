@@ -45,7 +45,7 @@ const SHOP = new Set(['retail', 'commercial', 'supermarket', 'retail;yes', 'kios
 const OFFICE = new Set(['office', 'school', 'college', 'university', 'kindergarten', 'public', 'civic', 'hospital', 'train_station', 'government']);
 const INDUSTRIAL = new Set(['industrial', 'warehouse', 'factory', 'container', 'greenhouse', 'manufacture', 'hangar']);
 const GARAGE = new Set(['garage', 'garages', 'carport']);
-const SHED = new Set(['shed', 'roof', 'barn', 'service', 'hut', 'stable', 'storage_tank', 'allotment_house']);
+const SHED = new Set(['shed', 'roof', 'barn', 'service', 'hut', 'stable', 'storage_tank', 'allotment_house', 'trolleys']);
 const CHURCH = new Set(['church', 'chapel', 'cathedral', 'religious']);
 
 /** Pick a facade style from the building kind (and size, for untagged `yes` buildings). */
