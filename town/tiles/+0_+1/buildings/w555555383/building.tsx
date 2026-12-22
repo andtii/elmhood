@@ -7,10 +7,10 @@
 //     meets the wing.
 //   - Behind it, the 1.5-storey north wing has small windows under its eave and a glazed porch in
 //     front, with its own little roof.
-// See refs.md. The generated massing stays as the physics collider.
+// See refs.md. Solid: the generated massing and the porch.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, gableRoof, type V3, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Signs, TileWall, addBuilding, createBuildingMaterial, frameBox, gableRoof, type GenBuilding, type V3, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -30,6 +30,14 @@ const C = {
 const UM = 0.98, US = 6.69, VE = -5.30, VB = 3.17;          // the main block, gable to the street
 const UW = -6.69, VWE = -0.56, VWW = 5.29, UWB = 0.43;      // the north wing
 const BASE = 0.55, EAVE_M = 3.3, PITCH_M = 0.98, EAVE_W = 4.25, PITCH_W = 0.62, T = 0.14;
+
+/** The generated block, and the glazed porch before the wing. */
+export function collider(g: GenBuilding) {
+    const m = new MeshBuilder(), f = LocalFrame.of(g), z = (g.ground ?? g.base) - g.base;
+    addBuilding(m, g);
+    frameBox(m, f, UM - 3.1, UM, VWE - 1.7, VWE, z - 1, z + BASE + 2.6, C.wood);
+    return m.trimesh();
+}
 
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;

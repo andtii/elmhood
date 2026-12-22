@@ -32,6 +32,8 @@ Nothing was downloaded, traced or committed (AGENTS.md §5).
 - The north gable is plain. The south gable has windows towards both corners and one in the attic.
 - The floor level comes from the pavement in front.
 
+The passage is open: `collider()` leaves it free, so one walks through to the yard.
+
 ## Known gaps
 
 - The yard side, and the south gable behind the garden, are not visible from the street. Their
