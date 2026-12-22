@@ -6,7 +6,7 @@
 // looks.ts says how many there are (`homes`; 1: it is one). Together the homes have the outline's own
 // ground, so whatever reads the outline (walks, cars, the server) still fits. Pure, tested.
 import { r2 } from '../../protocol/src/num.ts';
-import { HOMES_COUNTED } from './homes-counted.ts';
+import { HOMES_COUNTED, ROW_SHEDS } from './homes-counted.ts';
 import { applyLooks } from './tile-looks.ts';
 import type { GenBuilding, XZ } from './types.ts';
 
@@ -234,5 +234,5 @@ export function splitRows(list: readonly GenBuilding[], whole: (id: string) => b
     const far = (o: GenBuilding) => Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz), like = measured.filter((o) => far(o) < GROUP).sort((p, q) => far(p) - far(q))[0];
     if (like) for (const h of homes) { h.heightSource = 'laser'; h.height = like.height; h.roof = { ...h.roof, shape: like.roof.shape, height: like.roof.height }; }
   }
-  return list.flatMap((b) => rows.get(b) ?? [b]);
+  return list.flatMap((b) => rows.get(b) ?? [ROW_SHEDS[b.id] ? { ...b, rowShed: ROW_SHEDS[b.id] } : b]);
 }

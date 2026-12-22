@@ -39,32 +39,44 @@ export function byAddress({ b, len }: Row): number | null {
   return n > 1 && len / n >= HOME.min && len / n <= HOME.max ? n : null;
 }
 
-/** The sheds along one side of the row, one a home: at least three, evenly apart, and as many as homes of that width fill it. */
-export function bySheds(r: Row, sheds: readonly GenBuilding[]): number | null {
+/** The sheds along one side of the row, one a home: at least three, evenly apart, and as many as homes of that width fill it; from one end to the other. */
+export function bySheds(r: Row, sheds: readonly GenBuilding[]): GenBuilding[] | null {
   const side = (s: GenBuilding) => Math.sign(-(s.obb.cx - r.b.obb.cx) * r.uz + (s.obb.cz - r.b.obb.cz) * r.ux);
   const found = [1, -1].flatMap((k) => {
-    const at = sheds.filter((s) => side(s) === k).map((s) => s.obb.cx * r.ux + s.obb.cz * r.uz - r.from).sort((p, q) => p - q);
+    const on = (s: GenBuilding) => s.obb.cx * r.ux + s.obb.cz * r.uz - r.from, there = sheds.filter((s) => side(s) === k).sort((p, q) => on(p) - on(q)), at = there.map(on);
     const steps = at.slice(1).map((u, i) => u - at[i]!), w = steps.length > 1 ? median(steps) : 0;
     if (w < HOME.min || w > HOME.max || steps.some((d) => Math.abs(d - w) > EVEN * w)) return [];
-    const n = fill(r.len, (at[at.length - 1]! - at[0]!) / steps.length);
-    return n === at.length ? [n] : [];
+    return fill(r.len, (at[at.length - 1]! - at[0]!) / steps.length) === at.length ? [there] : [];
   });
   return found.length === 1 ? found[0]! : null;
 }
 
-/** How many homes each of `rows` has, where the map tells; `known`: the rows whose homes are known by their steps, or by somebody who saw them. */
-export function countHomes(rows: readonly Row[], known: readonly Known[], list: readonly GenBuilding[]): Map<string, number> {
-  const out = new Map<string, number>(), all = [...rows, ...known.map((k) => k.row)];
+/** The sheds that stand by each of `all`, by the row's id: each shed by the one row it is nearest to. */
+function shedsBy(all: readonly Row[], list: readonly GenBuilding[]): Map<string, GenBuilding[]> {
   const off = (r: Row, s: GenBuilding) => (inRing(r.b.footprint, s.obb.cx, s.obb.cz) ? 0 : Math.min(...s.footprint.map(([x, z]) => edgeDist(r.b.footprint, x, z)), ...r.b.footprint.map(([x, z]) => edgeDist(s.footprint, x, z))));
-  // each shed belongs to the row it stands by
   const small = list.filter((s) => s.area >= SHED.min && s.area <= SHED.max), own = new Map<string, GenBuilding[]>();
   for (const s of small) {
     const by = all.filter((r) => Math.hypot(r.b.obb.cx - s.obb.cx, r.b.obb.cz - s.obb.cz) < r.len / 2 + r.b.obb.wid + SHED.off).map((r) => ({ r, d: off(r, s) })).sort((p, q) => p.d - q.d)[0];
     if (by && by.d < SHED.off) own.set(by.r.b.id, [...own.get(by.r.b.id) ?? [], s]);
   }
+  return own;
+}
+
+/** The sheds built with the rows (`homes`: how many each has): those of one size by its wall, nearly one to each home or more; the shed's id, and its row's. */
+export function rowSheds(homes: readonly Known[], all: readonly Row[], list: readonly GenBuilding[]): Map<string, string> {
+  const own = shedsBy(all, list);
+  return new Map(homes.flatMap(({ row, n }) => {
+    const by = own.get(row.b.id) ?? [], usual = by.length ? median(by.map((s) => s.area)) : 0, alike = by.filter((s) => Math.abs(s.area - usual) < 0.25 * usual);
+    return alike.length >= Math.max(3, n - 1) ? alike.map((s) => [s.id, row.b.id] as const) : [];
+  }));
+}
+
+/** How many homes each of `rows` has, where the map tells; `known`: the rows whose homes are known by their steps, or by somebody who saw them. */
+export function countHomes(rows: readonly Row[], known: readonly Known[], list: readonly GenBuilding[]): Map<string, number> {
+  const out = new Map<string, number>(), own = shedsBy([...rows, ...known.map((k) => k.row)], list);
   const sure: Known[] = [...known];
   for (const r of rows) {
-    const signs = [byAddress(r), bySheds(r, own.get(r.b.id) ?? [])].filter((n) => n !== null);
+    const signs = [byAddress(r), bySheds(r, own.get(r.b.id) ?? [])?.length ?? null].filter((n) => n !== null);
     if (signs.length && signs.every((n) => n === signs[0])) { out.set(r.b.id, signs[0]!); sure.push({ row: r, n: signs[0]! }); }
   }
   // the very twin of a counted one; and one the map calls a row, among counted rows: homes as wide as every one of theirs, or as large
@@ -95,17 +107,26 @@ export function townRows(root: string): { known: Known[]; rows: Row[]; list: Gen
   return { known, rows, list };
 }
 
-/** The file with what was counted. */
-export const asFile = (counted: ReadonlyMap<string, number>) => `// Written by tools/scripts/countHomes.ts - do not edit: how many homes there are in an outline of the map, by what the map has round it
+const lines = (l: Iterable<readonly [string, string | number]>) => [...l].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, v]) => `  '${id}': ${typeof v === 'number' ? v : `'${v}'`},\n`).join('');
+/** The file with what was counted, and which sheds are a row's. */
+export const asFile = (counted: ReadonlyMap<string, number>, sheds: ReadonlyMap<string, string>) => `// Written by tools/scripts/countHomes.ts - do not edit: how many homes there are in an outline of the map, by what the map has round it
 // (its sheds, one a home; its addresses; the rows beside it). Nobody has seen these: \`homes\` in a tile's looks.ts wins over it.
 export const HOMES_COUNTED: Readonly<Record<string, number>> = {
-${[...counted].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, n]) => `  '${id}': ${n},\n`).join('')}};
+${lines(counted)}};
+/** The sheds that stand along a row, one to a home, by their ids: which row. They were built with it, and look like it. */
+export const ROW_SHEDS: Readonly<Record<string, string>> = {
+${lines(sheds)}};
 `;
+/** All that is counted now. */
+export function countTown(root: string) {
+  const { known, rows, list } = townRows(root), counted = countHomes(rows, known, list), all = [...rows, ...known.map((k) => k.row)];
+  return { known, rows, list, counted, sheds: rowSheds([...known, ...rows.flatMap((row) => { const n = counted.get(row.b.id); return n ? [{ row, n }] : []; })], all, list) };
+}
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  const root = resolve(import.meta.dirname, '../..'), { known, rows, list } = townRows(root), counted = countHomes(rows, known, list);
+  const root = resolve(import.meta.dirname, '../..'), { known, rows, list, counted, sheds } = countTown(root);
   if (process.argv.includes('--list')) {
     for (const k of known) console.log(`known   ${k.row.b.id}: ${k.n} homes, counted ${countHomes([k.row], known.filter((o) => o !== k), list).get(k.row.b.id) ?? '-'}`);
     for (const r of rows) if (counted.has(r.b.id)) console.log(`counted ${r.b.id}: ${counted.get(r.b.id)} homes of ${(r.len / counted.get(r.b.id)!).toFixed(1)} m, ?pos=${Math.round(r.b.obb.cx)},${Math.round(r.b.obb.cz)}`);
-  } else writeFileSync(join(root, 'packages/town-kit/src/homes-counted.ts'), asFile(counted));
+  } else writeFileSync(join(root, 'packages/town-kit/src/homes-counted.ts'), asFile(counted, sheds));
 }
