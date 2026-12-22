@@ -8,6 +8,6 @@ export function archWindow(w: Wall, a: number, y: number, wd: number, h: number,
     if (sill) windowWithSill(w, a, y, wd, h, o, sill); else w.window(a, y, wd, h, o);
     const top = y + h, r = wd / 2;
     wallFan(w, a, top, r + 0.09, 0, Math.PI, 0.02, casing);
-    wallFan(w, a, top, r - 0.03, 0, Math.PI, 0.03, glass);
+    wallFan(w, a, top, r - 0.03, 0, Math.PI, 0.025, glass);
     w.block(a - 0.025, a + 0.025, top, top + r - 0.04, 0.03, 0.045, casing);
 }

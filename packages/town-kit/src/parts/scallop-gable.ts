@@ -20,5 +20,5 @@ export function scallopGable(m: MeshBuilder, f: LocalFrame, w: Wall, a: number, 
         frameBox(m, f, pu - 0.12, pu + 0.12, pv - 0.12, pv + 0.12, top - 0.5, top + 0.45, coping);
     }
     // the coping's back: the gable has some thickness
-    w.block(a - r, a + r, top, top + 0.02, -0.3, 0, coping);
+    w.block(a - r, a + r, top, top + 0.02, -0.3, -0.01, coping);
 }
