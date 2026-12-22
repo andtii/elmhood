@@ -1,0 +1,157 @@
+// The town audit's rules (townRules.ts), each on a small made-up place that has the fault and one that hasn't.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { XZ } from '../../packages/protocol/src/street.ts';
+import { BARE, Plan, Raster, along, doorFaults, endFaults, halfWay, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, type Edge, type Fault, type House, type Mesh, type Road } from './townRules.ts';
+
+const SURF = { asphalt: 0, slabs: 1, gravel: 2, setts: 7, grass: 6 }, T = '+0_+0', BOUNDS = { minX: 0, maxX: 60, minZ: 0, maxZ: 60 };
+const kinds = (l: Fault[]) => l.map((f) => f.kind).sort();
+/** A flat rectangle at height y. */
+const rect = (x0: number, z0: number, x1: number, z1: number, y = 0): Mesh => ({ position: [x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1], index: [0, 1, 2, 0, 2, 3] });
+const square = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const road = (o: Partial<Road> = {}): Road => ({ edge: 'w1:0', kind: 'residential', width: 6, pts: [[0, 30], [60, 30]], surface: 'asphalt', sidewalk: 'none', ...o });
+/** A place of 60 m with these surfaces, [mesh, what of], and roads. */
+function place(laid: [Mesh, number][], roads: Road[] = [road()], houses: { footprint: XZ[] }[] = [], parking: { ring: XZ[] }[] = []) {
+    const r = new Raster(0, 0, 60);
+    for (const [m, s] of laid) r.lay(m, [s, 0, s, 0, s, 0, s, 0], 2);
+    return new Plan(r, roads, houses, (k) => k !== 'path' && k !== 'footway', () => false, parking);
+}
+const WHOLE: [Mesh, number] = [rect(0, 27, 60, 33, 0.06), SURF.asphalt];
+
+test('a raster shows the highest surface, and the ground where that is higher', () => {
+    const r = new Raster(0, 0, 10);
+    r.lay(rect(0, 0, 10, 10, 1), [2, 2, 2, 2], 1); r.lay(rect(0, 0, 5, 10, 2), [0, 0, 0, 0], 1); r.lay(rect(0, 0, 10, 10, 0), [7, 7, 7, 7], 1);
+    assert.deepEqual([r.shows[r.at(2, 2)], r.shows[r.at(8, 2)], r.at(-1, 2)], [1, 3, -1]);
+    r.grow((x) => (x > 5 ? 1.2 : 0), (_, z) => z > 5);
+    assert.deepEqual([r.shows[r.at(8, 2)], r.shows[r.at(8, 8)], r.shows[r.at(2, 2)]], [BARE, 3, 1]);
+});
+
+test('a whole street has nothing wrong with it', () => assert.deepEqual(streetFaults(T, place([WHOLE]), SURF), []));
+
+test('a hole in the asphalt, and the ground coming up through it, are found where they are', () => {
+    const [hole] = streetFaults(T, place([[rect(0, 27, 20, 33), 0], [rect(24, 27, 60, 33), 0]]), SURF);
+    assert.equal(hole!.kind, 'road-ground');
+    assert.ok(Math.abs(hole!.x - 22) < 1 && Math.abs(hole!.z - 30) < 1 && Math.abs(hole!.size - 20) < 6);
+    const p = place([WHOLE]);
+    p.r.grow((x, z) => (Math.hypot(x - 40, z - 30) < 2 ? 0.5 : 0), () => false);
+    assert.match(streetFaults(T, p, SURF)[0]!.what, /comes up through/);
+});
+
+test('stone spilling into an asphalt street is another surface and a seam; a car park\'s asphalt over a gravel road is neither', () => {
+    const spill = streetFaults(T, place([WHOLE, [rect(20, 28, 30, 33, 0.07), SURF.slabs]]), SURF);
+    assert.deepEqual(kinds(spill), ['road-other', 'seam-steps']);
+    const lane = road({ kind: 'service', surface: 'gravel', width: 4 });
+    const parked = place([[rect(0, 20, 60, 40), SURF.asphalt]], [lane], [], [{ ring: square(0, 20, 60, 40) }]);
+    assert.deepEqual(streetFaults(T, parked, SURF), []);
+    assert.deepEqual(kinds(streetFaults(T, place([[rect(0, 20, 60, 40), SURF.asphalt]], [lane]), SURF)), ['road-other']);
+});
+
+test('grass in a pavement', () => {
+    const both = road({ sidewalk: 'both' }), walks: [Mesh, number][] = [[rect(0, 33, 60, 35.5), SURF.slabs], [rect(0, 24.5, 30, 27), SURF.slabs], [rect(40, 24.5, 60, 27), SURF.slabs]];
+    assert.deepEqual(kinds(streetFaults(T, place([WHOLE, ...walks], [both]), SURF)), ['pavement-ground']);
+});
+
+test('under a bridge or on a ramp the ground is nobody\'s fault; over a tunnel it is', () => {
+    const other = (o: Partial<Road>) => road({ edge: 'w2:0', pts: [[30, 0], [30, 60]], ...o }), laid: [Mesh, number][] = [[rect(0, 27, 28, 33), 0], [rect(32, 27, 60, 33), 0]];
+    assert.deepEqual(streetFaults(T, place(laid, [road(), other({ bridge: true })]), SURF), []);
+    assert.deepEqual(kinds(streetFaults(T, place(laid, [road(), other({ tunnel: true })]), SURF)), ['road-ground']);
+});
+
+test('a scrap of grass is small, shut in, and mostly by street', () => {
+    const frame = (w: number): [Mesh, number][] => [[rect(0, 0, 60, 20), 0], [rect(0, 20 + w, 60, 60), 0], [rect(0, 20, 20, 20 + w), 0], [rect(23, 20, 60, 20 + w), 0]];
+    assert.deepEqual(scraps(T, place(frame(3), [])).map((f) => f.size), [9]);
+    assert.deepEqual(scraps(T, place(frame(10), [])), []);
+    assert.deepEqual(scraps(T, place([], [])), []);
+});
+
+const edge = (id: string, from: string, to: string, pts: XZ[], o: Partial<Edge> = {}): Edge => ({ id, from, to, kind: 'residential', drivable: true, width: 6, pts, surface: 'asphalt', name: 'Gatan', ...o });
+test('a stretch of a street laid otherwise than both its neighbours', () => {
+    const street = (mid: string, last = 'asphalt') => [edge('a:0', 'n0', 'n1', [[0, 0], [50, 0]]), edge('b:0', 'n1', 'n2', [[50, 0], [80, 0]], { surface: mid }), edge('c:0', 'n2', 'n3', [[80, 0], [150, 0]], { surface: last })];
+    const [f] = surfaceFlips(street('gravel'), () => T);
+    assert.deepEqual([f!.kind, f!.x, f!.size], ['surface-flips', 65, 30]);
+    assert.deepEqual(surfaceFlips(street('asphalt'), () => T), []);
+    assert.deepEqual(surfaceFlips(street('gravel', 'gravel'), () => T), []);
+});
+
+test('a street that dips over a tunnel, not one that dips by itself', () => {
+    const e = edge('a:0', 'n0', 'n1', [[0, 0], [100, 0]]), dip = (x: number) => 100 - 2 * Math.max(0, 1 - Math.abs(x - 50) / 6);
+    const [f] = hollows([e], [{ pts: [[50, -30], [50, 30]] }], dip, () => T);
+    assert.ok(f!.kind === 'tunnel-hollow' && f!.x === 50 && Math.abs(f!.size - 2) < 1e-9);
+    assert.deepEqual(hollows([e], [], dip, () => T), []);
+    assert.deepEqual(hollows([{ ...e, h: [1, 1] }], [{ pts: [[50, -30], [50, 30]] }], dip, () => T), []);
+});
+
+test('a hedge on the track, in the roadway, or clear of both; a thing by its middle', () => {
+    const p = place([WHOLE]), rails = [{ pts: [[10, 0], [10, 60]] as XZ[] }];
+    assert.deepEqual(kinds(lineFaults(T, p, rails, [[5, 10], [15, 10]], 'a hedge')), ['on-track']);
+    const [on] = lineFaults(T, p, [], [[30, 20], [30, 40]], 'a hedge');
+    assert.ok(on!.kind === 'on-road' && Math.abs(on!.z - 30) < 1 && Math.abs(on!.size - 5) < 1.1);
+    assert.deepEqual(lineFaults(T, p, rails, [[20, 20], [50, 20]], 'a hedge'), []);
+    assert.deepEqual([[10.5, 5], [30, 30], [30, 45]].map((q) => kinds(thingFaults(T, p, rails, q as XZ, 0.3, 'a tree'))), [['on-track'], ['on-road'], []]);
+});
+
+test('a fence over a path, where it crosses', () => {
+    const path = road({ kind: 'path', pts: [[0, 10], [60, 10]] });
+    const [f] = overPaths(T, BOUNDS, [path], [[20, 0], [20, 20]], 'a fence');
+    assert.deepEqual([f!.x, f!.z], [20, 10]);
+    assert.deepEqual(overPaths(T, BOUNDS, [path], [[20, 0], [20, 9]], 'a fence'), []);
+});
+
+const house = (o: Partial<House> = {}): House => ({ id: 'w9', kind: 'house', footprint: square(10, 10, 20, 20), base: 101, ground: 100, ...o });
+test('a building with air under it, one in the ground, and one that stands', () => {
+    const at = (h: (x: number) => number) => kinds(standingFaults(T, house(), (x) => h(x), 0.6));
+    assert.deepEqual(at((x) => (x > 15 ? 98 : 100)), ['floating']);
+    assert.deepEqual(at((x) => (x > 15 ? 101.6 : 100)), ['sunk']);
+    assert.deepEqual(at((x) => (x > 15 ? 101 : 100)), []);
+});
+
+test('buildings in the roadway and in each other; not a roof on posts', () => {
+    const over = (...h: House[]) => kinds(overlapFaults(T, place([WHOLE], undefined, h), h));
+    assert.deepEqual(over(house({ footprint: square(10, 20, 20, 30) })), ['house-on-road']);
+    assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(17, 10, 25, 20) })), ['house-in-house']);
+    assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(20, 10, 25, 20) })), []);
+    assert.deepEqual(over(house({ kind: 'roof', footprint: square(10, 20, 20, 30) })), []);
+});
+
+test('doors: none, in the air, in the ground, into a wall, away from the street', () => {
+    const d = { x: 15, z: 10, nx: 0, nz: -1 }, at = (o: object) => kinds(doorFaults(T, house(), [15, 15], d, { sill: 101, before: 101, ...o }));
+    assert.deepEqual(kinds(doorFaults(T, house(), [15, 15], null, { sill: 0, before: 0 })), ['no-door']);
+    assert.deepEqual([{}, { before: 100 }, { before: 102 }, { wall: 'a fence' }, { street: [15, 40] }, { street: [15, 0] }].map(at), [[], ['door-air'], ['door-buried'], ['door-wall'], ['door-away'], []]);
+});
+
+test('a path that stops short of the street, one that ends in nothing, one that comes to a door', () => {
+    const street = edge('s:0', 'n0', 'n1', [[0, 0], [100, 0]]), path = (z: number) => edge('p:0', 'n2', 'n3', [[50, 60], [50, z]], { kind: 'path', drivable: false, width: 2, name: undefined });
+    const ends = (z: number, goal = (_: XZ) => 100, wild = false) => endFaults([street, path(z)], { goal, wild: () => wild, known: (p) => p[1] > 2 && p[1] < 60, paved: () => false }, () => T);
+    const [short] = ends(7);
+    assert.ok(short!.kind === 'path-short' && Math.abs(short!.size - 4) < 1e-9);
+    assert.deepEqual(kinds(ends(30)), ['path-nowhere']);
+    assert.deepEqual([ends(30, undefined, true), ends(30, () => 1), ends(3.2)], [[], [], []]);
+});
+
+test('how far a garden\'s path is from what it leads to', () => {
+    const { r } = place([WHOLE]);
+    assert.ok(Math.abs(stripGap(r, [30, 10], [30, 24])! - 3) <= 0.25);
+    assert.ok(stripGap(r, [30, 10], [30, 26.9])! <= 0.25);
+    assert.equal(stripGap(r, [30, 20], [30, 12]), 10);
+    assert.equal(stripGap(r, [30, 10], [30, 3]), null);
+});
+
+test('small sums', () => {
+    assert.equal(topOf(rect(0, 0, 4, 4, 2), 1, 1, 3), 2);
+    assert.equal(topOf(rect(0, 0, 4, 4, 2), 1, 1, 1), -Infinity);
+    assert.deepEqual(halfWay([[0, 0], [10, 0], [10, 10]]), [10, 0]);
+    assert.equal(along(square(0, 0, 2, 2), 1).length, 8);
+});
+
+test('what is seen most: the bigger, the nearer, the more central; and one place once', () => {
+    const f = (o: Partial<Fault> = {}): Fault => ({ kind: 'on-road', tile: T, x: 150, z: -150, size: 1, what: '', ...o });
+    assert.ok(seen(f({ size: 4 }), 5) > seen(f(), 5) && seen(f(), 5) > seen(f(), 50) && seen(f(), 5) > seen(f({ x: 2000 }), 5));
+    assert.deepEqual(joined([f(), f({ x: 151, size: 3 }), f({ kind: 'sunk' })], 5).map((q) => q.size), [3, 1]);
+    assert.deepEqual(places([f(), f({ x: 155 }), f({ x: 170 })]).map((p) => p.length), [2, 1]);
+});
+
+test('the link stands before what it shows and looks at it', () => {
+    assert.equal(posOf(100, 50), '?pos=100,60,0.00');
+    const [x, z, yaw] = posOf(100, 50, [-1, 0]).slice(5).split(',').map(Number) as [number, number, number];
+    assert.ok(Math.hypot(x - Math.sin(yaw) * 10 - 100, z - Math.cos(yaw) * 10 - 50) < 0.1);
+});
