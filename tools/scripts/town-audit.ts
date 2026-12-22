@@ -99,7 +99,7 @@ function auditTile(id: string, work = made(id)): Fault[] {
     for (const g of work.gardens) {
         for (const f of g.fences) out.push(...lineFaults(id, plan, t.rails, f.pts, `the garden ${f.kind} of ${g.id}`));
         for (const s of g.strips) {
-            if (g.strips.some((o) => o !== s && o.a[0] === s.b[0] && o.a[1] === s.b[1])) continue;   // it goes on round a bend
+            if (g.strips.some((o) => o !== s && (o.a[0] === s.b[0] && o.a[1] === s.b[1] || o.kind === 'drive' && segDist(...s.b, o.a, o.b) < o.w / 2))) continue;   // it goes on round a bend, or by the drive
             if (site.onPaving(...s.b)) continue;
             const gap = stripGap(r, s.a, s.b, s.w);
             if (gap !== null && gap > 0.4) out.push({ kind: 'drive-short', tile: id, x: s.b[0], z: s.b[1], size: gap, what: `the ${s.kind} of ${g.id} stops ${gap < 10 ? gap.toFixed(1) : 'over 10'} m short` });
