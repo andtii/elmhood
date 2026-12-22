@@ -3,7 +3,7 @@ import { arc, coil, rect } from './shapes.ts';
 
 const tee: P2 = [0, 0.44], cup: P2 = [-0.38, 6.28];
 const right = arc(0, 3.15, 1.83, -0.83, 0.89, 15);
-const left = arc(0, 3.15, 1.83, Math.PI - 0.89, Math.PI + 0.83, 15);
+const left = arc(0, 3.15, 1.83, Math.PI - 0.89, Math.PI + 0.83, 15).map(([x, y]): P2 => [x * 0.86, y]);
 const a = left[15]!, b = right[0]!, c = right[15]!, d = left[0]!;
 const y = b[1];
 const slide = coil(-0.15, 3.15, 0.94, -0.85, -0.85 - 5 * Math.PI, 2.64, 0.52, 100);
@@ -17,14 +17,18 @@ const hole: Hole = {
             zones: [{ k: 'ramp', box: [0, y, 1, 2.65], along: 'y', rise: 0.32 }] },
         { id: 'ring', ring: [...right, ...left, [0.09, y], [0.09, 2.65], [0.55, 2.65], [0.55, y]], open: [15, 31, 32, 33, 34, 35] },
         { id: 'pool', ring: [d, c, ...arc(0, 6, 1.48, -0.65, Math.PI + 0.65, 32)], open: [0],
-            zones: [{ k: 'funnel', c: [...cup, 1.12], h: 0.075 }] },
+            zones: [{ k: 'ramp', box: [-2, c[1], 2, 5.38], along: 'y', rise: 0.14 }, { k: 'funnel', c: [...cup, 0.64], h: 0.025 }] },
     ],
-    posts: [{ at: [-0.15, 3.15], r: 0.35, tall: 2.9 }, { at: [-1.17, 3.35], r: 0.11, id: 'float' }],
+    posts: [{ at: [-0.15, 3.15], r: 0.35, tall: 2.9 }, { at: [-1.04, 3.35], r: 0.11, id: 'float' }],
     rides: [{
         id: 'lift', deck: 'ramp', mouth: [0.32, 2.62, 0.105],
         ways: [[[0.32, 2.55, 0.28], [0.32, 2.55, 2.5], [0.36, 2.52, 2.63], ...slide, [-0.42, 4.29, 0.48], [-0.32, 4.59, 0.53]]],
-        carry: 1.75, throws: [{ to: [-0.36, 5.57, 0], top: 0.62 }],
+        carry: 1.75, throws: [{ to: [-0.35, 5.57, 0.14], top: 0.62 }],
     }],
+    ways: {
+        safe: [{ aim: Math.PI / 6, v: 3.6, t: 0 }, { aim: 2.51, v: 0.62, t: 8 }],
+        daring: [{ aim: 0.14, v: 3.65, t: 0 }], moment: 'lift',
+    },
     cupDeck: 'pool', tee, cup,
     line: [tee, [1.32, 2.32], [1.4, 3.55], [0.76, 4.9], cup],
     opening: [{ eye: [1.6, 6.8, 2.8], at: [0, 5, 0.35], s: 1.5 }, { eye: [3, 2.8, 2.4], at: [0, 3.2, 1.2], s: 1.7 }],
