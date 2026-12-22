@@ -85,9 +85,11 @@ export async function askTrains(): Promise<number | void> {
     try {
         const t0 = Date.now();
         const r = await fetch(url, { cache: 'no-store' });
+        // the answer is here: reading it (a big board, a busy page) mustn't count as the trip (#838)
+        const answered = Date.now();
         if (!r.ok) throw new Error(`${r.status}`);
         const b = (await r.json()) as TrainBoard;
-        syncClock(b.now, t0, Date.now());
+        syncClock(b.now, t0, answered);
         trainsSeen.list = b.near ?? [];
         // only replace when something changed (keeps plans and the board stable)
         // a server that has just started and knows no trains yet takes none away either
