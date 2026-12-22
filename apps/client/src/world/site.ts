@@ -1,9 +1,11 @@
 // What stands where in a tile, for placing things that must keep clear of it: the houses' porches
 // and gardens. Pure.
 import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
+import { isVilla } from '../../../../packages/town-kit/src/house-look.ts';
 import { distToLine } from './nature/clearings.ts';
 import { sampleGrid } from './pastEdge.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
+import { segsCross } from '../../../../packages/protocol/src/segment.ts';
 
 type Box = { x0: number; x1: number; z0: number; z1: number };
 const boxOf = (ring: readonly XZ[]): Box => {
@@ -23,6 +25,9 @@ type Part<T> = { it: T; box: Box };
 /** From the middle of a railway track to where anything of ours may begin (m): the ballast and the
  *  strip beside it that the railway keeps clear. */
 export const TRACK_CLEAR = 5;
+
+/** A home's street is no farther than this from its middle (m). */
+const FRONT = 35;
 
 export class Site {
     constructor(
@@ -59,7 +64,7 @@ export class Site {
     /** What a building's front door goes by: everything that draws the house, its steps or its garden asks with the same, so all mean the same door. */
     door(b: GenBuilding) {
         const { cx, cz } = b.obb, near = this.near(cx, cz, 45), g = this.terrain;
-        return { street: this.street(cx, cz), taken: (x: number, z: number, built?: boolean) => (built ? near.inHouse(x, z, b.id) : near.taken(x, z, b.id)), against: (x: number, z: number) => near.against(x, z, b), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
+        return { street: this.front(b) ?? this.street(cx, cz), taken: (x: number, z: number, built?: boolean) => (built ? near.inHouse(x, z, b.id) : near.taken(x, z, b.id)), against: (x: number, z: number) => near.against(x, z, b), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
     }
     /** On paving, parking, water, a pitch, in a wood: nobody's lawn (`kinds`: on one of these only). */
     onArea(x: number, z: number, kinds?: RegExp) {
@@ -77,17 +82,25 @@ export class Site {
     atPoint(x: number, z: number, r: number) {
         return this.points.some(({ it }) => Math.abs(it[0] - x) < r && Math.hypot(it[0] - x, it[1] - z) < r);
     }
-    /** The nearest point of a street or path within 60 m: where the front door looks. */
-    street(x: number, z: number): XZ | undefined {
-        let best: XZ | undefined, bd = 60 * 60;
+    /** The street a home looks to, also when a path runs nearer behind it: of the homes seen in life (looks.ts) with a path nearest, 26 of 27 do.
+     *  None when it is farther than FRONT or another house stands before it: that home is reached by its path. */
+    private front(b: GenBuilding): XZ | undefined {
+        if (!isVilla(b)) return undefined;
+        const { cx, cz } = b.obb, near = this.near(cx, cz, FRONT);
+        const hidden = (q: XZ) => near.houses.some(({ it }) => it.id !== b.id && it.area >= 45 && it.footprint.some((p, i, r) => segsCross([cx, cz], q, p, r[(i + 1) % r.length]!)));
+        return near.street(cx, cz, FRONT, (r, q) => r.width > 2 && r.kind !== 'cycleway' && !hidden(q));
+    }
+    /** The nearest point of a street or path within `far` m (`ok`: only of those): where the front door looks. */
+    street(x: number, z: number, far = 60, ok?: (road: GenTile['roads'][0], at: XZ) => boolean): XZ | undefined {
+        let best: XZ | undefined, bd = far * far;
         for (const { it, box } of this.roads) {
-            if (it.kind === 'steps' || !meets(box, x, z, 60)) continue;
+            if (it.kind === 'steps' || !meets(box, x, z, far)) continue;
             const p = it.pts;
             for (let i = 0; i + 1 < p.length; i++) {
                 const [ax, az] = p[i], dx = p[i + 1][0] - ax, dz = p[i + 1][1] - az, l2 = dx * dx + dz * dz || 1;
                 const s = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
                 const qx = ax + s * dx, qz = az + s * dz, d = (qx - x) ** 2 + (qz - z) ** 2;
-                if (d < bd) { bd = d; best = [qx, qz]; }
+                if (d < bd && (!ok || ok(it, [qx, qz]))) { bd = d; best = [qx, qz]; }
             }
         }
         return best;

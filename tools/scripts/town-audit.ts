@@ -158,9 +158,9 @@ function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at:
     }
     const [wx, wz] = out(1), fence = (t.barriers ?? []).find((q) => lineDist(q.pts, wx, wz) < 0.8);
     const wall = near.inHouse(...out(0.8), b.id) ? 'another building' : fence ? `a ${fence.kind}` : near.onRoad(...out(0.6), 0, false) ? 'a roadway' : undefined;
-    // it looks to the street the house does (`how`: a corner's door has another nearer); where the land falls to that one it is on the level side, as it was made to be
-    const flat = facade({ groundAt: undefined }), e = flat && frontDoor(b, flat), turned = !!e && Math.hypot(e.x - d.x, e.z - d.z) > 1;
-    return doorFaults(id, b, [cx, cz], d, { sill, before, street: turned ? undefined : how.street, wall });
+    // where the door was seen in life is no fault (looks.ts); else it looks to the street the house does (`how`: a corner's door has another nearer); where the land falls to that one it is on the level side, as it was made to be
+    const seen = b.front !== undefined || !!b.openings, flat = facade({ groundAt: undefined }), e = flat && frontDoor(b, flat), turned = !!e && Math.hypot(e.x - d.x, e.z - d.z) > 1;
+    return doorFaults(id, b, [cx, cz], d, { sill, before, street: seen || turned ? undefined : how.street, wall });
 }
 
 /** The middle of town, as issue #891 has it. */
