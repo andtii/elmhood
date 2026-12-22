@@ -1,0 +1,34 @@
+import { findSeat, withoutSeat } from "./seats";
+type Seat = {
+  id: i64;
+  name: string;
+  side: number;
+  away: bool;
+};
+export class ShuffleRound {
+  private chairs: Seat[] = [];
+  private late: Seat[] = [];
+  constructor(game: i64, board: string, len: number, ids: i64[], names: string[], now: number) {
+    this.chairs.push({ id: 1, name: "a", side: 0, away: false });
+    this.find(1);
+  }
+  holeNow(): number {
+    return 0;
+  }
+  private find(id: i64): Seat | null {
+    return findSeat(this.chairs, id);
+  }
+  remove(id: i64) {
+    const side = 1;
+    this.chairs = withoutSeat(this.chairs, id);
+    {
+      let taker = -1;
+      const n = this.late[taker as usize];
+      this.chairs.push({ id: n.id, name: n.name.clone(), side, away: n.away });
+      for (let i = 0; i < this.late.length; i++) {
+        if (i as i64 != taker) {
+        }
+      }
+    }
+  }
+}

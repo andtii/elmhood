@@ -1,0 +1,2 @@
+import { ShuffleRound } from "../src/table";
+export function test_r1() { const ids: i64[] = [1]; const r = new ShuffleRound(8, "t", 4, ids, ["a"], 0); assertEq(r.holeNow(), 0); }

@@ -8,7 +8,8 @@
 // end). Somebody who comes to a table being played sits down from the next round, on the side
 // with fewer players. A throw clock keeps nobody waiting; a player who leaves takes their seat
 // with them, and a side with nobody left loses. Plain synchronous state, kept inside World.
-import { Round, whole, seatId } from "./round";
+import { Round, whole } from "./round";
+import { awayClock, botName, findSeat, holdSeat, lostIds, people, rekeySeat, rekeyShot, rekeyTaken, restoredId, savedSeat, withoutSeat } from "./seats";
 import { ShufCard, ShufMsg, ShufSeat, ShufShot, ShufSpot } from "./protocol";
 import { SHUF_BOT, SHUF_PUCKS, SHUF_TO, SHUF_THROW_MS, SHUF_AWAY_MS, SHUF_IDLE_MS, SHUF_MSG_MS, SHUF_STEP_MS, shufThrowOk, shufScore, shufKeep, shufPucks, ShufSearch, shufBotStart, shufBotStep, shufBotThrow } from "../../packages/protocol/src/shuffle";
 import { ShufCue, ShufRun, shufStart, shufStep, SHUF_HW } from "../../packages/protocol/src/shuffleSim";
@@ -17,10 +18,6 @@ const SETTLE_MS: number = 700;
 const BOT_THINK_MS: number = 1300;
 /** The pause (ms) after a round's last throw has rested on the pages, the pucks still drawn there. */
 const ROUND_PAUSE_MS: number = 2500;
-
-function botName(level: number): string {
-  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
-}
 
 type Seat = {
   id: i64;
@@ -88,12 +85,7 @@ export class ShuffleRound implements Round {
   }
 
   seated(): i64[] {
-    const out: i64[] = [];
-    for (const s of this.chairs) {
-      if (s.id != SHUF_BOT as i64) {
-        out.push(s.id);
-      }
-    }
+    const out = people(this.chairs);
     for (const s of this.late) {
       out.push(s.id);
     }
@@ -105,13 +97,7 @@ export class ShuffleRound implements Round {
   }
 
   private humans(): number {
-    let n = 0;
-    for (const s of this.chairs) {
-      if (s.id != SHUF_BOT as i64) {
-        n = n + 1;
-      }
-    }
-    return n + (this.late.length as number);
+    return this.seated().length as number;
   }
 
   /** Room for more: up to four, never beside the computer. */
@@ -152,12 +138,7 @@ export class ShuffleRound implements Round {
   }
 
   private find(id: i64): Seat | null {
-    for (const s of this.chairs) {
-      if (s.id == id) {
-        return s;
-      }
-    }
-    return null;
+    return findSeat(this.chairs, id);
   }
 
   private practice(): bool {
@@ -247,7 +228,7 @@ export class ShuffleRound implements Round {
     if (human.length != 1 || human[0] != id || this.round != 1 || this.thrown[0] + this.thrown[1] > 0 || this.taken != null) {
       return "det går bara när du är ensam vid bordet, före första kastet";
     }
-    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+    if (!whole(level, 0, 4)) {
       return "det finns ingen sådan nivå";
     }
     const me = this.find(id);
@@ -324,81 +305,48 @@ export class ShuffleRound implements Round {
   }
 
   setAway(id: i64, on: bool) {
-    for (const s of this.late) {
-      if (s.id == id) {
-        s.away = on;
-        return;
-      }
-    }
-    const s = this.find(id);
-    if (s == null || s.away == on) {
+    const waiting = findSeat(this.late, id);
+    if (waiting != null) {
+      waiting.away = on;
       return;
     }
-    s.away = on;
+    if (!holdSeat(this.chairs, id, on)) {
+      return;
+    }
     if (this.turn == id && this.clock > 0 && on) {
-      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + SHUF_AWAY_MS);
+      this.clock = awayClock(this.clock, this.now, this.readyAt, SHUF_AWAY_MS);
     }
     this.v = this.v + 1;
   }
 
   rekey(old: i64, id: i64) {
-    for (const s of this.chairs) {
-      if (s.id == old) {
-        s.id = id;
-      }
-    }
-    for (const s of this.late) {
-      if (s.id == old) {
-        s.id = id;
-      }
-    }
+    rekeySeat(this.chairs, old, id);
+    rekeySeat(this.late, old, id);
     if (this.turn == old) {
       this.turn = id;
     }
-    const t = this.taken;
-    if (t != null && t.by == old) {
-      t.by = id;
-    }
-    const s = this.shot;
-    if (s != null && s.by as i64 == old) {
-      s.by = id as number;
-    }
+    rekeyTaken(this.taken, old, id);
+    rekeyShot(this.shot, old, id);
     this.v = this.v + 1;
   }
 
   /** `id` leaves: their seat goes; a side left with nobody loses; alone or with the computer, the table ends. */
   remove(id: i64) {
-    const late: Seat[] = [];
-    for (const s of this.late) {
-      if (s.id != id) {
-        late.push(s);
-      }
-    }
-    this.late = late;
+    this.late = withoutSeat(this.late, id);
     const me = this.find(id);
     if (me == null || this.over) {
       return;
     }
     const name = me.name.clone();
     const side = me.side;
-    const left: Seat[] = [];
-    for (const s of this.chairs) {
-      if (s.id != id) {
-        left.push(s);
-      }
-    }
-    this.chairs = left;
+    this.chairs = withoutSeat(this.chairs, id);
     let mine = 0;
-    let humans = 0;
     for (const s of this.chairs) {
       if (s.side == side) {
         mine = mine + 1;
       }
-      if (s.id != SHUF_BOT as i64) {
-        humans = humans + 1;
-      }
     }
-    if (humans == 0) {
+    if (people(this.chairs).length == 0) {
       // somebody who was sitting down from the next round gets the table
       if (this.late.length > 0) {
         // everybody who was waiting sits down, the sides taking turns
@@ -515,11 +463,11 @@ export class ShuffleRound implements Round {
     }
     const chairs: SavedChair[] = [];
     for (const s of this.chairs) {
-      const seat = seats.get(s.id);
-      if (seat == null && s.id != SHUF_BOT as i64) {
+      const seat = savedSeat(seats, s.id);
+      if (seat == null) {
         return null;
       }
-      chairs.push({ seat: seat == null ? "" : seat.clone(), name: s.name.clone(), side: s.side });
+      chairs.push({ seat, name: s.name.clone(), side: s.side });
     }
     const late: SavedChair[] = [];
     for (const s of this.late) {
@@ -587,8 +535,7 @@ export class ShuffleRound implements Round {
     const r = new ShuffleRound(game, board, len, [], [], now);
     for (let i = 0; i < s.chairs.length; i++) {
       const c = s.chairs[i];
-      const bot = c.seat == "";
-      r.chairs.push({ id: bot ? SHUF_BOT as i64 : seatId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: !bot });
+      r.chairs.push({ id: restoredId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: c.seat != "" });
     }
     for (const c of s.late) {
       const id = ids.get(c.seat);
@@ -606,10 +553,8 @@ export class ShuffleRound implements Round {
     r.last = s.last.clone();
     r.turn = r.thrower(s.side);
     r.clock = r.practice() || r.turn == SHUF_BOT as i64 ? 0 : now + SHUF_THROW_MS;
-    for (let i = 0; i < s.chairs.length; i++) {
-      if (s.chairs[i].seat != "" && ids.get(s.chairs[i].seat) == null) {
-        r.remove(seatId(ids, s.chairs[i].seat, i as number));
-      }
+    for (const id of lostIds(ids, s.chairs.map((c) => c.seat.clone()))) {
+      r.remove(id);
     }
     return r.seated().length == 0 ? null : r;
   }

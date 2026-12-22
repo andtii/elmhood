@@ -8,7 +8,8 @@
 // its sides). People join only before the first throw: a newcomer takes the computer's place. A
 // throw clock keeps nobody waiting; a player who leaves takes their seat and balls with them, and
 // when only one side is left it has won. Plain synchronous state, kept inside World.
-import { Round, whole, seatId } from "./round";
+import { Round, whole } from "./round";
+import { awayClock, BOT, botName, findSeat, holdSeat, lostIds, people, rekeySeat, rekeyShot, rekeyTaken, restoredId, savedSeat, withoutSeat } from "./seats";
 import { BouleCard, BouleMsg, BouleSeat, BouleShot, BouleSpot } from "./protocol";
 import {
   BOULE_BOT, BOULE_TO, BOULE_THROW_MS, BOULE_AWAY_MS, BOULE_IDLE_MS, BOULE_MSG_MS, BOULE_STEP_MS, BOULE_AIM_ERR, BOULE_POW_ERR,
@@ -21,10 +22,6 @@ const SETTLE_MS: number = 700;
 const BOT_THINK_MS: number = 1300;
 /** The pause (ms) after a round's last throw has rested on the pages, the balls still drawn there. */
 const ROUND_PAUSE_MS: number = 3500;
-
-function botName(level: number): string {
-  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
-}
 
 type Seat = {
   id: i64;
@@ -121,13 +118,7 @@ export class BouleRound implements Round {
   }
 
   seated(): i64[] {
-    const out: i64[] = [];
-    for (const s of this.chairs) {
-      if (s.id != BOULE_BOT as i64) {
-        out.push(s.id);
-      }
-    }
-    return out;
+    return people(this.chairs);
   }
 
   holeNow(): number {
@@ -179,23 +170,12 @@ export class BouleRound implements Round {
   }
 
   private dropBot() {
-    const left: Seat[] = [];
-    for (const s of this.chairs) {
-      if (s.id != BOULE_BOT as i64) {
-        left.push(s);
-      }
-    }
-    this.chairs = left;
+    this.chairs = withoutSeat(this.chairs, BOT);
     this.level = 0;
   }
 
   private find(id: i64): Seat | null {
-    for (const s of this.chairs) {
-      if (s.id == id) {
-        return s;
-      }
-    }
-    return null;
+    return findSeat(this.chairs, id);
   }
 
   private practice(): bool {
@@ -439,7 +419,7 @@ export class BouleRound implements Round {
     if (human.length != 1 || human[0] != id || !this.fresh()) {
       return "det går bara när du är ensam vid banan, före första kastet";
     }
-    if (!(level == 0 || level == 1 || level == 2 || level == 3 || level == 4)) {
+    if (!whole(level, 0, 4)) {
       return "det finns ingen sådan nivå";
     }
     const me = this.find(id);
@@ -516,34 +496,22 @@ export class BouleRound implements Round {
   }
 
   setAway(id: i64, on: bool) {
-    const s = this.find(id);
-    if (s == null || s.away == on) {
+    if (!holdSeat(this.chairs, id, on)) {
       return;
     }
-    s.away = on;
     if (this.turn == id && this.clock > 0 && on) {
-      this.clock = Math.min(this.clock, Math.max(this.now, this.readyAt) + BOULE_AWAY_MS);
+      this.clock = awayClock(this.clock, this.now, this.readyAt, BOULE_AWAY_MS);
     }
     this.v = this.v + 1;
   }
 
   rekey(old: i64, id: i64) {
-    for (const s of this.chairs) {
-      if (s.id == old) {
-        s.id = id;
-      }
-    }
+    rekeySeat(this.chairs, old, id);
     if (this.turn == old) {
       this.turn = id;
     }
-    const t = this.taken;
-    if (t != null && t.by == old) {
-      t.by = id;
-    }
-    const s = this.shot;
-    if (s != null && s.by as i64 == old) {
-      s.by = id as number;
-    }
+    rekeyTaken(this.taken, old, id);
+    rekeyShot(this.shot, old, id);
     this.v = this.v + 1;
   }
 
@@ -555,13 +523,7 @@ export class BouleRound implements Round {
       return;
     }
     const name = me.name.clone();
-    const left: Seat[] = [];
-    for (const s of this.chairs) {
-      if (s.id != id) {
-        left.push(s);
-      }
-    }
-    this.chairs = left;
+    this.chairs = withoutSeat(this.chairs, id);
     if (this.humans() == 0) {
       this.finish(-1, `${name} gick från banan`);
       return;
@@ -665,11 +627,11 @@ export class BouleRound implements Round {
     }
     const chairs: SavedChair[] = [];
     for (const s of this.chairs) {
-      const seat = seats.get(s.id);
-      if (seat == null && s.id != BOULE_BOT as i64) {
+      const seat = savedSeat(seats, s.id);
+      if (seat == null) {
         return null;
       }
-      chairs.push({ seat: seat == null ? "" : seat.clone(), name: s.name.clone(), side: s.side, balls: s.balls, thrown: s.thrown });
+      chairs.push({ seat, name: s.name.clone(), side: s.side, balls: s.balls, thrown: s.thrown });
     }
     const t = this.taken;
     const out: Saved = {
@@ -729,8 +691,7 @@ export class BouleRound implements Round {
     r.chairs = [];
     for (let i = 0; i < s.chairs.length; i++) {
       const c = s.chairs[i];
-      const bot = c.seat == "";
-      r.chairs.push({ id: bot ? BOULE_BOT as i64 : seatId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: !bot, balls: c.balls, thrown: c.thrown });
+      r.chairs.push({ id: restoredId(ids, c.seat, i as number), name: c.name.clone(), side: c.side, away: c.seat != "", balls: c.balls, thrown: c.thrown });
     }
     r.level = s.level;
     r.team = s.team;
@@ -744,10 +705,8 @@ export class BouleRound implements Round {
     r.turns = s.turns;
     r.readyAt = now;
     r.pass(now);
-    for (let i = 0; i < s.chairs.length; i++) {
-      if (s.chairs[i].seat != "" && ids.get(s.chairs[i].seat) == null) {
-        r.remove(seatId(ids, s.chairs[i].seat, i as number));
-      }
+    for (const id of lostIds(ids, s.chairs.map((c) => c.seat.clone()))) {
+      r.remove(id);
     }
     return r.over || r.seated().length == 0 ? null : r;
   }

@@ -1,0 +1,125 @@
+// Who sits at a game the server plays turn by turn (pool.velt, shuffle.velt, bowling.velt,
+// boule.velt, basket.velt): what is the same for every such game. The computer's seat and name, a
+// list of seats, a seat held while its player is away, a player who comes back on a new connection,
+// and a seat's name in a saved game. Each game keeps a list of its own seats (a `Chair` and
+// whatever it counts) and its own rules: how many may sit, who is next, what happens when one leaves.
+// Pure, tested in tests/seats.test.velt.
+import { seatId } from "./round";
+
+/** The computer's id in every game (POOL_BOT, SHUF_BOT, BOWL_BOT, BOULE_BOT, BK_BOT). */
+export const BOT: i64 = -1;
+
+/** The computer's name on the card, by its strength (1..4). */
+export function botName(level: number): string {
+  return level == 1 ? "Datorn (nybörjare)" : level == 2 ? "Datorn (lätt)" : level == 3 ? "Datorn (medel)" : "Datorn (svår)";
+}
+
+/** What every seat has. */
+export type Chair = {
+  id: i64;
+  name: string;
+  away: bool;
+};
+
+/** The seat of `id`, or null. */
+export function findSeat<T extends Chair>(list: T[], id: i64): T | null {
+  for (const s of list) {
+    if (s.id == id) {
+      return s;
+    }
+  }
+  return null;
+}
+
+/** The place in the list of `id`'s seat, or -1. */
+export function seatIndex<T extends Chair>(list: T[], id: i64): number {
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id == id) {
+      return i as number;
+    }
+  }
+  return -1;
+}
+
+/** The ids of the people in the list: everybody but the computer. */
+export function people<T extends Chair>(list: T[]): i64[] {
+  const out: i64[] = [];
+  for (const s of list) {
+    if (s.id != BOT) {
+      out.push(s.id);
+    }
+  }
+  return out;
+}
+
+/** The list without `id`'s seat. */
+export function withoutSeat<T extends Chair>(list: T[], id: i64): T[] {
+  const left: T[] = [];
+  for (const s of list) {
+    if (s.id != id) {
+      left.push(s);
+    }
+  }
+  return left;
+}
+
+/** `id` dropped out (`on`) or came back; whether that changed anything. */
+export function holdSeat<T extends Chair>(list: T[], id: i64, on: bool): bool {
+  const s = findSeat(list, id);
+  if (s == null || s.away == on) {
+    return false;
+  }
+  s.away = on;
+  return true;
+}
+
+/** The clock of a turn whose player has just dropped out: at most `awayMs` from now, or from when
+ *  the last throw has come to rest on the pages (`readyAt`). */
+export function awayClock(clock: number, now: number, readyAt: number, awayMs: number): number {
+  return Math.min(clock, Math.max(now, readyAt) + awayMs);
+}
+
+/** The player who was `old` is `id` now (a new connection): their seat. */
+export function rekeySeat<T extends Chair>(list: T[], old: i64, id: i64) {
+  for (const s of list) {
+    if (s.id == old) {
+      s.id = id;
+    }
+  }
+}
+
+/** The same for a throw being run (`by` who threw it). */
+export function rekeyTaken<T extends { by: i64 }>(t: T | null, old: i64, id: i64) {
+  if (t != null && t.by == old) {
+    t.by = id;
+  }
+}
+
+/** The same for the last throw on the card, whose ids are the messages' numbers. */
+export function rekeyShot<T extends { by: number }>(s: T | null, old: i64, id: i64) {
+  if (s != null && s.by as i64 == old) {
+    s.by = id as number;
+  }
+}
+
+/** The seat of `id` as it is saved: "" for the computer, null for a player who has none. */
+export function savedSeat(seats: Map<i64, string>, id: i64): string | null {
+  const seat = seats.get(id);
+  return seat != null ? seat.clone() : id == BOT ? "" : null;
+}
+
+/** Who sits in the saved seat `seat`, the list's `i`th: the computer in "", else as `seatId`. */
+export function restoredId(ids: Map<string, i64>, seat: string, i: number): i64 {
+  return seat == "" ? BOT : seatId(ids, seat, i);
+}
+
+/** The players in a game played on (`restoredId`) who can't come back, to be let go of. */
+export function lostIds(ids: Map<string, i64>, seats: string[]): i64[] {
+  const out: i64[] = [];
+  for (let i = 0; i < seats.length; i++) {
+    if (seats[i] != "" && ids.get(seats[i]) == null) {
+      out.push(seatId(ids, seats[i], i as number));
+    }
+  }
+  return out;
+}

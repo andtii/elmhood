@@ -1,0 +1,16 @@
+export type Chair = {
+  id: i64;
+  away: bool;
+};
+export function findSeat<T extends Chair>(list: T[], id: i64): T | null {
+  for (const s of list) {
+    if (s.id == id) {
+      return s;
+    }
+  }
+  return null;
+}
+export function withoutSeat<T extends Chair>(list: T[], id: i64): T[] {
+  const left: T[] = [];
+  return left;
+}
