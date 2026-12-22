@@ -39,8 +39,9 @@ export type TileLook = {
    *  that rises from the wall itself (a broken roof's are always that), or a wide shed dormer
    *  (släpkupa) with a flat roof */
   dormer?: 'gabled' | 'frontis' | 'shed';
-  /** a single shed dormer's middle, metres from the front's left corner as seen from the street, its width and its boards' colour */
-  dormerAt?: SeenDormer;
+  /** a single shed dormer's middle, metres from the front's left corner as seen from the street, its width and its boards' colour; or a list of
+   *  all the dormers the house has, in whichever slopes they are: then `dormers` says nothing */
+  dormerAt?: SeenDormer | readonly SeenDormer[];
   /** how high the plinth (sockel) shows over the ground, in metres: the floor is raised so, or for a low one (0.38 at most, or
    *  with `openings` or `eaves`) laid so high over the ground in front of the house */
   plinth?: number;
@@ -181,7 +182,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.chimneys !== undefined) { o.chimneys = l.chimneys; o.chimney = l.chimneys > 0; }
     if (l.dormers !== undefined) o.dormers = l.dormers;
     if (l.dormer) o.dormer = l.dormer;
-    if (l.dormerAt) o.dormerAt = l.dormerAt;
+    if (l.dormerAt && 'length' in l.dormerAt) { o.dormersSeen = l.dormerAt; o.dormers = 0; } else if (l.dormerAt) o.dormerAt = l.dormerAt;
     // the shader paints the plinth to 0.38 m over the floor: a higher one raises the floor
     if (terrain && (l.openings || l.eaves !== undefined || l.plinth !== undefined && l.plinth <= 0.38)) onGround(o, b, l, terrain);
     else if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;

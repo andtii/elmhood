@@ -8,7 +8,7 @@ import type { RoofPart } from './wings.ts';
 import { FacadeStyle, bayWidth, type Taken } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, houseLook, type HouseLook } from './house-look.ts';
-import { addRoofWindows, addSolar, type Busy } from './house-extras.ts';
+import { addRoofWindows, addSolar, dormersAt, frontSeen, ridgeAt, type Busy } from './house-extras.ts';
 import { sideSteps } from './parts/side-steps.ts';
 
 const BRICK = new Color('#8f5f50'), PLASTER = new Color('#c9c4b8'), METAL = new Color('#303235');
@@ -69,12 +69,6 @@ function shedDormer(m: MeshBuilder, fr: LocalFrame, main: RoofPart, top: number,
   const o = 0.18, kk = (yr - yt) / (dr - d0);
   m.quad(P(u - hw - o, V(d0 - 0.3), yt - 0.3 * kk + 0.08), P(u + hw + o, V(d0 - 0.3), yt - 0.3 * kk + 0.08), P(u + hw + o, V(dr), yr + 0.08), P(u - hw - o, V(dr), yr + 0.08), look.roof, fr.N(0, side * kk, 1));
   frameBox(m, fr, u - hw - o, u + hw + o, Math.min(V(d0 - 0.32), V(d0 - 0.2)), Math.max(V(d0 - 0.32), V(d0 - 0.2)), yt - 0.3 * kk - 0.12, yt - 0.3 * kk + 0.08, look.trim);
-}
-
-/** Where along the ridge of `main` lies what was seen `at` metres from the front's left corner, the front facing (nx, nz)? */
-function seenAlong(b: GenBuilding, main: RoofPart, { nx, nz }: { nx: number; nz: number }, at: number) {
-  const rx = nz, rz = -nx, left = Math.min(...b.footprint.map(([x, z]) => x * rx + z * rz));
-  return (left + at - main.cx * rx - main.cz * rz) * Math.sign(Math.cos(main.angle) * rx + Math.sin(main.angle) * rz);
 }
 
 /** The door the shader draws on the wall `edge`: how far along it (building-material.ts snaps it to the middle of a window bay). */
@@ -169,38 +163,38 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     const busy: Busy[] = [];
     // a dormer or two in a storey-and-a-half house's roof
     const dormers = b.dormers ?? (look.type === 'attic' && !b.row && chance(id, 'dormer') < 0.45 ? (len > 12 && chance(id, 'dtwo') < 0.5 ? 2 : 1) : 0);
+    const roof = { u0: main.u0, u1: main.u1, W: main.W, eave: b.height, ridge: b.height + main.h, colour: look.roof, under: look.trim };
+    /** One dormer: its middle along the ridge (from the ridge's own for its window's seed, `du`), its slope, half its width. */
+    const put = (kind: 'gabled' | 'frontis' | 'shed', u: number, side: 1 | -1, hw: number, du: number, colour?: string, balcony = false) => {
+      busy.push({ u, hw, side });
+      const wall = colour ? new Color(colour) : undefined;
+      if (kind === 'shed') return shedDormer(m, fr, main, b.height, u, side, hw, look, f.seed, chance(id, `dw${du}`), wall);
+      // (a frontispiece rises from the wall itself)
+      const frontis = kind === 'frontis', ridge = b.height + (frontis ? main.h * 0.82 : Math.min(main.h * 0.86, 2.75)), inset = frontis ? 0 : 0.35, eave = frontis ? ridge - hw * 0.55 : ridge - 0.75;
+      const w = dormer(m, fr, roof, { u, side, halfWidth: hw, inset, eave, ridge, over: frontis ? 0.35 : 0.25, front: frontis ? 0.3 : 0.25, colour: look.roof, under: look.trim, wall: wall ?? look.wall, seed: f.seed });
+      const yb = b.height + (inset * main.h) / main.W;
+      // a door out onto the balcony, if there is one, else a window, over the house's own windows
+      if (frontis) w.window(hw, b.height + (balcony ? 0.05 : 0.7), balcony ? 0.9 : Math.min(1.5, hw * 0.75), Math.min(eave - b.height - (balcony ? 0.35 : 1.0), balcony ? 2.0 : 1.3), { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: chance(id, `dw${du}`) });
+      else w.window(hw, yb + 0.25, Math.min(2 * hw - 0.9, 2.6), ridge - 0.75 - yb - 0.35, { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: chance(id, `dw${du}`) });
+      w.done();
+    };
+    // a broken roof's are always frontispieces
+    const broken = b.roof.shape === 'gambrel' && b.roofSeen;
     if (dormers > 0 && main.h > 2.5 && len > 8) {
-      const roof = { u0: main.u0, u1: main.u1, W: main.W, eave: b.height, ridge: b.height + main.h, colour: look.roof, under: look.trim };
       // seen ones (looks.ts) sit on the side the front door faces
       const door0 = b.dormers !== undefined ? frontDoor(b, f) : null;
       const [ox, , oz] = fr.P(0, 0, 0), [vx, , vz] = fr.P(0, 1, 0);
       const side = door0 ? ((vx - ox) * door0.nx + (vz - oz) * door0.nz >= 0 ? 1 : -1) : chance(id, 'dside') < 0.5 ? -1 : 1, two = dormers === 2 && len > 10;
-      // a frontispiece (looks.ts; a broken roof's are always one) rises from the wall itself, wide
-      const frontis = b.dormer === 'frontis' || b.roof.shape === 'gambrel' && b.roofSeen;
-      const ridge = b.height + (frontis ? main.h * 0.82 : Math.min(main.h * 0.86, 2.75)), hw = frontis ? Math.min(len * 0.17, 2.3) : 0.95;
+      const kind = broken ? 'frontis' : b.dormer ?? 'gabled', at = kind === 'shed' && !two && door0 ? b.dormerAt : undefined;
+      const hw = kind === 'frontis' ? Math.min(len * 0.17, 2.3) : kind === 'gabled' ? 0.95 : at ? at.w / 2 : Math.min(two ? len * 0.17 : len * 0.3, 3.2);
       // a single frontispiece stands over the front door (the shader puts the door in a window bay)
-      const atDoor = frontis && !two && door0 ? (door0.x - main.cx) * Math.cos(main.angle) + (door0.z - main.cz) * Math.sin(main.angle) - midU : 0;
+      const atDoor = kind === 'frontis' && !two && door0 ? (door0.x - main.cx) * Math.cos(main.angle) + (door0.z - main.cz) * Math.sin(main.angle) - midU : 0;
       const off = Math.abs(atDoor) + hw < len / 2 - 0.5 ? atDoor : 0;
-      for (const du of two ? [-len / 5, len / 5] : [off]) {
-        if (b.dormer === 'shed' && !frontis) {
-          const at = !two && door0 ? b.dormerAt : undefined, half = at ? at.w / 2 : Math.min(two ? len * 0.17 : len * 0.3, 3.2);
-          const u = at ? seenAlong(b, main, door0!, at.at) : midU + du;
-          busy.push({ u, hw: half, side });
-          shedDormer(m, fr, main, b.height, u, side, half, look, f.seed, chance(id, `dw${du}`), at?.colour ? new Color(at.colour) : undefined);
-          continue;
-        }
-        busy.push({ u: midU + du, hw, side });
-        const inset = frontis ? 0 : 0.35, eave = frontis ? ridge - hw * 0.55 : ridge - 0.75;
-        const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset, eave, ridge, over: frontis ? 0.35 : 0.25, front: frontis ? 0.3 : 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });
-        const yb = b.height + (inset * main.h) / main.W;
-        if (frontis) {
-          // a door out onto the balcony, if there is one, else a window, over the house's own windows
-          const balcony = b.porch === 'balcony' && !two, ww = balcony ? 0.9 : Math.min(1.5, hw * 0.75);
-          w.window(hw, b.height + (balcony ? 0.05 : 0.7), ww, Math.min(eave - b.height - (balcony ? 0.35 : 1.0), balcony ? 2.0 : 1.3), { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: chance(id, `dw${du}`) });
-        } else w.window(hw, yb + 0.25, 1.0, ridge - 0.75 - yb - 0.35, { casing: look.trim, sash: look.trim, transom: null, crown: false, seed: chance(id, `dw${du}`) });
-        w.done();
-      }
+      for (const du of two ? [-len / 5, len / 5] : [off]) put(kind, at ? ridgeAt(b, main, door0!, at.at) : midU + du, side, hw, du, at?.colour, b.porch === 'balcony' && !two);
     }
+    // or all of them where they were seen, in whichever slope
+    const door1 = b.dormersSeen && main.h > 1.9 ? frontDoor(b, f) : null;
+    if (door1) for (const d of dormersAt(b, main, frontSeen(b, door1))) put(broken ? 'frontis' : d.o.kind ?? b.dormer ?? 'gabled', d.u, d.side, d.hw, Math.round(d.u * 10), d.o.colour);
     const front = b.roofWindows || b.solar ? frontDoor(b, f) : null, solar = front && addSolar(m, b, parts!, front, busy);
     if (solar) busy.push(solar);
     if (front) addRoofWindows(m, b, parts!, front, busy);

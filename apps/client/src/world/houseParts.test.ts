@@ -68,6 +68,26 @@ describe('what a line in looks.ts puts on a house', () => {
         // and roof windows keep clear of them
         for (const q of glass(draw(seen({ solar: { cols: 6 }, roofWindows: 2 })).m).filter((g) => g.y > 13)) expect(Math.abs(q.x - 8)).toBeGreaterThan(3.15);
     });
+    it('dormers in whichever slopes they were seen, each where it was, as wide and of its kind', () => {
+        const three = [{ at: 4, w: 4.4, kind: 'shed', colour: '#00ff00' }, { at: 11.5, w: 1.9 }, { side: 'back', at: 8, w: 6, kind: 'shed', colour: '#00ff00' }] as const;
+        const steep = house({ roof: { shape: 'gabled', height: 4.4 } }), l = draw(seen({ dormers: 1, dormerAt: three }, steep)).m, boards = green(l), span = (q: Point[]) => [Math.min(...q.map((p) => p.x)), Math.max(...q.map((p) => p.x))].map((v) => Math.round(v * 10) / 10);
+        expect(span(boards.filter((q) => q.z > 4.5))).toEqual([1.8, 6.2]);
+        expect(span(boards.filter((q) => q.z < 4.5))).toEqual([5, 11]);
+        // three windows in the roof, the gabled one's by itself
+        expect(glass(l).filter((q) => q.y > 13.2 && q.z > 4.5 && q.x > 10.5 && q.x < 12.5).length).toBeGreaterThan(0);
+        // the gable to the street: left and right as seen from it, and from it in (z 16)
+        const turned = house({ footprint: [[0, 0], [9, 0], [9, 16], [0, 16]], obb: { cx: 4.5, cz: 8, angle: Math.PI / 2, len: 16, wid: 9 }, roof: { shape: 'gabled', height: 4.4 } });
+        const left = green(draw(seen({ dormerAt: [{ side: 'left', at: 5, w: 4, kind: 'shed', colour: '#00ff00' }] }, turned)).m);
+        expect(left.length).toBeGreaterThan(0);
+        expect(left.every((q) => q.x < 4.5)).toBe(true);
+        expect([Math.min(...left.map((q) => q.z)), Math.max(...left.map((q) => q.z))].map(Math.round)).toEqual([9, 13]);
+        // an empty list: none; past the roof's end: as far out as there is room
+        expect(green(draw(seen({ dormers: 2, dormer: 'shed', dormerAt: [], wall: '#00ff00', gable: false })).m).filter((q) => q.y > 13.2 && q.x > 0.1 && q.x < 15.9)).toHaveLength(0);
+        expect(span(green(draw(seen({ dormerAt: [{ at: 0, w: 4, kind: 'shed', colour: '#00ff00' }] }, steep)).m))).toEqual([0.4, 4.4]);
+        // solar panels and roof windows give way
+        const panes = glass(draw(seen({ roofWindows: 2, dormerAt: [{ at: 8, w: 4, kind: 'shed' }] }, steep)).m).filter((q) => q.y > 13 && Math.abs(q.x - 8) > 2.1);
+        expect(panes).toHaveLength(8);
+    });
     it('a balcony in the gable towards the street, and on the front of a house of two storeys', () => {
         const turned = house({ footprint: [[0, 0], [9, 0], [9, 16], [0, 16]], obb: { cx: 4.5, cz: 8, angle: Math.PI / 2, len: 16, wid: 9 } });
         const rail = green(draw(seen({ balcony: '#00ff00' }, turned)).m);
