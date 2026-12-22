@@ -52,7 +52,6 @@ export const looks: HouseLooks = {
   w1408915552: { wall: '#a2a2a4', walls: 'render', trim: WHITE, windows: 'split', roof: '#a8583c', plinth: 0.7 },
   w1408915553: { wall: '#9a9da6', walls: 'brick', trim: WHITE, windows: 'split', roof: '#46393d' },
   w1489515669: { wall: '#84412f', walls: 'brick', trim: '#8c8f8c', roof: '#8c8f8c', roofShape: 'flat' },
-  w1192364636: { wall: '#cdccc4', trim: '#8c8f8c' },
   // the east side
   w1408916572: { wall: '#d9996c', walls: 'render', trim: '#5a2a20', windows: 'split', roof: '#3b3a38' },
   w1408916570: { plain: 'carport', roofShape: 'gabled', wall: '#e6e6e2', trim: WHITE, roof: '#3a3a3a' },
