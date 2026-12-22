@@ -9,7 +9,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildGraph, smallLoops, type RoadsJson, type Graph } from './graph.ts';
 import { pick } from './motion.ts';
-import { Traffic, CREEP, PERSON_WAIT, STUCK_GONE, type Spot, type Thing } from './sim.ts';
+import { Traffic, CREEP, PERSON_WAIT, STUCK_GONE, TURN_WAIT, type Spot, type Thing } from './sim.ts';
 import { gridRoads } from './testTown.ts';
 
 const T0 = 1.8e12;
@@ -101,12 +101,12 @@ function laneFrom(g: Graph, roads: RoadsJson, k: Arm): number {
   return g.paths.findIndex((p) => !p.conn && p.node == 0 && roads.edges[p.edge].to == k);
 }
 
-/** A car id whose route goes straight over the junction from arm `k`. */
-function straightCar(g: Graph, roads: RoadsJson, k: Arm, after: number): number {
+/** A car id whose route goes over the junction from arm `k` to arm `to` (straight on). */
+function straightCar(g: Graph, roads: RoadsJson, k: Arm, after: number, to: Arm = OPPOSITE[k]): number {
   const lane = laneFrom(g, roads, k);
   for (let id = after + 1; ; id++) {
     const c = pick(g, lane, id, 0);
-    if (c >= 0 && roads.edges[g.paths[g.paths[c].next[0]].edge].to == OPPOSITE[k]) return id;
+    if (c >= 0 && roads.edges[g.paths[g.paths[c].next[0]].edge].to == to) return id;
   }
 }
 
@@ -157,6 +157,30 @@ test('no room past the junction where the car ahead will stop: wait at the line,
     if (c.v < 0.05 && g.paths[c.cur.lane].conn) inJunction = true;
   });
   assert.ok(!inJunction, 'it never stands inside the junction');
+});
+
+test('who has stood long for the room past a junction goes there before others who came later', () => {
+  const roads = crossroads(), g = buildGraph(roads);
+  // (with nobody's turn it is the one longest in town, the car from the east here)
+  for (const [wait, first] of [[TURN_WAIT + 15000, 's'], [20000, 'e']] as [number, Arm][]) {
+    const tr = new Traffic(g, 1);
+    tr.spawning = false;
+    // a car stands for someone just past the junction, on the way north; one from the south waits for the
+    // room there, and one from its right, which has farther to come, wants the same place
+    const ahead = straightCar(g, roads, 'n', CAR), s = straightCar(g, roads, 's', ahead), e = straightCar(g, roads, 'e', s, 'n');
+    const ls = laneFrom(g, roads, 's'), le = laneFrom(g, roads, 'e'), north = g.paths[g.paths[pick(g, ls, s, 0)].next[0]];
+    tr.place(e, 16, T0, le, 5, 0);
+    tr.place(ahead, 16, T0, g.paths.indexOf(north), 2.5, 0);
+    tr.place(s, 16, T0, ls, g.paths[ls].len - 15, 8);
+    const person: Spot = { id: 1, x: north.xs[0], z: north.zs[0] - 9, vx: 0, vz: 0 };
+    const now = run(tr, [person], [], T0, wait / 1000);
+    const since = (id: number) => { const c = tr.cars.get(id)!; assert.ok(!g.paths[c.cur.lane].conn && c.stillAt > 0, 'it stands at its line'); return c.stillAt; };
+    assert.ok(since(s) < since(e) - 2000, 'the one from the south has stood longer');
+    // the person goes
+    const into: number[] = [];
+    run(tr, [{ ...person, x: 60, z: -60 }], [], now, 40, () => { for (const id of [s, e]) if (!into.includes(id) && g.paths[tr.cars.get(id)?.cur.lane ?? ls].conn) into.push(id); });
+    assert.deepEqual(into, first == 's' ? [s, e] : [e, s], `after ${wait / 1000} s`);
+  }
 });
 
 // ---- people
