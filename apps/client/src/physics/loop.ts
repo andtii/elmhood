@@ -15,6 +15,7 @@ import { debug } from './debug.ts';
 import { serverNow } from '../trains/timetable.ts';
 import { me } from '../state.ts';
 import { add, timing } from '../meter/timing.ts';
+import { noSoftBodies } from './noSoftBodies.ts';
 
 export const STEP = 1 / 60;
 /** At most this many ticks per frame: a slow device slows the simulation instead of spiralling. */
@@ -53,7 +54,7 @@ export const PhysicsLoop = component((ctx) => {
     const h = useFixedUpdate((dt) => {
         const world = rapier.world;
         if (!world) return;
-        sim.world = world;
+        if (sim.world !== world) { sim.world = world; noSoftBodies(world); }
         const t0 = performance.now();
         clock.tick(dt * 1000, serverNow());
         for (const fn of pre) fn(dt, world);
