@@ -11,7 +11,9 @@ import { bayWidth } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance } from './house-look.ts';
 import { bayAt, wallsOf } from './block-details.ts';
-import { balcony } from './parts/balcony.ts';
+import { balcony, type BalconyOptions } from './parts/balcony.ts';
+import { namedWalls, wallTopAt } from './seen-walls.ts';
+import { rightAtEnd } from './villa-parts.ts';
 import { roofWindow } from './parts/roof-window.ts';
 import { PANEL, solarPanels } from './parts/solar-panels.ts';
 import { inRing } from '../../protocol/src/ring.ts';
@@ -103,20 +105,45 @@ export function addRoofWindows(m: MeshBuilder, b: GenBuilding, parts: RoofPart[]
   }
 }
 
+/** The glazed doors out to a balcony, half their width and their height (m): the largest that has room under the roof. */
+const OUT = [[0.75, 2.05], [0.5, 2.05], [0.5, 1.85]] as const;
+
+/** A balcony on a wall, `a` along it, its floor at y, `wide` metres wide, with the glazed door out to it at `d` (null: none of ours). */
+function putBalcony(b: GenBuilding, look: HouseLook, w: Wall, a: number, y: number, door: readonly [number, number] | null, wide: number, o: Pick<BalconyOptions, 'rail' | 'depth' | 'bars' | 'gap'>, seed = 'bd', d = a) {
+  if (door) {
+    const [hw, h] = door;
+    w.block(d - hw - 0.08, d + hw + 0.08, y, y + h + 0.08, 0, 0.04, look.trim);
+    for (const s of [-1, 1]) w.pane(d + (s < 0 ? -hw : 0.03), d + (s < 0 ? -0.03 : hw), y + 0.12, y + h, 0.055, chance(b.id, `${seed}${s}`));
+  }
+  balcony(w, a, wide, y, { slab: SLAB, ...o });
+}
+
+/** The balconies that were seen (looks.ts `balconies`), each on its wall; none where the roof leaves no room to stand on it. */
+export function addBalconies(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, parts: readonly RoofPart[] | null, f: WallFacade) {
+  const named = b.balconies ? namedWalls(b, wallsOf(m, b)) : {};
+  (b.balconies ?? []).forEach((o, i) => {
+    const e = named[o.wall ?? 'front'];
+    if (!e) return;
+    const wide = Math.min(o.w ?? 3, e.L), left = o.at === undefined ? e.L / 2 : o.at < 0 ? e.L + o.at : o.at, a = Math.max(wide / 2, Math.min(e.L - wide / 2, rightAtEnd(e.w) ? left : e.L - left));
+    const y = o.y !== undefined ? o.y + (b.foot ?? 0) : look.type === 'two' ? f.levelHeight : Math.min(b.height, 2.75), depth = o.deep ?? 1.3, room = (hw: number) => Math.min(...[-hw, 0, hw].map((s) => wallTopAt(e, a + s, b, parts ?? []))) - y - 0.1;
+    const door = b.openings?.[o.wall ?? 'front'] ? null : OUT.find(([hw, h]) => room(hw + 0.1) > h);
+    if (door === undefined || room(0.3) < 1.85) return;
+    // (under the eaves the wall has made-up windows: the door goes where one of them is)
+    const bay = bayAt(e.L, a, bayWidth(f.style)), d = door && y + 1 < b.height && Math.abs(bay - a) < wide / 2 - door[0] ? bay : a;
+    putBalcony(b, look, e.w, a, y, door, wide, { rail: new Color(o.colour), depth, bars: o.bars, gap: 0.24 }, `bd${i}`, d);
+    if (o.posts) for (const t of new Set([m, solid])) for (const s of [-1, 1]) { const x = a + s * (wide / 2 - 0.08); e.w.block(x - 0.06, x + 0.06, (b.foot ?? (b.ground ?? b.base) - b.base) - 0.4, y - 0.16, depth - 0.16, depth - 0.04, look.trim, t); }
+  });
+}
+
 /** The balcony at the upper floor: in the gable towards the street with a glazed door out to it, or on a two-storey house's front. */
 export function addBalcony(m: MeshBuilder, b: GenBuilding, look: HouseLook, parts: RoofPart[] | null, f: WallFacade, front: Front) {
-  if (!b.balconyColour) return;
-  const rail = new Color(b.balconyColour);
-  const put = (w: Wall, a: number, y: number, hw: number, h: number, wide: number) => {
-    w.block(a - hw - 0.08, a + hw + 0.08, y, y + h + 0.08, 0, 0.04, look.trim);
-    for (const s of [-1, 1]) w.pane(a + (s < 0 ? -hw : 0.03), a + (s < 0 ? -0.03 : hw), y + 0.12, y + h, 0.055, chance(b.id, `bd${s}`));
-    balcony(w, a, wide, y, { slab: SLAB, rail, depth: 1.3 });
-  };
+  if (!b.balconyColour || b.balconies) return;
+  const put = (w: Wall, a: number, y: number, hw: number, h: number, wide: number) => putBalcony(b, look, w, a, y, [hw, h], wide, { rail: new Color(b.balconyColour), depth: 1.3 });
   for (const p of look.type === 'two' ? [] : parts ?? []) for (const [u, d, open] of [[p.u0, -1, p.open[0]], [p.u1, 1, p.open[1]]] as const) {
     const fr = new LocalFrame(p.cx, p.cz, p.angle, b.base), [x, , z] = fr.N(d, 0, 0);
     if (!open || x * front.nx + z * front.nz < 0.7) continue;
     const y = Math.min(b.height, 2.75), half = (yy: number) => p.W * (1 - Math.max(0, yy - b.height) / p.h);
-    for (const [hw, h] of [[0.75, 2.05], [0.5, 2.05], [0.5, 1.85]] as const) if (half(y + h + 0.1) > hw + 0.2) return put(Wall.between(m, fr, u, -p.W, u, p.W, d, 0), p.W, y, hw, h, Math.min(3.4, 2 * p.W - 1));
+    for (const [hw, h] of OUT) if (half(y + h + 0.1) > hw + 0.2) return put(Wall.between(m, fr, u, -p.W, u, p.W, d, 0), p.W, y, hw, h, Math.min(3.4, 2 * p.W - 1));
   }
   const door = look.type === 'two' ? wallsOf(m, b).find((e) => e.i === f.doorEdge) : undefined;
   if (door && b.height > f.levelHeight + 2) put(door.w, bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(f.style)), f.levelHeight, 0.75, 2.05, Math.min(3.4, door.L - 0.6));

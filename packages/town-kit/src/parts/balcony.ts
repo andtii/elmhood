@@ -6,6 +6,8 @@ export type BalconyOptions = {
     slab: Color; rail: Color;
     /** upright bars instead of a solid panel */
     bars?: boolean;
+    /** how far apart they stand (m) */
+    gap?: number;
     /** glass from the rail up to this height (an enclosed balcony) */
     glass?: number;
     depth?: number;
@@ -19,8 +21,8 @@ export function balcony(w: Wall, a: number, wd: number, y: number, o: BalconyOpt
     const D = o.depth ?? 1.4, a0 = a - wd / 2, a1 = a + wd / 2, h = o.railH ?? 1.05;
     w.block(a0, a1, y - 0.16, y, 0, D, o.slab);
     if (o.bars) {
-        barRail(w, a0, a1, y, h, D - 0.03, o.rail, 0.14, wd / 2);
-        for (const e of [a0, a1 - 0.04]) { w.block(e, e + 0.04, y + h - 0.05, y + h, 0, D, o.rail); for (let d = 0.2; d < D; d += 0.2) w.block(e + 0.01, e + 0.03, y, y + h, d, d + 0.02, o.rail); }
+        barRail(w, a0, a1, y, h, D - 0.03, o.rail, o.gap ?? 0.14, wd / 2);
+        for (const e of [a0, a1 - 0.04]) { w.block(e, e + 0.04, y + h - 0.05, y + h, 0, D, o.rail); for (let d = o.gap ?? 0.2; d < D; d += o.gap ?? 0.2) w.block(e + 0.01, e + 0.03, y, y + h, d, d + 0.02, o.rail); }
     } else {
         // thin panels with both sides: the far one is seen from the neighbour's end
         w.block(a0, a1, y + 0.05, y + h, D - 0.05, D, o.rail);

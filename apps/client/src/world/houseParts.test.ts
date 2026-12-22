@@ -98,6 +98,24 @@ describe('what a line in looks.ts puts on a house', () => {
         const two = green(draw(seen({ balcony: '#00ff00', type: 'two' }, house({ height: 5.6 }))).m);
         expect(Math.min(...two.map((q) => q.y))).toBeCloseTo(12.85, 1);
     });
+    it('balconies on whichever walls they were seen, where they were, as deep and as wide', () => {
+        const at = (l: Partial<TileLook>, b?: GenBuilding) => { const q = green(draw(seen(l, b)).m), span = (k: 'x' | 'y' | 'z') => [Math.min(...q.map((p) => p[k])), Math.max(...q.map((p) => p[k]))].map((v) => Math.round(v * 10) / 10); return q.length ? { x: span('x'), y: span('y'), z: span('z') } : null; };
+        // in the gable to the right as seen from the street (east), in its middle, over the ground floor
+        expect(at({ balconies: [{ wall: 'right', colour: '#00ff00' }] })).toEqual({ x: [16, 17.3], y: [12.8, 13.8], z: [3, 6] });
+        // on a house of two storeys: at the front, from its left corner, as wide and deep as was seen
+        const two = house({ height: 5.6 });
+        expect(at({ type: 'two', balconies: [{ at: 3, w: 4, deep: 2, colour: '#00ff00' }] }, two)).toEqual({ x: [1, 5], y: [12.9, 13.9], z: [9, 11] });
+        // several; none where the roof is too low over it
+        const four = draw(seen({ type: 'two', balconies: [2, 5, -5, -2].map((x) => ({ at: x, w: 2.4, colour: '#00ff00' })) }, two)).m;
+        expect(new Set(green(four).map((q) => Math.floor(q.x / 4)))).toEqual(new Set([0, 1, 2, 3]));
+        expect(at({ balconies: [{ colour: '#00ff00' }] })).toBeNull();
+        // on posts one bumps into
+        const posts = draw(seen({ type: 'two', balconies: [{ colour: '#00ff00', posts: true }] }, two)).solid.filter((q) => q.z > 9.9 && q.y > 12);
+        expect(posts.length).toBeGreaterThan(0);
+        // the wall's openings say its doors: no other is made up
+        const doors = (l: Partial<TileLook>) => glass(draw(seen({ type: 'two', balconies: [{ colour: '#00ff00' }], ...l }, two)).m).filter((q) => q.z > 9 && q.y > 12.8).length;
+        expect([doors({}), doors({ openings: { front: [] } })]).toEqual([8, 0]);
+    });
     it('a carport at the end it was seen at, solid but open, and none where something stands', () => {
         const at = (side: 'left' | 'right', h = how()) => carportAt(seen({ carport: side }), { nx: 0, nz: 1 }, h.site);
         const mid = (c: ReturnType<typeof at>) => c!.f.P(c!.w / 2, 0, 0)[0];
