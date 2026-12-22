@@ -85,6 +85,7 @@ Reduced motion: no slow motion, no shaking, no flight over the hole; the view fr
 
 What stands round the table (an evening over the lake, woods, strings of lamps) is every new hole's (`surroundings.ts`, four draw
 calls, 6 000 triangles), in the evening its `colours.sky` gives: make nothing of the kind in a hole.
+`EVENING = false` there puts the new holes back in the cellar's own little wood.
 
 ### What the tests hold every hole to (`holes/holes.test.ts`)
 

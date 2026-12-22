@@ -45,14 +45,15 @@ const SAND = c('#d9c38a'), SNOW = c('#f2f5f8'), ICE = c('#cfe6f3'), WATER = c('#
 const CUP = c('#15181c'), RIM = c('#f4f4f0'), POLE = c('#e9e9e4'), MAT = c('#1f4d2c'), DOT = c('#f6f6f2'), FELT_EDGE = c('#163a22');
 
 /** Cuts a triangle into smaller ones until no edge is longer than `most`. */
-function split(a: P2, b: P2, cc: P2, most: number, out: P2[][]) {
+function split(a: P2, b: P2, cc: P2, most: number, out: P2[][], cup?: P2) {
     const ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - cc[0], b[1] - cc[1]), ca = Math.hypot(cc[0] - a[0], cc[1] - a[1]);
     const m = Math.max(ab, bc, ca);
-    if (m <= most) { out.push([a, b, cc]); return; }
+    // round the cup finer: in a hollow the flat pieces would lie over it
+    if (m <= most && (m <= 0.045 || !cup || Math.hypot((a[0] + b[0] + cc[0]) / 3 - cup[0], (a[1] + b[1] + cc[1]) / 3 - cup[1]) > CUP_R + 0.03 + m)) { out.push([a, b, cc]); return; }
     const mid = (p: P2, q: P2): P2 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    if (m === ab) { const d = mid(a, b); split(a, d, cc, most, out); split(d, b, cc, most, out); }
-    else if (m === bc) { const d = mid(b, cc); split(a, b, d, most, out); split(a, d, cc, most, out); }
-    else { const d = mid(cc, a); split(a, b, d, most, out); split(d, b, cc, most, out); }
+    if (m === ab) { const d = mid(a, b); split(a, d, cc, most, out, cup); split(d, b, cc, most, out, cup); }
+    else if (m === bc) { const d = mid(b, cc); split(a, b, d, most, out, cup); split(a, d, cc, most, out, cup); }
+    else { const d = mid(cc, a); split(a, b, d, most, out, cup); split(d, b, cc, most, out, cup); }
 }
 
 /** The felt's colour at (x, y). */
@@ -74,13 +75,13 @@ function feltAt(zones: readonly Zone[], x: number, y: number, felt: Color, felt2
 }
 
 /** The felt of a floor, cut fine enough to follow its ramps, hills and banks. */
-function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, col: Color, col2: Color) {
+function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, col: Color, col2: Color, cup?: P2) {
     const shaped = fl.zones.some((z) => z.k === 'climb' || z.k === 'trough' || z.k === 'funnel');
     for (const ring of fl.rings) {
         const pts = ring.map(([x, y]) => new Vector2(x, y));
         const tris = ShapeUtils.triangulateShape(pts, []);
         const small: P2[][] = [];
-        for (const [i, j, k] of tris) split(ring[i]!, ring[j]!, ring[k]!, shaped ? 0.13 : 0.22, small);
+        for (const [i, j, k] of tris) split(ring[i]!, ring[j]!, ring[k]!, shaped ? 0.13 : 0.22, small, cup);
         for (const [a, b, d] of small) {
             const cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3;
             const water = floorOf(fl.zones, cx, cy) === 'water' ? -0.025 : 0;
@@ -132,9 +133,9 @@ function skirt(m: MeshBuilder, fl: Floor, f: HoleFrame, side: Color) {
 }
 
 /** One floor with its walls. */
-function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, theme: Pick<Theme, 'felt' | 'felt2' | 'top' | 'wall' | 'decks'>, own?: Color) {
+function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, theme: Pick<Theme, 'felt' | 'felt2' | 'top' | 'wall' | 'decks'>, own?: Color, cup?: P2) {
     const t = theme.decks?.[fl.id] ?? theme, edge = own ?? t.wall;
-    felt(m, fl, f, t.felt, t.felt2);
+    felt(m, fl, f, t.felt, t.felt2, cup);
     skirt(m, fl, f, edge);
     const round = fl.rings.reduce((n, r) => n + r.length, 0);
     fl.walls.forEach((s, k) => { if (s[4] !== 1) wall(m, fl, f, [s[0]!, s[1]!], [s[2]!, s[3]!], t.top, t.wall, k < round && !fl.deck.legs ? -LANE_UP - 0.01 : undefined, k < round ? SLAB : 0.01); });
@@ -152,7 +153,7 @@ export function laneSolid(m: MeshBuilder, h: Hole, place: HolePlace) {
 /** A hole: its floors and walls, posts (but those its theme or its look draws), cup, flag, tee and the sign. */
 export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Labels, t: Theme = themeOf(h.theme), mine: (post: number) => boolean = () => false): HoleFrame {
     const f = new HoleFrame(place), all = ready(h);
-    for (const fl of all.floors) if (!fl.deck.when) floor(m, fl, f, t, all.old ? FELT_EDGE : undefined);
+    for (const fl of all.floors) if (!fl.deck.when) floor(m, fl, f, t, all.old ? FELT_EDGE : undefined, fl === all.cup && !all.old ? h.cup : undefined);
     if (!t.ownPosts) postsOf(h).forEach((p, i) => {
         if (mine(i)) return;
         const [x, y] = p.at, r = p.r, g = f.kit(x, y), hy = all.pegs[i]!.lo, up = all.old ? 0.1 : (p.tall ?? 0.2) - 0.03;
@@ -162,7 +163,8 @@ export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Lab
     const [cx, cy] = h.cup, ch = cupHeight(h) + 0.002;
     for (let i = 0; i < 20; i++) {
         const a0 = (i / 20) * Math.PI * 2, a1 = ((i + 1) / 20) * Math.PI * 2;
-        const P = (r: number, a: number, dh = 0) => f.P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, ch + dh);
+        // as the felt slopes there
+        const P = (r: number, a: number, dh = 0) => { const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; return f.P(x, y, Math.max(ch, heightOn(all.cup, x, y) + 0.003) + dh); };
         // The felt continues underneath. Cap it so the bottom reads dark from above too.
         m.tri(f.P(cx, cy, ch), P(CUP_R, a0), P(CUP_R, a1), CUP, [0, 1, 0]);
         m.quad(P(CUP_R, a0, -0.06), P(CUP_R, a1, -0.06), P(CUP_R, a1), P(CUP_R, a0), CUP);
