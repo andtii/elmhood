@@ -1,0 +1,4 @@
+.practice { position:fixed; left:2%; top:14px; z-index:21; display:flex; gap:5px }
+.practice button { cursor:pointer; font: bold 13px system-ui; color:white; background:#102340d9; padding:10px 14px; border:0; border-radius:6px }
+.practice [aria-pressed=true] { color:#102340; background:#ffdf91 }
+@media (pointer:coarse) { .practice { display:none } }

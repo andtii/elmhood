@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-const loaded = vi.hoisted(() => ({ switches: vi.fn(), trains: vi.fn(), depot: vi.fn(), engines: vi.fn(), roll: vi.fn(), lane: vi.fn(), bricks: vi.fn(), kiln: vi.fn(), dart: vi.fn(), room: vi.fn(), rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+const loaded = vi.hoisted(() => ({ hockey: vi.fn(), rink: vi.fn(), switches: vi.fn(), trains: vi.fn(), depot: vi.fn(), engines: vi.fn(), roll: vi.fn(), lane: vi.fn(), bricks: vi.fn(), kiln: vi.fn(), dart: vi.fn(), room: vi.fn(), rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
 vi.mock('./games/sparvaxel.ts', async original => {
     loaded.switches();
     return original();
@@ -66,6 +66,15 @@ vi.mock('./pinball/view.ts', () => {
     return { PinballView: class {} };
 });
 
+vi.mock('./games/luftpuck.ts', async original => {
+    loaded.hockey();
+    return original();
+});
+vi.mock('./luftpuck/view.ts', async original => {
+    loaded.rink();
+    return original();
+});
+
 it('loads only the chosen 3D game on entry, once per engine', async () => {
     const { titleOf, seatsOf } = await import('./scene.ts');
     const { prepareSession } = await import('./session.ts');
@@ -120,11 +129,17 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
     for (let i = 0; i < 2; i++) expect(await prepareSession('sparvaxel')).toBeTypeOf('function');
     expect(loaded.switches).toHaveBeenCalledTimes(1);
     expect(loaded.trains).toHaveBeenCalledTimes(1);
+    expect(seatsOf('luftpuck')).toBe(2);
+    expect(loaded.hockey).not.toHaveBeenCalled();
+    expect(loaded.rink).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) expect(await prepareSession('luftpuck')).toBeTypeOf('function');
+    expect(loaded.hockey).toHaveBeenCalledTimes(1);
+    expect(loaded.rink).toHaveBeenCalledTimes(1);
 });
 
 it('each preview cabinet loads its own playable definition', async () => {
     const { CABINETS } = await import('./games/cabinets.ts');
     for (const [id, cabinet] of Object.entries(CABINETS)) {
-        if ('load' in cabinet) expect((await cabinet.load()).definition(id).id).toBe(id);
+        expect((await cabinet.load()).definition(id).id).toBe(id);
     }
 });

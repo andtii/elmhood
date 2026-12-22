@@ -1,12 +1,11 @@
-// The arcade's screens: each game on a canvas of its own at its full 240 × 320 (its attract loop,
-// played by its demo player or drawn as an animated pinball card), redrawn often where a player stands near one of its machines
+// The arcade's animated cabinet cards use 240 × 320 canvases. We redraw them often nearby
 // and seldom far off; the wall screens' panels round a game (its name, tag and best score) in
 // one sharper texture, drawn again only when what they say changes; the top list on a screen
 // of its own. All through the picture tube's material (crt.ts).
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, type MeshBasicMaterial } from 'three';
 import { CABINETS } from './games/cabinets.ts';
 import { NEON } from './games/kit.ts';
-import { pressed, GH, GW, NO_PAD, type Game, type Pad } from './games/types.ts';
+import { GH, GW } from './games/types.ts';
 import { bestOf } from './top.ts';
 import { crtMaterial } from './crt.ts';
 
@@ -20,8 +19,7 @@ const WHOLE: Cell = { u0: 0, v0: 0, u1: 1, v1: 1 };
 
 type Screen = {
     id: string; canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshBasicMaterial;
-    game: Game | null; prev: Pad; seed: number; overFor: number;
-    /** s since it was last drawn; its game steps by that much when it is */
+    /** seconds since the last redraw */
     since: number;
 };
 
@@ -59,9 +57,9 @@ export class Screens {
 
     constructor(gameIds: string[], shows: string[]) {
         const ids = [...new Set(gameIds)].filter((id) => CABINETS[id]);
-        ids.forEach((id, i) => {
+        ids.forEach(id => {
             const { c, g } = canvasOf(GW, GH), tex = texOf(c, true);
-            this.games.set(id, { id, canvas: c, g, tex, mat: crtMaterial(tex, { lines: GH, curve: 0.045, bright: 1.3 }), game: null, prev: NO_PAD, seed: i * 977 + 13, overFor: 0, since: 0.5 });
+            this.games.set(id, { id, canvas: c, g, tex, mat: crtMaterial(tex, { lines: GH, curve: 0.045, bright: 1.3 }), since: 0.5 });
         });
         const panels = [...new Set(shows)].filter((s) => s !== 'scores' && CABINETS[s]);
         panels.forEach((s, i) => this.cells.set(s, [(i % COLS) * PW, Math.floor(i / COLS) * PH]));
@@ -91,7 +89,7 @@ export class Screens {
         for (const s of this.games.values()) {
             s.since += dt;
             if (s.since < every(s.id)) continue;
-            this.run(s, s.since);
+            this.run(s);
             s.since = 0;
         }
         if ((this.scoreIn -= dt) <= 0) { this.scoreIn = 0.5; this.drawScores(); }
@@ -101,20 +99,11 @@ export class Screens {
         if (said !== this.said) { this.said = said; this.drawPanels(best); }
     }
 
-    /** Plays a game's attract loop on by `dt` and draws it. */
-    private run(s: Screen, dt: number) {
+    /** Draw the lightweight cabinet preview. */
+    private run(s: Screen) {
         const g = s.g, def = CABINETS[s.id]!;
         g.save();
-        if ('make' in def) {
-            const steps = Math.min(60, Math.round(dt * 60));
-            if (!s.game || (s.game.over && (s.overFor += dt) > 3)) { s.game = def.make(s.seed++); s.overFor = 0; }
-            for (let i = 0; i < steps && !s.game.over; i++) {
-                const pad = s.game.bot();
-                s.game.step(pad, pressed(pad, s.prev));
-                s.prev = pad;
-            }
-            s.game.draw(g, this.t);
-        } else def.preview(g, this.t);
+        def.preview(g, this.t);
         // the attract loop's invitation
         if (Math.floor(this.t * 1.5) % 2 === 0) {
             g.fillStyle = 'rgba(7,6,12,0.7)'; g.fillRect(0, GH - 42, GW, 28);

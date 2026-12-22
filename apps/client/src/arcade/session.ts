@@ -6,7 +6,7 @@
 // Loaded on entry. Only the open machine requests its 3D view and rules.
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
-import { CABINETS, type FullScreen, type GameView } from './games/cabinets.ts';
+import { CABINETS, type FullScreen, type GameView, type CabinetControls } from './games/cabinets.ts';
 import { pressed, DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
 import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
 import { Link } from './link.ts';
@@ -15,13 +15,14 @@ import { bestOf, refreshTop, sendScore } from './top.ts';
 import { isHeldBack } from '../account/members.ts';
 import { typingIn } from '../hud/typing.ts';
 
+export type Practice = { partner?: { held: Pad; hits: Pad } };
+
 /** Resolve the code first. The HUD can cancel before we allocate a renderer or bind input. */
-export async function prepareSession(id: string): Promise<() => Session> {
+export async function prepareSession(id: string, practice?: Practice): Promise<() => Session> {
     const def = CABINETS[id];
     if (!def) throw new Error('Unknown arcade game: ' + id);
-    if ('make' in def) return () => new Session(def);
     const module = await def.load();
-    return () => new Session(module.definition(id), module);
+    return () => new Session(module.definition(id), module, practice);
 }
 
 const KEYS: Record<string, keyof Pad> = {
@@ -34,9 +35,6 @@ export class Session {
     readonly canvas = document.createElement('canvas');
     private g?: CanvasRenderingContext2D;
     private view?: GameView;
-    /** Local preview only. A second keyboard player takes seat 2 without a server. */
-    localPair = false;
-    private second = { ...NO_PAD };
     get display() { return this.view?.element ?? this.canvas; }
     game: Game;
     get id() { return this.def.id; }
@@ -55,6 +53,12 @@ export class Session {
         this.tap(key);
     }
     private demoPad: Pad = NO_PAD;
+    private get partner() { return this.practice?.partner; }
+    get seats(): CabinetControls['seats'] {
+        if (this.partner) return 'local';
+        if (!this.link?.together) return this.link?.refused ? 'full' : 'solo';
+        return this.link.host || this.heard ? 'online' : 'waiting';
+    }
     private prev: Pad = { ...NO_PAD };
     private acc = 0;
     /** steps of the game being played (the host's, for a guest: it comes in its frames) */
@@ -69,7 +73,7 @@ export class Session {
     private heard = false;
     onClose: () => void = () => {};
 
-    constructor(readonly def: GameDef, private readonly module?: FullScreen) {
+    constructor(readonly def: GameDef, private readonly module?: FullScreen, private readonly practice?: Practice) {
         this.game = this.def.make(this.seed);
         if (module && this.canvas.getContext('webgl2', { antialias: true })) {
             this.view = module.view(this.game, this.canvas, () => this.tap('a'), this);
@@ -79,7 +83,7 @@ export class Session {
             this.g = this.canvas.getContext('2d')!;
         }
         const seats = this.def.seats ?? 1;
-        if (seats > 1 && online() && arcadeSpot.machine && isSeatGame(this.game)) {
+        if (!practice && seats > 1 && online() && arcadeSpot.machine && isSeatGame(this.game)) {
             const link = new Link(arcadeSpot.machine, sendMessage, myIdNow);
             link.onFrame = this.onFrame;
             link.onSeats = this.onSeats;
@@ -103,11 +107,6 @@ export class Session {
             this.view.paused = !this.view.paused;
         }
         if (e.code === 'KeyC' && !e.repeat) this.view?.toggleCamera?.();
-        if (this.localPair && ['KeyA', 'KeyD', 'KeyW'].includes(e.code)) {
-            e.preventDefault();
-            if (!e.repeat) this.second[e.code === 'KeyW' ? 'a' : e.code === 'KeyA' ? 'left' : 'right'] = true;
-            return;
-        }
         const k = KEYS[e.code];
         if (k) { this.keys[k] = true; this.taps[k] = true; e.preventDefault(); }
     };
@@ -147,9 +146,12 @@ export class Session {
             // somebody else runs it: our pad goes to them, their frames come back
             if (link && !link.host) { if (this.phase === 'play') this.played++; link.pad(held, hit, now); continue; }
             // we run it, with the others' pads in their seats; any player's A starts it
-            const seats = link ? link.pads(held, hit, this.def.seats ?? 1)
-                : this.localPair ? { pads: [held, this.second], hits: [hit, this.second] } : null;
-            if (this.localPair) this.second = { ...NO_PAD };
+            let seats = link?.pads(held, hit, this.def.seats ?? 1);
+            if (!seats && this.partner) {
+                const other = this.partner;
+                seats = { pads: [held, other.held], hits: [hit, other.hits] };
+                other.hits = { ...NO_PAD };
+            }
             const anyA = hit.a || !!seats?.hits.some((h, i) => i > 0 && h?.a);
             if (this.phase === 'ready') {
                 // the demo plays itself until A
@@ -184,11 +186,12 @@ export class Session {
     /** The game is over: our score is kept here and sent to the top list. */
     private gameOver(score: number) {
         this.phase = 'over';
+        this.overAt = this.t;
+        if (this.practice) return;
         this.record = keepBest(this.id, score, hud.name || 'DU');
         this.place = 0;
         const game = this.game;
-        if (!this.localPair) void sendScore(this.id, score, (this.played * 1000) / 60).then((p) => { if (p && this.game === game) this.place = p; });
-        this.overAt = this.t;
+        void sendScore(this.id, score, (this.played * 1000) / 60).then((p) => { if (p && this.game === game) this.place = p; });
     }
 
     /** A frame from the host: its phase, and the game as it is now. */
