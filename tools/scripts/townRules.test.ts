@@ -83,6 +83,9 @@ test('a scrap of grass is small, shut in, and mostly by street', () => {
     assert.deepEqual(scraps(T, place(frame(3), [])).map((f) => f.size), [9]);
     assert.deepEqual(scraps(T, place(frame(10), [])), []);
     assert.deepEqual(scraps(T, place([], [])), []);
+    // a verge between slabs and asphalt, and the lawn beside a garden's own path, are none
+    assert.deepEqual(scraps(T, place([...frame(3).slice(1), [frame(3)[0]![0], SURF.slabs]], [])), []);
+    assert.deepEqual(scraps(T, place(frame(3), []), () => true), []);
 });
 
 const edge = (id: string, from: string, to: string, pts: XZ[], o: Partial<Edge> = {}): Edge => ({ id, from, to, kind: 'residential', drivable: true, width: 6, pts, surface: 'asphalt', name: 'Gatan', ...o });

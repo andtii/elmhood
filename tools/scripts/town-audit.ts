@@ -16,7 +16,7 @@ import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { pathsOn } from '../../packages/protocol/src/pathsOn.ts';
-import { edgeDist, lineDist, outsideDist } from '../../packages/protocol/src/segment.ts';
+import { edgeDist, lineDist, outsideDist, segDist } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
 import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
@@ -66,7 +66,7 @@ function auditTile(id: string): Fault[] {
     r.grow((x, z) => sampleGrid(t.terrain[0]!, x, z), (x, z) => work.cuts.some((c) => cutDist(c, x, z) < 0));
     const land = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind)), builtUp = ([x, z]: XZ) => land.some((a) => inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)));
     const roads = t.roads as Road[], plan = new Plan(r, roads, t.buildings, (k) => DRIVE.has(k), builtUp, t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'), (t.areas as (GenTile['areas'][0] & { level?: string; road?: string })[]).filter((a) => a.kind === 'paved' && a.level === 'road'));
-    out.push(...streetFaults(id, plan, SURF), ...scraps(id, plan));
+    out.push(...streetFaults(id, plan, SURF), ...scraps(id, plan, (x, z) => work.gardens.some((g) => g.strips.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 0.3))));
 
     const site = siteOf(t);
     // what stands where: the map's barriers, the gardens', the streets' things (not the hoops: they are the gates at a crossing)
