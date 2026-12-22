@@ -4,11 +4,11 @@
 // only where it couldn't.
 import type { HouseLooks, TileLook } from '@elmhood/town-kit';
 
-const WHITE = '#efeeea', GREY = '#7a8286', BLACK = '#1e1f21', BROWN = '#3a2a22';
+const WHITE = '#efeeea', GREY = '#7a8286', BLACK = '#1e1f21', BROWN = '#3a2a22', IRON = '#26282a';
 /** None of these has any of it, unless its line says so. */
 const BARE = { dormers: 0, bay: false, chimneys: 0, porch: 'steps', gable: false, garage: false } as const satisfies Partial<TileLook>;
 /** Which way they look: Södra Krongatan's west side east, its east side west, Södra Parkgatan's houses north. */
-const EAST = 79, WEST = 259, NORTH = 348;
+const EAST = 79, WEST = 259, NORTH = 348, SOUTH = 168;
 
 // three alike, the gable with the door and a balcony over it to the street
 const THREE = { ...BARE, type: 'attic', walls: 'render', wall: '#eeeeea', trim: GREY, roof: '#7d8582', windows: 'plain', door: WHITE, front: WEST, porch: 'balcony' } as const satisfies TileLook;
@@ -21,38 +21,38 @@ const BLOCK = { wall: '#e2dcc8', walls: 'render', trim: '#8c8f8c', windows: 'spl
 
 export const looks: HouseLooks = {
   // Södra Krongatan, the east side from the north
-  w552873181: { ...BARE, type: 'attic', roofShape: 'gambrel', walls: 'render', wall: '#c4c3bd', trim: WHITE, roof: '#4a443e', windows: 'cross', chimneys: 1, dormers: 1, dormer: 'gabled', plinth: 0.6 },
-  w552873182: { ...BARE, type: 'two', walls: 'wood', boards: 'lying', wall: '#e4e4e0', trim: BLACK, roof: '#3a3f42', windows: 'plain', door: BLACK, front: WEST, chimneys: 1, porch: 'balcony' },
-  w1408861639: THREE,
-  w1408861640: THREE,
-  w1408861638: THREE,
+  w552873181: { ...BARE, type: 'attic', roofShape: 'gambrel', walls: 'render', wall: '#c4c3bd', trim: WHITE, roof: '#4a443e', windows: 'cross', chimneys: 1, dormers: 1, dormer: 'gabled', plinth: 0.6, front: WEST, garden: { street: [{ hedge: 2, m: 6 }, { path: 'gravel', m: 1.5 }, { hedge: 2, m: 5 }, { drive: 'gravel', m: 4 }] } },
+  w552873182: { ...BARE, type: 'two', walls: 'wood', boards: 'lying', wall: '#e4e4e0', trim: BLACK, roof: '#3a3f42', windows: 'plain', door: BLACK, front: WEST, chimneys: 1, porch: 'balcony', garden: { street: [{ drive: 'slabs', m: 5 }, { hedge: 1.3, m: 13 }] } },
+  w1408861639: { ...THREE, garden: { street: [{ open: true, m: 8 }, { drive: 'slabs', m: 4 }] } },
+  w1408861640: { ...THREE, garden: { street: [{ open: true, m: 8 }, { drive: 'slabs', m: 4 }] } },
+  w1408861638: { ...THREE, garden: { street: [{ open: true, m: 8 }, { drive: 'slabs', m: 4 }] } },
   // the west side
-  w552873178: { ...BARE, type: 'two', walls: 'wood', boards: 'standing', wall: '#e6c878', trim: WHITE, roof: '#2c2e30', windows: 'split', chimneys: 1, dormers: 1, dormer: 'shed', plinth: 0.5 },
-  w552873177: { ...BARE, type: 'attic', walls: 'wood', boards: 'standing', wall: '#ece9e4', trim: WHITE, roof: '#3a3533', windows: 'split', chimneys: 1, plinth: 0.5 },
-  w552873176: { ...BARE, type: 'low', walls: 'brick', wall: '#a8693c', gable: '#22262a', trim: '#8a6a48', roof: '#5a4a3e', windows: 'plain', door: '#9a4a20', chimneys: 1, plinth: 0.8 },
+  w552873178: { ...BARE, type: 'two', walls: 'wood', boards: 'standing', wall: '#e6c878', trim: WHITE, roof: '#2c2e30', windows: 'split', chimneys: 1, dormers: 1, dormer: 'shed', plinth: 0.5, front: EAST, garden: { street: [{ fence: 0.9, colour: IRON, m: 9 }, { path: 'slabs', m: 1.5 }, { fence: 0.9, colour: IRON, m: 5 }], plants: [[-1.5, 3, 'spruce', 8], [-4, 4, 'spruce', 9]] } },
+  w552873177: { ...BARE, type: 'attic', walls: 'wood', boards: 'standing', wall: '#ece9e4', trim: WHITE, roof: '#3a3533', windows: 'split', chimneys: 1, plinth: 0.5, front: EAST, garden: { street: [{ drive: 'gravel', m: 3 }, { hedge: 2, m: 6 }, { path: 'gravel', m: 1.3 }, { hedge: 2, m: 6 }] } },
+  w552873176: { ...BARE, type: 'low', walls: 'brick', wall: '#a8693c', gable: '#22262a', trim: '#8a6a48', roof: '#5a4a3e', windows: 'plain', door: '#9a4a20', chimneys: 1, plinth: 0.8, front: EAST, garden: { street: [{ fence: 0.8, colour: IRON, rails: true, m: 13 }, { drive: 'gravel', m: 4 }] } },
   // the south stretch, from the west
-  w552873191: { ...BARE, type: 'attic', walls: 'render', wall: '#e6e4da', trim: BROWN, roof: '#b5573a', windows: 'cross', chimneys: 1, dormers: 1, dormer: 'shed', plinth: 0.4 },
-  w552873190: { ...BARE, walls: 'brick', wall: '#d6cec2', trim: '#4a2220', roof: '#5a2f28', windows: 'plain', door: '#5a3a22', chimneys: 1, plinth: 0.7 },
+  w552873191: { ...BARE, type: 'attic', walls: 'render', wall: '#e6e4da', trim: BROWN, roof: '#b5573a', windows: 'cross', chimneys: 1, dormers: 1, dormer: 'shed', plinth: 0.4, front: SOUTH, garden: { street: [{ fence: 0.9, colour: IRON, m: 12 }, { drive: 'gravel', m: 4 }] } },
+  w552873190: { ...BARE, walls: 'brick', wall: '#d6cec2', trim: '#4a2220', roof: '#5a2f28', windows: 'plain', door: '#5a3a22', chimneys: 1, plinth: 0.7, front: SOUTH, garden: { street: [{ drive: 'gravel', m: 4 }, { fence: 0.8, colour: IRON, m: 15 }] } },
   w552873189: { ...BARE, walls: 'render', wall: '#b99a63', trim: WHITE, roof: '#8a3f30', windows: 'split', door: WHITE, front: EAST, porch: 'hung', chimneys: 1, plinth: 0.6 },
   // behind them
   w552873188: { plain: true, wall: '#dcdcd8', trim: WHITE, roof: '#8a5548' },
-  w552873186: { ...BARE, type: 'attic', roofShape: 'gambrel', walls: 'wood', boards: 'standing', wall: '#d9b77c', trim: WHITE, roof: '#7a2e28', windows: 'cross', door: '#7c2219', front: EAST, porch: 'gabled', chimneys: 2, dormers: 1, dormer: 'shed' },
+  w552873186: { ...BARE, type: 'attic', roofShape: 'gambrel', walls: 'wood', boards: 'standing', wall: '#d9b77c', trim: WHITE, roof: '#7a2e28', windows: 'cross', door: '#7c2219', front: EAST, porch: 'gabled', chimneys: 2, dormers: 1, dormer: 'shed', garden: { street: [{ hedge: 2, m: 10 }] } },
   w552873187: { plain: true, roofShape: 'gambrel', wall: '#d9b27a', trim: WHITE, roof: '#8a3028' },
   // Södra Parkgatan, from the west
-  w552873183: { ...VILLA, walls: 'render', wall: '#dedbd0', trim: BLACK, roof: '#7a4a35', door: '#5a3a22', porch: 'gabled' },
-  w552873184: { ...VILLA, walls: 'brick', wall: '#b9603c', trim: BROWN, roof: '#2b2b29', door: BROWN },
-  w552873185: { ...VILLA, walls: 'brick', wall: '#c0a06a', trim: '#6e2a28', roof: '#7d2f28', plinth: 0.8 },
+  w552873183: { ...VILLA, walls: 'render', wall: '#dedbd0', trim: BLACK, roof: '#7a4a35', door: '#5a3a22', porch: 'gabled', garden: { street: [{ drive: 'gravel', m: 4 }, { fence: 0.9, colour: IRON, m: 5 }, { path: 'gravel', m: 1.5 }, { fence: 0.9, colour: IRON, m: 11 }], plants: [[8, 4, 'bush', 1.4], [11, 4, 'bush', 1.6]] } },
+  w552873184: { ...VILLA, walls: 'brick', wall: '#b9603c', trim: BROWN, roof: '#2b2b29', door: BROWN, garden: { street: [{ drive: 'gravel', m: 4 }, { stones: 0.4, behind: 1.1, m: 6 }, { path: 'gravel', m: 1.5 }, { stones: 0.4, behind: 1.1, m: 8 }] } },
+  w552873185: { ...VILLA, walls: 'brick', wall: '#c0a06a', trim: '#6e2a28', roof: '#7d2f28', plinth: 0.8, garden: { street: [{ fence: 1, colour: IRON, m: 15 }, { drive: 'gravel', m: 4 }], plants: [[3, 4, 'bush', 1], [6, 4, 'bush', 1], [9, 4, 'bush', 1]] } },
   // Dalgatan, the west side: long and low, brick under a flat roof, and one with its gable to the street
-  w1106018892: { ...LOW, walls: 'render', wall: '#dcdad2', trim: WHITE, windows: 'split', chimneys: 1, roof: '#2b2b2b', plinth: 0.4 },
-  w1106018891: { ...LOW, walls: 'brick', wall: '#a4523a', trim: WHITE, windows: 'split', chimneys: 1, roof: '#3f3835' },
+  w1106018892: { ...LOW, walls: 'render', wall: '#dcdad2', trim: WHITE, windows: 'split', chimneys: 1, roof: '#2b2b2b', plinth: 0.4, front: EAST, garden: { street: [{ wall: 0.6, m: 15 }, { drive: 'slabs', m: 5 }], plants: [[4, 2.5, 'bush', 0.9], [7, 2.5, 'bush', 0.9], [10, 2.5, 'bush', 0.9]] } },
+  w1106018891: { ...LOW, walls: 'brick', wall: '#a4523a', trim: WHITE, windows: 'split', chimneys: 1, roof: '#3f3835', front: EAST, garden: { street: [{ fence: 1.2, colour: BROWN, m: 12 }, { wall: 1.5, m: 8 }], plants: [[5, 4, 'leafy', 9]] } },
   w1106018890: { plain: true, wall: '#a4523a', walls: 'brick', roof: '#4a4a48', roofShape: 'flat' },
-  w1106018894: { ...BARE, type: 'low', walls: 'brick', wall: '#b0623f', trim: '#e8dcb0', roof: '#55504a', windows: 'plain', door: BROWN, front: 93, chimneys: 1, garage: BROWN },
+  w1106018894: { ...BARE, type: 'low', walls: 'brick', wall: '#b0623f', trim: '#e8dcb0', roof: '#55504a', windows: 'plain', door: BROWN, front: 93, chimneys: 1, garage: BROWN, garden: { street: [{ wall: 0.7, m: 12 }, { drive: 'slabs', m: 7 }], plants: [[3, 4, 'shed']] } },
   // the east side
-  w1106018897: { ...BARE, type: 'attic', walls: 'brick', wall: '#a9563d', gable: '#8fb0c6', trim: WHITE, roof: '#9c4f38', windows: 'split', chimneys: 1 },
-  w1408923443: { ...BARE, type: 'low', walls: 'brick', wall: '#9a4b35', trim: WHITE, roof: '#4a4643', windows: 'split', plinth: 0.8 },
+  w1106018897: { ...BARE, type: 'attic', walls: 'brick', wall: '#a9563d', gable: '#8fb0c6', trim: WHITE, roof: '#9c4f38', windows: 'split', chimneys: 1, front: WEST, garden: { street: [{ hedge: 1.5, m: 14 }] } },
+  w1408923443: { ...BARE, type: 'low', walls: 'brick', wall: '#9a4b35', trim: WHITE, roof: '#4a4643', windows: 'split', plinth: 0.8, front: WEST, garden: { street: [{ drive: 'asphalt', m: 6 }, { stones: 0.5, behind: 1.6, m: 11 }] } },
   // Östergatan: two of a kind, a low gable to the street over a raised cellar
-  w1408923439: { ...BARE, type: 'low', walls: 'brick', wall: '#cdb48a', gable: '#6b2f2b', trim: WHITE, roof: '#7d736a', windows: 'split', chimneys: 1 },
-  w1408923447: { ...BARE, type: 'low', walls: 'render', wall: '#e8e8e4', gable: '#55585d', trim: WHITE, roof: '#3b3e42', windows: 'split', chimneys: 2 },
+  w1408923439: { ...BARE, type: 'low', walls: 'brick', wall: '#cdb48a', gable: '#6b2f2b', trim: WHITE, roof: '#7d736a', windows: 'split', chimneys: 1, front: EAST, garden: { street: [{ path: 'slabs', m: 1.5 }, { fence: 0.7, colour: BROWN, rails: true, m: 9 }, { drive: 'asphalt', m: 5 }] } },
+  w1408923447: { ...BARE, type: 'low', walls: 'render', wall: '#e8e8e4', gable: '#55585d', trim: WHITE, roof: '#3b3e42', windows: 'split', chimneys: 2, front: EAST, garden: { street: [{ stones: 0.4, behind: 1.5, m: 12 }] } },
   // the flats
   w553840429: { ...BLOCK, walls: 'brick', wall: '#c2a068', roof: '#34373a', roofHeight: 2.1 },
   w553840430: BLOCK,

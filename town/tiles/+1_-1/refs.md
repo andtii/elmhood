@@ -32,6 +32,33 @@ How the houses look is in `looks.ts`, one line a house.
 | `w553840430`, `…431` | Two blocks alike: four storeys over a cellar, pale render, a low dark roof |
 | `w553840432` | The long yellow brick block by Östergatan |
 
+## Gardens towards the street
+
+From the same pictures as the houses. Heights are by eye; how far each stretch runs, and on which side a drive
+lies where "?" stands, are guesses. What stands behind the houses is made up.
+
+| Building | Edge | Drive | Before the house |
+|---|---|---|---|
+| `w552873181` | hedge 2 m with an arch over the gate | south side, gravel | hidden |
+| `w552873182` | hedge 1.3 m | north side, slabs | |
+| `w1408861638`, `…639`, `…640` | open lawn | slabs (?) | low planters |
+| `w552873178` | wire mesh 0.9 m on a low kerb, stone posts, an iron gate | none seen | tall evergreens to the north |
+| `w552873177` | hedge 2 m with a cut arch | south side, gravel | hidden |
+| `w552873176` | black two-rail fence 0.8 m | gravel (?) | lawn |
+| `w552873191` | black mesh 0.9 m on a fieldstone edge | east side, to the carport | lawn |
+| `w552873190` | iron fence 0.8 m on low concrete | west side, gravel, to the shed behind | lawn |
+| `w552873186` | hedge 2 m | by the garage behind | hidden |
+| `w552873183` | black iron fence 0.9 m | east side, to the carport behind | shrubs, lawn |
+| `w552873184` | hedge 1.1 m on low fieldstone, stone posts, a white gate | east side | |
+| `w552873185` | black iron fence 1 m, stone posts | west side, gravel | round clipped bushes |
+| `w1106018892` | white rendered wall 0.6 m, black coping | north side, to the garage | clipped shrubs, lawn |
+| `w1106018891` | brown board fence 1.2 m on concrete, then a brick wall 1.5 m | none seen | a large tree |
+| `w1106018894` | red brick wall 0.7 m, green coping | north side, two cars wide, slabs | lawn, a black shed |
+| `w1106018897` | hedge 1.5 m (behind a low picket fence, not drawn) | none | |
+| `w1408923443` | reddish stone wall 0.5 m | north side, asphalt, to the double garage | tall shrubs |
+| `w1408923439` | brown two-rail fence 0.7 m on concrete | north side, asphalt | lawn, a path to the south side |
+| `w1408923447` | stone wall 0.4 m | not seen | dense shrubs 1 to 2 m |
+
 ## Different from life
 
 - The three on Södra Parkgatan and `w552873181` are drawn with straight gables where the real ones are rounded or
