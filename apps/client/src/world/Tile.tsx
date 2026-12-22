@@ -10,6 +10,7 @@ import { letGo } from './letGo.ts';
 import { onePass } from './onePass.ts';
 import { onRedraw } from './redraw.ts';
 import { inSlots } from './slots.ts';
+import { standStillUnlessMoved } from './standStill.ts';
 import { handBuilt } from './steps.ts';
 import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { removeSlots, tileSlotsCame } from '../bikes/store.ts';
@@ -108,8 +109,10 @@ export const Tile = component<Props>((ctx) => {
     // hand-made content: no more of it than shows from where the camera is
     const hand = objectRef<Group>(), three = useThree();
     let since = Math.random() * 0.3;
+    let look: (() => void) | null = null;
     let built = handBuilt.n;
     useTimedFrame('rutor', (_, dt) => {
+        if (hand.current) look ??= standStillUnlessMoved(hand.current);
         // what was built in parts (world/steps.ts) is let go of once it is done
         if (built !== handBuilt.n) { built = handBuilt.n; fresh = 3; }
         // (rays find the walls of shops: places/Shops.tsx)
@@ -117,6 +120,7 @@ export const Tile = component<Props>((ctx) => {
         since += dt;
         if (since < 0.3 || !hand.current) return;
         since = 0;
+        look!();
         if (!left && !steps && !handBuilt.pending) {
             steps = doorSteps(t, t.buildings.filter((b) => details.has(b.id)), hand.current, topAt, (tileBins.get(t.id) ?? []).map((q) => q.home));
             void inSlots([...steps.parts, () => {
