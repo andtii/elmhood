@@ -3,8 +3,7 @@
 // and whoever rides it (riding.ts) all take it from here, each at its own time, so the inside you
 // stand in is where the bus is drawn.
 import { busGround } from './ground.ts';
-import { placeBus, poseOf, schedOf, type BusPose, type Place, type Prepared } from './plan.ts';
-import { going, type Going, type Wait } from './waits.ts';
+import { placeBus, poseOf, schedOf, going, type BusPose, type Place, type Prepared, type Going, type Wait } from '@elmhood/buses';
 import type { BusFrame } from './board.ts';
 export { newFrame, type BusFrame } from './board.ts';
 

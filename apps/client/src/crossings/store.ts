@@ -2,7 +2,7 @@
 // the shared clock: the same rule as the server's, whose cars stop there (packages/protocol/src/crossings.ts).
 import { closingsOf, type Closing, type Crossing, type CrossingFile } from '@elmhood/protocol';
 import { timetable } from '../trains/timetable.ts';
-import { REMEMBER } from '../buses/waits.ts';
+import { REMEMBER } from '@elmhood/buses';
 import file from '../../../../town/crossings.json';
 
 const town = file as unknown as CrossingFile;

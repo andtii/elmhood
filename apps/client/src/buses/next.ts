@@ -1,7 +1,7 @@
 // What a bus's next-stop display says (pure, tested in next.test.ts): "Nästa: <stop>" as it drives
 // to a stop, that stop's name while it stands there, "Slutstation" when the last stop in town is
 // the trip's end, and where it is going once its last stop in town is behind it.
-import { headAt, type Prepared } from './plan.ts';
+import { headAt, type Prepared } from '@elmhood/buses';
 
 /** Within this of a stop's place on the shape a bus is at it (m). */
 const AT = 4;

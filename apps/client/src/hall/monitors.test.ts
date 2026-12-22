@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import busesJson from '../../../../town/buses.json';
 import { rail } from '../world/rail/railData.ts';
 import type { BusTimetable, TrainCall, TrainNear } from '@elmhood/protocol';
-import { prepare, serviceBase } from '../buses/plan.ts';
+import { prepare, serviceBase } from '@elmhood/buses';
 import { busDots, busRows, railAt, REACH, spread, STATION, trainRows, trainsOnLine } from './monitors.ts';
 
 const T = Date.parse('2026-12-10T12:00:00Z'), MIN = 60_000;       // 13:00 in Älmhult

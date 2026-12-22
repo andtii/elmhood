@@ -5,7 +5,7 @@ import dio from '../../../../town/areas/dio/buses.json';
 import liatorp from '../../../../town/areas/liatorp/buses.json';
 import home from '../../../../town/buses.json';
 import { BusTowns, RETRY_MS, type TimetableLoader } from './towns.ts';
-import { departures, prepare, seenAt, serviceBase, type Live } from './plan.ts';
+import { departures, prepare, seenAt, serviceBase, type Live } from '@elmhood/buses';
 import type { TownBox } from '../world/stream/towns.ts';
 
 const towns = region.towns as TownBox[];

@@ -5,7 +5,7 @@ import { component } from 'sigx';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
 import { buses, busNow, busPlan, busDelays, homePlan, startBuses, BUSES_OFF } from './store.ts';
-import { departures } from './plan.ts';
+import { departures } from '@elmhood/buses';
 import { isOpen, togglePanel, closePanel, gameKey } from '../hud/panels.ts';
 import '../trains/trains.css';
 import './buses.css';

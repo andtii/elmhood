@@ -13,7 +13,7 @@ import { signSpot } from '../world/props/signSpot.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { footOf } from './stopFoot.ts';
 import { busPlan, startBuses, BUSES_OFF } from './store.ts';
-import { project, pointAt, type Prepared } from './plan.ts';
+import { project, pointAt, type Prepared } from '@elmhood/buses';
 
 const NEAR = 300, FAR = 420;            // build within / drop beyond (m)
 const PLATE_W = 0.62, PLATE_H = 0.2, PLATE_Y = 1.74;   // under the map's sign plate (2.3 m ± 0.35)

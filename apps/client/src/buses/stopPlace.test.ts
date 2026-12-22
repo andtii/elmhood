@@ -4,13 +4,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { BusTimetable } from '@elmhood/protocol';
-import { prepare, type Line } from './plan.ts';
+import { prepare, type Line } from '@elmhood/buses';
 import { withLine } from './line.ts';
 import { AHEAD, BEHIND, INNER, OUTER, placeTop, RAMP, stopPlace, stopsOut } from './stopPlace.ts';
 import { TREE_ROOM } from '../world/light/roads.ts';
 
 /** A way due north along x = 0, 200 m long. */
-const north: Line = { xs: Float64Array.of(0, 0), zs: Float64Array.of(0, -200), s: Float64Array.of(0, 200), len: 200, slow: Float64Array.of(0, 200) };
+const north: Line = { xs: [0, 0], zs: [0, -200], s: [0, 200], len: 200, slow: [0, 200] };
 const pole = { line: north, x: 3.2, z: -100, behind: BEHIND }, flat = () => 100;
 
 describe('a place to stand at a stop between the towns', () => {

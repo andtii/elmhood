@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { BusTimetable } from '@elmhood/protocol';
 import home from '../../../../town/buses.json';
 import line from '../../../../town/bus-lines/123-157.json';
-import { passes, prepare, project } from './plan.ts';
+import { passes, prepare, project } from '@elmhood/buses';
+import { ready } from './ready.ts';
 import { Together } from './towns.ts';
 
 describe('the nearest place on a line', () => {
@@ -24,7 +25,7 @@ describe('the nearest place on a line', () => {
     });
     it('a timetable made again keeps the lines it had', () => {
         const tt = home as unknown as BusTimetable;
-        expect(prepare({ ...tt, shapes: [...tt.shapes] }).lines[0]).toBe(prepare(tt).lines[0]);
+        expect(ready({ ...tt, shapes: [...tt.shapes] }).lines[0]).toBe(ready(tt).lines[0]);
     });
 });
 

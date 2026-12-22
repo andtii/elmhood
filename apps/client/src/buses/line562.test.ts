@@ -7,7 +7,7 @@ import home from '../../../../town/buses.json';
 import line from '../../../../town/bus-lines/562.json';
 import { outside } from '../world/border.ts';
 import { busSources } from './onMap.ts';
-import { prepare, schedOf } from './plan.ts';
+import { prepare, schedOf } from '@elmhood/buses';
 import { endsInTown, nextCall, wayEnd } from './next.ts';
 import { withLine } from './line.ts';
 

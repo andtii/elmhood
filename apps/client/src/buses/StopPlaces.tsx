@@ -13,7 +13,7 @@ import { groundColliders } from '../world/ground/groundRay.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { BUSES_OFF, busPlan } from './store.ts';
-import type { Prepared } from './plan.ts';
+import type { Prepared } from '@elmhood/buses';
 import { placeTop, stopPlace, stopsOut, type Section, type StopOut } from './stopPlace.ts';
 
 const NEAR = 260, FAR = 320;        // build within / drop beyond (m)

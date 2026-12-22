@@ -65,6 +65,7 @@ export type BusTimetable = {
     stops: BusStop[];
     shapes: BusShape[];
     trips: BusTrip[];
+    away?: number[];     // stops of another town (indices into `stops`), where a line between the towns is laid over this one (buses/line.ts)
     between?: number[];  // a line between the towns' file (bus-lines/): its stops in no town, out on the roads between them
 };
 
@@ -81,7 +82,7 @@ export type BusVehicle = {
     speed: number;       // m/s, -1 unknown
     t: number;           // when the position was measured, epoch ms
     // the trip's fix before this one (pt 0: none): a client eases from the delay it gave to the new one, from `t` on,
-    // so a bus catches up or falls back instead of jumping, the same on every page with this reply (buses/plan.ts)
+    // so a bus catches up or falls back instead of jumping, the same on every page with this reply (packages/buses/src/plan.ts)
     plat?: number;
     plon?: number;
     pt?: number;

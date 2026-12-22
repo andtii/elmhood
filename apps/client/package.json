@@ -20,6 +20,7 @@
         "@elmhood/town-kit": "workspace:*",
         "@elmhood/traffic": "workspace:*",
         "@elmhood/walk": "workspace:*",
+        "@elmhood/buses": "workspace:*",
         "@fontsource/fredoka": "^5.3.1",
         "@fontsource/nunito": "^5.3.1",
         "@fontsource/schibsted-grotesk": "^5.3.1",

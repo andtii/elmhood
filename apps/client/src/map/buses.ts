@@ -5,8 +5,7 @@
 // serve where they are the same. Pure but for the loaders and the fetch it is given.
 import type { BusLive, BusTimetable } from '@elmhood/protocol';
 import { busMarks, type BusMark, type BusSource } from '../buses/onMap.ts';
-import type { BusWaits } from '../buses/waits.ts';
-import { liveDelays, type Live, type Prepared } from '../buses/plan.ts';
+import { liveDelays, type BusWaits, type Live, type Prepared } from '@elmhood/buses';
 import type { Bounds } from './view.ts';
 
 /** How often a live feed of the map's own is asked for again (ms), as the world's (store.ts). */
