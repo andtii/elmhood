@@ -117,6 +117,8 @@
 
 /* B: a short line for a moment (hud/say.ts) */
 .hud-say { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); max-width: min(520px, calc(100vw - 24px)); padding: 6px 14px; border-radius: 12px; background: #2E3A5Cd9; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; text-shadow: none; }
-/* under a ride's or a seat's note (.bus-note, one line high) while one is up; and what has its place on a phone under both */
-.hud:has(.bus-note) .hud-say { top: calc(var(--banner-top) + 42px); }
-.hud:has(.bus-note):has(.hud-say) .voice.touch { top: calc(var(--banner-top) + 100px); }
+/* under whatever else is up there meanwhile: a banner, a ride's or a seat's note, a song's, a game's pill (one line high) or a
+   trick on the board (two); and what has its place on a phone under both */
+.hud:has(:is(.hud-banner, .bus-note, .radio-now, .mu-banner, .lk-pill:not(.lk-back))) .hud-say { top: calc(var(--banner-top) + 46px); }
+.hud:has(.board-banner) .hud-say { top: calc(var(--banner-top) + 74px); }
+.hud:has(:is(.hud-banner, .bus-note, .radio-now, .mu-banner, .lk-pill:not(.lk-back))):has(.hud-say) .voice.touch { top: calc(var(--banner-top) + 104px); }
