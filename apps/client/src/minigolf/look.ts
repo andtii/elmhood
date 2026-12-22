@@ -11,7 +11,7 @@ import { buildHole, HoleFrame, loneFloor } from './build.ts';
 import type { Hole, HolePlace, Mover, P2, P3, Ride } from './course.ts';
 import { Bulbs, Specks, type BulbStyle, type Burst, type Row } from './fx.ts';
 import { board, type Labels } from './labels.ts';
-import { comesAndGoes, deckThere, BALL_R, carriedFar, heightOn, MOVER_H, moverAt, ready, smooth, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
+import { comesAndGoes, deckThere, BALL_R, carriedFar, CUP_R, heightOn, MOVER_H, moverAt, ready, smooth, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
 import { sounds, voice } from './sound.ts';
 import { is, type Slow } from './tempo.ts';
 import type { Theme } from './themes.ts';
@@ -81,6 +81,9 @@ export type Kit = {
     /** the points along a line, `gap` m apart, `h` over the floor (for bulbs, posts, a fence) */
     row(line: P2[], gap: number, h?: number, deck?: string): V[];
     bulbs(at: V[], style?: BulbStyle): Row;
+    /** A lamp's light on the felt round (x, y), `r` m wide and fading to nothing (round the cup: beside its hole). Keep it within the floor's
+     *  edges. Its material's `opacity` is how strong it is. A draw call each. */
+    pool(x: number, y: number, r: number, colour?: string, deck?: string): T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
     each(fn: (n: Now) => void): void;
     /** when the ball sets off switch `name`, or for every event of that kind ('land', 'cup', 'wall', …) */
     when(name: string, fn: (e: ShotEvent) => void): void;
@@ -247,6 +250,18 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             return out;
         },
         bulbs: (p, s) => bulbs.add(p, s),
+        pool(x, y, r, colour = '#ffd98a', deck) {
+            const inner = Math.hypot(x - h.cup[0], y - h.cup[1]) < 0.05 ? CUP_R + 0.013 : 0, geo = new T.RingGeometry(inner, r, 40, 10), p = geo.getAttribute('position'), c = new T.Color(colour), tint: number[] = [];
+            for (let i = 0; i < p.count; i++) {
+                const px = p.getX(i), py = p.getY(i), k = T.MathUtils.smoothstep(1 - Math.hypot(px, py) / r, 0, 1);
+                tint.push(c.r * k, c.g * k, c.b * k);
+                p.setXYZ(i, x + px, kit.floor(x + px, y + py, deck) + 0.005, -y - py);
+            }
+            geo.setAttribute('color', new T.Float32BufferAttribute(tint, 3));
+            const m = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+            m.name = 'fx'; object.add(m); faded.push(m.material);
+            return m;
+        },
         each: (fn) => { each.push(fn); },
         when: (name, fn) => { whens.push([name, fn]); },
         fx: quiet ? { sparks: none, puff: none, drops: none, crumbs: none, flash: none, ring: none, shake: none } : {
