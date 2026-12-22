@@ -1,7 +1,15 @@
 // Only the stretch of a tile's houses, gardens and streets that is in view is drawn (inView.ts), and never too little.
 import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry, Frustum, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from 'three';
-import { drawInView, inParts, type Parts } from './inView.ts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { refineBuildings, type GenTile } from '@elmhood/town-kit';
+import { decodeMid } from './mid/format.ts';
+import { midGround, midSolids } from './mid/mesh.ts';
+import { unpack } from './packed.ts';
+import { workTile } from './tileWork.ts';
+import { drawInView, inParts } from './inView.ts';
+import type { Parts } from './parts.ts';
 
 /** Small triangles all over a 250 m tile, and a few long ones across it, off the world's middle. */
 function town(n = 6000) {
@@ -83,5 +91,63 @@ describe('a mesh in parts', () => {
         eye.position.set(150, 3, 150); eye.lookAt(300, 3, 300); eye.updateMatrixWorld(true);
         (mesh.onBeforeRender as unknown as (r: null, s: null, c: Camera) => void)(null, null, eye);
         expect(mesh.geometry.drawRange.count).toBe(0);
+    });
+});
+
+describe('the town as it is', () => {
+    const json = (id: string, name: string) => JSON.parse(readFileSync(resolve(process.cwd(), `../../town/tiles/${id}/${name}.gen.json`), 'utf8'));
+    const eye = new PerspectiveCamera(65, 0.46, 0.1, 2200), sun = new OrthographicCamera(-70, 70, 70, -70, 10, 500), m = new Matrix4(), f = new Frustum(), q = new Vector3(), v = [new Vector3(), new Vector3(), new Vector3()] as const;
+    type Hook = (r: null, s: null, c: Camera, ...rest: unknown[]) => void;
+    /** How many points of what isn't drawn are in view, and what share of the mesh is drawn. */
+    const left = (mesh: Mesh, camera: Camera, shadow = false) => {
+        const g = mesh.geometry, ix = g.index!.array, p = g.getAttribute('position').array;
+        if (shadow) (mesh.onBeforeShadow as unknown as (r: null, o: null, c: null, s: Camera) => void)(null, null, null, camera); else (mesh.onBeforeRender as unknown as Hook)(null, null, camera);
+        const from = g.drawRange.start, to = from + g.drawRange.count;
+        f.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld));
+        let missing = 0;
+        for (let i = 0; i < ix.length; i += 3) {
+            if (i >= from && i < to) continue;
+            for (let k = 0; k < 3; k++) v[k]!.fromArray(p as unknown as number[], ix[i + k]! * 3);
+            for (let a = 0; a <= 3; a++) for (let b = 0; a + b <= 3; b++) if (f.containsPoint(q.set(0, 0, 0).addScaledVector(v[0], a / 3).addScaledVector(v[1], b / 3).addScaledVector(v[2], 1 - (a + b) / 3))) missing++;
+        }
+        return [missing, (to - from) / ix.length] as const;
+    };
+    it('has nothing in view left out, of the station\'s tile or of the country round it', () => {
+        const t = json('+0_+0', 'tile') as GenTile, w = workTile({ tile: { ...t, buildings: refineBuildings(t.buildings) }, streets: json('+0_+0', 'streets'), hand: [], shops: [], gardens: true });
+        const far = decodeMid(new Uint8Array(readFileSync(resolve(process.cwd(), '../../town/far/f-1_-1.bin')))), meshes: [string, Mesh][] = [];
+        for (const k of ['surface', 'structures', 'marks', 'buildings'] as const) meshes.push([k, new Mesh(unpack(w[k]!))]);
+        for (const make of [midGround, midSolids]) {
+            const b = make(far, { stride: 4, sink: 1.5, skirts: false }), g = new BufferGeometry();
+            g.setAttribute('position', new BufferAttribute(b.pos, 3)).setIndex(new BufferAttribute(b.index, 1));
+            g.userData.parts = b.parts;
+            const mesh = new Mesh(g);
+            mesh.position.set(far.bx * far.size, 0, -(far.by + 1) * far.size);
+            meshes.push([`far ${make.name}`, mesh]);
+        }
+        for (const [name, mesh] of meshes) {
+            mesh.updateMatrixWorld(true);
+            drawInView(mesh);
+            let sum = 0, n = 0;
+            for (const [x, y, z, down] of [[66, 145, -54, 0], [128, 145, -48, 0.1], [200, 230, -200, 0.8], [-900, 150, 900, 0]] as const) for (let turn = 0.3; turn < 6.28; turn += 1.57) {
+                eye.position.set(x, y, z); eye.rotation.set(-down, turn, 0, 'YXZ'); eye.updateMatrixWorld(true);
+                const [missing, share] = left(mesh, eye);
+                expect(missing, name).toBe(0);
+                sum += share; n++;
+            }
+            expect(sum / n, name).toBeLessThan(0.6);
+            sun.position.set(180, 200, 60); sun.lookAt(66, 140, -54); sun.updateMatrixWorld(true);
+            expect(left(mesh, sun, true)[0], name).toBe(0);
+        }
+    }, 60_000);
+    it('has the ground that is cut away in places drawn whole there, beside the stretch in view of the rest', () => {
+        const g = town(3000), before = Array.from(g.index!.array), mesh = new Mesh(inParts(g, 6000));
+        drawInView(mesh);
+        expect(Array.from(g.index!.array).slice(6000)).toEqual(before.slice(6000));
+        expect(keys(g.index!.array, 0, 6000).toSorted()).toEqual(keys(before, 0, 6000).toSorted());
+        eye.position.set(150, 3, 150); eye.lookAt(300, 3, 300); eye.updateMatrixWorld(true);
+        (mesh.onBeforeRender as unknown as Hook)(null, null, eye, g, null, { start: 0, count: 6000 });
+        expect(g.drawRange.count).toBe(0);
+        (mesh.onBeforeRender as unknown as Hook)(null, null, eye, g, null, { start: 6000, count: 3000 });
+        expect(g.drawRange).toEqual({ start: 0, count: Infinity });
     });
 });
