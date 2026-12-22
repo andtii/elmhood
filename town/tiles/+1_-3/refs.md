@@ -1,4 +1,4 @@
-# Tile +1_-3: Radhusvägen, Dalgatan and Östergatan
+# Tile +1_-3: Radhusvägen, Dalgatan, Östergatan, Kungsgatan and Tallgatan
 
 How the houses look is in `looks.ts`: one line a house, and for a terrace what each home has of its own (`each`), from
 the left as seen from the street.
@@ -7,7 +7,8 @@ the left as seen from the street.
 
 - Google Street View, looked at in the browser on 2026-12-22. Radhusvägen: pictures from May 2026. Dalgatan: from May
   2026 but for `w1409184800`, `w1409184796`, `w1409184792`, `w1409340104`, `w1409340100` and `w1409340105`: June 2011 (they
-  may have changed since). Östergatan and the corner of Tallgatan: May 2026. Nothing was
+  may have changed since). Östergatan and the corner of Tallgatan: May 2026. Kungsgatan: June 2011, `w1409178997` and part of `w1409178999` May 2026.
+  Tallgatan by Dalgatan: May 2026, the sides to Dalgatan June 2011. Nothing was
   downloaded, traced or committed (AGENTS.md, section 5). Colours and lengths are by eye.
 - Outlines: OpenStreetMap. Walls' heights, roofs' heights and ridges: Lantmäteriet's laser, where it could measure.
 
@@ -68,6 +69,27 @@ The west side, most of them with the long side to the street, rooms in the roof 
 | `w1409528015`, garage `w1409347795` | The other corner: one low storey, white brick, an angled plan, the brown door to Tallgatan up broad steps |
 | `w1409627124`, garage `w1409527510` | Pale olive boards, orange-red tiles, a gabled dormer, a door in the north gable under a balcony |
 | `w1409228009` | The garage of `w1409228006` in tile +1_-4 (Dalgatan): white render, red-brown tiles |
+| `lm3911_5959` | White brick, dark green boards in the gables, black tiles with solar panels nearly all over, a white glazed porch over the garage, the door set back in the north gable |
+
+### Kungsgatan
+
+The east side, the long side to the street and rooms in the roof over a cellar. From the north:
+
+| Building | What it is |
+|---|---|
+| `w1409178997` | White brick, dark brown tiles, a wide black dormer, a black door up black-railed steps |
+| `w1409178999`, garage `lm2688_5321` | Red brick, near-black tiles, a red gabled dormer over a flat-roofed porch; the garage red with black leaves |
+| `w1409178998` | Blue boards, dark tiles, a dark brown door under a small flat roof |
+| `w1409178995`, garage `w1409179000` | White brick, brown tiles, blue-grey trim, a glazed porch at the south gable; the garage white with a blue door |
+| `w1409183104` | A garage of red-brown brick, open to the street |
+
+### Tallgatan by Dalgatan
+
+| Building | What it is |
+|---|---|
+| `w1409228010` | The south-west corner: pale grey boards (pink in 2011), near-black tiles, small panes, a white door up steps, a low wing |
+| `w1409340099`, garage `lm3094_7011` | The south-east corner: red boards, white corners, black-grey tiles, the main gable to Tallgatan, the door to Dalgatan |
+| `w1409340097` | The north-east corner: pink render, near-black tiles, solar panels on the east slope, a wing with a row of tall barred glass doors |
 
 ## The gardens towards the street
 
@@ -110,41 +132,55 @@ The west side, most of them with the long side to the street, rooms in the roof 
 | `w1409347761` | two lying ochre boards between brick posts 0.9 m, along Tallgatan too | north side, 4 m, gravel | lawn, a pruned small tree at the corner, a cypress behind |
 | `w1409528015` | low dry-stone wall 0.5 m along both streets | not seen | broad steps from Tallgatan, birches, a lilac, two dark-red maples |
 | `w1409627124` | clipped beech hedge 1.7 m on a low wall | north side, 7 m, gravel | lawn, a dark-red small tree |
+| `lm3911_5959` | black iron between concrete posts 0.9 m | two, asphalt: south to the garage, north to the door | lawn, a conifer by the south corner |
+| `w1409178997` | black iron fence 0.9 m, a gap before the door | north side, 3 m, gravel and grass | lawn, a round shrub to the south |
+| `w1409178999` | black iron fence 0.8 m | north side, 4 m, asphalt | lawn, a willow-like shrub to the south |
+| `w1409178998` | a row of rough grey stones 0.6 m | north side, 4 m, asphalt | open lawn, clipped hedges along both sides |
+| `w1409178995` | thuja hedge 1.75 m, a gap to the porch | north side, 4 m, pale paving | a small tree, a round shrub by the porch |
+| `w1409228010` | white iron fence 0.9 m, a gate before the door | west side, 4.3 m, asphalt | paving before the door, a very tall birch to the west |
+| `w1409340099` | clipped hedge 1.15 m along both streets | from Dalgatan, south side, gravel | lawn, tall shrubs to the east |
+| `w1409340097` | grey block wall 0.5 to 0.8 m in steps, a piece of iron that may be a gate | not seen | lawn, slabs |
 
 ## Different from life
 
 - `w1409185072`'s drive lies on the next tile, where its garden can't reach: a path by it leads to the door here.
-- The wide dormers in the north slopes of `w1409184794` and `w1409184797` are left out: a dormer is drawn on the door's side,
-  and their doors are to the south. The door of `w1409184797` is in its porch's side, not its front, and its gate 2 m farther south.
+- The door of `w1409184797` is in its porch's side, not its front, and its gate 2 m farther south.
 - The outlines of `w1409184800` and `w1409228012` have a wing to the north, which gets a gable of its own.
 - `w1409184792` has an iron gate and steps to its door from Tallgatan, and its wing a pitched roof: here one comes by the drive,
-  and the wing is flat with a dark opening for the carport.
-- `w1409229446`'s door lies in a recess beside the projection, here in the projection's wall; its dormer behind it, the solar
-  panels and the screen on the roof terrace are left out, and the round window is square.
+  and the wing with the carport is flat.
+- `w1409229446`'s recess with the door lies beside the projection, here in the projection itself; the screen
+  on the roof terrace is left out, and the round window is square.
 - `w1409228011`'s half-round window is square; the veranda on `w1409228012`'s south side is left out.
 - The metal round the chimneys of `w1409185071`, `w1409340100`, `w1409229453` and `w1409229446` is brick here; iron and wire fences are boards and rails.
 
 - The carports before the terraces are roofs on posts in their colours; the long board wall each has to the neighbour is left out.
-- `w1409230980`, `w1409339853` and `w1409339854` have a recessed veranda under the main roof, `w1409339887` one with a railing over its garage: the doors and windows stand in the outer wall here.
-- `w1409230981`'s sides are red brick and its cellar white: here all is cream brick.
-- `w1409339849`'s carport is a dark leaf in the wall.
+- The brick pillar in `w1409339853`'s veranda and the yellow-brown brick in `w1409339854`'s, `w1409339887`'s white wall in its own, are left out.
+- `w1409230981`'s cellar is white: here it is cream brick as the front.
 - The wing north of `w1409242437` has a gable to the street and a black roof; here it lies under the row's ridge.
 - `w1409339888` has a flat-roofed garage at its back to the north and `w1409339889` a raised deck before the set-back wing: not drawn.
-- The solar panels on `w1409241338`'s southernmost home are left out.
 - Trims and doors take the nearest of the shared palettes.
 - Östergatan: `w1409347769`'s low additions at both ends aren't on the map and are left out, as is `w1409347763`'s glazed veranda
   over a sunk garage. `w1409347762`'s bay is a wide window of three panes, `w1409347761`'s flat sheds aren't there.
 - `w1409528015` is red brick to Östergatan and white to Tallgatan: here all is white. Its birches and lilac on Östergatan are left out.
 - `w1409347764`'s arch and gate, the railings on `w1409347763`'s wall and the roofed veranda on `w1409347761`'s gable are left out.
 - The laser took `w1409347764`'s walls 1.5 m higher than they are seen (its dormer, likely): they go by eye.
+- The map has `w1409178995`'s porch as a building of its own on the next tile, so its door stands beside that.
+- `w1409178995`'s outline is shorter to the street than the house looks (7 m, not 10). Its balcony over the porch is left out.
+- `w1409178997`'s low glazed porch to the south, `w1409178998`'s blue lean-to and `w1409340097`'s balcony aren't drawn, nor the row of glass doors in
+  its wing (the outline's wall is in two pieces there, and the wing's can't be named);
+  `w1409228010`'s bay is a wide window, its wing under the same roof's height rules as the rest.
+- `lm3911_5959`'s porch is brick as the house, its fence plain rails.
 
 ## Guessed
 
+- How deep the recesses and verandas go (1.3 to 1.6 m), `w1409230980`'s door in its own, and how many solar panels there are on `w1409229446` and `w1409241338`'s southernmost home.
 - The front doors of `w1409184793` (its steps show which wall) and `w1409185071` (not seen at all); most of `w1409228011`'s south wall.
 - The door of `w1409229446`: only the steps up to its recess show.
 - The garage doors of `w1409187421` and `w1409340103` (it stood open). `w1409339890`'s gravel walk to its drive.
 - The left half of `w1409339888`'s front, behind the trees.
 - The front doors of `w1409230980`, `w1409339889`, `w1409339849` and `w1409242437`'s southernmost home.
+- The front doors of `w1409178995` (in its porch) and `w1409340097` (its terrace door here; a slab path came in from Dalgatan in 2011).
+- Where `w1409183104`'s brown door is. The solar panels' number on `lm3911_5959` and `w1409340097`.
 - How far each stretch of a garden's edge runs, and the sizes of trees and shrubs.
 - What runs along the street south of `w1409627124`'s hedge (open lawn here), and the wall `w1409347765`'s fence goes on along to the north.
 - That `w1409347768`'s, `w1409228009`'s and `w1409347795`'s doors are where they stand: the first stood open, the others weren't seen.
@@ -154,4 +190,4 @@ The west side, most of them with the long side to the street, rooms in the roof 
 - The backs of all of them, and most side walls.
 - How the southern houses on Dalgatan look today.
 - What the terraces' carports hide, and whether the wing north of `w1409242437` is a home of its own.
-- `lm3911_5959` between `w1409347764` and `w1409347763`: not looked at yet. It has the generator's look.
+- How the houses on Kungsgatan look today, but for `w1409178997`.
