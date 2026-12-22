@@ -2,7 +2,7 @@
 // where a garden has its drive, its path or its door: a few steps along the street. Those on the map, those set by hand and those of a street whose lamps were seen stay. Worked
 // out in the tile worker with the gardens; pure, tested.
 import type { GenTile, XZ } from '@elmhood/town-kit';
-import { LAMPS_SEEN } from '../../../../../packages/protocol/src/lampsSeen.ts';
+import { LAMPS_SEEN } from './lampsSeen.ts';
 import { distToLine } from '../nature/clearings.ts';
 import type { Garden } from '../gardens/plan.ts';
 import type { Site } from '../site.ts';
