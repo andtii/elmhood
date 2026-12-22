@@ -24,8 +24,11 @@ export function noErrors(who: readonly (readonly [string, Device])[], of = (n: s
     for (const [n, d] of who) check(d.errors.length === 0, `no errors ${of(n)}${d.errors.length ? `: ${d.errors.join('; ')}` : ''}`);
 }
 
-/** The code in the mail to `to` that comes after the first `after`, from the dev server's output; waits 10 s for it. */
-export async function mailedCode(after: number, to: string): Promise<string> {
+const read = new Map<string, number>();
+/** The code in the next mail to `to`, from the dev server's output; waits 10 s for it. */
+export async function mailedCode(to: string): Promise<string> {
+    const after = read.get(to) ?? 0;
+    read.set(to, after + 1);
     for (let i = 0; i < 100; i++) {
         const all = [...readFileSync(MAIL, 'utf8').matchAll(new RegExp(`\\[mail\\] ${to.replaceAll('.', '\\.')}: (\\d{6})`, 'g'))];
         if (all.length > after) return all.at(-1)![1]!;
@@ -54,12 +57,34 @@ export type Device = Awaited<ReturnType<typeof device>>;
 export interface Passkey { credentialId: string; isResidentCredential: boolean; rpId?: string; privateKey: string; userHandle?: string; signCount: number }
 
 /** Past the figure creator, if it comes, into the game. */
-export async function pastCreator(page: Page) {
+async function pastCreator(page: Page) {
     await page.locator('.kc-go, .hud').first().waitFor({ timeout: 60000 });
     if (await page.locator('.kc-go').isVisible()) await page.locator('.kc-go').click();
 }
 /** Software WebGL draws the town slowly: don't. */
-export const stopDrawing = (page: Page) => page.evaluate(() => (window as unknown as { __elmhood: { draw?(on: boolean): void } }).__elmhood.draw?.(false));
+const stopDrawing = (page: Page) => page.evaluate(() => (window as unknown as { __elmhood: { draw?(on: boolean): void } }).__elmhood.draw?.(false));
+
+/** Past the figure creator and in town: joined, and not drawing. */
+export async function inGame({ page }: Device) {
+    await pastCreator(page);
+    await page.locator('.hud').waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => (window as unknown as { __elmhood?: { state?(): { id: number } } }).__elmhood?.state?.().id! >= 0, undefined, { timeout: 60000 });
+    await stopDrawing(page);
+}
+/** The account panel, from the menu's row: "Bli medlem eller logga in" for a guest, "Konto" for an account (hud/Menu.tsx). */
+export async function openAccount({ page }: Device) {
+    await page.locator('.dock-menu').click();
+    await page.locator('.hud-menu .menu-row', { hasText: /^(Konto|Bli medlem)/ }).click();
+    await page.locator('.account-panel').waitFor();
+}
+/** Signs in with a code mailed to `email`, in the form in the account panel. */
+export async function byMail({ page }: Device, email: string) {
+    const form = page.locator('.account-panel');
+    await form.locator('input[type=email]').fill(email);
+    await form.locator('.sign-age input').check();
+    await form.locator('.sign-go').click();
+    await form.locator('.sign-code').fill(await mailedCode(email));
+}
 
 /** Runs the check; what it throws fails it, with a picture of every page. Ends the process. */
 export async function run(steps: () => Promise<void>): Promise<never> {
