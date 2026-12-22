@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
+import { BackSide, BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, Texture } from 'three';
 import { ahead, shaderOf, shadersAhead, shadersFor, waits } from './shadersAhead.ts';
 
 const camera = new PerspectiveCamera(), geo = new BoxGeometry();
@@ -156,4 +156,22 @@ describe('shadersAhead', () => {
         s.frame(many);
         expect(s.it.waiting()).toBe(3);
     });
+});
+
+it('the shadow map: instanced things have a depth material of their own, the same each time', () => {
+    const used: unknown[] = [], s = made();
+    s.it.stop();
+    s.gl.renderBufferDirect = ((_c: unknown, _s: unknown, _g: unknown, m: unknown) => { used.push(m); }) as never;
+    const scene = new Scene();
+    shadersAhead(s.gl as never, scene, () => 0);
+    const depth = new MeshDepthMaterial(), cut = new MeshDepthMaterial({ alphaTest: 0.5 }), one = new Mesh(geo), many = new InstancedMesh(geo, undefined, 2), hued = new InstancedMesh(geo, undefined, 2);
+    hued.setColorAt(0, new Color('red'));
+    const draw = (m: MeshDepthMaterial, o: Mesh) => { (s.gl.renderBufferDirect as (...a: unknown[]) => void)(camera, null, geo, m, o, null); return used.at(-1) as MeshDepthMaterial; };
+    const a = draw(depth, many), b = draw(depth, hued);
+    expect(draw(depth, one)).toBe(depth);
+    expect(new Set([depth, a, b]).size).toBe(3);
+    depth.side = BackSide;
+    expect(draw(depth, many)).toBe(a);
+    expect(a.side).toBe(BackSide);
+    expect(draw(cut, many)).toBe(cut);   // one with a cut-out picture is its thing's own already
 });
