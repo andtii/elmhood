@@ -14,7 +14,7 @@ it('says nothing before anybody is in', () => {
 it('tells each step the first time it came, in the order they came, since Spela', () => {
     m.reached('title', 700); m.pressed(1500); m.pressed(2000);
     m.reached('picture', 4000); m.reached('file', 3000); m.reached('stands', 9250);
-    m.reached('press', 9999); m.reached('stands', 9999);
+    m.reached('press', 9999); m.reached('stands', 9999); m.pressed(9999);
     expect(m.startLine()).toBe('start (s efter Spela): spelets fil 1.00, första bilden 2.00, på marken 7.25; titeln 0.70 s efter att sidan öppnats, Spela 2.00 s; hämtat 3.9 MB till dess');
 });
 
