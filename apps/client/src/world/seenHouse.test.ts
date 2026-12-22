@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
+import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { segDist } from '../../../../packages/protocol/src/segment.ts';
 import { STREET } from '../../../../packages/protocol/src/street.ts';
 import { shapeGround } from './ground/shape.ts';
@@ -260,6 +261,23 @@ describe('the garden before it', () => {
         const drive = (o: GenBuilding) => Math.max(...planGardens({ ...t, buildings: [...t.buildings, o] })[0]!.strips.filter((q) => q.kind === 'drive').map((q) => q.a[0]));
         expect(drive(by)).toBeLessThan(17);
         expect(drive({ ...by, front: 180 })).toBeGreaterThan(17);
+    });
+    it('goes as far as its own garage that stands before a wing set back, its left wall in line with the house', () => {
+        const t = tile(seen({ garage: false, openings: { front: [{ at: 2, w: 1.6, h: 1.1 }], front2: [{ at: 1.5, w: 0.9, h: 2, kind: 'door' }] }, garden: { street: [{ hedge: 1, m: 14.5 }, { drive: 'slabs', m: 3.5 }, { hedge: 1, m: 29 }] } }));
+        const own = house({ id: 'w2', kind: 'garage', front: 180, footprint: [[-1.2, 11], [2.4, 11], [2.4, 18], [-1.2, 18]], obb: { cx: 0.6, cz: 14.5, angle: Math.PI / 2, len: 7, wid: 3.6 }, area: 25, roof: { shape: 'flat', height: 0 } });
+        const drives = planGardens({ ...t, buildings: [...t.buildings, own] })[0]!.strips.filter((q) => q.kind === 'drive');
+        for (let z = 18.5; z < 23; z += 0.5) expect(drives.some((s) => segDist(0.6, z, s.a, s.b) <= s.w / 2), `before its door at ${z}`).toBe(true);
+    });
+    it('is there where the middle of the house lies just outside the tile', () => {
+        const t = tile(seen({ garden: { street: [{ hedge: 1, m: 30 }] } })), hedge = (g: GenTile) => planGardens(g)[0]!.fences.filter((f) => f.kind === 'hedge').length;
+        expect(hedge(t)).toBeGreaterThan(0);
+        expect(hedge({ ...t, bounds: { ...t.bounds, maxX: 7.9 } })).toBeGreaterThan(0);
+    });
+    it('has the whole house in its plot where the street bends before the middle of its wall', () => {
+        const box: XZ[] = [[0, 0], [16, 0], [16, 10], [0, 10]], plain = tile(refineBuildings([house({ footprint: box, area: 160, obb: { cx: 8, cz: 5, angle: 0, len: 16, wid: 10 } })])[0]!);
+        const plot = planGardens({ ...plain, roads: [{ ...plain.roads[0]!, width: 3, pts: [[-30, 40], [8, 15], [46, 40]] }] })[0]!.plot;
+        for (const [x, z] of [[0.5, 0.5], [15.5, 0.5], [15.5, 9.5], [0.5, 9.5]] as const) expect(inRing(plot, x, z), `${x}, ${z}`).toBe(true);
+        expect(plot).not.toEqual(box);
     });
     it('ends at the side street of a corner', () => {
         const t = tile(seen({ garden: { street: [{ fence: 0.9, m: 1 }] } })), side = { edge: 's', kind: 'residential', width: 6, pts: [[25, -90], [25, 26]] as XZ[], surface: 'asphalt' };

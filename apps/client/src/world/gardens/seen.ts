@@ -114,7 +114,8 @@ function portOf(f: Front, ports: readonly GenBuilding[], way: Frontage | undefin
 export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, own: readonly GenBuilding[] = []): SeenPlan {
     const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
     // (a line's stretches are metres: it was laid out as far as the garage or carport beside the house, or past it)
-    const flank = own.filter((o) => { const a = f.a([o.obb.cx, o.obb.cz]); return a < 0 || a > f.wide; });
+    // (beside its front: it may stand before a wing set back)
+    const flank = own.filter((o) => { const a = f.a([o.obb.cx, o.obb.cz]); return a < 1 || a > f.wide - 1; });
     const ways = [frontage(f, near, sides, ring), flank.length ? frontage(f, near, sides, ring, flank) : undefined].filter((w) => w !== undefined), off = (w: Frontage) => Math.abs(w.a1 - w.a0 - long);
     const way = ways.length > 1 && off(ways[1]!) < off(ways[0]!) ? ways[1] : ways[0], port = portOf(f, own.filter((o) => o.kind === 'carport'), way);
     const strip = (p: XZ, q: XZ, w: number, kind: Strip['kind'], paving?: Paving) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.strips.push({ a: p, b: q, w, kind, v: paving ? 0 : r('path'), ...(paving && { paving }), laid: true }); };

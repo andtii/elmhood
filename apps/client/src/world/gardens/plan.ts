@@ -192,6 +192,11 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
                     if (n.d < d) { d = n.d; q = n.q; p = corner; }
                 }
                 if (d > 30 || d < 0.1) continue;
+                // (a bend of the street before the middle of a wall: from there, or the cut goes askew through the house)
+                if ((c[0] - p[0]) * (p[0] - q[0]) + (c[1] - p[1]) * (p[1] - q[1]) < 0) for (let k = 0; k < b.footprint.length; k++) for (const end of [pts[i], pts[i + 1]]) {
+                    const n = nearestOnSeg(end[0], end[1], b.footprint[k], b.footprint[(k + 1) % b.footprint.length]);
+                    if (n.d < d && n.d > 0.1) { d = n.d; q = end; p = n.q; }
+                }
                 const ux = (p[0] - q[0]) / d, uz = (p[1] - q[1]) / d, off = Math.min(keep, d - 0.3);
                 clip({ x: q[0] + ux * off, z: q[1] + uz * off, nx: ux, nz: uz, tag });
             }
@@ -202,7 +207,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         const bare = (p: XZ) => !near.inHouse(...p) && !near.onPaving(...p), on = (dx: number, dz: number): XZ => [from[0] + dx, from[1] + dz], straightOut = on(door.nx, door.nz);
         // (from the foot of steps along the wall it may go on along the wall, where a shed stands before them)
         const aside = foot && on((from[0] - door.x) / foot.far, (from[1] - door.z) / foot.far), step: Strip = { a: from, b: aside && !bare(straightOut) ? aside : straightOut, w: 1.2, kind: 'path', v: r('path') }, open = bare(step.b);
-        if (ring.length < 3 || ringArea(ring) < b.area + 60 || !inRing(ring, c[0], c[1])) {
+        if (ring.length < 3 || ringArea(ring) < b.area + 60 || !inRing(ring, Math.min(maxX - 0.5, Math.max(minX + 0.5, c[0])), Math.min(maxZ - 0.5, Math.max(minZ + 0.5, c[1])))) {   // (its middle, or the tile's edge beside it)
             if (open) out.push({ id: b.id, plot: b.footprint, fences: [], strips: [step], things: [] });
             continue;
         }
