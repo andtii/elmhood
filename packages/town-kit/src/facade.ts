@@ -94,14 +94,14 @@ export const DOOR_AT = [0.35, 0.5, 0.65] as const;
 /** Steps up to a door are no trouble below this (m). */
 const STEEP = 1.2;
 
-/** A wall a garage's door fits in: a wing's end `len` long, its floor `drop` over the drive (m). */
+/** A wall a garage's door fits in: a wing's end `len` long, the house's floor `drop` over the drive (m). */
 export const isGarageWall = (len: number, drop: number) => len >= 3.3 && len < 9 && drop < GARAGE_STEP && drop > -0.15;
-/** How far a garage's floor may lie over its drive (m). */
-export const GARAGE_STEP = 0.35;
+/** How far the house's floor may lie over a garage's drive (m): the garage's own is lower then. */
+export const GARAGE_STEP = 0.6;
 
 /**
  * Where the front door goes when the wall it got, `door`, is the end of a wing with a garage: on the longest
- * other wall that faces the same way, if something can open there. `door` itself when there is none.
+ * other wall that faces the same way, if something can open there and the ground is near enough. `door` itself when there is none.
  * `drop`: how far the ground at a point lies under the floor (m).
  */
 export function besideGarage(ring: XZ[], door: number, taken?: (x: number, z: number) => boolean, drop: (x: number, z: number) => number = () => 0): number {
@@ -117,6 +117,7 @@ export function besideGarage(ring: XZ[], door: number, taken?: (x: number, z: nu
     const w = wall(i);
     if (i === door || w.len < most || w.ux * d.ux + w.uz * d.uz < 0.9) continue;
     if (taken && DOOR_AT.every((t) => taken(w.a[0] + w.dx * t + w.uz * s * 0.8, w.a[1] + w.dz * t - w.ux * s * 0.8))) continue;
+    if (DOOR_AT.some((t) => drop(w.a[0] + w.dx * t + w.uz * s, w.a[1] + w.dz * t - w.ux * s) > STEEP)) continue;   // (doorEdge)
     best = i; most = w.len;
   }
   return best;

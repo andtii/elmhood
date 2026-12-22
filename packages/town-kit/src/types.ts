@@ -27,7 +27,7 @@ export type GenBuilding = {
   windows?: 'plain' | 'split' | 'cross'; doorColour?: string; boards?: 'standing' | 'lying'; chimneys?: 0 | 1 | 2;
   /** from the tile's looks.ts or its neighbourhood (villa-areas.ts), '' for none: a garage in a wing with a door of this colour, a bay window
    *  beside the front door, gables of painted boards in this colour over walls of brick */
-  garageDoor?: string; bayWindow?: boolean; gableColour?: string;
+  garageDoor?: string; garageSide?: 'left' | 'right'; bayWindow?: boolean; gableColour?: string;
 };
 
 export type GenTile = {

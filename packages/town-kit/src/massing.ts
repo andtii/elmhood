@@ -170,7 +170,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   const f: WallFacade = {
     style: withCode(style, code), base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
-    doorEdge: opts.doorEdge ?? (b.garageDoor ? besideGarage(b.footprint, picked, taken, (x, z) => b.base - (ground?.(x, z) ?? b.base)) : picked),
+    doorEdge: opts.doorEdge ?? (b.garageDoor && !b.garageSide ? besideGarage(b.footprint, picked, taken, (x, z) => b.base - (ground?.(x, z) ?? b.base)) : picked),
     // under a frontispiece or a balcony as seen, the door is in the middle bay (just short of the
     // middle: with an even number of bays the shader's float32 and this would pick different ones)
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : b.front !== undefined && (b.dormer === 'frontis' || b.porch === 'balcony' || b.roof.shape === 'gambrel' && !!b.dormers) ? 0.499 : 0.35 + 0.3 * ((seed * 7.31) % 1)),

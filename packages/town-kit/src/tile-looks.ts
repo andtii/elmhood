@@ -54,6 +54,9 @@ export type TileLook = {
   /** a garage in the wing that faces as the front does: its door's colour, '#rrggbb'; false: none.
    *  The front door is then on the wall behind it */
   garage?: string | false;
+  /** the garage lies in the front wall itself, no wing: its door is at that end of the wall the front
+   *  door is in, as seen from the street */
+  garageSide?: 'left' | 'right';
   /** a bay window beside the front door, or none */
   bay?: boolean;
   /** the gables' boards over walls of brick or render, '#rrggbb'; false: the gables are as the walls */
@@ -103,6 +106,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.porch) o.porch = l.porch;
     // ('' is none, and said: the neighbourhood doesn't put one there, villa-areas.ts)
     if (l.garage !== undefined) o.garageDoor = l.garage || '';
+    if (l.garageSide) o.garageSide = l.garageSide;
     if (l.gable !== undefined) o.gableColour = l.gable || '';
     if (l.bay !== undefined) o.bayWindow = l.bay;
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
