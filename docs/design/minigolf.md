@@ -83,6 +83,9 @@ Reduced motion: no slow motion, no shaking, no flight over the hole; the view fr
 4. The look: what is seen from the tee must read at a glance on a phone. Few, big, clear shapes in strong colours; the moment gets light, sound, sparks and the camera. Put what moves in by `k.mover` and `k.along`, never by numbers of your own.
 5. `npx vitest run src/minigolf/holes -t "hole N,"` in `apps/client`; then pictures of every step of both ways (`minigolf-shots.ts --moments`), on a phone's screen too, and look at each.
 
+What stands round the table (an evening over the lake, woods, strings of lamps) is every new hole's (`surroundings.ts`, four draw
+calls, 6 000 triangles), in the evening its `colours.sky` gives: make nothing of the kind in a hole.
+
 ### What the tests hold every hole to (`holes/holes.test.ts`)
 
 - both ways replay: the safe one is in within par, the daring one saves a stroke and sets off the big moment; near misses (half a degree, 2 %) still do well enough

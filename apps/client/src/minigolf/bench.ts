@@ -3,8 +3,8 @@ import { Model, pine } from '../world/model.ts';
 import { circlesOf, heightOf } from './sim.ts';
 import type { Hole } from './course.ts';
 
-/** Inlaid measuring strips, turned pegs and a little forest cut from stained wood. */
-export function bench(h: Hole) {
+/** Inlaid measuring strips, turned pegs and, with `wood`, a little forest cut from stained wood. */
+export function bench(h: Hole, wood = true) {
     const m = new Model();
     m.block('#163f45', [0, -0.31, -3.7], [5.4, 0.36, 9.5]);
     for (let i = -8; i <= 8; i++) {
@@ -26,15 +26,15 @@ export function bench(h: Hole) {
             m.add(new T.CylinderGeometry(0.11, 0.14, 0.12, 16), '#f3b35c', [side * 2.42, 0, z]);
             m.block('#663a25', [side * 2.42, 0.061, z], [0.14, 0.005, 0.021], [0, 0.7, 0]);
         }
-        for (let j = 0; j < 22; j++) {
+        for (let j = 0; wood && j < 22; j++) {
             const z = -j * 0.54 + 1;
             const x = side * (2.9 + 0.43 * Math.sin(j * 2.8) ** 2);
             pine(m, x, -0.7, z, 0.88 + 0.72 * Math.cos(j * 2 + side) ** 2, 0);
             m.oval('#325754', [x, -0.54, z], [0.53, 0.39, 0.61]);
         }
-        for (let j = 0; j < 12; j++) pine(m, side * j * 0.6, -0.65, -9 - Math.sin(j), 1.6 + Math.cos(j * side) * 0.8, 0);
+        for (let j = 0; wood && j < 12; j++) pine(m, side * j * 0.6, -0.65, -9 - Math.sin(j), 1.6 + Math.cos(j * side) * 0.8, 0);
     }
-    if (h.theme === 'station') crossing(m);
+    if (wood && h.theme === 'station') crossing(m);
     return m.mesh();
 }
 

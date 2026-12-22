@@ -8,7 +8,9 @@ test('opening lies face the lane with room to add weight', () => {
         const { aim, power, distance } = setup(h, ...h.tee);
         assert.ok(Math.cos(aim) > 0 && carry(power) < distance);
     }
-    assert.equal(setup(HOLES[0]!, 0, 7).aim, Math.PI);
+    // past the cup: straight back at it
+    const first = HOLES[0]!;
+    assert.equal(setup(first, first.cup[0], first.cup[1] + 0.3).aim, Math.PI);
     assert.deepEqual([-1, 0.4, 2].map(strength), [0, 0.4, 1]);
 });
 test('only full rows count, never skipped or in progress holes', () => {
