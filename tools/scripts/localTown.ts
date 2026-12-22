@@ -20,6 +20,8 @@ export const ALLOWED: { re: RegExp; why: string }[] = [
     // software WebGL (SwiftShader) on a runner without a GPU: Chromium reports slow readbacks
     { re: /GPU stall due to ReadPixels/, why: 'SwiftShader performance note, not an error' },
     { re: /WebGL: too many errors|GL_INVALID_OPERATION.*ReadPixels/, why: 'SwiftShader readback warning' },
+    // the title screen fetches the game before it is asked for (title/), and WebKit tells when one isn't quick to press
+    { re: /was preloaded using link preload but not used/, why: 'the game fetched ahead on the title screen' },
 ];
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
