@@ -4,9 +4,16 @@ import { look } from '../look.ts';
 export default look({
     colours: { felt: '#2f8a6c', wall: '#7a4a2b', top: '#f2c98a', flag: '#ff5a4a', sign: '#1d4f5e', accent: '#ff8a3c' },
     rides: { lift: { as: 'none' }, loop: { as: 'track', colour: '#ff5aa5', colour2: '#ffd76a' } },
+    decks: { top: { felt: '#2f9fc0', wall: '#2b5a78' } },
     slow: [{ on: 'fly', for: 0.5, rate: 0.35 }],
     cuts: [{ on: 'loop', for: 1.6, eye: [0.9, 3.2, 0.6] }, { on: 'fly', for: 0.7, eye: [1.7, 2.3, 0.5] }],
     build(k) {
+        // a pane of glass behind the cup
+        k.glass.block('#d6f1ff', k.at(0.65, 6.62, 0.75), [1.5, 0.4, 0.015]);
+        // a truck going back and forth on a track of its own beside the lane
+        const line = k.track([[-1.7, 0.6, 0.1], [-1.8, 2, 0.1], [-1.7, 3.2, 0.3], [-1.9, 4.6, 0.1]], { gauge: 0.12, colour: '#8b98a5', colour2: '#6b4a2e' });
+        const truck = k.part((m) => m.block('#ffd76a', [0, 0.07, 0], [0.16, 0.08, 0.24]));
+        k.each((n) => { const { at, way } = line((1 - Math.cos((n.t * 2 * Math.PI) / 9)) / 2); truck.position.set(...at); truck.lookAt(at[0] + way[0], at[1] + way[1], at[2] + way[2]); });
         // the red post lights up and calls the bridge down
         const red = k.post(0, (m, glow) => { m.add(new T.CylinderGeometry(0.06, 0.07, 0.16, 20), '#d2392e', [0, 0.08, 0]); glow.oval('#ffd0a0', [0, 0.19, 0], [0.05, 0.05, 0.05], undefined, 1); });
         k.when('red', () => { k.fx.flash(k.at(-0.3, 1.2, 0.2), '#ff6a4a'); k.fx.sparks(k.at(-0.3, 1.2, 0.2)); k.sound.bell(); });

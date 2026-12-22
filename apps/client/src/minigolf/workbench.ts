@@ -12,6 +12,8 @@ import { table } from './view.ts';
 import { lookOf, type Look } from './look.ts';
 import { soundOf, sounds } from './sound.ts';
 import { playing, type Playing } from './tempo.ts';
+import { ambienceBus } from '../ambience/bus.ts';
+import { keepAudioRunning } from '../voice/unlock.ts';
 
 /** The course, and after it the example of every piece (`?hole=0`). */
 const HOLES = [...COURSE, example];
@@ -24,6 +26,8 @@ gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap;
 const town = new Scene(), eye = new PerspectiveCamera();
 const fit = () => { gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.setSize(innerWidth, innerHeight, false); };
 fit(); addEventListener('resize', fit);
+// the sounds, as loud as in the town (there Ambience.tsx opens them)
+ambienceBus().master.gain.value = 1; keepAudioRunning(ambienceBus().ac);
 
 /** A moment of a putt on a hole: the clock when it is hit, the lie (and its state), the putt, seconds since. `fly`: that far into the opening flight. */
 export type Still = { hole: number; t: number; x?: number; y?: number; s?: number; aim?: number; v?: number; after?: number; survey?: boolean; fly?: number };
