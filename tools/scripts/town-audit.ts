@@ -36,7 +36,7 @@ import { gardenFaults } from './gardenRules.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { json, loadedTile, type Loaded } from './loadedTiles.ts';
-import { KINDS, Plan, Raster, SURFACE, called, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, stuffOf, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
+import { KINDS, Plan, Raster, SURFACE, called, doorFaults, endFaults, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, stuffOf, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 /** How far below its lowest ground a generated building's walls go (town-kit's massing.ts). */
@@ -235,9 +235,9 @@ function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Faul
     // houses that look the same (a tile's edge is none to the eye: with the tiles round them)
     const homes = [...new Set(ids.flatMap((id) => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => tileId(x + i, y + j))); }))].flatMap((tile) => {
         const t = tileOf(tile);
-        return t ? t.t.buildings.filter((b) => isHouse(b) && !t.hand.has(b.id)).map((b) => ({ id: b.id, tile, x: b.obb.cx, z: b.obb.cz, b })) : [];
+        return t ? t.t.buildings.filter((b) => isHouse(b) && !t.hand.has(b.id)).map((b) => ({ id: b.id, tile, x: b.obb.cx, z: b.obb.cz, b, seen: !!t.looks?.[b.id.split('~')[0]!] })) : [];
     });
-    faults.push(...twins(homes, NEIGHBOURS, (a, b) => nearCopy(a.b, b.b), (a, b) => (!!a.b.row && a.b.row === b.b.row)));
+    faults.push(...twins(homes, NEIGHBOURS, (a, b) => nearCopy(a.b, b.b), (a, b) => meantAlike({ row: a.b.row, seen: a.seen }, { row: b.b.row, seen: b.seen })));
 }
 
 function main() {

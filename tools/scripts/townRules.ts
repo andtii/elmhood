@@ -584,7 +584,10 @@ export function posOf(x: number, z: number, [dx, dz]: XZ = [0, 1]): string {
     // (the player's yaw: ahead is (-sin, -cos))
     return `?pos=${(x + dx * 10).toFixed(0)},${(z + dz * 10).toFixed(0)},${(Math.atan2(dx, dz) + 0).toFixed(2)}`;
 }
-/** Houses nearer than `r` that `same` can't tell apart, once per house, the nearest twin named. `alike`: they are meant to be (one row, one group). */
+/** Two homes that are alike as they should be: both were seen in life (looks.ts), where a quarter of the homes have a near copy beside them;
+ *  or both stand in rows, one row or two beside each other, which are built as one group. */
+export const meantAlike = (a: { row?: string; seen: boolean }, b: { row?: string; seen: boolean }) => a.seen && b.seen || !!a.row && !!b.row;
+/** Houses nearer than `r` that `same` can't tell apart, once per house, the nearest twin named. `alike`: they are meant to be (meantAlike). */
 export function twins<T extends { id: string; x: number; z: number; tile: string }>(list: readonly T[], r: number, same: (a: T, b: T) => boolean, alike: (a: T, b: T) => boolean): Fault[] {
     const cells = Map.groupBy(list, (h) => `${Math.floor(h.x / r)} ${Math.floor(h.z / r)}`), out: Fault[] = [];
     for (const a of list) {
