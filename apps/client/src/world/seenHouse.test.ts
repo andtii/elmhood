@@ -245,7 +245,8 @@ describe('every committed line', () => {
                 const named = namedWalls(b, wallsOf(new MeshBuilder(), b)), placed = placeOpenings(new MeshBuilder(), b);
                 if (l.front === undefined) bad.push(`${id} ${w}: openings without a front`);
                 for (const k of Object.keys(b.openings!)) if (!named[k as keyof typeof named]) bad.push(`${id} ${w}: no wall ${k}`);
-                if (!mainDoor(b, placed)) bad.push(`${id} ${w}: no door`);
+                // (a garage or a shed may have its gate alone)
+                if (!l.plain && !mainDoor(b, placed)) bad.push(`${id} ${w}: no door`);
                 for (const p of placed) if (p.a - p.o.w / 2 < 0 || p.a + p.o.w / 2 > p.wall.L) bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} is wider than its wall (${p.wall.L.toFixed(1)} m)`);
                 // (a pair in the gable stands under its slope)
                 const parts = roofParts(b) ?? [];
