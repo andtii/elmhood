@@ -31,7 +31,7 @@ export const KINDS = {
     'door-wall': { what: 'a door that opens into a wall, a fence or a roadway', worth: 5, full: 1 },
     'path-short': { what: 'a path or road that stops just short of the next one', worth: 4, full: 4 },
     'path-nowhere': { what: 'a path or road that ends in nothing', worth: 3, full: 1 },
-    'twin-house': { what: 'a house that is a near copy of a neighbour (not in a row or a group built in one go)', worth: 1, full: 25 },
+    'twin-house': { what: 'a house that is a near copy of a neighbour (not in one row)', worth: 1, full: 25 },
     'drive-short': { what: 'a garden\'s path or drive that doesn\'t reach the street', worth: 2, full: 4 },
 } as const;
 export type Kind = keyof typeof KINDS;
