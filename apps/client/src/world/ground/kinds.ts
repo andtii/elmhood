@@ -20,8 +20,8 @@ export type KindInput = {
     drive: Info[];
     /** whether two owners are the same street (a lot's or a strip's: with any) */
     compat(a: number, b: number): boolean;
-    /** car parks and aprons: asphalt */
-    lots: { ring: XZ[]; holes?: XZ[][] }[];
+    /** car parks, yards and aprons: asphalt or gravel */
+    lots: { ring: XZ[]; holes?: XZ[][]; cls: number }[];
     /** paving at the street's level (frontage.ts, gaps.ts): what the street it belongs to is laid with */
     strips: { ring: XZ[]; holes?: XZ[][]; cls: number; owner: number }[];
     /** the corners' radius, as the carriageway's */
@@ -46,7 +46,7 @@ function start(pts: XZ[], far: number): XZ[] {
 /** A field per kind there is beside asphalt (mergedTriangles' `finer`), or undefined where all is one kind. */
 export function kindFields(f: Field, inp: KindInput): { kind: number; at: Float32Array }[] | undefined {
     const { drive, compat } = inp, size = f.n - 1;
-    const has = new Set([...drive.map((d) => d.cls), ...inp.strips.map((s) => s.cls), ...(inp.lots.length ? [0] : [])]);
+    const has = new Set([...drive.map((d) => d.cls), ...inp.strips.map((s) => s.cls), ...inp.lots.map((a) => a.cls)]);
     if (has.size < 2) return undefined;
     const kinds = KINDS.filter((k) => has.has(k));
     // each kind joined with round corners as the carriageway is, and taken out of the others (asphalt's: only to see how far off it is)
@@ -56,7 +56,7 @@ export function kindFields(f: Field, inp: KindInput): { kind: number; at: Float3
 
     // asphalt matters only where it may meet another kind
     const box = (pts: XZ[], by: number) => [Math.min(...pts.map((p) => p[0])) - by, Math.min(...pts.map((p) => p[1])) - by, Math.max(...pts.map((p) => p[0])) + by, Math.max(...pts.map((p) => p[1])) + by] as const;
-    const others = [...drive.filter((d) => d.cls).map((d) => box(d.r.pts, d.r.width / 2 + inp.fillet + 1)), ...inp.strips.filter((q) => q.cls).map((q) => box(q.ring, CLAIM + 1))];
+    const others = [...drive.filter((d) => d.cls).map((d) => box(d.r.pts, d.r.width / 2 + inp.fillet + 1)), ...[...inp.strips, ...inp.lots].filter((q) => q.cls).map((q) => box(q.ring, CLAIM + 1))];
     const near = (pts: XZ[], by: number) => { const b = box(pts, by); return others.some((o) => o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1]); };
 
     // the streets' ends, by where they are
@@ -70,8 +70,10 @@ export function kindFields(f: Field, inp: KindInput): { kind: number; at: Float3
     const goesOn = (d: Info, at: { d: Info }[]) => at.some((o) => o.d !== d && o.d.cls === d.cls && compat(o.d.i, d.i));
     const cap = (d: Info, p: XZ): Cap => (goesOn(d, ends.get(key(p)) ?? []) ? 'round' : 'flat');
 
-    for (const a of inp.lots) if (near(a.ring, 0)) lay(0, drive.length, (to, o) => to.stampPolygon(a.ring, a.holes, o));
+    const lot = (a: KindInput['lots'][0]) => lay(a.cls, drive.length, (to, o) => to.stampPolygon(a.ring, a.holes, o));
+    for (const a of inp.lots) if (!a.cls && near(a.ring, 0)) lot(a);
     for (const s of inp.strips) if (s.cls || near(s.ring, 0)) lay(s.cls, s.owner, (to, o) => to.stampPolygon(s.ring, s.holes, o));
+    for (const a of inp.lots) if (a.cls) lot(a); // seen to be gravel: over the paving worked out for the street
     for (const d of [...drive].sort((a, b) => rank(a) - rank(b) || a.i - b.i)) if (d.cls || near(d.r.pts, d.r.width / 2)) band(d, d.r.pts, cap(d, d.r.pts[0]!), cap(d, d.r.pts[d.r.pts.length - 1]!));
     // where a lane ends at a street of another kind that goes on: that street over it (with none that does, the kind most have)
     for (const at of ends.values()) {

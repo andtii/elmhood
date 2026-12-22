@@ -211,7 +211,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const last = g.strips[g.strips.length - 1];
         if (!said && last && r('mail') < 0.85) {
             const m: XZ = [last.b[0] + rx * (last.w / 2 + 0.4) - nx * 0.15, last.b[1] + rz * (last.w / 2 + 0.4) - nz * 0.15];
-            if (!near.inHouse(m[0], m[1]) && !near.onRoad(m[0], m[1], 0.3)) g.things.push({ kind: 'mailbox', x: m[0], z: m[1], yaw: Math.atan2(nx, nz), s: 1, v: r('mailcol') });
+            if (!near.inHouse(m[0], m[1]) && !near.onRoad(m[0], m[1], 0.3) && !near.onPaving(m[0], m[1])) g.things.push({ kind: 'mailbox', x: m[0], z: m[1], yaw: Math.atan2(nx, nz), s: 1, v: r('mailcol') });
         }
 
         // the hedge or fence; before a house whose garden was seen only what was said of its sides
