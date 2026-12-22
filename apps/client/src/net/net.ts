@@ -15,7 +15,7 @@ import { SERVER_URL } from '../config.ts';
 import { aboard, hud, me, sendHold, travel } from '../state.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { save } from '../storage.ts';
-import { mapState, onRoster, clearRoster } from '../map/store.ts';
+import { onRoster, clearRoster, rosterOnWelcome, rosterWire } from '../map/store.ts';
 import { bikes, onBikes, resetBikes } from '../bikes/store.ts';
 import { onChatError, onChatLine, onChats, resetChat, wire } from '../chat/store.ts';
 import { golf, golfWire, onGolfCard } from '../discgolf/store.ts';
@@ -204,6 +204,7 @@ wire.who = (id) => peers.get(id);
 bikes.me = () => myId;
 bikes.send = send;
 wire.send = (action, chat, text) => send({ type: 'chat', action, chat, text });
+rosterWire.send = send;
 golfWire.send = send;
 gameWire.send = send;
 courtWire.send = send;
@@ -257,7 +258,7 @@ function onMessage(m: ServerMessage) {
     switch (m.type) {
         case 'welcome': asked = null; resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
-            if (mapState.open) send({ type: 'map', open: true }); // a new connection: the map is still open
+            rosterOnWelcome();
             friendsOnWelcome();
             safetyOnWelcome();
             cardsOnWelcome();

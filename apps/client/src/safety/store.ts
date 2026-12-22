@@ -58,7 +58,9 @@ function sets() {
 /** Player `id` (a connection) is blocked: nothing they write or say reaches us. */
 export const isBlockedId = (id: number) => sets().blocked.has(keyFor(id));
 /** Player `id`'s voice isn't played: blocked or muted. */
-export const silencedId = (id: number) => sets().silenced.has(keyFor(id));
+export const silencedId = (id: number) => silencedKey(keyFor(id));
+/** The same by their public id: wherever they are in town, or not here at all. */
+export const silencedKey = (pid: string) => sets().silenced.has(pid);
 /** Everyone blocked, and everyone muted, for the panels' lists. */
 export const blockedList = () => allBlocked(safety.kept, server());
 export const mutedList = () => allMuted(safety.kept, server());

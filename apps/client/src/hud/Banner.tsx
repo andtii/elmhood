@@ -1,5 +1,6 @@
 // A banner in zone B (top: var(--banner-top)): a line, one button and a close. Shared by "En ny
-// version av spelet finns" (version/NewVersion.tsx) and "Dags att jobba!" (tasks/TaskNotice.tsx).
+// version av spelet finns" (version/NewVersion.tsx) and "Dags att jobba!" (tasks/TaskNotice.tsx) and "Bo är inne nu"
+// (friends/FriendNotice.tsx).
 import { component } from 'sigx';
 import './banner.css';
 

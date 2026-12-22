@@ -1,5 +1,7 @@
 /* Banner.tsx: zone B, under the top bar */
 .hud-banner { position: absolute; top: var(--banner-top); left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 6px 5px 14px; border-radius: 999px; background: #2E3A5Cf2; color: #F6EFE4; font: 15px Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; box-shadow: 0 4px 16px #0004; pointer-events: auto; }
+/* one at a time: the last in the HUD lies over the others, which wait */
+.hud-banner:has(~ .hud-banner) { visibility: hidden; }
 .hud-banner span { overflow: hidden; text-overflow: ellipsis; }
 .hud-banner b { color: #F2C14E; }
 .hud-banner button { flex: none; border: 0; border-radius: 999px; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; }

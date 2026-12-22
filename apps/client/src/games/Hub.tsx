@@ -5,8 +5,8 @@
 // or ✕ close it. After a game zone E offers "Till lobbyn" (that game's) or "Stanna här".
 import { component } from 'sigx';
 import { gameKey, closePanel } from '../hud/panels.ts';
-import { sendGame, sendMessage } from '../net/net.ts';
-import { mapState } from '../map/store.ts';
+import { sendGame } from '../net/net.ts';
+import { wantRoster } from '../map/store.ts';
 import { TOUCH } from '../device.ts';
 import { isHide, myGame, play } from './state.ts';
 import { hub, playersIn, setAfter } from './hub.ts';
@@ -83,8 +83,7 @@ export const Hub = component((ctx) => {
         ui.tick++;
         if (hub.open !== roster0) {
             roster0 = hub.open;
-            if (hub.open) sendMessage({ type: 'map', open: true });
-            else if (!mapState.open && !lobbyScreen.open) sendMessage({ type: 'map', open: false });
+            wantRoster('hub', hub.open);
             pad.reset();
         }
         const p = navigator.getGamepads?.()[0];

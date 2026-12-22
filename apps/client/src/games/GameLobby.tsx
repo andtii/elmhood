@@ -9,8 +9,7 @@ import { component } from 'sigx';
 import { lookFromSeed, type GameInfo } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
-import { sendMessage } from '../net/net.ts';
-import { mapState } from '../map/store.ts';
+import { wantRoster } from '../map/store.ts';
 import { closePanel, gameKey } from '../hud/panels.ts';
 import { BOARDS, holesAt } from './boards.ts';
 import { Figure } from './figure.tsx';
@@ -97,8 +96,7 @@ export const GameLobby = component((ctx) => {
         // the roster while open: the sessions' players far away, their figures, friends to invite
         if (lobbyScreen.open !== roster0) {
             roster0 = lobbyScreen.open;
-            if (lobbyScreen.open) sendMessage({ type: 'map', open: true });
-            else if (!mapState.open && !hub.open) sendMessage({ type: 'map', open: false });
+            wantRoster('lobby', lobbyScreen.open);
             pad.reset();
         }
         if (!lobbyScreen.open) return;
