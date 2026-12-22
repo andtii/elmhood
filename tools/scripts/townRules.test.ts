@@ -147,6 +147,13 @@ test('a path that stops short of the street, one that ends in nothing, one that 
     assert.ok(short!.kind === 'path-short' && Math.abs(short!.size - 4) < 1e-9);
     assert.deepEqual(kinds(ends(30)), ['path-nowhere']);
     assert.deepEqual([ends(30, undefined, true), ends(30, () => 1), ends(3.2)], [[], [], []]);
+    // drawn on from there, or a road that ends in a yard
+    const nowhere = (e: Edge, more: object) => endFaults([e], { goal: () => 100, wild: () => false, known: (p) => p[1] > 2 && p[1] < 60, paved: () => false, ...more }, () => T).length;
+    const alone = path(30);
+    assert.equal(nowhere(alone, {}), 1);
+    assert.equal(nowhere(alone, { led: () => true }), 0);
+    assert.equal(nowhere(alone, { yard: () => true }), 1);
+    assert.equal(nowhere({ ...alone, drivable: true }, { yard: () => true }), 0);
 });
 
 test('how far a garden\'s path is from what it leads to', () => {

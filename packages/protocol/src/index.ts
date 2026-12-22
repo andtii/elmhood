@@ -90,3 +90,4 @@ export * from './costume.ts';
 export * from './adventure.ts';
 export * from './folkan.ts';
 export { barriersOff, StreetSides } from './barriersOff.ts';
+export { pathsOn } from './pathsOn.ts';
