@@ -32,6 +32,7 @@
 //   __elmhood.hitches()      the overlay's hitches so far: { count, last: [what made each, how long] } (meter/meter.ts)
 //   __elmhood.programs()     the shader programs three.js has made: [name, cache key, used by]
 //   __elmhood.rideNote(text)    a train ride's note in zone B for 4 s, for the HUD check
+//   __elmhood.say(text)      a line for a moment beside it (hud/say.ts), as when a rare car goes by
 //   __elmhood.events()       the event billboard: the button showing (near), the view open, slides
 //                            the screen has drawn, the source ('live', 'sample', 'loading', 'down', 'offline') and how
 //                            many events are upcoming
@@ -122,6 +123,7 @@ import { addTrain, serverNow } from './trains/timetable.ts';
 import { closings, CROSSINGS } from './crossings/store.ts';
 import { lampsAt } from './crossings/layout.ts';
 import { currentPlans } from './trains/carPose.ts';
+import { say } from './hud/say.ts';
 import { doorsNear, ridePress, rideProbe, rideSay } from './trains/riding.ts';
 import { poseAt, type Pose } from './trains/plan.ts';
 import { at as atLine } from './world/rail/railData.ts';
@@ -293,6 +295,7 @@ export function installProbe() {
         programs: () => (renderer?.info.programs ?? []).map((p) => [p.name, p.cacheKey, p.usedTimes] as const),
         /** A ride's note (zone B) for 4 s, as one shows while riding a train: for the HUD check. */
         rideNote: (text: string) => rideSay(text),
+        say: (text: string) => say(text),
         history: () => ({ kiosk: kioskSpot.at, near: historyUi.near, open: historyUi.open, card: historyUi.card, sel: historyUi.sel, count: wishes.all.length, fresh: wishes.news.length, shown: document.querySelectorAll('.hi .hi-card').length }),
         events: () => ({ near: eventsUi.near, open: eventsUi.open, drawn: eventsUi.drawn, source: eventsData.source, count: currentEvents().length }),
         places: (t?: { day: number; min: number } | null) => {
