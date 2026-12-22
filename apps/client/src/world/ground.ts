@@ -13,6 +13,13 @@ export { terrainMaterial } from './ground/materials.ts';
 /** Under a lake's water, and where its bank rises: sand and gravel. */
 const SHORE_PAINT = '#867a5e';
 
+/** Ground nothing green grows on: beside a road in it no strip is worn. */
+const BARE = new Set(['commercial', 'industrial', 'railway', 'parking', 'bus_station', 'platform', 'paved', 'sand', 'water']);
+
+type Box = readonly [x0: number, z0: number, x1: number, z1: number];
+const boxOf = (pts: readonly XZ[], r = 0): Box => pts.reduce<Box>(([a, b, c, d], [x, z]) => [Math.min(a, x - r), Math.min(b, z - r), Math.max(c, x + r), Math.max(d, z + r)], [Infinity, Infinity, -Infinity, -Infinity]);
+const meet = (p: Box, q: Box) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
+
 /** Land-use colours for the terrain. Roads are geometry; underneath them we only paint a
  *  slightly narrower worn verge colour so nothing green shows through at their edges. */
 export function paintGround(t: GenTile): CanvasTexture {
@@ -22,7 +29,8 @@ export function paintGround(t: GenTile): CanvasTexture {
     return tex;
 }
 
-function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
+/** (exported for its test) */
+export function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
     const S = GROUND_TEXTURE;
     const { minX, minZ, maxX } = t.bounds;
     const k = S / (maxX - minX);
@@ -33,18 +41,6 @@ function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
     noise(g, S, t.id, 0.05);
 
     const path = (ring: XZ[]) => { ring.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); };
-    // a water area with a lake's level has its water drawn over it (water/townMesh.ts): under it, and on the bank
-    // its polygon's edge rises to between the grid's vertices, the ground is the shore's
-    const levels = tileLevels(t.id);
-    let wk = 0;
-    for (const a of t.areas) {
-        g.beginPath();
-        path(a.ring);
-        for (const h of a.holes ?? []) path(h);
-        const lake = a.kind === 'water' && levels?.[wk++] != null;
-        g.fillStyle = lake ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base;
-        g.fill('evenodd');
-    }
     /** The trodden ground along a path that wears out into the grass at an end: less and less of it there. */
     const fading = (pts: XZ[], worn: readonly [boolean, boolean]) => {
         const [a, b] = [pts[0]!, pts[pts.length - 1]!], [ax, ay] = px(a), [bx, by] = px(b), at = Math.min(0.5, WEAR / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1)), f = g.createLinearGradient(ax, ay, bx, by);
@@ -61,13 +57,37 @@ function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
     };
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    for (const r of t.rails) line(r.pts, 4.5, '#77706a'); // track bed (tracks are drawn by the railway code)
-    for (const r of t.roads) {
-        if (r.tunnel || (r as { h?: number[] }).h) continue;
-        // worn verge / shoulder beside the road (gravelly, trodden)
-        if (DRIVE.has(r.kind)) line(r.pts, r.width + 1.2, '#7d7a62');
-        else line(r.pts, r.width + 0.4, r.worn ? fading(r.pts, r.worn) : '#7f7c62');
+    // the worn, trodden verge beside each road
+    const verges = t.roads.filter((r) => !r.tunnel && !(r as { h?: number[] }).h).map((r) => {
+        const drive = DRIVE.has(r.kind), width = r.width + (drive ? 1.2 : 0.4);
+        return { box: boxOf(r.pts, width / 2), draw: () => line(r.pts, width, drive ? '#7d7a62' : r.worn ? fading(r.pts, r.worn) : '#7f7c62') };
+    });
+    // a water area with a lake's level has its water drawn over it (water/townMesh.ts): under it, and on the bank
+    // its polygon's edge rises to between the grid's vertices, the ground is the shore's
+    const levels = tileLevels(t.id);
+    let wk = 0;
+    const areas = t.areas.map((a) => ({ a, box: boxOf(a.ring), colour: a.kind === 'water' && levels?.[wk++] != null ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base! }));
+    const fill = ({ a, colour }: typeof areas[0]) => {
+        g.beginPath();
+        path(a.ring);
+        for (const h of a.holes ?? []) path(h);
+        g.fillStyle = colour;
+        g.fill('evenodd');
+    };
+    // the verges are worn in grass alone: over the green ground, and under what is paved or gravelled and what lies on that, where the green has them again
+    const over: typeof areas = [];
+    for (const it of areas) if (BARE.has(it.a.kind) || over.some((o) => meet(o.box, it.box))) over.push(it); else fill(it);
+    for (const v of verges) v.draw();
+    for (const it of over) {
+        fill(it);
+        const by = BARE.has(it.a.kind) ? [] : verges.filter((v) => meet(v.box, it.box));
+        if (!by.length) continue;
+        g.save();
+        g.clip('evenodd');
+        for (const v of by) v.draw();
+        g.restore();
     }
+    for (const r of t.rails) line(r.pts, 4.5, '#77706a'); // track bed (tracks are drawn by the railway code)
 }
 
 function noise(g: CanvasRenderingContext2D, S: number, seed: string, alpha: number) {
