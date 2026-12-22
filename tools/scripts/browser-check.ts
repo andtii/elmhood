@@ -868,20 +868,25 @@ async function checkCrossing(a: P) {
         await place(a, spot(-c.half - 6), yaw);
         const state = () => probe(a, (e) => ({ ...e.crossings().find((x) => x.id === 'virdavagen')!, me: e.player()!, trains: e.trains() }));
         const along = (p: { x: number; z: number }) => (p.x - c.x) * dx + (p.z - c.z) * dz, across = (p: { x: number; z: number }) => (p.z - c.z) * dx - (p.x - c.x) * dz;
-        // a passing train northwards whose light comes on in a moment, at a moment no other train closes it
+        // a passing train northwards (an Öresundståg: a third of an SJ train's length, so it is over the road sooner) whose
+        // light comes on in a moment
         const runs = (wait: number): number => {
             for (let s = -900; s < 600; s++) {
-                const t = s * 1000, call = { id: 'x', ident: 'T1', kind: 'sj', product: '', operator: '', from: '', to: '', dir: 'N', track: '', arr: 1e12 + t, dep: 1e12 + t, pass: true } as TrainCall;
+                const t = s * 1000, call = { id: 'x', ident: 'T1', kind: 'oresund', product: '', operator: '', from: '', to: '', dir: 'N', track: '', arr: 1e12 + t, dep: 1e12 + t, pass: true } as TrainCall;
                 const k = closingsOf(file, [call], [], [], 0).find((o) => o.id === c.id);
                 if (k && k.warn - 1e12 >= wait) return s;
             }
             throw new Error('no test train reaches it');
         };
-        await until('a moment without other trains', 400000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && !s.next.some((n) => n[0]! < 120000); }, 1000);
-        await probe(a, (e, q) => e.addTrain(q as string), `sj,-,N,${runs(15000)}`);
+        // a train that is due within a minute anyway does as well; else one of our own, when no other closes the crossing meanwhile (it takes 75 s)
+        const due = await until('a train on its way, or time for one of ours', 400000, async () => {
+            const s = await state(), n = s.next[0]?.[0] ?? Infinity;
+            return s.down === 0 && s.red === 0 && (n > 75000 ? 'our own' : n > 4000 && n < 60000 && 'one that was due');
+        }, 500);
+        if (due === 'our own') await probe(a, (e, q) => e.addTrain(q as string), `oresund,-,N,${runs(5000)}`);
         const first = await state();
         if (first.down !== 0 || first.red !== 0) throw new Error('it was closed before the train was near');
-        const lit = await until('the red light', 60000, async () => { const s = await state(); return s.red > 0 && s; });
+        const lit = await until('the red light', 70000, async () => { const s = await state(); return s.red > 0 && s; });
         const shut = await until('the barriers to be down', 40000, async () => { const s = await state(); return s.down === 1 && s; });
         const early = shut.next[0]![2]!;
         // (the server's cars know nothing of the test train: not in front of one)
@@ -899,7 +904,7 @@ async function checkCrossing(a: P) {
         await keys.down('KeyW');
         const over = await until('the player to walk on over it', 30000, async () => { const d = along((await state()).me); return d < c.line - 2 && { d }; }).finally(() => keys.up('KeyW'));
         const ok = lit.down < 0.1 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open && !!over;
-        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}; they were down ${(early / 1000).toFixed(0)} s before the train (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
+        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}; they were down ${(early / 1000).toFixed(0)} s before the train, ${due} (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
     } catch (e) {
         await keys.up('KeyW').catch(() => {});
         report('crossing', false, (e as Error).message);
@@ -2148,6 +2153,8 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
+    // the crossing keeps to a train's time, most of a minute: B is at it while A does what one does alone (without B: A, in its turn)
+    let crossing: Promise<void> | null = null;
     if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk') || want('match')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
@@ -2164,6 +2171,7 @@ try {
         if (want('map')) await checkMap(a, b);
         if (want('online')) await checkOnline(a, b);
         if (want('match')) await checkMatch(a, b);
+        if (want('crossing')) crossing = checkCrossing(b);
     }
     if (want('ambience')) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
@@ -2174,7 +2182,7 @@ try {
         await checkMic(a);
     }
     if (want('places')) await checkPlaces(a);
-    if (want('crossing')) {
+    if (want('crossing') && !crossing) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkCrossing(a);
     }
@@ -2185,6 +2193,7 @@ try {
     if (want('bus')) await checkBus(a);
     // it reloads the page and closes it
     if (want('version')) await checkVersion(a);
+    await crossing;
     // last: it reloads the page, which the steps before expect to have loaded once
     if (want('resume')) await checkResume(a);
     // after it: it stops the game server and starts another
