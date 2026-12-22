@@ -21,7 +21,7 @@ How the houses look is in `looks.ts`, one line a house.
 | `w552873191` | Pale render, orange tiles, a wide dark dormer |
 | `w552873190` | Two storeys of brick painted greyish white |
 | `w552873189` | Ochre render, two storeys, red tiles, the entrance to the east |
-| `w552873186`, `…187` | Yellow boards and red broken roofs; `…187` is the garage |
+| `w552873186`, `…187` | Yellow boards and red broken roofs; `…187` is the garage, with two white doors |
 | `w552873183`, `…184`, `…185` | Södra Parkgatan's villas: broken roofs, a gable over the front, crossed windows; pale render, red brick, yellow brick |
 | `w1106018891`, `…892` | Dalgatan: long low houses under flat roofs, one of red brick, one white to the south and red to the street |
 | `w1106018894` | Red-orange brick, a low gable to Dalgatan, a double garage beside the door |
@@ -42,22 +42,22 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 | `w552873181` | hedge 2 m with an arch over the gate | south side, gravel | hidden |
 | `w552873182` | hedge 1.3 m | north side, slabs | |
 | `w1408861638`, `…639`, `…640` | open lawn | slabs (?) | low planters |
-| `w552873178` | wire mesh 0.9 m on a low kerb, stone posts, an iron gate | none seen | tall evergreens to the north |
+| `w552873178` | wire mesh 0.9 m on a low kerb, stone posts, an iron gate (its place, and the door in the north wall by its steps: guesses) | none seen | tall evergreens to the north |
 | `w552873177` | hedge 2 m with a cut arch | south side, gravel | hidden |
 | `w552873176` | black two-rail fence 0.8 m | gravel (?) | lawn |
 | `w552873191` | black mesh 0.9 m on a fieldstone edge | east side, to the carport | lawn |
 | `w552873190` | iron fence 0.8 m on low concrete | west side, gravel, to the shed behind | lawn |
-| `w552873186` | hedge 2 m | by the garage behind | hidden |
+| `w552873186` | hedge 2 m; the way in is the drive, then a black metal gate 1.2 m wide between the garage and the hedge (not drawn) | Södra Krongatan, south of the hedge: gravel, 7 m wide, to the garage | hidden |
 | `w552873183` | black iron fence 0.9 m | east side, to the carport behind | shrubs, lawn |
 | `w552873184` | hedge 1.1 m on low fieldstone, stone posts, a white gate | east side | |
 | `w552873185` | black iron fence 1 m, stone posts | west side, gravel | round clipped bushes |
 | `w1106018892` | white rendered wall 0.6 m, black coping | north side, to the garage | clipped shrubs, lawn |
-| `w1106018891` | brown board fence 1.2 m on concrete, then a brick wall 1.5 m | none seen | a large tree |
+| `w1106018891` | brown board fence 1.2 m on concrete, then a brick wall 1.5 m; between them the fence steps back round a paved bay 5 to 7 m wide, taken for the way in (no gate seen) | asphalt beside the fence, perhaps the neighbour's | a large tree |
 | `w1106018894` | red brick wall 0.7 m, green coping | north side, two cars wide, slabs | lawn, a black shed |
-| `w1106018897` | hedge 1.5 m (behind a low picket fence, not drawn) | none | |
+| `w1106018897` | hedge 1.5 m (behind a low picket fence, not drawn), unbroken as far as the pictures reach | none | the way in, at the north end: a guess |
 | `w1408923443` | reddish stone wall 0.5 m | north side, asphalt, to the double garage | tall shrubs |
 | `w1408923439` | brown two-rail fence 0.7 m on concrete | north side, asphalt | lawn, a path to the south side |
-| `w1408923447` | stone wall 0.4 m | not seen | dense shrubs 1 to 2 m |
+| `w1408923447` | stone wall 0.4 m, a small bed; the way in by the drive, no gate | Östergatan, north of the house: grey gravel, 3 m, no garage | dense shrubs 1 to 2 m |
 
 ## Different from life
 
@@ -66,8 +66,8 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 - `w552873182`'s curved roof halves are one low gable.
 - The flats' balconies: in life recessed with red fronts, in the game where the generator puts them.
 - `w553840432` steps down to two storeys in its south part; here it is one height.
-- `w552873188` is an open carport in life, a shed here.
 - `w1408923439` has its garage in the cellar, in the gable: not drawn. `w1106018892` is one colour here, two in life.
+- `w552873187` stands before its house: the drive goes past its doors on their north side, not up to them.
 - Trims and doors take the nearest of the shared palettes.
 
 ## Guessed
