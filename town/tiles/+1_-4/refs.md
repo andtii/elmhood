@@ -1,4 +1,4 @@
-# Tile +1_-4: the 9-hole Älmhult Discgolfpark and Radhusvägen's south end
+# Tile +1_-4: the 9-hole Älmhult Discgolfpark, Radhusvägen's south end and Dalgatan
 
 ## The disc golf course
 
@@ -83,3 +83,58 @@ from the left as seen from the street.
 - `w1409347779`'s front and garage, behind its hedge, and how the way in to `…785` goes from the lane.
 - The backs of all of them, and most side walls.
 - The left half of `w1409339850`'s front and the right half of `w1409339861`'s and `…860`'s, behind hedges and trees.
+
+# Dalgatan
+
+Houses with rooms in the roof over a cellar, as north of here (tile +1_-3): the east side with the long side to the street,
+the west side with the gables to it.
+
+## Sources
+
+- Google Street View, looked at in the browser on 2026-12-22 from Dalgatan: pictures from May 2026. Nothing was downloaded,
+  traced or committed (AGENTS.md, section 5). Colours and lengths are by eye.
+- Outlines: OpenStreetMap. Walls' and roofs' heights: Lantmäteriet's laser for `w1409229447`, and in part for `w1409229448` and
+  `w1409229449`, whose walls it took lower than they are seen; the others by eye.
+
+## Seen
+
+| Building | What it is |
+|---|---|
+| `w1409229448`, garage `w1409239440` | The east side from the north: pale yellow render, dark tiles, a white door in the middle; the garage of yellow boards under a flat roof |
+| `w1409229447`, garage `w1409239441` | Red-orange brick, dark grey tiles, black trim, a varnished wooden door; the garage black |
+| `w1409229449` | Whitish brick, grey boards in the gables, brown tiles; the garage built on at the back |
+| `w1409229451`, garage `w1409239442` | White brick, dark grey tiles, a black door |
+| `w1409229452`, garage `w1409239443` | White brick, black boards in the gables, red-brown tiles, a gabled porch on dark posts |
+| `w1409228006` | The west side from the north: white render, red tiles, a tall window alone in the gable, a blue door in the north wall |
+| `w1409228007`, carport `w1409228008` | Pale brick, pale boards in the gable, black-grey tiles, a wide dormer and a white porch to the south |
+
+## The gardens towards the street
+
+| Building | Along the street | Drive | In front of the house |
+|---|---|---|---|
+| `w1409229448` | low mossy concrete wall 0.3 m, a gap for the path | north side, 4 m, gravel | lawn, slabs to the steps, a pollarded tree |
+| `w1409229447` | hedge 1.2 m with a gap | north side, 4.5 m, gravel | lawn, slabs to the steps, clipped bushes, a lilac |
+| `w1409229449` | grey board fence 1.3 m with a gap | north side, 7 m, asphalt | lawn, hedges along both sides |
+| `w1409229451` | hedge 1.1 m | north side, 7.5 m, gravel | shrubs and lawn, two pollarded trees |
+| `w1409229452` | open lawn | north side, 6 m, asphalt | a small tree, a round shrub, white pickets to the south |
+| `w1409228006` | open lawn, a tall thuja hedge to the south | north side, gravel | a fruit tree |
+| `w1409228007` | white fence of two lying boards 0.8 m, a gap south of the house | north side, 3.5 m, asphalt | lawn, a magnolia, a fruit tree |
+
+## Different from life
+
+- `w1409229451`'s door and window stand in a recess under the roof, behind a black railing: here they are in the wall, with steps.
+- `w1409229448`'s board screen by its south corner, the glazed rooms at the backs, `w1409229447`'s balcony in the south gable and
+  the steps' railings are left out.
+- The asphalt before `w1409229452`, where a lawn is in life, lies in tile +0_-4 and goes when that tile's houses are done.
+- `w1409229451`'s hedge ends 2 m before the neighbour's drive: the plots are cut a little differently here.
+
+## Guessed
+
+- `w1409228007`'s door: it is under the porch, out of sight; its place and colour are a guess.
+- The walk from the drive to `w1409229451`'s steps: the way there is behind the planting.
+- On Radhusvägen: a paved walk from the drive to the doors of `w1409339857` and `w1409242432`, and a gap in `w1409347785`'s fence with slabs to its door.
+- How far each stretch of a garden's edge runs, and the sizes of trees and shrubs.
+
+## Not seen from the street: a photo would tell
+
+- The backs of all of them, and the south walls of `w1409229447`, `…448` and `…452`.
