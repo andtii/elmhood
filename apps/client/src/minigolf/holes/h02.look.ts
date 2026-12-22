@@ -58,7 +58,9 @@ export default look({
         let opacity = 1;
         k.each(({ ball, dt }) => {
             const under = ball.z < 0.1 && Math.hypot(ball.x - hub[0], ball.y + hub[2]) < 0.95;
-            opacity = T.MathUtils.damp(opacity, under ? 0.2 : 1, 15, dt);
+            // Several overlapping faces of the cap and bowl share the fade.
+            // Five layers at 4% give about 18% opacity together.
+            opacity = T.MathUtils.damp(opacity, under ? 0.04 : 1, 15, dt);
             if (opacity > 0.999) opacity = 1;
             fadeBowl(opacity);
         });
