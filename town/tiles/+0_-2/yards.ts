@@ -60,7 +60,7 @@ export const things: Placed<ThingKind>[] = [
     put('swing', 45.2, 447.4, E, 0.8), put('sandbox', 42.6, 451.4, 0.2, 0.5), put('playhouse', 46.4, 452.4, N, 0.6),
     // the yard of the blocks on Oxtorget
     put('sandbox', 52.2, 293.8, 0.2, 0.5), put('dryer', 44.6, 291.6, 0.5, 0.4), put('playhouse', 73.4, 294.6, S, 0.2), put('flowers', 64, 290.0, S, 0.9), put('bins', 41.2, 287.2, E, 0.5),
-    put('swing', 60, 338.6, S, 0.2), put('sandbox', 55, 343, 0.1, 0.5), put('dryer', 45, 329.4, 0.4, 0.5), put('dryer', 50.2, 330.6, 0.1, 0.9), put('beds', 41.2, 341, E, 0.3),
+    put('swing', 60, 338.6, S, 0.2), put('sandbox', 54.2, 345.6, 0.1, 0.5), put('dryer', 45, 329.4, 0.4, 0.5), put('dryer', 50.2, 330.6, 0.1, 0.9), put('beds', 41.2, 341, E, 0.3),
     // no. 28
     put('woodpile', 85.4, 392.2, S, 0.7), put('dryer', 67, 392.0, 0.3, 0.2), put('beds', 69.2, 400.4, W, 0.6), put('flowers', 78, 406.2, S, 0.2), put('bush', 90.6, 400.4, 0, 0.4), put('mailbox', 74.6, 407.2, S, 0.1),
     // Elmiersgården's court
@@ -78,7 +78,7 @@ export const things: Placed<ThingKind>[] = [
 /** Out from May to September. */
 export const summerThings: Placed<ThingKind>[] = [
     put('table', 25.0, 473.6, S, 0.6, 0.8), put('table', 57.4, 455.2, S, 0.3, 0.8), put('table', 58, 477.2 - 0.6, S, 0.2, 0.7), put('table', 42.6, 432.2, S, 0.8, 0.8), put('table', 28.6, 494, W, 0.5, 0.8),
-    put('table', 67, 333, S, 0.7), put('table', 63.6, 293.2, S, 0.9),
+    put('table', 57.4, 333.8, S, 0.7), put('table', 63.6, 293.2, S, 0.9),
     put('table', 137.6, 401.6, 0.4, 0.95), put('table', 140.2, 406.2, 0.4, 0.6),
     put('table', 194, 365.6, E, 0.9), put('table', 197, 378.4, E, 0.6), put('table', 222.6, 387.2, E, 0.95), put('table', 229.4, 388.4, E, 0.7),
     put('table', 125.2, 441.4, E, 0.9), put('table', 125.8, 446.2, E, 0.9), put('table', 81, 391.4, S, 0.3, 0.8), put('table', 116.6, 461.6, W, 0.6, 0.9), put('table', 112.4, 493.4, E, 0.8, 0.9),

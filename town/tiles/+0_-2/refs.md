@@ -13,3 +13,6 @@ places are roughly right.
 
 Guessed: everything in the yards behind the houses, the benches, bins and bicycle stands, the notice
 board by the chapel, the hotel's sign and garden, what the antique shop puts out in summer.
+
+The two small eight-sided houses behind the blocks (56, 341 and 65, 334) came with Lantmäteriet's buildings; the table and the
+sandpit, whose places are guesses, stand clear of them.
