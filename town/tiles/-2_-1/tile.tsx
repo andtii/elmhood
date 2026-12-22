@@ -5,7 +5,7 @@ import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import { HALLANDSBRON, axisAt, bridgeHeight, deckPoint } from '@elmhood/protocol';
-import { LocalFrame, MeshBuilder, bar, frameBox, spot, placeChance, type GenTile, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, bar, cylinder, disc, frameBox, shrubs, spot, placeChance, type GenTile, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { markingMaterial } from '../../../apps/client/src/world/ground/materials.ts';
@@ -16,7 +16,7 @@ import { BoardSheet, INK, keep, lorry, plate, through, word, type Board } from '
 import { Paint, against, inside, number, pointer, signpost, slatFence, type HeightAt, type P2 } from '../-2_+0/road.ts';
 
 export default component<TileLayerProps>((ctx) => {
-    const { heightAt, tile } = ctx.props;
+    const { heightAt, topAt, tile } = ctx.props;
     const root = new Group();
     root.name = 'hallandsvagen-west';
     const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: raised(heightAt, tile), month: Number(environment.date.slice(5, 7)) };
@@ -26,6 +26,7 @@ export default component<TileLayerProps>((ctx) => {
     gantry(b, boards);
     slatFence(b, [[-358, 10.8], [-354.5, 10.6], [-346, 11], [-338, 12.1], [-335, 12.8]]);
     cabinet(b, -373.2, 27.4);
+    yardIsland({ ...b, y: topAt });
 
     const signs = buildSigns({ ...tile, props: [] }, SIGNS);
     for (const p of signs?.posts ?? []) frameBox(b.solid, new LocalFrame(p.x, p.z, 0, p.y), -0.05, 0.05, -0.05, 0.05, -0.2, p.h, STEEL);
@@ -57,6 +58,22 @@ export default component<TileLayerProps>((ctx) => {
 });
 
 const STEEL = new Color('#8d9397'), CABINET = new Color('#8f988a'), CONCRETE = new Color('#a3a19b');
+
+/** The round island in the yard behind the offices: bushes in a ring round its hard middle, with a gap here and there. */
+function yardIsland(b: Yard) {
+    // the middle is level, over the highest of the ground under it
+    const round = Math.PI * 2, rim = Array.from({ length: 12 }, (_, k) => b.y(-342 + 3.6 * Math.cos((k * round) / 12), 156 + 3.6 * Math.sin((k * round) / 12)));
+    const f = new LocalFrame(-342, 156, 0, Math.max(...rim) + 0.04);
+    cylinder(b.m, f, 0, 0, 3.8, -0.6, 0, 0, round, CONCRETE, 24);
+    disc(b.m, f, 0, 0, 3.8, 0, 0, round, CONCRETE, 24);
+    for (const r of [4.9, 6.1, 7.5]) {
+        const n = Math.round((r * Math.PI * 2) / 1.35);
+        for (let k = 0; k < n; k++) {
+            const t = (k * Math.PI * 2) / n, p: P2 = [-342 + Math.cos(t) * r, 156 + Math.sin(t) * r];
+            if (Math.sin(t * 3 + 0.7) < 0.88) shrubs(b, p, p, 1, 0.8);
+        }
+    }
+}
 
 /** The ground, with the kerbed islands a kerb higher. */
 function raised(heightAt: HeightAt, tile: GenTile) {
