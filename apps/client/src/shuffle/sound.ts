@@ -1,25 +1,24 @@
-// Shuffleboard's sounds, made on the spot: the puck pushed off, steel on steel, a puck dropping
-// into the gutter. Through the soundscape's bus, as pool's (pool/sound.ts).
-import { ambienceBus } from '../ambience/bus.ts';
+import { synth } from '../ambience/synth.ts';
 
-function tock(freq: number, len: number, gain: number, type: OscillatorType = 'triangle') {
-    const { ac, master } = ambienceBus();
-    if (ac.state !== 'running' || gain < 0.002) return;
-    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    o.frequency.exponentialRampToValueAtTime(freq * 0.7, t + len);
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g).connect(master);
-    o.start(t); o.stop(t + len + 0.02);
-}
-
+const { tone, hiss } = synth({ tone: .002, hiss: .012 });
 export const shufSounds = {
-    /** pushed off, `p` 0..1 */
-    push(p: number) { tock(220, 0.12, 0.04 + 0.05 * p, 'sine'); },
-    /** puck on puck, closing at `v` m/s */
-    clack(v: number, g = 1) { tock(1900, 0.07, Math.min(0.2, 0.04 + v * 0.05) * g); tock(3100, 0.04, Math.min(0.1, 0.02 + v * 0.03) * g, 'square'); },
-    /** into the gutter or off the end */
-    drop(g = 1) { tock(140, 0.18, 0.1 * g, 'sine'); },
+    push(power: number) {
+        hiss(.22, .09 + .08 * power, 1050);
+        tone(215, .13, .06, 'triangle', 0, .56);
+    },
+    glide(speed: number) { hiss(.2, .043 * speed, 650 + speed * 950, .7, 0, .04); },
+    clack(v: number, g = 1) {
+        const gain = Math.min(.18, .04 + v * .06) * g;
+        tone(1930, .09, gain, 'triangle');
+        tone(3170, .055, gain * .65);
+        tone(530, .075, gain, 'sine', .007, .72);
+    },
+    drop(g = 1) {
+        tone(153, .19, .13 * g, 'triangle', 0, .56);
+        tone(102, .12, .07 * g, 'triangle', .095, .65);
+    },
+    glass() {
+        tone(1175, .42, .07);
+        tone(1760, .54, .045, 'sine', .085);
+    },
 };

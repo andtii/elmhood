@@ -4,8 +4,7 @@
 // shared clock, so everybody round the table sees the same shot and the balls come to rest where
 // the card says. On my turn by the table: X takes the cue; then the camera is over it, a drag
 // turns the aim, the power bar (or Space) pulls the cue back and letting go shoots.
-import { useThree } from '@sigx/three';
-import type { Scene, WebGLRenderer } from 'three';
+import { useTableRoom } from '../games/table/lazy.ts';
 import { gamepad } from '../court/moving.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
@@ -249,8 +248,7 @@ export function lampLit(m: MeshStandardMaterial, k: number) {
 }
 
 export const Pool = component((ctx) => {
-    const three = useThree();
-    let loading = false, module: Room | undefined, shown: Built | null = null;
+    const room = useTableRoom<Built, ReturnType<Room['room']>>(() => import('./room.ts'), poolNote);
     let entered = -1, players = 0, trigger = false, toggle = false;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
@@ -366,16 +364,8 @@ export const Pool = component((ctx) => {
         if (humans > players && players && mine?.kitchen && pool.aiming) takeCue(mine);
         players = humans;
         if (!mine && entered !== -1) { entered = -1; pool.rolling = false; }
-        if (pool.session && live.built && !module && !loading) {
-            loading = true;
-            void import('./room.ts').then(m => { module = m; }).catch(() => poolNote('Bordsvyn kunde inte laddas'));
-        }
-        const wanted = pool.session && module ? live.built : null;
-        if (shown !== wanted) {
-            view?.dispose();
-            shown = wanted;
-            view = wanted ? module!.room(three.gl as unknown as WebGLRenderer, three.scene as unknown as Scene, wanted) : undefined;
-        }
+        const shown = pool.session ? live.built : null;
+        view = room(shown);
         if (pool.aiming && mine && mine.turn === play.myId) {
             const pad = gamepad();
             const x = pad?.axes[0] ?? 0;
@@ -503,7 +493,7 @@ export const Pool = component((ctx) => {
         window.removeEventListener('keyup', up, true);
         window.removeEventListener('blur', blur);
         for (const [id, x] of built) drop(id, x);
-        view?.dispose(); view = undefined;
+        view = room(null);
         mat.dispose();
         live.built = null;
     });
