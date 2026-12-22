@@ -65,8 +65,8 @@ export { FOTBOLL } from './football.ts';
  *  a player gets up to speed slowly, keeps it when let go and stops with a hard turn of the edges. */
 export const HOCKEY: SportRules = {
     corner: 7, goalLine: 3.6, goalW: 1.83, goalH: 1.22, goalD: 1.0, team: 4,
-    speed: 7.2, sprint: 9.4, accel: 9, reach: 0.8,
-    shotMin: 15, shotMax: 34, passMax: 24, roll: 0.35, bounce: 0.82, shootFrom: 13,
+    speed: 7.8, sprint: 10.6, accel: 11, reach: 0.8,
+    shotMin: 18, shotMax: 36, passMax: 24, roll: 0.35, bounce: 0.82, shootFrom: 13,
     seconds: 300, overtime: 120,
     ball: 0.038, loft: 0.75, keeperReach: 0.8, keeperSpeed: 4.6,
     glide: 1.4,
@@ -236,10 +236,8 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         if (pad != null) person(m, s, pad, dt, false);
     }
     let tempo0 = 0.93, tempo1 = 0.93;
-    if (r.football || r.floorball) {
-        if (home && !away) tempo1 = pressTempo(m.score[0] - m.score[1]);
-        if (away && !home) tempo0 = pressTempo(m.score[1] - m.score[0]);
-    }
+    if (home && !away) tempo1 = pressTempo(m.score[0] - m.score[1]);
+    if (away && !home) tempo0 = pressTempo(m.score[1] - m.score[0]);
     // the computer
     for (let i = 0; i < m.p.length && home + away < m.p.length; i++) {
         const pl = m.p[i]!;
@@ -257,7 +255,7 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
             } else if (pl.wantPass) { pass(m, i, pl.face); pl.wantPass = false; }
         } else {
             pl.charge = -1; pl.wantShot = 0;
-            if (pl.wantTackle) { tackle(m, i, 0.45); pl.wantTackle = false; }
+            if (pl.wantTackle) { tackle(m, i); pl.wantTackle = false; }
         }
     }
     // timers, bodies, walls
@@ -266,8 +264,11 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         pl.x += pl.vx * dt; pl.y += pl.vy * dt;
     }
     for (let i = 0; i < m.p.length; i++) {
+        const a = m.p[i]!, min = BODY * 2;
         for (let j = i + 1; j < m.p.length; j++) {
-            const a = m.p[i]!, b = m.p[j]!, dx = b.x - a.x, dy = b.y - a.y, min = BODY * 2;
+            const b = m.p[j]!, dx = b.x - a.x;
+            if (Math.abs(dx) >= min) continue;
+            const dy = b.y - a.y;
             const d2 = dx * dx + dy * dy;
             if (d2 < min * min && d2 > 1e-12) {
                 const d = Math.sqrt(d2);
@@ -296,17 +297,29 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         }
         // taking it
         if (b.h < (r.floorball ? .18 : .45)) {
-            let best = -1, bd = 0.42;
+            let best = -1, bd = r.glide ? .54 : .42;
             for (let i = 0; i < m.p.length; i++) {
                 const pl = m.p[i]!;
                 if (pl.cool > 0 || pl.stun > 0) continue;
                 if (Math.abs(b.x - pl.x) > r.reach + bd || Math.abs(b.y - pl.y) > r.reach + bd) continue;
                 const s = stick(r, pl), d = hyp(b.x - s.x, b.y - s.y), rel = hyp(b.vx - pl.vx, b.vy - pl.vy);
-                if (d < bd && rel < ((r.football || r.floorball) && b.h === 0 ? 20 : 14)) { bd = d; best = i; }
+                if (d < bd && rel < (b.h === 0 ? (r.glide ? 26 : 20) : 14)) { bd = d; best = i; }
             }
             if (best >= 0) {
+                const receiver = m.p[best]!;
+                const oneTimer = r.glide && b.last !== best && teamOf(m, b.last) === receiver.team &&
+                    b.h === 0 && hyp(b.vx, b.vy) > 5;
                 b.owner = best; b.last = best; b.by = -1;
-                m.events.push({ k: 'take', team: m.p[best]!.team, who: best });
+                m.events.push({ k: 'take', team: receiver.team, who: best });
+                if (oneTimer) {
+                    const seat = seatAt(m, best);
+                    const gx = goalX(r, receiver.team);
+                    if (seat >= 0 && m.prevA[seat] && Math.abs(gx - receiver.x) < r.shootFrom &&
+                        (gx - receiver.x) * gx > 0) {
+                        receiver.face = atan2(-receiver.y, gx - receiver.x);
+                        shoot(m, best, .72);
+                    }
+                }
             }
         }
     }
@@ -342,7 +355,7 @@ function person(m: Match, s: number, pad: Pad, dt: number, ahead: boolean) {
     const sprint = (pad.b & SPRINT) !== 0 && pl.stamina > 0.05;
     // Hold the main button without steering to chase and then turn towards
     // goal. As soon as the stick moves it takes over, including during a shot.
-    if ((r.football || r.floorball) && a && len < 0.1) {
+    if (a && len < 0.1) {
         const mine = m.ball.owner === i;
         const dx = (mine ? goalX(r, side) : m.ball.x) - pl.x;
         const dy = (mine ? 0 : m.ball.y) - pl.y;
@@ -350,14 +363,14 @@ function person(m: Match, s: number, pad: Pad, dt: number, ahead: boolean) {
         drive(m, pl, dx / distance, dy / distance, r.speed, dt, true);
     } else drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
     if (m.ball.owner === i) {
-        if (pressA || ((r.football || r.floorball) && a && pl.charge < 0)) pl.charge = 0;
+        if (a && pl.charge < 0) pl.charge = 0;
         if (pl.charge >= 0 && a) chargeShot(r, pl, dt);
         if (relA && pl.charge >= 0) shoot(m, i, pl.charge, ahead);
-        if (r.floorball ? b && m.ball.owner === i : pressB) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face, !!r.football && sprint);
+        if ((r.floorball ? b : pressB) && (r.football || m.ball.owner === i)) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face, !r.floorball && sprint);
     } else {
         pl.charge = -1;
-        if (pressA && !((r.football || r.floorball) && m.ball.owner < 0 && hyp(m.ball.x - pl.x, m.ball.y - pl.y) < 3)) m.ctl[s] = nearestTo(m, side, m.ball.x, m.ball.y, i);
-        if (pressB && !ahead) tackle(m, i, 0.7);
+        if (pressA && !(m.ball.owner < 0 && (r.glide || hyp(m.ball.x - pl.x, m.ball.y - pl.y) < 3))) m.ctl[s] = nearestTo(m, side, m.ball.x, m.ball.y, i);
+        if (pressB && !ahead) tackle(m, i);
     }
 }
 
@@ -540,7 +553,7 @@ export function shotAngle(x: number, y: number, face: number, gx: number, hw: nu
 }
 
 function chargeShot(r: TeamRules, pl: Player, dt: number) {
-    pl.charge = Math.min(1, pl.charge + dt / (r.floorball ? .42 : .8));
+    pl.charge = Math.min(1, pl.charge + dt / (r.floorball ? .42 : r.glide ? .58 : .8));
 }
 
 function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
@@ -550,7 +563,7 @@ function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
     const by = seatAt(m, i);
     const placed = r.football && by >= 0;
     m.curl = placed ? bend(pl.y, charge) : 0;
-    if (!placed && !straight && !(r.floorball && by >= 0)) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
+    if (!straight && by < 0) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
     const v = r.shotMin + (r.shotMax - r.shotMin) * charge;
     b.owner = -1; b.last = i; b.by = by;
     b.vx = cos(dir) * v + pl.vx * 0.3; b.vy = sin(dir) * v + pl.vy * 0.3;
@@ -559,7 +572,7 @@ function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
         const flight = Math.min(0.85, Math.abs(gx - pl.x) / v);
         b.vy = sin(dir) * v - m.curl * flight * 0.5;
     }
-    b.h = 0.05; b.vh = r.floorball ? .35 + charge * 4 : placed ? 1 + charge * 4.7 : (0.6 + charge * (1.2 + (straight ? 0.8 : rnd(m) * 1.6))) * r.loft;
+    b.h = 0.05; b.vh = r.glide ? .25 + 3.8 * charge : r.floorball ? .35 + charge * 4 : placed ? 1 + charge * 4.7 : (0.6 + charge * (1.2 + (straight ? 0.8 : rnd(m) * 1.6))) * r.loft;
     pl.charge = -1; pl.cool = 0.35;
     m.events.push({ k: 'shot', team: pl.team, who: i });
 }
@@ -585,15 +598,22 @@ export function passTarget(players: readonly { x: number; y: number }[], i: numb
     return best;
 }
 
-function pass(m: Match, i: number, want: number, through = false) {
+function pass(m: Match, i: number, want: number, special = false) {
     const r = m.rules, pl = m.p[i]!, b = m.ball;
     const best = passTarget(m.p.map((q) => ({ x: q.x, y: q.y })), i, want);
     if (best < 0) return;
     const q = m.p[best]!, d = hyp(q.x - pl.x, q.y - pl.y);
-    const v = clamp((r.floorball ? 9 : 6) + d * 1.1, 7, r.passMax), lead = d / v;
+    const bank = special && r.glide !== undefined;
+    const through = special && r.football;
+    const v = bank ? r.passMax : clamp((r.glide ? 11 : r.floorball ? 9 : 6) + d * 1.1, 7, r.passMax);
+    const lead = d / v;
     const run = through ? (pl.team === 0 ? 1 : -1) * 3 : 0;
     const tx = through ? clamp(q.x + q.vx * lead + run, 1 - r.len / 2, r.len / 2 - 1) : q.x + q.vx * lead;
-    const ty = q.y + q.vy * lead, dir = atan2(ty - pl.y, tx - pl.x);
+    const ty = q.y + q.vy * lead;
+    // Reflect the target across the chosen side, allowing for the speed
+    // lost normal to the boards. In the curved ends the rebound stays live.
+    const wall = bank ? Math.sign(sin(want) || pl.y || 1) * (r.wid / 2 - r.ball) : 0;
+    const dir = bank ? atan2(wall - b.y + (wall - ty) / r.bounce, tx - b.x) : atan2(ty - pl.y, tx - pl.x);
     const by = seatAt(m, i);
     b.owner = -1; b.last = i; b.by = by;
     b.vx = cos(dir) * v; b.vy = sin(dir) * v; b.h = 0; b.vh = 0;
@@ -602,16 +622,16 @@ function pass(m: Match, i: number, want: number, through = false) {
     m.events.push({ k: 'pass', team: pl.team, who: i });
 }
 
-function tackle(m: Match, i: number, chance: number) {
+function tackle(m: Match, i: number) {
     const r = m.rules, pl = m.p[i]!, b = m.ball;
     if (pl.tackleCool > 0 || pl.stun > 0) return;
     pl.tackleCool = 0.8;
     const o = b.owner;
     if (o < 0 || m.p[o]!.team === pl.team) return;
     const s = stick(r, pl);
-    if (hyp(b.x - s.x, b.y - s.y) > 0.8) return;
+    const distance = hyp(b.x - s.x, b.y - s.y); if (distance > 0.8) return;
     const c = m.p[o]!;
-    if (r.football || r.floorball ? hyp(b.x - pl.x, b.y - pl.y) < 1 : rnd(m) < chance) {
+    if (r.glide ? distance < .6 : hyp(b.x - pl.x, b.y - pl.y) < 1) {
         b.owner = -1; b.last = i; b.by = -1;
         b.vx = cos(pl.face) * 3.5 + c.vx * 0.3; b.vy = sin(pl.face) * 3.5 + c.vy * 0.3;
         c.cool = 0.6; c.stun = 0.25; c.charge = -1;
@@ -621,12 +641,13 @@ function tackle(m: Match, i: number, chance: number) {
     } else pl.stun = 0.45;
 }
 
-/** The player of side `t` nearest a point that nobody steers (`but` when there is none). */
-function nearestTo(m: Match, t: number, x: number, y: number, but = -1): number {
+/** The player of side `t` nearest a point, by default one nobody steers (`but` when there is none). */
+function nearestTo(m: Match, t: number, x: number, y: number, but = -1, includePeople = false): number {
     let best = but, bd = 1e9;
-    for (let i = 0; i < m.p.length; i++) {
+    const first = t * m.rules.team;
+    for (let i = first; i < first + m.rules.team; i++) {
+        if (i === but || (!includePeople && seatAt(m, i) >= 0)) continue;
         const q = m.p[i]!;
-        if (q.team !== t || i === but || seatAt(m, i) >= 0) continue;
         const d = hyp(q.x - x, q.y - y);
         if (d < bd) { bd = d; best = i; }
     }
@@ -640,11 +661,9 @@ function think(m: Match, i: number) {
     const carrier = b.owner, ours = carrier >= 0 && m.p[carrier]!.team === t;
     pl.run = false;
     const first = t * r.team, enemy = (1 - t) * r.team;
-    const mates: number[] = [];
-    for (let j = first; j < first + r.team; j++) mates.push(j);
     if (b.keep >= 0) {
         // a keeper holds it: ours spread out for the throw, theirs fall back
-        const k = mates.indexOf(i);
+        const k = i - first;
         if (b.keep === t) { pl.tx = own + s * (3 + k * 2.5); pl.ty = [r.wid * 0.3, -r.wid * 0.3, 0][k] ?? 0; }
         else { pl.tx = s * (r.len * 0.05 + k * 1.2); pl.ty = [r.wid * 0.25, -r.wid * 0.25, 0][k] ?? 0; }
         return;
@@ -656,10 +675,10 @@ function think(m: Match, i: number) {
             const f = m.p[j]!, distance = hyp(f.x - pl.x, f.y - pl.y);
             if (distance < open) { open = distance; near = f; }
         }
-        const angle = Math.abs(atan2(pl.y, s * (gx - pl.x)));
+        const angle = dG < r.shootFrom ? Math.abs(atan2(pl.y, s * (gx - pl.x))) : 1;
         const inFront = s * (gx - pl.x) > 0.4;
         if (inFront && dG < r.shootFrom && angle < 0.9 && (rnd(m) < 0.15 || (dG < 3.5 && rnd(m) < 0.5))) pl.wantShot = 0.35 + rnd(m) * 0.6;
-        else if (open < (r.football ? 2.2 : r.floorball ? 1.85 : 1.3) && rnd(m) < 0.4) pl.wantPass = true;
+        else if (open < (r.football ? 2.2 : r.floorball ? 1.85 : 2.8) && rnd(m) < 0.4) pl.wantPass = true;
         // on towards the slot in front of the goal, away from whoever comes
         const away = clamp(pl.y - (near.y - pl.y) * 0.8, -r.wid / 2 + 1, r.wid / 2 - 1);
         pl.tx = s * (r.len / 2 - r.goalLine - 2.4); pl.ty = away * 0.5;
@@ -676,34 +695,31 @@ function think(m: Match, i: number) {
             pl.run = true;
             return;
         }
-        const spots: [number, number][] = [
-            [clamp(c.x + s * 3, -maxX, maxX), -side * r.wid * 0.25],
-            [clamp(c.x - s * 3.2, -maxX, maxX), side * r.wid * 0.3],
-            [clamp(c.x + s * (r.football ? 7 : 5), -maxX, maxX), side * r.wid * (r.football ? 0.19 : 0.1)],
-        ];
-        const free = mates.filter((j) => j !== carrier);
-        const k = free.indexOf(i);
-        const [x, y] = spots[k] ?? spots[0]!;
-        pl.tx = x; pl.ty = clamp(y, -r.wid / 2 + 0.8, r.wid / 2 - 0.8);
+        const k = i - first - (i > carrier ? 1 : 0);
+        const slot = r.glide && s * (gx - c.x) < 8;
+        const ahead = k === 0 ? 3 : k === 1 ? -3.2 : 7;
+        pl.tx = slot ? gx - s * (k === 1 ? 10 : k === 0 ? 2.8 : 5)
+            : clamp(c.x + s * ahead, -maxX, maxX);
+        pl.ty = slot ? (k === 0 ? -side * 1.5 : k === 1 ? side * 4 : -side * 7)
+            : clamp(side * r.wid * (k === 0 ? -.25 : k === 1 ? .3 : .19), -r.wid / 2 + .8, r.wid / 2 - .8);
         pl.run = hyp(pl.tx - pl.x, pl.ty - pl.y) > 3;
         return;
     }
     if (carrier < 0) {
         // a loose ball: whoever of us is nearest goes for it, the others cover
         const lead = 0.35, bx = b.x + b.vx * lead, by = b.y + b.vy * lead;
-        const chaser = mates.reduce((a, j) => (hyp(m.p[j]!.x - bx, m.p[j]!.y - by) < hyp(m.p[a]!.x - bx, m.p[a]!.y - by) ? j : a), mates[0]!);
-        if (chaser === i || (seatAt(m, chaser) >= 0 && mates.filter((j) => j !== chaser)[0] === i && hyp(pl.x - bx, pl.y - by) < 3)) {
+        const chaser = nearestTo(m, t, bx, by, -1, true);
+        if (chaser === i || (seatAt(m, chaser) >= 0 && (chaser === first ? first + 1 : first) === i && hyp(pl.x - bx, pl.y - by) < 3)) {
             pl.tx = bx; pl.ty = by; pl.run = true;
             return;
         }
-        const k = mates.indexOf(i);
+        const k = i - first;
         pl.tx = own + s * (r.len * 0.18 + k * 1.5) + (b.x - own) * 0.35; pl.ty = b.y * 0.4 + (k % 2 ? 1.4 : -1.4);
         return;
     }
     // they have it: the nearest presses, the others mark their nearest
     const c = m.p[carrier]!;
-    const helpers = mates.filter((j) => seatAt(m, j) < 0);
-    const presser = helpers.reduce((a, j) => (hyp(m.p[j]!.x - c.x, m.p[j]!.y - c.y) < hyp(m.p[a]!.x - c.x, m.p[a]!.y - c.y) ? j : a), helpers[0] ?? i);
+    const presser = nearestTo(m, t, c.x, c.y);
     const gdx = own - c.x, gdy = -c.y, gd = hyp(gdx, gdy) || 1;
     if (presser === i) {
         pl.tx = c.x + (gdx / gd) * 0.7; pl.ty = c.y + (gdy / gd) * 0.7; pl.run = true;
@@ -711,10 +727,11 @@ function think(m: Match, i: number) {
         if (hyp(b.x - st.x, b.y - st.y) < 0.75 && pl.tackleCool === 0 && rnd(m) < 0.35) pl.wantTackle = true;
         return;
     }
-    const others: number[] = [];
-    for (let j = enemy; j < enemy + r.team; j++) if (j !== carrier) others.push(j);
-    const k = helpers.filter((j) => j !== presser).indexOf(i);
-    const mark = m.p[others[k] ?? others[0]!]!;
+    // Pair remaining computer defenders and opponents in shirt order.
+    let markIndex = enemy;
+    for (let j = first; j < i; j++) if (j !== presser && seatAt(m, j) < 0) markIndex++;
+    if (markIndex >= carrier) markIndex++;
+    const mark = m.p[markIndex]!;
     const mdx = own - mark.x, mdy = -mark.y, md = hyp(mdx, mdy) || 1;
     pl.tx = mark.x + (mdx / md) * 1.2; pl.ty = mark.y + (mdy / md) * 1.2;
 }

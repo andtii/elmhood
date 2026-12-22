@@ -101,6 +101,7 @@ export const Court = component((ctx) => {
     const field = new Group();
     const football = useTableRoom<Pitch, ReturnType<typeof surface>>(() => import('./football.ts'), console.warn, 'Gräset kunde inte laddas');
     const floorball = useTableRoom<Pitch, ReturnType<typeof import('./innebandy.ts').room>>(() => import('./innebandy.ts'), console.warn, 'Hallen kunde inte laddas');
+    const hockey = useTableRoom<Pitch, ReturnType<typeof import('./hockey.ts').room>>(() => import('./hockey.ts'), console.warn, 'Isen kunde inte laddas');
     let pitch: Pitch | null = null, view: ReturnType<typeof surface> | undefined;
     let shown: Frame | undefined;
     field.visible = false;
@@ -128,14 +129,14 @@ export const Court = component((ctx) => {
     let figs: Figure[] = [];
     let keepers: Figure[] = [];
     let castFor = '';
-    ctx.onUnmounted(() => { courtEvents.on = () => {}; football(null); floorball(null); dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
+    ctx.onUnmounted(() => { courtEvents.on = () => {}; football(null); hockey(null); floorball(null); dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
     let fieldBoard: Board | null = null;
     let floor = 0;
 
     /** The ball for a sport, drawn a little larger than it plays, to be seen from the camera. */
     function ballFor(sp: Sport, r: TeamRules) {
         ball.geometry.dispose();
-        ballR = r.ball * (sp.ball.puck ? 2.8 : sp.ball.patches ? 1.55 : 2.25);
+        ballR = r.ball * (sp.ball.puck ? 4.7 : sp.ball.patches ? 1.55 : 2.25);
         ball.geometry = sp.ball.puck ? puckGeometry(ballR, sp.ball.colour) : ballGeometry(ballR, sp.ball.colour, sp.ball.patches);
         ballMat.emissive.set(sp.ball.puck ? '#000000' : sp.ball.patches ? '#48483c' : '#a9b5b5');
         ballLift = sp.ball.puck ? ballR * 0.33 : ballR;
@@ -178,7 +179,8 @@ export const Court = component((ctx) => {
             const who = people.get(i);
             const person = who !== undefined ? lookFor(who, String(who)) : null;
             const look = inKit(person ?? lookFromSeed(`${sp.kind}-${t}-${i}`), t);
-            const a = makeKullerAvatar(look, undefined, i * 0.13);
+            if (rules.glide) look.style = 'buzz'; // hair stays inside the helmet
+            const a = makeKullerAvatar(look, undefined, i * 0.13, false, undefined, rules.glide ? t : undefined);
             const stick = hall ? new Group() : sp.stick ? makeStick(t) : null;
             if (hall) stick!.add(hall.kit(false));
             if (stick) a.group.add(stick);
@@ -193,7 +195,7 @@ export const Court = component((ctx) => {
         }
     }
 
-    /** Puts a figure at its spot. On skates (`skate`) it strides long and slow and glides: a walk at under half the pace. */
+    /** Puts a figure at its spot. On skates (`skate`) it strides long and slow and glides: with alternating pushes. */
     function place(f: Figure, x: number, y: number, face: number, dt: number, skate = false) {
         const d = Math.hypot(x - f.px, y - f.py);
         const v = dt > 0 ? Math.min(12, d / dt) : 0;
@@ -201,7 +203,7 @@ export const Court = component((ctx) => {
         f.px = x; f.py = y;
         f.group.position.set(x, 0, y);
         f.group.rotation.y = -face - Math.PI / 2;
-        if (skate) { f.update(dt, f.speed * 0.4, f.speed > 0.3 ? 'walk' : 'idle', 0); return; }
+        if (skate) { f.update(dt, f.speed, 'skate', 0); return; }
         const anim = f.speed > 3.2 ? 'run' : f.speed > 0.3 ? 'walk' : 'idle';
         f.update(dt, f.speed, anim, 0);
     }
@@ -252,7 +254,7 @@ export const Court = component((ctx) => {
         const now = performance.now();
         const live = courtFrame(Math.min(dt, 0.1), now);
         if (!live) {
-            if (field.visible) { field.visible = false; dropCast(); football(null); view = floorball(null); pitch = null; }
+            if (field.visible) { field.visible = false; dropCast(); football(null); hockey(null); view = floorball(null); pitch = null; }
             courtView.on = false; camInit = false;
             return;
         }
@@ -269,10 +271,12 @@ export const Court = component((ctx) => {
         }
         const g = play.games.find((q) => q.players.includes(play.myId) && q.board === board.id);
         const bc = built.get(board.id);
-        if (!(rules.football || rules.floorball) || !bc) pitch = null;
+        if (!bc) pitch = null;
         else if (pitch?.mesh !== bc.mesh) pitch = { ...bc, field, court: c };
         const grass = football(rules.football ? pitch : null);
-        const hall = floorball(rules.floorball ? pitch : null);
+        const gym = floorball(rules.floorball ? pitch : null);
+        const ice = hockey(rules.glide ? pitch : null);
+        const hall = gym ?? ice;
         view = grass ?? hall;
         shown = frame;
         cast(frame, rules, g?.id ?? -1, sp, hall);
@@ -304,8 +308,13 @@ export const Court = component((ctx) => {
 
         if (view) {
             view.ripple(dt);
-            ball.rotation.z -= frame.ball.vx * dt / ballR;
-            ball.rotation.x += frame.ball.vy * dt / ballR;
+            if (ice) {
+                ball.rotation.set(0, 0, 0);
+                ice.skid(frame, frame.ctl[courtSeats.mine] ?? -1, dt);
+            } else {
+                ball.rotation.z -= frame.ball.vx * dt / ballR;
+                ball.rotation.x += frame.ball.vy * dt / ballR;
+            }
             keepers.forEach((f, t) => {
                 view!.fx.keeper(t, f.group);
                 if (hall) {
@@ -322,6 +331,7 @@ export const Court = component((ctx) => {
 
         // a ring under each person's player: ours white, our teammates' green, the others' blue; the
         // wind-up round ours
+        ringMe.color.set(ice ? '#ec2847' : RING_ME);
         const seats = [courtSeats.mine];
         frame.on.forEach((on, k) => { if (on && k !== courtSeats.mine) seats.push(k); });
         for (let r = 0; r < rings.length; r++) {
@@ -347,9 +357,9 @@ export const Court = component((ctx) => {
             lead = view.fx.update(frame, rules, frame.ctl[courtSeats.mine] ?? -1, direction, dt);
         }
         const narrow = Math.min(1, Math.max(0, 1.5 - innerWidth / innerHeight));
-        const limit = hall ? 3 + narrow * 3 : rules.len * (big ? .38 : .32);
-        const follow = hall ? (hall.fx.reduced ? narrow * .8 : .32 + narrow * .48) : .8;
-        const aimX = frame.ball.x * follow + lead * frame.ball.vx * (hall ? .35 : 1);
+        const limit = gym ? 3 + narrow * 3 : rules.len * (ice ? .32 + narrow * .1 : big ? .38 : .32);
+        const follow = ice ? .76 + narrow * .17 : gym ? (gym.fx.reduced ? narrow * .8 : .32 + narrow * .48) : .8;
+        const aimX = frame.ball.x * follow + lead * frame.ball.vx * (gym ? .35 : 1);
         const targetX = Math.max(-limit, Math.min(limit, aimX));
         const across = rules.wid * (view ? .36 : .25);
         const targetY = big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
@@ -361,11 +371,11 @@ export const Court = component((ctx) => {
         let back = big ? camY + 13 + rink : rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = big ? 12 + rink : Math.max(7, rules.len * 0.45);
         if (view) {
             // Keep the near touchline and a second passing option on narrow screens.
-            up += narrow * 6 + (hall ? 2 : 0);
+            up += narrow * 6 + (ice ? 3 : gym ? 2 : 0);
             back += narrow * 5 - 2;
         }
         // In a hall stay under its roof and inside its wall.
-        const room = c.camera;
+        const room = ice ? undefined : c.camera;
         if (room) { back = Math.min(back, room.back); up = Math.min(up, room.up); }
         const p = courtPoint(c, camX, back), a = courtPoint(c, camX, camY);
         camPos.set(p.x, floor + up, p.z);

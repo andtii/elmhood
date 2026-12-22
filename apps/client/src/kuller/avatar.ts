@@ -24,7 +24,7 @@ import { lake } from '../swim/state.ts';
 import { Torch } from '../flashlight/gear.ts';
 
 /** `costume`: a suit over the figure for a day's event (costume.ts). */
-export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume): Avatar & { bones: ReturnType<typeof buildFigure>['bones'] } {
+export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume, hockeySide?: number): Avatar & { bones: ReturnType<typeof buildFigure>['bones'] } {
     const g = new Group();
     const fig = buildFigure(look, child, costume);
     g.add(fig.mesh);
@@ -75,7 +75,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         const selfie = a === 'selfie' && !!name;
         if (held || selfie) (held ??= new Phone(fig.bones[FB.handR], fig.dims.k)).show(selfie);
         if (gear || tp.jog > 0.01 || tp.ski > 0.01) (gear ??= new TrackGear(fig.bones, fig.dims)).update(tp);
-        if (skates || tp.skate > 0.01) (skates ??= new SkateGear(fig.bones, fig.dims, seed)).update(tp, dt, speed);
+        if (skates || tp.skate > 0.01) (skates ??= new SkateGear(fig.bones, fig.dims, seed, hockeySide)).update(tp, dt, speed);
         if (pulka || tp.sled > 0.01) (pulka ??= new SledGear(fig.bones, fig.dims)).update(tp.sled);
         // the mug: out while drinking, tipped towards the face at the top of a sip; "ahh" after
         const beer = anim.beer;

@@ -1,0 +1,16 @@
+.ct-bar.ct-ice, .ct-tip.ct-ice, .ct-end.ct-ice {
+    color: #ebfdff;
+    border-radius: 4px;
+    background: linear-gradient(110deg, #081637 36%, #143361 36% 72%, #0c2249 72%);
+    box-shadow: -4px 0 #f43c54, 4px 0 #56cfff, 0 5px 16px #04133273;
+    border-bottom: 2px solid #fff9;
+}
+.ct-ice .ct-clock { color: #9deaff; letter-spacing: .06em; }
+.ct-ice .ct-team { border-radius: 2px; transform: skew(-7deg); }
+.ct-ice .ct-score { font: italic 900 24px system-ui, sans-serif; }
+.ct-ice .ct-btn, .ct-ice .ct-b { color: #081637; background: #a0eaff; }
+.ct-ice .ct-s { background: #143361; }
+.ct-ice .ct-end-head, .ct-ice .ct-stats small { color: #a0eaff; }
+.ct-end.ct-ice { max-height: 94dvh; overflow-y: auto; }
+.ct-banner.ct-ice { top: 21%; font-size: clamp(24px, 4vw, 48px); font-style: italic; }
+.court-play .hall-name, .hud:has(.ct-end.ct-ice) .hall-name { display: none; }

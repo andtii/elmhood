@@ -6,17 +6,24 @@ import { action } from './action.ts';
 import type { BuiltCourt } from './build.ts';
 
 export type Pitch = BuiltCourt & { mesh: Mesh; field: Group; court: Court };
-export function surface(pitch: Pitch, map: Texture, goalH: number, boot: (event: TeamEvent) => boolean, hall = false) {
+export function surface(pitch: Pitch, map: Texture, goalH: number, boot: (event: TeamEvent) => boolean, hall = false, ice = false) {
     const { mesh, court, field } = pitch;
     const old = mesh.geometry, material = mesh.material, geo = old.clone();
     const pos = geo.getAttribute('position'), col = geo.getAttribute('color');
     const uv = new Float32BufferAttribute(new Float32Array(pos.count * 2), 2);
     const cs = Math.cos(court.yaw), sn = Math.sin(court.yaw);
     for (let i = 0; i < pos.count; i++) {
-        if (hall && col.getY(i) > col.getX(i) * 2 && pos.getY(i) < pitch.floor - .003) col.setXYZ(i, .09, .12, .17);
-        if (Math.abs(pos.getY(i) - pitch.floor) > .003 || col.getY(i) < col.getX(i) * 2) continue;
+        // Cut down only the near dasher in this view. A puck tight to the
+        // wall must stay visible. The collider and town keep the full height.
         const x = pos.getX(i) - court.x, z = pos.getZ(i) - court.z;
-        uv.setXY(i, .5 + (cs * x - sn * z) / court.len * 1008 / 1024, .5 - (sn * x + cs * z) / court.wid * 624 / 640);
+        const across = sn * x + cs * z;
+        if (ice && across > court.wid * .25 && pos.getY(i) > pitch.floor + .1) {
+            const cut = Math.min(1, (across / court.wid - .25) * 5);
+            pos.setY(i, pitch.floor + (pos.getY(i) - pitch.floor) * (1 - .9 * cut));
+        }
+        if (hall && col.getY(i) > col.getX(i) * 2 && pos.getY(i) < pitch.floor - .003) col.setXYZ(i, .09, .12, .17);
+        if (Math.abs(pos.getY(i) - pitch.floor) > .003 || (!ice && col.getY(i) < col.getX(i) * 2)) continue;
+        uv.setXY(i, .5 + (cs * x - sn * z) / court.len * 1008 / 1024, .5 - across / court.wid * 624 / 640);
         col.setXYZ(i, 1, 1, 1);
     }
     geo.setAttribute('uv', uv);
@@ -25,7 +32,7 @@ export function surface(pitch: Pitch, map: Texture, goalH: number, boot: (event:
         ? new MeshLambertMaterial({ map, vertexColors: true, emissive: '#031826' })
         : new MeshStandardMaterial({ map, vertexColors: true, roughness: 1, emissive: '#0c2116' });
     mesh.geometry = geo; mesh.material = turf;
-    const fx = action(field, hall);
+    const fx = action(field, hall, ice);
     const net = pitch.nets.geometry.getAttribute('position');
     const rest = net.clone();
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');

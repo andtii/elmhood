@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOCKEY, INNEBANDY, newMatch, step, type Match, type TeamRules } from '@elmhood/sports';
+import { A, B, SPRINT, HOCKEY, INNEBANDY, newMatch, step, type Match, type TeamRules } from '@elmhood/sports';
 import { NO_PAD, type Pad } from '@elmhood/gamekit';
 
 const rules: TeamRules = { ...HOCKEY, len: 56, wid: 26 };
@@ -72,4 +72,42 @@ describe('ice hockey', () => {
         for (let i = 0; i < 60; i++) step(m, [null, null], DT);
         expect(m.ball.vx).toBeGreaterThan(9);
     });
+});
+
+it('banks a sprint pass off the chosen side and back into play', () => {
+    const m = newMatch(rules, 8);
+    m.phase = 'play';
+    Object.assign(m.p[0]!, { x: 0, y: 9, face: Math.PI / 2 });
+    Object.assign(m.ball, { x: 0, y: 9.8, h: 0, owner: 0 });
+    step(m, [{ mx: 0, my: 1, b: SPRINT | B }], DT);
+    expect(m.events.some(e => e.k === 'pass')).toBe(true);
+    expect(m.ball.vy).toBeGreaterThan(0);
+    for (let n = 0; n < 30 && m.ball.vy > 0; n++) step(m, [NO_PAD], DT);
+    expect(m.events.some(e => e.k === 'board')).toBe(true);
+    expect(m.ball.vy).toBeLessThan(0);
+});
+
+it('one-times a moving teammate pass only in front of goal', () => {
+    for (const x of [18, 26]) {
+        const m = newMatch(rules, 8);
+        m.phase = 'play';
+        Object.assign(m.p[0]!, { x, y: 2, face: 0 });
+        Object.assign(m.ball, { x: x + .8, y: 2.2, vy: -12, h: 0, owner: -1, last: 1, by: 2 });
+        step(m, [{ ...NO_PAD, b: A }], DT);
+        expect(m.events.some(e => e.k === 'take')).toBe(true);
+        expect(m.events.some(e => e.k === 'shot')).toBe(x === 18);
+        if (x === 18) expect(m.ball.vx).toBeGreaterThan(28);
+        else expect(m.ball.owner).toBe(0);
+    }
+});
+
+it('keeps the shot when releasing and pressing pass in the same tick', () => {
+    const m = newMatch(rules, 8);
+    m.phase = 'play';
+    Object.assign(m.p[0]!, { x: 8, y: 1, face: 0 });
+    Object.assign(m.ball, { x: 8.8, y: 1, h: 0, owner: 0 });
+    step(m, [{ ...NO_PAD, b: A }], DT);
+    step(m, [{ ...NO_PAD, b: B }], DT);
+    expect(m.events.some(e => e.k === 'shot')).toBe(true);
+    expect(m.events.some(e => e.k === 'pass')).toBe(false);
 });

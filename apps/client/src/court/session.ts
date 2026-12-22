@@ -4,7 +4,7 @@
 // Follower). The layer (Court.tsx) draws it; the HUD (CourtHud.tsx) shows it; the player
 // (Player.tsx) stands still and hands the camera over while it is on.
 import { signal } from 'sigx';
-import { isMatch, type Board, type ClientMessage, type GameInfo, type MatchOutMsg } from '@elmhood/protocol';
+import { isMatch, type Board, type ClientMessage, type GameInfo, type GameKind, type MatchOutMsg } from '@elmhood/protocol';
 import { Follower, readFrame, type Pad } from '@elmhood/gamekit';
 import { A, B, SPRINT, TEAM_GAMES, TeamPlay, sized, type TeamEvent, type TeamRules } from '@elmhood/sports';
 import { BOARDS } from '../games/boards.ts';
@@ -20,7 +20,7 @@ import { sendPad } from '../games/sendPad.ts';
 /** What the HUD shows. `seat`: the side we play (seat % 2); `two`: another person plays too. */
 export const court = signal({
     on: false,
-    kind: '' as string,
+    kind: 'innebandy' as GameKind,
     name: '',
     seat: 0,
     two: false,
@@ -83,7 +83,7 @@ function onKey(e: KeyboardEvent) {
 const mouse = new Set<number>();
 function mouseAction(e: MouseEvent) {
     if (e.type === 'mouseup') { mouse.delete(e.button); return; }
-    if (court.kind === 'hockey' || live?.ended || (e.target as HTMLElement)?.closest('button,input,a')) return;
+    if (live?.ended || (e.target as HTMLElement)?.closest('button,input,a')) return;
     if (e.type === 'contextmenu') e.preventDefault();
     else mouse.add(e.button);
 }
@@ -151,8 +151,8 @@ function happened(events: TeamEvent[], seat: number) {
         if (team && (e.k === 'shot' || e.k === 'save')) team[e.k]++;
         if (e.k === 'goal') banner('MÅL!', e.team ?? -1, 2.4);
         else if (e.k === 'ot') banner('Sudden death!', -1, 2.2);
-        else if (e.k === 'post' && court.kind !== 'hockey') banner('Stolpen!', -1, .7);
-        else if (e.k === 'save' && (court.kind !== 'hockey' || Math.random() < 0.3)) banner('Räddning!', e.team ?? -1, 1);
+        else if (e.k === 'post') banner('Stolpen!', -1, .7);
+        else if (e.k === 'save') banner('Räddning!', e.team ?? -1, 1);
     }
     if (events.length) courtEvents.on(events, seat);
 }

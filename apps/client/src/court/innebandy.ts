@@ -1,10 +1,10 @@
 import * as T from 'three';
 import { INNEBANDY, type TeamEvent } from '@elmhood/sports';
 import { Model, pine } from '../world/model.ts';
-import { halo, print } from '../games/table/print.ts';
-import { showRoom } from '../games/table/room.ts';
+import { print } from '../games/table/print.ts';
+import { indoor } from './indoor.ts';
 import { synth } from '../ambience/synth.ts';
-import { surface, type Pitch } from './pitch.ts';
+import type { Pitch } from './pitch.ts';
 import './innebandy.css';
 
 const { hiss, tone } = synth({ tone: .003, hiss: .002 });
@@ -87,64 +87,18 @@ function gym() {
     return m.mesh();
 }
 
-function gear(keeper: boolean) {
+function blade() {
     const m = new Model();
-    if (keeper) {
-        for (const side of [-1, 1]) {
-            m.oval('#142436', [side * .19, .48, -.16], [.19, .2, .28]);
-            m.oval('#47bdb9', [side * .19, .51, -.355], [.16, .15, .09]);
-            m.oval('#142436', [side * .38, .84, -.12], [.12, .14, .14]);
-        }
-        m.oval('#152e41', [0, 1.57, .025], [.3, .31, .3], undefined, 1);
-        m.oval('#293746', [0, 1.53, -.215], [.25, .22, .1]);
-        for (let i = -2; i <= 2; i++) {
-            m.stick('#e3ebe3', [-.21, 1.51 + i * .06, -.31], [.21, 1.51 + i * .06, -.31], .012);
-            m.stick('#e3ebe3', [i * .08, 1.35, -.31], [i * .08, 1.68, -.31], .01);
-        }
-    } else {
-        m.stick('#f8ffff', [.2, .8, -.14], [.14, .06, -.55], .024);
-        m.stick('#112438', [.2, .8, -.14], [.18, .58, -.26], .035);
-        for (const y of [.022, .093]) {
-            m.stick('#5affca', [.15, y, -.55], [-.13, y, -.57], .02);
-            m.stick('#5affca', [-.13, y, -.57], [-.21, y + .04, -.53], .02);
-        }
-        for (let j = -2; j < 3; j++) m.stick('#5affca', [j * .066, .02, -.56], [j * .066, .09, -.56], .014);
+    m.stick('#f8ffff', [.2, .8, -.14], [.14, .06, -.55], .024);
+    m.stick('#112438', [.2, .8, -.14], [.18, .58, -.26], .035);
+    for (const y of [.022, .093]) {
+        m.stick('#5affca', [.15, y, -.55], [-.13, y, -.57], .02);
+        m.stick('#5affca', [-.13, y, -.57], [-.21, y + .04, -.53], .02);
     }
+    for (let j = -2; j < 3; j++) m.stick('#5affca', [j * .066, .02, -.56], [j * .066, .09, -.56], .014);
     return m.mesh();
 }
 
 export function room(gl: T.WebGLRenderer, town: T.Scene, pitch: Pitch) {
-    const { mesh, nets, field } = pitch;
-    const parent = field.parent!;
-    const hall = new T.Scene();
-    hall.name = 'courts';
-    hall.background = new T.Color('#bfe9f3');
-    const light = new T.DirectionalLight('#fff0d6', 1.75);
-    light.position.set(-4, 9, 3);
-    const shell = gym(), mask = gear(true), blade = gear(false);
-    hall.add(mesh, nets, field, new T.HemisphereLight('#f0ffff', '#ffdec6', 1.85), light);
-    field.add(shell);
-    const restore = showRoom(gl, town, hall);
-    const game = surface(pitch, vinyl(), INNEBANDY.goalH, clack, true);
-    const shade = new T.InstancedMesh(new T.PlaneGeometry(1.7, 1.25).rotateX(-Math.PI / 2),
-        new T.MeshBasicMaterial({ map: halo(), color: '#001828', transparent: true, depthWrite: false }), 8);
-    shade.frustumCulled = false;
-    field.add(shade);
-    const matrix = new T.Matrix4();
-    return {
-        ...game,
-        kit(keeper: boolean) { return (keeper ? mask : blade).clone(); },
-        shadow(i: number, x: number, z: number) {
-            shade.setMatrixAt(i, matrix.makeTranslation(x, .011, z));
-            if (i === 0) shade.instanceMatrix.needsUpdate = true;
-        },
-        dispose() {
-            restore();
-            game.dispose();
-            field.remove(shell, shade);
-            for (const part of [shell, mask, blade]) { part.geometry.dispose(); part.material.dispose(); }
-            shade.geometry.dispose(); shade.material.map?.dispose(); shade.material.dispose(); shade.dispose();
-            parent.add(field, mesh, nets);
-        },
-    };
+    return indoor(gl, town, pitch, INNEBANDY, vinyl(), gym(), blade(), clack);
 }

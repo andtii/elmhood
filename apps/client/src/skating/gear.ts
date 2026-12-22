@@ -62,12 +62,12 @@ export type SkatePose = { skate: number };
 export class SkateGear {
     private readonly skates: Mesh[] = [];
     private readonly helmet: Mesh;
-    private readonly collar: Mesh;
+    private readonly collar?: Mesh;
     /** each end of the scarf: its pieces, each hung on the one before */
     private readonly ends: Group[][] = [];
     private t: number;
 
-    constructor(bones: Bone[], private readonly dims: FigureDims, private readonly seed = 0) {
+    constructor(bones: Bone[], private readonly dims: FigureDims, private readonly seed = 0, hockeySide?: number) {
         const { k, top, R } = dims, s = Math.floor(seed * 997) % SCARVES.length, c = Math.floor(seed * 7919) % HELMETS.length;
         this.t = seed * 10;
         for (const bone of [FB.legR, FB.legL]) {
@@ -77,9 +77,11 @@ export class SkateGear {
             bones[bone].add(m);
             this.skates.push(m);
         }
-        this.helmet = new Mesh(helmet(dims, c), figureMaterial);
+        this.helmet = new Mesh(helmet(dims, hockeySide === undefined ? c : hockeySide === 0 ? 0 : 2), figureMaterial);
+        bones[FB.body].add(this.helmet);
+        if (hockeySide !== undefined) return;
         this.collar = new Mesh(collar(dims, s), figureMaterial);
-        bones[FB.body].add(this.helmet, this.collar);
+        bones[FB.body].add(this.collar);
         // two ends hanging from the back of the neck, a little apart
         const y = top - 0.53 * k + 0.01 * k - dims.hip;
         for (const side of [-1, 1]) {
@@ -106,6 +108,7 @@ export class SkateGear {
         const on = p.skate > 0.3;
         for (const m of this.skates) m.visible = on;
         this.helmet.visible = on;
+        if (!this.collar) return;
         this.collar.visible = on;
         for (const e of this.ends) e[0].visible = on;
         if (!on) return;
@@ -122,7 +125,7 @@ export class SkateGear {
     dispose() {
         for (const m of this.skates) m.removeFromParent();
         this.helmet.removeFromParent();
-        this.collar.removeFromParent();
+        this.collar?.removeFromParent();
         for (const e of this.ends) e[0].removeFromParent();
     }
 }
