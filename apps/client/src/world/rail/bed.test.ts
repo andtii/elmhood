@@ -1,11 +1,12 @@
 // The ballast's edge beside a track is steady: it lies on the ground, whatever the ground does.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { segDist } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
-import { rail, rank, type RailData, type RailEdge } from './railData.ts';
+import { nearestTrack, rail, rank, type RailData, type RailEdge } from './railData.ts';
 import type { Section } from './rails.ts';
-import { bedRow, bedSides, edgeSections, mappedAt } from './trackMesh.ts';
+import { aloneAlong, bedRow, bedSides, edgeSections, mappedAt } from './trackMesh.ts';
 
 const free = () => false;
 const edge = (id: string, x: number, y = 100): RailEdge => ({ id, way: id, from: `${id}a`, to: `${id}b`, kind: 'main', electrified: false, len: 60, pts: [[x, y, 0], [x, y, 60]] });
@@ -50,5 +51,25 @@ describe('a track\'s ballast', () => {
         expect(all).toBeGreaterThan(500);
         expect(through / all).toBeLessThan(0.02);
         expect(laid / all).toBeGreaterThan(0.5);
+    });
+
+    it('is the same with the short look-ups as with every one of them', () => {
+        let short = 0;
+        for (const e of rail.edges) {
+            const me = (o: RailEdge) => o === e, alone = aloneAlong(me, rail);
+            for (const s of edgeSections(e)) if (alone(s)) { short++; expect(bedSides(s, me, rail, free, true)).toEqual(bedSides(s, me, rail, free)); }
+        }
+        expect(short).toBeGreaterThan(300);
+    });
+
+    it('finds the nearest track as a look at every one does', () => {
+        const all = rail.edges.flatMap((e) => e.pts.slice(1).map((b, i) => ({ e, a: e.pts[i]!, b })));
+        let found = 0;
+        for (let k = 0; k < 600; k++) {
+            const { e, a } = all[(k * 7919) % all.length]!, x = a[0] + ((k * 37) % 200 - 100) / 10, z = a[2] + ((k * 53) % 200 - 100) / 10, max = [2.9, 3.4, 8.9, 12][k % 4]!, skip = (o: RailEdge) => k % 2 === 1 && o === e;
+            const d = Math.min(...all.filter((q) => !skip(q.e)).map((q) => segDist(x, z, [q.a[0], q.a[2]], [q.b[0], q.b[2]]))), near = nearestTrack(x, z, max, skip);
+            if (d > max) expect(near).toBeNull(); else { found++; expect(near!.d).toBeCloseTo(d, 9); }
+        }
+        expect(found).toBeGreaterThan(200);
     });
 });
