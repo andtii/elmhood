@@ -40,6 +40,7 @@ export function action(parent: Group, hall = false) {
                 }
             }
         },
+        get reduced() { return reduced.matches; },
         swing(i: number) {
             return i === striker ? Math.sin(kick * Math.PI / .28) : 0;
         },

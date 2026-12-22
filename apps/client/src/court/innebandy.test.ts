@@ -46,3 +46,10 @@ it('returns a low shot off the boards at playable speed', () => {
     expect(m.ball.vy).toBeLessThan(-9);
     expect(m.events.some(e => e.k === 'board')).toBe(true);
 });
+
+it('does not replace a released shot with a pass on the same step', () => {
+    const m = draw();
+    step(m, [{ ...NO_PAD, b: A }], 1 / 60);
+    step(m, [{ ...NO_PAD, b: B }], 1 / 60);
+    expect(m.events.map(e => e.k)).toEqual(['shot']);
+});

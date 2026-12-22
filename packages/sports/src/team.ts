@@ -46,7 +46,7 @@ export type SportRules = Omit<TeamRules, 'len' | 'wid'>;
 
 // How much time the computer gives a lone side on the ball. Both human
 // sides (or neither) always play at the normal tempo.
-export function pressTempo(margin: number): number {
+function pressTempo(margin: number): number {
     return clamp(0.9 + margin * 0.1, 0.72, 1.06);
 }
 
@@ -252,7 +252,7 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         if (m.ball.owner === i) {
             if (pl.wantShot > 0) {
                 if (pl.charge < 0) pl.charge = 0;
-                pl.charge = Math.min(1, pl.charge + dt / (r.floorball ? .42 : .8));
+                chargeShot(r, pl, dt);
                 if (pl.charge >= pl.wantShot) { shoot(m, i, pl.charge); pl.wantShot = 0; }
             } else if (pl.wantPass) { pass(m, i, pl.face); pl.wantPass = false; }
         } else {
@@ -351,9 +351,9 @@ function person(m: Match, s: number, pad: Pad, dt: number, ahead: boolean) {
     } else drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
     if (m.ball.owner === i) {
         if (pressA || ((r.football || r.floorball) && a && pl.charge < 0)) pl.charge = 0;
-        if (pl.charge >= 0 && a) pl.charge = Math.min(1, pl.charge + dt / (r.floorball ? .42 : .8));
+        if (pl.charge >= 0 && a) chargeShot(r, pl, dt);
         if (relA && pl.charge >= 0) shoot(m, i, pl.charge, ahead);
-        if (pressB || (r.floorball && b)) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face, !!r.football && sprint);
+        if (r.floorball ? b && m.ball.owner === i : pressB) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face, !!r.football && sprint);
     } else {
         pl.charge = -1;
         if (pressA && !((r.football || r.floorball) && m.ball.owner < 0 && hyp(m.ball.x - pl.x, m.ball.y - pl.y) < 3)) m.ctl[s] = nearestTo(m, side, m.ball.x, m.ball.y, i);
@@ -539,15 +539,20 @@ export function shotAngle(x: number, y: number, face: number, gx: number, hw: nu
     return dir;
 }
 
+function chargeShot(r: TeamRules, pl: Player, dt: number) {
+    pl.charge = Math.min(1, pl.charge + dt / (r.floorball ? .42 : .8));
+}
+
 function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
     const r = m.rules, pl = m.p[i]!, b = m.ball;
     const gx = goalX(r, pl.team), hw = r.goalW / 2;
     let dir = shotAngle(pl.x, pl.y, pl.face, gx, hw);
-    const placed = r.football && seatAt(m, i) >= 0;
+    const by = seatAt(m, i);
+    const placed = r.football && by >= 0;
     m.curl = placed ? bend(pl.y, charge) : 0;
-    if (!placed && !straight && !(r.floorball && seatAt(m, i) >= 0)) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
+    if (!placed && !straight && !(r.floorball && by >= 0)) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
     const v = r.shotMin + (r.shotMax - r.shotMin) * charge;
-    b.owner = -1; b.last = i; b.by = seatAt(m, i);
+    b.owner = -1; b.last = i; b.by = by;
     b.vx = cos(dir) * v + pl.vx * 0.3; b.vy = sin(dir) * v + pl.vy * 0.3;
     if (placed) {
         // Compensate for half the expected deflection at the goal line.

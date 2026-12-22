@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, MeshStandardMaterial, type Group, type Mesh, type Texture } from 'three';
+import { Float32BufferAttribute, MeshLambertMaterial, MeshStandardMaterial, type Group, type Mesh, type Texture } from 'three';
 import type { Court } from '@elmhood/protocol';
 import type { TeamEvent } from '@elmhood/sports';
 import type { Frame } from './frame.ts';
@@ -20,7 +20,10 @@ export function surface(pitch: Pitch, map: Texture, goalH: number, boot: (event:
         col.setXYZ(i, 1, 1, 1);
     }
     geo.setAttribute('uv', uv);
-    const turf = new MeshStandardMaterial({ map, vertexColors: true, roughness: hall ? .44 : 1, emissive: hall ? '#031826' : '#0c2116' });
+    // The gym's strip lights are baked into the vinyl.
+    const turf = hall
+        ? new MeshLambertMaterial({ map, vertexColors: true, emissive: '#031826' })
+        : new MeshStandardMaterial({ map, vertexColors: true, roughness: 1, emissive: '#0c2116' });
     mesh.geometry = geo; mesh.material = turf;
     const fx = action(field, hall);
     const net = pitch.nets.geometry.getAttribute('position');

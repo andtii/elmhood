@@ -353,8 +353,10 @@ export const Court = component((ctx) => {
             lead = view.fx.update(frame, rules, frame.ctl[courtSeats.mine] ?? -1, direction, dt);
         }
         const narrow = Math.min(1, Math.max(0, 1.5 - innerWidth / innerHeight));
-        const limit = 3 + narrow * 3;
-        const targetX = hall ? Math.max(-limit, Math.min(limit, frame.ball.x * (.32 + narrow * .48) + lead * frame.ball.vx * .35)) : Math.max(-rules.len * (big ? 0.38 : 0.32), Math.min(rules.len * (big ? 0.38 : 0.32), frame.ball.x * 0.8 + lead * frame.ball.vx));
+        const limit = hall ? 3 + narrow * 3 : rules.len * (big ? .38 : .32);
+        const follow = hall ? (hall.fx.reduced ? narrow * .8 : .32 + narrow * .48) : .8;
+        const aimX = frame.ball.x * follow + lead * frame.ball.vx * (hall ? .35 : 1);
+        const targetX = Math.max(-limit, Math.min(limit, aimX));
         const across = rules.wid * (view ? .36 : .25);
         const targetY = big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
         const k = camInit ? Math.min(1, dt * 3) : 1;
