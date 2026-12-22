@@ -1,6 +1,6 @@
-// The ball on a bangolf lane (pure, tested): a putt is worked out whole the moment it is hit, at
-// 240 steps a second, from the lie, the aim, the speed and the shared clock, so the client only plays
-// the path back and everybody sees the same. The ball rolls on a deck (course.ts), flies when the floor
+// The ball on a bangolf lane (pure, tested): a putt is worked out from the moment it is hit, at
+// 240 steps a second, from the lie, the aim, the speed and the shared clock, a stretch ahead of what is
+// shown of it, so the client only plays the path back and everybody sees the same. The ball rolls on a deck (course.ts), flies when the floor
 // goes from under it, or follows a ride; what it sets off on its way (switches) opens, closes and moves things.
 // Only what is in the hole and the shot decides: no chance, no time of the page's own.
 import type { Clock, Deck, Hole, Mover, P2, P3, Post, Ride, Throw, When, Zone } from './course.ts';
@@ -53,7 +53,7 @@ export type Shot = {
     holed: boolean;
     /** in the water, or over the edge: played again from where it was hit */
     water: boolean;
-    /** seconds from the hit to the end */
+    /** seconds from the hit to the end; Infinity while it is still being worked out (`putting`) */
     time: number;
 };
 
@@ -339,16 +339,33 @@ export function arc(a: Throw, x: number, y: number, z: number): P3 {
     return [(a.to[0] - x) / t, (a.to[1] - y) / t, vz];
 }
 
+/** A putt being worked out: `shot` grows with each `more`, a thirtieth of a second of it, which says whether there is any left. */
+export type Putt = { shot: Shot; more(): boolean };
+/** So many steps at a time. */
+const PIECE = 8;
+
 /**
  * Hits the ball from (x, y) along `aim` (radians from +y towards +x) at `v` m/s, the moving
- * things at clock `t0` (seconds) when it leaves the putter; `s` the lie's state.
+ * things at clock `t0` (seconds) when it leaves the putter; `s` the lie's state. The putt whole, at once.
  */
 export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0: number, s = 0): Shot {
+    const p = putting(h, x, y, aim, v, t0, s);
+    while (p.more());
+    return p.shot;
+}
+/** The same putt a piece at a time (tempo.ts plays it meanwhile): in however many pieces, it is the same to the last bit. */
+export function putting(h: Hole, x: number, y: number, aim: number, v: number, t0: number, s = 0): Putt {
+    const shot: Shot = { t0, path: [], events: [], x, y, s, holed: false, water: false, time: Infinity }, steps = roll(shot, h, x, y, aim, v, t0, s);
+    steps.next();
+    return { shot, more: () => !steps.next().done };
+}
+function* roll(shot: Shot, h: Hole, x: number, y: number, aim: number, v: number, t0: number, s: number): Generator<void, void> {
     v = clamp(v, 0, V_MAX);
     const R = ready(h), on = switchesOf(h, s), q = [0, 0], q2 = [0, 0];
     let floor: Floor = floorAt(h, x, y, s) ?? R.floors[0]!;
     let vx = Math.sin(aim) * v, vy = Math.cos(aim) * v, vz = 0, z = heightOn(floor, x, y), t = t0;
-    const path: Sample[] = [{ t: 0, x, y, z, hidden: false }], events: ShotEvent[] = [];
+    const { path, events } = shot;
+    path.push({ t: 0, x, y, z, hidden: false });
     const ev = (k: EventKind, i: number, hard: number, id?: string) => { if (events.length < 600) events.push(id === undefined ? { t: t - t0, k, i, v: hard, x, y, z } : { t: t - t0, k, i, v: hard, x, y, z, id }); };
     /** Sets switch `id` off (once), and the sums that are then full. */
     const set = (id: string | undefined) => {
@@ -358,9 +375,9 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
         for (const u of h.sums ?? []) if (!on.has(u.id) && u.of.filter((k) => on.has(k)).length >= (u.n ?? u.of.length)) set(u.id);
     };
     const keep = (air: boolean, hidden = false) => { if (step % SAMPLE === 0) path.push(air ? { t: t - t0, x, y, z, hidden, air } : { t: t - t0, x, y, z, hidden }); };
-    const end = (holed: boolean, lost: boolean): Shot => {
+    const end = (holed: boolean, lost: boolean) => {
         path.push({ t: t - t0, x, y, z, hidden: false });
-        return { t0, path, events, x, y, s: stateOf(h, floor.i, on), holed, water: lost, time: t - t0 };
+        shot.x = x; shot.y = y; shot.s = stateOf(h, floor.i, on); shot.holed = holed; shot.water = lost; shot.time = t - t0;
     };
     let air = false, hidden = -1, inMouth = -1, cool = 0, lipped = false, step = 0;
     let out = { b: [0, 0] as P2, dir: 0 }, outV = 0;
@@ -378,6 +395,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
     };
 
     while (t - t0 < LONGEST) {
+        if (step % PIECE === 0) yield;
         t += DT; step++;
         if (hidden >= 0) {
             // (the first course's tunnels: out at the far end once the time is up)

@@ -21,7 +21,7 @@ import { addLamps, removeLamps } from '../sky/lamps.ts';
 import type { Course } from './course.ts';
 import { coursesByTile } from './places.ts';
 import { HOLES } from './holes.ts';
-import { BALL_R, V_MAX, floorAt, lieHeight, shoot, speedOf, type Sample, type Shot } from './sim.ts';
+import { BALL_R, V_MAX, floorAt, lieHeight, putting, speedOf, type Putt, type Sample, type Shot } from './sim.ts';
 import { HoleFrame, laneSolid } from './build.ts';
 import { type MoverView } from './deco.ts';
 
@@ -183,8 +183,8 @@ export const Minigolf = component((ctx) => {
     };
     const ballAt = (k: number, l: { x: number; y: number; s: number }): Sample => ({ t: 0, x: l.x, y: l.y, z: lieHeight(HOLES[k]!, l.x, l.y, l.s), hidden: false });
     /** Plays a putt back, slowly through its big moment unless one wants less motion or looks from above. */
-    const roll = (k: number, s: Shot, start: number) => {
-        const p0 = s.path[0]!;
+    const roll = (k: number, s: Putt, start: number) => {
+        const p0 = s.shot.path[0]!;
         putted = playing(s, start, mini.survey || matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : looks.get(k)?.slow);
         view?.event('hit', p0.x, p0.y, p0.z);
     };
@@ -195,7 +195,7 @@ export const Minigolf = component((ctx) => {
     /** Putt from `lie` on hole `k`: rolls here at once, and goes to the server. By the hole's clock, as one sees it. */
     const putt = (k: number, lie: Lie, aim: number, v: number) => {
         const t = holeClock();
-        roll(k, shoot(HOLES[k]!, lie.x, lie.y, aim, v, t, lie.s), performance.now());
+        roll(k, putting(HOLES[k]!, lie.x, lie.y, aim, v, t, lie.s), performance.now());
         shotMine = true; shotBy = play.myId; shotHole = k; rest = null;
         mini.rolling = true; mini.ready = false;
         sendMini({ type: 'minigolf', action: 'hit', x: lie.x, y: lie.y, aim, v, t, holed: false, water: false, s: lie.s, ...(lie.lost && { lost: true }) });
@@ -339,6 +339,7 @@ export const Minigolf = component((ctx) => {
             view?.dispose();
             view = make(three.gl as WebGLRenderer, three.scene as Scene, h, looks.get(k));
             fetchLook(k + 1);
+            sounds.warm();
             mini.previous = 0;
             mini.card = false;
         }
@@ -359,7 +360,7 @@ export const Minigolf = component((ctx) => {
             if (key !== seenShot) {
                 seenShot = key;
                 if (!(c.shot.id === play.myId && shotMine)) {
-                    roll(c.hole, shoot(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t, c.shot.s ?? 0), now - Math.max(0, serverNow() - c.shot.at));
+                    roll(c.hole, putting(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t, c.shot.s ?? 0), now - Math.max(0, serverNow() - c.shot.at));
                     shotMine = false;
                     mini.rolling = true;
                     sounds.putt(c.shot.v / V_MAX);

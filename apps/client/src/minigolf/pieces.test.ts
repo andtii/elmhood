@@ -1,9 +1,10 @@
 // The pieces the new holes are made of (course.ts, sim.ts), each by itself on a small lane, and a putt played back (tempo.ts).
 import { describe, expect, it } from 'vitest';
 import type { Deck, Hole } from './course.ts';
+import { HOLES } from './holes.ts';
 import example from './holes/example.ts';
 import { lane, rect } from './holes/shapes.ts';
-import { carriedFar, floorAt, lieHeight, pathAt, ready, shoot, speedOf, V_MAX, wayAt, type Shot, type Way } from './sim.ts';
+import { carriedFar, floorAt, lieHeight, pathAt, putting, ready, shoot, speedOf, V_MAX, wayAt, type Shot, type Way } from './sim.ts';
 import { setup } from './putting.ts';
 import { playing, tempo } from './tempo.ts';
 
@@ -169,7 +170,7 @@ describe('what happens', () => {
 });
 
 describe('a putt played back', () => {
-    const shot = shoot(hole({}, [beyond(3, 7.5, -0.4)]), 0, 0.5, 0, 2.6, 0), fly = shot.events[0]!.t;
+    const hit = [hole({}, [beyond(3, 7.5, -0.4)]), 0, 0.5, 0, 2.6, 0] as const, shot = shoot(...hit), fly = shot.events[0]!.t;
     it('is slow through its moment, and no other than it was', () => {
         const at = tempo(shot, [{ on: 'fly', for: 0.4, rate: 0.25 }]);
         expect(at(fly - 0.05)).toBeCloseTo(fly - 0.05, 2);
@@ -182,10 +183,36 @@ describe('a putt played back', () => {
         expect(tempo(shot, [{ on: 'nothing of it', for: 1, rate: 0.2 }])(2.2)).toBe(2.2);
     });
     it('tells each event once, in order, and ends where it stopped', () => {
-        const p = playing(shot, 1000), seen: string[] = [];
+        const p = playing(putting(...hit), 1000), seen: string[] = [];
         for (let ms = 1000; ms < 1000 + shot.time * 1000 + 100; ms += 90) p.step(ms, (e) => seen.push(e.k));
         expect(seen).toEqual(shot.events.map((e) => e.k));
         const end = p.step(1e6, () => { throw new Error('again'); });
         expect(end.done).toBe(true); expect(end.ball).toEqual(pathAt(shot, shot.time));
+    });
+    it('is the same worked out while it rolls as whole, on every hole', () => {
+        for (const h of [...HOLES, example]) for (const w of h.ways ? [h.ways.safe[0]!, h.ways.daring[0]!] : [{ aim: 0.1, v: 3 }]) {
+            const whole = shoot(h, h.tee[0], h.tee[1], w.aim, w.v, 12.3), p = putting(h, h.tee[0], h.tee[1], w.aim, w.v, 12.3);
+            const play = playing(p, 0), seen: string[] = [];
+            expect(p.shot.time).toBe(Infinity);
+            let ms = 0;
+            for (let done = false; !done && ms < 40000; ms += 1000 / 60) {
+                const at = play.step(ms, (e) => seen.push(e.k));
+                // what is shown never waits for the putt, nor runs ahead of it
+                expect(at.ball).toEqual(pathAt(whole, at.since));
+                done = at.done;
+            }
+            expect(p.shot).toEqual(whole);
+            expect(seen).toEqual(whole.events.map((e) => e.k));
+            expect(ms / 1000).toBeCloseTo(whole.time, 1);
+        }
+    });
+    it('slows down at the same moments, however far it has been worked out', () => {
+        const slow = [{ on: 'fly', after: -0.2, for: 0.5, rate: 0.25 }], p = putting(...hit), at = tempo(p.shot, slow), all = tempo(shot, slow);
+        let left = true;
+        for (let real = 0; real < shot.time + 1.5; real += 1 / 60) {
+            while (left && p.shot.path[p.shot.path.length - 1]!.t < real + 0.3) left = p.more();
+            expect(at(real)).toBeCloseTo(all(real), 9);
+        }
+        expect(left).toBe(false);
     });
 });
