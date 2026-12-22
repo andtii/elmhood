@@ -45,8 +45,8 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **465**: its garage is a green building of its own, right of the house and set back, which the map lacks. It is in Lantmäteriet's
   outlines and comes with the other buildings Älmhult lacks (#891), not drawn by hand here.
 - **460**: the canopy over entrance and garage and the carport's brick pillars are finer than the map's outline.
-- **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables, not round the garage door: a wall has one material along its length.
-- Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn. The turning circle has a low kerb here.
+- **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables and on the whole of its left end by the garage, not round the garage door: a wall has one material along its length.
+- Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
 - Örnstigen's and Ljungvägen's gardens are the generated ones. In life most have a low wall, about half a metre.
 - Not drawn: the solar panels on …428, 477 and 497's roofs and the balcony in its south gable (a balcony goes in the gable to the street),
   the red veranda on …473's gable, the low black building before …467's wing, the dormer that may be on its south slope,

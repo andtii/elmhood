@@ -33,7 +33,7 @@ export const looks: HouseLooks = {
   // the east side from the south
   w1156948462: { ...UGGLE_E, type: 'low', wall: '#c4a56c', gable: '#d5d3c8', roof: '#4b423a',
     garden: { street: [{ hedge: 1, m: 9 }, { bed: 0.4, m: 1.5 }, { drive: 'asphalt', m: 4 }, { hedge: 0.8, m: 4 }], left: { hedge: 1.5 } } },
-  w1156948463: { ...UGGLE_E, plinth: 0.6, eaves: 3.1, type: 'low', wall: '#b58d5c', gable: '#b9c2c6', roof: '#44423c', porch: 'hung',
+  w1156948463: { ...UGGLE_E, sides: { left: { wall: '#b9c2c6', walls: 'wood' } }, plinth: 0.6, eaves: 3.1, type: 'low', wall: '#b58d5c', gable: '#b9c2c6', roof: '#44423c', porch: 'hung',
     openings: { front: [{ at: 1.9, w: 2.3, h: 2.1, kind: 'garage', colour: WHITE }, { at: 4.2, w: 0.75, h: 2, kind: 'door', colour: WHITE }, { at: 6.8, w: 0.95, h: 1.25, y: 1.5, awning: '#c9c2ae' }, { at: 10.6, w: 1.3, h: 1.25, y: 1.5, panes: 2, awning: '#c9c2ae' }, { at: 12.9, w: 0.4, h: 1.8, y: 1.05 }, { at: 13.7, w: 0.95, h: 2.05, y: 0.95, kind: 'door', colour: WHITE, main: true }, { at: 17.3, w: 2.5, h: 1.4, y: 1.35, panes: 3, awning: '#c9c2ae' }, ...[6.8, 16.6, 18].map((at) => ({ at, w: 0.7, h: 0.4, y: 0.15 }))] },
     garden: { street: [{ drive: 'asphalt', m: 4.5 }, { wall: 0.45, colour: '#8a8984', m: 8.5 }, { path: 'slabs', m: 1.2 }, { wall: 0.45, colour: '#8a8984', m: 12 }], plants: [[5.6, 1.2, 'thuja', 3.3], [11.8, 1.2, 'thuja', 3.3], [8.2, 1.3, 'bush', 0.6], [9.6, 1.4, 'bush', 0.5], [17.3, 1, 'bush', 1.2], [15.4, 1.1, 'bush', 1.3], [20.5, 1, 'fruit', 3]] } },
   w1156948466: { ...UGGLE_E, plinth: 0.55, eaves: 3.1, roofHeight: 3.2, type: 'low', wall: '#b89a70', gable: '#2f4a2c', trim: BROWN, roof: '#3f3d38',
