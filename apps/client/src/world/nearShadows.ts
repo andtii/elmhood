@@ -2,6 +2,9 @@
 // needn't be gone through for them.
 import type { InstancedMesh, Mesh } from 'three';
 
+/** The shadow map reaches this far (m) each way from the player, across the light. */
+export const MAP_REACH = 70;
+
 /** Farther from the camera than this (m) nothing throws a shadow that is drawn. */
 export const THROWS = 110;
 

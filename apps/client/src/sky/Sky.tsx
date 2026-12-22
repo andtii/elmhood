@@ -12,6 +12,8 @@ import { buildingUniforms } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { TOUCH } from '../device.ts';
 import { SHADOW_MAP, VIEW } from '../config.ts';
+import { shadowsFrom } from '../world/asSeen.ts';
+import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
 import { BakedLook, fogReach, lightAt, litShare, smooth, type LightIn } from './light.ts';
@@ -147,11 +149,12 @@ export const Sky = component((ctx) => {
         gl.shadowMap.autoUpdate = frames < 4 || light.shadow > 0.02 && (!TOUCH || frames % 2 === 0);
         direction(light.moonlight ? moonPos : sunPos, keyDir, LOWEST);
         // snap the shadow camera to texels so shadows don't shimmer while walking
-        const snap = 140 / 2048;
+        const snap = (2 * MAP_REACH) / 2048;
         const px = Math.round(me.position.x / snap) * snap, pz = Math.round(me.position.z / snap) * snap;
         s.position.set(px + keyDir.x * SUN_DIST, me.position.y + keyDir.y * SUN_DIST, pz + keyDir.z * SUN_DIST);
         s.target.position.set(px, me.position.y, pz);
         s.target.updateMatrixWorld();
+        shadowsFrom(s.target.position, keyDir, light.shadow > 0.02);
     });
 
     // the graphics card was taken and given back: what was baked is gone
@@ -170,10 +173,10 @@ export const Sky = component((ctx) => {
                 castShadow
                 shadow-mapSize-width={SHADOW_MAP}
                 shadow-mapSize-height={SHADOW_MAP}
-                shadow-camera-left={-70}
-                shadow-camera-right={70}
-                shadow-camera-top={70}
-                shadow-camera-bottom={-70}
+                shadow-camera-left={-MAP_REACH}
+                shadow-camera-right={MAP_REACH}
+                shadow-camera-top={MAP_REACH}
+                shadow-camera-bottom={-MAP_REACH}
                 shadow-camera-near={10}
                 shadow-camera-far={500}
                 shadow-bias={-0.0003}

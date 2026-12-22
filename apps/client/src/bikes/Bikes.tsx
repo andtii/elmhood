@@ -5,6 +5,7 @@ import { Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from
 import { figureMaterial } from '../kuller/material.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { bicycle } from '../townsfolk/company.ts';
+import { onlySeen } from '../world/few.ts';
 import { PROPS_LOD_DISTANCE } from '../world/props/furniture.ts';
 import { stance } from './pose.ts';
 import { away, bikes, isBicycle, paintOf, slots, standing, tileSlots } from './store.ts';
@@ -18,7 +19,7 @@ export const Bikes = component((ctx) => {
     const three = useThree(), root = new Group();
     root.name = 'bicycles';
     const shape = bicycle('#ffffff', false);
-    const tiles = new Map<string, { mesh: InstancedMesh; room: number }>();
+    const tiles = new Map<string, { mesh: InstancedMesh; room: number; /** out of it when the tile is far off */ near: Group; stop(): void }>();
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), p = new Vector3(), one = new Vector3(1, 1, 1), c = new Color(), fit = { y: 0, pitch: 0 };
     const put = (mesh: InstancedMesh, id: number, x: number, y: number, z: number, yaw: number, pitch: number, lean: number) => {
         mesh.setMatrixAt(mesh.count, m.compose(p.set(x, y, z), q.setFromEuler(e.set(pitch, yaw, lean, 'YXZ')), one));
@@ -29,22 +30,23 @@ export const Bikes = component((ctx) => {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     };
-    const make = (room: number) => {
+    const make = (room: number, into: Group) => {
         const mesh = new InstancedMesh(shape, figureMaterial, room);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.name = 'bicycles';
-        root.add(mesh);
+        into.add(mesh);
         return mesh;
     };
-    const loose = make(LOOSE);
+    const loose = make(LOOSE, root);
     loose.frustumCulled = false;
     loose.count = 0;
 
     const drawStands = () => {
-        for (const [id, t] of tiles) if (tileSlots.get(id)?.size !== t.room) { root.remove(t.mesh); t.mesh.dispose(); tiles.delete(id); }
+        for (const [id, t] of tiles) if (tileSlots.get(id)?.size !== t.room) { t.stop(); root.remove(t.near); t.mesh.dispose(); tiles.delete(id); }
         for (const [id, list] of tileSlots) {
             let t = tiles.get(id);
-            if (!t) tiles.set(id, t = { mesh: make(list.size), room: list.size });
+            if (!t) { const near = new Group(); root.add(near); tiles.set(id, t = { mesh: make(list.size, near), room: list.size, near, stop() {} }); }
+            t.stop();
             t.mesh.count = 0;
             for (const s of list.values()) {
                 const bike = standing(s);
@@ -52,6 +54,7 @@ export const Bikes = component((ctx) => {
             }
             done(t.mesh);
             t.mesh.computeBoundingSphere();
+            t.stop = onlySeen(t.mesh);
         }
     };
     const drawLoose = () => {
@@ -77,10 +80,10 @@ export const Bikes = component((ctx) => {
         const cam = three.camera!.position;
         for (const t of tiles.values()) {
             const s = t.mesh.boundingSphere;
-            t.mesh.visible = t.mesh.count > 0 && (!s || Math.hypot(s.center.x - cam.x, s.center.z - cam.z) < PROPS_LOD_DISTANCE);
+            t.near.visible = (!s || Math.hypot(s.center.x - cam.x, s.center.z - cam.z) < PROPS_LOD_DISTANCE);
         }
     });
-    ctx.onUnmounted(() => { for (const t of tiles.values()) t.mesh.dispose(); loose.dispose(); shape.dispose(); });
+    ctx.onUnmounted(() => { for (const t of tiles.values()) { t.stop(); t.mesh.dispose(); } loose.dispose(); shape.dispose(); });
     return () => <primitive object={root} />;
 });
 
