@@ -38,6 +38,10 @@ export type Plant = readonly [along: number, out: number, kind: PlantKind, high?
 
 export type Boundary = { hedge: number } | Fence | { wall: number; colour?: string } | { shrubs: number } | { open: true };
 
+/** A wooden deck: from where to where along the house and out from its front wall, as a plant's; how high it lies over the ground at its outer side (m;
+ *  0.15), its colour (grey), and where its steps are (left out: in the middle of the side to the street, when it is over 0.3 m high). */
+export type Deck = { along: readonly [from: number, to: number]; out: readonly [from: number, to: number]; h?: number; colour?: string; steps?: readonly [along: number, out: number] };
+
 export type SeenGarden = {
   /** along the street from the left, as seen from it. The lengths are fitted to the plot */
   street?: readonly Stretch[];
@@ -49,4 +53,6 @@ export type SeenGarden = {
    *  wall round a corner */
   screens?: readonly (Boundary & { from: readonly [along: number, out: number]; to: readonly [along: number, out: number] })[];
   plants?: readonly Plant[];
+  /** wooden decks by the house. A screen whose both ends lie on one stands on it, and is as high as is said over the deck */
+  decks?: readonly Deck[];
 };

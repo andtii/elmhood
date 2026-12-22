@@ -10,7 +10,7 @@ import { rng } from './rand.ts';
 type XZ = [number, number];
 /** A colour as it is on a house, for this material: made for leaves, it gives a wall less light
  *  than a house's gets, and none of the sky's shine on it. */
-const paint = (c: Color) => c.setRGB(c.r * 1.35 + 0.022, c.g * 1.35 + 0.022, c.b * 1.35 + 0.022);
+export const paint = (c: Color) => c.setRGB(c.r * 1.35 + 0.022, c.g * 1.35 + 0.022, c.b * 1.35 + 0.022);
 /** What the leaves of a hedge or a bush are coloured with (hedgeMat's picture of leaves times this). */
 export const leafColour = (r: () => number) => hsl(0.22 + r() * 0.05, 0.3, 0.7 + r() * 0.12);
 /** How many metres of leaves hedgeMat's picture shows, before it comes again. */
@@ -21,7 +21,7 @@ const NO_UV: [number, number, number, number] = [0, 0, 0, 0];
  * Oriented box along a -> b with half width hw; bottom at ya0/yb0, top at ya1/yb1 (so it
  * follows the slope). Appends render faces to `g` (if given) and collision triangles to `col`.
  */
-function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' = NO_UV, cTop?: Color, /** of the faces below, those drawn (all) */ shown?: readonly number[]) {
+export function obox(g: Geo | null, col: { v: number[]; i: number[] } | null, a: XZ, b: XZ, ya0: number, yb0: number, ya1: number, yb1: number, hw: number, c: Color = new Color(), uv: typeof NO_UV | 'world' = NO_UV, cTop?: Color, /** of the faces below, those drawn (all) */ shown?: readonly number[]) {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
     const nx = (-dz / L) * hw, nz = (dx / L) * hw;
     // corners: 0..3 bottom (a-, a+, b+, b-), 4..7 top
@@ -84,7 +84,7 @@ function posts(pts: XZ[], spacing: number): XZ[] {
     return out;
 }
 
-export type Barrier = NonNullable<GenTile['barriers']>[0] & { /** what its colours come from (default: its id and place) */ seed?: string; /** a fence's wall under it, and the pillars it stands between */ on?: { wall: number; colour?: string }; pillars?: string; /** a gate's leaf, from its hinge to its free end: with a stouter post at the hinge, and not solid */ gate?: boolean };
+export type Barrier = NonNullable<GenTile['barriers']>[0] & { /** what its colours come from (default: its id and place) */ seed?: string; /** a fence's wall under it, and the pillars it stands between */ on?: { wall: number; colour?: string }; pillars?: string; /** how high above sea level it stands, on a deck (else on the ground) */ y?: number; /** a gate's leaf, from its hinge to its free end: with a stouter post at the hinge, and not solid */ gate?: boolean };
 
 /** What a pane of bars says in its uvs, for the material that cuts the space between them away (materials.ts `BARS`): u from here on, in metres. */
 export const BARS_U = 10;
@@ -107,7 +107,8 @@ function pane(net: boolean, g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: nu
 
 /** Adds hedges to `hedge` (hedgeMat), the rest to `rest` (plain colours), and their boxes to `col`. `step`: the hedges' pieces, metres. */
 export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], hedge: Geo, rest: Geo, col: { v: number[]; i: number[] }, step = 0.8) {
-    const H = (p: XZ) => sampleGrid(g, p[0], p[1]);
+    let level: number | undefined;
+    const H = (p: XZ) => level ?? sampleGrid(g, p[0], p[1]);
     /** A wall `h` high in pieces, each a little lighter or darker (`shade`), with its coping. */
     const wall = (pts: XZ[], h: number, hw: number, base: Color, shade: () => number, coping: boolean) => {
         for (const [a, c, first, last] of pieces(pts, 1.6)) {
@@ -118,6 +119,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
         }
     };
     for (const b of list) {
+        level = b.y;
         const r = rng(hashString(b.seed ?? b.id + b.pts[0].join()));
         const h = b.h;
         if (b.kind === 'hedge') {
