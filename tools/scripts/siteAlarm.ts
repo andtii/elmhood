@@ -34,7 +34,8 @@ export function toldIn(text: string): Told {
 async function main() {
   const { values: o, positionals: [file] } = parseArgs({ allowPositionals: true, options: { wait: { type: 'string', default: '300' } } });
   if (!file) throw new Error('usage: node tools/scripts/siteAlarm.ts <file>');
-  const check = () => spawnSync(process.execPath, [...process.execArgv, 'tools/scripts/release.ts', '--check'], { stdio: 'inherit' }).status === 0;
+  // (a site that takes the connection and says nothing is as bad: no check gets more than nine minutes, a wrong one takes six)
+  const check = () => spawnSync(process.execPath, [...process.execArgv, 'tools/scripts/release.ts', '--check'], { stdio: 'inherit', timeout: 9 * 60_000 }).status === 0;
   let well = check();
   if (!well) {
     console.log(`\nchecking again in ${o.wait} s, before anybody is told\n`);
