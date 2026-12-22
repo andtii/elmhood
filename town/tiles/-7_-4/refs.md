@@ -19,4 +19,4 @@ walls and ridge are Lantmäteriet's laser's (`heightSource` `laser`); the house 
 
 - Not seen: the backs, both houses' far sides, …514's left third (behind birches: one window there is made up) and left gable, …515's left 3.6 m.
 - The left garage door's width is by its twin: a big round thuja stands before it (here a bush).
-- One panel is left out in life, round a vent pipe. The flat white beam that joins house and garage over an open passage isn't drawn.
+- The solar panels lie down in life, four across and six up, one left out round a vent pipe; the game's stand, so six across and three up cover the same field here. The flat white beam that joins house and garage over an open passage isn't drawn.
