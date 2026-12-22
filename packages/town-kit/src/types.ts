@@ -30,7 +30,7 @@ export type GenBuilding = {
    *  whether the next home's goes on just as it does at either end. The main roof lies over it, unbroken from home to home */
   rowBody?: { v0: number; v1: number; on: [boolean, boolean]; /** how deep the row's homes are, most of them: the roof's height goes by it, one ridge for all */ deep: number };
   /** from the tile's looks.ts (tile-looks.ts): the house's type, its walls, its trim */
-  houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; trimColour?: string;
+  houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; /** somebody saw that they are of brick */ brickSeen?: true; trimColour?: string;
   /** from the tile's looks.ts: the roof's shape as seen (refineBuildings keeps it), whether it has a
    *  chimney, how many dormers, and what is over the front door; left out, the id decides */
   roofSeen?: boolean; chimney?: boolean; dormers?: 0 | 1 | 2; dormer?: 'gabled' | 'frontis' | 'shed'; dormerAt?: SeenDormer; /** all it has, each where it was seen */ dormersSeen?: readonly SeenDormer[];

@@ -137,16 +137,28 @@ describe('looks', () => {
             expect([Math.round(door.nx) + 0, Math.round(door.nz) + 0], `front ${front}`).toEqual([nx, nz]);
         }
     });
+    it('white brick is brick where somebody saw it, and nowhere else', () => {
+        const laid = (l: Partial<HouseLooks[string]>, style?: number) => { const [b] = refineBuildings(applyLooks([house()], { w1: { wall: '#e9e8e3', ...l } })); return readCode(Math.fround(buildingFacade(b!, { style: style ?? houseLook(b!).style })!.style)); };
+        expect(laid({ walls: 'brick' })).toMatchObject({ brick: true, laid: true });
+        expect(laid({ walls: 'brick', windows: 'cross', trim: '#1c2124' })).toMatchObject({ mull: 3, trim: 2, laid: true });
+        // render stays smooth, and red brick the shader knows by its colour
+        expect(laid({ walls: 'render', windows: 'cross' })).toMatchObject({ brick: true, laid: false });
+        expect(laid({ walls: 'brick', wall: '#a5532f', windows: 'cross' })).toMatchObject({ brick: true, laid: false });
+        for (const style of [FacadeStyle.Garage, FacadeStyle.Shed]) expect(laid({ plain: true, walls: 'brick' }, style)).toMatchObject({ style, laid: true });
+        // one nobody has seen, though it is made up of white brick
+        const b = { ...house(), walls: 'brick' as const, colour: '#e9e8e3', windows: 'cross' as const };
+        expect(readCode(buildingFacade(b, { style: FacadeStyle.BrickHouse })!.style)).toMatchObject({ brick: true, laid: false });
+    });
     it('glazing bars, trim, door and boards ride in the facade style, as the vertices keep it', () => {
         const all = { windows: 'cross', trimColour: TRIM_PALETTE[2], doorColour: DOOR_PALETTE[4], boards: 'lying' } as const;
-        expect(readCode(withCode(1, facadeCode(all)))).toEqual({ style: 1, mull: 3, trim: 3, door: 5, lying: true, brick: false });
+        expect(readCode(withCode(1, facadeCode(all)))).toEqual({ style: 1, mull: 3, trim: 3, door: 5, lying: true, brick: false, laid: false });
         // a house of brick or render goes as a house, the code saying so
-        expect(readCode(withCode(13, facadeCode({ windows: 'plain' }, true)))).toEqual({ style: 1, mull: 1, trim: 0, door: 0, lying: false, brick: true });
+        expect(readCode(withCode(13, facadeCode({ windows: 'plain' }, true)))).toEqual({ style: 1, mull: 1, trim: 0, door: 0, lying: false, brick: true, laid: false });
         // a house's facade data stays 32-bit (mesh-builder.ts: its windows are scattered by the seed)
-        for (let c = 1; c < 576; c++) {
-            expect(readCode(Math.fround(withCode(1, c))), `code ${c}`).toEqual(readCode(withCode(1, c)));
-            expect(Math.floor(withCode(1, c) + 0.5)).toBe(1);
-            expect(withCode(1, c)).toBeGreaterThan(0.5);
+        for (let c = 1; c < 768; c++) for (const s of [1, 7, 8]) {
+            expect(readCode(Math.fround(withCode(s, c))), `code ${c}`).toEqual(readCode(withCode(s, c)));
+            expect(Math.floor(withCode(s, c) + 0.5)).toBe(s);
+            expect(withCode(s, c)).toBeGreaterThan(s - 0.5);
         }
         expect(withCode(1, 0)).toBe(1);
         const [b] = refineBuildings(applyLooks([house()], { w1: { wall: '#ffffff', type: 'attic', windows: 'split', trim: '#1c2124', door: '#7c2219' } }));
@@ -154,7 +166,7 @@ describe('looks', () => {
         // a garage or a shed keeps its own style, with its trim and lying boards
         for (const style of [FacadeStyle.Garage, FacadeStyle.Shed]) {
             const [g] = applyLooks([house()], { w1: { plain: true, wall: '#3a2a22', trim: '#1c2124', boards: 'lying' } });
-            expect(readCode(Math.fround(buildingFacade(g, { style })!.style)), `style ${style}`).toEqual({ style, mull: 0, trim: 2, door: 0, lying: true, brick: false });
+            expect(readCode(Math.fround(buildingFacade(g, { style })!.style)), `style ${style}`).toEqual({ style, mull: 0, trim: 2, door: 0, lying: true, brick: false, laid: false });
         }
         // and is of brick or render where that was seen, its gable of boards if that was
         for (const walls of ['brick', 'render'] as const) {
