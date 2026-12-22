@@ -13,6 +13,7 @@ import { chance } from './house-look.ts';
 import { bayAt, wallsOf } from './block-details.ts';
 import { balcony } from './parts/balcony.ts';
 import { roofWindow } from './parts/roof-window.ts';
+import { PANEL, solarPanels } from './parts/solar-panels.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
 const FELT = new Color('#3a3c3e'), PAVING = new Color('#9a9892'), SLAB = new Color('#b9b7b0');
@@ -20,22 +21,60 @@ const FELT = new Color('#3a3c3e'), PAVING = new Color('#9a9892'), SLAB = new Col
 /** The front as the door has it: the way it faces, in world x, z. */
 export type Front = { nx: number; nz: number };
 
-/** Roof windows in the slope that was seen: evenly along it, clear of the dormers (`busy`: [middle, half width] along the
- *  ridge, on `busySide`) and of the wings' roofs. */
-export function addRoofWindows(m: MeshBuilder, b: GenBuilding, parts: RoofPart[], front: Front, busy: readonly (readonly [number, number])[], busySide: number) {
+/** What stands in a roof already: its middle and half its width along the ridge, and in which slope. */
+export type Busy = { u: number; hw: number; side: number };
+
+/** Which slope of the roof was meant: the one towards the street (`back`: the other); where the gable stands there, the one to the right of it
+ *  unless the left one was seen. */
+function slopeSide(fr: LocalFrame, front: Front, where?: 'left' | 'right' | 'back'): 1 | -1 {
+  const [vx, , vz] = fr.N(0, 1, 0), out = vx * front.nx + vz * front.nz, right = vx * front.nz - vz * front.nx;
+  return (where === 'left' || where === 'right') && Math.abs(right) > 0.7 ? (right > 0 === (where === 'right') ? 1 : -1)
+    : Math.abs(out) > 0.7 ? (out > 0 === (where !== 'back') ? 1 : -1) : right > 0 ? 1 : -1;
+}
+
+/** The ground the wings' roofs lie over, a little more. */
+const wingRings = (parts: readonly RoofPart[]) => parts.slice(1).map((p) => { const c = Math.cos(p.angle), s = Math.sin(p.angle), at = (u: number, q: number): XZ => [p.cx + u * c - q * s, p.cz + u * s + q * c]; return [at(p.u0 - 0.6, -p.W - 0.6), at(p.u1 + 0.6, -p.W - 0.6), at(p.u1 + 0.6, p.W + 0.6), at(p.u0 - 0.6, p.W + 0.6)]; });
+
+/** Solar panels as they were seen (looks.ts `solar`): a field in one slope of the main roof, clear of its dormers, its chimney and the wings'
+ *  roofs, with fewer panels where so many have no room. Where it came to lie. */
+export function addSolar(m: MeshBuilder, b: GenBuilding, parts: readonly RoofPart[], front: Front, busy: readonly Busy[]): Busy | null {
+  const s = b.solar, main = parts[0];
+  if (!s || !main || main.h < 0.3 || b.roof.shape === 'gambrel') return null;
+  // (the front as it was seen, also where the door is in a side wall)
+  const t = ((b.front ?? 0) * Math.PI) / 180, to = b.front === undefined ? front : { nx: Math.sin(t), nz: -Math.cos(t) };
+  const fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), side = slopeSide(fr, to, s.side), up = PANEL.h / Math.hypot(1, main.h / main.W);
+  // from the eaves to the ridge, or to the chimney (house-details.ts), as seen from above
+  const low = 0.25, high = b.chimneys === 0 || b.chimney === false ? main.W - 0.2 : main.W * 0.825 - 0.4, rows = Math.min(s.rows ?? 2, Math.floor((high - low) / up));
+  if (rows < 1) return null;
+  const d0 = low + (high - low - rows * up) / 2, d1 = d0 + rows * up, hip = b.roof.shape === 'hipped' ? Math.min(1, (main.u1 - main.u0) / 2 / main.W) * d1 : 0, wings = wingRings(parts);
+  const free = (u: number) => !busy.some((o) => o.side === side && Math.abs(u - o.u) < o.hw + 0.25) && [d0, (d0 + d1) / 2, d1].every((d) => { const [x, , z] = fr.P(u, side * (main.W - d), 0); return !wings.some((r) => inRing(r, x, z)); });
+  // along the ridge from the front's left corner, or from the front where the gable stands there
+  const [ux, , uz] = fr.N(1, 0, 0), along = ux * to.nz - uz * to.nx, back = -(ux * to.nx + uz * to.nz), dir = Math.sign(Math.abs(along) > 0.7 ? along : back);
+  const mid = s.at === undefined ? (main.u0 + main.u1) / 2 : dir > 0 ? main.u0 + s.at : main.u1 - s.at;
+  const runs: [number, number][] = [];
+  let from: number | null = null;
+  for (let u = main.u0 + hip + 0.3; ; u += 0.1) {
+    const on = u <= main.u1 - hip - 0.3 && free(u);
+    if (on) from ??= u; else if (from !== null) { runs.push([from, u - 0.1]); from = null; }
+    if (u > main.u1) break;
+  }
+  const run = (s.at !== undefined && runs.find(([a, e]) => mid >= a && mid <= e)) || runs.sort((p, q) => q[1] - q[0] - p[1] + p[0])[0], cols = run ? Math.min(s.cols, Math.floor((run[1] - run[0]) / PANEL.w)) : 0;
+  if (!run || cols < 1) return null;
+  const hw = (cols * PANEL.w) / 2, u = Math.max(run[0] + hw, Math.min(run[1] - hw, mid));
+  solarPanels(m, fr, { W: main.W, h: main.h, eave: b.height }, u, side, d0, cols, rows);
+  return { u, hw, side };
+}
+
+/** Roof windows in the slope that was seen: evenly along it, clear of what stands there and of the wings' roofs. */
+export function addRoofWindows(m: MeshBuilder, b: GenBuilding, parts: RoofPart[], front: Front, busy: readonly Busy[]) {
   const n = b.roofWindows ?? 0, main = parts[0];
   if (!n || !main || main.h < 1 || b.roof.shape === 'gambrel') return;
-  const fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), [vx, , vz] = fr.N(0, 1, 0);
-  const out = vx * front.nx + vz * front.nz, right = vx * front.nz - vz * front.nx, where = b.roofWindowSide;
-  // the slope towards the street; where the gable stands there, the one to the right of it unless the left one was seen
-  const side = (where === 'left' || where === 'right') && Math.abs(right) > 0.7 ? (right > 0 === (where === 'right') ? 1 : -1)
-    : Math.abs(out) > 0.7 ? (out > 0 === (where !== 'back') ? 1 : -1) : right > 0 ? 1 : -1;
+  const fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), side = slopeSide(fr, front, b.roofWindowSide);
   const hip = b.roof.shape === 'hipped' ? main.W : 0, up = Math.min(main.h * 0.42, Math.max(0.35, 3.4 - b.height)), v = side * main.W * (1 - up / main.h - 0.15);
-  const wings = parts.slice(1).map((p) => { const c = Math.cos(p.angle), s = Math.sin(p.angle), at = (u: number, q: number): XZ => [p.cx + u * c - q * s, p.cz + u * s + q * c]; return [at(p.u0 - 0.6, -p.W - 0.6), at(p.u1 + 0.6, -p.W - 0.6), at(p.u1 + 0.6, p.W + 0.6), at(p.u0 - 0.6, p.W + 0.6)]; });
-  const free: number[] = [];
+  const wings = wingRings(parts), free: number[] = [];
   for (let u = main.u0 + hip + 1; u <= main.u1 - hip - 1; u += 0.25) {
     const [x, , z] = fr.P(u, v, 0);
-    if (side === busySide && busy.some(([at, hw]) => Math.abs(u - at) < hw + 0.8) || wings.some((r) => inRing(r, x, z))) continue;
+    if (busy.some((o) => o.side === side && Math.abs(u - o.u) < o.hw + 0.8) || wings.some((r) => inRing(r, x, z))) continue;
     free.push(u);
   }
   let last = -Infinity;

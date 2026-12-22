@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { GenBuilding, GenTile, SeenDormer } from './types.ts';
+import type { GenBuilding, GenTile, SeenDormer, SeenSolar } from './types.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -88,6 +88,8 @@ export type TileLook = {
   roofWindows?: number;
   /** they are in another slope, as seen from the street */
   roofWindowSide?: 'left' | 'right' | 'back';
+  /** solar panels: how many beside each other, in how many rows, in which slope, and where along it */
+  solar?: SeenSolar;
   /** the windows and doors of the walls that were seen, each where it is (seen-walls.ts; needs `front`): such a wall gets these
    *  and no made-up ones, an empty list none at all. Heights are over the ground in front, the plinth 0.2 m unless said */
   openings?: Openings;
@@ -195,6 +197,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.upperFrom !== undefined) o.upperFrom = l.upperFrom;
     if (l.roofWindows) o.roofWindows = l.roofWindows;
     if (l.roofWindowSide) o.roofWindowSide = l.roofWindowSide;
+    if (l.solar) o.solar = l.solar;
     if (l.balcony) o.balconyColour = l.balcony;
     if (l.battens) o.battens = l.battens;
     if (l.band) o.band = l.band;
