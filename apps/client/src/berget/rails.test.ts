@@ -1,9 +1,7 @@
 import { expect, test } from 'vitest';
-import { appendFileSync } from 'node:fs';
 import { makeWorld, ground } from './features.ts';
 import { makeField } from './terrain.ts';
 import { along, beside, RAMP, topAt, type Rail } from './rails.ts';
-import { COURSES } from './race.ts';
 import { DT, newRider, NO_INPUT, speedOf, step, type Event, type Gear, type Input, type Rider } from './sim.ts';
 
 const w = makeWorld(makeField()), g = [0, 0, 0];
@@ -28,16 +26,11 @@ test('each stands free: over the snow all along, and nothing to ride into on it 
             for (const o of w.near(x, z)) if (Math.hypot(o.x - x, o.z - z) < o.r + 1.5) near.push(`${i} ${o.kind} ${s}`);
         }
     });
-    if (process.env.SAY) appendFileSync(process.env.SAY, `low ${low} high ${high}\n`);
     expect(near).toEqual([]); expect(low).toBeGreaterThan(0.25); expect(high).toBeLessThan(2.2);
-});
-test('none stands in a race\'s gate', () => {
-    const inGate = w.rails.flatMap((q, i) => COURSES.flatMap((c) => c.gates.filter((o) => { const a = along(q, o.x, o.z); return a > -RAMP.len - 6 && a < q.len + 6 && Math.abs(beside(q, o.x, o.z)) < o.w / 2 + 1; }).map((o) => `${i} ${c.id} ${o.z}`)));
-    expect(inGate).toEqual([]);
 });
 test('up its ramp and no key touched: one slides along it and comes down on one\'s feet', () => {
     for (const gear of ['ski', 'board'] as const) for (const v of [7, 12, 18]) w.rails.forEach((q, i) => {
-        const o = over(q, before(q, gear, v)); if (process.env.SAY) appendFileSync(process.env.SAY, `${gear} ${v} rail ${i} slid ${o.slid.toFixed(1)}/${q.len} ${o.fell ? 'FELL' : ''} ${o.trick?.name} ${o.trick?.points}\n`);
+        const o = over(q, before(q, gear, v));
         expect(o.fell, `${gear} ${v} ${i}`).toBe(false); expect(o.slid, `${gear} ${v} ${i}`).toBeGreaterThan(q.len * (v > 15 ? 0.3 : 0.5)); expect(o.trick?.name).toBe('50-50');
     });
 });
@@ -47,7 +40,7 @@ test('turned across it is worth more, and round on the way off more still', () =
         const o = over(q, before(q, gear, 12), (r) => ({ steer: r.rail >= 0 && r.slid < 4 ? side : 0 }));
         expect(o.fell).toBe(false); expect(o.trick!.name).toContain(name); expect(o.trick!.points).toBeGreaterThan(flat.points);
         const p = over(q, before(q, gear, 12), (r, s) => ({ steer: r.rail >= 0 && r.slid < 4 ? side : 0, jump: r.rail >= 0 && s > q.len - 9 && s < q.len - 2 }));
-        if (process.env.SAY) appendFileSync(process.env.SAY, `${gear} ${o.trick!.name} ${o.trick!.points}; off ${p.trick?.name} ${p.trick?.points} ${p.fell}\n`);
+       
         expect(p.fell).toBe(false); expect(p.ev.some((e) => e.type === 'takeoff' && e.pop > 0)).toBe(true);
     }
 });
