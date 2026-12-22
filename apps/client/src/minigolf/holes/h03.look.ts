@@ -1,11 +1,12 @@
 import * as T from 'three';
 import type { Model } from '../../world/model.ts';
 import { look, type Kit } from '../look.ts';
-import { CUP_R, postsOf } from '../sim.ts';
+import { postsOf } from '../sim.ts';
 
 const ink = '#302039', oak = '#8b4134', honey = '#d37b43', gilt = '#ffbd47', paper = '#fff1be';
 const jackets = ['#fa302e', '#12adac', '#ffae20', '#6043ac', '#ed4673', '#1573b6', '#76bd46', '#ff763d', '#a548ac', '#23c9c4'];
 const half = Math.PI / 2;
+const landing = (k: Kit) => k.hole.decks!.find(d => d.id === 'bridge')!.when!.after!;
 
 function volume(m: Model, colour: string, w: number, h: number, target: boolean) {
     const t = target ? 0.095 : 0.054;
@@ -21,9 +22,9 @@ function volume(m: Model, colour: string, w: number, h: number, target: boolean)
 
 function cascade(k: Kit) {
     const { still: m, at, fx, sound } = k;
-    const post = postsOf(k.hole)[0]!;
+    const post = postsOf(k.hole)[0]!, land = landing(k);
     const [x, y] = post.at;
-    const land = k.hole.decks!.find(d => d.id === 'bridge')!.when!.after!;
+
     m.block(oak, at(-1.86, 4.325, 0.01), [0.86, 0.22, 2.25]);
     m.block(honey, at(-1.86, 4.325, 0.13), [0.86, 0.04, 2.25]);
     const foot = k.post(0, b => {
@@ -55,11 +56,15 @@ function cascade(k: Kit) {
     // Printed lines on both pages stay on the slope after the dust settles.
     const print = k.part(b => {
         // A mouse with round ears and a curling tail, opposite a drop capital B.
-        b.oval(ink, [0.29, 0.006, -0.58], [0.12, 0.002, 0.21]);
-        for (const u of [0.19, 0.39]) b.oval(ink, [u, 0.006, -0.58], [0.067, 0.002, 0.067]);
-        for (const u of [0.25, 0.33]) b.oval(paper, [u, 0.009, -0.48], [0.02, 0.001, 0.021]);
-        b.oval('#d44659', [0.29, 0.008, -0.37], [0.03, 0.002, 0.03]);
-        b.add(new T.RingGeometry(0.074, 0.092, 16, 1, 0, Math.PI).rotateX(-half), ink, [0.38, 0.006, -0.77]);
+        b.add(new T.CircleGeometry(1, 24).rotateX(-half), ink, [0.29, 0.006, -0.57], [0.116, 1, 0.175]);
+        b.add(new T.ConeGeometry(0.1, 0.19, 3).rotateX(half), ink, [0.29, 0.008, -0.416], [1, 0.009, 1]);
+        for (const u of [0.17, 0.41]) {
+            b.add(new T.CircleGeometry(0.085, 20).rotateX(-half), ink, [u, 0.008, -0.53]);
+            b.add(new T.CircleGeometry(0.055, 20).rotateX(-half), '#ef8e93', [u, 0.01, -0.53]);
+        }
+        for (const u of [0.25, 0.33]) b.oval(paper, [u, 0.011, -0.45], [0.022, 0.001, 0.026], undefined, 1);
+        b.oval('#d44659', [0.29, 0.009, -0.33], [0.035, 0.002, 0.03], undefined, 1);
+        b.add(new T.RingGeometry(0.082, 0.102, 20, 1, 0, Math.PI).rotateX(-half), ink, [0.38, 0.006, -0.74]);
         b.block(oak, [-0.44, 0.005, -0.8], [0.04, 0.003, 0.28]);
         for (const z of [-0.87, -0.73]) b.add(new T.RingGeometry(0.05, 0.087, 20, 1, -half, Math.PI).rotateX(-half), oak, [-0.43, 0.007, z]);
         for (const side of [-1, 1]) for (let j = side < 0 ? 2 : 4; j < 10; j++)
@@ -121,7 +126,7 @@ function cascade(k: Kit) {
 }
 
 function library(k: Kit) {
-    const { still: m, at } = k;
+    const { still: m, at } = k, land = landing(k);
     // A tall case beyond the flag and a low one at the first corner.
     for (const [x, y, w, rows] of [[0, 7.39, 4.35, 4], [1.14, 0.83, 1.74, 1]] as const) {
         const height = rows * 0.48;
@@ -133,8 +138,8 @@ function library(k: Kit) {
             m.block(gilt, at(x, y - 0.215, h), [w + 0.15, 0.012, 0.012]);
             if (j === rows) break;
             let a = x - w / 2 + 0.058;
-            for (let i = 0; a < x + w / 2 - 0.19; i++) {
-                const wide = 0.094 + ((i * 3 + j) % 5) * 0.022;
+            for (let i = 0; a < x + w / 2 - 0.255; i++) {
+                const wide = 0.132 + ((i * 3 + j) % 5) * 0.021;
                 const tall = 0.28 + ((i * 7 + j * 3) % 9) * 0.014;
                 const c = jackets[(i * 4 + j) % jackets.length]!;
                 m.block(c, at(a + wide / 2, y, h + 0.02 + tall / 2), [wide, tall, 0.29]);
@@ -144,16 +149,18 @@ function library(k: Kit) {
             }
         }
     }
-    for (const [x, y, h, title] of [[1.14, 0.59, 0.12, 'Gröt i 80 dagar'], [1.14, 7.15, 1.48, 'Kurt på hal is']] as const) {
+    for (const [x, y, h, title] of [[-0.64, 7.15, 1.48, 'Gröt i 80 dagar'], [1.14, 7.15, 1.48, 'Kurt på hal is']] as const) {
         m.block(gilt, at(x, y + 0.018, h + 0.15), [1.56, 0.36, 0.05]);
         k.sign(x, y - 0.015, h, 1.5, 0.3, title, { fg: paper, bg: ink });
     }
     // A mug by the short bookcase and the reader's abandoned spectacles under the bridge.
-    m.add(new T.CylinderGeometry(0.17, 0.135, 0.29, 24), '#e65240', at(0.29, 1.42, 0.045));
-    m.add(new T.CylinderGeometry(0.153, 0.153, 0.01, 24), '#69281c', at(0.29, 1.42, 0.19));
-    m.add(new T.TorusGeometry(0.1, 0.023, 8, 24), '#e65240', at(0.46, 1.42, 0.045));
+    m.add(new T.CylinderGeometry(0.17, 0.135, 0.29, 24), '#e65240', at(1.68, 1.42, 0.045));
+    m.add(new T.CylinderGeometry(0.153, 0.153, 0.01, 24), '#69281c', at(1.68, 1.42, 0.19));
+    m.add(new T.TorusGeometry(0.1, 0.023, 8, 24), '#e65240', at(1.85, 1.42, 0.045));
     for (const x of [-1.03, -0.55]) {
-        m.add(new T.TorusGeometry(0.19, 0.018, 6, 24).rotateX(half), gilt, at(x, 4.12, -0.075));
+        m.add(new T.TorusGeometry(0.19, 0.036, 8, 24).rotateX(half), gilt, at(x, 4.12, -0.064));
+        k.glass.add(new T.CircleGeometry(0.17, 24).rotateX(-half), '#99f4ff', at(x, 4.12, -0.062));
+        m.stick(paper, at(x - 0.1, 4.1, -0.054), at(x, 4.21, -0.054), 0.012);
         const edge = x < -0.8 ? x - 0.19 : x + 0.19;
         m.stick(ink, at(edge, 4.12, -0.07), at(edge + 0.09, 4.93, -0.07), 0.018);
     }
@@ -167,8 +174,8 @@ function library(k: Kit) {
         for (let j = -4; j <= 4; j++) b.block(ink, [j * 0.13, 0.055, 0], [0.05, 0.1, 0.084], [0, 0, -0.42]);
     }, (g, _, n) => {
         const p = n.on('books');
-        g.scale.y = T.MathUtils.clamp((2.5 - p) * 8, 0.001, 1);
-        g.visible = p < 2.5;
+        g.scale.y = T.MathUtils.clamp((land - p) * 8, 0.001, 1);
+        g.visible = p < land;
     });
     k.mover(2, b => {
         b.block(ink, [0, 0.045, 0], [0.31, 0.04, 0.13]);
@@ -183,7 +190,7 @@ function library(k: Kit) {
 }
 
 function reading(k: Kit) {
-    const { still: m, at } = k;
+    const { still: m, at } = k, land = landing(k);
     // The reading light hangs from a brass crook on the side of the shelf.
     m.add(new T.CylinderGeometry(0.18, 0.24, 0.57, 16), oak, at(-2.04, 6.35, 0.185));
     m.stick(gilt, at(-2.04, 6.35, 0.44), at(-2.04, 6.35, 1.94), 0.043);
@@ -197,15 +204,7 @@ function reading(k: Kit) {
         light.oval('#fff099', [0, -0.5, 0], [0.29, 0.245, 0.29], undefined, 1);
     }, at(-1.42, 6.35, 2.21));
     k.bulbs([at(-1.42, 6.35, 1.58)], { colours: ['#ffda71'], size: 0.8 });
-    // Warm circle of lamplight, following the hollow round the cup.
-    const [cx, cy] = k.hole.cup;
-    for (let j = 0; j < 9; j++) {
-        const r = CUP_R + 0.024 + j * 0.078;
-        const ring = new T.RingGeometry(r, r + 0.078, 36).rotateX(-half);
-        const pos = ring.getAttribute('position');
-        for (let i = 0; i < pos.count; i++) pos.setY(i, k.floor(cx + pos.getX(i), cy - pos.getZ(i), 'shelf') + 0.005);
-        m.add(ring, '#' + new T.Color('#ffcc62').lerp(new T.Color('#175850'), j / 8).getHexString(), at(cx, cy));
-    }
+    k.pool(...k.hole.cup, 0.81, '#ffcb62', 'shelf');
     // The owl's notice is tucked behind its folded wing.
     const x = 0.22, y = 4.82;
     for (let i = 0; i < 6; i++) {
@@ -238,7 +237,7 @@ function reading(k: Kit) {
     let swing = 0;
     k.when('wall', () => { swing = 1; });
     k.each(n => {
-        const u = n.on('books') - 2.5;
+        const u = n.on('books') - land;
         const wake = T.MathUtils.clamp(u * 6, 0, 1);
         swing = Math.max(0, swing - n.dt * 0.5);
         lamp.rotation.z = n.calm ? 0 : 0.33 * swing * Math.sin(swing * 13);
@@ -253,7 +252,7 @@ export default look({
     decks: { atlas: { felt: '#68ac85' }, bridge: { felt: '#ffe6ad', wall: '#913355' }, shelf: { felt: '#175850' } },
     cuts: [
         { on: 'books', for: 1.53, eye: [-2.86, 3.42, 2.7], at: [-1.94, 4.13, 0.46] },
-        { on: 'books', after: 1.53, for: 2.1, eye: [0.2, -2.35, 5.2], at: [-0.91, 3.26, 0.06] },
+        { on: 'books', after: 1.53, for: 2.1, eye: [0.25, -0.55, 3.26], at: [-0.84, 3.48, 0.1] },
     ],
     build(k) {
         library(k);
