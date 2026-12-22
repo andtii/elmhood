@@ -7,6 +7,7 @@
 // While a song plays, the songs after it are fetched and kept on the device (songCache.ts), so the
 // next one starts at once and a song played before plays without the network.
 import { coverSrc, songSrc } from '@elmhood/protocol';
+import { musicTaken } from '../radio/ownMusic.ts';
 import { radio, tune } from '../radio/store.ts';
 import { coverStyle, shade, type Track } from './library.ts';
 import { current, loadLibrary, music, note, save, trackById } from './store.ts';
@@ -36,6 +37,8 @@ export class MusicPlayer {
     /** what was last asked of the song cache */
     private planned = '';
     private ticks = 0;
+    /** paused by a game with music of its own: it goes on when that closes */
+    private waiting = false;
     /** some browsers (iOS) won't let a page set the volume: then the panel has no slider */
     volumeWorks = true;
 
@@ -43,6 +46,9 @@ export class MusicPlayer {
         // tuning in to a station pauses the player
         this.timer = window.setInterval(() => {
             if (radio.station && music.playing) this.pause();
+            // so does a game with music of its own, until it is closed
+            if (musicTaken()) { if (music.playing) { this.pause(); this.waiting = true; } }
+            else if (this.waiting) { this.waiting = false; if (!radio.station && !music.playing) this.toggle(); }
             if (++this.ticks % 4 === 0) this.plan();
         }, 250);
     }

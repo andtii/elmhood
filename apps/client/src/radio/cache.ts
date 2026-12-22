@@ -69,13 +69,14 @@ export function evict(paths: readonly string[], valid: Set<string> | null, busy:
 }
 
 /** How fast a song plays to catch up with the schedule: `drift` = where it is − where it should be
- *  (s). Within `ok` it plays at 1; up to `seek` it is nudged (at most ±4 %, unheard), and beyond that
- *  it is better to jump: null. */
-export function catchUp(drift: number, ok = 0.04, seek = 1.5): number | null {
+ *  (s). Under `OFF` it is left alone: the shared clock itself moves by a tenth of a second or two each
+ *  time the server answers, and every change of speed can be heard as a hitch (#838). Once it is being
+ *  nudged (at most ±3 %) it goes on until it is within `ON`. Beyond `FAR` it is better to jump: null. */
+export const OFF = 0.25, ON = 0.05, FAR = 1.5;
+export function catchUp(drift: number, nudging = false): number | null {
     const d = Math.abs(drift);
-    if (d <= ok) return 1;
-    if (d > seek) return null;
-    // close the gap in about 10 s, never faster than 4 %
-    const rate = Math.min(0.04, Math.max(0.01, d / 10));
-    return drift > 0 ? 1 - rate : 1 + rate;
+    if (d <= (nudging ? ON : OFF)) return 1;
+    if (d > FAR) return null;
+    // one speed all the way there: a speed for each check would be a hitch at each
+    return drift > 0 ? 0.97 : 1.03;
 }
