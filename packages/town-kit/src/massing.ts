@@ -250,7 +250,8 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   // a garage by itself: the shader's door goes where one was seen
   if (isOutbuilding(style) && (b.openings || b.garageDoor)) {
     const placed = garageOpenings(NOTHING, b, f.doorEdge ?? -1), way = mainGate(placed) ?? mainDoor(b, placed);
-    if (placed.length) f.blind = b.openings ? blindWalls(b) : new Set([placed[0]!.wall.i]);
+    // (walls all said to be bare are blind too)
+    if (b.openings) f.blind = blindWalls(b); else if (placed.length) f.blind = new Set([placed[0]!.wall.i]);
     if (way && opts.doorEdge === undefined) Object.assign(f, { doorEdge: way.wall.i, doorAt: way.a / way.wall.L, doorM: way.a, doorY: way.y });
   }
   if (b.openings) { const open = openHoles(b, placeOpenings(NOTHING, b), ground); if (open.length) f.open = open; }
