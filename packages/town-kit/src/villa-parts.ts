@@ -44,7 +44,7 @@ export function addVillaParts(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding
       wing.w.block(a - hw - 0.1, a + hw + 0.1, -GATE.sill - down, y + 0.1, 0, 0.05, look.trim);
       wing.w.block(a - hw, a + hw, -GATE.sill - down, y, 0, 0.08, col);
       // (the window the facade has there goes on over it)
-      if (down > 0) wing.w.block(a - hw - 0.1, a + hw + 0.1, y + 0.1, GATE.h + 0.4, 0, 0.12, look.wall);
+      wing.w.block(a - hw - 0.1, a + hw + 0.1, y + 0.1, GATE.h + 0.4, 0, 0.03, look.wall);
       for (const k of [0.5, 1.03, 1.56]) wing.w.rect(a - hw, a + hw, k - down, k - down + 0.03, 0.085, line);
     }
   }
