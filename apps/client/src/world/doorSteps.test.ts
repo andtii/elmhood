@@ -54,6 +54,13 @@ describe('a front door', () => {
             expect(hidden(d.x), id).toBe(false);
         }
     });
+    it('goes towards the end of its wall when a garage stands before the middle of it', () => {
+        const b = block({ footprint: [[0, 0], [18, 0], [18, 10], [0, 10]], obb: { cx: 9, cz: 5, angle: 0, len: 18, wid: 10 }, area: 180 }), garage = (x: number, z: number) => z > 10 && z < 16 && x > 5 && x < 18;
+        for (const id of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6']) {
+            const c = { ...b, id }, d = frontDoor(c, buildingFacade(c, { street: [9, 30], taken: garage })!)!;
+            if (d.nz > 0.9) expect(garage(d.x, d.z + 0.8), id).toBe(false);
+        }
+    });
     it('that was seen to face the street stays there', () => {
         expect(Math.round(before(block({ front: 180 }), (_, z) => (z > 10 ? 6.5 : 10)).door.nz)).toBe(1);
     });

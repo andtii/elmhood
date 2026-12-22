@@ -14,7 +14,7 @@ import { addVillaParts, driveWing } from './villa-parts.ts';
 import { cutWindows, type Bare } from './cut-windows.ts';
 import { addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
-import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
+import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
 import { addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, placeOpenings } from './seen-walls.ts';
 
@@ -206,9 +206,9 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     // middle: with an even number of bays the shader's float32 and this would pick different ones)
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : b.front !== undefined && (b.dormer === 'frontis' || b.porch === 'balcony' || b.roof.shape === 'gambrel' && !!b.dormers) ? 0.499 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
   };
-  // something stands before it there: farther along the wall
+  // something stands before it there: farther along the wall, towards its ends if it must be
   if (taken && opts.doorAt === undefined && b.front === undefined && f.doorAt !== 0.5) {
-    const at = [f.doorAt!, ...DOOR_AT].find((t) => { const d = frontDoor(b, { ...f, doorAt: t }); return !d || !shutAt(taken, d.x, d.z, d.nx, d.nz); });
+    const at = [f.doorAt!, ...DOOR_AT, ...DOOR_ASIDE].find((t) => { const d = frontDoor(b, { ...f, doorAt: t }); return !d || !shutAt(taken, d.x, d.z, d.nx, d.nz); });
     if (at !== undefined) f.doorAt = at;
   }
   // painted boards over the ground floor: from the upper storey, or over the windows of a single tall one
