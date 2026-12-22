@@ -6,6 +6,8 @@ import { MeshBuilder, mainGate, placeOpenings, buildingFacade, carportAt, chance
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut } from './ways.ts';
+import { cornersOf } from './models.ts';
+import { sampleGrid } from '../terrain.ts';
 import { openFences, wayIn, wayOut } from './wayIn.ts';
 import { behindOf, frontOf, planSeen, rowOf, sideFence } from './seen.ts';
 import { DRIVE } from '../ground/carriageway.ts';
@@ -25,6 +27,9 @@ export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: St
 
 /** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
 type Along = { thick: number; o: number; line?: Omit<GardenFence, 'pts'>; row?: 'stone' | 'bush'; high?: number };
+
+/** The ground under a thing lies no farther than this from its foot (m). */
+const LEVEL = 0.3;
 
 type Line = { x: number; z: number; nx: number; nz: number; tag: string };
 
@@ -280,6 +285,9 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             // (before a house whose garden was seen stands what was seen)
             if (seen && (x - c[0]) * nx + (z - c[1]) * nz > (o0 + o1) / 2) return false;
             if (!free(x, z, rad) || placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + rad + 0.3) || g.strips.some((q) => distToLine([x, z], [q.a, q.b]) < q.w / 2 + rad + 0.2)) return false;
+            // (none with a corner in a wall, in the air or in the ground)
+            const at = cornersOf({ kind, x, z, yaw }), foot = t.terrain[0] && sampleGrid(t.terrain[0], x, z);
+            if (at.some((q) => near.inHouse(...q) || (foot !== undefined && Math.abs(sampleGrid(t.terrain[0]!, ...q) - foot) > LEVEL))) return false;
             placed.push({ x, z, r: rad });
             g.things.push({ kind, x, z, yaw, s, v: chance(b.id, `v${g.things.length}`) });
             return true;
