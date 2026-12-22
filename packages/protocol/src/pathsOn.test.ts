@@ -23,12 +23,22 @@ describe('pathsOn', () => {
   });
   it('leaves one alone that has come to something, or has nothing to come to: the very same', () => {
     for (const [why, t] of Object.entries({
-      'at the wall': tile(path(130), { buildings: [house(130.3)] }), 'too far': tile(path(130), { buildings: [house(146)] }), 'a garage': tile(path(130), { buildings: [house(138, { kind: 'garage' })] }),
-      'a hedge between': tile(path(130), { buildings: [house(138)], barriers: [{ pts: [[30, 134], [70, 134]] }] }), 'a track between': tile(path(130), { buildings: [house(138)], rails: [{ pts: [[0, 134], [250, 134]] }] }),
+      'at the wall': tile(path(130), { buildings: [house(130.3)] }), 'almost at a garage': tile(path(130), { buildings: [house(132, { kind: 'garage' })] }), 'at a hedge': tile(path(130), { buildings: [house(138)], barriers: [{ pts: [[30, 131], [70, 131]] }] }),
+      'at a bench': tile(path(130), { props: [{ kind: 'bench', p: [52, 133] }] }),
       'in a car park': tile(path(130), { buildings: [house(138)], areas: [{ kind: 'parking', ring: box(45, 125, 55, 136) }] }),
       'steps': tile(path(130, { kind: 'steps' }), { buildings: [house(138)] }), 'a street': tile(path(130, { kind: 'residential' }), { buildings: [house(138)] }),
       'cut at the tile\'s edge': tile(path(250), { buildings: [house(255)] }),
     })) assert.equal(pathsOn(t, DRIVES)[1], t.roads[1], why);
+  });
+  it('wears one out that comes to nothing, at that end alone, and leaves its points', () => {
+    for (const [why, t] of Object.entries({
+      'nothing there': tile(path(130)), 'too far': tile(path(130), { buildings: [house(146)] }), 'a garage': tile(path(130), { buildings: [house(138, { kind: 'garage' })] }), 'a lamp': tile(path(130), { props: [{ kind: 'lamp', p: [52, 133] }] }),
+      'a hedge between': tile(path(130), { buildings: [house(138)], barriers: [{ pts: [[30, 134], [70, 134]] }] }), 'a track between': tile(path(130), { buildings: [house(138)], rails: [{ pts: [[0, 134], [250, 134]] }] }),
+    })) {
+      const r = pathsOn(t, DRIVES)[1]!;
+      assert.deepEqual(r.worn, [false, true], why);
+      assert.deepEqual(r.pts, t.roads[1]!.pts, why);
+    }
   });
   it('leads both ends on, and keeps the points it had', () => {
     const p = { kind: 'path', width: 2, pts: [[50, 120], [50, 130]] as XZ[] };

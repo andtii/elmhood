@@ -20,7 +20,7 @@ import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage
 import { StreetSides, barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../packages/protocol/src/villaFronts.ts';
-import { pathsOn } from '../../packages/protocol/src/pathsOn.ts';
+import { BY_BENCH, pathsOn } from '../../packages/protocol/src/pathsOn.ts';
 import { edgeDist, lineDist, outsideDist, segDist } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
@@ -211,12 +211,13 @@ function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Faul
     const graded = ids.flatMap((id) => tileOf(id)!.t.roads as Road[]).filter((e) => (e.h || e.tunnel) && !e.bridge && e.pts.length > 1);
     const goal = ([x, z]: XZ) => Math.min(Infinity, ...near(idAt([x, z]), (t) => [
         ...t.buildings.filter((b) => Math.abs(b.obb.cx - x) < 80 && Math.abs(b.obb.cz - z) < 80).map((b) => outsideDist(b.footprint, x, z)),
+        ...t.props.filter((o) => o.kind === 'bench' && Math.hypot(o.p[0] - x, o.p[1] - z) < BY_BENCH).map(() => 0),
         ...t.areas.filter((a) => /^(parking|bus_station|paved|platform|pitch|water|sand|cemetery|railway)$/.test(a.kind)).map((a) => outsideDist(a.ring, x, z)),
     ]));
     const wild = ([x, z]: XZ) => !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(forest|farmland)$/.test(a.kind) && (inRing(a.ring, x, z) || edgeDist(a.ring, x, z) < 10));
     const paved = (e: Edge) => { const t = tileOf(idAt(e.pts[0]!))?.t; return e.drivable && !!t && !!streetEdges(e, t.areas.some((a) => BUILT_UP_LAND.has(a.kind) && inRing(a.ring, ...e.pts[0]!))).pave; };
-    /** An end the tile's drawing leads on (protocol pathsOn.ts). */
-    const led = (e: Edge, [x, z]: XZ) => (tileOf(idAt([x, z]))?.t.roads as Road[] | undefined)?.some((r) => r.edge === e.id && r.pts.some((p, i) => i > 0 && i < r.pts.length - 1 && Math.hypot(p[0] - x, p[1] - z) < 0.05)) ?? false;
+    /** An end the tile's drawing leads on, or lets wear out into the grass (protocol pathsOn.ts). */
+    const led = (e: Edge, [x, z]: XZ) => (tileOf(idAt([x, z]))?.t.roads as Road[] | undefined)?.some((r) => r.edge === e.id && ([0, 1] as const).some((k) => r.worn?.[k] && Math.hypot(r.pts.at(-k)![0] - x, r.pts.at(-k)![1] - z) < 0.05) || r.edge === e.id && r.pts.some((p, i) => i > 0 && i < r.pts.length - 1 && Math.hypot(p[0] - x, p[1] - z) < 0.05)) ?? false;
     /** A works' or a shop's land, or where the map of the town is cut off: the road goes on out of it. */
     const yard = ([x, z]: XZ) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([a, b]) => !tileOf(idAt([x + a!, z + b!]))) || !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(industrial|commercial)$/.test(a.kind) && inRing(a.ring, x, z));
     const heights = new Set(ids.flatMap((id) => (tileOf(id)!.t.roads as Road[]).filter((e) => e.h).map((e) => e.edge)));

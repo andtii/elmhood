@@ -5,7 +5,7 @@
 import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter } from 'three';
 import { GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
-import { DRIVE } from './ground/roads.ts';
+import { DRIVE, WEAR } from './ground/roads.ts';
 import { tileLevels } from './water/tileLevels.ts';
 
 export { terrainMaterial } from './ground/materials.ts';
@@ -41,7 +41,14 @@ export function paintGround(t: GenTile): CanvasTexture {
         g.fillStyle = lake ? SHORE_PAINT : GROUND[a.kind] ?? GROUND.base;
         g.fill('evenodd');
     }
-    const line = (pts: XZ[], width: number, colour: string) => {
+    /** The trodden ground along a path that wears out into the grass at an end: less and less of it there. */
+    const fading = (pts: XZ[], worn: readonly [boolean, boolean]) => {
+        const [a, b] = [pts[0]!, pts[pts.length - 1]!], [ax, ay] = px(a), [bx, by] = px(b), at = Math.min(0.5, WEAR / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1)), f = g.createLinearGradient(ax, ay, bx, by);
+        f.addColorStop(0, worn[0] ? '#7f7c6200' : '#7f7c62'); f.addColorStop(at, '#7f7c62');
+        f.addColorStop(1 - at, '#7f7c62'); f.addColorStop(1, worn[1] ? '#7f7c6200' : '#7f7c62');
+        return f;
+    };
+    const line = (pts: XZ[], width: number, colour: string | CanvasGradient) => {
         g.beginPath();
         pts.forEach((p, i) => { const [x, y] = px(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
         g.lineWidth = width * k;
@@ -55,7 +62,7 @@ export function paintGround(t: GenTile): CanvasTexture {
         if (r.tunnel || (r as { h?: number[] }).h) continue;
         // worn verge / shoulder beside the road (gravelly, trodden)
         if (DRIVE.has(r.kind)) line(r.pts, r.width + 1.2, '#7d7a62');
-        else line(r.pts, r.width + 0.4, '#7f7c62');
+        else line(r.pts, r.width + 0.4, r.worn ? fading(r.pts, r.worn) : '#7f7c62');
     }
 
     const tex = new CanvasTexture(c);
