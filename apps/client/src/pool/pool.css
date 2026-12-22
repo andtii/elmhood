@@ -25,7 +25,6 @@
 .pl-aim { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
 .pl-tools { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 8px; }
 .pl-tools button { border: 0; border-radius: 12px; padding: 9px 14px; background: #15291fe6; color: #F6EFE4; font: 600 14px Nunito, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0005; }
-.pl-tools .pl-quit { background: #8f2f26f0; }
 .pl-hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: 330px; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 .pl-hint b { color: #F2C14E; }
 .pl-bar { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(50% + 20px); transform: translateY(-50%); width: 58px; height: min(52vh, 320px, calc(100vh - 150px)); border-radius: 18px; background: #15291fd0; box-shadow: inset 0 0 0 2px #c9a25a99, 0 4px 14px #0005; overflow: hidden; cursor: ns-resize; touch-action: none; }
@@ -34,8 +33,6 @@
 .pl-spin { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 86px; height: 86px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffffff, #e9e4d6 60%, #bdb6a4); box-shadow: 0 4px 14px #0006; touch-action: none; cursor: crosshair; }
 .pl-spin i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #d23a3a; box-shadow: 0 0 0 2px #fff; }
 .pl-spin small { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 4px; text-align: center; color: #fff; font: 600 12px Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px #000a; }
-/* while the cue is in hand nothing of the town's HUD shows: the aim has the screen */
-body.pl-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask), body.pl-aiming .touch { display: none !important; }
 .pl-watch { position: absolute; inset: 0; pointer-events: none; }
 .pl-watch .pl-tools { pointer-events: auto; }
 .pl-watch .pl-score { top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 480px); }
@@ -97,4 +94,16 @@ body.pl-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask), body.pl-aiming 
     .pl-hint { display: none; }
     .pl-aim .pl-level { bottom: 60px; }
     .pl-aim .pl-level span { display: none; }
+}
+/* the bar has the top right corner (games/gamebar.css): the tools stand at the top left, the hint under them */
+.in-game .pl-tools { right: auto; left: var(--edge-l); top: var(--edge-t); }
+.in-game .pl-tools button { min-height: var(--bar-h); }
+.in-game .pl-hint { top: var(--under-bar); left: var(--edge-l); }
+.in-game :is(.pl-aim, .pl-watch) .pl-score:not(.pl-result) { top: var(--edge-t); max-width: min(46vw, calc(100vw - 2 * var(--bar-w, 200px) - 40px)); }
+@media (orientation: portrait) {
+    .in-game :is(.pl-aim, .pl-watch) .pl-score:not(.pl-result) { top: var(--under-bar); max-width: 96vw; }
+    .in-game .pl-hint { top: calc(var(--under-bar) + 66px); left: 2vw; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+    .in-game :is(.pl-aim, .pl-watch) .pl-score:not(.pl-result) { top: max(4px, env(safe-area-inset-top)); }
 }

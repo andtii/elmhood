@@ -7,6 +7,7 @@ import { play } from '../games/state.ts';
 import { component } from 'sigx';
 import { VOICE } from '../config.ts';
 import { TOUCH } from '../device.ts';
+import { talk } from './talk.ts';
 import { toggleMic, voiceHud } from './mic.ts';
 import { Icon } from '../hud/icons.tsx';
 import { VOICE_DEBUG, VoiceDebug } from './VoiceDebug.tsx';
@@ -27,6 +28,10 @@ function CallLine() {
         </div>
     );
 }
+
+/** Who hears one, and whom one would talk with (talk.ts), in the switch's title. */
+const HEARS = { near: 'Alla nära dig', game: 'Alla i spelet', call: 'De i samtalet' } as const;
+const TO = { near: 'dem som står nära', game: 'dem i spelet', call: 'dem i samtalet' } as const;
 
 export const VoicePanel = component((ctx) => {
     const down = (e: KeyboardEvent) => {
@@ -53,7 +58,7 @@ export const VoicePanel = component((ctx) => {
         const cls = `voice chip${v.talking ? ' talking' : ''}${v.speaking ? ' loud' : ''}`;
         return (
             <div class={cls} onPointerDown={stop}>
-                <button class={v.on ? 'voice-mic on' : 'voice-mic'} aria-pressed={v.on} title={v.on ? `Alla nära dig hör dig. Stäng av mikrofonen (${MIC_KEY})` : `Slå på mikrofonen och prata med dem som står nära (${MIC_KEY})`} onClick={() => toggleMic()}>
+                <button class={v.on ? 'voice-mic on' : 'voice-mic'} aria-pressed={v.on} title={v.on ? `${HEARS[talk.to]} hör dig. Stäng av mikrofonen (${MIC_KEY})` : `Slå på mikrofonen och prata med ${TO[talk.to]} (${MIC_KEY})`} onClick={() => toggleMic()}>
                     <Icon name={v.on ? 'mic' : 'micOff'} size={16} /><span>{label}</span><kbd>{MIC_KEY}</kbd>
                 </button>
                 {!inCall && v.peers > 0 && <span class="voice-peers" title="Spelare du hör och som hör dig">· {v.peers} hör dig</span>}
