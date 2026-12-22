@@ -2,11 +2,11 @@
 // cycles out of town, rides a bus and a train and plays a match, and every time its main thread is held longer than 50 ms:
 // how long, where, and by which of our functions. All the page complains of is noted as on the round. By hand, never in CI.
 //
-//   pnpm browser:moves [--no-build] [--only run,bike,bus,train,jumps,match] [--minutes 5] [--slow 2] [--times 1] [--json <file>]
+//   pnpm browser:moves [--no-build] [--only run,bike,bus,train,jumps,match] [--minutes 5] [--slow 1] [--times 1] [--json <file>]
 //
 // What it says and what not: the picture's draw calls are skipped, so three.js' own work is in it and the graphics card's is
-// not (software WebGL says nothing about a real one). The page's processor is held back `--slow` times (a cloud machine's
-// core is slower than an iPad's by itself: with 4 an ordinary picture takes 50 ms there), its workers are not. A hold is the thread's own processor time, so a busy machine changes it
+// not (software WebGL says nothing about a real one). The page's processor is held back `--slow` times (1: this machine's own
+// speed; a cloud machine's core is slow by itself, and with 2 an ordinary picture nears 50 ms there), its workers are not. A hold is the thread's own processor time, so a busy machine changes it
 // little; what it stood waiting for (the graphics process, a shader) is told apart. Compare runs on one machine only.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,7 +23,7 @@ import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..'), OUT = resolve(opt('out') ?? join(ROOT, 'browser-check-out'));
 const argv = process.argv.slice(2), ONLY = (opt('only') ?? 'run,bike,bus,train,jumps,match').split(',');
-const SLOW = Number(opt('slow') ?? 2), TIMES = Number(opt('times') ?? 1), MINUTES = Number(opt('minutes') ?? 5), HELD = 50;
+const SLOW = Number(opt('slow') ?? 1), TIMES = Number(opt('times') ?? 1), MINUTES = Number(opt('minutes') ?? 5), HELD = 50;
 const read = <T>(f: string) => JSON.parse(readFileSync(join(ROOT, f), 'utf8')) as T;
 
 type Hold = { trip: string; time: number; /** its own processor time, and how long by the clock (ms) */ cpu: number; clock: number; x: number; z: number; by: string[]; most: [string, number][] };
@@ -33,7 +33,7 @@ type Probe = {
     state(): { travelling: boolean; tilesLoaded: number; lightShown: number }; player(): P3 | null;
     go(x: number, z: number, yaw: number): void; turn(yaw: number): void; busSkipTo(s: number): number; bus(): Bus;
     bikes(): { prompt: string; mine: number; slots: number[][] }; play(a: string, board?: string): void;
-    trainRide(press?: boolean): { ride: { id: string }; ui: { main: string } }; trainDoors(): unknown; addTrain(q: string): void; trains(): (string | number)[][];
+    trainRide(press?: boolean): { ride: { id: string }; ui: { main: string; note: string }; stops: unknown[] }; trainDoors(): { id: string; x: number; z: number }[]; addTrain(q: string): void; trains(): (string | number)[][];
 };
 const ev = <T, A>(page: Page, fn: (e: Probe, a: A) => T, a?: A): Promise<T> =>
     page.evaluate(([src, x]) => (0, eval)(`(${src})`)((window as unknown as { __elmhood: unknown }).__elmhood, x), [fn.toString(), a] as const) as Promise<T>;
@@ -161,8 +161,8 @@ const TRIPS: Record<string, () => Trip> = {
     bike: () => {
         const way = onRoads(HOME, [2840, -6368]);
         return { at: HOME, ready: async (p) => {
-            const s = await ev(p, (e) => { const me = e.player()!; return e.bikes().slots.sort((a, b) => Math.hypot(a[0]! - me.x, a[2]! - me.z) - Math.hypot(b[0]! - me.x, b[2]! - me.z))[0]!; });
-            await jump(p, s[0]! + 1, s[2]! + 1);
+            const s = await ev(p, (e) => { const me = e.player()!; return e.bikes().slots.sort((a, b) => Math.hypot(a[1]! - me.x, a[3]! - me.z) - Math.hypot(b[1]! - me.x, b[3]! - me.z))[0]!; });
+            await jump(p, s[1]! + 1, s[3]! + 1);
             await until('"Cykla"', 15_000, () => ev(p, (e) => e.bikes().prompt === 'take'));
             await p.keyboard.press('KeyX');
             await until('to be on a bicycle', 10_000, () => ev(p, (e) => e.bikes().mine > 0));
@@ -173,7 +173,7 @@ const TRIPS: Record<string, () => Trip> = {
         const l = read<{ stops: { name: string; x: number; z: number }[]; trips: { svc: number; c: number[] }[] }>('town/bus-lines/123-157.json');
         const s = l.trips.filter((q) => q.svc === 0 && q.c[0]! >= 0 && l.stops[q.c[0]!]!.name === 'Älmhult station' && q.c[2]! > 11 * 3600).sort((q, r) => q.c[2]! - r.c[2]!)[0]!, b = { ...l.stops[s.c[0]!]!, dep: s.c[2]! };
         return { at: [b.x + 4, b.z + 4], query: { buses: ((b.dep - 75) / 3600).toFixed(5) }, ready: async (p) => {
-            const mine = await until('the bus at its stop, solid', 90_000, () => ev(p, (e, q) => e.bus().solid.filter((o) => Math.hypot(o.x - q[0]!, o.z - q[1]!) < 12)[0], [b.x, b.z]));
+            const mine = await until('the bus at its stop, solid', 90_000, () => ev(p, (e, q) => e.bus().solid.filter((o) => Math.hypot(o.x - q[0]!, o.z - q[1]!) < 20)[0], [b.x, b.z]));
             const c = Math.cos(mine.yaw), sn = Math.sin(mine.yaw), dz = (mine.doors[0]![0] + mine.doors[0]![1]) / 2, dx = mine.width / 2 + 1;
             await jump(p, mine.x + dx * c + dz * sn, mine.z - dx * sn + dz * c, mine.yaw - Math.PI / 2);
             await until('"Stig på"', 20_000, () => ev(p, (e) => e.bus().ui.main === 'on'));
@@ -183,13 +183,18 @@ const TRIPS: Record<string, () => Trip> = {
             await p.keyboard.press('KeyZ');
         }, go: async (p) => { const end = Date.now() + MINUTES * 60_000; await until('the bus to arrive', MINUTES * 60_000 + 5000, async () => Date.now() > end || !(await ev(p, (e) => e.bus().ride.key)), 1000); } };
     },
-    // the next train at the platform that goes on to Diö (the sample's timetable: some four an hour)
+    // the first train at the platforms that goes on to another town with ground (the sample's timetable)
     train: () => ({ at: [6.9, 5.3], ready: async (p) => {
-        await until('a train with "Stig på"', 25 * 60_000, async () => {
-            const d = await ev(p, (e) => { const me = e.player()!; return (e.trainDoors() as { x: number; z: number }[] | null)?.sort?.((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; });
-            void d;
-            if (await ev(p, (e) => e.trainRide().ui.main === 'on')) { await ev(p, (e) => { e.trainRide(true); }); await sleep(1500); }
-            return ev(p, (e) => e.trainRide().ride.id !== '');
+        const tried = new Set<string>();
+        await until('a train to ride', 40 * 60_000, async () => {
+            const door = (await ev(p, (e) => e.trainDoors())).find((q) => !tried.has(q.id));
+            if (!door) return false;
+            tried.add(door.id);
+            await jump(p, door.x, door.z);
+            for (let i = 0; i < 8; i++) { if (await ev(p, (e) => e.trainRide().ui.main === 'on')) { await ev(p, (e) => { e.trainRide(true); }); await sleep(2000); break; } await sleep(500); }
+            const r = await ev(p, (e) => ({ id: e.trainRide().ride.id, stops: e.trainRide().stops.length, note: e.trainRide().ui.note }));
+            log(`train ${door.id}: ${r.id ? `aboard, ${r.stops} stops` : 'not to ride'} ${r.note}`);
+            return !!r.id && r.stops > 1;
         }, 1000);
     }, go: async (p) => { const end = Date.now() + MINUTES * 60_000; await until('the train to arrive', MINUTES * 60_000 + 5000, async () => Date.now() > end || !(await ev(p, (e) => e.trainRide().ride.id)), 1000); } }),
     // from town to town by the map
@@ -216,7 +221,11 @@ try {
         try {
             // an iPad on its side: a touch screen, so the client draws as it does there
             const ctx = await b.newContext({ viewport: { width: 1366, height: 876 }, screen: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-            await ctx.addInitScript(() => { const P = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>; for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) P[f] = () => {}; });
+            await ctx.addInitScript(() => { const P = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>; for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) P[f] = () => {};
+                // the pictures sent to the graphics card that take a while, by their size
+                const w = window as unknown as { sent: Record<string, number[]> }; w.sent = {};
+                for (const f of ['texSubImage2D', 'texImage2D']) { const was = P[f] as (...a: unknown[]) => unknown; P[f] = function (this: unknown, ...a: unknown[]) { const t = performance.now(), r = was.apply(this, a), ms = performance.now() - t; if (ms > 10) { const s = a.at(-1) as { width?: number; height?: number; constructor?: { name: string } } | null, k = `${s?.constructor?.name} ${s?.width ?? a[4]}x${s?.height ?? a[5]}`; const e = (w.sent[k] ??= [0, 0]); e[0]!++; e[1]! += ms; } return r; }; }
+            });
             const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
             listen(page, said, () => `the trip "${trip}"`);
             await enterTown(page, town.client, 'resa', { x: t.at[0], z: t.at[1] }, { time: '12', date: '2026-06-10', weather: 'clear', ...t.query }, true);
@@ -225,6 +234,8 @@ try {
             await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
             await sleep(2000);
             await watched(page, await b.newBrowserCDPSession(), cdp, trip, () => t.go(page));
+            const sent = Object.entries(await page.evaluate(() => (window as unknown as { sent: Record<string, number[]> }).sent)).sort((x, y) => y[1][1]! - x[1][1]!).slice(0, 8);
+            if (sent.length) notes.push(`${trip}, pictures that took over 10 ms to send, from the start: ${sent.map(([k, [n, ms]]) => `${k} ${n} times ${ms!.toFixed(0)} ms`).join(', ')}`);
         } catch (e) { notes.push(`${trip} never began: ${(e as Error).message.split('\n')[0]}`); log(notes.at(-1)!); } finally { await Promise.race([b.close().catch(() => {}), sleep(4000)]); }
     }
 } finally { town.stop(); try { town.writeLogs(); } catch { /* best effort */ } }
