@@ -36,6 +36,14 @@ export function trappedUnder(halls: readonly Hall[], x: number, y: number, z: nu
     return null;
 }
 
+/** What somebody at (x, y, z) stands over, for the last resort against falling through the world
+ *  (`PlayerBody.rescue`): in or below a cellar its floor, however deep under the ground it lies; else the ground. */
+export function floorBelow(halls: readonly Hall[], x: number, y: number, z: number, ground: number | null): number | null {
+    let low = ground;
+    if (ground != null) for (const h of halls) if (h.floorY < low! && y < h.ceilingY && inRing(h.floor, x, z)) low = h.floorY;
+    return low;
+}
+
 /** A jump that aims into a room lands on its floor when that lies at most this far above the ground (m). */
 export const STEP_UP = 1.2;
 

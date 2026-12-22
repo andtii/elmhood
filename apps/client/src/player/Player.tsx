@@ -32,6 +32,7 @@ const closedDry = (x: number, z: number) => pastBorder(x, z);
 /** Stopped at (x, z) on the way (vx, vz): at the border it is said. */
 const sayBorder = (x: number, z: number, vx: number, vz: number) => { const l = Math.hypot(vx, vz) || 1; if (pastBorder(x + (vx / l) * 2, z + (vz / l) * 2)) sayNoGround('border'); };
 import { loadedHalls } from '../hall/found.ts';
+import { floorBelow } from '../hall/geom.ts';
 import { landJump } from './landJump.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
@@ -580,7 +581,7 @@ export const Player = component((ctx) => {
             if (b.impact > 3 && !reducedMotion.matches) dip = Math.min(0.12, b.impact * 0.015);
             b.impact = 0;
             const p = b.collider.translation();
-            b.rescue(heightAt(p.x, p.z));
+            b.rescue(floorBelow(loadedHalls(), p.x, p.y, p.z, heightAt(p.x, p.z)));
         } else if (sledding.sled) {
             // on a pulka: it slides down the slope, turns to where we look, S brakes (sledding/sled.ts)
             const p = sledding.sled;
@@ -595,7 +596,7 @@ export const Player = component((ctx) => {
             if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);
             b.impact = 0;
             const q = b.collider.translation();
-            b.rescue(heightAt(q.x, q.z));
+            b.rescue(floorBelow(loadedHalls(), q.x, q.y, q.z, heightAt(q.x, q.z)));
             // Space, a stop at the bottom, the snow gone, off the hill, a screen open: up again
             if (intent.jump || stopped(p) || !sledding.snow || intent.frozen || !onHill(q.x, q.z, true)) { standUp(); intent.jump = false; }
         } else if (car) {
@@ -624,7 +625,7 @@ export const Player = component((ctx) => {
             if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);
             b.impact = 0;
             const p = b.collider.translation();
-            b.rescue(heightAt(p.x, p.z));
+            b.rescue(floorBelow(loadedHalls(), p.x, p.y, p.z, heightAt(p.x, p.z)));
         } else {
             const lakeY = b.motor.grounded ? waterAt(b.curr.x, b.curr.z) : null, wade = lakeY == null ? 1 : wadePace(lakeY - b.curr.y);   // slower the deeper one wades
             want.x = fwd.x * a * speed * wade; want.z = fwd.z * a * speed * wade; want.jump = intent.jump;
@@ -646,7 +647,7 @@ export const Player = component((ctx) => {
             if (b.impact > 3) dip = Math.min(0.45, dip + b.impact * 0.035);
             b.impact = 0;
             const p = b.collider.translation();
-            b.rescue(heightAt(p.x, p.z));
+            b.rescue(floorBelow(loadedHalls(), p.x, p.y, p.z, heightAt(p.x, p.z)));
             // out where one can't stand any more, or down into it: one swims (swim/); nothing comes along in the hands
             if (!pilot.busy && swimmer.walked(b, lake)) { if (hands.held) hands.release(hands.held); if (sk.carrying) sk.putDown(b, me.yaw, true); }
             // up on a trampoline: by its prompt, or by jumping up onto its mat (trampoline/)

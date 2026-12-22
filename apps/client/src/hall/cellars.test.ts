@@ -5,13 +5,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { LocalFrame, type GenTile } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, type GenTile } from '@elmhood/town-kit';
 import { cutTerrainCollider } from '../world/ground/shape.ts';
 import { sampleGrid } from '../world/terrain.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import { hallsByTile } from './found.ts';
-import { trappedUnder } from './geom.ts';
+import { floorBelow, trappedUnder } from './geom.ts';
+import { Labels } from '../minigolf/labels.ts';
+import { buildRoom } from '../minigolf/room.ts';
 import type { Hall } from './types.ts';
+import { course } from '../../../../town/tiles/+4_+0/minigolf.ts';
 import { CELLAR_FLOOR, FLOOR, STAIRS, VF, pubCollider } from '../../../../town/tiles/+1_+1/buildings/w552878075/pub.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
@@ -96,4 +99,68 @@ describe('the stairs at Two Guys', () => {
             expect(cellar.floorY).toBeCloseTo(g.base + CELLAR_FLOOR);
         });
     }
+});
+
+describe('a room deep under the ground (#1235)', () => {
+    let world: RAPIER.World;
+    beforeAll(async () => { await RAPIER.init(); world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); });
+    afterAll(() => world.free());
+
+    it('in no room of the town is anybody taken for fallen through the ground, wherever they stand or jump', () => {
+        const p = new PlayerBody(RAPIER, world), put: string[] = [];
+        let deep = 0;
+        for (const [id, halls] of hallsByTile) {
+            if (!existsSync(`${TILES}/${id}/tile.gen.json`)) continue;
+            const t = load(id), list = halls(t);
+            for (const h of list) {
+                const xs = h.floor.map((q) => q[0]), zs = h.floor.map((q) => q[1]);
+                for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.5) for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.5) {
+                    if (!inRing(h.floor, x, z)) continue;
+                    const ground = sampleGrid(t.terrain[0], x, z);
+                    if (ground - h.floorY > 6) deep++;
+                    for (const up of [0, 1]) {
+                        p.place(x, h.floorY + up, z);
+                        const c = p.collider.translation(), y = c.y;
+                        p.rescue(floorBelow(list, c.x, c.y, c.z, ground));
+                        if (p.collider.translation().y !== y) put.push(`${h.id} ${x.toFixed(1)},${z.toFixed(1)}`);
+                    }
+                }
+            }
+        }
+        p.dispose();
+        expect(deep).toBeGreaterThan(100);   // the bangolf's back rows: there is something to test
+        expect(put).toEqual([]);
+    }, 30000);
+
+    it('whoever falls out of it all the same comes back into it, and whoever falls through the ground beside it onto the ground', () => {
+        const t = load('+4_+0'), list = hallsByTile.get('+4_+0')!(t), h = list.find((q) => q.id === 'bangolf')!;
+        const x = (h.floor[0]![0] + h.floor[2]![0]) / 2, z = (h.floor[0]![1] + h.floor[2]![1]) / 2;
+        expect(floorBelow(list, x, h.floorY - 7, z, 144)).toBe(h.floorY);
+        expect(floorBelow(list, x, h.ceilingY + 0.5, z, 144)).toBe(144);
+        expect(floorBelow(list, x + 60, h.floorY - 7, z, 144)).toBe(144);
+        expect(floorBelow(list, x, h.floorY, z, null)).toBeNull();
+    });
+
+    it('running up and down every metre of the bangolf cellar one is still in it', () => {
+        const t = load('+4_+0'), list = hallsByTile.get('+4_+0')!(t), c = course(t), r = c.room!, f = new LocalFrame(r.cx, r.cz, r.angle, r.floorY);
+        const solid = new MeshBuilder();
+        buildRoom(new MeshBuilder(), solid, c, new Labels());
+        const mesh = solid.trimesh();
+        const col = world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.vertices, mesh.indices));
+        world.timestep = 1 / 60;
+        world.step();
+        const p = new PlayerBody(RAPIER, world), out: string[] = [];
+        for (const across of [false, true]) for (let a = (across ? r.v0 : r.u0) + 0.5; a < (across ? r.v1 : r.u1); a += 1) {
+            const long = across ? r.u1 - r.u0 : r.v1 - r.v0, [x, y, z] = across ? f.P(r.u0 + 0.5, a, 0) : f.P(a, r.v0 + 0.5, 0), dir = across ? f.N(1, 0, 0) : f.N(0, 1, 0);
+            p.place(x, y + 0.1, z);
+            for (let i = 0; i < (long / 7) * 60; i++) {
+                p.step(1 / 60, { x: dir[0] * 7, z: dir[2] * 7, jump: i % 90 === 0 });
+                const q = p.collider.translation(), ground = sampleGrid(t.terrain[0], q.x, q.z);
+                p.rescue(floorBelow(list, q.x, q.y, q.z, ground));
+                if (p.curr.y < r.floorY - 0.1 || p.curr.y > r.ceilingY || trappedUnder(list, p.curr.x, p.curr.y, p.curr.z, ground)) { out.push(`${across ? 'v' : 'u'} ${a}: ${p.curr.x.toFixed(1)},${p.curr.z.toFixed(1)}`); break; }
+            }
+        }
+        p.dispose(); world.removeCollider(col, false);
+        expect(out).toEqual([]);
+    }, 30000);
 });
