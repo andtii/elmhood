@@ -224,7 +224,9 @@ try {
             await ctx.addInitScript(() => { const P = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>; for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) P[f] = () => {};
                 // the pictures sent to the graphics card that take a while, by their size
                 const w = window as unknown as { sent: Record<string, number[]> }; w.sent = {};
-                for (const f of ['texSubImage2D', 'texImage2D']) { const was = P[f] as (...a: unknown[]) => unknown; P[f] = function (this: unknown, ...a: unknown[]) { const t = performance.now(), r = was.apply(this, a), ms = performance.now() - t; if (ms > 10) { const s = a.at(-1) as { width?: number; height?: number; constructor?: { name: string } } | null, k = `${s?.constructor?.name} ${s?.width ?? a[4]}x${s?.height ?? a[5]}`; const e = (w.sent[k] ??= [0, 0]); e[0]!++; e[1]! += ms; } return r; }; }
+                const by = new WeakMap<object, string>(), make = document.createElement;
+                document.createElement = function (this: Document, ...a: Parameters<typeof make>) { const e = make.apply(this, a); if (a[0] === 'canvas') by.set(e, new Error().stack!.split('\n').slice(2, 7).map((l) => /at (?:async )?(\S+)[^/]*.*\/([^/]+?)(?:-[\w-]{8})?\.js/.exec(l)).filter((m) => m && !/^(new )?(http|e$)/.test(m[1]!)).map((m) => `${m![1]} ${m![2]}`).join(' < ')); return e; } as typeof make;
+                for (const f of ['texSubImage2D', 'texImage2D']) { const was = P[f] as (...a: unknown[]) => unknown; P[f] = function (this: unknown, ...a: unknown[]) { const t = performance.now(), r = was.apply(this, a), ms = performance.now() - t; if (ms > 10) { const s = a.at(-1) as { width?: number; height?: number; constructor?: { name: string } } | null, k = `${s?.constructor?.name} ${s?.width ?? a[4]}x${s?.height ?? a[5]} (${(s && by.get(s)) ?? ''})`; const e = (w.sent[k] ??= [0, 0]); e[0]!++; e[1]! += ms; } return r; }; }
             });
             const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
             listen(page, said, () => `the trip "${trip}"`);
@@ -234,8 +236,8 @@ try {
             await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
             await sleep(2000);
             await watched(page, await b.newBrowserCDPSession(), cdp, trip, () => t.go(page));
-            const sent = Object.entries(await page.evaluate(() => (window as unknown as { sent: Record<string, number[]> }).sent)).sort((x, y) => y[1][1]! - x[1][1]!).slice(0, 8);
-            if (sent.length) notes.push(`${trip}, pictures that took over 10 ms to send, from the start: ${sent.map(([k, [n, ms]]) => `${k} ${n} times ${ms!.toFixed(0)} ms`).join(', ')}`);
+            const sent = Object.entries(await page.evaluate(() => (window as unknown as { sent: Record<string, number[]> }).sent)).sort((x, y) => y[1][1]! - x[1][1]!).slice(0, 12);
+            if (sent.length) notes.push(`${trip}, pictures that took over 10 ms to send, from the start: ${sent.map(([k, [n, ms]]) => `${k} ${n} times ${ms!.toFixed(0)} ms`).join('\n    ')}`);
         } catch (e) { notes.push(`${trip} never began: ${(e as Error).message.split('\n')[0]}`); log(notes.at(-1)!); } finally { await Promise.race([b.close().catch(() => {}), sleep(4000)]); }
     }
 } finally { town.stop(); try { town.writeLogs(); } catch { /* best effort */ } }
