@@ -6,11 +6,11 @@ import type { GenBuilding } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { HouseLook } from './house-look.ts';
 import type { HouseSite } from './house-details.ts';
-import { bayWidth } from './facade.ts';
+import { GARAGE_STEP, bayWidth, isGarageWall } from './facade.ts';
 import { bayAt, wallsOf } from './block-details.ts';
 
-/** A garage door's width and height, and how far its floor may lie over the drive (m). */
-const GATE = { w: 2.5, h: 2.1, step: 0.35 };
+/** A garage door's width and height, and how far it reaches down past the floor (m). */
+const GATE = { w: 2.5, h: 2.1, step: GARAGE_STEP };
 
 export function addVillaParts(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, f: WallFacade, site: HouseSite = {}) {
   if (!b.garageDoor && !b.bayWindow) return;
@@ -18,8 +18,8 @@ export function addVillaParts(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding
   if (!door) return;
   const free = (e: typeof door, a: number, out: number) => { const [x, , z] = e.w.at(a, 0, out); return !site.taken?.(x, z); };
   if (b.garageDoor) {
-    const wing = walls.filter((e) => e !== door && e.L >= GATE.w + 0.8 && e.L < 9 && e.w.n[0] * door.w.n[0] + e.w.n[2] * door.w.n[2] > 0.9 && free(e, e.L / 2, 1) && free(e, e.L / 2, 3))
-      .find((e) => { const [x, , z] = e.w.at(e.L / 2, 0, 1), g = (site.groundAt?.(x, z) ?? b.base) - b.base; return g > -GATE.step && g < 0.15; });
+    const wing = walls.filter((e) => e !== door && e.w.n[0] * door.w.n[0] + e.w.n[2] * door.w.n[2] > 0.9 && free(e, e.L / 2, 1) && free(e, e.L / 2, 3))
+      .find((e) => { const [x, , z] = e.w.at(e.L / 2, 0, 1); return isGarageWall(e.L, b.base - (site.groundAt?.(x, z) ?? b.base)); });
     if (wing) {
       const a = bayAt(wing.L, wing.L / 2, sp), col = new Color(b.garageDoor), line = col.clone().multiplyScalar(0.7), y = GATE.h, hw = GATE.w / 2;
       wing.w.block(a - hw - 0.1, a + hw + 0.1, -GATE.step, y + 0.1, 0, 0.05, look.trim);

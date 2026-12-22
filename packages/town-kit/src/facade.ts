@@ -94,6 +94,34 @@ export const DOOR_AT = [0.35, 0.5, 0.65] as const;
 /** Steps up to a door are no trouble below this (m). */
 const STEEP = 1.2;
 
+/** A wall a garage's door fits in: a wing's end `len` long, its floor `drop` over the drive (m). */
+export const isGarageWall = (len: number, drop: number) => len >= 3.3 && len < 9 && drop < GARAGE_STEP && drop > -0.15;
+/** How far a garage's floor may lie over its drive (m). */
+export const GARAGE_STEP = 0.35;
+
+/**
+ * Where the front door goes when the wall it got, `door`, is the end of a wing with a garage: on the longest
+ * other wall that faces the same way, if something can open there. `door` itself when there is none.
+ * `drop`: how far the ground at a point lies under the floor (m).
+ */
+export function besideGarage(ring: XZ[], door: number, taken?: (x: number, z: number) => boolean, drop: (x: number, z: number) => number = () => 0): number {
+  const wall = (i: number) => {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    return { a, dx, dz, len, ux: dx / len, uz: dz / len };
+  };
+  if (door < 0) return door;
+  const d = wall(door), s = ringArea(ring) > 0 ? 1 : -1;
+  if (!isGarageWall(d.len, drop(d.a[0] + d.dx / 2 + d.uz * s, d.a[1] + d.dz / 2 - d.ux * s))) return door;
+  let best = door, most = 2.2;
+  for (let i = 0; i < ring.length; i++) {
+    const w = wall(i);
+    if (i === door || w.len < most || w.ux * d.ux + w.uz * d.uz < 0.9) continue;
+    if (taken && DOOR_AT.every((t) => taken(w.a[0] + w.dx * t + w.uz * s * 0.8, w.a[1] + w.dz * t - w.ux * s * 0.8))) continue;
+    best = i; most = w.len;
+  }
+  return best;
+}
+
 /**
  * Index of the footprint edge that gets the front door: the edge facing `street` (if given),
  * weighted by length, otherwise the longest edge. -1 if no edge is long enough. `taken`: whether

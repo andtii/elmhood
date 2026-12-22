@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, PACKS, addBuilding, areaAt, houseLook, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
+import { MeshBuilder, NEIGHBOURS, PACKS, addBuilding, applyLooks, areaAt, buildingFacade, houseLook, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
 import { almhultTileIds } from '../../../../tools/pipeline/src/town-tiles.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
@@ -68,6 +68,20 @@ describe('what stands on their walls', () => {
         expect(more(9.8)).toBeGreaterThan(10);
         expect(more(9)).toBe(0);
         expect(draw({ ...house(), garageDoor: '#ffffff' })).toBe(draw(house()));   // no wing
+    });
+    it('the garage takes the wing by the street, the front door the wall behind it', () => {
+        const by = house({ footprint: [[0, 0], [14, 0], [14, 16], [6, 16], [6, 8], [0, 8]], rect: 0.7, area: 176, obb: { cx: 7, cz: 8, angle: 0, len: 16, wid: 14 } });
+        const edge = (over: Partial<GenBuilding>, ground = 9.9) => buildingFacade({ ...by, ...over }, { street: [10, 40], groundAt: () => ground })!.doorEdge;
+        expect(edge({})).toBe(2);
+        expect(edge({ garageDoor: '#ffffff' })).toBe(4);
+        expect(edge({ garageDoor: '#ffffff' }, 9)).toBe(2);   // no garage a metre over its drive
+    });
+    it('a line in looks.ts says whether there is a garage, a bay and boards in the gables', () => {
+        const l = { wall: '#8d4a35', walls: 'brick' as const };
+        const [yes] = refineBuildings(applyLooks([wing], { [wing.id]: { ...l, garage: '#123456', bay: true, gable: '#654321' } }));
+        expect(yes).toMatchObject({ garageDoor: '#123456', bayWindow: true, gableColour: '#654321' });
+        const [no] = refineBuildings(applyLooks([wing], { [wing.id]: { ...l, garage: false, bay: false, gable: false } }));
+        expect([no!.garageDoor, no!.bayWindow, no!.gableColour]).toEqual(['', false, '']);
     });
     it('a bay window where the wall is long enough', () => {
         const long = house({ footprint: [[0, 0], [18, 0], [18, 8], [0, 8]], obb: { cx: 9, cz: 4, angle: 0, len: 18, wid: 8 }, area: 144 });

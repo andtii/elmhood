@@ -51,6 +51,13 @@ export type TileLook = {
   boards?: 'standing' | 'lying';
   /** how many chimneys: none, one or two (beats `chimney`) */
   chimneys?: 0 | 1 | 2;
+  /** a garage in the wing that faces as the front does: its door's colour, '#rrggbb'; false: none.
+   *  The front door is then on the wall behind it */
+  garage?: string | false;
+  /** a bay window beside the front door, or none */
+  bay?: boolean;
+  /** the gables' boards over walls of brick or render, '#rrggbb'; false: the gables are as the walls */
+  gable?: string | false;
 };
 
 const RAD = Math.PI / 180;
@@ -94,6 +101,10 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     // the shader paints the plinth to 0.38 m over the floor: a higher one raises the floor
     if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;
     if (l.porch) o.porch = l.porch;
+    // ('' is none, and said: the neighbourhood doesn't put one there, villa-areas.ts)
+    if (l.garage !== undefined) o.garageDoor = l.garage || '';
+    if (l.gable !== undefined) o.gableColour = l.gable || '';
+    if (l.bay !== undefined) o.bayWindow = l.bay;
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {
       o.houseType = l.type;

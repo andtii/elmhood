@@ -12,7 +12,7 @@ import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour } from './block-details.ts';
 import { addVillaParts } from './villa-parts.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
-import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
+import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
@@ -164,12 +164,13 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     ? [b.obb.cx + 40 * Math.sin((b.front * Math.PI) / 180), b.obb.cz - 40 * Math.cos((b.front * Math.PI) / 180)]
     : opts.street;
   // (a front that was seen stays where it was seen)
-  const groundAt = b.front === undefined ? opts.groundAt ?? opts.details?.site?.groundAt : undefined;
+  const ground = opts.groundAt ?? opts.details?.site?.groundAt, groundAt = b.front === undefined ? ground : undefined;
   const taken = opts.taken ?? opts.details?.site?.taken;
+  const picked = pickDoorEdge(b.footprint, street, taken, groundAt && ((x, z) => b.base - groundAt(x, z)));
   const f: WallFacade = {
     style: withCode(style, code), base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
-    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, street, taken, groundAt && ((x, z) => b.base - groundAt(x, z))),
+    doorEdge: opts.doorEdge ?? (b.garageDoor ? besideGarage(b.footprint, picked, taken, (x, z) => b.base - (ground?.(x, z) ?? b.base)) : picked),
     // under a frontispiece or a balcony as seen, the door is in the middle bay (just short of the
     // middle: with an even number of bays the shader's float32 and this would pick different ones)
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : b.front !== undefined && (b.dormer === 'frontis' || b.porch === 'balcony' || b.roof.shape === 'gambrel' && !!b.dormers) ? 0.499 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
