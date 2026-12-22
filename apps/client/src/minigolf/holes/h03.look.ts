@@ -52,6 +52,13 @@ function cascade(k: Kit) {
         }
         b.block('#9f5347', [0.62, 0.006, 0], [0.014, 0.004, length]);
     }, at(-1.42, 4.325, 0.23));
+    // Printed lines on both pages stay on the slope after the dust settles.
+    const print = k.part(b => {
+        for (const side of [-1, 1]) for (let j = 0; j < 10; j++)
+            b.block('#c79768', [side * 0.29, 0.004, (j - 4.5) * 0.2], [j % 4 ? 0.41 : 0.29, 0.002, 0.02]);
+        b.block('#9f5347', [0, 0.005, 0], [0.015, 0.002, length]);
+    }, at(-0.8, 4.325, 0.23));
+    print.rotation.x = slope;
     const pages = Array.from({ length: 4 }, () => k.part(b => {
         b.block(paper, [0, 0, 0], [0.21, 0.006, 0.27]);
         for (let i = -2; i < 3; i++) b.block(ink, [0, 0.004, i * 0.034], [0.13, 0.002, 0.009]);
@@ -61,13 +68,14 @@ function cascade(k: Kit) {
     k.each(n => {
         const t = n.on('books');
         rock = Math.max(0, rock - n.dt);
+        foot.visible = t < 0.25;
         foot.scale.y = t < 0 ? 1 : Math.max(0.001, 1 - t * 4);
         row.forEach(({ book, cx, cy, a }, i) => {
             const start = i * 0.22;
             const p = T.MathUtils.clamp((t - start) / 0.36, 0, 1);
-            const lean = !i && t < 0 ? rock * Math.sin(rock * 22) * 0.4 : p * p * (i === 9 ? 0.35 : 1.17);
+            const lean = !i && t < 0 ? rock * Math.sin(rock * 22) * 0.4 : p * p * (i === 9 ? 1.32 : 1.14);
             book.rotation.set(-lean, -a, 0, 'YXZ');
-            if (!i) book.position.set(x - p * 0.17, 0.15, -y - p * 0.37);
+            if (!i) book.position.set(x - p * 0.21, 0.15, -y - p * 0.37);
             if (t >= start && last < start && t < land) {
                 sound.tone(88 + i * 19, 0.16, 0.28, 'triangle', 0, 0.55);
                 sound.hiss(0.075, 0.13, 800 + 90 * i, 2);
@@ -78,10 +86,11 @@ function cascade(k: Kit) {
         cover.rotation.set(slope, 0, half * (1 - fall * fall));
         deck.visible = t >= land;
         cover.visible = !deck.visible;
+        print.visible = deck.visible;
         if (last < land && t >= land && t < land + 0.5) {
             sound.tone(108, 0.65, 0.55, 'triangle', 0, 0.25);
             sound.hiss(0.46, 0.48, 540, 2);
-            fx.flash(at(-0.5, 4.2, 0.6), '#ffcf74', 2, 0.72);
+            fx.flash(at(-0.5, 4.2, 0.6), '#ffcf74', 0.65, 0.72);
             fx.shake(0.65);
             for (const u of [3.45, 4.15, 5]) {
                 const edge = at(-0.23, u, k.floor(-0.23, u, 'bridge') + 0.06);
@@ -104,7 +113,7 @@ function cascade(k: Kit) {
 function library(k: Kit) {
     const { still: m, at } = k;
     // A tall case beyond the flag and a low one at the first corner.
-    for (const [x, y, w, rows] of [[0, 7.39, 4.35, 4], [1.01, 1.47, 1.92, 2]] as const) {
+    for (const [x, y, w, rows] of [[0, 7.39, 4.35, 4], [1.14, 0.83, 1.74, 1]] as const) {
         const height = rows * 0.48;
         m.block(ink, at(x, y + 0.16, height / 2 - 0.05), [w, height + 0.1, 0.07]);
         for (const side of [-1, 1]) m.block(oak, at(x + side * w / 2, y, height / 2 - 0.05), [0.09, height + 0.1, 0.4]);
@@ -125,7 +134,7 @@ function library(k: Kit) {
             }
         }
     }
-    for (const [x, y, h, title] of [[1.01, 1.23, 0.62, 'Gröt i 80 dagar'], [1.14, 7.15, 1.48, 'Kurt på hal is']] as const) {
+    for (const [x, y, h, title] of [[1.14, 0.59, 0.12, 'Gröt i 80 dagar'], [1.14, 7.15, 1.48, 'Kurt på hal is']] as const) {
         m.block(gilt, at(x, y + 0.018, h + 0.15), [1.56, 0.36, 0.05]);
         k.sign(x, y - 0.015, h, 1.5, 0.3, title, { fg: paper, bg: ink });
     }
@@ -142,6 +151,7 @@ function library(k: Kit) {
         g.visible = p < 2.5;
     });
     k.mover(2, b => {
+        b.block(ink, [0, 0.045, 0], [0.31, 0.04, 0.13]);
         for (const side of [-1, 1]) {
             b.block(honey, [0.14 * side, 0.15, 0], [0.025, 0.22, 0.14]);
             for (const z of [-0.05, 0.05]) b.add(new T.CylinderGeometry(0.038, 0.038, 0.03, 12).rotateX(half), ink, [side * 0.105, 0.038, z]);
@@ -152,12 +162,70 @@ function library(k: Kit) {
     });
 }
 
+function reading(k: Kit) {
+    const { still: m, at } = k;
+    // The reading light hangs from a brass crook on the side of the shelf.
+    m.add(new T.CylinderGeometry(0.18, 0.24, 0.57, 16), oak, at(-2.04, 6.35, 0.185));
+    m.stick(gilt, at(-2.04, 6.35, 0.44), at(-2.04, 6.35, 1.94), 0.043);
+    m.stick(gilt, at(-2.04, 6.35, 1.94), at(-1.36, 6.35, 2.21), 0.043);
+    m.stick(gilt, at(-1.36, 6.35, 2.21), at(-1.08, 6.35, 2.21), 0.043);
+    for (const [x, h] of [[-2.04, 1.94], [-1.36, 2.21], [-1.08, 2.21]] as const) m.oval(gilt, at(x, 6.35, h), [0.076, 0.076, 0.076]);
+    const lamp = k.part((b, light) => {
+        b.stick(ink, [0, 0, 0], [0, -0.25, 0], 0.023);
+        b.add(new T.CylinderGeometry(0.13, 0.41, 0.265, 24), '#0b8978', [0, -0.36, 0]);
+        b.add(new T.CylinderGeometry(0.418, 0.418, 0.04, 24), gilt, [0, -0.49, 0]);
+        light.oval('#fff099', [0, -0.5, 0], [0.29, 0.245, 0.29], undefined, 1);
+    }, at(-1.08, 6.35, 2.21));
+    k.bulbs([at(-1.08, 6.35, 1.58)], { colours: ['#ffda71'], size: 0.8 });
+    // The owl's notice is tucked behind its folded wing.
+    const x = 0.22, y = 4.82;
+    for (let i = 0; i < 6; i++) {
+        const a = Math.sin(i * 3.8) * 0.17;
+        m.block(jackets[i]!, at(x, y, i * 0.12 - 0.04), [0.6, 0.12, 0.72], [0, a, 0]);
+        m.block(paper, at(x, y - 0.005, i * 0.12 - 0.04), [0.56, 0.087, 0.73], [0, a, 0]);
+    }
+    m.oval('#b65b39', at(x, y, 0.88), [0.32, 0.35, 0.26], undefined, 1);
+    for (const side of [-1, 1]) m.oval(gilt, at(x + side * 0.14, y - 0.12, 0.65), [0.09, 0.06, 0.1]);
+    m.block(oak, at(x, y - 0.25, 0.87), [0.64, 0.25, 0.05]);
+    k.sign(x, y - 0.28, 0.76, 0.61, 0.22, 'Schhh!', { bg: ink, fg: paper });
+    const wing = k.part(b => {
+        b.block(honey, [0, 0, 0], [0.65, 0.25, 0.04]);
+        for (let i = -2; i <= 2; i++) b.oval(oak, [i * 0.115, 0, 0.03], [0.062, 0.11, 0.04]);
+    }, at(x, y - 0.31, 0.87));
+    const head = k.part(b => {
+        b.oval(oak, [0, 0, 0], [0.36, 0.275, 0.28], undefined, 1);
+        for (const side of [-1, 1]) {
+            b.add(new T.ConeGeometry(0.114, 0.24, 6), oak, [0.218 * side, 0.17, 0], undefined, [0, 0, -side * 0.44]);
+            b.oval(paper, [side * 0.145, 0, 0.185], [0.165, 0.17, 0.1], undefined, 1);
+        }
+        b.add(new T.ConeGeometry(0.074, 0.14, 5).rotateX(Math.PI), gilt, [0, -0.098, 0.284]);
+    }, at(x, y, 1.22));
+    const eyes = k.part(b => {
+        for (const side of [-1, 1]) {
+            b.oval(ink, [side * 0.145, 0, 0.277], [0.091, 0.105, 0.033], undefined, 1);
+            b.oval('#ffffff', [side * 0.145 - 0.028, 0.032, 0.306], [0.026, 0.026, 0.012]);
+        }
+    }, at(x, y, 1.22));
+    let swing = 0;
+    k.when('wall', () => { swing = 1; });
+    k.each(n => {
+        const u = n.on('books') - 2.5;
+        const wake = T.MathUtils.clamp(u * 6, 0, 1);
+        swing = Math.max(0, swing - n.dt * 0.5);
+        lamp.rotation.z = n.calm ? 0 : 0.33 * swing * Math.sin(swing * 13);
+        head.rotation.y = eyes.rotation.y = -0.23 - wake * 0.67;
+        eyes.scale.y = 0.08 + 0.92 * wake;
+        wing.position.y = 0.87 - 0.27 * wake;
+    });
+}
+
 export default look({
     colours: { felt: '#237585', wall: '#512548', top: '#ffcb75', flag: '#ff483c', sign: '#31234c', accent: '#fdab39', sky: '#25205d' },
     decks: { atlas: { felt: '#68ac85' }, bridge: { felt: '#ffe6ad', wall: '#913355' }, shelf: { felt: '#337c68' } },
-    cuts: [{ on: 'books', for: 3.4, eye: [1, -2, 6], at: [-0.8, 3, 0] }],
+    cuts: [{ on: 'books', for: 3.4, eye: [-6.25, 1.55, 4.1], at: [-0.96, 2.98, 0.02] }],
     build(k) {
         library(k);
         cascade(k);
+        reading(k);
     },
 });
