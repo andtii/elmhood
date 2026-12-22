@@ -69,6 +69,27 @@ describe('what stands on their walls', () => {
         expect(more(9)).toBe(0);
         expect(draw({ ...house(), garageDoor: '#ffffff' })).toBe(draw(house()));   // no wing
     });
+    it('a garage in the front wall itself, at the end it was seen at', () => {
+        const long = house({ footprint: [[0, 0], [18, 0], [18, 8], [0, 8]], obb: { cx: 9, cz: 4, angle: 0, len: 18, wid: 8 }, area: 144, garageDoor: '#ff0000' });
+        // the front looks south (z grows): seen from there east, x, is to the right
+        const at = (b: GenBuilding, g = 9.8) => {
+            const m = new MeshBuilder(), solid = new MeshBuilder();
+            addBuilding(m, b, { street: [9, 40], groundAt: () => g, details: { solid, site: { groundAt: () => g } } });
+            const geo = m.geometry(), p = geo.getAttribute('position')!, c = geo.getAttribute('color')!, on: { x: number; y: number }[] = [];
+            for (let i = 0; i < p.count; i++) if (c.getX(i) > 5 * Math.max(c.getY(i), c.getZ(i), 0.01)) on.push({ x: p.getX(i), y: p.getY(i) });
+            return on;
+        };
+        const right = at({ ...long, garageSide: 'right' }), left = at({ ...long, garageSide: 'left' });
+        expect(Math.min(...right.map((q) => q.x))).toBeGreaterThan(14);
+        expect(Math.max(...right.map((q) => q.x))).toBeLessThan(18);
+        expect(Math.max(...left.map((q) => q.x))).toBeLessThan(4);
+        expect(at(long)).toEqual([]);
+        // the drive lies lower: the door goes down to it, and is no higher for it
+        const low = at({ ...long, garageSide: 'right' }, 9.2);
+        expect(Math.min(...low.map((q) => q.y))).toBeCloseTo(9.1, 2);
+        expect(Math.max(...low.map((q) => q.y))).toBeLessThan(11.7);
+        expect(at({ ...long, garageSide: 'right' }, 8.5)).toEqual([]);
+    });
     it('the garage takes the wing by the street, the front door the wall behind it', () => {
         const by = house({ footprint: [[0, 0], [14, 0], [14, 16], [6, 16], [6, 8], [0, 8]], rect: 0.7, area: 176, obb: { cx: 7, cz: 8, angle: 0, len: 16, wid: 14 } });
         const edge = (over: Partial<GenBuilding>, ground = 9.9) => buildingFacade({ ...by, ...over }, { street: [10, 40], groundAt: () => ground })!.doorEdge;
