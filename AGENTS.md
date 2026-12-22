@@ -928,6 +928,7 @@ Design and stages: `docs/design/townsfolk.md`.
 | Drawing it, in the tile's one markings mesh | `apps/client/src/world/ground/streetPaint.ts`, called from `roads.ts` (which draws the lines and zebras that follow from the roads themselves) |
 | How high a street lies where it goes down to a tunnel or up to a bridge (`h` in a tile's roads); the trenches, walls and railings drawn from it | `tools/pipeline/src/grade.ts` (tested); `apps/client/src/world/ground/graded.ts` |
 | Small leftovers of ground in a town's middle, and scraps of grass in the midst of one surface anywhere, paved as what lies beside them; those that stay green | `tools/pipeline/src/gaps.ts` (tested), `gap-fixes.ts` |
+| Islands of ground the asphalt shuts in on works' and shops' land (row ends in a car park, a roundabout's middle, the strip between a path and the street): grass in a kerb; not between a car park's drives; the paved ones | `islands` in `gaps.ts`, `ISLANDS_PAVED` in `gap-fixes.ts` |
 | Where a street crosses the railway on foot: the gates and the cross (Gölshult) | `RAIL_WALKS` in `tools/pipeline/src/street-fixes.ts` |
 
 - **A trench begins outside the street it comes from**: no wall or railing stands in another street's carriageway (`wholeStreets.test.ts`, over every tile), and where the ground is cut away something else lies (`mouths.test.ts`). A tunnel under the railway is measured from the rail: 5.8 m under it for a road (4.7 m free), 3.9 m for a path. What is measured (Hallandsvägen's bridge and its cycle tunnel, Köpmantunneln) goes by its own numbers.

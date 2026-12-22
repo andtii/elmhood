@@ -94,6 +94,9 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const top = (x: number, z: number) => KERB_H * (1 - 0.85 * dipAt(dips, x, z));
 
     const kerbOf = (o: number) => (o >= nDrive ? true : o >= 0 && drive[o].kerb);
+    // a green island in the asphalt has a kerb, also where the roads round it have none
+    const isles = t.areas.filter((a) => a.kind === 'verge' && (a as { kerb?: boolean }).kerb);
+    const onIsle = (x: number, z: number) => isles.some((a) => inRing([x, z], a.ring));
 
     // --- carriageway surface
     {
@@ -121,7 +124,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             if (underDeckAt(g, a[0], a[1]) && underDeckAt(g, b[0], b[1])) return;
             if (tunnelMouth(mx, mz)) return;
             // a pavement beside it has a kerb even where the street has none
-            if (kerbed || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
+            if (kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
                 // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
                 const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
                 const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) ? Math.max(1, Math.ceil(L / 0.55)) : 1;

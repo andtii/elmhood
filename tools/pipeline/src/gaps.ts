@@ -21,6 +21,8 @@ export const GAP = {
     /** Outside the middle, no larger than this (m2), and this much of its hard edge of one surface: grass between a pavement
      *  and a cycle path is a verge, a larger patch in the paving a green island. */
     scrap: 12, one: 0.9,
+    /** An island of ground the asphalt shuts in on works' and shops' land is grass, up to this large (m2): larger is a yard. */
+    island: 700,
     /** At least this much of its edge lies along street, car park or paving, not walls. */
     hard: 0.5,
     /** A fence this near a car park's edge all along is the car park's (m). */
@@ -30,7 +32,7 @@ export const GAP = {
 };
 
 type Area = { outer: XZ[]; holes: XZ[][] };
-type Edge = { id: string; drivable: boolean; tunnel?: boolean; bridge?: boolean; kind: string; surface?: string; sidewalk?: string; width: number; pts: XZ[] };
+type Edge = { id: string; drivable: boolean; tunnel?: boolean; bridge?: boolean; kind: string; surface?: string; sidewalk?: string; roundabout?: boolean; width: number; pts: XZ[] };
 export type GapInput = {
     edges: Edge[];
     /** `town`: shops, pubs, flats and public buildings, paved up to; the others keep the ground beside them */
@@ -51,10 +53,11 @@ export type GapInput = {
     left: XZ[];
 };
 /** A piece, as frontage paving; `road` '' for asphalt that belongs to no street (a car park's). */
-export type Gap = FrontageStrip & { holes: XZ[][]; m2: number };
+export type Gap = FrontageStrip & { holes: XZ[][]; m2: number; /** beside a mapped lawn */ lawn?: boolean };
 
-/** What a square is: nothing yet, something that keeps its neighbour as it is, a wall, or (from FIRST) a surface. */
-const BARE = 0, OPEN = 1, WALL = 2, FIRST = 3;
+/** What a square is: nothing yet, something that keeps its neighbour as it is, a wall, a lawn an island may lie by, or
+ *  (from FIRST) a surface. */
+const BARE = 0, OPEN = 1, WALL = 2, LAWN = 3, FIRST = 4;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export function leftovers(inp: GapInput): Gap[] {
@@ -87,10 +90,42 @@ function inMiddle(inp: GapInput, shops: XZ[]): Gap[] {
 /** The scraps of ground (GAP.scrap) in the midst of one surface in built-up land, outside the middles `leftovers` sees to.
  *  `tiles`: those being built (all, when left out); a piece may reach in from the next one. */
 export function slivers(inp: GapInput, tiles?: readonly { tx: number; ty: number }[]): Gap[] {
-    // a tile's square of ground at a time, with room round it for the largest scrap; what lies in one square is that one's
-    const SIDE = TILE_SIZE, ROOM = 15, out: Gap[] = [], squares = new Map<string, XZ>();
+    return bySquare(inp, inp.builtUp, tiles, 15, (part, box, own) => within(part, box, GAP.scrap, (p) => own(p) && !among(inp.shops, p), GAP.one), 'scrap');
+}
+
+/** The islands of ground shut in by asphalt on works' and shops' land (`land`), which the map says nothing of: the middle of a
+ *  roundabout or a turning loop, the strip between a car park and a cycle path, the rim between a mapped lawn (`lawns`) and the
+ *  street. Grass, as such islands are, not the bare yard round the halls. None by a wall (that is a yard), nor what
+ *  `leftovers` and `slivers` pave. */
+export function islands(inp: GapInput, land: Area[], lawns: Area[], tiles?: readonly { tx: number; ty: number }[]): Gap[] {
+    // a tree on it is no reason to leave it bare
+    return bySquare({ ...inp, trees: [] }, land, tiles, 60, (part, box, own) => within(part, box, GAP.island, own, 1, lawns)
+        .filter((g) => (g.lawn || g.m2 > (among(inp.shops, g.ring[0]!) ? GAP.most : GAP.scrap)) && !rows(part, g)), 'island');
+}
+
+/** Between the drives of a car park the map has only the drives of: more than half of its edge along them, and no car park beside it. */
+function rows(inp: GapInput, g: Gap): boolean {
+    const drives = inp.edges.filter((e) => e.kind === 'service' && !e.roundabout);
+    let all = 0, by = 0;
+    for (let i = 0; i < g.ring.length; i++) {
+        const a = g.ring[i]!, b = g.ring[(i + 1) % g.ring.length]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
+        for (let k = 0; k < n; k++) {
+            const x = a[0] + (b[0] - a[0]) * (k + 0.5) / n, z = a[1] + (b[1] - a[1]) * (k + 0.5) / n;
+            if (inp.parking.some((p) => edgeDist(p.outer, x, z) < 1 || pointInRing([x, z], p.outer))) return false;
+            all++;
+            if (drives.some((e) => lineDist(e.pts, x, z) < e.width / 2 + 0.5)) by++;
+        }
+    }
+    return by > all / 2;
+}
+
+/** `find` for a tile's square of ground at a time, with `room` round it for the largest piece; what lies in one square (`own`) is
+ *  that one's. */
+function bySquare(inp: GapInput, land: Area[], tiles: readonly { tx: number; ty: number }[] | undefined, room: number,
+    find: (part: GapInput, box: Box, own: (p: XZ) => boolean) => Gap[], name: string): Gap[] {
+    const SIDE = TILE_SIZE, ROOM = room, out: Gap[] = [], squares = new Map<string, XZ>();
     const wanted = tiles && new Set(tiles.flatMap(({ tx, ty }) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => `${tx + a} ${-ty - 1 + b}`))));
-    for (const a of inp.builtUp) {
+    for (const a of land) {
         const b = boxOf(a.outer);
         for (let i = Math.floor(b[0] / SIDE); i * SIDE <= b[2]; i++) for (let j = Math.floor(b[1] / SIDE); j * SIDE <= b[3]; j++) if (!wanted || wanted.has(`${i} ${j}`)) squares.set(`${i} ${j}`, [i, j]);
     }
@@ -103,15 +138,17 @@ export function slivers(inp: GapInput, tiles?: readonly { tx: number; ty: number
         const box: Box = [i * SIDE - ROOM, j * SIDE - ROOM, (i + 1) * SIDE + ROOM, (j + 1) * SIDE + ROOM];
         const here = <T>(l: { v: T; b: Box }[]) => l.filter(({ b }) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1]).map(({ v }) => v);
         const part: GapInput = { ...inp, edges: here(all.edges), buildings: here(all.buildings), keep: here(all.keep), parking: here(all.parking), paved: here(all.paved), trees: here(all.trees), left: here(all.left), lines: here(all.lines), fences: here(all.fences) };
-        const built = (p: XZ) => inp.builtUp.some((a) => pointInRing(p, a.outer) && !a.holes.some((q) => pointInRing(p, q)));
+        const on = (p: XZ) => land.some((a) => pointInRing(p, a.outer) && !a.holes.some((q) => pointInRing(p, q)));
         // named by where it lies, whatever else is built
-        out.push(...within(part, box, GAP.scrap, (p) => Math.floor(p[0] / SIDE) === i && Math.floor(p[1] / SIDE) === j && !among(inp.shops, p) && built(p), GAP.one).map((g, k) => ({ ...g, id: `scrap:${i}_${j}:${k}` })));
+        const own = (p: XZ) => Math.floor(p[0] / SIDE) === i && Math.floor(p[1] / SIDE) === j && on(p);
+        out.push(...find(part, box, own).map((g, k) => ({ ...g, id: `${name}:${i}_${j}:${k}` })));
     }
     return out;
 }
 
-/** The pieces of at most `most` m2 in a box whose middle is `ok`, `one` of their hard edge along a single kind of surface. */
-function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, one = 0): Gap[] {
+/** The pieces of at most `most` m2 in a box whose middle is `ok`, `one` of their hard edge along a single kind of surface;
+ *  `lawns`: only those with asphalt round them, and lawn, and no wall. */
+function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, one = 0, lawns?: Area[]): Gap[] {
     const S = GAP.cell, x0 = Math.floor(box[0]), z0 = Math.floor(box[1]), w = Math.ceil((box[2] - x0) / S), h = Math.ceil((box[3] - z0) / S);
     const at = new Uint16Array(w * h);
     const surfaces: { road: string; level: FrontageStrip['level'] }[] = [];
@@ -147,6 +184,7 @@ function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, o
 
     // the lower first: what is painted later lies over it
     for (const a of inp.keep) fill(a, OPEN);
+    for (const a of lawns ?? []) fill(a, LAWN);
     const ways = inp.edges.filter((e) => !e.tunnel && e.pts.length > 1);
     const gravel = (e: Edge) => GRAVEL_SURFACES.has(e.surface ?? '') || e.kind === 'track' || e.kind === 'path' && !e.surface;
     const paving = (e: Edge) => ['paving_stones', 'sett', 'concrete', 'paved'].includes(e.surface ?? '') || e.kind === 'pedestrian';
@@ -175,7 +213,7 @@ function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, o
         if (at[start] !== BARE || seen[start]) continue;
         seen[start] = 1;
         queue[0] = start;
-        let open = false, walls = 0, hard = 0, n = 1;
+        let open = false, lawn = false, walls = 0, hard = 0, n = 1;
         shares.clear();
         for (let q = 0; q < n; q++) {
             const c = queue[q]!;
@@ -185,6 +223,7 @@ function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, o
                 const o = c + beside[s]!, k = at[o]!;
                 if (k === BARE) { if (!seen[o]) { seen[o] = 1; queue[n++] = o; } }
                 else if (k === OPEN) open = true;
+                else if (k === LAWN) lawn = true;
                 else if (k === WALL) walls++;
                 else if (n <= mostCells) { hard++; shares.set(k, (shares.get(k) ?? 0) + 1); }
             }
@@ -197,18 +236,18 @@ function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, o
         if (one) {
             const kinds = new Map<string, number>();
             for (const [k, m] of shares) { const s = surfaces[k - FIRST]!, kind = s.level === 'road' ? (stone.has(s.road) ? 'stone' : 'asphalt') : s.level!; kinds.set(kind, (kinds.get(kind) ?? 0) + m); }
-            if (Math.max(...kinds.values()) < one * hard) continue;
+            if (Math.max(...kinds.values()) < one * hard || (lawns && (walls || !kinds.has('asphalt')))) continue;
         }
         const { road, level } = next.find((s) => s.level === 'road' && stone.has(s.road)) ?? next[0]!;
         // in under its neighbours by a square, so no seam shows; up to a raised pavement it ends at the kerb
         const grown = new Set(cells);
         for (const c of cells) for (const d of [1, -1, w, -w, w + 1, w - 1, 1 - w, -1 - w]) {
             const k = at[c + d]!;
-            if (k === WALL || (k >= FIRST && (level === 'pavement' || surfaces[k - FIRST]!.level !== 'pavement'))) grown.add(c + d);
+            if (k === WALL || k === LAWN || (k >= FIRST && (level === 'pavement' || surfaces[k - FIRST]!.level !== 'pavement'))) grown.add(c + d);
         }
         const rings = outline(grown, w).map((r) => closed(r.map(([i, j]) => [x0 + i * S, z0 + j * S] as XZ))).filter((r) => r.length > 2)
             .sort((a, b) => size(b) - size(a));
-        out.push({ id: '', road, level, ring: rings[0]!, holes: rings.slice(1), m2: Math.round(cells.length * S * S) });
+        out.push({ id: '', road, level, ring: rings[0]!, holes: rings.slice(1), m2: Math.round(cells.length * S * S), ...(lawn ? { lawn } : {}) });
     }
     return out;
 }
