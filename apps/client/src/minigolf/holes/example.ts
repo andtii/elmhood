@@ -11,9 +11,13 @@ const hole: Hole = {
         { id: 'start', ring: rect(-0.5, 0, 0.5, 2.2), open: [2], zones: [{ k: 'ramp', box: [-0.5, 1.7, 0.5, 2.2], along: 'y', rise: 0.12 }] },
         // the bridge that comes down over the gap once the red post has been hit
         { id: 'bridge', ring: [[-0.5, 2.2], [0.5, 2.2], [0.5, 3], [-0.5, 3]], h: 0, open: [0, 2], legs: true, zones: [{ k: 'ramp', box: [-0.5, 2.2, 0.5, 3], along: 'y', rise: -0.12 }, { k: 'ramp', box: [-9, -9, 9, -8], along: 'y', rise: 0.12 }], when: { on: 'red', after: 0.6 } },
-        { id: 'green', ring: [[-0.5, 3], [0.5, 3], [1.4, 3], [1.4, 6.6], [-1.4, 6.6], [-1.4, 4.4], [-0.75, 4.4], [-0.75, 3.75], [-1.4, 3.75], [-1.4, 3]], open: [0, 5, 7], walls: [[[0.55, 3.0], [0.55, 4.6]]], zones: [{ k: 'turn', c: [-0.6, 5.4, 0.5], period: 6 }] },
+        { id: 'green', ring: [[-0.5, 3], [0.5, 3], [1.4, 3], [1.4, 6.6], [-1.4, 6.6], [-1.4, 6], [-1.4, 5.2], [-1.4, 4.4], [-0.75, 4.4], [-0.75, 3.75], [-1.4, 3.75], [-1.4, 3]], open: [0, 5, 7, 9], walls: [[[0.55, 3.0], [0.55, 4.6]]], zones: [{ k: 'turn', c: [-0.6, 5.4, 0.5], period: 6 }] },
         // up on legs, the cup in a dip of it; its near edge open, so what comes too fast falls down on the green again
         { id: 'top', ring: rect(-0.1, 5.4, 1.4, 6.6), h: 0.5, open: [0], legs: true, zones: [{ k: 'funnel', c: [0.6, 6.1, 0.4], h: 0.04 }] },
+        // a ferry to a jetty afloat: there the first 4 s of every 7, leaning towards the jetty
+        { id: 'ferry', ring: rect(-1.8, 5.2, -1.4, 6), open: [1, 3], legs: true, clock: { period: 7, on: 4 }, zones: [{ k: 'ramp', box: [-1.8, 5.2, -1.4, 6], along: 'x', rise: 0.04 }, { k: 'ramp', box: [-9, 5.2, -8, 6], along: 'x', rise: -0.04 }] },
+        // it rocks, and has a smooth rise at one end and a low back across it
+        { id: 'jetty', ring: [[-2.3, 4.8], [-1.8, 4.8], [-1.8, 5.2], [-1.8, 6], [-2.3, 6]], open: [2], legs: true, zones: [{ k: 'sway', box: [-2.3, 4.8, -1.8, 6], ax: 0.3, ay: 0, period: 3 }, { k: 'rise', from: [-2.05, 5.3], to: [-2.05, 4.9], h: 0.05 }, { k: 'ridge', from: [-2.05, 5.5], to: [-2.05, 5.9], h: 0.012 }] },
     ],
     cupDeck: 'top',
     posts: [{ at: [-0.3, 1.2], r: 0.06, id: 'red', kick: 1.2 }, { at: [0.0, 4.9], r: 0.08 }],

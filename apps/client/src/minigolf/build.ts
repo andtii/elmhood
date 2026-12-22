@@ -4,7 +4,7 @@
 import { Color, ShapeUtils, Vector2 } from 'three';
 import { bar, lathe, LocalFrame, type MeshBuilder, type V3 } from '@elmhood/town-kit';
 import type { Hole, HolePlace, P2, Zone } from './course.ts';
-import { CUP_R, cupHeight, floorOf, heightOn, LEG_R, legsOf, lengthOf, lieHeight, postsOf, ready, SLAB, WALL_H, WALL_W, type Floor } from './sim.ts';
+import { comesAndGoes, CUP_R, cupHeight, floorOf, heightOn, LEG_R, legsOf, lengthOf, lieHeight, postsOf, ready, SLAB, WALL_H, WALL_W, type Floor } from './sim.ts';
 import { board, type Labels } from './labels.ts';
 import { themeOf, type Theme } from './themes.ts';
 
@@ -75,7 +75,7 @@ function feltAt(zones: readonly Zone[], x: number, y: number, felt: Color, felt2
 
 /** The felt of a floor, cut fine enough to follow its ramps, hills and banks. */
 function felt(m: MeshBuilder, fl: Floor, f: HoleFrame, col: Color, col2: Color) {
-    const shaped = fl.zones.some((z) => z.k === 'climb' || z.k === 'trough' || z.k === 'funnel');
+    const shaped = fl.zones.some((z) => z.k === 'climb' || z.k === 'rise' || z.k === 'ridge' || z.k === 'trough' || z.k === 'funnel');
     for (const ring of fl.rings) {
         const pts = ring.map(([x, y]) => new Vector2(x, y));
         const tris = ShapeUtils.triangulateShape(pts, []);
@@ -146,13 +146,13 @@ export function loneFloor(m: MeshBuilder, fl: Floor, f: HoleFrame, t: Theme) { f
 /** What of a hole the player stands on and bumps into: the felt and its walls. */
 export function laneSolid(m: MeshBuilder, h: Hole, place: HolePlace) {
     const f = new HoleFrame(place), grey = new Color('#777'), t = { felt: grey, felt2: grey, top: grey, wall: grey };
-    for (const fl of ready(h).floors) if (!fl.deck.when) floor(m, fl, f, t, grey);
+    for (const fl of ready(h).floors) if (!comesAndGoes(fl.deck)) floor(m, fl, f, t, grey);
 }
 
 /** A hole: its floors and walls, posts (but those its theme or its look draws), cup, flag, tee and the sign. */
 export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Labels, t: Theme = themeOf(h.theme), mine: (post: number) => boolean = () => false): HoleFrame {
     const f = new HoleFrame(place), all = ready(h);
-    for (const fl of all.floors) if (!fl.deck.when) floor(m, fl, f, t, all.old ? FELT_EDGE : undefined);
+    for (const fl of all.floors) if (!comesAndGoes(fl.deck)) floor(m, fl, f, t, all.old ? FELT_EDGE : undefined);
     if (!t.ownPosts) postsOf(h).forEach((p, i) => {
         if (mine(i)) return;
         const [x, y] = p.at, r = p.r, g = f.kit(x, y), hy = all.pegs[i]!.lo, up = all.old ? 0.1 : (p.tall ?? 0.2) - 0.03;
