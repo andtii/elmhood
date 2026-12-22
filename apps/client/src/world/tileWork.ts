@@ -15,6 +15,8 @@ import { inParts } from './inView.ts';
 import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
 import { clearBays, standingIn } from './standing.ts';
+import { drawYards, worksYards } from './worksYard.ts';
+import { sampleGrid } from './terrain.ts';
 import { groundStands, standsOf, type Stand } from '../bikes/stands.ts';
 import { propTops, type Tops } from './ground/tops.ts';
 import { buffersOf, inPieces, pack, type Packed, type Trimesh } from './packed.ts';
@@ -108,6 +110,8 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges
         addBuilding(mb, b, { ...opts, details: { solid, site: opts, bare: shopAt } });
         addBuilding(solid, b, { ...opts, against: undefined }); // what you bump into: the house itself, and its porch (its walls whole)
     }
+    // what stands in the works' yards, in the buildings' mesh
+    drawYards(worksYards(t, (id) => skip.has(id), site), mb, solid, (x, z) => sampleGrid(g, x, z));
     const buildings = mb.triangles ? pack(inParts(mb.geometry())) : null;
     if (buildings) colliders.push(solid.trimesh());
     const packed = (geo: BufferGeometry | null) => geo && pack(geo);
