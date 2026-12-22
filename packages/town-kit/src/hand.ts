@@ -212,9 +212,9 @@ export class Wall {
     }
     this.surfaces = [];
   }
-  /** A window pane (glass with interior and reflections). */
-  pane(a0: number, a1: number, y0: number, y1: number, out: number, seed = 0.5) {
-    const fv = (a: number, y: number): FacadeVertex => [(a - a0) / (a1 - a0), (y - y0) / (y1 - y0), 0, 0, FacadeStyle.Glass, 0, 0, seed];
+  /** A window pane (glass with interior and reflections); a `home`'s has curtains, a lamp or plants behind it (window-life.ts). */
+  pane(a0: number, a1: number, y0: number, y1: number, out: number, seed = 0.5, home = false) {
+    const fv = (a: number, y: number): FacadeVertex => [(a - a0) / (a1 - a0), (y - y0) / (y1 - y0), home ? a1 - a0 : 0, home ? y1 - y0 : 0, FacadeStyle.Glass, 0, 0, seed];
     this.rect(a0, a1, y0, y1, out, BLACK, fv);
   }
   /** Horizontal trim board (belt / frieze) with a small drip on top. */

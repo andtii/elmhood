@@ -31,6 +31,7 @@ export * from './country-look.ts';
 export * from './house-details.ts';
 export * from './block-details.ts';
 export * from './seen-facade.ts';
+export * from './window-life.ts';
 export { carportAt } from './house-extras.ts';
 export { roomsAsBuildings, roomsFit } from './glass-room.ts';
 export { garageAt } from './villa-parts.ts';
