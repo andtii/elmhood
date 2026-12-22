@@ -240,8 +240,9 @@ async function gameOrder(o: Order, body?: string): Promise<{ status: number; tex
 async function serve() {
     if (!argv.includes('--no-build')) {
         log('building the client (pnpm build) and the server (velt build)');
+        // (the town map's picture packed quickly, where CI has none kept: nobody downloads this one)
         // a profile needs the functions' names: build without minifying then
-        execFileSync('pnpm', PROFILE ? ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false'] : ['build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
+        execFileSync('pnpm', PROFILE ? ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false'] : ['build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32', env: { ...process.env, ELMHOOD_MAP_QUICK: '1' } });
         execFileSync('velt', ['build'], { cwd: join(ROOT, 'server'), stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
     }
     const bin = join(ROOT, 'server', 'target', 'velt', process.platform === 'win32' ? 'elmhood-server.exe' : 'elmhood-server');
@@ -466,7 +467,7 @@ async function joinAndSettle(p: P, at: XZ, t: number, title = true, errs = 0) {
         if (!r.ok && Date.now() > next) { next += 10000; log(`${p.name} waiting to spawn: ${JSON.stringify(r)}`); }
         return r.ok;
     }, 500);
-    // (drawn once a second meanwhile: glimpse)
+    // (drawn once a second meanwhile, and from then on only when a step asks for it: glimpse)
     if (!p.touch) await probe(p, (e) => e.draw(false));
     // the tiles around stream in for a while: wait until as many have stayed loaded for 4 s and
     // the physics has ticked on (not the body count: cars come and go as kinematic bodies)
@@ -479,7 +480,6 @@ async function joinAndSettle(p: P, at: XZ, t: number, title = true, errs = 0) {
         if (same === 0) ticks0 = ticks;
         return same >= 4 && ticks > ticks0 + 30;
     }, 1000);
-    if (!p.touch) await probe(p, (e) => e.draw(true));
     const st = await probe(p, (e) => e.state());
     log(`${p.name} is in at ${at[0].toFixed(1)}, ${at[1].toFixed(1)} after ${((Date.now() - t) / 1000).toFixed(0)} s (${st.tilesLoaded} tiles, ${st.fps} fps)`);
 }
@@ -612,6 +612,7 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
     try {
         for (const [w, h] of sizes) {
             await p.page.setViewportSize({ width: w, height: h });
+            if (!p.touch) await glimpse(p);     // the town drawn at that size too
             // two frames for the layout, and a moment for transitions
             await p.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
             await sleep(400);
@@ -1130,6 +1131,7 @@ async function checkEventsPrompt(d: P) {
     try {
         const v = viewpoint(4);
         await place(d, [v.x, v.z], v.yaw);
+        await glimpse(d);
         const box = await until('the billboard\'s button to show on the desktop page', 30000, async () => {
             if (!(await probe(d, (x) => x.events().near))) return null;
             return d.page.locator('.ev-prompt').boundingBox();
