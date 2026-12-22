@@ -80,7 +80,11 @@ Lantmäteriet's Laserdata Nedladdning, skog has points on the roofs themselves.
 - **What is in the repository**: by OSM id the walls' top, the roof's height, its shape and whether the ridge runs across.
   No points. The files (`data/raw/laserdata-skog/*.copc.laz`, or `LM_LASER=<folder>`) stay on the Mac.
 - **What beats what**: a height mapped in OSM, then the laser, then storeys mapped in OSM, then the type's default. A line in
-  `looks.ts` is what somebody has seen, and beats the laser for the roof's shape, ridge and height.
+  `looks.ts` is what somebody has seen, and beats the laser for the roof's shape and which way its ridge runs. **How high** it is the laser
+  knows better than an eye: `eaves` is where the gutter hangs over the ground in front (one sees that right to a decimetre or two), and the
+  ridge stays where it was measured. The laser's "top of the walls" lies higher than a seen gutter, as the slope goes on out over
+  the wall, by up to a metre in life. A `roofHeight` beside `eaves` puts the ridge by eye: only where the laser has
+  nothing or is wrong (a dormer or an extension taken for the roof), and `refs.md` says so.
 - **What isn't measured** keeps its default: a black roof gives few points back, a roof of many parts is none of the three
   shapes, a tree may stand over it. A guess is never written as a measurement. A hand-made building keeps the block it was
   made on; one that only gives the generated house its colours (`buildHouse`) is measured.

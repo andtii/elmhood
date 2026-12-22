@@ -84,6 +84,9 @@ function withoutEnd<B extends Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | '
 
 const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
 
+/** How far (m) a home's roof goes out over its walls, and a garage's or shed's; its slope goes on down there, so the gutter hangs under the walls' top. */
+export const OVER_HOME = 0.4, OVER_SMALL = 0.22;
+
 /**
  * The gable roofs over a building, the main one first; null when its outline is too odd for them.
  * All share the main roof's slope.

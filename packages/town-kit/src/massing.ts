@@ -3,10 +3,9 @@
 // and add facade elements on top.
 import { Color, ShapeUtils, Vector2 } from 'three';
 import { MeshBuilder, type V3, type FacadeVertex } from './mesh-builder.ts';
-import { type RoofPart } from './wings.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import { wallColour, roofColour, parseColour } from './palette.ts';
-import { roofParts } from './wings.ts';
+import { OVER_HOME, OVER_SMALL, roofParts, type RoofPart } from './wings.ts';
 import { SKIN, addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour, wallsOf } from './block-details.ts';
@@ -47,6 +46,8 @@ export type WallFacade = {
   open?: readonly OpenWing[];
   /** walls of another colour or material than the rest, by wall (looks.ts `sides`) */
   sides?: ReadonlyMap<number, { colour: Color; style: number }>;
+  /** walls whose made-up windows and plinth go up by so much (m), as the ground outside them does */
+  lift?: ReadonlyMap<number, number>;
   /** the front door stands in the wall behind such an opening */
   recessed?: boolean;
   /** the front door as seen (seen-walls.ts): how far along its wall, and how high its step is over the floor (m) */
@@ -68,11 +69,11 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
       m.quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], colour, out);
       continue;
     }
-    const own = facade.sides?.get(i), f = own ? { ...facade, style: own.style, upper: undefined } : facade, len = Math.hypot(dx, dz), wall = own?.colour ?? colour;
+    const own = facade.sides?.get(i), f = own ? { ...facade, style: own.style, upper: undefined } : facade, up = facade.lift?.get(i) ?? 0, len = Math.hypot(dx, dz), wall = own?.colour ?? colour;
     const door = f.blind?.has(i) ? -2 : f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
     const piece = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare = false, doorAt = door) => {
       // (a length below nothing: a wall without windows, as a gable)
-      const fv = (u: number, y: number): FacadeVertex => [u, y - f.base, bare ? -len : len, bare ? 0 : doorAt, style, f.levelHeight, f.wallTop, f.seed];
+      const fv = (u: number, y: number): FacadeVertex => [u, y - f.base - up, bare ? -len : len, bare ? 0 : doorAt, style, f.levelHeight * (1 - up / f.wallTop), f.wallTop - up, f.seed];
       const at = (u: number, y: number): V3 => u === 0 ? [ax, y, az] : u === len ? [bx, y, bz] : [ax + (dx * u) / len, y, az + (dz * u) / len];
       m.quad(at(a0, lo), at(a1, lo), at(a1, hi), at(a0, hi), col, out, fv(a0, lo), fv(a1, lo), fv(a1, hi), fv(a0, hi));
     };
@@ -258,6 +259,10 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     const bare = cutWindows(b.footprint, style, opts.against, p && q && { edge: d, at: Math.hypot(q[0] - p[0], q[1] - p[1]) * (f.doorAt ?? 0.5) }, f.blind);
     if (bare.size) f.bare = bare;
   }
+  if (house && ground && b.foot !== undefined) {
+    const lift = liftOf(b, f, ground);
+    if (lift.size) f.lift = lift;
+  }
   if (house && b.carport === 'wing') {
     const walls = wallsOf(NOTHING, b), door = walls.find((e) => e.i === f.doorEdge);
     const drop = (x: number, z: number) => b.base - (ground?.(x, z) ?? b.base);
@@ -265,6 +270,23 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     if (w) { const [x, , z] = w.w.at(w.L / 2, 0, 1), y0 = -drop(x, z) + 0.03; f.open = [{ edge: w.i, a0: 0.25, a1: w.L - 0.25, y0, y1: Math.min(y0 + 2.2, b.height - 0.3) }]; }
   }
   return f;
+}
+
+/** The lowest wall (m) made-up windows are laid out on: as low as one is built. */
+const LEAST_WALL = 2.3;
+
+/** How much higher than in front the ground stands at each wall nobody has seen, of a house whose floor lies by the ground in front (`foot`,
+ *  tile-looks.ts): its made-up windows and its plinth go up as much, or on a slope the windows behind the house would be at one's knees. */
+function liftOf(b: GenBuilding, f: WallFacade, ground: (x: number, z: number) => number): Map<number, number> {
+  const lift = new Map<number, number>(), most = b.height - LEAST_WALL * Math.max(1, Math.round(b.height / f.levelHeight));
+  for (const e of wallsOf(NOTHING, b)) {
+    if (e.i === f.doorEdge || f.blind?.has(e.i)) continue;
+    let hi = -Infinity;
+    for (let k = 0, n = Math.max(1, Math.ceil(e.L / 2)); k <= n; k++) { const [x, , z] = e.w.at((e.L * k) / n, 0, 0.3); hi = Math.max(hi, ground(x, z)); }
+    const up = Math.min(most, hi - b.base - Math.max(0.18, b.foot!));
+    if (up > 0.05) lift.set(e.i, up);
+  }
+  return lift;
 }
 
 /** A garage or a shed that stands by itself. */
@@ -368,7 +390,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
     /** a gable over a wall that differs is as that wall is */
     const over = (x: number, z: number) => { const e = edges.find((q) => fac!.sides!.has(q.i) && segDist(x, z, b.footprint[q.i]!, b.footprint[(q.i + 1) % b.footprint.length]!) < 0.3), s = e && fac!.sides!.get(e.i); return s && { wall: s.colour, facade: { ...fac!, style: s.style } }; };
     for (const p of parts) addGable(m, p, y1, {
-      roof, wall: boards ? new Color(boards) : wall, trim, over: small ? 0.22 : 0.4, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : null,
+      roof, wall: boards ? new Color(boards) : wall, trim, over: small ? OVER_SMALL : OVER_HOME, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : null,
       gambrel: shape === 'gambrel' && b.roofSeen,
     }, fac && boards ? { ...fac, style: boardStyle(b, b.gableBoards) } : fac, edges.length ? over : undefined);
     things(parts);
