@@ -29,7 +29,7 @@ function platform(k: Kit) {
     for (const s of [-1, 1]) {
         m.block(ink, at(1.02, 4.26 + s * 0.24, 0.905), [1.57, 0.077, 0.57], [-s * 0.48, 0, 0]);
         m.block(cream, at(1.02, 4.26 + s * 0.49, 0.76), [1.59, 0.055, 0.053]);
-        m.add(new T.CylinderGeometry(0.136, 0.136, 3), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.816), [1.52, 0.04, 3.2], [0, 0, -Math.PI / 2]);
+        m.add(new T.CylinderGeometry(0.133, 0.133, 3).rotateY(Math.PI / 2).rotateZ(-Math.PI / 2), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.843), [0.04, 1, 3]);
     }
     m.block(ink, at(1.02, 4.26, 0.836), [1.35, 0.1, 0.53]);
     m.block('#864030', at(1.49, 4.42, 1), [0.13, 0.38, 0.135]);
@@ -146,18 +146,18 @@ function railway(k: Kit) {
     const basket = k.part(m => {
         m.block(gold, [0, -0.01, 0], [0.352, 0.02, 0.286]);
         for (const side of [-1, 1]) {
-            m.block('#f07917', [side * 0.165, 0.058, 0], [0.026, 0.123, 0.286]);
-            m.block(cream, [side * 0.165, 0.124, 0], [0.034, 0.016, 0.298]);
+            m.block('#f07917', [side * 0.154, 0.058, 0], [0.048, 0.123, 0.286]);
+            m.block(cream, [side * 0.154, 0.124, 0], [0.054, 0.016, 0.298]);
         }
         m.block(red, [0, 0.044, 0.135], [0.335, 0.096, 0.018]);
         m.block(cream, [0, 0.094, 0.135], [0.345, 0.013, 0.025]);
     });
     for (const vehicle of [engine, truck]) {
         const wheels = k.part(m => {
-            for (const x of [-0.146, 0.146]) for (const side of [-1, 1]) {
-                m.add(new T.CylinderGeometry(0.034, 0.034, 0.042, 12), ink, [x, -0.051, side * 0.08], undefined, [Math.PI / 2, 0, 0]);
-                m.oval(red, [x, -0.051, side * 0.104], [0.032, 0.032, 0.009]);
-                m.oval(gold, [x, -0.051, side * 0.112], [0.015, 0.015, 0.006]);
+            for (const x of [-0.15, 0.15]) for (const side of [-1, 1]) {
+                m.add(new T.CylinderGeometry(0.029, 0.029, 0.042, 12), ink, [x, -0.056, side * 0.08], undefined, [Math.PI / 2, 0, 0]);
+                m.oval(red, [x, -0.056, side * 0.104], [0.026, 0.026, 0.009]);
+                m.oval(gold, [x, -0.056, side * 0.112], [0.015, 0.015, 0.006]);
             }
         });
         vehicle.add(wheels);
@@ -183,7 +183,6 @@ function railway(k: Kit) {
         const tip = Math.max(0, Math.min(1, (s - 0.957) * 24, 1 - u * 6));
         basket.rotation.x = -0.55 * loading + 1.08 * tip;
         basket.position.y = -0.004 + 0.012 * loading;
-        basket.position.z = 0.05 * tip;
         lights(u > 0 ? 0 : s);
         const aboard = n.since >= 0 && n.on(r.id) >= 0 && n.on('express:end') < 0;
         if (aboard && previous > t) {
@@ -223,7 +222,7 @@ export default look({
     colours: { felt: '#269775', wall: '#174668', top: '#ffcb56', flag: '#ef3734', sign: '#123555', accent: '#e32e24' },
     rides: { express: { as: 'none' } },
     cuts: [
-        { on: 'express', eye: [0.72, -1.22, 1.32], follow: true, for: 6 },
+        { on: 'express', eye: [1.13, -0.78, 1.2], follow: true, for: 6 },
         { on: 'express:end', eye: [0.8, -0.78, 1.12], follow: true, for: 0.8 },
     ],
     slow: [{ on: 'express:end', for: 0.42, rate: 0.45 }],
