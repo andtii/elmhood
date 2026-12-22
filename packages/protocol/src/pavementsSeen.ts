@@ -35,5 +35,10 @@ export const PAVEMENTS_SEEN: SeenPavement[] = [
   { town: 'almhult', way: 'w394649820', sides: [], kerb: false, seen: '2026-05' },
   { town: 'almhult', way: 'w70376147', sides: [], kerb: false, near: [-1484, 834, 14], seen: '2026-05' },
   { town: 'almhult', way: 'w70376147', sides: ['S'], near: [-1345, 845, 102], seen: '2026-05' },
+  // where the street of homes meets its loop; the loop itself nobody has looked at
+  { town: 'almhult', street: 'Östra Gölshultsvägen', sides: [], kerb: false, near: [265, 970, 25], seen: '2026-05' },
+  { town: 'almhult', street: 'Vinbärsvägen', sides: [], kerb: false, near: [-788, -1298, 30], seen: '2020-04' },
+  // Norregårdsgatan's west loop, its first houses: a low edging along the hedges, no pavement
+  { town: 'almhult', way: 'w300906331', sides: [], kerb: false, near: [-830, -605, 45], seen: '2026-05' },
   { town: 'almhult', street: 'Haganäsleden', sides: [], seen: '2023-06' },
 ];
