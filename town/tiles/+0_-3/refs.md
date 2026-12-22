@@ -21,6 +21,7 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1408918131` | Off-white render, black tiles, a wide dormer, high steps to a brown door |
 | `w1408918123` | Yellow brick, low, a hipped black roof |
 | `w1408920747`, `…750`, `w1408918125`, `…127`, `…132` | Their garages; the last is a carport |
+| `w1408920750`, `lm1681_5656` | Two garages close together (June 2011): green boards, a tiled roof with its gable to the street, one white door; and, built onto `w1408920751`, white boards under a flat roof with a deep black edge, two black doors and an open passage by the house |
 | `w1192364641` | Yellow-brown brick, two storeys and rooms in the roof over a high cellar |
 | `w1408922127`, `…128`, `…122` | Kungsgatan's west side, three close relatives: yellow brick, red-orange brick, white lying boards; the door right of the middle under a small roof |
 | `w1408922125`, `…130` | White brick with a wide dormer; red tiles, and dark tiles with a large porch |
@@ -52,13 +53,13 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 |---|---|---|---|
 | `w1408920748` | low grey two-rail fence | north side, asphalt | lawn, a gravel path to the south gable |
 | `w1408920749` | brown picket fence 0.9 m | south side, slabs | lawn |
-| `w1408920751` | fieldstone wall 0.7 m, a small iron gate | north side | dense planting, a tall conifer |
+| `w1408920751` | fieldstone wall 0.7 m, an iron gate of thin bars, 0.9 m high (June 2011) | north side | dense planting, a tall conifer |
 | `w1408920754` | loose hedge 1 m | north side, blocks | |
 | `w1408920752` | low grey block wall | none seen | lawn, two clipped bushes, a hedge along the south side |
 | `w1408918123` | open to the pavement | north side, wide, asphalt | low shrubs, a round conifer, a tall thuja |
 | `w1408918124` | rounded fieldstone wall 0.7 m | north side, slabs | lawn, shrubs |
 | `w1408918131` | low concrete wall, granite posts and black railing, 0.8 m together | south side, slabs | lawn, large trees |
-| `w1408922127` | low concrete edge, an iron gate; open lawn to the north | south side, slabs | |
+| `w1408922127` | low concrete edge, an iron gate 0.9 m high between posts just as high; open lawn to the north | south side, slabs | |
 | `w1408922128` | clipped hedge along part (2026) | south side (?) | |
 | `w1408922122` | low wall with black iron panels, 0.9 m | none seen | round clipped bushes, lawn |
 | `w1408922125` | clipped hedge 1.3 m | north side, asphalt | |
@@ -74,6 +75,8 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 
 ## Different from life
 
+- The railings at the steps to a door are of straight iron tubes on both sides of the flight, in the colour seen where one was noted, else black.
+- The low walls under the iron fences of `w1408922122` and `w1409183097` are left out: how high they are wasn't noted.
 - `w1408923586` has a part of two storeys, and blue sheds and cream fences to the street: not drawn.
 - Garages in the flats' cellar storeys, their stairwells of glass and brick, the wide dormer of `w1408915549` and the red
   balconies: not drawn, or as the generator puts them.
@@ -84,6 +87,9 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 
 - The way the ridges of `w1408922127` and `…122` run is seen, not measured; the heights of the houses on Kungsgatan the laser
   has not are the generator's.
+- `w1409180427`'s door and glass to the south, and how wide its panes are: four glazed bays between dark brown boards, under a flat roof, were seen
+  from Kungsgatan (June 2011).
+- How wide `lm1681_5656`'s doors and passage are, and how far in the passage goes.
 - That `w1408923586` is five homes: five sheds and fences between them at the street, no doors seen.
 - In which slope the roof windows of `w1408916565` and `w1408918130` lie.
 - The ridge and height of the roofs of `w1408920749`, `w1408918124` and `…131`, which the laser has not: the ridge along the
@@ -94,4 +100,5 @@ lies where "?" stands, are guesses. What stands behind the houses is made up.
 - The backs of all of them.
 - The front doors of `w1408920748`, `…749`, `…751`, `w1408918124`, `w1409183097` and `w1408923586`; the
   entrances of `w1408915543`, `w1192364638` and `…640`; most of `w1408888990`.
-- `w1408922131` and `w1409180427`: nothing, so they have no line and look as the generator makes them.
+- `w1408922131`: nothing, so it has no line and looks as the generator makes it.
+- `w1409180427`, the glazed porch of `w1409178995` (tile +1_-3): its south side, where its door is, and its back. The brown balcony on its roof is left out.
