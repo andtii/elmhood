@@ -5,6 +5,7 @@
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { BUILT_UP_LAND, GRAVEL_SURFACES, STREET, bridgeOf, onBridge, streetEdges } from '@elmhood/protocol';
 import { Field } from './field.ts';
+import { WALL_KERB, housesIn } from './housesIn.ts';
 import { onward } from './onward.ts';
 
 export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; name?: string; h?: number[] };
@@ -61,6 +62,8 @@ export function carriageway(t: GenTile, aprons: Apron[] = []) {
         const w = d.r.width / 2, p = underDeck(d.r);
         fc.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
     }
+    // no asphalt up to, and into, the wall of a house the map has in the street
+    for (const ring of housesIn(t.buildings, drive.map((d) => d.r))) fc.keepOff(ring, WALL_KERB);
     // one clipped at the tile's edge goes on in the next tile (onward.ts): no kerb runs across it there
     parking.forEach((a, k) => fc.stampPolygon(onward(a.ring, t.bounds), a.holes, nDrive + k));
     fc.closeGaps(nDrive);
