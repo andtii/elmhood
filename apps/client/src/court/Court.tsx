@@ -8,6 +8,7 @@ import { Collider } from '@sigx/three-rapier';
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SphereGeometry, Vector3, type PerspectiveCamera } from 'three';
 import { lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
+import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { BOARDS } from '../games/boards.ts';
@@ -362,14 +363,20 @@ export const Court = component((ctx) => {
         const aimX = frame.ball.x * follow + lead * frame.ball.vx * (gym ? .35 : 1);
         const targetX = Math.max(-limit, Math.min(limit, aimX));
         const across = rules.wid * (view ? .36 : .25);
-        const targetY = big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
+        // On tall touch screens keep the whole width of the ice between
+        // the scoreboard and the thumb buttons. Follow rushes lengthwise.
+        const touchIce = ice && TOUCH && innerHeight >= 700;
+        const targetY = touchIce ? rules.wid / 6 : big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
         const k = camInit ? Math.min(1, dt * 3) : 1;
         camX += (targetX - camX) * k; camY += (targetY - camY) * k;
         camInit = true;
         // a full ice rink: a little farther back and higher, to see the play behind the nets
         const rink = rules.len > 45 ? 3 : 0;
         let back = big ? camY + 13 + rink : rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = big ? 12 + rink : Math.max(7, rules.len * 0.45);
-        if (view) {
+        if (touchIce) {
+            up = rules.wid;
+            back = camY + rules.wid * .82;
+        } else if (view) {
             // Keep the near touchline and a second passing option on narrow screens.
             up += narrow * 6 + (ice ? 3 : gym ? 2 : 0);
             back += narrow * 5 - 2;
