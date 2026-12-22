@@ -37,6 +37,23 @@ describe('a front door', () => {
         expect(facing((_, z) => (z > 10 ? 6.5 : 10))).not.toEqual([0, 1]);
         expect(facing(level(6.5))).toEqual([0, 1]);                       // no wall is better
     });
+    it('of an angled house is not across its own yard', () => {
+        // a U, open away from the street: the bottom of its yard faces the street, through the wing before it
+        const u = block({ footprint: [[0, 0], [30, 0], [30, 8], [8, 8], [8, 22], [30, 22], [30, 30], [0, 30]], obb: { cx: 15, cz: 15, angle: 0, len: 30, wid: 30 }, area: 724 });
+        const at = (taken?: (x: number, z: number) => boolean) => frontDoor(u, buildingFacade(u, { street: [15, 45], taken })!)!;
+        expect(at().z).toBeCloseTo(30);
+        // with something along all of the front it goes round the corner, not into the yard
+        const d = at((_, z) => z > 30);
+        expect([d.x, d.z].some((v) => v < 0.01 || v > 29.99)).toBe(true);
+    });
+    it('stands where its wall is free when something is before a part of it', () => {
+        const b = block({ footprint: [[0, 0], [24, 0], [24, 10], [0, 10]], obb: { cx: 12, cz: 5, angle: 0, len: 24, wid: 10 }, area: 240 });
+        for (const id of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6']) for (const hidden of [(x: number) => x < 12, (x: number) => x > 13]) {
+            const c = { ...b, id }, d = frontDoor(c, buildingFacade(c, { street: [12, 30], taken: (x, z) => z > 10 && hidden(x) })!)!;
+            expect(d.nz, id).toBeCloseTo(1);
+            expect(hidden(d.x), id).toBe(false);
+        }
+    });
     it('that was seen to face the street stays there', () => {
         expect(Math.round(before(block({ front: 180 }), (_, z) => (z > 10 ? 6.5 : 10)).door.nz)).toBe(1);
     });

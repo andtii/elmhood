@@ -12,7 +12,7 @@ import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour } from './block-details.ts';
 import { addVillaParts } from './villa-parts.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
-import { FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
+import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
@@ -165,14 +165,21 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     : opts.street;
   // (a front that was seen stays where it was seen)
   const groundAt = b.front === undefined ? opts.groundAt ?? opts.details?.site?.groundAt : undefined;
-  return {
+  const taken = opts.taken ?? opts.details?.site?.taken;
+  const f: WallFacade = {
     style: withCode(style, code), base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
-    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, street, opts.taken ?? opts.details?.site?.taken, groundAt && ((x, z) => b.base - groundAt(x, z))),
+    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, street, taken, groundAt && ((x, z) => b.base - groundAt(x, z))),
     // under a frontispiece or a balcony as seen, the door is in the middle bay (just short of the
     // middle: with an even number of bays the shader's float32 and this would pick different ones)
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : b.front !== undefined && (b.dormer === 'frontis' || b.porch === 'balcony' || b.roof.shape === 'gambrel' && !!b.dormers) ? 0.499 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
   };
+  // something stands before it there: farther along the wall
+  if (taken && opts.doorAt === undefined && b.front === undefined && f.doorAt !== 0.5) {
+    const at = [f.doorAt!, ...DOOR_AT].find((t) => { const d = frontDoor(b, { ...f, doorAt: t }); return !d || !taken(d.x + d.nx * 0.8, d.z + d.nz * 0.8); });
+    if (at !== undefined) f.doorAt = at;
+  }
+  return f;
 }
 
 const CANOPY_KINDS = new Set(['roof', 'carport']);
