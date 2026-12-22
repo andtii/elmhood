@@ -92,7 +92,7 @@ pnpm news new <slug> --title "…" --text "…" && pnpm news picture <slug> --fr
 pnpm check:scope && pnpm test
 git push -u origin tile/+0_+0
 gh pr create --base main --fill
-#    -> CI runs: lane scope, the news, pnpm test, typecheck, client build, server velt test, and the
+#    -> CI runs: lane scope, the news, pnpm test, typecheck, lint and client build, server velt test, and the
 #       browser check (the built game played in headless Chromium, section 17).
 
 # 4. stay with the pull request until it is merged: watch it and act on every line
@@ -554,8 +554,9 @@ then that thing's own step and build: `pnpm run fetch osm` and `pnpm build-tile`
 ## 17. Browser check (core area `ci`)
 
 Every pull request's CI plays the game in a real browser before it can be released: the `browser
-check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the `ok` check that
-`main` requires needs it.
+check` jobs run `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the `ok` check that
+`main` requires needs them. They are four side by side, each with a part of the steps (`--part 1`..`4`: `PARTS` in
+`tools/scripts/browser-steps.ts`), its own server and browsers: a new step goes in one of them, the shortest.
 
 **A pull request runs only the steps its files need.** `RULES` in `tools/scripts/browser-steps.ts` (pure, tested) is
 the one table: the first line that knows a path says which steps it needs. `pages` and `load` always run; a cabinet's
@@ -594,7 +595,8 @@ a step plays it, never before. A game's file that others use too goes in `SHARED
 | arcade | in Lokstallarna the touch page walks up to a machine of each game (`--cabinets dart,algen`: of those): X opens the real cabinet, it loads and draws, in 3D where it has a 3D view, Space starts it, a held key reaches the game, the picture moves, no errors in the console, Esc closes it (section 42) |
 | version | a deploy replaces the files under the touch page (`page.route`: a hand-made building's chunk answered with index.html, `/` with another entry script): the banner "En ny version av spelet finns" shows and meets no other HUD piece at 390 × 844, "Ladda om" brings the player back to the same spot, and with the same entry script (only the network) there is no banner |
 
-- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 12 minutes in CI (the bus step rides a bus to its next stop, about two minutes by the timetable; the check gives up after 20, the job after 25). `--changed origin/main` runs the steps your changes need, `--only load,arcade` those (all: `STEPS` in `browser-steps.ts`), `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 13 minutes with every step (the bus step rides a bus to its next stop, about two minutes by the timetable), in CI about 5 a job; the check gives up after 20, the job after 25. `--changed origin/main` runs the steps your changes need, `--only load,arcade` those (all: `STEPS` in `browser-steps.ts`), `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- **The town map's picture is most of a client build** (some 30 s of 40), so CI's jobs keep it (`tools/scripts/mapCache.ts`, `.github/actions/map-picture`) under a fingerprint of the tiles, the far blocks and the code it is drawn by. Something new that it reads goes in `mapInputs` there: `mapCache.test.ts` fails until it does. A release draws it anew.
 - CI gets its browser from `tools/scripts/ci-browser.sh`: the cached one is tried first (`browser-starts.ts`), and apt is asked for system libraries only when it doesn't start, for 90 s at most and once more.
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
 - A `hud` failure names the two pieces and where they are (`FAIL hud: ann at 390 × 844: … .voice.touch (10,52 351×46) overlaps .map-hint (137,58 71×33) by 71×33 px`). A piece is an outermost absolutely positioned, visible element in `.hud` or `.touch` (`apps/client/src/hud/boxes.ts`); `data-hud-free` keeps one out (a tag that follows something in the world).
