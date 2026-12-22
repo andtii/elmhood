@@ -26,7 +26,7 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { opt } from './args.ts';
-import { KINDS, Plan, Raster, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
+import { KINDS, Plan, Raster, SURFACE, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..'), TILES = join(ROOT, 'town/tiles'), load = createRequire(import.meta.url);
 const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
@@ -87,7 +87,7 @@ function auditTile(id: string): Fault[] {
 
     // the buildings
     const at = (x: number, z: number) => { const y = ground(x, z); return Number.isNaN(y) ? sampleGrid(t.terrain[0]!, x, z) : y; };
-    out.push(...overlapFaults(id, plan, t.buildings));
+    out.push(...overlapFaults(id, plan, t.buildings, (s) => [SURF.asphalt, SURF.gravel, SURF.setts].some((q) => s === SURFACE + q)));
     for (const b of t.buildings) {
         out.push(...standingFaults(id, b, at, SINK));
         if (!hand.has(b.id)) out.push(...doorOf(id, b, site, at, work.surface && { position: work.surface.attributes.position!.array, index: work.surface.index! }, t));

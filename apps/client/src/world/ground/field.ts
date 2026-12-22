@@ -110,6 +110,17 @@ export class Field {
         }
     }
 
+    /** Holds what is stamped `by` metres off a polygon (a house that stands in the street). */
+    keepOff(ring: XZ[], by: number) {
+        const box = this.polygon(ring, undefined);
+        if (!box) return;
+        for (let j = box.j0; j <= box.j1; j++) for (let i = box.i0; i <= box.i1; i++) {
+            const k = j * this.n + i, off = by - this.tmp[k]!;
+            this.tmp[k] = FAR;
+            if (off > this.d[k]!) this.d[k] = off;
+        }
+    }
+
     /** Makes a polygon (a cobbled island) `owner`'s all over, whatever else is stamped there. */
     ownPolygon(ring: XZ[], owner: number) {
         const box = this.polygon(ring, undefined);

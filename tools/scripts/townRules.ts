@@ -242,7 +242,9 @@ export function streetFaults(tile: string, plan: Plan, surf: SurfNames): Fault[]
         for (const p of r.patches(is)) if (r.m2(p) >= least) { const [x, z] = r.heart(p); out.push({ kind, tile, x, z, size: r.m2(p), what: what(r.at(x, z)), out: plan.way(r.at(x, z)) }); }
     };
     const road = (k: number) => plan.roads[plan.road[k]! - 1]!;
-    report('road-ground', 1, (k) => bare(k) && free(k) && plan.deep(plan.road, k), (k) => `${through(k) ? 'the ground comes up through' : 'ground in'} ${nameOf(road(k))}`);
+    // (along the wall of a house the map has in the street there is a kerb and a strip of ground: world/ground/housesIn.ts)
+    const byWall = (k: number) => { for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (plan.house[k + j * r.n + i]) return true; return false; };
+    report('road-ground', 1, (k) => bare(k) && free(k) && !byWall(k) && plan.deep(plan.road, k), (k) => `${through(k) ? 'the ground comes up through' : 'ground in'} ${nameOf(road(k))}`);
     report('road-other', 3, (k) => { const s = drawn.get(r.shows[k]!); return !!s && free(k) && plan.deep(plan.road, k) && !(plan.parking[k] && s === 'asphalt') && !(plan.laid[k]! & (1 << STUFFS.indexOf(s))); },
         (k) => `${drawn.get(r.shows[k]!)} in ${nameOf(road(k))}, which is ${stuffOf(road(k).surface)}`);
     report('pavement-ground', 1.5, (k) => (bare(k) || r.shows[k] === SURFACE + surf.gravel) && free(k) && !!plan.pavement[k], (k) => `${!bare(k) ? 'gravel in' : through(k) ? 'the ground comes up through' : 'ground in'} a pavement`);
@@ -435,8 +437,8 @@ export function standingFaults(tile: string, b: House, ground: (x: number, z: nu
     return out;
 }
 
-/** Buildings in the roadways, and in each other. */
-export function overlapFaults(tile: string, plan: Plan, houses: readonly House[]): Fault[] {
+/** Buildings in the roadways, and in each other. `roadway`: whether what is drawn there is one (a street keeps off a wall it is given in the map). */
+export function overlapFaults(tile: string, plan: Plan, houses: readonly House[], roadway: (shown: number) => boolean = () => true): Fault[] {
     const { r } = plan, out: Fault[] = [], inRoad = new Map<number, number[]>(), pairs = new Map<string, number[]>();
     const put = <K>(m: Map<K, number[]>, key: K, k: number) => { const l = m.get(key); if (l) l.push(k); else m.set(key, [k]); };
     houses.forEach((b, i) => {
@@ -446,7 +448,7 @@ export function overlapFaults(tile: string, plan: Plan, houses: readonly House[]
             const o = plan.house[k]!;
             if (!o || !inRing(b.footprint, x, z)) return;
             if (o !== i + 1 && !isOpen(houses[o - 1]!)) put(pairs, `${Math.min(o - 1, i)} ${Math.max(o - 1, i)}`, k);
-            if (plan.deep(plan.road, k) && !plan.graded[k]) put(inRoad, i, k);
+            if (plan.deep(plan.road, k) && !plan.graded[k] && roadway(r.shows[k]!)) put(inRoad, i, k);
         });
     });
     for (const [i, cells] of inRoad) if (r.m2(cells) >= 1) { const [x, z] = r.heart(cells); out.push({ kind: 'house-on-road', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} in ${nameOf(plan.roads[plan.road[r.at(x, z)]! - 1]!)}` }); }
