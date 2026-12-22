@@ -1,11 +1,12 @@
 import * as T from 'three';
+import { ready } from '../sim.ts';
 import { look } from '../look.ts';
 
 export default look({
     colours: { felt: '#b9e2dd', top: '#ffffff', wall: '#174d86', accent: '#fd7c22', sign: '#123959', flag: '#ef3c56' },
     decks: { pool: { felt: '#109ec2', top: '#ffffff', wall: '#174d86' } },
     rides: { lift: { as: 'slide', legs: false } },
-    slow: [{ on: 'lift:end', for: 0.48, rate: 0.62 }],
+    slow: [{ on: 'lift:end', for: 0.48, rate: 0.5 }],
     cuts: [
         { on: 'neck', for: 4.5, eye: [2.4, 3.65, 3.6] },
         { on: 'lift', for: 1.5, follow: true, eye: [0.12, -1.36, 0.61] },
@@ -94,7 +95,8 @@ export default look({
         });
 
         // Brackets follow the gutter even where the lip turns away towards the pool.
-        const first = k.carried('lift', 1.23);
+        const lift = ready(k.hole).rides[0]!;
+        const first = lift.r.until! / lift.ways[0]!.len;
         for (let i = 0; i <= 6; i++) {
             const [x, z, y] = k.along('lift', first + (0.984 - first) * (i + 0.4) / 6.4).at;
             const a = Math.atan2(y - hub[2], x - hub[0]);
@@ -112,6 +114,15 @@ export default look({
         });
         const flow = k.bulbs(stream, { colours: ['#39e4ff', '#28c6ff', '#afffff'], how: 'run', size: 0.075, period: 3.7 });
         flow.bright = 0.6;
+        // A little spray follows the ball down the glass.
+        let foam = -1;
+        k.each((n) => {
+            const free = n.on('lift:free');
+            if (n.calm || free < 0 || n.on('lift:end') >= 0) { foam = -1; return; }
+            if (free < foam + 0.065) return;
+            foam = free;
+            fx.drops(at(n.ball.x, n.ball.y, n.ball.z + 0.015), { n: 5, speed: 0.95, spread: 0.45, size: 0.014, life: 0.18 });
+        });
         const ring = k.post(2, (m) => {
             m.add(new T.CylinderGeometry(0.125, 0.13, 0.075, 24), navy, [0, 0.038, 0]);
             for (let i = 0; i < 8; i++) {
@@ -138,14 +149,14 @@ export default look({
         k.when('lift:end', () => { jet = 0; });
         k.when('wash', (e) => {
             const p = at(e.x, e.y, e.z);
-            fx.ring(p, '#afffff', 0.42);
-            fx.drops(p, { colours: water, n: jet < 0 ? 12 : 62, speed: jet < 0 ? 1 : 2.2 });
-            if (jet >= 0) { sound.splash(); fx.flash(p, '#76eaff', 0.6); }
+            fx.ring(p, '#afffff', jet < 0 ? 0.32 : 0.69);
+            fx.drops(p, { colours: water, n: jet < 0 ? 12 : 76, speed: jet < 0 ? 1 : 2.65 });
+            if (jet >= 0) { sound.splash(); fx.flash(p, '#76eaff', 0.85, 0.72); }
         });
         k.each((n) => {
             const wet = n.on('wash');
-            if (n.since < 0) jet = -1;
-            const splash = wet >= 0 && jet >= 0 && n.on('lift:end') >= 0;
+            if (n.since < 0 || n.on('lift:end') < 0) jet = -1;
+            const splash = wet >= 0 && jet >= 0;
             jets.forEach((g, i) => {
                 const phase = (wet - i * 0.079) / 0.64;
                 g.visible = splash && phase > 0 && phase < 1;
