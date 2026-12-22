@@ -481,7 +481,6 @@ export const Pool = component((ctx) => {
             lastTurn = turnKey;
             if (mine.foul && mine.shot) poolNote(`Foul: ${mine.foul}`);
         }
-        document.body.classList.toggle('pl-aiming', pool.session);
         pool.board = mine ? POOL_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (pool.note && now > pool.noteUntil) pool.note = '';
 
