@@ -16,16 +16,6 @@ export const waitBefore = (n: number) => Math.min(60_000, 5_000 * 2 ** (n - 1));
 export const askAgain = (n: number, out: string) => n < TRIES && transient(out);
 
 /**
- * What CI's run on main says (`status conclusion`) of the commit to deploy. `moved`: main has a newer commit. CI keeps
- * only the newest waiting run there (ci.yml), so a dropped one means: wait for the newer commit's, which holds this one.
- */
-export function afterCi(ci: string, moved: boolean): 'wait' | 'deploy' | 'newer' | 'stop' {
-  if (!ci.startsWith('completed')) return 'wait';
-  if (ci === 'completed success') return 'deploy';
-  return ci === 'completed cancelled' && moved ? 'newer' : 'stop';
-}
-
-/**
  * After `gh pr merge` failed with `out`: the pull request may have been merged all the same (the
  * connection dropped after GitHub did it). `state` is what a fresh look says (null: the look failed
  * too). Merged: count it, and never send the merge again; a dropped connection and still open: try
