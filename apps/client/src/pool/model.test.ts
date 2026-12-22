@@ -5,7 +5,7 @@ it('keeps stationary balls, clears a pot once and draws a respotted ball', () =>
     const paint = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
         fillRect() {}, beginPath() {}, arc() {}, fill() {}, ellipse() {}, save() {},
         translate() {}, scale() {}, fillText() {}, restore() {},
-    } as CanvasRenderingContext2D);
+    } as unknown as CanvasRenderingContext2D);
     const balls = new BallSet();
     paint.mockRestore();
     try {
