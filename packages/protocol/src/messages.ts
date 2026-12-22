@@ -45,6 +45,8 @@ export type EntityState = {
   costume?: string;
   /** In Liatorp Adventures: the player's level there (adventure.ts). Sent only while in it. */
   adv?: number;
+  /** A lit flashlight in the hand. Sent only while it shines. */
+  torch?: boolean;
 };
 
 /** Where an entity is, up to 15 times a second. Who it is comes once, in a Peer.

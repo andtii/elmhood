@@ -117,6 +117,7 @@ import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
 import type { Trick } from '../trampoline/tricks.ts';
+import { shine, toggleFlashlight } from '../flashlight/state.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
 import { linbana, linbanaUi, towersOf } from '../paradis/state.ts';
@@ -145,7 +146,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -639,6 +640,8 @@ export const Player = component((ctx) => {
         if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
         const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
+        // Q or the d-pad's up: the flashlight (flashlight/); in a game's own screen the key is the game's
+        if (input.justPressed('torch') && !frozen && !aimingDisc) toggleFlashlight();
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);
@@ -760,6 +763,8 @@ export const Player = component((ctx) => {
             avatar.update(dt, horiz, onTrain() ? 'sit' : me.anim, horiz > 0.05 && !sledding.sled ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
             if (sk.carrying) sk.frame(dt, nx, ny, nz, yaw);
         }
+        // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)
+        avatar.torch(shine(!onTrain() && !busRide.key && !(frozen && inRound), nx, ny, nz, yaw, pitch));
         showTalking(avatar.group, voiceHud.speaking);
 
         // a hard landing dips the camera, which springs back

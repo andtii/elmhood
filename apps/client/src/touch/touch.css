@@ -18,6 +18,11 @@
 .tb-mic.on { background: #2e9b4f; box-shadow: 0 0 0 4px #7fe08a88; }
 .tb-mic-word { font: 700 10px Nunito, system-ui, sans-serif; line-height: 1; }
 
+/* the flashlight, while it is dark: left of Hälsa, sideways above the mic (a panel stands left of the buttons); lit it is yellow */
+.tb-torch { right: calc(152px + env(safe-area-inset-right)); bottom: calc(98px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
+.tb-torch.on { background: #F2C14E; color: #2E3A5C; }
+@media (max-height: 500px) { .tb-torch { right: calc(30px + env(safe-area-inset-right)); bottom: calc(172px + env(safe-area-inset-bottom)); } }
+
 /* pick up / throw: the prompt itself is the button (zone E) */
 .tprompt { position: absolute; left: 50%; bottom: calc(184px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: #C9503A; color: #fff; font: 600 16px Nunito, system-ui, sans-serif; box-shadow: 0 6px 18px #0004; white-space: nowrap; touch-action: none; }
 

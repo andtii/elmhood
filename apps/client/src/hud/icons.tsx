@@ -26,6 +26,7 @@ const PATHS = {
     up: 'M12 19V5M5 12l7-7 7 7',
     down: 'M12 5v14M5 12l7 7 7-7',
     hand: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4a12 12 0 0 1 0 16',
+    torch: 'M8 3h8v4l-2 4v10h-4V11L8 7zM8 7h8M12 14v2',
     chat: 'M4 5h16v11H10l-4 4v-4H4z',
     send: 'M4 12l16-8-6 16-3-7z',
     close: 'M6 6l12 12M18 6L6 18',

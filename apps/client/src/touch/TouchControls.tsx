@@ -1,6 +1,6 @@
 // On-screen controls for phones and iPads: a floating joystick on the left half of the screen,
 // drag anywhere else to look around, and four buttons round the bottom right corner: Hoppa,
-// Spring, the mic (a tap: on or off) and Hälsa (zone K in the HUD design). Pick up / throw appears as a prompt
+// Spring, the mic (a tap: on or off) and Hälsa (zone K in the HUD design), and in the dark the flashlight. Pick up / throw appears as a prompt
 // when something is in reach; fly and the camera are in the menu (hud/Menu.tsx).
 import { component, effect } from 'sigx';
 import { TOUCH } from '../device.ts';
@@ -13,6 +13,7 @@ import { Icon } from '../hud/icons.tsx';
 import { golfAiming } from '../discgolf/store.ts';
 import { hintsDone, view } from '../hud/view.ts';
 import { asked, rideView } from '../rideview/state.ts';
+import { flashlight, toggleFlashlight } from '../flashlight/state.ts';
 import './touch.css';
 
 const R = 56; // joystick travel radius, CSS px
@@ -115,6 +116,7 @@ export const TouchControls = component((ctx) => {
             {!ui.stick && view.hints && !rideView.on && <div class="stick-hint">Dra här för att gå</div>}
             {hud.carry && <button class="tprompt" {...tap(() => { touch.grabPressed = true; })}><Icon name="hand" />{hud.carry === 'held' ? 'Kasta' : 'Plocka upp'}</button>}
             <button class={voiceHud.on ? 'tbtn tb-mic on' : 'tbtn tb-mic'} aria-label={voiceHud.on ? 'Mikrofon på: tryck för att stänga av' : 'Mikrofon av: tryck för att slå på'} aria-pressed={voiceHud.on} {...tap(() => toggleMic())}><Icon name={voiceHud.on ? 'mic' : 'micOff'} size={22} /><span class="tb-mic-word">{voiceHud.on ? 'På' : 'Av'}</span></button>
+            {flashlight.dark && <button class={flashlight.on ? 'tbtn tb-torch on' : 'tbtn tb-torch'} aria-label={flashlight.on ? 'Ficklampa på: tryck för att släcka' : 'Ficklampa av: tryck för att tända'} aria-pressed={flashlight.on} {...tap(toggleFlashlight)}><Icon name="torch" size={22} /></button>}
             {hud.flying
                 ? <button class="tbtn tb-alt" aria-label="Ner" {...hold('down')}><Icon name="down" size={22} /></button>
                 : <button class="tbtn tb-alt" aria-label="Hälsa" {...tap(() => toggleWheel())}><Icon name="smile" size={22} /></button>}

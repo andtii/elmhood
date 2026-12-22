@@ -1,7 +1,7 @@
 // Headlights: the light a vehicle throws on the road ahead (a soft additive patch lying on it, in
 // the vehicle's own frame: -z forward, y up from the road) and the glare of lamps that face you.
 // No light sources: a patch costs the pixels it covers.
-import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Points, PointsMaterial, type BufferAttribute, type Matrix4 } from 'three';
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
     const c = document.createElement('canvas');
@@ -46,6 +46,31 @@ export function beamGeometry(nose: number): BufferGeometry {
     g.setAttribute('normal', new Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     return g;
+}
+
+/** The light on the ground before cars with their lamps on, and people with a flashlight (flashlight/): one quad each. */
+export class Beams {
+    readonly mesh: InstancedMesh;
+    private n = 0;
+    constructor(private geo: BufferGeometry, private cap: number) {
+        this.mesh = new InstancedMesh(geo, beamMaterial(), cap);
+        this.mesh.frustumCulled = false;
+        this.mesh.count = 0;
+    }
+    push(m: Matrix4) { if (this.n < this.cap) this.mesh.setMatrixAt(this.n++, m); }
+    flush() {
+        this.mesh.count = this.n;
+        this.mesh.visible = this.n > 0;
+        if (this.n) this.mesh.instanceMatrix.needsUpdate = true;
+        this.n = 0;
+    }
+    dispose() { this.mesh.dispose(); this.geo.dispose(); }
+}
+
+/** Whether a lamp at (x, z) facing `yaw` (-z is forward) points our way, seen from (cx, cz): then it glares. */
+export function pointsAt(x: number, z: number, yaw: number, cx: number, cz: number): boolean {
+    const ax = cx - x, az = cz - z;
+    return -Math.sin(yaw) * ax - Math.cos(yaw) * az > 0.35 * Math.hypot(ax, az);
 }
 
 /** Are vehicles' lights on? They go on a little before the street lamps, and in rain, snow and fog. */

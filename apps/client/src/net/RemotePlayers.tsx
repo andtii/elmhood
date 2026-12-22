@@ -31,6 +31,10 @@ import { inTrain, type Rider } from '../trains/inside/others.ts';
 import { RiddenBoard } from '../skateboard/model.ts';
 import { boardKindOf, isBoardId } from '../skateboard/parks.ts';
 import { boardTip } from '../skateboard/tip.ts';
+import { DARK } from '../flashlight/state.ts';
+import { OtherTorches } from '../flashlight/others.ts';
+import { light } from '../sky/materials.ts';
+import { useThree } from '@sigx/three';
 
 /** Somebody in a train is drawn within this of us (m): farther off its panes show nobody. */
 const INSIDE = 45;
@@ -50,7 +54,7 @@ function avatarFor(name: string, code: string, dress = '', tag = name): Avatar {
     return makeKullerAvatar(look, tag, seedOf(name), false, costumeOf(dress));
 }
 
-type Latest = { samples: { e: { costume?: string; adv?: number } }[] };
+type Latest = { samples: { e: { costume?: string; adv?: number; torch?: boolean } }[] };
 /** A remote player's level in Liatorp Adventures (0: not in it), from their newest state. */
 const advOf = (r: Latest) => r.samples[r.samples.length - 1]?.e.adv ?? 0;
 /** The costume a remote player is drawn in now (adventure/wear.ts), from their newest state. */
@@ -64,6 +68,8 @@ export const RemotePlayers = component((ctx) => {
     const avatars = new Map<number, Entry>();
     const pose: Rider = { x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', speed: 0, dir: 0 };
     const hiding = new Set<number>();
+    const three = useThree();
+    let torches: OtherTorches | null = null;    // made when the first flashlight is lit (flashlight/)
     const drop = (e: Entry) => { e.gear?.dispose(); e.board?.dispose(); root.remove(e.a.group); e.a.dispose(); if (e.glow) { root.remove(e.glow.group); e.glow.dispose(); } };
 
     useTimedFrame('spelare', (_, rawDt) => {
@@ -126,6 +132,10 @@ export const RemotePlayers = component((ctx) => {
                 e.gear.pose(e.a.group, pose.yaw, gear === 'wings' ? -Math.PI / 2 + Math.atan2(e.vy, Math.max(speed, 1)) : 0, 0, gear);
                 if (!gear) { e.gear.dispose(); e.gear = undefined; }
             }
+            // a flashlight in the dark
+            const lit = light.night > DARK && !blocked && !!r.samples[r.samples.length - 1]?.e.torch;
+            e.a.torch(lit);
+            if (lit) (torches ??= new OtherTorches(root)).add(pose.x, pose.y, pose.z, pose.yaw, three.camera.position);
             // kurragömma: the host of a waiting game glows; during a round no name tags give anyone away
             const glowing = isWaitingHost(id);
             if (glowing && !e.glow) { e.glow = makeGlow(); root.add(e.glow.group); }
@@ -138,9 +148,10 @@ export const RemotePlayers = component((ctx) => {
             veil(e.a.group, veiled, e.veiled);
             e.veiled = veiled;
         }
+        torches?.flush(light.night);
         for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); avatarGroups.delete(id); }
     });
 
-    ctx.onUnmounted(() => { for (const e of avatars.values()) drop(e); avatars.clear(); avatarGroups.clear(); });
+    ctx.onUnmounted(() => { torches?.dispose(); for (const e of avatars.values()) drop(e); avatars.clear(); avatarGroups.clear(); });
     return () => <primitive object={root} />;
 });
