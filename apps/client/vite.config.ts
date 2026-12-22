@@ -31,6 +31,7 @@ import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/sr
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
 import { privacyPage } from '../../packages/protocol/src/privacy.ts';
 import { renderAll } from '../../tools/scripts/mapimage.ts';
+import { mountainBytes } from '../../tools/scripts/mountainFile.ts';
 import { mapFiles } from '../../tools/scripts/mapCache.ts';
 import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
@@ -88,7 +89,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
+    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -399,6 +400,28 @@ function mapImage(): Plugin {
         },
         async generateBundle() {
             for (const [name, source] of await mapFiles(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+        },
+    };
+}
+
+/**
+ * Paradisfjället's mountain (src/berget/), worked out here so no tablet has to: `virtual:mountain` is its
+ * address, a file of the build with its fingerprint in the name. `pnpm dev` makes it the first time it is
+ * asked for (start it again after a change to the mountain's shape). Nothing is committed.
+ */
+function mountainFile(): Plugin {
+    const id = 'virtual:mountain', path = '/berget/mountain.bin'; let made: Uint8Array | null = null, build = false;
+    return {
+        name: 'elmhood:mountain',
+        configResolved(c) { build = c.command === 'build'; },
+        resolveId(s) { return s === id ? `\0${id}` : null; },
+        load(s) {
+            if (s !== `\0${id}`) return null;
+            if (!build) return `export default ${JSON.stringify(path)};`;
+            return `export default import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'asset', name: 'mountain.bin', source: made ??= mountainBytes() })};`;
+        },
+        configureServer(server) {
+            server.middlewares.use(path, (_req, res) => { res.setHeader('content-type', 'application/octet-stream'); res.setHeader('cache-control', 'no-cache'); res.end(made ??= mountainBytes()); });
         },
     };
 }
