@@ -77,8 +77,9 @@ export function clashes(faces: Face[]): Clash[] {
             const at: V3 = [0, 0, 0];
             at[u] = q.reduce((m, v) => m + v[0], 0) / q.length; at[w] = q.reduce((m, v) => m + v[1], 0) / q.length;
             at[g] = (t.d - t.n[u]! * at[u]! - t.n[w]! * at[w]!) / t.n[g]!;
-            // straight out, and from either side
-            if (([[0, 0], [0.5, 0.3], [-0.5, 0.3]] as const).every(([x, y]) => stands(faces, at, [t.n[0] - t.n[2] * x, t.n[1] + y, t.n[2] + t.n[0] * x]))) continue;
+            // straight out, and from either side; what lies flat (a sill under an eave) from above and slanting from all round
+            const from: V3[] = t.n[1] > 0.7 ? [[0, 1, 0], [1.5, 1, 0], [-1.5, 1, 0], [0, 1, 1.5], [0, 1, -1.5]] : ([[0, 0], [0.5, 0.3], [-0.5, 0.3]] as const).map(([x, y]): V3 => [t.n[0] - t.n[2] * x, t.n[1] + y, t.n[2] + t.n[0] * x]);
+            if (from.every((d) => stands(faces, at, d))) continue;
             out.push({ area, a: t, b: s, at });
         }
     });

@@ -106,6 +106,10 @@ export type DoorOptions = {
   main?: boolean;
 };
 
+/** So far under a window's opening its sill board lies (m), and it stands out less than the sill of sheet metal or stone
+ *  that a building lays there with its top at the opening: in one plane with that one the two flickered. */
+const UNDER = 0.02;
+
 /**
  * A wall plane in a frame: through (ou, ov), running along (tu, tv) for `len` metres, facing
  * (nu, nv). Its own coordinates: a along the wall from the origin, y up, `out` in front.
@@ -216,25 +220,26 @@ export class Wall {
     this.block(a0, a1, y + h, y + h + 0.03, 0, depth + 0.03, col);
   }
 
-  /** Reveal (the wall thickness around an opening), in `col`. */
-  private reveal(a0: number, a1: number, y0: number, y1: number, depth: number, col: Color) {
+  /** Reveal (the wall thickness around an opening), in `col`; its floor falls `fall` outwards. */
+  private reveal(a0: number, a1: number, y0: number, y1: number, depth: number, col: Color, fall = 0) {
     const { at, m, f } = this;
     m.quad(at(a0, y0, 0), at(a0, y1, 0), at(a0, y1, -depth), at(a0, y0, -depth), col, f.N(this.tu, this.tv, 0));
     m.quad(at(a1, y0, 0), at(a1, y1, 0), at(a1, y1, -depth), at(a1, y0, -depth), col, f.N(-this.tu, -this.tv, 0));
     m.quad(at(a0, y1, 0), at(a1, y1, 0), at(a1, y1, -depth), at(a0, y1, -depth), col, [0, -1, 0]);
-    m.quad(at(a0, y0, 0), at(a1, y0, 0), at(a1, y0, -depth), at(a0, y0, -depth), col, [0, 1, 0]);
+    m.quad(at(a0, y0 - fall, 0), at(a1, y0 - fall, 0), at(a1, y0, -depth), at(a0, y0, -depth), col, [0, 1, 0]);
   }
   /** Casing boards around an opening, a crown board and drip cap on top if asked. */
   private casing(a0: number, a1: number, y0: number, y1: number, col: Color, cw: number, crown: boolean, sill: boolean) {
-    this.block(a0 - cw, a0, y0, y1, 0, 0.03, col);
-    this.block(a1, a1 + cw, y0, y1, 0, 0.03, col);
+    const ys = sill ? y0 - UNDER : y0;
+    this.block(a0 - cw, a0, ys, y1, 0, 0.03, col);
+    this.block(a1, a1 + cw, ys, y1, 0, 0.03, col);
     if (crown) {
       this.block(a0 - cw - 0.03, a1 + cw + 0.03, y1, y1 + cw + 0.04, 0, 0.035, col);
       this.block(a0 - cw - 0.07, a1 + cw + 0.07, y1 + cw + 0.04, y1 + cw + 0.08, 0, 0.08, col);
     } else this.block(a0 - cw, a1 + cw, y1, y1 + cw, 0, 0.03, col);
     if (sill) {
-      this.block(a0 - cw - 0.05, a1 + cw + 0.05, y0 - 0.05, y0, -0.06, 0.07, col);  // sill board
-      this.block(a0 - cw, a1 + cw, y0 - cw - 0.03, y0 - 0.05, 0, 0.03, col);        // apron
+      this.block(a0 - cw - 0.05, a1 + cw + 0.05, ys - 0.05, ys, 0, 0.05, col);      // sill board
+      this.block(a0 - cw, a1 + cw, y0 - cw - 0.05, ys - 0.05, 0, 0.03, col);        // apron
     }
   }
 
@@ -244,7 +249,7 @@ export class Wall {
     const r = o.recess ?? 0.07, cw = o.casingW ?? 0.12, sw = 0.055;
     this.holes.push([a0, a1, sill, top]);
     this.pane(a0, a1, sill, top, -r, o.seed ?? fract(a * 7.31 + sill * 3.7));
-    this.reveal(a0, a1, sill, top, r, o.casing);
+    this.reveal(a0, a1, sill, top, r, o.casing, UNDER);
     this.casing(a0, a1, sill, top, o.casing, cw, o.crown ?? true, true);
     // sash frames and glazing bars, just in front of the glass
     const fo = -r + 0.02, bo = -r + 0.012;
