@@ -4,7 +4,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { LocalFrame, MeshBuilder, Stamps, bar, bench, flagpole, frameBox, lathe, litterBin, placeChance, type V3, type Yard } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Stamps, bar, bench, boulder, flagpole, frameBox, lathe, litterBin, placeChance, type V3, type Yard } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
@@ -51,11 +51,7 @@ export default component<TileLayerProps>((ctx) => {
     flagpole(b, 1229, 127.6, 0.5, RED, 10.5, 1.9, 1.2);
 
     // ---- boulders, a lamp with two heads, a cabinet and a marker post by the path
-    for (const [x, z, r] of [[1225.6, 128.2, 0.75], [1227.4, 129.1, 0.6], [1228.6, 128.5, 0.5], [1246.6, 132.6, 0.7], [1234.6, 131, 0.55]]) {
-        const g = at(x, z, x);
-        lathe(b.m, g, 0, 0, [[r * 1.15, -0.1], [r * 1.2, r * 0.35], [r * 0.95, r * 0.75], [r * 0.4, r * 0.88], [0.02, r * 0.9]], STONE, 6);
-        frameBox(b.solid, g, -r, r, -r, r, -0.2, r * 0.85, STONE);
-    }
+    for (const [x, z, r] of [[1225.6, 128.2, 0.75], [1227.4, 129.1, 0.6], [1228.6, 128.5, 0.5], [1246.6, 132.6, 0.7], [1234.6, 131, 0.55]] as [number, number, number][]) boulder(b, x, z, r, 0, STONE);
     {
         const g = at(1223.4, 135.4, 0.5);
         bar(b.m, g.P(0, 0, -0.2), g.P(0, 0, 7), 0.075, BLACK, 6);
