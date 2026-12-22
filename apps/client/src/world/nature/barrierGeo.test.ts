@@ -1,5 +1,6 @@
 // Fences along gardens as they were seen (barrierGeo.ts): iron bars, what they stand on and between.
 import { describe, expect, it } from 'vitest';
+import { Ray, Vector3 } from 'three';
 import { BARS_GAP, BARS_U, NET_GAP, NET_U, addBarriers, type Barrier } from './barrierGeo.ts';
 import { Geo } from './geo.ts';
 
@@ -46,4 +47,28 @@ describe('a fence of wire netting', () => {
         for (const p of net) expect(Math.abs((NET_U - p.u) / NET_GAP - Math.round((NET_U - p.u) / NET_GAP))).toBeLessThan(1e-6);
         expect(at.filter((p) => p.u >= BARS_U)).toHaveLength(0);
     });
+});
+
+describe('fences and walls', () => {
+    /** The way from `eye` along `way` to the nearest face turned towards it (what is drawn there); Infinity: past it all. */
+    const seen = (g: Geo, eye: Vector3, way: Vector3) => {
+        const ray = new Ray(eye, way), p = (i: number) => new Vector3().fromArray(g.pos, g.idx[i]! * 3), hit = new Vector3();
+        let near = Infinity;
+        for (let i = 0; i < g.idx.length; i += 3) if (ray.intersectTriangle(p(i), p(i + 1), p(i + 2), true, hit)) near = Math.min(near, hit.distanceTo(eye));
+        return near;
+    };
+    it('are without the faces nobody sees, and look whole from the street, along them and from above', () => {
+        for (const o of [{}, { type: 'rails' }, { material: 'metal' }, { on: { wall: 0.4 } }, { kind: 'wall' }, { kind: 'wall', material: 'wood' }, { kind: 'wall', h: 2 }, { kind: 'retaining_wall' }] as Partial<Barrier>[]) {
+            const { g } = made({ pts: [[0, 0], [7, 0], [7, 5]], ...o }), h = o.h ?? 1;
+            // what is seen from the front of a face is never the back of another: nothing lies behind a hole
+            for (const eye of [new Vector3(3, 3.7, 6), new Vector3(-4, 3.7, 0.3), new Vector3(10, 3.6, 2), new Vector3(3, 6, -5), new Vector3(7, 3.5, 9), new Vector3(12, 3.7, -4)])
+                for (let x = -0.3; x <= 7.4; x += 0.11) for (const y of [2.02, 2 + h * 0.3, 2 + h * 0.5, 2 + h - 0.02, 2 + h + 0.03]) for (const z of [0, x < 6.9 ? 0.02 : 2.5]) {
+                    const way = new Vector3(x, y, z).sub(eye).normalize(), front = seen(g, eye, way), back = new Ray(eye, way);
+                    const p = (i: number) => new Vector3().fromArray(g.pos, g.idx[i]! * 3), hit = new Vector3();
+                    let first = Infinity;
+                    for (let i = 0; i < g.idx.length; i += 3) if (back.intersectTriangle(p(i + 2), p(i + 1), p(i), true, hit) && hit.y > 2) first = Math.min(first, hit.distanceTo(eye));
+                    if (first < Infinity) expect(first, `${JSON.stringify(o)} from ${eye.toArray()} to ${x} ${y} ${z}`).toBeGreaterThan(front - 1e-4);
+                }
+        }
+    }, 60_000);
 });

@@ -110,10 +110,11 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
     const H = (p: XZ) => sampleGrid(g, p[0], p[1]);
     /** A wall `h` high in pieces, each a little lighter or darker (`shade`), with its coping. */
     const wall = (pts: XZ[], h: number, hw: number, base: Color, shade: () => number, coping: boolean) => {
-        for (const [a, c] of pieces(pts, 1.6)) {
+        for (const [a, c, first, last] of pieces(pts, 1.6)) {
             const ya = H(a), yc = H(c), k = shade(); // stone-to-stone variation
-            obox(rest, null, a, c, ya - 0.3, yc - 0.3, ya + h, yc + h, hw, base.clone().multiplyScalar(k), NO_UV, base.clone().multiplyScalar(k * 1.08));
-            if (coping) obox(rest, null, a, c, ya + h, yc + h, ya + h + 0.06, yc + h + 0.06, hw + 0.03, base.clone().multiplyScalar(1.12));
+            const ends = [...(first ? [4] : []), ...(last ? [5] : [])]; // (between its pieces, under the coping and in the ground nobody sees it)
+            obox(rest, null, a, c, ya - 0.3, yc - 0.3, ya + h, yc + h, hw, base.clone().multiplyScalar(k), NO_UV, base.clone().multiplyScalar(k * 1.08), [...(coping ? [] : [0]), 2, 3, ...ends]);
+            if (coping) obox(rest, null, a, c, ya + h, yc + h, ya + h + 0.06, yc + h + 0.06, hw + 0.03, base.clone().multiplyScalar(1.12), NO_UV, undefined, [0, 1, 2, 3, ...ends]);
         }
     };
     for (const b of list) {
@@ -149,14 +150,14 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
                 continue;
             }
             const ps = posts(b.pts, metal ? 2.5 : 2);
-            for (const p of ps) { const y = H(p) + foot; obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h - foot, y + h - foot, 0.05, wood); }
+            for (const p of ps) { const y = H(p) + foot; obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h - foot, y + h - foot, 0.05, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
             const own = h - foot;
             const open = b.type === 'rails', rails = metal ? [0.15, 0.55, 0.97] : open ? [0.42, 0.88] : [0.3, 0.8], thick = open ? 0.06 : 0.04;
             for (const [a, c] of pieces(b.pts, 3)) {
                 const ya = H(a) + foot, yc = H(c) + foot;
-                for (const f of rails) obox(rest, null, a, c, ya + own * f - thick, yc + own * f - thick, ya + own * f + thick, yc + own * f + thick, metal ? 0.015 : 0.025, wood);
+                for (const f of rails) obox(rest, null, a, c, ya + own * f - thick, yc + own * f - thick, ya + own * f + thick, yc + own * f + thick, metal ? 0.015 : 0.025, wood, NO_UV, undefined, [0, 1, 2, 3]); // (its ends are in the posts, or against the next one's)
                 if (!metal && !open) { // vertical pickets: a slatted band
-                    obox(rest, null, a, c, ya + 0.08, yc + 0.08, ya + own * 0.9, yc + own * 0.9, 0.012, wood.clone().multiplyScalar(0.92));
+                    obox(rest, null, a, c, ya + 0.08, yc + 0.08, ya + own * 0.9, yc + own * 0.9, 0.012, wood.clone().multiplyScalar(0.92), NO_UV, undefined, [0, 1, 2, 3]);
                 }
             }
             if (!b.gate) for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, 0.08);

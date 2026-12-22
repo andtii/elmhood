@@ -288,14 +288,33 @@ export function cornersOf(x: { kind: ThingKind; x: number; z: number; yaw: numbe
 /** A thing's model: `leaves` is drawn as the hedges are (hedgeMat), `far` instead of them from far off, `rest` in plain colours. */
 export type ThingModel = { rest: Geo } & Leaves;
 
+type Box = { min: V3; max: V3 };
+/** Keeps the boxes put in it; those of `among` are left without the faces nobody can see: right before which there is another box, or that lie under one in the ground. */
+class Boxes extends Geo {
+    readonly all: Box[] = [];
+    private readonly among?: readonly Box[];
+    constructor(among?: readonly Box[]) { super(); this.among = among; }
+    override box(min: V3, max: V3, c: Color, uvAt?: [number, number]) {
+        this.all.push({ min, max });
+        super.box(min, max, c, uvAt, this.among && ((p, q, n) => !(n[1] < 0 && p[1] <= 0)
+            && !this.among!.some((o) => [0, 1, 2].every((k) => Math.min(p[k]!, q[k]!) + n[k]! * 1e-3 >= o.min[k]! - 1e-6 && Math.max(p[k]!, q[k]!) + n[k]! * 1e-3 <= o.max[k]! + 1e-6))));
+    }
+}
+
 const cache = new Map<string, ThingModel>();
 
 /** A thing's model, in one of eight colourings, `s` times as large. */
 export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car'>, v: number, s = 1): ThingModel {
     const k = Math.floor(v * 8) % 8, key = `${kind}${k}`;
     const make = (): ThingModel => {
-        const rest = new Geo(), leaves = new Geo(), far = new Geo();
-        BUILD[kind](rest, (k + 0.5) / 8, s, { leaves, far });
+        const build = (rest: Boxes): ThingModel & { rest: Boxes } => {
+            const leaves = new Geo(), far = new Geo();
+            BUILD[kind](rest, (k + 0.5) / 8, s, { leaves, far });
+            return { rest, leaves, far };
+        };
+        let made = build(new Boxes());
+        if (made.rest.all.length) made = build(new Boxes(made.rest.all));
+        const { rest, leaves, far } = made;
         if (s !== 1) for (const g of [rest, leaves, far]) g.pos = g.pos.map((p) => p * s);
         return { rest, leaves, far };
     };
