@@ -18,7 +18,7 @@ import { pullPower } from '../pool/frame.ts';
 import { targetBand } from './shot.ts';
 import { SIDE_COLOUR } from './model.ts';
 import { SHUF_BOARDS, shufAct } from './Shuffle.tsx';
-import { myShufCard, sendShuf, shuf, shufCard, shufNote, shufPress } from './store.ts';
+import { canChooseLevel, myShufCard, setLevel, shuf, shufCard, shufNote, shufPress } from './store.ts';
 import '../pool/pool.css';
 import './shuffle.css';
 
@@ -46,7 +46,6 @@ const Out = () => (
     </>
 );
 
-const setLevel = (level: number) => sendShuf({ type: 'shuffle', action: 'level', x: 0, dx: 0, dy: 1, power: 0, level });
 
 /** "Nytt parti": at the same table, against the computer as strong as last time. */
 function again(last: ShufCard) {
@@ -106,7 +105,7 @@ function Level(props: { c: ShufCard }) {
     return (
         <div class="pl-level" onPointerDown={stop}>
             <button class={props.c.level === 0 ? 'on' : ''} onClick={() => setLevel(0)}>Träna</button>
-            <span>Mot datorn:</span>
+            <span>Mot datorn</span>
             {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={props.c.level === i + 1 ? 'on' : ''} onClick={() => setLevel(i + 1)}>{w}</button>)}
         </div>
     );
@@ -169,7 +168,6 @@ const Aim = component<{ card: ShufCard; level: boolean }>((ctx) => {
             <div class="pl-hint">
                 {shuf.pulling ? 'Släpp för att skjuta · dra tillbaka upp eller ut åt sidan för att ångra'
                     : TOUCH ? 'Flytta pucken · tryck för att sikta · dra ner till guldet' : 'A/D flyttar · Q/E siktar · Skift finjusterar · håll Space till guldet'}
-
             </div>
             <div class="pl-bar" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={() => { bar = null; shuf.pulling = false; shuf.power = 0; }}>
                 <div class="pl-fill" style={{ height: `${Math.round(shuf.power * 100)}%` }} />
@@ -190,7 +188,7 @@ export const ShuffleHud = component((ctx) => {
         const c = shownCard(), mine = myShufCard();
         if (mine && play.games.find(g => g.id === mine.game)?.phase !== 'playing') return null;
         // alone and nothing played yet: practice, or the computer and how strong
-        const strength = !!mine && mine.seats.filter((s) => s.id !== SHUF_BOT).length === 1 && mine.round === 1 && mine.thrown[0] === 0 && mine.thrown[1] === 0 && !mine.shot;
+        const strength = canChooseLevel(mine);
         return (
             <>
                 {c && !shuf.session && <Score c={c} level={strength} />}

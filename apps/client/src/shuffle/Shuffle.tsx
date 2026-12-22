@@ -1,7 +1,7 @@
 // Shuffleboard (section 51): the long tables the tiles' boards stand at (games.json, kind
 // 'shuffleboard', with a `table`), drawn when the player is near; the pucks as the server's card
 // says, and each throw played out here by the same simulation the server ran (shuffleSim.ts) on
-// the shared clock. On my turn by the table X takes a puck: the camera stands at my end; a drag on
+// the shared clock. X returns after stepping away: the camera stands at my end; a drag on
 // the puck moves it across the end, a drag or tap down the table aims, the power bar (or Space)
 // pulled and let go slides it. As pool's (pool/Pool.tsx), whose frame, aim line and lamp light it uses.
 import { component } from 'sigx';
@@ -23,7 +23,7 @@ import { AimLine, tableGroup } from '../pool/model.ts';
 import { lampLit } from '../pool/Pool.tsx';
 import { distGain } from '../pool/sound.ts';
 import { buildShuffle, Pucks, SHUF_BED_Y } from './model.ts';
-import { myShufCard, sendShuf, shuf, shufCard, shufNote, shufPress } from './store.ts';
+import { canChooseLevel, myShufCard, sendShuf, setLevel, shuf, shufCard, shufNote, shufPress } from './store.ts';
 import { shufSounds } from './sound.ts';
 import { typingIn } from '../hud/typing.ts';
 
@@ -143,6 +143,7 @@ export function shuffleCamera(cam: PerspectiveCamera, dt: number): boolean {
 export const Shuffle = component((ctx) => {
     const endNav = padNav('.sh-ticket.pl-result', '.pl-again');
     const room = useTableRoom<Built, View>(() => import('./room.ts'), shufNote);
+    let levelHeld = false;
     let entered = -1, trigger = 0, lastSound = 0;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
@@ -196,6 +197,10 @@ export const Shuffle = component((ctx) => {
         e.stopPropagation();
         if (e.code === 'Escape') { e.preventDefault(); shufAct.leave(); return; }
         if (!shuf.aiming) return;
+        if (/^Digit[0-4]$/.test(e.code) && canChooseLevel(myShufCard())) {
+            if (!e.repeat) setLevel(Number(e.code.slice(-1)));
+            return;
+        }
         if (e.code === 'Space') { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; meterAt = performance.now(); shuf.pulling = true; } return; }
         const step = e.shiftKey ? 0.005 : 0.02;
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); shuf.x = Math.max(-SHUF_HW + SHUF_R, shuf.x - step); }
@@ -237,6 +242,9 @@ export const Shuffle = component((ctx) => {
         } else endNav.reset();
         if (shuf.aiming && mine?.turn === play.myId) {
             const pad = gamepad(), stick = pad?.axes[0] ?? 0;
+            const level = !!pad?.buttons[3]?.pressed;
+            if (level && !levelHeld && canChooseLevel(mine)) setLevel((mine.level + 1) % 5);
+            levelHeld = level;
             if (Math.abs(stick) > .16) aimBy(stick * Math.abs(stick) * dt * .12);
             const shift = Number(!!pad?.buttons[15]?.pressed) - Number(!!pad?.buttons[14]?.pressed);
             if (shift) shuf.x = Math.max(-SHUF_HW + SHUF_R, Math.min(SHUF_HW - SHUF_R, shuf.x + shift * dt * .21));

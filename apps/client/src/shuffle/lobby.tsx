@@ -40,7 +40,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{boardMax('shuffleboard')}</b><small>spelare, två lag</small></span>
             </div>
             <p class="gl-muted">Flytta pucken och sikta längs bordet. Dra ner mätaren eller håll mellanslag. Släpp vid guldet för att nå poängzonerna längst bort. När alla åtta ligger still får bara den med pucken längst fram poäng: för varje egen puck längre fram än motståndarens bästa, 1, 2 eller 3 efter zonen den ligger helt inom, 4 om den hänger över kanten. Puckar före foullinjen tas bort. Knuffa ner de andras!</p>
-            <p class="gl-muted">Träna eller välj en motståndare vid bordet. Med handkontroll flyttar du med styrkorset, siktar med vänster spak och släpper höger avtryckare för att skjuta.</p>
+            <p class="gl-muted">Träna eller välj en motståndare vid bordet. Välj nivå med 0–4 eller Y på handkontrollen. Med handkontroll flyttar du med styrkorset, siktar med vänster spak och släpper höger avtryckare för att skjuta.</p>
         </>
     );
 }
