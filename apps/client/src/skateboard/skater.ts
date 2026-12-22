@@ -21,7 +21,9 @@ import { remotes, poseAt } from '../net/net.ts';
 import { riders } from '../bikes/store.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import { BOARDS, BOARD_KINDS, trickName, type BoardKind } from './kinds.ts';
-import { ahead, type Grindable } from './park.ts';
+import { carve, intoBend, SCHOOL, type Carve } from './circuit.ts';
+import { ParkRun } from './run.ts';
+import { ahead, railLength, type Grindable } from './park.ts';
 import { PLACES, boardKindOf, built, isBoardId, parkAt } from './parks.ts';
 import { BAIL_TIME, blockedRoll, boundAim, gripOf, newRoll, popSpeed, PopBuffer, pump, stepRoll, type Grip, type Roll } from './ride.ts';
 import { catchRail, railTrick, onRail, stepGrind, type Grind } from './grind.ts';
@@ -40,12 +42,13 @@ export const RACK_NEAR = 3;
  *  counts, what can be taken and where one is put back. */
 export const RACK_REACH = RACK_NEAR + 2;
 
+const RUN_KEY = 'elmhood:skate-run';
 const BEST_KEY = 'elmhood:skate-best';
 
 /** What the frames ask of the ticks: held keys, and presses kept until a tick takes them. */
 export type BoardInput = { ahead: number; aim: number; steer: number; fast: boolean; jump: boolean; flip: boolean; grab: boolean; pressed: boolean };
 
-type Mode = 'ground' | 'air' | 'grind' | 'quarter' | 'bail';
+type Mode = 'bank' | 'ground' | 'air' | 'grind' | 'quarter' | 'bail';
 
 export class Skater {
     /** riding a board (else carrying it, or none) */
@@ -60,10 +63,53 @@ export class Skater {
     anim = 'sb';
     tip = 0;
     model: RiddenBoard | null = null;
+    private run?: ParkRun;
+    startRun() {
+        const site = built.get(SCHOOL);
+        if (!site) return;
+        // A replay starts a fresh line even when launched while rolling.
+        loseCombo(this.combo);
+        boardUi.total = 0;
+        this.run = new ParkRun(site.park, performance.now());
+        boardUi.runPoints = boardUi.marks = boardUi.resultUntil = 0;
+        boardUi.seconds = this.run.seconds;
+        boardUi.timed = true;
+        boardUi.gap = boardUi.long = false;
+    }
+
+    private finishRun() {
+        const run = this.run;
+        if (!run) return;
+        boardUi.runPoints = run.points;
+        boardUi.timed = false;
+        boardUi.resultUntil = performance.now() + 6500;
+        boardUi.runCombo = run.bestCombo;
+        boardUi.newBest = run.points > boardUi.runBest;
+        if (boardUi.newBest) saveJson(RUN_KEY, boardUi.runBest = run.points);
+        this.run = undefined;
+    }
+
+    private clock(x: number, y: number, z: number) {
+        const run = this.run!;
+        const floor = built.get(SCHOOL)?.slab(x, z);
+        run.sample(x, z, floor == null ? Infinity : y - floor, this.mode);
+        boardUi.gap = run.gap; boardUi.long = run.long; boardUi.marks = run.mask;
+        const rolling = this.mode === 'ground' || this.mode === 'bank';
+        if (run.finished(performance.now(), rolling || this.mode === 'bail')) {
+            if (rolling) {
+                const done = endCombo(this.combo);
+                if (done) this.told(`Kombo ${done}`, done);
+            }
+            this.finishRun();
+        }
+        boardUi.seconds = run.seconds;
+    }
+
     readonly combo: Combo = newCombo(boardUi.best = Number(loadJson(BEST_KEY)) || 0);
 
     private air: Air = newAir(0);
     private grind: Grind | null = null;
+    private bank: Carve | null = null;
     private quarter: { o: OnQuarter; floor: number } | null = null;
     private bailT = 0;
     private held = 0;          // s the jump key has been held (the crouch)
@@ -101,6 +147,11 @@ export class Skater {
     private airFor = 0;
     private slope = 0;         // the ground's slope along our way (rad) at the last tick
     private prevY = 0;
+    private takeoff?: { x: number; z: number; grass: boolean };
+    private discover(spot: string) {
+        boardUi.spot = spot;
+        boardUi.spotUntil = performance.now() + 2300;
+    }
     private grip: Grip = gripOf('skate', 'asphalt');
     private draft = false;
     private rails: Grindable[] = [];
@@ -129,9 +180,11 @@ export class Skater {
 
     /** On the board we hold. */
     ride(b: PlayerBody, yaw: number) {
+        boardUi.spotUntil = boardUi.resultUntil = 0;
         this.on = true; this.carrying = false;
         this.roll = newRoll(yaw, Math.max(0, -b.motor.vx * Math.sin(yaw) - b.motor.vz * Math.cos(yaw)) * 0.7);
-        this.mode = 'ground'; this.grind = null; this.quarter = null; this.bailT = 0; this.held = 0; this.wasHeld = false;
+        this.takeoff = undefined;
+        this.mode = 'ground'; this.bank = null; this.grind = null; this.quarter = null; this.bailT = 0; this.held = 0; this.wasHeld = false;
         this.pop.left = this.flipLeft = this.airFor = this.slope = this.lookIn = 0;
         this.input.flip = this.input.pressed = this.reversed = this.fakie = false;
         this.canFlick = true;
@@ -146,7 +199,7 @@ export class Skater {
     stepOff(b: PlayerBody) {
         if (!this.on) return;
         this.end();
-        if (this.mode === 'quarter' || this.mode === 'grind') this.toGround(b, 0, 0);
+        if (this.mode === 'quarter' || this.mode === 'grind' || this.mode === 'bank') this.toGround(b, 0, 0);
         this.on = false; this.carrying = true;
         b.cycling(false);
         const v = Math.min(3, Math.abs(this.roll.v));
@@ -174,7 +227,8 @@ export class Skater {
     forget(b: PlayerBody | null) {
         if (this.on) this.end();
         this.on = false; this.carrying = false; this.id = 0;
-        this.mode = 'ground'; this.grind = null; this.quarter = null;
+        this.takeoff = undefined;
+        this.mode = 'ground'; this.bank = null; this.grind = null; this.quarter = null;
         this.model?.dispose(); this.model = null;
         b?.cycling(false);
         boardUi.riding = false; boardUi.carrying = false; boardUi.grinding = false;
@@ -208,8 +262,14 @@ export class Skater {
         return ids;
     }
 
-    rackNear(x: number, z: number) {
-        for (const p of PLACES.values()) if (Math.hypot(p.x - x, p.z - z) <= RACK_NEAR) return true;
+    schoolRack(x: number, z: number) {
+        if (!this.rackNear(x, z, SCHOOL)) return false;
+        boardUi.runBest = Number(loadJson(RUN_KEY)) || 0;
+        return true;
+    }
+
+    rackNear(x: number, z: number, school?: string) {
+        for (const p of PLACES.values()) if ((!school || p.park === school) && Math.hypot(p.x - x, p.z - z) <= RACK_NEAR) return true;
         return false;
     }
 
@@ -244,6 +304,7 @@ export class Skater {
             const t = genTileAt(x, z);
             boardSound.surface = t ? surfaceAt(t, x, z, environment.snowCover ?? 0) : 'asphalt';
         }
+        if (this.takeoff && this.mode === 'air' && boardSound.surface === 'grass') this.takeoff.grass = true;
         this.grip = gripOf(this.kind, boardSound.surface);
         // drafting: 1..4 m behind another rider going our way
         this.draft = false;
@@ -267,7 +328,7 @@ export class Skater {
                 const gy = p.y ?? heightAt(p.p[0], p.p[1]);
                 if (gy == null) continue;
                 const a = p.a ?? 0, c = Math.cos(a) * 0.85, s = -Math.sin(a) * 0.85;
-                this.rails.push({ ax: p.p[0] - c, az: p.p[1] - s, ay: gy + 0.46, bx: p.p[0] + c, bz: p.p[1] + s, by: gy + 0.46, ledge: true });
+                this.rails.push({ ax: p.p[0] - c, az: p.p[1] - s, ay: gy + 0.46, bx: p.p[0] + c, bz: p.p[1] + s, by: gy + 0.46, spot: 'Bänken', ledge: true });
             }
             for (const w of t.barriers ?? []) {
                 if (w.h > 0.9 || (w.kind !== 'wall' && w.kind !== 'guard_rail' && w.kind !== 'retaining_wall')) continue;
@@ -276,7 +337,7 @@ export class Skater {
                     if (Math.min(Math.abs(ax - x) + Math.abs(az - z), Math.abs(bx - x) + Math.abs(bz - z)) > 30) continue;
                     const ya = heightAt(ax, az), yb = heightAt(bx, bz);
                     if (ya == null || yb == null) continue;
-                    this.rails.push({ ax, az, ay: ya + w.h, bx, bz, by: yb + w.h, ledge: w.kind !== 'guard_rail' });
+                    this.rails.push({ ax, az, ay: ya + w.h, bx, bz, by: yb + w.h, spot: w.kind === 'guard_rail' ? 'Vägräcket' : 'Muren', ledge: w.kind !== 'guard_rail' });
                 }
             }
         }
@@ -286,6 +347,9 @@ export class Skater {
 
     tick(b: PlayerBody, dt: number) {
         const i = this.input, c = b.curr;
+        if (this.run) this.clock(c.x, c.y, c.z);
+        else if (boardUi.resultUntil && (i.flip || i.jump || i.pressed ||
+            (performance.now() > boardUi.resultUntil - 5200 && (i.ahead || i.steer)))) boardUi.resultUntil = 0;
         this.look(c.x, c.y, c.z, dt);
         this.pulse = Math.max(0, this.pulse - dt * 3);
         this.turning = Math.max(0, this.turning - dt);
@@ -299,7 +363,7 @@ export class Skater {
         // the crouch: held, then let go, pops
         const released = this.wasHeld && !i.jump && this.mode !== 'bail';
         const edge = this.mode === 'ground' && this.airFor > 0 && this.airFor <= PLAYER.coyote;
-        const ready = this.mode === 'grind' || (this.mode === 'ground' && (b.motor.grounded || edge));
+        const ready = this.mode === 'bank' || this.mode === 'grind' || (this.mode === 'ground' && (b.motor.grounded || edge));
         const pop = this.pop.tick(released, this.held, ready, dt, PLAYER.buffer);
         if (i.flip && BOARDS[this.kind].flips) {
             this.flipLeft = 0.18;
@@ -315,6 +379,7 @@ export class Skater {
             case 'bail': return this.bailTick(b, dt);
             case 'grind': return this.grindTick(b, pop || this.flipLeft > 0, heldFor, dt);
             case 'quarter': return this.quarterTick(b, dt);
+            case 'bank': return this.bankTick(b, pop, heldFor, dt);
         }
         // onto a quarterpipe?
         if (b.motor.grounded || this.mode === 'air') {
@@ -331,7 +396,40 @@ export class Skater {
             }
         }
         if (this.mode === 'air') return this.airTick(b, dt);
+        if (b.motor.grounded && !pop && !this.flipLeft && !this.wheelie && built.has(SCHOOL)) {
+            const entry = intoBend(c.x, c.z, this.yaw, this.roll.v);
+            if (entry && Math.abs(c.y - (built.get(SCHOOL)?.slab(c.x, c.z) ?? Infinity)) < .2) {
+                this.bank = entry; this.mode = 'bank';
+                return this.bankTick(b, false, 0, dt);
+            }
+        }
         this.groundTick(b, pop, heldFor, ready, dt);
+    }
+
+    private bankTick(b: PlayerBody, pop: boolean, heldFor: number, dt: number) {
+        const r = this.roll, i = this.input;
+        const p = carve(this.bank!, r.v, i.steer, dt);
+        const floor = built.get(SCHOOL)?.slab(p.x, p.z);
+        const jump = pop || this.flipLeft > 0;
+        r.yaw = p.yaw; r.rate = 0; this.tip = 0;
+        r.v = Math.max(0, r.v + Math.min(.95, (10 - r.v) * .75) * dt - Math.max(0, -i.ahead) * 9 * dt);
+        this.anim = i.jump ? 'sb-crouch' : 'sb';
+        boardSound.v = r.v;
+        if (floor != null) {
+            b.reset();
+            b.moveTo(p.x, floor + p.h + FOOT + .01, p.z, dt);
+        }
+        const done = quiet(this.combo, dt);
+        if (done) this.told(`Kombo ${done}`, done);
+        if (!p.end && !jump && r.v > 1 && floor != null) return;
+        this.bank = null;
+        this.toGround(b, -Math.sin(r.yaw) * r.v, -Math.cos(r.yaw) * r.v);
+        if (jump) {
+            b.motor.vy = popSpeed(this.kind, heldFor, G);
+            this.toAir(b.curr.y);
+            this.flick(); this.anim = ANIM[this.air.trick];
+            clack(.07, 1100);
+        }
     }
 
     private groundTick(b: PlayerBody, pop: boolean, heldFor: number, ready: boolean, dt: number) {
@@ -376,6 +474,7 @@ export class Skater {
             this.popped = true;
             clack(0.07, 1100);
         }
+        if (pop && !parkAt(c.x, c.z) && boardSound.surface === 'asphalt') this.takeoff = { x: c.x, z: c.z, grass: false };
         const slopeBefore = this.slope;
         this.prevY = c.y;
         b.step(dt, { x: sn * r.v, z: cs * r.v, jump: false });
@@ -464,6 +563,8 @@ export class Skater {
         this.prevY = c.y;
         if (g && !this.air.trick && !this.fell) {
             if (!this.catch('rail')) return this.bail(b);
+            this.takeoff = undefined;
+            if (g.rail.spot) this.discover(g.rail.spot);
             this.railMove = railTrick(this.kind, g, i.steer);
             this.told(score(this.combo, this.kind, this.railMove));
             this.grind = g; this.mode = 'grind';
@@ -486,6 +587,12 @@ export class Skater {
         this.roll.v = sp;
         clack(0.06 + Math.min(0.05, a.height * 0.03), 700);
         if (!this.catch('flat')) { this.bail(b); return false; }
+        const from = this.takeoff;
+        this.takeoff = undefined;
+        if (from?.grass && Math.hypot(b.curr.x - from.x, b.curr.z - from.z) > 3) {
+            const { x, z } = b.curr, tile = genTileAt(x, z);
+            if (tile && surfaceAt(tile, x, z, environment.snowCover ?? 0) === 'asphalt') this.discover('Över gräsremsan');
+        }
         if (a.done.length) this.roll.v = pump(this.kind, sp, this.combo.mult);
         if (this.input.grab) { this.holdLeft = .16; this.holdAhead = this.input.ahead; }
         return true;
@@ -493,7 +600,9 @@ export class Skater {
 
     private grindTick(b: PlayerBody, pop: boolean, heldFor: number, dt: number) {
         const g = this.grind!, i = this.input;
+        const from = g.t;
         const out = stepGrind(this.kind, g, i.steer, dt, 9.81);
+        this.run?.grind(Math.abs(g.t - from) * railLength(g.rail));
         const p = onRail(g);
         this.roll.yaw = p.yaw; this.roll.v = g.v; this.tip = 0;
         b.reset();
@@ -562,7 +671,7 @@ export class Skater {
 
     /** Back on the flat, moving (vx, vz). */
     private toGround(b: PlayerBody, vx: number, vz: number) {
-        this.quarter = null; this.grind = null;
+        this.bank = null; this.quarter = null; this.grind = null;
         this.mode = 'ground';
         const sp = Math.hypot(vx, vz);
         if (sp > 0.1) this.roll.yaw = Math.atan2(-vx, -vz);
@@ -575,6 +684,7 @@ export class Skater {
         this.wheelie = null; this.revertLeft = this.turning = 0;
         this.mode = 'bail'; this.bailT = BAIL_TIME;
         this.roll.v = Math.min(4, Math.max(0, this.roll.v * 0.45));
+        this.takeoff = undefined;
         loseCombo(this.combo);
         boardUi.bailAt = performance.now();
         this.anim = 'sb-bail';
@@ -595,6 +705,10 @@ export class Skater {
     private told(name: string, total = 0) {
         const now = performance.now();
         if (total) {
+            if (this.run) {
+                this.run.bank(total);
+                boardUi.runPoints = this.run.points;
+            }
             if (total >= 1500) { this.pulse = 1; accent(false); }
             boardUi.total = total; boardUi.totalAt = now; boardUi.combo = '';
             // a record only when it beats the old one (equalling it isn't)
@@ -609,8 +723,9 @@ export class Skater {
     /** Off the board: the combo so far counts. */
     private end() {
         boardUi.grinding = false; boardUi.mult = 0; boardUi.move = '';
-        const done = this.mode === 'ground' ? endCombo(this.combo) : loseCombo(this.combo);
+        const done = (this.mode === 'ground' || this.mode === 'bank') ? endCombo(this.combo) : loseCombo(this.combo);
         if (done) this.told(`Kombo ${done}`, done);
+        this.finishRun();
         boardSound.on = false;
     }
 

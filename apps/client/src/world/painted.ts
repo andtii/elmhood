@@ -27,7 +27,7 @@ export function joined(parts: readonly BufferGeometry[], flat = false): BufferGe
 }
 
 /** A thin rod from a to b. */
-export function rod(a: Vector3, b: Vector3, r: number): BufferGeometry {
+export function rod(a: Vector3, b: Vector3, r: number, segments = 5): BufferGeometry {
     const d = b.clone().sub(a), l = d.length();
-    return new CylinderGeometry(r, r, l, 5).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.divideScalar(l))).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    return new CylinderGeometry(r, r, l, segments).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.divideScalar(l))).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 }

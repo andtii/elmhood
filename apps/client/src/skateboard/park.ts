@@ -77,7 +77,7 @@ export function onCurve(q: Quarter, s: number): { u: number; y: number; angle: n
 // ---------- rails ----------
 
 /** A stretch one can grind: from a to b (world x, z and the top's height above sea level). */
-export type Grindable = { ax: number; az: number; ay: number; bx: number; bz: number; by: number; ledge: boolean };
+export type Grindable = { ax: number; az: number; ay: number; bx: number; bz: number; by: number; spot?: string; ledge: boolean };
 
 /** The nearest point of a grindable to (x, z): how far along (0..1), the distance across, the top's height there. */
 export function alongRail(g: Grindable, x: number, z: number): { t: number; d: number; y: number } {
