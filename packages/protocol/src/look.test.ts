@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ACCESSORIES, BOTTOMS, DEFAULT_LOOK, HAIR, HATS, JACKET, KNIT, SKIN, STYLES, TOPS, TROUSERS,
+    ACCESSORIES, BOTTOMS, DEFAULT_LOOK, HAIR, HATS, JACKET, KNIT, PETS, SKIN, STYLES, TOPS, TROUSERS,
     decodeLook, encodeLook, lookFromSeed, randomLook, sanitizeLook, seededRandom, validLook, type CharacterLook,
 } from './look.ts';
+import { MAX_LOOK } from './limits.ts';
 
 const gen = (seed: number) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
 
@@ -88,4 +89,18 @@ test('the options', () => {
     assert.deepEqual([SKIN, STYLES, HAIR, TOPS, JACKET, BOTTOMS, TROUSERS, HATS, KNIT, ACCESSORIES].map((o) => o.length), [6, 5, 6, 3, 6, 3, 5, 4, 5, 4]);
     const l: CharacterLook = randomLook(gen(3), true);
     assert.deepEqual(sanitizeLook(l), l);
+});
+
+test('an animal along: k3 with one digit more; without one the code is as it was', () => {
+    for (const { value: pet } of PETS) {
+        const l = sanitizeLook({ ...DEFAULT_LOOK, pet }), c = encodeLook(l);
+        assert.match(c, pet === 'none' ? /^k2[a-z0-9]{10}$/ : /^k3[a-z0-9]{11}$/);
+        assert.ok(c.length <= MAX_LOOK);
+        assert.deepEqual(decodeLook(c, true), l);
+        assert.deepEqual(validLook({ ...DEFAULT_LOOK, pet }), l);
+    }
+    const plain = encodeLook(DEFAULT_LOOK);
+    assert.equal(decodeLook(`k3${plain.slice(2)}9`, true), null);              // no such animal: not stored
+    assert.deepEqual(decodeLook(`k3${plain.slice(2)}9`), DEFAULT_LOOK);        // a newer page's: drawn without it
+    assert.equal(validLook({ ...DEFAULT_LOOK, pet: 'drake' }), null);
 });

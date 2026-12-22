@@ -234,9 +234,9 @@ type Pose = { x: number; y: number; z: number; yaw: number };
  * bus, in the bus as it is now: so they ride along smoothly instead of lagging out of its back.
  * `now`: performance.now(); `pose` is poseAt's (net.ts) and is corrected in place.
  */
-export function alongBus(r: { samples: Sample[] }, now: number, pose: Pose, delay: number) {
+export function alongBus(r: { samples: Sample[] }, now: number, pose: Pose, delay: number): boolean {
     const n = r.samples.length, p = busPlan();
-    if (n < 2 || !p || !liveBuses.size) return;
+    if (n < 2 || !p || !liveBuses.size) return false;
     const [a, b] = around(r.samples, now - delay), from = setsOut(a, b);
     const busT = serverNow() + busOffset();
     for (const v of liveBuses.values()) {
@@ -258,8 +258,9 @@ export function alongBus(r: { samples: Sample[] }, now: number, pose: Pose, dela
         toWorld(f, Math.max(-plan.wall + 0.3, Math.min(plan.wall - 0.3, x)), Math.max(plan.floor, y), z, pose);
         const dy = wrapAngle(yb - ya);
         pose.yaw = f.yaw + ya + dy * u;
-        return;
+        return true;
     }
+    return false;
 }
 
 /** For the probe and the browser check: the ride, and the buses one could get on or is in. */

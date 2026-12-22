@@ -1,0 +1,12 @@
+{
+  "title": "Ett djur som följer dig",
+  "text": "Välj en hund, en katt eller en älgkalv när du ändrar din figur (K). Den går bredvid dig, springer ikapp, sätter sig när du stannar och blir glad när du vinkar.",
+  "date": "2026-12-22",
+  "wish": 830,
+  "at": {
+    "x": 77,
+    "z": -60,
+    "yaw": 0
+  },
+  "kind": "life"
+}

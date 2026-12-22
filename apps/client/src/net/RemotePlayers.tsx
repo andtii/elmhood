@@ -42,6 +42,9 @@ const INSIDE = 45;
 /** Each remote player's avatar root by id (voice chat hangs their voice on it). */
 export const avatarGroups = new Map<number, Group>();
 
+/** Who of them is in a bus or in a train's inside now. */
+export const ridesIn = new Set<number>();
+
 /** Stands for the look of a player we block: a plain grey figure (safety/). */
 const BLOCKED = 'blocked';
 
@@ -89,9 +92,10 @@ export const RemotePlayers = component((ctx) => {
             }
             avatarGroups.set(id, e.a.group); // after a look change too
             poseAt(r, now, pose);
-            alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
+            const inBus = alongBus(r, now, pose, INTERP_DELAY); // riding a bus: where they are in it now (buses/riding.ts)
             // in a train: at their place in it when it has an inside (trains/inside/others.ts), else not drawn
             const aboard = inTrain(r.samples, now - INTERP_DELAY, pose);
+            if (inBus || aboard) ridesIn.add(id); else ridesIn.delete(id);
             e.a.group.visible = aboard ? Math.hypot(pose.x - me.position.x, pose.z - me.position.z) < INSIDE : pose.anim !== RIDE_ANIM;
             // Liatorp Adventures is a world of its own: those in it and those outside don't see each other
             if (!sameWorld(advOf(r))) e.a.group.visible = false;
@@ -149,9 +153,9 @@ export const RemotePlayers = component((ctx) => {
             e.veiled = veiled;
         }
         torches?.flush(light.night);
-        for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); avatarGroups.delete(id); }
+        for (const [id, e] of avatars) if (!remotes.has(id)) { drop(e); avatars.delete(id); avatarGroups.delete(id); ridesIn.delete(id); }
     });
 
-    ctx.onUnmounted(() => { torches?.dispose(); for (const e of avatars.values()) drop(e); avatars.clear(); avatarGroups.clear(); });
+    ctx.onUnmounted(() => { torches?.dispose(); for (const e of avatars.values()) drop(e); avatars.clear(); avatarGroups.clear(); ridesIn.clear(); });
     return () => <primitive object={root} />;
 });

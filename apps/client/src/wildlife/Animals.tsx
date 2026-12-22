@@ -8,7 +8,7 @@ import { wrapAngle } from '@elmhood/protocol';
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
-import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, Euler, Frustum, Sphere, type BufferGeometry, type Camera, type Material } from 'three';
+import { Color, Group, Matrix4, Quaternion, Vector3, Euler, Frustum, Sphere, type BufferGeometry, type Camera, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -18,6 +18,8 @@ import { deerPose, keepClear, type Herd, type DeerPose, type XZ } from './herds.
 import { carsAt } from '../traffic/passing.ts';
 import { TOUCH } from '../device.ts';
 import { coarse } from './coarse.ts';
+import { Pool, WHITE } from './pool.ts';
+import { legSwing } from './gait.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 
@@ -82,43 +84,6 @@ type Local = {
 };
 
 const tmp = new Matrix4();
-const WHITE = new Color(1, 1, 1);
-
-class Pool {
-    mesh: InstancedMesh;
-    n = 0;
-    constructor(private geo: BufferGeometry, private mat: Material, private root: Group, cap: number, private shadow: boolean) { this.mesh = this.make(cap); }
-    private make(cap: number) {
-        const m = new InstancedMesh(this.geo, this.mat, cap);
-        m.count = 0; m.frustumCulled = false; m.castShadow = this.shadow; m.receiveShadow = true;
-        m.setColorAt(0, WHITE);
-        this.root.add(m);
-        return m;
-    }
-    push(mat: Matrix4, c: Color) {
-        if (this.n >= this.mesh.instanceMatrix.count) {
-            const old = this.mesh;
-            this.mesh = this.make(old.instanceMatrix.count * 2);
-            const oc = new Color();
-            for (let i = 0; i < this.n; i++) {
-                old.getMatrixAt(i, tmp); this.mesh.setMatrixAt(i, tmp);
-                old.getColorAt(i, oc); this.mesh.setColorAt(i, oc);
-            }
-            this.root.remove(old); old.dispose();
-        }
-        this.mesh.setColorAt(this.n, c);
-        this.mesh.setMatrixAt(this.n++, mat);
-    }
-    flush() {
-        this.mesh.count = this.n;
-        this.mesh.visible = this.n > 0;
-        this.mesh.instanceMatrix.needsUpdate = true;
-        if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-        this.n = 0;
-    }
-    dispose() { this.root.remove(this.mesh); this.mesh.dispose(); }
-}
-
 
 export function animalLayer(S: Species) {
     return component((ctx) => {
@@ -254,10 +219,8 @@ export function animalLayer(S: Species) {
                     heads.push(tmp.multiplyMatrices(m, part), c);
                     if (gearPool && mem.male) gearPool.push(tmp, c);
                     S.rig.legs.forEach(([lx, ly, lz], li) => {
-                        const fore = li < 2;
-                        const off = bounding ? (fore ? 0 : 0.5) + (li % 2) * 0.08 : [0.25, 0.75, 0, 0.5][li];
-                        let swing = amp * Math.sin(ph + off * Math.PI * 2);
-                        if (!running && L.head > 0.5 && fore) swing += (li === 0 ? 0.12 : -0.05) * L.head; // splayed to reach the ground
+                        let swing = legSwing(li, ph, amp, bounding);
+                        if (!running && L.head > 0.5 && li < 2) swing += (li === 0 ? 0.12 : -0.05) * L.head; // splayed to reach the ground
                         part.makeRotationX(swing).setPosition(lx, ly, lz);
                         legs.push(tmp.multiplyMatrices(m, part), c);
                     });

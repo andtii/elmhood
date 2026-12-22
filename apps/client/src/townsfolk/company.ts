@@ -1,8 +1,9 @@
 // What somebody has along: a dog on a lead, a pram, a small child. Built round the walker's own
 // origin, facing -z, and hung on their figure; on their left or in front, so it stays on the pavement.
-import { Bone, BoxGeometry, BufferGeometry, CapsuleGeometry, Color, Group, Mesh, SkinnedMesh, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
+import { Bone, BoxGeometry, BufferGeometry, Color, Group, Mesh, SkinnedMesh, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import { figureMaterial } from '../kuller/material.ts';
 import { joined, painted, rod } from '../world/painted.ts';
+import { DOG_LEG, dogLeg, dogParts } from '../wildlife/dogModel.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { FB } from '../kuller/figure.ts';
 import type { Avatar } from '../player/avatar.ts';
@@ -21,20 +22,11 @@ const COATS = ['#8a5a3b', '#e2c9a0', '#3a322e', '#c98b4a', '#d9d4cc'];
 
 function makeDog(seed: number): Company {
     const fur = new Color(COATS[seed % COATS.length]), dark = fur.clone().multiplyScalar(0.65), size = 0.75 + ((seed >> 3) % 5) * 0.12;
-    const body = mesh([
-        painted(new CapsuleGeometry(0.13, 0.32, 3, 8).rotateX(Math.PI / 2).translate(0, 0.33, 0), fur),
-        painted(new SphereGeometry(0.125, 10, 8).translate(0, 0.5, -0.27), fur),
-        painted(new SphereGeometry(0.06, 8, 6).scale(1, 0.8, 1.2).translate(0, 0.47, -0.39), fur.clone().lerp(new Color('#F6EFE4'), 0.4)),
-        painted(new SphereGeometry(0.025, 6, 5).translate(0, 0.49, -0.46), '#2E3A5C'),
-        ...[-1, 1].flatMap((s) => [
-            painted(new SphereGeometry(0.018, 6, 5).translate(s * 0.055, 0.54, -0.375), '#2E3A5C'),
-            painted(new SphereGeometry(0.06, 8, 6).scale(0.6, 1.2, 0.4).rotateZ(s * 0.5).translate(s * 0.1, 0.59, -0.24), dark),
-        ]),
-        painted(new CapsuleGeometry(0.03, 0.14, 2, 6).rotateX(-0.7).translate(0, 0.45, 0.28), fur),
-    ]);
-    const pair = () => mesh([-1, 1].map((s) => painted(new BoxGeometry(0.06, 0.24, 0.06).translate(s * 0.07, -0.11, 0), dark)));
+    const { body: trunk, head, tail } = dogParts(fur, dark, fur.clone().lerp(new Color('#F6EFE4'), 0.4));
+    const body = mesh([...trunk, ...head, ...tail]);
+    const pair = () => mesh([-1, 1].map((s) => dogLeg(dark).translate(s * DOG_LEG.x, 0, 0)));
     const fore = pair(), hind = pair();
-    fore.position.set(0, 0.23, -0.15); hind.position.set(0, 0.23, 0.15);
+    fore.position.set(0, DOG_LEG.y, -DOG_LEG.z); hind.position.set(0, DOG_LEG.y, DOG_LEG.z);
     const dog = new Group();
     dog.add(body, fore, hind);
     dog.scale.setScalar(size);
