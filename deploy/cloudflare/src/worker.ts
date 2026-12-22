@@ -74,7 +74,7 @@ import { REPORT_PATH, REPORTS_ADMIN_PATH } from '../../../packages/protocol/src/
 import { d1FriendStore, d1GroupStore, ensureFriendsSchema, forgetFriends, forgetGroups } from './friends.ts';
 import { FRIENDS_PATH, handleFriends } from '../../../packages/protocol/src/friends.ts';
 import { GROUPS_PATH, handleGroups, passGroups } from '../../../packages/protocol/src/groups.ts';
-import { fresh, handleScores, listKeys, ScoreLimiter, SCORES_PATH, SERVER_LISTS, takeResults, withScore, type TopEntry, type TopLists } from '../../../packages/protocol/src/scores.ts';
+import { fresh, handleScores, listKeys, ScoreLimiter, type ScoreStore, SCORES_PATH, SERVER_LISTS, takeResults, withoutPlayer, withScore, type TopEntry, type TopLists } from '../../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../../packages/protocol/src/wordfilter.ts';
 import { d1PhotoStore, ensurePhotoSchema } from './photos.ts';
 import { LOAD_HEADER, LoadTest, loadLeader, testsTown } from './loadTest.ts';
@@ -338,9 +338,8 @@ async function api(request: Request, env: Env): Promise<Response> {
             return await handleAdmin(request, d1AdminStore(env.DB!), here);
         }
         if (scores) {
-            // the arcade's top list: who from D1, the lists in the Durable Object (one place, no races)
-            const game = town(env);
-            return await handleScores(request, d1PlayerStore(env.DB!), { all: (sec, members) => game.topScores(sec, members), add: (g, e, now, members) => game.addScore(g, e, now, members) }, { contact: env.CONTROLLER_CONTACT, members: membersOn(env) });
+            // the top lists: who from D1, the lists in the Durable Object
+            return await handleScores(request, d1PlayerStore(env.DB!), scoreStore(env), { contact: env.CONTROLLER_CONTACT, members: membersOn(env) });
         }
         const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
         const limit = (rl: RateLimit | undefined) => rl ? async (key: string) => (await rl.limit({ key })).success : undefined;
@@ -361,7 +360,7 @@ async function api(request: Request, env: Env): Promise<Response> {
             }
             return await handleFriends(request, d1PlayerStore(env.DB!), d1FriendStore(env.DB!), { key: env.JOIN_KEY!, contact: env.CONTROLLER_CONTACT, allow: limit(env.PROFILE_LIMIT), groups: (pid) => passGroups(groups, pid) });
         }
-        if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT), allowNew: limit(env.GUEST_LIMIT), blocklist: parseBlocklist(env.NAME_BLOCKLIST), members: membersOn(env) }, ip);
+        if (account) return await handleAccount(request, d1AccountStore(env.DB!), { ...signInConfig(env), allow: limit(env.SIGNIN_LIMIT), allowNew: limit(env.GUEST_LIMIT), blocklist: parseBlocklist(env.NAME_BLOCKLIST), members: membersOn(env), scores: scoreStore(env) }, ip);
         const cfg: JoinConfig = {
             key: env.JOIN_KEY!,
             contact: env.CONTROLLER_CONTACT,
@@ -402,6 +401,12 @@ async function developApi(request: Request, env: Env): Promise<Response> {
         console.error(`develop failed: ${(e as Error).message}`);
         return apiError('Det gick inte just nu. Försök igen.', 503);
     }
+}
+
+/** The top lists, in the town's Durable Object (one place, no races). */
+function scoreStore(env: Env): ScoreStore {
+    const game = town(env);
+    return { all: (sec, members) => game.topScores(sec, members), add: (g, e, now, members) => game.addScore(g, e, now, members), forget: (pid) => game.forgetScores(pid) };
 }
 
 /** Load tests, for the admin API. */
@@ -572,9 +577,23 @@ export class GameServer extends DurableObject<Env> {
 
     async topScores(sec: number, members = false): Promise<TopLists> {
         await this.arrive();
+        return fresh(await this.allScores(), sec, members);
+    }
+
+    private async allScores(): Promise<TopLists> {
         const top: TopLists = {};
         for (const [k, v] of await this.ctx.storage.list<TopEntry[]>({ prefix: 'score:' })) top[k.slice(6)] = v;
-        return fresh(top, sec, members);
+        return top;
+    }
+
+    /** players deleted lately: the game server may still tell what they scored (RESULT_TOLD_MS) */
+    private gonePlayers = new Set<string>();
+
+    async forgetScores(pid: string): Promise<void> {
+        await this.arrive();
+        this.gonePlayers.add(pid);
+        const changed = withoutPlayer(await this.allScores(), pid);
+        if (Object.keys(changed).length) await this.putScores(changed);
     }
 
     async addScore(game: string, e: TopEntry, now: number, members = false): Promise<TopEntry[] | null> {
@@ -599,7 +618,7 @@ export class GameServer extends DurableObject<Env> {
     private keepGames(): Promise<boolean> {
         return keepRounds(this.keeper(), async (results) => {
             const rows = await this.scoresOf(Object.keys(SERVER_LISTS));
-            const changed = takeResults(rows, results, Math.floor(Date.now() / 1000), membersOn(this.env));
+            const changed = takeResults(rows, results.filter((r) => !this.gonePlayers.has(r.pid)), Math.floor(Date.now() / 1000), membersOn(this.env));
             if (Object.keys(changed).length) await this.putScores(changed);
         });
     }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { cookieValue, handleJoin, SESSION_COOKIE, type JoinReply } from './accounts.ts';
 import { base64url, fromBase64url, verifyJoinToken, type JoinClaims } from './jointoken.ts';
 import { cleanEmail, CODE_TRIES, FRESH_SECONDS, handleAccount, MAILS, memoryAccountStore, NAME_TRIES, newCode, type SignInConfig } from './signin.ts';
+import { memoryScoreStore } from './scores.ts';
 import type { AccountError, AccountInfo, CodeSent, SignInNew, SignInReply } from './signinTypes.ts';
 import { addressKey } from './accounts.ts';
 
@@ -312,6 +313,40 @@ test('logging out, taking the data out and deleting the account', async () => {
     assert.deepEqual([t.store.rows.players, t.store.rows.sessions, t.store.rows.credentials], [[], [], []]);
     // the name is free again
     assert.equal((await t.browser().join('Åsa')).status, 201);
+});
+
+test('the top lists: in what one takes out, and gone with the account', async () => {
+    const scores = memoryScoreStore();
+    const t = town({ scores }), a = t.browser(), b = t.browser(), sec = NOW / 1000;
+    await a.join('Åsa');
+    await a.mail('asa@example.se');
+    await b.join('Bo');
+    const pid = t.account('Åsa')!.pid, bo = t.store.rows.players.find((p) => p.name === 'Bo')!.pid;
+    const told = [{ game: 'bowling', pid, name: 'Åsa', guest: false, score: 150, at: sec }, { game: 'bowling', pid: bo, name: 'Bo', guest: true, score: 90, at: sec }];
+    scores.hear(told, sec);
+    await scores.add('tegelkross', { pid, name: 'Åsa', score: 700, at: sec }, NOW);
+    const out = (await (await a.get('/export')).json()) as { topLists: unknown };
+    const mine = [{ game: 'bowling', name: 'Åsa', score: 150, at: sec }, { game: 'tegelkross', name: 'Åsa', score: 700, at: sec }];
+    assert.deepEqual(out.topLists, { days90: mine, week: mine });
+    // a list that can't be reached: nothing is deleted, so it can be tried again
+    const forget = scores.forget;
+    scores.forget = async () => { throw new Error('storage'); };
+    await assert.rejects(a.post('/delete'));
+    assert.ok(t.account('Åsa'));
+    scores.forget = forget;
+    assert.equal((await a.post('/delete')).status, 200);
+    // told again by the game server, as it is for two minutes: still gone
+    scores.hear(told, sec);
+    const left = [{ pid: bo, name: 'Bo', score: 90, at: sec, kind: 'guest' }];
+    assert.deepEqual(await scores.all(sec), { bowling: left, 'week:bowling': left });
+    // a guest who signs in to an account they had goes off the lists as well
+    await b.mail('dag@example.se');
+    const c = t.browser();
+    await c.join('Eli');
+    const eli = t.store.rows.players.find((p) => p.name === 'Eli')!.pid;
+    scores.hear([{ game: 'basket', pid: eli, name: 'Eli', guest: true, score: 12, at: sec }], sec);
+    await c.mail('dag@example.se');
+    assert.equal((await scores.all(sec)).basket, undefined);
 });
 
 test('a banned player gets in no other way', async () => {

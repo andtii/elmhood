@@ -9,6 +9,7 @@ import { jsonReply, notOurs } from './api.ts';
 import { addressKey, bannedText, cleanLookCode, cookieValue, isBanned, joinReply, memoryPlayer, memoryPlayerStore, PLAIN, SESSION_COOKIE, type PlayerRow, type PlayerStore } from './accounts.ts';
 import { hmacText, newPid, newSecret, sha256Hex } from './jointoken.ts';
 import { NAME_MAX } from './limits.ts';
+import { scoresOf, type ScoreStore } from './scores.ts';
 import { checkName, nameKey, type Blocklist } from './names.ts';
 import { googleUrl, googleUser, type GoogleConfig } from './google.ts';
 import { askPasskeyOptions, checkNewPasskey, checkPasskey, newPasskeyOptions, passkeyIdOf, type Site, type StoredPasskey } from './passkeys.ts';
@@ -86,6 +87,8 @@ export type SignInConfig = {
     blocklist?: Blocklist;
     /** talking, writing, the top lists and the wardrobe are for accounts (members.ts) */
     members?: boolean;
+    /** the top lists: a player who is deleted goes off them, and their rows are in what they download */
+    scores?: Pick<ScoreStore, 'all' | 'forget'>;
 };
 
 type Me = { player: PlayerRow; since: number; via: Via };
@@ -178,7 +181,7 @@ async function enter(c: Ctx, cred: Credential, picked?: string): Promise<Entered
         const e = await signInAs(c, p, false, cred.type);
         await c.store.useCredential(known.id, known.counter, c.sec);
         // the guest this browser was until now is nobody any more
-        if (me?.kind === 'guest') await c.store.removePlayer(me.id);
+        if (me?.kind === 'guest') await removeAll(c, me);
         return e;
     }
     const out = me && banned(c, me);
@@ -421,6 +424,12 @@ async function removeMethod(c: Ctx): Promise<Response> {
     return jsonReply({ ok: true });
 }
 
+/** `p` is deleted, off the top lists first: if that fails nothing is, and they can try again. */
+async function removeAll(c: Ctx, p: PlayerRow): Promise<void> {
+    await c.cfg.scores?.forget(p.pid);
+    await c.store.removePlayer(p.id);
+}
+
 async function removeMe(c: Ctx): Promise<Response> {
     if (!c.me) return refuse(NO_ACCOUNT);
     const p = c.me.player;
@@ -431,7 +440,7 @@ async function removeMe(c: Ctx): Promise<Response> {
         // a guest has no way in to bar: its address makes no new guest while the ban lasts (a week at most)
         if (p.kind !== 'account') await c.store.bar(await addressKey(c.cfg.key, c.ip), Math.min(p.bannedUntil!, c.sec + 7 * 86400));
     }
-    await c.store.removePlayer(p.id);
+    await removeAll(c, p);
     return jsonReply({ ok: true }, 200, { 'set-cookie': noCookie(c.url) });
 }
 
@@ -443,6 +452,7 @@ async function exportMe(c: Ctx): Promise<Response> {
         player: { pid: p.pid, kind: p.kind, name: p.name, look: p.look, bannedUntil: p.bannedUntil, bannedWhy: p.bannedWhy, role: p.role },
         signIn: (await c.store.credentialsOf(p.id)).map(({ id, type, label, created, lastUsed, publicKey }) => ({ id, type, label, created, lastUsed, publicKey })),
         sessions: await c.store.sessionsOf(p.id),
+        topLists: c.cfg.scores ? await scoresOf(c.cfg.scores, p.pid, c.sec) : undefined,
     }, 200, { 'content-disposition': 'attachment; filename="elmhood.json"' });
 }
 

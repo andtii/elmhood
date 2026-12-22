@@ -13,7 +13,7 @@ import { FRIENDS_PATH, handleFriends, memoryFriendStore } from '../../packages/p
 import { handleReport, handleReportList, memoryReportStore } from '../../packages/protocol/src/report.ts';
 import { REPORT_PATH, REPORTS_ADMIN_PATH } from '../../packages/protocol/src/reportTypes.ts';
 import { GROUPS_PATH, handleGroups, memoryGroupStore, passGroups } from '../../packages/protocol/src/groups.ts';
-import { handleScores, memoryScoreStore, SCORES_PATH, takeResults } from '../../packages/protocol/src/scores.ts';
+import { handleScores, memoryScoreStore, SCORES_PATH } from '../../packages/protocol/src/scores.ts';
 import { WordFilter } from '../../packages/protocol/src/wordfilter.ts';
 import { handleAccount } from '../../packages/protocol/src/signin.ts';
 import { parseBlocklist } from '../../packages/protocol/src/names.ts';
@@ -257,7 +257,7 @@ function devAccounts(): Plugin {
         const history = new ServerHistory(keeper);
         // the scores the game server worked out, fetched as somebody looks at the lists (elmhood.com: with the rounds, every 20 s)
         const hearScores = () => keepRounds(keeper, async (results) => {
-            Object.assign(scores.rows, takeResults(scores.rows, results, Math.floor(Date.now() / 1000), members));
+            scores.hear(results, Math.floor(Date.now() / 1000), members);
             scoresFile.save(scores.rows);
         });
         const town: Town = {
@@ -311,7 +311,7 @@ function devAccounts(): Plugin {
                 if (path === SCORES_PATH) await hearScores();
                 const r = path === REPORT_PATH ? await handleReport(request, store, reports) : listing ? await handleReportList(request, store, reports) : path === DEVELOP_PATH ? await handleDevelop(request, { ...store, ...tasks }, developCfg) : path === SCORES_PATH ? await handleScores(request, store, scores, { members }) : path === DOTS_PATH ? await handleDots(request, store, dots, { planned }) : path === FRIENDS_PATH ? await handleFriends(request, store, friends, { key, groups: (pid) => passGroups(groups, pid) })
                     : path === GROUPS_PATH ? await handleGroups(request, store, groups, friends, { key, blocked: (t) => words.hit(t) })
-                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')), members }, req.socket.remoteAddress ?? 'dev')
+                    : path === ADMIN_PATH ? await handleAdmin(request, store, town) : path === ACCOUNT_PATH ? await handleAccount(request, store, { key, sendCode, google, blocklist: parseBlocklist(devSecret('NAME_BLOCKLIST')), members, scores }, req.socket.remoteAddress ?? 'dev')
                     : path === PROFILE_PATH ? await handleProfile(request, store, { key, members }) : await handleJoin(request, store, { key, members }, req.socket.remoteAddress ?? 'dev');
                 playersFile.save(store.rows);
                 if (path === FRIENDS_PATH) friendsFile.save(friends.rows);
@@ -319,7 +319,7 @@ function devAccounts(): Plugin {
                 if (path === REPORT_PATH) reportsFile.save(reports.rows);
                 if (path === GROUPS_PATH) groupsFile.save(groups.rows);
                 if (path === DEVELOP_PATH && req.method === 'POST') tasksFile.save(tasks.rows);
-                if (path === SCORES_PATH && req.method === 'POST') scoresFile.save(scores.rows);
+                if ((path === SCORES_PATH || path === ACCOUNT_PATH) && req.method === 'POST') scoresFile.save(scores.rows);
                 res.statusCode = r.status;
                 r.headers.forEach((v, k) => { if (k !== 'set-cookie') res.setHeader(k, v); });
                 res.setHeader('set-cookie', r.headers.getSetCookie());
