@@ -37,6 +37,12 @@ function ring(g: Geo, r: number, y: number, n: number, c: Color, inner = 0) {
         g.fan([p, q, [q[0] * k, y + 0.02, q[2] * k], [p[0] * k, y + 0.02, p[2] * k]], [0, 1, 0], c);
     }
 }
+/** Of points in a row (x, y, z, x …) the one farthest out `way`. */
+function farthest(pos: readonly number[], way: V3): V3 {
+    let best = 0, far = -Infinity;
+    for (let i = 0; i < pos.length; i += 3) { const d = pos[i]! * way[0] + pos[i + 1]! * way[1] + pos[i + 2]! * way[2]; if (d > far) { far = d; best = i; } }
+    return [pos[best]!, pos[best + 1]!, pos[best + 2]!];
+}
 const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => void> = {
     shed(g, v) {
         const w = at(WALLS, v), x = 1.5, z = 1.1;
@@ -148,7 +154,12 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => v
     bush(g, v) {
         const r = rng(v * 1e6), c = LEAF.clone().offsetHSL((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.08);
         for (let i = 0; i < 2; i++) g.blob([(r() - 0.5) * 0.5, 0.4 + r() * 0.15, (r() - 0.5) * 0.5], [0.45, 0.45 + r() * 0.15, 0.45], 1, 0.16, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
-        if (v > 0.55) for (let i = 0; i < 5; i++) { const a = r() * 6.28, y = 0.3 + r() * 0.5, k = 0.52; g.box([Math.cos(a) * k - 0.04, y, Math.sin(a) * k - 0.04], [Math.cos(a) * k + 0.04, y + 0.08, Math.sin(a) * k + 0.04], at(BLOOM, v * 9 % 1)); }
+        // blossoms, each on the leaf that reaches farthest out its way: the two crowns lie to one side
+        const leaves = [...g.pos];
+        if (v > 0.55) for (let i = 0; i < 5; i++) {
+            const a = r() * 6.28, up = r(), way: V3 = [Math.cos(a), up, Math.sin(a)], [x, y, z] = farthest(leaves, way);
+            g.box([x - 0.04, y - 0.04, z - 0.04], [x + 0.04, y + 0.04, z + 0.04], at(BLOOM, v * 9 % 1));
+        }
     },
     flowers(g, v) {
         const r = rng(v * 1e6);

@@ -220,6 +220,19 @@ describe('gardens', () => {
         }
     });
 
+    it('a bush has its blossoms on its leaves, not in the air beside it', () => {
+        // two crowns of 42 points each, then the blossoms' boxes of 24
+        const CROWNS = 84, BOX = 24, off = [0.6, 0.7, 0.8, 0.9, 0.99].flatMap((v) => {
+            const { pos } = thingModel('bush', v), at = (i: number) => pos.slice(i * 3, i * 3 + 3), n = (pos.length / 3 - CROWNS) / BOX;
+            expect(n).toBe(5);
+            return Array.from({ length: n }, (_, k) => {
+                const box = Array.from({ length: BOX }, (_, i) => at(CROWNS + k * BOX + i)), mid = [0, 1, 2].map((c) => (Math.min(...box.map((p) => p[c]!)) + Math.max(...box.map((p) => p[c]!))) / 2);
+                return Math.min(...Array.from({ length: CROWNS }, (_, i) => Math.hypot(...at(i).map((q, c) => q - mid[c]!))));
+            });
+        });
+        expect(Math.max(...off)).toBeLessThan(0.01);
+    });
+
     it('nothing joins one thing to the next', () => {
         for (const kind of new Set(gardens.flat().flatMap((g) => g.things.map((x) => x.kind)))) if (kind !== 'tree' && kind !== 'car') {
             const g = thingModel(kind, 0.5);

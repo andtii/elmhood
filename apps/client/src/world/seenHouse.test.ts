@@ -233,6 +233,19 @@ describe('the garden before it', () => {
         expect(b![0]).toBeLessThan(22 - STREET.pavement);
         expect(b![0]).toBeGreaterThan(18);
     });
+    it('has its drive in under the carport beside it, and no lawn there', () => {
+        // the house's front looks south at z 15, its left end at x 0: a carport on posts 2 m from it, as wide as a car
+        const port = house({ id: 'w2', kind: 'carport', footprint: [[-5.4, 1], [-2, 1], [-2, 11], [-5.4, 11]], obb: { cx: -3.7, cz: 6, angle: Math.PI / 2, len: 10, wid: 3.4 }, area: 34, roof: { shape: 'flat', height: 0 } });
+        const openings = { front: [{ at: 2, w: 1.6, h: 1.1 }], right: [{ at: 7, w: 0.9, h: 2, kind: 'door' }] } as const;
+        const t = tile(seen({ openings, garage: false, garden: { street: [{ hedge: 1, m: 9 }, { drive: 'slabs', m: 3.5 }, { hedge: 1, m: 24 }] } }));
+        const drives = (g: GenTile) => planGardens(g)[0]!.strips.filter((q) => q.kind === 'drive'), on = (l: ReturnType<typeof drives>, x: number, z: number) => l.some((s) => segDist(x, z, s.a, s.b) <= s.w / 2);
+        const laid = drives({ ...t, buildings: [...t.buildings, port] });
+        for (const x of [-5.3, -3.7, -2.1]) for (const z of [1.2, 6, 10.9]) expect(on(laid, x, z), `${x}, ${z}`).toBe(true);
+        for (let z = 11; z < 23; z += 0.5) expect(on(laid, -3.7, z), `the drive at ${z}`).toBe(true);
+        expect(laid.every((s) => s.paving === 'slabs')).toBe(true);
+        // (nor farther than its back)
+        expect(on(laid, -3.7, -1)).toBe(false);
+    });
     it('takes in the large garage beside the house, when a line says that garage was seen', () => {
         const t = tile(seen({ garden: { street: [{ hedge: 1, m: 16 }, { drive: 'blocks', m: 6 }] } }));
         const by = house({ id: 'w2', kind: 'garage', footprint: [[16.2, 1], [22.2, 1], [22.2, 14], [16.2, 14]], obb: { cx: 19.2, cz: 7.5, angle: Math.PI / 2, len: 13, wid: 6 }, area: 78, roof: { shape: 'flat', height: 0 } });
