@@ -1,6 +1,7 @@
 // The rules of the town audit (town-audit.ts): what looks wrong in a town, found in its data and in the
 // ground the client draws from it. Pure; numbers in, faults out. How a street is laid, how high the
 // ground is and how far things are apart come from packages/protocol, never from here.
+import { triangle, type Mesh } from '../../apps/client/src/world/triangles.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { edgeDist, lineDist, nearestOnSeg, segSegDist } from '../../packages/protocol/src/segment.ts';
 import { segMeet } from '../../packages/protocol/src/segMeet.ts';
@@ -60,7 +61,6 @@ export type Fault = { kind: Kind; tile: string; x: number; z: number; /** m, or 
 
 /** What a square of the raster shows: the bare terrain, or SURFACE + the number of the drawn surface (surf.ts). */
 export const BARE = 0, SURFACE = 1;
-export type Mesh = { position: ArrayLike<number>; index: ArrayLike<number> };
 
 /** A tile's ground in squares of `cell` m, each by its middle. */
 export class Raster {
@@ -129,16 +129,6 @@ export class Raster {
         const at = patch.map((k) => this.middle(k)), mx = at.reduce((s, p) => s + p[0], 0) / at.length, mz = at.reduce((s, p) => s + p[1], 0) / at.length;
         return at.reduce((b, p) => (Math.hypot(p[0] - mx, p[1] - mz) < Math.hypot(b[0] - mx, b[1] - mz) ? p : b));
     }
-}
-
-/** Hands on a triangle's box and its height at a point (null outside it), unless it stands upright. */
-export function triangle(p: ArrayLike<number>, a: number, b: number, c: number, f: (x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number | null) => void) {
-    const ax = p[a]!, az = p[a + 2]!, bx = p[b]!, bz = p[b + 2]!, cx = p[c]!, cz = p[c + 2]!, d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-    if (Math.abs(d) < 1e-7) return;
-    f(Math.min(ax, bx, cx), Math.min(az, bz, cz), Math.max(ax, bx, cx), Math.max(az, bz, cz), (x, z) => {
-        const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
-        return u < -1e-4 || v < -1e-4 || u + v > 1.0001 ? null : u * p[a + 1]! + v * p[b + 1]! + (1 - u - v) * p[c + 1]!;
-    });
 }
 
 /** The highest point of a mesh at (x, z) that is no higher than `most`; -Infinity where there is none. */

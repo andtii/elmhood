@@ -25,9 +25,11 @@ import { inRing } from '../../packages/protocol/src/ring.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
 import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
-import { surfaceTops } from '../../apps/client/src/world/ground/tops.ts';
+import { OVER } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { frontsOf, withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { stepsUp } from '../../apps/client/src/world/handSteps.ts';
+import { Heights } from '../../apps/client/src/world/triangles.ts';
 import { YARD } from '../../apps/client/src/world/gardens/ways.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
@@ -35,7 +37,7 @@ import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
 import { edgeWays } from './edgeWays.ts';
 import { gardenFaults } from './gardenRules.ts';
-import { Heights, airFaults, beforeDoor, hangFaults, madeDoorFaults, met, piecesOf, wayFaults } from './madeRules.ts';
+import { airFaults, beforeDoor, hangFaults, madeDoorFaults, met, piecesOf, wayFaults } from './madeRules.ts';
 import { openWorkshop, type HandMade, type Workshop } from '../pipeline/src/hand-made.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
@@ -132,19 +134,25 @@ function auditTile(id: string, work = made(id), built?: Awaited<ReturnType<typeo
 /** A tile's hand-made buildings and its own things, built as the client does. */
 async function builtBy(shop: Workshop, id: string, work: ReturnType<typeof made>) {
     const { t, hand } = tileOf(id)!, dir = join(ROOT, 'town/tiles', id), grid = t.terrain[0]!, heightAt = (x: number, z: number) => sampleGrid(grid, x, z);
-    const surfaces = [work.surface, work.structures].map((p) => p && { position: p.attributes.position!.array, index: p.index! });
-    const topAt = (x: number, z: number) => surfaceTops([x], [z], grid, surfaces)[0]!;
+    const over = new Heights();
+    for (const p of [work.surface, work.structures]) if (p) over.add({ position: p.attributes.position!.array, index: p.index! });
+    const topAt = (x: number, z: number) => { const y = heightAt(x, z); return Math.max(y, over.top(x, z, y + OVER)); };
     const houses = new Map<GenBuilding, HandMade>();
     for (const b of t.buildings) if (hand.has(b.id)) houses.set(b, await shop.build(join(dir, 'buildings', b.id, 'building.tsx'), { gen: b, heightAt }));
     const file = join(dir, 'tile.tsx');
-    return { houses, things: existsSync(file) ? (await shop.build(file, { tile: t, heightAt, topAt })).meshes : [] };
+    const things = existsSync(file) ? (await shop.build(file, { tile: t, heightAt, topAt })).meshes : [];
+    // the steps the client puts at doors that hang (world/handSteps.ts)
+    const steps = new MeshBuilder(), site = siteOf(t), drawn = [...[...houses.values()].flatMap((h) => h.meshes), ...things], own = [...houses.keys()], bins = work.bins.map((q) => q.home);
+    for (const h of houses.values()) for (const d of h.doors) stepsUp(steps, d, own, drawn, topAt, site, bins);
+    const { vertices, indices } = steps.trimesh();
+    return { houses, things, steps: { position: vertices, index: indices } };
 }
 /** What is wrong with a tile's hand-made buildings and its own things (madeRules.ts). */
-function madeFaults(id: string, work: ReturnType<typeof made>, plan: Plan, { houses, things }: Awaited<ReturnType<typeof builtBy>>): Fault[] {
+function madeFaults(id: string, work: ReturnType<typeof made>, plan: Plan, { houses, things, steps }: Awaited<ReturnType<typeof builtBy>>): Fault[] {
     const { t, streets } = tileOf(id)!, mesh = (p: typeof work.surface) => p && { position: p.attributes.position!.array, index: p.index! };
     const ground = new Heights(), all = new Heights(), theirs = mesh(work.buildings);
     for (const p of [work.terrain, work.surface, work.structures]) { const m = mesh(p); if (m) ground.add(m); }
-    for (const m of [...[...houses.values()].flatMap((h) => h.meshes), ...things, ...(theirs ? [theirs] : [])]) all.add(m);
+    for (const m of [...[...houses.values()].flatMap((h) => h.meshes), ...things, steps, ...(theirs ? [theirs] : [])]) all.add(m);
     const own = things.flatMap(piecesOf), low = met(own, ground);
     const onRoad = (p: XZ) => { const k = plan.r.at(...p); return k >= 0 && !plan.graded[k] && !plan.parking[k] && plan.deep(plan.road, k) && DRIVEN.some((s) => plan.r.shows[k] === SURFACE + s) ? `in ${plan.roads[plan.road[k]! - 1]!.name ?? 'a roadway'}` : undefined; };
     const stand: [string, ...XZ][] = [...t.trees.map(([x, z]): [string, ...XZ] => ['a tree', x, z]), ...t.props.filter((p) => !/crossing|bus_stop/.test(p.kind)).map((p): [string, ...XZ] => [`a ${p.kind}`, ...p.p]), ...(streets?.things ?? []).map((q): [string, ...XZ] => [`a ${q.k}`, ...q.p])];

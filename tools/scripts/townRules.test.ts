@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { XZ } from '../../packages/protocol/src/street.ts';
-import { BARE, Plan, Raster, along, doorFaults, endFaults, halfWay, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type House, type Mesh, type Road } from './townRules.ts';
+import { BARE, Plan, Raster, along, doorFaults, endFaults, halfWay, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type House, type Road } from './townRules.ts';
+import type { Mesh } from '../../apps/client/src/world/triangles.ts';
 
 const SURF = { asphalt: 0, slabs: 1, gravel: 2, setts: 7, grass: 6 }, T = '+0_+0', BOUNDS = { minX: 0, maxX: 60, minZ: 0, maxZ: 60 };
 const kinds = (l: Fault[]) => l.map((f) => f.kind).sort();
