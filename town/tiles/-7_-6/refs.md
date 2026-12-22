@@ -29,7 +29,6 @@ as seen (`eaves`).
 
 ## Known gaps
 
-- Sparvgatan is asphalt in life (gravel in the map).
 - Not drawn, for want of a word: solar panels, heat pumps, the panels over the windows of …6030, 6032, 6034 and 6039,
   the board walls of the carports (…983, 6029, 6031, 6033, 6018), window trim in another colour than the corner boards (…988,
   6030's black bargeboards), shutters (…6017), a lean-to (…6016), the bin house and rear carport of …6043.
@@ -37,3 +36,9 @@ as seen (`eaves`).
   open recess: here it is in the front wall. …998's outside stair isn't drawn.
 - …6023 is half garage and half carport, here all garage. …6025's own garage isn't in the map.
 - …6019's garage door was open: its colour is a guess.
+- On Blåmesstigen: …989's wooden deck and …991's board screen by its terrace aren't drawn; on …6013 the cream boards reach
+  round to the west gable, where brick was seen for the nearest 2.7 m; the shed of …6009 keeps its made-up colour; …6010's glazed
+  room is drawn as windows.
+- …979 has no path to its door: none was seen, the lawn goes up to the steps.
+- …6007 looks out on the southern turning circle with the side its door is in: that is the front in its line. The hedge behind it
+  has no word.
