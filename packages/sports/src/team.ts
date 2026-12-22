@@ -11,6 +11,7 @@
 // Rules: a match is `seconds` long, the clock runs only while the ball is in play; level after
 // it, sudden death for `overtime` seconds, still level then, a draw.
 
+import { bend, pressTempo } from './football.ts';
 import { atan2, clamp, cos, hyp, sin } from '../../gamekit/src/num.ts';
 import type { Pad } from '../../gamekit/src/types.ts';
 
@@ -33,6 +34,7 @@ export type TeamRules = {
     ball: number;                      // the ball's radius (m), a little larger than life, to be seen
     loft: number;                      // how high a full shot goes (1: a floorball's)
     keeperReach: number; keeperSpeed: number;   // how far a keeper gets to a ball (m), how fast across (m/s)
+    football?: boolean;
     /** on skates (ice hockey): a player let go glides on, slowing by this much (m/s²), and turning
      *  or stopping against the way one goes takes the edges (`accel` × 1.8); on foot when left out */
     glide?: number;
@@ -49,14 +51,7 @@ export const INNEBANDY: SportRules = {
     ball: 0.06, loft: 1, keeperReach: 0.55, keeperSpeed: 4.2,
 };
 
-/** Football on a small pitch with low boards: four a side and a keeper, five-a-side goals. */
-export const FOTBOLL: SportRules = {
-    corner: 2, goalLine: 1.5, goalW: 4.2, goalH: 1.9, goalD: 0.9, team: 4,
-    speed: 6, sprint: 7.8, accel: 20, reach: 0.42,
-    shotMin: 13, shotMax: 27, passMax: 19, roll: 2, bounce: 0.6, shootFrom: 14,
-    seconds: 300, overtime: 120,
-    ball: 0.13, loft: 1.9, keeperReach: 1.15, keeperSpeed: 5.6,
-};
+export { FOTBOLL } from './football.ts';
 
 /** Ice hockey on a rink: four skaters a side and a keeper, a puck that slides far and comes off
  *  the boards lively, a goal line well in from the end so the play goes on behind the net. Skates:
@@ -102,6 +97,7 @@ export type Keeper = { x: number; y: number; vy: number; hold: number; dive: num
 
 export type Match = {
     rules: TeamRules;
+    curl: number;
     phase: Phase; wait: number;        // the phase's time left (face, goal)
     clock: number; ot: boolean;
     score: number[];
@@ -140,7 +136,7 @@ export function newMatch(rules: TeamRules, seats: number, seed: number = 1): Mat
         }
     }
     const m: Match = {
-        rules, phase: 'face', wait: FACE_S, clock: rules.seconds, ot: false, score: [0, 0], p,
+        rules, curl: 0, phase: 'face', wait: FACE_S, clock: rules.seconds, ot: false, score: [0, 0], p,
         ball: { x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0, owner: -1, last: -1, keep: -1, by: -1 },
         ctl: [], on: [], scorer: -1, events: [], k: [keeper(), keeper()], seed: seed | 0 || 1,
         prevA: [], prevB: [],
@@ -230,6 +226,16 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         const pad = pads[s];
         if (pad != null) person(m, s, pad, dt, false);
     }
+    let tempo0 = 0.93, tempo1 = 0.93;
+    if (r.football) {
+        let home = false, away = false;
+        for (let s = 0; s < m.on.length; s++) {
+            if (!m.on[s]) continue;
+            if (s % 2 === 0) home = true; else away = true;
+        }
+        if (home && !away) tempo1 = pressTempo(m.score[0] - m.score[1]);
+        if (away && !home) tempo0 = pressTempo(m.score[1] - m.score[0]);
+    }
     // the computer
     for (let i = 0; i < m.p.length; i++) {
         const pl = m.p[i]!;
@@ -238,7 +244,7 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
         if (pl.think <= 0) { pl.think = 0.1 + rnd(m) * 0.06; think(m, i); }
         const dx = pl.tx - pl.x, dy = pl.ty - pl.y, d = hyp(dx, dy);
         const want = d < 0.25 ? 0 : Math.min(1, d / 1.2);
-        drive(m, pl, d > 0 ? (dx / d) * want : 0, d > 0 ? (dy / d) * want : 0, (pl.run && pl.stamina > 0.3 ? r.sprint : r.speed) * 0.93, dt);
+        drive(m, pl, d > 0 ? (dx / d) * want : 0, d > 0 ? (dy / d) * want : 0, (pl.run && pl.stamina > 0.3 ? r.sprint : r.speed) * (pl.team === 0 ? tempo0 : tempo1), dt);
         if (m.ball.owner === i) {
             if (pl.wantShot > 0) {
                 if (pl.charge < 0) pl.charge = 0;
@@ -257,8 +263,10 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
     }
     for (let i = 0; i < m.p.length; i++) {
         for (let j = i + 1; j < m.p.length; j++) {
-            const a = m.p[i]!, b = m.p[j]!, dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), min = BODY * 2;
-            if (d < min && d > 1e-6) {
+            const a = m.p[i]!, b = m.p[j]!, dx = b.x - a.x, dy = b.y - a.y, min = BODY * 2;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < min * min && d2 > 1e-12) {
+                const d = Math.sqrt(d2);
                 const push = (min - d) / 2, nx = dx / d, ny = dy / d;
                 a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
             }
@@ -287,8 +295,9 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
             for (let i = 0; i < m.p.length; i++) {
                 const pl = m.p[i]!;
                 if (pl.cool > 0 || pl.stun > 0) continue;
+                if (Math.abs(b.x - pl.x) > r.reach + bd || Math.abs(b.y - pl.y) > r.reach + bd) continue;
                 const s = stick(r, pl), d = hyp(b.x - s.x, b.y - s.y), rel = hyp(b.vx - pl.vx, b.vy - pl.vy);
-                if (d < bd && rel < 14) { bd = d; best = i; }
+                if (d < bd && rel < (r.football && b.h === 0 ? 20 : 14)) { bd = d; best = i; }
             }
             if (best >= 0) {
                 b.owner = best; b.last = best; b.by = -1;
@@ -322,15 +331,23 @@ function person(m: Match, s: number, pad: Pad, dt: number, ahead: boolean) {
     m.prevA[s] = a; m.prevB[s] = b;
     const len = hyp(pad.mx, pad.my), k = len > 1 ? 1 / len : 1;
     const sprint = (pad.b & SPRINT) !== 0 && pl.stamina > 0.05;
-    drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
+    // Hold the main button without steering to chase and then turn towards
+    // goal. As soon as the stick moves it takes over, including during a shot.
+    if (r.football && a && len < 0.1) {
+        const mine = m.ball.owner === i;
+        const dx = (mine ? goalX(r, side) : m.ball.x) - pl.x;
+        const dy = (mine ? 0 : m.ball.y) - pl.y;
+        const distance = Math.max(.5, hyp(dx, dy));
+        drive(m, pl, dx / distance, dy / distance, r.speed, dt, true);
+    } else drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
     if (m.ball.owner === i) {
-        if (pressA) pl.charge = 0;
+        if (pressA || (r.football && a && pl.charge < 0)) pl.charge = 0;
         if (pl.charge >= 0 && a) pl.charge = Math.min(1, pl.charge + dt / 0.8);
         if (relA && pl.charge >= 0) shoot(m, i, pl.charge, ahead);
-        if (pressB) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face);
+        if (pressB) pass(m, i, len > 0.3 ? atan2(pad.my, pad.mx) : pl.face, !!r.football && sprint);
     } else {
         pl.charge = -1;
-        if (pressA) m.ctl[s] = nearestTo(m, side, m.ball.x, m.ball.y, i);
+        if (pressA && !(r.football && m.ball.owner < 0 && hyp(m.ball.x - pl.x, m.ball.y - pl.y) < 3)) m.ctl[s] = nearestTo(m, side, m.ball.x, m.ball.y, i);
         if (pressB && !ahead) tackle(m, i, 0.7);
     }
 }
@@ -391,6 +408,8 @@ function drive(m: Match, pl: Player, dx: number, dy: number, top: number, dt: nu
 type Moving = { x: number; y: number; vx: number; vy: number };
 
 function keepPlayer(r: TeamRules, pl: Player) {
+    // Inside both straight stretches there can be no contact, even at a corner.
+    if (Math.abs(pl.x) < r.len / 2 - r.corner && Math.abs(pl.y) < r.wid / 2 - r.corner) return;
     const o: Moving = { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy };
     keepIn(r, o, BODY, 0);
     pl.x = o.x; pl.y = o.y; pl.vx = o.vx; pl.vy = o.vy;
@@ -429,6 +448,7 @@ function keepIn(r: TeamRules, o: Moving, rad: number, bounce: number): boolean {
 
 /** Players stay out of the goals' cages. */
 function outOfCages(r: TeamRules, pl: Player) {
+    if (Math.abs(pl.x) < r.len / 2 - r.goalLine - BODY || Math.abs(pl.y) > r.goalW / 2 + BODY) return;
     for (const t of [0, 1]) {
         const gx = goalX(r, t), s = t === 0 ? 1 : -1;
         const x0 = Math.min(gx, gx + s * r.goalD) - BODY, x1 = Math.max(gx, gx + s * r.goalD) + BODY, y1 = r.goalW / 2 + BODY;
@@ -443,6 +463,10 @@ function outOfCages(r: TeamRules, pl: Player) {
 function moveBall(m: Match, dt: number) {
     const r = m.rules, b = m.ball;
     const px = b.x;
+    if (m.curl !== 0) {
+        if (b.h <= 0 || b.last < 0 || b.by < 0) m.curl = 0;
+        else b.vy += m.curl * dt;
+    }
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.h > 0 || b.vh > 0) {
         b.vh -= 9.8 * dt; b.h += b.vh * dt;
@@ -489,39 +513,53 @@ function moveBall(m: Match, dt: number) {
     }
 }
 
-function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
-    const r = m.rules, pl = m.p[i]!, b = m.ball;
-    const gx = goalX(r, pl.team), hw = r.goalW / 2;
-    const toGoal = atan2(-pl.y, gx - pl.x);
-    let d = pl.face - toGoal;
+/** Assisted shooting angle, also used to point the charge indicator. */
+export function shotAngle(x: number, y: number, face: number, gx: number, hw: number): number {
+    const toGoal = atan2(-y, gx - x);
+    let d = face - toGoal;
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
     let dir: number;
     if (Math.abs(d) < 1.1) {
         // at the goal: where the stick points, kept inside the posts (a corner when you turn)
         // where the line the player faces along crosses the goal line, kept inside the posts
-        const aimY = clamp(pl.y + (sin(pl.face) / cos(pl.face)) * (gx - pl.x), -hw + 0.12, hw - 0.12);
-        dir = atan2(aimY - pl.y, gx - pl.x);
-    } else dir = pl.face;
-    if (!straight) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
+        const aimY = clamp(y + (sin(face) / cos(face)) * (gx - x), -hw + 0.12, hw - 0.12);
+        dir = atan2(aimY - y, gx - x);
+    } else dir = face;
+    return dir;
+}
+
+function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
+    const r = m.rules, pl = m.p[i]!, b = m.ball;
+    const gx = goalX(r, pl.team), hw = r.goalW / 2;
+    let dir = shotAngle(pl.x, pl.y, pl.face, gx, hw);
+    const placed = r.football && seatAt(m, i) >= 0;
+    m.curl = placed ? bend(pl.y, charge) : 0;
+    if (!placed && !straight) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);
     const v = r.shotMin + (r.shotMax - r.shotMin) * charge;
     b.owner = -1; b.last = i; b.by = seatAt(m, i);
     b.vx = cos(dir) * v + pl.vx * 0.3; b.vy = sin(dir) * v + pl.vy * 0.3;
-    b.h = 0.05; b.vh = (0.6 + charge * (1.2 + (straight ? 0.8 : rnd(m) * 1.6))) * r.loft;
+    if (placed) {
+        // Compensate for half the expected deflection at the goal line.
+        const flight = Math.min(0.85, Math.abs(gx - pl.x) / v);
+        b.vy = sin(dir) * v - m.curl * flight * 0.5;
+    }
+    b.h = 0.05; b.vh = placed ? 1 + charge * 4.7 : (0.6 + charge * (1.2 + (straight ? 0.8 : rnd(m) * 1.6))) * r.loft;
     pl.charge = -1; pl.cool = 0.35;
     m.events.push({ k: 'shot', team: pl.team, who: i });
 }
 
-function pass(m: Match, i: number, want: number) {
-    const r = m.rules, pl = m.p[i]!, b = m.ball;
+/** Players are packed by side. The receiving marker and the kick use the same choice. */
+export function passTarget(players: readonly { x: number; y: number }[], i: number, want: number): number {
+    const pl = players[i]!, count = players.length / 2;
     let best = -1, score = -1e9;
-    for (let j = 0; j < m.p.length; j++) {
-        const q = m.p[j]!;
-        if (j === i || q.team !== pl.team) continue;
+    for (let j = 0; j < players.length; j++) {
+        const q = players[j]!;
+        if (j === i || (j < count) !== (i < count)) continue;
         const dx = q.x - pl.x, dy = q.y - pl.y, d = hyp(dx, dy);
         let s = cos(atan2(dy, dx) - want) * 3 - d / 8;
-        for (const o of m.p) {
-            if (o.team === pl.team) continue;
+        for (let k = i < count ? count : 0; k < (i < count ? players.length : count); k++) {
+            const o = players[k]!;
             // an opponent near the line of the pass
             const t = clamp(((o.x - pl.x) * dx + (o.y - pl.y) * dy) / (d * d || 1), 0, 1);
             const ox = pl.x + dx * t - o.x, oy = pl.y + dy * t - o.y;
@@ -529,10 +567,18 @@ function pass(m: Match, i: number, want: number) {
         }
         if (s > score) { score = s; best = j; }
     }
+    return best;
+}
+
+function pass(m: Match, i: number, want: number, through = false) {
+    const r = m.rules, pl = m.p[i]!, b = m.ball;
+    const best = passTarget(m.p.map((q) => ({ x: q.x, y: q.y })), i, want);
     if (best < 0) return;
     const q = m.p[best]!, d = hyp(q.x - pl.x, q.y - pl.y);
     const v = clamp(6 + d * 1.1, 7, r.passMax), lead = d / v;
-    const tx = q.x + q.vx * lead, ty = q.y + q.vy * lead, dir = atan2(ty - pl.y, tx - pl.x);
+    const run = through ? (pl.team === 0 ? 1 : -1) * 3 : 0;
+    const tx = through ? clamp(q.x + q.vx * lead + run, 1 - r.len / 2, r.len / 2 - 1) : q.x + q.vx * lead;
+    const ty = q.y + q.vy * lead, dir = atan2(ty - pl.y, tx - pl.x);
     const by = seatAt(m, i);
     b.owner = -1; b.last = i; b.by = by;
     b.vx = cos(dir) * v; b.vy = sin(dir) * v; b.h = 0; b.vh = 0;
@@ -550,7 +596,7 @@ function tackle(m: Match, i: number, chance: number) {
     const s = stick(r, pl);
     if (hyp(b.x - s.x, b.y - s.y) > 0.8) return;
     const c = m.p[o]!;
-    if (rnd(m) < chance) {
+    if (r.football ? hyp(b.x - pl.x, b.y - pl.y) < 1 : rnd(m) < chance) {
         b.owner = -1; b.last = i; b.by = -1;
         b.vx = cos(pl.face) * 3.5 + c.vx * 0.3; b.vy = sin(pl.face) * 3.5 + c.vy * 0.3;
         c.cool = 0.6; c.stun = 0.25; c.charge = -1;
@@ -578,8 +624,9 @@ function think(m: Match, i: number) {
     const gx = goalX(r, t), own = goalX(r, 1 - t), maxX = r.len / 2 - 1;
     const carrier = b.owner, ours = carrier >= 0 && m.p[carrier]!.team === t;
     pl.run = false;
-    const mates = m.p.map((q, j) => j).filter((j) => m.p[j]!.team === t);
-    const foes = m.p.filter((q) => q.team !== t);
+    const first = t * r.team, enemy = (1 - t) * r.team;
+    const mates: number[] = [];
+    for (let j = first; j < first + r.team; j++) mates.push(j);
     if (b.keep >= 0) {
         // a keeper holds it: ours spread out for the throw, theirs fall back
         const k = mates.indexOf(i);
@@ -588,13 +635,17 @@ function think(m: Match, i: number) {
         return;
     }
     if (carrier === i) {
-        const dG = hyp(gx - pl.x, pl.y), open = foes.reduce((a, f) => Math.min(a, hyp(f.x - pl.x, f.y - pl.y)), 1e9);
+        const dG = hyp(gx - pl.x, pl.y);
+        let near = m.p[enemy]!, open = 1e9;
+        for (let j = enemy; j < enemy + r.team; j++) {
+            const f = m.p[j]!, distance = hyp(f.x - pl.x, f.y - pl.y);
+            if (distance < open) { open = distance; near = f; }
+        }
         const angle = Math.abs(atan2(pl.y, s * (gx - pl.x)));
         const inFront = s * (gx - pl.x) > 0.4;
         if (inFront && dG < r.shootFrom && angle < 0.9 && (rnd(m) < 0.15 || (dG < 3.5 && rnd(m) < 0.5))) pl.wantShot = 0.35 + rnd(m) * 0.6;
-        else if (open < 1.3 && rnd(m) < 0.4) pl.wantPass = true;
+        else if (open < (r.football ? 2.2 : 1.3) && rnd(m) < 0.4) pl.wantPass = true;
         // on towards the slot in front of the goal, away from whoever comes
-        const near = foes.reduce((a, f) => (hyp(f.x - pl.x, f.y - pl.y) < hyp(a.x - pl.x, a.y - pl.y) ? f : a), foes[0]!);
         const away = clamp(pl.y - (near.y - pl.y) * 0.8, -r.wid / 2 + 1, r.wid / 2 - 1);
         pl.tx = s * (r.len / 2 - r.goalLine - 2.4); pl.ty = away * 0.5;
         if (!inFront) { pl.tx = s * (r.len / 2 - r.goalLine - 3); pl.ty = Math.sign(pl.y || 1) * (r.goalW / 2 + 1.2); }
@@ -606,7 +657,7 @@ function think(m: Match, i: number) {
         const spots: [number, number][] = [
             [clamp(c.x + s * 3, -maxX, maxX), -side * r.wid * 0.25],
             [clamp(c.x - s * 3.2, -maxX, maxX), side * r.wid * 0.3],
-            [clamp(c.x + s * 5, -maxX, maxX), side * r.wid * 0.1],
+            [clamp(c.x + s * (r.football ? 7 : 5), -maxX, maxX), side * r.wid * (r.football ? 0.19 : 0.1)],
         ];
         const free = mates.filter((j) => j !== carrier);
         const k = free.indexOf(i);
@@ -638,7 +689,8 @@ function think(m: Match, i: number) {
         if (hyp(b.x - st.x, b.y - st.y) < 0.75 && pl.tackleCool === 0 && rnd(m) < 0.35) pl.wantTackle = true;
         return;
     }
-    const others = m.p.map((q, j) => j).filter((j) => m.p[j]!.team !== t && j !== carrier);
+    const others: number[] = [];
+    for (let j = enemy; j < enemy + r.team; j++) if (j !== carrier) others.push(j);
     const k = helpers.filter((j) => j !== presser).indexOf(i);
     const mark = m.p[others[k] ?? others[0]!]!;
     const mdx = own - mark.x, mdy = -mark.y, md = hyp(mdx, mdy) || 1;

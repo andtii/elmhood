@@ -4,7 +4,7 @@ import type { Scene, WebGLRenderer } from 'three';
 /** Own the render override for exactly the time spent at one built table. */
 export function useTableRoom<B, V extends { dispose(): void }>(
     load: () => Promise<{ room(gl: WebGLRenderer, town: Scene, table: B): V }>,
-    note: (message: string) => void,
+    note: (message: string) => void, failure = 'Bordsvyn kunde inte laddas',
 ) {
     const three = useThree();
     let module: Awaited<ReturnType<typeof load>> | undefined;
@@ -12,7 +12,7 @@ export function useTableRoom<B, V extends { dispose(): void }>(
     return (table: B | null) => {
         if (table && !module && !loading) {
             loading = true;
-            void load().then(m => { module = m; }).catch(() => note('Bordsvyn kunde inte laddas'));
+            void load().then(m => { module = m; }).catch(() => note(failure));
         }
         if (!table && !module) loading = false;
         const wanted = module ? table : null;

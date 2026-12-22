@@ -51,7 +51,7 @@ registerLobby({
     kind: 'innebandy',
     title: 'Innebandy',
     tagline: '3 mot 3, fem minuter',
-    theme: { bg: '#13203a', panel: '#1d2b48', accent: '#ffe27a', accentInk: '#13203a', accentEdge: '#c9a93f', ink: '#F6EFE4' },
+    theme: { bg: '#13203a', panel: '#1d2b48', accent: '#ffdf55', accentInk: '#13203a', accentEdge: '#c9a93f', ink: '#F6EFE4' },
     Art,
     Info,
     spec: (b) => (b ? { ...boardSpec(b), sub: `3 mot 3 · ${boardMax('innebandy')} spelare som mest` } : { icon: '🏑', title: 'Innebandy', sub: '', max: boardMax('innebandy'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),
@@ -65,7 +65,11 @@ function FootArt(props: { looks: CharacterLook[] }) {
     return (
         <>
             <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="400" height="150" fill="#16351f" />
+                <rect width="400" height="150" fill="#fec86c" />
+                <circle cx="280" cy="40" r="26" fill="#fff5bf" />
+                <path d="M0 54 Q90 20 175 49 T400 34 V150 H0Z" fill="#3b775e" />
+                {Array.from({ length: 28 }, (_, i) => <path transform={`translate(${i * 15},76) scale(1,${.6 + i * 7 % 11 / 15})`} d="M-19 0L0 -47L19 0Z" fill="#103f33" />)}
+                <rect y="65" width="400" height="85" fill="#103f33" />
                 <polygon points="30,140 370,140 330,62 70,62" fill="#3f8f45" stroke="#f2f2ee" stroke-width="3" stroke-linejoin="round" />
                 {[0, 1, 2, 3, 4, 5].map((i) => <polygon points={`${70 + i * 43.3},62 ${70 + i * 43.3 + 21.6},62 ${30 + i * 56.7 + 28.3},140 ${30 + i * 56.7},140`} fill="#4a9a50" />)}
                 <line x1="200" y1="62" x2="200" y2="140" stroke="#f2f2ee" stroke-width="2" />
@@ -94,8 +98,8 @@ function FootInfo(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{FOTBOLL.seconds / 60}</b><small>minuter</small></span>
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
-            <p class="gl-muted">Fyra utespelare och en målvakt i varje lag, låg sarg runt planen. Upp till åtta kan spela: välj lag i lobbyn, och datorn spelar resten. Det går att hoppa in i en match som pågår. Lika efter fem minuter: sudden death i två.</p>
-            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Skjut (håll för hårdare och högre), Passa, Spurt. Utan bollen: Byt spelare och Tackla.' : 'WASD springer, Shift spurtar. Mellanslag skjuter (håll för hårdare och högre), E passar. Utan bollen: mellanslag byter spelare, E tacklar.'}</p>
+            <p class="gl-muted">Spela själv eller välj lag med upp till sju kompisar. Datorn fyller tomma platser. Vid lika avgör nästa mål inom två minuter.</p>
+            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll Skjut och släpp.' : 'WASD styr. Skjut med mellanslag eller vänsterklick, passa med E eller högerklick. Shift ger fart. Handkontroll: A, X och axelknappen.'} Håll inne utan att styra för att jaga bollen. Gul ring visar vem som får passningen. Spurta och passa i djupled. Håll skottet före mottagningen för ett snabbt avslut.</p>
         </>
     );
 }
@@ -103,8 +107,8 @@ function FootInfo(props: { board: Board | null }) {
 registerLobby({
     kind: 'fotboll',
     title: 'Fotboll',
-    tagline: '4 mot 4, fem minuter',
-    theme: { bg: '#0f2616', panel: '#16351f', accent: '#ffe27a', accentInk: '#0f2616', accentEdge: '#c9a93f', ink: '#F6EFE4' },
+    tagline: 'Fyra utespelare och en målvakt per lag',
+    theme: { bg: '#062f2c', panel: '#104839', accent: '#ffdf55', accentInk: '#062f2c', accentEdge: '#c9a93f', ink: '#F6EFE4' },
     Art: FootArt,
     Info: FootInfo,
     spec: (b) => (b ? { ...boardSpec(b), sub: `4 mot 4 · ${boardMax('fotboll')} spelare som mest` } : { icon: '⚽', title: 'Fotboll', sub: '', max: boardMax('fotboll'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),

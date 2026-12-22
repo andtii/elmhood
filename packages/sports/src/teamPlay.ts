@@ -82,6 +82,7 @@ export class TeamPlay implements Play {
       }
       o += SEAT;
     }
+    m.curl = 0; // a restored ball continues on its instantaneous tangent
     m.phase = phases()[n[0]];
     m.wait = n[1];
     m.clock = n[2];

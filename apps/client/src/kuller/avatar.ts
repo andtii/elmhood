@@ -21,7 +21,7 @@ import { SledGear } from '../sledding/gear.ts';
 import { Torch } from '../flashlight/gear.ts';
 
 /** `costume`: a suit over the figure for a day's event (costume.ts). */
-export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume): Avatar {
+export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, child = false, costume?: Costume): Avatar & { bones: ReturnType<typeof buildFigure>['bones'] } {
     const g = new Group();
     const fig = buildFigure(look, child, costume);
     g.add(fig.mesh);
@@ -78,7 +78,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         else if (sipped && beer.sip < 0.5) { sipped = false; ahhSound(near()); }
     };
     return {
-        group: g,
+        group: g, bones: fig.bones,
         update,
         torch: (on) => { if (on || torch) (torch ??= new Torch(fig.bones[FB.handR], fig.dims.k)).show(on); },
         dispose: () => {

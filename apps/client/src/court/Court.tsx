@@ -13,13 +13,16 @@ import { heightAt } from '../world/terrain.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
 import { peers } from '../net/net.ts';
+import { FB } from '../kuller/figure.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { buildCourt, courtPoint, type BuiltCourt } from './build.ts';
-import { court, courtEvents, courtFrame, courtSeats } from './session.ts';
+import { court, courtEvents, courtFrame, courtSeats, readPad } from './session.ts';
 import { keeperX, type TeamRules } from '@elmhood/sports';
 import { isTeamSport, rulesFor, sportOf, type Sport } from './sports.ts';
 import type { Frame } from './frame.ts';
+import { useTableRoom } from '../games/table/lazy.ts';
+import type { Pitch, room } from './football.ts';
 import { courtSound } from './sound.ts';
 
 /** Courts are drawn within this far (m). */
@@ -97,6 +100,9 @@ export const Court = component((ctx) => {
 
     // the match's things: a group in the court's frame (x along it, z across, y up)
     const field = new Group();
+    const football = useTableRoom<Pitch, ReturnType<typeof room>>(() => import('./football.ts'), console.warn, 'Gräset kunde inte laddas');
+    let pitch: Pitch | null = null, view: ReturnType<typeof room> | undefined;
+    let shown: Frame | undefined;
     field.visible = false;
     root.add(field);
     const ballMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
@@ -122,15 +128,16 @@ export const Court = component((ctx) => {
     let figs: Figure[] = [];
     let keepers: Figure[] = [];
     let castFor = '';
-    ctx.onUnmounted(() => { dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
+    ctx.onUnmounted(() => { courtEvents.on = () => {}; football(null); dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
     let fieldBoard: Board | null = null;
     let floor = 0;
 
     /** The ball for a sport, drawn a little larger than it plays, to be seen from the camera. */
     function ballFor(sp: Sport, r: TeamRules) {
         ball.geometry.dispose();
-        ballR = r.ball * (sp.ball.puck ? 2.8 : sp.ball.patches ? 1.15 : 1.5);
+        ballR = r.ball * (sp.ball.puck ? 2.8 : sp.ball.patches ? 1.55 : 1.5);
         ball.geometry = sp.ball.puck ? puckGeometry(ballR, sp.ball.colour) : ballGeometry(ballR, sp.ball.colour, sp.ball.patches);
+        ballMat.emissive.set(sp.ball.patches ? '#48483c' : '#000000');
         ballLift = sp.ball.puck ? ballR * 0.33 : ballR;
         ballShadow.scale.setScalar(ballR * 1.2);
     }
@@ -202,7 +209,10 @@ export const Court = component((ctx) => {
         f.update(dt, f.speed, anim, 0);
     }
 
-    courtEvents.on = (events, seat) => courtSound(events, seat);
+    courtEvents.on = (events, seat) => {
+        if (shown) view?.events(events, shown);
+        courtSound(events, seat, view?.boot);
+    };
 
     const camPos = new Vector3(), camAt = new Vector3();
     let camX = 0, camY = 0, camInit = false;
@@ -245,7 +255,7 @@ export const Court = component((ctx) => {
         const now = performance.now();
         const live = courtFrame(Math.min(dt, 0.1), now);
         if (!live) {
-            if (field.visible) { field.visible = false; dropCast(); }
+            if (field.visible) { field.visible = false; dropCast(); view = football(null); pitch = null; }
             courtView.on = false; camInit = false;
             return;
         }
@@ -261,6 +271,11 @@ export const Court = component((ctx) => {
             field.rotation.y = c.yaw;
         }
         const g = play.games.find((q) => q.players.includes(play.myId) && q.board === board.id);
+        const bc = built.get(board.id);
+        if (!rules.football || !bc) pitch = null;
+        else if (pitch?.mesh !== bc.mesh) pitch = { ...bc, field, court: c };
+        view = football(pitch);
+        shown = frame;
         cast(frame, rules, g?.id ?? -1, sp);
         field.visible = true;
 
@@ -268,6 +283,12 @@ export const Court = component((ctx) => {
             const f = figs[i];
             if (!f) return;
             place(f, p.x, p.y, p.face, dt, !!rules.glide);
+            if (view) {
+                const wind = Math.max(0, p.charge), kick = view.fx.swing(i);
+                f.group.rotation.x = p.stun ? .4 : wind * .16 - kick * .2;
+                f.bones[FB.legR]!.rotation.x += kick * 1.35 - wind * .82;
+                f.bones[FB.handL]!.position.x -= wind * .17;
+            }
             if (f.stick) {
                 // the stick swings back while a shot is wound up, and drops when stumbling
                 f.stick.rotation.x = p.charge >= 0 ? -0.4 - p.charge * 1.1 : p.stun ? 0.5 : 0;
@@ -275,6 +296,12 @@ export const Court = component((ctx) => {
         });
         keepers.forEach((k, t) => place(k, keeperX(rules, t), frame.keepers[t]!, t === 0 ? 0 : Math.PI, dt));
 
+        if (view) {
+            view.ripple(dt);
+            ball.rotation.z -= frame.ball.vx * dt / ballR;
+            ball.rotation.x += frame.ball.vy * dt / ballR;
+            keepers.forEach((f, t) => view!.fx.keeper(t, f.group));
+        }
         ball.position.set(frame.ball.x, ballLift + frame.ball.h, frame.ball.y);
         ballShadow.position.set(frame.ball.x, 0.012, frame.ball.y);
         ballShadow.visible = frame.ball.h < 2;
@@ -299,15 +326,28 @@ export const Court = component((ctx) => {
         // the camera: on the court's +y side, high, following the ball along the court (and on a
         // large pitch across it too, closer in)
         const big = rules.wid > 12;
-        const targetX = Math.max(-rules.len * (big ? 0.38 : 0.32), Math.min(rules.len * (big ? 0.38 : 0.32), frame.ball.x * 0.8));
-        const targetY = big ? Math.max(-rules.wid / 4, Math.min(rules.wid / 4, frame.ball.y * 0.5)) : 0.6;
+        let lead = 0;
+        if (view) {
+            const pad = readPad();
+            const direction = Math.hypot(pad.mx, pad.my) > .3 ? Math.atan2(pad.my, pad.mx) : mine?.face ?? 0;
+            lead = view.fx.update(frame, rules, frame.ctl[courtSeats.mine] ?? -1, direction, dt);
+        }
+        const targetX = Math.max(-rules.len * (big ? 0.38 : 0.32), Math.min(rules.len * (big ? 0.38 : 0.32), frame.ball.x * 0.8 + lead * frame.ball.vx));
+        const across = rules.wid * (view ? .36 : .25);
+        const targetY = big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
         const k = camInit ? Math.min(1, dt * 3) : 1;
         camX += (targetX - camX) * k; camY += (targetY - camY) * k;
         camInit = true;
         // a full ice rink: a little farther back and higher, to see the play behind the nets
         const rink = rules.len > 45 ? 3 : 0;
         let back = big ? camY + 13 + rink : rules.wid / 2 + Math.max(6.5, rules.len * 0.42), up = big ? 12 + rink : Math.max(7, rules.len * 0.45);
-        // in a hall: under its roof and inside its wall, and wider to see as much from there
+        if (view) {
+            // Keep the near touchline and a second passing option on narrow screens.
+            const narrow = Math.min(1, Math.max(0, 1.5 - innerWidth / innerHeight));
+            up += narrow * 6;
+            back += narrow * 5 - 2;
+        }
+        // In a hall stay under its roof and inside its wall.
         const room = c.camera;
         if (room) { back = Math.min(back, room.back); up = Math.min(up, room.up); }
         const p = courtPoint(c, camX, back), a = courtPoint(c, camX, camY);
