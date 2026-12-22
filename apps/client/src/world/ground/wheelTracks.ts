@@ -5,15 +5,19 @@ import { hashString } from '@elmhood/protocol';
 import { tint, type SurfaceBuilder, type Tint } from './builder.ts';
 import { onTriangles, type Poly } from './cut.ts';
 import { SURF } from './surf.ts';
+import { GRAVEL as SNOWY, lying } from './plough.ts';
 
 const GRAVEL = tint('#8e8573'), TRACK = tint('#a59c89'), GRASS = tint('#6f7c50'), LOOSE = tint('#857b69'), VERGE = tint('#7d7a62');
 
-/** Across a road, from its middle out: how far (m) and what lies there; the other half is the same. A narrow one has grass between the tracks; on a
+/** How far from the middle (m), what lies there, and how much snow may lie on it in winter. */
+type Lane = [o: number, c: Tint, snow: number];
+
+/** Across a road, from its middle out; the other half is the same. A narrow one has grass between the tracks; on a
  *  wide one cars keep to the middle, and it is loose gravel. */
-function across(width: number): [number, Tint][] {
+function across(width: number): Lane[] {
     // (a finger past its edge, or a line of bare gravel would show there)
     const e = width / 2 + 0.03, narrow = width < 4.5;
-    return narrow ? [[0, GRASS], [0.62, TRACK], [0.9, TRACK], [e, VERGE]] : [[0, LOOSE], [0.76, TRACK], [1.5, LOOSE], [2.28, TRACK], [e, VERGE]];
+    return narrow ? [[0, GRASS, SNOWY.between], [0.62, TRACK, SNOWY.track], [0.9, TRACK, SNOWY.track], [e, VERGE, SNOWY.side]] : [[0, LOOSE, SNOWY.between], [0.76, TRACK, SNOWY.track], [1.5, LOOSE, SNOWY.between], [2.28, TRACK, SNOWY.track], [e, VERGE, SNOWY.side]];
 }
 
 /** So far apart are the places the colours change along it, and over so much they come at an end (m). */
@@ -26,7 +30,7 @@ const mixed = (a: Tint, b: Tint, k: number): Tint => ({ r: a.r + (b.r - a.r) * k
 /** Lays them along `pts`, `lift` over the ground `g`, where `ok` says: not in a junction. They fade away at an end, but not where the road goes `on` from there. */
 export function wheelTracks(b: SurfaceBuilder, g: GenTile['terrain'][0], id: string, pts: readonly XZ[], width: number, lift: number, ok: (p: XZ) => boolean, on: (p: XZ) => boolean = () => false) {
     if (width < NARROW) return;
-    const half = across(width), row = [...half.slice(1).reverse().map(([o, c]) => [-o, c] as [number, Tint]), ...half];
+    const half = across(width), row = [...half.slice(1).reverse().map(([o, ...c]) => [-o, ...c] as Lane), ...half];
     // the line every metre and at its bends, with the way across it
     const line: { p: XZ; n: XZ; s: number; bend: boolean }[] = [];
     let s = 0;
@@ -53,12 +57,12 @@ export function wheelTracks(b: SurfaceBuilder, g: GenTile['terrain'][0], id: str
             if (!last || i === l.length - 1 || q.bend || q.s - last.s >= PIECE - 0.01 || (last.s - s0 < FADE - 0.01 && q.s - s0 >= FADE - 0.01) || (s1 - last.s > FADE + 0.01 && s1 - q.s <= FADE + 0.01)) stops.push(q);
         }
         // (more or less worn from one place to the next)
-        const at = stops.map((q) => { const fade = Math.min(1, from ? 1 : (q.s - s0) / FADE, to ? 1 : (s1 - q.s) / FADE), much = fade * (0.65 + (0.35 * (hashString(`${id}${Math.round(q.s)}`) % 101)) / 100); return row.map(([o, c]) => { const m = mixed(GRAVEL, c, much); return [q.p[0] + q.n[0] * o, 0, q.p[1] + q.n[1] * o, m.r, m.g, m.b]; }); });
+        const at = stops.map((q) => { const fade = Math.min(1, from ? 1 : (q.s - s0) / FADE, to ? 1 : (s1 - q.s) / FADE), much = fade * (0.65 + (0.35 * (hashString(`${id}${Math.round(q.s)}`) % 101)) / 100); return row.map(([o, c, snow]) => { const m = mixed(GRAVEL, c, much); return [q.p[0] + q.n[0] * o, 0, q.p[1] + q.n[1] * o, m.r, m.g, m.b, lying(SNOWY.open + (snow - SNOWY.open) * fade)]; }); });
         for (let i = 1; i < at.length; i++) for (let k = 1; k < row.length; k++) {
             const quad: Poly = [at[i - 1]![k - 1]!, at[i - 1]![k]!, at[i]![k]!, at[i]![k - 1]!];
             // cut where the ground folds, or the gravel under it would come up through it
             onTriangles(g, quad, (piece, gx, gz) => {
-                const n = Math.hypot(gx, 1, gz), v = piece.map(([x, y, z, r, gr, bl]) => b.v(x!, y! + lift, z!, -gx / n, 1 / n, -gz / n, { r: r!, g: gr!, b: bl! }, x!, z!, SURF.gravel, 1));
+                const n = Math.hypot(gx, 1, gz), v = piece.map(([x, y, z, r, gr, bl, snow]) => b.v(x!, y! + lift, z!, -gx / n, 1 / n, -gz / n, { r: r!, g: gr!, b: bl! }, x!, z!, SURF.gravel, 1, snow));
                 for (let c = 1; c + 1 < v.length; c++) b.triUp(v[0]!, v[c]!, v[c + 1]!);
             });
         }
