@@ -63,14 +63,16 @@ describe('people at a level crossing', () => {
             const told = [closing(start, start + 70e3)], k = walker(), stop = k.tracks[0]!.from;
             town.closings = () => told;
             let before = 0, most = 0;
+            const bad: string[] = [];   // (a hundred thousand moments: told of once)
             for (let t = 0; t < 400e3; t += step) {
                 k.lag = Math.max(0, k.lag - step * CATCH_UP);
                 town.wait(k, t, brake);
                 const s = k.s = wayAt(k, t, k.lag);
-                if (before < stop && s >= stop) expect(mayGo(told, 'skanevagen', t, k.slow)).toBe(t);
+                if (before < stop && s >= stop && mayGo(told, 'skanevagen', t, k.slow) !== t) bad.push(`goes over at ${t}`);
                 before = s; most = Math.max(most, k.lag);
-                if (!brake && s >= 0 && t !== start) expect(Math.abs(heldBy(k, t, told) - k.lag)).toBeLessThan(step * 1.5 + 20);
+                if (!brake && s >= 0 && t !== start && !(Math.abs(heldBy(k, t, told) - k.lag) < step * 1.5 + 20)) bad.push(`${heldBy(k, t, told)} behind at ${t} for one who comes, ${k.lag} for one who was there`);
             }
+            expect(bad.slice(0, 10), `${step} ms, brake ${brake}, from ${start}`).toEqual([]);
             // one who comes into view while it is closed stays there too
             const late = walker(), mid = start + 60e3;
             late.lag = heldBy(late, mid, told);

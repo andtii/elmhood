@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path';
 import { mapFiles, mapInputs, mapKey } from './mapCache.ts';
 
 const root = resolve(import.meta.dirname, '..', '..');
+// the pixels are what counts here: packed quickly (mapimage.ts)
+process.env.ELMHOOD_MAP_QUICK = '1';
 
 test('every file the picture is drawn from is in its fingerprint', async () => {
     const { renderArea, renderTown } = await import('./mapimage.ts');

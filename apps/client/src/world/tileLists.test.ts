@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TileLists, type TileList } from './tileLists.ts';
 
 const files = (ids: string[]): TileList<string, string> =>
@@ -49,15 +49,20 @@ describe('lists of tiles', () => {
         console.warn = () => {};
         try {
             expect(l.has('-37_-76')).toBeUndefined();
-            osby.fail(new Error('offline')); await tick();
+            // (five seconds that nobody has to wait)
+            vi.useFakeTimers();
+            osby.fail(new Error('offline')); await vi.advanceTimersByTimeAsync(0);
             expect(l.has('-37_-76')).toBeUndefined();
             expect(osby.asked()).toBe(1);
-            await new Promise((r) => setTimeout(r, 5100));
+            await vi.advanceTimersByTimeAsync(4900);
+            expect(l.has('-37_-76')).toBeUndefined();
+            expect(osby.asked()).toBe(1);
+            await vi.advanceTimersByTimeAsync(200);
             expect(l.has('-37_-76')).toBeUndefined();
             expect(osby.asked()).toBe(2);
-            osby.go(); await tick();
+            osby.go(); await vi.advanceTimersByTimeAsync(0);
             expect(l.has('-37_-76')).toBe(true);
-        } finally { console.warn = warn; }
+        } finally { vi.useRealTimers(); console.warn = warn; }
     });
 
     it('a town without a list of its own has nothing to wait for', () => {

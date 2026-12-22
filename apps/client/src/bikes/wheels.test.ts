@@ -17,6 +17,7 @@ import { mountAt, ridePath } from '@elmhood/walk';
 import { pathAt, type Spot } from '@elmhood/walk';
 import type { StreetData } from '../world/ground/streetPaint.ts';
 import { registerTerrain, sampleGrid } from '../world/terrain.ts';
+import { trianglesAt } from '../world/ground/trianglesAt.ts';
 import { workTile, type TileWork } from '../world/tileWork.ts';
 import { FRONT, REAR, stance, wheels } from './pose.ts';
 import { underOnPath as under } from './wheelGround.ts';
@@ -24,7 +25,7 @@ import { underOnPath as under } from './wheelGround.ts';
 const ROOT = resolve(process.cwd(), '../..');
 // pavements, slopes, the underpass and the footbridge
 const IDS = ['+0_+0', '+0_-1', '-1_+0', '+1_+1', '+2_+3'];
-type Made = { t: GenTile; w: TileWork };
+type Made = { t: GenTile; w: TileWork; /** the street's triangles by place */ near: ReturnType<typeof trianglesAt> };
 const made = new Map<string, Made>();
 const town = readTown(ROOT);
 
@@ -36,7 +37,7 @@ beforeAll(async () => {
         const t = JSON.parse(readFileSync(`${dir}/tile.gen.json`, 'utf8')) as GenTile;
         const streets = existsSync(s) ? JSON.parse(readFileSync(s, 'utf8')) as StreetData : undefined;
         const w = workTile({ tile: t, streets, hand: t.buildings.map((b) => b.id), shops: [], gardens: false });
-        made.set(id, { t, w });
+        made.set(id, { t, w, near: trianglesAt(w.surface!.attributes.position!.array, w.surface!.index!) });
         registerTerrain(t);
         for (const c of w.colliders) world.createCollider(RAPIER.ColliderDesc.trimesh(c.vertices, c.indices));
     }
@@ -45,8 +46,8 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => { sim.world = null; });
 
-/** The terrain or the street lying on it at (x, z), by looking at every triangle. */
-function ground({ t, w }: Made, x: number, z: number): number {
+/** The terrain or the street lying on it at (x, z), by looking at every triangle there. */
+function ground({ t, w, near }: Made, x: number, z: number): number {
     // (not the terrain where an underpass is cut out of it)
     const gone = w.cuts.some(({ a, b, hw }) => {
         const dx = b[0] - a[0], dz = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
@@ -55,7 +56,7 @@ function ground({ t, w }: Made, x: number, z: number): number {
     if (gone) return under(x, sampleGrid(t.terrain[0], x, z), z) ?? -Infinity;
     const h = sampleGrid(t.terrain[0], x, z), v = w.surface!.attributes.position.array, ix = w.surface!.index!;
     let best = h;
-    for (let k = 0; k < ix.length; k += 3) {
+    for (const k of near(x, z)) {
         const a = ix[k] * 3, b = ix[k + 1] * 3, c = ix[k + 2] * 3;
         const ax = v[a], az = v[a + 2], bx = v[b], bz = v[b + 2], cx = v[c], cz = v[c + 2];
         if (Math.max(ax, bx, cx) < x || Math.min(ax, bx, cx) > x || Math.max(az, bz, cz) < z || Math.min(az, bz, cz) > z) continue;

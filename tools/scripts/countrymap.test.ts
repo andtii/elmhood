@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { countryChunk, CHUNK, drawChunk, landAt, MID, midChunks, renderCountrySync } from './countrymap.ts';
 
+// the pixels are what counts here: packed quickly (mapimage.ts)
+process.env.ELMHOOD_MAP_QUICK = '1';
+
 // Two far blocks side by side (size 100 m, 10 m pixels), classes in stripes and spots, some drawn here (13, 17).
 function blocks() {
     const m = new Map<string, { x0: number; z0: number; w: number; h: number; px: Uint8Array }>();

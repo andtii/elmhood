@@ -44,10 +44,12 @@ function within(q: P2[], t: P2[]): P2[] {
     return q;
 }
 
-/** Whether a face stands before `c` in the direction `dir`. */
-function stands(faces: Face[], c: V3, dir: V3): boolean {
+/** Whether a face stands before `c` in the direction `dir`; `box`: each face's, from x0, y0, z0 to x1, y1, z1. */
+function stands(faces: Face[], box: Float64Array, c: V3, dir: V3): boolean {
     const L = Math.hypot(...dir), D: V3 = [dir[0] / L, dir[1] / L, dir[2] / L];
-    return faces.some((t) => {
+    return faces.some((t, i) => {
+        // (farther off than it could hide anything)
+        for (let k = 0; k < 3; k++) if (box[i * 6 + k]! > c[k]! + BEFORE || box[i * 6 + 3 + k]! < c[k]! - BEFORE) return false;
         const dn = dot(t.n, D);
         if (Math.abs(dn) < 1e-6) return false;
         const r = (t.d - dot(t.n, c)) / dn;
@@ -59,20 +61,33 @@ function stands(faces: Face[], c: V3, dir: V3): boolean {
 
 /** Every pair of them that clashes where it is seen: not from below, nor behind something. */
 export function clashes(faces: Face[]): Clash[] {
-    const planes = new Map<string, number[]>(), out: Clash[] = [];
-    const key = (t: Face, o: number) => `${t.n.map((v) => Math.round(v * 50))} ${Math.round(t.d / 0.01) + o}`;
-    faces.forEach((t, i) => { const k = key(t, 0), l = planes.get(k); if (l) l.push(i); else planes.set(k, [i]); });
+    /** the faces in a plane, and the range of their colours */
+    const planes = new Map<string, { faces: number[]; lo: V3; hi: V3 }>(), out: Clash[] = [];
+    const box = new Float64Array(faces.length * 6), ways = faces.map((t) => `${t.n.map((v) => Math.round(v * 50))} `);
+    faces.forEach((t, i) => { for (let k = 0; k < 3; k++) { const [a, b, c] = t.p; box[i * 6 + k] = Math.min(a[k]!, b[k]!, c[k]!); box[i * 6 + 3 + k] = Math.max(a[k]!, b[k]!, c[k]!); } });
+    const key = (i: number, o: number) => ways[i]! + (Math.round(faces[i]!.d / 0.01) + o);
+    faces.forEach((t, i) => {
+        const k = key(i, 0), l = planes.get(k);
+        if (!l) { planes.set(k, { faces: [i], lo: [...t.c], hi: [...t.c] }); return; }
+        l.faces.push(i);
+        for (let a = 0; a < 3; a++) { l.lo[a] = Math.min(l.lo[a]!, t.c[a]!); l.hi[a] = Math.max(l.hi[a]!, t.c[a]!); }
+    });
     faces.forEach((t, i) => {
         if (t.n[1] < -0.5) return;
         const g = [0, 1, 2].reduce((m, a) => (Math.abs(t.n[a]!) > Math.abs(t.n[m]!) ? a : m), 0), [u, w] = [0, 1, 2].filter((a) => a !== g) as [number, number];
         const flat = (s: Face): P2[] => { const q = s.p.map((v): P2 => [v[u]!, v[w]!]); return area2(q) < 0 ? q.reverse() : q; };
-        const A = flat(t), lo = [0, 1].map((k) => Math.min(...A.map((v) => v[k]!))), hi = [0, 1].map((k) => Math.max(...A.map((v) => v[k]!)));
-        for (const o of [-1, 0, 1]) for (const j of planes.get(key(t, o)) ?? []) {
+        const boxOf = (s: Face) => { const q = flat(s); return { q, lo: [0, 1].map((k) => Math.min(...q.map((v) => v[k]!))), hi: [0, 1].map((k) => Math.max(...q.map((v) => v[k]!))) }; };
+        let own: ReturnType<typeof boxOf> | undefined;   // (most faces have none of another colour in their plane)
+        for (const o of [-1, 0, 1]) {
+          const plane = planes.get(key(i, o));
+          // all of it of this one's colour, as most planes are
+          if (!plane || [0, 1, 2].every((a) => Math.abs(plane.lo[a]! - t.c[a]!) < ALIKE && Math.abs(plane.hi[a]! - t.c[a]!) < ALIKE)) continue;
+          for (const j of plane.faces) {
             const s = faces[j]!;
-            if (j <= i || Math.abs(s.d - t.d) > SAME || s.c.every((v, k) => Math.abs(v - t.c[k]!) < ALIKE)) continue;
-            const B = flat(s);
-            if ([0, 1].some((k) => Math.min(...B.map((v) => v[k]!)) >= hi[k]! || Math.max(...B.map((v) => v[k]!)) <= lo[k]!)) continue;
-            const q = within(A, B), area = q.length > 2 ? Math.abs(area2(q) / t.n[g]!) : 0;
+            if (j <= i || Math.abs(s.d - t.d) > SAME || (Math.abs(s.c[0] - t.c[0]) < ALIKE && Math.abs(s.c[1] - t.c[1]) < ALIKE && Math.abs(s.c[2] - t.c[2]) < ALIKE)) continue;
+            const A = own ??= boxOf(t), B = boxOf(s);
+            if ([0, 1].some((k) => B.lo[k]! >= A.hi[k]! || B.hi[k]! <= A.lo[k]!)) continue;
+            const q = within(A.q, B.q), area = q.length > 2 ? Math.abs(area2(q) / t.n[g]!) : 0;
             if (area < 0.003) continue;
             const at: V3 = [0, 0, 0];
             at[u] = q.reduce((m, v) => m + v[0], 0) / q.length; at[w] = q.reduce((m, v) => m + v[1], 0) / q.length;
@@ -81,8 +96,9 @@ export function clashes(faces: Face[]): Clash[] {
             if (Math.abs(dot(s.n, at) - s.d) > SAME * 2) continue;
             // straight out, and from either side; what lies flat (a sill under an eave) from above and slanting from all round
             const from: V3[] = t.n[1] > 0.7 ? [[0, 1, 0], [1.5, 1, 0], [-1.5, 1, 0], [0, 1, 1.5], [0, 1, -1.5]] : ([[0, 0], [0.5, 0.3], [-0.5, 0.3]] as const).map(([x, y]): V3 => [t.n[0] - t.n[2] * x, t.n[1] + y, t.n[2] + t.n[0] * x]);
-            if (from.every((d) => stands(faces, at, d))) continue;
+            if (from.every((d) => stands(faces, box, at, d))) continue;
             out.push({ area, a: t, b: s, at });
+          }
         }
     });
     return out;
