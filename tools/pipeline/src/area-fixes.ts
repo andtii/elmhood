@@ -15,8 +15,8 @@ export type AreaFix = {
   kind: 'bus_station' | 'parking' | 'paved' | 'verge';
   ring: XZ[];
   holes?: XZ[][];
-  /** paved: cobbled, asphalt, or a carpet of stonecrop, not slabs */
-  surface?: 'sett' | 'asphalt' | 'sedum';
+  /** paved: cobbled, asphalt, reddish slabs or a carpet of stonecrop, not grey slabs */
+  surface?: 'sett' | 'asphalt' | 'red' | 'sedum';
   /** paved: a traffic island, cut out of the asphalt of the roads round it; or the cobbled ring round a
    *  roundabout's island (ring and hole, corner for corner), a little above the asphalt; or a kerbed
    *  strip too narrow to cut out, on the asphalt (its one side's points, then the other's back again) */
@@ -57,8 +57,35 @@ export const AREA_FIXES: AreaFix[] = [
   { id: 'fix:bus-shelter-island', kind: 'paved', ring: SHELTER, seen: SEEN },
   ...roundabout(),
   ...HALLANDSVAGEN,
+  ...ikeagatan(),
+  {
+    // the forecourt of the shop on Södra Esplanaden (w1192364636), from its front to the pavement
+    id: 'fix:sodra-esplanaden-forecourt', kind: 'bus_station', seen: 'Street View, Södra Esplanaden (looked at in December 2026): open asphalt, no grass',
+    ring: [[42.4, 687.4], [58, 690.3], [57.8, 692.2], [53.9, 709.3], [51.2, 720.5], [36.3, 719.3]],
+  },
+  {
+    // between Torngatan and the drive beside it OSM has only some of the bays
+    id: 'fix:torngatan-bays', kind: 'bus_station', seen: 'Street View, Torngatan (May 2026): asphalt with bays up to the drive, a strip of rough grass 1.5 to 2 m wide by the street',
+    ring: [[909.3, -372.7], [915.3, -372.7], [920.5, -398.7], [932.5, -459.2], [935.5, -472.6], [938.2, -489.4], [942, -511.2], [945.5, -534],
+      [938.7, -534], [931.2, -490.2], [926.4, -461.4]],
+  },
   { id: 'fix:bus-island-b', kind: 'paved', ring: [[64, 13.3], [58.9, 30.7], [54.7, 44.5], [57.6, 45.3], [61.8, 31.5], [66.9, 14.1]], seen: SEEN },
 ];
+
+/** IKEAgatan on both sides of Hallandsvägen's bridge: the paving before the offices, the yard along the bridge, and the asphalt
+ *  before the hall north of it, whose beds are the tile's. The offices' and the hall's walls are OSM's. */
+function ikeagatan(): AreaFix[] {
+  const seen = 'Street View, IKEAgatan (May 2026), and the satellite view';
+  return [
+    { id: 'fix:ikeagatan-slabs', kind: 'paved', level: 'island', surface: 'red', seen,
+      ring: [[-223, 70], [-229.9, 105], [-234.3, 124], [-243.5, 157.5], [-252.7, 157.2], [-250.7, 148.5], [-249.5, 148.8], [-248, 142.4], [-249.2, 142.1],
+        [-244.2, 121.2], [-243.2, 121.4], [-241.9, 115.9], [-243.1, 115.6], [-241.4, 108.5], [-233.1, 70]] },
+    { id: 'fix:ikeagatan-yard', kind: 'bus_station', seen,
+      ring: [[-215.6, 66.5], [-213.8, 60.4], [-185, 75.4], [-163.8, 80.5], [-163.8, 81.8], [-176.4, 79.3], [-177.4, 84], [-213.1, 77.2]] },
+    { id: 'fix:ikeagatan-forecourt', kind: 'bus_station', seen,
+      ring: [[-198.4, 2], [-195, 7], [-195.8, 9.2], [-183.3, 11.3], [-184.8, 19.7], [-171.5, 22], [-171.2, 26], [-175, 46], [-207.6, 35.4], [-205.6, 24.2]] },
+  ];
+}
 
 /** The roundabout where Hallandsvägen, Haganäsleden and the Esplanaden streets meet. OSM has the line
  *  its cars drive and the lanes in and out, so it was a thin ring of road in a lawn. Street View (May

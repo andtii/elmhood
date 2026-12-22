@@ -37,6 +37,8 @@ export const STREET_FIXES: Record<string, StreetFix> = {
     // Almgårdsvägen between the garages' back and the gable of the house across: a lane for one car. The map has the walls
     // 2.4 m apart; they stand 4 to 5 m from each other.
     'w552103039:2': { tags: { highway: 'service', width: '3' }, seen: 'Street View, Almgårdsvägen, May 2026' },
+    w343282677: { tags: { surface: 'asphalt' }, seen: 'Street View, IKEAgatan, the drive south of the bridge, May 2026 (the map says wood)' },
+    w70376121: { tags: { surface: 'asphalt' }, seen: 'Street View, Sparvgatan, May 2026 (the map says unpaved)' },
     // Gölshult: OSM has a street in a tunnel under the Olofström branch. It is a crossing on the level, with the railway's
     // cross and a gate one walks round (gångfålla), so on foot only: that no car drives over follows from the gate.
     w70013845: { tags: { highway: 'footway', tunnel: 'no', layer: '0' }, seen: "Trafikverket's open data (RailCrossing 12332, Gölshultsvägen: Kryssmärke, Gångfålla) and Lantmäteriet's ground every 2 m, level across the track, read December 2026" },

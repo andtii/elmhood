@@ -44,7 +44,7 @@ const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metr
 
 const C = {
     asphalt: tint('#5b5c5e'), asphaltWalk: tint('#66676a'), gravel: tint('#8e8573'), track: tint('#867961'),
-    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
+    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), redSlabs: tint('#a5776a'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
     paintWorn: tint('#d8d7cf'),
 };
 
@@ -78,7 +78,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     for (const a of pavedAreas) {
         if (a.level === 'road' || a.level === 'walk' || a.level === 'apron' || a.level === 'median') continue;
         const owner = byEdge.get(a.road ?? '') ?? loose++;
-        const made = a.surface === 'sett' ? SETTS : a.surface === 'sedum' ? { c: C.sedum, type: SURF.sedum, rough: 1 }
+        const made = a.surface === 'sett' ? SETTS : a.surface === 'red' ? { ...SLABS, c: C.redSlabs } : a.surface === 'sedum' ? { c: C.sedum, type: SURF.sedum, rough: 1 }
             : a.surface === 'asphalt' ? a.level === 'island' ? { ...WALK, c: C.island } : WALK : undefined;
         if (made) stuff.set(owner, made);
         if (a.level === 'island') fc.cutPolygon(a.ring, owner);
