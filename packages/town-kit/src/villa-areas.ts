@@ -170,7 +170,7 @@ export function villaAreas(list: GenBuilding[], skip: (id: string) => boolean, o
       if (copies < best) { best = copies; kept = now; }
     }
     Object.assign(b, kept);
-    b.yard = yardOf(era, id);
+    b.yard = yardOf(era, b.row ? id : a.id, id);
     done.push(b);
   }
 }
