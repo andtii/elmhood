@@ -6,7 +6,7 @@
 import {
     ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color,
     ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, IcosahedronGeometry,
-    InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera,
+    InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
     PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Quaternion, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace,
     TorusGeometry, Vector3, WebGLRenderer, type Material,
 } from 'three';
@@ -593,7 +593,7 @@ export class FjallScene {
         this.renderer.setPixelRatio(Math.min(devicePixelRatio, light ? 1.25 : 2));
         this.renderer.toneMapping = ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.92;
         this.renderer.outputColorSpace = SRGBColorSpace;
-        this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFSoftShadowMap;
+        this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap;
         const s = this.scene;
         s.background = HORIZON;
         s.fog = new Fog(HORIZON, 120, 1300);
