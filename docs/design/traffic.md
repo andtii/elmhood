@@ -243,6 +243,14 @@ while that leaves room for one more, counting cars on it and cars with an entry 
 waiting for that room names a car on the loop as the one it waits for. A car stopped short of the
 line for room or for a person is not one others give way to.
 
+**A turn past a junction** (`TURN_WAIT`): a car that has stood 30 s at a junction for the place past it
+goes there before any other that wants the same place and has stood shorter. Before, it was whichever had
+been longest in town. 96 seeds × 3 h of `traffic-soak.ts`, before and after: longest stop 102 s and 97 s
+on average, 208 s and 168 s at worst, over the 180 s bound in one seed and in none; 1.2 and 2.1 stuck cars
+taken off a run. A turn after 15 s, or turns for crossing paths too, left two seeds over the bound. The
+longest stops looked at one by one mostly begin with somebody standing at a zebra crossing, for whom each
+new car waits its own minute.
+
 Waiting for a person ends too: someone who stands still in a lane, at a crossing or in a junction
 for a minute is waited out (above). Someone who keeps moving about in the road keeps the cars
 waiting, as a person in the road should.
