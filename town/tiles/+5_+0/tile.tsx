@@ -1,5 +1,5 @@
-// Hand-placed things for tile +5_+0: the car park in front of the Willys row (lamps, trolley
-// shelters, billboards, parking signs), what stands along its pavement (barrels, planters,
+// Hand-placed things for tile +5_+0: the car park in front of the Willys row (lamps,
+// billboards, parking signs; its trolley shelters are the map's), what stands along its pavement (barrels, planters,
 // bollards, benches), and the yards behind it (Willys' loading bay and cooling units, Jem & Fix's
 // timber yard). Everything is placed in the row's own frame (row.ts). Sources in refs.md.
 import { component } from 'sigx';
@@ -7,7 +7,7 @@ import { Collider } from '@sigx/three-rapier';
 import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import {
     LocalFrame, MeshBuilder, Signs, bench, billboard, blueSign, bollard, flowerBarrel, frameBox, freightContainer, meshFence, picnicTable, planter,
-    rampWall, tallLamp, timberRack, trolleyShelter, drawWillys, type SignStyle, type Yard,
+    rampWall, tallLamp, timberRack, drawWillys, type SignStyle, type Yard,
 } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
@@ -52,10 +52,6 @@ export default component<TileLayerProps>((ctx) => {
 
     // ---- the car park. Between the double rows of bays there is a strip to stand in
     for (const [u, v] of [[17.5, 13.5], [51.7, 13.5], [87.8, 13.6], [123.4, 14.2], [17.5, 38], [51.7, 38], [89.3, 33.5], [17.5, 66], [51.7, 66], [88, 55]]) tallLamp(b, ...P(u, v), A, lamps);
-    trolleyShelter(b, sheet, ...P(89.1, 25.5), A + Math.PI / 2, 12, 2.6);
-    trolleyShelter(b, sheet, ...P(89.1, 42), A + Math.PI / 2, 12, 2.6);
-    trolleyShelter(b, sheet, ...P(17.5, 48), A + Math.PI / 2, 12, 1.8);
-    trolleyShelter(b, sheet, ...P(51.7, 48), A + Math.PI / 2, 12, 2);
     for (const [u, v, style] of [[17.5, 18.2, centreBoard], [51.7, 18.2, willysBoard], [89.2, 16.6, willysBoard], [51.7, 60, willysBoard], [17.5, 60, centreBoard]] as const)
         for (const face of billboard(b, ...P(u, v), A + Math.PI / 2, 4.2, 2.1)) signs.add(face, 1.98, style);
     for (const u of [91.2, 106.5, 120.6]) signs.add(blueSign(b, ...P(u, 14.4), A + Math.PI), 0.56, wheelchair);
