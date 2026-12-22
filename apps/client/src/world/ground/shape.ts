@@ -37,7 +37,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
         }
         return b;
     });
-    buildRoads(t, surface, marks, streets, gardens);
+    buildRoads(t, surface, marks, streets, gardens, strips.filter((s) => s.kind === 'drive'));
     const onStreets = marks.idx.length;
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
