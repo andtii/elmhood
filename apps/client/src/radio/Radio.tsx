@@ -84,7 +84,7 @@ export const RadioPanel = component(() => {
             <section class="panel hud-menu radio-panel" aria-label="Radio" onPointerDown={(e: Event) => e.stopPropagation()}>
                 <header class="menu-head">
                     <b>Radio</b>
-                    <span>{st ? `${st.dj} på ${st.name}` : 'Av'}</span>
+                    <span>{st ? (st.dj ? `${st.dj} på ${st.name}` : st.name) : 'Av'}</span>
                     <button class="x" aria-label="Stäng" onClick={() => closePanel('radio')}><Icon name="close" size={18} /></button>
                 </header>
                 {!m && <p class="muted">{radio.failed ? 'Radion svarar inte just nu.' : 'Letar kanaler…'}</p>}

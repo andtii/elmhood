@@ -84,7 +84,8 @@ test('town/radio: stations, songs, ads and talk files are well-formed', () => {
     for (const st of readdirSync(stationsDir)) {
         const station = JSON.parse(readFileSync(join(stationsDir, st, 'station.json'), 'utf8'));
         assert.equal(station.id, st, `${st}/station.json id`);
-        assert.match(station.dj.voice, /^[A-Za-z0-9]{20}$/, `${st}: DJ voice id`);
+        // `dj: null`: no DJ yet (nothing is voiced for the station); a DJ needs an ElevenLabs voice id
+        if (station.dj !== null) assert.match(station.dj.voice, /^[A-Za-z0-9]{20}$/, `${st}: DJ voice id`);
         assert.ok(Array.isArray(station.clock) && station.clock.length > 0, `${st}: clock`);
         for (const item of station.clock) assert.match(item, /^(ident|report|song|link|ads:\d)$/, `${st}: clock item ${item}`);
         const songsDir = join(stationsDir, st, 'songs');
@@ -132,7 +133,8 @@ test('fileHash: the same bytes, the same name; other bytes, another', () => {
 
 test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manifest` after rendering)', () => {
     const m = JSON.parse(readFileSync(join(RADIO, 'manifest.json'), 'utf8'));
-    const mp3s = (group: string) => readdirSync(join(RADIO, 'voice', group)).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort();
+    // a station with no DJ yet has no voice folder
+    const mp3s = (group: string) => !existsSync(join(RADIO, 'voice', group)) ? [] : readdirSync(join(RADIO, 'voice', group)).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort();
     const ids = readdirSync(join(RADIO, 'stations')).filter((d) => existsSync(join(RADIO, 'stations', d, 'station.json'))).sort();
     assert.deepEqual(m.stations.map((s: { id: string }) => s.id), ids);
     for (const st of m.stations) {
@@ -141,7 +143,8 @@ test('town/radio/manifest.json matches the rendered clips (run `pnpm radio manif
         // would be served under its old name, which browsers keep for good
         for (const k of Object.keys(st.clips)) assert.equal(st.hashes?.[k], fileHash(readFileSync(join(RADIO, 'voice', st.id, `${k}.mp3`))), `${st.id}/${k}: hash in the manifest`);
         for (const [k, d] of Object.entries(st.clips)) assert.ok((d as number) > 0.2 && (d as number) < 60, `${st.id}/${k}: ${d} s`);
-        assert.ok(st.report > 5 && st.report < 40, `${st.id}: report slot ${st.report} s`);
+        if (Object.keys(st.clips).length) assert.ok(st.report > 5 && st.report < 40, `${st.id}: report slot ${st.report} s`);
+        else assert.equal(st.report, 0, `${st.id}: no clips, so no report`);
         const json = JSON.parse(readFileSync(join(RADIO, 'stations', st.id, 'station.json'), 'utf8'));
         assert.deepEqual([st.name, st.clock], [json.name, json.clock], `${st.id}: station.json changed since the manifest`);
     }

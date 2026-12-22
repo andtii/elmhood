@@ -41,6 +41,7 @@ export const lyricsSrc = (id: string, words: string) => `/radio/lyrics/${encodeU
 export type RadioStation = {
     id: string; name: string; freq: string; color: string;
     /** the DJ's first name */
+    /** the DJ's name; '' while the station has no DJ (then nothing is voiced for it) */
     dj: string;
     ads: boolean;
     clock: string[];
