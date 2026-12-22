@@ -1,29 +1,18 @@
 // The kommun on the screen: ground, forest, houses, sky and the last steps, round one camera.
-import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Material } from 'three';
+import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { createBuildingMaterial } from '@elmhood/town-kit';
 import { Ground } from '../land.ts';
 import type { Land } from '../landFile.ts';
-import { LIGHT, shared, SUN } from './glsl.ts';
+import { shared, SUN } from './glsl.ts';
 import { makeGround } from './ground.ts';
+import { hazed } from './hazed.ts';
 import { makeHouses } from './houses.ts';
 import { makePost } from './post.ts';
 import { makeSky } from './sky.ts';
 import { makeTrees } from './trees.ts';
 
 export type Grade = 'high' | 'low';
-const GRADES = { high: { pic: 2048, aniso: 8, near: 130, stand: 900, samples: 4, bloom: true, houses: 9000 }, low: { pic: 1024, aniso: 4, near: 70, stand: 420, samples: 2, bloom: true, houses: 5000 } };
-
-/** A material of three's own (the houses', the models') seen through the same haze as the land. */
-export function hazed<T extends Material>(m: T): T {
-    const was = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-    m.onBeforeCompile = (s, r) => {
-        was.call(m, s, r); Object.assign(s.uniforms, { uSun: shared.uSun, uEye: shared.uEye, uTime: shared.uTime });
-        s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vHaze;\nvoid main() {').replace(/}\s*$/, '#ifdef USE_INSTANCING\nvHaze = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvHaze = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n}');
-        const names = LIGHT.replace('uniform float uTime;', s.fragmentShader.includes('uniform float uTime;') ? '' : 'uniform float uTime;');
-        s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vHaze;\n${names}\nvoid main() {`).replace('#include <fog_fragment>', 'gl_FragColor.rgb = haze(gl_FragColor.rgb, vHaze);');
-    };
-    m.customProgramCacheKey = () => `${key()}|flyg`; return m;
-}
+const GRADES = { high: { pic: 2048, aniso: 4, near: 130, stand: 900, samples: 2, bloom: true, houses: 9000 }, low: { pic: 1024, aniso: 2, near: 70, stand: 420, samples: 2, bloom: true, houses: 5000 } };
 
 export class World {
     readonly cam = new PerspectiveCamera(62, 1.7, 0.3, 60000); readonly scene = new Scene(); readonly ground: Ground; readonly r: WebGLRenderer; readonly post;

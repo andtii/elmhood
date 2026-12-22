@@ -15,6 +15,7 @@ import { me, teleport } from '../state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
 import { startMusic } from '../berget/music.ts';
 import { takeMusic } from '../radio/ownMusic.ts';
+import { flyg } from '../flyg/state.ts';
 import { BACK, PORTAL } from './portal.ts';
 
 const NEAR = 450, DROP = 520;
@@ -129,7 +130,7 @@ export const Portal = component((ctx) => {
 
     useTimedFrame('portal', (_s, dt) => {
         if (fjallPress.pressed) { fjallPress.pressed = false; through(); }
-        if (three.scene) three.scene.visible = !fjall.open;
+        if (three.scene) three.scene.visible = !fjall.open && !flyg.open;
         lookIn -= dt;
         if (lookIn <= 0) {
             lookIn = 0.5;

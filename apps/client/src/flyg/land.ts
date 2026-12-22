@@ -3,8 +3,9 @@ import { WAY, LAND, type Land } from './landFile.ts';
 
 export class Ground {
     private slot = new Map<number, number>();
-    readonly head; 
-    constructor(readonly land: Land) {
+    readonly land: Land; readonly head;
+    constructor(land: Land) {
+        this.land = land;
         this.head = land.head;
         land.head.towns.slots.forEach(([tx, ty], s) => this.slot.set(this.key(tx, -ty - 1), s));
     }

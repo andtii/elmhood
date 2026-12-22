@@ -104,13 +104,15 @@ export function makeGround(g: Ground, size: number, aniso: number) {
         }
         t.texture.generateMipmaps = true;
     };
-    let painted = 0;
+    let painted = 0, turn = 0;
+    /** Whose turn it is to be added to, one picture a frame: the finest every other frame, as one leaves it soonest. */
+    const TURNS = [0, 1, 0, 2, 0, 1, 0, 3];
     /** Paints what has come into the pictures round (x, z). Everything the first time, a strip or two after. */
     const follow = (r: WebGLRenderer, x: number, z: number) => {
-        const auto = r.autoClear; r.autoClear = false; painted = 0;
+        const auto = r.autoClear; r.autoClear = false; painted = 0; const mine = TURNS[turn++ % TURNS.length];
         for (let l = 0; l < LEVELS; l++) {
             const m = FINE * 4 ** l, a = at[l]!, grid = l ? 8 : 16, nx = Math.round(x / m / grid) * grid - size / 2, nz = Math.round(z / m / grid) * grid - size / 2;
-            if (nx === a.x && nz === a.z) continue;
+            if (nx === a.x && nz === a.z || l !== mine && Math.max(Math.abs(nx - a.x), Math.abs(nz - a.z)) < size * 0.06) continue;
             const dx = nx - a.x, dz = nz - a.z;
             if (!(Math.abs(dx) < size && Math.abs(dz) < size)) { draw(r, l, nx, nz, nx + size, nz + size, true); painted += size * size; }
             else {
