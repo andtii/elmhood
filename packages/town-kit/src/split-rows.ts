@@ -128,12 +128,15 @@ function half(ring: readonly XZ[], c: Cut, ax: Axis, side: 1 | -1): XZ[] {
   return tidy(out);
 }
 
+/** The outline has a point here and there in the middle of a wall, up to so far off it (m): no corner, and no end of a home's front. */
+const ON_WALL = 0.01;
+
 /** A ring without the points that make no corner: twice the same, along a wall, or out and back along the cut. */
 function tidy(ring: XZ[]): XZ[] {
   const r = [...ring];
   for (let i = 0; i < r.length && r.length > 3;) {
     const a = r[(i + r.length - 1) % r.length]!, b = r[i]!, c = r[(i + 1) % r.length]!, L = Math.hypot(c[0] - b[0], c[1] - b[1]) + Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < 1e-4 * Math.max(L, 1)) { r.splice(i, 1); i = Math.max(0, i - 2); } else i++;
+    if (Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < Math.max(1e-4 * Math.max(L, 1), ON_WALL * Math.hypot(c[0] - a[0], c[1] - a[1]))) { r.splice(i, 1); i = Math.max(0, i - 2); } else i++;
   }
   return r;
 }
