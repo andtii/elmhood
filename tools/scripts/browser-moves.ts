@@ -2,7 +2,7 @@
 // cycles out of town, rides a bus and a train and plays a match, and every time its main thread is held longer than 50 ms:
 // how long, where, and by which of our functions. All the page complains of is noted as on the round. By hand, never in CI.
 //
-//   pnpm browser:moves [--no-build] [--only run,bike,bus,train,jumps,match] [--minutes 5] [--slow 1] [--times 1] [--json <file>]
+//   pnpm browser:moves [--no-build] [--only run,bike,bus,train,jumps,match,walls] [--minutes 5] [--slow 1] [--times 1] [--json <file>]
 //
 // What it says and what not: the picture's draw calls are skipped, so three.js' own work is in it and the graphics card's is
 // not (software WebGL says nothing about a real one). The page's processor is held back `--slow` times (1: this machine's own
@@ -106,6 +106,7 @@ async function watched(page: Page, browser: CDPSession, cdp: CDPSession, trip: s
         const part = cut(profile, e.ts, e.ts + e.dur!), p = where.reduce((a, b) => (Math.abs(b[0] - e.ts) < Math.abs(a[0] - e.ts) ? b : a));
         holds.push({ trip, time: (e.ts - first) / 1e6, cpu: (e.tdur ?? e.dur!) / 1000, clock: e.dur! / 1000, x: p[1], z: p[2], by: heaviest(part, src), most: inside(part, src).slice(0, 60) });
     }
+    if (opt('json')) writeFileSync(opt('json')!, JSON.stringify({ slow: SLOW, spent: [...spent], holds, notes }));
     log(`${trip}: ${seconds.toFixed(0)} s, ${(far / 1000).toFixed(1)} km, ${mine.length} holds over ${HELD} ms, the longest ${Math.max(0, ...mine.map((e) => e.dur! / 1000)).toFixed(0)} ms`);
 }
 
@@ -157,6 +158,8 @@ type Trip = { at: XZ; query?: Record<string, string>; ready?: (page: Page) => Pr
 const TRIPS: Record<string, () => Trip> = {
     // the square, Norra Esplanaden, the villas north-east, and over the footbridge's side to Klöxhult
     run: () => { const way = onFoot([HOME, [279, -308], [602, -452], [128, -48], [-1296, 145], [-1625, 1375]]); return { at: way[0]!, go: (p) => follow(p, 'run', way, ['KeyW', 'ShiftLeft'], MINUTES) }; },
+    // a short one for before and after: from the square past the pubs to Folkets Hus, where most pictures are painted
+    walls: () => { const way = onFoot([HOME, [279, -308], [389, -660], [330, -600]]); return { at: way[0]!, go: (p) => follow(p, 'walls', way, ['KeyW', 'ShiftLeft'], MINUTES) }; },
     // from the station out on the road to Diö
     bike: () => {
         const way = onRoads(HOME, [2840, -6368]);
