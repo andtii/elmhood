@@ -7,6 +7,7 @@ import type { Hole, P2, P3, Putt } from '../course.ts';
 import { Labels } from '../labels.ts';
 import { dress, type Dressed, type Look } from '../look.ts';
 import { BALL_R, cupHeight, floorAt, heightOn, moverAt, ready, shoot, speedOf, there, V_MAX, V_MIN, WALL_W, type Floor, type Shot } from '../sim.ts';
+import { between } from '../sight.ts';
 import { remaining } from '../solve.ts';
 
 const say = (x: number, y: number, z?: number) => `(${x.toFixed(2)}, ${y.toFixed(2)}${z === undefined ? '' : `, height ${z.toFixed(2)}`})`;
@@ -28,18 +29,11 @@ export function stage(h: Hole, look: Look): Stage {
     dressed.update({ t: 0, x: h.tee[0], y: h.tee[1], z: 0, hidden: false }, -1, 0, 0.001);
     let calls = 0, triangles = 0;
     scene.traverse((o) => { if (o instanceof T.Mesh || o instanceof T.Points) { calls++; const g = o.geometry as T.BufferGeometry; if (o instanceof T.Mesh) triangles += (g.index?.count ?? g.getAttribute('position').count) / 3; } });
-    const ray = new T.Raycaster(), d = new T.Vector3();
-    /** Not in the ball's way: what flies about, and what the look has said the ball goes through. */
-    const open = (o: T.Object3D | null): boolean => !!o && (o.name === 'fx' || !!o.userData.through || !o.visible || open(o.parent));
     return {
         dressed, scene, calls, triangles,
         hit(a, b, glass = false) {
-            d.copy(b).sub(a);
-            const l = d.length();
-            if (l < 1e-6) return null;
-            ray.set(a, d.divideScalar(l)); ray.far = l;
             scene.updateMatrixWorld();
-            return ray.intersectObject(scene, true).find((q) => !open(q.object) && (glass || q.object.name !== 'glass')) ?? null;
+            return between(scene, a, b, glass);
         },
     };
 }

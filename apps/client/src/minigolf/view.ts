@@ -13,6 +13,7 @@ import { Labels } from './labels.ts';
 import { LANE_UP } from './build.ts';
 import { mini, controls } from './store.ts';
 import { buildHole } from './build.ts';
+import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
 import type { Hole } from './course.ts';
 import { BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, moverAt, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
@@ -142,7 +143,18 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     const dots = new T.InstancedMesh(new T.SphereGeometry(0.014, 8, 6), new T.MeshBasicMaterial({ color: '#fff8ca' }), 18);
     dots.frustumCulled = false;
     const matrix = new T.Matrix4();
-    scene.add(ball, shadow, stroke, ring, dots);
+    // where something hides the ball it shows through, in its own colour
+    const through = new T.Mesh(ball.geometry, new T.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthFunc: T.GreaterDepth, depthWrite: false, fog: false }));
+    through.scale.setScalar(1.03); through.renderOrder = 4; through.name = 'fx'; ball.name = shadow.name = ring.name = dots.name = stroke.name = 'fx';
+    scene.add(ball, through, shadow, stroke, ring, dots);
+    /** How far the camera behind the ball has gone up over it (0..1), where it should be, and when that was last looked at: something stands between. */
+    let over = 0, rise = 0, looked = -1, clearFor = 0;
+    const seen = new T.Vector3(), up1 = new T.Vector3();
+    const back = (k: number, out: T.Vector3, height: number, behind: number) => out.set(followX, followZ + height + 1.7 * k, -followY + behind * (1 - 0.72 * k));
+    const free = (k: number, height: number, behind: number) => {
+        back(k, up1, height, behind);
+        return [-0.7, 0.7].some((a) => !between(scene, seen.set(followX + a * BALL_R, followZ + BALL_R * 1.5, -followY), up1));
+    };
     const restore = showRoom(gl, town, scene, camera, 0.86);
 
     const keys = new Map<string, number>(),
@@ -263,6 +275,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             ball.visible = shadow.visible = visible;
             ball.position.set(x, z + BALL_R, -y);
             ball.material.color.set(colour);
+            through.visible = visible && !!h.decks && Math.hypot(x - h.cup[0], y - h.cup[1]) > 0.1; through.position.copy(ball.position); through.material.color.set(colour);
             if (was.distanceToSquared(ball.position) < 0.25) {
                 // it rolls: turned by as far as it went
                 axle.set(ball.position.z - was.z, 0, was.x - ball.position.x);
@@ -337,8 +350,18 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 ease = 1 - Math.exp(-dt * (moment.along ? 16 : 7));
             } else {
                 const push = rolling && !reduced.matches ? 0.18 : 0;
-                eye.set(followX, followZ + (1.88 + lift - 0.66 * near) * zoom, -followY + (2.86 + lift - 2.1 * near - push) * zoom);
-                pivot.set(followX, followZ, -followY - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom);
+                const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + lift - 2.1 * near - push) * zoom;
+                // now and then: is the ball seen from there? Up over what hides it, and down again when it has been free a while
+                if (h.decks && (looked < 0 || Math.abs(t - looked) > 0.15)) {
+                    looked = t;
+                    scene.updateMatrixWorld();
+                    const best = [0, 0.5, 1].find((k) => free(k, height, behind)) ?? 1;
+                    clearFor = best < rise ? clearFor + 1 : 0;
+                    if (best > rise || clearFor > 4) { rise = best; clearFor = 0; }
+                }
+                over = fresh || reduced.matches ? rise : damp(over, rise, 5, dt);
+                back(over, eye, height, behind);
+                pivot.set(followX, followZ, -followY - (1.76 + lift * 0.63 - 1.63 * near - push) * zoom * (1 - 0.75 * over));
                 if (flying >= 0) {
                     flying += dt;
                     if (flying >= whole) flying = -1;
