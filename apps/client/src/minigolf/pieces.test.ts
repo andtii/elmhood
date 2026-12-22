@@ -95,6 +95,9 @@ describe('floors that lean, rock, and come and go', () => {
         const w = { ...h, winds: true };
         expect(setup(w, 0, 0.5).aim).toBeCloseTo(0, 6);
         expect(setup(w, 0, 3).aim).toBeCloseTo(Math.PI / 2, 6); expect(setup(w, 1.6, 3).aim).toBeCloseTo(0, 6);
+        // a bridge that has come down and stays is the way: straight over it to the cup
+        const b: Hole = { ...w, keeps: ['b'], decks: [...w.decks!, { id: 'b', ring: [[0.3, 2.7], [1.9, 5.3], [1.3, 6.3], [-0.5, 3.6]], when: { on: 'b' } }] };
+        expect(setup(b, 0, 3).aim).toBeCloseTo(Math.PI / 2, 6); expect(setup(b, 0, 3, 64).aim).toBeCloseTo(Math.atan2(1.6, 3), 6);
         // from below the slope the strength it suggests takes the ball up
         const s = setup(w, 1.6, 3.4); expect(shoot(w, 1.6, 3.4, s.aim, speedOf(s.power), 0).holed).toBe(true);
     });
