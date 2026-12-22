@@ -141,11 +141,11 @@ function physicsFile(): Plugin {
  * at the lowest priority once the title screen is drawn: not run until the player walks in. Build only.
  */
 function prefetchGame(): Plugin {
-    let base = '/';
+    let base = '/', whole = false;
     return {
         name: 'elmhood:prefetch-game',
         apply: 'build',
-        configResolved(c) { base = c.base; },
+        configResolved(c) { base = c.base; whole = c.build.minify === false; },
         transformIndexHtml: {
             order: 'post',
             handler(_html, ctx) {
@@ -155,7 +155,8 @@ function prefetchGame(): Plugin {
                 const chunks: ChunkInfo[] = Object.values(ctx.bundle).flatMap((o) => o.type === 'chunk'
                     ? [{ fileName: o.fileName, facadeModuleId: o.facadeModuleId, modules: o.moduleIds, imports: o.imports, css: [...(o.viteMetadata?.importedCss ?? [])],
                         assets: o.facadeModuleId?.replace(/\\/g, '/').endsWith(PHYSICS) ? [...(o.viteMetadata?.importedAssets ?? [])] : [] }] : []);
-                weighStart(ctx.bundle, chunks, ctx.chunk.fileName);
+                // (one with its names whole, for a profile, weighs twice as much and nobody downloads it)
+                if (!whole) weighStart(ctx.bundle, chunks, ctx.chunk.fileName);
                 // a list for start/load.ts, which fetches them once the title screen is drawn (not before: they would
                 // share the line with what the title screen needs)
                 const files = prefetchList(chunks, ctx.chunk.fileName, ['src/Game.tsx', PHYSICS]).map((f) => base + f);
