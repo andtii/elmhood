@@ -16,6 +16,7 @@ import { makeFigureAnimator, type Expression } from './animate.ts';
 import type { CharacterLook } from './look.ts';
 import type { Costume } from './costume.ts';
 import { TrackGear } from '../elljus/gear.ts';
+import { Phone } from '../selfie/gear.ts';
 import { SkateGear } from '../skating/gear.ts';
 import { SledGear } from '../sledding/gear.ts';
 import { Torch } from '../flashlight/gear.ts';
@@ -41,6 +42,7 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
     let skates: SkateGear | null = null;        // made the first time the figure skates
     let pulka: SledGear | null = null;          // made the first time the figure sleds
     let lastY = NaN, rise = 0;                  // how fast it goes up, smoothed (its arms on a trampoline)
+    let held: Phone | null = null;              // made the first time the figure takes a selfie
     let torch: Torch | null = null;             // made the first time the figure lights one
     const update = (dt: number, speed: number, a: string, dir?: number) => {
         if (dt > 0) { const v = (g.position.y - lastY) / dt; rise += ((Math.abs(v) < 20 ? v : 0) - rise) * Math.min(1, dt * 15); lastY = g.position.y; }
@@ -67,6 +69,9 @@ export function makeKullerAvatar(look: CharacterLook, name?: string, seed = 0, c
         if (anim.expression !== e) anim.setExpression(e);
         anim.update(dt, speed, a, dir, rise);
         const tp = anim.track;
+        // (our own, without a name over it, is seen from the phone itself)
+        const selfie = a === 'selfie' && !!name;
+        if (held || selfie) (held ??= new Phone(fig.bones[FB.handR], fig.dims.k)).show(selfie);
         if (gear || tp.jog > 0.01 || tp.ski > 0.01) (gear ??= new TrackGear(fig.bones, fig.dims)).update(tp);
         if (skates || tp.skate > 0.01) (skates ??= new SkateGear(fig.bones, fig.dims, seed)).update(tp, dt, speed);
         if (pulka || tp.sled > 0.01) (pulka ??= new SledGear(fig.bones, fig.dims)).update(tp.sled);

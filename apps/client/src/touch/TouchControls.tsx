@@ -7,6 +7,7 @@ import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { touch } from './input.ts';
 import { toggleMic, voiceHud } from '../voice/mic.ts';
+import { selfie } from '../selfie/state.ts';
 import { toggleWheel } from '../emotes/state.ts';
 import { bikeUi } from '../bikes/ui.ts';
 import { Icon } from '../hud/icons.tsx';
@@ -24,7 +25,7 @@ export const TouchControls = component((ctx) => {
 
     // seen from outside the bus or the train (rideview/) all of the screen looks around, and two fingers zoom
     let pinchId = -1, qx = 0, qy = 0;
-    const aiming = () => golfAiming() || rideView.on;
+    const aiming = () => golfAiming() || rideView.on || selfie.on;
     const drop = () => { stickId = -1; ui.stick = false; touch.moveX = 0; touch.moveY = 0; };
     const down = (e: PointerEvent) => {
         if (e.pointerType === 'mouse' && (e.button !== 0 || !golfAiming())) return;

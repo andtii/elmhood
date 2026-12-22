@@ -1,0 +1,15 @@
+/* A selfie: the picture's edges, the countdown and the button while one aims; then the card. */
+.selfie { position: absolute; inset: 0; pointer-events: none; font-family: Nunito, system-ui, sans-serif; color: #F6EFE4; }
+.selfie-frame { position: absolute; box-sizing: border-box; border: 3px solid #FBF7EF; border-radius: 14px; box-shadow: 0 0 0 100vmax #1f243366; clip-path: inset(-100vmax); }
+.selfie-count { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font: 600 min(30vh, 200px)/1 Fredoka, Nunito, sans-serif; text-shadow: 0 4px 24px #0008; }
+.selfie-foot { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); }
+.selfie p { margin: 0; padding: 6px 14px; border-radius: 999px; background: #2E3A5Cd9; font-size: 15px; font-weight: 600; text-align: center; }
+.selfie-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; pointer-events: auto; }
+.selfie-btn { min-height: 48px; padding: 0 20px; border: 0; border-radius: 16px; background: #F6EFE4; color: #2E3A5C; font: 600 17px Fredoka, Nunito, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.selfie-btn.main { background: #F2C14E; }
+.selfie-btn:disabled { opacity: 0.5; }
+.selfie-btn kbd { background: #2E3A5C22 !important; }
+.selfie.done { pointer-events: auto; background: #1f2433cc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px; box-sizing: border-box; }
+/* (a finger held on it saves it on a phone) */
+.selfie.done img { max-width: 100%; max-height: calc(100% - 140px); min-height: 0; border-radius: 6px; box-shadow: 0 12px 40px #0008; transform: rotate(-1deg); pointer-events: auto; -webkit-touch-callout: default; user-select: auto; }
+.selfie-note { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); padding: 8px 16px; border-radius: 14px; background: #2E3A5Ce6; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; max-width: calc(100vw - 24px); }

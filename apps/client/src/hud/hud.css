@@ -103,7 +103,7 @@
 .hud.calm .hud-tr > *, .hud.calm .hud-tl > * { pointer-events: none; }
 
 /* photo mode: nothing but a way back, which fades */
-.hud.photo > :not(.photo-exit) { display: none !important; }
+.hud.photo > :not(.photo-exit):not(.selfie) { display: none !important; }
 .photo-exit { position: absolute; top: var(--edge-t); right: var(--edge-r); width: auto !important; padding: 0 12px !important; animation: photo-exit 4s forwards; }
 .photo-exit:hover { animation: none; opacity: 1; }
 @keyframes photo-exit { 0%, 50% { opacity: 1; } 100% { opacity: 0.25; } }
