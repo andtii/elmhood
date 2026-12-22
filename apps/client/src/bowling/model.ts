@@ -58,16 +58,7 @@ export function buildLane(length: number, n: number): { geo: BufferGeometry; bed
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d')!;
     for (let i = 0; i < 39; i++) { g.fillStyle = i % 3 === 0 ? '#e2c08c' : i % 3 === 1 ? '#dcb683' : '#e7c895'; g.fillRect((i * W) / 39, 0, W / 39 + 1, H); }
-    const yAt = (e: number) => H - (e / BOWL_PIT) * H;   // e metres past the foul line
-    g.fillStyle = '#3a2a1a';
-    for (let i = 1; i <= 5; i++) {
-        const x = W / 2 + ((i - 3) * W) / 6.5;
-        g.beginPath(); g.arc(x, yAt(2.1), 1.6, 0, Math.PI * 2); g.fill();
-    }
-    for (let i = 0; i < 7; i++) {
-        const x = W / 2 + ((i - 3) * W) / 8, y = yAt(4.6 + Math.abs(i - 3) * 0.3);
-        g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 2.5, y + 3); g.lineTo(x - 2.5, y + 3); g.closePath(); g.fill();
-    }
+    laneMarks(g, W, H);
     const tex = new CanvasTexture(cv);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = 4;
@@ -237,4 +228,17 @@ export class Screen {
         this.tex.needsUpdate = true;
     }
     dispose() { this.mesh.geometry.dispose(); (this.mesh.material as MeshBasicMaterial).dispose(); this.tex.dispose(); }
+}
+
+export function laneMarks(g: CanvasRenderingContext2D, W: number, H: number) {
+    const yAt = (e: number) => H - (e / BOWL_PIT) * H;   // e metres past the foul line
+    g.fillStyle = '#3a2a1a';
+    for (let i = 1; i <= 5; i++) {
+        const x = W / 2 + ((i - 3) * W) / 6.5;
+        g.beginPath(); g.arc(x, yAt(2.1), W / 64 * 1.6, 0, Math.PI * 2); g.fill();
+    }
+    for (let i = 0; i < 7; i++) {
+        const x = W / 2 + ((i - 3) * W) / 8, y = yAt(4.6 + Math.abs(i - 3) * 0.3);
+        g.beginPath(); g.moveTo(x, y - H * .009); g.lineTo(x + W * .039, y + H * .003); g.lineTo(x - W * .039, y + H * .003); g.closePath(); g.fill();
+    }
 }

@@ -1,9 +1,9 @@
 // Bowling's sounds, made on the spot (no files): the ball's rumble down the lane, the crash of the
-// pins, a ball into the gutter or the pit, a little fanfare on a strike, and the hall's murmur (far
+// pins, a ball into the gutter or the pit, a low roll on a strike, and the hall's murmur (far
 // pins, voices) while one is in it. Through the soundscape's bus (section 26), as pool's (pool/sound.ts).
 import { ambienceBus } from '../ambience/bus.ts';
 import { Rumble } from '../ambience/rumble.ts';
-import { whiteNoise } from '../ambience/synth.ts';
+import { whiteNoise, synth } from '../ambience/synth.ts';
 
 let lastAt = 0, inFrame = 0;
 
@@ -27,17 +27,7 @@ function burst(freq: number, len: number, gain: number, q: number, type: BiquadF
     n.start(now, Math.random()); n.stop(now + len + 0.02);
 }
 
-function note(freq: number, at: number, len: number, gain: number) {
-    const { ac, master } = ambienceBus();
-    if (ac.state !== 'running') return;
-    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g).connect(master);
-    o.start(t); o.stop(t + len + 0.02);
-}
+const { tone, hiss } = synth({ tone: .005, hiss: .012 });
 
 /** The hall's murmur: low voices and, now and then, pins falling on a lane far off. */
 class Murmur {
@@ -79,8 +69,7 @@ export const bowlSounds = {
     thud(g = 1) { burst(110, 0.25, 0.1 * g, 1, 'lowpass'); },
     /** off a bumper */
     bump(g = 1) { burst(600, 0.08, 0.08 * g, 2); },
-    /** a strike: a rising little fanfare */
-    strike(g = 1) { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.35, 0.07 * g)); },
-    /** a spare: two notes */
-    spare(g = 1) { [659, 988].forEach((f, i) => note(f, i * 0.1, 0.3, 0.06 * g)); },
+    strike(g = 1) { tone(108,.62,.18*g,'sine',0,.42); hiss(.72,.18*g,240,.7); },
+    close() { tone(415,.17,.045,'triangle',0,.73); },
+    spare(g = 1) { tone(659,.3,.06*g); tone(988,.3,.06*g,'sine',.1); },
 };
