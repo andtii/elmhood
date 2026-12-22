@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { GenBuilding, GenTile, SeenBalcony, SeenDormer, SeenSolar } from './types.ts';
+import type { GenBuilding, GenTile, SeenBalcony, SeenDormer, SeenSides, SeenSolar } from './types.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -74,6 +74,11 @@ export type TileLook = {
   bay?: boolean;
   /** the gables' boards over walls of brick or render, '#rrggbb'; false: the gables are as the walls */
   gable?: string | false;
+  /** the boards in the gables stand or lie, where they don't run as the walls' do */
+  gableBoards?: 'standing' | 'lying';
+  /** walls that are of another colour or material than the rest (`walls` left out: of the same), by the side they are on as seen from the street, a
+   *  gable with its whole triangle (needs `front`) */
+  sides?: SeenSides;
   /** two garage doors side by side, or one as wide as two cars ('wide'); one where there is no room for them */
   garageDoors?: 1 | 2 | 'wide';
   /** a carport the outline lacks, at that end of the house as seen from the street (left out where something stands there), or
@@ -193,6 +198,8 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.garage !== undefined) o.garageDoor = l.garage || '';
     if (l.garageSide) o.garageSide = l.garageSide;
     if (l.gable !== undefined) o.gableColour = l.gable || '';
+    if (l.gableBoards) o.gableBoards = l.gableBoards;
+    if (l.sides) o.sides = l.sides;
     if (l.bay !== undefined) o.bayWindow = l.bay;
     if (l.garageDoors) o.garageDoors = l.garageDoors;
     if (l.carport) o.carport = l.carport;

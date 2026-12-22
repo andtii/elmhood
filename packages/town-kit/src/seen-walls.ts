@@ -78,6 +78,20 @@ export function namedWalls(b: GenBuilding, walls: readonly Edge[]): Partial<Reco
   return out;
 }
 
+/** The walls that look another way than the rest of the house (looks.ts `sides`), by their edge: which of its sides' words holds for each. */
+export function sidesSaid(b: GenBuilding): Map<number, NonNullable<NonNullable<GenBuilding['sides']>[WallName]>> {
+  const out: ReturnType<typeof sidesSaid> = new Map();
+  if (!b.sides) return out;
+  const walls = wallsOf(NOTHING, b);
+  for (const [side, turn] of Object.entries(SIDES) as [keyof typeof SIDES, number][]) {
+    const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), back = b.sides[`${side}2`], own = b.sides[side];
+    if (!own && !back) continue;
+    const facing = walls.filter((e) => e.w.n[0] * x + e.w.n[2] * z > 0.8), far = (e: Edge) => { const [px, , pz] = e.w.at(0, 0); return px * x + pz * z; }, most = Math.max(...facing.map(far));
+    for (const e of facing) { const said = most - far(e) > 0.6 && back || own; if (said) out.set(e.i, said); }
+  }
+  return out;
+}
+
 /** Where a house's openings are; none for one nobody has said them of. */
 export function placeOpenings(m: MeshBuilder, b: GenBuilding): Placed[] {
   if (!b.openings) return [];
