@@ -104,7 +104,8 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
     const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), way = frontage(f, near, sides, ring);
     const strip = (p: XZ, q: XZ, w: number, kind: Strip['kind'], paving: Paving) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.strips.push({ a: p, b: q, w, kind, v: 0, paving, laid: true }); };
     /** So far in from the street's edge at `a`, and farther where its pavement is in the way of something `r` deep each way. */
-    const behind = (a: number, back: number, r: number): XZ => { while (back < 4 && sides.into(...f.at(a, way!.out(a) - back), r)) back += 0.2; return f.at(a, way!.out(a) - back); };
+    const clear = (a: number, back: number, r: number): number => { while (back < 4 && sides.into(...f.at(a, way!.out(a) - back), r)) back += 0.2; return back; };
+    const behind = (a: number, back: number, r: number): XZ => f.at(a, way!.out(a) - clear(a, back, r));
     const row = (kind: 'stone' | 'bush' | 'flowers', a0: number, a1: number, high: number, back: number) => out.things.push(...rowOf(kind, a0, a1, high, (a, k) => behind(a, back + 0.15 * k, high / 2), yaw, r));
     // a door in a side wall: one goes a step out of it, then along the house
     const beside = door.nx * f.nx + door.nz * f.nz < 0.7, step: XZ = beside ? [door.x + door.nx * 1.2, door.z + door.nz * 1.2] : [door.x, door.z];
@@ -115,8 +116,8 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         /** A hedge, fence or wall along it, `o` metres in from where the street's edge lets it stand. */
         const along = (line: NonNullable<ReturnType<typeof barrier>>, o: number) => {
             const thick = halfThick(line), n = Math.max(1, Math.ceil((a1 - a0) / 3));
-            // off the street, and behind its pavement where it has one
-            const at = (a: number) => behind(a, thick + 0.25 + o, thick);
+            // off the street, and behind its pavement where it has one; what stands behind another thing is as far behind it there
+            const at = (a: number) => f.at(a, way.out(a) - clear(a, thick + 0.25, thick) - o);
             for (let i = 0; i < n; i++) out.fences.push({ ...line, laid: true, v: r('fv'), pts: [at(a0 + ((a1 - a0) * i) / n), at(a0 + ((a1 - a0) * (i + 1)) / n)] });
         };
         if (line) along(line, 0);
@@ -135,7 +136,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
                 // (a lane that goes by the house stops beside its front, or at the door in that side; what stands behind the plot is a neighbour's)
                 if (it.deep === undefined && (o <= -39 || !inRing(ring, ...f.at(a, o)))) o = Math.min(top - 1, beside && a < 0 === dA < 0 && (a < 0 || a > f.wide) ? dO - 1 : -1);
                 lanes.push({ a, o0: o, o1: top });
-                strip(f.at(a, o), f.at(a, top + UNDER), w + 0.04, 'drive', it.drive);
+                strip(f.at(a, o), f.at(a, top + UNDER), w + 0.2, 'drive', it.drive);
             }
         } else if ('path' in it) {
             const a = (a0 + a1) / 2, w = Math.min(1.6, Math.max(1, it.m)), from = f.at(a, way.out(a) + UNDER);

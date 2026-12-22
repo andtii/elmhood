@@ -128,6 +128,10 @@ describe('the garden before it', () => {
         expect(z('fence') - z('hedge')).toBeGreaterThan(0.3);
         expect(z('fence') - z('hedge')).toBeLessThan(1.2);
         expect(g.fences.find((f) => f.kind === 'fence' && f.laid)!.type).toBe('rails');
+        // (behind a pavement too: the hedge's front stays behind the rails)
+        const t = tile(seen({ garden: { street: [{ fence: 0.8, rails: true, behind: 1.1, m: 1 }] } })), paved = planGardens({ ...t, roads: t.roads.map((r) => ({ ...r, sidewalk: 'both' as const })) })[0]!;
+        const out = (k: string) => Math.max(...paved.fences.filter((f) => f.kind === k && f.pts[0]![1] > 15).map((f) => f.pts[0]![1]));
+        expect(out('fence') - out('hedge')).toBeGreaterThan(0.55);
     });
     it('lies along the street, wherever the front door is', () => {
         const garden = { street: [{ fence: 0.9, m: 8 }, { path: 'slabs', m: 1.5 }, { drive: 'asphalt', m: 4 }] } as const, openings = { right: [{ at: 7, w: 0.9, h: 2, kind: 'door' }] } as const;
