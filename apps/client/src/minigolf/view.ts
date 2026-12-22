@@ -389,15 +389,14 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 if (h.decks && looked < 0) {
                     looked = t;
                     scene.updateMatrixWorld();
-                    settle(STEPS.find((k) => EDGES.every((e) => sees(k, e, height, behind))) ?? 1);
+                    settle(STEPS.find((k) => EDGES.some((e) => sees(k, e, height, behind))) ?? 1);
                 } else if (h.decks && (step >= 0 || Math.abs(t - looked) > 0.15)) {
                     looked = t;
                     step = Math.max(0, step);
                     const k = STEPS[step >> 1]!;
                     // higher than the highest it can't go: no need to look
                     if (k === 1) settle(1);
-                    else if (!sees(k, EDGES[step & 1]!, height, behind)) step = (step | 1) + 1;
-                    else if (step & 1) settle(k);
+                    else if (sees(k, EDGES[step & 1]!, height, behind)) settle(k);
                     else step++;
                 }
                 over = fresh || reduced.matches ? rise : damp(over, rise, 5, dt);
