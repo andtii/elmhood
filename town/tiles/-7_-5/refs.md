@@ -31,13 +31,20 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
 
 ## Seen elsewhere
 
-- **Falkstigen** was built house by house: brick, wood or render, most with their long side to the street, one hipped.
-- **Ljungvägen**: brick, a storey and a half, two of them with a wide shed dormer or white gables.
-- Garage doors where they were seen, in the wing or in the front wall itself (`garageSide`).
-- **436** has no garage in the house (May 2026): the door is in a building of its own to its right (`lm-16758_11976`), of black-grey
-  standing boards with a brown gabled roof, a side door and the garage door towards the street.
-- **479** has its garage at the left end, and a lean-to carport on that gable (May 2026); the shed behind (`lm-15388_10427`) is of
-  dark brown wood with a grey roof.
+- **Falkstigen and the west end of Ljungvägen, house by house** (Street View, May 2026). Built one by one: brick, wood or render, most with their long side to the street, one hipped.
+  Windows, doors, eaves, plinths and what stands along the street are as seen; metres by eye against the map's widths, some ±0.3.
+  - **435** the gable to the street, white boards in it and along its north side, a chimney, trees and bushes, an asphalt drive. **436** four panes together, a door of brown wood
+    with railings, rhododendrons; its garage is a building of its own to its right (`lm-16758_11976`), of black-grey standing boards.
+  - **437** hipped, two chimneys, a wide window of four panes, cellar windows, a hedge on boulders all along. **438** red boards over red-brown brick, the front door in a recess,
+    a garage door and an open carport in the wing, awnings, a block wall. **439** red awnings, the door in a recess, a gravel bed with bushes.
+  - **440** a black dormer, white garage and door, a carport between, a low block wall. **441** black all over, five panes together, cellar windows, a pale garage door. **442** grey
+    boards over orange-red brick, a clipped hedge, a dark red tree. **443** rendered, a porch on posts, an open carport, a deck with a screen.
+  - **445** the gable to the street with a balcony in it, pale boards along its side, two red-brown doors. **444** its double garage: dark brick, white doors, boards in the gable.
+  - **478** green boards over orange-red brick, two-leaved garage doors in the lower part, a hedge on a low wall. **479** white, a wide white dormer, two roof windows, the garage and
+    an open carport at its left end, an iron fence on a block wall; the shed behind (`lm-15388_10427`) is of dark brown wood with a grey roof. **480** white boards in the gable, a white
+    balcony, a grey-blue garage standing back.
+  - The streets: Falkstigen has no pavement and no kerb, tall lamps on its east side, a round turning place in the south; Ljungvägen an asphalt pavement with a kerb on its south side,
+    a turning loop round a grass island.
 
 ## Guessed
 
@@ -55,5 +62,11 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
   isn't drawn: the outline leaves the roof too low at that place.
 - Behind the houses stand birches in life and mostly spruces here: the map's wood has no kinds of trees.
 - Striped awnings have one colour. Railings at steps, dishes and vents aren't drawn.
-- On Falkstigen and Ljungvägen the gardens are the generated ones, balconies in a gable and walls of two materials aren't drawn,
-  and the garage of …441, which stands back from the front, isn't either.
+- **435** and **437** have a brick garage beside the house which isn't on the map: not drawn.
+- **435**: the back half of its north side is dark brown boards in life, white here; its ground floor to the street stands behind that garage. **445**: a metre of brick under the boards of its side.
+- The garages of **440**, **441**, **443** and **479** lie inside the map's outline, further back and with a gable of their own; here they have a flat roof in line with the house.
+  The left end of **479** is of boards, here as the rest. **445**'s brick wall with an arch to its garage isn't drawn.
+- **438**: the ground rises some 1.5 m behind it, so its gutter hangs 0.3 m higher here than it looked. **445**: the glass door behind the balcony is lower than in life, to fit under the roof.
+- **439**'s balcony is in its south gable, where along it wasn't seen. **479**'s solar panels couldn't be counted and aren't drawn. The two low black fences of cut-out boards at **437**'s
+  steps are plain railings here.
+- The backs of all fourteen weren't seen, nor most of their sides.
