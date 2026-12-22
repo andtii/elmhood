@@ -109,6 +109,7 @@ import { Props } from './physics/props/Props.tsx';
 import { ParkedCars } from './parking/ParkedCars.tsx';
 import { ParkedColliders } from './parking/ParkedColliders.tsx';
 import { Cars } from './traffic/Cars.tsx';
+import { startTraffic } from './traffic/store.ts';
 import { TaxiBodies } from './taxi/TaxiBodies.tsx';
 import { Trips } from './taxi/Trips.tsx';
 import { TaxiLine, TaxiOffer, TaxiPrompt } from './taxi/TaxiHud.tsx';
@@ -141,6 +142,7 @@ import './bowling/lobby.tsx';
 import './boule/lobby.tsx';
 import { installProbe, ProbeDraw } from './probe.ts';
 import { PROBE } from './physics/debug.ts';
+import { NO_LONGER, stands, whenStanding } from './start/standing.ts';
 import { Halls } from './hall/Halls.tsx';
 import { Elljus } from './elljus/Elljus.tsx';
 import { Rinks } from './skating/Rinks.tsx';
@@ -338,6 +340,39 @@ const Hud = component(() => () => (
     </div>
 ));
 
+/** What the player can do without until they stand (start/standing.ts), in the order they run each frame (the parked cars
+ *  before the traffic, which adds the cars that drive). Each comes by itself: some take long to make. */
+const LATER = [
+    () => <ParkedCars key="ParkedCars" />,
+    () => <Cars key="Cars" />,
+    () => <Trips key="Trips" />,
+    () => <Buses key="Buses" />,
+    () => <BusStops key="BusStops" />,
+    () => <Crossings key="Crossings" />,
+    () => <PlatformSign key="PlatformSign" />,
+    () => <Shops key="Shops" />,
+    () => <Routine key="Routine" />,
+    () => <PlaceTag key="PlaceTag" />,
+    () => <Deer key="Deer" />,
+    () => <Boars key="Boars" />,
+    () => <Rabbits key="Rabbits" />,
+    () => <Moose key="Moose" />,
+    () => <Birds key="Birds" />,
+    () => <Ambience key="Ambience" />,
+    () => <FolkSounds key="FolkSounds" />,
+];
+const Later = component((ctx) => {
+    const s = ctx.signal({ n: 0 });
+    const late = setTimeout(stands, NO_LONGER);
+    ctx.onUnmounted(() => clearTimeout(late));
+    // (the first steps come before them, and they apart: a slow phone has the ground round the player to make too)
+    let next = Infinity;
+    // (the cars' roads are on their way meanwhile, so the street isn't empty for long)
+    whenStanding(() => { next = performance.now() + 1500; startTraffic(); });
+    useFrame(() => { const now = performance.now(); if (now >= next && s.n < LATER.length) { s.n++; next = now + 100; } });
+    return () => <>{LATER.slice(0, s.n).map((make) => make())}</>;
+});
+
 /** The game, once the player has walked in (App.tsx loads this module then). */
 export const Game = component((ctx) => {
     ctx.onUnmounted(listenForCreatorKey());
@@ -420,24 +455,8 @@ export const Game = component((ctx) => {
                     <History />
                     <DiscGolf />
                     <Entrances />
-                    <Buses />
-                    <BusStops />
-                    <ParkedCars />
-                    <Cars />
-                    <Trips />
-                    <Crossings />
-                    <PlatformSign />
-                    <Shops />
-                    <Routine />
-                    <PlaceTag />
-                    <Deer />
-                    <Boars />
-                    <Rabbits />
-                    <Moose />
-                    <Birds />
                     <Voice />
-                    <Ambience />
-                    <FolkSounds />
+                    <Later />
                     <Stats />
                     <MeterProbe />
                     {PROBE && <ProbeDraw />}
