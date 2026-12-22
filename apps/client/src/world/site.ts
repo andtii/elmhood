@@ -2,6 +2,7 @@
 // and gardens. Pure.
 import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
 import { isVilla } from '../../../../packages/town-kit/src/house-look.ts';
+import { roomsAsBuildings } from '../../../../packages/town-kit/src/glass-room.ts';
 import { distToLine } from './nature/clearings.ts';
 import { sampleGrid } from './pastEdge.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
@@ -111,7 +112,7 @@ export class Site {
 export function siteOf(t: GenTile, standing: readonly XZ[] = []): Site {
     const part = <T>(l: readonly T[], ring: (it: T) => readonly XZ[]) => l.map((it) => ({ it, box: boxOf(ring(it)) }));
     return new Site(
-        part(t.buildings, (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
+        part([...t.buildings, ...roomsAsBuildings(t.buildings)], (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
         part(t.areas.filter((a) => !OPEN.test(a.kind)), (a) => a.ring), part(t.barriers ?? [], (b) => b.pts),
         part([...t.trees.map(([x, z]): XZ => [x, z]), ...t.props.map((p) => p.p), ...standing], (p) => [p]),
         part(t.rails, (r) => r.pts), t.terrain?.[0],
