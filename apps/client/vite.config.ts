@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join, normalize, resolve, sep } from 'node:path';
@@ -33,6 +34,7 @@ import { privacyPage } from '../../packages/protocol/src/privacy.ts';
 import { renderAll } from '../../tools/scripts/mapimage.ts';
 import { mountainBytes } from '../../tools/scripts/mountainFile.ts';
 import { mapFiles } from '../../tools/scripts/mapCache.ts';
+import { landBytes } from '../../tools/scripts/flygland.ts';
 import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
@@ -89,7 +91,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
+    plugins: [sigx(), mountainFile(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), flygLand(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -423,6 +425,26 @@ function mountainFile(): Plugin {
         configureServer(server) {
             server.middlewares.use(path, (_req, res) => { res.setHeader('content-type', 'application/octet-stream'); res.setHeader('cache-control', 'no-cache'); res.end(made ??= mountainBytes()); });
         },
+    };
+}
+
+/**
+ * The kommun for the flying game (src/flyg/), packed: `virtual:flygland` is its address, a file of the build with its
+ * fingerprint in the name (tools/scripts/flygland.ts). `pnpm dev` makes it the first time it is asked for. Nothing is committed.
+ */
+function flygLand(): Plugin {
+    const id = 'virtual:flygland', path = '/flyg/kommun.bin'; let made: Uint8Array | null = null, build = false;
+    const bytes = () => (made ??= gzipSync(landBytes(root), { level: build ? 9 : 6 }));
+    return {
+        name: 'elmhood:flygland',
+        configResolved(c) { build = c.command === 'build'; },
+        resolveId(s) { return s === id ? `\0${id}` : null; },
+        load(s) {
+            if (s !== `\0${id}`) return null;
+            if (!build) return `export default ${JSON.stringify(path)};`;
+            return `export default import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'asset', name: 'kommun.bin', source: bytes() })};`;
+        },
+        configureServer(server) { server.middlewares.use(path, (_req, res) => { res.setHeader('content-type', 'application/octet-stream'); res.setHeader('cache-control', 'no-cache'); res.end(bytes()); }); },
     };
 }
 

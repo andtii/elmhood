@@ -10,6 +10,12 @@ declare module 'virtual:walknets' {
     export default towns;
 }
 /** The gardens' ways that go on over their tile's edge, by tile (vite.config.ts, `edgeWays`). */
+/** The address of the kommun for the flying game (vite.config.ts `flygLand`). */
+declare module 'virtual:flygland' {
+    const url: string;
+    export default url;
+}
+
 declare module 'virtual:edge-ways' {
     const ways: Record<string, import('./world/gardens/overEdges.ts').Edges>;
     export default ways;
