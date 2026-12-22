@@ -1,8 +1,9 @@
 // Height lookup across all loaded tiles (bilinear over each tile's sample grid, gridHeight.ts).
 import type { GenTile } from '@elmhood/town-kit';
-import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge, tileId, tileOfWorld } from '@elmhood/protocol';
+import { BRIDGES, TILE_SIZE, bridgeHeight, onBridge } from '@elmhood/protocol';
 import { sampleGrid } from './pastEdge.ts';
 import { platformTopIn } from './ground/platformTop.ts';
+import { tileAt } from './tileAt.ts';
 
 const grids = new Map<string, GenTile['terrain'][0]>();
 const tiles = new Map<string, GenTile>();
@@ -10,17 +11,16 @@ const tiles = new Map<string, GenTile>();
 export function registerTerrain(t: GenTile) { grids.set(t.id, t.terrain[0]); tiles.set(t.id, t); }
 export function unregisterTerrain(id: string) { grids.delete(id); tiles.delete(id); }
 /** The loaded tile (x, z) is in, or undefined. */
-export function genTileAt(x: number, z: number): GenTile | undefined { const t = tileOfWorld(x, z); return tiles.get(tileId(t.tx, t.ty)); }
+export function genTileAt(x: number, z: number): GenTile | undefined { return tiles.get(tileAt(x, z)); }
 
 /** The surface of a railway platform at (x, z) in a loaded tile (ground/platforms.ts), else null. */
 export function platformTopAt(x: number, z: number): number | null {
-    const t = tileOfWorld(x, z), tile = tiles.get(tileId(t.tx, t.ty));
+    const tile = tiles.get(tileAt(x, z));
     return tile ? platformTopIn(tile, x, z) : null;
 }
 
 export function heightAt(x: number, z: number): number | null {
-    const t = tileOfWorld(x, z);
-    const g = grids.get(tileId(t.tx, t.ty));
+    const g = grids.get(tileAt(x, z));
     if (!g) return null;
     return sampleGrid(g, x, z);
 }
