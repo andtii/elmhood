@@ -7,6 +7,7 @@ import { watched } from '../version/watch.ts';
 import { keepHere, takeHere } from '../storage.ts';
 import { afterFailure, once } from './once.ts';
 import { aheadLink, gameFiles, inTurn, shouldPrefetch } from './files.ts';
+import { physicsAhead } from './physicsFile.ts';
 
 type GameModule = typeof import('../Game.tsx');
 
@@ -40,7 +41,7 @@ export function prefetchGame(after = 1000): void {
         // the scripts first: the game shows something with them, before the physics engine's binary, the largest, has come
         const [first, last] = inTurn(files);
         let left = first.length;
-        const then = () => { if (--left <= 0) for (const f of last.splice(0)) fetchAhead(f, () => {}); };
+        const then = () => { if (--left <= 0) for (const f of last.splice(0)) physicsAhead(f); };
         for (const f of first) fetchAhead(f, then);
     }, after);
 }

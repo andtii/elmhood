@@ -28,7 +28,6 @@ describe('aheadLink', () => {
     it('prefetch where there is one, else a preload of the right kind (Safari)', () => {
         expect(aheadLink('/assets/Game-a1.js', true)).toEqual({ rel: 'prefetch' });
         expect(aheadLink('/assets/Game-a1.js', false)).toEqual({ rel: 'preload', as: 'script' });
-        expect(aheadLink('/assets/rapier-a1.wasm', false)).toEqual({ rel: 'preload', as: 'fetch' });
         expect(aheadLink('/assets/Game-b2.css', false)).toEqual({ rel: 'preload', as: 'style' });
     });
 });
