@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { look, type Kit } from '../look.ts';
-import { clockOn, into, ready } from '../sim.ts';
+import { into, ready } from '../sim.ts';
 
 const ink = '#16344a', red = '#ee3424', gold = '#ffb215', cream = '#fff2ce', oak = '#ae5834', iron = '#355065';
 
@@ -29,7 +29,7 @@ function platform(k: Kit) {
     for (const s of [-1, 1]) {
         m.block(ink, at(1.02, 4.26 + s * 0.24, 0.905), [1.57, 0.077, 0.57], [-s * 0.48, 0, 0]);
         m.block(cream, at(1.02, 4.26 + s * 0.49, 0.76), [1.59, 0.055, 0.053]);
-        m.add(new T.CylinderGeometry(0.169, 0.169, 3), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.812), [1.52, 0.04, 2.6], [0, 0, Math.PI / 2]);
+        m.add(new T.CylinderGeometry(0.136, 0.136, 3), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.816), [1.52, 0.04, 3.2], [0, 0, -Math.PI / 2]);
     }
     m.block(ink, at(1.02, 4.26, 0.836), [1.35, 0.1, 0.53]);
     m.block('#864030', at(1.49, 4.42, 1), [0.13, 0.38, 0.135]);
@@ -77,6 +77,14 @@ function crossing(k: Kit) {
     for (let i = 0; i < 13; i++) m.block(i % 2 ? '#c59059' : '#dda96d', at(-1.435 + i * 0.115, y, -0.008), [0.111, 0.023, 0.49]);
     for (const s of [-1, 1]) m.block(iron, at(-0.74, y + s * 0.07, 0.005), [1.46, 0.006, 0.024]);
 
+    // Matching arrows: follow the lane or turn right up the little ramp.
+    for (const aim of [0, k.hole.ways!.daring[0]!.aim]) for (const d of [1.48, 1.73, 1.98]) {
+        for (const side of [-1, 1]) {
+            const x = k.hole.tee[0] + d * Math.sin(aim) + 0.059 * side * Math.cos(aim);
+            const y = k.hole.tee[1] + d * Math.cos(aim) - 0.059 * side * Math.sin(aim);
+            m.block(aim ? gold : cream, at(x, y, 0.004), [0.155, 0.005, 0.043], [0, -aim - side * 0.6, 0]);
+        }
+    }
     for (const i of [0, 1]) {
         const gate = k.hole.movers![i]!, x = gate.p0[0] - gate.len - gate.r, y = gate.p0[1];
         m.block(ink, at(x - 0.047, y, 0.108), [0.114, 0.391, 0.12]);
@@ -112,9 +120,11 @@ function railway(k: Kit) {
         [2.25, 5.76, 0.21], [2.22, 3.64, 0.19], [2.08, 3.12, 0.19],
         [1.68, 2.9, 0.17], points[0]!,
     ], steel);
+    const lights = viaduct(k, out, home);
     const backAt = r.leaves!.period - r.clock!.on;
     const length = ride.ways[0]!.len;
-    const line = (s: number) => s <= 1 ? out(s) : home((s - 1) * length / 5.65);
+    const backLength = 5.65;
+    const line = (s: number) => s <= 1 ? out(s) : home((s - 1) * length / backLength);
     const engine = k.mover(3, (m, glow) => {
         m.block(red, [0, -0.023, 0], [0.366, 0.094, 0.192]);
         m.add(new T.CylinderGeometry(0.081, 0.081, 0.26, 16), '#166598', [0.054, 0.102, 0], undefined, [0, 0, Math.PI / 2]);
@@ -131,7 +141,7 @@ function railway(k: Kit) {
     }, () => {});
     // At rest the same engine is the fourth mover; both use this one model.
     const truck = k.mover(2, m => {
-        m.block(ink, [0, -0.035, 0.024], [0.349, 0.045, 0.135]);
+        m.block(ink, [0, -0.044, 0], [0.349, 0.029, 0.102]);
     }, () => {});
     const basket = k.part(m => {
         m.block(gold, [0, -0.01, 0], [0.352, 0.02, 0.286]);
@@ -144,10 +154,10 @@ function railway(k: Kit) {
     });
     for (const vehicle of [engine, truck]) {
         const wheels = k.part(m => {
-            for (const x of [-0.128, 0.128]) for (const side of [-1, 1]) {
-                m.add(new T.CylinderGeometry(0.046, 0.046, 0.046, 12), ink, [x, -0.039, side * 0.08], undefined, [Math.PI / 2, 0, 0]);
-                m.oval(red, [x, -0.039, side * 0.104], [0.032, 0.032, 0.009]);
-                m.oval(gold, [x, -0.039, side * 0.112], [0.015, 0.015, 0.006]);
+            for (const x of [-0.146, 0.146]) for (const side of [-1, 1]) {
+                m.add(new T.CylinderGeometry(0.034, 0.034, 0.042, 12), ink, [x, -0.051, side * 0.08], undefined, [Math.PI / 2, 0, 0]);
+                m.oval(red, [x, -0.051, side * 0.104], [0.032, 0.032, 0.009]);
+                m.oval(gold, [x, -0.051, side * 0.112], [0.015, 0.015, 0.006]);
             }
         });
         vehicle.add(wheels);
@@ -157,6 +167,8 @@ function railway(k: Kit) {
         g.position.set(...q.at);
         g.rotation.set(0, Math.atan2(-q.way[2], q.way[0]), Math.asin(q.way[1]), 'YXZ');
     }
+    let previous = -1, puff = -1;
+    const chimney = new T.Vector3();
     k.each(n => {
         const t = into(r.leaves!, n.t), s = k.carried(r.id, t);
         const returning = s === 1;
@@ -164,20 +176,55 @@ function railway(k: Kit) {
         const here = returning ? home(u) : out(s);
         pose(truck, here);
         const ahead = 0.39;
-        pose(engine, returning && (1 - u) * 5.65 < ahead
-            ? out((ahead - (1 - u) * 5.65) / length)
-            : line((returning ? 1 + u * 5.65 / length : s) + ahead / length));
-        basket.rotation.x = -0.62 * Math.max(0, (u - 0.9) * 10, 1 - s * 30) + 1.03 * Math.max(0, Math.min(1, (s - 0.954) * 22, 1 - u * 6));
+        pose(engine, returning && (1 - u) * backLength < ahead
+            ? out((ahead - (1 - u) * backLength) / length)
+            : line((returning ? 1 + u * backLength / length : s) + ahead / length));
+        const loading = Math.max(0, (u - 0.9) * 10, 1 - s * 30);
+        const tip = Math.max(0, Math.min(1, (s - 0.957) * 24, 1 - u * 6));
+        basket.rotation.x = -0.55 * loading + 1.08 * tip;
+        basket.position.y = -0.004 + 0.012 * loading;
+        basket.position.z = 0.05 * tip;
+        lights(u > 0 ? 0 : s);
+        const aboard = n.since >= 0 && n.on(r.id) >= 0 && n.on('express:end') < 0;
+        if (aboard && previous > t) {
+            k.sound.hiss(0.7, 0.18, 2200, 1);
+            for (const f of [440, 554, 660]) {
+                k.sound.tone(f, 0.23, 0.063, 'triangle', 0, 1.07);
+                k.sound.tone(f, 0.65, 0.074, 'triangle', 0.28, 1.12);
+            }
+            k.fx.flash(here.at, '#ffb030', 0.5);
+        }
+        if (aboard && previous < 0.5 && t >= 0.5 && t < 1) k.sound.crossing();
+        previous = t;
+        const beat = Math.floor(t * (u === 1 ? 2 : 7));
+        if (beat !== puff && !n.calm) {
+            chimney.set(0.109, 0.284, 0).applyQuaternion(engine.quaternion).add(engine.position);
+            k.fx.puff(chimney.toArray(), { n: 3, colours: ['#738098', '#869797'], size: 0.141, speed: 0.7, life: 0.63, way: [0, 1, 0] });
+            if (aboard && s > 0 && s < 1) k.sound.hiss(0.105, 0.06, 1100, 1.3);
+        }
+        puff = beat;
     });
-    k.when(r.id, () => k.sound.bell());
+    k.when(r.id, e => {
+        k.sound.bell();
+        k.fx.ring(k.at(e.x, e.y, e.z + 0.02), '#ffe466', 0.3);
+    });
+    k.when('express:end', e => {
+        const at = k.at(e.x, e.y, e.z);
+        k.fx.sparks(at, { colours: ['#ffe970', '#ff9123'], n: 17, speed: 1.3 });
+        k.fx.flash(at, '#ffcd52', 0.6);
+        for (const delay of [0, 0.08, 0.135]) {
+            k.sound.hiss(0.08, 0.16, 3200, 3, delay);
+            k.sound.tone(760 - 1500 * delay, 0.15, 0.135, 'triangle', delay);
+        }
+    });
 }
 
 export default look({
     colours: { felt: '#269775', wall: '#174668', top: '#ffcb56', flag: '#ef3734', sign: '#123555', accent: '#e32e24' },
     rides: { express: { as: 'none' } },
     cuts: [
-        { on: 'express', eye: [0.6, -1.1, 1.06], follow: true, for: 6 },
-        { on: 'express:end', eye: [-0.77, -0.93, 0.84], follow: true, for: 0.8 },
+        { on: 'express', eye: [0.72, -1.22, 1.32], follow: true, for: 6 },
+        { on: 'express:end', eye: [0.8, -0.78, 1.12], follow: true, for: 0.8 },
     ],
     slow: [{ on: 'express:end', for: 0.42, rate: 0.45 }],
     build(k) {
@@ -186,3 +233,67 @@ export default look({
         railway(k);
     },
 });
+
+type Track = ReturnType<Kit['track']>;
+
+// A trestle on the return, high brick piers and a bow of gold under the main span.
+// The main span runs right over the felt, with no foot in the lane.
+function viaduct(k: Kit, out: Track, home: Track) {
+    const m = k.still;
+    function bed(track: Track, a: number, b: number, count: number) {
+        for (let i = 0; i < count; i++) {
+            const u = track(a + (b - a) * i / count).at, v = track(a + (b - a) * (i + 1) / count).at;
+            const dx = v[0] - u[0], dy = v[1] - u[1], dz = v[2] - u[2];
+            const d = Math.hypot(dx, dy, dz);
+            m.block('#934329', [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2 - 0.146, (u[2] + v[2]) / 2],
+                [d + 0.034, 0.092, 0.248], [0, Math.atan2(-dz, dx), Math.asin(dy / d)]);
+        }
+    }
+    bed(out, 0.248, 1, 62);
+    bed(home, 0, 0.942, 47);
+    function pier(track: Track, s: number) {
+        const [x, h, z] = track(s).at;
+        m.block('#b34c31', [x, h / 2 - 0.11, z], [0.178, h - 0.02, 0.178]);
+        m.block(ink, [x, -0.035, z], [0.216, 0.13, 0.216]);
+        m.block('#ffcd8e', [x, h - 0.173, z], [0.212, 0.042, 0.212]);
+    }
+    const piers = [0.298, 0.412, 0.524, 0.887, 0.98];
+    for (const p of piers) pier(out, p);
+    for (let i = 0; i <= 8; i++) pier(home, 0.078 + 0.1 * i);
+    for (let i = 1; i < piers.length; i++) {
+        const a = piers[i - 1]!, b = piers[i]!, n = i === 3 ? 26 : 10;
+        let last: [number, number, number] | null = null;
+        for (let j = 0; j <= n; j++) {
+            const v = j / n, q = out(a + (b - a) * v).at;
+            const base = q[1] - 0.175;
+            q[1] = 0.074 + (base - 0.074) * (1 - (2 * v - 1) ** 2);
+            if (last) m.stick(j % 2 ? '#ee9448' : '#f8cb84', last, q, 0.063);
+            if (j % 2 === 1) m.stick(oak, q, [q[0], base + 0.05, q[2]], 0.032);
+            last = q;
+        }
+    }
+
+    // Open tunnel: a row of ribs with glass between, open on the camera side.
+    for (let i = 0; i < 4; i++) {
+        const [x, h, z] = out(0.365 + 0.032 * i).at;
+        m.block(iron, [x - 0.197, h + 0.039, z], [0.058, 0.374, 0.046]);
+        m.block(iron, [x - 0.081, h - 0.146, z], [0.29, 0.063, 0.049]);
+        m.add(new T.TorusGeometry(0.2, 0.022, 5, 14, Math.PI), i % 2 ? gold : cream, [x, h + 0.222, z]);
+        if (i < 3) {
+            const [nx, nh, nz] = out(0.397 + 0.032 * i).at;
+            m.stick(iron, [x - 0.197, h + 0.2, z], [nx - 0.197, nh + 0.2, nz], 0.024);
+            k.glass.block('#7ecdda', [(x + nx) / 2 - 0.196, (h + nh) / 2 + 0.03, (z + nz) / 2],
+                [0.009, 0.336, Math.hypot(nh - h, nz - z)], [Math.atan2(nh - h, z - nz), 0, 0]);
+        }
+    }
+    const lamps = Array.from({ length: 14 }, (_, i) => {
+        const s = 0.49 + i * 0.037, { at, way } = out(s);
+        at[0] += 0.136 * way[2]; at[2] -= 0.136 * way[0];
+        m.stick(iron, [at[0], at[1] - 0.16, at[2]], at, 0.015);
+        m.oval(gold, at, [0.034, 0.04, 0.034]);
+        return { s, row: k.bulbs([at], { size: 0.173, colours: ['#ffda56'] }) };
+    });
+    return (s: number) => {
+        for (const lamp of lamps) lamp.row.how = s + 0.055 >= lamp.s && s < lamp.s + 0.45 ? 'on' : 'off';
+    };
+}
