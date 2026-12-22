@@ -138,7 +138,8 @@ export class BallSet {
     private per: number;
     private rot: Quaternion[] = [];
     private at: { x: number; y: number; on: boolean }[] = [];
-    private shown: boolean[] = [];
+    private shown = 0;
+    private changed = 0;
     private tex: CanvasTexture;
     private q = new Quaternion();
     private v = new Vector3();
@@ -164,7 +165,6 @@ export class BallSet {
             // a ball starts with its number up and a little turned, so they don't all look alike
             this.rot.push(new Quaternion().setFromAxisAngle(new Vector3(1, 0.3 * (n % 3), 0.2).normalize(), -Math.PI / 2 + n * 0.37));
             this.at.push({ x: 0, y: 0, on: false });
-            this.shown.push(false);
         }
         g.setAttribute('position', new BufferAttribute(this.pos, 3));
         g.setAttribute('normal', new BufferAttribute(this.nor, 3));
@@ -180,6 +180,9 @@ export class BallSet {
     /** Ball n at (x, y) on the table: rolled from where it was by the way it went. */
     set(n: number, x: number, y: number) {
         const a = this.at[n]!;
+        this.shown |= 1 << n;
+        if (a.on && a.x === x && a.y === y) return;
+        this.changed |= 1 << n;
         if (a.on) {
             const dx = x - a.x, dz = y - a.y, d = Math.hypot(dx, dz);
             if (d > 1e-6 && d < 0.5) {
@@ -189,7 +192,6 @@ export class BallSet {
             }
         }
         a.x = x; a.y = y; a.on = true;
-        this.shown[n] = true;
     }
 
     /** Writes this frame's balls into the mesh (call after the `set`s). */
@@ -197,11 +199,15 @@ export class BallSet {
         const p = this.pos, nr = this.nor, per = this.per, v = this.v;
         for (let n = 0; n < 16; n++) {
             const o = n * per * 3, a = this.at[n]!;
-            if (!this.shown[n]) {
+            const bit = 1 << n;
+            if (!(this.shown & bit)) {
+                if (!a.on) continue;
+                this.changed |= bit;
                 a.on = false;
                 for (let i = 0; i < per * 3; i++) { p[o + i] = 0; nr[o + i] = 0; }
                 continue;
             }
+            if (!(this.changed & bit)) continue;
             const q = this.rot[n]!;
             for (let i = 0; i < per; i++) {
                 v.set(this.bp[i * 3]!, this.bp[i * 3 + 1]!, this.bp[i * 3 + 2]!).applyQuaternion(q);
@@ -209,11 +215,14 @@ export class BallSet {
                 v.set(this.bn[i * 3]!, this.bn[i * 3 + 1]!, this.bn[i * 3 + 2]!).applyQuaternion(q);
                 nr[o + i * 3] = v.x; nr[o + i * 3 + 1] = v.y; nr[o + i * 3 + 2] = v.z;
             }
-            this.shown[n] = false;
         }
+        this.shown = 0;
+        if (!this.changed) return false;
+        this.changed = 0;
         const g = this.mesh.geometry;
         g.getAttribute('position').needsUpdate = true;
         g.getAttribute('normal').needsUpdate = true;
+        return true;
     }
 
     dispose() { this.base.dispose(); this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardMaterial).dispose(); this.tex.dispose(); }

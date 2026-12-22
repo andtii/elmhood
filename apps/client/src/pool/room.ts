@@ -176,6 +176,10 @@ function furniture(p: Parts, pub: string, red: boolean) {
     p.scene.add(new T.HemisphereLight(0xffedd9, 0x684b43, 1.25));
     p.scene.environmentIntensity = .38;
     p.batch();
+    for (const child of p.scene.children) {
+        child.updateMatrixWorld(true);
+        child.matrixAutoUpdate = false;
+    }
 }
 
 type Table = { board: Board; balls: BallSet; lines: AimLine; cue: T.Mesh; run: PoolRun | null };
@@ -199,6 +203,7 @@ export function room(gl: T.WebGLRenderer, town: T.Scene, table: Table) {
     ripple.material.depthWrite = false;
     const matrix = new T.Matrix4(), focus = new T.Vector3(), aim = new T.Vector3();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let first = true;
     const restore = showRoom(gl, town, p.scene, cam);
     return {
         hit({ x, y: z, k, v }: PoolRun['hits'][number]) {
@@ -216,18 +221,24 @@ export function room(gl: T.WebGLRenderer, town: T.Scene, table: Table) {
             flash.scale.setScalar(pot ? .36 : jaw ? .25 : .14);
             flash.material.opacity = pot ? 1 : .55;
         },
-        frame(dt: number, spots: PoolSpot[], cx: number, cy: number) {
+        frame(dt: number, spots: PoolSpot[], cx: number, cy: number, moved: boolean) {
             ripple.material.opacity = Math.max(0, ripple.material.opacity - dt * 2.8);
             ripple.visible = ripple.material.opacity > 0;
             if (ripple.visible) ripple.scale.addScalar(dt * 2);
             flash.material.opacity = Math.max(0, flash.material.opacity - dt * 3);
             cue.visible = guide.visible = table.cue.visible;
             cue.position.copy(table.cue.position); cue.quaternion.copy(table.cue.quaternion);
-            let count = 0;
-            for (const s of spots) shadow.setMatrixAt(count++, matrix.makeTranslation(s.x, H + .001, s.y));
-            shadow.count = count; shadow.instanceMatrix.needsUpdate = true;
-            cam.aspect = innerWidth / innerHeight;
-            cam.updateProjectionMatrix();
+            if (first || moved) {
+                let count = 0;
+                for (const s of spots) shadow.setMatrixAt(count++, matrix.makeTranslation(s.x, H + .001, s.y));
+                shadow.count = count; shadow.instanceMatrix.needsUpdate = true;
+            }
+            const aspect = innerWidth / innerHeight;
+            if (first || aspect !== cam.aspect) {
+                cam.aspect = aspect;
+                cam.updateProjectionMatrix();
+            }
+            first = false;
             if (pool.aiming && !pool.top) {
                 cam.up.set(0, 1, 0);
                 cam.position.set(cx - pool.dx * .72, H + .29, cy - pool.dy * .72);

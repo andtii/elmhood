@@ -260,6 +260,7 @@ export const Pool = component((ctx) => {
     const built = new Map<string, Built>();
     // (a Collider reads its args once: the key changes with the floor the table stands on)
     const solids: { id: string; y: number; vertices: Float32Array; indices: Uint32Array }[] = [];
+    let guideCard: PoolCard | null = null, guideX = 0, guideY = 0;
     let meterAt = 0, spaceHeld = false, lastTurn = '';
 
     function build(b: Board): Built {
@@ -423,13 +424,10 @@ export const Pool = component((ctx) => {
                 }
             }
             const r = x.run;
-            if (r) for (const b of r.balls) { if (b.hole < 0) x.balls.set(b.n, b.x, b.y); }
-            else {
-                const aimingHere = pool.aiming && mine && live.built === x;
-                const spots = c ? (aimingHere ? ballsNow(c) : c.balls) : IDLE;
-                for (const s of spots) x.balls.set(s.n, s.x, s.y);
-            }
-            x.balls.commit();
+            const aiming = pool.aiming && live.built === x && !!mine;
+            const spots = r ? r.balls.filter(b => b.hole < 0) : c ? (aiming ? ballsNow(c) : c.balls) : IDLE;
+            for (const s of spots) x.balls.set(s.n, s.x, s.y);
+            const moved = x.balls.commit();
             // my turn, by this table, nothing rolling: X takes the cue
             const rolling = !!r;
             const myTurn = !!mine && !mine.over && mine.board === x.board.id && mine.turn === play.myId;
@@ -437,7 +435,6 @@ export const Pool = component((ctx) => {
             if (myTurn && !rolling && edge < REACH && !pool.aiming) prompt = 'aim';
             if (x === live.built) pool.rolling = rolling;
             // the cue and the aim line, only on my page while I aim
-            const aiming = pool.aiming && live.built === x && !!mine;
             x.cue.visible = aiming;
             // the lamps step aside from my own views from above
             x.bulbs.visible = !(live.built === x && pool.session);
@@ -449,22 +446,28 @@ export const Pool = component((ctx) => {
                 x.cue.position.set(cx - pool.dx * (back + POOL_R) + pool.side * pool.dy * 0.012, BED_Y + POOL_R + pool.spin * 0.012 + 0.004, cy - pool.dy * (back + POOL_R) - pool.side * pool.dx * 0.012);
                 x.cue.rotation.set(0, Math.atan2(-pool.dx, -pool.dy), 0);
                 x.cue.rotateX(-0.06);
-                const a = aimAt(ballsNow(mine!), cx, cy, pool.dx, pool.dy);
-                const segs: number[][] = [[cx, cy, a.gx, a.gy]];
-                const bounce = bank(a, pool.dx, pool.dy);
-                if (bounce) segs.push(bounce);
-                const group = mine!.seats.find(s => s.id === play.myId)?.group ?? 0;
-                const legal = target(a.hit, group, mine!.balls.some(b => poolGroup(b.n) === group));
-                pool.contact = a.hit < 0 ? (bounce ? 'Vall' : 'Mot hålet') : legal ? 'Boll ' + a.hit : 'Fel boll · ' + a.hit;
-                if (a.hit >= 0) {
-                    segs.push([a.gx + a.ox * 2 * POOL_R, a.gy + a.oy * 2 * POOL_R, a.gx + a.ox * 0.35, a.gy + a.oy * 0.35]);
-                    segs.push([a.gx, a.gy, a.gx + a.tx * 0.18, a.gy + a.ty * 0.18]);
+                if (moved || guideCard !== mine || guideX !== pool.dx || guideY !== pool.dy) {
+                    guideCard = mine; guideX = pool.dx; guideY = pool.dy;
+                    const a = aimAt(spots, cx, cy, pool.dx, pool.dy);
+                    const segs: number[][] = [[cx, cy, a.gx, a.gy]];
+                    const bounce = bank(a, pool.dx, pool.dy);
+                    if (bounce) segs.push(bounce);
+                    const group = mine!.seats.find(s => s.id === play.myId)?.group ?? 0;
+                    const legal = target(a.hit, group, mine!.balls.some(b => poolGroup(b.n) === group));
+                    pool.contact = a.hit < 0 ? (bounce ? 'Vall' : 'Mot hålet') : legal ? 'Boll ' + a.hit : 'Fel boll · ' + a.hit;
+                    if (a.hit >= 0) {
+                        segs.push([a.gx + a.ox * 2 * POOL_R, a.gy + a.oy * 2 * POOL_R, a.gx + a.ox * 0.35, a.gy + a.oy * 0.35]);
+                        segs.push([a.gx, a.gy, a.gx + a.tx * 0.18, a.gy + a.ty * 0.18]);
+                    }
+                    x.lines.set(segs, a.hit >= 0 ? [a.gx, a.gy] : null);
                 }
-                x.lines.set(segs, a.hit >= 0 ? [a.gx, a.gy] : null);
-            } else x.lines.hide();
+            } else {
+                if (x === live.built) guideCard = null;
+                x.lines.hide();
+            }
             if (view && x === shown && mine) {
                 const [cx, cy] = cueSpot(mine);
-                view.frame(dt, r ? r.balls.filter(b => b.hole < 0) : aiming ? ballsNow(mine) : mine.balls, cx, cy);
+                view.frame(dt, spots, cx, cy, moved);
             }
         }
         if (pool.prompt !== prompt) pool.prompt = prompt;
