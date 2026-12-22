@@ -1,0 +1,11 @@
+{
+  "title": "Bilarna väntar på bussen",
+  "text": "I Älmhult håller bilarna avstånd till bussen och väntar bakom den vid hållplatsen, i stället för att köra rakt igenom.",
+  "date": "2026-12-22",
+  "at": {
+    "x": 818,
+    "z": -1885,
+    "yaw": -0.46
+  },
+  "kind": "vehicle"
+}

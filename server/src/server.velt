@@ -594,14 +594,15 @@ async function tickLoop(world: shared<Mutex<World>>, matches: shared<Mutex<Match
     const sends: Promise<void>[] = [];
     // the cars before anything is sent: a player's snapshot and cars, handed over one after the other,
     // go to the socket in one write, and the writes cost more than what is in them
-    const pace = out.length > 0 ? roadPace(now) : 1;
-    if (crossings != null && out.length > 0 && now >= closingsAt) {
+    const someone: bool = world.with((w) => w.anybody());
+    const pace = someone ? roadPace(now) : 1;
+    if (crossings != null && someone && now >= closingsAt) {
       closingsAt = now + CLOSINGS_EVERY;
       const closings = closingsNow(crossings, now - REMEMBER);
       buses?.closed(closings);
       world.with((w) => { w.closings = closings; });
     }
-    const onRoad: Spot[] = buses != null && out.length > 0 ? buses.at(now) : [];
+    const onRoad: Spot[] = buses != null && someone ? buses.at(now) : [];
     const cars: CarsOutgoing[] = world.with((w) => w.trafficTick(now, pace, onRoad));
     const carTexts = new Map<i64, string[]>(); // by player, encoded; more than one where towns meet
     for (const c of cars) {

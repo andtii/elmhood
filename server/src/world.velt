@@ -835,6 +835,12 @@ export class World {
     return this.members.has(id);
   }
 
+  /** Whether anybody is in town, a load test's players too. (Not told by the snapshots: one who stands still alone gets
+   *  one every two seconds.) */
+  anybody(): bool {
+    return this.members.size > 0;
+  }
+
   /** How many players are online: a load test's aren't counted. */
   count(): i64 {
     let n: i64 = 0;
