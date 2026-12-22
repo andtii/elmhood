@@ -67,6 +67,9 @@ export class Skater {
     startRun() {
         const site = built.get(SCHOOL);
         if (!site) return;
+        // A replay starts a fresh line even when launched while rolling.
+        loseCombo(this.combo);
+        boardUi.total = 0;
         this.run = new ParkRun(site.park, performance.now());
         boardUi.runPoints = boardUi.marks = boardUi.resultUntil = 0;
         boardUi.seconds = this.run.seconds;
@@ -80,7 +83,9 @@ export class Skater {
         boardUi.runPoints = run.points;
         boardUi.timed = false;
         boardUi.resultUntil = performance.now() + 6500;
-        if (run.points > boardUi.runBest) saveJson(RUN_KEY, boardUi.runBest = run.points);
+        boardUi.runCombo = run.bestCombo;
+        boardUi.newBest = run.points > boardUi.runBest;
+        if (boardUi.newBest) saveJson(RUN_KEY, boardUi.runBest = run.points);
         this.run = undefined;
     }
 
@@ -343,6 +348,8 @@ export class Skater {
     tick(b: PlayerBody, dt: number) {
         const i = this.input, c = b.curr;
         if (this.run) this.clock(c.x, c.y, c.z);
+        else if (boardUi.resultUntil && (i.flip || i.jump || i.pressed ||
+            (performance.now() > boardUi.resultUntil - 5200 && (i.ahead || i.steer)))) boardUi.resultUntil = 0;
         this.look(c.x, c.y, c.z, dt);
         this.pulse = Math.max(0, this.pulse - dt * 3);
         this.turning = Math.max(0, this.turning - dt);
@@ -699,7 +706,7 @@ export class Skater {
         const now = performance.now();
         if (total) {
             if (this.run) {
-                this.run.points += total;
+                this.run.bank(total);
                 boardUi.runPoints = this.run.points;
             }
             if (total >= 1500) { this.pulse = 1; accent(false); }

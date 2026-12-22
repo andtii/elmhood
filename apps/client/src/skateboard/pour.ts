@@ -34,12 +34,19 @@ export function paintSlab(canvas: HTMLCanvasElement | OffscreenCanvas, p: Park) 
     for (const b of TURNS) {
         const x = b.x - x0, z = b.z - z0;
         c.save(); c.translate(x, z); c.scale(1, b.sign);
-        const arc = (r: number, start: number, end: number, ink: string, width: number) => {
+        const arc = (r: number, start: number, end: number, ink: string | CanvasGradient, width: number) => {
             c.beginPath(); c.arc(0, 0, r, start, end); c.strokeStyle = ink; c.lineWidth = width; c.stroke();
         };
         arc(RADIUS, .02, Math.PI - .02, '#644d3625', .85);
-        arc(RADIUS + .54, 0, Math.PI, teal, .17);
-        arc(RADIUS + .74, 0, Math.PI, ochre, .095);
+        // Both ends are at local z = 0. Rub the paint away over the first metre.
+        const worn = (ink: string) => {
+            const fade = c.createLinearGradient(0, 0, 0, 1.1);
+            fade.addColorStop(0, ink + '00');
+            fade.addColorStop(1, ink);
+            return fade;
+        };
+        arc(RADIUS + .54, 0, Math.PI, worn(teal), .17);
+        arc(RADIUS + .74, 0, Math.PI, worn(ochre), .095);
         for (let i = 0; i < 48; i++) {
             const a = random() * 2.6, r = RADIUS + (random() - .5) * .8;
             arc(r, a, a + .52, '#30282427', .023 + random() * .04);

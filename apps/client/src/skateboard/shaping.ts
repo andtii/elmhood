@@ -47,27 +47,37 @@ export function banks(m: MeshBuilder, plane: (x: number, z: number) => number, c
 }
 export { poured, surfaceFor } from './concrete.ts';
 
-/** Enamel spruce cut-outs. One draw for the marks still on the line. */
-export function spruces(park: Park, plane: (x: number, z: number) => number) {
-    const m = new MeshBuilder(), pine = new Color('#004239'), sun = new Color('#ffcb40');
-    for (let i = 0; i < 3; i++) {
-        const y = .37 - .19 * i, r = .2 + i * .06;
-        for (const sign of [-1, 1]) {
-            for (const edge of [true, false]) {
-                const z = sign * (edge ? .01 : .025) * (i + 1), inset = edge ? 0 : .065;
-                m.tri([0, y - inset, z], [-sign * (r - inset), y - .36 + inset / 2, z],
-                    [sign * (r - inset), y - .36 + inset / 2, z], edge ? pine : sun);
-            }
+/** A pine cone with overlapping scales and a twig. One draw for all
+ * remaining targets. The light tips read against the dark core at speed. */
+export function cones(park: Park, plane: (x: number, z: number) => number) {
+    const m = new MeshBuilder(), shell = new Color('#783925'), tip = new Color('#ffcb84');
+    const side = new Color('#c06733'), core = new Color('#3c1f1b');
+    const radii = [0, .13, .2, .245, .26, .245, .19, .09, 0];
+    const point = (angle: number, r: number, y: number): V3 => [Math.cos(angle) * r, y, Math.sin(angle) * r];
+    const step = Math.PI / 4;
+    for (let j = 0; j < radii.length - 1; j++) {
+        const y = -.4 + j * .09;
+        for (let i = 0; i < 8; i++) {
+            const a = step * (i + j * .5), r = radii[j], next = radii[j + 1];
+            const left = point(a - step / 2, next, y + .09);
+            const right = point(a + step / 2, next, y + .09);
+            const bottom = point(a, r, y);
+            const peak = point(a, r + .057, y + .036);
+            m.tri(left, right, peak, side);
+            m.tri(left, peak, bottom, tip);
+            m.tri(bottom, peak, right, shell);
+            m.tri(left, bottom, point(a - step, r, y), core);
         }
     }
+    standingBox(m, 0, 0, .29, .45, .035, .035, 1, 0, core);
     const targets = marks(park);
-    const mesh = new InstancedMesh(m.geometry(), new MeshStandardMaterial({ vertexColors: true, emissive: '#694000' }), targets.length);
+    const mesh = new InstancedMesh(m.geometry(), new MeshStandardMaterial({ vertexColors: true, emissive: '#301509' }), targets.length);
     mesh.frustumCulled = false;
     const matrix = new Matrix4();
     return { mesh, update(mask: number) {
         mesh.count = 0;
         targets.forEach(({ x, z, h }, i) => {
-            if (!(mask & (1 << i))) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(x, plane(x, z) + h, z));
+            if (!(mask & (1 << i))) mesh.setMatrixAt(mesh.count++, matrix.makeRotationZ(-.32).setPosition(x, plane(x, z) + h, z));
         });
         mesh.instanceMatrix.needsUpdate = true;
         mesh.visible = mesh.count > 0;

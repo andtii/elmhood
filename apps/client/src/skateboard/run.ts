@@ -18,6 +18,12 @@ export class ParkRun {
     readonly targets;
     readonly until;
     points = 0;
+    bestCombo = 0;
+
+    bank(total: number) {
+        this.points += total;
+        this.bestCombo = Math.max(this.bestCombo, total);
+    }
     seconds = 120;
     mask = 0;
     gap = false;

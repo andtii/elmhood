@@ -33,6 +33,12 @@ describe('the school circuit', () => {
 });
 
 describe('park runs', () => {
+    it('sums only banked lines and keeps the best combo separately', () => {
+        const run = new ParkRun(school, 0);
+        for (const n of [200, 1250, 400]) run.bank(n);
+        expect([run.points, run.bestCombo]).toEqual([1850, 1250]);
+        expect(new ParkRun(school, 1000).bestCombo).toBe(0);
+    });
     it('uses elapsed time, allowing one final landing with a hard cutoff', () => {
         const run = new ParkRun(school, 3500);
         expect(run.finished(123499, true)).toBe(false);

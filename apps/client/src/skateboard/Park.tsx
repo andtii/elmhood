@@ -193,9 +193,9 @@ export const Skateparks = component((ctx) => {
     const made = new Map<string, Made>();
     let finish: Finish | undefined, waiting = false;
 
-    let trees: ReturnType<Finish['spruces']> | undefined, shown = -1;
+    let targets: ReturnType<Finish['cones']> | undefined, shown = -1;
     const drop = (d: Made) => {
-        if (d.park.id === SCHOOL) { trees?.mesh.dispose(); trees = undefined; shown = -1; }
+        if (d.park.id === SCHOOL) { targets?.mesh.dispose(); targets = undefined; shown = -1; }
         dropCollider(rapier.world, d.collider);
         d.cancel?.();
         d.group.traverse(o => {
@@ -271,16 +271,16 @@ export const Skateparks = component((ctx) => {
     useTimedFrame('skatepark', (_s, dt) => {
         showroom(isOpen('board') ? true : null)?.update(boardUi.selected, boardUi.design, dt);
         skateSounds(dt);
-        if (boardUi.timed && !trees && finish) {
+        if (boardUi.timed && !targets && finish) {
             const site = built.get(SCHOOL);
             if (site) {
-                trees = finish.spruces(site.park, (x, z) => site.slab(x, z)!);
-                made.get(SCHOOL)!.group.add(trees.mesh);
+                targets = finish.cones(site.park, (x, z) => site.slab(x, z)!);
+                made.get(SCHOOL)!.group.add(targets.mesh);
             }
         }
-        if (trees && shown !== (boardUi.timed ? boardUi.marks : -1)) {
+        if (targets && shown !== (boardUi.timed ? boardUi.marks : -1)) {
             shown = boardUi.timed ? boardUi.marks : -1;
-            trees.update(shown);
+            targets.update(shown);
         }
         since += dt;
         if (drawn !== bikes.version || since > 1) { drawn = bikes.version; since = 0; drawBoards(); }

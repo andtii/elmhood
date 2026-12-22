@@ -737,6 +737,13 @@ export const Player = component((ctx) => {
             lookIn = 0;
         }
         bikePress.pressed = false; glidePress.pressed = false; boardPress.pressed = false;
+        if (boardPress.replay) {
+            boardPress.replay = false;
+            if (sk.has && !busy() && !travel.target && performance.now() < boardUi.resultUntil) {
+                if (sk.carrying && afoot()) onBoard(b);
+                if (sk.on) sk.startRun();
+            }
+        }
         if (boardPress.pick) { pickBoard(b, boardPress.pick); boardPress.timed = false; boardPress.pick = ''; lookIn = 0; }
         if (boardPress.alt) { boardPress.alt = false; if (sk.carrying && !linbana.ride) sk.putDown(b, me.yaw, true); lookIn = 0; }
         lookIn -= dt;

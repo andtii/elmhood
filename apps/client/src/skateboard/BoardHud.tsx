@@ -7,7 +7,7 @@ import { where } from '../hud/Corner.tsx';
 import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
-import { closePanel, isOpen } from '../hud/panels.ts';
+import { closePanel, gameKey, isOpen, panels } from '../hud/panels.ts';
 import { hud } from '../state.ts';
 import { PRINTS } from './finishes.ts';
 import { designOf } from './model.ts';
@@ -98,7 +98,7 @@ export const BoardPicker = component((ctx) => {
                 {boardUi.school && <div class="board-goals">
                     <b>Parkåk · Bästa {boardUi.runBest} p</b>
                     <div>{TIERS.join(' / ')} p · Grind {GRIND} m</div>
-                    Hoppa över hela boxen. Ta tre granar vid räcket, trappan och norra rampen.
+                    Hoppa över hela boxen. Ta tre kottar vid räcket, trappan och norra rampen.
                 </div>}
                 <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · ' + (b.flips ? 'F flip · ' : '') + 'Håll G för grepp eller manual · Styr för att variera'}</div>
             </section>
@@ -106,29 +106,66 @@ export const BoardPicker = component((ctx) => {
     };
 });
 
+function goal(label: string, done: boolean) {
+    return <span class={done ? 'met' : ''}>{done && '✓ '}{label}</span>;
+}
+
+function goals() {
+    const n = [1, 2, 4].filter(bit => bit & boardUi.marks).length;
+    return <div class="board-checks">
+        {goal(`Kottar ${n}/3`, n === 3)}
+        {goal('Över boxen', boardUi.gap)}
+        {goal(`Grind ${GRIND} m`, boardUi.long)}
+    </div>;
+}
+
+const replay = () => { boardPress.replay = true; };
+const dismiss = () => { boardUi.resultUntil = 0; };
+const resultVisible = (now: number) => now < boardUi.resultUntil && !panels.open && (boardUi.riding || boardUi.carrying);
+
 /** The trick banner: the latest trick for a moment, the combo while it lasts, its worth after. */
 export const TrickBanner = component((ctx) => {
     const ui = ctx.signal({ now: performance.now() });
     const timer = window.setInterval(() => { if (boardUi.riding || ui.now < boardUi.resultUntil || ui.now - boardUi.totalAt < 4000) ui.now = performance.now(); }, 120);
-    ctx.onUnmounted(() => clearInterval(timer));
+    const key = (e: KeyboardEvent) => {
+        if (!resultVisible(performance.now()) || !gameKey(e)) return;
+        if (e.code === 'Digit5') replay();
+        else if (e.code === 'Escape') dismiss();
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+    };
+    addEventListener('keydown', key, true);
+    ctx.onUnmounted(() => { clearInterval(timer); removeEventListener('keydown', key, true); });
     return () => {
         const move = boardUi.riding ? boardUi.move : '';
         const active = boardUi.riding && boardUi.mult > 0;
         const bail = !move && boardUi.riding && boardUi.trick === 'Aj!' && ui.now - boardUi.bailAt < 950;
         const ended = !move && !active && !bail && ui.now - boardUi.totalAt < 2200 && boardUi.totalAt >= boardUi.trickAt ? boardUi.total : 0;
-        const result = ui.now < boardUi.resultUntil && !isOpen('board');
-        const timed = boardUi.timed || result;
+        if (resultVisible(ui.now)) return (
+            <section class="board-banner board-result" aria-label="Parkåkets resultat" onPointerDown={stop}>
+                <div class="board-summary">
+                    <b>{boardUi.runPoints} p</b>
+                    <strong>{boardUi.newBest ? 'Nytt rekord!' : 'Rekord ' + boardUi.runBest}</strong>
+                    <button aria-label="Stäng" onClick={dismiss}>✕</button>
+                </div>
+                <div>Bästa kombo {boardUi.runCombo} p</div>
+                <div class="board-checks">{TIERS.map(t => goal(t + ' p', boardUi.runPoints >= t))}</div>
+                {goals()}
+                <button class="board-replay" onClick={replay}>{!TOUCH && '5 · '}Åk igen</button>
+            </section>
+        );
+        const timed = boardUi.timed;
         const spot = boardUi.riding && ui.now < boardUi.spotUntil && !timed && !bail ? boardUi.spot : '';
         if (!spot && !timed && !active && !move && !ended && !boardUi.grinding && !bail) return null;
         const full = boardUi.special >= 1;
         return (
             <div class={`board-banner${bail ? ' bail' : ''}${full ? ' charged' : ''}`}>
                 {timed && <div class="board-time">
-                    <div><strong>{result ? 'Slut' : boardUi.seconds ? boardUi.seconds + ' s' : 'Landa!'}</strong>
+                    <div><strong>{boardUi.seconds ? boardUi.seconds + ' s' : 'Landa!'}</strong>
                     {boardUi.runPoints} p
-                    <strong>{result ? 'Bäst ' + boardUi.runBest : 'Mål ' + (TIERS.find(v => v > boardUi.runPoints) ?? '✓')}</strong></div>
-                    <div><span>Granar {[1, 2, 4].filter(bit => bit & boardUi.marks).length}/3</span>
-                    <span>{boardUi.gap ? '✓ ' : ''}Box</span><span>{boardUi.long ? '✓ ' : ''}Grind {GRIND} m</span></div>
+                    <strong>{'Mål ' + (TIERS.find(v => v > boardUi.runPoints) ?? '✓')}</strong></div>
+                    {goals()}
                 </div>}
                 {spot && <span class="board-spot">{spot}{where.text && ' · ' + where.text}</span>}
                 {bail && <b>Aj!</b>}

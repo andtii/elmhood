@@ -13,7 +13,7 @@ export const boardUi = signal({
     alt: false,
     /** boards of each kind in the rack near, and which kinds the rack has */
     school: false, timed: false, seconds: 0, runPoints: 0, runBest: 0, marks: 0,
-    gap: false, long: false, resultUntil: 0,
+    gap: false, long: false, runCombo: 0, newBest: false, resultUntil: 0,
     choices: [] as number[],
     selected: 'skate' as BoardKind, design: 0,
     kinds: [] as BoardKind[],
@@ -31,4 +31,4 @@ export const boardUi = signal({
 });
 
 /** Presses from the HUD, taken by the player's next frame. */
-export const boardPress = { timed: false, pressed: false, alt: false, pick: '' as '' | BoardKind, trick: false, hold: false, pressedHold: false };
+export const boardPress = { replay: false, timed: false, pressed: false, alt: false, pick: '' as '' | BoardKind, trick: false, hold: false, pressedHold: false };
