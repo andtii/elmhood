@@ -6,7 +6,11 @@
 // tile) asks for its shaders first (`shadersFor`). Where the browser can't compile beside the page
 // (perhaps Safari on an iPad: the overlay's report tells, `waits`), they are compiled here, one at a time within the
 // frame's share, instead of all together in the frame that first draws them.
-import { Mesh, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three';
+//
+// Its picture is sent to the graphics card when a thing is first drawn, too: a wall's of signs takes 20 to 70 ms on a slow
+// page, and a tile's buildings show together. So of the large ones that have never been sent one goes a frame, and what
+// else waits for one is drawn a frame or a few later.
+import { Mesh, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 
 type Drawn = Object3D & { isInstancedMesh?: boolean; instanceColor?: unknown; geometry?: Mesh['geometry'] };
 type Renderer = Pick<WebGLRenderer, 'renderBufferDirect' | 'compileAsync' | 'getRenderTarget'>
@@ -24,6 +28,9 @@ export const waits = { n: 0, beside: true, ready: 0, ask: 0, draw: 0 };
 
 /** A shader still not ready after this (ms) is drawn with all the same: better a stall than nothing. */
 const PATIENCE = 4000;
+
+/** A picture of so many pixels is one that takes a while to send. */
+const LARGE = 256 * 1024;
 
 /** What three.js makes different shaders of one material for. */
 const kindOf = (o: Drawn) => (o.isInstancedMesh ? (o.instanceColor ? 3 : 1) : 0) + (o.geometry?.attributes.color?.itemSize === 4 ? 4 : 0);
@@ -51,6 +58,20 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
     /** the ready ones that nothing has been drawn with yet */
     const undrawn = new Set<string>();
     let first = false;
+    /** a large picture has been sent this frame; `free`: as many as there are may go */
+    let sent = false, free = false;
+
+    /** Has `m` a large picture the graphics card hasn't got, and is it not its turn? */
+    const pictureWaits = (m: Material): boolean => {
+        const t = (m as Material & { map?: Texture | null }).map, i = t?.image as { width?: number; height?: number } | null | undefined;
+        if (!t || !i || !gl.properties || t.version === 0 || (i.width ?? 0) * (i.height ?? 0) < LARGE) return false;
+        const had = (gl.properties.get(t) as { __version?: number }).__version;
+        if (had === t.version) return false;
+        // (one that has changed is drawn at once: it can't be left out, but counts as this frame's)
+        if (sent && !free && had === undefined) return true;
+        sent = true;
+        return false;
+    };
 
     const may = (m: Material, o: Drawn): boolean => {
         if ((m as { isShaderMaterial?: boolean }).isShaderMaterial) return true;   // our own, small: the sky
@@ -70,7 +91,7 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
     const mine: typeof direct = function (camera, sc, geometry, material, object, group) {
         // (the shadow map is drawn with no scene, and with small shaders)
         first = false;
-        if ((sc as unknown) !== scene || !ahead.on || may(material, object) || gl.getRenderTarget()) {
+        if ((sc as unknown) !== scene || !ahead.on || gl.getRenderTarget() || (may(material, object) && !pictureWaits(material))) {
             if (!first) { direct.call(gl, camera, sc, geometry, material, object, group); return; }
             const t = now();
             direct.call(gl, camera, sc, geometry, material, object, group);
@@ -82,6 +103,8 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
     const here = (o: Object3D | null) => { for (; o; o = o.parent) if (o === scene) return true; return false; };
     return {
         waiting: () => waiting.size,
+        /** A new frame begins; `hurry`: nobody sees the town yet, so it needn't be spared. */
+        frame(hurry: boolean) { sent = false; free = hurry; },
         /** Starts compiling what waits, for about `ms`: one at least. */
         step(camera: Camera, ms: number) {
             const t0 = now();

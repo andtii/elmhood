@@ -157,3 +157,41 @@ describe('shadersAhead', () => {
         expect(s.it.waiting()).toBe(3);
     });
 });
+
+describe('large pictures', () => {
+    /** The renderer with three.js' memory of what it has sent, and things with a picture of `size` px a side. */
+    function pictured(...sizes: number[]) {
+        const had = new Map<object, { __version?: number }>(), get = (o: object) => had.get(o) ?? had.set(o, {}).get(o)!;
+        const s = made(() => ({ properties: { get } }));
+        const ms = sizes.map((n) => { const t = new Texture({ width: n, height: n }); t.needsUpdate = true; return new Mesh(geo, new MeshStandardMaterial({ map: t })); });
+        s.scene.add(...ms);
+        const all = (hurry = false) => {
+            s.it.frame(hurry);
+            const out = s.frame(...ms);
+            for (const m of out as Mesh<BoxGeometry, MeshStandardMaterial>[]) get(m.material.map!).__version = m.material.map!.version;
+            return out.map((o) => ms.indexOf(o as never));
+        };
+        return { s, ms, all };
+    }
+    it('are sent one a frame, small ones all at once', async () => {
+        const { s, ms, all } = pictured(1024, 1024, 64, 2048, 64);
+        all();
+        s.it.step(camera, 5);
+        for (const c of s.compiled) c.ready();
+        await Promise.resolve();
+        expect(all()).toEqual([0, 2, 4]);
+        expect(all()).toEqual([0, 1, 2, 4]);
+        expect(all()).toEqual([0, 1, 2, 3, 4]);
+        // one painted anew is there all the time
+        ms[0]!.material.map!.needsUpdate = true;
+        expect(all()).toEqual([0, 1, 2, 3, 4]);
+    });
+    it('are sent all together while nobody sees the town yet', async () => {
+        const { s, all } = pictured(1024, 1024, 2048);
+        all(true);
+        s.it.step(camera, 5);
+        for (const c of s.compiled) c.ready();
+        await Promise.resolve();
+        expect(all(true)).toEqual([0, 1, 2]);
+    });
+});

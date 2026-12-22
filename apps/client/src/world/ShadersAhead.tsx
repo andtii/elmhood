@@ -1,4 +1,4 @@
-// Has the town's shaders made beside the game (shadersAhead.ts). First in the canvas.
+// Has the town's shaders made beside the game, and its large pictures sent one a frame (shadersAhead.ts). First in the canvas.
 import { component } from 'sigx';
 import type { Scene, WebGLRenderer } from 'three';
 import { useThree } from '@sigx/three';
@@ -18,7 +18,9 @@ export const ShadersAhead = component((ctx) => {
         if (!three.camera) return;
         // what is in the scene from the start but hidden until there is ground: the player's own figure
         if (first) { first = false; void it.all(three.scene as unknown as Scene); }
-        if (it.waiting()) it.step(three.camera, travel.target || heightAt(me.position.x, me.position.z) == null ? URGENT : SHARE);
+        const hurry = !!travel.target || heightAt(me.position.x, me.position.z) == null;
+        it.frame(hurry);
+        if (it.waiting()) it.step(three.camera, hurry ? URGENT : SHARE);
     });
     setCanvas(it);
     gl.domElement.addEventListener('webglcontextrestored', it.forget);
