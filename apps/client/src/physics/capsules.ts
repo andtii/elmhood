@@ -10,9 +10,6 @@ import { trackVelocity, type Track } from './track.ts';
 
 type Entry = { body: RAPIER.RigidBody; track: Track; y: number; r: number; h: number; seen: boolean };
 
-/** Movers farther than this (m, along x or z) from the player are not worth the crowd maths. */
-const REACH = 3;
-
 export class CapsuleSet<K> {
     private readonly entries = new Map<K, Entry>();
     private readonly at = { x: 0, y: 0, z: 0 };
@@ -51,10 +48,10 @@ export class CapsuleSet<K> {
     }
 
     /** Reports the capsules near the player as movers (movers.ts). */
-    readonly source: MoverSource = (out, n, x, z) => {
+    readonly source: MoverSource = (out, n, x, z, reach) => {
         for (const e of this.entries.values()) {
             const k = e.track;
-            if (Math.abs(k.x - x) > REACH || Math.abs(k.z - z) > REACH) continue;
+            if (Math.abs(k.x - x) > reach || Math.abs(k.z - z) > reach) continue;
             const m = slot(out, n++);
             m.x = k.x; m.y = e.y; m.z = k.z;
             m.vx = k.vx; m.vz = k.vz;

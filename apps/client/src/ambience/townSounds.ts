@@ -26,6 +26,7 @@ import type { Place } from './sense.ts';
 import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts';
 import { RARE, rareOf } from '../traffic/rare.ts';
 import { boats } from '../boat/riding.ts';
+import { taxis } from '../taxi/taxis.ts';
 import { BOAT_EAR, RARE_EAR, boatSound, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
@@ -86,6 +87,17 @@ export class TownSounds {
     private cars(t: number) {
         const view = traffic.view, near = this.near;
         let sum = 0, n = 0;
+        /** The CARS nearest, in order. */
+        const one = (id: number, d: number, x: number, z: number, v: number) => {
+            if (d > 55) return;
+            let i = Math.min(n, CARS - 1);
+            if (n >= CARS && near[i]!.d <= d) return;
+            const slot = near[i] ??= { key: '', d: 0, x: 0, z: 0, v: 0 };
+            while (i > 0 && near[i - 1]!.d > d) { near[i] = near[i - 1]!; i--; }
+            near[i] = slot;
+            slot.key = `car${id}`; slot.d = d; slot.x = x; slot.z = z; slot.v = v;
+            n = Math.min(CARS, n + 1);
+        };
         if (view) for (const id of view.cars.keys()) {
             if (!view.pose(id, t, this.car)) continue;
             const { x, z, v } = this.car, d = Math.hypot(x - me.position.x, z - me.position.z);
@@ -96,15 +108,13 @@ export class TownSounds {
                 const kind = RARE[rare]!.sound, s = rareSound(kind, d, v);
                 this.engine.move(`rare${id}`, kind, s.gain, this.pan(x, z), s.bright);
             }
-            if (d > 55) continue;
-            // the CARS nearest, in order
-            let i = Math.min(n, CARS - 1);
-            if (n >= CARS && near[i]!.d <= d) continue;
-            const slot = near[i] ??= { key: '', d: 0, x: 0, z: 0, v: 0 };
-            while (i > 0 && near[i - 1]!.d > d) { near[i] = near[i - 1]!; i--; }
-            near[i] = slot;
-            slot.key = `car${id}`; slot.d = d; slot.x = x; slot.z = z; slot.v = v;
-            n = Math.min(CARS, n + 1);
+            one(id, d, x, z, v);
+        }
+        // those players drive (taxi/), one's own too
+        const cabs = taxis(performance.now());
+        for (let i = 0; i < cabs.n; i++) {
+            const c = cabs.list[i]!;
+            if (c.driven) one(c.id, Math.max(3, Math.hypot(c.x - me.position.x, c.z - me.position.z)), c.x, c.z, Math.max(1.5, Math.abs(c.v)));
         }
         // (a smooth level: the mix glides after it)
         this.place.traffic = Math.min(1, sum);

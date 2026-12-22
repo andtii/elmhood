@@ -7,9 +7,8 @@ import { useTimedFrame } from '../meter/timing.ts';
 import { bicycle } from '../townsfolk/company.ts';
 import { PROPS_LOD_DISTANCE } from '../world/props/furniture.ts';
 import { stance } from './pose.ts';
-import { away, bikes, paintOf, slots, standing, tileSlots } from './store.ts';
+import { away, bikes, isBicycle, paintOf, slots, standing, tileSlots } from './store.ts';
 import { underOnPath } from './wheelGround.ts';
-import { isBoardId } from '../skateboard/parks.ts';
 
 /** How far over one leans on its kickstand (rad). */
 const KICK = 0.1;
@@ -59,7 +58,7 @@ export const Bikes = component((ctx) => {
         const cam = three.camera!.position;
         loose.count = 0;
         for (const b of away.values()) {
-            if (b.rider || b.slot || isBoardId(b.id) || loose.count === LOOSE || Math.hypot(b.x - cam.x, b.z - cam.z) > PROPS_LOD_DISTANCE) continue;
+            if (b.rider || b.slot || !isBicycle(b.id) || loose.count === LOOSE || Math.hypot(b.x - cam.x, b.z - cam.z) > PROPS_LOD_DISTANCE) continue;
             stance(underOnPath, b.x, b.y, b.z, b.yaw, fit);
             put(loose, b.id, b.x, fit.y, b.z, b.yaw, fit.pitch, KICK);
         }

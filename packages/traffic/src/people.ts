@@ -3,8 +3,9 @@
 import { tileKey, keyTx, keyTy, len2, TILE_SPAN } from './graph.ts';
 
 /** A player (or later a player's car), as the simulation sees it: where, and its velocity (m/s);
- *  `rides`: in a train (apps/client/src/trains/riding.ts), so seen from but never stopped for. */
-export type Spot = { id: number; x: number; z: number; vx: number; vz: number; rides?: boolean };
+ *  `rides`: in a train (apps/client/src/trains/riding.ts), so seen from but never stopped for;
+ *  `drives`: in a car of their own (anim DRIVE_ANIM, apps/client/src/taxi/), as long and wide as one. */
+export type Spot = { id: number; x: number; z: number; vx: number; vz: number; rides?: boolean; drives?: boolean };
 
 /** Tiles within this many tiles of a player have traffic. */
 export const ACTIVE = 2;

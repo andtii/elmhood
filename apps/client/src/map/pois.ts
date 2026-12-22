@@ -183,6 +183,10 @@ export function hillPois(hills: readonly SledHill[], snow: boolean): Poi[] {
         land: footOf(h), prio: 3, bg: snow ? '#1d3f5e' : '#d5ecb4', ink: snow ? '#e8f6ff' : '#27401b' }));
 }
 
+/** The taxi rank (taxi/rank.ts): one lands on the pavement beside it. */
+export const taxiPoi = (r: { name: string; x: number; z: number; yaw: number }): Poi =>
+    ({ id: 'taxi', group: 'plats', icon: '🚕', name: r.name, what: 'Kör taxi', x: r.x, z: r.z, land: { x: r.x, z: r.z, yaw: r.yaw - Math.PI / 2, beside: true }, prio: 3, bg: '#f2b705', ink: '#1d1d1f' });
+
 /** The bathing places (swim/places.ts): a mark at the jetty; one lands at its foot, facing the water. */
 export function bathPois(baths: readonly Bath[]): Poi[] {
     return baths.map(({ id, name, decks: [j] }) => ({ id: `bath:${id}`, group: 'spel', icon: '🏊', name, what: 'Bad', x: j!.x, z: j!.z,

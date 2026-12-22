@@ -18,6 +18,20 @@ function place(x: number, z: number): i64 {
 }
 const NOBODY: Map<i64, Pos> = new Map<i64, Pos>();
 
+/** A taxi left in the street drives home by itself (apps/client/src/taxi/): its own place, from anywhere. */
+export function test_home_from_anywhere() {
+  const b = new Bikes();
+  const a = bikeId(10.05, -10.05) as i64;
+  assertEq(b.take(1, a, at(10, -10), 0), "");
+  assertEq(b.leaveAt(1, a, 900, 140, -500, 0, at(901, -500), 1000), "");
+  assertEq(b.riddenBy(1), 0);
+  assertEq(b.count(), 0);
+  // another's place far off is refused still, and it stands loose
+  assertEq(b.take(1, a, at(10, -10), 2000), "");
+  assertEq(b.leaveAt(1, bikeId(20.05, -10.05) as i64, 900, 140, -500, 0, at(901, -500), 3000), "too far away");
+  assertEq(b.count(), 1);
+}
+
 export function test_getting_on_and_off() {
   const b = new Bikes();
   const a = place(10, -10);

@@ -18,6 +18,7 @@ import { promptTaken } from '../hud/promptFree.ts';
 import { vehicleUi } from '../vehicles/ui.ts';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
 import { bikeUi } from '../bikes/ui.ts';
+import { taxiUi } from '../taxi/ui.ts';
 import { seatUi } from '../seats/state.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
 import { chat, chatInput, leaveChat, nameOf, openChat, sayChat, takeOffer } from './store.ts';
@@ -146,7 +147,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || seatUi.act || vehicleUi.main ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
+                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || taxiUi.prompt || taxiUi.road || seatUi.act || vehicleUi.main ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
             )}
         </>
     );

@@ -3,6 +3,7 @@
 // town/tiles/<id>/streets.gen.json (tools/pipeline/src/streets.ts).
 import { COLOURS, MODELS } from '@elmhood/traffic';
 import { hashString } from '@elmhood/protocol';
+import { inRank } from '../taxi/rank.ts';
 import type { Bays } from '../world/ground/streetPaint.ts';
 
 /** When: Swedish hour 0..24, days since 1970, 1 = Monday .. 7 = Sunday. */
@@ -61,7 +62,7 @@ export function stallsOf(rows: Bays[]): Stall[] {
     for (const r of rows) {
         const none = new Set(r.no);
         r.at.forEach(([x, z, a], i) => {
-            if (none.has(i)) return;
+            if (none.has(i) || inRank(x, z)) return;
             const seed = hashString(`${x},${z}`);
             const u = (k: number) => hashString(`${seed}:${k}`) % 1000 / 1000;
             // in a row across, a third have backed in; nobody parks exactly

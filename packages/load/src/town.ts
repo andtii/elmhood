@@ -4,8 +4,9 @@ import { prepNet, type Net, type NetJson } from '../../walk/src/net.ts';
 
 /** A bicycle in its stand: its id, where, and the point of the cycling network beside it. */
 export type StandingBike = [id: number, x: number, y: number, z: number, v: number];
-export type TownFile = { walk: NetJson; ride: NetJson; bikes: StandingBike[] };
-export type LoadTown = { walk: Net; ride: Net; bikes: StandingBike[]; /** the points of a network one gets on from: it isn't all in one piece */ main: { walk: number[]; ride: number[] } };
+/** `taxis`: those in the rank, as the bicycles (a file from before them has none). */
+export type TownFile = { walk: NetJson; ride: NetJson; bikes: StandingBike[]; taxis?: StandingBike[] };
+export type LoadTown = { walk: Net; ride: Net; bikes: StandingBike[]; taxis: StandingBike[]; /** the points of a network one gets on from: it isn't all in one piece */ main: { walk: number[]; ride: number[] } };
 
 /** The vertices of the largest piece of `net`: from any of them there is a way to any other. */
 export function mainPiece(net: Net): number[] {
@@ -27,7 +28,7 @@ export function mainPiece(net: Net): number[] {
 export function readTownFile(f: TownFile): LoadTown {
     const walk = prepNet(f.walk), ride = prepNet(f.ride), main = { walk: mainPiece(walk), ride: mainPiece(ride) };
     const on = new Set(main.ride);
-    return { walk, ride, bikes: f.bikes.filter((b) => on.has(b[4])), main };
+    return { walk, ride, bikes: f.bikes.filter((b) => on.has(b[4])), taxis: (f.taxis ?? []).filter((b) => on.has(b[4])), main };
 }
 
 /** The vertices of `list` within `r` m of a place; at least the 20 nearest. */

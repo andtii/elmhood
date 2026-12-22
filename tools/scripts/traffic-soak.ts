@@ -9,7 +9,12 @@
 // The level crossings (town/crossings.json) are closed 70 s of every four minutes, each in its turn, with a
 // player beside each one: far oftener than the trains do it (--trains off: never).
 //
-//   node tools/scripts/traffic-soak.ts [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
+// Drivers (--drivers 2): players in taxis (apps/client/src/taxi/), who follow the lanes at their speed, stop for
+// the cars and people ahead as the taxi does by itself, and every two minutes or so stop in the lane, or in the
+// middle of a junction, for up to a minute and a half. One who gets nowhere for 40 s is driving somewhere else by
+// then (a real one steers round, backs, or gets out, and the taxi goes home).
+//
+//   node tools/scripts/traffic-soak.ts [--drivers 2] [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
 //
 // Prints per seed: cars, how many move, the longest any car has stood still, how many locks the
 // deadlock breaker undid and how many stuck cars left unseen. Exits 1 when a car stood still
@@ -19,6 +24,7 @@ import { buildGraph, len2, type RoadsJson } from '../../packages/traffic/src/gra
 import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
+import { pick, pointOn } from '../../packages/traffic/src/motion.ts';
 import { opt } from './args.ts';
 
 const MINUTES = Number(opt('minutes') ?? 180);
@@ -26,6 +32,7 @@ const SEEDS = (opt('seeds') ?? '1,2,3').split(',').map(Number);
 const BUSY = Number(opt('busy') ?? 1);
 const REPORT = Number(opt('report') ?? 30);
 const BOUND = Number(opt('bound') ?? 180);
+const DRIVERS = Number(opt('drivers') ?? 0);
 const TICK = 1000 / 15;
 const WHY = ['moving', 'behind a car', 'for a junction', 'no room past a junction', 'giving way', 'for a person', 'for a prop', 'for a train', 'no room past a level crossing'];
 
@@ -78,7 +85,43 @@ for (const seed of SEEDS) {
   const kerb: Spot = { id: 3, x: 0, z: 0, vx: 0, vz: 0 };
   const walker: Spot = { id: 4, x: 60, z: -40, vx: 0, vz: 0 };
   tr.setGates(crossings.map((c) => ({ id: c.id, x: c.x, z: c.z, line: c.line, shut: false })));
-  const players = [...(AREA ? [] : [live1, live2, kerb, walker]), ...crossings.map((c, i) => ({ id: 10 + i, x: c.x + 60, z: c.z + 60, vx: 0, vz: 0 }))];
+  const players: Spot[] = [...(AREA ? [] : [live1, live2, kerb, walker]), ...crossings.map((c, i) => ({ id: 10 + i, x: c.x + 60, z: c.z + 60, vx: 0, vz: 0 }))];
+  // the taxis: each on a lane at `s`, standing until `rest`, next to stand at `stop`
+  const town = P.map((_, i) => i).filter((i) => !P[i].conn && P[i].len > 40 && len2(P[i].xs[0], P[i].zs[0]) < 900);
+  const taxis = Array.from({ length: DRIVERS }, (_, i) => ({ spot: { id: 100 + i, x: 0, z: 0, vx: 0, vz: 0, drives: true } as Spot, lane: town[Math.floor(random() * town.length)], s: 5, step: 0, v: 0, rest: 0, stop: 0, since: 0 }));
+  for (const t of taxis) players.push(t.spot);
+  /** One tick of a taxi: on along its lanes, braking as taxi/car.ts does for whoever is in its way within its stopping distance. */
+  const drive = (t: (typeof taxis)[number], dt: number) => {
+    const here = { x: 0, z: 0 }, on = { x: 0, z: 0 };
+    pointOn(g, t.lane, t.s, here);
+    pointOn(g, t.lane, t.s + 0.5, on);
+    if (t.s + 0.5 > P[t.lane].len) pointOn(g, t.lane, t.s - 0.5, here);
+    const l = len2(on.x - here.x, on.z - here.z) || 1, fx = (on.x - here.x) / l, fz = (on.z - here.z) / l;
+    pointOn(g, t.lane, t.s, here);
+    if (t.stop === 0) t.stop = now + 60000 + random() * 120000;
+    if (now >= t.stop) { t.rest = now + 10000 + random() * 80000; t.stop = 0; }
+    let most = now < t.rest ? 0 : Math.min(P[t.lane].speed, 13.9);
+    const held = (x: number, z: number, r: number) => {
+      const dx = x - here.x, dz = z - here.z, along = dx * fx + dz * fz;
+      if (along <= 0 || along > 40 || Math.abs(dx * fz - dz * fx) > 1.4 + (r > 1 ? 0.6 : r)) return;
+      most = Math.min(most, Math.sqrt(2 * 6.5 * Math.max(0, along - 2.35 - r - 2.5)));
+    };
+    for (const c of tr.cars.values()) held(c.x, c.z, c.len / 2);
+    for (const p of players) if (p !== t.spot) held(p.x, p.z, p.drives ? 2.35 : 0.35);
+    for (const c of tr.gates) if (c.shut && len2(c.x - here.x, c.z - here.z) < 40) held(c.x, c.z, c.line);
+    t.v = most < t.v ? Math.max(most, t.v - 7 * dt) : Math.min(most, t.v + 2.8 * dt);
+    if (t.v > 0.3 || now < t.rest) t.since = now;
+    if (now - t.since > 40000) { t.lane = town[Math.floor(random() * town.length)]; t.s = 5; t.v = 0; t.since = now; }
+    t.s += t.v * dt;
+    while (t.s > P[t.lane].len) {
+      const next = pick(g, t.lane, t.spot.id, t.step++), over = t.s - P[t.lane].len;
+      // where a road ends somebody drives elsewhere
+      if (next < 0) { t.lane = town[Math.floor(random() * town.length)]; t.s = 5; t.v = 0; break; }
+      t.lane = next; t.s = over;
+    }
+    pointOn(g, t.lane, t.s, here);
+    t.spot.x = here.x; t.spot.z = here.z; t.spot.vx = fx * t.v; t.spot.vz = fz * t.v;
+  };
   const sides = new Map<string, boolean>();
   let over = 0, onTrack = 0;
   let walkUntil = 0, standUntil = 0;
@@ -118,6 +161,7 @@ for (const seed of SEEDS) {
       if (len2(walker.x - 60, walker.z + 40) > 400 && (walker.x - 60) * walker.vx + (walker.z + 40) * walker.vz > 0) { walker.vx = -walker.vx; walker.vz = -walker.vz; }
     } else { walker.vx = 0; walker.vz = 0; }
     const closed = tr.gates.map((c, k) => { const at = ((now - t0) / 1000 + k * 100) % 240; c.shut = TRAINS && at < 70; return TRAINS ? at : -1; });
+    for (const t of taxis) drive(t, TICK / 1000);
     tr.step(now, players);
     tr.gates.forEach((c, k) => {
       for (const car of tr.cars.values()) {

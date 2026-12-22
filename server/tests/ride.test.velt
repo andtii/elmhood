@@ -7,6 +7,7 @@ import { EntityState } from "../src/protocol";
 import { buildGraph, RoadsJson } from "../../packages/traffic/src/graph";
 import { Traffic, Spot } from "../../packages/traffic/src/sim";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
+import { DRIVE_ANIM, DRIVE_HALF_LEN } from "../../packages/protocol/src/drive";
 import { JUMP_EVERY } from "../../packages/protocol/src/limits";
 
 const T0 = 1800000000000;
@@ -43,6 +44,23 @@ export function test_cars_stop_for_a_walker_not_for_a_rider() {
   assertEq(RIDE_ANIM, "train");
   assert(slowest({ id: 1, x: 1.6, z: -200, vx: 0, vz: 0 }) < 0.1);
   assert(slowest({ id: 1, x: 1.6, z: -200, vx: 0, vz: 0, rides: true }) > 13);
+}
+
+/** World tells the cars who drives, by what their page says: they stop a car's length short of them. */
+export function test_cars_stop_a_cars_length_short_of_a_driver() {
+  assertEq(DRIVE_ANIM, "drive");
+  const g = buildGraph(road());
+  const tr = new Traffic(g, 1);
+  tr.spawning = false;
+  tr.place(CAR, 16, T0, 0, 20, 13.9);
+  let now = T0;
+  for (let i = 0; i < 300; i++) {
+    now += 100;
+    tr.step(now, [{ id: 1, x: 1.6, z: -200, vx: 0, vz: 0, drives: true }]);
+  }
+  const c = tr.cars.get(CAR);
+  assert(c != null && c.v < 0.1);
+  assert(c != null && -c.z + c.len / 2 < 200 - DRIVE_HALF_LEN - 1.3);
 }
 
 function state(x: number, z: number, anim: string): EntityState {

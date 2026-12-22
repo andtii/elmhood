@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { standsOf } from '../../apps/client/src/bikes/slots.ts';
+import { BAYS } from '../../apps/client/src/taxi/rank.ts';
 import { sampleGrid } from '../../apps/client/src/world/terrain.ts';
 import type { GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId, tileOfWorld } from '../../packages/protocol/src/grid.ts';
@@ -69,17 +70,24 @@ export function buildLoadTown(root: string): TownFile {
     // the bicycles that stand by a street or cycle path: near enough to be got on from there
     const at: [number, number][] = [];
     for (let i = 0, a = 0, b = 0; i < ride.lift.length; i++) { a += ride.v[i * 2]!; b += ride.v[i * 2 + 1]!; at.push([a / 100, b / 100]); }
+    /** What stands at (x, z), if there is a point of the network near it to get on from. */
+    const stands = (id: number, x: number, z: number, near: number): StandingBike | null => {
+        let v = -1, best = near;
+        at.forEach(([px, pz], i) => { const d = Math.hypot(px - x, pz - z); if (d < best) { best = d; v = i; } });
+        return v < 0 ? null : [id, Math.round(x * 100) / 100, Math.round(ground(x, z) * 100) / 100, Math.round(z * 100) / 100, v];
+    };
     const bikes: StandingBike[] = [];
     for (const [id, t] of byId) {
         const f = join(root, 'town/tiles', id, 'streets.gen.json');
         for (const s of standsOf(t, existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : undefined)) for (const b of s.slots) {
             if (!b.bike) continue;
-            let v = -1, best = 5.5;
-            at.forEach(([x, z], i) => { const d = Math.hypot(x - b.x, z - b.z); if (d < best) { best = d; v = i; } });
-            if (v >= 0) bikes.push([b.id, Math.round(b.x * 100) / 100, Math.round(ground(b.x, b.z) * 100) / 100, Math.round(b.z * 100) / 100, v]);
+            const s = stands(b.id, b.x, b.z, 5.5);
+            if (s) bikes.push(s);
         }
     }
-    return { walk, ride, bikes };
+    // the taxis in their rank (apps/client/src/taxi/rank.ts)
+    const taxis = BAYS.map((b) => stands(b.id, b.x, b.z, 6)).filter((b) => b !== null);
+    return { walk, ride, bikes, taxis };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {

@@ -32,6 +32,7 @@ import { People } from "../../packages/traffic/src/people";
 import { Join, beforeStep, afterStep } from "../../packages/traffic/src/links";
 import { encodeCars, CarsMsg, AreaRoads } from "../../packages/protocol/src/cars";
 import { RIDE_ANIM } from "../../packages/protocol/src/trains";
+import { DRIVE_ANIM } from "../../packages/protocol/src/drive";
 import { Closing, closedAt } from "../../packages/protocol/src/crossings";
 import { AreaTraffic } from "./traffic";
 import { Showing, isDue } from "./snapdue";
@@ -433,7 +434,15 @@ export class World {
       if (m.hasState) {
         // a rider in a train (anim "train", trains/riding.ts) sees the cars but is never stopped for
         const p = placeNow(m);
-        spots.push({ id: id as number, x: p.x, z: p.z, vx: m.state.vx, vz: m.state.vz, rides: m.state.anim == RIDE_ANIM });
+        spots.push({
+          id: id as number,
+          x: p.x,
+          z: p.z,
+          vx: m.state.vx,
+          vz: m.state.vz,
+          rides: m.state.anim == RIDE_ANIM,
+          drives: m.state.anim == DRIVE_ANIM,
+        });
       }
     }
     const rest: Resting[] = [];
