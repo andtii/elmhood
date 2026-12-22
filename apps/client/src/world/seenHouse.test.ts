@@ -75,6 +75,10 @@ describe('a house as it was seen', () => {
         const eye = seen({ eaves: 2.8, roofHeight: 2.9 }, house({ heightSource: 'default', height: 3.6 }));
         expect([Math.round((eye.base + eye.height) * 100) / 100, eye.roof.height]).toEqual([12.2, 2.9]);
     });
+    it('has boards over its brick from as high as they were seen', () => {
+        const boards = draw(seen({ walls: 'brick', upper: '#1c2624', upperFrom: 1 })).filter((q) => Math.round(q.style) !== FacadeStyle.Glass && Math.abs(q.y - 10.4) < 1e-3);
+        expect(boards.length).toBeGreaterThan(8);
+    });
     it('has a flat roof over the end that has one', () => {
         const parts = roofParts(seen({ flat: { side: 'right', w: 4 } }))!, reach = (p: (typeof parts)[0]) => Math.max(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)));
         expect(Math.max(...parts.map(reach))).toBeCloseTo(12, 5);
@@ -112,6 +116,13 @@ describe('the garden before it', () => {
         expect(z('fence') - z('hedge')).toBeGreaterThan(0.3);
         expect(z('fence') - z('hedge')).toBeLessThan(1.2);
         expect(g.fences.find((f) => f.kind === 'fence' && f.laid)!.type).toBe('rails');
+    });
+    it('begins at a turning circle where the street ends in one', () => {
+        const t = tile(seen({ garden: { street: [{ wall: 0.4, colour: '#8d8a80', m: 1 }] } })), round = Array.from({ length: 24 }, (_, i): XZ => [8 + 6 * Math.cos((i * Math.PI) / 12), 26 + 6 * Math.sin((i * Math.PI) / 12)]);
+        const at = (g: GenTile) => planGardens(g)[0]!.fences.filter((f) => f.laid && f.pts.every((p) => Math.abs(p[0] - 8) < 3.5)).flatMap((f) => f.pts.map((p) => p[1]));
+        expect(Math.max(...at(t))).toBeGreaterThan(22);
+        expect(Math.max(...at({ ...t, areas: [{ id: 'fix:turning', kind: 'parking', ring: round }] }))).toBeLessThan(21);
+        expect(planGardens(t)[0]!.fences.find((f) => f.laid)!.colour).toBe('#8d8a80');
     });
     it('has nothing in it that was not seen, and what was seen where it was', () => {
         const { g, t } = plan({ plants: [[-3, 2, 'thuja', 5.5], [2, 1, 'fruit', 4]] });
