@@ -10,6 +10,8 @@ import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { wayIn } from './wayIn.ts';
 import { distToLine } from '../nature/clearings.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
+import { DRIVE } from '../ground/carriageway.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -133,6 +135,19 @@ describe('gardens', () => {
         const sum = (l: ReturnType<typeof bare>) => l.reduce((s, g) => s + g.fences.filter((f) => f.h === 1.2).length, 0);
         expect(sum(bare())).toBe(0);
         expect(sum(bare({ hedge: 1.2 }))).toBeGreaterThan(5);
+    });
+    it('nothing made up stands in a drive or a path, nor on a pavement', () => {
+        const bad: string[] = [];
+        tiles.forEach((t, i) => {
+            const sides = new StreetSides(t, DRIVE), strips = gardens[i]!.flatMap((g) => g.strips);
+            for (const g of gardens[i]!) for (const x of g.things) {
+                if (x.kind === 'car' || x.kind === 'tree') continue;
+                if (strips.some((s) => distToLine([x.x, x.z], [s.a, s.b]) < s.w / 2)) bad.push(`${t.id} ${g.id} ${x.kind} in a way`);
+                if (sides.into(x.x, x.z, 0)) bad.push(`${t.id} ${g.id} ${x.kind} on a pavement`);
+            }
+        });
+        expect(bad).toEqual([]);
+        expect(gardens.flat().filter((g) => g.things.some((x) => x.kind === 'mailbox')).length).toBeGreaterThan(1500);
     });
     it('a hand-made building has none', () => {
         const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;

@@ -112,6 +112,19 @@ function towards(bearing: number, wall: { nx: number; nz: number }): { nx: numbe
     return [{ nx, nz }, { nx: -nz, nz: nx }, { nx: nz, nz: -nx }, { nx: -nx, nz: -nz }].reduce((p, q) => (q.nx * x + q.nz * z > p.nx * x + p.nz * z + 1e-6 ? q : p));
 }
 
+/** Where a garden's mailbox stands: beside the last way out of it, as near the street as nobody walks or drives. */
+function mailbox(g: Garden, site: Site, sides: StreetSides, inWay: (p: XZ, r: number) => boolean): Omit<Thing, 'v'> | undefined {
+    const s = g.strips[g.strips.length - 1], L = s ? dist(s.a, s.b) : 0;
+    if (!s || L < 0.5) return undefined;
+    const ux = (s.b[0] - s.a[0]) / L, uz = (s.b[1] - s.a[1]) / L, near = site.near(s.b[0], s.b[1], L + 3), pavements = sides.near([Math.min(s.a[0], s.b[0]) - 3, Math.min(s.a[1], s.b[1]) - 3, Math.max(s.a[0], s.b[0]) + 3, Math.max(s.a[1], s.b[1]) + 3]);
+    for (let d = L - 0.1; d > 0.6; d -= 0.2) for (const k of [1, -1]) {
+        const o = k * (s.w / 2 + 0.4), p: XZ = [s.a[0] + ux * d - uz * o, s.a[1] + uz * d + ux * o];
+        if (!near.inHouse(...p) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, c]) => !near.onPaving(p[0] + a!, p[1] + c!) && !pavements.into(p[0] + a!, p[1] + c!, 0)) && !inWay(p, 0.2) && !near.atPoint(...p, 0.4) && !g.fences.some((f) => distToLine(p, f.pts) < 0.25)
+            && !g.things.some((x) => Math.hypot(x.x - p[0], x.z - p[1]) < (x.kind === 'car' ? 2.2 : 0.7))) return { kind: 'mailbox', x: p[0], z: p[1], yaw: Math.atan2(ux, uz), s: 1 };
+    }
+    return undefined;
+}
+
 export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t)): Garden[] {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id));
@@ -170,7 +183,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         /** Free for something of this radius: inside, and clear of houses, streets, paving, water. */
         const free = (x: number, z: number, rad: number) => {
             for (const [dx, dz] of [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]]) if (!inPlot(x + dx, z + dz) || near.inHouse(x + dx, z + dz) || near.onArea(x + dx, z + dz)) return false;
-            return !near.onRoad(x, z, 0.4 + rad) && !near.atBarrier(x, z, rad + 0.5) && !near.atPoint(x, z, rad + 0.9);
+            return !near.onRoad(x, z, 0.4 + rad) && !pavements.into(x, z, rad) && !near.atBarrier(x, z, rad + 0.5) && !near.atPoint(x, z, rad + 0.9);
         };
 
         // the path from the door, and the drive, out to the street
@@ -219,12 +232,6 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             }
             break;
         }
-        const last = g.strips[g.strips.length - 1];
-        if (!said && last && r('mail') < 0.85) {
-            const m: XZ = [last.b[0] + rx * (last.w / 2 + 0.4) - nx * 0.15, last.b[1] + rz * (last.w / 2 + 0.4) - nz * 0.15];
-            if (!near.inHouse(m[0], m[1]) && !near.onRoad(m[0], m[1], 0.3) && !near.onPaving(m[0], m[1])) g.things.push({ kind: 'mailbox', x: m[0], z: m[1], yaw: Math.atan2(nx, nz), s: 1, v: r('mailcol') });
-        }
-
         // the hedge or fence; before a house whose garden was seen only what was said of its sides
         /** What is said of the edge from p to q: the plot's left or right side as seen from the street; at the back what the id gives. */
         const seenLine = (tag: string, p: XZ, q: XZ) => {
@@ -310,6 +317,15 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         out.push(g);
     }
     waysOut(out, site, t.bounds);
+    const ways = out.flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
+    for (const g of out) {
+        const b = houses.find((o) => o.id === g.id)!;
+        if (b.garden) continue;
+        // (a way may have bent on its way out, into what was put beside it)
+        g.things = g.things.filter((x) => x.kind === 'car' || x.kind === 'tree' || !inWay([x.x, x.z], 0.2));
+        const box = chance(b.id, 'mail') < 0.85 && mailbox(g, site, sides, inWay);
+        if (box) g.things.push({ ...box, v: chance(b.id, 'mailcol') });
+    }
     // a way through the hedges, the neighbours' too, wherever there is a path or a drive
     const strips = out.flatMap((g) => g.strips);
     for (const g of out) g.fences = g.fences.flatMap((f) => {
