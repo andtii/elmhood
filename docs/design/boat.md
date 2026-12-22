@@ -22,7 +22,7 @@ Möckeln is one lake at one level (136.38 m) from Bökhult's jetty to Diö's. Th
 
 ## What is shared
 
-`vehicles/` (its frame, its rider, the others aboard, the prompt), `physics/movingBoxes.ts`, the view from outside (`rideview/`), the jetties and the swimming (`swim/`), the server's seat table (`room/boat0/3`: no change to the server).
+`vehicles/` (its frame, its rider, the others aboard, the prompt), `physics/movingBoxes.ts`, the view from outside (`rideview/`), the jetties and the swimming (`swim/`), the place aboard and the seat as a train's rider sends them (`aboard`: no change to the server or the messages).
 
 ## A next step
 

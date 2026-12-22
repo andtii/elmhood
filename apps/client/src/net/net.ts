@@ -6,7 +6,6 @@ import { shining } from '../flashlight/state.ts';
 import { myAdvLevel } from '../adventure/store.ts';
 import { serverText } from './serverText.ts';
 import { mySeatKey, seatRefused } from '../seats/sitting.ts';
-import { rideSeat, rideSeatRefused } from '../vehicles/rider.ts';
 import { friendsOnClose, friendsOnWelcome, onNotice } from '../friends/store.ts';
 import { safetyOnClose, safetyOnWelcome } from '../safety/store.ts';
 import { callReset, onCallError, onCallState, onRing } from '../friends/calls.ts';
@@ -241,7 +240,7 @@ function sendState(first = false) {
     if (sendHold.jump) { sendHold.jump = false; travel.arrived = true; }
     const p = me.position, v = me.velocity;
     const state = {
-        ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || rideSeat() || undefined,
+        ...playerAt(p.x, p.y, p.z, me.yaw, v.x, v.y, v.z, me.anim), talk: talkFlag(voiceHud), seat: mySeatKey() || undefined,
         aboard: aboard.at && { ...aboard.at }, costume: wornCostume() || undefined, adv: myAdvLevel() || undefined, torch: shining() || undefined,
     };
     const type = travel.arrived ? 'teleport' : 'state', now = performance.now();
@@ -288,7 +287,7 @@ function onMessage(m: ServerMessage) {
             // what a note in the HUD says: in Swedish (the server's own words stay what is matched on)
             const said = serverText(m.message);
             if (m.code === 'chat') onChatError(said);
-            if (m.code === 'seat') { if (aboard.at) aboard.refused = true; else if (!rideSeatRefused()) seatRefused(); }   // somebody was on our seat first (trains/, seats/)
+            if (m.code === 'seat') { if (aboard.at) aboard.refused = true; else seatRefused(); }   // somebody was on our seat first (trains/, seats/)
             if (m.code === 'call') onCallError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
             if (m.code === 'staff') hud.notice = said;

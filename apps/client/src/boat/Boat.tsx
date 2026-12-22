@@ -14,22 +14,26 @@ import { heightAt } from '../world/terrain.ts';
 import { WATER_ORDER } from '../world/water/material.ts';
 import { buildBoat, LAMPS } from './model.ts';
 import { HALF_L, HALF_W } from './plan.ts';
-import { boatAt, departures, FAST, STOPS } from './route.ts';
-import { boats, boatTick, dropBoats, gateOpen, hour, LEVEL, signSpot } from './riding.ts';
+import { byLake, departures, FAST, STOPS } from './route.ts';
+import { boats, boatTick, drawnAt, dropBoats, gateOpen, hour, LEVEL, SEEN, signSpot } from './riding.ts';
 
-/** How far off a boat is drawn, and a sign made and let go (m). */
-const SEEN = 1500, SIGN = 160;
+/** How far off a sign is made and let go (m). */
+const SIGN = 160;
 
 /** The wake: two arms from the bow and the wash behind, flat on the water, fading out (its frame; drawn longer the faster). */
 function wakeGeometry(): Geo {
     const pos: number[] = [], col: number[] = [], strip = (pts: [number, number, number, number][]) => {
         for (let i = 1; i < pts.length; i++) {
             const [x0, z0, w0, a0] = pts[i - 1]!, [x1, z1, w1, a1] = pts[i]!;
-            for (const [x, z, a] of [[x0 - w0, z0, a0], [x1 + w1, z1, a1], [x0 + w0, z0, a0], [x0 - w0, z0, a0], [x1 - w1, z1, a1], [x1 + w1, z1, a1]] as const) { pos.push(x, 0, z); col.push(1, 1, 1, a); }
+            // whitest along its middle, nothing at its edges
+            for (const [l, r] of [[-1, 0], [0, 1]] as const) {
+                const A = [x0 + l * w0, z0, l ? 0 : a0], C = [x0 + r * w0, z0, r ? 0 : a0], D = [x1 + l * w1, z1, l ? 0 : a1], E = [x1 + r * w1, z1, r ? 0 : a1];
+                for (const [x, z, a] of [A, E, C, A, D, E]) { pos.push(x!, 0, z!); col.push(1, 1, 1, a!); }
+            }
         }
     };
-    for (const s of [-1, 1]) strip([[s * 0.5, -HALF_L + 0.3, 0.05, 0], [s * HALF_W, -2, 0.18, 0.8], [s * 2.6, 5, 0.3, 0.5], [s * 5, 18, 0.5, 0.22], [s * 8.5, 38, 0.8, 0]]);
-    strip([[0, HALF_L - 0.4, 1.3, 0.75], [0, 12, 1.5, 0.45], [0, 24, 1.8, 0.2], [0, 46, 2.3, 0]]);
+    for (const s of [-1, 1]) strip([[s * 0.5, -HALF_L + 0.3, 0.1, 0], [s * HALF_W, -2, 0.35, 0.9], [s * 2.6, 5, 0.6, 0.6], [s * 5, 18, 1, 0.28], [s * 8.5, 38, 1.6, 0]]);
+    strip([[0, HALF_L - 0.4, 1.8, 0.95], [0, 12, 2.2, 0.55], [0, 24, 2.8, 0.25], [0, 46, 3.8, 0]]);
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
@@ -91,10 +95,12 @@ export const Boat = component((ctx) => {
     const off = onTick('pre', (dt, world) => boatTick(rapier.rapier!, world, dt, me.position.x, me.position.z));
     let lookIn = 0;
     useTimedFrame('båt', (_, dt) => {
+        if (!byLake(me.position.x, me.position.z, SEEN)) { if (root.visible) root.visible = false; return; }
+        root.visible = true;
         const now = renderTime() ?? serverNow();
         if ((lookIn -= dt) <= 0) { lookIn = 1; signTick(now); }
         for (const b of boats) {
-            const f = boatAt(b.k, now, LEVEL, b.frame), near = Math.hypot(f.x - me.position.x, f.z - me.position.z) < SEEN;
+            const f = drawnAt(b), near = Math.hypot(f.x - me.position.x, f.z - me.position.z) < SEEN;
             const d = near ? (drawn[b.k] ??= make()) : drawn[b.k];
             if (!d) continue;
             d.group.visible = near;

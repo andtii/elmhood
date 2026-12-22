@@ -19,7 +19,7 @@ const w = { x: 0, y: 0, z: 0 };
 export class Rider {
     /** the vehicle's key ('' none), the seat (-1: standing) and the vehicle's yaw at the last tick on it */
     key = ''; seat = -1; yaw = 0;
-    /** somebody else has our seat (rideSeatRefused) */
+    /** the server says somebody else had our seat first: up again */
     refused = false;
 
     /** In it from now, standing at `at` (its frame). */
@@ -83,18 +83,12 @@ export class Rider {
 }
 
 /** A kind of vehicle the player may ride: its rider, where the one ridden is drawn, and what its displays say comes next. */
-export type Vehicle = { kind: 'bus' | 'boat'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string;
-    /** a seat's name in our state (`seat`), where the server settles whose it is (packages/protocol/src/roomSeat.ts) */ seatName?(key: string, seat: number): string };
+export type Vehicle = { kind: 'bus' | 'boat'; rider: Rider; frame(key: string): CabinFrame | undefined; next(key: string): string; };
 const kinds: Vehicle[] = [];
 export function rides(v: Vehicle) { kinds.push(v); }
 /** What the local player rides now, standing or seated; and only when seated. */
 export const ridden = (): Vehicle | null => kinds.find((v) => v.rider.key !== '') ?? null;
 export const seated = (): Vehicle | null => kinds.find((v) => v.rider.key !== '' && v.rider.seat >= 0) ?? null;
-
-/** The name of the seat the player has in one, for their state ('' none, or one the server knows nothing of). */
-export function rideSeat(): string { const v = seated(); return v?.seatName?.(v.rider.key, v.rider.seat) ?? ''; }
-/** The server says somebody else was on it first: up again. False when we sit on none it knows. */
-export function rideSeatRefused(): boolean { const v = seated(); if (!v?.seatName) return false; return (v.rider.refused = true); }
 
 /** The third-person camera kept inside the vehicle the player rides, `f` as it is drawn (it would look through a wall).
  *  True when that leaves it so near the head that the player's own figure must be hidden (just

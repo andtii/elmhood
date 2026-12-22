@@ -48,6 +48,10 @@ const CORNERS: P[] = [
     berth(B)[0]!,
 ];
 
+/** A boat, or its jetty, can be within `m` of (x, z): farther off nothing is worked out of them (nobody in town pays for it). */
+export const byLake = (x: number, z: number, m: number) => x > BOX[0] - m && x < BOX[1] + m && z > BOX[2] - m && z < BOX[3] + m;
+const BOX = [Math.min(...CORNERS.map((p) => p[0])), Math.max(...CORNERS.map((p) => p[0])), Math.min(...CORNERS.map((p) => p[1])), Math.max(...CORNERS.map((p) => p[1]))] as const;
+
 export type Way = {
     /** every STEP m: x, z, the bow's yaw (running on, never wrapped), the speed, the time from the round's start with no stops */
     x: Float64Array; z: Float64Array; yaw: Float64Array; v: Float64Array; t: Float64Array; n: number;
@@ -121,9 +125,11 @@ export function way(): Way {
 
 /** Where a boat is: its frame, its speed, the call it lies at (-1: none), and the next one (its place in `calls`). */
 export type BoatFrame = CabinFrame & { v: number; standing: boolean; call: number; next: number; /** m from the nearest jetty along the way, at most 1000 */ from: number };
-export const newBoatFrame = (): BoatFrame => ({ x: 0, y: 0, z: 0, yaw: 0, slope: 0, v: 0, standing: false, call: -1, next: 0, from: 0 });
+export const newBoatFrame = (): BoatFrame => ({ x: 1e9, y: 0, z: 1e9, yaw: 0, slope: 0, v: 0, standing: false, call: -1, next: 0, from: 0 });
 
-const phase = (boat: number, ms: number) => { const s = (ms / 1000 + (boat * ROUND) / BOATS) % ROUND; return s < 0 ? s + ROUND : s; };
+/** `?boat=<s>`: the boats are so many seconds further on in their round (riding.ts), to try a jetty without waiting. */
+export const ahead = { s: 0 };
+const phase = (boat: number, ms: number) => { const s = (ms / 1000 + ahead.s + (boat * ROUND) / BOATS) % ROUND; return s < 0 ? s + ROUND : s; };
 
 /** Boat `boat` at the server's time `ms`, on water at `level`. */
 export function boatAt(boat: number, ms: number, level: number, out: BoatFrame): BoatFrame {

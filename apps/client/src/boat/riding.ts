@@ -5,26 +5,33 @@ import { Matrix4 } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { toSwedish } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
-import { clock } from '../physics/loop.ts';
+import { clock, renderTime } from '../physics/loop.ts';
 import { MovingBoxes } from '../physics/movingBoxes.ts';
 import type { PlayerBody } from '../physics/playerBody.ts';
-import { otherOn } from '../seats/others.ts';
+import { remotes } from '../net/net.ts';
+import { aboard, me } from '../state.ts';
 import { DECK_UP, onJetty, type Jetty } from '../swim/jetty.ts';
-import { ridesAlong } from '../vehicles/along.ts';
+import { placeAboard, ridesAlong } from '../vehicles/along.ts';
 import { frameMatrix, inside, toLocal, toWorld } from '../vehicles/cabin.ts';
 import { Rider, rides, type Turn } from '../vehicles/rider.ts';
 import { offer, sayRide, sayTick, vehiclePress, type Action } from '../vehicles/ui.ts';
 import { thinColliders } from '../world/ground/groundRay.ts';
 import { atGate, benchNear, DECK, GATE_NEAR, GATE_W, GATE_Z, HALF_L, HALF_W, OFF, ON, seatAt, upAt } from './plan.ts';
-import { BOATS, boatAt, comes, departures, newBoatFrame, STOPS, way, type BoatFrame } from './route.ts';
+import { ahead, BOATS, boatAt, byLake, comes, departures, newBoatFrame, STOPS, way, type BoatFrame } from './route.ts';
+
+ahead.s = Number(new URLSearchParams(globalThis.location?.search ?? '').get('boat')) || 0;
 
 /** Möckeln's level (route.test.ts holds the whole way against it). */
 export const LEVEL = 136.38;
 /** A boat is solid within this of the player (m), and the line about the next one shows this near its place at a jetty. */
 const SOLID = 60, WAIT = 7;
+/** How far off a boat is drawn (m): nobody farther from the lake has any of this. */
+export const SEEN = 1200;
 
 type Boat = { key: string; k: number; /** where it is drawn, and this tick */ frame: BoatFrame; f: BoatFrame; taken: Set<number>; bodies: Bodies | null };
 export const boats: readonly Boat[] = Array.from({ length: BOATS }, (_, k) => ({ key: `boat${k}`, k, frame: newBoatFrame(), f: newBoatFrame(), taken: new Set<number>(), bodies: null }));
+/** Where it is in this frame's picture, whoever asks first (the figures aboard are placed before the boat is drawn). */
+export const drawnAt = (b: Boat): BoatFrame => boatAt(b.k, renderTime() ?? serverNow(), LEVEL, b.frame);
 const boatOf = (key: string) => boats.find((b) => b.key === key);
 
 /** The gate is open: lying at a jetty, or so near one that whoever goes over the side can swim in. */
@@ -60,6 +67,7 @@ class Bodies {
 
 /** Before the world steps: the boats near the player, solid, at this tick's time. */
 export function boatTick(R: typeof RAPIER, world: RAPIER.World, dt: number, px: number, pz: number) {
+    if (!byLake(px, pz, SEEN)) { if (boats[0]!.f.x < 1e9) { dropBoats(); for (const b of boats) b.f.x = b.frame.x = 1e9; } return; }
     for (const b of boats) {
         boatAt(b.k, clock.t, LEVEL, b.f);
         const d = Math.hypot(b.f.x - px, b.f.z - pz), on = ride.key === b.key;
@@ -77,14 +85,21 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** "14:20", in Älmhult. */
 export const hour = (ms: number) => { const d = new Date(toSwedish(ms)); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 const nextName = (f: BoatFrame) => STOPS[way().calls[f.next]!.stop]!.name;
-/** A bench place's name, as a room's (roomSeat.ts): the server lets one player have it. */
-const seatName = (key: string, i: number) => `room/${key}/${i}`;
-rides({ kind: 'boat', rider: ride, frame: (key) => boatOf(key)?.frame, next: (key) => { const b = boatOf(key); return b ? `Nästa: ${nextName(b.f)}` : ''; }, seatName });
+rides({ kind: 'boat', rider: ride, frame: (key) => { const b = boatOf(key); return b && drawnAt(b); }, next: (key) => { const b = boatOf(key); return b ? `Nästa: ${nextName(b.f)}` : ''; } });
 ridesAlong<Boat>({
-    all: () => boats, near: HALF_L + 8, cabin: () => DECK, frame: (b) => b.frame,
-    was(b, ago, out) { boatAt(b.k, serverNow() - ago, LEVEL, tf); out.x = tf.x; out.y = tf.y; out.z = tf.z; out.yaw = tf.yaw; out.slope = tf.slope; return true; },
+    all: () => (boats[0]!.frame.x < 1e9 ? boats : []), key: (b) => b.key, cabin: () => DECK, frame: drawnAt,
 });
-const tf = newBoatFrame(), l = { x: 0, y: 0, z: 0 };
+/** Another player has place `i` on the boat's benches (their state says so; the server lets one player have it: seats.ts). */
+function otherOn(key: string, i: number): boolean {
+    for (const r of remotes.values()) { const a = r.samples[r.samples.length - 1]?.e.aboard; if (a?.t === key && a.s === i) return true; }
+    return false;
+}
+/** Our place in it, for our state: as a train's (trains/riding.ts). */
+function tell(b: PlayerBody, q: Boat | null) {
+    if (q) { toLocal(q.f, b.curr.x, b.curr.y, b.curr.z, l); aboard.at = placeAboard(q.key, l, me.yaw - q.f.yaw, ride.seat); }
+    else if (boatOf(aboard.at?.t ?? '')) { aboard.at = undefined; aboard.refused = false; }
+}
+const l = { x: 0, y: 0, z: 0 };
 
 /** The place before the boat's gate at a jetty: on its deck. */
 const landing = (s: (typeof STOPS)[number], out = { x: 0, y: 0, z: 0 }) => toWorld({ x: s.at[0], y: LEVEL, z: s.at[1], yaw: Math.atan2(-s.h[0], -s.h[1]), slope: 0 }, OFF.x, DECK_UP, OFF.z, out);
@@ -107,6 +122,7 @@ export function boatStep(b: PlayerBody, can: boolean, dt: number, walk: number, 
     const s = !can ? undefined : held ?? boats.find((q) => q.bodies && inside(DECK, toLocal(q.f, feet.x, feet.y, feet.z, l)));
     sayTick(dt);
     if (ride.key && s?.key !== ride.key) { const old = boatOf(ride.key); if (old && ride.seat >= 0) old.taken.delete(ride.seat); ride.forget(); }
+    if (!s) tell(b, null);
     let main: Action = '';
     if (s) {
         if (!ride.key) { ride.key = s.key; lay = s.f.standing; }
@@ -117,9 +133,11 @@ export function boatStep(b: PlayerBody, can: boolean, dt: number, walk: number, 
         // the gate shuts on nobody: whoever stands in it is inside
         if (ride.seat < 0 && !gateOpen(s.f) && l.x < -DECK.wall + 0.3) ride.enter(b, s.key, s.f, { x: -DECK.wall + 0.45, y: DECK.floor, z: l.z });
         if (s.f.standing) main = 'off';
-        if (vehiclePress.main && main) { ride.leave(b, s, OFF, () => LEVEL + DECK_UP); offer('boat', main, false); return false; }
-        const on = ride.seats(b, s, ride.seat < 0 ? benchNear(l, { has: (i) => s.taken.has(i) || otherOn(seatName(s.key, i)) }) : -1, seatAt, upAt, walk, dt, turn);
+        if (vehiclePress.main && main) { ride.leave(b, s, OFF, () => LEVEL + DECK_UP); tell(b, null); offer('boat', main, false); return false; }
+        if (aboard.refused) { aboard.refused = false; ride.refused = true; sayRide('Någon annan sitter där'); }
+        const on = ride.seats(b, s, ride.seat < 0 ? benchNear(l, { has: (i) => s.taken.has(i) || otherOn(s.key, i) }) : -1, seatAt, upAt, walk, dt, turn);
         offer('boat', main, true);
+        tell(b, s);
         return on;
     }
     if (can) for (const q of boats) {

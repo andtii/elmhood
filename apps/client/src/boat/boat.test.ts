@@ -6,12 +6,13 @@ import { clock } from '../physics/loop.ts';
 import { PlayerBody } from '../physics/playerBody.ts';
 import { seatPress, seatUi } from '../seats/state.ts';
 import { over } from '../swim/jetty.ts';
-import { rideSeat, rideSeatRefused } from '../vehicles/rider.ts';
+import { okAboard } from '@elmhood/protocol';
+import { aboard as place } from '../state.ts';
 import { toLocal, toWorld } from '../vehicles/cabin.ts';
 import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { DECK, ON } from './plan.ts';
 import { boatNear, boats, boatStep, boatTick, decksAfloat, dropBoats, gateOpen, LEVEL, onBoat, ride } from './riding.ts';
-import { STOPS, way } from './route.ts';
+import { boatAt, STOPS, way } from './route.ts';
 
 const DT = 1 / 60, T0 = Date.UTC(2026, 6, 10, 10, 0, 0);
 beforeAll(async () => { await RAPIER.init(); });
@@ -34,7 +35,8 @@ const local = () => toLocal(boats[0]!.f, p.curr.x, p.curr.y, p.curr.z, { x: 0, y
 function aboard(s: number, at = { x: 0, y: DECK.floor, z: 1 }) {
     clock.t = T0 + s * 1000;
     const f = boats[0]!.f;
-    boatTick(RAPIER, world, DT, 0, 0);
+    boatAt(0, clock.t, LEVEL, f);
+    boatTick(RAPIER, world, DT, f.x, f.z);
     const w = toWorld(f, at.x, at.y, at.z, { x: 0, y: 0, z: 0 });
     p.place(w.x, w.y + 0.02, w.z);
 }
@@ -64,11 +66,12 @@ it('sits on a bench, turns with the boat and gets up; the seat has a name the se
     seatPress.pressed = true;
     run(3);
     expect(ride.seat).toBeGreaterThanOrEqual(0);
-    expect(rideSeat()).toBe(`room/boat0/${ride.seat}`);
+    expect(place.at).toMatchObject({ t: 'boat0', c: 0, s: ride.seat });
+    expect(okAboard(place.at!)).toBe(true);
     expect(seatUi.act).toBe('up');
-    expect(rideSeatRefused()).toBe(true);        // somebody was there first
+    place.refused = true;        // somebody was there first
     run(0.1);
-    expect([ride.seat, rideSeat(), onBoat()]).toEqual([-1, '', true]);
+    expect([ride.seat, place.at?.s, onBoat()]).toEqual([-1, undefined, true]);
     expect(Math.abs(local().x)).toBeLessThan(0.3);
 });
 
@@ -92,8 +95,16 @@ it('takes one on at a jetty and lets one off at the next', () => {
     expect(vehicleUi.main).toBe('off');
     vehiclePress.main = true;
     run(DT);
-    expect(onBoat()).toBe(false);
+    expect([onBoat(), place.at]).toEqual([false, undefined]);
     expect(over({ ...STOPS[1]!.deck, wid: 3 }, p.curr.x, p.curr.z, 0.2)).toBe(true);
+});
+
+it('costs nobody in town anything', () => {
+    aboard(400);
+    expect(boats.some((b) => b.bodies)).toBe(true);
+    boatTick(RAPIER, world, DT, 0, 0);
+    expect(boats.some((b) => b.bodies)).toBe(false);
+    expect(boats.every((b) => b.f.x === 1e9 && b.frame.x === 1e9)).toBe(true);
 });
 
 it('is a deck to climb up on for a swimmer', () => {
