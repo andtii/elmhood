@@ -115,6 +115,11 @@ export function takeResults(rows: TopLists, results: GameResult[], sec: number, 
     return out;
 }
 
+/** The lists of `rows` that `pid` is on, without them: only those that changed (a player who is gone). */
+export function withoutPlayer(rows: TopLists, pid: string): TopLists {
+    return Object.fromEntries(Object.entries(rows).filter(([, list]) => list.some((e) => e.pid === pid)).map(([k, list]) => [k, list.filter((e) => e.pid !== pid)]));
+}
+
 /** Recent scores per player, for the rate limit (memory: a restart forgets it, which is fine). */
 export class ScoreLimiter {
     private seen = new Map<string, number[]>();
@@ -133,13 +138,24 @@ export class ScoreLimiter {
 export interface ScoreStore {
     all(sec: number, members?: boolean): Promise<TopLists>;
     add(game: string, e: TopEntry, now: number, members?: boolean): Promise<TopEntry[] | null>;
+    /** takes a player who is gone off every list; nothing told of them later is taken either */
+    forget(pid: string): Promise<void>;
 }
 
 /** The lists in memory (the tests; the dev middleware saves `rows`). */
 export function memoryScoreStore(rows: TopLists = {}) {
     const limiter = new ScoreLimiter();
+    const gone = new Set<string>();
     const store = {
         rows,
+        /** what the game server told (takeResults) */
+        hear(results: GameResult[], sec: number, members = false) {
+            Object.assign(store.rows, takeResults(store.rows, results.filter((r) => !gone.has(r.pid)), sec, members));
+        },
+        async forget(pid: string) {
+            gone.add(pid);
+            Object.assign(store.rows, withoutPlayer(store.rows, pid));
+        },
         async all(sec: number, members = false) { return fresh(store.rows, sec, members); },
         async add(game: string, e: TopEntry, now: number, members = false) {
             if (!limiter.take(e.pid, now)) return null;
@@ -149,6 +165,13 @@ export function memoryScoreStore(rows: TopLists = {}) {
         },
     };
     return store;
+}
+
+/** `pid`'s own rows, for the download of everything we have on them (signin.ts). */
+export async function scoresOf(store: Pick<ScoreStore, 'all'>, pid: string, sec: number) {
+    const mine = (lists: TopLists) => Object.entries(lists).flatMap(([game, list]) => list.filter((e) => e.pid === pid).map(({ name, score, at }) => ({ game, name, score, at })));
+    const { top, week } = reply(await store.all(sec));
+    return { days90: mine(top), week: mine(week) };
 }
 
 /** The store's lists as the reply has them: the long ones and the week's. */
