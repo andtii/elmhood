@@ -5,7 +5,6 @@
 import { component } from 'sigx';
 import { sportOf } from './sports.ts';
 import { TOUCH } from '../device.ts';
-import { pressLeave } from '../games/Leave.tsx';
 import { chances, closeResult, court, courtTouch } from './session.ts';
 import { sideWord as side } from './sides.ts';
 import { KITS } from './Court.tsx';
@@ -61,7 +60,6 @@ export const CourtHud = component(() => {
                     <span class={c.ot ? 'ct-clock ot' : 'ct-clock'}>{c.ot ? 'Sudden death ' : ''}{clock(c.clock)}</span>
                     <b class="ct-score">{c.score[1]}</b>
                     <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, c.seat, c.two, c.mates)}</span>
-                    <button class="ct-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
                 {!c.ot && c.clock > sportOf(c.kind).rules.seconds - 12 && <div class={'ct-tip' + theme}>
                     {c.seat === 0 ? 'Anfall →' : '← Anfall'} · {c.hasBall ? ice ? 'Spurt + passa via sargen' : hall ? 'Håll för dragskott · släpp!' : 'Spurt + passa i djupled' : TOUCH ? hall || ice ? 'Håll Jaga' : 'Håll Byt för att jaga' : 'Håll mellanslag för att jaga'}

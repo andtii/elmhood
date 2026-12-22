@@ -1,10 +1,10 @@
 // Emote sounds made with WebAudio (no sound files): a fart and a contented "ahh" after a sip.
 // Quieter with distance from the local player; silent beyond RANGE metres.
-let ac: AudioContext | null = null;
+import { ambienceBus } from '../ambience/bus.ts';
 const RANGE = 30;
 
 function ctx() {
-    ac ??= new AudioContext();
+    const ac = ambienceBus().ac;
     if (ac.state === 'suspended') void ac.resume();
     return ac;
 }
@@ -32,7 +32,7 @@ export function fartSound(distance: number, seed = Math.random()) {
         g.gain.linearRampToValueAtTime(0.35 * v, t + 0.04);
         g.gain.setValueAtTime(0.3 * v, t + len * 0.7);
         g.gain.linearRampToValueAtTime(0, t + len);
-        o.connect(lp).connect(g).connect(a.destination);
+        o.connect(lp).connect(g).connect(ambienceBus().direct);
         o.start(t); wob.start(t);
         o.stop(t + len + 0.05); wob.stop(t + len + 0.05);
     } catch { /* no audio: fine */ }
@@ -52,7 +52,7 @@ export function ahhSound(distance: number) {
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(0.12 * v, t + 0.08);
         g.gain.linearRampToValueAtTime(0, t + 0.65);
-        o.connect(bp).connect(g).connect(a.destination);
+        o.connect(bp).connect(g).connect(ambienceBus().direct);
         o.start(t); o.stop(t + 0.7);
     } catch { /* no audio: fine */ }
 }

@@ -8,7 +8,8 @@ import { POOL_BOT, POOL_WATCH, type PoolCard, type PoolSeat } from '@elmhood/pro
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
-import { playAgain, pressLeave, quitGame } from '../games/Leave.tsx';
+import { gameScreen } from '../games/gameScreen.ts';
+import { playAgain, quitGame } from '../games/Leave.tsx';
 import { walkedOff } from '../games/leaveRules.ts';
 import { sameRoom } from '../games/sight.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -52,13 +53,10 @@ function Left(props: { c: PoolCard; s: PoolSeat }) {
 /** Out of the game for good (games/Leave.tsx asks first when I play a person). */
 const leaveTable = () => { poolAct.leave(); quitGame(); };
 
-/** While I am at the table: step away from it and play on later, or leave the game. */
-const Out = () => (
-    <>
-        <button onClick={() => poolAct.leave()}>Res dig</button>
-        <button class="pl-quit" onClick={() => pressLeave(leaveTable)}>Lämna</button>
-    </>
-);
+gameScreen({ kind: 'pool', on: () => pool.session, full: true, leave: leaveTable });
+
+/** While I am at the table: step away from it and play on later. */
+const Rise = () => <button onClick={() => poolAct.leave()}>Res dig</button>;
 
 const setLevel = (level: number) => sendPool({ type: 'pool', action: 'level', dx: 0, dy: 1, power: 0, side: 0, spin: 0, cx: 0, cy: 0, level });
 
@@ -91,10 +89,10 @@ function Score(props: { c: PoolCard; level?: boolean }) {
                     {s.away && <small> borta</small>}
                 </div>
             ))}
-            {c.seats.some((s) => s.id === play.myId) && (!pool.session || result) && (
+            {c.over && c.seats.some((s) => s.id === play.myId) && (!pool.session || result) && (
                 <div class="pl-end">
-                    {c.over && <button class="pl-again" onClick={() => again(c)}>Ny frame</button>}
-                    <button onClick={() => (c.over ? quitGame() : pressLeave(leaveTable))}>Lämna</button>
+                    <button class="pl-again" onClick={() => again(c)}>Ny frame</button>
+                    <button onClick={quitGame}>Klar</button>
                 </div>
             )}
             <div class="pl-line">
@@ -179,10 +177,10 @@ const Aim = component<{ strength: boolean }>((ctx) => {
     return () => {
         const c = myPoolCard();
         return (
-            <div class="pl-aim" data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+            <div class="pl-aim" data-game data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
                 <div class="pl-tools" onPointerDown={stop}>
                     <button onClick={() => { pool.top = !pool.top; }}>{pool.top ? 'Bakom kön' : 'Ovanifrån'}</button>
-                    <Out />
+                    <Rise />
                 </div>
                 {c && <Score c={c} />}
                 {c && ctx.props.strength && <Level c={c} />}
@@ -223,9 +221,9 @@ export const PoolHud = component((ctx) => {
             <>
                 {c && !pool.session && <Score c={c} level={strength} />}
                 {pool.session && !pool.aiming && (
-                    <div class="pl-watch" onPointerDown={stop}>
+                    <div class="pl-watch" data-game onPointerDown={stop}>
                         {c && <Score c={c} />}
-                        {!c?.over && <div class="pl-tools"><Out /></div>}
+                        {!c?.over && <div class="pl-tools"><Rise /></div>}
                     </div>
                 )}
                 {pool.prompt === 'aim' && !pool.aiming && <PromptButton cls="pl-prompt" text={`🎱 Ta kön${mine?.inHand ? ' · fri vit' : ''}`} k="X" press={() => { poolPress.pressed = true; }} />}

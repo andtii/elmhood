@@ -2,17 +2,16 @@
    the way to the next hole #8FD3F4. `--dg-c` is a player's (or a sign's) colour. */
 
 /* ---- what a round hides: the classes are on the body (GolfHud's effect) ---- */
-.dg-round .hud { --chip: 48px; --banner-top: calc(var(--edge-t) + 134px); --dg-exit: 96px; }
-.dg-round .hud > :is(.hud-tl, .hud-tr, .hud-hints, .hud-perf, .crosshair, .chat-prompt, .radio-now, .mu-banner, .voice.chip:not(.talking)) { display: none; }
-/* Keep movement between throws and a way to turn off a live microphone. */
-.dg-round .touch > :not(.stick, .tb-run, .tb-mic.on), .dg-round:not(.dg-walk) .touch > .tb-run, .dg-busy .touch > .tb-run, .dg-aim .touch > .stick { display: none; }
+.dg-round .hud { --chip: 48px; --banner-top: calc(var(--edge-t) + 134px); }
+.dg-round .hud > :is(.hud-perf, .crosshair) { display: none; }
+.dg-round.in-game .hud > .hud-say { top: calc(var(--banner-top) + 64px); }
+/* Keep movement between throws. */
+.dg-round .touch > :not(.stick, .tb-run), .dg-round:not(.dg-walk) .touch > .tb-run, .dg-busy .touch > .tb-run, .dg-aim .touch > .stick { display: none; }
 .dg-round .touch .tb-run { right: calc(20px + env(safe-area-inset-right)); }
-.dg-round .touch .tb-mic.on { bottom: calc(88px + env(safe-area-inset-bottom)); }
-.dg-quit { position: absolute; right: var(--edge-r); top: var(--edge-t); width: var(--dg-exit); height: 48px; display: flex; align-items: center; justify-content: center; gap: 5px; background: #2E3A5Ce6; color: #F6EFE4; border: 0; border-radius: 24px; font: 600 16px Fredoka, Nunito, sans-serif; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
-.dg-quit:hover, .dg-quit:focus-visible { background: #9c3932; }
-@media (max-width: 430px) {
-  .dg-round .hud { --dg-exit: 72px; }
-  .dg-quit svg { display: none; }
+/* a phone upright: the bar and the hole have the top row, whose turn it is the one under */
+@media (max-width: 560px) {
+  .dg-round .hud { --dg-row: 54px; --banner-top: calc(var(--edge-t) + 188px); }
+  .dg-top .dg-status { position: absolute; left: 0; top: var(--dg-row); max-width: calc(100vw - 20px); height: 44px; }
   .dg-top .dg-status { padding: 0 9px; gap: 5px; min-width: 0; font-size: 15px; }
   .dg-status b { flex: none; }
 }
@@ -23,7 +22,7 @@
 }
 
 /* ---- the top row: the hole, whose turn it is ---- */
-.dg-top { position: absolute; left: var(--edge-l); right: calc(var(--edge-r) + var(--dg-exit) + 8px); top: var(--edge-t); height: 48px; display: flex; gap: 8px; pointer-events: none; text-shadow: none; }
+.dg-top { position: absolute; left: var(--edge-l); right: calc(var(--edge-r) + var(--bar-w, 200px) + 8px); top: var(--edge-t); height: 48px; display: flex; gap: 8px; pointer-events: none; text-shadow: none; }
 .dg-hole { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px 0 5px; border: 0; border-radius: 24px; background: #2E3A5Ce6; color: #F6EFE4; text-align: left; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .dg-hole i { width: 38px; height: 38px; border-radius: 19px; background: #F2C14E; color: #1d2742; font: 700 21px/38px Fredoka, Nunito, sans-serif; text-align: center; }
 .dg-hole span { display: flex; flex-direction: column; white-space: nowrap; }
@@ -43,7 +42,7 @@
 @media (min-width: 900px) { .dg-status { position: absolute; left: calc(50vw - var(--edge-l)); transform: translateX(-50%); } .dg-status.own { animation: none; } }
 
 /* ---- the players, the wind ---- */
-.dg-players { position: absolute; left: var(--edge-l); top: calc(var(--edge-t) + 56px); display: flex; gap: 5px; pointer-events: none; text-shadow: none; }
+.dg-players { position: absolute; left: var(--edge-l); top: calc(var(--edge-t) + 56px + var(--dg-row, 0px)); display: flex; gap: 5px; pointer-events: none; text-shadow: none; }
 .dg-who { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; border-radius: 15px; background: #2E3A5Ce6; color: #F6EFE4; white-space: nowrap; }
 .dg-who b { font: 700 15px/18px Fredoka, Nunito, sans-serif; }
 .dg-who em { display: none; font: 700 14px/18px Nunito, sans-serif; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; }
@@ -54,7 +53,7 @@
 .dg-who.away .dg-dot { box-sizing: border-box; background: none; border: 2px dashed var(--dg-c); box-shadow: none; }
 .dg-who small { font: 700 13px/18px Nunito, sans-serif; }
 @media (min-width: 900px) { .dg-players { flex-direction: column; align-items: flex-start; gap: 6px; } .dg-who em { display: inline; } }
-.dg-wind { position: absolute; right: calc(var(--edge-r) - 4px); top: calc(var(--edge-t) + 62px); width: 56px; height: 56px; pointer-events: none; text-shadow: none; color: #F6EFE4; text-align: center; }
+.dg-wind { position: absolute; right: calc(var(--edge-r) - 4px); top: calc(var(--edge-t) + 62px + var(--dg-row, 0px)); width: 56px; height: 56px; pointer-events: none; text-shadow: none; color: #F6EFE4; text-align: center; }
 .dg-wind svg { position: absolute; inset: 0; overflow: visible; }
 .dg-windway { transform: rotate(var(--dg-wind, 0deg)); transform-origin: 28px 28px; }
 .dg-wind b { position: absolute; left: 0; right: 0; top: 14px; font: 700 17px/17px Fredoka, Nunito, sans-serif; }
