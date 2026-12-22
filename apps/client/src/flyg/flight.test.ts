@@ -31,7 +31,7 @@ it('never flies into the ground, a wood or a house, however it is steered down',
     for (const yaw of [0, 1, 2.2, 3.4, 5]) { const f = start(yaw), down: Input = { x: 0, y: -1, fast: yaw > 2, slow: false }; let low = Infinity; till(f, down, (q) => { if (q.mode === 'ship') low = Math.min(low, q.y - w.top(q.x, q.z)); return q.mode === 'chute'; }); expect(low).toBeGreaterThan(5); }
 });
 it('may be left early, and the parachute opened early', () => { const f = start(0); jump(f); expect(f.mode).toBe('jet'); openChute(f); expect(f.mode).toBe('chute'); till(f, { ...STILL, y: -1 }, (q) => q.mode === 'down'); expect(f.mode).toBe('down'); });
-it('is turned back at the border', () => { const f = start(-Math.PI / 2); let out = 0; till(f, { ...FAST }, (q) => { if (q.out) out++; return q.mode === 'chute'; }); expect(Math.hypot(f.x, f.z)).toBeLessThan(40000); });
+it('is turned back at the border', () => { const f = start(-Math.PI / 2); till(f, { ...FAST }, (q) => q.mode === 'chute'); expect(Math.hypot(f.x, f.z)).toBeLessThan(40000); });
 it('knows the land: water is flat, the station square has no roof, spores hang free', () => {
     expect(w.g.head.towns.slots.length).toBeGreaterThan(700); expect(w.g.kind(SITE.x, SITE.z)).not.toBe(LAND.water); expect(w.roof(SITE.x, SITE.z, 6)).toBe(-Infinity);
     const s = makeSpores(w, SITE); expect(s.length).toBeGreaterThan(500); const up = s.filter((q) => q.y > w.g.height(q.x, q.z) + 180), low = w.g.land.things.places.length * STAIRS * STEPS; expect(s.length - up.length).toBe(low); for (const q of s) expect(q.y).toBeGreaterThan(w.top(q.x, q.z, 0) + 7);
