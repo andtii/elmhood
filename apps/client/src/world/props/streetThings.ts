@@ -2,12 +2,12 @@
 // tools/pipeline/src/street-things.ts): bus shelters, refuge islands, bollards and barriers,
 // bicycle stands. Models face +z, like the rest of the furniture.
 import { DoubleSide, MeshStandardMaterial, type BufferGeometry } from 'three';
-import type { XZ } from '@elmhood/town-kit';
+import { MeshBuilder, busShelter, shelterSolid, type XZ } from '@elmhood/town-kit';
 import { Geo, hsl, type V3 } from '../nature/geo.ts';
 
 export type Thing = { k: 'shelter' | 'island' | 'bollard' | 'block' | 'hoop' | 'rack'; p: XZ; a: number };
 
-const STEEL = hsl(0.6, 0.05, 0.22), GALV = hsl(0.58, 0.05, 0.62), WOOD = hsl(0.07, 0.42, 0.42), STONE = hsl(0.1, 0.03, 0.4), KERB = hsl(0.1, 0.02, 0.48), WHITE = hsl(0.1, 0.05, 0.85);
+const STEEL = hsl(0.6, 0.05, 0.22), GALV = hsl(0.58, 0.05, 0.62), STONE = hsl(0.1, 0.03, 0.4), KERB = hsl(0.1, 0.02, 0.48), WHITE = hsl(0.1, 0.05, 0.85);
 /** Half a shelter's width and depth, a refuge's half width and half length (as the pipeline places them). */
 const SW = 1.6, SD = 0.7, IW = 0.45, IL = 0.8;
 
@@ -15,18 +15,8 @@ export const glass = new MeshStandardMaterial({ color: '#bcd2d8', transparent: t
 
 /** The tile furniture's models of these things, by name. */
 export function thingModels(): Record<string, BufferGeometry> {
-    const shelter = new Geo();
-    for (const x of [-SW + 0.08, SW - 0.08]) for (const z of [-SD + 0.06, SD - 0.25]) shelter.box([x - 0.04, -0.3, z - 0.04], [x + 0.04, 2.3, z + 0.04], STEEL);
-    shelter.box([-SW, 2.3, -SD], [SW, 2.42, SD], STEEL);
-    shelter.box([-SW + 0.1, 2.28, -SD + 0.1], [SW - 0.1, 2.3, SD - 0.1], WHITE);
-    for (const y of [0.25, 1.95]) shelter.box([-SW + 0.08, y, -SD + 0.04], [SW - 0.08, y + 0.05, -SD + 0.08], STEEL);
-    // the bench
-    for (let i = 0; i < 3; i++) shelter.box([-1.0, 0.43, -SD + 0.2 + i * 0.13], [1.0, 0.47, -SD + 0.31 + i * 0.13], WOOD);
-    for (const x of [-0.8, 0.8]) shelter.box([x - 0.03, -0.2, -SD + 0.22], [x + 0.03, 0.43, -SD + 0.5], STEEL);
-    // the panes: the back and both ends
-    const panes = new Geo();
-    panes.box([-SW + 0.1, 0.3, -SD + 0.05], [SW - 0.1, 1.95, -SD + 0.07], WHITE);
-    for (const s of [-1, 1]) panes.box([s * (SW - 0.08) - 0.01, 0.3, -SD + 0.1], [s * (SW - 0.08) + 0.01, 1.95, SD - 0.28], WHITE);
+    const shelter = new MeshBuilder(), panes = new MeshBuilder();
+    busShelter({ m: shelter, solid: new MeshBuilder(), y: () => 0, month: 6 }, panes, 0, 0, 0, SW * 2, SD * 2);
 
     // a refuge: a low kerbed island, its outer end (+z) rounded
     const island = new Geo();
@@ -55,7 +45,7 @@ export function thingModels(): Record<string, BufferGeometry> {
 
 /** What you bump into: boxes in a model's own frame, [x, z, half x, half z, height]. */
 export const THING_SOLID: Record<Thing['k'], [number, number, number, number, number][]> = {
-    shelter: [[0, -SD + 0.06, SW, 0.06, 2.4], [-SW + 0.08, -0.1, 0.05, SD - 0.18, 2.4], [SW - 0.08, -0.1, 0.05, SD - 0.18, 2.4], [0, -SD + 0.35, 1.0, 0.2, 0.46]],
+    shelter: shelterSolid(SW * 2, SD * 2),
     island: [[0, -0.1, IW, IL - 0.15, 0.17]],
     bollard: [[0, 0, 0.08, 0.08, 1]],
     block: [[0, 0, 0.5, 0.3, 0.55]],
