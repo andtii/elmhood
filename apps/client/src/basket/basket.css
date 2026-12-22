@@ -1,7 +1,6 @@
 /* Basket (basket/BasketHud.tsx): pool's styles (pool/pool.css) and the scoreboard's own bits, the
    little court of places, the power bar's "perfekt" band and the big word after a shot. While the ball
    is in hand nothing of the town's HUD shows. */
-.bk-score { background: linear-gradient(180deg, #2a1a10f7, #1b110af2); box-shadow: 0 0 0 2px #ff8a2b88, 0 4px 14px #0005; }
 .bk-pts { padding: 0 7px; border-radius: 999px; background: #ff8a2b; color: #1b110a; font-size: 15px; font-weight: 700; }
 .bk-teams { display: flex; gap: 8px; width: 100%; justify-content: center; }
 .bk-team { padding: 3px 10px; border-radius: 10px; color: #fff; font-weight: 600; text-shadow: 0 1px 2px #0006; }
@@ -19,7 +18,7 @@
 .bk-about { text-align: center; font-size: 12px; opacity: 0.8; }
 .bk-mini { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; z-index: 6; }
 .bk-mini .pl-score { top: calc(52px + env(safe-area-inset-top)); pointer-events: auto; }
-.bk-map { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(42vw, 230px); aspect-ratio: 16 / 9.6; border-radius: 12px; overflow: visible; box-shadow: 0 4px 14px #0007; }
+.bk-map { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom)); width: min(42vw, 230px); aspect-ratio: 16 / 9.6; border-radius: 12px; overflow: visible; box-shadow: 0 4px 14px #0007; }
 .bk-map svg { width: 100%; height: 100%; border-radius: 12px; display: block; }
 .bk-map small { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; text-align: center; color: #fff; font: 600 12px Nunito, system-ui, sans-serif; text-shadow: 0 1px 2px #000c; }
 .bk-spot { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 0; background: #ffffffd9; color: #1b110a; font: 700 13px Fredoka, Nunito, sans-serif; cursor: pointer; box-shadow: 0 1px 4px #0006; padding: 0; }
@@ -31,7 +30,40 @@
 .bk-band { position: absolute; left: 0; right: 0; background: #5dff8a66; box-shadow: inset 0 2px 0 #5dff8a, inset 0 -2px 0 #5dff8a; z-index: 1; }
 .bk-fill { top: auto; bottom: 0; background: linear-gradient(0deg, #36d6b8, #ffd45c 60%, #ff5a5a); }
 .bk-aimtag { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 4px 12px; border-radius: 10px; background: #000a; color: #fff; font: 600 13px Nunito, system-ui, sans-serif; pointer-events: none; }
-.bk-word { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); color: #fff; font: 800 clamp(40px, 9vw, 88px) Fredoka, Nunito, sans-serif; letter-spacing: 1px; text-shadow: 0 4px 0 #0005, 0 0 24px #0008; pointer-events: none; z-index: 7; animation: bk-pop 0.5s cubic-bezier(.2,1.6,.4,1); }
-.bk-word.good { color: #ffd45c; -webkit-text-stroke: 2px #b34a00; }
-@keyframes bk-pop { from { transform: translate(-50%, -50%) scale(0.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 body.bk-aiming .hud > :not(.pl-aim):not(.pl-watch):not(.lv-ask):not(.bk-word):not(.bk-mini), body.bk-aiming .touch { display: none !important; }
+.bk-watch .bk-score, .pl-score.bk-score, .bk-aim .bk-bar, .bk-aim .pl-tools button, .bk-watch .pl-tools button {
+    background: linear-gradient(120deg,#171834fa,#343268f7);
+    border: 1px solid #8788cf;
+    box-shadow: 0 3px 0 #100e2b77, 0 6px 24px #100e2b52;
+    color: #fff5e0;
+}
+.bk-score .pl-turn, .bk-score .pl-again { background: #ff9949; color: #14152f; }
+.bk-score .pl-line { color: #ffdbc1; }
+.bk-aim .pl-hint { color: #fff3da; width: min(25vw,300px); }
+.bk-aim { cursor: ns-resize; }
+.bk-aim .bk-bar { background: repeating-linear-gradient(#a09ed655 0 1px, transparent 1px 10%), #111433dc; }
+.bk-last { position: absolute; left: 0; width: 100%; height: 2px; background: white; z-index: 2; box-shadow: 0 1px 3px #101022; }
+.bk-watch .bk-score.bk-result { top: 50%; transform: translate(-50%,-50%); flex-direction: column; padding: 22px; gap: 14px; max-width: 90vw; }
+.bk-result strong { color: #ff9949; font-size: 19px; font-style: italic; }
+.bk-result .pl-end { order: 2; }
+.bk-word { position: absolute; left: 50%; top: 73%; transform: translate(-50%,-50%); color: #fff7eb; background: #161633ef; padding: .25em .6em; border-left: 6px solid #ff7443; font: italic 800 clamp(19px,4vw,40px) Fredoka,Nunito,sans-serif; white-space: nowrap; pointer-events: none; z-index: 7; }
+.bk-word.good { border-color: #75ffbb; }
+@media (prefers-reduced-motion:no-preference) {
+    .bk-word { animation: bk-pop .18s ease-out; }
+    @keyframes bk-pop { from { transform: translate(-50%,-30%); opacity: 0; } }
+}
+@media (max-width: 820px) {
+    .bk-aim .pl-hint { top: max(4px,env(safe-area-inset-top)); width: 46vw; text-align: left; }
+    .bk-score .pl-level { gap: 4px; font-size: 12px; }
+    .bk-score .pl-level button { padding: 7px 5px; }
+    .bk-score .pl-level span { display: none; }
+}
+@media (max-height: 530px) {
+    .bk-mini .bk-score { top: 4px; max-width: 56vw; gap: 1px; }
+    .bk-setup .bk-about, .bk-mini .pl-line, .bk-aim .pl-hint { display: none; }
+    .bk-map { width: 165px; }
+}
+@media (min-width: 821px) {
+    .bk-mini .bk-score { top: max(10px,env(safe-area-inset-top)); max-width: 45vw; }
+    .bk-mini .bk-score:not(:has(.bk-setup)) { left: 12px; top: 90px; transform: none; max-width: 25vw; }
+}

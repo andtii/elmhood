@@ -14,7 +14,7 @@ const store = gameStore<BkCard>()({
     spot: 2, aim: 0, power: 0,
     pulling: false,
     /** a ball in the air (mine or another's) */
-    flying: false,
+    flying: false, deciding: false, previousSpot: -1, previousPower: 0,
     sentV: -1, sentAt: 0,
     board: null as Board | null,
     /** the big word over the hoop after a shot ("SWISH!", "Trea!"), until when */
@@ -30,3 +30,5 @@ export const myBkCard = (): BkCard | null => {
 };
 
 export const bkPromptShown = () => !!bk.prompt || bk.session;
+
+export const sendSetup = (action: 'mode' | 'level' | 'side', mode = 0, level = 0) => sendBk({ type: 'basket', action, spot: 0, aim: 0, power: 0, mode, level });

@@ -7,9 +7,10 @@
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import {
-    BK_AIM_MOST, BK_BOT, BK_HAST, BK_LAG, BK_POANG, BK_ROUND_N, BK_RUNT, BK_SHOTS, BK_SPOT_COUNT, BK_TO, BK_WATCH, bkIdealPower, bkRound, bkSpot, bkZone,
+    BK_AIM_MOST, BK_BOT, BK_HAST, BK_LAG, BK_POANG, BK_ROUND_N, BK_RUNT, BK_SHOTS, BK_SPOT_COUNT, BK_TO, BK_WATCH, BK_STEP_MS, BK_MSG_MS, bkIdealPower, bkRound, bkSpot, bkZone,
     type BkCard, type BkPlayer,
 } from '@elmhood/protocol';
+import { releaseHint } from './release.ts';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { iPlayIn, isPutAway, play } from '../games/state.ts';
@@ -21,7 +22,7 @@ import { tableHere } from '../hall/tables.ts';
 import { serverNow } from '../net/clock.ts';
 import { PLAYER_COLOUR, SIDE_COLOUR } from './model.ts';
 import { BK_BOARDS, bkAct, bkSpotFor } from './Basket.tsx';
-import { bk, bkCard, bkNote, bkPress, myBkCard, sendBk } from './store.ts';
+import { bk, bkCard, bkNote, bkPress, myBkCard, sendSetup } from './store.ts';
 import '../pool/pool.css';
 import './basket.css';
 
@@ -44,7 +45,6 @@ function shownCard(): BkCard | null {
     return Math.hypot(me.position.x - t.x, me.position.z - t.z) < BK_WATCH && sameRoom(loadedHalls(), t, me.position) ? c : null;
 }
 
-const send = (action: 'mode' | 'level' | 'side', mode = 0, level = 0) => sendBk({ type: 'basket', action, spot: 0, aim: 0, power: 0, mode, level });
 const leaveGame = () => { bkAct.leave(); quitGame(); };
 
 const Out = () => (
@@ -56,20 +56,27 @@ const Out = () => (
 
 /** "Nytt spel": the same game at the same hoop, the computer as strong as last time. */
 function again(last: BkCard) {
+    bkAct.leave();
     playAgain(last.board, last.game);
-    let left = 40;
+    let left = 20, requested = false;
     const t = setInterval(() => {
         const c = myBkCard(), g = c && play.games.find((q) => q.id === c.game);
         if (play.note) { bkNote(play.note); play.note = ''; left = 0; }
         else if (c && g?.phase === 'playing' && c.game !== last.game) {
-            if (c.mode !== last.mode && !c.begun) send('mode', last.mode);
-            if (last.level > 0 && c.level === 0) setTimeout(() => send('level', 0, last.level), 500);
-            left = 0;
+            // Setting a level resets the server's mode. Wait for that card before restoring it.
+            if (!c.begun && last.level > 0 && !c.level && c.players.length === 1) {
+                if (!requested) sendSetup('level', 0, last.level);
+                requested = true;
+            } else {
+                if (!c.begun && c.mode !== last.mode && c.players[0]?.id === play.myId) sendSetup('mode', last.mode);
+                left = 0;
+            }
         }
         if (--left <= 0) clearInterval(t);
-    }, 250);
+    }, BK_MSG_MS + 100);
 }
 
+const modeName = (c: BkCard, m = c.mode) => m === BK_LAG && c.players.length === 2 ? 'En mot en' : MODE_NAME[m];
 const who = (p: BkPlayer) => (p.id === play.myId ? 'Du' : p.name);
 const colourOf = (c: BkCard, p: BkPlayer, i: number) => (c.mode === BK_LAG ? SIDE_COLOUR[p.side]! : PLAYER_COLOUR[i % PLAYER_COLOUR.length]!);
 
@@ -93,13 +100,18 @@ function lineOf(c: BkCard): string {
     const whoseTurn = c.turn === BK_BOT ? 'Datorn kastar…' : c.turn === play.myId ? 'Din tur' : shooter ? `${shooter.name}s tur` : '';
     const where = c.spot >= 0 ? ` · från ${bkSpot(c.spot).name.toLowerCase()}` : '';
     const lead = c.mode === BK_HAST && c.spot >= 0 ? ' (härma!)' : '';
-    return `${MODE_NAME[c.mode]} · ${whoseTurn}${where}${lead}${secs >= 0 && secs <= 15 ? ` · ${secs} s` : ''}`;
+    return `${modeName(c)} · ${whoseTurn}${where}${lead}${secs >= 0 && secs <= 15 ? ` · ${secs} s` : ''}`;
 }
 
 function Score(props: { c: BkCard; setup?: boolean }) {
     const c = props.c, inIt = c.players.some((p) => p.id === play.myId);
+    if (c.shot && (bk.deciding || serverNow() < c.shot.at + c.shot.steps * BK_STEP_MS || (c.over && bk.flying))) {
+        return <div class="pl-score bk-score">{bkSpot(c.shot.cue.spot).name} · Skott på väg</div>;
+    }
+    const result = inIt && c.over && bk.session;
     return (
-        <div class="pl-score bk-score" onPointerDown={stop}>
+        <div class={`pl-score bk-score${result ? ' bk-result' : ''}`} onPointerDown={stop}>
+            {result && <strong>HAGANÄS · {modeName(c)}</strong>}
             {c.mode === BK_LAG && (
                 <div class="bk-teams">
                     {[0, 1].map((s) => (
@@ -114,12 +126,13 @@ function Score(props: { c: BkCard; setup?: boolean }) {
                     <i class="sh-dot" style={{ background: colourOf(c, p, i) }} />
                     <b>{who(p)}</b>
                     {standing(c, p)}
+                    {result && <small>{p.made} av {p.shots} · {Math.round(100 * p.made / Math.max(1,p.shots))} %</small>}
                 </div>
             ))}
-            {inIt && !bk.session && (
+            {inIt && (!bk.session || result) && (
                 <div class="pl-end">
                     {c.over && <button class="pl-again" onClick={() => again(c)}>Nytt spel</button>}
-                    <button onClick={() => (c.over ? quitGame() : pressLeave(leaveGame))}>Lämna</button>
+                    <button onClick={() => (c.over ? leaveGame() : pressLeave(leaveGame))}>Lämna</button>
                 </div>
             )}
             <div class="pl-line">
@@ -137,19 +150,19 @@ function Setup(props: { c: BkCard }) {
     return (
         <div class="bk-setup" onPointerDown={stop}>
             <div class="pl-level">
-                {MODE_NAME.map((w, m) => (
-                    <button class={c.mode === m ? 'on' : ''} disabled={!first || !can(m)} title={MODE_ABOUT[m]} onClick={() => send('mode', m)}>{w}</button>
+                {MODE_NAME.map((_, m) => (
+                    <button class={c.mode === m ? 'on' : ''} disabled={!first || !can(m)} title={MODE_ABOUT[m]} onClick={() => sendSetup('mode', m)}>{modeName(c,m)}</button>
                 ))}
             </div>
             <div class="bk-about">{MODE_ABOUT[c.mode]}{!first ? ` · ${c.players[0]?.name ?? ''} väljer spel` : ''}</div>
             {c.mode === BK_LAG && humans > 1 && (
-                <div class="pl-level"><button onClick={() => send('side')}>Byt lag</button></div>
+                <div class="pl-level"><button onClick={() => sendSetup('side')}>Byt lag</button></div>
             )}
             {humans === 1 && (
                 <div class="pl-level">
-                    <button class={c.level === 0 ? 'on' : ''} onClick={() => send('level', 0, 0)}>Ensam</button>
+                    <button class={c.level === 0 ? 'on' : ''} onClick={() => sendSetup('level', 0, 0)}>Ensam</button>
                     <span>Mot datorn:</span>
-                    {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={c.level === i + 1 ? 'on' : ''} onClick={() => send('level', 0, i + 1)}>{w}</button>)}
+                    {['Nybörjare', 'Lätt', 'Medel', 'Svår'].map((w, i) => <button class={c.level === i + 1 ? 'on' : ''} onClick={() => sendSetup('level', 0, i + 1)}>{w}</button>)}
                 </div>
             )}
         </div>
@@ -163,8 +176,8 @@ function Places(props: { c: BkCard }) {
     return (
         <div class="bk-map" onPointerDown={stop}>
             <svg viewBox="-8 -1.2 16 9.6" aria-hidden="true">
-                <rect x="-7.5" y="-1.2" width="15" height="9.6" rx="0.4" fill="#d9a66a" />
-                <rect x="-2.45" y="-1.2" width="4.9" height="5.8" fill="#c2471f" opacity="0.85" />
+                <rect x="-7.5" y="-1.2" width="15" height="9.6" rx="0.4" fill="#57558d" />
+                <rect x="-2.45" y="-1.2" width="4.9" height="5.8" fill="#ff6b39" opacity="0.85" />
                 <path d={`M -6.6 -1.2 L -6.6 ${0.8 - 1.2 + 1.2} A 6.75 6.75 0 0 0 6.6 0.8 L 6.6 -1.2`} fill="none" stroke="#fff" stroke-width="0.08" />
                 <circle cx="0" cy="0.375" r="0.225" fill="none" stroke="#ff5a14" stroke-width="0.09" />
                 <line x1="-0.9" y1="0" x2="0.9" y2="0" stroke="#fff" stroke-width="0.12" />
@@ -193,6 +206,7 @@ const Aim = component(() => {
     const most = () => Math.min(innerHeight * 0.42, 340);
     const down = (e: PointerEvent) => {
         e.stopPropagation(); e.preventDefault();
+        if (sling || bk.pulling) return;
         sling = { id: e.pointerId, x: e.clientX, y: e.clientY };
         bk.pulling = true; bk.power = 0;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -207,6 +221,7 @@ const Aim = component(() => {
     const up = (e: PointerEvent) => {
         if (!sling || e.pointerId !== sling.id) return;
         e.stopPropagation();
+        move(e);
         sling = null;
         if (bk.power < 0.04) { bk.pulling = false; bk.power = 0; bkNote('Dra bakåt för att kasta', 1.4); return; }
         bkAct.shoot();
@@ -215,20 +230,20 @@ const Aim = component(() => {
     return () => {
         const c = myBkCard();
         const spot = bkSpotFor(c, bk.spot), ideal = bkIdealPower(spot), z = bkZone(spot);
-        const perfect = bk.pulling && Math.abs(bk.power - ideal) < z;
+        const hint = releaseHint({ spot, aim: bk.aim, power: bk.power });
         return (
             <div class="pl-aim bk-aim" data-hud-free onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
                 <div class="pl-tools" onPointerDown={stop}><Out /></div>
                 <div class="pl-hint">
-                    {bk.pulling ? (TOUCH ? 'Släpp för att kasta · dra åt sidan för att sikta' : 'Släpp när mätaren är i det gröna')
-                        : TOUCH ? 'Dra bakåt från var som helst och släpp · välj plats på kartan' : 'Dra bakåt med musen, eller håll Space · A/D siktar · W/S byter plats'}
+                    {bk.pulling ? hint : TOUCH ? 'Dra nedåt · släpp på grönt' : 'Dra nedåt eller håll Space / A. Släpp på grönt. A/D eller spak siktar. W/S eller LB/RB byter plats.'}
                     {bk.note ? <b> · {bk.note}</b> : ''}
                 </div>
                 {c && <Places c={c} />}
                 <div class="pl-bar bk-bar">
                     <div class="bk-band" style={{ bottom: `${Math.round((ideal - z) * 100)}%`, height: `${Math.round(2 * z * 100)}%` }} />
                     <div class="pl-fill bk-fill" style={{ height: `${Math.round(bk.power * 100)}%` }} />
-                    <span>{bk.pulling ? (perfect ? 'PERFEKT' : `${Math.round(bk.power * 100)} %`) : TOUCH ? 'Dra\nbakåt' : 'Håll\nSpace'}</span>
+                    {bk.previousSpot === spot && <i class="bk-last" title="Förra skottet" style={{ bottom: `${bk.previousPower * 100}%` }} />}
+                    <span>{bk.pulling ? `${Math.round(bk.power * 100)} %` : 'Kraft'}</span>
                 </div>
                 {Math.abs(bk.aim) > 0.01 && <div class="bk-aimtag">{bk.aim < 0 ? '◀ vänster' : 'höger ▶'}</div>}
             </div>
@@ -248,12 +263,12 @@ export const BasketHud = component((ctx) => {
             <>
                 {c && !bk.session && <Score c={c} setup={setup} />}
                 {bk.session && !bk.aiming && (
-                    <div class="pl-watch" onPointerDown={stop}>
-                        {c && <Score c={c} />}
-                        <div class="pl-tools"><Out /></div>
+                    <div class="pl-watch bk-watch" onPointerDown={stop}>
+                        {c && <Score c={c} setup={setup} />}
+                        {!c?.over && <div class="pl-tools"><Out /></div>}
                     </div>
                 )}
-                {bk.session && bk.aiming && c && <div class="bk-mini" onPointerDown={stop}><Score c={c} setup={setup} /></div>}
+                {bk.session && bk.aiming && c && <div class="bk-mini" onPointerDown={stop}><Score c={c} setup={setup && !bk.pulling} /></div>}
                 {bk.word && <div class={`bk-word${bk.wordGood ? ' good' : ''}`} data-hud-free>{bk.word}</div>}
                 {bk.prompt === 'shoot' && !bk.session && <PromptButton cls="pl-prompt" text="🏀 Ta bollen" k="X" press={() => { bkPress.pressed = true; }} />}
                 {bk.aiming && <Aim />}

@@ -95,7 +95,6 @@ import { tableSight } from '../games/sight.ts';
 import { shuf, shufPress } from '../shuffle/store.ts';
 import { shuffleCamera } from '../shuffle/Shuffle.tsx';
 import { bk, bkPress } from '../basket/store.ts';
-import { basketCamera } from '../basket/Basket.tsx';
 import { bowl, bowlPress } from '../bowling/store.ts';
 import { bowlingCamera } from '../bowling/Bowling.tsx';
 import { boule, boulePress } from '../boule/store.ts';
@@ -819,7 +818,7 @@ export const Player = component((ctx) => {
         tableSight.now = null;
         if (poolCamera(cam, dt)) avatar.group.visible = false;
         if (shuffleCamera(cam, dt)) avatar.group.visible = false;
-        if (basketCamera(cam, dt)) avatar.group.visible = false;
+        if (bk.session) avatar.group.visible = false;
         if (bowlingCamera(cam, dt)) avatar.group.visible = false;
         if (bouleCamera(cam, dt)) avatar.group.visible = false;
         if (pilot.liftCam(cam)) avatar.group.visible = false;
