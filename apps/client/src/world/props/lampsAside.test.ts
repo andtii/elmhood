@@ -10,7 +10,7 @@ import { siteOf } from '../site.ts';
 const LOOKS = import.meta.glob<{ looks: HouseLooks }>('../../../../../town/tiles/*/looks.ts', { eager: true });
 const TILES = resolve(process.cwd(), '../../town/tiles');
 
-it('no made-up lamp stands in a drive or a path, on any tile; it takes a few steps along its street, and those seen stay', () => {
+it('no lamp stands in a drive or a path, on any tile: a made-up one takes a few steps along its street, and one set by hand stays where it is right', () => {
     const bad: string[] = [];
     let moved = 0;
     for (const id of readdirSync(TILES)) {
@@ -24,7 +24,7 @@ it('no made-up lamp stands in a drive or a path, on any tile; it takes a few ste
             const old = t.props[i]!, step = Math.hypot(p.p[0] - old.p[0], p.p[1] - old.p[1]);
             if (step && !isMadeUp(old)) bad.push(`${id} ${old.id} moved`);
             if (step > 9.1) bad.push(`${id} ${old.id} went ${step.toFixed(1)} m`);
-            if (isMadeUp(old) && strips.some((s) => distToLine(p.p, [s.a, s.b]) < s.w / 2)) bad.push(`${id} ${old.id} in a way`);
+            if ((isMadeUp(old) || old.id.startsWith('fix:lamp-')) && strips.some((s) => distToLine(p.p, [s.a, s.b]) < s.w / 2)) bad.push(`${id} ${old.id} in a way`);
         });
     }
     expect(bad).toEqual([]);
