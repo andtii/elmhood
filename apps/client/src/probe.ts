@@ -98,6 +98,7 @@
 //   __elmhood.lifts()        the lifts found (lift/): id, the car's floor y, what it does (idle, opening, open,
 //                            closing, moving, remote), how open its doors are, the stop, solid near us
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
+//   __elmhood.skyDue()       the sky's image-based light is still another hour's or weather's: it is to be baked again
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
@@ -131,6 +132,7 @@ import { drawing, probeHooks } from './probeFront.ts';
 import { mapState, roster } from './map/store.ts';
 import { mapProbe } from './map/Map.tsx';
 import { redrawn } from './world/redraw.ts';
+import { skyLight } from './sky/Sky.tsx';
 import { heightAt } from './world/terrain.ts';
 import { hudBoxes } from './hud/boxes.ts';
 import { currentEvents, eventsData, eventsUi } from './events/store.ts';
@@ -353,6 +355,8 @@ export function installProbe() {
         },
         addTrain,
         sky: (q: string) => setOverrides(q),
+        /** the image-based light is still another sky's (it is baked every 3 s at most) */
+        skyDue: () => skyLight.due(),
         tune: (id: string) => tune(id),
         ambience: () => {
             const a = ambienceProbe.engine;

@@ -30,6 +30,8 @@ const RAD = Math.PI / 180;
 const LOWEST = 4;
 /** The image-based light is baked at most this often (s). */
 const BAKE_EVERY = 3;
+/** Is the image-based light behind the sky, to be baked again? For checks (probe.ts). */
+export const skyLight = { due: () => true };
 
 /** A place in the sky as a direction (x east, y up, z south). */
 function direction(p: SkyPos, out: Vector3, lowest = -90): Vector3 {
@@ -131,6 +133,7 @@ export const Sky = component((ctx) => {
         if (!env || (bakeIn <= 0 && look.changed(q.sun, l))) { if (!env) look.changed(q.sun, l); bakeIn = BAKE_EVERY; bake(); }
     };
     update(0);
+    skyLight.due = () => look.differs(q.sun, light);
 
     useTimedFrame('himmel', (_, dt) => {
         update(dt);

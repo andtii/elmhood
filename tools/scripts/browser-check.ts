@@ -297,6 +297,7 @@ type Probe = {
     said(id: number): string;
     bikes(): { mine: number; prompt: string; slots: [number, number, number, number, number][]; away: { id: number; rider: number; slot: number }[] };
     sky(q: string): void;
+    skyDue(): boolean;
     crossings(): { id: string; down: number; red: number; white: boolean; next: number[][] }[];
     trains(t?: number): [string, string, number, number, number, number][];
     addTrain(q: string): void;
@@ -465,16 +466,20 @@ async function joinAndSettle(p: P, at: XZ, t: number, title = true, errs = 0) {
         if (!r.ok && Date.now() > next) { next += 10000; log(`${p.name} waiting to spawn: ${JSON.stringify(r)}`); }
         return r.ok;
     }, 500);
+    // (drawn once a second meanwhile: glimpse)
+    if (!p.touch) await probe(p, (e) => e.draw(false));
     // the tiles around stream in for a while: wait until as many have stayed loaded for 4 s and
     // the physics has ticked on (not the body count: cars come and go as kinematic bodies)
     let last = -1, same = 0, ticks0 = -1;
     await until(`${p.name}'s tiles to load`, 120000, async () => {
+        if (!p.touch) await glimpse(p);
         const [n, ticks] = await probe(p, (e) => [e.state().tilesLoaded, e.physics().ticks]);
         same = n === last ? same + 1 : 0;
         last = n;
         if (same === 0) ticks0 = ticks;
         return same >= 4 && ticks > ticks0 + 30;
     }, 1000);
+    if (!p.touch) await probe(p, (e) => e.draw(true));
     const st = await probe(p, (e) => e.state());
     log(`${p.name} is in at ${at[0].toFixed(1)}, ${at[1].toFixed(1)} after ${((Date.now() - t) / 1000).toFixed(0)} s (${st.tilesLoaded} tiles, ${st.fps} fps)`);
 }
@@ -528,16 +533,13 @@ async function walk(p: P, target: XZ, sim = 8, peer = -1): Promise<(Player & { p
     }
 }
 
-/** Frame times over `ms`: median and 95th percentile, and the physics tick. */
-const frameTimes = (p: P, ms: number) => p.page.evaluate((limit) => new Promise<{ frames: number; median: number; p95: number }>((done) => {
-    const ts: number[] = [];
-    const t0 = performance.now();
-    const f = (t: number) => { ts.push(t); if (t - t0 < limit) requestAnimationFrame(f); else {
-        const d = ts.slice(1).map((v, i) => v - ts[i]).sort((a, b) => a - b);
-        done({ frames: d.length, median: d[d.length >> 1] ?? NaN, p95: d[Math.floor(d.length * 0.95)] ?? NaN });
-    } };
-    requestAnimationFrame(f);
-}), ms);
+/** One frame drawn, then none. A page that draws on and on hands software WebGL far more frames than it
+ *  can draw (each takes a second or two on a runner), and whoever wants a picture next waits for all of them. */
+const glimpse = (p: P) => p.page.evaluate(() => {
+    const e = (window as unknown as { __elmhood: Probe }).__elmhood;
+    e.draw(true);
+    return new Promise<void>((r) => requestAnimationFrame(() => { e.draw(false); r(); }));
+});
 
 /**
  * What the game's canvas shows: its brightness spread, how many distinct colours, and (with
@@ -545,6 +547,7 @@ const frameTimes = (p: P, ms: number) => p.page.evaluate((limit) => new Promise<
  * runs after the game's own (frame callbacks run in the order they were asked for, and the game
  * asked first), while the drawing buffer still holds the frame. A browser screenshot would need
  * the compositor, and the headless shell never finishes one of a software-rendered WebGL page.
+ * Drawing is off afterwards (`glimpse` says why).
  */
 async function picture(p: P, png = false): Promise<{ mean: number; spread: number; colours: number; png?: string }> {
     const r = p.page.evaluate((withPng) => new Promise<{ mean: number; spread: number; colours: number; png?: string }>((done, fail) => {
@@ -560,6 +563,7 @@ async function picture(p: P, png = false): Promise<{ mean: number; spread: numbe
         requestAnimationFrame(async () => {
             const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, d = new Uint8Array(w * h * 4);
             gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+            e?.draw(false);
             let s = 0, s2 = 0, n = 0;
             const seen = new Set<number>();
             for (let i = 0; i < d.length; i += 16) {
@@ -630,13 +634,13 @@ async function checkLoad(a: P, at: Run) {
         const c = document.querySelector('canvas');
         return !!c && !!(c.getContext('webgl2') ?? c.getContext('webgl'));
     });
-    // the picture and the frame time, once the scene has settled (enter)
+    // the picture and what a frame costs, once the scene has settled (enter)
     const pic = await picture(a);
-    const ft = await frameTimes(a, 3000);
+    const ms = await frameCost(a, 1);
     const s = await probe(a, (e) => ({ ...e.state(), physics: e.physics() }));
     const ok = canvas === 1 && webgl && pic.spread > 8 && pic.colours > 24;
     report('load', ok, `desktop page: ${canvas} canvas, WebGL ${webgl ? 'yes' : 'NO'}, picture: brightness spread ${pic.spread.toFixed(1)} (>8), ${pic.colours} colours (>24); `
-        + `${s.tilesLoaded} tiles; frames (software WebGL, not gated): median ${ft.median.toFixed(1)} ms, p95 ${ft.p95.toFixed(1)} ms over ${ft.frames} frames; physics tick ${s.physics.tickMs.toFixed(2)} ms, ${s.physics.bodies} bodies`);
+        + `${s.tilesLoaded} tiles; a frame (software WebGL, not gated): ${ms.toFixed(0)} ms; physics tick ${s.physics.tickMs.toFixed(2)} ms, ${s.physics.bodies} bodies`);
 }
 
 /** What the site answers besides the game (as on elmhood.com: deploy/cloudflare/wrangler.jsonc): the
@@ -658,7 +662,8 @@ async function checkPages() {
 }
 
 /** What one frame costs to draw (ms, the best of `n`): software WebGL draws behind the page's back,
- *  so frame times say nothing; this draws one frame at a time and waits until it is done. */
+ *  so frame times say nothing; this draws one frame at a time and waits until it is done. Drawing is off
+ *  afterwards. */
 const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
     const e = (window as unknown as { __elmhood: Probe }).__elmhood;
     const gl = document.querySelector('canvas')!.getContext('webgl2')!, px = new Uint8Array(4);
@@ -672,6 +677,7 @@ const frameCost = (p: P, n = 3) => p.page.evaluate(async (count) => {
         e.draw(true);
         await frame(); done();     // the game's own frame ran just before
         best = Math.min(best, performance.now() - t);
+        e.draw(false);
     }
     return best;
 }, n);
@@ -689,9 +695,8 @@ async function checkSky(a: P) {
             const [h, date] = want as [number, string], now = e.environment();
             return now.date === date && Math.abs(now.hour - h) < 0.1;
         }, [hour, new URLSearchParams(q).get('date')]));
+        await until(`the light of "${q}"`, 60000, () => probe(a, (e) => !e.skyDue()));   // image-based, baked every 3 s at most
         const shown = lap();
-        await sleep(3500);          // the image-based light follows within 3 s
-        await probe(a, (e) => e.draw(true));
         await frameCost(a, 1);
         const warm = lap();
         const pic = await picture(a, true), pictured = lap();
@@ -708,8 +713,7 @@ async function checkSky(a: P) {
     const dark = night.pic.mean < snow.pic.mean * 0.8 && night.pic.mean > 8 && night.pic.colours > 12;
     report('sky', dark, `a snowy December evening: brightness ${night.pic.mean.toFixed(0)} (the same snow at 13:00 ${snow.pic.mean.toFixed(0)}; must be darker, not black), ${night.pic.colours} colours (>12)`);
     report('sky', night.ms < day.ms * 2 + 100, `one frame (software WebGL, 320 × 180): noon ${day.ms.toFixed(0)} ms, snowy evening ${night.ms.toFixed(0)} ms (must stay under twice noon's + 100 ms)`);
-    // back to noon as the other steps expect it, its image-based light baked anew too (with drawing on,
-    // software WebGL draws about a frame a second, and the evening's light would stay for half a minute)
+    // back to noon as the other steps expect it, its image-based light baked anew too
     const back = await show(new URLSearchParams(NOON).toString(), 13, false);
     report('sky', Math.abs(back.pic.mean - day.pic.mean) < 8, `back at noon: brightness ${back.pic.mean.toFixed(0)} (noon before ${day.pic.mean.toFixed(0)}; within 8)`);
     await a.page.setViewportSize(size);
@@ -720,10 +724,10 @@ async function checkSky(a: P) {
 async function checkContext(a: P) {
     const size = a.page.viewportSize()!;
     await a.page.setViewportSize({ width: 320, height: 180 });
+    const from = Date.now(), lap = () => ((Date.now() - from) / 1000).toFixed(1);
     const was = await probe(a, (e) => e.player());
-    await probe(a, (e) => e.draw(true));
     await frameCost(a, 1);
-    const before = await picture(a, true);
+    const before = await picture(a, true), pictured = lap();
     const times = await probe(a, (e) => e.redrawn().times);
     const gl = (what: string) => a.page.evaluate((what) => {
         const w = window as unknown as { __lose?: WEBGL_lose_context };
@@ -734,17 +738,20 @@ async function checkContext(a: P) {
     await sleep(1500);
     await gl('restore');
     const t0 = Date.now();
-    await sleep(1500);          // some frames of a town half made
-    await probe(a, (e) => e.draw(false));
+    // some frames of a town half made
+    let half = 0;
+    for (let k = 0; k < 4; k++) { if (await probe(a, (e) => e.redrawn().busy) > 0) half++; await frameCost(a, 1); await sleep(300); }
+    const halfs = lap();
     await until('the tiles to be drawn anew', 120000, () => probe(a, (e, n) => { const r = e.redrawn(); return r.times > (n as number) && r.busy === 0; }, times));
     const s = (Date.now() - t0) / 1000;
-    await sleep(3500);          // the sky's light too
-    await probe(a, (e) => e.draw(true));
+    await until("the sky's light too", 60000, () => probe(a, (e) => !e.skyDue()));
+    const made = lap();
     await frameCost(a, 1);
     const after = await picture(a, true), is = await probe(a, (e) => e.player());
+    log(`context: picture before ${pictured} s, ${half} frames of a town half made ${halfs} s, all made ${made} s, picture after ${lap()} s`);
     writeFileSync(join(OUT, 'context-before.png'), Buffer.from(before.png!, 'base64'));
     writeFileSync(join(OUT, 'context-after.png'), Buffer.from(after.png!, 'base64'));
-    const same = Math.abs(after.mean - before.mean) < 12 && after.colours > before.colours * 0.6;
+    const same = Math.abs(after.mean - before.mean) < 12 && after.colours > before.colours * 0.6 && half > 0;
     report('context', same, `the graphics card lost and given back: drawn anew in ${s.toFixed(1)} s, brightness ${before.mean.toFixed(0)} -> ${after.mean.toFixed(0)} (within 12), ${before.colours} -> ${after.colours} colours`);
     const moved = Math.hypot(is!.x - was!.x, is!.y - was!.y, is!.z - was!.z);
     report('context', moved < 0.2, `the player moved ${moved.toFixed(2)} m meanwhile (under 0.2)`);
