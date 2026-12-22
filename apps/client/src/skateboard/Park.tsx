@@ -31,7 +31,7 @@ import { skateSounds } from './sound.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 const NEAR = 300, DROP = 400;
-/** Boards are drawn within SEEN of the player (m), and built from AHEAD on, one a step: a rack's dozen together hold a frame up for a tenth of a second. */
+/** Boards are drawn within SEEN of the player (m), and built from AHEAD on, one a step: a rack's nine together hold a frame up for a tenth of a second. */
 const SEEN = 54, AHEAD = 110;
 const DIRT = new Color('#7a5b3c'), CONCRETE = new Color('#9d9c97'), RAMP = new Color('#b5b3ad'), SIDE = new Color('#455954'), BANK_C = new Color('#6c7344');
 const COPING = new Color('#c9ced3'), RAIL_C = new Color('#e7b52c'), LEDGE = new Color('#8f8e89'), POST_C = new Color('#4a4f57');
@@ -222,19 +222,19 @@ export const Skateparks = component((ctx) => {
     const meshes = new Map<string, InstancedMesh>();
     const asked = new Set<string>();
     let warming = false, gone = false;
-    /** A board's batch; one whose model isn't built yet is asked for, and drawn when it is. */
-    const batch = (id: number) => {
+    /** A board's batch; `ahead`: it isn't in sight yet, so its model is built in a step of its own and this gives nothing. */
+    const batch = (id: number, ahead = false) => {
         const kind = boardKindOf(id), design = designOf(id), key = kind + design;
         const batchMesh = meshes.get(key);
         if (batchMesh) return batchMesh;
         const module = nearBoards();
         if (!module) return;
         if (!warming) { warming = true; void import('./showroom.ts').catch(() => { warming = false; }); }
-        if (!module.boardMade(kind, design)) {
-            if (asked.has(key)) return;
+        if (ahead) {
+            if (asked.has(key) || module.boardMade(kind, design)) return;
             asked.add(key);
             const step = (f: () => void) => () => { if (!gone) timed('skatepark', f); };
-            inSlots([step(() => { module.deckMaterial(); }), step(() => { module.boardOf(kind, design); since = Infinity; })])
+            inSlots([step(() => { module.deckMaterial(); }), step(() => { module.boardOf(kind, design); })])
                 .catch((e) => { console.warn(e); }).finally(() => { asked.delete(key); });
             return;
         }
@@ -262,7 +262,7 @@ export const Skateparks = component((ctx) => {
             if (far > AHEAD) continue;
             const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
             if (!board) continue;
-            if (far > SEEN) { batch(board); continue; }
+            if (far > SEEN) { batch(board, true); continue; }
             const g = heightAt(pl.x, pl.z);
             if (g == null) continue;
             const kind = boardKindOf(board);
