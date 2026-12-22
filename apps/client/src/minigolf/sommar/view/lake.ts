@@ -1,7 +1,8 @@
 // Hole 6's lake: two jetties afloat that rock as the ball feels it (sim.ts, `sway`), the ferry between them by its
 // timetable with a duck for a skipper, a boathouse, a rowing boat, reeds and lilies, ducks, a perch that leaps, and the splash.
 import { BoxGeometry, CanvasTexture, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, TorusGeometry } from 'three';
-import { docked, heightOf } from '../sim.ts';
+import { circlesOf, clockOn } from '../../sim.ts';
+import { heightOf } from '../floor.ts';
 import { LAKE, SOMMAR, WATERS } from '../holes.ts';
 import { fromHole, PLACES, rnd2, smooth } from '../land.ts';
 import { oneMesh, type Models } from '../models.ts';
@@ -9,7 +10,7 @@ import { modelMat } from './mats.ts';
 import { many } from './plants.ts';
 
 /** How far a jetty leans to the right at clock t (radians); a little more than the ball feels, so that one sees it. */
-const lean = (t: number, phase: number) => (LAKE.rock.a / 4.6) * Math.sin((2 * Math.PI * (t + phase)) / LAKE.rock.period);
+const lean = (t: number, phase: number) => (LAKE.rock.ax / 4.6) * Math.sin((2 * Math.PI * (t + phase)) / LAKE.rock.period);
 /** Where the ferry is, m to the side of its place: out as its time is up, and back in good time. */
 function ferryAt(t: number): number { const { period, on } = LAKE.ferry, q = ((t % period) + period) % period; return LAKE.off * smooth(on, on + 2.3, q) * (1 - smooth(period - 2.4, period, q)); }
 
@@ -21,7 +22,7 @@ export function makeLake(i: number, models: Models) {
 
     // the jetties, each turning about the line along its middle
     const jetties = [[LAKE.y0, LAKE.gap, 0], [LAKE.over, LAKE.y1, 1.5]].map(([a, b, phase]) => { const g = new Group(); g.position.set(0, 0, -(a! + b!) / 2); root.add(g); model('jetty_', 0, 0, 0, 0, 1, g).scale.set(1, 1, (b! - a! - 0.03) / 2); model('ring_', -0.755, phase ? 0.1 : -0.0, 0.17, 0, 1, g); return { g, a: a!, b: b!, phase: phase! }; });
-    for (const [x, y, r] of h.posts!) { const o = new Mesh(new SphereGeometry(r, 24, 14, 0, 6.2832, 0, 1.75), new MeshStandardMaterial({ color: '#e5531f', roughness: 0.45 })); o.scale.y = 1.7; o.position.set(x, 0.03, -(y - (LAKE.over + LAKE.y1) / 2)); o.castShadow = true; jetties[1]!.g.add(o); }
+    for (const [x, y, r] of circlesOf(h)) { const o = new Mesh(new SphereGeometry(r, 24, 14, 0, 6.2832, 0, 1.75), new MeshStandardMaterial({ color: '#e5531f', roughness: 0.45 })); o.scale.y = 1.7; o.position.set(x, 0.03, -(y - (LAKE.over + LAKE.y1) / 2)); o.castShadow = true; jetties[1]!.g.add(o); }
 
     // the ferry, its skipper, and the lamps that say whether it's in
     const ferry = new Group(); ferry.position.z = -(LAKE.gap + LAKE.over) / 2; root.add(ferry); model('ferry_', 0, 0, 0, 0, 1, ferry); const skipper = new Group(); skipper.position.set(-0.85, 0.045, 0); ferry.add(skipper); model('duck_', 0, 0, 0, 0, 1.25, skipper); model('cap_', 0, 0, 0, 0, 1.25, skipper);
@@ -59,7 +60,7 @@ export function makeLake(i: number, models: Models) {
             for (const j of jetties) j.g.rotation.z = -lean(t, j.phase);
             const x = ferryAt(t), v = (ferryAt(t + 0.05) - x) / 0.05, away = Math.min(1, Math.abs(x)); ferry.position.x = x; ferry.position.y = 0.012 * Math.sin(t * 1.9) * away; ferry.rotation.x = -0.03 * (1 - away); ferry.rotation.z = -v * 0.022 + 0.015 * Math.sin(t * 1.4) * away;
             skipper.rotation.y = v < -0.05 ? -Math.PI / 2 : v > 0.05 ? Math.PI / 2 : skipper.rotation.y + (0.35 * Math.sin(t * 0.8) - skipper.rotation.y) * Math.min(1, dt * 3); skipper.position.y = 0.045 + 0.01 * Math.abs(Math.sin(t * 3));
-            const q = ((t % LAKE.ferry.period) + LAKE.ferry.period) % LAKE.ferry.period, last = q > LAKE.ferry.on - 1.4; lamp.color.set('#111'); lamp.emissive.set(!docked(LAKE.ferry, t) ? '#ff2413' : last ? '#ff9a10' : '#25ff5a'); lamp.emissiveIntensity = last && docked(LAKE.ferry, t) && q % 0.4 < 0.2 ? 0.15 : 0.9;
+            const q = ((t % LAKE.ferry.period) + LAKE.ferry.period) % LAKE.ferry.period, last = q > LAKE.ferry.on - 1.4; lamp.color.set('#111'); lamp.emissive.set(!clockOn(LAKE.ferry, t) ? '#ff2413' : last ? '#ff9a10' : '#25ff5a'); lamp.emissiveIntensity = last && clockOn(LAKE.ferry, t) && q % 0.4 < 0.2 ? 0.15 : 0.9;
             row.position.y = up + 0.012 * Math.sin(t * 1.5); row.rotation.z = 0.04 * Math.sin(t * 1.1);
             family.forEach((o, k) => { const s = t - k * (k ? 0.42 : 0) - (k ? 0.35 : 0), [a, b] = swim(s), [c1, d1] = swim(s + 0.1); o.position.set(a, up + 0.006 * Math.sin(t * 4 + k), -b); o.rotation.y = Math.atan2(-(c1 - a), d1 - b); });
             // the perch: up in an arc every ten seconds, now here, now there

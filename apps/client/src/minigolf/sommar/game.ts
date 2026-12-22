@@ -4,10 +4,11 @@ import { TOUCH } from '../../device.ts';
 import { padNav } from '../../games/pad.ts';
 import { typingIn } from '../../hud/typing.ts';
 import { serverNow } from '../../net/clock.ts';
-import { setup, strength } from './putting.ts';
-import { carry, pathAt, shoot, speedOf, type Shot } from './sim.ts';
+import { strength } from '../putting.ts';
+import { carry, lieHeight, pathAt, shoot, speedOf, type Shot } from '../sim.ts';
 import { sounds, themeSound } from '../sound.ts';
 import { MOST, scoreWord } from '../store.ts';
+import { address } from './floor.ts';
 import { SOMMAR } from './holes.ts';
 import type { Baked } from './bake.ts';
 import { bakeLand } from './baking.ts';
@@ -39,21 +40,21 @@ export function openSummer(onClose: () => void): Summer {
     document.body.append(root); (document.activeElement as HTMLElement | null)?.blur?.();
     const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T, hud = q('.so-hud'), tip = q('.mg-tip'), meter = q('.mg-meter'), range = q<HTMLInputElement>('.mg-meter input'), done = q('.so-done'), ms = q('.so-ms'), drag = q('.mg-drag');
     let view: SummerView | null = null, closed = false, raf = 0, last = 0, arrived = 0;
-    let lie: [number, number] = [...h.tee] as [number, number], aim = 0, power = 0.5, strokes = 0, shot: Shot | null = null, shotAt = 0, evAt = 0, holed = false, over = false, next = () => {}, note = '', noteTill = 0, before = 0, ready = false;
+    let lie: [number, number] = [...h.tee] as [number, number], floor = 0, aim = 0, power = 0.5, strokes = 0, inside = false, shot: Shot | null = null, shotAt = 0, evAt = 0, holed = false, over = false, next = () => {}, note = '', noteTill = 0, before = 0, ready = false;
     const clock = () => (serverNow() / 1000) % 86400, say = (s: string, sec = 2.2) => { note = s; noteTill = performance.now() + sec * 1000; };
-    const address = () => { const s = setup(h, ...lie); aim = s.aim; power = s.power; q('.mg-how').textContent = `${TOUCH ? 'Dra för att sikta' : 'Dra eller ← → · ↑ ↓ styrka · Slå med mellanslag'} · Till hål ${metres(s.distance)}`; };
+    const aimed = () => { const s = address(h, ...lie, floor); aim = s.aim; power = s.power; q('.mg-how').textContent = `${TOUCH ? 'Dra för att sikta' : 'Dra eller ← → · ↑ ↓ styrka · Slå med mellanslag'} · Till hål ${metres(s.distance)}`; };
     /** On to hole k. */
     const to = (k: number) => { hole = k; h = SOMMAR[k]!; q('.mg-hole').textContent = `${h.n} / 9`; q('.mg-bar strong').textContent = h.name; q('.so-par').textContent = `Par ${h.par}`; view?.hole(k); again(); };
-    const again = () => { lie = [...h.tee] as [number, number]; strokes = 0; shot = null; holed = over = false; before = 0; done.hidden = true; note = ''; address(); if (view) view.look = 'ball'; };
-    const putt = (a: number, v: number) => { shot = shoot(h, lie[0], lie[1], a, v, clock()); shotAt = performance.now(); evAt = 0; strokes++; view?.contact({ x: lie[0], y: lie[1], k: 'hit' }); if (view) view.look = 'ball'; };
+    const again = () => { lie = [...h.tee] as [number, number]; floor = 0; strokes = 0; shot = null; holed = over = false; before = 0; done.hidden = true; note = ''; aimed(); if (view) view.look = 'ball'; };
+    const putt = (a: number, v: number) => { shot = shoot(h, lie[0], lie[1], a, v, clock(), floor); shotAt = performance.now(); evAt = 0; inside = false; strokes++; view?.contact({ x: lie[0], y: lie[1], k: 'hit' }); if (view) view.look = 'ball'; };
     const hit = () => { if (!ready) return; before = power; sounds.putt(power); putt(aim, speedOf(power)); };
     const finish = (s: Shot) => {
-        shot = null; lie = s.water ? [s.path[0]!.x, s.path[0]!.y] : [s.x, s.y];
+        shot = null; if (!s.water) floor = s.s; lie = s.water ? [s.path[0]!.x, s.path[0]!.y] : [s.x, s.y];
         if (s.holed) { holed = true; sounds.fanfare(strokes === 1); end(scoreWord(strokes, h.par)); return; }
-        if (s.water) { strokes++; say('Plask! +1 slag, tillbaka dit du slog'); }
+        if (s.water) { strokes++; say(h.theme === 'lake' || h.theme === 'tower' ? 'Plask! +1 slag, tillbaka dit du slog' : 'Utanför banan! +1 slag, tillbaka dit du slog'); }
         if (strokes >= MOST) { end(`${MOST} slag: bollen plockas upp`); return; }
         if (Math.hypot(s.x - h.cup[0], s.y - h.cup[1]) < 0.24) { say('Så nära!', 1.4); sounds.near(); }
-        address();
+        aimed();
     };
     const end = (word: string) => { over = true; card[hole] = strokes; const last = hole === SOMMAR.length - 1, sum = card.reduce((a, b) => a + b, 0), par = SOMMAR.reduce((a, b, i) => a + (card[i] ? b.par : 0), 0);
         done.innerHTML = `<b>${word}</b><span>${h.name} på ${strokes} slag (par ${h.par})</span>${hole || last ? `<span>Totalt ${sum} slag (par ${par})</span>` : ''}<div><button class="mg-hit so-next">${last ? 'Spela från början' : 'Nästa hål'}</button><button class="so-again">Slå om hålet</button><button class="so-out">Lämna</button></div>`; done.hidden = false; next = () => { if (last) card.length = 0; to(last ? 0 : hole + 1); }; q('.so-next').addEventListener('click', () => next()); q('.so-again').addEventListener('click', again); q('.so-out').addEventListener('click', close); };
@@ -91,17 +92,19 @@ export function openSummer(onClose: () => void): Summer {
         if (closed || !view) return; raf = requestAnimationFrame(frame);
         const dt = Math.min(0.25, (now - last) / 1000); last = now; hands(dt);
         if (view.look === 'door' && now - arrived > (hole ? 60 : 1700)) view.look = 'ball';
-        let [x, y] = lie, hidden = holed, rise = 0; const el = (performance.now() - shotAt) / 1000;
+        let [x, y] = lie, hidden = holed, z = lieHeight(h, x, y, floor); const el = (performance.now() - shotAt) / 1000;
         if (shot) {
-            const s = pathAt(shot, el); x = s.x; y = s.y; hidden = s.hidden; rise = s.up ?? 0; if (shot.water && el >= shot.time) hidden = true;
+            const s = pathAt(shot, el); x = s.x; y = s.y; hidden = s.hidden; z = s.z; if (shot.water && el >= shot.time) hidden = true;
             while (evAt < shot.events.length && shot.events[evAt]!.t <= el) {
-                const e = shot.events[evAt++]!; view.contact(e);
-                if (e.k === 'wall' || e.k === 'land') sounds.wall(e.v); else if (e.k === 'post') sounds.post(e.v); else if (e.k === 'tunnel' && h.theme === 'football') { sounds.goal(); say(e.i < 2 ? 'Rakt i krysset!' : 'Mål!'); } else if (e.k === 'tunnel') sounds.tunnel(); else if (e.k === 'back') sounds.back(); else if (e.k === 'mover') themeSound(h.theme, h.movers?.[e.i]?.look ?? ''); else if (e.k === 'splash') sounds.splash();
+                const e = shot.events[evAt++]!; if (e.k === 'on' || e.k === 'fly') continue;
+                if (e.k === 'ride') inside = true; else if (e.k === 'off' || e.k === 'back') inside = false;   // in the pipe, behind the goal: unseen
+                view.contact(e);
+                if (e.k === 'wall' || e.k === 'land') sounds.wall(e.v); else if (e.k === 'post') sounds.post(e.v); else if (e.k === 'ride' && h.theme === 'football') { sounds.goal(); say(e.id !== 'goal' ? 'Rakt i krysset!' : 'Mål!'); } else if (e.k === 'ride') sounds.tunnel(); else if (e.k === 'back') sounds.back(); else if (e.k === 'mover') themeSound(h.theme, h.movers?.[e.i]?.look ?? ''); else if (e.k === 'splash' || e.k === 'out') sounds.splash();
                 else if (e.k === 'lip') { sounds.lip(); say('På hålkanten!', 1); } else if (e.k === 'cup') sounds.cup();
             }
         }
-        ready = !shot && !over && view.look !== 'door';
-        view.draw({ x, y, up: rise, seen: !hidden, ready, aim, power, shot, elapsed: el, t: clock(), strokes }, dt);
+        hidden ||= inside && !!shot; ready = !shot && !over && view.look !== 'door';
+        view.draw({ x, y, z, seen: !hidden, ready, aim, power, shot, elapsed: el, t: clock(), strokes }, dt);
         if (shot && el >= shot.time + (shot.water ? 1.1 : 0)) finish(shot);   // one sees the splash out first
         if (note && now > noteTill) note = '';
         text(tip, note || TIPS[hole]!); text(q('.so-strokes'), `Slag ${strokes}`); text(q('.so-look'), view.look === 'survey' ? 'Följ' : 'Överblick'); meter.hidden = !ready; hud.hidden = false; tip.hidden = over;
@@ -119,13 +122,13 @@ export function openSummer(onClose: () => void): Summer {
         await new Promise((r) => setTimeout(r, 30)); if (closed) return;
         view = new SummerView(q<HTMLCanvasElement>('.so-canvas'), models, land, load.grade); summer.probe.view = view; resize(); to(Math.min(SOMMAR.length, Math.max(1, Number(ask.get('hal')) || 1)) - 1); view.look = 'door'; ms.hidden = !ask.has('matt');
         await view.ready(); if (closed || !view) return;
-        const at = { x: lie[0], y: lie[1], up: 0, seen: true, ready: false, aim, power, shot: null, elapsed: 0, strokes: 0, t: clock() }; view.draw(at, 0.001); view.jump();
+        const at = { x: lie[0], y: lie[1], z: lieHeight(h, ...lie), seen: true, ready: false, aim, power, shot: null, elapsed: 0, strokes: 0, t: clock() }; view.draw(at, 0.001); view.jump();
         const l = q('.so-load'); l.classList.add('gone'); setTimeout(() => l.remove(), 900); last = arrived = performance.now(); raf = requestAnimationFrame(frame);
     }).catch((e: unknown) => { console.error(e); close(); });
     const summer: Summer = { close, probe: {
         view: null, to: (k: number) => to(k), state: () => ({ hole, lie, strokes, holed, over, ready, rolling: !!shot, aim, power }), putt: (a, v) => { if (ready) putt(a, v); },
         /** Dev: plays the hole by the solver; how many strokes it took. */
-        async auto() { const { solve } = await import('./solve.ts'), s = solve(h, clock(), h.par + 2); if (!s) return -1; for (const k of s.strokes) { while (clock() < k.t || !ready) await new Promise((r) => setTimeout(r, 4)); lie = [k.x, k.y]; putt(k.aim, k.v); while (shot) await new Promise((r) => setTimeout(r, 20)); } return holed ? strokes : -1; },
+        async auto() { const { solve } = await import('../solve.ts'), s = solve(h, clock(), h.par + 2); if (!s) return -1; for (const k of s.strokes) { while (clock() < k.t || !ready) await new Promise((r) => setTimeout(r, 4)); lie = [k.x, k.y]; floor = k.s ?? 0; putt(k.aim, k.v); while (shot) await new Promise((r) => setTimeout(r, 20)); } return holed ? strokes : -1; },
     } };
     return summer;
 }

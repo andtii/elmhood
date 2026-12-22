@@ -2,8 +2,9 @@
 // round it, the cup cut down into the turf with its flag, the tee's mat and the sign.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector2 } from 'three';
 import { outsideDist } from '../../../../../../packages/protocol/src/segment.ts';
-import type { Hole, P2 } from '../course.ts';
-import { CUP_R, heightOf, WALL_H, WALL_W } from '../sim.ts';
+import type { Hole, P2 } from '../../course.ts';
+import { CUP_R, WALL_H, WALL_W } from '../../sim.ts';
+import { heightOf, ringsOf, zonesOf } from '../floor.ts';
 import { GOAL, LAKE, RAIL, SOMMAR, STORE } from '../holes.ts';
 import { groundAt, PLACES } from '../land.ts';
 import { oneMesh, type Models } from '../models.ts';
@@ -13,16 +14,16 @@ import { CONCRETE } from './store.ts';
 const CELL = 0.05;
 /** The lane's surface as squares of CELL m; its ragged rim hides under the edge's timber. */
 function turf(h: Hole): BufferGeometry {
-    const pos: number[] = [], nor: number[] = [], idx: number[] = [], at = new Map<string, number>(), xs = h.rings.flat().map((p) => p[0]), ys = h.rings.flat().map((p) => p[1]);
+    const pos: number[] = [], nor: number[] = [], idx: number[] = [], at = new Map<string, number>(), rings = ringsOf(h), wet = zonesOf(h).flatMap((z) => (z.k === 'water' && z.box ? [z.box] : [])), xs = rings.flat().map((p) => p[0]), ys = rings.flat().map((p) => p[1]);
     const point = (i: number, j: number) => {
         const k = `${i},${j}`, had = at.get(k); if (had !== undefined) return had;
         const x = i * CELL, y = j * CELL, e = 0.01, gx = (heightOf(h, x + e, y) - heightOf(h, x - e, y)) / (2 * e), gy = (heightOf(h, x, y + e) - heightOf(h, x, y - e)) / (2 * e), q = 1 / Math.hypot(gx, gy, 1);
         pos.push(x, heightOf(h, x, y), -y); nor.push(-gx * q, q, gy * q); at.set(k, pos.length / 3 - 1); return pos.length / 3 - 1;
     };
     for (let j = Math.floor(Math.min(...ys) / CELL) - 1; j * CELL < Math.max(...ys) + CELL; j++) for (let i = Math.floor(Math.min(...xs) / CELL) - 1; i * CELL < Math.max(...xs) + CELL; i++) {
-        if (!h.rings.some((r) => outsideDist(r, (i + 0.5) * CELL, (j + 0.5) * CELL) < 0.03)) continue;
+        if (!rings.some((r) => outsideDist(r, (i + 0.5) * CELL, (j + 0.5) * CELL) < 0.03)) continue;
         if (h.theme === 'lake' && (j + 0.5) * CELL > LAKE.y0 && (j + 0.5) * CELL < LAKE.y1) continue;
-        if (h.zones?.some((z) => z.k === 'water' && z.box && (i + 0.5) * CELL > z.box[0] && (i + 0.5) * CELL < z.box[2] && (j + 0.5) * CELL > z.box[1] && (j + 0.5) * CELL < z.box[3])) continue;
+        if (wet.some((b) => (i + 0.5) * CELL > b[0] && (i + 0.5) * CELL < b[2] && (j + 0.5) * CELL > b[1] && (j + 0.5) * CELL < b[3])) continue;
         const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1); idx.push(a, b, c, a, c, d);
     }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); return g;
@@ -34,7 +35,7 @@ function edging(h: Hole): BufferGeometry {
     const open = (x: number, y: number) => (h.theme === 'rail' ? Math.abs(y - RAIL.y) < 0.17 : h.theme === 'store' ? y > STORE.y0 - 0.01 && y < STORE.y1 + 0.01 : h.theme === 'football' ? Math.abs(y - GOAL.y) < 0.01 : h.theme === 'lake' ? y > LAKE.y0 && y < LAKE.y1 : h.theme === 'tower' && Math.abs(x) < 0.2 && y > 3 && y < 7.3);
     // inside to outside: up from the turf, over a rounded top, down into the ground
     const sect: P2[] = [[-WALL_W, -0.05], [-WALL_W, WALL_H - 0.02], [-WALL_W + 0.007, WALL_H - 0.005], [-WALL_W + 0.02, WALL_H], [W - 0.02, WALL_H], [W - 0.007, WALL_H - 0.005], [W, WALL_H - 0.02], [W, -0.16]];
-    for (const ring of h.rings) {
+    for (const ring of ringsOf(h)) {
         const pts: P2[] = [], n = ring.length; let turn = 0;
         for (let i = 0; i < n; i++) { const a = ring[i]!, b = ring[(i + 1) % n]!; turn += a[0] * b[1] - b[0] * a[1]; const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.07)); for (let k = 0; k < m; k++) pts.push([a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m]); }
         const out = turn > 0 ? 1 : -1, N = pts.length, rows: number[] = []; let s = 0;
@@ -88,7 +89,7 @@ export function makeLane(i: number, models: Models, layers: number) {
     const rim = new Mesh(edging(hole), wood); rim.castShadow = rim.receiveShadow = true; root.add(rim);
 
     // where water crosses the lane: a timber bridge under the turf, and the lane's cut ends
-    for (const z of hole.zones ?? []) if (z.k === 'water' && !z.ferry && z.box && z.box[2] <= 0) {
+    for (const z of zonesOf(hole)) if (z.k === 'water' && z.box && z.box[2] <= 0) {
         const [, y0, x1, y1] = z.box, top = heightOf(hole, 0, (y0 + y1) / 2), flat = new MeshStandardMaterial({ color: '#8a6137', roughness: 0.8 });
         for (const [w, up, d, x, v] of [[-2 * x1 + 0.03, 0.05, y1 - y0 + 0.02, 0, (y0 + y1) / 2], [1.2, 0.2, 0.03, 0, y0 - 0.012], [1.2, 0.2, 0.03, 0, y1 + 0.012]] as const) { const m = new Mesh(new BoxGeometry(w, up, d), flat); m.position.set(x, top - up / 2 - 0.004, -v); m.castShadow = m.receiveShadow = true; root.add(m); }
     }

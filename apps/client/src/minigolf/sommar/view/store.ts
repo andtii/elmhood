@@ -1,6 +1,7 @@
 // Hole 3's store: a big blue box with nothing written on it, its car park and its loading yard. Its doors slide by
 // the clock, belts run through it, and while the ball is in there its walls and roof are cut away, as in a model.
 import { BoxGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Plane, PlaneGeometry, Vector3 } from 'three';
+import { zonesOf } from '../floor.ts';
 import { SOMMAR, STORE, YARDS } from '../holes.ts';
 import { fromHole, PLACES } from '../land.ts';
 import { oneMesh, type Models } from '../models.ts';
@@ -41,7 +42,7 @@ export function makeStore(i: number, models: Models) {
 
     // the belts: rubber with arrows running the way it pushes, between steel sills
     const sill = new MeshStandardMaterial({ color: '#9aa0a5', roughness: 0.35, metalness: 0.7 });
-    for (const [k, z] of h.zones!.entries()) if (z.k === 'boost') {
+    for (const [k, z] of zonesOf(h).entries()) if (z.k === 'boost') {
         const [a, b, c, d] = z.box, l = Math.hypot(z.ax, z.ay), dir = `vec2(${(z.ax / l).toFixed(4)}, ${(z.ay / l).toFixed(4)})`;
         flat(c - a - 0.08, d - b, (a + c) / 2, (b + d) / 2, up + 0.004, patch(new MeshStandardMaterial({ roughness: 0.75 }), `sommar-belt-${k}`, {
             head: 'varying vec2 vBelt;', begin: 'vBelt = vec2(position.x, -position.z);', pars: 'varying vec2 vBelt;',

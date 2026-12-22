@@ -1,7 +1,7 @@
 // Hole 5's garden: three giant flowers over the winding lane, which open one after another as in Linnaeus's flower
 // clock (their petals fold in over the gate when it's shut), beds along the lane, a cottage under turf, butterflies.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
-import { heightOf } from '../sim.ts';
+import { heightOf } from '../floor.ts';
 import { BED, beside, GARDEN, SOMMAR, winding, YARDS } from '../holes.ts';
 import { fromHole, groundAt, PLACES, rnd2, smooth } from '../land.ts';
 import { oneMesh, type Models } from '../models.ts';

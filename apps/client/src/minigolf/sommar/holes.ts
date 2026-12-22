@@ -1,6 +1,7 @@
 // The nine holes of the summer course (sommar/), out of doors on an island: each in its own frame as the
-// cellar's are (course.ts), but longer, and lying on hills (`land`). Built so far: holes 1 to 6.
-import type { Box, Hole, Mover, P2 } from './course.ts';
+// cellar's are, of the same pieces (../course.ts), but longer and lying on hills. Built so far: holes 1 to 6.
+import type { Box, Hole, Mover, P2, Ride, Zone } from '../course.ts';
+import { DEEP } from './floor.ts';
 
 /** An arc of points round (cx, cy) from a0 to a1 (radians), n + 1 of them. */
 const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: number): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
@@ -10,6 +11,9 @@ function lollipop(w: number, cy: number, r: number): P2[] {
     const a = Math.acos(w / r), y = cy - Math.sin(a) * r;
     return [[-w, 0], [w, 0], [w, y], ...arc(0, cy, r, -a, Math.PI + a, 40).slice(1)];
 }
+
+/** A lane's middle a little lower than its sides between y0 and y1, `w` m out to them. */
+const dip = (w: number, y0: number, y1: number, h: number): Zone => ({ k: 'trough', line: [[0, y0], [0, y1]], r: w, h, ends: 0.6 });
 
 /** The railway of hole 1: a loop round the green, straight where it crosses the lane at y = CROSS. */
 export const RAIL = { y: 5, back: 11.7, half: 2.4, period: 24, train: 0.95 };
@@ -45,6 +49,10 @@ export const STORE = { y0: 3.1, y1: 6.4, door: 3.185, half: 2.6, up: 0.14, rack:
  *  how much higher the pitch lies out at the sides there, and the line the keeper slides along. */
 export const GOAL = { y: 4.6, back: 5.6, corner: 0.7, bank: 0.24, keeper: 4.08 };
 
+/** Through the goal's left (-1) or right (1) corner, round behind it and down by the cup. */
+const corner = (s: -1 | 1): Ride => ({ id: s < 0 ? 'left' : 'right', mouth: [s * GOAL.corner, GOAL.y - 0.13, 0.12], carry: 2.4, out: 1.2,
+    ways: [[[s * GOAL.corner, GOAL.y - 0.13, 0.145], [s * 0.95, GOAL.y + 0.5, 0.26], [s, 7, 0.24], [s * 0.96, 7.63, 0.14], [s * 0.84, 7.79, 0.12], [s * 0.72, 7.95, 0.12]]] });   // (pointing at the cup)
+
 /** Hole 5's garden, in the hole's frame: its winding lane, `half` m either side of its middle, and Linnaeus's flower clock: flowers over
  *  the lane that open one after another, each `next` s after the one before it, shut the first `shut` s of their period. */
 export const GARDEN = { half: 0.58, period: 8, shut: 2.4, next: 0.5, flowers: [2.45, 4.95, 7.45] };
@@ -64,19 +72,23 @@ export const beside = (off: number, y0: number, y1: number, step = 0.1): P2[] =>
 
 /** Hole 6's crossing, in the hole's frame: the first jetty, the ferry's gap and the second jetty between these y, `half` m wide either side;
  *  the ferry's timetable (it lies at the jetties the first `on` s of each period, else it's out `off` m to the side), and how the jetties rock. */
-export const LAKE = { y0: 2.7, gap: 4.7, over: 5.7, y1: 7.9, half: 0.6, ferry: { period: 12, on: 5.5, ay: 0.9 }, off: -3.1, rock: { a: 0.32, period: 4 } };
+export const LAKE = { y0: 2.7, gap: 4.7, over: 5.7, y1: 7.9, half: 0.6, ferry: { period: 12, on: 5.5 }, off: -3.1, rock: { ax: 0.32, ay: 0, period: 4 } };
+const across = (y0: number, y1: number): Box => [-LAKE.half, y0, LAKE.half, y1];
+const square = ([a, b, c, d]: Box): P2[] => [[a, b], [c, b], [c, d], [a, d]];
+const shore: Zone[] = [{ k: 'ridge', from: [0, 1.0], to: [0, 2.7], h: 0.07 }, { k: 'rise', from: [0, 7.9], to: [0, 8.9], h: 0.1 }];
+
+/** Hole 2's water: the pipe goes under it, `PIPE` m up at both ends. */
+const PIPE = 0.26;
 
 export const SOMMAR: Hole[] = [
     {
-        n: 1, name: 'Ångloket', theme: 'rail', par: 2,
-        rings: [lollipop(0.68, 8.75, 1.3)],
+        n: 1, name: 'Ångloket', theme: 'rail', par: 2, winds: true,
         // over a back, across the railway on the level, up a gentle rise and into the bowl round the cup
-        land: [
+        decks: [{ id: 'lane', ring: lollipop(0.68, 8.75, 1.3), zones: [
             { k: 'ridge', from: [0, 1.5], to: [0, 4.0], h: 0.15 },
             { k: 'rise', from: [0, 5.7], to: [0, 7.6], h: 0.16 },
-            { k: 'trough', x: 0, w: 0.68, y0: 0, y1: 4.5, h: 0.035 },
-        ],
-        zones: [{ k: 'hill', c: [0, 8.75, 1.25], h: -0.07 }],
+            dip(0.68, 0, 4.5, 0.035), { k: 'hill', c: [0, 8.75, 1.25], h: -0.07 },
+        ] }],
         movers: [
             { k: 'gate', p0: [0, 4.3], len: 0.64, r: 0.035, period: RAIL.period, on: DOWN, look: 'boom' },
             { k: 'gate', p0: [0, 5.7], len: 0.64, r: 0.035, period: RAIL.period, on: DOWN, look: 'boom' },
@@ -85,76 +97,69 @@ export const SOMMAR: Hole[] = [
         tee: [0, 0.7], cup: [0, 8.75], line: [[0, 0.7], [0, 8.75]],
     },
     {
-        n: 2, name: 'Vattentornet', theme: 'tower', par: 3,
-        rings: [[[-0.6, 0], [0.6, 0], [0.6, 3.85], [-0.6, 3.85]], lollipop(0.6, 10.6, 1.35).map(([x, y]) => [x, y === 0 ? 7.1 : y])],
+        n: 2, name: 'Vattentornet', theme: 'tower', par: 3, winds: true,
         // up to the tower's gate, through a pipe under its pond, over the brook by the bridge
-        land: [
-            { k: 'rise', from: [0, 1.3], to: [0, 3.1], h: 0.26 },
-            { k: 'trough', x: 0, w: 0.6, y0: 0.9, y1: 4.6, h: 0.05 },
-            { k: 'trough', x: 0, w: 0.6, y0: 6.6, y1: 9.1, h: 0.012 },
-            { k: 'rise', from: [0, 8.8], to: [0, 9.8], h: -0.12 },
+        decks: [
+            { id: 'up', ring: [[-0.6, 0], [0.6, 0], [0.6, 3.85], [-0.6, 3.85]], zones: [{ k: 'rise', from: [0, 1.3], to: [0, 3.1], h: PIPE }, dip(0.6, 0.9, 4.6, 0.05)] },
+            { id: 'down', h: PIPE, ring: lollipop(0.6, 10.6, 1.35).map(([x, y]) => [x, y === 0 ? 7.1 : y]), zones: [
+                dip(0.6, 6.6, 9.1, 0.012), { k: 'rise', from: [0, 8.8], to: [0, 9.8], h: -0.12 }, { k: 'hill', c: [0.62, 11.05, 0.55], h: -0.035 },
+                { k: 'water', box: [-0.6, 8.2, -0.35, 8.6] }, { k: 'water', box: [0.35, 8.2, 0.6, 8.6] },
+            ] },
         ],
-        zones: [
-            { k: 'water', box: [-0.6, 8.2, -0.35, 8.6] }, { k: 'water', box: [0.35, 8.2, 0.6, 8.6] },
-            { k: 'hill', c: [0.62, 11.05, 0.55], h: -0.035 },
-        ],
-        tunnels: [{ a: [0, 3.7], ar: 0.17, to: [{ b: [0, 7.4], dir: 0.03 }], need: 0.6, keep: 0.62, look: 'tower' }],
-        tee: [0, 0.6], cup: [0.62, 11.05], line: [[0, 0.6], [0, 3.7], [0, 7.4], [0, 9], [0.62, 11.05]],
+        rides: [{ id: 'pipe', mouth: [0, 3.7, 0.17], need: 0.6, carry: 2.6, out: 1.4, ways: [[[0, 3.7, PIPE], [0, 4.1, PIPE - 0.1], [0, 5.5, PIPE - 0.15], [0, 6.9, PIPE - 0.05], [0, 7.4, PIPE]]] }],
+        tee: [0, 0.6], cup: [0.62, 11.05], line: [[0, 0.6], [0, 3.7], [0, 7.4], [0, 9], [0.62, 11.05]], cupDeck: 'down',
     },
     {
-        n: 3, name: 'Blå lådan', theme: 'store', par: 3,
+        n: 3, name: 'Blå lådan', theme: 'store', par: 3, winds: true,
         // in at the sliding doors, round the rack, over the belt that carries it to the loading door, and down the ramp
-        rings: [[[-0.6, 0], [0.6, 0], [0.6, STORE.y0 + 0.11], [1.15, STORE.y0 + 0.11], ...lollipop(0.425, 9.6, 1.3).slice(2).map(([x, y]): P2 => [x + 0.725, y]), [STORE.out[0], STORE.y1 - 0.11], [-1.15, STORE.y1 - 0.11], [-1.15, STORE.y0 + 0.11], [-0.6, STORE.y0 + 0.11]]],
-        land: [
+        decks: [{ id: 'lane', ring: [[-0.6, 0], [0.6, 0], [0.6, STORE.y0 + 0.11], [1.15, STORE.y0 + 0.11], ...lollipop(0.425, 9.6, 1.3).slice(2).map(([x, y]): P2 => [x + 0.725, y]), [STORE.out[0], STORE.y1 - 0.11], [-1.15, STORE.y1 - 0.11], [-1.15, STORE.y0 + 0.11], [-0.6, STORE.y0 + 0.11]],
+        walls: [[[STORE.rack[0], STORE.rack[1]], [1.15, STORE.rack[1]]]],
+        zones: [
             { k: 'rise', from: [0, 1.2], to: [0, 2.7], h: STORE.up },
             { k: 'rise', from: [0, 6.8], to: [0, 8.2], h: -0.16 },
-        ],
-        walls: [[[STORE.rack[0], STORE.rack[1]], [1.15, STORE.rack[1]]]],
+            { k: 'boost', box: STORE.belts[0], ax: -1.3, ay: 0.9 }, { k: 'boost', box: STORE.belts[1], ax: 1.3, ay: 0.9 }, { k: 'hill', c: [0.725, 9.6, 1.1], h: -0.05 },
+        ] }],
         movers: [{ k: 'gate', p0: [0, STORE.door], len: 0.56, r: 0.03, period: STORE.period, on: STORE.shut, look: 'doors' }],
-        zones: [{ k: 'boost', box: STORE.belts[0], ax: -1.3, ay: 0.9 }, { k: 'boost', box: STORE.belts[1], ax: 1.3, ay: 0.9 }, { k: 'hill', c: [0.725, 9.6, 1.1], h: -0.05 }],
         tee: [0.25, 0.6], cup: [0.9, 9.75], line: [[0.25, 0.6], [-0.45, 3.6], [-0.6, 4.4], [0.725, 6.2], [0.725, 8], [0.9, 9.75]],
     },
     {
-        n: 4, name: 'Straffen i krysset', theme: 'football', par: 3,
+        n: 4, name: 'Straffen i krysset', theme: 'football', par: 3, winds: true,
         // past the dummies and the keeper into the goal; its corners lie high up on the banked sides, and a ball
         // through one of them comes down by the cup
-        rings: [[[-0.9, 0], [0.9, 0], [0.9, GOAL.y], [-0.9, GOAL.y]], lollipop(0.55, 8.7, 1.3).map(([x, y]) => [x, y === 0 ? GOAL.back : y])],
-        land: [
-            { k: 'trough', x: 0, w: 0.9, y0: 2.7, y1: 5.3, h: GOAL.bank },
-            { k: 'rise', from: [0, 4.9], to: [0, 5.5], h: 0.12 },
-            { k: 'ridge', from: [0, 6.1], to: [0, 7.4], h: 0.05 },
+        decks: [
+            { id: 'pitch', ring: [[-0.9, 0], [0.9, 0], [0.9, GOAL.y], [-0.9, GOAL.y]], zones: [dip(0.9, 2.7, 5.3, GOAL.bank)] },
+            { id: 'behind', h: 0.12, ring: lollipop(0.55, 8.7, 1.3).map(([x, y]) => [x, y === 0 ? GOAL.back : y]), zones: [{ k: 'ridge', from: [0, 6.1], to: [0, 7.4], h: 0.05 }, { k: 'hill', c: [0, 8.9, 1.05], h: -0.06 }] },
         ],
         posts: [[-0.36, 2.55, 0.08], [0.4, 2.95, 0.08]],
         movers: [{ k: 'sine', p0: [-0.34, GOAL.keeper], p1: [0.34, GOAL.keeper], len: 0.12, r: 0.06, period: 4, look: 'keeper' }],
-        zones: [{ k: 'hill', c: [0, 8.9, 1.05], h: -0.06 }],
-        tunnels: [
-            { a: [-GOAL.corner, GOAL.y - 0.13], ar: 0.12, to: [{ b: [-0.72, 7.95], dir: 0.65 }], keep: 0.3, look: 'corner' },
-            { a: [GOAL.corner, GOAL.y - 0.13], ar: 0.12, to: [{ b: [0.72, 7.95], dir: -0.65 }], keep: 0.3, look: 'corner' },
-            { a: [0, GOAL.y - 0.12], ar: 0.17, to: [{ b: [0, GOAL.back + 0.25], dir: 0.12 }], keep: 0.72, look: 'goal' },
+        rides: [
+            corner(-1), corner(1),
+            { id: 'goal', mouth: [0, GOAL.y - 0.12, 0.17], carry: 2, out: 1.4, ways: [[[0, GOAL.y - 0.12, 0], [0, GOAL.y + 0.4, 0.05], [0, GOAL.back + 0.25, 0.12]]] },
         ],
-        tee: [0, 0.8], cup: [0, 8.9], line: [[0, 0.8], [0, GOAL.y - 0.1], [0, GOAL.back + 0.3], [0, 8.9]],
+        tee: [0, 0.8], cup: [0, 8.9], line: [[0, 0.8], [0, GOAL.y - 0.1], [0, GOAL.back + 0.3], [0, 8.9]], cupDeck: 'behind',
     },
     {
         n: 5, name: 'Linnés trädgård', theme: 'garden', par: 3, winds: true,
-        rings: [[...beside(GARDEN.half, 0, 8.9), ...lollipop(GARDEN.half, 10.2, 1.25).slice(3), ...beside(-GARDEN.half, 0, 8.9).reverse()]],
         // up to a terrace, the bends banked on their outer side, down to a green like a dish
-        land: [{ k: 'rise', from: [0, 1.0], to: [0, 2.4], h: 0.09 }, { k: 'rise', from: [0, 5.4], to: [0, 6.8], h: 0.04 }, { k: 'rise', from: [0, 7.9], to: [0, 9.1], h: -0.08 }],
+        decks: [{ id: 'lane', ring: [...beside(GARDEN.half, 0, 8.9), ...lollipop(GARDEN.half, 10.2, 1.25).slice(3), ...beside(-GARDEN.half, 0, 8.9).reverse()], zones: [
+            { k: 'rise', from: [0, 1.0], to: [0, 2.4], h: 0.09 }, { k: 'rise', from: [0, 5.4], to: [0, 6.8], h: 0.04 }, { k: 'rise', from: [0, 7.9], to: [0, 9.1], h: -0.08 },
+            { k: 'hill', c: [1.62, 3.6, 1.25], h: 0.11 }, { k: 'hill', c: [-1.54, 6.3, 1.25], h: 0.11 }, { k: 'hill', c: [0, 10.2, 1.1], h: -0.06 },
+        ] }],
         movers: GARDEN.flowers.map((y, i): Mover => ({ k: 'gate', p0: [winding(y).x, y], ang: -Math.atan(winding(y).lean), len: 0.56, r: 0.035, period: GARDEN.period, phase: -i * GARDEN.next, on: GARDEN.shut, look: 'flower' })),
-        zones: [{ k: 'hill', c: [1.62, 3.6, 1.25], h: 0.11 }, { k: 'hill', c: [-1.54, 6.3, 1.25], h: 0.11 }, { k: 'hill', c: [0, 10.2, 1.1], h: -0.06 }],
         tee: [0, 0.6], cup: [0, 10.2], line: [[0, 0.6], ...beside(0, 1.5, 9, 0.5), [0, 10.2]],
     },
     {
-        n: 6, name: 'Bryggan på Möckeln', theme: 'lake', par: 3,
-        rings: [lollipop(LAKE.half, 9.7, 1.25)],
-        // over the bank down to the water, out on a jetty that rocks, over the gap with the ferry, and up to the green
-        land: [{ k: 'ridge', from: [0, 1.0], to: [0, 2.7], h: 0.07 }, { k: 'rise', from: [0, 7.9], to: [0, 8.9], h: 0.1 }],
-        posts: [[-0.33, 6.55, 0.06], [0.33, 7.15, 0.06]],
-        zones: [
-            { k: 'water', box: [-LAKE.half, LAKE.gap, LAKE.half, LAKE.over], ferry: LAKE.ferry },
-            { k: 'sway', box: [-LAKE.half, LAKE.y0, LAKE.half, LAKE.gap], ...LAKE.rock },
-            { k: 'sway', box: [-LAKE.half, LAKE.over, LAKE.half, LAKE.y1], ...LAKE.rock, phase: 1.5 },
-            { k: 'hill', c: [0, 9.7, 1.1], h: -0.06 },
+        n: 6, name: 'Bryggan på Möckeln', theme: 'lake', par: 3, winds: true,
+        // over the bank down to the water, out on a jetty that rocks, over the gap with the ferry (the ball rolls on by
+        // itself on it), and up to the green; what misses the ferry falls in the lake
+        decks: [
+            { id: 'out', ring: square(across(0, LAKE.gap)), open: [2], legs: true, zones: [...shore, { k: 'sway', box: across(LAKE.y0, LAKE.gap), ...LAKE.rock }] },
+            { id: 'ferry', ring: square(across(LAKE.gap, LAKE.over)), open: [0, 2], legs: true, clock: LAKE.ferry, zones: [{ k: 'boost', box: across(LAKE.gap, LAKE.over), ax: 0, ay: 0.9 }] },
+            { id: 'home', ring: lollipop(LAKE.half, 9.7, 1.25).map(([x, y]) => [x, y === 0 ? LAKE.over : y]), open: [0], legs: true, zones: [...shore, { k: 'sway', box: across(LAKE.over, LAKE.y1), ...LAKE.rock, phase: 1.5 }, { k: 'hill', c: [0, 9.7, 1.1], h: -0.06 }] },
+            { id: DEEP, h: -0.12, ring: square([-4, LAKE.y0, 4, LAKE.y1]), open: [0, 1, 2, 3], zones: [{ k: 'water', box: [-4, LAKE.y0, 4, LAKE.y1] }] },
         ],
+        cupDeck: 'home',
+        posts: [{ at: [-0.42, 6.9], r: 0.06, deck: 'home' }, { at: [0.42, 7.5], r: 0.06, deck: 'home' }],
         tee: [0, 0.6], cup: [0, 9.7], line: [[0, 0.6], [0, 9.7]],
     },
 ];

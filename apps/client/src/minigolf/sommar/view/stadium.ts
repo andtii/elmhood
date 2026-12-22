@@ -1,7 +1,8 @@
 // Hole 4's arena: two stands under white wings with a crowd that jumps when it's a goal, floodlights, a big screen,
 // boards with running light, the goal with its net, two free-kick dummies and a keeper sliding by the clock.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
-import { heightOf, moverAt } from '../sim.ts';
+import { circlesOf, moverAt } from '../../sim.ts';
+import { heightOf } from '../floor.ts';
 import { GOAL, SOMMAR, YARDS } from '../holes.ts';
 import { fromHole, PLACES, rnd2 } from '../land.ts';
 import { oneMesh, type Models } from '../models.ts';
@@ -50,7 +51,7 @@ export function makeStadium(i: number, models: Models) {
     const lit = put(new Mesh(new PlaneGeometry(1.28, 0.64), new MeshBasicMaterial({ map: screen.tex, toneMapped: false })), -1.78 + 0.047 * Math.sin(-0.12), 7.0 - 0.047, floor + 1.62, 0.12); lit.castShadow = lit.receiveShadow = false;
 
     // the dummies and the keeper
-    for (const [x, y] of h.posts!) model('dummy_', x, y, heightOf(h, x, y), x < 0 ? 0.12 : -0.12);
+    for (const [x, y] of circlesOf(h)) model('dummy_', x, y, heightOf(h, x, y), x < 0 ? 0.12 : -0.12);
     const keeper = model('keeper_', 0, GOAL.keeper, 0);
 
     // the crowd: each at a seat of its own, a few seats empty

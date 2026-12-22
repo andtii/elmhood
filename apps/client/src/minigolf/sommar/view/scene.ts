@@ -2,7 +2,8 @@
 // pictures coming (fewer points when the machine is slow).
 import { ACESFilmicToneMapping, Color, DirectionalLight, FogExp2, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Quaternion, RingGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { disposeScene } from '../../../world/disposeScene.ts';
-import { BALL_R, heightOf, onLane, pathAt, type Shot, type ShotEvent } from '../sim.ts';
+import { BALL_R, onLane, pathAt, type Shot, type ShotEvent } from '../../sim.ts';
+import { heightOf } from '../floor.ts';
 import type { Baked } from '../bake.ts';
 import { STORE } from '../holes.ts';
 import { DOOR, fromHole, groundAt, PLACES, smooth } from '../land.ts';
@@ -30,7 +31,7 @@ export const GRADES = {
 const HAZE = new Color(0.44, 0.74, 0.98), THICK = 0.0014, haze = `${HAZE.r}, ${HAZE.g}, ${HAZE.b}`;
 /** Where the camera is: over the ball, high up over the hole, or gliding in from the door. */
 export type Look = 'ball' | 'survey' | 'door';
-export type Frame = { x: number; y: number; up: number; seen: boolean; ready: boolean; aim: number; power: number; shot: Shot | null; elapsed: number; t: number; strokes: number };
+export type Frame = { x: number; y: number; z: number; seen: boolean; ready: boolean; aim: number; power: number; shot: Shot | null; elapsed: number; t: number; strokes: number };
 
 export class SummerView {
     readonly cam = new PerspectiveCamera(49, 1.7, 0.05, 4000);
@@ -76,9 +77,10 @@ export class SummerView {
     /** On to hole i (from 0): the camera glides over there. */
     hole(i: number) { this.at = i; const h = this.lanes[i]!.hole; this.follow.set(h.tee[0], h.tee[1], heightOf(h, ...h.tee)); }
     /** How high the lane is at (x, y) just now: a jetty rocks. */
-    private floor(x: number, y: number) { const h = this.lanes[this.at]!.hole; return heightOf(h, x, y) + (h.theme === 'lake' ? this.lake.lift(x, y, this.clock) : 0); }
+    private floor(x: number, y: number) { const h = this.lanes[this.at]!.hole; return heightOf(h, x, y) + this.lift(x, y); }
+    private lift(x: number, y: number) { return this.lanes[this.at]!.hole.theme === 'lake' ? this.lake.lift(x, y, this.clock) : 0; }
     contact(e: Pick<ShotEvent, 'x' | 'y'> & { k: string }) {
-        const h = this.lanes[this.at]!.hole; if (h.theme === 'football' && (e.k === 'tunnel' || e.k === 'cup')) this.stadium.cheer(); if (h.theme === 'lake' && e.k === 'splash') this.lake.splash(e.x, e.y); this.pulse = 0.42; this.size = e.k === 'cup' ? 0.6 : e.k === 'lip' ? 0.38 : 0.2;
+        const h = this.lanes[this.at]!.hole; if (h.theme === 'football' && (e.k === 'ride' || e.k === 'cup')) this.stadium.cheer(); if (h.theme === 'lake' && e.k === 'splash') this.lake.splash(e.x, e.y); this.pulse = 0.42; this.size = e.k === 'cup' ? 0.6 : e.k === 'lip' ? 0.38 : 0.2;
         this.ring.position.set(...fromHole(this.at, e.x, e.y, heightOf(h, e.x, e.y) + 0.018)); this.ring.material.color.set(e.k === 'lip' ? '#ff6435' : e.k === 'cup' ? '#ffda45' : '#ffffff');
     }
 
@@ -90,14 +92,14 @@ export class SummerView {
         this.open += ((this.look === 'door' ? 1 : 0.28) - this.open) * Math.min(1, dt * 1.5); this.leaf.rotation.y = DOOR.yaw + Math.PI + this.open * 1.7;
 
         // the ball rolls: turned about the axis across its way
-        const [bx, by, bz] = fromHole(this.at, f.x, f.y, z + f.up + BALL_R); this.v.set(bx - this.ball.position.x, 0, bz - this.ball.position.z); const went = this.v.length();
+        const [bx, by, bz] = fromHole(this.at, f.x, f.y, f.z + this.lift(f.x, f.y) + BALL_R); this.v.set(bx - this.ball.position.x, 0, bz - this.ball.position.z); const went = this.v.length();
         if (went > 1e-5 && went < 0.5) this.ball.quaternion.premultiply(this.Q.setFromAxisAngle(this.v.set(this.v.z / went, 0, -this.v.x / went), went / BALL_R));
         this.ball.position.set(bx, by, bz); this.ball.visible = f.seen;
         this.club.visible = f.ready; this.dots.count = 0;
         if (f.ready) {
             this.club.position.set(bx, by - BALL_R, bz); this.club.rotation.y = place.yaw - f.aim; this.stick.position.set(0, 0.012, 0.075 + f.power * 0.26);
             for (let i = 1; i <= 20; i++) { const u = f.x + Math.sin(f.aim) * i * 0.1, v = f.y + Math.cos(f.aim) * i * 0.1; if (!onLane(h, u, v)) break; const q = 1 - i / 28; this.M.makeScale(q, q, q).setPosition(...fromHole(this.at, u, v, heightOf(h, u, v) + 0.024)); this.dots.setMatrixAt(this.dots.count++, this.M); }
-        } else if (f.shot && f.seen && !still) for (let i = 1; i <= 12 && f.elapsed > i * 0.013; i++) { const p = pathAt(f.shot, f.elapsed - i * 0.013), q = (13 - i) / 13; if (p.hidden) break; this.M.makeScale(q, q, q).setPosition(...fromHole(this.at, p.x, p.y, heightOf(h, p.x, p.y) + (p.up ?? 0) + BALL_R)); this.dots.setMatrixAt(this.dots.count++, this.M); }
+        } else if (f.shot && f.seen && !still) for (let i = 1; i <= 12 && f.elapsed > i * 0.013; i++) { const p = pathAt(f.shot, f.elapsed - i * 0.013), q = (13 - i) / 13; if (p.hidden) break; this.M.makeScale(q, q, q).setPosition(...fromHole(this.at, p.x, p.y, p.z + this.lift(p.x, p.y) + BALL_R)); this.dots.setMatrixAt(this.dots.count++, this.M); }
         this.dots.instanceMatrix.needsUpdate = true;
         this.pulse = Math.max(0, this.pulse - dt); this.ring.visible = this.pulse > 0; this.ring.scale.setScalar(still ? 0.16 : 0.05 + this.size * (1 - this.pulse / 0.42)); this.ring.material.opacity = this.pulse / 0.42;
         // the flag is lifted out of the way of a ball close by

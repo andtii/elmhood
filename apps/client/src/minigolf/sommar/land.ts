@@ -3,8 +3,8 @@
 // mountains with the waterfall. The ground meets each lane's edge, hills and all.
 import { edgeDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
-import type { HolePlace, P2 } from './course.ts';
-import { heightOf } from './sim.ts';
+import type { HolePlace, P2 } from '../course.ts';
+import { heightOf, ringsOf } from './floor.ts';
 import { BED, RAIL_LENGTH, railAt, SOMMAR, WATERS, winding, YARDS } from './holes.ts';
 
 /** Where each hole's frame stands (`y`: its floor), +y of the hole to the north. */
@@ -88,7 +88,7 @@ export function nearest(x: number, z: number): number {
 }
 
 /** Each hole's lane as plain numbers: its corners one after another, and the box round it. */
-const LANES = PLACES.map((_, i) => SOMMAR[i]!.rings.map((r) => { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]); return { ring: r, p: Float64Array.from([...r, r[0]!].flat()), box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const }; }));
+const LANES = PLACES.map((_, i) => ringsOf(SOMMAR[i]!).map((r) => { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]); return { ring: r, p: Float64Array.from([...r, r[0]!].flat()), box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const }; }));
 type Lane = (typeof LANES)[number][number];
 /** How far (x, y) lies from the box round a lane: never further than from the lane itself. */
 const boxDist = ({ box: [a, b, c, d] }: Lane, x: number, y: number) => { const u = Math.max(a - x, 0, x - c), v = Math.max(b - y, 0, y - d); return Math.sqrt(u * u + v * v); };

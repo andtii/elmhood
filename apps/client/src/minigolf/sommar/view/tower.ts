@@ -1,7 +1,7 @@
 // Hole 2's water tower: Älmhult's own, a seventeenth of its size, standing in its pond, with the gate the ball
 // goes in by, the pipe it comes out of, and spouts that keep the brooks running.
 import { CanvasTexture, CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
-import { heightOf } from '../sim.ts';
+import { heightOf } from '../floor.ts';
 import { SOMMAR } from '../holes.ts';
 import { PLACES, rnd2 } from '../land.ts';
 import { oneMesh, type Models } from '../models.ts';

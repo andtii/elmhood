@@ -1,54 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { Hole, Shape } from './course.ts';
-import { docked, heightOf, moverAt, onLane, shoot, speedOf, V_MAX } from './sim.ts';
-import { solve } from './solve.ts';
-import { setup } from './putting.ts';
+import { edges } from '../holes/check.ts';
+import { clockOn, moverAt, onLane, shoot, speedOf } from '../sim.ts';
+import { solve } from '../solve.ts';
+import { address, heightOf, ringsOf } from './floor.ts';
 import { LAKE, RAIL_LENGTH, railAt, SOMMAR, trainAt } from './holes.ts';
 
-const lane = (land: Shape[], more: Partial<Hole> = {}): Hole => ({ n: 0, name: 't', theme: 't', par: 2, rings: [[[-0.5, 0], [0.5, 0], [0.5, 9], [-0.5, 9]]], land, tee: [0, 0.5], cup: [0.3, 8.8], line: [[0, 0.5], [0, 8]], ...more });
 const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-
-describe('the ball on hilly ground', () => {
-    const rise = lane([{ k: 'rise', from: [0, 2], to: [0, 4], h: 0.3 }]);
-    it('gets up a slope only fast enough, and rolls back down it otherwise', () => {
-        expect(shoot(rise, 0, 0.5, 0, 1.8, 0).y).toBeLessThan(2.3);
-        expect(shoot(rise, 0, 0.5, 0, 3.6, 0).y).toBeGreaterThan(4);
-    });
-    it('goes further downhill than on level ground', () => {
-        const down = lane([{ k: 'rise', from: [0, 1], to: [0, 3], h: -0.15 }]);
-        expect(shoot(down, 0, 0.5, 0, 1.8, 0).y).toBeGreaterThan(shoot(lane([]), 0, 0.5, 0, 1.8, 0).y + 1);
-    });
-    it('neither wins nor loses speed over a back it rolls over, but for the felt', () => {
-        const v = 2.4, over = shoot(lane([{ k: 'ridge', from: [0, 1], to: [0, 4], h: 0.1 }]), 0, 0.5, 0, v, 0), level = shoot(lane([]), 0, 0.5, 0, v, 0);
-        expect(Math.abs(over.y - level.y)).toBeLessThan(0.1);
-    });
-    it('flies over a sharp crest when it is fast, and hugs it when it is slow', () => {
-        const crest = lane([{ k: 'ridge', from: [0, 1.5], to: [0, 2.5], h: 0.12 }]);
-        expect(shoot(crest, 0, 0.5, 0, 5, 0).path.some((p) => (p.up ?? 0) > 0.03)).toBe(true);
-        expect(shoot(crest, 0, 0.5, 0, 1.75, 0).path.every((p) => (p.up ?? 0) < 0.01)).toBe(true);
-    });
-    it('falls off a ledge as long as gravity says, bounces, and lies on the ground below', () => {
-        const h = lane([{ k: 'ledge', y: 2, h: 0.4 }]), s = shoot(h, 0, 0.5, 0, 2.5, 0);
-        const off = s.path.find((p) => p.y > 2)!, down = s.events.find((e) => e.k === 'land')!;
-        expect(down.t - off.t).toBeGreaterThan(0.24); expect(down.t - off.t).toBeLessThan(0.32);   // √(2 · 0.4 / 9.81) = 0.286 s
-        expect(s.y).toBeGreaterThan(2.3); expect(s.path.at(-1)!.up ?? 0).toBeLessThan(0.002);
-        expect(s.path.every((p) => (p.up ?? 0) >= 0)).toBe(true);
-    });
-    it('cannot get up a ledge: it bounces off it', () => {
-        const h = lane([{ k: 'ledge', y: 2, h: 0.4 }]);
-        for (const v of [1, 3, V_MAX]) { const s = shoot(h, 0, 5, Math.PI, v, 0); expect(s.y).toBeGreaterThan(2); }
-    });
-    it('is led towards the middle by a trough', () => {
-        const t = shoot(lane([{ k: 'trough', x: 0, w: 0.5, y0: 0, y1: 9, h: 0.05 }]), 0.3, 1.2, 0, 2.2, 0);
-        expect(Math.abs(t.x)).toBeLessThan(0.28);
-    });
-});
 
 describe('the lake', () => {
     const h = SOMMAR[5]!, { ferry } = LAKE;
     it('lets the ball over on the ferry, and into the water without it', () => {
         expect(shoot(h, 0, 4, 0, 2.2, 0.5).water).toBe(false); expect(shoot(h, 0, 4, 0, 2.2, 0.5).y).toBeGreaterThan(LAKE.over);
         expect(shoot(h, 0, 4, 0, 2.2, ferry.on + 1).water).toBe(true);
+    });
+    it('takes whoever strikes just as the lamp goes green, with the strength suggested, over', () => {
+        const { aim, power } = address(h, ...h.tee);
+        for (let t = 0; t < 0.6; t += 0.02) expect(shoot(h, ...h.tee, aim, speedOf(power), t).water, `at ${t}`).toBe(false);
     });
     it('leaves no ball behind on the ferry', () => {
         const rnd = random(9); for (let i = 0; i < 400; i++) { const s = shoot(h, 0, 4, (rnd() - 0.5) * 0.6, 0.5 + rnd() * 3, rnd() * 12); if (!s.water) expect(s.y < LAKE.gap || s.y > LAKE.over, `it lies at ${s.y}`).toBe(true); }
@@ -77,13 +44,14 @@ describe('the summer course', () => {
     for (const h of SOMMAR) describe(`hole ${h.n}, ${h.name}`, () => {
         it('lies within what the server takes, tee and cup on it, no slope too steep to stand a ball at the tee', () => {
             for (const p of [h.tee, h.cup]) expect(onLane(h, ...p)).toBe(true);
-            for (const r of h.rings) for (const [x, y] of r) { expect(Math.abs(x)).toBeLessThan(10); expect(y).toBeGreaterThanOrEqual(-1.9); expect(y).toBeLessThan(19.9); }
+            for (const r of ringsOf(h)) for (const [x, y] of r) { expect(Math.abs(x)).toBeLessThan(10); expect(y).toBeGreaterThanOrEqual(-1.9); expect(y).toBeLessThan(19.9); }
         });
+        it('has its floors open into each other', () => expect(edges(h)).toEqual([]));
         it('keeps every ball on the lane and lets it come to rest', () => {
             const rnd = random(5);
             for (let i = 0; i < 250; i++) {
                 const s = shoot(h, h.tee[0], h.tee[1], rnd() * 2 * Math.PI, speedOf(rnd()), rnd() * 60);
-                if (!s.water) expect(onLane(h, s.x, s.y)).toBe(true);
+                if (!s.water) expect(onLane(h, s.x, s.y, s.s)).toBe(true);
                 expect(s.time).toBeLessThan(30);
                 expect(Number.isFinite(heightOf(h, s.x, s.y))).toBe(true);
             }
@@ -94,12 +62,12 @@ describe('the summer course', () => {
             const rnd = random(77), rounds = 200; let sum = 0, up = 0;
             const bell = () => rnd() + rnd() + rnd() - 1.5;
             for (let i = 0; i < rounds; i++) {
-                let [x, y] = h.tee, n = 0, t = rnd() * 100, holed = false;
+                let [x, y] = h.tee, lies = 0, n = 0, t = rnd() * 100, holed = false;
                 while (!holed && n < 7) {
                     while (h.movers?.some((m) => (m.look === 'boom' || m.look === 'doors' || m.look === 'flower') && (moverAt(m, t) || moverAt(m, t + 2.5)))) t += 0.5;
-                    while (h.zones?.some((z) => z.k === 'water' && z.ferry && !(docked(z.ferry, t) && docked(z.ferry, t + 2.5)))) t += 0.5;
-                    const { aim, power } = setup(h, x, y), s = shoot(h, x, y, aim + bell() * 0.08, speedOf(Math.min(1, power * (1.05 + bell() * 0.25))), t);
-                    n++; t += s.time + 2; if (s.water) n++; else { x = s.x; y = s.y; } holed = s.holed;
+                    while (h.decks!.some((d) => !(clockOn(d.clock, t) && clockOn(d.clock, t + 2.5)))) t += 0.5;
+                    const { aim, power } = address(h, x, y, lies), s = shoot(h, x, y, aim + bell() * 0.08, speedOf(Math.min(1, power * (1.05 + bell() * 0.25))), t, lies);
+                    n++; t += s.time + 2; if (s.water) n++; else { x = s.x; y = s.y; lies = s.s; } holed = s.holed;
                 }
                 sum += n; if (!holed) up++;
             }
@@ -112,10 +80,15 @@ describe('the summer course', () => {
 describe('the strength the game suggests', () => {
     it.each(SOMMAR.map((h, i) => [i + 1, h] as const))('never leaves the ball below a slope for ever, hole %i', (_, h) => {
         for (let r = 0; r < 60; r++) {
-            let [x, y] = h.tee, strokes = 0, holed = false;
+            let [x, y] = h.tee, lies = 0, strokes = 0, holed = false;
             // whoever only presses the button, whenever; a splash doesn't count, for that is a matter of when
-            for (let k = 0; k < 40 && strokes < 10 && !holed; k++) { const s = setup(h, x, y), shot = shoot(h, x, y, s.aim, speedOf(s.power), 24 * ((r * 0.618 + k * 0.377) % 1)); if (shot.water) continue; strokes++; x = shot.x; y = shot.y; holed = shot.holed; }
+            for (let k = 0; k < 40 && strokes < 10 && !holed; k++) { const s = address(h, x, y, lies), shot = shoot(h, x, y, s.aim, speedOf(s.power), 24 * ((r * 0.618 + k * 0.377) % 1), lies); if (shot.water) continue; strokes++; x = shot.x; y = shot.y; lies = shot.s; holed = shot.holed; }
             expect(holed).toBe(true);
         }
+    });
+    it.each(SOMMAR.map((h, i) => [i + 1, h] as const))('leaves something to add on the tee: nobody gets a hole in one by the button alone, hole %i', (_, h) => {
+        let aces = 0; for (let i = 0; i < 48; i++) { const s = address(h, ...h.tee); if (shoot(h, ...h.tee, s.aim, speedOf(s.power), i * 0.5).holed) aces++; }
+        console.log(`hole ${h.n}: ${aces} of 48 by the button alone`);
+        expect(aces).toBeLessThan(5);
     });
 });
