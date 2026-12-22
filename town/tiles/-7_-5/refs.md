@@ -34,6 +34,10 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
 - **Falkstigen** was built house by house: brick, wood or render, most with their long side to the street, one hipped.
 - **Ljungvägen**: brick, a storey and a half, two of them with a wide shed dormer or white gables.
 - Garage doors where they were seen, in the wing or in the front wall itself (`garageSide`).
+- **436** has no garage in the house (May 2026): the door is in a building of its own to its right (`lm-16758_11976`), of black-grey
+  standing boards with a brown gabled roof, a side door and the garage door towards the street.
+- **479** has its garage at the left end, and a lean-to carport on that gable (May 2026); the shed behind (`lm-15388_10427`) is of
+  dark brown wood with a grey roof.
 
 ## Guessed
 
@@ -45,10 +49,11 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
 
 ## What still differs, and why
 
+- **455**'s shed is the map's own since Lantmäteriet's buildings came (`lm-15341_11899`): the one its line had stood in it.
+  Seen: red with a grey metal gabled roof. Its shade of red is taken from the house, and its trim wasn't noted: it is red too.
 - **455**: a small bay by the entrance is finer than the map's outline. There and on **456** the window pair high in the gable
   isn't drawn: the outline leaves the roof too low at that place.
 - Behind the houses stand birches in life and mostly spruces here: the map's wood has no kinds of trees.
 - Striped awnings have one colour. Railings at steps, dishes and vents aren't drawn.
-- The turning circle has a low kerb here.
 - On Falkstigen and Ljungvägen the gardens are the generated ones, balconies in a gable and walls of two materials aren't drawn,
   and the garage of …441, which stands back from the front, isn't either.
