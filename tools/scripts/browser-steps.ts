@@ -12,6 +12,24 @@ export type Step = (typeof STEPS)[number];
 /** Run whatever has changed: the site answers and the game starts, joins and draws. */
 export const BASE: readonly Step[] = ['pages', 'load'];
 
+/** The jobs CI runs side by side (ci.yml), each with its own build, server and browsers: every step in one
+ *  of them, about as long each (the seconds CI took are in the pull request that made them). */
+export const PARTS: readonly (readonly Step[])[] = [
+    // the desktop page, which draws the town
+    ['pages', 'load', 'sky', 'context', 'hud', 'events', 'history'],
+    // two players near the square
+    ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic', 'crossing', 'version'],
+    ['arcade', 'resume', 'restart'],
+    // most of it a ride by the timetable
+    ['bus', 'places', 'lobby'],
+];
+/** Of `steps`, those of part `n` ("1".."4"). */
+export function partOf(steps: readonly Step[], n: string): Step[] {
+    const part = PARTS[Number(n) - 1];
+    if (!part) throw new Error(`no part "${n}": 1..${PARTS.length}`);
+    return steps.filter((s) => part.includes(s));
+}
+
 const ARCADE = 'apps/client/src/arcade/';
 /** Each cabinet's own files, by the games it can run (their ids), after apps/client/src/arcade/. What
  *  more than one cabinet uses is in none of them: then all are opened. */

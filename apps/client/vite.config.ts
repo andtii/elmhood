@@ -29,6 +29,7 @@ import { ORDER_HEADER, ORDERS_PATH, signOrder } from '../../packages/protocol/sr
 import { ACCOUNT_PATH, PRIVACY_PATH } from '../../packages/protocol/src/signinTypes.ts';
 import { privacyPage } from '../../packages/protocol/src/privacy.ts';
 import { renderAll } from '../../tools/scripts/mapimage.ts';
+import { mapFiles } from '../../tools/scripts/mapCache.ts';
 import { buildMid, midIds, readMidTiles, renderMid, townTileIds } from '../../tools/scripts/midblocks.ts';
 import { buildRideNet } from '../../tools/scripts/ridenet.ts';
 import { buildWalkNet, readTown } from '../../tools/scripts/walknet.ts';
@@ -329,7 +330,7 @@ function devAccounts(): Plugin {
 /**
  * The town map's picture (src/map/, drawn by tools/scripts/mapimage.ts from town/tiles): written
  * into the build under map/, and served from memory by `pnpm dev` (drawn on the first request,
- * again after a tile.gen.json changes). Nothing is committed.
+ * again after a tile.gen.json changes). Nothing is committed; CI's builds keep it (tools/scripts/mapCache.ts).
  */
 function mapImage(): Plugin {
     let files: Promise<Map<string, Buffer>> | null = null;
@@ -350,7 +351,7 @@ function mapImage(): Plugin {
             });
         },
         async generateBundle() {
-            for (const [name, source] of await renderAll(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
+            for (const [name, source] of await mapFiles(root)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source });
         },
     };
 }

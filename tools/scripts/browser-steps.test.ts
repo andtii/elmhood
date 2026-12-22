@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
-import { BASE, CABINET_FILES, RULES, SHARED, STEPS, stepsFor } from './browser-steps.ts';
+import { BASE, CABINET_FILES, PARTS, partOf, RULES, SHARED, STEPS, stepsFor } from './browser-steps.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const SRC = 'apps/client/src/';
@@ -69,6 +69,21 @@ test('every step of browser-check.ts is in STEPS, and the other way round', () =
     assert.deepEqual([...used].sort(), [...STEPS].sort());
     const inMain = new Set([...main.matchAll(/want\('(\w+)'\)/g)].map((m) => m[1]));
     assert.deepEqual([...inMain].sort(), [...STEPS].sort());
+});
+
+test('CI runs every step in one job, and every part', () => {
+    assert.deepEqual(PARTS.flat().toSorted(), [...STEPS].sort());
+    const ci = read('.github/workflows/ci.yml');
+    assert.deepEqual(JSON.parse(/\bpart: (\[.*\])/.exec(ci)![1]!), PARTS.map((_, i) => i + 1));
+    const p = stepsFor([`${SRC}arcade/dart/view.ts`]);
+    assert.deepEqual(PARTS.map((_, i) => partOf(p.steps, `${i + 1}`)), [['pages', 'load'], [], ['arcade'], []]);
+    for (const n of ['0', '5', 'x', '']) assert.throws(() => partOf(STEPS, n), /no part/);
+});
+
+test("ok waits for every job of the workflow", () => {
+    const ci = read('.github/workflows/ci.yml'), jobs = [...ci.slice(ci.indexOf('\njobs:')).matchAll(/^  (\w+):$/gm)].map((m) => m[1]!);
+    const needs = /^  ok:$[^]*?needs: \[(.*)\]/m.exec(ci)![1]!.split(', ');
+    assert.deepEqual(needs.toSorted(), jobs.filter((j) => j !== 'ok').sort());
 });
 
 test('a file of a game that others use too is in SHARED', () => {

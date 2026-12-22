@@ -71,10 +71,11 @@
 // Each player has a browser of its own and moves between spots with __elmhood.go (no reload).
 // On a failure each page's canvas (PNG) and console log go to the output folder.
 //
-//   pnpm check:browser [--headed] [--no-build] [--only <step>,...] [--cabinets <game>,...] [--changed <ref>] [--out <dir>] [--slow <k>] [--keep]
+//   pnpm check:browser [--headed] [--no-build] [--only <step>,...] [--cabinets <game>,...] [--changed <ref>] [--part <n>] [--out <dir>] [--slow <k>] [--keep]
 //
 // The steps and which of them a change needs: browser-steps.ts. --changed origin/main runs those of the files
 // changed since then (committed or not); without it, or --only, every step runs.
+// --part 2 keeps of all those the second job's in CI (PARTS there); with none left it has nothing to do.
 // --slow 3 gives every wait three times as long (a loaded machine: software WebGL is slow).
 //
 // Ports: the client on 6180 + slot, the server on 9080 + slot (slot from .worktree.json, 0 in
@@ -98,7 +99,7 @@ import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
 import { opt } from './args.ts';
 import { committedChanges, workingChanges } from './changed.ts';
-import { STEPS, stepsFor, type Step } from './browser-steps.ts';
+import { partOf, STEPS, stepsFor, type Step } from './browser-steps.ts';
 import { arcade } from '../../town/tiles/-1_-2/arcade.ts';
 import { standOf } from '../../apps/client/src/arcade/reach.ts';
 
@@ -115,8 +116,10 @@ const changedSince = opt('changed');
 const plan = changedSince ? stepsFor(((c) => c && [...c, ...workingChanges()])(committedChanges(changedSince))) : null;
 const ONLY = opt('only')?.split(',') ?? plan?.steps;
 for (const s of ONLY ?? []) if (!(STEPS as readonly string[]).includes(s)) throw new Error(`no step "${s}": ${STEPS.join(', ')}`);
+const PART = opt('part');
+const RUN = PART ? partOf(STEPS.filter((s) => !ONLY || ONLY.includes(s)), PART) : ONLY;
 const SLOW = Number(opt('slow') ?? 1);
-const want = (name: Step) => !ONLY || ONLY.includes(name);
+const want = (name: Step) => !RUN || RUN.includes(name);
 /** The station square, where new players start (apps/client/src/state.ts HOME). */
 const HOME: XZ = [74, -60];
 
@@ -2091,7 +2094,9 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => finish(1
 
 try {
     for (const k of ['tree', 'lamp', 'wall'] as const) if (!runs[k]) throw new Error(`browser-targets found no clear run at a ${k} in tile +0_+0`);
-    log(`steps: ${STEPS.filter(want).join(', ')}${plan && !opt('only') ? `\n  for what has changed since ${changedSince}:\n    ${plan.why.join('\n    ')}` : ''}`);
+    log(`steps${PART ? ` of part ${PART}` : ''}: ${STEPS.filter(want).join(', ') || 'none'}${plan && !opt('only') ? `\n  for what has changed since ${changedSince}:\n    ${plan.why.join('\n    ')}` : ''}`);
+    // the other parts have what this change needs
+    if (!STEPS.some(want)) process.exit(0);
     await serve();
     if (want('pages')) await checkPages();
     // the load check as most players see it (a desktop browser); then, in pages with a touch

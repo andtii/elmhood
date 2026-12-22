@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   test:
-    name: test, typecheck, build
+    name: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +73,19 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+
+  build:
+    name: typecheck, lint, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/map-picture
       - run: pnpm typecheck
       # errors only: the warnings are advice
       - run: pnpm --filter client lint --quiet
@@ -88,11 +101,17 @@ jobs:
         working-directory: server
 
   # The built client and the server played in headless Chromium (tools/scripts/browser-check.ts):
-  # it loads, walks, bumps into trees, lamps, walls and players, carries a prop, sees the cars.
+  # it loads, walks, bumps into trees, lamps, walls and players, carries a prop, sees the cars. Its steps are
+  # split over jobs side by side: PARTS in tools/scripts/browser-steps.ts, whose test holds this list to it.
+  # One that fails doesn't stop the others, so a run says all that is wrong.
   browser:
-    name: browser check
+    name: browser check ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -115,16 +134,18 @@ jobs:
       # doesn't start without them, and apt gets 90 s, twice
       - name: Headless browser
         run: bash tools/scripts/ci-browser.sh
+      - uses: ./.github/actions/map-picture
       # a pull request: the steps for the files it changes (tools/scripts/browser-steps.ts, which runs
       # everything for what it doesn't know); on main and by hand: every step
-      - run: pnpm check:browser ${BASE_REF:+--changed "origin/$BASE_REF"}
+      - run: pnpm check:browser --part "$PART" ${BASE_REF:+--changed "origin/$BASE_REF"}
         env:
+          PART: ${{ matrix.part }}
           BASE_REF: ${{ github.base_ref }}
       - name: Upload screenshots and console logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-check
+          name: browser-check-${{ matrix.part }}
           path: browser-check-out/
           retention-days: 14
 
@@ -132,11 +153,11 @@ jobs:
   ok:
     name: ok
     if: always()
-    needs: [scope, news, test, server, browser]
+    needs: [scope, news, test, build, server, browser]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo 'scope=${{ needs.scope.result }} news=${{ needs.news.result }} test=${{ needs.test.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
+          echo 'scope=${{ needs.scope.result }} news=${{ needs.news.result }} test=${{ needs.test.result }} build=${{ needs.build.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
           case "${{ join(needs.*.result, ' ') }}" in
             *failure*|*cancelled*) exit 1 ;;
           esac
