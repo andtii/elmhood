@@ -14,7 +14,10 @@
 // middle of a junction, for up to a minute and a half. One who gets nowhere for 40 s is driving somewhere else by
 // then (a real one steers round, backs, or gets out, and the taxi goes home).
 //
-//   node tools/scripts/traffic-soak.ts [--drivers 2] [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
+// Buses (--buses on): Älmhult's, by the timetable of a Wednesday from 06 on, as the server has the cars keep clear of
+// them (packages/buses road.ts); --buses late: every other one up to ten minutes late.
+//
+//   node tools/scripts/traffic-soak.ts [--drivers 2] [--buses on] [--area liatorp] [--trains off] [--minutes 180] [--seeds 1,2,3] [--busy 1] [--report 30]
 //
 // Prints per seed: cars, how many move, the longest any car has stood still, how many locks the
 // deadlock breaker undid and how many stuck cars left unseen. Exits 1 when a car stood still
@@ -25,6 +28,10 @@ import { withLinks, type LinkFile } from '../../packages/traffic/src/links.ts';
 import type { CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import { Traffic, type Spot } from '../../packages/traffic/src/sim.ts';
 import { pick, pointOn } from '../../packages/traffic/src/motion.ts';
+import { People } from '../../packages/traffic/src/people.ts';
+import { BusPlaces, BusWaits, prepare, serviceBase, type Live } from '../../packages/buses/src/index.ts';
+import type { BusTimetable } from '../../packages/protocol/src/buses.ts';
+import type { Closing } from '../../packages/protocol/src/crossings.ts';
 import { opt } from './args.ts';
 
 const MINUTES = Number(opt('minutes') ?? 180);
@@ -43,6 +50,16 @@ const TRAINS = (opt('trains') ?? 'on') !== 'off';
 const g = buildGraph(withLinks(read<RoadsJson>(AREA ? `areas/${AREA}/roads.gen.json` : 'roads.gen.json'), AREA, read<LinkFile>('links.gen.json')));
 const crossings = read<CrossingFile>('crossings.json').crossings.filter((c) => c.area === AREA);
 const P = g.paths;
+
+// the buses: a day in the timetable, with the crossings closed as the cars have them
+const BUSES = opt('buses') ?? 'off', BUS_DAY = '20270113';
+const plan = BUSES === 'off' || AREA ? null : prepare(read<BusTimetable>('buses.json'));
+const busFrom = serviceBase(BUS_DAY) + 6 * 3600000;
+/** The crossings' closings round epoch ms `t`: 70 s of every four minutes, each in its turn. */
+const closingsAt = (t: number): Closing[] => !TRAINS ? [] : crossings.flatMap((c, k) => {
+  const n = Math.floor(((t - busFrom) / 1000 + k * 100) / 240);
+  return [n - 3, n - 2, n - 1, n].map((q) => { const warn = busFrom + (q * 240 - k * 100) * 1000; return { id: c.id, warn, down: warn + 10000, from: warn + 25000, to: warn + 60000, up: warn + 70000 }; });
+});
 
 /** Distance from (x, z) to the nearest car path, and that path's half width. */
 function nearestPath(x: number, z: number): { d: number; half: number; path: number } {
@@ -122,6 +139,9 @@ for (const seed of SEEDS) {
     pointOn(g, t.lane, t.s, here);
     t.spot.x = here.x; t.spot.z = here.z; t.spot.vx = fx * t.v; t.spot.vz = fz * t.v;
   };
+  const crowd = new People(), places = new BusPlaces();
+  const live: Live = { delay: new Map(), canceled: new Set(), waits: new BusWaits(crossings, closingsAt) };
+  if (BUSES === 'late') plan?.tt.trips.forEach((_, i) => { if (i % 2) live.delay.set(`${i}|${BUS_DAY}`, 60 + (i * 97) % 540); });
   const sides = new Map<string, boolean>();
   let over = 0, onTrack = 0;
   let walkUntil = 0, standUntil = 0;
@@ -162,7 +182,8 @@ for (const seed of SEEDS) {
     } else { walker.vx = 0; walker.vz = 0; }
     const closed = tr.gates.map((c, k) => { const at = ((now - t0) / 1000 + k * 100) % 240; c.shut = TRAINS && at < 70; return TRAINS ? at : -1; });
     for (const t of taxis) drive(t, TICK / 1000);
-    tr.step(now, players);
+    crowd.update(Math.floor(now), players, plan ? places.at(plan, busFrom + (now - t0), live) : []);
+    tr.step(now, players, [], crowd);
     tr.gates.forEach((c, k) => {
       for (const car of tr.cars.values()) {
         const d = len2(car.x - c.x, car.z - c.z);

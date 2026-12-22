@@ -423,8 +423,8 @@ export class World {
 
   /** Moves the traffic on to `now` (epoch ms), cars driving at `pace` of their usual speed, and
    *  lists what each client must hear about it: Älmhult's cars, then each town's (a town's cars
-   *  start only near a player there: sim.ts, within 2 tiles). */
-  trafficTick(now: number, pace: number = 1): CarsOutgoing[] {
+   *  start only near a player there: sim.ts, within 2 tiles). `buses`: where the buses are (busroad.velt). */
+  trafficTick(now: number, pace: number = 1, buses: Spot[] = []): CarsOutgoing[] {
     const out: CarsOutgoing[] = [];
     if (this.traffic == null && this.areaTraffic.length == 0) {
       return out;
@@ -454,7 +454,7 @@ export class World {
     // every graph steps, then the cars that reached a link go on in the other graph, in this same tick, and only
     // then is anything sent: a car handed over ends in one graph and begins in the other at one server time
     beforeStep(this.trafficJoins);
-    this.crowd.update(Math.floor(now), spots);
+    this.crowd.update(Math.floor(now), spots, buses);
     const tr = this.traffic;
     if (tr != null) {
       stepTraffic(tr, now, pace, spots, props, this.closings, this.crowd);
@@ -833,6 +833,12 @@ export class World {
 
   has(id: i64): bool {
     return this.members.has(id);
+  }
+
+  /** Whether anybody is in town, a load test's players too. (Not told by the snapshots: one who stands still alone gets
+   *  one every two seconds.) */
+  anybody(): bool {
+    return this.members.size > 0;
   }
 
   /** How many players are online: a load test's aren't counted. */

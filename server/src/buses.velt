@@ -72,6 +72,11 @@ export function currentLive(op: string): BusLive {
   return b;
 }
 
+/** What Kronoberg's feed says now, for the cars (busroad.velt): the reply the pages get, without counting as somebody asking. */
+export function liveNow(): BusLive {
+  return krono.live;
+}
+
 /** The day's calls so far, for the Worker to keep (BUS_QUOTA_HEADER). */
 export function quotaNow(): BusQuota {
   return quota.clone();

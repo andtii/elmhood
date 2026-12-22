@@ -394,7 +394,7 @@ export class Traffic {
     if (crowd !== null) {
       if (crowd !== this.crowd) { this.crowd = crowd; this.wantOf = -1; }
     } else this.crowd.update(t, players);
-    this.people = this.crowd.walkers;
+    this.people = this.crowd.withBuses;
     if (this.cars.size == 0 && !this.crowd.near(this.box)) return;
     this.props = props;
     this.busy = this.fixedBusy >= 0 ? this.fixedBusy : trafficFactor(swedishTime(t, this.local).h, this.local.weekend);
@@ -456,8 +456,24 @@ export class Traffic {
     }
 
     this.breakCycles(t);
-    for (let n = 0; n < order.length; n++) this.decide(order[n], n, t);
+    const buses = this.crowd.withBuses.length > this.crowd.walkers.length;
+    for (let n = 0; n < order.length; n++) {
+      if (buses) this.people = this.busNear(order[n]) ? this.crowd.withBuses : this.crowd.walkers;
+      this.decide(order[n], n, t);
+    }
+    this.people = this.crowd.withBuses;
     this.spawn(t, players, active);
+  }
+
+  /** Whether a bus is as near car `c` as it plans ahead (decide's horizon, and a junction past it): else it has none to look at. */
+  private busNear(c: Car): boolean {
+    if (!this.crowd.byBus.has(c.tile)) return false;
+    const xs = this.crowd.withX, zs = this.crowd.withZ, d = 75 + (c.v * c.v) / (2 * BRAKE_PLAN);
+    for (let i = this.crowd.walkers.length; i < xs.length; i++) {
+      const dx = xs[i] - c.x, dz = zs[i] - c.z;
+      if (dx * dx + dz * dz < d * d) return true;
+    }
+    return false;
   }
 
   /** Puts car `c`, the `n`-th, in line on its path: by how far along it is, then by id. */
@@ -682,7 +698,8 @@ export class Traffic {
     const reach = horizon + 15;
     let why = W_NONE, nearest = lineD;
     let person = false;
-    const px = this.crowd.walkX, pz = this.crowd.walkZ;
+    const buses = this.people.length > this.crowd.walkers.length;
+    const px = buses ? this.crowd.withX : this.crowd.walkX, pz = buses ? this.crowd.withZ : this.crowd.walkZ;
     for (let i = 0; i < px.length; i++) {
       const dx = px[i] - c.x, dz = pz[i] - c.z;
       if (dx * dx + dz * dz > reach * reach) continue;

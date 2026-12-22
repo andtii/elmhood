@@ -1,0 +1,74 @@
+// The buses the cars keep clear of: where the pages have them, and what the server does without a timetable.
+import { busSummary, checkTimetable, checkLive, checkTime } from "../../packages/buses/src/check";
+import { BUS_FIXTURE } from "../../packages/buses/src/check.fixture";
+import { prepare } from "../../packages/buses/src/plan";
+import { BusRoad, loadBusRoad } from "../src/busroad";
+import { loadTraffic, loadCrossings, findTown } from "../src/traffic";
+import { World, Who } from "../src/world";
+import { startServer } from "../src/server";
+import { connectWebSocket } from "velt/net/websocket";
+import { EntityState } from "../src/protocol";
+
+export function test_buses_are_where_the_pages_have_them() {
+  const got = busSummary();
+  assertEq(got.length, BUS_FIXTURE.length);
+  let worst = 0.0;
+  for (let i: usize = 0; i < got.length; i++) {
+    worst = Math.max(worst, Math.abs(got[i] - BUS_FIXTURE[i]));
+  }
+  // (the fixture is written to a tenth of a millimetre)
+  assert(worst < 0.0001);
+}
+
+export async function test_the_towns_buses_and_a_feed() {
+  const town = await findTown("auto");
+  const file = await loadCrossings(town);
+  assert(file != null);
+  if (file == null) {
+    return;
+  }
+  const road = await loadBusRoad(town, file);
+  assert(road != null);
+  if (road == null) {
+    return;
+  }
+  // a Wednesday, 13 January 2027 at 07:46 and at 03:00 in Älmhult
+  assert(road.at(1799822760000).length >= 8);
+  assertEq(road.at(1799805600000).length, 0);
+  // the server has just started: no feed yet, and one that is down
+  road.hear({ source: "timetable", now: 0, updated: 0, note: "starting", vehicles: [], updates: [] });
+  assert(road.at(1799822760000).length >= 8);
+}
+
+export async function test_without_a_timetable_the_cars_drive_as_before() {
+  const town = await findTown("auto");
+  const file = await loadCrossings(town);
+  const none = await loadBusRoad("no-such-town", file!);
+  assert(none == null);
+  const empty = await loadBusRoad("", file!);
+  assert(empty == null);
+  const tr = await loadTraffic(town, "", null, 0, 7);
+  const w = new World();
+  w.traffic = tr;
+  assertEq(w.trafficTick(1799822760000).length, 0);
+}
+
+export async function test_one_who_stands_still_alone_is_somebody() {
+  // (the tick loop left the buses out whenever it had no snapshot to send)
+  const server = await startServer(0, "127.0.0.1", "");
+  const ws = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  assert(!w.anybody());
+  const ann: Who = { pid: "", name: "Ann", guest: true, look: "" };
+  assertEq(w.join(1, ann, ws).error, "");
+  const s: EntityState = { kind: "player", x: 832, y: 140, z: -1913, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" };
+  assertEq(w.update(1, s, performance.now(), false), null);
+  let sent = 0;
+  for (let i = 0; i < 20; i++) {
+    sent += w.snapshots("[]").length;
+    assert(w.anybody());
+  }
+  assert(sent < 5);
+  w.leave(1);
+  assert(!w.anybody());
+}

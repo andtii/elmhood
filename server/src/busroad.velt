@@ -1,0 +1,77 @@
+// Älmhult's buses on the road, for the cars to keep clear of (docs/design/traffic.md, "Buses"): the pages'
+// own plan (packages/buses) with the same timetable, live feed and closings, so a bus is where it is drawn.
+import { exists, readFile } from "velt/fs";
+import { BusTimetable } from "../../packages/protocol/src/buses";
+import { Closing, CrossingFile } from "../../packages/protocol/src/crossings";
+import { prepare, liveDelays, Live, Prepared } from "../../packages/buses/src/plan";
+import { BusWaits } from "../../packages/buses/src/waits";
+import { BusPlaces } from "../../packages/buses/src/road";
+import { Spot } from "../../packages/traffic/src/people";
+import { BusLive } from "../../packages/protocol/src/buses";
+import { liveNow } from "./buses";
+import { setting } from "./env";
+
+/** The closings as they were last worked out, where the buses' waits read them. */
+class Closed {
+  list: Closing[] = [];
+}
+
+export class BusRoad {
+  private plan: Prepared;
+  private places: BusPlaces = new BusPlaces();
+  private told: Closed;
+  private live: Live;
+  /** when the reply the delays are from was taken in */
+  private updated: number = -1;
+
+  constructor(plan: Prepared, crossings: CrossingFile) {
+    this.plan = plan;
+    const told = new Closed();
+    this.told = told;
+    this.live = { delay: new Map<string, number>(), canceled: new Set<string>(), waits: new BusWaits(crossings.crossings, (t) => told.list) };
+  }
+
+  /** The level crossings' closings, from a while back on (waits.ts REMEMBER). */
+  closed(list: Closing[]) {
+    this.told.list = list;
+  }
+
+  /** The live feed as the pages get it: each new reply eases in from what the one before said. */
+  hear(feed: BusLive) {
+    if (feed.updated == this.updated) {
+      return;
+    }
+    this.updated = feed.updated;
+    const next = liveDelays(this.plan, feed.source == "live" ? feed : null, this.live);
+    this.live = { delay: next.delay, canceled: next.canceled, ease: next.ease, waits: this.live.waits };
+  }
+
+  /** The places on the buses at `now` (epoch ms). */
+  at(now: number): Spot[] {
+    this.hear(liveNow());
+    return this.places.at(this.plan, now, this.live);
+  }
+}
+
+/** The setting that turns it off (`off`) without a new build: a secret on Cloudflare, else the environment or server/.env. */
+const SETTING = "BUSES_IN_TRAFFIC";
+
+/** Älmhult's buses, or null when that is off or there is no timetable that can be read: the cars then drive as if there were none. */
+export async function loadBusRoad(dir: string, crossings: CrossingFile): Promise<BusRoad | null> {
+  if ((await setting(SETTING)) == "off") {
+    console.log(`traffic: ${SETTING}=off: the cars know nothing of the buses`);
+    return null;
+  }
+  const path = `${dir}/buses.json`;
+  if (dir == "" || !(await exists(path))) {
+    return null;
+  }
+  try {
+    const plan = prepare(JSON.parse<BusTimetable>(await readFile(path)));
+    console.log(`traffic: cars keep clear of the buses of ${plan.tt.trips.length} trips`);
+    return new BusRoad(plan, crossings);
+  } catch (e) {
+    console.log(`traffic: could not read ${path}: ${e.message}`);
+    return null;
+  }
+}
