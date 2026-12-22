@@ -474,13 +474,14 @@ const THERE = 4, YARD = 15;
 /** Beyond this (m) a way that stops isn't on its way to the next one. */
 const SHORT = 8;
 /** Ways that stop before the next one, or in nothing. `goal`: how far it is to something one goes to (a building, a car park, a pitch, water);
- *  `wild`: woods and fields, where a path may just end; `known`: there is a tile there. */
-export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wild(p: XZ): boolean; known(p: XZ): boolean; paved(e: Edge): boolean }, tileOf: (p: XZ) => string): Fault[] {
+ *  `wild`: woods and fields, where a path may just end; `known`: there is a tile there; `led`: it is drawn on from there;
+ *  `yard`: a works' or shop's ground, which is where a road to it ends. */
+export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wild(p: XZ): boolean; known(p: XZ): boolean; paved(e: Edge): boolean; led?(e: Edge, p: XZ): boolean; yard?(p: XZ): boolean }, tileOf: (p: XZ) => string): Fault[] {
     const deg = new Map<string, number>(), out: Fault[] = [];
     for (const e of edges) for (const n of [e.from, e.to]) deg.set(n, (deg.get(n) ?? 0) + 1);
     const boxes = edges.map((e) => boxOf(e.pts));
     for (const e of edges) for (const [node, p] of [[e.from, e.pts[0]!], [e.to, e.pts[e.pts.length - 1]!]] as const) {
-        if (deg.get(node) !== 1 || e.tunnel || e.bridge || !at.known(p) || at.goal(p) < (e.drivable ? YARD : THERE)) continue;
+        if (deg.get(node) !== 1 || e.tunnel || e.bridge || !at.known(p) || at.led?.(e, p) || at.goal(p) < (e.drivable ? YARD : THERE)) continue;
         let gap = Infinity, to: Edge | null = null;
         edges.forEach((o, i) => {
             const b = boxes[i]!, r = SHORT + o.width / 2 + 3;
@@ -490,7 +491,7 @@ export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wil
         });
         if (gap < 0.6) continue;
         if (gap < SHORT) out.push({ kind: 'path-short', tile: tileOf(p), x: p[0], z: p[1], size: gap, what: `a ${e.kind} stops ${gap.toFixed(1)} m short of ${nameOf(to!)}` });
-        else if (!at.wild(p)) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
+        else if (!at.wild(p) && !(e.drivable && at.yard?.(p))) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
     }
     return out;
 }

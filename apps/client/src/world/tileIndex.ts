@@ -1,6 +1,6 @@
 // Discovers town content by file convention - no hand-edited registry, so agents adding
 // tiles or buildings never touch a shared file.
-import { barriersOff, parseTileId, tileBounds, tileId } from '@elmhood/protocol';
+import { barriersOff, parseTileId, pathsOn, tileBounds, tileId } from '@elmhood/protocol';
 import { refineBuildings, applyLooks, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
@@ -85,7 +85,8 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
-        const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
+        // its paths led on to the doors and streets they stop short of (protocol pathsOn.ts), before the hedges open for them
+        const tile = withBenches(clearTrees({ ...wet, roads: pathsOn(wet, DRIVE) }, [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
         return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b), fromMiddle(region.towns, tx, ty)) };
     })();
 }

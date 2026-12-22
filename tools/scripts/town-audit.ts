@@ -15,6 +15,7 @@ import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
+import { pathsOn } from '../../packages/protocol/src/pathsOn.ts';
 import { edgeDist, lineDist, outsideDist } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
@@ -44,7 +45,8 @@ function tileOf(id: string): Tile | null {
     if (t) {
         const hand = new Set(t.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
         const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
-        v = { t: { ...t, ...(t.barriers ? { barriers: barriersOff(t, DRIVE) } : {}), buildings: refineBuildings(applyLooks(t.buildings, looks), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
+        const roads = pathsOn(t, DRIVE);
+        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(applyLooks(t.buildings, looks), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
     } else v = null;
     held.set(id, v);
     return v;
@@ -147,9 +149,13 @@ function main() {
     ]));
     const wild = ([x, z]: XZ) => !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(forest|farmland)$/.test(a.kind) && (inRing(a.ring, x, z) || edgeDist(a.ring, x, z) < 10));
     const paved = (e: Edge) => { const t = tileOf(idAt(e.pts[0]!))?.t; return e.drivable && !!t && !!streetEdges(e, t.areas.some((a) => BUILT_UP_LAND.has(a.kind) && inRing(a.ring, ...e.pts[0]!))).pave; };
+    /** An end the tile's drawing leads on (protocol pathsOn.ts). */
+    const led = (e: Edge, [x, z]: XZ) => (tileOf(idAt([x, z]))?.t.roads as Road[] | undefined)?.some((r) => r.edge === e.id && r.pts.some((p, i) => i > 0 && i < r.pts.length - 1 && Math.hypot(p[0] - x, p[1] - z) < 0.05)) ?? false;
+    /** A works' or a shop's land, or where the map of the town is cut off: the road goes on out of it. */
+    const yard = ([x, z]: XZ) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([a, b]) => !tileOf(idAt([x + a!, z + b!]))) || !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(industrial|commercial)$/.test(a.kind) && inRing(a.ring, x, z));
     const heights = new Set(ids.flatMap((id) => (tileOf(id)!.t.roads as Road[]).filter((e) => e.h).map((e) => e.edge)));
     const flat = edges.map((e) => (heights.has(e.id) ? { ...e, h: [0] } : e));
-    faults.push(...surfaceFlips(edges, idAt), ...hollows(flat, graded, ground, idAt), ...endFaults(edges, { goal, wild, known: (p) => !!tileOf(idAt(p)), paved }, idAt));
+    faults.push(...surfaceFlips(edges, idAt), ...hollows(flat, graded, ground, idAt), ...endFaults(edges, { led, yard, goal, wild, known: (p) => !!tileOf(idAt(p)), paved }, idAt));
 
     // houses that look the same (a tile's edge is none to the eye: with the tiles round them)
     const homes = [...new Set(ids.flatMap((id) => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => tileId(x + i, y + j))); }))].flatMap((tile) => {
