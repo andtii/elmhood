@@ -95,7 +95,7 @@ export class Balls {
     put(kind: number, side: number, x: number, y: number, h: number) {
         if (kind === 1) { this.jack.visible = true; this.jack.position.set(x, JACK_R + h, y); return; }
         if (this.n >= MAX) return;
-        this.m.makeTranslation(x, BOULE_R + h, y);
+        this.m.makeRotationX((h > 0 ? -y : y) / BOULE_R).setPosition(x, BOULE_R + h, y);
         this.boules.setMatrixAt(this.n, this.m);
         this.c.set(SIDE_COLOUR[side] ?? '#ffffff').lerp(steel, 0.72);
         this.boules.setColorAt(this.n, this.c);

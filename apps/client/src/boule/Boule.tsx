@@ -6,17 +6,20 @@
 // flies and rolls, over the jack when it has stopped. My throw is aimed with the arc that shows where
 // it lands and rolls (the same simulation, on the balls lying there: the hand's wobble on the server
 // makes the real one a little off). Keys here, pointers and touch in BouleHud.tsx.
+import { useTableRoom } from '../games/table/lazy.ts';
+import { padNav } from '../games/pad.ts';
+import { gamepad } from '../court/moving.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import {
-    BOULE_STEP_MS, bouleBalls, bouleHw, bouleLen, boulePowerFor, bouleStart, bouleStep, circleY, type Board, type BoardTable, type BouleBall, type BouleCard, type BouleRun, type BouleSpot,
+    BOULE_STEP_MS, BOULE_PAUSE_MS, BOULE_SETTLE_MS, bouleBalls, bouleHw, bouleLen, boulePowerFor, bouleStart, bouleStep, circleY, type Board, type BoardTable, type BouleBall, type BouleCard, type BouleRun, type BouleSpot,
 } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { serverNow } from '../net/clock.ts';
 import { BOARDS } from '../games/boards.ts';
-import { play } from '../games/state.ts';
+import { isPutAway, play } from '../games/state.ts';
 import { tableSight, bedPoints } from '../games/sight.ts';
 import { tableHere } from '../hall/tables.ts';
 import { toTable, toWorld } from '../pool/frame.ts';
@@ -27,7 +30,7 @@ import { distWord, roundWords, SIDE_COLOUR, standings } from './rules.ts';
 import { boule, bouleCard, bouleNote, boulePress, myBouleCard, sendBoule } from './store.ts';
 import { bouleGain, bouleSounds } from './sound.ts';
 
-const NEAR = 70, FAR = 90, STEPS_FRAME = 2400, HOLD_MS = 3200, LOOK_MS = 2600, METER = 2.4;
+const NEAR = 70, FAR = 90, STEPS_FRAME = 2400, LOOK_MS = 2600, METER = 2.4;
 /** How far off straight down the court one may aim (rad): bouleDir's 40°, a little inside it. */
 export const AIM_MAX = 0.68;
 /** The loft's three steps: roll, half lob, lob. */
@@ -35,7 +38,7 @@ export const LOFTS = [0.08, 0.5, 0.92];
 
 export const BOULE_BOARDS: Board[] = BOARDS.filter((b) => b.kind === 'boule' && !!b.table);
 
-type Built = {
+export type Built = {
     board: Board; t: BoardTable; len: number; hw: number; group: Group; geo: BufferGeometry; gravel: Mesh; ring: Mesh;
     balls: Balls; arc: AimArc; measures: Measure[];
     key: string; run: BouleRun | null; hit: number; at: number; steps: number; kind: number; rollAt: number;
@@ -46,6 +49,8 @@ type Built = {
     preview: string; previewAt: number;
 };
 
+type View = ReturnType<typeof import('./evening.ts')['room']>;
+let view: View | undefined;
 const live: { built: Built | null; cam: PerspectiveCamera | null } = { built: null, cam: null };
 
 function cardFor(b: Board): BouleCard | null {
@@ -59,18 +64,30 @@ export const mySide = (c: BouleCard | null) => c?.seats.find((s) => s.id === pla
 
 const ray = new Raycaster(), ndc = new Vector2(), ground = new Plane(new Vector3(0, 1, 0), 0), hitP = new Vector3();
 function screenToCourt(px: number, py: number): [number, number] | null {
-    const b = live.built, cam = live.cam;
+    const b = live.built, cam = view?.camera ?? live.cam;
     if (!b || !cam) return null;
     ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, cam);
-    ground.constant = -b.t.y;
+    ground.constant = view ? 0 : -b.t.y;
     if (!ray.ray.intersectPlane(ground, hitP)) return null;
-    return toTable(b.t, hitP.x, hitP.z);
+    return view ? [hitP.x, hitP.z] : toTable(b.t, hitP.x, hitP.z);
 }
 
 const clampAim = (a: number) => Math.max(-AIM_MAX, Math.min(AIM_MAX, a));
 
 export const bouleAct = {
+    shoot() {
+        const c = myBouleCard(), j = c?.balls.find(s => s.kind === 1);
+        if (!c || !j || !boule.aiming) return;
+        const rival = standings(c.balls, c.sides).find(s => s.side !== mySide(c));
+        const ball = rival && nearestOf(c.balls, rival.side, j);
+        if (!ball) return;
+        const dy = ball.y - circleY(c.len);
+        boule.aim = clampAim(Math.atan2(ball.x, dy));
+        boule.power = boulePowerFor(c.len, Math.hypot(ball.x, dy) + 1.65);
+        boule.spin = 0;
+        boule.loft = LOFTS[0]!;
+    },
     throw() {
         const c = myBouleCard();
         boule.pulling = false;
@@ -78,7 +95,7 @@ export const bouleAct = {
         boule.sentV = c.v; boule.sentAt = performance.now();
         sendBoule({ type: 'boule', action: 'throw', dx: Math.sin(boule.aim), dy: Math.cos(boule.aim), power: boule.power, loft: boule.loft, spin: boule.spin, level: 0 });
         bouleSounds.toss(boule.power);
-        boule.aiming = false; boule.view = 'look';
+        boule.measure = false; boule.aiming = false; boule.view = 'look';
     },
     /** Step aside from the court (the game goes on: my turns wait, then pass) or come back. */
     away(on: boolean) { boule.away = on; boule.pulling = false; if (on) boule.aiming = false; },
@@ -102,6 +119,7 @@ let camW = 0;
 /** While I play: the court's camera, eased between its views. */
 export function bouleCamera(cam: PerspectiveCamera, dt: number): boolean {
     live.cam = cam;
+    if (view) return false;
     const b = live.built, c = myBouleCard();
     const on = boule.on && !!b && !!c;
     if (!on || !b) {
@@ -161,6 +179,9 @@ function previewOf(c: BouleCard, x: Built, side: number): { flight: number[][]; 
 }
 
 export const Boule = component((ctx) => {
+    const room = useTableRoom<Built, View>(() => import('./evening.ts'), bouleNote);
+    const pad = padNav('.bl-end', '.on');
+    let court: Built | undefined;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
     root.name = 'boule';
@@ -207,9 +228,11 @@ export const Boule = component((ctx) => {
     const down = (e: KeyboardEvent) => {
         if (!boule.on || typingIn(e.target)) return;
         if (e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); bouleAct.away(true); return; }
+        if (e.code === 'KeyM' && !e.repeat && !boule.rolling) { e.stopPropagation(); e.preventDefault(); boule.measure = !boule.measure; return; }
         if (!boule.aiming) return;
         e.stopPropagation();
         if (e.code === 'Space') { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; meterAt = performance.now(); boule.pulling = true; } return; }
+        if (e.code === 'KeyF') bouleAct.shoot();
         if (e.code === 'Enter') { e.preventDefault(); bouleAct.throw(); return; }
         const fine = e.shiftKey ? 0.25 : 1;
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); bouleAct.nudge(0.02 * fine, 0); }
@@ -228,7 +251,7 @@ export const Boule = component((ctx) => {
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', blur);
 
-    useTimedFrame('boule', () => {
+    useTimedFrame('boule', (_, dt) => {
         const px = me.position.x, pz = me.position.z, now = performance.now(), sNow = serverNow();
         for (const b of BOULE_BOARDS) {
             const t = b.table!, d = Math.hypot(t.x - px, t.z - pz), have = built.get(b.id);
@@ -242,13 +265,14 @@ export const Boule = component((ctx) => {
             const c = cardFor(x.board), shot = c?.shot ?? null;
             const key = c && shot ? `${c.game}:${shot.at}` : '';
             if (key && key !== x.key) {
+                if (x === court) boule.measure = false;
                 x.key = key;
                 const late = sNow - shot!.at > shot!.steps * BOULE_STEP_MS + 300;
                 x.run = late ? null : bouleStart(bouleBalls(shot!.from), x.len, x.hw, shot!.kind, shot!.side, shot!.cue);
                 if (late && c!.jackNext && c!.round > 1 && c!.balls.length === 0) bouleNote(c!.note || roundWords(c!, play.myId), 3.5);
                 x.hit = 0; x.at = shot!.at; x.steps = shot!.steps; x.kind = shot!.kind;
             }
-            const g = bouleGain(Math.hypot(listener.x - x.t.x, listener.z - x.t.z));
+            const g = x === court ? 1 : bouleGain(Math.hypot(listener.x - x.t.x, listener.z - x.t.z));
             const run = x.run;
             if (run) {
                 const wantSteps = Math.min(x.steps, Math.floor((sNow - x.at) / BOULE_STEP_MS));
@@ -257,6 +281,7 @@ export const Boule = component((ctx) => {
                     bouleStep(run, Math.min(STEPS_FRAME, Math.max(0, wantSteps - run.steps)));
                     while (x.hit < run.hits.length) {
                         const h = run.hits[x.hit++]!;
+                        if (x === court) view?.impact(h, run);
                         if (h.k === 0) (h.j ? bouleSounds.tock : bouleSounds.clack)(h.v, g);
                         else if (h.k === 1) bouleSounds.land(h.v, g * (h.j ? 0.4 : 1));
                         else bouleSounds.board(h.v, g);
@@ -271,10 +296,15 @@ export const Boule = component((ctx) => {
                     if (run.done || run.steps >= x.steps) {
                         x.run = null;
                         x.restedAt = now;
+                        if (c && x === court && x.kind === 0) {
+                            const result = standings(run.balls.filter(b => b.on), c.sides);
+                            const close = !!result[1] && result[1].best - result[0]!.best < .05;
+                            if (close || (result[0]?.best ?? 1) <= .1) bouleSounds.measure(close);
+                        }
                         // the round's last throw: its balls stay a moment, where everybody looks
                         if (c && c.jackNext && c.balls.length === 0) {
                             x.hold = run.balls.filter((b) => b.on).map((b) => ({ kind: b.kind, side: b.side, x: b.x, y: b.y }));
-                            x.holdUntil = now + HOLD_MS;
+                            x.holdUntil = now + BOULE_PAUSE_MS + BOULE_SETTLE_MS;
                             if (c.round > 1 || c.over) bouleNote(c.note || roundWords(c, play.myId), 3.5);
                         } else if (c?.note) bouleNote(c.note, 3);
                     }
@@ -301,7 +331,7 @@ export const Boule = component((ctx) => {
             }
             // the aim arc: only mine, only while I aim
             // (shown once the camera is back behind the ring: on the way its dots would pass in front of it)
-            const aiming = boule.aiming && live.built === x && !!mine && now - aimedAt > 900;
+            const aiming = boule.aiming && live.built === x && !!mine && (view || now - aimedAt > 900);
             if (aiming) {
                 if (boule.pulling && spaceHeld) { const ph = ((now - meterAt) / 1000 / METER) % 1; boule.power = ph < 0.5 ? ph * 2 : 2 - ph * 2; }
                 const pk = `${boule.aim.toFixed(4)}|${boule.power.toFixed(3)}|${boule.loft}|${boule.spin}|${mine!.v}`;
@@ -315,11 +345,12 @@ export const Boule = component((ctx) => {
         }
         // whose turn it is, and the court's camera and keys while I play
         boule.on = !!mine && !boule.away;
-        if (!mine) { boule.away = false; boule.aiming = false; boule.view = 'look'; }
+        if (!mine) { boule.away = false; boule.measure = false; boule.aiming = false; boule.view = 'look'; }
         const waiting = boule.sentV === mine?.v && now - boule.sentAt < 5000;
-        const held = !!live.built && now < live.built.holdUntil;
-        const myTurn = !!mine && mine.turn === play.myId && !boule.rolling && !waiting && !held;
+        const held = !!live.built && (now < live.built.holdUntil || now - live.built.restedAt < BOULE_SETTLE_MS);
+        const myTurn = !!mine && mine.turn === play.myId && !boule.rolling && !waiting && !held && !!live.built;
         if (boule.on && myTurn && !boule.aiming) {
+            boule.measure = false;
             boule.aiming = true; boule.view = 'aim'; boule.pulling = false; aimedAt = now;
             // a fresh aim: straight at the jack, or for the jack the middle of its range
             const b = live.built!, j = mine!.balls.find((s) => s.kind === 1), y0 = circleY(b.len);
@@ -327,8 +358,32 @@ export const Boule = component((ctx) => {
             else { boule.aim = 0; boule.power = boulePowerFor(b.len, 7.5); }
         }
         if (boule.aiming && (!myTurn || !boule.on)) { boule.aiming = false; boule.pulling = false; boule.view = 'look'; }
+        const card = bouleCard.card;
+        const finished = card?.over && !isPutAway(card.game) && card.seats.some(s => s.id === play.myId) && play.games.some(g => g.id === card.game);
+        const wanted = !boule.away && (mine || finished) && card ? built.get(card.board) : undefined;
+        court = wanted;
+        view = room(wanted ?? null);
+        if (wanted && card) {
+            const gp = gamepad();
+            if (gp && finished) pad.step(gp, () => document.querySelectorAll<HTMLButtonElement>('.bl-end button')[1]?.click());
+            else if (gp) {
+                const fire = pad.pressed(gp, 0);
+                if (pad.pressed(gp, 3) && !boule.rolling) boule.measure = !boule.measure;
+                if (pad.pressed(gp, 1)) bouleAct.away(true);
+                if (boule.aiming) {
+                    const axis = (v = 0) => Math.abs(v) > .14 ? v * Math.abs(v) : 0;
+                    bouleAct.nudge(-axis(gp.axes[0]) * dt * .34, -axis(gp.axes[1]) * dt * .38);
+                    if (pad.pressed(gp, 2)) boule.loft = LOFTS[(LOFTS.indexOf(boule.loft) + 1) % LOFTS.length]!;
+                    if (pad.pressed(gp, 4)) boule.spin = Math.min(1, boule.spin + .25);
+                    if (pad.pressed(gp, 5)) boule.spin = Math.max(-1, boule.spin - .25);
+                    if (pad.pressed(gp, 7)) bouleAct.shoot();
+                    if (fire) bouleAct.throw();
+                }
+            }
+            view?.draw(now, card.jackNext);
+        }
         if (boulePress.pressed) { boulePress.pressed = false; if (mine && boule.away) bouleAct.away(false); }
-        document.body.classList.toggle('bl-play', boule.on);
+        document.body.classList.toggle('bl-play', boule.on || !!view);
         boule.board = mine ? BOULE_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (boule.note && now > boule.noteUntil) boule.note = '';
     });
@@ -337,6 +392,7 @@ export const Boule = component((ctx) => {
         window.removeEventListener('keydown', down, true);
         window.removeEventListener('keyup', up, true);
         window.removeEventListener('blur', blur);
+        view = room(null);
         for (const [id, x] of built) drop(id, x);
         mat.dispose();
         live.built = null;

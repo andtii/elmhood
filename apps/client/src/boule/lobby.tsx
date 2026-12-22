@@ -17,17 +17,18 @@ function Art(props: { looks: CharacterLook[] }) {
     return (
         <>
             <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="400" height="150" fill="#2f4a2a" />
-                <rect y="0" width="400" height="60" fill="#7fb6d8" />
-                <polygon points="30,148 370,148 262,64 138,64" fill="#7a5a3a" />
-                <polygon points="44,144 356,144 258,68 142,68" fill="#d9c49a" />
-                {[...Array(40)].map((_, i) => <circle cx={60 + ((i * 97) % 280)} cy={72 + ((i * 53) % 70)} r="1.1" fill="#a8916a" />)}
-                <circle cx="206" cy="86" r="3" fill="#f2c14e" stroke="#7a5a20" stroke-width="0.8" />
-                <circle cx="190" cy="92" r="6" fill="#b8bcc4" stroke={SIDE_COLOUR[0]} stroke-width="2" />
-                <circle cx="222" cy="96" r="6" fill="#b8bcc4" stroke={SIDE_COLOUR[1]} stroke-width="2" />
-                <path d="M200 140 Q 210 40 214 88" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 5" opacity="0.85" />
-                <circle cx="210" cy="56" r="7" fill="#c9ccd2" stroke={SIDE_COLOUR[0]} stroke-width="2" />
-                <ellipse cx="200" cy="138" rx="22" ry="5" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.8" />
+                <defs>
+                    <linearGradient id="bl-sunset" x2="0" y2="1"><stop stop-color="#633a5c"/><stop offset="1" stop-color="#ffc367"/></linearGradient>
+                    <radialGradient id="bl-steel" cx=".35" cy=".2" r=".8"><stop stop-color="white"/><stop offset=".34" stop-color="#8f99a9"/><stop offset=".63" stop-color="#271f30"/><stop offset=".76" stop-color="#efac60"/><stop offset="1" stop-color="#443343"/></radialGradient>
+                </defs>
+                <rect width="400" height="150" fill="url(#bl-sunset)" />
+                <circle cx="298" cy="55" r="27" fill="#ffe5a0"/>
+                {Array.from({ length: 45 }, (_,i) => <path d="M-14 90 L0 0 L14 90Z" fill="#173533" transform={`translate(${i*10} ${24+(i*47)%39})`} />)}
+                <path d="M0 89 L400 80 V150 H0Z" fill="#b46b43"/>
+                {Array.from({ length: 185 }, (_,i) => <ellipse cx={(i*79)%400} cy={90+i%61} rx="2" ry=".6" fill="#f3b066"/>)}
+                {[[184,78,30],[251,72,23]].map(([x,y,r])=><g transform={`translate(${x} ${y}) rotate(-24)`}><circle r={r} fill="url(#bl-steel)" /><path d={`M-${r} 0 Q0 16 ${r} 0 M-${r} -4 Q0 12 ${r} -4`} stroke="#302a37" fill="none"/></g>)}
+                <circle cx="222" cy="96" r="10" fill="#ffdb37" stroke="#965116"/>
+                <circle cx="219" cy="92" r="3" fill="#fff3cd"/>
             </svg>
             <div class="gl-folk gl-folk-l" style={{ left: '6%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
@@ -45,10 +46,10 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>1–{BOULE_PLAYERS}</b><small>spelare</small></span>
                 <span class="dgl-fact"><b>2+2</b><small>lag går också</small></span>
             </div>
-            <p class="gl-muted">Först kastas lillen, den lilla gula kulan. Sedan turas ni om att kasta klot så nära lillen ni kan. Den som ligger sämst kastar. När alla klot är kastade får den som ligger närmast en poäng för varje klot som ligger närmare än motståndarnas bästa. Först till {BOULE_TO} vinner. Ni får knuffa bort de andras klot, och lillen också!</p>
+            <p class="gl-muted">Först kastas lillen, den lilla gula kulan. Sedan turas ni om att kasta klot så nära lillen ni kan. Laget som inte har poängen kastar igen. När alla klot är kastade får den som ligger närmast en poäng för varje klot som ligger närmare än motståndarnas bästa. Först till {BOULE_TO} vinner. Ni får knuffa bort de andras klot, och lillen också!</p>
             <p class="gl-muted">{TOUCH
-                ? 'Dra på banan för att sikta. Välj rulla, halvlobb eller lobb, och dra mätaren nedåt och släpp för att kasta.'
-                : 'Sikta med musen eller A och D. Välj rulla, halvlobb eller lobb med 1, 2 och 3, skruva med Q och E, och håll mellanslag och släpp för att kasta.'} Ensam spelar du mot datorn.</p>
+                ? 'Dra på banan för att sikta. Tryck på Kasta. Bromslobben stannar fort. Mät visar kloten på nära håll.'
+                : 'Sikta med musen eller A och D. Välj rulla, halvlobb eller lobb med 1, 2 och 3, skruva med Q och E, kasta med Enter. M mäter och F siktar för skott. Handkontroll: sikta med spaken, X byter höjd, LB/RB skruvar, Y mäter, RT siktar för skott och A kastar.'} Ensam spelar du mot datorn.</p>
         </>
     );
 }
@@ -100,8 +101,8 @@ function Room(props: { g: GameInfo }) {
 registerLobby({
     kind: 'boule',
     title: 'Boule',
-    tagline: 'Klot på gruset, närmast lillen, till 13',
-    theme: { bg: '#24341f', panel: '#3a5230', accent: '#f2c14e', accentInk: '#24341f', accentEdge: '#b98f2e', ink: '#F6EFE4' },
+    tagline: 'Kväll på Fiskevägen · närmast lillen',
+    theme: { bg: '#172a2a', panel: '#62332d', accent: '#ffc469', accentInk: '#172a2a', accentEdge: '#b98f2e', ink: '#F6EFE4' },
     Art,
     Info,
     spec: (b) => (b ? boardSpec(b) : { icon: '🟤', title: 'Boule', sub: '', max: BOULE_PLAYERS, min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),

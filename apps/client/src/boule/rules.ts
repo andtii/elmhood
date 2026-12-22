@@ -81,3 +81,11 @@ export function endWords(c: BouleCard, me: number): string {
 export function mayChooseLevel(c: BouleCard | null, me: number): boolean {
     return !!c && !c.over && c.round === 1 && c.jackNext && !c.shot && c.seats.filter((s) => s.id !== BOULE_BOT).length === 1 && c.seats.some((s) => s.id === me);
 }
+
+/** Report close calls in millimetres. Rounding both ranges to cm can hide a win. */
+export function difference(near: Standing[]) {
+    if (!near[0] || !near[1]) return '';
+    const mm = Math.round((near[1].best - near[0].best) * 1000);
+    if (near[1].best === near[0].best) return 'Lika nära';
+    return `Försprång ${mm < 1 ? 'under 1 mm' : mm < 100 ? mm + ' mm' : distWord(mm / 1000)}`;
+}

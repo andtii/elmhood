@@ -144,3 +144,11 @@ test('the computer throws the jack into its range and points near it; Svår near
     assert.ok(hard / 6 < 0.6, `Svår lies ${hard / 6} m off`);
     assert.ok(hard < easy, `${hard} < ${easy}`);
 });
+
+test('the harder strip carries a roll further, a high lob checks on landing', () => {
+    const run = (dx: number, loft: number) => bouleThrow([], len, hw, 0, 0, { ...straight(.55, loft), dx });
+    const spread = (loft: number) => Math.abs(run(-.09, loft).balls[0]!.y - run(.09, loft).balls[0]!.y);
+    assert.ok(spread(.08) > .02);
+    assert.ok(spread(.92) < .01);
+    assert.deepEqual(run(.09, .92), run(.09, .92));
+});
