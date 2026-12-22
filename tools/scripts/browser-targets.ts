@@ -166,3 +166,37 @@ export function pickRuns(t: TileLike, near: XZ): { tree: Run | null; lamp: Run |
         wall: wallRun(t, near),
     };
 }
+
+/** A tile's hand-made houses: how many, and a spot on a street or path among them. */
+export type HandMade = { id: string; houses: number; at: XZ };
+
+/** The hand-made houses of a tile (`made`: the ids with a building.tsx) and the spot on its ways nearest
+ *  their middle; null when it has none, or no way. */
+export function handMadeIn(id: string, t: Pick<TileLike, 'roads' | 'buildings'>, made: ReadonlySet<string>): HandMade | null {
+    const houses = t.buildings.filter((b) => made.has(b.id)), pts = houses.flatMap((b) => b.footprint);
+    const cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cz = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+    let at: XZ | null = null, d = Infinity;
+    for (const r of t.roads ?? []) for (let i = 1; i < r.pts.length; i++) {
+        const m: XZ = [(r.pts[i - 1]![0] + r.pts[i]![0]) / 2, (r.pts[i - 1]![1] + r.pts[i]![1]) / 2];
+        const dd = Math.hypot(m[0] - cx, m[1] - cz);
+        if (dd < d) { d = dd; at = m; }
+    }
+    return at && { id, houses: houses.length, at };
+}
+
+/** So far (m) from where the page has been that none of a tile's chunks can be there already: it loads
+ *  tiles within 450 m, and one is 250 m wide. */
+export const UNSEEN = 900;
+
+/** Two tiles with hand-made houses, `UNSEEN` from `from` and from each other: the nearest ones, those with
+ *  several houses first (a house may move to a looks.ts any day). */
+export function twoFar(list: readonly HandMade[], from: XZ): [HandMade, HandMade] | null {
+    const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const far = list.filter((h) => h.houses > 0 && dist(h.at, from) >= UNSEEN)
+        .sort((a, b) => Number(b.houses > 1) - Number(a.houses > 1) || dist(a.at, from) - dist(b.at, from) || (a.id < b.id ? -1 : 1));
+    for (const a of far) {
+        const b = far.find((q) => dist(q.at, a.at) >= UNSEEN);
+        if (b) return [a, b];
+    }
+    return null;
+}
