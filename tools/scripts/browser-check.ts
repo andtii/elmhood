@@ -1549,6 +1549,8 @@ async function checkArcade(a: P) {
         if (!m) { report('arcade', false, `${game}: no machine in Lokstallarna plays it`); continue; }
         try {
             const [x, z] = standOf(m);
+            // a page opened right at a machine may be put down some metres beside it: come by a jump, as from the map
+            if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
             await place(a, [x, z], Math.atan2(m.fx, m.fz));
             await until(`"Spela" at ${game}'s machine`, 60000, () => cabinet(a, (c) => c.ui.game).then((g) => g === game));
             await a.page.keyboard.press('KeyX');
