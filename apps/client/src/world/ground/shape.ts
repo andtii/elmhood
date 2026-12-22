@@ -6,6 +6,7 @@ import type { BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { SurfaceBuilder, tint } from './builder.ts';
 import { buildRoads, ribbon } from './roads.ts';
+import { CLEARED, isCleared, lying } from './plough.ts';
 import { buildPlatforms } from './platforms.ts';
 import { SURF, cutDist, type Cut } from './surf.ts';
 import { buildDecks } from './deck.ts';
@@ -34,7 +35,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
         const b = new SurfaceBuilder();
         for (const s of strips) {
             const [c, type] = s.paving ? SEEN[s.paving] : PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
-            if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type, undefined, s.worn ? [false, true] : undefined, s.over);
+            if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type, undefined, s.worn ? [false, true] : undefined, s.over, isCleared(s.v) && !s.worn ? lying(CLEARED) : undefined);
         }
         return b;
     });

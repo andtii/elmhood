@@ -9,6 +9,16 @@ export const KERB = 0.95, TRACK = 0.12, SLUSH = 0.5, OPEN = 0.42;
 /** Beyond this from any edge it is a square or a car park, driven over everywhere (m). */
 export const WIDE = 8;
 
+/** Of a surface that is cleared or driven one knows how much may lie all over it (0..1): its corners have that in place of how far it is to an edge, and
+ *  so much more that no distance is as long. */
+const SAID = 100;
+export const lying = (snow: number) => SAID + snow;
+/** What may lie where somebody has cleared it: a path, a drive. On a gravel road for cars: in the wheels' tracks, between them, beside them, and where the
+ *  tracks aren't drawn (a junction, a yard). */
+export const CLEARED = 0.24, GRAVEL = { track: 0.2, between: 0.62, side: 0.95, open: 0.55 };
+/** Whether a garden's path or drive is: now and then nobody has been out. By its chance `v`, in twelfths, as it is told over a tile's edge (edgeWays.ts). */
+export const isCleared = (v: number) => Math.floor(v * 12) !== 10;
+
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mod = (x: number, m: number) => x - m * Math.floor(x / m);
 
@@ -28,6 +38,8 @@ export function ploughed(d: number): number {
 
 /** The same as GLSL (a function `ploughed(float d)`), for the ground's material. */
 export const PLOUGH_GLSL = /* glsl */`
+// what lies on a surface whose corners say so; below 0: they don't
+float said(float d) { return d > ${(SAID - 0.5).toFixed(1)} ? d - ${SAID.toFixed(1)} : -1.0; }
 float ploughed(float d) {
     float p = mod(d, ${LANE.toFixed(2)});
     float track = smoothstep(0.45, 0.7, p) * (1.0 - smoothstep(1.15, 1.35, p)) + smoothstep(1.95, 2.15, p) * (1.0 - smoothstep(2.6, 2.8, p));

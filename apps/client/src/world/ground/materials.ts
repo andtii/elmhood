@@ -98,8 +98,9 @@ const FRAG_COLOUR = /* glsl */`
     // the streets are ploughed and driven: snow along the kerb, the wheels' tracks clear, slush between them and a
     // thin ridge where two lanes meet, by the distance from the carriageway's edge (vSurf.z) lane by lane (3.25 m);
     // open asphalt (a square, a car park, a surface with no edge) driven over everywhere: snow in patches
-    // (plough.ts says the same in numbers, tested); paths are trodden
-    wxSnow = t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    // (plough.ts says the same in numbers, tested); paths are trodden, those of the homes and their drives cleared (said)
+    float lies = said(vSurf.z);
+    wxSnow = lies >= 0.0 ? lies : t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
     wxPuddle = t < 2.5 ? 1.0 : 0.0;
     #endif
 }
@@ -117,7 +118,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-6';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-7';
     return m;
 }
 
