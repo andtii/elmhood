@@ -23,7 +23,7 @@ const RED = { walls: 'brick', trim: WHITE, windows: 'plain' } as const satisfies
 export const looks: HouseLooks = {
   // Gärdesgatan, the east side from the north
   w1408920748: { ...STEEP, wall: '#cdb36e', trim: WHITE, roof: '#8a3a30', windows: 'split', front: SOUTH, porch: 'balcony' },
-  w1408920747: { plain: true, wall: '#2b2a28', walls: 'wood', roof: '#3a3a3a', garage: WHITE },
+  w1408920747: { plain: true, wall: '#2b2a28', walls: 'wood', roof: '#3a3a3a', garage: WHITE, garageDoors: 'wide' },
   w1408920749: { ...STEEP, ...UNMEASURED, wall: '#c4c1b8', trim: '#2f4a36', roof: '#333434', windows: 'split', chimneys: 1, front: SOUTH, porch: 'balcony' },
   w1408920750: { plain: true, wall: '#6f8f7c', walls: 'wood', trim: '#2f4a36', roof: '#6b6058', garage: WHITE },
   w1408920751: { ...STEEP, wall: '#d8d6cf', gable: '#2f3133', trim: BLACK, roof: '#7d4234', windows: 'split', chimneys: 1, front: SOUTH, porch: 'flat', plinth: 0.5 },
@@ -32,10 +32,10 @@ export const looks: HouseLooks = {
   // the west side
   w1408918127: { plain: true, wall: '#d8c08c', walls: 'wood', roof: '#8c8f8c', roofShape: 'flat', garage: BLACK },
   w1408918123: { ...BARE, type: 'low', roofShape: 'hipped', walls: 'brick', wall: '#d3b478', trim: WHITE, roof: '#33363b', windows: 'plain', chimneys: 1, front: EAST, plinth: 0.2 },
-  w1408918125: { plain: true, wall: '#8f8570', walls: 'wood', roof: '#4a4a48', garage: WHITE },
+  w1408918125: { plain: true, wall: '#8f8570', walls: 'wood', roof: '#4a4a48', garage: WHITE, garageDoors: 2 },
   w1408918124: { ...STEEP, ...UNMEASURED, wall: '#a99b82', trim: WHITE, roof: '#2d3033', windows: 'split', chimneys: 1, front: NORTH, porch: 'hung' },
   w1408918131: { ...STEEP, ...UNMEASURED, walls: 'render', wall: '#dedbd0', trim: BROWN, roof: '#2c2e31', windows: 'split', door: '#5a3a22', chimneys: 1, dormers: 1, dormer: 'shed', front: EAST, plinth: 0.7 },
-  w1408918132: { plain: true, wall: '#8d8f90', walls: 'wood', roof: '#4a4a48' },
+  w1408918132: { plain: 'carport', roofShape: 'gabled', wall: '#8d8f90', walls: 'wood', roof: '#4a4a48' },
   // Kungsgatan, the west side from the north
   w1408922127: { ...VILLA, ridge: NORTH, wall: '#c9a25c', roof: '#34373c', windows: 'plain', door: WHITE, front: EAST, porch: 'flat', plinth: 0.7 },
   w1408922122: { ...VILLA, ridge: NORTH, walls: 'wood', boards: 'lying', wall: '#e9e8e2', roof: '#40382f', door: '#7c2219', front: EAST },
@@ -50,18 +50,18 @@ export const looks: HouseLooks = {
   w1408923586: { ...BARE, type: 'low', walls: 'brick', wall: '#84493a', trim: '#e8dcb0', roof: '#b5604a' },
   // Björnstigen
   w1408888990: { ...BARE, type: 'attic', walls: 'render', wall: '#e8e6e0', gable: '#3a2c26', trim: BROWN, roof: '#6b625c', windows: 'plain', front: BJORN, dormers: 1 },
-  w1409192747: { ...BARE, type: 'attic', roofShape: 'gabled', walls: 'brick', wall: '#a84f3c', gable: '#33291f', trim: WHITE, roof: '#5f544b', windows: 'plain', door: WHITE, chimneys: 1, front: BJORN, plinth: 0.3 },
+  w1409192747: { ...BARE, type: 'attic', roofShape: 'gabled', walls: 'brick', wall: '#a84f3c', gable: '#33291f', trim: WHITE, roof: '#5f544b', windows: 'plain', door: WHITE, chimneys: 1, front: BJORN, roofWindows: 2, plinth: 0.3 },
   // Tallgatan
-  w1408918130: { ...BARE, type: 'attic', walls: 'render', wall: '#eeece6', trim: WHITE, roof: '#5b4a40', windows: 'split', chimneys: 1, front: EAST, plinth: 0.5 },
-  w1408922126: { plain: true, walls: 'wood', wall: '#e6e6e2', trim: WHITE, roof: '#b5644a' },
+  w1408918130: { ...BARE, type: 'attic', walls: 'render', wall: '#eeece6', trim: WHITE, roof: '#5b4a40', windows: 'split', chimneys: 1, front: EAST, roofWindows: 1, plinth: 0.5 },
+  w1408922126: { plain: 'carport', roofShape: 'gabled', walls: 'wood', wall: '#e6e6e2', trim: WHITE, roof: '#b5644a' },
   // the flats and their carports
-  w1408916565: { ...BARE, type: 'two', walls: 'render', wall: '#e6dab4', trim: WHITE, roof: '#b04f3c', windows: 'split', door: '#7c2219', chimneys: 2, front: 270, porch: 'hung', plinth: 0.6 },
+  w1408916565: { ...BARE, type: 'two', walls: 'render', wall: '#e6dab4', trim: WHITE, roof: '#b04f3c', windows: 'split', door: '#7c2219', chimneys: 2, front: 270, roofWindows: 1, porch: 'hung', plinth: 0.6 },
   w1192364639: { wall: '#e3c88f', walls: 'render', trim: WHITE, windows: 'split', roof: '#5a3a34', plinth: 0.8 },
   w1192364640: { wall: '#e2c48a', walls: 'render', trim: BROWN, windows: 'plain', roof: '#5b4a40', plinth: 1.5 },
   w1192364637: { ...RED, wall: '#9a4f38', roof: '#6e3a30', plinth: 0.7 },
   w1192364638: { ...RED, wall: '#8f4a35', roof: '#4b3f3c', plinth: 1.5 },
   w1408915549: { wall: '#d9d6cb', walls: 'render', gable: '#a5583c', trim: '#5a2a20', windows: 'split', roof: '#54403a', plinth: 0.7 },
   w1408915543: { ...BARE, type: 'two', wall: '#9a9ea3', walls: 'brick', trim: WHITE, windows: 'split', roof: '#4a403c' },
-  w1408914122: { plain: true, wall: '#a9644a', walls: 'brick', trim: '#e8dcb0', roof: '#c4573d' },
+  w1408914122: { plain: 'carport', roofShape: 'gabled', wall: '#a9644a', walls: 'brick', trim: '#e8dcb0', roof: '#c4573d' },
   w1192364641: { wall: '#b0935f', walls: 'brick', trim: WHITE, windows: 'plain', roof: '#b4583a', plinth: 1 },
 };

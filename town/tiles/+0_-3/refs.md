@@ -42,13 +42,14 @@ How the houses look is in `looks.ts`, one line a house.
 
 - `w1408923586` has a part of two storeys, and blue sheds and cream fences to the street: not drawn.
 - Garages in the flats' cellar storeys, their stairwells of glass and brick, the wide dormer of `w1408915549` and the red
-  balconies: not drawn, or as the generator puts them. The carports are shut here.
+  balconies: not drawn, or as the generator puts them.
 - The dormer of `w1409183100` has a balcony before it.
 
 ## Guessed
 
 - The way the ridges of `w1408922127` and `…122` run is seen, not measured; the heights of the houses on Kungsgatan the laser
   has not are the generator's.
+- In which slope the roof windows of `w1408916565` and `w1408918130` lie.
 - The ridge and height of the roofs of `w1408920749`, `w1408918124` and `…131`, which the laser has not: the ridge along the
   street is seen, the height is `w1408920748`'s.
 
