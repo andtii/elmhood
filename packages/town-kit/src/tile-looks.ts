@@ -11,7 +11,9 @@ export type HouseWalls = 'wood' | 'brick' | 'render';
 
 export type TileLook = {
   /** the walls' colour, '#rrggbb' */
-  wall: string;
+  wall?: string;
+  /** how many homes this one outline is (a row, a semi-detached house): it is drawn as so many; 1: it is one, whatever its outline looks like */
+  homes?: number;
   roof?: string;
   /** bargeboards, gutters, porch posts */
   trim?: string;
@@ -95,7 +97,9 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
   return list.map((b) => {
     const l = looks[b.id];
     if (!l) return b;
-    const o: GenBuilding = { ...b, colour: l.wall };
+    const o: GenBuilding = { ...b };
+    if (l.wall) o.colour = l.wall;
+    if (l.homes !== undefined) o.homes = l.homes;
     if (l.roof) o.roofColour = l.roof;
     if (l.trim) o.trimColour = l.trim;
     if (l.walls) o.walls = l.walls;

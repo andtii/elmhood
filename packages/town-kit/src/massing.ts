@@ -262,7 +262,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const wings = !boxy && shape !== 'flat' ? roofParts(b) : null;
   if (wings) addPitched(wings);
   else if ((shape === 'gabled' || shape === 'gambrel' || shape === 'saltbox' || shape === 'mansard' || shape === 'half-hipped') && boxy) {
-    addPitched(b.rect >= 0.96 ? [box(b)] : roofParts(b) ?? [box(b)]);
+    addPitched(b.rect >= 0.96 && !b.rowBody ? [box(b)] : roofParts(b) ?? [box(b)]);
   } else if ((shape === 'hipped' || shape === 'mansard') && boxy) {
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, wall);
     addBoxRoof(m, b, y1, roof, wall, true, fac);

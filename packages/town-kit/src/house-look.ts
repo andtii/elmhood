@@ -132,7 +132,8 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
     const all = [...new Set([...(row.get(a) ?? [a]), ...(row.get(b) ?? [b])])];
     for (const m of all) row.set(m, all);
   }
-  for (const [b, all] of row) b.row = all.reduce((s, m) => (m.id < s ? m.id : s), b.id);
+  // (a home cut out of one outline has its row: split-rows.ts)
+  for (const [b, all] of row) b.row ??= all.reduce((s, m) => (m.id < s ? m.id : s), b.id);
   villaAreas(out, skip, middle);
 
   for (const b of out) {
@@ -159,7 +160,7 @@ export function refineBuildings(list: readonly GenBuilding[], skip: (id: string)
     b.height = type === 'two' ? 5.4 : type === 'attic' ? 3.4 : 3;
     if (type === 'two') b.levels = 2;
     if (b.roof.shape === 'flat') continue;
-    const wid = Math.min(b.obb.wid, 12);
+    const wid = Math.min(b.rowBody?.deep ?? b.obb.wid, 12);
     const height = b.roofHeightSeen ?? r2(type === 'two' ? Math.min(3, wid * 0.27) : type === 'attic' ? Math.min(4.6, wid * 0.44) : Math.min(3, wid * 0.24));
     // the pipeline's guess for an outline with corners is a hip; its wings get gables
     b.roof = { ...b.roof, height, shape: b.roof.shape === 'hipped' && b.rect < 0.82 && !b.roofSeen ? 'gabled' : b.roof.shape };

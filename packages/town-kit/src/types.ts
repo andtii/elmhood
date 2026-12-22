@@ -14,6 +14,11 @@ export type GenBuilding = {
   area: number;
   /** houses in a row share one look: the row's id (house-look.ts) */
   row?: string;
+  /** how many homes the outline is, as seen (looks.ts): split-rows.ts cuts it into them; 1: it is one */
+  homes?: number;
+  /** a home cut out of one outline: the part of it that goes on along the row, from v0 to v1 across (in obb's frame), and
+   *  whether the next home's goes on just as it does at either end. The main roof lies over it, unbroken from home to home */
+  rowBody?: { v0: number; v1: number; on: [boolean, boolean]; /** how deep the row's homes are, most of them: the roof's height goes by it, one ridge for all */ deep: number };
   /** from the tile's looks.ts (tile-looks.ts): the house's type, its walls, its trim */
   houseType?: 'low' | 'attic' | 'two'; walls?: 'wood' | 'brick' | 'render'; trimColour?: string;
   /** from the tile's looks.ts: the roof's shape as seen (refineBuildings keeps it), whether it has a
