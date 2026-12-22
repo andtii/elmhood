@@ -12,6 +12,8 @@ import type { Order } from './jointoken.ts';
 export const SAVE_EVERY_MS = 20000;
 /** The storage key the last save is kept under. */
 export const SAVE_KEY = 'games';
+/** The storage key that says a server just started hasn't got what the one before knew yet (handOver.ts). */
+export const OWED_KEY = 'handOver';
 
 /** What the keeper needs: the game server's answer to an order (null: no answer), and storage. */
 export type KeeperIo = {
@@ -35,9 +37,11 @@ function roundsIn(text: string): GamesSave | null {
 const gamesIn = (s: GamesSave): number => s.rounds.length + (s.matches?.length ?? 0) + (s.games?.length ?? 0);
 
 /** Asks the running server for its rounds and keeps them; with none, the old save goes. Whether
- *  any round is being played (then ask again in SAVE_EVERY_MS). An unanswered ask keeps the last save.
+ *  any round is being played (then ask again in SAVE_EVERY_MS). An unanswered ask keeps the last save, and a server
+ *  that hasn't got its rounds back yet isn't asked: it would say none, and they would go.
  *  `results` takes the scores that came with it, for the top lists (scores.ts), also with no round left. */
 export async function keepRounds(io: KeeperIo, results?: (list: GameResult[]) => Promise<void>): Promise<boolean> {
+    if ((await io.get(OWED_KEY)) !== undefined) return false;
     const r = await io.order({ act: 'games' });
     if (!r || r.status !== 200) return false;
     const s = roundsIn(r.text);

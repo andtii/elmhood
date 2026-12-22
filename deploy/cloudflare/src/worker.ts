@@ -45,12 +45,13 @@ import { handleNotes, NOTE_POSTER_HEADER, NOTES_PATH, posterOf, PostLimiter, typ
 import { findPoster } from '../../../packages/protocol/src/poster.ts';
 import { cookieValue, handleJoin, handleProfile, JOIN_PATH, PROFILE_PATH, SESSION_COOKIE, type JoinConfig } from '../../../packages/protocol/src/accounts.ts';
 import { ORDER_HEADER, ORDERS_PATH, sha256Hex, signOrder, signSave, type Order } from '../../../packages/protocol/src/jointoken.ts';
-import { handBack, keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
+import { keepRounds, SAVE_EVERY_MS, type KeeperIo } from '../../../packages/protocol/src/gameSave.ts';
 import { BUS_QUOTA_HEADER } from '../../../packages/protocol/src/busQuota.ts';
-import { handQuota, keepQuota } from '../../../packages/protocol/src/busQuotaKeep.ts';
+import { keepQuota } from '../../../packages/protocol/src/busQuotaKeep.ts';
 import { KEEP_EVERY_MS, Quiet, ServerHistory, serverView, SLEEP_MS, type ServerView } from '../../../packages/protocol/src/serverKeep.ts';
 import type { ServerStats } from '../../../packages/protocol/src/serverStats.ts';
-import { handTrains, keepTrains } from '../../../packages/protocol/src/trainKeep.ts';
+import { handOver, oweHandOver } from '../../../packages/protocol/src/handOver.ts';
+import { keepTrains } from '../../../packages/protocol/src/trainKeep.ts';
 import { handleAccount, signInOn, type SignInConfig } from '../../../packages/protocol/src/signin.ts';
 import { MEMBERS_ONLY_SETTING } from '../../../packages/protocol/src/members.ts';
 import { handleAdmin, photoAdmin, type LoadApi, type Town } from '../../../packages/protocol/src/admin.ts';
@@ -829,8 +830,9 @@ export class GameServer extends DurableObject<Env> {
             const build = await this.ctx.storage.get<string>('serverBuild');
             await this.stop(build === this.env.SERVER_BUILD ? 'secret' : 'version');
         }
-        const fresh = !c.running;
-        if (fresh) {
+        if (!c.running) {
+            // written down before it starts: it may take longer to answer than this call waits (handOver.ts)
+            if (accountsOn(this.env)) await oweHandOver(this.keeper(), Date.now());
             await this.ctx.storage.put({ keyFingerprint: fp, serverBuild: this.env.SERVER_BUILD ?? '' });
             await this.history.started(Date.now(), this.env.COMMIT ?? '', this.stopped).catch((e: Error) => console.error(`noting the start failed: ${e.message}`));
             this.stopped = undefined;
@@ -858,15 +860,11 @@ export class GameServer extends DurableObject<Env> {
             try {
                 const r = await c.getTcpPort(PORT).fetch('http://container/health');
                 if (r.ok) {
-                    // a new server: the rounds the one before it played go on (gameSave.ts),
-                    // before anybody's connection reaches it
-                    if (fresh && accountsOn(this.env)) {
-                        const n = await handBack(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the rounds back failed: ${e.message}`); return 0; });
-                        if (n > 0) console.log(`games: ${n} round(s) handed to the new server`);
-                        // the trains as they ran (trainKeep.ts)
-                        await handTrains(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the trains over failed: ${e.message}`); return false; });
-                        // and the day's calls to Trafiklab so far (busQuota.ts)
-                        await handQuota(this.keeper(), Date.now()).catch((e: Error) => { console.error(`handing the bus quota back failed: ${e.message}`); return false; });
+                    // a new server: the rounds the one before it played go on, the trains run as they ran and
+                    // the day's calls to Trafiklab count on (handOver.ts), before anybody's connection reaches it
+                    if (accountsOn(this.env)) {
+                        const n = await handOver(this.keeper(), Date.now());
+                        if (n) console.log(`games: ${n} round(s) handed to the new server`);
                     }
                     return;
                 }
