@@ -4,6 +4,6 @@
 - branch: core/skate-look
 - claimed: 2026-12-22T12:00:10.771Z
 - scope: apps/, server/, packages/, tools/ (this area only)
-- wish: 867
+- what: Brädor och åkare i skateparken
 
 Notes:
