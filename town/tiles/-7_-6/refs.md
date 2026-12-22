@@ -24,6 +24,7 @@ as seen (`eaves`).
 
 ## Guessed
 
+- Exactly where the bins stand: nine pairs are up to 3 m from where they were seen, to keep clear of drives, paths and doors.
 - The front doors of …6025 and 6030 on Rödhakestigen, of which only a glimpse was seen.
 - The far sides, which can't be seen from the street, and what stands behind the houses.
 
