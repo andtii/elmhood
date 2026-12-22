@@ -1,6 +1,6 @@
 // The gardens' ways that go on over a tile's edge to a street in the next tile (apps/client/src/world/gardens/overEdges.ts): every
 // tile's gardens are laid out as the game does it, and where a path or a drive leaves the tile the next one is asked, by the same rules,
-// whether it comes to a street there. Printed as JSON by tile; the client's build runs it beside the rest (vite.config.ts `edgeWays`).
+// whether it comes to a street there. A seen garden that reaches over an edge is laid out by what stands on both sides. Printed as JSON by tile; the client's build runs it beside the rest (vite.config.ts `edgeWays`).
 //
 //   node --experimental-transform-types tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { chance, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/garageDrives.ts';
 import { outAt, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
-import { hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
+import { cut, hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
 import { packPast, postOf, sampleGrid, type Past } from '../../apps/client/src/world/pastEdge.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
@@ -28,15 +28,52 @@ const coarse = (v: number) => Math.round(((Math.floor(v * 12) + 0.5) / 12) * 100
 const within = ({ bounds: b }: GenTile, [x, z]: XZ) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
 
 type Left = { s: Strip; from: string; to: string };
+type Tile = Loaded & { site: ReturnType<typeof siteOf>; plots: XZ[][]; posts: Map<number, number>; laid: Garden[] };
+
+/** Where a line crosses the tiles' edges, as its pieces with the tile each lies in. */
+function piecesOf(a: XZ, b: XZ): { a: XZ; b: XZ; tile: string }[] {
+    const at = ([0, 1] as const).flatMap((k) => { const [p, q] = [a[k], b[k]].sort((m, n) => m - n) as XZ; return Array.from({ length: Math.max(0, Math.floor(q / 250) - Math.ceil(p / 250) + 1) }, (_, i) => ((Math.ceil(p / 250) + i) * 250 - a[k]) / (b[k] - a[k] || 1)); }).filter((u) => u > 1e-4 && u < 1 - 1e-4).sort((m, n) => m - n);
+    const on = (u: number): XZ => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    return [0, ...at].map((u, i) => { const e = at[i] ?? 1, [x, z] = on((u + e) / 2); return { a: u ? on(u) : a, b: e < 1 ? on(e) : b, tile: tileId(Math.floor(x / 250), Math.floor(-z / 250)) }; });
+}
+
+/** Garden `g` of a house in tile `from`, cut at the tiles' edges: what lies in each. */
+function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map<string, Garden> {
+    const out = new Map<string, Garden>(), two = (v: number) => Math.round(v * 100) / 100, { id: name, footprint, obb } = tiles.get(from)!.t.buildings.find((b) => b.id === g.id)!;
+    const part = (id: string): Garden | undefined => {
+        const t = tiles.get(id)?.t;
+        if (!t || out.has(id)) return out.get(id);
+        const { minX, maxX, minZ, maxZ } = t.bounds, plot = [[minX, 0, 1, 0], [maxX, 0, -1, 0], [0, minZ, 0, 1], [0, maxZ, 0, -1]].reduce((ring, [x, z, nx, nz]) => cut(ring, ring.map(() => ''), { x: x!, z: z!, nx: nx!, nz: nz!, tag: '' }).ring, g.plot);
+        // (a house at the very edge may have all of its ground in the next tile)
+        out.set(id, { id: id === from ? g.id : '', plot: (plot.length > 2 || id !== from ? plot : g.plot).map(r2), fences: [], strips: [], things: [], ...(id === from ? {} : { house: { id: name, footprint, obb } }), ...(id === from && g.doors ? { doors: g.doors.map((d) => ({ ...d, x: two(d.x), z: two(d.z), r: two(d.r), ...(d.nx === undefined ? {} : { nx: two(d.nx), nz: two(d.nz!) }) })) } : {}) });
+        return out.get(id);
+    };
+    part(from);
+    for (const f of g.fences) for (const p of piecesOf(f.pts[0]!, f.pts[1]!)) part(p.tile)?.fences.push({ ...f, v: two(f.v), pts: [r2(p.a), r2(p.b)] });
+    for (const s of g.strips) piecesOf(s.a, s.b).forEach((p, i, l) => part(p.tile)?.strips.push({ ...s, a: r2(p.a), b: r2(p.b), v: coarse(s.v), laid: true, ...(i ? { over: 'a' as const } : l.length > 1 ? { over: 'b' as const } : {}) }));
+    for (const x of g.things) part(tileId(Math.floor(x.x / 250), Math.floor(-x.z / 250)))?.things.push({ ...x, x: two(x.x), z: two(x.z), yaw: two(x.yaw), s: two(x.s), v: two(x.v) });
+    return out;
+}
+
+/** The seen gardens near an edge of tile `id`, laid out by the houses and the streets of the tiles round it too. */
+function seenOver(id: string, tiles: ReadonlyMap<string, Tile>): Garden[] {
+    const l = tiles.get(id)!, { minX, maxX, minZ, maxZ } = l.t.bounds, own = new Set(l.t.buildings.filter((b) => b.garden && b.front !== undefined && !l.hand.has(b.id) && Math.min(b.obb.cx - minX, maxX - b.obb.cx, b.obb.cz - minZ, maxZ - b.obb.cz) < NEAR).map((b) => b.id));
+    if (!own.size) return [];
+    const { tx, ty } = l.t, all = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, y]) => tiles.get(tileId(tx + x!, ty + y!)) ?? []), there = (x: number, y: number) => (tiles.has(tileId(tx + x, ty + y)) ? 250 : 0);
+    const t = { ...l.t, bounds: { minX: minX - there(-1, 0), maxX: maxX + there(1, 0), minZ: minZ - there(0, 1), maxZ: maxZ + there(0, -1) }, ...Object.fromEntries((['buildings', 'roads', 'areas', 'barriers', 'trees', 'props', 'rails'] as const).map((k) => [k, all.flatMap((o) => (o.t[k] ?? []) as unknown[])])) } as GenTile;
+    const inside = ([x, z]: XZ) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+    return layOut(t, (b) => all.some((o) => o.hand.has(b)), siteOf(t, all.flatMap((o) => (o.streets ? standingIn(o.streets) : []))), undefined, (b) => own.has(b.id), { full: true }).out
+        .filter((g) => ![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x): XZ => [x.x, x.z])].every(inside));
+}
 /** The ways over the edges of the tiles `ids`, by tile. */
 export function edgeWays(root: string, ids: readonly string[] = townTileIds(root)): Record<string, Edges> {
-    const tiles = new Map<string, Loaded & { site: ReturnType<typeof siteOf>; plots: XZ[][]; posts: Map<number, number>; laid: Garden[] }>(), left: Left[] = [];
+    const tiles = new Map<string, Tile>(), left: Left[] = [];
     const out: Record<string, Edges> = {}, of = (id: string) => (out[id] ??= { out: [], in: [] });
     /** Lays out tile `id`; `on`: what is said of each way that leaves it. */
     const lay = (id: string, on: (s: Strip) => boolean) => {
-        const l = tiles.get(id)!, garages = garagesOf(l.streets), skip = (b: string) => l.hand.has(b), { minX, maxX, minZ, maxZ } = l.t.bounds, gardens = layOut(l.t, skip, l.site, on, ({ obb: { cx, cz } }) => Math.min(cx - minX, maxX - cx, cz - minZ, maxZ - cz) < NEAR).out;
-        l.laid = [...gardens, ...garageDrives(garages, l.t, skip, l.site, gardens, on)];
-        return gardens;
+        const l = tiles.get(id)!, garages = garagesOf(l.streets), skip = (b: string) => l.hand.has(b), { minX, maxX, minZ, maxZ } = l.t.bounds, { out: gardens, guests } = layOut(l.t, skip, l.site, on, ({ obb: { cx, cz } }) => Math.min(cx - minX, maxX - cx, cz - minZ, maxZ - cz) < NEAR, { parts: out[id]?.seen }), all = [...gardens, ...guests];
+        l.laid = [...all, ...garageDrives(garages, l.t, skip, l.site, all, on)];
+        return all;
     };
     for (const id of ids) {
         const l = loadedTile(root, id);
@@ -53,6 +90,8 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         const t = { ...l.t, terrain: [{ ...g, past }] as unknown as GenTile['terrain'] };
         tiles.set(id, { ...l, t, site: siteOf(t, l.streets ? standingIn(l.streets) : []), plots: [], posts, laid: [] });
     }
+    // the seen gardens that reach over an edge, each tile its part
+    for (const id of tiles.keys()) for (const g of seenOver(id, tiles)) for (const [to, part] of partsOf(g, id, tiles)) (of(to).seen ??= []).push(part);
     // first all that leave their tile, and every garden's ground: a way goes through nobody's
     for (const [id, l] of tiles) l.plots = lay(id, (s) => {
         const d = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, to = tileId(Math.floor((s.b[0] + ((s.b[0] - s.a[0]) / d) * 0.3) / 250), Math.floor(-(s.b[1] + ((s.b[1] - s.a[1]) / d) * 0.3) / 250));
@@ -92,6 +131,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         const on = (x: number, z: number) => { if (!within(l.t, [x, z])) sampleGrid(l.t.terrain[0], x, z); };
         const along = (a: XZ, b: XZ, r: number) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2) + 1; for (let k = 0; k <= n; k++) for (const u of [-r, 0, r]) for (const v of [-r, 0, r]) on(a[0] + ((b[0] - a[0]) * k) / n + u, a[1] + ((b[1] - a[1]) * k) / n + v); };
         for (const s of l.laid.flatMap((g) => g.strips)) along(s.a, s.b, s.w / 2 + 1);
+        for (const g of out[id]?.seen ?? []) { for (const f of g.fences) along(f.pts[0]!, f.pts[1]!, 0.5); for (const x of g.things) along([x.x, x.z], [x.x, x.z], 1); }
         if (l.posts.size) of(id).past = packPast(l.t.terrain[0], l.posts);
     }
     return out;

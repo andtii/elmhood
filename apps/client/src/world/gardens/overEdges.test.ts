@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { tileId } from '@elmhood/protocol';
+import { inRing, tileId } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { edgeWays } from '../../../../../tools/scripts/edgeWays.ts';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
@@ -28,11 +28,32 @@ const plans = new Map(Object.keys(ways).map((id) => {
 }));
 
 describe('ways over the tiles\' edges', () => {
+    it('a seen garden that reaches over an edge is there on both sides of it, each part in its own tile', () => {
+        const bad: string[] = [];
+        let n = 0;
+        for (const [id, { seen = [] }] of Object.entries(ways)) for (const g of seen) {
+            const { t, gardens } = plans.get(id)!, { minX, maxX, minZ, maxZ } = t.bounds, inside = ([x, z]: readonly number[]) => x! > minX - 0.02 && x! < maxX + 0.02 && z! > minZ - 0.02 && z! < maxZ + 0.02;
+            if (![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x) => [x.x, x.z])].every(inside)) bad.push(`${id}: a part of ${g.id || g.house!.id} lies outside its tile`);
+            if (g.id) {
+                n++;
+                if (!Object.entries(ways).some(([o, e]) => o !== id && e.seen?.some((p) => p.house?.id === g.id && p.fences.length + p.strips.length + p.things.length))) bad.push(`${id}: ${g.id} has nothing in the next tile`);
+                if (gardens.filter((o) => o.id === g.id).length !== 1) bad.push(`${id}: ${g.id} is laid out ${gardens.filter((o) => o.id === g.id).length} times`);
+            } else if (!gardens.some((o) => o.house?.id === g.house!.id)) bad.push(`${id}: the part of ${g.house!.id} isn't laid out`);
+            // and nobody else's ground is there
+            for (const o of gardens) if (o.id !== (g.id || g.house!.id) && !o.house && o.plot.length > 2 && g.plot.length > 2) {
+                const mid = [0, 1].map((k) => o.plot.reduce((q, p) => q + p[k]!, 0) / o.plot.length);
+                if (inRing(g.plot, mid[0]!, mid[1]!)) bad.push(`${id}: the plot of ${o.id} lies in that of ${g.id || g.house!.id}`);
+            }
+        }
+        expect(bad).toEqual([]);
+        expect(n).toBeGreaterThan(25);
+    });
+
     it('in every tile: each meets its other half at the edge, laid with the same, at one height, and comes to a street', () => {
         const bad: string[] = [];
         const leaving = [...plans].flatMap(([id, { strips }]) => strips.filter((s) => s.over === 'b').map((s) => ({ id, s })));
         let n = 0;
-        for (const [id, { in: coming }] of Object.entries(ways)) for (const s of coming.filter((x) => x.over === 'a')) {
+        for (const [id, { in: coming, seen = [] }] of Object.entries(ways)) for (const s of [...coming, ...seen.flatMap((g) => g.strips)].filter((x) => x.over === 'a')) {
             n++;
             const { t, site, strips } = plans.get(id)!, { minX, maxX, minZ, maxZ } = t.bounds, [x, z] = s.a, at = `${id} ${x}, ${z}`;
             if (Math.min(Math.abs(x - minX), Math.abs(x - maxX), Math.abs(z - minZ), Math.abs(z - maxZ)) > 0.02) bad.push(`${at}: not at the edge`);
@@ -43,6 +64,8 @@ describe('ways over the tiles\' edges', () => {
             // both lie on the ground, which is as high on either side of the edge
             const g = plans.get(other)!.t.terrain[0]!, along = Math.abs(x - minX) < 0.02 || Math.abs(x - maxX) < 0.02 ? [0, 1] : [1, 0];
             for (const k of [-1, 0, 1]) { const p = [x + along[0]! * k * s.w / 2, z + along[1]! * k * s.w / 2] as const, d = Math.abs(sampleGrid(g, ...p) - sampleGrid(t.terrain[0]!, ...p)); if (d > 0.01) bad.push(`${at}: a step of ${d.toFixed(2)} m`); }
+            // (a seen garden's goes as far as it was said to)
+            if (!coming.includes(s)) continue;
             // to its street, or round a bend to it
             const end = strips.find((q) => q !== s && q.kind === s.kind && Math.hypot(q.a[0] - s.b[0], q.a[1] - s.b[1]) < 0.02) ?? s;
             // (it runs on 0.4 m under the street's edge, or past a corner of it)

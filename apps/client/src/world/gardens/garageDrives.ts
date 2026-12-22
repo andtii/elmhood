@@ -21,7 +21,7 @@ const under = (strips: readonly Strip[], x: number, z: number) => strips.some((s
 
 /** Lays them: in the garden the garage stands in, else as ground of its own. A garden that was seen keeps what was said of it. */
 export function garageDrives(garages: readonly string[], t: GenTile, skip: (id: string) => boolean, site: Site, gardens: readonly Garden[], beyond?: Beyond): Garden[] {
-    const out: Garden[] = [], ids = new Set(garages), seen = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id));
+    const out: Garden[] = [], ids = new Set(garages), seen = new Set(['', ...t.buildings.filter((b) => b.garden).map((b) => b.id)]);   // ('': a seen one's part of a house in the next tile)
     for (const b of t.buildings) {
         if (!ids.has(b.id) || skip(b.id) || isHouse(b)) continue;
         const f = buildingFacade(b, site.door(b)), d = f && frontDoor(b, f), g = gardens.find((o) => inRing(o.plot, b.obb.cx, b.obb.cz));

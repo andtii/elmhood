@@ -105,10 +105,10 @@ function beside(s: Strip): Strip[] {
     return [1, -1].map((k) => ({ ...s, w, a: [s.a[0] + x * k, s.a[1] + z * k], b: [s.b[0] + x * k, s.b[1] + z * k] }));
 }
 
-/** Every garden's ways to the street; one that has nowhere to go goes, a drive with its car. */
-export function waysOut(gardens: Garden[], site: Site, bounds: GenTile['bounds'], beyond?: Beyond) {
+/** Every garden's ways to the street; one that has nowhere to go goes, a drive with its car. `more`: other ground they don't go through. */
+export function waysOut(gardens: Garden[], site: Site, bounds: GenTile['bounds'], beyond?: Beyond, more: readonly XZ[][] = []) {
     for (const g of gardens) {
-        const [x, z] = g.plot[0]!, others = gardens.filter((o) => o !== g && Math.hypot(o.plot[0]![0] - x, o.plot[0]![1] - z) < 90).map((o) => o.plot);
+        const [x, z] = g.plot[0]!, others = [...gardens.filter((o) => o !== g && Math.hypot(o.plot[0]![0] - x, o.plot[0]![1] - z) < 90).map((o) => o.plot), ...more];
         g.strips = g.strips.flatMap((s) => {
             if (s.laid) return [s];
             const near = site.near(s.b[0], s.b[1], REACH + 6), way = toStreet(s, near, bounds, others, beyond) ?? beside(s).map((n) => toStreet(n, near, bounds, others, beyond)).find((n) => n && n !== 'hedge') ?? null;

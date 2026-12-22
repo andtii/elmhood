@@ -26,7 +26,8 @@ export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: num
 export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
 /** A strip of paving from a to b. */
 export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean; /** it ends at the tile's edge, and its street lies farther on in the next one (ways.ts) */ open?: boolean; /** at this end it goes on in the next tile (overEdges.ts) */ over?: 'a' | 'b'; /** it wears out into the grass at its `b` */ worn?: boolean; /** it goes on from its `b` in the next tile */ on?: boolean; /** by its end stands the mailbox of the garden it comes from, in the next tile (its colour, 0..1) */ mail?: number };
-export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[] };
+export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[];
+    /** of a seen garden's part in another tile than its house (its `id` is ''): the house, which other plots end half way to */ house?: Outline };
 
 /** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
 type Along = { thick: number; o: number; line?: Omit<GardenFence, 'pts'>; row?: 'stone' | 'bush'; high?: number };
@@ -37,7 +38,7 @@ const LEVEL = 0.3;
 type Line = { x: number; z: number; nx: number; nz: number; tag: string };
 
 /** Cuts a convex ring by a line: what lies on the side its normal points to. `tags[i]`: what edge i (from corner i) lies along. */
-function cut(ring: XZ[], tags: string[], l: Line): { ring: XZ[]; tags: string[] } {
+export function cut(ring: XZ[], tags: string[], l: Line): { ring: XZ[]; tags: string[] } {
     const side = (p: XZ) => (p[0] - l.x) * l.nx + (p[1] - l.z) * l.nz;
     const out: XZ[] = [], t: string[] = [];
     for (let i = 0; i < ring.length; i++) {
@@ -58,8 +59,10 @@ export const ringArea = (r: readonly XZ[]) => {
     return Math.abs(a) / 2;
 };
 
+/** What says where a building stands. */
+type Outline = Pick<GenBuilding, 'id' | 'footprint' | 'obb'>;
 /** The line half way between two buildings, its normal towards `a` (the same line from either). */
-export function between(a: GenBuilding, b: GenBuilding): Line {
+export function between(a: Outline, b: Outline): Line {
     const dx = a.obb.cx - b.obb.cx, dz = a.obb.cz - b.obb.cz, d = Math.hypot(dx, dz) || 1;
     let best = -0.5, line: Line = { x: (a.obb.cx + b.obb.cx) / 2, z: (a.obb.cz + b.obb.cz) / 2, nx: dx / d, nz: dz / d, tag: b.id };
     for (const o of a.id < b.id ? [a, b] : [b, a]) for (const turn of [0, Math.PI / 2]) {
@@ -151,15 +154,20 @@ function mailbox(g: Pick<Garden, 'strips' | 'fences' | 'things'>, site: Site, si
     return undefined;
 }
 
-/** The gardens with their ways to the street; what is laid afterwards goes by them (planGardens). `only`: these houses' plots and ways, and nothing else in them. */
-export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, beyond?: Beyond, only?: (b: GenBuilding) => boolean) {
+/** The gardens with their ways to the street; what is laid afterwards goes by them (planGardens). `only`: these houses' plots and ways, and nothing else in them
+ *  (`full`: all that is in them too). `parts`: what is laid out already of the seen gardens that reach over the tile's edge (overEdges.ts `seen`). */
+export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, beyond?: Beyond, only?: (b: GenBuilding) => boolean, { full = false, parts = [] }: { full?: boolean; parts?: readonly Garden[] } = {}) {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id) && (!only || only(b)));
-    const out: Garden[] = [], sides = new StreetSides(t, DRIVE);
+    const out: Garden[] = [], sides = new StreetSides(t, DRIVE), copy = (g: Garden): Garden => ({ ...g, fences: [...g.fences], strips: [...g.strips], things: [...g.things] });
+    /** The parts of gardens whose houses stand in the next tile. */
+    const guests = parts.filter((p) => !p.id).map(copy);
 
     for (const b of houses) {
+        const laid = parts.find((p) => p.id === b.id);
+        if (laid) { out.push(copy(laid)); continue; }
         const c: XZ = [b.obb.cx, b.obb.cz], near = site.near(c[0], c[1], 45);
-        const f = buildingFacade(b, { ...site.door(b), ...(only ? { against: undefined } : {}), style: houseLook(b).style });
+        const f = buildingFacade(b, { ...site.door(b), ...(only && !full ? { against: undefined } : {}), style: houseLook(b).style });
         const door = f && frontDoor(b, f);
         if (!door) continue;
         const r = (salt: string) => chance(b.id, salt);
@@ -177,6 +185,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
             if (o === b || Math.hypot(o.obb.cx - c[0], o.obb.cz - c[1]) > 70) continue;
             clip(keepOff(b, o, between(b, o)));
         }
+        for (const { house: o } of guests) if (o && Math.hypot(o.obb.cx - c[0], o.obb.cz - c[1]) <= 70) clip(between(b, o));
         const { minX, maxX, minZ, maxZ } = t.bounds;
         for (const l of [[minX + 0.3, 0, 1, 0], [maxX - 0.3, 0, -1, 0], [0, minZ + 0.3, 0, 1], [0, maxZ - 0.3, 0, -1]]) clip({ x: l[0], z: l[1], nx: l[2], nz: l[3], tag: 'side' });
         const whole = ring;   // (not cut at the streets)
@@ -269,7 +278,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
             }
             break;
         }
-        if (only) { out.push(g); continue; }
+        if (only && !full) { out.push(g); continue; }
         // the hedge or fence; before a house whose garden was seen only what was said of its sides
         /** What is said of the edge from p to q: the plot's left or right side as seen from the street; at the back what the id gives. */
         const seenLine = (tag: string, p: XZ, q: XZ) => {
@@ -365,17 +374,24 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         }
         out.push(g);
     }
-    oneFence(out, (g) => !!houses.find((o) => o.id === g.id)!.garden);
-    waysOut(out, site, t.bounds, beyond);
+    const seen = (g: Garden) => !g.id || !!houses.find((o) => o.id === g.id)!.garden, all = [...out, ...guests];
+    // (nobody has made up anything on ground that is a garden of the next tile's)
+    if (guests.length) for (const g of out) if (!seen(g)) {
+        const theirs = (p: XZ) => guests.some((o) => inRing(o.plot, ...p));
+        g.fences = openFences(g.fences, theirs);
+        g.things = g.things.filter((x) => !theirs([x.x, x.z]));
+    }
+    oneFence(all, seen);
+    waysOut(out, site, t.bounds, beyond, guests.map((g) => g.plot));
     // a door that has no way straight out, or only one out of the tile that ends in the grass there: a path round what stands there
-    for (const g of out) { const b = houses.find((o) => o.id === g.id)!; if (!b.garden) doorPath(b, g, t, site, out); }
-    return { out, houses, sides };
+    for (const g of out) { const b = houses.find((o) => o.id === g.id)!; if (!b.garden) doorPath(b, g, t, site, all); }
+    return { out, houses, sides, guests };
 }
 
 /** `garages`: those by themselves that a drive goes to (garageDrives.ts); `edges`: the ways that go on over the tile's edges (overEdges.ts). */
 export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t), garages: readonly string[] = [], edges?: Edges): Garden[] {
-    const beyond = goesOn(edges), { out, houses, sides } = layOut(t, skip, site, beyond);
-    const lone = [...garageDrives(garages, t, skip, site, out, beyond), ...comingIn(edges)];
+    const beyond = goesOn(edges), { out, houses, sides, guests } = layOut(t, skip, site, beyond, undefined, { parts: edges?.seen }), all = [...out, ...guests];
+    const lone = [...garageDrives(garages, t, skip, site, all, beyond), ...guests, ...comingIn(edges)];
     const ways = [...out, ...lone].flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
     for (const g of out) {
         const b = houses.find((o) => o.id === g.id)!;
@@ -387,16 +403,16 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
     }
     for (const g of lone) for (const s of g.strips) if (s.mail !== undefined) { const box = mailbox({ ...g, strips: [s] }, site, sides, inWay); if (box) g.things.push({ ...box, v: s.mail }); }
     // a way through the hedges, the neighbours' too, wherever there is a path or a drive
-    for (const g of out) g.fences = g.fences.flatMap((f) => {
+    for (const g of all) g.fences = g.fences.flatMap((f) => {
         if (f.laid) return [f];
         const [a, b] = f.pts, cross = ways.filter((s) => distToLine([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [s.a, s.b]) < dist(a, b) / 2 + 3);
         return cross.length ? openFences([f], (p) => cross.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + 0.25)) : [f];
     });
     // and to each trampoline: one jumps on them (trampoline/), so somebody on foot gets there from the street
-    for (const g of out) for (const x of g.things.filter((y) => y.kind === 'trampoline')) {
-        const through = wayIn(site, t.bounds, out, x.x, x.z);
+    for (const g of all) for (const x of g.things.filter((y) => y.kind === 'trampoline')) {
+        const through = wayIn(site, t.bounds, all, x.x, x.z);
         if (!through) g.things = g.things.filter((y) => y !== x);
-        else if (through.length) for (const o of out) o.fences = openFences(o.fences, (p) => through.some((q) => dist(p, q) < 1.05));
+        else if (through.length) for (const o of all) o.fences = openFences(o.fences, (p) => through.some((q) => dist(p, q) < 1.05));
     }
     return [...out, ...lone];
 }
