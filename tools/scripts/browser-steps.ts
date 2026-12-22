@@ -13,7 +13,7 @@ export type Step = (typeof STEPS)[number];
 export const BASE: readonly Step[] = ['pages', 'load'];
 
 /** The jobs CI runs side by side (ci.yml), each with its own build, server and browsers: every step in one
- *  of them, about as long each (the seconds CI took are in the pull request that made them). */
+ *  of them (the arcade in two), about as long each (the seconds CI took are in the pull request that made them). */
 export const PARTS: readonly (readonly Step[])[] = [
     // the desktop page, which draws the town
     ['pages', 'load', 'sky', 'context'],
@@ -21,14 +21,24 @@ export const PARTS: readonly (readonly Step[])[] = [
     ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic', 'crossing', 'version'],
     // (history here: a cabinet's pull request has news too, and so needs no third job)
     ['history', 'arcade', 'resume', 'restart'],
-    // half of it a ride by the timetable
+    // the phone's page alone, but for the HUD; and MOVED
     ['hud', 'events', 'places', 'lobby', 'bus'],
 ];
-/** Of `steps`, those of part `n` ("1".."4"). */
-export function partOf(steps: readonly Step[], n: string): Step[] {
+/** When every cabinet is opened, these (the pinball tables, the slowest to load) are opened by another part than the
+ *  rest. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
+export const MOVED = { part: 4, games: ['anga', 'mockeln', 'platta'] };
+
+/** What is to run: the steps, and the games whose cabinets the arcade step opens (null: every one, but those in `not`). */
+export type Todo = { steps: Step[]; cabinets: string[] | null; not?: string[] };
+
+/** Of `all`, what part `n` ("1".."4") runs. */
+export function partOf(all: { steps: readonly Step[]; cabinets: string[] | null }, n: string): Todo {
     const part = PARTS[Number(n) - 1];
     if (!part) throw new Error(`no part "${n}": 1..${PARTS.length}`);
-    return steps.filter((s) => part.includes(s));
+    const split = all.steps.includes('arcade') && !all.cabinets, moved = split && Number(n) === MOVED.part;
+    const steps = all.steps.filter((s) => part.includes(s) || (moved && s === 'arcade'));
+    if (moved) return { steps, cabinets: [...MOVED.games] };
+    return { steps, cabinets: all.cabinets, ...(split && part.includes('arcade') ? { not: [...MOVED.games] } : {}) };
 }
 
 const ARCADE = 'apps/client/src/arcade/';

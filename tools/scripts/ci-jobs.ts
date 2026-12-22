@@ -21,7 +21,7 @@ export function jobsFor(files: readonly string[] | null): Jobs {
     const plan = stepsFor(files), forServer = files?.filter((f) => !NOT_SERVER.test(f));
     const server = !files?.length || !!forServer!.length;
     return {
-        browser: PARTS.map((_, i) => i + 1).filter((n) => partOf(plan.steps, `${n}`).length),
+        browser: PARTS.map((_, i) => i + 1).filter((n) => partOf(plan, `${n}`).steps.length),
         server: server ? [...SERVER_SHARDS] : [],
         why: [...plan.why.map((w) => `browser: ${w}`), `server: ${forServer?.length ? `its tests, for ${forServer[0]}${forServer.length > 1 ? ` and ${forServer.length - 1} more` : ''}` : server ? 'its tests' : 'no tests, nothing it is made from has changed'}`],
     };

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
-import { BASE, CABINET_FILES, PARTS, partOf, RULES, SHARED, STEPS, stepsFor } from './browser-steps.ts';
+import { arcade } from '../../town/tiles/-1_-2/arcade.ts';
+import { BASE, CABINET_FILES, MOVED, PARTS, partOf, RULES, SHARED, STEPS, stepsFor } from './browser-steps.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const SRC = 'apps/client/src/';
@@ -71,11 +72,20 @@ test('every step of browser-check.ts is in STEPS, and the other way round', () =
     assert.deepEqual([...inMain].sort(), [...STEPS].sort());
 });
 
-test('CI runs every step in one job, and every part', () => {
+test('CI runs every step in one job (every cabinet too), and every part', () => {
     assert.deepEqual(PARTS.flat().toSorted(), [...STEPS].sort());
     const p = stepsFor([`${SRC}arcade/dart/view.ts`]);
-    assert.deepEqual(PARTS.map((_, i) => partOf(p.steps, `${i + 1}`)), [['pages', 'load'], [], ['arcade'], []]);
-    for (const n of ['0', '5', 'x', '']) assert.throws(() => partOf(STEPS, n), /no part/);
+    assert.deepEqual(PARTS.map((_, i) => partOf(p, `${i + 1}`).steps), [['pages', 'load'], [], ['arcade'], []]);
+    for (const n of ['0', '5', 'x', '']) assert.throws(() => partOf(p, n), /no part/);
+    // everything: each game's machine in one of the jobs, and no step in two but the arcade
+    const all = stepsFor(null), parts = PARTS.map((_, i) => partOf(all, `${i + 1}`));
+    assert.deepEqual(parts.flatMap((q) => q.steps).toSorted(), [...STEPS, 'arcade'].sort());
+    const games = [...new Set(arcade(JSON.parse(read('town/tiles/-1_-2/tile.gen.json')))!.machines.map((m) => m.game))];
+    assert.deepEqual(MOVED.games.filter((g) => !games.includes(g)), []);
+    assert.deepEqual(parts.filter((q) => q.steps.includes('arcade')).flatMap((q) => q.cabinets ?? games.filter((g) => !q.not?.includes(g))).sort(), games.sort());
+    // some cabinets: all of them in one job
+    const pinball = stepsFor([`${SRC}arcade/pinball/view.ts`]);
+    assert.deepEqual(PARTS.map((_, i) => partOf(pinball, `${i + 1}`)).filter((q) => q.steps.includes('arcade')), [{ steps: ['arcade'], cabinets: ['anga', 'mockeln', 'platta'] }]);
 });
 
 test('a file of a game that others use too is in SHARED', () => {

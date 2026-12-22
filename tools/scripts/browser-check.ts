@@ -61,10 +61,10 @@
 //                changed files, name), X opens it: it loads, draws in 3D where it has a 3D view, Space starts
 //                it, a held key reaches the game, the picture moves, nothing goes to the console as an
 //                error, and Esc walks away
-//      bus       A opens the game a little before a town bus leaves its first stop (?buses=H), walks
+//      bus       with the buses' clock put a little before a town bus leaves its first stop (?buses=H), A walks
 //                to its front door, gets on ("Stig på"), sits down ("Sätt dig"), rides it at least
 //                50 m along its route, seated and inside it, sees it from outside and back, presses stop ("Stopp") and is put off
-//                at the next stop, onto the ground beside the bus
+//                at the next stop (most of the way there at BUS_FAST times the speed), onto the ground beside the bus
 //      places    A stands in front of Systembolaget: its shop front is drawn, open on a Wednesday at
 //                noon, closed that night and on Sunday
 //
@@ -100,7 +100,7 @@ import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
 import { opt } from './args.ts';
 import { committedChanges, workingChanges } from './changed.ts';
-import { partOf, STEPS, stepsFor, type Step } from './browser-steps.ts';
+import { partOf, STEPS, stepsFor, type Step, type Todo } from './browser-steps.ts';
 import { arcade } from '../../town/tiles/-1_-2/arcade.ts';
 import { standOf } from '../../apps/client/src/arcade/reach.ts';
 
@@ -118,9 +118,11 @@ const plan = changedSince ? stepsFor(((c) => c && [...c, ...workingChanges()])(c
 const ONLY = opt('only')?.split(',') ?? plan?.steps;
 for (const s of ONLY ?? []) if (!(STEPS as readonly string[]).includes(s)) throw new Error(`no step "${s}": ${STEPS.join(', ')}`);
 const PART = opt('part');
-const RUN = PART ? partOf(STEPS.filter((s) => !ONLY || ONLY.includes(s)), PART) : ONLY;
+/** What is asked for, and of that this part's. */
+const ALL = { steps: STEPS.filter((s) => !ONLY || ONLY.includes(s)), cabinets: opt('cabinets')?.split(',') ?? plan?.cabinets ?? null };
+const TODO: Todo = PART ? partOf(ALL, PART) : ALL;
 const SLOW = Number(opt('slow') ?? 1);
-const want = (name: Step) => !RUN || RUN.includes(name);
+const want = (name: Step) => TODO.steps.includes(name);
 /** The station square, where new players start (apps/client/src/state.ts HOME). */
 const HOME: XZ = [74, -60];
 
@@ -309,6 +311,8 @@ type Probe = {
 type P = {
     name: string; touch: boolean; console: string[]; errors: string[];
     browser?: Browser; ctx: BrowserContext; page: Page; gl?: string; cdp?: CDPSession; closed?: boolean;
+    /** what its address says besides (`enter`) */
+    query?: Record<string, string>;
 };
 
 /** Each player's figure (apps/client/src/kuller/look.ts), so the identity check can tell them apart. */
@@ -428,7 +432,7 @@ async function enter(p: P, at: XZ, yaw: number, extra: Record<string, string> = 
     await open(p);
     // (the players who walk and ride meet no animals: calm ones don't run off, and a sow with her
     // piglets on the lawn by the bicycle stand held up the bicycle)
-    const q = new URLSearchParams({ probe: '1', deer: p.touch ? 'off' : 'calm', townsfolk: 'off', parked: 'off', ...NOON, ...extra, pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
+    const q = new URLSearchParams({ probe: '1', deer: p.touch ? 'off' : 'calm', townsfolk: 'off', parked: 'off', ...NOON, ...p.query, ...extra, pos: `${at[0].toFixed(2)},${at[1].toFixed(2)},${yaw.toFixed(4)}` });
     await p.page.goto(`${CLIENT}/?${q}`, { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
     if (!p.gl) {
         p.gl = await p.page.evaluate(() => {
@@ -1549,7 +1553,7 @@ const cabinetPicture = (p: P) => p.page.evaluate(() => new Promise<{ spread: num
 /** A plays the machines the change is about (every game's, when it isn't about some), one after the other. */
 async function checkArcade(a: P) {
     const all = machines();
-    const games = opt('cabinets')?.split(',') ?? plan?.cabinets ?? [...all.keys()];
+    const games = TODO.cabinets ?? [...all.keys()].filter((g) => !TODO.not?.includes(g));
     for (const game of games) {
         const m = all.get(game), t = Date.now(), errs = a.errors.length;
         if (!m) { report('arcade', false, `${game}: no machine in Lokstallarna plays it`); continue; }
@@ -1962,9 +1966,9 @@ async function checkChat(a: P, b: P) {
 }
 
 /** A town bus that waits at its first stop in town on the next Tuesday–Thursday morning: its trip,
- *  where that stop is, and the hour to open the page at (?buses=H): shortly before it stands there
+ *  where that stop is, and the hour the buses' clock is to be at (?buses=H): shortly before it stands there
  *  as itself, a minute or more before it leaves (the page's clock starts at H and runs on). */
-function waitingBus(): { trip: number; x: number; z: number; hour: number; dep: number; stop: string } | null {
+function waitingBus(): { trip: number; x: number; z: number; hour: number; dep: number; arr: number; stop: string } | null {
     const tt = JSON.parse(readFileSync(join(ROOT, 'town/buses.json'), 'utf8')) as {
         dates: string[]; services: number[][]; routes: { town: boolean }[]; stops: { name: string; x: number; z: number }[];
         trips: { r: number; svc: number; c: number[] }[];
@@ -1990,16 +1994,23 @@ function waitingBus(): { trip: number; x: number; z: number; hour: number; dep: 
     });
     if (!best) return null;
     const b = best as { trip: number; dep: number; vis: number }, st = tt.stops[tt.trips[b.trip]!.c[0]!]!;
-    // (the page's clock starts as it loads; it joins about 15 s later: the bus then has about 30 s left there)
-    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, dep: b.dep, stop: st.name };
+    // (time enough to walk up to it and sit down, also on a page opened anew, which joins about 15 s after its clock starts)
+    return { trip: b.trip, x: st.x, z: st.z, hour: Math.max(b.vis + 5, b.dep - 45) / 3600, dep: b.dep, arr: tt.trips[b.trip]!.c[5]!, stop: st.name };
 }
+
+/** The ride: how many times as fast as by the timetable, and how long before the stop it goes by it again (s). */
+const BUS_FAST = 8, BUS_CALM = 20;
+/** The page that takes the bus is opened with the buses' clock this long before (s), so the steps before it have time. */
+const BUS_EARLY = 40 * 60;
 
 /** A gets on a town bus at its first stop, sits, rides it to the next stop it asked for and gets off there. */
 async function checkBus(a: P) {
     const w = waitingBus();
     if (!w) { report('bus', false, 'no town bus in town/buses.json that starts in town on a weekday morning'); return; }
     try {
-        await enter(a, [w.x + 4, w.z + 4], 0, { buses: w.hour.toFixed(5) });
+        // the page of the steps before, its buses' clock moved on (BUS_EARLY); opened anew when there is none or its clock is past it
+        if (a.page && !a.closed && await probe(a, (e, s) => e.busSkipTo(s as number), w.hour * 3600) > 0) await place(a, [w.x + 4, w.z + 4], 0);
+        else await enter(a, [w.x + 4, w.z + 4], 0, { buses: w.hour.toFixed(5) });
         // a phone held upright: the prompt is too high up for the small window
         await a.page.setViewportSize({ width: 390, height: 844 });
         const key = `${w.trip}|`;
@@ -2046,6 +2057,15 @@ async function checkBus(a: P) {
         await a.page.locator('.bus-prompt [data-bus=stop]').tap({ timeout: 10000 * SLOW });
         await until('the stop to be asked for', 5000, () => probe(a, (e) => e.bus().ride.asked));
         log(`ann rode ${rode.d.toFixed(0)} m and pressed stop`);
+        // the rest of the way it drives every metre too, but BUS_FAST times as fast (under the server's 150 m/s), until
+        // BUS_CALM s before the stop: from there on by the clock, and all that is heard and done there with it
+        for (let s = w.dep; s < w.arr - BUS_CALM; s += BUS_FAST / 10) {
+            // (0: it is past there already)
+            if (await probe(a, (e, q) => e.busSkipTo(q as number), s) > 0) await sleep(100);
+        }
+        const seated = await probe(a, (e) => { const s = e.bus(), me = e.player()!, o = s.solid.find((b) => b.key === s.ride.key); return s.ride.seat >= 0 && !!o && Math.hypot(me.x - o.x, me.z - o.z) < 7; });
+        if (!seated) throw new Error('A is not in its seat any more, on the way to the stop');
+        log(`ann is ${BUS_CALM} s from the stop, still in the seat`);
         const off = await until('the bus to put A off at the next stop', 200000, () => probe(a, (e) => {
             const s = e.bus(), me = e.player();
             return !s.ride.key && me ? { me, bus: s.solid[0] } : null;
@@ -2094,7 +2114,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => finish(1
 
 try {
     for (const k of ['tree', 'lamp', 'wall'] as const) if (!runs[k]) throw new Error(`browser-targets found no clear run at a ${k} in tile +0_+0`);
-    log(`steps${PART ? ` of part ${PART}` : ''}: ${STEPS.filter(want).join(', ') || 'none'}${plan && !opt('only') ? `\n  for what has changed since ${changedSince}:\n    ${plan.why.join('\n    ')}` : ''}`);
+    log(`steps${PART ? ` of part ${PART}` : ''}: ${STEPS.filter(want).map((s) => s !== 'arcade' ? s : TODO.cabinets ? `arcade (${TODO.cabinets.join(', ')})` : TODO.not ? `arcade (but ${TODO.not.join(', ')})` : s).join(', ') || 'none'}${plan && !opt('only') ? `\n  for what has changed since ${changedSince}:\n    ${plan.why.join('\n    ')}` : ''}`);
     // the other parts have what this change needs
     if (!STEPS.some(want)) process.exit(0);
     await serve();
@@ -2112,6 +2132,7 @@ try {
         await close(d);
     }
     const a = player('ann', true); pages.push(a);
+    if (want('bus')) { const w = waitingBus(); if (w) a.query = { buses: ((w.hour * 3600 - BUS_EARLY) / 3600).toFixed(5) }; }
     if (PROFILE) await profile(a, true);
     if (want('walk') || want('solid')) await checkSolid(a, runs.tree!, true);
     if (PROFILE) await profile(a, false);
@@ -2154,7 +2175,6 @@ try {
     if (want('history')) await checkHistory(a);
     if (want('lobby')) await checkLobby(a);
     if (want('arcade')) await checkArcade(a);
-    // it opens the page anew, with the buses' clock set
     if (want('bus')) await checkBus(a);
     // it reloads the page and closes it
     if (want('version')) await checkVersion(a);
