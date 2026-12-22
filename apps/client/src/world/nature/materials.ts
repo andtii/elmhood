@@ -9,11 +9,11 @@ import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, S
 import { plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
-import { BARS_GAP, BARS_U } from './barrierGeo.ts';
+import { BARS_GAP, BARS_U, NET_GAP } from './barrierGeo.ts';
 
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
-    /** its panes of iron bars (barrierGeo.ts) are cut away between them */ bars?: boolean;
+    /** its panes of iron bars and wire netting (barrierGeo.ts) are cut away between them */ bars?: boolean;
     /** a crown that follows the season: 'cards' (the leaf atlas; its pine third doesn't) or 'low' (the distant model) */ season?: 'cards' | 'low' };
 
 const AMBIENT_SKY = new Color('#b9cfe6');
@@ -116,19 +116,23 @@ function seasonal(s: WebGLProgramParametersWithUniforms, kind: 'cards' | 'low') 
         }`);
 }
 
-/** Cuts away what lies between the bars of a pane (its u from BARS_U on, in metres; everything else has less). How much of a pixel the bars cover is
+/** Cuts away what lies between the bars of a pane (its u from BARS_U on, in metres), and the wires of a net (from NET_U down); everything else lies between. How much of a pixel the bars cover is
  *  worked out, not looked up at its middle, or they would crawl and shimmer: near by each is whole, a little way off it is a pixel wide, and where they
  *  stand closer than three pixels so many pixels stay as they would cover, in a dither that stands still. */
 function barsOnly(s: WebGLProgramParametersWithUniforms) {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBars;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBars = uv.x;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBars;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBars = uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying float vBars;
+        varying vec2 vBars;
         // how much of the way from the first to x is bars, each this share of the way from one to the next
-        float barsTo( float x, float bar ) { return floor( x ) * bar + clamp( fract( x ) - 0.5 + 0.5 * bar, 0.0, bar ); }`)
+        float barsTo( float x, float bar ) { return floor( x ) * bar + clamp( fract( x ) - 0.5 + 0.5 * bar, 0.0, bar ); }
+        // how much of a pixel so wide (w) they cover, none drawn narrower than a pixel while there is room between them
+        float barsIn( float x, float w, float bar ) { bar = clamp( w, bar, 0.3 ); return ( barsTo( x + 0.5 * w, bar ) - barsTo( x - 0.5 * w, bar ) ) / w; }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float barsAt = ( vBars - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)}, barsWide = max( fwidth( barsAt ), 1e-4 );
-        if ( vBars > ${(BARS_U - 0.5).toFixed(1)} ) {
-            float bar = clamp( barsWide, 0.14, 0.3 ), cover = ( barsTo( barsAt + 0.5 * barsWide, bar ) - barsTo( barsAt - 0.5 * barsWide, bar ) ) / barsWide;
+        // (a net's wires go up both ways)
+        vec2 barsAt = vBars.x > 0.0 ? vec2( ( vBars.x - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)} ) : vec2( vBars.x + vBars.y, vBars.x - vBars.y ) / ${NET_GAP.toFixed(3)};
+        vec2 barsW = max( fwidth( barsAt ), vec2( 1e-4 ) );
+        if ( abs( vBars.x ) > ${(BARS_U - 0.5).toFixed(1)} ) {
+            float barsWide = max( barsW.x, barsW.y ), cover = vBars.x > 0.0 ? barsIn( barsAt.x, barsW.x, 0.14 ) : max( barsIn( barsAt.x, barsW.x, 0.05 ), barsIn( barsAt.y, barsW.y, 0.05 ) );
             float dither = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) );
             if ( cover <= mix( 0.5, dither, smoothstep( 0.3, 0.5, barsWide ) ) ) discard;
         }`);
@@ -142,7 +146,7 @@ export function propMaterial(ambient = 0.4, bars = false) {
 /** The shadows of a mesh with panes of bars in it: the posts and the rails throw theirs, the bars are too thin for the map to hold. */
 export function barsShadow() {
     const m = new MeshDepthMaterial();
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif ( uv.x > ${(BARS_U - 0.5).toFixed(1)} ) transformed = vec3( 0.0 );`); };
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif ( abs( uv.x ) > ${(BARS_U - 0.5).toFixed(1)} ) transformed = vec3( 0.0 );`); };
     m.customProgramCacheKey = () => 'bars-shadow';
     return m;
 }
