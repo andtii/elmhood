@@ -43,6 +43,35 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1489515669` | A shop: red-brown brick under a deep pale metal edge |
 | `w1192364636` | A shop in three parts: `buildings/w1192364636/` |
 
+## Gardens towards the street
+
+From the same pictures as the houses. Heights are by eye; how far each stretch runs, and on which side a drive
+lies where "?" stands, are guesses. What stands behind the houses is made up.
+
+| Building | Edge | Drive | Before the house |
+|---|---|---|---|
+| `w1408920748` | low grey two-rail fence | north side, asphalt | lawn, a gravel path to the south gable |
+| `w1408920749` | brown picket fence 0.9 m | south side, slabs | lawn |
+| `w1408920751` | fieldstone wall 0.7 m, a small iron gate | north side | dense planting, a tall conifer |
+| `w1408920754` | loose hedge 1 m | north side, blocks | |
+| `w1408920752` | low grey block wall | none seen | lawn, two clipped bushes, a hedge along the south side |
+| `w1408918123` | open to the pavement | north side, wide, asphalt | low shrubs, a round conifer, a tall thuja |
+| `w1408918124` | rounded fieldstone wall 0.7 m | north side, slabs | lawn, shrubs |
+| `w1408918131` | low concrete wall, granite posts and black railing, 0.8 m together | south side, slabs | lawn, large trees |
+| `w1408922127` | low concrete edge, an iron gate; open lawn to the north | south side, slabs | |
+| `w1408922128` | clipped hedge along part (2026) | south side (?) | |
+| `w1408922122` | low wall with black iron panels, 0.9 m | none seen | round clipped bushes, lawn |
+| `w1408922125` | clipped hedge 1.3 m | north side, asphalt | |
+| `w1408922130` | brown picket fence 0.8 m on concrete | reddish blocks, south side (?) | lawn |
+| `w1409183097` | low concrete wall, thin iron rails, planting behind | north side, reddish asphalt | lawn |
+| `w1409183100` | stone wall 0.6 m | north side (?) | flowers, lawn, a slab path |
+| `w1408888990` | shrubs, no edge | not seen | pines, a tall spruce |
+| `w1409192747` | thuja hedge 1 m on low concrete | south side, asphalt; paving to the north | |
+| `w1408918130` | fieldstone wall 0.5 m, a white picket fence at the corner | not seen | shrubs 1.5 to 2 m |
+| `w1408916564` | hedge 1 m on a low grey wall | none | a slab path |
+| `w1408916567` | clipped hedge 1 m, a gap for the path | none | lawn |
+| `w1408916565` | clipped hedge 0.9 m | none | lawn |
+
 ## Different from life
 
 - `w1408923586` has a part of two storeys, and blue sheds and cream fences to the street: not drawn.
