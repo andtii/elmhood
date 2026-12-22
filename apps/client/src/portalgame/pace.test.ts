@@ -1,0 +1,17 @@
+import { expect, test } from 'vitest';
+import { Pace } from './pace.ts';
+
+/** A machine that needs `full` ms for a whole picture, `own` of them whatever its size, on a 60 Hz screen. */
+function play(p: Pace, seconds: number, full: number, own: number, gpu: boolean) {
+    let steps = 0, sum = 0, n = 0;
+    for (let t = 0; t < seconds * 1000;) { const need = own + (full - own) * p.scale ** 2, ms = Math.max(16.7, need); if (p.tell(ms, gpu ? need : 0)) steps++; t += ms; if (t > seconds * 500) { sum += ms; n++; } }
+    return { steps, mean: sum / n };
+}
+for (const gpu of [true, false]) test(`the picture's size finds its level ${gpu ? 'by the graphics card' : 'in Safari, which tells nothing'}`, () => {
+    const quick = new Pace(); play(quick, 60, 12, 3, gpu); expect(quick.scale).toBe(1);
+    const slow = new Pace(), s = play(slow, 90, 24, 4, gpu); expect(slow.scale).toBeLessThan(0.9); expect(slow.scale).toBeGreaterThan(0.6); expect(s.mean).toBeLessThan(19.6);
+    // out of the heavy woods it is whole again
+    play(slow, 120, 11, 3, gpu); expect(slow.scale).toBe(1);
+    // and when it isn't the picture that is slow, it isn't made small for nothing
+    const cpu = new Pace(); play(cpu, 60, 25, 24.5, false); expect(cpu.scale).toBeGreaterThan(0.9);
+});

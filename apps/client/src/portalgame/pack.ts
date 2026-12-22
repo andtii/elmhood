@@ -1,6 +1,6 @@
 // Makes Sculta's .glb files half as big: places as 16-bit numbers over each part's own box, normals as
 // bytes (KHR_mesh_quantization, which three.js reads by itself). Names and materials stay as they are.
-// Run by build.sh: node pack.ts rider.glb gear.glb …
+// Run by models.sh: node pack.ts rider.glb gear.glb …
 import { readFileSync, writeFileSync } from 'node:fs';
 
 type Acc = { bufferView: number; byteOffset?: number; componentType: number; normalized?: boolean; count: number; type: string; min?: number[]; max?: number[] };

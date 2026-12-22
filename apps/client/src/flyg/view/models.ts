@@ -1,18 +1,18 @@
 // The models (models/*.glb, made with Sculta from models/src), fetched when one goes in, and hung on their joints:
 // the ship with its ramp, legs and flames; the flyer, moved by what they do; the pad, the portal, the parachute.
-import { AdditiveBlending, BufferAttribute, CircleGeometry, ConeGeometry, Group, Mesh, MeshStandardMaterial, ShaderMaterial, type BufferGeometry, type Texture } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { AdditiveBlending, CircleGeometry, ConeGeometry, Group, Mesh, MeshStandardMaterial, ShaderMaterial, type BufferGeometry, type Texture } from 'three';
+import { loadModel } from '../../portalgame/models.ts';
 import { hazed } from './hazed.ts';
 
 const URLS = { ship: new URL('../models/ship.glb', import.meta.url).href, person: new URL('../models/person.glb', import.meta.url).href, things: new URL('../models/things.glb', import.meta.url).href };
 export type Models = Record<keyof typeof URLS, Map<string, Mesh<BufferGeometry, MeshStandardMaterial>>>;
 
-/** Every part by its name, its points in metres (the files hold them as small whole numbers). */
+/** Every part by its name, its points where they are in the whole. */
 export async function loadModels(names: (keyof typeof URLS)[] = ['ship', 'person', 'things']): Promise<Models> {
-    const l = new GLTFLoader(), out = {} as Models;
+    const out = {} as Models;
     await Promise.all(names.map(async (k) => {
-        const m = new Map<string, Mesh<BufferGeometry, MeshStandardMaterial>>(), g = (await l.loadAsync(URLS[k])).scene; g.updateMatrixWorld(true);
-        g.traverse((o) => { const e = o as Mesh<BufferGeometry, MeshStandardMaterial>; if (!e.isMesh) return; const p = e.geometry.getAttribute('position'), a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { a[i * 3] = p.getX(i); a[i * 3 + 1] = p.getY(i); a[i * 3 + 2] = p.getZ(i); } e.geometry.setAttribute('position', new BufferAttribute(a, 3)); e.geometry.applyMatrix4(e.matrixWorld); e.geometry.computeBoundingSphere(); m.set(e.name || e.parent!.name, new Mesh(e.geometry, e.material)); });
+        const m = new Map<string, Mesh<BufferGeometry, MeshStandardMaterial>>(), g = await loadModel(URLS[k]);
+        g.traverse((o) => { const e = o as Mesh<BufferGeometry, MeshStandardMaterial>; if (!e.isMesh) return; e.geometry.applyMatrix4(e.matrixWorld); e.geometry.computeBoundingSphere(); m.set(e.name || e.parent!.name, new Mesh(e.geometry, e.material)); });
         out[k] = m;
     })); return out;
 }

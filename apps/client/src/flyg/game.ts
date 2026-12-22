@@ -7,6 +7,7 @@ import { Mesh, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, ShaderMateria
 import { TOUCH } from '../device.ts';
 import { loadJson, save } from '../storage.ts';
 import { DT, jump, JET_TIME, KIND, newFlyer, Obstacles, openChute, SHIP_TIME, STILL, step, type Flyer } from './flight.ts';
+import { Pace } from '../portalgame/pace.ts';
 import { makeControls } from './input.ts';
 import { readLand } from './landFile.ts';
 import { SITE } from './site.ts';
@@ -57,8 +58,8 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         w.scene.add(pad, ship.root, who.root, chute, clouds.root, lights.root, aim); ship.root.rotation.order = who.root.rotation.order = 'YXZ'; w.cam.rotation.order = 'YXZ';
 
         // how many pixels: Full HD's worth at the most (three quarters of it on a tablet), fewer while the machine can't keep up
-        let share = 1, slow = 0, fine = 0, wait = 12; const sizes = () => { const k = Math.min(1, Math.sqrt((TOUCH ? 1.5e6 : 1920 * 1080) / (innerWidth * innerHeight * devicePixelRatio ** 2))) * devicePixelRatio * share; w.resize(Math.round(innerWidth * k), Math.round(innerHeight * k), innerWidth / innerHeight); }; sizes(); addEventListener('resize', sizes);
-        const pace = (ms: number) => { if (ms > 100) return; if (ms > 19.5) { slow += ms; fine = 0; } else { slow = Math.max(0, slow - ms * 0.12); fine += ms; } if (slow > 900 && share > 0.62) { share = Math.max(0.62, share - 0.12); slow = 0; sizes(); wait *= 1.6; } else if (fine > wait * 1000 && share < 1) { share = Math.min(1, share + 0.12); fine = 0; sizes(); } };
+        const size = new Pace(), sizes = () => { const k = Math.min(1, Math.sqrt((TOUCH ? 1.5e6 : 1920 * 1080) / (innerWidth * innerHeight * devicePixelRatio ** 2))) * devicePixelRatio * size.scale; w.resize(Math.round(innerWidth * k), Math.round(innerHeight * k), innerWidth / innerHeight); }; sizes(); addEventListener('resize', sizes);
+        const pace = (ms: number) => { if (size.tell(ms, 0)) sizes(); };
 
         // --- what goes on
         let phase: Phase = 'pad', t = 0, f: Flyer = newFlyer(SITE.x, deck, SITE.z, 0), was: Flyer = { ...f }, acc = 0, got = 0, extra = 0, given = 0, sayTill = 0, stride = 0, push = 0, jetPush = 0, cy = 0, cp = 0, dist = 5, up = 2, fov = 62, tilt = 0, landedAt: Place | null = null, away: { x: number; y: number; z: number; yaw: number; v: number; t: number } | null = null, fall = 0, near = '';
@@ -139,7 +140,7 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         begin(); chute.visible = aim.visible = true; who.push = 1; ship.set(1, 1, 1, 0); w.cam.position.set(SITE.x + 20, deck + 12, SITE.z + 60); w.cam.rotation.set(-0.3, 0.3, 0); w.draw(0.016); await new Promise((r) => setTimeout(r, 60)); w.draw(0.016); if (closed) return; part(1);
         const ms: number[] = [], cpu: number[] = []; let last = performance.now(); begin(); $('.fk-load').classList.add('gone');
         const loop = (n: number) => { raf = requestAnimationFrame(loop); const d = n - last; last = n; if (paused) return; ms.push(d); if (ms.length > 9000) ms.shift(); pace(d); const a = performance.now(); tick(Math.min(0.05, Math.max(0.001, d / 1000))); cpu.push(performance.now() - a); if (cpu.length > 9000) cpu.shift(); }; raf = requestAnimationFrame(loop);
-        flygProbe.state = () => ({ phase, mode: f.mode, t, f: { ...f }, p: { ...p }, got, extra, share, ms, cpu, counts: w.counts, size: [w.r.domElement.width, w.r.domElement.height], spores: spores.length, landedAt, w, go: (x: number, z: number, y: number, yaw: number) => { Object.assign(f, { x, y, z, yaw }); was = { ...f }; }, skip: () => { if (phase === 'pad') t = Math.max(t, STANDS + 1.25); }, left: (s: number) => { f.left = s; } });
+        flygProbe.state = () => ({ phase, mode: f.mode, t, f: { ...f }, p: { ...p }, got, extra, share: size.scale, ms, cpu, counts: w.counts, size: [w.r.domElement.width, w.r.domElement.height], spores: spores.length, landedAt, w, go: (x: number, z: number, y: number, yaw: number) => { Object.assign(f, { x, y, z, yaw }); was = { ...f }; }, skip: () => { if (phase === 'pad') t = Math.max(t, STANDS + 1.25); }, left: (s: number) => { f.left = s; } });
     })().catch((e: unknown) => { console.error('flyg:', e); if (closed) return; card(doneEl, '<h1>Det gick inte att starta</h1><p>Flygspelet kunde inte laddas. Prova igen om en stund.</p>', [['Tillbaka till stan', () => close()]]); });
     return { close: () => close() };
 }
