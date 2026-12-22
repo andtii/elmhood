@@ -24,3 +24,5 @@ export * from './country-look.ts';
 export * from './house-details.ts';
 export * from './block-details.ts';
 export * from './seen-facade.ts';
+export { carportAt } from './house-extras.ts';
+export { garageAt } from './villa-parts.ts';

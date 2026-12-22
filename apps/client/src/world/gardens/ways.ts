@@ -70,12 +70,20 @@ export function openings(gardens: readonly Pick<Garden, 'strips'>[], barriers: r
     return out;
 }
 
+/** A wide drive with a lamp or a tree before it: one car's width of it, along its one side or its other. */
+function beside(s: Strip): Strip[] {
+    const w = 2.3, off = (s.w - w) / 2, l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1;
+    if (s.kind !== 'drive' || off < 0.8) return [];
+    const x = (-(s.b[1] - s.a[1]) / l) * off, z = ((s.b[0] - s.a[0]) / l) * off;
+    return [1, -1].map((k) => ({ ...s, w, a: [s.a[0] + x * k, s.a[1] + z * k], b: [s.b[0] + x * k, s.b[1] + z * k] }));
+}
+
 /** Every garden's ways to the street; one that has nowhere to go goes, a drive with its car. */
 export function waysOut(gardens: Garden[], site: Site, bounds: GenTile['bounds']) {
     for (const g of gardens) {
         const [x, z] = g.plot[0]!, others = gardens.filter((o) => o !== g && Math.hypot(o.plot[0]![0] - x, o.plot[0]![1] - z) < 90).map((o) => o.plot);
         g.strips = g.strips.flatMap((s) => {
-            const way = toStreet(s, site.near(s.b[0], s.b[1], REACH + 6), bounds, others);
+            const near = site.near(s.b[0], s.b[1], REACH + 6), way = toStreet(s, near, bounds, others) ?? beside(s).map((n) => toStreet(n, near, bounds, others)).find((n) => n && n !== 'hedge') ?? null;
             if (way === 'hedge') return [s];
             if (!way && s.kind === 'drive') g.things = g.things.filter((t) => t.kind !== 'car');
             return way ?? [];

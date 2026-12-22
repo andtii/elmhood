@@ -20,8 +20,8 @@ export type TileLook = {
   /** low: one storey; attic: a storey and a half; two: two storeys */
   type?: HouseType;
   walls?: HouseWalls;
-  /** a shed, garage or barn: no chimney, porch or garden of its own */
-  plain?: boolean;
+  /** a shed, garage or barn: no chimney, porch or garden of its own; 'carport': a roof on posts, flat or as `roofShape` says */
+  plain?: boolean | 'carport';
   /** the roof as seen: gable ends, hipped on all four sides, flat, or broken (brutet tak: steep to a
    *  knee, then low). With `type: 'attic'` or `plain` a measured house keeps its ridge and gets one storey's walls */
   roofShape?: 'gabled' | 'hipped' | 'flat' | 'gambrel';
@@ -64,6 +64,20 @@ export type TileLook = {
   bay?: boolean;
   /** the gables' boards over walls of brick or render, '#rrggbb'; false: the gables are as the walls */
   gable?: string | false;
+  /** two garage doors side by side, or one as wide as two cars ('wide'); one where there is no room for them */
+  garageDoors?: 1 | 2 | 'wide';
+  /** a carport the outline lacks, at that end of the house as seen from the street (left out where something stands there), or
+   *  the outline's own wing towards the street, open instead of a garage ('wing') */
+  carport?: 'left' | 'right' | 'wing';
+  /** painted boards over the ground floor's brick or render, '#rrggbb': the upper storey of a house of two, and the gables
+   *  (only the gables: `gable`) */
+  upper?: string;
+  /** how many roof windows (takfönster), in the slope towards the street; where a gable stands there, in the right one */
+  roofWindows?: number;
+  /** they are in another slope, as seen from the street */
+  roofWindowSide?: 'left' | 'right' | 'back';
+  /** a balcony at the upper floor, in the gable towards the street or on a two-storey house's front: its railing's colour, '#rrggbb' */
+  balcony?: string;
 };
 
 const RAD = Math.PI / 180;
@@ -127,7 +141,13 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.garageSide) o.garageSide = l.garageSide;
     if (l.gable !== undefined) o.gableColour = l.gable || '';
     if (l.bay !== undefined) o.bayWindow = l.bay;
-    if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
+    if (l.garageDoors) o.garageDoors = l.garageDoors;
+    if (l.carport) o.carport = l.carport;
+    if (l.upper) o.upperColour = l.upper;
+    if (l.roofWindows) o.roofWindows = l.roofWindows;
+    if (l.roofWindowSide) o.roofWindowSide = l.roofWindowSide;
+    if (l.balcony) o.balconyColour = l.balcony;
+    if (l.plain) o.kind = l.plain === 'carport' ? 'carport' : b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {
       o.houseType = l.type;
       // the type sets the height (refineBuildings), whatever the pipeline guessed; not one that was measured

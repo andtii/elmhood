@@ -1,0 +1,113 @@
+// What looks.ts can say stands on and by a house (town-kit's house-extras.ts, villa-parts.ts): roof windows, a balcony in the gable,
+// a carport, boards over brick, two garage doors or a wide one.
+import { describe, expect, it } from 'vitest';
+import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, carportAt, garageAt, readCode, refineBuildings, type GenBuilding, type TileLook } from '@elmhood/town-kit';
+
+const house = (o: Partial<GenBuilding> = {}): GenBuilding => ({
+    id: 'w1', kind: 'yes', footprint: [[0, 0], [16, 0], [16, 9], [0, 9]], base: 10, ground: 9.8, height: 3, levels: 1,
+    roof: { shape: 'gabled', height: 3.4 }, heightSource: 'laser', rect: 1, obb: { cx: 8, cz: 4.5, angle: 0, len: 16, wid: 9 }, area: 144, ...o,
+});
+// an L whose wing looks south (z grows), as the front does
+const wing = house({ footprint: [[0, 0], [18, 0], [18, 14], [12, 14], [12, 8], [0, 8]], rect: 0.71, area: 180, obb: { cx: 9, cz: 7, angle: 0, len: 18, wid: 14 } });
+const PLAIN = { wall: '#8d4a35', walls: 'brick', roofShape: 'gabled', type: 'attic', front: 180, porch: 'steps', garage: false, bay: false, gable: false, dormers: 0, chimneys: 0 } as const satisfies TileLook;
+const seen = (l: Partial<TileLook>, b = house()) => refineBuildings(applyLooks([b], { w1: { ...PLAIN, ...l } }))[0]!;
+type Point = { x: number; y: number; z: number; r: number; g: number; b: number; style: number; len: number };
+const how = (ground = 9.8, taken?: (x: number, z: number) => boolean) => { const site = { groundAt: () => ground, taken }; return { site, opts: { street: [8, 60] as [number, number], ...site } }; };
+function draw(b: GenBuilding, h = how()) {
+    const m = new MeshBuilder(), solid = new MeshBuilder();
+    addBuilding(m, b, { ...h.opts, details: { solid, site: h.site } });
+    addBuilding(solid, b, h.opts);
+    const read = (q: MeshBuilder): Point[] => {
+        const g = q.geometry(), p = g.getAttribute('position')!, c = g.getAttribute('color')!, f = g.getAttribute('facadeB'), a = g.getAttribute('facadeA');
+        return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), y: p.getY(i), z: p.getZ(i), r: c.getX(i), g: c.getY(i), b: c.getZ(i), style: f ? f.getX(i) : 0, len: a ? a.getZ(i) : 0 }));
+    };
+    return { m: read(m), solid: read(solid) };
+}
+const glass = (l: Point[]) => l.filter((q) => q.style === FacadeStyle.Glass);
+const green = (l: Point[]) => l.filter((q) => q.g > 5 * Math.max(q.r, q.b, 0.01));
+
+describe('what a line in looks.ts puts on a house', () => {
+    it('roof windows, as many as were seen, in the slope they were seen in', () => {
+        const panes = (l: Partial<TileLook>, b?: GenBuilding) => glass(draw(seen(l, b)).m).filter((q) => q.y > 13);
+        expect(panes({})).toHaveLength(0);
+        for (const n of [1, 2, 4]) expect(panes({ roofWindows: n })).toHaveLength(4 * n);
+        expect(panes({ roofWindows: 2 }).every((q) => q.z > 4.5)).toBe(true);
+        expect(panes({ roofWindows: 2, roofWindowSide: 'back' }).every((q) => q.z < 4.5)).toBe(true);
+        // the gable to the street: seen from the south, right is east
+        const turned = house({ footprint: [[0, 0], [9, 0], [9, 16], [0, 16]], obb: { cx: 4.5, cz: 8, angle: Math.PI / 2, len: 16, wid: 9 } });
+        expect(panes({ roofWindows: 2 }, turned).every((q) => q.x > 4.5)).toBe(true);
+        expect(panes({ roofWindows: 2, roofWindowSide: 'left' }, turned).every((q) => q.x < 4.5)).toBe(true);
+    });
+    it('roof windows keep clear of a dormer', () => {
+        const l = draw(seen({ roofWindows: 2, dormers: 1, dormer: 'shed' })).m;
+        const roof = glass(l).filter((q) => q.y > 13 && (q.x < 4 || q.x > 12));
+        expect(roof).toHaveLength(8);
+    });
+    it('a balcony in the gable towards the street, and on the front of a house of two storeys', () => {
+        const turned = house({ footprint: [[0, 0], [9, 0], [9, 16], [0, 16]], obb: { cx: 4.5, cz: 8, angle: Math.PI / 2, len: 16, wid: 9 } });
+        const rail = green(draw(seen({ balcony: '#00ff00' }, turned)).m);
+        expect(rail.length).toBeGreaterThan(20);
+        expect([Math.min(...rail.map((q) => q.y)) > 12.6, Math.max(...rail.map((q) => q.y)) < 14, Math.min(...rail.map((q) => q.z)) >= 16]).toEqual([true, true, true]);
+        // no gable towards the street, one storey and a half: none
+        expect(green(draw(seen({ balcony: '#00ff00' })).m)).toHaveLength(0);
+        const two = green(draw(seen({ balcony: '#00ff00', type: 'two' }, house({ height: 5.6 }))).m);
+        expect(Math.min(...two.map((q) => q.y))).toBeCloseTo(12.85, 1);
+    });
+    it('a carport at the end it was seen at, solid but open, and none where something stands', () => {
+        const at = (side: 'left' | 'right', h = how()) => carportAt(seen({ carport: side }), { nx: 0, nz: 1 }, h.site);
+        const mid = (c: ReturnType<typeof at>) => c!.f.P(c!.w / 2, 0, 0)[0];
+        expect(mid(at('right'))).toBeGreaterThan(16);
+        expect(mid(at('left'))).toBeLessThan(0);
+        expect(at('right', how(9.8, (x) => x > 17))).toBeUndefined();
+        expect(at('right', how(8))).toBeUndefined();
+        for (const side of ['left', 'right'] as const) {
+            const beside = draw(seen({ carport: side, trim: '#00ff00' })).solid.filter((q) => q.x < -0.5 || q.x > 16.5);
+            expect(beside.length).toBeGreaterThan(30);
+            // in line with the front, nothing between the floor and the roof but posts at the outer edge
+            expect(Math.max(...beside.map((q) => q.z))).toBeLessThan(9.3);
+            expect(beside.filter((q) => q.y > 10 && q.y < 12).length).toBe(0);
+        }
+    });
+    it('a wing open as a carport: no wall there, for the eye or the feet', () => {
+        const shut = seen({}, wing), open = seen({ carport: 'wing' }, wing), h = how();
+        expect(buildingFacade(shut, h.opts)!.open).toBeUndefined();
+        const f = buildingFacade(open, h.opts)!;
+        expect(f.open!.edge).toBe(2);
+        expect(f.doorEdge).toBe(4);
+        const d = draw(open);
+        for (const l of [d.m, d.solid]) expect(Math.min(...l.filter((q) => q.x > 12.2 && q.x < 17.8 && q.y > 9.7 && q.y < 11).map((q) => q.z))).toBeLessThan(10);
+        // over the opening the wall has no windows
+        expect(d.m.filter((q) => q.x > 12.2 && q.x < 17.8 && q.z === 14 && q.y > 11.7 && q.y < 13 && q.len > 0)).toHaveLength(0);
+        // a drive too far below: shut
+        expect(buildingFacade(open, how(8.8).opts)!.open).toBeUndefined();
+    });
+    it('painted boards over brick: the upper storey and the gables', () => {
+        const at = (l: Partial<TileLook>, b?: GenBuilding) => green(draw(seen(l, b)).m);
+        const two = at({ upper: '#00ff00', type: 'two' }, house({ height: 5.6 }));
+        expect(Math.min(...two.map((q) => q.y))).toBeCloseTo(12.8, 1);
+        expect(Math.max(...two.map((q) => q.y))).toBeCloseTo(19, 1);
+        expect(two.every((q) => !readCode(q.style).brick)).toBe(true);
+        // one storey: the gables alone
+        expect(Math.min(...at({ upper: '#00ff00' }).map((q) => q.y))).toBeCloseTo(13, 5);
+        expect(at({ gable: '#00ff00' }).length).toBe(6);
+    });
+    it('two garage doors or a wide one, where there is room; else one', () => {
+        const h = how(), doors = (l: Partial<TileLook>, b: GenBuilding) => { const s = seen({ garage: '#00ff00', ...l }, b); return garageAt(new MeshBuilder(), s, buildingFacade(s, h.opts)!, h.site)?.doors; };
+        expect(doors({}, wing)).toEqual([2.5]);
+        expect(doors({ garageDoors: 2 }, wing)).toEqual([2.4, 2.4]);
+        expect(doors({ garageDoors: 'wide' }, wing)).toEqual([4.8]);
+        expect(doors({ garageDoors: 2, garageSide: 'right' }, house())).toHaveLength(2);
+        const narrow = { ...wing, footprint: [[0, 0], [18, 0], [18, 14], [14, 14], [14, 8], [0, 8]] as [number, number][] };
+        expect(doors({ garageDoors: 2 }, narrow)).toEqual([2.5]);
+        const x = green(draw(seen({ garage: '#00ff00', garageDoors: 2, garageSide: 'left' }, house())).m).map((q) => q.x);
+        expect([Math.min(...x) > 0.2, Math.max(...x) < 6]).toEqual([true, true]);
+    });
+    it('a plain building seen as a carport stands on posts, under its own roof', () => {
+        const small = house({ footprint: [[0, 0], [6, 0], [6, 5], [0, 5]], obb: { cx: 3, cz: 2.5, angle: 0, len: 6, wid: 5 }, area: 30, height: 2.4, roof: { shape: 'gabled', height: 1.2 } });
+        const [flat] = applyLooks([small], { w1: { wall: '#333333', plain: 'carport', roofShape: 'flat' } }), [pitched] = applyLooks([small], { w1: { wall: '#333333', plain: 'carport', roofShape: 'gabled' } });
+        expect(flat!.kind).toBe('carport');
+        const top = (b: GenBuilding) => Math.max(...draw(b).m.map((q) => q.y));
+        expect(top(flat!)).toBeCloseTo(12.4, 5);
+        expect(top(pitched!)).toBeGreaterThan(13.5);
+    });
+});

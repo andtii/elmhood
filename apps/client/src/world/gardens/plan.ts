@@ -2,7 +2,7 @@
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
 // streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
-import { buildingFacade, chance, frontDoor, isHouse, houseLook, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, buildingFacade, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type GenBuilding, type GenTile, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut } from './ways.ts';
@@ -90,6 +90,16 @@ const MARGIN: readonly XZ[] = [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.
 /** A shed, a garage, a carport: part of somebody's garden. */
 const small = (b: GenBuilding) => !isHouse(b) && b.area < 70 && /shed|garage|carport|hut|yes|roof/.test(b.kind);
 
+/** Where the house's own garage or carport opens (looks.ts, villa-parts.ts): the middle before its doors, and how wide the drive to it is. */
+function driveway(b: GenBuilding, f: WallFacade, front: { nx: number; nz: number }, site: Site): { at: XZ; w: number; port?: boolean } | null {
+    if (!b.garageDoor && !b.carport) return null;
+    const how = site.door(b), walls = new MeshBuilder(), before = (w: Wall, a: number): XZ => { const [x, , z] = w.at(a, 0, 0.3); return [x, z]; };
+    const garage = garageAt(walls, b, f, how), port = garage ? undefined : carportAt(b, front, how);
+    if (garage) return { at: before(garage.wall.w, garage.a), w: Math.max(2.8, garage.doors.reduce((s, w) => s + w + 0.3, 0)) };
+    if (port) return { at: [port.mid[0] + front.nx * (port.d / 2 + 0.3), port.mid[1] + front.nz * (port.d / 2 + 0.3)], w: 2.8, port: true };
+    return f.open ? { at: before(wallsOf(walls, b)[f.open.edge]!.w, (f.open.a0 + f.open.a1) / 2), w: Math.min(5.2, f.open.a1 - f.open.a0) } : null;
+}
+
 export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t)): Garden[] {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id));
@@ -164,19 +174,21 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const from: XZ = [door.x + nx * 0.3, door.z + nz * 0.3], to = street && ahead(from, nx, nz, 16);
         if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
         // a drive beside the house, on the side with room, or up to its own garage
-        const garage = t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
-        if (to && r('drive') < 0.75) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
+        const own = driveway(b, f, door, site), garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
+        const spot = own?.port ? [{ x: own.at[0] - nx * 2.8, z: own.at[1] - nz * 2.8, r: 2.6 }] : [];
+        if (to && (own || r('drive') < 0.75)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
             const a = s > 0 ? a1 + 2.1 : a0 - 2.1;
-            let start = P(a, o1 - 3), end: XZ | null;
+            const wide = own?.w ?? 2.8;
+            let start = own?.at ?? P(a, o1 - 3), end: XZ | null;
             if (garage) {
                 const gs = (garage.obb.cx - c[0]) * rx + (garage.obb.cz - c[1]) * rz;
                 const go = Math.max(...garage.footprint.map(([x, z]) => (x - c[0]) * nx + (z - c[1]) * nz));
                 start = P(gs, go + 0.3);
             }
             end = inPlot(start[0], start[1]) ? ahead(start, nx, nz, 22) : null;
-            if (!end || dist(start, end) < 4.5 || !clear(start, end, 2.6) || gates.some((q) => dist(q.p, end!) < 2.4)) { if (garage) break; continue; }
-            g.strips.push({ a: start, b: end, w: 2.8, kind: 'drive', v: r('paving') });
-            gates.push({ p: end, w: 2 });
+            if (!end || dist(start, end) < (own ? 1 : 4.5) || !clear(start, end, wide - 0.2) || !own && gates.some((q) => dist(q.p, end!) < 2.4)) { if (garage || own) break; continue; }
+            g.strips.push({ a: start, b: end, w: wide, kind: 'drive', v: r('paving') });
+            gates.push({ p: end, w: wide / 2 + 0.6 });
             if (dist(start, end) > 5.6 && r('car') < 0.5) {
                 const k = 2.9 + Math.min(1.2, dist(start, end) - 5.6) * r('carat');
                 g.things.push({ kind: 'car', x: start[0] + nx * k, z: start[1] + nz * k, yaw: Math.atan2(nx, nz) + (r('carway') < 0.4 ? Math.PI : 0), s: 1, v: r('carcol') });
@@ -211,7 +223,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         }
 
         // the things in it
-        const placed: { x: number; z: number; r: number }[] = g.things.filter((x) => x.kind === 'car').map((x) => ({ x: x.x, z: x.z, r: 2.6 }));
+        const placed: { x: number; z: number; r: number }[] = spot.concat(g.things.filter((x) => x.kind === 'car').map((x) => ({ x: x.x, z: x.z, r: 2.6 })));
         const put = (kind: ThingKind, x: number, z: number, rad: number, yaw: number, s = 1) => {
             if (!free(x, z, rad) || placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + rad + 0.3) || g.strips.some((q) => distToLine([x, z], [q.a, q.b]) < q.w / 2 + rad + 0.2)) return false;
             placed.push({ x, z, r: rad });
