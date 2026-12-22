@@ -4,13 +4,15 @@
 //
 //   node --experimental-transform-types tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
-import { chance, type GenTile } from '../../packages/town-kit/src/index.ts';
+import { chance, isVilla, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
+import { inRing } from '../../packages/protocol/src/ring.ts';
 import { garageDrives, garagesOf } from '../../apps/client/src/world/gardens/garageDrives.ts';
-import { outAt, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { frontsOf, outAt, type Edges } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { cut, hasMail, layOut, type Garden, type Strip } from '../../apps/client/src/world/gardens/plan.ts';
 import { toStreet } from '../../apps/client/src/world/gardens/ways.ts';
 import { packPast, postOf, sampleGrid, type Past } from '../../apps/client/src/world/pastEdge.ts';
+import { hasFront } from '../../apps/client/src/world/asLoaded.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { standingIn } from '../../apps/client/src/world/standing.ts';
 import { loadedTile, type Loaded } from './loadedTiles.ts';
@@ -67,7 +69,7 @@ function seenOver(id: string, tiles: ReadonlyMap<string, Tile>): Garden[] {
 }
 /** The ways over the edges of the tiles `ids`, by tile. */
 export function edgeWays(root: string, ids: readonly string[] = townTileIds(root)): Record<string, Edges> {
-    const tiles = new Map<string, Tile>(), left: Left[] = [];
+    const tiles = new Map<string, Tile>(), left: Left[] = [], changed = new Map<string, Loaded>();
     const out: Record<string, Edges> = {}, of = (id: string) => (out[id] ??= { out: [], in: [] });
     /** Lays out tile `id`; `on`: what is said of each way that leaves it. */
     const lay = (id: string, on: (s: Strip) => boolean) => {
@@ -75,9 +77,26 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         l.laid = [...all, ...garageDrives(garages, l.t, skip, l.site, all, on)];
         return all;
     };
+    // the houses before which a paving strip of the next tile lies: what each tile can't tell by itself is asked of those round it
+    const asked = new Map<string, { strip: string; i: number; p: XZ }[]>(), loaded = new Map<string, Loaded>();
     for (const id of ids) {
-        const l = loadedTile(root, id);
-        if (!l) continue;
+        const ask: { strip: string; i: number; p: XZ }[] = [], l = loadedTile(root, id, (strip, i, p) => { ask.push({ strip, i, p }); return undefined; });
+        if (l) { loaded.set(id, l); asked.set(id, ask); }
+    }
+    for (const [id, ask] of asked) {
+        const { tx, ty } = loaded.get(id)!.t, round = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => ((x || y) && loaded.get(tileId(tx + x, ty + y))) || [])), fronts: Record<string, string> = {};
+        for (const { strip, i, p } of ask) for (const l of round) {
+            const b = l.t.buildings.find((o) => Math.abs(o.obb.cx - p[0]) < 80 && Math.abs(o.obb.cz - p[1]) < 80 && inRing(o.footprint, p[0], p[1]));
+            // (what lies before a home made by hand is its own tile's to say: nothing is known of it here)
+            if (b && l.hand.has(b.id) && isVilla(b)) break;
+            if (b) { fronts[strip] = (fronts[strip] ?? '').padEnd(i, '-') + (hasFront(b, { hand: (h) => l.hand.has(h), taken: l.taken }) ? 1 : 0); break; }
+        }
+        // (most say what the rest of the strip says already)
+        const l = Object.keys(fronts).length ? loadedTile(root, id, frontsOf({ out: [], in: [], fronts }))! : null;
+        if (l && JSON.stringify(l.t.areas) !== JSON.stringify(loaded.get(id)!.t.areas)) { of(id).fronts = fronts; changed.set(id, l); }
+    }
+    for (const [id, l] of changed) loaded.set(id, l);
+    for (const [id, l] of loaded) {
         // the ground past its edge is read from the next tile's, and what is asked of it is written down
         const posts = new Map<number, number>(), g = l.t.terrain[0], past: Past = { get(key) {
             let h = posts.get(key);

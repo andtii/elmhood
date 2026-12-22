@@ -35,9 +35,10 @@ export function stripLines(ring: readonly XZ[]): { kerb: XZ[]; wall: XZ[] } | un
 }
 
 /** The tile, its strips cut where they lead to a building that is `villa`. A strip's ring is its line by the pavement and then
- *  the line by the wall back again, a point to a point. A house over the tile's edge isn't known here: there it is as along
- *  the rest of the strip, or as at most of the street's houses that are. */
-export function villaFronts<T extends Tile<{ footprint: XZ[] }>>(t: T, villa: (b: T['buildings'][number]) => boolean): T {
+ *  the line by the wall back again, a point to a point. A house over the tile's edge isn't known here: `over` is asked
+ *  what a strip has there (its id, the point's place along the wall, the point); where that isn't known either it is as along the rest
+ *  of the strip, or as at most of the street's houses that are. */
+export function villaFronts<T extends Tile<{ footprint: XZ[] }>>(t: T, villa: (b: T['buildings'][number]) => boolean, over?: (id: string, i: number, p: XZ) => boolean | undefined): T {
   const roads = new Map(t.roads.map((r) => [r.edge, r])), trade = t.areas.filter((a) => TRADE.has(a.kind)), inside = (l: Ring, [x, z]: XZ) => inRing(l.ring, x, z) && !l.holes?.some((o) => inRing(o, x, z));
   const mine = t.areas.filter((a) => a.kind === 'paved' && a.road && (!a.level || a.level === 'road') && !a.holes && roads.get(a.road)?.paving !== 'slabs')
     // (a leftover paved as what lies beside it, gaps.ts, is no strip: with an odd number of points it can't be taken for one)
@@ -49,10 +50,10 @@ export function villaFronts<T extends Tile<{ footprint: XZ[] }>>(t: T, villa: (b
   });
   const streetOf = (a: Area) => roads.get(a.road!)?.name ?? a.road!.split(':')[0]!, votes = new Map<string, number>();
   /** Whether each point's house has a garden before it; undefined: no house here. */
-  const known = new Map(mine.map(({ a, wall }) => [a, wall.map((p) => {
+  const known = new Map(mine.map(({ a, wall }) => [a, wall.map((p, i) => {
     if (trade.some((l) => inside(l, p))) return false;
     const h = houses.find((o) => p[0] >= o.x0 && p[0] <= o.x1 && p[1] >= o.z0 && p[1] <= o.z1 && inRing(o.b.footprint, p[0], p[1]));
-    return h && villa(h.b);
+    return h ? villa(h.b) : over?.(a.id ?? '', i, p);
   })]));
   for (const [a, ks] of known) for (const k of ks) if (k !== undefined) votes.set(streetOf(a), (votes.get(streetOf(a)) ?? 0) + (k ? 1 : -1));
   const linesOf = new Map(mine.map((m) => [m.a, m]));

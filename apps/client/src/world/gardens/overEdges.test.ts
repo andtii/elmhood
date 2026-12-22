@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { inRing, tileId } from '@elmhood/protocol';
+import { inRing, stripLines, tileId } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
 import { edgeWays } from '../../../../../tools/scripts/edgeWays.ts';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
@@ -12,7 +12,7 @@ import { siteOf } from '../site.ts';
 import { standingIn } from '../standing.ts';
 import { sampleGrid } from '../terrain.ts';
 import { garagesOf } from './garageDrives.ts';
-import { withPast } from './overEdges.ts';
+import { frontsOf, withPast } from './overEdges.ts';
 import { planGardens, type Strip } from './plan.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
@@ -22,12 +22,24 @@ const grid = (id: string) => { if (!grids.has(id)) { const f = `${ROOT}/town/til
 const ways = edgeWays(ROOT);
 /** Every tile with something in that list, its gardens laid out with it. */
 const plans = new Map(Object.keys(ways).map((id) => {
-    const { t: bare, streets, hand } = loadedTile(ROOT, id)!, t = withPast(bare, ways[id]), site = siteOf(t, streets ? standingIn(streets) : []);
+    const { t: bare, streets, hand } = loadedTile(ROOT, id, frontsOf(ways[id]))!, t = withPast(bare, ways[id]), site = siteOf(t, streets ? standingIn(streets) : []);
     const gardens = planGardens(t, (b) => hand.has(b), site, garagesOf(streets), ways[id]);
     return [id, { t, site, gardens, strips: gardens.flatMap((g) => g.strips) }];
 }));
 
 describe('ways over the tiles\' edges', () => {
+    it('paving that lies before a house over the edge is there or not by that house', () => {
+        const bad: string[] = [];
+        let homes = 0, others = 0;
+        for (const [id, { fronts = {} }] of Object.entries(ways)) for (const [strip, said] of Object.entries(fronts)) {
+            const { ring } = (JSON.parse(readFileSync(`${ROOT}/town/tiles/${id}/tile.gen.json`, 'utf8')) as GenTile).areas.find((a) => a.id === strip)!, wall = stripLines(ring)?.wall ?? ring;
+            const left = plans.get(id)!.t.areas.filter((a) => a.id === strip || a.id.startsWith(`${strip}:`)).flatMap((a) => a.ring).map(String);
+            [...said].forEach((c, i) => { if (c === '1') { homes++; if (left.includes(String(wall[i]))) bad.push(`${id} ${strip} ${i}`); } else if (c === '0') others++; });
+        }
+        expect(bad).toEqual([]);
+        expect(Math.min(homes, others)).toBeGreaterThan(50);
+    });
+
     it('a seen garden that reaches over an edge is there on both sides of it, each part in its own tile', () => {
         const bad: string[] = [];
         let n = 0;

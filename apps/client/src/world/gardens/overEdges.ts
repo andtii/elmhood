@@ -9,7 +9,11 @@ import type { Beyond } from './ways.ts';
 
 /** A tile's: where its own ways leave it and go on (dm), and the rest of its neighbours', each from the edge to its street. */
 export type Edges = { out: XZ[]; in: Strip[]; /** the ground past the edge where something of the tile stands on it (pastEdge.ts) */ past?: Runs;
-    /** what lies in it of the seen gardens that reach over an edge: its own houses' by their id, its neighbours' with none */ seen?: Garden[] };
+    /** what lies in it of the seen gardens that reach over an edge: its own houses' by their id, its neighbours' with none */ seen?: Garden[];
+    /** of its paving strips whose house stands over the edge, by their id: point by point along the wall, 1 a garden, 0 paving, - not known */ fronts?: Record<string, string> };
+
+/** What the next tile says of the strips (villaFronts.ts `over`). */
+export const frontsOf = (e: Edges | undefined) => e?.fronts && ((strip: string, i: number): boolean | undefined => ({ 1: true, 0: false } as Record<string, boolean>)[e.fronts![strip]?.[i] ?? '']);
 
 /** The tile with the ground past its edges. */
 export function withPast(t: GenTile, e: Edges | undefined): GenTile {

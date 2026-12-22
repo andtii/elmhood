@@ -5,7 +5,7 @@ import type { GenTile, HouseLooks } from '@elmhood/town-kit';
 import { asLoaded } from './asLoaded.ts';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
-import { withPast, type Edges } from './gardens/overEdges.ts';
+import { frontsOf, withPast, type Edges } from './gardens/overEdges.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
@@ -103,7 +103,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         // a house with a shop or another place in it stays one house (town-kit's split-rows.ts)
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
-        const tile = asLoaded(wet, townOfTile(region.towns, tx, ty), { looks, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty) });
+        const tile = asLoaded(wet, townOfTile(region.towns, tx, ty), { looks, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), fronts: frontsOf(edgeWays[id]) });
         return withBenches(clearTrees(withPast(tile, edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
     })();
 }

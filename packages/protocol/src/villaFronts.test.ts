@@ -29,6 +29,12 @@ it('a house over the tile\'s edge is as the rest of its strip, or of its street'
   assert.deepEqual(cut({ roads, areas: [strip, far], buildings: [{ ...villa, footprint: box(-1, 4, 21, 12) }] }), []);
   assert.deepEqual(cut({ roads, areas: [strip, far], buildings: [{ ...shop, footprint: box(-1, 4, 21, 12) }] }), [strip, far]);
 });
+it('is asked of the next tile, where one knows: only about the points with no house here', () => {
+  const half = { ...tile, buildings: [{ ...villa, footprint: box(-1, 4, 10.5, 12) }] }, asked: number[] = [], over = (garden: boolean | undefined) => villaFronts(half, (b) => b.villa, (id, i, p) => { assert.deepEqual([id, p], ['s', [i, 4.3]]); asked.push(i); return garden; }).areas;
+  assert.deepEqual(over(false).map((a) => a.ring), [[...line(0).slice(11), ...line(4.3).slice(11).reverse()]]);
+  assert.deepEqual(asked, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual([over(true), over(undefined)], [[], []]);
+});
 it('a strip the tile\'s edge cut aslant is cut as any other, whichever of its lines came out longer and at which end', () => {
   // the strip going 1 m aside for each metre: the edge at x = 0 takes more points off the one line than off the other
   const long = line(0), short = line(4.3), all = { ...villa, footprint: box(-1, 4, 21, 12) };

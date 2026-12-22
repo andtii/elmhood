@@ -27,7 +27,7 @@ import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
 import { surfaceTops } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
-import { withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
+import { frontsOf, withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { YARD } from '../../apps/client/src/world/gardens/ways.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
@@ -59,9 +59,9 @@ const held = new Map<string, Loaded | null>();
 function tileOf(id: string): Loaded | null {
     let v = held.get(id);
     if (v !== undefined) return v;
-    v = loadedTile(ROOT, id);
+    v = loadedTile(ROOT, id, frontsOf((over ??= edgeWays(ROOT))[id]));
     // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
-    if (v) v = { ...v, t: { ...withPast(v.t, (over ??= edgeWays(ROOT))[id]), roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
+    if (v) v = { ...v, t: { ...withPast(v.t, over[id]), roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
     held.set(id, v);
     return v;
 }
