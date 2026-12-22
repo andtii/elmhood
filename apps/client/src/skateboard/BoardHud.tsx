@@ -70,11 +70,11 @@ export const BoardPicker = component((ctx) => {
                 <div class="menu-head"><b>SKOG &amp; ASFALT</b><button class="x" aria-label="Stäng" onClick={() => closePanel('board')}>✕</button></div>
                 <div class="board-tabs">{shownKinds().map((kind, n) => <button aria-pressed={kind === k} onClick={() => select(kind)}>{!TOUCH && <kbd>{n + 1}</kbd>}{BOARDS[kind].name}</button>)}</div>
                 <h2>{style.name}</h2>
-                <div class="board-prints">{PRINTS.map((p, i) => <button aria-label={p.name} aria-pressed={chosen === i} onClick={() => { boardUi.design = i; }} style={{ background: `linear-gradient(120deg, ${p.paint} 42%, ${p.light} 42% 55%, ${p.ink} 55%)` }} />)}</div>
+                <div class="board-prints">{PRINTS.map((p, i) => <button aria-label={p.name} aria-pressed={chosen === i} onClick={() => { boardUi.design = i; }} style={{ background: `linear-gradient(120deg, ${p.paint} 42%, ${p.light} 42% 55%, ${p.ink} 55%)` }}>{chosen === i && <span aria-hidden="true">✓</span>}</button>)}</div>
                 <p>{b.blurb}</p>
                 <div class="board-figures">{b.stats.slice(0, 3).map(([label, , note]) => <span>{label}<b>{note}</b></span>)}</div>
                 <button class={`board-card board-${k}`} disabled={!available(k, chosen)} onClick={() => { boardPress.pick = k; }}>{available(k, chosen) ? 'Åk med ' + b.name.toLowerCase() : 'Utlånad'}</button>
-                <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : 'W skjut på · Mellanslag hoppa · F flip · G grab'}</div>
+                <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · F flip · G grab'}</div>
             </section>
         );
     };

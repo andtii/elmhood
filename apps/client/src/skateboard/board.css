@@ -33,6 +33,7 @@
 .board-tabs button[aria-pressed=true] { background: #162437; color: white; }
 .board-tabs kbd { font: inherit; opacity: .7; margin-right: 4px; }
 .board-prints button { width: 54px; height: 36px; border-radius: 10px; outline-offset: 2px; }
+.board-prints button span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #162437; color: white; font: bold 16px/1 system-ui; }
 .board-prints button[aria-pressed=true] { outline: 3px solid #162437; }
 .board-figures span { flex: 1; font-size: 13px; border-top: 1px solid #14263442; padding-top: 6px; }
 .board-figures b { display: block; font-size: 17px; }
