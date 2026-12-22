@@ -172,7 +172,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'], selfie: ['GamepadDown'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV'], fly: ['KeyF'], flick: ['GamepadX'], hold: ['GamepadY'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'], selfie: ['GamepadDown'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -221,7 +221,7 @@ export const Player = component((ctx) => {
     let downFor = 0, upFor = 0;
     let wasAiming = false, stopAtLie = false;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let chase = 0, boardLens = 0;
+    let chase = 0, boardLens = 0, lipView = 0, truckView = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
@@ -685,14 +685,16 @@ export const Player = component((ctx) => {
             touch.lookX = 0; touch.lookY = 0;
         }
         // (sitting in a bus or a train: the view from outside it, rideview/)
-        if (!mini.playing && (input.justPressed('view') || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
+        if (!mini.playing && (input.justPressed('view') || (!sk.on && input.justPressed('hold')) || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
-        if (sk.on && (input.justPressed('fly') || boardPress.trick)) sk.input.flip = true;
+        if (sk.on && (input.justPressed('fly') || input.justPressed('flick') || boardPress.trick)) sk.input.flip = true;
         else if ((input.justPressed('fly') || touch.flyPressed) && mayFly() && !inRound && !vehicleUi.riding && !onTrain() && !linbana.ride) { if (ride) getOff(b); if (sk.on) sk.stepOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
         boardPress.trick = false;
-        sk.input.grab = sk.on && input.isDown('wave');
+        sk.input.grab = sk.on && (input.isDown('wave') || input.isDown('hold') || boardPress.hold);
+        if (sk.on && (input.justPressed('wave') || input.justPressed('hold') || boardPress.pressedHold)) sk.input.pressed = true;
+        boardPress.pressedHold = false;
         // flying is off while a game is played, and for anybody who isn't an admin (signed out, say)
         if ((inRound || !mayFly()) && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
@@ -768,7 +770,7 @@ export const Player = component((ctx) => {
             }
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
-        if ((input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        if (!sk.on && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
         touch.grabPressed = false;
         if (taxiPress.road) { taxiPress.road = false; if (car) toRoad(b); lookIn = 0; }
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
@@ -812,9 +814,10 @@ export const Player = component((ctx) => {
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
         else if (sledding.sled) aim = sledAim(aim - s * TURN * dt);
         else if (!ride && !sk.on) { if (!rideTurn(-s * TURN * dt, 0)) me.yaw -= s * TURN * dt; }
+        else if (sk.on && sk.balancing) { aim = sk.yaw; steering = false; }
         else if (s) { aim = (ride ? ride.yaw : sk.yaw) - s * STEER; steering = true; }
         else if (steering) { aim = ride ? ride.yaw : sk.yaw; steering = false; }
-        sk.input.steer = s;
+        sk.input.steer = s; sk.input.ahead = f;
         if (sk.on) sk.previewFlick();
         // backwards: in third person turn round once per press and walk the other way
         let ahead = f;
@@ -860,7 +863,7 @@ export const Player = component((ctx) => {
         if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !mini.inside && !linbana.ride && !tramp.on && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
-        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.anim : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
+        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.pose : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
         // on a pulka: sitting in it (others draw it by the anim); the snow on the hills five times a second
         sledTick(dt);
         if (sledding.sled) me.anim = 'sled';
@@ -946,14 +949,21 @@ export const Player = component((ctx) => {
         chase += ((chasing ? 1 : 0) - chase) * Math.min(1, dt * 6);
         if (!chasing && chase < 0.001) chase = 0;
         if (motion || boardLens) {
-            const target = motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) : 0;
+            const target = motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) - sk.pulse * 3 : 0;
             boardLens = Math.abs(target - boardLens) < 0.02 ? target : boardLens + (target - boardLens) * Math.min(1, dt * 4);
         }
         const fov = townFov(cam.aspect, TOUCH, boardLens);
         const facing = chasing ? sk.chaseYaw(aim, motion) : ride || pilot.flight || sk.on || sledding.sled ? aim : skier.ski ? skier.ski.tow.yaw + skier.ski.a * 0.55 : me.yaw;
         camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrapAngle(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
-        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * 0.43, over = fc ? fc.over : car ? CAR_OVER : 0;
-        camDist += ((fc ? fc.dist : car ? CAR_DIST : sk.on ? 3.6 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
+        // Keep the coping below us in view during a high air. Ease back into
+        // the usual chase distance before the wheels reach the flat.
+        const high = motion ? Math.min(1, sk.aboveLip / 4.5) : 0;
+        lipView = motion ? lipView + (high - lipView) * Math.min(1, dt * 7) : 0;
+        // See the lifted wheels from the side without twisting the deck
+        // away from its line of travel.
+        truckView = motion ? truckView + ((sk.manual ? 1 : 0) - truckView) * Math.min(1, dt * 5) : 0;
+        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * .43 - lipView * .94, over = fc ? fc.over : car ? CAR_OVER : lipView * 3.8;
+        camDist += ((fc ? fc.dist : car ? CAR_DIST : sk.on ? 3.6 + lipView * 1.65 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         // on a trampoline the camera goes up and down less than we do, and comes and goes softly
         if (tramp.on) matY = tramp.on.mat.y;
         calm += ((tramp.on ? TRAMP_CALM : 0) - calm) * Math.min(1, dt * 4);
@@ -969,8 +979,8 @@ export const Player = component((ctx) => {
             const shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;
             camTarget.set(nx + shoulder * Math.cos(camYaw), ny + up - dip + lift, nz - shoulder * Math.sin(camYaw));
             const cp = Math.cos(pitch);
-            const angle = camYaw + shoulder * .28;
-            camOut.set(Math.sin(angle) * camDist * cp, CAM_UP - 1.5 + over - Math.sin(pitch) * camDist, Math.cos(angle) * camDist * cp);
+            const angle = camYaw + shoulder * .28 + truckView * .59;
+            camOut.set(Math.sin(angle) * camDist * cp, CAM_UP - 1.5 + over - truckView * .54 - Math.sin(pitch) * camDist, Math.cos(angle) * camDist * cp);
             // a wall between pulls it in (trunks, lamps and fences it passes; seeThrough cuts them away)
             const want = camOut.length();
             camOut.multiplyScalar(1 / want);

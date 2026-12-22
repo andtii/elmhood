@@ -21,10 +21,11 @@ export const boardUi = signal({
     /** the latest trick's name and when (performance.now), the combo so far, its worth when it ended */
     trick: '', trickAt: 0, combo: '', total: 0, totalAt: 0, best: 0, record: false,
     /** on a rail: the balance -1..1 */
+    move: '', points: 0, mult: 0, special: 0, stance: '', airborne: false, revert: false,
     grinding: false, balance: 0,
     /** fell off: when */
     bailAt: 0,
 });
 
 /** Presses from the HUD, taken by the player's next frame. */
-export const boardPress = { pressed: false, alt: false, pick: '' as '' | BoardKind, trick: false };
+export const boardPress = { pressed: false, alt: false, pick: '' as '' | BoardKind, trick: false, hold: false, pressedHold: false };

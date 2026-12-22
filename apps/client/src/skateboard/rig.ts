@@ -9,12 +9,15 @@ import { joined } from '../world/painted.ts';
 import type { Avatar } from '../player/avatar.ts';
 import { figureOf } from '../townsfolk/company.ts';
 import { BOARDS, type BoardKind } from './kinds.ts';
-import { boardTurn, TRICK_TIME, type TrickId } from './tricks.ts';
+import { basePose, readTurn } from './rotation.ts';
+import { onSteel } from './grind.ts';
+import { ANIM, isGrab, boardTurn, TRICK_TIME, type TrickId } from './tricks.ts';
 import { BARS, frame } from './bars.ts';
 import { deckMaterial, laminate, wheels } from './deck.ts';
 import { DECK, HALF, riding, designOf, type BoardPose } from './model.ts';
 import { BAIL_TIME, leanOf } from './ride.ts';
 
+const moves = new Map((Object.keys(ANIM) as TrickId[]).map(id => [ANIM[id], id]));
 const designs = new Map<string, ReturnType<typeof makeBoard>>();
 function makeBoard(kind: BoardKind, design: number) {
     if (kind === 'bmx' || kind === 'kick') {
@@ -54,6 +57,8 @@ export class Rig {
     private impact = 0;
     private airborne = false;
     private grab = 0;
+    private facing = 0;
+    private tilt = 0;
     private anim = ''; private animT = 0; private stride = 0; private crouch = 0; private air = 0;
 
     private steer?: Mesh;
@@ -133,35 +138,44 @@ export class Rig {
     update(dt: number, x: number, y: number, z: number, yaw: number, p: BoardPose) {
         const g = this.rider?.group, fig = this.figure, b = this.bones;
         if (!g || !fig) return;
-        if (p.contact && g.parent) (this.contact ??= new Contact()).step(g.parent, dt, x, y, z, yaw, p.v, p.contact.surface, p.anim, p.contact.ledge);
-        if (this.limbs) this.limbs.mesh.visible = riding(p.anim);
-        if (p.anim !== this.anim) {
-            if (riding(this.anim) && !riding(p.anim)) this.resetPose();
-            this.anim = p.anim; this.animT = 0;
+        const a = basePose(p.anim);
+        if (p.contact && g.parent) (this.contact ??= new Contact()).step(g.parent, dt, x, y, z, yaw, p.v, p.contact.surface, a, p.contact.ledge);
+        if (this.limbs) this.limbs.mesh.visible = riding(a);
+        if (a !== this.anim) {
+            if (riding(this.anim) && !riding(a)) this.resetPose();
+            this.anim = a; this.animT = 0;
         }
         this.animT += dt;
         const k = Math.min(1, dt * 10);
-        if (!riding(p.anim)) return this.carry(dt);
+        if (!riding(a)) return this.carry(dt);
         const fresh = Number.isNaN(this.yaw);
-        if (!fresh && dt > 0) this.rate += (wrapAngle(yaw - this.yaw) / dt - this.rate) * Math.min(1, dt * 8);
+        // The capsule reverses at the apex. It isn't a turn on the ground.
+        if (moves.has(a)) this.rate = 0;
+        else if (!fresh && dt > 0) this.rate += (wrapAngle(yaw - this.yaw) / dt - this.rate) * Math.min(1, dt * 8);
         this.yaw = yaw;
-        const kick = BOARDS[this.kind].bars, a = p.anim;
+        const kick = BOARDS[this.kind].bars;
         const bars = this.kind === 'kick' || this.kind === 'bmx' ? BARS[this.kind] : null;
-        const inAir = a === 'sb-air' || a === 'sb-flip' || a === 'sb-heel' || a === 'sb-shove' || a === 'sb-grab';
-        if (!inAir && p.v && a !== 'sb-grind' && a !== 'sb-slide') this.rollWheels(p.v * dt);
+        const trick = moves.get(a) ?? '';
+        const inAir = moves.has(a), grab = isGrab(trick);
+        const rail = onSteel(a), manual = a === 'sb-manual' || a === 'sb-nmanual';
+        if (!inAir && p.v && !rail) this.rollWheels(p.v * dt);
         this.impact = this.airborne && !inAir ? 1 : Math.max(0, this.impact - dt * 3.25);
         this.airborne = inAir;
-        this.grab = smooth(this.grab, a === 'sb-grab' ? 1 : 0, Math.min(1, dt * 17));
+        this.grab = smooth(this.grab, grab ? 1 : 0, Math.min(1, dt * 17));
         this.air = inAir ? smooth(this.air, 1, k) : 0;
-        this.crouch = smooth(this.crouch, a === 'sb-crouch' ? 1 : a === 'sb-grind' || a === 'sb-slide' ? 0.5 : a === 'sb-power' ? 0.7 : 0.15, k);
+        this.crouch = smooth(this.crouch, a === 'sb-crouch' ? 1 : rail || manual ? .5 : a === 'sb-power' ? .7 : .15, k);
         this.tip = fresh ? p.tip : smooth(this.tip, p.tip, Math.min(1, dt * 14));
-        this.lean = smooth(this.lean, a === 'sb-bail' ? 0 : leanOf(p.v, this.rate) * (kick ? 0.6 : 0.8) + (a === 'sb-grind' || a === 'sb-slide' ? p.balance * 0.35 : 0), Math.min(1, dt * 8));
-        g.position.set(x, y, z);
-        g.rotation.set(this.tip, yaw, this.lean);
+        this.lean = smooth(this.lean, a === 'sb-bail' ? 0 : leanOf(p.v, this.rate) * (kick ? .6 : .8) + (rail || manual ? p.balance * .35 : 0), Math.min(1, dt * 8));
+        const turn = readTurn(p.anim);
+        this.facing = fresh ? turn : wrapAngle(this.facing + wrapAngle(turn - this.facing) * Math.min(1, dt * 23));
+        const pitch = manual ? (a === 'sb-manual' ? 1 : -1) * (kick ? .34 : .49) :
+            a === 'sb-five' ? .23 : a === 'sb-crook' ? -.23 : 0;
+        this.tilt = smooth(this.tilt, pitch, k);
+        g.position.set(x, y + this.axle * Math.abs(Math.sin(this.tilt)), z);
+        g.rotation.set(this.tip * Math.cos(this.facing) + this.tilt, yaw + this.facing, this.lean);
 
         // the board under the feet: lifted with them in the air, turned by a trick
-        const trick: TrickId = a === 'sb-flip' ? 'flip' : a === 'sb-heel' ? 'heel' : a === 'sb-shove' ? 'shove' : '';
-        const tp = trick ? Math.min(1, this.animT / TRICK_TIME[trick]) : 0;
+        const tp = trick && !grab ? Math.min(1, this.animT / TRICK_TIME[trick]) : 0;
         // Give the print two or three readable frames even on a short ollie.
         const flip = !kick && (trick === 'flip' || trick === 'heel');
         const phase = flip ? tp + .148 * Math.sin(tp * 2 * Math.PI) : tp;
@@ -171,7 +185,12 @@ export class Rig {
         const reveal = flip ? flick * flick : 0;
         // Roll about the middle ply, not the ground. The deck pitches towards
         // the trailing camera as the nose rises and the back foot tucks up.
-        const slide = a === 'sb-slide' ? Math.PI / 2 : a === 'sb-power' ? .9 : kick ? 0 : -.68 * this.grab;
+        const tweak = grab ? Math.min(1, Math.max(0, this.animT - .3) * 2.7) : 0;
+        const slide = a === 'sb-slide' || a === 'sb-tail' || a === 'sb-nose' ? Math.PI / 2 : a === 'sb-crook' ? .41 :
+            a === 'sb-power' ? .9 : kick ? 0 : (trick === 'melon' ? 1 : -1) * (.68 * this.grab + .44 * tweak);
+        const offset = a === 'sb-tail' ? -this.axle : a === 'sb-nose' ? this.axle : 0;
+        g.position.x += offset * Math.cos(yaw + this.facing);
+        g.position.z -= offset * Math.sin(yaw + this.facing);
         const centre = DECK[this.kind] - .008;
         this.deck.position.set(0, tuck + t.lift + centre, 0);
         this.deck.rotation.set(reveal * 1.01, t.spin + slide, t.roll, 'YXZ');
@@ -226,7 +245,6 @@ export class Rig {
         }
         // Feet are targets at the bolts. Rotate each short leg about its shoe,
         // then draw the hip in towards the jacket as the rider sinks down.
-        const rail = a === 'sb-grind' || a === 'sb-slide';
         const reach = this.grab;
         const drive = pushing ? .55 + .45 * Math.max(0, ph) : 0;
         const load = Math.min(1, this.crouch + .43 * drive + this.air * .34 + this.impact * .85 + reach * .35);
@@ -238,7 +256,9 @@ export class Rig {
         const chest = b[FB.body];
         // Turn towards the nose. Wind into the rotation before the board comes round.
         chest.rotation.set(-.11 - load * .22 - .28 * reach - .22 * sink - .17 * drive, .35 + .21 * flick + .15 * this.lean + .57 * reach, -.08 + .27 * sink + .19 * drive - .41 * reach, 'YXZ');
-        chest.position.x += .048 * sink - .012;
+        // Weight over the supporting truck, free arm forward over the lifted nose.
+        const weight = manual ? this.tilt : 0;
+        chest.position.x += .048 * sink - .012 + weight * .16;
         chest.position.z += load * .12 + .085 * sink;
         const spread = this.kind === 'long' ? .35 : .265;
         for (const sign of [-1, 1]) {
@@ -247,16 +267,22 @@ export class Rig {
             const kickBack = pushing && !front ? Math.max(0, ph) : 0;
             const ankle = leg.position.y;
             const out = front ? Math.sin(tp * Math.PI * 2) * (trick === 'heel' ? .09 : -.09) : (pushing ? -.22 : 0);
-            const lift = flick * (front ? .27 : .18) + this.air * .01 - kickBack * DECK[this.kind];
+            const walk = trick === 'airwalk' ? reach : 0;
+            const lift = .19 * walk + flick * (front ? .27 : .18) + this.air * .01 - kickBack * DECK[this.kind];
             const toe = front ? .34 + .32 * flick : -.06;
             leg.rotation.set(-.31 - .44 * load - kickBack * .32 - .26 * sink - .56 * reveal, toe, sign * (.19 + .18 * load + .13 * sink), 'YXZ');
             this.pivot.set(0, ankle, 0).applyQuaternion(leg.quaternion);
-            leg.position.set(sign * (spread + (front ? 0 : .036) - reveal * .106) + kickBack * .2, compression + lift, out).add(this.pivot);
+            leg.position.set(sign * (spread + .22 * walk + (front ? 0 : .036) - reveal * .106) + kickBack * .2, compression + lift, out).add(this.pivot);
             const hand = b[front ? FB.handL : FB.handR];
-            const wide = .48 + .17 * this.air + .1 * sink + (rail ? .18 : 0);
-            const high = .68 - sign * reach * .21 + this.air * .28 + sign * (this.lean * .48 + p.balance * .21) - .16 * sink + sign * .16 * drive;
+            const wide = .48 + .17 * this.air + .1 * sink + (rail || manual ? .18 : 0);
+            const high = .68 + Math.abs(weight) * .48 - sign * weight * .34 - sign * reach * .21 + this.air * .28 + sign * (this.lean * .48 + p.balance * .21) - .16 * sink + sign * .16 * drive;
             hand.position.set(sign * wide, high, sign * (.24 + .18 * this.air) - .08);
-            if (!front && reach > 0) hand.position.lerp(this.pivot.set(.067, compression + .012, this.kind === 'long' ? -.125 : -.109), reach);
+            if (front === (trick === 'nosegrab' || trick === 'melon') && reach > 0) {
+                const end = trick === 'nosegrab' || trick === 'tailgrab';
+                const edge = this.kind === 'long' ? .125 : .109;
+                hand.position.lerp(this.pivot.set(end ? sign * HALF[this.kind] * .92 : .067 * sign,
+                    compression + (end ? .055 : .012), end ? 0 : front ? edge : -edge), reach);
+            }
         }
         this.limbs?.update();
     }

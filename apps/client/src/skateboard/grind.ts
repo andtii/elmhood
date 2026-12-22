@@ -1,6 +1,7 @@
 // Grinding: catching a rail or a ledge from the air, sliding along it while the balance holds, and
 // coming off it. Pure, tested.
 import { BOARDS, type BoardKind } from './kinds.ts';
+import { stepBalance } from './balance.ts';
 import { alongRail, railLength, type Grindable } from './park.ts';
 
 /** How near (m, across) the board must come down to a rail to catch it, and how far above its top. */
@@ -54,12 +55,7 @@ export function stepGrind(kind: BoardKind, g: Grind, steer: number, dt: number, 
     const down = ((r.ay - r.by) / l3) * g.dir;
     const friction = (g.slide ? 1.3 : 0.5) + (r.ledge ? 0.4 : 0);
     g.v += (gravity * 0.6 * down - friction) * dt;
-    g.time += dt;
-    // the wobble: grows the longer one is on, and the slower; A/D lean against it
-    const b = BOARDS[kind].balance;
-    const drift = 0.55 * Math.sin(g.time * 1.9 + g.seed) + 0.35 * Math.sin(g.time * 3.7 + g.seed * 2);
-    g.balance += (drift * b * (0.6 + g.time * 0.25) + g.balance * 1.1 * b - steer * 2.4) * dt;
-    if (Math.abs(g.balance) >= 1) return 'fall';
+    if (!stepBalance(g, kind, steer, dt)) return 'fall';
     if (g.v < 0.4) return 'stall';
     g.t += (g.dir * g.v * dt) / l;
     if (g.t <= 0 || g.t >= 1) { g.t = Math.max(0, Math.min(1, g.t)); return 'end'; }
@@ -72,4 +68,15 @@ export function onRail(g: Grind): { x: number; y: number; z: number; yaw: number
     const x = r.ax + (r.bx - r.ax) * g.t, z = r.az + (r.bz - r.az) * g.t, y = r.ay + (r.by - r.ay) * g.t;
     const dx = (r.bx - r.ax) * g.dir, dz = (r.bz - r.az) * g.dir;
     return { x, y, z, yaw: Math.atan2(-dx, -dz) };
+}
+
+/** Approach chooses the contact. Straight with no lean is always a 50-50. */
+export function railTrick(kind: BoardKind, g: Grind, steer: number) {
+    if (BOARDS[kind].bars || kind === 'long') return g.slide ? 'slide' : 'grind';
+    if (g.slide) return steer < -.35 ? 'nose' : steer > .35 ? 'tail' : 'slide';
+    return steer < -.35 ? 'crook' : steer > .35 ? 'five' : 'grind';
+}
+
+export function onSteel(anim: string) {
+    return anim === 'sb-slide' || anim === 'sb-tail' || anim === 'sb-nose' || anim === 'sb-grind' || anim === 'sb-five' || anim === 'sb-crook';
 }

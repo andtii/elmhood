@@ -58,3 +58,12 @@ export function skateSounds(_dt: number) {
         if (!s.on && roll && roll.g.gain.value < 0.0005) { roll.src.stop(); roll = null; grind?.src.stop(); grind = null; }
     } catch { /* no audio: fine */ }
 }
+
+/** Two pitched knocks through the same deck bus as a catch. */
+export function accent(ready: boolean) {
+    try {
+        const f = ready ? 525 : 330;
+        deck.tone(f, .13, .045, 'triangle', 0, .92);
+        deck.tone(f * 1.5, .2, .04, 'triangle', .075, .98);
+    } catch { /* muted */ }
+}
