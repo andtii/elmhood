@@ -2,10 +2,11 @@
 // ground the client draws from it. Pure; numbers in, faults out. How a street is laid, how high the
 // ground is and how far things are apart come from packages/protocol, never from here.
 import { inRing } from '../../packages/protocol/src/ring.ts';
-import { lineDist, nearestOnSeg, segSegDist } from '../../packages/protocol/src/segment.ts';
+import { edgeDist, lineDist, nearestOnSeg, segSegDist } from '../../packages/protocol/src/segment.ts';
 import { segMeet } from '../../packages/protocol/src/segMeet.ts';
 import { GRAVEL_SURFACES, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { STREET, type XZ } from '../../packages/protocol/src/street.ts';
+import { ringArea } from '../../packages/town-kit/src/facade.ts';
 
 /** The kinds of fault: what they are called, and how much one of `full` size (m, or m2) on the busiest spot is worth. */
 export const KINDS = {
@@ -24,6 +25,7 @@ export const KINDS = {
     'sunk': { what: 'ground over a building\'s floor', worth: 6, full: 1 },
     'house-on-road': { what: 'a building in a roadway', worth: 9, full: 10 },
     'house-in-house': { what: 'two buildings in each other', worth: 4, full: 15 },
+    'window-cut': { what: 'a home\'s window with a neighbour\'s wall through it', worth: 3, full: 1 },
     'no-door': { what: 'a building without a door', worth: 3, full: 1 },
     'door-away': { what: 'a front door that turns its back on the street', worth: 2, full: 1 },
     'door-air': { what: 'a door that opens into the air', worth: 6, full: 1.5 },
@@ -451,7 +453,18 @@ export function standingFaults(tile: string, b: House, ground: (x: number, z: nu
     return out;
 }
 
-/** Buildings in the roadways, and in each other. `roadway`: whether what is drawn there is one (a street keeps off a wall it is given in the map). */
+/** Two buildings whose walls touch were surveyed apart (OpenStreetMap's from the air, Lantmäteriet's on the ground), so one stands
+ *  this far into the other at most and is built onto it in life (m). */
+const SURVEYED = 1;
+
+/** How far (m) the corners of either ring, and points along it, are at most inside the other. */
+function deepest(a: readonly XZ[], b: readonly XZ[]): number {
+    let d = 0;
+    for (const [p, q] of [[a, b], [b, a]] as const) for (const s of along(p, 0.25)) if (inRing(q, ...s)) d = Math.max(d, edgeDist(q, ...s));
+    return d;
+}
+
+/** Buildings in the roadways, and in each other (but for a strip along a wall: SURVEYED). `roadway`: whether what is drawn there is one (a street keeps off a wall it is given in the map). */
 export function overlapFaults(tile: string, plan: Plan, houses: readonly House[], roadway: (shown: number) => boolean = () => true): Fault[] {
     const { r } = plan, out: Fault[] = [], inRoad = new Map<number, number[]>(), pairs = new Map<string, number[]>();
     const put = <K>(m: Map<K, number[]>, key: K, k: number) => { const l = m.get(key); if (l) l.push(k); else m.set(key, [k]); };
@@ -466,7 +479,11 @@ export function overlapFaults(tile: string, plan: Plan, houses: readonly House[]
         });
     });
     for (const [i, cells] of inRoad) if (r.m2(cells) >= 1) { const [x, z] = r.heart(cells); out.push({ kind: 'house-on-road', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} in ${nameOf(plan.roads[plan.road[r.at(x, z)]! - 1]!)}` }); }
-    for (const [key, cells] of pairs) if (r.m2(cells) >= 2) { const [i, j] = key.split(' ').map(Number) as [number, number], [x, z] = r.heart(cells); out.push({ kind: 'house-in-house', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} and ${called(houses[j]!)}` }); }
+    for (const [key, cells] of pairs) if (r.m2(cells) >= 2) { const [i, j] = key.split(' ').map(Number) as [number, number], [x, z] = r.heart(cells);
+        const a = houses[i]!.footprint, b = houses[j]!.footprint;
+        // (one that lies mostly in the other is the same building twice, however narrow)
+        if (r.m2(cells) < Math.min(Math.abs(ringArea(a)), Math.abs(ringArea(b))) / 2 && deepest(a, b) <= SURVEYED) continue;
+        out.push({ kind: 'house-in-house', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} and ${called(houses[j]!)}` }); }
     return out;
 }
 

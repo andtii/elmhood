@@ -52,10 +52,14 @@ export class Site {
     taken(x: number, z: number, own = '') {
         return this.inHouse(x, z, own) || this.onRoad(x, z, 0.3, false);
     }
+    /** In a building (but `b`) whose wall is as high as `b`'s windows: against `b`'s own wall it hides what is behind it. */
+    against(x: number, z: number, b: GenBuilding) {
+        return this.houses.some(({ it, box }) => it.id !== b.id && it.kind !== 'roof' && it.kind !== 'carport' && it.base + it.height > b.base + 1.8 && meets(box, x, z, 0) && inRing(it.footprint, x, z));
+    }
     /** What a building's front door goes by: everything that draws the house, its steps or its garden asks with the same, so all mean the same door. */
     door(b: GenBuilding) {
         const { cx, cz } = b.obb, near = this.near(cx, cz, 45), g = this.terrain;
-        return { street: this.street(cx, cz), taken: (x: number, z: number) => near.taken(x, z, b.id), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
+        return { street: this.street(cx, cz), taken: (x: number, z: number) => near.taken(x, z, b.id), against: (x: number, z: number) => near.against(x, z, b), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
     }
     /** On paving, parking, water, a pitch, in a wood: nobody's lawn (`kinds`: on one of these only). */
     onArea(x: number, z: number, kinds?: RegExp) {
