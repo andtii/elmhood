@@ -132,7 +132,8 @@ function skirt(m: MeshBuilder, fl: Floor, f: HoleFrame, side: Color) {
 }
 
 /** One floor with its walls. */
-function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, t: Pick<Theme, 'felt' | 'felt2' | 'top' | 'wall'>, edge: Color) {
+function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, theme: Pick<Theme, 'felt' | 'felt2' | 'top' | 'wall' | 'decks'>, own?: Color) {
+    const t = theme.decks?.[fl.id] ?? theme, edge = own ?? t.wall;
     felt(m, fl, f, t.felt, t.felt2);
     skirt(m, fl, f, edge);
     const round = fl.rings.reduce((n, r) => n + r.length, 0);
@@ -140,7 +141,7 @@ function floor(m: MeshBuilder, fl: Floor, f: HoleFrame, t: Pick<Theme, 'felt' | 
 }
 
 /** A floor that comes and goes (a bridge that falls), by itself: for its hole's look to move. */
-export function loneFloor(m: MeshBuilder, fl: Floor, f: HoleFrame, t: Theme) { floor(m, fl, f, t, t.wall); }
+export function loneFloor(m: MeshBuilder, fl: Floor, f: HoleFrame, t: Theme) { floor(m, fl, f, t); }
 
 /** What of a hole the player stands on and bumps into: the felt and its walls. */
 export function laneSolid(m: MeshBuilder, h: Hole, place: HolePlace) {
@@ -151,7 +152,7 @@ export function laneSolid(m: MeshBuilder, h: Hole, place: HolePlace) {
 /** A hole: its floors and walls, posts (but those its theme or its look draws), cup, flag, tee and the sign. */
 export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Labels, t: Theme = themeOf(h.theme), mine: (post: number) => boolean = () => false): HoleFrame {
     const f = new HoleFrame(place), all = ready(h);
-    for (const fl of all.floors) if (!fl.deck.when) floor(m, fl, f, t, all.old ? FELT_EDGE : t.wall);
+    for (const fl of all.floors) if (!fl.deck.when) floor(m, fl, f, t, all.old ? FELT_EDGE : undefined);
     if (!t.ownPosts) postsOf(h).forEach((p, i) => {
         if (mine(i)) return;
         const [x, y] = p.at, r = p.r, g = f.kit(x, y), hy = all.pegs[i]!.lo, up = all.old ? 0.1 : (p.tall ?? 0.2) - 0.03;

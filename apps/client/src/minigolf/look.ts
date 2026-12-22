@@ -11,7 +11,7 @@ import { buildHole, HoleFrame, loneFloor } from './build.ts';
 import type { Hole, HolePlace, Mover, P2, P3, Ride } from './course.ts';
 import { Bulbs, Specks, type BulbStyle, type Burst, type Row } from './fx.ts';
 import { board, type Labels } from './labels.ts';
-import { BALL_R, carriedFar, heightOn, MOVER_H, moverAt, ready, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
+import { BALL_R, carriedFar, heightOn, MOVER_H, moverAt, ready, smooth, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
 import { sounds, voice } from './sound.ts';
 import { is, type Slow } from './tempo.ts';
 import type { Theme } from './themes.ts';
@@ -28,14 +28,17 @@ export type Now = {
     calm: boolean;
 };
 /** The camera's place in a big moment: from event `on` for `for` s of the ball's time, from `eye` at the ball (or at `at`).
- *  `round`: it goes along with the ball round that middle, and `eye` is how far from the ball: outwards, ahead (anticlockwise seen from above), up. */
-export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2 };
+ *  `round`: it goes along with the ball round that middle, and `eye` is how far from the ball: outwards, ahead (anticlockwise seen from above), up.
+ *  `follow`: it goes along with the ball, `eye` from it (right, ahead, up in the hole's frame). */
+export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean };
 /** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, or nothing (its look
  *  draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
 export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'none';
 
 export type Look = {
     colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
+    /** a deck by its id that has colours of its own */
+    decks?: Record<string, { felt?: string; wall?: string; top?: string }>;
     /** by the ride's id; a gutter in the accent's colour when left out */
     rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
     slow?: Slow[];
@@ -64,6 +67,9 @@ export type Kit = {
     deck(id: string): T.Group;
     /** a model along a ride's own way: `s` 0..1 of it, where and which way (a wagon under the ball) */
     along(ride: string, s: number, way?: number): { at: V; way: V };
+    /** A railway through `line` (smoothed as a ride's way is), for what is no ride of the ball's (the train's way home) or wants another gauge:
+     *  `gauge` between the rails (0.06), their top `top` over the line (0.0085; below 0: under it). Gives where one is `s` (0..1) of the way along, as `along`. */
+    track(line: P3[], o?: { colour?: string; colour2?: string; gauge?: number; top?: number }): (s: number) => { at: V; way: V };
     /** How much of its way (0..1) what carries the ball has gone `since` seconds after it set off, as the ball does: for
      *  a train that also goes empty, `k.along(id, k.carried(id, into(clock, n.t)))` (`into`: sim.ts). */
     carried(ride: string, since: number, way?: number): number;
@@ -105,8 +111,8 @@ export type Dressed = {
 };
 
 const theme = (l: Look): Theme => {
-    const c = l.colours, felt = new T.Color(c.felt);
-    return { felt, felt2: felt.clone().multiplyScalar(0.93), wall: new T.Color(c.wall), top: new T.Color(c.top), post: new T.Color(c.post ?? c.accent), flag: new T.Color(c.flag), sign: c.sign, accent: c.accent };
+    const c = l.colours, lane = (o: { felt?: string; wall?: string; top?: string }) => { const felt = new T.Color(o.felt ?? c.felt); return { felt, felt2: felt.clone().multiplyScalar(0.93), wall: new T.Color(o.wall ?? c.wall), top: new T.Color(o.top ?? c.top) }; };
+    return { ...lane({}), decks: Object.fromEntries(Object.entries(l.decks ?? {}).map(([id, o]) => [id, lane(o)])), post: new T.Color(c.post ?? c.accent), flag: new T.Color(c.flag), sign: c.sign, accent: c.accent };
 };
 
 /** The frames along a way (its own up, turned with it, so a loop's inside stays its inside): the ball's middle, across, up. */
@@ -158,6 +164,17 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
     const each: ((n: Now) => void)[] = [], whens: [string, (e: ShotEvent) => void][] = [];
     const on = new Map<string, number>(), eased = new Map<string, number>(), took = { movers: new Set<number>(), posts: new Set<number>(), decks: new Set<string>() };
     const at = (x: number, y: number, k = 0): V => [x, k, -y];
+    const onWay = (w: Way, s: number) => {
+        const on = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 };
+        wayAt(w, Math.min(1, Math.max(0, s)) * w.len, on);
+        return { at: at(on.p[0], on.p[1], on.p[2]), way: [on.d[0], on.d[2], -on.d[1]] as V };
+    };
+    /** Two rails on sleepers along a way, as wide as a ball needs, or a train. */
+    const rails = (w: Way, { colour, colour2, gauge = 0.06, top = 0.0085 }: { colour: string; colour2: string; gauge?: number; top?: number }) => {
+        const y = top - 0.0075 - BALL_R;
+        for (const x of [-gauge / 2, gauge / 2]) still.parts.push(painted(swept(w, circle(0.0075, 6, x, y), 0.05, true), colour));
+        framesOf(w, 0.1).forEach(({ p, a, u }) => { const b = new T.BoxGeometry(gauge + 0.04, 0.008, 0.022); b.applyMatrix4(new T.Matrix4().makeBasis(a, u, new T.Vector3().crossVectors(a, u)).setPosition(p.clone().addScaledVector(u, y - 0.013))); still.parts.push(painted(b, colour2)); });
+    };
     const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     let now = 0, trembling = 0, flare = { s: 1, left: 0, k: 0 }, cutting: { c: Cut; at: number } | null = null;
 
@@ -199,10 +216,9 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             return g;
         },
         along(id, s, way = 0) {
-            const w = R.rides.find((r) => r.r.id === id)!.ways[way]!, on = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 };
-            wayAt(w, Math.min(1, Math.max(0, s)) * w.len, on);
-            return { at: at(on.p[0], on.p[1], on.p[2]), way: [on.d[0], on.d[2], -on.d[1]] };
+            return onWay(R.rides.find((r) => r.r.id === id)!.ways[way]!, s);
         },
+        track(line, o = {}) { const w = smooth(line); rails(w, { colour: o.colour ?? l.colours.accent, colour2: o.colour2 ?? l.colours.top, gauge: o.gauge, top: o.top }); return (s) => onWay(w, s); },
         carried(id, since, way = 0) {
             const r = R.rides.find((q) => q.r.id === id)!;
             return Math.min(1, carriedFar(r.r.carry!, since) / r.ways[way]!.len);
@@ -263,8 +279,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             else if (s.as === 'slide') { glassy.push(swept(w, half(7), 0.05, true)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.008, 6, x, 0.026), 0.05, true), colour); }
             else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
             else {
-                for (const x of [-0.03, 0.03]) add(swept(w, circle(0.0075, 6, x, -BALL_R + 0.001), 0.05, true), colour);
-                framesOf(w, 0.1).forEach(({ p, a, u }) => { const b = new T.BoxGeometry(0.1, 0.008, 0.022); b.applyMatrix4(new T.Matrix4().makeBasis(a, u, new T.Vector3().crossVectors(a, u)).setPosition(p.clone().addScaledVector(u, -BALL_R - 0.012))); add(b, colour2); });
+                rails(w, { colour, colour2 });
             }
             // legs under the parts that lie low enough and the right way up, not on the floors the ball rolls on
             if (s.legs === false) return;
@@ -309,7 +324,8 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         shake: () => trembling,
         cut() {
             if (!cutting || calm || now < cutting.at) return null;
-            const { eye, at: to, round } = cutting.c, a = to ? at(...to) : null;
+            const { eye, at: to, round, follow } = cutting.c, a = to ? at(...to) : null;
+            if (follow && last) return { eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true };
             if (!round || !last) return { eye: at(...eye), at: a };
             const l = Math.hypot(last.x - round[0], last.y - round[1]) || 1, ox = (last.x - round[0]) / l, oy = (last.y - round[1]) / l;
             return { eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true };
