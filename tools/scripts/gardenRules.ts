@@ -1,7 +1,7 @@
 // The rules of `pnpm audit:town --gardens`: what in the gardens, as the page plans them (apps/client/src/world/gardens/plan.ts),
 // can't be so in life. Pure; plans in, faults out. What lies in a roadway or on the railway is townRules.ts' already.
-import type { Garden, Thing } from '../../apps/client/src/world/gardens/plan.ts';
-import { SOLID } from '../../apps/client/src/world/gardens/models.ts';
+import type { Garden } from '../../apps/client/src/world/gardens/plan.ts';
+import { cornersOf } from '../../apps/client/src/world/gardens/models.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { edgeDist, lineDist, segDist } from '../../packages/protocol/src/segment.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
@@ -15,11 +15,6 @@ export type Gardens = {
 };
 const STEP = 0.25, CAR = 2.1;
 const points = (pts: readonly XZ[]): XZ[] => pts.slice(1).flatMap((b, i) => { const a = pts[i]!, n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)); return Array.from({ length: n + 1 }, (_, k): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
-/** A thing's corners and middle, as big as what one bumps into; a small one's middle alone. */
-export function cornersOf(x: Thing): XZ[] {
-    const [w, , d] = x.kind === 'car' ? [0.85, 0, CAR] : SOLID[x.kind] ?? [0, 0, 0], c = Math.cos(x.yaw), s = Math.sin(x.yaw);
-    return [[0, 0], ...(w ? [[-w, -d], [w, -d], [w, d], [-w, d]] : [])].map(([a, b]) => [x.x + a! * c + b! * s, x.z - a! * s + b! * c]);
-}
 
 export function gardenFaults(tile: string, t: Gardens): Fault[] {
     const out: Fault[] = [], say = (kind: Kind, [x, z]: XZ, size: number, what: string) => out.push({ kind, tile, x, z, size, what });

@@ -209,6 +209,12 @@ export const SOLID: Partial<Record<ThingKind, readonly [number, number, number]>
     woodpile: [1.1, 1.1, 0.3], bins: [0.6, 1, 0.3], mailbox: [0.15, 1.25, 0.12], mailboxes: [1.2, 1.25, 0.15], car: [0.88, 1.4, 2.1], beds: [1, 0.36, 1.05],
 };
 
+/** A thing's middle and its corners, as big as what one bumps into; a small one's middle alone. */
+export function cornersOf(x: { kind: ThingKind; x: number; z: number; yaw: number }): [number, number][] {
+    const box = SOLID[x.kind], c = Math.cos(x.yaw), s = Math.sin(x.yaw);
+    return [[0, 0], ...(box ? [[-box[0], -box[2]], [box[0], -box[2]], [box[0], box[2]], [-box[0], box[2]]] : [])].map(([a, b]) => [x.x + a! * c + b! * s, x.z - a! * s + b! * c]);
+}
+
 const cache = new Map<string, Geo>();
 
 /** A thing's model, in one of eight colourings. */
