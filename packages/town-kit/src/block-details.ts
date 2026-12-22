@@ -45,8 +45,11 @@ export function wallsOf(m: MeshBuilder, b: GenBuilding): Edge[] {
   });
 }
 
+/** The sheet metal of a flat roof's edge. */
+export const roofMetal = (id: string) => (chance(id, 'cop') < 0.5 ? DARK : STEEL);
+
 /** The edge round a flat roof: a metal coping standing a little over it. */
-function coping(walls: Edge[], top: number, h: number, col: Color) {
+export function coping(walls: Edge[], top: number, h: number, col: Color) {
   for (const { w, L } of walls) {
     if (L < 0.3) continue;
     w.rect(-0.05, L + 0.05, top - 0.12, top + h, 0.06, col);
@@ -113,7 +116,7 @@ export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): { x: nu
 
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
   const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
-  if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, chance(id, 'cop') < 0.5 ? DARK : STEEL); roofThings(m, b, style, wall); }
+  if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, roofMetal(id)); roofThings(m, b, style, wall); }
   const { free, rise } = aroundOf(b, site);
   const door = walls.find((e) => e.i === f.doorEdge);
 

@@ -8,7 +8,7 @@ import { wallColour, roofColour, parseColour } from './palette.ts';
 import { OVER_HOME, OVER_SMALL, roofParts, type RoofPart } from './wings.ts';
 import { SKIN, addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
-import { addBlockDetails, blockColour, wallsOf } from './block-details.ts';
+import { addBlockDetails, blockColour, coping, roofMetal, wallsOf } from './block-details.ts';
 import { addVillaParts, driveWing } from './villa-parts.ts';
 import { cutWindows, type Bare } from './cut-windows.ts';
 import { TROLLEYS } from './trolley-sheds.ts';
@@ -412,6 +412,8 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
     things(null);
   } else {
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, roof);
+    // (a home's roof has its edge of sheet metal, but not where the next home of a row stands against it)
+    if (house && details) coping(wallsOf(m, b).filter((e) => { const [x, , z] = e.w.at(e.L / 2, 0, 0.3); return !details.site?.taken?.(x, z, true); }), b.height, 0.1, b.trimColour ? house.trim : roofMetal(b.row ?? b.id));
     things(null);
   }
 }
