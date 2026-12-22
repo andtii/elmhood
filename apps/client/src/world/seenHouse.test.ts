@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
+import { STREET } from '../../../../packages/protocol/src/street.ts';
 import { shapeGround } from './ground/shape.ts';
 import { lookLoaders } from './tileIndex.ts';
 import { siteOf } from './site.ts';
@@ -117,6 +118,35 @@ describe('the garden before it', () => {
         expect(z('fence') - z('hedge')).toBeLessThan(1.2);
         expect(g.fences.find((f) => f.kind === 'fence' && f.laid)!.type).toBe('rails');
     });
+    it('lies along the street, wherever the front door is', () => {
+        const garden = { street: [{ fence: 0.9, m: 8 }, { path: 'slabs', m: 1.5 }, { drive: 'asphalt', m: 4 }] } as const, openings = { right: [{ at: 7, w: 0.9, h: 2, kind: 'door' }] } as const;
+        const { g, t } = plan(garden, { openings }), door = frontDoor(t.buildings[0]!, buildingFacade(t.buildings[0]!)!)!;
+        expect([door.x, Math.round(door.nx)]).toEqual([16, 1]);
+        const fence = g.fences.filter((f) => f.laid), drive = g.strips.filter((s) => s.kind === 'drive'), path = g.strips.filter((s) => s.laid && s.kind === 'path');
+        expect(fence.length).toBeGreaterThan(0);
+        expect(fence.every((f) => f.kind === 'fence' && f.pts.every((p) => p[1] > 21 && p[1] < 23))).toBe(true);
+        // the drive goes in beside the house as far as the door, the path from the door to the street, neither through the house
+        expect(Math.min(...drive.map((s) => s.a[1]))).toBeLessThan(door.z);
+        expect(drive.every((s) => s.b[1] > 23)).toBe(true);
+        expect(path[0]!.a).toEqual([door.x, door.z]);
+        expect(Math.max(...path.map((s) => s.b[1]))).toBeGreaterThan(23);
+        const near = siteOf(t).near(8, 8, 45);
+        for (const s of path) for (let k = 0.1; k <= 1; k += 0.1) expect(near.inHouse(s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k)).toBe(false);
+    });
+    it('has its stones and shrubs behind the pavement', () => {
+        const t = tile(seen({ garden: { street: [{ stones: 0.6, m: 1 }, { shrubs: 1, m: 1 }] } })), paved = { ...t, roads: t.roads.map((r) => ({ ...r, sidewalk: 'both' as const })) };
+        const out = (g: GenTile) => Math.max(...planGardens(g)[0]!.things.filter((q) => q.kind === 'stone' || (q.kind === 'bush' && q.z > 15)).map((q) => q.z));
+        expect(out(t)).toBeGreaterThan(21);
+        expect(out(paved)).toBeLessThan(23 - STREET.pavement);
+    });
+    it('ends at the side street of a corner', () => {
+        const t = tile(seen({ garden: { street: [{ fence: 0.9, m: 1 }] } })), side = { edge: 's', kind: 'residential', width: 6, pts: [[25, -90], [25, 26]] as XZ[], surface: 'asphalt' };
+        const far = (g: GenTile) => Math.max(...planGardens(g)[0]!.fences.filter((f) => f.laid).flatMap((f) => f.pts.map((p) => p[0])));
+        expect(far(t)).toBeGreaterThan(28);
+        const at = far({ ...t, roads: [...t.roads, side] });
+        expect(at).toBeGreaterThan(16);
+        expect(at).toBeLessThanOrEqual(22);
+    });
     it('begins at a turning circle where the street ends in one', () => {
         const t = tile(seen({ garden: { street: [{ wall: 0.4, colour: '#8d8a80', m: 1 }] } })), round = Array.from({ length: 24 }, (_, i): XZ => [8 + 6 * Math.cos((i * Math.PI) / 12), 26 + 6 * Math.sin((i * Math.PI) / 12)]);
         const at = (g: GenTile) => planGardens(g)[0]!.fences.filter((f) => f.laid && f.pts.every((p) => Math.abs(p[0] - 8) < 3.5)).flatMap((f) => f.pts.map((p) => p[1]));
@@ -125,10 +155,10 @@ describe('the garden before it', () => {
         expect(planGardens(t)[0]!.fences.find((f) => f.laid)!.colour).toBe('#8d8a80');
     });
     it('has nothing in it that was not seen, and what was seen where it was', () => {
-        const { g, t } = plan({ plants: [[-3, 2, 'thuja', 5.5], [2, 1, 'fruit', 4]] });
+        const { g, t } = plan({ plants: [[-3, 2, 'thuja', 5.5], [2, 1, 'fruit', 4], [5, 3, 'stone', 0.7]] });
         expect(g.fences.filter((f) => f.pts.some((p) => p[1] > 15))).toEqual([]);
         const front = g.things.filter((q) => q.z > 8);
-        expect(front.map((q) => [q.kind, Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10])).toEqual([['thuja', -3, 17], ['tree', 2, 16]]);
+        expect(front.map((q) => [q.kind, Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10])).toEqual([['thuja', -3, 17], ['tree', 2, 16], ['stone', 5, 18]]);
         expect(front[1]!.hint).toBe('o');
         // (the same house with nothing said has a garden of its own making)
         expect(planGardens({ ...t, buildings: [seen()] })[0]!.strips.some((s) => !s.laid)).toBe(true);

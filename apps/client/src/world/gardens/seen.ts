@@ -17,6 +17,7 @@ export function frontOf(b: GenBuilding, nx: number, nz: number): Front {
     };
 }
 
+type Sides = ReturnType<StreetSides['near']>;
 /** The street's edge before the plot: how far out it lies at each step along the front. */
 export type Frontage = { a0: number; a1: number; out(a: number): number };
 const STEP = 0.5, FAR = 26;
@@ -24,11 +25,13 @@ const STEP = 0.5, FAR = 26;
 const ASPHALT = /^(parking|bus_station)$/;
 
 /** Where the street runs before the house, as far to its sides as the plot goes; undefined where there is none. */
-export function frontage(f: Front, near: Site, ring: readonly XZ[]): Frontage | undefined {
+export function frontage(f: Front, near: Site, sides: Sides, ring: readonly XZ[]): Frontage | undefined {
     const at = new Map<number, number>();
     const look = (k: number) => {
         const [x, z] = f.at(k * STEP, 0.4);
         if (!inRing(ring, x, z)) return false;
+        // (beside the house: over into the side street, or its pavement, at a corner)
+        if ((k * STEP < 0 || k * STEP > f.wide) && (near.onRoad(x, z, 0) || sides.into(x, z, 0.2))) return false;
         for (let o = 0.4; o < FAR; o += 0.2) {
             const [px, pz] = f.at(k * STEP, o);
             if (near.inHouse(px, pz)) return false;
@@ -67,8 +70,8 @@ const TREES: Partial<Record<PlantKind, { hint: string; tall: number }>> = {
 const HIGH: Partial<Record<ThingKind, number>> = { bush: 0.95, thuja: 1, stone: 1, flowers: 0.3 };
 
 /** A thing `high` metres tall. */
-function thing(kind: PlantKind | 'stone', p: XZ, yaw: number, v: number, high?: number): Thing {
-    const tree = TREES[kind as PlantKind];
+function thing(kind: PlantKind, p: XZ, yaw: number, v: number, high?: number): Thing {
+    const tree = TREES[kind];
     if (tree) return { kind: 'tree', x: p[0], z: p[1], yaw, s: (high ?? 6) / tree.tall, v, hint: tree.hint };
     const k = kind as ThingKind;
     return { kind: k, x: p[0], z: p[1], yaw, s: high === undefined ? k === 'thuja' ? 4 : 1 : high / (HIGH[k] ?? high), v };
@@ -86,14 +89,18 @@ const UNDER = 0.4;
 export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[] };
 
 /** Lays out what `b.garden` says. `door`: the front door; `gate`: the middle before the garage's; `ring`: the plot, not cut at the street. */
-export function planSeen(b: GenBuilding, f: Front, door: XZ, gate: XZ | undefined, near: Site, sides: ReturnType<StreetSides['near']>, ring: readonly XZ[], r: (salt: string) => number): SeenPlan {
-    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), way = frontage(f, near, ring);
+export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number): SeenPlan {
+    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), way = frontage(f, near, sides, ring);
     const strip = (p: XZ, q: XZ, w: number, kind: Strip['kind'], paving: Paving) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.strips.push({ a: p, b: q, w, kind, v: 0, paving, laid: true }); };
+    /** So far in from the street's edge at `a`, and farther where its pavement is in the way of something `r` deep each way. */
+    const behind = (a: number, back: number, r: number): XZ => { while (back < 4 && sides.into(...f.at(a, way!.out(a) - back), r)) back += 0.2; return f.at(a, way!.out(a) - back); };
     const row = (kind: 'stone' | 'bush' | 'flowers', a0: number, a1: number, gap: number, high: number, back: number) => {
         const n = Math.max(1, Math.round((a1 - a0) / gap));
-        for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / n, k = r(`${kind}${a.toFixed(1)}`); out.things.push(thing(kind, f.at(a, way!.out(a) - back - 0.15 * k), yaw + (kind === 'stone' ? 6 * k : 0), k, (kind === 'flowers' ? Math.min(high, 0.36) : high) * (0.8 + 0.35 * k))); }
+        for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / n, k = r(`${kind}${a.toFixed(1)}`); out.things.push(thing(kind, behind(a, back + 0.15 * k, high / 2), yaw + (kind === 'stone' ? 6 * k : 0), k, (kind === 'flowers' ? Math.min(high, 0.36) : high) * (0.8 + 0.35 * k))); }
     };
-    const dA = f.a(door), dO = f.o(door), lanes: { a: number; o0: number; o1: number }[] = [];
+    // a door in a side wall: one goes a step out of it, then along the house
+    const beside = door.nx * f.nx + door.nz * f.nz < 0.7, step: XZ = beside ? [door.x + door.nx * 1.2, door.z + door.nz * 1.2] : [door.x, door.z];
+    const dA = f.a(step), dO = f.o(step), lanes: { a: number; o0: number; o1: number }[] = [];
     if (way) for (const { it, a0, a1 } of layStretches(seen.street ?? [], way.a0, way.a1, gate && f.a(gate))) {
         if (a1 - a0 < 0.3) continue;
         const line = barrier(it);
@@ -101,7 +108,7 @@ export function planSeen(b: GenBuilding, f: Front, door: XZ, gate: XZ | undefine
         const along = (line: NonNullable<ReturnType<typeof barrier>>, o: number) => {
             const thick = halfThick(line), n = Math.max(1, Math.ceil((a1 - a0) / 3));
             // off the street, and behind its pavement where it has one
-            const at = (a: number): XZ => { let back = thick + 0.25 + o; while (back < 4 && sides.into(...f.at(a, way.out(a) - back), thick)) back += 0.2; return f.at(a, way.out(a) - back); };
+            const at = (a: number) => behind(a, thick + 0.25 + o, thick);
             for (let i = 0; i < n; i++) out.fences.push({ ...line, laid: true, v: r('fv'), pts: [at(a0 + ((a1 - a0) * i) / n), at(a0 + ((a1 - a0) * (i + 1)) / n)] });
         };
         if (line) along(line, 0);
@@ -117,15 +124,16 @@ export function planSeen(b: GenBuilding, f: Front, door: XZ, gate: XZ | undefine
                 let o = top;
                 const last = it.deep !== undefined ? top - it.deep : -Infinity, inside = () => near.inHouse(...f.at(a, o - 0.2));
                 while (o > Math.max(last, -40) && !inside()) o -= 0.2;
-                // (a lane that goes by the house stops beside its front)
-                if (it.deep === undefined && o <= -39) o = Math.min(top - 1, -1);
+                // (a lane that goes by the house stops beside its front, or at the door in that side; what stands behind the plot is a neighbour's)
+                if (it.deep === undefined && (o <= -39 || !inRing(ring, ...f.at(a, o)))) o = Math.min(top - 1, beside && a < 0 === dA < 0 && (a < 0 || a > f.wide) ? dO - 1 : -1);
                 lanes.push({ a, o0: o, o1: top });
                 strip(f.at(a, o), f.at(a, top + UNDER), w + 0.04, 'drive', it.drive);
             }
         } else if ('path' in it) {
             const a = (a0 + a1) / 2, w = Math.min(1.6, Math.max(1, it.m)), from = f.at(a, way.out(a) + UNDER);
+            if (beside) strip([door.x, door.z], step, w, 'path', it.path);
             if (Math.abs(a - dA) < 0.8) strip(f.at(dA, dO), from, w, 'path', it.path);
-            else { const o = Math.min(way.out(a) - 0.8, dO + 1.2); strip(f.at(dA, dO), f.at(dA, o), w, 'path', it.path); strip(f.at(dA, o), f.at(a, o), w, 'path', it.path); strip(f.at(a, o), from, w, 'path', it.path); }
+            else { const o = Math.min(way.out(a) - 0.8, beside ? 1.2 : dO + 1.2); strip(f.at(dA, dO), f.at(dA, o), w, 'path', it.path); strip(f.at(dA, o), f.at(a, o), w, 'path', it.path); strip(f.at(a, o), from, w, 'path', it.path); }
         }
     }
     // a walk along the house from the door to the drive

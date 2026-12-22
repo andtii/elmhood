@@ -17,7 +17,7 @@ export type Stretch = { m: number } & (
   /** lawn, open to the street */
   | { open: true });
 
-export type PlantKind = 'fruit' | 'leafy' | 'birch' | 'spruce' | 'pine' | 'thuja' | 'bush' | 'flowers' | 'bins' | 'shed' | 'mailbox' | 'mailboxes';
+export type PlantKind = 'fruit' | 'leafy' | 'birch' | 'spruce' | 'pine' | 'thuja' | 'bush' | 'flowers' | 'bins' | 'shed' | 'mailbox' | 'mailboxes' | 'stone';
 
 /** Something that stands there: metres from the house's left corner along its front (as seen from the street), metres out from
  *  its front wall (the farthest out), what, and how high it is (m). */
