@@ -1,5 +1,5 @@
-// Hand-placed things for tile -1_-1: on Hallandsvägen's bridge, the screens over the railway and the
-// signs that warn of the roundabout where it comes down. The bridge is the client's (world/ground/
+// Hand-placed things for tile -1_-1: what stands along IKEAgatan (ikeagatan.ts), and on Hallandsvägen's
+// bridge the screens over the railway and the signs that warn of the roundabout where it comes down. The bridge is the client's (world/ground/
 // deck.ts). See refs.md.
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
@@ -9,10 +9,12 @@ import { LocalFrame, MeshBuilder, bar, frameBox, type V3, type Yard } from '@elm
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { against } from '../-2_+0/road.ts';
+import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
+import { ikeagatan } from './ikeagatan.ts';
 import { bridgeScreens } from './screens.ts';
 
 export default component<TileLayerProps>((ctx) => {
-    const { heightAt, tile } = ctx.props;
+    const { heightAt, topAt, tile } = ctx.props;
     const root = new Group();
     root.name = 'hallandsbron';
     const b: Yard = { m: new MeshBuilder(), solid: new MeshBuilder(), y: heightAt, month: Number(environment.date.slice(5, 7)) };
@@ -22,12 +24,13 @@ export default component<TileLayerProps>((ctx) => {
     roundaboutAhead(b, deckPoint(HALLANDSBRON, -233.5, 0));
     const lamp = tile.props.find((p) => p.id === 'lamp-w5667991:0-0');
     if (lamp) roundaboutAhead(b, lamp.p, true);
+    const trees = buildTrees(tile, ikeagatan({ ...b, y: topAt }));
     const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: DoubleSide });
     const mesh = new Mesh(geo, mat), collider = b.solid.trimesh();
     mesh.castShadow = mesh.receiveShadow = true;
-    root.add(mesh, screens.object);
+    root.add(mesh, screens.object, ...(trees ? [trees.object] : []));
 
-    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); screens.dispose(); });
+    ctx.onUnmounted(() => { geo.dispose(); mat.dispose(); screens.dispose(); trees?.dispose(); });
     return () => (
         <group>
             <primitive object={root} />
