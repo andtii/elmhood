@@ -172,8 +172,8 @@ describe('gardens', () => {
             }
         });
         expect(bad).toEqual([]);
-        // (a shed right against the door leaves no room for one)
-        expect(without / doors).toBeLessThan(0.033);
+        // (a house right against the door leaves no room for one)
+        expect(without / doors).toBeLessThan(0.012);
     });
     it('where the steps go down along the wall the path begins at their foot, with no hedge or fence before it', () => {
         const bad: string[] = [];
