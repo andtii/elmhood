@@ -31,6 +31,7 @@ export default look({
         k.each((n) => { const s = n.on('lift'), up = s >= 0 && n.on('lift:end') < 0 && n.since >= 0; cage.position.y = up && n.ball.y < 4.92 ? n.ball.z : Math.max(0, cage.position.y - n.dt * 0.6); });
         k.when('pad', (e) => k.fx.ring(k.at(e.x, e.y, 0.02), '#8affd0', 0.4));
         k.glow.add(new T.CylinderGeometry(0.12, 0.12, 0.01, 24), '#5ae0b0', k.at(-1.1, 6.2, 0.006));
+        k.pool(...k.hole.cup, 0.7, '#ffd98a', 'top');
         const edge = k.bulbs(k.row([[-0.1, 5.4], [1.4, 5.4]], 0.12, 0.01, 'top'), { how: 'run', colours: ['#ffb85a', '#ff7aa8'] });
         k.when('cup', (e) => { edge.how = 'blink'; k.fx.crumbs(k.at(e.x, e.y, e.z + 0.05), { colours: ['#ffffff', '#ffe08a', '#ff9ac4'], n: 60, speed: 2.4 }); k.fx.shake(0.4); });
         k.mover(0, (m, _g, mv) => { m.block('#3a6ad0', [0, 0.09, 0], [2 * mv.len, 0.1, 2 * mv.r]); m.add(new T.CylinderGeometry(0.035, 0.035, 0.35, 12), '#ffd76a', [0, 0.175, 0]); });

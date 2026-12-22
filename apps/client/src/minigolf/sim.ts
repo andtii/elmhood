@@ -15,7 +15,8 @@ export const POST_H = 0.2, MOVER_H = 0.35;
 
 const DT = 1 / 240;
 /** Slowing (m/s²) on felt, sand, snow and ice. */
-const FELT = 0.5, SAND = 2.6, SNOW = 1.7, ICE = 0.12;
+export const FELT = 0.5;
+const SAND = 2.6, SNOW = 1.7, ICE = 0.12;
 /** How soon a disc that turns takes the ball along (1/s), and how it falls away from its middle to its rim (m/s²), so nobody goes round for ever. */
 const GRIP = 2.5, CROWN = 0.7;
 /** Gravity in the air, and what a rolling ball feels of it on a slope (5/7). */
@@ -57,7 +58,7 @@ export type Shot = {
 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const inBox = (b: [number, number, number, number], x: number, y: number) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+export const inBox = (b: [number, number, number, number], x: number, y: number) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 const inZone = (z: Zone, x: number, y: number) => {
     if ('box' in z && z.box) return inBox(z.box, x, y);
     if ('c' in z && z.c) { const dx = x - z.c[0], dy = y - z.c[1]; return dx * dx + dy * dy <= z.c[2] * z.c[2]; }

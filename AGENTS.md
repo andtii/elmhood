@@ -1336,7 +1336,6 @@ Design and stages: `docs/design/friends.md`. Built so far: stage 1, friends betw
 - **A lie's state** (`s`, on the hit, the rest and the card): which floor the ball lies on and which switches it has set off that stay set (`stateOf` in `sim.ts`); missing is 0. A ball that lies where a hole made anew has no floor is putted from the tee (`lost`).
 - **What moves** runs on the shared clock (`serverNow()`, seconds of the day), and everything the ball sets off follows from the putt alone, so everyone sees the same and the ball meets what is drawn. While a putt is played back the hole goes by the ball's own time (slow in the big moment), then catches up with the clock; a putt is hit by the hole's clock as one sees it. Never chance or a page's own time in anything that decides where the ball goes.
 - **The ball is always seen**: a ride has no way to hide it. Less motion asked for: no slow parts, no flight over the hole, no camera moves, and the view from above.
-- Hole 3 (Platta paket) is flat-pack boxes in blue and yellow: no shop's name, logo or downloaded models.
 - Dev: `window.__minigolf` in dev builds (`mini`, `miniCard`, `quit`, `move`, `hit`, `auto` plays my turn on the hole by the solver). The board's `games.json` is the tile lane's: for a try, put one in `town/tiles/+4_+0/` (never committed from a core branch).
 
 ## 41. Wishes and news (core area `wishes`)

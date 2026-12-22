@@ -95,6 +95,12 @@ describe('floors that lean, rock, and come and go', () => {
         const w = { ...h, winds: true };
         expect(setup(w, 0, 0.5).aim).toBeCloseTo(0, 6);
         expect(setup(w, 0, 3).aim).toBeCloseTo(Math.PI / 2, 6); expect(setup(w, 1.6, 3).aim).toBeCloseTo(0, 6);
+        // a bridge that has come down and stays is the way: straight over it to the cup
+        const b: Hole = { ...w, keeps: ['b'], decks: [...w.decks!, { id: 'b', ring: [[0.3, 2.7], [1.9, 5.3], [1.3, 6.3], [-0.5, 3.6]], when: { on: 'b' } }] };
+        expect(setup(b, 0, 3).aim).toBeCloseTo(Math.PI / 2, 6); expect(setup(b, 0, 3, 64).aim).toBeCloseTo(Math.atan2(1.6, 3), 6);
+        // a conveyor against it counts too; a cup in a hollow is no reason to hit softer
+        const c: Hole = { ...w, line: [[0, 0.5], [0, 6]], cup: [0, 6], tee: [0, 0.2], decks: [{ id: 'a', ring: lane([[0, 0], [0, 7]], 0.45), zones: [{ k: 'boost', box: [-1, 2, 1, 2.6], ax: 0, ay: -0.8 }, { k: 'funnel', c: [0, 6, 0.6], h: 0.08 }] }] };
+        for (const y of [1, 3.5]) { const q = setup(c, 0, y); expect(shoot(c, 0, y, q.aim, speedOf(q.power), 0).holed, `from ${y}`).toBe(true); }
         // from below the slope the strength it suggests takes the ball up
         const s = setup(w, 1.6, 3.4); expect(shoot(w, 1.6, 3.4, s.aim, speedOf(s.power), 0).holed).toBe(true);
     });
