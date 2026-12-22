@@ -76,6 +76,9 @@ export type TileLook = {
   /** painted boards over the ground floor's brick or render, '#rrggbb': the upper storey of a house of two, and the gables
    *  (only the gables: `gable`) */
   upper?: string;
+  /** they begin so high over the ground in front (m): boards from the window sills up, a light band under the eaves. Said together with
+   *  `openings` or `eaves`, which lay the floor by that ground */
+  upperFrom?: number;
   /** how many roof windows (takfönster), in the slope towards the street; where a gable stands there, in the right one */
   roofWindows?: number;
   /** they are in another slope, as seen from the street */
@@ -178,6 +181,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.garageDoors) o.garageDoors = l.garageDoors;
     if (l.carport) o.carport = l.carport;
     if (l.upper) o.upperColour = l.upper;
+    if (l.upperFrom !== undefined) o.upperFrom = l.upperFrom;
     if (l.roofWindows) o.roofWindows = l.roofWindows;
     if (l.roofWindowSide) o.roofWindowSide = l.roofWindowSide;
     if (l.balcony) o.balconyColour = l.balcony;

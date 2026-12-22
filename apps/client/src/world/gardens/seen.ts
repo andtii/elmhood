@@ -20,6 +20,8 @@ export function frontOf(b: GenBuilding, nx: number, nz: number): Front {
 /** The street's edge before the plot: how far out it lies at each step along the front. */
 export type Frontage = { a0: number; a1: number; out(a: number): number };
 const STEP = 0.5, FAR = 26;
+/** Asphalt that is no road: a street's turning circle, a car park. */
+const ASPHALT = /^(parking|bus_station)$/;
 
 /** Where the street runs before the house, as far to its sides as the plot goes; undefined where there is none. */
 export function frontage(f: Front, near: Site, ring: readonly XZ[]): Frontage | undefined {
@@ -30,7 +32,7 @@ export function frontage(f: Front, near: Site, ring: readonly XZ[]): Frontage | 
         for (let o = 0.4; o < FAR; o += 0.2) {
             const [px, pz] = f.at(k * STEP, o);
             if (near.inHouse(px, pz)) return false;
-            if (near.onRoad(px, pz, 0)) { at.set(k, o); return true; }
+            if (near.onRoad(px, pz, 0) || near.onArea(px, pz, ASPHALT)) { at.set(k, o); return true; }
         }
         return false;
     };
@@ -74,7 +76,7 @@ function thing(kind: PlantKind | 'stone', p: XZ, yaw: number, v: number, high?: 
 
 /** The barrier a stretch or a side is; null when it is none that is drawn as one. */
 const barrier = (s: Boundary | Stretch): Omit<GardenFence, 'pts' | 'v'> | null =>
-    'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.rails && 'rails' } : 'wall' in s ? { kind: 'wall', h: s.wall } : null;
+    'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.rails && 'rails' } : 'wall' in s ? { kind: 'wall', h: s.wall, colour: s.colour } : null;
 
 /** So wide is each lane of a paved forecourt at most: a wide strip in one doesn't follow the ground (m). */
 const LANE = 2.6;

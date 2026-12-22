@@ -123,7 +123,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             }
         } else { // wall, retaining_wall
             const brick = b.material === 'brick', wooden = b.material === 'wood';
-            const base = brick ? paint(picked(0.03, 0.42, 0.42)) : wooden ? paint(picked(0.07, 0.3, 0.38)) : b.kind === 'retaining_wall' ? hsl(0.1, 0.04, 0.6) : hsl(0.08, 0.06, 0.55 + r() * 0.12);
+            const base = b.colour ? hex(b.colour) : brick ? paint(picked(0.03, 0.42, 0.42)) : wooden ? paint(picked(0.07, 0.3, 0.38)) : b.kind === 'retaining_wall' ? hsl(0.1, 0.04, 0.6) : hsl(0.08, 0.06, 0.55 + r() * 0.12);
             const hw = wooden ? 0.05 : b.kind === 'retaining_wall' ? 0.2 : 0.18;
             for (const [a, c] of pieces(b.pts, 1.6)) {
                 const ya = H(a), yc = H(c);

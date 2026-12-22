@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { StreetGround } from '@elmhood/protocol';
 import { signs, type SignInput } from './signs.ts';
+import { TURNING_CIRCLES } from './area-fixes.ts';
 import { holds } from './streets.ts';
 import type { OsmWay, XZ } from './osm.ts';
 import type { RoadEdge, RoadGraph } from './roads.ts';
@@ -61,4 +62,16 @@ test('no sign stands in a road or on top of another', () => {
   const { list, ground } = build(TEE, { standing: [[4.25, 4.5]] });
   for (const s of list) assert.ok(ground.ok(...s.p, { crossingOk: true }), `${s.p}`);
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) assert.ok(Math.hypot(list[i].p[0] - list[j].p[0], list[i].p[1] - list[j].p[1]) >= 0.8);
+});
+
+test('a foot path\'s sign stands where the path leaves the street, or the turning circle at its end', () => {
+  const at = (x: number, z: number) => {
+    const { list } = build([edge('s:0', 'n', 'x', 'residential', [[x, z - 80], [x, z]]), edge('p:0', 'x', 's', 'path', [[x, z], [x, z + 60]], { drivable: false, width: 1.5 })],
+      { ways: [way('p', { highway: 'cycleway' })] });
+    const s = list.find((q) => 's' in q && q.s[0] === 'shared');
+    return s && s.p[1] - z;
+  };
+  assert.ok(Math.abs(at(5000, 5000)! - 5.85) < 0.5);
+  const ring = TURNING_CIRCLES[0].ring, x = -1548.5, z = 1221.4;   // Hökstigen's end
+  assert.ok(at(x, z)! > Math.max(...ring.map((p) => p[1])) - z);
 });

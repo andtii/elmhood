@@ -6,6 +6,7 @@
 // from the car park by platform 1 to the east island and from the entry lane down to the mapped
 // grass), not traced from imagery. Each entry says where it was seen.
 import type { XZ } from './osm.ts';
+import { r2 } from '../../../packages/protocol/src/num.ts';
 import { HALLANDSVAGEN, HALLANDSVAGEN_LAMPS, HALLANDSVAGEN_RAILS } from './hallandsvagen.ts';
 
 export type AreaFix = {
@@ -29,6 +30,16 @@ const ISLAND_EC: XZ[] = [[48.5, 11.8], [53, 12.1], [49.1, 24.2], [45.1, 23.4]];
 const ISLAND_FD: XZ[] = [[43.7, 31.8], [48.6, 31.3], [45.1, 41.9], [40, 43.3]];
 // its east side is the kerb of bays G and H (OSM's bus platforms w1428080599 and w1428080598)
 const SHELTER: XZ[] = [[24.8, 20.2], [17.2, 65.7], [23.9, 66.8], [27.8, 54.5], [30.9, 38.1], [32.1, 28.5], [36.4, 12.6], [33.4, 12.2], [30.6, 20.8]];
+
+/** A round piece of asphalt. */
+const circle = (x: number, z: number, r: number, n = 24): XZ[] => Array.from({ length: n }, (_, i): XZ => [r2(x + r * Math.cos((2 * Math.PI * i) / n)), r2(z + r * Math.sin((2 * Math.PI * i) / n))]);
+
+/** Streets that end in a turning circle, where OSM's line just stops. */
+const TURNING = 'asphalt some 18 to 20 m across at its south end, without a kerb, a path going on from it (where its middle is, is a guess)';
+export const TURNING_CIRCLES: AreaFix[] = [
+  { id: 'fix:hokstigen-turning', kind: 'parking', ring: circle(-1549.5, 1221, 9.5), seen: `Street View, Hökstigen (June 2011): ${TURNING}` },
+  { id: 'fix:ugglestigen-turning', kind: 'parking', ring: circle(-1443.5, 1238.5, 9.5), seen: `Street View, Ugglestigen (June 2011): ${TURNING}` },
+];
 
 export const AREA_FIXES: AreaFix[] = [
   {
@@ -55,6 +66,7 @@ export const AREA_FIXES: AreaFix[] = [
   { id: 'fix:bus-island-ec', kind: 'paved', ring: ISLAND_EC, seen: SEEN },
   { id: 'fix:bus-island-fd', kind: 'paved', ring: ISLAND_FD, seen: SEEN },
   { id: 'fix:bus-shelter-island', kind: 'paved', ring: SHELTER, seen: SEEN },
+  ...TURNING_CIRCLES,
   ...roundabout(),
   ...HALLANDSVAGEN,
   ...ikeagatan(),
@@ -173,12 +185,20 @@ const RED_FENCE = 'Street View, Hantverksgatan (May 2026): dark red wooden fence
 export const BARRIER_COLOURS: Record<string, { colour: string; seen: string }> = Object.fromEntries(
   ['w1421700844', 'w1421700846', 'w1421700847'].map((id) => [id, { colour: '#7a2a22', seen: RED_FENCE }]));
 export const LAMPS_LEFT_OUT: Record<string, string> = { 'lamp-w388796662:1-0': ROUNDABOUT_LAMPS, 'lamp-w388796663:0-0': ROUNDABOUT_LAMPS };
+/** The side of its street the lamps stand on, by OSM way, where it was seen: a street without a line gets one by its id. */
+export const LAMP_SIDES: Record<string, { side: 'north' | 'east' | 'south' | 'west'; seen: string }> = {
+  w70376127: { side: 'east', seen: 'Street View, Hökstigen (June 2011): five lamps, all on the east side' },
+  w70376128: { side: 'east', seen: 'Street View, Falkstigen (May 2026)' },
+  w70376126: { side: 'east', seen: 'Street View, Ugglestigen (June 2011): all that could be seen are on the east side' },
+};
 export type LampFix = { id: string; p: XZ; a: number; h: number; seen: string };
 export const LAMP_FIXES: LampFix[] = [
   { id: 'fix:lamp-roundabout-e', p: [202.6, 146.4], a: -1.571, h: 9, seen: ROUNDABOUT_LAMPS },
   { id: 'fix:lamp-roundabout-n', p: [184.6, 121.6], a: 0, h: 9, seen: ROUNDABOUT_LAMPS },
   { id: 'fix:lamp-roundabout-s', p: [175.6, 166], a: 3.142, h: 9, seen: ROUNDABOUT_LAMPS },
   { id: 'fix:lamp-roundabout-w', p: [160.4, 136.2], a: 1.571, h: 9, seen: ROUNDABOUT_LAMPS },
+  { id: 'fix:lamp-hokstigen-turning', p: [-1544.3, 1230], a: -2.61, h: 6, seen: LAMP_SIDES.w70376127!.seen },
+  { id: 'fix:lamp-ugglestigen-turning', p: [-1436.2, 1245.8], a: -2.36, h: 6, seen: LAMP_SIDES.w70376126!.seen },
   ...HALLANDSVAGEN_LAMPS,
 ];
 

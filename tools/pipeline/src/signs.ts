@@ -3,6 +3,8 @@
 // streets, foot and cycle paths, car parks, the town's limits, and the streets' names.
 // Pure (no I/O): build-streets.ts writes them into town/tiles/<id>/streets.gen.json.
 import { StreetGround } from '@elmhood/protocol';
+import { inRing } from '../../../packages/protocol/src/ring.ts';
+import { TURNING_CIRCLES } from './area-fixes.ts';
 import type { OsmArea, OsmPoint, OsmWay, XZ } from './osm.ts';
 import type { RoadEdge, RoadGraph } from './roads.ts';
 import { along, lengthOf, project, yawOf, RANK, type Bays, type Hold } from './streets.ts';
@@ -106,7 +108,11 @@ export function signs(input: SignInput): Sign[] {
     for (const e of list) {
       const t = tags.get(e.way), L = lengthOf(e.pts);
       if (!t || L < 25 || !(t.highway === 'cycleway' || t.bicycle === 'designated')) continue;
-      const q = along(outward(e, n), Math.max(...road.map((o) => o.width / 2)) + 2.6), off = e.width / 2 + 0.5;
+      // (from a turning circle: where the path leaves it)
+      const way = outward(e, n), round = TURNING_CIRCLES.find((a) => inRing(a.ring, way[0][0], way[0][1]));
+      let from = Math.max(...road.map((o) => o.width / 2));
+      while (round && from < L - 4 && inRing(round.ring, ...along(way, from).p)) from += 0.5;
+      const q = along(way, from + 2.6), off = e.width / 2 + 0.5;
       const p = stand([q.p[0] - q.tz * off, q.p[1] + q.tx * off], q.tx, q.tz);
       if (p) out.push({ p, a: yawOf(-q.tx, -q.tz), s: [t.segregated === 'yes' ? 'divided' : 'shared'] });
     }

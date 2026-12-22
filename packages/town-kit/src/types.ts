@@ -38,7 +38,7 @@ export type GenBuilding = {
   garageDoor?: string; garageSide?: 'left' | 'right'; bayWindow?: boolean; gableColour?: string;
   /** from the tile's looks.ts: two garage doors or a wide one; a carport at the house's end or in the wing (house-extras.ts); boards
    *  in this colour over the ground floor's brick; roof windows and in which slope; a balcony with a railing of this colour */
-  garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; upperColour?: string;
+  garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; upperColour?: string; /** they begin so high over the ground in front (m) */ upperFrom?: number;
   roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string;
   /** from the tile's looks.ts: the openings of the walls that were seen (seen-walls.ts), battens on the walls and a board along the
    *  eaves in these colours, and the end of the house that has a flat roof, `w` m of it */

@@ -203,7 +203,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   }
   // painted boards over the ground floor: from the upper storey, or over the windows of a single tall one
   if (house && b.upperColour) {
-    const y = levels > 1 ? f.levelHeight : 2.55;
+    const y = b.upperFrom !== undefined ? b.upperFrom + (b.foot ?? 0) : levels > 1 ? f.levelHeight : 2.55;
     if (b.height - y > 0.7) f.upper = { y, colour: new Color(b.upperColour), style: boardStyle(b) };
   }
   if (house && b.openings) {
