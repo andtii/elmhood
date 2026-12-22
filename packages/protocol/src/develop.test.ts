@@ -259,6 +259,17 @@ test('planning: only a wish from Idéväggen (a note, or a part of one), and bac
     assert.equal((await cards()).find((c) => c.n === 4)!.planned, true);
 });
 
+test('an open pull request can be assigned as an issue can, and the board shows whom to; a closed one can\'t', async () => {
+    const w = await world([issue(9, 'x', { pull_request: {} }), issue(8, 'Gammal', { pull_request: {}, state: 'closed' })]);
+    await w.player('Bo', 'account', 'admin');
+    const anna = await w.player('Anna', 'account', 'admin');
+    assert.equal((await anna.post('/assign', { n: 9, pid: 'p_Bo' })).status, 200);
+    assert.equal((await anna.post('/assign', { n: 8, pid: 'p_Bo' })).status, 404);
+    assert.equal((await anna.post('/move', { n: 9, to: 'done' })).status, 404);         // a pull request isn't moved from here
+    const v = await (await anna.get()).json() as DevelopView;
+    assert.deepEqual(v.pulls.map((p) => [p.n, p.to?.name, p.issues]), [[9, 'Bo', [1]]]);  // "Önskan: #1"
+});
+
 test('assigning: only to admins, a mail and a notice in the game for them alone', async () => {
     const w = await world();
     await w.player('Bo', 'account', 'admin');

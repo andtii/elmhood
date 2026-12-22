@@ -37,7 +37,12 @@ export function sampleGitHub(): GitHub {
         canWrite: true,
         files: async (n) => prFiles[n] ?? [],
         pulls: async () => pulls,
-        issue: async (n) => { const i = find(n); return i && { ...i, labels: [...i.labels] }; },
+        // GitHub answers for a pull request's number too, as an issue that is one
+        issue: async (n) => {
+            const i = find(n), p = pulls.find((x) => x.number === n);
+            if (i) return { ...i, labels: [...i.labels] };
+            return p ? { number: n, title: p.title, state: 'open', body: p.body, html_url: p.html_url, created_at: day(3), updated_at: day(1), labels: [], pull_request: {} } : null;
+        },
         comments: async (n) => comments.get(n) ?? [],
         async labels(n, add, remove) {
             const i = find(n)!;

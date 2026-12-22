@@ -4,11 +4,13 @@ Asked for by the owner in December 2026: a board of our own, like a simple Jira 
 
 ## What it shows
 
-- **Cards:** every issue (not pull requests), newest changed first, at most 300.
+- **Cards:** every issue, epics included, and every open pull request, all the same kind of card, newest changed first, at most 300 issues. An epic's card also shows how far it has come (a bar, done of all, its issues and pull requests); a pull request's says whether it is a draft, its epic and the issues it names.
 - **Work types:** Epic, Story and Bugg. A label (`epic`, `story`, `bug` or `bugg`) decides; without one the type is guessed: an **epic** when other issues say they are part of it ("Del av #12" or "Önskat i #12" on a line of their own) or its text has three or more tasks (`- [ ]`); a **bug** when it says something is wrong ("fungerar inte", "kraschar", "laddar inte", "fel" …); otherwise a **story**. A guessed type is marked as guessed, and choosing a type puts its label on the issue.
 - **Categories** from the words of the title (counted twice) and the text: Världen och husen, Spel och lekar, Tåg bussar och bilar, Natur och djur, Ljud och musik, Figurer och kläder, Mobil och kontroller, Konton och chatt, Övrigt.
 - **Columns:** Klart when the issue is closed or released (`klar`); Pågår when it has the label `pågår` or `claude`, or an open pull request names `#n`; else Backlog. Moving a card changes the label `pågår` and closes or reopens the issue. GitHub stays the state: the board writes nothing of its own about an issue but who it is assigned to.
-- Filters by type, category, who it is assigned to, and words or a number. On a phone one column at a time.
+- **Pull requests** stand in Pågår while they are open, and leave the board when they are merged or closed: their column follows GitHub and isn't moved from here. They are assigned as issues are (an open pull request's number is accepted by `/assign`), and their card opens a panel with their epic, the issues they name and whom they are assigned to. The page Pull requests (`#pull-requests`) is the same board with only them.
+- **Dragging:** a card is dragged to another column and moved there, as Kolumn in its panel does (`drag.ts`, its gesture pure and tested). With a mouse it lifts once it has moved a few pixels; with a finger (an iPad) once it is held still for a moment, so a swipe still scrolls. A press that never became a drag opens the card. Pull requests aren't dragged, and nothing is without the GitHub token.
+- Filters by type (Epic, Story, Bugg or Pull requests), category, epic, who it is assigned to, and words or a number. On a phone one column at a time.
 
 ## Epics
 
@@ -87,6 +89,8 @@ Until `DEVELOP_GITHUB_TOKEN` is set the board still shows everything: the Worker
 
 ## Pull requests on the board
 
+![Issues, epics and pull requests on one board; a card being dragged to Pågår](develop-tavla.jpg)
+
 ![An epic with its pull requests](develop-prs.jpg)
 
-Every open pull request is shown on its epic (`pullCards`), by the rules of the workflow above: its own line `Del av #n`, else an issue it names (an epic, or part of one), else its files (asked for only then, and kept by the pull request's head). The epic's card counts them, its detail lists them with how each was found, and the ones without an epic are listed under the board. The board doesn't write anything for this.
+Every open pull request is shown on its epic (`pullCards`), by the rules of the workflow above: its own line `Del av #n`, else an issue it names (an epic, or part of one), else its files (asked for only then, and kept by the pull request's head). The epic's card counts them, its detail lists them with how each was found, and each is a card of its own on the board ("Utan epic" in the epic filter finds those without one). The board doesn't write anything for this.
