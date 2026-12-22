@@ -1,11 +1,11 @@
 // A lane out of doors: short mown grass in stripes on the hills sim.ts rolls the ball over, a timber edge
 // round it, the cup cut down into the turf with its flag, the tee's mat and the sign.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector2 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector2, Vector4 } from 'three';
 import { outsideDist } from '../../../../../../packages/protocol/src/segment.ts';
 import type { Hole, P2 } from '../../course.ts';
 import { CUP_R, WALL_H, WALL_W } from '../../sim.ts';
 import { heightOf, ringsOf, zonesOf } from '../floor.ts';
-import { GOAL, LAKE, RAIL, SOMMAR, STORE } from '../holes.ts';
+import { GOAL, LAKE, MILL, RAIL, SOMMAR, STORE } from '../holes.ts';
 import { groundAt, PLACES } from '../land.ts';
 import { oneMesh, type Models } from '../models.ts';
 import { BUMP, modelMat, patch } from './mats.ts';
@@ -67,8 +67,8 @@ const LINES = /* glsl */ `{ vec2 q = vec2(abs(lp.x), ${GOAL.y.toFixed(3)} - lp.y
 export function makeLane(i: number, models: Models, layers: number) {
     const h = PLACES[i]!, hole = SOMMAR[i]!, root = new Group(); root.position.set(h.x, h.y, h.z); root.rotation.y = h.yaw;
     // indoors the lane is a concrete floor; what differs from lane to lane and layer to layer are numbers, so that all share a program or two
-    const lawn = hole.theme === 'football' ? LAWN + LINES : LAWN, roofed = hole.theme === 'store', kind = lawn === LAWN ? 'lawn' : 'pitch', cup = 'uniform vec2 uCup, uRoof; uniform float uUp;\n#define INDOORS (vLane.y > uRoof.x && vLane.y < uRoof.y)', head = 'uniform float uUp; varying vec2 vLane;',
-        numbers = (up: number) => ({ uCup: { value: new Vector2(...hole.cup) }, uRoof: { value: roofed ? new Vector2(STORE.y0, STORE.y1) : new Vector2() }, uUp: { value: up } }), begin = 'vLane = vec2(position.x, -position.z);', g = turf(hole);
+    const lawn = hole.theme === 'football' ? LAWN + LINES : LAWN, roofed = hole.theme === 'store', kind = lawn === LAWN ? 'lawn' : 'pitch', cup = 'uniform vec2 uCup, uRoof; uniform float uUp;\n#define INDOORS (vLane.y > uRoof.x && vLane.y < uRoof.y)\nuniform vec4 uBelts;\n#define BELT ((vLane.y > uBelts.x && vLane.y < uBelts.y) || (vLane.y > uBelts.z && vLane.y < uBelts.w))', head = 'uniform float uUp; varying vec2 vLane;',
+        numbers = (up: number) => ({ uCup: { value: new Vector2(...hole.cup) }, uRoof: { value: roofed ? new Vector2(STORE.y0, STORE.y1) : new Vector2() }, uUp: { value: up }, uBelts: { value: hole.theme === 'mill' ? new Vector4(MILL.belts[0][1], MILL.belts[0][3], MILL.belts[1][1], MILL.belts[1][3]) : new Vector4() } }), begin = 'vLane = vec2(position.x, -position.z);', g = turf(hole);
     const base = new Mesh(g, patch(new MeshStandardMaterial({ roughness: 0.9 }), `sommar-turf-${kind}-${layers ? 1 : 0}`, { head, begin, uniforms: numbers(0), pars: `varying vec2 vLane;\n${cup}`, colour: `${lawn} diffuseColor.rgb *= mix(${layers ? '0.62' : '0.95'}, 0.95, smoothstep(2.0, 5.2, far)) * (0.85 + 0.3 * n3); if (INDOORS) ${CONCRETE('lp')}` }));
     base.receiveShadow = true; root.add(base);
     // the grass itself: layers over each other, in which fewer and fewer blades reach up
@@ -76,7 +76,7 @@ export function makeLane(i: number, models: Models, layers: number) {
         const up = k / layers, mat = patch(new MeshStandardMaterial({ roughness: 0.75 }), `sommar-blade-${kind}`, {
             uniforms: numbers(up),
             head, begin: `vLane = vec2(position.x, -position.z); transformed.y += 0.0085 * uUp; transformed.x += 0.0022 * uUp * uUp * sin(uTime * 2.0 + position.z * 3.0);`, pars: `varying vec2 vLane;\n${cup}`,
-            colour: `${lawn} { if (far > 5.5 || INDOORS) discard; vec2 c = lp * 260.0, id = floor(c); float a = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), b = fract(a * 57.31); vec2 o = fract(c) - 0.5 - (vec2(a, b) - 0.5) * 0.5; if (a * smoothstep(5.6, 2.6, far) < uUp * 0.92 || length(o) > 0.62 - 0.38 * uUp) discard; diffuseColor.rgb *= (0.66 + 0.62 * uUp) * (0.8 + 0.4 * b); }`,
+            colour: `${lawn} { if (far > 5.5 || INDOORS || BELT) discard; vec2 c = lp * 260.0, id = floor(c); float a = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), b = fract(a * 57.31); vec2 o = fract(c) - 0.5 - (vec2(a, b) - 0.5) * 0.5; if (a * smoothstep(5.6, 2.6, far) < uUp * 0.92 || length(o) > 0.62 - 0.38 * uUp) discard; diffuseColor.rgb *= (0.66 + 0.62 * uUp) * (0.8 + 0.4 * b); }`,
         });
         const m = new Mesh(g, mat); m.receiveShadow = true; root.add(m);
     }

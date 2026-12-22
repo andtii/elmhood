@@ -3,7 +3,7 @@ import { edges } from '../holes/check.ts';
 import { clockOn, moverAt, onLane, shoot, speedOf } from '../sim.ts';
 import { solve } from '../solve.ts';
 import { address, heightOf, ringsOf } from './floor.ts';
-import { LAKE, RAIL_LENGTH, railAt, SOMMAR, trainAt } from './holes.ts';
+import { LAKE, MILL, RAIL_LENGTH, railAt, SOMMAR, trainAt } from './holes.ts';
 
 const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -23,6 +23,17 @@ describe('the lake', () => {
     it('carries the ball to the side on a rocking jetty', () => {
         const a = shoot(h, 0, 3, 0, 1.2, 0).x, b = shoot(h, 0, 3, 0, 1.2, 2).x; expect(a).toBeGreaterThan(0.03); expect(b).toBeLessThan(-0.03);
     });
+});
+
+describe('the sawmill', () => {
+    const h = SOMMAR[6]!;
+    it('stops the ball with a paddle that is down, and lets it in under the wheel between two', () => {
+        expect(shoot(h, 0, 1.6, 0, 2.6, 0.4).events[0]!.k).toBe('mover'); expect(shoot(h, 0, 1.6, 0, 2.6, 2.6).events.some((e) => e.k === 'mover')).toBe(false); expect(shoot(h, 0, 1.6, 0, 2.6, 2.6).y).toBeGreaterThan(4);
+    });
+    it('carries the ball to the right and then to the left', () => {
+        expect(shoot(h, 0, 4.2, 0, 1.1, 3).x).toBeGreaterThan(0.1); expect(shoot(h, 0, 5.7, 0, 1.1, 3).x).toBeLessThan(-0.1);
+    });
+    it('turns its wheel as fast as its paddles sweep the lane', () => { expect((2 * MILL.reach) / MILL.on).toBeCloseTo((2 * Math.PI * MILL.r) / (4 * MILL.period), 1); });
 });
 
 describe('the summer course', () => {
@@ -64,7 +75,7 @@ describe('the summer course', () => {
             for (let i = 0; i < rounds; i++) {
                 let [x, y] = h.tee, lies = 0, n = 0, t = rnd() * 100, holed = false;
                 while (!holed && n < 7) {
-                    while (h.movers?.some((m) => (m.look === 'boom' || m.look === 'doors' || m.look === 'flower') && (moverAt(m, t) || moverAt(m, t + 2.5)))) t += 0.5;
+                    while (h.movers?.some((m) => (m.look === 'boom' || m.look === 'doors' || m.look === 'flower') && (moverAt(m, t) || moverAt(m, t + 2.5)) || (m.look === 'paddle' && y < MILL.y && [0.5, 1, 1.5].some((d) => moverAt(m, t + d))))) t += 0.25;
                     while (h.decks!.some((d) => !(clockOn(d.clock, t) && clockOn(d.clock, t + 2.5)))) t += 0.5;
                     const { aim, power } = address(h, x, y, lies), s = shoot(h, x, y, aim + bell() * 0.08, speedOf(Math.min(1, power * (1.05 + bell() * 0.25))), t, lies);
                     n++; t += s.time + 2; if (s.water) n++; else { x = s.x; y = s.y; lies = s.s; } holed = s.holed;

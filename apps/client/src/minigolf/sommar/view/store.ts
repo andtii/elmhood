@@ -10,6 +10,17 @@ import { many } from './plants.ts';
 
 const TOP = 1.75, LOW = 0.3;
 
+/** A conveyor's rubber, with arrows running the way it pushes. */
+export function beltMat(ax: number, ay: number): MeshStandardMaterial {
+    const l = Math.hypot(ax, ay), dir = `vec2(${(ax / l).toFixed(4)}, ${(ay / l).toFixed(4)})`;
+    return patch(new MeshStandardMaterial({ roughness: 0.75 }), `sommar-belt-${dir}`, {
+        head: 'varying vec2 vBelt;', begin: 'vBelt = vec2(position.x, -position.z);', pars: 'varying vec2 vBelt;',
+        colour: `vec2 dir = ${dir}; float s = dot(vBelt, dir), o = vBelt.x * dir.y - vBelt.y * dir.x, e = abs(fract(o / 0.42) - 0.5) * 0.42, run = fract((s + e * 0.9 - uTime * 0.55) / 0.34) * 0.34;
+            float rib = 0.75 + 0.25 * smoothstep(0.2, 0.5, abs(fract((s - uTime * 0.55) * 34.0) - 0.5)); diffuseColor.rgb = vec3(0.035, 0.037, 0.042) * rib * (0.8 + 0.4 * texture2D(uNoise, vBelt * 4.0).b);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.60, 0.05), step(run, 0.075) * step(e, 0.135));`,
+    });
+}
+
 export function makeStore(i: number, models: Models) {
     const p = PLACES[i]!, h = SOMMAR[i]!, m = models.store, root = new Group(), mat = modelMat(), cut = modelMat(), { y0, y1, half, up } = STORE; root.position.set(p.x, p.y, p.z); root.rotation.y = p.yaw;
     const plane = new Plane(new Vector3(0, -1, 0), p.y + up + TOP); cut.clippingPlanes = [plane]; cut.clipShadows = true; cut.side = DoubleSide;
@@ -42,14 +53,9 @@ export function makeStore(i: number, models: Models) {
 
     // the belts: rubber with arrows running the way it pushes, between steel sills
     const sill = new MeshStandardMaterial({ color: '#9aa0a5', roughness: 0.35, metalness: 0.7 });
-    for (const [k, z] of zonesOf(h).entries()) if (z.k === 'boost') {
-        const [a, b, c, d] = z.box, l = Math.hypot(z.ax, z.ay), dir = `vec2(${(z.ax / l).toFixed(4)}, ${(z.ay / l).toFixed(4)})`;
-        flat(c - a - 0.08, d - b, (a + c) / 2, (b + d) / 2, up + 0.004, patch(new MeshStandardMaterial({ roughness: 0.75 }), `sommar-belt-${k}`, {
-            head: 'varying vec2 vBelt;', begin: 'vBelt = vec2(position.x, -position.z);', pars: 'varying vec2 vBelt;',
-            colour: `vec2 dir = ${dir}; float s = dot(vBelt, dir), o = vBelt.x * dir.y - vBelt.y * dir.x, e = abs(fract(o / 0.42) - 0.5) * 0.42, run = fract((s + e * 0.9 - uTime * 0.55) / 0.34) * 0.34;
-                float rib = 0.75 + 0.25 * smoothstep(0.2, 0.5, abs(fract((s - uTime * 0.55) * 34.0) - 0.5)); diffuseColor.rgb = vec3(0.035, 0.037, 0.042) * rib * (0.8 + 0.4 * texture2D(uNoise, vBelt * 4.0).b);
-                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.60, 0.05), step(run, 0.075) * step(e, 0.135));`,
-        }));
+    for (const z of zonesOf(h)) if (z.k === 'boost') {
+        const [a, b, c, d] = z.box;
+        flat(c - a - 0.08, d - b, (a + c) / 2, (b + d) / 2, up + 0.004, beltMat(z.ax, z.ay));
         for (const y of [b, d]) put(new Mesh(new BoxGeometry(c - a - 0.08, 0.006, 0.035), sill), (a + c) / 2, y, up + 0.003);
     }
 

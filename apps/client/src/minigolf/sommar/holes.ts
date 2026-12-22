@@ -1,5 +1,5 @@
 // The nine holes of the summer course (sommar/), out of doors on an island: each in its own frame as the
-// cellar's are, of the same pieces (../course.ts), but longer and lying on hills. Built so far: holes 1 to 6.
+// cellar's are, of the same pieces (../course.ts), but longer and lying on hills. Built so far: holes 1 to 7.
 import type { Box, Hole, Mover, P2, Ride, Zone } from '../course.ts';
 import { DEEP } from './floor.ts';
 
@@ -79,6 +79,11 @@ const shore: Zone[] = [{ k: 'ridge', from: [0, 1.0], to: [0, 2.7], h: 0.07 }, { 
 
 /** Hole 2's water: the pipe goes under it, `PIPE` m up at both ends. */
 const PIPE = 0.26;
+
+/** Hole 7's sawmill, in the hole's frame: the water wheel over the lane at `y`, `r` m to its paddles' ends, its axle `up` high; four long paddles
+ *  come down on the lane one after another, each on it the first `on` s of each period, going `reach` m to either side of the middle; and
+ *  the two conveyors, half as wide as the lane there. */
+export const MILL = { y: 3, r: 1.25, up: 1.39, period: 5, on: 1.8, reach: 0.35, half: 0.95, belts: [[-0.91, 4.35, 0.91, 5.05], [-0.91, 5.85, 0.91, 6.55]] as [Box, Box] };
 
 export const SOMMAR: Hole[] = [
     {
@@ -162,12 +167,25 @@ export const SOMMAR: Hole[] = [
         posts: [{ at: [-0.42, 6.9], r: 0.06, deck: 'home' }, { at: [0.42, 7.5], r: 0.06, deck: 'home' }],
         tee: [0, 0.6], cup: [0, 9.7], line: [[0, 0.6], [0, 9.7]],
     },
+    {
+        n: 7, name: 'Sågverket', theme: 'mill', par: 3, winds: true,
+        // up to the wheel and in under it between two paddles, over a conveyor to the right and one to the left, between the stumps
+        // and down to the green
+        decks: [{ id: 'lane', ring: [[-0.62, 0], [0.62, 0], [0.62, 3.6], [MILL.half, 4.1], [MILL.half, 7], [0.62, 7.5], ...lollipop(0.62, 10.2, 1.25).slice(2), [-0.62, 7.5], [-MILL.half, 7], [-MILL.half, 4.1], [-0.62, 3.6]], zones: [
+            { k: 'rise', from: [0, 1], to: [0, 2.6], h: 0.12 }, { k: 'rise', from: [0, 7.6], to: [0, 9], h: -0.1 }, { k: 'hill', c: [0, 10.2, 1.1], h: -0.06 },
+            { k: 'boost', box: MILL.belts[0], ax: 0.8, ay: 0 }, { k: 'boost', box: MILL.belts[1], ax: -0.8, ay: 0 },
+        ] }],
+        posts: [[-0.3, 7.35, 0.09], [0.32, 7.35, 0.09], [0, 8.1, 0.08]],
+        movers: [{ k: 'run', p0: [0, MILL.y - MILL.reach], p1: [0, MILL.y + MILL.reach], len: 0.56, r: 0.03, period: MILL.period, on: MILL.on, look: 'paddle' }],
+        tee: [0, 0.6], cup: [0, 10.2], line: [[0, 0.6], [0, 10.2]],
+    },
 ];
 
 /** Ground laid flat beside a hole, in its frame: `up` over the tee, and whether it is paved (else something stands on it). */
 export const YARDS: Record<number, { box: Box; up: number; paved: boolean }[]> = {
     3: [{ box: [-4.95, -0.4, -1.2, 2.45], up: 0.02, paved: true }, { box: [-2.6, 6.45, -0.8, 8.1], up: 0.08, paved: true }, { box: [-2.62, 3.05, 2.62, 6.45], up: STORE.up - 0.05, paved: false }],
     5: [{ box: [-4.9, 5.2, -2.7, 7.0], up: 0.1, paved: false }],
+    7: [{ box: [-4.45, 2.35, -1.55, 6.75], up: 0.1, paved: false }, { box: [1.7, 5.0, 3.3, 6.6], up: 0.1, paved: false }],
     4: [{ box: [-2.85, 1.3, -1.05, 5.0], up: 0.02, paved: true }, { box: [1.05, 1.3, 2.85, 5.0], up: 0.02, paved: true }, { box: [-1.05, 4.72, 1.05, 5.45], up: 0.02, paved: true }],
 };
 
@@ -175,6 +193,7 @@ export const YARDS: Record<number, { box: Box; up: number; paved: boolean }[]> =
 export type Water = { brooks: [number, number, number, number][][]; ponds: { x: number; y: number; rx: number; ry: number; up: number }[] };
 export const WATERS: Record<number, Water> = {
     6: { ponds: [{ x: 0, y: 5.3, rx: 5.6, ry: 2.65, up: -0.12 }], brooks: [] },
+    7: { ponds: [{ x: 1.85, y: 2.9, rx: 1.05, ry: 1.2, up: -0.02 }], brooks: [[[2.3, 2.3, -0.02, 0.2], [2.75, 1.4, -0.05, 0.18], [2.6, 0.5, -0.08, 0.18], [3.1, -0.5, -0.11, 0.2], [3.9, -1.3, -0.14, 0.22]]] },
     2: {
         ponds: [{ x: 0, y: 5.3, rx: 1.9, ry: 1.42, up: 0.17 }, { x: -1.95, y: -0.5, rx: 0.8, ry: 0.65, up: -0.10 }, { x: -2.9, y: 9.6, rx: 0.9, ry: 0.8, up: 0.0 }],
         brooks: [

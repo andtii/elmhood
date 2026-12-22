@@ -12,6 +12,7 @@ import { makeFalls } from './falls.ts';
 import { makeGarden } from './garden.ts';
 import { makeGrass, makeGround } from './ground.ts';
 import { makeLake } from './lake.ts';
+import { makeMill } from './mill.ts';
 import { makeLane } from './lane.ts';
 import { modelMat, noiseMap, shared, SUN } from './mats.ts';
 import { makePlants } from './plants.ts';
@@ -40,7 +41,7 @@ export class SummerView {
     private wait = 3; private since = 99;
     scale = 1; gpuMs = 0; frameMs = 16;
     readonly gl: WebGLRenderer;
-    private scene = new Scene(); private set; private lanes; private at = 0; private warm = false; private side = 0; private train; private tower; private store; private stadium; private garden; private lake; private clock = 0; private grass; private falls; private sky; private sea;
+    private scene = new Scene(); private set; private lanes; private at = 0; private warm = false; private side = 0; private train; private tower; private store; private stadium; private garden; private lake; private mill; private clock = 0; private grass; private falls; private sky; private sea;
     private ball; private club = new Group(); private stick; private dots; private ring; private leaf; private sun;
     private M = new Matrix4(); private Q = new Quaternion(); private eye = new Vector3(); private aimAt = new Vector3(); private follow = new Vector3(); private v = new Vector3();
     private pulse = 0; private size = 0; private cut = true; private slow = 0; private quick = 0; private open = 0; private w = 0; private h = 0;
@@ -54,9 +55,9 @@ export class SummerView {
         this.sky = makeSky(gl); s.environment = this.sky.env; s.environmentIntensity = 0.75; s.add(this.sky.mesh);
         const sun = (this.sun = new DirectionalLight('#fff0d2', 4.1)); sun.castShadow = true; sun.shadow.mapSize.setScalar(set.shade); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2;
         Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 60 }); s.add(sun, sun.target);
-        this.sea = makeSea(haze, THICK); this.falls = makeFalls(haze, THICK); this.lanes = PLACES.map((_, i) => makeLane(i, models, set.layers)); this.tower = makeTower(1, models); this.store = makeStore(2, models); this.stadium = makeStadium(3, models); this.garden = makeGarden(4, models); this.lake = makeLake(5, models); this.grass = makeGrass(land.grass).map((mesh) => ({ mesh, all: mesh.count })); this.train = makeTrain(models);
+        this.sea = makeSea(haze, THICK); this.falls = makeFalls(haze, THICK); this.lanes = PLACES.map((_, i) => makeLane(i, models, set.layers)); this.tower = makeTower(1, models); this.store = makeStore(2, models); this.stadium = makeStadium(3, models); this.garden = makeGarden(4, models); this.lake = makeLake(5, models); this.mill = makeMill(6, models); this.grass = makeGrass(land.grass).map((mesh) => ({ mesh, all: mesh.count })); this.train = makeTrain(models);
         for (let i = 0; i < PLACES.length; i++) { const w = makeWater(i); if (w) s.add(w); }
-        s.add(...makeGround(land.sheets), this.tower.root, this.tower.spray, this.store.root, ...this.store.loose, this.stadium.root, ...this.stadium.loose, this.garden.root, ...this.garden.loose, this.lake.root, ...this.lake.loose, ...this.grass.map((g) => g.mesh), ...makePlants(models, set.plants), this.sea.mesh, this.falls.root, ...this.lanes.map((l) => l.root), this.train.root, this.train.steam);
+        s.add(...makeGround(land.sheets), this.tower.root, this.tower.spray, this.store.root, ...this.store.loose, this.stadium.root, ...this.stadium.loose, this.garden.root, ...this.garden.loose, this.lake.root, ...this.lake.loose, this.mill.root, this.mill.spray, ...this.grass.map((g) => g.mesh), ...makePlants(models, set.plants), this.sea.mesh, this.falls.root, ...this.lanes.map((l) => l.root), this.train.root, this.train.steam);
 
         const mat = modelMat(), put = (name: string, x: number, z: number, yaw: number, k = 1, up = 0) => { const m = new Mesh(oneMesh(models.things, name), mat); m.position.set(x, groundAt(x, z) + up, z); m.rotation.y = yaw; m.scale.setScalar(k); m.castShadow = m.receiveShadow = true; s.add(m); return m; };
         // the door home, ajar; and the beach's things
@@ -87,7 +88,7 @@ export class SummerView {
     draw(f: Frame, dt: number) {
         const i = this.at, h = this.lanes[i]!.hole, place = PLACES[i]!, heightOf = (_: unknown, x: number, y: number) => this.floor(x, y); this.clock = f.t; const z = this.floor(f.x, f.y), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         shared.uTime.value = (shared.uTime.value + dt) % 7200;
-        this.train.update(f.t, dt); this.falls.update(dt); this.tower.update(dt); this.stadium.update(f.t, dt, f.strokes); this.garden.update(f.t, dt, h.theme === 'garden' && this.look === 'ball' ? f.y : null); this.lake.update(f.t, dt);
+        this.train.update(f.t, dt); this.falls.update(dt); this.tower.update(dt); this.stadium.update(f.t, dt, f.strokes); this.garden.update(f.t, dt, h.theme === 'garden' && this.look === 'ball' ? f.y : null); this.lake.update(f.t, dt); this.mill.update(f.t, dt);
         const roofed = h.theme === 'store'; this.store.update(f.t, dt, roofed && (this.look === 'survey' || (f.y > STORE.y0 - 0.5 && f.y < STORE.y1 + 2.2))); this.sky.mesh.position.copy(this.cam.position);
         this.open += ((this.look === 'door' ? 1 : 0.28) - this.open) * Math.min(1, dt * 1.5); this.leaf.rotation.y = DOOR.yaw + Math.PI + this.open * 1.7;
 
@@ -110,10 +111,10 @@ export class SummerView {
         const { x: u, y: v, z: g } = this.follow;
         if (this.look === 'survey') { const e = h.theme === 'football' ? [1.5, -2.0, 7.4] as const : [4.2, -0.6, 6.6] as const; /* in between the stands */ this.eye.set(...fromHole(this.at, e[0] * wide, e[1], e[2] * wide)); this.aimAt.set(...fromHole(this.at, 0, h.theme === 'football' ? 4.5 : 5.6, 0)); }
         else if (this.look === 'door') { this.eye.set(DOOR.x + 0.5, PLACES[0]!.y + 1.62, DOOR.z + 1.5); this.aimAt.set(-2.4, PLACES[0]!.y + 1.2, -10); }
-        else { const back = v - (2.55 - 1.15 * near) * wide, by = h.theme === 'tower' && f.shot ? Math.max(0, 1 - Math.abs(back - 4.2) / 1.9) : 0;   // round the tower, not through it
-            this.side += ((by > 0 ? 1.5 * Math.sqrt(by) : 0) - this.side) * Math.min(1, dt * 9); // into the store: from high up, over its cut walls
+        else { const back = v - (2.55 - 1.15 * near) * wide, by = h.theme === 'tower' && f.shot ? Math.max(0, 1 - Math.abs(back - 4.2) / 1.9) : 0, wheel = h.theme === 'mill' ? smooth(0.6, 1.5, back) * (1 - smooth(4.5, 5.4, back)) : 0;   // round the tower, not through it; and up beside the wheel
+            this.side += ((by > 0 ? 1.5 * Math.sqrt(by) : -1.3 * wheel) - this.side) * Math.min(1, dt * 9); // into the store: from high up, over its cut walls
             const k = roofed ? smooth(STORE.y0 - 0.6, STORE.y0 + 0.4, v) * (1 - smooth(STORE.y1 + 1.2, STORE.y1 + 2.2, v)) : 0, to = (a: number, b: number) => a + (b - a) * k;
-            this.eye.set(...fromHole(this.at, to(u + this.side, u * 0.6), to(back, v - 1.75 * wide), g + to((1.28 - 0.18 * near) * wide, 2.75 * wide))); this.aimAt.set(...fromHole(this.at, to(u, u * 0.75), v + to(3.4 - 2.8 * near, 0.62), g + to(0.42 - 0.4 * near, 0))); }
+            this.eye.set(...fromHole(this.at, to(u + this.side, u * 0.6), to(back, v - 1.75 * wide), g + to((1.28 - 0.18 * near) * wide, 2.75 * wide) + 0.75 * wheel)); this.aimAt.set(...fromHole(this.at, to(u, u * 0.75), v + to(3.4 - 2.8 * near, 0.62), g + to(0.42 - 0.4 * near, 0))); }
         const k = this.cut || still ? 1 : 1 - Math.exp(-dt * (f.shot ? 9 : 2.6)); this.cam.position.lerp(this.eye, k); this.cam.quaternion.slerp(this.Q.setFromRotationMatrix(this.M.lookAt(this.eye, this.aimAt, this.cam.up)), k); this.cut = false;
 
         // the shadows' square keeps in steps of its own points, or they would crawl

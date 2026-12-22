@@ -8,7 +8,7 @@ import { heightOf, ringsOf } from './floor.ts';
 import { BED, RAIL_LENGTH, railAt, SOMMAR, WATERS, winding, YARDS } from './holes.ts';
 
 /** Where each hole's frame stands (`y`: its floor), +y of the hole to the north. */
-export const PLACES: HolePlace[] = [{ n: 1, x: 0, z: 0, yaw: 0, y: 3 }, { n: 2, x: 13.5, z: 2, yaw: 0, y: 3.15 }, { n: 3, x: 28, z: 3, yaw: 0, y: 3.3 }, { n: 4, x: 42, z: 2, yaw: 0, y: 3.45 }, { n: 5, x: 55.5, z: 2.5, yaw: 0, y: 3.6 }, { n: 6, x: 70, z: 3, yaw: 0, y: 3.75 }];
+export const PLACES: HolePlace[] = [{ n: 1, x: 0, z: 0, yaw: 0, y: 3 }, { n: 2, x: 13.5, z: 2, yaw: 0, y: 3.15 }, { n: 3, x: 28, z: 3, yaw: 0, y: 3.3 }, { n: 4, x: 42, z: 2, yaw: 0, y: 3.45 }, { n: 5, x: 55.5, z: 2.5, yaw: 0, y: 3.6 }, { n: 6, x: 70, z: 3, yaw: 0, y: 3.75 }, { n: 7, x: 84.5, z: 2.5, yaw: 0, y: 3.9 }];
 /** The door one comes and goes by: behind the first tee, and where one stands coming out of it. */
 export const DOOR = { x: 2.7, z: 4.4, yaw: 0.35 };
 /** The waterfall: its lip and its pool. */
