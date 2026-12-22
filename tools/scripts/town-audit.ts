@@ -10,12 +10,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, areaAt, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, nearCopy, refineBuildings, splitRows, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, areaAt, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, refineBuildings, splitRows, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.ts';
+import { villaFronts } from '../../packages/protocol/src/villaFronts.ts';
 import { pathsOn } from '../../packages/protocol/src/pathsOn.ts';
 import { edgeDist, lineDist, outsideDist, segDist } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
@@ -45,13 +46,14 @@ function tileOf(id: string): Tile | null {
     if (v !== undefined) return v;
     const dir = join(TILES, id), gen = json<GenTile>(join(dir, 'tile.gen.json'));
     if (gen) {
-        const paved = pavementsOf('', gen, DRIVE);
+        const hand = new Set(gen.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
+        const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
+        const taken = housesWithPlaces(ROOT, [], gen.tx, gen.ty), homes = splitRows(applyLooks(gen.buildings, looks), (b) => hand.has(b) || taken.has(b));
+        const paved = villaFronts(pavementsOf('', { ...gen, buildings: homes }, DRIVE), (b) => isVilla(b) && !hand.has(b.id) && !taken.has(b.id));
         // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
         const t = { ...paved, roads: paved.roads.map((r) => ({ ...r, paving: 'slabs' as const })) };
-        const hand = new Set(t.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
-        const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
         const roads = pathsOn(t, DRIVE);
-        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(splitRows(applyLooks(t.buildings, looks), (b) => hand.has(b) || housesWithPlaces(ROOT, [], t.tx, t.ty).has(b)), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
+        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: refineBuildings(t.buildings, (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
     } else v = null;
     held.set(id, v);
     return v;
