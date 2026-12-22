@@ -14,13 +14,13 @@ function Art(props: { looks: CharacterLook[] }) {
         <>
             <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                 <defs>
-                    <linearGradient id="mg-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2f5e" /><stop offset="1" stop-color="#5a3f73" /></linearGradient>
+                    <linearGradient id="mg-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17454b" /><stop offset="1" stop-color="#367575" /></linearGradient>
                     <radialGradient id="mg-glow" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#fff6c8" stop-opacity="0.55" /><stop offset="1" stop-color="#fff6c8" stop-opacity="0" /></radialGradient>
                 </defs>
                 <rect width="400" height="150" fill="url(#mg-wall)" />
-                <rect y="62" width="400" height="5" fill="#2f6fb0" /><rect y="67" width="400" height="3" fill="#f2c14e" /><rect y="70" width="400" height="2" fill="#e0503a" />
+                <rect y="62" width="400" height="5" fill="#154446" /><rect y="67" width="400" height="3" fill="#f2c14e" /><rect y="70" width="400" height="2" fill="#e0503a" />
                 {[70, 200, 330].map((x) => <g><rect x={x - 28} y="0" width="56" height="7" fill="#fffbe8" /><ellipse cx={x} cy="8" rx="80" ry="60" fill="url(#mg-glow)" /></g>)}
-                <polygon points="0,150 400,150 400,96 0,96" fill="#24523f" />
+                <polygon points="0,150 400,150 400,96 0,96" fill="#123436" />
                 <polygon points="70,150 330,150 268,98 132,98" fill="#a87b4f" />
                 <polygon points="80,150 320,150 262,101 138,101" fill="#3fa05a" />
                 <g transform="translate(300 52)">
@@ -32,10 +32,10 @@ function Art(props: { looks: CharacterLook[] }) {
                     <rect x="-12" y="0" width="24" height="40" fill="#e2ddd2" /><ellipse cx="0" cy="0" rx="22" ry="10" fill="#e2ddd2" /><rect x="-22" y="-14" width="44" height="14" fill="#d8d4cc" /><ellipse cx="0" cy="-14" rx="22" ry="7" fill="#c9c4bb" />
                 </g>
                 <line x1="214" y1="106" x2="214" y2="72" stroke="#f4f4f0" stroke-width="2" />
-                <polygon points="214,72 234,78 214,84" fill="#ff5aa5" />
+                <polygon points="214,72 234,78 214,84" fill="#ff7851" />
                 <ellipse cx="214" cy="107" rx="7" ry="2.5" fill="#15181c" />
                 <path d="M150 140 Q 175 118 206 108" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 5" opacity="0.8" />
-                <circle cx="150" cy="140" r="5" fill="#ff5aa5" stroke="#fff" stroke-width="1" />
+                <circle cx="150" cy="140" r="5" fill="#ff7851" stroke="#fff" stroke-width="1" />
             </svg>
             <div class="gl-folk gl-folk-l" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
         </>
@@ -55,7 +55,7 @@ function Info(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{boardMax('minigolf')}</b><small>spelare som mest</small></span>
             </div>
             <ol class="mgl-holes">{HOLES.map((h) => <li><b>{h.n}</b><span>{h.name}</span><small>par {h.par}</small></li>)}</ol>
-            <p class="gl-muted">En boll i taget: var och en spelar hela hålet, sedan nästa. Sju slag som mest på ett hål. Ensam eller upp till {boardMax('minigolf')}; andra kan hoppa in från nästa hål.</p>
+            <p class="gl-muted">Dra för att sikta, ställ in styrkan och tryck på Slå. Med handkontroll styr du med vänsterspaken, slår med A och byter vy med Y. En boll i taget: var och en spelar hela hålet, sedan nästa. Sju slag som mest på ett hål. Ensam eller upp till {boardMax('minigolf')}; andra kan hoppa in från nästa hål.</p>
         </>
     );
 }
@@ -63,8 +63,8 @@ function Info(props: { board: Board | null }) {
 registerLobby({
     kind: 'minigolf',
     title: 'Bangolf',
-    tagline: '18 hål i Haganässkolans källare',
-    theme: { bg: '#2a1f45', panel: '#3a2f5e', accent: '#ff8fc4', accentInk: '#2a1f45', accentEdge: '#c9558f', ink: '#F6EFE4' },
+    tagline: 'Haganäs · Slå par på tre rader med sex hål',
+    theme: { bg: '#092c33', panel: '#17454b', accent: '#ffd184', accentInk: '#092c33', accentEdge: '#a15a28', ink: '#F6EFE4' },
     Art,
     Info,
     spec: (b) => (b ? boardSpec(b) : { icon: '⛳', title: 'Bangolf', sub: '', max: boardMax('minigolf'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),

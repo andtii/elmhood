@@ -15,16 +15,16 @@ export class Labels {
     private readonly uv: number[] = [];
     private readonly idx: number[] = [];
 
-    constructor() {
+    constructor(rows = ROWS) {
         this.canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
-        if (this.canvas) { this.canvas.width = SIZE; this.canvas.height = SIZE; }
+        if (this.canvas) { this.canvas.width = SIZE; this.canvas.height = rows * CH; }
         this.ctx = this.canvas?.getContext('2d') ?? null;
     }
 
     /** A board from `a` (bottom left, seen from its front) to `b` (bottom right), `h` tall, painted by `paint` (cells are 2:1). */
     add(a: V3, b: V3, h: number, paint: Paint, cells = 1) {
         const c = this.ctx;
-        if (!c || this.n + cells > COLS * ROWS) return;
+        if (!c || this.n + cells > COLS * c.canvas.height / CH) return;
         const col = this.n % COLS, row = Math.floor(this.n / COLS);
         if (col + cells > COLS) { this.n += COLS - col; this.add(a, b, h, paint, cells); return; }
         this.n += cells;
@@ -32,7 +32,7 @@ export class Labels {
         c.save(); c.translate(col * CW, row * CH); c.beginPath(); c.rect(0, 0, w, CH); c.clip();
         paint(c, w, CH);
         c.restore();
-        const u0 = (col * CW + 2) / SIZE, u1 = (col * CW + w - 2) / SIZE, v1 = 1 - (row * CH + 2) / SIZE, v0 = 1 - (row * CH + CH - 2) / SIZE;
+        const u0 = (col * CW + 2) / SIZE, u1 = (col * CW + w - 2) / SIZE, v1 = 1 - (row * CH + 2) / c.canvas.height, v0 = 1 - (row * CH + CH - 2) / c.canvas.height;
         const o = this.pos.length / 3;
         this.pos.push(...a, ...b, b[0], b[1] + h, b[2], a[0], a[1] + h, a[2]);
         this.uv.push(u0, v0, u1, v0, u1, v1, u0, v1);

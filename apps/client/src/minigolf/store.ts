@@ -1,7 +1,8 @@
 // Bangolf's state, shared by the layer (Minigolf.tsx), the HUD and the player (Player.tsx):
 // what the prompt offers, the round being played (the server's card: a game at a board, AGENTS.md
-// section 40), the meter, and a move the player's body makes (down the stairs and up again).
-import { MINI_MOST, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
+// section 40), the shot, and a move the player's body makes (down the stairs and up again).
+import { load, save } from '../storage.ts';
+import { MINI_MOST, miniToPar, type MiniCard, type MiniPlayer } from '@elmhood/protocol';
 import { HOLES } from './holes.ts';
 import { gameStore } from '../games/gameStore.ts';
 import { play } from '../games/state.ts';
@@ -37,12 +38,14 @@ const store = gameStore<MiniCard>()({
     strokes: [] as number[],
     /** whose turn it is (a name, '' for mine) while a round is played */
     turnName: '',
-    /** the ball can be hit: Space holds the meter instead of jumping */
+    /** the ball can be hit: Space strikes instead of jumping */
     ready: false,
-    /** the meter is running (the player stands still) */
-    charging: false,
-    /** 0..1, the meter's power */
-    power: 0,
+    power: 0.5,
+    distance: 0,
+    previous: 0,
+    survey: false,
+    best: 0,
+    turnStroke: 0,
     /** the ball rolls */
     rolling: false,
     /** the round is over: the card stays up until closed */
@@ -54,8 +57,17 @@ const store = gameStore<MiniCard>()({
 });
 /** `miniCard.card`: my round's, as the server last sent it (null: in no round). Minigolf.tsx sets `miniCards.back`. */
 export const { state: mini, last: miniCard, cards: miniCards, press: miniPress, send: sendMini, onCard: onMiniCard } = store;
-/** The touch screen's hit button, held. */
-export const miniHold = { down: false };
+/** Commands consumed by the play view on its next frame. */
+export const controls = { aim: 0, strike: false };
+const recordKey = 'elmhood:bangolf:18';
+export function personalBest(strokes?: number[]) {
+    const old = Number(load(recordKey)) || 0;
+    if (!strokes || strokes.length !== HOLES.length || strokes.some(n => n <= 0)) return old;
+    const score = played(strokes);
+    if (old && old <= score) return old;
+    save(recordKey, String(score));
+    return score;
+}
 /** Where the player's body is to go now (the stairs), read once by Player.tsx. */
 export const miniMove: { to: { x: number; y: number; z: number; yaw: number } | null } = { to: null };
 
@@ -64,9 +76,7 @@ export const totalPar = () => HOLES.reduce((s, h) => s + h.par, 0);
 export const played = (strokes: number[] = mini.strokes) => strokes.reduce((s, n) => s + Math.max(0, n), 0);
 /** Strokes against par over the holes finished (all of them once the round is over). */
 export function overPar(strokes: number[] = mini.strokes, hole = mini.hole, over = false) {
-    let o = 0;
-    strokes.forEach((n, i) => { if (n > 0 && (over || i !== hole)) o += n - parOf(i); });
-    return o;
+    return miniToPar(strokes, over ? strokes.length : hole);
 }
 export const parText = (o: number) => (o === 0 ? '±0' : o > 0 ? `+${o}` : `−${-o}`);
 
@@ -78,4 +88,4 @@ export function scoreWord(n: number, par: number) {
 }
 
 /** The bangolf prompt is up (the chat's waits for it). */
-export const miniPromptShown = () => !!mini.prompt || mini.ready || mini.charging;
+export const miniPromptShown = () => !!mini.prompt || mini.ready;

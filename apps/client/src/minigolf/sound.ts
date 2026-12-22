@@ -12,6 +12,7 @@ export const sounds = {
     wall: (v: number) => safe(() => { hiss(0.04, Math.min(0.35, 0.05 + v * 0.08), 3200, 4); tone(1600, 0.03, Math.min(0.12, v * 0.03), 'square'); }),
     post: (v: number) => safe(() => tone(700, 0.08, Math.min(0.2, 0.04 + v * 0.05), 'triangle')),
     mover: () => safe(() => { tone(220, 0.12, 0.2, 'triangle', 0, 0.7); hiss(0.08, 0.15, 900, 2); }),
+    near: () => safe(() => { tone(620, 0.14, 0.09, 'sine', 0, 0.9); tone(460, 0.22, 0.07, 'sine', 0.13); }),
     lip: () => safe(() => { tone(1200, 0.05, 0.12, 'triangle'); tone(900, 0.06, 0.1, 'triangle', 0.06); }),
     cup: () => safe(() => { tone(320, 0.12, 0.35, 'sine', 0, 0.55); tone(180, 0.1, 0.3, 'sine', 0.09, 0.6); }),
     splash: () => safe(() => { hiss(0.45, 0.4, 900, 0.7); hiss(0.25, 0.25, 2600, 1.5, 0.05); tone(500, 0.15, 0.08, 'sine', 0, 0.5); }),

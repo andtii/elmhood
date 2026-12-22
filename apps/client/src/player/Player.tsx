@@ -152,7 +152,7 @@ export const Player = component((ctx) => {
     // mouse look uses pointer lock; touches look by dragging (touch/TouchControls.tsx)
     let lastPointer = 'mouse';
     const onPointer = (e: PointerEvent) => { lastPointer = e.pointerType; };
-    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value && !golfAiming()) lock.lock(); };
+    const onClick = () => { if (lastPointer === 'mouse' && !lock.isLocked.value && !mini.playing && !golfAiming()) lock.lock(); };
     canvas.addEventListener('pointerdown', onPointer);
     canvas.addEventListener('click', onClick);
     const onWheel = (e: WheelEvent) => { if (rideView.on) asked.zoom *= Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015); };
@@ -528,7 +528,7 @@ export const Player = component((ctx) => {
             const yaw = teeFacing();
             if (yaw != null) { me.yaw = camYaw = aim = yaw; turnLeft = 0; pitch = -0.1; }
         }
-        if (aimingDisc && lock.isLocked.value) lock.unlock();
+        if ((aimingDisc || mini.playing) && lock.isLocked.value) lock.unlock();
         else if (lock.isLocked.value) {
             look(-lock.movement.x * 0.0022, -lock.movement.y * 0.0022);
         }
@@ -538,7 +538,7 @@ export const Player = component((ctx) => {
             touch.lookX = 0; touch.lookY = 0;
         }
         // (sitting in a bus or a train: the view from outside it, rideview/)
-        if ((input.justPressed('view') || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
+        if (!mini.playing && (input.justPressed('view') || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
@@ -614,7 +614,7 @@ export const Player = component((ctx) => {
         // O or the gamepad's B: the events view, in front of the billboard on Stortorget (events/)
         if (input.justPressed('events')) { eventsKey(); historyKey(); }
         // the counting seeker stands still with eyes closed; nobody walks while the map or the events are open
-        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.charging || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
+        const frozen = counting() || mapState.open || eventsUi.open || historyUi.open || hub.open || lobbyScreen.open || !!pilot.ride || golf.charging || mini.playing || arcadeUi.open || fjall.open || court.on || pingis.on || bad.on || pool.session || shuf.session || bk.session || bowl.session || bowl.picking || boule.on;
         me.pitch = pitch;
         const keysF = input.axis('forward');
         const forward = frozen ? 0 : keysF !== 0 ? keysF : touch.moveY || -(input.gamepad.axes[GamepadAxis.LeftY] ?? 0);

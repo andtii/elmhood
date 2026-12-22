@@ -4,16 +4,20 @@
 // (every player's strokes; also in the Lekar panel while a round is played).
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
-import type { MiniCard } from '@elmhood/protocol';
+import { MINI_PARS, miniToPar, type MiniCard } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { play } from '../games/state.ts';
 import { HOLES } from './holes.ts';
-import { ballColour, mini, miniCard, miniHold, miniPress, overPar, parText, played, totalPar } from './store.ts';
-import { pressLeave } from '../games/Leave.tsx';
+import { ballColour, mini, miniCard, controls, miniPress, overPar, parText, played, totalPar } from './store.ts';
+import { rows } from './putting.ts';
+import { carry } from './sim.ts';
+import { playAgain, pressLeave } from '../games/Leave.tsx';
 import './minigolf.css';
 
 const TEXT = { down: 'Gå ner till bangolfen', up: 'Gå upp', start: 'Spela bangolf', quit: '' } as const;
-const press = () => { miniPress.pressed = true; };
+const press = () => {
+    miniPress.pressed = true;
+};
 const stop = (e: Event) => e.stopPropagation();
 const quit = () => (window as unknown as { __minigolfQuit?: () => void }).__minigolfQuit?.();
 
@@ -22,74 +26,223 @@ export function MiniTable(props: { card: MiniCard }) {
     const c = props.card;
     const row = (from: number) => HOLES.slice(from, from + 9);
     const cell = (n: number | undefined, par: number, k: number) => {
-        const v = n ?? 0, now = !c.over && k === c.hole;
-        return <td class={`${v === 1 ? 'ace' : v > 0 && v < par ? 'under' : v > par ? 'over' : ''}${now ? ' now' : ''}`}>{v > 0 ? v : v < 0 ? '·' : '–'}</td>;
+        const v = n ?? 0,
+            now = !c.over && k === c.hole;
+        return (
+            <td class={`${v === 1 ? 'ace' : v > 0 && v < par ? 'under' : v > par ? 'over' : ''}${now ? ' now' : ''}`}>
+                {v > 0 ? v : v < 0 ? '·' : '–'}
+            </td>
+        );
     };
     return (
         <>
             {[0, 9].map((from) => (
                 <table class="mg-table">
-                    <tr><th>Hål</th>{row(from).map((h) => <td>{h.n}</td>)}</tr>
-                    <tr><th>Par</th>{row(from).map((h) => <td>{h.par}</td>)}</tr>
+                    <tr>
+                        <th>Hål</th>
+                        {row(from).map((h) => (
+                            <td>{h.n}</td>
+                        ))}
+                    </tr>
+                    <tr>
+                        <th>Par</th>
+                        {row(from).map((h) => (
+                            <td>{h.par}</td>
+                        ))}
+                    </tr>
                     {c.players.map((p) => (
                         <tr class={p.id === play.myId ? 'mg-me' : ''}>
-                            <th><i class="mg-dot" style={{ background: ballColour(c, p.id) }} />{p.id === play.myId ? 'Du' : p.name}{p.away ? ' (borta)' : ''}</th>
+                            <th>
+                                <i class="mg-dot" style={{ background: ballColour(c, p.id) }} />
+                                {p.id === play.myId ? 'Du' : p.name}
+                                {p.away ? ' (borta)' : ''}
+                            </th>
                             {row(from).map((h, i) => cell(p.strokes[from + i], h.par, from + i))}
                         </tr>
                     ))}
                 </table>
             ))}
             {c.players.map((p) => {
-                const tot = played(p.strokes), o = overPar(p.strokes, c.hole, c.over);
-                return <div class="mg-sum">{c.winners.includes(p.id) ? '🏆 ' : ''}<i class="mg-dot" style={{ background: ballColour(c, p.id) }} />{p.id === play.myId ? 'Du' : p.name}: <b>{tot}</b> slag · <b>{parText(o)}</b></div>;
+                const tot = played(p.strokes),
+                    o = overPar(p.strokes, c.hole, c.over);
+                return (
+                    <div class="mg-sum">
+                        {c.players.length > 1 && c.winners.includes(p.id) ? '🏆 ' : ''}
+                        <i class="mg-dot" style={{ background: ballColour(c, p.id) }} />
+                        {p.id === play.myId ? 'Du' : p.name}: <b>{tot}</b> slag · <b>{parText(o)}</b>
+                    </div>
+                );
             })}
         </>
     );
 }
 
 function Card() {
-    const c = miniCard.card, won = !!c && c.winners.includes(play.myId);
+    const c = miniCard.card,
+        won = !!c && c.winners.includes(play.myId);
     if (!c) return null;
-    const alone = c.players.length < 2, aces = mini.strokes.filter((n) => n === 1).length;
+    const alone = c.players.length < 2,
+        aces = (c.players.find((p) => p.id === play.myId)?.strokes ?? []).filter((n) => n === 1).length;
     return (
         <div class="mg-card" onPointerDown={stop}>
-            <div class="mg-card-head"><b>{alone ? 'Protokoll · Bangolfen' : won ? '🏆 Du vann!' : 'Protokoll · Bangolfen'}</b><button class="mg-x" onClick={() => { mini.card = false; }}>✕</button></div>
+            <div class="mg-card-head">
+                <b>{alone ? 'Protokoll · Bangolfen' : won ? '🏆 Du vann!' : 'Protokoll · Bangolfen'}</b>
+                <button
+                    class="mg-x"
+                    onClick={() => {
+                        mini.card = false;
+                    }}
+                >
+                    ✕
+                </button>
+            </div>
+            {alone && (
+                <div class="mg-result">
+                    {c.players[0]?.done && c.hole === HOLES.length - 1
+                        ? `${played(c.players[0].strokes)} slag · ${parText(overPar(c.players[0].strokes, c.hole, true))}`
+                        : 'Rundan avbröts'}
+                </div>
+            )}
             <MiniTable card={c} />
-            <div class="mg-sum small">{aces ? `${aces} hole in one! ` : ''}Par {totalPar()}. Tack för spelet! Spela igen vid disken.</div>
+            {alone && (
+                <div class="mg-rows">
+                    {rows(c.players[0]!.strokes, MINI_PARS).map((n, i) => (
+                        <span>
+                            Hål {6 * i + 1}–{6 * i + 6} <b>{n === null ? '–' : parText(n)}</b>
+                        </span>
+                    ))}
+                </div>
+            )}
+            <div class="mg-sum small">
+                {aces ? `${aces} hole in one! ` : ''}Par {totalPar()}. {alone && mini.best > 0 ? `Personbästa: ${mini.best} slag` : ''}
+            </div>
+            <button
+                class="mg-hit"
+                onClick={() => {
+                    mini.card = false;
+                    playAgain(c.board, c.game);
+                }}
+            >
+                Spela igen
+            </button>
         </div>
     );
 }
 
-// (the chat's prompt gives way to this one: hud/promptFree.ts counts it)
+const tips = [
+    'Vänta tills bommarna går upp',
+    'Ta fart uppför rampen mot dörren',
+    'Höger om hyllan, sedan vänster',
+    'Följ bryggan förbi ankan',
+    'Vänta ut målvakten',
+    'Undvik sanden vid flaggan',
+    'Ta i uppför bron',
+    'Sikta mellan benen',
+    'Grönt ljus visar rätt rör',
+    'Slå mellan vingarna',
+    'Ta rejäl fart in i loopen',
+    'På isen rullar bollen långt',
+    'Se var kaninerna dyker upp',
+    'Passera bakom bussen',
+    'Pilarna ger fart åt sidan',
+    'Runda fontänen nära kanten',
+    'Ta hjälp av sargen i spiralen',
+    'Ta höjd för backen under skylten',
+];
+const metres = (m: number) => m.toFixed(1).replace('.', ',') + ' m';
 export const MinigolfHud = component(() => {
+    let drag: { x: number; aim: number; id: number } | null = null;
     return () => {
-        const m = mini, p = m.prompt, h = HOLES[m.hole];
-        const strokes = m.strokes[m.hole] ?? 0;
+        const m = mini,
+            p = m.prompt,
+            h = HOLES[m.hole];
+        const from = m.hole - (m.hole % 6);
+
+        const solo = miniCard.card?.players.length === 1;
         return (
             <>
                 {m.black > 0.001 && <div class="glide-dark" data-hud-free style={{ opacity: String(m.black) }} />}
                 {m.playing && h && (
-                    <div class="mg-bar" onPointerDown={stop}>
-                        <span class="mg-hole">Hål <b>{h.n}</b>/18</span>
-                        <span class="mg-name">{h.name}</span>
-                        <span>Par <b>{h.par}</b></span>
-                        <span class={m.turnName ? 'mg-turn' : 'mg-turn mine'}>{m.turnName ? `${m.turnName}s tur` : 'Din tur'}</span>
-                        <span>Slag <b>{Math.max(0, strokes)}</b></span>
-                        <span class="mg-tot">{parText(overPar())}</span>
-                        <button class="mg-quit" onClick={() => pressLeave(quit)}>Lämna</button>
-                    </div>
-                )}
-                {m.note && <div class="mg-note"><b>{m.note}</b></div>}
-                {p && !m.ready && <PromptButton cls="mg-prompt" text={`⛳ ${TEXT[p]}`} k="X" press={press} />}
-                {m.playing && (m.ready || m.charging) && (
-                    <div class="mg-meter" onPointerDown={stop}>
-                        <div class="mg-how">{m.charging ? 'Släpp för att slå' : TOUCH ? 'Vänd dig dit du siktar · håll Slå' : 'Vänd dig dit du siktar · håll mellanslag'}</div>
-                        <div class="mg-track"><i style={{ width: `${Math.round(m.power * 100)}%` }} /></div>
-                        {TOUCH && (
-                            <button class="mg-hit" onPointerDown={(e: Event) => { e.stopPropagation(); miniHold.down = true; }} onPointerUp={() => { miniHold.down = false; }} onPointerCancel={() => { miniHold.down = false; }} onPointerLeave={() => { miniHold.down = false; }}>Slå</button>
+                    <div class="mg-game" data-hud-free onPointerDown={stop}>
+                        <div
+                            class="mg-drag"
+                            onPointerDown={(e: PointerEvent) => {
+                                if (!m.ready) return;
+                                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                                drag = { x: e.clientX, aim: controls.aim, id: e.pointerId };
+                            }}
+                            onPointerMove={(e: PointerEvent) => {
+                                if (m.ready && drag?.id === e.pointerId) controls.aim = drag.aim + (e.clientX - drag.x) * 0.004;
+                            }}
+                            onLostPointerCapture={() => {
+                                drag = null;
+                            }}
+                        />
+                        <div class="mg-bar">
+                            <b class="mg-hole">{h.n} / 18</b>
+                            <strong>{h.name}</strong>
+                            <span>Par {h.par}</span>
+                            <span>Slag {m.turnStroke}</span>
+                            <button
+                                onClick={() => {
+                                    m.survey = !m.survey;
+                                }}
+                            >
+                                {m.survey ? 'Följ' : 'Överblick'}
+                            </button>
+                            <button onClick={() => pressLeave(quit)}>Lämna</button>
+                        </div>
+                        <div class="mg-tip">{m.note || tips[m.hole]}</div>
+                        <div class="mg-score">
+                            {solo
+                                ? `Hål ${from + 1}–${from + 6} · ${parText(overPar() - miniToPar(m.strokes, from))}`
+                                : m.turnName
+                                  ? m.turnName + 's tur'
+                                  : 'Din tur'}{' '}
+                            · Totalt {parText(overPar())}
+                            {m.best > 0 && solo ? ` · Bäst ${m.best}` : ''}
+                        </div>
+                        {m.ready && (
+                            <div class="mg-meter">
+                                <div class="mg-how">
+                                    {TOUCH ? 'Dra för att sikta' : 'Dra eller ← → · ↑ ↓ styrka · Slå med mellanslag'} · Till hål {metres(m.distance)}
+                                </div>
+                                <label>
+                                    Styrka <b>{Math.round(m.power * 100)} %</b>
+                                </label>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.002"
+                                    aria-label="Styrka"
+                                    value={String(m.power)}
+                                    onInput={(e: Event) => {
+                                        m.power = Number((e.target as HTMLInputElement).value);
+                                    }}
+                                />
+                                <button
+                                    class="mg-hit"
+                                    onClick={() => {
+                                        controls.strike = true;
+                                    }}
+                                >
+                                    Slå
+                                </button>
+                                <small>
+                                    På plan filt ≈ {metres(carry(m.power))}
+                                    {m.previous > 0 ? ` · Förra slaget ${Math.round(m.previous * 100)} %` : ''}
+                                </small>
+                            </div>
                         )}
                     </div>
                 )}
+                {!m.playing && m.note && (
+                    <div class="mg-note">
+                        <b>{m.note}</b>
+                    </div>
+                )}
+                {p && !m.playing && <PromptButton cls="mg-prompt" text={`⛳ ${TEXT[p]}`} k="X" press={press} />}
                 {m.card && <Card />}
             </>
         );
