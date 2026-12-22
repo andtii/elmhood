@@ -9,6 +9,7 @@ import { FacadeStyle, bayWidth, type Taken } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, type HouseLook } from './house-look.ts';
 import { addRoofWindows } from './house-extras.ts';
+import { sideSteps } from './parts/side-steps.ts';
 
 const BRICK = new Color('#8f5f50'), PLASTER = new Color('#c9c4b8'), METAL = new Color('#303235');
 const STONE = new Color('#8f8c86'), CONCRETE = new Color('#a3a19b'), TIMBER = new Color('#8a7256');
@@ -83,7 +84,7 @@ export function doorAlong(L: number, at: number, spacing = 3) {
 }
 
 /** The front door of a building: its threshold's middle, and the unit normal out of the wall. */
-export function frontDoor(b: GenBuilding, f: WallFacade): { x: number; z: number; nx: number; nz: number; room: number } | null {
+export function frontDoor(b: GenBuilding, f: WallFacade): { x: number; z: number; nx: number; nz: number; room: number; /** how far the wall goes on to each side, as seen with the back to it: left and right in the door's frame (sideSteps) */ along: [number, number] } | null {
   const i = f.doorEdge ?? -1;
   if (i < 0) return null;
   const ring = b.footprint, [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
@@ -92,7 +93,7 @@ export function frontDoor(b: GenBuilding, f: WallFacade): { x: number; z: number
   let area = 0;
   for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) area += ring[j][0] * ring[k][1] - ring[k][0] * ring[j][1];
   const s = Math.sign(area), d = f.doorM ?? doorAlong(L, f.doorAt ?? 0.5, bayWidth(f.style)), ux = (bx - ax) / L, uz = (bz - az) / L;
-  return { x: ax + ux * d, z: az + uz * d, nx: uz * s, nz: -ux * s, room: Math.min(d, L - d) };
+  return { x: ax + ux * d, z: az + uz * d, nx: uz * s, nz: -ux * s, room: Math.min(d, L - d), along: s > 0 ? [L - d, d] : [d, L - d] };
 }
 
 export type HouseSite = {
@@ -182,18 +183,22 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const clear = (w: number, o: number) => !site.taken || [-w, 0, w].every((a) => [0.5, o * 0.6, o].every((k) => !site.taken!(...at(a, k))));
   const SILL = f.doorY ?? 0.3; // the shader's door stands this high over the floor
   const room = door.room - 0.15;
-  const ground = (o: number) => { const [px, pz] = at(0, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
+  const ground = (a: number, o: number) => { const [px, pz] = at(a, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
   // a porch as seen (looks.ts) picks the kind the chance would: gabled < 0.35 < flat on posts < 0.55 < hung < 0.72 < steps
   const kind = b.porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9, veranda: 0.1, glazed: 0.1, balcony: 0.45 }[b.porch] : chance(id, 'porch');
   // an open or glazed veranda (looks.ts): wider and deeper, its floor the porch's
   const veranda = b.porch === 'veranda' || b.porch === 'glazed';
   const hw = Math.min(room, veranda ? 2.1 : kind < 0.35 || b.porch === 'balcony' ? 1.35 : 0.95);
-  if (hw < 0.6 || !clear(hw, 0.9)) return;
-  const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
-  const rise = SILL - ground(deep + 0.4);
-  if (rise > 3) return; // (no wall has the ground nearer the floor: facade.ts doorEdge)
-  const low = Math.min(ground(0.3), ground(deep + 1.2)) - 0.4;
   const stone = look.style === FacadeStyle.BrickHouse || b.openings ? CONCRETE : chance(id, 'stone') < 0.6 ? STONE : TIMBER;
+  const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
+  const rise = SILL - ground(0, deep + 0.4);
+  if (hw < 0.6 || !clear(hw, 0.9) || rise > 3) {
+    // no room for them straight out, or a tall flight: along the wall
+    const up = sideSteps(SILL, (a, o) => !site.taken?.(...at(a, o)), ground, door.along);
+    for (const s of [m, solid]) { for (const [a0, a1, y0, y1, o0, o1] of up?.blocks ?? []) box(s, d, a0, a1, o0, o1, y0, y1, stone); if (m === solid) break; }
+    return;
+  }
+  const low = Math.min(ground(0, 0.3), ground(0, deep + 1.2)) - 0.4;
   for (const s of [m, solid]) {
     box(s, d, -hw, hw, 0, deep, low, SILL, stone);
     // (a tall flight has fewer, higher steps: triangles)

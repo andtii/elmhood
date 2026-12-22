@@ -43,7 +43,7 @@ const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFi
 const SINK = 0.6;
 /** (for walls that are only measured) */
 const NOWHERE = null as unknown as MeshBuilder;
-/** The shader's front door on a house stands this high over the floor (town-kit's house-details.ts). */
+/** The shader's front door on a house stands this high over the floor, where it wasn't seen to stand (`doorY`: town-kit's house-details.ts). */
 const SILL = 0.3;
 
 type Tile = { t: GenTile; streets?: StreetData; hand: Set<string>; looks?: HouseLooks };
@@ -151,7 +151,7 @@ function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at:
     const d = frontDoor(b, f);
     if (!d) return doorFaults(id, b, [cx, cz], null, { sill: 0, before: 0 });
     if (fronts(b.id).some((p) => Math.hypot(p[0] - d.x, p[1] - d.z) < FRONT)) return [];
-    const out = (m: number): XZ => [d.x + d.nx * m, d.z + d.nz * m], [x, z] = out(0.5), sill = b.base + (house ? SILL : 0);
+    const out = (m: number): XZ => [d.x + d.nx * m, d.z + d.nz * m], [x, z] = out(0.5), sill = b.base + (house ? f.doorY ?? SILL : 0);
     let before = at(x, z);
     // steps, if it has any: the house's own, as drawn
     if (sill - before > 0.4) {

@@ -47,6 +47,7 @@ export * from './signs.ts';
 export * from './site.ts';
 export * from './spiral-stair.ts';
 export * from './stamps.ts';
+export * from './side-steps.ts';
 export * from './steps.ts';
 export * from './stoop.ts';
 export * from './tile-wall.ts';

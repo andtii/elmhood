@@ -2,7 +2,7 @@
 // steps where it still stands over the ground, whatever its roof and whatever it is (town-kit's facade.ts, house-details.ts, block-details.ts).
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { MeshBuilder, addBuilding, buildingFacade, doorEdge, frontDoor, type BuildingOptions, type GenBuilding, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, buildingFacade, doorEdge, frontDoor, sideSteps, type BuildingOptions, type GenBuilding, type XZ } from '@elmhood/town-kit';
 
 const block = (o: Partial<GenBuilding> = {}): GenBuilding => ({
     id: 'w1', kind: 'house', footprint: [[0, 0], [14, 0], [14, 10], [0, 10]], base: 10, ground: 7, height: 3.6, levels: 1,
@@ -11,9 +11,9 @@ const block = (o: Partial<GenBuilding> = {}): GenBuilding => ({
 /** The street lies south of it (z > 10). */
 const street: XZ = [7, 30];
 /** The highest thing one can stand on in front of the door, no higher than its foot; the ground where there is nothing. */
-function before(b: GenBuilding, groundAt: (x: number, z: number) => number, bare?: (x: number, z: number) => boolean) {
-    const opts: BuildingOptions = { street, groundAt }, solid = new MeshBuilder();
-    addBuilding(new MeshBuilder(), b, { ...opts, details: { solid, site: { groundAt }, bare } });
+function before(b: GenBuilding, groundAt: (x: number, z: number) => number, bare?: (x: number, z: number) => boolean, taken?: (x: number, z: number, built?: boolean) => boolean) {
+    const opts: BuildingOptions = { street, groundAt, taken }, solid = new MeshBuilder();
+    addBuilding(new MeshBuilder(), b, { ...opts, details: { solid, site: { groundAt, taken }, bare } });
     const d = frontDoor(b, buildingFacade(b, opts)!)!, x = d.x + d.nx * 0.5, z = d.z + d.nz * 0.5, { vertices: v, indices: t } = solid.trimesh();
     let top = groundAt(x, z);
     const [p, q, r, at] = [0, 0, 0, 0].map(() => new Vector3()) as [Vector3, Vector3, Vector3, Vector3];
@@ -71,6 +71,23 @@ describe('a front door', () => {
         // a gate has a ramp: half a metre out it is a little lower
         expect(before(block({ ...big, kind: 'industrial' }), level(8.8)).up).toBeLessThan(0.15);
     });
+    it('has them along the wall where the street is too near for them straight out', () => {
+        const near = (_: number, z: number, built?: boolean) => !built && z > 11.05;
+        for (const id of ['w1', 'w2', 'w3', 'w4']) expect(before(block({ id }), level(8.8), undefined, near).up, id).toBeLessThan(0.05);
+        const flats = block({ kind: 'apartments', footprint: [[0, 0], [40, 0], [40, 10], [0, 10]], obb: { cx: 20, cz: 5, angle: 0, len: 40, wid: 10 }, area: 400, roof: { shape: 'flat', height: 0 }, height: 6 });
+        expect(before(flats, level(8.8), undefined, near).up).toBeLessThan(0.05);
+    });
+    it('a gate too high up for a ramp has steps', () => {
+        expect(before(block({ kind: 'industrial', footprint: [[0, 0], [40, 0], [40, 10], [0, 10]], obb: { cx: 20, cz: 5, angle: 0, len: 40, wid: 10 }, area: 400, roof: { shape: 'flat', height: 0 }, height: 6 }), level(8.3)).up).toBeLessThan(0.05);
+    });
+    it('stands where a neighbour\'s wall hides no part of it', () => {
+        for (const id of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6']) {
+            const b = block({ id, footprint: [[0, 0], [15, 0], [15, 10], [0, 10]], obb: { cx: 7.5, cz: 5, angle: 0, len: 15, wid: 10 }, area: 150 });
+            const d = frontDoor(b, buildingFacade(b, { street: [7.5, 30], taken: (x, z) => z > 10 && x < 7.4 })!)!;
+            expect(d.nz, id).toBeCloseTo(1);
+            expect(d.x - 0.5, id).toBeGreaterThan(7.4);
+        }
+    });
     it('has none where a shop\'s own front is, and has them where that is by another door', () => {
         const shop = block({ kind: 'retail', roof: { shape: 'flat', height: 0 } });
         expect(before(shop, level(8.8), () => true).up).toBeCloseTo(1.2);
@@ -84,4 +101,22 @@ it('a door goes on another wall than one with a building a metre and a half befo
     expect(doorEdge(ring, street, () => false)).toBe(2);
     expect(doorEdge(ring, street, (x, z) => shed(x, z))).not.toBe(2);
     expect(doorEdge(ring, street, (x, z, built) => !built && shed(x, z))).toBe(2);
+});
+
+describe('steps along the wall', () => {
+    const strip = (_: number, o: number) => o < 1.05, down = (g: number) => () => -g;
+    it('go to the side where the wall goes on, and from the ground to the sill', () => {
+        const s = sideSteps(0.3, strip, down(0.9), [2, 8])!;
+        expect(s.way).toBe(1);
+        expect(s.blocks[0]!.slice(0, 2)).toEqual([-s.hw, s.hw]);
+        const tops = s.blocks.map((b) => b[3]);
+        tops.forEach((y, i) => { if (i) expect(tops[i - 1]! - y).toBeLessThan(0.21); });
+        expect(tops.at(-1)! + 0.9).toBeLessThan(0.21);
+        expect(sideSteps(0.3, strip, down(0.9), [8, 2])!.way).toBe(-1);
+    });
+    it('are narrower between two walls, and none where nothing fits or the ground is near', () => {
+        expect(sideSteps(0.3, (a) => Math.abs(a) < 0.8, down(0.9), [5, 5])).toMatchObject({ way: 0, hw: 0.75 });
+        expect(sideSteps(0.3, (_, o) => o < 0.5, down(0.9), [5, 5])).toBeNull();
+        expect(sideSteps(0.3, () => true, down(0), [5, 5])).toBeNull();
+    });
 });
