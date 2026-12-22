@@ -20,6 +20,7 @@ const MIX: Record<string, number[]> = {
     g: [0.3, 0.2, 0.3, 0.12, 0.08],     // gardens
     p: [0.4, 0.3, 0.25, 0.05, 0],       // parks
     o: [0.6, 0.4, 0, 0, 0],             // fruit trees (world/gardens)
+    b: [0, 0, 1, 0, 0], s: [0, 0, 0, 1, 0], n: [0, 0, 0, 0, 1],   // a birch, a spruce, a pine as seen (world/gardens/seen.ts)
 };
 
 // tint ranges per species (sRGB HSL), multiplied with texture / vertex colours

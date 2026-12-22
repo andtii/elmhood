@@ -1,0 +1,146 @@
+// The garden before a house as it was seen (looks.ts `garden`, town-kit's looks-garden.ts): what runs along the street and the plot's
+// sides, what is paved and from where to where, and what stands there. plan.ts makes nothing up in front of such a house. Pure, tested.
+import type { Boundary, GenBuilding, Paving, Plant, PlantKind, Stretch, XZ } from '@elmhood/town-kit';
+import { halfThick, type StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
+import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import type { Site } from '../site.ts';
+import type { GardenFence, Strip, Thing, ThingKind } from './plan.ts';
+
+/** A house's frame as seen from the street: a to the right along its front, o out towards the street, from its left corner and its foremost wall. */
+export type Front = { at(a: number, o: number): XZ; a(p: XZ): number; o(p: XZ): number; /** how wide the house is */ wide: number; nx: number; nz: number };
+
+export function frontOf(b: GenBuilding, nx: number, nz: number): Front {
+    const rx = nz, rz = -nx, as = b.footprint.map(([x, z]) => x * rx + z * rz), os = b.footprint.map(([x, z]) => x * nx + z * nz), a0 = Math.min(...as), o0 = Math.max(...os);
+    return {
+        at: (a, o) => [rx * (a + a0) + nx * (o + o0), rz * (a + a0) + nz * (o + o0)],
+        a: ([x, z]) => x * rx + z * rz - a0, o: ([x, z]) => x * nx + z * nz - o0, wide: Math.max(...as) - a0, nx, nz,
+    };
+}
+
+/** The street's edge before the plot: how far out it lies at each step along the front. */
+export type Frontage = { a0: number; a1: number; out(a: number): number };
+const STEP = 0.5, FAR = 26;
+
+/** Where the street runs before the house, as far to its sides as the plot goes; undefined where there is none. */
+export function frontage(f: Front, near: Site, ring: readonly XZ[]): Frontage | undefined {
+    const at = new Map<number, number>();
+    const look = (k: number) => {
+        const [x, z] = f.at(k * STEP, 0.4);
+        if (!inRing(ring, x, z)) return false;
+        for (let o = 0.4; o < FAR; o += 0.2) {
+            const [px, pz] = f.at(k * STEP, o);
+            if (near.inHouse(px, pz)) return false;
+            if (near.onRoad(px, pz, 0)) { at.set(k, o); return true; }
+        }
+        return false;
+    };
+    let mid = Math.round(f.wide / 2 / STEP);
+    if (!look(mid)) return undefined;
+    let lo = mid, hi = mid;
+    while (look(lo - 1)) lo--;
+    while (look(hi + 1)) hi++;
+    return { a0: lo * STEP, a1: hi * STEP, out: (a) => { const u = Math.min(hi, Math.max(lo, a / STEP)), i = Math.min(hi - 1, Math.floor(u)); return hi === lo ? at.get(lo)! : at.get(i)! + (at.get(i + 1)! - at.get(i)!) * (u - i); } };
+}
+
+export type Laid = { it: Stretch; a0: number; a1: number };
+/** The stretches laid along the frontage: fitted to it, but the drive as wide as it was seen and before the garage door (`gate`), if there is one. */
+export function layStretches(list: readonly Stretch[], a0: number, a1: number, gate?: number): Laid[] {
+    const sum = (l: readonly Stretch[]) => l.reduce((s, x) => s + x.m, 0), k = (a1 - a0) / (sum(list) || 1);
+    const drives = list.map((_, i) => i).filter((i) => 'drive' in list[i]!);
+    const plain = (l: readonly Stretch[], from: number, q: number) => { let a = from; return l.map((it): Laid => ({ it, a0: a, a1: a += it.m * q })); };
+    const all = plain(list, a0, k);
+    if (gate === undefined || !drives.length) return all;
+    // the drive nearest the door, moved no more than it takes to lie before it
+    const mid = (i: number) => (all[i]!.a0 + all[i]!.a1) / 2, i = drives.sort((p, q) => Math.abs(mid(p) - gate) - Math.abs(mid(q) - gate))[0]!;
+    const half = Math.min(list[i]!.m, a1 - a0) / 2, room = Math.max(0, half - 1.4), c = Math.min(a1 - half, Math.max(a0 + half, Math.min(gate + room, Math.max(gate - room, mid(i)))));
+    const before = list.slice(0, i), after = list.slice(i + 1);
+    return [...plain(before, a0, Math.max(0, c - half - a0) / (sum(before) || 1)), { it: list[i]!, a0: c - half, a1: c + half }, ...plain(after, c + half, Math.max(0, a1 - c - half) / (sum(after) || 1))];
+}
+
+/** How tall the trees' models are where their scale is 1 (nature/species.ts), and what they are asked for by (nature/placement.ts). */
+const TREES: Partial<Record<PlantKind, { hint: string; tall: number }>> = {
+    fruit: { hint: 'o', tall: 11.5 }, leafy: { hint: 'tb', tall: 11.5 }, birch: { hint: 'b', tall: 14 }, spruce: { hint: 's', tall: 17 }, pine: { hint: 'n', tall: 17 },
+};
+/** How tall the garden's own models are at size 1 (models.ts), and what they are when nobody said. */
+const HIGH: Partial<Record<ThingKind, number>> = { bush: 0.95, thuja: 1, stone: 1, flowers: 0.3 };
+
+/** A thing `high` metres tall. */
+function thing(kind: PlantKind | 'stone', p: XZ, yaw: number, v: number, high?: number): Thing {
+    const tree = TREES[kind as PlantKind];
+    if (tree) return { kind: 'tree', x: p[0], z: p[1], yaw, s: (high ?? 6) / tree.tall, v, hint: tree.hint };
+    const k = kind as ThingKind;
+    return { kind: k, x: p[0], z: p[1], yaw, s: high === undefined ? k === 'thuja' ? 4 : 1 : high / (HIGH[k] ?? high), v };
+}
+
+/** The barrier a stretch or a side is; null when it is none that is drawn as one. */
+const barrier = (s: Boundary | Stretch): Omit<GardenFence, 'pts' | 'v'> | null =>
+    'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.rails && 'rails' } : 'wall' in s ? { kind: 'wall', h: s.wall } : null;
+
+/** So wide is each lane of a paved forecourt at most: a wide strip in one doesn't follow the ground (m). */
+const LANE = 2.6;
+/** The street has the paving under its edge (ground/layers.ts cuts it away there). */
+const UNDER = 0.4;
+
+export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[] };
+
+/** Lays out what `b.garden` says. `door`: the front door; `gate`: the middle before the garage's; `ring`: the plot, not cut at the street. */
+export function planSeen(b: GenBuilding, f: Front, door: XZ, gate: XZ | undefined, near: Site, sides: ReturnType<StreetSides['near']>, ring: readonly XZ[], r: (salt: string) => number): SeenPlan {
+    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), way = frontage(f, near, ring);
+    const strip = (p: XZ, q: XZ, w: number, kind: Strip['kind'], paving: Paving) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.strips.push({ a: p, b: q, w, kind, v: 0, paving, laid: true }); };
+    const row = (kind: 'stone' | 'bush' | 'flowers', a0: number, a1: number, gap: number, high: number, back: number) => {
+        const n = Math.max(1, Math.round((a1 - a0) / gap));
+        for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / n, k = r(`${kind}${a.toFixed(1)}`); out.things.push(thing(kind, f.at(a, way!.out(a) - back - 0.15 * k), yaw + (kind === 'stone' ? 6 * k : 0), k, (kind === 'flowers' ? Math.min(high, 0.36) : high) * (0.8 + 0.35 * k))); }
+    };
+    const dA = f.a(door), dO = f.o(door), lanes: { a: number; o0: number; o1: number }[] = [];
+    if (way) for (const { it, a0, a1 } of layStretches(seen.street ?? [], way.a0, way.a1, gate && f.a(gate))) {
+        if (a1 - a0 < 0.3) continue;
+        const line = barrier(it);
+        /** A hedge, fence or wall along it, `o` metres in from where the street's edge lets it stand. */
+        const along = (line: NonNullable<ReturnType<typeof barrier>>, o: number) => {
+            const thick = halfThick(line), n = Math.max(1, Math.ceil((a1 - a0) / 3));
+            // off the street, and behind its pavement where it has one
+            const at = (a: number): XZ => { let back = thick + 0.25 + o; while (back < 4 && sides.into(...f.at(a, way.out(a) - back), thick)) back += 0.2; return f.at(a, way.out(a) - back); };
+            for (let i = 0; i < n; i++) out.fences.push({ ...line, laid: true, v: r('fv'), pts: [at(a0 + ((a1 - a0) * i) / n), at(a0 + ((a1 - a0) * (i + 1)) / n)] });
+        };
+        if (line) along(line, 0);
+        if ('behind' in it && it.behind) along({ kind: 'hedge', h: it.behind }, 'stones' in it ? it.stones * 1.2 : 0.35);
+        if (line) continue;
+        if ('stones' in it) row('stone', a0, a1, it.stones * 1.25, it.stones, it.stones * 0.6);
+        else if ('shrubs' in it) row('bush', a0, a1, it.shrubs * 1.0, it.shrubs, it.shrubs * 0.6);
+        else if ('bed' in it) row('flowers', a0, a1, 1.3, it.bed, 0.45);
+        else if ('drive' in it) {
+            const n = Math.ceil((a1 - a0) / LANE), w = (a1 - a0) / n;
+            for (let i = 0; i < n; i++) {
+                const a = a0 + w * (i + 0.5), top = way.out(a);
+                let o = top;
+                const last = it.deep !== undefined ? top - it.deep : -Infinity, inside = () => near.inHouse(...f.at(a, o - 0.2));
+                while (o > Math.max(last, -40) && !inside()) o -= 0.2;
+                // (a lane that goes by the house stops beside its front)
+                if (it.deep === undefined && o <= -39) o = Math.min(top - 1, -1);
+                lanes.push({ a, o0: o, o1: top });
+                strip(f.at(a, o), f.at(a, top + UNDER), w + 0.04, 'drive', it.drive);
+            }
+        } else if ('path' in it) {
+            const a = (a0 + a1) / 2, w = Math.min(1.6, Math.max(1, it.m)), from = f.at(a, way.out(a) + UNDER);
+            if (Math.abs(a - dA) < 0.8) strip(f.at(dA, dO), from, w, 'path', it.path);
+            else { const o = Math.min(way.out(a) - 0.8, dO + 1.2); strip(f.at(dA, dO), f.at(dA, o), w, 'path', it.path); strip(f.at(dA, o), f.at(a, o), w, 'path', it.path); strip(f.at(a, o), from, w, 'path', it.path); }
+        }
+    }
+    // a walk along the house from the door to the drive
+    if (seen.walk && lanes.length) {
+        const lane = lanes.reduce((p, q) => Math.abs(q.a - dA) < Math.abs(p.a - dA) ? q : p), o = Math.max(dO + 0.9, 0.9);
+        strip(f.at(dA, dO), f.at(dA, o), 1.3, 'path', seen.walk);
+        strip(f.at(dA, o), f.at(lane.a, o), 1.3, 'path', seen.walk);
+    }
+    for (const [i, [a, o, kind, high]] of (seen.plants ?? ([] as readonly Plant[])).entries()) {
+        const p = f.at(a, o);
+        if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(thing(kind, p, yaw, r(`plant${i}`), high));
+    }
+    return out;
+}
+
+/** The said fence along a plot's side: `edge` from corner to corner, led on to the street where it was cut at its verge. */
+export function sideFence(s: Boundary | undefined, v: number): Omit<GardenFence, 'pts'> | null {
+    const line = s && barrier(s);
+    return line ? { ...line, v } : null;
+}

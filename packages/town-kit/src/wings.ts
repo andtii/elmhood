@@ -67,16 +67,30 @@ export function cutRects(ring: XZ[], body?: { v0: number; v1: number }): Rect[] 
   }
 }
 
+/** The house without its flat-roofed end (looks.ts): the outline cut off there, and the box round what is left. */
+function withoutEnd<B extends Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'front'>>(b: B, end: { side: 'left' | 'right'; w: number }): B {
+  // (right as seen from the street, against the front's bearing)
+  const t = ((b.front ?? 0) * Math.PI) / 180, k = end.side === 'right' ? 1 : -1, rx = -Math.cos(t) * k, rz = -Math.sin(t) * k;
+  const at = b.footprint.map(([x, z]) => x * rx + z * rz), most = Math.max(...at) - end.w;
+  const footprint = b.footprint.map(([x, z], i): XZ => { const over = Math.max(0, at[i] - most); return [x - rx * over, z - rz * over]; });
+  const c = Math.cos(b.obb.angle), s = Math.sin(b.obb.angle), us = footprint.map(([x, z]) => x * c + z * s), vs = footprint.map(([x, z]) => -x * s + z * c);
+  const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs), mu = (u0 + u1) / 2, mv = (v0 + v1) / 2;
+  let area = 0;
+  for (let i = 0, j = footprint.length - 1; i < footprint.length; j = i++) area += footprint[j][0] * footprint[i][1] - footprint[i][0] * footprint[j][1];
+  return { ...b, footprint, flatEnd: undefined, rect: Math.abs(area) / 2 / ((u1 - u0) * (v1 - v0)), obb: { ...b.obb, cx: mu * c - mv * s, cz: mu * s + mv * c, len: u1 - u0, wid: v1 - v0 } };
+}
+
 const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
 
 /**
  * The gable roofs over a building, the main one first; null when its outline is too odd for them.
  * All share the main roof's slope.
  */
-export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'roof' | 'ridgeSeen'> & Partial<Pick<GenBuilding, 'heightSource' | 'rowBody'>>): RoofPart[] | null {
+export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'roof' | 'ridgeSeen'> & Partial<Pick<GenBuilding, 'heightSource' | 'rowBody' | 'flatEnd' | 'front'>>): RoofPart[] | null {
   const { cx, cz, angle, len, wid } = b.obb;
   const whole: RoofPart = { cx, cz, angle, u0: -len / 2, u1: len / 2, W: wid / 2, h: b.roof.height, open: [true, true] };
   if (!(b.roof.height > 0)) return null;
+  if (b.flatEnd) return roofParts(withoutEnd(b, b.flatEnd));
   const c = Math.cos(angle), s = Math.sin(angle), body = b.rowBody;
   // a home cut out of a row (split-rows.ts): its main roof lies over the row's own body and goes on over the next home
   if (body) {

@@ -15,6 +15,7 @@ import { addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extr
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
+import { addSeenWalls, blindWalls, mainDoor, placeOpenings } from './seen-walls.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
 const OVERHANG = 0.35; // pitched roofs stick out past the walls
@@ -45,6 +46,10 @@ export type WallFacade = {
   upper?: { y: number; colour: Color; style: number };
   /** a wall open to a carport in the wing behind it */
   open?: OpenWing;
+  /** the front door as seen (seen-walls.ts): how far along its wall, and how high its step is over the floor (m) */
+  doorM?: number; doorY?: number;
+  /** walls whose openings were seen: no made-up windows in them, nor in the gables */
+  blind?: ReadonlySet<number>;
 };
 
 export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, colour: Color, inward = false, facade?: WallFacade) {
@@ -59,7 +64,7 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
       continue;
     }
     const f = facade, len = Math.hypot(dx, dz);
-    const door = f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
+    const door = f.blind?.has(i) ? -2 : f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
     const piece = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare = false) => {
       // (a length below nothing: a wall without windows, as a gable)
       const fv = (u: number, y: number): FacadeVertex => [u, y - f.base, bare ? -len : len, bare ? 0 : door, style, f.levelHeight, f.wallTop, f.seed];
@@ -201,6 +206,11 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     const y = levels > 1 ? f.levelHeight : 2.55;
     if (b.height - y > 0.7) f.upper = { y, colour: new Color(b.upperColour), style: boardStyle(b) };
   }
+  if (house && b.openings) {
+    const placed = placeOpenings(NOTHING, b), door = mainDoor(b, placed);
+    f.blind = blindWalls(b);
+    if (door && opts.doorEdge === undefined) Object.assign(f, { doorEdge: door.wall.i, doorAt: door.a / door.wall.L, doorM: door.a, doorY: door.y });
+  }
   if (house && b.carport === 'wing') {
     const walls = wallsOf(NOTHING, b), door = walls.find((e) => e.i === f.doorEdge);
     const drop = (x: number, z: number) => b.base - (ground?.(x, z) ?? b.base);
@@ -274,7 +284,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const fac = buildingFacade(b, opts);
   addWalls(m, b.footprint, y0, y1, wall, false, fac);
   if (fac?.open) addOpenWing(m, b, wall, fac.open);
-  const inner = fac && { ...fac, doorEdge: -1, open: undefined };
+  const inner = fac && { ...fac, doorEdge: -1, open: undefined, blind: undefined };
   for (const h of b.holes ?? []) addWalls(m, h, y0, y1, wall, true, inner);
   if (opts.noRoof) return;
   const at = opts.details?.bare && fac && frontDoor(b, fac), bare = !!at && !!opts.details?.bare?.(at.x, at.z);
@@ -283,7 +293,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const boxy = b.rect >= 0.72 && b.roof.height > 0;
   const details = opts.details;
   /** chimney, dormers, downpipes (on the roof's `parts`), and the steps and porch at the door */
-  const things = (parts: RoofPart[] | null) => { if (!details || !house || !fac) return; addVillaParts(m, details.solid, b, house, fac, details.site);
+  const things = (parts: RoofPart[] | null) => { if (!details || !house || !fac) return; addVillaParts(m, details.solid, b, house, fac, details.site); addSeenWalls(m, details.solid, b, house, parts, fac.style);
     const front = b.balconyColour || b.carport ? frontDoor(b, fac) : null;
     if (front) { addBalcony(m, b, house, parts, fac, front); addCarport(m, details.solid, b, house, front, details.site ?? {}); }
     addHouseDetails(m, details.solid, b, house, parts, bare ? { ...fac, doorEdge: -1 } : fac, details.site); };
@@ -299,7 +309,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
     }, fac && boards ? { ...fac, style: boardStyle(b) } : fac);
     things(parts);
   };
-  const wings = !boxy && shape !== 'flat' ? roofParts(b) : null;
+  const wings = (!boxy || b.flatEnd) && shape !== 'flat' ? roofParts(b) : null;
   if (wings) addPitched(wings);
   else if ((shape === 'gabled' || shape === 'gambrel' || shape === 'saltbox' || shape === 'mansard' || shape === 'half-hipped') && boxy) {
     addPitched(b.rect >= 0.96 && !b.rowBody ? [box(b)] : roofParts(b) ?? [box(b)]);

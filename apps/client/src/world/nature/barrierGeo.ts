@@ -105,11 +105,11 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             const wood = b.colour ? paint(hex(b.colour)) : metal ? hsl(0.55, 0.05, 0.42) : r() < 0.35 ? hsl(0.1, 0.08, 0.86) : paint(r() < 0.5 ? picked(0.02, 0.5, 0.31) : picked(0.08, 0.16, 0.45));
             const ps = posts(b.pts, metal ? 2.5 : 2);
             for (const p of ps) { const y = H(p); obox(rest, null, [p[0] - 0.05, p[1]], [p[0] + 0.05, p[1]], y - 0.2, y - 0.2, y + h, y + h, 0.05, wood); }
-            const rails = metal ? [0.15, 0.55, 0.97] : [0.3, 0.8];
+            const open = b.type === 'rails', rails = metal ? [0.15, 0.55, 0.97] : open ? [0.42, 0.88] : [0.3, 0.8], thick = open ? 0.06 : 0.04;
             for (const [a, c] of pieces(b.pts, 3)) {
                 const ya = H(a), yc = H(c);
-                for (const f of rails) obox(rest, null, a, c, ya + h * f - 0.04, yc + h * f - 0.04, ya + h * f + 0.04, yc + h * f + 0.04, metal ? 0.015 : 0.025, wood);
-                if (!metal) { // vertical pickets: a slatted band
+                for (const f of rails) obox(rest, null, a, c, ya + h * f - thick, yc + h * f - thick, ya + h * f + thick, yc + h * f + thick, metal ? 0.015 : 0.025, wood);
+                if (!metal && !open) { // vertical pickets: a slatted band
                     obox(rest, null, a, c, ya + 0.08, yc + 0.08, ya + h * 0.9, yc + h * 0.9, 0.012, wood.clone().multiplyScalar(0.92));
                 }
             }

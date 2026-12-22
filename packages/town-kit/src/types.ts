@@ -1,4 +1,7 @@
 // Shapes of the generated data in town/tiles/<id>/tile.gen.json (written by tools/pipeline).
+import type { Openings } from './seen-walls.ts';
+import type { SeenGarden } from './looks-garden.ts';
+
 export type XZ = [number, number];
 
 export type GenBuilding = {
@@ -37,6 +40,13 @@ export type GenBuilding = {
    *  in this colour over the ground floor's brick; roof windows and in which slope; a balcony with a railing of this colour */
   garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; upperColour?: string;
   roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string;
+  /** from the tile's looks.ts: the openings of the walls that were seen (seen-walls.ts), battens on the walls and a board along the
+   *  eaves in these colours, and the end of the house that has a flat roof, `w` m of it */
+  openings?: Openings; battens?: string; band?: string; flatEnd?: { side: 'left' | 'right'; w: number };
+  /** the ground before the front, over the floor (m, mostly below 0), where the floor was laid by it (tile-looks.ts), and how high the plinth shows there */
+  foot?: number; plinthSeen?: number;
+  /** from the tile's looks.ts: what stands between the house and the street (looks-garden.ts) */
+  garden?: SeenGarden;
 };
 
 export type GenTile = {

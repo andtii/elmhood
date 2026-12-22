@@ -67,7 +67,7 @@ export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook,
   // the gable walls, in the walls' plane (and, for a wing, the wall it runs into)
   for (const [u, d, on] of [[p.u0, -1, p.open[0]], [p.u1, 1, p.open[1]]] as const) {
     if (!on) continue;
-    const g = facade && ((a: number, yy: number): FacadeVertex => [a, y + yy - facade.base, -2 * p.W, p.h, facade.style, facade.levelHeight, facade.wallTop, facade.seed]);
+    const g = facade && ((a: number, yy: number): FacadeVertex => [a, y + yy - facade.base, -2 * p.W, facade.blind ? 0 : p.h, facade.style, facade.levelHeight, facade.wallTop, facade.seed]);
     const corner = ([v, yy]: [number, number]) => [P(u, v, yy), g?.(v + p.W, yy)] as const;
     const [p0, g0] = corner(gable[0]);
     for (let i = 1; i + 1 < gable.length; i++) {

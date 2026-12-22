@@ -175,6 +175,22 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => v
             g.box([x - 0.28, 0.95, -0.33], [x + 0.28, 1.03, 0.32], c);
         });
     },
+    /** a dense evergreen, a metre tall: scaled to what it was seen to be */
+    thuja(g, v) {
+        const r = rng(v * 1e6), c = hex('#38522f').offsetHSL((v - 0.5) * 0.03, 0, (r() - 0.5) * 0.04);
+        g.blob([0, 0.4, 0], [0.16, 0.42, 0.16], 2, 0.07, r, (ny) => dim(c, 0.6 + 0.4 * (ny + 1) / 2));
+        g.blob([0, 0.66, 0], [0.095, 0.34, 0.095], 1, 0.08, r, (ny) => dim(c, 0.75 + 0.3 * (ny + 1) / 2));
+    },
+    /** a boulder a metre high */
+    stone(g, v) {
+        const r = rng(v * 1e6), c = hex('#8b8983').offsetHSL(0, 0, (r() - 0.5) * 0.1);
+        g.blob([0, 0.35, 0], [0.75, 0.62, 0.6], 1, 0.22, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
+    },
+    mailboxes(g) {
+        g.box([-1.2, 0.85, -0.05], [1.2, 0.95, 0.05], WOOD);
+        for (const x of [-1, 1]) g.box([x - 0.05, -0.3, -0.05], [x + 0.05, 0.9, 0.05], WOOD);
+        for (let i = 0; i < 6; i++) { const x = -1 + i * 0.4; g.box([x - 0.17, 0.95, -0.15], [x + 0.17, 1.27, 0.15], WHITE); g.box([x - 0.12, 1.16, 0.15], [x + 0.12, 1.19, 0.16], DARK); }
+    },
     mailbox(g, v) {
         const c = at([hex('#26282a'), hex('#2f5a38'), WHITE, hex('#a83b32')], v);
         g.tube([0, -0.2, 0], [0, 0.95, 0], 0.035, 0.035, 5, dim(STEEL, 0.6));
@@ -190,7 +206,7 @@ export const TRAMPOLINE_MAT = 0.75;
 /** What you bump into: half width, height, half depth (none: walk through it). */
 export const SOLID: Partial<Record<ThingKind, readonly [number, number, number]>> = {
     shed: [1.5, 2.6, 1.1], playhouse: [0.8, 1.6, 0.6], trampoline: [1.3, 0.75, 1.3], table: [0.75, 0.77, 0.45], greenhouse: [1.25, 2, 0.95],
-    woodpile: [1.1, 1.1, 0.3], bins: [0.6, 1, 0.3], mailbox: [0.15, 1.25, 0.12], car: [0.88, 1.4, 2.1], beds: [1, 0.36, 1.05],
+    woodpile: [1.1, 1.1, 0.3], bins: [0.6, 1, 0.3], mailbox: [0.15, 1.25, 0.12], mailboxes: [1.2, 1.25, 0.15], car: [0.88, 1.4, 2.1], beds: [1, 0.36, 1.05],
 };
 
 const cache = new Map<string, Geo>();

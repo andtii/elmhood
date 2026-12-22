@@ -85,7 +85,7 @@ export function frontDoor(b: GenBuilding, f: WallFacade): { x: number; z: number
   if (L < 2.2) return null;
   let area = 0;
   for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) area += ring[j][0] * ring[k][1] - ring[k][0] * ring[j][1];
-  const s = Math.sign(area), d = doorAlong(L, f.doorAt ?? 0.5, bayWidth(f.style)), ux = (bx - ax) / L, uz = (bz - az) / L;
+  const s = Math.sign(area), d = f.doorM ?? doorAlong(L, f.doorAt ?? 0.5, bayWidth(f.style)), ux = (bx - ax) / L, uz = (bz - az) / L;
   return { x: ax + ux * d, z: az + uz * d, nx: uz * s, nz: -ux * s, room: Math.min(d, L - d) };
 }
 
@@ -171,7 +171,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const d = new LocalFrame(x, z, Math.atan2(nz, nx) - Math.PI / 2, b.base);
   const at = (a: number, o: number): XZ => { const [px, , pz] = d.P(a, o, 0); return [px, pz]; };
   const clear = (w: number, o: number) => !site.taken || [-w, 0, w].every((a) => [0.5, o * 0.6, o].every((k) => !site.taken!(...at(a, k))));
-  const SILL = 0.3; // the shader's door stands this high over the floor
+  const SILL = f.doorY ?? 0.3; // the shader's door stands this high over the floor
   const room = door.room - 0.15;
   const ground = (o: number) => { const [px, pz] = at(0, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
   // a porch as seen (looks.ts) picks the kind the chance would: gabled < 0.35 < flat on posts < 0.55 < hung < 0.72 < steps
@@ -184,7 +184,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const rise = SILL - ground(deep + 0.4);
   if (rise > 3) return; // (no wall has the ground nearer the floor: facade.ts doorEdge)
   const low = Math.min(ground(0.3), ground(deep + 1.2)) - 0.4;
-  const stone = look.style === FacadeStyle.BrickHouse ? CONCRETE : chance(id, 'stone') < 0.6 ? STONE : TIMBER;
+  const stone = look.style === FacadeStyle.BrickHouse || b.openings ? CONCRETE : chance(id, 'stone') < 0.6 ? STONE : TIMBER;
   for (const s of [m, solid]) {
     box(s, d, -hw, hw, 0, deep, low, SILL, stone);
     // (a tall flight has fewer, higher steps: triangles)
@@ -194,7 +194,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     if (m === solid) break;
   }
   if (deep < 1 || b.height < 2.9) return;
-  const y0 = 2.62, yMax = b.height - 0.12; // over the door's casing, under the eaves
+  const y0 = SILL + 2.32, yMax = b.height - 0.12; // over the door's casing, under the eaves
   if (kind < 0.35) {
     // a gabled porch on two posts
     const rh = Math.min(0.75, yMax + 0.6 - y0);

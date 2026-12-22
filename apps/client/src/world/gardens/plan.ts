@@ -2,24 +2,25 @@
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
 // streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
-import { MeshBuilder, buildingFacade, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type GenBuilding, type GenTile, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, mainGate, placeOpenings, buildingFacade, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut } from './ways.ts';
 import { openFences, wayIn } from './wayIn.ts';
+import { frontOf, planSeen, sideFence } from './seen.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 
 export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' | 'greenhouse' | 'grill' | 'sandbox'
-    | 'dryer' | 'woodpile' | 'bush' | 'flowers' | 'beds' | 'bins' | 'mailbox' | 'car' | 'tree';
+    | 'dryer' | 'woodpile' | 'bush' | 'flowers' | 'beds' | 'bins' | 'mailbox' | 'mailboxes' | 'thuja' | 'stone' | 'car' | 'tree';
 
 /** `yaw`: the way its front (+z) faces; `s`: size; `v`: 0..1, its colour. */
-export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: number; v: number };
-export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[] };
+export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: number; v: number; /** a tree's kind (nature/placement.ts), a fruit tree unless said */ hint?: string };
+export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
 /** A strip of paving from a to b. */
-export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number };
+export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean };
 export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[] };
 
 type Line = { x: number; z: number; nx: number; nz: number; tag: string };
@@ -92,6 +93,8 @@ const small = (b: GenBuilding) => !isHouse(b) && b.area < 70 && /shed|garage|car
 
 /** Where the house's own garage or carport opens (looks.ts, villa-parts.ts): the middle before its doors, and how wide the drive to it is. */
 function driveway(b: GenBuilding, f: WallFacade, front: { nx: number; nz: number }, site: Site): { at: XZ; w: number; port?: boolean } | null {
+    const seen = b.openings && mainGate(placeOpenings(new MeshBuilder(), b));
+    if (seen) { const [x, , z] = seen.wall.w.at(seen.a, 0, 0.3); return { at: [x, z], w: Math.max(2.8, seen.o.w + 0.4) }; }
     if (!b.garageDoor && !b.carport) return null;
     const how = site.door(b), walls = new MeshBuilder(), before = (w: Wall, a: number): XZ => { const [x, , z] = w.at(a, 0, 0.3); return [x, z]; };
     const garage = garageAt(walls, b, f, how), port = garage ? undefined : carportAt(b, front, how);
@@ -117,13 +120,14 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const a0 = Math.min(...along), a1 = Math.max(...along), o0 = Math.min(...outw), o1 = Math.max(...outw);
 
         // the plot
-        const sideL = 6 + 4 * r('left'), sideR = 6 + 4 * r('right'), back = 9 + 5 * r('back');
-        let ring: XZ[] = [P(a0 - sideL, o1 + 12), P(a1 + sideR, o1 + 12), P(a1 + sideR, o0 - back), P(a0 - sideL, o0 - back)], tags = ['front', 'side', 'back', 'side'];
+        const seen = b.garden, sideL = seen ? 16 : 6 + 4 * r('left'), sideR = seen ? 16 : 6 + 4 * r('right'), back = 9 + 5 * r('back');
+        let ring: XZ[] = [P(a0 - sideL, o1 + (seen ? 26 : 12)), P(a1 + sideR, o1 + (seen ? 26 : 12)), P(a1 + sideR, o0 - back), P(a0 - sideL, o0 - back)], tags = ['front', 'side', 'back', 'side'];
         const clip = (l: Line) => { ({ ring, tags } = cut(ring, tags, l)); };
         for (const o of others) {
             if (o === b || Math.hypot(o.obb.cx - c[0], o.obb.cz - c[1]) > 70) continue;
             clip(keepOff(b, o, between(b, o)));
         }
+        const whole = ring;   // (not cut at the streets)
         const lines = [
             ...near.roads.map(({ it }) => ({ pts: it.pts, off: verge(it), tag: 'street' })),
             ...near.rails.map(({ it }) => ({ pts: it.pts, off: TRACK_CLEAR, tag: 'track' })),
@@ -176,14 +180,16 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             }
             return true;
         };
-        const gates: { p: XZ; w: number }[] = [];
+        const gates: { p: XZ; w: number }[] = [], pavements = sides.near([c[0] - 45, c[1] - 45, c[0] + 45, c[1] + 45]);
         const to = street && ahead(from, nx, nz, 16);
-        if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
-        else if (open) g.strips.push(step);
         // a drive beside the house, on the side with room, or up to its own garage
-        const own = driveway(b, f, door, site), garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
+        const own = driveway(b, f, door, site), said = seen && planSeen(b, frontOf(b, nx, nz), [door.x, door.z], own?.at, near, pavements, whole, r);
+        if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(step); }
+        else if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
+        else if (open) g.strips.push(step);
+        const garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
         const spot = own?.port ? [{ x: own.at[0] - nx * 2.8, z: own.at[1] - nz * 2.8, r: 2.6 }] : [];
-        if (to && (own || r('drive') < 0.75)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
+        if (!said && to && (own || r('drive') < 0.75)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
             const a = s > 0 ? a1 + 2.1 : a0 - 2.1;
             const wide = own?.w ?? 2.8;
             let start = own?.at ?? P(a, o1 - 3), end: XZ | null;
@@ -203,19 +209,27 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             break;
         }
         const last = g.strips[g.strips.length - 1];
-        if (last && r('mail') < 0.85) {
+        if (!said && last && r('mail') < 0.85) {
             const m: XZ = [last.b[0] + rx * (last.w / 2 + 0.4) - nx * 0.15, last.b[1] + rz * (last.w / 2 + 0.4) - nz * 0.15];
             if (!near.inHouse(m[0], m[1]) && !near.onRoad(m[0], m[1], 0.3)) g.things.push({ kind: 'mailbox', x: m[0], z: m[1], yaw: Math.atan2(nx, nz), s: 1, v: r('mailcol') });
         }
 
-        // the hedge or fence
+        // the hedge or fence; before a house whose garden was seen only what was said of its sides
+        /** What is said of the edge from p to q: the plot's left or right side as seen from the street; at the back what the id gives. */
+        const seenLine = (tag: string, p: XZ, q: XZ) => {
+            if (tag === 'street' || tag === 'front' || tag === 'track') return null;
+            const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], a = mx * -rx + mz * -rz, o = mx * nx + mz * nz;
+            if (o < o0 && Math.abs(a) < (a1 - a0) / 2 + 2) return style;
+            return sideFence(a < 0 ? seen!.left : seen!.right, r('fv'));
+        };
         const st = r('fence');
         const style: Omit<GardenFence, 'pts'> | null = st < 0.4 ? { kind: 'hedge', h: 1 + 0.6 * r('high'), v: r('fv') } : st < 0.68 ? { kind: 'fence', h: 0.9 + 0.2 * r('high'), v: r('fv') } : st < 0.74 ? { kind: 'wall', h: 0.55, v: r('fv') } : null;
-        const pavements = sides.near([c[0] - 45, c[1] - 45, c[0] + 45, c[1] + 45]), thick = style ? halfThick(style) : 0;
-        if (style) for (let i = 0; i < ring.length; i++) {
-            const tag = tags[i], other = houses.find((o) => o.id === tag);
-            if (other && other.id < b.id && chance(other.id, 'fence') < 0.74) continue; // the neighbour's
-            const p = ring[i], q = ring[(i + 1) % ring.length], L = dist(p, q);
+        for (let i = 0; i < ring.length; i++) {
+            const tag = tags[i], other = houses.find((o) => o.id === tag), p = ring[i], q = ring[(i + 1) % ring.length];
+            const line = seen ? seenLine(tag, p, q) : style;
+            if (!line) continue;
+            if (!seen && other && other.id < b.id && chance(other.id, 'fence') < 0.74) continue; // the neighbour's
+            const L = dist(p, q), thick = halfThick(line);
             if (L < 2) continue;
             const ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L, n = Math.max(1, Math.round(L / 0.5));
             const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], s = mx * -uz + mz * ux > 0 ? -1 : 1; // inwards
@@ -224,7 +238,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w) && !near.atPoint(x, z, 0.7) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6) && !pavements.into(x, z, thick)
                 && !MARGIN.some(([dx, dz]) => near.inHouse(x + dx, z + dz)) && !near.onArea(x, z);
             let run: XZ[] = [];
-            const flush = () => { if (run.length > 7) g.fences.push({ ...style, pts: [run[0], run[run.length - 1]] }); run = []; };
+            const flush = () => { if (run.length > 7) g.fences.push({ ...line, pts: [run[0], run[run.length - 1]] }); run = []; };
             for (let k = 0; k <= n; k++) { const x = at(k / n); if (ok(x)) run.push(x); else flush(); }
             flush();
         }
@@ -232,6 +246,8 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         // the things in it
         const placed: { x: number; z: number; r: number }[] = spot.concat(g.things.filter((x) => x.kind === 'car').map((x) => ({ x: x.x, z: x.z, r: 2.6 })));
         const put = (kind: ThingKind, x: number, z: number, rad: number, yaw: number, s = 1) => {
+            // (before a house whose garden was seen stands what was seen)
+            if (seen && (x - c[0]) * nx + (z - c[1]) * nz > (o0 + o1) / 2) return false;
             if (!free(x, z, rad) || placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + rad + 0.3) || g.strips.some((q) => distToLine([x, z], [q.a, q.b]) < q.w / 2 + rad + 0.2)) return false;
             placed.push({ x, z, r: rad });
             g.things.push({ kind, x, z, yaw, s, v: chance(b.id, `v${g.things.length}`) });
@@ -274,6 +290,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
     // a way through the hedges, the neighbours' too, wherever there is a path or a drive
     const strips = out.flatMap((g) => g.strips);
     for (const g of out) g.fences = g.fences.flatMap((f) => {
+        if (f.laid) return [f];
         const [a, b] = f.pts, cross = strips.filter((s) => distToLine([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [s.a, s.b]) < dist(a, b) / 2 + 3);
         return cross.length ? openFences([f], (p) => cross.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + 0.25)) : [f];
     });

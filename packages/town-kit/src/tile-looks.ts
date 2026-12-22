@@ -2,10 +2,13 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { GenBuilding } from './types.ts';
+import type { GenBuilding, GenTile } from './types.ts';
+import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
 import { r2 } from '../../protocol/src/num.ts';
+import type { Openings } from './seen-walls.ts';
+import type { SeenGarden } from './looks-garden.ts';
 
 export type HouseWalls = 'wood' | 'brick' | 'render';
 
@@ -33,7 +36,8 @@ export type TileLook = {
    *  that rises from the wall itself (a broken roof's are always that), or a wide shed dormer
    *  (släpkupa) with a flat roof */
   dormer?: 'gabled' | 'frontis' | 'shed';
-  /** how high the plinth (sockel) shows over the ground, in metres: the floor is raised so */
+  /** how high the plinth (sockel) shows over the ground, in metres: the floor is raised so, or for a low one (0.38 at most, or
+   *  with `openings` or `eaves`) laid so high over the ground in front of the house */
   plinth?: number;
   /** over the front door: a gabled porch on posts, a flat roof on posts, a flat roof hung from the
    *  wall, bare steps, an open veranda with a railing under a gabled roof, a glazed one, or a
@@ -76,6 +80,18 @@ export type TileLook = {
   roofWindows?: number;
   /** they are in another slope, as seen from the street */
   roofWindowSide?: 'left' | 'right' | 'back';
+  /** the windows and doors of the walls that were seen, each where it is (seen-walls.ts; needs `front`): such a wall gets these
+   *  and no made-up ones, an empty list none at all. Heights are over the ground in front, the plinth 0.2 m unless said */
+  openings?: Openings;
+  /** upright battens on the walls about every metre, '#rrggbb', and a board along the eaves */
+  battens?: string;
+  band?: string;
+  /** so many metres of the house at that end, as seen from the street, have a flat roof (a garage, a carport beside the gable) */
+  flat?: { side: 'left' | 'right'; w: number };
+  /** how high the walls are in front, from the ground to the eaves (m); give `roofHeight` too where the laser measured nothing */
+  eaves?: number;
+  /** what stands between the house and the street, from the left (looks-garden.ts); nothing is made up there then */
+  garden?: SeenGarden;
   /** a balcony at the upper floor, in the gable towards the street or on a two-storey house's front: its railing's colour, '#rrggbb' */
   balcony?: string;
 };
@@ -102,11 +118,28 @@ function alongBearing(obb: GenBuilding['obb'], deg: number): GenBuilding['obb'] 
   return { ...obb, angle: (obb.angle + Math.PI / 2) % (2 * Math.PI), len: obb.wid, wid: obb.len };
 }
 
+/** The floor is laid no farther than this into the ground the pipeline put it on, the highest along the walls (m). */
+const DOWN = 1;
+
+/** Lays a house's floor so high that its plinth shows as it was seen in front, and its eaves as high as they were seen (else where they
+ *  were): the pipeline's floor is at the highest ground round the house, which is behind it as often as not. */
+function onGround(o: GenBuilding, b: GenBuilding, l: TileLook, terrain: GenTile['terrain'][0]) {
+  const t = ((l.front ?? 0) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), far = (p: readonly number[]) => p[0] * x + p[1] * z;
+  // the ground a metre before the walls that stand in front
+  const most = Math.max(...b.footprint.map(far)), front = b.footprint.filter((p) => l.front === undefined || far(p) > most - 1);
+  const at = front.map((p) => sampleGrid(terrain, p[0] + x, p[1] + z)), ground = at.reduce((s, h) => s + h, 0) / at.length;
+  const plinth = l.plinth ?? 0.2;
+  o.base = r2(Math.max(b.base - DOWN, ground + plinth - 0.38));
+  o.foot = r2(ground - o.base);
+  o.plinthSeen = plinth;
+  o.height = r2(l.eaves !== undefined ? o.foot + l.eaves : o.height + b.base - o.base);
+}
+
 /** building id -> its look */
 export type HouseLooks = Record<string, TileLook>;
 
 /** The tile's buildings with their looks put on (new objects for those changed; the list as it was without looks). */
-export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | undefined): GenBuilding[] {
+export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | undefined, terrain?: GenTile['terrain'][0]): GenBuilding[] {
   if (!looks) return list as GenBuilding[];
   return list.map((b) => {
     const l = looks[b.id];
@@ -134,7 +167,8 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.dormers !== undefined) o.dormers = l.dormers;
     if (l.dormer) o.dormer = l.dormer;
     // the shader paints the plinth to 0.38 m over the floor: a higher one raises the floor
-    if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;
+    if (terrain && (l.openings || l.eaves !== undefined || l.plinth !== undefined && l.plinth <= 0.38)) onGround(o, b, l, terrain);
+    else if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;
     if (l.porch) o.porch = l.porch;
     // ('' is none, and said: the neighbourhood doesn't put one there, villa-areas.ts)
     if (l.garage !== undefined) o.garageDoor = l.garage || '';
@@ -147,11 +181,17 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.roofWindows) o.roofWindows = l.roofWindows;
     if (l.roofWindowSide) o.roofWindowSide = l.roofWindowSide;
     if (l.balcony) o.balconyColour = l.balcony;
+    if (l.battens) o.battens = l.battens;
+    if (l.band) o.band = l.band;
+    if (l.flat) o.flatEnd = l.flat;
+    if (l.garden) o.garden = l.garden;
+    // (what was seen of its walls is all there is: no made-up garage door or bay window among them)
+    if (l.openings) Object.assign(o, { openings: l.openings, garageDoor: '', bayWindow: false });
     if (l.plain) o.kind = l.plain === 'carport' ? 'carport' : b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {
       o.houseType = l.type;
       // the type sets the height (refineBuildings), whatever the pipeline guessed; not one that was measured
-      if (b.heightSource !== 'laser') o.heightSource = 'default';
+      if (b.heightSource !== 'laser') o.heightSource = l.eaves !== undefined ? 'laser' : 'default';
       // and it is drawn as a home (facade.ts), never taken for a shed in the garden
       if (b.kind === 'yes' || facadeStyle(b) !== FacadeStyle.House) o.kind = 'house';
     }

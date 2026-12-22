@@ -148,7 +148,7 @@ export function housesWithPlaces(root: string, towns: TownBox[], tx: number, ty:
 /** A tile's buildings as the client draws them near (world/tileIndex.ts): the same houses in the same colours. */
 function asDrawn(root: string, dir: string, t: MidTile): MidTile {
     const towns = (JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: Parameters<typeof fromMiddle>[0] }).towns, looks = join(dir, 'looks.ts');
-    const list = applyLooks(t.buildings as unknown as GenBuilding[], existsSync(looks) ? (createRequire(looks)(looks) as { looks: HouseLooks }).looks : undefined);
+    const list = applyLooks(t.buildings as unknown as GenBuilding[], existsSync(looks) ? (createRequire(looks)(looks) as { looks: HouseLooks }).looks : undefined, t.terrain[0]);
     const bytes = (c: { getHex(): number }) => { const h = c.getHex(); return [h >> 16, (h >> 8) & 255, h & 255] as [number, number, number]; };
     const hand = (id: string) => existsSync(join(dir, 'buildings', id, 'building.tsx')), taken = housesWithPlaces(root, towns, t.tx, t.ty);
     return { ...t, buildings: refineBuildings(splitRows(list, (id) => hand(id) || taken.has(id)), hand, fromMiddle(towns, t.tx, t.ty)).map((b) => {

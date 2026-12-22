@@ -16,20 +16,23 @@ import type { Strip } from '../gardens/plan.ts';
 
 export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[]; /** this many of `marks`' indices come first that are painted on the streets on the ground (the others: in trenches and on bridges) */ onStreets: number };
 
-const SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint('#5e5f61');
+const BLOCKS = tint('#8d8b86'), SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint('#5e5f61');
 const PAVING = {
     path: [[SLABS, SURF.slabs], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
     drive: [[GRAVEL, SURF.gravel], [ASPHALT, SURF.asphalt], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
 } as const;
 
+/** What a strip is laid with, as seen (looks.ts). */
+const SEEN = { slabs: [SLABS, SURF.slabs], asphalt: [ASPHALT, SURF.asphalt], gravel: [GRAVEL, SURF.gravel], blocks: [BLOCKS, SURF.slabs] } as const;
+
 /** Road / pavement / kerb / path / marking / bridge / underpass / platform geometry for one tile. */
 export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly Strip[] = []): GroundShape {
     const surface = new SurfaceBuilder(), marks = new SurfaceBuilder(), struct = new SurfaceBuilder();
     // the gardens' paths and drives
-    const gardens = [SLABS, ASPHALT, GRAVEL].map((look) => {
+    const gardens = [SLABS, ASPHALT, GRAVEL, BLOCKS].map((look) => {
         const b = new SurfaceBuilder();
         for (const s of strips) {
-            const [c, type] = PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
+            const [c, type] = s.paving ? SEEN[s.paving] : PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
             if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type);
         }
         return b;
