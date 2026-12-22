@@ -16,7 +16,15 @@ export const PAVEMENTS_SEEN: SeenPavement[] = [
   { town: 'almhult', street: 'Falkstigen', sides: [], kerb: false, seen: '2026-05' },
   { town: 'almhult', street: 'Ugglestigen', sides: [], kerb: false, seen: '2011-06' },
   { town: 'almhult', street: 'Örnstigen', sides: [], kerb: false, seen: '2026-05' },
+  { town: 'almhult', street: 'Rödhakestigen', sides: [], kerb: false, seen: '2026-05' },
+  { town: 'almhult', street: 'Blåmesstigen', sides: [], kerb: false, seen: '2026-05' },
+  { town: 'almhult', street: 'Sparvgatan', sides: ['S'], seen: '2026-05' },
   { town: 'almhult', street: 'Ljungvägen', sides: ['S'], near: [-1515, 1020, 30], seen: '2026-05' },
+  // Ljungvägen's east part, without its short side streets and loops
+  ...([[-1430, 1025, 20], [-1381, 1018, 12], [-1334, 1003, 30], [-1287, 1017, 13]] as const).map(([x, z, r]): SeenPavement => ({ town: 'almhult', street: 'Ljungvägen', sides: ['S'], near: [x, z, r], seen: '2026-05' })),
+  { town: 'almhult', street: 'Björnstigen', sides: [], kerb: false, seen: '2011-06' },
+  { town: 'almhult', street: 'Gärdesgatan', sides: ['W'], near: [155, 620, 145], seen: '2026-05' },
+  { town: 'almhult', street: 'Kungsgatan', sides: ['E'], near: [238, 575, 90], seen: '2026-05' },
   { town: 'almhult', street: 'Södra Parkgatan', sides: ['S'], seen: '2026-05' },
   { town: 'almhult', street: 'Haganäsleden', sides: [], seen: '2023-06' },
 ];
