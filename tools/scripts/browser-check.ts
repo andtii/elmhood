@@ -27,8 +27,9 @@
 //                while typing w's; a line that comes while B's panel is closed is counted; the
 //                open panel fits a phone held upright and sideways; jumping away leaves the chat
 //   9. hud       no two HUD pieces overlap and none is past the window's edge (hud-overlap.ts):
-//                the desktop page at 1280 × 720 and 1024 × 640, a touch page held upright
-//                (390 × 844) and sideways (844 × 390)
+//                a touch page held upright (390 × 844) and sideways (844 × 390)
+//      desktop   the same on the desktop page at 1280 × 720 and 1024 × 640; then the event billboard's
+//                button shows inside its window
 //  10. events    A walks up to the event billboard on Stortorget: its button shows, the events
 //                view opens with the server's events (the sample: no feed in CI), an event links
 //                out, the player can't walk while it is open, and it closes
@@ -626,7 +627,7 @@ async function checkHud(p: P, sizes: readonly (readonly [number, number])[], met
                 const bad = hudProblems(boxes, vw, vh);
                 if (mode === 'meter' && !boxes.some((b) => b.name.startsWith('.hud-perf'))) bad.push('the performance overlay does not show');
                 if (mode === 'note' && !boxes.some((b) => b.name.startsWith('.bus-note'))) bad.push("the ride's note does not show");
-                report('hud', bad.length === 0, `${p.name} at ${vw} × ${vh}${mode === 'meter' ? ' with the performance overlay' : mode === 'note' ? " with a ride's note" : ''}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
+                report(p.touch ? 'hud' : 'desktop', bad.length === 0, `${p.name} at ${vw} × ${vh}${mode === 'meter' ? ' with the performance overlay' : mode === 'note' ? " with a ride's note" : ''}: ${boxes.length} pieces${bad.length ? `; ${bad.length} problem(s):\n    ${bad.join('\n    ')}` : ', none overlapping or past an edge'}`);
             }
         }
     } finally {
@@ -1143,10 +1144,10 @@ async function checkEventsPrompt(d: P) {
         });
         const size = d.page.viewportSize()!;
         const inside = box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height;
-        report('events', inside, `desktop page in front of the screen: button at ${box.x.toFixed(0)},${box.y.toFixed(0)} `
+        report('desktop', inside, `desktop page in front of the screen: button at ${box.x.toFixed(0)},${box.y.toFixed(0)} `
             + `${box.width.toFixed(0)}×${box.height.toFixed(0)} in a ${size.width} × ${size.height} window (must be inside it)`);
     } catch (e) {
-        report('events', false, `desktop page: ${(e as Error).message}`);
+        report('desktop', false, `desktop page: ${(e as Error).message}`);
     }
 }
 
@@ -2167,14 +2168,13 @@ try {
     if (want('pages')) await checkPages();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays
-    if (want('load') || want('sky') || want('context') || want('hud') || want('events')) {
+    if (want('load') || want('sky') || want('context') || want('desktop')) {
         const d = player('desktop', false); pages.push(d);
         if (want('load')) await checkLoad(d, runs.tree!);
         else await enter(d, runs.tree!.from, runs.tree!.yaw);
         if (want('sky')) await checkSky(d);
         if (want('context')) await checkContext(d);
-        if (want('hud')) await checkHud(d, DESKTOP_SIZES);
-        if (want('events')) await checkEventsPrompt(d);
+        if (want('desktop')) { await checkHud(d, DESKTOP_SIZES); await checkEventsPrompt(d); }
         await close(d);
     }
     const a = player('ann', true); pages.push(a);

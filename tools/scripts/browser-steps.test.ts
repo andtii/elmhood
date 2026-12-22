@@ -79,9 +79,9 @@ test('CI runs every step in one job (every cabinet too), and every part', () => 
     for (const n of ['0', '5', 'x', '']) assert.throws(() => partOf(p, n), /no part/);
     // everything: each game's machine in one of the jobs, and no step in two but the arcade
     const all = stepsFor(null), parts = PARTS.map((_, i) => partOf(all, `${i + 1}`));
-    assert.deepEqual(parts.flatMap((q) => q.steps).toSorted(), [...STEPS, 'arcade'].sort());
+    assert.deepEqual(parts.flatMap((q) => q.steps).toSorted(), [...STEPS, ...MOVED.map(() => 'arcade')].sort());
     const games = [...new Set(arcade(JSON.parse(read('town/tiles/-1_-2/tile.gen.json')))!.machines.map((m) => m.game))];
-    assert.deepEqual(MOVED.games.filter((g) => !games.includes(g)), []);
+    assert.deepEqual(MOVED.flatMap((m) => m.games).filter((g) => !games.includes(g)), []);
     assert.deepEqual(parts.filter((q) => q.steps.includes('arcade')).flatMap((q) => q.cabinets ?? games.filter((g) => !q.not?.includes(g))).sort(), games.sort());
     // some cabinets: all of them in one job
     const pinball = stepsFor([`${SRC}arcade/pinball/view.ts`]);

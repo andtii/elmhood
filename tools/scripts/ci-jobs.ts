@@ -7,8 +7,9 @@ import { opt } from './args.ts';
 import { PARTS, partOf, stepsFor } from './browser-steps.ts';
 import { committedChanges } from './changed.ts';
 
-/** The server's tests in as many jobs (server-tests.ts). */
-export const SERVER_SHARDS: readonly string[] = ['1/2', '2/2'];
+/** The server's tests in as many jobs (server-tests.ts): one, for most of a job so short is getting ready, and it takes a
+ *  place another pull request waits for. More when it becomes one of the longest. */
+export const SERVER_SHARDS: readonly string[] = ['1/1'];
 
 /** What the server is neither built from nor reads in its tests: the client, hand-made things in the town (of
  *  the town it reads the data, .json), news and text. The test looks through its sources for more. */
