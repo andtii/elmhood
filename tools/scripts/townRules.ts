@@ -25,6 +25,7 @@ export const KINDS = {
     'floating': { what: 'a building with air under its walls', worth: 8, full: 1 },
     'sunk': { what: 'ground over a building\'s floor', worth: 6, full: 1 },
     'opening-buried': { what: 'a door, garage door or window that was seen, with its foot in the ground', worth: 5, full: 0.5 },
+    'hangs': { what: 'something made by hand that hangs in the air', worth: 5, full: 0.5 },
     'house-on-road': { what: 'a building in a roadway', worth: 9, full: 10 },
     'house-in-house': { what: 'two buildings in each other', worth: 4, full: 15 },
     'window-cut': { what: 'a home\'s window with a neighbour\'s wall through it', worth: 3, full: 1 },
@@ -46,7 +47,7 @@ export const KINDS = {
     'in-parking': { what: 'a garden\'s fence or thing in a car park', worth: 5, full: 4 },
     'thing-pavement': { what: 'a garden\'s thing on a pavement or a cycle path', worth: 5, full: 1 },
     'thing-way': { what: 'a garden\'s thing in a drive or a path', worth: 5, full: 1 },
-    'thing-house': { what: 'a garden\'s thing in a building', worth: 5, full: 1 },
+    'thing-house': { what: 'a thing in a building', worth: 5, full: 1 },
     'thing-slope': { what: 'a garden\'s thing in the air or in the ground on a slope', worth: 3, full: 1 },
     'drive-wall': { what: 'a drive that ends at a wall with no garage door in it', worth: 4, full: 3 },
     'car-out': { what: 'a car that reaches out of its drive', worth: 6, full: 2 },
@@ -131,7 +132,7 @@ export class Raster {
 }
 
 /** Hands on a triangle's box and its height at a point (null outside it), unless it stands upright. */
-function triangle(p: ArrayLike<number>, a: number, b: number, c: number, f: (x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number | null) => void) {
+export function triangle(p: ArrayLike<number>, a: number, b: number, c: number, f: (x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number | null) => void) {
     const ax = p[a]!, az = p[a + 2]!, bx = p[b]!, bz = p[b + 2]!, cx = p[c]!, cz = p[c + 2]!, d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
     if (Math.abs(d) < 1e-7) return;
     f(Math.min(ax, bx, cx), Math.min(az, bz, cz), Math.max(ax, bx, cx), Math.max(az, bz, cz), (x, z) => {
@@ -516,12 +517,12 @@ export type Door = { x: number; z: number; nx: number; nz: number };
 const STEP_UP = 0.6, BURIED = 0.4;
 /** A building's front door (null: it has none): `sill` its foot, `before` the height of what one steps out on, `street` where
  *  its street is, `wall` what stands in the way before it. */
-export function doorFaults(tile: string, b: House, middle: XZ, door: Door | null, at: { sill: number; before: number; street?: XZ; wall?: string }): Fault[] {
+export function doorFaults(tile: string, b: House, middle: XZ, door: Door | null, at: { sill: number; before: number; street?: XZ; wall?: string; /** how much over and under is too much, when it isn't STEP_UP and BURIED */ up?: number; down?: number }): Fault[] {
     if (!door) return [{ kind: 'no-door', tile, x: middle[0], z: middle[1], size: 1, what: `${called(b)} has no door` }];
     const out: Fault[] = [], add = (kind: Kind, size: number, what: string) => out.push({ kind, tile, x: door.x, z: door.z, size, out: [door.nx, door.nz], what: `${called(b)}: ${what}` });
     const up = at.sill - at.before;
-    if (up > STEP_UP) add('door-air', up, `the door is ${up.toFixed(1)} m over the ground`);
-    if (-up > BURIED) add('door-buried', -up, `the ground is ${(-up).toFixed(1)} m up the door`);
+    if (up > (at.up ?? STEP_UP)) add('door-air', up, `the door is ${up.toFixed(1)} m over the ground`);
+    if (-up > (at.down ?? BURIED)) add('door-buried', -up, `the ground is ${(-up).toFixed(1)} m up the door`);
     if (at.wall) add('door-wall', 1, `the door opens into ${at.wall}`);
     if (at.street) {
         // (from the house's middle: a door in the gable of a house close by its street is sideways to it, not away)
