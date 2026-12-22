@@ -17,7 +17,7 @@ function fill(ac: AudioContext, seconds: number, next: () => number) {
 export const whiteNoise = (ac: AudioContext) => (white ??= fill(ac, NOISE_S, () => Math.random() * 2 - 1));
 
 /** A second of noise with its highs taken down: breath, snow, ice. */
-function softNoise(ac: AudioContext) {
+export function softNoise(ac: AudioContext) {
     let b = 0;
     return (soft ??= fill(ac, 1, () => { b = 0.85 * b + 0.15 * (Math.random() * 2 - 1); return b * 2.2; }));
 }
@@ -40,11 +40,11 @@ function swell(g: GainNode, t: number, gain: number, attack: number, len: number
 }
 
 /** A game's `tone` and `hiss`, with how fast each rises (s): the shorter, the harder the knock. */
-export function synth(rise: { tone: number; hiss: number }) {
+export function synth(rise: { tone: number; hiss: number }, outdoors = false) {
     return {
         /** `freq` Hz for `len` s from `at` s on, ending at `freq * slide`. */
         tone(freq: number, len: number, gain: number, type: OscillatorType = 'sine', at = 0, slide = 1) {
-            const o = out(gain);
+            const o = out(gain, outdoors);
             if (!o) return;
             const { ac, g } = o, t = o.t + at, s = ac.createOscillator();
             s.type = type;
@@ -57,7 +57,7 @@ export function synth(rise: { tone: number; hiss: number }) {
         },
         /** Noise round `freq` Hz (`q`: how narrow) for `len` s from `at` s on. */
         hiss(len: number, gain: number, freq: number, q = 1, at = 0, attack = rise.hiss) {
-            const o = out(gain);
+            const o = out(gain, outdoors);
             if (!o) return;
             const { ac, g } = o, t = o.t + at, s = ac.createBufferSource(), f = ac.createBiquadFilter();
             s.buffer = whiteNoise(ac);

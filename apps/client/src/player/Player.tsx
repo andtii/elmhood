@@ -122,9 +122,10 @@ import { skateTick, skating } from '../skating/state.ts';
 import { SKATE, SKATE_FAST, skateGlide } from '../skating/rink.ts';
 import { glide, speedFor } from '../elljus/track.ts';
 import { Skater } from '../skateboard/skater.ts';
+import { designOf } from '../skateboard/model.ts';
 import { boardKindOf } from '../skateboard/parks.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
-import type { BoardKind } from '../skateboard/kinds.ts';
+import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
 import { townFov } from '../mobile/portrait.ts';
 import { TOUCH } from '../device.ts';
@@ -321,17 +322,22 @@ export const Player = component((ctx) => {
         if (bikes.mine || busy() || travel.target || !afoot()) return false;
         const { x, y, z } = b.curr, loose = sk.looseNear(x, y, z);
         if (loose) { if (hands.held) hands.release(hands.held); sk.takeBoard(b, loose.id, loose, avatar, me.yaw); aim = prevYaw = me.yaw; steering = false; return true; }
-        if (sk.rackNear(x, z)) { togglePanel('board'); return true; }
+        if (sk.rackNear(x, z)) {
+            const first = sk.choices(x, z)[0];
+            boardUi.selected = first ? boardKindOf(first) : sk.kindsNear(x, z)[0] ?? 'skate';
+            boardUi.design = first ? designOf(first) : 0;
+            togglePanel('board'); return true;
+        }
         return false;
     };
-    /** The picker's choice: the nearest board of that kind in the rack. */
+    /** The picker's choice: an available board of that finish in the rack. */
     const pickBoard = (b: PlayerBody, kind: BoardKind) => {
         closePanel('board');
         if (sk.has || bikes.mine || busy() || !afoot()) return;
-        const at = sk.rackNear(b.curr.x, b.curr.z)?.get(kind);
+        const at = sk.rackNear(b.curr.x, b.curr.z) && sk.choices(b.curr.x, b.curr.z).find(id => boardKindOf(id) === kind && designOf(id) === boardUi.design);
         if (!at) return;
         if (hands.held) hands.release(hands.held);
-        sk.takeBoard(b, at.id, { x: b.curr.x, y: b.curr.y, z: b.curr.z }, avatar, me.yaw);   // the board comes to us
+        sk.takeBoard(b, at, { x: b.curr.x, y: b.curr.y, z: b.curr.z }, avatar, me.yaw);   // the board comes to us
         aim = prevYaw = me.yaw; steering = false; turnLeft = 0;
     };
     /** What X (and R) offer for boards here. */
@@ -757,7 +763,7 @@ export const Player = component((ctx) => {
             if (bp === 'take') { const l = sk.looseNear(b.curr.x, b.curr.y, b.curr.z), k = l ? boardKindOf(l.id) : boardUi.kind; if (boardUi.kind !== k) boardUi.kind = k; }
             if (bp !== 'pick' && isOpen('board')) closePanel('board');
             if (isOpen('board') || bp === 'pick') {
-                const c = sk.counts(b.curr.x, b.curr.z); if (JSON.stringify(c) !== JSON.stringify(boardUi.counts)) boardUi.counts = c;
+                const c = sk.choices(b.curr.x, b.curr.z); if (c.join() !== boardUi.choices.join()) boardUi.choices = c;
                 const k = sk.kindsNear(b.curr.x, b.curr.z); if (k.join() !== boardUi.kinds.join()) boardUi.kinds = k;
             }
         }
@@ -959,9 +965,12 @@ export const Player = component((ctx) => {
             cam.position.set(nx, ny + (car ? 1.25 : EYE) - dip - (sitting.seat || !!seatedIn() || (trainRide.spot?.seat ?? -1) >= 0 ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
-            camTarget.set(nx, ny + up - dip + lift, nz);
+            // Look just past the trailing shoulder so the feet and the rail stay in sight.
+            const shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;
+            camTarget.set(nx + shoulder * Math.cos(camYaw), ny + up - dip + lift, nz - shoulder * Math.sin(camYaw));
             const cp = Math.cos(pitch);
-            camOut.set(Math.sin(camYaw) * camDist * cp, CAM_UP - 1.5 + over - Math.sin(pitch) * camDist, Math.cos(camYaw) * camDist * cp);
+            const angle = camYaw + shoulder * .28;
+            camOut.set(Math.sin(angle) * camDist * cp, CAM_UP - 1.5 + over - Math.sin(pitch) * camDist, Math.cos(angle) * camDist * cp);
             // a wall between pulls it in (trunks, lamps and fences it passes; seeThrough cuts them away)
             const want = camOut.length();
             camOut.multiplyScalar(1 / want);

@@ -23,7 +23,7 @@ import { loadJson, saveJson } from '../storage.ts';
 import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { ahead, type Grindable } from './park.ts';
 import { PLACES, boardKindOf, built, isBoardId, parkAt } from './parks.ts';
-import { blockedRoll, boundAim, gripOf, newRoll, popSpeed, PopBuffer, pump, stepRoll, type Grip, type Roll } from './ride.ts';
+import { BAIL_TIME, blockedRoll, boundAim, gripOf, newRoll, popSpeed, PopBuffer, pump, stepRoll, type Grip, type Roll } from './ride.ts';
 import { catchRail, onRail, stepGrind, type Grind } from './grind.ts';
 import { enterQuarter, quarterPose, quarterView, rollOut, stepQuarter, type OnQuarter } from './quarter.ts';
 import { ANIM, flipOf, endCombo, land, loseCombo, newAir, newCombo, quiet, score, startTrick, stepAir, type Air, type Combo } from './tricks.ts';
@@ -37,7 +37,7 @@ export const RACK_NEAR = 3;
 /** Within RACK_NEAR of one place one reaches the whole rack (a rack is some 4 m long): what the picker
  *  counts, what can be taken and where one is put back. */
 export const RACK_REACH = RACK_NEAR + 2;
-const BAIL_TIME = 0.78;
+
 const BEST_KEY = 'elmhood:skate-best';
 
 /** What the frames ask of the ticks: held keys, and presses kept until a tick takes them. */
@@ -165,22 +165,22 @@ export class Skater {
         return best;
     }
 
-    /** The boards in the rack within reach of (x, z): of each kind, the nearest of them. */
-    rackNear(x: number, z: number): Map<BoardKind, { id: number; x: number; z: number }> | null {
-        let near = false;
-        const out = new Map<BoardKind, { id: number; x: number; z: number; d: number }>();
-        const inPlace = new Map<number, number>();
-        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) inPlace.set(b.slot, b.id);
+    /** Each physical board stays tied to its home id, even in a different slot. */
+    choices(x: number, z: number) {
+        const slots = new Map<number, number>();
+        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) slots.set(b.slot, b.id);
+        const ids: number[] = [];
         for (const [id, p] of PLACES) {
-            const d = Math.hypot(p.x - x, p.z - z);
-            if (d > RACK_REACH) continue;
-            if (d <= RACK_NEAR) near = true;
-            const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
-            if (!board) continue;
-            const kind = boardKindOf(board), have = out.get(kind);
-            if (!have || d < have.d) out.set(kind, { id: board, x: p.x, z: p.z, d });
+            if (Math.hypot(p.x - x, p.z - z) > RACK_REACH) continue;
+            const board = slots.get(id) ?? (away.has(id) ? 0 : id);
+            if (board) ids.push(board);
         }
-        return near ? out : null;
+        return ids;
+    }
+
+    rackNear(x: number, z: number) {
+        for (const p of PLACES.values()) if (Math.hypot(p.x - x, p.z - z) <= RACK_NEAR) return true;
+        return false;
     }
 
     /** A loose board on the ground within reach, nobody's. */
@@ -201,19 +201,6 @@ export class Skater {
         return BOARD_KINDS.filter((k) => out.has(k));
     }
 
-    /** How many of each kind stand in the rack near. */
-    counts(x: number, z: number): Record<BoardKind, number> {
-        const c: Record<BoardKind, number> = { skate: 0, long: 0, kick: 0, bmx: 0 };
-        const inPlace = new Map<number, number>();
-        for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot)) inPlace.set(b.slot, b.id);
-        for (const [id, p] of PLACES) {
-            if (Math.hypot(p.x - x, p.z - z) > RACK_REACH) continue;
-            const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
-            if (board) c[boardKindOf(board)]++;
-        }
-        return c;
-    }
-
     // ---------- five times a second ----------
 
     /** What is underfoot, who rides ahead of us, what there is to grind. */
@@ -222,12 +209,12 @@ export class Skater {
         if (this.lookIn > 0) return;
         this.lookIn = 0.2;
         const park = parkAt(x, z);
-        if (park && Math.abs(park.y - y) < 1.5) this.grip = gripOf(this.kind, 'park');
+        if (park && Math.abs(park.y - y) < 1.5) boardSound.surface = 'park';
         else {
             const t = genTileAt(x, z);
-            this.grip = gripOf(this.kind, t ? surfaceAt(t, x, z, environment.snowCover ?? 0) : 'asphalt');
+            boardSound.surface = t ? surfaceAt(t, x, z, environment.snowCover ?? 0) : 'asphalt';
         }
-        boardSound.rough = this.grip.drag > 0 ? Math.min(1, this.grip.drag / 2.5) : 0;
+        this.grip = gripOf(this.kind, boardSound.surface);
         // drafting: 1..4 m behind another rider going our way
         this.draft = false;
         const now = performance.now(), pose = { x: 0, y: 0, z: 0, yaw: 0, anim: '' }, f = ahead(this.roll.yaw);
@@ -372,12 +359,18 @@ export class Skater {
         }
     }
 
+    private advanceTrick(y: number, dt: number) {
+        const before = this.air.trick;
+        stepAir(this.air, y, this.input.grab, dt);
+        if (before && !this.air.trick && before !== 'grab') clack(.04, 1350);
+    }
+
     private airTick(b: PlayerBody, dt: number) {
         const i = this.input, c = b.curr;
         // On the last part of the descent save the flick for the next pop.
         if (b.motor.vy >= 0 || c.y - this.air.from > 0.65) this.flick();
         if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
-        stepAir(this.air, c.y, i.grab, dt);
+        this.advanceTrick(c.y, dt);
         // A/D steer a little in the air
         const sp = Math.hypot(b.motor.vx, b.motor.vz);
         if (sp > 0.5 && i.steer) {
@@ -430,7 +423,7 @@ export class Skater {
         b.moveTo(p.x, p.y + FOOT + 0.03, p.z, dt);
         boardUi.grinding = true; boardUi.balance = g.balance;
         this.anim = g.slide ? 'sb-slide' : 'sb-grind';
-        boardSound.on = true; boardSound.grinding = true; boardSound.slide = g.slide;
+        boardSound.on = true; boardSound.grinding = true; boardSound.slide = g.slide; boardSound.ledge = g.rail.ledge; boardSound.v = g.v;
         if (out === 'on' && !pop) return;
         // off it: the end, a pop, a fall
         boardUi.grinding = false;
@@ -462,7 +455,7 @@ export class Skater {
         if (o.air) {
             this.flick();
             if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
-            stepAir(this.air, qd.floor + o.q.h + o.ay, i.grab, dt);
+            this.advanceTrick(qd.floor + o.q.h + o.ay, dt);
         }
         if (wasAir && !o.air) {
             // back in over the coping
@@ -547,7 +540,7 @@ export class Skater {
     /** A frame: the figure and the board drawn at feet (x, y, z). */
     frame(dt: number, x: number, y: number, z: number, yaw: number) {
         if (!this.model) return;
-        this.model.update(dt, x, y, z, yaw, { anim: this.on ? this.anim : 'walk', tip: this.on ? this.tip : 0, v: this.on ? this.roll.v : 0, balance: this.grind?.balance ?? 0 });
+        this.model.update(dt, x, y, z, yaw, { anim: this.on ? this.anim : 'walk', tip: this.on ? this.tip : 0, v: this.on ? this.roll.v : 0, balance: this.grind?.balance ?? 0, contact: boardSound });
     }
 }
 

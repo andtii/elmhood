@@ -4,6 +4,9 @@
 // once a park's ground has loaded and the player is near, let go when far; all of it is solid (one
 // trimesh a park) and its rails are known to the riding (parks.ts `built`). Also draws the boards
 // nobody rides: in the racks and lying loose. Mounted inside <Physics>.
+import { useTableRoom } from '../games/table/lazy.ts';
+import { isOpen } from '../hud/panels.ts';
+import { boardUi } from './ui.ts';
 import { component } from 'sigx';
 import { Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
@@ -13,14 +16,12 @@ import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
-import { figureMaterial } from '../kuller/material.ts';
 import { away, bikes } from '../bikes/store.ts';
 import { stance } from '../bikes/pose.ts';
 import { underOnPath } from '../bikes/wheelGround.ts';
 import { ahead, edgeRails, parkRails, quarterDepth, quarterHeight, quarterWorld, right, type Park } from './park.ts';
-import { BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { PARKS, PLACES, boardKindOf, built, isBoardId, making } from './parks.ts';
-import { boardGeometry, boardPaint, HALF } from './model.ts';
+import { nearBoards, designOf, HALF } from './model.ts';
 
 /** How steeply a board leans on the rack (rad up from flat). */
 const LEAN = 1.3;
@@ -195,20 +196,28 @@ export const Skateparks = component((ctx) => {
         made.delete(d.park.id);
     };
 
-    // the boards nobody rides: one instanced mesh per kind
+    // One instance batch per visible model, sharing the actual finish with the rider.
     const BOARDS_MAX = 60;
-    const meshes = new Map<BoardKind, InstancedMesh>();
-    for (const k of BOARD_KINDS) {
-        const im = new InstancedMesh(boardGeometry(k, '#ffffff'), figureMaterial, BOARDS_MAX);
-        im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = `boards-${k}`;
-        meshes.set(k, im); root.add(im);
-    }
-    const mx = new Matrix4(), q = new Quaternion(), e = new Euler(), pv = new Vector3(), one = new Vector3(1, 1, 1), col = new Color(), fit = { y: 0, pitch: 0 };
+    const meshes = new Map<string, InstancedMesh>();
+    let warming = false;
+    const batch = (id: number) => {
+        const kind = boardKindOf(id), design = designOf(id), key = kind + design;
+        const batchMesh = meshes.get(key);
+        if (batchMesh) return batchMesh;
+        const module = nearBoards();
+        if (module && !warming) { warming = true; void import('./showroom.ts').catch(() => { warming = false; }); }
+        const model = module?.boardOf(kind, design);
+        if (!model) return;
+        const im = new InstancedMesh(model.parked, model.material, BOARDS_MAX);
+        im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = `boards-${kind}`;
+        meshes.set(key, im); root.add(im);
+        return im;
+    };
+    const mx = new Matrix4(), q = new Quaternion(), e = new Euler(), pv = new Vector3(), one = new Vector3(1, 1, 1), fit = { y: 0, pitch: 0 };
     const put = (id: number, x: number, y: number, z: number, yaw: number, pitch: number, roll: number) => {
-        const im = meshes.get(boardKindOf(id))!;
-        if (im.count >= BOARDS_MAX) return;
+        const im = batch(id);
+        if (!im || im.count >= BOARDS_MAX) return;
         im.setMatrixAt(im.count, mx.compose(pv.set(x, y, z), q.setFromEuler(e.set(pitch, yaw, roll, 'YXZ')), one));
-        im.setColorAt(im.count, col.set(boardPaint(id)));
         im.count++;
     };
     const drawBoards = () => {
@@ -218,7 +227,7 @@ export const Skateparks = component((ctx) => {
         const inPlace = new Map<number, number>();
         for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot) && isBoardId(b.id)) inPlace.set(b.slot, b.id);
         for (const [id, pl] of PLACES) {
-            if (Math.hypot(pl.x - px, pl.z - pz) > NEAR) continue;
+            if (Math.hypot(pl.x - px, pl.z - pz) > 54) continue;
             const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
             if (!board) continue;
             const g = heightAt(pl.x, pl.z);
@@ -232,15 +241,17 @@ export const Skateparks = component((ctx) => {
         }
         // loose, on their wheels where they were left
         for (const b of away.values()) {
-            if (b.rider || b.slot || !isBoardId(b.id) || Math.hypot(b.x - px, b.z - pz) > 120) continue;
+            if (b.rider || b.slot || !isBoardId(b.id) || Math.hypot(b.x - px, b.z - pz) > 54) continue;
             stance(underOnPath, b.x, b.y, b.z, b.yaw, fit);
             put(b.id, b.x, fit.y, b.z, b.yaw, 0, 0);
         }
-        for (const im of meshes.values()) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+        for (const im of meshes.values()) { im.instanceMatrix.needsUpdate = true; im.visible = im.count > 0; }
     };
 
+    const showroom = useTableRoom(() => import('./showroom.ts'), console.warn);
     let lookIn = 0, drawn = -1, since = 0;
     useTimedFrame('skatepark', (_s, dt) => {
+        showroom(isOpen('board') ? true : null)?.update(boardUi.selected, boardUi.design, dt);
         skateSounds(dt);
         since += dt;
         if (drawn !== bikes.version || since > 1) { drawn = bikes.version; since = 0; drawBoards(); }
@@ -276,8 +287,9 @@ export const Skateparks = component((ctx) => {
     });
 
     ctx.onUnmounted(() => {
+        showroom(null);
         for (const d of [...made.values()]) drop(d);
-        for (const im of meshes.values()) { im.geometry.dispose(); im.dispose(); }
+        for (const im of meshes.values()) im.dispose();
         mat.dispose();
     });
     return () => <primitive object={root} />;

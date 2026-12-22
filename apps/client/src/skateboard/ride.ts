@@ -113,3 +113,6 @@ export class PopBuffer {
         return true;
     }
 }
+
+/** Time to tuck, roll and get back on the board, in seconds. */
+export const BAIL_TIME = .78;

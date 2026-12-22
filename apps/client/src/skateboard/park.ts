@@ -117,16 +117,16 @@ export function edgeRails(p: Park, floor: number): Grindable[] {
 export const RACK: readonly BoardKind[] = ['skate', 'skate', 'skate', 'skate', 'skate', 'skate', 'long', 'long', 'long', 'kick', 'kick', 'kick'];
 const GAP: Record<BoardKind, number> = { skate: 0.32, long: 0.36, kick: 0.5, bmx: 0.75 };
 
-export type Place = { id: number; kind: BoardKind; x: number; z: number; yaw: number };
+export type Place = { design: number; id: number; kind: BoardKind; x: number; z: number; yaw: number };
 
 /** Where each board of a rack stands: its id (protocol bikes.ts: the place's), to the decimetre. */
 export function rackPlaces(r: Rack): Place[] {
     const kinds = r.kinds ?? RACK, w = kinds.reduce((s, k) => s + GAP[k], 0), rt = right(r.yaw);
     let along = -w / 2;
-    return kinds.map((kind) => {
+    return kinds.map((kind, i) => {
         along += GAP[kind] / 2;
         const id = bikeId(r.x + rt.x * along, r.z + rt.z * along);
         along += GAP[kind] / 2;
-        return { id, kind, x: bikeHomeX(id), z: bikeHomeZ(id), yaw: r.yaw };
+        return { id, kind, design: i % 3, x: bikeHomeX(id), z: bikeHomeZ(id), yaw: r.yaw };
     });
 }

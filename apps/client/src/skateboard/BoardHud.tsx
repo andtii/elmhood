@@ -8,6 +8,9 @@ import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
 import { closePanel, isOpen } from '../hud/panels.ts';
 import { hud } from '../state.ts';
+import { PRINTS } from './finishes.ts';
+import { designOf } from './model.ts';
+import { boardKindOf } from './parks.ts';
 import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { boardPress, boardUi } from './ui.ts';
 import './board.css';
@@ -36,35 +39,45 @@ export const BoardPrompt = component((ctx) => {
     };
 });
 
-/** The picker: one card per kind the rack has, with its numbers. 1, 2, 3, 4 pick; Esc closes. */
+const available = (kind: BoardKind, design: number) => boardUi.choices.some(id => boardKindOf(id) === kind && designOf(id) === design);
+
+/** The picker chooses an actual available finish, so other players see the same print. */
 export const BoardPicker = component((ctx) => {
+    const select = (kind: BoardKind) => {
+        boardUi.selected = kind;
+        if (!available(kind, boardUi.design)) boardUi.design = Math.max(0, PRINTS.findIndex((_, i) => available(kind, i)));
+    };
     const key = (e: KeyboardEvent) => {
         if (!isOpen('board')) return;
         const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code), shown = shownKinds();
-        if (n >= 0 && n < shown.length) { boardPress.pick = shown[n]!; e.preventDefault(); }
-        else if (e.code === 'Escape') closePanel('board');
+        if (n >= 0 && n < shown.length) {
+            select(shown[n]!);
+            if (available(boardUi.selected, boardUi.design)) boardPress.pick = boardUi.selected;
+            e.preventDefault();
+        } else if (e.code === 'Escape') closePanel('board');
+        else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+            boardUi.design = (boardUi.design + (e.code === 'ArrowLeft' ? -1 : 1) + PRINTS.length) % PRINTS.length;
+            e.preventDefault();
+        }
     };
     addEventListener('keydown', key);
     ctx.onUnmounted(() => removeEventListener('keydown', key));
-    const card = (k: BoardKind, i: number) => {
-        const b = BOARDS[k], left = boardUi.counts[k];
+    return () => {
+        if (!isOpen('board')) return null;
+        const k = boardUi.selected, b = BOARDS[k], chosen = boardUi.design, style = PRINTS[chosen];
         return (
-            <button class={`board-card board-${k}`} disabled={!left} onClick={() => { boardPress.pick = k; }}>
-                <div class="board-card-head"><b>{b.name}</b><span>{b.tag}</span>{!TOUCH && <kbd>{i + 1}</kbd>}</div>
+            <section class="hud-menu board-panel" aria-label="Välj din bräda" onPointerDown={stop}>
+                <div class="menu-head"><b>SKOG &amp; ASFALT</b><button class="x" aria-label="Stäng" onClick={() => closePanel('board')}>✕</button></div>
+                <div class="board-tabs">{shownKinds().map((kind, n) => <button aria-pressed={kind === k} onClick={() => select(kind)}>{!TOUCH && <kbd>{n + 1}</kbd>}{BOARDS[kind].name}</button>)}</div>
+                <h2>{style.name}</h2>
+                <div class="board-prints">{PRINTS.map((p, i) => <button aria-label={p.name} aria-pressed={chosen === i} onClick={() => { boardUi.design = i; }} style={{ background: `linear-gradient(120deg, ${p.paint} 42%, ${p.light} 42% 55%, ${p.ink} 55%)` }}>{chosen === i && <span aria-hidden="true">✓</span>}</button>)}</div>
                 <p>{b.blurb}</p>
-                <ul>{b.stats.map(([label, n, note]) => <li><span>{label}</span><i style={{ width: `${n * 10}%` }} /><em>{note}</em></li>)}</ul>
-                <div class="board-tricks">{b.tricks.join(' · ')}</div>
-                <div class="board-left">{left ? `${left} kvar i stället` : 'Alla är utlånade'}</div>
-            </button>
+                <div class="board-figures">{b.stats.slice(0, 3).map(([label, , note]) => <span>{label}<b>{note}</b></span>)}</div>
+                <button class={`board-card board-${k}`} disabled={!available(k, chosen)} onClick={() => { boardPress.pick = k; }}>{available(k, chosen) ? 'Åk med ' + b.name.toLowerCase() : 'Utlånad'}</button>
+                <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · F flip · G grab'}</div>
+            </section>
         );
     };
-    return () => isOpen('board') ? (
-        <section class="panel hud-menu board-panel" aria-label="Välj din bräda" onPointerDown={stop}>
-            <div class="menu-head"><b>Välj din bräda</b><button class="x" aria-label="Stäng" onClick={() => closePanel('board')}>✕</button></div>
-            {shownKinds().map(card)}
-            <p class="board-keys">{TOUCH ? 'Hoppa: ollie (håll för högre) · Trick: flip · stick: styr' : 'W skjut på · S bromsa · A/D styr · Space håll och släpp: ollie · F flip (A/D: heelflip, shove-it) · G grab'}</p>
-        </section>
-    ) : null;
 });
 
 /** The trick banner: the latest trick for a moment, the combo while it lasts, its worth after. */
