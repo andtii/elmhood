@@ -61,7 +61,7 @@ export default component<BuildingDetailProps>((ctx) => {
         wallFan(front, t, top, r - 0.16, 0, Math.PI, 0.47, C.sill, 12);
         for (const p of [0.25, 0.5, 0.75]) { const c = Math.cos(p * Math.PI), q = Math.sin(p * Math.PI); m.quad(front.at(t, top, 0.49), front.at(t + 0.06, top, 0.49), front.at(t + 0.06 + c * (r - 0.1), top + q * (r - 0.1), 0.49), front.at(t + c * (r - 0.1), top + q * (r - 0.1), 0.49), C.grey, front.n); }
         barrel(front, t, top, r + 0.08, -5, 0.6, C.roof);
-        for (const e of [-1, 1]) front.block(t + e * r - 0.03, t + e * r + 0.03, EAVE, top, -5, 0.45, C.brick);
+        for (const e of [-1, 1]) front.block(t + e * r - 0.03, t + e * r + 0.03, EAVE, top, -5, 0.43, C.brick);
     }
     for (const a of [2.4, 20.1, 33.9]) downpipe(front, a, 0.3, EAVE, C.frame);
 
@@ -91,7 +91,7 @@ export default component<BuildingDetailProps>((ctx) => {
     }
     // ---- the roofs ----
     const us = s.ring.map((p) => p[0]), vs = s.ring.map((p) => p[1]), u0 = Math.min(...us), v0 = Math.min(...vs), v1 = Math.max(...vs), over = { eave: EAVE + 0.24, over: 0.4, colour: C.roof, under: C.frame };
-    flatRoof(m, f, s.ring, EAVE, 0.45, 0.16, C.roof, C.frame, C.frame);
+    flatRoof(m, f, s.ring, EAVE, 0.42, 0.16, C.roof, C.frame, C.frame);
     hipRoof(m, f.sub(u0 + 8.73, (v0 + v1) / 2, Math.PI / 2), { u0: -(v1 - v0) / 2, u1: (v1 - v0) / 2, W: 8.73, ridge: EAVE + 3.6, ...over });
     hipRoof(m, f.sub((u0 + 19.35) / 2, v1 - 8.9, 0), { u0: -(19.35 - u0) / 2, u1: (19.35 - u0) / 2, W: 8.9, ridge: EAVE + 3.6, ...over });
 
