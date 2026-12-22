@@ -56,6 +56,8 @@ export type Kit = {
     floor(x: number, y: number, deck?: string): number;
     /** still things, in the light; and things that shine by themselves */
     still: Model; glow: Model;
+    /** still panes one sees the ball through, tinted by their colour ('#d6f1ff' is clear); all in one draw */
+    glass: Model;
     /** something by itself, to be moved in `each`: made round its own middle, stood at `at` */
     part(make: (m: Model, glow: Model) => void, at?: V): T.Group;
     /** thing `i` that moves (hole.movers) made round its own middle, its long way along x, standing on y = 0; posed by the clock.
@@ -158,8 +160,8 @@ const sheet = (p: P2[], thick: number): P2[] => [...p, ...p.map(([x, y]): P2 => 
 export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, place: HolePlace, quiet = false): Dressed {
     const R = ready(h), object = new T.Group(), th = theme(l), f = new HoleFrame(place), own = new HoleFrame({ n: h.n, x: 0, y: -0.1, z: 0, yaw: 0 });
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04, side: T.DoubleSide }), shine = new T.MeshBasicMaterial({ vertexColors: true });
-    const glass = new T.MeshStandardMaterial({ color: '#d6f1ff', roughness: 0.08, transparent: true, opacity: 0.24, side: T.DoubleSide, depthWrite: false, envMapIntensity: 2 });
-    const still = new Model(), glow = new Model(), glassy: T.BufferGeometry[] = [];
+    const glass = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, transparent: true, opacity: 0.24, side: T.DoubleSide, depthWrite: false, envMapIntensity: 2 });
+    const still = new Model(), glow = new Model(), panes = new Model(), clearGlass = '#d6f1ff';
     const specks = quiet ? null : new Specks(), bulbs = new Bulbs(), light = quiet ? null : new T.PointLight('#ffffff', 0, 4, 1.6);
     const each: ((n: Now) => void)[] = [], whens: [string, (e: ShotEvent) => void][] = [];
     const on = new Map<string, number>(), eased = new Map<string, number>(), took = { movers: new Set<number>(), posts: new Set<number>(), decks: new Set<string>() };
@@ -186,7 +188,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
     let ring = 0;
     const none = () => {};
     const kit: Kit = {
-        hole: h, at, still, glow, part,
+        hole: h, at, still, glow, glass: panes, part,
         floor: (x, y, d) => heightOn(d ? R.byId.get(d)! : R.floors[0]!, x, y),
         mover(i, make, pose) {
             const mv = h.movers![i]!, g = part((m, s) => make(m, s, mv)), fl = R.things[i]!.floor, end = [0, 0, 0, 0];
@@ -272,11 +274,11 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         ways.map((w) => (r.carry && r.until ? rest(w, r.until) : w)).forEach((w) => {
             const add = (g: T.BufferGeometry, c: string) => still.parts.push(painted(g, c));
             if (s.as === 'pipe') {
-                glassy.push(swept(w, circle(0.064, 12), 0.06, true));
+                panes.parts.push(painted(swept(w, circle(0.064, 12), 0.06, true), clearGlass));
                 // brass collars, close enough to show the way it goes
                 framesOf(w, 0.45).forEach(({ p, a, u }, i, all) => { const q = all[Math.min(all.length - 1, i + 1)]!.p.clone().sub(all[Math.max(0, i - 1)]!.p).normalize(); const g = new T.TorusGeometry(0.066, 0.0065, 6, 18); g.applyMatrix4(new T.Matrix4().makeBasis(a, u, q).setPosition(p)); add(g, i % 2 ? colour2 : colour); });
             } else if (s.as === 'gutter') add(swept(w, half(9), 0.05, true), colour);
-            else if (s.as === 'slide') { glassy.push(swept(w, half(7), 0.05, true)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.008, 6, x, 0.026), 0.05, true), colour); }
+            else if (s.as === 'slide') { panes.parts.push(painted(swept(w, half(7), 0.05, true), clearGlass)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.008, 6, x, 0.026), 0.05, true), colour); }
             else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
             else {
                 rails(w, { colour, colour2 });
@@ -287,7 +289,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         });
     }
     solid(still, glow, object, 'still');
-    if (glassy.length) { const g = new T.Mesh(joined(glassy), glass); g.name = 'glass'; g.renderOrder = 3; object.add(g); }
+    if (panes.parts.length) { const g = new T.Mesh(joined(panes.parts), glass); g.name = 'glass'; g.renderOrder = 3; object.add(g); }
     if (specks) object.add(specks.object);
     if (light) object.add(light);
     object.add(bulbs.object);

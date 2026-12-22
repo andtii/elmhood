@@ -8,6 +8,8 @@ export default look({
     slow: [{ on: 'fly', for: 0.5, rate: 0.35 }],
     cuts: [{ on: 'loop', for: 1.6, eye: [0.9, 3.2, 0.6] }, { on: 'fly', for: 0.7, eye: [1.7, 2.3, 0.5] }],
     build(k) {
+        // a pane of glass behind the cup
+        k.glass.block('#d6f1ff', k.at(0.65, 6.62, 0.75), [1.5, 0.4, 0.015]);
         // a truck going back and forth on a track of its own beside the lane
         const line = k.track([[-1.7, 0.6, 0.1], [-1.8, 2, 0.1], [-1.7, 3.2, 0.3], [-1.9, 4.6, 0.1]], { gauge: 0.12, colour: '#8b98a5', colour2: '#6b4a2e' });
         const truck = k.part((m) => m.block('#ffd76a', [0, 0.07, 0], [0.16, 0.08, 0.24]));
