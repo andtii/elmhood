@@ -1,6 +1,7 @@
 // Calm mode, photo mode, the first-visit hints and the HUD's own keys (P photo, H help, F3 debug,
 // Esc closes the open panel). Calm mode's rule is in calm.ts.
 import { component } from 'sigx';
+import { boardUi } from '../skateboard/ui.ts';
 import { TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { mapState } from '../map/store.ts';
@@ -49,7 +50,7 @@ export const PhotoExit = component(() => () => view.photo && !selfie.on && (
 ));
 
 /** The first visit on a desktop: four keys, until the player has walked a little or opened help. */
-export const Hints = component(() => () => (view.hints && !TOUCH && !hud.locked) && (
+export const Hints = component(() => () => (view.hints && !TOUCH && !hud.locked && !boardUi.riding) && (
     <div class="hud-hints" aria-label="Tips">
         <span><kbd>Klick</kbd> styr med musen</span>
         <span><kbd>W</kbd> gå</span>

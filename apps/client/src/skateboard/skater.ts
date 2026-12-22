@@ -85,6 +85,8 @@ export class Skater {
     pulse = 0;
 
     private get flying() { return this.mode === 'air' || !!this.quarter?.o.air; }
+    get aboveLip() { return this.quarter?.o.ay ?? 0; }
+    get manual() { return !!this.wheelie; }
     get balancing() { return !!this.wheelie || !!this.grind; }
     get pose() {
         let turn = this.reversed ? Math.PI : 0;
@@ -107,7 +109,7 @@ export class Skater {
     get yaw() { return this.roll.yaw; }
     chaseYaw(aim: number, motion: boolean) {
         const o = this.quarter?.o;
-        if (o?.air && motion) return quarterView(o);
+        if (o?.air && motion) return quarterView(o, true);
         return this.yaw + (motion ? wrapAngle(aim - this.yaw) * 0.32 : 0);
     }
     get speed() { return this.mode === 'quarter' && this.quarter ? Math.hypot(this.quarter.o.vs, this.quarter.o.vl) : Math.abs(this.roll.v); }

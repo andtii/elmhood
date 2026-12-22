@@ -221,7 +221,7 @@ export const Player = component((ctx) => {
     let downFor = 0, upFor = 0;
     let wasAiming = false, stopAtLie = false;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let chase = 0, boardLens = 0;
+    let chase = 0, boardLens = 0, lipView = 0, truckView = 0;
     let camYaw = me.yaw, turnLeft = 0, backHeld = false, dip = 0;
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
@@ -955,8 +955,15 @@ export const Player = component((ctx) => {
         const fov = townFov(cam.aspect, TOUCH, boardLens);
         const facing = chasing ? sk.chaseYaw(aim, motion) : ride || pilot.flight || sk.on || sledding.sled ? aim : skier.ski ? skier.ski.tow.yaw + skier.ski.a * 0.55 : me.yaw;
         camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrapAngle(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
-        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * 0.43, over = fc ? fc.over : car ? CAR_OVER : 0;
-        camDist += ((fc ? fc.dist : car ? CAR_DIST : sk.on ? 3.6 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
+        // Keep the coping below us in view during a high air. Ease back into
+        // the usual chase distance before the wheels reach the flat.
+        const high = motion ? Math.min(1, sk.aboveLip / 4.5) : 0;
+        lipView = motion ? lipView + (high - lipView) * Math.min(1, dt * 7) : 0;
+        // See the lifted wheels from the side without twisting the deck
+        // away from its line of travel.
+        truckView = motion ? truckView + ((sk.manual ? 1 : 0) - truckView) * Math.min(1, dt * 5) : 0;
+        const fc = pilot.flightCam(), up = fc ? fc.up : 1.5 - chase * .43 - lipView * .94, over = fc ? fc.over : car ? CAR_OVER : lipView * 3.8;
+        camDist += ((fc ? fc.dist : car ? CAR_DIST : sk.on ? 3.6 + lipView * 1.65 : ride ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         // on a trampoline the camera goes up and down less than we do, and comes and goes softly
         if (tramp.on) matY = tramp.on.mat.y;
         calm += ((tramp.on ? TRAMP_CALM : 0) - calm) * Math.min(1, dt * 4);
@@ -972,8 +979,8 @@ export const Player = component((ctx) => {
             const shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;
             camTarget.set(nx + shoulder * Math.cos(camYaw), ny + up - dip + lift, nz - shoulder * Math.sin(camYaw));
             const cp = Math.cos(pitch);
-            const angle = camYaw + shoulder * .28;
-            camOut.set(Math.sin(angle) * camDist * cp, CAM_UP - 1.5 + over - Math.sin(pitch) * camDist, Math.cos(angle) * camDist * cp);
+            const angle = camYaw + shoulder * .28 + truckView * .59;
+            camOut.set(Math.sin(angle) * camDist * cp, CAM_UP - 1.5 + over - truckView * .54 - Math.sin(pitch) * camDist, Math.cos(angle) * camDist * cp);
             // a wall between pulls it in (trunks, lamps and fences it passes; seeThrough cuts them away)
             const want = camOut.length();
             camOut.multiplyScalar(1 / want);

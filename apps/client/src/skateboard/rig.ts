@@ -149,7 +149,9 @@ export class Rig {
         const k = Math.min(1, dt * 10);
         if (!riding(a)) return this.carry(dt);
         const fresh = Number.isNaN(this.yaw);
-        if (!fresh && dt > 0) this.rate += (wrapAngle(yaw - this.yaw) / dt - this.rate) * Math.min(1, dt * 8);
+        // The capsule reverses at the apex. It isn't a turn on the ground.
+        if (moves.has(a)) this.rate = 0;
+        else if (!fresh && dt > 0) this.rate += (wrapAngle(yaw - this.yaw) / dt - this.rate) * Math.min(1, dt * 8);
         this.yaw = yaw;
         const kick = BOARDS[this.kind].bars;
         const bars = this.kind === 'kick' || this.kind === 'bmx' ? BARS[this.kind] : null;
@@ -166,7 +168,8 @@ export class Rig {
         this.lean = smooth(this.lean, a === 'sb-bail' ? 0 : leanOf(p.v, this.rate) * (kick ? .6 : .8) + (rail || manual ? p.balance * .35 : 0), Math.min(1, dt * 8));
         const turn = readTurn(p.anim);
         this.facing = fresh ? turn : wrapAngle(this.facing + wrapAngle(turn - this.facing) * Math.min(1, dt * 23));
-        const pitch = a === 'sb-manual' || a === 'sb-five' ? .23 : a === 'sb-nmanual' || a === 'sb-crook' ? -.23 : 0;
+        const pitch = manual ? (a === 'sb-manual' ? 1 : -1) * (kick ? .34 : .49) :
+            a === 'sb-five' ? .23 : a === 'sb-crook' ? -.23 : 0;
         this.tilt = smooth(this.tilt, pitch, k);
         g.position.set(x, y + this.axle * Math.abs(Math.sin(this.tilt)), z);
         g.rotation.set(this.tip * Math.cos(this.facing) + this.tilt, yaw + this.facing, this.lean);
@@ -253,7 +256,9 @@ export class Rig {
         const chest = b[FB.body];
         // Turn towards the nose. Wind into the rotation before the board comes round.
         chest.rotation.set(-.11 - load * .22 - .28 * reach - .22 * sink - .17 * drive, .35 + .21 * flick + .15 * this.lean + .57 * reach, -.08 + .27 * sink + .19 * drive - .41 * reach, 'YXZ');
-        chest.position.x += .048 * sink - .012;
+        // Weight over the supporting truck, free arm forward over the lifted nose.
+        const weight = manual ? this.tilt : 0;
+        chest.position.x += .048 * sink - .012 + weight * .16;
         chest.position.z += load * .12 + .085 * sink;
         const spread = this.kind === 'long' ? .35 : .265;
         for (const sign of [-1, 1]) {
@@ -270,7 +275,7 @@ export class Rig {
             leg.position.set(sign * (spread + .22 * walk + (front ? 0 : .036) - reveal * .106) + kickBack * .2, compression + lift, out).add(this.pivot);
             const hand = b[front ? FB.handL : FB.handR];
             const wide = .48 + .17 * this.air + .1 * sink + (rail || manual ? .18 : 0);
-            const high = .68 - sign * reach * .21 + this.air * .28 + sign * (this.lean * .48 + p.balance * .21) - .16 * sink + sign * .16 * drive;
+            const high = .68 + Math.abs(weight) * .48 - sign * weight * .34 - sign * reach * .21 + this.air * .28 + sign * (this.lean * .48 + p.balance * .21) - .16 * sink + sign * .16 * drive;
             hand.position.set(sign * wide, high, sign * (.24 + .18 * this.air) - .08);
             if (front === (trick === 'nosegrab' || trick === 'melon') && reach > 0) {
                 const end = trick === 'nosegrab' || trick === 'tailgrab';

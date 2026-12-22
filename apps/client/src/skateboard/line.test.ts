@@ -1,3 +1,7 @@
+import { inRing } from '@elmhood/protocol';
+import { enterQuarter, stepQuarter, quarterPose } from './quarter.ts';
+import { quarterDepth, quarterLocal, ahead } from './park.ts';
+import { park } from '../../../../town/tiles/+1_+3/skate.ts';
 import { describe, expect, it } from 'vitest';
 import { attempt, balancePoints, catchAir, endCombo, loseCombo, newAir, newCombo, quiet, score, stepAir } from './tricks.ts';
 import { basePose, catchSpin, newSpin, poseWithTurn, readTurn, stepSpin } from './rotation.ts';
@@ -88,4 +92,37 @@ describe('a line through the park', () => {
         m.balance = .99;
         expect(stepBalance(m, 'skate', 1, .05)).toBe(false);
     });
+});
+
+describe('the school park coping', () => {
+    it('keeps the air above each lip, then rolls out onto the slab', () => {
+        for (const q of park.quarters) for (const speed of [9, 10, 12, 14]) {
+            const f = ahead(q.yaw);
+            const o = enterQuarter(q, q.x, 100, q.z, -speed * f.x, -speed * f.z, 100)!;
+            let flying = 0, back = false;
+            for (let i = 0; i < 300; i++) {
+                const state = stepQuarter(o, 0, 1 / 60, 9.81 * 1.6);
+                const p = quarterPose(o, 100);
+                expect(inRing(park.slab, p.x, p.z)).toBe(true);
+                if (o.air) {
+                    flying++;
+                    expect(quarterLocal(q, p.x, p.z).u).toBeCloseTo(quarterDepth(q), 6);
+                } else if (flying && o.vs < 0 && o.s > 0) back = true;
+                if (state !== 'on') { expect(state).toBe('out'); break; }
+            }
+            expect(flying).toBeGreaterThan(50);
+            expect(back).toBe(true);
+            expect(o.s).toBe(0);
+        }
+    });
+});
+
+it('catches sideways drift at the end of the coping but allows a deliberate exit', () => {
+    const q = park.quarters.find(ramp => ramp.yaw === 0)!;
+    for (const steer of [0, 1]) {
+        const o = enterQuarter(q, q.x + q.w / 2 - .3, 0, q.z, 3, 10, 0)!;
+        let state = 'on';
+        for (let i = 0; i < 300 && state === 'on'; i++) state = stepQuarter(o, steer, 1 / 60, 9.81 * 1.6);
+        expect(state).toBe(steer ? 'off' : 'out');
+    }
 });
