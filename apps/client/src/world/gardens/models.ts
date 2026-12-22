@@ -292,7 +292,8 @@ type Box = { min: V3; max: V3 };
 /** Keeps the boxes put in it; those of `among` are left without the faces nobody can see: right before which there is another box, or that lie under one in the ground. */
 class Boxes extends Geo {
     readonly all: Box[] = [];
-    constructor(private readonly among?: readonly Box[]) { super(); }
+    private readonly among?: readonly Box[];
+    constructor(among?: readonly Box[]) { super(); this.among = among; }
     override box(min: V3, max: V3, c: Color, uvAt?: [number, number]) {
         this.all.push({ min, max });
         super.box(min, max, c, uvAt, this.among && ((p, q, n) => !(n[1] < 0 && p[1] <= 0)
