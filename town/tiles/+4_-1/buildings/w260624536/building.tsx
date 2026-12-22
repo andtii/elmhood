@@ -110,7 +110,7 @@ export default detail('friskis', (s) => {
         for (const [u, d] of [[u0, -1], [u1, 1]]) m.quad(p(u, v0, 0.03), p(u, v1, 0.03), p(u, v1, -thick), p(u, v0, -thick), EDGE, f.N(d, 0, 0));
     };
     slab(HU - o, L + o, BACK - o, o, hallTop, k, 0.25);
-    slab(-o, HU, WING - o, o, wingTop, kw, 0.25);
+    slab(-o, HU + 0.03, WING - o, o, wingTop, kw, 0.25);
     // the front edge of the open corner is deeper
     m.quad(f.P(-o, o, wingTop(0) - 0.55), f.P(HU, o, wingTop(HU) - 0.55), f.P(HU, o, wingTop(HU) - 0.1), f.P(-o, o, wingTop(0) - 0.1), EDGE, f.N(0, 1, 0));
     m.quad(f.P(-o, IN, wingTop(0) - 0.55), f.P(-o, o, wingTop(0) - 0.55), f.P(-o, o, wingTop(0) - 0.1), f.P(-o, IN, wingTop(0) - 0.1), EDGE, f.N(-1, 0, 0));
