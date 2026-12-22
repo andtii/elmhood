@@ -3,10 +3,10 @@
 
 export type Paving = 'asphalt' | 'gravel' | 'slabs' | 'blocks';
 
-/** A fence, `fence` metres high over the ground with what it stands on. Of boards; `rails`: of a few boards lying, open between them; `iron`: of
+/** A fence, `fence` metres high over the ground with what it stands on. Of pickets one sees between, or closed when it is over 1.4 m; `boards`: closed, though it is lower; `rails`: of a few boards lying, open between them; `iron`: of
  *  upright iron bars; `mesh`: of wire netting on thin posts. `on`: it stands on a low wall or an edge of concrete or stone, so high; `pillars`: between pillars of stone or concrete, in
  *  this colour. */
-export type Fence = { fence: number; colour?: string; rails?: true; iron?: true; mesh?: true; on?: { wall: number; colour?: string }; pillars?: string };
+export type Fence = { fence: number; colour?: string; boards?: true; rails?: true; iron?: true; mesh?: true; on?: { wall: number; colour?: string }; pillars?: string };
 
 /** A gate in the opening of a path, a drive or a piece left open, `h` metres high: of boards, or `iron`; one leaf, before a drive two
  *  (`leaves`). It stands ajar, swung in, and is not solid: nobody is shut out. */

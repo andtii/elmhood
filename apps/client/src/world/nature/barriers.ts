@@ -3,7 +3,7 @@
 import { Group, Mesh, type BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { Geo } from './geo.ts';
-import { vegetationMaterial } from './materials.ts';
+import { barsShadow, propMaterial, vegetationMaterial } from './materials.ts';
 import { hedgeTexture } from './textures.ts';
 import type { Trimesh } from '../tileMeshes.ts';
 import { cutLine, type Gap } from './gaps.ts';
@@ -14,7 +14,7 @@ export { addBarriers, type Barrier } from './barrierGeo.ts';
 
 type XZ = [number, number];
 export const hedgeMat = vegetationMaterial({ map: hedgeTexture, ambient: 0.6, see: 'pixel' });
-const restMat = vegetationMaterial({ ambient: 0.45, see: 'pixel' });
+const restMat = propMaterial(0.45, true), restShadow = barsShadow();
 
 export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; collider: Trimesh | null; dispose(): void } | null {
     const list = (t.barriers ?? []).flatMap((b) => cutLine(b.pts as XZ[], gaps).map((pts) => ({ ...b, pts })));
@@ -31,6 +31,7 @@ export function buildBarriers(t: GenTile, gaps: Gap[] = []): { object: Group; co
         const bg = inParts(geo.geometry());
         const mesh = new Mesh(bg, mat);
         mesh.name = name;
+        if (mat === restMat) mesh.customDepthMaterial = restShadow;
         mesh.castShadow = mesh.receiveShadow = true;
         drawInView(mesh);
         root.add(mesh);

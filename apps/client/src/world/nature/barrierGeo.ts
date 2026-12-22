@@ -93,6 +93,21 @@ export const BARS_GAP = 0.12;
 /** And a pane of wire netting: u from minus this on, v its height in metres; the mesh is this wide. */
 export const NET_U = -BARS_U, NET_GAP = 0.075;
 
+/** And one of wooden pickets: u from here on; so far from one to the next (m), and this share of it the picket. */
+export const PICKETS_U = 20, PICKETS_GAP = 0.13, PICKET = 0.62;
+/** A wooden fence higher than this (m) keeps people from looking in: of boards edge to edge, as one that is said to be. */
+const CLOSED = 1.4;
+
+/** Wooden pickets from a to b, `lo` to `hi` over the ground: a pane on either side of the rails, each seen from its own side only. */
+function picketPanes(g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: number, hi: number, c: Color) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, end = Math.max(1, Math.round(L / PICKETS_GAP)) * PICKETS_GAP;
+    for (const s of [1, -1]) {
+        const k = g.count, n = new Vector3((-dz / L) * s, 0, (dx / L) * s), ox = n.x * 0.03, oz = n.z * 0.03;
+        for (const [p, y, u, v] of [[a, ya, 0, lo], [b, yb, end, lo], [b, yb, end, hi], [a, ya, 0, hi]] as const) g.vert([p[0] + ox, y + v, p[1] + oz], n, PICKETS_U + u, v, c);
+        g.idx.push(...(s > 0 ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
+    }
+}
+
 /** Upright iron bars, or wire netting, from a to b between the heights `lo` and `hi` over the ground: a pane seen from both sides, with a rail along its top and
  *  one near its foot, or a wire along its top. */
 function pane(net: boolean, g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: number, hi: number, c: Color) {
@@ -158,7 +173,9 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             for (const [a, c] of pieces(b.pts, 3)) {
                 const ya = H(a) + foot, yc = H(c) + foot;
                 for (const f of rails) obox(rest, null, a, c, ya + own * f - thick, yc + own * f - thick, ya + own * f + thick, yc + own * f + thick, metal ? 0.015 : 0.025, wood, NO_UV, undefined, [0, 1, 2, 3]); // (its ends are in the posts, or against the next one's)
-                if (!metal && !open) { // vertical pickets: a slatted band
+                if (metal || open) continue;
+                if (b.type !== 'boards' && h <= CLOSED) picketPanes(rest, a, c, ya, yc, 0.08, own * 0.96, wood.clone().multiplyScalar(0.92));
+                else { // boards edge to edge
                     obox(rest, null, a, c, ya + 0.08, yc + 0.08, ya + own * 0.9, yc + own * 0.9, 0.012, wood.clone().multiplyScalar(0.92), NO_UV, undefined, [0, 1, 2, 3]);
                 }
             }
