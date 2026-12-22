@@ -98,6 +98,7 @@
 //   __elmhood.lifts()        the lifts found (lift/): id, the car's floor y, what it does (idle, opening, open,
 //                            closing, moving, remote), how open its doors are, the stop, solid near us
 //   __elmhood.perf()         counts what frames draw, by what draws it: start(), then stop() (perf.ts)
+//   __elmhood.skyDue()       the sky's image-based light is still another hour's or weather's: it is to be baked again
 //   __elmhood.draw(on)       draw frames (default) or not: everything else runs as before. Software
 //                            WebGL draws the town at about a frame a second; the check only needs
 //                            pictures from one page, and runs the rest without drawing
