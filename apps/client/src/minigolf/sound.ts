@@ -1,7 +1,8 @@
 // Bangolf's sounds, made on the spot (no files): the putter's tock, the ball off a wall or a
 // post, the cup's plop, a splash, the crossing's bell, the crowd's cheer, a moose, notes, a fanfare.
 // Through the soundscape's bus (section 26): the menu's volume and the ducking hold for them.
-import { synth } from '../ambience/synth.ts';
+import { ambienceBus } from '../ambience/bus.ts';
+import { synth, whiteNoise } from '../ambience/synth.ts';
 import type { Hole } from './course.ts';
 import type { ShotEvent } from './sim.ts';
 
@@ -16,6 +17,8 @@ export const voice = {
 };
 
 export const sounds = {
+    /** Makes the noise the others are cut from (some ms, once), before the first putt needs it. */
+    warm: () => safe(() => { whiteNoise(ambienceBus().ac); }),
     putt: (p: number) => safe(() => { hiss(0.05, 0.25 + p * 0.3, 2400, 2); tone(900, 0.06, 0.15, 'triangle'); }),
     wall: (v: number) => safe(() => { hiss(0.04, Math.min(0.35, 0.05 + v * 0.08), 3200, 4); tone(1600, 0.03, Math.min(0.12, v * 0.03), 'square'); }),
     post: (v: number) => safe(() => tone(700, 0.08, Math.min(0.2, 0.04 + v * 0.05), 'triangle')),

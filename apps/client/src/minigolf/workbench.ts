@@ -6,7 +6,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer, ACESFilmicToneMapping, PCFShad
 import { HOLES as COURSE } from './holes.ts';
 import example from './holes/example.ts';
 import exampleLook from './holes/example.look.ts';
-import { floorAt, lieHeight, pathAt, shoot, speedOf, type Sample } from './sim.ts';
+import { floorAt, lieHeight, pathAt, putting, shoot, speedOf, type Sample } from './sim.ts';
 import { controls, mini } from './store.ts';
 import { table } from './view.ts';
 import { lookOf, type Look } from './look.ts';
@@ -42,6 +42,7 @@ async function open(i: number) {
     if (!looks.has(k)) looks.set(k, h === example ? exampleLook : await lookOf(h.n));
     view?.dispose();
     view = table(gl, town, h, looks.get(k));
+    sounds.warm();
     [x, y] = h.tee; s = 0; n = 0; putt = null;
 }
 void open(k);
@@ -51,7 +52,7 @@ function hit() {
     n++;
     sounds.putt(mini.power);
     view.event('hit', x, y, lying().z);
-    putt = playing(shoot(HOLES[k]!, x, y, controls.aim, speedOf(mini.power), clock() - lag, s), performance.now(), mini.survey ? [] : looks.get(k)?.slow);
+    putt = playing(putting(HOLES[k]!, x, y, controls.aim, speedOf(mini.power), clock() - lag, s), performance.now(), mini.survey ? [] : looks.get(k)?.slow);
 }
 function draw(now: number) {
     requestAnimationFrame(draw);

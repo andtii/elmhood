@@ -66,7 +66,7 @@ The rule: a hole says what it is in two files of its own, and draws or computes 
 | Switch | Set off by a post, a plate or a ride. Opens a gate, lowers a bridge, starts a chain; may stay that way for the player's next strokes |
 | Effects | Sparks, puffs, drops, splinters, a flash of light, rings, the running lights; slow motion and the camera's place for the big moment. A hole says which, when |
 
-The whole putt is still worked out in the moment it is hit, 240 steps a second, from the lie, the aim, the speed and
+A putt is settled in the moment it is hit and worked out while it rolls, a little ahead of what is shown (`putting` in `sim.ts`, `playing` in `tempo.ts`: whole or in pieces, the same to the last bit), 240 steps a second, from the lie, the aim, the speed and
 the shared clock, so everybody sees the same. The card carries one more number per lie, `s`: which deck it lies on and which
 switches are set. It may be missing, so older pages and rounds under way play on; a ball that lies where the new lane has no floor
 is putted from the tee.

@@ -95,8 +95,8 @@
     .gl, .gl-fig, .gl-spin, .dgl-disc, .khl-peek, .khl-star { animation: none; }
 }
 /* bangolf's holes (minigolf/lobby.tsx) */
-.mgl-holes { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 12.5px; }
+.mgl-holes { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; font-size: 12.5px; }
 .mgl-holes li { display: flex; gap: 6px; align-items: baseline; background: #0000002a; border-radius: 6px; padding: 3px 7px; }
 .mgl-holes b { min-width: 16px; text-align: right; }
-.mgl-holes span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mgl-holes span { flex: 1; min-width: 0; line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
 .mgl-holes small { opacity: 0.75; white-space: nowrap; }
