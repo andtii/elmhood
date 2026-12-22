@@ -106,7 +106,7 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 | `w1409339888` | rough stone wall 0.75 m | north side, 4 m, asphalt | rising lawn, tall trees to the north, a pine |
 | `w1409339890` | grey dry-stone wall 0.85 m | north side, 5 m, asphalt | gravel beds with round shrubs, a hedge along the south side |
 | `w1409339889` | sandstone-coloured block wall 0.8 m, a tall hedge behind it | north side, 4 m, gravel, a board screen beside it | lawn, a bare hedge along the north side |
-| `w1409241338` | from the south: fieldstone wall, hedge, grey board fence, wire fence, black board fence | each home's own, under its carport | small lawns, pink-flowering trees and shrubs to the south |
+| `w1409241338` | from the south: fieldstone wall, hedge, grey board fence, wire fence, black board fence | each home's own, under its carport; open asphalt from the last one's to the side street | small lawns, pink-flowering trees and shrubs to the south |
 | `w1409242437` | from the south: a low white fence before a hedge, grey block wall, hedge, red board fence, hedge | each home's own; the garages' to the north | small lawns, gravel at the second |
 | `w1409184794` | red iron fence 0.9 m, a gate by the south corner | north side, 5 m, two strips of slabs | an apple tree to the south |
 | `w1409184797` | weathered two-rail fence 0.8 m, a gate | north side, 4.5 m, gravel | a low tree, lilacs to the south |
@@ -151,9 +151,11 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - `w1409229446`'s recess with the door lies beside the projection, here in the projection itself; the screen
   on the roof terrace is left out, and the round window is square.
 - `w1409228011`'s half-round window is square; the veranda on `w1409228012`'s south side is left out.
-- The metal round the chimneys of `w1409185071`, `w1409340100`, `w1409229453` and `w1409229446` is brick here; iron and wire fences are boards and rails.
+- The metal round the chimneys of `w1409185071`, `w1409340100`, `w1409229453` and `w1409229446` is brick here; wire fences are boards and rails. The low bases
+  under the iron fences of `w1409347764` and `w1409347765` are left out: how high they are wasn't noted.
 
-- The carports before the terraces are roofs on posts in their colours; the long board wall each has to the neighbour is left out.
+- The carports before the terraces are roofs on posts in their colours, each with its long board wall to the neighbour (seen from the street
+  on some, taken for all).
 - The brick pillar in `w1409339853`'s veranda and the yellow-brown brick in `w1409339854`'s, `w1409339887`'s white wall in its own, are left out.
 - `w1409230981`'s cellar is white: here it is cream brick as the front.
 - The wing north of `w1409242437` has a gable to the street and a black roof; here it lies under the row's ridge.
@@ -162,14 +164,15 @@ The east side, the long side to the street and rooms in the roof over a cellar. 
 - Östergatan: `w1409347769`'s low additions at both ends aren't on the map and are left out, as is `w1409347763`'s glazed veranda
   over a sunk garage. `w1409347762`'s bay is a wide window of three panes, `w1409347761`'s flat sheds aren't there.
 - `w1409528015` is red brick to Östergatan and white to Tallgatan: here all is white. Its birches and lilac on Östergatan are left out.
-- `w1409347764`'s arch and gate, the railings on `w1409347763`'s wall and the roofed veranda on `w1409347761`'s gable are left out.
+- `w1409347764`'s arch and gate and the roofed veranda on `w1409347761`'s gable are left out.
+- `w1409340099`'s ridge is 2.6 m higher than the laser has it: the window seen in its gable to Tallgatan reaches some 6.4 m up, over where the laser
+  puts the ridge, so walls and roof go by eye.
 - The laser took `w1409347764`'s walls 1.5 m higher than they are seen (its dormer, likely): they go by eye.
 - The map has `w1409178995`'s porch as a building of its own on the next tile, so its door stands beside that.
 - `w1409178995`'s outline is shorter to the street than the house looks (7 m, not 10). Its balcony over the porch is left out.
-- `w1409178997`'s low glazed porch to the south, `w1409178998`'s blue lean-to and `w1409340097`'s balcony aren't drawn, nor the row of glass doors in
-  its wing (the outline's wall is in two pieces there, and the wing's can't be named);
+- `w1409178997`'s low glazed porch to the south, `w1409178998`'s blue lean-to and `w1409340097`'s balcony aren't drawn;
   `w1409228010`'s bay is a wide window, its wing under the same roof's height rules as the rest.
-- `lm3911_5959`'s porch is brick as the house, its fence plain rails.
+- `lm3911_5959`'s porch is brick as the house, its iron fence of upright bars, not zigzag.
 
 ## Guessed
 
