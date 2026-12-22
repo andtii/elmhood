@@ -1,7 +1,7 @@
 // What looks.ts can say stands on and by a house (town-kit's house-extras.ts, villa-parts.ts): roof windows, a balcony in the gable,
 // a carport, boards over brick, two garage doors or a wide one.
 import { describe, expect, it } from 'vitest';
-import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, carportAt, garageAt, readCode, refineBuildings, type GenBuilding, type TileLook } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, carportAt, frontDoor, garageAt, readCode, refineBuildings, type GenBuilding, type TileLook } from '@elmhood/town-kit';
 
 const house = (o: Partial<GenBuilding> = {}): GenBuilding => ({
     id: 'w1', kind: 'yes', footprint: [[0, 0], [16, 0], [16, 9], [0, 9]], base: 10, ground: 9.8, height: 3, levels: 1,
@@ -67,6 +67,29 @@ describe('what a line in looks.ts puts on a house', () => {
         expect(Math.min(...beside.map((q) => q.x))).toBeGreaterThan(6);
         // and roof windows keep clear of them
         for (const q of glass(draw(seen({ solar: { cols: 6 }, roofWindows: 2 })).m).filter((g) => g.y > 13)) expect(Math.abs(q.x - 8)).toBeGreaterThan(3.15);
+    });
+    it('railings at the steps up to the front door, round the landing and down both sides', () => {
+        const rail = (l: Partial<TileLook>, h = how(9)) => draw(seen({ stepRail: '#00ff00', ...l }), h), at = (q: Point[], k: 'x' | 'y' | 'z') => [Math.min(...q.map((p) => p[k])), Math.max(...q.map((p) => p[k]))];
+        expect(green(draw(seen({}), how(9)).m)).toHaveLength(0);
+        const q = green(rail({}).m), door = buildingFacade(seen({}), how(9).opts)!, x = frontDoor(seen({}), door)!.x;
+        // as far to each side, from the wall to the foot of the steps, a handrail 0.9 m over the floor and over the last step
+        expect(at(q, 'x')[0]! + at(q, 'x')[1]!).toBeCloseTo(2 * x, 3);
+        expect(at(q, 'z')[0]).toBeCloseTo(9, 1);
+        expect(at(q, 'z')[1]! - 9).toBeGreaterThan(2);
+        expect(at(q, 'y')[1]! - 10.3).toBeCloseTo(0.92, 1);
+        const foot = q.filter((p) => p.z > at(q, 'z')[1]! - 0.1);
+        expect(at(foot, 'y')[1]).toBeLessThan(10.4);
+        // nobody has to climb over them: the way down between them is free
+        expect(q.filter((p) => Math.abs(p.x - x) < 0.6)).toHaveLength(0);
+        expect(green(rail({}).solid).length).toBeGreaterThan(0);
+        // none where there are no steps to speak of, and under a gabled porch only down the flight
+        expect(green(rail({}, how(10.1)).m)).toHaveLength(0);
+        expect(Math.min(...green(rail({ porch: 'gabled' }).m).map((p) => p.z))).toBeGreaterThan(9.5);
+        // steps along the wall, where the street is too near
+        const beside = green(rail({}, how(8.6, (_, z) => z > 10.3)).m);
+        expect(beside.length).toBeGreaterThan(0);
+        expect(at(beside, 'z')[1]).toBeLessThan(10.2);
+        expect(at(beside, 'x')[1]! - at(beside, 'x')[0]!).toBeGreaterThan(2.5);
     });
     it('dormers in whichever slopes they were seen, each where it was, as wide and of its kind', () => {
         const three = [{ at: 4, w: 4.4, kind: 'shed', colour: '#00ff00' }, { at: 11.5, w: 1.9 }, { side: 'back', at: 8, w: 6, kind: 'shed', colour: '#00ff00' }] as const;

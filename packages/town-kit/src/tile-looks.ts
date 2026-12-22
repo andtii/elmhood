@@ -50,6 +50,8 @@ export type TileLook = {
    *  wall, bare steps, an open veranda with a railing under a gabled roof, a glazed one, or a
    *  balcony with a railing on posts over the door */
   porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed' | 'balcony';
+  /** railings of iron at the steps up to the front door, round the landing and down both sides: their colour, '#rrggbb' */
+  stepRail?: string;
   /** which way the ridge runs, as a compass bearing in degrees (0 or 180: north–south); the
    *  outline's axis nearest it is taken */
   ridge?: number;
@@ -213,6 +215,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (terrain && (l.openings || l.eaves !== undefined || l.plinth !== undefined && l.plinth <= 0.38)) onGround(o, b, l, terrain);
     else if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;
     if (l.porch) o.porch = l.porch;
+    if (l.stepRail) o.stepRail = l.stepRail;
     // ('' is none, and said: the neighbourhood doesn't put one there, villa-areas.ts)
     if (l.garage !== undefined) o.garageDoor = l.garage || '';
     if (l.garageSide) o.garageSide = l.garageSide;

@@ -10,6 +10,7 @@ import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, houseLook, type HouseLook } from './house-look.ts';
 import { addRoofWindows, addSolar, dormersAt, frontSeen, ridgeAt, type Busy } from './house-extras.ts';
 import { sideSteps } from './parts/side-steps.ts';
+import { bar } from './yard.ts';
 
 const BRICK = new Color('#8f5f50'), PLASTER = new Color('#c9c4b8'), METAL = new Color('#303235');
 const STONE = new Color('#8f8c86'), CONCRETE = new Color('#a3a19b'), TIMBER = new Color('#8a7256');
@@ -24,6 +25,24 @@ function railing(m: MeshBuilder, d: LocalFrame, a0: number, o0: number, a1: numb
   for (let q = 0.1; q < L - 0.07; q += 0.13) {
     const a = a0 + ua * q, o = o0 + uo * q;
     box(m, d, a - 0.02, a + 0.02, o - 0.02, o + 0.02, y, y + h - 0.08, col);
+  }
+}
+
+/** A point by a front door: along the wall, out from it, and how high (m). */
+type At = readonly [a: number, o: number, y: number];
+/** A railing of iron tubes at a flight of steps (looks.ts `stepRail`): along each of `runs`, level at a landing and sloping down a flight, a handrail, a tube
+ *  half way up and a post at each end. */
+function stepRails(m: MeshBuilder, solid: MeshBuilder, d: LocalFrame, runs: readonly (readonly [At, At])[], col: Color) {
+  const H = 0.9, stood = new Set<string>();
+  for (const [p, q] of runs) {
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.15) continue;
+    for (const [h, r] of [[H, 0.022], [H / 2, 0.014]] as const) bar(m, d.P(p[0], p[1], p[2] + h), d.P(q[0], q[1], q[2] + h), r, col, 4);
+    for (const e of [p, q]) {
+      const k = e.map((v) => v.toFixed(2)).join();
+      if (e[1] > 0.1 && !stood.has(k)) bar(m, d.P(e[0], e[1], e[2] - 0.05), d.P(e[0], e[1], e[2] + H), 0.02, col, 4);
+      stood.add(k);
+    }
+    solid.quad(d.P(p[0], p[1], p[2]), d.P(q[0], q[1], q[2]), d.P(q[0], q[1], q[2] + H), d.P(p[0], p[1], p[2] + H), col);
   }
 }
 
@@ -207,6 +226,12 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   const stone = look.style === FacadeStyle.BrickHouse || b.openings ? CONCRETE : chance(id, 'stone') < 0.6 ? STONE : TIMBER;
   if (way.beside) {
     for (const s of [m, solid]) { for (const [a0, a1, y0, y1, o0, o1] of way.side?.blocks ?? []) box(s, d, a0, a1, o0, o1, y0, y1, stone); if (m === solid) break; }
+    if (b.stepRail && way.side) {
+      const { hw, deep, way: to, blocks } = way.side, o = deep - 0.05, last = blocks[blocks.length - 1]!, foot = last[3], end = to > 0 ? last[1] : last[0], rail = new Color(b.stepRail);
+      // (along the wall: round the landing's front and its far end, and down the flight's outer side)
+      if (to) stepRails(m, solid, d, [[[-to * (hw - 0.05), 0, SILL], [-to * (hw - 0.05), o, SILL]], [[-to * (hw - 0.05), o, SILL], [to * hw, o, SILL]], [[to * hw, o, SILL], [end, o, foot]]], rail);
+      else stepRails(m, solid, d, [-1, 1].flatMap((s) => { const a = s * (hw - 0.05); return [[[a, 0, SILL], [a, deep, SILL]], [[a, deep, SILL], [a, last[5], foot]]] as [At, At][]; }), rail);
+    }
     return;
   }
   const low = Math.min(ground(0, 0.3), ground(0, deep + 1.2)) - 0.4;
@@ -217,6 +242,12 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     const sw = Math.min(hw, 0.75);
     for (let i = 1; i <= n; i++) box(s, d, -sw, sw, deep + (i - 1) * 0.3, deep + i * 0.3, low, SILL - (rise * i) / (n + 1), stone);
     if (m === solid) break;
+  }
+  if (b.stepRail && rise > 0.35) {
+    const n = Math.ceil(rise / (rise > 1.8 ? 0.25 : 0.19)) - 1, sw = Math.min(hw, 0.75) - 0.05, o = deep - 0.05, own = kind < 0.35 && deep >= 1 && b.height >= 2.9;
+    // (a gabled porch or a veranda has its own round the landing)
+    stepRails(m, solid, d, [-1, 1].flatMap((s): [At, At][] => [...(own ? [] : [[[s * (hw - 0.05), 0, SILL], [s * (hw - 0.05), o, SILL]], [[s * (hw - 0.05), o, SILL], [s * sw, o, SILL]]] as [At, At][]),
+      [[s * sw, o, SILL], [s * sw, deep + n * 0.3, SILL - (rise * n) / (n + 1)]]]), new Color(b.stepRail));
   }
   if (deep < 1 || b.height < 2.9) return;
   const y0 = SILL + 2.32, yMax = b.height - 0.12; // over the door's casing, under the eaves
