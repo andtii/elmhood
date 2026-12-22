@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { SHUF_HW, SHUF_R, SHUF_START, type ShufRun, type ShufSpot } from '@elmhood/protocol';
+import { SHUF_HW, SHUF_PUCKS, SHUF_R, SHUF_START, type ShufRun, type ShufSpot } from '@elmhood/protocol';
 import { Parts, lit, material } from '../games/table/parts.ts';
 import { showRoom, timber } from '../games/table/room.ts';
 import { print } from '../games/table/print.ts';
@@ -99,20 +99,27 @@ export function room(gl: T.WebGLRenderer, town: T.Scene, { len }: { len: number 
     const restore = showRoom(gl, town, p.scene, cam);
     const end = len / 2, start = end - SHUF_START;
     const steel = material('#eeeeff', .74, .22);
-    const enamel = SIDE_COLOUR.map(c => material(c, .12, .16));
+    const enamel = SIDE_COLOUR.map(c => new T.Color(c));
     const stripe = lit('#bde6f8');
     const shade = new T.MeshBasicMaterial({ color: '#260f08', transparent: true, opacity: .48, depthWrite: false });
-    const stones = Array.from({ length: 8 }, () => {
-        const body = new T.Group();
-        p.scene.add(body);
-        p.drum(body, shade, .001, .002, .0005, SHUF_R * 1.06, .0003);
-        p.drum(body, steel, 0, 0, .009, SHUF_R, .016);
-        p.ring(body, stripe, 0, 0, .006, SHUF_R, .0008);
-        p.ring(body, p.chrome, 0, 0, .016, SHUF_R - .002, .002);
-        const lid = p.drum(body, enamel[0]!, 0, 0, .021, SHUF_R - .002, .009, SHUF_R - .005);
-        p.ring(body, p.white, 0, 0, .0255, .019, .00065);
-        return { body, lid };
-    });
+    // Six draws for the full rack. The caps alone have per-instance colour.
+    const body = new T.Group();
+    function repeat(mesh: T.Mesh) {
+        mesh.updateMatrix();
+        const batch = new T.InstancedMesh(mesh.geometry.applyMatrix4(mesh.matrix), mesh.material, 2 * SHUF_PUCKS);
+        batch.frustumCulled = false;
+        p.scene.add(batch);
+        return batch;
+    }
+    const lids = repeat(p.drum(body, material('#ffffff', .12, .16), 0, 0, .021, SHUF_R - .002, .009, SHUF_R - .005));
+    const layers = [
+        lids,
+        repeat(p.drum(body, shade, .001, .002, .0005, SHUF_R * 1.06, .0003)),
+        repeat(p.drum(body, steel, 0, 0, .009, SHUF_R, .016)),
+        repeat(p.ring(body, stripe, 0, 0, .006, SHUF_R, .0008)),
+        repeat(p.ring(body, p.chrome, 0, 0, .016, SHUF_R - .002, .002)),
+        repeat(p.ring(body, p.white, 0, 0, .0255, .019, .00065)),
+    ];
     const guide = p.box(p.scene, lit('#efffff'), 0, 0, .001, .006, 1, .001);
     const dust = new T.InstancedMesh(new T.SphereGeometry(.0019, 5, 3), p.white, 72);
     p.scene.add(dust); dust.frustumCulled = false;
@@ -151,14 +158,19 @@ export function room(gl: T.WebGLRenderer, town: T.Scene, { len }: { len: number 
                 guide.rotation.y = -Math.atan2(shuf.dx, shuf.dy);
             }
             const list = run ? run.pucks : spots;
-            for (let i = 0; i < stones.length; i++) {
-                const { body, lid } = stones[i]!, s = list[i];
-                const hand = aiming && i === list.length;
-                body.visible = hand || (!!s && (!run || run.pucks[i]!.on));
-                if (!body.visible) continue;
-                body.position.set(hand ? shuf.x : s!.x, 0, hand ? start : -s!.y);
-                lid.material = enamel[hand ? side : s!.side]!;
+            let count = 0;
+            for (let i = 0; i < list.length + Number(aiming); i++) {
+                if (run && !run.pucks[i]?.on) continue;
+                const s = list[i];
+                matrix.makeTranslation(s?.x ?? shuf.x, 0, s ? -s.y : start);
+                for (const layer of layers) layer.setMatrixAt(count, matrix);
+                lids.setColorAt(count++, enamel[s?.side ?? side]!);
             }
+            for (const layer of layers) {
+                layer.count = count;
+                layer.instanceMatrix.needsUpdate = true;
+            }
+            if (lids.instanceColor) lids.instanceColor.needsUpdate = true;
             spark.material.opacity = reduced.matches ? 0 : Math.max(0, 1 - (now - flash) / 220);
             dust.count = 0;
             if (!reduced.matches && puck?.on) {
@@ -173,6 +185,10 @@ export function room(gl: T.WebGLRenderer, town: T.Scene, { len }: { len: number 
                 dust.instanceMatrix.needsUpdate = true;
             }
         },
-        dispose() { restore(); dust.dispose(); p.dispose(); },
+        dispose() {
+            restore();
+            for (const layer of layers) layer.dispose();
+            dust.dispose(); p.dispose();
+        },
     };
 }

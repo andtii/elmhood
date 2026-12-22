@@ -13,3 +13,7 @@ A slow steel weight sounds almost silent by the time it noses over the edge. A t
 A Småland glassworks mural in the Two Guys cellar. Indigo arches and glowing furnace mouths, fluted glass, amber light across waxed pale timber, luminous turquoise and coral caps on polished steel, the same colours on the lobby and score ticket. A fine powder wake, dry hiss, bright steel click, low wooden drop and a glass note for a hanger. Borrow pinball's selective pursuit. Aim from a fixed point, travel in one direction with the shot, settle close to the scoring lip as it slows. No roll, shake, replay or change to the shared clock. Reduced motion keeps a fixed view.
 
 Build the shot feedback and controls first, then the batched room and follow camera, then finish the score, sound and lobby together. Check on a phone and with two seats. Keep the town model for passers-by and lazy load the room on entry. Leave spin, new modes, network and save changes out.
+
+## After playing
+
+Bo knocked Ann's four off and kept three. On the phone the far lines were still too small, so the last bed-width doubles as a tappable overhead sight. The first moving camera passed the puck on its way down. Matching its forward travel and easing just the pitch keeps it in shot. Share the actual rests with the server, 700 ms and another 750 ms after scoring. The computer can reply after another 550 ms. Wait for the starting countdown before showing controls so an early choice of opponent takes.

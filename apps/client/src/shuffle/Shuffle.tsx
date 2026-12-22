@@ -7,7 +7,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
-import { shufValue, SHUF_HW, SHUF_R, SHUF_START, SHUF_STEP_MS, shufLen, shufPucks, shufStart, shufStep, type Board, type BoardTable, type ShufCard, type ShufRun } from '@elmhood/protocol';
+import { shufValue, SHUF_HW, SHUF_R, SHUF_START, SHUF_STEP_MS, SHUF_SETTLE_MS, SHUF_ROUND_MS, shufLen, shufPucks, shufStart, shufStep, type Board, type BoardTable, type ShufCard, type ShufRun } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { loadedHalls } from '../hall/found.ts';
@@ -40,7 +40,7 @@ function aimBy(change: number) {
     shuf.dx = Math.sin(a); shuf.dy = Math.cos(a);
 }
 
-const NEAR = 45, FAR = 60, REACH = 1.8, METER = 2.6, STEPS_FRAME = 1500, HOLD_MS = 1300;
+const NEAR = 45, FAR = 60, REACH = 1.8, METER = 2.6, STEPS_FRAME = 1500;
 
 /** What the last round gave, in words: "2 poäng till Ann", or that nobody scored. */
 export function roundWords(c: ShufCard): string {
@@ -289,14 +289,14 @@ export const Shuffle = component((ctx) => {
                     if (run.done || run.steps >= x.steps) {
                         x.run = null;
                         if (x === live.built && view) {
-                            x.holdUntil = now + 730;
+                            x.holdUntil = now + SHUF_SETTLE_MS;
                             shufNote(verdict(run), 2.8);
                             if (run.pucks.some((p, i) => p.on && shufValue(x.len, p.y) === 4 && shufValue(x.len, shot!.from[i]?.y ?? 0) !== 4)) shufSounds.glass();
                         }
                         // the round's last throw: its pucks stay on the bed a moment, where everybody looks
                         if (c && c.thrown[0]! + c.thrown[1]! === 0) {
                             x.hold = run.pucks.filter((p) => p.on).map((p) => ({ side: p.side, x: p.x, y: p.y }));
-                            x.holdUntil = now + HOLD_MS;
+                            x.holdUntil = now + SHUF_SETTLE_MS + SHUF_ROUND_MS;
                             // and the round's points, now that everybody sees where the pucks lie
                             if (c.round > 1 || c.over) shufNote(roundWords(c), 3.5);
                         }
