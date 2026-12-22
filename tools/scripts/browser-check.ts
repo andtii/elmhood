@@ -1594,7 +1594,8 @@ async function checkArcade(a: P) {
                 `${game} (${m.id}): opened with X${three.needs ? `, its 3D view ${three.has ? 'drawn' : 'MISSING'}` : ''}; brightness spread ${title.spread.toFixed(0)} on the title, ${now.spread.toFixed(0)} in play (>8), ${title.colours} and ${now.colours} colours (>12); Space started it, → reached the game, ${moved} of ${now.grey.length} points of the picture changed meanwhile (>20); `
                 + `${a.errors.length === errs ? 'no errors' : a.errors.slice(errs).join('; ')}; Esc closed it; ${((Date.now() - t) / 1000).toFixed(0)} s`);
         } catch (e) {
-            report('arcade', false, `${game}: ${(e as Error).message}`);
+            const why = (e as Error).message, fresh = [...new Set(a.errors.slice(errs))].filter((x) => !why.includes(x));
+            report('arcade', false, `${game}: ${why}${fresh.length ? `; the page's errors: ${fresh.slice(0, 3).join('; ')}` : ''}`);
             // the next machine is tried on a fresh page
             await close(a);
         }
