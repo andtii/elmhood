@@ -5,7 +5,7 @@
 // come from the tile's hall (`history` and `kiosk` screens, types.ts).
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
-import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { NEWS_PATH, type News } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { mapState } from '../map/store.ts';
@@ -17,6 +17,7 @@ import { aimAt, boardNormal, boardPoint } from './geom.ts';
 import { kioskInReach, newestFirst, paneGrid, shortDay, wallCardAt, wallColumns, wallStart, type Column } from './history.ts';
 import { drawKiosk, drawWall, KIOSK_UNITS } from './historyDraw.ts';
 import { historyUi, kioskSpot } from './historyUi.ts';
+import { newSheet, type Sheet } from './sheet.ts';
 import { knownHalls } from './Halls.tsx';
 import { loadNews, wishes, wishesRev } from './wishes.ts';
 import { Pictures } from '../world/pictures.ts';
@@ -31,7 +32,7 @@ const PX = 440, PX_MOST = 1700;
 /** The kiosk shows each piece this long (ms), the same for everyone. */
 const KIOSK_EVERY = 6000;
 
-type Face = { s: HallScreen; canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; tex: CanvasTexture; k: number; drawn: string };
+type Face = Sheet & { s: HallScreen; k: number; drawn: string };
 type Built = { root: Group; walls: Face[]; kiosks: Face[] };
 type Site = { hall: Hall; walls: HallScreen[]; kiosks: HallScreen[]; centre: [number, number]; built: Built | null };
 
@@ -41,11 +42,7 @@ const shell = new MeshBasicMaterial({ color: '#4a5468' });
 const gold = new MeshBasicMaterial({ color: '#c9a24a' });
 
 function face(s: HallScreen, px: number, aspect: number): Face {
-    const canvas = document.createElement('canvas');
-    canvas.width = px; canvas.height = Math.round(px * aspect);
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace; tex.anisotropy = 8;
-    return { s, canvas, g: canvas.getContext('2d')!, tex, k: 0, drawn: '' };
+    return { ...newSheet(px, Math.round(px * aspect), 8), s, k: 0, drawn: '' };
 }
 
 /** A pane on the wall: the picture's plane a hair in front of it, in a thin dark frame. */
@@ -101,13 +98,13 @@ export const History = component((ctx) => {
         const b: Built = { root: new Group(), walls: [], kiosks: [] };
         for (const s of site.walls) {
             const f = face(s, Math.min(PX_MOST, Math.round(s.width * PX)), s.height / s.width);
-            f.k = f.canvas.width / (s.width * 100);
+            f.k = f.g.canvas.width / (s.width * 100);
             wallMesh(f, b.root);
             b.walls.push(f);
         }
         for (const s of site.kiosks) {
             const f = face(s, 640, KIOSK_UNITS.h / KIOSK_UNITS.w);
-            f.k = f.canvas.width / KIOSK_UNITS.w;
+            f.k = f.g.canvas.width / KIOSK_UNITS.w;
             kioskMesh(f, site.hall.floorY, b.root);
             b.kiosks.push(f);
         }
@@ -125,7 +122,7 @@ export const History = component((ctx) => {
             const m = o.material as MeshBasicMaterial;
             if (m !== dark && m !== gold && m !== shell) m.dispose();
         });
-        for (const f of [...b.walls, ...b.kiosks]) { f.tex.dispose(); f.canvas.width = f.canvas.height = 0; }
+        for (const f of [...b.walls, ...b.kiosks]) f.drop();
         site.built = null;
         if (!sites.some((s) => s.built)) { pictures.clear(); layoutRev = -1; }
     };

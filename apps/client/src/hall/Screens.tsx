@@ -5,7 +5,7 @@
 // ScreenHud.tsx is the page's half.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
-import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { NEWS_PATH } from '@elmhood/protocol';
 import { TOUCH } from '../device.ts';
 import { useTimedFrame } from '../meter/timing.ts';
@@ -16,11 +16,12 @@ import { cardAt, newsUp, NEWS_MOST, rowsUp } from './boards.ts';
 import { drawBuilding, drawNews, drawPlanned, fontsReady, UNITS } from './draw.ts';
 import { drawMonitor, isMonitor, monitorKey, MONITORS } from './monitorDraw.ts';
 import { knownHalls } from './Halls.tsx';
+import { heldSheet, newSheet, type Sheet } from './sheet.ts';
 import { ModelTable } from './townModel.ts';
 import { screenUi, watchWishes, wishes, wishesRev } from './wishes.ts';
 import type { Hall, HallScreen } from './types.ts';
 
-/** Drawn within this of the player, kept up to date within DRAW (m). */
+/** There within this of the player, kept up to date within DRAW (m). */
 const SHOW = 90, DRAW = 35;
 /** How near one aims at a card or the big screen (m). */
 const REACH = 6.5;
@@ -32,33 +33,42 @@ const MONITOR_PX = 540;
 // (Historiken's wall and kiosk are History.tsx's)
 const unitsOf = (kind: HallScreen['kind']): { w: number; h: number } | undefined => (isMonitor(kind) ? MONITORS[kind] : kind === 'history' || kind === 'kiosk' ? undefined : UNITS[kind]);
 
-type View = { s: HallScreen; group: Group; g: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshBasicMaterial; drawn: string; k: number };
+/** `on`: what it is drawn on, while somebody is within SHOW of it. */
+type View = { s: HallScreen; group: Group; on: Sheet | null; size: [number, number]; face: Mesh; mat: MeshBasicMaterial; drawn: string; k: number };
 
 function screenView(s: HallScreen): View {
     const units = unitsOf(s.kind)!, px = Math.min(PX_MOST, Math.round(s.width * (isMonitor(s.kind) ? MONITOR_PX : PX)));
-    const canvas = document.createElement('canvas');
-    canvas.width = px; canvas.height = Math.round((px * units.h) / units.w);
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace; tex.anisotropy = 8;
     // a screen shines; the magnet board hangs in the room's own light, the same day and night
-    const mat = new MeshBasicMaterial({ map: tex, toneMapped: false, color: s.kind === 'planned' ? '#e2e0da' : '#ffffff' });
+    const mat = new MeshBasicMaterial({ toneMapped: false, color: s.kind === 'planned' ? '#e2e0da' : '#ffffff' });
     const group = new Group(), n = boardNormal(s), yaw = Math.atan2(n[0], n[2]), c = boardPoint(s, 0.5, 0.5);
     const thick = s.kind === 'planned' ? 0.03 : 0.07, rim = s.kind === 'planned' ? 0 : 0.03;
     const back = new Mesh(new BoxGeometry(s.width + rim * 2, s.height + rim * 2, thick), new MeshBasicMaterial({ color: s.kind === 'planned' ? '#a98a5e' : '#1a1c21' }));
     back.position.set(0, 0, thick / 2);
     const face = new Mesh(new PlaneGeometry(s.width, s.height), mat);
     face.position.set(0, 0, thick + 0.004);
+    face.visible = false;
     group.add(back, face);
     group.position.set(...c);
     group.rotation.y = yaw;
-    return { s, group, g: canvas.getContext('2d')!, tex, mat, drawn: '', k: px / units.w };
+    return { s, group, on: null, size: [px, Math.round((px * units.h) / units.w)], face, mat, drawn: '', k: px / units.w };
 }
 
-function paint(v: View, key: string, draw: () => void) {
+/** Its sheet, `d` metres off: made, kept or let go of. */
+function hold(v: View, d: number) {
+    const on = heldSheet(v.on, d, SHOW, () => newSheet(...v.size, 8));
+    if (on === v.on) return;
+    v.on = on; v.drawn = '';
+    v.mat.map = on?.tex ?? null;
+    v.mat.needsUpdate = true;   // (a shader may have been made for it without a picture: shadersAhead.ts)
+    v.face.visible = !!on;
+}
+
+function paint(v: View, key: string, draw: (g: CanvasRenderingContext2D) => void) {
+    const { g, tex } = v.on!;
     v.drawn = key;
-    v.g.setTransform(v.k, 0, 0, v.k, 0, 0);
-    draw();
-    v.tex.needsUpdate = true;
+    g.setTransform(v.k, 0, 0, v.k, 0, 0);
+    draw(g);
+    tex.needsUpdate = true;
 }
 
 export const Screens = component((ctx) => {
@@ -105,30 +115,32 @@ export const Screens = component((ctx) => {
         for (const v of views) {
             const d = far(v.s.origin);
             v.group.visible = d < SHOW;
-            if (d > DRAW) continue;
+            hold(v, d);
+            // (once as it comes, so it isn't blank from afar)
+            if (d >= SHOW || (d > DRAW && v.drawn)) continue;
             if (isMonitor(v.s.kind)) {
                 const kind = v.s.kind, key = `${lettered}|${monitorKey(kind, d < 12)}`;
-                if (key !== v.drawn) paint(v, key, () => drawMonitor(v.g, kind));
+                if (key !== v.drawn) paint(v, key, (g) => drawMonitor(g, kind));
                 continue;
             }
             const hit = d < REACH + v.s.width ? aimAt(v.s, [eye.x, eye.y, eye.z], [dir.x, dir.y, dir.z], REACH) : null;
             if (hit) looking = true;
-            let key = `${lettered}|${wishesRev.v}`, draw: () => void;
+            let key = `${lettered}|${wishesRev.v}`, draw: (g: CanvasRenderingContext2D) => void;
             if (v.s.kind === 'planned') {
                 const i = hit ? cardAt(wishes.board.planned.length, hit.u, hit.v) : -1;
                 const at = wishes.board.planned[i]?.n ?? 0;
                 if (at) wish = at;
                 key += `|${at}`;
-                draw = () => drawPlanned(v.g, wishes.board, wishes.dots, at);
+                draw = (g) => drawPlanned(g, wishes.board, wishes.dots, at);
             } else if (v.s.kind === 'building') {
                 const rows = rowsUp(wishes.board, now);
                 key += `|${JSON.stringify(rows)}`;
-                draw = () => drawBuilding(v.g, rows);
+                draw = (g) => drawBuilding(g, rows);
             } else {
                 const pic = up?.picture ? picture(up.id) : null;
                 if (hit && up?.at) news = up.id;
                 key += `|${up?.id}|${!!pic}`;
-                draw = () => drawNews(v.g, up, wishes.news.slice(0, NEWS_MOST), wishes.board.told, pic, TOUCH ? '' : 'O');
+                draw = (g) => drawNews(g, up, wishes.news.slice(0, NEWS_MOST), wishes.board.told, pic, TOUCH ? '' : 'O');
             }
             if (key !== v.drawn) paint(v, key, draw);
         }
@@ -150,7 +162,7 @@ export const Screens = component((ctx) => {
         for (const t of tables) t.dispose();
         for (const v of views) {
             v.group.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshBasicMaterial).dispose(); } });
-            v.tex.dispose();
+            v.on?.drop();
         }
     });
     return () => <primitive object={root} />;
