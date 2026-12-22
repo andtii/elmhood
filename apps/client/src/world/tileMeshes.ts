@@ -16,6 +16,7 @@ import { openings } from './gardens/ways.ts';
 import { drawGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
+import { setAside } from './props/lampsAside.ts';
 import type { Slot } from '../bikes/store.ts';
 import { railTile } from './rail/trackMesh.ts';
 import { buildTownWater, shoreAt } from './water/townMesh.ts';
@@ -118,7 +119,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         // its lakes' water (water/townMesh.ts)
         part(() => buildTownWater(t.id)),
         part(() => buildBarriers(t, [...gaps, ...openings(gardens, t.barriers ?? [])])),
-        part(() => buildProps(t, streets?.signs, streets?.things, work.stands, work.tops)),
+        part(() => buildProps(setAside(t, work.lamps), streets?.signs, streets?.things, work.stands, work.tops)),
         ...inSteps(function* () { const tracks = tracksOf(t.id, t.tx, t.ty); return tracks && (yield* railTile(t, tracks)); }, 12),
         part(() => drawGardens(t, work.garden)),
         // every tree's trunk is solid: one trimesh of prisms for the whole tile (physics/trunks.ts)
