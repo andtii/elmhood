@@ -154,6 +154,8 @@ import { MoosePark } from './wildlife/MoosePark.tsx';
 import { TameHud } from './wildlife/TameHud.tsx';
 import { Trampolines } from './trampoline/Trampolines.tsx';
 import { TrampolineHud } from './trampoline/TrampolineHud.tsx';
+import { WaterskiHud } from './waterski/WaterskiHud.tsx';
+import { Waterski } from './waterski/Waterski.tsx';
 import { Portal } from './paradis/Portal.tsx';
 import { Lifts } from './lift/Lifts.tsx';
 import { DiscGolf } from './discgolf/DiscGolf.tsx';
@@ -282,6 +284,7 @@ const Hud = component(() => () => (
         <GlideHud />
         <LinbanaHud />
         <TrampolineHud />
+        <WaterskiHud />
         <SwimHud />
         <TameHud />
         <TaxiPrompt />
@@ -386,6 +389,8 @@ export const Game = component((ctx) => {
                         <Boule />
                         <Arcade />
                         <Player />
+                        {/* after the player: the rope ends in the hands as they are in this frame */}
+                        <Waterski />
                         <LightGround />
                     </Physics>
                     <Landmarks />

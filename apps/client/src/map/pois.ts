@@ -203,6 +203,9 @@ export function boatPois(stops: readonly Stop[], baths: readonly Bath[]): Poi[] 
     return stops.map(({ id, name, at: [x, z] }) => ({ id: `boat:${id}`, group: 'plats', icon: '⛴️', name: `Båten, ${name}`, what: 'Båt över Möckeln', x, z, land: foot.get(`bath:${id}`)!, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK }));
 }
 
+/** Water skiing (waterski/): a mark out on the lake where they go; one lands at the jetty's foot. */
+export const waterskiPoi = (bath: Bath): Poi => ({ id: 'waterski', group: 'spel', icon: '🎿', name: 'Vattenskidor', what: 'Från bryggan i Bökhult', x: -480, z: -2150, land: bathPois([bath])[0]!.land, prio: 3, bg: '#2f7ea6', ink: '#ffffff' });
+
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */
 export const towerPoi = (door: { x: number; z: number; yaw: number }): Poi =>
     extra('vattentornet', '🗼', 'Vattentornet', 'Utsikt', door.x, door.z, door.yaw);

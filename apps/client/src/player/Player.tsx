@@ -127,8 +127,14 @@ import { isAfoot } from './afoot.ts';
 import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
-import type { Trick } from '../trampoline/tricks.ts';
+import { stickTrick, type Trick } from '../trampoline/tricks.ts';
 import { Swimmer } from '../swim/swimmer.ts';
+import { WaterSkier } from '../waterski/skier.ts';
+import { isWaterski } from '../waterski/anim.ts';
+import { remotes } from '../net/net.ts';
+import { serverNow } from '../net/clock.ts';
+import { skiPress, skiUi } from '../waterski/state.ts';
+import { coldSki, WETSUIT } from '../waterski/wear.ts';
 import { lake, swimLines, swimUi } from '../swim/state.ts';
 import { SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
 import { ASK, endOffer, offer, startOffer, tamePress, tameUi, turned } from '../wildlife/tame.ts';
@@ -148,8 +154,8 @@ const SEATED_EYE = 0.32;   // m: how much lower one looks from a seat in a room 
 const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
+const SKI_DIST = 6.2;   // m: the camera behind somebody on water skis
 const TRAMP_DIST = 5.8, TRAMP_CALM = 0.6;   // m: the camera behind somebody on a trampoline, and how much of the bouncing it leaves out
-const TRICK_STICK = 0.45;  // how far the stick goes for a trick there
 const BIKE_DIST = 5.6;     // m: the camera behind somebody cycling
 const CAR_DIST = 8.2, CAR_OVER = 0.9;   // m: the camera behind a taxi, and how much higher
 const STEER = 0.55;        // rad: A/D or the stick, how far aside you look and the bicycle turns
@@ -197,6 +203,10 @@ export const Player = component((ctx) => {
     let calm = 0, matY = 0;
     // in the water (swim/)
     const swimmer = new Swimmer();
+    // on water skis (waterski/)
+    const skier = new WaterSkier(), skiIn = { steer: 0, fast: false, jump: false, trick: null as Trick | null, most: Infinity };
+    const inWay: { x: number; z: number }[] = [];
+    const dressNow = () => (skier.ski && coldSki(skier.ski.anim) ? WETSUIT : wornCostume());
     let swum = 0;
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
@@ -230,7 +240,7 @@ export const Player = component((ctx) => {
     /** On a pulka we look (and steer) at most this far from where it points. */
     const sledAim = (a: number) => sledding.sled ? sledding.sled.yaw + Math.max(-1.3, Math.min(1.3, wrapAngle(a - sledding.sled.yaw))) : a;
     /** On our own feet: free to take a bicycle, a board, a thing, a seat (afoot.ts). */
-    const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled, trampoline: !!tramp.on, swimming: swimmer.on });
+    const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled, trampoline: !!tramp.on, swimming: swimmer.on, waterski: !!skier.ski });
     /** Off the pulka, standing where it stopped. */
     const standUp = () => { if (sledding.sled) { me.yaw = sledding.sled.yaw; sledding.sled = null; upFor = 1.5; downFor = 0; } };
     pilot.onPlaced = (yaw) => { me.yaw = camYaw = aim = yaw; turnLeft = 0; pitch = -0.1; };
@@ -388,6 +398,8 @@ export const Player = component((ctx) => {
         if (sk.has && (travel.target || busy())) sk.putDown(b, me.yaw, true); // nor a board
         if (sledding.sled && (travel.target || busy() || miniMove.to || flying)) standUp(); // nor the pulka
         if (tramp.on && (travel.target || busy() || miniMove.to || flying)) tramp.stop(); // nor the trampoline
+        if (skier.ski && (travel.target || miniMove.to || flying)) skier.stop(); // nor the water skis
+        else if (skier.ski && (busy() || skiPress.pressed)) { skiPress.pressed = false; skier.end(b); }
         if (swimmer.on && (travel.target || miniMove.to || flying || pilot.busy)) swimmer.stop();
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
@@ -489,6 +501,13 @@ export const Player = component((ctx) => {
                 me.yaw = aim = seat.yaw; turnLeft = 0;
                 if (ride) { ride.yaw = seat.yaw; ride.v = 0; }
             }
+        } else if (skier.ski) {
+            // on water skis: behind a boat the game drives (waterski/skier.ts)
+            skiIn.jump = intent.jump; skiIn.fast = intent.run;
+            inWay.length = 0;
+            for (const r of remotes.values()) { const e = r.samples[r.samples.length - 1]?.e; if (e && (isSwim(e.anim) || isWaterski(e.anim))) inWay.push(e); }
+            if (!skier.tick(b, skiIn, inWay, TOUCH, dt)) skier.end(b);
+            if (skier.ski) { me.yaw = aim = skier.ski.yaw; turnLeft = 0; }
         } else if (tramp.on) {
             // on a trampoline: it throws us up again and again (trampoline/jumper.ts)
             if (trampPress.pressed) tramp.off(b, heightAt);
@@ -621,6 +640,9 @@ export const Player = component((ctx) => {
         // hands: carry what is held in front of the chest, pick up or throw on R (props/hands.ts)
         hands.tick(b.curr, b.vel, me.yaw, pitch, dt, clock.t / 1000, ours, !afoot() || counting());
         intent.jump = false;
+        // out with the water skis, from the jetty (waterski/)
+        if (skiPress.pressed && !skier.ski && afoot() && skier.near(b.curr) && !busy() && !travel.target && !hands.held && !sk.has && skier.begin(b, serverNow())) { me.yaw = camYaw = aim = skier.ski!.yaw; turnLeft = 0; pitch = -0.12; }
+        skiPress.pressed = false;
         trampPress.pressed = false;
     };
     const offTick = onTick('post', tick);
@@ -671,7 +693,8 @@ export const Player = component((ctx) => {
             const free = afoot();
             const machine = free && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || !!bk.prompt || !!bowl.prompt || (boule.away && !!boule.board) || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
             if (machine && sk.carrying) sk.putDown(b, me.yaw, true);
-            if (trampUi.prompt) trampPress.pressed = true; // up on the trampoline here, or down from it (trampoline/)
+            if (skiUi.prompt) skiPress.pressed = true; // out on water skis, or back to the jetty (waterski/)
+            else if (trampUi.prompt) trampPress.pressed = true; // up on the trampoline here, or down from it (trampoline/)
             else if (arcadeUi.near && free) arcadePress.pressed = true; // a machine in the arcade (arcade/)
             else if (mini.prompt && free) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
             else if (pool.prompt && free) poolPress.pressed = true; // the cue at a pool table (pool/)
@@ -720,6 +743,8 @@ export const Player = component((ctx) => {
             // a trampoline beside us, when nothing else is offered here; on one, the way down (trampoline/)
             const tp = tramp.on ? 'off' : !bp && !p && !lp && !fat && !g && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !vehicleUi.main && !rideUi.main && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
             if (trampUi.prompt !== tp) trampUi.prompt = tp;
+            const wp = skier.ski ? 'off' : skier.near(b.curr) && !inRound && !travel.target && !hands.held && !sk.has && afoot() && !vehicleUi.main ? 'on' : '';
+            if (skiUi.prompt !== wp) skiUi.prompt = wp;
             // a moose that is used to people near, and nothing else offered (wildlife/tame.ts)
             const mp = !tp && !bp && !p && !lp && !fat && !g && !offer.on && offer.nearD < ASK && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !sitting.seat;
             if (tameUi.prompt !== mp) tameUi.prompt = mp;
@@ -759,14 +784,17 @@ export const Player = component((ctx) => {
         wasAiming = aimingDisc;
         // on a trampoline the stick and WASD ask for tricks, they don't walk (trampoline/)
         const side = frozen && !selfie.on ? 0 : input.axis('strafe') || touch.moveX, onTramp = !!tramp.on;
-        bounceIn.trick = !onTramp || Math.max(Math.abs(forward), Math.abs(side)) < TRICK_STICK ? null
-            : Math.abs(forward) >= Math.abs(side) ? (forward > 0 ? 'front' : 'back') : side < 0 ? 'left' : 'right';
-        const f = stopAtLie || onTramp ? 0 : forward;
-        const s = onTramp ? 0 : side;
+        bounceIn.trick = onTramp ? stickTrick(forward, side) : null;
+        // on water skis the sides swing one out; in the air they, and up and down, are tricks
+        const onSki = !!skier.ski;
+        skiIn.steer = side;
+        skiIn.trick = onSki ? stickTrick(forward, side) : null;
+        const f = stopAtLie || onTramp || onSki ? 0 : forward;
+        const s = onTramp || onSki ? 0 : side;
         const within = !!trainRide.spot || !!seatedIn();   // in a train's inside, and from a seat in a bus, one looks through one's own eyes
         // Use the player's eyes for the throw without changing their saved walking view.
         // (nor through them on a trampoline: the camera takes it calmly, outside)
-        const third = (hud.view === 'third' || onTramp || selfie.on) && !within && !aimingDisc;
+        const third = (hud.view === 'third' || onTramp || onSki || selfie.on) && !within && !aimingDisc;
         // sideways turns the player (and so the camera behind it)
         // flying, like cycling: A/D turn while held and it flies straight on after (the mouse aims)
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
@@ -816,7 +844,7 @@ export const Player = component((ctx) => {
         }
         if (onTramp) { const [l, m] = tramp.lines(TOUCH); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
         saveIn -= dt;
-        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !mini.inside && !linbana.ride && !tramp.on && !swimmer.on) savePosition(); saveIn = 1; }
+        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !mini.inside && !linbana.ride && !tramp.on && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? DRIVE_ANIM : ride ? 'idle' : sk.on ? sk.anim : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
@@ -825,6 +853,9 @@ export const Player = component((ctx) => {
         if (sledding.sled) me.anim = 'sled';
         if (linbana.ride) me.anim = linbana.ride.hung === 'bike' ? 'idle' : linbana.ride.hung === 'pulka' ? 'sled' : 'sit';
         if (tramp.on) me.anim = tramp.anim;
+        if (skier.ski) me.anim = skier.ski.anim; else skier.idle(dt);
+        if (skiUi.line !== skier.line) skiUi.line = skier.line;
+        if (skiUi.small !== skier.small) skiUi.small = skier.small;
         if (swimmer.anim && !flying && !pilot.busy && !sitting.seat && !linbana.ride) me.anim = swimmer.anim;
         const [sl, ss] = swimLines(swimmer, TOUCH, swum < 6);
         if (swimUi.line !== sl) swimUi.line = sl;
@@ -842,7 +873,7 @@ export const Player = component((ctx) => {
         // holding out a twig to a moose, standing still; walking off a little is all right, it follows
         if (tamePress.pressed) { tamePress.pressed = false; if (startOffer()) tameUi.prompt = false; }
         if (offer.on) { if (!afoot() || busy() || travel.target || hands.held || sitting.seat) endOffer(); else if (me.anim === 'idle' || me.anim === 'blow') { me.anim = 'give'; if (!s && offer.x) me.yaw = turned(me.yaw, nx, nz, dt); } }
-        const free = !flying && !ride && !sk.on && !pilot.busy && !tramp.on && !swimmer.on && !seatedIn() && !busy();
+        const free = !flying && !ride && !sk.on && !pilot.busy && !tramp.on && !swimmer.on && !skier.ski && !seatedIn() && !busy();
         trackTick(nx, nz, free, dt);
         // on a rink's ice: skates, a helmet and a scarf (others see it by the anim)
         skateTick(nx, nz, free, dt);
@@ -856,9 +887,9 @@ export const Player = component((ctx) => {
             else me.anim = 'selfie';
         }
 
-        if (creator.version !== lookVersion || wornCostume() !== dress) { // the creator closed: new figure (net/profile.ts tells the others); the armour on or off
+        if (creator.version !== lookVersion || dressNow() !== dress) { // the creator closed: new figure (net/profile.ts tells the others); the armour on or off
             lookVersion = creator.version;
-            dress = wornCostume();
+            dress = dressNow();
             avatarSlot.remove(avatar.group); avatar.dispose(); avatar = mine(); avatarSlot.add(avatar.group);
             ridden?.seat(avatar);
             sk.model?.seat(avatar);
@@ -885,7 +916,8 @@ export const Player = component((ctx) => {
             avatar.update(dt, 0, 'idle', 0);
             sk.frame(dt, nx, ny, nz, yaw);
         } else if (avatar.group.visible) {
-            avatar.update(dt, horiz, onTrain() ? 'sit' : me.anim, horiz > 0.05 && !sledding.sled ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
+            if (skier.ski) avatar.update(dt, Math.hypot(b.vel.x, b.vel.z), me.anim, Math.atan2(-b.vel.x, -b.vel.z) - me.yaw);
+            else avatar.update(dt, horiz, onTrain() ? 'sit' : me.anim, horiz > 0.05 && !sledding.sled ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
             if (sk.carrying) sk.frame(dt, nx, ny, nz, yaw);
         }
         // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)
@@ -896,10 +928,10 @@ export const Player = component((ctx) => {
         dip *= Math.exp(-7 * dt);
         const cam = three.camera as PerspectiveCamera;
         // the camera swings in behind the way the player faces (and walks)
-        const facing = ride || sk.on || pilot.flight || sledding.sled ? aim : me.yaw;
+        const facing = ride || sk.on || pilot.flight || sledding.sled ? aim : skier.ski ? skier.ski.tow.yaw + skier.ski.a * 0.55 : me.yaw;
         camYaw = third || ride || sk.on || pilot.flight || sledding.sled ? camYaw + wrapAngle(facing - camYaw) * Math.min(1, dt * CAM_FOLLOW * (third ? 1 : 2)) : me.yaw;
         const fc = pilot.flightCam(), up = fc ? fc.up : 1.5, over = fc ? fc.over : car ? CAR_OVER : 0;
-        camDist += ((fc ? fc.dist : car ? CAR_DIST : ride || sk.on ? BIKE_DIST : onTramp ? TRAMP_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
+        camDist += ((fc ? fc.dist : car ? CAR_DIST : ride || sk.on ? BIKE_DIST : onTramp ? TRAMP_DIST : onSki ? SKI_DIST : CAM_DIST) - camDist) * Math.min(1, dt * 3);
         // on a trampoline the camera goes up and down less than we do, and comes and goes softly
         if (tramp.on) matY = tramp.on.mat.y;
         calm += ((tramp.on ? TRAMP_CALM : 0) - calm) * Math.min(1, dt * 4);
@@ -962,6 +994,7 @@ export const Player = component((ctx) => {
         rig.dispose();
         windFor(0);
         trampUi.prompt = ''; trampUi.on = false;
+        skiUi.prompt = ''; skiUi.line = '';
         swimUi.line = '';
         glideUi.prompt = ''; glideUi.black = 0;
     });

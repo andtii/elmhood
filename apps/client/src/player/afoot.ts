@@ -2,7 +2,7 @@
 // to take, a thing to pick up, a seat, a machine or a train to get on.
 
 /** What else the player may be doing: flying, on a bicycle, on a board, at Vattentornet's lift or its
- *  gear, on a pulka, on a trampoline, in the water. */
-export type Doing = { flying: boolean; bicycle: boolean; board: boolean; gear: boolean; pulka: boolean; trampoline: boolean; swimming: boolean };
+ *  gear, on a pulka, on a trampoline, in the water, on water skis. */
+export type Doing = { flying: boolean; bicycle: boolean; board: boolean; gear: boolean; pulka: boolean; trampoline: boolean; swimming: boolean; waterski?: boolean };
 
-export const isAfoot = (d: Doing) => !d.flying && !d.bicycle && !d.board && !d.gear && !d.pulka && !d.trampoline && !d.swimming;
+export const isAfoot = (d: Doing) => !d.flying && !d.bicycle && !d.board && !d.gear && !d.pulka && !d.trampoline && !d.swimming && !d.waterski;

@@ -27,6 +27,7 @@ import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts'
 import { RARE, rareOf } from '../traffic/rare.ts';
 import { boats } from '../boat/riding.ts';
 import { taxis } from '../taxi/taxis.ts';
+import { skiBoats } from '../waterski/state.ts';
 import { BOAT_EAR, RARE_EAR, boatSound, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
@@ -126,6 +127,7 @@ export class TownSounds {
 
     /** The boats on Möckeln: the engine, slow at the jetties, and the water along the hull. */
     private boats() {
+        for (const b of skiBoats) { const d = Math.hypot(b.x - me.position.x, b.z - me.position.z); if (d < BOAT_EAR) { const s = boatSound(d, b.v); this.engine.move(b.key, 'putter', s.gain, this.pan(b.x, b.z), s.bright * 1.5); } }
         for (const b of boats) {
             const { x, z, v } = b.frame, d = Math.hypot(x - me.position.x, z - me.position.z);
             if (d > BOAT_EAR) continue;
