@@ -1,12 +1,12 @@
 // The garden before a house as it was seen (looks.ts `garden`, town-kit's looks-garden.ts): what runs along the street and the plot's
 // sides, what is paved and from where to where, and what stands there. plan.ts makes nothing up in front of such a house. Pure, tested.
-import type { Boundary, Edging, GenBuilding, Paving, Plant, PlantKind, Stretch, XZ } from '@elmhood/town-kit';
+import type { Boundary, Edging, Gate, GenBuilding, Paving, Plant, PlantKind, Stretch, XZ } from '@elmhood/town-kit';
 import { halfThick, type StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import type { Site } from '../site.ts';
 import { openFences } from './wayIn.ts';
-import type { GardenFence, Strip, Thing, ThingKind } from './plan.ts';
+import type { GardenFence, GardenGate, Strip, Thing, ThingKind } from './plan.ts';
 
 /** A house's frame as seen from the street: a to the right along its front, o out towards the street, from its left corner and its foremost wall. */
 export type Front = { at(a: number, o: number): XZ; a(p: XZ): number; o(p: XZ): number; /** how wide the house is */ wide: number; nx: number; nz: number };
@@ -99,7 +99,7 @@ const LANE = 2.6;
 /** The street has the paving under its edge (ground/layers.ts cuts it away there). */
 const UNDER = 0.4;
 
-export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** the whole street side is hedge, fence and the like: no way goes out there that nobody saw */ shut?: boolean };
+export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[]; gates: GardenGate[]; /** the whole street side is hedge, fence and the like: no way goes out there that nobody saw */ shut?: boolean };
 
 /** A carport beside the house, a building of the map's, in the house's frame: from where to where along the front, and its back and its front. */
 type Port = { id: string; a0: number; a1: number; o0: number; o1: number };
@@ -113,7 +113,7 @@ function portOf(f: Front, ports: readonly GenBuilding[], way: Frontage | undefin
 /** Lays out what `b.garden` says. `door`: the front door; `gate`: the middle before the garage's; `ring`: the plot, not cut at the street;
  *  `own`: the carports on it that stand by themselves, and the garages a line says were seen. */
 export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, own: readonly GenBuilding[] = []): SeenPlan {
-    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
+    const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [], gates: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
     // (a line's stretches are metres: it was laid out as far as the garage or carport beside the house, or past it)
     // (a carport out before its front, as at a terrace, never ends the street's side; what stands beside it, maybe before a wing set back, only where the line goes as far)
     const mids = own.map((o) => ({ o, p: [o.obb.cx, o.obb.cz] as XZ })).map(({ o, p }) => ({ o, beside: f.a(p) < 1 || f.a(p) > f.wide - 1, before: o.kind === 'carport' && f.o(p) > 0 }));
@@ -134,6 +134,14 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         if (beside) strip([door.x, door.z], step, w, 'path', paving);
         if (Math.abs(a - dA) < 0.8) strip(f.at(dA, dO), from, w, 'path', paving);
         else { const o = Math.min(way!.out(a) - 0.8, beside ? 1.2 : dO + 1.2); strip(f.at(dA, dO), f.at(dA, o), w, 'path', paving); strip(f.at(dA, o), f.at(a, o), w, 'path', paving); strip(f.at(a, o), from, w, 'path', paving); }
+    };
+    /** A gate's leaves from a0 to a1, swung in from the line a fence stands in and left ajar: square to it one would hardly see it from the street. A drive's stand wider open. */
+    const gateAt = (a0: number, a1: number, g: Gate, drive: boolean) => {
+        const n = g.leaves ?? (drive ? 2 : 1), wide = Math.min(drive ? 2.6 : 1.4, (a1 - a0) / n - 0.06);
+        for (const [a, on, s] of [[a0 + 0.05, true, 1], [a1 - 0.05, n > 1, -1]] as const) {
+            const o = way!.out(a) - clear(a, 0.35, 0.1), p = f.at(a, o), t = drive ? 1.36 : n > 1 ? 1.25 : 1.05, q = f.at(a + s * wide * Math.cos(t), o - wide * Math.sin(t));
+            if (on && !near.inHouse(...q)) out.gates.push({ h: g.h, ...(g.colour && { colour: g.colour }), ...(g.iron && { iron: g.iron }), pts: [p, q] });
+        }
     };
     /** Its stretches as they come. The drive goes before the garage; or, as wide as it came, before the carport where it would miss half of it; one out before the front has nothing but its drive between it and the street. */
     const mid = port && (port.a0 + port.a1) / 2, ahead = port && !gate && before.some((o) => o.id === port.id);
@@ -183,6 +191,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         } else if ('path' in it) {
             pathTo((a0 + a1) / 2, Math.min(1.6, Math.max(1, Math.min(it.m, a1 - a0))), it.path);
         } else if ('open' in it) gaps.push({ a0, a1 });
+        if ('gate' in it && it.gate) gateAt(a0, a1, it.gate, 'drive' in it);
     }
     // (a path that comes askew to the street takes a little of the fence beside it, and the stones or bushes of a row it goes through)
     const askew = out.strips.filter((s) => s.kind === 'path');
