@@ -10,15 +10,14 @@
 //   pnpm audit:town --gardens             instead: what in the gardens can't be so (gardenRules.ts); those a line in looks.ts lays out are marked "seen"
 //   pnpm audit:town --kind on-track       one kind (its name is in townRules.ts, KINDS)
 //   --top <n>   so many places (0: all)   --json <file>   every one of them, as JSON
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, cutWindows, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, openingsFit, placeOpenings, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MeshBuilder, NEIGHBOURS, addBuilding, buildingFacade, cutWindows, frontDoor, houseLook, isHouse, isVilla, nearCopy, placeOpenings, type GenBuilding, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { StreetSides, barriersOff } from '../../packages/protocol/src/barriersOff.ts';
-import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.ts';
+import { pavementsOn } from '../../packages/protocol/src/pavements.ts';
 import { villaFronts } from '../../packages/protocol/src/villaFronts.ts';
 import { BY_BENCH, pathsOn } from '../../packages/protocol/src/pathsOn.ts';
 import { edgeDist, lineDist, outsideDist, segDist } from '../../packages/protocol/src/segment.ts';
@@ -31,14 +30,14 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
+import { edgeWays } from './edgeWays.ts';
 import { gardenFaults } from './gardenRules.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
-import { housesWithPlaces } from './midblocks.ts';
+import { json, loadedTile, type Loaded } from './loadedTiles.ts';
 import { KINDS, Plan, Raster, SURFACE, called, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
-const ROOT = resolve(import.meta.dirname, '../..'), TILES = join(ROOT, 'town/tiles'), load = createRequire(import.meta.url);
-const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
+const ROOT = resolve(import.meta.dirname, '../..');
 /** How far below its lowest ground a generated building's walls go (town-kit's massing.ts). */
 const SINK = 0.6;
 /** (for walls that are only measured) */
@@ -46,23 +45,14 @@ const NOWHERE = null as unknown as MeshBuilder;
 /** The shader's front door on a house stands this high over the floor (town-kit's house-details.ts). */
 const SILL = 0.3;
 
-type Tile = { t: GenTile; streets?: StreetData; hand: Set<string>; looks?: HouseLooks };
-const held = new Map<string, Tile | null>();
-/** A tile as the client loads it (world/tileIndex.ts), but for its lakes and its author's clearings and benches. */
-function tileOf(id: string): Tile | null {
+const held = new Map<string, Loaded | null>();
+/** A tile as the client loads it (loadedTiles.ts). */
+function tileOf(id: string): Loaded | null {
     let v = held.get(id);
     if (v !== undefined) return v;
-    const dir = join(TILES, id), gen = json<GenTile>(join(dir, 'tile.gen.json'));
-    if (gen) {
-        const hand = new Set(gen.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
-        const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
-        const taken = housesWithPlaces(ROOT, [], gen.tx, gen.ty), homes = splitRows(applyLooks(gen.buildings, looks, gen.terrain[0]), (b) => hand.has(b) || taken.has(b));
-        const paved = villaFronts(pavementsOf('', { ...gen, buildings: homes }, DRIVE), (b) => isVilla(b) && !hand.has(b.id) && !taken.has(b.id));
-        // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
-        const t = { ...paved, roads: paved.roads.map((r) => ({ ...r, paving: 'slabs' as const })) };
-        const roads = pathsOn(t, DRIVE);
-        v = { t: { ...t, roads, ...(t.barriers ? { barriers: barriersOff({ ...t, roads }, DRIVE) } : {}), buildings: openingsFit(refineBuildings(trolleySheds(t.buildings, t.areas), (b) => hand.has(b)), t.terrain[0]!) }, streets: json(join(dir, 'streets.gen.json')), hand, looks };
-    } else v = null;
+    v = loadedTile(ROOT, id);
+    // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
+    if (v) v = { ...v, t: { ...v.t, roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
     held.set(id, v);
     return v;
 }
@@ -73,7 +63,9 @@ const ground = (x: number, z: number) => { const t = tileOf(idAt([x, z])); retur
 const shops = Map.groupBy(json<{ places: { b?: string; door?: { x: number; z: number } }[] }>(join(ROOT, 'town/places.gen.json'))!.places.filter((p) => p.b && p.door), (p) => p.b!);
 const fronts = (b: string): XZ[] => (shops.get(b) ?? []).map((p) => [p.door!.x, p.door!.z]);
 
-const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true }); };
+/** The gardens' ways that go on in the next tile. */
+let over: ReturnType<typeof edgeWays> | undefined;
+const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true, edges: (over ??= edgeWays(ROOT))[id] }); };
 /** What in a tile's gardens can't be so: on its streets as auditTile has it, and by itself (gardenRules.ts). */
 function auditGardens(id: string): Fault[] {
     const { t } = tileOf(id)!, parks = t.areas.filter((a) => a.kind === 'parking'), seenOnes = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id)), work = made(id);

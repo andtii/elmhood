@@ -9,14 +9,14 @@
 //
 //   node tools/scripts/midblocks.ts [--out <dir>]     writes the files (to look at them)
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
-import { fromMiddle, townOfTile, type TownBox } from '../../apps/client/src/world/stream/towns.ts';
-import { applyLooks, coloursOf, refineBuildings, splitRows, trolleySheds, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { buildingsAsLoaded } from '../../apps/client/src/world/asLoaded.ts';
+import { knownOf } from './loadedTiles.ts';
+import { coloursOf, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { MID, MID_N, encodeMid, midCorner, midId, roofTint, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
@@ -136,22 +136,10 @@ export function midIds(tileIds: string[]): string[] {
     return [...s].sort();
 }
 
-const placeHouses = new Map<string, Set<string>>();
-/** The buildings of tile (tx, ty)'s town that have a shop or another place in them: they are never cut into homes (town-kit's split-rows.ts). */
-export function housesWithPlaces(root: string, towns: TownBox[], tx: number, ty: number): Set<string> {
-    const key = townOfTile(towns, tx, ty), f = join(root, 'town', key ? `areas/${key}` : '', 'places.gen.json');
-    let s = placeHouses.get(f);
-    if (!s) placeHouses.set(f, s = new Set(existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { places: { b?: string }[] }).places.flatMap((p) => p.b ?? []) : []));
-    return s;
-}
-
-/** A tile's buildings as the client draws them near (world/tileIndex.ts): the same houses in the same colours. */
-function asDrawn(root: string, dir: string, t: MidTile): MidTile {
-    const towns = (JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: Parameters<typeof fromMiddle>[0] }).towns, looks = join(dir, 'looks.ts');
-    const list = applyLooks(t.buildings as unknown as GenBuilding[], existsSync(looks) ? (createRequire(looks)(looks) as { looks: HouseLooks }).looks : undefined, t.terrain[0]);
+/** A tile's buildings as the client draws them near (world/asLoaded.ts): the same houses in the same colours. */
+function asDrawn(root: string, t: MidTile): MidTile {
     const bytes = (c: { getHex(): number }) => { const h = c.getHex(); return [h >> 16, (h >> 8) & 255, h & 255] as [number, number, number]; };
-    const hand = (id: string) => existsSync(join(dir, 'buildings', id, 'building.tsx')), taken = housesWithPlaces(root, towns, t.tx, t.ty);
-    return { ...t, buildings: refineBuildings(trolleySheds(splitRows(list, (id) => hand(id) || taken.has(id)), (t as unknown as GenTile).areas), hand, fromMiddle(towns, t.tx, t.ty)).map((b) => {
+    return { ...t, buildings: buildingsAsLoaded(t as unknown as GenTile, knownOf(root, t)).map((b) => {
         const { wall, roof } = coloursOf(b);
         return { ...b, seen: { rgb: bytes(wall), tint: roofTint(...bytes(roof)) } } as unknown as MidTile['buildings'][0];
     }) };
@@ -162,7 +150,7 @@ export function readMidTiles(root: string, bx: number, by: number): MidTile[] {
     const out: MidTile[] = [];
     for (let ty = by * 4; ty < by * 4 + 4; ty++) for (let tx = bx * 4; tx < bx * 4 + 4; tx++) {
         const dir = join(root, 'town/tiles', `${tx >= 0 ? '+' : '-'}${Math.abs(tx)}_${ty >= 0 ? '+' : '-'}${Math.abs(ty)}`), f = join(dir, 'tile.gen.json');
-        if (existsSync(f)) out.push(asDrawn(root, dir, JSON.parse(readFileSync(f, 'utf8')) as MidTile));
+        if (existsSync(f)) out.push(asDrawn(root, JSON.parse(readFileSync(f, 'utf8')) as MidTile));
     }
     return out;
 }

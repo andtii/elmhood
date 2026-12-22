@@ -5,6 +5,8 @@ import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { join, normalize, resolve, sep } from 'node:path';
 import sigx from '@sigx/vite';
 import { handleNotes, PostLimiter, type Note, type NoteStore } from '../../packages/protocol/src/notes.ts';
@@ -86,7 +88,7 @@ const proxy = {
 };
 
 export default defineConfig({
-    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
+    plugins: [sigx(), watchTown(), devNotes(), devAccounts(), mapImage(), midBlocks(), farBlocks(), walkNet(), edgeWays(), loadTown(), tileLists(), radioFiles(), folkFiles(), devWeather(), devTurn(), devPhotos(), devWishes(), devFolkan(), newsFiles(), physicsFile(), prefetchGame()],
     oxc: { jsx: { runtime: 'automatic', importSource: 'sigx' } },
     // town/ and packages/ import these too: always resolve them from this app (one copy of each)
     resolve: { alias: { '@town': root + 'town', '@elmhood/town-kit': root + 'packages/town-kit/src/index.ts', '@elmhood/protocol': root + 'packages/protocol/src/index.ts' }, dedupe: ['three', 'sigx', '@sigx/three', '@sigx/three-rapier', '@dimforge/rapier3d-compat'] },
@@ -520,6 +522,32 @@ function walkNet(): Plugin {
         },
         configureServer(server) {
             server.watcher.on('change', (f) => { if (f.endsWith('.gen.json')) { code.clear(); almHomes = 0; } });
+        },
+    };
+}
+
+/**
+ * `virtual:edge-ways`: the gardens' ways that go on over their tile's edge (src/world/gardens/overEdges.ts), a chunk fetched with the
+ * first tile. Every garden is laid out for it (tools/scripts/edgeWays.ts), so it runs in a process of its own from the start, beside
+ * the rest. Nothing is committed; in dev it is made again when asked for after a .gen.json or a looks.ts has changed.
+ */
+function edgeWays(): Plugin {
+    const id = 'virtual:edge-ways';
+    let made: Promise<string> | null = null, build = false;
+    const make = () => {
+        const p = promisify(execFile)(process.execPath, ['--experimental-transform-types', '--no-warnings', join(root, 'tools/scripts/edgeWays.ts')], { maxBuffer: 1 << 26 }).then((r) => r.stdout.trim());
+        p.catch(() => { if (made === p) made = null; });   // (whoever loads it hears of it)
+        return p;
+    };
+    return {
+        name: 'elmhood:edge-ways',
+        configResolved(c) { build = c.command === 'build'; },
+        buildStart() { if (build) made ??= make(); },
+        resolveId: (s) => (s === id ? '\0' + s : undefined),
+        async load(s) { if (s === '\0' + id) return `export default JSON.parse(${JSON.stringify(await (made ??= make()))});`; },
+        configureServer(server) {
+            if (!process.env.VITEST) made ??= make();
+            server.watcher.on('change', (f) => { if (/\.gen\.json$|[\\/]looks\.ts$/.test(f)) made = null; });
         },
     };
 }

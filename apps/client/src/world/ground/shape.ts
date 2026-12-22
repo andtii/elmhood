@@ -33,7 +33,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
         const b = new SurfaceBuilder();
         for (const s of strips) {
             const [c, type] = s.paving ? SEEN[s.paving] : PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
-            if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type);
+            if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type, undefined, undefined, s.over);
         }
         return b;
     });
