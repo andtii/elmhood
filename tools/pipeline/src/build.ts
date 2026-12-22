@@ -12,7 +12,7 @@ import { loadGrid, frame } from './proj.ts';
 import { loadOsm, centroid, pointInRing, type XZ } from './osm.ts';
 import { loadDem, type Dem } from './dem.ts';
 import { GROUND_FIXES, withGroundFixes } from './ground-fixes.ts';
-import { AREA_FIXES, BARRIERS_LEFT_OUT, BARRIER_FIXES, LAMP_FIXES, LAMPS_LEFT_OUT } from './area-fixes.ts';
+import { AREA_FIXES, BARRIERS_LEFT_OUT, BARRIER_COLOURS, BARRIER_FIXES, LAMP_FIXES, LAMPS_LEFT_OUT } from './area-fixes.ts';
 import { buildRoadGraph, type RoadGraph } from './roads.ts';
 import { genBuilding, cleanRing, type GenBuilding } from './buildings.ts';
 import { landAreas, LAND_ORDER } from './land.ts';
@@ -136,8 +136,9 @@ const gaps = leftovers({
   paved: [...frontage, ...AREA_FIXES.map((a) => (a.kind === 'paved' ? { ring: a.ring, level: 'pavement' } : { ring: a.ring, level: 'road' }))],
   trees: osm.points.filter((p) => p.tags.natural === 'tree').map((p) => p.p),
   lines: [...osm.ways.filter((w) => (w.tags.barrier && !['kerb', 'fence', 'guard_rail'].includes(w.tags.barrier)) || w.tags.railway).map((w) => w.pts),
-    ...BARRIER_FIXES.map((f) => f.pts)],
-  fences: osm.ways.filter((w) => w.tags.barrier === 'fence' || w.tags.barrier === 'guard_rail').map((w) => w.pts),
+    ...BARRIER_FIXES.filter((f) => f.kind !== 'fence').map((f) => f.pts)],
+  fences: [...osm.ways.filter((w) => w.tags.barrier === 'fence' || w.tags.barrier === 'guard_rail').map((w) => w.pts),
+    ...BARRIER_FIXES.filter((f) => f.kind === 'fence').map((f) => f.pts)],
   left: Object.values(GAPS_LEFT).map((g) => g.at),
 });
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
@@ -453,12 +454,13 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       const o: Record<string, unknown> = { id: w.id, kind: k, h, pts: pts.map(([x, z]) => [r2(x), r2(z)]) };
       if (w.tags.fence_type) o.type = w.tags.fence_type;
       if (w.tags.material) o.material = w.tags.material;
+      if (BARRIER_COLOURS[w.id]) o.colour = BARRIER_COLOURS[w.id].colour;
       barriers.push(o);
     }
   }
   for (const f of BARRIER_FIXES) {
     if (!bboxHits(f.pts, b, 1)) continue;
-    for (const pts of clipPolyline(f.pts, b)) barriers.push({ id: f.id, kind: f.kind, h: f.h, pts: pts.map(([x, z]) => [r2(x), r2(z)]) });
+    for (const pts of clipPolyline(f.pts, b)) barriers.push({ id: f.id, kind: f.kind, h: f.h, ...(f.colour ? { colour: f.colour } : {}), pts: pts.map(([x, z]) => [r2(x), r2(z)]) });
   }
 
   return writeLines(

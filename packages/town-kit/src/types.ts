@@ -45,5 +45,5 @@ export type GenTile = {
    *  (apps/client/src/world/tileWork.ts), not in the file */
   props: { id: string; kind: string; p: XZ; a?: number; h?: number; y?: number; top?: number }[];
   /** hedge / fence / wall / retaining_wall / guard_rail polylines, h = height in metres */
-  barriers?: { id: string; kind: string; h: number; pts: XZ[]; type?: string; material?: string }[];
+  barriers?: { id: string; kind: string; h: number; pts: XZ[]; type?: string; material?: string; /** as seen, else by its id */ colour?: string }[];
 };

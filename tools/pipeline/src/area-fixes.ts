@@ -39,6 +39,14 @@ export const AREA_FIXES: AreaFix[] = [
     ring: [[9.53, 8], [17.0, 9.3], [5.0, 80.6], [-3.3, 80.1]],
   },
   {
+    // Coop's car park runs up to the shop's front and the house on its other side: OSM's outline
+    // (w552162738) stops at the bays, which left lawn between the cars and the entrance
+    id: 'fix:coop-car-park', kind: 'parking',
+    seen: 'Street View, Hantverksgatan (May 2026): grey asphalt from the street to the shop\'s lean-to and entrance, no lawn',
+    ring: [[176.5, -166], [180, -165.8], [188, -168.3], [188.93, -164.08], [201.11, -168.27], [196.07, -140.63], [193.13, -123.63],
+      [169.6, -128.05], [176.83, -160.54]],
+  },
+  {
     id: 'fix:bus-terminal', kind: 'bus_station', seen: SEEN,
     ring: [[21.8, 7.6], [23.5, 5], [28, 2], [38, 0.5], [46, 1], [62, 3], [71, 2], [71.5, 5], [64, 13.3], [58.9, 30.7],
       [54.7, 44.5], [48.4, 51.8], [41.7, 56.5], [41, 61.3], [44, 65], [41, 67.5], [36, 64], [30, 68], [11.7, 70]],
@@ -127,8 +135,16 @@ function roundabout(): AreaFix[] {
  *  a road OSM does not have; and the ones seen that it does not put. */
 const ROUNDABOUT_LAMPS = 'Street View, the roundabout on Hallandsvägen, May 2026: one tall lamp on the island of each street, none on the ring';
 const IN_THE_TUNNEL = 'Street View, Köpmantunneln, May 2026: the railings run along the street and its walls, none over the tracks';
+const AT_THE_STATION = 'the owner, who knows the place (issue #841): no such rails across the walk, the grass and round the bench before the station house';
 /** Barriers of OSM's that aren't there. */
-export const BARRIERS_LEFT_OUT: Record<string, string> = { w1425786587: IN_THE_TUNNEL, w1425786589: IN_THE_TUNNEL };
+export const BARRIERS_LEFT_OUT: Record<string, string> = {
+  w1425786587: IN_THE_TUNNEL, w1425786589: IN_THE_TUNNEL,
+  w1446699174: AT_THE_STATION, w1446699175: AT_THE_STATION, w1446699176: AT_THE_STATION, w1446699180: AT_THE_STATION,
+};
+const RED_FENCE = 'Street View, Hantverksgatan (May 2026): dark red wooden fences round the car park across from Coop';
+/** The colour of a fence, where it has been seen (a fence without one gets one of three by its id). */
+export const BARRIER_COLOURS: Record<string, { colour: string; seen: string }> = Object.fromEntries(
+  ['w1421700844', 'w1421700846', 'w1421700847'].map((id) => [id, { colour: '#7a2a22', seen: RED_FENCE }]));
 export const LAMPS_LEFT_OUT: Record<string, string> = { 'lamp-w388796662:1-0': ROUNDABOUT_LAMPS, 'lamp-w388796663:0-0': ROUNDABOUT_LAMPS };
 export type LampFix = { id: string; p: XZ; a: number; h: number; seen: string };
 export const LAMP_FIXES: LampFix[] = [
@@ -140,8 +156,11 @@ export const LAMP_FIXES: LampFix[] = [
 ];
 
 /** Hedges, fences and walls OSM does not map. */
-export type BarrierFix = { id: string; kind: 'hedge' | 'fence' | 'wall' | 'guard_rail'; h: number; pts: XZ[]; seen: string };
+export type BarrierFix = { id: string; kind: 'hedge' | 'fence' | 'wall' | 'guard_rail'; h: number; pts: XZ[]; colour?: string; seen: string };
+const COOP_FENCE = 'Street View, Hantverksgatan (May 2026): low red wooden fences on both sides of the way into Coop\'s car park (how long they are is a guess)';
 export const BARRIER_FIXES: BarrierFix[] = [
+  { id: 'fix:coop-fence-n', kind: 'fence', h: 0.9, colour: '#7a2a22', seen: COOP_FENCE, pts: [[176.6, -159.5], [175.6, -154.6]] },
+  { id: 'fix:coop-fence-s', kind: 'fence', h: 0.9, colour: '#7a2a22', seen: COOP_FENCE, pts: [[173.4, -147], [172, -140.2]] },
   ...HALLANDSVAGEN_RAILS,
   {
     // Röde Stugan's front garden on Knutsgatan: bushes either side of the path to the door

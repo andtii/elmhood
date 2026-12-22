@@ -14,6 +14,9 @@ export type MergeOptions = {
     whole: number;
     /** pieces of different kinds aren't merged (by the owner of a sample) */
     kind(owner: number): number;
+    /** kinds whose edges against the others are finer than the samples (kinds.ts): where the field's sign says it
+     *  is that kind, whoever the owner is. The first that holds counts. */
+    finer?: { kind: number; at: Float32Array }[];
     /** what is nearer the edge than this is kept apart, so that a vertex's distance from the edge is
      *  right along the edge and right this far in */
     rim?: number;
@@ -21,8 +24,8 @@ export type MergeOptions = {
     bends?(x: number, z: number, size: number): boolean;
 };
 
-/** A vertex of a piece: x, z, and the field there. */
-type V = readonly [number, number, number];
+/** A vertex of a piece: x, z, the field there, and that of the finer kind being cut out. */
+type V = readonly [number, number, number, number?];
 
 /** The part of a convex polygon where `side` is negative. */
 function clip(p: V[], side: (v: V) => number): V[] {
@@ -32,7 +35,7 @@ function clip(p: V[], side: (v: V) => number): V[] {
         if (sa < 0) out.push(a);
         if (sa < 0 !== sb < 0) {
             const t = sa / (sa - sb);
-            out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+            out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (a[3] ?? 0) + ((b[3] ?? 0) - (a[3] ?? 0)) * t]);
         }
     }
     return out;
@@ -188,6 +191,10 @@ function inside(h: XZ[], l: XZ[]): boolean {
 export function mergedTriangles(f: Field, o: MergeOptions, tri: (a: XZ, b: XZ, c: XZ, kind: number) => void) {
     const { n, d, owner, minX, minZ } = f, m = o.cells, R = FIELD_RES;
     const rim = o.rim ?? 0, pool: Outline[] = [];
+    const kindOf = (sample: number, own: number) => {
+        for (const k of o.finer ?? []) if (k.at[sample]! < 0) return k.kind;
+        return o.kind(o.finer ? -1 : own);
+    };
     for (let cj = 0; cj + m < n; cj += m) for (let ci = 0; ci + m < n; ci += m) {
         let all = true, any = false;
         for (let j = cj; j <= cj + m; j++) for (let i = ci; i <= ci + m; i++) {
@@ -196,9 +203,14 @@ export function mergedTriangles(f: Field, o: MergeOptions, tri: (a: XZ, b: XZ, c
             if (v >= o.whole) all = false;
         }
         if (!any) continue;
+        // of several kinds: in pieces
+        if (all && o.finer) for (const { at } of o.finer) {
+            const first = at[cj * n + ci]! < 0;
+            for (let j = cj; all && j <= cj + m; j++) for (let i = ci; i <= ci + m; i++) if (at[j * n + i]! < 0 !== first) { all = false; break; }
+        }
         const x0 = minX + ci * R, z0 = minZ + cj * R, S = m * R;
         if (all) {
-            const k = o.kind(owner[(cj + (m >> 1)) * n + ci + (m >> 1)]!);
+            const mid = (cj + (m >> 1)) * n + ci + (m >> 1), k = kindOf(mid, owner[mid]!);
             tri([x0, z0], [x0 + S, z0], [x0 + S, z0 + S], k);
             tri([x0, z0], [x0 + S, z0 + S], [x0, z0 + S], k);
             continue;
@@ -220,27 +232,41 @@ export function mergedTriangles(f: Field, o: MergeOptions, tri: (a: XZ, b: XZ, c
             for (let c = 0; c < 4; c++) { if (d[ks[c]!]! < d[ks[deep]!]!) deep = c; most = Math.max(most, d[ks[c]!]!); }
             const least = d[ks[deep]!]!;
             if (least >= 0) continue;
-            const kind = o.kind(owner[ks[deep]!]!);
-            if (!small && most < 0 && i - ci !== j - cj && (!rim || least >= -rim || most < -rim)) {
+            const own = owner[ks[deep]!]!, kind = kindOf(ks[deep]!, own);
+            const cuts = (o.finer ?? []).filter(({ at }) => ks.some((k) => at[k]! < 0 !== at[ks[0]!]! < 0));
+            if (!cuts.length && !small && most < 0 && i - ci !== j - cj && (!rim || least >= -rim || most < -rim)) {
                 group(kind * 4 + (rim && most < -rim ? 2 : 0) + (i - ci > j - cj ? 0 : 1)).square(i - ci, j - cj);
                 continue;
             }
             const x = minX + i * R, z = minZ + j * R;
             let p: V[] = [[x, z, d[ks[0]!]!], [x + R, z, d[ks[1]!]!], [x + R, z + R, d[ks[2]!]!], [x, z + R, d[ks[3]!]!]];
             if (most >= 0) p = clip(p, (v) => v[2]);
-            const halves = (part: number, q: V[]) => {
+            const halves = (kind: number, part: number, q: V[]) => {
                 if (i - ci !== j - cj) { add(kind, part + (i - ci > j - cj ? 0 : 1), q); return; }
                 add(kind, part, clip(q, (v) => (v[1] - z) - (v[0] - x)));
                 add(kind, part + 1, clip(q, (v) => (v[0] - x) - (v[1] - z)));
             };
-            if (!rim || least >= -rim) halves(0, p);
-            else if (most < -rim) halves(2, p);
-            // deep at two opposite corners only: the two sides would lap over each other
-            else if (p.filter((v, k) => v[2] < -rim !== p[(k + 1) % p.length]![2] < -rim).length > 2) halves(0, p);
-            else {
-                halves(0, clip(p, (v) => -rim - v[2]));
-                halves(2, clip(p, (v) => v[2] + rim));
+            const rims = (kind: number, p: V[]) => {
+                if (!rim || least >= -rim) halves(kind, 0, p);
+                else if (most < -rim) halves(kind, 2, p);
+                // deep at two opposite corners only: the two sides would lap over each other
+                else if (p.filter((v, k) => v[2] < -rim !== p[(k + 1) % p.length]![2] < -rim).length > 2) halves(kind, 0, p);
+                else {
+                    halves(kind, 0, clip(p, (v) => -rim - v[2]));
+                    halves(kind, 2, clip(p, (v) => v[2] + rim));
+                }
+            };
+            if (!cuts.length) { rims(kind, p); continue; }
+            // the kinds in this square, each cut out of what is left, along the straight line its field gives
+            for (const f of o.finer!) {
+                const c = ks.map((k) => f.at[k]!);
+                if (c.every((v) => v >= 0)) continue;
+                const g = p.map((v): V => { const u = (v[0] - x) / R, w = (v[1] - z) / R; return [v[0], v[1], v[2], (c[0]! * (1 - u) + c[1]! * u) * (1 - w) + (c[3]! * (1 - u) + c[2]! * u) * w]; });
+                rims(f.kind, clip(g, (v) => v[3]!));
+                p = clip(g, (v) => -v[3]!);
+                if (p.length < 3) break;
             }
+            if (p.length > 2) rims(o.kind(-1), p);
         }
         for (let k = 0; k < count; k++) { const g = pool[k]!, kind = g.key >> 2; g.triangles((a, b, c) => tri(a, b, c, kind)); }
     }

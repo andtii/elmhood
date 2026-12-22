@@ -9,6 +9,9 @@ export const FAR = 8;          // field value meaning "well outside"
 const SPECK = 1.1, SPECK_SIZE = 4;   // how far from the surfaces about it, and how many samples, at most
 export const FIELD_RES = 1;    // metres per sample
 
+/** As an owner: the shape is taken out of what is stamped so far. */
+export const CUT = -2;
+
 export type Cap = 'round' | 'flat';
 
 export class Field {
@@ -230,6 +233,7 @@ export class Field {
             tmp[k] = FAR;
             const a = d[k];
             if (b >= FAR) continue;
+            if (owner === CUT) { if (-b > a) d[k] = -b; continue; }
             const o = this.owner[k];
             if (o < 0 || r <= 0 || this.compat(o, owner)) {
                 if (b < a) { d[k] = b; this.owner[k] = owner; }

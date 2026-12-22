@@ -1,6 +1,6 @@
 // Tiny indexed-geometry builder for procedural vegetation and props: positions, normals, uvs and
 // vertex colours (linear), with helpers for tubes, cards, blobs and boxes.
-import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Vector3 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Vector3, SRGBColorSpace } from 'three';
 
 export type V3 = [number, number, number];
 const _c = new Color();
@@ -120,7 +120,10 @@ export class Geo {
     }
 }
 
-/** sRGB hex / hsl helpers returning linear Color (three converts on set). */
+/** A colour by hue, saturation and lightness of the *linear* values, as three takes them: much lighter and paler than the
+ *  same numbers in a colour picker. What was matched by eye with it keeps it; a new colour is `picked` or `hex`. */
 export const hsl = (h: number, s: number, l: number) => new Color().setHSL(h, s, l);
+/** The same as a colour picker has it (sRGB). */
+export const picked = (h: number, s: number, l: number) => new Color().setHSL(h, s, l, SRGBColorSpace);
 export const hex = (s: string) => new Color(s);
 export const mul = (c: Color, k: number) => _c.copy(c).multiplyScalar(k).clone();

@@ -7,8 +7,10 @@ import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
 import { Field, polygonise, type Seg } from './field.ts';
 import { mergedTriangles } from './merge.ts';
+import { kindFields } from './kinds.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
 import { SURF } from './surf.ts';
+import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
@@ -34,11 +36,13 @@ const PATH_LIFT = 0.03;
 const STREET_CLEAR = 0.01;
 const PAVE_W = STREET.pavement;
 const MERGE = 5; // field cells per terrain cell
+/** A paved street is laid with small blocks (m), not with a pavement's slabs. */
+const BLOCK = 0.16;
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
 const C = {
     asphalt: tint('#5b5c5e'), asphaltWalk: tint('#66676a'), gravel: tint('#8e8573'), track: tint('#867961'),
-    setts: tint('#77746f'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
+    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
     paintWorn: tint('#d8d7cf'),
 };
 
@@ -47,7 +51,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
-    const { roads, drive, nDrive, compat, cap, fc, pavedAreas: tilePaved, byEdge, owner } = carriageway(t, streets?.aprons);
+    const { roads, drive, nDrive, parking, compat, cap, fc, pavedAreas: tilePaved, byEdge, owner } = carriageway(t, streets?.aprons);
     // the paving before a town's shops is frontage paving like the tile's own: raised like a pavement, or a footway's
     const pavedAreas = [...tilePaved, ...(streets?.fronts ?? []).map((f) => ({ id: f.id, kind: 'paved', ring: f.ring, ...(f.level ? { level: f.level } : {}) }) as typeof tilePaved[0])];
     let loose = owner;
@@ -94,12 +98,15 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
                 const [nx, ny, nz] = normal(g, x, z);
                 const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : C.asphalt;
                 const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt;
-                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x, z, type, cls === 0 ? 0.92 : 1, Math.max(0, -fc.at(x, z)));
+                const lay = cls === 2 ? SLAB / BLOCK : 1;
+                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, Math.max(0, -fc.at(x, z)));
                 vmap.set(key, v);
             }
             return v;
         };
-        mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : 0) },
+        const strips = tilePaved.filter((a) => a.level === 'road').map((a) => ({ ring: a.ring, holes: a.holes, owner: byEdge.get(a.road ?? '') ?? nDrive })).map((s) => ({ ...s, cls: drive[s.owner]?.cls ?? 0 }));
+        const finer = kindFields(fc, { drive, compat, cap, lots: parking, strips, fillet: FILLET });
+        mergedTriangles(fc, { cells: MERGE, whole: -RIM, rim: RIM, finer, kind: (o) => (o >= 0 && o < nDrive ? drive[o].cls : finer ? 0 : drive[0]?.cls ?? 0) },
             (a, b, c, cls) => surface.triUp(vert(a[0], a[1], cls), vert(b[0], b[1], cls), vert(c[0], c[1], cls), true));
         const segs = polygonise(fc, MERGE);
         edges(segs, fc, (o) => (kerbOf(o) ? 1 : 0), (a, b, na, nb, kerbed) => {
