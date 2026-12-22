@@ -6,10 +6,14 @@ import type { Hole } from './course.ts';
 import type { ShotEvent } from './sim.ts';
 
 /** For a hole's own sounds: a `tone` and a `hiss`. */
-export const voice = synth({ tone: 0.005, hiss: 0.01 });
-const { tone, hiss } = voice;
+const { tone, hiss } = synth({ tone: 0.005, hiss: 0.01 });
 
 const safe = (f: () => void) => { try { f(); } catch { /* no sound is no matter */ } };
+/** The two everything is made of, for a look's own sounds. */
+export const voice = {
+    tone: (...a: Parameters<typeof tone>) => safe(() => tone(...a)),
+    hiss: (...a: Parameters<typeof hiss>) => safe(() => hiss(...a)),
+};
 
 export const sounds = {
     putt: (p: number) => safe(() => { hiss(0.05, 0.25 + p * 0.3, 2400, 2); tone(900, 0.06, 0.15, 'triangle'); }),
