@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { bikeRun, hasOwnCollider, pickRuns, standBy, tileIdAt, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
-import { ownColliders } from './ownColliders.ts';
+import { UNSEEN, bikeRun, handMadeIn, hasOwnCollider, pickRuns, standBy, tileIdAt, twoFar, wallDist, yawTo, OFF_ROAD, RUN_LENGTH, type TileLike, type XZ } from './browser-targets.ts';
+import { handMadeTiles, ownColliders } from './ownColliders.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -117,4 +117,31 @@ test('a stand to ride from has a clear way out, the stand behind', () => {
 });
 test('the station tile has one', () => {
   assert.ok(bikeRun(JSON.parse(readFileSync(join(ROOT, 'town/tiles/+0_+0/tile.gen.json'), 'utf8')) as TileLike, [74, -60]));
+});
+
+test('hand-made houses: the way nearest their middle, none without them or without a way', () => {
+  const house = (id: string, x: number) => ({ id, footprint: [[x, 0], [x + 2, 0], [x + 2, 2], [x, 2]] as XZ[] });
+  const t = { buildings: [house('a', 0), house('b', 10), house('c', 90)], roads: [{ pts: [[90, 5], [92, 5]] as XZ[], width: 5 }, { pts: [[4, 5], [6, 5]] as XZ[], width: 5 }] };
+  assert.deepEqual(handMadeIn('t', t, new Set(['a', 'b'])), { id: 't', houses: 2, at: [5, 5] });
+  assert.equal(handMadeIn('t', t, new Set(['gone'])), null);
+  assert.equal(handMadeIn('t', { ...t, roads: [] }, new Set(['a'])), null);
+});
+
+test('two tiles far from the start and from each other, a single hand-made house last', () => {
+  const h = (id: string, x: number, houses = 3) => ({ id, houses, at: [x, 0] as XZ });
+  const ids = (l: ReturnType<typeof h>[]) => twoFar(l, [0, 0])?.map((q) => q.id);
+  assert.deepEqual(ids([h('far', 3000), h('near', 100), h('b', 1100), h('a', 1000), h('c', 2000)]), ['a', 'c']);
+  assert.deepEqual(ids([h('one', 1000, 1), h('b', 1500), h('c', 2500)]), ['b', 'c']);
+  assert.deepEqual(ids([h('one', 1000, 1), h('b', 2500)]), ['b', 'one']);
+  // the nearest has none far enough from it, two others have
+  assert.deepEqual(ids([h('mid', 0), { ...h('a', 0), at: [0, 950] }, { ...h('b', 0), at: [-700, 650] }, { ...h('c', 0), at: [700, 650] }]), ['b', 'c']);
+  assert.equal(ids([h('a', 1000), h('b', 1100)]), undefined);
+});
+
+test('the town has two such tiles for the check, whichever houses are hand-made today', () => {
+  const list = handMadeTiles(ROOT), two = twoFar(list, [0, 0]);
+  assert.ok(two);
+  // and still without either of them, or both
+  for (const gone of [[two[0].id], [two[1].id], two.map((q) => q.id)]) assert.ok(twoFar(list.filter((q) => !gone.includes(q.id)), [0, 0]), `without ${gone}`);
+  assert.ok(Math.hypot(two[0].at[0] - two[1].at[0], two[0].at[1] - two[1].at[1]) >= UNSEEN);
 });

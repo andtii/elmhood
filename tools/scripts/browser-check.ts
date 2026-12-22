@@ -82,7 +82,7 @@
 // the main checkout and CI), so it never meets this checkout's `pnpm dev` / `pnpm run server`.
 // The page hooks it uses are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
@@ -93,8 +93,8 @@ import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../.
 import { closingsOf, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
-import { bikeRun, pickRuns, standBy, tileIdAt, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
-import { ownColliders } from './ownColliders.ts';
+import { bikeRun, pickRuns, standBy, tileIdAt, twoFar, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
+import { handMadeTiles, ownColliders } from './ownColliders.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
@@ -1616,19 +1616,11 @@ async function checkArcade(a: P) {
     }
 }
 
-/** A spot on a path or street in tile `id` nearest its hand-made buildings (whose chunks load only near it). */
-function handMadeSpot(id: string): XZ {
-    const t = JSON.parse(readFileSync(join(ROOT, `town/tiles/${id}/tile.gen.json`), 'utf8')) as { roads: { pts: XZ[] }[]; buildings: { id: string; footprint: XZ[] }[] };
-    const made = new Set(readdirSync(join(ROOT, `town/tiles/${id}/buildings`)));
-    const pts = t.buildings.filter((b) => made.has(b.id)).flatMap((b) => b.footprint);
-    const cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cz = pts.reduce((s, q) => s + q[1], 0) / pts.length;
-    let best: XZ = [cx, cz], d = Infinity;
-    for (const r of t.roads) for (let i = 1; i < r.pts.length; i++) {
-        const m: XZ = [(r.pts[i - 1]![0] + r.pts[i]![0]) / 2, (r.pts[i - 1]![1] + r.pts[i]![1]) / 2];
-        const dd = Math.hypot(m[0] - cx, m[1] - cz);
-        if (dd < d) { d = dd; best = m; }
-    }
-    return best;
+/** Two spots by hand-made houses (whose chunks load only near them) that no page has been near. */
+function handMadeSpots(): [XZ, XZ] {
+    const two = twoFar(handMadeTiles(ROOT), HOME);
+    if (!two) throw new Error('no two tiles far from the station and from each other have hand-made houses');
+    return [two[0].at, two[1].at];
 }
 
 /** A deploy replaces the built files while A's page is open, as on elmhood.com: the site answers
@@ -1657,7 +1649,7 @@ async function checkVersion(a: P) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await a.page.setViewportSize({ width: 390, height: 844 });
         await route(other);
-        const far = handMadeSpot('-4_+3');
+        const [far, far2] = handMadeSpots();
         await probe(a, (e, q) => { const [x, z] = q as XZ; e.go(x, z, 0); }, far);
         const at = await landed(far);
         await until('the banner "En ny version av spelet finns"', 60000, banner, 300);
@@ -1681,7 +1673,6 @@ async function checkVersion(a: P) {
         // the same entry script: a chunk that didn't load was the network, no banner
         asked = 0; failed = 0;
         await route(html);
-        const far2 = handMadeSpot('-7_-5');
         await probe(a, (e, q) => { const [x, z] = q as XZ; e.go(x, z, 0); }, far2);
         await landed(far2);
         await until('the page to fail a chunk and ask the site', 60000, () => failed > 0 && asked > 0, 300);
