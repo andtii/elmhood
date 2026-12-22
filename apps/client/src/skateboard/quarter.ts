@@ -39,6 +39,10 @@ export function enterQuarter(q: Quarter, x: number, y: number, z: number, vx: nu
 /** One step: `steer` -1..1 carves across. 'out': rolled off its foot; 'off': over its side. */
 export function stepQuarter(o: OnQuarter, steer: number, dt: number, g: number): 'on' | 'out' | 'off' {
     const q = o.q, arc = quarterArc(q);
+    // v runs to the right as seen facing out of the ramp. The rider's
+    // right points the other way on the climb. Above the lip the same
+    // control spins the rider, never the line of travel.
+    steer = o.air ? 0 : o.vs > 0 ? -steer : steer;
     o.vl += steer * CARVE * dt;
     o.vl *= 1 - 0.4 * dt;
     o.v += o.vl * dt;

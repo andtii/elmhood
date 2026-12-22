@@ -525,7 +525,7 @@ export class Skater {
     private quarterTick(b: PlayerBody, dt: number) {
         const qd = this.quarter!, o = qd.o, i = this.input;
         const wasAir = o.air;
-        const out = stepQuarter(o, wasAir ? 0 : i.steer, dt, G);
+        const out = stepQuarter(o, i.steer, dt, G);
         if (o.air && !wasAir) { this.air = newAir(qd.floor + o.q.h); clack(0.03, 1600); }
         if (o.air) {
             this.canFlick = o.avy > 0 || o.ay > 1.6;

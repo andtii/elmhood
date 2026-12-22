@@ -119,10 +119,24 @@ describe('the school park coping', () => {
 
 it('catches sideways drift at the end of the coping but allows a deliberate exit', () => {
     const q = park.quarters.find(ramp => ramp.yaw === 0)!;
-    for (const steer of [0, 1]) {
+    for (const steer of [0, -1]) {
         const o = enterQuarter(q, q.x + q.w / 2 - .3, 0, q.z, 3, 10, 0)!;
         let state = 'on';
         for (let i = 0; i < 300 && state === 'on'; i++) state = stepQuarter(o, steer, 1 / 60, 9.81 * 1.6);
         expect(state).toBe(steer ? 'off' : 'out');
     }
+});
+
+it('keeps steering rider-relative both ways and reserves airborne input for spins', () => {
+    const q = park.quarters.find(ramp => ramp.yaw === 0)!;
+    const o = enterQuarter(q, q.x, 0, q.z, 0, 10, 0)!;
+    const step = () => stepQuarter(o, 1, 1 / 60, 9.81 * 1.6);
+    step();
+    expect(o.vl).toBeLessThan(0);
+    o.vs = -10; o.vl = 0;
+    step();
+    expect(o.vl).toBeGreaterThan(0);
+    o.air = true; o.ay = 2; o.vl = 0;
+    step();
+    expect(o.vl).toBe(0);
 });
