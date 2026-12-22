@@ -11,7 +11,7 @@ const STEEL = hsl(0.6, 0.05, 0.22), GALV = hsl(0.58, 0.05, 0.62), STONE = hsl(0.
 /** Half a shelter's width and depth, a refuge's half width and half length (as the pipeline places them). */
 const SW = 1.6, SD = 0.7, IW = 0.45, IL = 0.8;
 
-export const glass = new MeshStandardMaterial({ color: '#bcd2d8', transparent: true, opacity: 0.28, roughness: 0.1, side: DoubleSide, depthWrite: false });
+export const glass = new MeshStandardMaterial({ color: '#bcd2d8', transparent: true, opacity: 0.28, roughness: 0.1, side: DoubleSide, forceSinglePass: true, depthWrite: false });
 
 /** The tile furniture's models of these things, by name. */
 export function thingModels(): Record<string, BufferGeometry> {

@@ -7,6 +7,7 @@ import { useRapier } from '@sigx/three-rapier';
 import { MeshBuilder, addBuilding, type GenTile } from '@elmhood/town-kit';
 import { drawTile, takeMade, unmake } from './madeTiles.ts';
 import { letGo } from './letGo.ts';
+import { onePass } from './onePass.ts';
 import { onRedraw } from './redraw.ts';
 import { inSlots } from './slots.ts';
 import { handBuilt } from './steps.ts';
@@ -106,7 +107,7 @@ export const Tile = component<Props>((ctx) => {
         // what was built in parts (world/steps.ts) is let go of once it is done
         if (built !== handBuilt.n) { built = handBuilt.n; fresh = 3; }
         // (rays find the walls of shops: places/Shops.tsx)
-        if (fresh > 0 && hand.current) { fresh--; letGo(hand.current, (m) => (m.geometry.userData.wide ? 'shape' : 'all')); }
+        if (fresh > 0 && hand.current) { fresh--; onePass(hand.current); letGo(hand.current, (m) => (m.geometry.userData.wide ? 'shape' : 'all')); }
         since += dt;
         if (since < 0.3 || !hand.current) return;
         since = 0;

@@ -81,7 +81,7 @@ export class DoorSet {
     private swings = new Map<string, Swing & { at: boolean }>();
     private since = 0;
     private frameMat = new MeshStandardMaterial({ roughness: 0.6, side: DoubleSide });
-    private glassMat = new MeshStandardMaterial({ color: '#9fb4bd', roughness: 0.1, transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false });
+    private glassMat = new MeshStandardMaterial({ color: '#9fb4bd', roughness: 0.1, transparent: true, opacity: 0.3, side: DoubleSide, forceSinglePass: true, depthWrite: false });
     private frames = new InstancedMesh(leaf(false), this.frameMat, (MAX + WAYS) * 2);
     private panes = new InstancedMesh(leaf(true), this.glassMat, (MAX + WAYS) * 2);
     private roomGeo = new BufferGeometry();
