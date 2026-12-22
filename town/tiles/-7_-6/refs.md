@@ -49,7 +49,7 @@ w1349805998's main roof lies over the west part, the whole depth of the house, a
   open recess: here it is in the front wall. …998's outside stair isn't drawn.
 - …6023: the double doors and the carport beside them are a little narrower than seen, to fit the outline. …6025's own garage isn't in the map.
 - …6019's garage door was open: its colour is a guess.
-- On Blåmesstigen: …989's wooden deck and …991's board screen by its terrace aren't drawn; the shed of …6009 keeps its made-up colour; …6010's glazed
+- On Blåmesstigen: …989's wooden deck with its black screen isn't drawn (where it ends wasn't seen), nor the deck behind …991's grey board screen, 1.7 m high, 2.5 m before its right half; the shed of …6009 keeps its made-up colour; …6010's glazed
   room is drawn as windows.
 - …979 has no path to its door: none was seen, the lawn goes up to the steps.
 - …6007 looks out on the southern turning circle with the side its door is in: that is the front in its line. The hedge behind it
