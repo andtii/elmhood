@@ -81,7 +81,7 @@ test('CI runs every step in one job, and every part', () => {
 });
 
 test("ok waits for every job of the workflow", () => {
-    const ci = read('.github/workflows/ci.yml'), jobs = [...ci.slice(ci.indexOf('\njobs:')).matchAll(/^  (\w+):$/gm)].map((m) => m[1]!);
+    const ci = read('.github/workflows/ci.yml'), jobs = [...ci.slice(ci.indexOf('\njobs:')).matchAll(/^  ([\w-]+):$/gm)].map((m) => m[1]!);
     const needs = /^  ok:$[^]*?needs: \[(.*)\]/m.exec(ci)![1]!.split(', ');
     assert.deepEqual(needs.toSorted(), jobs.filter((j) => j !== 'ok').sort());
 });

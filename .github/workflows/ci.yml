@@ -72,7 +72,27 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - run: pnpm test:rest
+
+  # pnpm test is these two: the client's take most of the time
+  test-client:
+    name: test client ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:client --shard "$SHARD"
+        env:
+          SHARD: ${{ matrix.shard }}
 
   build:
     name: typecheck, lint, build
@@ -92,13 +112,21 @@ jobs:
       - run: pnpm build
 
   server:
-    name: server (velt test)
+    name: server (velt test) ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: ./.github/actions/velt
-      - run: velt test
-        working-directory: server
+      - run: node tools/scripts/server-tests.ts --shard "$SHARD"
+        env:
+          SHARD: ${{ matrix.shard }}
 
   # The built client and the server played in headless Chromium (tools/scripts/browser-check.ts):
   # it loads, walks, bumps into trees, lamps, walls and players, carries a prop, sees the cars. Its steps are
@@ -153,11 +181,11 @@ jobs:
   ok:
     name: ok
     if: always()
-    needs: [scope, news, test, build, server, browser]
+    needs: [scope, news, test, test-client, build, server, browser]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo 'scope=${{ needs.scope.result }} news=${{ needs.news.result }} test=${{ needs.test.result }} build=${{ needs.build.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
+          echo 'scope=${{ needs.scope.result }} news=${{ needs.news.result }} test=${{ needs.test.result }} test-client=${{ needs.test-client.result }} build=${{ needs.build.result }} server=${{ needs.server.result }} browser=${{ needs.browser.result }}'
           case "${{ join(needs.*.result, ' ') }}" in
             *failure*|*cancelled*) exit 1 ;;
           esac
