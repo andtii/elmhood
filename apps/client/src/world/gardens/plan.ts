@@ -96,8 +96,8 @@ const verge = (r: GenTile['roads'][0]) => r.width / 2 + (r.width < 3 || /path|tr
 /** A fence's distance from a wall. */
 const MARGIN: readonly XZ[] = [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]];
 
-/** A shed, a garage, a carport: part of somebody's garden. */
-const small = (b: GenBuilding) => !isHouse(b) && b.area < 70 && /shed|garage|carport|hut|yes|roof/.test(b.kind);
+/** A shed, a garage, a carport: part of somebody's garden. (A large garage only when looks.ts says which way it faces: it was seen by its house.) */
+const small = (b: GenBuilding) => !isHouse(b) && b.area < (b.kind === 'garage' && b.front !== undefined ? 110 : 70) && /shed|garage|carport|hut|yes|roof/.test(b.kind);
 
 /** Where the house's own garage or carport opens (looks.ts, villa-parts.ts): the middle before its doors, and how wide the drive to it is. */
 function driveway(b: GenBuilding, f: WallFacade, front: { nx: number; nz: number }, site: Site): { at: XZ; w: number; port?: boolean } | null {
