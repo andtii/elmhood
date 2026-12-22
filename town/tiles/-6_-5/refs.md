@@ -74,8 +74,8 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
 - **467**: a flat garage in black boards with a white door at its north end isn't in the map and isn't drawn; its edges are black but its window frames white in life
   (one colour here).
-- **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. Its outline is stepped too
-  oddly for the generator to give it three gables, so the window pair high in the main one isn't drawn. Its south and back sides weren't seen.
+- **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. The window pair high in its main gable sits 0.5 m
+  lower and nearer the door than in life, to fit under the slope. Its south and back sides weren't seen.
 - **469**: the part towards the street has a gable here, since it stands out from the outline; in life it seemed to have its eaves there.
 - **471**: the left half of its front is black boards over a metre of brick, the rest brick: all brick here. **470**: the piers of brick at its corners aren't drawn, and its bins stand by the drive in life, at its other end here, where there is room.
 - **472** and **476**: the balcony lies over the recess in life, level with the gable; here it stands out 0.6 m, since a recess can't go up past the eaves. …472's garage stands
