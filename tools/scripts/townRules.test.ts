@@ -127,6 +127,8 @@ test('a building with air under it, one in the ground, and one that stands', () 
     assert.deepEqual(at((x) => (x > 15 ? 98 : 100)), ['floating']);
     assert.deepEqual(at((x) => (x > 15 ? 101.6 : 100)), ['sunk']);
     assert.deepEqual(at((x) => (x > 15 ? 101 : 100)), []);
+    // one whose floor is laid by the ground in front may have its plot rise behind it, up to its windows
+    assert.deepEqual([101.7, 101.95].map((h) => kinds(standingFaults(T, house({ foot: 0.2 }), (x) => (x > 15 ? h : 100), 0.6))), [[], ['sunk']]);
 });
 
 test('buildings in the roadway and in each other; not a roof on posts', () => {

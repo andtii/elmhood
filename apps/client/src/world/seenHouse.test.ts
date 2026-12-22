@@ -3,12 +3,13 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { segDist } from '../../../../packages/protocol/src/segment.ts';
 import { STREET } from '../../../../packages/protocol/src/street.ts';
 import { shapeGround } from './ground/shape.ts';
+import { sampleGrid } from './terrain.ts';
 import { lookLoaders } from './tileIndex.ts';
 import { siteOf } from './site.ts';
 
@@ -93,12 +94,46 @@ describe('a house as it was seen', () => {
         const high = seen();
         expect(high.base + high.height).toBeCloseTo(13, 2);
         // never deep into the ground behind it
-        expect(seen({}, house({ base: 14 })).base).toBe(13);
+        expect(seen({}, house({ base: 14 })).base).toBe(13.2);
         // and one nobody said it of stands as it did
         expect(seen({ openings: undefined }).base).toBe(10);
         // a height given by eye holds where the laser had none
         const eye = seen({ eaves: 2.8, roofHeight: 2.9 }, house({ heightSource: 'default', height: 3.6 }));
         expect([Math.round((eye.base + eye.height) * 100) / 100, eye.roof.height]).toEqual([12.2, 2.9]);
+    });
+    it('has no door, garage door or window in the ground where the street climbs along its front', () => {
+        // up 1 m over the 10 m of the front wall, from 9 at its left end (the west)
+        const climbing = { ...terrain, heights: Array.from({ length: 51 * 51 }, (_, i) => 9 + Math.max(0, Math.min(16, -100 + 5 * (i % 51)) - 6) * 0.1) };
+        const all = (l: Partial<TileLook> = {}, o: Partial<GenBuilding> = {}) => { const b = applyLooks([house(o)], { w1: { ...LOOK, ...l } }, climbing)[0]!; return [b, openingsFit([b], climbing)[0]!] as const; };
+        const front = (b: GenBuilding) => placeOpenings(new MeshBuilder(), b).filter((p) => p.wall.L > 9).map((p) => { const [x, , z] = p.wall.w.at(p.a, 0, 0.15); return { up: b.base + p.y - (9 + Math.max(0, Math.min(16, x) - 6) * 0.1), h: p.o.h, z }; });
+        const [was, is] = all(), [, gate] = front(was), [door, lifted] = front(is);
+        expect(gate!.up).toBeLessThan(-0.2);
+        // the garage door at the upper end meets the ground, as high as it was; the door at the lower end stays where it was
+        expect(lifted!.up).toBeCloseTo(0.02, 1);
+        expect(lifted!.h).toBe(2.1);
+        expect(door).toEqual(front(was)[0]);
+        // under a low roof it is made lower instead, its frame under the gable's slope
+        const [, under] = all({ eaves: 2.2 }), low = front(under)[1]!, gated = placeOpenings(new MeshBuilder(), under).find((p) => p.o.kind === 'garage')!;
+        expect(low.up).toBeCloseTo(0.02, 1);
+        expect(low.h).toBeLessThan(2.1);
+        expect(gated.y + low.h + 0.1).toBeLessThan(Math.min(...[-1, 1].map((k) => wallTopAt(gated.wall, gated.a + k * 1.3, under, roofParts(under) ?? []))));
+        // a window's sill comes a little over the ground, and one in the storey above stays
+        const w = all({ openings: { front: [{ at: -1, w: 1, h: 0.6, y: 0.1 }, { at: -1, w: 1, h: 1, y: 1.6 }] } });
+        expect(front(w[1]).map((q) => Math.round(q.up * 10) / 10)[0]).toBeGreaterThanOrEqual(0.1);
+        expect(front(w[1])[1]).toEqual(front(w[0])[1]);
+        // level ground changes nothing: the very same house
+        const flat = seen();
+        expect(openingsFit([flat], terrain)[0]).toBe(flat);
+    });
+    it('has no frame up through its roof: a window under the eaves or a gable\'s slope is moved down', () => {
+        const at = (o: { at: number; w: number; h: number; y?: number; awning?: string }, wall: 'back' | 'front' = 'front') => { const b = openingsFit([seen({ openings: { [wall]: [o] } })], terrain)[0]!; const p = placeOpenings(new MeshBuilder(), b)[0]!; return { b, top: p.y + p.o.h, h: p.o.h }; };
+        // the west wing's back wall ends at the eaves
+        const back = at({ at: 1, w: 1, h: 1.4, y: 1.5 }, 'back');
+        expect(back.top + 0.1).toBeLessThan(wallTopAt(wallsOf(new MeshBuilder(), back.b)[0]!, 15, back.b, roofParts(back.b) ?? []));
+        expect(back.h).toBe(1.4);
+        // one well below stays
+        const low = seen({ openings: { front: [{ at: 1, w: 1, h: 1, y: 1 }] } });
+        expect(openingsFit([low], terrain)[0]).toBe(low);
     });
     it('has boards over its brick from as high as they were seen', () => {
         const boards = draw(seen({ walls: 'brick', upper: '#1c2624', upperFrom: 1 })).filter((q) => Math.round(q.style) !== FacadeStyle.Glass && Math.abs(q.y - 10.4) < 1e-3);
@@ -124,6 +159,10 @@ describe('a house as it was seen', () => {
     });
     it('has battens that keep clear of what is in the wall', () => {
         const plain = draw(seen()).length, l = draw(seen({ battens: '#1e1f21', band: '#1e1f21' }));
+        // the band at the eaves ends under the roof
+        const eaves = seen({ band: '#1e1f21' }), out = draw(eaves).filter((q) => Math.abs(q.z - 15.034) < 1e-3);
+        expect(out.length).toBeGreaterThan(0);
+        expect(Math.max(...out.map((q) => q.y))).toBeLessThan(eaves.base + eaves.height - 0.03);
         expect(l.length - plain).toBeGreaterThan(100);
         const inWay = l.filter((q) => Math.abs(q.z - 15.022) < 0.002 && q.x > 13.25 && q.x < 15.55 && q.y < 11.4);
         expect(inWay).toEqual([]);
@@ -299,6 +338,16 @@ describe('every committed line', () => {
                     const room = Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + (k * p.o.w) / 2, b, parts))) - p.y - p.o.h;
                     if (room < -0.05) bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} goes ${(-room).toFixed(2)} m up through the roof`);
                 }
+                // as it is drawn (openingsFit): no frame over the wall's top, no foot in the ground, a door still one and hardly anything moved
+                const d = openingsFit(refineBuildings([b]), t.terrain[0])[0]!, drawn = placeOpenings(new MeshBuilder(), d), roof = roofParts(d) ?? [];
+                drawn.forEach((p, i) => {
+                    const over = p.y + p.o.h + 0.1 - Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + k * (p.o.w / 2 + 0.1), d, roof))), [x, , z] = p.wall.w.at(p.a, 0, 0.15), deep = sampleGrid(t.terrain[0], x, z) - d.base - p.y;
+                    const say = (what: string) => bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} ${what}`);
+                    if (over > -0.01) say(`has its frame ${over.toFixed(2)} m over the wall`);
+                    if (deep > 0.01) say(`stands ${deep.toFixed(2)} m in the ground`);
+                    if (/door|garage|gate/.test(p.o.kind ?? '') && p.o.h < Math.min(1.85, placed[i]!.o.h)) say(`is ${p.o.h} m high`);
+                    if (!p.o.kind && p.o.h < placed[i]!.o.h * 0.75) say(`is ${p.o.h} m high, not ${placed[i]!.o.h}`);
+                });
             }
         }
         expect(bad).toEqual([]);

@@ -23,6 +23,7 @@ export const KINDS = {
     'over-path': { what: 'a fence or hedge straight across a path', worth: 5, full: 1 },
     'floating': { what: 'a building with air under its walls', worth: 8, full: 1 },
     'sunk': { what: 'ground over a building\'s floor', worth: 6, full: 1 },
+    'opening-buried': { what: 'a door, garage door or window that was seen, with its foot in the ground', worth: 5, full: 0.5 },
     'house-on-road': { what: 'a building in a roadway', worth: 9, full: 10 },
     'house-in-house': { what: 'two buildings in each other', worth: 4, full: 15 },
     'window-cut': { what: 'a home\'s window with a neighbour\'s wall through it', worth: 3, full: 1 },
@@ -428,7 +429,7 @@ export function overPaths(tile: string, bounds: { minX: number; maxX: number; mi
 
 // ---------------------------------------------------------------- buildings
 
-export type House = { id: string; kind: string; address?: string; name?: string; footprint: XZ[]; base: number; ground?: number };
+export type House = { id: string; kind: string; address?: string; name?: string; footprint: XZ[]; base: number; ground?: number; foot?: number };
 export const called = (b: House) => b.name ?? b.address ?? `${b.kind === 'yes' ? 'building' : b.kind} ${b.id}`;
 /** Roofs on posts: one walks and drives under them. */
 export const isOpen = (b: { kind: string }) => b.kind === 'roof' || b.kind === 'carport';
@@ -437,6 +438,10 @@ export const isOpen = (b: { kind: string }) => b.kind === 'roof' || b.kind === '
 export function along(ring: readonly XZ[], step: number): XZ[] {
     return ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n }, (_, k): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
 }
+
+/** So much ground (m) over the floor is too much: where nobody has said how the house stands; and where its floor is laid by the ground in
+ *  front (`foot`, town-kit's tile-looks.ts), whose plot may well rise behind it: there, up to its made-up windows. */
+const SUNK = 0.3, TO_WINDOWS = 0.85;
 
 /** Ground lower than the foot of a building's walls (`sink` below its lowest ground), or higher than its floor. */
 export function standingFaults(tile: string, b: House, ground: (x: number, z: number) => number, sink: number): Fault[] {
@@ -449,7 +454,7 @@ export function standingFaults(tile: string, b: House, ground: (x: number, z: nu
     }
     const out: Fault[] = [];
     if (gap > 0.1) out.push({ kind: 'floating', tile, x: low[0], z: low[1], size: gap, what: `${called(b)}: ${gap.toFixed(1)} m of air under a wall` });
-    if (over > 0.3 && !isOpen(b)) out.push({ kind: 'sunk', tile, x: high[0], z: high[1], size: over, what: `${called(b)}: the ground is ${over.toFixed(1)} m over the floor` });
+    if (over > (b.foot === undefined ? SUNK : TO_WINDOWS) && !isOpen(b)) out.push({ kind: 'sunk', tile, x: high[0], z: high[1], size: over, what: `${called(b)}: the ground is ${over.toFixed(1)} m over the floor` });
     return out;
 }
 
