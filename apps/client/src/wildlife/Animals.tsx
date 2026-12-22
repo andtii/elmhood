@@ -21,6 +21,9 @@ import { coarse } from './coarse.ts';
 import { Pool, WHITE } from './pool.ts';
 import { legSwing } from './gait.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
+import { endOffer, offer, offerTick, pickFor, step as stepTo, type Giver } from './tame.ts';
+import { remotes } from '../net/net.ts';
+import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 
 export type Rig = {
@@ -62,6 +65,8 @@ export type Species = {
     /** called (on this client only) when one of them first looks up at the local player, with its
      *  place and how far off the player is: a call, a snort */
     onAlert?: (x: number, y: number, z: number, dist: number) => void;
+    /** called (on this client only) when a tame one begins to eat from the local player's hand (tame.ts) */
+    onEat?: (dist: number) => void;
     /** drawn within this distance of the player (m) */
     view: number;
     /** how coarse it is from farther off (m, coarse.ts) */
@@ -109,6 +114,24 @@ export function animalLayer(S: Species) {
         const m = new Matrix4(), part = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, 'YXZ');
         const p = new Vector3(), scale = new Vector3();
         const solid = feed(S.name);
+        let hadTame = false;
+        // the tame ones there are, and the other players who hold a twig out to one (tame.ts)
+        const tameKeys = new Set<string>(), givers = new Map<number, Giver>(), taken = new Set<string>();
+        const lookForGivers = () => {
+            for (const [id, r] of remotes) {
+                const at = r.samples[r.samples.length - 1]?.e.anim === 'give' ? avatarGroups.get(id)?.position : undefined;
+                if (!at) { givers.delete(id); continue; }
+                const g = givers.get(id);
+                if (g) { g.x = at.x; g.z = at.z; } else givers.set(id, { x: at.x, z: at.z, key: '' });
+            }
+            taken.clear();
+            if (offer.key) taken.add(offer.key);
+            for (const [id, g] of givers) { if (!remotes.has(id)) givers.delete(id); else if (g.key) taken.add(g.key); }
+            for (const g of givers.values()) if (!g.key) {
+                g.key = pickFor(g.x, g.z, [...tameKeys].flatMap((k) => { const L = locals.get(k); return L ? [[k, L] as const] : []; }), taken);
+                if (g.key) taken.add(g.key);
+            }
+        };
 
         if (!OFF) useTimedFrame('djur', (_, rawDt) => {
             const dt = Math.min(rawDt, 0.1);
@@ -128,6 +151,9 @@ export function animalLayer(S: Species) {
             const cars = carsAt(Math.floor(t * 1000)); // they step out of the cars' way
             const px = me.position.x, pz = me.position.z, py = me.position.y;
             solid.n = 0; solid.t = performance.now();
+            let nearest = '', nearestD = Infinity, tame = false;
+            if (hadTame) lookForGivers();
+            tameKeys.clear();
             for (const list of herds.values()) for (const h of list) {
                 if (!h.spots.length) continue;
                 for (let i = 0; i < h.members.length; i++) {
@@ -146,12 +172,26 @@ export function animalLayer(S: Species) {
                     const bx = pose.x + L.fx, bz = pose.z + L.fz;
                     const dx = bx - px, dz = bz - pz, dist = Math.hypot(dx, dz);
                     const near = Math.abs(py - (L.y || py)) < 20 && me.anim !== RIDE_ANIM; // not while flying high above, nor at a train's window
-                    if (!CALM && near && dist < S.flee && L.flee <= 0) {
+                    if (h.tame && near && dist < nearestD && !taken.has(key)) { nearest = key; nearestD = dist; }
+                    const called = h.tame && offer.on && offer.key === key;
+                    let giver: Giver | null = null, fed = false;
+                    if (h.tame) { tameKeys.add(key); if (!called) for (const g of givers.values()) if (g.key === key) giver = g; }
+                    if (!CALM && !h.tame && near && dist < S.flee && L.flee <= 0) {
                         L.flee = S.fleeTime[0] + Math.random() * S.fleeTime[1]; L.rest = 8 + Math.random() * 6;
                         const a = Math.atan2(dz, dx) + (Math.random() - 0.5) * 0.8;
                         L.dirX = Math.cos(a); L.dirZ = Math.sin(a);
                     }
-                    if (L.flee > 0) {
+                    if (h.tame) tame = true;
+                    if (called) {
+                        // to the hand held out (tame.ts), wherever its family goes meanwhile
+                        const to = stepTo(L.x, L.z, px, pz, S.size * k, !!mem.young, dt);
+                        L.fx = to.x - pose.x; L.fz = to.z - pose.z; L.rest = 5;
+                        offer.x = to.x; offer.z = to.z;
+                        if (offerTick(to.there, dist, dt) === 'eats') S.onEat?.(dist);
+                    } else if (giver) {
+                        const to = stepTo(L.x, L.z, giver.x, giver.z, S.size * k, !!mem.young, dt);
+                        L.fx = to.x - pose.x; L.fz = to.z - pose.z; L.rest = 5; fed = to.there;
+                    } else if (L.flee > 0) {
                         L.flee -= dt;
                         L.fx += L.dirX * S.fleeSpeed * dt; L.fz += L.dirZ * S.fleeSpeed * dt;
                     } else if (L.rest > 0) {
@@ -171,9 +211,10 @@ export function animalLayer(S: Species) {
                     let wantYaw = L.yaw;
                     if (step > 0.002 && !fresh) wantYaw = Math.atan2(-mx, -mz);
                     else if (!pose.moving) wantYaw = pose.yaw;
-                    const watching = !CALM && near && dist < S.alert && L.flee <= 0;
+                    const watching = !CALM && near && dist < (h.tame ? 7 : S.alert) && L.flee <= 0;
                     if (watching && L.speed < 0.3) wantYaw = Math.atan2(dx, dz); // face the player
-                    if (watching && !L.watching && S.onAlert) S.onAlert(x, ground, z, dist);
+                    if (giver && fed) wantYaw = Math.atan2(x - giver.x, z - giver.z);
+                    if (watching && !L.watching && S.onAlert && !h.tame) S.onAlert(x, ground, z, dist);
                     L.watching = watching;
                     L.yaw += wrapAngle(wantYaw - L.yaw) * Math.min(1, dt * (L.speed > 3 ? 8 : 3));
                     L.x = x; L.z = z; L.y = ground;
@@ -183,7 +224,7 @@ export function animalLayer(S: Species) {
                         feedPush(solid, key, x + fx, ground, z + fz, S.body.r * sz, S.body.h * sz);
                         feedPush(solid, `${key}b`, x - fx, ground, z - fz, S.body.r * sz, S.body.h * sz);
                     }
-                    const headTarget = watching || L.speed > 0.3 ? 0 : pose.graze;
+                    const headTarget = watching || giver || L.speed > 0.3 ? 0 : pose.graze;
                     L.head += (headTarget - L.head) * Math.min(1, dt * 2.5);
 
                     // gait: walk (diagonal pairs), then bound (fore pair, hind pair) or a fast trot;
@@ -212,7 +253,8 @@ export function animalLayer(S: Species) {
                     m.compose(p.set(x, ground + bob - L.head * S.head.dip * k, z), q, scale.set(s, s, s));
                     bodies.push(m, c);
                     // head: up and alert, or down to the ground (a boar's snout works side to side)
-                    const headPitch = watching ? S.head.watch : S.head.down * L.head + (running ? 0.25 : 0);
+                    const eats = fed || (called && offer.eating);
+                    const headPitch = eats ? (mem.young ? 0.42 : -0.32) + 0.05 * Math.sin(t * 9) : watching ? S.head.watch : S.head.down * L.head + (running ? 0.25 : 0);
                     const sway = S.head.sway * L.head * Math.sin(t * 2.3 + mem.phase);
                     e.set(headPitch, sway, 0);
                     part.makeRotationFromEuler(e).setPosition(0, S.rig.neck.y, S.rig.neck.z);
@@ -226,6 +268,8 @@ export function animalLayer(S: Species) {
                     });
                 }
             }
+            // (only the layer that has tame ones: the others know nothing of the offer)
+            if (tame || hadTame) { offer.near = nearest; offer.nearD = nearestD; if (!tame) endOffer(); hadTame = tame; }
             for (const q of pools) { q.bodies.flush(); q.heads.flush(); q.legs.flush(); q.gear?.flush(); }
         });
 

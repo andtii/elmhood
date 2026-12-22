@@ -3,6 +3,7 @@
 // stretch before wandering back. A cow or bull that notices you now and then gives a low grunt.
 import { animalLayer } from './Animals.tsx';
 import { makeMoose } from './moose.ts';
+import { parkHerds } from './park.ts';
 import { CALF_TINT, MOOSE_RIG, mooseAntlers, mooseBody, mooseHead, mooseLeg, mooseMaterial } from './mooseModel.ts';
 import { burst, synth } from '../ambience/synth.ts';
 
@@ -22,9 +23,16 @@ function grunt(dist: number) {
     burst(420, 1.5, 1.0, g * 0.5, 0.3);
 }
 
+/** Leaves between big teeth, and a pleased, short grunt. */
+function munch(dist: number) {
+    const g = Math.max(0, 1 - dist / 20);
+    for (let i = 0; i < 9; i++) voice.hiss(0.16, 0.05 * g, 1500 + 500 * (i % 3), 1.4, 0.2 + i * 0.52, 0.03);
+    voice.tone(132, 0.5, 0.09 * g, 'triangle', 1.4, 0.8);
+}
+
 export const Moose = animalLayer({
     name: 'moose',
-    herds: makeMoose,
+    herds: (t) => [...makeMoose(t), ...parkHerds(t)],
     rig: MOOSE_RIG,
     parts: () => ({ body: mooseBody(), head: mooseHead(), leg: mooseLeg() }),
     headgear: mooseAntlers,
@@ -43,5 +51,6 @@ export const Moose = animalLayer({
     legSwing: { walk: 0.32, run: 0.55 },
     head: { watch: 0.25, down: -0.75, sway: 0.08, dip: 0.05 },
     youngTint: CALF_TINT,
+    onEat: munch,
     onAlert: (_x, _y, _z, dist) => grunt(dist),
 });
