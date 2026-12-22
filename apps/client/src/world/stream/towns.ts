@@ -49,3 +49,11 @@ export function townOfTile(towns: TownBox[], tx: number, ty: number, size = 250,
     }
     return '';
 }
+
+/** How far a place in tile (tx, ty) is from the middle of its town: the houses are older there (town-kit's villa-areas.ts). */
+export function fromMiddle(towns: (TownBox & { x: number; z: number })[], tx: number, ty: number): (x: number, z: number) => number {
+    const key = townOfTile(towns, tx, ty), t = towns.find((o) => areaKey(o.name) === key) ?? { x: 0, z: 0 };
+    // (a village is all of one age sooner than a town)
+    const wide = key ? 2.5 : 1;
+    return (x, z) => Math.hypot(x - t.x, z - t.z) * wide;
+}

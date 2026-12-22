@@ -9,12 +9,15 @@
 //
 //   node tools/scripts/midblocks.ts [--out <dir>]     writes the files (to look at them)
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { hashString } from '../../packages/protocol/src/hash.ts';
 import { Raster, draw, palettePng, type MapTile } from './mapimage.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
-import { MID, MID_N, encodeMid, midCorner, midId, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
+import { fromMiddle } from '../../apps/client/src/world/stream/towns.ts';
+import { applyLooks, coloursOf, refineBuildings, type GenBuilding, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MID, MID_N, encodeMid, midCorner, midId, roofTint, subOf, type MidBuilding } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
 /** The parts of a tile.gen.json a block needs. */
@@ -25,6 +28,8 @@ export type MidTile = MapTile & {
         id: string; kind?: string; base: number; height: number;
         roof?: { shape?: string; height?: number };
         obb?: { cx: number; cz: number; angle: number; len: number; wid: number };
+        /** a tile's own building as it is drawn near: its walls (`height` then goes to the eaves) and its roof (ROOF_TINTS) */
+        seen?: { rgb: [number, number, number]; tint: number };
     })[];
 };
 
@@ -81,7 +86,7 @@ export function midBuilding(b: MidTile['buildings'][0]): MidBuilding | null {
     if (!o || o.len * o.wid < 12 || !(b.height > 0)) return null;
     const roof = ROOF[b.roof?.shape ?? ''] ?? 0;
     const roofH = roof ? Math.min(b.roof?.height || o.wid * 0.35, o.wid * 0.6) : 0;
-    return { cx: o.cx, cz: o.cz, angle: o.angle, len: o.len, wid: o.wid, base: b.base, height: Math.max(b.height - roofH, 2), roofH, roof, rgb: wallRgb(b.kind, b.id) };
+    return { cx: o.cx, cz: o.cz, angle: o.angle, len: o.len, wid: o.wid, base: b.base, height: b.seen ? b.height : Math.max(b.height - roofH, 2), roofH, roof, rgb: b.seen?.rgb ?? wallRgb(b.kind, b.id), ...(b.seen ? { tint: b.seen.tint } : {}) };
 }
 
 /** One block's bytes from the tiles in it (any others are ignored), or null when it has none. */
@@ -132,11 +137,22 @@ export function midIds(tileIds: string[]): string[] {
 }
 
 /** Reads the tiles of one block from `root`/town/tiles. */
+/** A tile's buildings as the client draws them near (world/tileIndex.ts): the same houses in the same colours. */
+function asDrawn(root: string, dir: string, t: MidTile): MidTile {
+    const towns = (JSON.parse(readFileSync(join(root, 'town/region.json'), 'utf8')) as { towns: Parameters<typeof fromMiddle>[0] }).towns, looks = join(dir, 'looks.ts');
+    const list = applyLooks(t.buildings as unknown as GenBuilding[], existsSync(looks) ? (createRequire(looks)(looks) as { looks: HouseLooks }).looks : undefined);
+    const bytes = (c: { getHex(): number }) => { const h = c.getHex(); return [h >> 16, (h >> 8) & 255, h & 255] as [number, number, number]; };
+    return { ...t, buildings: refineBuildings(list, (id) => existsSync(join(dir, 'buildings', id, 'building.tsx')), fromMiddle(towns, t.tx, t.ty)).map((b) => {
+        const { wall, roof } = coloursOf(b);
+        return { ...b, seen: { rgb: bytes(wall), tint: roofTint(...bytes(roof)) } } as unknown as MidTile['buildings'][0];
+    }) };
+}
+
 export function readMidTiles(root: string, bx: number, by: number): MidTile[] {
     const out: MidTile[] = [];
     for (let ty = by * 4; ty < by * 4 + 4; ty++) for (let tx = bx * 4; tx < bx * 4 + 4; tx++) {
-        const f = join(root, 'town/tiles', `${tx >= 0 ? '+' : '-'}${Math.abs(tx)}_${ty >= 0 ? '+' : '-'}${Math.abs(ty)}`, 'tile.gen.json');
-        if (existsSync(f)) out.push(JSON.parse(readFileSync(f, 'utf8')) as MidTile);
+        const dir = join(root, 'town/tiles', `${tx >= 0 ? '+' : '-'}${Math.abs(tx)}_${ty >= 0 ? '+' : '-'}${Math.abs(ty)}`), f = join(dir, 'tile.gen.json');
+        if (existsSync(f)) out.push(asDrawn(root, dir, JSON.parse(readFileSync(f, 'utf8')) as MidTile));
     }
     return out;
 }
