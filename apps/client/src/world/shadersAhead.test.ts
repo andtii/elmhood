@@ -175,3 +175,24 @@ it('the shadow map: instanced things have a depth material of their own, the sam
     expect(a.side).toBe(BackSide);
     expect(draw(cut, many)).toBe(cut);   // one with a cut-out picture is its thing's own already
 });
+
+describe('behind the player\'s back', () => {
+    it('asks for one at a time of what stands there and shows, and for each shader once', async () => {
+        const s = made(), seen = new Mesh(geo, new MeshStandardMaterial()), back = new Mesh(geo, new MeshLambertMaterial()), like = new Mesh(geo, new MeshLambertMaterial()), last = new Mesh(geo, new MeshStandardMaterial({ alphaTest: 0.5 }));
+        const hidden = new Group().add(new Mesh(geo, new MeshStandardMaterial({ transparent: true })));
+        hidden.visible = false;
+        s.scene.add(seen, new Group().add(back, like), last, hidden);
+        const finish = async () => { s.it.step(camera, 5); s.compiled.at(-1)!.ready(); await Promise.resolve(); };
+        s.frame(seen);
+        await finish();
+        expect(s.frame(seen)).toEqual([seen]);
+        expect(s.it.behind()).toBe(true);
+        expect(s.it.waiting()).toBe(1);
+        await finish();
+        expect(s.it.behind()).toBe(true);
+        await finish();
+        expect(s.it.behind()).toBe(false);
+        expect(s.compiled.map((c) => c.o)).toEqual([seen, back, last]);
+        expect(s.frame(back, like, last)).toEqual([back, like, last]);   // there at once when one turns round
+    });
+});

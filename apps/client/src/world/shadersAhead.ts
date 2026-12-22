@@ -118,6 +118,15 @@ export function shadersAhead(gl: Renderer, scene: Scene, now: () => number = () 
                 if (now() - t0 >= ms) break;
             }
         },
+        /** Asks for the shader of one thing that stands in the scene but hasn't been in view: false when there is none. */
+        behind(): boolean {
+            const n = waiting.size;
+            scene.traverseVisible((o: Drawn & { material?: Material | Material[] }) => {
+                if (waiting.size > n) return;
+                for (const m of [o.material ?? []].flat()) if (waiting.size === n && !may(m, o)) { const w = waiting.get(shaderOf(m, kindOf(o))); if (w) w.early = true; }
+            });
+            return waiting.size > n;
+        },
         /** Resolves when all that is needed to draw what is under `root` is ready (it needn't be in the scene yet). */
         async all(root: Object3D) {
             const asks: Promise<void>[] = [];
