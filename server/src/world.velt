@@ -1532,10 +1532,20 @@ export class World {
     return out;
   }
 
+  /** Whether `a` and `b` are in the same game, waiting for it or playing it (one that is over doesn't count). */
+  private sameGame(a: i64, b: i64): bool {
+    const hide = this.hideseek.gameOf(a);
+    if (hide >= 0) {
+      return hide == this.hideseek.gameOf(b);
+    }
+    const board = this.boardGames.gameOf(a);
+    return board >= 0 && board == this.boardGames.gameOf(b);
+  }
+
   /**
    * Checks a voice signal from `from` to `to` (`size` bytes of data at time `now`, ms): both must
-   * have joined and be placed within each other's interest area, the data must fit MAX_SIGNAL,
-   * and the sender must stay within its rate. Returns the receiver's socket or why not.
+   * have joined and be placed within each other's interest area, or be in one call or one game;
+   * the data must fit MAX_SIGNAL, and the sender must stay within its rate. Returns the receiver's socket or why not.
    */
   routeSignal(from: i64, to: i64, size: usize, now: number): SignalRoute {
     const m = this.members.get(from);
@@ -1566,8 +1576,8 @@ export class World {
     if (this.membersOnly && (m.guest || o.guest)) {
       return { type: "refused", error: VOICE_MEMBERS };
     }
-    // members of one call reach each other anywhere in town (calls.velt)
-    if (!this.calls.together(from, to) && (!m.hasState || !o.hasState || tileDistance(m.tile, o.tile) > INTEREST)) {
+    // members of one call reach each other anywhere in town (calls.velt), and so do those in one game
+    if (!this.calls.together(from, to) && !this.sameGame(from, to) && (!m.hasState || !o.hasState || tileDistance(m.tile, o.tile) > INTEREST)) {
       return { type: "refused", error: `player ${to} is too far away` };
     }
     if (o.test) {

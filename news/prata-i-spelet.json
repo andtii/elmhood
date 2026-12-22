@@ -1,0 +1,12 @@
+{
+  "title": "Prata med alla i spelet",
+  "text": "Är ni med i samma spel hör ni varandra, hur långt ifrån varandra ni än står. Slå på mikrofonen när du vill prata. Den är av tills du själv slår på den.",
+  "date": "2026-12-23",
+  "wish": 1267,
+  "at": {
+    "x": 537,
+    "z": 690,
+    "yaw": 0
+  },
+  "kind": "voice"
+}

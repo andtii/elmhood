@@ -65,7 +65,7 @@ ${row('Lappar du sätter upp på anslagstavlan, med ditt namn i spelet', 'Så at
 <p>En kaka, <code>eh_s</code>, håller reda på vem du är.${google ? ' När du loggar in med Google finns en till, <code>eh_g</code>, i högst tio minuter.' : ''} De behövs för att spelet ska fungera, så vi frågar inte om lov. Spelet minns också dina inställningar i webbläsaren, hur långt du har kommit i Liatorp Adventures, hur många kronor du har, vilka svampar du har hittat i dag och vilka vänner du vill veta när de kommer in. Det stannar där och skickas inte till oss, utom din nivå, som de andra i äventyret ser.</p>
 
 <h2>Vilka som hjälper oss</h2>
-<p>Cloudflare driver servrarna, databasen (som ligger i EU) och mailen.${google ? ' Google vet om att du loggar in här, om du väljer att logga in med Google.' : ''} Röstsamtal använder Cloudflares och Googles STUN-servrar, som ser din IP-adress. Samtal med vänner går direkt mellan er, som rösten bland dem som står nära: servern vet bara vilka som är med medan samtalet pågår, och sparar ingenting om det. Bolagen är amerikanska och kan behandla uppgifter i USA, enligt EU–USA-ramverket för dataskydd.</p>
+<p>Cloudflare driver servrarna, databasen (som ligger i EU) och mailen.${google ? ' Google vet om att du loggar in här, om du väljer att logga in med Google.' : ''} Röstsamtal använder Cloudflares och Googles STUN-servrar, som ser din IP-adress. Samtal med vänner och rösten i ett spel går direkt mellan er, som rösten bland dem som står nära: servern vet bara vilka som är med medan det pågår, och sparar ingenting om det. Bolagen är amerikanska och kan behandla uppgifter i USA, enligt EU–USA-ramverket för dataskydd.</p>
 
 <h2>Ålder</h2>
 <p>Du behöver ha fyllt 13 år för att skapa ett konto.</p>
