@@ -51,8 +51,8 @@ export function frontage(f: Front, near: Site, sides: Sides, ring: readonly XZ[]
 }
 
 export type Laid = { it: Stretch; a0: number; a1: number };
-/** The stretches laid along the frontage: fitted to it, but the drive as wide as it was seen and before the garage door (`gate`), if there is one. */
-export function layStretches(list: readonly Stretch[], a0: number, a1: number, gate?: number): Laid[] {
+/** The stretches laid along the frontage: fitted to it, but the drive as wide as it was seen and before the garage door (`gate`), if there is one. `least`: right before it, and at least so wide. */
+export function layStretches(list: readonly Stretch[], a0: number, a1: number, gate?: number, least?: number): Laid[] {
     const sum = (l: readonly Stretch[]) => l.reduce((s, x) => s + x.m, 0), k = (a1 - a0) / (sum(list) || 1);
     const drives = list.map((_, i) => i).filter((i) => 'drive' in list[i]!);
     const plain = (l: readonly Stretch[], from: number, q: number) => { let a = from; return l.map((it): Laid => ({ it, a0: a, a1: a += it.m * q })); };
@@ -60,7 +60,7 @@ export function layStretches(list: readonly Stretch[], a0: number, a1: number, g
     if (gate === undefined || !drives.length) return all;
     // the drive nearest the door, moved no more than it takes to lie before it
     const mid = (i: number) => (all[i]!.a0 + all[i]!.a1) / 2, i = drives.sort((p, q) => Math.abs(mid(p) - gate) - Math.abs(mid(q) - gate))[0]!;
-    const half = Math.min(list[i]!.m, a1 - a0) / 2, room = Math.max(0, half - 1.4), c = Math.min(a1 - half, Math.max(a0 + half, Math.min(gate + room, Math.max(gate - room, mid(i)))));
+    const half = Math.min(Math.max(list[i]!.m, least ?? 0), a1 - a0) / 2, room = least !== undefined ? 0 : Math.max(0, half - 1.4), c = Math.min(a1 - half, Math.max(a0 + half, Math.min(gate + room, Math.max(gate - room, mid(i)))));
     const before = list.slice(0, i), after = list.slice(i + 1);
     return [...plain(before, a0, Math.max(0, c - half - a0) / (sum(before) || 1)), { it: list[i]!, a0: c - half, a1: c + half }, ...plain(after, c + half, Math.max(0, a1 - c - half) / (sum(after) || 1))];
 }
@@ -115,9 +115,10 @@ function portOf(f: Front, ports: readonly GenBuilding[], way: Frontage | undefin
 export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, own: readonly GenBuilding[] = []): SeenPlan {
     const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
     // (a line's stretches are metres: it was laid out as far as the garage or carport beside the house, or past it)
-    // (beside its front: it may stand before a wing set back)
-    const flank = own.filter((o) => { const a = f.a([o.obb.cx, o.obb.cz]); return a < 1 || a > f.wide - 1; });
-    const ways = [frontage(f, near, sides, ring), flank.length ? frontage(f, near, sides, ring, flank) : undefined].filter((w) => w !== undefined), off = (w: Frontage) => Math.abs(w.a1 - w.a0 - long);
+    // (a carport out before its front, as at a terrace, never ends the street's side; what stands beside it, maybe before a wing set back, only where the line goes as far)
+    const mids = own.map((o) => ({ o, p: [o.obb.cx, o.obb.cz] as XZ })).map(({ o, p }) => ({ o, beside: f.a(p) < 1 || f.a(p) > f.wide - 1, before: o.kind === 'carport' && f.o(p) > 0 }));
+    const before = mids.filter((m) => m.before && !m.beside).map((m) => m.o), flank = mids.filter((m) => m.beside).map((m) => m.o);
+    const ways = [frontage(f, near, sides, ring, before), flank.length ? frontage(f, near, sides, ring, [...before, ...flank]) : undefined].filter((w) => w !== undefined), off = (w: Frontage) => Math.abs(w.a1 - w.a0 - long);
     const way = ways.length > 1 && off(ways[1]!) < off(ways[0]!) ? ways[1] : ways[0], port = portOf(f, own.filter((o) => o.kind === 'carport'), way);
     const strip = (p: XZ, q: XZ, w: number, kind: Strip['kind'], paving?: Paving) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.strips.push({ a: p, b: q, w, kind, v: paving ? 0 : r('path'), ...(paving && { paving }), laid: true }); };
     /** So far in from the street's edge at `a`, and farther where its pavement is in the way of something `r` deep each way. */
@@ -134,8 +135,9 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         if (Math.abs(a - dA) < 0.8) strip(f.at(dA, dO), from, w, 'path', paving);
         else { const o = Math.min(way!.out(a) - 0.8, beside ? 1.2 : dO + 1.2); strip(f.at(dA, dO), f.at(dA, o), w, 'path', paving); strip(f.at(dA, o), f.at(a, o), w, 'path', paving); strip(f.at(a, o), from, w, 'path', paving); }
     };
-    /** Its stretches as they come. The drive goes before the garage; or, as wide as it came, before the carport where it would miss half of it. */
-    const mid = port && (port.a0 + port.a1) / 2, come = way ? layStretches(seen.street ?? [], way.a0, way.a1, gate && f.a(gate)) : [];
+    /** Its stretches as they come. The drive goes before the garage; or, as wide as it came, before the carport where it would miss half of it; one out before the front has nothing but its drive between it and the street. */
+    const mid = port && (port.a0 + port.a1) / 2, ahead = port && !gate && before.some((o) => o.id === port.id);
+    const come = way ? layStretches(seen.street ?? [], way.a0, way.a1, ahead ? mid : gate && f.a(gate), ahead ? port.a1 - port.a0 : undefined) : [];
     const misses = !gate && mid !== undefined && !come.some(({ it, a0, a1 }) => 'drive' in it && Math.min(a1, port!.a1) - Math.max(a0, port!.a0) > Math.min(a1 - a0, port!.a1 - port!.a0) / 2);
     if (way) for (const { it, a0, a1 } of misses ? layStretches(come.map(({ it, a0, a1 }) => ({ ...it, m: a1 - a0 })), way.a0, way.a1, mid) : come) {
         if (a1 - a0 < 0.3) continue;
