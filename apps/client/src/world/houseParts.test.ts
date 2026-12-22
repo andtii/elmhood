@@ -1,6 +1,7 @@
 // What looks.ts can say stands on and by a house (town-kit's house-extras.ts, villa-parts.ts): roof windows, a balcony in the gable,
 // a carport, boards over brick, two garage doors or a wide one.
 import { describe, expect, it } from 'vitest';
+import { Color } from 'three';
 import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, carportAt, frontDoor, garageAt, readCode, refineBuildings, type GenBuilding, type TileLook } from '@elmhood/town-kit';
 
 const house = (o: Partial<GenBuilding> = {}): GenBuilding => ({
@@ -234,5 +235,28 @@ describe('what a line in looks.ts puts on a house', () => {
         const top = (b: GenBuilding) => Math.max(...draw(b).m.map((q) => q.y));
         expect(top(flat!)).toBeCloseTo(12.4, 5);
         expect(top(pitched!)).toBeGreaterThan(13.5);
+    });
+
+    describe('on the roof of a home nobody has seen', () => {
+        const pale = new Color('#dcdcd8'), homes = Array.from({ length: 60 }, (_, k) => `r${k}`);
+        /** its vents' corners: small pale boxes over the walls (the trim is another white) */
+        const vents = (id: string, l: Partial<TileLook> = {}) => draw({ ...seen({ type: 'low', chimneys: 1, roof: '#4a4a4c', ...l }), id }).m.filter((q) => Math.abs(q.r - pale.r) < 1e-3 && Math.abs(q.b - pale.b) < 1e-3 && q.y > 13);
+        const have = (l: Partial<TileLook> = {}) => homes.filter((id) => vents(id, l).length).length;
+        it('small vents near the ridge on most low ones and few others, in the tiles and clear of the chimney', () => {
+            expect(have()).toBeGreaterThan(30);
+            expect(have({ type: 'attic' })).toBeLessThan(20);
+            // (walls 3 m high and 9 m apart, a ridge 3.4 over them)
+            for (const id of homes) { const v = vents(id); if (!v.length) continue; expect(Math.min(...v.map((q) => q.y))).toBeLessThan(13 + 3.4 * (1 - 0.93 / 4.5)); expect(Math.max(...v.map((q) => q.y))).toBeLessThan(16.6); expect(v.every((q) => Math.abs(Math.abs(q.z - 4.5) - 0.8) < 0.14)).toBe(true); }
+        });
+        it('none where its walls or its roof were seen', () => {
+            for (const l of [{ openings: { front: [] } }, { roofWindows: 2 }, { solar: { cols: 4 } }] satisfies Partial<TileLook>[]) expect(have(l)).toBe(0);
+        });
+        it('an edge of sheet metal round a flat one, but not against the next home', () => {
+            const flat = seen({ roofShape: 'flat', trim: '#00ff00' }), edge = (taken?: (x: number, z: number) => boolean) => green(draw(flat, how(9.8, taken)).m).filter((q) => q.y > 13.05);
+            const ends = (l: Point[]) => [Math.min(...l.map((q) => q.x)), Math.max(...l.map((q) => q.x))].map((v) => Math.round(v * 100) / 100);
+            expect(ends(edge())).toEqual([-0.06, 16.06]);
+            expect(edge((x) => x > 16).filter((q) => q.z > 1 && q.z < 8 && q.x > 15)).toEqual([]);
+            expect(edge((x) => x > 16).length).toBeLessThan(edge().length);
+        });
     });
 });

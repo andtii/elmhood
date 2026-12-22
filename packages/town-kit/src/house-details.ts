@@ -8,7 +8,7 @@ import type { RoofPart } from './wings.ts';
 import { FacadeStyle, bayWidth, type Taken } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, houseLook, type HouseLook } from './house-look.ts';
-import { addRoofWindows, addSolar, dormersAt, frontSeen, ridgeAt, type Busy } from './house-extras.ts';
+import { addVents, addRoofWindows, addSolar, dormersAt, frontSeen, ridgeAt, type Busy } from './house-extras.ts';
 import { sideSteps } from './parts/side-steps.ts';
 import { bar } from './yard.ts';
 
@@ -160,9 +160,11 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   if (main && fr) {
     // a chimney, or two as seen (looks.ts) towards the ends
     const chimneys = b.chimneys ?? (b.chimney ?? chance(id, 'chimney') < 0.88 ? 1 : 0);
+    const stacks: number[] = [];
     for (let k = 0; k < chimneys; k++) {
       const u = chimneys === 2 ? midU + (k ? 1 : -1) * len * (0.2 + 0.08 * chance(id, 'cu')) : midU + (chance(id, 'cu') - 0.5) * len * 0.5;
       const v = (chance(id, 'cv') - 0.5) * main.W * 0.35;
+      stacks.push(u);
       const col = look.style === FacadeStyle.BrickHouse || chance(id, 'cc') < 0.5 ? BRICK : chance(id, 'cc') < 0.75 ? PLASTER : METAL;
       const hw = chance(id, 'cw') < 0.3 ? 0.48 : 0.32, t = b.height + main.h + 0.75;
       box(m, fr, u - hw, u + hw, v - 0.28, v + 0.28, b.height + main.h * 0.55, t, col);
@@ -217,6 +219,7 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     const front = b.roofWindows || b.solar ? frontDoor(b, f) : null, solar = front && addSolar(m, b, parts!, front, busy);
     if (solar) busy.push(solar);
     if (front) addRoofWindows(m, b, parts!, front, busy);
+    addVents(m, b, look, parts!, busy, stacks);
   }
 
   // the front door: steps, and a roof over them
