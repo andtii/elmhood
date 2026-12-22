@@ -2,6 +2,7 @@
 // them: walk up to one (PICK m) and a line says what it was; it is picked, unless it is a fly agaric,
 // which is left standing. What one player finds is their own: another still finds the same mushroom.
 import { component } from 'sigx';
+import { say } from '../hud/say.ts';
 import { Group, InstancedMesh, Object3D } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
@@ -12,7 +13,7 @@ import { environment } from '../sky/environment.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { shroomsOf, type Shroom } from './patches.ts';
 import { KINDS, KIND_LIST, foundText, type Kind } from './season.ts';
-import { line, markFound, svamp, wasFound } from './store.ts';
+import { markFound, svamp, wasFound } from './store.ts';
 import { shroomGeo, shroomMat } from './models.ts';
 import { nopeSound, pickSound } from './sound.ts';
 
@@ -81,11 +82,11 @@ export const SvampForest = component((ctx) => {
             // said once a mushroom, and it stays
             if (lastPoison === m.id) return;
             lastPoison = m.id;
-            line(foundText(m.kind), 3200); nopeSound();
+            say(foundText(m.kind), 3200); nopeSound();
             return;
         }
         markFound(day, m.id);
-        line(foundText(m.kind));
+        say(foundText(m.kind));
         pickSound(m.kind === 'karljohan');
     }
 

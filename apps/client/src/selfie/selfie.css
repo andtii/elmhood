@@ -12,4 +12,3 @@
 .selfie.done { pointer-events: auto; background: #1f2433cc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px; box-sizing: border-box; }
 /* (a finger held on it saves it on a phone) */
 .selfie.done img { max-width: 100%; max-height: calc(100% - 140px); min-height: 0; border-radius: 6px; box-shadow: 0 12px 40px #0008; transform: rotate(-1deg); pointer-events: auto; -webkit-touch-callout: default; user-select: auto; }
-.selfie-note { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); padding: 8px 16px; border-radius: 14px; background: #2E3A5Ce6; color: #F6EFE4; font: 600 15px Nunito, system-ui, sans-serif; max-width: calc(100vw - 24px); }

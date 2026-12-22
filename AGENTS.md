@@ -1916,3 +1916,18 @@ A selfie with one's friends (issue #826): the emote wheel's last one (E, the Hä
 - **Nothing is kept or sent by us.** The picture is the page's until it is saved on the device or thrown away; there is no upload and no sharing: keep it that way. No name is on it: name tags and speech bubbles are off while one aims. Whom one blocks isn't drawn.
 - Only on one's own two feet and not in a game.
 - `jpegOf` (`apps/client/src/canvas.ts`) makes the file, for the photo page too.
+
+## 70. Rare cars (core area `special-cars`)
+
+One driving car in forty-five is a rare one (issue #676): Ärtan (a little round one with a suitcase on its roof), Blixten (low, electric, a wing), Mullret (stripes, a scoop, a big engine) and Drömåket (a long cruiser with fins). Shapes and names are the game's own: no real make, name or badge, here or in a new one.
+
+| What | Where |
+|---|---|
+| Which car is rare, the four (their numbers for `carBody`, what is added to them, their sound), making and drawing them | `apps/client/src/traffic/rare.ts` (tested) |
+| Which of them this player has seen (`elmhood:rare-cars`, on the device) and the line the first time | `apps/client/src/traffic/sightings.ts` (tested) |
+| Their engines, heard out to 110 m | `rareSound` in `ambience/town.ts`, `v8`, `whine` and `putter` in `engine.ts` |
+
+- **The simulation knows nothing of it**: which car is rare follows from its number, as its paint does, so everybody sees the same one and nothing is sent. There is one for each of the simulation's four lengths, and it is just as long. Whatever draws, bumps into or hears a driving car asks `rareOf` or `drivenModel`, never `modelOf` alone. Parked cars are never rare.
+- A model is made when the first of its kind comes in sight, in a fleet of its own: nothing before that.
+- Dev, in any build: `?rare=all` makes every driving car one.
+- A short line at the top for a moment, for anything that has one to say: `say(text)` (`hud/say.ts`).

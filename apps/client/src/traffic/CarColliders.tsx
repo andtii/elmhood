@@ -12,7 +12,7 @@ import { me } from '../state.ts';
 import { onTick, clock } from '../physics/loop.ts';
 import { addCarrier, removeCarrier, newCarrier, moveCarrier, type Carrier } from '../physics/carriers.ts';
 import { traffic } from './store.ts';
-import { carModels, modelOf } from './models.ts';
+import { drivenModel } from './rare.ts';
 import { carGround, newGround } from './ground.ts';
 import { carMatrix } from './Cars.tsx';
 
@@ -31,7 +31,7 @@ export const CarColliders = component((ctx) => {
     const tr = { x: 0, y: 0, z: 0 }, rot = { x: 0, y: 0, z: 0, w: 1 };
 
     const create = (world: RAPIER.World, kind: number, id: number, at: Matrix4): CarBody => {
-        const model = carModels()[modelOf(kind, id)]!;
+        const model = drivenModel(kind, id);
         at.decompose(v, q, one);
         const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
             .setTranslation(v.x, v.y, v.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));

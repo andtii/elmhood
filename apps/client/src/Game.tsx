@@ -117,7 +117,7 @@ import { Ambience } from './ambience/Ambience.tsx';
 import { FolkSounds } from './folksound/FolkSounds.tsx';
 import { VoicePanel } from './voice/VoicePanel.tsx';
 import { AdventureHud, AdventurePanel } from './adventure/AdventureHud.tsx';
-import { SvampLine } from './svamp/SvampLine.tsx';
+import { Say } from './hud/Say.tsx';
 import { SvampForest } from './svamp/Forest.tsx';
 import { AdventureWorld } from './adventure/World.tsx';
 import { Snags } from './adventure/Snags.tsx';
@@ -303,7 +303,7 @@ const Hud = component(() => () => (
         <VoicePanel />
         <AdventureHud />
         <AdventurePanel />
-        <SvampLine />
+        <Say />
         <HallHud />
         <ScreenHud />
         <EventsView />

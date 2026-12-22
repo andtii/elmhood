@@ -14,8 +14,11 @@ import { environment } from '../sky/environment.ts';
 import { Beams, Glare, beamGeometry, lightsOn, pointsAt } from '../sky/headlights.ts';
 import { light } from '../sky/materials.ts';
 import { traffic, startTraffic, followPlayer } from './store.ts';
-import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf } from './models.ts';
-import { levelAt } from '../vehicles/fleet.ts';
+import { AXLES, carFleet, carModels, modelOf, paintOf, seedOf, type CarModel } from './models.ts';
+import { RARE, RareFleets, rareModel, rareOf } from './rare.ts';
+import { SEEN_AT, sawCar } from './sightings.ts';
+import { MID, levelAt } from '../vehicles/fleet.ts';
+import { TOUCH } from '../device.ts';
 import { COLD, Exhaust, SEEN } from '../vehicles/exhaust.ts';
 import { BRAKING, DRIVING, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
@@ -24,6 +27,8 @@ import { pruneHeights } from './heights.ts';
 
 /** Draw cars within this distance of the player (m); the server sends the 3×3 tiles around us. */
 const VIEW = 420;
+/** The few rare cars are drawn with all they have out to this distance (m). */
+const RARE_NEAR = TOUCH ? 45 : 80;
 /** Indicators: on and off for this long each (ms). */
 const BLINK_MS = 400;
 /** Headlights light the road within this distance of the player (m). */
@@ -56,7 +61,9 @@ export const Cars = component((ctx) => {
     const rides = new Map<number, Ride>(), still = newRide();
     /** the level each car was drawn at (vehicles/fleet.ts) */
     const levels = new Map<number, number>();
-    const springs = models.map((m) => ({ ...CAR, base: m.len * AXLES * 2, r: m.wheelR }));
+    const springOf = (m: CarModel) => ({ ...CAR, base: m.len * AXLES * 2, r: m.wheelR });
+    const springs = models.map(springOf), rareSprings: (ReturnType<typeof springOf> | undefined)[] = [];
+    const rares = new RareFleets((f) => root.add(f.root)), seen = new Vector3();
 
     const pose: CarPose = { x: 0, z: 0, yaw: 0, v: 0, kind: 0, len: 0 };
     const ground = newGround();
@@ -85,34 +92,39 @@ export const Cars = component((ctx) => {
             const dx = pose.x - px, dz = pose.z - pz;
             if (dx * dx + dz * dz > VIEW * VIEW) continue;
             if (!carGround(id, pose, ground)) continue;
-            const type = modelOf(pose.kind, id);
+            const rare = rareOf(pose.kind, id), type = rare < 0 ? modelOf(pose.kind, id) : 0, model = rare < 0 ? models[type]! : rareModel(rare);
             carMatrix(pose, ground, m, q, e, v, one);
             const d2 = dx * dx + dz * dz;
             let r = still;
             if (d2 < LIVELY * LIVELY) {
                 r = rides.get(id) ?? newRide();
                 if (r.fresh) rides.set(id, r);
-                ride(r, springs[type], t, pose.x, pose.z, pose.yaw, pose.v, ground.y, ground.pitch);
+                ride(r, rare < 0 ? springs[type] : rareSprings[rare] ??= springOf(model), t, pose.x, pose.z, pose.yaw, pose.v, ground.y, ground.pitch);
             }
             const lit = view.signals(id, pose.v);
             const lamps = DRIVING + (dark ? NIGHT : 0) + (lit & BRAKE ? BRAKING : 0) + (blink && lit & LEFT ? TO_LEFT : 0) + (blink && lit & RIGHT ? TO_RIGHT : 0);
-            const level = levelAt(d2, levels.get(id));
+            const level = rare < 0 ? levelAt(d2, levels.get(id)) : levelAt(d2, levels.get(id), MID, RARE_NEAR);
             levels.set(id, level);
-            fleet.push(type, level, m, paintOf(pose.kind, id), r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seedOf(pose.kind, id));
-            if (cold && d2 < SEEN * SEEN) {
-                v.set(models[type].width * -0.3, 0.3, models[type].len / 2).applyMatrix4(m);
+            (rare < 0 ? fleet : rares.of(rare)).push(type, level, m, rare < 0 ? paintOf(pose.kind, id) : RARE[rare]!.paint, r.spin, r.steer, lamps, 0, r.up, r.pitch, r.roll, seedOf(pose.kind, id));
+            if (rare >= 0 && d2 < SEEN_AT * SEEN_AT) {
+                seen.set(pose.x, ground.y + 0.7, pose.z).project(three.camera);
+                if (seen.z < 1 && Math.abs(seen.x) < 0.85 && Math.abs(seen.y) < 0.85) sawCar(rare);
+            }
+            if (cold && (rare < 0 || RARE[rare]!.exhaust) && d2 < SEEN * SEEN) {
+                v.set(model.width * -0.3, 0.3, model.len / 2).applyMatrix4(m);
                 exhaust.add(v.x, v.y, v.z, pose.yaw, pose.v, t, id);
             }
             if (dark) {
                 if (light.night > 0.05 && d2 < BEAM * BEAM) beams.push(m);
                 // the glare of lamps that point our way (-z is forward)
                 if (pointsAt(pose.x, pose.z, pose.yaw, cam.x, cam.z)) {
-                    const [hx, hy, hz] = models[type].headlamp;
+                    const [hx, hy, hz] = model.headlamp;
                     for (const sx of SIDES) { v.set(sx * hx, hy, hz - 0.05).applyMatrix4(m); glare.add(v.x, v.y, v.z); }
                 }
             }
         }
         fleet.flush();
+        rares.flush();
         beams.flush();
         glare.flush(light.night);
         exhaust.flush();
@@ -145,6 +157,7 @@ export const Cars = component((ctx) => {
 
     ctx.onUnmounted(() => {
         root.remove(fleet.root);
+        rares.dispose();
         beams.dispose();
         glare.dispose();
         exhaust.dispose();

@@ -1,0 +1,12 @@
+{
+  "title": "Sällsynta bilar i trafiken",
+  "text": "Ibland kör en ovanlig bil förbi: Ärtan, Blixten, Mullret eller Drömåket. De låter mer än de andra. Har du sett alla fyra?",
+  "date": "2026-12-22",
+  "wish": 676,
+  "at": {
+    "x": 128,
+    "z": -90,
+    "yaw": 0
+  },
+  "kind": "vehicle"
+}

@@ -20,7 +20,7 @@ export type CarModel = {
 
 /** The axles are this share of the length from the middle (ground.ts goes by it too). */
 export const AXLES = 0.33;
-const axles = (len: number): [number, number] => [len * (0.5 - AXLES), len * (0.5 + AXLES)];
+export const axles = (len: number): [number, number] => [len * (0.5 - AXLES), len * (0.5 + AXLES)];
 
 const HATCH = carLength(0), ESTATE = carLength(16), SALOON = carLength(32), VAN = carLength(48);
 const saloon: CarSpec = {
@@ -81,9 +81,11 @@ const PAINTS: [string, number][] = [
 const PAINT = PAINTS.map(([h]) => new Color(h));
 const TOTAL = PAINTS.reduce((n, [, w]) => n + w, 0);
 
-function build(s: CarSpec): CarModel {
+/** A model from its numbers, and what `more` adds to it near by (`z`: from metres back from the nose). */
+export function modelFrom(s: CarSpec, more?: (b: VehicleBuilder, z: (d: number) => number) => void): CarModel {
     const b = new VehicleBuilder();
     carBody(b, s);
+    if (more) { b.into = 'near'; more(b, (d) => d - s.len / 2); }
     return { geo: b.geometry(), headlamp: [s.width * 0.34, s.deck[1]![1] - 0.12, -s.len / 2], len: s.len, width: s.width, height: s.cabin.top[1], wheelR: s.wheel.r };
 }
 
@@ -91,7 +93,7 @@ let models: CarModel[] | null = null;
 
 /** The car models, two for each of the simulation's types (`kind >> 4`). */
 export function carModels(): CarModel[] {
-    if (!models) models = SPECS.map(build);
+    if (!models) models = SPECS.map((s) => modelFrom(s));
     return models;
 }
 
