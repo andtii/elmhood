@@ -32,6 +32,7 @@ import { courtWire } from '../court/session.ts';
 import { pingisWire } from '../pingis/session.ts';
 import { badWire } from '../badminton/session.ts';
 import { decodeLook, encodeLook } from '../kuller/lookCode.ts';
+import { mustReload, newVersion } from '../version/watch.ts';
 import { creator, closeCreator } from '../kuller/creatorState.ts';
 import { lookSync } from './lookSync.ts';
 import { hear, type Sample } from './samples.ts';
@@ -89,6 +90,8 @@ export function sendMessage(m: ClientMessage) { send(m); }
 /** Can messages be sent now? */
 export const online = () => ws?.readyState === WebSocket.OPEN && myId >= 0;
 let sendTimer: number | undefined;
+/** How long to wait before the next try (ms): twice as long each time, from the start again once the server has welcomed
+ *  us. (Not when the socket opens: a server that refuses us does so after that.) */
 let retry = 1000;
 
 let joining = false;
@@ -96,7 +99,7 @@ let joining = false;
 /**
  * Connects to the game server: a fresh join token first (POST /api/join; `first`: the one the join form got), then
  * `hello` (`name` counts only without accounts). Reconnects by itself, with a new token each time, until another
- * window takes over as the same player (`hud.replaced`).
+ * window takes over as the same player (`hud.replaced`) or the server is newer than this page (`newVersion.must`).
  */
 /** The profile's figure on this device too: no creator before the game; our own avatar rebuilds. */
 function adoptLook(code: string) {
@@ -137,7 +140,6 @@ export async function connect(name: string, first?: Joined) {
     }
     ws = new WebSocket(SERVER_URL);
     ws.onopen = () => {
-        retry = 1000;
         hud.connected = true;
         sends.clear();
         send({ type: 'hello', version: PROTOCOL_VERSION, token, name, look: myLook() });
@@ -162,7 +164,8 @@ export async function connect(name: string, first?: Joined) {
         toBodies(null);
         toCars(null);
         // the same player joined in another window: that one plays now, until we take over (takeOver)
-        if (replaced) return;
+        // and a page too old for the server is so until it is loaded again
+        if (replaced || newVersion.must) return;
         setTimeout(() => connect(name), retry);
         retry = Math.min(retry * 2, 15000);
     };
@@ -256,7 +259,7 @@ function sendState(first = false) {
 function onMessage(m: ServerMessage) {
     const now = performance.now();
     switch (m.type) {
-        case 'welcome': asked = null; resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
+        case 'welcome': retry = 1000; asked = null; resetBikes(); myId = m.id; play.myId = m.id; onWelcome(); signaling.onSignal?.(-1, ''); roadsHash = m.roads ?? 0; areaHashes = new Map((m.areas ?? []).map((a) => [a.key, a.roads])); toCars(null);
             hud.onlineName = m.name ?? hud.name; if (m.pid) hud.pid = m.pid;
             rosterOnWelcome();
             friendsOnWelcome();
@@ -290,6 +293,7 @@ function onMessage(m: ServerMessage) {
             if (m.code === 'seat') { if (aboard.at) aboard.refused = true; else seatRefused(); }   // somebody was on our seat first (trains/, seats/)
             if (m.code === 'call') onCallError(m.message);
             if (m.code === 'replaced') { replaced = true; hud.replaced = true; }
+            if (m.code === 'version') { mustReload(); ws?.close(); }
             if (m.code === 'staff') hud.notice = said;
             if (performance.now() - lastGameAction < 3000) play.note = said;
             if (performance.now() - golfWire.lastSent < 3000) golf.note = said;

@@ -103,16 +103,23 @@ export async function test_the_order_tells_numbers_and_no_names() {
   assertEq(await hello(ws, "p_aaaaaaaaaa"), "welcome");
   const no = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
   await no.send(`{"type":"hello","version":1,"token":"x"}`);
+  // a page older than the server is told so, and held a while; a newer one is let go at once, to try again
+  const told = await received(no, soon(), "an older page's refusal");
+  assert(told != null && told.text.includes(`"code":"version"`), "an older page is told to load itself again");
+  const newer = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  await newer.send(`{"type":"hello","version":999999,"token":"x"}`);
   let by = soon();
-  while (await received(no, by, "the refusal's end, then a snapshot") != null) {
-    continue;
+  let m = await received(newer, by, "a newer page's refusal");
+  while (m != null) {
+    assert(!m.text.includes(`"code"`), m.text);
+    m = await received(newer, by, "the end of a newer page's socket");
   }
   // a player who stands somewhere gets snapshots: once one has come, it was counted
   await ws.send(`{"type":"state","state":{"kind":"player","x":60,"y":141,"z":-60,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"idle"}}`);
   let heard = "";
   by = soon();
   for (let i = 0; i < 200 && !heard.startsWith(`{"type":"snapshot"`); i++) {
-    const m = await received(ws, by, "the refusal's end, then a snapshot");
+    const m = await received(ws, by, "a snapshot");
     heard = m == null ? "" : m.text.clone();
   }
   assert(heard.startsWith(`{"type":"snapshot"`), "a snapshot came");
@@ -121,7 +128,7 @@ export async function test_the_order_tells_numbers_and_no_names() {
   const s = JSON.parse<ServerStats>(text);
   const a = sampleOf(before.now);
   const b = sampleOf(s.now);
-  assertEq(`${b.made - a.made} ${b.refused - a.refused} ${b.players} ${s.emptyMs}`, "2 1 1 -1");
+  assertEq(`${b.made - a.made} ${b.refused - a.refused} ${b.players} ${s.emptyMs}`, "3 2 1 -1");
   assert(b.outSnaps > a.outSnaps && b.outSnapsSize > a.outSnapsSize, "snapshots are counted");
   assertEq(b.inStates - a.inStates, 1);
   // and only for the Worker
