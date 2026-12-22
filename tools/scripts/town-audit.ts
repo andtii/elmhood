@@ -21,7 +21,7 @@ import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
-import { workTile } from '../../apps/client/src/world/tileWork.ts';
+import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { opt } from './args.ts';
 import { KINDS, Plan, Raster, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
@@ -51,11 +51,13 @@ function tileOf(id: string): Tile | null {
 const idAt = ([x, z]: XZ) => tileId(Math.floor(x / 250), Math.floor(-z / 250));
 const ground = (x: number, z: number) => { const t = tileOf(idAt([x, z])); return t ? sampleGrid(t.t.terrain[0]!, x, z) : NaN; };
 
-const shops = new Set((json<{ places: { b?: string }[] }>(join(ROOT, 'town/places.gen.json'))!.places).flatMap((p) => (p.b ? [p.b] : [])));
+/** The shops' own doors, by building: their fronts (places/Shops.tsx) have one on the ground there. */
+const shops = Map.groupBy(json<{ places: { b?: string; door?: { x: number; z: number } }[] }>(join(ROOT, 'town/places.gen.json'))!.places.filter((p) => p.b && p.door), (p) => p.b!);
+const fronts = (b: string): XZ[] => (shops.get(b) ?? []).map((p) => [p.door!.x, p.door!.z]);
 
 function auditTile(id: string): Fault[] {
     const { t, streets, hand } = tileOf(id)!, out: Fault[] = [];
-    const work = workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => (shops.has(b.id) ? [b.id] : [])), gardens: true });
+    const work = workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true });
     const r = new Raster(t.bounds.minX, t.bounds.minZ, t.bounds.maxX - t.bounds.minX);
     for (const p of [work.surface, work.structures]) if (p) r.lay({ position: p.attributes.position!.array, index: p.index! }, p.attributes.surf!.array, p.attributes.surf!.size);
     r.grow((x, z) => sampleGrid(t.terrain[0]!, x, z), (x, z) => work.cuts.some((c) => cutDist(c, x, z) < 0));
@@ -89,17 +91,18 @@ function auditTile(id: string): Fault[] {
 
 /** The front door of a generated building where the client draws it (world/tileWork.ts), and what is before it. */
 function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at: (x: number, z: number) => number, street: { position: ArrayLike<number>; index: ArrayLike<number> } | null, t: GenTile): Fault[] {
-    const { cx, cz } = b.obb, near = site.near(cx, cz, 45), taken = (x: number, z: number) => near.taken(x, z, b.id), to = site.street(cx, cz), house = isHouse(b);
-    const f = buildingFacade(b, { street: to, taken, ...(house ? { style: houseLook(b).style } : {}) });
+    const { cx, cz } = b.obb, near = site.near(cx, cz, 45), how = site.door(b), house = isHouse(b);
+    const f = buildingFacade(b, { ...how, ...(house ? { style: houseLook(b).style } : {}) });
     if (!f || b.area < 45 || /shed|garage|carport|roof|hut|greenhouse|silo|tank|barn|farm_auxiliary|transformer|service/.test(b.kind)) return [];
     const d = frontDoor(b, f);
     if (!d) return doorFaults(id, b, [cx, cz], null, { sill: 0, before: 0 });
+    if (fronts(b.id).some((p) => Math.hypot(p[0] - d.x, p[1] - d.z) < FRONT)) return [];
     const out = (m: number): XZ => [d.x + d.nx * m, d.z + d.nz * m], [x, z] = out(0.5), sill = b.base + (house ? SILL : 0);
     let before = at(x, z);
     // steps, if it has any: the house's own, as drawn
     if (sill - before > 0.4) {
         const solid = new MeshBuilder();
-        addBuilding(new MeshBuilder(), b, { street: to, taken, details: { solid, site: { taken, groundAt: at }, bare: shops.has(b.id) } });
+        addBuilding(new MeshBuilder(), b, { ...how, details: { solid, site: how } });
         const { vertices, indices } = solid.trimesh();
         before = Math.max(before, topOf({ position: vertices, index: indices }, x, z, sill + 0.1));
         if (street) before = Math.max(before, topOf(street, x, z, sill + 0.1));

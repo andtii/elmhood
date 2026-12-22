@@ -2,6 +2,7 @@
 // and gardens. Pure.
 import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
 import { distToLine } from './nature/clearings.ts';
+import { sampleGrid } from '../../../../packages/protocol/src/gridHeight.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 type Box = { x0: number; x1: number; z0: number; z1: number };
@@ -25,13 +26,13 @@ export class Site {
     constructor(
         readonly houses: Part<GenBuilding>[], readonly roads: Part<GenTile['roads'][0]>[], readonly areas: Part<GenTile['areas'][0]>[],
         readonly barriers: Part<NonNullable<GenTile['barriers']>[0]>[], readonly points: Part<XZ>[],
-        readonly rails: Part<GenTile['rails'][0]>[] = [],
+        readonly rails: Part<GenTile['rails'][0]>[] = [], readonly terrain?: GenTile['terrain'][0],
     ) {}
 
     /** The same, only what is within `r` metres of a point: quicker to ask. */
     near(x: number, z: number, r: number): Site {
         const f = <T>(l: Part<T>[]) => l.filter((p) => meets(p.box, x, z, r));
-        return new Site(f(this.houses), f(this.roads), f(this.areas), f(this.barriers), f(this.points), f(this.rails));
+        return new Site(f(this.houses), f(this.roads), f(this.areas), f(this.barriers), f(this.points), f(this.rails), this.terrain);
     }
     /** Whether a point is in a building (but `own`). */
     inHouse(x: number, z: number, own = '') {
@@ -48,6 +49,11 @@ export class Site {
     /** In a building (but `own`) or on a street: no porch or door there. */
     taken(x: number, z: number, own = '') {
         return this.inHouse(x, z, own) || this.onRoad(x, z, 0.3, false);
+    }
+    /** What a building's front door goes by: everything that draws the house, its steps or its garden asks with the same, so all mean the same door. */
+    door(b: GenBuilding) {
+        const { cx, cz } = b.obb, near = this.near(cx, cz, 45), g = this.terrain;
+        return { street: this.street(cx, cz), taken: (x: number, z: number) => near.taken(x, z, b.id), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
     }
     /** On paving, parking, water, a pitch, in a wood: nobody's lawn. */
     onArea(x: number, z: number) {
@@ -85,6 +91,6 @@ export function siteOf(t: GenTile, standing: readonly XZ[] = []): Site {
         part(t.buildings, (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
         part(t.areas.filter((a) => !OPEN.test(a.kind)), (a) => a.ring), part(t.barriers ?? [], (b) => b.pts),
         part([...t.trees.map(([x, z]): XZ => [x, z]), ...t.props.map((p) => p.p), ...standing], (p) => [p]),
-        part(t.rails, (r) => r.pts),
+        part(t.rails, (r) => r.pts), t.terrain?.[0],
     );
 }

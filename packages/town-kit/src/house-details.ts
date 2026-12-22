@@ -5,7 +5,7 @@ import type { MeshBuilder } from './mesh-builder.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
-import { FacadeStyle } from './facade.ts';
+import { FacadeStyle, bayWidth } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, type HouseLook } from './house-look.ts';
 
@@ -75,7 +75,7 @@ export function doorAlong(L: number, at: number, spacing = 3) {
   return (Math.floor((L * at) / bay) + 0.5) * bay;
 }
 
-/** The front door of a house: its threshold's middle, and the unit normal out of the wall. */
+/** The front door of a building: its threshold's middle, and the unit normal out of the wall. */
 export function frontDoor(b: GenBuilding, f: WallFacade): { x: number; z: number; nx: number; nz: number; room: number } | null {
   const i = f.doorEdge ?? -1;
   if (i < 0) return null;
@@ -84,7 +84,7 @@ export function frontDoor(b: GenBuilding, f: WallFacade): { x: number; z: number
   if (L < 2.2) return null;
   let area = 0;
   for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) area += ring[j][0] * ring[k][1] - ring[k][0] * ring[j][1];
-  const s = Math.sign(area), d = doorAlong(L, f.doorAt ?? 0.5), ux = (bx - ax) / L, uz = (bz - az) / L;
+  const s = Math.sign(area), d = doorAlong(L, f.doorAt ?? 0.5, bayWidth(f.style)), ux = (bx - ax) / L, uz = (bz - az) / L;
   return { x: ax + ux * d, z: az + uz * d, nx: uz * s, nz: -ux * s, room: Math.min(d, L - d) };
 }
 
@@ -172,12 +172,13 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   if (hw < 0.6 || !clear(hw, 0.9)) return;
   const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
   const rise = SILL - ground(deep + 0.4);
-  if (rise > 2.2) return; // a hillside: the door is somewhere else
+  if (rise > 3) return; // (no wall has the ground nearer the floor: facade.ts doorEdge)
   const low = Math.min(ground(0.3), ground(deep + 1.2)) - 0.4;
   const stone = look.style === FacadeStyle.BrickHouse ? CONCRETE : chance(id, 'stone') < 0.6 ? STONE : TIMBER;
   for (const s of [m, solid]) {
     box(s, d, -hw, hw, 0, deep, low, SILL, stone);
-    const n = Math.ceil(rise / 0.19) - 1;
+    // (a tall flight has fewer, higher steps: triangles)
+    const n = Math.ceil(rise / (rise > 1.8 ? 0.25 : 0.19)) - 1;
     const sw = Math.min(hw, 0.75);
     for (let i = 1; i <= n; i++) box(s, d, -sw, sw, deep + (i - 1) * 0.3, deep + i * 0.3, low, SILL - (rise * i) / (n + 1), stone);
     if (m === solid) break;

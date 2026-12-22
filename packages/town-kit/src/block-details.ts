@@ -6,9 +6,10 @@ import type { MeshBuilder } from './mesh-builder.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { HouseSite } from './house-details.ts';
-import { FacadeStyle } from './facade.ts';
+import { FacadeStyle, bayWidth } from './facade.ts';
 import { LocalFrame, Wall, frameBox } from './hand.ts';
 import { chance, weighted } from './house-look.ts';
+import { steps } from './parts/steps.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
 const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), CONCRETE = new Color('#a09e98');
@@ -78,12 +79,46 @@ function roofThings(m: MeshBuilder, b: GenBuilding, style: number, wall: Color) 
 /** The middle of the window bay nearest to `a` along a wall (building-material.ts draws bays `sp` wide). */
 const bayAt = (L: number, a: number, sp: number) => { const bay = L / Math.max(1, Math.floor(L / sp + 0.5)); return (Math.floor(a / bay) + 0.5) * bay; };
 
+/** A door higher than this over the ground (m) has no steps: no wall has the ground nearer (facade.ts doorEdge). */
+const HIGHEST = 3;
+
+/** A concrete ramp from the ground (`g` under the floor) up to a gate at `a`, 1 in 6. */
+function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder) {
+  if (g < -1.5) return;
+  const out = 0.4 - 6 * g, foot = g - 0.4, lo = g + 0.02, side = (s: number) => w.f.N(s * w.tu, s * w.tv, 0);
+  for (const m of new Set([w.m, solid])) {
+    const p = (s: number, y: number, o: number) => w.at(a + s * hw, y, o);
+    m.quad(p(-1, 0.02, 0), p(1, 0.02, 0), p(1, lo, out), p(-1, lo, out), CONCRETE, [0, 1, 0]);
+    m.quad(p(-1, foot, out), p(1, foot, out), p(1, lo, out), p(-1, lo, out), CONCRETE, w.n);
+    for (const s of [-1, 1]) m.quad(p(s, foot, 0), p(s, 0.02, 0), p(s, lo, out), p(s, foot, out), CONCRETE, side(s));
+  }
+}
+
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
   const style = f.style, id = b.id, walls = edges(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
   if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, chance(id, 'cop') < 0.5 ? DARK : STEEL); roofThings(m, b, style, wall); }
   const free = (e: Edge, a: number, out: number) => { const [x, , z] = e.w.at(a, 0, out); return !site.taken?.(x, z); };
   const rise = (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; };
   const door = walls.find((e) => e.i === f.doorEdge);
+
+  /** Steps from the ground up to a door at `a`: a landing, with a rail at its sides when it is high, and a flight out from it. */
+  const up = (e: Edge, a: number) => {
+    const g = Math.min(0, rise(e, a)), hw = 1.2;
+    if (g < -HIGHEST) return;
+    for (const s of new Set([m, solid])) {
+      e.w.block(a - hw, a + hw, g - 0.4, 0.02, 0, 0.8, CONCRETE, s);
+      steps(e.w, a - hw, a + hw, g, 0.02, CONCRETE, 0.3, 0.18, 0.8, 0.4, s);
+      if (g < -0.6) for (const x of [a - hw + 0.05, a + hw - 0.05]) {
+        e.w.block(x - 0.025, x + 0.025, 0.9, 0.96, 0, 1.08, STEEL, s);
+        for (const o of [0.1, 1.03]) e.w.block(x - 0.025, x + 0.025, 0.02, 0.9, o - 0.025, o + 0.025, STEEL, s);
+      }
+    }
+  };
+  // the door the shader draws, where it stands over the ground (the flats' are below, all alike)
+  if (door && !bare && style !== FacadeStyle.Apartments) {
+    const a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)), g = style === FacadeStyle.Garage || style === FacadeStyle.Shed ? 0 : rise(door, a);
+    if (g < -0.15 && free(door, a, 1.4)) { if (style === FacadeStyle.Industrial) ramp(door.w, a, 2.1, g, solid); else up(door, a); }
+  }
 
   if (style === FacadeStyle.Apartments) {
     const levels = Math.round(top / f.levelHeight), lh = f.levelHeight;
@@ -102,10 +137,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
           w.pane(a + 0.04, a + 0.85, 0.1, 2.35, 0.07, 0.35);
         }
         w.block(a - 1.4, a + 1.4, 2.62, 2.78, 0, 1.3, chance(id, 'canopy') < 0.5 ? DARK : CONCRETE);
-        const g = rise(door, a);
-        const n = Math.max(1, Math.ceil(-g / 0.18));
-        if (g > -1.6 && g < 0.1) for (const s of new Set([m, solid]))
-          for (let k = 0; k < n; k++) w.block(a - 1.2, a + 1.2, g - 0.4, 0.02 - (k * Math.max(0, -g)) / n, 0, 1.1 + k * 0.3, CONCRETE, s);
+        if (rise(door, a) < 0.1) up(door, a);
       }
     }
     // balconies, in stacks, on the other long sides (or over the entrances' wall, between the doors)
@@ -146,7 +178,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
     }
   } else if ((style === FacadeStyle.Office || style === FacadeStyle.Shop) && door && !bare) {
     // a canopy over the entrance, on posts
-    const sp = style === FacadeStyle.Office ? 3.2 : 2.8, a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), sp), hw = Math.min(2.6, a - 0.2, door.L - a - 0.2);
+    const a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)), hw = Math.min(2.6, a - 0.2, door.L - a - 0.2);
     if (hw > 1.2 && top > 3.2 && free(door, a, 2.4) && free(door, a - hw, 2.2) && free(door, a + hw, 2.2)) {
       const y = Math.min(2.95, top - 0.4);
       door.w.block(a - hw, a + hw, y, y + 0.24, 0, 2.2, chance(id, 'canopy') < 0.5 ? DARK : LIGHT);

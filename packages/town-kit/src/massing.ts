@@ -10,7 +10,7 @@ import { roofParts } from './wings.ts';
 import { addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour } from './block-details.ts';
-import { addHouseDetails, type HouseSite } from './house-details.ts';
+import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { FacadeStyle, facadeStyle, facadeLevels, buildingSeed, doorEdge as pickDoorEdge } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
 
@@ -130,6 +130,8 @@ export type BuildingOptions = {
   street?: XZ;
   /** whether something stands at a point outside, so the door can't open there */
   taken?: (x: number, z: number) => boolean;
+  /** the ground's height: the front door keeps off a wall it would hang high up on */
+  groundAt?: (x: number, z: number) => number;
   /** explicit front-door edge index into the footprint (-1: no door) */
   doorEdge?: number;
   /** door position along the door edge, 0..1 (default: deterministic 0.35..0.65) */
@@ -142,7 +144,7 @@ export type BuildingOptions = {
    * Where the things on a house go (chimney, porch, dormers; house-details.ts): drawn in `m`, with
    * what you can bump into in `solid` too (the same builder: all of it solid). Left out: no things.
    */
-  details?: { solid: MeshBuilder; site?: HouseSite; /** no porch: something else is at the door */ bare?: boolean };
+  details?: { solid: MeshBuilder; site?: HouseSite; /** no steps or porch at a door that stands here: something else does (a shop's own front) */ bare?: (x: number, z: number) => boolean };
   /** how far walls extend below base (default 0.6) */
   sink?: number;
 };
@@ -160,10 +162,12 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   const street: XZ | undefined = b.front !== undefined
     ? [b.obb.cx + 40 * Math.sin((b.front * Math.PI) / 180), b.obb.cz - 40 * Math.cos((b.front * Math.PI) / 180)]
     : opts.street;
+  // (a front that was seen stays where it was seen)
+  const groundAt = b.front === undefined ? opts.groundAt ?? opts.details?.site?.groundAt : undefined;
   return {
     style: withCode(style, code), base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
-    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, street, opts.taken ?? opts.details?.site?.taken),
+    doorEdge: opts.doorEdge ?? pickDoorEdge(b.footprint, street, opts.taken ?? opts.details?.site?.taken, groundAt && ((x, z) => b.base - groundAt(x, z))),
     // under a frontispiece or a balcony as seen, the door is in the middle bay (just short of the
     // middle: with an even number of bays the shader's float32 and this would pick different ones)
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : b.front !== undefined && (b.dormer === 'frontis' || b.porch === 'balcony' || b.roof.shape === 'gambrel' && !!b.dormers) ? 0.499 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
@@ -225,10 +229,13 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const inner = fac && { ...fac, doorEdge: -1 };
   for (const h of b.holes ?? []) addWalls(m, h, y0, y1, wall, true, inner);
   if (opts.noRoof) return;
-  if (opts.details && !house && fac) addBlockDetails(m, opts.details.solid, b, fac, wall, opts.details.site, opts.details.bare);
+  const at = opts.details?.bare && fac && frontDoor(b, fac), bare = !!at && !!opts.details?.bare?.(at.x, at.z);
+  if (opts.details && !house && fac) addBlockDetails(m, opts.details.solid, b, fac, wall, opts.details.site, bare);
   const shape = b.roof.shape;
   const boxy = b.rect >= 0.72 && b.roof.height > 0;
   const details = opts.details;
+  /** chimney, dormers, downpipes (on the roof's `parts`), and the steps and porch at the door */
+  const things = (parts: RoofPart[] | null) => { if (details && house && fac) addHouseDetails(m, details.solid, b, house, parts, bare ? { ...fac, doorEdge: -1 } : fac, details.site); };
   const addPitched = (parts: RoofPart[]) => {
     const small = fac && (fac.style === FacadeStyle.Garage || fac.style === FacadeStyle.Shed);
     const trim = house?.trim ?? (small ? WHITE : wall.clone().multiplyScalar(0.85));
@@ -237,7 +244,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
       roof, wall, trim, over: small ? 0.22 : 0.4, gableOver: b.row ? 0.04 : small ? 0.2 : 0.35, gutter: house ? house.trim : null,
       gambrel: shape === 'gambrel' && b.roofSeen,
     }, fac);
-    if (details && house && fac) addHouseDetails(m, details.solid, b, house, parts, details.bare ? { ...fac, doorEdge: -1 } : fac, details.site);
+    things(parts);
   };
   const wings = !boxy && shape !== 'flat' ? roofParts(b) : null;
   if (wings) addPitched(wings);
@@ -246,11 +253,13 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   } else if ((shape === 'hipped' || shape === 'mansard') && boxy) {
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, wall);
     addBoxRoof(m, b, y1, roof, wall, true, fac);
-    // a home whose hip was seen (looks.ts) keeps its chimney, downpipes and porch
-    if (details && house && fac && b.roofSeen) addHouseDetails(m, details.solid, b, house, [box(b)], details.bare ? { ...fac, doorEdge: -1 } : fac, details.site);
+    // a home whose hip was seen (looks.ts) keeps its chimney and downpipes too
+    things(b.roofSeen ? [box(b)] : null);
   } else if (shape === 'pyramidal' && b.roof.height > 0) {
     addPyramidRoof(m, b.footprint, y1, b.roof.height, roof);
+    things(null);
   } else {
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, roof);
+    things(null);
   }
 }
