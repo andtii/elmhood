@@ -94,8 +94,19 @@ everything else here. Numbers only: no names, addresses or chat text. Nothing of
   run out, the processor is held back in over 20 % of a minute's periods, two ticks are over 100 ms
   apart, or a source has failed 3 times in a row. The 20 % and the 3 are guesses, to be set from real days.
 
+## The page
+
+A menu down the left side: Översikt, Spelare (I stan nu, Sök, Avstängda), Ordning (Anmälningar, Lappar), Servern
+(Läget nu, Belastningstest), Dev (Tavlan, Epics, Pull requests) and Team (Personal, Logg). From 700 to 1100 px it is a
+rail of icons whose sub-menus fly out, and on a phone a bar at the bottom and a drawer. Each page has an address
+(`/admin/#lappar`; `apps/client/src/admin/pages.ts`), so back, reload and links work. A moderator's menu lacks what
+only admins have; the server refuses it too.
+
+Light or dark follows the device, until the switch at the foot of the menu says one of them (kept on that device).
+Every colour is a variable in `admin.css`, one value for each.
+
 ## Dev
 
-For admins only: the project's develop board (GitHub issues, epics, assigning, Claude), as its own
-tab. `/admin/#dev` opens it and `/admin/#dev/12` opens issue 12 on it, as the mail and the banner in
+For admins only: the project's develop board (GitHub issues, epics, assigning, Claude), in the menu
+under Dev. `/admin/#dev` opens the board and `/admin/#dev/12` opens issue 12 on it, as the mail and the banner in
 the game do. Design: `docs/design/develop.md`.

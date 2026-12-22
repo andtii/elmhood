@@ -1,36 +1,26 @@
 // "Anmälningar" on the admin page: what players have reported, the newest first, from
 // /api/admin/reports (packages/protocol/src/report.ts). For moderators and admins; kept a year.
-import { component } from 'sigx';
-import { REASONS, REPORTS_ADMIN_PATH, type ReportShown } from '@elmhood/protocol';
-import { call, type Got } from './api.ts';
+import { REASONS, type ReportShown } from '@elmhood/protocol';
+import { clock, upper, dayOf, when } from './when.ts';
 
-const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const why = (r: ReportShown['reason']) => REASONS.find((x) => x.value === r)?.label ?? r;
+export const whyOf = (r: ReportShown['reason']) => REASONS.find((x) => x.value === r)?.label ?? r;
 /** A player as staff see them: the name, else (gone) the public id. */
-const who = (name: string, pid: string | null) => (pid ? (name ? <><b>{name}</b> ({pid})</> : <b>{pid}</b>) : <b>(borttaget konto)</b>);
+export const nameOf = (name: string, pid: string | null) => (pid ? name || pid : '(borttaget konto)');
 
-export const Reports = component<{ lost: (r: Got<unknown>) => void }>((ctx) => {
-    const ui = ctx.signal({ list: null as ReportShown[] | null, error: '' });
-    void (async () => {
-        const r = await call<{ reports: ReportShown[] }>(REPORTS_ADMIN_PATH);
-        if (r.data) ui.list = r.data.reports;
-        else if (r.code === 'sign-in' || r.status === 403) ctx.props.lost(r);
-        else ui.error = r.error;
-    })();
-    return () => {
-        if (ui.error) return <p class="ad-error" role="alert">{ui.error}</p>;
-        if (!ui.list) return <p class="ad-none">Hämtar…</p>;
-        if (!ui.list.length) return <p class="ad-none">Inga anmälningar.</p>;
-        return (
-            <ul class="ad-list">{ui.list.map((r) => (
-                <li class="ad-item" key={r.id}>
-                    <div class="ad-who">
-                        <span>{who(r.reporterName, r.reporter)} anmälde {who(r.targetName, r.target)}: {why(r.reason)}</span>
-                        <small>{day.format(r.at * 1000)}{r.nearby.length ? ` · ${r.nearby.length} till var nära: ${r.nearby.join(', ')}` : ''}</small>
-                        {r.note && <p class="ad-text">{r.note}</p>}
-                    </div>
-                </li>
-            ))}</ul>
-        );
-    };
-});
+export function reports(list: ReportShown[], find: (pid: string) => void) {
+    if (!list.length) return <section class="ad-card"><p class="ad-none">Inga anmälningar.</p></section>;
+    const now = Date.now(), today = (r: ReportShown) => dayOf(r.at * 1000, now) === 'i dag';
+    const item = (r: ReportShown) => (
+        <li class="ad-card ad-item" key={r.id}>
+            <div>
+                <p class="ad-title"><b>{nameOf(r.targetName, r.target)}</b><span class="ad-tag">{whyOf(r.reason)}</span></p>
+                {r.note && <p class="ad-text">{r.note}</p>}
+                <p class="ad-sub-text">Anmäld av {nameOf(r.reporterName, r.reporter)}, {today(r) ? `kl. ${clock(r.at * 1000)}` : when(r.at * 1000, now)}. {r.nearby.length ? '' : 'Ingen annan var nära.'}</p>
+                {r.nearby.length > 0 && <details class="ad-sub-text"><summary>{r.nearby.length} till var nära</summary><p>{r.nearby.map((pid, i) => <>{i ? ', ' : ''}<button class="ad-link" onClick={() => find(pid)}>{pid}</button></>)}</p></details>}
+            </div>
+            <button class="ad-btn" onClick={() => find(r.target)}>Visa spelaren</button>
+        </li>
+    );
+    const part = (title: string, some: ReportShown[]) => some.length ? <section class="ad-part"><h2>{upper(title)}</h2><ul class="ad-list">{some.map(item)}</ul></section> : null;
+    return <>{part('i dag', list.filter(today))}{part('tidigare', list.filter((r) => !today(r)))}</>;
+}

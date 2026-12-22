@@ -47,6 +47,9 @@ importers:
       '@fontsource/nunito':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/schibsted-grotesk':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@sigx/three':
         specifier: ^0.1.0
         version: 0.1.0(@sigx/reactivity@1.0.1)(@sigx/runtime-core@1.0.1(@sigx/reactivity@1.0.1))(@sigx/runtime-dom@1.0.1(@sigx/reactivity@1.0.1)(@sigx/runtime-core@1.0.1(@sigx/reactivity@1.0.1)))(@types/three@0.187.0)(three@0.187.0)
@@ -386,6 +389,9 @@ packages:
 
   '@fontsource/nunito@5.3.1':
     resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
+
+  '@fontsource/schibsted-grotesk@5.3.1':
+    resolution: {integrity: sha512-YrQIiSMt6wiMdAnYQo/rQaYHH/M7iVbM/or4V52pIVX4Ee+0gEUCEQH0ypVcr6mbzeBa9cDVuXFu4N2vJwpfJw==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -1872,6 +1878,8 @@ snapshots:
   '@fontsource/fredoka@5.3.1': {}
 
   '@fontsource/nunito@5.3.1': {}
+
+  '@fontsource/schibsted-grotesk@5.3.1': {}
 
   '@hexagon/base64@1.1.28': {}
 

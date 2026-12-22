@@ -12,7 +12,7 @@ Asked for by the owner in December 2026: a board of our own, like a simple Jira 
 
 ## Epics
 
-Epics are not in the columns: they stand in a row of their own above the board, purple and sparkling (a slow shimmer and a few twinkles; still for those who ask for less motion). Each shows how many of its checklist's goals are ticked and how many of its issues are done; "Visa dess issues" filters the board to them.
+Epics are not in the columns: they stand in a row of their own above the board, each with a purple line for how far it has come (its checklist's goals, else its issues) and how many issues and pull requests it has. Pressing one shows only its issues; pressing it again shows all. The page **Epics** has them whole: goals to tick, issues and pull requests, and new stories and bugs in them. The page **Pull requests** has the open ones, those without an epic first.
 
 - **Tying an issue to an epic:** choose the epic on the card, or make the issue in the epic ("+ Story i epicen", "+ Bugg i epicen"). It writes the line `Del av #n` first in the issue's text, so GitHub stays the state. A card in an epic carries the epic's name as a purple label, and the board can be filtered by epic (or "Utan epic").
 - **An epic opened** shows its description, its checklist (the plan, or its definition of done: the `- [ ]` lines of its text, under "### Klart när"), ticked right there, and its issues.
@@ -48,7 +48,7 @@ A fine-grained token for this repository only, with **Issues: read and write** a
 
 ## Who gets in
 
-- The board is the tab **Dev** of the admin page (`/admin/#dev`, a card `#dev/12`), after the owner asked for it there in December 2026 instead of a page of its own: the same sign-in, menu and design as the other tabs. Only admins have the tab; moderators don't.
+- The board is **Dev** in the admin page's menu (`/admin/#dev`, a card `#dev/12`), after the owner asked for it there in December 2026 instead of a page of its own: the same sign-in, menu and design as the other tabs. Only admins have the tab; moderators don't.
 - Every call under `/api/develop` wants an admin signed in **with a passkey** within the last 12 hours (as `/api/admin`, `staffOf` in admin.ts): a moderator, a stolen mailbox or an old session gets nothing. Changes must come from the same site as JSON.
 - `/api/develop/mine` and `/seen` are asked by the game for whoever plays: they answer an admin about their own assignments, and everybody else an empty list or a refusal.
 - Mail has the title escaped; the issue's text is shown as plain text, never as HTML.

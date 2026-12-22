@@ -59,20 +59,20 @@ export const Setup = component<{ done: () => void }>((ctx) => {
                     <input type="email" name="email" autoComplete="email" required placeholder="Din e-postadress" aria-label="Din e-postadress" value={ui.email} onInput={(e: Event) => { ui.email = (e.target as HTMLInputElement).value; }} />
                     <label class="ad-tick"><input type="checkbox" name="age" required checked={ui.age} onChange={(e: Event) => { ui.age = (e.target as HTMLInputElement).checked; }} /><span>Jag har fyllt 13 år</span></label>
                 </>}
-                <div class="ad-row"><button class="ad-btn yellow" type="submit" disabled={ui.busy}>Skicka en kod</button></div>
+                <div class="ad-row"><button class="ad-btn main" type="submit" disabled={ui.busy}>Skicka en kod</button></div>
             </form>}
             {ui.step === 'code' && <form class="ad-form" onSubmit={(e: Event) => { e.preventDefault(); check(); }}>
                 <label>Koden vi skickade till {ui.to}
                     <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_DIGITS + 1} required value={ui.code}
                         onInput={(e: Event) => { ui.code = (e.target as HTMLInputElement).value; if (ui.code.replace(/\D/g, '').length === CODE_DIGITS) check(); }} />
                 </label>
-                <div class="ad-row"><button class="ad-btn yellow" type="submit" disabled={ui.busy}>Fortsätt</button><button class="ad-btn" type="button" onClick={() => { ui.step = 'mail'; ui.error = ''; }}>Ny kod</button></div>
+                <div class="ad-row"><button class="ad-btn main" type="submit" disabled={ui.busy}>Fortsätt</button><button class="ad-btn" type="button" onClick={() => { ui.step = 'mail'; ui.error = ''; }}>Ny kod</button></div>
             </form>}
             {/* a tap of its own: Safari makes no passkey without one */}
             {ui.step === 'make' && <>
                 <p>Den sparas på den här enheten, {ui.info?.name}, och du loggar in med Face ID, fingeravtryck eller skärmlåset.</p>
                 <div class="ad-row">
-                    <button class="ad-btn yellow" disabled={ui.busy} onClick={() => make(false)}>Skapa passkey</button>
+                    <button class="ad-btn main" disabled={ui.busy} onClick={() => make(false)}>Skapa passkey</button>
                     {ui.refused && <button class="ad-btn" disabled={ui.busy} onClick={() => make(true)}>Spara på en annan enhet</button>}
                 </div>
                 {ui.refused && passkeyHelp() && <p>{passkeyHelp()}</p>}
