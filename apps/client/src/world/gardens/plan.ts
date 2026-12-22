@@ -7,6 +7,8 @@ import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut } from './ways.ts';
 import { openFences, wayIn } from './wayIn.ts';
+import { DRIVE } from '../ground/carriageway.ts';
+import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 
@@ -91,7 +93,7 @@ const small = (b: GenBuilding) => !isHouse(b) && b.area < 70 && /shed|garage|car
 export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t)): Garden[] {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id));
-    const out: Garden[] = [];
+    const out: Garden[] = [], sides = new StreetSides(t, DRIVE);
 
     for (const b of houses) {
         const c: XZ = [b.obb.cx, b.obb.cz], near = site.near(c[0], c[1], 45);
@@ -190,6 +192,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         // the hedge or fence
         const st = r('fence');
         const style: Omit<GardenFence, 'pts'> | null = st < 0.4 ? { kind: 'hedge', h: 1 + 0.6 * r('high'), v: r('fv') } : st < 0.68 ? { kind: 'fence', h: 0.9 + 0.2 * r('high'), v: r('fv') } : st < 0.74 ? { kind: 'wall', h: 0.55, v: r('fv') } : null;
+        const pavements = sides.near([c[0] - 45, c[1] - 45, c[0] + 45, c[1] + 45]), thick = style ? halfThick(style) : 0;
         if (style) for (let i = 0; i < ring.length; i++) {
             const tag = tags[i], other = houses.find((o) => o.id === tag);
             if (other && other.id < b.id && chance(other.id, 'fence') < 0.74) continue; // the neighbour's
@@ -199,7 +202,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], s = mx * -uz + mz * ux > 0 ? -1 : 1; // inwards
             const at = (k: number): XZ => [p[0] + ux * L * k - uz * s * 0.35, p[1] + uz * L * k + ux * s * 0.35];
             // (the cheapest questions first)
-            const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w) && !near.atPoint(x, z, 0.7) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6)
+            const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w) && !near.atPoint(x, z, 0.7) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6) && !pavements.into(x, z, thick)
                 && !MARGIN.some(([dx, dz]) => near.inHouse(x + dx, z + dz)) && !near.onArea(x, z);
             let run: XZ[] = [];
             const flush = () => { if (run.length > 7) g.fences.push({ ...style, pts: [run[0], run[run.length - 1]] }); run = []; };

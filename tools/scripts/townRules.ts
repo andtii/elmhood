@@ -2,7 +2,8 @@
 // ground the client draws from it. Pure; numbers in, faults out. How a street is laid, how high the
 // ground is and how far things are apart come from packages/protocol, never from here.
 import { inRing } from '../../packages/protocol/src/ring.ts';
-import { lineDist, nearestOnSeg, segSegDist, segsCross } from '../../packages/protocol/src/segment.ts';
+import { lineDist, nearestOnSeg, segSegDist } from '../../packages/protocol/src/segment.ts';
+import { segMeet } from '../../packages/protocol/src/segMeet.ts';
 import { GRAVEL_SURFACES, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { STREET, type XZ } from '../../packages/protocol/src/street.ts';
 
@@ -392,9 +393,9 @@ export function overPaths(tile: string, bounds: { minX: number; maxX: number; mi
     const out: Fault[] = [];
     for (const r of paths) for (let i = 1; i < r.pts.length; i++) for (let j = 1; j < pts.length; j++) {
         const [a, b, c, d] = [r.pts[i - 1]!, r.pts[i]!, pts[j - 1]!, pts[j]!];
-        if (!segsCross(a, b, c, d)) continue;
-        const ux = b[0] - a[0], uz = b[1] - a[1], vx = d[0] - c[0], vz = d[1] - c[1], t = ((c[0] - a[0]) * vz - (c[1] - a[1]) * vx) / (ux * vz - uz * vx);
-        const x = a[0] + ux * t, z = a[1] + uz * t;
+        const at = segMeet(a, b, c, d);
+        if (!at) continue;
+        const [x, z] = at;
         if (x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ) out.push({ kind: 'over-path', tile, x, z, size: 1, what: `${name} across a ${r.kind}` });
     }
     return out;

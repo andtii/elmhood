@@ -6,14 +6,12 @@ import { distToLine } from '../nature/clearings.ts';
 import { TRACK_CLEAR, type Site } from '../site.ts';
 import { SOLID } from './models.ts';
 import type { Garden, GardenFence, Thing } from './plan.ts';
+import { halfThick } from '../../../../../packages/protocol/src/barriersOff.ts';
 
 /** The grid (m), how wide a body is with some room (its radius, m), and how far off the street may be (m). */
 const CELL = 0.3, BODY = 0.36, FAR = 45;
 /** Half a trampoline and a body beside it (m). */
 export const BESIDE = 1.3 + BODY;
-
-/** Half a barrier's thickness as barrierGeo.ts makes it solid (m). */
-const thick = (kind: string, h: number) => (kind === 'hedge' ? Math.min(0.6, 0.3 + h * 0.15) : kind === 'fence' ? 0.08 : 0.2);
 
 /** Whether (x, z) is within `r` of the box a thing is solid as. */
 function atThing(t: Thing, x: number, z: number, r: number) {
@@ -50,8 +48,8 @@ export function wayIn(site: Site, bounds: GenTile['bounds'], gardens: readonly G
     };
     const line = (pts: readonly XZ[], r: number, k: 1 | 2, to = kind) => { for (let i = 0; i + 1 < pts.length; i++) stretch(pts[i]!, pts[i + 1]!, r, k, to); };
     for (const { it } of near.roads) line(it.pts, it.width / 2, 1, street);
-    for (const f of fences) line(f.pts, thick(f.kind, f.h) + BODY, 1);
-    for (const { it } of near.barriers) line(it.pts, thick(it.kind, it.h) + BODY, 2);
+    for (const f of fences) line(f.pts, halfThick(f) + BODY, 1);
+    for (const { it } of near.barriers) line(it.pts, halfThick(it) + BODY, 2);
     // (nobody is led over the railway)
     for (const { it } of near.rails) line(it.pts, TRACK_CLEAR - 1, 2);
     for (const { it } of near.points) stretch(it, it, BODY + 0.2, 2, kind);

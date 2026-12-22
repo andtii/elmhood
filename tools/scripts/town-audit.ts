@@ -14,6 +14,7 @@ import { MeshBuilder, addBuilding, applyLooks, buildingFacade, facadeStyle, fron
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
+import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
 import { edgeDist, lineDist, outsideDist } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
@@ -43,7 +44,7 @@ function tileOf(id: string): Tile | null {
     if (t) {
         const hand = new Set(t.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
         const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
-        v = { t: { ...t, buildings: refineBuildings(applyLooks(t.buildings, looks), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
+        v = { t: { ...t, ...(t.barriers ? { barriers: barriersOff(t, DRIVE) } : {}), buildings: refineBuildings(applyLooks(t.buildings, looks), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
     } else v = null;
     held.set(id, v);
     return v;

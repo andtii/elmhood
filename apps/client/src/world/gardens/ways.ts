@@ -4,6 +4,8 @@
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { TRACK_CLEAR, type Site } from '../site.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
+import { segMeet } from '../../../../../packages/protocol/src/segMeet.ts';
+import type { Gap } from '../nature/gaps.ts';
 import type { Garden, Strip } from './plan.ts';
 
 /** No way goes farther than this beyond its plot (m). */
@@ -11,13 +13,15 @@ export const REACH = 24;
 const STEP = 0.4;
 /** Where no way goes. */
 const SHUT = /^(water|pitch|cemetery|platform|railway)$/;
+/** A way goes through a hedge, a fence or a wall on the map that it meets across (m of it): it has an opening there. */
+const THROUGH = 1.6, OPENS = /^(hedge|fence|wall)$/;
 /** A way runs this far in under the street's edge, so no grass shows between (m); it is cut away there (ground/layers.ts). */
 const UNDER = 0.4;
 
 export type Way = Strip[] | 'hedge' | null;
 
-/** The strip `s` with what takes it to a street; 'hedge' when a hedge or fence on the map stands in its
- *  way (it ends there, as at a gate), null when there is no way. */
+/** The strip `s` with what takes it to a street; 'hedge' when something on the map it can't go through (a guard rail, a
+ *  hedge along its way) stands in it, and it ends there; null when there is no way. */
 export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others: readonly XZ[][]): Way {
     const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, on: XZ = [(s.b[0] - s.a[0]) / l, (s.b[1] - s.a[1]) / l], half = s.w / 2;
     let hedge = false;
@@ -29,11 +33,13 @@ export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others
     /** Where a way from the plot's edge towards `u` comes to a street, or null. */
     const go = (u: XZ, far: number): XZ | null => {
         const across = [0, half, -half];
+        let through = 0;
         for (let d = 0; d <= far; d += STEP) {
             const p: XZ = [s.b[0] + u[0] * d, s.b[1] + u[1] * d];
             if (p[0] < bounds.minX || p[0] > bounds.maxX || p[1] < bounds.minZ || p[1] > bounds.maxZ) return edge(u);
             if (site.onPaving(p[0], p[1])) return [p[0] + u[0] * UNDER, p[1] + u[1] * UNDER];
-            if (site.atBarrier(p[0], p[1], 0.4)) { hedge = true; return null; }
+            if (!site.atBarrier(p[0], p[1], 0.4)) through = 0;
+            else if ((through += STEP) > THROUGH || site.atBarrier(p[0], p[1], 0.4, OPENS)) { hedge = true; return null; }
             if (site.onTrack(p[0], p[1], TRACK_CLEAR) || site.atPoint(p[0], p[1], half + 0.2)) return null;
             for (const o of across) {
                 const x = p[0] - u[1] * o, z = p[1] + u[0] * o;
@@ -52,6 +58,16 @@ export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others
         if (bent) return [s, { ...s, a: s.b, b: bent }];
     }
     return hedge ? 'hedge' : null;
+}
+
+/** The openings in the map's hedges, fences and walls where the gardens' ways go through them (nature/gaps.ts). */
+export function openings(gardens: readonly Pick<Garden, 'strips'>[], barriers: readonly { kind: string; pts: readonly XZ[] }[]): Gap[] {
+    const out: Gap[] = [];
+    for (const b of barriers) if (OPENS.test(b.kind)) for (let i = 1; i < b.pts.length; i++) for (const g of gardens) for (const s of g.strips) {
+        const at = segMeet(s.a, s.b, b.pts[i - 1]!, b.pts[i]!);
+        if (at) out.push({ x: at[0], z: at[1], r: s.w / 2 + 0.25 });
+    }
+    return out;
 }
 
 /** Every garden's ways to the street; one that has nowhere to go goes, a drive with its car. */

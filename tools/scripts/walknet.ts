@@ -23,6 +23,8 @@ import { isHouse } from '../../packages/town-kit/src/house-look.ts';
 import type { NetJson, Place, PlaceKind } from '../../packages/walk/src/net.ts';
 import { almhultTileIds, townTileIds } from '../pipeline/src/town-tiles.ts';
 import { withBenches, type TileBench } from '../../apps/client/src/world/props/tileBenches.ts';
+import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
+import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import { nearestOnSeg, segSegDist, segsCross } from '../../packages/protocol/src/segment.ts';
 
@@ -51,12 +53,12 @@ export type Roads = { nodes: RoadsNode[]; edges: RoadsEdge[] };
 export type NetTile = {
     id: string;
     areas: { kind: string; ring: XZ[]; holes?: XZ[][] }[];
-    roads: { edge: string; pts: XZ[]; h?: number[] }[];
+    roads: { edge: string; kind: string; width: number; pts: XZ[]; surface?: string; sidewalk?: string; h?: number[]; bridge?: boolean; tunnel?: boolean }[];
     rails: { pts: XZ[] }[];
     buildings: { id: string; kind: string; name?: string; footprint: XZ[]; area: number; levels: number }[];
     trees: [number, number, number, string?][];
     props: { id: string; kind: string; p: XZ; a?: number }[];
-    barriers?: { pts: XZ[] }[];
+    barriers?: { kind: string; h: number; pts: XZ[] }[];
     /** road signs (streets.gen.json) */
     signs?: { p: XZ }[];
     /** what else stands in the street (streets.gen.json) */
@@ -190,7 +192,7 @@ export function buildWalkNet(roads: Roads, tiles: NetTile[], town_: TownPlace[],
             if (a.kind === 'platform') addRing(platforms, { id: '', ring: a.ring });
             if (BUILT_UP_LAND.has(a.kind)) addRing(builtUp, { id: '', ring: a.ring });
         }
-        for (const f of t.barriers ?? []) for (let i = 0; i + 1 < f.pts.length; i++) addLine(fences, { a: f.pts[i], b: f.pts[i + 1] });
+        for (const f of barriersOff(t, DRIVE)) for (let i = 0; i + 1 < f.pts.length; i++) addLine(fences, { a: f.pts[i], b: f.pts[i + 1] });
         for (const r of t.rails) for (let i = 0; i + 1 < r.pts.length; i++) addLine(rails, { a: r.pts[i], b: r.pts[i + 1] });
         for (const [x, z] of t.trees) posts.add([x, z], x, z, x, z);
         for (const p of t.props) if (!/crossing|zebra|_|school|bank|clinic|dentist|library|police|pharmacy/.test(p.kind) || p.kind === 'waste_basket' || p.kind === 'bus_stop') posts.add(p.p, p.p[0], p.p[1], p.p[0], p.p[1]);

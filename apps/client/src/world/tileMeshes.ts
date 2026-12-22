@@ -11,6 +11,7 @@ import { buildBarriers } from './nature/barriers.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import type { Cut } from './ground/surf.ts';
 import type { Gap } from './nature/gaps.ts';
+import { openings } from './gardens/ways.ts';
 import { drawGardens, withGardens } from './gardens/gardens.ts';
 import { places } from '../places/store.ts';
 import { buildProps } from './props/furniture.ts';
@@ -113,7 +114,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         part(() => buildTrees(t, trees)),
         // its lakes' water (water/townMesh.ts)
         part(() => buildTownWater(t.id)),
-        part(() => buildBarriers(t, gaps)),
+        part(() => buildBarriers(t, [...gaps, ...openings(gardens, t.barriers ?? [])])),
         part(() => buildProps(t, streets?.signs, streets?.things, work.stands, work.tops)),
         ...inSteps(function* () { const tracks = tracksOf(t.id, t.tx, t.ty); return tracks && (yield* railTile(t, tracks)); }, 12),
         part(() => drawGardens(t, work.garden)),
