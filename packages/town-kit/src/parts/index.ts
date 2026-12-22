@@ -32,6 +32,7 @@ export * from './gutter.ts';
 export * from './hip-roof.ts';
 export * from './lathe.ts';
 export * from './lattice-rail.ts';
+export * from './lowest-round.ts';
 export * from './mansard-face.ts';
 export * from './mansard.ts';
 export * from './outbuilding.ts';
