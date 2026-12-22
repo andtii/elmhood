@@ -9,6 +9,7 @@ import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
 import { checkOrder, checkToken } from "../src/token";
 import { mint } from "./token.test";
+import { received, soon } from "./wait";
 
 export const KEY = "orders-test-key-0123456789";
 // the same key and order as VECTOR_KEY / VECTOR_ORDER in packages/protocol/src/jointoken.test.ts
@@ -43,9 +44,10 @@ export async function hello(ws: WebSocket, pid: string): Promise<string> {
 /** The next thing said that isn't a snapshot. */
 async function heard(ws: WebSocket): Promise<string> {
   let i = 0;
+  const by = soon();
   while (i < 200) {
     try {
-      const m = await ws.receive();
+      const m = await received(ws, by, "a welcome, an error or the end");
       if (m == null) {
         return "closed";
       }
@@ -57,7 +59,7 @@ async function heard(ws: WebSocket): Promise<string> {
         return `${msg.code ?? ""} ${msg.message}`;
       }
     } catch (e) {
-      return "closed";
+      return performance.now() < by ? "closed" : "nothing";
     }
     i++;
   }

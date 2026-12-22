@@ -8,6 +8,7 @@ import { loadTraffic, loadAreaTraffic, findTown } from "../src/traffic";
 import { mix } from "../../packages/traffic/src/motion";
 import { gridSummary } from "../../packages/traffic/src/testTown";
 import { Spot } from "../../packages/traffic/src/sim";
+import { received, soon } from "./wait";
 
 export function test_route_hash_is_the_clients() {
   // the same numbers as packages/traffic/src/traffic.test.ts
@@ -64,8 +65,9 @@ export async function test_a_player_gets_cars() {
   let roads = 0;
   let cars = 0;
   let i = 0;
+  const by = soon();
   while (i < 400 && cars == 0) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "cars");
     if (m == null) {
       break;
     }
@@ -115,8 +117,9 @@ export async function test_a_player_in_dio_gets_dios_cars_and_one_in_town_none_o
   let listed = 0;
   let i = 0;
   // Diö's station: only Diö's cars come, with its key
+  let by = soon();
   while (i < 600 && dio == 0) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "the town's cars");
     if (m == null) {
       break;
     }
@@ -147,8 +150,9 @@ export async function test_a_player_in_dio_gets_dios_cars_and_one_in_town_none_o
   let town = 0;
   let towns = 0;
   i = 0;
+  by = soon();
   while (i < 400 && town == 0) {
-    const m = await ws2.receive();
+    const m = await received(ws2, by, "the town's cars");
     if (m == null) {
       break;
     }

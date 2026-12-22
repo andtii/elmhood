@@ -4,12 +4,14 @@ import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
+import { received, settled, soon } from "./wait";
 
 async function join(ws: WebSocket, name: string, x: number, z: number): Promise<i64> {
   await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
   let id: i64 = -1;
+  const by = soon();
   while (id < 0) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "the welcome");
     if (m == null) {
       return -1;
     }
@@ -19,14 +21,16 @@ async function join(ws: WebSocket, name: string, x: number, z: number): Promise<
     }
   }
   await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  await settled(ws);    // the others may signal them from here on
   return id;
 }
 
 // The next message that is not a snapshot (signals and errors), or null if the socket closes.
 async function nextNonSnapshot(ws: WebSocket): Promise<ServerMessage | null> {
   let i = 0;
+  const by = soon();
   while (i < 200) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "a message that is no snapshot");
     if (m == null) {
       return null;
     }

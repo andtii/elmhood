@@ -5,6 +5,7 @@ import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
 import { delay } from "velt/time";
+import { received, settled, soon } from "./wait";
 
 async function hello(ws: WebSocket, name: string) {
   await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
@@ -17,8 +18,9 @@ async function at(ws: WebSocket, x: number, z: number) {
 // Reads messages until a snapshot arrives; returns how many entities it had.
 async function nextSnapshotSize(ws: WebSocket): Promise<i64> {
   let i = 0;
+  const by = soon();
   while (i < 50) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "a snapshot");
     if (m == null) {
       return -1;
     }
@@ -81,20 +83,7 @@ export async function test_teleport_skips_speed_check() {
   // a normal step from the new place must be accepted (no "moved too fast" error)
   await delay(200);
   await at(ann, 901, -900);
-  let errors = 0;
-  let i = 0;
-  while (i < 10) {
-    const m = await ann.receive();
-    if (m == null) {
-      break;
-    }
-    const msg = decodeServer(m.text);
-    if (msg.type === "error") {
-      errors++;
-    }
-    i++;
-  }
-  assertEq(errors, 0);
+  assertEq((await settled(ann)).join(), "");
   await ann.close();
   server.close();
 }

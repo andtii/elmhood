@@ -4,6 +4,7 @@ import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeClient, decodeServer } from "../src/protocol";
 import { cleanLook } from "../src/world";
+import { received, soon } from "./wait";
 
 export function test_hello_with_and_without_look() {
   const a = decodeClient(`{"type":"hello","name":"ann","version":2,"look":"0123450"}`);
@@ -26,8 +27,9 @@ export function test_clean_look() {
 // Reads snapshots until one tells who the entity called `name` is (a Peer); returns its look, or "?" if none comes.
 async function lookOf(ws: WebSocket, name: string): Promise<string> {
   let i = 0;
+  const by = soon();
   while (i < 60) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `who ${name} is`);
     if (m == null) {
       return "?";
     }

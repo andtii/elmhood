@@ -2,13 +2,13 @@
 // limits (the Bodies class alone), then two clients on a real server.
 import { PROTOCOL_VERSION } from "../src/protocol";
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
-import { delay } from "velt/time";
 import { Bodies, Near, Resting, idTile } from "../src/bodies";
 import { propId } from "../../packages/protocol/src/bodies";
 import type { TileCoord } from "../../packages/protocol/src/grid";
 import { Body } from "../src/protocol";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
+import { received, settled, soon } from "./wait";
 
 // body ids: tile (0, 0) index 1 and 2
 const BALL: i64 = propId(0, 0, 1) as i64;
@@ -194,13 +194,15 @@ async function hello(ws: WebSocket, name: string) {
 
 async function stand(ws: WebSocket, x: number) {
   await ws.send(JSON.stringify({ type: "state", state: { kind: "player", x, y: 140, z: -20, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  await settled(ws);    // near the ball, for the server too, before anybody kicks it
 }
 
 /** Reads messages until one of `type` arrives (skipping snapshots); returns its text, or "". */
 async function next(ws: WebSocket, type: string): Promise<string> {
   let i = 0;
+  const by = soon();
   while (i < 200) {
-    const m = await ws.receive();
+    const m = await received(ws, by, type);
     if (m == null) {
       return "";
     }
@@ -216,8 +218,9 @@ async function next(ws: WebSocket, type: string): Promise<string> {
 /** Waits for a `bodies` message about body `id` with owner `owner`; true when it came. */
 async function heard(ws: WebSocket, id: i64, owner: i64): Promise<bool> {
   let i = 0;
+  const by = soon();
   while (i < 400) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `body ${id} with owner ${owner}`);
     if (m == null) {
       return false;
     }
@@ -243,7 +246,6 @@ export async function test_two_clients_share_a_ball() {
   await hello(bo, "bo");
   await stand(ann, 10);
   await stand(bo, 14);
-  await delay(100);
   // ann kicks the ball: she owns it and streams it; bo hears it, owned by ann
   await ann.send(JSON.stringify({ type: "claim", id: BALL }));
   const own = await next(ann, "own");

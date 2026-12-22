@@ -5,6 +5,7 @@ import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, decodeClient, RosterPlayer } from "../src/protocol";
 import { delay } from "velt/time";
+import { received, soon } from "./wait";
 
 async function hello(ws: WebSocket, name: string) {
   await ws.send(JSON.stringify({ type: "hello", name, version: PROTOCOL_VERSION }));
@@ -24,8 +25,9 @@ type Heard = { rosters: i64; last: RosterPlayer[]; hidden: bool; firstAt: number
 async function listen(ws: WebSocket, ms: number): Promise<Heard> {
   const heard: Heard = { rosters: 0, last: [], hidden: false, firstAt: -1 };
   const t0 = performance.now();
+  const by = soon();
   while (performance.now() - t0 < ms) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "anything to listen to");
     if (m == null) {
       break;
     }
@@ -150,8 +152,9 @@ export async function test_kurragomma_players_are_off_the_map() {
 async function counts(ws: WebSocket, ms: number): Promise<number[]> {
   const out: number[] = [];
   const t0 = performance.now();
+  const by = soon();
   while (performance.now() - t0 < ms) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "how many are online");
     if (m == null) {
       break;
     }

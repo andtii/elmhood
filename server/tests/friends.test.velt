@@ -7,6 +7,7 @@ import { base64UrlEncode, utf8Encode } from "velt/encoding";
 import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
 import { mintKind } from "./token.test";
+import { received, soon } from "./wait";
 
 const KEY = "friends-test-key-0123456789";
 
@@ -23,8 +24,9 @@ function pass(key: string, pid: string, friends: string[], exp: number): string 
 /** The next message that is not a snapshot, roster or chats, or null when the socket closes. */
 async function next(ws: WebSocket): Promise<ServerMessage | null> {
   let i = 0;
+  const by = soon();
   while (i < 200) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "the next message that is news");
     if (m == null) {
       return null;
     }

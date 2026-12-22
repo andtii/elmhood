@@ -5,6 +5,7 @@ import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
 import { playerAdv } from "../../packages/protocol/src/adventure";
+import { received, soon } from "./wait";
 
 export function test_only_levels_go_on() {
   assertEq(playerAdv(3), 3);
@@ -23,8 +24,9 @@ async function state(ws: WebSocket, x: number, adv: number) {
 // Reads snapshots until one lists both players; returns the level of the one at x (0 for none), -1 if none comes.
 async function levelOf(ws: WebSocket, x: number): Promise<number> {
   let i = 0;
+  const by = soon();
   while (i < 60) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `a snapshot with both players, for the level at ${x}`);
     if (m == null) {
       return -1;
     }
