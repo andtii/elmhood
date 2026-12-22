@@ -164,8 +164,11 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
   add(first, alongU, known ? b.roof.height : Math.min(b.roof.height, slope * mainW * 1.15), [true, true], [0, 0]);
   if (body) out[0] = whole;
   const k = out[0].h / out[0].W;
-  for (const r of rects.slice(1)) {
-    if (Math.min(r.u1 - r.u0, r.v1 - r.v0) < (body ? 2 : 1.2)) continue; // a notch (or a home a little deeper than its row): the flat ceiling covers it
+  // (a notch, or a home a little deeper than its row: the flat ceiling covers it)
+  const waits = rects.slice(1).filter((r) => Math.min(r.u1 - r.u0, r.v1 - r.v0) >= (body ? 2 : 1.2));
+  const late = new Set<Rect>();
+  for (let put = 0; waits.length; put++) {
+    const r = waits.shift()!;
     // the roof it stands against: the one it shares the longest wall with
     let best: { p: Placed; side: 'u0' | 'u1' | 'v0' | 'v1'; o: number } | null = null;
     for (const p of placed) {
@@ -174,7 +177,18 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
       const sides = [['u0', near(r.u0, p.r.u1), ov], ['u1', near(r.u1, p.r.u0), ov], ['v0', near(r.v0, p.r.v1), ou], ['v1', near(r.v1, p.r.v0), ou]] as const;
       for (const [side, on, o] of sides) if (on && o > 0.5 && (!best || o > best.o)) best = { p, side, o };
     }
-    if (!best) return b.rect >= 0.72 || body ? [whole] : null;
+    if (!best) {
+      // a large part of a stepped house may hang on a smaller one: it waits until that has its roof
+      if (put <= waits.length) { waits.push(r); late.add(r); continue; }
+      return b.rect >= 0.72 || body ? [whole] : null;
+    }
+    put = -1;
+    // (and is then no wing of it: a gable roof of its own, which the smaller one runs into)
+    if (late.has(r)) {
+      const long = r.u1 - r.u0 >= r.v1 - r.v0;
+      add(r, long, Math.min(k * (long ? r.v1 - r.v0 : r.u1 - r.u0) / 2, out[0].h), [true, true], [0, 0]);
+      continue;
+    }
     const alongU = best.side[0] === 'u', lowEnd = best.side[1] === '0';
     const W = (alongU ? r.v1 - r.v0 : r.u1 - r.u0) / 2, p = best.p;
     const h = Math.min(k * W, p.h * 0.94);
