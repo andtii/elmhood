@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { GenTile, HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { gapsInBays } from '../../apps/client/src/world/lotWays.ts';
 import { asLoaded, type Known } from '../../apps/client/src/world/asLoaded.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { fromMiddle, townOfTile } from '../../apps/client/src/world/stream/towns.ts';
@@ -35,5 +36,7 @@ export function loadedTile(root: string, id: string, fronts?: Known['fronts']): 
     const dir = join(root, 'town/tiles', id), gen = json<GenTile>(join(dir, 'tile.gen.json'));
     if (!gen) return null;
     const known = knownOf(root, gen), hand = new Set(gen.buildings.filter((b) => known.hand(b.id)).map((b) => b.id));
-    return { t: asLoaded(gen, known.town, { ...known, fronts }), streets: json(join(dir, 'streets.gen.json')), hand, taken: known.taken, looks: known.looks };
+    const streets = json<StreetData>(join(dir, 'streets.gen.json'));
+    const t = asLoaded(gen, known.town, { ...known, fronts, streets });
+    return { t, streets: streets && gapsInBays(streets, t), hand, taken: known.taken, looks: known.looks };
 }

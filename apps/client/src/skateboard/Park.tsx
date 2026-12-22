@@ -12,10 +12,11 @@ import { component } from 'sigx';
 import { Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion, Vector3 } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
-import { useTimedFrame } from '../meter/timing.ts';
+import { timed, useTimedFrame } from '../meter/timing.ts';
 import { addLamps, lampHalos, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
+import { inSlots } from '../world/slots.ts';
 import { me } from '../state.ts';
 import { away, bikes } from '../bikes/store.ts';
 import { stance } from '../bikes/pose.ts';
@@ -30,6 +31,8 @@ import { skateSounds } from './sound.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 const NEAR = 300, DROP = 400;
+/** Boards are drawn within SEEN of the player (m), and built from AHEAD on, one a step: a rack's nine together hold a frame up for a tenth of a second. */
+const SEEN = 54, AHEAD = 110;
 const DIRT = new Color('#7a5b3c'), CONCRETE = new Color('#9d9c97'), RAMP = new Color('#b5b3ad'), SIDE = new Color('#455954'), BANK_C = new Color('#6c7344');
 const COPING = new Color('#c9ced3'), RAIL_C = new Color('#e7b52c'), LEDGE = new Color('#8f8e89'), POST_C = new Color('#4a4f57');
 const HEAD = new Color('#2b2b30'), LIGHT = new Color('#fff4d6'), STRIPE = new Color('#d9472b'), RACK_C = new Color('#2E6FB0');
@@ -217,15 +220,25 @@ export const Skateparks = component((ctx) => {
     // One instance batch per visible model, sharing the actual finish with the rider.
     const BOARDS_MAX = 60;
     const meshes = new Map<string, InstancedMesh>();
-    let warming = false;
-    const batch = (id: number) => {
+    const asked = new Set<string>();
+    let warming = false, gone = false;
+    /** A board's batch; `ahead`: it isn't in sight yet, so its model is built in a step of its own and this gives nothing. */
+    const batch = (id: number, ahead = false) => {
         const kind = boardKindOf(id), design = designOf(id), key = kind + design;
         const batchMesh = meshes.get(key);
         if (batchMesh) return batchMesh;
         const module = nearBoards();
-        if (module && !warming) { warming = true; void import('./showroom.ts').catch(() => { warming = false; }); }
-        const model = module?.boardOf(kind, design);
-        if (!model) return;
+        if (!module) return;
+        if (!warming) { warming = true; void import('./showroom.ts').catch(() => { warming = false; }); }
+        if (ahead) {
+            if (asked.has(key) || module.boardMade(kind, design)) return;
+            asked.add(key);
+            const step = (f: () => void) => () => { if (!gone) timed('skatepark', f); };
+            inSlots([step(() => { module.deckMaterial(); }), step(() => { module.boardOf(kind, design); })])
+                .catch((e) => { console.warn(e); }).finally(() => { asked.delete(key); });
+            return;
+        }
+        const model = module.boardOf(kind, design);
         const im = new InstancedMesh(model.parked, model.material, BOARDS_MAX);
         im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = `boards-${kind}`;
         meshes.set(key, im); root.add(im);
@@ -245,9 +258,11 @@ export const Skateparks = component((ctx) => {
         const inPlace = new Map<number, number>();
         for (const b of away.values()) if (!b.rider && b.slot && isBoardId(b.slot) && isBoardId(b.id)) inPlace.set(b.slot, b.id);
         for (const [id, pl] of PLACES) {
-            if (Math.hypot(pl.x - px, pl.z - pz) > 54) continue;
+            const far = Math.hypot(pl.x - px, pl.z - pz);
+            if (far > AHEAD) continue;
             const board = inPlace.get(id) ?? (away.has(id) ? 0 : id);
             if (!board) continue;
+            if (far > SEEN) { batch(board, true); continue; }
             const g = heightAt(pl.x, pl.z);
             if (g == null) continue;
             const kind = boardKindOf(board);
@@ -259,7 +274,7 @@ export const Skateparks = component((ctx) => {
         }
         // loose, on their wheels where they were left
         for (const b of away.values()) {
-            if (b.rider || b.slot || !isBoardId(b.id) || Math.hypot(b.x - px, b.z - pz) > 54) continue;
+            if (b.rider || b.slot || !isBoardId(b.id) || Math.hypot(b.x - px, b.z - pz) > SEEN) continue;
             stance(underOnPath, b.x, b.y, b.z, b.yaw, fit);
             put(b.id, b.x, fit.y, b.z, b.yaw, 0, 0);
         }
@@ -331,6 +346,7 @@ export const Skateparks = component((ctx) => {
     });
 
     ctx.onUnmounted(() => {
+        gone = true;
         showroom(null);
         for (const d of [...made.values()]) drop(d);
         for (const im of meshes.values()) im.dispose();

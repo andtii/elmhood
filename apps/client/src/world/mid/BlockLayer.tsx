@@ -17,6 +17,7 @@ import { planLevel, type Cell, type Level } from '../stream/plan.ts';
 import { blockIndex } from './blockIndex.ts';
 import { inSlots } from '../slots.ts';
 import { letGo } from '../letGo.ts';
+import { drawInView } from '../inView.ts';
 import { onRedraw } from '../redraw.ts';
 import type { MidMesh, MidOptions } from './mesh.ts';
 import { makeMid } from './midWorker.ts';
@@ -77,6 +78,7 @@ function geometryOf(m: MidMesh): BufferGeometry {
     if (m.col) g.setAttribute('color', new BufferAttribute(m.col, 3));
     g.setIndex(new BufferAttribute(m.index, 1));
     g.computeBoundingSphere();
+    g.userData.parts = m.parts;
     return g;
 }
 
@@ -122,6 +124,7 @@ export function blockLayer(spec: BlockLayerSpec) {
                     group.position.set(w.bx * w.size, 0, -(w.by + 1) * w.size);
                     const ground = new Mesh(gg, gm), solids = new Mesh(sg, sm);
                     ground.name = `${spec.name}: ground`; solids.name = `${spec.name}: solids`;
+                    drawInView(ground); drawInView(solids);
                     group.add(ground, solids);
                     group.updateMatrixWorld(true);
                     root.add(group);

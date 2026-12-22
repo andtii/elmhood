@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Color } from 'three';
-import { MeshBuilder, addBuilding, addGable, cutRects, houseLook, isHouse, refineBuildings, roofParts, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, addBuilding, addGable, applyLooks, cutRects, houseLook, isHouse, mainRects, refineBuildings, roofParts, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 
 vi.setConfig({ testTimeout: 30_000 }); // every building in town
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -44,6 +44,19 @@ describe('roofs', () => {
         expect(drawn(wing) - drawn({ ...wing, bare: undefined })).toBe(5);
         const across = roofParts(house({ footprint: [[0, 0], [14, 0], [14, 14], [9, 14], [9, 8], [0, 8]], heightSource: 'laser', rect: 0.72, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 4 } }))!;
         expect(across[1].bare).toBeUndefined();
+    });
+    it('the main roof lies over the part the laser saw it over, whichever is the largest', () => {
+        const l: XZ[] = [[0, 0], [14, 0], [14, 14], [7, 14], [7, 7.4], [0, 7.4]];
+        const at = (main?: XZ) => roofParts(house({ footprint: l, heightSource: 'laser', rect: 0.76, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 2, main } }))!.map((p) => [p.cx, p.cz].map((v) => Math.round(v * 10) / 10));
+        expect(at()).toEqual([[7, 3.7], [10.5, 10.7]]);
+        expect(at([10.5, 7])).toEqual([[10.5, 7], [3.5, 3.7]]);
+        expect(cutRects(l, undefined, [7, 3.7])).toEqual(cutRects(l));
+        expect(mainRects(l)).toHaveLength(2);
+        // a ridge seen to run the other way: the laser's part goes
+        const b = house({ footprint: l, rect: 0.76, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 2, main: [10.5, 7] } });
+        const [same, turned] = [90, 0].map((ridge) => applyLooks([b], { [b.id]: { wall: '#eeeeee', ridge } })[0]!);
+        expect(same.roof.main).toEqual([10.5, 7]);
+        expect(turned.roof.main).toBeUndefined();
     });
     it("no wing's roof reaches out past its house", () => {
         for (const t of tiles) for (const b of t.buildings) {

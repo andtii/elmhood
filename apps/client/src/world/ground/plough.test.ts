@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { KERB, LANE, OPEN, ploughed, SLUSH, TRACK } from './plough.ts';
+import { CLEARED, GRAVEL, KERB, LANE, OPEN, isCleared, lying, ploughed, SLUSH, TRACK } from './plough.ts';
+
+describe('what is cleared or driven', () => {
+    it('says itself how much may lie, past any distance to an edge', () => {
+        // (99: a surface with no edge; the shader takes what is over 99.5)
+        for (const s of [0, CLEARED, ...Object.values(GRAVEL), 1]) { expect(lying(s)).toBeGreaterThan(99.5); expect(lying(s)).toBeLessThanOrEqual(101); }
+        expect(CLEARED).toBeLessThan(OPEN);
+        expect(GRAVEL.track).toBeLessThan(GRAVEL.between);
+    });
+    it('most paths and drives are, the same told over a tile\'s edge', () => {
+        const all = Array.from({ length: 1200 }, (_, i) => (i + 0.5) / 1200), coarse = (v: number) => Math.round(((Math.floor(v * 12) + 0.5) / 12) * 100) / 100;
+        expect(all.filter((v) => !isCleared(v)).length).toBe(100);
+        for (const v of all) expect(isCleared(coarse(v))).toBe(isCleared(v));
+    });
+});
 
 describe('ploughed streets in snow', () => {
     it('keep snow along the kerb, the wheels\' tracks clear, slush between them', () => {

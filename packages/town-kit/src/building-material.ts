@@ -5,6 +5,7 @@
 import { BackSide, Color, MeshStandardMaterial, type MeshStandardMaterialParameters } from 'three';
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { SEEN_GLSL } from './seen-facade.ts';
+import { LIFE_GLSL } from './window-life.ts';
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 facadeA;
@@ -57,6 +58,7 @@ void fRoom(float n, vec2 gp, float shade) {
 
 ${SHOPS_GLSL}
 ${SEEN_GLSL}
+${LIFE_GLSL}
 // Bricks (0.25 x 0.077 m with the joints) at (u, v) on a wall of this colour: fades to their mean far away.
 vec3 fBricks(vec3 wall, float u, float v, vec2 fw, float seed) {
   float row = floor(v / 0.077);
@@ -96,7 +98,9 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   vec3 gc = vec3(0.022, 0.026, 0.03) * (0.7 + 0.6 * rnd);
   float valance = step(0.5, rnd) * step(0.84, gp.y) * (1.0 - step(2.5, mull) * 1.0);
   float sides = step(0.78, rnd) * (step(gp.x, 0.13) + step(0.87, gp.x));
-  gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.5 + 0.5 * fH1(rnd * 91.0)), clamp(valance + sides, 0.0, 1.0) * 0.8);
+  vec2 held = vec2(clamp(valance + sides, 0.0, 1.0), 0.0);
+  if (fHomes < 0.5) gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.5 + 0.5 * fH1(rnd * 91.0)), held.x * 0.8);
+  else held = inGlass > 0.0 ? fLife(vec2(p.x, p.y - gy0), gw, gy1 - gy0, rnd, px, gc) : vec2(0.0);
   gc *= mix(0.55, 1.0, smoothstep(0.0, 0.14, gy1 - p.y)); // recess shadow under the top frame
   float m = 0.0;
   float mfade = 1.0 - smoothstep(0.035, 0.09, px);
@@ -122,7 +126,7 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   glass = max(glass, inGlass * (1.0 - m));
   if (inGlass > 0.0 && uNight > 0.01) {
     fLit = 0.0;
-    fRoom(rnd, gp, 1.0 - 0.45 * clamp(valance + sides, 0.0, 1.0));
+    fRoom(rnd, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
     fLit *= inGlass * (1.0 - m);
   }
 }
@@ -137,7 +141,8 @@ float fRough = -1.0;
   // a seen house's code (seen-facade.ts): glazing bars, trim and door colours, lying boards, brick
   float fCode = vFB.x >= fStyle || !fCoded(fStyle) ? 0.0 : floor((fStyle - vFB.x) * SEEN_SCALE + 0.5);
   float fKind = floor(fCode / 192.0);
-  bool brickHouse = fStyle == 13.0 || fKind == 2.0; // a house without boards and casings
+  bool masonry = fStyle == 13.0 || fKind == 2.0; // brick or render, without boards and casings
+  bool brickHouse = masonry && fStyle != 7.0 && fStyle != 8.0; // (a garage or a shed of it keeps its own door and windows)
   if (brickHouse) fStyle = 1.0;
   if (fStyle == 10.0) {
     // hand-modelled window pane: dark interior, a light curtain on some, sky reflection (FRAG_REFLECT)
@@ -145,13 +150,16 @@ float fRough = -1.0;
     vec2 gp = vFUV; // 0..1 across the pane
     vec3 gc = vec3(0.022, 0.026, 0.03) * (0.7 + 0.6 * seed);
     float curtain = step(0.5, seed) * step(0.86, gp.y) + step(0.8, seed) * (step(gp.x, 0.12) + step(0.88, gp.x));
-    gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.6 + 0.4 * fract(seed * 7.3)), clamp(curtain, 0.0, 1.0) * 0.8);
+    vec2 held = vec2(clamp(curtain, 0.0, 1.0), 0.0);
+    // (a home's says how wide and high it is)
+    if (vFC.x > 0.0) held = fLife(vec2(gp.x - 0.5, gp.y) * vFC, vFC.x * 0.5, vFC.y, seed, max(fwidth(gp.x) * vFC.x, fwidth(gp.y) * vFC.y), gc);
+    else gc = mix(gc, vec3(0.55, 0.5, 0.42) * (0.6 + 0.4 * fract(seed * 7.3)), held.x * 0.8);
     gc *= mix(0.55, 1.0, smoothstep(0.0, 0.12, 1.0 - gp.y));
     diffuseColor.rgb = gc;
     fGlass = 1.0;
     fRough = 0.08;
     fShare = uLitShare;
-    if (uNight > 0.01) fRoom(seed, gp, 1.0 - 0.45 * clamp(curtain, 0.0, 1.0));
+    if (uNight > 0.01) fRoom(seed, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
   } else if (fStyle == 11.0 || fStyle == 12.0) {
     // roofs: u along the ridge, v up the slope
     vec2 q = vFUV;
@@ -180,7 +188,7 @@ float fRough = -1.0;
     float Lw = abs(L);
     vec3 wall = diffuseColor.rgb;
     vec3 col = wall;
-    bool wood = fStyle == 1.0 && !brickHouse || fStyle == 7.0 || fStyle == 8.0 || fStyle == 9.0;
+    bool wood = !masonry && (fStyle == 1.0 || fStyle == 7.0 || fStyle == 8.0) || fStyle == 9.0;
     bool boardsOnly = fStyle == 9.0 || fStyle > 13.5; // hand-made walls
     bool metal = fStyle == 4.0;
     vec3 trim = vec3(0.80, 0.78, 0.72);
@@ -215,8 +223,8 @@ float fRough = -1.0;
       col *= 1.0 + (0.07 * rib - 0.15 * side) * fine;
     } else {
       // brown to yellow: brick; near white: plaster
-      bool brick = brickHouse ? wall.r > 1.25 * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12;
-      if (brick && (!gable || brickHouse)) {
+      bool brick = masonry ? wall.r > 1.25 * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12;
+      if (brick && (!gable || masonry)) {
         col = fBricks(wall, u, v, fw, seed);
       } else {
         col *= 0.94 + 0.12 * fNoise(vec2(u, v) * 1.1) + 0.04 * (fNoise(vec2(u, v) * 9.0) - 0.5) * fine;
@@ -272,8 +280,9 @@ float fRough = -1.0;
       dw = 0.9; dh = min(1.95, top - 0.2); dy = 0.05;
     }
 
+    if (masonry) { corner = 0.0; casing = 0.0; }
     if (brickHouse) {
-      corner = 0.0; casing = 0.0; ww += 0.35; frame = 0.08; mull = fract(seed * 3.1) > 0.5 ? 1.0 : 0.0;
+      ww += 0.35; frame = 0.08; mull = fract(seed * 3.1) > 0.5 ? 1.0 : 0.0;
       trim = vec3(0.80, 0.78, 0.72); casingCol = trim;
       frameCol = fract(seed * 6.3) < 0.5 ? vec3(0.8, 0.78, 0.72) : vec3(0.07, 0.035, 0.018);
     }
@@ -290,6 +299,7 @@ float fRough = -1.0;
       float H = doorU, gy = v - top;
       if (fStyle == 1.0 && H > 2.3 && (Lw * 0.5) * (1.0 - 1.75 / H) > 0.6) {
         float wv = H > 3.2 ? 1.0 : 0.85;
+        fHomes = 1.0;
         fWindow(vec2(u - Lw * 0.5, gy), vec3(0.38, 0.55, 0.55 + wv), 0.0, frame, casing, frameCol, casingCol,
                 1.0, px, fine, fH1(seed * 17.0), col, fGlass);
       }
@@ -302,7 +312,12 @@ float fRough = -1.0;
       }
       if (fStyle != 7.0 && fStyle != 8.0 && fStyle != 1.0 && v > top - 0.35) col = mix(col, wall * 1.15 + 0.02, 0.7); // cornice
       if (v < plinth) {
-        vec3 pc = vec3(0.2, 0.2, 0.19) * (0.85 + 0.3 * fNoise(vec2(u, v) * 3.0));
+        // concrete or render, pale or mid grey as a rule, on some painted blue-grey or white (as on the streets s753 looked at, #891); a little darker at the ground, where it is splashed
+        float pk = fract(seed * 17.9);
+        vec3 pc = pk < 0.5 ? vec3(0.4, 0.39, 0.36) : pk < 0.82 ? vec3(0.27, 0.275, 0.28) : pk < 0.88 ? vec3(0.6, 0.58, 0.53) : vec3(0.21, 0.235, 0.265);
+        if (luma > 0.3 && pc.r > 0.35) pc = vec3(0.29, 0.285, 0.27); // (a pale wall's shows against it)
+        pc *= (0.93 + 0.14 * fNoise(vec2(u, v) * 1.3)) * (0.96 + 0.08 * fNoise(vec2(u, v) * 14.0) * fine);
+        pc *= mix(0.8, 1.0, smoothstep(-0.6, 0.1, v));
         if (fStyle == 5.0) pc = vec3(0.3, 0.29, 0.27) * (0.8 + 0.4 * fNoise(vec2(u * 1.5, v * 3.0)));
         col = mix(col, pc, fBox(v, -5.0, plinth, fw.y));
       }
@@ -368,6 +383,8 @@ float fRough = -1.0;
           if (r < prob) {
             float wy0 = sill, wy1 = min(wtop, lvH - 0.2);
             if (fStyle == 4.0 || fStyle == 5.0) { wy1 = wtop; }
+            if (fStyle == 1.0) fSize(bi * 1.7 + edgeSeed * 9.1 + seed * 5.7, bay, hw, wy0, wy1, mull);
+            fHomes = fStyle < 2.5 || fStyle == 3.0 ? 1.0 : 0.0;
             if (wy1 - wy0 > 0.4) {
               if (fStyle == 1.0 || fStyle == 2.0 || fStyle == 3.0) { // sill (fönsterbleck) with a soft shadow under it
                 float sy = wy0 - casing;
@@ -458,6 +475,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-8';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-9';
   return mat;
 }

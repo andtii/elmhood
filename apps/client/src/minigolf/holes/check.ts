@@ -6,7 +6,8 @@ import { LANE_UP } from '../build.ts';
 import type { Hole, P2, P3, Putt } from '../course.ts';
 import { Labels } from '../labels.ts';
 import { dress, type Dressed, type Look } from '../look.ts';
-import { BALL_R, cupHeight, floorAt, heightOn, moverAt, ready, shoot, speedOf, there, V_MAX, V_MIN, WALL_W, type Floor, type Shot } from '../sim.ts';
+import { comesAndGoes, deckThere, BALL_R, cupHeight, floorAt, heightOn, moverAt, ready, shoot, speedOf, there, V_MAX, V_MIN, WALL_W, type Floor, type Shot } from '../sim.ts';
+import { between } from '../sight.ts';
 import { remaining } from '../solve.ts';
 
 const say = (x: number, y: number, z?: number) => `(${x.toFixed(2)}, ${y.toFixed(2)}${z === undefined ? '' : `, height ${z.toFixed(2)}`})`;
@@ -28,18 +29,11 @@ export function stage(h: Hole, look: Look): Stage {
     dressed.update({ t: 0, x: h.tee[0], y: h.tee[1], z: 0, hidden: false }, -1, 0, 0.001);
     let calls = 0, triangles = 0;
     scene.traverse((o) => { if (o instanceof T.Mesh || o instanceof T.Points) { calls++; const g = o.geometry as T.BufferGeometry; if (o instanceof T.Mesh) triangles += (g.index?.count ?? g.getAttribute('position').count) / 3; } });
-    const ray = new T.Raycaster(), d = new T.Vector3();
-    /** Not in the ball's way: what flies about, and what the look has said the ball goes through. */
-    const open = (o: T.Object3D | null): boolean => !!o && (o.name === 'fx' || !!o.userData.through || !o.visible || open(o.parent));
     return {
         dressed, scene, calls, triangles,
         hit(a, b, glass = false) {
-            d.copy(b).sub(a);
-            const l = d.length();
-            if (l < 1e-6) return null;
-            ray.set(a, d.divideScalar(l)); ray.far = l;
             scene.updateMatrixWorld();
-            return ray.intersectObject(scene, true).find((q) => !open(q.object) && (glass || q.object.name !== 'glass')) ?? null;
+            return between(scene, a, b, glass);
         },
     };
 }
@@ -52,7 +46,7 @@ function solid(h: Hole, f: Floor, x: number, y: number, t: number, more = 0): bo
     const R = ready(h), z = heightOn(f, x, y);
     const d = (ax: number, ay: number, bx: number, by: number) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0; return Math.hypot(x - ax - dx * k, y - ay - dy * k); };
     for (const g of R.floors) for (const w of g.walls) {
-        if (!there(g.deck.when, null, t) || (w[4] === 1 && (g === f || g.deck.legs))) continue;
+        if (!deckThere(g.deck, null, t) || (w[4] === 1 && (g === f || g.deck.legs))) continue;
         if (g !== f) { const k = heightOn(g, w[0]!, w[1]!); if (z > k + 0.1 || (g.deck.legs && z + 2 * BALL_R < k - 0.03)) continue; }
         if (d(w[0]!, w[1]!, w[2]!, w[3]!) < BALL_R + WALL_W + more) return true;
     }
@@ -71,7 +65,7 @@ export function ghosts(h: Hole, s: Stage): string[] {
     const mouths: P2[] = [h.cup, ...(h.rides ?? []).flatMap((r) => [[r.mouth[0], r.mouth[1]] as P2, ...r.ways.map((w): P2 => [w[w.length - 1]![0], w[w.length - 1]![1]])])];
     const free = (f: Floor, x: number, y: number) => R.floors.includes(f) && floorAt(h, x, y, f.i) === f && !solid(h, f, x, y, 0, 0.01) && !mouths.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.2);
     for (const f of R.floors) {
-        if (f.deck.when) continue;
+        if (comesAndGoes(f.deck)) continue;
         for (let x = f.box[0]; x <= f.box[2]; x += STEP) for (let y = f.box[1]; y <= f.box[3]; y += STEP) {
             if (!free(f, x, y)) continue;
             for (const [dx, dy] of [[STEP, 0], [0, STEP]] as const) {
@@ -88,7 +82,7 @@ export function ghosts(h: Hole, s: Stage): string[] {
 export function invisible(h: Hole, s: Stage): string[] {
     const R = ready(h), out: string[] = [];
     const seen = (x: number, y: number, dx: number, dy: number, far: number, z: number) => !!s.hit(three(x, y, z), three(x + dx * far, y + dy * far, z), true);
-    for (const f of R.floors) for (const w of f.deck.when ? [] : f.walls) {
+    for (const f of R.floors) for (const w of comesAndGoes(f.deck) ? [] : f.walls) {
         if (w[4] === 1) continue;
         const l = Math.hypot(w[2]! - w[0]!, w[3]! - w[1]!), nx = -(w[3]! - w[1]!) / l, ny = (w[2]! - w[0]!) / l;
         for (let k = 0.08; k < l; k += 0.2) for (const e of [1, -1]) {

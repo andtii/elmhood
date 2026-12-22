@@ -1,7 +1,7 @@
 // Each hole's colours: its felt, walls, posts, flag and sign. `ownPosts`: deco.ts draws the posts.
 import { Color } from 'three';
 
-export type Theme = { felt: Color; felt2: Color; wall: Color; top: Color; post: Color; flag: Color; sign: string; accent: string; ownPosts?: boolean };
+export type Theme = { felt: Color; felt2: Color; wall: Color; top: Color; post: Color; flag: Color; sign: string; accent: string; ownPosts?: boolean; decks?: Record<string, Pick<Theme, 'felt' | 'felt2' | 'wall' | 'top'>> };
 
 const T = (felt: string, wall: string, top: string, post: string, flag: string, sign: string, accent: string, ownPosts = false): Theme => {
     const f = new Color(felt);
@@ -9,9 +9,6 @@ const T = (felt: string, wall: string, top: string, post: string, flag: string, 
 };
 
 const THEMES: Record<string, Theme> = {
-    station: T('#2f8a4c', '#7a3b2e', '#c9b79a', '#d23b2f', '#d23b2f', '#7a3b2e', '#f2c14e'),
-    tower: T('#2b7fa0', '#d8d4cc', '#f1efe9', '#5aa9d6', '#2b7fa0', '#2b6f8f', '#e6f2f7'),
-    flatpack: T('#2f5fae', '#f2c230', '#ffe27a', '#f2c230', '#f2c230', '#1d4f9e', '#f2c230'),
     lake: T('#3a9a5a', '#8a6b4a', '#bfa27c', '#8a6b4a', '#ffffff', '#2c6a8c', '#9fd4f0'),
     football: T('#3fa14e', '#1d4f9e', '#f2c230', '#e8463a', '#f2c230', '#1d4f9e', '#ffffff', true),
     garden: T('#4a9b3c', '#7d5a3c', '#a07a52', '#c0623a', '#e85a9a', '#3f7a2d', '#f6c3dd', true),
@@ -29,4 +26,4 @@ const THEMES: Record<string, Theme> = {
     finale: T('#2f8a4c', '#1d4f9e', '#f2c230', '#f2c230', '#f2c230', '#1d4f9e', '#f2c230'),
 };
 
-export const themeOf = (k: string): Theme => THEMES[k] ?? THEMES.station!;
+export const themeOf = (k: string): Theme => THEMES[k] ?? THEMES.finale!;

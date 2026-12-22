@@ -1,12 +1,13 @@
 // The gardens: every one in its own plot, clear of houses and streets, with a way in, and the same
 // for everybody; nothing of a hand-made building's.
-import { Box3, Triangle, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { Box3, Ray, Triangle, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { STREET, buildingFacade, houseLook, isHouse, refineBuildings, stepsFoot, type GenTile, type XZ } from '@elmhood/town-kit';
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { cornersOf, thingModel } from './models.ts';
+import { Geo } from '../nature/geo.ts';
 import { sampleGrid } from '../terrain.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { wayIn } from './wayIn.ts';
@@ -238,6 +239,34 @@ describe('gardens', () => {
             expect(parts.reduce((n, g) => n + g.idx.length / 3, 0), kind).toBeLessThan(720);
         }
     });
+
+    it('the things are without the faces nobody can see, and look the same from all round, near the ground and from above', () => {
+        const box = Geo.prototype.box, hit = new Vector3(), n = new Vector3();
+        /** What is seen first from `eye` along `way`: how far off, which way it faces, its colour. */
+        const seen = (g: Geo, ray: Ray) => {
+            let near = Infinity, what = '';
+            for (let i = 0; i < g.idx.length; i += 3) {
+                const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(g.pos, g.idx[i + k]! * 3)) as [Vector3, Vector3, Vector3];
+                if (!ray.intersectTriangle(a, b, c, true, hit) || hit.y < 0) continue;   // (the ground is there)
+                const d = hit.distanceTo(ray.origin);
+                if (d < near - 1e-6) { near = d; new Triangle(a, b, c).getNormal(n); what = `${d.toFixed(4)} ${n.toArray().map((v) => v.toFixed(3))} ${g.col.slice(g.idx[i]! * 3, g.idx[i]! * 3 + 3)}`; }
+            }
+            return what;
+        };
+        let less = 0;
+        // (a hair larger, so that the models kept aren't taken)
+        for (const kind of ['shed', 'playhouse', 'swing', 'table', 'greenhouse', 'grill', 'sandbox', 'woodpile', 'flowers', 'beds', 'bins', 'mailbox', 'mailboxes'] as const) for (const v of [0.1, 0.6, 0.9]) {
+            const cut = thingModel(kind, v, 1.0001).rest, spy = vi.spyOn(Geo.prototype, 'box').mockImplementation(function (this: Geo, min, max, c, uv) { box.call(this, min, max, c, uv); }), whole = thingModel(kind, v, 1.0001).rest;
+            spy.mockRestore();
+            less += whole.idx.length - cut.idx.length;
+            for (let turn = 0.13; turn < 6.28; turn += 0.79) for (const [far, up] of [[4, 0.2], [5, 1.7], [3, 5], [0.7, 30]] as const) for (let i = 0; i < 40; i++) {
+                const eye = new Vector3(Math.sin(turn) * far, up, Math.cos(turn) * far), at = new Vector3(((i * 0.618) % 1) * 2.8 - 1.4, ((i * 0.414) % 1) * 1.6, ((i * 0.732) % 1) * 2.2 - 1.1);
+                const ray = new Ray(eye, at.sub(eye).normalize());
+                expect(seen(cut, ray), `${kind} ${v}`).toBe(seen(whole, ray));
+            }
+        }
+        expect(less).toBeGreaterThan(1000);
+    }, 60_000);
 
     it('a bush has its blossoms on its leaves, not in the air beside it, and as small on a tall one', () => {
         // twelve blossoms of eight faces

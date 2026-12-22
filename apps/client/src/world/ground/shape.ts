@@ -1,10 +1,12 @@
 // The shape of a tile's ground: its roads, kerbs, pavements, paths, markings, bridges, underpasses
 // and platforms as geometry, and what is solid of it. Pure: the materials and the terrain's picture
 // are in ../ground.ts and materials.ts.
+import { DRIVEWAY } from './asphalt.ts';
 import type { BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { SurfaceBuilder, tint } from './builder.ts';
 import { buildRoads, ribbon } from './roads.ts';
+import { CLEARED, isCleared, lying } from './plough.ts';
 import { buildPlatforms } from './platforms.ts';
 import { SURF, cutDist, type Cut } from './surf.ts';
 import { buildDecks } from './deck.ts';
@@ -16,7 +18,7 @@ import type { Strip } from '../gardens/plan.ts';
 
 export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[]; /** this many of `marks`' indices come first that are painted on the streets on the ground (the others: in trenches and on bridges) */ onStreets: number };
 
-const BLOCKS = tint('#8d8b86'), SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint('#5e5f61');
+const BLOCKS = tint('#8d8b86'), SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint(DRIVEWAY);
 const PAVING = {
     path: [[SLABS, SURF.slabs], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
     drive: [[GRAVEL, SURF.gravel], [ASPHALT, SURF.asphalt], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
@@ -33,11 +35,11 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
         const b = new SurfaceBuilder();
         for (const s of strips) {
             const [c, type] = s.paving ? SEEN[s.paving] : PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
-            if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type, undefined, s.worn ? [false, true] : undefined, s.over);
+            if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type, undefined, s.worn ? [false, true] : undefined, s.over, isCleared(s.v) && !s.worn ? lying(CLEARED) : undefined);
         }
         return b;
     });
-    buildRoads(t, surface, marks, streets, gardens);
+    buildRoads(t, surface, marks, streets, gardens, strips.filter((s) => s.kind === 'drive'));
     const onStreets = marks.idx.length;
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);

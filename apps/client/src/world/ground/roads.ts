@@ -2,6 +2,7 @@
 // unioned surface draped exactly on the terrain grid, granite kerbs along its edge, raised
 // paved pavements behind the kerb, footways / paths / tracks as ribbons just above the ground,
 // and crisp road markings (centre / edge / lane lines, zebra crossings).
+import { ASPHALT, KERB, MAIN_ROAD, PAVEMENT, isMain } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
@@ -9,11 +10,15 @@ import { Field, polygonise, type Seg } from './field.ts';
 import { mergedTriangles } from './merge.ts';
 import { kindFields } from './kinds.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
+import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles, side, type Poly } from './cut.ts';
+import { wheelTracks } from './wheelTracks.ts';
+import { GRAVEL as SNOWY, lying } from './plough.ts';
 import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
+import { lowAt, lowKerbs, nearLow } from './driveKerbs.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
 import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, nearestOnSeg, onBridge, tunnelMouth } from '@elmhood/protocol';
@@ -44,17 +49,19 @@ const BLOCK = 0.16;
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
 const C = {
-    asphalt: tint('#5b5c5e'), asphaltWalk: tint('#66676a'), gravel: tint('#8e8573'), track: tint('#867961'),
-    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), redSlabs: tint('#a5776a'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
+    asphalt: tint(ASPHALT), main: tint(MAIN_ROAD), asphaltWalk: tint(PAVEMENT), gravel: tint('#8e8573'), track: tint('#867961'),
+    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint(PAVEMENT), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), redSlabs: tint('#a5776a'), pavers: tint('#a39d93'), kerb: tint(KERB), paint: tint('#ecebe4'),
     paintWorn: tint('#d8d7cf'),
 };
+
+const mixed = (a: Tint, b: Tint, k: number): Tint => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
 
 /** What a pavement is of. */
 type Look = { c: Tint; type: number; rough: number };
 const SLABS: Look = { c: C.slabs, type: SURF.slabs, rough: 0.85 }, SETTS: Look = { c: C.cobbles, type: SURF.setts, rough: 0.9 }, WALK: Look = { c: C.walk, type: SURF.asphalt, rough: 0.92 };
 
-/** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else. */
-export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = []): Field {
+/** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else; `drives`: where the drives run, the kerb is lowered before them. */
+export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = [], drives: readonly { a: XZ; b: XZ; w: number }[] = []): Field {
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
@@ -92,7 +99,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     // where people cross, the kerb is lowered and the pavement slopes down to it
     const zebras = findZebras(t, drive);
     const dips: Dip[] = [...zebras, ...(streets?.dips ?? []).flatMap((p) => nearestDrive(drive, p) ?? [])];
-    const top = (x: number, z: number) => KERB_H * (1 - 0.85 * dipAt(dips, x, z));
+    const lows = lowKerbs(drives, (x, z) => fc.at(x, z));
+    const top = (x: number, z: number) => KERB_H * (1 - 0.85 * Math.max(dipAt(dips, x, z), lowAt(lows, x, z)));
 
     // a yard of gravel, and a turning circle, just end in the grass
     const kerbOf = (o: number) => (o >= nDrive ? parking[o - nDrive]?.kerb !== false : o >= 0 && drive[o].kerb);
@@ -103,15 +111,18 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     // --- carriageway surface
     {
         const vmap = new Map<number, number>();
+        const mains = drive.filter((d) => d.cls === 0 && isMain(d.r.kind));
+        /** How much of a bigger road's asphalt lies at a point: its own is its all over, and a street's within some metres of it eases into that. */
+        const main = (x: number, z: number) => mains.reduce((m, d) => Math.max(m, Math.min(1, 1 - (lineDist(d.r.pts, x, z) - d.r.width / 2 - 0.3) / 3)), 0);
         const vert = (x: number, z: number, cls: number) => {
             const key = (Math.round((x - t.bounds.minX) * 64) * 20000 + Math.round((z - t.bounds.minZ) * 64)) * 3 + cls;
             let v = vmap.get(key);
             if (v === undefined) {
                 const [nx, ny, nz] = normal(g, x, z);
-                const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : C.asphalt;
+                const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : mains.length ? mixed(C.asphalt, C.main, main(x, z)) : C.asphalt;
                 const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt;
                 const lay = cls === 2 ? SLAB / BLOCK : 1;
-                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, Math.max(0, -fc.at(x, z)));
+                v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, cls === 1 ? lying(SNOWY.open) : Math.max(0, -fc.at(x, z)));
                 vmap.set(key, v);
             }
             return v;
@@ -129,7 +140,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             if (kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
                 // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
                 const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-                const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) ? Math.max(1, Math.ceil(L / 0.55)) : 1;
+                const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) || nearLow(lows, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, L / 2) ? Math.max(1, Math.ceil(L / 0.55)) : 1;
                 const mix = (p: XZ, q: XZ, u: number): XZ => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
                 for (let k = 0; k < n; k++) {
                     const p = mix(a, b, k / n), q = mix(a, b, (k + 1) / n);
@@ -157,7 +168,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             return v;
         };
         // a pavement slopes down to a crossing: small pieces there
-        const bends = (x: number, z: number, S: number) => dips.some((d) => Math.hypot(x + S / 2 - d.q[0], z + S / 2 - d.q[1]) < d.w / 2 + S + 2);
+        const bends = (x: number, z: number, S: number) => dips.some((d) => Math.hypot(x + S / 2 - d.q[0], z + S / 2 - d.q[1]) < d.w / 2 + S + 2) || nearLow(lows, x + S / 2, z + S / 2, S * 0.7);
         mergedTriangles(fp, { cells: MERGE, whole: -0.5, kind: (o) => Math.max(0, o + 1), bends },
             (a, b, c, k) => surface.triUp(vert(a[0], a[1], k - 1), vert(b[0], b[1], k - 1), vert(c[0], c[1], k - 1), true));
         const segs = polygonise(fp, MERGE);
@@ -387,8 +398,8 @@ export const WEAR = 6, WEAR_SHARE = 0.7;
 const WEARS: readonly (readonly [number, number])[] = [[0, 0.06], [0.2, 0.36], [0.5, 0.72], [1, 1]];
 const EARTH = tint('#7f7c62');
 
-/** Draped ribbon along a polyline (mitred joints, round end discs), world-space texture. `worn`: it wears out at its first point, its last. */
-export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95, worn?: readonly [boolean, boolean], over?: 'a' | 'b') {
+/** Draped ribbon along a polyline (mitred joints, round end discs), world-space texture. `worn`: it wears out at its first point, its last. `edge`: what its corners say of the snow on it (plough.ts `lying`). */
+export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95, worn?: readonly [boolean, boolean], over?: 'a' | 'b', edge?: number) {
     if (over) pts = pastEdge(g, pts, width / 2, over);
     const hw = width / 2, P: XZ[] = [], ends = [pts[0], pts[pts.length - 1]].filter((_, k) => worn?.[k]);
     const wear = ends.length ? Math.min(WEAR, lengthOf(pts) * WEAR_SHARE / ends.length) : 0;
@@ -411,10 +422,10 @@ export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lif
         const k = wear ? left(p) : 1, c1 = k < 1 ? { r: EARTH.r + (col.r - EARTH.r) * k, g: EARTH.g + (col.g - EARTH.g) * k, b: EARTH.b + (col.b - EARTH.b) * k } : col;
         const ox = -tz * hw * k / cosHalf, oz = tx * hw * k / cosHalf;
         const row: Edge = [[p[0] - ox, p[1] - oz, c1], [p[0] + ox, p[1] + oz, c1]];
-        if (prev) laid(b, g, [prev[0], prev[1], row[1], row[0]], lift, type, rough, !!over);
+        if (prev) laid(b, g, [prev[0], prev[1], row[1], row[0]], lift, type, rough, !!over, edge);
         prev = row;
     }
-    [P[0], P[P.length - 1]].forEach((e, k) => { if (!worn?.[k] && over !== 'ab'[k]) disc(b, g, e, hw, lift, col, type, rough); });
+    [P[0], P[P.length - 1]].forEach((e, k) => { if (!worn?.[k] && over !== 'ab'[k]) disc(b, g, e, hw, lift, col, type, rough, edge); });
 }
 
 const lengthOf = (pts: readonly XZ[]) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
@@ -446,7 +457,7 @@ type Edge = [Corner, Corner];
 
 /** Lays convex `p` on the ground: as it is where that lies on the ground, else (the ground would come up through it, or lie
  *  more than HOLLOW under it: the foot of a bank) cut where the ground folds. `inside`: only what of it is in the tile. */
-function laid(b: SurfaceBuilder, g: Grid, p: Corner[], lift: number, type: number, rough: number, inside = false) {
+function laid(b: SurfaceBuilder, g: Grid, p: Corner[], lift: number, type: number, rough: number, inside = false, edge?: number) {
     const y = p.map(([x, z]) => sampleGrid(g, x, z)), whole: Poly = p.map(([x, z, c]) => [x, 0, z, c.r, c.g, c.b]);
     const [x0, z0] = g.origin, x1 = x0 + (g.n - 1) * g.step, z1 = z0 + (g.n - 1) * g.step;
     let pieces = [whole], off = inside && p.some(([x, z]) => x < x0 || x > x1 || z < z0 || z > z1);
@@ -471,18 +482,18 @@ function laid(b: SurfaceBuilder, g: Grid, p: Corner[], lift: number, type: numbe
         }
     }
     for (const q of pieces) {
-        const ids = q.map((v) => vtx(b, g, v[0], v[2], lift, { r: v[3], g: v[4], b: v[5] }, type, rough));
+        const ids = q.map((v) => vtx(b, g, v[0], v[2], lift, { r: v[3], g: v[4], b: v[5] }, type, rough, edge));
         for (let k = 1; k + 1 < ids.length; k++) b.triUp(ids[0], ids[k], ids[k + 1]);
     }
 }
 
-function disc(b: SurfaceBuilder, g: Grid, p: XZ, r: number, lift: number, col: Tint, type: number, rough: number) {
-    laid(b, g, Array.from({ length: 8 }, (_, k): Corner => { const a = (k / 8) * Math.PI * 2; return [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, col]; }), lift, type, rough);
+function disc(b: SurfaceBuilder, g: Grid, p: XZ, r: number, lift: number, col: Tint, type: number, rough: number, edge?: number) {
+    laid(b, g, Array.from({ length: 8 }, (_, k): Corner => { const a = (k / 8) * Math.PI * 2; return [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, col]; }), lift, type, rough, false, edge);
 }
 
-function vtx(b: SurfaceBuilder, g: Grid, x: number, z: number, lift: number, col: Tint, type: number, rough: number) {
+function vtx(b: SurfaceBuilder, g: Grid, x: number, z: number, lift: number, col: Tint, type: number, rough: number, edge?: number) {
     const [nx, ny, nz] = normal(g, x, z);
-    return b.v(x, sampleGrid(g, x, z) + lift, z, nx, ny, nz, col, x, z, type, rough);
+    return b.v(x, sampleGrid(g, x, z) + lift, z, nx, ny, nz, col, x, z, type, rough, edge);
 }
 
 const dir = (a: XZ, b: XZ): XZ => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L]; };
@@ -583,6 +594,11 @@ function markings(t: GenTile, drive: Info[], fc: Field, compat: (a: number, b: n
     // along the street's edge would run out in the middle of it
     const wide = t.areas.filter((a) => a.kind === 'bus_station' && a.id.startsWith('fix:') && !a.id.includes('under-median'));
     const astray = (p: XZ) => fc.at(p[0], p[1]) < -0.6 && wide.some((a) => inRing(p, a.ring));
+
+    // a gravel road has the tracks of what drives on it; they go on into the next piece of it, and into the next tile
+    const { minX, maxX, minZ, maxZ } = t.bounds, outside = ([x, z]: XZ) => Math.max(minX - x, x - maxX, minZ - z, z - maxZ);
+    for (const d of drive) if (d.cls === 1) wheelTracks(mb, g, d.r.edge, d.r.pts, d.r.width, MARK_LIFT, (p) => outside(p) < 1.5 && !nearZebra(p) && !inJunction(p, d, 1),
+        (p) => outside(p) > -1.5 || drive.some((o) => o !== d && o.cls === 1 && compat(o.i, d.i) && [o.r.pts[0], o.r.pts[o.r.pts.length - 1]].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.2)));
 
     for (const d of drive) {
         const r = d.r;

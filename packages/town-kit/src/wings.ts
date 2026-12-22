@@ -31,8 +31,8 @@ function lines(vals: number[]): number[] {
   return out.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
 }
 
-/** Cuts a right-angled outline into rectangles, the largest first (or `body`, from end to end, where there is one); null if it isn't right-angled. */
-export function cutRects(ring: XZ[], body?: { v0: number; v1: number }): Rect[] | null {
+/** A right-angled outline as a grid: its lines, and which fields between them are inside; null if it isn't right-angled. */
+function gridOf(ring: XZ[]): { us: number[]; vs: number[]; free: boolean[][] } | null {
   const us = lines(ring.map((p) => p[0])), vs = lines(ring.map((p) => p[1]));
   if (us.length < 2 || vs.length < 2 || us.length > 9 || vs.length > 9) return null;
   for (let i = 0; i < ring.length; i++) {
@@ -41,8 +41,38 @@ export function cutRects(ring: XZ[], body?: { v0: number; v1: number }): Rect[] 
     if (Math.min(du, dv) > Math.max(SNAP, 0.05 * Math.max(du, dv))) return null;
   }
   const nu = us.length - 1, nv = vs.length - 1;
-  const free: boolean[][] = Array.from({ length: nu }, (_, i) =>
+  const free = Array.from({ length: nu }, (_, i) =>
     Array.from({ length: nv }, (_, j) => inRing(ring, (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)));
+  return { us, vs, free };
+}
+
+/** The rectangles of free fields: from every corner on, for every width, the deepest there; each with its fields [i0, i1, j0, j1]. */
+function* rectsIn({ us, vs, free }: { us: number[]; vs: number[]; free: boolean[][] }): Generator<{ r: Rect; at: [number, number, number, number] }> {
+  const nu = us.length - 1, nv = vs.length - 1;
+  for (let i0 = 0; i0 < nu; i0++) for (let j0 = 0; j0 < nv; j0++) {
+    let jEnd = nv;
+    for (let i1 = i0; i1 < nu; i1++) {
+      let j = j0;
+      while (j < jEnd && free[i1][j]) j++;
+      jEnd = j;
+      if (jEnd === j0) break;
+      yield { r: { u0: us[i0], u1: us[i1 + 1], v0: vs[j0], v1: vs[jEnd] }, at: [i0, i1, j0, jEnd - 1] };
+    }
+  }
+}
+
+/** The rectangles in a right-angled outline that lie in no larger one, the largest first: each a way to choose its main part. */
+export function mainRects(ring: XZ[]): Rect[] {
+  const g = gridOf(ring), all = g ? [...rectsIn(g)].map((q) => q.r) : [];
+  return all.filter((r) => !all.some((q) => q !== r && areaOf(q) > areaOf(r) + 1e-6 && q.u0 <= r.u0 && q.u1 >= r.u1 && q.v0 <= r.v0 && q.v1 >= r.v1)).sort((a, b) => areaOf(b) - areaOf(a));
+}
+
+/** Cuts a right-angled outline into rectangles, the largest first (or `body`, from end to end, where there is one, or the one whose
+ *  middle is nearest `main`, where the laser saw the main roof); null if it isn't right-angled. */
+export function cutRects(ring: XZ[], body?: { v0: number; v1: number }, main?: XZ): Rect[] | null {
+  const g = gridOf(ring);
+  if (!g) return null;
+  const { us, vs, free } = g, nu = us.length - 1;
   const out: Rect[] = [];
   if (body) {
     const js = free[0].flatMap((_, j) => { const v = (vs[j] + vs[j + 1]) / 2; return v > body.v0 && v < body.v1 ? [j] : []; });
@@ -50,19 +80,14 @@ export function cutRects(ring: XZ[], body?: { v0: number; v1: number }): Rect[] 
     for (const f of free) for (const j of js) f[j] = false;
     out.push({ u0: us[0], u1: us[nu], v0: vs[js[0]], v1: vs[js[js.length - 1] + 1] });
   }
+  const off = (r: Rect) => Math.hypot((r.u0 + r.u1) / 2 - main![0], (r.v0 + r.v1) / 2 - main![1]);
+  let first = main && !body ? mainRects(ring).reduce<Rect | null>((a, r) => (a && off(a) <= off(r) ? a : r), null) : null;
   for (;;) {
     let best: Rect | null = null, at = [0, 0, 0, 0];
-    for (let i0 = 0; i0 < nu; i0++) for (let j0 = 0; j0 < nv; j0++) {
-      let jEnd = nv;
-      for (let i1 = i0; i1 < nu; i1++) {
-        let j = j0;
-        while (j < jEnd && free[i1][j]) j++;
-        jEnd = j;
-        if (jEnd === j0) break;
-        const r = { u0: us[i0], u1: us[i1 + 1], v0: vs[j0], v1: vs[jEnd] };
-        if (!best || areaOf(r) > areaOf(best) + 1e-6) { best = r; at = [i0, i1, j0, jEnd - 1]; }
-      }
+    for (const q of rectsIn(g)) {
+      if (first ? q.r.u0 === first.u0 && q.r.u1 === first.u1 && q.r.v0 === first.v0 && q.r.v1 === first.v1 : !best || areaOf(q.r) > areaOf(best) + 1e-6) { best = q.r; at = q.at; }
     }
+    first = null;
     if (!best) return out;
     for (let i = at[0]; i <= at[1]; i++) for (let j = at[2]; j <= at[3]; j++) free[i][j] = false;
     out.push(best);
@@ -80,6 +105,18 @@ function withoutEnd<B extends Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | '
   let area = 0;
   for (let i = 0, j = footprint.length - 1; i < footprint.length; j = i++) area += footprint[j][0] * footprint[i][1] - footprint[i][0] * footprint[j][1];
   return { ...b, footprint, flatEnd: undefined, rect: Math.abs(area) / 2 / ((u1 - u0) * (v1 - v0)), obb: { ...b.obb, cx: mu * c - mv * s, cz: mu * s + mv * c, len: u1 - u0, wid: v1 - v0 } };
+}
+
+/** Where world (x, z) is in a roof's own frame: along its ridge, and out from under it. */
+export const inPart = (p: Pick<RoofPart, 'cx' | 'cz' | 'angle'>, x: number, z: number): XZ => {
+  const c = Math.cos(p.angle), s = Math.sin(p.angle);
+  return [(x - p.cx) * c + (z - p.cz) * s, -(x - p.cx) * s + (z - p.cz) * c];
+};
+/** How high over the walls' top the gable roofs `parts` are over world (x, z): 0 where none of them is. */
+export function roofUp(parts: readonly RoofPart[], x: number, z: number): number {
+  let up = 0;
+  for (const p of parts) { const [u, v] = inPart(p, x, z); if (u > p.u0 && u < p.u1) up = Math.max(up, p.h * (1 - Math.abs(v) / p.W)); }
+  return up;
 }
 
 const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
@@ -103,7 +140,8 @@ export function roofParts(b: Pick<GenBuilding, 'footprint' | 'rect' | 'obb' | 'r
     Object.assign(whole, { cx: cx - mid * s, cz: cz + mid * c, W: (body.v1 - body.v0) / 2, open: [!body.on[0], !body.on[1]] });
   }
   if (b.rect >= 0.96) return [whole];
-  const rects = cutRects(b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ), body);
+  const local = ([x, z]: XZ): XZ => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c];
+  const rects = cutRects(b.footprint.map(local), body, b.roof.main && local(b.roof.main));
   if (!rects) return b.rect >= 0.72 || body ? [whole] : null;
 
   const slope = b.roof.height / (wid / 2);

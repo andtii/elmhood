@@ -3,6 +3,7 @@
 // from its north-west corner, so 20 km from the station nothing shakes. Each vertex knows its
 // sub-tile (`cell`), so the shader can leave out what a full tile already draws. Pure: it runs in
 // the mid worker.
+import { sortInParts, type Parts } from '../parts.ts';
 import { ROOF_TINTS, type MidBlock } from './format.ts';
 
 export type MidMesh = {
@@ -11,6 +12,8 @@ export type MidMesh = {
     normal: Float32Array;
     /** ground: uv; solids: colour */
     uv?: Float32Array; col?: Float32Array;
+    /** its parts, its triangles in their order (../parts.ts) */
+    parts: Parts;
 };
 
 /** `stride`: take every stride-th height (mid: 1 is 25 m, 2 is 50 m on phones). `sink`: how far the
@@ -63,7 +66,7 @@ class Out {
     done(uv: boolean): MidMesh {
         const pos = new Float32Array(this.pos), index = new Uint32Array(this.index);
         return {
-            pos, cell: new Float32Array(this.cell), index, normal: normalsOf(pos, index),
+            pos, cell: new Float32Array(this.cell), index, normal: normalsOf(pos, index), parts: sortInParts(pos, index),
             ...(uv ? { uv: new Float32Array(this.uv) } : { col: new Float32Array(this.col) }),
         };
     }

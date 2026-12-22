@@ -6,12 +6,14 @@ import { PerspectiveCamera, Scene, WebGLRenderer, ACESFilmicToneMapping, PCFShad
 import { HOLES as COURSE } from './holes.ts';
 import example from './holes/example.ts';
 import exampleLook from './holes/example.look.ts';
-import { floorAt, lieHeight, pathAt, shoot, speedOf, type Sample } from './sim.ts';
+import { floorAt, lieHeight, pathAt, putting, shoot, speedOf, type Sample } from './sim.ts';
 import { controls, mini } from './store.ts';
 import { table } from './view.ts';
 import { lookOf, type Look } from './look.ts';
 import { soundOf, sounds } from './sound.ts';
 import { playing, type Playing } from './tempo.ts';
+import { ambienceBus } from '../ambience/bus.ts';
+import { keepAudioRunning } from '../voice/unlock.ts';
 
 /** The course, and after it the example of every piece (`?hole=0`). */
 const HOLES = [...COURSE, example];
@@ -24,6 +26,8 @@ gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap;
 const town = new Scene(), eye = new PerspectiveCamera();
 const fit = () => { gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.setSize(innerWidth, innerHeight, false); };
 fit(); addEventListener('resize', fit);
+// the sounds, as loud as in the town (there Ambience.tsx opens them)
+ambienceBus().master.gain.value = 1; keepAudioRunning(ambienceBus().ac);
 
 /** A moment of a putt on a hole: the clock when it is hit, the lie (and its state), the putt, seconds since. `fly`: that far into the opening flight. */
 export type Still = { hole: number; t: number; x?: number; y?: number; s?: number; aim?: number; v?: number; after?: number; survey?: boolean; fly?: number };
@@ -38,6 +42,7 @@ async function open(i: number) {
     if (!looks.has(k)) looks.set(k, h === example ? exampleLook : await lookOf(h.n));
     view?.dispose();
     view = table(gl, town, h, looks.get(k));
+    sounds.warm();
     [x, y] = h.tee; s = 0; n = 0; putt = null;
 }
 void open(k);
@@ -47,7 +52,7 @@ function hit() {
     n++;
     sounds.putt(mini.power);
     view.event('hit', x, y, lying().z);
-    putt = playing(shoot(HOLES[k]!, x, y, controls.aim, speedOf(mini.power), clock() - lag, s), performance.now(), mini.survey ? [] : looks.get(k)?.slow);
+    putt = playing(putting(HOLES[k]!, x, y, controls.aim, speedOf(mini.power), clock() - lag, s), performance.now(), mini.survey ? [] : looks.get(k)?.slow);
 }
 function draw(now: number) {
     requestAnimationFrame(draw);
@@ -98,8 +103,8 @@ const bench = {
         const at = (since: number, dt: number) => { mini.ready = !shot && m.fly === undefined; v.update({ ball: shot ? pathAt(shot, since) : lying(), visible: true, colour: PINK, t: m.t + since, dt, turn: 0, s, shot, since }); };
         if (m.fly !== undefined) for (let i = 0; i <= m.fly * 60; i++) at(i / 60, 1 / 60);
         else {
-            at(0, 0.0001);
             v.event('hit', x, y, lying().z);
+            at(0, 0.0001);
             let i = 0;
             for (let since = 0; shot && since < after; since += 1 / 60) { while (i < shot.events.length && shot.events[i]!.t <= since) v.event(shot.events[i++]!); at(since, 1 / 60); }
             if (!shot) for (let j = 0; j < 90; j++) at(after, 0.05);

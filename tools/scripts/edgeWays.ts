@@ -2,7 +2,7 @@
 // tile's gardens are laid out as the game does it, and where a path or a drive leaves the tile the next one is asked, by the same rules,
 // whether it comes to a street there. A seen garden that reaches over an edge is laid out by what stands on both sides. Printed as JSON by tile; the client's build runs it beside the rest (vite.config.ts `edgeWays`).
 //
-//   node --experimental-transform-types tools/scripts/edgeWays.ts
+//   node tools/scripts/edgeWays.ts
 import { resolve } from 'node:path';
 import { chance, isVilla, type GenTile } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
@@ -51,8 +51,11 @@ function partsOf(g: Garden, from: string, tiles: ReadonlyMap<string, Tile>): Map
         return out.get(id);
     };
     part(from);
-    for (const f of g.fences) for (const p of piecesOf(f.pts[0]!, f.pts[1]!)) part(p.tile)?.fences.push({ ...f, v: two(f.v), pts: [r2(p.a), r2(p.b)] });
+    // (a deck stays whole, in its house's tile)
+    if (g.decks) part(from)!.decks = g.decks.map((d) => ({ ...d, a: r2(d.a), b: r2(d.b), w: two(d.w), y: two(d.y), foot: two(d.foot), ...(d.steps && { steps: { from: r2(d.steps.from), to: r2(d.steps.to), low: two(d.steps.low) } }) }));
+    for (const f of g.fences) for (const p of piecesOf(f.pts[0]!, f.pts[1]!)) part(p.tile)?.fences.push({ ...f, ...(f.y !== undefined && { y: two(f.y) }), v: two(f.v), pts: [r2(p.a), r2(p.b)] });
     for (const s of g.strips) piecesOf(s.a, s.b).forEach((p, i, l) => part(p.tile)?.strips.push({ ...s, a: r2(p.a), b: r2(p.b), v: coarse(s.v), laid: true, ...(i ? { over: 'a' as const } : l.length > 1 ? { over: 'b' as const } : {}) }));
+    for (const q of g.gates ?? []) { const p = part(tileId(Math.floor(q.pts[0][0] / 250), Math.floor(-q.pts[0][1] / 250))); if (p) (p.gates ??= []).push({ ...q, pts: [r2(q.pts[0]), r2(q.pts[1])] }); }
     for (const x of g.things) part(tileId(Math.floor(x.x / 250), Math.floor(-x.z / 250)))?.things.push({ ...x, x: two(x.x), z: two(x.z), yaw: two(x.yaw), s: two(x.s), v: two(x.v) });
     return out;
 }

@@ -83,7 +83,8 @@ const FRAG_COLOUR = /* glsl */`
     if (t < 0.5) {
         // repaired patches and a darker band of grime along the kerb
         float p = texture2D(uMacro, vWxz * 0.045 + vec2(0.31, 0.17)).g;
-        tone *= mix(1.0, 0.87, smoothstep(0.655, 0.665, p));
+        tone *= mix(1.0, 0.82, smoothstep(0.665, 0.675, p));
+        tone *= 0.9 + 0.2 * texture2D(uMacro, vWxz * 0.0045 + vec2(0.13, 0.57)).b; // one stretch older than the next
         tone *= mix(1.04, 0.97, smoothstep(0.3, 0.7, texture2D(uMacro, vWxz * 0.11).b));
         tone *= mix(0.8, 1.0, clamp(vSurf.z / 0.7, 0.0, 1.0));
     } else if (t > 3.5 && t < 4.5) {
@@ -97,8 +98,9 @@ const FRAG_COLOUR = /* glsl */`
     // the streets are ploughed and driven: snow along the kerb, the wheels' tracks clear, slush between them and a
     // thin ridge where two lanes meet, by the distance from the carriageway's edge (vSurf.z) lane by lane (3.25 m);
     // open asphalt (a square, a car park, a surface with no edge) driven over everywhere: snow in patches
-    // (plough.ts says the same in numbers, tested); paths are trodden
-    wxSnow = t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
+    // (plough.ts says the same in numbers, tested); paths are trodden, those of the homes and their drives cleared (said)
+    float lies = said(vSurf.z);
+    wxSnow = lies >= 0.0 ? lies : t < 0.5 ? ploughed(vSurf.z) : t < 1.5 ? 0.78 : t > 3.5 && t < 4.5 ? 0.4 : t > 4.5 && t < 5.5 ? 0.7 : 1.0;
     wxPuddle = t < 2.5 ? 1.0 : 0.0;
     #endif
 }
@@ -116,7 +118,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-5';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-7';
     return m;
 }
 

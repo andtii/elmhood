@@ -1,7 +1,8 @@
 // What looks.ts can say stands on and by a house (town-kit's house-extras.ts, villa-parts.ts): roof windows, a balcony in the gable,
 // a carport, boards over brick, two garage doors or a wide one.
 import { describe, expect, it } from 'vitest';
-import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, carportAt, garageAt, readCode, refineBuildings, type GenBuilding, type TileLook } from '@elmhood/town-kit';
+import { Color } from 'three';
+import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, carportAt, frontDoor, garageAt, readCode, refineBuildings, type GenBuilding, type TileLook } from '@elmhood/town-kit';
 
 const house = (o: Partial<GenBuilding> = {}): GenBuilding => ({
     id: 'w1', kind: 'yes', footprint: [[0, 0], [16, 0], [16, 9], [0, 9]], base: 10, ground: 9.8, height: 3, levels: 1,
@@ -67,6 +68,29 @@ describe('what a line in looks.ts puts on a house', () => {
         expect(Math.min(...beside.map((q) => q.x))).toBeGreaterThan(6);
         // and roof windows keep clear of them
         for (const q of glass(draw(seen({ solar: { cols: 6 }, roofWindows: 2 })).m).filter((g) => g.y > 13)) expect(Math.abs(q.x - 8)).toBeGreaterThan(3.15);
+    });
+    it('railings at the steps up to the front door, round the landing and down both sides', () => {
+        const rail = (l: Partial<TileLook>, h = how(9)) => draw(seen({ stepRail: '#00ff00', ...l }), h), at = (q: Point[], k: 'x' | 'y' | 'z') => [Math.min(...q.map((p) => p[k])), Math.max(...q.map((p) => p[k]))];
+        expect(green(draw(seen({}), how(9)).m)).toHaveLength(0);
+        const q = green(rail({}).m), door = buildingFacade(seen({}), how(9).opts)!, x = frontDoor(seen({}), door)!.x;
+        // as far to each side, from the wall to the foot of the steps, a handrail 0.9 m over the floor and over the last step
+        expect(at(q, 'x')[0]! + at(q, 'x')[1]!).toBeCloseTo(2 * x, 3);
+        expect(at(q, 'z')[0]).toBeCloseTo(9, 1);
+        expect(at(q, 'z')[1]! - 9).toBeGreaterThan(2);
+        expect(at(q, 'y')[1]! - 10.3).toBeCloseTo(0.92, 1);
+        const foot = q.filter((p) => p.z > at(q, 'z')[1]! - 0.1);
+        expect(at(foot, 'y')[1]).toBeLessThan(10.4);
+        // nobody has to climb over them: the way down between them is free
+        expect(q.filter((p) => Math.abs(p.x - x) < 0.6)).toHaveLength(0);
+        expect(green(rail({}).solid).length).toBeGreaterThan(0);
+        // none where there are no steps to speak of, and under a gabled porch only down the flight
+        expect(green(rail({}, how(10.1)).m)).toHaveLength(0);
+        expect(Math.min(...green(rail({ porch: 'gabled' }).m).map((p) => p.z))).toBeGreaterThan(9.5);
+        // steps along the wall, where the street is too near
+        const beside = green(rail({}, how(8.6, (_, z) => z > 10.3)).m);
+        expect(beside.length).toBeGreaterThan(0);
+        expect(at(beside, 'z')[1]).toBeLessThan(10.2);
+        expect(at(beside, 'x')[1]! - at(beside, 'x')[0]!).toBeGreaterThan(2.5);
     });
     it('dormers in whichever slopes they were seen, each where it was, as wide and of its kind', () => {
         const three = [{ at: 4, w: 4.4, kind: 'shed', colour: '#00ff00' }, { at: 11.5, w: 1.9 }, { side: 'back', at: 8, w: 6, kind: 'shed', colour: '#00ff00' }] as const;
@@ -211,5 +235,28 @@ describe('what a line in looks.ts puts on a house', () => {
         const top = (b: GenBuilding) => Math.max(...draw(b).m.map((q) => q.y));
         expect(top(flat!)).toBeCloseTo(12.4, 5);
         expect(top(pitched!)).toBeGreaterThan(13.5);
+    });
+
+    describe('on the roof of a home nobody has seen', () => {
+        const pale = new Color('#dcdcd8'), homes = Array.from({ length: 60 }, (_, k) => `r${k}`);
+        /** its vents' corners: small pale boxes over the walls (the trim is another white) */
+        const vents = (id: string, l: Partial<TileLook> = {}) => draw({ ...seen({ type: 'low', chimneys: 1, roof: '#4a4a4c', ...l }), id }).m.filter((q) => Math.abs(q.r - pale.r) < 1e-3 && Math.abs(q.b - pale.b) < 1e-3 && q.y > 13);
+        const have = (l: Partial<TileLook> = {}) => homes.filter((id) => vents(id, l).length).length;
+        it('small vents near the ridge on most low ones and few others, in the tiles and clear of the chimney', () => {
+            expect(have()).toBeGreaterThan(30);
+            expect(have({ type: 'attic' })).toBeLessThan(20);
+            // (walls 3 m high and 9 m apart, a ridge 3.4 over them)
+            for (const id of homes) { const v = vents(id); if (!v.length) continue; expect(Math.min(...v.map((q) => q.y))).toBeLessThan(13 + 3.4 * (1 - 0.93 / 4.5)); expect(Math.max(...v.map((q) => q.y))).toBeLessThan(16.6); expect(v.every((q) => Math.abs(Math.abs(q.z - 4.5) - 0.8) < 0.14)).toBe(true); }
+        });
+        it('none where its walls or its roof were seen', () => {
+            for (const l of [{ openings: { front: [] } }, { roofWindows: 2 }, { solar: { cols: 4 } }] satisfies Partial<TileLook>[]) expect(have(l)).toBe(0);
+        });
+        it('an edge of sheet metal round a flat one, but not against the next home', () => {
+            const flat = seen({ roofShape: 'flat', trim: '#00ff00' }), edge = (taken?: (x: number, z: number) => boolean) => green(draw(flat, how(9.8, taken)).m).filter((q) => q.y > 13.05);
+            const ends = (l: Point[]) => [Math.min(...l.map((q) => q.x)), Math.max(...l.map((q) => q.x))].map((v) => Math.round(v * 100) / 100);
+            expect(ends(edge())).toEqual([-0.06, 16.06]);
+            expect(edge((x) => x > 16).filter((q) => q.z > 1 && q.z < 8 && q.x > 15)).toEqual([]);
+            expect(edge((x) => x > 16).length).toBeLessThan(edge().length);
+        });
     });
 });

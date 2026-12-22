@@ -2,11 +2,12 @@
 // other's wall would cut through one of them. That window isn't drawn: the wall's own boards or bricks there, over
 // its plinth. One wholly behind the other building is hidden anyhow, and the front door's bay stays. Pure.
 import { bayWidth, ringArea } from './facade.ts';
+import { BROADEST } from './window-life.ts';
 import type { XZ } from './types.ts';
 
 /** A window of the ground floor on a house is at most this much to each side of its bay's middle, casing and all (m):
- *  building-material.ts, `ww` and `casing`. */
-const HALF = 0.75;
+ *  window-life.ts and `casing` in building-material.ts. */
+const HALF = BROADEST / 2 + 0.1;
 /** So far before the wall it is looked for (m), every so far along it. */
 const BEFORE = 0.12, STEP = 0.1;
 

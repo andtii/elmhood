@@ -9,7 +9,7 @@ import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshLambertMaterial, S
 import { plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
-import { BARS_GAP, BARS_U, NET_GAP } from './barrierGeo.ts';
+import { BARS_GAP, BARS_U, NET_GAP, PICKET, PICKETS_GAP, PICKETS_U } from './barrierGeo.ts';
 
 type Opts = { map?: Texture; alphaTest?: number; doubleSided?: boolean; ambient?: number; translucency?: number; color?: string; /** bends in the wind (a crown) */ sway?: boolean;
     /** cut away round the player when it stands between them and the camera, and how (world/seeThrough.ts) */ see?: SeeHow;
@@ -130,10 +130,14 @@ function barsOnly(s: WebGLProgramParametersWithUniforms) {
             return every <= most && abs( fract( ( x - 0.5 ) / every + 0.5 ) - 0.5 ) * every < 0.5 * max( w, bar );
         }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        // (a wooden fence's pickets, wider than the gaps between them: farther off the gaps close, little by little, and there is a fence of boards, which stands still)
+        bool pickets = vBars.x > ${(PICKETS_U - 0.5).toFixed(1)};
+        float picketAt = ( vBars.x - ${PICKETS_U.toFixed(1)} ) / ${PICKETS_GAP.toFixed(3)}, picketW = fwidth( picketAt );
+        if ( pickets && abs( fract( picketAt ) - 0.5 ) > 0.5 * mix( ${PICKET.toFixed(2)}, 1.02, smoothstep( 0.15, 0.4, picketW ) ) ) discard;
         // (a net's wires go up both ways)
         vec2 barsAt = vBars.x > 0.0 ? vec2( ( vBars.x - ${BARS_U.toFixed(1)} ) / ${BARS_GAP.toFixed(3)} ) : vec2( vBars.x + vBars.y, vBars.x - vBars.y ) / ${NET_GAP.toFixed(3)};
         vec2 barsW = max( fwidth( barsAt ), vec2( 1e-4 ) );
-        if ( abs( vBars.x ) > ${(BARS_U - 0.5).toFixed(1)} && !( vBars.x > 0.0 ? onBar( barsAt.x, barsW.x, 0.14, 1e3 ) : onBar( barsAt.x, barsW.x, 0.05, 2.0 ) || onBar( barsAt.y, barsW.y, 0.05, 2.0 ) ) ) discard;`);
+        if ( !pickets && abs( vBars.x ) > ${(BARS_U - 0.5).toFixed(1)} && !( vBars.x > 0.0 ? onBar( barsAt.x, barsW.x, 0.14, 1e3 ) : onBar( barsAt.x, barsW.x, 0.05, 2.0 ) || onBar( barsAt.y, barsW.y, 0.05, 2.0 ) ) ) discard;`);
 }
 
 /** Plain vertex-coloured material for man-made things (lamps, signs, benches, fences): cut away round the player. */
@@ -141,10 +145,10 @@ export function propMaterial(ambient = 0.4, bars = false) {
     return vegetationMaterial({ ambient, see: 'pixel', bars });
 }
 
-/** The shadows of a mesh with panes of bars in it: the posts and the rails throw theirs, the bars are too thin for the map to hold. */
+/** The shadows of a mesh with panes of bars in it: the posts and the rails throw theirs, the bars are too thin for the map to hold; pickets throw one shadow together. */
 export function barsShadow() {
     const m = new MeshDepthMaterial();
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif ( abs( uv.x ) > ${(BARS_U - 0.5).toFixed(1)} ) transformed = vec3( 0.0 );`); };
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif ( abs( uv.x ) > ${(BARS_U - 0.5).toFixed(1)} && uv.x < ${(PICKETS_U - 0.5).toFixed(1)} ) transformed = vec3( 0.0 );`); };
     m.customProgramCacheKey = () => 'bars-shadow';
     return m;
 }

@@ -2,6 +2,7 @@
 // and gardens. Pure.
 import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
 import { isVilla } from '../../../../packages/town-kit/src/house-look.ts';
+import { roomsAsBuildings } from '../../../../packages/town-kit/src/glass-room.ts';
 import { distToLine } from './nature/clearings.ts';
 import { sampleGrid } from './pastEdge.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
@@ -30,11 +31,27 @@ export const TRACK_CLEAR = 5;
 const FRONT = 35;
 
 export class Site {
+    // (Plain fields, not parameter properties: Node runs this file as it is, only without its types.)
+    readonly houses: Part<GenBuilding>[];
+    readonly roads: Part<GenTile['roads'][0]>[];
+    readonly areas: Part<GenTile['areas'][0]>[];
+    readonly barriers: Part<NonNullable<GenTile['barriers']>[0]>[];
+    readonly points: Part<XZ>[];
+    readonly rails: Part<GenTile['rails'][0]>[];
+    readonly terrain?: GenTile['terrain'][0];
+
     constructor(
-        readonly houses: Part<GenBuilding>[], readonly roads: Part<GenTile['roads'][0]>[], readonly areas: Part<GenTile['areas'][0]>[],
-        readonly barriers: Part<NonNullable<GenTile['barriers']>[0]>[], readonly points: Part<XZ>[],
-        readonly rails: Part<GenTile['rails'][0]>[] = [], readonly terrain?: GenTile['terrain'][0],
-    ) {}
+        houses: Site['houses'], roads: Site['roads'], areas: Site['areas'], barriers: Site['barriers'], points: Site['points'],
+        rails: Site['rails'] = [], terrain?: Site['terrain'],
+    ) {
+        this.houses = houses;
+        this.roads = roads;
+        this.areas = areas;
+        this.barriers = barriers;
+        this.points = points;
+        this.rails = rails;
+        this.terrain = terrain;
+    }
 
     /** The same, only what is within `r` metres of a point: quicker to ask. */
     near(x: number, z: number, r: number): Site {
@@ -111,7 +128,7 @@ export class Site {
 export function siteOf(t: GenTile, standing: readonly XZ[] = []): Site {
     const part = <T>(l: readonly T[], ring: (it: T) => readonly XZ[]) => l.map((it) => ({ it, box: boxOf(ring(it)) }));
     return new Site(
-        part(t.buildings, (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
+        part([...t.buildings, ...roomsAsBuildings(t.buildings)], (b) => b.footprint), part(t.roads.filter((r) => !r.tunnel && r.pts.length > 1), (r) => r.pts),
         part(t.areas.filter((a) => !OPEN.test(a.kind)), (a) => a.ring), part(t.barriers ?? [], (b) => b.pts),
         part([...t.trees.map(([x, z]): XZ => [x, z]), ...t.props.map((p) => p.p), ...standing], (p) => [p]),
         part(t.rails, (r) => r.pts), t.terrain?.[0],

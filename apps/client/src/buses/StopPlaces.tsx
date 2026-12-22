@@ -7,6 +7,7 @@ import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { SurfaceBuilder, tint, type Tint } from '../world/ground/builder.ts';
+import { KERB as STONE, PAVEMENT } from '../world/ground/asphalt.ts';
 import { surfaceMaterial } from '../world/ground/materials.ts';
 import { SURF } from '../world/ground/surf.ts';
 import { groundColliders } from '../world/ground/groundRay.ts';
@@ -18,7 +19,7 @@ import { placeTop, stopPlace, stopsOut, type Section, type StopOut } from './sto
 
 const NEAR = 260, FAR = 320;        // build within / drop beyond (m)
 const KERB_W = 0.14, DEEP = 0.6;    // the kerb stone's width; how far down its sides go into the ground (m)
-const WALK = tint('#66676a'), KERB = tint('#9a9590');
+const WALK = tint(PAVEMENT), KERB = tint(STONE);
 
 /** The strip: a kerb stone along the road, asphalt behind it, and its sides down into the ground. */
 function build(p: Section[]): SurfaceBuilder {

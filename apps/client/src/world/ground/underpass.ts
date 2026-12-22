@@ -3,6 +3,7 @@
 // faces it leans over with them, as they follow the tracks. The stairs up from the cycle path and the
 // footbridge's deck are here too. What is fixed to all this (railings, signs, lamps, plants) is the
 // tile's (town/tiles/+0_+1). Each tile draws the pieces whose middle it has.
+import { ASPHALT, PAVEMENT } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { KOPMANTUNNELN as T, along, onTunnel, tunnelFloor, tunnelLine, tunnelPath, tunnelPoint, tunnelStairs } from '@elmhood/protocol';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
@@ -12,7 +13,7 @@ import { sampleGrid } from '../terrain.ts';
 type P3 = [number, number, number];
 type Look = { c: Tint; type: number; rough?: number };
 const tones = {
-    asphalt: { c: tint('#5b5c5e'), type: SURF.asphalt, rough: 0.92 }, path: { c: tint('#66676a'), type: SURF.asphalt, rough: 0.92 }, tiles: { c: tint('#96705f'), type: SURF.slabs },
+    asphalt: { c: tint(ASPHALT), type: SURF.asphalt, rough: 0.92 }, path: { c: tint(PAVEMENT), type: SURF.asphalt, rough: 0.92 }, tiles: { c: tint('#96705f'), type: SURF.slabs },
     concrete: { c: tint('#a3a09a'), type: SURF.granite }, wall: { c: tint('#b3b0a9'), type: SURF.granite }, dark: { c: tint('#8a8781'), type: SURF.granite },
     bank: { c: tint('#5c7a3d'), type: SURF.grass, rough: 1 }, steel: { c: tint('#2f5f9a'), type: SURF.plain, rough: 0.5 },
 } satisfies Record<string, Look>;
@@ -82,7 +83,10 @@ function onStairs(x: number, z: number): boolean {
 }
 
 class Draw {
-    constructor(private t: GenTile, private b: SurfaceBuilder) {}
+    // (Plain fields, not parameter properties: Node runs this file as it is, only without its types.)
+    private t: GenTile;
+    private b: SurfaceBuilder;
+    constructor(t: GenTile, b: SurfaceBuilder) { this.t = t; this.b = b; }
 
     ground(x: number, z: number) { return sampleGrid(this.t.terrain[0], x, z); }
 

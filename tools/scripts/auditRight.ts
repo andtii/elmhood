@@ -12,6 +12,10 @@ export const RIGHT: readonly { kind: Kind; at: [number, number]; why: string }[]
     { kind: 'door-away', at: [-1077.6, -409.8], why: 'the house has a street on every side, and a path from the door to its own' },
     { kind: 'door-away', at: [1558.4, -621.2], why: 'the row\'s doors are to the path between the rows' },
     { kind: 'pavement-ground', at: [64.8, 642.3], why: 'the narrow green between a car park and the street' },
+    // streets that end blunt in life too (looked at for #891, December 2026: from the street, or where none is shown from the air)
+    { kind: 'path-nowhere', at: [-1639.4, -1347.5], why: 'Tubslingan: a new street that stops in cleared land (from the air)' },
+    { kind: 'path-nowhere', at: [-1767.5, -366.2], why: 'Rekreationsgatan: not built farther yet (from the air)' },
+    { kind: 'path-nowhere', at: [122.7, 2289.7], why: 'Värmevägen: ends at barrier boards, grass behind them (Street View, May 2026)' },
     // small greens that belong where they are
     { kind: 'scrap', at: [159.8, -134.2], why: 'a bed beside the garden\'s path, by the square' },
     { kind: 'scrap', at: [74.3, -24.2], why: 'grass between a path and the pavement' },

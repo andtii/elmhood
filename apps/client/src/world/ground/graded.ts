@@ -3,6 +3,7 @@
 // approaches, and underpasses: trench ramps between retaining walls with railings, a concrete
 // box passage under the track bed (roof = deck for the tracks), portal headwalls. The terrain is
 // cut away along trenches / passages (returned as `cuts` for the terrain shader + collider).
+import { ASPHALT, PAVEMENT } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { UNDERPASS, bridgeOf, segDist, tunnelEdge } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
@@ -14,7 +15,7 @@ type Grid = GenTile['terrain'][0];
 export type GradedRoad = Road & { h: number[] };
 
 const C = {
-    asphalt: tint('#5b5c5e'), walk: tint('#66676a'), concrete: tint('#a3a09a'), concreteDark: tint('#8a8781'),
+    asphalt: tint(ASPHALT), walk: tint(PAVEMENT), concrete: tint('#a3a09a'), concreteDark: tint('#8a8781'),
     steel: tint('#5d6266'), grass: tint('#62803f'), paint: tint('#ecebe4'), bed: tint('#7c766d'),
 };
 const MAJOR = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);

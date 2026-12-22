@@ -2,7 +2,7 @@
 // doors on industry, an entrance canopy on schools, offices and shops, and on every flat roof an
 // edge with vents and plant on it. All from the building's id. `solid` gets what you can bump into.
 import { Color } from 'three';
-import type { MeshBuilder } from './mesh-builder.ts';
+import { MeshBuilder } from './mesh-builder.ts';
 import type { GenBuilding, XZ } from './types.ts';
 import type { WallFacade } from './massing.ts';
 import type { HouseSite } from './house-details.ts';
@@ -12,6 +12,7 @@ import { chance, weighted } from './house-look.ts';
 import { sideSteps } from './parts/side-steps.ts';
 import { plainStyle } from './seen-facade.ts';
 import { steps } from './parts/steps.ts';
+import { worksDetails, worksGates, type Gate } from './works-details.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
 const STEEL = new Color('#6f7477'), DARK = new Color('#2c2f31'), LIGHT = new Color('#c9cbca'), CONCRETE = new Color('#a09e98');
@@ -44,8 +45,11 @@ export function wallsOf(m: MeshBuilder, b: GenBuilding): Edge[] {
   });
 }
 
+/** The sheet metal of a flat roof's edge. */
+export const roofMetal = (id: string) => (chance(id, 'cop') < 0.5 ? DARK : STEEL);
+
 /** The edge round a flat roof: a metal coping standing a little over it. */
-function coping(walls: Edge[], top: number, h: number, col: Color) {
+export function coping(walls: Edge[], top: number, h: number, col: Color) {
   for (const { w, L } of walls) {
     if (L < 0.3) continue;
     w.rect(-0.05, L + 0.05, top - 0.12, top + h, 0.06, col);
@@ -98,11 +102,39 @@ function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder) {
   }
 }
 
+/** What a wall of `b` is asked of the place (works-details.ts). */
+const aroundOf = (b: GenBuilding, site: HouseSite) => ({
+  free: (e: Edge, a: number, out: number) => { const [x, , z] = e.w.at(a, 0, out); return !site.taken?.(x, z); },
+  rise: (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; },
+});
+
+/** The gates of a made-up works, the one the shader draws first: where each is and the way out of it. */
+export function gatesOf(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number }[] {
+  const walls = wallsOf(new MeshBuilder(), b), door = walls.find((e) => e.i === f.doorEdge), own = door && { e: door, a: bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(plainStyle(f.style))) };
+  return [...(own ? [own] : []), ...worksGates(b, walls, door, aroundOf(b, site))].map(({ e, a }: Pick<Gate, 'e' | 'a'>) => { const [x, , z] = e.w.at(a, 0, 0); return { x, z, nx: e.w.n[0], nz: e.w.n[2] }; });
+}
+
+/** Where the stairwell doors of a block of flats stand along wall `door`, the shader's own (`main`) among them. */
+function stairsAt(door: Edge, f: WallFacade): { at: number[]; main: number } {
+  const at: number[] = [], main = bayAt(door.L, door.L * (f.doorAt ?? 0.5), 2.7), n = Math.max(1, Math.round(door.L / 18));
+  for (let i = 0; i < n; i++) at.push(bayAt(door.L, (door.L * (i + 0.5)) / n, 2.7));
+  const near = at.findIndex((a) => Math.abs(a - main) < 9);
+  if (near < 0) at.push(main); else at[near] = main;
+  return { at, main };
+}
+
+/** The doors of a made-up block of flats that one can get out of: where each is and the way out of it. */
+export function stairDoors(b: GenBuilding, f: WallFacade, site: HouseSite): { x: number; z: number; nx: number; nz: number }[] {
+  const door = wallsOf(new MeshBuilder(), b).find((e) => e.i === f.doorEdge), { free } = aroundOf(b, site);
+  if (!door) return [];
+  const { at, main } = stairsAt(door, f);
+  return at.filter((a) => free(door, a, 1.4) && (a === main || (a >= 1.6 && a <= door.L - 1.6))).map((a) => { const [x, , z] = door.w.at(a, 0, 0); return { x, z, nx: door.w.n[0], nz: door.w.n[2] }; });
+}
+
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
   const style = plainStyle(f.style), id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
-  if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, chance(id, 'cop') < 0.5 ? DARK : STEEL); roofThings(m, b, style, wall); }
-  const free = (e: Edge, a: number, out: number) => { const [x, , z] = e.w.at(a, 0, out); return !site.taken?.(x, z); };
-  const rise = (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; };
+  if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, roofMetal(id)); roofThings(m, b, style, wall); }
+  const { free, rise } = aroundOf(b, site);
   const door = walls.find((e) => e.i === f.doorEdge);
 
   /** Steps from the ground up to a door at `a`: a landing, with a rail at its sides when it is high, and a flight out from it. */
@@ -135,11 +167,8 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   if (style === FacadeStyle.Apartments) {
     const levels = Math.round(top / f.levelHeight), lh = f.levelHeight;
     // stairwell doors along the entrance side, each under a canopy
-    const at: number[] = [];
+    const { at, main } = door && !bare ? stairsAt(door, f) : { at: [], main: 0 };
     if (door && !bare) {
-      const main = bayAt(door.L, door.L * (f.doorAt ?? 0.5), 2.7), n = Math.max(1, Math.round(door.L / 18));
-      for (let i = 0; i < n; i++) at.push(bayAt(door.L, (door.L * (i + 0.5)) / n, 2.7));
-      if (!at.some((a) => Math.abs(a - main) < 9)) at.push(main); else at[at.findIndex((a) => Math.abs(a - main) < 9)] = main;
       for (const a of at) {
         if (a === main && !free(door, a, 1.4)) beside(door, a);
         if (a < 1.6 || a > door.L - 1.6 || !free(door, a, 1.4)) continue;
@@ -174,21 +203,7 @@ export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       }
     }
   } else if (style === FacadeStyle.Industrial) {
-    // loading doors along one long side
-    const long = walls.filter((e) => e !== door && e.L > 14 && free(e, e.L / 2, 3)).sort((p, q) => q.L - p.L)[0];
-    if (long && b.area > 400 && chance(id, 'dock') < 0.8) {
-      const n = Math.min(6, Math.max(2, Math.round(long.L / 14))), dock = chance(id, 'dockh') < 0.5;
-      const col = chance(id, 'dockc') < 0.5 ? LIGHT : new Color('#56789a');
-      for (let i = 0; i < n; i++) {
-        const a = long.L * (0.15 + (0.7 * (i + 0.5)) / n), y = Math.min(0, rise(long, a)) + (dock ? 1.1 : 0.05), h = Math.min(3.4, top - y - 0.6);
-        if (!free(long, a, 2)) continue;
-        long.w.block(a - 1.75, a + 1.75, y - 0.1, y + h + 0.15, 0, 0.08, DARK);
-        long.w.block(a - 1.6, a + 1.6, y, y + h, 0, 0.12, col);
-        for (let k = 1; k < 5; k++) long.w.block(a - 1.6, a + 1.6, y + (h * k) / 5, y + (h * k) / 5 + 0.03, 0, 0.13, DARK);
-        if (dock) { for (const s of [-1, 1]) long.w.block(a + s * 1.4 - 0.15, a + s * 1.4 + 0.15, y - 0.6, y - 0.15, 0, 0.25, DARK); }
-        else long.w.block(a - 2, a + 2, y + h + 0.4, y + h + 0.5, 0, 1.2, STEEL);
-      }
-    }
+    worksDetails(m, b, walls, door, door ? bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)) : 0, { free, rise }, up);
   } else if ((style === FacadeStyle.Office || style === FacadeStyle.Shop) && door && !bare) {
     // a canopy over the entrance, on posts
     const a = bayAt(door.L, door.L * (f.doorAt ?? 0.5), bayWidth(style)), hw = Math.min(2.6, a - 0.2, door.L - a - 0.2);

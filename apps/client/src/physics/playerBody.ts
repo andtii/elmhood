@@ -275,7 +275,7 @@ export class PlayerBody {
         return out;
     }
 
-    /** Last resort: below `h - 5` (fell through a seam) goes back on top. */
+    /** Last resort: below `h - 5` (fell through a seam) goes back on top. `h`: the ground, or the floor of the cellar one is in (hall/geom.ts, floorBelow). */
     rescue(h: number | null) {
         const p = this.collider.translation();
         if (h != null && p.y < h - 5) {

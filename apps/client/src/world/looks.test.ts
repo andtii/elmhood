@@ -156,6 +156,13 @@ describe('looks', () => {
             const [g] = applyLooks([house()], { w1: { plain: true, wall: '#3a2a22', trim: '#1c2124', boards: 'lying' } });
             expect(readCode(Math.fround(buildingFacade(g, { style })!.style)), `style ${style}`).toEqual({ style, mull: 0, trim: 2, door: 0, lying: true, brick: false });
         }
+        // and is of brick or render where that was seen, its gable of boards if that was
+        for (const walls of ['brick', 'render'] as const) {
+            const [g] = applyLooks([house()], { w1: { plain: true, wall: '#e8e8e4', walls, gable: '#7a2a22' } }), m = new MeshBuilder();
+            addBuilding(m, g!);
+            const at = m.geometry().getAttribute('facadeB')!, kinds = new Set(Array.from({ length: at.count }, (_, i) => readCode(at.getX(i))).filter((c) => c.style === FacadeStyle.Garage).map((c) => c.brick));
+            expect(kinds, walls).toEqual(new Set([true, false]));
+        }
         // a house nobody saw keeps its plain style
         expect(buildingFacade(house())!.style % 1).toBe(0);
     });

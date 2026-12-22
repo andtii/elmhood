@@ -7,7 +7,8 @@ import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SphereGeometry, Vector3, type PerspectiveCamera } from 'three';
 import { lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
-import { useTimedFrame } from '../meter/timing.ts';
+import { timed, useTimedFrame } from '../meter/timing.ts';
+import { stepThrough } from '../world/slots.ts';
 import { TOUCH } from '../device.ts';
 import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -28,6 +29,9 @@ import { courtSound } from './sound.ts';
 /** Courts are drawn within this far (m). */
 /** A court is built when the player comes within NEAR metres and let go beyond FAR: nothing ahead of time. */
 const NEAR = 90, FAR = 140;
+/** Within SOON of a court's board (m) a match may begin any moment: its figures and its grass are made ahead, a little a step;
+ *  let go again beyond GONE. */
+const SOON = 15, GONE = 40;
 /** The two sides' kits: shirt, shorts, the keeper's jersey. */
 export const KITS = [
     { shirt: '#d8342c', shorts: '#1c2230', keeper: '#2d3340' },
@@ -85,7 +89,8 @@ export function inKit(l: CharacterLook, t: number, keeper = false): CharacterLoo
     return { ...l, top: keeper ? 'hoodie' : 'tshirt', jacket: keeper ? k.keeper : k.shirt, bottom: keeper ? 'trousers' : 'shorts', trousers: k.shorts, hat: 'none', accessories: [] };
 }
 
-type Figure = ReturnType<typeof makeKullerAvatar> & { stick: Group | null; px: number; py: number; speed: number };
+type Avatar = ReturnType<typeof makeKullerAvatar>;
+type Figure = Avatar & { stick: Group | null; px: number; py: number; speed: number };
 
 export const Court = component((ctx) => {
     const root = new Group();
@@ -129,8 +134,8 @@ export const Court = component((ctx) => {
 
     let figs: Figure[] = [];
     let keepers: Figure[] = [];
-    let castFor = '';
-    ctx.onUnmounted(() => { courtEvents.on = () => {}; football(null); hockey(null); floorball(null); dropCast(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
+    let castFor = '', kitted = false, game = -1;
+    ctx.onUnmounted(() => { courtEvents.on = () => {}; football(null); hockey(null); floorball(null); dropCast(); forget(); for (const b of built.values()) { b.geometry.dispose(); b.nets.geometry.dispose(); } });
     let fieldBoard: Board | null = null;
     let floor = 0;
 
@@ -161,43 +166,91 @@ export const Court = component((ctx) => {
     function dropCast() {
         for (const f of [...figs, ...keepers]) { field.remove(f.group); f.dispose(); }
         figs = []; keepers = [];
-        castFor = '';
+        castFor = ''; kitted = false;
+    }
+
+    /** What a figure is made of. */
+    type Who = { look: CharacterLook; seed: number; side?: number };
+    /** The match's players, side by side, and the two keepers: `people` by place in their own looks, the computer's in seeded ones. */
+    function players(rules: TeamRules, sp: Sport, people: ReadonlyMap<number, number>): { field: Who[]; keepers: Who[] } {
+        const field: Who[] = [];
+        for (let i = 0; i < rules.team * 2; i++) {
+            const t = i < rules.team ? 0 : 1, who = people.get(i);
+            const person = who !== undefined ? lookFor(who, String(who)) : null;
+            const look = inKit(person ?? lookFromSeed(`${sp.kind}-${t}-${i}`), t);
+            if (rules.glide) look.style = 'buzz'; // hair stays inside the helmet
+            field.push({ look, seed: i * 0.13, side: rules.glide ? t : undefined });
+        }
+        return { field, keepers: [0, 1].map((t) => ({ look: inKit(lookFromSeed(`${sp.kind}-keeper-${t}`), t, true), seed: 0.7 + t * 0.1 })) };
+    }
+
+    // the figures made ahead of a match, by what they are made of; `soon`: the board they are for
+    const ready = new Map<string, Avatar>();
+    let soon = '', lookIn = 0, turf: typeof import('./football.ts') | null = null;
+    const nameOf = (w: Who) => JSON.stringify([w.look, w.seed, w.side]);
+    const make = (w: Who) => makeKullerAvatar(w.look, undefined, w.seed, false, undefined, w.side);
+    const figure = (w: Who): Avatar => { const k = nameOf(w), a = ready.get(k); ready.delete(k); return a ?? make(w); };
+    /** Lets go of them; `grass`: of its picture too (a match that begins takes that itself, when its view has loaded). */
+    function forget(grass = true) {
+        soon = '';
+        for (const a of ready.values()) a.dispose();
+        ready.clear();
+        if (grass) turf?.forgetGrass();
+    }
+    /** Makes what a match at `b` begins with, for one who plays it alone (a person more is made as it begins). */
+    function getReady(b: Board) {
+        forget();
+        soon = b.id;
+        const rules = rulesFor(b), sp = sportOf(b.kind), all = players(rules, sp, new Map([[0, play.myId]]));
+        const over = () => soon !== b.id || court.on, run = (f: () => void) => timed('court', f);
+        const oops = (e: unknown) => { console.warn(e); };
+        stepThrough((function* () {
+            for (const w of [...all.field, ...all.keepers]) { const k = nameOf(w); if (!ready.has(k)) ready.set(k, make(w)); yield; }
+        })(), over, run).catch(oops);
+        if (rules.football) void import('./football.ts').then((m) => { turf = m; return over() ? false : stepThrough(m.grassAhead(), over, run); }).catch(oops);
     }
 
     /** The figures for a match: people in their own looks, the computer's in seeded ones. */
-    function cast(frame: Frame, rules: TeamRules, game: number, sp: Sport, hall: ReturnType<typeof floorball>) {
+    function cast(rules: TeamRules, game: number, sp: Sport) {
         // the people by the player they start on: seat s plays side s % 2, its (s / 2)th player
         // (team.ts `faceOff`)
         const people = new Map<number, number>();
         courtSeats.who.forEach((id, s) => { if (id) people.set((s % 2) * rules.team + Math.floor(s / 2) % rules.team, id); });
         if (![...people.values()].includes(play.myId) && !people.has(court.seat * rules.team)) people.set(court.seat * rules.team, play.myId);
-        const key = `${!!hall}:${game}:${[...people].join(';')}:${frame.p.length}`;
+        const key = `${game}:${[...people].join(';')}`;
         if (key === castFor) return;
         dropCast();
         castFor = key;
-        for (let i = 0; i < frame.p.length; i++) {
-            const t = i < rules.team ? 0 : 1;
-            const who = people.get(i);
-            const person = who !== undefined ? lookFor(who, String(who)) : null;
-            const look = inKit(person ?? lookFromSeed(`${sp.kind}-${t}-${i}`), t);
-            if (rules.glide) look.style = 'buzz'; // hair stays inside the helmet
-            const a = makeKullerAvatar(look, undefined, i * 0.13, false, undefined, rules.glide ? t : undefined);
-            const stick = hall ? new Group() : sp.stick ? makeStick(t) : null;
-            if (hall) stick!.add(hall.kit(false));
+        const all = players(rules, sp, people);
+        all.field.forEach((w, i) => {
+            const a = figure(w), stick = sp.stick ? makeStick(i < rules.team ? 0 : 1) : null;
             if (stick) a.group.add(stick);
             field.add(a.group);
-            figs.push({ ...a, stick, px: frame.p[i]!.x, py: frame.p[i]!.y, speed: 0 });
-        }
-        for (const t of [0, 1]) {
-            const a = makeKullerAvatar(inKit(lookFromSeed(`${sp.kind}-keeper-${t}`), t, true), undefined, 0.7 + t * 0.1);
+            figs.push({ ...a, stick, px: NaN, py: NaN, speed: 0 });
+        });
+        all.keepers.forEach((w, t) => {
+            const a = figure(w);
             field.add(a.group);
-            if (hall) a.group.add(hall.kit(true));
             keepers.push({ ...a, stick: null, px: keeperX(rules, t), py: 0, speed: 0 });
+        });
+    }
+
+    /** The hall's own sticks and pads on the figures, once the hall has come. */
+    function kit(hall: NonNullable<ReturnType<typeof floorball>>) {
+        if (kitted) return;
+        kitted = true;
+        for (const f of figs) {
+            f.stick?.removeFromParent();
+            f.stick = new Group();
+            f.stick.add(hall.kit(false));
+            f.group.add(f.stick);
         }
+        for (const k of keepers) k.group.add(hall.kit(true));
     }
 
     /** Puts a figure at its spot. On skates (`skate`) it strides long and slow and glides: with alternating pushes. */
     function place(f: Figure, x: number, y: number, face: number, dt: number, skate = false) {
+        if (Number.isNaN(f.px)) { f.px = x; f.py = y; } // just made: it hasn't moved
         const d = Math.hypot(x - f.px, y - f.py);
         const v = dt > 0 ? Math.min(12, d / dt) : 0;
         f.speed += (v - f.speed) * Math.min(1, dt * 10);
@@ -257,6 +310,13 @@ export const Court = component((ctx) => {
         if (!live) {
             if (field.visible) { field.visible = false; dropCast(); football(null); hockey(null); view = floorball(null); pitch = null; }
             courtView.on = false; camInit = false;
+            lookIn -= dt;
+            if (lookIn > 0) return;
+            lookIn = 0.3;
+            const far = (b: Board) => Math.hypot(b.x - me.position.x, b.z - me.position.z);
+            const by = BOARDS.find((b) => b.court && isTeamSport(b.kind) && far(b) < SOON);
+            if (by && by.id !== soon) getReady(by);
+            else if (soon && !by && far(BOARDS.find((b) => b.id === soon)!) > GONE) forget();
             return;
         }
         const { frame, rules, board } = live;
@@ -280,7 +340,12 @@ export const Court = component((ctx) => {
         const hall = gym ?? ice;
         view = grass ?? hall;
         shown = frame;
-        cast(frame, rules, g?.id ?? -1, sp, hall);
+        // (over, the match is on no list, but its figures stay)
+        if (g) game = g.id;
+        cast(rules, game, sp);
+        if (hall) kit(hall);
+        // the next match has its own made ready, when this one is over
+        if (soon) forget(false);
         field.visible = true;
 
         frame.p.forEach((p, i) => {

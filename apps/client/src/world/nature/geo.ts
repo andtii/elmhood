@@ -71,8 +71,8 @@ export class Geo {
         return base;
     }
 
-    /** Axis-aligned box (min/max corners), flat normals. */
-    box(min: V3, max: V3, c: Color, uvAt: [number, number] = [0, 0]) {
+    /** Axis-aligned box (min/max corners), flat normals. `shown`: whether one of its faces, from corner to corner and facing `n`, is drawn (all are). */
+    box(min: V3, max: V3, c: Color, uvAt: [number, number] = [0, 0], shown?: (from: V3, to: V3, n: V3) => boolean) {
         const [x0, y0, z0] = min, [x1, y1, z1] = max;
         const faces: [V3, V3, V3, V3, V3][] = [
             [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [1, 0, 0]],
@@ -83,6 +83,7 @@ export class Geo {
             [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]],
         ];
         for (const [a, b, cc, d, n] of faces) {
+            if (shown && !shown(a, cc, n)) continue;
             const k = this.count;
             for (const v of [a, b, cc, d]) this.vert(v, n, uvAt[0], uvAt[1], c);
             this.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);

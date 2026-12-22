@@ -14,14 +14,14 @@ import { SignSheet } from '@elmhood/town-kit';
 import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, removeLamps } from '../../../apps/client/src/sky/lamps.ts';
-import { footbridgeInParts } from './footbridge.ts';
+import { footbridgeInParts, footbridgeSolid } from './footbridge.ts';
 import { LIFT_SITES, P } from './bridge-site.ts';
 import { me } from '../../../apps/client/src/state.ts';
 import { buildProps } from './props.ts';
 import { kurragommaSign, mergeTrimesh } from './kurragomma.ts';
 
 const LAMPS = 'footbridge +0_+0';
-/** how near the bridge's middle (m) it is built at once, where the tile is mounted */
+/** how near the bridge's middle (m) it is solid at once, where the tile is mounted */
 const NEAR = 150;
 
 export default component<TileLayerProps>((ctx) => {
@@ -37,19 +37,27 @@ export default component<TileLayerProps>((ctx) => {
     const made: { dispose(): void }[] = [];
     let lamps = false;
     // built a part a frame (world/steps.ts). Somebody within NEAR of the footbridge may stand on it: then
-    // it and its collider are made at once (where the tile is mounted, as before, or the moment somebody
-    // comes near: a jump, a reload). Farther off the bridge is built in parts too, its collider with the
-    // last one: the tile is loaded long before anybody walks or rides that far. The signs and the
+    // what is solid of it is made at once (where the tile is mounted, or the moment somebody comes near: a
+    // jump, a reload), a sixth of the work, and what one sees in parts. Farther off its collider comes with
+    // the last part: the tile is loaded long before anybody walks or rides that far. The signs and the
     // furniture after
     const [mx, mz] = P(LIFT_SITES[1]!.t, 0);
     const near = () => Math.hypot(me.position.x - mx, me.position.z - mz) < NEAR;
     void inParts(ctx, root, (function* () {
-        // the commuters may have built it already (footbridge.ts): then that one
-        const fb = yield* whileFar(footbridgeInParts(ctx.props.heightAt), near);
         // kurragömma's sign on Stortorget (kurragomma.ts; its board in games.json)
         const hide = kurragommaSign(ctx.props.heightAt);
         // one collider for the tile: the footbridge and the sign
-        ui.col = mergeTrimesh(fb.collider, hide.solid.trimesh());
+        const solid = (bridge: () => ReturnType<typeof footbridgeSolid>) => { ui.col ??= mergeTrimesh(bridge(), hide.solid.trimesh()); };
+        const soon = () => { if (!ui.col && near()) solid(() => footbridgeSolid(ctx.props.heightAt)); };
+        soon();
+        yield;
+        // the commuters may have built it already (footbridge.ts): then that one
+        const bridge = footbridgeInParts(ctx.props.heightAt);
+        let r = bridge.next();
+        for (; !r.done; r = bridge.next()) { soon(); yield; }
+        const fb = r.value;
+        solid(() => fb.collider);
+        yield;
         const parts: [typeof fb.frame, MeshStandardMaterial, boolean][] = [[fb.frame, metal, true], [fb.matte, matte, true], [fb.glass, glass, false], [fb.glow, lights, false]];
         for (const [g, m, shadow] of parts) {
             made.push(g);
@@ -96,12 +104,3 @@ export default component<TileLayerProps>((ctx) => {
         </group>
     );
 });
-
-/** Runs `parts`, yielding between them only while `near()` is false: from then on the rest at once. */
-function* whileFar<T>(parts: Generator<void, T>, near: () => boolean): Generator<void, T> {
-    for (;;) {
-        const r = parts.next();
-        if (r.done) return r.value;
-        if (!near()) yield;
-    }
-}

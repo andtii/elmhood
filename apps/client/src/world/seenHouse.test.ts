@@ -3,9 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
+import { gardenGeo } from './gardens/gardenGeo.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 import { segDist } from '../../../../packages/protocol/src/segment.ts';
 import { STREET } from '../../../../packages/protocol/src/street.ts';
@@ -42,6 +43,62 @@ const draw = (b: GenBuilding) => {
 const gutterOf = (b: GenBuilding, over = OVER_HOME) => b.base + b.height - (over * b.roof.height) / (roofParts(b)?.[0]?.W ?? b.obb.wid / 2);
 
 describe('a house as it was seen', () => {
+    describe('a room of glass built onto a wall', () => {
+        // on the right wall (x 16, z 0 to 15; seen from the street its left corner is the one by the street), out over the lawn to the east
+        const room = { wall: 'right', at: 7.5, w: 4, deep: 3, h: 2.4 } as const, fit = (o: Partial<TileLook> = {}, others: GenBuilding[] = [], roads?: GenTile['roads']) => roomsFit([seen({ glassRooms: [room], ...o }), ...others], terrain, roads)[0]!;
+        const ringOf = (b: GenBuilding) => b.glassRooms!.map((o) => o.stands!.ring.map((p) => p.map((v) => Math.round(v * 100) / 100)));
+        it('stands where it was seen, lit as the other windows and solid', () => {
+            const b = fit(), [r] = ringOf(b);
+            expect([Math.min(...r!.map((p) => p[0]!)), Math.max(...r!.map((p) => p[0]!)), Math.min(...r!.map((p) => p[1]!)), Math.max(...r!.map((p) => p[1]!))]).toEqual([16, 19, 5.5, 9.5]);
+            const out = draw(b).filter((v) => v.x > 16.5 && v.z > 5 && v.z < 10);
+            expect(out.filter((v) => v.style === FacadeStyle.Glass).length).toBeGreaterThan(20);
+            const m = new MeshBuilder(), solid = new MeshBuilder(), site = { groundAt: () => 9.4 };
+            addBuilding(m, b, { street: [8, 26], ...site, details: { solid, site } });
+            const p = solid.geometry().getAttribute('position')!, far = Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i)] as const).filter(([x]) => x > 18.9);
+            // (from under the ground there to its roof)
+            expect(Math.min(...far.map((v) => v[1]))).toBeLessThan(9.4);
+            expect(Math.max(...far.map((v) => v[1]))).toBeGreaterThan(11.5);
+        });
+        it('keeps to its own half of what lies between two homes, out of the street, and from the front door', () => {
+            const next = (x: number) => ({ ...house(), id: 'w2', area: 210, footprint: ring.map(([a, z]): XZ => [a + x, z]), obb: { ...house().obb, cx: 8 + x } });
+            expect(Math.max(...ringOf(fit({}, [next(40)]))[0]!.map((p) => p[0]!))).toBe(19);
+            // (4 m between them: 2 m each)
+            expect(Math.max(...ringOf(fit({}, [next(20)]))[0]!.map((p) => p[0]!))).toBe(18);
+            expect(fit({}, [next(17.5)]).glassRooms).toEqual([]);
+            expect(fit({}, [], [{ edge: 'r', kind: 'residential', width: 6, pts: [[19, -50], [19, 50]], surface: 'asphalt' }]).glassRooms).toEqual([]);
+            expect(fit({ glassRooms: [{ wall: 'front2', at: 5 }] }).glassRooms).toEqual([]);
+        });
+        it('has nothing of the garden in it, and no path through it', () => {
+            const all = (rooms: boolean) => { let n = 0; for (let k = 0; k < 60; k++) {
+                const b = { ...fit({ glassRooms: [{ ...room, w: 12, deep: 4 }], garden: { plants: [[17, -4, 'bush', 1]] } }), id: `h${k}` }, g = planGardens(tile(rooms ? b : { ...b, glassRooms: undefined }))[0]!;
+                const inside = (x: number, z: number) => x > 16.05 && x < 19.95 && z > 1.6 && z < 13.4;
+                n += g.things.filter((t) => inside(t.x, t.z)).length + g.strips.flatMap((s) => [0, 0.25, 0.5, 0.75, 1].map((q): XZ => [s.a[0] + (s.b[0] - s.a[0]) * q, s.a[1] + (s.b[1] - s.a[1]) * q])).filter((q) => inside(...q)).length;
+            } return n; };
+            expect(all(false)).toBeGreaterThan(0);
+            expect(all(true)).toBe(0);
+        });
+    });
+    it('has a round window, or the upper half of one, where somebody saw it', () => {
+        // (the house's own front, at z 15 from x 6 to 16; the floor a plinth's height over the ground before it)
+        const glass = (round: true | 'half') => {
+            const b = seen({ openings: { front: [{ at: 5, w: 1, h: 1, y: 1, round }] } });
+            const p = draw(b).filter((v) => v.style === FacadeStyle.Glass && v.z > 15), y = p.map((v) => v.y), low = b.base + (b.foot ?? 0) + 1, c = low + (round === 'half' ? 0 : 0.5);
+            for (const v of p) expect(Math.hypot(v.x - 11, v.y - c)).toBeLessThan(0.501);
+            return { n: p.length, x: [Math.min(...p.map((v) => v.x)), Math.max(...p.map((v) => v.x))].map((v) => +v.toFixed(2)), y: [Math.min(...y) - low, Math.max(...y) - low].map((v) => Math.round(v * 100) / 100 + 0) };
+        };
+        expect(glass(true)).toEqual({ n: 18, x: [10.5, 11.5], y: [0, 1] });
+        expect(glass('half')).toEqual({ n: 10, x: [10.5, 11.5], y: [0, 0.5] });
+    });
+    it('knows the third wall back too, and puts openings and another colour on it', () => {
+        // three steps back from the street, from the right: 6, 5 and 5 m wide, 5 m deep each
+        const steps = house({ footprint: [[0, 0], [16, 0], [16, 15], [10, 15], [10, 10], [5, 10], [5, 5], [0, 5]] });
+        const b = seen({ openings: { front: [], front3: [{ at: 2, w: 1, h: 2, kind: 'door', main: true }] }, sides: { front3: { wall: '#00ff00' } } }, steps), walls = wallsOf(new MeshBuilder(), b), n = namedWalls(b, walls);
+        expect([n.front?.L, n.front2?.L, n.front3?.L, n.left?.L, n.left2?.L, n.left3?.L, n.right3]).toEqual([6, 5, 5, 5, 5, 5, undefined]);
+        const [door] = placeOpenings(new MeshBuilder(), b), [x, , z] = door!.wall.w.at(door!.a, 0);
+        expect([x, z].map((v) => Math.round(v * 10) / 10)).toEqual([2, 5]);
+        expect(mainDoor(b, [door!])).toBe(door);
+        expect([...sidesSaid(b).keys()]).toEqual([n.front3!.i]);
+    });
     it('knows its walls by their names, and left from right as seen from the street', () => {
         const b = seen(), n = namedWalls(b, wallsOf(new MeshBuilder(), b));
         expect([n.front?.L, n.front2?.L, n.left?.L, n.left2?.L, n.right?.L, n.back?.L]).toEqual([10, 6, 10, 5, 15, 16]);
@@ -101,6 +158,10 @@ describe('a house as it was seen', () => {
             expect(walls.some((q) => q.door === -2)).toBe(true);
             expect(walls.some((q) => q.door >= 0)).toBe(false);
         }
+        // and none at all where every wall was said to be bare
+        const bare = draw(alone({ openings: { front: [], left: [], right: [], back: [] } })).filter((q) => Math.round(q.style) === FacadeStyle.Garage && q.y < 9.5);
+        expect(bare.length).toBeGreaterThan(0);
+        expect(bare.every((q) => q.door === -2)).toBe(true);
     });
     it('stands by the ground in front of it, its plinth and its eaves as high as they were seen', () => {
         const b = seen({ plinth: 0.2, eaves: 2.8 });
@@ -262,6 +323,55 @@ describe('the garden before it', () => {
         expect(new Set(street.map((f) => `${f.kind} ${f.h}`))).toEqual(new Set(['hedge 1', 'wall 0.5']));
         const x = (k: string) => street.filter((f) => f.kind === k).flatMap((f) => f.pts.map((p) => p[0]));
         expect(Math.max(...x('hedge'))).toBeLessThan(Math.min(...x('wall')) - 3.5);
+    });
+    it('has its gates in the openings, open and swung in, a leaf or two, and nobody bumps into them', () => {
+        const street = [{ fence: 1, iron: true, m: 5 }, { path: 'slabs', m: 1.5, gate: { h: 1, iron: true, colour: '#1f2022' } }, { fence: 1, iron: true, m: 3 }, { drive: 'gravel', m: 4, gate: { h: 1.1 } }] as const, { t, g } = plan({ street }), bare = plan({ street: street.map(({ ...s }) => { delete (s as { gate?: unknown }).gate; return s; }) });
+        expect(g.gates!.map((q) => [q.h, !!q.iron])).toEqual([[1, true], [1.1, false], [1.1, false]]);
+        const z = Math.max(...g.fences.map((f) => f.pts[0]![1]));
+        const open = g.gates!.map(({ pts: [p, q] }) => { expect(Math.abs(p[1] - z)).toBeLessThan(0.3); return Math.atan2(p[1] - q[1], Math.abs(p[0] - q[0])) * 57.3; });
+        expect(open.map(Math.round)).toEqual([60, 78, 78]);
+        // into its own opening, with room beside it, and the fences as they were
+        const [path] = g.gates!, s = g.strips.find((x) => x.kind === 'path' && x.b[1] > z)!;
+        expect(Math.abs(path!.pts[1][0] - s.b[0])).toBeLessThan(Math.abs(path!.pts[0][0] - s.b[0]));
+        expect(g.fences).toEqual(bare.g.fences);
+        const [a, b] = [g, bare.g].map((o) => gardenGeo(t, [o])!);
+        expect(a!.collider).toEqual(b!.collider);
+        expect(a!.things!.attributes.position!.array.length).toBeGreaterThan(b!.things!.attributes.position!.array.length);
+    });
+    it('has the screens somebody saw where they stand, and a wall round a corner', () => {
+        const { g } = plan({ screens: [{ fence: 1.8, colour: '#3a3532', from: [1, 2], to: [5, 2] }, { wall: 1, from: [14, 1], to: [14, 4] }] }), bare = plan({}).g;
+        const own = g.fences.filter((f) => !bare.fences.some((o) => o.kind === f.kind && JSON.stringify(o.pts) === JSON.stringify(f.pts))).map((f) => [f.kind, f.h, f.pts.map((p) => p.map((v) => Math.round(v * 10) / 10))]);
+        // (from the house's left corner, and out from its foremost wall at z 15)
+        expect(own).toEqual([['fence', 1.8, [[1, 17], [5, 17]]], ['wall', 1, [[14, 16], [14, 19]]]]);
+    });
+    it('has a wooden deck that is level and solid, with steps where it is high, and what stands on it on it', () => {
+        // (the front wall at z 15 from x 0; the ground before it 9.4)
+        const of = (d: object, more: object = {}) => plan({ decks: [{ along: [1, 8], out: [0, 3], ...d }], ...more }), low = of({}).g.decks![0]!;
+        expect([low.y, low.w, low.a, low.b].map((v) => (typeof v === 'number' ? +v.toFixed(2) : v.map((q) => +q.toFixed(2))))).toEqual([9.55, 3, [1, 16.5], [8, 16.5]]);
+        expect(low.steps).toBeUndefined();
+        const high = of({ h: 0.6 }).g.decks![0]!;
+        expect([high.steps!.from, high.steps!.to].map((q) => q.map((v) => +v.toFixed(2)))).toEqual([[4.5, 18], [4.5, 18.9]]);
+        expect(of({ h: 0.6, steps: [8.2, 1] }).g.decks![0]!.steps!.from.map((v) => +v.toFixed(2))).toEqual([8, 16]);
+        // a screen on it stands on it, one beside it on the ground; its steps keep clear of the screen
+        const { t, g } = of({ h: 0.6 }, { screens: [{ fence: 1.1, from: [3, 2.95], to: [6, 2.95] }, { fence: 1.1, from: [10, 1], to: [12, 1] }] });
+        expect(g.fences.filter((f) => f.laid && f.h === 1.1).map((f) => f.y && +f.y.toFixed(2))).toEqual([10, undefined]);
+        expect(Math.abs(g.decks![0]!.steps!.from[0] - 4.5)).toBeGreaterThan(1.5);
+        const c = gardenGeo(t, [g])!.collider!, on = [];
+        for (let i = 0; i < c.vertices.length; i += 3) if (Math.abs(c.vertices[i + 1]! - 10) < 0.01) on.push(c.vertices[i]!);
+        expect([Math.min(...on), Math.max(...on)].map((v) => +v.toFixed(2))).toEqual([1, 8]);
+    });
+    it('puts nothing made up on a deck behind the house', () => {
+        const back = (decks: boolean) => Array.from({ length: 40 }, (_, k) => planGardens(tile({ ...seen({ garden: decks ? { decks: [{ along: [0, 16], out: [-21, -15] }] } : {} }), id: `d${k}` }))[0]!.things.filter((x) => x.x > 0 && x.x < 16 && x.z > -6 && x.z < 0).length).reduce((p, q) => p + q);
+        expect(back(false)).toBeGreaterThan(0);
+        expect(back(true)).toBe(0);
+    });
+    it('puts nothing made up in a screen behind the house', () => {
+        const bare = plan({}).g.things.filter((t) => t.z < 5);
+        expect(bare.length).toBeGreaterThan(0);
+        for (const t of bare) {
+            const from = [t.x - 1, t.z - 15] as const, { g } = plan({ screens: [{ fence: 1.8, from, to: [t.x + 1, t.z - 15] }] });
+            expect(g.things.some((o) => o.kind === t.kind && Math.hypot(o.x - t.x, o.z - t.z) < 0.2), t.kind).toBe(false);
+        }
     });
     it('has a hedge right behind a fence or a row of stones, where one was seen', () => {
         const { g } = plan({ street: [{ fence: 0.8, rails: true, behind: 1.1, m: 1 }] }), z = (k: string) => Math.max(...g.fences.filter((f) => f.kind === k && f.pts[0]![1] > 15).map((f) => f.pts[0]![1]));
@@ -447,9 +557,6 @@ describe('the garden before it', () => {
     });
 });
 
-/** Lines whose ridge is not the laser's though their refs.md doesn't say why yet. The list only gets shorter. */
-const RIDGE_BY_EYE = new Set(['w1349805997', 'w1156948495', 'w1409340099', 'w1409231336', 'w1409192415']);
-
 describe('every committed line', () => {
     it('has its roof where the laser measured it, and nobody stands taller than its eaves, on any side', async () => {
         const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
@@ -467,7 +574,7 @@ describe('every committed line', () => {
                 if (gutter < 1.7 || walls < 2) bad.push(`${id} ${b.id}: its gutter hangs ${gutter.toFixed(2)} m over the ground on its highest side, its walls are ${walls.toFixed(2)} m`);
                 if (o.heightSource !== 'laser') continue;
                 const off = b.base + b.height + b.roof.height - o.base - o.height - o.roof.height;
-                if (Math.abs(off) > 0.3 && !RIDGE_BY_EYE.has(b.id) && !refs.some((p) => p.includes(b.id))) bad.push(`${id} ${b.id}: its ridge is ${off.toFixed(2)} m off the laser's: take roofHeight away, or say in refs.md why the laser is wrong`);
+                if (Math.abs(off) > 0.3 && !refs.some((p) => p.includes(b.id))) bad.push(`${id} ${b.id}: its ridge is ${off.toFixed(2)} m off the laser's: take roofHeight away, or say in refs.md why the laser is wrong`);
             }
         }
         expect(bad).toEqual([]);

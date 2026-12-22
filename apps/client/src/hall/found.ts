@@ -15,7 +15,16 @@ export function hallsOf(t: GenTile): Hall[] {
     return h;
 }
 
-/** The halls of every tile whose data is here. */
-export function loadedHalls(): Hall[] {
-    return [...hallsByTile.keys()].flatMap((id) => { const t = tileData.get(id); return t ? hallsOf(t as GenTile) : []; });
+const ids = [...hallsByTile.keys()], had: (GenTile | undefined)[] = ids.map(() => undefined);
+let loaded: readonly Hall[] = [];
+
+/** The halls of every tile whose data is here: the same list until a tile with halls comes or goes (asked for many times a frame). */
+export function loadedHalls(): readonly Hall[] {
+    let same = true;
+    for (let i = 0; i < ids.length; i++) {
+        const t = tileData.get(ids[i]!) as GenTile | undefined;
+        if (had[i] !== t) { had[i] = t; same = false; }
+    }
+    if (!same) loaded = had.flatMap((t) => (t ? hallsOf(t) : []));
+    return loaded;
 }

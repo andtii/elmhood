@@ -1,6 +1,7 @@
 // What is many small things in one mesh or a few (a tile's trees, the bushes of its gardens), each of them drawn as
-// how far the camera is from it asks: gone through again as the camera moves.
-import { THROWS } from './nearShadows.ts';
+// how far the camera is from it asks: gone through again as the camera moves. And of those that are many, only the ones in view.
+import { Vector3, type Camera, type PerspectiveCamera } from 'three';
+import { MAP_REACH, THROWS } from './nearShadows.ts';
 
 /** Where it is seen from. */
 type Eye = { x: number; z: number };
@@ -51,4 +52,85 @@ export function asSeen(b: Bounds, far: number, sort: (x: number, z: number) => v
     fit({ x: b.maxX + 2 * far, z: b.maxZ });
     all.add(fit);
     return () => { all.delete(fit); };
+}
+
+/** What is within this angle (radians) of the picture's edges counts as in view, and the camera may go so far (m), before it is worked out again. */
+const MARGIN = 0.2, SLACK = 6;
+
+/** Where it was last worked out from, and the four sides of what is in view then, facing in; `all`: no camera has looked yet, or it is one without a perspective. */
+const looked = { at: new Vector3(), sides: [new Vector3(), new Vector3(), new Vector3(), new Vector3()] as const, all: true };
+const fills = new Set<() => void>();
+const from = new Vector3(), way = new Vector3();
+
+/** Whether a ball may be in view, until the next time it is worked out. */
+export function mayBeInView(x: number, y: number, z: number, r: number): boolean {
+    if (looked.all) return true;
+    const { at, sides } = looked;
+    for (let i = 0; i < 4; i++) { const n = sides[i]!; if (n.x * (x - at.x) + n.y * (y - at.y) + n.z * (z - at.z) < -r - SLACK) return false; }
+    return true;
+}
+
+/** The shadow map as it is, and as it was when what is in view was last worked out: its middle, the way to the light, and the two ways across that. */
+const light = { on: false, at: new Vector3(), way: new Vector3(0, 1, 0) }, lit = { on: false, at: new Vector3(), way: new Vector3(0, 1, 0), right: new Vector3(1, 0, 0), up: new Vector3(0, 0, 1) };
+const UP = new Vector3(0, 1, 0);
+
+/** To call every frame, before the picture is drawn: the middle of the shadow map, the way to the light, and whether anything throws a shadow. */
+export function shadowsFrom(at: Vector3, way: Vector3, on: boolean) {
+    light.at.copy(at);
+    light.way.copy(way).normalize();
+    light.on = on;
+}
+
+/** Whether the shadow map is another than when it was last looked at (it moves with the player; the light turns by a degree in minutes). */
+const otherLight = () => light.on !== lit.on || light.on && (light.at.distanceToSquared(lit.at) > SLACK * SLACK || light.way.dot(lit.way) < 0.9999);
+
+function lightAgain() {
+    lit.on = light.on;
+    lit.at.copy(light.at);
+    lit.way.copy(light.way);
+    lit.right.crossVectors(UP, lit.way).normalize();
+    lit.up.crossVectors(lit.way, lit.right);
+}
+
+/** Whether a ball may throw a shadow in the shadow map, until the next time it is worked out. */
+export function mayThrow(x: number, y: number, z: number, r: number): boolean {
+    if (!lit.on) return false;
+    const { at, right, up } = lit, far = MAP_REACH + r + 2 * SLACK, dx = x - at.x, dy = y - at.y, dz = z - at.z;
+    return Math.abs(right.x * dx + right.y * dy + right.z * dz) < far && Math.abs(up.x * dx + up.y * dy + up.z * dz) < far;
+}
+
+/** Has `fill` called now, and each time what is in view, or in the shadow map, is another (`mayBeInView`, `mayThrow`), until what it gives is called. */
+export function inView(fill: () => void): () => void {
+    fill();
+    fills.add(fill);
+    return () => { fills.delete(fill); };
+}
+
+/** To call right before a picture is drawn, with its camera, wherever it has turned or jumped to: nothing in view is ever left out of the picture. */
+export function lookFrom(camera: Camera) {
+    const c = camera as PerspectiveCamera, m = c.matrixWorld;
+    if (!c.isPerspectiveCamera) {
+        if (!looked.all || otherLight()) { looked.all = true; lightAgain(); for (const fill of fills) fill(); }
+        return;
+    }
+    // (how far out the picture's right side and its top are, a metre ahead)
+    const right = 1 / c.projectionMatrix.elements[0]!, top = 1 / c.projectionMatrix.elements[5]!;
+    from.setFromMatrixPosition(m);
+    if (!looked.all && !otherLight() && from.distanceToSquared(looked.at) <= SLACK * SLACK) {
+        let still = true;
+        for (let k = 0; k < 4 && still; k++) {
+            way.set(k & 1 ? right : -right, k & 2 ? top : -top, -1).transformDirection(m);
+            for (let i = 0; i < 4; i++) if (looked.sides[i]!.dot(way) < 0) still = false;
+        }
+        if (still) return;
+    }
+    looked.all = false;
+    lightAgain();
+    looked.at.copy(from);
+    const h = Math.min(1.5, Math.atan(right) + MARGIN), v = Math.min(1.5, Math.atan(top) + MARGIN), [a, b, d, e] = looked.sides;
+    a.set(-Math.cos(h), 0, -Math.sin(h)).transformDirection(m);
+    b.set(Math.cos(h), 0, -Math.sin(h)).transformDirection(m);
+    d.set(0, -Math.cos(v), -Math.sin(v)).transformDirection(m);
+    e.set(0, Math.cos(v), -Math.sin(v)).transformDirection(m);
+    for (const fill of fills) fill();
 }

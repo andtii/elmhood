@@ -13,9 +13,9 @@ import { chance } from './house-look.ts';
 import { bayAt, wallsOf } from './block-details.ts';
 import { boardWall } from './parts/board-wall.ts';
 import { balcony, type BalconyOptions } from './parts/balcony.ts';
-import { namedWalls, wallTopAt } from './seen-walls.ts';
-import { rightAtEnd } from './villa-parts.ts';
+import { namedWalls, onWall, wallTopAt } from './seen-walls.ts';
 import { roofWindow } from './parts/roof-window.ts';
+import { onSlope } from './parts/slope.ts';
 import { PANEL, solarPanels } from './parts/solar-panels.ts';
 import { inRing } from '../../protocol/src/ring.ts';
 
@@ -106,6 +106,24 @@ export function addRoofWindows(m: MeshBuilder, b: GenBuilding, parts: RoofPart[]
   }
 }
 
+/** How many of the made-up homes have small vents on the roof: most low ones, few others. (Seen on two streets of low houses in May 2026 and not on one of
+ *  older ones, where no ladder to a chimney and no snow guard was seen on any of the 24 homes either; the shares are a guess.) */
+const VENTS = { low: 0.7, other: 0.15 }, PALE = new Color('#dcdcd8');
+
+/** One or two small vents near the ridge of a home nobody has seen, white, or red on red tiles: clear of the chimney at `chimney`, the dormers and the
+ *  wings' roofs. A row's homes have them alike. */
+export function addVents(m: MeshBuilder, b: GenBuilding, look: HouseLook, parts: readonly RoofPart[], busy: readonly Busy[], chimneys: readonly number[]) {
+  const main = parts[0], id = b.row ?? b.id;
+  if (!main || main.h < 0.8 || b.roof.shape === 'gambrel' || b.openings || b.roofWindows || b.solar || chance(id, 'vents') >= VENTS[look.type === 'low' ? 'low' : 'other']) return;
+  const fr = new LocalFrame(main.cx, main.cz, main.angle, b.base), wings = wingRings(parts), side = chance(id, 'vside') < 0.5 ? 1 : -1, d = main.W - 0.8, hip = b.roof.shape === 'hipped' ? main.W : 0;
+  const { at } = onSlope(fr, { W: main.W, h: main.h, eave: b.height }, side), y = at(0, d, 0)[1] - b.base, red = look.roof.r > 2 * look.roof.b, r = 0.13;
+  for (const k of chance(id, 'vtwo') < 0.5 ? [-0.27] : [-0.3, 0.22]) {
+    const u = (main.u0 + main.u1) / 2 + (main.u1 - main.u0 - 2 * hip) * (k + 0.08 * chance(id, `vu${k}`)), [x, , z] = at(u, d, 0);
+    if (chimneys.some((c) => Math.abs(c - u) < 1) || busy.some((o) => o.side === side && Math.abs(u - o.u) < o.hw + 0.4) || wings.some((w) => inRing(w, x, z))) continue;
+    frameBox(m, fr, u - r, u + r, side * 0.8 - r, side * 0.8 + r, y - 0.15, y + 0.42, red ? look.roof : PALE);
+  }
+}
+
 /** The glazed doors out to a balcony, half their width and their height (m): the largest that has room under the roof. */
 const OUT = [[0.75, 2.05], [0.5, 2.05], [0.5, 1.85]] as const;
 
@@ -125,7 +143,7 @@ export function addBalconies(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding,
   (b.balconies ?? []).forEach((o, i) => {
     const e = named[o.wall ?? 'front'];
     if (!e) return;
-    const wide = Math.min(o.w ?? 3, e.L), left = o.at === undefined ? e.L / 2 : o.at < 0 ? e.L + o.at : o.at, a = Math.max(wide / 2, Math.min(e.L - wide / 2, rightAtEnd(e.w) ? left : e.L - left));
+    const { a, wide } = onWall(e, o.at, o.w ?? 3);
     const y = o.y !== undefined ? o.y + (b.foot ?? 0) : look.type === 'two' ? f.levelHeight : Math.min(b.height, 2.75), depth = o.deep ?? 1.3, room = (hw: number) => Math.min(...[-hw, 0, hw].map((s) => wallTopAt(e, a + s, b, parts ?? []))) - y - 0.1;
     const door = b.openings?.[o.wall ?? 'front'] ? null : OUT.find(([hw, h]) => room(hw + 0.1) > h);
     if (door === undefined || room(0.3) < 1.85) return;

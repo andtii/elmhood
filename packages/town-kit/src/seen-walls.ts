@@ -6,19 +6,20 @@ import type { MeshBuilder } from './mesh-builder.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import { r2 } from '../../protocol/src/num.ts';
 import type { GenBuilding, GenTile } from './types.ts';
-import { roofParts, type RoofPart } from './wings.ts';
+import { inPart, roofParts, type RoofPart } from './wings.ts';
 import type { HouseLook } from './house-look.ts';
 import { wallsOf } from './block-details.ts';
 import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
 import { chance } from './house-look.ts';
-import { bayWidth } from './facade.ts';
+import { FacadeStyle, bayWidth } from './facade.ts';
 import { awning } from './parts/awning.ts';
 import { barRail } from './parts/bar-rail.ts';
+import { wallFan } from './parts/wall-fan.ts';
 import { Wall } from './hand.ts';
 import { depthBehind, type OpenWing } from './house-extras.ts';
 
-/** Which wall, as seen from the street: the one farthest out of those that look that way, or (`2`) the next one, set back. */
-export type WallName = 'front' | 'front2' | 'left' | 'left2' | 'right' | 'right2' | 'back' | 'back2';
+/** Which wall, as seen from the street: the one farthest out of those that look that way, or (`2`) the next one, set back, or (`3`) the one behind that. */
+export type WallName = `${keyof typeof SIDES}${'' | '2' | '3'}`;
 
 /** An opening in a wall. Heights are over the ground in front of the house. */
 export type Opening = {
@@ -42,6 +43,8 @@ export type Opening = {
   panes?: number;
   /** a bar across a window too */
   bars?: boolean;
+  /** a round window, as wide as `w` (and no higher than `h`); `half`: only its upper half, flat below */
+  round?: true | 'half';
   /** an awning over it, in this colour */
   awning?: string;
   /** of several doors, the one that is the front door (else the first in the wall set back, or in the front) */
@@ -75,6 +78,8 @@ export function namedWalls(b: GenBuilding, walls: readonly Edge[]): Partial<Reco
     // (nor is a short piece of it that stands a little farther out: the wall is its longest piece)
     if (facing[0]) out[side] = facing.filter((e) => far(facing[0]!) - far(e) < 0.4).reduce((p, q) => (q.L > p.L + 0.01 ? q : p));
     if (next) out[`${side}2`] = next;
+    const third = next && facing.find((e) => far(next) - far(e) > 0.6);
+    if (third) out[`${side}3`] = third;
   }
   return out;
 }
@@ -85,10 +90,11 @@ export function sidesSaid(b: GenBuilding): Map<number, NonNullable<NonNullable<G
   if (!b.sides) return out;
   const walls = wallsOf(NOTHING, b);
   for (const [side, turn] of Object.entries(SIDES) as [keyof typeof SIDES, number][]) {
-    const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), back = b.sides[`${side}2`], own = b.sides[side];
-    if (!own && !back) continue;
+    const t = (((b.front ?? 0) + turn) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), back = b.sides[`${side}2`], third = b.sides[`${side}3`], own = b.sides[side];
+    if (!own && !back && !third) continue;
     const facing = walls.filter((e) => e.w.n[0] * x + e.w.n[2] * z > 0.8), far = (e: Edge) => { const [px, , pz] = e.w.at(0, 0); return px * x + pz * z; }, most = Math.max(...facing.map(far));
-    for (const e of facing) { const said = most - far(e) > 0.6 && back || own; if (said) out.set(e.i, said); }
+    const next = Math.max(...facing.filter((e) => e.L > 1.5).map(far).filter((f) => most - f > 0.6));
+    for (const e of facing) { const said = next - far(e) > 0.6 && third || most - far(e) > 0.6 && back || own; if (said) out.set(e.i, said); }
   }
   return out;
 }
@@ -103,6 +109,13 @@ function pieceAt(walls: readonly Edge[], wall: Edge, left: number): [Edge, numbe
     left -= wall.L; wall = next;
   }
   return [wall, left];
+}
+
+/** What stands on or by a wall, `w` wide with its middle `at` metres from the wall's left corner as an opening's (below 0: from its right one; the wall's
+ *  middle left out), moved in where it would reach past an end: its middle along the wall's own direction, and how wide it is. */
+export function onWall(e: Edge, at: number | undefined, w: number): { a: number; wide: number } {
+  const wide = Math.min(w, e.L), left = at === undefined ? e.L / 2 : at < 0 ? e.L + at : at;
+  return { a: Math.max(wide / 2, Math.min(e.L - wide / 2, rightAtEnd(e.w) ? left : e.L - left)), wide };
 }
 
 /** Where a house's openings are; none for one nobody has said them of. */
@@ -182,7 +195,20 @@ export function openHoles(b: GenBuilding, placed: readonly Placed[], ground?: (x
   return out;
 }
 
-const STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2');
+const STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2'), BLACK = new Color(0, 0, 0);
+
+/** A round window or the upper half of one: a disc of a casing with the glass on it. */
+function drawRound(w: Wall, a: number, y: number, o: Opening, trim: Color, seed: number) {
+  const half = o.round === 'half', r = Math.min(o.w / 2, half ? o.h : o.h / 2), cy = half ? y : y + r, from = half ? 0 : -Math.PI, n = half ? 8 : 16, R = r + CASING;
+  wallFan(w, a, cy, R, from, Math.PI, 0.045, trim, n);
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [i, i + 1].map((j) => from + ((Math.PI - from) * j) / n) as [number, number], mid = (p + q) / 2;
+    const on = (t: number, out: number) => w.at(a + R * Math.cos(t), cy + R * Math.sin(t), out);
+    w.m.quad(on(p, 0), on(q, 0), on(q, 0.045), on(p, 0.045), trim, w.f.N(w.tu * Math.cos(mid), w.tv * Math.cos(mid), Math.sin(mid)));
+  }
+  wallFan(w, a, cy, r, from, Math.PI, 0.066, BLACK, n, (x, h) => [(x - a + r) / (2 * r), (h - cy + r) / (2 * r), 0, 0, FacadeStyle.Glass, 0, 0, seed]);
+  if (half) w.block(a - R - 0.02, a + R + 0.02, y - CASING, y, 0, 0.08, trim);
+}
 
 function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number) {
   const { a, y, o, wall } = p, w = p.deep ? new Wall(wall.w.m, wall.w.f, ...wall.w.uv(0, -p.deep), wall.w.tu, wall.w.tv, wall.w.nu, wall.w.nv, wall.L) : wall.w, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
@@ -191,10 +217,11 @@ function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: numbe
     w.block(a - hw, a + hw, y, top, 0, 0.05, col);
     for (const [x0, x1, y0, y1] of [[a - hw, a + hw, y, y + 0.05], [a - hw, a + hw, top - 0.05, top], [a - hw, a - hw + 0.05, y, top], [a + hw - 0.05, a + hw, y, top]] as const) w.rect(x0, x1, y0, y1, 0.07, line);
   } else {
+    if (kind === 'window' && o.round) return drawRound(w, a, y, o, look.trim, chance(b.id, `op${k}`));
     w.block(a - hw - CASING, a + hw + CASING, kind === 'window' ? y - CASING : y, top + CASING, 0, 0.045, look.trim);
     if (kind === 'window') {
       const n = o.panes ?? 1, seed = chance(b.id, `op${k}`);
-      w.pane(a - hw, a + hw, y, top, 0.066, seed);
+      w.pane(a - hw, a + hw, y, top, 0.066, seed, true);
       for (let i = 1; i < n; i++) { const x = a - hw + (o.w * i) / n; w.rect(x - 0.045, x + 0.045, y, top, 0.09, look.trim); }
       if (o.bars) w.rect(a - hw, a + hw, y + o.h * 0.62, y + o.h * 0.62 + 0.05, 0.09, look.trim);
       w.block(a - hw - CASING - 0.02, a + hw + CASING + 0.02, y - CASING - 0.03, y - CASING + 0.02, 0, 0.08, look.trim);
@@ -231,7 +258,7 @@ export function wallTopAt(e: Edge, a: number, b: GenBuilding, parts: readonly Ro
   const [x, , z] = e.w.at(a, 0);
   let up = 0;
   for (const p of parts) for (const [u, d, open] of [[p.u0, -1, p.open[0]], [p.u1, 1, p.open[1]]] as const) {
-    const c = Math.cos(p.angle), s = Math.sin(p.angle), pu = (x - p.cx) * c + (z - p.cz) * s, pv = -(x - p.cx) * s + (z - p.cz) * c;
+    const c = Math.cos(p.angle), s = Math.sin(p.angle), [pu, pv] = inPart(p, x, z);
     if (open && Math.abs(pu - u) < 0.4 && Math.abs(pv) < p.W && (e.w.n[0] * c + e.w.n[2] * s) * d > 0.9) up = Math.max(up, p.h * (1 - Math.abs(pv) / p.W));
   }
   return b.height + up;

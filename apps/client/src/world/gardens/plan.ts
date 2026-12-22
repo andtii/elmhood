@@ -2,7 +2,7 @@
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
 // streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
-import { MeshBuilder, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type Fence, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type Fence, type Gate, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut, type Beyond } from './ways.ts';
@@ -12,7 +12,9 @@ import { cornersOf } from './models.ts';
 import { sampleGrid } from '../terrain.ts';
 import { openFences, wayIn } from './wayIn.ts';
 import { clearDoors, doorPath } from './doorPath.ts';
-import { behindOf, frontOf, planSeen, rowOf, sideFence } from './seen.ts';
+import { onDeck, type GardenDeck } from './deck.ts';
+import { behindOf, frontOf, plant, planSeen, rowOf, sideFence } from './seen.ts';
+import { frontPlants, reach } from './front.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -23,10 +25,12 @@ export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' 
 
 /** `yaw`: the way its front (+z) faces; `s`: size; `v`: 0..1, its colour. */
 export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: number; v: number; /** a tree's kind (nature/placement.ts), a fruit tree unless said */ hint?: string };
-export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** what a fence stands on, and what it stands between (looks-garden.ts) */ on?: Fence['on']; pillars?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean };
+export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: number; pts: XZ[]; colour?: string; type?: string; /** what a fence stands on, and what it stands between (looks-garden.ts) */ on?: Fence['on']; pillars?: string; /** its openings are where they were seen (seen.ts) */ laid?: boolean; /** it stands on a deck, so high above sea level */ y?: number };
+/** A gate's leaf, standing open: from its hinge to its free end. */
+export type GardenGate = Omit<Gate, 'leaves'> & { pts: [XZ, XZ] };
 /** A strip of paving from a to b. */
 export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean; /** it ends at the tile's edge, and its street lies farther on in the next one (ways.ts) */ open?: boolean; /** at this end it goes on in the next tile (overEdges.ts) */ over?: 'a' | 'b'; /** it wears out into the grass at its `b` */ worn?: boolean; /** it goes on from its `b` in the next tile */ on?: boolean; /** by its end stands the mailbox of the garden it comes from, in the next tile (its colour, 0..1) */ mail?: number };
-export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[];
+export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[]; /** its wooden decks (deck.ts) */ decks?: GardenDeck[]; /** the leaves of its gates (looks-garden.ts) */ gates?: GardenGate[]; /** its house's doors and garage doors, right before each, and half how wide it is */ doors?: { x: number; z: number; r: number; /** out of the front door */ nx?: number; nz?: number }[];
     /** of a seen garden's part in another tile than its house (its `id` is ''): the house, which other plots end half way to */ house?: Outline };
 
 /** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
@@ -162,6 +166,8 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
     const out: Garden[] = [], sides = new StreetSides(t, DRIVE), copy = (g: Garden): Garden => ({ ...g, fences: [...g.fences], strips: [...g.strips], things: [...g.things] });
     /** The parts of gardens whose houses stand in the next tile. */
     const guests = parts.filter((p) => !p.id).map(copy);
+    /** What grows before each house. */
+    const planted: (() => void)[] = [];
 
     for (const b of houses) {
         const laid = parts.find((p) => p.id === b.id);
@@ -251,7 +257,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         const to = street && ahead(from, nx, nz, 16);
         // a drive beside the house, on the side with room, or up to its own garage
         const own = driveway(b, f, door, site), said = seen && planSeen(b, frontOf(b, nx, nz), door, turned && own?.port ? undefined : own?.at, near, pavements, whole, r, t.buildings.filter((o) => (o.kind === 'carport' || (o.kind === 'garage' && o.front !== undefined)) && small(o) && inRing(whole, o.obb.cx, o.obb.cz)));
-        if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(said.shut ? { ...step, laid: true } : step); }
+        if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (said.gates.length) g.gates = said.gates; if (said.decks.length) g.decks = said.decks; if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(said.shut ? { ...step, laid: true } : step); }
         else if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
         else if (open) g.strips.push(step);
         g.doors = [{ x: from[0], z: from[1], r: 0.5, nx, nz }, ...(foot ? [{ x: (door.x + from[0]) / 2, z: (door.z + from[1]) / 2, r: foot.far / 2 }] : []), ...(own && !own.port ? [{ x: own.at[0], z: own.at[1], r: own.w / 2 }] : []), ...placeOpenings(new MeshBuilder(), b).filter((q) => q.o.kind && q.o.kind !== 'hatch').map((q) => { const [x, , z] = q.wall.w.at(q.a, 0, 0.3); return { x, z, r: q.o.w / 2 }; })];
@@ -331,15 +337,18 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
 
         // the things in it
         const placed: { x: number; z: number; r: number }[] = spot.concat(g.things.filter((x) => x.kind === 'car').map((x) => ({ x: x.x, z: x.z, r: 2.6 })));
-        const put = (kind: ThingKind, x: number, z: number, rad: number, yaw: number, s = 1) => {
+        const put = (kind: ThingKind, x: number, z: number, rad: number, yaw: number, s = 1, hint?: string) => {
             // (before a house whose garden was seen stands what was seen)
             if (seen && (x - c[0]) * nx + (z - c[1]) * nz > (o0 + o1) / 2) return false;
+            // (nor on a deck, nor in a screen somebody saw beside or behind it)
+            if (g.decks?.some((d) => onDeck(d, [x, z], rad + 0.1))) return false;
+            if (seen?.screens && g.fences.some((q) => q.laid && distToLine([x, z], q.pts) < rad + 0.2)) return false;
             if (!free(x, z, rad) || placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + rad + 0.3) || g.strips.some((q) => distToLine([x, z], [q.a, q.b]) < q.w / 2 + rad + 0.2)) return false;
             // (none with a corner in a wall, in the air or in the ground)
             const at = cornersOf({ kind, x, z, yaw }), foot = t.terrain[0] && sampleGrid(t.terrain[0], x, z);
             if (at.some((q) => near.inHouse(...q) || (foot !== undefined && Math.abs(sampleGrid(t.terrain[0]!, ...q) - foot) > LEVEL))) return false;
             placed.push({ x, z, r: rad });
-            g.things.push({ kind, x, z, yaw, s, v: chance(b.id, `v${g.things.length}`) });
+            g.things.push({ kind, x, z, yaw, s, v: chance(b.id, `v${g.things.length}`), ...(hint && { hint }) });
             return true;
         };
         const front = Math.atan2(nx, nz), backYaw = front + Math.PI;
@@ -372,6 +381,20 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
             const a = a0 - sideL + (a1 - a0 + sideL + sideR) * r(`ba${i}`), o = o0 - back + (o1 - o0 + back + 8) * r(`bo${i}`);
             put('bush', ...P(a, o), 0.6, 0, 0.7 + 0.6 * r(`bs${i}`));
         }
+        // before the house as many trees and bushes as before those seen, mostly within some metres of the wall (what stands there already counts), when every way is laid
+        if (!seen) planted.push(() => {
+            let there = g.things.filter((x) => (x.kind === 'tree' || x.kind === 'bush') && (x.x - c[0]) * nx + (x.z - c[1]) * nz > o1).length;
+            for (const [i, { kind, high }] of frontPlants(b.id).entries()) {
+                if (there-- > 0) continue;
+                for (let k = 0; k < 18; k++) {
+                    // (where there is no room for a tree: a low one, then a bush)
+                    const low = k > 5 && kind !== 'bush', as = k > 11 ? 'bush' : low && (kind === 'leafy' || kind === 'birch' || kind === 'spruce') ? 'fruit' : kind, tall = as === 'bush' ? Math.min(kind === 'bush' ? high : 1.4, high) : low ? Math.min(3, high) : high;
+                    const rad = reach(as, tall), a = a0 - 3 + (a1 - a0 + 6) * r(`pa${i}${k}`), o = o1 + rad + 0.3 + (low ? 3 : 6) * r(`po${i}${k}`) ** 2, p = P(a, o), it = plant(as, p, front, 0, tall);
+                    if (g.fences.some((q) => distToLine(p, q.pts) < (it.kind === 'tree' ? 0.5 : rad + 0.15)) || g.things.some((x) => x.kind === 'stone' && dist([x.x, x.z], p) < rad + 0.3) || guests.some((q) => inRing(q.plot, ...p))) continue;
+                    if (put(it.kind, ...p, rad, front, it.s, it.hint)) break;
+                }
+            }
+        });
         out.push(g);
     }
     const seen = (g: Garden) => !g.id || !!houses.find((o) => o.id === g.id)!.garden, all = [...out, ...guests];
@@ -386,6 +409,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
     clearDoors(all);
     // a door that has no way straight out, or only one out of the tile that ends in the grass there: a path round what stands there
     for (const g of out) { const b = houses.find((o) => o.id === g.id)!; if (!b.garden) doorPath(b, g, t, site, all); }
+    for (const grow of planted) grow();
     return { out, houses, sides, guests };
 }
 

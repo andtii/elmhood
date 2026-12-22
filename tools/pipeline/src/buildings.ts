@@ -5,7 +5,7 @@ import type { OsmArea, XZ } from './osm.ts';
 import { signedArea, centroid } from './osm.ts';
 import type { Dem } from './dem.ts';
 
-export type Roof = { shape: string; height: number; ridge?: number }; // ridge: angle (rad) of the ridge in x/z
+export type Roof = { shape: string; height: number; ridge?: number; main?: XZ }; // ridge: angle (rad) of the ridge in x/z; main: the middle of the part it lies over, when not the largest
 export type GenBuilding = {
   id: string; kind: string; name?: string; address?: string;
   footprint: XZ[]; holes?: XZ[][];

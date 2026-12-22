@@ -1,8 +1,9 @@
 // Draws vehicles: three InstancedMeshes per model (near, middle and far), one draw call each however
 // many vehicles there are, none for a level nobody is drawn at. Parked ones and moving ones share them: the parked come first and stay as
-// they are, the moving ones are written anew each frame after them. Nothing is allocated.
+// they are, the moving ones are written anew each frame after them. Of both only those in view are drawn, or whose shadow is seen. Nothing is allocated.
 import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, type BufferAttribute, type Color, type Material } from 'three';
 import { TOUCH } from '../device.ts';
+import { inView, mayBeInView, mayThrow } from '../world/asSeen.ts';
 
 /** Drawn in full within this distance of the player (m). */
 export const NEAR = TOUCH ? 28 : 40;
@@ -36,10 +37,18 @@ class Pool {
     private body: InstancedBufferAttribute;
     private paint: InstancedBufferAttribute;
     private attrs: BufferAttribute[];
+    /** all that have been pushed, attribute by attribute: those needed go on from here to `attrs` */
+    private pushed: Float32Array[];
     private ranges = [0, 1, 2, 3].map(() => ({ start: 0, count: 0 }));
     private parked = 0;
     private n = 0;
+    /** how many there are since the last flush, and how many of the parked are drawn */
+    private there = 0;
+    private standing = 0;
     private all = true;
+    /** no part of a vehicle is farther from its place than this (m), its body on its springs too */
+    private reach: number;
+    private stop: () => void;
 
     constructor(model: BufferGeometry, material: Material, private cap: number, level: number, shadows: boolean) {
         for (const [k, a] of Object.entries(model.attributes)) this.geo.setAttribute(k, a);
@@ -58,6 +67,11 @@ class Pool {
         m.frustumCulled = false;
         m.castShadow = shadows;
         m.receiveShadow = true;
+        this.pushed = this.attrs.map((q) => new Float32Array(q.array.length));
+        if (!model.boundingSphere) model.computeBoundingSphere();
+        this.reach = model.boundingSphere!.center.length() + model.boundingSphere!.radius + 0.5;
+        // (the camera has turned or jumped since the vehicles were put there: right before the picture)
+        this.stop = inView(() => this.fit(true));
         if (level !== FAR) {
             // the far model's shadow is the same at a shadow map's texel
             m.onBeforeShadow = () => this.geo.setDrawRange(far[0], far[1]);
@@ -70,31 +84,49 @@ class Pool {
         const i = this.n;
         if (i === this.cap) return;
         this.n++;
-        this.mesh.setMatrixAt(i, m);
-        this.car.setXYZW(i, spin, steer, lamps, snow);
-        this.body.setXYZW(i, up, pitch, roll, seed);
-        this.paint.setXYZW(i, paint.r, paint.g, paint.b, doors);
+        const [place, car, body, colour] = this.pushed as [Float32Array, Float32Array, Float32Array, Float32Array], o = i * 4;
+        for (let k = 0; k < 16; k++) place[i * 16 + k] = m.elements[k]!;
+        car[o] = spin; car[o + 1] = steer; car[o + 2] = lamps; car[o + 3] = snow;
+        body[o] = up; body[o + 1] = pitch; body[o + 2] = roll; body[o + 3] = seed;
+        colour[o] = paint.r; colour[o + 1] = paint.g; colour[o + 2] = paint.b; colour[o + 3] = doors;
     }
     /** What has been pushed since `restart` is parked. */
     park() { this.parked = this.n; }
     flush() {
-        const from = this.all ? 0 : this.parked;
-        this.mesh.count = this.n;
-        this.mesh.visible = this.n > 0;
-        if (this.n > from) this.attrs.forEach(this.send, this);
+        this.there = this.n;
+        this.fit(this.all);
         this.all = false;
         this.n = this.parked;
     }
+    /** Has those drawn that are in view or throw a shadow into the map: `all` of them gone through, or only the moving ones, the parked left as they are. */
+    private fit(all: boolean) {
+        const place = this.pushed[0]!, first = all ? 0 : this.standing;
+        let to = first;
+        for (let i = all ? 0 : this.parked; i < this.there; i++) {
+            if (i === this.parked) this.standing = to;
+            const x = place[i * 16 + 12]!, y = place[i * 16 + 13]!, z = place[i * 16 + 14]!;
+            if (!mayBeInView(x, y, z, this.reach) && !(this.mesh.castShadow && mayThrow(x, y, z, this.reach))) continue;
+            for (let a = 0; a < 4; a++) {
+                const { array, itemSize: size } = this.attrs[a]!, from = this.pushed[a]!;
+                for (let k = 0; k < size; k++) array[to * size + k] = from[i * size + k]!;
+            }
+            to++;
+        }
+        if (all && this.there <= this.parked) this.standing = to;
+        this.mesh.count = to;
+        this.mesh.visible = to > 0;
+        if (to > first) for (let k = 0; k < 4; k++) this.send(this.attrs[k]!, k, first, to);
+    }
     /** What has been written goes to the graphics card at the next draw, along with what still waits to. */
-    private send(a: BufferAttribute, k: number) {
+    private send(a: BufferAttribute, k: number, first: number, last: number) {
         const r = this.ranges[k]!, waits = a.updateRanges.includes(r);
-        const from = (this.all ? 0 : this.parked) * a.itemSize, to = this.n * a.itemSize;
+        const from = first * a.itemSize, to = last * a.itemSize;
         const start = waits ? Math.min(from, r.start) : from, end = waits ? Math.max(to, r.start + r.count) : to;
         r.start = start; r.count = end - start;
         if (!waits) a.updateRanges.push(r);
         a.needsUpdate = true;
     }
-    dispose() { this.mesh.dispose(); this.geo.dispose(); }
+    dispose() { this.stop(); this.mesh.dispose(); this.geo.dispose(); }
 }
 
 export class Fleet {

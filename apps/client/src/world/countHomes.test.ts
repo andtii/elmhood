@@ -30,7 +30,7 @@ describe('homes in a row, counted by the map', () => {
         }
     });
 
-    it('has written down what it counts now (else run: node --experimental-transform-types tools/scripts/countHomes.ts)', () => {
+    it('has written down what it counts now (else run: node tools/scripts/countHomes.ts)', () => {
         expect(HOMES_COUNTED).toEqual(Object.fromEntries(counted));
         expect(ROW_SHEDS).toEqual(Object.fromEntries(rowSheds));
     });

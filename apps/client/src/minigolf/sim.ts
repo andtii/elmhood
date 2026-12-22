@@ -1,6 +1,6 @@
-// The ball on a bangolf lane (pure, tested): a putt is worked out whole the moment it is hit, at
-// 240 steps a second, from the lie, the aim, the speed and the shared clock, so the client only plays
-// the path back and everybody sees the same. The ball rolls on a deck (course.ts), flies when the floor
+// The ball on a bangolf lane (pure, tested): a putt is worked out from the moment it is hit, at
+// 240 steps a second, from the lie, the aim, the speed and the shared clock, a stretch ahead of what is
+// shown of it, so the client only plays the path back and everybody sees the same. The ball rolls on a deck (course.ts), flies when the floor
 // goes from under it, or follows a ride; what it sets off on its way (switches) opens, closes and moves things.
 // Only what is in the hole and the shot decides: no chance, no time of the page's own.
 import type { Clock, Deck, Hole, Mover, P2, P3, Post, Ride, Throw, When, Zone } from './course.ts';
@@ -15,7 +15,8 @@ export const POST_H = 0.2, MOVER_H = 0.35;
 
 const DT = 1 / 240;
 /** Slowing (m/s²) on felt, sand, snow and ice. */
-const FELT = 0.5, SAND = 2.6, SNOW = 1.7, ICE = 0.12;
+export const FELT = 0.5;
+const SAND = 2.6, SNOW = 1.7, ICE = 0.12;
 /** How soon a disc that turns takes the ball along (1/s), and how it falls away from its middle to its rim (m/s²), so nobody goes round for ever. */
 const GRIP = 2.5, CROWN = 0.7;
 /** Gravity in the air, and what a rolling ball feels of it on a slope (5/7). */
@@ -52,12 +53,12 @@ export type Shot = {
     holed: boolean;
     /** in the water, or over the edge: played again from where it was hit */
     water: boolean;
-    /** seconds from the hit to the end */
+    /** seconds from the hit to the end; Infinity while it is still being worked out (`putting`) */
     time: number;
 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const inBox = (b: [number, number, number, number], x: number, y: number) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+export const inBox = (b: [number, number, number, number], x: number, y: number) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 const inZone = (z: Zone, x: number, y: number) => {
     if ('box' in z && z.box) return inBox(z.box, x, y);
     if ('c' in z && z.c) { const dx = x - z.c[0], dy = y - z.c[1]; return dx * dx + dy * dy <= z.c[2] * z.c[2]; }
@@ -65,7 +66,16 @@ const inZone = (z: Zone, x: number, y: number) => {
 };
 
 /** How far into its period a clock is at `t`. */
-const into = (c: { period: number; phase?: number }, t: number) => ((((t + (c.phase ?? 0)) % c.period) + c.period) % c.period);
+/** How long ago (s) the clock's last period began: since a train or a lift that `leaves` by it set off. */
+export const into = (c: { period: number; phase?: number }, t: number) => ((((t + (c.phase ?? 0)) % c.period) + c.period) % c.period);
+/** How fast (m/s) what carries the ball goes, `since` seconds after it set off, and how far (m) it has come: the same with nobody aboard. */
+const CARRY_V = 0.3, CARRY_A = 5;
+const carryV = (carry: number, since: number) => Math.min(carry, CARRY_V + CARRY_A * since);
+export function carriedFar(carry: number, since: number): number {
+    if (since <= 0) return 0;
+    const up = Math.max(0, (carry - CARRY_V) / CARRY_A), k = Math.min(since, up);
+    return carry <= CARRY_V ? carry * since : CARRY_V * k + (CARRY_A * k * k) / 2 + carry * (since - k);
+}
 export const clockOn = (c: Clock | undefined, t: number) => !c || into(c, t) <= c.on;
 
 /** Since when each switch is set (the shot's own clock). */
@@ -77,8 +87,13 @@ export function there(w: When | undefined, on: Switches | null, t: number): bool
     return w.not ? !lit : lit;
 }
 
+/** Whether a floor is there: by its switch and by its clock. */
+export const deckThere = (d: Pick<Deck, 'when' | 'clock'>, on: Switches | null, t: number) => there(d.when, on, t) && clockOn(d.clock, t);
+/** A floor that comes and goes is drawn by itself, and has no legs. */
+export const comesAndGoes = (d: Pick<Deck, 'when' | 'clock'>) => !!(d.when ?? d.clock);
+
 /** The nearest place on an open line: writes the distance and how far along it is (0..1). */
-function along(line: P2[], x: number, y: number, out: { d: number; k: number }) {
+function along(line: P2[], x: number, y: number, out: { d: number; k: number; l: number }) {
     let best = Infinity, at = 0, len = 0;
     for (let i = 0; i + 1 < line.length; i++) {
         const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
@@ -87,9 +102,14 @@ function along(line: P2[], x: number, y: number, out: { d: number; k: number }) 
         if (d < best) { best = d; at = len + s * l; }
         len += l;
     }
-    out.d = best; out.k = len > 0 ? at / len : 0;
+    out.d = best; out.k = len > 0 ? at / len : 0; out.l = len;
 }
-const near = { d: 0, k: 0 };
+const near = { d: 0, k: 0, l: 0 };
+/** How far (x, y) is on the way from the line across `a` to the one across `b`: 0 at the first, 1 at the second. */
+function across(a: P2, b: P2, x: number, y: number) { const dx = b[0] - a[0], dy = b[1] - a[1]; return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); }
+
+/** 0..1 to 0..1 without a kink at either end. */
+const grown = (k: number) => k * k * (3 - 2 * k);
 
 function shapeOf(zones: readonly Zone[], x: number, y: number): number {
     let s = 0;
@@ -98,14 +118,16 @@ function shapeOf(zones: readonly Zone[], x: number, y: number): number {
             const [x0, y0, x1, y1] = z.box;
             if (z.along === 'y') { if (x >= x0 && x <= x1) s += z.rise * clamp((y - y0) / (y1 - y0), 0, 1); }
             else if (y >= y0 && y <= y1) s += z.rise * clamp((x - x0) / (x1 - x0), 0, 1);
-        } else if (z.k === 'hill') {
+        } else if (z.k === 'rise') { const k = across(z.from, z.to, x, y); s += z.h * k * k * k * (k * (6 * k - 15) + 10); }
+        else if (z.k === 'ridge') { const b = Math.sin(Math.PI * across(z.from, z.to, x, y)); s += z.h * b * b; }
+        else if (z.k === 'hill') {
             const dx = x - z.c[0], dy = y - z.c[1], q = (dx * dx + dy * dy) / (z.c[2] * z.c[2]);
             if (q < 1) s += z.h * (1 - q) * (1 - q);
         } else if (z.k === 'funnel') {
             const q = Math.hypot(x - z.c[0], y - z.c[1]) / z.c[2];
             if (q < 1) s -= z.h * (1 - q) * (1 - q);
         } else if (z.k === 'climb') { along(z.line, x, y, near); s += z.rise * near.k; }
-        else if (z.k === 'trough') { along(z.line, x, y, near); const q = near.d / z.r; s += z.h * q * q; }
+        else if (z.k === 'trough') { along(z.line, x, y, near); const q = near.d / z.r; s += z.h * q * q * grown(z.ends ? clamp((Math.min(near.k, 1 - near.k) * near.l) / z.ends, 0, 1) : 1); }
     }
     return s;
 }
@@ -167,7 +189,7 @@ export function wayAt(w: Way, s: number, out: { p: P3; d: P3 }) {
 export const SLAB = 0.05, LEG_R = 0.022;
 /** Where a floor's legs stand: under every other corner or so, a little in from the edge. One that comes and goes has none. */
 export function legsOf(f: Floor): P2[] {
-    if (!f.deck.legs || f.deck.when) return [];
+    if (!f.deck.legs || comesAndGoes(f.deck)) return [];
     const pts = f.rings[0]!, mid: P2 = [(f.box[0] + f.box[2]) / 2, (f.box[1] + f.box[3]) / 2], every = Math.max(1, Math.round(pts.length / 6));
     return pts.filter((_, i) => i % every === 0).map(([x, y]) => { const k = 1 - 0.05 / (Math.hypot(x - mid[0], y - mid[1]) || 1); return [mid[0] + (x - mid[0]) * k, mid[1] + (y - mid[1]) * k]; });
 }
@@ -208,11 +230,11 @@ export function ready(h: Hole): Ready {
 export const heightOn = (f: Floor, x: number, y: number) => (f.deck.h ?? 0) + shapeOf(f.zones, x, y);
 const inside = (f: Floor, x: number, y: number) => x >= f.box[0] && x <= f.box[2] && y >= f.box[1] && y <= f.box[3] && f.rings.some((r) => inRing(r, x, y));
 
-/** The highest floor under height `z` at (x, y), or null. */
-function under(r: Ready, x: number, y: number, z: number, on: Switches | null, t: number): Floor | null {
+/** The highest floor under height `z` at (x, y), or null. Without a time `t`: of those a ball can be left lying on. */
+function under(r: Ready, x: number, y: number, z: number, on: Switches | null, t: number | null): Floor | null {
     let best: Floor | null = null, top = -Infinity;
     for (const f of r.floors) {
-        if (!there(f.deck.when, on, t) || !inside(f, x, y)) continue;
+        if (!(t === null ? !f.deck.clock && there(f.deck.when, on, 0) : deckThere(f.deck, on, t)) || !inside(f, x, y)) continue;
         const g = heightOn(f, x, y);
         if (g <= z && g > top) { best = f; top = g; }
     }
@@ -236,8 +258,8 @@ export function switchesOf(h: Hole, s: number): Switches {
 /** The floor a ball at (x, y) in state `s` lies on; null when this hole has none there (another version of it). */
 export function floorAt(h: Hole, x: number, y: number, s = 0): Floor | null {
     const r = ready(h), f = r.floors[s % DECKS], on = switchesOf(h, s);
-    if (f && there(f.deck.when, on, 0) && inside(f, x, y)) return f;
-    return under(r, x, y, Infinity, on, 0);
+    if (f && !f.deck.clock && there(f.deck.when, on, 0) && inside(f, x, y)) return f;
+    return under(r, x, y, Infinity, on, null);
 }
 /** How high the floor is under a ball at (x, y) in state `s`. */
 export const lieHeight = (h: Hole, x: number, y: number, s = 0) => { const f = floorAt(h, x, y, s); return f ? heightOn(f, x, y) : 0; };
@@ -317,16 +339,33 @@ export function arc(a: Throw, x: number, y: number, z: number): P3 {
     return [(a.to[0] - x) / t, (a.to[1] - y) / t, vz];
 }
 
+/** A putt being worked out: `shot` grows with each `more`, a thirtieth of a second of it, which says whether there is any left. */
+export type Putt = { shot: Shot; more(): boolean };
+/** So many steps at a time. */
+const PIECE = 8;
+
 /**
  * Hits the ball from (x, y) along `aim` (radians from +y towards +x) at `v` m/s, the moving
- * things at clock `t0` (seconds) when it leaves the putter; `s` the lie's state.
+ * things at clock `t0` (seconds) when it leaves the putter; `s` the lie's state. The putt whole, at once.
  */
 export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0: number, s = 0): Shot {
+    const p = putting(h, x, y, aim, v, t0, s);
+    while (p.more());
+    return p.shot;
+}
+/** The same putt a piece at a time (tempo.ts plays it meanwhile): in however many pieces, it is the same to the last bit. */
+export function putting(h: Hole, x: number, y: number, aim: number, v: number, t0: number, s = 0): Putt {
+    const shot: Shot = { t0, path: [], events: [], x, y, s, holed: false, water: false, time: Infinity }, steps = roll(shot, h, x, y, aim, v, t0, s);
+    steps.next();
+    return { shot, more: () => !steps.next().done };
+}
+function* roll(shot: Shot, h: Hole, x: number, y: number, aim: number, v: number, t0: number, s: number): Generator<void, void> {
     v = clamp(v, 0, V_MAX);
     const R = ready(h), on = switchesOf(h, s), q = [0, 0], q2 = [0, 0];
     let floor: Floor = floorAt(h, x, y, s) ?? R.floors[0]!;
     let vx = Math.sin(aim) * v, vy = Math.cos(aim) * v, vz = 0, z = heightOn(floor, x, y), t = t0;
-    const path: Sample[] = [{ t: 0, x, y, z, hidden: false }], events: ShotEvent[] = [];
+    const { path, events } = shot;
+    path.push({ t: 0, x, y, z, hidden: false });
     const ev = (k: EventKind, i: number, hard: number, id?: string) => { if (events.length < 600) events.push(id === undefined ? { t: t - t0, k, i, v: hard, x, y, z } : { t: t - t0, k, i, v: hard, x, y, z, id }); };
     /** Sets switch `id` off (once), and the sums that are then full. */
     const set = (id: string | undefined) => {
@@ -336,9 +375,9 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
         for (const u of h.sums ?? []) if (!on.has(u.id) && u.of.filter((k) => on.has(k)).length >= (u.n ?? u.of.length)) set(u.id);
     };
     const keep = (air: boolean, hidden = false) => { if (step % SAMPLE === 0) path.push(air ? { t: t - t0, x, y, z, hidden, air } : { t: t - t0, x, y, z, hidden }); };
-    const end = (holed: boolean, lost: boolean): Shot => {
+    const end = (holed: boolean, lost: boolean) => {
         path.push({ t: t - t0, x, y, z, hidden: false });
-        return { t0, path, events, x, y, s: stateOf(h, floor.i, on), holed, water: lost, time: t - t0 };
+        shot.x = x; shot.y = y; shot.s = stateOf(h, floor.i, on); shot.holed = holed; shot.water = lost; shot.time = t - t0;
     };
     let air = false, hidden = -1, inMouth = -1, cool = 0, lipped = false, step = 0;
     let out = { b: [0, 0] as P2, dir: 0 }, outV = 0;
@@ -356,6 +395,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
     };
 
     while (t - t0 < LONGEST) {
+        if (step % PIECE === 0) yield;
         t += DT; step++;
         if (hidden >= 0) {
             // (the first course's tunnels: out at the far end once the time is up)
@@ -367,21 +407,21 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             continue;
         }
         if (ride && way) {
-            const r = ride.r;
+            const r = ride.r, carried = !!r.carry && !(r.until !== undefined && gone >= r.until);
             if (t >= wait) {
-                if (r.carry) v = Math.min(r.carry, v + 5 * DT);
+                if (carried) { v = carryV(r.carry!, t - wait); gone = Math.min(r.until ?? Infinity, carriedFar(r.carry!, t - wait)); if (gone === r.until) set(`${r.id}:free`); }
                 else {
                     wayAt(way, gone, spot);
                     v -= G * spot.d[2] * DT;
                     const f = (r.drag ?? 0.3) * DT;
                     v = Math.abs(v) <= f && Math.abs(spot.d[2]) < 0.05 ? 0 : v - Math.sign(v) * Math.min(f, Math.abs(v));
+                    gone += v * DT;
                 }
-                gone += v * DT;
             }
             const back = gone <= 0 && v < 0;
             wayAt(way, clamp(gone, 0, way.len), spot);
             [x, y, z] = spot.p;
-            if (gone >= way.len || back || (!r.carry && v === 0)) {
+            if (gone >= way.len || back || (!carried && t >= wait && v === 0)) {
                 const k = back ? -1 : 1, sp = back ? Math.max(0.35, -v) : r.out ?? Math.max(v, 0.4);
                 if (r.throws && !back) [vx, vy, vz] = arc(r.throws[turnOf(r.throws.length, r.every, t)]!, x, y, z);
                 else {
@@ -412,6 +452,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             const e = 0.004, gx = (heightOn(floor, x + e, y) - heightOn(floor, x - e, y)) / (2 * e), gy = (heightOn(floor, x, y + e) - heightOn(floor, x, y - e)) / (2 * e);
             ax -= G * gx; ay -= G * gy;
             if (surf === 'boost') for (const b of floor.zones) if (b.k === 'boost' && inBox(b.box, x, y) && there(b.when, on, t)) { ax += b.ax; ay += b.ay; }
+            for (const b of floor.zones) if (b.k === 'sway' && inBox(b.box, x, y)) { const k = Math.sin((2 * Math.PI * into(b, t)) / b.period); ax += b.ax * k; ay += b.ay * k; }
             // on a disc the floor itself moves: it is that the ball slows down against
             let ux = 0, uy = 0;
             if (surf === 'turn') for (const d of floor.zones) if (d.k === 'turn' && inZone(d, x, y)) { const w = (2 * Math.PI) / d.period; ux = -(y - d.c[1]) * w; uy = (x - d.c[0]) * w; ax += (CROWN * (x - d.c[0])) / d.c[2]; ay += (CROWN * (y - d.c[1])) / d.c[2]; }
@@ -419,7 +460,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             vx += ax * DT; vy += ay * DT;
             const rx = vx - ux, ry = vy - uy, sp = Math.hypot(rx, ry);
             const fr = surf === 'sand' ? SAND : surf === 'snow' ? SNOW : surf === 'ice' ? ICE : FELT;
-            if (surf !== 'turn' && sp < STILL_V && slope < Math.max(STILL_A, fr * 0.8)) return end(false, false);
+            if (surf !== 'turn' && !floor.deck.clock && sp < STILL_V && slope < Math.max(STILL_A, fr * 0.8)) return end(false, false);
             const k = surf === 'turn' ? 1 - GRIP * DT : sp > 0 ? Math.max(0, sp - fr * DT) / sp : 0;
             vx = ux + rx * k; vy = uy + ry * k;
             x += vx * DT; y += vy * DT;
@@ -429,7 +470,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
         const reach = BALL_R + WALL_W, ballTop = z + 2 * BALL_R;
         for (const f of R.floors) {
             if (x < f.box[0] - reach || x > f.box[2] + reach || y < f.box[1] - reach || y > f.box[3] + reach) continue;
-            if (!there(f.deck.when, on, t)) continue;
+            if (!deckThere(f.deck, on, t)) continue;
             const own = f === floor && !air;
             for (let i = 0; i < f.walls.length; i++) {
                 const w = f.walls[i]!, open = w[4] === 1;
@@ -494,12 +535,12 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
                 if (-vn > LAND_V) { vz = slide - vn * FLOOR_E; vx *= 0.88; vy *= 0.88; } else { air = false; vz = 0; }
             } else if (z < R.low) { ev('out', 0, 0); return end(false, true); }
         } else {
-            const stay = inside(floor, x, y) && there(floor.deck.when, on, t);
+            const stay = inside(floor, x, y) && deckThere(floor.deck, on, t);
             let g = stay ? heightOn(floor, x, y) : -Infinity;
             if (!stay && !R.old) {
                 // over an open edge: on to the floor beside, when it is as high
                 let next: Floor | null = null;
-                for (const f of R.floors) if (f !== floor && there(f.deck.when, on, t) && inside(f, x, y)) { const k = heightOn(f, x, y); if (Math.abs(k - z0) < STEP + Math.hypot(x - x0, y - y0) && (!next || k > g)) { next = f; g = k; } }
+                for (const f of R.floors) if (f !== floor && deckThere(f.deck, on, t) && inside(f, x, y)) { const k = heightOn(f, x, y); if (Math.abs(k - z0) < STEP + Math.hypot(x - x0, y - y0) && (!next || k > g)) { next = f; g = k; } }
                 if (next) floor = next;
             }
             if (R.old) {
@@ -540,7 +581,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
             if (dx * dx + dy * dy > r.mouth[2] * r.mouth[2] || Math.abs(z - heightOn(g.floor, x, y)) > 0.08) continue;
             const w = g.ways[turnOf(g.ways.length, r.every, t)]!, a = w.p[0]!, b = w.p[1]!, hard = Math.hypot(vx, vy);
             // taken in when it comes the ride's own way (a lift takes it from anywhere)
-            if (!there(r.when, on, t) || !clockOn(r.clock, t) || (r.need && hard < r.need)) continue;
+            if (!there(r.when, on, t) || !clockOn(r.clock, t) || (r.need && hard < r.need) || (r.most && hard > r.most)) continue;
             const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
             if (!r.carry && l > 1e-6 && (vx * (b[0] - a[0]) + vy * (b[1] - a[1])) / l < hard * 0.35) continue;
             ride = g; way = w; which = i; gone = 0; v = r.carry ? 0.3 : hard; wait = r.leaves ? t + (r.leaves.period - into(r.leaves, t)) : t;
@@ -580,7 +621,7 @@ export function shoot(h: Hole, x: number, y: number, aim: number, v: number, t0:
         } else if (cd >= CUP_R) lipped = false;
         if (!air && (surf === 'water' || floorOf(floor.zones, x, y) === 'water')) { ev('splash', 0, Math.hypot(vx, vy)); return end(false, true); }
         // leaning on something, going nowhere
-        if (Math.hypot(x - sx, y - sy) > STUCK_R || air) { sx = x; sy = y; st = t; } else if (!R.old && t - st > STUCK_S) return end(false, false);
+        if (Math.hypot(x - sx, y - sy) > STUCK_R || air) { sx = x; sy = y; st = t; } else if (!R.old && !floor.deck.clock && t - st > STUCK_S) return end(false, false);
         keep(air);
     }
     // (still in the air or on a ride after all that time: lost)
@@ -611,3 +652,5 @@ export function lengthOf(h: Hole): number {
 
 /** Rollout in metres on level felt without obstacles. */
 export const carry = (power: number) => speedOf(power) ** 2 / (2 * FELT);
+/** How much further (m of level felt) a climb of `up` m costs the ball. */
+export const climb = (up: number) => (G * up) / FELT;

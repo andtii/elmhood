@@ -61,7 +61,7 @@ How the houses look is in `looks.ts`, one line a house.
 
 | Building | Edge | Drive | Before the house |
 |---|---|---|---|
-| `w1408923446` | white scalloped picket fence 0.9 m, an arched gate to the south | north side, 4 m, brown pavers | lawn, shrubs |
+| `w1408923446` | white scalloped picket fence 0.9 m, to the south a gate of upright slats, 0.85 m high and 0.9 wide (June 2011; its arch is straight here) | north side, 4 m, brown pavers | lawn, shrubs |
 | `w1408923444` | brown picket fence 0.9 m | south side, 4 m, reddish asphalt | lawn, a big shrub at the gable |
 | `w1409178698` | brown picket fence 0.9 m on low concrete, shrubs | north side, 7 m, grey slabs | lawn, a large magnolia, an apple tree to the south |
 | `w1409178697` | grey block wall 0.6 m with a low red-brown hedge, steps to the north | south side, 4 m, grey-beige pavers | lawn, old apple trees to the north |
@@ -90,7 +90,7 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1408922617` | rough stone wall 0.9 m with a clipped hedge 2 m on it | north side, 4 m, dark gravel | lawn |
 | `w1408922619` | clipped hedge 1.4 m | south side, 3.5 m, gravel | lawn, a slab path to the door, a tall broad-leaved tree to the south |
 | `w1409178996` | mossy concrete kerb 0.2 m with stone posts | north side, 3 m, gravel and grass, to an open carport | lawn, two big shrubs by the steps, apple trees to the south |
-| `w1409178301` | clipped hedge 0.7 m, a small gate | south side, 4.5 m, gravel | lawn, a tall spruce to the north |
+| `w1409178301` | clipped hedge 0.7 m, before the steps an iron gate 0.75 m high and 1 m wide (May 2026; its sunburst is upright bars here) | south side, 4.5 m, gravel | lawn, a tall spruce to the north |
 | `w1409178303` | grey-brown picket fence 0.8 m with a hedge 2 m behind it | north side, 6 m, grey slabs | a small tree |
 | `w1408923706` | low pink-grey stone wall 0.5 m, overgrown | north side, 3.5 m, asphalt, a strip of slabs beside it | shrubs, two tall thujas |
 | `w1409178299` | almost black picket fence 0.9 m | north side, 7 m, gravel | lawn, a slab path to the stair, a round tree to the south |
@@ -99,6 +99,7 @@ How the houses look is in `looks.ts`, one line a house.
 
 ## Different from life
 
+- The railings at the steps to a door are of straight iron tubes on both sides of the flight, in the colour seen where one was noted, else black.
 - `w1408923444`, `w1409184791` and `w1106018893` have a garage in the cellar, down from the street or the lane: not drawn.
 - `lm3797_4129` is `w1409178696`'s open white carport, on the map since Lantmäteriet's buildings came; the other garages that came then (`lm…`) have not been looked at and keep the generator's colours.
 - `w1409178300`'s recess has brick pillars and red brick round its openings: here all is yellow.

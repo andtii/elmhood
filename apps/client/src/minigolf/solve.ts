@@ -31,7 +31,7 @@ type Lie = { x: number; y: number; s: number; t: number; plan: Stroke[] };
  * `aims` and `speeds` set how fine the search is; `keep` how many balls go on to the next stroke.
  */
 export function solve(h: Hole, t0: number, most: number, aims = 120, speeds = 18, keep = 6): Solution | null {
-    const moving = (h.movers?.length ?? 0) > 0 || !!h.pads?.some((p) => p.clock) || !!h.rides?.some((r) => r.clock || r.leaves || r.every) || (h.tunnels ?? []).some((t) => t.to.length > 1);
+    const moving = (h.movers?.length ?? 0) > 0 || !!h.pads?.some((p) => p.clock) || !!h.decks?.some((d) => d.clock) || !!h.rides?.some((r) => r.clock || r.leaves || r.every) || (h.tunnels ?? []).some((t) => t.to.length > 1);
     const waits = moving ? [0, 0.7, 1.4, 2.1, 2.8, 3.5] : [0];
     let lies: Lie[] = [{ x: h.tee[0], y: h.tee[1], s: 0, t: t0, plan: [] }];
     for (let n = 1; n <= most; n++) {

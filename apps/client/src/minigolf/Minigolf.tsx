@@ -21,7 +21,7 @@ import { addLamps, removeLamps } from '../sky/lamps.ts';
 import type { Course } from './course.ts';
 import { coursesByTile } from './places.ts';
 import { HOLES } from './holes.ts';
-import { BALL_R, V_MAX, floorAt, lieHeight, shoot, speedOf, type Sample, type Shot } from './sim.ts';
+import { BALL_R, V_MAX, floorAt, lieHeight, putting, speedOf, type Putt, type Sample, type Shot } from './sim.ts';
 import { HoleFrame, laneSolid } from './build.ts';
 import { type MoverView } from './deco.ts';
 
@@ -36,12 +36,14 @@ import { openLobby } from '../games/GameLobby.tsx';
 import { pressGame } from '../games/flow.ts';
 import { sounds, soundOf } from './sound.ts';
 import { watched } from '../version/watch.ts';
+/** `?bangolf=ny`: the door leads to the summer course (sommar/), until it takes the cellar's place. */
+const NEW = new URLSearchParams(location.search).get('bangolf') === 'ny';
 const DOOR_REACH = 1.6, COUNTER_REACH = 2.6;
 /** (no ball: the hall is only looked at) */
 const STILL: Sample = { t: 0, x: 0, y: -9, z: 0, hidden: true };
 const clockNow = () => (serverNow() / 1000) % 86400;
 
-type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; lanes: Group; dressed: { d: Dressed; f: HoleFrame }[]; objs: Object3D[]; geos: BufferGeometry[]; extras: (() => void)[] };
+type Built = { id: string; course: Course; frames: HoleFrame[]; views: MoverView[]; lanes: Group; dressed: { d: Dressed; f: HoleFrame }[]; objs: Object3D[]; geos: BufferGeometry[] };
 
 /** The hall is built when the player comes within NEAR metres of it and let go beyond FAR (not
  *  while it is played or the player is inside): nothing ahead of time, nothing kept. */
@@ -73,7 +75,7 @@ export const Minigolf = component((ctx) => {
         // the room and the way down to it by themselves: the lanes are drawn only for somebody in there
         const m = new MeshBuilder(), floors = new MeshBuilder(), solid = new MeshBuilder(), labels = new Labels(), signs = new Labels();
         const lanes = new Group(), dressed: Built['dressed'] = [];
-        const objs: Object3D[] = [], own: BufferGeometry[] = [], extras: (() => void)[] = [];
+        const objs: Object3D[] = [], own: BufferGeometry[] = [];
         buildRoom(m, solid, course, labels);
         buildEntrance(m, solid, course, labels);
         const places = [...course.holes].sort((a, b) => a.n - b.n), frames: HoleFrame[] = [], views: MoverView[] = [];
@@ -85,7 +87,6 @@ export const Minigolf = component((ctx) => {
             const part = lane(floors, h, p, signs, mat, lit, dark);
             frames.push(part.frame);
             views.push(...part.views);
-            void part.tower?.then((t) => { if (!t) return; if (gone || built?.extras !== extras) { t.dispose(); return; } lanes.add(t.object); extras.push(t.dispose); });
         });
         cols.length = 0;
         cols.push(solid.trimesh());
@@ -110,7 +111,7 @@ export const Minigolf = component((ctx) => {
         // the holes made anew, once their looks are here (nobody waits for them: one comes down the stairs first)
         const anew = places.filter((p) => HOLES[p.n - 1]?.decks);
         if (anew.length) void Promise.all(anew.map((p) => watched(() => lookOf(p.n))())).then((looks) => {
-            if (gone || built?.extras !== extras) return;
+            if (gone || built?.objs !== objs) return;
             const b = new MeshBuilder(), l = new Labels();
             anew.forEach((p, i) => {
                 const at = looks[i];
@@ -131,7 +132,7 @@ export const Minigolf = component((ctx) => {
             addLamps(`bangolf-${id}`, list);
         }
         if (course.entrance) addLamps(`bangolf-${id}-door`, [{ x: course.entrance.x - Math.sin(course.entrance.yaw) * 0.6, z: course.entrance.z - Math.cos(course.entrance.yaw) * 0.6, y: course.entrance.y + 2.3, r: 6, k: 0.7 }]);
-        built = { id, course, frames, views, lanes, dressed, objs, geos: own, extras };
+        built = { id, course, frames, views, lanes, dressed, objs, geos: own };
         st.v++;
     }
 
@@ -143,7 +144,6 @@ export const Minigolf = component((ctx) => {
         root.remove(...b.objs);
         b.views.forEach((v) => v.dispose());
         b.dressed.forEach(({ d }) => d.dispose());
-        b.extras.forEach((d) => d());
         b.geos.forEach((g) => g.dispose());
         removeLamps(`bangolf-${b.id}`); removeLamps(`bangolf-${b.id}-door`);
         cols.length = 0;
@@ -185,8 +185,8 @@ export const Minigolf = component((ctx) => {
     };
     const ballAt = (k: number, l: { x: number; y: number; s: number }): Sample => ({ t: 0, x: l.x, y: l.y, z: lieHeight(HOLES[k]!, l.x, l.y, l.s), hidden: false });
     /** Plays a putt back, slowly through its big moment unless one wants less motion or looks from above. */
-    const roll = (k: number, s: Shot, start: number) => {
-        const p0 = s.path[0]!;
+    const roll = (k: number, s: Putt, start: number) => {
+        const p0 = s.shot.path[0]!;
         putted = playing(s, start, mini.survey || matchMedia('(prefers-reduced-motion: reduce)').matches ? [] : looks.get(k)?.slow);
         view?.event('hit', p0.x, p0.y, p0.z);
     };
@@ -197,7 +197,7 @@ export const Minigolf = component((ctx) => {
     /** Putt from `lie` on hole `k`: rolls here at once, and goes to the server. By the hole's clock, as one sees it. */
     const putt = (k: number, lie: Lie, aim: number, v: number) => {
         const t = holeClock();
-        roll(k, shoot(HOLES[k]!, lie.x, lie.y, aim, v, t, lie.s), performance.now());
+        roll(k, putting(HOLES[k]!, lie.x, lie.y, aim, v, t, lie.s), performance.now());
         shotMine = true; shotBy = play.myId; shotHole = k; rest = null;
         mini.rolling = true; mini.ready = false;
         sendMini({ type: 'minigolf', action: 'hit', x: lie.x, y: lie.y, aim, v, t, holed: false, water: false, s: lie.s, ...(lie.lost && { lost: true }) });
@@ -249,6 +249,17 @@ export const Minigolf = component((ctx) => {
         rest = s.water || s.holed || !(shotMine || c?.shot) ? null : { x: s.x, y: s.y, s: s.s, v: c?.v ?? -1 };
         putted = null; shotMine = false;
     };
+    // the summer course: its own picture over the town's, which isn't drawn meanwhile
+    let summer: { close(): void } | null = null, away = false;
+    const toSummer = () => {
+        if (away) return;
+        away = true;
+        const gl = three.gl!, render = gl.render;
+        const still: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
+        gl.render = still;
+        const back = () => { summer = null; away = false; if (gl.render === still) gl.render = render; };
+        void watched(() => import('./sommar/game.ts'))().then((m) => { if (gone) back(); else summer = m.openSummer(back); }, back);
+    };
     let lookIn = 0, black = 0, fade: { to: { x: number; y: number; z: number; yaw: number }; half: boolean } | null = null, passage = -1;
     useTimedFrame('bangolf', (_, dt) => {
         for (const [id, fn] of coursesByTile) {
@@ -291,11 +302,12 @@ export const Minigolf = component((ctx) => {
             passage = course.passages.findIndex((p) => Math.hypot(px - p.x, pz - p.z) < DOOR_REACH && Math.abs(py - p.y) < 1.6);
             const atCounter = Math.hypot(px - course.start.x, pz - course.start.z) < COUNTER_REACH && Math.abs(py - course.start.y) < 1.6;
             const p = fade ? '' : passage >= 0 ? (course.passages[passage]!.y > course.start.y + 1 ? 'down' : 'up') : atCounter && !myGame() && board() ? 'start' : '';
-            if (mini.prompt !== p) mini.prompt = p;
+            if (mini.prompt !== p) { mini.prompt = p; if (NEW && p === 'down') void import('./sommar/game.ts').then((m) => { m.prepare(); }, () => {}); }
         }
         if (miniPress.pressed) {
             miniPress.pressed = false;
-            if (mini.prompt === 'down' || mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
+            if (NEW && mini.prompt === 'down') toSummer();
+            else if (mini.prompt === 'down' || mini.prompt === 'up') { const p = course.passages[passage]; if (p) { fade = { to: p.to, half: false }; mini.prompt = ''; } }
             else if (mini.prompt === 'start') { const b = board(); if (b) openLobby('minigolf', b.id); }
         }
 
@@ -341,6 +353,7 @@ export const Minigolf = component((ctx) => {
             view?.dispose();
             view = make(three.gl as WebGLRenderer, three.scene as Scene, h, looks.get(k));
             fetchLook(k + 1);
+            sounds.warm();
             mini.previous = 0;
             mini.card = false;
         }
@@ -361,7 +374,7 @@ export const Minigolf = component((ctx) => {
             if (key !== seenShot) {
                 seenShot = key;
                 if (!(c.shot.id === play.myId && shotMine)) {
-                    roll(c.hole, shoot(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t, c.shot.s ?? 0), now - Math.max(0, serverNow() - c.shot.at));
+                    roll(c.hole, putting(HOLES[c.hole]!, c.shot.x, c.shot.y, c.shot.aim, c.shot.v, c.shot.t, c.shot.s ?? 0), now - Math.max(0, serverNow() - c.shot.at));
                     shotMine = false;
                     mini.rolling = true;
                     sounds.putt(c.shot.v / V_MAX);
@@ -401,6 +414,7 @@ export const Minigolf = component((ctx) => {
         if (mini.note && now > mini.noteUntil) mini.note = '';
     });
     ctx.onUnmounted(() => {
+        summer?.close();
         view?.dispose();
         drop();
         gone = true;

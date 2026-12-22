@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { CarportWall, GenBuilding, GenTile, SeenBalcony, SeenDormer, SeenSides, SeenSolar } from './types.ts';
+import type { CarportWall, GenBuilding, GenTile, SeenBalcony, SeenRoom, SeenDormer, SeenSides, SeenSolar } from './types.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -50,6 +50,8 @@ export type TileLook = {
    *  wall, bare steps, an open veranda with a railing under a gabled roof, a glazed one, or a
    *  balcony with a railing on posts over the door */
   porch?: 'gabled' | 'flat' | 'hung' | 'steps' | 'veranda' | 'glazed' | 'balcony';
+  /** railings of iron at the steps up to the front door, round the landing and down both sides: their colour, '#rrggbb' */
+  stepRail?: string;
   /** which way the ridge runs, as a compass bearing in degrees (0 or 180: north–south); the
    *  outline's axis nearest it is taken */
   ridge?: number;
@@ -117,6 +119,8 @@ export type TileLook = {
   balcony?: string;
   /** balconies on whichever walls they were seen, each where it is (needs `front`); then `balcony` isn't needed */
   balconies?: readonly SeenBalcony[];
+  /** rooms of glass built onto its walls, each where it was seen (needs `front`) */
+  glassRooms?: readonly Omit<SeenRoom, 'stands'>[];
 };
 
 /** A home's own in a row's line. */
@@ -197,7 +201,11 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
       o.roof = { ...b.roof, shape: l.roofShape, height };
       o.roofSeen = true;
     }
-    if (l.ridge !== undefined) { o.obb = alongBearing(b.obb, l.ridge); o.ridgeSeen = true; }
+    if (l.ridge !== undefined) {
+      o.obb = alongBearing(b.obb, l.ridge); o.ridgeSeen = true;
+      // (a ridge seen to run the other way: what the laser took for the main roof isn't it)
+      if (o.obb !== b.obb && o.roof.main) o.roof = { ...o.roof, main: undefined };
+    }
     if (l.front !== undefined) o.front = l.front;
     if (l.roofHeight !== undefined) { o.roofHeightSeen = l.roofHeight; if (o.roof.height > 0) o.roof = { ...o.roof, height: l.roofHeight }; }
     if (l.roofShape === 'gambrel' && b.heightSource === 'laser' && (l.plain || l.type === 'attic' || l.type === 'low')) Object.assign(o, underBroken({ ...b, roof: { ...b.roof, shape: 'gambrel' } }, l.roofHeight));
@@ -213,6 +221,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (terrain && (l.openings || l.eaves !== undefined || l.plinth !== undefined && l.plinth <= 0.38)) onGround(o, b, l, terrain);
     else if (l.plinth !== undefined && l.plinth > 0.38) o.base = Math.round((b.base + l.plinth - 0.38) * 100) / 100;
     if (l.porch) o.porch = l.porch;
+    if (l.stepRail) o.stepRail = l.stepRail;
     // ('' is none, and said: the neighbourhood doesn't put one there, villa-areas.ts)
     if (l.garage !== undefined) o.garageDoor = l.garage || '';
     if (l.garageSide) o.garageSide = l.garageSide;
@@ -230,6 +239,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.solar) o.solar = l.solar;
     if (l.balcony) o.balconyColour = l.balcony;
     if (l.balconies) o.balconies = l.balconies;
+    if (l.glassRooms) o.glassRooms = l.glassRooms;
     if (l.battens) o.battens = l.battens;
     if (l.band) o.band = l.band;
     if (l.flat) o.flatEnd = l.flat;

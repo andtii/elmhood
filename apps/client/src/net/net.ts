@@ -287,6 +287,7 @@ function onMessage(m: ServerMessage) {
         case 'cars': toCars(m); break;
         case 'error':
             console.warn('server:', m.message);
+            if (m.code === 'signal') break; // a voice call that can't be: no game's note, nor any word of a block
             // what a note in the HUD says: in Swedish (the server's own words stay what is matched on)
             const said = serverText(m.message);
             if (m.code === 'chat') onChatError(said);

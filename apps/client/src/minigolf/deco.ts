@@ -8,10 +8,8 @@ import { circlesOf, exitOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
 import { board, type Labels } from './labels.ts';
 
-/** Where hole 2's water tower stands (tower.ts draws it). */
-export const TOWER_AT: [number, number] = [0, 4.05];
 const c = (s: string) => new Color(s);
-const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), BRICK = c('#9a4a36'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), CARDBOARD = c('#c9a26b'), WATERC = c('#3d86cf');
+const WHITE = c('#f4f2ec'), BLACK = c('#24262a'), RED = c('#c8352c'), WOOD = c('#a87b4f'), DARKWOOD = c('#6b4a2e'), GREEN = c('#3f7d34'), LEAF = c('#4f8f3a'), GREY = c('#8d9196'), STEEL = c('#b9bec3'), YELLOW = c('#f2c230'), BLUE = c('#1d4f9e'), ORANGE = c('#e07b2c'), PINK = c('#e85a9a'), SKY = c('#9fd4f0'), CREAM = c('#efe3c6'), WATERC = c('#3d86cf');
 
 // ---- small shapes in a hole's frame (x right, y ahead, h up from the felt's floor)
 
@@ -37,50 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    station(m, f, _h, L) {
-        // the track across, tunnels for the train at both ends, the crossing signs, a little station
-        for (let x = -2.25; x < 2.3; x += 0.22) box(m, f, x, x + 0.08, 3.45, 3.95, -0.1, 0.0, DARKWOOD);
-        for (const y of [3.58, 3.82]) box(m, f, -2.3, 2.3, y - 0.012, y + 0.012, 0.0, 0.035, STEEL);
-        for (const s of [-1, 1]) {
-            box(m, f, s > 0 ? 1.75 : -2.45, s > 0 ? 2.45 : -1.75, 3.3, 4.1, -0.1, 0.55, BRICK);
-            box(m, f, s > 0 ? 1.74 : -1.76, s > 0 ? 1.76 : -1.74, 3.48, 3.92, 0.0, 0.42, BLACK);
-            const px = s * 0.82;
-            bar(m, f.P(px, 3.0, -0.1), f.P(px, 3.0, 0.75), 0.015, WHITE, 4);
-            for (const k of [-1, 1]) bar(m, f.P(px - 0.14, 3.0, 0.62 + k * 0.08), f.P(px + 0.14, 3.0, 0.62 - k * 0.08), 0.018, RED, 4);
-            ball(m, f, px, 2.99, 0.035, 0.5, RED);
-        }
-        box(m, f, 1.1, 2.1, 5.6, 6.5, -0.1, 0.55, c('#c84a3a'));
-        lathe(m, f.kit(1.6, 6.05), 0, 0, [[0.62, 0.55], [0.0, 0.85]], c('#3b3f45'), 4);
-        sign(f, L, 1.6, 5.58, 0.32, 0.8, 0.18, '#1d3c6e', '#fff', 'Älmhult');
-    },
-    tower(m, f, h, L) {
-        // the water tower itself is the town's own, shrunk (tower.ts, at TOWER_AT); here the plinth it
-        // stands on and the dark door at its foot where the ball goes in
-        const [x, y] = TOWER_AT;
-        cyl(m, f, x, y, 0.4, -0.1, 0.03, GREY, 24);
-        box(m, f, -0.12, 0.12, 3.62, 3.8, 0.0, 0.3, BLACK);
-        // the pipe out on the far side
-        const [bx, by] = h.tunnels![0]!.to[0]!.b;
-        lathe(m, f.kit(bx, by - 0.05), 0, 0, [[0.1, -0.05], [0.1, 0.2], [0.06, 0.2], [0, 0.2]], c('#5aa9d6'), 10);
-        bar(m, f.P(bx, by - 0.05, 0.12), f.P(-0.25, 4.0, 0.9), 0.06, c('#5aa9d6'), 6);
-        tree(m, f, 1.9, 1.5); tree(m, f, -1.9, 2.4, 0.8); tree(m, f, 1.95, 7.2, 0.9);
-        sign(f, L, 1.3, 3.2, 0.1, 0.8, 0.2, '#2b6f8f', '#fff', 'Vattentornet');
-    },
-    flatpack(m, f, _h, L) {
-        // flat boxes in stacks, a bookcase, an allen key the size of a child
-        for (const [x, y, n] of [[-1.75, 1.0, 5], [1.75, 2.8, 7], [-1.8, 5.6, 4], [1.8, 6.8, 3]] as const) for (let i = 0; i < n; i++) {
-            box(m, f, x - 0.35 + (i % 2) * 0.03, x + 0.35, y - 0.25, y + 0.25, i * 0.07, i * 0.07 + 0.065, CARDBOARD);
-            box(m, f, x - 0.36, x + 0.36, y - 0.03, y + 0.03, i * 0.07 + 0.01, i * 0.07 + 0.055, BLUE);
-        }
-        for (const s of [-1, 1]) box(m, f, s * 1.32 - 0.04, s * 1.32 + 0.04, 3.0, 4.6, -0.1, 0.9, WHITE);
-        for (const hh of [0.0, 0.3, 0.6, 0.88]) box(m, f, -1.36 - 0.25, -1.36, 3.0, 4.6, hh, hh + 0.025, WHITE);
-        box(m, f, -1.66, -1.62, 3.0, 4.6, -0.1, 0.9, WHITE);
-        bar(m, f.P(1.55, 0.6, 0.05), f.P(1.55, 1.6, 0.05), 0.05, GREY, 6);
-        bar(m, f.P(1.55, 1.6, 0.05), f.P(1.55, 1.6, 0.5), 0.05, GREY, 6);
-        // the conveyor's rollers at both ends
-        for (const x of [-1.25, 1.25]) bar(m, f.P(x, 4.35, 0.02), f.P(x, 5.15, 0.02), 0.03, STEEL, 6);
-        sign(f, L, 0, 7.75, 0.2, 1.4, 0.3, '#1d4f9e', '#f2c230', 'Platta paket', ['Bygg själv!'], true);
-    },
     lake(m, f, _h, L) {
         // a jetty over the water, reeds along its shores, lily pads and a rowing boat tied up
         for (let y = 2.6; y < 4.6; y += 0.16) box(m, f, -0.25, 0.25, y, y + 0.13, -0.01, 0.012, WOOD);
@@ -295,25 +249,6 @@ type Model = (m: MeshBuilder, mv: Mover) => void;
 const mball = (m: MeshBuilder, x: number, y: number, z: number, r: number, col: Color) => bar(m, [x, y - r, z], [x, y + r, z], r, col, 6);
 
 const MODELS: Record<string, Model> = {
-    boom: (m, mv) => {
-        // pivots at its left end: the layer turns it up
-        const L = mv.len * 2;
-        for (let i = 0; i < 6; i++) openBox(m, (L * i) / 6, (L * (i + 1)) / 6, 0.05, 0.09, -0.015, 0.015, i % 2 ? WHITE : RED);
-        openBox(m, -0.05, 0.05, -0.1, 0.12, -0.05, 0.05, GREY);
-    },
-    train: (m, mv) => {
-        const L = mv.len;
-        openBox(m, -L, L * 0.2, 0.03, 0.26, -0.13, 0.13, RED);
-        openBox(m, L * 0.2, L, 0.03, 0.34, -0.13, 0.13, c('#2b5fa8'));
-        openBox(m, L * 0.35, L * 0.9, 0.2, 0.3, -0.135, 0.135, c('#9fc4dd'));
-        openBox(m, -L * 0.6, -L * 0.45, 0.26, 0.4, -0.04, 0.04, BLACK);
-        for (const x of [-L * 0.7, -L * 0.2, L * 0.3, L * 0.75]) for (const z of [-0.13, 0.13]) bar(m, [x, 0.04, z * 1.02], [x, 0.04, z * 1.1], 0.04, BLACK, 6);
-    },
-    door: (m, mv) => {
-        const L = mv.len * 2;
-        openBox(m, 0, L, 0.0, 0.48, -0.02, 0.02, WHITE);
-        openBox(m, L * 0.85, L * 0.9, 0.22, 0.28, -0.04, 0.04, STEEL);
-    },
     duck: (m) => {
         mball(m, 0, 0.08, 0, 0.09, YELLOW);
         mball(m, 0, 0.19, -0.06, 0.055, YELLOW);
@@ -395,23 +330,14 @@ export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): Move
             const cap = moverAt(mv, t, end);
             const ph = ((((t + (mv.phase ?? 0)) % mv.period) + mv.period) % mv.period), on = mv.on ?? mv.period;
             if (mv.k === 'gate') {
-                // a barrier lifts, a door swings open, a rabbit ducks down: eased round the window's edges
+                // a rabbit ducks down: eased round the window's edges
                 const into = Math.min(ph, on - ph), out = Math.min(ph - on, mv.period - ph);
                 shown = cap ? Math.min(1, 0.5 + into / 0.5) : Math.max(0, 0.5 - out / 0.5);
             } else shown = cap ? 1 : 0;
             const cx = mv.p0[0], cy = mv.p0[1];
             const mx = cap ? (cap[0]! + cap[2]!) / 2 : cx, my = cap ? (cap[1]! + cap[3]!) / 2 : cy;
             const ang = cap ? Math.atan2(cap[3]! - cap[1]!, cap[2]! - cap[0]!) : mv.ang ?? 0;
-            object.visible = shown > 0.01 || mv.look === 'boom' || mv.look === 'door';
-            if (mv.look === 'boom' || mv.look === 'door') {
-                // turn about the left end: up for a barrier, open for a door
-                const lx = cx - Math.cos(ang) * mv.len, ly = cy - Math.sin(ang) * mv.len, [x, y, z] = f.P(lx, ly, heightOf(h, lx, ly));
-                object.position.set(x, y, z);
-                object.rotation.set(0, f.p.yaw + ang, 0, 'YXZ');
-                if (mv.look === 'boom') mesh.rotation.set(0, 0, (1 - shown) * 1.45);
-                else mesh.rotation.set(0, (1 - shown) * 1.6, 0);
-                return;
-            }
+            object.visible = shown > 0.01;
             const [x, y, z] = f.P(mx, my, heightOf(h, mx, my) - (mv.look === 'rabbit' ? (1 - shown) * 0.3 : 0));
             object.position.set(x, y, z);
             object.rotation.set(0, f.p.yaw + ang, 0);
