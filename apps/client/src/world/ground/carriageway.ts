@@ -5,6 +5,7 @@
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { BUILT_UP_LAND, GRAVEL_SURFACES, STREET, bridgeOf, onBridge, streetEdges } from '@elmhood/protocol';
 import { Field } from './field.ts';
+import { onward } from './onward.ts';
 
 export type Road = GenTile["roads"][0] & { lanes?: number; oneway?: boolean; roundabout?: boolean; sidewalk?: string; name?: string; h?: number[] };
 
@@ -60,11 +61,8 @@ export function carriageway(t: GenTile, aprons: Apron[] = []) {
         const w = d.r.width / 2, p = underDeck(d.r);
         fc.stampBand(p, -w, w, d.i, cap(d, p[0]), cap(d, p[p.length - 1]));
     }
-    // one clipped at the tile's edge goes on in the next tile: stamped out past the edge, so no
-    // kerb runs across it there
-    const past = (v: number, lo: number, hi: number) => (Math.abs(v - lo) < 0.01 ? lo - 5 : Math.abs(v - hi) < 0.01 ? hi + 5 : v);
-    const onward = (ring: XZ[]): XZ[] => ring.map(([x, z]) => [past(x, t.bounds.minX, t.bounds.maxX), past(z, t.bounds.minZ, t.bounds.maxZ)]);
-    parking.forEach((a, k) => fc.stampPolygon(onward(a.ring), a.holes, nDrive + k));
+    // one clipped at the tile's edge goes on in the next tile (onward.ts): no kerb runs across it there
+    parking.forEach((a, k) => fc.stampPolygon(onward(a.ring, t.bounds), a.holes, nDrive + k));
     fc.closeGaps(nDrive);
     // frontage paving from the pipeline (protocol frontage.ts): the strip between a street's
     // pavement and the house fronts. A living street's strips are part of its shared surface.
