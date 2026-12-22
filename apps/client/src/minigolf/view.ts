@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { MeshBuilder } from '@elmhood/town-kit';
-import { halo, reflections, print } from '../world/print.ts';
+import { halo, reflections, print } from '../games/table/print.ts';
+import { showRoom } from '../games/table/room.ts';
 import { disposeScene } from '../world/disposeScene.ts';
 import { padNav } from '../games/pad.ts';
 import { typingIn } from '../hud/typing.ts';
@@ -113,19 +114,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
     dots.frustumCulled = false;
     const matrix = new T.Matrix4();
     scene.add(ball, shadow, stroke, ring, dots);
-    // Swap only the main render pass. Offscreen portraits and previews keep their own cameras.
-    const render = gl.render;
-    const draw: typeof render = (s, c) => {
-        if (s !== town) return render.call(gl, s, c);
-        const exposure = gl.toneMappingExposure;
-        gl.toneMappingExposure = 0.86;
-        try {
-            render.call(gl, scene, camera);
-        } finally {
-            gl.toneMappingExposure = exposure;
-        }
-    };
-    gl.render = draw;
+    const restore = showRoom(gl, town, scene, camera, 0.86);
 
     const keys = new Map<string, number>(),
         pad = padNav('.lv-ask', '.lk-btn');
@@ -284,7 +273,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole) {
             window.removeEventListener('keydown', down);
             window.removeEventListener('keyup', up);
             window.removeEventListener('blur', clear);
-            if (gl.render === draw) gl.render = render;
+            restore();
             releaseTower?.();
             shade.dispose();
             dots.dispose();
