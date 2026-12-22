@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
 import { siteOf } from '../site.ts';
 import { planGardens, type Strip } from './plan.ts';
-import { REACH, toStreet } from './ways.ts';
+import { cutLine } from '../nature/gaps.ts';
+import { openings, REACH, toStreet } from './ways.ts';
 
 const bounds = { minX: 0, maxX: 100, minZ: 0, maxZ: 100 };
 type Part = Partial<Pick<GenTile, 'roads' | 'areas' | 'barriers' | 'rails'>> & { houses?: XZ[][] };
@@ -40,8 +41,17 @@ describe('a way out of a garden', () => {
         expect(way({ roads, rails: [{ way: 'r', kind: 'main', pts: [[0, 70], [100, 70]] }] })).toBeNull();
         expect(ends(way({ roads, areas: [{ id: 'a', kind: 'commercial', ring: box(0, 0, 100, 100) }] }))).toEqual([50, 77]);
     });
-    it('ends at a hedge on the map, and at the edge of its tile', () => {
-        expect(way({ roads: [street(80)], barriers: [{ id: 'b', kind: 'hedge', h: 1, pts: [[0, 66], [100, 66]] }] })).toBe('hedge');
+    it('goes through a hedge on the map, which has an opening there', () => {
+        const hedge = { id: 'b', kind: 'hedge', h: 1, pts: [[0, 66], [100, 66]] as XZ[] }, strips = way({ roads: [street(80)], barriers: [hedge] }) as Strip[];
+        expect(ends(strips)).toEqual([50, 77]);
+        const gaps = openings([{ strips }], [hedge, { ...hedge, kind: 'guard_rail' }]);
+        expect(gaps).toEqual([{ x: 50, z: 66, r: 0.85 }]);
+        expect(cutLine(hedge.pts, gaps).map((l) => l.map((p) => Math.round(p[0] * 100) / 100))).toEqual([[0, 49.15], [50.85, 100]]);
+    });
+    it('ends at a guard rail, at a hedge along its way, and at the edge of its tile', () => {
+        const roads = [street(80)];
+        expect(way({ roads, barriers: [{ id: 'b', kind: 'guard_rail', h: 1, pts: [[0, 66], [100, 66]] }] })).toBe('hedge');
+        expect(way({ roads, barriers: [{ id: 'b', kind: 'hedge', h: 1, pts: [[50, 62], [50, 75]] }] })).toBe('hedge');
         expect(ends(way({}, { ...path, a: [50, 85], b: [50, 95] }))).toEqual([50, 100]);
     });
 });

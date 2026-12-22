@@ -34,6 +34,8 @@ const KERB_W = STREET.kerb; // shared with the pipeline, which keeps furniture a
 const PATH_LIFT = 0.03;
 /** A path less than this (m) under a street, or sticking up through it, is cut away there. */
 const STREET_CLEAR = 0.01;
+/** A path hangs no higher than this (m) over the ground. */
+const HOLLOW = 0.1;
 const PAVE_W = STREET.pavement;
 const MERGE = 5; // field cells per terrain cell
 /** A paved street is laid with small blocks (m), not with a pavement's slabs. */
@@ -396,14 +398,14 @@ export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lif
 }
 
 /** The points from p to q where the ground folds under a ribbon's sides or middle, if it would come
- *  up through a flat piece from one to the other. */
+ *  up through a flat piece from one to the other, or lie more than HOLLOW under it (the foot of a bank). */
 function creases(g: Grid, p: XZ, q: XZ, hw: number, lift: number): XZ[] {
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (L < 0.2) return [];
     const nx = -((q[1] - p[1]) / L) * hw, nz = ((q[0] - p[0]) / L) * hw, rows = [-1, 0, 1].map((s): [XZ, XZ] => [[p[0] + nx * s, p[1] + nz * s], [q[0] + nx * s, q[1] + nz * s]]);
     const at = ([a, c]: [XZ, XZ], t: number): XZ => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t], y = (o: XZ) => sampleGrid(g, o[0], o[1]);
     const y0 = rows.map((r) => y(r[0])), y1 = rows.map((r) => y(r[1]));
-    if (!rows.some((r, k) => [0.2, 0.4, 0.6, 0.8].some((t) => y(at(r, t)) > y0[k] + (y1[k] - y0[k]) * t + lift * 0.8))) return [];
+    if (!rows.some((r, k) => [0.2, 0.4, 0.6, 0.8].some((t) => { const over = y(at(r, t)) - y0[k] - (y1[k] - y0[k]) * t; return over > lift * 0.8 || over < -HOLLOW; }))) return [];
     const ts: number[] = [];
     for (const [a, c] of rows) for (const f of [(o: XZ) => (o[0] - g.origin[0]) / g.step, (o: XZ) => (o[1] - g.origin[1]) / g.step, (o: XZ) => (o[0] - g.origin[0] - o[1] + g.origin[1]) / g.step]) {
         const u = f(a), v = f(c);

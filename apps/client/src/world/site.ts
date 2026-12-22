@@ -65,9 +65,9 @@ export class Site {
     onPaving(x: number, z: number) {
         return this.onRoad(x, z, 0) || this.onArea(x, z, PAVED);
     }
-    /** Within `r` metres of a hedge, fence or wall on the map. */
-    atBarrier(x: number, z: number, r: number) {
-        return this.barriers.some(({ it, box }) => meets(box, x, z, r) && distToLine([x, z], it.pts) < r);
+    /** Within `r` metres of a hedge, fence or wall on the map (`but`: not of these kinds). */
+    atBarrier(x: number, z: number, r: number, but?: RegExp) {
+        return this.barriers.some(({ it, box }) => !but?.test(it.kind) && meets(box, x, z, r) && distToLine([x, z], it.pts) < r);
     }
     /** Within `r` metres of a tree, lamp, bench, bin. */
     atPoint(x: number, z: number, r: number) {

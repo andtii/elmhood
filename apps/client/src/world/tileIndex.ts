@@ -1,10 +1,11 @@
 // Discovers town content by file convention - no hand-edited registry, so agents adding
 // tiles or buildings never touch a shared file.
-import { parseTileId, tileBounds, tileId } from '@elmhood/protocol';
+import { barriersOff, parseTileId, tileBounds, tileId } from '@elmhood/protocol';
 import { refineBuildings, applyLooks, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
 import type { StreetData } from './ground/streetPaint.ts';
+import { DRIVE } from './ground/carriageway.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { withBenches, type TileBench } from './props/tileBenches.ts';
@@ -68,7 +69,7 @@ const sidesOf = (tx: number, ty: number) => {
     return { n: there(tx, ty + 1), s: there(tx, ty - 1), w: there(tx - 1, ty), e: there(tx + 1, ty) };
 };
 
-/** A tile's data, with its clearings already applied (nature/clearings.ts), its own benches among its props (props/tileBenches.ts), and its houses of
+/** A tile's data, with its clearings already applied (nature/clearings.ts), its own benches among its props (props/tileBenches.ts), its hedges and fences off the streets (protocol barriersOff.ts), and its houses of
  *  different heights, its sheds and its terraces (town-kit's house-look.ts); undefined for a tile
  *  that isn't listed (yet: hasTile). */
 export function loadTile(id: string): Promise<GenTile> | undefined {
@@ -84,7 +85,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
-        return { ...tile, buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b)) };
+        return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b)) };
     })();
 }
 
