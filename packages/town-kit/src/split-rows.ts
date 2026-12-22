@@ -1,10 +1,12 @@
 // One outline on the map that in life is several homes (a row of terraced houses, a semi-detached
 // one): cut across into its homes as a tile's data is loaded, before refineBuildings, which gives
 // houses in a row one look, one roof line and a door each. By itself only where the outline shows it:
-// steps or teeth along it that come back at an even distance. Everywhere else a line in the tile's
+// steps or teeth along it that come back at an even distance, or where the map tells by what stands
+// round it (homes-counted.ts, tools/scripts/countHomes.ts). Everywhere else a line in the tile's
 // looks.ts says how many there are (`homes`; 1: it is one). Together the homes have the outline's own
 // ground, so whatever reads the outline (walks, cars, the server) still fits. Pure, tested.
 import { r2 } from '../../protocol/src/num.ts';
+import { HOMES_COUNTED } from './homes-counted.ts';
 import { applyLooks } from './tile-looks.ts';
 import type { GenBuilding, XZ } from './types.ts';
 
@@ -27,12 +29,12 @@ const MAYBE = new Set(['yes', 'terrace', 'house', 'detached', 'semidetached_hous
 
 /** A line across the row: its place along it, and the way it runs (a step's own wall, else straight across). */
 type Cut = { p: XZ; d: XZ; u: number };
-type Axis = { ux: number; uz: number; from: number; len: number };
+export type Axis = { ux: number; uz: number; from: number; len: number };
 
 const area = (r: readonly XZ[]) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j]![0] * r[i]![1] - r[i]![0] * r[j]![1]; return a / 2; };
 
 /** The way the row runs: along its walls (its oriented box lies askew when each home is a step past the last). */
-function axisOf(ring: readonly XZ[]): Axis {
+export function axisOf(ring: readonly XZ[]): Axis {
   // the walls' common direction, a quarter turn being the same
   let c = 0, s = 0;
   ring.forEach((a, i) => {
@@ -222,7 +224,7 @@ function asHomes(b: GenBuilding, rings: XZ[][]): GenBuilding[] {
 export function splitRows(list: readonly GenBuilding[], whole: (id: string) => boolean = () => false): GenBuilding[] {
   const rows = new Map<GenBuilding, GenBuilding[]>();
   for (const b of list) {
-    const rings = whole(b.id) ? null : homesOf(b);
+    const rings = whole(b.id) ? null : homesOf(b) ?? (b.homes === undefined && HOMES_COUNTED[b.id] ? homesOf({ ...b, homes: HOMES_COUNTED[b.id] }) : null);
     if (rings) rows.set(b, asHomes(b, rings));
   }
   // rows side by side were built in one go: one nobody has measured (or seen) is as high as the nearest that was
