@@ -1,7 +1,7 @@
 // Where people stop on their way: in front of the event billboard for a look, and outside the venue
 // of an event that is on now (one the town's calendar really lists). Pure, tested.
 import type { TownEvent } from '@elmhood/protocol';
-import { SCREEN_FOOT, toLocal } from '../events/place.ts';
+import { SCREEN_FOOT, SPOT, toLocal } from '../events/place.ts';
 import { chance } from './mood.ts';
 import type { Net, Place } from '@elmhood/walk';
 import { pathAt, type Path, type Spot } from '@elmhood/walk';
@@ -18,6 +18,9 @@ export function look(id: string, path: Path): Pause | null {
     let best = Infinity, at = -1, yaw = 0;
     for (let s = 2; s < path.len - 2; s += 0.5) {
         pathAt(path, s, o);
+        // the place before the screen is within 16 m of it: from farther off, straight on to where the way may come so near
+        const far = Math.hypot(o.x - SPOT.x, o.z - SPOT.z) - 17;
+        if (far > 0) { s += Math.floor(far * 2) / 2; continue; }
         const [x, z] = toLocal(o.x, o.z);
         if (z > -3.5 || z < -14 || Math.abs(x) > 7) continue;
         if (path.cross.some((c) => s > c.from - 1 && s < c.to + 1)) continue;
