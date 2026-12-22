@@ -56,4 +56,6 @@ else
   build="bin-$(cat "$here/bin/elmhood-server" "$here/bin/town/roads.gen.json" "$here/bin/town/links.gen.json" "$here/bin/town/crossings.json" "$here/bin/town/buses.json" $(for f in $games $areas $busareas; do echo "$here/bin/$f"; done) | shasum -a 256 | cut -c1-40)"
 fi
 echo "$build" > "$here/bin/server-build"
+# the server tells it in /health (server/src/build.velt), so the release sees which image runs
+cp "$here/bin/server-build" "$here/bin/town/server-build"
 echo "== server build id: $build"

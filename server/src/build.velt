@@ -1,0 +1,13 @@
+// Which build of the game server this is: the id the deploy gave it (deploy/cloudflare/build.sh writes it beside the town's
+// files in the image), told in /health. The Worker's own commit says nothing of the container, which may still run an older
+// image; the release asks here (tools/scripts/releaseServer.ts).
+import { readFile, exists } from "velt/fs";
+
+/** The id, or "" where nobody gave one (a checkout, the tests). */
+export async function buildOf(town: string): Promise<string> {
+  const path = `${town}/server-build`;
+  if (town == "" || !(await exists(path))) {
+    return "";
+  }
+  return (await readFile(path)).trim();
+}

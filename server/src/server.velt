@@ -1,5 +1,6 @@
 // The game server: one session task per WebSocket, plus a tick loop that sends every client
 // a snapshot of what is near it, TICK_HZ times a second.
+import { buildOf } from "./build.velt";
 import { serve, HttpServer } from "http-server";
 import { WebSocket, WsMessage } from "velt/net/websocket";
 import { isWebSocketRequest, upgradeWebSocket } from "http-server/websocket";
@@ -741,6 +742,7 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
   console.log(w0.membersOnly ? "members: voice and writing in a chat are for accounts" : "members: off, guests talk and write too");
   console.log(w0.words.size() > 0 ? `chat: ${w0.words.size()} words filtered` : "chat: no NAME_BLOCKLIST, lines are not filtered");
   const townDir = await findTown(town);
+  const build = await buildOf(townDir);
   const links = await loadLinks(townDir);
   const tr = await loadTraffic(townDir, "", links, 0);
   if (tr != null) {
@@ -839,7 +841,10 @@ export async function startServer(port: number, host: string = "127.0.0.1", town
       const country = process.env["CLOUDFLARE_COUNTRY_A2"] ?? "";
       // how the tick kept its time over the last minute (meter.velt), ms
       const tick: TickTimes = meter.with((m) => m.times());
-      return Response.json({ ok: true, players: n, region: region, country: country, tick: tick, matches: played, late });
+      // which build this is and the road graphs its cars drive on, for the release to compare with what it built
+      const roads = world.with((w) => w.roadsHash());
+      const areas = world.with((w) => w.areaRoads());
+      return Response.json({ ok: true, players: n, region: region, country: country, tick: tick, matches: played, late, build, roads, areas });
     }
     return new Response("elmhood game server: connect a WebSocket to /ws\n");
   });
