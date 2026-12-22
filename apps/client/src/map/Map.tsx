@@ -38,13 +38,15 @@ import type { RegionManifest } from '../../../../tools/scripts/regionmap.ts';
 import { currentPlans } from '../trains/carPose.ts';
 import { poseAt, type Pose } from '../trains/plan.ts';
 import { at as atLine } from '../world/rail/railData.ts';
+import { FIELD } from '../balloon/flight.ts';
+import { waitLine } from '../balloon/riding.ts';
 import { BOATS, boatAt, newBoatFrame, STOPS as BOAT_STOPS } from '../boat/route.ts';
 import { serverNow, timetable, trainsSeen } from '../trains/timetable.ts';
 import { trainsOnLine } from '../hall/monitors.ts';
 import { drawBorder, drawBorderName, loadKommun, mapBounds } from './kommun.ts';
 import { drawTrails, loadTrails, pickTrail, trailLine, type Trail } from './trails.ts';
 import { RANK } from '../taxi/rank.ts';
-import { bathPois, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
+import { balloonPoi, bathPois, boatPois, waterskiPoi, EXTRA, gamePois, mooseParkPoi, hillPois, isMade, parkPois, rinkPois, LABEL_H, layoutPois, MARK, placePois, sightOf, STATIONS, taxiPoi, towerPoi, withRooms, type Placed, type Poi } from './pois.ts';
 import { detailLoaders, loadTile, tileData } from '../world/tileIndex.ts';
 import { hallsByTile, hallsOf } from '../hall/found.ts';
 import { GAME_SPOTS } from '../games/spots.ts';
@@ -267,6 +269,14 @@ function colourOf(look: string): string {
 
 /** What the browser check reads (probe.ts): the players drawn in the last frame, in CSS px of the canvas. */
 const boatOnMap = newBoatFrame();
+/** The balloon's mark says when it flies next: worked out once a minute. */
+let balloonMin = -1, balloonNow: Poi;
+function balloonMark(): Poi {
+    const t = serverNow(), m = Math.floor(t / 60_000);
+    if (m !== balloonMin) { balloonMin = m; balloonNow = balloonPoi(FIELD, waitLine(t)); }
+    return balloonNow;
+}
+
 export const mapProbe = { busMs: 0, buses: [] as { key: string; town: string; line: string; sx: number; sy: number; standing: boolean }[], trains: 0, at: null as null | ((x: number, z: number) => [number, number]), dots: [] as Dot[], canvas: null as HTMLCanvasElement | null, marks: [] as { id: string; sx: number; sy: number; label: boolean }[] };
 
 /** For a game's mark: who waits at its board (" · 2 av 4 väntar"), else nothing. */
@@ -569,7 +579,7 @@ export const TownMap = component((ctx) => {
         // the towns' names first, then the marks (none on another, names where there is room), then the streets and shops round them
         const boxes = drawTownNames(g);
         if (kommun) drawBorderName(g, view, kommun, boxes);
-        const pois = [...STATIC_POIS, ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
+        const pois = [...STATIC_POIS, balloonMark(), ...(skating.ice ? RINK_POIS : []), ...HILL_POIS[sledding.snow ? 1 : 0], ...shown.flatMap((k) => layers.get(k)?.pois.value ?? [])].filter((p) => ui.show[p.group]);
         g.font = MARK_FONT;
         placed = layoutPois(pois, (x, z) => toScreen(view, x, z), w, h, view.scale, (t) => g.measureText(t).width,
             { namesFrom: NAMES_FROM, selected: sel?.kind === 'poi' ? sel.poi.id : undefined, soft: boxes });

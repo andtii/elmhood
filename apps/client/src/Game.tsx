@@ -150,6 +150,7 @@ import { Linbana } from './paradis/Linbana.tsx';
 import { SelfieCamera, SelfieHud } from './selfie/Selfie.tsx';
 import { Swim } from './swim/Swim.tsx';
 import { Boat } from './boat/Boat.tsx';
+import { Balloon } from './balloon/Balloon.tsx';
 import { SwimHud } from './swim/SwimHud.tsx';
 import { MoosePark } from './wildlife/MoosePark.tsx';
 import { TameHud } from './wildlife/TameHud.tsx';
@@ -373,6 +374,7 @@ export const Game = component((ctx) => {
                         <Rinks />
                         <Swim />
                         <Boat />
+                        <Balloon />
                         <Skateparks />
                         <Mtb />
                         <Courses />

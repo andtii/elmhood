@@ -134,15 +134,16 @@ export class DeckRide<D extends Deck> {
             this.tell(b, d);
             return on;
         }
+        let no = '';
         if (can) for (const q of k.all()) {
             if (!q.f.standing || !q.bodies || !k.gateOpen(q) || !k.atGate(toLocal(q.f, feet.x, feet.y, feet.z, l))) continue;
-            const no = full(q);
-            if (no) { sayRide(no, 0.8); break; }
+            no = full(q);
+            if (no) break;
             main = 'on';
             if (vehiclePress.main) { rider.enter(b, q.key, q.f, k.on); this.stood = true; turn.set = q.f.yaw + k.side * (Math.PI / 2); main = ''; }
             break;
         }
-        if (!main && !this.on) { const w = waits(); if (w) sayRide(w, 0.8); }
+        if (!main && !this.on) { const w = no || waits(); if (w) sayRide(w, 0.8); }
         offer(k.icon, main, this.on);
         return false;
     }

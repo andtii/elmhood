@@ -25,6 +25,9 @@ import { liveFlocks, scaredFlocks } from '../wildlife/liveFlocks.ts';
 import { environment } from '../sky/environment.ts';
 import { airOf, newAir } from './air.ts';
 import { ambienceBus } from './bus.ts';
+import { aloft } from './town.ts';
+import { inBasket } from '../balloon/riding.ts';
+import { heightAt } from '../world/terrain.ts';
 import { AmbienceEngine } from './engine.ts';
 import { carry, duck, hushGain, mix, panOf, silence, snowHush } from './mix.ts';
 import { nowhere, RAIL_EAR, sense, sounding, tileDist, type Sounding } from './sense.ts';
@@ -118,7 +121,11 @@ export const Ambience = component((ctx) => {
         const x = me.position.x, z = me.position.z;
         three.camera!.getWorldDirection(fwd);
         if (gain > 0) look(x, z);
-        engine.set(mix(place, air, levels), panOf(place.waterX * 20, place.waterZ * 20, fwd.x, fwd.z), snowHush(air), gain === 0);
+        // high over the town (in the balloon) it is quieter, all but the wind
+        mix(place, air, levels);
+        const up = inBasket() ? aloft(me.position.y - (heightAt(x, z) ?? me.position.y)) : 1;
+        if (up < 1) for (const k of Object.keys(levels) as (keyof typeof levels)[]) if (k !== 'wind') levels[k] *= up;
+        engine.set(levels, panOf(place.waterX * 20, place.waterZ * 20, fwd.x, fwd.z), snowHush(air), gain === 0);
         if (gain === 0 || document.hidden) { engine.sweep(); return; }
         const now = serverNow();
         town.tick(Math.min(step, 0.5), now, fwd.x, fwd.z);

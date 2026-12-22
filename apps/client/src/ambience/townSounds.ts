@@ -26,9 +26,10 @@ import type { Place } from './sense.ts';
 import { announcement, stationNear, stationsAt, toAnnounce } from './station.ts';
 import { RARE, rareOf } from '../traffic/rare.ts';
 import { boats } from '../boat/riding.ts';
+import { balloon } from '../balloon/riding.ts';
 import { taxis } from '../taxi/taxis.ts';
 import { skiBoats } from '../waterski/state.ts';
-import { BOAT_EAR, RARE_EAR, boatSound, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
+import { BOAT_EAR, BURNER_EAR, RARE_EAR, boatSound, burnerSound, braking, carSound, churchAt, hum, rareSound, step, stride, strokes, surfaceAt, trainSound, type Surface } from './town.ts';
 
 const CARS = 3;           // cars heard one by one, the nearest
 const WALKERS = 5;        // other people's footsteps, the nearest
@@ -128,6 +129,9 @@ export class TownSounds {
     /** The boats on Möckeln: the engine, slow at the jetties, and the water along the hull. */
     private boats() {
         for (const b of skiBoats) { const d = Math.hypot(b.x - me.position.x, b.z - me.position.z); if (d < BOAT_EAR) { const s = boatSound(d, b.v); this.engine.move(b.key, 'putter', s.gain, this.pan(b.x, b.z), s.bright * 1.5); } }
+        // the balloon's burner: a roar while it burns
+        const f = balloon.frame, far = f.fire > 0.05 ? Math.hypot(f.x - me.position.x, f.y - me.position.y, f.z - me.position.z) : Infinity;
+        if (far < BURNER_EAR) this.engine.move('ballong', 'train', burnerSound(far, f.fire), this.pan(f.x, f.z), 900);
         for (const b of boats) {
             const { x, z, v } = b.frame, d = Math.hypot(x - me.position.x, z - me.position.z);
             if (d > BOAT_EAR) continue;
