@@ -34,6 +34,9 @@ export class Session {
     readonly canvas = document.createElement('canvas');
     private g?: CanvasRenderingContext2D;
     private view?: GameView;
+    /** Local preview only. A second keyboard player takes seat 2 without a server. */
+    localPair = false;
+    private second = { ...NO_PAD };
     get display() { return this.view?.element ?? this.canvas; }
     game: Game;
     get id() { return this.def.id; }
@@ -46,9 +49,10 @@ export class Session {
     /** keys pressed since the last step, held or not: a tap shorter than a step still counts */
     private taps: Pad = { ...NO_PAD };
     touch: Pad = { ...NO_PAD };
+    tap(key: keyof Pad) { this.taps[key] = true; }
     pressTouch(key: keyof Pad) {
         this.touch[key] = true;
-        this.taps[key] = true;
+        this.tap(key);
     }
     private demoPad: Pad = NO_PAD;
     private prev: Pad = { ...NO_PAD };
@@ -68,7 +72,7 @@ export class Session {
     constructor(readonly def: GameDef, private readonly module?: FullScreen) {
         this.game = this.def.make(this.seed);
         if (module && this.canvas.getContext('webgl2', { antialias: true })) {
-            this.view = module.view(this.game, this.canvas, () => { this.taps.a = true; });
+            this.view = module.view(this.game, this.canvas, () => this.tap('a'), this);
         } else {
             this.canvas.width = GW * 2; this.canvas.height = GH * 2;
             this.canvas.className = 'arc-screen';
@@ -99,6 +103,11 @@ export class Session {
             this.view.paused = !this.view.paused;
         }
         if (e.code === 'KeyC' && !e.repeat) this.view?.toggleCamera?.();
+        if (this.localPair && ['KeyA', 'KeyD', 'KeyW'].includes(e.code)) {
+            e.preventDefault();
+            if (!e.repeat) this.second[e.code === 'KeyW' ? 'a' : e.code === 'KeyA' ? 'left' : 'right'] = true;
+            return;
+        }
         const k = KEYS[e.code];
         if (k) { this.keys[k] = true; this.taps[k] = true; e.preventDefault(); }
     };
@@ -138,7 +147,9 @@ export class Session {
             // somebody else runs it: our pad goes to them, their frames come back
             if (link && !link.host) { if (this.phase === 'play') this.played++; link.pad(held, hit, now); continue; }
             // we run it, with the others' pads in their seats; any player's A starts it
-            const seats = link ? link.pads(held, hit, this.def.seats ?? 1) : null;
+            const seats = link ? link.pads(held, hit, this.def.seats ?? 1)
+                : this.localPair ? { pads: [held, this.second], hits: [hit, this.second] } : null;
+            if (this.localPair) this.second = { ...NO_PAD };
             const anyA = hit.a || !!seats?.hits.some((h, i) => i > 0 && h?.a);
             if (this.phase === 'ready') {
                 // the demo plays itself until A
@@ -156,7 +167,7 @@ export class Session {
                 if (seats && isSeatGame(this.game)) this.game.stepSeats(seats.pads, seats.hits);
                 else this.game.step(held, hit);
                 if (this.game.over) this.gameOver(this.game.score);
-            } else if (anyA && (this.view || this.t - this.overAt > 0.8)) { this.game = this.make(true); this.phase = 'play'; this.played = 0; this.record = false; this.place = 0; }
+            } else if (anyA && ((this.view && !this.def.seats) || this.t - this.overAt > 0.8)) { this.game = this.make(true); this.phase = 'play'; this.played = 0; this.record = false; this.place = 0; }
             link?.frame(() => `${this.phase[0]}${this.played}|${(this.game as SeatGame).pack()}`, now);
         }
         this.draw();
@@ -176,7 +187,7 @@ export class Session {
         this.record = keepBest(this.id, score, hud.name || 'DU');
         this.place = 0;
         const game = this.game;
-        void sendScore(this.id, score, (this.played * 1000) / 60).then((p) => { if (p && this.game === game) this.place = p; });
+        if (!this.localPair) void sendScore(this.id, score, (this.played * 1000) / 60).then((p) => { if (p && this.game === game) this.place = p; });
         this.overAt = this.t;
     }
 

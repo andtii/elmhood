@@ -1,6 +1,14 @@
 import { expect, it, vi } from 'vitest';
 
-const loaded = vi.hoisted(() => ({ depot: vi.fn(), engines: vi.fn(), roll: vi.fn(), lane: vi.fn(), bricks: vi.fn(), kiln: vi.fn(), dart: vi.fn(), room: vi.fn(), rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+const loaded = vi.hoisted(() => ({ switches: vi.fn(), trains: vi.fn(), depot: vi.fn(), engines: vi.fn(), roll: vi.fn(), lane: vi.fn(), bricks: vi.fn(), kiln: vi.fn(), dart: vi.fn(), room: vi.fn(), rail: vi.fn(), track: vi.fn(), moose: vi.fn(), forest: vi.fn(), physics: vi.fn(), view: vi.fn() }));
+vi.mock('./games/sparvaxel.ts', async original => {
+    loaded.switches();
+    return original();
+});
+vi.mock('./sparvaxel/models.ts', async original => {
+    loaded.trains();
+    return original();
+});
 vi.mock('./games/rullboll.ts', async original => {
     loaded.roll();
     return original();
@@ -59,7 +67,7 @@ vi.mock('./pinball/view.ts', () => {
 });
 
 it('loads only the chosen 3D game on entry, once per engine', async () => {
-    const { titleOf } = await import('./scene.ts');
+    const { titleOf, seatsOf } = await import('./scene.ts');
     const { prepareSession } = await import('./session.ts');
     const tables = ['anga', 'mockeln', 'platta'];
     for (const id of tables) expect(titleOf(id)?.tag).toBe('FLIPPER');
@@ -106,6 +114,12 @@ it('loads only the chosen 3D game on entry, once per engine', async () => {
     for (let i = 0; i < 2; i++) expect(await prepareSession('vandskivan')).toBeTypeOf('function');
     expect(loaded.engines).toHaveBeenCalledTimes(1);
     expect(loaded.depot).toHaveBeenCalledTimes(1);
+    expect(seatsOf('sparvaxel')).toBe(4);
+    expect(loaded.switches).not.toHaveBeenCalled();
+    expect(loaded.trains).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) expect(await prepareSession('sparvaxel')).toBeTypeOf('function');
+    expect(loaded.switches).toHaveBeenCalledTimes(1);
+    expect(loaded.trains).toHaveBeenCalledTimes(1);
 });
 
 it('each preview cabinet loads its own playable definition', async () => {
