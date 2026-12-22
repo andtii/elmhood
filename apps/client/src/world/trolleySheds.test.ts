@@ -24,7 +24,7 @@ describe('a trolley shelter', () => {
         // what was seen (looks.ts) wins
         expect(kind(applyLooks([shed], { lm1_2: { wall: '#8d2f25', plain: true } })[0]!)).toBe('shed');
     });
-    it('is drawn as one, solid where its sides and its trolleys are, without a door; a pale box far off', () => {
+    it('is drawn as one, solid where its sides and its trolleys are, without a door; a grey box far off', () => {
         const b = { ...shed, kind: 'trolleys' }, m = new MeshBuilder(), solid = new MeshBuilder(), extra = new MeshBuilder();
         addBuilding(m, b, { groundAt: () => 100, details: { solid: extra, site: {} } });
         addBuilding(solid, b, { groundAt: () => 100 });
@@ -32,9 +32,12 @@ describe('a trolley shelter', () => {
         const p = m.geometry().getAttribute('position')!, t = solid.trimesh()!, at = (k: number) => Array.from({ length: p.count }, (_, i) => p.getComponent(i, k));
         expect([Math.min(...at(0)), Math.max(...at(0)), Math.min(...at(2)), Math.max(...at(2))].map((v) => Math.round(v * 10) / 10)).toEqual([20, 30.1, 50, 52.3]);
         expect(Math.max(...at(1))).toBeCloseTo(102.35, 1);
+        // its long sides are shut down to the ground, both ends open
+        const shut = (x: number, z: number) => at(0).some((_, i) => Math.abs(p.getX(i) - x) < 0.1 && Math.abs(p.getZ(i) - z) < 0.1 && p.getY(i) < 100.05);
+        expect([shut(20, 50), shut(30.1, 50), shut(20, 52.3), shut(20, 51.15), shut(30.1, 51.15)]).toEqual([true, true, true, false, false]);
         expect(t.vertices.length).toBeGreaterThan(0);
         expect(isHouse(b)).toBe(false);
-        expect(coloursOf(b).wall.getHSL({ h: 0, s: 0, l: 0 }).l).toBeGreaterThan(0.6);
+        expect(coloursOf(b).wall.getHSL({ h: 0, s: 0, l: 0 }).s).toBeLessThan(0.1);
     });
     it('stands ten times in the town, all by Handelsplatsen and IKEA', () => {
         const root = resolve(import.meta.dirname, '../../../../town/tiles'), found = readdirSync(root).filter((d) => existsSync(join(root, d, 'tile.gen.json'))).flatMap((d) => {

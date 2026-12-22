@@ -9,8 +9,9 @@ import { lathe } from './lathe.ts';
 
 const GALV = new Color('#a3a9ac'), DARK = new Color('#2c2f32'), CONCRETE = new Color('#b5b2aa'), OAK = new Color('#8a6f55'), HOOP = new Color('#5d4a38'), EARTH = new Color('#463527');
 const LEAF = new Color('#55763a'), DRY = new Color('#6b6048'), WHITE = new Color('#e9e9e6'), BLUE = new Color('#1b57a6'), HANDLE = new Color('#c8262b'), TIMBER = new Color('#b8915f'), CURB = new Color('#a9a69e');
-/** Milky plastic. */
-export const PLASTIC = new Color('#cfd6d8');
+/** A trolley shelter's grey plastic and its hoops, as seen; and so far in (m) its trolleys are drawn whole. */
+export const PLASTIC = new Color('#a9abaa');
+const HOOP_ALU = new Color('#d3d6d8'), SEEN_IN = 1.5;
 const BLOOM = [new Color('#b8456f'), new Color('#d9c24a'), new Color('#8a5bb8')];
 /** Where a lamp shines, for the game's addLamps: the place, how far it reaches, how bright. */
 export type LampSpot = { x: number; y: number; z: number; r: number; k: number };
@@ -29,25 +30,26 @@ export function tallLamp(b: Yard, x: number, z: number, angle: number, lamps: La
     frameBox(b.solid, f, -0.12, 0.12, -0.12, 0.12, -0.3, 4, GALV);
 }
 
-/** An arched trolley shelter `l` long (along u) and `w` wide, with its rows of trolleys. `glass`: a see-through mesh's builder for
- *  its sheets; without one only the arch over it is sheeted, in white plastic, drawn with the rest (its sides stand open). */
+/** A trolley shelter `l` long (along u) and `w` wide, with its rows of trolleys: one round arch of plastic down to the ground on both long
+ *  sides, on aluminium hoops a metre apart, open at both ends (Handelsplatsen, seen in Street View's pictures of October 2019 and May
+ *  2026). `glass`: a see-through mesh's builder for the plastic; without one it is drawn with the rest, not see-through, and of the
+ *  trolleys farther in only the handles, which are all one sees of them from the ends. */
 export function trolleyShelter(b: Yard, glass: MeshBuilder | null, x: number, z: number, angle: number, l: number, w: number) {
-    const f = spot(b, x, z, angle), n = 8, H = 2.35, low = 0.9;
-    const arc = (i: number): [number, number] => { const t = (Math.PI * i) / n; return [-Math.cos(t) * (w / 2), low + Math.sin(t) * (H - low)]; };
-    const prof: [number, number][] = [[-w / 2, 0.15], ...Array.from({ length: n + 1 }, (_, i) => arc(i)), [w / 2, 0.15]];
-    for (let i = 0; i + 1 < prof.length; i++) {
+    const f = spot(b, x, z, angle), n = 10, H = 2.35;
+    // (a little fuller than half a circle: a trolley and whoever pushes it go in under it)
+    const prof = Array.from({ length: n + 1 }, (_, i): [number, number] => { const t = (Math.PI * i) / n, c = Math.cos(t); return [-Math.sign(c) * Math.abs(c) ** 0.8 * (w / 2), Math.sin(t) ** 0.8 * H]; });
+    for (let i = 0; i < n; i++) {
         const [v0, y0] = prof[i], [v1, y1] = prof[i + 1];
         const at = [f.P(-l / 2, v0, y0), f.P(l / 2, v0, y0), f.P(l / 2, v1, y1), f.P(-l / 2, v1, y1)] as const, out = f.N(0, (v0 + v1) / 2, (y0 + y1) / 2 - 0.6);
         if (glass) glass.quad(...at, WHITE, out);
-        else if (i > 0 && i + 2 < prof.length) { b.m.quad(...at, PLASTIC, out); b.m.quad(...at, PLASTIC, [-out[0], -out[1], -out[2]]); }
+        else { b.m.quad(...at, PLASTIC, out); b.m.quad(...at, PLASTIC, [-out[0], -out[1], -out[2]]); }
     }
-    const hoops = Math.max(2, Math.round(l / 1.3));
+    const hoops = Math.max(2, Math.round(l));
     for (let k = 0; k <= hoops; k++) {
         const u = -l / 2 + (l * k) / hoops;
-        for (let i = 0; i + 1 < prof.length; i++) bar(b.m, f.P(u, prof[i][0], prof[i][1]), f.P(u, prof[i + 1][0], prof[i + 1][1]), 0.025, GALV);
-        for (const v of [-w / 2, w / 2]) bar(b.m, f.P(u, v, -0.2), f.P(u, v, 0.2), 0.03, GALV, 4);
+        for (let i = 0; i < n; i++) bar(b.m, f.P(u, ...prof[i]), f.P(u, ...prof[i + 1]), 0.03, HOOP_ALU);
+        for (const v of [-w / 2, w / 2]) bar(b.m, f.P(u, v, -0.2), f.P(u, v, 0.02), 0.03, HOOP_ALU);
     }
-    for (const v of [-w / 2, w / 2]) for (const y of [0.15, low]) bar(b.m, f.P(-l / 2, v, y), f.P(l / 2, v, y), 0.025, GALV);
     for (const v of [-w / 2, w / 2]) frameBox(b.solid, f, -l / 2, l / 2, v - 0.04, v + 0.04, -0.3, 2, GALV);
     // trolleys pushed into each other, in lanes
     const lanes = w > 2.4 ? [-w / 4, w / 4] : [0];
@@ -55,7 +57,7 @@ export function trolleyShelter(b: Yard, glass: MeshBuilder | null, x: number, z:
         const u0 = -l / 2 + 0.5, u1 = l / 2 - 1.6;
         for (const y of [0.28, 0.42, 0.95]) for (const e of [-0.24, 0.24]) bar(b.m, f.P(u0, v + e, y), f.P(u1, v + e, y), 0.014, GALV);
         for (let u = u0; u <= u1; u += 0.3) {
-            frameBox(b.m, f, u, u + 0.03, v - 0.25, v + 0.25, 0.45, 0.95, GALV);
+            if (glass || u < u0 + SEEN_IN || u > u1 - SEEN_IN) frameBox(b.m, f, u, u + 0.03, v - 0.25, v + 0.25, 0.45, 0.95, GALV);
             bar(b.m, f.P(u, v - 0.27, 1), f.P(u, v + 0.27, 1), 0.02, HANDLE);
         }
         frameBox(b.solid, f, u0, u1, v - 0.27, v + 0.27, -0.2, 1, GALV);
