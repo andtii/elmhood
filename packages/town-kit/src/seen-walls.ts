@@ -6,7 +6,7 @@ import type { MeshBuilder } from './mesh-builder.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import { r2 } from '../../protocol/src/num.ts';
 import type { GenBuilding, GenTile } from './types.ts';
-import { roofParts, type RoofPart } from './wings.ts';
+import { inPart, roofParts, type RoofPart } from './wings.ts';
 import type { HouseLook } from './house-look.ts';
 import { wallsOf } from './block-details.ts';
 import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
@@ -231,7 +231,7 @@ export function wallTopAt(e: Edge, a: number, b: GenBuilding, parts: readonly Ro
   const [x, , z] = e.w.at(a, 0);
   let up = 0;
   for (const p of parts) for (const [u, d, open] of [[p.u0, -1, p.open[0]], [p.u1, 1, p.open[1]]] as const) {
-    const c = Math.cos(p.angle), s = Math.sin(p.angle), pu = (x - p.cx) * c + (z - p.cz) * s, pv = -(x - p.cx) * s + (z - p.cz) * c;
+    const c = Math.cos(p.angle), s = Math.sin(p.angle), [pu, pv] = inPart(p, x, z);
     if (open && Math.abs(pu - u) < 0.4 && Math.abs(pv) < p.W && (e.w.n[0] * c + e.w.n[2] * s) * d > 0.9) up = Math.max(up, p.h * (1 - Math.abs(pv) / p.W));
   }
   return b.height + up;

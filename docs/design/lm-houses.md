@@ -78,6 +78,11 @@ Lantmäteriet's Laserdata Nedladdning, skog has points on the roofs themselves.
 | Putting them on a building (`withRoof`): its walls' height, its roof, which way the ridge runs, `heightSource: 'laser'` | `lm-roofs.ts`, used by `build.ts` too, so a tile built anew has them |
 
 - **What is in the repository**: by OSM id the walls' top, the roof's height, its shape and whether the ridge runs across.
+  Of an L (which can be cut two ways) also the middle of the part the main roof lies over (`main`), where that isn't the outline's largest
+  rectangle: only where at least ten of a hundred more of its points lie on the roof, more of them in all, and ten of a hundred more of the whole
+  house's on all its roofs as they are then drawn (a low wing may fit well, and the house be wrong for it),
+  and hardly any of them over its ridge: the main roof is the highest. `cutRects` begins with that part,
+  so the house near and far and what is solid of it follow. `pnpm build-lm-roofs --mains` asks this alone of tiles that have their roofs, and leaves every other as it stands.
   No points. The files (`data/raw/laserdata-skog/*.copc.laz`, or `LM_LASER=<folder>`) stay on the Mac.
 - **What beats what**: a height mapped in OSM, then the laser, then storeys mapped in OSM, then the type's default. A line in
   `looks.ts` is what somebody has seen, and beats the laser for the roof's shape and which way its ridge runs. **How high** it is the laser
