@@ -62,7 +62,7 @@ function auditTile(id: string): Fault[] {
     for (const p of [work.surface, work.structures]) if (p) r.lay({ position: p.attributes.position!.array, index: p.index! }, p.attributes.surf!.array, p.attributes.surf!.size);
     r.grow((x, z) => sampleGrid(t.terrain[0]!, x, z), (x, z) => work.cuts.some((c) => cutDist(c, x, z) < 0));
     const land = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind)), builtUp = ([x, z]: XZ) => land.some((a) => inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)));
-    const roads = t.roads as Road[], plan = new Plan(r, roads, t.buildings, (k) => DRIVE.has(k), builtUp, t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'));
+    const roads = t.roads as Road[], plan = new Plan(r, roads, t.buildings, (k) => DRIVE.has(k), builtUp, t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'), (t.areas as (GenTile['areas'][0] & { level?: string; road?: string })[]).filter((a) => a.kind === 'paved' && a.level === 'road'));
     out.push(...streetFaults(id, plan, SURF), ...scraps(id, plan));
 
     // what stands where: the map's barriers, the gardens', the streets' things (not the hoops: they are the gates at a crossing)
