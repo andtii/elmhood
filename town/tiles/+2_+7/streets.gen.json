@@ -12,7 +12,17 @@
     {"p":[623.76,-1796.79],"names":[{"n":"Siestavägen","a":-0.957},{"n":"Lakestigen","a":-2.263}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm5115_-18910","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[510.87,-1895.52,0.137]]},
+    {"id":"garage:lm5610_-17700","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[568.25,-1766.86,-1.974]]},
+    {"id":"garage:lm5838_-17844","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[591.16,-1781.22,-1.978]]},
+    {"id":"garage:lm5985_-18108","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[606.13,-1813.11,-1.282]]},
+    {"id":"garage:lm6245_-17805","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[628.46,-1785.42,-0.685]]},
+    {"id":"garage:lm6419_-18771","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[646.99,-1871.42,-2.411]]},
+    {"id":"garage:lm6469_-18253","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[642.28,-1831.43,0.641]]},
+    {"id":"garage:lm6691_-18422","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[663.74,-1847.83,0.77]]},
+    {"id":"garage:lm6878_-18608","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[681.96,-1865.78,0.865]]}
+  ],
   "aprons": [],
   "dips": [
     [672.07,-1749.21]

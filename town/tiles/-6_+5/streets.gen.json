@@ -15,7 +15,10 @@
     {"p":[-1478.74,-1285.58],"names":[{"n":"Tubslingan","a":-0.605},{"n":"Polygongatan","a":-2.093}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-13058_-13334","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1311,-1329.88,2.172]]},
+    {"id":"garage:lm-14339_-14050","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1427.46,-1401.39,-2.087]]}
+  ],
   "aprons": [],
   "dips": []
 }

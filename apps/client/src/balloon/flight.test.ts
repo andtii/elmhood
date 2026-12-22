@@ -78,7 +78,8 @@ it('keeps clear of the houses, the trees and the water tower all the way', () =>
         const [tx, ty] = id.split('_').map(Number);
         if (Math.abs(tx!) > 5 || Math.abs(ty!) > 5) continue;
         const t = JSON.parse(readFileSync(resolve(dir, id, 'tile.gen.json'), 'utf8')) as GenTile;
-        for (const b of t.buildings) for (const [x, z] of b.footprint) tall.push({ x, z, top: b.base + b.height + 6, r: 2, what: b.id });
+        // (6 m for a house's roof and chimney; a shed has only its own low roof)
+        for (const b of t.buildings) for (const [x, z] of b.footprint) tall.push({ x, z, top: b.base + b.height + (b.kind === 'shed' ? b.roof.height + 1 : 6), r: 2, what: b.id });
         for (const q of placeTrees(t)) tall.push({ x: q.x, z: q.z, top: q.y + 22, r: 3, what: 'a tree' });
     }
     expect(tall.length).toBeGreaterThan(3000);

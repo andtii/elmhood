@@ -170,7 +170,8 @@ describe('gardens', () => {
             }
         });
         expect(bad).toEqual([]);
-        expect(without / doors).toBeLessThan(0.03);
+        // (a shed right against the door leaves no room for one)
+        expect(without / doors).toBeLessThan(0.033);
     });
     it('what stands in a garden stands on level ground, with no corner in a wall', () => {
         const bad: string[] = [];

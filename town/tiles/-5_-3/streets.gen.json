@@ -21,7 +21,13 @@
   "things": [
     {"k":"shelter","p":[-1138.77,725.82],"a":-1.769}
   ],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-10851_6921","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1078.64,695.04,-2.001]]},
+    {"id":"garage:lm-11187_5562","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1113.43,557.76,-1.856]]},
+    {"id":"garage:lm-11391_5516","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1136.62,543.16,-0.293]]},
+    {"id":"garage:lm-11626_5398","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1160.01,531.3,-0.294]]},
+    {"id":"garage:lm-11926_5153","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1191.18,506.63,-0.162]]}
+  ],
   "aprons": [],
   "dips": []
 }

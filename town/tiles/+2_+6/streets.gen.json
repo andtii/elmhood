@@ -19,7 +19,11 @@
     {"p":[681.07,-1735.17],"names":[{"n":"Växjövägen","a":-2.225},{"n":"Siestavägen","a":2.516}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm5625_-17371","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[565.6,-1744.47,-0.398]]},
+    {"id":"garage:lm5855_-17402","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[581.16,-1743.71,0.891]]},
+    {"id":"garage:lm7218_-15951","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[717.42,-1589.24,2.496]]}
+  ],
   "aprons": [],
   "dips": [
     [672.07,-1749.21]

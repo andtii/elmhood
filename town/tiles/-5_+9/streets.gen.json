@@ -14,7 +14,10 @@
     {"p":[-1232.58,-2379.73],"names":[{"n":"Ljungbyvägen","a":-0.918},{"n":"Hökhult","a":-2.49}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-10763_-24746","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1082.34,-2474.23,1.633]]},
+    {"id":"garage:lm-11931_-23152","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1188.71,-2319.27,-0.858]]}
+  ],
   "aprons": [],
   "dips": []
 }

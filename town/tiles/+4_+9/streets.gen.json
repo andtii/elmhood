@@ -14,7 +14,9 @@
     {"p":[1078.52,-2398.1],"names":[{"n":"Bokvägen","a":-0.682},{"n":"Lyckovägen","a":-2.261}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm11854_-24768","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[1192.38,-2472.51,-2.102]]}
+  ],
   "aprons": [],
   "dips": []
 }

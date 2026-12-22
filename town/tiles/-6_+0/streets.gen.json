@@ -8,7 +8,13 @@
     {"p":[-1325.1,-206.1],"names":[{"n":"Lupinvägen","a":-1.477},{"n":"Svanabodavägen","a":-3.092}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-12550_-495","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1256.58,-41.63,2.942]]},
+    {"id":"garage:lm-13862_-1460","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1392.48,-145.44,1.669]]},
+    {"id":"garage:lm-14191_-1110","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1419.42,-118.31,0.037]]},
+    {"id":"garage:lm-14575_-1116","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1458.21,-118.99,0.096]]},
+    {"id":"garage:lm-14932_-520","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1498.1,-53.54,1.274]]}
+  ],
   "aprons": [],
   "dips": []
 }

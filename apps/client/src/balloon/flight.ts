@@ -20,7 +20,7 @@ const LIFT = 22, SETTLE = 60, UP = 150, DOWN = 230;
 /** The ways: off over the middle of town and back, for the wind goes another way higher up. Each begins and ends straight. */
 const WAYS: { high: number; pts: P[] }[] = [
     { high: 130, pts: [[-250, -350], [-60, -190], [140, -40], [430, 30], [560, -170], [430, -470], [90, -690], [-250, -640], [-410, -474]] },
-    { high: 115, pts: [[-390, -330], [-470, -100], [-300, 190], [80, 300], [330, 130], [150, -40], [40, -330], [-120, -500], [-270, -494]] },
+    { high: 115, pts: [[-423, -376], [-470, -100], [-300, 190], [80, 300], [330, 130], [150, -40], [40, -330], [-120, -500], [-237, -448]] },
     { high: 125, pts: [[-245, -440], [60, -560], [330, -400], [380, -120], [130, 40], [-150, 60], [-420, -80], [-510, -300], [-415, -384]] },
 ];
 type Way = { l: Loop; high: number; /** s from off the ground to on it again */ time: number };

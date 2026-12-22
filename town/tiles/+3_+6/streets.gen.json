@@ -7,7 +7,12 @@
     {"p":[792.86,-1601.2],"a":2.118,"s":["shared"]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm7673_-16486","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[762.74,-1642.87,2.476]]},
+    {"id":"garage:lm8032_-16366","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[809.11,-1631.98,-2.225]]},
+    {"id":"garage:lm8351_-17032","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[839.55,-1700.09,-2.182]]},
+    {"id":"garage:lm8392_-17284","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[842.59,-1735.23,-0.464]]}
+  ],
   "aprons": [],
   "dips": []
 }

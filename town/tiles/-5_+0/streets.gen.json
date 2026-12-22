@@ -30,7 +30,10 @@
     {"p":[-1014.51,-239.93],"names":[{"n":"Västra Ringvägen","a":-1.804},{"n":"Hallandsvägen","a":2.904}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-10627_-421","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1070.15,-40.23,1.816]]},
+    {"id":"garage:lm-11549_-890","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1152.84,-96.64,-0.271]]}
+  ],
   "aprons": [],
   "dips": []
 }

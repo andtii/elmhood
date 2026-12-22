@@ -3,6 +3,7 @@
 // LM_LASER=<folder>), into town/roofs.gen.json. build.ts puts them on the buildings; so does this, on the tiles as
 // they are built. A hand-made building keeps the block it was made on, one of buildHouse's is measured. Deterministic; run again it changes nothing.
 //   node src/build-lm-roofs.ts            measure and put on
+//   node src/build-lm-roofs.ts --theirs   measure only the buildings that are Lantmäteriet's own (lm-houses.ts), after new ones: they go by each other alone
 //   node src/build-lm-roofs.ts --apply    only put on what town/roofs.gen.json says (no raw data needed)
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
@@ -13,6 +14,7 @@ import { writeLines } from './lines.ts';
 import { RAW, ROOFS_FILE, ROOT, TILES } from './paths.ts';
 import { almhultTileIds } from './town-tiles.ts';
 import { measureRoof, shiftOf, withRoof, type Hit, type Roof } from './lm-roofs.ts';
+import { isOutbuilding } from './lm-houses.ts';
 import type { GenBuilding } from './buildings.ts';
 import type { XZ } from './osm.ts';
 
@@ -28,10 +30,13 @@ const madeByHand = (tile: string, id: string): boolean => {
   return existsSync(f) && !readFileSync(f, 'utf8').includes('buildHouse(ctx.props.gen');
 };
 
+/** No shed's or single garage's walls are higher (m); a barn's or a store's may be. */
+const SHED_MOST = 4.5;
 const CELL = 10, key = (x: number, z: number) => Math.floor(x / CELL) * 100_000 + Math.floor(z / CELL);
 if (!process.argv.includes('--apply')) {
   const dir = process.env.LM_LASER ?? join(RAW, 'laserdata-skog'), had = new Set(before.map((r) => r.id));
-  const list = [...tiles].flatMap(([id, t]) => t.buildings.filter((b) => had.has(b.id) || !madeByHand(id, b.id)));
+  const theirs = (b: { id: string }) => b.id.startsWith('lm'), only = process.argv.includes('--theirs');
+  const list = [...tiles].flatMap(([id, t]) => t.buildings.filter((b) => (!only || theirs(b)) && (had.has(b.id) || !madeByHand(id, b.id))));
   // only the points round the buildings are kept
   const cells = new Map<number, Hit[]>();
   const cellsOf = (b: GenBuilding) => {
@@ -57,22 +62,24 @@ if (!process.argv.includes('--apply')) {
     console.log(`${f}: ${c.header.pointCount} points`);
   }
   const hits = new Map(list.map((b) => [b.id, cellsOf(b).flatMap((k) => cells.get(k)!)]));
-  // each outline's own shift, then the middle of its neighbours', and its own again near that
+  // each outline's own shift, then the middle of its neighbours', and its own again near that: OSM's and Lantmäteriet's
+  // (lm-houses.ts) apart, as only OSM's were drawn from pictures taken at a slant
   const own = list.map((b) => ({ b, s: b.area > 60 ? shiftOf(b, hits.get(b.id)!) : null })).filter((q): q is { b: GenBuilding; s: XZ } => !!q.s);
   const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
-  roofs = [];
+  roofs = only ? before.filter((r) => !theirs(r)) : [];
   for (const b of list) {
-    const near = own.filter((q) => Math.hypot(q.b.obb.cx - b.obb.cx, q.b.obb.cz - b.obb.cz) < 150);
+    const near = own.filter((q) => theirs(q.b) === theirs(b) && Math.hypot(q.b.obb.cx - b.obb.cx, q.b.obb.cz - b.obb.cz) < 150);
     const m: XZ = near.length > 4 ? [mid(near.map((q) => q.s[0])), mid(near.map((q) => q.s[1]))] : [0, 0];
     const s = shiftOf(b, hits.get(b.id)!, m, 1.5) ?? m, r = measureRoof(b, hits.get(b.id)!, s);
-    if (r) roofs.push(r);
+    // a shed or a garage as high as a house: the points are of the tree or the hall beside it
+    if (r && !(isOutbuilding(b) && b.area < 70 && r.top - b.base > SHED_MOST)) roofs.push(r);
   }
   roofs.sort((a, b) => (a.id < b.id ? -1 : 1));
   writeFileSync(ROOFS_FILE, writeLines({
     generated: 'tools/pipeline - do not edit', source: 'Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0',
     note: 'Roofs as measured (lm-roofs.ts), by OpenStreetMap id: top = the walls\' top, metres above the sea; roof = the ridge over it; across = the ridge runs across the outline\'s long side.',
   }, { roofs }));
-  console.log(`${roofs.length} of ${list.length} buildings measured -> ${ROOFS_FILE}; the outlines lie ${mid(own.map((q) => -q.s[0])).toFixed(1)}, ${mid(own.map((q) => -q.s[1])).toFixed(1)} m (x, z) off the roofs`);
+  console.log(`${roofs.filter((r) => !only || theirs(r)).length} of ${list.length} buildings measured -> ${ROOFS_FILE}${only ? '' : `; the outlines lie ${mid(own.filter((q) => !theirs(q.b)).map((q) => -q.s[0])).toFixed(1)}, ${mid(own.filter((q) => !theirs(q.b)).map((q) => -q.s[1])).toFixed(1)} m (x, z) off the roofs`}`);
 }
 
 const by = new Map(roofs.map((r) => [r.id, r]));

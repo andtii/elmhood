@@ -19,7 +19,10 @@
     {"p":[-373.87,-1014.6],"names":[{"n":"Ljungbyvägen","a":-1.566},{"n":"Kastanjevägen","a":-3.077}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-2811_-11821","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-281.33,-1175.35,3.115]]},
+    {"id":"garage:lm-3319_-10476","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-332,-1039.56,3.131]]}
+  ],
   "aprons": [],
   "dips": []
 }

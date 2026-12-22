@@ -54,6 +54,12 @@
   ],
   "rails": [],
   "buildings": [
+    {"id":"lm10426_4014","kind":"shed","footprint":[[1042.7,398.6],[1045.3,400.7],[1042.3,404.2],[1039.8,402.1]],"base":150.14,"ground":149.59,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1.07,"ridge":2.2695},"heightSource":"default","rect":0.98,"obb":{"cx":1042.54,"cz":401.39,"angle":2.2695,"len":4.61,"wid":3.34},"area":15.12},
+    {"id":"lm11611_4112","kind":"industrial","footprint":[[1166.2,401.6],[1164.8,421.4],[1160.9,421.2],[1161.4,414.3],[1155.9,413.9],[1156.8,400.9]],"base":146.02,"ground":145.69,"height":4.48,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"laser","rect":0.79,"obb":{"cx":1160.8,"cz":411.19,"angle":1.6414,"len":19.96,"wid":9.43},"area":149.43},
+    {"id":"lm11697_4118","kind":"industrial","footprint":[[1174.1,402.3],[1172.7,421.9],[1165.2,421.4],[1166.6,401.7]],"base":146.02,"ground":145.73,"height":3.58,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"laser","rect":1,"obb":{"cx":1169.65,"cz":411.82,"angle":1.6417,"len":19.75,"wid":7.52},"area":148.14},
+    {"id":"lm11822_4192","kind":"service","footprint":[[1183.3,417.4],[1183,421.1],[1181,420.9],[1181.3,417.3]],"base":145.86,"ground":145.74,"height":2.6,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":0.98,"obb":{"cx":1182.15,"cz":419.17,"angle":1.6517,"len":3.71,"wid":2.01},"area":7.35},
+    {"id":"lm11826_4128","kind":"service","footprint":[[1183.7,411],[1183.5,414.7],[1181.5,414.6],[1181.8,410.9]],"base":145.79,"ground":145.66,"height":2.6,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":0.97,"obb":{"cx":1182.6,"cz":412.8,"angle":1.6248,"len":3.71,"wid":2},"area":7.24},
+    {"id":"lm12026_4251","kind":"service","footprint":[[1204.6,418.5],[1203.5,432],[1200.5,431.7],[1201.6,418.2]],"base":145.9,"ground":145.8,"height":3.2,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"laser","rect":1,"obb":{"cx":1202.55,"cz":425.1,"angle":1.6521,"len":13.6,"wid":3.01},"area":40.83},
     {"id":"w1409336377","kind":"roof","footprint":[[1208.36,373.98],[1214.85,375.54],[1212.94,383.42],[1206.45,381.85]],"base":145.62,"ground":145.52,"height":4.98,"levels":2,"roof":{"shape":"flat","height":0},"heightSource":"laser","rect":1,"obb":{"cx":1210.65,"cz":378.7,"angle":1.8086,"len":8.11,"wid":6.68},"area":54.1,"address":"Torvströvägen 2"}
   ],
   "trees": [

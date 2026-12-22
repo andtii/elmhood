@@ -12,7 +12,11 @@
     {"p":[-1180.15,867.35],"names":[{"n":"Fjällgatan","a":2.855},{"n":"Västra Ringvägen","a":1.372}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm-11133_9657","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1120.23,962.33,1.122]]},
+    {"id":"garage:lm-11181_9895","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1125.22,987.54,1.311]]},
+    {"id":"garage:lm-11571_9787","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1149.46,979.76,-1.714]]}
+  ],
   "aprons": [],
   "dips": []
 }

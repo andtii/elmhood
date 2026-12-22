@@ -33,7 +33,7 @@ export function made(area: Area, region: Region): Made {
   // of Älmhult's places only what they are and where their doors are; a town's shop fronts are made from all of it
   const places = area.key ? text(area.placesFile)
     : JSON.stringify((JSON.parse(text(area.placesFile)).places as { kind: string; door?: unknown }[]).map((p) => [p.kind, p.door]));
-  const others = area.key ? [join(dirname(area.placesFile), 'houses.gen.json')] : [join(TOWN, 'buses.json')];
+  const others = [join(dirname(area.placesFile), 'houses.gen.json'), ...(area.key ? [] : [join(TOWN, 'buses.json')])];
   return {
     code: hash([...codeOf(CODE), ...SHARED].flatMap((f) => [relative(ROOT, f).replaceAll('\\', '/'), text(f)])),
     tiles: hash(of('tile.gen.json')),

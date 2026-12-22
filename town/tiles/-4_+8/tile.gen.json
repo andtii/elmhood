@@ -19,7 +19,12 @@
     {"edge":"w400590035:8","kind":"tertiary","width":6.5,"lanes":2,"pts":[[-1011.25,-2113.76],[-972.25,-2069.33],[-893.47,-1988.75]],"name":"Ljungbyvägen","surface":"asphalt"}
   ],
   "rails": [],
-  "buildings": [],
+  "buildings": [
+    {"id":"lm-7692_-20210","kind":"shed","footprint":[[-770.7,-2022.8],[-768.3,-2023.1],[-767.8,-2019.4],[-770.2,-2019]],"base":143.23,"ground":142.82,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":1.44},"heightSource":"default","rect":0.98,"obb":{"cx":-769.24,"cz":-2021.06,"angle":1.44,"len":3.83,"wid":2.43},"area":9.18},
+    {"id":"lm-7723_-20326","kind":"shed","footprint":[[-773,-2035.3],[-769.7,-2033.3],[-771.8,-2029.9],[-775,-2031.8]],"base":141.23,"ground":139.13,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1.23,"ridge":2.1157},"heightSource":"default","rect":0.98,"obb":{"cx":-772.39,"cz":-2032.58,"angle":2.1157,"len":4.03,"wid":3.86},"area":15.21},
+    {"id":"lm-7775_-20251","kind":"garage","footprint":[[-784.2,-2026.6],[-771.5,-2028],[-770.9,-2022.8],[-776.8,-2022.2],[-776.9,-2023.2],[-783.7,-2022.5]],"base":143.12,"ground":142.2,"height":2.98,"levels":1,"roof":{"shape":"gabled","height":0.8,"ridge":3.0318},"heightSource":"laser","rect":0.88,"obb":{"cx":-777.55,"cz":-2024.7,"angle":3.0318,"len":12.8,"wid":5.23},"area":59.28},
+    {"id":"lm-7779_-20395","kind":"garage","footprint":[[-773.6,-2039.5],[-776.8,-2035.4],[-782.2,-2039.6],[-779.1,-2043.7]],"base":140.13,"ground":138.78,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1.66,"ridge":0.6522},"heightSource":"default","rect":0.99,"obb":{"cx":-777.93,"cz":-2039.53,"angle":0.6522,"len":6.92,"wid":5.2},"area":35.58}
+  ],
   "trees": [
     [-999.61,-2194.61,1.14,"f"],
     [-999.53,-2174.6,1.22,"f"],

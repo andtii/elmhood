@@ -31,7 +31,9 @@
     {"edge":"w595592501:1","kind":"primary","width":6.5,"lanes":2,"pts":[[1879.18,8.59],[1951.08,-62.49],[2011.25,-122.68]],"oneway":true,"surface":"asphalt"}
   ],
   "rails": [],
-  "buildings": [],
+  "buildings": [
+    {"id":"lm17614_-741","kind":"service","footprint":[[1761.5,-76.5],[1763.8,-74.2],[1761.3,-71.8],[1759,-74]],"base":146.88,"ground":146.48,"height":2.2,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"laser","rect":0.98,"obb":{"cx":1761.4,"cz":-74.1,"angle":2.3562,"len":3.54,"wid":3.25},"area":11.26}
+  ],
   "trees": [
     [1830,-146,1.23,"f"],
     [1830.1,-140.21,0.74,"f"],
