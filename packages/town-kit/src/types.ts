@@ -11,7 +11,8 @@ export type GenBuilding = {
   footprint: XZ[]; holes?: XZ[][];
   /** floor level (facade v = 0): highest ground along the footprint; ground: lowest */
   base: number; ground?: number; height: number; levels: number;
-  roof: { shape: string; height: number; ridge?: number };
+  /** `main`: the middle (world x, z) of the part the main roof lies over, where the laser saw it over another than the outline's largest rectangle */
+  roof: { shape: string; height: number; ridge?: number; main?: XZ };
   heightSource: 'osm' | 'levels' | 'default' | 'laser';
   colour?: string; roofColour?: string; material?: string;
   rect: number;

@@ -462,9 +462,6 @@ describe('the garden before it', () => {
     });
 });
 
-/** Lines whose ridge is not the laser's though their refs.md doesn't say why yet. The list only gets shorter. */
-const RIDGE_BY_EYE = new Set(['w1349805997', 'w1156948495', 'w1409340099', 'w1409231336', 'w1409192415']);
-
 describe('every committed line', () => {
     it('has its roof where the laser measured it, and nobody stands taller than its eaves, on any side', async () => {
         const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
@@ -482,7 +479,7 @@ describe('every committed line', () => {
                 if (gutter < 1.7 || walls < 2) bad.push(`${id} ${b.id}: its gutter hangs ${gutter.toFixed(2)} m over the ground on its highest side, its walls are ${walls.toFixed(2)} m`);
                 if (o.heightSource !== 'laser') continue;
                 const off = b.base + b.height + b.roof.height - o.base - o.height - o.roof.height;
-                if (Math.abs(off) > 0.3 && !RIDGE_BY_EYE.has(b.id) && !refs.some((p) => p.includes(b.id))) bad.push(`${id} ${b.id}: its ridge is ${off.toFixed(2)} m off the laser's: take roofHeight away, or say in refs.md why the laser is wrong`);
+                if (Math.abs(off) > 0.3 && !refs.some((p) => p.includes(b.id))) bad.push(`${id} ${b.id}: its ridge is ${off.toFixed(2)} m off the laser's: take roofHeight away, or say in refs.md why the laser is wrong`);
             }
         }
         expect(bad).toEqual([]);

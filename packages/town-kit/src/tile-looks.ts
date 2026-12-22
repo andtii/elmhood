@@ -197,7 +197,11 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
       o.roof = { ...b.roof, shape: l.roofShape, height };
       o.roofSeen = true;
     }
-    if (l.ridge !== undefined) { o.obb = alongBearing(b.obb, l.ridge); o.ridgeSeen = true; }
+    if (l.ridge !== undefined) {
+      o.obb = alongBearing(b.obb, l.ridge); o.ridgeSeen = true;
+      // (a ridge seen to run the other way: what the laser took for the main roof isn't it)
+      if (o.obb !== b.obb && o.roof.main) o.roof = { ...o.roof, main: undefined };
+    }
     if (l.front !== undefined) o.front = l.front;
     if (l.roofHeight !== undefined) { o.roofHeightSeen = l.roofHeight; if (o.roof.height > 0) o.roof = { ...o.roof, height: l.roofHeight }; }
     if (l.roofShape === 'gambrel' && b.heightSource === 'laser' && (l.plain || l.type === 'attic' || l.type === 'low')) Object.assign(o, underBroken({ ...b, roof: { ...b.roof, shape: 'gambrel' } }, l.roofHeight));

@@ -1,8 +1,9 @@
 // How high a building's walls are, and its roof's shape, height and ridge, from the points of Lantmäteriet's laser
-// data over it (build-lm-roofs.ts reads them). A roof is found by trying: over the outline's largest rectangle a flat, a
+// data over it (build-lm-roofs.ts reads them). A roof is found by trying: over the outline's largest rectangle (or another that
+// fits clearly better: an L can be cut two ways) a flat, a
 // gabled or a hipped roof of every slope, along or across, and the one that lies nearest the points is taken, if it lies
-// near enough. Pure, tested. In the repository goes only what is made here: four numbers a building.
-import { cutRects } from '../../../packages/town-kit/src/wings.ts';
+// near enough. Pure, tested. In the repository goes only what is made here: a few numbers a building.
+import { cutRects, mainRects, roofParts, roofUp } from '../../../packages/town-kit/src/wings.ts';
 import { inRing } from '../../../packages/protocol/src/ring.ts';
 import { edgeDist } from '../../../packages/protocol/src/segment.ts';
 import type { GenBuilding } from './buildings.ts';
@@ -10,9 +11,9 @@ import type { XZ } from './osm.ts';
 
 /** A point of the laser's: world x and z, height above the sea, whether it hit the ground. */
 export type Hit = { x: number; z: number; y: number; ground: boolean };
-/** A building's roof as measured: the walls' top above the sea, the roof's height over it, its shape, and
- *  whether the ridge runs across the outline's long side. */
-export type Roof = { id: string; top: number; roof: number; shape: 'flat' | 'gabled' | 'hipped'; across?: true };
+/** A building's roof as measured: the walls' top above the sea, the roof's height over it, its shape, whether the ridge runs
+ *  across the outline's long side, and the middle of the part it lies over, where that isn't the outline's largest rectangle. */
+export type Roof = { id: string; top: number; roof: number; shape: 'flat' | 'gabled' | 'hipped'; across?: true; main?: XZ };
 
 const median = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
 /** Points lower than this over the ground are hedges and cars. */
@@ -65,13 +66,46 @@ export function shiftOf(b: GenBuilding, hits: readonly Hit[], around: XZ = [0, 0
 const SLOPES = [5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 56], OFF = [-1.2, -0.6, 0, 0.6, 1.2];
 const slope = (deg: number) => Math.tan((deg * Math.PI) / 180);
 
-/** The roof over `b`, whose points lie `shift` beside its outline; null when they don't say. */
-export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0, 0]): Roof | null {
+type Rect = { u0: number; u1: number; v0: number; v1: number };
+/** An L can be cut two ways. Its other parts are asked only when at least so large beside the largest; one is taken for the main one
+ *  when so many more of a hundred of its points lie on its roof (within TIGHT), and a tenth more of them in all: a small part alone always fits well.
+ *  And as many more of all the house's on its roofs as they are then drawn: a low wing may fit well, and the house be wrong for it.
+ *  Nor may more than ABOVE of them lie half a metre over its ridge: the main roof is the highest, a low wing never. */
+const OTHER = 0.6, CLEARLY = 0.1, TIGHT = 0.15, ABOVE = 0.05;
+
+/** The roof over `b`, whose points lie `shift` beside its outline; null when they don't say. `onlyLargest`: over the outline's largest part whatever they say. */
+export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0, 0], onlyLargest = false): Roof | null {
   const o = over(b, hits);
   if (!o) return null;
   const { cx, cz, angle, len, wid } = b.obb, c = Math.cos(angle), s = Math.sin(angle);
-  const main = cutRects(b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ))?.[0]
-    ?? { u0: -len / 2, u1: len / 2, v0: -wid / 2, v1: wid / 2 };
+  const ring = b.footprint.map(([x, z]) => [(x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c] as XZ);
+  const largest = cutRects(ring)?.[0], first = roofOver(b, o, shift, largest ?? { u0: -len / 2, u1: len / 2, v0: -wid / 2, v1: wid / 2 });
+  if (!first || !largest || onlyLargest || first.roof.shape === 'flat') return first?.roof ?? null;
+  const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0), same = (r: Rect) => (['u0', 'u1', 'v0', 'v1'] as const).every((k) => r[k] === largest[k]);
+  let best = first;
+  for (const r of mainRects(ring)) {
+    if (same(r) || area(r) < OTHER * area(largest)) continue;
+    const q = roofOver(b, o, shift, r);
+    if (!q || q.roof.shape === 'flat' || q.on / q.of < first.on / first.of + CLEARLY || q.on < first.on * 1.1 || best !== first && q.on <= best.on) continue;
+    const mu = (r.u0 + r.u1) / 2, mv = (r.v0 + r.v1) / 2, r1 = (v: number) => Math.round(v * 10) / 10;
+    const roof: Roof = { ...q.roof, main: [r1(cx + mu * c - mv * s), r1(cz + mu * s + mv * c)] };
+    const now = asDrawn(b, o.up, shift, roof);
+    if (now.above <= ABOVE && now.on >= asDrawn(b, o.up, shift, first.roof).on + CLEARLY) best = { ...q, roof };
+  }
+  return best.roof;
+}
+
+/** Of the points over the whole house: how many lie on its roofs as `r` has them drawn, and how many over its ridge (0..1). */
+function asDrawn(b: GenBuilding, up: readonly Hit[], [dx, dz]: XZ, r: Roof): { on: number; above: number } {
+  const d = withRoof(b, r), parts = roofParts(d) ?? [], top = d.base + d.height;
+  const mine = up.map((h) => [h.x - dx, h.z - dz, h.y] as const).filter(([x, z]) => inRing(b.footprint, x, z) && edgeDist(b.footprint, x, z) > 0.3);
+  const share = (of: (q: readonly [number, number, number]) => boolean) => mine.filter(of).length / (mine.length || 1);
+  return { on: share(([x, z, y]) => Math.abs(y - top - roofUp(parts, x, z)) < TIGHT), above: share(([, , y]) => y > r.top + r.roof + 0.5) };
+}
+
+/** The roof the points over one rectangle of `b` make, and how many `of` them lie `on` it (within TIGHT). */
+function roofOver(b: GenBuilding, o: NonNullable<ReturnType<typeof over>>, shift: XZ, main: Rect): { roof: Roof; on: number; of: number } | null {
+  const { cx, cz, angle } = b.obb, c = Math.cos(angle), s = Math.sin(angle);
   const mu = (main.u0 + main.u1) / 2, mv = (main.v0 + main.v1) / 2, U = (main.u1 - main.u0) / 2, V = (main.v1 - main.v0) / 2;
   const on: { u: number; v: number; y: number }[] = [];
   for (const h of o.up) {
@@ -83,7 +117,7 @@ export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0
   const cells = new Set(on.map((p) => Math.floor(((p.u + U) / (2 * U)) * nu) * 1000 + Math.floor(((p.v + V) / (2 * V)) * nv)));
   if (on.length < 20 || spread < 0.45 || cells.size < 0.6 * nu * nv) return null;
   const pts = some(on), q = new Float64Array(pts.length);
-  type Fit = { share: number; ridge: number; k: number; across: boolean; shape: Roof['shape'] };
+  type Fit = { share: number; ridge: number; k: number; across: boolean; shape: Roof['shape']; off?: number };
   // the ridge height at which most of the points lie on the roof, and how many of them do
   const fit = (below: (u: number, v: number) => number): { share: number; ridge: number } => {
     pts.forEach((p, i) => { q[i] = p.y + below(p.u, p.v); });
@@ -104,7 +138,7 @@ export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0
     let g: Fit | null = null;
     for (const off of OFF) {
       const f = fit((u, v) => k * Math.abs((across ? u : v) - off));
-      if (!g || f.share > g.share) g = { ...f, k, across, shape: 'gabled' };
+      if (!g || f.share > g.share) g = { ...f, k, across, shape: 'gabled', off };
     }
     return g;
   };
@@ -126,7 +160,14 @@ export function measureRoof(b: GenBuilding, hits: readonly Hit[], shift: XZ = [0
   const W = (best.across ? U : V) - EAVES, r1 = (v: number) => Math.round(v * 10) / 10;
   const roof = best.shape === 'flat' ? 0 : r1(best.k * W), top = r1(best.ridge - best.k * W - (best.shape === 'flat' ? 0 : TILES));
   if (top - o.g < 1.7) return null; // eaves by the ground: something else grows over it
-  return { id: b.id, top, roof, shape: best.shape, ...(best.across && best.shape !== 'flat' ? { across: true as const } : {}) };
+  const down = (p: { u: number; v: number }) => {
+    const [a, l] = best.across ? [p.u, p.v] : [p.v, p.u], [w, long] = best.across ? [U, V] : [V, U], side = Math.abs(a - (best.off ?? 0));
+    return best.k * (best.shape === 'hipped' ? Math.max(side, Math.abs(l) - (long - w)) : side);
+  };
+  return {
+    roof: { id: b.id, top, roof, shape: best.shape, ...(best.across && best.shape !== 'flat' ? { across: true as const } : {}) },
+    on: on.filter((p) => Math.abs(p.y + down(p) - best.ridge) < TIGHT).length, of: on.length,
+  };
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -142,6 +183,13 @@ export function withRoof(b: GenBuilding, r: Roof | undefined): GenBuilding {
   return {
     ...b, height, heightSource: 'laser', obb,
     levels: b.heightSource === 'levels' ? b.levels : Math.max(1, Math.round((height - 0.4) / storey(b.kind))),
-    roof: r.shape === 'flat' ? { shape: 'flat', height: 0 } : { shape: r.shape, height: r.roof, ridge: obb.angle },
+    roof: r.shape === 'flat' ? { shape: 'flat', height: 0 } : { shape: r.shape, height: r.roof, ridge: obb.angle, ...(r.main && { main: r.main }) },
   };
+}
+
+/** A building as it was before its roof `r` was put on, to be measured anew: its box turned back, its storeys the map's where they aren't the height's. */
+export function withoutRoof(b: GenBuilding, r: Roof): GenBuilding {
+  const o = b.obb, guess = Math.max(1, Math.round((b.height - 0.4) / storey(b.kind)));
+  const obb = r.across ? { ...o, angle: Math.round(((o.angle + Math.PI / 2) % Math.PI) * 1e4) / 1e4, len: o.wid, wid: o.len } : o;
+  return { ...b, obb, heightSource: b.levels === guess ? 'default' : 'levels' };
 }
