@@ -1,7 +1,7 @@
 // A driver's trips as they go: a call, the way to whoever called, they get in, the way there, they get
 // out and it is paid (trips.ts, route.ts). It is the driver's own: the others only see that somebody sits
 // in the back (the anim). Loaded when somebody first drives a taxi; run by Trips.tsx.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, RingGeometry, Sphere } from 'three';
 import type { TownPlace } from '@elmhood/protocol';
 import type { Graph } from '@elmhood/traffic';
 import { ambienceBus } from '../ambience/bus.ts';
@@ -31,6 +31,8 @@ const THERE = 13, STILL = 0.5;
 const WALK = 1.6, WALKING = 6;
 /** The line on the street: how far ahead it is shown (m), half its width, how far over the street. */
 const AHEAD = 130, HALF = 0.32, OVER = 0.05, STEP = 3;
+/** The line's buffer has room for so many places along it (two corners each): 44 steps and the bends' points; it ends where that is full. */
+const ROOM = 160;
 /** Farther off the way than this one drives another: it is looked for again (m), at most so often (s). */
 const LOST = 22, AGAIN = 3;
 /** The driver's brakes pressed at more than this is a jolt (m/s). */
@@ -61,11 +63,21 @@ export class TripRun {
     private readonly line: Mesh<BufferGeometry, MeshBasicMaterial>;
     private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
     private time = 0;
+    /** so many of the line's corners are drawn */
+    private idxs = 0;
+    private readonly pos = new BufferAttribute(new Float32Array(ROOM * 2 * 3), 3);
+    private readonly idx = new BufferAttribute(new Uint16Array((ROOM - 1) * 6), 1);
 
     constructor() {
         this.root.name = 'taxi trip';
         const flat = (o: number) => new MeshBasicMaterial({ color: new Color('#ffd23f'), transparent: true, opacity: o, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-        this.line = new Mesh(new BufferGeometry(), flat(0.62));
+        // one buffer for good, written anew as one drives on
+        const geo = new BufferGeometry();
+        geo.setAttribute('position', this.pos.setUsage(DynamicDrawUsage));
+        geo.setIndex(this.idx.setUsage(DynamicDrawUsage));
+        geo.setDrawRange(0, 0);
+        geo.boundingSphere = new Sphere(undefined, AHEAD);
+        this.line = new Mesh(geo, flat(0.62));
         this.line.frustumCulled = false;
         this.ring = new Mesh(new RingGeometry(2.1, 2.6, 40).rotateX(-Math.PI / 2), flat(0.85));
         this.line.visible = this.ring.visible = false;
@@ -234,20 +246,21 @@ export class TripRun {
             if (y === null) this.ring.visible = false;
             else { this.ring.position.set(to.on.x, y + ROAD_LIFT + OVER, to.on.z); this.ring.scale.setScalar(1 + 0.08 * Math.sin(this.time * 4)); }
         }
-        this.line.visible = !!to && !!w;
+        this.line.visible = !!to && !!w && this.idxs > 0;
         if (!to || !w || Math.hypot(mine.x - this.drawn.x, mine.z - this.drawn.z) < 2) return;
         this.drawn.x = mine.x; this.drawn.z = mine.z;
-        const here = onWay(w, mine.x, mine.z, this.at), pos: number[] = [], idx: number[] = [];
-        let x = here.x, z = here.z, i = here.i + 2, gone = 0, last = -1;
+        const here = onWay(w, mine.x, mine.z, this.at), pos = this.pos.array, idx = this.idx.array;
+        let x = here.x, z = here.z, i = here.i + 2, gone = 0, last = -1, n = 0, m = 0;
         const put = (px: number, pz: number, ux: number, uz: number) => {
             const y = heightAt(px, pz);
             if (y === null) { last = -1; return; }
-            const n = pos.length / 3, h = y + ROAD_LIFT + OVER;
-            pos.push(px - uz * HALF, h, pz + ux * HALF, px + uz * HALF, h, pz - ux * HALF);
-            if (last >= 0) idx.push(last, last + 1, n, last + 1, n + 1, n);
-            last = n;
+            const h = y + ROAD_LIFT + OVER;
+            pos[n * 3] = px - uz * HALF; pos[n * 3 + 1] = h; pos[n * 3 + 2] = pz + ux * HALF;
+            pos[n * 3 + 3] = px + uz * HALF; pos[n * 3 + 4] = h; pos[n * 3 + 5] = pz - ux * HALF;
+            if (last >= 0) { idx[m++] = last; idx[m++] = last + 1; idx[m++] = n; idx[m++] = last + 1; idx[m++] = n + 1; idx[m++] = n; }
+            last = n; n += 2;
         };
-        while (i + 1 < w.pts.length && gone < AHEAD) {
+        while (i + 1 < w.pts.length && gone < AHEAD && n < ROOM * 2) {
             const dx = w.pts[i]! - x, dz = w.pts[i + 1]! - z, l = Math.hypot(dx, dz);
             if (l < 0.05) { i += 2; continue; }
             const s = Math.min(l, STEP);
@@ -256,12 +269,12 @@ export class TripRun {
             x += (dx / l) * s; z += (dz / l) * s; gone += s;
             if (s === l) i += 2;
         }
-        const geo = new BufferGeometry();
-        geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-        geo.setIndex(idx);
-        this.line.geometry.dispose();
-        this.line.geometry = geo;
-        this.line.visible = idx.length > 0;
+        this.pos.needsUpdate = this.idx.needsUpdate = true;
+        const geo = this.line.geometry;
+        geo.setDrawRange(0, m);
+        this.line.visible = (this.idxs = m) > 0;
+        // (three.js goes by its middle for what is drawn over what)
+        geo.boundingSphere!.center.set(mine.x, mine.y, mine.z);
     }
 
     /** A line of the townsfolk's own voices. */

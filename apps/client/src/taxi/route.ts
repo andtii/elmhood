@@ -1,6 +1,7 @@
 // The way for a taxi through the town's streets, along the lanes, the quickest. Pure, tested. It looks at
 // thousands of lanes, so it is found a piece at a time (a generator).
 import type { Graph } from '@elmhood/traffic';
+import { Heap } from '@elmhood/walk';
 import type { OnLane } from './lanes.ts';
 
 /** The way: its points [x, z, x, z, …], and its length (m). */
@@ -39,19 +40,7 @@ export function other(g: Graph, on: OnLane): OnLane | null {
 
 /** The quickest way from `from` to `to` or to the other side of the street there; null when there is none. */
 export function* findWay(g: Graph, from: OnLane, to: OnLane): Generator<void, Way | null> {
-    const P = g.paths, time = new Map<number, number>(), before = new Map<number, number>(), heap: [t: number, lane: number][] = [];
-    const push = (t: number, lane: number) => {
-        let i = heap.push([t, lane]) - 1;
-        while (i > 0) { const up = (i - 1) >> 1; if (heap[up]![0] <= heap[i]![0]) break; [heap[up], heap[i]] = [heap[i]!, heap[up]!]; i = up; }
-    };
-    const pop = () => {
-        const top = heap[0]!, last = heap.pop()!;
-        if (heap.length) {
-            heap[0] = last;
-            for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l]![0] < heap[m]![0]) m = l; if (r < heap.length && heap[r]![0] < heap[m]![0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i]!, heap[m]!]; i = m; }
-        }
-        return top;
-    };
+    const P = g.paths, time = new Map<number, number>(), before = new Map<number, number>(), done = new Set<number>(), heap = new Heap();
     const takes = (i: number) => P[i]!.len / Math.min(P[i]!.speed, TOP), goals = new Map([[to.lane, to.s]]), back = other(g, to), turned = other(g, from);
     if (back) goals.set(back.lane, back.s);
     const starts = new Map([[from.lane, from.s]]);
@@ -62,16 +51,18 @@ export function* findWay(g: Graph, from: OnLane, to: OnLane): Generator<void, Wa
         const extra = i === from.lane ? 0 : ROUND, v = Math.min(P[i]!.speed, TOP), goal = goals.get(i);
         if (goal !== undefined && goal >= s && extra + (goal - s) / v < best) { best = extra + (goal - s) / v; end = i; straight = true; }
         time.set(i, extra + (P[i]!.len - s) / v);
-        for (const n of P[i]!.next) { const t = time.get(i)!; if (t < (time.get(n) ?? Infinity) && !starts.has(n)) { time.set(n, t); before.set(n, i); push(t, n); } }
+        for (const n of P[i]!.next) { const t = time.get(i)!; if (t < (time.get(n) ?? Infinity) && !starts.has(n)) { time.set(n, t); before.set(n, i); heap.push(t, n); } }
     }
-    for (let k = 1; heap.length; k++) {
+    for (let k = 1; heap.size; k++) {
         if (k % PIECE === 0) yield;
-        const [t, i] = pop();
-        if (t > time.get(i)!) continue;
+        const i = heap.pop(), t = time.get(i)!;
+        // (it was put in again when a quicker way to it was found)
+        if (done.has(i)) continue;
+        done.add(i);
         if (t >= best) break;
         const goal = goals.get(i);
         if (goal !== undefined) { const at = t + goal / Math.min(P[i]!.speed, TOP); if (at < best) { best = at; end = i; straight = false; } }
-        for (const n of P[i]!.next) { const u = t + takes(i); if (u < (time.get(n) ?? Infinity) && !starts.has(n)) { time.set(n, u); before.set(n, i); push(u, n); } }
+        for (const n of P[i]!.next) { const u = t + takes(i); if (u < (time.get(n) ?? Infinity) && !starts.has(n)) { time.set(n, u); before.set(n, i); heap.push(u, n); } }
     }
     if (end < 0) return null;
     const pts: number[] = [], lanes = [end];

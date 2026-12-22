@@ -57,6 +57,7 @@ Where shared things live:
 | Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
 | A vehicle people ride standing, walking about and sitting (the buses, the boat): its frame and what is inside, the seat near, the camera kept in it (pure); its rider, and which one the player rides now (`ridden`, `seated`: ask these, not one kind's); the others drawn at their place in it (`ridesAlong`); X's prompt and the line (`vehicleUi`, `sayRide`); boxes that move as one with a floor that carries (the buses, the boat, the lifts) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`, `ui.ts`, `VehiclePrompt.tsx`; `physics/movingBoxes.ts` |
 | A closed way something drives round (the boat over Möckeln, the water skiers' boats): its corners rounded, even samples, its speed in the bends and at its calls, where it is after so many seconds; a boat's hull and its wake | `apps/client/src/vehicles/loop.ts`; `vehicles/hull.ts` |
+| A search for a way: the heap it takes the nearest from, ties the same everywhere (the townsfolk's walks, the taxi's streets) | `packages/walk/src/heap.ts` |
 | Points along a track or trail; a painted sign on two posts; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`; `physics/dropCollider.ts` |
 | The clock, polling the server, what a device remembers | `apps/client/src/net/clock.ts`, `net/poll.ts`, `storage.ts` |
 | Hour, weather, light; sounds | `environment` (section 24), `ambienceBus()` (section 26) |
@@ -1997,7 +1998,7 @@ Three taxis stand in a rank by the station, and whoever gets into one drives it 
 | What is round it in the loaded town: who is near, the zebras, the street's limit | `apps/client/src/taxi/around.ts`, `lanes.ts` |
 | Every taxi and where it is now, for the drawing (`traffic/Cars.tsx`, in the cars' own fleet), the bodies (`TaxiBodies.tsx`, `traffic/carBodies.ts`), the sounds and the townsfolk at the kerb | `apps/client/src/taxi/taxis.ts` |
 | Trips: the stops (open places with a door by a street), who is fetched where, the pay; the quickest way along the lanes, found a piece at a time (pure, tested in the real town) | `apps/client/src/taxi/trips.ts`, `route.ts`, `trips.test.ts` |
-| A trip as it goes: the call, the line on the street and the ring where one stops, whoever is driven, their words, the pay (loaded when somebody first drives) | `apps/client/src/taxi/TripRun.ts`, `Trips.tsx`; the HUD `TaxiHud.tsx` |
+| A trip as it goes: the call, the line on the street and the ring where one stops, whoever is driven, their words, the pay (loaded when somebody first drives) | `apps/client/src/taxi/TripRun.ts` (tested), `Trips.tsx`; the HUD `TaxiHud.tsx` |
 | The town's cars stop a car's length short of a driver, and don't take one for somebody at a zebra | `drives` in `packages/traffic/src/people.ts`, from the anim `drive`, or `taxi` with somebody in the back (`atWheel` in `packages/protocol/src/drive.ts`) |
 
 - **Nobody is hit.** The car brakes by itself, whatever the driver does, for everybody `ahead.ts` is given. **Whatever new moves about in the town and can be met in a street goes into the physics' feeds** (section 13): that is where the taxi has them from. Who jumps out too near is pushed aside as by any car: no harm, no sound of a crash, no points. Never a reason to drive at anybody, and no player rides with another.
