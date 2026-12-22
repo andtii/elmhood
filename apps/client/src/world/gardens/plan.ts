@@ -2,7 +2,7 @@
 // gate, the path and the drive, and the things that stand in it. OpenStreetMap has no plots, so a
 // plot is what lies nearest the house: a box round it, cut off half way to the neighbours, at the
 // streets and at the railway; its path and drive go on to the street (ways.ts). All from the house's id, so everybody sees the same gardens. Pure, tested.
-import { MeshBuilder, mainGate, placeOpenings, buildingFacade, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, mainGate, placeOpenings, buildingFacade, stepsFoot, carportAt, chance, frontDoor, garageAt, isHouse, houseLook, wallsOf, type GenBuilding, type GenTile, type Paving, type Wall, type WallFacade, type XZ } from '@elmhood/town-kit';
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut, type Beyond } from './ways.ts';
@@ -195,9 +195,12 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
                 clip({ x: q[0] + ux * off, z: q[1] + uz * off, nx: ux, nz: uz, tag });
             }
         }
-        const from: XZ = [door.x + door.nx * 0.3, door.z + door.nz * 0.3];
+        // (steps that go down along the wall end beside the door: the way out begins there)
+        const foot = seen ? null : stepsFoot(b, f, site.door(b)), from: XZ = foot?.at ?? [door.x + door.nx * 0.3, door.z + door.nz * 0.3];
         /** The first metre out of the door, where the plot has no room for the path: waysOut leads it on to the street. */
-        const step: Strip = { a: from, b: [from[0] + door.nx, from[1] + door.nz], w: 1.2, kind: 'path', v: r('path') }, open = !near.inHouse(...step.b) && !near.onPaving(...step.b);
+        const bare = (p: XZ) => !near.inHouse(...p) && !near.onPaving(...p), on = (dx: number, dz: number): XZ => [from[0] + dx, from[1] + dz], straightOut = on(door.nx, door.nz);
+        // (from the foot of steps along the wall it may go on along the wall, where a shed stands before them)
+        const aside = foot && on((from[0] - door.x) / foot.far, (from[1] - door.z) / foot.far), step: Strip = { a: from, b: aside && !bare(straightOut) ? aside : straightOut, w: 1.2, kind: 'path', v: r('path') }, open = bare(step.b);
         if (ring.length < 3 || ringArea(ring) < b.area + 60 || !inRing(ring, c[0], c[1])) {
             if (open) out.push({ id: b.id, plot: b.footprint, fences: [], strips: [step], things: [] });
             continue;
@@ -235,7 +238,7 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         if (said) { g.fences.push(...said.fences); g.strips.push(...said.strips); g.things.push(...said.things); if (!said.strips.some((s) => s.kind === 'path') && open) g.strips.push(said.shut ? { ...step, laid: true } : step); }
         else if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
         else if (open) g.strips.push(step);
-        g.doors = [{ x: from[0], z: from[1], r: 0.5, nx, nz }, ...(own && !own.port ? [{ x: own.at[0], z: own.at[1], r: own.w / 2 }] : []), ...placeOpenings(new MeshBuilder(), b).filter((q) => q.o.kind && q.o.kind !== 'hatch').map((q) => { const [x, , z] = q.wall.w.at(q.a, 0, 0.3); return { x, z, r: q.o.w / 2 }; })];
+        g.doors = [{ x: from[0], z: from[1], r: 0.5, nx, nz }, ...(foot ? [{ x: (door.x + from[0]) / 2, z: (door.z + from[1]) / 2, r: foot.far / 2 }] : []), ...(own && !own.port ? [{ x: own.at[0], z: own.at[1], r: own.w / 2 }] : []), ...placeOpenings(new MeshBuilder(), b).filter((q) => q.o.kind && q.o.kind !== 'hatch').map((q) => { const [x, , z] = q.wall.w.at(q.a, 0, 0.3); return { x, z, r: q.o.w / 2 }; })];
         const garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
         const spot = own?.port ? [{ x: own.at[0] - door.nx * 2.8, z: own.at[1] - door.nz * 2.8, r: 2.6 }] : [];
         // the way the drive goes: as the house's front, but from a garage of its own to the street where the front turns away from that
