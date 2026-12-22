@@ -3,7 +3,7 @@
 // Animalix. Porches over the entrances here, the canopy between them in w1421583068, the yards and
 // the car park in tile.tsx. Sources and guesses in refs.md.
 import { Color } from 'three';
-import { CladWall, bigDoor, downpipe, frameBox, glassEntrance, glaze, shopGableRoof, shopPorch, steelDoor, willysSign, type LocalFrame, type MeshBuilder, type Site, type V3 } from '@elmhood/town-kit';
+import { CladWall, MeshBuilder, addBuilding, bigDoor, downpipe, frameBox, glassEntrance, glaze, shopGableRoof, shopPorch, steelDoor, willysSign, type GenBuilding, type LocalFrame, type Site, type V3 } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { DEEP, DEPTH, EAVE, ENTRANCES, FLOOR, FRONT, GABLES, rowFrame } from '../../row.ts';
 
@@ -54,6 +54,16 @@ function spots(m: MeshBuilder, w: CladWall, a0: number, a1: number, y: number, n
         w.block(a - 0.02, a + 0.02, y, y + 0.04, 0, 0.75, DARK, m);
         w.block(a - 0.11, a + 0.11, y - 0.12, y + 0.1, 0.65, 0.9, DARK, m);
     }
+}
+
+/** The generated block, and what stands out from it: the lockers before Willys, the loading bay behind. */
+export function collider(g: GenBuilding) {
+    const m = new MeshBuilder(), f = rowFrame();
+    addBuilding(m, g);
+    frameBox(m, f, 75.4, 83.6, 0, 1.5, -1, 2.5, DARK);
+    frameBox(m, f, 100.6, 118.4, -DEEP - 6.4, -DEEP, -3, 5.4, GREY);
+    frameBox(m, f, 97.2, 100.6, -DEEP - 8.4, -DEEP, -3, 5.4, GREY);
+    return m.trimesh();
 }
 
 const row = detail('willys-row', (s) => {
