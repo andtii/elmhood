@@ -2124,7 +2124,7 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
-    // the crossing keeps to a train's time, most of a minute: B is at it while A does what one does alone (without B: A, in its turn)
+    // the crossing keeps to a train's time, most of a minute: B is at it while A does what one does alone (with nothing else to do: A)
     let crossing: Promise<void> | null = null;
     const alone = async () => {
         if (want('ambience')) {
@@ -2174,6 +2174,11 @@ try {
             await rest[i]!.run();
         }
         if (want('crossing')) crossing ??= checkCrossing(b);
+    } else if (want('crossing') && (['places', 'events', 'history', 'lobby', 'arcade', 'bus'] as const).some(want)) {
+        // no second player here for anything else: one comes in for the crossing alone, and does it beside all that A does
+        const b = player('bo', true); pages.push(b);
+        crossing = enter(b, runs.tree!.from, runs.tree!.yaw).then(() => checkCrossing(b));
+        crossing.catch(() => { /* thrown again where it is waited for */ });
     }
     if (!done) await alone();
     if (want('places')) await checkPlaces(a);

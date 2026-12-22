@@ -18,11 +18,11 @@ export const PARTS: readonly (readonly Step[])[] = [
     // the desktop page, which draws the town; and MOVED
     ['pages', 'load', 'sky', 'context', 'desktop'],
     // two players near the square
-    ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic', 'crossing'],
+    ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic'],
     // (history here: a cabinet's pull request has news too, and so needs no third job)
     ['history', 'arcade', 'resume', 'restart'],
-    // the phone's page alone; and MOVED
-    ['hud', 'events', 'places', 'lobby', 'bus', 'version'],
+    // the phone's page; a second one at the crossing, which waits for its train beside all the rest; and MOVED
+    ['hud', 'events', 'places', 'crossing', 'lobby', 'bus', 'version'],
 ];
 /** When every cabinet is opened, these (the pinball tables, the slowest to load) are opened by other parts than the
  *  rest: as many as make the parts about as long on a slow runner, where opening them all takes 130 s. A change to a few cabinets has them all in the arcade's own part: a job more would take longer. */
