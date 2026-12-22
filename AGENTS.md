@@ -55,7 +55,7 @@ Where shared things live:
 | Cars' lanes and motion | `packages/traffic/` |
 | Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
 | Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
-| A vehicle people ride standing, walking about and sitting (the buses): its frame and what is inside, the seat near, the camera kept in it (pure); its rider; the others drawn at their place in it (`ridesAlong`); boxes that move as one with a floor that carries (the buses, the lifts) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`; `physics/movingBoxes.ts` |
+| A vehicle people ride standing, walking about and sitting (the buses, the boat): its frame and what is inside, the seat near, the camera kept in it (pure); its rider, and which one the player rides now (`ridden`, `seated`: ask these, not one kind's); the others drawn at their place in it (`ridesAlong`); X's prompt and the line (`vehicleUi`, `sayRide`); boxes that move as one with a floor that carries (the buses, the boat, the lifts) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`, `ui.ts`, `VehiclePrompt.tsx`; `physics/movingBoxes.ts` |
 | Points along a track or trail; a painted sign on two posts; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`; `physics/dropCollider.ts` |
 | The clock, polling the server, what a device remembers | `apps/client/src/net/clock.ts`, `net/poll.ts`, `storage.ts` |
 | Hour, weather, light; sounds | `environment` (section 24), `ambienceBus()` (section 26) |
@@ -548,7 +548,7 @@ then that thing's own step and build: `pnpm run fetch osm` and `pnpm build-tile`
 | Where each bus is at a moment, and queueing at the stops (pure, tested) | `apps/client/src/buses/plan.ts` |
 | Drawing buses, stop name plates, the departure board (key B) | `apps/client/src/buses/` (`Buses.tsx`, `BusStops.tsx`, `BusBoard.tsx`, `models.ts`) |
 | The inside of the one or two buses nearest the player: seats, poles, straps, stop buttons, the cab, the card reader, the pram place, the next-stop display, the lights (far buses keep the windows' painted-in saloon; a bus with an inside is pushed `HOLLOW`) | `apps/client/src/buses/interior.ts`; where the seats stand (pure, tested) `seats.ts`; what the display says (pure, tested) `next.ts` |
-| Getting on and riding: where a bus is at any moment, for the drawing, its colliders and its riders alike (`frame.ts`); its colliders, the floor a carrier (`bodies.ts`, `BusBodies.tsx`, on `physics/movingBoxes.ts`); the rules: doors, seats, the prompt, putting off, the camera inside (pure, tested) `board.ts`; running them for the player, and others riding drawn in the bus as it is now (`riding.ts`); the prompt (`BusPrompt.tsx`) | `apps/client/src/buses/` |
+| Getting on and riding: where a bus is at any moment, for the drawing, its colliders and its riders alike (`frame.ts`); its colliders, the floor a carrier (`bodies.ts`, `BusBodies.tsx`, on `physics/movingBoxes.ts`); the rules: doors, seats, the prompt, putting off, the camera inside (pure, tested) `board.ts`; running them for the player, and others riding drawn in the bus as it is now (`riding.ts`); the prompt (`vehicles/VehiclePrompt.tsx`) | `apps/client/src/buses/` |
 | The buses' sounds, all synthesized: outside each near bus's engine through its gears, brakes, air, kneeling, doors, chime and indicator; inside the cab's engine, road and rattles, the stop button's ding, the door beeps and the next stop said by the browser's Swedish voice (`speechSynthesis`); when which (pure, tested) | `apps/client/src/buses/sound.ts`, `soundRules.ts`; run by `ambience/townSounds.ts` |
 
 - Data: Trafiklab's GTFS Regional feed for Länstrafiken Kronoberg (`krono`, CC0). Älmhult has town lines 1–3 and regional lines (31, 123, 130, 148, 149, 157, 562). Run `pnpm buses` after a timetable change (mid-December, mid-August) and commit `town/buses.json`; `--line 562` makes only that line's file (below). It downloads with `TRAFIKLAB_GTFS_KEY` (static key) or, without one, from the Mobility Database mirror. `--zip <file>` uses a zip you already have.
@@ -1959,3 +1959,22 @@ One grown resident in a hundred and twenty is somebody out of the ordinary (issu
 - **They are townsfolk** (section 27): the same walks at the same places on every page, from the resident's number, as the snowmen are. Never a child, nor anybody on a bicycle or with company. Nothing is sent.
 - When the player comes within 7 m they stop, turn and do their thing for a few seconds, at most every 40 s: each page's own, like a wave. The first time each is seen a line says so (`elmhood:rare-folk`, on the device).
 - Dev, in any build: `?rare=all` makes every grown one on foot rare, and every car.
+
+## 73. The boat over Möckeln (core area `boat`)
+
+A small passenger boat, made up, between Bökhult, Möckelns badplats and Diö (issue #794), from the jetties of section 71. Design: `docs/design/boat.md`.
+
+| What | Where |
+|---|---|
+| Its way, its speed and its timetable: where each boat is at a moment (pure, tested on the real lake: deep water under the whole hull, clear of the shores, the jetties and each other) | `apps/client/src/boat/route.ts` |
+| What it is like inside: deck, gate, benches, where one gets on and off (pure) | `apps/client/src/boat/plan.ts` |
+| Riding it: aboard, a bench, off, the line about the next jetty and the next boat; what is solid of it (tested in a Rapier world) | `apps/client/src/boat/riding.ts`, on `vehicles/` and `physics/movingBoxes.ts`; run by `player/Player.tsx` |
+| Drawing it, its wake, and the sign with the next departures at each jetty | `apps/client/src/boat/model.ts`, `Boat.tsx` |
+
+- **By the shared clock**, like the trains: a round takes 40 minutes, two boats half a round apart, so one leaves Bökhult and Diö at :00, :20 and :40, day and night. Nothing is sent and nobody steers it.
+- It goes 18 m/s over the lake and 3.5 within 60 m of a jetty, always with its port side, where the gate is, to the jetty.
+- **The gate is open only near a jetty** (`GATE_NEAR`), where whoever jumps in can swim ashore. Elsewhere it is shut, and nobody gets over the rail: what is solid of it is higher than what is drawn.
+- A bench place is a seat with a name (`room/boat0/3`), so the server lets one player have it (section 52).
+- A swimmer beside it climbs up on it as on a jetty (`decksAfloat`). A place on the boat isn't saved: a reload lands where one last stood on land.
+- After a change to the way: `route.test.ts` says where it is too near a shore, a jetty or the other boat, and whether it still keeps the timetable.
+- `?probe=1` adds `__elmhood.boat()`.

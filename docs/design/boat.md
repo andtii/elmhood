@@ -1,31 +1,29 @@
 # The boat between Älmhult and Diö (lane core/boat; wish #794)
 
-**Draft: nothing is built yet.** "Åka båt från Älmhult till Diö."
+"Åka båt från Älmhult till Diö."
 
-## Can it go there?
+**Built**, as decided with the maintainer: a passenger boat that goes by the shared clock (not one that one steers), what riding a bus and a boat share broken out of `buses/` first (#963), 18 m/s, three stops.
 
-Yes. Möckeln is one lake at one level (136.38 m) in the game from Bökhult's jetty to Diö's. A search over the lake field (`lakesOf`, 30 m steps, at least 12 m from any shore) finds open water the whole way: Bökhult – Möckelns badplats 2 km, Bökhult – Diö some 16 km as the search goes (it moves in eight directions, so the true way is a little shorter). Roughly: north along x ≈ 0 to z ≈ −10600, north-east round the land to (2600, −12900), then south-east to Diö (5190, −10650).
+## The way
 
-## Recommended: a passenger boat that goes by the clock
+Möckeln is one lake at one level (136.38 m) from Bökhult's jetty to Diö's. The way was found by a search over the lake field for the one farthest from every shore: over 100 m, but for the sound by Diö, where it is some 90. The two directions keep 60 m apart. It is a list of corners in `boat/route.ts`, rounded there.
 
-A small wooden passenger boat (made up: no real boat's name) goes back and forth and calls at three jetties that are there since #950: Bökhult, Möckelns badplats, Diö.
+| From | To | Length | Time |
+|---|---|---|---|
+| Bökhult | Möckelns badplats | 2.2 km | 3 min |
+| Möckelns badplats | Diö | 15 km | 15 min |
 
-- **Like the trains and the buses, nothing is sent**: every page works out where the boat is from the shared clock, so all see the same one. It goes day and night, and a sign at each jetty says when it comes next. No tickets, no money.
-- **One walks aboard** at a jetty, walks about on deck, sits on a bench, and gets off at the next jetty. Friends travel together, seen aboard.
-- **One can jump in** anywhere and swim (#950). Farther out than one may swim, the rail is shut; nobody is left in the middle of the lake.
-- **How long:** at 18 m/s (35 knots) the whole way takes some 15 minutes, near what the bus between the towns takes. Slower is prettier but long for a child; so the stop at Möckeln makes a short trip of 2 minutes too.
-- Two boats, half a round apart: at most some 17 minutes to wait at an end.
+## What it does
 
-**Reuse:** the buses' riding is close to all of it (a moving floor that carries one, seats, walking about, others drawn where they are aboard, the view from outside, "Stig på" / "Stig av"). It is written for a bus: the part that is the same (a vehicle on a path by the clock with a deck and riders) should be broken out of `buses/` first, in a pull request of its own, with the buses' tests still passing.
+- A small wooden passenger boat, made up: no real boat's look or name. It is drawn in one mesh.
+- Two boats, half a round apart, a round in 40 minutes: so they leave on whole minutes, and Bökhult and Diö at :00, :20 and :40. A sign at each jetty and a line for whoever waits there say when. Day and night, no tickets, no money.
+- One walks aboard, or presses "Stig på", walks about, sits down on a bench (Z), looks at it from outside (V), and gets off at the next jetty. Whoever stays aboard goes round.
+- It is slow by the jetties. Its gate opens only there, where whoever jumps in can swim ashore (`REACH`, 70 m); out on the lake nobody gets over the rail.
 
-**Cost to look at:** the light ground and the lake cells stream at 18 m/s; a train rides faster over the same ground, so it should hold, but it is to be measured. One boat is one mesh near and one far.
+## What is shared
 
-## The other way: a boat one steers
+`vehicles/` (its frame, its rider, the others aboard, the prompt), `physics/movingBoxes.ts`, the view from outside (`rideview/`), the jetties and the swimming (`swim/`), the server's seat table (`room/boat0/3`: no change to the server).
 
-A rowing boat or a small motor boat at each jetty, taken like a bicycle and steered by oneself. More freedom, but 16 km of open water to steer for a child, a passenger must be carried by another player's page (a new message, so the server), and boats left all over the lake must go home. A good second step on the same boat model; not the wish.
+## A next step
 
-## Questions
-
-1. The boat by the clock first (recommended), or the one that one steers?
-2. Break the riding out of `buses/` first, as a pull request of its own (recommended)? The bus lane should agree.
-3. 18 m/s and three stops?
+One to steer oneself (a rowing boat at each jetty, taken like a bicycle). A passenger in it would be carried by another player's page, so it needs the server.

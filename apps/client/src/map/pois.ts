@@ -13,7 +13,6 @@
 // (`land`; map/landing.ts finds a clear spot there). Nothing is opened or started from the map:
 // one enters at the place, as one does walking there.
 import type { Bath } from '../swim/places.ts';
-import { onJetty } from '../swim/jetty.ts';
 import type { Stop } from '../boat/route.ts';
 import type { GameKind, TownPlace } from '@elmhood/protocol';
 import type { GameSpot } from '../games/spots.ts';
@@ -194,12 +193,10 @@ export function bathPois(baths: readonly Bath[]): Poi[] {
 export const mooseParkPoi = (at: { x: number; z: number }, land: Poi['land']): Poi =>
     ({ id: 'moosepark', group: 'spel', icon: '🦌', name: 'Älgparken', what: 'Älgar utan staket', x: at.x, z: at.z, land, prio: 3, bg: '#2f4a2c', ink: '#f6efe4' });
 
-/** Where the boat over Möckeln calls (boat/route.ts): a mark at its place by the jetty; one lands on the jetty, facing it. */
-export function boatPois(stops: readonly Stop[]): Poi[] {
-    return stops.map(({ id, name, at: [x, z], deck }) => {
-        const [lx, lz] = onJetty(deck, deck.len - 1.6, 0);
-        return { id: `boat:${id}`, group: 'plats', icon: '⛴️', name: `Båten, ${name}`, what: 'Båt över Möckeln', x, z, land: { x: lx, z: lz, yaw: Math.atan2(-(x - lx), -(z - lz)) }, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK };
-    });
+/** Where the boat over Möckeln calls (boat/route.ts): a mark at its place by the jetty; one lands by the sign at the jetty's foot. */
+export function boatPois(stops: readonly Stop[], baths: readonly Bath[]): Poi[] {
+    const foot = new Map(bathPois(baths).map((p) => [p.id, p.land]));
+    return stops.map(({ id, name, at: [x, z] }) => ({ id: `boat:${id}`, group: 'plats', icon: '⛴️', name: `Båten, ${name}`, what: 'Båt över Möckeln', x, z, land: foot.get(`bath:${id}`)!, prio: 3, bg: SIGHT_BG, ink: SIGHT_INK }));
 }
 
 /** Vattentornet: a mark at its door, where the lift goes up (glide/site.ts `DOOR`, facing in). */

@@ -79,7 +79,7 @@ type Show = keyof typeof shows;
 /** Whether a building has a building.tsx of its own: what we have made (pois.ts `isMade`). */
 const hand = (tile: string, b: string) => !!detailLoaders.get(tile)?.has(b);
 /** The marks every town has from the start: the games' places, the stations, the bus terminal, Stortorget, the tower. */
-const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS), mooseParkPoi(PARK, LAND)];
+const STATIC_POIS: Poi[] = [...gamePois(GAME_SPOTS.filter((s) => !s.season)), ...EXTRA, ...STATIONS, towerPoi(TOWER_DOOR), ...parkPois(PARKS), ...bathPois(BATHS), ...boatPois(BOAT_STOPS, BATHS), mooseParkPoi(PARK, LAND)];
 /** The rinks' marks: drawn only while they are ice (section 50). */
 const RINK_POIS: Poi[] = rinkPois(RINKS);
 /** The sledding hills' marks: MTB, and Pulka while there is snow on them (section 54). */
