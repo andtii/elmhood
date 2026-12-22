@@ -34,7 +34,7 @@
 //                out, the player can't walk while it is open, and it closes
 //      bike      (after players) A takes a bicycle from a stand ("Cykla"), rides 20 m and back and puts
 //                it in the stand ("Ställ cykeln"): B sees it gone, A riding it, and it standing there
-//      crossing  the level crossing on Virdavägen in Liatorp and a test train: the red light, the barriers
+//      crossing  the level crossing on Virdavägen in Liatorp and a train that is due, or a test train (B, if there): the red light, the barriers
 //                down before the train, the player who walks at one stops there, and it opens afterwards
 //  11. radio     (after players) A and B tune in to Möckeln FM: both load the manifest, start the
 //                same file that began at the same server time, the clip is fetched and decoded
