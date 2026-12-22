@@ -572,7 +572,9 @@ a step plays it, never before. A game's file that others use too goes in `SHARED
 check none of whose steps are needed has no job, nor have the server's tests when nothing the server is made from has
 changed (`NOT_SERVER`). `ok` is green only when every job passed, the plan's own too; the server's may be left out only
 when the plan says so. A new push cancels the run before it, and so does merging or closing the pull request
-(`ci-closed.yml`); a run on `main` is never cancelled.
+(`ci-closed.yml`). On `main` one run goes at a time and finishes, and only the newest merge waits after it: the runs of
+the merges between are dropped (`cancelled`, not a fault). So a red `main` points to the merges since the last run that
+finished; `pnpm release` waits for the newest instead when the run it waited for was dropped.
 
 | What it checks | How |
 |---|---|

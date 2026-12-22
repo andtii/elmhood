@@ -8,9 +8,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # a newer push stops a pull request's older run; on main every commit's run finishes, so a red
-  # cross there is always a real fault
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  # a newer push stops a pull request's older run. On main the run under way finishes and only the newest waits:
+  # GitHub drops an older waiting one (it stands as cancelled), so a red main points to the few merges since the
+  # last run that finished, not always to one. Started by hand: by itself
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

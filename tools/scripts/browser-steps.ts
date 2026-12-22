@@ -16,12 +16,13 @@ export const BASE: readonly Step[] = ['pages', 'load'];
  *  of them, about as long each (the seconds CI took are in the pull request that made them). */
 export const PARTS: readonly (readonly Step[])[] = [
     // the desktop page, which draws the town
-    ['pages', 'load', 'sky', 'context', 'hud', 'events', 'history'],
+    ['pages', 'load', 'sky', 'context'],
     // two players near the square
     ['walk', 'solid', 'players', 'identity', 'chat', 'props', 'cars', 'bike', 'radio', 'folk', 'map', 'online', 'match', 'ambience', 'mic', 'crossing', 'version'],
-    ['arcade', 'resume', 'restart'],
-    // most of it a ride by the timetable
-    ['bus', 'places', 'lobby'],
+    // (history here: a cabinet's pull request has news too, and so needs no third job)
+    ['history', 'arcade', 'resume', 'restart'],
+    // half of it a ride by the timetable
+    ['hud', 'events', 'places', 'lobby', 'bus'],
 ];
 /** Of `steps`, those of part `n` ("1".."4"). */
 export function partOf(steps: readonly Step[], n: string): Step[] {
