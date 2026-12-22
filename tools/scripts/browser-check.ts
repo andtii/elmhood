@@ -910,7 +910,9 @@ async function checkCrossing(a: P) {
         // The server's cars know nothing of a test train and drive on: in the lane that leads to it, not in front of one. For a train
         // that was due they stand in line there: then in the other lane, where none comes while it is closed (the barriers reach over both)
         const side = due === 'our own' ? -1 : 1, lane = (p: { x: number; z: number }) => across(p) - side * c.half / 2;
-        await until('the lane to be free of cars', 8000, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }; return Math.abs(lane(p)) < 2.5 && Math.abs(along(p) - c.line) < 25; })).catch(() => {});
+        // (45 m of it: what a car drives in the seconds the player is there)
+        const free = (ms: number) => until('the lane to be free of cars', ms, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }, d = along(p); return Math.abs(lane(p)) < 2.5 && d > -20 && d < c.line + 45; })).catch(() => {});
+        await free(8000);
         // (2.5 s of game time: a slow page runs fewer ticks a second)
         const ticks = () => probe(a, (e) => e.physics().ticks);
         let at = 0, off = 0;
@@ -925,19 +927,26 @@ async function checkCrossing(a: P) {
             if (at <= c.line || (at < c.line + 1.5 && Math.abs(off) < 1) || (s.next[0]?.[2] ?? 0) < 8000) break;
             log(`${a.name} was pushed ${off.toFixed(1)} m aside, ${(at - c.line).toFixed(1)} m before the barrier: walks at it again`);
         }
+        // beside the road until it opens: a car that comes up behind somebody in the lane stops for them, and stands there then
+        await place(a, spot(-c.half - 6), yaw);
         // the train, while it is closed
         const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
         // (another train close behind makes it one longer closing, STAYS in crossings.ts; one after that leaves 12 s before a barrier moves)
         const open = await until('the barriers to go up', 180000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
-        // From the lane again. After a train that was due the cars on the far side set off against the player and stop them there:
-        // then along the road's edge (not on the other side: a car from behind squeezes them against the barrier's foot). Again if one has pushed them
+        // Into the lane when no car is near it, and over. After a train that was due the cars on the far side set off against the
+        // player: along the road's edge then (not on the other side: a car from behind squeezes them against the barrier's foot)
         let over = false;
         for (let tries = 0; tries < 3 && !over; tries++) {
+            await free(12000);
             await place(a, spot(side * (due === 'our own' ? c.half / 2 : c.half - 0.2)), yaw);
             await keys.down('KeyW');
             over = await until('the player to walk on over it', 8000, async () => along((await state()).me) < c.line - 2).catch(() => false).finally(() => keys.up('KeyW'));
         }
-        if (!over) throw new Error('it opened, and the player did not get over it in three tries');
+        if (!over) {
+            const at = (p: { x: number; z: number }) => `${along(p).toFixed(1)} along, ${across(p).toFixed(1)} across`, s = await state();
+            const cars = (await probe(a, (e) => e.cars())).map((q) => ({ x: q[1]!, z: q[2]! })).filter((p) => Math.hypot(p.x - s.me.x, p.z - s.me.z) < 15);
+            throw new Error(`it opened, and the player did not get over it in three tries: at ${at(s.me)} (the barrier at ${c.line}, the lane at ${(side * c.half / 2).toFixed(1)}), cars at ${cars.map(at).join('; ') || 'none'}; down ${s.down}, red ${s.red}`);
+        }
         const ok = lit.down < 0.1 && warned > WARN_FULL / 2 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open;
         report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}, ${(warned / 1000).toFixed(0)} s before they moved (over ${WARN_FULL / 2000}); they were down ${(early / 1000).toFixed(0)} s before the train, ${due} (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
     } catch (e) {
