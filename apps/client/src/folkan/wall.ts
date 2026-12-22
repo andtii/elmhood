@@ -71,7 +71,7 @@ export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): voi
                 // a panel that shows a slot again: drawn once
                 if (k < slots) {
                     const show = chosen[k] ?? null;
-                    drawPoster(g, r, show, week, show ? folkanPicture(show, () => repaint(tex)) : null);
+                    drawPoster(g, r, show, week, show ? folkanPicture(show) : null);
                 }
             }
         });

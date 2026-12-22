@@ -19,6 +19,7 @@ import { drawKiosk, drawWall, KIOSK_UNITS } from './historyDraw.ts';
 import { historyUi, kioskSpot } from './historyUi.ts';
 import { knownHalls } from './Halls.tsx';
 import { loadNews, wishes, wishesRev } from './wishes.ts';
+import { Pictures } from '../world/pictures.ts';
 import type { Hall, HallScreen } from './types.ts';
 
 /** Made within this of the room's middle (m), let go beyond DROP. */
@@ -86,24 +87,14 @@ export const History = component((ctx) => {
     root.name = 'history';
     const sites: Site[] = [], seen = new Set<Hall>();
     const eye = new Vector3(), dir = new Vector3();
-    const pictures = new Map<string, { img: HTMLImageElement; ok: boolean }>();
-    let lettered = 0, loaded = 0, layoutRev = -1, layout: { panes: Column[][]; more: number } = { panes: [], more: 0 };
+    let lettered = 0, loaded = 0;
+    const pictures = new Pictures(() => { loaded++; });
+    let layoutRev = -1, layout: { panes: Column[][]; more: number } = { panes: [], more: 0 };
 
     void fontsReady().then(() => { lettered = 1; });
 
     /** a small picture, once it has come (`.small.jpg`, a few kB; the large one if it has none) */
-    const picture = (id: string) => {
-        let p = pictures.get(id);
-        if (!p) {
-            const q = { img: new Image(), ok: false };
-            q.img.decoding = 'async';
-            q.img.onload = () => { q.ok = true; loaded++; };
-            q.img.src = `${NEWS_PATH}/${id}${wishes.all.find((n) => n.id === id)?.small ? '.small' : ''}.jpg`;
-            pictures.set(id, q);
-            p = q;
-        }
-        return p.ok ? p.img : null;
-    };
+    const picture = (id: string) => pictures.get(`${NEWS_PATH}/${id}${wishes.all.find((n) => n.id === id)?.small ? '.small' : ''}.jpg`);
     const pic = (id: string) => (wishes.all.find((n) => n.id === id)?.picture ? picture(id) : null);
 
     const build = (site: Site): Built => {
@@ -189,9 +180,14 @@ export const History = component((ctx) => {
                     const n = hit ? wallCardAt(layout.panes[i] ?? [], f.s.width, f.s.height, hit.u, hit.v) : null;
                     if (n?.at) card = n.id;
                 });
+                // one pane a frame: each is painted and sent to the graphics card whole
+                let painted = false;
                 b.walls.forEach((f, i) => {
-                    const key = `${lettered}|${layoutRev}|${loaded}|${card}`;
-                    if (key === f.drawn) return;
+                    // (the card one looks at is lit on its own pane: the others stay as they are)
+                    const lit = (layout.panes[i] ?? []).some((c) => c.items.some((n) => n.id === card)) ? card : '';
+                    const key = `${lettered}|${layoutRev}|${loaded}|${lit}`;
+                    if (key === f.drawn || painted) return;
+                    painted = true;
                     const w = f.s.width * 100, h = f.s.height * 100;
                     const st = wallStart(layout.panes), start = st.pane === i ? st.col : st.pane >= 0 && st.pane < i ? 0 : -1;
                     paint(f, key, () => drawWall(f.g, w, h, layout.panes[i] ?? [], pic, { start, last: i === b.walls.length - 1, aimed: card, more: layout.more }));
