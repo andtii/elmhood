@@ -1,7 +1,7 @@
 // The release asks again after a dropped connection, stops on a real answer, never merges twice.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterCi, afterMergeFailed, askAgain, transient, TRIES, waitBefore } from './releaseRetry.ts';
+import { afterMergeFailed, askAgain, transient, TRIES, waitBefore } from './releaseRetry.ts';
 
 const dropped = [
   'Post "https://api.github.com/graphql": net/http: TLS handshake timeout',
@@ -48,12 +48,4 @@ test('a merge whose answer was lost is counted, never sent again', () => {
   assert.equal(afterMergeFailed(answers[2]!, 'OPEN', 1), 'skip');
   assert.equal(afterMergeFailed(dropped[0]!, 'OPEN', TRIES), 'skip');
   assert.equal(afterMergeFailed(dropped[0]!, 'CLOSED', 1), 'skip');
-});
-
-test('CI on main: only a green run is deployed, and a run dropped for a newer merge leads to that one', () => {
-  for (const ci of ['', 'queued ', 'pending ', 'in_progress ']) assert.equal(afterCi(ci, true), 'wait', ci);
-  assert.equal(afterCi('completed success', true), 'deploy');
-  assert.equal(afterCi('completed cancelled', true), 'newer');
-  assert.equal(afterCi('completed cancelled', false), 'stop');
-  for (const ci of ['failure', 'timed_out', 'skipped', 'startup_failure']) assert.equal(afterCi(`completed ${ci}`, true), 'stop', ci);
 });

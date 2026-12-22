@@ -100,7 +100,7 @@ interface Env {
     EVENTS_ICS_URL?: string;
     /** id of the deployed game-server build (`wrangler deploy --var SERVER_BUILD:…`, see build.sh) */
     SERVER_BUILD?: string;
-    /** the commit that was deployed (package.json `deploy`), for the admin page */
+    /** the commit that was deployed (package.json `deploy`), for the admin page and the next release */
     COMMIT?: string;
     /** players and sessions: the D1 database `elmhood` (EU jurisdiction), see set-up-accounts.sh */
     DB?: D1Database;
@@ -907,6 +907,12 @@ export default {
         if (url.pathname.startsWith(SONGS_ROUTE.slice(0, -1))) return song(request, env, ctx);
         if (url.pathname.startsWith(FOLK_ROUTE.slice(0, -1))) return folk(request, env);
         if (url.pathname === NOTES_PATH) return town(env).fetch(await withPoster(request, env));
+        if (url.pathname === '/health') {
+            // which commit is live, by this Worker itself (the object may still be the one before): tools/scripts/release.ts
+            const r = await town(env).fetch(request), headers = new Headers(r.headers);
+            headers.set('x-elmhood-commit', env.COMMIT ?? '');
+            return new Response(r.body, { status: r.status, headers });
+        }
         if (GAME_PATHS.has(url.pathname) || WORKER_PATHS.has(url.pathname)) return town(env).fetch(request);
         return env.ASSETS.fetch(request);
     },

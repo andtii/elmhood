@@ -115,7 +115,7 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 | `pnpm wt ports` | This checkout's dev ports |
 | `pnpm pr:watch [--pr <n>]` | Follow your pull request: one line per CI result, conflict, comment, review; exits when merged |
 | `pnpm pr:watch --all` | Every open pull request (maintainer) |
-| `pnpm release [<pr>...]` | Merge ready pull requests, wait for CI on main, deploy, check the live site (maintainer) |
+| `pnpm release [<pr>...]` | Merge ready pull requests, deploy the newest green commit of main, check the live site (maintainer) |
 
 ### Roles: one maintainer, many contributors
 
@@ -149,6 +149,11 @@ it is merged. Nobody else fixes it for you.
   new `main`, deploy, check that the live client is the new build and `/health` answers. A deploy
   that changes `server/` restarts the game server by itself. The wishes that went live are marked
   done on GitHub by the same command (section 41).
+- `pnpm release` without numbers deploys the newest commit of `main` that is green and newer than what is live, at once:
+  a merge whose CI isn't done doesn't hold the deploy up, and is listed as left out, for the next release. It waits only
+  when there is none, and with nothing newer it stops (`--again` deploys the live one once more). With numbers it waits
+  for a green commit that has those merges in it. Which commit is live is the `x-elmhood-commit` header of `/health`;
+  when that is missing only the newest of `main` will do (`tools/scripts/releaseChoose.ts`, tested).
 - On `CONFLICT` it asks the author to rebase (a comment on the pull request); on `CI_FAILED` it
   checks the author is on it. It doesn't fix contributors' branches unless the human asks.
 - Sends a pull request back that copies what already exists (section 1, "One of each").
@@ -576,7 +581,7 @@ changed (`NOT_SERVER`). `ok` is green only when every job passed, the plan's own
 when the plan says so. A new push cancels the run before it, and so does merging or closing the pull request
 (`ci-closed.yml`). On `main` one run goes at a time and finishes, and only the newest merge waits after it: the runs of
 the merges between are dropped (`cancelled`, not a fault). So a red `main` points to the merges since the last run that
-finished; `pnpm release` waits for the newest instead when the run it waited for was dropped.
+finished; `pnpm release` takes the newest green one and passes over the dropped.
 
 | What it checks | How |
 |---|---|

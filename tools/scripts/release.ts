@@ -1,11 +1,13 @@
 // `pnpm release [<pr>...]`: the maintainer's release (AGENTS.md section 2). Squash-merges each
-// given pull request after checking it again (open, not a draft, CI `ok` green, mergeable), waits
-// for CI on the new main, deploys that commit from a temporary detached worktree next to this
-// checkout, and checks the live site serves the new client and answers /health. Then the issues of
+// given pull request after checking it again (open, not a draft, CI `ok` green, mergeable), takes
+// the newest commit of main whose CI is green (releaseChoose.ts: newer than what is live, and with
+// the merges just made in it; it waits only while there is none), deploys it from a temporary
+// detached worktree next to this checkout, and checks the live site serves the new client and answers /health. Then the issues of
 // the players' wishes that are live with it are marked done.
 //
 //   pnpm release 20 21            merge #20 and #21, then deploy
-//   pnpm release                  deploy origin/main as it is
+//   pnpm release                  deploy the newest green commit of main that isn't live yet
+//   --again                       deploy also when the newest is live already (a deploy that went wrong)
 //   --no-deploy                   merge only
 //   ELMHOOD_URL=https://…         the site to check (default https://elmhood.com)
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -16,11 +18,12 @@ import { GH_FIELDS, isReady, snapshot, type GhPr } from './prwatch-core.ts';
 import { readNews } from './newsFiles.ts';
 import { doneSteps, wishesToMark, type MarkedIssue } from './wishesDone.ts';
 import { liveLine } from './releaseLive.ts';
-import { afterCi, afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
+import { choose, liveCommit, type Choice, type CiRun } from './releaseChoose.ts';
+import { afterMergeFailed, askAgain, waitBefore } from './releaseRetry.ts';
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
-  options: { 'no-deploy': { type: 'boolean', default: false } },
+  options: { 'no-deploy': { type: 'boolean', default: false }, again: { type: 'boolean', default: false } },
 });
 const SITE = (process.env.ELMHOOD_URL ?? 'https://elmhood.com').replace(/\/$/, '');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -112,26 +115,45 @@ async function newestMain(): Promise<string> {
     await sleep(3000);
   }
 }
-const tell = (c: string) => console.log(`main ${c.slice(0, 7)}: ${run('git', ['log', '-1', '--format=%s', c])}`);
-let sha = await newestMain();
-tell(sha);
-let ci = '', next = 'wait';
+const title = (c: string) => `${c.slice(0, 7)} ${run('git', ['log', '-1', '--format=%s', c])}`;
+
+/** The commit that is live, in full; '' when the site doesn't say, or says one that isn't on main. */
+async function liveNow(): Promise<string> {
+  const said = liveCommit(await fetch(`${SITE}/health`, { signal: AbortSignal.timeout(60_000) }).then((r) => r.headers.get('x-elmhood-commit')).catch(() => null));
+  if (!said) return '';
+  const full = spawnSync('git', ['rev-parse', '-q', '--verify', `${said}^{commit}`], { encoding: 'utf8' }).stdout.trim();
+  return full && spawnSync('git', ['merge-base', '--is-ancestor', full, 'origin/main']).status === 0 ? full : '';
+}
+
+let newest = await newestMain();
+const mergedAt = merged.length ? newest : '', live = await liveNow();
+console.log(live ? `live: ${title(live)}` : 'live: the site does not say which commit, so only the newest of main will do');
+/** Those that may be deployed, the newest first: with the merges just made in them, else newer than what is live. */
+const candidates = () => {
+  const from = mergedAt ? `${mergedAt}^` : live;
+  return from ? run('git', ['rev-list', '--first-parent', `${from}..${newest}`]).split('\n').filter(Boolean) : [newest];
+};
+if (live === newest && !mergedAt && !o.again) { console.log('nothing to release: the newest of main is live (--again deploys it once more)'); process.exit(0); }
+let choice: Choice = { next: 'wait' }, told = '';
 // (the run of the merge before may have to finish first: 40 minutes)
 for (let i = 0; i < 240; i++) {
+  let runs: CiRun[];
   try {
-    ci = await ask('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--commit', sha, '--json', 'status,conclusion', '--jq', '.[0] // {} | "\\(.status) \\(.conclusion)"']);
+    runs = JSON.parse(await ask('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--limit', '100', '--json', 'headSha,status,conclusion'])) as CiRun[];
   } catch (e) {
     fail(`not deployed: could not ask GitHub for CI on main (${((e as { stderr?: string }).stderr || (e as Error).message).trim().split('\n')[0]})`);
   }
-  const newest = ci === 'completed cancelled' ? await newestMain() : sha;
-  next = afterCi(ci, newest !== sha);
-  if (next === 'newer') { console.log(`CI dropped ${sha.slice(0, 7)} for a newer merge`); sha = newest; tell(sha); }
-  else if (next !== 'wait') break;
+  choice = choose(live === newest && !mergedAt ? [newest] : candidates(), runs);
+  if (choice.next !== 'wait') break;
+  if (told !== newest) { console.log(`no green commit to deploy yet: waiting for CI, the newest is ${title(newest)}`); told = newest; }
   await sleep(10_000);
+  newest = await newestMain();
 }
-const s7 = sha.slice(0, 7);
-console.log(`CI on main: ${ci || 'none'}`);
-if (next !== 'deploy') fail('not deployed: CI on main is not green');
+if (choice.next !== 'deploy') fail(`not deployed: ${choice.next === 'wait' ? 'CI on main took too long' : 'CI on main is not green'}`);
+const sha = choice.sha, s7 = sha.slice(0, 7);
+console.log(`deploying ${title(sha)}`);
+const WHY = { red: 'CI is RED', dropped: 'CI was dropped for a newer merge', waiting: 'CI is not done', none: 'CI has not begun', green: '' };
+for (const l of choice.left) console.log(`  left out, for the next release: ${title(l.sha)} (${WHY[l.ci]})`);
 
 // 3. Deploy from a detached worktree beside the main checkout (never from a working checkout).
 const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir']);
@@ -150,12 +172,12 @@ try {
 
   // 4. Check the live site.
   const built = readFileSync(join(wt, 'apps/client/dist/index.html'), 'utf8').match(/assets\/index-[^"]*\.js/)?.[0];
-  let live = '';
-  for (let i = 0; i < 9 && live !== built; i++) {
+  let bundle = '';
+  for (let i = 0; i < 9 && bundle !== built; i++) {
     if (i) await sleep(10_000);
-    live = (await fetchText(`${SITE}/?v=${Date.now()}`)).match(/assets\/index-[^"]*\.js/)?.[0] ?? '';
+    bundle = (await fetchText(`${SITE}/?v=${Date.now()}`)).match(/assets\/index-[^"]*\.js/)?.[0] ?? '';
   }
-  console.log(`client bundle: built ${built}, live ${live || 'none'}`);
+  console.log(`client bundle: built ${built}, live ${bundle || 'none'}`);
   const health = await fetchText(`${SITE}/health`);
   console.log(`health: ${health.trim()}`);
   // The live game server must speak the new client's protocol, or new players are turned away.
@@ -180,7 +202,7 @@ try {
     console.log(l.line);
     if (l.warning) warnings.push(l.warning);
   }
-  ok = live === built && !health.startsWith('error') && routed && speaks;
+  ok = bundle === built && !health.startsWith('error') && routed && speaks;
 
   // 5. The wishes that are live now: their issues say so, and the boards in the game follow (AGENTS.md section 41).
   if (ok) for (const n of wishesToMark(readNews(join(wt, 'news')).news, Date.now())) {
@@ -196,6 +218,6 @@ try {
 } finally {
   spawnSync('git', ['worktree', 'remove', '--force', wt]);
 }
-console.log(`${ok ? 'released' : 'RELEASE FAILED'}: ${merged.map((n) => `#${n}`).join(' ') || 'nothing merged'} -> ${s7}`);
+console.log(`${ok ? 'released' : 'RELEASE FAILED'}: ${merged.map((n) => `#${n}`).join(' ') || 'nothing merged'} -> ${s7}${choice.left.length ? ` (${choice.left.length} newer left out)` : ''}`);
 for (const w of warnings) console.log(`\n!!! WARNING: ${w}`);
 process.exit(ok ? 0 : 1);
