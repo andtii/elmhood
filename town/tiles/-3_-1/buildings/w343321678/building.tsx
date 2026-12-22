@@ -23,9 +23,12 @@ export default detail('ikea-backgatan-6', (s) => {
                 // the loading bay at one end, under its canopy; offices with windows on two floors along the rest
                 rollers(w, 4, 3.2, 4.2, DOOR, w.len * 0.72, w.len * 0.96, 1.2);
                 canopy(w.m, w, w.len * 0.7, w.len * 0.98, 5.6, 7, STEEL, RIB);
-                ribbon(w, 2, w.len * 0.68, 1.0, 1.3, FRAME, 1.8);
+                // (the row of windows on the ground floor makes way for the door)
+                const door = w.len * 0.35;
+                ribbon(w, 2, door - 1.3, 1.0, 1.3, FRAME, 1.8);
+                ribbon(w, door + 1.3, w.len * 0.68, 1.0, 1.3, FRAME, 1.8);
                 ribbon(w, 2, w.len * 0.68, 4.4, 1.3, FRAME, 1.8);
-                steelDoor(w, w.len * 0.35, FRAME, 2.0, 2.4, 0.8);
+                steelDoor(w, door, FRAME, 2.0, 2.4, 0.8);
                 return;
             }
             ribbon(w, 1.5, w.len - 1.5, 4.4, 1.3, FRAME, 1.8);
