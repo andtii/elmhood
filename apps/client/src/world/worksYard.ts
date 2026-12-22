@@ -1,7 +1,7 @@
 // What stands in the yards of the works nobody has made by hand: containers, stacks of pallets, wrapped goods, a skip, by the walls and off
 // the gates, the roads, the parking and everything on the map. A guess of what is there, from the building's id. Pure.
 import { Color } from 'three';
-import { FacadeStyle, buildingFacade, chance, facadeStyle, freightContainer, gatesOf, goodsPack, palletStack, skip, type GenBuilding, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, buildingFacade, chance, facadeStyle, freightContainer, gatesOf, goodsPack, palletStack, skip, type GenTile, type MeshBuilder, type XZ } from '@elmhood/town-kit';
 import { sampleGrid } from './terrain.ts';
 import type { Site } from './site.ts';
 
