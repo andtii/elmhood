@@ -273,6 +273,10 @@ async function close(p: P) {
     await Promise.race([b.close().catch(() => {}), sleep(2000)]);
 }
 
+/** What a step makes go wrong on purpose on a page: such errors are logged but not counted. Held by the
+ *  page and asked as each error comes, so one that comes late, as the page closes, is known too. */
+const provoked = new WeakMap<Page, RegExp>();
+
 /** A fresh browser and page for `p`, its storage set up as a returning player's. */
 async function open(p: P) {
     await close(p);
@@ -288,20 +292,24 @@ async function open(p: P) {
     }, [p.name, LOOKS[p.name] ?? '{}']);
     const page = await ctx.newPage();
     p.ctx = ctx; p.page = page; p.closed = false;
+    const failed = (what: string) => {
+        if (provoked.get(page)?.test(what)) p.console.push(`[${since()}] (the step's own doing: not counted)`);
+        else p.errors.push(what);
+    };
     page.on('console', (m) => {
         const line = `[${since()}] ${m.type()}: ${m.text()}`;
         p.console.push(line);
         if (m.type() === 'error' && !ALLOWED.some((a) => a.re.test(m.text()))) {
             const gap = GAP_CONSOLE.exec(m.text());
             if (gap && expectedGap(Number(gap[1]))) p.console.push(`[${since()}] (the restart step had the server down: not counted)`);
-            else p.errors.push(`console error: ${m.text()}`);
+            else failed(`console error: ${m.text()}`);
         }
     });
-    page.on('pageerror', (e) => { p.console.push(`[${since()}] uncaught: ${e.stack ?? e.message}`); p.errors.push(`uncaught: ${e.message}`); });
+    page.on('pageerror', (e) => { p.console.push(`[${since()}] uncaught: ${e.stack ?? e.message}`); failed(`uncaught: ${e.message}`); });
     page.on('response', (r) => {
         if (r.status() < 400) return;
         if (expectedGap(r.status())) p.console.push(`[${since()}] HTTP ${r.status()} ${r.url()} while the restart step had the server down: not counted`);
-        else p.errors.push(`HTTP ${r.status()} ${r.url()}`);
+        else failed(`HTTP ${r.status()} ${r.url()}`);
     });
     page.on('crash', () => p.errors.push('the page crashed'));
 }
@@ -1614,7 +1622,6 @@ async function checkVersion(a: P) {
     const html = await (await fetch(`${CLIENT}/`)).text();
     const other = html.replace(/(\/assets\/index-)[^".]+(\.js)/, '$1n3wv3r5i0n$2');
     let asked = 0, failed = 0;
-    const errs0 = a.errors.length;
     const banner = () => a.page.evaluate(() => !!document.querySelector('.hud-banner'));
     const route = async (index: string) => {
         await a.page.route(chunk, (r) => { failed++; return r.fulfill({ status: 200, contentType: 'text/html', body: html }); });
@@ -1628,6 +1635,8 @@ async function checkVersion(a: P) {
     try {
         if (other === html) throw new Error('no /assets/index-*.js entry in the built index.html');
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+        // the chunks that fail are this step's own doing
+        provoked.set(a.page, /dynamically imported module|MIME type|module script|building-/);
         await a.page.setViewportSize({ width: 390, height: 844 });
         await route(other);
         const [far, far2] = handMadeSpots();
@@ -1669,10 +1678,6 @@ async function checkVersion(a: P) {
         report('version', false, (e as Error).message);
     } finally {
         await unroute().catch(() => {});
-        // the failed chunks are this step's own doing
-        const own = /dynamically imported module|MIME type|module script|building-/;
-        const mine = a.errors.splice(errs0).filter((x) => !own.test(x));
-        a.errors.push(...mine);
         await a.page?.evaluate(() => sessionStorage.removeItem('check:keep-pos')).catch(() => {});
         await close(a);
     }
