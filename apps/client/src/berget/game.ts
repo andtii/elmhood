@@ -5,6 +5,7 @@ import { PHONE, TOUCH } from '../device.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import type { Baked } from './bake.ts';
 import { among, BEAST_DT, hunter, makeBeasts, stepBeasts, type BeastEvent } from './beasts.ts';
+import { rocketsFor } from './cheer.ts';
 import { GOAL, KICKERS, type Wish } from './features.ts';
 import { makeControls, type Press } from './input.ts';
 import { loadModels, type Models } from './models.ts';
@@ -13,11 +14,11 @@ import { COURSES, MISS, runRace, timeMedal, type RaceEvent } from './race.ts';
 import { makeMapScreen, type Done } from './mapscreen.ts';
 import { again, crash, DT, newRider, NO_INPUT, speedOf, step, type Event, type Gear, type Input, type Rider } from './sim.ts';
 import { behind, play, readTape, record, tick, type Recorder, type Tape } from './skuggning.ts';
-import { lead, runSlide, SLIDE_TO, type SlideEvent } from './slide.ts';
+import { lead, runSlide, type SlideEvent } from './slide.ts';
 import { CHANNEL } from './songs.ts';
 import { along, beside, RAIL_NAME } from './rails.ts';
 import { Sound } from './sound.ts';
-import { CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, PARK_TO, parkFall, parkTrick, runPark, STARTS, type ContestId, type Park, type ParkEvent, type Start } from './tricks.ts';
+import { CONTESTS, FALL, OVER_TRAIN, medalOf, nextUp, parkFall, parkTrick, runPark, STARTS, type ContestId, type Park, type ParkEvent, type Start } from './tricks.ts';
 import { MountainView } from './view/scene.ts';
 import './berget.css';
 
@@ -131,8 +132,8 @@ export function openBerget(music: Music, onClose: () => void): Berget {
         const c = CONTESTS[id], old = feats(), was = old[id] ?? 0, medal = medalOf(c, n), up = nextUp(c, n); if (n > was) saveJson(FEATS, { ...old, [id]: n });
         say(`${medal ? `${MEDAL[medal]} ` : ''}${amount(id, n)}`, `${c.name}${n > was && was ? ', nytt rekord' : up ? `, ${MEDAL[medal + 1]!.toLowerCase()} vid ${amount(id, up)}` : ''}`, 'bonus'); sound.bells(medal ? [523, 659, 784, 1047] : [523, 659]);
     };
-    /** Through a finish: fireworks, more of them for more. */
-    const cheer = (n: number, q: { x: number; z: number; yaw: number }, far?: number) => sound.rockets(view!.fireworks(n, q, speedOf(r!), far));
+    /** Fireworks, if what just happened has any (cheer.ts). */
+    const cheer = (e: Parameters<typeof rocketsFor>[0]) => { const f = rocketsFor(e); if (f) sound.rockets(view!.fireworks(f.n, f.at, speedOf(r!))); };
     /** Past a gate: how one lies against one's best. */
     const gate = (n: number) => { const t = view!.race?.t; if (t === undefined || !rec) return; rec.tape.gates[n] = t; late = tape ? behind(tape, n, t) : null; };
     /** The animals and the races, on by one of the rider's steps. */
@@ -149,21 +150,21 @@ export function openBerget(music: Music, onClose: () => void): Berget {
                 const old = (loadJson(TIMES) ?? {}) as Record<string, number>, was = old[c.id], faster = !was || e.time < was; if (faster) saveJson(TIMES, { ...old, [c.id]: e.time });
                 // the ride itself is kept when it is the best there is a tape of
                 if (rec && (!tape || e.time < tape.time)) { rec.tape.time = e.time; rec.tape.gates[c.gates.length - 1] = e.time; saveJson(SHADE + c.id, rec.tape); }
-                say(`${MEDAL[e.medal]} ${clock(e.time)}`, `${c.name}${faster && was ? ', nytt rekord' : ''} ${give(300 + 400 * e.medal)}`, 'bonus'); sound.bells([523, 659, 784, 1047]); cheer(6 + 3 * e.medal, c.gates.at(-1)!);
+                say(`${MEDAL[e.medal]} ${clock(e.time)}`, `${c.name}${faster && was ? ', nytt rekord' : ''} ${give(300 + 400 * e.medal)}`, 'bonus'); sound.bells([523, 659, 784, 1047]); cheer(e);
             }
         }
         if (!v.race) rec = tape = null;
         if (!v.race) park = runPark(park, x0, z0, me.x, me.z, parkEvents);
         for (const e of parkEvents.splice(0)) {
             if (e.type === 'start') { say(CONTESTS.park.name, 'Fem hopp och fem räcken. Olika trick ger mest', 'long'); sound.bells([523, 784]); }
-            else if (e.type === 'finish') { feat('park', e.points); cheer(6 + 3 * e.medal, PARK_TO); } else say('Parkfinalen avbruten', 'Åk genom den gula bågen för att börja om');
+            else if (e.type === 'finish') { feat('park', e.points); cheer(e); } else say('Parkfinalen avbruten', 'Åk genom den gula bågen för att börja om');
         }
         if (!v.race || v.slide) v.slide = runSlide(v.slide, x0, z0, me.x, me.z, DT, slideEvents);
         for (const e of slideEvents.splice(0)) {
             if (e.type === 'start') { say('Lavin!', TOUCH ? 'Åk för livet till nästa båge' : 'Åk för livet till nästa båge. Q: titta bakåt', 'crash'); sound.thud(1); controls.shake(1); }
             else if (e.type === 'caught') { if (me.down <= 0) crash(me, 'slide', events); else say('Lavinen tog dig', 'Åk genom startbågen och försök igen', 'crash'); }
             else if (e.type === 'aside') say('Du kom undan åt sidan', 'Åk hela vägen till bågen för medalj');
-            else { feat('lavin', Math.max(1, Math.round(e.lead))); give(400); cheer(6 + 3 * medalOf(CONTESTS.lavin, e.lead), SLIDE_TO); }
+            else { feat('lavin', Math.max(1, Math.round(e.lead))); give(400); cheer(e); }
         }
         if (++ticks % 4) return;
         stepBeasts(v.world, v.beasts, [me], beastEvents);
@@ -180,7 +181,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const ends = () => {
         if (r!.z > 1990 && !landedIn) { landedIn = true; say('OakValley Ski resort', 'Hoppa över tåget om du vågar'); }
         // home: through the arch on the square, or stopped before it. The whole way down is counted here, the last jump with it
-        if (!home && !r!.air && (r!.z > GOAL.z || (r!.z > 1990 && speedOf(r!) < 2.5))) { home = true; cheer(whole ? 14 : 8, GOAL, 98); if (whole) { whole = false; feat('topp', r!.score); } else { say('I mål', 'Välkommen till OakValley', 'bonus'); sound.bells([523, 659, 784, 1047]); } }
+        if (!home && !r!.air && (r!.z > GOAL.z || (r!.z > 1990 && speedOf(r!) < 2.5))) { home = true; if (whole) { whole = false; feat('topp', r!.score); } else { say('I mål', 'Välkommen till OakValley', 'bonus'); sound.bells([523, 659, 784, 1047]); } }
         if (Math.abs(r!.x) > 1225 || r!.z > 2200 || r!.z < -290) { top(); told = false; say('Här slutar fjället', 'Du är på toppen igen'); }
         else if (r!.z > 1930 && speedOf(r!) < 4 && !told) { told = true; say('Nere på torget', TOUCH ? 'Pausa och välj Till toppen' : 'T tar dig till toppen'); }
         else if (r!.z < 1500) told = false;

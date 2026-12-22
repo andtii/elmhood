@@ -113,9 +113,9 @@ export class MountainView {
         else if (e.type === 'takeoff' && e.pop > 0) this.spray.throw(r.x, r.y + 0.05, r.z, r.vx * 0.5, 1.2, r.vz * 0.5, 14, 0.8, 0.12, 0.6, 0.4);
     }
 
-    /** `n` rockets over a finish just passed; `far`: no further on than so (m). Gives when each bursts (s from now). */
-    fireworks(n: number, q: { x: number; z: number; yaw: number }, v: number, far = 400): number[] {
-        const l = show(n, q, v, far, (x, z) => heightAt(this.world.field.h, x, z)); this.rockets.launch(this.t, l); return l.map((k) => k.after + RISE);
+    /** `n` rockets over a finish just passed. Gives when each bursts (s from now). */
+    fireworks(n: number, q: { x: number; z: number; yaw: number }, v: number): number[] {
+        const l = show(n, q, v, 400, (x, z) => heightAt(this.world.field.h, x, z)); this.rockets.launch(this.t, l); return l.map((k) => k.after + RISE);
     }
 
     private sweep = 0;
