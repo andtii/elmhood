@@ -6,6 +6,7 @@ import type { GenBuilding, GenTile, SeenBalcony, SeenDormer, SeenSides, SeenSola
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
+import { OVER_HOME, OVER_SMALL, roofParts } from './wings.ts';
 import { r2 } from '../../protocol/src/num.ts';
 import type { Openings } from './seen-walls.ts';
 import type { SeenGarden } from './looks-garden.ts';
@@ -107,7 +108,8 @@ export type TileLook = {
   band?: string;
   /** so many metres of the house at that end, as seen from the street, have a flat roof (a garage, a carport beside the gable) */
   flat?: { side: 'left' | 'right'; w: number };
-  /** how high the walls are in front, from the ground to the eaves (m); give `roofHeight` too where the laser measured nothing */
+  /** how high the gutter hangs over the ground in front (m), as one sees it; the ridge stays where the laser measured it. Give `roofHeight`,
+   *  from the gutter to the ridge, too where it measured nothing, or is known to be wrong */
   eaves?: number;
   /** what stands between the house and the street, from the left (looks-garden.ts); nothing is made up there then */
   garden?: SeenGarden;
@@ -146,8 +148,7 @@ function alongBearing(obb: GenBuilding['obb'], deg: number): GenBuilding['obb'] 
  *  windows at the back and the sides begin 0.85 m over it. */
 const DOWN = 0.8;
 
-/** Lays a house's floor so high that its plinth shows as it was seen in front, and its eaves as high as they were seen (else where they
- *  were): the pipeline's floor is at the highest ground round the house, which is behind it as often as not. */
+/** Lays a house's floor so high that its plinth shows as it was seen in front, its eaves staying where they were: the pipeline's floor is at the highest ground round the house, which is behind it as often as not. */
 function onGround(o: GenBuilding, b: GenBuilding, l: TileLook, terrain: GenTile['terrain'][0]) {
   const t = ((l.front ?? 0) * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), far = (p: readonly number[]) => p[0] * x + p[1] * z;
   // the ground a metre before the walls that stand in front
@@ -157,7 +158,22 @@ function onGround(o: GenBuilding, b: GenBuilding, l: TileLook, terrain: GenTile[
   o.base = r2(Math.max(b.base - DOWN, ground + plinth - 0.38));
   o.foot = r2(ground - o.base);
   o.plinthSeen = plinth;
-  o.height = r2(l.eaves !== undefined ? o.foot + l.eaves : o.height + b.base - o.base);
+  o.height = r2(o.height + b.base - o.base);
+}
+
+/** Puts a house's gutter as high over the ground in front as it was seen, and its ridge where the laser measured it (else, or where
+ *  `roofHeight` is said too, so high over the gutter). What one sees as the eaves is the gutter, out at the roof's edge: the walls go on
+ *  up behind it to where the slope meets them. With the walls' top at the gutter's height the whole roof came down with it, by half
+ *  a metre to a metre. After all else is put on: the roof's parts go by its shape, ridge and front. */
+function underEaves(o: GenBuilding, b: GenBuilding, l: TileLook) {
+  const gutter = o.foot! + l.eaves!, rise = o.roof.height;
+  const top = b.heightSource === 'laser' && b.roof.height > 0 && l.roofHeight === undefined ? b.base + b.height + b.roof.height - o.base : gutter + rise;
+  // (a flat roof has no slope, and a broken one's edge is steep and short)
+  if (!(rise > 0) || o.roof.shape === 'flat' || o.roof.shape === 'gambrel' || top <= gutter) { o.height = r2(gutter); return; }
+  const W = roofParts(o)?.[0]?.W ?? o.obb.wid / 2, h = (top - gutter) / (1 + (l.plain ? OVER_SMALL : OVER_HOME) / W);
+  o.height = r2(top - h);
+  o.roof = { ...o.roof, height: r2(h) };
+  o.roofHeightSeen = o.roof.height;
 }
 
 /** building id -> its look */
@@ -228,6 +244,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
       // and it is drawn as a home (facade.ts), never taken for a shed in the garden
       if (b.kind === 'yes' || facadeStyle(b) !== FacadeStyle.House) o.kind = 'house';
     }
+    if (terrain && l.eaves !== undefined) underEaves(o, b, l);
     return o;
   });
 }

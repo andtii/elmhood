@@ -1,9 +1,9 @@
 // A house and its garden as they were seen (looks.ts): the openings of its walls, battens, a flat-roofed end, a floor by the ground in
 // front (town-kit's seen-walls.ts, tile-looks.ts), and what stands between it and the street (gardens/seen.ts).
 import { describe, expect, it } from 'vitest';
-import { readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
@@ -37,6 +37,9 @@ const draw = (b: GenBuilding) => {
     const g = m.geometry(), p = g.getAttribute('position')!, f = g.getAttribute('facadeB')!, a = g.getAttribute('facadeA')!;
     return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), y: p.getY(i), z: p.getZ(i), style: f.getX(i), door: a.getW(i) }));
 };
+
+/** How high its gutter hangs: the roof goes out over the walls, and down as it goes. */
+const gutterOf = (b: GenBuilding, over = OVER_HOME) => b.base + b.height - (over * b.roof.height) / (roofParts(b)?.[0]?.W ?? b.obb.wid / 2);
 
 describe('a house as it was seen', () => {
     it('knows its walls by their names, and left from right as seen from the street', () => {
@@ -102,7 +105,10 @@ describe('a house as it was seen', () => {
     it('stands by the ground in front of it, its plinth and its eaves as high as they were seen', () => {
         const b = seen({ plinth: 0.2, eaves: 2.8 });
         expect(b.base + 0.38).toBeCloseTo(9.6, 2);
-        expect(b.base + b.height).toBeCloseTo(12.2, 2);
+        // what one sees as the eaves is the gutter, at the roof's edge: the walls go on up behind it, and the ridge is where it was measured
+        expect(gutterOf(b)).toBeCloseTo(12.2, 2);
+        expect(b.base + b.height).toBeGreaterThan(12.25);
+        expect(b.base + b.height + b.roof.height).toBeCloseTo(16, 2);
         // without the eaves they stay where they were measured
         const high = seen();
         expect(high.base + high.height).toBeCloseTo(13, 2);
@@ -112,7 +118,21 @@ describe('a house as it was seen', () => {
         expect(seen({ openings: undefined }).base).toBe(10);
         // a height given by eye holds where the laser had none
         const eye = seen({ eaves: 2.8, roofHeight: 2.9 }, house({ heightSource: 'default', height: 3.6 }));
-        expect([Math.round((eye.base + eye.height) * 100) / 100, eye.roof.height]).toEqual([12.2, 2.9]);
+        expect(gutterOf(eye)).toBeCloseTo(12.2, 2);
+        expect(eye.base + eye.height + eye.roof.height).toBeCloseTo(15.1, 2);
+        // a flat roof has no slope to come down by
+        const flat = seen({ eaves: 2.8, roofShape: 'flat' });
+        expect(flat.base + flat.height).toBeCloseTo(12.2, 2);
+    });
+    it('has its made-up windows by the ground at each wall, not at one\'s knees where the land climbs behind it', () => {
+        const b = seen({ eaves: 2.8, openings: undefined }), fac = (g: (x: number, z: number) => number) => buildingFacade(b, { street: [8, 26], groundAt: g })!;
+        expect(fac(() => 9.4).lift).toBeUndefined();
+        // the back wall (0) and both sides reach up into the higher ground; the front, 0.6 m lower, stays
+        const { lift, wallTop } = fac((_, z) => (z < 10 ? 10 : 9.4));
+        expect([...lift!.keys()]).toEqual([0, 1, 5]);
+        for (const up of lift!.values()) expect(up).toBeCloseTo(0.6, 1);
+        // never so far that no window has room under the roof
+        for (const up of fac((_, z) => (z < 10 ? 13 : 9.4)).lift!.values()) expect(wallTop - up).toBeGreaterThanOrEqual(2.29);
     });
     it('has no door, garage door or window in the ground where the street climbs along its front', () => {
         // up 1 m over the 10 m of the front wall, from 9 at its left end (the west)
@@ -407,7 +427,31 @@ describe('the garden before it', () => {
     });
 });
 
+/** Lines whose ridge is not the laser's though their refs.md doesn't say why yet. The list only gets shorter. */
+const RIDGE_BY_EYE = new Set(['w1349805997', 'w1156948495', 'w1409340099', 'w1409231336', 'w1409192415']);
+
 describe('every committed line', () => {
+    it('has its roof where the laser measured it, and nobody stands taller than its eaves, on any side', async () => {
+        const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
+        for (const id of readdirSync(root)) {
+            const looks = (await lookLoaders.get(id)?.()) as HouseLooks | undefined;
+            if (!looks || !Object.values(looks).some((l) => l.eaves !== undefined)) continue;
+            const t = (await import(/* @vite-ignore */ `${root}/${id}/tile.gen.json`)) as GenTile, was = new Map(t.buildings.map((b) => [b.id, b]));
+            // (a row, a list item or a paragraph of refs.md that names the house and the laser)
+            const refs = existsSync(`${root}/${id}/refs.md`) ? readFileSync(`${root}/${id}/refs.md`, 'utf8').split(/\n(?=[-|#]|\n)/).filter((p) => /laser/i.test(p)) : [];
+            for (const b of applyLooks(t.buildings, looks, t.terrain[0])) {
+                const l = looks[b.id], o = was.get(b.id)!;
+                if (l?.eaves === undefined) continue;
+                const high = Math.max(...b.footprint.flatMap((p, i) => { const q = b.footprint[(i + 1) % b.footprint.length]!; return [0, 0.25, 0.5, 0.75].map((k) => sampleGrid(t.terrain[0], p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)); }));
+                const gutter = gutterOf(b, l.plain ? OVER_SMALL : OVER_HOME) - high, walls = b.base + b.height - high;
+                if (gutter < 1.7 || walls < 2) bad.push(`${id} ${b.id}: its gutter hangs ${gutter.toFixed(2)} m over the ground on its highest side, its walls are ${walls.toFixed(2)} m`);
+                if (o.heightSource !== 'laser') continue;
+                const off = b.base + b.height + b.roof.height - o.base - o.height - o.roof.height;
+                if (Math.abs(off) > 0.3 && !RIDGE_BY_EYE.has(b.id) && !refs.some((p) => p.includes(b.id))) bad.push(`${id} ${b.id}: its ridge is ${off.toFixed(2)} m off the laser's: take roofHeight away, or say in refs.md why the laser is wrong`);
+            }
+        }
+        expect(bad).toEqual([]);
+    });
     it('names walls the house has, has a door, and its openings are in their walls', async () => {
         const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
         for (const id of readdirSync(root)) {
