@@ -8,7 +8,7 @@ import type { RoofPart } from './wings.ts';
 import { FacadeStyle, bayWidth, type Taken } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
 import { chance, houseLook, type HouseLook } from './house-look.ts';
-import { addRoofWindows } from './house-extras.ts';
+import { addRoofWindows, addSolar, type Busy } from './house-extras.ts';
 import { sideSteps } from './parts/side-steps.ts';
 
 const BRICK = new Color('#8f5f50'), PLASTER = new Color('#c9c4b8'), METAL = new Color('#303235');
@@ -165,9 +165,8 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       const a = s * (main.W + 0.45), lo = Math.min(v, a), hi = Math.max(v, a);
       box(m, fr, u - 0.045, u + 0.045, lo, hi, b.height - 0.36, b.height - 0.27, look.trim);
     }
-    /** the dormers' places along the ridge, and their side */
-    const busy: [number, number][] = [];
-    let busySide = 0;
+    /** the dormers' places */
+    const busy: Busy[] = [];
     // a dormer or two in a storey-and-a-half house's roof
     const dormers = b.dormers ?? (look.type === 'attic' && !b.row && chance(id, 'dormer') < 0.45 ? (len > 12 && chance(id, 'dtwo') < 0.5 ? 2 : 1) : 0);
     if (dormers > 0 && main.h > 2.5 && len > 8) {
@@ -183,15 +182,14 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
       const atDoor = frontis && !two && door0 ? (door0.x - main.cx) * Math.cos(main.angle) + (door0.z - main.cz) * Math.sin(main.angle) - midU : 0;
       const off = Math.abs(atDoor) + hw < len / 2 - 0.5 ? atDoor : 0;
       for (const du of two ? [-len / 5, len / 5] : [off]) {
-        busySide = side;
         if (b.dormer === 'shed' && !frontis) {
           const at = !two && door0 ? b.dormerAt : undefined, half = at ? at.w / 2 : Math.min(two ? len * 0.17 : len * 0.3, 3.2);
           const u = at ? seenAlong(b, main, door0!, at.at) : midU + du;
-          busy.push([u, half]);
+          busy.push({ u, hw: half, side });
           shedDormer(m, fr, main, b.height, u, side, half, look, f.seed, chance(id, `dw${du}`), at?.colour ? new Color(at.colour) : undefined);
           continue;
         }
-        busy.push([midU + du, hw]);
+        busy.push({ u: midU + du, hw, side });
         const inset = frontis ? 0 : 0.35, eave = frontis ? ridge - hw * 0.55 : ridge - 0.75;
         const w = dormer(m, fr, roof, { u: midU + du, side, halfWidth: hw, inset, eave, ridge, over: frontis ? 0.35 : 0.25, front: frontis ? 0.3 : 0.25, colour: look.roof, under: look.trim, wall: look.wall, seed: f.seed });
         const yb = b.height + (inset * main.h) / main.W;
@@ -203,8 +201,9 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
         w.done();
       }
     }
-    const front = b.roofWindows ? frontDoor(b, f) : null;
-    if (front) addRoofWindows(m, b, parts!, front, busy, busySide);
+    const front = b.roofWindows || b.solar ? frontDoor(b, f) : null, solar = front && addSolar(m, b, parts!, front, busy);
+    if (solar) busy.push(solar);
+    if (front) addRoofWindows(m, b, parts!, front, busy);
   }
 
   // the front door: steps, and a roof over them
