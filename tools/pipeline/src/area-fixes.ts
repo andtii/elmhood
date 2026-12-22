@@ -214,7 +214,14 @@ const RED_FENCE = 'Street View, Hantverksgatan (May 2026): dark red wooden fence
 /** The colour of a fence, where it has been seen (a fence without one gets one of three by its id). */
 export const BARRIER_COLOURS: Record<string, { colour: string; seen: string }> = Object.fromEntries(
   ['w1421700844', 'w1421700846', 'w1421700847'].map((id) => [id, { colour: '#7a2a22', seen: RED_FENCE }]));
-export const LAMPS_LEFT_OUT: Record<string, string> = { 'lamp-w388796662:1-0': ROUNDABOUT_LAMPS, 'lamp-w388796663:0-0': ROUNDABOUT_LAMPS, 'lamp-w70376118:0-0': 'it would stand in the turning circle: fix:lamp-rodhakestigen-n is there instead', 'lamp-w70376117:0-0': 'it would stand in the turning circle: fix:lamp-blamesstigen-n is there instead' };
+const FJALLGATAN_LAMPS = 'Street View, Fjällgatan (May 2026): all on the south side, some 25-35 m apart, and one with two arms on the island at its west end';
+const LJUNGVAGEN_LAMPS = 'Street View, Ljungvägen (May 2026): one on the island of each turning place, the east one with two arms, and one on the grass between the three streets';
+export const LAMPS_LEFT_OUT: Record<string, string> = {
+  // (where it was seen by which house each stands: fix:lamp-fjallgatan-1 .. 8)
+  ...Object.fromEntries(['2-1', '3-0', '4-0', '4-1', '4-2', '5-0', '6-0', '6-1', '7-0', '7-1'].map((n) => [`lamp-w70376147:${n}`, FJALLGATAN_LAMPS])), 'lamp-w70376397:0-0': FJALLGATAN_LAMPS,
+  ...Object.fromEntries(['318:1-0', '318:2-0', '287:0-0', '277:2-0'].map((n) => [`lamp-w70376${n}`, LJUNGVAGEN_LAMPS])),
+  'lamp-w388796662:1-0': ROUNDABOUT_LAMPS, 'lamp-w388796663:0-0': ROUNDABOUT_LAMPS, 'lamp-w70376118:0-0': 'it would stand in the turning circle: fix:lamp-rodhakestigen-n is there instead', 'lamp-w70376117:0-0': 'it would stand in the turning circle: fix:lamp-blamesstigen-n is there instead',
+};
 /** The side of its street the lamps stand on, by OSM way, where it was seen: a street without a line gets one by its id. */
 export const LAMP_SIDES: Record<string, { side: 'north' | 'east' | 'south' | 'west'; seen: string }> = {
   w70376127: { side: 'east', seen: 'Street View, Hökstigen (June 2011): five lamps, all on the east side' },
@@ -222,6 +229,9 @@ export const LAMP_SIDES: Record<string, { side: 'north' | 'east' | 'south' | 'we
   w70376126: { side: 'east', seen: 'Street View, Ugglestigen (June 2011): all that could be seen are on the east side' },
   w70376118: { side: 'east', seen: 'Street View, Rödhakestigen (May 2026): all that could be seen are on the east side' },
   w70376117: { side: 'east', seen: 'Street View, Blåmesstigen (May 2026): all that could be seen are on the east side' },
+  w70376147: { side: 'south', seen: FJALLGATAN_LAMPS },
+  w70376277: { side: 'east', seen: 'Street View, Ljungvägen (May 2026): the two that could be seen are on the east side' },
+  w70376383: { side: 'south', seen: 'Street View, Ljungvägen (May 2026): the two that could be seen are on the south side' },
 };
 export type LampFix = { id: string; p: XZ; a: number; h: number; seen: string };
 export const LAMP_FIXES: LampFix[] = [
@@ -233,8 +243,13 @@ export const LAMP_FIXES: LampFix[] = [
   { id: 'fix:lamp-ugglestigen-turning', p: [-1436.2, 1245.8], a: -2.36, h: 6, seen: LAMP_SIDES.w70376126!.seen },
   { id: 'fix:lamp-rodhakestigen-n', p: [-1548.2, 1324], a: -1.41, h: 6, seen: 'Street View, Rödhakestigen (May 2026): at the northern turning circle, between its two houses' },
   { id: 'fix:lamp-rodhakestigen-s', p: [-1575.8, 1482], a: -1.77, h: 6, seen: 'Street View, Rödhakestigen (May 2026): where the hedge ends at the southern turning circle' },
-  { id: 'fix:lamp-blamesstigen-n', p: [-1681.4, 1342.3], a: -1.3, h: 6, seen: 'Street View, Blåmesstigen (May 2026): on the east edge of the northern turning circle, between two drives' },
+  { id: 'fix:lamp-blamesstigen-n', p: [-1683.5, 1335.2], a: -1.3, h: 6, seen: 'Street View, Blåmesstigen (May 2026): on the east edge of the northern turning circle, between two drives' },
   { id: 'fix:lamp-blamesstigen-s', p: [-1699.7, 1481.5], a: -1.83, h: 6, seen: 'Street View, Blåmesstigen (May 2026): on the east edge of the southern turning circle' },
+  ...([[-1258.64, 841.31, -3.04], [-1285.17, 846.68, -2.92], [-1312.21, 853.69, -2.87], [-1345.89, 860.24, -2.98], [-1378.17, 864.99, 3.06], [-1414.82, 862.12, 3.07], [-1436.99, 858.88, 2.99], [-1457.26, 855.8, 2.99]] as const).map(([x, z, a], i): LampFix => ({ id: `fix:lamp-fjallgatan-${i + 1}`, p: [x, z], a, h: 6, seen: FJALLGATAN_LAMPS })),
+  // two arms: two lamps back to back on one spot
+  ...([['fjallgatan', -1482.3, 833.9, FJALLGATAN_LAMPS], ['ljungvagen-e', -1297.5, 955.5, LJUNGVAGEN_LAMPS]] as const).flatMap(([n, x, z, seen]) => [1.57, -1.57].map((a, i): LampFix => ({ id: `fix:lamp-${n}-island-${i + 1}`, p: [x, z], a, h: 6, seen }))),
+  { id: 'fix:lamp-ljungvagen-w-island', p: [-1466.3, 974.5], a: 1.57, h: 6, seen: LJUNGVAGEN_LAMPS },
+  { id: 'fix:lamp-ljungvagen-grass', p: [-1384, 1007.5], a: 0, h: 6, seen: LJUNGVAGEN_LAMPS },
   ...HALLANDSVAGEN_LAMPS,
 ];
 
