@@ -48,7 +48,7 @@ export type CabinSeat = P3 & { fold?: boolean };
 /** Within this of a seat (m) one may sit down on it. */
 export const SEAT_REACH = 1.2;
 /** The free seat nearest `l`, within reach (its index), or -1. `taken`: who sits there already. */
-export function seatNear(p: { seats: readonly CabinSeat[] }, l: P3, taken: ReadonlySet<number>): number {
+export function seatNear(p: { seats: readonly CabinSeat[] }, l: P3, taken: Pick<ReadonlySet<number>, 'has'>): number {
     let best = -1, d = SEAT_REACH;
     p.seats.forEach((st, i) => {
         if (st.fold || taken.has(i) || Math.abs(l.y - st.y) > 0.7) return;

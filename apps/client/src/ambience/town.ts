@@ -106,6 +106,12 @@ export function rareSound(kind: 'v8' | 'whine' | 'putter', d: number, v: number)
     if (kind === 'whine') return { gain: c * 0.16 * f, bright: 500 + v * 90 };
     return kind === 'v8' ? { gain: c * (0.2 + 0.24 * f), bright: 170 + v * 26 } : { gain: c * (0.09 + 0.13 * f), bright: 320 + v * 45 };
 }
+/** A boat `d` m away at `v` m/s: its engine, and the wash along its hull. */
+export const BOAT_EAR = 180;
+export function boatSound(d: number, v: number): { gain: number; bright: number; wash: number; hiss: number } {
+    const c = carry(d, BOAT_EAR), f = Math.min(1, v / 18);
+    return { gain: c * (0.08 + 0.12 * f), bright: 240 + v * 26, wash: c * 0.1 * f, hiss: 500 + v * 45 };
+}
 /** The same for a train at `v` m/s: standing, its fans. */
 export const trainSound = (d: number, v: number) => ({ gain: carry(d, 260) * (0.1 + 0.5 * Math.min(1, v / 30)), bright: 300 + v * 70 });
 

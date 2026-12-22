@@ -67,7 +67,7 @@ import { Lekar } from './games/Lekar.tsx';
 import { LeaveAsk } from './games/Leave.tsx';
 import { Bikes } from './bikes/Bikes.tsx';
 import { BikePrompt } from './bikes/BikePrompt.tsx';
-import { BusPrompt } from './buses/BusPrompt.tsx';
+import { VehiclePrompt } from './vehicles/VehiclePrompt.tsx';
 import { SeatPrompt } from './seats/SeatPrompt.tsx';
 import { NextStop } from './rideview/NextStop.tsx';
 import { HallSeats } from './seats/HallSeats.tsx';
@@ -146,6 +146,7 @@ import { Courses } from './discgolf/course/Courses.tsx';
 import { Linbana } from './paradis/Linbana.tsx';
 import { SelfieCamera, SelfieHud } from './selfie/Selfie.tsx';
 import { Swim } from './swim/Swim.tsx';
+import { Boat } from './boat/Boat.tsx';
 import { SwimHud } from './swim/SwimHud.tsx';
 import { MoosePark } from './wildlife/MoosePark.tsx';
 import { TameHud } from './wildlife/TameHud.tsx';
@@ -272,7 +273,7 @@ const Hud = component(() => () => (
         <BoardPrompt />
         <BoardPicker />
         <TrickBanner />
-        <BusPrompt />
+        <VehiclePrompt />
         <SeatPrompt />
         <NextStop />
         <RidePrompt />
@@ -361,6 +362,7 @@ export const Game = component((ctx) => {
                         <Elljus />
                         <Rinks />
                         <Swim />
+                        <Boat />
                         <Skateparks />
                         <Mtb />
                         <Courses />

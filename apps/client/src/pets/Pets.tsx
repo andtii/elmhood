@@ -17,7 +17,7 @@ import { sameWorld } from '../adventure/wear.ts';
 import { isBlockedId } from '../safety/store.ts';
 import { heightAt } from '../world/terrain.ts';
 import { linbana } from '../paradis/state.ts';
-import { ride as busRide } from '../buses/riding.ts';
+import { ridden } from '../vehicles/rider.ts';
 import { play } from '../games/state.ts';
 import { inTheWay, tableSight } from '../games/sight.ts';
 import { Pool } from '../wildlife/pool.ts';
@@ -78,7 +78,7 @@ export const Pets = component((ctx) => {
             const v = me.velocity;
             o.x = me.position.x; o.y = me.position.y; o.z = me.position.z; o.yaw = me.yaw;
             o.speed = Math.hypot(v.x, v.z); o.emote = emoteOf(me.anim);
-            o.away = playing.has(play.myId) || busRide.key !== '' || !!linbana.ride || waits(me.anim, o.speed);
+            o.away = playing.has(play.myId) || !!ridden() || !!linbana.ride || waits(me.anim, o.speed);
             follow(-1, mine, dt);
         }
         for (const [id, r] of remotes) {

@@ -6,7 +6,6 @@
 //
 // What any vehicle does with its rider (the seat holds them, up, in and out, the camera) is vehicles/rider.ts's, and
 // how the others who ride are drawn vehicles/along.ts's.
-import { signal } from 'sigx';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PerspectiveCamera, Vector3 } from 'three';
 import { clock } from '../physics/loop.ts';
@@ -15,24 +14,24 @@ import { serverNow } from '../net/clock.ts';
 import { standAt } from '../world/terrain.ts';
 import { liveBuses, type BusView } from './Buses.tsx';
 import { BusBodies } from './bodies.ts';
-import { seatPress, seatUi } from '../seats/state.ts';
+import { seatUi } from '../seats/state.ts';
 import { ridesAlong } from '../vehicles/along.ts';
 import { inside, seatNear, toLocal } from '../vehicles/cabin.ts';
-import { camWithin, Rider, type Turn } from '../vehicles/rider.ts';
-import { actions, keepSolid, alightSpot, boardSpot, doorNear, nearestDoor, OPEN, putOff, seatSpot, standSpot, type Action, type BusFrame, type SeatAction } from './board.ts';
+import { camWithin, Rider, rides, type Turn } from '../vehicles/rider.ts';
+import { offer, sayRide, sayTick, vehiclePress, vehicleUi, type Action } from '../vehicles/ui.ts';
+import { actions, keepSolid, alightSpot, boardSpot, doorNear, nearestDoor, OPEN, putOff, seatSpot, standSpot, type BusFrame } from './board.ts';
 import { frameAt, newFrame } from './frame.ts';
 import { endsInTown, nextCall, wayEnd } from './next.ts';
 import { busOffset, busPlan, busTown } from './store.ts';
 import { pastBorder } from '../world/border.ts';
 import { sittersOf } from './interior.ts';
 
-/** What the HUD shows: X's action, Z's, and a line under the banner. */
-export const busUi = signal({ main: '' as Action, riding: false, note: '' });
-/** The prompt's buttons were pressed (until the player's tick takes them). */
-export const busPress = { main: false };
-
 /** The local player's ride: the bus (its run's key), the seat (-1: standing), stop pressed. */
 export const ride = Object.assign(new Rider(), { asked: false });
+rides({
+    kind: 'bus', rider: ride, frame: (key) => liveBuses.get(key)?.frame,
+    next: (key) => { const next = liveBuses.get(key)?.next ?? ''; return next && ride.asked ? `${next} · stannar` : next; },
+});
 
 type Solid = { v: BusView; bodies: BusBodies; f: BusFrame; taken: Set<number> };
 /** The buses that are solid now (those with an inside), and where each is this tick. */
@@ -94,9 +93,6 @@ function leaves(s: Solid): string {
     return p && pastBorder(...wayEnd(p, s.v.run.trip)) ? 'kommunen' : busTown();
 }
 
-let note = 0;
-function say(text: string) { busUi.note = text; note = 4; }
-
 /**
  * One tick of the player's ride, after the world has stepped (player/Player.tsx). `can`: no game,
  * flying, bicycle or jump in the way. Returns true while the player sits: then the seat moves them,
@@ -114,10 +110,9 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
         ride.forget(); ride.asked = false;
     }
     if (s && !ride.key) { ride.key = s.v.key; ride.asked = false; }
-    note = Math.max(0, note - dt);
-    if (!note && busUi.note) busUi.note = '';
+    sayTick(dt);
 
-    let main: Action = '', seat: SeatAction = '';
+    let main: Action = '';
     if (s) {
         const plan = s.v.inside!.plan, open = s.f.standing && s.v.open >= OPEN, ahead = stopAhead(s);
         if (!can) { off(b, s, 'Du kliver av bussen'); return false; }
@@ -128,21 +123,10 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
         }
         toLocal(s.f, feet.x, feet.y, feet.z, p3);
         const near = ride.seat < 0 ? seatNear(plan, p3, s.taken) : -1;
-        ({ main, seat } = actions({ can, inside: true, atDoor: false, open, stopAhead: ahead, asked: ride.asked, seated: ride.seat >= 0, nearSeat: near >= 0 }));
-        if (busPress.main && main === 'off') off(b, s);
-        else if (busPress.main && main === 'stop') { ride.asked = true; s.v.asked = true; say('Stannar vid nästa hållplats'); }
-        // sitting down and getting up are the seats' prompt (Z, a tap: seats/)
-        else if (seatPress.pressed && seat === 'sit' && near >= 0) ride.sit(s, near, yaw);
-        else if (seatPress.pressed && seat === 'up') stand(b, s);
-        else if (ride.seat >= 0 && Math.abs(walk) > 0.5) stand(b, s);       // walking gets you up
-        seatPress.pressed = false;
-        if (ride.seat >= 0) seat = 'up';
-        if (ride.seat >= 0 && ride.key) {
-            ride.hold(b, s, seatSpot(plan, ride.seat), dt, yaw);     // turning with the bus
-            busUi.main = main; busUi.riding = true; seatUi.act = seat;
-            busPress.main = false;
-            return true;
-        }
+        ({ main } = actions({ can, inside: true, atDoor: false, open, stopAhead: ahead, asked: ride.asked, seated: ride.seat >= 0, nearSeat: near >= 0 }));
+        if (vehiclePress.main && main === 'off') { off(b, s); offer('bus', main, true); return false; }
+        if (vehiclePress.main && main === 'stop') { ride.asked = true; s.v.asked = true; sayRide('Stannar vid nästa hållplats'); }
+        if (ride.seats(b, s, near, (i) => seatSpot(plan, i), (i) => standSpot(plan, i), walk, dt, yaw)) { offer('bus', main, true); return true; }
     } else if (can) {
         // outside: at a door of a bus standing at a stop with its doors open?
         for (const o of solid.values()) {
@@ -151,9 +135,9 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
             const d = doorNear(o.v.model.spec, p3);
             if (d < 0) continue;
             // its last stop here: nobody gets on, and whoever stands at the door reads why
-            if (!stopAhead(o)) { if (!endsHere(o)) say(`Bussen lämnar ${leaves(o)}`); continue; }
+            if (!stopAhead(o)) { if (!endsHere(o)) sayRide(`Bussen lämnar ${leaves(o)}`); continue; }
             main = 'on';
-            if (busPress.main) {
+            if (vehiclePress.main) {
                 ride.enter(b, o.v.key, o.f, boardSpot(o.v.model.spec, o.v.inside!.plan, d));
                 ride.asked = false;
                 yaw.set = o.f.yaw + Math.PI / 2;     // facing in, across the bus
@@ -162,19 +146,12 @@ export function busStep(b: PlayerBody, can: boolean, dt: number, walk: number, y
             break;
         }
     }
-    busUi.main = main; busUi.riding = !!s;
-    if (s) seatUi.act = seat;
-    busPress.main = false;
+    offer('bus', main, !!s);
     return false;
 }
 
 function endsHere(s: Solid): boolean {
     return endsInTown(busPlan()!, s.v.run.trip);
-}
-
-/** Up from the seat, into the aisle beside it. */
-function stand(b: PlayerBody, s: Solid) {
-    ride.stand(b, s, standSpot(s.v.inside!.plan, ride.seat));
 }
 
 /** Out through the nearest door, onto the kerb. */
@@ -184,7 +161,7 @@ function off(b: PlayerBody, s: Solid, why = '') {
     ride.leave(b, s, alightSpot(spec, nearestDoor(spec, p3)), standAt);
     s.v.asked = false;
     ride.asked = false;
-    if (why) say(why);
+    if (why) sayRide(why);
 }
 
 /** The third-person camera, kept inside the bus the player rides; true: the player's own figure must be hidden. */
@@ -196,6 +173,7 @@ export function busCam(cam: PerspectiveCamera, target: Vector3): boolean {
 // the others who ride a bus (vehicles/along.ts)
 const NONE: BusView[] = [];
 ridesAlong<BusView>({
+    near: 12,
     all: () => (busPlan() ? liveBuses.values() : NONE),
     cabin: (v) => v.inside?.plan ?? null,
     frame: (v) => v.frame,
@@ -212,7 +190,7 @@ const tf = newFrame();
 /** For the probe and the browser check: the ride, and the buses one could get on or is in. */
 export function busProbe() {
     return {
-        ride: { key: ride.key, seat: ride.seat, asked: ride.asked, yaw: ride.yaw }, ui: { main: busUi.main, seat: seatUi.act, riding: busUi.riding, note: busUi.note },
+        ride: { key: ride.key, seat: ride.seat, asked: ride.asked, yaw: ride.yaw }, ui: { main: vehicleUi.main, seat: seatUi.act, riding: vehicleUi.riding, note: vehicleUi.note },
         solid: [...solid.values()].map((s) => ({ key: s.v.key, x: s.f.x, y: s.f.y, z: s.f.z, yaw: s.f.yaw, v: s.f.v, standing: s.f.standing, open: s.v.open, s: s.f.s, ahead: stopAhead(s), doors: s.v.model.spec.doors, width: s.v.model.spec.width })),
     };
 }

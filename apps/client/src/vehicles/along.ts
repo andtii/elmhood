@@ -7,10 +7,10 @@ import { inside, toLocal, toWorld, type Cabin, type CabinFrame } from './cabin.t
 
 /** How late a sample is, about (ms): the way to the server and back to us (its wait there is taken off: samples.ts). */
 const LATE = 60;
-/** Only a vehicle this near the sample (m, middle to middle) is looked into. */
-const NEAR = 12;
 
 export type Kind<V> = {
+    /** only one with its middle this near the sample (m) is looked into: half its length and some to spare */
+    near: number;
     /** those there are now; none: nothing is worked out */
     all(): Iterable<V>;
     /** the room in one, null: it has none now */
@@ -37,7 +37,7 @@ export function alongVehicle(r: { samples: Sample[] }, now: number, pose: Pose, 
     const [a, b] = around(r.samples, now - delay), from = setsOut(a, b);
     for (const k of kinds) for (const v of k.all()) {
         const p = k.cabin(v), f = k.frame(v);
-        if (!p || Math.hypot(f.x - b.e.x, f.z - b.e.z) > NEAR) continue;
+        if (!p || Math.hypot(f.x - b.e.x, f.z - b.e.z) > k.near) continue;
         tf.yaw = f.yaw; tf.slope = f.slope;
         if (!k.was(v, now - a.t + LATE, tf)) continue;
         toLocal(tf, a.e.x, a.e.y, a.e.z, la);

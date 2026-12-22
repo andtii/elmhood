@@ -7,6 +7,7 @@ import { shoreNear, waterAt } from '../world/light/state.ts';
 import { COLD, REACH, waterTemp } from './rules.ts';
 import { DECK_UP, over, upOn } from './jetty.ts';
 import { BATHS } from './places.ts';
+import { decksAfloat } from '../boat/riding.ts';
 import type { Lake } from './swimmer.ts';
 
 /** The line under the banner: '' none. */
@@ -30,9 +31,11 @@ export const lake: Lake = {
             const to = Math.hypot(j.x - x, j.z - z) < j.len + 3 ? upOn(j, x, z, dx, dz) : null, l = to && waterAt(x, z);
             if (to && l != null) return { x: to[0], y: l + DECK_UP, z: to[1] };
         }
+        for (const { j, top } of decksAfloat()) { const to = upOn(j, x, z, dx, dz); if (to) return { x: to[0], y: top, z: to[1] }; }
         return null;
     },
     over(x, z) {
+        for (const { j, top } of decksAfloat()) if (over(j, x, z)) return top;
         const l = DECKS.some((j) => over(j, x, z)) ? waterAt(x, z) : null;
         return l == null ? null : l + DECK_UP;
     },

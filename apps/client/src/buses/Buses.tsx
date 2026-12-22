@@ -23,7 +23,7 @@ import { BUS, newRide, ride, type Springs } from '../vehicles/ride.ts';
 import { busModels, type BusModel } from './models.ts';
 import { liveryOf } from './livery.ts';
 import { busOffset, busPlan, busDelays, busesDrawn, followBuses, startBuses, BUSES_OFF } from './store.ts';
-import { busUi } from './riding.ts';
+import { ride as myRide } from './riding.ts';
 import { headAt, schedOf, seenAt } from './plan.ts';
 import { frameAt, newFrame, type BusRun } from './frame.ts';
 import { renderTime } from '../physics/loop.ts';
@@ -181,7 +181,7 @@ export const Buses = component((ctx) => {
     useTimedFrame('bussar', () => {
         // the second frame: the first picture is drawn (the lines between the towns come after it: store.ts)
         if (pictures < 2 && ++pictures === 2) busesDrawn();
-        followBuses(me.position.x, me.position.z, busUi.riding);
+        followBuses(me.position.x, me.position.z, myRide.key !== '');
         const p = busPlan();
         if (p !== drawnPlan) {
             // another town's buses (or none while its timetable is on its way): their runs are

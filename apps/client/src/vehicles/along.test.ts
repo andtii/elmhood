@@ -7,6 +7,7 @@ const T = 100_000, zAt = (ms: number) => -10 * (ms - T) / 1000;
 const now = T + 5000;
 let there = true;
 ridesAlong({
+    near: 12,
     all: () => (there ? ['v'] : []),
     cabin: () => ({ floor: 0.5, ceil: 2.6, wall: 1.2, front: -5, rear: 5 }),
     frame: (): CabinFrame => ({ x: 0, y: 0, z: zAt(now), yaw: 0, slope: 0 }),

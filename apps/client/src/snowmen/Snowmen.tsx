@@ -12,7 +12,7 @@ import { FOOT } from '../physics/playerBody.ts';
 import { heightAt } from '../world/terrain.ts';
 import { busy } from '../games/state.ts';
 import { bikeUi } from '../bikes/ui.ts';
-import { ride as busRide } from '../buses/riding.ts';
+import { ridden } from '../vehicles/rider.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { inHall } from '../hall/geom.ts';
 import { aimable, aimAt, AFTER_HIT, ballAt, flight, launch, MISS, snowSeason, touches, type V3 } from './rules.ts';
@@ -70,7 +70,7 @@ export const Snowmen = component((ctx) => {
     function playerNow() {
         feet.x = me.position.x; feet.y = me.position.y - FOOT; feet.z = me.position.z;
         snowmen.aim = aimable({
-            anim: me.anim, bike: bikeUi.riding, bus: busRide.key !== '', game: busy(),
+            anim: me.anim, bike: bikeUi.riding, bus: !!ridden(), game: busy(),
             indoors: knownHalls.some((h) => inHall(h, me.position.x, me.position.y, me.position.z)),
         });
     }
