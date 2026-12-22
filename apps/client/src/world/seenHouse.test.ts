@@ -337,6 +337,14 @@ describe('the garden before it', () => {
         for (const x of [8.2, 9.7, 11.2]) expect(Math.min(...hedges.map((f) => segDist(x, 21.8, f.pts[0]!, f.pts[1]!))), `before it, at ${x}`).toBeGreaterThan(0.15);
         for (const x of [8.2, 9.7, 11.2]) expect(on(x, 22), `the drive at ${x}`).toBe(true);
     });
+    it('has a bush behind the fence, not in it, and leaves it where it was seen when it is clear of it', () => {
+        const bush = (o: number, high: number) => { const { g } = plan({ street: [{ fence: 0.9, m: 26 }, { drive: 'asphalt', m: 4 }], plants: [[5, o, 'bush', high]] }), b = g.things.find((q) => q.kind === 'bush')!; return { b, off: Math.min(...g.fences.filter((q) => q.kind === 'fence' && q.laid).map((q) => segDist(b.x, b.z, q.pts[0]!, q.pts[1]!))) }; };
+        // (the house's front is at z 15)
+        const far = bush(1.5, 1), edge = 1.5 + far.off, large = bush(edge, 1.9);
+        expect(far.b.z).toBeCloseTo(16.5, 3);
+        expect(large.off).toBeGreaterThan(1.3);
+        expect(large.b.z).toBeLessThan(15 + edge);
+    });
     it('takes in the large garage beside the house, when a line says that garage was seen', () => {
         const t = tile(seen({ garden: { street: [{ hedge: 1, m: 16 }, { drive: 'blocks', m: 6 }] } }));
         const by = house({ id: 'w2', kind: 'garage', footprint: [[16.2, 1], [22.2, 1], [22.2, 14], [16.2, 14]], obb: { cx: 19.2, cz: 7.5, angle: Math.PI / 2, len: 13, wid: 6 }, area: 78, roof: { shape: 'flat', height: 0 } });
