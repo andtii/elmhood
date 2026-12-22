@@ -94,7 +94,8 @@ export default component<TileLayerProps>((ctx) => {
 
     // ---- in front of Live!: u along its front from the north-east corner, v out
     const G = new LocalFrame(1658.7, -69.8, Math.atan2(35.7, -40.2), 0), Q = (u: number, v: number): XZ => { const [x, , z] = G.P(u, v, 0); return [x, z]; };
-    for (let u = -8; u < 59; u += 1.75) bollard(b, ...Q(u, 6.75));
+    // (just inside the canopy's posts: the car park's lane runs right along them)
+    for (let u = -8; u < 59; u += 1.75) bollard(b, ...Q(u, 5.7));
     for (const [u, v] of [[1.8, 22], [1.8, 46], [36.2, 18], [36.2, 42], [55, 24], [18.6, 60]]) tallLamp(b, ...Q(u, v), G.angle, lamps);
     signs.add([[18.6, 24], [-16, 22]].flatMap(([u, v]) => billboard(b, ...Q(u, v), G.angle + Math.PI / 2, 4.2, 2)), 1.88, liveBoard);
     for (const [i, u] of [1.8, 18.6, 36.2, 55].entries()) {
