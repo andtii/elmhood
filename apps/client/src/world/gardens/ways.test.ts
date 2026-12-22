@@ -9,7 +9,7 @@ import { cutLine } from '../nature/gaps.ts';
 import { openings, REACH, toStreet, waysOut } from './ways.ts';
 
 const bounds = { minX: 0, maxX: 100, minZ: 0, maxZ: 100 };
-type Part = Partial<Pick<GenTile, 'roads' | 'areas' | 'barriers' | 'rails'>> & { houses?: XZ[][] };
+type Part = Partial<Pick<GenTile, 'roads' | 'areas' | 'barriers' | 'props' | 'rails'>> & { houses?: XZ[][] };
 const site = ({ houses = [], ...o }: Part) => siteOf({ bounds, terrain: [], areas: [], roads: [], rails: [], trees: [], props: [], ...o, buildings: houses.map((footprint, i) => ({ id: `w${i}`, footprint })) } as unknown as GenTile);
 const street = (z: number): GenTile['roads'][0] => ({ edge: 'e', kind: 'residential', width: 6, pts: [[0, z], [100, z]] });
 const box = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -47,6 +47,13 @@ describe('a way out of a garden', () => {
         const gaps = openings([{ strips }], [hedge, { ...hedge, kind: 'guard_rail' }]);
         expect(gaps).toEqual([{ x: 50, z: 66, r: 0.85 }]);
         expect(cutLine(hedge.pts, gaps).map((l) => l.map((p) => Math.round(p[0] * 100) / 100))).toEqual([[0, 49.15], [50.85, 100]]);
+    });
+    it('comes round a lamp right before it', () => {
+        const strips = way({ roads: [street(72)], props: [{ id: 'l', kind: 'lamp', p: [50, 64] }] }) as Strip[], [x, z] = strips.at(-1)!.b;
+        expect(strips.length).toBe(2);
+        expect(z).toBeGreaterThan(68);
+        expect(Math.abs(x - 50)).toBeGreaterThan(1);
+        expect(Math.abs(x - 50)).toBeLessThan(12);
     });
     it('ends at a guard rail, at a hedge along its way, and at the edge of its tile', () => {
         const roads = [street(80)];

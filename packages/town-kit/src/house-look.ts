@@ -79,6 +79,8 @@ export function houseLook(b: GenBuilding): HouseLook {
 
 /** Whether a building is drawn as a home with a garden: details, porch, chimney. */
 export const isHouse = (b: GenBuilding) => facadeStyle(b) === FacadeStyle.House && b.area >= 45 && b.area < 420;
+/** A home with a garden before it, not paving (protocol villaFronts.ts): a house, but a small one by the street is a garage as often, and the paving its drive. */
+export const isVilla = (b: GenBuilding) => isHouse(b) && (b.area >= 75 || !!b.row);
 
 /** The wall two buildings share, at least `min` metres of it: its direction, or null. */
 function sharedWall(a: XZ[], b: XZ[], min: number): XZ | null {

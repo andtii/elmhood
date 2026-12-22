@@ -11,6 +11,8 @@ import type { Garden, Strip } from './plan.ts';
 /** No way goes farther than this beyond its plot (m). */
 export const REACH = 24;
 const STEP = 0.4;
+/** So far to the side a path turns to come round something (radians). */
+const ROUND = [0.2, -0.2, 0.4, -0.4, 0.6, -0.6];
 /** Where no way goes. */
 const SHUT = /^(water|pitch|cemetery|platform|railway)$/;
 /** A way goes through a hedge, a fence or a wall on the map that it meets across (m of it): it has an opening there. */
@@ -56,6 +58,11 @@ export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others
         // (not back through the garden it comes from)
         const bent = u[0] * on[0] + u[1] * on[1] > (s.kind === 'drive' ? 0.5 : 0) ? go(u, REACH) : null;
         if (bent) return [s, { ...s, a: s.b, b: bent }];
+    }
+    // round what stands right before it: a lamp, a tree
+    if (s.kind === 'path') for (const turn of ROUND) {
+        const [c, n] = [Math.cos(turn), Math.sin(turn)], beside = go([on[0] * c - on[1] * n, on[1] * c + on[0] * n], REACH / 2);
+        if (beside) return [s, { ...s, a: s.b, b: beside }];
     }
     return hedge ? 'hedge' : null;
 }

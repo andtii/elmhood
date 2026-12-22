@@ -143,7 +143,13 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         }
         const { minX, maxX, minZ, maxZ } = t.bounds;
         for (const l of [[minX + 0.3, 0, 1, 0], [maxX - 0.3, 0, -1, 0], [0, minZ + 0.3, 0, 1], [0, maxZ - 0.3, 0, -1]]) clip({ x: l[0], z: l[1], nx: l[2], nz: l[3], tag: 'side' });
-        if (ring.length < 3 || ringArea(ring) < b.area + 60 || !inRing(ring, c[0], c[1])) continue;
+        const from: XZ = [door.x + nx * 0.3, door.z + nz * 0.3];
+        /** The first metre out of the door, where the plot has no room for the path: waysOut leads it on to the street. */
+        const step: Strip = { a: from, b: [from[0] + nx, from[1] + nz], w: 1.2, kind: 'path', v: r('path') }, open = !near.inHouse(...step.b) && !near.onPaving(...step.b);
+        if (ring.length < 3 || ringArea(ring) < b.area + 60 || !inRing(ring, c[0], c[1])) {
+            if (open) out.push({ id: b.id, plot: b.footprint, fences: [], strips: [step], things: [] });
+            continue;
+        }
 
         const g: Garden = { id: b.id, plot: ring, fences: [], strips: [], things: [] };
         const inPlot = (x: number, z: number) => inRing(ring, x, z);
@@ -171,8 +177,9 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             return true;
         };
         const gates: { p: XZ; w: number }[] = [];
-        const from: XZ = [door.x + nx * 0.3, door.z + nz * 0.3], to = street && ahead(from, nx, nz, 16);
+        const to = street && ahead(from, nx, nz, 16);
         if (to && clear(from, to, 1) ) { g.strips.push({ a: from, b: to, w: 1.2, kind: 'path', v: r('path') }); gates.push({ p: to, w: 1 }); }
+        else if (open) g.strips.push(step);
         // a drive beside the house, on the side with room, or up to its own garage
         const own = driveway(b, f, door, site), garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
         const spot = own?.port ? [{ x: own.at[0] - nx * 2.8, z: own.at[1] - nz * 2.8, r: 2.6 }] : [];
