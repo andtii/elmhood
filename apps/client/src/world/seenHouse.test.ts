@@ -305,6 +305,18 @@ describe('the garden before it', () => {
         for (let z = 20.5; z < 23; z += 0.5) expect(on(garage, -3.7, z), `before the garage, at ${z}`).toBe(true);
         expect(on(garage, -3.7, 18)).toBe(false);
     });
+    it('goes on past a carport that stands out before the front, as at a terrace, and has the drive in under it', () => {
+        // the house is 14 m wide, the carport stands before its middle, nearly at the street; the line's metres are nearer to what lies left of it
+        const port = house({ id: 'w2', kind: 'carport', footprint: [[8, 15.1], [11.4, 15.1], [11.4, 21.5], [8, 21.5]], obb: { cx: 9.7, cz: 18.3, angle: Math.PI / 2, len: 6.4, wid: 3.4 }, area: 22, roof: { shape: 'flat', height: 0 } });
+        const t = tile(seen({ garage: false, openings: { front: [{ at: 2, w: 1.6, h: 1.1 }, { at: 5, w: 0.9, h: 2, kind: 'door' }] }, garden: { street: [{ hedge: 1, m: 10 }, { drive: 'slabs', m: 3 }, { hedge: 1, m: 3 }] } }));
+        const g = planGardens({ ...t, buildings: [...t.buildings, port] })[0]!, drives = g.strips.filter((q) => q.kind === 'drive'), on = (x: number, z: number) => drives.some((s) => segDist(x, z, s.a, s.b) <= s.w / 2);
+        for (let z = 15.5; z < 23; z += 0.5) expect(on(9.7, z), `under it, at ${z}`).toBe(true);
+        const hedges = g.fences.filter((f) => f.kind === 'hedge');
+        expect(Math.max(...hedges.flatMap((f) => f.pts.map((p) => p[0])))).toBeGreaterThan(13);
+        // (the drive was seen narrower than the carport: no hedge stands before what is left of it)
+        for (const x of [8.2, 9.7, 11.2]) expect(Math.min(...hedges.map((f) => segDist(x, 21.8, f.pts[0]!, f.pts[1]!))), `before it, at ${x}`).toBeGreaterThan(0.15);
+        for (const x of [8.2, 9.7, 11.2]) expect(on(x, 22), `the drive at ${x}`).toBe(true);
+    });
     it('takes in the large garage beside the house, when a line says that garage was seen', () => {
         const t = tile(seen({ garden: { street: [{ hedge: 1, m: 16 }, { drive: 'blocks', m: 6 }] } }));
         const by = house({ id: 'w2', kind: 'garage', footprint: [[16.2, 1], [22.2, 1], [22.2, 14], [16.2, 14]], obb: { cx: 19.2, cz: 7.5, angle: Math.PI / 2, len: 13, wid: 6 }, area: 78, roof: { shape: 'flat', height: 0 } });
