@@ -92,7 +92,7 @@ pnpm news new <slug> --title "…" --text "…" && pnpm news picture <slug> --fr
 pnpm check:scope && pnpm test
 git push -u origin tile/+0_+0
 gh pr create --base main --fill
-#    -> CI runs: lane scope, the news, pnpm test, typecheck, client build, server velt test, and the
+#    -> CI runs: lane scope, the news, pnpm test, typecheck, lint and client build, server velt test, and the
 #       browser check (the built game played in headless Chromium, section 17).
 
 # 4. stay with the pull request until it is merged: watch it and act on every line
@@ -322,7 +322,7 @@ them (section 39).
 | `pnpm build-streets` | Regenerate `town/tiles/*/streets.gen.json` (section 28) |
 | `pnpm build-tile <id>` | Regenerate `town/tiles/<id>/*.gen.json` (deterministic) |
 | `pnpm apply-landforms [<id>...]` | Put new landforms (section 54) on the tiles already built, without the raw data |
-| `pnpm test` | All tests (workspace packages plus `tools/scripts/*.test.ts`) |
+| `pnpm test` | All tests: the client's (`pnpm test:client`), then the other packages' and `tools/scripts/*.test.ts` (`pnpm test:rest`). CI runs them side by side, the client's in two halves (`--shard 1/2`) and the server's in thirds (`tools/scripts/server-tests.ts`) |
 | `pnpm wt new\|list\|remove\|release\|ports` | Worktrees per lane (section 2) |
 | `pnpm claim <id\|core:<area>> --agent <name> [--release] [--note "…"]`, `pnpm claim --list` | Claims on the `claims` branch |
 | `pnpm typecheck` | TypeScript check of the client and the town; then of `tools/` (the pipeline too), where so far only names and imports that aren't there fail and the rest is counted (`node tools/scripts/typecheck-tools.ts --all` lists it) |
@@ -554,8 +554,17 @@ then that thing's own step and build: `pnpm run fetch osm` and `pnpm build-tile`
 ## 17. Browser check (core area `ci`)
 
 Every pull request's CI plays the game in a real browser before it can be released: the `browser
-check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the `ok` check that
-`main` requires needs it.
+check` jobs run `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the `ok` check that
+`main` requires needs them. They are four side by side, each with a part of the steps (`--part 1`..`4`: `PARTS` in
+`tools/scripts/browser-steps.ts`), its own server and browsers: a new step goes in one of them, the shortest.
+
+**A pull request runs only the steps its files need.** `RULES` in `tools/scripts/browser-steps.ts` (pure, tested) is
+the one table: the first line that knows a path says which steps it needs. `pages` and `load` always run; a cabinet's
+own files (`CABINET_FILES`) add `arcade` with that cabinet, what cabinets share adds every cabinet, disc golf, pool and
+the court their steps, news `history`, texts and tests nothing. **Everything runs** for a path no line knows: shared code,
+`packages/`, `server/`, the build's config, the check itself, a tile, a new feature; so does every push to `main`. The log's
+first lines say which steps run and why. A new cabinet gets a line in `CABINET_FILES`, a new game one in `RULES` once
+a step plays it, never before. A game's file that others use too goes in `SHARED` (the test names it).
 
 | What it checks | How |
 |---|---|
@@ -583,9 +592,11 @@ check` job runs `pnpm check:browser` (`tools/scripts/browser-check.ts`), and the
 | bus | opened a little before a town bus leaves its first stop (`?buses=H`): the touch page gets on at its front door ("Stig på"), sits down, rides at least 50 m seated in it, sees it from outside (the eye), where a line names the next stop, and comes back, presses stop and is put off at the next stop, on the ground beside the bus, having heard the bus leave, the stop button's ding, the voice naming the next stop, and the brakes, air and doors at it (section 16) |
 | folk | at a fixed weekday lunch hour: both pages have at least four of the same townsfolk near the square, at the same places at the same server time, and nobody stands inside a building (section 27) |
 | history | the touch page stands in front of Historiken's kiosk in kommunhuset: its button shows, the view opens with every piece of news in the build (the history told afterwards too), "buss" narrows it, a bus piece opens whole and "Ta mig dit" closes the view and jumps the player there (section 41) |
+| arcade | in Lokstallarna the touch page walks up to a machine of each game (`--cabinets dart,algen`: of those): X opens the real cabinet, it loads and draws, in 3D where it has a 3D view, Space starts it, a held key reaches the game, the picture moves, no errors in the console, Esc closes it (section 42) |
 | version | a deploy replaces the files under the touch page (`page.route`: a hand-made building's chunk answered with index.html, `/` with another entry script): the banner "En ny version av spelet finns" shows and meets no other HUD piece at 390 × 844, "Ladda om" brings the player back to the same spot, and with the same entry script (only the network) there is no banner |
 
-- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 12 minutes in CI (the bus step rides a bus to its next stop, about two minutes by the timetable; the check gives up after 20, the job after 25). `--only pages,load,sky,context,walk,solid,players,props,cars,crossing,map,online,identity,chat,hud,events,bike,radio,ambience,mic,folk,match,history,bus,version` runs a part, `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- Locally: `pnpm check:browser` (playwright-core's Chromium: `pnpm exec playwright-core install --only-shell chromium` once). It builds first (`--no-build` skips that), uses its own ports (client 6180 + slot, server 9080 + slot, so it never meets your `pnpm dev`), starts a headless browser per player, and takes about 13 minutes with every step (the bus step rides a bus to its next stop, about two minutes by the timetable), in CI about 5 a job; the check gives up after 20, the job after 25. `--changed origin/main` runs the steps your changes need, `--only load,arcade` those (all: `STEPS` in `browser-steps.ts`), `--headed` shows the browser, `--slow 3` triples every wait on a busy machine.
+- **The town map's picture is most of a client build** (some 30 s of 40), so CI's jobs keep it (`tools/scripts/mapCache.ts`, `.github/actions/map-picture`) under a fingerprint of the tiles, the far blocks and the code it is drawn by. Something new that it reads goes in `mapInputs` there: `mapCache.test.ts` fails until it does. A release draws it anew.
 - CI gets its browser from `tools/scripts/ci-browser.sh`: the cached one is tried first (`browser-starts.ts`), and apt is asked for system libraries only when it doesn't start, for 90 s at most and once more.
 - On a failure the job uploads a `browser-check` artifact: each page's canvas as a PNG, each page's console log, and the server's and preview's output (`browser-check-out/` locally).
 - A `hud` failure names the two pieces and where they are (`FAIL hud: ann at 390 × 844: … .voice.touch (10,52 351×46) overlaps .map-hint (137,58 71×33) by 71×33 px`). A piece is an outermost absolutely positioned, visible element in `.hud` or `.touch` (`apps/client/src/hud/boxes.ts`); `data-hud-free` keeps one out (a tag that follows something in the world).
@@ -1303,7 +1314,7 @@ or `pnpm news small` for a JPEG of your own): the wall and the lists show those 
 - The screens run only while the machines are drawn (above) and not while a game is open: a game is drawn again 24 times a second where the player stands within 9 m of one of its machines or wall screens, 10 within 22 m, 4 farther inside and twice from outside (half as often on a touch screen), its demo player stepping on by the time between. One texture per game (all its machines show the same picture), mipmapped; the panels are drawn again only when a best score changes, the top list twice a second. The tube's lines and mask fade out where they would be finer than a few pixels, so nothing shimmers far off.
 - **The crew** (`crew` in a tile's `arcade.ts`): like the townsfolk, nobody is sent. Who stands where comes from the server clock and the town's hour and weekday (`environment`, section 24), so everyone sees the same bartenders walking round the bar (a visit every 24 s, each in their half), the floor staff going from stop to stop along the hall (50 s each, standing at least 12), the DJ from `from` to `to` o'clock, and guests: each place has its own turns (up to 7 minutes), so they come and go one at a time, about 1 at night, 4 at lunch, 11 in the evening and 16 on a Friday or Saturday evening. Guests wear the townsfolk's looks (coats and scarves off); staff the house's: navy t-shirts at the bar, pink hoodies on the floor, a cap at the decks. What is each client's own: a guest changes only out of the player's sight (or after 90 s), a guest at a machine steps aside for the player who comes to play it, the nearest bartender turns and waves to a player who comes up to the bar. Those standing are solid near the player (`arcade-people` feed, section 13). `?time=21` shows an evening.
 - A new game: a file in `games/` with a `GameDef` (Swedish title, blurb and how to play; original, never a copy of an existing game), added to `index.ts`; `games.test.ts` plays it. A machine plays it by its id.
-- Dev: `window.__arcade` in dev builds (the state, the arcades built, `atlas()` every screen's picture side by side as a data URL, `people()` how many are drawn, `session` the machine open). The top list in dev needs `JOIN_KEY` (section 20); its file is `apps/client/node_modules/.elmhood-scores.json`.
+- Dev: `window.__arcade` in dev builds and with `?probe=1` (on the live site no score is kept or sent then) (the state, the arcades built, `atlas()` every screen's picture side by side as a data URL, `people()` how many are drawn, `session` the machine open). The top list in dev needs `JOIN_KEY` (section 20); its file is `apps/client/node_modules/.elmhood-scores.json`.
 
 ## 43. Music player (core area `music`)
 

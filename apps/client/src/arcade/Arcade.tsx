@@ -17,6 +17,7 @@ import { TOUCH } from '../device.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { machineInReach } from './reach.ts';
+import { PROBE } from '../physics/debug.ts';
 import { arcadePress, arcadeSpot, arcadeUi } from './store.ts';
 import type { Arcade as Hall, ArcadeModule } from './types.ts';
 import type { Scene } from './scene.ts';
@@ -101,7 +102,7 @@ export const Arcade = component((ctx) => {
         st.v++;
     }
 
-    if (import.meta.env.DEV) (window as unknown as { __arcade: unknown }).__arcade = { ui: arcadeUi, built: halls, atlas: () => halls.find((b) => b.scene)?.scene!.screens.sheet().toDataURL(), people: () => halls.find((b) => b.scene)?.scene!.people.count ?? 0 };
+    if (PROBE) (window as unknown as { __arcade: unknown }).__arcade = { ui: arcadeUi, built: halls, atlas: () => halls.find((b) => b.scene)?.scene!.screens.sheet().toDataURL(), people: () => halls.find((b) => b.scene)?.scene!.people.count ?? 0 };
 
     let lookIn = 0;
     useTimedFrame('arcade', (_, dt) => {

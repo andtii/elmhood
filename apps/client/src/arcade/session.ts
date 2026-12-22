@@ -6,6 +6,7 @@
 // Loaded on entry. Only the open machine requests its 3D view and rules.
 import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
+import { PROBE } from '../physics/debug.ts';
 import { CABINETS, type FullScreen, type GameView, type CabinetControls } from './games/cabinets.ts';
 import { pressed, DT, GH, GW, NO_PAD, isSeatGame, type Game, type GameDef, type Pad, type SeatGame } from './games/types.ts';
 import { arcadeLink, arcadeSpot, bests, keepBest } from './store.ts';
@@ -187,7 +188,8 @@ export class Session {
     private gameOver(score: number) {
         this.phase = 'over';
         this.overAt = this.t;
-        if (this.practice) return;
+        // with ?probe=1 on the live site the page hands out the running game (window.__arcade): such a score is nobody's
+        if (this.practice || (PROBE && !import.meta.env.DEV)) return;
         this.record = keepBest(this.id, score, hud.name || 'DU');
         this.place = 0;
         const game = this.game;
