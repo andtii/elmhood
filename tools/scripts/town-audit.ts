@@ -15,6 +15,7 @@ import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { barriersOff } from '../../packages/protocol/src/barriersOff.ts';
+import { pavementsOf, pavementsOn } from '../../packages/protocol/src/pavements.ts';
 import { pathsOn } from '../../packages/protocol/src/pathsOn.ts';
 import { edgeDist, lineDist, outsideDist, segDist } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
@@ -41,8 +42,9 @@ const held = new Map<string, Tile | null>();
 function tileOf(id: string): Tile | null {
     let v = held.get(id);
     if (v !== undefined) return v;
-    const dir = join(TILES, id), t = json<GenTile>(join(dir, 'tile.gen.json'));
-    if (t) {
+    const dir = join(TILES, id), gen = json<GenTile>(join(dir, 'tile.gen.json'));
+    if (gen) {
+        const t = pavementsOf('', gen, DRIVE);
         const hand = new Set(t.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
         const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
         const roads = pathsOn(t, DRIVE);
@@ -136,7 +138,7 @@ function main() {
     const missing = ids.filter((id) => !tileOf(id));
     if (missing.length) { console.error(`audit:town: no tile ${missing.join(', ')}`); process.exit(1); }
     if (only && !(only in KINDS)) { console.error(`audit:town: --kind is one of ${Object.keys(KINDS).join(', ')}`); process.exit(1); }
-    const mine = new Set(ids), edges = json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges;
+    const mine = new Set(ids), edges = pavementsOn('', json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges, DRIVE);
     const faults = ids.flatMap((id) => { const f = auditTile(id); process.stderr.write('.'); return f; });
     process.stderr.write('\n');
 
