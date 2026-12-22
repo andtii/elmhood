@@ -1,6 +1,6 @@
 // Tiny indexed-geometry builder for procedural vegetation and props: positions, normals, uvs and
 // vertex colours (linear), with helpers for tubes, cards, blobs and boxes.
-import { BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Vector3, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, Vector3, SRGBColorSpace } from 'three';
 
 export type V3 = [number, number, number];
 const _c = new Color();
@@ -118,6 +118,13 @@ export class Geo {
         g.computeBoundingSphere();
         return g;
     }
+}
+
+/** The same geometry with its normals in a third of the memory (a hundredth of their length is near enough). */
+export function smallNormals(g: BufferGeometry): BufferGeometry {
+    const n = g.getAttribute('normal'), small = new Int8Array(n.count * 4);   // (four of each: the graphics card reads them by fours)
+    for (let i = 0; i < n.count; i++) for (let k = 0; k < 3; k++) small[i * 4 + k] = Math.round(n.getComponent(i, k) * 127);
+    return g.setAttribute('normal', new BufferAttribute(small, 4, true));
 }
 
 /** A colour by hue, saturation and lightness of the *linear* values, as three takes them: much lighter and paler than the

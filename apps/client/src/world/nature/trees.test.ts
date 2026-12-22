@@ -12,15 +12,16 @@ vi.hoisted(() => {
 });
 import { Vector3, type InstancedMesh } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { buildTrees, fitTrees, sortTrees } from './trees.ts';
+import { fitSeen, sortSeen } from '../asSeen.ts';
+import { buildTrees } from './trees.ts';
 import { SPECIES, speciesModels } from './species.ts';
 import type { TreeInst } from './placement.ts';
 
-describe('sortTrees', () => {
+describe('sortSeen', () => {
     it('has every tree once: the near ones first, then those that throw a shadow, the other coarse ones, the rest', () => {
         const at = new Float32Array(400);
         for (let k = 0; k < 200; k++) at.set([(k * 37) % 250, 0], k * 2);
-        const order = new Uint16Array(200), c = sortTrees(at, 10, 0, order, 45, 130, 110);
+        const order = new Uint16Array(200), c = sortSeen(at, 10, 0, order, 45, 130, 110);
         expect([...order].sort((a, b) => a - b)).toEqual([...Array(200).keys()]);
         [...order].forEach((k, i) => {
             const d = Math.abs(at[k * 2]! - 10);
@@ -38,7 +39,7 @@ describe('buildTrees', () => {
     it('draws each tree just once from wherever one looks, all of them', () => {
         const w = buildTrees(tile, trees)!, crowns = new Set(Object.values(speciesModels()).flatMap((m) => [m.crown, m.midCrown, m.low]));
         for (const eye of [{ x: 20, z: -30 }, { x: 125, z: -125 }, { x: 125, z: -124 }, { x: 900, z: 0 }, { x: 249, z: -249 }]) {
-            fitTrees(eye, true);
+            fitSeen(eye, true);
             const seen: string[] = [];
             w.object.traverse((o) => {
                 const im = o as InstancedMesh;
