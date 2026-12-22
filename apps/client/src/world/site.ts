@@ -59,7 +59,7 @@ export class Site {
     /** What a building's front door goes by: everything that draws the house, its steps or its garden asks with the same, so all mean the same door. */
     door(b: GenBuilding) {
         const { cx, cz } = b.obb, near = this.near(cx, cz, 45), g = this.terrain;
-        return { street: this.street(cx, cz), taken: (x: number, z: number) => near.taken(x, z, b.id), against: (x: number, z: number) => near.against(x, z, b), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
+        return { street: this.street(cx, cz), taken: (x: number, z: number, built?: boolean) => (built ? near.inHouse(x, z, b.id) : near.taken(x, z, b.id)), against: (x: number, z: number) => near.against(x, z, b), groundAt: g && ((x: number, z: number) => sampleGrid(g, x, z)) };
     }
     /** On paving, parking, water, a pitch, in a wood: nobody's lawn (`kinds`: on one of these only). */
     onArea(x: number, z: number, kinds?: RegExp) {

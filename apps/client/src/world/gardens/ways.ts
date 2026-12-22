@@ -92,9 +92,10 @@ export function waysOut(gardens: Garden[], site: Site, bounds: GenTile['bounds']
         g.strips = g.strips.flatMap((s) => {
             if (s.laid) return [s];
             const near = site.near(s.b[0], s.b[1], REACH + 6), way = toStreet(s, near, bounds, others) ?? beside(s).map((n) => toStreet(n, near, bounds, others)).find((n) => n && n !== 'hedge') ?? null;
-            if (way === 'hedge') return [s];
-            if (!way && s.kind === 'drive') g.things = g.things.filter((t) => t.kind !== 'car');
-            return way ?? [];
+            // (a path may end at a hedge: one goes round it; nobody drives there)
+            if (way === 'hedge' && s.kind === 'path') return [s];
+            if ((!way || way === 'hedge') && s.kind === 'drive') g.things = g.things.filter((t) => t.kind !== 'car');
+            return way === 'hedge' ? [] : way ?? [];
         });
         if (!g.strips.length) g.things = g.things.filter((t) => t.kind !== 'mailbox');
     }
