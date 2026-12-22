@@ -52,6 +52,9 @@ test('a lane of another surface begins at the edge of the street it comes to, no
     const from = (z: number) => place([WHOLE, [rect(27, z, 33, 60, 0.07), SURF.slabs]], [lane, ...through]);
     assert.deepEqual(streetFaults(T, from(33), SURF), []);
     assert.deepEqual(kinds(streetFaults(T, from(29), SURF)), ['road-other']);
+    // but for a little of it, which is how the drawing rounds the crossing; the same patch down the street is one
+    const bit = (x: number) => kinds(streetFaults(T, place([WHOLE, [rect(x, 28, x + 3, 32, 0.07), SURF.slabs], [rect(27, 33, 33, 60, 0.07), SURF.slabs]], [lane, ...through]), SURF)).filter((k) => k === 'road-other');
+    assert.deepEqual([bit(28), bit(8)], [[], ['road-other']]);
     // where all that meet end there, whichever is laid whole
     const others = [road({ edge: 'w3:0', pts: [[0, 30], [30, 30]] }), road({ edge: 'w4:0', pts: [[30, 30], [60, 30]] })];
     for (const z of [30, 33]) assert.deepEqual(streetFaults(T, place([WHOLE, [rect(27, z, 33, 60, 0.07), SURF.slabs]], [lane, ...others]), SURF), [], String(z));
@@ -108,6 +111,9 @@ test('a street that dips over a tunnel, not one that dips by itself', () => {
     const [f] = hollows([e], [{ pts: [[50, -30], [50, 30]] }], dip, () => T);
     assert.ok(f!.kind === 'tunnel-hollow' && f!.x === 50 && Math.abs(f!.size - 2) < 1e-9);
     assert.deepEqual(hollows([e], [], dip, () => T), []);
+    // level round a bend, whatever the land beside it does
+    const bend = edge('b:0', 'n0', 'n1', [[20, 0], [50, 0], [50, 30]]);
+    assert.deepEqual(hollows([bend], [{ pts: [[50, -30], [50, 30]] }], (x, z) => (x > 53 || z < -3 ? 104 : 100), () => T), []);
     assert.deepEqual(hollows([{ ...e, h: [1, 1] }], [{ pts: [[50, -30], [50, 30]] }], dip, () => T), []);
 });
 
@@ -174,9 +180,13 @@ test('a path that stops short of the street, one that ends in nothing, one that 
     assert.equal(nowhere(alone, { led: () => true }), 0);
     assert.equal(nowhere(alone, { yard: () => true }), 1);
     assert.equal(nowhere({ ...alone, drivable: true }, { yard: () => true }), 0);
-    // a nameless one out on open land ends there; one with a name, or with a house by its end, had somewhere to go
+    // a nameless service road ends where it was laid to; a street, or one with a name, had somewhere to go
     const road = { ...alone, drivable: true, kind: 'service' };
-    assert.deepEqual([nowhere(road, {}), nowhere(road, { goal: () => 20 }), nowhere({ ...road, name: 'Storgatan' }, {}), nowhere({ ...road, kind: 'residential' }, {})], [0, 1, 1, 1]);
+    assert.deepEqual([nowhere(road, {}), nowhere(road, { goal: () => 20 }), nowhere({ ...road, name: 'Storgatan' }, {}), nowhere({ ...road, kind: 'residential' }, {})], [0, 0, 1, 1]);
+    // a scrap of the map's, and a street's own corner beside it
+    assert.equal(nowhere({ ...alone, pts: [[50, 31], [50, 30]] }, {}), 0);
+    const corner = (name: string) => endFaults([edge('s:0', 'n0', 'n1', [[0, 0], [100, 0]], { name: 'Storgatan' }), edge('s:1', 'n4', 'n2', [[50, 12], [50, 7]], { name })], { goal: () => 100, wild: () => false, known: (p) => p[1] > 2 && p[1] < 10, paved: () => false }, () => T).length;
+    assert.deepEqual([corner('Storgatan'), corner('Lillgatan')], [0, 1]);
 });
 
 test('how far a garden\'s path is from what it leads to', () => {

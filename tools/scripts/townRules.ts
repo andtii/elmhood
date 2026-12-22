@@ -167,6 +167,8 @@ export class Plan {
     readonly house: Uint16Array;
     /** car parks: asphalt, whatever runs through them */
     readonly parking: Uint8Array;
+    /** where streets of different material meet, and how far round it either may lie: the one that goes on is whole there (world/ground/kinds.ts) */
+    readonly meets: { p: XZ; r: number }[] = [];
     readonly r: Raster;
     readonly roads: readonly Road[];
     constructor(r: Raster, roads: readonly Road[], houses: readonly { footprint: XZ[]; holes?: XZ[][] }[], isDrive: (kind: string) => boolean, builtUp: (p: XZ) => boolean, parking: readonly { ring: XZ[]; holes?: XZ[][] }[] = [], strips: readonly { ring: XZ[]; holes?: XZ[][]; road?: string }[] = []) {
@@ -176,6 +178,7 @@ export class Plan {
         // where a street ends at others that go on, they are whole and it begins at their edge: there it is not the one that counts
         const flat = roads.filter((e) => isDrive(e.kind) && !e.h && !e.bridge && !e.tunnel && e.pts.length > 1), ends = new Map<string, Road[]>(), key = (p: XZ) => p.map((v) => Math.round(v * 10)).join();
         for (const e of flat) for (const p of [e.pts[0]!, e.pts[e.pts.length - 1]!]) ends.set(key(p), [...(ends.get(key(p)) ?? []), e]);
+        for (const at of ends.values()) if (new Set(at.map((e) => stuffOf(e.surface))).size > 1) { const [e] = at as [Road], p = [e.pts[0]!, e.pts[e.pts.length - 1]!].find((q) => ends.get(key(q)) === at)!; this.meets.push({ p, r: 1.5 * Math.max(...at.map((o) => o.width)) }); }
         const same = (a: Road, b: Road) => stuffOf(a.surface) === stuffOf(b.surface) && (a.edge.split(':')[0] === b.edge.split(':')[0] || (!!a.name && a.name === b.name));
         /** where it ends so, and how far in from there the others may reach */
         const mouths = (e: Road) => [e.pts[0]!, e.pts[e.pts.length - 1]!].flatMap((p) => {
@@ -240,6 +243,8 @@ export const boxOf = (ring: readonly XZ[]): [number, number, number, number] => 
 /** What each drawn surface counts as (its number: surf.ts). Paint, kerbs and islands are neither. */
 export type SurfNames = { asphalt: number; slabs: number; gravel: number; setts: number; grass: number };
 
+/** A patch of another street's material no bigger than this (m2) where they meet is that street, whole through the crossing. */
+const CROSSING = 15;
 /** Ground and other surfaces in the roadways and pavements, by what is drawn on them. */
 export function streetFaults(tile: string, plan: Plan, surf: SurfNames): Fault[] {
     const { r } = plan, out: Fault[] = [], made: Record<Stuff, number[]> = { asphalt: [surf.asphalt], gravel: [surf.gravel], stone: [surf.slabs, surf.setts] };
@@ -247,15 +252,16 @@ export function streetFaults(tile: string, plan: Plan, surf: SurfNames): Fault[]
     // (a tunnel's roof is drawn as grass)
     const bare = (k: number) => r.shows[k] === BARE || r.shows[k] === SURFACE + surf.grass, through = (k: number) => r.through[k] || r.shows[k] !== BARE;
     const free = (k: number) => !plan.graded[k] && !plan.house[k];
-    const report = (kind: Kind, least: number, is: (k: number) => boolean, what: (k: number) => string) => {
-        for (const p of r.patches(is)) if (r.m2(p) >= least) { const [x, z] = r.heart(p); out.push({ kind, tile, x, z, size: r.m2(p), what: what(r.at(x, z)), out: plan.way(r.at(x, z)) }); }
+    const report = (kind: Kind, least: number, is: (k: number) => boolean, what: (k: number) => string, right?: (at: XZ, m2: number) => boolean) => {
+        for (const p of r.patches(is)) if (r.m2(p) >= least) { const [x, z] = r.heart(p); if (right?.([x, z], r.m2(p))) continue; out.push({ kind, tile, x, z, size: r.m2(p), what: what(r.at(x, z)), out: plan.way(r.at(x, z)) }); }
     };
     const road = (k: number) => plan.roads[plan.road[k]! - 1]!;
     // (along the wall of a house the map has in the street there is a kerb and a strip of ground: world/ground/housesIn.ts)
     const byWall = (k: number) => { for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (plan.house[k + j * r.n + i]) return true; return false; };
     report('road-ground', 1, (k) => bare(k) && free(k) && !byWall(k) && plan.deep(plan.road, k), (k) => `${through(k) ? 'the ground comes up through' : 'ground in'} ${nameOf(road(k))}`);
     report('road-other', 3, (k) => { const s = drawn.get(r.shows[k]!); return !!s && free(k) && plan.deep(plan.road, k) && !(plan.parking[k] && s === 'asphalt') && !(plan.laid[k]! & (1 << STUFFS.indexOf(s))); },
-        (k) => `${drawn.get(r.shows[k]!)} in ${nameOf(road(k))}, which is ${stuffOf(road(k).surface)}`);
+        (k) => `${drawn.get(r.shows[k]!)} in ${nameOf(road(k))}, which is ${stuffOf(road(k).surface)}`,
+        (at, m2) => m2 < CROSSING && plan.meets.some(({ p, r }) => Math.hypot(at[0] - p[0], at[1] - p[1]) < r));
     report('pavement-ground', 1.5, (k) => (bare(k) || r.shows[k] === SURFACE + surf.gravel) && free(k) && !!plan.pavement[k], (k) => `${!bare(k) ? 'gravel in' : through(k) ? 'the ground comes up through' : 'ground in'} a pavement`);
     // the seam between two kinds of roadway, or of one and a car park, in a stair: corners of whole metres, one after the
     // other (a straight seam at a slant has steps of a square of the raster only, and a street's straight end two corners)
@@ -358,14 +364,13 @@ export function hollows(edges: readonly Edge[], graded: readonly { pts: XZ[] }[]
         const near = graded.filter((g) => e.pts.some((p, i) => i > 0 && g.pts.some((q, j) => j > 0 && segSegDist(e.pts[i - 1]!, p, g.pts[j - 1]!, q) < 2 * SPAN)));
         if (!near.length) continue;
         let worst = 0, spot: XZ = e.pts[0]!;
-        for (let i = 1; i < e.pts.length; i++) {
-            const [a, b] = [e.pts[i - 1]!, e.pts[i]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / (l || 1), uz = (b[1] - a[1]) / (l || 1);
-            for (let s = 0; s < l; s += 2) {
-                const x = a[0] + ux * s, z = a[1] + uz * s;
-                if (!near.some((g) => lineDist(g.pts, x, z) < 2 * SPAN)) continue;
-                const dip = (ground(x - ux * SPAN, z - uz * SPAN) + ground(x + ux * SPAN, z + uz * SPAN)) / 2 - ground(x, z);
-                if (dip > worst) { worst = dip; spot = [x, z]; }
-            }
+        // (along the street itself, round its bends: beside it and past its ends the land may lie as it likes)
+        const spots = along(e.pts, 2, false), n = Math.round(SPAN / 2);
+        for (let i = n; i < spots.length - n; i++) {
+            const [x, z] = spots[i]!;
+            if (!near.some((g) => lineDist(g.pts, x, z) < 2 * SPAN)) continue;
+            const dip = (ground(...spots[i - n]!) + ground(...spots[i + n]!)) / 2 - ground(x, z);
+            if (dip > worst) { worst = dip; spot = [x, z]; }
         }
         if (worst > HOLLOW) out.push({ kind: 'tunnel-hollow', tile: tileOf(spot), x: spot[0], z: spot[1], size: worst, what: `${nameOf(e)} dips ${worst.toFixed(1)} m` });
     }
@@ -429,12 +434,12 @@ export function overPaths(tile: string, bounds: { minX: number; maxX: number; mi
 
 export type House = { id: string; kind: string; address?: string; name?: string; footprint: XZ[]; base: number; ground?: number; foot?: number };
 export const called = (b: House) => b.name ?? b.address ?? `${b.kind === 'yes' ? 'building' : b.kind} ${b.id}`;
-/** Roofs on posts: one walks and drives under them. */
-export const isOpen = (b: { kind: string }) => b.kind === 'roof' || b.kind === 'carport';
+/** Roofs on posts: one walks and drives under them; and the trolley shelters, which stand among a car park's bays. */
+export const isOpen = (b: { kind: string }) => b.kind === 'roof' || b.kind === 'carport' || b.kind === 'trolleys';
 
-/** The spots along a ring, `step` m apart. */
-export function along(ring: readonly XZ[], step: number): XZ[] {
-    return ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n }, (_, k): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+/** The spots along a ring, `step` m apart at most (`round`: false: along a line). */
+export function along(ring: readonly XZ[], step: number, round = true): XZ[] {
+    return (round ? ring : ring.slice(0, -1)).flatMap((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n }, (_, k): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
 }
 
 /** So much ground (m) over the floor is too much: where nobody has said how the house stands; and where its floor is laid by the ground in
@@ -526,19 +531,20 @@ export function doorFaults(tile: string, b: House, middle: XZ, door: Door | null
 
 /** No fault when a way ends this near what one goes to (m); a road's yard may be this wide. */
 const THERE = 4, YARD = 15;
-/** A nameless road out on open land, with nothing one goes to this near (m), ends there as one in a field does: at a clearing, a gate, a stack of timber. */
-const OUT = 40;
+/** A way no longer than this (m) is a scrap of the map's; and so long a stub of a street, by the street itself, is its corner. */
+const BIT = 1.5, STUB = 10;
 /** Beyond this (m) a way that stops isn't on its way to the next one. */
 const SHORT = 8;
 /** Ways that stop before the next one, or in nothing. `goal`: how far it is to something one goes to (a building, a car park, a pitch, water);
  *  `wild`: woods and fields, where a path may just end; `known`: there is a tile there; `led`: it is drawn on from there;
- *  `yard`: a works' or shop's ground, which is where a road to it ends. */
+ *  `yard`: a works' or shop's ground, which is where a road to it ends. A nameless service road or track ends where whoever laid it was going:
+ *  at a clearing, a gate, a stack of timber, a back yard. */
 export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wild(p: XZ): boolean; known(p: XZ): boolean; paved(e: Edge): boolean; led?(e: Edge, p: XZ): boolean; yard?(p: XZ): boolean }, tileOf: (p: XZ) => string): Fault[] {
     const deg = new Map<string, number>(), out: Fault[] = [];
     for (const e of edges) for (const n of [e.from, e.to]) deg.set(n, (deg.get(n) ?? 0) + 1);
     const boxes = edges.map((e) => boxOf(e.pts));
     for (const e of edges) for (const [node, p] of [[e.from, e.pts[0]!], [e.to, e.pts[e.pts.length - 1]!]] as const) {
-        if (deg.get(node) !== 1 || e.tunnel || e.bridge || !at.known(p) || at.led?.(e, p) || at.goal(p) < (e.drivable ? YARD : THERE)) continue;
+        if (deg.get(node) !== 1 || e.tunnel || e.bridge || !at.known(p) || at.led?.(e, p) || lengthOf(e.pts) < BIT || at.goal(p) < (e.drivable ? YARD : THERE)) continue;
         let gap = Infinity, to: Edge | null = null;
         edges.forEach((o, i) => {
             const b = boxes[i]!, r = SHORT + o.width / 2 + 3;
@@ -547,8 +553,9 @@ export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wil
             if (d < gap) { gap = d; to = o; }
         });
         if (gap < 0.6) continue;
+        if (gap < SHORT && e.name && e.name === to!.name && lengthOf(e.pts) < STUB) continue;
         if (gap < SHORT) out.push({ kind: 'path-short', tile: tileOf(p), x: p[0], z: p[1], size: gap, what: `a ${e.kind} stops ${gap.toFixed(1)} m short of ${nameOf(to!)}` });
-        else if (!at.wild(p) && !(e.drivable && (at.yard?.(p) || (!e.name && /^(service|track)$/.test(e.kind) && at.goal(p) > OUT)))) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
+        else if (!at.wild(p) && !(e.drivable && (at.yard?.(p) || (!e.name && /^(service|track)$/.test(e.kind))))) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
     }
     return out;
 }

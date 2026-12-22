@@ -29,6 +29,7 @@ import { OVER } from '../../apps/client/src/world/ground/tops.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
 import { frontsOf, withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { stepsUp } from '../../apps/client/src/world/handSteps.ts';
+import { RIGHT, isRight } from './auditRight.ts';
 import { Heights } from '../../apps/client/src/world/triangles.ts';
 import { YARD } from '../../apps/client/src/world/gardens/ways.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
@@ -122,7 +123,8 @@ function auditTile(id: string, work = made(id), built?: Awaited<ReturnType<typeo
     const at = (x: number, z: number) => { const y = ground(x, z); return Number.isNaN(y) ? sampleGrid(t.terrain[0]!, x, z) : y; };
     out.push(...overlapFaults(id, plan, t.buildings, (s) => DRIVEN.some((q) => s === SURFACE + q)));
     for (const b of t.buildings) {
-        out.push(...standingFaults(id, b, at, hand.has(b.id) ? Infinity : SINK));
+        // (a hand-made one has its floor where it draws it: its doors and walls tell, madeRules.ts)
+        if (!hand.has(b.id)) out.push(...standingFaults(id, b, at, SINK));
         if (!hand.has(b.id) && isHouse(b)) out.push(...windowsOf(id, b, site));
         if (!hand.has(b.id)) out.push(...buriedOf(id, b, at));
         if (!hand.has(b.id)) out.push(...doorOf(id, b, site, at, work.surface && { position: work.surface.attributes.position!.array, index: work.surface.index! }, t));
@@ -182,6 +184,8 @@ function buriedOf(id: string, b: GenBuilding, at: (x: number, z: number) => numb
     });
 }
 
+/** Is there a path right by (x, z)? A door that opens on one is where it should be, whichever way the street lies. */
+const walked = (t: GenTile, [x, z]: XZ) => t.roads.some((r) => !DRIVE.has(r.kind) && r.pts.length > 1 && lineDist(r.pts, x, z) < r.width / 2 + 3);
 /** The front door of a generated building where the client draws it (world/tileWork.ts), and what is before it. */
 function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at: (x: number, z: number) => number, street: { position: ArrayLike<number>; index: ArrayLike<number> } | null, t: GenTile): Fault[] {
     const { cx, cz } = b.obb, near = site.near(cx, cz, 45), how = site.door(b), house = isHouse(b);
@@ -203,7 +207,7 @@ function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at:
     const [wx, wz] = out(1), fence = (t.barriers ?? []).find((q) => lineDist(q.pts, wx, wz) < 0.8);
     const wall = near.inHouse(...out(0.8), b.id) ? 'another building' : fence ? `a ${fence.kind}` : near.onRoad(...out(0.6), 0, false) ? 'a roadway' : undefined;
     // where the door was seen in life is no fault (looks.ts); else it looks to the street the house does (`how`: a corner's door has another nearer); where the land falls to that one it is on the level side, as it was made to be
-    const seen = b.front !== undefined || !!b.openings, flat = facade({ groundAt: undefined }), e = flat && frontDoor(b, flat), turned = !!e && Math.hypot(e.x - d.x, e.z - d.z) > 1;
+    const seen = b.front !== undefined || !!b.openings || walked(t, out(1.5)), flat = facade({ groundAt: undefined }), e = flat && frontDoor(b, flat), turned = !!e && Math.hypot(e.x - d.x, e.z - d.z) > 1;
     return doorFaults(id, b, [cx, cz], d, { sill, before, street: seen || turned ? undefined : how.street, wall });
 }
 
@@ -258,10 +262,12 @@ function printAlike(ids: readonly string[]) {
 }
 
 /** What goes by the whole town's streets, and houses that look the same. */
-function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Fault[]) {
+function townFaults(ids: readonly string[], edges: readonly Edge[], faults: Fault[], comes: ReadonlyMap<string, readonly XZ[]>) {
     const near = <T>(id: string, f: (t: GenTile, streets?: StreetData) => T[]): T[] => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => { const t = tileOf(tileId(x + i, y + j)); return t ? f(t.t, t.streets) : []; })); };
     const graded = ids.flatMap((id) => tileOf(id)!.t.roads as Road[]).filter((e) => (e.h || e.tunnel) && !e.bridge && e.pts.length > 1);
     const goal = ([x, z]: XZ) => Math.min(Infinity, ...near(idAt([x, z]), (t, streets) => [
+        // (a home's path or drive begins there, or the tile has something of its own: a turntable)
+        ...(comes.get(t.id) ?? []).map((p) => Math.hypot(p[0] - x, p[1] - z)),
         // (a car park the map has not, but whose bays are painted)
         ...(streets?.bays ?? []).flatMap((r) => r.at.map(([a, b]) => Math.max(0, Math.hypot(a - x, b - z) - 3))),
         ...t.buildings.filter((b) => Math.abs(b.obb.cx - x) < 80 && Math.abs(b.obb.cz - z) < 80).map((b) => outsideDist(b.footprint, x, z)),
@@ -300,17 +306,23 @@ async function main() {
     if (flag('alike')) return printAlike(ids);
     const mine = new Set(ids), edges = pavementsOn('', json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges, DRIVE);
     const gardensOnly = flag('gardens'), faults: Fault[] = [], shop = gardensOnly ? null : await openWorkshop();
+    /** where the homes' ways end, and what the tiles have put on the ground */
+    const comes = new Map<string, XZ[]>();
     for (const id of ids) {
         if (!shop) faults.push(...auditGardens(id));
-        else { const work = made(id); faults.push(...auditTile(id, work, await builtBy(shop, id, work))); }
+        else {
+            const work = made(id), built = await builtBy(shop, id, work);
+            faults.push(...auditTile(id, work, built));
+            comes.set(id, [...work.gardens.flatMap((g) => g.strips.flatMap((s) => [s.a, s.b])), ...built.things.flatMap(piecesOf).map((p): XZ => [p.at[0]!, p.at[2]!])]);
+        }
         process.stderr.write('.');
     }
     await shop?.close();
     process.stderr.write('\n');
 
-    if (!gardensOnly) townFaults(ids, edges, faults);
+    if (!gardensOnly) townFaults(ids, edges, faults, comes);
 
-    const list = joined(faults.filter((f) => mine.has(f.tile) && (!only || f.kind === only)), 1).map((f) => {
+    const list = joined(faults.filter((f) => mine.has(f.tile) && !isRight(f) && (!only || f.kind === only)), 1).map((f) => {
         const [tile, x, z] = [tileOf(f.tile)!.t, f.x, f.z], site = siteOf(tile).near(x, z, 70), from = site.street(x, z);
         const d = from ? Math.hypot(from[0] - x, from[1] - z) : 60;
         return { ...f, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, size: Math.round(f.size * 10) / 10, score: Math.round(seen(f, d) * 10) / 10, part: partOf(f.tile), pos: posOf(x, z, f.out ?? (from && d > 1 ? [(from[0] - x) / d, (from[1] - z) / d] : undefined)) };
@@ -318,7 +330,7 @@ async function main() {
 
     const parts = [...new Set(ids.map(partOf))], kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !only || k === only);
     const n = (k: Kind, p?: string) => list.filter((f) => f.kind === k && (!p || f.part === p)).length;
-    console.log(`${list.length} faults in ${ids.length} tiles\n`);
+    console.log(`${list.length} faults in ${ids.length} tiles (and ${RIGHT.length} places looked at and right as they are: auditRight.ts)\n`);
     console.log(`| Kind | What | All | ${parts.join(' | ')} |\n|---|---|--:|${parts.map(() => '--:').join('|')}|`);
     for (const k of kinds) if (n(k)) console.log(`| ${k} | ${KINDS[k].what} | ${n(k)} | ${parts.map((p) => n(k, p)).join(' | ')} |`);
     const top = Number(opt('top') ?? 30), spots = places(list);
