@@ -1,6 +1,7 @@
 // Facade styles: which procedural facade (windows, doors, cladding) the building shader draws.
 import type { GenBuilding, XZ } from './types.ts';
 import { hashString } from '../../protocol/src/hash.ts';
+import { segsCross } from '../../protocol/src/segment.ts';
 
 export const FacadeStyle = {
   /** plain vertex colour: roofs, soffits, ceilings */
@@ -87,13 +88,18 @@ export const bayWidth = (style: number): number => {
   return s === FacadeStyle.Apartments ? 2.7 : s === FacadeStyle.Shop ? 2.8 : s === FacadeStyle.Industrial ? 6 : s === FacadeStyle.Church ? 4 : s === FacadeStyle.Office ? 3.2 : s === FacadeStyle.Garage || s === FacadeStyle.Shed ? 3.5 : 3;
 };
 
+/** Where along its wall a front door may stand (parts of its length). */
+export const DOOR_AT = [0.35, 0.5, 0.65] as const;
+
 /** Steps up to a door are no trouble below this (m). */
 const STEEP = 1.2;
 
 /**
  * Index of the footprint edge that gets the front door: the edge facing `street` (if given),
  * weighted by length, otherwise the longest edge. -1 if no edge is long enough. `taken`: whether
- * something else stands at a point outside, so no door can open there. `drop`: how far the ground
+ * something else stands at a point outside, so no door can open there (buildingFacade puts it where
+ * the wall is free). A wall that sees the street only through the building's other wing (across its own
+ * yard) counts as one that doesn't face it. `drop`: how far the ground
  * there lies under the floor (m): a door STEEP or more over it goes on another wall if it can.
  */
 export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number) => boolean, drop?: (x: number, z: number) => number): number {
@@ -108,15 +114,23 @@ export function doorEdge(ring: XZ[], street?: XZ, taken?: (x: number, z: number)
     if (len < 2.2) continue;
     let score = len;
     const ox = (dz * s) / len, oz = (-dx * s) / len; // outward unit normal
-    if (taken && [0.35, 0.5, 0.65].some((t) => taken(ax + dx * t + ox * 0.8, az + dz * t + oz * 0.8))) continue;
+    const shut = taken ? DOOR_AT.filter((t) => taken(ax + dx * t + ox * 0.8, az + dz * t + oz * 0.8)).length : 0;
+    if (shut === DOOR_AT.length) continue;
     if (street) {
       let tx = street[0] - (ax + bx) / 2, tz = street[1] - (az + bz) / 2;
       const tl = Math.hypot(tx, tz) || 1;
       tx /= tl; tz /= tl;
-      score = (ox * tx + oz * tz) * 10 + Math.min(len, 12) * 0.25;
+      let facing = ox * tx + oz * tz;
+      if (facing > 0) {
+        const from: XZ = [(ax + bx) / 2 + ox * 0.1, (az + bz) / 2 + oz * 0.1];
+        if (ring.some((p, k) => k !== i && segsCross(from, street, p, ring[(k + 1) % ring.length]!))) facing = -0.5;
+      }
+      // (of two walls that face it alike, the one nearer to it)
+      score = facing * 10 + Math.min(len, 12) * 0.25 - tl * 0.05;
     }
+    score -= shut * 2;
     // a metre over STEEP costs more than facing sideways to the street, a metre and a half more than turning away from it
-    if (drop) score -= 15 * Math.max(0, Math.max(...[0.35, 0.5, 0.65].map((t) => drop(ax + dx * t + ox, az + dz * t + oz))) - STEEP);
+    if (drop) score -= 15 * Math.max(0, Math.max(...DOOR_AT.map((t) => drop(ax + dx * t + ox, az + dz * t + oz))) - STEEP);
     if (score > bestScore) { bestScore = score; best = i; }
   }
   return best;
