@@ -344,8 +344,13 @@ export const Pool = component((ctx) => {
         for (const b of POOL_BOARDS) {
             const t = tableHere(b), d = Math.hypot(t.x - px, t.z - pz), have = built.get(b.id);
             if (!have && d < NEAR) built.set(b.id, build(b));
-            // (far off, or its hall's tile has come and its floor isn't where it was written: built anew)
-            else if (have && (d > FAR || have.t.y !== t.y)) drop(b.id, have);
+            else if (have && d > FAR) drop(b.id, have);
+            else if (have && have.t.y !== t.y) {
+                // A late hall floor must not leave a frame with no table. That
+                // would put the cue down while the player is already aiming.
+                drop(b.id, have);
+                built.set(b.id, build(b));
+            }
         }
         const card = poolCard.card;
         // The server can already know who won while the last ball is rolling.
