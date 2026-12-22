@@ -1,6 +1,6 @@
 // The brick terraces between Knutsgatan and Södra Esplanaden: low houses of red brick under brown
 // tiles, white gable edges, yellow eaves and posts, plain brick gables to the streets.
-import { awning, bigDoor, downpipe, frameBox, glaze } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, awning, bigDoor, downpipe, footprintUV, frameBox, glaze, type GenBuilding } from '@elmhood/town-kit';
 import { col, gableOver, spread, type Site } from './kit.tsx';
 
 const BRICK = col('#9c604c'), FOOT = col('#97938b'), WHITE = col('#eeebe2'), YELLOW = col('#d9b25f'), TILE = col('#4c3a33'), DOOR = col('#7a5232'), FLOOR = col('#5b5c5e'), STONE = col('#a39f96'), CLOTH = col('#c9a24e');
@@ -49,6 +49,12 @@ export function terrace(s: Site, front: 1 | -1) {
     }
 }
 
+/** A carport's posts along its open side. */
+function posts(u0: number, u1: number) {
+    const n = Math.round((u1 - u0) / 2.8);
+    return Array.from({ length: n - 1 }, (_, i) => u0 + ((u1 - u0) * (i + 1)) / n);
+}
+
 /** A carport between brick gables; `open`: the side the cars drive in from. */
 export function carport(s: Site, open: 1 | -1) {
     const { u0, u1, v0, v1 } = shell(s);
@@ -70,8 +76,19 @@ export function carport(s: Site, open: 1 | -1) {
     m.quad(p(u0, v0, FL - 0.2), p(u1, v0, FL - 0.2), p(u1, v1, FL - 0.2), p(u0, v1, FL - 0.2), FLOOR, [0, 1, 0]);
     m.quad(p(u0, v0, EAVE), p(u1, v0, EAVE), p(u1, v1, EAVE), p(u0, v1, EAVE), YELLOW, [0, -1, 0]);
     frameBox(m, f, u0, u1, mouth - 0.12, mouth + 0.12, EAVE - 0.5, EAVE - 0.1, YELLOW);
-    const n = Math.round((u1 - u0) / 2.8);
-    for (let i = 1; i < n; i++) { const u = u0 + ((u1 - u0) * i) / n; frameBox(m, f, u - 0.09, u + 0.09, mouth - 0.09, mouth + 0.09, s.low, EAVE - 0.4, YELLOW); }
+    for (const u of posts(u0, u1)) frameBox(m, f, u - 0.09, u + 0.09, mouth - 0.09, mouth + 0.09, s.low, EAVE - 0.4, YELLOW);
+}
+
+/** What of a carport is solid: the back, the ends, the posts and the roof. */
+export function carportSolid(g: GenBuilding, open: 1 | -1) {
+    const m = new MeshBuilder(), f = LocalFrame.of(g), ring = footprintUV(g), us = ring.map((p) => p[0]), vs = ring.map((p) => p[1]);
+    const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs), low = (g.ground ?? g.base) - g.base - 1;
+    const back = open > 0 ? v0 : v1 - 0.15, mouth = open > 0 ? v1 : v0;
+    frameBox(m, f, u0, u1, back, back + 0.15, low, EAVE, BRICK);
+    for (const u of [u0, u1 - 0.15]) frameBox(m, f, u, u + 0.15, v0, v1, low, EAVE, BRICK);
+    for (const u of posts(u0, u1)) frameBox(m, f, u - 0.09, u + 0.09, mouth - 0.09, mouth + 0.09, low, EAVE, YELLOW);
+    frameBox(m, f, u0, u1, v0, v1, EAVE - 0.1, EAVE + ((v1 - v0) / 2) * PITCH * 0.6, TILE);
+    return m.trimesh();
 }
 
 /** The shared wash and bicycle house. */
