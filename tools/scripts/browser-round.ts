@@ -164,7 +164,8 @@ async function enter(name: string, light: string, at: Stop, where: () => string)
     browsers.add(b);
     const page = await (await b.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 })).newPage();
     await page.addInitScript((n) => { localStorage.setItem('elmhood:name', n); localStorage.setItem('elmhood:look', '{}'); localStorage.removeItem('elmhood:pos'); }, name);
-    const add = (kind: string, text: string, stack = '') => complaint(said, kind, text, where(), stack);
+    // (a jump that came too soon after the last is this round's own haste: the game sends it again)
+    const add = (kind: string, text: string, stack = '') => { if (!/teleporting too often/.test(text)) complaint(said, kind, text, where(), stack); };
     page.on('pageerror', (e) => add('uncaught', e.message, e.stack));
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') add(`console ${m.type()}`, m.text(), m.location().url ? `${m.location().url}:${m.location().lineNumber}` : ''); });
     page.on('response', (r) => { if (r.status() >= 400) add(`HTTP ${r.status()}`, r.url()); });
