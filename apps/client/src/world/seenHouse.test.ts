@@ -44,6 +44,11 @@ describe('a house as it was seen', () => {
         const at = placeOpenings(new MeshBuilder(), b).map((p) => { const [x, , z] = p.wall.w.at(p.a, 0); return [Math.round(x * 10) / 10, Math.round(z * 10) / 10]; });
         expect(at).toEqual([[6.8, 15], [14.4, 15], [1.5, 10], [5.2, 10]]);
     });
+    it('takes the long piece of a wall for the wall, not a short one a hand\'s breadth farther out', () => {
+        const b = seen({ openings: { right: [{ at: 1.2, w: 0.8, h: 1.1 }] } }, house({ footprint: [[0, 0], [16.2, 0], [16.2, 4], [16, 4], [16, 15], [6, 15], [6, 10], [0, 10]] }));
+        const [w] = placeOpenings(new MeshBuilder(), b), [x, , z] = w!.wall.w.at(w!.a, 0);
+        expect([w!.wall.L, x, z].map((v) => Math.round(v * 10) / 10)).toEqual([11, 16, 13.8]);
+    });
     it('has its front door where it was seen: in the wall set back, unless another is said to be it', () => {
         const at = (b: GenBuilding) => { const d = frontDoor(b, buildingFacade(b)!)!; return [Math.round(d.x * 10) / 10, d.z, Math.round(d.nz)]; };
         expect(at(seen())).toEqual([5.2, 10, 1]);

@@ -53,7 +53,8 @@ export function namedWalls(b: GenBuilding, walls: readonly Edge[]): Partial<Reco
     const facing = walls.filter((e) => e.L > 1.5 && e.w.n[0] * x + e.w.n[2] * z > 0.8).sort((p, q) => far(q) - far(p) || q.L - p.L);
     // (a jog of a hand's breadth is no other wall)
     const next = facing.find((e) => far(facing[0]!) - far(e) > 0.6);
-    if (facing[0]) out[side] = facing[0];
+    // (nor is a short piece of it that stands a little farther out: the wall is its longest piece)
+    if (facing[0]) out[side] = facing.filter((e) => far(facing[0]!) - far(e) < 0.4).reduce((p, q) => (q.L > p.L + 0.01 ? q : p));
     if (next) out[`${side}2`] = next;
   }
   return out;
