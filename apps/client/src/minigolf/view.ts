@@ -169,12 +169,21 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         }
         return { zoom, side };
     };
-    let over = 0, rise = 0, looked = -1, clearFor = 0;
+    let over = 0, rise = 0, looked = -1, clearFor = 0, step = -1;
     const seen = new T.Vector3(), up1 = new T.Vector3();
     const back = (k: number, out: T.Vector3, height: number, behind: number) => out.set(followX + aside, followZ + height + 1.7 * k, -followY + behind * (1 - 0.72 * k));
-    const free = (k: number, height: number, behind: number) => {
+    // only the hole itself can stand between: not the wood, the table or what flies about
+    const solid: T.Object3D[] = dressed ? [dressed.object, ground] : [ground];
+    const STEPS = [0, 0.5, 1], EDGES = [-0.7, 0.7];
+    /** Is one edge of the ball seen from there? One ray, through every triangle of the hole: the dear part. */
+    const sees = (k: number, edge: number, height: number, behind: number) => {
         back(k, up1, height, behind);
-        return [-0.7, 0.7].some((a) => !between(scene, seen.set(followX + a * BALL_R, followZ + BALL_R * 1.5, -followY), up1));
+        return !between(solid, seen.set(followX + edge * BALL_R, followZ + BALL_R * 1.5, -followY), up1);
+    };
+    const settle = (best: number) => {
+        clearFor = best < rise ? clearFor + 1 : 0;
+        if (best > rise || clearFor > 4) { rise = best; clearFor = 0; }
+        step = -1;
     };
     const restore = showRoom(gl, town, scene, camera, 0.86);
 
@@ -376,12 +385,20 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 const push = rolling && !reduced.matches ? 0.18 : 0;
                 const height = (1.88 + lift - 0.66 * near) * zoom, behind = (2.86 + lift - 2.1 * near - push) * zoom;
                 // now and then: is the ball seen from there? Up over what hides it, and down again when it has been free a while
-                if (h.decks && (looked < 0 || Math.abs(t - looked) > 0.15)) {
+                // (one ray a frame, or a phone stutters)
+                if (h.decks && looked < 0) {
                     looked = t;
                     scene.updateMatrixWorld();
-                    const best = [0, 0.5, 1].find((k) => free(k, height, behind)) ?? 1;
-                    clearFor = best < rise ? clearFor + 1 : 0;
-                    if (best > rise || clearFor > 4) { rise = best; clearFor = 0; }
+                    settle(STEPS.find((k) => EDGES.every((e) => sees(k, e, height, behind))) ?? 1);
+                } else if (h.decks && (step >= 0 || Math.abs(t - looked) > 0.15)) {
+                    looked = t;
+                    step = Math.max(0, step);
+                    const k = STEPS[step >> 1]!;
+                    // higher than the highest it can't go: no need to look
+                    if (k === 1) settle(1);
+                    else if (!sees(k, EDGES[step & 1]!, height, behind)) step = (step | 1) + 1;
+                    else if (step & 1) settle(k);
+                    else step++;
                 }
                 over = fresh || reduced.matches ? rise : damp(over, rise, 5, dt);
                 back(over, eye, height, behind);
