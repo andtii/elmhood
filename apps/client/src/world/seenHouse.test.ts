@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { roomsFit, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -88,6 +88,16 @@ describe('a house as it was seen', () => {
         };
         expect(glass(true)).toEqual({ n: 18, x: [10.5, 11.5], y: [0, 1] });
         expect(glass('half')).toEqual({ n: 10, x: [10.5, 11.5], y: [0, 0.5] });
+    });
+    it('knows the third wall back too, and puts openings and another colour on it', () => {
+        // three steps back from the street, from the right: 6, 5 and 5 m wide, 5 m deep each
+        const steps = house({ footprint: [[0, 0], [16, 0], [16, 15], [10, 15], [10, 10], [5, 10], [5, 5], [0, 5]] });
+        const b = seen({ openings: { front: [], front3: [{ at: 2, w: 1, h: 2, kind: 'door', main: true }] }, sides: { front3: { wall: '#00ff00' } } }, steps), walls = wallsOf(new MeshBuilder(), b), n = namedWalls(b, walls);
+        expect([n.front?.L, n.front2?.L, n.front3?.L, n.left?.L, n.left2?.L, n.left3?.L, n.right3]).toEqual([6, 5, 5, 5, 5, 5, undefined]);
+        const [door] = placeOpenings(new MeshBuilder(), b), [x, , z] = door!.wall.w.at(door!.a, 0);
+        expect([x, z].map((v) => Math.round(v * 10) / 10)).toEqual([2, 5]);
+        expect(mainDoor(b, [door!])).toBe(door);
+        expect([...sidesSaid(b).keys()]).toEqual([n.front3!.i]);
     });
     it('knows its walls by their names, and left from right as seen from the street', () => {
         const b = seen(), n = namedWalls(b, wallsOf(new MeshBuilder(), b));
