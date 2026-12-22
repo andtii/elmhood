@@ -50,6 +50,11 @@ export type Stall = { x: number; z: number; yaw: number; use: NonNullable<Bays['
 /** The cars in the gardens' drives, by tile (world/gardens/gardens.ts, which makes them solid too). */
 export const gardenCars = new Map<string, Stall[]>();
 
+/** Is this row the place before a garage? */
+export const beforeGarage = (r: Pick<Bays, 'id'>) => r.id.startsWith('garage:');
+/** The places before garages where a car may stand, by tile: known once the tile is made (world/gardens/garageDrives.ts). */
+export const garageCars = new Map<string, Stall[]>();
+
 /** A car in a garden's drive; `v` (0..1) is its draw. */
 export function driveway(c: { x: number; z: number; yaw: number; v: number }): Stall {
     const seed = hashString(`${c.x},${c.z},${c.v}`);

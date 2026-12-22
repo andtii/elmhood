@@ -6,6 +6,7 @@ import { MeshBuilder, mainGate, placeOpenings, buildingFacade, carportAt, chance
 import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut } from './ways.ts';
+import { garageDrives } from './garageDrives.ts';
 import { cornersOf } from './models.ts';
 import { sampleGrid } from '../terrain.ts';
 import { openFences, wayIn, wayOut } from './wayIn.ts';
@@ -145,7 +146,8 @@ function mailbox(g: Garden, site: Site, sides: StreetSides, inWay: (p: XZ, r: nu
     return undefined;
 }
 
-export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t)): Garden[] {
+/** `garages`: those by themselves that a drive goes to (garageDrives.ts). */
+export function planGardens(t: GenTile, skip: (id: string) => boolean = () => false, site: Site = siteOf(t), garages: readonly string[] = []): Garden[] {
     const others = t.buildings.filter((b) => !small(b) || skip(b.id)); // a hand-made shed keeps its ground too
     const houses = others.filter((b) => isHouse(b) && !skip(b.id));
     const out: Garden[] = [], sides = new StreetSides(t, DRIVE);
@@ -357,7 +359,8 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         const v = chance(b.id, 'path'), all: XZ[] = [[d.x, d.z], ...pts];
         for (let i = 1; i < all.length; i++) g.strips.push({ a: all[i - 1]!, b: all[i]!, w: 1.1, kind: 'path', v });
     }
-    const ways = out.flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
+    const lone = garageDrives(garages, t, skip, site, out);
+    const ways = [...out, ...lone].flatMap((g) => g.strips), inWay = (p: XZ, r: number) => ways.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + r);
     for (const g of out) {
         const b = houses.find((o) => o.id === g.id)!;
         if (b.garden) continue;
@@ -367,10 +370,9 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         if (box) g.things.push({ ...box, v: chance(b.id, 'mailcol') });
     }
     // a way through the hedges, the neighbours' too, wherever there is a path or a drive
-    const strips = out.flatMap((g) => g.strips);
     for (const g of out) g.fences = g.fences.flatMap((f) => {
         if (f.laid) return [f];
-        const [a, b] = f.pts, cross = strips.filter((s) => distToLine([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [s.a, s.b]) < dist(a, b) / 2 + 3);
+        const [a, b] = f.pts, cross = ways.filter((s) => distToLine([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [s.a, s.b]) < dist(a, b) / 2 + 3);
         return cross.length ? openFences([f], (p) => cross.some((s) => distToLine(p, [s.a, s.b]) < s.w / 2 + 0.25)) : [f];
     });
     // and to each trampoline: one jumps on them (trampoline/), so somebody on foot gets there from the street
@@ -379,5 +381,5 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         if (!through) g.things = g.things.filter((y) => y !== x);
         else if (through.length) for (const o of out) o.fences = openFences(o.fences, (p) => through.some((q) => dist(p, q) < 1.05));
     }
-    return out;
+    return [...out, ...lone];
 }

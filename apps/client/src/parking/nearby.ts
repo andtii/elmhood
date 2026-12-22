@@ -6,7 +6,7 @@ import { PHONE, TOUCH } from '../device.ts';
 import { heightAt } from '../world/terrain.ts';
 import { streetData, tileData } from '../world/tileIndex.ts';
 import { ROAD_LIFT } from '../world/ground/roads.ts';
-import { carIn, gardenCars, stallsOf, type Stall, type When } from './parked.ts';
+import { beforeGarage, carIn, garageCars, gardenCars, stallsOf, type Stall, type When } from './parked.ts';
 
 /** `?parked=off`: no parked cars (the browser check's runs). */
 export const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('parked') === 'off';
@@ -50,10 +50,9 @@ export function refresh(px: number, pz: number) {
         const b = t.bounds;
         if (px < b.minX - VIEW || px > b.maxX + VIEW || pz < b.minZ - VIEW || pz > b.maxZ + VIEW) continue;
         let stalls = byTile.get(id);
-        if (!stalls) byTile.set(id, (stalls = stallsOf(streetData.get(id)?.bays ?? [])));
-        const drives = gardenCars.get(id);
-        for (let i = 0; i < stalls.length + (drives?.length ?? 0); i++) {
-            const s = i < stalls.length ? stalls[i]! : drives![i - stalls.length]!;
+        if (!stalls) byTile.set(id, (stalls = stallsOf((streetData.get(id)?.bays ?? []).filter((r) => !beforeGarage(r)))));
+        // (those before garages come with the tile as it is made: a car stands there only if its drive does)
+        for (const l of [stalls, garageCars.get(id), gardenCars.get(id)]) for (const s of l ?? []) {
             const d2 = (s.x - px) ** 2 + (s.z - pz) ** 2;
             if (d2 > VIEW * VIEW) { shown.delete(s); continue; }
             let kind = s.car ?? shown.get(s);
