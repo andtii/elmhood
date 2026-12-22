@@ -1,4 +1,4 @@
-// The keys a notice board shares with the rest of the game (M the map, Enter the search, Esc the open
+// The keys a notice board shares with the rest of the game (R the hands, Enter the search, Esc the open
 // panel): one press does one thing, whichever of them was drawn first.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'sigx';
@@ -22,7 +22,7 @@ const draw = (hallFirst: boolean) => {
 };
 const press = (code: string, more: KeyboardEventInit = {}) =>
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code, key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code, bubbles: true, cancelable: true, ...more }));
-const lift = () => { hallUi.reading = 'n1'; press('KeyM'); drag.u = 0.7; };
+const lift = () => { hallUi.reading = 'n1'; press('KeyR'); drag.u = 0.7; };
 const at = () => notes.list[0]!.u;
 
 afterEach(() => {
@@ -35,14 +35,32 @@ afterEach(() => {
 });
 
 describe.each([['the board', true], ['the others', false]])('%s drawn first', (_, hallFirst) => {
-    it('M lifts your note and puts it down, and the map stays shut', () => {
+    it('R lifts your note and puts it down, and the hands hear nothing of it', () => {
         draw(hallFirst);
+        const others = vi.fn();
+        window.addEventListener('keydown', others);
         lift();
-        expect([hallUi.moving, mapState.open]).toEqual(['n1', false]);
-        press('KeyM', { repeat: true });            // still held: the note stays in the hand
         expect(hallUi.moving).toBe('n1');
+        press('KeyR', { repeat: true });            // still held: the note stays in the hand
+        expect(hallUi.moving).toBe('n1');
+        press('KeyR');
+        expect([hallUi.moving, at()]).toEqual(['', 0.7]);
+        expect(others).not.toHaveBeenCalled();
+        press('KeyR');                              // no note in sight: R is the hands' again
+        expect(others).toHaveBeenCalledOnce();
+        window.removeEventListener('keydown', others);
+    });
+
+    it('M is the map, also in front of your own note', () => {
+        draw(hallFirst);
+        hallUi.reading = 'n1';
         press('KeyM');
-        expect([hallUi.moving, at(), mapState.open]).toEqual(['', 0.7, false]);
+        expect([hallUi.moving, mapState.open]).toEqual(['', true]);
+        press('KeyM');
+        expect(mapState.open).toBe(false);
+        lift();
+        press('KeyM');                              // not with the note in the hand
+        expect([hallUi.moving, mapState.open]).toEqual(['n1', false]);
     });
 
     it('Enter puts it down, and the search stays shut, also while the key is held', () => {
@@ -61,12 +79,12 @@ describe.each([['the board', true], ['the others', false]])('%s drawn first', (_
         expect([hallUi.moving, at(), panels.open]).toEqual(['', 0.2, 'radio']);
     });
 
-    it('the map, open in front of the board, has M to itself', () => {
+    it('the map, open in front of the board, has the keys to itself', () => {
         draw(hallFirst);
         mapToggle.fn!(true);
         hallUi.reading = 'n1';
-        press('KeyM');
-        expect([hallUi.moving, mapState.open]).toEqual(['', false]);
+        press('KeyR');
+        expect([hallUi.moving, mapState.open]).toEqual(['', true]);
     });
 
     it('away from the boards each key does what it did', () => {

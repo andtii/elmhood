@@ -11,7 +11,7 @@ const MIC = VOICE.micKey.replace(/^Key/, '');
 const KEYS: [string, string][] = [
     ['Klick', 'styr med musen (Esc släpper)'], ['W', 'gå'], ['A / D', 'vänd'], ['S', 'vänd om'], ['Shift', 'spring'],
     ['Mellanslag', 'hoppa'], ['V', 'kameran: första / tredje person; i buss och tåg: se utifrån'], ['F', 'flyg (Mellanslag / C upp och ner)'],
-    ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare); vid vattentornet: hissen, fallskärmen och vingarna'], [MIC, 'mikrofonen på / av: de som står nära (och de i ditt samtal) hör dig'], ['Enter', 'sök adress (i en chatt: skriv)'],
+    ['E', 'hälsa och gester'], ['R', 'plocka upp / kasta; på Idéväggen: flytta din lapp'], ['X', 'cykla; i ett ställ: ställ cykeln (S bromsar, Shift fortare); vid vattentornet: hissen, fallskärmen och vingarna'], [MIC, 'mikrofonen på / av: de som står nära (och de i ditt samtal) hör dig'], ['Enter', 'sök adress (i en chatt: skriv)'],
     ['M', 'karta'], ['T', 'tåg'], ['B', 'buss'], ['X, Z', 'vid ett tåg eller en buss: stig på, sätt dig'], ['L', 'spel: discgolf, kurragömma'], ['Y', 'radio: nästa kanal (och av)'], ['I', 'musik: spellistor, gillade låtar, kö'], ['J', 'gå med i en lek'], ['C', 'chatta med dem som står nära'], ['K', 'ändra figur'],
     ['Tågen', 'går efter Trafikverkets tider; godstågen finns inte i öppna data, så när de kommer är påhittat'],
     ['Discgolf', 'dra i bilden för att sikta, dra discen bakåt och släpp eller håll Mellanslag för kraftmätaren. Z / X vinkeln, 1–6 disc, F bakhand / forehand'],

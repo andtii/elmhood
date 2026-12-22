@@ -84,7 +84,7 @@ export const HallHud = component((ctx) => {
         if (!st.error) { st.text = ''; close(); }
     };
 
-    /** picks up one of your notes: it follows your aim until you put it down (click, M) or Esc */
+    /** picks up one of your notes: it follows your aim until you put it down (click, R) or Esc */
     const startMove = (n: Note) => {
         if (!isMine(n.id) || hallUi.writing) return;
         drag.id = n.id; drag.u = n.u; drag.v = n.v;
@@ -102,19 +102,20 @@ export const HallHud = component((ctx) => {
     };
 
     /** The keys the board has a use for just now are its alone: it hears them first (the capture phase)
-     *  and lets nobody else have them. M is the map's too, Enter the search's, Esc every panel's, and
-     *  once a note is down nothing tells them the press was the board's. */
+     *  and lets nobody else have them. R lifts a note and puts it down, as it does a ball (physics/props/);
+     *  M is the map's here too. Enter is the search's, Esc every panel's, and once a note is down nothing
+     *  tells them the press was the board's. */
     const onKey = (e: KeyboardEvent) => {
         if (typingIn(e.target)) return;
         if (hallUi.writing || mapState.open || hub.open) return;
         const mine = () => { e.preventDefault(); e.stopPropagation(); return !e.repeat; };
         if (hallUi.moving) {
             if (e.code === 'Escape') { if (mine()) void endMove(false); }
-            else if (e.code === 'KeyM' || e.code === 'Enter') { if (mine()) void endMove(true); }
+            else if (e.code === 'KeyR' || e.code === 'Enter') { if (mine()) void endMove(true); }
             return;
         }
         if (e.code === 'KeyN' && hallUi.board && !screenUi.wish) { if (mine()) open(); }
-        else if (e.code === 'KeyM' && hallUi.reading) {
+        else if (e.code === 'KeyR' && hallUi.reading) {
             const n = notes.list.find((x) => x.id === hallUi.reading);
             if (n && isMine(n.id) && mine()) startMove(n);
         }
@@ -181,7 +182,7 @@ export const HallHud = component((ctx) => {
                 {hallUi.moving && (
                     <div class="hall-hint note-move">
                         {TOUCH ? <span>Sikta dit lappen ska sitta</span>
-                            : <span>Sikta dit lappen ska sitta · <kbd>klick</kbd> eller <kbd>M</kbd> sätter den där · <kbd>Esc</kbd> ångrar</span>}
+                            : <span>Sikta dit lappen ska sitta · <kbd>klick</kbd> eller <kbd>R</kbd> sätter den där · <kbd>Esc</kbd> ångrar</span>}
                         {TOUCH && <button onClick={() => void endMove(false)}>Avbryt</button>}
                         {TOUCH && <button class="primary" onClick={() => void endMove(true)}>Sätt här</button>}
                     </div>
@@ -198,7 +199,7 @@ export const HallHud = component((ctx) => {
                         {TicketOf(reading.id)}
                         {isMine(reading.id) && (
                             <div class="note-row">
-                                <button onClick={() => startMove(reading)}>{TOUCH ? 'Flytta' : <span><kbd>M</kbd> Flytta</span>}</button>
+                                <button onClick={() => startMove(reading)}>{TOUCH ? 'Flytta' : <span><kbd>R</kbd> Flytta</span>}</button>
                                 <button class="note-down" onClick={async () => { st.cardErr = await takeDown(reading.id); }}>Ta ner</button>
                             </div>
                         )}

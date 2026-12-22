@@ -21,7 +21,7 @@ import { boardMax, type Kommun } from '@elmhood/protocol';
 import { decodeLook } from '../kuller/lookCode.ts';
 import { TOUCH } from '../device.ts';
 import { mapState, mapToggle, roster, clearRoster } from './store.ts';
-import { hallUi, isMine } from '../hall/notes.ts';
+import { hallUi } from '../hall/notes.ts';
 import { clampView, facing, panBy, pick, toScreen, toWorld, visible, zoomAt, type Bounds, type MapView } from './view.ts';
 import './map.css';
 import region from '../../../../town/region.json';
@@ -366,9 +366,8 @@ export const TownMap = component((ctx) => {
 
     const onKey = (e: KeyboardEvent) => {
         if (typingIn(e.target)) return;
-        // in a hall M moves your own note (hall/HallHud.tsx): the map leaves it alone then
-        const hallM = hallUi.moving || hallUi.writing || (hallUi.reading && isMine(hallUi.reading));
-        if (e.code === 'KeyM' && !e.repeat && (mapState.open || !hallM)) { e.preventDefault(); toggle(); }
+        // (not over a note one is writing or has in the hand: hall/HallHud.tsx)
+        if (e.code === 'KeyM' && !e.repeat && (mapState.open || !hallUi.moving && !hallUi.writing)) { e.preventDefault(); toggle(); }
         else if (e.code === 'Escape' && mapState.open) { e.preventDefault(); close(); }
         else if (mapState.open && (e.key === '+' || e.key === '=')) zoomBy(1.5);
         else if (mapState.open && (e.key === '-' || e.key === '_')) zoomBy(1 / 1.5);
