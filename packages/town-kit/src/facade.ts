@@ -76,7 +76,8 @@ export function facadeLevels(b: Pick<GenBuilding, 'levels' | 'height'>, style: n
 /** Deterministic 0..1 seed for a building. */
 export const buildingSeed = (id: string) => (hashString(id + 'f') % 10007) / 10007;
 
-function ringArea(r: XZ[]) {
+/** The area in a ring, below nothing when it goes round the other way. */
+export function ringArea(r: readonly XZ[]) {
   let a = 0;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
   return a / 2;

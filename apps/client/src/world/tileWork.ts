@@ -97,7 +97,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
         const opts = site.door(b);
         // a shop's own front stands at its door (places/Shops.tsx): no porch there
         addBuilding(mb, b, { ...opts, details: { solid, site: opts, bare: shopAt } });
-        addBuilding(solid, b, opts); // what you bump into: the house itself, and its porch
+        addBuilding(solid, b, { ...opts, against: undefined }); // what you bump into: the house itself, and its porch (its walls whole)
     }
     const buildings = mb.triangles ? pack(mb.geometry()) : null;
     if (buildings) colliders.push(solid.trimesh());

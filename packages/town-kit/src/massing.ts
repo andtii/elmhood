@@ -11,21 +11,16 @@ import { addGable } from './roofs.ts';
 import { houseLook, isHouse } from './house-look.ts';
 import { addBlockDetails, blockColour, wallsOf } from './block-details.ts';
 import { addVillaParts, driveWing } from './villa-parts.ts';
+import { cutWindows, type Bare } from './cut-windows.ts';
 import { addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
-import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge } from './facade.ts';
+import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
 import { addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, placeOpenings } from './seen-walls.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
 const OVERHANG = 0.35; // pitched roofs stick out past the walls
 const WHITE = new Color(0.8, 0.78, 0.72);
-
-function ringArea(r: XZ[]) {
-  let a = 0;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
-  return a / 2;
-}
 
 /** Facade parameters for walls drawn by the building shader (createBuildingMaterial). */
 export type WallFacade = {
@@ -50,6 +45,8 @@ export type WallFacade = {
   doorM?: number; doorY?: number;
   /** walls whose openings were seen: no made-up windows in them, nor in the gables */
   blind?: ReadonlySet<number>;
+  /** stretches of the ground floor without windows, by wall: another building's wall would cut through them (cut-windows.ts) */
+  bare?: ReadonlyMap<number, readonly Bare[]>;
 };
 
 export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, colour: Color, inward = false, facade?: WallFacade) {
@@ -65,9 +62,9 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
     }
     const f = facade, len = Math.hypot(dx, dz);
     const door = f.blind?.has(i) ? -2 : f.doorEdge === i ? len * (f.doorAt ?? 0.5) : -1;
-    const piece = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare = false) => {
+    const piece = (a0: number, a1: number, lo: number, hi: number, col: Color, style: number, bare = false, doorAt = door) => {
       // (a length below nothing: a wall without windows, as a gable)
-      const fv = (u: number, y: number): FacadeVertex => [u, y - f.base, bare ? -len : len, bare ? 0 : door, style, f.levelHeight, f.wallTop, f.seed];
+      const fv = (u: number, y: number): FacadeVertex => [u, y - f.base, bare ? -len : len, bare ? 0 : doorAt, style, f.levelHeight, f.wallTop, f.seed];
       const at = (u: number, y: number): V3 => u === 0 ? [ax, y, az] : u === len ? [bx, y, bz] : [ax + (dx * u) / len, y, az + (dz * u) / len];
       m.quad(at(a0, lo), at(a1, lo), at(a1, hi), at(a0, hi), col, out, fv(a0, lo), fv(a1, lo), fv(a1, hi), fv(a0, hi));
     };
@@ -77,7 +74,18 @@ export function addWalls(m: MeshBuilder, ring: XZ[], y0: number, y1: number, col
       piece(o.a1, len, y0, split, colour, f.style);
       piece(o.a0, o.a1, f.base + o.y1, split, colour, f.style, true);
       piece(o.a0, o.a1, y0, f.base + o.y0, colour, f.style, true);
-    } else piece(0, len, y0, split, colour, f.style);
+    } else {
+      let a = 0;
+      // (-2: without windows, but with its plinth and corner boards, as a wall whose openings are said; the storeys over it keep theirs)
+      const top = f.levelHeight < f.wallTop - 1 ? Math.min(split, f.base + f.levelHeight) : split;
+      for (const [a0, a1] of f.bare?.get(i) ?? []) {
+        if (a0 > a) piece(a, a0, y0, split, colour, f.style);
+        piece(a0, a1, y0, top, colour, f.style, false, -2);
+        if (top < split) piece(a0, a1, top, split, colour, f.style);
+        a = a1;
+      }
+      if (a < len) piece(a, len, y0, split, colour, f.style);
+    }
     if (split < y1) piece(0, len, split, y1, f.upper!.colour, f.upper!.style);
   }
 }
@@ -152,6 +160,8 @@ export type BuildingOptions = {
   street?: XZ;
   /** whether something stands at a point outside, so the door can't open there */
   taken?: (x: number, z: number) => boolean;
+  /** whether another building stands at a point outside, as high as a window: one it would cut through isn't drawn */
+  against?: (x: number, z: number) => boolean;
   /** the ground's height: the front door keeps off a wall it would hang high up on */
   groundAt?: (x: number, z: number) => number;
   /** explicit front-door edge index into the footprint (-1: no door) */
@@ -216,6 +226,11 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     const placed = garageOpenings(NOTHING, b, f.doorEdge ?? -1), way = mainGate(placed) ?? mainDoor(b, placed);
     if (placed.length) f.blind = b.openings ? blindWalls(b) : new Set([placed[0]!.wall.i]);
     if (way && opts.doorEdge === undefined) Object.assign(f, { doorEdge: way.wall.i, doorAt: way.a / way.wall.L, doorM: way.a, doorY: way.y });
+  }
+  if (house && opts.against) {
+    const d = f.doorEdge ?? -1, [p, q] = [b.footprint[d], b.footprint[(d + 1) % b.footprint.length]];
+    const bare = cutWindows(b.footprint, style, opts.against, p && q && { edge: d, at: Math.hypot(q[0] - p[0], q[1] - p[1]) * (f.doorAt ?? 0.5) }, f.blind);
+    if (bare.size) f.bare = bare;
   }
   if (house && b.carport === 'wing') {
     const walls = wallsOf(NOTHING, b), door = walls.find((e) => e.i === f.doorEdge);
@@ -292,7 +307,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   const fac = buildingFacade(b, opts);
   addWalls(m, b.footprint, y0, y1, wall, false, fac);
   if (fac?.open) addOpenWing(m, b, wall, fac.open);
-  const inner = fac && { ...fac, doorEdge: -1, open: undefined, blind: undefined };
+  const inner = fac && { ...fac, doorEdge: -1, open: undefined, blind: undefined, bare: undefined };
   for (const h of b.holes ?? []) addWalls(m, h, y0, y1, wall, true, inner);
   if (!house && fac && isOutbuilding(fac.style)) addGarageOpenings(m, b, fac.doorEdge ?? -1, new Color(b.trimColour ?? WHITE));
   if (opts.noRoof) return;

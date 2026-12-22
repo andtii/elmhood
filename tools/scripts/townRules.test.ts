@@ -133,6 +133,9 @@ test('buildings in the roadway and in each other; not a roof on posts', () => {
     const over = (...h: House[]) => kinds(overlapFaults(T, place([WHOLE], undefined, h), h));
     assert.deepEqual(over(house({ footprint: square(10, 20, 20, 30) })), ['house-on-road']);
     assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(17, 10, 25, 20) })), ['house-in-house']);
+    // a garage built onto it, surveyed apart; and a narrow shed the map has twice
+    assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(19.2, 10, 25, 20) })), []);
+    assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(18.8, 10, 20, 20) })), ['house-in-house']);
     assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(20, 10, 25, 20) })), []);
     assert.deepEqual(over(house({ kind: 'roof', footprint: square(10, 20, 20, 30) })), []);
 });

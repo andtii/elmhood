@@ -13,7 +13,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, refineBuildings, splitRows, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, buildingFacade, cutWindows, facadeStyle, frontDoor, houseLook, isHouse, isVilla, nearCopy, refineBuildings, splitRows, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
@@ -35,7 +35,7 @@ import { gardenFaults } from './gardenRules.ts';
 import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { housesWithPlaces } from './midblocks.ts';
-import { KINDS, Plan, Raster, SURFACE, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
+import { KINDS, Plan, Raster, SURFACE, called, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..'), TILES = join(ROOT, 'town/tiles'), load = createRequire(import.meta.url);
 const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
@@ -116,9 +116,20 @@ function auditTile(id: string, work = made(id)): Fault[] {
     out.push(...overlapFaults(id, plan, t.buildings, (s) => [SURF.asphalt, SURF.gravel, SURF.setts].some((q) => s === SURFACE + q)));
     for (const b of t.buildings) {
         out.push(...standingFaults(id, b, at, SINK));
+        if (!hand.has(b.id) && isHouse(b)) out.push(...windowsOf(id, b, site));
         if (!hand.has(b.id)) out.push(...doorOf(id, b, site, at, work.surface && { position: work.surface.attributes.position!.array, index: work.surface.index! }, t));
     }
     return out;
+}
+
+/** The made-up windows of a home that a building against its wall cuts through, as drawn: none, unless one is drawn all the same. */
+function windowsOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>): Fault[] {
+    const how = site.door(b), style = houseLook(b).style, f = buildingFacade(b, { ...how, style });
+    if (!f) return [];
+    return [...cutWindows(b.footprint, style, how.against, undefined, f.blind)].flatMap(([i, bays]) => bays.filter(([a0, a1]) => !f.bare?.get(i)?.some(([p, q]) => p === a0 && q === a1)).map(([a0, a1]) => {
+        const [ax, az] = b.footprint[i]!, [bx, bz] = b.footprint[(i + 1) % b.footprint.length]!, t = (a0 + a1) / 2 / Math.hypot(bx - ax, bz - az);
+        return { kind: 'window-cut' as const, tile: id, x: ax + (bx - ax) * t, z: az + (bz - az) * t, size: 1, what: `${called(b)}: a building through its ${f.doorEdge === i ? 'front door\'s bay' : 'window'}` };
+    }));
 }
 
 /** The front door of a generated building where the client draws it (world/tileWork.ts), and what is before it. */
