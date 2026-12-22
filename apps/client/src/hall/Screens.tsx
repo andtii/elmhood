@@ -59,6 +59,7 @@ function hold(v: View, d: number) {
     if (on === v.on) return;
     v.on = on; v.drawn = '';
     v.mat.map = on?.tex ?? null;
+    v.mat.needsUpdate = true;   // (a shader may have been made for it without a picture: shadersAhead.ts)
     v.face.visible = !!on;
 }
 

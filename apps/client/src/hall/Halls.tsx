@@ -60,6 +60,7 @@ function holdNotes(v: BoardView, d: number) {
     if (on === v.atlas) return;
     v.atlas = on; v.rev = -1;
     v.notes.material.map = on?.tex ?? null;
+    v.notes.material.needsUpdate = true;   // (a shader may have been made for it without a picture: shadersAhead.ts)
     v.notes.visible = !!on;
 }
 
