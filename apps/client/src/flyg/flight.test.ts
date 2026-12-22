@@ -2,7 +2,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import { inKommun } from '@elmhood/protocol';
 import { landBytes } from '../../../../tools/scripts/flygland.ts';
-import { caught, CATCH, makeSpores } from './spores.ts';
+import { caught, CATCH, makeSpores, STAIRS, STEPS } from './spores.ts';
 import { jump, newFlyer, Obstacles, openChute, STILL, step, type Flyer, type Input } from './flight.ts';
 import { Ground, LAND } from './land.ts';
 import { readLand } from './landFile.ts';
@@ -34,6 +34,14 @@ it('may be left early, and the parachute opened early', () => { const f = start(
 it('is turned back at the border', () => { const f = start(-Math.PI / 2); let out = 0; till(f, { ...FAST }, (q) => { if (q.out) out++; return q.mode === 'chute'; }); expect(Math.hypot(f.x, f.z)).toBeLessThan(40000); });
 it('knows the land: water is flat, the station square has no roof, spores hang free', () => {
     expect(w.g.head.towns.slots.length).toBeGreaterThan(700); expect(w.g.kind(SITE.x, SITE.z)).not.toBe(LAND.water); expect(w.roof(SITE.x, SITE.z, 6)).toBe(-Infinity);
-    const s = makeSpores(w, SITE); expect(s.length).toBeGreaterThan(500); for (const q of s) expect(q.y).toBeGreaterThan(w.g.height(q.x, q.z) + 180);
+    const s = makeSpores(w, SITE); expect(s.length).toBeGreaterThan(500); const up = s.filter((q) => q.y > w.g.height(q.x, q.z) + 180), low = w.g.land.things.places.length * STAIRS * STEPS; expect(s.length - up.length).toBe(low); for (const q of s) expect(q.y).toBeGreaterThan(w.top(q.x, q.z, 0) + 7);
     const gone = new Set<number>(), q = s[0]!; expect(caught(s, gone, { ...q, x: q.x - 20 }, { ...q, x: q.x + 20 }, CATCH.jet)).toContain(0); expect(gone.has(0)).toBe(true);
+});
+it('lets one glide down a stair of spores by parachute, hands off, at every village', () => {
+    const all = makeSpores(w, SITE), first = all.map((q, i) => ({ q, i })).filter(({ q }) => q.y < w.g.height(q.x, q.z) + 180), got: number[] = [];
+    for (let k = 0; k < first.length; k += STEPS) {
+        const a = first[k]!.q, b = first[k + 1]!.q, yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)), f = newFlyer(a.x + Math.sin(yaw) * 30, a.y + 14, a.z + Math.cos(yaw) * 30, yaw), gone = new Set<number>(); f.v = 15; jump(f); f.y += 6; f.v = 15; f.pitch = 0; openChute(f);
+        for (let i = 0; i < 60 * 60 && f.mode !== 'down'; i++) { const was = { ...f }; step(f, STILL, w); caught(all, gone, was, f, CATCH.chute); } got.push(gone.size);
+    }
+    expect(got.length).toBe(w.g.land.things.places.length * STAIRS); expect(got.filter((n) => n >= 5).length).toBeGreaterThan(got.length * 0.8); expect(Math.min(...got)).toBeGreaterThan(1);
 });
