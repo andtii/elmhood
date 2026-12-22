@@ -11,8 +11,7 @@ import { lineDist, outsideDist } from '../../protocol/src/segment.ts';
 import { chance, isVilla, type HouseLook } from './house-look.ts';
 import { Wall } from './hand.ts';
 import { wallsOf } from './block-details.ts';
-import { namedWalls, placeOpenings, mainDoor, wallTopAt } from './seen-walls.ts';
-import { rightAtEnd } from './villa-parts.ts';
+import { namedWalls, onWall, placeOpenings, mainDoor, wallTopAt } from './seen-walls.ts';
 import { roofParts } from './wings.ts';
 
 /** (for walls that are only measured) */
@@ -34,7 +33,7 @@ export function roomsFit(list: readonly GenBuilding[], terrain: GenTile['terrain
     const glassRooms = b.glassRooms.flatMap((o): SeenRoom[] => {
       const e = named[o.wall];
       if (!e) return [];
-      const wide = Math.min(o.w ?? 3.5, e.L), left = o.at === undefined ? e.L / 2 : o.at < 0 ? e.L + o.at : o.at, a = Math.max(wide / 2, Math.min(e.L - wide / 2, rightAtEnd(e.w) ? left : e.L - left)), a0 = a - wide / 2, a1 = a + wide / 2;
+      const { a, wide } = onWall(e, o.at, o.w ?? 3.5), a0 = a - wide / 2, a1 = a + wide / 2;
       if (wide < LEAST.wide || door?.wall.i === e.i && door.a + door.o.w / 2 > a0 && door.a - door.o.w / 2 < a1) return [];
       const at = (s: number, d: number): XZ => { const [x, , z] = e.w.at(s, 0, d); return [x, z]; };
       let deep = o.deep ?? 2.5;

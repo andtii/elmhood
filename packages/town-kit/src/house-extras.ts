@@ -13,8 +13,7 @@ import { chance } from './house-look.ts';
 import { bayAt, wallsOf } from './block-details.ts';
 import { boardWall } from './parts/board-wall.ts';
 import { balcony, type BalconyOptions } from './parts/balcony.ts';
-import { namedWalls, wallTopAt } from './seen-walls.ts';
-import { rightAtEnd } from './villa-parts.ts';
+import { namedWalls, onWall, wallTopAt } from './seen-walls.ts';
 import { roofWindow } from './parts/roof-window.ts';
 import { PANEL, solarPanels } from './parts/solar-panels.ts';
 import { inRing } from '../../protocol/src/ring.ts';
@@ -125,7 +124,7 @@ export function addBalconies(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding,
   (b.balconies ?? []).forEach((o, i) => {
     const e = named[o.wall ?? 'front'];
     if (!e) return;
-    const wide = Math.min(o.w ?? 3, e.L), left = o.at === undefined ? e.L / 2 : o.at < 0 ? e.L + o.at : o.at, a = Math.max(wide / 2, Math.min(e.L - wide / 2, rightAtEnd(e.w) ? left : e.L - left));
+    const { a, wide } = onWall(e, o.at, o.w ?? 3);
     const y = o.y !== undefined ? o.y + (b.foot ?? 0) : look.type === 'two' ? f.levelHeight : Math.min(b.height, 2.75), depth = o.deep ?? 1.3, room = (hw: number) => Math.min(...[-hw, 0, hw].map((s) => wallTopAt(e, a + s, b, parts ?? []))) - y - 0.1;
     const door = b.openings?.[o.wall ?? 'front'] ? null : OUT.find(([hw, h]) => room(hw + 0.1) > h);
     if (door === undefined || room(0.3) < 1.85) return;

@@ -108,6 +108,13 @@ function pieceAt(walls: readonly Edge[], wall: Edge, left: number): [Edge, numbe
   return [wall, left];
 }
 
+/** What stands on or by a wall, `w` wide with its middle `at` metres from the wall's left corner as an opening's (below 0: from its right one; the wall's
+ *  middle left out), moved in where it would reach past an end: its middle along the wall's own direction, and how wide it is. */
+export function onWall(e: Edge, at: number | undefined, w: number): { a: number; wide: number } {
+  const wide = Math.min(w, e.L), left = at === undefined ? e.L / 2 : at < 0 ? e.L + at : at;
+  return { a: Math.max(wide / 2, Math.min(e.L - wide / 2, rightAtEnd(e.w) ? left : e.L - left)), wide };
+}
+
 /** Where a house's openings are; none for one nobody has said them of. */
 export function placeOpenings(m: MeshBuilder, b: GenBuilding): Placed[] {
   if (!b.openings) return [];
