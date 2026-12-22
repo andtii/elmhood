@@ -2,10 +2,10 @@
 // Two storeys of white render over a grey plinth with wide basement windows, white two-sash
 // windows, and a grey sheet-metal gable roof with red-painted barge boards. There are no doors on
 // the street: a dark drive-through passage leads to the yard, where the stairs are. The north
-// gable towards Pingstkyrkan is plain. See refs.md. The generated massing stays as the collider.
+// gable towards Pingstkyrkan is plain. See refs.md. Solid but for the passage: collider().
 import { component } from 'sigx';
 import { Color, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, TileWall, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, TileWall, createBuildingMaterial, frameBox, gableRoof, type GenBuilding, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -26,6 +26,16 @@ const C = {
 const UN = -19.0, US = 19.23, VE = -5.02, VW = 4.85;
 const PL = 0.75, F2 = 3.5, EAVE = 6.3, PITCH = 0.55, T = 0.16;
 const PASSAGE = 1.0, PW = 2.4;    // the drive-through: centre u and width
+
+/** The house is solid but for the drive-through: one walks (or rides) through to the yard. */
+export function collider(g: GenBuilding) {
+    const m = new MeshBuilder(), f = LocalFrame.of(g), z = (g.ground ?? g.base) - g.base, half = PW / 2 + 0.03;
+    frameBox(m, f, UN, PASSAGE - half, VE, VW, z - 1, z + EAVE, C.render);
+    frameBox(m, f, PASSAGE + half, US, VE, VW, z - 1, z + EAVE, C.render);
+    frameBox(m, f, PASSAGE - half, PASSAGE + half, VE, VW, z + PL + 2.55, z + EAVE, C.render);
+    gableRoof(m, f.sub(0, (VW + VE) / 2, 0), { u0: UN, u1: US, W: (VW - VE) / 2, eave: z + EAVE, ridge: z + EAVE + ((VW - VE) / 2) * PITCH, over: 0.3, gableOver: [0.2, 0.2], thick: T, colour: C.roof, under: C.soffit });
+    return m.trimesh();
+}
 
 export default component<BuildingDetailProps>((ctx) => {
     const g = ctx.props.gen;

@@ -12,7 +12,7 @@
 // See each building's refs.md.
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, type WindowOptions } from '@elmhood/town-kit';
+import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, type GenBuilding, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../apps/client/src/world/detail.ts';
 import { inParts } from '../../../apps/client/src/world/steps.ts';
 
@@ -41,6 +41,18 @@ export interface EstateOptions {
     number: string;
     /** +1 when the street front faces west (v = +VW), -1 when it faces east */
     side: 1 | -1;
+}
+
+/** the stair tower along the street front: from, to (a), and how far out it stands */
+const T0 = 13.0, T1 = 16.0, OUT = 0.3;
+
+/** What is solid: the block as it is drawn (a rectangle; the footprint has notches one walked into the walls by), and the stair tower. */
+export function estateSolid(g: GenBuilding, s: 1 | -1) {
+    const m = new MeshBuilder(), f = LocalFrame.of(g), low = (g.ground ?? g.base) - g.base - 1;
+    frameBox(m, f, UN, US, -VW, VW, low, g.height, C.panel);
+    const [u0, u1] = s > 0 ? [UN + T0, UN + T1] : [US - T1, US - T0];
+    frameBox(m, f, u0, u1, s > 0 ? VW : -VW - OUT, s > 0 ? VW + OUT : -VW, low, g.height + TOWER, C.beige);
+    return m.trimesh();
 }
 
 export function estateBlock(o: EstateOptions) {
@@ -107,7 +119,6 @@ export function estateBlock(o: EstateOptions) {
         const group = new Group(), mat = createBuildingMaterial(), made: { dispose(): void }[] = [];
         void inParts(ctx, group, (function* () {
             // ---- the street front: balconies near the left end, window pairs, the stair tower, the right part ----
-            const T0 = 13.0, T1 = 16.0;
             for (let lv = 0; lv < 3; lv++) {
                 street.door(3.9, y(lv * F + 0.02), 0.9, 2.1, { colour: C.frame, casing: C.frame, glazed: 0.8, sash: C.frame, crown: false });
                 window(street, 5.4, lv, 1.0);
@@ -117,7 +128,7 @@ export function estateBlock(o: EstateOptions) {
             balconyStack(street, 3.0, 6.2, 1.5);
             // the stair tower: proud of the front, taller, beige
             {
-                const out = 0.3, tt = top + TOWER;
+                const out = OUT, tt = top + TOWER;
                 street.block(T0, T1, low + 0.2, tt, 0, out, C.beige);
                 for (let yy = y(0) + 1.2; yy < tt - 0.1; yy += 1.2) street.block(T0, T1, yy, yy + 0.015, out, out + 0.006, C.beigeSeam);
                 street.block(T0 - 0.02, T1 + 0.02, tt - 0.02, tt + 0.08, -0.02, out + 0.06, C.coping);
