@@ -46,7 +46,7 @@ export const looks: HouseLooks = {
   w1106018892: { ...LOW, walls: 'render', wall: '#dcdad2', trim: WHITE, windows: 'split', chimneys: 1, roof: '#2b2b2b', plinth: 0.4, front: EAST, garden: { street: [{ wall: 0.6, m: 15 }, { drive: 'slabs', m: 5 }], plants: [[4, 2.5, 'bush', 0.9], [7, 2.5, 'bush', 0.9], [10, 2.5, 'bush', 0.9]] } },
   w1106018891: { ...LOW, walls: 'brick', wall: '#a4523a', trim: WHITE, windows: 'split', chimneys: 1, roof: '#3f3835', front: EAST, garden: { street: [{ fence: 1.2, colour: BROWN, m: 12 }, { wall: 1.5, m: 8 }], plants: [[5, 4, 'leafy', 9]] } },
   w1106018890: { plain: true, wall: '#a4523a', walls: 'brick', roof: '#4a4a48', roofShape: 'flat' },
-  w1106018894: { ...BARE, type: 'low', walls: 'brick', wall: '#b0623f', trim: '#e8dcb0', roof: '#55504a', windows: 'plain', door: BROWN, front: 93, chimneys: 1, garage: BROWN, garden: { street: [{ wall: 0.7, m: 12 }, { drive: 'slabs', m: 7 }], plants: [[3, 4, 'shed']] } },
+  w1106018894: { ...BARE, type: 'low', walls: 'brick', wall: '#b0623f', trim: '#e8dcb0', roof: '#55504a', windows: 'plain', door: BROWN, front: 93, chimneys: 1, garage: BROWN, garden: { street: [{ wall: 0.7, colour: '#8e4434', m: 12 }, { drive: 'slabs', m: 7 }], plants: [[3, 4, 'shed']] } },
   // the east side
   w1106018897: { ...BARE, type: 'attic', walls: 'brick', wall: '#a9563d', gable: '#8fb0c6', trim: WHITE, roof: '#9c4f38', windows: 'split', chimneys: 1, front: WEST, garden: { street: [{ hedge: 1.5, m: 14 }] } },
   w1408923443: { ...BARE, type: 'low', walls: 'brick', wall: '#9a4b35', trim: WHITE, roof: '#4a4643', windows: 'split', plinth: 0.8, front: WEST, garden: { street: [{ drive: 'asphalt', m: 6 }, { stones: 0.5, behind: 1.6, m: 11 }] } },
