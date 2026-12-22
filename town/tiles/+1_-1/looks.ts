@@ -1,0 +1,62 @@
+// How the houses round Södra Krongatan, Södra Parkgatan and Dalgatan look, as seen in Street View in
+// May 2026, and in June 2011 on Dalgatan and Östergatan (refs.md says what is seen and what is guessed).
+// Walls' heights, roofs' pitches and ridges are the laser's where it could measure; a line gives them
+// only where it couldn't.
+import type { HouseLooks, TileLook } from '@elmhood/town-kit';
+
+const WHITE = '#efeeea', GREY = '#7a8286', BLACK = '#1e1f21', BROWN = '#3a2a22';
+/** None of these has any of it, unless its line says so. */
+const BARE = { dormers: 0, bay: false, chimneys: 0, porch: 'steps', gable: false, garage: false } as const satisfies Partial<TileLook>;
+/** Which way they look: Södra Krongatan's west side east, its east side west, Södra Parkgatan's houses north. */
+const EAST = 79, WEST = 259, NORTH = 348;
+
+// three alike, the gable with the door and a balcony over it to the street
+const THREE = { ...BARE, type: 'attic', walls: 'render', wall: '#eeeeea', trim: GREY, roof: '#7d8582', windows: 'plain', door: WHITE, front: WEST, porch: 'balcony' } as const satisfies TileLook;
+// Södra Parkgatan's villas: broken roofs with a gable over the front
+const VILLA = { ...BARE, type: 'attic', roofShape: 'gambrel', front: NORTH, dormers: 1, chimneys: 1, windows: 'cross', plinth: 0.6 } as const satisfies Partial<TileLook>;
+// Dalgatan's long low houses
+const LOW = { ...BARE, type: 'low', roofShape: 'flat' } as const satisfies Partial<TileLook>;
+// the four-storey blocks, alike
+const BLOCK = { wall: '#e2dcc8', walls: 'render', trim: '#8c8f8c', windows: 'split', roof: '#3a4448', roofShape: 'gabled' } as const satisfies TileLook;
+
+export const looks: HouseLooks = {
+  // Södra Krongatan, the east side from the north
+  w552873181: { ...BARE, type: 'attic', roofShape: 'gambrel', walls: 'render', wall: '#c4c3bd', trim: WHITE, roof: '#4a443e', windows: 'cross', chimneys: 1, dormers: 1, dormer: 'gabled', plinth: 0.6 },
+  w552873182: { ...BARE, type: 'two', walls: 'wood', boards: 'lying', wall: '#e4e4e0', trim: BLACK, roof: '#3a3f42', windows: 'plain', door: BLACK, front: WEST, chimneys: 1, porch: 'balcony' },
+  w1408861639: THREE,
+  w1408861640: THREE,
+  w1408861638: THREE,
+  // the west side
+  w552873178: { ...BARE, type: 'two', walls: 'wood', boards: 'standing', wall: '#e6c878', trim: WHITE, roof: '#2c2e30', windows: 'split', chimneys: 1, dormers: 1, dormer: 'shed', plinth: 0.5 },
+  w552873177: { ...BARE, type: 'attic', walls: 'wood', boards: 'standing', wall: '#ece9e4', trim: WHITE, roof: '#3a3533', windows: 'split', chimneys: 1, plinth: 0.5 },
+  w552873176: { ...BARE, type: 'low', walls: 'brick', wall: '#a8693c', gable: '#22262a', trim: '#8a6a48', roof: '#5a4a3e', windows: 'plain', door: '#9a4a20', chimneys: 1, plinth: 0.8 },
+  // the south stretch, from the west
+  w552873191: { ...BARE, type: 'attic', walls: 'render', wall: '#e6e4da', trim: BROWN, roof: '#b5573a', windows: 'cross', chimneys: 1, dormers: 1, dormer: 'shed', plinth: 0.4 },
+  w552873190: { ...BARE, walls: 'brick', wall: '#d6cec2', trim: '#4a2220', roof: '#5a2f28', windows: 'plain', door: '#5a3a22', chimneys: 1, plinth: 0.7 },
+  w552873189: { ...BARE, walls: 'render', wall: '#b99a63', trim: WHITE, roof: '#8a3f30', windows: 'split', door: WHITE, front: EAST, porch: 'hung', chimneys: 1, plinth: 0.6 },
+  // behind them
+  w552873188: { plain: true, wall: '#dcdcd8', trim: WHITE, roof: '#8a5548' },
+  w552873186: { ...BARE, type: 'attic', roofShape: 'gambrel', walls: 'wood', boards: 'standing', wall: '#d9b77c', trim: WHITE, roof: '#7a2e28', windows: 'cross', door: '#7c2219', front: EAST, porch: 'gabled', chimneys: 2, dormers: 1, dormer: 'shed' },
+  w552873187: { plain: true, roofShape: 'gambrel', wall: '#d9b27a', trim: WHITE, roof: '#8a3028' },
+  // Södra Parkgatan, from the west
+  w552873183: { ...VILLA, walls: 'render', wall: '#dedbd0', trim: BLACK, roof: '#7a4a35', door: '#5a3a22', porch: 'gabled' },
+  w552873184: { ...VILLA, walls: 'brick', wall: '#b9603c', trim: BROWN, roof: '#2b2b29', door: BROWN },
+  w552873185: { ...VILLA, walls: 'brick', wall: '#c0a06a', trim: '#6e2a28', roof: '#7d2f28', plinth: 0.8 },
+  // Dalgatan, the west side: long and low, brick under a flat roof, and one with its gable to the street
+  w1106018892: { ...LOW, walls: 'render', wall: '#dcdad2', trim: WHITE, windows: 'split', chimneys: 1, roof: '#2b2b2b', plinth: 0.4 },
+  w1106018891: { ...LOW, walls: 'brick', wall: '#a4523a', trim: WHITE, windows: 'split', chimneys: 1, roof: '#3f3835' },
+  w1106018890: { plain: true, wall: '#a4523a', walls: 'brick', roof: '#4a4a48', roofShape: 'flat' },
+  w1106018894: { ...BARE, type: 'low', walls: 'brick', wall: '#b0623f', trim: '#e8dcb0', roof: '#55504a', windows: 'plain', door: BROWN, front: 93, chimneys: 1, garage: BROWN },
+  // the east side
+  w1106018897: { ...BARE, type: 'attic', walls: 'brick', wall: '#a9563d', gable: '#8fb0c6', trim: WHITE, roof: '#9c4f38', windows: 'split', chimneys: 1 },
+  w1408923443: { ...BARE, type: 'low', walls: 'brick', wall: '#9a4b35', trim: WHITE, roof: '#4a4643', windows: 'split', plinth: 0.8 },
+  // Östergatan: two of a kind, a low gable to the street over a raised cellar
+  w1408923439: { ...BARE, type: 'low', walls: 'brick', wall: '#cdb48a', gable: '#6b2f2b', trim: WHITE, roof: '#7d736a', windows: 'split', chimneys: 1 },
+  w1408923447: { ...BARE, type: 'low', walls: 'render', wall: '#e8e8e4', gable: '#55585d', trim: WHITE, roof: '#3b3e42', windows: 'split', chimneys: 2 },
+  // the flats
+  w553840429: { ...BLOCK, walls: 'brick', wall: '#c2a068', roof: '#34373a', roofHeight: 2.1 },
+  w553840430: BLOCK,
+  w553840431: { ...BLOCK, roofHeight: 2.1 },
+  w553840432: { ...BLOCK, walls: 'brick', wall: '#bf9a5e', roof: '#33383c', roofHeight: 2.2 },
+  w553840433: { plain: true, wall: '#a9b8ae', trim: WHITE },
+};
