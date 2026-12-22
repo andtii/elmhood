@@ -54,6 +54,5 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
   isn't drawn: the outline leaves the roof too low at that place.
 - Behind the houses stand birches in life and mostly spruces here: the map's wood has no kinds of trees.
 - Striped awnings have one colour. Railings at steps, dishes and vents aren't drawn.
-- The turning circle has a low kerb here.
 - On Falkstigen and Ljungvägen the gardens are the generated ones, balconies in a gable and walls of two materials aren't drawn,
   and the garage of …441, which stands back from the front, isn't either.
