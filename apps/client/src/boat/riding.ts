@@ -14,6 +14,7 @@ import { ridesAlong } from '../vehicles/along.ts';
 import { frameMatrix, inside, toLocal, toWorld } from '../vehicles/cabin.ts';
 import { Rider, rides, type Turn } from '../vehicles/rider.ts';
 import { offer, sayRide, sayTick, vehiclePress, type Action } from '../vehicles/ui.ts';
+import { thinColliders } from '../world/ground/groundRay.ts';
 import { atGate, benchNear, DECK, GATE_NEAR, GATE_W, GATE_Z, HALF_L, HALF_W, OFF, ON, seatAt, upAt } from './plan.ts';
 import { BOATS, boatAt, comes, departures, newBoatFrame, STOPS, way, type BoatFrame } from './route.ts';
 
@@ -34,16 +35,19 @@ class Bodies {
     private readonly boxes: MovingBoxes;
     private readonly gate: RAPIER.Collider;
     private readonly m = new Matrix4();
+    private readonly low: number[] = [];
     private open = false;
     constructor(R: typeof RAPIER, world: RAPIER.World, f: BoatFrame) {
         this.boxes = new MovingBoxes(R, world, frameMatrix(f, this.m));
         const D = DECK, h = 1.2, y = D.floor + h, T = (HALF_W - D.wall) / 2, x = D.wall + T, g0 = GATE_Z - GATE_W / 2, g1 = GATE_Z + GATE_W / 2;
         this.boxes.floor(HALF_W, 0.5, HALF_L, 0, D.floor - 0.5, 0);
-        const side = (sx: number, z0: number, z1: number) => this.boxes.box(T, h, (z1 - z0) / 2, sx * x, y, (z0 + z1) / 2);
+        // (a camera looks over the rail: it passes what fences it passes, world/ground/groundRay.ts)
+        const low = (c: RAPIER.Collider) => { thinColliders.add(c.handle); this.low.push(c.handle); return c; };
+        const side = (sx: number, z0: number, z1: number) => low(this.boxes.box(T, h, (z1 - z0) / 2, sx * x, y, (z0 + z1) / 2));
         side(1, D.front, HALF_L);
         side(-1, D.front, g0); side(-1, g1, HALF_L);
         this.gate = side(-1, g0, g1);
-        this.boxes.box(HALF_W, h, (HALF_L - D.rear) / 2, 0, y, (HALF_L + D.rear) / 2);
+        low(this.boxes.box(HALF_W, h, (HALF_L - D.rear) / 2, 0, y, (HALF_L + D.rear) / 2));
         this.boxes.box(HALF_W, h, (HALF_L + D.front) / 2, 0, y, (D.front - HALF_L) / 2);     // the wheelhouse and the bow
     }
     update(f: BoatFrame, dt: number, snapped: boolean) {
@@ -51,7 +55,7 @@ class Bodies {
         const open = gateOpen(f);
         if (open !== this.open) { this.open = open; this.gate.setEnabled(!open); }
     }
-    dispose() { this.boxes.dispose(); }
+    dispose() { for (const c of this.low) thinColliders.delete(c); this.boxes.dispose(); }
 }
 
 /** Before the world steps: the boats near the player, solid, at this tick's time. */

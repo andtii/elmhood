@@ -24,4 +24,4 @@ export const upAt = (i: number): P3 => ({ x: 0, y: DECK.floor, z: SEATS[i]!.z + 
 /** In by the gate, and out on the jetty. */
 export const ON: P3 = { x: -0.95, y: DECK.floor, z: GATE_Z }, OFF: P3 = { x: -HALF_W - GAP - 0.6, y: DECK.floor, z: GATE_Z };
 /** Is `l` on the jetty before the gate? */
-export const atGate = (l: P3) => l.x < -DECK.wall && l.x > -HALF_W - GAP - 1.6 && Math.abs(l.z - GATE_Z) < 1.5 && Math.abs(l.y - DECK.floor) < 0.6;
+export const atGate = (l: P3) => l.x < -DECK.wall && l.x > -HALF_W - GAP - 2.6 && Math.abs(l.z - GATE_Z) < 1.5 && Math.abs(l.y - DECK.floor) < 0.6;
