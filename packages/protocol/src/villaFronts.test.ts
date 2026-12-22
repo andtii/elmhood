@@ -1,7 +1,7 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { XZ } from './street.ts';
-import { villaFronts } from './villaFronts.ts';
+import { stripLines, villaFronts } from './villaFronts.ts';
 
 const box = (x0: number, z0: number, x1: number, z1: number): XZ[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 /** Paving from z = 0 to the walls at z = 4 (0.3 in under them), a point a metre from x = 0 to 20. */
@@ -28,4 +28,20 @@ it('a house over the tile\'s edge is as the rest of its strip, or of its street'
   const far = { id: 'f', kind: 'paved', road: 'w1:1', ring: [[50, 0], [51, 0], [51, 4.3], [50, 4.3]] as XZ[] }, roads = [{ edge: 'w1:0' }, { edge: 'w1:1' }];
   assert.deepEqual(cut({ roads, areas: [strip, far], buildings: [{ ...villa, footprint: box(-1, 4, 21, 12) }] }), []);
   assert.deepEqual(cut({ roads, areas: [strip, far], buildings: [{ ...shop, footprint: box(-1, 4, 21, 12) }] }), [strip, far]);
+});
+it('a strip the tile\'s edge cut aslant is cut as any other, whichever of its lines came out longer and at which end', () => {
+  // the strip going 1 m aside for each metre: the edge at x = 0 takes more points off the one line than off the other
+  const long = line(0), short = line(4.3), all = { ...villa, footprint: box(-1, 4, 21, 12) };
+  for (const ring of [[...long, ...short.slice(0, -1).reverse()], [...long, ...short.slice(1).reverse()], [...long.slice(0, -1), ...short.reverse()]] as XZ[][])
+    assert.deepEqual(cut({ ...tile, areas: [{ ...strip, id: 'w1:0:r12', ring }], buildings: [all] }), [], String(ring.length));
+  // beside the shop it keeps its paving, each point across from its own
+  const { kerb, wall } = stripLines([...line(0), ...line(4.3).slice(1).reverse()])!;
+  assert.deepEqual(kerb.slice(1).map((p) => p[0]), wall.slice(1).map((p) => p[0]));
+});
+it('a corner of a strip goes with the villa there, or stays with the shop; a leftover with an odd number of points stays', () => {
+  const corner = { ...strip, id: 'w1:0:l7', ring: [[0, 0], [9, 0], [9, 4.3], [6, 4.3], [0, 1]] as XZ[] }, at = (b: typeof villa, id = corner.id) => cut({ ...tile, areas: [{ ...corner, id }], buildings: [{ ...b, footprint: box(-1, 4, 21, 12) }] });
+  assert.equal(stripLines(corner.ring), undefined);
+  assert.deepEqual(at(villa), []);
+  assert.deepEqual(at(shop), [corner]);
+  assert.equal(at(villa, 'gap:3').length, 1);
 });
