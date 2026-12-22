@@ -128,11 +128,12 @@ export class SummerView {
         if (time) c.endQuery(T.ext!.TIME_ELAPSED_EXT);
         this.pace(dt);
     }
-    /** Fewer points when pictures come late for a second and a half (now and then one, or all a little: under some 57 a second); more again when the card has time to spare (or, where it won't say, after long in good time); each time that proves too much the next try waits twice as long. */
+    /** A card with time to spare is never the reason that pictures come late (a tired battery holds every page at 30 a second): then the
+     *  points stay. Else: fewer points when pictures come late for a second and a half (now and then one, or all a little: under some 57 a second); more again when the card has time to spare (or, where it won't say, after long in good time); each time that proves too much the next try waits twice as long. */
     private pace(dt: number) {
         if (dt > 0.2 || dt <= 0) return; this.frameMs += (dt * 1000 - this.frameMs) * 0.05;
-        this.slow = dt > 0.0205 || this.frameMs > 17.5 ? this.slow + dt : Math.max(Math.min(0, this.slow + dt), this.slow - dt * 2); this.quick = dt < 0.0175 ? this.quick + dt : Math.max(0, this.quick - 0.5); this.since += dt;
-        if (this.slow > 1.5 && this.scale > 0.55) { this.scale *= this.frameMs > 21 ? 0.88 : 0.94; this.slow = -0.6; this.quick = 0; this.frameMs = 16.7; if (this.since < 8) this.wait = Math.min(48, this.wait * 2); this.resize(this.w, this.h); } else if (this.quick > (this.gpuMs > 0 && this.gpuMs < 12.5 ? this.wait : 40) && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.quick = this.since = 0; this.resize(this.w, this.h); }
+        const spare = this.gpuMs > 0 && this.gpuMs < 14; this.slow = !spare && (dt > 0.0205 || this.frameMs > 17.5) ? this.slow + dt : Math.max(Math.min(0, this.slow + dt), this.slow - dt * 2); this.quick = spare || dt < 0.0175 ? this.quick + dt : Math.max(0, this.quick - 0.5); this.since += dt;
+        if (this.slow > 1.5 && this.scale > 0.55) { this.scale *= this.frameMs > 21 ? 0.88 : 0.94; this.slow = -0.6; this.quick = 0; this.frameMs = 16.7; if (this.since < 8) this.wait = Math.min(48, this.wait * 2); this.resize(this.w, this.h); } else if (this.quick > (spare ? this.wait : 40) && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.quick = this.since = 0; this.resize(this.w, this.h); }
     }
     dispose() { disposeScene(this.scene); this.sky.dispose(); this.sea.dispose(); shared.uNoise.value?.dispose(); this.gl.dispose(); this.gl.forceContextLoss(); }
 }
