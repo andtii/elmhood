@@ -201,8 +201,9 @@ function chunk(type: string, data: Uint8Array): Buffer {
     b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length);
     return b;
 }
-/** How hard the pixels are packed: as small as they go, which takes two thirds of the time it takes to draw the map. The
- *  tests that look at the pixels pack them quickly (ELMHOOD_MAP_QUICK, which reaches the drawing's worker threads too). */
+/** How hard the pixels are packed: as small as they go, which takes two thirds of the time it takes to draw the map. Who
+ *  only looks at the pixels packs them quickly (the tests, the browser check's build: ELMHOOD_MAP_QUICK, which reaches the
+ *  drawing's worker threads too): the same picture in more bytes. */
 const packed = () => (process.env.ELMHOOD_MAP_QUICK ? 1 : 9);
 /** A PNG of filtered-none `rows`; a palette one may have a transparency per palette entry (`trns`). */
 export function png(w: number, h: number, colourType: 2 | 3, rows: Uint8Array, plte?: Uint8Array, trns?: Uint8Array): Buffer {
@@ -255,6 +256,11 @@ export function overviewPixels(r: Raster, k: number): { w: number; h: number; px
     const count = new Uint16Array(n);
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
+            // most blocks are of one class all through: no counting then
+            const at = y * k * r.w + x * k, one = r.px[at];
+            let same = true;
+            for (let dy = 0; same && dy < k; dy++) for (let i = at + dy * r.w, end = i + k; i < end; i++) if (r.px[i] !== one) { same = false; break; }
+            if (same) { out[y * w + x] = one; continue; }
             count.fill(0);
             for (let dy = 0; dy < k; dy++) {
                 const row = (y * k + dy) * r.w + x * k;
