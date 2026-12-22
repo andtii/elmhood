@@ -15,7 +15,7 @@ import { mini, controls } from './store.ts';
 import { buildHole } from './build.ts';
 import { between } from './sight.ts';
 import { dress, type Look } from './look.ts';
-import { surroundings } from './surroundings.ts';
+import { EVENING, surroundings } from './surroundings.ts';
 import type { Hole, P2 } from './course.ts';
 import { comesAndGoes, BALL_R, below, circlesOf, heightOn, floorAt, lieHeight, moverAt, pathAt, ready as made, type Sample, type Shot, type ShotEvent } from './sim.ts';
 
@@ -33,8 +33,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     const fog = (scene.fog = new T.FogExp2(sky, 0.039));
     scene.environment = reflections('#ffd6a2');
     scene.environmentIntensity = 0.38;
-    const wood = bench(h, !look);
-    if (look) scene.add(surroundings(sky));
+    const outdoors = !!look && EVENING;
+    const wood = bench(h, !outdoors);
+    if (outdoors) scene.add(surroundings(sky));
     const sun = new T.DirectionalLight('#ffdfaa', 2.3);
     sun.position.set(-4, 7, 0.5);
     sun.target.position.set(0, 0, -3.8);

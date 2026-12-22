@@ -92,7 +92,7 @@ export const deckThere = (d: Pick<Deck, 'when' | 'clock'>, on: Switches | null, 
 export const comesAndGoes = (d: Pick<Deck, 'when' | 'clock'>) => !!(d.when ?? d.clock);
 
 /** The nearest place on an open line: writes the distance and how far along it is (0..1). */
-function along(line: P2[], x: number, y: number, out: { d: number; k: number }) {
+function along(line: P2[], x: number, y: number, out: { d: number; k: number; l: number }) {
     let best = Infinity, at = 0, len = 0;
     for (let i = 0; i + 1 < line.length; i++) {
         const a = line[i]!, b = line[i + 1]!, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
@@ -101,11 +101,14 @@ function along(line: P2[], x: number, y: number, out: { d: number; k: number }) 
         if (d < best) { best = d; at = len + s * l; }
         len += l;
     }
-    out.d = best; out.k = len > 0 ? at / len : 0;
+    out.d = best; out.k = len > 0 ? at / len : 0; out.l = len;
 }
-const near = { d: 0, k: 0 };
+const near = { d: 0, k: 0, l: 0 };
 /** How far (x, y) is on the way from the line across `a` to the one across `b`: 0 at the first, 1 at the second. */
 function across(a: P2, b: P2, x: number, y: number) { const dx = b[0] - a[0], dy = b[1] - a[1]; return clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); }
+
+/** 0..1 to 0..1 without a kink at either end. */
+const grown = (k: number) => k * k * (3 - 2 * k);
 
 function shapeOf(zones: readonly Zone[], x: number, y: number): number {
     let s = 0;
@@ -123,7 +126,7 @@ function shapeOf(zones: readonly Zone[], x: number, y: number): number {
             const q = Math.hypot(x - z.c[0], y - z.c[1]) / z.c[2];
             if (q < 1) s -= z.h * (1 - q) * (1 - q);
         } else if (z.k === 'climb') { along(z.line, x, y, near); s += z.rise * near.k; }
-        else if (z.k === 'trough') { along(z.line, x, y, near); const q = near.d / z.r; s += z.h * q * q; }
+        else if (z.k === 'trough') { along(z.line, x, y, near); const q = near.d / z.r; s += z.h * q * q * grown(z.ends ? clamp((Math.min(near.k, 1 - near.k) * near.l) / z.ends, 0, 1) : 1); }
     }
     return s;
 }

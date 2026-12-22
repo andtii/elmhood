@@ -39,7 +39,8 @@ export type Throw = { to: P3; top: number };
  * - `hill`: a smooth bump (`h` > 0) or bowl (`h` < 0) of radius r;
  * - `funnel`: ever steeper towards its middle, `h` deep;
  * - `climb`: rises evenly by `rise` along `line`, from its first point to its last (a lane that winds upwards);
- * - `trough`: rises by `h` at `r` metres to either side of `line`, a bobsleigh run (its banks turn the ball).
+ * - `trough`: rises by `h` at `r` metres to either side of `line`, a bobsleigh run (its banks turn the ball). `ends`: the banks grow over so many metres
+ *   from either end of the line and there are none beyond it (left out: they go on past its ends).
  */
 export type Zone =
     | { k: 'sand' | 'snow' | 'ice' | 'water'; box?: Box; c?: Circle }
@@ -51,7 +52,7 @@ export type Zone =
     | { k: 'rise' | 'ridge'; from: P2; to: P2; h: number }
     | { k: 'hill' | 'funnel'; c: Circle; h: number }
     | { k: 'climb'; line: P2[]; rise: number }
-    | { k: 'trough'; line: P2[]; r: number; h: number };
+    | { k: 'trough'; line: P2[]; r: number; h: number; ends?: number };
 
 /**
  * A floor. `ring`: its edge (the first point isn't repeated), a wall all round but along the edges in `open`

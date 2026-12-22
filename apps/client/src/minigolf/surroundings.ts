@@ -5,6 +5,9 @@ import * as T from 'three';
 import { halo, print } from '../games/table/print.ts';
 import { Model, pine } from '../world/model.ts';
 
+/** The one switch: false, and every new hole stands in the cellar's little wood of the first course again (`bench.ts`). */
+export const EVENING = true;
+
 /** The middle of the table, how far off the painted wall stands, and how high the ground of the clearing is. */
 const MID = -3.7, FAR = 17, GROUND = -0.72;
 /** Always the same number for the same place. */
