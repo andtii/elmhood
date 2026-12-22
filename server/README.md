@@ -24,7 +24,8 @@ velt test        # here: the tests, some with clients against a server on port 0
 The messages, their limits, the grid and the traffic simulation are TypeScript in `packages/`,
 which Velt compiles: import them (`from "../../packages/protocol/src/messages"`), never write them
 again here. Such a file must be TypeScript that Velt understands: no browser or Node API, no
-`unknown`, no regular expressions.
+`unknown`, no regular expressions. No generic bound by a structure
+(`T extends { x: number }`) either: Velt 0.6 may compile it wrong (`tools/scripts/veltbounds.test.ts`).
 
 A TypeScript `number` is an f64. Ids are `i64` inside the server: convert where a message comes in
 (`as i64`) or goes out (`as number`). `decodeClient` lets only whole numbers through as ids.

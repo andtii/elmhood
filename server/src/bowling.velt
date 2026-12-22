@@ -243,7 +243,7 @@ export class BowlingRound implements Round {
     }
     // the frame is bowled: the next bowler who has frames left
     const n = this.chairs.length as number;
-    let next = -1;
+    let next: number = -1;
     for (let k = 1; k <= n && next < 0; k++) {
       const i = (this.turnAt + k) % n;
       if (!bowlAt(this.chairs[i as usize].rolls).done) {
@@ -358,7 +358,7 @@ export class BowlingRound implements Round {
         this.run = null;
       }
       const n = this.chairs.length as number;
-      let next = -1;
+      let next: number = -1;
       for (let k = 0; k < n && next < 0; k++) {
         const i = (this.turnAt + k) % n;
         if (!bowlAt(this.chairs[i as usize].rolls).done) {

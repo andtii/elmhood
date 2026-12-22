@@ -375,7 +375,7 @@ export class ShuffleRound implements Round {
     }
     if (mine == 0) {
       // somebody waiting for this side takes the seat at once; else the side has lost
-      let taker = -1;
+      let taker: i64 = -1;
       for (let i = 0; i < this.late.length; i++) {
         if (taker < 0 && this.late[i].side == side) {
           taker = i as i64;
