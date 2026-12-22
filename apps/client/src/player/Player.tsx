@@ -127,7 +127,7 @@ import { isAfoot } from './afoot.ts';
 import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
-import type { Trick } from '../trampoline/tricks.ts';
+import { stickTrick, type Trick } from '../trampoline/tricks.ts';
 import { Swimmer } from '../swim/swimmer.ts';
 import { WaterSkier } from '../waterski/skier.ts';
 import { isWaterski } from '../waterski/anim.ts';
@@ -156,7 +156,6 @@ const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
 const SKI_DIST = 6.2;   // m: the camera behind somebody on water skis
 const TRAMP_DIST = 5.8, TRAMP_CALM = 0.6;   // m: the camera behind somebody on a trampoline, and how much of the bouncing it leaves out
-const TRICK_STICK = 0.45;  // how far the stick goes for a trick there
 const BIKE_DIST = 5.6;     // m: the camera behind somebody cycling
 const CAR_DIST = 8.2, CAR_OVER = 0.9;   // m: the camera behind a taxi, and how much higher
 const STEER = 0.55;        // rad: A/D or the stick, how far aside you look and the bicycle turns
@@ -785,13 +784,11 @@ export const Player = component((ctx) => {
         wasAiming = aimingDisc;
         // on a trampoline the stick and WASD ask for tricks, they don't walk (trampoline/)
         const side = frozen && !selfie.on ? 0 : input.axis('strafe') || touch.moveX, onTramp = !!tramp.on;
-        bounceIn.trick = !onTramp || Math.max(Math.abs(forward), Math.abs(side)) < TRICK_STICK ? null
-            : Math.abs(forward) >= Math.abs(side) ? (forward > 0 ? 'front' : 'back') : side < 0 ? 'left' : 'right';
+        bounceIn.trick = onTramp ? stickTrick(forward, side) : null;
         // on water skis the sides swing one out; in the air they, and up and down, are tricks
         const onSki = !!skier.ski;
         skiIn.steer = side;
-        skiIn.trick = !onSki || Math.max(Math.abs(forward), Math.abs(side)) < TRICK_STICK ? null
-            : Math.abs(forward) >= Math.abs(side) ? (forward > 0 ? 'front' : 'back') : side < 0 ? 'left' : 'right';
+        skiIn.trick = onSki ? stickTrick(forward, side) : null;
         const f = stopAtLie || onTramp || onSki ? 0 : forward;
         const s = onTramp || onSki ? 0 : side;
         const within = !!trainRide.spot || !!seatedIn();   // in a train's inside, and from a seat in a bus, one looks through one's own eyes

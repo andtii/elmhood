@@ -27,6 +27,13 @@ export const trickOf = (anim: string): Trick | null => {
 /** How far round (0..1) after `t` s of `time`: off gently, and gently in. */
 export const roundAt = (t: number, time: number) => { const u = Math.max(0, Math.min(1, t / time)); return u + (u * u * (3 - 2 * u) - u) * 0.6; };
 
+/** The trick the keys or the stick ask for (each -1..1), on a trampoline and on water skis: up and down a somersault, sideways a
+ *  spin, by which is pushed the most; null when neither is pushed far enough. */
+export function stickTrick(ahead: number, side: number, far = 0.45): Trick | null {
+    if (Math.max(Math.abs(ahead), Math.abs(side)) < far) return null;
+    return Math.abs(ahead) >= Math.abs(side) ? (ahead > 0 ? 'front' : 'back') : side < 0 ? 'left' : 'right';
+}
+
 /** What a figure turns: it finishes the turn it is in whatever is told meanwhile, and goes on into the next while the anim still says so. */
 export class Turning {
     private trick: Trick | null = null;
