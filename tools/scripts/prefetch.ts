@@ -8,6 +8,8 @@ export type ChunkInfo = {
     fileName: string;
     /** the module the chunk stands for (null when none) */
     facadeModuleId?: string | null;
+    /** the modules in it: one that several import has a chunk that stands for none */
+    modules?: string[];
     /** files it imports statically (they load with it) */
     imports: string[];
     /** its CSS */
@@ -31,11 +33,17 @@ export function closure(chunks: Map<string, ChunkInfo>, from: string[]): Set<str
     return seen;
 }
 
+/** The chunk with the module whose path ends with `module`: the one that stands for it, else the one it is in; not the entry. */
+export function chunkOf(chunks: ChunkInfo[], entry: string, module: string): ChunkInfo | undefined {
+    const is = (id: string | null | undefined) => (id ?? '').replace(/\\/g, '/').endsWith(module), others = chunks.filter((c) => c.fileName !== entry);
+    return others.find((c) => is(c.facadeModuleId)) ?? others.find((c) => c.modules?.some(is));
+}
+
 /** The files to fetch ahead for the chunks of the modules whose paths end with `modules`, given the page's
  *  entry chunk `entry`: the chunks and all they load, less what the entry loads. A module without a chunk adds none. */
 export function prefetchList(chunks: ChunkInfo[], entry: string, modules: readonly string[]): string[] {
     const byName = new Map(chunks.map((c) => [c.fileName, c]));
-    const from = modules.flatMap((m) => chunks.find((c) => c.fileName !== entry && (c.facadeModuleId ?? '').replace(/\\/g, '/').endsWith(m))?.fileName ?? []);
+    const from = modules.flatMap((m) => chunkOf(chunks, entry, m)?.fileName ?? []);
     const loaded = closure(byName, [entry]);
     return [...closure(byName, from)].filter((f) => !loaded.has(f)).sort();
 }

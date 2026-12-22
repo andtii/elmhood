@@ -42,6 +42,7 @@ import { WeatherCache, WEATHER_PATH } from '../../packages/protocol/src/weather.
 import { devFile, oneAtATime } from '../../tools/scripts/devFile.ts';
 import { silentMp3 } from '../../tools/scripts/silentMp3.ts';
 import { prefetchList, type ChunkInfo } from '../../tools/scripts/prefetch.ts';
+import { grown, packed, startFiles, type StartSize } from '../../tools/scripts/startSize.ts';
 import { withoutWasm } from '../../tools/scripts/physicsFile.ts';
 import { lyricsOf, songFrom, wordsHash } from '../../tools/scripts/radioContent.ts';
 import { NEWS_DIR, readNews } from '../../tools/scripts/newsFiles.ts';
@@ -99,6 +100,20 @@ export default defineConfig({
     optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'], rolldownOptions: { transform: { jsx: { runtime: 'automatic', importSource: 'sigx' } } } },
 });
 
+/** Stops the build when what is fetched before the title screen, or before one can stand, has grown by a tenth (tools/scripts/startSize.ts). */
+function weighStart(bundle: Record<string, { type: 'chunk'; code: string } | { type: 'asset'; source: string | Uint8Array }>, chunks: ChunkInfo[], entry: string) {
+    const files = startFiles(chunks, entry, ['src/kuller/Preview.ts'], ['src/Game.tsx', PHYSICS]);
+    const weigh = (list: string[]) => {
+        const kB = list.map((f) => { const o = bundle[f]; return { f, n: o ? packed(o.type === 'chunk' ? o.code : o.source) / 1000 : 0 }; }).sort((a, b) => b.n - a.n);
+        return { all: Math.round(kB.reduce((t, x) => t + x.n, 0)), largest: kB.slice(0, 5).map((x) => `${x.f} ${x.n.toFixed(0)}`).join(', ') };
+    };
+    const title = weigh(files.title), game = weigh(files.game);
+    const was = JSON.parse(readFileSync(new URL('./start-size.json', import.meta.url), 'utf8')) as StartSize;
+    const bad = grown({ title: title.all, game: game.all }, was, { title: title.largest, game: game.largest });
+    if (bad.length) throw new Error(bad.join('\n'));
+    console.log(`fetched before the title: ${title.all} kB (${was.title} written down); then before one stands: ${game.all} kB (${was.game})`);
+}
+
 /** The physics engine's script, in its package. */
 const PHYSICS = 'rapier3d-compat/dist/rapier.mjs';
 
@@ -136,8 +151,9 @@ function prefetchGame(): Plugin {
                 const page = fileURLToPath(new URL('./index.html', import.meta.url)).replace(/\\/g, '/');
                 if (!ctx.bundle || !ctx.chunk || ctx.filename.replace(/\\/g, '/') !== page) return;
                 const chunks: ChunkInfo[] = Object.values(ctx.bundle).flatMap((o) => o.type === 'chunk'
-                    ? [{ fileName: o.fileName, facadeModuleId: o.facadeModuleId, imports: o.imports, css: [...(o.viteMetadata?.importedCss ?? [])], 
+                    ? [{ fileName: o.fileName, facadeModuleId: o.facadeModuleId, modules: o.moduleIds, imports: o.imports, css: [...(o.viteMetadata?.importedCss ?? [])],
                         assets: o.facadeModuleId?.replace(/\\/g, '/').endsWith(PHYSICS) ? [...(o.viteMetadata?.importedAssets ?? [])] : [] }] : []);
+                weighStart(ctx.bundle, chunks, ctx.chunk.fileName);
                 // a list for start/load.ts, which fetches them once the title screen is drawn (not before: they would
                 // share the line with what the title screen needs)
                 const files = prefetchList(chunks, ctx.chunk.fileName, ['src/Game.tsx', PHYSICS]).map((f) => base + f);
