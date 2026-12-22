@@ -77,7 +77,7 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. Its outline is stepped too
   oddly for the generator to give it three gables, so the window pair high in the main one isn't drawn. Its south and back sides weren't seen.
 - **469**: the part towards the street has a gable here, since it stands out from the outline; in life it seemed to have its eaves there.
-- **471**: the left half of its front is black boards over a metre of brick, the rest brick: all brick here. **470**: the piers of brick at its corners aren't drawn.
+- **471**: the left half of its front is black boards over a metre of brick, the rest brick: all brick here. **470**: the piers of brick at its corners aren't drawn, and its bins stand by the drive in life, at its other end here, where there is room.
 - **472** and **476**: the balcony lies over the recess in life, level with the gable; here it stands out 0.6 m, since a recess can't go up past the eaves. …472's garage stands
   free behind the house; in the map's outline they are one.
 - **473**: the half wall at the left end of its carport isn't drawn, nor the wing behind it. **477**: its last 3.6 m towards the back are a low part with a flat roof in life.
