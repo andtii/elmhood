@@ -1552,8 +1552,14 @@ async function checkArcade(a: P) {
         if (!m) { report('arcade', false, `${game}: no machine in Lokstallarna plays it`); continue; }
         try {
             const [x, z] = standOf(m);
-            // a page opened right at a machine may be put down some metres beside it: come by a jump, as from the map
-            if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
+            // the first jump into the hall may land some metres beside a machine, while the hall is still being
+            // made (landJump.ts): in by the darts first, where there is room, then to the machine
+            if (!a.page || a.closed) {
+                await enter(a, runs.tree!.from, runs.tree!.yaw);
+                const d = all.get('dart')!;
+                await place(a, standOf(d), Math.atan2(d.fx, d.fz));
+                await until('the machines in Lokstallarna', 60000, () => cabinet(a, (c) => c.ui.game).then((g) => g === 'dart'));
+            }
             await place(a, [x, z], Math.atan2(m.fx, m.fz));
             await until(`"Spela" at ${game}'s machine`, 60000, () => cabinet(a, (c) => c.ui.game).then((g) => g === game));
             await a.page.keyboard.press('KeyX');
