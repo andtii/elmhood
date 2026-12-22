@@ -212,7 +212,7 @@ export class BouleRound implements Round {
     // number the sides 0, 1, 2 … as they are first met, keeping teams together
     const map: number[] = [];
     for (const s of this.chairs) {
-      let k = -1;
+      let k: number = -1;
       for (let i = 0; i < map.length; i++) {
         if (map[i] == s.side) {
           k = i as number;
@@ -347,7 +347,7 @@ export class BouleRound implements Round {
   private endRound(now: number) {
     const pts = bouleScore(this.spots, this.sides);
     this.last = pts;
-    let scorer = -1;
+    let scorer: number = -1;
     for (let k = 0; k < this.sides; k++) {
       this.score[k as usize] = this.score[k as usize] + pts[k as usize];
       if (pts[k as usize] > 0) {

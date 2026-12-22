@@ -264,7 +264,7 @@ export function step(m: Match, pads: (Pad | null)[], dt: number) {
             }
         }
     }
-    for (const pl of m.p) { keepIn(r, pl, BODY); outOfCages(r, pl); }
+    for (const pl of m.p) { keepPlayer(r, pl); outOfCages(r, pl); }
     // the ball
     const b = m.ball;
     carried(m);
@@ -307,7 +307,7 @@ function carried(m: Match) {
     const s = stick(r, pl), w = sin(m.clock * 9) * 0.06;
     b.x = s.x - sin(pl.face) * w; b.y = s.y + cos(pl.face) * w; b.h = 0;
     b.vx = pl.vx; b.vy = pl.vy; b.vh = 0;
-    keepIn(r, b, r.ball);
+    keepBall(r, b, 0);
     b.vx = pl.vx; b.vy = pl.vy;
 }
 
@@ -348,7 +348,7 @@ export function lead(m: Match, s: number, pad: Pad, dt: number) {
         const o = m.p[j]!, dx = pl.x - o.x, dy = pl.y - o.y, d = hyp(dx, dy), min = BODY * 2;
         if (j !== i && d < min && d > 1e-6) { pl.x += dx / d * (min - d) / 2; pl.y += dy / d * (min - d) / 2; }
     }
-    keepIn(r, pl, BODY); outOfCages(r, pl);
+    keepPlayer(r, pl); outOfCages(r, pl);
     m.clock -= dt;
     if (b.owner === i) carried(m);
     else if (b.owner < 0 && b.keep < 0 && b.by === s) moveBall(m, dt);
@@ -387,8 +387,25 @@ function drive(m: Match, pl: Player, dx: number, dy: number, top: number, dt: nu
     pl.face += clamp(d, -12 * dt, 12 * dt);
 }
 
-/** Inside the boards' rounded rectangle, `rad` from them. Returns the inward normal when it hit. */
-function keepIn<T extends { x: number; y: number; vx: number; vy: number }>(r: TeamRules, o: T, rad: number, bounce = 0): boolean {
+/** Where something is and how it moves. */
+type Moving = { x: number; y: number; vx: number; vy: number };
+
+function keepPlayer(r: TeamRules, pl: Player) {
+    const o: Moving = { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy };
+    keepIn(r, o, BODY, 0);
+    pl.x = o.x; pl.y = o.y; pl.vx = o.vx; pl.vy = o.vy;
+}
+
+function keepBall(r: TeamRules, b: Ball, bounce: number): boolean {
+    const o: Moving = { x: b.x, y: b.y, vx: b.vx, vy: b.vy };
+    const hit = keepIn(r, o, r.ball, bounce);
+    b.x = o.x; b.y = o.y; b.vx = o.vx; b.vy = o.vy;
+    return hit;
+}
+
+/** Inside the boards' rounded rectangle, `rad` from them; whether it hit them. (Not a generic over whatever
+ *  has these fields: Velt 0.6 compiles those wrong, tools/scripts/veltbounds.test.ts.) */
+function keepIn(r: TeamRules, o: Moving, rad: number, bounce: number): boolean {
     const hx = r.len / 2 - rad, hy = r.wid / 2 - rad, c = Math.max(0.01, r.corner - rad);
     let hit = false;
     const cx = clamp(o.x, -hx + c, hx - c), cy = clamp(o.y, -hy + c, hy - c);
@@ -436,7 +453,7 @@ function moveBall(m: Match, dt: number) {
         const slow = (b.h > 0.05 ? 0.15 : r.roll + sp * 0.06) * dt, k = Math.max(0, sp - slow) / sp;
         b.vx *= k; b.vy *= k;
     }
-    if (keepIn(r, b, r.ball, r.bounce) && sp > 2 && m.phase === 'play') m.events.push({ k: 'board' });
+    if (keepBall(r, b, r.bounce) && sp > 2 && m.phase === 'play') m.events.push({ k: 'board' });
     // the goals: the posts, the cage, and a ball that crosses the line between the posts
     for (const t of [0, 1]) {
         const gx = goalX(r, t), s = t === 0 ? 1 : -1, back = gx + s * r.goalD, hw = r.goalW / 2;
