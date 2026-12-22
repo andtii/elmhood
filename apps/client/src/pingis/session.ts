@@ -1,7 +1,7 @@
 // A pingis match that we play (AGENTS.md section 56, docs/design/game-engine.md): the game server
 // runs it (packages/sports/src/pingis.ts); this page sends what we hold (`match` `pad`) and draws
 // the frames it gets, the others a little behind and our own hand ahead (gamekit's Follower). The
-// layer (Pingis.tsx) draws it in first person, the HUD (PingisHud.tsx) shows it, and the player
+// table view (room.ts) draws it from our end, the HUD (PingisHud.tsx) shows it, and the player
 // (Player.tsx) stands still and hands the camera over while it is on.
 //
 // The hand: the mouse (or a finger dragged anywhere) moves it across, where it goes it stays; A and
@@ -34,7 +34,7 @@ export const PINGIS_KEYS: ReadonlySet<string> = new Set([
 /** What the HUD shows. */
 export const pingis = signal({
     on: false,
-    mode: 0, rally: 0, best: 0, stroke: '',
+    mode: 0, rally: 0, best: 0, stroke: '', viewError: '',
     name: '',
     seat: 0,
     /** singel and dubbel: the side we play; the score by side */
@@ -180,7 +180,7 @@ function banner(text: string, good: boolean, s: number) {
     pingis.banner = text; pingis.good = good; pingis.bannerUntil = performance.now() + s * 1000;
 }
 
-/** What happened: sounds go to `on` (Pingis.tsx), the HUD gets its words. */
+/** What happened: sounds go to `on` (room.ts), the HUD gets its words. */
 export const pingisEvents = { on: (_k: number, _side: number, _who: number) => {} };
 
 const WHY: Record<number, string> = {
@@ -219,7 +219,7 @@ function begin(g: GameInfo): Live | null {
     if (!board) return null;
     live = { game: g.id, board, mode: g.mode ?? 0, follow: null, sent: null, sentAt: -1e9, resting: false, told: -1, ended: false, left: false, last: null };
     pingis.on = true; pingis.name = board.name; pingis.mode = g.mode ?? 0; pingis.result = null; pingis.score = [0, 0];
-    pingis.best = 0; pingis.rally = 0; pingis.stroke = '';
+    pingis.viewError = ''; pingis.best = 0; pingis.rally = 0; pingis.stroke = '';
     pingis.banner = ''; pingis.why = '';
     pingisSeats.who = []; pingisSeats.here = []; pingisSeats.mine = -1;
     listen(true);
@@ -361,7 +361,7 @@ function show(f: PingisFrame) {
             if (pingis.alive !== alive) pingis.alive = alive;
         }
     }
-    if (f.phase === P_SERVE && pingis.why && pingis.why !== 'Bordsvyn kunde inte laddas') pingis.why = '';
+    if (f.phase === P_SERVE && pingis.why) pingis.why = '';
     if (pingis.rally !== f.rally) pingis.rally = f.rally;
     if (f.rally > pingis.best) pingis.best = f.rally;
     const shot = f.shot === EV_SKAR ? 'Skär' : f.shot === EV_SKRUV ? 'Skruv' : f.shot === EV_SMASH ? 'Smash' : 'Block';

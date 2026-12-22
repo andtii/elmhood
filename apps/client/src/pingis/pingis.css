@@ -21,10 +21,10 @@
 @keyframes pg-pop { from { transform: translateX(-50%) scale(1.7); opacity: 0; } }
 @media (max-width: 560px) { .pg-banner { font-size: 40px; } }
 
-.pg-doing { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 230px); padding: 8px 16px; border-radius: 14px; background: #1c2f45ee; color: #F6EFE4; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; box-shadow: 0 4px 14px #0006; }
+.pg-doing { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 42px); padding: 8px 16px; border-radius: 14px; background: #1c2f45ee; color: #F6EFE4; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; box-shadow: 0 4px 14px #0006; }
 .pg-doing.pg-run { background: #b8561cee; }
 .pg-doing.pg-serve { background: #2b6b3fee; }
-.pg-hint { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 230px); padding: 4px 12px; border-radius: 10px; background: #0007; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; }
+.pg-hint { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 42px); padding: 4px 12px; border-radius: 10px; background: #0007; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; text-align: center; pointer-events: none; }
 
 .pg-help { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); display: flex; gap: 14px; padding: 6px 12px; border-radius: 12px; background: #1c2f45d9; color: #F6EFE4; font: 13px Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; }
 .pg-help kbd { padding: 1px 6px; margin: 0 2px; border-radius: 5px; background: #F6EFE422; font: 600 12px ui-monospace, Menlo, monospace; }
@@ -34,7 +34,7 @@
 .pg-tb:active { transform: scale(1.06); }
 .pg-skruv { right: 0; bottom: 0; width: 88px; height: 88px; background: #d8342c; }
 .pg-skar { right: 96px; bottom: 6px; width: 72px; height: 72px; background: #2a62c9; }
-.pg-tb.pg-serve { right: 20px; bottom: 100px; width: 64px; height: 64px; background: #2b8a4a; font-size: 13px; }
+.pg-tb.pg-serve { right: 98px; bottom: 100px; width: 64px; height: 64px; background: #2b8a4a; font-size: 13px; }
 .pg-tb.pg-run { right: 0; bottom: 0; width: 96px; height: 96px; background: #e0752a; }
 
 .pg-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); box-sizing: border-box; padding: 18px 20px; border-radius: 18px; background: #1c2f45f5; color: #F6EFE4; font: 15px Nunito, system-ui, sans-serif; text-align: center; pointer-events: auto; box-shadow: 0 10px 30px #0008; }
@@ -63,7 +63,6 @@
     font: 700 14px Nunito, sans-serif; color: #fff2ce; padding: 3px 12px; border-radius: 9px;
     white-space: nowrap; pointer-events: none;
 }
-.pg-doing, .pg-hint { max-width: calc(100vw - 42px); }
 .pg-skruv { background: #ca3825; }
 .pg-skar { background: #007081; }
 @media (max-width: 720px) {

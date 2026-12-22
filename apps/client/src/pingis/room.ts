@@ -1,19 +1,19 @@
 import { CircleGeometry, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Vector3, PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { decodeLook, lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
 import { MeshBuilder } from '@elmhood/town-kit';
-import { HALF_L, HALF_W, RUN_Y, RUND, SPOT_X, S_OUT, S_RUN, TOP, facing } from '@elmhood/sports';
+import { EV_OVER, EV_POINT, pingisSeats as seatCount, HALF_L, HALF_W, RUN_Y, RUND, SPOT_X, S_OUT, S_RUN, TOP, facing } from '@elmhood/sports';
 import { peers } from '../net/net.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
 import { buildTable, makeRacket } from './model.ts';
 import { pingisEvents, pingisSeats } from './session.ts';
 import { pingisSound } from './sound.ts';
-import { EV_OVER, EV_POINT } from '@elmhood/sports';
 import type { PingisFrame } from './frame.ts';
 
-type Figure = ReturnType<typeof makeKullerAvatar> & { px: number; py: number; speed: number; racket: ReturnType<typeof makeRacket> };
 import { court } from './court.ts';
 import { showRoom } from '../games/table/room.ts';
 import { effects } from './effects.ts';
+
+type Figure = ReturnType<typeof makeKullerAvatar> & { px: number; py: number; speed: number; racket: ReturnType<typeof makeRacket> };
 
 const BALL_DRAWN = 0.034;
 
@@ -132,9 +132,9 @@ export function room(gl: WebGLRenderer, town: Scene, board: Board) {
     const camPos = new Vector3(), camAt = new Vector3(), wp = new Vector3(), wa = new Vector3();
     let camInit = false;
     const shade = new MeshBasicMaterial({ color: 0x071429, transparent: true, opacity: .38, depthWrite: false });
-    const feet = Array.from({ length: 6 }, () => {
+    const feet = Array.from({ length: seatCount(RUND) }, () => {
         const disk = new Mesh(shadow.geometry, shade);
-        disk.scale.set(.32, .2, 1);
+        disk.scale.set(.32, 1, .2);
         field.add(disk);
         return disk;
     });
@@ -207,7 +207,14 @@ export function room(gl: WebGLRenderer, town: Scene, board: Board) {
             arrow.lookAt(field.localToWorld(wa.set(q.x + dirx * 2, 0.25, q.y + diry * 2)));
         }
         // nobody stands in our eyes: a figure nearer than that is not drawn (the queue behind the table, a runner passing)
-        figs.forEach((fg) => { if (fg) { const near = Math.hypot(fg.px - px, fg.py - py) < 0.85 || (q.st === 0 && fg.px * f < -1.45 && Math.abs(fg.py) < 1.1); fg.group.visible = !near; fg.racket.group.visible &&= !near; } });
+        figs.forEach((fg, i) => {
+            if (!fg) return;
+            const near = Math.hypot(fg.px - px, fg.py - py) < .85;
+            const behind = q.st === 0 && fg.px * f < -1.45 && Math.abs(fg.py) < 1.1;
+            fg.group.visible = !near && !behind;
+            fg.racket.group.visible &&= fg.group.visible;
+            feet[i]!.visible = fg.group.visible;
+        });
 
         const k = camInit && !still ? 1 - Math.exp(-dt * 9) : 1;
         camInit = true;

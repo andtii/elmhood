@@ -31,7 +31,7 @@ export const Pingis = component((ctx) => {
     const cols = new Map<string, { vertices: Float32Array; indices: Uint32Array }>();
     const sig = ctx.signal({ v: 0 });
 
-    const view = useTableRoom(() => import('./room.ts'), message => { pingis.why = message; });
+    const view = useTableRoom(() => import('./room.ts'), message => { pingis.viewError = message; });
     ctx.onUnmounted(() => {
         view(null);
         for (const b of built.values()) b.mesh.geometry.dispose();

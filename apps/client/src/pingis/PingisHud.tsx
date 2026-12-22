@@ -82,8 +82,8 @@ export const PingisHud = component(() => {
                     )}
                     <button class="pg-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
-                {p.stroke && <div class="pg-stroke">{p.stroke}{p.rally > 0 ? ' · ' + p.rally : ''}</div>}
-                {p.why && <div class="pg-why">{p.why}</div>}
+                {!p.viewError && p.stroke && <div class="pg-stroke">{p.stroke}{p.rally > 0 ? ' · ' + p.rally : ''}</div>}
+                {(p.viewError || p.why) && <div class="pg-why">{p.viewError || p.why}</div>}
                 {p.banner && <div class={p.good ? 'pg-banner' : 'pg-banner bad'}>{p.banner}</div>}
                 {doing && <div class={`pg-doing pg-${p.doing}`}>{doing}</div>}
                 {!TOUCH && !doing && (
