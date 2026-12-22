@@ -19,7 +19,7 @@ const store = gameStore<PoolCard>()({
      *  table's and the town's HUD stays away (aiming, or watching my balls and the computer's) */
     session: false,
     /** the top view while aiming (V), and placing the cue ball when it is in hand */
-    top: false,
+    top: true, contact: '',
     /** the aim on the table (a unit direction), the pull 0..1, the tip: side and spin -1..1 */
     dx: 0, dy: 1, power: 0, side: 0, spin: 0,
     /** the power bar or Space is held */

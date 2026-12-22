@@ -4,6 +4,9 @@
 // shared clock, so everybody round the table sees the same shot and the balls come to rest where
 // the card says. On my turn by the table: X takes the cue; then the camera is over it, a drag
 // turns the aim, the power bar (or Space) pulls the cue back and letting go shoots.
+import { useThree } from '@sigx/three';
+import type { Scene, WebGLRenderer } from 'three';
+import { gamepad } from '../court/moving.ts';
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Plane, Raycaster, Vector2, Vector3, BackSide, type BufferGeometry, type PerspectiveCamera } from 'three';
@@ -16,9 +19,9 @@ import { roomHides } from '../hall/shown.ts';
 import { serverNow } from '../net/clock.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { BOARDS } from '../games/boards.ts';
-import { play } from '../games/state.ts';
+import { play, myGame } from '../games/state.ts';
 import { bedPoints, tableSight } from '../games/sight.ts';
-import { aimAt, BED_Y, toTable, toWorld, turn } from './frame.ts';
+import { padSpin, bank, target, aimAt, BED_Y, toTable, toWorld, turn } from './frame.ts';
 import { AimLine, BallSet, bulbs, buildTable, cueStick, LAMP_Y, LAMP_Z, tableGroup } from './model.ts';
 import { myPoolCard, pool, poolCard, poolNote, poolPress, sendPool } from './store.ts';
 import { distGain, poolSounds } from './sound.ts';
@@ -53,6 +56,8 @@ type Built = {
 };
 
 /** The table I am at or by: the board, and its built view. */
+type Room = typeof import('./room.ts');
+let view: ReturnType<Room['room']> | undefined;
 const live: { built: Built | null; cam: PerspectiveCamera | null } = { built: null, cam: null };
 
 /** The rack a table shows while nobody plays it. */
@@ -86,13 +91,13 @@ function takeCue(c: PoolCard) {
     if (c.inHand) {
         const [x, y] = poolHeadSpot(poolBalls(c.balls.filter((s) => s.n !== 0)));
         pool.cx = x; pool.cy = y;
-        pool.top = true;
-    } else pool.top = false;
+    }
+    pool.top = true;
     const [cx, cy] = cueSpot(c), mine = c.seats.find((s) => s.id === play.myId)?.group ?? 0;
     const left = c.balls.some((s) => mine > 0 && poolGroup(s.n) === mine);
     let best: PoolSpot | null = null, bd = Infinity;
     for (const s of c.balls) {
-        const ok = s.n !== 0 && (mine === 0 ? s.n !== 8 : left ? poolGroup(s.n) === mine : s.n === 8);
+        const ok = target(s.n, mine, left);
         const d = Math.hypot(s.x - cx, s.y - cy);
         if (ok && d < bd) { bd = d; best = s; }
     }
@@ -129,8 +134,15 @@ export const poolAct = {
     place(px: number, py: number) {
         const p = screenToTable(px, py), c = myPoolCard();
         if (!p || !c || !c.inHand) return;
-        const x = Math.max(-POOL_HW + POOL_R, Math.min(POOL_HW - POOL_R, p[0]));
-        const y = Math.max(-POOL_HL + POOL_R, Math.min(c.kitchen ? POOL_HEAD_Y : POOL_HL - POOL_R, p[1]));
+        poolAct.put(p[0], p[1], c);
+    },
+    nudge(right: number, up: number, step: number, c: PoolCard) {
+        const portrait = innerHeight > innerWidth;
+        poolAct.put(pool.cx - (portrait ? right : up) * step, pool.cy + (portrait ? up : -right) * step, c);
+    },
+    put(px: number, py: number, c: PoolCard) {
+        const x = Math.max(-POOL_HW + POOL_R, Math.min(POOL_HW - POOL_R, px));
+        const y = Math.max(-POOL_HL + POOL_R, Math.min(c.kitchen ? POOL_HEAD_Y : POOL_HL - POOL_R, py));
         pool.cx = x; pool.cy = y;
     },
     /** aim at a point on the screen (a tap on the bed in the top view) */
@@ -155,6 +167,7 @@ function screenToTable(px: number, py: number): [number, number] | null {
     const b = live.built, cam = live.cam;
     if (!b || !cam) return null;
     ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
+    if (view) return view.point(ray, ndc, bed, hitP);
     ray.setFromCamera(ndc, cam);
     bed.constant = -(b.t.y + BED_Y);
     if (!ray.ray.intersectPlane(bed, hitP)) return null;
@@ -180,14 +193,16 @@ function camSpot(t: BoardTable, x: number, y: number, h: number) {
 export function poolCamera(cam: PerspectiveCamera, dt: number): boolean {
     live.cam = cam;
     const b = live.built, c = myPoolCard();
-    const want = pool.session && !!b && !!c ? 1 : 0;
+    // Leave the walking camera alone while the dedicated room owns the render pass.
+    // These in-world shots also serve as a fallback if the chunk is unavailable.
+    const want = !view && pool.session && !!b && !!c ? 1 : 0;
     camW += (want - camW) * Math.min(1, dt * 5);
     const top = want > 0 && pool.aiming && pool.top;
     // the top view looks wider (it is low, under the ceiling): back to the player's own after
     if (!fov0) fov0 = cam.fov;
     const fov = top ? (innerHeight > innerWidth ? 96 : 62) : fov0;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); if (Math.abs(cam.fov - fov) < 0.05) cam.fov = fov; cam.updateProjectionMatrix(); }
-    if (camW < 0.01 || !b || !c) { camW = want ? camW : 0; return false; }
+    if (view || camW < 0.01 || !b || !c) { camW = want ? camW : 0; return false; }
     const t = b.t, [cx, cy] = cueSpot(c);
     // nobody in the way of it (games/sight.ts)
     const see = () => { tableSight.now = { eye: cam.position.toArray(), bed: bedPoints(t, 2 * POOL_HW, 2 * POOL_HL, BED_Y) }; };
@@ -234,6 +249,9 @@ export function lampLit(m: MeshStandardMaterial, k: number) {
 }
 
 export const Pool = component((ctx) => {
+    const three = useThree();
+    let loading = false, module: Room | undefined, shown: Built | null = null;
+    let entered = -1, players = 0, trigger = false, toggle = false;
     const st = ctx.signal({ v: 0 });
     const root = new Group();
     root.name = 'pool';
@@ -289,6 +307,16 @@ export const Pool = component((ctx) => {
         if (e.code === 'Escape') { e.preventDefault(); poolAct.leave(); return; }
         if (!pool.aiming) return;
         if (e.code === 'Space') { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; meterAt = performance.now(); pool.pulling = true; } return; }
+        if (e.altKey && pool.top && e.code.startsWith('Arrow')) {
+            const c = myPoolCard();
+            if (c?.inHand) {
+                e.preventDefault();
+                const right = Number(e.code === 'ArrowRight') - Number(e.code === 'ArrowLeft');
+                const up = Number(e.code === 'ArrowUp') - Number(e.code === 'ArrowDown');
+                poolAct.nudge(right, up, e.shiftKey ? .005 : .025, c);
+                return;
+            }
+        }
         if (e.code === 'KeyV') { pool.top = !pool.top; return; }
         const fine = e.shiftKey ? 0.2 : 1;
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); poolAct.rotate(0.02 * fine); }
@@ -304,7 +332,7 @@ export const Pool = component((ctx) => {
         if (e.code === 'Space' && spaceHeld) { spaceHeld = false; e.stopPropagation(); e.preventDefault(); poolAct.shoot(); }
     };
     // a Space let go in another window never comes back: the meter stops, nothing is shot
-    const blur = () => { spaceHeld = false; pool.pulling = false; pool.power = 0; };
+    const blur = () => { trigger = false; spaceHeld = false; pool.pulling = false; pool.power = 0; };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', blur);
@@ -318,8 +346,53 @@ export const Pool = component((ctx) => {
             // (far off, or its hall's tile has come and its floor isn't where it was written: built anew)
             else if (have && (d > FAR || have.t.y !== t.y)) drop(b.id, have);
         }
-        const mine = myPoolCard();
+        const card = poolCard.card;
+        // The server can already know who won while the last ball is rolling.
+        const mine = myPoolCard() ?? (pool.session && card?.over && myGame()?.id === card.game ? card : null);
         live.built = mine ? built.get(mine.board) ?? null : null;
+        if (mine && !mine.over && live.built && entered !== mine.game) {
+            entered = mine.game;
+            pool.session = true;
+            pool.top = true;
+        }
+        // A friend joining practice racks a new game under the same id.
+        const humans = mine ? mine.seats.length - Number(mine.seats.some(s => s.id === POOL_BOT)) : 0;
+        if (humans > players && players && mine?.kitchen && pool.aiming) takeCue(mine);
+        players = humans;
+        if (!mine && entered !== -1) { entered = -1; pool.rolling = false; }
+        if (pool.session && live.built && !module && !loading) {
+            loading = true;
+            void import('./room.ts').then(m => { module = m; }).catch(() => poolNote('Bordsvyn kunde inte laddas'));
+        }
+        const wanted = pool.session && module ? live.built : null;
+        if (shown !== wanted) {
+            view?.dispose();
+            shown = wanted;
+            view = wanted ? module!.room(three.gl as unknown as WebGLRenderer, three.scene as unknown as Scene, wanted) : undefined;
+        }
+        if (pool.aiming && mine && mine.turn === play.myId) {
+            const pad = gamepad();
+            const x = pad?.axes[0] ?? 0;
+            if (Math.abs(x) > .12) poolAct.rotate(-x * Math.abs(x) * dt * 2);
+            const sx = pad?.axes[2] ?? 0, sy = pad?.axes[3] ?? 0;
+            if (Math.hypot(sx, sy) > .15) [pool.side, pool.spin] = padSpin(sx, sy, 1);
+            if (pad?.buttons[3]?.pressed && !toggle) pool.top = !pool.top;
+            toggle = !!pad?.buttons[3]?.pressed;
+            if (mine.inHand && pool.top && pad) {
+                const right = Number(!!pad.buttons[15]?.pressed) - Number(!!pad.buttons[14]?.pressed);
+                const up = Number(!!pad.buttons[12]?.pressed) - Number(!!pad.buttons[13]?.pressed);
+                if (right || up) poolAct.nudge(right, up, dt * .38, mine);
+            }
+            const power = pad?.buttons[7]?.value ?? 0;
+            if (power > .04 && !spaceHeld) {
+                trigger = pool.pulling = true;
+                pool.power = Math.max(pool.power, power);
+            } else if (trigger) {
+                trigger = false;
+                if (pad) poolAct.shoot();
+                else blur();
+            }
+        } else trigger = false;
         let prompt: '' | 'aim' = '';
         const sNow = serverNow();
         for (const x of built.values()) {
@@ -343,6 +416,7 @@ export const Pool = component((ctx) => {
                     poolStep(run, Math.min(STEPS_FRAME, Math.max(0, want - run.steps)));
                     while (x.hit < run.hits.length) {
                         const h = run.hits[x.hit++]!;
+                        if (x === shown) view?.hit(h);
                         if (h.k === 0) poolSounds.ball(h.v, g); else if (h.k === 1) poolSounds.rail(h.v, g); else poolSounds.pocket(g);
                     }
                     if (run.done || run.steps >= x.steps) x.run = null;
@@ -358,7 +432,7 @@ export const Pool = component((ctx) => {
             x.balls.commit();
             // my turn, by this table, nothing rolling: X takes the cue
             const rolling = !!r;
-            const myTurn = !!mine && mine.board === x.board.id && mine.turn === play.myId;
+            const myTurn = !!mine && !mine.over && mine.board === x.board.id && mine.turn === play.myId;
             const edge = Math.max(Math.abs(tx) - POOL_HW - 0.2, Math.abs(tz) - POOL_HL - 0.2);
             if (myTurn && !rolling && edge < REACH && !pool.aiming) prompt = 'aim';
             if (x === live.built) pool.rolling = rolling;
@@ -372,32 +446,38 @@ export const Pool = component((ctx) => {
                 const p = pool.pulling && spaceHeld ? (((now - meterAt) / 1000 / METER) % 1) : -1;
                 if (p >= 0) pool.power = p < 0.5 ? p * 2 : 2 - p * 2;
                 const back = 0.02 + pool.power * 0.22;
-                x.cue.position.set(cx - pool.dx * (back + POOL_R) + pool.side * pool.dy * 0.012, BED_Y + POOL_R + pool.spin * 0.012 + 0.02, cy - pool.dy * (back + POOL_R) - pool.side * pool.dx * 0.012);
+                x.cue.position.set(cx - pool.dx * (back + POOL_R) + pool.side * pool.dy * 0.012, BED_Y + POOL_R + pool.spin * 0.012 + 0.004, cy - pool.dy * (back + POOL_R) - pool.side * pool.dx * 0.012);
                 x.cue.rotation.set(0, Math.atan2(-pool.dx, -pool.dy), 0);
                 x.cue.rotateX(-0.06);
                 const a = aimAt(ballsNow(mine!), cx, cy, pool.dx, pool.dy);
                 const segs: number[][] = [[cx, cy, a.gx, a.gy]];
+                const bounce = bank(a, pool.dx, pool.dy);
+                if (bounce) segs.push(bounce);
+                const group = mine!.seats.find(s => s.id === play.myId)?.group ?? 0;
+                const legal = target(a.hit, group, mine!.balls.some(b => poolGroup(b.n) === group));
+                pool.contact = a.hit < 0 ? (bounce ? 'Vall' : 'Mot hålet') : legal ? 'Boll ' + a.hit : 'Fel boll · ' + a.hit;
                 if (a.hit >= 0) {
                     segs.push([a.gx + a.ox * 2 * POOL_R, a.gy + a.oy * 2 * POOL_R, a.gx + a.ox * 0.35, a.gy + a.oy * 0.35]);
                     segs.push([a.gx, a.gy, a.gx + a.tx * 0.18, a.gy + a.ty * 0.18]);
                 }
                 x.lines.set(segs, a.hit >= 0 ? [a.gx, a.gy] : null);
             } else x.lines.hide();
+            if (view && x === shown && mine) {
+                const [cx, cy] = cueSpot(mine);
+                view.frame(dt, r ? r.balls.filter(b => b.hole < 0) : aiming ? ballsNow(mine) : mine.balls, cx, cy);
+            }
         }
         if (pool.prompt !== prompt) pool.prompt = prompt;
         if (poolPress.pressed) {
             poolPress.pressed = false;
-            if (prompt === 'aim' && mine) takeCue(mine);
+            if (prompt === 'aim' && mine && !pool.aiming) takeCue(mine);
         }
-        // the cue goes down when it is no longer my turn (the clock ran out, the game ended)
-        // my turn at the table lasts from taking the cue until the other player's turn (the computer's
-        // shots are watched from the table too): no flicker of the town's HUD between shots
-        const otherHuman = !!mine && mine.turn !== play.myId && mine.turn !== POOL_BOT;
-        if (pool.session && (!mine || mine.over || (otherHuman && !pool.rolling))) poolAct.leave();
-        if (pool.aiming && mine && mine.turn !== play.myId) { pool.aiming = false; pool.pulling = false; pool.power = 0; }
+        // Stay at the table for the other player's visit too.
+        if (pool.session && (!mine || !live.built)) poolAct.leave();
+        if (pool.aiming && mine && (mine.over || mine.turn !== play.myId)) { pool.aiming = false; blur(); }
         // back at it by itself when the turn comes back and the balls lie still
         const waiting = pool.sentV === mine?.v && now - pool.sentAt < 5000;
-        if (pool.session && !pool.aiming && mine && mine.turn === play.myId && !pool.rolling && !waiting) takeCue(mine);
+        if (pool.session && !pool.aiming && mine && !mine.over && mine.turn === play.myId && !pool.rolling && !waiting) takeCue(mine);
         // a word when the turn changes
         const turnKey = mine ? `${mine.game}:${mine.turn}:${mine.v}` : '';
         if (mine && turnKey !== lastTurn) {
@@ -407,7 +487,7 @@ export const Pool = component((ctx) => {
         document.body.classList.toggle('pl-aiming', pool.session);
         pool.board = mine ? POOL_BOARDS.find((b) => b.id === mine.board) ?? null : null;
         if (pool.note && now > pool.noteUntil) pool.note = '';
-        void dt;
+
     });
 
     ctx.onUnmounted(() => {
@@ -415,6 +495,7 @@ export const Pool = component((ctx) => {
         window.removeEventListener('keyup', up, true);
         window.removeEventListener('blur', blur);
         for (const [id, x] of built) drop(id, x);
+        view?.dispose(); view = undefined;
         mat.dispose();
         live.built = null;
     });

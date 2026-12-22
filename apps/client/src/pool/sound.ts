@@ -16,29 +16,30 @@ function click(freq: number, len: number, gain: number, q: number, tone: number)
     const now = ac.currentTime;
     if (now - lastAt < 0.004) { if (++inFrame > 4) return; } else inFrame = 0;
     lastAt = now;
+    const at = now + .009 * inFrame;
     const g = ac.createGain();
     g.connect(master);
-    g.gain.setValueAtTime(gain, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+    g.gain.setValueAtTime(gain, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
     const n = ac.createBufferSource();
     n.buffer = whiteNoise(ac);
     const f = ac.createBiquadFilter();
     f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
     n.connect(f).connect(g);
-    n.start(now); n.stop(now + len + 0.02);
+    n.start(at); n.stop(at + len + 0.02);
     if (tone > 0) {
         const o = ac.createOscillator(), og = ac.createGain();
         o.frequency.value = tone;
-        og.gain.setValueAtTime(gain * 0.5, now);
-        og.gain.exponentialRampToValueAtTime(0.0001, now + len * 0.8);
+        og.gain.setValueAtTime(gain * 0.5, at);
+        og.gain.exponentialRampToValueAtTime(0.0001, at + len * 0.8);
         o.connect(og).connect(master);
-        o.start(now); o.stop(now + len);
+        o.start(at); o.stop(at + len);
     }
 }
 
 export const poolSounds = {
     /** the cue meets the cue ball, `p` 0..1 */
-    cue(p: number, g = 1) { click(1800, 0.06, (0.05 + 0.12 * p) * g, 3, 900); },
+    cue(p: number, g = 1) { if (p > .65) click(410, .11, .13 * p * g, 2, 205); click(1800, 0.06, (0.05 + 0.12 * p) * g, 3, 900); },
     /** two balls, closing at `v` m/s */
     ball(v: number, g = 1) { click(3200, 0.05, Math.min(0.22, 0.03 + v * 0.03) * g, 6, 2600 + Math.min(v, 6) * 80); },
     /** a cushion, met at `v` m/s */

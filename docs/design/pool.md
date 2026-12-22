@@ -35,3 +35,17 @@ automatic potting. A rematch against the same opponent should be one tap.
 4. Lazy load a batched room on the existing renderer. Measure the same break,
    check the phone layout, replay with two clients and tune. Leave network,
    saves, rules, the town's idle model and room navigation alone.
+
+## What to borrow
+
+- [Miniclip's controls](https://support.miniclip.com/hc/en-us/articles/35451942766865-Basic-Controls-Improving-your-skills-8-Ball-Pool)
+  separate precision aiming from power and spin. Add small nudge controls so
+  a fingertip can trim a long cut without covering the target.
+- [Celeris's practice and quick play](https://www.celeris.com/ftp/vp4help.pdf#page=38)
+  pair tracking lines with a choice of practice or computer opponents. Put
+  that choice beside the first shot and teach banks with a short reflected
+  guide, leaving speed and the second contact to the player.
+- Pinball (#865) damps its camera target and times effects to impacts.
+  Follow only one moving ball, never hunt between balls on the break.
+  Hold still when aiming and under reduced motion. Show contact at the jaw
+  or pocket with local light and sound. No time dilation on the shared clock.

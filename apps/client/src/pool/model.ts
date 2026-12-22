@@ -221,12 +221,19 @@ export class BallSet {
 
 /** The cue: a tapered stick, its tip at the origin pointing along -z, maple with a dark butt. */
 export function cueStick(): Mesh {
-    const g = new CylinderGeometry(0.0065, 0.0145, 1.45, 10, 1);
-    g.rotateX(Math.PI / 2);
+    // Place rings on either side of the tip, ferrule and wrap, so the vertex
+    // colours do not interpolate all the way from blue to brown.
+    const rings = [0, .011, .013, .029, .031, .898, .902, 1.45];
+    const g = new CylinderGeometry(0.0065, 0.0145, 1.45, 10, rings.length - 1);
+    g.rotateX(-Math.PI / 2);
     g.translate(0, 0, 0.725);
     const col = new Float32Array(g.getAttribute('position').count * 3), pz = g.getAttribute('position');
     for (let i = 0; i < pz.count; i++) {
-        const z = pz.getZ(i), c = z < 0.012 ? [0.25, 0.4, 0.75] : z < 0.03 ? [0.95, 0.95, 0.92] : z < 0.9 ? [0.86, 0.72, 0.5] : [0.16, 0.08, 0.05];
+        const old = pz.getZ(i);
+        const z = rings[Math.round(old * (rings.length - 1) / 1.45)]!;
+        const scale = (.0065 + .008 * z / 1.45) / (.0065 + .008 * old / 1.45);
+        pz.setXYZ(i, pz.getX(i) * scale, pz.getY(i) * scale, z);
+        const c = z < 0.012 ? [0.25, 0.4, 0.75] : z < 0.03 ? [0.95, 0.95, 0.92] : z < 0.9 ? [0.86, 0.72, 0.5] : [0.16, 0.08, 0.05];
         col[i * 3] = c[0]!; col[i * 3 + 1] = c[1]!; col[i * 3 + 2] = c[2]!;
     }
     g.setAttribute('color', new BufferAttribute(col, 3));
