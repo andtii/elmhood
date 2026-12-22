@@ -40,6 +40,13 @@ describe('pathsOn', () => {
       assert.deepEqual(r.pts, t.roads[1]!.pts, why);
     }
   });
+  it('leaves the ends of one that comes back to itself whole', () => {
+    const ring: XZ[] = [[50, 130], [70, 130], [70, 150], [50, 150], [50, 130]];
+    for (const [why, pts, worn] of [['a loop', ring, undefined], ['a loop on a stalk', [[30, 130], ...ring], [true, false]], ['the stalk last', [...ring, [30, 130]], [false, true]]] as const) {
+      const p = { kind: 'path', width: 2, pts: pts.map((q) => [...q] as XZ) };
+      assert.deepEqual(pathsOn(tile(p), DRIVES)[1]!.worn, worn, why);
+    }
+  });
   it('leads both ends on, and keeps the points it had', () => {
     const p = { kind: 'path', width: 2, pts: [[50, 120], [50, 130]] as XZ[] };
     const t = { ...tile(p, { buildings: [house(138)] }), roads: [{ ...street, pts: [[0, 110], [250, 110]] as XZ[] }, p] };

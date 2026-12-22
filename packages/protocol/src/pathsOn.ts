@@ -38,8 +38,15 @@ export function pathsOn<R extends Path>(t: PathTile<R>, drives: ReadonlySet<stri
     for (const [a, b] of pts) { x0 = Math.min(x0, a); z0 = Math.min(z0, b); x1 = Math.max(x1, a); z1 = Math.max(z1, b); }
     return x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r;
   };
+  /** Whether its end `p` lies on its own line farther on: it goes round and comes back to itself. */
+  const round = (r: R, p: XZ) => {
+    const pts = r.pts[0] === p ? r.pts : [...r.pts].reverse(), reach = r.width / 2 + THERE;
+    let i = 1;
+    for (let s = 0; i < pts.length && s < 2 * reach; i++) s += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+    return pts.length > i && lineDist(pts.slice(i - 1), p[0], p[1]) < reach;
+  };
   /** Whether its end `p`, which leads on to nothing, is by something one would walk to all the same. */
-  const comes = (r: R, [x, z]: XZ) => Math.min(x - minX, maxX - x, z - minZ, maxZ - z) < BY_EDGE
+  const comes = (r: R, p: XZ, [x, z] = p) => Math.min(x - minX, maxX - x, z - minZ, maxZ - z) < BY_EDGE || round(r, p)
     || t.buildings.some((b) => by(b.footprint, [x, z], BY_WALL) && outsideDist(b.footprint, x, z) < BY_WALL)
     || t.areas.some((a) => GOAL.test(a.kind) && by(a.ring, [x, z], BY_GOAL) && outsideDist(a.ring, x, z) < BY_GOAL)
     || [...(t.barriers ?? []), ...(t.rails ?? [])].some((b) => by(b.pts, [x, z], BY_FENCE) && lineDist(b.pts, x, z) < BY_FENCE)
