@@ -172,7 +172,7 @@ export const Player = component((ctx) => {
     const rapier = useRapier();
     const R = rapier.rapier!, world = rapier.world!;
     const input = useActionMap(
-        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV', 'GamepadY'], fly: ['KeyF'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'], selfie: ['GamepadDown'] },
+        { jump: ['Space', 'GamepadA'], run: ['ShiftLeft', 'ShiftRight', 'GamepadLB'], view: ['KeyV'], fly: ['KeyF'], flick: ['GamepadX'], hold: ['GamepadY'], down: ['KeyC', 'ControlLeft'], wave: ['KeyG'], grab: ['KeyR', 'GamepadX'], map: ['GamepadBack'], events: ['KeyO', 'GamepadB'], bike: ['KeyX', 'GamepadRB'], bus2: ['KeyZ'], torch: ['KeyQ', 'GamepadUp'], selfie: ['GamepadDown'] },
         {
             axes: {
                 forward: { neg: ['KeyS', 'ArrowDown'], pos: ['KeyW', 'ArrowUp'] }, // stick read below: `invert` would flip the keys too
@@ -685,14 +685,16 @@ export const Player = component((ctx) => {
             touch.lookX = 0; touch.lookY = 0;
         }
         // (sitting in a bus or a train: the view from outside it, rideview/)
-        if (!mini.playing && (input.justPressed('view') || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
+        if (!mini.playing && (input.justPressed('view') || (!sk.on && input.justPressed('hold')) || touch.viewPressed) && !rideViewPress()) hud.view = hud.view === 'first' ? 'third' : 'first';
         // flying is off while a game is played
         const inRound = busy();
         // on a board F is a flip (skateboard/), not flying
-        if (sk.on && (input.justPressed('fly') || boardPress.trick)) sk.input.flip = true;
+        if (sk.on && (input.justPressed('fly') || input.justPressed('flick') || boardPress.trick)) sk.input.flip = true;
         else if ((input.justPressed('fly') || touch.flyPressed) && mayFly() && !inRound && !vehicleUi.riding && !onTrain() && !linbana.ride) { if (ride) getOff(b); if (sk.on) sk.stepOff(b); if (pilot.busy) pilot.stop(); flying = !flying; hud.flying = flying; }
         boardPress.trick = false;
-        sk.input.grab = sk.on && input.isDown('wave');
+        sk.input.grab = sk.on && (input.isDown('wave') || input.isDown('hold') || boardPress.hold);
+        if (sk.on && (input.justPressed('wave') || input.justPressed('hold') || boardPress.pressedHold)) sk.input.pressed = true;
+        boardPress.pressedHold = false;
         // flying is off while a game is played, and for anybody who isn't an admin (signed out, say)
         if ((inRound || !mayFly()) && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
@@ -768,7 +770,7 @@ export const Player = component((ctx) => {
             }
         }
         // R or the touch button: pick up the nearest carriable prop, or throw what is held
-        if ((input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
+        if (!sk.on && (input.justPressed('grab') || touch.grabPressed) && !linbana.ride && !selfie.on) { if (car) { if (taxiUi.road) taxiPress.road = true; else if (taxiUi.offer) taxiPress.take = true; } else if (sk.carrying) { sk.putDown(b, me.yaw, true); lookIn = 0; } else hands.press(); }
         touch.grabPressed = false;
         if (taxiPress.road) { taxiPress.road = false; if (car) toRoad(b); lookIn = 0; }
         const carry = hands.held ? 'held' : hands.near >= 0 ? 'near' : '';
@@ -812,9 +814,10 @@ export const Player = component((ctx) => {
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
         else if (sledding.sled) aim = sledAim(aim - s * TURN * dt);
         else if (!ride && !sk.on) { if (!rideTurn(-s * TURN * dt, 0)) me.yaw -= s * TURN * dt; }
+        else if (sk.on && sk.balancing) { aim = sk.yaw; steering = false; }
         else if (s) { aim = (ride ? ride.yaw : sk.yaw) - s * STEER; steering = true; }
         else if (steering) { aim = ride ? ride.yaw : sk.yaw; steering = false; }
-        sk.input.steer = s;
+        sk.input.steer = s; sk.input.ahead = f;
         if (sk.on) sk.previewFlick();
         // backwards: in third person turn round once per press and walk the other way
         let ahead = f;
@@ -860,7 +863,7 @@ export const Player = component((ctx) => {
         if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !mini.inside && !linbana.ride && !tramp.on && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
-        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.anim : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
+        me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.pose : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
         // on a pulka: sitting in it (others draw it by the anim); the snow on the hills five times a second
         sledTick(dt);
         if (sledding.sled) me.anim = 'sled';
@@ -946,7 +949,7 @@ export const Player = component((ctx) => {
         chase += ((chasing ? 1 : 0) - chase) * Math.min(1, dt * 6);
         if (!chasing && chase < 0.001) chase = 0;
         if (motion || boardLens) {
-            const target = motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) : 0;
+            const target = motion ? Math.min(6, Math.max(0, sk.speed - 3) * 0.65) - sk.pulse * 3 : 0;
             boardLens = Math.abs(target - boardLens) < 0.02 ? target : boardLens + (target - boardLens) * Math.min(1, dt * 4);
         }
         const fov = townFov(cam.aspect, TOUCH, boardLens);

@@ -24,14 +24,24 @@ const shownKinds = (): readonly BoardKind[] => (boardUi.kinds.length ? boardUi.k
 
 export const BoardPrompt = component((ctx) => {
     const ui = promptFree(ctx);
+    const hold = (e: PointerEvent) => {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        boardPress.hold = boardPress.pressedHold = true;
+    };
+    const release = () => { boardPress.hold = false; };
+    addEventListener('blur', release);
+    ctx.onUnmounted(() => { removeEventListener('blur', release); release(); });
     return () => {
         // (while the picker is open it is the choice: no prompt under it)
         const p = boardUi.prompt === 'pick' && isOpen('board') ? '' : boardUi.prompt, words = boardUi.kind === 'kick' ? KICK_TEXT : boardUi.kind === 'bmx' || (p === 'pick' && boardUi.kinds.length === 1 && boardUi.kinds[0] === 'bmx') ? BMX_TEXT : TEXT;
         const trick = TOUCH && boardUi.riding && BOARDS[boardUi.kind].flips;
-        if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !trick)) return null;
+        if (!ui.free || (TOUCH && hud.carry && !boardUi.carrying) || (!p && !(TOUCH && boardUi.riding))) return null;
         return (
             <div class="board-prompts" onPointerDown={stop}>
-                {trick && <PromptButton cls="board-btn board-trick" text="Trick" press={() => { boardPress.trick = true; }} />}
+                {trick && <button class="chat-prompt board-trick" onPointerDown={() => { boardPress.trick = true; }}>Trick</button>}
+                {TOUCH && boardUi.riding && <button class="chat-prompt board-hold" onPointerDown={hold} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+                    {boardUi.revert ? 'Revert' : boardUi.airborne ? 'Grepp' : 'Manual'}
+                </button>}
                 {p && <PromptButton cls="board-btn" icon="board" text={words[p]} k="X" press={() => { boardPress.pressed = true; }} />}
                 {boardUi.alt && <PromptButton cls="board-btn board-alt" text="Ställ den" k="R" press={() => { boardPress.alt = true; }} />}
             </div>
@@ -74,7 +84,7 @@ export const BoardPicker = component((ctx) => {
                 <p>{b.blurb}</p>
                 <div class="board-figures">{b.stats.slice(0, 3).map(([label, , note]) => <span>{label}<b>{note}</b></span>)}</div>
                 <button class={`board-card board-${k}`} disabled={!available(k, chosen)} onClick={() => { boardPress.pick = k; }}>{available(k, chosen) ? 'Åk med ' + b.name.toLowerCase() : 'Utlånad'}</button>
-                <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · F flip · G grab'}</div>
+                <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · ' + (b.flips ? 'F flip · ' : '') + 'Håll G för grepp eller manual · Styr för att variera'}</div>
             </section>
         );
     };
@@ -86,17 +96,26 @@ export const TrickBanner = component((ctx) => {
     const timer = window.setInterval(() => { if (boardUi.riding || ui.now - boardUi.totalAt < 4000) ui.now = performance.now(); }, 120);
     ctx.onUnmounted(() => clearInterval(timer));
     return () => {
-        const now = ui.now, t = now - boardUi.trickAt, total = now - boardUi.totalAt;
-        const trick = boardUi.riding && t < 1600 ? boardUi.trick : '';
-        const ended = total < 2600 ? boardUi.total : 0;
-        if (!trick && !ended && !boardUi.grinding) return null;
-        const bail = trick === 'Aj!';
+        const move = boardUi.riding ? boardUi.move : '';
+        const active = boardUi.riding && boardUi.mult > 0;
+        const bail = !move && boardUi.riding && boardUi.trick === 'Aj!' && ui.now - boardUi.bailAt < 950;
+        const ended = !move && !active && !bail && ui.now - boardUi.totalAt < 2200 && boardUi.totalAt >= boardUi.trickAt ? boardUi.total : 0;
+        if (!active && !move && !ended && !boardUi.grinding && !bail) return null;
+        const full = boardUi.special >= 1;
         return (
-            <div class={`board-banner${bail ? ' bail' : ''}`} data-hud-free>
-                {trick && <b>{trick}</b>}
-                {trick && !bail && boardUi.combo && <span>{boardUi.combo}</span>}
-                {!trick && ended > 0 && <b>Kombo {ended}{boardUi.record ? ' · nytt rekord!' : ''}</b>}
-                {boardUi.grinding && <div class="board-balance"><i style={{ left: `${50 + boardUi.balance * 46}%` }} /></div>}
+            <div class={`board-banner${bail ? ' bail' : ''}${full ? ' charged' : ''}`}>
+                {bail && <b>Aj!</b>}
+                {ended > 0 && <b>Kombo {ended}{boardUi.record && <small>Nytt rekord!</small>}</b>}
+                {move && !active && <b>{move}</b>}
+                {active && <b>{boardUi.points} <strong>× {boardUi.mult}</strong>{boardUi.stance && <small>{boardUi.stance}</small>}</b>}
+                {active && <span dir="rtl"><bdi>{boardUi.combo}{move && <em> + {move}</em>}</bdi></span>}
+                {(active || !!move) && !BOARDS[boardUi.kind].bars && <div class="board-special">
+                    {full ? 'Special · ↓ ' + (BOARDS[boardUi.kind].flips ? TOUCH ? 'Trick / Grepp' : 'F / G' : TOUCH ? 'Grepp' : 'G') : 'Special'}
+                    <i><em style={{ transform: `scaleX(${boardUi.special})` }} /></i>
+                </div>}
+                {boardUi.grinding && <div class="board-balance" role="meter" aria-label="Balans" aria-valuemin="-100" aria-valuemax="100" aria-valuenow={Math.round(boardUi.balance * 100)}>
+                    <i style={{ transform: `rotate(${boardUi.balance * 35}deg)` }} />
+                </div>}
             </div>
         );
     };

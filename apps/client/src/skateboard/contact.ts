@@ -1,3 +1,4 @@
+import { onSteel } from './grind.ts';
 import { BoxGeometry, Color, InstancedMesh, MeshBasicMaterial, Object3D } from 'three';
 import type { Surface } from '../ambience/town.ts';
 
@@ -17,7 +18,7 @@ export class Contact {
     }
 
     step(parent: Object3D, dt: number, x: number, y: number, z: number, yaw: number, v: number, surface: Surface | 'park', anim: string, ledge: boolean) {
-        const power = anim === 'sb-power', steel = !ledge && (anim === 'sb-grind' || anim === 'sb-slide');
+        const power = anim === 'sb-power', steel = !ledge && onSteel(anim);
         const grass = surface === 'grass' || surface === 'forest', dirt = surface === 'gravel';
         const loose = (grass || dirt) && (anim === 'sb' || anim === 'sb-push' || anim === 'sb-crouch');
         if (v > 1 && (loose || steel || power) && !this.reduced.matches) {

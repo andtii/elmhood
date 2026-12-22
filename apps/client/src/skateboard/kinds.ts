@@ -41,7 +41,7 @@ export const BOARDS: Record<BoardKind, BoardSpec> = {
         cruise: 10.5, sprint: 13, top: 16, accel: 5.4, coast: 0.15, brake: 6, turn: 2.7, grip: 18, pop: 0.55,
         flips: false, rails: false, balance: 1.3, climb: 0.1, bars: false,
         stats: [['Fart', 9, '10,5 m/s'], ['Pop', 3, '55 cm'], ['Grind', 4, 'kantslide'], ['Sväng', 9, 'carve'], ['Lätt att åka', 7, '']],
-        tricks: ['Carve', 'Powerslide', 'Kantslide', 'Tuck'],
+        tricks: ['Carve', 'Powerslide', 'Ledge slide', 'Tuck'],
     },
     kick: {
         name: 'Sparkcykel', tag: 'För alla',
@@ -69,8 +69,21 @@ export function trickName(kind: BoardKind, anim: string): string {
         case 'sb-heel': return kick ? 'Barspin' : 'Heelflip';
         case 'sb-shove': return kick ? 'Barspin' : 'Shove-it';
         case 'sb-grab': return kick ? 'No-hander' : 'Indy grab';
-        case 'sb-grind': return kick ? 'Peg grind' : kind === 'long' ? 'Kantslide' : '50-50';
-        case 'sb-slide': return kick ? 'Peg grind' : kind === 'long' ? 'Kantslide' : 'Boardslide';
+        case 'sb-grind': return kick ? 'Peg grind' : kind === 'long' ? 'Ledge slide' : '50-50';
+        case 'sb-slide': return kick ? 'Peg grind' : kind === 'long' ? 'Ledge slide' : 'Boardslide';
+        case 'sb-melon': return 'Melon';
+        case 'sb-nosegrab': return 'Nosegrab';
+        case 'sb-tailgrab': return 'Tailgrab';
+        case 'sb-airwalk': return 'Airwalk';
+        case 'sb-varial': return 'Varial flip';
+        case 'sb-double': return 'Double kickflip';
+        case 'sb-five': return '5-0';
+        case 'sb-crook': return 'Crooked grind';
+        case 'sb-nose': return 'Noseslide';
+        case 'sb-tail': return 'Tailslide';
+        case 'sb-manual': return 'Manual';
+        case 'sb-nmanual': return 'Nose manual';
+        case 'sb-revert': return 'Revert';
         case 'sb-power': return 'Powerslide';
         default: return '';
     }

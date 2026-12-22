@@ -20,15 +20,17 @@ import { environment } from '../sky/environment.ts';
 import { remotes, poseAt } from '../net/net.ts';
 import { riders } from '../bikes/store.ts';
 import { loadJson, saveJson } from '../storage.ts';
-import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
+import { BOARDS, BOARD_KINDS, trickName, type BoardKind } from './kinds.ts';
 import { ahead, type Grindable } from './park.ts';
 import { PLACES, boardKindOf, built, isBoardId, parkAt } from './parks.ts';
 import { BAIL_TIME, blockedRoll, boundAim, gripOf, newRoll, popSpeed, PopBuffer, pump, stepRoll, type Grip, type Roll } from './ride.ts';
-import { catchRail, onRail, stepGrind, type Grind } from './grind.ts';
+import { catchRail, railTrick, onRail, stepGrind, type Grind } from './grind.ts';
 import { enterQuarter, quarterPose, quarterView, rollOut, stepQuarter, type OnQuarter } from './quarter.ts';
-import { ANIM, flipOf, endCombo, land, loseCombo, newAir, newCombo, quiet, score, startTrick, stepAir, type Air, type Combo } from './tricks.ts';
+import { ANIM, attempt, balancePoints, catchAir, flipOf, grabOf, isGrab, endCombo, loseCombo, newAir, newCombo, quiet, score, stepAir, type Air, type Combo } from './tricks.ts';
 import { RiddenBoard } from './model.ts';
-import { boardSound, clack } from './sound.ts';
+import { manual, stepBalance, type Manual } from './balance.ts';
+import { catchSpin, poseWithTurn, stepSpin } from './rotation.ts';
+import { accent, boardSound, clack } from './sound.ts';
 import { boardUi } from './ui.ts';
 
 const G = PLAYER.gravity;
@@ -41,7 +43,7 @@ export const RACK_REACH = RACK_NEAR + 2;
 const BEST_KEY = 'elmhood:skate-best';
 
 /** What the frames ask of the ticks: held keys, and presses kept until a tick takes them. */
-export type BoardInput = { ahead: number; aim: number; steer: number; fast: boolean; jump: boolean; flip: boolean; grab: boolean };
+export type BoardInput = { ahead: number; aim: number; steer: number; fast: boolean; jump: boolean; flip: boolean; grab: boolean; pressed: boolean };
 
 type Mode = 'ground' | 'air' | 'grind' | 'quarter' | 'bail';
 
@@ -53,7 +55,7 @@ export class Skater {
     kind: BoardKind = 'skate';
     mode: Mode = 'ground';
     roll: Roll = newRoll(0);
-    readonly input: BoardInput = { ahead: 0, aim: 0, steer: 0, fast: false, jump: false, flip: false, grab: false };
+    readonly input: BoardInput = { ahead: 0, aim: 0, steer: 0, fast: false, jump: false, flip: false, grab: false, pressed: false };
     /** the anim others see, and how far the board is tipped up (rad) */
     anim = 'sb';
     tip = 0;
@@ -68,7 +70,30 @@ export class Skater {
     private wasHeld = false;
     private readonly pop = new PopBuffer();
     private flipLeft = 0;
+    private canFlick = true;
     private flipSide = 0;
+    private flipAhead = 0;
+    private holdLeft = 0;
+    private holdSide = 0;
+    private holdAhead = 0;
+    private wheelie: Manual | null = null;
+    private railMove = 'grind';
+    private reversed = false;
+    private fakie = false;
+    private revertLeft = 0;
+    private turning = 0;
+    pulse = 0;
+
+    private get flying() { return this.mode === 'air' || !!this.quarter?.o.air; }
+    get balancing() { return !!this.wheelie || !!this.grind; }
+    get pose() {
+        let turn = this.reversed ? Math.PI : 0;
+        if (this.flying) {
+            turn += this.air.spin.degrees * Math.PI / 180;
+            if (this.quarter) turn += wrapAngle(quarterView(this.quarter.o) - this.yaw);
+        }
+        return poseWithTurn(this.anim, turn - Math.PI * this.turning / .27);
+    }
     private popped = false;
     private fell = false;
     private airFor = 0;
@@ -106,7 +131,10 @@ export class Skater {
         this.roll = newRoll(yaw, Math.max(0, -b.motor.vx * Math.sin(yaw) - b.motor.vz * Math.cos(yaw)) * 0.7);
         this.mode = 'ground'; this.grind = null; this.quarter = null; this.bailT = 0; this.held = 0; this.wasHeld = false;
         this.pop.left = this.flipLeft = this.airFor = this.slope = this.lookIn = 0;
-        this.input.flip = false;
+        this.input.flip = this.input.pressed = this.reversed = this.fakie = false;
+        this.canFlick = true;
+        this.holdLeft = this.revertLeft = this.turning = this.pulse = 0;
+        this.wheelie = null;
         this.tip = 0; this.anim = 'sb';
         b.cycling(true);
         boardUi.riding = true; boardUi.carrying = false; boardUi.kind = this.kind;
@@ -115,9 +143,9 @@ export class Skater {
     /** Off it, onto the feet, carrying it. */
     stepOff(b: PlayerBody) {
         if (!this.on) return;
+        this.end();
         if (this.mode === 'quarter' || this.mode === 'grind') this.toGround(b, 0, 0);
         this.on = false; this.carrying = true;
-        this.end();
         b.cycling(false);
         const v = Math.min(3, Math.abs(this.roll.v));
         b.motor.vx = -Math.sin(this.roll.yaw) * v; b.motor.vz = -Math.cos(this.roll.yaw) * v;
@@ -257,6 +285,15 @@ export class Skater {
     tick(b: PlayerBody, dt: number) {
         const i = this.input, c = b.curr;
         this.look(c.x, c.y, c.z, dt);
+        this.pulse = Math.max(0, this.pulse - dt * 3);
+        this.turning = Math.max(0, this.turning - dt);
+        this.revertLeft = Math.max(0, this.revertLeft - dt);
+        if (i.pressed) {
+            this.holdLeft = .17;
+            this.holdSide = i.steer;
+            this.holdAhead = i.ahead;
+            i.pressed = false;
+        } else this.holdLeft = Math.max(0, this.holdLeft - dt);
         // the crouch: held, then let go, pops
         const released = this.wasHeld && !i.jump && this.mode !== 'bail';
         const edge = this.mode === 'ground' && this.airFor > 0 && this.airFor <= PLAYER.coyote;
@@ -264,7 +301,7 @@ export class Skater {
         const pop = this.pop.tick(released, this.held, ready, dt, PLAYER.buffer);
         if (i.flip && BOARDS[this.kind].flips) {
             this.flipLeft = 0.18;
-            this.flipSide = i.steer;
+            this.flipSide = i.steer; this.flipAhead = i.ahead;
         } else this.flipLeft = Math.max(0, this.flipLeft - dt);
         i.flip = false;
         if (i.jump) this.held += dt;
@@ -274,7 +311,7 @@ export class Skater {
 
         switch (this.mode) {
             case 'bail': return this.bailTick(b, dt);
-            case 'grind': return this.grindTick(b, pop, heldFor, dt);
+            case 'grind': return this.grindTick(b, pop || this.flipLeft > 0, heldFor, dt);
             case 'quarter': return this.quarterTick(b, dt);
         }
         // onto a quarterpipe?
@@ -285,6 +322,7 @@ export class Skater {
                 const o = enterQuarter(q, c.x, c.y, c.z, vx, vz, floor);
                 if (o && (this.mode !== 'air' || b.motor.vy <= 0)) {
                     if (this.mode === 'air' && !this.landed(b)) return;
+                    this.wheelie = null;
                     this.quarter = { o, floor }; this.mode = 'quarter';
                     return this.quarterTick(b, dt);
                 }
@@ -299,9 +337,31 @@ export class Skater {
         // F on the ground: an ollie with the flip in it
         const flip = this.flipLeft > 0 && ready;
         if (flip) { pop = true; heldFor = 0.3; }
+        if (this.revertLeft && (this.holdLeft || i.grab)) {
+            this.revertLeft = 0;
+            this.reversed = !this.reversed; this.fakie = this.reversed;
+            this.turning = .27;
+            this.told(score(this.combo, this.kind, 'revert'));
+            this.holdLeft = .16;
+            this.holdAhead = i.ahead;
+        }
+        if (!i.grab || r.v < 1.2) this.wheelie = null;
+        if (this.holdLeft && !this.wheelie && !pop && ready) {
+            this.wheelie = manual(this.holdAhead, r.v);
+            if (this.wheelie) this.holdLeft = 0;
+        }
+        const m = this.wheelie;
+        if (m && !pop) {
+            if (!stepBalance(m, this.kind, i.steer, dt)) return this.bail(b);
+            // A tap alone cannot be farmed for multipliers.
+            if (m.time >= .2) {
+                if (m.time - dt < .2) this.told(score(this.combo, this.kind, m.nose ? 'nmanual' : 'manual'));
+                balancePoints(this.combo, m.time, dt, 85);
+            }
+        }
         const lip = this.kind === 'bmx' ? lipAhead(c.x, c.z, r.yaw) : Infinity;
         const ramp = Number.isFinite(lip);
-        stepRoll(this.kind, r, { ahead: i.ahead, aim: i.aim, fast: i.fast, slope: this.slope, grip: this.grip, draft: this.draft, block: ramp || parkAt(c.x, c.z) ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
+        stepRoll(this.kind, r, { ahead: m ? 0 : i.ahead, aim: m ? r.yaw : i.aim, fast: i.fast, slope: this.slope, grip: this.grip, draft: this.draft, block: ramp || parkAt(c.x, c.z) ? 99 : headway(c.x, c.y, c.z, r.yaw, this.slope, r.v) }, dt);
         const sn = -Math.sin(r.yaw), cs = -Math.cos(r.yaw);
         const grounded = b.motor.grounded;
         if (grounded) { b.motor.vx = sn * r.v; b.motor.vz = cs * r.v; }
@@ -335,46 +395,64 @@ export class Skater {
                 if (flip) this.flick();
             }
         } else this.airFor = 0;
-        const done = quiet(this.combo, dt);
+        const done = !m && this.mode === 'ground' && quiet(this.combo, dt);
         if (done) this.told(`Kombo ${done}`, done);
-        this.anim = this.mode === 'air' ? ANIM[this.air.trick] : i.jump ? 'sb-crouch' : r.pushing ? 'sb-push' : this.kind === 'long' && i.ahead < -0.1 && r.v > 4 ? 'sb-power' : 'sb';
+        this.anim = this.mode === 'air' ? ANIM[this.air.trick] : m ? m.nose ? 'sb-nmanual' : 'sb-manual' : i.jump ? 'sb-crouch' : r.pushing ? 'sb-push' : this.kind === 'long' && i.ahead < -0.1 && r.v > 4 ? 'sb-power' : 'sb';
         boardSound.on = true; boardSound.v = Math.abs(r.v); boardSound.grinding = false;
     }
 
     private toAir(fromY: number) {
+        this.wheelie = null;
         this.mode = 'air';
+        this.canFlick = true;
         this.air = newAir(fromY);
         this.fell = false;
         this.airFor = 0;
     }
 
     private flick() {
-        if (this.flipLeft && startTrick(this.kind, this.air, 'flip', this.flipSide)) this.flipLeft = 0;
+        if (this.flipLeft && attempt(this.kind, this.air, this.combo, 'flip', this.flipSide, this.flipAhead)) this.flipLeft = 0;
+        if (this.holdLeft && attempt(this.kind, this.air, this.combo, 'grab', this.holdSide, this.holdAhead)) this.holdLeft = 0;
     }
 
     /** Give the press a pose even on frames between physics ticks. */
     previewFlick() {
-        if (this.input.flip && BOARDS[this.kind].flips && (this.mode === 'ground' || (this.mode === 'air' && !this.air.trick))) {
-            this.anim = ANIM[flipOf(this.input.steer)];
-        }
+        const i = this.input, b = BOARDS[this.kind], full = this.combo.special >= 1;
+        if (this.mode === 'bail' || (this.flying && (this.air.trick || !this.canFlick))) return;
+        if (i.flip && b.flips && (this.mode !== 'quarter' || this.flying))
+            this.anim = ANIM[flipOf(i.steer, b.bars ? 0 : i.ahead, full)];
+        else if (i.pressed && this.flying)
+            this.anim = ANIM[b.bars ? 'grab' : grabOf(i.steer, i.ahead, full)];
     }
 
     private advanceTrick(y: number, dt: number) {
         const before = this.air.trick;
+        stepSpin(this.air.spin, this.input.steer, dt);
         stepAir(this.air, y, this.input.grab, dt);
-        if (before && !this.air.trick && before !== 'grab') clack(.04, 1350);
+        if (before && !this.air.trick && !isGrab(before)) clack(.04, 1350);
+    }
+
+    private catch(contact: 'flat' | 'quarter' | 'rail') {
+        const n = this.combo.mult;
+        if (this.fell || !catchAir(this.kind, this.air, this.combo, contact, performance.now())) return false;
+        if (catchSpin(this.air.spin).reverse) {
+            this.reversed = !this.reversed;
+            this.fakie = false;
+        }
+        if (n !== this.combo.mult) this.told(this.combo.last);
+        return true;
     }
 
     private airTick(b: PlayerBody, dt: number) {
         const i = this.input, c = b.curr;
         // On the last part of the descent save the flick for the next pop.
-        if (b.motor.vy >= 0 || c.y - this.air.from > 0.65) this.flick();
-        if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
+        this.canFlick = b.motor.vy >= 0 || c.y - this.air.from > .65;
+        if (this.canFlick) this.flick();
         this.advanceTrick(c.y, dt);
         // A/D steer a little in the air
         const sp = Math.hypot(b.motor.vx, b.motor.vz);
         if (sp > 0.5 && i.steer) {
-            const a = -i.steer * 1.4 * dt, ca = Math.cos(a), sa = Math.sin(a);
+            const a = -i.steer * .36 * dt, ca = Math.cos(a), sa = Math.sin(a);
             const vx = b.motor.vx * ca + b.motor.vz * sa, vz = -b.motor.vx * sa + b.motor.vz * ca;
             b.motor.vx = vx; b.motor.vz = vz;
         }
@@ -383,7 +461,9 @@ export class Skater {
         const g = catchRail(this.kind, this.rails, c.x, c.y, c.z, this.prevY, b.motor.vx, b.motor.vy, b.motor.vz);
         this.prevY = c.y;
         if (g && !this.air.trick && !this.fell) {
-            for (const t of this.air.done) this.told(score(this.combo, this.kind, t, 0, performance.now()));
+            if (!this.catch('rail')) return this.bail(b);
+            this.railMove = railTrick(this.kind, g, i.steer);
+            this.told(score(this.combo, this.kind, this.railMove));
             this.grind = g; this.mode = 'grind';
             clack(0.05, 1800);
             return;
@@ -397,20 +477,15 @@ export class Skater {
 
     /** The wheels touch down: clean, or a fall. */
     private landed(b: PlayerBody) {
-        const a = this.air, res = land(a), now = performance.now();
+        const a = this.air;
         this.mode = 'ground';
         const sp = Math.hypot(b.motor.vx, b.motor.vz);
         // landed going another way than the board points: the speed along it is kept
         this.roll.v = sp;
         clack(0.06 + Math.min(0.05, a.height * 0.03), 700);
-        if (!res.clean || this.fell) { this.bail(b); return false; }
-        let named = '';
-        for (const t of res.tricks) named = score(this.combo, this.kind, t, 0, now);
-        if (!res.tricks.length && a.t > 0.3 && a.height > 0.15) named = score(this.combo, this.kind, a.height > 0.8 ? 'air' : 'ollie', a.height * 100, now);
-        if (named) {
-            if (res.tricks.length) this.roll.v = pump(this.kind, sp, this.combo.mult);
-            this.told(named);
-        }
+        if (!this.catch('flat')) { this.bail(b); return false; }
+        if (a.done.length) this.roll.v = pump(this.kind, sp, this.combo.mult);
+        if (this.input.grab) { this.holdLeft = .16; this.holdAhead = this.input.ahead; }
         return true;
     }
 
@@ -421,13 +496,11 @@ export class Skater {
         this.roll.yaw = p.yaw; this.roll.v = g.v; this.tip = 0;
         b.reset();
         b.moveTo(p.x, p.y + FOOT + 0.03, p.z, dt);
-        boardUi.grinding = true; boardUi.balance = g.balance;
-        this.anim = g.slide ? 'sb-slide' : 'sb-grind';
+        balancePoints(this.combo, g.time, dt, 150);
+        this.anim = 'sb-' + this.railMove;
         boardSound.on = true; boardSound.grinding = true; boardSound.slide = g.slide; boardSound.ledge = g.rail.ledge; boardSound.v = g.v;
         if (out === 'on' && !pop) return;
         // off it: the end, a pop, a fall
-        boardUi.grinding = false;
-        const now = performance.now();
         const sn = -Math.sin(p.yaw), cs = -Math.cos(p.yaw);
         b.reset();
         b.motor.vx = sn * g.v; b.motor.vz = cs * g.v;
@@ -442,40 +515,41 @@ export class Skater {
         }
         b.motor.vy = pop ? popSpeed(this.kind, heldFor, G) * 0.85 : 1.2;
         if (pop) { const s = i.steer; b.motor.vx += cs * s * 1.5; b.motor.vz += -sn * s * 1.5; clack(0.06, 1100); }
-        this.told(score(this.combo, this.kind, g.slide ? 'slide' : 'grind', g.time * 150, now));
         this.toAir(p.y);
+        if (pop) this.flick();
         this.grind = null;
     }
 
     private quarterTick(b: PlayerBody, dt: number) {
         const qd = this.quarter!, o = qd.o, i = this.input;
         const wasAir = o.air;
-        const out = stepQuarter(o, i.steer, dt, G);
+        const out = stepQuarter(o, wasAir ? 0 : i.steer, dt, G);
         if (o.air && !wasAir) { this.air = newAir(qd.floor + o.q.h); clack(0.03, 1600); }
         if (o.air) {
-            this.flick();
-            if (i.grab && !this.air.trick) startTrick(this.kind, this.air, 'grab', 0);
+            this.canFlick = o.avy > 0 || o.ay > 1.6;
+            if (this.canFlick) this.flick();
             this.advanceTrick(qd.floor + o.q.h + o.ay, dt);
         }
         if (wasAir && !o.air) {
             // back in over the coping
-            const res = land(this.air), now = performance.now();
-            clack(0.05, 800);
-            if (!res.clean) { loseCombo(this.combo); boardUi.bailAt = now; this.told('Aj!'); }
-            else {
-                let named = score(this.combo, this.kind, 'air', this.air.height * 120, now);
-                for (const t of res.tricks) named = score(this.combo, this.kind, t, 0, now);
-                this.told(named);
+            clack(.05, 800);
+            if (!this.catch('quarter')) {
+                this.toGround(b, 0, 0);
+                return this.bail(b);
             }
+            this.revertLeft = .6;
         }
         const p = quarterPose(o, qd.floor);
         b.reset();
         b.moveTo(p.x, p.y + FOOT, p.z, dt);
         this.roll.yaw = p.yaw; this.roll.v = Math.abs(o.air ? o.avy : o.vs);
-        this.tip = (o.air ? o.avy : o.vs) >= 0 ? p.tip : -p.tip;
+        // Level off within the first metre above the coping so the rider
+        // can spin upright, then match the curve again on re-entry.
+        this.tip = ((o.air ? o.avy : o.vs) >= 0 ? p.tip : -p.tip) / (1 + o.ay * 1.5);
+        if (!o.air && this.revertLeft && (i.grab || this.holdLeft)) this.holdLeft = .17;
         this.anim = o.air ? ANIM[this.air.trick] : 'sb';
         boardSound.on = true; boardSound.v = o.air ? 0 : Math.abs(o.vs); boardSound.grinding = false;
-        if (out === 'out') { const v = rollOut(o); this.toGround(b, v.vx, v.vz); }
+        if (out === 'out') { if (this.revertLeft) this.revertLeft = .17; const v = rollOut(o); this.toGround(b, v.vx, v.vz); }
         else if (out === 'off') {
             const v = rollOut(o);
             this.quarter = null;
@@ -496,10 +570,12 @@ export class Skater {
     }
 
     private bail(b: PlayerBody) {
+        this.wheelie = null; this.revertLeft = this.turning = 0;
         this.mode = 'bail'; this.bailT = BAIL_TIME;
         this.roll.v = Math.min(4, Math.max(0, this.roll.v * 0.45));
         loseCombo(this.combo);
         boardUi.bailAt = performance.now();
+        this.anim = 'sb-bail';
         this.told('Aj!');
         clack(0.09, 400);
         b.motor.vx *= 0.3; b.motor.vz *= 0.3;
@@ -517,6 +593,7 @@ export class Skater {
     private told(name: string, total = 0) {
         const now = performance.now();
         if (total) {
+            if (total >= 1500) { this.pulse = 1; accent(false); }
             boardUi.total = total; boardUi.totalAt = now; boardUi.combo = '';
             // a record only when it beats the old one (equalling it isn't)
             boardUi.record = total > boardUi.best;
@@ -524,12 +601,13 @@ export class Skater {
             return;
         }
         boardUi.trick = name; boardUi.trickAt = now;
-        boardUi.combo = this.combo.mult > 1 ? `${this.combo.names.slice(-4).join(' + ')} · ${this.combo.points} × ${this.combo.mult}` : '';
+        boardUi.combo = this.combo.names.join(' + ');
     }
 
     /** Off the board: the combo so far counts. */
     private end() {
-        const done = endCombo(this.combo);
+        boardUi.grinding = false; boardUi.mult = 0; boardUi.move = '';
+        const done = this.mode === 'ground' ? endCombo(this.combo) : loseCombo(this.combo);
         if (done) this.told(`Kombo ${done}`, done);
         boardSound.on = false;
     }
@@ -540,7 +618,19 @@ export class Skater {
     /** A frame: the figure and the board drawn at feet (x, y, z). */
     frame(dt: number, x: number, y: number, z: number, yaw: number) {
         if (!this.model) return;
-        this.model.update(dt, x, y, z, yaw, { anim: this.on ? this.anim : 'walk', tip: this.on ? this.tip : 0, v: this.on ? this.roll.v : 0, balance: this.grind?.balance ?? 0, contact: boardSound });
+        const balance = this.grind?.balance ?? this.wheelie?.balance ?? 0;
+        if (this.on) {
+            const c = this.combo;
+            if (c.special >= 1 && boardUi.special < 1) { this.pulse = 1; accent(true); }
+            const spin = this.flying ? Math.floor(Math.abs(this.air.spin.degrees) / 180) * 180 : 0;
+            const name = this.flying || this.input.flip ? trickName(this.kind, this.anim) : '';
+            boardUi.move = spin ? (name ? spin + ' ' + name : String(spin)) : name;
+            boardUi.points = c.points; boardUi.mult = c.mult; boardUi.special = c.special;
+            boardUi.grinding = this.balancing; boardUi.balance = balance;
+            boardUi.stance = this.reversed ? this.fakie ? 'Fakie' : 'Switch' : '';
+            boardUi.airborne = this.flying; boardUi.revert = this.revertLeft > 0;
+        }
+        this.model.update(dt, x, y, z, yaw, { anim: this.on ? this.pose : 'walk', tip: this.on ? this.tip : 0, v: this.on ? this.roll.v : 0, balance, contact: boardSound });
     }
 }
 
