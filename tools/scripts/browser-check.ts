@@ -900,7 +900,8 @@ async function checkCrossing(a: P) {
         await keys.up('KeyW');
         // the train, while it is closed
         const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
-        const open = await until('the barriers to go up', 90000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
+        // (another train close behind makes it one longer closing, STAYS in crossings.ts; one after that leaves 12 s before a barrier moves)
+        const open = await until('the barriers to go up', 180000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
         await keys.down('KeyW');
         const over = await until('the player to walk on over it', 30000, async () => { const d = along((await state()).me); return d < c.line - 2 && { d }; }).finally(() => keys.up('KeyW'));
         const ok = lit.down < 0.1 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open && !!over;
