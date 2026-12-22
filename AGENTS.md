@@ -122,6 +122,7 @@ cd ../main && pnpm wt remove +0_+0           # refuses if anything is uncommitte
 | `pnpm pr:watch --all` | Every open pull request (maintainer) |
 | `pnpm release [<pr>...]` | Merge ready pull requests, deploy the newest green commit of main, check the live site (maintainer) |
 | `pnpm release --check` | Only check the live site, from any clone and without a login: reads only |
+| (by itself, every 15 minutes) | The same check, run by GitHub (`.github/workflows/site-alarm.yml`): the alarm, below |
 
 ### Roles: one maintainer, many contributors
 
@@ -167,6 +168,15 @@ it is merged. Nobody else fixes it for you.
   from claim notes to the lane that owns them.
 - Is the only one who merges, deploys and restarts the server, and the only one besides the human who
   may release someone else's claim (after asking them).
+
+**The alarm.** GitHub runs `pnpm release --check` every 15 minutes (without a browser: some 4 s of checking) and, when something
+is wrong, once more 5 minutes later; only then does the run fail, and GitHub mails about it: once when an outage begins and every
+six hours of it (`tools/scripts/siteAlarm.ts`, tested; what it remembers is in the workflow's cache). Warnings (made-up trains)
+tell nobody, and a run in the middle of an outage is green with a warning: whether the site is well is in its log, not its
+colour. **Who gets the mail**: the GitHub user who last changed the `cron` line, which a squash merge makes the pull request's
+author, so the owner (andtii) as we work; whoever turns the workflow off and on again gets it after that. It comes if their
+GitHub settings (Notifications, Actions) send mail for failed workflows. **To turn it off**: Actions, "site alarm", "…", Disable
+workflow; the same menu turns it on, and "Run workflow" tries it at once. (GitHub turns it off itself after 60 days without a commit.)
 
 **A second branch for a tile.** A tile branch may have a word after its id, `tile/-1_-2-darts` (lowercase letters and digits, words joined by single dashes, at most 24 characters): the same tile, the same scope and the same claim file (`claims/-1_-2.md`, whose `- branch:` names it). Use it when the tile's `tile/<id>` branch is already taken by merged work, never to work on one tile twice at once: `pnpm wt new -1_-2-darts --agent <you>`.
 
