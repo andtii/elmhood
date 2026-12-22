@@ -10,7 +10,7 @@ export { PROTOCOL_VERSION, TICK_HZ } from "../../packages/protocol/src/messages"
 export type { ClientMessage, ServerMessage, EntityKind, EntityState, Entity, Peer, GameInfo, GamePhase, GameWinner, GameAction, ChatInfo, ChatAction, RosterPlayer, NoticeKind } from "../../packages/protocol/src/messages";
 export type { Body, BodyOut } from "../../packages/protocol/src/bodies";
 export type { Bike } from "../../packages/protocol/src/bikes";
-export type { Board, BoardTable, BallRack, BoardsFile, GameKind, GamesSave, SavedRound, SavedGolfer, SavedGame } from "../../packages/protocol/src/games";
+export type { Board, BoardTable, BallRack, BoardsFile, GameKind, GameResult, GamesSave, SavedRound, SavedGolfer, SavedGame } from "../../packages/protocol/src/games";
 export type { CourseHole, Spot, DiscKind, GolfThrow, GolfPlayer, GolfCard, GolfMsg, GolfWind, ThrowStyle } from "../../packages/protocol/src/discgolf";
 export type { MiniCard, MiniMsg, MiniPlayer, MiniShot } from "../../packages/protocol/src/minigolf";
 export type { Court, CourtAction, CourtMsg, CourtOutMsg } from "../../packages/protocol/src/court";

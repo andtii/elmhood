@@ -14,7 +14,7 @@ export type MembersOnly = 'voice' | 'chat' | 'top' | 'look' | 'friends' | 'dots'
 /** What an account gives, in the order the panel and the title screen list it. */
 export const PERKS: { icon: string; what: string; more: string }[] = [
     { icon: '💬', what: 'Chatta och prata', more: 'med andra, i text och i röstchatten' },
-    { icon: '🏆', what: 'Kom med på topplistorna', more: 'i arkaden' },
+    { icon: '🏆', what: 'Kom med på topplistorna', more: 'i arkaden, bowlingen och basketen' },
     { icon: '👋', what: 'Ha vänner', more: 'se var de är, gå dit och bjud in dem till spel' },
     { icon: '🎨', what: 'Klä din figur', more: 'precis som du vill' },
     { icon: '🔴', what: 'Sätt upp lappar och prickar', more: 'på Idéväggen och önskeväggen' },

@@ -5,7 +5,7 @@
 // that answers (`restore`, the text signed with the join key). The server holds every seat as after
 // a reload, so players coming back are on the same hole with the same strokes. Pure but for its
 // I/O, which the Worker passes in (deploy/cloudflare/src/worker.ts), tested on made-up I/O.
-import { SAVE_FRESH_MS, type GamesSave } from './games.ts';
+import { SAVE_FRESH_MS, type GameResult, type GamesSave } from './games.ts';
 import type { Order } from './jointoken.ts';
 
 /** How often (ms) the rounds are asked for while anybody plays. */
@@ -35,12 +35,14 @@ function roundsIn(text: string): GamesSave | null {
 const gamesIn = (s: GamesSave): number => s.rounds.length + (s.matches?.length ?? 0) + (s.games?.length ?? 0);
 
 /** Asks the running server for its rounds and keeps them; with none, the old save goes. Whether
- *  any round is being played (then ask again in SAVE_EVERY_MS). An unanswered ask keeps the last save. */
-export async function keepRounds(io: KeeperIo): Promise<boolean> {
+ *  any round is being played (then ask again in SAVE_EVERY_MS). An unanswered ask keeps the last save.
+ *  `results` takes the scores that came with it, for the top lists (scores.ts), also with no round left. */
+export async function keepRounds(io: KeeperIo, results?: (list: GameResult[]) => Promise<void>): Promise<boolean> {
     const r = await io.order({ act: 'games' });
     if (!r || r.status !== 200) return false;
     const s = roundsIn(r.text);
     if (!s) return false;
+    if (results && Array.isArray(s.results) && s.results.length) await results(s.results).catch((e: Error) => console.error(`the top lists failed: ${e.message}`));
     if (gamesIn(s) === 0) {
         await io.delete(SAVE_KEY);
         return false;

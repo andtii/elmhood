@@ -1,7 +1,7 @@
 // Dates out of day numbers and moments, by arithmetic alone (the Velt server compiles this too: it
 // has no time zone database). When summer time starts and ends is `summerTime` in
 // packages/traffic/src/clock.ts, the clock of Älmhult `toSwedish` in events.ts: never write either again.
-import { toSwedish } from './events.ts';
+import { fromSwedish, toSwedish } from './events.ts';
 
 const DAY = 86400000;
 
@@ -25,4 +25,10 @@ export function civilOf(days: number): Civil {
 export function swedishDay(t: number): string {
     const c = civilOf(Math.floor(toSwedish(t) / DAY));
     return `${c.y}${c.m < 10 ? '0' : ''}${c.m}${c.d < 10 ? '0' : ''}${c.d}`;
+}
+
+/** When the Swedish week of epoch ms t began: Monday 00:00 in Älmhult (day 0, 1970-01-01, was a Thursday). */
+export function swedishWeek(t: number): number {
+    const day = Math.floor(toSwedish(t) / DAY);
+    return fromSwedish((day - ((day + 3) % 7)) * DAY);
 }

@@ -6,10 +6,11 @@
 // One to four players, or one against the computer (BK_BOT). Before the first shot the first player
 // picks the game, anybody may change team, and more may sit down. A shot clock keeps nobody waiting;
 // a player who leaves takes their seat with them. Plain synchronous state, kept inside World.
-import { Round, whole } from "./round";
+import { Made, Round, whole } from "./round";
+import { LIST_BASKET } from "../../packages/protocol/src/games";
 import { awayClock, botName, lostIds, renamed, restoredId, savedSeat } from "./seats";
 import { BkCard, BkMsg, BkShot } from "./protocol";
-import { BK_BOT, BK_PLAYERS, BK_SHOT_MS, BK_AWAY_MS, BK_IDLE_MS, BK_MSG_MS, BK_STEP_MS, BK_PAUSE_MS, BK_LAG, BkGame, BkPlayer, bkShotOk, bkNew, bkSetMode, bkSwitch, bkShot, bkRemove, bkJoin, bkReset, bkSpotNow, bkTurn, bkIndex, bkPlayer, bkBotSpot, bkBotCue } from "../../packages/protocol/src/basket";
+import { BK_BOT, BK_POANG, BK_SHOTS, BK_PLAYERS, BK_SHOT_MS, BK_AWAY_MS, BK_IDLE_MS, BK_MSG_MS, BK_STEP_MS, BK_PAUSE_MS, BK_LAG, BkGame, BkPlayer, bkShotOk, bkNew, bkSetMode, bkSwitch, bkShot, bkRemove, bkJoin, bkReset, bkSpotNow, bkTurn, bkIndex, bkPlayer, bkBotSpot, bkBotCue } from "../../packages/protocol/src/basket";
 import { BkCue, BkRun, bkStart, bkStep, bkEffective, bkIdealPower, bkSpot, BK_SPOT_COUNT } from "../../packages/protocol/src/basketSim";
 
 const BOT_THINK_MS: number = 1400;
@@ -37,6 +38,8 @@ export class BasketRound implements Round {
   private now: number = 0;
   private lastMsg: Map<i64, number> = new Map<i64, number>();
   private botAt: number = 0;
+  /** the rounds of Poängjakt shot to the end, for the top lists; boardgames.velt takes them */
+  made: Made[] = [];
   v: i64 = 1;
 
   /** A game at hoop `board` for `ids` (in the order they joined). */
@@ -184,6 +187,19 @@ export class BasketRound implements Round {
     this.clock = 0;
   }
 
+  /** The shooter's shot counted (bkShot), and their score kept once it was their last of a Poängjakt. */
+  private counted(spot: number, made: bool) {
+    const i = this.g.cur;
+    bkShot(this.g, spot, made);
+    if (this.g.mode != BK_POANG || i < 0 || i >= (this.g.players.length as number)) {
+      return;
+    }
+    const p = this.g.players[i as usize];
+    if (p.id != BK_BOT && p.shots == BK_SHOTS) {
+      this.made.push({ list: LIST_BASKET, id: p.id as i64, score: p.pts });
+    }
+  }
+
   /** The shot is decided: everybody plays it, and the game moves on once they have seen it. */
   private settle(now: number) {
     const t = this.taken;
@@ -197,7 +213,7 @@ export class BasketRound implements Round {
     const pts = made ? bkSpot(t.cue.spot).pts : 0;
     this.shot = { by: t.by as number, cue: t.cue, at: t.at, steps: r.at, made, pts, swish: made && !r.rim && !r.board, bank: made && r.board };
     this.readyAt = t.at + r.at * BK_STEP_MS + BK_PAUSE_MS;
-    bkShot(this.g, t.cue.spot, made);
+    this.counted(t.cue.spot, made);
     this.startClock(this.readyAt > now ? this.readyAt : now);
     this.v = this.v + 1;
   }
@@ -281,7 +297,7 @@ export class BasketRound implements Round {
     if (this.clock > 0 && now >= this.clock) {
       // the clock ran out: that shot is missed
       this.shot = null;
-      bkShot(this.g, -1, false);
+      this.counted(-1, false);
       this.startClock(now);
       this.v = this.v + 1;
       return 0;

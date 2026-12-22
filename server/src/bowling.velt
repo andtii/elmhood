@@ -8,7 +8,8 @@
 // only before the first ball. A clock keeps nobody waiting (its ball counts as a miss); a bowler who
 // leaves takes their seat with them, and with nobody left the game ends. Plain synchronous state,
 // kept inside World.
-import { Round, whole } from "./round";
+import { Made, Round, whole } from "./round";
+import { LIST_BOWLING, LIST_BOWLING_BUMPERS } from "../../packages/protocol/src/games";
 import { awayClock, botName, Chair, findSeat, holdSeat, lostIds, people, rekeySeat, renamed, restoredId, savedSeat, seatIndex, withoutSeat } from "./seats";
 import { BowlCard, BowlMsg, BowlSeat, BowlShot, BowlSpot } from "./protocol";
 import { BOWL_BOT, BOWL_PLAYERS, BOWL_THROW_MS, BOWL_AWAY_MS, BOWL_IDLE_MS, BOWL_MSG_MS, BOWL_STEP_MS, bowlThrowOk, bowlAt, bowlTotal, bowlWinner, bowlSplit, bowlRackSpots, bowlPinsFrom, bowlLeft, bowlBotCue } from "../../packages/protocol/src/bowling";
@@ -20,6 +21,8 @@ const BOT_THINK_MS: number = 1500;
 class Seat extends Chair {
   side: number;
   rolls: number[];
+  /** has bowled a ball with the bumpers up: their series goes on the list for those */
+  bumpers: bool = false;
 
   constructor(id: i64, name: string, away: bool, side: number, rolls: number[]) {
     super(id, name, away);
@@ -36,7 +39,7 @@ type Taken = {
 };
 
 /** A lane as it is saved: the chairs by seat ("" the computer's), whose turn, the pins standing. */
-type SavedChair = { seat: string; name: string; side: number; rolls: number[] };
+type SavedChair = { seat: string; name: string; side: number; rolls: number[]; bumpers?: bool };
 type Saved = { chairs: SavedChair[]; level: number; teams: bool; turn: number; pins: BowlSpot[] };
 
 export class BowlingRound implements Round {
@@ -59,6 +62,8 @@ export class BowlingRound implements Round {
   private since: number = 0;
   private now: number = 0;
   private lastMsg: Map<i64, number> = new Map<i64, number>();
+  /** the series bowled to the end, for the top lists; boardgames.velt takes them */
+  made: Made[] = [];
   v: i64 = 1;
 
   /** A lane for `ids` (in the order they joined): they bowl in that order. */
@@ -233,6 +238,9 @@ export class BowlingRound implements Round {
       this.v = this.v + 1;
       return;
     }
+    if (at.done && s.id != BOWL_BOT as i64) {
+      this.made.push({ list: s.bumpers ? LIST_BOWLING_BUMPERS : LIST_BOWLING, id: s.id, score: bowlTotal(s.rolls) });
+    }
     // the frame is bowled: the next bowler who has frames left
     const n = this.chairs.length as number;
     let next = -1;
@@ -291,6 +299,9 @@ export class BowlingRound implements Round {
     this.shot = { by: t.by as number, cue: t.cue, from: t.from, at: t.at, steps: r.steps, down };
     this.readyAt = t.at + r.steps * BOWL_STEP_MS + SETTLE_MS;
     const s = this.current();
+    if (s != null && t.cue.bumpers > 0) {
+      s.bumpers = true;
+    }
     const fresh = s != null && bowlAt(s.rolls).fresh;
     const standing: number[] = [];
     for (const p of left) {
@@ -423,7 +434,7 @@ export class BowlingRound implements Round {
       if (seat == null) {
         return null;
       }
-      chairs.push({ seat, name: s.name.clone(), side: s.side, rolls: s.rolls.clone() });
+      chairs.push({ seat, name: s.name.clone(), side: s.side, rolls: s.rolls.clone(), bumpers: s.bumpers });
     }
     const t = this.taken;
     const out: Saved = { chairs, level: this.level, teams: this.teams, turn: this.turnAt, pins: t == null ? this.pins.clone() : t.from.clone() };
@@ -472,7 +483,9 @@ export class BowlingRound implements Round {
     const r = new BowlingRound(game, board, [], [], now);
     for (let i = 0; i < s.chairs.length; i++) {
       const c = s.chairs[i];
-      r.chairs.push(new Seat(restoredId(ids, c.seat, i as number), c.name.clone(), c.seat != "", c.side, c.rolls.clone()));
+      const chair = new Seat(restoredId(ids, c.seat, i as number), c.name.clone(), c.seat != "", c.side, c.rolls.clone());
+      chair.bumpers = c.bumpers ?? false;
+      r.chairs.push(chair);
     }
     r.level = s.level;
     r.teams = s.teams;

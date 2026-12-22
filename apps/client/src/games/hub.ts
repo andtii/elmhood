@@ -105,6 +105,8 @@ export type Pending = {
 
 export const hub = signal({
     open: false,
+    /** its page Topplistor (TopLists.tsx) */
+    lists: false,
     /** the card in front (from a board: that board's game) */
     focus: 'discgolf' as GameKind,
     /** the press being carried out, or null */

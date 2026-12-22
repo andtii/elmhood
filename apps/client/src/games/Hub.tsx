@@ -20,6 +20,8 @@ import { GAME_SPOTS } from './spots.ts';
 import { teleport } from '../state.ts';
 import { busy } from './state.ts';
 import { pressLeave } from './Leave.tsx';
+import { TopLists } from './TopLists.tsx';
+import type { ListDef } from './topLists.ts';
 import type { GameKind } from '@elmhood/protocol';
 import './hub.css';
 
@@ -29,12 +31,15 @@ export { joinGroup } from './flow.ts';
 export function openHub() {
     if (golfRoundActive()) return;
     hub.note = '';
+    hub.lists = false;
     closeLobby();
     hub.open = true;
     closePanel();                                       // whichever was open: the menu it came from too
     document.exitPointerLock?.();
 }
 export const closeHub = () => { hub.open = false; };
+/** Esc and B: from Topplistor back to the games, from there back to the town. */
+const back = () => { if (hub.lists) hub.lists = false; else closeHub(); };
 
 /** The places to play that have no lobby of their own (the arcade, the lit track): a jump there. */
 const PLACES = GAME_SPOTS.filter((s) => s.kind === 'arcade' || s.kind === 'elljus');
@@ -45,6 +50,13 @@ function goTo(id: string) {
     closeHub();
     teleport(s.x, s.z, s.yaw, 'spot');
 }
+/** From a list to its game: its lobby, or the arcade where its machine stands. */
+const playList = (d: ListDef) => {
+    if (d.kind) { openLobby(d.kind); return; }
+    hub.lists = false;                                   // the note, when no jump may be made, is there
+    const arcade = PLACES.find((p) => p.kind === 'arcade');
+    if (arcade) goTo(arcade.id);
+};
 /** L and the gamepad's Start: the list, or close whichever games view is open. */
 export const toggleHub = () => (hub.open || lobbyScreen.open ? (closeHub(), closeLobby()) : openHub());
 
@@ -57,12 +69,12 @@ export function leaveGame() {
 
 export const Hub = component((ctx) => {
     const ui = ctx.signal({ tick: 0 });
-    const pad = padNav('.hub', '.hub-tile, .hub-place');
+    const pad = padNav('.hub', '.hub-tile, .hub-place, .tl-on');
     let roster0 = false;
     const onKey = (e: KeyboardEvent) => {
         if (!gameKey(e)) return;
-        if (e.code === 'Escape' && hub.open) { e.preventDefault(); closeHub(); }
-        if (!hub.open) return;
+        if (e.code === 'Escape' && hub.open) { e.preventDefault(); back(); }
+        if (!hub.open || hub.lists) return;
         const defs = lobbyDefs(), i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
         if (i >= 0 && defs[i]) openLobby(defs[i]!.kind);
     };
@@ -78,13 +90,21 @@ export const Hub = component((ctx) => {
         const p = navigator.getGamepads?.()[0];
         if (!p) return;
         if (pad.pressed(p, 9)) toggleHub();
-        if (hub.open) pad.step(p, closeHub);
+        if (hub.open) pad.step(p, back);
     }, 100);
     ctx.onUnmounted(() => { window.removeEventListener('keydown', onKey, true); clearInterval(timer); });
 
     return () => {
         void ui.tick;
         if (!hub.open) return null;
+        if (hub.lists) {
+            return (
+                <div class="hub" role="dialog" aria-label="Topplistor" onClick={(e: MouseEvent) => e.stopPropagation()}>
+                    <button class="hub-x" title="Stäng" aria-label="Stäng" onClick={closeHub}>✕</button>
+                    <div class="hub-scroll"><TopLists play={playList} /></div>
+                </div>
+            );
+        }
         const mine = myGame();
         return (
             <div class="hub" role="dialog" aria-label="Alla spel" onClick={(e: MouseEvent) => e.stopPropagation()}>
@@ -93,6 +113,7 @@ export const Hub = component((ctx) => {
                     <div class="hub-body">
                         <h1 class="hub-h1">Alla spel</h1>
                         <p class="hub-sub">Varje spel har sin plats i stan och sin egen lobby. Välj ett spel för att se vilka som spelar och vara med.</p>
+                        <p class="tl-open"><button class="hub-btn" onClick={() => { hub.lists = true; pad.reset(); }}>🏆 Topplistor</button></p>
                         {mine && mine.phase !== 'over' && (
                             <div class="hub-mine-bar">
                                 <span>Du är med i <b>{lobbyDefs().find((d) => d.kind === mine.kind)?.title ?? 'ett spel'}</b> · {sessionState(mine, holesAt(mine.board))}</span>

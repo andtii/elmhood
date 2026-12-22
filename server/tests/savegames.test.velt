@@ -8,6 +8,7 @@ import { Board, GameKind, GamesSave, MiniMsg, PoolMsg, ShufMsg } from "../src/pr
 import { BOARD_COUNT_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { POOL_SHOT_MS } from "../../packages/protocol/src/pool";
 import { SHUF_THROW_MS } from "../../packages/protocol/src/shuffle";
+import { bkIdealPower } from "../../packages/protocol/src/basketSim";
 
 const ANN: Who = { pid: "p_annannann", name: "Ann", guest: true, look: "" };
 const BO: Who = { pid: "p_bobobobob", name: "Bo", guest: true, look: "" };
@@ -23,6 +24,7 @@ function fresh(): World {
   out.push({ id: "mini", kind: "minigolf", name: "Bangolf", x: 0, z: 0 });
   out.push({ id: "pool", kind: "pool", name: "Biljard", x: 0, z: 0, table: { x: 1, z: 1, y: 140, yaw: 0, length: 2, width: 1 } });
   out.push({ id: "shuf", kind: "shuffleboard", name: "Shuffleboard", x: 0, z: 0, table: { x: 2, z: 2, y: 140, yaw: 0, length: 4.6, width: 0.8 } });
+  out.push({ id: "hoop", kind: "basket", name: "Basket", x: 0, z: 0, table: { x: 1, z: 1, y: 140, yaw: 0, length: 2, width: 1 } });
   w.boardGames.setBoards(out);
   return w;
 }
@@ -253,6 +255,45 @@ export async function test_a_state_that_is_not_right_costs_that_game_alone() {
   }
   assertEq(broken(good, "pool", "shuf", pool), 1);                       // a board of another kind, or none
   assertEq(broken(good, "pool", "gone", pool), 1);
+}
+
+/** Ann alone at the hoop, ten shots by the clock or in; the save after them. */
+function tenShots(w: World, now: number, id: i64): GamesSave {
+  let t = now + BOARD_COUNT_MS + 1000;
+  for (let i = 0; i < 10; i++) {
+    assertEq(w.basket(id, { type: "basket", action: "shot", spot: 7, aim: 0, power: bkIdealPower(7), mode: 0, level: 0 }, t), null);
+    t = run(w, t, 6000);
+  }
+  return travelled(w, t);
+}
+
+export async function test_a_score_the_server_worked_out_is_told_for_the_top_lists() {
+  const ws = await socket();
+  const now = Date.now();
+  const w = playing(ws, "hoop", false, now);
+  const s = tenShots(w, now, 1);
+  assertEq(s.games?.length ?? 0, 0);                                    // the round is over: nothing left to keep
+  const told = s.results ?? [];
+  assertEq(told.length, 1);
+  assertEq(`${told[0].game} ${told[0].pid} ${told[0].name} ${told[0].guest}`, "basket p_annannann Ann true");
+  assertEq(told[0].score, 30);
+  // told again for a while, then no more
+  assertEq((travelled(w, told[0].at * 1000 + 60000).results ?? []).length, 1);
+  assertEq((travelled(w, told[0].at * 1000 + 130000).results ?? []).length, 0);
+}
+
+export async function test_nobody_and_a_load_tests_player_are_not_told() {
+  const ws = await socket();
+  const now = Date.now();
+  for (const who of [{ pid: "", name: "Dev", guest: true, look: "" }, { pid: "p_testtestte", name: "Test 1", guest: true, look: "", test: true }] as Who[]) {
+    const w = fresh();
+    assertEq(w.join(1, who, ws).error, "");
+    assertEq(w.update(1, { kind: "player", x: 1, y: 140, z: 1, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, performance.now(), false), null);
+    assertEq(w.game(1, "host", -1, -1, now, 0, "hoop"), null);
+    assertEq(w.game(1, "start", -1, -1, now, 0), null);
+    w.games(now + BOARD_COUNT_MS + 1);
+    assertEq((tenShots(w, now, 1).results ?? []).length, 0);
+  }
 }
 
 export async function test_an_older_save_and_an_older_server() {

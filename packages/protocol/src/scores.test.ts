@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryPlayerStore, PLAIN, SESSION_COOKIE, type PlayerRow } from './accounts.ts';
 import { sha256Hex, type PlayerKind } from './jointoken.ts';
-import { ARCADE_GAMES, handleScores, memoryScoreStore, mergeTop, paceLimit, PLAY_MAX_MS, SCORE, SCORE_PACE, SCORES_PATH, type ScoresReply } from './scores.ts';
+import { ARCADE_GAMES, handleScores, memoryScoreStore, mergeTop, paceLimit, PLAY_MAX_MS, SCORE, SCORE_PACE, SCORES_PATH, SERVER_LISTS, takeResults, type ScoresReply, type TopLists } from './scores.ts';
+import { swedishWeek } from './civil.ts';
+import type { GameResult } from './games.ts';
 
 const T0 = 1_800_000_000_000;
 
@@ -119,4 +121,40 @@ test('scores: a score more than its game could make in the time played is refuse
     const ok = await h.post('ann', { game: 'tegelkross', score: 7_000, ms: 60_000 });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.place, 1);
+});
+
+test('scores: the week has a list of its own, from Monday 00:00 in Älmhult', async () => {
+    assert.equal(swedishWeek(Date.parse('2026-12-22T01:12:00Z')), Date.parse('2026-12-20T23:00:00Z'));
+    assert.equal(swedishWeek(Date.parse('2026-12-20T22:59:59Z')), Date.parse('2026-12-13T23:00:00Z'));
+    // the week in which summer time begins (Sunday 28 March 2027) starts in winter time, the next in summer time
+    assert.equal(swedishWeek(Date.parse('2027-03-28T20:00:00Z')), Date.parse('2027-03-21T23:00:00Z'));
+    assert.equal(swedishWeek(Date.parse('2027-03-28T22:00:00Z')), Date.parse('2027-03-28T22:00:00Z'));
+    const h = await hall(['ann', 'account']);
+    await h.post('ann', { game: 'tegelkross', score: 3000 });
+    assert.equal((await h.get()).week.tegelkross![0]!.score, 3000);
+    h.later(7 * 24 * 3600);
+    assert.deepEqual((await h.get()).week, {});
+    // a lower score than her best is still this week's best
+    const r = await h.post('ann', { game: 'tegelkross', score: 500 });
+    assert.deepEqual([r.body.top.tegelkross![0]!.score, r.body.week.tegelkross![0]!.score, r.body.place], [3000, 500, 0]);
+    assert.deepEqual(Object.keys(r.body.top), ['tegelkross']);
+});
+
+test('scores: what the game server worked out goes on its lists, and only from there', async () => {
+    const sec = T0 / 1000;
+    const won = (over: Partial<GameResult>): GameResult => ({ game: 'bowling', pid: 'p_ann', name: 'ann', guest: false, score: 142, at: sec, ...over });
+    let rows: TopLists = {};
+    const take = (list: GameResult[], members = false) => { const c = takeResults(rows, list, sec, members); rows = { ...rows, ...c }; return Object.keys(c).sort(); };
+    assert.deepEqual(take([won({}), won({ pid: 'p_bo', name: 'bo', score: 90 }), won({ game: 'basket', score: 24 })]), ['basket', 'bowling', 'week:basket', 'week:bowling']);
+    assert.deepEqual(rows.bowling!.map((e) => [e.name, e.score, e.kind]), [['ann', 142, 'account'], ['bo', 90, 'account']]);
+    // told again: nothing changes, so nothing is written
+    assert.deepEqual(take([won({}), won({ pid: 'p_bo', name: 'bo', score: 90 })]), []);
+    // not a list of the server's, more than the game can give, nobody's, nothing
+    assert.deepEqual(take([won({ game: 'tegelkross' }), won({ game: 'toString' }), won({ score: 301 }), won({ game: 'basket', score: 31 }), won({ pid: '', score: 200 }), won({ pid: 'p_c', score: 0 })]), []);
+    // a guest's: on the lists only where everybody is a guest
+    assert.deepEqual(take([won({ pid: 'p_g', guest: true, score: 200 })], true), []);
+    assert.deepEqual(take([won({ pid: 'p_g', guest: true, score: 200 })]), ['bowling', 'week:bowling']);
+    // a page can't claim one
+    const h = await hall(['ann', 'account']);
+    for (const game of Object.keys(SERVER_LISTS)) assert.equal((await h.post('ann', { game, score: 30 })).status, 400);
 });

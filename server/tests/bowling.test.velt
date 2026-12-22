@@ -95,6 +95,34 @@ export function test_a_whole_game_alone_ends_with_the_score() {
   assertEq(c.winner, 0);
   assert(bowlTotal(c.seats[0].rolls) > 30);
   assertEq(c.why, `${bowlTotal(c.seats[0].rolls)} poäng`);
+  // the finished series is told for the top list, once
+  assertEq(r.made.length, 1);
+  assertEq(r.made[0].list, "bowling");
+  assertEq(r.made[0].id, 7);
+  assertEq(r.made[0].score, bowlTotal(c.seats[0].rolls));
+}
+
+export function test_a_series_with_bumpers_goes_on_its_own_list_also_after_a_save() {
+  const ids: i64[] = [7];
+  let r = new BowlingRound(6, "oak-1", ids, ["ann"], 1000);
+  const m = ball(0.06, 0, 0.75);
+  m.bumpers = 1;
+  let t = 2000.0;
+  assertEq(r.msg(7, m, t), null);
+  t = settle(r, t) + 500;
+  const seats = new Map<i64, string>();
+  seats.set(7, "p_ann");
+  const back = new Map<string, i64>();
+  back.set("p_ann", 9);
+  r = BowlingRound.restored(6, "oak-1", r.save(seats) ?? "", back, t) ?? r;
+  for (let k = 0; k < 21 && !r.card().over; k++) {
+    assertEq(r.msg(9, ball(0.06, 0, 0.75), t), null);
+    assertEq(r.made.length, 0);
+    t = settle(r, t) + 500;
+  }
+  assertEq(r.made.length, 1);
+  assertEq(r.made[0].list, "bowling-barnracken");
+  assertEq(r.made[0].id, 9);
 }
 
 export function test_the_computer_bowls_its_frames() {
