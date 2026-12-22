@@ -19,6 +19,8 @@ import { taxiPress, taxiUi } from './ui.ts';
 const TOWN = resolve(process.cwd(), '../../town') + '/', read = <T>(f: string) => JSON.parse(readFileSync(TOWN + f, 'utf8')) as T;
 const signed = (n: number) => (n < 0 ? String(n) : `+${n}`);
 const DT = 0.05;
+/** Chance from a seed, so a trip that goes wrong is the same one next time. */
+const chance = (seed: number) => { let q = seed * 7919; vi.spyOn(Math, 'random').mockImplementation(() => (q = (q * 48271) % 2147483647) / 2147483647); };
 let run: TripRun;
 /** Runs until `done`, `s` seconds at most: did it come? */
 const until = (done: () => boolean, s: number) => { for (let t = 0; t < s; t += DT) { if (done()) return true; run.update(DT); } return done(); };
@@ -37,12 +39,13 @@ beforeAll(async () => {
 });
 afterAll(() => { vi.unstubAllGlobals(); });
 beforeEach(async () => {
+    chance(1);
     pretend.time = { day: 2, min: 12 * 60 };
     run = new TripRun();
     await Promise.resolve();
     Object.assign(mine, { on: true, x: RANK.x, y: 0, z: RANK.z, yaw: RANK.yaw, v: 0, pressed: false, fare: false });
 });
-afterEach(() => { run.dispose(); mine.on = false; pretend.time = null; });
+afterEach(() => { run.dispose(); vi.restoreAllMocks(); mine.on = false; pretend.time = null; });
 
 /** A call, taken; then the taxi stands where they wait, and they get in. */
 function fetched() {
@@ -62,7 +65,7 @@ describe("a taxi's trips", () => {
         expect(until(() => taxiUi.offer !== '', 40)).toBe(true);
     });
     it('a no takes the call away at once', () => {
-        until(() => taxiUi.offer !== '', 40);
+        expect(until(() => taxiUi.offer !== '', 40)).toBe(true);
         taxiPress.pass = true;
         run.update(DT);
         expect(taxiUi.offer).toBe('');
@@ -106,7 +109,7 @@ describe("a taxi's trips", () => {
         expect(kronor()).toBe(had);
     });
     it('lets them wait again when it drives off before they are in', () => {
-        until(() => taxiUi.offer !== '', 40);
+        expect(until(() => taxiUi.offer !== '', 40)).toBe(true);
         taxiPress.take = true;
         run.update(DT);
         at(run.probe().from!.on);
@@ -116,8 +119,20 @@ describe("a taxi's trips", () => {
         expect(phase()).toBe('fetch');
         expect(mine.fare).toBe(false);
     });
+    it('every call has a way to it: whoever takes one gets a line', () => {
+        // (seed 85 was somebody at Securitas, by a lane one only gets out of)
+        for (let seed = 1; seed <= 100; seed++) {
+            chance(seed);
+            run.stop();
+            at(RANK);
+            expect(until(() => taxiUi.offer !== '', 60), `an offer, seed ${seed}`).toBe(true);
+            taxiPress.take = true;
+            const line = run.root.children[0] as Mesh;
+            expect(until(() => line.visible, 8), `a line, seed ${seed}: ${run.probe().from?.name}`).toBe(true);
+        }
+    });
     it('draws the line in the one buffer it has', () => {
-        until(() => taxiUi.offer !== '', 40);
+        expect(until(() => taxiUi.offer !== '', 40)).toBe(true);
         const line = run.root.children[0] as Mesh, geo = line.geometry, pos = geo.getAttribute('position');
         taxiPress.take = true;
         expect(until(() => line.visible, 5)).toBe(true);

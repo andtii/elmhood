@@ -125,6 +125,15 @@ export class TripRun {
             if (!this.way) { this.end(1); return; }
             this.metres = this.way.len;
             this.way = null;
+            // and there has to be a way from here to whoever calls (a lane one only gets out of has none)
+            const on = nearestLane(this.graph!, mine.x, mine.z, mine.yaw);
+            if (!on) { this.end(1); return; }
+            this.finding = findWay(this.graph!, on, t.from.on);
+            return;
+        }
+        if (!taxiUi.offer) {
+            if (!this.way) { this.end(1); return; }
+            this.way = null;
             taxiUi.offer = `${t.from.name} → ${t.to.name} · ${fare(this.metres)} kr`;
         }
         if (taxiPress.take) { taxiPress.take = false; this.set('fetch'); this.appear(t.from); return; }
