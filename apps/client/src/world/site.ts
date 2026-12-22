@@ -2,7 +2,7 @@
 // and gardens. Pure.
 import type { GenBuilding, GenTile, XZ } from '@elmhood/town-kit';
 import { distToLine } from './nature/clearings.ts';
-import { sampleGrid } from '../../../../packages/protocol/src/gridHeight.ts';
+import { sampleGrid } from './pastEdge.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 type Box = { x0: number; x1: number; z0: number; z1: number };

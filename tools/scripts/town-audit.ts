@@ -26,6 +26,7 @@ import type { XZ } from '../../packages/protocol/src/street.ts';
 import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
 import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
 import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
+import { withPast } from '../../apps/client/src/world/gardens/overEdges.ts';
 import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
@@ -45,6 +46,8 @@ const NOWHERE = null as unknown as MeshBuilder;
 /** The shader's front door on a house stands this high over the floor, where it wasn't seen to stand (`doorY`: town-kit's house-details.ts). */
 const SILL = 0.3;
 
+/** The gardens' ways that go on in the next tile, and the ground past the edges. */
+let over: ReturnType<typeof edgeWays> | undefined;
 const held = new Map<string, Loaded | null>();
 /** A tile as the client loads it (loadedTiles.ts). */
 function tileOf(id: string): Loaded | null {
@@ -52,7 +55,7 @@ function tileOf(id: string): Loaded | null {
     if (v !== undefined) return v;
     v = loadedTile(ROOT, id);
     // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
-    if (v) v = { ...v, t: { ...v.t, roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
+    if (v) v = { ...v, t: { ...withPast(v.t, (over ??= edgeWays(ROOT))[id]), roads: v.t.roads.map((r) => ({ ...r, paving: 'slabs' as const })) } };
     held.set(id, v);
     return v;
 }
@@ -63,9 +66,7 @@ const ground = (x: number, z: number) => { const t = tileOf(idAt([x, z])); retur
 const shops = Map.groupBy(json<{ places: { b?: string; door?: { x: number; z: number } }[] }>(join(ROOT, 'town/places.gen.json'))!.places.filter((p) => p.b && p.door), (p) => p.b!);
 const fronts = (b: string): XZ[] => (shops.get(b) ?? []).map((p) => [p.door!.x, p.door!.z]);
 
-/** The gardens' ways that go on in the next tile. */
-let over: ReturnType<typeof edgeWays> | undefined;
-const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true, edges: (over ??= edgeWays(ROOT))[id] }); };
+const made = (id: string) => { const { t, streets, hand } = tileOf(id)!; return workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => fronts(b.id)), gardens: true, edges: over?.[id] }); };
 /** What in a tile's gardens can't be so: on its streets as auditTile has it, and by itself (gardenRules.ts). */
 function auditGardens(id: string): Fault[] {
     const { t } = tileOf(id)!, parks = t.areas.filter((a) => a.kind === 'parking'), seenOnes = new Set(t.buildings.filter((b) => b.garden).map((b) => b.id)), work = made(id);

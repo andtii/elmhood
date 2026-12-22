@@ -533,7 +533,7 @@ function walkNet(): Plugin {
  * the rest. Nothing is committed; in dev it is made again when asked for after a .gen.json or a looks.ts has changed.
  */
 function edgeWays(): Plugin {
-    const id = 'virtual:edge-ways';
+    const id = 'virtual:edge-ways', LATER = '"__EDGE_WAYS__"';
     let made: Promise<string> | null = null, build = false;
     const make = () => {
         const p = promisify(execFile)(process.execPath, ['--experimental-transform-types', '--no-warnings', join(root, 'tools/scripts/edgeWays.ts')], { maxBuffer: 1 << 26 }).then((r) => r.stdout.trim());
@@ -545,7 +545,12 @@ function edgeWays(): Plugin {
         configResolved(c) { build = c.command === 'build'; },
         buildStart() { if (build) made ??= make(); },
         resolveId: (s) => (s === id ? '\0' + s : undefined),
-        async load(s) { if (s === '\0' + id) return `export default JSON.parse(${JSON.stringify(await (made ??= make()))});`; },
+        // (a build doesn't wait for it to read the rest: it is put in last, before the file gets its name)
+        async load(s) { if (s === '\0' + id) return `export default JSON.parse(${build ? LATER : JSON.stringify(await (made ??= make()))});`; },
+        renderChunk: { filter: { code: /__EDGE_WAYS__/ }, async handler(code) {
+            const json = JSON.stringify(await (made ??= make()));
+            return { code: code.replace(/(["'`])__EDGE_WAYS__\1/, () => json), map: null };
+        } },
         configureServer(server) {
             if (!process.env.VITEST) made ??= make();
             server.watcher.on('change', (f) => { if (/\.gen\.json$|[\\/]looks\.ts$/.test(f)) made = null; });

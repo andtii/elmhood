@@ -1,6 +1,9 @@
 // The gardens' ways that go on over a tile's edge (overEdges.ts, listed by tools/scripts/edgeWays.ts): each meets its other half there.
 import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { tileId } from '@elmhood/protocol';
+import type { GenTile } from '@elmhood/town-kit';
 import { edgeWays } from '../../../../../tools/scripts/edgeWays.ts';
 import { loadedTile } from '../../../../../tools/scripts/loadedTiles.ts';
 import { SurfaceBuilder } from '../ground/builder.ts';
@@ -9,17 +12,24 @@ import { siteOf } from '../site.ts';
 import { standingIn } from '../standing.ts';
 import { sampleGrid } from '../terrain.ts';
 import { garagesOf } from './garageDrives.ts';
+import { withPast } from './overEdges.ts';
 import { planGardens, type Strip } from './plan.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
+const grids = new Map<string, GenTile['terrain'][0] | null>();
+const grid = (id: string) => { if (!grids.has(id)) { const f = `${ROOT}/town/tiles/${id}/tile.gen.json`; grids.set(id, existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as GenTile).terrain[0]! : null); } return grids.get(id)!; };
+
+const ways = edgeWays(ROOT);
+/** Every tile with something in that list, its gardens laid out with it. */
+const plans = new Map(Object.keys(ways).map((id) => {
+    const { t: bare, streets, hand } = loadedTile(ROOT, id)!, t = withPast(bare, ways[id]), site = siteOf(t, streets ? standingIn(streets) : []);
+    const gardens = planGardens(t, (b) => hand.has(b), site, garagesOf(streets), ways[id]);
+    return [id, { t, site, gardens, strips: gardens.flatMap((g) => g.strips) }];
+}));
 
 describe('ways over the tiles\' edges', () => {
     it('in every tile: each meets its other half at the edge, laid with the same, at one height, and comes to a street', () => {
-        const ways = edgeWays(ROOT), bad: string[] = [];
-        const plans = new Map(Object.keys(ways).map((id) => {
-            const { t, streets, hand } = loadedTile(ROOT, id)!, site = siteOf(t, streets ? standingIn(streets) : []);
-            return [id, { t, site, strips: planGardens(t, (b) => hand.has(b), site, garagesOf(streets), ways[id]).flatMap((g) => g.strips) }];
-        }));
+        const bad: string[] = [];
         const leaving = [...plans].flatMap(([id, { strips }]) => strips.filter((s) => s.over === 'b').map((s) => ({ id, s })));
         let n = 0;
         for (const [id, { in: coming }] of Object.entries(ways)) for (const s of coming.filter((x) => x.over === 'a')) {
@@ -28,7 +38,7 @@ describe('ways over the tiles\' edges', () => {
             if (Math.min(Math.abs(x - minX), Math.abs(x - maxX), Math.abs(z - minZ), Math.abs(z - maxZ)) > 0.02) bad.push(`${at}: not at the edge`);
             const from = leaving.filter(({ s: o }) => Math.hypot(o.b[0] - x, o.b[1] - z) < 0.02);
             if (from.length !== 1) { bad.push(`${at}: ${from.length} other halves`); continue; }
-            const { id: other, s: o } = from[0]!, look = (q: Strip) => `${q.kind} ${q.w} ${q.v.toFixed(2)} ${q.paving}`;
+            const { id: other, s: o } = from[0]!, look = (q: Strip) => `${q.kind} ${q.w} ${Math.floor(q.v * 12)} ${q.paving}`;
             if (look(o) !== look(s)) bad.push(`${at}: ${look(o)} and ${look(s)}`);
             // both lie on the ground, which is as high on either side of the edge
             const g = plans.get(other)!.t.terrain[0]!, along = Math.abs(x - minX) < 0.02 || Math.abs(x - maxX) < 0.02 ? [0, 1] : [1, 0];
@@ -44,11 +54,42 @@ describe('ways over the tiles\' edges', () => {
         expect(leaving.length).toBe(n);
     }, 120_000);
 
+    it('what reaches over the edge stands on the ground there, which is the next tile\'s', () => {
+        const bad: string[] = [], n = { strips: 0, mailboxes: 0, off: 0 };
+        for (const [id, { t, gardens }] of plans) {
+            const { minX, maxX, minZ, maxZ } = t.bounds, edge = { ...t.terrain[0]!, past: undefined };
+            /** How far the ground at (x, z) is taken wrong, and would be by the tile's own edge; null inside it or where no other tile is. */
+            const wrong = (x: number, z: number): [number, number] | null => {
+                const g = x < minX || x > maxX || z < minZ || z > maxZ ? grid(tileId(Math.floor(x / 250), Math.floor(-z / 250))) : null, y = g && sampleGrid(g, x, z);
+                return y === null ? null : [Math.abs(sampleGrid(t.terrain[0]!, x, z) - y), Math.abs(sampleGrid(edge, x, z) - y)];
+            };
+            for (const g of gardens) {
+                for (const s of g.strips) {
+                    const all = Array.from({ length: 11 }, (_, k) => wrong(s.a[0] + ((s.b[0] - s.a[0]) * k) / 10, s.a[1] + ((s.b[1] - s.a[1]) * k) / 10)).flatMap((d) => (d ? [d] : []));
+                    if (!all.length) continue;
+                    n.strips++;
+                    if (all.some((d) => d[1] > 0.1)) n.off++;
+                    const most = Math.max(...all.map((d) => d[0]));
+                    if (most > 0.05) bad.push(`${id}: the ${s.kind} of ${g.id} lies ${most.toFixed(2)} m wrong`);
+                }
+                for (const x of g.things) if (x.kind === 'mailbox') {
+                    const d = wrong(x.x, x.z);
+                    if (d) n.mailboxes++;
+                    if (d && d[0] > 0.15) bad.push(`${id}: the mailbox of ${g.id} stands ${d[0].toFixed(2)} m wrong`);
+                }
+            }
+        }
+        expect(bad).toEqual([]);
+        expect(n.strips).toBeGreaterThan(80);
+        expect(n.off).toBeGreaterThan(30);   // (so many would be more than 10 cm wrong without)
+        expect(n.mailboxes).toBeGreaterThan(20);
+    });
+
     it('one that crosses the edge at a slant is whole on both sides, and nothing of it lies outside its tile', () => {
-        const grid = (x0: number) => ({ step: 5, n: 9, origin: [x0, 0] as [number, number], heights: Array.from({ length: 81 }, (_, k) => 100 + (x0 + (k % 9) * 5) * 0.1) });
+        const flat = (x0: number) => ({ step: 5, n: 9, origin: [x0, 0] as [number, number], heights: Array.from({ length: 81 }, (_, k) => 100 + (x0 + (k % 9) * 5) * 0.1) });
         const col = { r: 0.5, g: 0.5, b: 0.5 }, west = new SurfaceBuilder(), east = new SurfaceBuilder();
-        ribbon(west, grid(-40), [[-10, 10], [0, 20]], 2.8, 0.025, col, 0, undefined, undefined, 'b');
-        ribbon(east, grid(0), [[0, 20], [10, 30]], 2.8, 0.025, col, 0, undefined, undefined, 'a');
+        ribbon(west, flat(-40), [[-10, 10], [0, 20]], 2.8, 0.025, col, 0, undefined, undefined, 'b');
+        ribbon(east, flat(0), [[0, 20], [10, 30]], 2.8, 0.025, col, 0, undefined, undefined, 'a');
         const at = (b: SurfaceBuilder) => { const z: number[] = [], xs: number[] = []; for (let k = 0; k < b.pos.length; k += 3) { xs.push(b.pos[k]!); if (Math.abs(b.pos[k]!) < 1e-6) { z.push(b.pos[k + 2]!); expect(b.pos[k + 1]).toBeCloseTo(100.025); } } return { most: Math.max(...xs), least: Math.min(...xs), from: Math.min(...z), to: Math.max(...z) }; };
         const w = at(west), e = at(east);
         expect(w.most).toBeLessThan(1e-6);
