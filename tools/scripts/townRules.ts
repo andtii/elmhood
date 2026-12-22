@@ -1,0 +1,496 @@
+// The rules of the town audit (town-audit.ts): what looks wrong in a town, found in its data and in the
+// ground the client draws from it. Pure; numbers in, faults out. How a street is laid, how high the
+// ground is and how far things are apart come from packages/protocol, never from here.
+import { inRing } from '../../packages/protocol/src/ring.ts';
+import { lineDist, nearestOnSeg, segSegDist, segsCross } from '../../packages/protocol/src/segment.ts';
+import { GRAVEL_SURFACES, streetEdges } from '../../packages/protocol/src/frontage.ts';
+import { STREET, type XZ } from '../../packages/protocol/src/street.ts';
+
+/** The kinds of fault: what they are called, and how much one of `full` size (m, or m2) on the busiest spot is worth. */
+export const KINDS = {
+    'road-ground': { what: 'grass or bare ground in a roadway', worth: 10, full: 6 },
+    'road-other': { what: 'another surface in a roadway (gravel in asphalt, asphalt in gravel)', worth: 8, full: 12 },
+    'seam-steps': { what: 'asphalt and stone or gravel that meet in a stair of squares', worth: 5, full: 10 },
+    'pavement-ground': { what: 'grass or gravel in a pavement', worth: 6, full: 6 },
+    'scrap': { what: 'a scrap of grass shut in between street, car park and walls', worth: 2, full: 12 },
+    'surface-flips': { what: 'a street whose surface changes and changes back', worth: 6, full: 30 },
+    'tunnel-hollow': { what: 'a street that dips into the hollow of a tunnel\'s trench', worth: 8, full: 2 },
+    'on-track': { what: 'a fence, hedge, garden or thing on a railway', worth: 10, full: 3 },
+    'on-road': { what: 'a fence, hedge, garden or thing in a roadway', worth: 9, full: 4 },
+    'on-pavement': { what: 'a fence, hedge or garden on a pavement', worth: 5, full: 6 },
+    'over-path': { what: 'a fence or hedge straight across a path', worth: 5, full: 1 },
+    'floating': { what: 'a building with air under its walls', worth: 8, full: 1 },
+    'sunk': { what: 'ground over a building\'s floor', worth: 6, full: 1 },
+    'house-on-road': { what: 'a building in a roadway', worth: 9, full: 10 },
+    'house-in-house': { what: 'two buildings in each other', worth: 4, full: 15 },
+    'no-door': { what: 'a building without a door', worth: 3, full: 1 },
+    'door-away': { what: 'a front door that turns its back on the street', worth: 2, full: 1 },
+    'door-air': { what: 'a door that opens into the air', worth: 6, full: 1.5 },
+    'door-buried': { what: 'a door with its foot in the ground', worth: 4, full: 1 },
+    'door-wall': { what: 'a door that opens into a wall, a fence or a roadway', worth: 5, full: 1 },
+    'path-short': { what: 'a path or road that stops just short of the next one', worth: 4, full: 4 },
+    'path-nowhere': { what: 'a path or road that ends in nothing', worth: 3, full: 1 },
+    'drive-short': { what: 'a garden\'s path or drive that doesn\'t reach the street', worth: 2, full: 4 },
+} as const;
+export type Kind = keyof typeof KINDS;
+export type Fault = { kind: Kind; tile: string; x: number; z: number; /** m, or m2 for what covers ground */ size: number; what: string; /** a way one can stand from it and see it (a unit vector) */ out?: XZ };
+
+// ---------------------------------------------------------------- the ground, seen from above
+
+/** What a square of the raster shows: the bare terrain, or SURFACE + the number of the drawn surface (surf.ts). */
+export const BARE = 0, SURFACE = 1;
+export type Mesh = { position: ArrayLike<number>; index: ArrayLike<number> };
+
+/** A tile's ground in squares of `cell` m, each by its middle. */
+export class Raster {
+    readonly n: number;
+    readonly shows: Uint8Array;
+    /** where the terrain comes up through a surface (grow) */
+    readonly through: Uint8Array;
+    private readonly top: Float32Array;
+    readonly x0: number;
+    readonly z0: number;
+    readonly cell: number;
+    constructor(x0: number, z0: number, size: number, cell = 0.5) {
+        this.x0 = x0; this.z0 = z0; this.cell = cell;
+        this.n = Math.round(size / cell);
+        this.shows = new Uint8Array(this.n * this.n);
+        this.through = new Uint8Array(this.n * this.n);
+        this.top = new Float32Array(this.n * this.n).fill(-Infinity);
+    }
+    middle(k: number): XZ { return [this.x0 + ((k % this.n) + 0.5) * this.cell, this.z0 + (Math.floor(k / this.n) + 0.5) * this.cell]; }
+    /** The square (x, z) lies in, or -1. */
+    at(x: number, z: number): number {
+        const i = Math.floor((x - this.x0) / this.cell), j = Math.floor((z - this.z0) / this.cell);
+        return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i;
+    }
+    /** Every square whose middle lies in the box. */
+    each(x0: number, z0: number, x1: number, z1: number, f: (k: number, x: number, z: number) => void) {
+        const lo = (v: number, o: number) => Math.max(0, Math.ceil((v - o) / this.cell - 0.5)), hi = (v: number, o: number) => Math.min(this.n - 1, Math.floor((v - o) / this.cell - 0.5));
+        for (let j = lo(z0, this.z0); j <= hi(z1, this.z0); j++) for (let i = lo(x0, this.x0); i <= hi(x1, this.x0); i++) f(j * this.n + i, this.x0 + (i + 0.5) * this.cell, this.z0 + (j + 0.5) * this.cell);
+    }
+    /** Lays a drawn mesh on it: the highest surface shows. `surf`: what each vertex is made of (the first of its `stride` numbers). */
+    lay({ position: p, index }: Mesh, surf: ArrayLike<number>, stride: number) {
+        for (let t = 0; t < index.length; t += 3) {
+            const a = index[t]! * 3, b = index[t + 1]! * 3, c = index[t + 2]! * 3, s = SURFACE + surf[index[t]! * stride]!;
+            triangle(p, a, b, c, (x0, z0, x1, z1, y) => this.each(x0, z0, x1, z1, (k, x, z) => { const h = y(x, z); if (h !== null && h > this.top[k]!) { this.top[k] = h; this.shows[k] = s; } }));
+        }
+    }
+    /** The terrain shows where it stands higher than what is laid on it, but where it is cut away. */
+    grow(ground: (x: number, z: number) => number, cutAway: (x: number, z: number) => boolean) {
+        for (let k = 0; k < this.shows.length; k++) {
+            const [x, z] = this.middle(k);
+            if (this.shows[k] !== BARE && ground(x, z) > this.top[k]! && !cutAway(x, z)) { this.shows[k] = BARE; this.through[k] = 1; }
+        }
+    }
+    /** The squares joined side by side for which `is` holds, as patches. */
+    patches(is: (k: number) => boolean): number[][] {
+        const seen = new Uint8Array(this.n * this.n), out: number[][] = [];
+        for (let s = 0; s < seen.length; s++) {
+            if (seen[s] || !is(s)) continue;
+            const patch = [s];
+            seen[s] = 1;
+            for (const k of patch) for (const q of this.beside(k)) if (q >= 0 && !seen[q] && is(q)) { seen[q] = 1; patch.push(q); }
+            out.push(patch);
+        }
+        return out;
+    }
+    /** The four squares beside one; -1 for one outside. */
+    beside(k: number): [number, number, number, number] {
+        const i = k % this.n;
+        return [i ? k - 1 : -1, i < this.n - 1 ? k + 1 : -1, k - this.n, k + this.n < this.n * this.n ? k + this.n : -1];
+    }
+    m2(patch: readonly number[]) { return patch.length * this.cell * this.cell; }
+    /** The square of a patch nearest its middle. */
+    heart(patch: readonly number[]): XZ {
+        const at = patch.map((k) => this.middle(k)), mx = at.reduce((s, p) => s + p[0], 0) / at.length, mz = at.reduce((s, p) => s + p[1], 0) / at.length;
+        return at.reduce((b, p) => (Math.hypot(p[0] - mx, p[1] - mz) < Math.hypot(b[0] - mx, b[1] - mz) ? p : b));
+    }
+}
+
+/** Hands on a triangle's box and its height at a point (null outside it), unless it stands upright. */
+function triangle(p: ArrayLike<number>, a: number, b: number, c: number, f: (x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number | null) => void) {
+    const ax = p[a]!, az = p[a + 2]!, bx = p[b]!, bz = p[b + 2]!, cx = p[c]!, cz = p[c + 2]!, d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(d) < 1e-7) return;
+    f(Math.min(ax, bx, cx), Math.min(az, bz, cz), Math.max(ax, bx, cx), Math.max(az, bz, cz), (x, z) => {
+        const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+        return u < -1e-4 || v < -1e-4 || u + v > 1.0001 ? null : u * p[a + 1]! + v * p[b + 1]! + (1 - u - v) * p[c + 1]!;
+    });
+}
+
+/** The highest point of a mesh at (x, z) that is no higher than `most`; -Infinity where there is none. */
+export function topOf({ position, index }: Mesh, x: number, z: number, most: number): number {
+    let top = -Infinity;
+    for (let t = 0; t < index.length; t += 3) triangle(position, index[t]! * 3, index[t + 1]! * 3, index[t + 2]! * 3, (x0, z0, x1, z1, y) => {
+        if (x < x0 || x > x1 || z < z0 || z > z1) return;
+        const h = y(x, z);
+        if (h !== null && h <= most && h > top) top = h;
+    });
+    return top;
+}
+
+// ---------------------------------------------------------------- streets
+
+export type Road = { edge: string; kind: string; width: number; pts: XZ[]; surface?: string; name?: string; sidewalk?: string; h?: number[]; bridge?: boolean; tunnel?: boolean };
+/** What a roadway is made of, as the client sorts it. */
+export type Stuff = 'asphalt' | 'gravel' | 'stone';
+export const stuffOf = (surface = ''): Stuff => (GRAVEL_SURFACES.has(surface) ? 'gravel' : surface === 'sett' || surface === 'paving_stones' || surface === 'pebblestone' ? 'stone' : 'asphalt');
+const RANK = ['service', 'living_street', 'road', 'unclassified', 'residential', 'tertiary', 'secondary', 'primary', 'trunk', 'motorway'];
+const rank = (kind: string) => RANK.indexOf(kind.replace('_link', '')) + 1;
+const nameOf = (r: { name?: string; kind: string }) => r.name ?? `a ${r.kind} road`;
+
+/** What lies where in a tile, on its raster's squares, by the data (not by what is drawn). */
+export class Plan {
+    /** 1 + the index in `roads` of the biggest roadway there; 0: none */
+    readonly road: Uint16Array;
+    /** half a square in from both its edges */
+    readonly pavement: Uint8Array;
+    /** ramps and bridges: drawn by themselves, off the ground */
+    readonly graded: Uint8Array;
+    /** 1 + the index of the building there; 0: none */
+    readonly house: Uint16Array;
+    /** car parks: asphalt, whatever runs through them */
+    readonly parking: Uint8Array;
+    readonly r: Raster;
+    readonly roads: readonly Road[];
+    constructor(r: Raster, roads: readonly Road[], houses: readonly { footprint: XZ[]; holes?: XZ[][] }[], isDrive: (kind: string) => boolean, builtUp: (p: XZ) => boolean, parking: readonly { ring: XZ[]; holes?: XZ[][] }[] = []) {
+        const N = r.n * r.n;
+        this.r = r; this.roads = roads;
+        this.road = new Uint16Array(N); this.pavement = new Uint8Array(N); this.graded = new Uint8Array(N); this.house = new Uint16Array(N); this.parking = new Uint8Array(N);
+        roads.forEach((e, i) => {
+            if (e.pts.length < 2) return;
+            if (e.tunnel) return;   // under the street, which goes on over it
+            if (e.h || e.bridge) { this.band(e, e.width / 2 + 2, (k) => { this.graded[k] = 1; }); return; }
+            if (!isDrive(e.kind)) return;
+            this.band(e, e.width / 2, (k) => { const was = this.road[k]!; if (!was || rank(e.kind) > rank(roads[was - 1]!.kind)) this.road[k] = i + 1; });
+            const { pave } = streetEdges(e, builtUp(e.pts[Math.floor(e.pts.length / 2)]!) || builtUp(e.pts[0]!));
+            if (pave === 'both') this.band(e, e.width / 2 + STREET.pavement - r.cell / 2, (k, d) => { if (d > e.width / 2 + STREET.kerb + r.cell / 2) this.pavement[k] = 1; });
+        });
+        for (let k = 0; k < N; k++) if (this.road[k]) this.pavement[k] = 0;
+        houses.forEach((b, i) => this.fill(b.footprint, b.holes, (k) => { this.house[k] = i + 1; }));
+        for (const a of parking) this.fill(a.ring, a.holes, (k) => { this.parking[k] = 1; });
+    }
+    private fill(ring: XZ[], holes: XZ[][] | undefined, f: (k: number) => void) {
+        const [x0, z0, x1, z1] = boxOf(ring);
+        this.r.each(x0, z0, x1, z1, (k, x, z) => { if (inRing(ring, x, z) && !holes?.some((h) => inRing(h, x, z))) f(k); });
+    }
+    /** The way the roadway at a square runs (a unit vector). */
+    way(k: number): XZ | undefined {
+        const e = this.roads[this.road[k]! - 1], p = this.r.middle(k);
+        if (!e) return undefined;
+        let d = Infinity, way: XZ | undefined;
+        for (let i = 1; i < e.pts.length; i++) {
+            const [a, b] = [e.pts[i - 1]!, e.pts[i]!], n = nearestOnSeg(...p, a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (l && n.d < d) { d = n.d; way = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
+        }
+        return way;
+    }
+    /** The squares within `half` of a road's middle, square at its ends. */
+    private band(e: Road, half: number, f: (k: number, d: number) => void) {
+        const last = e.pts.length - 2;
+        for (let i = 0; i <= last; i++) {
+            const a = e.pts[i]!, b = e.pts[i + 1]!;
+            this.r.each(Math.min(a[0], b[0]) - half, Math.min(a[1], b[1]) - half, Math.max(a[0], b[0]) + half, Math.max(a[1], b[1]) + half, (k, x, z) => {
+                const n = nearestOnSeg(x, z, a, b), past = (x - n.q[0]) * (b[0] - a[0]) + (z - n.q[1]) * (b[1] - a[1]);
+                if (n.d < half && !((i === 0 && n.t <= 0 && past < -1e-6) || (i === last && n.t >= 1 && past > 1e-6))) f(k, n.d);
+            });
+        }
+    }
+    /** Is every square round this one road too (so its edge, where a triangle is cut across, doesn't count)? */
+    deep(mask: ArrayLike<number>, k: number) { return !!mask[k] && this.r.beside(k).every((q) => q < 0 || mask[q]); }
+}
+export const boxOf = (ring: readonly XZ[]): [number, number, number, number] => [Math.min(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[1]))];
+
+/** What each drawn surface counts as (its number: surf.ts). Paint, kerbs and islands are neither. */
+export type SurfNames = { asphalt: number; slabs: number; gravel: number; setts: number; grass: number };
+
+/** Ground and other surfaces in the roadways and pavements, by what is drawn on them. */
+export function streetFaults(tile: string, plan: Plan, surf: SurfNames): Fault[] {
+    const { r } = plan, out: Fault[] = [], made: Record<Stuff, number[]> = { asphalt: [surf.asphalt], gravel: [surf.gravel], stone: [surf.slabs, surf.setts] };
+    const kinds = (Object.keys(made) as Stuff[]).flatMap((s) => made[s].map((n) => [SURFACE + n, s] as const)), drawn = new Map<number, Stuff>(kinds);
+    // (a tunnel's roof is drawn as grass)
+    const bare = (k: number) => r.shows[k] === BARE || r.shows[k] === SURFACE + surf.grass, through = (k: number) => r.through[k] || r.shows[k] !== BARE;
+    const free = (k: number) => !plan.graded[k] && !plan.house[k];
+    const report = (kind: Kind, least: number, is: (k: number) => boolean, what: (k: number) => string) => {
+        for (const p of r.patches(is)) if (r.m2(p) >= least) { const [x, z] = r.heart(p); out.push({ kind, tile, x, z, size: r.m2(p), what: what(r.at(x, z)), out: plan.way(r.at(x, z)) }); }
+    };
+    const road = (k: number) => plan.roads[plan.road[k]! - 1]!;
+    report('road-ground', 1, (k) => bare(k) && free(k) && plan.deep(plan.road, k), (k) => `${through(k) ? 'the ground comes up through' : 'ground in'} ${nameOf(road(k))}`);
+    report('road-other', 3, (k) => { const s = drawn.get(r.shows[k]!); return !!s && free(k) && plan.deep(plan.road, k) && !(plan.parking[k] && s === 'asphalt') && s !== stuffOf(road(k).surface); },
+        (k) => `${drawn.get(r.shows[k]!)} in ${nameOf(road(k))}, which is ${stuffOf(road(k).surface)}`);
+    report('pavement-ground', 1.5, (k) => (bare(k) || r.shows[k] === SURFACE + surf.gravel) && free(k) && !!plan.pavement[k], (k) => `${!bare(k) ? 'gravel in' : through(k) ? 'the ground comes up through' : 'ground in'} a pavement`);
+    // the seam between two kinds of roadway, or of one and a car park
+    const lane = (k: number) => k >= 0 && (plan.road[k] || plan.parking[k]) && free(k) ? drawn.get(r.shows[k]!) : undefined, seams: Fault[] = [];
+    for (const p of r.patches((k) => { const s = lane(k); return !!s && s !== 'asphalt' && r.beside(k).some((q) => lane(q) === 'asphalt'); })) {
+        const [x, z] = r.heart(p), k = r.at(x, z);
+        seams.push({ kind: 'seam-steps', tile, x, z, size: p.length * r.cell, what: `${lane(k)} meets asphalt in a stair of squares`, out: plan.way(k) });
+    }
+    // (a stair is many short pieces: together one seam)
+    for (const f of seams.sort((a, b) => b.size - a.size)) { const o = out.find((q) => q.kind === 'seam-steps' && Math.hypot(q.x - f.x, q.z - f.z) < SEAM); if (o) o.size += f.size; else out.push(f); }
+    return out.filter((f) => f.kind !== 'seam-steps' || f.size >= 2);
+}
+/** Pieces of a seam this near each other are one (m). */
+const SEAM = 8;
+
+/** Bare ground no bigger than this (m2) shut in on all sides by street and walls is a leftover. */
+const SCRAP = 12;
+/** Small pieces of bare ground with nothing but surfaces and walls round them, most of it street. */
+export function scraps(tile: string, plan: Plan): Fault[] {
+    const { r } = plan, out: Fault[] = [];
+    for (const p of r.patches((k) => r.shows[k] === BARE && !plan.house[k] && !plan.graded[k])) {
+        if (r.m2(p) > SCRAP || r.m2(p) < 1.5 || p.some((k) => r.through[k])) continue;
+        let street = 0, all = 0, open = false;
+        for (const k of p) for (const q of r.beside(k)) {
+            if (q < 0 || plan.graded[q]) open = true;
+            else if (r.shows[q] !== BARE || plan.house[q]) { all++; if (!plan.house[q]) street++; }
+        }
+        if (open || street < all / 2) continue;
+        const [x, z] = r.heart(p);
+        out.push({ kind: 'scrap', tile, x, z, size: r.m2(p), what: 'grass shut in by paving' });
+    }
+    return out;
+}
+
+export type Edge = { id: string; from: string; to: string; kind: string; drivable: boolean; width: number; pts: XZ[]; surface?: string; name?: string; bridge?: boolean; tunnel?: boolean; h?: number[] };
+export const lengthOf = (pts: readonly XZ[]) => pts.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - pts[i - 1]![0], p[1] - pts[i - 1]![1]) : 0), 0);
+/** The point half way along a line. */
+export function halfWay(pts: readonly XZ[]): XZ {
+    let left = lengthOf(pts) / 2;
+    for (let i = 1; i < pts.length; i++) {
+        const [a, b] = [pts[i - 1]!, pts[i]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (left <= l && l > 0) return [a[0] + ((b[0] - a[0]) * left) / l, a[1] + ((b[1] - a[1]) * left) / l];
+        left -= l;
+    }
+    return pts[0]!;
+}
+
+/** A stretch longer than this (m) of another surface is a road that is made so, not a patch. */
+const PATCH = 120;
+/** Stretches of a street (by its name, else its OSM way) laid otherwise than the same street on both sides of them. */
+export function surfaceFlips(edges: readonly Edge[], tileOf: (p: XZ) => string): Fault[] {
+    const streets = new Map<string, Edge[]>();
+    for (const e of edges) if (e.drivable) { const k = e.name ?? e.id.split(':')[0]!; const l = streets.get(k); if (l) l.push(e); else streets.set(k, [e]); }
+    const out: Fault[] = [];
+    for (const list of streets.values()) {
+        if (new Set(list.map((e) => stuffOf(e.surface))).size < 2) continue;
+        const at = new Map<string, Edge[]>();
+        for (const e of list) for (const n of [e.from, e.to]) { const l = at.get(n); if (l) l.push(e); else at.set(n, [e]); }
+        const seen = new Set<Edge>();
+        for (const first of list) {
+            if (seen.has(first)) continue;
+            const s = stuffOf(first.surface), patch = [first], ends = new Map<string, Stuff>();
+            seen.add(first);
+            for (const e of patch) for (const n of [e.from, e.to]) for (const o of at.get(n)!) {
+                if (stuffOf(o.surface) !== s) ends.set(n, stuffOf(o.surface));
+                else if (!seen.has(o)) { seen.add(o); patch.push(o); }
+            }
+            const len = patch.reduce((v, e) => v + lengthOf(e.pts), 0), round = [...ends.values()];
+            if (ends.size < 2 || len > PATCH || new Set(round).size > 1) continue;
+            const [x, z] = halfWay(patch[Math.floor(patch.length / 2)]!.pts);
+            out.push({ kind: 'surface-flips', tile: tileOf([x, z]), x, z, size: len, what: `${len.toFixed(0)} m of ${s} in ${nameOf(first)}, ${round[0]} on both sides` });
+        }
+    }
+    return out;
+}
+
+/** How far to either side the street is looked at (m), and how much lower than the line between them counts. */
+const SPAN = 12, HOLLOW = 0.5;
+/** Streets on the ground that dip within SPAN of a tunnel or a ramp: the trench is in the terrain under them. `ground`: NaN where there is no tile. */
+export function hollows(edges: readonly Edge[], graded: readonly { pts: XZ[] }[], ground: (x: number, z: number) => number, tileOf: (p: XZ) => string): Fault[] {
+    const out: Fault[] = [];
+    for (const e of edges) {
+        if (!e.drivable || e.bridge || e.tunnel || e.h || lengthOf(e.pts) < 4) continue;
+        const near = graded.filter((g) => e.pts.some((p, i) => i > 0 && g.pts.some((q, j) => j > 0 && segSegDist(e.pts[i - 1]!, p, g.pts[j - 1]!, q) < 2 * SPAN)));
+        if (!near.length) continue;
+        let worst = 0, spot: XZ = e.pts[0]!;
+        for (let i = 1; i < e.pts.length; i++) {
+            const [a, b] = [e.pts[i - 1]!, e.pts[i]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / (l || 1), uz = (b[1] - a[1]) / (l || 1);
+            for (let s = 0; s < l; s += 2) {
+                const x = a[0] + ux * s, z = a[1] + uz * s;
+                if (!near.some((g) => lineDist(g.pts, x, z) < 2 * SPAN)) continue;
+                const dip = (ground(x - ux * SPAN, z - uz * SPAN) + ground(x + ux * SPAN, z + uz * SPAN)) / 2 - ground(x, z);
+                if (dip > worst) { worst = dip; spot = [x, z]; }
+            }
+        }
+        if (worst > HOLLOW) out.push({ kind: 'tunnel-hollow', tile: tileOf(spot), x: spot[0], z: spot[1], size: worst, what: `${nameOf(e)} dips ${worst.toFixed(1)} m` });
+    }
+    return joined(out, 30);
+}
+
+/** Of faults of one kind within `r` of each other the largest. */
+export function joined(list: readonly Fault[], r: number): Fault[] {
+    const out: Fault[] = [];
+    for (const f of [...list].sort((a, b) => b.size - a.size)) if (!out.some((o) => o.kind === f.kind && Math.hypot(o.x - f.x, o.z - f.z) < r)) out.push(f);
+    return out;
+}
+
+// ---------------------------------------------------------------- things in the way
+
+/** From the middle of a track to where a train's side is (m), and a little. */
+export const TRAIN = 1.8;
+const STEP = 0.25;
+/** How much of a line lies on a track, in a roadway or on a pavement: the longest run of each, in metres, with its middle. */
+export function lineFaults(tile: string, plan: Plan, rails: readonly { pts: XZ[] }[], pts: readonly XZ[], name: string): Fault[] {
+    const runs: Partial<Record<Kind, { n: number; at: XZ }>> = {};
+    let kind: Kind | null = null, run: XZ[] = [];
+    const flush = () => { if (kind && run.length > (runs[kind]?.n ?? 0)) runs[kind] = { n: run.length, at: run[run.length >> 1]! }; run = []; };
+    for (let i = 1; i < pts.length; i++) {
+        const [a, b] = [pts[i - 1]!, pts[i]!], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP));
+        for (let s = 0; s < n; s++) {
+            const p: XZ = [a[0] + ((b[0] - a[0]) * s) / n, a[1] + ((b[1] - a[1]) * s) / n], k = plan.r.at(...p);
+            const now: Kind | null = k < 0 || plan.graded[k] ? null : rails.some((t) => lineDist(t.pts, ...p) < TRAIN) ? 'on-track' : plan.deep(plan.road, k) ? 'on-road' : !!plan.pavement[k] ? 'on-pavement' : null;
+            if (now !== kind) { flush(); kind = now; }
+            if (now) run.push(p);
+        }
+    }
+    flush();
+    const where = (k: Kind, [x, z]: XZ) => (k === 'on-road' ? `in ${nameOf(plan.roads[plan.road[plan.r.at(x, z)]! - 1]!)}` : k === 'on-track' ? 'on the railway' : 'on a pavement');
+    return (Object.entries(runs) as [Kind, { n: number; at: XZ }][]).filter(([k, v]) => v.n * STEP >= (k === 'on-pavement' ? 1.5 : 0.5))
+        .map(([k, v]) => ({ kind: k, tile, x: v.at[0], z: v.at[1], size: v.n * STEP, what: `${name} ${where(k, v.at)}` }));
+}
+
+/** A thing by its middle on a track or in a roadway. */
+export function thingFaults(tile: string, plan: Plan, rails: readonly { pts: XZ[] }[], p: XZ, r: number, name: string): Fault[] {
+    const k = plan.r.at(...p), on = (kind: Kind, what: string): Fault[] => [{ kind, tile, x: p[0], z: p[1], size: 2 * r, what: `${name} ${what}` }];
+    if (k < 0 || plan.graded[k]) return [];
+    if (rails.some((t) => lineDist(t.pts, ...p) < TRAIN + r)) return on('on-track', 'on the railway');
+    return plan.deep(plan.road, k) ? on('on-road', `in ${nameOf(plan.roads[plan.road[k]! - 1]!)}`) : [];
+}
+
+/** Where a barrier crosses the middle of a path. */
+export function overPaths(tile: string, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, paths: readonly Road[], pts: readonly XZ[], name: string): Fault[] {
+    const out: Fault[] = [];
+    for (const r of paths) for (let i = 1; i < r.pts.length; i++) for (let j = 1; j < pts.length; j++) {
+        const [a, b, c, d] = [r.pts[i - 1]!, r.pts[i]!, pts[j - 1]!, pts[j]!];
+        if (!segsCross(a, b, c, d)) continue;
+        const ux = b[0] - a[0], uz = b[1] - a[1], vx = d[0] - c[0], vz = d[1] - c[1], t = ((c[0] - a[0]) * vz - (c[1] - a[1]) * vx) / (ux * vz - uz * vx);
+        const x = a[0] + ux * t, z = a[1] + uz * t;
+        if (x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ) out.push({ kind: 'over-path', tile, x, z, size: 1, what: `${name} across a ${r.kind}` });
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------- buildings
+
+export type House = { id: string; kind: string; address?: string; name?: string; footprint: XZ[]; base: number; ground?: number };
+export const called = (b: House) => b.name ?? b.address ?? `${b.kind === 'yes' ? 'building' : b.kind} ${b.id}`;
+/** Roofs on posts: one walks and drives under them. */
+export const isOpen = (b: { kind: string }) => b.kind === 'roof' || b.kind === 'carport';
+
+/** The spots along a ring, `step` m apart. */
+export function along(ring: readonly XZ[], step: number): XZ[] {
+    return ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n }, (_, k): XZ => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+}
+
+/** Ground lower than the foot of a building's walls (`sink` below its lowest ground), or higher than its floor. */
+export function standingFaults(tile: string, b: House, ground: (x: number, z: number) => number, sink: number): Fault[] {
+    let gap = 0, over = 0, low: XZ = b.footprint[0]!, high = low;
+    const foot = (b.ground ?? b.base) - sink;
+    for (const p of along(b.footprint, 1)) {
+        const g = ground(...p);
+        if (foot - g > gap) { gap = foot - g; low = p; }
+        if (g - b.base > over) { over = g - b.base; high = p; }
+    }
+    const out: Fault[] = [];
+    if (gap > 0.1) out.push({ kind: 'floating', tile, x: low[0], z: low[1], size: gap, what: `${called(b)}: ${gap.toFixed(1)} m of air under a wall` });
+    if (over > 0.3 && !isOpen(b)) out.push({ kind: 'sunk', tile, x: high[0], z: high[1], size: over, what: `${called(b)}: the ground is ${over.toFixed(1)} m over the floor` });
+    return out;
+}
+
+/** Buildings in the roadways, and in each other. */
+export function overlapFaults(tile: string, plan: Plan, houses: readonly House[]): Fault[] {
+    const { r } = plan, out: Fault[] = [], inRoad = new Map<number, number[]>(), pairs = new Map<string, number[]>();
+    const put = <K>(m: Map<K, number[]>, key: K, k: number) => { const l = m.get(key); if (l) l.push(k); else m.set(key, [k]); };
+    houses.forEach((b, i) => {
+        if (isOpen(b)) return;
+        const [x0, z0, x1, z1] = boxOf(b.footprint);
+        r.each(x0, z0, x1, z1, (k, x, z) => {
+            const o = plan.house[k]!;
+            if (!o || !inRing(b.footprint, x, z)) return;
+            if (o !== i + 1 && !isOpen(houses[o - 1]!)) put(pairs, `${Math.min(o - 1, i)} ${Math.max(o - 1, i)}`, k);
+            if (plan.deep(plan.road, k) && !plan.graded[k]) put(inRoad, i, k);
+        });
+    });
+    for (const [i, cells] of inRoad) if (r.m2(cells) >= 1) { const [x, z] = r.heart(cells); out.push({ kind: 'house-on-road', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} in ${nameOf(plan.roads[plan.road[r.at(x, z)]! - 1]!)}` }); }
+    for (const [key, cells] of pairs) if (r.m2(cells) >= 2) { const [i, j] = key.split(' ').map(Number) as [number, number], [x, z] = r.heart(cells); out.push({ kind: 'house-in-house', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} and ${called(houses[j]!)}` }); }
+    return out;
+}
+
+export type Door = { x: number; z: number; nx: number; nz: number };
+/** A door more than this over what is before it, or under it (m), is one nobody walks through. */
+const STEP_UP = 0.6, BURIED = 0.4;
+/** A building's front door (null: it has none): `sill` its foot, `before` the height of what one steps out on, `street` the nearest
+ *  point of a street, `wall` what stands in the way before it. */
+export function doorFaults(tile: string, b: House, middle: XZ, door: Door | null, at: { sill: number; before: number; street?: XZ; wall?: string }): Fault[] {
+    if (!door) return [{ kind: 'no-door', tile, x: middle[0], z: middle[1], size: 1, what: `${called(b)} has no door` }];
+    const out: Fault[] = [], add = (kind: Kind, size: number, what: string) => out.push({ kind, tile, x: door.x, z: door.z, size, out: [door.nx, door.nz], what: `${called(b)}: ${what}` });
+    const up = at.sill - at.before;
+    if (up > STEP_UP) add('door-air', up, `the door is ${up.toFixed(1)} m over the ground`);
+    if (-up > BURIED) add('door-buried', -up, `the ground is ${(-up).toFixed(1)} m up the door`);
+    if (at.wall) add('door-wall', 1, `the door opens into ${at.wall}`);
+    if (at.street) {
+        const dx = at.street[0] - door.x, dz = at.street[1] - door.z, d = Math.hypot(dx, dz);
+        if (d > 1 && (dx * door.nx + dz * door.nz) / d < -0.3) add('door-away', 1, 'the front door turns its back on the street');
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------- ways that end
+
+/** No fault when a way ends this near what one goes to (m); a road's yard may be this wide. */
+const THERE = 4, YARD = 15;
+/** Beyond this (m) a way that stops isn't on its way to the next one. */
+const SHORT = 8;
+/** Ways that stop before the next one, or in nothing. `goal`: how far it is to something one goes to (a building, a car park, a pitch, water);
+ *  `wild`: woods and fields, where a path may just end; `known`: there is a tile there. */
+export function endFaults(edges: readonly Edge[], at: { goal(p: XZ): number; wild(p: XZ): boolean; known(p: XZ): boolean; paved(e: Edge): boolean }, tileOf: (p: XZ) => string): Fault[] {
+    const deg = new Map<string, number>(), out: Fault[] = [];
+    for (const e of edges) for (const n of [e.from, e.to]) deg.set(n, (deg.get(n) ?? 0) + 1);
+    const boxes = edges.map((e) => boxOf(e.pts));
+    for (const e of edges) for (const [node, p] of [[e.from, e.pts[0]!], [e.to, e.pts[e.pts.length - 1]!]] as const) {
+        if (deg.get(node) !== 1 || e.tunnel || e.bridge || !at.known(p) || at.goal(p) < (e.drivable ? YARD : THERE)) continue;
+        let gap = Infinity, to: Edge | null = null;
+        edges.forEach((o, i) => {
+            const b = boxes[i]!, r = SHORT + o.width / 2 + 3;
+            if (o === e || o.tunnel || o.bridge || p[0] < b[0] - r || p[1] < b[1] - r || p[0] > b[2] + r || p[1] > b[3] + r) return;
+            const d = lineDist(o.pts, ...p) - o.width / 2 - (at.paved(o) ? STREET.kerb + STREET.pavement : 0);
+            if (d < gap) { gap = d; to = o; }
+        });
+        if (gap < 0.6) continue;
+        if (gap < SHORT) out.push({ kind: 'path-short', tile: tileOf(p), x: p[0], z: p[1], size: gap, what: `a ${e.kind} stops ${gap.toFixed(1)} m short of ${nameOf(to!)}` });
+        else if (!at.wild(p)) out.push({ kind: 'path-nowhere', tile: tileOf(p), x: p[0], z: p[1], size: 1, what: `${nameOf(e)} ends in nothing` });
+    }
+    return out;
+}
+
+/** How far a garden's strip is from the street it leads to, straight on from its end `b` (m): null when that lies in the next tile. */
+export function stripGap(r: Raster, a: XZ, b: XZ, most = 10): number | null {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    for (let d = r.cell; d < most; d += r.cell) {
+        const k = r.at(b[0] + ((b[0] - a[0]) / l) * d, b[1] + ((b[1] - a[1]) / l) * d);
+        if (k < 0) return null;
+        if (r.shows[k] !== BARE) return d - r.cell / 2;
+    }
+    return most;
+}
+
+// ---------------------------------------------------------------- how much a player sees of it
+
+/** Where people are most: between the square and Köpmangatan; and how fast that thins out (m). */
+const CENTRE: XZ = [150, -150], THIN = 600;
+/** What a fault is worth: its kind, how big it is, how near a street or a path it lies (`near`, m), and three times as much in the middle of town. */
+export function seen(f: Fault, near: number): number {
+    const k = KINDS[f.kind], size = Math.sqrt(Math.min(1, f.size / k.full)), close = 1 / (1 + Math.max(0, near - 8) / 15);
+    return k.worth * size * close * (1 + 2 * Math.exp(-Math.hypot(f.x - CENTRE[0], f.z - CENTRE[1]) / THIN));
+}
+/** The game's ?pos= that stands 10 m out from (x, z) (`out`, a unit vector; else due south) and looks at it. */
+export function posOf(x: number, z: number, [dx, dz]: XZ = [0, 1]): string {
+    // (the player's yaw: ahead is (-sin, -cos))
+    return `?pos=${(x + dx * 10).toFixed(0)},${(z + dz * 10).toFixed(0)},${(Math.atan2(dx, dz) + 0).toFixed(2)}`;
+}
+/** Faults within `r` of a worse one belong to its place. In: the worst first. */
+export function places<T extends Fault>(list: readonly T[], r = 10): T[][] {
+    const out: T[][] = [];
+    for (const f of list) { const p = out.find(([o]) => Math.hypot(o!.x - f.x, o!.z - f.z) < r); if (p) p.push(f); else out.push([f]); }
+    return out;
+}

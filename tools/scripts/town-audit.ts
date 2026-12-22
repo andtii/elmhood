@@ -1,0 +1,167 @@
+// `pnpm audit:town [tile...]`: finds what looks wrong in the town by itself (townRules.ts has the rules): grass in the
+// roadways, fences on the tracks, buildings over or under the ground, doors into the air, paths that end in nothing.
+// It makes each tile as the client does (world/tileWork.ts: its ground, gardens and houses) and looks at that and at the
+// tile's data; a list to work from, not a gate. Reads only what is committed, writes nothing but what is asked for.
+//
+//   pnpm audit:town                       all of Älmhult: the count per kind and part of town, and the 30 worst places
+//   pnpm audit:town +0_+0 -1_+0           those tiles
+//   pnpm audit:town --kind on-track       one kind (its name is in townRules.ts, KINDS)
+//   --top <n>   so many places (0: all)   --json <file>   every one of them, as JSON
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import { MeshBuilder, addBuilding, applyLooks, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { tileId } from '../../packages/protocol/src/grid.ts';
+import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
+import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
+import { edgeDist, lineDist, outsideDist } from '../../packages/protocol/src/segment.ts';
+import { inRing } from '../../packages/protocol/src/ring.ts';
+import type { XZ } from '../../packages/protocol/src/street.ts';
+import { DRIVE } from '../../apps/client/src/world/ground/carriageway.ts';
+import { SURF, cutDist } from '../../apps/client/src/world/ground/surf.ts';
+import type { StreetData } from '../../apps/client/src/world/ground/streetPaint.ts';
+import { siteOf } from '../../apps/client/src/world/site.ts';
+import { workTile } from '../../apps/client/src/world/tileWork.ts';
+import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
+import { opt } from './args.ts';
+import { KINDS, Plan, Raster, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
+
+const ROOT = resolve(import.meta.dirname, '../..'), TILES = join(ROOT, 'town/tiles'), load = createRequire(import.meta.url);
+const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
+/** How far below its lowest ground a generated building's walls go (town-kit's massing.ts). */
+const SINK = 0.6;
+/** The shader's front door on a house stands this high over the floor (town-kit's house-details.ts). */
+const SILL = 0.3;
+
+type Tile = { t: GenTile; streets?: StreetData; hand: Set<string> };
+const held = new Map<string, Tile | null>();
+/** A tile as the client loads it (world/tileIndex.ts), but for its lakes and its author's clearings and benches. */
+function tileOf(id: string): Tile | null {
+    let v = held.get(id);
+    if (v !== undefined) return v;
+    const dir = join(TILES, id), t = json<GenTile>(join(dir, 'tile.gen.json'));
+    if (t) {
+        const hand = new Set(t.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
+        const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
+        v = { t: { ...t, buildings: refineBuildings(applyLooks(t.buildings, looks), (b) => hand.has(b)) }, streets: json(join(dir, 'streets.gen.json')), hand };
+    } else v = null;
+    held.set(id, v);
+    return v;
+}
+const idAt = ([x, z]: XZ) => tileId(Math.floor(x / 250), Math.floor(-z / 250));
+const ground = (x: number, z: number) => { const t = tileOf(idAt([x, z])); return t ? sampleGrid(t.t.terrain[0]!, x, z) : NaN; };
+
+const shops = new Set((json<{ places: { b?: string }[] }>(join(ROOT, 'town/places.gen.json'))!.places).flatMap((p) => (p.b ? [p.b] : [])));
+
+function auditTile(id: string): Fault[] {
+    const { t, streets, hand } = tileOf(id)!, out: Fault[] = [];
+    const work = workTile({ tile: t, streets, hand: [...hand], shops: t.buildings.flatMap((b) => (shops.has(b.id) ? [b.id] : [])), gardens: true });
+    const r = new Raster(t.bounds.minX, t.bounds.minZ, t.bounds.maxX - t.bounds.minX);
+    for (const p of [work.surface, work.structures]) if (p) r.lay({ position: p.attributes.position!.array, index: p.index! }, p.attributes.surf!.array, p.attributes.surf!.size);
+    r.grow((x, z) => sampleGrid(t.terrain[0]!, x, z), (x, z) => work.cuts.some((c) => cutDist(c, x, z) < 0));
+    const land = t.areas.filter((a) => BUILT_UP_LAND.has(a.kind)), builtUp = ([x, z]: XZ) => land.some((a) => inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)));
+    const roads = t.roads as Road[], plan = new Plan(r, roads, t.buildings, (k) => DRIVE.has(k), builtUp, t.areas.filter((a) => a.kind === 'parking' || a.kind === 'bus_station'));
+    out.push(...streetFaults(id, plan, SURF), ...scraps(id, plan));
+
+    // what stands where: the map's barriers, the gardens', the streets' things (not the hoops: they are the gates at a crossing)
+    const paths = roads.filter((e) => !DRIVE.has(e.kind) && !e.h && !e.bridge && !e.tunnel);
+    for (const b of t.barriers ?? []) if (b.kind !== 'guard_rail') out.push(...lineFaults(id, plan, t.rails, b.pts, `a ${b.kind} (${b.id})`), ...overPaths(id, t.bounds, paths, b.pts, `a ${b.kind} (${b.id})`));
+    for (const g of work.gardens) {
+        for (const f of g.fences) out.push(...lineFaults(id, plan, t.rails, f.pts, `the garden ${f.kind} of ${g.id}`));
+        for (const s of g.strips) {
+            const gap = stripGap(r, s.a, s.b);
+            if (gap !== null && gap > 1) out.push({ kind: 'drive-short', tile: id, x: s.b[0], z: s.b[1], size: gap, what: `the ${s.kind} of ${g.id} stops ${gap < 10 ? gap.toFixed(1) : 'over 10'} m short` });
+        }
+        for (const q of g.things) out.push(...thingFaults(id, plan, t.rails, [q.x, q.z], 0.5, `the ${q.kind} of ${g.id}`));
+    }
+    for (const q of streets?.things ?? []) if (q.k === 'shelter' || q.k === 'rack') out.push(...thingFaults(id, plan, t.rails, q.p, 0.7, `a ${q.k}`));
+    for (const [x, z] of t.trees) out.push(...thingFaults(id, plan, t.rails, [x, z], 0.3, 'a tree'));
+
+    // the buildings
+    const site = siteOf(t), at = (x: number, z: number) => { const y = ground(x, z); return Number.isNaN(y) ? sampleGrid(t.terrain[0]!, x, z) : y; };
+    out.push(...overlapFaults(id, plan, t.buildings));
+    for (const b of t.buildings) {
+        out.push(...standingFaults(id, b, at, SINK));
+        if (!hand.has(b.id)) out.push(...doorOf(id, b, site, at, work.surface && { position: work.surface.attributes.position!.array, index: work.surface.index! }, t));
+    }
+    return out;
+}
+
+/** The front door of a generated building where the client draws it (world/tileWork.ts), and what is before it. */
+function doorOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>, at: (x: number, z: number) => number, street: { position: ArrayLike<number>; index: ArrayLike<number> } | null, t: GenTile): Fault[] {
+    const { cx, cz } = b.obb, near = site.near(cx, cz, 45), taken = (x: number, z: number) => near.taken(x, z, b.id), to = site.street(cx, cz), house = isHouse(b);
+    const f = buildingFacade(b, { street: to, taken, ...(house ? { style: houseLook(b).style } : {}) });
+    if (!f || b.area < 45 || /shed|garage|carport|roof|hut|greenhouse|silo|tank|barn|farm_auxiliary|transformer|service/.test(b.kind)) return [];
+    const d = frontDoor(b, f);
+    if (!d) return doorFaults(id, b, [cx, cz], null, { sill: 0, before: 0 });
+    const out = (m: number): XZ => [d.x + d.nx * m, d.z + d.nz * m], [x, z] = out(0.5), sill = b.base + (house ? SILL : 0);
+    let before = at(x, z);
+    // steps, if it has any: the house's own, as drawn
+    if (sill - before > 0.4) {
+        const solid = new MeshBuilder();
+        addBuilding(new MeshBuilder(), b, { street: to, taken, details: { solid, site: { taken, groundAt: at }, bare: shops.has(b.id) } });
+        const { vertices, indices } = solid.trimesh();
+        before = Math.max(before, topOf({ position: vertices, index: indices }, x, z, sill + 0.1));
+        if (street) before = Math.max(before, topOf(street, x, z, sill + 0.1));
+    }
+    const [wx, wz] = out(1), fence = (t.barriers ?? []).find((q) => lineDist(q.pts, wx, wz) < 0.8);
+    const wall = near.inHouse(...out(0.8), b.id) ? 'another building' : fence ? `a ${fence.kind}` : near.onRoad(...out(0.6), 0, false) ? 'a roadway' : undefined;
+    return doorFaults(id, b, [cx, cz], d, { sill, before, street: site.street(d.x, d.z), wall });
+}
+
+/** The middle of town, as issue #891 has it. */
+const CENTRUM = new Set(['+0_+0', '+1_+0', '+0_+1', '+1_+1', '+0_-1', '+0_-2', '+1_+2']);
+/** The part of town a tile lies in, as near issue #891's table as straight lines get (it gives only how many tiles and buildings each has). */
+export function partOf(id: string): string {
+    const [tx, ty] = id.split('_').map(Number) as [number, number];
+    if (CENTRUM.has(id)) return 'Centrum';
+    if (Math.abs(tx) <= 2 && ty >= -1 && ty <= 2) return 'Runt centrum';
+    if (ty > 8) return 'Längst i norr';
+    if (tx >= 4 && ty <= 3) return 'Öster, Haganäs';
+    if (tx <= -2) return ty >= -4 ? 'Väster' : 'Sydväst';
+    return ty > 0 ? 'Norr' : 'Söder';
+}
+
+function main() {
+    const wanted = process.argv.slice(2).filter((a) => /^[+-]\d+_[+-]\d+$/.test(a)), ids = wanted.length ? wanted : almhultTileIds(ROOT), only = opt('kind');
+    const missing = ids.filter((id) => !tileOf(id));
+    if (missing.length) { console.error(`audit:town: no tile ${missing.join(', ')}`); process.exit(1); }
+    if (only && !(only in KINDS)) { console.error(`audit:town: --kind is one of ${Object.keys(KINDS).join(', ')}`); process.exit(1); }
+    const mine = new Set(ids), edges = json<{ edges: Edge[] }>(join(ROOT, 'town/roads.gen.json'))!.edges;
+    const faults = ids.flatMap((id) => { const f = auditTile(id); process.stderr.write('.'); return f; });
+    process.stderr.write('\n');
+
+    // what goes by the whole town's streets
+    const near = <T>(id: string, f: (t: GenTile) => T[]): T[] => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => { const t = tileOf(tileId(x + i, y + j)); return t ? f(t.t) : []; })); };
+    const graded = ids.flatMap((id) => tileOf(id)!.t.roads as Road[]).filter((e) => (e.h || e.tunnel) && !e.bridge && e.pts.length > 1);
+    const goal = ([x, z]: XZ) => Math.min(Infinity, ...near(idAt([x, z]), (t) => [
+        ...t.buildings.filter((b) => Math.abs(b.obb.cx - x) < 80 && Math.abs(b.obb.cz - z) < 80).map((b) => outsideDist(b.footprint, x, z)),
+        ...t.areas.filter((a) => /^(parking|bus_station|paved|platform|pitch|water|sand|cemetery|railway)$/.test(a.kind)).map((a) => outsideDist(a.ring, x, z)),
+    ]));
+    const wild = ([x, z]: XZ) => !!tileOf(idAt([x, z]))?.t.areas.some((a) => /^(forest|farmland)$/.test(a.kind) && (inRing(a.ring, x, z) || edgeDist(a.ring, x, z) < 10));
+    const paved = (e: Edge) => { const t = tileOf(idAt(e.pts[0]!))?.t; return e.drivable && !!t && !!streetEdges(e, t.areas.some((a) => BUILT_UP_LAND.has(a.kind) && inRing(a.ring, ...e.pts[0]!))).pave; };
+    const heights = new Set(ids.flatMap((id) => (tileOf(id)!.t.roads as Road[]).filter((e) => e.h).map((e) => e.edge)));
+    const flat = edges.map((e) => (heights.has(e.id) ? { ...e, h: [0] } : e));
+    faults.push(...surfaceFlips(edges, idAt), ...hollows(flat, graded, ground, idAt), ...endFaults(edges, { goal, wild, known: (p) => !!tileOf(idAt(p)), paved }, idAt));
+
+    const list = joined(faults.filter((f) => mine.has(f.tile) && (!only || f.kind === only)), 1).map((f) => {
+        const [tile, x, z] = [tileOf(f.tile)!.t, f.x, f.z], site = siteOf(tile).near(x, z, 70), from = site.street(x, z);
+        const d = from ? Math.hypot(from[0] - x, from[1] - z) : 60;
+        return { ...f, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, size: Math.round(f.size * 10) / 10, score: Math.round(seen(f, d) * 10) / 10, part: partOf(f.tile), pos: posOf(x, z, f.out ?? (from && d > 1 ? [(from[0] - x) / d, (from[1] - z) / d] : undefined)) };
+    }).sort((a, b) => b.score - a.score || a.tile.localeCompare(b.tile) || a.x - b.x || a.z - b.z);
+
+    const parts = [...new Set(ids.map(partOf))], kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !only || k === only);
+    const n = (k: Kind, p?: string) => list.filter((f) => f.kind === k && (!p || f.part === p)).length;
+    console.log(`${list.length} faults in ${ids.length} tiles\n`);
+    console.log(`| Kind | What | All | ${parts.join(' | ')} |\n|---|---|--:|${parts.map(() => '--:').join('|')}|`);
+    for (const k of kinds) if (n(k)) console.log(`| ${k} | ${KINDS[k].what} | ${n(k)} | ${parts.map((p) => n(k, p)).join(' | ')} |`);
+    const top = Number(opt('top') ?? 30), spots = places(list);
+    console.log(`\n| | Seen | Kind | Tile | Where | What |\n|--:|--:|---|---|---|---|`);
+    (top ? spots.slice(0, top) : spots).forEach(([f, ...more], i) => {
+        const also = [...new Set(more.map((o) => o.kind))].filter((k) => k !== f!.kind);
+        console.log(`| ${i + 1} | ${f!.score} | ${f!.kind} | ${f!.tile} | \`${f!.pos}\` | ${f!.what}${also.length ? ` (also ${also.join(', ')})` : ''} |`);
+    });
+    const file = opt('json');
+    if (file) writeFileSync(file, JSON.stringify(list, null, 1));
+}
+if (import.meta.main ?? process.argv[1] === import.meta.filename) main();

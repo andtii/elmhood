@@ -331,6 +331,7 @@ them (section 39).
 | `pnpm perf` | What a frame draws and costs, at fixed spots (section 29) |
 | `pnpm news new\|picture\|check\|list` | What players hear of your change (section 41) |
 | `pnpm card` | The picture shared links show, and the icons (section 55) |
+| `pnpm audit:town [<id>...]` | What looks wrong in Älmhult, found by itself, the most seen first, each with a `?pos=` link: grass in a roadway, a hedge on a pavement, a door in the air, a path that ends in nothing (`--kind <kind>`, `--top <n>`, `--json <file>`). It makes the tiles as the client does (`tools/scripts/town-audit.ts`, its rules in `townRules.ts`, pure, tested). A list to work from, not a gate; what a `tile.tsx` draws, and hand-made buildings' doors, it doesn't see |
 | `pnpm check:scope` | Check that this branch only touches its lane |
 | `pnpm pr:watch` / `pnpm release` | Follow your pull request until merged / merge and deploy (maintainer), section 2 |
 
