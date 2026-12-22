@@ -11,7 +11,7 @@ import { clearTrees, type Clearing } from './nature/clearings.ts';
 import { withBenches, type TileBench } from './props/tileBenches.ts';
 import { loadTownRail } from './rail/towns.ts';
 import { withLakes } from './water/townWater.ts';
-import { areaKey, townOfTile } from './stream/towns.ts';
+import { fromMiddle, townOfTile } from './stream/towns.ts';
 import { TileLists } from './tileLists.ts';
 import { siteCell } from './light/sites.ts';
 import { SITES } from './light/siteData.ts';
@@ -47,14 +47,6 @@ for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tile
 function madeClearings(tx: number, ty: number): Clearing[] {
     const b = tileBounds(tx, ty);
     return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
-}
-
-/** How far a place in tile (tx, ty) is from the middle of its town: the houses are older there (town-kit's villa-areas.ts). */
-function fromMiddle(tx: number, ty: number) {
-    const key = townOfTile(region.towns, tx, ty), t = region.towns.find((o) => areaKey(o.name) === key) ?? region.towns[0]!;
-    // (a village is all of one age sooner than a town)
-    const wide = key ? 2.5 : 1;
-    return (x: number, z: number) => Math.hypot(x - t.x, z - t.z) * wide;
 }
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
@@ -93,7 +85,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         const tile = withBenches(clearTrees(wet, [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
-        return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b), fromMiddle(tx, ty)) };
+        return { ...tile, ...(tile.barriers ? { barriers: barriersOff(tile, DRIVE) } : {}), buildings: refineBuildings(applyLooks(tile.buildings, looks), (b) => !!hand?.has(b), fromMiddle(region.towns, tx, ty)) };
     })();
 }
 

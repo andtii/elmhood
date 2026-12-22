@@ -216,11 +216,15 @@ export function addCanopy(m: MeshBuilder, b: GenBuilding, colour: Color, sink = 
 /** One gable roof over the whole oriented box. */
 const box = (b: GenBuilding): RoofPart => ({ cx: b.obb.cx, cz: b.obb.cz, angle: b.obb.angle, u0: -b.obb.len / 2, u1: b.obb.len / 2, W: b.obb.wid / 2, h: b.roof.height, open: [true, true] });
 
+/** The colours a generated building's walls and roof are drawn in (the view from afar uses them too: tools/scripts/midblocks.ts). */
+export function coloursOf(b: GenBuilding, house = isHouse(b) ? houseLook(b) : null, styled = false): { wall: Color; roof: Color } {
+  return { wall: house?.wall ?? (parseColour(b.colour) || styled ? null : blockColour(b, facadeStyle(b))) ?? wallColour(b), roof: house?.roof ?? roofColour(b) };
+}
+
 /** Walls + roof for one generated building, appended to `m`. */
 export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOptions = {}) {
   const house = isHouse(b) && opts.style === undefined ? houseLook(b) : null;
-  const wall = opts.wallColour ?? house?.wall ?? (parseColour(b.colour) || opts.style !== undefined ? null : blockColour(b, facadeStyle(b))) ?? wallColour(b);
-  const roof = opts.roofColour ?? house?.roof ?? roofColour(b);
+  const own = coloursOf(b, house, opts.style !== undefined), wall = opts.wallColour ?? own.wall, roof = opts.roofColour ?? own.roof;
   if (house && !opts.wallColour) opts = { ...opts, style: house.style };
   const sink = opts.sink ?? SINK;
   if (CANOPY_KINDS.has(b.kind)) return addCanopy(m, b, opts.roofColour ?? roofColour({ ...b, roof: { ...b.roof, shape: 'flat' } }).multiplyScalar(0.7), sink);

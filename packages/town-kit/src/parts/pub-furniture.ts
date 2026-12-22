@@ -25,7 +25,8 @@ const BOTTLES = ['#4f7a3a', '#8a4b1e', '#c98d2e', '#d7d2c0', '#7a2030', '#2f5f6b
 export const WARM = [1.0, 0.82, 0.58] as const;
 
 export class PubFurniture {
-  constructor(readonly p: PubParts, readonly f: LocalFrame, readonly floor: number) {}
+  readonly p: PubParts; readonly f: LocalFrame; readonly floor: number;
+  constructor(p: PubParts, f: LocalFrame, floor: number) { this.p = p; this.f = f; this.floor = floor; }
 
   /** A box in frame g, without its underside. */
   private box(m: MeshBuilder | undefined, g: LocalFrame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, c: Color, o: BoxFaces = {}) {

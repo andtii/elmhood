@@ -20,7 +20,10 @@ import { recordDoor } from './doors.ts';
 export class LocalFrame {
   readonly c: number;
   readonly s: number;
-  constructor(readonly cx: number, readonly cz: number, readonly angle: number, readonly base: number) {
+  readonly cx: number; readonly cz: number; readonly angle: number; readonly base: number;
+  // (fields written out, here and in Wall: node reads this file as it is, for tools/scripts)
+  constructor(cx: number, cz: number, angle: number, base: number) {
+    this.cx = cx; this.cz = cz; this.angle = angle; this.base = base;
     this.c = Math.cos(angle);
     this.s = Math.sin(angle);
   }
@@ -116,11 +119,11 @@ const UNDER = 0.02;
  */
 export class Wall {
   readonly n: V3;
-  constructor(
-    readonly m: MeshBuilder, readonly f: LocalFrame,
-    readonly ou: number, readonly ov: number, readonly tu: number, readonly tv: number,
-    readonly nu: number, readonly nv: number, readonly len: number,
-  ) {
+  readonly m: MeshBuilder; readonly f: LocalFrame;
+  readonly ou: number; readonly ov: number; readonly tu: number; readonly tv: number;
+  readonly nu: number; readonly nv: number; readonly len: number;
+  constructor(m: MeshBuilder, f: LocalFrame, ou: number, ov: number, tu: number, tv: number, nu: number, nv: number, len: number) {
+    this.m = m; this.f = f; this.ou = ou; this.ov = ov; this.tu = tu; this.tv = tv; this.nu = nu; this.nv = nv; this.len = len;
     this.n = f.N(nu, nv, 0);
   }
   /** Wall from corner (u0, v0) to (u1, v1), facing (nu, nv). */

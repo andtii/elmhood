@@ -2,7 +2,10 @@
 // boxes, and the same bytes from the same tiles.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMid, midBuilding, midIds, wallRgb, type MidTile } from './midblocks.ts';
+import { resolve } from 'node:path';
+import { ROOF_TINTS, roofTint } from '../../apps/client/src/world/mid/format.ts';
+import { coloursOf, isHouse, type GenBuilding } from '../../packages/town-kit/src/index.ts';
+import { buildMid, midBuilding, midIds, readMidTiles, wallRgb, type MidTile } from './midblocks.ts';
 import { MID_N, decodeMid } from '../../apps/client/src/world/mid/format.ts';
 
 type XZ = [number, number];
@@ -56,4 +59,22 @@ test('the same tiles give the same bytes, and no tiles no block', () => {
 
 test('blocks are named from the tiles there are, four by four', () => {
     assert.deepEqual(midIds(['0_0', '3_3', '4_0', '-1_-1']), ['m-1_-1', 'm0_0', 'm1_0']);
+});
+
+test('the town\'s houses are from afar as they are drawn near: walls, roof, and as high to the eaves', () => {
+    const tiles = readMidTiles(resolve(import.meta.dirname, '../..'), -2, 0), block = decodeMid(buildMid(-2, 0, tiles)!);
+    const houses = tiles.flatMap((t) => t.buildings as unknown as GenBuilding[]).filter((b) => isHouse(b) && b.obb.len * b.obb.wid >= 12);
+    assert.ok(houses.length > 50);
+    for (const b of houses) {
+        const m = block.buildings.find((o) => Math.abs(o.cx - b.obb.cx) < 0.01 && Math.abs(o.cz - b.obb.cz) < 0.01)!, { wall, roof } = coloursOf(b);
+        assert.equal((m.rgb[0] << 16) | (m.rgb[1] << 8) | m.rgb[2], wall.getHex(), b.id);
+        const t = ROOF_TINTS[m.tint! - 1]!, r = roof.getHex();
+        assert.ok(Math.hypot(t[0] - (r >> 16), t[1] - ((r >> 8) & 255), t[2] - (r & 255)) < 45, b.id);
+        assert.ok(Math.abs(m.height - b.height) < 0.01 && m.roof < 3, b.id);
+    }
+});
+
+test('a roof\'s colour is the nearest there is, and a block without any says so', () => {
+    ROOF_TINTS.forEach((t, k) => assert.equal(roofTint(...t), k + 1));
+    assert.equal(decodeMid(buildMid(0, 0, [tile(0, 0, { buildings: [house] })])!).buildings[0]!.tint, undefined);
 });

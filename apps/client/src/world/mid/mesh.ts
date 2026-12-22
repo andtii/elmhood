@@ -3,7 +3,7 @@
 // from its north-west corner, so 20 km from the station nothing shakes. Each vertex knows its
 // sub-tile (`cell`), so the shader can leave out what a full tile already draws. Pure: it runs in
 // the mid worker.
-import type { MidBlock } from './format.ts';
+import { ROOF_TINTS, type MidBlock } from './format.ts';
 
 export type MidMesh = {
     pos: Float32Array; cell: Float32Array; index: Uint32Array;
@@ -168,7 +168,7 @@ export function midSolids(b: MidBlock, o: MidOptions): MidMesh {
             out.rgb(r * shade[e]!, g * shade[e]!, bl * shade[e]!, 4);
             out.quad(a, d, c, bb);
         }
-        const t = noise(k.cx, k.cz), roof: [number, number, number] = t < 0.45 ? [0.04, 0.04, 0.045] : t < 0.8 ? [0.2, 0.05, 0.035] : [0.09, 0.1, 0.11];
+        const t = noise(k.cx, k.cz), roof: [number, number, number] = k.tint ? ROOF_TINTS[k.tint - 1]!.map((c) => (c / 255) ** 2.2) as [number, number, number] : t < 0.45 ? [0.04, 0.04, 0.045] : t < 0.8 ? [0.2, 0.05, 0.035] : [0.09, 0.1, 0.11];
         const top = cs.map(([x, z]) => out.v(x, y1, z, sub));
         if (k.roof === 0 || k.roofH <= 0) {
             out.rgb(...(k.roof === 0 ? [0.12, 0.12, 0.12] as [number, number, number] : roof), 4);

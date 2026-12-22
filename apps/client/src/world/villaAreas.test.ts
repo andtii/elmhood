@@ -26,6 +26,11 @@ describe('the houses nobody has looked at', () => {
         expect(n).toBeGreaterThan(1200);
         expect(copies / n).toBeLessThan(0.01);
     });
+    it('are seldom copies over a tile\'s edge either', () => {
+        const all = town.flat().filter((b) => !b.row && area(b).era !== 'group');
+        const copies = all.filter((b) => all.some((o) => o !== b && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS && nearCopy(b, o))).length;
+        expect(copies / all.length).toBeLessThan(0.02);
+    });
     it('of a group share their form and differ in colour', () => {
         const groups = Map.groupBy(town.flat().filter((b) => area(b).era === 'group' && !b.row && b.heightSource === 'default'), (b) => area(b).id);
         let mixed = 0;

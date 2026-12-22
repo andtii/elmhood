@@ -9,6 +9,7 @@ import type { GenBuilding, XZ } from './types.ts';
 import { chance, houseLook, isHouse, lookId, weighted, type HouseType } from './house-look.ts';
 import { parseColour } from './palette.ts';
 import { hashString } from '../../protocol/src/hash.ts';
+import { TILE_SIZE } from '../../protocol/src/grid.ts';
 
 export type Era = 'old' | 'fifties' | 'brick' | 'group' | 'new';
 type Mix<T> = readonly (readonly [T, number])[];
@@ -92,16 +93,16 @@ export function colourGap(a: string | Color, b: string | Color): number {
   return Math.hypot(p!.r - q!.r, p!.g - q!.g, p!.b - q!.b);
 }
 
-type Look = Required<Pick<GenBuilding, 'colour' | 'roofColour' | 'trimColour' | 'doorColour' | 'walls' | 'windows' | 'boards' | 'porch' | 'chimney' | 'bayWindow'>> & Pick<GenBuilding, 'garageDoor' | 'gableColour' | 'dormers' | 'dormer'> & { type: HouseType };
+type Look = Required<Pick<GenBuilding, 'colour' | 'roofColour' | 'trimColour' | 'doorColour' | 'walls' | 'windows' | 'boards' | 'porch' | 'chimney' | 'bayWindow'>> & Pick<GenBuilding, 'garageDoor' | 'gableColour' | 'dormers' | 'dormer'> & { type: HouseType; /** the wall it would have had, had nobody said */ drawn: string };
 
 /** A house's look: `form` decides its shape and make (a group's is one for all), `own` its colours. */
 function lookOf(era: Era, form: string, own: string, area: number, seen?: string): Look {
   const p = PACKS[era], f = <T>(salt: string, m: Mix<T>) => weighted(m, chance(form, salt)), o = <T>(salt: string, m: Mix<T>) => weighted(m, chance(own, salt));
-  const walls = f('vwalls', p.walls), colour = parseColour(seen) ?? o('vcolour', walls === 'wood' ? p.wood : walls === 'brick' ? p.brick : p.render);
+  const walls = f('vwalls', p.walls), drawn = o('vcolour', walls === 'wood' ? p.wood : walls === 'brick' ? p.brick : p.render), colour = parseColour(seen) ?? drawn;
   // a big plan is seldom two storeys of a small house
   const type = f('vtype', area > 190 ? p.types.map(([t, w]) => [t, t === 'low' ? w * 3 + 2 : t === 'attic' ? w : w * 0.3] as const) : p.types);
   return {
-    type, walls, colour, roofColour: f('vroof', p.roofs), trimColour: o('vtrim', lum(colour) < 0.18 ? p.trimDark : p.trim), doorColour: o('vdoor', p.doors),
+    type, drawn, walls, colour, roofColour: f('vroof', p.roofs), trimColour: o('vtrim', lum(colour) < 0.18 ? p.trimDark : p.trim), doorColour: o('vdoor', p.doors),
     windows: f('vwindows', p.windows), boards: chance(form, 'vlying') < p.lying ? 'lying' : 'standing', porch: f('vporch', p.porch), chimney: chance(form, 'vchimney') < p.chimney,
     bayWindow: chance(form, 'vbay') < p.bay,
     ...(chance(form, 'vgarage') < p.garage ? { garageDoor: o('vgate', GATES) } : {}),
@@ -123,6 +124,15 @@ export function nearCopy(a: GenBuilding, b: GenBuilding): boolean {
   return p.type === q.type && p.style === q.style && (a.roof.shape === 'flat') === (b.roof.shape === 'flat') && colourGap(p.wall, q.wall) < SAME && colourGap(p.roof, q.roof) < SAME;
 }
 
+/** Of the looks of two kinds, which this is: near a tile's edge a house takes one of its own tile's kind when it can, and the
+ *  tiles lie as on a chessboard, so it is no copy of one over the edge, which it knows nothing of (tiles load one by one).
+ *  By the look as drawn, so that a line in looks.ts that gives a colour changes nothing else. */
+const kindOf = (wall: string, roof: string) => hashString(`${wall} ${roof}`) % 2;
+function edgeKind(x: number, z: number): number | null {
+  const i = Math.floor(x / TILE_SIZE), j = Math.floor(z / TILE_SIZE), at = (v: number, k: number) => Math.min(v - k * TILE_SIZE, (k + 1) * TILE_SIZE - v);
+  return Math.min(at(x, i), at(z, j)) < NEIGHBOURS ? Math.abs(i + j) % 2 : null;
+}
+
 /**
  * Gives every ordinary house in `list` (a tile's, its rows found) what nobody has said of its look. `out`: how far a
  * place is from its town's middle (m). Rows, and groups built in one go, share their form; the others try again
@@ -137,14 +147,15 @@ export function villaAreas(list: GenBuilding[], skip: (id: string) => boolean, o
     // now and then a house was built later than its neighbours
     const eras = Object.keys(PACKS) as Era[], era = a.era !== 'group' && chance(id, 'vlater') < 0.15 ? eras[hashString(`${id} era`) % eras.length]! : a.era;
     const near = done.filter((o) => !(b.row && o.row === b.row) && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS);
+    const kind = b.row ? null : edgeKind(b.obb.cx, b.obb.cz);
     let best = Infinity, kept: Partial<GenBuilding> = {};
     for (let k = 0; k < (b.row ? 1 : TRIES) && best > 0; k++) {
-      const own = k ? `${id} ${k}` : id, { type, ...look } = lookOf(k < 12 || together ? era : eras[k % eras.length]!, together ? a.id : own, own, together || b.row ? 0 : b.area, b.colour);
+      const own = k ? `${id} ${k}` : id, { type, drawn, ...look } = lookOf(k < 12 || together ? era : eras[k % eras.length]!, together ? a.id : own, own, together || b.row ? 0 : b.area, b.colour);
       // (a glazed veranda on a house of many corners, or with a tall flight of steps, is more triangles than a house may cost)
       if (look.porch === 'glazed' && (b.footprint.length > 4 || b.base - (b.ground ?? b.base) > 0.5)) look.porch = 'gabled';
       // what is known of it stays
       const known = Object.fromEntries(Object.keys(look).map((key) => [key, b[key as keyof GenBuilding]]).filter(([, v]) => v !== undefined));
-      const now = { ...look, ...known, ...(b.heightSource === 'default' && !b.houseType ? { houseType: type } : {}) }, copies = near.filter((o) => nearCopy({ ...b, ...now }, o)).length;
+      const now = { ...look, ...known, ...(b.heightSource === 'default' && !b.houseType ? { houseType: type } : {}) }, copies = near.filter((o) => nearCopy({ ...b, ...now }, o)).length + (kind !== null && kindOf(drawn, look.roofColour) !== kind ? 0.5 : 0);
       if (copies < best) { best = copies; kept = now; }
     }
     Object.assign(b, kept);
