@@ -15,7 +15,7 @@ import { addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extr
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
-import { addSeenWalls, blindWalls, mainDoor, placeOpenings } from './seen-walls.ts';
+import { addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, placeOpenings } from './seen-walls.ts';
 
 const SINK = 0.6;      // walls start below ground so slopes never show a gap
 const OVERHANG = 0.35; // pitched roofs stick out past the walls
@@ -191,7 +191,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   const f: WallFacade = {
     style: withCode(style, code), base: b.base, seed, wallTop: b.height,
     levelHeight: opts.levelHeight ?? b.height / levels,
-    doorEdge: opts.doorEdge ?? ((b.garageDoor && !b.garageSide || b.carport === 'wing') ? besideGarage(b.footprint, picked, taken, (x, z) => b.base - (ground?.(x, z) ?? b.base)) : picked),
+    doorEdge: opts.doorEdge ?? ((house && b.garageDoor && !b.garageSide || b.carport === 'wing') ? besideGarage(b.footprint, picked, taken, (x, z) => b.base - (ground?.(x, z) ?? b.base)) : picked),
     // under a frontispiece or a balcony as seen, the door is in the middle bay (just short of the
     // middle: with an even number of bays the shader's float32 and this would pick different ones)
     doorAt: opts.doorAt ?? (style === FacadeStyle.Church ? 0.5 : b.front !== undefined && (b.dormer === 'frontis' || b.porch === 'balcony' || b.roof.shape === 'gambrel' && !!b.dormers) ? 0.499 : 0.35 + 0.3 * ((seed * 7.31) % 1)),
@@ -211,6 +211,12 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     f.blind = blindWalls(b);
     if (door && opts.doorEdge === undefined) Object.assign(f, { doorEdge: door.wall.i, doorAt: door.a / door.wall.L, doorM: door.a, doorY: door.y });
   }
+  // a garage by itself: the shader's door goes where one was seen
+  if (isOutbuilding(style) && (b.openings || b.garageDoor)) {
+    const placed = garageOpenings(NOTHING, b, f.doorEdge ?? -1), way = mainGate(placed) ?? mainDoor(b, placed);
+    if (placed.length) f.blind = b.openings ? blindWalls(b) : new Set([placed[0]!.wall.i]);
+    if (way && opts.doorEdge === undefined) Object.assign(f, { doorEdge: way.wall.i, doorAt: way.a / way.wall.L, doorM: way.a, doorY: way.y });
+  }
   if (house && b.carport === 'wing') {
     const walls = wallsOf(NOTHING, b), door = walls.find((e) => e.i === f.doorEdge);
     const drop = (x: number, z: number) => b.base - (ground?.(x, z) ?? b.base);
@@ -220,6 +226,8 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   return f;
 }
 
+/** A garage or a shed that stands by itself. */
+const isOutbuilding = (style: number) => style === FacadeStyle.Garage || style === FacadeStyle.Shed;
 /** The facade style of a house's boards, whatever its other walls are of. */
 const boardStyle = (b: GenBuilding) => withCode(FacadeStyle.House, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards: b.boards }));
 /** (for walls that are only measured) */
@@ -286,6 +294,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   if (fac?.open) addOpenWing(m, b, wall, fac.open);
   const inner = fac && { ...fac, doorEdge: -1, open: undefined, blind: undefined };
   for (const h of b.holes ?? []) addWalls(m, h, y0, y1, wall, true, inner);
+  if (!house && fac && isOutbuilding(fac.style)) addGarageOpenings(m, b, fac.doorEdge ?? -1, new Color(b.trimColour ?? WHITE));
   if (opts.noRoof) return;
   const at = opts.details?.bare && fac && frontDoor(b, fac), bare = !!at && !!opts.details?.bare?.(at.x, at.z);
   if (opts.details && !house && fac) addBlockDetails(m, opts.details.solid, b, fac, wall, opts.details.site, bare);
@@ -298,8 +307,8 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
     if (front) { addBalcony(m, b, house, parts, fac, front); addCarport(m, details.solid, b, house, front, details.site ?? {}); }
     addHouseDetails(m, details.solid, b, house, parts, bare ? { ...fac, doorEdge: -1 } : fac, details.site); };
   const addPitched = (parts: RoofPart[]) => {
-    const small = fac && (fac.style === FacadeStyle.Garage || fac.style === FacadeStyle.Shed);
-    const trim = house?.trim ?? (small ? WHITE : wall.clone().multiplyScalar(0.85));
+    const small = !!fac && isOutbuilding(fac.style);
+    const trim = house?.trim ?? (small ? b.trimColour ? new Color(b.trimColour) : WHITE : wall.clone().multiplyScalar(0.85));
     addFlatRoof(m, b.footprint, b.holes ?? [], y1, roof); // the ceiling, and a notch's roof
     // gables of painted boards are boards, over walls of brick too
     const boards = house && (b.gableColour || b.upperColour);

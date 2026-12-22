@@ -7,7 +7,7 @@ import type { GenBuilding } from './types.ts';
 import type { RoofPart } from './wings.ts';
 import type { HouseLook } from './house-look.ts';
 import { wallsOf } from './block-details.ts';
-import { rightAtEnd } from './villa-parts.ts';
+import { GATES, PIER, across, rightAtEnd } from './villa-parts.ts';
 import { chance } from './house-look.ts';
 import { bayWidth } from './facade.ts';
 import { awning } from './parts/awning.ts';
@@ -88,7 +88,7 @@ export const mainGate = (placed: readonly Placed[]): Placed | undefined =>
 
 const CASING = 0.1, STEP = new Color('#a3a19b'), PANE = new Color('#d9d8d2');
 
-function draw(p: Placed, b: GenBuilding, look: HouseLook, k: number) {
+function draw(p: Placed, b: GenBuilding, look: Pick<HouseLook, 'trim'>, k: number) {
   const { a, y, o, wall: { w } } = p, kind = o.kind ?? 'window', hw = o.w / 2, top = y + o.h, col = new Color(o.colour ?? (kind === 'hatch' ? b.colour ?? '#888' : '#4a4038')), line = col.clone().multiplyScalar(0.72);
   if (kind === 'hatch') {
     w.block(a - hw, a + hw, y, top, 0, 0.05, col);
@@ -114,6 +114,20 @@ function draw(p: Placed, b: GenBuilding, look: HouseLook, k: number) {
   }
   if (o.awning) awning(w.m, w, a, o.w + 0.3, top + 0.12, new Color(o.awning), 0.8, 0.55, 0.16);
 }
+
+/** What is said of the walls of a garage or shed that stands by itself: its `openings`, or else its door's colour (`garage`), and then as many doors
+ *  as were seen in the middle of the wall `doorEdge`; one where there is no room for more. */
+export function garageOpenings(m: MeshBuilder, b: GenBuilding, doorEdge: number): Placed[] {
+  if (b.openings) return placeOpenings(m, b);
+  const wall = b.garageDoor ? wallsOf(m, b).find((e) => e.i === doorEdge) : undefined;
+  if (!wall) return [];
+  const y = 0.02, h = Math.min(2.1, b.height - y - 0.15), wide = GATES[b.garageDoors ?? 1], doors = across(wide) < wall.L - 0.4 ? wide : [Math.min(GATES[1][0], wall.L - 0.4)];
+  let a = (wall.L - across(doors)) / 2;
+  return doors.map((w): Placed => { const p: Placed = { wall, a: a + w / 2, y, o: { at: a + w / 2, w, h, kind: 'garage', colour: b.garageDoor } }; a += w + PIER; return p; });
+}
+
+/** Draws them. */
+export const addGarageOpenings = (m: MeshBuilder, b: GenBuilding, doorEdge: number, trim: Color) => garageOpenings(m, b, doorEdge).forEach((p, k) => draw(p, b, { trim }, k));
 
 /** How high over the floor the wall goes at `a`: to the eaves, and up in a gable that stands on it. */
 export function wallTopAt(e: Edge, a: number, b: GenBuilding, parts: readonly RoofPart[]): number {
