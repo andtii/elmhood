@@ -9,7 +9,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildGraph, smallLoops, type RoadsJson, type Graph } from './graph.ts';
 import { pick } from './motion.ts';
-import { Traffic, CREEP, PERSON_WAIT, STUCK_GONE, type Spot, type Thing } from './sim.ts';
+import { Traffic, CREEP, PERSON_AGAIN, PERSON_WAIT, STUCK_GONE, TURN_WAIT, type Spot, type Thing } from './sim.ts';
 import { gridRoads } from './testTown.ts';
 
 const T0 = 1.8e12;
@@ -101,12 +101,12 @@ function laneFrom(g: Graph, roads: RoadsJson, k: Arm): number {
   return g.paths.findIndex((p) => !p.conn && p.node == 0 && roads.edges[p.edge].to == k);
 }
 
-/** A car id whose route goes straight over the junction from arm `k`. */
-function straightCar(g: Graph, roads: RoadsJson, k: Arm, after: number): number {
+/** A car id whose route goes over the junction from arm `k` to arm `to` (straight on). */
+function straightCar(g: Graph, roads: RoadsJson, k: Arm, after: number, to: Arm = OPPOSITE[k]): number {
   const lane = laneFrom(g, roads, k);
   for (let id = after + 1; ; id++) {
     const c = pick(g, lane, id, 0);
-    if (c >= 0 && roads.edges[g.paths[g.paths[c].next[0]].edge].to == OPPOSITE[k]) return id;
+    if (c >= 0 && roads.edges[g.paths[g.paths[c].next[0]].edge].to == to) return id;
   }
 }
 
@@ -157,6 +157,30 @@ test('no room past the junction where the car ahead will stop: wait at the line,
     if (c.v < 0.05 && g.paths[c.cur.lane].conn) inJunction = true;
   });
   assert.ok(!inJunction, 'it never stands inside the junction');
+});
+
+test('who has stood long for the room past a junction goes there before others who came later', () => {
+  const roads = crossroads(), g = buildGraph(roads);
+  // (with nobody's turn it is the one longest in town, the car from the east here)
+  for (const [wait, first] of [[TURN_WAIT + 15000, 's'], [20000, 'e']] as [number, Arm][]) {
+    const tr = new Traffic(g, 1);
+    tr.spawning = false;
+    // a car stands for someone just past the junction, on the way north; one from the south waits for the
+    // room there, and one from its right, which has farther to come, wants the same place
+    const ahead = straightCar(g, roads, 'n', CAR), s = straightCar(g, roads, 's', ahead), e = straightCar(g, roads, 'e', s, 'n');
+    const ls = laneFrom(g, roads, 's'), le = laneFrom(g, roads, 'e'), north = g.paths[g.paths[pick(g, ls, s, 0)].next[0]];
+    tr.place(e, 16, T0, le, 5, 0);
+    tr.place(ahead, 16, T0, g.paths.indexOf(north), 2.5, 0);
+    tr.place(s, 16, T0, ls, g.paths[ls].len - 15, 8);
+    const person: Spot = { id: 1, x: north.xs[0], z: north.zs[0] - 9, vx: 0, vz: 0 };
+    const now = run(tr, [person], [], T0, wait / 1000);
+    const since = (id: number) => { const c = tr.cars.get(id)!; assert.ok(!g.paths[c.cur.lane].conn && c.stillAt > 0, 'it stands at its line'); return c.stillAt; };
+    assert.ok(since(s) < since(e) - 2000, 'the one from the south has stood longer');
+    // the person goes
+    const into: number[] = [];
+    run(tr, [{ ...person, x: 60, z: -60 }], [], now, 40, () => { for (const id of [s, e]) if (!into.includes(id) && g.paths[tr.cars.get(id)?.cur.lane ?? ls].conn) into.push(id); });
+    assert.deepEqual(into, first == 's' ? [s, e] : [e, s], `after ${wait / 1000} s`);
+  }
 });
 
 // ---- people
@@ -234,6 +258,58 @@ test('someone who waits at a zebra crossing and never crosses: after a minute th
   });
   assert.ok(stoppedAt > 0 && movedAt - stoppedAt >= PERSON_WAIT - 2 * TICK, `it waited ${((movedAt - stoppedAt) / 1000).toFixed(1)} s`);
   assert.ok(gone || far > 260, "and went on");
+});
+
+/** Three cars, each coming once the one before has gone past z = -215 (in a queue they wait their time together), on
+ *  a road with a zebra crossing at `cross` m, and `me` who may do something each tick: how long each stood before it
+ *  went (ms; -1: it never stood and went), and the fastest any was with `me` against it. */
+function threeCars(cross: number, me: Spot, seconds: number, each: (now: number, tr: Traffic) => void): { waits: number[]; hit: number } {
+  const g = buildGraph(road(600, cross)), tr = new Traffic(g, 1), stood = [0, 0, 0], waits = [-1, -1, -1];
+  tr.spawning = false;
+  let hit = 0, n = 0;
+  run(tr, [me], [], T0, seconds, (now) => {
+    if (n < 3 && (n == 0 || (tr.cars.get(CAR + n - 1)?.z ?? -999) < -215)) { tr.place(CAR + n, 16, now, NORTH, 100, 10); n++; }
+    each(now, tr);
+    for (let i = 0; i < n; i++) {
+      const c = tr.cars.get(CAR + i);
+      if (c === undefined) continue;
+      if (c.v == 0 && stood[i] == 0) stood[i] = now;
+      if (stood[i] > 0 && waits[i] < 0 && c.v > 0.3) waits[i] = now - stood[i];
+      if (Math.abs(c.x - me.x) < 0.9 + 0.35 && Math.abs(c.z - me.z) < c.len / 2) hit = Math.max(hit, c.v);
+    }
+  });
+  return { waits, hit };
+}
+
+test('the cars after one that has waited a minute for someone who stands still wait ten seconds', () => {
+  for (const [cross, x] of [[200, -4.2], [0, 1.6]]) {
+    const { waits, hit } = threeCars(cross, { id: 1, x, z: -200, vx: 0, vz: 0 }, 150, () => {});
+    assert.ok(waits[0] >= PERSON_WAIT - 2 * TICK, `the first: ${(waits[0] / 1000).toFixed(1)} s`);
+    for (const w of waits.slice(1)) assert.ok(w >= PERSON_AGAIN - 2 * TICK && w < PERSON_AGAIN + 5000, `one after it: ${(w / 1000).toFixed(1)} s`);
+    assert.ok(hit <= CREEP + 0.05, `past them at walking pace (${hit.toFixed(2)} m/s)`);
+  }
+});
+
+test('someone who has stood a minute and then moves is waited for as anybody, and nobody is driven into', () => {
+  // at the kerb by the crossing: once the first car has gone they walk a step along it, and stand again
+  const kerb: Spot = { id: 1, x: -4.2, z: -200, vx: 0, vz: 0 };
+  let moved = false;
+  const a = threeCars(200, kerb, 200, (_, tr) => { if (!moved && (tr.cars.get(CAR)?.z ?? -999) < -215) { moved = true; kerb.z -= 1; } });
+  assert.ok(moved && a.waits[1] >= PERSON_WAIT - 2 * TICK, `the second waits its minute: ${(a.waits[1] / 1000).toFixed(1)} s`);
+  // or they cross, in front of the second car, after it has stood for them a while
+  for (const after of [1000, 5000, 9000, 9900]) {
+    const me: Spot = { id: 1, x: -4.2, z: -200, vx: 0, vz: 0 };
+    let from = 0;
+    const b = threeCars(200, me, 200, (now, tr) => {
+      const c = tr.cars.get(CAR + 1), first = tr.cars.get(CAR);
+      if (from == 0 && c && c.v == 0 && (first === undefined || first.z < -215)) from = now + after;
+      me.vx = from > 0 && now >= from && me.x < 6 ? 1.4 : 0;
+      me.x += (me.vx * TICK) / 1000;
+      if (me.vx > 0 && me.x > -1.5 && me.x < 3) assert.ok(!c || c.v < 0.3, `it stands while they cross (${c?.v.toFixed(2)} m/s, ${after} ms)`);
+    });
+    assert.ok(me.x > 5.9, 'they are over');
+    assert.equal(b.hit, 0, `nobody is touched (${after} ms)`);
+  }
 });
 
 // ---- a full ring: every car waits for room behind the next

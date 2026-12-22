@@ -192,7 +192,8 @@ CPU.
   is within 5 m of the crossing's middle (at the kerb or on it), unless it would need more than
   4 m/s² to stop: then it goes on over. Someone who stands still (within 0.5 m) for a minute
   while a car waits for them is waited out: in the lane, the car creeps past at 1.5 m/s and its
-  collider nudges them aside; at a crossing or in a junction, it goes. Latency: the local player
+  collider nudges them aside; at a crossing or in a junction, it goes. The cars after it wait 10 s
+  (`PERSON_AGAIN`) for as long as they stand there; once they move they are waited for as anybody. Latency: the local player
   sees the car react about one round trip after stepping in. The 0.5 s extrapolation covers most
   of that, and the car's collider is the last resort (below).
 - **Props:** the server knows where every loose body lies at rest (`Bodies.resting`). A prop in
@@ -243,9 +244,24 @@ while that leaves room for one more, counting cars on it and cars with an entry 
 waiting for that room names a car on the loop as the one it waits for. A car stopped short of the
 line for room or for a person is not one others give way to.
 
+**A turn past a junction** (`TURN_WAIT`): a car that has stood 30 s at a junction for the place past it
+goes there before any other that wants the same place and has stood shorter. Before, it was whichever had
+been longest in town. A turn after 15 s, or turns for crossing paths too, was no better.
+
 Waiting for a person ends too: someone who stands still in a lane, at a crossing or in a junction
 for a minute is waited out (above). Someone who keeps moving about in the road keeps the cars
 waiting, as a person in the road should.
+The first car waits the minute; those that come after it wait 10 s (`PERSON_AGAIN`) for somebody who still
+stands there. Before, each new car waited its own minute, and most of the longest stops began so.
+
+What the two did, 96 seeds × 3 h of `traffic-soak.ts` (2026-12-22):
+
+| | before | 10 s for the later cars | and turns |
+|---|---|---|---|
+| longest stop, mean | 105 s | 94 s | 86 s |
+| 95 % / worst | 149 / 197 s | 128 / 170 s | 119 / 162 s |
+| seeds over 180 s | 1 | 0 | 0 |
+| stuck cars taken off a run | 1.7 | 0.8 | 1.0 |
 
 `node tools/scripts/traffic-soak.ts` runs the real town for hours with players standing where they
 stood on 2026-12-09, one moving to the kerb of another junction corner every two minutes and one

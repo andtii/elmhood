@@ -63,8 +63,12 @@ export const DEADLOCK_WAIT = 3000; // ms: after this long, the car waiting longe
 // never stuck for good
 /** ms: a car waiting this long for someone standing still in its lane creeps on (and nudges them aside); one waiting at a crossing goes */
 export const PERSON_WAIT = 60000;
+/** ms: the cars after it wait this long for someone who still stands where the first one waited PERSON_WAIT for them */
+export const PERSON_AGAIN = 10000;
 /** ms: a car that has not moved for this long, farther than SPAWN_HIDDEN from every player, leaves */
 export const STUCK_GONE = 90000;
+/** ms: a car that has stood this long at a junction for the room past it goes before the others who want the same place */
+export const TURN_WAIT = 30000;
 
 // level crossings (packages/protocol/src/crossings.ts says when they are closed)
 const GATE_LANE = 4;             // m: a lane passing this close to a crossing's middle goes over it
@@ -208,6 +212,11 @@ function gently(v: number, D: number): boolean {
   return v < 1 || (v * v) / (2 * Math.max(D, 0.1)) <= CROSS_BRAKE;
 }
 
+/** Whether car `a` has stood longer than `b`, which stands (the lower id first when it is as long). */
+function stoodLonger(a: Car, b: Car): boolean {
+  return a.stillAt >= 0 && (a.stillAt < b.stillAt || (a.stillAt == b.stillAt && a.id < b.id));
+}
+
 export class Traffic {
   g: Graph;
   cars: Map<number, Car> = new Map<number, Car>();
@@ -227,6 +236,7 @@ export class Traffic {
   private used: number[] = []; // the paths with a car
   /** lanesFrom, looked up once per node: links.ts asks twice a tick for every link node, people or not */
   private outOf: Map<number, number[]> = new Map<number, number[]>();
+  private turn: number[] = []; // by path: the car that has stood longest (TURN_WAIT) for room on it (-1: none)
   private holder: number[] = []; // by path: a car holding this junction connector (-1: none)
   private heldNow: number[] = [];
   private loops: Loops = { of: [], len: [] };
@@ -293,7 +303,7 @@ export class Traffic {
     this.g = g;
     this.rng = 1 + (Math.abs(Math.floor(seed)) % 2147483646);
     this.loops = smallLoops(g);
-    for (let i = 0; i < g.paths.length; i++) { this.rear.push(-1); this.lead.push(-1); this.holder.push(-1); }
+    for (let i = 0; i < g.paths.length; i++) { this.rear.push(-1); this.lead.push(-1); this.holder.push(-1); this.turn.push(-1); }
     const tiles: number[] = [];
     for (const k of g.tileLanes.keys()) tiles.push(k);
     this.box = tileBox(tiles);
@@ -481,10 +491,15 @@ export class Traffic {
     this.cars.delete(id);
   }
 
-  /** Car `c` has waited PERSON_WAIT for someone, and `o` has stood still that long: it goes on at walking pace. */
+  /** Car `c` has waited PERSON_WAIT for someone, and `o` has stood still that long: it goes on at walking pace. Those
+   *  that come after it wait PERSON_AGAIN, until `o` moves. */
   private waitedOut(c: Car, o: Spot): boolean {
     if (this.hurries(c)) return true;
-    return c.personAt >= 0 && this.now - c.personAt >= PERSON_WAIT && this.crowd.stillFor(o) >= PERSON_WAIT;
+    if (c.personAt < 0 || this.crowd.stillFor(o) < PERSON_WAIT) return false;
+    const waits = this.now - c.personAt;
+    if (waits < PERSON_WAIT) return waits >= PERSON_AGAIN && this.crowd.waitedFor(o);
+    this.crowd.waitedOut(o);
+    return true;
   }
 
   /**
@@ -547,6 +562,7 @@ export class Traffic {
     c.by = -1;
     const into = this.roomOn(P[conn].next[0], c);
     if (into.shut) return W_TRAIN; // no place to wait for it past the junction
+    if (this.notItsTurn(P[conn].next[0], c)) return W_ROOM;
     for (const k of P[conn].conflicts) {
       const h = this.holder[k];
       if (h >= 0) { c.by = h; return W_JUNCTION; }
@@ -579,6 +595,30 @@ export class Traffic {
       if (!this.waitedOut(c, o)) return W_PERSON;
     }
     return this.yieldTo(c, conn) ? W_YIELD : W_NONE;
+  }
+
+  /** The car whose turn it is to go on to path `out`, if it still stands at its junction (else nobody's: null). */
+  private turnOf(out: number): Car | null {
+    const o = this.turn[out] >= 0 ? this.cars.get(this.turn[out]) : undefined;
+    if (o !== undefined && o.stillAt >= 0 && o.waitConn >= 0) return o;
+    this.turn[out] = -1;
+    return null;
+  }
+
+  /** Whether it is another car's turn to go on to path `out`, one that has stood longer than car `c` (that car in c.by). */
+  private notItsTurn(out: number, c: Car): boolean {
+    if (this.turn[out] < 0) return false;
+    const o = this.turnOf(out);
+    if (o === null || o.id == c.id || stoodLonger(c, o)) return false;
+    c.by = o.id;
+    return true;
+  }
+
+  /** Car `c` can't get on to path `out`: when it has stood for TURN_WAIT, longer than any other there, it is its turn. */
+  private waitTurn(out: number, c: Car, t: number) {
+    if (c.stillAt < 0 || t - c.stillAt < TURN_WAIT) return;
+    const o = this.turnOf(out);
+    if (o === null || stoodLonger(c, o)) this.turn[out] = c.id;
   }
 
   /** True when a car about to enter connector `n` must give way to a car with right of way (that car in c.by). */
@@ -778,6 +818,7 @@ export class Traffic {
           for (let j = 0; j < 4; j++) {
             if (c.force != nx) {
               block = this.reserveBlock(cn, c);
+              if (block == W_ROOM || block == W_JUNCTION) this.waitTurn(P[cn].next[0], c, t);
               if (block != W_NONE) break;
             }
             this.chainAdd(cn, cs);
