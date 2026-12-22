@@ -193,6 +193,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         } else if ('open' in it) gaps.push({ a0, a1 });
         if ('gate' in it && it.gate) gateAt(a0, a1, it.gate, 'drive' in it);
     }
+    for (const s of seen.screens ?? []) { const line = barrier(s), [p, q] = [f.at(...s.from), f.at(...s.to)]; if (line && Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.fences.push({ ...line, laid: true, v: r('fv'), pts: [p, q] }); }
     // (a path that comes askew to the street takes a little of the fence beside it, and the stones or bushes of a row it goes through)
     const askew = out.strips.filter((s) => s.kind === 'path');
     if (askew.length) out.fences = openFences(out.fences, (p) => askew.some((s) => segDist(...p, s.a, s.b) < s.w / 2 - 0.1), 2);

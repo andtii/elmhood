@@ -339,6 +339,8 @@ export function layOut(t: GenTile, skip: (id: string) => boolean, site: Site, be
         const put = (kind: ThingKind, x: number, z: number, rad: number, yaw: number, s = 1, hint?: string) => {
             // (before a house whose garden was seen stands what was seen)
             if (seen && (x - c[0]) * nx + (z - c[1]) * nz > (o0 + o1) / 2) return false;
+            // (nor in a screen somebody saw beside or behind it)
+            if (seen?.screens && g.fences.some((q) => q.laid && distToLine([x, z], q.pts) < rad + 0.2)) return false;
             if (!free(x, z, rad) || placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + rad + 0.3) || g.strips.some((q) => distToLine([x, z], [q.a, q.b]) < q.w / 2 + rad + 0.2)) return false;
             // (none with a corner in a wall, in the air or in the ground)
             const at = cornersOf({ kind, x, z, yaw }), foot = t.terrain[0] && sampleGrid(t.terrain[0], x, z);
