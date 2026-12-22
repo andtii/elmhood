@@ -87,6 +87,7 @@ async function launch(name: string, port: number, fakeUi = true): Promise<Browse
         '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
         '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${TONE}`, ...(fakeUi ? ['--use-fake-ui-for-media-stream'] : []),
         '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+        ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), // Chrome refuses root (a container) otherwise
         '--no-first-run', '--no-default-browser-check', '--window-size=800,600', 'about:blank',
     ], { stdio: 'ignore', detached: process.platform !== 'win32' }); // own process group: its helpers go with it
     let target: { webSocketDebuggerUrl: string } | undefined;
@@ -225,7 +226,7 @@ async function gameCheck(A: Browser, B: Browser, C: Browser) {
     await send(B, `'open', undefined, undefined, '${GAME.board}'`);
     await until('A and B are in one game', async () => (await seen(A)).to === 'game' && (await seen(B)).to === 'game');
     await send(A, `'start'`); await sleep(5000);
-    await B.call(`window.__voice.teleport(${GAME.x + 200}, ${GAME.z}, 0), true`);
+    await B.call(`window.__voice.teleport(${GAME.x + 200}, ${GAME.z}, 0, undefined, true), true`); // `free`: a jump a game allows
     await sleep(8000);
     const [a, b, c] = [await seen(A), await seen(B), await seen(C)];
     const apart = Math.hypot(a.x - b.x, a.z - b.z);
@@ -259,7 +260,8 @@ check: try {
     const B = argv.includes('--webkit') ? await launchWebkit('bo') : await launch('bo', 9312); browsers.push(B);
     if (argv.includes('--game')) {
         const C = await launch('cy', 9313); browsers.push(C);
-        await joinGame(A, 'ann', GAME.x + 2, GAME.z); await joinGame(B, 'bo', GAME.x + 4, GAME.z); await joinGame(C, 'cy', GAME.x + 2, GAME.z + 3);
+        const no = Date.now() % 1000; // new names each run: a seat from the last one is held two minutes
+        await joinGame(A, `ann ${no}`, GAME.x + 2, GAME.z); await joinGame(B, `bo ${no}`, GAME.x + 4, GAME.z); await joinGame(C, `cy ${no}`, GAME.x + 2, GAME.z + 3);
         await gameCheck(A, B, C);
         break check;
     }
