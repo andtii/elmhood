@@ -423,7 +423,7 @@ const NOON = { time: '13', date: '2026-06-21', weather: 'clear' };
 
 /** Open the game at (x, z) facing `yaw`, join, and wait until the player stands there. */
 async function enter(p: P, at: XZ, yaw: number, extra: Record<string, string> = {}) {
-    const t = Date.now();
+    const t = Date.now(), errs = p.errors.length;
     await open(p);
     // (the players who walk and ride meet no animals: calm ones don't run off, and a sow with her
     // piglets on the lawn by the bicycle stand held up the bicycle)
@@ -438,19 +438,20 @@ async function enter(p: P, at: XZ, yaw: number, extra: Record<string, string> = 
         log(`${p.name}: WebGL renderer ${p.gl}`);
     }
     // touch pages run without drawing (probe.ts `draw`): only the desktop page's picture is looked at
-    await joinAndSettle(p, at, t);
+    await joinAndSettle(p, at, t, true, errs);
 }
 
 /** The page is open at (x, z): don't draw on touch pages, press "Walk in", and wait until the player
  *  stands there with its tiles loaded (`t`: when it started, for the log). */
-/** `title`: the page meets the title screen, with its button (not one that was reloaded while its player was in town). */
-async function joinAndSettle(p: P, at: XZ, t: number, title = true) {
+/** `title`: the page meets the title screen, with its button (not one that was reloaded while its player was in town).
+ *  `errs`: how many errors it had before it was opened: those are another step's. */
+async function joinAndSettle(p: P, at: XZ, t: number, title = true, errs = 0) {
     if (p.touch) await until(`${p.name}'s probe`, 30000, () => probe(p, (e) => { e.draw(false); return true; }));
     if (title) await p.page.locator('.join button[type=submit]').click({ timeout: 60000 });
     let next = Date.now() + 10000;
     await until(`${p.name} to connect and spawn at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 120000, async () => {
         // an uncaught error while the game starts: it won't start, say why at once
-        const fatal = p.errors.find((e) => e.startsWith('uncaught'));
+        const fatal = p.errors.slice(errs).find((e) => e.startsWith('uncaught'));
         if (fatal) throw new Abort(`${p.name} did not start: ${fatal}`);
         const r = await probe(p, (e, a) => {
             const s = e.state(), me = e.player(), [x, z] = a as XZ;
