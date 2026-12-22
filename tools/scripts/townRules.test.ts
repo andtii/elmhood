@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { XZ } from '../../packages/protocol/src/street.ts';
-import { BARE, Plan, Raster, along, doorFaults, endFaults, halfWay, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type House, type Mesh, type Road } from './townRules.ts';
+import { BARE, Plan, Raster, along, doorFaults, endFaults, halfWay, hollows, joined, lineFaults, meantAlike, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type House, type Mesh, type Road } from './townRules.ts';
 
 const SURF = { asphalt: 0, slabs: 1, gravel: 2, setts: 7, grass: 6 }, T = '+0_+0', BOUNDS = { minX: 0, maxX: 60, minZ: 0, maxZ: 60 };
 const kinds = (l: Fault[]) => l.map((f) => f.kind).sort();
@@ -203,6 +203,11 @@ test('the link stands before what it shows and looks at it', () => {
     assert.equal(posOf(100, 50), '?pos=100,60,0.00');
     const [x, z, yaw] = posOf(100, 50, [-1, 0]).slice(5).split(',').map(Number) as [number, number, number];
     assert.ok(Math.hypot(x - Math.sin(yaw) * 10 - 100, z - Math.cos(yaw) * 10 - 50) < 0.1);
+});
+
+test('homes are meant to be alike when both were seen, or both stand in rows', () => {
+    const seen = { seen: true }, made = { seen: false }, row = (r: string) => ({ row: r, seen: false });
+    assert.deepEqual([meantAlike(seen, seen), meantAlike(seen, made), meantAlike(made, made), meantAlike(row('a'), row('a')), meantAlike(row('a'), row('b')), meantAlike(row('a'), made)], [true, false, false, true, true, false]);
 });
 
 test('two houses alike are twins, but not far apart, nor in one row', () => {
