@@ -82,12 +82,10 @@
 // Ports: the client on 6180 + slot, the server on 9080 + slot (slot from .worktree.json, 0 in
 // the main checkout and CI), so it never meets this checkout's `pnpm dev` / `pnpm run server`.
 // The page hooks it uses are window.__elmhood (apps/client/src/probe.ts, `?probe=1`).
-import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from 'playwright-core';
-import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
@@ -101,6 +99,7 @@ import { inRing } from '../../packages/protocol/src/ring.ts';
 import { hudProblems, type Box } from './hud-overlap.ts';
 import { viewpoint } from '../../apps/client/src/events/place.ts';
 import { opt } from './args.ts';
+import { Abort, ALLOWED, BAD_WORD, LocalTown, sleep, SLOT, until as untilIn } from './localTown.ts';
 import { SOFTWARE_GL } from './softwareGl.ts';
 import { committedChanges, workingChanges } from './changed.ts';
 import { partOf, STEPS, stepsFor, type Step, type Todo } from './browser-steps.ts';
@@ -109,11 +108,8 @@ import { standOf } from '../../apps/client/src/arcade/reach.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const argv = process.argv.slice(2);
-const wf = join(ROOT, WORKTREE_FILE);
-const slot = ((existsSync(wf) && parseWorktreeInfo(readFileSync(wf, 'utf8'))) || portsFor(0)).slot;
-const CLIENT_PORT = Number(process.env.ELMHOOD_CHECK_CLIENT_PORT ?? 6180 + slot);
-const SERVER_PORT = Number(process.env.ELMHOOD_CHECK_SERVER_PORT ?? 9080 + slot);
-const CLIENT = `http://127.0.0.1:${CLIENT_PORT}`;
+const CLIENT_PORT = Number(process.env.ELMHOOD_CHECK_CLIENT_PORT ?? 6180 + SLOT);
+const SERVER_PORT = Number(process.env.ELMHOOD_CHECK_SERVER_PORT ?? 9080 + SLOT);
 const OUT = resolve(opt('out') ?? join(ROOT, 'browser-check-out'));
 const changedSince = opt('changed');
 /** The steps the changed files need; null: not asked for. */
@@ -129,18 +125,9 @@ const want = (name: Step) => TODO.steps.includes(name);
 /** The station square, where new players start (apps/client/src/state.ts HOME). */
 const HOME: XZ = [74, -60];
 
-// Console errors that are not the game's fault, each with why it is allowed. Matched against
-// the message text; keep this list short and explain every entry.
-const ALLOWED: { re: RegExp; why: string }[] = [
-    // software WebGL (SwiftShader) on a runner without a GPU: Chromium reports slow readbacks
-    { re: /GPU stall due to ReadPixels/, why: 'SwiftShader performance note, not an error' },
-    { re: /WebGL: too many errors|GL_INVALID_OPERATION.*ReadPixels/, why: 'SwiftShader readback warning' },
-];
-
 const t0 = Date.now();
 const since = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`;
 const log = (s: string) => console.log(`[${since()}] ${s}`);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Result = { name: string; ok: boolean; msg: string };
 const results: Result[] = [];
@@ -149,60 +136,12 @@ function report(name: string, ok: boolean, msg: string) {
     log(`${ok ? 'OK  ' : 'FAIL'} ${name}: ${msg}`);
 }
 
-/** Thrown by a wait's condition to stop waiting at once (a page error: waiting on can't help). */
-class Abort extends Error {}
-
-/** Wait until `fn` returns a truthy value (checked every `every` ms), or throw `what` after `ms`. */
-async function until<T>(what: string, ms: number, fn: () => Promise<T> | T, every = 250): Promise<NonNullable<T>> {
-    ms *= SLOW;
-    const end = Date.now() + ms;
-    let last: unknown;
-    for (;;) {
-        try { const v = await fn(); if (v) return v as NonNullable<T>; } catch (e) { if (e instanceof Abort) throw e; last = e; }
-        if (Date.now() > end) throw new Error(`timed out after ${ms / 1000} s waiting for ${what}${last ? ` (last error: ${String(last).slice(0, 300)})` : ''}`);
-        await sleep(every);
-    }
-}
+/** `untilIn`, every wait `--slow` times as long. */
+const until = <T>(what: string, ms: number, fn: () => Promise<T> | T, every?: number) => untilIn(what, ms * SLOW, fn, every);
 
 // ---------------------------------------------------------------- processes
 
-const procs: ChildProcess[] = [];
-function start(name: string, cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): ChildProcess {
-    // its own process group, so stopping it stops everything it started (pnpm -> vite)
-    const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
-    const lines: string[] = [];
-    const keep = (b: Buffer) => { for (const l of b.toString().split('\n')) if (l.trim()) { lines.push(l); if (lines.length > 200) lines.shift(); } };
-    p.stdout!.on('data', keep); p.stderr!.on('data', keep);
-    p.on('exit', (code, sig) => { if (!stopping) log(`${name} exited (${code ?? sig}); its last lines:\n  ${lines.slice(-20).join('\n  ')}`); });
-    procs.push(p);
-    writeLog.push(() => writeFileSync(join(OUT, `${name}.log`), lines.join('\n') + '\n'));
-    return p;
-}
-let stopping = false;
-const writeLog: (() => void)[] = [];
-function stopAll() {
-    stopping = true;
-    for (const p of procs) {
-        if (p.exitCode != null || p.pid == null) continue;
-        try {
-            if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' });
-            else process.kill(-p.pid, 'SIGTERM');
-        } catch { /* gone */ }
-    }
-}
-
-/** The join key of this run (a fresh one each time). */
-const JOIN_KEY = randomBytes(24).toString('base64url');
-/** What the chat's word filter stops here (the real list is never in the repo). */
-const BAD_WORD = 'blorf';
-
-/** The game server's binary, and the one running now (the restart step replaces it). */
-const SERVER_BIN = join(ROOT, 'server', 'target', 'velt', process.platform === 'win32' ? 'elmhood-server.exe' : 'elmhood-server');
-let gameServer: ChildProcess | null = null;
-
-function startGameServer(name: string): ChildProcess {
-    return start(name, SERVER_BIN, ['serve', '--port', String(SERVER_PORT), '--traffic-busy', '100', '--events', 'sample'], join(ROOT, 'server'), { JOIN_KEY, NAME_BLOCKLIST: BAD_WORD });
-}
+const town = new LocalTown({ client: CLIENT_PORT, server: SERVER_PORT }, OUT, log, SLOW), CLIENT = town.client;
 
 /**
  * While the `restart` step has the game server down on purpose (and 3 s after it answers again),
@@ -219,14 +158,14 @@ const GAP_CONSOLE = /^Failed to load resource: the server responded with a statu
 /** Stops the game server and starts a new one in its place, as a deploy does; once it answers. */
 async function restartGameServer() {
     serverGap = { from: Date.now(), until: Infinity };
-    const old = gameServer!;
+    const old = town.server!;
     const gone = new Promise<void>((ok) => { if (old.exitCode != null) ok(); else old.once('exit', () => ok()); });
     if (old.pid != null) {
         if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(old.pid), '/T', '/F'], { stdio: 'ignore' });
         else process.kill(-old.pid, 'SIGTERM');
     }
     await Promise.race([gone, sleep(10000)]);
-    gameServer = startGameServer('server-after-restart');
+    town.startServer('server-after-restart');
     try {
         await until(`the new server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 200);
     } finally {
@@ -236,30 +175,8 @@ async function restartGameServer() {
 
 /** An order to the game server, signed as the Worker signs it; its status and text. */
 async function gameOrder(o: Order, body?: string): Promise<{ status: number; text: string }> {
-    const r = await fetch(`http://127.0.0.1:${SERVER_PORT}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder(o, JOIN_KEY, Math.floor(Date.now() / 1000)) }, body });
+    const r = await fetch(`http://127.0.0.1:${SERVER_PORT}${ORDERS_PATH}`, { method: 'POST', headers: { [ORDER_HEADER]: await signOrder(o, town.joinKey, Math.floor(Date.now() / 1000)) }, body });
     return { status: r.status, text: await r.text() };
-}
-
-async function serve() {
-    if (!argv.includes('--no-build')) {
-        log('building the client (pnpm build) and the server (velt build)');
-        // (the town map's picture packed quickly, where CI has none kept: nobody downloads this one)
-        // a profile needs the functions' names: build without minifying then
-        execFileSync('pnpm', PROFILE ? ['--filter', 'client', 'exec', 'vite', 'build', '--minify', 'false'] : ['build'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32', env: { ...process.env, ELMHOOD_MAP_QUICK: '1' } });
-        execFileSync('velt', ['build'], { cwd: join(ROOT, 'server'), stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
-    }
-    const bin = join(ROOT, 'server', 'target', 'velt', process.platform === 'win32' ? 'elmhood-server.exe' : 'elmhood-server');
-    if (!existsSync(bin)) throw new Error(`no server binary at ${bin} (run without --no-build)`);
-    // the rush hour all day, so there are cars whatever the time
-    // accounts on, as on elmhood.com: the preview's /api/join signs join tokens with this key
-    // (apps/client/vite.config.ts, devAccounts) and the server checks them with it
-    gameServer = startGameServer('server');
-    start('client', 'pnpm', ['--filter', 'client', 'exec', 'vite', 'preview', '--port', String(CLIENT_PORT), '--strictPort', '--host', '127.0.0.1'], ROOT,
-        // songs as silent stand-ins of their length: the real ones live in R2, not on the runner
-        { ELMHOOD_SERVER_PORT: String(SERVER_PORT), JOIN_KEY, ELMHOOD_RADIO_STANDIN: '1', ELMHOOD_FOLK_STANDIN: '1' });
-    await until(`the server on :${SERVER_PORT}/health`, 60000, async () => (await fetch(`http://127.0.0.1:${SERVER_PORT}/health`)).ok, 300);
-    await until(`the client on ${CLIENT}`, 60000, async () => (await fetch(CLIENT)).ok, 300);
-    log(`server :${SERVER_PORT}, client ${CLIENT}`);
 }
 
 // ---------------------------------------------------------------- pages
@@ -1902,7 +1819,7 @@ async function checkRestart(a: P, b: P) {
         });
         const t = Date.now();
         await restartGameServer();
-        const back = await gameOrder({ act: 'restore', sum: await signSave(saved.text, JOIN_KEY) }, saved.text);
+        const back = await gameOrder({ act: 'restore', sum: await signSave(saved.text, town.joinKey) }, saved.text);
         const after = await until('A to be back in the round after the restart', 90000, async () => {
             const r = await probe(a, (e) => ({ s: e.state(), g: e.games(), c: e.golf().card }));
             const dropped = await a.page.evaluate(() => (window as unknown as { __dropped: boolean }).__dropped);
@@ -2165,8 +2082,8 @@ async function finish(code: number) {
         // the game's canvas (the HUD is DOM, not in it)
         if (failed && !p.closed && p.page) await probe(p, (e) => e.draw(true)).catch(() => {}).then(() => picture(p, true)).then((r) => writeFileSync(join(OUT, `${p.name}.png`), Buffer.from(r.png!, 'base64'))).catch((e) => log(`${p.name}: no picture (${(e as Error).message})`));
     }
-    for (const w of writeLog) { try { w(); } catch { /* best effort */ } }
-    if (!argv.includes('--keep')) { await Promise.race([Promise.all([...browsers].map((b) => b.close().catch(() => {}))), sleep(3000)]); stopAll(); }
+    try { town.writeLogs(); } catch { /* best effort */ }
+    if (!argv.includes('--keep')) { await Promise.race([Promise.all([...browsers].map((b) => b.close().catch(() => {}))), sleep(3000)]); town.stop(); }
     log(failed ? `browser-check FAILED; screenshots and console logs in ${OUT}` : 'browser-check: all OK');
     process.exit(failed ? 1 : code);
 }
@@ -2177,7 +2094,8 @@ try {
     log(`steps${PART ? ` of part ${PART}` : ''}: ${STEPS.filter(want).map((s) => s !== 'arcade' ? s : TODO.cabinets ? `arcade (${TODO.cabinets.join(', ')})` : TODO.not ? `arcade (but ${TODO.not.join(', ')})` : s).join(', ') || 'none'}${plan && !opt('only') ? `\n  for what has changed since ${changedSince}:\n    ${plan.why.join('\n    ')}` : ''}`);
     // the other parts have what this change needs
     if (!STEPS.some(want)) process.exit(0);
-    await serve();
+    if (!argv.includes('--no-build')) town.build(PROFILE);
+    await town.serve();
     if (want('pages')) await checkPages();
     // the load check as most players see it (a desktop browser); then, in pages with a touch
     // screen (the lighter renderer, see P), everything that walks and plays

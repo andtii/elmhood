@@ -65,7 +65,7 @@ test('anything else runs everything, whatever else changed', () => {
 });
 
 test('every step of browser-check.ts is in STEPS, and the other way round', () => {
-    const src = read('tools/scripts/browser-check.ts'), main = src.slice(src.indexOf('await serve();'));
+    const src = read('tools/scripts/browser-check.ts'), main = src.slice(src.indexOf('await town.serve();'));
     const used = new Set([...src.matchAll(/want\('(\w+)'\)/g)].map((m) => m[1]));
     assert.deepEqual([...used].sort(), [...STEPS].sort());
     const inMain = new Set([...main.matchAll(/want\('(\w+)'\)/g)].map((m) => m[1]));

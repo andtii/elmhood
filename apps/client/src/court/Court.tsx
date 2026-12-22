@@ -52,10 +52,10 @@ export function courtCam(cam: PerspectiveCamera): boolean {
 
 /** A ball: plain, or a football's white with dark patches round the icosahedron's corners. */
 function ballGeometry(r: number, colour: string, patches: boolean): BufferGeometry {
-    const g = new IcosahedronGeometry(r, patches ? 2 : 3).toNonIndexed();
+    const g = new IcosahedronGeometry(r, patches ? 2 : 3);
     const pos = g.getAttribute('position'), col: number[] = [];
     const light = new Color(colour), dark = new Color('#1c1c1c');
-    const corners = new IcosahedronGeometry(1, 0).toNonIndexed().getAttribute('position');
+    const corners = new IcosahedronGeometry(1, 0).getAttribute('position');
     const dirs: Vector3[] = [];
     for (let i = 0; i < corners.count; i++) { const v = new Vector3().fromBufferAttribute(corners, i).normalize(); if (!dirs.some((d) => d.distanceTo(v) < 1e-3)) dirs.push(v); }
     const a = new Vector3(), b = new Vector3(), c = new Vector3();

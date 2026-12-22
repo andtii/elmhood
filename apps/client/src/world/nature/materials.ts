@@ -5,7 +5,7 @@
 // therefore gets a patched Lambert: a sky-coloured ambient term (stronger on upward normals),
 // fake translucency when the sun is behind the leaves, and on double-sided leaf cards the
 // normal is NOT flipped for back faces, so the crown keeps its smooth spherical shading.
-import { Color, DoubleSide, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { Color, DoubleSide, FrontSide, MeshLambertMaterial, ShaderChunk, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { plantLight, seasonLook, windSway } from '../../sky/materials.ts';
 import { twigTexture } from './textures.ts';
 import { seeThrough, type SeeHow } from '../seeThrough.ts';
@@ -21,7 +21,7 @@ export function vegetationMaterial(o: Opts = {}) {
         color: o.color ?? '#ffffff',
         map: o.map ?? null,
         alphaTest: o.alphaTest ?? 0,
-        side: o.doubleSided ? DoubleSide : undefined,
+        side: o.doubleSided ? DoubleSide : FrontSide,
         vertexColors: true,
     });
     const ambient = o.ambient ?? 0.55, trans = o.translucency ?? 0;

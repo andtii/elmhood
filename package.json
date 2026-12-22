@@ -39,6 +39,7 @@
     "check:scope": "node tools/scripts/check-scope.ts",
     "load": "node tools/scripts/load.ts",
     "perf": "node tools/scripts/perf.ts",
+    "browser:round": "node tools/scripts/browser-round.ts",
     "check:browser": "node tools/scripts/browser-check.ts",
     "pr:watch": "node tools/scripts/pr-watch.ts",
     "release": "node tools/scripts/release.ts",
