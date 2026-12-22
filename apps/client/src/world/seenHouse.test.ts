@@ -209,6 +209,20 @@ describe('the garden before it', () => {
         expect(at).toBeGreaterThan(16);
         expect(at).toBeLessThanOrEqual(22);
     });
+    it('has along the side street of a corner what was seen on that side, as it has beside a neighbour', () => {
+        const side = { edge: 's', kind: 'residential', width: 6, pts: [[25, -90], [25, 26]] as XZ[], surface: 'asphalt' };
+        const hedges = (garden: TileLook['garden']) => { const t = tile(seen({ garden })); return planGardens({ ...t, roads: [...t.roads, side] })[0]!.fences.filter((f) => f.kind === 'hedge').flatMap((f) => f.pts); };
+        const [out, far] = [hedges({ street: [{ open: true, m: 1 }], right: { hedge: 1.5 } }), hedges({ street: [{ open: true, m: 1 }] })];
+        // along the house's east side, behind that street's verge, on to the street before the house, and not along this one
+        expect(out.length).toBeGreaterThan(1);
+        expect(out.every(([x]) => x! > 18 && x! < 22)).toBe(true);
+        expect(Math.max(...out.map(([, z]) => z!)) - Math.min(...out.map(([, z]) => z!))).toBeGreaterThan(12);
+        expect(far).toEqual([]);
+        // and behind that street's pavement, where it has one
+        const t = tile(seen({ garden: { street: [{ open: true, m: 1 }], right: { hedge: 1.5 } } })), walked = { ...side, sidewalk: 'both' as const }, paved = planGardens({ ...t, roads: [...t.roads, walked] })[0]!.fences.flatMap((f) => f.pts);
+        expect(paved.length).toBeGreaterThan(1);
+        expect(Math.max(...paved.map(([x]) => x!))).toBeLessThan(20);
+    });
     it('begins at a turning circle where the street ends in one', () => {
         const t = tile(seen({ garden: { street: [{ wall: 0.4, colour: '#8d8a80', m: 1 }] } })), round = Array.from({ length: 24 }, (_, i): XZ => [8 + 6 * Math.cos((i * Math.PI) / 12), 26 + 6 * Math.sin((i * Math.PI) / 12)]);
         const at = (g: GenTile) => planGardens(g)[0]!.fences.filter((f) => f.laid && f.pts.every((p) => Math.abs(p[0] - 8) < 3.5)).flatMap((f) => f.pts.map((p) => p[1]));
