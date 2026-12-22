@@ -49,7 +49,7 @@ export const looks: HouseLooks = {
   w1409339890: { ...VILLA, wall: '#b4512f', roof: '#2e2c2e', plinth: 0.65,
     openings: { front: [{ at: 2.4, w: 2.9, h: 1.9, y: -0.7, kind: 'gate', colour: '#22221f' }, { at: 1.9, w: 1.35, h: 1.2, y: 1.6 }, { at: 4.4, w: 0.7, h: 0.6, y: 2.2 }, { at: 6.1, w: 0.7, h: 0.6, y: 2.2 }, { at: 7.9, w: 1.1, h: 2.1, kind: 'door', colour: '#85888d', main: true }, { at: 10.8, w: 2.5, h: 1.6, y: 1.2, panes: 2 }],
       right: [{ at: -2.5, w: 0.9, h: 1.4, y: 1.1 }] },
-    garden: { street: [{ drive: 'asphalt', m: 5 }, { wall: 0.85, colour: '#85837c', m: 17 }], plants: [[5, 1.5, 'bush', 2], [10, 6, 'bush', 1.7], [5, 6.5, 'bush', 1.2], [12, 6.5, 'bush', 1.2], [-6, 2, 'leafy', 5]] } },
+    garden: { street: [{ drive: 'asphalt', m: 5 }, { wall: 0.85, colour: '#85837c', m: 17 }], walk: 'gravel', plants: [[5, 1.5, 'bush', 2], [10, 6, 'bush', 1.7], [5, 6.5, 'bush', 1.2], [12, 6.5, 'bush', 1.2], [-6, 2, 'leafy', 5]] } },
   w1409339889: { ...VILLA, wall: '#e9e8e3', roof: '#8f9396', plinth: 0.7, windows: 'cross', chimneys: 0,
     openings: { front: [{ at: 1.9, w: 1.4, h: 1.25, y: 1.55 }, { at: 4.4, w: 1.4, h: 1.25, y: 1.55 }], front2: [{ at: 1.4, w: 0.95, h: 2.1, y: 0.7, kind: 'door', colour: '#e9e8e3' }, { at: 4.8, w: 1.3, h: 1.25, y: 1.5 }], left: [{ at: -1.6, w: 0.95, h: 2.1, kind: 'door', colour: '#e9e8e3', main: true }] },
     garden: { street: [{ drive: 'gravel', m: 4 }, { fence: 1.1, colour: '#8b857b', m: 2 }, { wall: 0.8, colour: '#9a8b78', behind: 2.6, m: 14 }], left: { hedge: 2 } } },
