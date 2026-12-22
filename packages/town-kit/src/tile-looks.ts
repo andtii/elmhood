@@ -2,7 +2,7 @@
 // line a house, instead of a building.tsx each. Applied where the tile's data is loaded, before
 // refineBuildings (house-look.ts), so the drawing, the gardens, the colliders and the far view all
 // agree. What a line doesn't give stays as the building's id makes it. Pure, tested.
-import type { GenBuilding, GenTile, SeenBalcony, SeenDormer, SeenSides, SeenSolar } from './types.ts';
+import type { CarportWall, GenBuilding, GenTile, SeenBalcony, SeenDormer, SeenSides, SeenSolar } from './types.ts';
 import { sampleGrid } from '../../protocol/src/gridHeight.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
@@ -85,9 +85,9 @@ export type TileLook = {
   /** a carport the outline lacks, at that end of the house as seen from the street (left out where something stands there), or
    *  the outline's own wing towards the street, open instead of a garage ('wing') */
   carport?: 'left' | 'right' | 'wing';
-  /** which sides of the carport have a wall of boards, as seen from the street, in the colour of `wall`: of one beside the house, or of a
-   *  building that is one (`plain: 'carport'`; needs `front`) */
-  carportWalls?: readonly ('left' | 'right' | 'back')[];
+  /** which sides of the carport have a wall of boards, as seen from the street, in the colour of `wall`, up to the roof or `h` metres high: of one
+   *  beside the house, or of a building that is one (`plain: 'carport'`; needs `front`), which may have one in front too */
+  carportWalls?: readonly CarportWall[];
   /** painted boards over the ground floor's brick or render, '#rrggbb': the upper storey of a house of two, and the gables
    *  (only the gables: `gable`) */
   upper?: string;
