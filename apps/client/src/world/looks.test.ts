@@ -272,6 +272,7 @@ describe('looks', () => {
             for (const [bid, l] of Object.entries(looks)) {
                 expect(ids.has(bid), `${id}/looks.ts: ${bid} is not in the tile`).toBe(true);
                 expect(existsSync(`${TILES}/${id}/buildings/${bid}/building.tsx`), `${id}/looks.ts: ${bid} has a building.tsx`).toBe(false);
+                if (l.each) expect([l.each.length, l.front === undefined], `${id}/looks.ts: ${bid} says of each of its homes, so how many and which way they face`).toEqual([l.homes, false]);
                 if (l.homes === undefined || l.wall !== undefined) expect(l.wall, `${id}/looks.ts: ${bid}`).toMatch(/^#[0-9a-f]{6}$/i);
             }
         }

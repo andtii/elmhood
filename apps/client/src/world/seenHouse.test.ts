@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { segDist } from '../../../../packages/protocol/src/segment.ts';
@@ -233,13 +233,13 @@ describe('every committed line', () => {
     it('names walls the house has, has a door, and its openings are in their walls', async () => {
         const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
         for (const id of readdirSync(root)) {
-            const looks = (await lookLoaders.get(id)?.()) as HouseLooks | undefined, said = Object.entries(looks ?? {}).filter(([, l]) => l.openings);
+            const looks = (await lookLoaders.get(id)?.()) as HouseLooks | undefined, said = Object.entries(looks ?? {}).filter(([, l]) => l.openings || l.each?.some((e) => e.openings));
             if (!said.length) continue;
-            const t = (await import(/* @vite-ignore */ `${root}/${id}/tile.gen.json`)) as GenTile, all = applyLooks(t.buildings, looks, t.terrain[0]);
-            for (const [w, l] of said) {
-                const b = all.find((q) => q.id === w)!, named = namedWalls(b, wallsOf(new MeshBuilder(), b)), placed = placeOpenings(new MeshBuilder(), b);
+            const t = (await import(/* @vite-ignore */ `${root}/${id}/tile.gen.json`)) as GenTile, all = splitRows(applyLooks(t.buildings, looks, t.terrain[0]));
+            for (const [w, l] of said) for (const b of all.filter((q) => q.openings && q.id.split('~')[0] === w)) {
+                const named = namedWalls(b, wallsOf(new MeshBuilder(), b)), placed = placeOpenings(new MeshBuilder(), b);
                 if (l.front === undefined) bad.push(`${id} ${w}: openings without a front`);
-                for (const k of Object.keys(l.openings!)) if (!named[k as keyof typeof named]) bad.push(`${id} ${w}: no wall ${k}`);
+                for (const k of Object.keys(b.openings!)) if (!named[k as keyof typeof named]) bad.push(`${id} ${w}: no wall ${k}`);
                 if (!mainDoor(b, placed)) bad.push(`${id} ${w}: no door`);
                 for (const p of placed) if (p.a - p.o.w / 2 < 0 || p.a + p.o.w / 2 > p.wall.L) bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} is wider than its wall (${p.wall.L.toFixed(1)} m)`);
                 // (a pair in the gable stands under its slope)

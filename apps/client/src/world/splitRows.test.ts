@@ -101,6 +101,17 @@ describe('a line in looks.ts', () => {
         expect(b!.footprint).toEqual(one('+1_-4', 'w1409241344').footprint);
     });
 
+    it('says what each home has of its own, from the left as seen from the street', () => {
+        const doors = ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666'], each = doors.map((door, i) => (i === 3 ? { door, wall: '#ffffff' } : { door }));
+        const row = (front: number) => splitRows(applyLooks([one('+1_-4', 'w1409241344')], { w1409241344: { homes: 6, wall: '#b06a48', front, each } })), east = row(103), west = row(283);
+        // (the row runs north to south: with its front to the east its left end is the southern one)
+        const south = [...east].sort((a, b) => b.obb.cz - a.obb.cz);
+        expect(south.map((h) => h.doorColour)).toEqual(doors);
+        expect(south.map((h) => h.colour)).toEqual(doors.map((_, i) => (i === 3 ? '#ffffff' : '#b06a48')));
+        expect([...west].sort((a, b) => a.obb.cz - b.obb.cz).map((h) => h.doorColour)).toEqual(doors);
+        expect(east.every((h) => !('each' in h))).toBe(true);
+    });
+
     it('may say nothing of the colour', () => {
         const homes = said('+1_-4', 'w1409241344', 6);
         expect(homes.every((h) => h.colour === undefined && !('homes' in h))).toBe(true);

@@ -2,6 +2,7 @@
 import type { Openings } from './seen-walls.ts';
 import type { HomeYard } from './villa-yards.ts';
 import type { SeenGarden } from './looks-garden.ts';
+import type { HomeLook } from './tile-looks.ts';
 
 export type XZ = [number, number];
 
@@ -20,6 +21,8 @@ export type GenBuilding = {
   row?: string;
   /** how many homes the outline is, as seen (looks.ts): split-rows.ts cuts it into them; 1: it is one */
   homes?: number;
+  /** what each of them has of its own (looks.ts), from the left as seen from the street: split-rows.ts puts it on them */
+  each?: readonly HomeLook[];
   /** a home cut out of one outline: the part of it that goes on along the row, from v0 to v1 across (in obb's frame), and
    *  whether the next home's goes on just as it does at either end. The main roof lies over it, unbroken from home to home */
   rowBody?: { v0: number; v1: number; on: [boolean, boolean]; /** how deep the row's homes are, most of them: the roof's height goes by it, one ridge for all */ deep: number };

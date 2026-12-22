@@ -160,7 +160,7 @@ const homesOf = (ids: readonly string[]): Home[] => ids.flatMap((tile) => {
     const { t, hand, looks } = tileOf(tile)!;
     return t.buildings.filter(isVilla).map((b) => {
         const id = b.id.split('~')[0]!, l = looks?.[id];
-        return { id: b.id, tile, x: b.obb.cx, z: b.obb.cz, address: b.address, hand: hand.has(id), line: !!l, openings: !!l?.openings, garden: !!l?.garden };
+        return { id: b.id, tile, x: b.obb.cx, z: b.obb.cz, address: b.address, hand: hand.has(id), line: !!l, openings: !!b.openings, garden: !!b.garden };
     });
 });
 function printStreets(list: readonly StreetLeft[], top: number) {
@@ -182,7 +182,7 @@ function printAlike(ids: readonly string[]) {
         for (const b of t.buildings) {
             if (!isVilla(b) || hand.has(b.id)) continue;
             const l = looks?.[b.id.split('~')[0]!], k = houseLook(b), at = { x: b.obb.cx, z: b.obb.cz, row: b.row };
-            if (l) seen.push({ ...at, traits: { roof: l.roof && family(l.roof, true), wall: l.wall && family(l.wall), make: l.walls, porch: l.porch, windows: l.windows, garage: l.garage === undefined ? undefined : l.garage ? 'yes' : 'no', ...(l.garden && gardenTraits(l.garden)) } });
+            if (l) seen.push({ ...at, traits: { roof: l.roof && family(l.roof, true), wall: l.wall && family(l.wall), make: l.walls, porch: l.porch, windows: l.windows, garage: l.garage === undefined ? undefined : l.garage ? 'yes' : 'no', ...(b.garden && gardenTraits(b.garden)) } });
             else if (!b.row) made.push({ ...at, traits: { roof: family(`#${k.roof.getHexString()}`, true), wall: family(`#${k.wall.getHexString()}`), make: b.walls, porch: b.porch, windows: b.windows, garage: b.garageDoor ? 'yes' : 'no', ...yardTraits(b) } });
         }
     }

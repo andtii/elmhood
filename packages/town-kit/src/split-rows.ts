@@ -5,6 +5,7 @@
 // looks.ts says how many there are (`homes`; 1: it is one). Together the homes have the outline's own
 // ground, so whatever reads the outline (walks, cars, the server) still fits. Pure, tested.
 import { r2 } from '../../protocol/src/num.ts';
+import { applyLooks } from './tile-looks.ts';
 import type { GenBuilding, XZ } from './types.ts';
 
 /** How wide a home in a row is, wall to wall along it (m). */
@@ -175,7 +176,7 @@ function through(ring: readonly XZ[], ax: Axis): [number, number] {
 
 /** The homes of `b` as buildings of their own. The first keeps the outline's id, the others are `<id>~2`, `<id>~3` … along the row. */
 function asHomes(b: GenBuilding, rings: XZ[][]): GenBuilding[] {
-  const ax = axisOf(b.footprint), angle = Math.atan2(ax.uz, ax.ux), { homes: _, ...rest } = b;
+  const ax = axisOf(b.footprint), angle = Math.atan2(ax.uz, ax.ux), { homes: _, each, ...rest } = b;
   const parts = rings.map((footprint, i): GenBuilding => {
     const us = footprint.map(([x, z]) => x * ax.ux + z * ax.uz), vs = footprint.map(([x, z]) => -x * ax.uz + z * ax.ux);
     const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs), u = (u0 + u1) / 2, v = (v0 + v1) / 2, A = Math.abs(area(footprint));
@@ -208,7 +209,10 @@ function asHomes(b: GenBuilding, rings: XZ[][]): GenBuilding[] {
   if (b.heightSource === 'default') {
     for (const p of parts) { p.levels = 1; if (!b.roofSeen) p.roof = { shape: 'gabled', height: r2(Math.min(12, deep) * 0.24), ridge: angle }; }
   }
-  return parts;
+  if (!each) return parts;
+  // (from the left as seen from the street: to the right of who looks at the front)
+  const t = ((b.front ?? 0) * Math.PI) / 180, back = ax.ux * -Math.cos(t) - ax.uz * Math.sin(t) < 0, n = parts.length;
+  return parts.map((p, i) => { const own = each[back ? n - 1 - i : i]; return own ? applyLooks([p], { [p.id]: own })[0]! : p; });
 }
 
 /** A tile's buildings with every outline that is several homes given as those homes. `whole`: never cut (hand-made, or with a shop or another place in it). */
