@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { XZ } from '@elmhood/town-kit';
 import type { Info } from './carriageway.ts';
 import { Field } from './field.ts';
-import { kindFields } from './kinds.ts';
+import { kindFields, type KindInput } from './kinds.ts';
 import { mergedTriangles } from './merge.ts';
 
-const STONE = 2, ASPHALT = 0;
+const STONE = 2, GRAVEL = 1, ASPHALT = 0;
 /** A street 5 m wide along z in two parts that meet at (25, 25), and an asphalt lane out of it there, towards +x. */
 const road = (i: number, way: string, cls: number, pts: XZ[], kind = 'living_street') => ({ r: { edge: `${way}:${i}`, kind, width: 5, pts }, i, way, cls }) as unknown as Info;
 const drive = [
@@ -14,12 +14,12 @@ const drive = [
 ];
 
 
-function laid(list = drive, more?: (f: Field) => void) {
+function laid(list = drive, more?: (f: Field) => void, lots: KindInput['lots'] = [], strips: KindInput['strips'] = []) {
     const compat = (a: number, b: number) => (list[a]?.way ?? '') === (list[b]?.way ?? '');
     const f = new Field(0, 0, 50, compat, 3);
     for (const d of list) f.stampBand(d.r.pts, -2.5, 2.5, d.i, 'round', 'round');
     more?.(f);
-    const finer = kindFields(f, { drive: list, compat, lots: [], strips: [], fillet: 3 });
+    const finer = kindFields(f, { drive: list, compat, lots, strips, fillet: 3 });
     const ts: { p: XZ[]; kind: number }[] = [];
     mergedTriangles(f, { cells: 5, whole: -1, rim: 1, finer, kind: (o) => (o < 0 ? 0 : list[o]!.cls) }, (a, b, c, kind) => ts.push({ p: [a, b, c], kind }));
     const at = (x: number, z: number) => ts.filter(({ p }) => {
@@ -63,6 +63,20 @@ describe('kindFields', () => {
             expect(n, `${x}, ${z}: ${v}`).toBe(v < 0 ? 1 : 0);
         }
         expect(seen).toBeGreaterThan(400);
+    });
+    it('lays a yard of gravel beside an asphalt street, each to its own edge', () => {
+        // a street along z, 5 m wide, and a yard from its edge
+        const yard: XZ[] = [[27.5, 10], [40, 10], [40, 40], [27.5, 40]];
+        const { at } = laid([road(0, 'street', ASPHALT, [[25, -5], [25, 55]])], (f) => f.stampPolygon(yard, undefined, 1), [{ ring: yard, cls: GRAVEL }]);
+        for (let z = 13.13; z < 37; z += 0.71) {
+            for (const x of [23.41, 25.13, 26.87]) expect(at(x, z), `${x}, ${z}`).toEqual([ASPHALT]);
+            for (const x of [28.13, 33.41, 39.37]) expect(at(x, z), `${x}, ${z}`).toEqual([GRAVEL]);
+        }
+    });
+    it('lays gravel that was seen over the paving worked out for the street', () => {
+        const yard: XZ[] = [[27.5, 10], [40, 10], [40, 40], [27.5, 40]];
+        const { at } = laid([road(0, 'street', ASPHALT, [[25, -5], [25, 55]])], (f) => f.stampPolygon(yard, undefined, 1), [{ ring: yard, cls: GRAVEL }], [{ ring: [[27.5, 5], [34, 5], [34, 45], [27.5, 45]], cls: ASPHALT, owner: 0 }]);
+        for (let z = 13.13; z < 37; z += 0.71) for (const x of [29.13, 33.41, 38.37]) expect(at(x, z), `${x}, ${z}`).toEqual([GRAVEL]);
     });
     it('is not worked out where all is one kind', () => {
         expect(laid(drive.slice(0, 2)).finer).toBeUndefined();

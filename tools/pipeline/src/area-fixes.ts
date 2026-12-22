@@ -11,13 +11,13 @@ import { HALLANDSVAGEN, HALLANDSVAGEN_LAMPS, HALLANDSVAGEN_RAILS } from './halla
 
 export type AreaFix = {
   id: string;
-  /** bus_station / parking: asphalt, kerbed; paved: a raised island at pavement height;
+  /** bus_station / parking: a yard, kerbed; paved: a raised island at pavement height;
    *  verge: grass, where the map has the yard of a works or a shop */
   kind: 'bus_station' | 'parking' | 'paved' | 'verge';
   ring: XZ[];
   holes?: XZ[][];
-  /** paved: cobbled, asphalt, reddish slabs or a carpet of stonecrop, not grey slabs */
-  surface?: 'sett' | 'asphalt' | 'red' | 'sedum';
+  /** paved: cobbled, asphalt, reddish slabs or a carpet of stonecrop, not grey slabs; bus_station, parking: gravel, not asphalt */
+  surface?: 'sett' | 'asphalt' | 'red' | 'sedum' | 'gravel';
   /** paved: a traffic island, cut out of the asphalt of the roads round it; or the cobbled ring round a
    *  roundabout's island (ring and hole, corner for corner), a little above the asphalt; or a kerbed
    *  strip too narrow to cut out, on the asphalt (its one side's points, then the other's back again) */
@@ -75,6 +75,15 @@ export const AREA_FIXES: AreaFix[] = [
     id: 'fix:sodra-esplanaden-forecourt', kind: 'bus_station', seen: 'Street View, Södra Esplanaden (looked at in December 2026): open asphalt, no grass',
     ring: [[42.4, 687.4], [58, 690.3], [57.8, 692.2], [53.9, 709.3], [51.2, 720.5], [36.3, 719.3]],
   },
+  ...yards(),
+  {
+    // the lawns round IKEA's small roundabout, out to the drives, the car parks and the mown grass the map has: what is
+    // asphalt lies over them. Not south-east of it, where they build
+    id: 'fix:ikea-roundabout-lawns', kind: 'verge', seen: 'Street View, the roundabout and the flags (May 2026): mown grass from half a metre outside the asphalt, no kerb',
+    ring: [[1341.5, 176], [1355.3, 175], [1364, 172.6], [1371.3, 168.5], [1375.6, 168], [1381.2, 175], [1392.4, 176], [1400, 171.5], [1404, 164], [1407, 149.5],
+      [1412, 149], [1430, 150.6], [1438, 154], [1441, 162], [1439.4, 184], [1438.4, 198.4], [1426.6, 203], [1420.3, 212], [1413, 224], [1408, 230],
+      [1383.5, 217], [1360, 239], [1347, 244], [1342.7, 235.1], [1338, 230], [1341, 216.5], [1347, 211], [1349.3, 197.6], [1347.5, 192.7], [1339, 190]],
+  },
   {
     // between Torngatan and the drive beside it OSM has only some of the bays
     id: 'fix:torngatan-bays', kind: 'bus_station', seen: 'Street View, Torngatan (May 2026): asphalt with bays up to the drive, a strip of rough grass 1.5 to 2 m wide by the street',
@@ -83,6 +92,20 @@ export const AREA_FIXES: AreaFix[] = [
   },
   { id: 'fix:bus-island-b', kind: 'paved', ring: [[64, 13.3], [58.9, 30.7], [54.7, 44.5], [57.6, 45.3], [61.8, 31.5], [66.9, 14.1]], seen: SEEN },
 ];
+
+/** The yards of the flats and garages along Södra Esplanaden and Björnstigen, which OSM has only the drives to. */
+function yards(): AreaFix[] {
+  const yard = (id: string, seen: string, ring: XZ[], surface?: 'gravel'): AreaFix => ({ id: `fix:yard-${id}`, kind: 'bus_station', ...(surface ? { surface } : {}), ring, seen: `Street View, ${seen}` });
+  return [
+    yard('carports', 'Södra Esplanaden (May 2026): asphalt some 10 m from the carports to a low rail, then grass', [[57.7, 495.8], [67.4, 497.4], [61.7, 531.7], [51.9, 530.4]]),
+    yard('gardesgatan', 'Gärdesgatan (May 2026): asphalt from three garage doors in the gable to the street', [[135.2, 720.8], [147.4, 723.4], [151.4, 731.3], [150.2, 736.9], [132.5, 733.1]]),
+    yard('tallgatan', 'Tallgatan: dark gravel from the wall to the pavement, where cars park', [[93, 641.2], [94.1, 635.9], [125.1, 642], [124, 648]], 'gravel'),
+    yard('esplanaden', 'Södra Esplanaden: asphalt from the garage doors to the pavement, bays on north of them', [[86.9, 677.7], [84.8, 687.5], [71, 684.5], [67.8, 683.8], [69, 675.6], [72, 676.2], [73.2, 666], [80.5, 667], [79.6, 676.1]]),
+    yard('bjornstigen', 'Björnstigen (June 2011): pale gravel from the gable to the street', [[16.8, 617.4], [14.4, 629], [6.6, 627.4], [9.4, 615.8]], 'gravel'),
+    yard('garages', 'Södra Esplanaden (May 2026): asphalt from four garage doors to the street', [[46.2, 623.2], [43.8, 635.4], [59.6, 638], [65, 637.6], [65.5, 625.6], [60.4, 624.2], [48.6, 621.4]]),
+    yard('between', 'Södra Esplanaden (May 2026): asphalt some 10 m wide between the houses, from the pavement to behind them', [[79, 559.6], [106, 560.4], [105.6, 568.8], [92.4, 568.6], [78.4, 568], [78.5, 566.4], [75, 566.3], [75.3, 560.6], [79, 560.8]]),
+  ];
+}
 
 /** IKEAgatan on both sides of Hallandsvägen's bridge: the paving before the offices, the yard along the bridge, and the asphalt
  *  before the hall north of it, whose beds are the tile's. The offices' and the hall's walls are OSM's. */
@@ -209,6 +232,11 @@ export const BARRIER_FIXES: BarrierFix[] = [
   { id: 'fix:coop-fence-n', kind: 'fence', h: 0.9, colour: '#7a2a22', seen: COOP_FENCE, pts: [[176.6, -159.5], [175.6, -154.6]] },
   { id: 'fix:coop-fence-s', kind: 'fence', h: 0.9, colour: '#7a2a22', seen: COOP_FENCE, pts: [[173.4, -147], [172, -140.2]] },
   ...HALLANDSVAGEN_RAILS,
+  {
+    id: 'fix:carports-rail', kind: 'fence', h: 0.5, colour: '#8d8476',
+    seen: 'Street View, Södra Esplanaden (May 2026): a low timber rail at the noses of the cars before the carports',
+    pts: [[67.8, 497.8], [62.8, 527.5]],
+  },
   {
     // Röde Stugan's front garden on Knutsgatan: bushes either side of the path to the door
     id: 'fix:rode-stugan-bushes-n', kind: 'hedge', h: 1.4,
