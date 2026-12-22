@@ -41,6 +41,9 @@ export class Pictures {
         this.changed();
     }
 
+    /** Some are still on their way. */
+    get waiting(): boolean { return this.coming > 0; }
+
     /** Lets go of them all; those on their way are not told of. */
     clear() { clearTimeout(this.timer); this.timer = undefined; this.had.clear(); this.coming = 0; this.news = false; }
 }
