@@ -185,6 +185,20 @@ describe('gardens', () => {
         });
         expect(bad).toEqual([]);
     });
+    it('along a border there is one fence or hedge, not one from each side', () => {
+        const bad: string[] = [];
+        tiles.forEach((t, i) => {
+            const all = gardens[i]!.flatMap((g) => g.fences.map((f) => ({ id: g.id, pts: f.pts })));
+            for (const f of all) for (const o of all) if (f.id < o.id) {
+                const [p, q] = f.pts, l = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.ceil(l / 0.25);
+                if (distToLine([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], o.pts) > l / 2 + 2) continue;
+                let n = 0;
+                for (let k = 0; k <= m; k++) if (distToLine([p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m], o.pts) < 1.1) n++;
+                if (n * 0.25 > 3) bad.push(`${t.id} ${f.id} ${o.id}`);
+            }
+        });
+        expect(bad).toEqual([]);
+    });
     it('a hand-made building has none', () => {
         const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;
         expect(planGardens(tiles[i], (b) => b === id).some((g) => g.id === id)).toBe(false);
