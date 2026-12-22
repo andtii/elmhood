@@ -3,6 +3,7 @@
 // riding), the picker by the rack (zone D: three cards with what each kind is good at), and the
 // trick banner (zone B: the trick, the combo, its worth, the balance on a rail).
 import { component } from 'sigx';
+import { where } from '../hud/Corner.tsx';
 import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
@@ -13,6 +14,7 @@ import { designOf } from './model.ts';
 import { boardKindOf } from './parks.ts';
 import { BOARDS, BOARD_KINDS, type BoardKind } from './kinds.ts';
 import { boardPress, boardUi } from './ui.ts';
+import { GRIND, TIERS } from './run.ts';
 import './board.css';
 
 const TEXT = { pick: 'Välj bräda', take: 'Ta brädan', ride: 'Åk', back: 'Ställ tillbaka', off: 'Kliv av' } as const;
@@ -59,6 +61,12 @@ export const BoardPicker = component((ctx) => {
     };
     const key = (e: KeyboardEvent) => {
         if (!isOpen('board')) return;
+        if (e.code === 'Digit5' && boardUi.school && available(boardUi.selected, boardUi.design)) {
+            boardPress.timed = true;
+            boardPress.pick = boardUi.selected;
+            e.preventDefault();
+            return;
+        }
         const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code), shown = shownKinds();
         if (n >= 0 && n < shown.length) {
             select(shown[n]!);
@@ -83,7 +91,15 @@ export const BoardPicker = component((ctx) => {
                 <div class="board-prints">{PRINTS.map((p, i) => <button aria-label={p.name} aria-pressed={chosen === i} onClick={() => { boardUi.design = i; }} style={{ background: `linear-gradient(120deg, ${p.paint} 42%, ${p.light} 42% 55%, ${p.ink} 55%)` }}>{chosen === i && <span aria-hidden="true">✓</span>}</button>)}</div>
                 <p>{b.blurb}</p>
                 <div class="board-figures">{b.stats.slice(0, 3).map(([label, , note]) => <span>{label}<b>{note}</b></span>)}</div>
-                <button class={`board-card board-${k}`} disabled={!available(k, chosen)} onClick={() => { boardPress.pick = k; }}>{available(k, chosen) ? 'Åk med ' + b.name.toLowerCase() : 'Utlånad'}</button>
+                <div class="board-start">
+                    <button class={`board-card board-${k}`} disabled={!available(k, chosen)} onClick={() => { boardPress.pick = k; }}>{available(k, chosen) ? 'Åk med ' + b.name.toLowerCase() : 'Utlånad'}</button>
+                    {boardUi.school && <button class="board-run" disabled={!available(k, chosen)} onClick={() => { boardPress.timed = true; boardPress.pick = k; }}>{!TOUCH && '5 · '}Åk 2 min</button>}
+                </div>
+                {boardUi.school && <div class="board-goals">
+                    <b>Parkåk · Bästa {boardUi.runBest} p</b>
+                    <div>{TIERS.join(' / ')} p · Grind {GRIND} m</div>
+                    Hoppa över hela boxen. Ta tre granar vid räcket, trappan och norra rampen.
+                </div>}
                 <div class="board-keys">{TOUCH ? 'Håll Hoppa och släpp för högre hopp' : (k === 'bmx' ? 'W trampa' : 'W skjut på') + ' · Mellanslag hoppa · ' + (b.flips ? 'F flip · ' : '') + 'Håll G för grepp eller manual · Styr för att variera'}</div>
             </section>
         );
@@ -93,17 +109,28 @@ export const BoardPicker = component((ctx) => {
 /** The trick banner: the latest trick for a moment, the combo while it lasts, its worth after. */
 export const TrickBanner = component((ctx) => {
     const ui = ctx.signal({ now: performance.now() });
-    const timer = window.setInterval(() => { if (boardUi.riding || ui.now - boardUi.totalAt < 4000) ui.now = performance.now(); }, 120);
+    const timer = window.setInterval(() => { if (boardUi.riding || ui.now < boardUi.resultUntil || ui.now - boardUi.totalAt < 4000) ui.now = performance.now(); }, 120);
     ctx.onUnmounted(() => clearInterval(timer));
     return () => {
         const move = boardUi.riding ? boardUi.move : '';
         const active = boardUi.riding && boardUi.mult > 0;
         const bail = !move && boardUi.riding && boardUi.trick === 'Aj!' && ui.now - boardUi.bailAt < 950;
         const ended = !move && !active && !bail && ui.now - boardUi.totalAt < 2200 && boardUi.totalAt >= boardUi.trickAt ? boardUi.total : 0;
-        if (!active && !move && !ended && !boardUi.grinding && !bail) return null;
+        const result = ui.now < boardUi.resultUntil && !isOpen('board');
+        const timed = boardUi.timed || result;
+        const spot = boardUi.riding && ui.now < boardUi.spotUntil && !timed && !bail ? boardUi.spot : '';
+        if (!spot && !timed && !active && !move && !ended && !boardUi.grinding && !bail) return null;
         const full = boardUi.special >= 1;
         return (
             <div class={`board-banner${bail ? ' bail' : ''}${full ? ' charged' : ''}`}>
+                {timed && <div class="board-time">
+                    <div><strong>{result ? 'Slut' : boardUi.seconds ? boardUi.seconds + ' s' : 'Landa!'}</strong>
+                    {boardUi.runPoints} p
+                    <strong>{result ? 'Bäst ' + boardUi.runBest : 'Mål ' + (TIERS.find(v => v > boardUi.runPoints) ?? '✓')}</strong></div>
+                    <div><span>Granar {[1, 2, 4].filter(bit => bit & boardUi.marks).length}/3</span>
+                    <span>{boardUi.gap ? '✓ ' : ''}Box</span><span>{boardUi.long ? '✓ ' : ''}Grind {GRIND} m</span></div>
+                </div>}
+                {spot && <span class="board-spot">{spot}{where.text && ' · ' + where.text}</span>}
                 {bail && <b>Aj!</b>}
                 {ended > 0 && <b>Kombo {ended}{boardUi.record && <small>Nytt rekord!</small>}</b>}
                 {move && !active && <b>{move}</b>}

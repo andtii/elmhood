@@ -123,7 +123,7 @@ import { SKATE, SKATE_FAST, skateGlide } from '../skating/rink.ts';
 import { glide, speedFor } from '../elljus/track.ts';
 import { Skater } from '../skateboard/skater.ts';
 import { designOf } from '../skateboard/model.ts';
-import { boardKindOf } from '../skateboard/parks.ts';
+import { boardKindOf, making as parkBuild, parkAt } from '../skateboard/parks.ts';
 import { boardPress, boardUi, type BoardPrompt } from '../skateboard/ui.ts';
 import { BOARDS, type BoardKind } from '../skateboard/kinds.ts';
 import { isAfoot } from './afoot.ts';
@@ -202,6 +202,7 @@ export const Player = component((ctx) => {
     const stick = { ahead: 0, aim: 0, pull: false };
     // on a board (skateboard/): a skateboard, a longboard or a kick scooter from a park's rack
     const sk = new Skater();
+    let parkVersion = 0;
     // on a trampoline (trampoline/)
     const tramp = new Jumper(), bounceIn = { press: false, held: false, trick: null as Trick | null };
     let calm = 0, matY = 0;
@@ -323,6 +324,7 @@ export const Player = component((ctx) => {
         const { x, y, z } = b.curr, loose = sk.looseNear(x, y, z);
         if (loose) { if (hands.held) hands.release(hands.held); sk.takeBoard(b, loose.id, loose, avatar, me.yaw); aim = prevYaw = me.yaw; steering = false; return true; }
         if (sk.rackNear(x, z)) {
+            boardUi.school = sk.schoolRack(x, z);
             const first = sk.choices(x, z)[0];
             boardUi.selected = first ? boardKindOf(first) : sk.kindsNear(x, z)[0] ?? 'skate';
             boardUi.design = first ? designOf(first) : 0;
@@ -338,6 +340,7 @@ export const Player = component((ctx) => {
         if (!at) return;
         if (hands.held) hands.release(hands.held);
         sk.takeBoard(b, at, { x: b.curr.x, y: b.curr.y, z: b.curr.z }, avatar, me.yaw);   // the board comes to us
+        if (boardPress.timed && sk.schoolRack(b.curr.x, b.curr.z)) sk.startRun();
         aim = prevYaw = me.yaw; steering = false; turnLeft = 0;
     };
     /** What X (and R) offer for boards here. */
@@ -404,6 +407,13 @@ export const Player = component((ctx) => {
         const b = body!;
         // in a train or a bus the land isn't solid until somebody can touch it (physics/later.ts)
         solidLater.ride(onTrain() || !!aboardOf(), b.curr.x, b.curr.z, rideView.on);
+        // Joining at the rack can precede the streamed slab. Lift feet
+        // through a newly arrived floor once, before the next motor step.
+        if (parkVersion !== parkBuild.version) {
+            parkVersion = parkBuild.version;
+            const { x, y, z } = b.curr, floor = parkAt(x, z)?.y;
+            if (floor != null && y < floor && (afoot() || sk.on)) b.place(x, floor, z);
+        }
         // no jumping to addresses while a game is played (the server would refuse it too)
         if (travel.target && busy() && !travel.target.free) { travel.target = null; play.note = playing() ? 'Inga hopp under kurragömma' : 'Inga hopp under spelet'; openPanel('lekar'); return; }
         if (ride && (travel.target || busy())) getOff(b); // no bicycle comes along on a jump
@@ -556,12 +566,14 @@ export const Player = component((ctx) => {
             b.nMovers = movers.gather(b.curr.x, b.curr.z);
             b.turned = 0;
             prevYaw = sk.yaw;
+            const banked = sk.mode === 'bank';
             sk.tick(b, dt);
             aim += b.turned; prevYaw += b.turned;
             // turned round by itself (up a quarterpipe and back down): the aim turns with it, or
             // the rider would carve back towards where they came from
             const jump = wrapAngle(sk.yaw - prevYaw);
-            if (Math.abs(jump) > 1) aim = wrapAngle(aim + jump);
+            if (banked || sk.mode === 'bank') aim = sk.yaw;
+            else if (Math.abs(jump) > 1) aim = wrapAngle(aim + jump);
             me.yaw = sk.yaw;
             // a board doesn't go past the border: off it there
             if (pastBorder(b.curr.x, b.curr.z)) { sk.putDown(b, me.yaw, true); sayNoGround('border'); }
@@ -725,7 +737,7 @@ export const Player = component((ctx) => {
             lookIn = 0;
         }
         bikePress.pressed = false; glidePress.pressed = false; boardPress.pressed = false;
-        if (boardPress.pick) { pickBoard(b, boardPress.pick); boardPress.pick = ''; lookIn = 0; }
+        if (boardPress.pick) { pickBoard(b, boardPress.pick); boardPress.timed = false; boardPress.pick = ''; lookIn = 0; }
         if (boardPress.alt) { boardPress.alt = false; if (sk.carrying && !linbana.ride) sk.putDown(b, me.yaw, true); lookIn = 0; }
         lookIn -= dt;
         if (lookIn <= 0) { // five times a second: a bicycle here, a place for one?
@@ -814,7 +826,7 @@ export const Player = component((ctx) => {
         if (pilot.flight) { if (s) { aim = pilot.flight.yaw - s * GLIDE_STEER; steering = true; } else if (steering) { aim = pilot.flight.yaw; steering = false; } }
         else if (sledding.sled) aim = sledAim(aim - s * TURN * dt);
         else if (!ride && !sk.on) { if (!rideTurn(-s * TURN * dt, 0)) me.yaw -= s * TURN * dt; }
-        else if (sk.on && sk.balancing) { aim = sk.yaw; steering = false; }
+        else if (sk.on && (sk.balancing || sk.mode === 'bank')) { aim = sk.yaw; steering = false; }
         else if (s) { aim = (ride ? ride.yaw : sk.yaw) - s * STEER; steering = true; }
         else if (steering) { aim = ride ? ride.yaw : sk.yaw; steering = false; }
         sk.input.steer = s; sk.input.ahead = f;

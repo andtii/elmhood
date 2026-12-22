@@ -9,11 +9,11 @@ import { isOpen } from '../hud/panels.ts';
 import { SCHOOL } from './circuit.ts';
 import { boardUi } from './ui.ts';
 import { component } from 'sigx';
-import { Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion, Vector3 } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
 import { useTimedFrame } from '../meter/timing.ts';
-import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
+import { addLamps, lampHalos, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { me } from '../state.ts';
@@ -90,7 +90,7 @@ function build(p: Park, finish?: Finish): { m: MeshBuilder; lamps: Lamp[]; plane
         const fa = foot(ax, az), fb = foot(bx, bz);
         m.quad([ax, plane(ax, az), az], [bx, plane(bx, bz), bz], fb, fa, BANK_C, [nx * out, 1, nz * out]);
     }
-    finish?.banks(m, plane, RAMP, SIDE);
+    finish?.banks(m, plane, RAMP);
     // the quarterpipes: the curve in strips, its sides, the deck, the coping
     for (const q of p.quarters) {
         const y0 = plane(q.x, q.z), d = quarterDepth(q), deck = q.deck ?? 1.2, f = ahead(q.yaw), r = right(q.yaw);
@@ -183,7 +183,7 @@ function build(p: Park, finish?: Finish): { m: MeshBuilder; lamps: Lamp[]; plane
     return { m, lamps, plane };
 }
 
-type Made = { park: Park; group: Group; collider: number };
+type Made = { park: Park; group: Group; collider: number; cancel?: () => void };
 
 export const Skateparks = component((ctx) => {
     const root = new Group();
@@ -193,12 +193,20 @@ export const Skateparks = component((ctx) => {
     const made = new Map<string, Made>();
     let finish: Finish | undefined, waiting = false;
 
+    let trees: ReturnType<Finish['spruces']> | undefined, shown = -1;
     const drop = (d: Made) => {
+        if (d.park.id === SCHOOL) { trees?.mesh.dispose(); trees = undefined; shown = -1; }
         dropCollider(rapier.world, d.collider);
-        d.group.traverse((o) => { if (o instanceof Mesh) {
-                o.geometry.dispose();
-                if (o.material !== mat) { o.material.map?.dispose(); o.material.dispose(); }
-            } });
+        d.cancel?.();
+        d.group.traverse(o => {
+            if (o instanceof Mesh || o instanceof Points) o.geometry.dispose();
+            if (o instanceof Mesh && o.material instanceof MeshStandardMaterial && o.material !== mat) {
+                const image = o.material.map?.image;
+                if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
+                o.material.map?.dispose();
+                o.material.dispose();
+            }
+        });
         d.group.removeFromParent();
         removeLamps(`skate-${d.park.id}`);
         removeFloor(`skate-${d.park.id}`);
@@ -263,6 +271,17 @@ export const Skateparks = component((ctx) => {
     useTimedFrame('skatepark', (_s, dt) => {
         showroom(isOpen('board') ? true : null)?.update(boardUi.selected, boardUi.design, dt);
         skateSounds(dt);
+        if (boardUi.timed && !trees && finish) {
+            const site = built.get(SCHOOL);
+            if (site) {
+                trees = finish.spruces(site.park, (x, z) => site.slab(x, z)!);
+                made.get(SCHOOL)!.group.add(trees.mesh);
+            }
+        }
+        if (trees && shown !== (boardUi.timed ? boardUi.marks : -1)) {
+            shown = boardUi.timed ? boardUi.marks : -1;
+            trees.update(shown);
+        }
         since += dt;
         if (drawn !== bikes.version || since > 1) { drawn = bikes.version; since = 0; drawBoards(); }
         lookIn -= dt;
@@ -287,11 +306,15 @@ export const Skateparks = component((ctx) => {
             const tm = b.m.trimesh();
             const collider = world.createCollider(R.ColliderDesc.trimesh(tm.vertices, tm.indices)).handle;
             const geometry = b.m.geometry();
-            const surface = school && finish ? finish.poured(geometry, p, [CONCRETE, RAMP, LEDGE]) : mat;
-            const mesh = new Mesh(geometry, surface);
+            const mesh = new Mesh(geometry, mat);
+            const art = school ? finish : undefined;
+            const cancel = art?.surfaceFor(p, canvas => {
+                mesh.material = art.poured(geometry, p, [CONCRETE, RAMP, LEDGE, SIDE], canvas);
+            });
             mesh.receiveShadow = mesh.castShadow = true;
             const group = new Group();
             group.add(mesh);
+            if (school) group.add(lampHalos(b.lamps));
             root.add(group);
             addLamps(`skate-${p.id}`, b.lamps);
             const slab = (x: number, z: number) => (inRing(p.slab, x, z) ? b.plane(x, z) : null);
@@ -301,8 +324,9 @@ export const Skateparks = component((ctx) => {
                 quarters: p.quarters.map((q) => ({ q, floor: b.plane(q.x, q.z) })),
                 rails: [...parkRails(p, 0).map((g) => ({ ...g, ay: g.ay + b.plane(g.ax, g.az), by: g.by + b.plane(g.bx, g.bz) })), ...edgeRails(p, 0).map((g) => ({ ...g, ay: g.ay + edgeFloor(p, b.plane, g.ax, g.az), by: g.by + edgeFloor(p, b.plane, g.bx, g.bz) }))],
             });
-            made.set(p.id, { park: p, group, collider });
+            made.set(p.id, { park: p, group, collider, cancel });
             making.ms = performance.now() - t0;
+            making.version++;
         }
     });
 

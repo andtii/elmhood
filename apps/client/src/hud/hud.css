@@ -128,3 +128,4 @@
 .hud:has(:is(.hud-banner, .bus-note, .radio-now, .mu-banner, .lk-pill:not(.lk-back))):has(.hud-say) .voice.touch { top: calc(var(--banner-top) + 104px); }
 
 .hud:has(.board-banner):has(.hud-say) .voice.touch { top: calc(var(--below-board) + 58px); }
+.hud:has(.board-time, .board-spot) :is(.hud-say, .voice.touch) { margin-top: 38px; }

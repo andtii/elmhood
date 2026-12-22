@@ -1,5 +1,7 @@
-import { Color, Vector3 } from 'three';
-import { standingBox, type MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { marks } from './run.ts';
+import type { Park } from './park.ts';
+import { Color, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
+import { standingBox, MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { rod } from '../world/painted.ts';
 import { bendPoint, INNER, OUTER, PAD, TURNS } from './circuit.ts';
 
@@ -17,7 +19,7 @@ export function coping(m: MeshBuilder, a: V3, b: V3, r: number) {
     g.dispose();
 }
 
-export function banks(m: MeshBuilder, plane: (x: number, z: number) => number, concrete: Color, side: Color) {
+export function banks(m: MeshBuilder, plane: (x: number, z: number) => number, concrete: Color) {
     const up: V3 = [0, 1, 0], paint = new Color('#146159'), lip = new Color('#e6ad40');
     for (const b of TURNS) {
         const N = 32;
@@ -25,7 +27,7 @@ export function banks(m: MeshBuilder, plane: (x: number, z: number) => number, c
             const { x, z, h } = bendPoint(b, Math.PI * i / N, INNER + t * (OUTER - INNER));
             return [x, plane(x, z) + (base ? -.04 : h - .009), z];
         };
-        const steps = [0, .22, .45, .68, .84, .93, 1];
+        const steps = [0, .22, .45, .68, .84, .93, 1, 1.14, 1.32, 1.47, 1.6];
         for (let i = 0; i < N; i++) {
             const outer = at(i, 1), next = at(i + 1, 1);
             if (Math.max(outer[1] - at(i, 1, true)[1], next[1] - at(i + 1, 1, true)[1]) < .04) continue;
@@ -33,7 +35,6 @@ export function banks(m: MeshBuilder, plane: (x: number, z: number) => number, c
                 const a = steps[k - 1], z = steps[k];
                 m.quad(at(i, a), at(i, z), at(i + 1, z), at(i + 1, a), k === 6 ? lip : k === 5 ? paint : concrete, up);
             }
-            m.quad(outer, next, at(i + 1, 1, true), at(i, 1, true), side, [outer[0] - b.x, 0, outer[2] - b.z]);
         }
     }
     const p = PAD, y = plane(p.x, p.top);
@@ -44,4 +45,31 @@ export function banks(m: MeshBuilder, plane: (x: number, z: number) => number, c
         standingBox(m, p.x, b, top - .052, top + .002, p.w / 2 + .003, .026, 1, 0, paint);
     }
 }
-export { poured } from './concrete.ts';
+export { poured, surfaceFor } from './concrete.ts';
+
+/** Enamel spruce cut-outs. One draw for the marks still on the line. */
+export function spruces(park: Park, plane: (x: number, z: number) => number) {
+    const m = new MeshBuilder(), pine = new Color('#004239'), sun = new Color('#ffcb40');
+    for (let i = 0; i < 3; i++) {
+        const y = .37 - .19 * i, r = .2 + i * .06;
+        for (const sign of [-1, 1]) {
+            for (const edge of [true, false]) {
+                const z = sign * (edge ? .01 : .025) * (i + 1), inset = edge ? 0 : .065;
+                m.tri([0, y - inset, z], [-sign * (r - inset), y - .36 + inset / 2, z],
+                    [sign * (r - inset), y - .36 + inset / 2, z], edge ? pine : sun);
+            }
+        }
+    }
+    const targets = marks(park);
+    const mesh = new InstancedMesh(m.geometry(), new MeshStandardMaterial({ vertexColors: true, emissive: '#694000' }), targets.length);
+    mesh.frustumCulled = false;
+    const matrix = new Matrix4();
+    return { mesh, update(mask: number) {
+        mesh.count = 0;
+        targets.forEach(({ x, z, h }, i) => {
+            if (!(mask & (1 << i))) mesh.setMatrixAt(mesh.count++, matrix.makeTranslation(x, plane(x, z) + h, z));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.visible = mesh.count > 0;
+    } };
+}

@@ -81,3 +81,16 @@
 @media (max-width: 450px) {
   .touch-ui:has(.board-prompts) .hud-debug { max-width: 47vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
+.board-start { display: flex; gap: 6px; }
+.board-start .board-card { flex: 1; font-size: 15px; }
+.board-start .board-run { background: #075048; color: white; font-weight: 900; padding: 8px 12px; border-radius: 14px; }
+.board-goals { border-left: 4px solid #075048; padding-left: 10px; font-size: 13px; }
+.board-time { width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+.board-time div { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.board-time div + div { color: #ffda84; font-size: 12px; margin-top: 2px; }
+@media (max-height: 610px), (max-width: 760px) {
+  .board-time { font-size: 13px; }
+  .board-time div span { font-size: 11px; }
+  .board-panel:has(.board-run) .board-figures { display: none; }
+  .board-panel:has(.board-run) .board-goals { font-size: 12px; }
+}
