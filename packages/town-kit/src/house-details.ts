@@ -7,7 +7,7 @@ import type { WallFacade } from './massing.ts';
 import type { RoofPart } from './wings.ts';
 import { FacadeStyle, bayWidth, type Taken } from './facade.ts';
 import { LocalFrame, Wall, dormer, frameBox } from './hand.ts';
-import { chance, type HouseLook } from './house-look.ts';
+import { chance, houseLook, type HouseLook } from './house-look.ts';
 import { addRoofWindows } from './house-extras.ts';
 import { sideSteps } from './parts/side-steps.ts';
 
@@ -103,6 +103,40 @@ export type HouseSite = {
   taken?: Taken;
 };
 
+/** How one gets up to a home's front door: straight out from it, or `beside` it along the wall (`side`; null: nothing fits, or none is needed). */
+function wayUp(b: GenBuilding, f: WallFacade, site: HouseSite) {
+  const door = frontDoor(b, f);
+  if (!door || houseLook(b).type === 'two' && b.row && b.area < 45) return null;
+  // (as addHouseDetails has it: under a balcony in the gable there is no other roof)
+  const { x, z, nx, nz } = door, porch = b.porch ?? (b.balconyColour ? 'steps' : undefined);
+  // a: along the wall, o: out from it
+  const d = new LocalFrame(x, z, Math.atan2(nz, nx) - Math.PI / 2, b.base);
+  const at = (a: number, o: number): XZ => { const [px, , pz] = d.P(a, o, 0); return [px, pz]; };
+  const clear = (w: number, o: number) => !site.taken || [-w, 0, w].every((a) => [0.5, o * 0.6, o].every((k) => !site.taken!(...at(a, k))));
+  const SILL = f.doorY ?? 0.3; // the shader's door stands this high over the floor
+  const room = door.room - 0.15;
+  const ground = (a: number, o: number) => { const [px, pz] = at(a, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
+  // a porch as seen (looks.ts) picks the kind the chance would: gabled < 0.35 < flat on posts < 0.55 < hung < 0.72 < steps
+  const kind = porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9, veranda: 0.1, glazed: 0.1, balcony: 0.45 }[porch] : chance(b.id, 'porch');
+  // an open or glazed veranda (looks.ts): wider and deeper, its floor the porch's
+  const veranda = porch === 'veranda' || porch === 'glazed';
+  const hw = Math.min(room, veranda ? 2.1 : kind < 0.35 || porch === 'balcony' ? 1.35 : 0.95);
+  const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
+  const rise = SILL - ground(0, deep + 0.4);
+  // no room for them straight out, or a tall flight: along the wall
+  const beside = hw < 0.6 || !clear(hw, 0.9) || rise > 3;
+  return { d, at, ground, clear, kind, veranda, hw, deep, rise, SILL, beside, side: beside ? sideSteps(SILL, (a, o) => !site.taken?.(...at(a, o)), ground, door.along) : null };
+}
+
+/** Where one stands at the foot of the steps that go down along the wall from a home's front door, and how far that is from the
+ *  door; null when they go straight out, or there are none. Its garden's path begins there. */
+export function stepsFoot(b: GenBuilding, f: WallFacade, site: HouseSite): { at: XZ; far: number } | null {
+  const w = wayUp(b, f, site);
+  if (!w?.side?.way) return null;
+  const { way, blocks } = w.side, far = Math.max(...blocks.map(([a0, a1]) => (way > 0 ? a1 : -a0))) + 0.6;
+  return { at: w.at(way * far, 0.3), far };
+}
+
 export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, look: HouseLook, parts: RoofPart[] | null, f: WallFacade, site: HouseSite = {}) {
   // (under a balcony in the gable there is no other roof, unless one was seen)
   if (b.balconyColour && !b.porch) b = { ...b, porch: 'steps' };
@@ -174,28 +208,12 @@ export function addHouseDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuildi
   }
 
   // the front door: steps, and a roof over them
-  const door = frontDoor(b, f);
-  if (!door || look.type === 'two' && b.row && b.area < 45) return;
-  const { x, z, nx, nz } = door;
-  // a: along the wall, o: out from it
-  const d = new LocalFrame(x, z, Math.atan2(nz, nx) - Math.PI / 2, b.base);
-  const at = (a: number, o: number): XZ => { const [px, , pz] = d.P(a, o, 0); return [px, pz]; };
-  const clear = (w: number, o: number) => !site.taken || [-w, 0, w].every((a) => [0.5, o * 0.6, o].every((k) => !site.taken!(...at(a, k))));
-  const SILL = f.doorY ?? 0.3; // the shader's door stands this high over the floor
-  const room = door.room - 0.15;
-  const ground = (a: number, o: number) => { const [px, pz] = at(a, o); return (site.groundAt?.(px, pz) ?? b.ground ?? b.base) - b.base; };
-  // a porch as seen (looks.ts) picks the kind the chance would: gabled < 0.35 < flat on posts < 0.55 < hung < 0.72 < steps
-  const kind = b.porch ? { gabled: 0.1, flat: 0.45, hung: 0.6, steps: 0.9, veranda: 0.1, glazed: 0.1, balcony: 0.45 }[b.porch] : chance(id, 'porch');
-  // an open or glazed veranda (looks.ts): wider and deeper, its floor the porch's
-  const veranda = b.porch === 'veranda' || b.porch === 'glazed';
-  const hw = Math.min(room, veranda ? 2.1 : kind < 0.35 || b.porch === 'balcony' ? 1.35 : 0.95);
+  const way = wayUp(b, f, site);
+  if (!way) return;
+  const { d, ground, clear, kind, veranda, hw, deep, rise, SILL } = way;
   const stone = look.style === FacadeStyle.BrickHouse || b.openings ? CONCRETE : chance(id, 'stone') < 0.6 ? STONE : TIMBER;
-  const deep = veranda && clear(hw, 3.2) ? 2.2 : clear(hw, 2.2) ? 1.35 : 0.8;
-  const rise = SILL - ground(0, deep + 0.4);
-  if (hw < 0.6 || !clear(hw, 0.9) || rise > 3) {
-    // no room for them straight out, or a tall flight: along the wall
-    const up = sideSteps(SILL, (a, o) => !site.taken?.(...at(a, o)), ground, door.along);
-    for (const s of [m, solid]) { for (const [a0, a1, y0, y1, o0, o1] of up?.blocks ?? []) box(s, d, a0, a1, o0, o1, y0, y1, stone); if (m === solid) break; }
+  if (way.beside) {
+    for (const s of [m, solid]) { for (const [a0, a1, y0, y1, o0, o1] of way.side?.blocks ?? []) box(s, d, a0, a1, o0, o1, y0, y1, stone); if (m === solid) break; }
     return;
   }
   const low = Math.min(ground(0, 0.3), ground(0, deep + 1.2)) - 0.4;

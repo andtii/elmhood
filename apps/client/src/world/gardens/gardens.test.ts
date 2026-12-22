@@ -4,7 +4,7 @@ import { Box3, Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { STREET, isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
+import { STREET, buildingFacade, houseLook, isHouse, refineBuildings, stepsFoot, type GenTile, type XZ } from '@elmhood/town-kit';
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { cornersOf, thingModel } from './models.ts';
 import { sampleGrid } from '../terrain.ts';
@@ -12,6 +12,7 @@ import { siteOf, TRACK_CLEAR } from '../site.ts';
 import { wayIn } from './wayIn.ts';
 import { distToLine } from '../nature/clearings.ts';
 import { edgeDist, segDist } from '../../../../../packages/protocol/src/segment.ts';
+import { segMeet } from '../../../../../packages/protocol/src/segMeet.ts';
 import { StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -173,6 +174,23 @@ describe('gardens', () => {
         expect(bad).toEqual([]);
         // (a shed right against the door leaves no room for one)
         expect(without / doors).toBeLessThan(0.033);
+    });
+    it('where the steps go down along the wall the path begins at their foot, with no hedge or fence before it', () => {
+        const bad: string[] = [];
+        let n = 0;
+        tiles.forEach((t, i) => {
+            const site = siteOf(t);
+            for (const g of gardens[i]) {
+                const b = t.buildings.find((o) => o.id === g.id)!, f = buildingFacade(b, { ...site.door(b), style: houseLook(b).style }), foot = f && stepsFoot(b, f, site.door(b));
+                if (!foot) continue;
+                n++;
+                const [x, z] = foot.at, way = g.strips.find((s) => segDist(x, z, s.a, s.b) < 0.1);
+                if (!way) bad.push(`${t.id} ${g.id}: no way from its steps`);
+                if (way) for (const q of g.fences) if (segMeet(way.a, way.b, q.pts[0], q.pts[1])) bad.push(`${t.id} ${g.id}: a ${q.kind} across it`);
+            }
+        });
+        expect(n).toBeGreaterThan(10);
+        expect(bad).toEqual([]);
     });
     it('what stands in a garden stands on level ground, with no corner in a wall', () => {
         const bad: string[] = [];
