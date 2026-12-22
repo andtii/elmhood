@@ -13,6 +13,9 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - Lengths along Ugglestigen and sizes of windows are by eye: some 10 % off in front, 20 % where a wall stands back.
 - The laser got nothing from the roofs of …460, 462, 465, 466, 472, 476, 477, 484, 485, 487, 499 and 500,
   and a nearly flat one from …469, 483, 486 and 497, whose roofs are plainly pitched. Their height is by the look of them.
+- **w1156948469**: the laser has its ridge 0.8 m over the eaves; in life it is a storey and a half with a window up in the gable, so its roof is 3 m high here.
+- **w1156948483**, **w1156948486** and **w1156948497**: the laser has a nearly flat roof, 0 to 0.7 m high; in life each is a gable at some 45 degrees with two windows up
+  in it, so the roof is by eye.
 
 ## Seen
 
@@ -27,17 +30,39 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
   - **465** two windows of three panes with awnings, a green dormer over the door; boards on a low concrete wall.
   - **466** a band of five panes; the garage set back at the left; a dark block wall, two bushes cut to balls, two tall thujas.
   - The street is asphalt from edge to edge with a turning circle at its south end, and lamps on its east side.
-- **Örnstigen**: white brick under black roofs, with black, white, grey or red boards in the gables; most with the long side
-  to the street, two with the gable. One carport on black posts, two houses in the tile with a roof window.
-- **Ljungvägen**: along the south side wooden houses of one kind, a storey and a half with the gable to the street and a carport on
-  the left, red, white or blue-grey; …481 in brown brick with a wide dormer; two low hipped brick houses on the north side.
-- …475 is a grey outbuilding behind …476.
+- **Örnstigen**, house by house (May 2026): white brick under black roofs, with black, white, grey or red boards in the gables. The street is asphalt right up to the
+  walls, hedges and lawns, with no pavement and no kerb, lamps on its east side and a wide turning place at its south end.
+  - **467** black boards and edges, a low black dormer to the street, the front door in the side that looks north, two more doors in the low part; hedges.
+  - **470** brick to a metre up and light grey boards over it, windows in pairs, a recess and a grey double door in the part set back; a low block wall.
+  - **472** four steps with iron railings, a roof window, the ground floor of its south gable set back under a balcony as wide as the gable, a garage in white boards behind.
+  - **473** a glazed room with red boards at its south end, a striped awning, an open carport with a flat roof; a tall hedge.
+  - **476** two windows of three panes, a balcony over a recess in its north gable, a low wall of grey stone, a path and a drive of red-brown blocks, two thujas on bare trunks.
+  - **475** its garage behind it: grey boards, open in front with panes in a wall further in.
+  - **468** three gables in dark brown boards stepping back from the turning place: the garage, a middle part, the house with its white door; dark awnings, a dark red-brown brick wall
+    round a raised lawn.
+  - **469** the door in the side by the garage, a wide window of three panes, a wall of light brick with a pier at each side of the drive, a brown slatted screen.
+  - **471** the front door a metre in, small square windows in pairs, two chimneys; hedges with a path of dark slabs between them, a big clipped bush at each side of it.
+  - **474** a garage in black boards, a wide window with black frames, four panes together in its south gable; a wall of round stones with a hedge on it.
+  - **477** six steps up to a black double door, small panes along the top of its windows, dark awnings, thirty-three black solar panels, a balcony in its south gable, an open
+    garage at its north end (in Lantmäteriet's outlines); block walls with piers, clipped bushes at the steps.
+- **Ljungvägen**, house by house (May 2026): the south side has an asphalt pavement with a kerb, the north side none. Seven are wooden houses of one kind, a storey and a half with
+  the gable to the street, two pairs of windows below and a pair above, and a carport with a flat roof at the left, which the map has in the house's outline.
+  - **481** brown brick, a wide dormer in grey boards, a red double door with steps, windows with bars, a black garage door set back at the left; tall hedges and a drive of slabs.
+  - **482** blue-grey, **483** red with a dormer in its right slope and a black fence of two rails, **484** red with a glazed room far back on its right side and clipped round bushes
+    on an open lawn, **485** red and **486** white behind hedges as high as a man.
+  - **487** white lying boards, a dormer in its right slope; a wall of grey blocks with a hedge on it along the side street.
+  - **497** red with black: a door, a wide garage door and the front door in a recess under a flat roof, the gable beside them; rough stones with shrubs before it.
+  - **499** wide windows with bars two and two, a little red shed by the street, a low block wall. **500** red with black, two clipped dwarf spruces.
+  - **428** dark brown brick under a hipped roof with a row of solar panels, a brown door; a yellow-green hedge taller than a man round the corner.
+  - **432** red-brown brick, hipped, a white window of four panes, the door up steps with black railings, a green awning; open lawn.
 
 ## Guessed
 
 - The house …462 is blurred in Street View: like its neighbours, with nothing of its own. Its hedge and drive were seen.
-- The front doors of …473, 474 and 476, partly or wholly hidden; where the garages that stand back join the house.
-- The front doors of Ljungvägen's wooden houses: most stand in the side wall under the carport, here in the gable.
+- The front doors of …473 (here under the carport) and …474 (here at the right end of its front, behind trees in life), neither seen; that …470's is the grey double door;
+  the glazed door out to …476's balcony; the colours of doors behind something.
+- The front doors of Ljungvägen's wooden houses: they stand in the gable's side wall under the carport, half way in, and most weren't seen: here in the wall at the carport's back.
+- One low window of …500 behind a bush; whether the dark opening at …428's left end is a garage or a carport (open here); how many rows of solar panels it has (one here).
 - The far sides, which can't be seen from the street.
 
 ## What still differs, and why
@@ -45,10 +70,20 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - **465**: its garage is a green building of its own, right of the house and set back, which the map lacks. It is in Lantmäteriet's
   outlines and comes with the other buildings Älmhult lacks (#891), not drawn by hand here.
 - **460**: the canopy over entrance and garage and the carport's brick pillars are finer than the map's outline.
-- **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables, not round the garage door: a wall has one material along its length.
-- Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn. The turning circle has a low kerb here.
-- Örnstigen's and Ljungvägen's gardens are the generated ones. In life most have a low wall, about half a metre.
-- Not drawn: the solar panels on …428, 477 and 497's roofs and the balcony in its south gable (a balcony goes in the gable to the street),
-  the red veranda on …473's gable, the low black building before …467's wing, the dormer that may be on its south slope,
-  the band of white or black between the floors of Ljungvägen's wooden houses, the garage in …428's west end, the
-  dormers on the west slopes of …483 and 487.
+- **463**: its plants stand a little nearer the house than seen: here only some 3 m lie between it and the wall. The boards are drawn in its gables and on the whole of its left end by the garage, not round the garage door: a wall has one material along its length.
+- Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
+- **467**: a flat garage in black boards with a white door at its north end isn't in the map and isn't drawn; its edges are black but its window frames white in life
+  (one colour here).
+- **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. Its outline is stepped too
+  oddly for the generator to give it three gables, so the window pair high in the main one isn't drawn. Its south and back sides weren't seen.
+- **469**: the part towards the street has a gable here, since it stands out from the outline; in life it seemed to have its eaves there.
+- **471**: the left half of its front is black boards over a metre of brick, the rest brick: all brick here. **470**: the piers of brick at its corners aren't drawn, and its bins stand by the drive in life, at its other end here, where there is room.
+- **472** and **476**: the balcony lies over the recess in life, level with the gable; here it stands out 0.6 m, since a recess can't go up past the eaves. …472's garage stands
+  free behind the house; in the map's outline they are one.
+- **473**: the half wall at the left end of its carport isn't drawn, nor the wing behind it. **477**: its last 3.6 m towards the back are a low part with a flat roof in life.
+- **474**: the brick and openings of its south side below the gable weren't to be told apart behind trees: bare here.
+- **Ljungvägen's** wooden houses: the carports are open in front only, as their side is one wall with a flat roof here; **483** and **484** have black gutters and carports but white
+  window frames in life (one colour here, white); **487**'s dormer has a low gabled roof in life, and its side windows behind the carport aren't drawn, nor its deck with white
+  screens south of the house; its hedge along the side street stands on the block wall in life. **482**'s carport is part in, part outside the outline.
+- **432**: the boards under its two wide windows are brick here. Flagpoles and masts aren't drawn.
+- Not drawn: the solar panels that may be on …497's roof (none were seen in May 2026), the band of white or black between the floors of Ljungvägen's wooden houses.
