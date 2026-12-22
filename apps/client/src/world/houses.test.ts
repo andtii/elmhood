@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MeshBuilder, addBuilding, cutRects, houseLook, isHouse, refineBuildings, roofParts, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
+import { Color } from 'three';
+import { MeshBuilder, addBuilding, addGable, cutRects, houseLook, isHouse, refineBuildings, roofParts, type GenBuilding, type GenTile, type XZ } from '@elmhood/town-kit';
 
 vi.setConfig({ testTimeout: 30_000 }); // every building in town
 const TILES = resolve(process.cwd(), '../../town/tiles');
@@ -31,6 +32,18 @@ describe('roofs', () => {
         expect(parts).toHaveLength(2);
         expect(parts[1].h).toBeLessThan(parts[0].h);
         expect(parts[1].open.filter(Boolean)).toHaveLength(1);
+    });
+    it('a wing beside the main roof, its ridge the same way, has a gable where the two meet; one that runs into its side has none', () => {
+        // the main part 9 x 8, and behind its end a lower one that stands 3 m out beside it
+        const beside = house({ footprint: [[0, 0], [9, 0], [9, 8], [0, 8], [0, 11], [-5, 11], [-5, 5], [0, 5]], heightSource: 'laser', rect: 0.66, obb: { cx: 2, cz: 5.5, angle: 0, len: 14, wid: 11 }, roof: { shape: 'gabled', height: 4 } });
+        const [main, wing] = roofParts(beside)!;
+        expect(main.bare).toBeUndefined();
+        expect(wing.bare).toEqual(wing.open.map((o) => !o));
+        const drawn = (p: typeof wing) => { const m = new MeshBuilder(); addGable(m, p, 0, { roof: new Color('#933'), wall: new Color('#eee'), trim: new Color('#fff') }); return m.triangles; };
+        // (its wall, and the roof's edge along each slope)
+        expect(drawn(wing) - drawn({ ...wing, bare: undefined })).toBe(5);
+        const across = roofParts(house({ footprint: [[0, 0], [14, 0], [14, 14], [9, 14], [9, 8], [0, 8]], heightSource: 'laser', rect: 0.72, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 4 } }))!;
+        expect(across[1].bare).toBeUndefined();
     });
     it("no wing's roof reaches out past its house", () => {
         for (const t of tiles) for (const b of t.buildings) {

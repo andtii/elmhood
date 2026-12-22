@@ -58,8 +58,11 @@ export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook,
       fv(ua, 0), fv(ub, 0), fv(ub, run), fv(ua, run));
     m.quad(P(ua, s * ve, ye - THICK), P(ub, s * ve, ye - THICK), P(ub, 0, p.h - THICK), P(ua, 0, p.h - THICK), under, N(0, -s * k, -1));
     m.quad(P(ua, s * ve, ye - THICK), P(ub, s * ve, ye - THICK), P(ub, s * ve, ye + SKIN), P(ua, s * ve, ye + SKIN), look.trim, N(0, s, 0));
-    for (const [u, d, on] of [[ua, -1, p.open[0]], [ub, 1, p.open[1]]] as const) {
-      if (!on || gover < 0.1) continue;
+    for (const [i, u, d] of [[0, ua, -1], [1, ub, 1]] as const) {
+      // (where another roof goes on in the same plane a board would stand up through its tiles: only the edge under them, a little off the gable's wall)
+      const e = u + d * 0.02;
+      if (p.bare?.[i]) m.quad(P(e, 0, p.h + SKIN), P(e, s * ve, ye + SKIN), P(e, s * ve, ye - THICK), P(e, 0, p.h - THICK), look.trim, N(d, 0, 0));
+      if (!p.open[i] || gover < 0.1) continue;
       // bargeboard: a board deeper than the roof, its top edge just over the tiles
       const t = 0.03 + SKIN, b = THICK + 0.1, o = u + d * 0.03;
       m.quad(P(o, 0, p.h + t), P(o, s * ve, ye + t), P(o, s * ve, ye - b), P(o, 0, p.h - b), look.trim, N(d, 0, 0));
@@ -68,8 +71,8 @@ export function addGable(m: MeshBuilder, p: RoofPart, y: number, look: RoofLook,
     if (look.gutter) eaveGutter(m, f, ua, ub, s, ve, ye, look.gutter);
   }
   // the gable walls, in the walls' plane (and, for a wing, the wall it runs into)
-  for (const [u, d, on] of [[p.u0, -1, p.open[0]], [p.u1, 1, p.open[1]]] as const) {
-    if (!on) continue;
+  for (const [i, u, d] of [[0, p.u0, -1], [1, p.u1, 1]] as const) {
+    if (!p.open[i] && !p.bare?.[i]) continue;
     const g = facade && ((a: number, yy: number): FacadeVertex => [a, y + yy - facade.base, -2 * p.W, facade.blind ? 0 : p.h, facade.style, facade.levelHeight, facade.wallTop, facade.seed]);
     const corner = ([v, yy]: [number, number]) => [P(u, v, yy), g?.(v + p.W, yy)] as const;
     const [p0, g0] = corner(gable[0]);
