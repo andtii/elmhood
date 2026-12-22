@@ -216,9 +216,16 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         // (how far out is by eye: what would stand on the pavement, the side street's too, stands just behind it)
         let p = f.at(a, o);
         for (let k = 0, on = sides.into(...p, 0.4); on && k < 3; k++, on = sides.into(...p, 0.4)) p = on.out;
-        // (nor in the drive or the path: beside it, on the side with room)
         const room = kind === 'shed' ? 1.6 : kind in TREES ? 0.5 : 0.2 + (high ?? 1) * 0.25;
+        // (nor in the drive or the path: beside it, on the side with room)
         for (let k = 0, w = inWay(p, room); w && k < 3; k++, w = inWay(p, room)) p = w.find((q) => !near.inHouse(...q) && !sides.into(...q, Math.max(0.4, room)) && !inWay(q, room)) ?? w[0]!;
+        // (a bush stands behind the fence or wall it was seen behind, not in it, as far as there is room before the house and its path)
+        const wide = kind === 'bush' ? ((high ?? HIGH.bush!) / HIGH.bush!) * 0.7 : 0, inFence = () => out.fences.some((q) => q.kind !== 'hedge' && segDist(...p, q.pts[0], q.pts[1]) < wide);
+        for (let k = 0; k < 15 && wide && inFence(); k++) {
+            const q: XZ = [p[0] - f.nx * 0.2, p[1] - f.nz * 0.2];
+            if (near.inHouse(q[0] - f.nx * wide * 0.6, q[1] - f.nz * wide * 0.6) || inWay(q, room)) break;
+            p = q;
+        }
         if (!near.inHouse(...p) && !near.onRoad(...p, 0.1)) out.things.push(thing(kind, p, yaw, r(`plant${i}`), high));
     }
     return out;
