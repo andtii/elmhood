@@ -10,6 +10,7 @@ import { makeFigureAnimator, type Expression, type FigureAnim } from './animate.
 import type { CharacterLook } from './look.ts';
 import type { Costume } from './costume.ts';
 import { KULLER } from './look.ts';
+import type { petFigure } from '../pets/models.ts';
 
 /** `stage: false`: no backdrop and no snowy mound, only the figure and its shadow on a transparent
  *  canvas (the title screen stands it in its own street). */
@@ -50,7 +51,24 @@ export function makePreview(host: HTMLElement, { stage = true }: { stage?: boole
     scene.add(holder);
     let fig: ReturnType<typeof buildFigure> | null = null;
     let anim: ReturnType<typeof makeFigureAnimator> | null = null;
-    let current = '';
+    let current = '', gone = false;
+    // the animal along (pets/), beside the figure: its models come only when one is chosen
+    let pet: ReturnType<typeof petFigure> | null = null, petKey = '';
+    function setPet(look: CharacterLook) {
+        const kind = stage && look.pet && look.pet !== 'none' ? look.pet : null, key = kind ? `${kind} ${look.hair}` : '';
+        if (key === petKey) return;
+        petKey = key;
+        const off = () => { if (pet) { holder.remove(pet.group); pet.dispose(); pet = null; } };
+        if (!kind) { off(); return; }
+        void import('../pets/models.ts').then((m) => {
+            if (gone || petKey !== key) return;
+            off();
+            pet = m.petFigure(kind, look.hair);
+            pet.group.position.set(0.66, 0, -0.1);
+            pet.group.rotation.y = 0.25;
+            holder.add(pet.group);
+        }).catch(() => { petKey = ''; });
+    }
     let yaw = Math.PI - 0.35, drag = false, lastX = 0, gesture: FigureAnim = 'idle', gestureLeft = 0, exprLeft = 0;
 
     /** `costume`: a suit worn over the look (hero day's armour), or none. */
@@ -58,6 +76,7 @@ export function makePreview(host: HTMLElement, { stage = true }: { stage?: boole
         const key = JSON.stringify([look, costume ?? null]);
         if (key === current) return;
         current = key;
+        setPet(look);
         const prev = anim?.expression ?? 'glad';
         if (fig) { holder.remove(fig.mesh); fig.mesh.geometry.dispose(); fig.mesh.skeleton.dispose(); }
         fig = buildFigure(look, false, costume);
@@ -102,6 +121,7 @@ export function makePreview(host: HTMLElement, { stage = true }: { stage?: boole
         if (exprLeft > 0) { exprLeft -= dt; if (exprLeft <= 0) anim?.setExpression('glad'); }
         holder.rotation.y = yaw;
         anim?.update(dt, 0, gesture);
+        pet?.update(dt);
         renderer.render(scene, camera);
     };
     raf = requestAnimationFrame(frame);
@@ -110,6 +130,7 @@ export function makePreview(host: HTMLElement, { stage = true }: { stage?: boole
         setLook, play, express,
         dispose() {
             cancelAnimationFrame(raf);
+            gone = true; pet?.dispose();
             ro.disconnect();
             el.removeEventListener('pointerdown', down);
             el.removeEventListener('pointermove', move);

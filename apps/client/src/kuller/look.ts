@@ -5,10 +5,10 @@ import { sanitizeLook, type CharacterLook } from '@elmhood/protocol';
 import { load, loadJson, save, saveJson } from '../storage.ts';
 
 export {
-    KULLER, SKIN, STYLES, HAIR, TOPS, JACKET, BOTTOMS, TROUSERS, HATS, KNIT, ACCESSORIES, DEFAULT_LOOK,
+    KULLER, SKIN, STYLES, HAIR, TOPS, JACKET, BOTTOMS, TROUSERS, HATS, KNIT, ACCESSORIES, PETS, DEFAULT_LOOK,
     sanitizeLook, validLook, randomLook, lookFromSeed,
 } from '@elmhood/protocol';
-export type { CharacterLook, HairStyle, TopKind, BottomKind, HatKind, Accessory, Opt } from '@elmhood/protocol';
+export type { CharacterLook, HairStyle, TopKind, BottomKind, HatKind, Accessory, PetKind, Opt } from '@elmhood/protocol';
 
 const KEY = 'elmhood:look';
 

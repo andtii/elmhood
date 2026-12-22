@@ -77,6 +77,7 @@
 //                            carrying which board, the anim, the rack places [id, kind, x, z]
 //   __elmhood.fjall(g?)     Paradisfjället (fjallet/): open, the prompt, the run (mode, place, speed, score);
 //                           with 'board' or 'ski' (game open) a run starts
+//   __elmhood.pets()         the animals that follow players (pets/): how many are drawn, and each: whose (-1: ours), kind, place, speed, sitting (0..1), glad (s, -1: not)
 //   __elmhood.tramp()        trampolines (trampoline/): the prompt, the lines on the screen, the anim, the nearest five
 //   __elmhood.sled()         sledding (sledding/): snow on the hills, the pulka (speed, way), the anim
 //   __elmhood.chat()         the chat: which one we are in (0: none) and who is, what the prompt offers,
@@ -165,6 +166,7 @@ import { elljus } from './elljus/state.ts';
 import { snowmen } from './snowmen/state.ts';
 import { RINKS, skating } from './skating/state.ts';
 import { sledding } from './sledding/state.ts';
+import { pets } from './pets/state.ts';
 import { trampUi } from './trampoline/state.ts';
 import { allMats } from './trampoline/mats.ts';
 import { liftProbe } from './lift/Lifts.tsx';
@@ -305,6 +307,7 @@ export function installProbe() {
         fjallScene: () => fjallProbe.scene,
         fjall: (g?: 'board' | 'ski') => { if (g && fjallProbe.start) fjallProbe.start(g); return { open: fjall.open, prompt: fjall.prompt, run: fjallProbe.state() }; },
         sled: () => ({ snow: sledding.snow, on: !!sledding.sled, speed: sledding.sled ? Math.hypot(sledding.sled.vx, sledding.sled.vz) : 0, yaw: sledding.sled?.yaw ?? null, anim: me.anim }),
+        pets: () => ({ drawn: pets.drawn, near: [...(pets.all ?? [])].map(([id, { kind, f, d }]) => ({ id, kind, x: f.x, y: f.y, z: f.z, yaw: f.yaw, v: f.v, sit: f.sit, glad: f.glad, here: f.here, d })) }),
         tramp: () => ({ ...trampUi, anim: me.anim, near: [...allMats()].map((m) => ({ ...m, d: Math.hypot(m.x - me.position.x, m.z - me.position.z) })).sort((a, b) => a.d - b.d).slice(0, 5) }),
         golf: () => {
             const d = golfLocal.disc;

@@ -1,6 +1,6 @@
 // "Vem är du i Älmhult?": the figure creator and wardrobe. A spinnable preview on the left, choices
 // on the right (skin, hair style and colour, top and its colour, bottom and its colour, hat, hat &
-// scarf colour, accessories). "Slumpa fram" randomises everything, "Gå ut i byn" saves the look
+// scarf colour, accessories, an animal along: pets/). "Slumpa fram" randomises everything, "Gå ut i byn" saves the look
 // (on this device, and in the player's profile: net/profile.ts) and starts the game.
 // Shown the first time you play; K opens it again (kuller/creatorState.ts).
 import { component } from 'sigx';
@@ -15,7 +15,7 @@ import '@fontsource/nunito/latin-600.css';
 import '@fontsource/nunito/latin-ext-600.css';
 import './creator.css';
 import {
-    ACCESSORIES, BOTTOMS, HAIR, HATS, JACKET, KNIT, SKIN, STYLES, TOPS, TROUSERS, randomLook, saveLook, savedLook, DEFAULT_LOOK,
+    ACCESSORIES, BOTTOMS, HAIR, HATS, JACKET, KNIT, PETS, SKIN, STYLES, TOPS, TROUSERS, randomLook, saveLook, savedLook, DEFAULT_LOOK,
     type Accessory, type CharacterLook, type Opt,
 } from './look.ts';
 import { saveProfileLook } from '../net/profile.ts';
@@ -44,7 +44,7 @@ export const Creator = component((ctx) => {
         const on = st.look.accessories.includes(a);
         set({ ...st.look, accessories: on ? st.look.accessories.filter((x) => x !== a) : [...st.look.accessories, a] });
     };
-    const shuffle = () => { set(randomLook(Math.random, true)); preview?.express('forvanad', 0.9); };
+    const shuffle = () => { set({ ...randomLook(Math.random, true), pet: st.look.pet }); preview?.express('forvanad', 0.9); };
     const go = () => { saveLook(st.look); saveProfileLook(st.look); if (heroDay) setSuit(dress.on); closeCreator(); };
 
     // keys typed here must not walk the player behind the creator
@@ -142,6 +142,15 @@ export const Creator = component((ctx) => {
                                 onClick={() => toggle(o.value)}>{o.label}</button>
                         ))}
                     </div>
+                    <h2>Djur som följer dig</h2>
+                    <div class="kc-pills" role="radiogroup">
+                        {PETS.map((o) => (
+                            <button type="button" role="radio" aria-checked={(l.pet ?? 'none') === o.value} class={(l.pet ?? 'none') === o.value ? 'kc-pill on' : 'kc-pill'}
+                                data-kind="pet" data-value={o.value}
+                                onClick={() => set({ ...st.look, pet: o.value })}>{o.label}</button>
+                        ))}
+                    </div>
+                    {(l.pet === 'dog' || l.pet === 'cat') && <p class="kc-note">Pälsen får samma färg som ditt hår.</p>}
                     <p class="kc-note">Alla delar byggs av samma kapselkropp. Du kan ändra figuren senare med knappen ”figur” uppe till höger eller tangenten K.</p>
                 </div>
             </div>
