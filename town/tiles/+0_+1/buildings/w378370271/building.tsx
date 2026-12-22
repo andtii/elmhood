@@ -117,7 +117,8 @@ export default component<BuildingDetailProps>((ctx) => {
         for (const a of [3.9, 11.6]) shop(w, a, 1.4);
     }
     for (const a of [3.2, 7.8]) { window(east, a, y(2.95)); window(east, a, y(5.4)); }
-    east.door(5.5, y(0.02), 1.0, 2.1, { colour: C.base, casing: C.trim, glazed: 0.4, sash: C.trim, crown: false });
+    // (the bank along the tracks is higher than the street)
+    east.door(5.5, Math.max(y(0.02), ground(...east.uv(5.5, 0.4)) + 0.05), 1.0, 2.1, { colour: C.base, casing: C.trim, glazed: 0.4, sash: C.trim, crown: false });
 
     // ---- panelling: horizontal boards every 0.17 m, split round the openings ----
     const boards = () => {
