@@ -14,6 +14,7 @@ import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
 import { layIron } from './iron.ts';
+import { lowAt, lowKerbs, nearLow } from './driveKerbs.ts';
 import { dipAt, paintStreets, type Dip, type StreetData } from './streetPaint.ts';
 import { DRIVE, FILLET, carriageway, inRing, type Info } from './carriageway.ts';
 import { BRIDGES, STREET, MAJOR_ROADS, GRAVEL_SURFACES, bridgeHeight, nearestOnSeg, onBridge, tunnelMouth } from '@elmhood/protocol';
@@ -53,8 +54,8 @@ const C = {
 type Look = { c: Tint; type: number; rough: number };
 const SLABS: Look = { c: C.slabs, type: SURF.slabs, rough: 0.85 }, SETTS: Look = { c: C.cobbles, type: SURF.setts, rough: 0.9 }, WALK: Look = { c: C.walk, type: SURF.asphalt, rough: 0.92 };
 
-/** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else. */
-export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = []): Field {
+/** `gardens`: the paths and drives of the houses' gardens, each kind of surface by itself, the upper first: they give way to all else; `drives`: where the drives run, the kerb is lowered before them. */
+export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBuilder, streets?: StreetData, gardens: SurfaceBuilder[] = [], drives: readonly { a: XZ; b: XZ; w: number }[] = []): Field {
     const g = t.terrain[0];
     const H = (x: number, z: number) => sampleGrid(g, x, z);
     const size = t.bounds.maxX - t.bounds.minX;
@@ -92,7 +93,8 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     // where people cross, the kerb is lowered and the pavement slopes down to it
     const zebras = findZebras(t, drive);
     const dips: Dip[] = [...zebras, ...(streets?.dips ?? []).flatMap((p) => nearestDrive(drive, p) ?? [])];
-    const top = (x: number, z: number) => KERB_H * (1 - 0.85 * dipAt(dips, x, z));
+    const lows = lowKerbs(drives, (x, z) => fc.at(x, z));
+    const top = (x: number, z: number) => KERB_H * (1 - 0.85 * Math.max(dipAt(dips, x, z), lowAt(lows, x, z)));
 
     // a yard of gravel, and a turning circle, just end in the grass
     const kerbOf = (o: number) => (o >= nDrive ? parking[o - nDrive]?.kerb !== false : o >= 0 && drive[o].kerb);
@@ -129,7 +131,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             if (kerbed || onIsle(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) || (anyPave && fp.at(mx + (na[0] + nb[0]) * 0.3, mz + (na[1] + nb[1]) * 0.3) < 0)) {
                 // short pieces by a crossing, so the kerb goes down and up again in a smooth ramp
                 const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-                const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) ? Math.max(1, Math.ceil(L / 0.55)) : 1;
+                const n = dips.some((d) => Math.hypot((a[0] + b[0]) / 2 - d.q[0], (a[1] + b[1]) / 2 - d.q[1]) < d.w / 2 + 5) || nearLow(lows, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, L / 2) ? Math.max(1, Math.ceil(L / 0.55)) : 1;
                 const mix = (p: XZ, q: XZ, u: number): XZ => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
                 for (let k = 0; k < n; k++) {
                     const p = mix(a, b, k / n), q = mix(a, b, (k + 1) / n);
@@ -157,7 +159,7 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
             return v;
         };
         // a pavement slopes down to a crossing: small pieces there
-        const bends = (x: number, z: number, S: number) => dips.some((d) => Math.hypot(x + S / 2 - d.q[0], z + S / 2 - d.q[1]) < d.w / 2 + S + 2);
+        const bends = (x: number, z: number, S: number) => dips.some((d) => Math.hypot(x + S / 2 - d.q[0], z + S / 2 - d.q[1]) < d.w / 2 + S + 2) || nearLow(lows, x + S / 2, z + S / 2, S * 0.7);
         mergedTriangles(fp, { cells: MERGE, whole: -0.5, kind: (o) => Math.max(0, o + 1), bends },
             (a, b, c, k) => surface.triUp(vert(a[0], a[1], k - 1), vert(b[0], b[1], k - 1), vert(c[0], c[1], k - 1), true));
         const segs = polygonise(fp, MERGE);
