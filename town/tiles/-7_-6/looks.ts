@@ -77,7 +77,7 @@ export const looks: HouseLooks = {
   w1349806039: { ...ROD_GABLE, wall: '#a98a58', gable: '#1f2023', roof: '#2c2d2e', door: WHITE, windows: 'cross', eaves: 2.9, plinth: 0.35,
     openings: { front: [{ at: 2.6, w: 2.2, h: 1.3, y: 1.2, panes: 2, bars: true }, { at: 5.5, w: 2.2, h: 1.3, y: 1.2, panes: 2, bars: true }, { at: 3.1, w: 1, h: 1.3, y: 4, bars: true }, { at: 4.9, w: 1, h: 1.3, y: 4, bars: true }], left: [{ at: -5.3, w: 0.95, h: 2.05, y: 0.15, kind: 'door', colour: WHITE, panes: 1, main: true }, { at: -7.5, w: 0.9, h: 0.9, y: 1.6, bars: true }], right: [{ at: 5.7, w: 2.8, h: 1.3, y: 1.2, panes: 3, bars: true }] },
     garden: { street: [{ drive: 'asphalt', m: 5 }, { open: true, m: 3 }, { fence: 0.9, colour: '#8a7358', rails: true, m: 17 }], walk: 'gravel', right: { shrubs: 1.6 },
-      plants: [[0.2, 1.5, 'bush', 2.2]] } },
+      plants: [[0.2, 1.5, 'bush', 2.2], [-7, 4.5, 'bins']] } },
   w1349806038: { front: 9, ridge: 99, eaves: 2.4, wall: '#2b2723', walls: 'wood', boards: 'standing', trim: '#b9b9b5', roof: '#5f544b', plain: true,
     openings: { front: [{ at: 1.2, w: 0.8, h: 0.35, y: 1.45 }, { at: 3.2, w: 0.8, h: 0.35, y: 1.45 }, { at: 5.1, w: 0.8, h: 0.35, y: 1.45 }, { at: 7, w: 0.8, h: 0.35, y: 1.45 }], left: [], right: [{ at: 2.9, w: 2.5, h: 2.1, kind: 'garage', colour: '#3a2c22' }] } },
   w1349806034: { ...ROD_GABLE, wall: '#e8e8e6', gable: '#dcdad2', trim: '#6f7d88', roof: '#2b2c2e', door: WHITE, eaves: 2.9, plinth: 0.25,
