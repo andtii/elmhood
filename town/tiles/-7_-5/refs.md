@@ -11,7 +11,7 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
   2011. The house …453, the only one that could be compared, had changed by 2026: a newer grey-green roof (drawn), the hedge
   to the street gone and a low block planter there instead (drawn), a block-paved drive (drawn).
 - Seven black roofs gave the laser nothing: the houses …438, 440, 452, 453, 456, 479 and 480. Their height is by the look of
-  them, or as their neighbours'.
+  them, or as their neighbours': 452, 453 and 456 on Hökstigen have the ridge 3.8 m over the gutter, as the laser has it on 446 to 454.
 - Lengths along the street and sizes of windows are by eye: some 10 % off in front, 20 % where a wall stands back.
 
 ## Seen on Hökstigen, house by house
@@ -23,7 +23,7 @@ and the roof's shape are measured from Lantmäteriet's laser data (`heightSource
   **449** grey-brown all over, a flat carport at its right, blue door and awnings, a wide paved drive. **450** hedge, a low bed,
   an asphalt drive with a strip of gravel beside it. **451** paved almost all over, a raised bed, a flat garage at its right.
   **452** hedges with a path and a drive between, cream trim, green doors, a flat garage, an old fruit tree.
-- **453** two tall column thujas, four cones along the drive. **454** a low block wall, two paved places. **455** a white fence of two
+- **453** two tall column thujas, four cones along the drive. **454** a low block wall, two paved places; no windows in its south side (known on site, 2026-12-22). **455** a white fence of two
   rails with a hedge behind, a wide drive, letter boxes, a shed. **456** low walls of fieldstone with a hedge behind, a path and
   a drive apart. **458** two white garage doors towards the foot path, a low
   wall of fieldstone curving along the turning circle, bushes.

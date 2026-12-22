@@ -14,7 +14,7 @@ const HOK_W = { ...HOK, front: 98 } as const, HOK_E = { ...HOK, front: 278 } as 
 /** Their walls are low, in boards between battens, on a plinth that hardly shows. */
 const HOKH = { eaves: 2.8, plinth: 0.2 } as const, BLUE = '#1f63b8', CREAM = '#d8d0b4', GREEN = '#55665a';
 /** A black roof the laser got nothing from: as high as its neighbours'. */
-const LIKE_THEM = { roofHeight: 2.9 } as const;
+const LIKE_THEM = { roofHeight: 3.8 } as const;
 
 // Falkstigen's were built one by one, most with their long side to the street
 const FALK = { ...BARE, roofShape: 'gabled', ridge: 10, windows: 'plain' } as const satisfies Partial<TileLook>;
@@ -49,7 +49,7 @@ export const looks: HouseLooks = {
     openings: { front: [{ at: 0.8, w: 0.8, h: 2, kind: 'door', colour: WHITE }, { at: -1.8, w: 2.4, h: 2.1, kind: 'garage', colour: WHITE }], front2: [{ at: 1.8, w: 1.5, h: 1.2, y: 1, panes: 2 }, { at: 3.3, w: 1.5, h: 1, y: 3.05, panes: 2 }, { at: -0.6, w: 0.9, h: 2.05, y: 0.2, kind: 'door', colour: WHITE, panes: 2, main: true }], left2: [] },
     garden: { street: [{ wall: 0.5, colour: '#8a8781', m: 7 }, { open: true, m: 4 }, { bed: 0.5, m: 2.5 }, { drive: 'blocks', m: 5 }, { hedge: 1, m: 2.5 }], left: { hedge: 0.9 }, walk: 'blocks', plants: [[-3.5, 3.5, 'thuja', 10], [-2.3, 3.8, 'thuja', 9.5], [-1, 2.5, 'bush', 1.7], [2, 0, 'fruit', 2.6], [11, 4, 'thuja', 3], [11, 2.4, 'thuja', 2.8], [11, 0.8, 'thuja', 3.2], [11, -0.8, 'thuja', 2.6]] } },
   w1156948454: { ...HOK_E, ...HOKH, wall: '#dfe3e4', trim: WHITE, battens: '#dfe3e4', band: WHITE, roof: '#4f4844', chimneys: 1,
-    openings: { front: [{ at: 0.8, w: 0.75, h: 2, kind: 'door', colour: WHITE }, { at: -1.8, w: 2.3, h: 2.1, kind: 'garage', colour: '#c9cccb' }], front2: [{ at: 1.8, w: 1.4, h: 1.2, y: 1, panes: 2 }, { at: 3.9, w: 1.45, h: 1.1, y: 3.2, panes: 2 }, { at: -0.6, w: 0.95, h: 2.05, y: 0.4, kind: 'door', colour: WHITE, panes: 1, main: true }], left2: [{ at: 1.5, w: 0.5, h: 1.2 }] },
+    openings: { front: [{ at: 0.8, w: 0.75, h: 2, kind: 'door', colour: WHITE }, { at: -1.8, w: 2.3, h: 2.1, kind: 'garage', colour: '#c9cccb' }], front2: [{ at: 1.8, w: 1.4, h: 1.2, y: 1, panes: 2 }, { at: 3.9, w: 1.45, h: 1.1, y: 3.2, panes: 2 }, { at: -0.6, w: 0.95, h: 2.05, y: 0.4, kind: 'door', colour: WHITE, panes: 1, main: true }], left2: [{ at: 1.5, w: 0.5, h: 1.2 }], right: [] },
     garden: { street: [{ wall: 0.35, colour: '#8d8a80', m: 5.5 }, { drive: 'blocks', m: 6.5 }, { wall: 0.35, colour: '#8d8a80', m: 0.6 }, { drive: 'blocks', m: 3.5, deep: 6 }], left: { hedge: 0.8 }, right: { hedge: 1 }, walk: 'blocks' } },
   w1156948455: { ...HOK_E, ...HOKH, plinth: 0.3, eaves: 3, wall: '#6e2022', trim: BLACK, battens: '#6e2022', band: BLACK, roof: '#4a4542', chimneys: 1,
     openings: { front: [{ at: 0.7, w: 0.9, h: 2, y: 0.35, kind: 'door', colour: BLACK, main: true }, { at: 2.2, w: 0.85, h: 2, kind: 'door', colour: BLACK }, { at: -2, w: 2.8, h: 2.1, kind: 'gate', colour: BLACK }], front2: [{ at: 1.2, w: 1.2, h: 1, y: 1, panes: 2 }], left2: [] },
