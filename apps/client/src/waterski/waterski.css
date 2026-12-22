@@ -1,0 +1,4 @@
+/* out on water skis on a phone held sideways: the prompt under the skier and the boat, between the stick and the buttons */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hud.touch-ui .chat-prompt.ski-off { bottom: calc(26px + env(safe-area-inset-bottom)); }
+}

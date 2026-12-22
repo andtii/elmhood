@@ -56,7 +56,7 @@ Where shared things live:
 | Boards, lobbies and invitations for games | `apps/client/src/games/` (section 36) |
 | Panels, menu, prompts, banners | `apps/client/src/hud/` (section 21) |
 | A vehicle people ride standing, walking about and sitting (the buses, the boat): its frame and what is inside, the seat near, the camera kept in it (pure); its rider, and which one the player rides now (`ridden`, `seated`: ask these, not one kind's); the others drawn at their place in it (`ridesAlong`); X's prompt and the line (`vehicleUi`, `sayRide`); boxes that move as one with a floor that carries (the buses, the boat, the lifts) | `apps/client/src/vehicles/cabin.ts`, `rider.ts`, `along.ts`, `ui.ts`, `VehiclePrompt.tsx`; `physics/movingBoxes.ts` |
-| A closed way something drives round: its corners rounded, even samples, its speed in the bends and at its calls, where it is after so many seconds; a boat's hull and its wake | `apps/client/src/vehicles/loop.ts`; `vehicles/hull.ts` |
+| A closed way something drives round (the boat over Möckeln, the water skiers' boats): its corners rounded, even samples, its speed in the bends and at its calls, where it is after so many seconds; a boat's hull and its wake | `apps/client/src/vehicles/loop.ts`; `vehicles/hull.ts` |
 | Points along a track or trail; a painted sign on two posts; taking a collider away by its handle | `apps/client/src/world/alongLine.ts`, `world/postSign.ts`; `physics/dropCollider.ts` |
 | The clock, polling the server, what a device remembers | `apps/client/src/net/clock.ts`, `net/poll.ts`, `storage.ts` |
 | Hour, weather, light; sounds | `environment` (section 24), `ambienceBus()` (section 26) |
@@ -2000,3 +2000,22 @@ Three taxis stand in a rank by the station, and whoever gets into one drives it 
 - A lane too near something for a car is in `TIGHT` in `streets.test.ts`: the list only gets shorter.
 - `traffic-soak.ts --drivers 3` has such drivers among the town's cars; one in eight of a load test's players drives while there is a taxi left.
 - `?probe=1` adds `__elmhood.taxi()`. Try `?pos=58.4,-29.6,0.2` and press X.
+
+## 75. Water skiing at Bökhult (core area `waterski`)
+
+From the jetty in Bökhult, behind a motorboat the game drives (issue #793). Design: `docs/design/waterski.md`.
+
+| What | Where |
+|---|---|
+| The way: a lead out from the jetty, then a loop; where the boat of a skier is, from the skier alone; whether the passenger boat is in the way (pure, tested on the real lake) | `apps/client/src/waterski/track.ts`, on `vehicles/loop.ts` |
+| The skiing: up out of the water, the swing on the rope, the wake, a hop, a trick, a fall, keeping clear of those ahead (pure, tested) | `apps/client/src/waterski/ski.ts` |
+| The local player on it, and what is said; run by `player/Player.tsx` | `apps/client/src/waterski/skier.ts`, `state.ts`, `WaterskiHud.tsx` |
+| The motorboats, ropes and wakes drawn | `apps/client/src/waterski/Waterski.tsx`, with `vehicles/hull.ts` |
+| The figure's pose; the skis | `kuller/animate.ts`; `elljus/gear.ts` (without the poles) |
+
+- **Controls:** A, D or the stick swing one out; Shift or Spring a faster boat; Hoppa, best over the wake; in the air W, S a somersault and A, D a spin; X back to the jetty. What was held to steer over the wake starts no trick: let go first.
+- **A boat for each skier, and nobody sends it.** Others hear only the `anim` (`wski`, `wski-front` and the like, `wski-wait` in the water): the rope is always tight and 12 m long, so the boat is that far ahead of the skier on the way. Whatever moves the skier must keep that (`Ski.place`). At most four boats are drawn, the nearest; of the others only the skier.
+- **Safe for children:** a trick begun too late is a splash, and the boat comes back by itself. A boat slows and stops for swimmers and other skiers ahead of it. Who does nothing for 75 s is put on the jetty. Nobody starts while the passenger boat crosses the lead (`leadFree`).
+- All year: in a wetsuit while the lake is cold (`wear.ts`). A place out there isn't saved.
+- `?probe=1` adds `__elmhood.waterski()`.
+

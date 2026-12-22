@@ -4,7 +4,7 @@ import { windowOf } from '../world/water/farFiles.ts';
 import { way } from '../boat/route.ts';
 import { over } from '../swim/jetty.ts';
 import { BATHS } from '../swim/places.ts';
-import { TRICKS } from '../trampoline/tricks.ts';
+import { trickOf, TRICKS } from '../trampoline/tricks.ts';
 import { isWaterski } from './anim.ts';
 import { boatOf, leadFree, newTow, ROPE, START, towAt, track, WATER } from './track.ts';
 import { CRUISE, mostFor, QUICK, RIDGE, Ski, SUNK, WIDEST, type SkiIn, type SkiSaid } from './ski.ts';
@@ -98,6 +98,10 @@ it('never starts a trick by steering over the wake; one begun too late is a fall
     expect(run(s, 8)).toContain('up');
     expect(isWaterski(s.anim)).toBe(true);
     expect(TRICKS.front.time).toBeGreaterThan(0.5);
+});
+
+it('tells the others the tricks a figure knows (kuller/animate.ts)', () => {
+    expect(['wski', 'wski-wait', 'wski-front', 'wski-left', 'tramp-back', 'swim-dive'].map(trickOf)).toEqual([null, null, 'front', 'left', 'back', null]);
 });
 
 it('keeps its distance to those ahead and stops for a swimmer', () => {

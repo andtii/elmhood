@@ -389,6 +389,8 @@ export const Game = component((ctx) => {
                         <Boule />
                         <Arcade />
                         <Player />
+                        {/* after the player: the rope ends in the hands as they are in this frame */}
+                        <Waterski />
                         <LightGround />
                     </Physics>
                     <Landmarks />
@@ -397,7 +399,6 @@ export const Game = component((ctx) => {
                     <FarLayer />
                     <Precipitation />
                     <RemotePlayers />
-                    <Waterski />
                     <Pets />
                     <Trampolines />
                     <SelfieCamera />

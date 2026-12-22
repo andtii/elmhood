@@ -48,7 +48,7 @@ export const Waterski = component((ctx) => {
     const rigs: Rig[] = [], tow = newTow(), a = new Vector3(), b = new Vector3();
     const make = (): Rig => {
         shapes ??= {
-            boat: boatShape(), rope: new CylinderGeometry(0.012, 0.012, 1, 5, 1, true).rotateX(Math.PI / 2), bar: new BoxGeometry(0.34, 0.03, 0.03), wake: wakeGeometry(HULL), spray: wakeGeometry({ w: 0.22, l: 0.9 }),
+            boat: boatShape(), rope: new CylinderGeometry(0.012, 0.012, 1, 5, 1, true).rotateX(Math.PI / 2), bar: new BoxGeometry(0.34, 0.03, 0.03), wake: wakeGeometry(HULL), spray: wakeGeometry({ w: 0.6, l: 0.9 }),
             paint: new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), line: new MeshStandardMaterial({ color: '#e9dfa8', roughness: 0.8 }), foam: wakeMaterial(),
         };
         const s = shapes, g = new Group(), boat = new Group(), rope = new Mesh(s.rope, s.line), bar = new Mesh(s.bar, s.line), wake = new Mesh(s.wake, s.foam), spray = new Mesh(s.spray, s.foam), shell = new Mesh(s.boat, s.paint);
@@ -100,7 +100,7 @@ export const Waterski = component((ctx) => {
             r.boat.rotation.set(0.07 * go, tow.yaw, 0, 'YXZ');
             r.wake.visible = go > 0.1; r.wake.position.set(tow.x, LEVEL + 0.03, tow.z); r.wake.rotation.y = tow.yaw; r.wake.scale.set(1, 1, 0.4 + 0.4 * go);
             // the skis' own, on the water
-            r.spray.visible = go > 0.3 && !o.wait && o.y < LEVEL + 0.4; r.spray.position.set(o.x, LEVEL + 0.035, o.z); r.spray.rotation.y = tow.yaw; r.spray.scale.set(1, 1, 0.16);
+            r.spray.visible = go > 0.3 && !o.wait && o.y < LEVEL + 0.4; r.spray.position.set(o.x, LEVEL + 0.035, o.z); r.spray.rotation.y = tow.yaw; r.spray.scale.set(0.2, 1, 0.12);
             // the rope, from the pole to the bar in their hands
             a.set(tow.tx, LEVEL + PYLON, tow.tz);
             b.set(o.x - Math.sin(o.yaw) * REACH, o.y + (o.wait ? 1.05 : HANDS), o.z - Math.cos(o.yaw) * REACH);
