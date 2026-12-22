@@ -9,10 +9,12 @@ import { Trouble } from './mobile/Trouble.tsx';
 import { TOUCH } from './device.ts';
 import { view } from './hud/view.ts';
 import { game, gameModule, walkInWith } from './start/load.ts';
+import { reached } from './start/times.ts';
 import './title/gate.css';
 
 /** Walk in: the game's file first (at once when it is here already), then the game itself. */
 function join(name: string, j: Joined) {
+    reached('press');   // (an account; a guest's was the button: title/Title.tsx)
     walkInWith((m) => m.walkIn(name, j));
 }
 

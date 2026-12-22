@@ -8,6 +8,7 @@ import { keepHere, takeHere } from '../storage.ts';
 import { afterFailure, once } from './once.ts';
 import { aheadLink, gameFiles, inTurn, shouldPrefetch } from './files.ts';
 import { physicsAhead } from './physicsFile.ts';
+import { reached } from './times.ts';
 
 type GameModule = typeof import('../Game.tsx');
 
@@ -52,7 +53,7 @@ export type Loader = { load: () => Promise<GameModule>; reload: () => boolean; r
 
 /** walkInWith for a given loader (tests give their own). */
 export function makeWalkIn(l: Loader) {
-    const fetchGame = once(() => l.load().then((m) => { mod = m; game.ready = true; return m; }));
+    const fetchGame = once(() => l.load().then((m) => { mod = m; game.ready = true; reached('file'); return m; }));
     let tries = 0;
     const attempt = (walk: (m: GameModule) => void): void => {
         fetchGame().then(
