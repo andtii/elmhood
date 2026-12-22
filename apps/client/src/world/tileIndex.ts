@@ -87,7 +87,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         // a house with a shop or another place in it stays one house (town-kit's split-rows.ts)
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
-        const homes = splitRows(applyLooks(wet.buildings, looks), (b) => !!hand?.has(b) || taken.has(b));
+        const homes = splitRows(applyLooks(wet.buildings, looks, wet.terrain[0]), (b) => !!hand?.has(b) || taken.has(b));
         // its streets' pavements as they are (protocol pavements.ts), before the hedges stand off them, and no paving before the villas
         const seen = villaFronts(pavementsOf(townOfTile(region.towns, tx, ty), { ...wet, buildings: homes }, DRIVE), (b) => isVilla(b) && !hand?.has(b.id) && !taken.has(b.id));
         // its paths led on to the doors and streets they stop short of (protocol pathsOn.ts), before the hedges open for them

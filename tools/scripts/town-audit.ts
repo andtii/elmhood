@@ -48,7 +48,7 @@ function tileOf(id: string): Tile | null {
     if (gen) {
         const hand = new Set(gen.buildings.filter((b) => existsSync(join(dir, 'buildings', b.id, 'building.tsx'))).map((b) => b.id));
         const looks = existsSync(join(dir, 'looks.ts')) ? (load(join(dir, 'looks.ts')) as { looks: HouseLooks }).looks : undefined;
-        const taken = housesWithPlaces(ROOT, [], gen.tx, gen.ty), homes = splitRows(applyLooks(gen.buildings, looks), (b) => hand.has(b) || taken.has(b));
+        const taken = housesWithPlaces(ROOT, [], gen.tx, gen.ty), homes = splitRows(applyLooks(gen.buildings, looks, gen.terrain[0]), (b) => hand.has(b) || taken.has(b));
         const paved = villaFronts(pavementsOf('', { ...gen, buildings: homes }, DRIVE), (b) => isVilla(b) && !hand.has(b.id) && !taken.has(b.id));
         // every pavement of slabs here: by that the rules tell what one walks on from what one drives on
         const t = { ...paved, roads: paved.roads.map((r) => ({ ...r, paving: 'slabs' as const })) };

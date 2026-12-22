@@ -90,6 +90,7 @@ export function waysOut(gardens: Garden[], site: Site, bounds: GenTile['bounds']
     for (const g of gardens) {
         const [x, z] = g.plot[0]!, others = gardens.filter((o) => o !== g && Math.hypot(o.plot[0]![0] - x, o.plot[0]![1] - z) < 90).map((o) => o.plot);
         g.strips = g.strips.flatMap((s) => {
+            if (s.laid) return [s];
             const near = site.near(s.b[0], s.b[1], REACH + 6), way = toStreet(s, near, bounds, others) ?? beside(s).map((n) => toStreet(n, near, bounds, others)).find((n) => n && n !== 'hedge') ?? null;
             if (way === 'hedge') return [s];
             if (!way && s.kind === 'drive') g.things = g.things.filter((t) => t.kind !== 'car');

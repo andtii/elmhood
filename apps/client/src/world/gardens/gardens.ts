@@ -23,7 +23,7 @@ export function withGardens(t: GenTile, gardens: Garden[]): GenTile {
     if (!gardens.length) return t;
     return {
         ...t,
-        trees: [...t.trees, ...gardens.flatMap((g) => g.things.filter((x) => x.kind === 'tree').map((x): [number, number, number, string] => [x.x, x.z, x.s, 'o']))],
+        trees: [...t.trees, ...gardens.flatMap((g) => g.things.filter((x) => x.kind === 'tree').map((x): [number, number, number, string] => [x.x, x.z, x.s, x.hint ?? 'o']))],
     };
 }
 

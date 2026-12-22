@@ -307,7 +307,7 @@ float fRough = -1.0;
         col = mix(col, pc, fBox(v, -5.0, plinth, fw.y));
       }
 
-      if (Lw >= 1.5) {
+      if (Lw >= 1.5 && doorU > -1.5) { // (-2: its openings are said, seen-walls.ts)
         float n = max(1.0, floor(Lw / sp + 0.5));
         float bay = Lw / n;
         float bi = floor(u / bay);

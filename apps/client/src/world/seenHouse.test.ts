@@ -1,0 +1,157 @@
+// A house and its garden as they were seen (looks.ts): the openings of its walls, battens, a flat-roofed end, a floor by the ground in
+// front (town-kit's seen-walls.ts, tile-looks.ts), and what stands between it and the street (gardens/seen.ts).
+import { describe, expect, it } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { FacadeStyle, MeshBuilder, addBuilding, applyLooks, buildingFacade, frontDoor, mainDoor, namedWalls, placeOpenings, refineBuildings, roofParts, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { planGardens } from './gardens/plan.ts';
+import { layStretches } from './gardens/seen.ts';
+import { shapeGround } from './ground/shape.ts';
+import { lookLoaders } from './tileIndex.ts';
+import { siteOf } from './site.ts';
+
+// an L with its front to the south (z grows): the wing at the right end stands 5 m out before the main body, a street 8 m farther
+const ring: XZ[] = [[0, 0], [16, 0], [16, 15], [6, 15], [6, 10], [0, 10]];
+const house = (o: Partial<GenBuilding> = {}): GenBuilding => ({
+    id: 'w1', kind: 'yes', footprint: ring, base: 10, ground: 9.4, height: 3, levels: 1, roof: { shape: 'gabled', height: 3 }, heightSource: 'laser', rect: 0.88,
+    obb: { cx: 8, cz: 7.5, angle: Math.PI / 2, len: 15, wid: 16 }, area: 210, ...o,
+});
+/** The ground falls to the street: 10 m up behind the house, 9.4 before it. */
+const terrain = { step: 5, n: 51, origin: [-100, -100] as XZ, heights: Array.from({ length: 51 * 51 }, (_, i) => (-100 + 5 * Math.floor(i / 51) < 10 ? 10 : 9.4)) };
+const tile = (b: GenBuilding): GenTile => ({
+    id: '+0_+0', tx: 0, ty: 0, bounds: { minX: -100, maxX: 150, minZ: -100, maxZ: 150 }, terrain: [terrain], areas: [], rails: [], trees: [], props: [], buildings: [b],
+    roads: [{ edge: 'r', kind: 'residential', width: 6, pts: [[-90, 26], [140, 26]], surface: 'asphalt' }],
+});
+const LOOK = {
+    wall: '#a03232', trim: '#1e1f21', type: 'attic', walls: 'wood', boards: 'lying', roofShape: 'gabled', ridge: 180, front: 180, porch: 'steps', dormers: 0, chimneys: 0, bay: false, gable: false,
+    openings: { front: [{ at: 0.8, w: 0.9, h: 2, kind: 'door' }, { at: -1.6, w: 2.4, h: 2.1, kind: 'garage' }], front2: [{ at: 1.5, w: 1.6, h: 1.1, panes: 2 }, { at: -0.8, w: 0.9, h: 2, kind: 'door' }] },
+} as const satisfies TileLook;
+const seen = (l: Partial<TileLook> = {}, b = house()) => refineBuildings(applyLooks([b], { w1: { ...LOOK, ...l } }, terrain))[0]!;
+const draw = (b: GenBuilding) => {
+    const m = new MeshBuilder(), solid = new MeshBuilder(), site = { groundAt: () => 9.4 };
+    addBuilding(m, b, { street: [8, 26], ...site, details: { solid, site } });
+    const g = m.geometry(), p = g.getAttribute('position')!, f = g.getAttribute('facadeB')!, a = g.getAttribute('facadeA')!;
+    return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), y: p.getY(i), z: p.getZ(i), style: f.getX(i), door: a.getW(i) }));
+};
+
+describe('a house as it was seen', () => {
+    it('knows its walls by their names, and left from right as seen from the street', () => {
+        const b = seen(), n = namedWalls(b, wallsOf(new MeshBuilder(), b));
+        expect([n.front?.L, n.front2?.L, n.left?.L, n.left2?.L, n.right?.L, n.back?.L]).toEqual([10, 6, 10, 5, 15, 16]);
+        // the front looks south: seen from there, left is west
+        const at = placeOpenings(new MeshBuilder(), b).map((p) => { const [x, , z] = p.wall.w.at(p.a, 0); return [Math.round(x * 10) / 10, Math.round(z * 10) / 10]; });
+        expect(at).toEqual([[6.8, 15], [14.4, 15], [1.5, 10], [5.2, 10]]);
+    });
+    it('has its front door where it was seen: in the wall set back, unless another is said to be it', () => {
+        const at = (b: GenBuilding) => { const d = frontDoor(b, buildingFacade(b)!)!; return [Math.round(d.x * 10) / 10, d.z, Math.round(d.nz)]; };
+        expect(at(seen())).toEqual([5.2, 10, 1]);
+        const front = [{ ...LOOK.openings.front[0], main: true }];
+        expect(at(seen({ openings: { ...LOOK.openings, front } }))).toEqual([6.8, 15, 1]);
+        expect(mainDoor(seen(), placeOpenings(new MeshBuilder(), seen()))?.o.at).toBe(-0.8);
+    });
+    it('gets no made-up windows in those walls, and keeps them in the others', () => {
+        const l = draw(seen()), walls = l.filter((q) => Math.round(q.style) === FacadeStyle.House && q.y < 9.5);
+        const blind = walls.filter((q) => q.door === -2);
+        expect(blind.length).toBeGreaterThan(0);
+        expect(blind.every((q) => q.z >= 10)).toBe(true);
+        expect(walls.some((q) => q.door > -1.5 && q.z < 0.01)).toBe(true);
+        // two panes are one sheet of glass, as big as was said
+        const glass = l.filter((q) => q.style === FacadeStyle.Glass);
+        expect(glass).toHaveLength(4);
+        expect(Math.max(...glass.map((q) => q.x)) - Math.min(...glass.map((q) => q.x))).toBeCloseTo(1.6, 3);
+    });
+    it('stands by the ground in front of it, its plinth and its eaves as high as they were seen', () => {
+        const b = seen({ plinth: 0.2, eaves: 2.8 });
+        expect(b.base + 0.38).toBeCloseTo(9.6, 2);
+        expect(b.base + b.height).toBeCloseTo(12.2, 2);
+        // without the eaves they stay where they were measured
+        const high = seen();
+        expect(high.base + high.height).toBeCloseTo(13, 2);
+        // never deep into the ground behind it
+        expect(seen({}, house({ base: 14 })).base).toBe(13);
+        // and one nobody said it of stands as it did
+        expect(seen({ openings: undefined }).base).toBe(10);
+        // a height given by eye holds where the laser had none
+        const eye = seen({ eaves: 2.8, roofHeight: 2.9 }, house({ heightSource: 'default', height: 3.6 }));
+        expect([Math.round((eye.base + eye.height) * 100) / 100, eye.roof.height]).toEqual([12.2, 2.9]);
+    });
+    it('has a flat roof over the end that has one', () => {
+        const parts = roofParts(seen({ flat: { side: 'right', w: 4 } }))!, reach = (p: (typeof parts)[0]) => Math.max(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)));
+        expect(Math.max(...parts.map(reach))).toBeCloseTo(12, 5);
+        expect(Math.max(...roofParts(seen())!.map(reach))).toBeCloseTo(16, 5);
+        const left = roofParts(seen({ flat: { side: 'left', w: 6 } }))!;
+        expect(Math.min(...left.map((p) => Math.min(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)))))).toBeCloseTo(6, 5);
+    });
+    it('has battens that keep clear of what is in the wall', () => {
+        const plain = draw(seen()).length, l = draw(seen({ battens: '#1e1f21', band: '#1e1f21' }));
+        expect(l.length - plain).toBeGreaterThan(100);
+        const inWay = l.filter((q) => Math.abs(q.z - 15.022) < 0.002 && q.x > 13.25 && q.x < 15.55 && q.y < 11.4);
+        expect(inWay).toEqual([]);
+    });
+});
+
+describe('the garden before it', () => {
+    const plan = (garden: TileLook['garden'], l: Partial<TileLook> = {}) => { const t = tile(seen({ ...l, garden })); return { t, g: planGardens(t)[0]! }; };
+    it('is laid along the street from the left, the drive before the garage door', () => {
+        const laid = layStretches([{ hedge: 1, m: 6 }, { drive: 'asphalt', m: 4 }, { hedge: 1, m: 6 }], 0, 32, 26);
+        expect(laid.map((l) => [l.a0, l.a1])).toEqual([[0, expect.closeTo(23.4, 5)], [expect.closeTo(23.4, 5), expect.closeTo(27.4, 5)], [expect.closeTo(27.4, 5), 32]]);
+        expect(layStretches([{ hedge: 1, m: 1 }, { open: true, m: 3 }], 0, 8).map((l) => l.a1)).toEqual([2, 8]);
+        const { g } = plan({ street: [{ hedge: 1, m: 14 }, { drive: 'asphalt', m: 4 }, { wall: 0.5, m: 8 }] });
+        const drives = g.strips.filter((s) => s.kind === 'drive');
+        expect(drives.length).toBe(2);
+        // from the garage's wall to under the street's edge
+        expect(drives.every((s) => Math.abs(s.a[1] - 15) < 0.3 && s.b[1] > 23 && s.b[1] < 24 && s.paving === 'asphalt')).toBe(true);
+        expect(drives.some((s) => Math.abs(s.a[0] - 14.4) < 1.3)).toBe(true);
+        const street = g.fences.filter((f) => f.pts.every((p) => p[1] > 21));
+        expect(new Set(street.map((f) => `${f.kind} ${f.h}`))).toEqual(new Set(['hedge 1', 'wall 0.5']));
+        const x = (k: string) => street.filter((f) => f.kind === k).flatMap((f) => f.pts.map((p) => p[0]));
+        expect(Math.max(...x('hedge'))).toBeLessThan(Math.min(...x('wall')) - 3.5);
+    });
+    it('has a hedge right behind a fence or a row of stones, where one was seen', () => {
+        const { g } = plan({ street: [{ fence: 0.8, rails: true, behind: 1.1, m: 1 }] }), z = (k: string) => Math.max(...g.fences.filter((f) => f.kind === k && f.pts[0]![1] > 15).map((f) => f.pts[0]![1]));
+        expect(z('fence') - z('hedge')).toBeGreaterThan(0.3);
+        expect(z('fence') - z('hedge')).toBeLessThan(1.2);
+        expect(g.fences.find((f) => f.kind === 'fence' && f.laid)!.type).toBe('rails');
+    });
+    it('has nothing in it that was not seen, and what was seen where it was', () => {
+        const { g, t } = plan({ plants: [[-3, 2, 'thuja', 5.5], [2, 1, 'fruit', 4]] });
+        expect(g.fences.filter((f) => f.pts.some((p) => p[1] > 15))).toEqual([]);
+        const front = g.things.filter((q) => q.z > 8);
+        expect(front.map((q) => [q.kind, Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10])).toEqual([['thuja', -3, 17], ['tree', 2, 16]]);
+        expect(front[1]!.hint).toBe('o');
+        // (the same house with nothing said has a garden of its own making)
+        expect(planGardens({ ...t, buildings: [seen()] })[0]!.strips.some((s) => !s.laid)).toBe(true);
+    });
+    it('has its path and its paving to the door, all of it drawn', () => {
+        const { g, t } = plan({ street: [{ path: 'slabs', m: 1.4 }, { hedge: 1, m: 10 }, { drive: 'blocks', m: 5 }], walk: 'blocks' });
+        const site = siteOf(t), path = g.strips.filter((s) => s.kind === 'path');
+        expect(path.some((s) => Math.hypot(s.a[0] - 5.2, s.a[1] - 10) < 0.1)).toBe(true);
+        for (const s of path) for (const k of [0.3, 0.6, 0.9]) expect(site.inHouse(s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k)).toBe(false);
+        expect(shapeGround(t, undefined, g.strips).surface!.getAttribute('position')!.count).toBeGreaterThan(shapeGround(t).surface!.getAttribute('position')!.count);
+    });
+});
+
+describe('every committed line', () => {
+    it('names walls the house has, has a door, and its openings are in their walls', async () => {
+        const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
+        for (const id of readdirSync(root)) {
+            const looks = (await lookLoaders.get(id)?.()) as HouseLooks | undefined, said = Object.entries(looks ?? {}).filter(([, l]) => l.openings);
+            if (!said.length) continue;
+            const t = (await import(/* @vite-ignore */ `${root}/${id}/tile.gen.json`)) as GenTile, all = applyLooks(t.buildings, looks, t.terrain[0]);
+            for (const [w, l] of said) {
+                const b = all.find((q) => q.id === w)!, named = namedWalls(b, wallsOf(new MeshBuilder(), b)), placed = placeOpenings(new MeshBuilder(), b);
+                if (l.front === undefined) bad.push(`${id} ${w}: openings without a front`);
+                for (const k of Object.keys(l.openings!)) if (!named[k as keyof typeof named]) bad.push(`${id} ${w}: no wall ${k}`);
+                if (!mainDoor(b, placed)) bad.push(`${id} ${w}: no door`);
+                for (const p of placed) if (p.a - p.o.w / 2 < 0 || p.a + p.o.w / 2 > p.wall.L) bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} is wider than its wall (${p.wall.L.toFixed(1)} m)`);
+                // (a pair in the gable stands under its slope)
+                const parts = roofParts(b) ?? [];
+                for (const p of placed) {
+                    const room = Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + (k * p.o.w) / 2, b, parts))) - p.y - p.o.h;
+                    if (room < -0.05) bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} goes ${(-room).toFixed(2)} m up through the roof`);
+                }
+            }
+        }
+        expect(bad).toEqual([]);
+    });
+});
