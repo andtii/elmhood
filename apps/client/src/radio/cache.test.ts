@@ -63,11 +63,24 @@ describe('evict', () => {
 });
 
 describe('catchUp', () => {
-    it('plays at 1 when on time, nudges a little off, jumps when far off', () => {
-        expect(catchUp(0.02)).toBe(1);
-        expect(catchUp(0.3)).toBeLessThan(1);           // ahead: slower
-        expect(catchUp(-0.3)).toBeGreaterThan(1);       // behind: faster
-        expect(Math.abs(catchUp(-1.2)! - 1)).toBeLessThanOrEqual(0.04 + 1e-9);
+    it('leaves a song alone while the clock wobbles, nudges it when it is off, jumps when far off', () => {
+        for (const d of [0.02, -0.1, 0.2, -0.24]) expect(catchUp(d)).toBe(1);
+        expect(catchUp(0.3)).toBe(0.97);                // ahead: slower
+        expect(catchUp(-0.3)).toBe(1.03);               // behind: faster
         expect(catchUp(2)).toBeNull();
+    });
+    it('once nudged goes on at one speed until it is in step', () => {
+        for (const d of [-1.2, -0.6, -0.2, -0.06]) expect(catchUp(d, true)).toBe(1.03);
+        expect(catchUp(-0.04, true)).toBe(1);
+    });
+    it('changes speed twice at most for one drift, however the clock wobbles', () => {
+        let rate = 1, changes = 0, drift = -0.4;
+        for (let i = 0; i < 100; i++) {
+            const r = catchUp(drift + (i % 2 ? 0.09 : -0.09), rate !== 1)!;
+            if (r !== rate) changes++;
+            rate = r;
+            drift += (rate - 1) * 2;
+        }
+        expect(changes).toBeLessThanOrEqual(2);
     });
 });

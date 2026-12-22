@@ -4,8 +4,9 @@
 //
 //   - Voice clips, idents and ads (short mp3s, < 1 MB) are fetched whole, decoded and started on the
 //     AudioContext's clock: exact, and they need no range requests.
-//   - Songs (minutes long) stream through an <audio> element into the same graph, started at their
-//     offset and nudged back when they drift more than 0.3 s from the schedule.
+//   - Songs (minutes long) stream through one of two kept <audio> elements (deck.ts says why kept)
+//     into the same graph, started at their offset and nudged back when they drift a quarter of a
+//     second from the schedule (cache.ts `catchUp`).
 //
 // Tuning in mid-item starts it part way through, like a real radio. A hidden page stops the sound
 // (the game doesn't run); coming back picks up where the station is now.
@@ -13,13 +14,15 @@
 // Ahead of time (cache.ts `ahead`): the clips on air and next are fetched into Cache Storage
 // (files.ts) by their hashed addresses, so they start on time and are never fetched twice. Only the
 // decoded clips of those few items are held in memory. A song tuned into mid-way starts once the
-// audio there has arrived, in step; one off the schedule is nudged back by its speed (unheard), not
-// by a jump.
+// audio there has arrived, in step; one off the schedule is nudged back by its speed (unheard), and
+// jumps only when it is far off, and only to where the audio already is.
 import type { RadioManifest, RadioPlay, RadioStation } from '@elmhood/protocol';
 import { serverNow } from '../trains/timetable.ts';
 import { keepAudioRunning } from '../voice/unlock.ts';
 import { playsAround, radio, stationById, loadManifest } from './store.ts';
 import { ahead, catchUp, manifestFiles, radioSongs } from './cache.ts';
+import { Deck, unlockDecks } from './deck.ts';
+import { musicTaken } from './ownMusic.ts';
 import { songCache } from '../music/songCache.ts';
 import { music } from '../music/store.ts';
 import { radioFile, setRadioFiles } from './files.ts';
@@ -30,13 +33,20 @@ const START_AHEAD = 2_000, SONG_AHEAD = 25_000;
 const DRIFT_EVERY = 2_000;
 /** Tuning in mid-song over the network: fetch from this far ahead of where it is (s). */
 const LEAD = 1.2;
+/** …and start all the same when it hasn't come after this long (ms): some browsers don't fetch before play(). */
+const LEAD_MAX = 5_000;
+/** At most one jump back to the schedule this often (ms). */
+const JUMP_EVERY = 30_000;
 const TICK = 250;
+/** A song with this much audio ready (s) can spare the line to the next one. */
+const WELL_AHEAD = 60;
 
-type Live = { play: RadioPlay; stop: () => void; stopped?: boolean; started?: boolean; el?: HTMLAudioElement; checked?: number; timer?: number; lead?: number };
+type Live = { play: RadioPlay; stop: () => void; stopped?: boolean; started?: boolean; el?: HTMLAudioElement; deck?: Deck; checked?: number; timer?: number; lead?: number; since?: number; jumped?: number };
 
 export class RadioPlayer {
     private ac: AudioContext | null = null;
     private out: GainNode | null = null;
+    private decks: Deck[] = [];
     private unlock: (() => void) | null = null;
     private buffers = new Map<string, Promise<AudioBuffer | null>>();
     private live = new Map<string, Live>();
@@ -45,6 +55,8 @@ export class RadioPlayer {
     private files: Set<string> | null = null;
     /** the songs last asked of the song cache */
     private songPlan = '';
+    /** of those, the ones still to be fetched */
+    private songsWanted: string[] = [];
     private timer = 0;
 
     start() {
@@ -57,6 +69,8 @@ export class RadioPlayer {
         document.removeEventListener('visibilitychange', this.onVisibility);
         this.stopAll();
         this.unlock?.();
+        for (const d of this.decks) d.dispose();
+        this.decks = [];
         void this.ac?.close();
         this.ac = null;
     }
@@ -87,10 +101,13 @@ export class RadioPlayer {
 
     private context(): AudioContext {
         if (!this.ac) {
-            this.ac = new AudioContext();
+            // 'playback': longer buffers than a game's sounds want, so a busy frame doesn't make it crackle
+            const ac = this.ac = new AudioContext({ latencyHint: 'playback' });
             this.out = this.ac.createGain();
             this.out.connect(this.ac.destination);
-            this.unlock = keepAudioRunning(this.ac);
+            this.decks = [new Deck(ac, this.out), new Deck(ac, this.out)];
+            const running = keepAudioRunning(ac), decks = unlockDecks(this.decks);
+            this.unlock = () => { running(); decks(); };
         }
         return this.ac;
     }
@@ -99,18 +116,18 @@ export class RadioPlayer {
         for (const l of this.live.values()) l.stop();
         this.live.clear();
         // stop fetching songs for the radio, unless the music player has taken over (its own plan stands)
-        if (this.songPlan) { this.songPlan = ''; if (!music.playing) songCache.want([], new Set()); }
+        if (this.songPlan) { this.songPlan = ''; this.songsWanted = []; if (!music.playing) songCache.want([], new Set()); }
     }
 
     private tick() {
-        const id = document.hidden ? '' : radio.station;
+        const id = document.hidden || musicTaken() ? '' : radio.station;
         const st = id ? stationById(id) : null;
         if (id && !radio.manifest) { void loadManifest(); return; }
         if (st !== this.station) { this.stopAll(); this.station = st; }
         if (!st) { radio.blocked = false; return; }
 
         const ac = this.context();
-        radio.blocked = ac.state !== 'running';
+        radio.blocked = ac.state !== 'running' || this.decks.some((d) => d.refused);
         this.out!.gain.setTargetAtTime(radio.volume * radio.volume, ac.currentTime, 0.05);
         const now = serverNow();
         const around = playsAround(st, now);
@@ -123,8 +140,11 @@ export class RadioPlayer {
             this.songPlan = plan;
             // fetch only the next one: the one on air streams already (or plays from the device)
             const onAir = new Set(around.filter((p) => p.kind === 'song' && p.at <= now && p.song).map((p) => p.song!.file));
-            songCache.want(songs.filter((f) => !onAir.has(f) && !songCache.has(f)), new Set(songs));
+            this.songsWanted = songs.filter((f) => !onAir.has(f) && !songCache.has(f));
+            songCache.want([], new Set(songs));
         }
+        // ...and only once the one on air has plenty ready: two downloads at once starve it on a slow line
+        if (this.songsWanted.length && this.settled(now)) { songCache.want(this.songsWanted, new Set(songs)); this.songsWanted = []; }
         if (radio.manifest !== this.manifest) { this.manifest = radio.manifest; this.files = this.manifest && manifestFiles(this.manifest); }
         setRadioFiles(this.files, new Set(list.filter((p) => p.kind !== 'song').map((p) => p.src)));
         const keep = new Set<string>();
@@ -172,32 +192,39 @@ export class RadioPlayer {
         return b;
     }
 
+    /** Whether no song on air is still short of audio: each has a minute ready, or all of it. */
+    private settled(now: number): boolean {
+        for (const l of this.live.values()) {
+            if (!l.el || l.play.at > now) continue;
+            if (!hasData(l.el, l.el.currentTime, WELL_AHEAD)) return false;
+        }
+        return true;
+    }
+
     private song(p: RadioPlay, k: string, now: number) {
         let l = this.live.get(k);
         if (!l) {
-            const el = new Audio();
-            el.preload = 'auto';
-            const node = this.context().createMediaElementSource(el);
-            node.connect(this.out!);
-            // from the device when the song cache has it (exact seeks, no waiting), else streamed
-            const file = p.song?.file, ready = file ? songCache.ready(file) : null;
-            if (ready) el.src = ready;
-            else if (file && songCache.has(file)) void songCache.url(file).then((u) => { if (!entry.stopped) el.src = u ?? p.src; });
-            else el.src = p.src;
-            const entry: Live = { play: p, el, stop: () => {
+            // a deck is given a song once the page may sound: before that it waits for the tap that unlocks it
+            const deck = this.ac?.state === 'running' ? this.decks.find((d) => !d.src) : null;
+            if (!deck) return;
+            const entry: Live = { play: p, el: deck.el, deck, stop: () => {
                 entry.stopped = true;
                 clearTimeout(entry.timer);
-                el.pause(); el.removeAttribute('src'); el.load(); node.disconnect();
+                deck.free();
             } };
+            // from the device when the song cache has it (exact seeks, no waiting), else streamed
+            const file = p.song?.file, ready = file ? songCache.ready(file) : null;
+            deck.load(ready ?? p.src);
+            if (!ready && file && songCache.has(file)) void songCache.url(file).then((u) => { if (u && !entry.stopped && deck.el.paused) deck.load(u); });
             l = entry;
             this.live.set(k, l);
         }
-        const el = l.el!;
-        if (!el.getAttribute('src')) return;                  // reading it from the song cache
+        const el = l.el!, deck = l.deck!;
         if (el.paused) {
             // seek first, then play: playing before the metadata is in would start the song from
             // its beginning (heard, and reported as started) until the next tick seeks it
             if (el.readyState < 1 || l.timer) return;
+            if (el.ended) return;                              // a little shorter than the manifest says
             const go = () => {
                 l.timer = 0;
                 if (l.stopped) return;
@@ -205,14 +232,15 @@ export class RadioPlayer {
                 if (Math.abs(el.currentTime - want) > 0.05) el.currentTime = want;
                 // the first check soon after it starts, the rest every DRIFT_EVERY
                 l.checked = serverNow() - DRIFT_EVERY + 600;
-                void el.play().catch(() => {});
+                deck.play();
             };
             // ready before its time: start on the moment, not at the next tick
             if (p.at > now) { if (p.at - now < TICK * 2) l.timer = window.setTimeout(go, p.at - now); return; }
             // mid-song (tuning in): playing at once would wait for the data there and start behind the
             // schedule. Fetch from a little ahead instead and start once the schedule reaches it.
             const want = (now - p.at) / 1000;
-            if (!hasData(el, want, 1)) {
+            l.since ??= now;
+            if (!hasData(el, want, 1) && now - l.since < LEAD_MAX) {
                 if (l.lead === undefined || Math.abs(el.currentTime - want) > 4) { l.lead = want + LEAD; el.currentTime = l.lead; }
                 return;
             }
@@ -220,8 +248,12 @@ export class RadioPlayer {
         } else if (now - (l.checked ?? 0) > DRIFT_EVERY) {
             l.checked = now;
             const want = (now - p.at) / 1000;
-            const rate = catchUp(el.currentTime - want);
-            if (rate === null) { el.playbackRate = 1; el.currentTime = want; } else if (el.playbackRate !== rate) el.playbackRate = rate;
+            const rate = catchUp(el.currentTime - want, el.playbackRate !== 1);
+            if (rate !== null) { if (el.playbackRate !== rate) el.playbackRate = rate; return; }
+            el.playbackRate = 1;
+            // far off (the line was too slow for a while): one jump, to audio that is here already. A jump
+            // to audio that isn't would stop the song again, and again at the next check (#838)
+            if (now - (l.jumped ?? 0) > JUMP_EVERY && hasData(el, want, 5)) { l.jumped = now; el.currentTime = want; }
         }
     }
 }

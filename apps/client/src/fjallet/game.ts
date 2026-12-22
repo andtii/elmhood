@@ -3,6 +3,7 @@
 // the run with its HUD, pause, and the result with this device's records. Keys go to the game while
 // it is open (as the arcade's do); the town stands still behind it and isn't drawn.
 import { TOUCH } from '../device.ts';
+import { takeMusic } from '../radio/ownMusic.ts';
 import { typingIn } from '../hud/typing.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import { FINISH } from './course.ts';
@@ -56,7 +57,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
     const timeEl = q('.fj-time'), speedEl = q('.fj-speed b'), scoreEl = q('.fj-score'), comboEl = q('.fj-combo');
     const sectionEl = q('.fj-section'), tricksEl = q('.fj-tricks'), meterEl = q('.fj-meter'), meterFill = q('.fj-meter-fill'), progEl = q('.fj-progress i');
 
-    const sound = new Sound();
+    const sound = new Sound(), giveBack = takeMusic(); // the radio and the music player wait while the hill plays
     const scene = new FjallScene(canvas, gear, LOOKS[look]!, TOUCH);
     const resize = () => scene.resize(root.clientWidth, root.clientHeight);
     resize();
@@ -289,6 +290,7 @@ export function openFjallet(onClose: () => void): { close(): void } {
         removeEventListener('blur', blur);
         removeEventListener('resize', resize);
         sound.close();
+        giveBack();
         scene.dispose();
         root.remove();
         fjallProbe.state = () => null; fjallProbe.start = null; fjallProbe.scene = null;

@@ -239,7 +239,8 @@ report multiplies the two. That is the number an advertiser pays for. Stage 5.
 
 - **Joining mid-song.** Tuning in sets `currentTime = offset` once the file's metadata is in
   (range request, `+faststart`). Drift is checked when tuning, after the page becomes visible again,
-  and every 30 s; more than 0.3 s off → seek. Below that, leave it alone.
+  and every 2 s; more than 0.25 s off → nudged by its speed, more than 1.5 s → one seek, to audio that
+  is there already. Below that, leave it alone: the shared clock itself wobbles by that much.
 - **One source per station, many outputs.** Hearing Möckeln FM in your ears and from a car is the same
   deck through two paths, so it is always perfectly in step and fetched once.
 - **One AudioContext** for the radio, kept running with `keepAudioRunning` (`voice/unlock.ts`). A
