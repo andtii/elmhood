@@ -34,7 +34,7 @@
 //                out, the player can't walk while it is open, and it closes
 //      bike      (after players) A takes a bicycle from a stand ("Cykla"), rides 20 m and back and puts
 //                it in the stand ("Ställ cykeln"): B sees it gone, A riding it, and it standing there
-//      crossing  the level crossing on Virdavägen in Liatorp and a test train: the red light, the barriers
+//      crossing  the level crossing on Virdavägen in Liatorp and a train that is due, or a test train (B, if there): the red light, the barriers
 //                down before the train, the player who walks at one stops there, and it opens afterwards
 //  11. radio     (after players) A and B tune in to Möckeln FM: both load the manifest, start the
 //                same file that began at the same server time, the clip is fetched and decoded
@@ -90,7 +90,7 @@ import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
-import { closingsOf, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
+import { closingsOf, WARN_FULL, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, twoFar, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
@@ -489,11 +489,20 @@ async function joinAndSettle(p: P, at: XZ, t: number, title = true, errs = 0) {
 async function place(p: P, at: XZ, yaw: number) {
     if (!p.page || p.closed) return enter(p, at, yaw);
     const t = Date.now();
-    await probe(p, (e, a) => { const [x, z, y] = a as number[]; e.go(x, z, y); }, [at[0], at[1], yaw]);
-    await until(`${p.name} to land at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 60000, () => probe(p, (e, a) => {
-        const s = e.state(), me = e.player(), [x, z] = a as XZ;
-        return !s.travelling && !!me && Math.hypot(me.x - x, me.z - z) < 1.5;
-    }, at));
+    const go = () => probe(p, (e, a) => { const [x, z, y] = a as number[]; e.go(x, z, y); }, [at[0], at[1], yaw]);
+    await go();
+    let last = Date.now(), again = 0;
+    await until(`${p.name} to land at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 60000, async () => {
+        const off = await probe(p, (e, a) => {
+            const me = e.player(), [x, z] = a as XZ;
+            return e.state().travelling || !me ? -1 : Math.hypot(me.x - x, me.z - z);
+        }, at);
+        if (off >= 0 && off < 1.5) return true;
+        // down, but not there: a car in the road pushes whoever lands in front of it 8 m aside in a second, and in a room that
+        // is still being made one lands beside its furniture. Waiting won't bring them there: jump again (the server takes one a second)
+        if (off >= 0 && Date.now() - last > 1500) { log(`${p.name} is ${off.toFixed(1)} m from where it was to land: again (${++again})`); await go(); last = Date.now(); }
+        return false;
+    });
     // a moment on the ground before it walks
     const n = await probe(p, (e) => e.physics().ticks);
     await until(`${p.name}'s physics to tick`, 60000, () => probe(p, (e, n0) => e.physics().ticks > (n0 as number) + 20, n));
@@ -868,38 +877,61 @@ async function checkCrossing(a: P) {
         await place(a, spot(-c.half - 6), yaw);
         const state = () => probe(a, (e) => ({ ...e.crossings().find((x) => x.id === 'virdavagen')!, me: e.player()!, trains: e.trains() }));
         const along = (p: { x: number; z: number }) => (p.x - c.x) * dx + (p.z - c.z) * dz, across = (p: { x: number; z: number }) => (p.z - c.z) * dx - (p.x - c.x) * dz;
-        // a passing train northwards whose light comes on in a moment, at a moment no other train closes it
+        // a passing train northwards (an Öresundståg: a third of an SJ train's length, so it is over the road sooner) whose
+        // light comes on in a moment
         const runs = (wait: number): number => {
             for (let s = -900; s < 600; s++) {
-                const t = s * 1000, call = { id: 'x', ident: 'T1', kind: 'sj', product: '', operator: '', from: '', to: '', dir: 'N', track: '', arr: 1e12 + t, dep: 1e12 + t, pass: true } as TrainCall;
+                const t = s * 1000, call = { id: 'x', ident: 'T1', kind: 'oresund', product: '', operator: '', from: '', to: '', dir: 'N', track: '', arr: 1e12 + t, dep: 1e12 + t, pass: true } as TrainCall;
                 const k = closingsOf(file, [call], [], [], 0).find((o) => o.id === c.id);
                 if (k && k.warn - 1e12 >= wait) return s;
             }
             throw new Error('no test train reaches it');
         };
-        await until('a moment without other trains', 400000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && !s.next.some((n) => n[0]! < 120000); }, 1000);
-        await probe(a, (e, q) => e.addTrain(q as string), `sj,-,N,${runs(15000)}`);
+        // a train that is due within a minute anyway does as well; else one of our own, when no other closes the crossing meanwhile (it takes 75 s)
+        const due = await until('a train on its way, or time for one of ours', 400000, async () => {
+            const s = await state(), n = s.next[0]?.[0] ?? Infinity;
+            return s.down === 0 && s.red === 0 && (n > 75000 ? 'our own' : n > 4000 && n < 60000 && 'one that was due');
+        }, 500);
+        if (due === 'our own') await probe(a, (e, q) => e.addTrain(q as string), `oresund,-,N,${runs(5000)}`);
         const first = await state();
         if (first.down !== 0 || first.red !== 0) throw new Error('it was closed before the train was near');
-        const lit = await until('the red light', 60000, async () => { const s = await state(); return s.red > 0 && s; });
+        const lit = await until('the red light', 70000, async () => { const s = await state(); return s.red > 0 && s; });
+        // how long the light is on before a barrier moves (the rule: WARN_FULL)
+        const warned = lit.next[0]![1]!;
         const shut = await until('the barriers to be down', 40000, async () => { const s = await state(); return s.down === 1 && s; });
         const early = shut.next[0]![2]!;
-        // (the server's cars know nothing of the test train: not in front of one)
-        await until('the lane to be free of cars', 8000, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }; return Math.abs(across(p)) < 4 && Math.abs(along(p) - c.line) < 25; })).catch(() => {});
-        await place(a, spot(-c.half / 2), yaw);
+        // The server's cars know nothing of a test train and drive on: in the lane that leads to it, not in front of one. For a train
+        // that was due they stand in line there: then in the other lane, where none comes while it is closed (the barriers reach over both)
+        const side = due === 'our own' ? -1 : 1, lane = (p: { x: number; z: number }) => across(p) - side * c.half / 2;
+        await until('the lane to be free of cars', 8000, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }; return Math.abs(lane(p)) < 2.5 && Math.abs(along(p) - c.line) < 25; })).catch(() => {});
         // (2.5 s of game time: a slow page runs fewer ticks a second)
-        const ticks = () => probe(a, (e) => e.physics().ticks), t0 = await ticks();
-        await keys.down('KeyW');
-        await until('the player to have walked', 12000, async () => await ticks() > t0 + 150);
-        const me = (await state()).me, at = along(me), off = across(me) + c.half / 2;
-        await keys.up('KeyW');
+        const ticks = () => probe(a, (e) => e.physics().ticks);
+        let at = 0, off = 0;
+        for (let tries = 0; tries < 3; tries++) {
+            await place(a, spot(side * c.half / 2), yaw);
+            const t0 = await ticks();
+            await keys.down('KeyW');
+            await until('the player to have walked', 12000, async () => await ticks() > t0 + 150).finally(() => keys.up('KeyW'));
+            const s = await state();
+            at = along(s.me); off = lane(s.me);
+            // short of it or beside the lane: a car pushed the player (once past the barrier is past it: no second try)
+            if (at <= c.line || (at < c.line + 1.5 && Math.abs(off) < 1) || (s.next[0]?.[2] ?? 0) < 8000) break;
+            log(`${a.name} was pushed ${off.toFixed(1)} m aside, ${(at - c.line).toFixed(1)} m before the barrier: walks at it again`);
+        }
         // the train, while it is closed
         const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
-        const open = await until('the barriers to go up', 90000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
-        await keys.down('KeyW');
-        const over = await until('the player to walk on over it', 30000, async () => { const d = along((await state()).me); return d < c.line - 2 && { d }; }).finally(() => keys.up('KeyW'));
-        const ok = lit.down < 0.1 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open && !!over;
-        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}; they were down ${(early / 1000).toFixed(0)} s before the train (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
+        // (another train close behind makes it one longer closing, STAYS in crossings.ts; one after that leaves 12 s before a barrier moves)
+        const open = await until('the barriers to go up', 180000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
+        // from the same spot again: a car may have pushed the player off the road meanwhile, and may do so on the way
+        let over = false;
+        for (let tries = 0; tries < 3 && !over; tries++) {
+            await place(a, spot(side * c.half / 2), yaw);
+            await keys.down('KeyW');
+            over = await until('the player to walk on over it', 8000, async () => along((await state()).me) < c.line - 2).catch(() => false).finally(() => keys.up('KeyW'));
+        }
+        if (!over) throw new Error('it opened, and the player did not get over it in three tries');
+        const ok = lit.down < 0.1 && warned > WARN_FULL / 2 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open;
+        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}, ${(warned / 1000).toFixed(0)} s before they moved (over ${WARN_FULL / 2000}); they were down ${(early / 1000).toFixed(0)} s before the train, ${due} (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
     } catch (e) {
         await keys.up('KeyW').catch(() => {});
         report('crossing', false, (e as Error).message);
@@ -2148,6 +2180,8 @@ try {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkHud(a, TOUCH_SIZES);
     }
+    // the crossing keeps to a train's time, most of a minute: B is at it while A does what one does alone (without B: A, in its turn)
+    let crossing: Promise<void> | null = null;
     if (want('players') || want('props') || want('cars') || want('map') || want('online') || want('identity') || want('chat') || want('radio') || want('bike') || want('folk') || want('match')) {
         // A stands at the wall (where the solid runs end), B joins behind it
         if (!want('solid')) { await place(a, runs.wall!.from, runs.wall!.yaw); await walk(a, runs.wall!.at); }
@@ -2164,6 +2198,7 @@ try {
         if (want('map')) await checkMap(a, b);
         if (want('online')) await checkOnline(a, b);
         if (want('match')) await checkMatch(a, b);
+        if (want('crossing')) crossing = checkCrossing(b);
     }
     if (want('ambience')) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
@@ -2174,7 +2209,7 @@ try {
         await checkMic(a);
     }
     if (want('places')) await checkPlaces(a);
-    if (want('crossing')) {
+    if (want('crossing') && !crossing) {
         if (!a.page || a.closed) await enter(a, runs.tree!.from, runs.tree!.yaw);
         await checkCrossing(a);
     }
@@ -2185,6 +2220,7 @@ try {
     if (want('bus')) await checkBus(a);
     // it reloads the page and closes it
     if (want('version')) await checkVersion(a);
+    await crossing;
     // last: it reloads the page, which the steps before expect to have loaded once
     if (want('resume')) await checkResume(a);
     // after it: it stops the game server and starts another
