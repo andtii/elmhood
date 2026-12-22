@@ -6,6 +6,7 @@ import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import type { StreetData } from './ground/streetPaint.ts';
 import { planGardens, type Garden } from './gardens/plan.ts';
+import { binsOf, type Bins } from '../places/routine.ts';
 import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
 import { clearBays, standingIn } from './standing.ts';
@@ -24,6 +25,8 @@ export type TileJob = {
     cuts?: Cut[];
 };
 export type TileWork = {
+    /** where its houses have their wheelie bins (places/Routine.tsx draws them) */
+    bins: Bins[];
     gardens: Garden[];
     /** the gardens made (gardens/gardens.ts draws them) */
     garden: GardenGeo | null;
@@ -74,6 +77,9 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     const gardens = garden ? planGardens(t, (id) => skip.has(id), site) : [];
     // a garage with a car parked before it (parking/) has that one
     if (streets) clearBays(gardens, streets);
+    const bins = binsOf(t, gardens), has = new Set(bins.map((b) => b.id));
+    // (those seen are the same ones: drawn once)
+    for (const g of gardens) if (has.has(g.id)) g.things = g.things.filter((x) => x.kind !== 'bins');
     const made = gardens.length ? gardenGeo(t, gardens) : null;
     // roads, kerbs, pavements, paths, markings, bridges, underpasses, platforms (geometry + colliders)
     const ground = shapeGround(t, streets, gardens.flatMap((q) => q.strips));
@@ -98,7 +104,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, cuts:
     groundStands(stands, g, surfaces);
     const tops = propTops(t, streets, surfaces);
     return {
-        gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
+        bins, gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
         surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,
