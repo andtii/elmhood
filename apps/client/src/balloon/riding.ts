@@ -1,8 +1,8 @@
 // The balloon as it is now, and the local player's ride in it: in by the gate, about in the basket, and out where it lands
 // (vehicles/deck.ts). When it flies and where it is: flight.ts, from the clock and the forecast.
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { toSwedish } from '@elmhood/protocol';
 import { hour } from '../boat/riding.ts';
+import { longDate } from '../events/format.ts';
 import { serverNow } from '../net/clock.ts';
 import { clock, renderTime } from '../physics/loop.ts';
 import type { PlayerBody } from '../physics/playerBody.ts';
@@ -45,9 +45,6 @@ export const balloonDrawn = (): BalloonFrame => balloonAt(renderTime() ?? server
 /** Is any of it to be seen from (x, z)? */
 export const byBalloon = (x: number, z: number) => Math.hypot(x - FIELD.x, z - FIELD.z) < SEEN;
 
-const DAYS = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'], MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
-/** "lördag 2 januari", in Älmhult. */
-export const dayText = (ms: number) => { const d = new Date(toSwedish(ms)); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 export const HOURS = `kl. ${FIRST / 60}–${LAST / 60}`;
 
 const deck: DeckRide<Balloon> = new DeckRide<Balloon>({
@@ -72,10 +69,10 @@ export const balloonNear = (b: PlayerBody): boolean => deck.near(b, 6) || (Math.
 const after = (ms: number) => { const at = nextFlight(ms, off); return Number.isNaN(at) ? 0 : at; };
 /** What whoever stands on the field is told. */
 export function waitLine(ms: number): string {
-    if (pretend.min === null && !flysToday(ms)) return `Nästa flygdag: ${dayText(nextDay(ms))}, ${HOURS}`;
+    if (pretend.min === null && !flysToday(ms)) return `Nästa flygdag: ${longDate(nextDay(ms))}, ${HOURS}`;
     const f = balloon.f, at = after(ms);
     if (f.off) return `Flyger inte ${hour(f.at)}: ${calledOff(f.at)}`;
-    return at - ms < 12 * 3_600_000 ? `Nästa ballong lyfter ${hour(at)}` : `Nästa flygdag: ${dayText(at)}, ${HOURS}`;
+    return at - ms < 12 * 3_600_000 ? `Nästa ballong lyfter ${hour(at)}` : `Nästa flygdag: ${longDate(at)}, ${HOURS}`;
 }
 let look = 0, line = '';
 /** One tick of the player's ride. */

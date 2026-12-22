@@ -14,7 +14,7 @@
 - **It drifts, and comes back to its field** (the grass pitch west of the railway). Low down the wind goes one way and higher up another, which is how real balloonists return to where they took off. So the way is a loop, some 3 m/s, turning once round on the way. Three loops take turns, so not every flight is the same. Each goes over the middle of town.
 - Slow up, straight up first, 115 to 130 m over the field at the most, and a soft landing, straight down.
 - **Clear of** the water tower, the masts, the trees and the houses: 12 m to the side of the envelope, or 12 m under the basket, held by a test on the town's own data. The planes are far over it. The tower's lift, the parachute and the wings are kept clear of by the tower's own margin.
-- **Weather.** No flight when the forecast has a gale, thunder, heavy rain or fog for that half hour: the sign says "Inställd: för blåsigt". It is settled as the flight's half hour begins and never in the air: whoever has taken off lands as planned.
+- **Weather.** No flight when the forecast has a gale, thunder, heavy rain or fog for that half hour: the sign says "Inställd: för blåsigt". It is settled as the flight's half hour begins and never in the air: whoever has taken off lands as planned. Two pages with forecasts of different age could disagree about a flight; then somebody aboard settles it: it flies.
 
 The real wind only sways it a little: a route by the real wind would end in another village and be another one for every page.
 

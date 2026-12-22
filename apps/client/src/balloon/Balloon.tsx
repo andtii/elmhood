@@ -3,6 +3,7 @@
 import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { longDate } from '../events/format.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { serverNow } from '../net/clock.ts';
 import { onTick } from '../physics/loop.ts';
@@ -13,7 +14,7 @@ import { TimeSigns, type SignText } from '../world/timeSign.ts';
 import { hour } from '../boat/riding.ts';
 import { FIELD, flysToday, nextDay, nextFlight, pretend } from './flight.ts';
 import { basket, envelope, FLAME } from './model.ts';
-import { balloon, balloonDrawn, balloonTick, byBalloon, calledOff, dayText, dropBalloon, HOURS, isOff } from './riding.ts';
+import { balloon, balloonDrawn, balloonTick, byBalloon, calledOff, dropBalloon, HOURS, isOff } from './riding.ts';
 
 /** Where the sign stands, and the way its board faces. */
 export const SIGN = { x: FIELD.x - 5.5, z: FIELD.z + 6.5, yaw: 2.5 };
@@ -35,8 +36,8 @@ function clothMaterial(): MeshStandardMaterial {
 
 function signText(ms: number): SignText {
     const at = nextFlight(ms, isOff), f = balloon.f;
-    if (pretend.min === null && !flysToday(ms)) return { title: 'Ballongen', name: HOURS, rows: [['Nästa flygdag', ''], [dayText(nextDay(ms)), '']] };
-    const rows: [string, string][] = Number.isNaN(at) ? [] : at - ms < 43_200_000 ? [['Nästa lyfter', hour(at)]] : [['Nästa', dayText(at)]];
+    if (pretend.min === null && !flysToday(ms)) return { title: 'Ballongen', name: HOURS, rows: [['Nästa flygdag', ''], [longDate(nextDay(ms)), '']] };
+    const rows: [string, string][] = Number.isNaN(at) ? [] : at - ms < 43_200_000 ? [['Nästa lyfter', hour(at)]] : [['Nästa', longDate(at)]];
     if (f.off) rows.unshift([calledOff(f.at), `Ej ${hour(f.at)}`]);
     return { title: 'Ballongen', name: 'Alla får åka med', rows };
 }

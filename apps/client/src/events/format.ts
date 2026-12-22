@@ -1,10 +1,9 @@
 // Dates, groups and colours for the billboard and the events view (pure, tested in format.test.ts).
 // Swedish words, Swedish local time (Europe/Stockholm) whatever the player's own time zone is.
 import { toSwedish, type TownEvent } from '@elmhood/protocol';
-import { MONTHS } from '../dates/months.ts';
+import { DAYS, MONTHS } from '../dates/months.ts';
 
 const DAY = 86400000;
-const DAYS = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
 
 /** The Swedish calendar day of a moment (days since 1970-01-01). */
 export const localDay = (ms: number) => Math.floor(toSwedish(ms) / DAY);
