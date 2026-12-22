@@ -29,7 +29,7 @@ function platform(k: Kit) {
     for (const s of [-1, 1]) {
         m.block(ink, at(1.02, 4.26 + s * 0.24, 0.905), [1.57, 0.077, 0.57], [-s * 0.48, 0, 0]);
         m.block(cream, at(1.02, 4.26 + s * 0.49, 0.76), [1.59, 0.055, 0.053]);
-        m.add(new T.CylinderGeometry(0.133, 0.133, 3).rotateY(Math.PI / 2).rotateZ(-Math.PI / 2), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.843), [0.04, 1, 3]);
+        m.add(new T.CylinderGeometry(0.122, 0.122, 3).rotateY(-Math.PI / 2).rotateZ(-Math.PI / 2), '#b1281f', at(1.02 + 0.66 * s, 4.26, 0.854), [0.04, 1, 3.13]);
     }
     m.block(ink, at(1.02, 4.26, 0.836), [1.35, 0.1, 0.53]);
     m.block('#864030', at(1.49, 4.42, 1), [0.13, 0.38, 0.135]);
@@ -72,10 +72,23 @@ function platform(k: Kit) {
 
 function crossing(k: Kit) {
     const { still: m, at } = k;
-    const y = k.hole.movers![2]!.p0[1];
+    const railY = k.hole.movers![2]!.p0[1];
     // Inlaid boards and steel running surfaces.
-    for (let i = 0; i < 13; i++) m.block(i % 2 ? '#c59059' : '#dda96d', at(-1.435 + i * 0.115, y, -0.008), [0.111, 0.023, 0.49]);
-    for (const s of [-1, 1]) m.block(iron, at(-0.74, y + s * 0.07, 0.005), [1.46, 0.006, 0.024]);
+    for (let i = 0; i < 13; i++) m.block(i % 2 ? '#c59059' : '#dda96d', at(-1.435 + i * 0.115, railY, -0.008), [0.111, 0.023, 0.49]);
+    for (const s of [-1, 1]) m.block(iron, at(-0.74, railY + s * 0.07, 0.005), [1.46, 0.006, 0.024]);
+
+    // Short planks between the crossing and the loading ramp, flush with the rising felt.
+    for (let i = 0; i < 8; i++) {
+        const x = 0.06 + i * 0.113;
+        for (const side of [-1, 1]) {
+            const y = railY + 0.079 * side;
+            const rise = k.floor(x + 0.056, y) - k.floor(x - 0.056, y);
+            const slope = k.floor(x, y + 0.079) - k.floor(x, y - 0.079);
+            const pitch = Math.atan(slope / 0.158), roll = Math.atan(rise / 0.112);
+            m.block(i % 2 ? '#c59059' : '#dda96d', at(x, y, k.floor(x, y) - 0.006), [0.109, 0.022, 0.156], [pitch, 0, roll]);
+            m.block(iron, at(x, y, k.floor(x, y) + 0.007), [0.117, 0.006, 0.022], [pitch, 0, roll]);
+        }
+    }
 
     // Matching arrows: follow the lane or turn right up the little ramp.
     for (const aim of [0, k.hole.ways!.daring[0]!.aim]) for (const d of [1.48, 1.73, 1.98]) {
@@ -118,13 +131,17 @@ function railway(k: Kit) {
     const home = k.track([
         points[points.length - 1]!, [1.85, 6.8, 0.28], [2.22, 6.45, 0.24],
         [2.25, 5.76, 0.21], [2.22, 3.64, 0.19], [2.08, 3.12, 0.19],
-        [1.68, 2.9, 0.17], points[0]!,
+        // The returning rail clears the outer cushion before it meets the ramp.
+        [1.56, 2.9, 0.244], [1.03, 2.9, 0.335], [0.912, 2.9, 0.318], [0.765, 2.9, 0.204], points[0]!,
     ], steel);
     const lights = viaduct(k, out, home);
     const backAt = r.leaves!.period - r.clock!.on;
     const length = ride.ways[0]!.len;
-    const backLength = 5.65;
+    const backLength = 5.65; // approximate metres on the empty return, for the coupling only
     const line = (s: number) => s <= 1 ? out(s) : home((s - 1) * length / backLength);
+    // The engine at the platform and the train on the crossing have separate
+    // collision times. Both parts stay in sight as they follow the rails.
+    const visible = (g: T.Group) => { g.visible = true; };
     const engine = k.mover(3, (m, glow) => {
         m.block(red, [0, -0.023, 0], [0.366, 0.094, 0.192]);
         m.add(new T.CylinderGeometry(0.081, 0.081, 0.26, 16), '#166598', [0.054, 0.102, 0], undefined, [0, 0, Math.PI / 2]);
@@ -138,11 +155,10 @@ function railway(k: Kit) {
         m.add(new T.CylinderGeometry(0.052, 0.052, 0.02, 12), gold, [0.109, 0.263, 0]);
         glow.oval('#fff299', [0.192, 0.107, 0], [0.024, 0.05, 0.05]);
         m.block(ink, [-0.198, -0.032, 0], [0.117, 0.05, 0.14]);
-    }, () => {});
-    // At rest the same engine is the fourth mover; both use this one model.
+    }, visible);
     const truck = k.mover(2, m => {
         m.block(ink, [0, -0.044, 0], [0.349, 0.029, 0.102]);
-    }, () => {});
+    }, visible);
     const basket = k.part(m => {
         m.block(gold, [0, -0.01, 0], [0.352, 0.02, 0.286]);
         for (const side of [-1, 1]) {
@@ -175,7 +191,7 @@ function railway(k: Kit) {
         const u = returning ? Math.min(1, Math.max(0, 1 - (backAt - t) / 1.8)) : 0;
         const here = returning ? home(u) : out(s);
         pose(truck, here);
-        const ahead = 0.39;
+        const ahead = points[0]![0] - k.hole.movers![3]!.p0[0];
         pose(engine, returning && (1 - u) * backLength < ahead
             ? out((ahead - (1 - u) * backLength) / length)
             : line((returning ? 1 + u * backLength / length : s) + ahead / length));
@@ -249,7 +265,7 @@ function viaduct(k: Kit, out: Track, home: Track) {
         }
     }
     bed(out, 0.248, 1, 62);
-    bed(home, 0, 0.942, 47);
+    bed(home, 0, 0.964, 53);
     function pier(track: Track, s: number) {
         const [x, h, z] = track(s).at;
         m.block('#b34c31', [x, h / 2 - 0.11, z], [0.178, h - 0.02, 0.178]);
