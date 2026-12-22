@@ -49,7 +49,7 @@ export default detail('handelsvagen-6', (s) => {
         frameBox(m, f, a - 3.4, a + 3.4, v - 0.08, v + 0.08, 4.55, 4.75, GREY);
     }
     s.marks.add(signFace(front, 34.6, 3.15, 3.6, 0.75), 1.15, REUSE);
-    frameBox(m, f, 32.7, 36.5, 0.5, 0.72, 3.1, 4.35, WHITE);
+    frameBox(m, f, 32.7, 36.5, 0.53, 0.72, 3.1, 4.35, WHITE);
 
     // ---- the south-west gable, towards Handelsvägen
     const gable = new CladWall(m, f, 0, -D, 0, 1, -1, 0, D);
