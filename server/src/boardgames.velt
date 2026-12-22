@@ -2,14 +2,13 @@
 // opens a game there, or joins the one waiting; the others say they are ready, the host starts it
 // and it counts down; whoever leaves or walks away from a waiting game is out of it, and the host's
 // place passes on. What happens while a game is
-// played is its kind's: disc golf's rounds are discgolf.velt's, bangolf's minigolf.velt's, badminton's court.velt's, a team game's matches.velt's. Plain synchronous state, kept inside
+// played is its kind's: disc golf's rounds are discgolf.velt's, bangolf's minigolf.velt's, badminton and the team games use matches.velt. Plain synchronous state, kept inside
 // World behind its Mutex, like HideSeek.
 import { readDir, readFile, exists } from "velt/fs";
 import { Board, BoardsFile, GameInfo, GameKind, GamePhase, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, SavedRound, SavedMatch, SavedGame } from "./protocol";
 import { Made, Round } from "./round";
 import { GolfRound } from "./discgolf";
 import { MiniRound } from "./minigolf";
-import { CourtMatch, CourtSend } from "./court";
 import { WIND_SHELTER } from "../../packages/protocol/src/discgolf";
 import { PoolRound } from "./pool";
 import { ShuffleRound } from "./shuffle";
@@ -18,7 +17,7 @@ import { BowlingRound } from "./bowling";
 import { shufLen } from "../../packages/protocol/src/shuffleSim";
 import { BouleRound } from "./boule";
 import { bouleLen, bouleHw, BOULE_TEAMS } from "../../packages/protocol/src/boule";
-import { boardMax, boardProblem, madeAtBoard, isCourt, isMatch, matchSeats, oneAtATime, pingisFits, pingisMatch, pingisMode, pingisPlaces, BOARD_RANGE, BOARD_LEAVE, BOARD_GONE_MS, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
+import { boardMax, boardProblem, madeAtBoard, isMatch, matchSeats, oneAtATime, pingisFits, pingisMatch, pingisMode, pingisPlaces, BOARD_RANGE, BOARD_LEAVE, BOARD_GONE_MS, BOARD_LOBBY_MS, BOARD_OVER_MS, BOARD_COUNT_MS, BOARD_LOBBIES, GAMES_MOST, JOIN_NEAR } from "../../packages/protocol/src/games";
 import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { Pos } from "./hideseek";
 
@@ -36,7 +35,6 @@ type Game = {
   ready: i64[];      // in the lobby: who said they are ready
   ends: number;      // ms (server clock): the lobby's, the countdown's or the result's end; 0 while playing
   round: Round | null;  // disc golf, bangolf, pool and shuffleboard, once started (round.velt)
-  court: CourtMatch | null;  // badminton, once started
   match: MatchSeats | null;  // a match the server runs (the team games), once started
   away: i64[];       // who dropped out and is held (World.leave): no host while away
   sides: Map<i64, i64>;  // a team game: who plays for which side (0, 1), chosen in the lobby
@@ -280,7 +278,7 @@ export class BoardGames {
       sides.set(id, 0);
     }
     const mode: i64 = 0;
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, round: null, court: null, match: null, away: [], sides, mode });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host: id, hostName: name.clone(), phase: "lobby", players, ready: [], ends: now + BOARD_LOBBY_MS, round: null, match: null, away: [], sides, mode });
     return gid;
   }
 
@@ -645,8 +643,6 @@ export class BoardGames {
         return FULL;
       }
       g.match = { opts: [c.len, c.wid], seats: this.seated(g), state: [] };
-    } else if (isCourt(g.kind)) {
-      g.court = new CourtMatch(now + BOARD_COUNT_MS);
     }
     if (g.kind == "pool") {
       g.round = new PoolRound(gid, g.board.clone(), g.players.clone(), called, now);
@@ -702,21 +698,6 @@ export class BoardGames {
     }
     const why = m.action == "hit" ? r.hit(id, m, now) : r.rest(id, m);
     if (r.isOver()) {
-      this.end(g, now);
-    }
-    return why;
-  }
-
-  /** A pad, a frame or the end from `id` in their court game: what goes to whom is added to `out`. */
-  court(id: i64, action: string, data: string, a: number, b: number, now: number, out: CourtSend[]): string | null {
-    const gid = this.gameOf(id);
-    const g = gid < 0 ? null : this.games.get(gid);
-    const c = g == null ? null : g.court;
-    if (g == null || c == null || (g.phase != "playing" && g.phase != "counting")) {
-      return action == "end" ? null : "du spelar ingen match";
-    }
-    const why = c.message(id, g.host, g.players, action, data, a, b, now, out);
-    if (c.isOver()) {
       this.end(g, now);
     }
     return why;
@@ -1033,7 +1014,7 @@ export class BoardGames {
     this.nextId = gid + 1;
     const players = r.seated();
     const host = h != null && contains(players, h) ? h : players[0];
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: r, court: null, match: null, away: [], sides: new Map<i64, i64>(), mode: 0 });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: r, match: null, away: [], sides: new Map<i64, i64>(), mode: 0 });
   }
 
   /** A saved match played on here, as `restore` for a round. */
@@ -1071,7 +1052,7 @@ export class BoardGames {
         sides.set(seats[i], (i % 2) as i64);
       }
     }
-    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: null, court: null, match, away: [], sides, mode });
+    this.games.set(gid, { id: gid, kind: b.kind, board: b.id.clone(), host, hostName: s.hostName.clone(), phase: "playing", players, ready: [], ends: 0, round: null, match, away: [], sides, mode });
     return true;
   }
 
@@ -1156,10 +1137,6 @@ export class BoardGames {
       }
       return;
     }
-    const cm = g.court;
-    if (cm != null && g.players.length > 0 && g.players[0] != id) {
-      cm.newHost(now);
-    }
     if (g.host == id) {
       g.host = g.players[0];
       const n = names.get(g.host);
@@ -1214,16 +1191,6 @@ export class BoardGames {
       if (r != null && g.phase == "playing" && !oneAtATime(g.kind)) {
         r.tick(now, 0);
         if (r.isOver()) {
-          this.end(g, now);
-        }
-      }
-      const cm = g.court;
-      if (cm != null && g.phase == "playing") {
-        cm.tick(now);
-        if (g.players.length > 1 && cm.hostAway(now)) {
-          this.passHost(g, names);
-        }
-        if (cm.isOver()) {
           this.end(g, now);
         }
       }

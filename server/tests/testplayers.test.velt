@@ -3,7 +3,7 @@
 import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { World, Who, SignalRoute } from "../src/world";
-import { EntityState, Peer } from "../src/protocol";
+import { EntityState, Peer, PROTOCOL_VERSION } from "../src/protocol";
 import { ServerStats, sampleOf } from "../../packages/protocol/src/serverStats";
 import { JoinClaims } from "../src/token";
 import { hmacSha256 } from "velt/crypto";
@@ -23,7 +23,7 @@ function token(pid: string, name: string, test: bool): string {
 
 async function enter(url: string, pid: string, name: string, test: bool): Promise<WebSocket> {
   const ws = await connectWebSocket(url);
-  await ws.send(`{"type":"hello","version":5,"token":"${token(pid, name, test)}"}`);
+  await ws.send(`{"type":"hello","version":${PROTOCOL_VERSION},"token":"${token(pid, name, test)}"}`);
   await until(ws, `{"type":"welcome"`, "");
   await ws.send(STATE);
   return ws;

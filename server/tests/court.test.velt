@@ -1,11 +1,6 @@
-// Badminton, the court game the players' pages run (the team games are the server's: matches.test.velt):
-// a board needs its court; two players at most; the host's frames go to the other player and the other's pads to the host, nothing else passes; the host ends the match;
-// the next player is the host when the first leaves; a host that is away while the other plays hands the match over; one that is quiet alone ends it.
 import { BoardGames } from "../src/boardgames";
-import { CourtSend } from "../src/court";
 import { Board } from "../src/protocol";
 import { BOARD_COUNT_MS, boardProblem } from "../../packages/protocol/src/games";
-import { COURT_IDLE_MS, COURT_QUIET_MS } from "../../packages/protocol/src/court";
 import { Pos } from "../src/hideseek";
 
 function games(): BoardGames {
@@ -67,91 +62,10 @@ export function test_two_players_at_most() {
   assertEq(list[0].seats, 0);
 }
 
-export function test_frames_go_to_the_other_and_pads_to_the_host() {
-  const g = playing();
-  const now = BOARD_COUNT_MS + 100;
-  const out: CourtSend[] = [];
-  assertEq(g.court(1, "frame", "f1", 0, 0, now, out), null);
-  assertEq(out.length, 1);
-  assertEq(out[0].to.length, 1);
-  assertEq(out[0].to[0], 2);
-  assertEq(out[0].data, "f1");
-  assertEq(g.court(2, "pad", "p1", 0, 0, now, out), null);
-  assertEq(out.length, 2);
-  assertEq(out[1].to[0], 1);
-  assertEq(out[1].from, 2);
-  assertEq(g.court(2, "frame", "nope", 0, 0, now, out), null);   // only the host's frames pass
-  assertEq(g.court(1, "pad", "nope", 0, 0, now, out), null);     // the host sends no pads
-  assertEq(out.length, 2);
-  assertEq(g.court(3, "frame", "x", 0, 0, now, out), "du spelar ingen match");
-}
-
-export function test_the_host_ends_the_match() {
-  const g = playing();
-  const now = BOARD_COUNT_MS + 100;
-  const out: CourtSend[] = [];
-  assertEq(g.court(2, "end", "", 3, 1, now, out), "bara den som kör matchen kan avsluta den");
-  assertEq(g.court(1, "end", "", 3, 1, now, out), null);
-  assertEq(out.length, 1);
-  assertEq(out[0].data, "3,1");
-  assertEq(g.list(now)[0].phase, "over");
-}
-
-export function test_the_next_player_hosts_when_the_first_leaves() {
-  const g = playing();
-  const now = BOARD_COUNT_MS + 100;
-  g.leave(1, now, names());
-  const out: CourtSend[] = [];
-  assertEq(g.court(2, "frame", "f", 0, 0, now, out), null);   // bo is the host now: alone, nothing to send
-  assertEq(out.length, 0);
-  assertEq(g.list(now)[0].phase, "playing");
-}
-
-export function test_a_quiet_host_ends_the_match() {
-  const g = playing();
-  g.tick(BOARD_COUNT_MS + COURT_IDLE_MS + 10, new Map<i64, Pos>(), names());
-  assertEq(g.list(BOARD_COUNT_MS + COURT_IDLE_MS + 10)[0].phase, "over");
-}
-
-/** Ticks `g` from `from` to `to`, with a pad from bo twice a second if they are here. */
-function play(g: BoardGames, from: number, to: number, bo: bool) {
-  let t = from;
-  while (t <= to) {
-    const out: CourtSend[] = [];
-    if (bo) {
-      g.court(2, "pad", "p", 0, 0, t, out);
-    }
-    g.tick(t, new Map<i64, Pos>(), names());
-    t = t + 500;
-  }
-}
-
-export function test_the_other_hosts_while_the_host_is_away() {
-  const g = playing();
-  const from = BOARD_COUNT_MS + 500;
-  const out: CourtSend[] = [];
-  assertEq(g.court(1, "frame", "f", 0, 0, from, out), null);
-  play(g, from, from + COURT_QUIET_MS, true);
-  assertEq(g.list(from)[0].host, 1);              // a page may be busy for a moment
-  const t = from + COURT_QUIET_MS + 500;
-  play(g, t, t, true);
-  assertEq(g.list(t)[0].host, 2);
-  assertEq(g.list(t)[0].hostName, "bo");
-  assertEq(g.list(t)[0].players[0], 1);           // ann still plays, on the same side
-  out.splice(0, out.length);
-  assertEq(g.court(1, "frame", "old", 0, 0, t, out), null);   // a frame of theirs that comes late goes nowhere
-  assertEq(out.length, 0);
-  assertEq(g.court(2, "frame", "new", 0, 0, t, out), null);
-  assertEq(out[0].to[0], 1);
-  assertEq(g.list(t)[0].phase, "playing");
-}
-
-export function test_nobody_takes_over_when_both_are_away() {
-  const g = playing();
-  const from = BOARD_COUNT_MS + 500;
-  play(g, from, from + COURT_IDLE_MS - 1000, false);
-  assertEq(g.list(from)[0].host, 1);
-  assertEq(g.list(from)[0].phase, "playing");
-  play(g, from + COURT_IDLE_MS, from + COURT_IDLE_MS + 1000, false);
-  assertEq(g.list(from + COURT_IDLE_MS)[0].phase, "over");
+export function test_badminton_uses_the_two_server_seats() {
+  const match = playing().matches()[0];
+  assertEq(match.kind, "badminton");
+  assertEq(match.seats.length, 2);
+  assertEq(match.seats[0], 1);
+  assertEq(match.seats[1], 2);
 }

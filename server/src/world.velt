@@ -4,7 +4,7 @@
 // Interest management: each client only receives entities within INTEREST tiles of itself
 // (the 3x3 tile neighbourhood), so the cost per client stays flat as the town fills up.
 import { WebSocket } from "velt/net/websocket";
-import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, GameResult, GamesSave, CourtAction } from "./protocol";
+import { EntityState, Entity, Peer, GameInfo, BodyOut, RosterPlayer, ChatInfo, GolfCard, GolfMsg, MiniCard, MiniMsg, PoolCard, PoolMsg, ShufCard, ShufMsg, BkCard, BkMsg, BowlCard, BowlMsg, BouleCard, BouleMsg, GameResult, GamesSave } from "./protocol";
 import { HideSeek, Pos } from "./hideseek";
 import { BoardGames } from "./boardgames";
 import { Chats } from "./chat";
@@ -14,7 +14,6 @@ import { Calls } from "./calls";
 import { Blocks } from "./blocks";
 import { Bikes, Bike } from "./bikes";
 import { Arcades, ArcadeSend } from "./arcade";
-import { CourtSend } from "./court";
 import { LiveMatch, Placed, MatchEnd } from "./matches";
 import { cleanChat } from "../../packages/protocol/src/chat";
 import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members";
@@ -143,8 +142,6 @@ export type ChatsOutgoing = { socket: WebSocket; list: ChatInfo[] };
 export type GolfOutgoing = { socket: WebSocket; card: GolfCard };
 /** A bangolf round's card, for one of its players. */
 export type MiniOutgoing = { socket: WebSocket; card: MiniCard };
-/** Badminton's pad, frame or end for one client (court.velt). */
-export type CourtOutgoing = { socket: WebSocket; game: number; from: number; action: CourtAction; data: string; error: string };
 export type PoolOutgoing = { socket: WebSocket; card: PoolCard };
 export type ShufOutgoing = { socket: WebSocket; card: ShufCard };
 export type BkOutgoing = { socket: WebSocket; card: BkCard };
@@ -1241,27 +1238,6 @@ export class World {
   /** A bangolf putt from `id`, or where it stopped (minigolf.velt). */
   minigolf(id: i64, m: MiniMsg, now: number): string | null {
     return this.boardGames.minigolf(id, m, now);
-  }
-
-  /** Badminton's pad, frame or end from `id` (court.velt): what goes to whom, or why it is refused. */
-  court(id: i64, action: string, data: string, a: number, b: number, now: number): CourtOutgoing[] {
-    const sends: CourtSend[] = [];
-    const why = this.boardGames.court(id, action, data, a, b, now, sends);
-    const out: CourtOutgoing[] = [];
-    const me = this.members.get(id);
-    if (why != null && me != null) {
-      out.push({ socket: me.socket, game: -1, from: 0, action: "end", data: "", error: why.clone() });
-    }
-    const game = this.boardGames.gameOf(id) as number;
-    for (const c of sends) {
-      for (const t of c.to) {
-        const m = this.members.get(t);
-        if (m != null) {
-          out.push({ socket: m.socket, game, from: c.from as number, action: c.action, data: c.data.clone(), error: "" });
-        }
-      }
-    }
-    return out;
   }
 
   /** A basket shot, the game, the computer or a team, from `id` (basket.velt). */

@@ -239,7 +239,7 @@ export function test_sides_are_chosen_in_the_lobby() {
   b.push({ id: "bad", kind: "badminton", name: "Badminton", x: 0, z: 0, court: { x: 0, z: 6, yaw: 0, len: 13.4, wid: 6.1 } });
   h.setBoards(b);
   assertEq(h.open(1, "ann", "bad", HERE, 0), null);
-  assertEq(h.list(0)[0].sides == null, true);
+  assertEq(h.list(0)[0].sides == null, false);
 }
 
 export function test_a_match_is_joined_while_it_is_played() {

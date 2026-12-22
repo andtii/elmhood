@@ -6,7 +6,7 @@
 //
 // Written as plain TypeScript that the Velt server compiles too (like chat.ts).
 import type { SavedMatch } from './match.ts';
-import { courtProblem, COURT_PLAYERS, type Court } from './court.ts';
+import { courtProblem, type Court } from './court.ts';
 import { holesProblem, type CourseHole, type GolfWind } from './discgolf.ts';
 import { MINI_PLAYERS } from './minigolf.ts';
 import { POOL_PLAYERS } from './pool.ts';
@@ -109,7 +109,7 @@ export const SAVE_FRESH_MS = 600000;
 /** People in one match of a team game: every outfield player of both sides (the keepers are the
  *  computer's). packages/sports has the same numbers as its rules' `team` × 2 (tested there). */
 export function matchSeats(kind: GameKind): number {
-  return kind == 'innebandy' ? 6 : kind == 'fotboll' || kind == 'hockey' ? 8 : kind == 'pingis' ? PINGIS_MOST : 0;
+  return kind == 'innebandy' ? 6 : kind == 'fotboll' || kind == 'hockey' ? 8 : kind == 'pingis' ? PINGIS_MOST : kind == 'badminton' ? 2 : 0;
 }
 
 /** Pingis (AGENTS.md section 56): its games, chosen in the lobby (`mode`), and the places at the
@@ -137,7 +137,7 @@ export function pingisFits(mode: number, people: number): number {
 
 /** Most players in one game of a kind at a board. */
 export function boardMax(kind: GameKind): number {
-  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isMatch(kind) ? matchSeats(kind) : isCourt(kind) ? COURT_PLAYERS : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : kind == 'basket' ? BK_PLAYERS : kind == 'bowling' ? BOWL_PLAYERS : kind == 'boule' ? BOULE_PLAYERS : 12;
+  return kind == 'discgolf' ? 4 : kind == 'minigolf' ? MINI_PLAYERS : isMatch(kind) ? matchSeats(kind) : kind == 'pool' ? POOL_PLAYERS : kind == 'shuffleboard' ? SHUF_PLAYERS : kind == 'basket' ? BK_PLAYERS : kind == 'bowling' ? BOWL_PLAYERS : kind == 'boule' ? BOULE_PLAYERS : 12;
 }
 
 /** A board read from a tile's games.json, or why it is refused. */
@@ -190,7 +190,7 @@ export function isCourt(kind: GameKind): boolean {
 
 /** Whether the server runs games of `kind` as a match (match.ts). */
 export function isMatch(kind: GameKind): boolean {
-  return kind == 'innebandy' || kind == 'fotboll' || kind == 'hockey' || kind == 'pingis';
+  return kind == 'innebandy' || kind == 'fotboll' || kind == 'hockey' || kind == 'pingis' || kind == 'badminton';
 }
 
 /** Whether only one game at a time is played at a board's place (a table): others wait in the lobby. */

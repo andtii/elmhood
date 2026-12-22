@@ -1,0 +1,16 @@
+.bd-panel.ct-bar, .bd-panel.ct-end, .bd-panel.ct-help {
+    background: linear-gradient(155deg,#144649fa,#071f26fa);
+    border: 1px solid #ffc06580;
+    border-bottom: 3px solid #d88a46;
+    border-radius: 9px;
+    color: #fff3d3;
+}
+.bd-panel .ct-clock { color: #ffcd7a; font-size: 15px; }
+.bd-call.ct-banner { font-size: clamp(20px,4vw,36px); top: 16%; animation: none; }
+.bd-pad .ct-a, .bd-panel .ct-btn { background: #ffbd62; color: #092c31; }
+.bd-pad .ct-b { background: #124949; border: 2px solid #ffc567; }
+@media(max-width:600px) {
+    .bd-panel.ct-bar { gap: 4px; padding: 5px; }
+    .bd-panel .ct-clock { font-size: 11px; }
+    .bd-panel.ct-help { white-space: normal; font-size: 11px; width: 90%; }
+}

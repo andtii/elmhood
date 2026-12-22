@@ -5,19 +5,20 @@ import { TOUCH } from '../device.ts';
 import { Figure } from '../games/figure.tsx';
 import { boardSpec } from '../games/lobbyRules.ts';
 import { registerLobby } from '../games/lobbyScreen.ts';
-import { POINTS } from './sim.ts';
+import { badminton as B } from '@elmhood/sports'; const { POINTS } = B;
 
 function Art(props: { looks: CharacterLook[] }) {
     return (
         <>
             <svg class="gl-art" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="400" height="150" fill="#e9e3d6" />
+                <rect width="400" height="150" fill="#f5a66c" />
                 <rect y="96" width="400" height="54" fill="#c99556" />
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <rect x={40 + i * 42} y="26" width="30" height="62" fill="none" stroke="#8a5a32" stroke-width="2" />)}
-                <polygon points="60,146 340,146 300,100 100,100" fill="#2f7d5a" stroke="#f4f4ef" stroke-width="2.5" stroke-linejoin="round" />
+                <circle cx="281" cy="48" r="30" fill="#ffe4a4"/>
+                {Array.from({ length: 28 }, (_, i) => <path d="M-21 0L0 -73L21 0Z" fill={i%2 ? '#275859' : '#103943'} transform={`translate(${i * 15} 96) scale(1 ${.7 + .32 * Math.cos(i * 3.2)})`} />)}
+                <polygon points="60,146 340,146 300,100 100,100" fill="#096065" stroke="#f4f4ef" stroke-width="2.5" stroke-linejoin="round" />
                 <line x1="200" y1="100" x2="200" y2="146" stroke="#f4f4ef" stroke-width="1.5" />
                 <rect x="196" y="82" width="8" height="40" fill="#1d222866" stroke="#f4f4ef" stroke-width="1.5" />
-                <path d="M150 128 Q 210 40 268 110" fill="none" stroke="#2f3a4a" stroke-width="2" stroke-dasharray="3 5" opacity="0.7" />
+                <path d="M150 128 Q 210 40 268 110" fill="none" stroke="#fff3c8" stroke-width="2" stroke-dasharray="3 5" opacity="0.7" />
                 <g transform="translate(268 110) rotate(35)"><path d="M-6 0 L6 0 L3 -12 L-3 -12 Z" fill="#ffffff" stroke="#555" stroke-width="1" /><circle cx="0" cy="1" r="3" fill="#f1e7d0" /></g>
             </svg>
             <div class="gl-folk gl-folk-l" style={{ left: '8%', bottom: '4%' }}>{props.looks.map((l) => <span class="gl-fig"><Figure look={l} size={TOUCH ? 50 : 64} /></span>)}</div>
@@ -34,10 +35,10 @@ function Info(props: { board: Board | null }) {
             <div class="dgl-facts">
                 <span class="dgl-fact"><b>1</b><small>mot 1</small></span>
                 <span class="dgl-fact"><b>{POINTS}</b><small>poäng</small></span>
-                <span class="dgl-fact"><b>1</b><small>knapp</small></span>
+                <span class="dgl-fact"><b>3</b><small>slag</small></span>
             </div>
-            <p class="gl-muted">Spring dit den gula ringen på golvet visar att bollen landar – racketen slår tillbaka själv. Hamnar bollen på motståndarens sida får du poäng. Först till {POINTS} vinner!</p>
-            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll in Smash! när bollen kommer, så slår du extra hårt.' : 'WASD eller pilarna springer. Håll in mellanslag när bollen kommer, så slår du en smash.'}</p>
+            <p class="gl-muted">Spring till guldringen. Racketen slår själv en hög boll. Styr åt sidan vid träffen för att välja hörn. Tillbaka till mitten!</p>
+            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll Smash för en hög träff eller Kort för en stoppboll.' : 'Spring med pilar, WASD eller spak. Smash på hög boll med mellanslag eller A. Stoppboll med E eller X. Dra med vänster eller höger musknapp för samma slag.'}</p>
         </>
     );
 }
@@ -46,7 +47,7 @@ registerLobby({
     kind: 'badminton',
     title: 'Badminton',
     tagline: `Spring till ringen, först till ${POINTS}`,
-    theme: { bg: '#20283a', panel: '#2a3346', accent: '#ffe27a', accentInk: '#20283a', accentEdge: '#c9a93f', ink: '#F6EFE4' },
+    theme: { bg: '#092c31', panel: '#13454a', accent: '#ffc667', accentInk: '#092c31', accentEdge: '#c9a93f', ink: '#F6EFE4' },
     Art,
     Info,
     spec: (b) => (b ? { ...boardSpec(b), sub: `Först till ${POINTS} · ${boardMax('badminton')} spelare som mest` } : { icon: '🏸', title: 'Badminton', sub: '', max: boardMax('badminton'), min: 1, open: 'Spela', openKey: false, hostEnds: false, alone: '', about: '' }),

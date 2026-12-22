@@ -10,7 +10,7 @@
 // button) or Skär (E, the right button). Shift sprints round the table in rundpingis.
 import { signal } from 'sigx';
 import { isMatch, type Board, type ClientMessage, type GameInfo, type MatchOutMsg } from '@elmhood/protocol';
-import { Follower, padText, readFrame, type Pad } from '@elmhood/gamekit';
+import { Follower, readFrame, type Pad } from '@elmhood/gamekit';
 import {
     EV_EDGE, EV_FINAL, EV_FLOOR, EV_HIT, EV_LET, EV_LIFE, EV_NET, EV_OUT, EV_OVER, EV_POINT, EV_SERVE, EV_SKAR, EV_SKRUV, EV_SMASH, EV_TABLE,
     DUBBEL, P_RALLY, P_SERVE, PINGIS_GAMES, PingisPlay, RUND, SERVE, SKAR, SKRUV, SPRINT_B, S_OUT, S_QUEUE, S_RUN,
@@ -23,8 +23,7 @@ import { EndScreen, MOVE_KEYS, takesKey } from '../court/sides.ts';
 import { gamepad, moving } from '../court/moving.ts';
 import { pingisView, readPingis, type PingisFrame } from './frame.ts';
 
-/** A stick that moves sends at most this often (ms); a button at once; nothing new, once a second. */
-const STICK_EVERY = 33, STILL_EVERY = 1000;
+import { sendPad } from '../games/sendPad.ts';
 /** The keys the match takes while it is played. */
 export const PINGIS_KEYS: ReadonlySet<string> = new Set([
     'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
@@ -299,17 +298,6 @@ function finish(score: number[], aborted = false) {
 /** Leave the end screen (and the table). */
 export function closeResult() { pingis.result = null; }
 
-function sendPad(l: Live, pad: Pad, now: number) {
-    const s = l.sent, follow = l.follow;
-    if (!follow || pingisSeats.mine < 0 || l.resting) return;
-    const buttons = !s || s.b !== pad.b;
-    const stick = !s || Math.abs(s.mx - pad.mx) > 0.001 || Math.abs(s.my - pad.my) > 0.001;
-    if (!(buttons || (stick && now - l.sentAt >= STICK_EVERY) || now - l.sentAt >= STILL_EVERY)) return;
-    const n = follow.press(pad, now);
-    pingisWire.send({ type: 'match', act: 'pad', n, d: padText(pad) });
-    l.sent = pad; l.sentAt = now;
-}
-
 function opening(l: Live): PingisFrame {
     return readPingis(new PingisPlay(l.mode, 1).pack())!;
 }
@@ -330,7 +318,7 @@ export function pingisFrame(now: number): { frame: PingisFrame; board: Board; se
         if (!pingis.result) { live = null; pingis.on = false; listen(false); return null; }
         return { frame: f ?? l.last ?? opening(l), board: l.board, seat: pingisSeats.mine };
     }
-    sendPad(l, readPad(now), now);
+    sendPad(pingisWire, pingisSeats.mine, l, readPad(now), now);
     const shown = f ?? opening(l);
     l.last = shown;
     show(shown);
