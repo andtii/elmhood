@@ -33,6 +33,7 @@ export const KINDS = {
     'path-nowhere': { what: 'a path or road that ends in nothing', worth: 3, full: 1 },
     'twin-house': { what: 'a house that is a near copy of a neighbour (not in one row)', worth: 1, full: 25 },
     'drive-short': { what: 'a garden\'s path or drive that doesn\'t reach the street', worth: 2, full: 4 },
+    'way-unsaid': { what: 'a seen garden whose line doesn\'t say how one gets to the door', worth: 1, full: 1 },
     // (pnpm audit:town --gardens: gardenRules.ts)
     'fence-house': { what: 'a garden\'s fence, hedge or wall through a building', worth: 6, full: 3 },
     'fence-plot': { what: 'a garden\'s fence, hedge or wall in a neighbour\'s plot', worth: 4, full: 6 },

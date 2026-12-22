@@ -31,7 +31,8 @@ export function gardenFaults(tile: string, t: Gardens): Fault[] {
             where('fence-way', 0.2, 'stands in a drive or a path', ([x, z]) => strips.some(({ s }) => segDist(x, z, s.a, s.b) < s.w / 2 - 0.15));
             where('in-parking', 1, 'stands in a car park', ([x, z]) => t.parking(x, z));
             // another one within a metre along it (told once a pair)
-            for (const o of lines.filter((o) => o.pts !== f.pts && o.id !== g.id && !(o.id < g.id && t.gardens.some((q) => q.id === o.id)))) where('fence-double', 2.5, `runs beside the ${o.kind} of ${o.id}`, ([x, z]) => lineDist(o.pts, x, z) < 1.1);
+            // (a seen hedge along the street that the map has too grows into it: one hedge to the eye)
+            for (const o of lines.filter((o) => o.pts !== f.pts && o.id !== g.id && !(f.laid && f.kind === o.kind) && !(o.id < g.id && t.gardens.some((q) => q.id === o.id)))) where('fence-double', 2.5, `runs beside the ${o.kind} of ${o.id}`, ([x, z]) => lineDist(o.pts, x, z) < 1.1);
         });
         for (const x of g.things) {
             const at = cornersOf(x), name = `the ${x.kind} of ${g.id}`, p: XZ = [x.x, x.z];
