@@ -38,7 +38,7 @@ How the houses look is in `looks.ts`, one line a house.
 | `w1408922616` | Trädgårdsgatan's north side: white render, two storeys, the way in to the west under a white balcony |
 | `w1409178699` | White render, low, black roof with solar panels; a dark door in the north wall, by the garage |
 | `lm3659_4383` | Its garage: white, two black doors |
-| `w1409178302` | Off-white render, red tiles, a small pale balcony in the gable to Trädgårdsgatan (not drawn: the front with the door is Östergatan's) |
+| `w1409178302` | Off-white render, red tiles, a small pale balcony in the gable to Trädgårdsgatan |
 | `w1409178994` | The south side: dark grey boards, a white balcony over the veranda |
 | `w1409178700` | Dark red boards, white corners, the white door to the east |
 | `w1408922614` | Kungsgatan's east side: pale grey render under a hipped orange-red tiled roof, low wide dormers |
@@ -101,15 +101,11 @@ How the houses look is in `looks.ts`, one line a house.
 
 - `w1408923444`, `w1409184791` and `w1106018893` have a garage in the cellar, down from the street or the lane: not drawn.
 - `lm3797_4129` is `w1409178696`'s open white carport, on the map since Lantmäteriet's buildings came; the other garages that came then (`lm…`) have not been looked at and keep the generator's colours.
-- `w1408922620`, `…621` have dormers on both slopes and `w1408922615`, `…623` one on the south; here there is at most
-  one, on the side the door is.
-- `w1409178300`'s door is in a recess in the wall, under the main roof; here it stands in the wall under a small flat roof.
+- `w1409178300`'s recess has brick pillars and red brick round its openings: here all is yellow.
 - `w1106018896`'s black screen by the drive, `w1408922621`'s wire mesh over its stone wall and `w1409178300`'s bare
   iron posts are left out.
-- `w1408922619` has four balconies with pale blue-grey fronts, two at each end of the street side: not drawn, only the windows
-  behind them. `w1408922617`'s small balcony on the street side is a window here, and its red-brown band between the storeys is left out.
-- `w1408922614` has dormers on three sides; here one, to the street. Its house stands some two metres over the street, with a stair from the drive.
-- `w1409185070`'s open double carport in the garage wing is a dark leaf in the wall here.
+- `w1408922617`'s red-brown band between the storeys is left out.
+- `w1408922614`'s house stands some two metres over the street, with a stair from the drive.
 - `w1409178303` has a low white extension to the south; here it is brick as the rest.
 - `w1409178996`'s kerb has stone posts a metre high: left out.
 - `w554354788` is made by the generator in its own colours: the low wing's dark metal roof, the five tall windows and the
@@ -118,6 +114,8 @@ How the houses look is in `looks.ts`, one line a house.
 
 ## Guessed
 
+- Where along each slope the dormers sit, how deep `w1409178300`'s recess and `w1409185070`'s carport go, the windows beside the recess,
+  and how many solar panels there are on `w1106018896` (two rows) and `w1409178699`. The path to `w1409184791`'s north door.
 - Where along the side wall each front door is, and the windows beside it. On which side it is was hardly seen at
   `w1409178697`, `…696`, `w1408922621` and `…623`.
 - How far each stretch of a garden's edge runs, and the sizes of trees and shrubs (by eye).
