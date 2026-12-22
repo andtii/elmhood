@@ -45,8 +45,8 @@
     {"way":"w70369768","kind":"rail","pts":[[156.86,-820.36],[146.41,-765.91],[143.76,-750]]}
   ],
   "buildings": [
-    {"id":"w1157900165","kind":"yes","footprint":[[43.69,-831.07],[56.71,-828.47],[53.24,-811.18],[40.22,-813.78]],"base":138.49,"ground":138.29,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":4.25,"ridge":1.7689},"heightSource":"default","rect":1,"obb":{"cx":48.46,"cz":-821.13,"angle":1.7689,"len":17.65,"wid":13.28},"area":234.14},
-    {"id":"w1409610201","kind":"industrial","footprint":[[4.17,-868.25],[27.02,-864.71],[22.36,-834.66],[-0.5,-838.2]],"base":137.95,"ground":137.67,"height":7,"levels":2,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":1,"obb":{"cx":13.26,"cz":-851.45,"angle":1.7246,"len":30.41,"wid":23.13},"area":703.31}
+    {"id":"w1157900165","kind":"yes","footprint":[[43.69,-831.07],[56.71,-828.47],[53.24,-811.18],[40.22,-813.78]],"base":138.49,"ground":138.29,"height":6.81,"levels":2,"roof":{"shape":"flat","height":0},"heightSource":"laser","rect":1,"obb":{"cx":48.46,"cz":-821.13,"angle":1.7689,"len":17.65,"wid":13.28},"area":234.14},
+    {"id":"w1409610201","kind":"industrial","footprint":[[4.17,-868.25],[27.02,-864.71],[22.36,-834.66],[-0.5,-838.2]],"base":137.95,"ground":137.67,"height":9.95,"levels":2,"roof":{"shape":"gabled","height":2.2,"ridge":1.7246},"heightSource":"laser","rect":1,"obb":{"cx":13.26,"cz":-851.45,"angle":1.7246,"len":30.41,"wid":23.13},"area":703.31}
   ],
   "trees": [
     [81.93,-958.62,1.28,"f"],

@@ -23,7 +23,8 @@ const SEAM_REACH = 8;
 import { seeded } from './rng.ts';
 import { writeLines } from './lines.ts';
 import { withLandforms, landformsIn } from './landforms.ts';
-import { TILES, TOWN } from './paths.ts';
+import { ROOFS_FILE, TILES, TOWN } from './paths.ts';
+import { withRoof, type Roof as MeasuredRoof } from './lm-roofs.ts';
 import { LINE_TOWNS } from './line.ts';
 import { buildAddressIndex } from './addresses.ts';
 import { buildRailNet, PLATFORM_TOP } from './rail.ts';
@@ -96,10 +97,13 @@ console.log(`rail: ${railNet.nodes.length} nodes, ${railNet.edges.length} edges,
 
 // Buildings belong to the tile containing their footprint centroid.
 const buildingsByTile = new Map<string, GenBuilding[]>();
+// their roofs as the laser measured them (build-lm-roofs.ts)
+const roofs = new Map(area.key || !existsSync(ROOFS_FILE) ? [] : (JSON.parse(readFileSync(ROOFS_FILE, 'utf8')).roofs as MeasuredRoof[]).map((r) => [r.id, r]));
 for (const a of osm.areas) {
   if (!a.tags.building) continue;
-  const b = genBuilding(a, dem);
-  if (!b) continue;
+  const made = genBuilding(a, dem);
+  if (!made) continue;
+  const b = withRoof(made, roofs.get(made.id));
   const [cx, cz] = centroid(b.footprint);
   const t = tileOfWorld(cx, cz);
   const id = tileId(t.tx, t.ty);

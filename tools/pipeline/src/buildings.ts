@@ -1,6 +1,6 @@
 // Generated building massing from OSM footprints. Heights and roof shapes come from tags when
-// present, otherwise from Swedish small-town defaults. Lantmäteriet laser data will replace the
-// guesses (heightSource tells which you got).
+// present, otherwise from Swedish small-town defaults, which lm-roofs.ts replaces where Lantmäteriet's
+// laser data has measured the roof (heightSource tells which you got).
 import type { OsmArea, XZ } from './osm.ts';
 import { signedArea, centroid } from './osm.ts';
 import type { Dem } from './dem.ts';
@@ -14,7 +14,7 @@ export type GenBuilding = {
   height: number;        // eaves height above base (walls), metres
   levels: number;
   roof: Roof;
-  heightSource: 'osm' | 'levels' | 'default';
+  heightSource: 'osm' | 'levels' | 'default' | 'laser';
   colour?: string; roofColour?: string; material?: string;
   rect: number;          // footprint area / oriented-bounding-box area (1 = rectangle)
   obb: { cx: number; cz: number; angle: number; len: number; wid: number };

@@ -54,7 +54,7 @@
   ],
   "rails": [],
   "buildings": [
-    {"id":"w1409336377","kind":"roof","footprint":[[1208.36,373.98],[1214.85,375.54],[1212.94,383.42],[1206.45,381.85]],"base":145.62,"ground":145.52,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":2,"ridge":1.8086},"heightSource":"default","rect":1,"obb":{"cx":1210.65,"cz":378.7,"angle":1.8086,"len":8.11,"wid":6.68},"area":54.1,"address":"Torvströvägen 2"}
+    {"id":"w1409336377","kind":"roof","footprint":[[1208.36,373.98],[1214.85,375.54],[1212.94,383.42],[1206.45,381.85]],"base":145.62,"ground":145.52,"height":4.98,"levels":2,"roof":{"shape":"flat","height":0},"heightSource":"laser","rect":1,"obb":{"cx":1210.65,"cz":378.7,"angle":1.8086,"len":8.11,"wid":6.68},"area":54.1,"address":"Torvströvägen 2"}
   ],
   "trees": [
     [1000.57,281.44,1.18,"f"],

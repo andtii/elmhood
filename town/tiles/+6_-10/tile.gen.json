@@ -21,7 +21,7 @@
   ],
   "rails": [],
   "buildings": [
-    {"id":"w1424926436","kind":"yes","footprint":[[1555.29,2265.44],[1553.31,2271.93],[1547.02,2270.01],[1549.02,2263.53]],"base":145.12,"ground":144.65,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":2.1,"ridge":1.8669},"heightSource":"default","rect":1,"obb":{"cx":1551.15,"cz":2267.73,"angle":1.8669,"len":6.79,"wid":6.58},"area":44.54}
+    {"id":"w1424926436","kind":"yes","footprint":[[1555.29,2265.44],[1553.31,2271.93],[1547.02,2270.01],[1549.02,2263.53]],"base":145.12,"ground":144.65,"height":3.18,"levels":1,"roof":{"shape":"gabled","height":0.7,"ridge":0.2961},"heightSource":"laser","rect":1,"obb":{"cx":1551.15,"cz":2267.73,"angle":0.2961,"len":6.58,"wid":6.79},"area":44.54}
   ],
   "trees": [
     [1500.44,2304.05,1.16,"f"],

@@ -9,3 +9,5 @@ export const GRID_FILE = join(TOWN, 'grid.json');
 export const ROADS_FILE = join(TOWN, 'roads.gen.json');
 export const ADDRESSES_FILE = join(TOWN, 'addresses.gen.json');
 export const PLACES_FILE = join(TOWN, 'places.gen.json');
+/** Älmhult's roofs as measured (build-lm-roofs.ts) */
+export const ROOFS_FILE = join(TOWN, 'roofs.gen.json');

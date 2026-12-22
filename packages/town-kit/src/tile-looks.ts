@@ -97,8 +97,8 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.plain) o.kind = b.area >= 24 ? 'garage' : 'shed';
     else if (l.type) {
       o.houseType = l.type;
-      // the type sets the height (refineBuildings), whatever the pipeline guessed
-      o.heightSource = 'default';
+      // the type sets the height (refineBuildings), whatever the pipeline guessed; not one that was measured
+      if (b.heightSource !== 'laser') o.heightSource = 'default';
       // and it is drawn as a home (facade.ts), never taken for a shed in the garden
       if (b.kind === 'yes' || facadeStyle(b) !== FacadeStyle.House) o.kind = 'house';
     }

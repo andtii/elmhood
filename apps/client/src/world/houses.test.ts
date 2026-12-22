@@ -57,8 +57,13 @@ describe('houses', () => {
             expect(a).toEqual(b);
             expect(JSON.stringify(t.buildings)).toBe(before); // the loaded data is shared
             a.forEach((h, i) => { if (h.id.endsWith('7')) expect(h).toEqual(t.buildings[i]); });
-            // a mapped height, roof and colour stay; what the map doesn't say is the neighbourhood's (villaAreas.test.ts)
-            a.forEach((h, i) => { if (h.heightSource !== 'default' && h.kind !== 'apartments') expect(h).toMatchObject(t.buildings[i]!); });
+            // a mapped height, roof and colour stay; what the map doesn't say is the neighbourhood's (villaAreas.test.ts).
+            // A measured one may be told what it is (a garage, a row), but keeps what was measured
+            a.forEach((h, i) => {
+                const was = t.buildings[i]!;
+                if (h.heightSource === 'laser') expect([h.base, h.height, h.roof, h.obb]).toEqual([was.base, was.height, was.roof, was.obb]);
+                else if (h.heightSource !== 'default' && h.kind !== 'apartments') expect(h).toMatchObject(was);
+            });
         }
     });
     it('a row of houses has one look and one ridge', () => {

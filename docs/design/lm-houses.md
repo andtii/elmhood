@@ -31,7 +31,7 @@ bearbetade, CC BY 4.0".
 - What stands over the pumps of a petrol station is a `roof`, open below.
 
 Heights, storeys and roofs are what the game gives an OSM building of the same kind that says nothing about itself.
-Measured ones come with the laser data.
+In Älmhult they are measured, below; the region's towns wait for their laser squares.
 
 ## Adding a town
 
@@ -45,3 +45,26 @@ pnpm build-streets --area Diö        # after the places: it paves before their 
 
 `build-places` moves shops and schools into buildings that weren't there, `build-streets` gives the new garages
 their parked cars. When somebody draws one of these houses in OSM, running the same again drops ours.
+
+## Roofs as measured (Älmhult)
+
+OpenStreetMap says nothing about most houses' height or roof, so they all got the same 3.6 m walls and a guessed roof.
+Lantmäteriet's Laserdata Nedladdning, skog has points on the roofs themselves.
+
+| What | Where |
+|---|---|
+| Finding a roof in the points (pure, tested): a flat, a gabled or a hipped one of every slope, along or across the outline's largest rectangle, the one most of the points lie on | `tools/pipeline/src/lm-roofs.ts` (`shiftOf`, `measureRoof`) |
+| Reading the points, measuring, writing `town/roofs.gen.json` and putting it on the tiles: `pnpm build-lm-roofs` (about three minutes) | `tools/pipeline/src/build-lm-roofs.ts` |
+| Putting them on a building (`withRoof`): its walls' height, its roof, which way the ridge runs, `heightSource: 'laser'` | `lm-roofs.ts`, used by `build.ts` too, so a tile built anew has them |
+
+- **What is in the repository**: by OSM id the walls' top, the roof's height, its shape and whether the ridge runs across.
+  No points. The files (`data/raw/laserdata-skog/*.copc.laz`, or `LM_LASER=<folder>`) stay on the Mac.
+- **What beats what**: a height mapped in OSM, then the laser, then storeys mapped in OSM, then the type's default. A line in
+  `looks.ts` is what somebody has seen, and beats the laser for the roof's shape, ridge and height.
+- **What isn't measured** keeps its default: a black roof gives few points back, a roof of many parts is none of the three
+  shapes, a tree may stand over it. A guess is never written as a measurement. A hand-made building keeps the block it was
+  made on; one that only gives the generated house its colours (`buildHouse`) is measured.
+- OSM's outlines lie a metre or so beside the roofs (drawn from pictures taken at a slant). The measuring looks for the step; the outlines
+  stay where OSM has them.
+- To measure anew the tiles must be without the old measurements (`withRoof` leaves a measured house alone): build them
+  first, or take them as they were before.
