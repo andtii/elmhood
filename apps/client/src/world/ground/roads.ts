@@ -9,6 +9,7 @@ import { Field, polygonise, type Seg } from './field.ts';
 import { mergedTriangles } from './merge.ts';
 import { kindFields } from './kinds.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
+import { onTriangles, side, type Poly } from './cut.ts';
 import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
 import { Layers } from './layers.ts';
@@ -388,20 +389,16 @@ const EARTH = tint('#7f7c62');
 
 /** Draped ribbon along a polyline (mitred joints, round end discs), world-space texture. `worn`: it wears out at its first point, its last. */
 export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lift: number, col: Tint, type: number, rough = 0.95, worn?: readonly [boolean, boolean]) {
-    const hw = width / 2, fine = width > 2.2, P: XZ[] = [], ends = [pts[0], pts[pts.length - 1]].filter((_, k) => worn?.[k]);
+    const hw = width / 2, P: XZ[] = [], ends = [pts[0], pts[pts.length - 1]].filter((_, k) => worn?.[k]);
     const wear = ends.length ? Math.min(WEAR, lengthOf(pts) * WEAR_SHARE / ends.length) : 0;
     /** how much of its width is left at a point */
     const left = (p: XZ) => {
         const d = Math.min(1, ...ends.map((e) => Math.hypot(p[0] - e[0], p[1] - e[1]) / wear)), k = WEARS.findIndex(([u]) => u >= d - 1e-9), [u1, w1] = WEARS[k], [u0, w0] = WEARS[Math.max(0, k - 1)];
         return u1 > u0 ? w0 + ((w1 - w0) * (d - u0)) / (u1 - u0) : w1;
     };
-    for (const q of densify(wear ? wearPoints(pts, wear, worn!) : pts, 4)) {
-        const p = P[P.length - 1];
-        if (p) P.push(...creases(g, p, q, hw, lift));
-        P.push(q);
-    }
+    P.push(...densify(wear ? wearPoints(pts, wear, worn!) : pts, 4));
     if (P.length < 2) return;
-    let prev: number[] | null = null;
+    let prev: Edge | null = null;
     for (let i = 0; i < P.length; i++) {
         const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)], p = P[i];
         // mitre direction from the two adjacent segment directions
@@ -412,8 +409,8 @@ export function ribbon(b: SurfaceBuilder, g: Grid, pts: XZ[], width: number, lif
         const cosHalf = i > 0 && i < P.length - 1 ? Math.max(0.5, d1[0] * tx + d1[1] * tz) : 1;
         const k = wear ? left(p) : 1, c1 = k < 1 ? { r: EARTH.r + (col.r - EARTH.r) * k, g: EARTH.g + (col.g - EARTH.g) * k, b: EARTH.b + (col.b - EARTH.b) * k } : col;
         const ox = -tz * hw * k / cosHalf, oz = tx * hw * k / cosHalf;
-        const row = (fine ? [-1, 0, 1] : [-1, 1]).map((s) => vtx(b, g, p[0] + ox * s, p[1] + oz * s, lift, c1, type, rough));
-        if (prev) for (let k = 0; k + 1 < row.length; k++) { b.triUp(prev[k], prev[k + 1], row[k + 1]); b.triUp(prev[k], row[k + 1], row[k]); }
+        const row: Edge = [[p[0] - ox, p[1] - oz, c1], [p[0] + ox, p[1] + oz, c1]];
+        if (prev) laid(b, g, [prev[0], prev[1], row[1], row[0]], lift, type, rough);
         prev = row;
     }
     [P[0], P[P.length - 1]].forEach((e, k) => { if (!worn?.[k]) disc(b, g, e, hw, lift, col, type, rough); });
@@ -434,29 +431,44 @@ function wearPoints(pts: readonly XZ[], wear: number, worn: readonly [boolean, b
     return out;
 }
 
-/** The points from p to q where the ground folds under a ribbon's sides or middle, if it would come
- *  up through a flat piece from one to the other, or lie more than HOLLOW under it (the foot of a bank). */
-function creases(g: Grid, p: XZ, q: XZ, hw: number, lift: number): XZ[] {
-    const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (L < 0.2) return [];
-    const nx = -((q[1] - p[1]) / L) * hw, nz = ((q[0] - p[0]) / L) * hw, rows = [-1, 0, 1].map((s): [XZ, XZ] => [[p[0] + nx * s, p[1] + nz * s], [q[0] + nx * s, q[1] + nz * s]]);
-    const at = ([a, c]: [XZ, XZ], t: number): XZ => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t], y = (o: XZ) => sampleGrid(g, o[0], o[1]);
-    const y0 = rows.map((r) => y(r[0])), y1 = rows.map((r) => y(r[1]));
-    if (!rows.some((r, k) => [0.2, 0.4, 0.6, 0.8].some((t) => { const over = y(at(r, t)) - y0[k] - (y1[k] - y0[k]) * t; return over > lift * 0.8 || over < -HOLLOW; }))) return [];
-    const ts: number[] = [];
-    for (const [a, c] of rows) for (const f of [(o: XZ) => (o[0] - g.origin[0]) / g.step, (o: XZ) => (o[1] - g.origin[1]) / g.step, (o: XZ) => (o[0] - g.origin[0] - o[1] + g.origin[1]) / g.step]) {
-        const u = f(a), v = f(c);
-        for (let k = Math.ceil(Math.min(u, v)); k <= Math.max(u, v); k++) if (Math.abs(v - u) > 1e-6) ts.push((k - u) / (v - u));
+/** A corner of a flat piece with its colour; a ribbon's two at one of its points. */
+type Corner = readonly [number, number, Tint];
+type Edge = [Corner, Corner];
+
+/** Lays convex `p` on the ground: as it is where that lies on the ground, else (the ground would come up through it, or lie
+ *  more than HOLLOW under it: the foot of a bank) cut where the ground folds. */
+function laid(b: SurfaceBuilder, g: Grid, p: Corner[], lift: number, type: number, rough: number) {
+    const y = p.map(([x, z]) => sampleGrid(g, x, z)), whole: Poly = p.map(([x, z, c]) => [x, 0, z, c.r, c.g, c.b]);
+    let pieces = [whole], off = false;
+    // each of its triangles as it would be drawn, against the ground at every fold under it
+    for (let k = 1; k + 1 < p.length && !off; k++) {
+        const [a, q, r] = [p[0], p[k], p[k + 1]], ux = q[0] - a[0], uz = q[1] - a[1], vx = r[0] - a[0], vz = r[1] - a[1], d = ux * vz - uz * vx, uy = y[k] - y[0], vy = y[k + 1] - y[0];
+        if (Math.abs(d) < 1e-6) continue;
+        const gx = (uy * vz - vy * uz) / d, gz = (vy * ux - uy * vx) / d;
+        onTriangles(g, [whole[0], whole[k], whole[k + 1]], (piece) => {
+            off ||= piece.some((v) => { const over = v[1] - y[0] - gx * (v[0] - a[0]) - gz * (v[2] - a[1]); return over > lift * 0.8 || over < -HOLLOW; });
+        });
     }
-    ts.sort((a, c) => a - c);
-    return ts.filter((t, i) => t * L > 0.1 && (1 - t) * L > 0.1 && (i === 0 || (t - ts[i - 1]) * L > 0.1)).map((t) => at(rows[1], t));
+    if (off) {
+        pieces = [];
+        onTriangles(g, whole, (q) => pieces.push(q));
+        // and what of it is outside the tile, as it is
+        const [x0, z0] = g.origin, x1 = x0 + (g.n - 1) * g.step, z1 = z0 + (g.n - 1) * g.step;
+        let rest = whole;
+        for (const [a, c] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]] as [XZ, XZ][]) {
+            const out = side(rest, a, c, -1);
+            if (out.length > 2) pieces.push(out);
+            rest = side(rest, a, c, 1);
+        }
+    }
+    for (const q of pieces) {
+        const ids = q.map((v) => vtx(b, g, v[0], v[2], lift, { r: v[3], g: v[4], b: v[5] }, type, rough));
+        for (let k = 1; k + 1 < ids.length; k++) b.triUp(ids[0], ids[k], ids[k + 1]);
+    }
 }
 
 function disc(b: SurfaceBuilder, g: Grid, p: XZ, r: number, lift: number, col: Tint, type: number, rough: number) {
-    const N = 8, c = vtx(b, g, p[0], p[1], lift, col, type, rough);
-    const ring: number[] = [];
-    for (let k = 0; k < N; k++) { const a = (k / N) * Math.PI * 2; ring.push(vtx(b, g, p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, lift, col, type, rough)); }
-    for (let k = 0; k < N; k++) b.triUp(c, ring[k], ring[(k + 1) % N]);
+    laid(b, g, Array.from({ length: 8 }, (_, k): Corner => { const a = (k / 8) * Math.PI * 2; return [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, col]; }), lift, type, rough);
 }
 
 function vtx(b: SurfaceBuilder, g: Grid, x: number, z: number, lift: number, col: Tint, type: number, rough: number) {

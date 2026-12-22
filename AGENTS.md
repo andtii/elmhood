@@ -50,6 +50,7 @@ Where shared things live:
 | A match over the network: seats, dropping out, joining under way, smooth movement | `packages/gamekit/` (`docs/design/game-engine.md`): a new game fills in its rules, nothing else |
 | The rules of the games played on it | `packages/sports/` |
 | The ground's height between the samples of a grid, as its mesh is drawn | `packages/protocol/src/gridHeight.ts` |
+| Something flat laid on the ground (a path, a road out in the country): cut at the ground's own triangles, so the grass never comes up through it; a flat piece cut along a line | `apps/client/src/world/ground/cut.ts` |
 | Building parts, yards, roofs, materials for anything in the town | `packages/town-kit/` (section 5) |
 | A small model of three.js' shapes, each part in one colour: `painted`, `joined`, `rod` (a figure's gear, a bicycle, an animal) | `apps/client/src/world/painted.ts` |
 | Cars' lanes and motion | `packages/traffic/` |

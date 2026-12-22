@@ -3,10 +3,8 @@
 // other, and they flicker. No height step is sure to keep them apart: the lower one is cut away
 // where the upper one lies, and a small upright face closes the seam where they don't meet in height. Pure; numbers only.
 import { SurfaceBuilder } from './builder.ts';
+import { side, type Poly, type Pt } from './cut.ts';
 
-/** x, y, z and the normal */
-type Pt = number[];
-type Poly = Pt[];
 /** A triangle of an upper surface: its corners so that inside is left of every edge, and its height a x + b z + c. */
 type Cutter = { p: [number, number][]; plane: [number, number, number] };
 
@@ -21,18 +19,6 @@ const area = (p: Poly): number => {
     for (let i = 1; i + 1 < p.length; i++) s += (p[i]![0]! - p[0]![0]!) * (p[i + 1]![2]! - p[0]![2]!) - (p[i]![2]! - p[0]![2]!) * (p[i + 1]![0]! - p[0]![0]!);
     return Math.abs(s) / 2;
 };
-
-/** The part of p on one side of the line a-b: left of it (`keep` 1) or right of it (-1). */
-function side(p: Poly, a: [number, number], b: [number, number], keep: 1 | -1): Poly {
-    const dx = b[0] - a[0], dz = b[1] - a[1], out: Poly = [];
-    const d = (q: Pt) => (dx * (q[2]! - a[1]) - dz * (q[0]! - a[0])) * keep;
-    for (let i = 0; i < p.length; i++) {
-        const q = p[i]!, r = p[(i + 1) % p.length]!, dq = d(q), dr = d(r);
-        if (dq >= 0) out.push(q);
-        if ((dq > 0 && dr < 0) || (dq < 0 && dr > 0)) { const t = dq / (dq - dr); out.push(q.map((v, k) => v + (r[k]! - v) * t)); }
-    }
-    return out;
-}
 
 /** p without what lies under c; p itself where they don't meet, or where c is more than `clear` above it all over. */
 function without(p: Poly, c: Cutter, clear: number): Poly[] {
