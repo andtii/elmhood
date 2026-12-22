@@ -11,6 +11,7 @@ import { binsOf, type Bins } from '../places/routine.ts';
 import { stallsOf, type Stall } from '../parking/parked.ts';
 import { carsAt, garagesOf } from './gardens/garageDrives.ts';
 import { lampsAside, setAside, type Aside } from './props/lampsAside.ts';
+import { inParts } from './inView.ts';
 import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
 import { clearBays, standingIn } from './standing.ts';
@@ -107,7 +108,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges
         addBuilding(mb, b, { ...opts, details: { solid, site: opts, bare: shopAt } });
         addBuilding(solid, b, { ...opts, against: undefined }); // what you bump into: the house itself, and its porch (its walls whole)
     }
-    const buildings = mb.triangles ? pack(mb.geometry()) : null;
+    const buildings = mb.triangles ? pack(inParts(mb.geometry())) : null;
     if (buildings) colliders.push(solid.trimesh());
     const packed = (geo: BufferGeometry | null) => geo && pack(geo);
     const stands = standsOf(t, streets);
@@ -116,7 +117,7 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
         bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(tg), clear: drawn.clear, cuts, stands, tops, buildings,
-        surface: packed(ground.surface), structures: packed(ground.structures), marks: packed(ground.marks),
+        surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures), marks: packed(ground.marks),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,
         mass: block.triangles ? block.trimesh() : null,

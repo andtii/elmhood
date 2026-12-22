@@ -24,6 +24,7 @@ import { railTile } from './rail/trackMesh.ts';
 import { buildTownWater, shoreAt } from './water/townMesh.ts';
 import { shoreOfTile } from './water/townWater.ts';
 import { tracksOf } from './rail/towns.ts';
+import { drawInView } from './inView.ts';
 import { unpack, type Packed, type Trimesh } from './packed.ts';
 import { workTile, type TileJob, type TileWork } from './tileWork.ts';
 
@@ -75,6 +76,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
         m.name = name;
         m.receiveShadow = true;
         m.castShadow = shadow;
+        if (g.userData.parts) drawInView(m);
         root.add(m);
         disposables.push(g);
         return m;

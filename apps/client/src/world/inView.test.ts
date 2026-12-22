@@ -1,0 +1,87 @@
+// Only the stretch of a tile's houses, gardens and streets that is in view is drawn (inView.ts), and never too little.
+import { describe, expect, it } from 'vitest';
+import { BufferAttribute, BufferGeometry, Frustum, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from 'three';
+import { drawInView, inParts, type Parts } from './inView.ts';
+
+/** Small triangles all over a 250 m tile, and a few long ones across it, off the world's middle. */
+function town(n = 6000) {
+    let s = 7;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647, pos: number[] = [];
+    for (let i = 0; i < n; i++) { const x = r() * 250 - 125, z = r() * 250 - 125, y = r() * 9, w = i % 500 ? 1.5 : 90; for (let k = 0; k < 3; k++) pos.push(x + (r() - 0.5) * w, y + r(), z + (r() - 0.5) * w); }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3));
+    g.setIndex(Array.from({ length: n * 3 }, (_, i) => i));
+    return g;
+}
+const key = (a: ArrayLike<number>, o: number) => `${a[o]} ${a[o + 1]} ${a[o + 2]}`;
+const keys = (a: ArrayLike<number>, from = 0, to = a.length) => Array.from({ length: (to - from) / 3 }, (_, i) => key(a, from + i * 3));
+
+describe('a mesh in parts', () => {
+    const plain = town(), g = inParts(town()), { from } = g.userData.parts as Parts;
+    it('has every triangle once, wound as before, those of a part in the order they came', () => {
+        const now = keys(g.index!.array), was = keys(plain.index!.array);
+        expect(now.toSorted()).toEqual(was.toSorted());
+        expect(from.at(-1)).toBe(g.index!.count);
+        const at = new Map(was.map((k, i) => [k, i]));
+        for (let k = 0; k + 1 < from.length; k++) { const inIt = keys(g.index!.array, from[k], from[k + 1]).map((q) => at.get(q)!); expect(inIt).toEqual(inIt.toSorted((a, b) => a - b)); }
+    });
+    it('goes from each part to one right beside it', () => {
+        const cells = new BufferGeometry(), pos: number[] = [];
+        for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) pos.push(x, 0, z, x + 1, 0, z, x, 0, z + 1);
+        cells.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3)).setIndex(Array.from({ length: 192 }, (_, i) => i));
+        const at = Array.from(inParts(cells).index!.array).filter((_, i) => i % 3 === 0).map((v) => [pos[v * 3]!, pos[v * 3 + 2]!] as const);
+        for (let k = 0; k < 63; k++) expect(Math.abs(at[k + 1]![0] - at[k]![0]) + Math.abs(at[k + 1]![1] - at[k]![1])).toBe(1);
+    });
+    it('draws all that is in view, in the picture and in the shadow map, and far from everything', () => {
+        const mesh = new Mesh(g);
+        mesh.position.set(-1375, 0, 1125);
+        mesh.updateMatrixWorld(true);
+        drawInView(mesh);
+        const eye = new PerspectiveCamera(65, 0.5, 0.1, 1200), sun = new OrthographicCamera(-70, 70, 70, -70, 10, 500), range = g.drawRange, p = g.getAttribute('position'), q = new Vector3();
+        const check = (camera: Camera) => {
+            const f = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+            let missing = 0;
+            const drawn = new Set(keys(g.index!.array, range.start, range.start + range.count)), v = (i: number) => new Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
+            for (let i = 0; i < g.index!.count; i += 3) {
+                const [a, b, c] = [0, 1, 2].map((k) => v(g.index!.array[i + k]!)) as [Vector3, Vector3, Vector3];
+                if (drawn.has(key(g.index!.array, i))) continue;
+                // not drawn: no point of it is in view
+                for (let u = 0; u <= 8; u++) for (let w = 0; u + w <= 8; w++) if (f.containsPoint(q.set(0, 0, 0).addScaledVector(a, u / 8).addScaledVector(b, w / 8).addScaledVector(c, 1 - (u + w) / 8))) missing++;
+            }
+            expect(missing).toBe(0);
+            return range.count / g.index!.count;
+        };
+        const shares: number[] = [];
+        const look = (x: number, y: number, z: number, turn: number, down: number) => {
+            eye.position.set(x - 1375, y, z + 1125);
+            eye.rotation.set(-down, turn, 0, 'YXZ');
+            eye.updateMatrixWorld(true);
+            (mesh.onBeforeRender as unknown as (r: null, s: null, c: Camera) => void)(null, null, eye);
+            return check(eye);
+        };
+        for (const aspect of [0.46, 1.44, 2.2]) {
+            eye.aspect = aspect; eye.updateProjectionMatrix();
+            for (const [x, z] of [[0, 0], [100, -90], [-120, 60], [0, 180]] as const) for (let turn = 0; turn < 6.28; turn += 0.785) shares.push(look(x, 3, z, turn, 0));
+            // from a ride's camera, a balloon, over the map: down, a little down, straight down
+            for (const [y, down] of [[14, 0.3], [60, 0.6], [150, 1.2], [300, 1.5707]] as const) for (let turn = 0.2; turn < 6.28; turn += 1.57) look(40, y, -30, turn, down);
+        }
+        // the sun high, low, and lower still: what stands behind one throws its shadow into the map
+        for (const [x, z] of [[0, 0], [100, -90], [-120, 60], [0, 180]] as const) for (const up of [200, 60, 15]) for (let turn = 0; turn < 6.28; turn += 1.05) {
+            sun.position.set(x - 1375 + Math.sin(turn) * 180, up, z + 1125 + Math.cos(turn) * 180);
+            sun.lookAt(x - 1375, 0, z + 1125);
+            sun.updateMatrixWorld(true);
+            (mesh.onBeforeShadow as unknown as (r: null, o: null, c: null, s: Camera) => void)(null, null, null, sun);
+            check(sun);
+        }
+        expect(shares.reduce((a, b) => a + b) / shares.length).toBeLessThan(0.6);
+        // the one looking away from it, out of a corner
+        expect(Math.min(...shares)).toBeLessThan(0.1);
+    });
+    it('has none of it drawn when only its bounding ball is in view', () => {
+        const mesh = new Mesh(inParts(town())), eye = new PerspectiveCamera(30, 1, 0.1, 100);
+        drawInView(mesh);
+        eye.position.set(150, 3, 150); eye.lookAt(300, 3, 300); eye.updateMatrixWorld(true);
+        (mesh.onBeforeRender as unknown as (r: null, s: null, c: Camera) => void)(null, null, eye);
+        expect(mesh.geometry.drawRange.count).toBe(0);
+    });
+});

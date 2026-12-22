@@ -10,6 +10,7 @@ import { gardenGeo, type Bushes, type GardenGeo } from './gardenGeo.ts';
 import { gardenCars } from '../../parking/parked.ts';
 import { layMats } from '../../trampoline/mats.ts';
 import { asSeen, IN_FULL, sortSeen } from '../asSeen.ts';
+import { drawInView } from '../inView.ts';
 import { firstThrowRange, THROWS } from '../nearShadows.ts';
 
 /** Camera distance from the tile's centre beyond which its gardens are not drawn. */
@@ -88,6 +89,7 @@ export function drawGardens(t: GenTile, made: GardenGeo | null): { object: LOD; 
         mesh.castShadow = mesh.receiveShadow = true;
         near.add(mesh);
         if (i) unseen = fitBushes(t, mesh, made.bushes);
+        else drawInView(mesh);
     });
     const object = new LOD();
     object.name = 'gardens';

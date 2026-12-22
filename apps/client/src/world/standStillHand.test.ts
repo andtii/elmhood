@@ -12,7 +12,7 @@ const frames = vi.hoisted(() => {
 vi.mock('@sigx/three', async (real) => ({ ...await real<object>(), useFrame: (cb: (typeof frames)[0]) => { frames.push(cb); } }));
 
 import { readFileSync } from 'node:fs';
-import { Group, Matrix4, Mesh, type Object3D } from 'three';
+import { Group, Matrix4, Mesh, type Object3D, PerspectiveCamera } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { environment } from '../sky/environment.ts';
 import { me } from '../state.ts';
@@ -84,7 +84,7 @@ it('every hand-made tile and building stands where three.js would put it, all da
         for (const hour of [3, 9.3, 14.7, 21.1]) {
             Object.assign(environment, { hour });
             for (let i = 0; i < 6; i++) { runSlots(1e6); await vi.advanceTimersByTimeAsync(5000); for (const f of frames) f({}, 1); }
-            root.traverse((o) => { (o as Mesh).onBeforeRender?.call(o, ...([{}, {}, {}, {}, {}, {}] as unknown as Parameters<Object3D['onBeforeRender']>)); });
+            root.traverse((o) => { (o as Mesh).onBeforeRender?.call(o, ...([{}, {}, new PerspectiveCamera(), {}, {}, {}] as unknown as Parameters<Object3D['onBeforeRender']>)); });
             look();
             root.updateMatrixWorld();
             root.traverse((o) => {
