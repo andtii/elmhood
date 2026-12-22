@@ -123,8 +123,8 @@ const UNDER = 0.4;
 const EDGE = 1.6;
 /** The corners of a path from a door (a metre out from it, at `from`) to a street, a path or the garden's own drive: round what stands there,
  *  along the neighbours' borders and not over their lawns. Null when there is none. */
-export function wayOut(site: Site, bounds: GenTile['bounds'], gardens: readonly Garden[], g: Garden, from: XZ, w: number): XZ[] | null {
-    const found = walk(site, bounds, gardens, from[0], from[1], { beside: 0, body: w / 2 + 0.1, shut: { rings: gardens.filter((o) => o !== g).map((o) => o.plot), into: EDGE }, goals: g.strips });
+export function wayOut(site: Site, bounds: GenTile['bounds'], gardens: readonly Garden[], g: Garden, from: XZ, w: number, goals: readonly Strip[] = g.strips): XZ[] | null {
+    const found = walk(site, bounds, gardens, from[0], from[1], { beside: 0, body: w / 2 + 0.1, shut: { rings: gardens.filter((o) => o !== g).map((o) => o.plot), into: EDGE }, goals });
     if (!found) return null;
     const { steps, free } = found, out: XZ[] = [steps[0]!.p];
     // as straight as it goes: on to the farthest step one gets to without a corner, and through no more hedge than the walk

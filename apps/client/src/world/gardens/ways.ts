@@ -17,6 +17,8 @@ const ROUND = [0.2, -0.2, 0.4, -0.4, 0.6, -0.6];
 const SHUT = /^(water|pitch|cemetery|platform|railway)$/;
 /** A way goes through a hedge, a fence or a wall on the map that it meets across (m of it): it has an opening there. */
 const THROUGH = 1.6, OPENS = /^(hedge|fence|wall)$/;
+/** A street or a path no farther past the tile's edge than this is as good as reached there (m). */
+const PAST = 1.5;
 /** A way runs this far in under the street's edge, so no grass shows between (m); it is cut away there (ground/layers.ts). */
 const UNDER = 0.4;
 
@@ -26,19 +28,25 @@ export type Way = Strip[] | 'hedge' | null;
  *  hedge along its way) stands in it, and it ends there; null when there is no way. */
 export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others: readonly XZ[][]): Way {
     const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, on: XZ = [(s.b[0] - s.a[0]) / l, (s.b[1] - s.a[1]) / l], half = s.w / 2;
-    let hedge = false;
+    let hedge = false, loose: Strip[] | null = null;
     /** The street may lie in the next tile: as far as this one goes. */
     const edge = (u: XZ): XZ => {
         const to = (k: 0 | 1, lo: number, hi: number) => (u[k] > 1e-6 ? (hi - s.b[k]) / u[k] : u[k] < -1e-6 ? (lo - s.b[k]) / u[k] : Infinity), d = Math.max(0, Math.min(to(0, bounds.minX, bounds.maxX), to(1, bounds.minZ, bounds.maxZ)));
         return [s.b[0] + u[0] * d, s.b[1] + u[1] * d];
     };
-    /** Where a way from the plot's edge towards `u` comes to a street, or null. */
+    /** Where a way from the plot's edge towards `u` comes to a street, or null; at the tile's edge when the street lies right behind it (a tile's
+     *  own roads reach some way past it). `loose`: the first way that leaves the tile with no street that near. */
     const go = (u: XZ, far: number): XZ | null => {
         const across = [0, half, -half];
         let through = 0;
         for (let d = 0; d <= far; d += STEP) {
             const p: XZ = [s.b[0] + u[0] * d, s.b[1] + u[1] * d];
-            if (p[0] < bounds.minX || p[0] > bounds.maxX || p[1] < bounds.minZ || p[1] > bounds.maxZ) return edge(u);
+            if (p[0] < bounds.minX || p[0] > bounds.maxX || p[1] < bounds.minZ || p[1] > bounds.maxZ) {
+                const e = edge(u);
+                for (let k = 0; k <= PAST; k += 0.3) if (site.onPaving(e[0] + u[0] * k, e[1] + u[1] * k)) return e;
+                loose ??= u === on ? [{ ...s, b: e, open: true }] : [s, { ...s, a: s.b, b: e, open: true }];
+                return null;
+            }
             if (site.onPaving(p[0], p[1])) return [p[0] + u[0] * UNDER, p[1] + u[1] * UNDER];
             if (!site.atBarrier(p[0], p[1], 0.4)) through = 0;
             else if ((through += STEP) > THROUGH || site.atBarrier(p[0], p[1], 0.4, OPENS)) { hedge = true; return null; }
@@ -64,6 +72,8 @@ export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others
         const [c, n] = [Math.cos(turn), Math.sin(turn)], beside = go([on[0] * c - on[1] * n, on[1] * c + on[0] * n], REACH / 2);
         if (beside) return [s, { ...s, a: s.b, b: beside }];
     }
+    // out of the tile all the same, when nothing better is to be had in it
+    if (loose) return loose;
     return hedge ? 'hedge' : null;
 }
 

@@ -62,6 +62,15 @@ describe('a way out of a garden', () => {
         expect(way({ roads, barriers: [{ id: 'b', kind: 'hedge', h: 1, pts: [[50, 62], [50, 75]] }] })).toBe('hedge');
         expect(ends(way({}, { ...path, a: [50, 85], b: [50, 95] }))).toEqual([50, 100]);
     });
+    it('leaves its tile only where the street lies right behind the edge, or when there is no better way', () => {
+        const near = { ...path, a: [50, 85], b: [50, 95] } as Strip, past = (z: number, more: GenTile['roads'] = []) => way({ roads: [street(z), ...more] }, near) as Strip[];
+        expect(past(104)).toEqual([{ ...near, b: [50, 100] }]);                       // its near side is a metre past
+        expect(past(112)).toEqual([{ ...near, b: [50, 100], open: true }]);           // 9 m past: open, so plan.ts looks for another
+        // a street aslant in the tile itself is better than one nobody reaches
+        const own = past(112, [{ ...street(0), pts: [[62, 91], [54, 99]] }]);
+        expect(own.some((s) => s.open)).toBe(false);
+        expect(ends(own)![1]).toBeLessThan(100);
+    });
     it('a wide drive goes by a lamp on its one side, a narrow one ends', () => {
         const props = [{ id: 'l', kind: 'lamp', p: [50.2, 66] as XZ, a: 0 }], out = (w: number) => {
             const g = { id: 'w', plot: box(30, 40, 70, 60), fences: [], things: [], strips: [{ ...path, kind: 'drive', w }] } as Garden;
