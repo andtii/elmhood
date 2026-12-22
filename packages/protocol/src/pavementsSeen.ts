@@ -29,5 +29,11 @@ export const PAVEMENTS_SEEN: SeenPavement[] = [
   { town: 'almhult', street: 'Kungsgatan', sides: ['E'], near: [238, 575, 90], seen: '2026-05' },
   { town: 'almhult', street: 'Radhusvägen', sides: ['W'], seen: '2026-05' },
   { town: 'almhult', street: 'Södra Parkgatan', sides: ['S'], seen: '2026-05' },
+  { town: 'almhult', street: 'Dalgatan', sides: ['E'], near: [290, 670, 200], seen: '2026-05' },
+  { town: 'almhult', street: 'Östergatan', sides: ['W'], near: [365, 690, 225], seen: '2026-05' },
+  // Fjällgatan: its side street north with the loop, the loop at its west end, then the street
+  { town: 'almhult', way: 'w394649820', sides: [], kerb: false, seen: '2026-05' },
+  { town: 'almhult', way: 'w70376147', sides: [], kerb: false, near: [-1484, 834, 14], seen: '2026-05' },
+  { town: 'almhult', way: 'w70376147', sides: ['S'], near: [-1345, 845, 102], seen: '2026-05' },
   { town: 'almhult', street: 'Haganäsleden', sides: [], seen: '2023-06' },
 ];
