@@ -1,0 +1,87 @@
+// Waiting for what a server says, in the tests that start one. A wait has a time limit and says what
+// it waited for: a server with nothing new still sends a snapshot every other second, so a limit in
+// messages is many minutes (issue #918).
+//
+// Only what comes on one connection is in order. When what one player does must be read before what
+// another does next, wait for it: `settled(first)`.
+import { WebSocket, WsMessage } from "velt/net/websocket";
+import { delay } from "velt/time";
+import { decodeServer, ServerMessage } from "../src/protocol";
+
+/** How long one wait may take: far more than a loaded machine needs. */
+export const WAIT_MS: number = 30000;
+
+/** When a wait that begins now is over (performance.now). */
+export function soon(): number {
+  return performance.now() + WAIT_MS;
+}
+
+/** The next message on `ws`, null when it closes. Throws when it is `by` (soon()), with `what` it waited for. */
+export async function received(ws: WebSocket, by: number, what: string): Promise<WsMessage | null> {
+  let late = false;
+  const limit = async (): Promise<WsMessage | null> => {
+    await delay(Math.max(0, by - performance.now()) as i64);
+    late = true;
+    return null;
+  };
+  const m = await Promise.race([ws.receive(), limit()]);
+  if (late) {
+    throw new Error(`waited ${WAIT_MS / 1000} s for ${what}, and it never came`);
+  }
+  return m;
+}
+
+/** The next message of one of `types` (or an error), skipping the rest; null when the socket closes. */
+export async function next(ws: WebSocket, types: string[]): Promise<ServerMessage | null> {
+  const by = soon();
+  while (true) {
+    const m = await received(ws, by, types.join(" or "));
+    if (m == null) {
+      return null;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "error" || types.includes(msg.type)) {
+      return msg;
+    }
+  }
+  return null;
+}
+
+/** The next message of `type`, skipping the rest, errors too; null when the socket closes. */
+export async function nextOf(ws: WebSocket, type: string): Promise<ServerMessage | null> {
+  const by = soon();
+  while (true) {
+    const m = await received(ws, by, type);
+    if (m == null) {
+      return null;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type == type) {
+      return msg;
+    }
+  }
+  return null;
+}
+
+/** Waits until the server has read all that `ws` has sent: a state no client may send is answered with
+ *  an error. The other errors that came before it; what else it says meanwhile is skipped. */
+export async function settled(ws: WebSocket): Promise<string[]> {
+  await ws.send(JSON.stringify({ type: "state", state: { kind: "npc", x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
+  const errors: string[] = [];
+  const by = soon();
+  while (true) {
+    const m = await received(ws, by, "the answer to a state no client may send");
+    if (m == null) {
+      errors.push("closed");
+      return errors;
+    }
+    const msg = decodeServer(m.text);
+    if (msg.type === "error") {
+      if (msg.message == "clients control players or vehicles") {
+        return errors;
+      }
+      errors.push(msg.message.clone());
+    }
+  }
+  return errors;
+}

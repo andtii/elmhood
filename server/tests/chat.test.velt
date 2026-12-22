@@ -9,6 +9,7 @@ import { Pos } from "../src/hideseek";
 import { cleanChat, CHAT_BURST, CHAT_MAX_PLAYERS } from "../../packages/protocol/src/chat";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { delay } from "velt/time";
+import { received, soon } from "./wait";
 
 function at(x: number, z: number): Pos {
   return { x, z };
@@ -195,8 +196,9 @@ type Heard = { id: i64; chats: i64; list: ChatInfo[]; lines: string[]; errors: s
 async function listen(ws: WebSocket, ms: number): Promise<Heard> {
   const h: Heard = { id: -1, chats: 0, list: [], lines: [], errors: [] };
   const t0 = performance.now();
+  const by = soon();
   while (performance.now() - t0 < ms) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "anything to listen to");
     if (m == null) {
       break;
     }
@@ -334,8 +336,9 @@ export async function test_a_filtered_line_reaches_nobody() {
 /** Whether `ws` is told who player `id` is, within `ms`. */
 async function hearsWho(ws: WebSocket, id: i64, ms: number): Promise<bool> {
   const t0 = performance.now();
+  const by = soon();
   while (performance.now() - t0 < ms) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `who player ${id} is`);
     if (m == null) {
       break;
     }

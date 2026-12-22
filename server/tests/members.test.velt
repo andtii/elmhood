@@ -9,6 +9,7 @@ import { MATCHES_MOST } from "../../packages/protocol/src/match";
 import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members";
 import { mintKind } from "./token.test";
 import { delay } from "velt/time";
+import { received, soon } from "./wait";
 
 const KEY = "members-test-key-0123456789";
 
@@ -39,8 +40,9 @@ async function join(url: string, keyed: bool, pid: string, kind: string, name: s
 async function listen(ws: WebSocket, ms: number): Promise<Heard> {
   const h: Heard = { id: -1, chat: -1, lines: [], signals: 0, errors: [] };
   const t0 = performance.now();
+  const by = soon();
   while (performance.now() - t0 < ms) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "anything to listen to");
     if (m == null) {
       break;
     }

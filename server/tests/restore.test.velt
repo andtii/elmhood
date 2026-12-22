@@ -12,6 +12,7 @@ import { Board, CourseHole, GolfMsg, decodeServer, ServerMessage, GameInfo, Golf
 import { BOARD_COUNT_MS, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { mint } from "./token.test";
 import { MAX_SAVE } from "../src/token";
+import { nextOf } from "./wait";
 
 const KEY = "restore-test-key-0123456789";
 
@@ -191,23 +192,6 @@ function sum(key: string, text: string): string {
 async function give(port: number, o: string, body: string): Promise<string> {
   const r = await fetch(`http://127.0.0.1:${port}/orders`, { method: "POST", headers: { "x-order": o }, body });
   return `${r.status} ${await r.text()}`;
-}
-
-/** The next message of `type`, or null. */
-async function nextOf(ws: WebSocket, type: string): Promise<ServerMessage | null> {
-  let i = 0;
-  while (i < 400) {
-    const m = await ws.receive();
-    if (m == null) {
-      return null;
-    }
-    const msg = decodeServer(m.text);
-    if (msg.type == type) {
-      return msg;
-    }
-    i++;
-  }
-  return null;
 }
 
 async function hello(ws: WebSocket, token: string): Promise<number> {

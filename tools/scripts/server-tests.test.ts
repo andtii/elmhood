@@ -21,3 +21,8 @@ test('CI runs every share of the client\'s tests', () => {
     assert.equal(lists.length, 1);
     for (const l of lists) assert.deepEqual(l, l.map((_, i) => `${i + 1}/${l.length}`));
 });
+
+test('no server test waits for a message without a time limit', () => {
+    // a wait that never ends holds a job for ten minutes and says nothing: server/tests/wait.velt has the waits
+    for (const f of testFiles(join(root, 'server'))) assert.ok(!readFileSync(join(root, 'server', f), 'utf8').includes('.receive()'), `${f}: use received, next or nextOf of tests/wait.velt`);
+});

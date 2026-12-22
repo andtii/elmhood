@@ -9,6 +9,7 @@ import { JoinClaims } from "../src/token";
 import { hmacSha256 } from "velt/crypto";
 import { base64UrlEncode, utf8Encode } from "velt/encoding";
 import { KEY, signed, give } from "./orders.test";
+import { received, soon } from "./wait";
 
 type Told = { t: number; steps: number[] };
 type Asked = { ask: number };
@@ -30,8 +31,9 @@ async function enter(url: string, pid: string, name: string, test: bool): Promis
 
 /** The next message that begins with `start` and holds `part`. */
 async function until(ws: WebSocket, start: string, part: string): Promise<string> {
+  const by = soon();
   for (let i = 0; i < 300; i++) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `${start} with ${part}`);
     if (m == null) {
       break;
     }

@@ -6,6 +6,7 @@ import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
 import { mint, mintKind, mintLook } from "./token.test";
+import { received, settled, soon } from "./wait";
 
 const KEY = "identity-test-key-0123456789";
 
@@ -16,8 +17,9 @@ function now(): number {
 /** The next message that is not a snapshot, or null when the socket closes. */
 async function next(ws: WebSocket): Promise<ServerMessage | null> {
   let i = 0;
+  const by = soon();
   while (i < 200) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "a message that is no snapshot");
     if (m == null) {
       return null;
     }
@@ -54,14 +56,15 @@ async function hello(ws: WebSocket, token: string): Promise<string> {
 /** True when the server closes `ws` (receive ends) within a few messages. */
 async function closed(ws: WebSocket): Promise<bool> {
   let i = 0;
+  const by = soon();
   while (i < 400) {
     try {
-      const m = await ws.receive();
+      const m = await received(ws, by, "the server to close");
       if (m == null) {
         return true;
       }
     } catch (e) {
-      return true;
+      return performance.now() < by;    // gone, not only silent
     }
     i++;
   }
@@ -144,8 +147,9 @@ export async function test_names_are_unique_online_and_peers_come_once() {
   let peersOfB = 0;
   let snapshots = 0;
   let namesInEntities = false;
+  let by = soon();
   while (snapshots < 4) {
-    const m = await a.receive();
+    const m = await received(a, by, "snapshots with who the other is");
     if (m == null) {
       break;
     }
@@ -173,8 +177,9 @@ export async function test_names_are_unique_online_and_peers_come_once() {
   await b.send(JSON.stringify({ type: "look", token: mintLook(KEY, "p_annaother", "anna", "k1000000", now() + 300) }));
   let again = "";
   let i = 0;
+  by = soon();
   while (again == "" && i < 60) {
-    const m = await a.receive();
+    const m = await received(a, by, "snapshots with who the other is");
     if (m == null) {
       break;
     }
@@ -197,8 +202,9 @@ export async function test_names_are_unique_online_and_peers_come_once() {
 /** The next Peer `ws` hears about `pid`: "<name> <look>", with " account" after it if it is one, or "" if none comes. */
 async function peerOf(ws: WebSocket, pid: string): Promise<string> {
   let i = 0;
+  const by = soon();
   while (i < 60) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `who ${pid} is`);
     if (m == null) {
       return "";
     }
@@ -218,22 +224,8 @@ async function peerOf(ws: WebSocket, pid: string): Promise<string> {
 /** Sends a look message; returns the error it gets, or "ok" when none comes before the answer to what is sent after it. */
 async function look(ws: WebSocket, body: string): Promise<string> {
   await ws.send(body);
-  await ws.send(JSON.stringify({ type: "state", state: { kind: "npc", x: 12, y: 140, z: -10, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" } }));
-  let said = "ok";
-  while (true) {
-    const m = await ws.receive();
-    if (m == null) {
-      return "closed";
-    }
-    const msg = decodeServer(m.text);
-    if (msg.type === "error") {
-      if (msg.message == "clients control players or vehicles") {
-        return said;
-      }
-      said = msg.message.clone();
-    }
-  }
-  return said;
+  const errors = await settled(ws);
+  return errors.length == 0 ? "ok" : errors[errors.length - 1].clone();
 }
 
 export async function test_profile_changes_need_the_players_own_token() {
@@ -291,8 +283,9 @@ export async function test_the_town_map_roster_has_the_signed_identity() {
   await a.send(JSON.stringify({ type: "map", open: true }));
   let got = "";
   let i = 0;
+  const by = soon();
   while (got == "" && i < 100) {
-    const m = await a.receive();
+    const m = await received(a, by, "the roster");
     if (m == null) {
       break;
     }

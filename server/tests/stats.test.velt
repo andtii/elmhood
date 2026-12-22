@@ -7,6 +7,7 @@ import { feedSaid, feedList } from "../src/feeds";
 import { startServer } from "../src/server";
 import { rowOf, sampleOf, strains, ServerStats } from "../../packages/protocol/src/serverStats";
 import { KEY, give, hello, signed } from "./orders.test";
+import { received, soon } from "./wait";
 
 const CPU_STAT = "usage_usec 222662\nuser_usec 179261\nsystem_usec 43400\nnice_usec 0\nnr_periods 56\nnr_throttled 55\nthrottled_usec 8235434\nnr_bursts 0\nburst_usec 0\n";
 const STATUS = "Name:\tprobe\nVmHWM:\t    6368 kB\nVmRSS:\t    6368 kB\nThreads:\t9\n";
@@ -102,14 +103,16 @@ export async function test_the_order_tells_numbers_and_no_names() {
   assertEq(await hello(ws, "p_aaaaaaaaaa"), "welcome");
   const no = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
   await no.send(`{"type":"hello","version":1,"token":"x"}`);
-  while (await no.receive() != null) {
+  let by = soon();
+  while (await received(no, by, "the refusal's end, then a snapshot") != null) {
     continue;
   }
   // a player who stands somewhere gets snapshots: once one has come, it was counted
   await ws.send(`{"type":"state","state":{"kind":"player","x":60,"y":141,"z":-60,"yaw":0,"vx":0,"vy":0,"vz":0,"anim":"idle"}}`);
   let heard = "";
+  by = soon();
   for (let i = 0; i < 200 && !heard.startsWith(`{"type":"snapshot"`); i++) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "the refusal's end, then a snapshot");
     heard = m == null ? "" : m.text.clone();
   }
   assert(heard.startsWith(`{"type":"snapshot"`), "a snapshot came");

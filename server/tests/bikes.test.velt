@@ -8,6 +8,7 @@ import { Bikes, Bike } from "../src/bikes";
 import { Pos } from "../src/hideseek";
 import { bikeId, bikeHomeX, BIKE_HOME_AFTER, BIKE_PARKED_HOME_AFTER, MAX_BIKES } from "../../packages/protocol/src/bikes";
 import { delay } from "velt/time";
+import { received, soon } from "./wait";
 
 function at(x: number, z: number): Pos {
   return { x, z };
@@ -133,8 +134,9 @@ type Heard = { id: i64; bikes: Bike[] };
 async function listen(ws: WebSocket, ms: number): Promise<Heard> {
   const h: Heard = { id: -1, bikes: [] };
   const t0 = performance.now();
+  const by = soon();
   while (performance.now() - t0 < ms) {
-    const m = await ws.receive();
+    const m = await received(ws, by, "anything to listen to");
     if (m == null) {
       break;
     }

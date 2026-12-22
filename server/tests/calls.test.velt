@@ -8,6 +8,7 @@ import { startServer } from "../src/server";
 import { decodeServer, ServerMessage } from "../src/protocol";
 import { Calls } from "../src/calls";
 import { mintKind } from "./token.test";
+import { next } from "./wait";
 
 const KEY = "calls-test-key-0123456789";
 
@@ -86,25 +87,6 @@ function now(): number {
 function pass(key: string, pid: string, friends: string[], exp: number): string {
   const body = base64UrlEncode(utf8Encode(JSON.stringify({ pid, friends, exp })));
   return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(`friends:${body}`)))}`;
-}
-
-/** The next message of one of `types` (or an error), skipping the rest. */
-async function next(ws: WebSocket, types: string[]): Promise<ServerMessage | null> {
-  let i = 0;
-  while (i < 400) {
-    const m = await ws.receive();
-    if (m == null) {
-      return null;
-    }
-    const msg = decodeServer(m.text);
-    for (const t of types) {
-      if (msg.type == t || msg.type === "error") {
-        return msg;
-      }
-    }
-    i++;
-  }
-  return null;
 }
 
 async function join(url: string, pid: string, name: string, x: number): Promise<WebSocket> {

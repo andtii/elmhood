@@ -11,6 +11,7 @@ import { decodeServer, ServerMessage } from "../src/protocol";
 import { Blocks } from "../src/blocks";
 import { BLOCKS_A_MINUTE } from "../../packages/protocol/src/limits";
 import { mintKind } from "./token.test";
+import { next, received, settled, soon } from "./wait";
 
 const KEY = "blocks-test-key-0123456789";
 
@@ -50,25 +51,6 @@ function pass(key: string, pid: string, friends: string[], exp: number): string 
   return `${body}.${base64UrlEncode(hmacSha256(utf8Encode(key), utf8Encode(`friends:${body}`)))}`;
 }
 
-/** The next message of one of `types` (or an error), skipping the rest. */
-async function next(ws: WebSocket, types: string[]): Promise<ServerMessage | null> {
-  let i = 0;
-  while (i < 400) {
-    const m = await ws.receive();
-    if (m == null) {
-      return null;
-    }
-    const msg = decodeServer(m.text);
-    for (const t of types) {
-      if (msg.type == t || msg.type === "error") {
-        return msg;
-      }
-    }
-    i++;
-  }
-  return null;
-}
-
 async function join(url: string, pid: string, name: string, x: number): Promise<WebSocket> {
   const ws = await connectWebSocket(url);
   await ws.send(JSON.stringify({ type: "hello", version: PROTOCOL_VERSION, token: mintKind(KEY, pid, "account", name, "", now() + 300) }));
@@ -80,8 +62,9 @@ async function join(url: string, pid: string, name: string, x: number): Promise<
 /** The connection id of the player called `name`, from the snapshots `ws` gets. */
 async function idOf(ws: WebSocket, name: string): Promise<number> {
   let i = 0;
+  const by = soon();
   while (i < 400) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `who ${name} is`);
     if (m == null) {
       return -1;
     }
@@ -105,6 +88,13 @@ async function signals(from: WebSocket, to: number, them: WebSocket): Promise<bo
   return got != null && got.type === "signal";
 }
 
+/** Sends whom `ws` blocks (or no longer), and waits until the server has read it: what the other
+ *  player sends next, on a connection of their own, could be read first. */
+async function tell(ws: WebSocket, type: string, pids: string[]) {
+  await ws.send(JSON.stringify({ type, pids }));
+  await settled(ws);
+}
+
 export async function test_a_block_holds_both_ways_until_lifted() {
   const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
   const url = `ws://127.0.0.1:${server.port}/ws`;
@@ -114,7 +104,7 @@ export async function test_a_block_holds_both_ways_until_lifted() {
   const annId = await idOf(bo, "Ann");
   assert(boId >= 0 && annId >= 0, "they see each other");
   assert(await signals(ann, boId, bo), "before a block, a signal goes through");
-  await ann.send(JSON.stringify({ type: "block", pids: ["p_bobobobobo"] }));
+  await tell(ann, "block", ["p_bobobobobo"]);
   // Ann's signal to Bo is refused, and so is Bo's to Ann, with no word of a block
   await ann.send(JSON.stringify({ type: "signal", to: boId, data: "{\"k\":\"bye\"}" }));
   const no = await next(ann, ["signal"]);
@@ -123,7 +113,7 @@ export async function test_a_block_holds_both_ways_until_lifted() {
   const no2 = await next(bo, ["signal"]);
   assert(no2 != null && no2.type === "error" && no2.message == UNREACHABLE, "Bo's signal is refused, and Bo only hears that Ann can't be reached");
   // lifted: it goes again
-  await ann.send(JSON.stringify({ type: "unblock", pids: ["p_bobobobobo"] }));
+  await tell(ann, "unblock", ["p_bobobobobo"]);
   assert(await signals(bo, annId, ann), "after the unblock Bo's signal reaches Ann");
   await ann.close();
   await bo.close();
@@ -137,7 +127,7 @@ export async function test_no_ring_or_invite_across_a_block() {
   const bo = await join(url, "p_bobobobobo", "Bo", 2000);
   // the pass still names Bo (it is good for ten minutes), but Bo has blocked Ann since
   await ann.send(JSON.stringify({ type: "friends", pass: pass(KEY, "p_annannanna", ["p_bobobobobo"], now() + 600) }));
-  await bo.send(JSON.stringify({ type: "block", pids: ["p_annannanna"] }));
+  await tell(bo, "block", ["p_annannanna"]);
   await ann.send(JSON.stringify({ type: "call", action: "ring", to: "p_bobobobobo" }));
   const ring = await next(ann, ["call"]);
   assert(ring != null && ring.type === "error" && ring.message == UNREACHABLE, "Ann can't ring Bo");
@@ -149,7 +139,7 @@ export async function test_no_ring_or_invite_across_a_block() {
   const told = await next(bo, ["notice"]);
   assert(told != null && told.type === "notice" && told.kind == "list", "a list notice still reaches Bo");
   // lifted, the ring goes
-  await bo.send(JSON.stringify({ type: "unblock", pids: ["p_annannanna"] }));
+  await tell(bo, "unblock", ["p_annannanna"]);
   await ann.send(JSON.stringify({ type: "call", action: "ring", to: "p_bobobobobo" }));
   const rung = await next(bo, ["ring"]);
   assert(rung != null && rung.type === "ring", "after the unblock Bo is rung");

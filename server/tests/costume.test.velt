@@ -5,6 +5,7 @@ import { connectWebSocket, WebSocket } from "velt/net/websocket";
 import { startServer } from "../src/server";
 import { decodeServer } from "../src/protocol";
 import { playerCostume } from "../../packages/protocol/src/costume";
+import { received, soon } from "./wait";
 
 export function test_only_known_costumes_go_on() {
   assertEq(playerCostume("rustning"), "rustning");
@@ -21,8 +22,9 @@ async function state(ws: WebSocket, x: number, costume: string, torch: boolean =
 // Reads snapshots until one lists both players; returns the costume of the one at x ("-" for none, " torch" after it when lit), "?" if none comes.
 async function costumeOf(ws: WebSocket, x: number): Promise<string> {
   let i = 0;
+  const by = soon();
   while (i < 60) {
-    const m = await ws.receive();
+    const m = await received(ws, by, `a snapshot with both players, for the costume at ${x}`);
     if (m == null) {
       return "?";
     }
