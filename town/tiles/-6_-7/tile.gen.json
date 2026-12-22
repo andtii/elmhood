@@ -25,7 +25,7 @@
     {"edge":"w70376101:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1322.12,1678.96],[-1337.01,1676.48],[-1369.69,1671.11],[-1381.08,1670.26]],"name":"Lärkgatan"},
     {"edge":"w70376101:2","kind":"residential","width":6.5,"lanes":2,"pts":[[-1381.08,1670.26],[-1390.45,1670.17],[-1400.69,1671.3]],"name":"Lärkgatan"},
     {"edge":"w70376101:3","kind":"residential","width":6.5,"lanes":2,"pts":[[-1400.69,1671.3],[-1489.85,1685],[-1499.53,1685.77]],"name":"Lärkgatan"},
-    {"edge":"w70376101:4","kind":"residential","width":6.5,"lanes":2,"pts":[[-1499.53,1685.77],[-1511.25,1684.15]],"name":"Lärkgatan"},
+    {"edge":"w70376101:4","kind":"residential","width":6.5,"lanes":2,"pts":[[-1499.53,1685.77],[-1511.25,1684.15]],"noPave":"right","name":"Lärkgatan"},
     {"edge":"w70376109:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1490.52,1613.24],[-1499.53,1685.77]],"name":"Transtigen"},
     {"edge":"w70376109:1","kind":"residential","width":6.5,"lanes":2,"pts":[[-1499.53,1685.77],[-1511.25,1753.56]],"name":"Transtigen"},
     {"edge":"w70376111:0","kind":"residential","width":6.5,"lanes":2,"pts":[[-1400.69,1671.3],[-1416.05,1761.25]],"name":"Ejderstigen"},

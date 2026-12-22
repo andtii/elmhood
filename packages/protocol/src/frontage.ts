@@ -12,13 +12,16 @@ export const BUILT_UP_LAND = new Set(['residential', 'commercial', 'industrial',
 
 export type PaveSides = 'both' | 'left' | 'right' | null;
 
+/** What is left of a guessed pavement on both sides, by the sides a house stands in it on. */
+const LEFT: Record<string, PaveSides> = { '': 'both', left: 'right', right: 'left', both: null };
+
 /** A drivable road piece: kerbed or not, and which sides have a raised pavement. */
-export function streetEdges(r: { kind: string; surface?: string; sidewalk?: string; /** the asphalt just ends (pavements.ts) */ kerb?: false }, builtUp: boolean): { kerb: boolean; pave: PaveSides } {
+export function streetEdges(r: { kind: string; surface?: string; sidewalk?: string; /** the asphalt just ends (pavements.ts) */ kerb?: false; /** where a house stands in the pavement we would guess (guessed-pavements.ts) */ noPave?: string }, builtUp: boolean): { kerb: boolean; pave: PaveSides } {
     const sw = r.sidewalk;
     const tagged = sw === 'both' || sw === 'left' || sw === 'right';
     const kerb = r.kerb !== false && KERBED_ROADS.has(r.kind) && !GRAVEL_SURFACES.has(r.surface ?? '') && (tagged || builtUp);
     let pave: PaveSides = null;
-    if (kerb) pave = tagged ? (sw as PaveSides) : sw === undefined && builtUp && r.kind !== 'unclassified' ? 'both' : null;
+    if (kerb) pave = tagged ? (sw as PaveSides) : sw === undefined && builtUp && r.kind !== 'unclassified' ? LEFT[r.noPave ?? ''] ?? null : null;
     return { kerb, pave };
 }
 

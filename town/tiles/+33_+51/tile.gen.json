@@ -23,7 +23,7 @@
   "roads": [
     {"edge":"w307214254:0","kind":"secondary","width":6.5,"lanes":2,"pts":[[8449.2,-12891.71],[8472.31,-12836.93]],"name":"Virdavägen","surface":"asphalt"},
     {"edge":"w307214254:1","kind":"secondary","width":6.5,"lanes":2,"pts":[[8472.31,-12836.93],[8501.36,-12759.32]],"name":"Virdavägen","surface":"asphalt"},
-    {"edge":"w307214254:2","kind":"secondary","width":6.5,"lanes":2,"pts":[[8501.36,-12759.32],[8509.06,-12738.75]],"name":"Virdavägen","surface":"asphalt"},
+    {"edge":"w307214254:2","kind":"secondary","width":6.5,"lanes":2,"pts":[[8501.36,-12759.32],[8509.06,-12738.75]],"noPave":"left","name":"Virdavägen","surface":"asphalt"},
     {"edge":"w390181548:3","kind":"residential","width":6.5,"lanes":2,"pts":[[8238.75,-12749.37],[8472.31,-12836.93]],"name":"Växjövägen"},
     {"edge":"w390181548:4","kind":"residential","width":6.5,"lanes":2,"pts":[[8472.31,-12836.93],[8511.25,-12859.77]],"name":"Växjövägen"},
     {"edge":"w465677093:0","kind":"secondary","width":6.5,"lanes":2,"pts":[[8359.62,-13011.25],[8389.84,-12977.34],[8414.99,-12947.02],[8435.5,-12915.21],[8449.2,-12891.71]],"surface":"asphalt"},

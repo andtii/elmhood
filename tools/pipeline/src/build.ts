@@ -34,7 +34,8 @@ import { loadBorder } from './border.ts';
 import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { edgeDist, segDist } from '../../../packages/protocol/src/segment.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
-import { TOWN_KINDS, frontageStrips, shopfronts } from './frontage.ts';
+import { TOWN_KINDS, frontageStrips, inArea, shopfronts } from './frontage.ts';
+import { guessPavements } from './guessed-pavements.ts';
 import { islands, leftovers, slivers, type GapInput } from './gaps.ts';
 import { GAPS_LEFT, ISLANDS_PAVED } from './gap-fixes.ts';
 import { asArea, cutDrives, isOutbuilding, type House } from './lm-houses.ts';
@@ -122,6 +123,9 @@ const isShop = ({ tags: t }: { tags: Record<string, string> }) => !!(t.shop || t
 const shops = osm.points.filter(isShop).map((p) => p.p);
 const allBuildings = [...buildingsByTile.values()].flat(), gardens = new Set(Object.keys(FRONT_GARDENS));
 const builtUp = land.filter((l) => l.kind === 'residential' || l.kind === 'commercial' || l.kind === 'industrial').map((l) => l.area);
+// a pavement that is only our guess gives way to a house in it (guessed-pavements.ts)
+const bare = guessPavements(roads.edges, allBuildings, (p) => builtUp.some((a) => inArea(p, a)));
+console.log(`guessed pavements that give way to a house: ${bare.size} streets`);
 const frontage = frontageStrips({
   edges: roads.edges,
   buildings: allBuildings,
@@ -287,6 +291,7 @@ function buildTile(t: TileCoord, id: string, m: ReturnType<typeof moves>): strin
       if (e.oneway) piece.oneway = true;
       if (e.roundabout) piece.roundabout = true;
       if (e.sidewalk) piece.sidewalk = e.sidewalk;
+      if (e.noPave) piece.noPave = e.noPave;
       if (e.parking) piece.parking = e.parking;
       if (e.unmarked) piece.unmarked = true;
       if (e.name) piece.name = e.name;

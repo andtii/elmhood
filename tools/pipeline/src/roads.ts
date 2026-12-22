@@ -12,6 +12,8 @@ export type RoadEdge = {
   lanes: number; oneway: boolean; maxspeed: number; width: number;
   surface?: string; layer?: number; bridge?: boolean; tunnel?: boolean; roundabout?: boolean;
   sidewalk?: string;
+  /** the sides without the pavement we would guess (guessed-pavements.ts) */
+  noPave?: string;
   /** kerbside parking lanes inside the carriageway width: sides with parked cars */
   parking?: 'both' | 'left' | 'right';
   /** lane_markings=no: no painted lines at all */
