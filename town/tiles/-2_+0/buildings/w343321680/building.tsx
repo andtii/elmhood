@@ -4,7 +4,7 @@
 // with the door and round windows, a dark belfry on a copper skirt, a clock stage, a copper bell cap
 // and a needle spire. See refs.md.
 import { Color } from 'three';
-import { CladWall, LocalFrame, MeshBuilder, addGable, archWindow, frameBox, frustum, lathe, wallFan, type GenBuilding } from '@elmhood/town-kit';
+import { CladWall, SKIN, LocalFrame, MeshBuilder, addGable, archWindow, frameBox, frustum, lathe, wallFan, type GenBuilding } from '@elmhood/town-kit';
 import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 
 const RENDER = new Color('#e9dca6'), PLINTH = new Color('#a9a294'), TILE = new Color('#a64a34'), TRIM = new Color('#f3efe2');
@@ -20,6 +20,9 @@ const TOWER: Box = { u0: -18, u1: -10, v0: VC - 4, v1: VC + 4 };
 const CHOIR: Box = { u0: 13.2, u1: 18.05, v0: VC - 4.5, v1: VC + 4.5 };
 const SACRISTY: Box = { u0: 13.2, u1: 17.6, v0: VC + 4.5, v1: 8.6 };
 const AISLE_EAVE = 5.6, AISLE_TOP = 8, CLERE = 9, RIDGE = 14.2, CHOIR_EAVE = 7.4, CHOIR_RIDGE = 11.4, SAC_EAVE = 4, SAC_RISE = 2.6, TOWER_TOP = 15.4;
+
+/** The end walls stop so far under their roofs (m): looked along from above, their edges came through as a dotted line. */
+const UNDER_ROOF = 0.1;
 
 const frameOf = (g: GenBuilding) => new LocalFrame(CX, CZ, ANGLE, g.base);
 
@@ -66,7 +69,7 @@ export default detail('almhults-kyrka', (s) => {
             const [a, b] = nu < 0 ? [vb, va] : [va, vb];
             if (nu < 0) wall(u, b, u, a, nu, 0, AISLE_EAVE); else wall(u, a, u, b, nu, 0, AISLE_EAVE);
             const ya = (v: number) => AISLE_EAVE + kA * Math.min(Math.abs(v - BODY.v0), Math.abs(BODY.v1 - v));
-            m.quad(P(u, a, AISLE_EAVE), P(u, b, AISLE_EAVE), P(u, b, ya(b)), P(u, a, ya(a)), RENDER, f.N(nu, 0, 0));
+            m.quad(P(u, a, AISLE_EAVE), P(u, b, AISLE_EAVE), P(u, b, Math.max(AISLE_EAVE, ya(b) - UNDER_ROOF)), P(u, a, Math.max(AISLE_EAVE, ya(a) - UNDER_ROOF)), RENDER, f.N(nu, 0, 0));
         }
     }
     // the nave's ends up to its eaves: beside the tower in the north (the tower is narrower than the nave),
@@ -76,14 +79,15 @@ export default detail('almhults-kyrka', (s) => {
     // the clerestory: the nave's walls above the aisles' roofs
     wall(NAVE.u0, NAVE.v1, NAVE.u1, NAVE.v1, 0, 1, CLERE, undefined, AISLE_TOP - 0.2);
     wall(NAVE.u1, NAVE.v0, NAVE.u0, NAVE.v0, 0, -1, CLERE, undefined, AISLE_TOP - 0.2);
-    // the aisles' lean-to roofs, with their undersides
+    // the aisles' lean-to roofs, with their undersides (the tiles a little over the walls' tops, as addGable's)
     for (const [vo, vi] of [[BODY.v0, NAVE.v0], [BODY.v1, NAVE.v1]] as const) {
         const d = Math.sign(vo - vi), o = 0.45, yo = AISLE_EAVE - o * kA;
         const q = [P(BODY.u0 - o, vo + d * o, yo), P(BODY.u1 + o, vo + d * o, yo), P(BODY.u1 + o, vi, AISLE_TOP), P(BODY.u0 - o, vi, AISLE_TOP)];
+        const t = [P(BODY.u0 - o, vo + d * o, yo + SKIN), P(BODY.u1 + o, vo + d * o, yo + SKIN), P(BODY.u1 + o, vi, AISLE_TOP + SKIN), P(BODY.u0 - o, vi, AISLE_TOP + SKIN)];
         const n = f.N(0, d * kA, 1), nd = f.N(0, -d * kA, -1);
-        if (d < 0) { m.quad(q[0], q[1], q[2], q[3], TILE, n); m.quad(q[3], q[2], q[1], q[0], UNDER, nd); }
-        else { m.quad(q[3], q[2], q[1], q[0], TILE, n); m.quad(q[0], q[1], q[2], q[3], UNDER, nd); }
-        frameBox(m, f, BODY.u0 - o, BODY.u1 + o, Math.min(vo + d * o, vo + d * (o - 0.12)), Math.max(vo + d * o, vo + d * (o - 0.12)), yo - 0.2, yo + 0.02, TRIM);
+        if (d < 0) { m.quad(t[0], t[1], t[2], t[3], TILE, n); m.quad(q[3], q[2], q[1], q[0], UNDER, nd); }
+        else { m.quad(t[3], t[2], t[1], t[0], TILE, n); m.quad(q[0], q[1], q[2], q[3], UNDER, nd); }
+        frameBox(m, f, BODY.u0 - o, BODY.u1 + o, Math.min(vo + d * o, vo + d * (o - 0.12)), Math.max(vo + d * o, vo + d * (o - 0.12)), yo - 0.2, yo + SKIN + 0.02, TRIM);
     }
     // the porch on the east side
     const pu = -13.1, pv = BODY.v0;
@@ -103,7 +107,7 @@ export default detail('almhults-kyrka', (s) => {
 
     // the choir: an arched window each side, hipped at the south; the sacristy west of it, its gable to the west
     wall(CHOIR.u1, CHOIR.v0, CHOIR.u0, CHOIR.v0, 0, -1, CHOIR_EAVE, (w) => arched(w, w.len / 2, 2.4, 1.4, 2.8));
-    wall(CHOIR.u1, CHOIR.v1, CHOIR.u1, CHOIR.v0, 1, 0, CHOIR_EAVE, (w) => oculus(w, w.len / 2, 4.6, 0.7));
+    wall(CHOIR.u1, CHOIR.v1, CHOIR.u1, CHOIR.v0, 1, 0, CHOIR_EAVE - UNDER_ROOF, (w) => oculus(w, w.len / 2, 4.6, 0.7));
     wall(SACRISTY.u1, CHOIR.v1, CHOIR.u1, CHOIR.v1, 0, 1, CHOIR_EAVE);
     wall(SACRISTY.u0, BODY.v1, SACRISTY.u0, SACRISTY.v1, -1, 0, SAC_EAVE);
     wall(SACRISTY.u0, CHOIR.v1, SACRISTY.u1, CHOIR.v1, 0, 1, CHOIR_EAVE, undefined, SAC_EAVE);
@@ -173,15 +177,15 @@ function hipEnd(m: MeshBuilder, f: LocalFrame, u0: number, u1: number, W: number
     const k = (ridge - eave) / W, ve = W + over, ye = eave - over * k, ub = u1 + over, r1 = u1 - W, P = f.P;
     const A = P(u0, vm - ve, ye), B = P(ub, vm - ve, ye), C = P(ub, vm + ve, ye), D = P(u0, vm + ve, ye), R0 = P(u0, vm, ridge), R1 = P(r1, vm, ridge);
     const up = (p: readonly number[], d: number): [number, number, number] => [p[0], p[1] + d, p[2]];
-    for (const [d, top] of [[0, true], [-0.12, false]] as const) {
+    for (const [d, top] of [[SKIN, true], [-0.12, false]] as const) {
         const col = top ? TILE : UNDER;
         const q = (a: number[], b: number[], c: number[], e: number[], n: [number, number, number]) =>
             top ? m.quad(up(a, d), up(b, d), up(c, d), up(e, d), col, n) : m.quad(up(e, d), up(c, d), up(b, d), up(a, d), col, [-n[0], -n[1], -n[2]]);
         q(A, B, R1, R0, f.N(0, -k, 1));
         q(C, D, R0, R1, f.N(0, k, 1));
-        if (top) m.tri(B, C, R1, col, f.N(k, 0, 1)); else m.tri(up(R1, d), up(C, d), up(B, d), col, f.N(k, 0, -1));
+        if (top) m.tri(up(B, d), up(C, d), up(R1, d), col, f.N(k, 0, 1)); else m.tri(up(R1, d), up(C, d), up(B, d), col, f.N(k, 0, -1));
     }
     for (const [a, b, n] of [[A, B, [0, -1, 0]], [B, C, [1, 0, 0]], [C, D, [0, 1, 0]]] as const)
-        m.quad(up(a, -0.2), up(b, -0.2), up(b, 0.02), up(a, 0.02), TRIM, f.N(n[0], n[1], n[2]));
+        m.quad(up(a, -0.2), up(b, -0.2), up(b, SKIN + 0.02), up(a, SKIN + 0.02), TRIM, f.N(n[0], n[1], n[2]));
     frameBox(m, f, u0, r1, vm - 0.1, vm + 0.1, ridge - 0.02, ridge + 0.06, TILE.clone().multiplyScalar(0.8));
 }
