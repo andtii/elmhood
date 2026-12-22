@@ -92,6 +92,14 @@ function benchFoot(bench: Place, x: number, z: number): number | null {
     return y;
 }
 
+/** How far aside (m, to the right) one walking along (fx, fz) goes for somebody dx, dz from them. */
+function round(dx: number, dz: number, fx: number, fz: number): number {
+    const ahead = dx * fx + dz * fz;
+    if (ahead < -0.3 || ahead > AHEAD) return 0;
+    const right = -dx * fz + dz * fx, off = Math.abs(right);
+    return off > 0.8 ? 0 : (0.8 - off) * (right > 0.05 ? -1 : 1);
+}
+
 const sawFolk = sightings('elmhood:rare-folk', RARE_FOLK, FOLK_WORDS);
 
 export const Townsfolk = component((ctx) => {
@@ -159,15 +167,8 @@ export const Townsfolk = component((ctx) => {
     /** How far aside (m, to the right) somebody at (x, z) walking along (fx, fz) goes for who is ahead. */
     function aside(e: Seen, x: number, z: number, fx: number, fz: number): number {
         let out = 0;
-        const round = (ox: number, oz: number) => {
-            const dx = ox - x, dz = oz - z, ahead = dx * fx + dz * fz;
-            if (ahead < -0.3 || ahead > AHEAD) return;
-            const right = -dx * fz + dz * fx;
-            if (Math.abs(right) > 0.8) return;
-            out += (0.8 - Math.abs(right)) * (right > 0.05 ? -1 : 1);
-        };
-        if (e.d < 6 && me.anim !== RIDE_ANIM && !atWheel(me.anim)) round(me.position.x, me.position.z);
-        if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) round(o.x, o.z);
+        if (e.d < 6 && me.anim !== RIDE_ANIM && !atWheel(me.anim)) out += round(me.position.x - x, me.position.z - z, fx, fz);
+        if (e.d < 40) for (const o of list) if (o !== e && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) out += round(o.x - x, o.z - z, fx, fz);
         return out > ASIDE ? ASIDE : out < -ASIDE ? -ASIDE : out;
     }
 
@@ -228,7 +229,8 @@ export const Townsfolk = component((ctx) => {
         waves(ms);
 
         list.length = 0;
-        for (const [id, k] of town.walkers) {
+        for (const k of town.walkers.values()) {
+            const id = k.w.id;
             let s = town.along(k, t);
             // held up at the kerb
             let held = false, slow = 1;

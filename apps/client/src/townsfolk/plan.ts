@@ -62,6 +62,14 @@ export type Walk = {
     near: number;
 };
 
+/** A walk with every field there, set or not. The frame reads some hundreds of walks (Townsfolk.tsx): with one shape
+ *  among them all its compiled code holds and reads their numbers as they are; with a dozen it is thrown away again and
+ *  again and each number read is a new object. So make walks here only, and add no field to one afterwards. */
+export const walk = (w: Walk): Walk => ({
+    id: w.id, p: w.p, from: w.from, to: w.to, start: w.start, day: w.day, must: w.must, speed: w.speed, hurry: w.hurry, until: w.until, back: w.back,
+    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, span: w.span, near: w.near,
+});
+
 const away = (net: Net, a: number, b: number) => Math.sqrt((net.x[a] - net.x[b]) ** 2 + (net.z[a] - net.z[b]) ** 2);
 
 /** One of `list`, by its weight and how near it is to vertex `v`; null when none is within reach. `ok`: which will do. */
@@ -129,7 +137,7 @@ export function walksMaker(net: Net, day: number): (p: Person) => Walk[] {
         // when they are free again (hour), and where they are
         let busy = 0, where = p.home.v;
         const add = (to: number, start: number, span: number, speed: number, along?: Along, via?: number[], must = false) => {
-            const w: Walk = { id: `${p.id}.${day}.${out.length}`, p, from: where, to, start: at(day, start), day, speed, hurry: 1, span, near: 0 };
+            const w = walk({ id: `${p.id}.${day}.${out.length}`, p, from: where, to, start: at(day, start), day, speed, hurry: 1, span, near: 0 });
             if (must) w.must = true;
             if (along) w.along = along;
             else if (p.bikes && !via && span > FAR) { w.bike = true; w.speed = 3.1 + p.speed; }
@@ -251,10 +259,10 @@ export function guests(net: Net, person: (id: number) => Person | null, key: str
         const come = start - (r() * 15 - 3) * 60_000, leave = end + r() * 5 * 60_000;
         if (!p || p.role === 'child') continue;
         const span = away(net, home.v, v);
-        out.push({
+        out.push(walk({
             id: `e${key}.${i}`, p: { ...p, home, lane: r() * 1.1 - 0.5 }, from: home.v, to: home.v, via: [v], day: 0, must: true, speed: p.speed, hurry: 1,
             start: come - ((span * 1.4) / p.speed) * 1000, until: leave, back: 0.8 + i * 0.7, span: span * 2, near: 0,
-        });
+        }));
     }
     return out;
 }

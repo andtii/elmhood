@@ -107,6 +107,8 @@ describe('an event that is on', () => {
         const g = guests(net, make, 'a:1', n - 1, T, T + HOUR);
         expect(g.length).toBeGreaterThan(4);
         expect(g).toEqual(guests(net, make, 'a:1', n - 1, T, T + HOUR));
+        // one shape among every walk there is, theirs and the day's (plan.ts `walk`)
+        expect(new Set([...all, ...g].map((w) => Object.keys(w).join())).size).toBe(1);
         for (const w of g) {
             expect([w.from, w.to]).toEqual([w.p.home.v, w.p.home.v]);
             expect(w.start).toBeLessThan(T + 4 * 60_000);
