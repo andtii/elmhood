@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const URLS = {
     train: new URL('./models/train.glb', import.meta.url).href, plants: new URL('./models/plants.glb', import.meta.url).href,
     things: new URL('./models/things.glb', import.meta.url).href, rocks: new URL('./models/rocks.glb', import.meta.url).href, tower: new URL('./models/tower.glb', import.meta.url).href,
-    mill: new URL('./models/mill.glb', import.meta.url).href, lake: new URL('./models/lake.glb', import.meta.url).href, garden: new URL('./models/garden.glb', import.meta.url).href, stadium: new URL('./models/stadium.glb', import.meta.url).href, store: new URL('./models/store.glb', import.meta.url).href,
+    moose: new URL('./models/moose.glb', import.meta.url).href, volcano: new URL('./models/volcano.glb', import.meta.url).href, mill: new URL('./models/mill.glb', import.meta.url).href, lake: new URL('./models/lake.glb', import.meta.url).href, garden: new URL('./models/garden.glb', import.meta.url).href, stadium: new URL('./models/stadium.glb', import.meta.url).href, store: new URL('./models/store.glb', import.meta.url).href,
 };
 export type Models = Record<keyof typeof URLS, Group>;
 

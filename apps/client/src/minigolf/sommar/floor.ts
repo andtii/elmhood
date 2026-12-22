@@ -20,9 +20,9 @@ export function heightOf(h: Hole, x: number, y: number): number {
 }
 
 /** How the ball is lined up (../putting.ts), but after the first putt no harder than the way to the cup and the climb up to it: here what goes
- *  over a crest comes down again, and strength for the crest too would send the ball back off the walls. */
+ *  over a crest comes down again, and strength for the crest too would send the ball back off the walls. (Not on the volcano: its way is three times as long as it is to the cup.) */
 export function address(h: Hole, x: number, y: number, s = 0) {
-    const all = setup(h, x, y, s); let { power } = all; if (x === h.tee[0] && y === h.tee[1]) return all;
+    const all = setup(h, x, y, s); let { power } = all; if ((x === h.tee[0] && y === h.tee[1]) || h.theme === 'volcano') return all;
     const enough = Math.max(0.25, all.distance + climb(cupHeight(h) - lieHeight(h, x, y, s)));
     while (power > 0.02 && carry(power - 0.01) >= enough) power -= 0.01;
     return { ...all, power };

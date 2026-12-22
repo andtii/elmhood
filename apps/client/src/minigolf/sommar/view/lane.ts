@@ -32,7 +32,7 @@ function turf(h: Hole): BufferGeometry {
 /** The timber round a lane: its section swept along the ring, cut where the railway crosses. */
 function edging(h: Hole): BufferGeometry {
     const pos: number[] = [], idx: number[] = [], al: number[] = [], W = 0.085;
-    const open = (x: number, y: number) => (h.theme === 'rail' ? Math.abs(y - RAIL.y) < 0.17 : h.theme === 'store' ? y > STORE.y0 - 0.01 && y < STORE.y1 + 0.01 : h.theme === 'football' ? Math.abs(y - GOAL.y) < 0.01 : h.theme === 'lake' ? y > LAKE.y0 && y < LAKE.y1 : h.theme === 'tower' && Math.abs(x) < 0.2 && y > 3 && y < 7.3);
+    const open = (x: number, y: number) => (h.theme === 'rail' ? Math.abs(y - RAIL.y) < 0.17 : h.theme === 'store' ? y > STORE.y0 - 0.01 && y < STORE.y1 + 0.01 : h.theme === 'football' ? Math.abs(y - GOAL.y) < 0.01 : h.theme === 'lake' ? y > LAKE.y0 && y < LAKE.y1 : h.theme === 'forest' ? Math.abs(x + 0.6) < 0.001 && ((y > 3.5 && y < 4.6) || (y > 6.9 && y < 8)) : h.theme === 'tower' && Math.abs(x) < 0.2 && y > 3 && y < 7.3);
     // inside to outside: up from the turf, over a rounded top, down into the ground
     const sect: P2[] = [[-WALL_W, -0.05], [-WALL_W, WALL_H - 0.02], [-WALL_W + 0.007, WALL_H - 0.005], [-WALL_W + 0.02, WALL_H], [W - 0.02, WALL_H], [W - 0.007, WALL_H - 0.005], [W, WALL_H - 0.02], [W, -0.16]];
     for (const ring of ringsOf(h)) {
@@ -41,7 +41,7 @@ function edging(h: Hole): BufferGeometry {
         const out = turn > 0 ? 1 : -1, N = pts.length, rows: number[] = []; let s = 0;
         for (let i = 0; i <= N; i++) {
             const p = pts[i % N]!, a = pts[(i + N - 1) % N]!, b = pts[(i + 1) % N]!, u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(u[0]!, u[1]!), lv = Math.hypot(v[0]!, v[1]!);
-            const n1 = [(u[1]! / lu) * out, (-u[0]! / lu) * out], n2 = [(v[1]! / lv) * out, (-v[0]! / lv) * out]; let nx = n1[0]! + n2[0]!, ny = n1[1]! + n2[1]!; const l = 2 / (nx * nx + ny * ny); nx *= l; ny *= l;
+            let n1 = [(u[1]! / lu) * out, (-u[0]! / lu) * out], n2 = [(v[1]! / lv) * out, (-v[0]! / lv) * out]; if (h.theme === 'forest') { const p1 = open((a[0] + p[0]) / 2, (a[1] + p[1]) / 2), p2 = open((b[0] + p[0]) / 2, (b[1] + p[1]) / 2); if (p1 && !p2) n1 = n2; else if (p2 && !p1) n2 = n1; /* cut straight off where the wall ends */ } let nx = n1[0]! + n2[0]!, ny = n1[1]! + n2[1]!; const l = 2 / (nx * nx + ny * ny); nx *= l; ny *= l;
             if (i) s += lu; rows.push(pos.length / 3); const z = heightOf(h, ...p);
             for (const [d, up] of sect) { pos.push(p[0] + nx * d, z + up, -(p[1] + ny * d)); al.push(s); }
         }

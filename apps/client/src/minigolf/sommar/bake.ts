@@ -38,8 +38,13 @@ const near = (x: number, z: number, y: number) => { const i = nearest(x, z), w =
 /** The ground: all of it, coarse but where the holes are (`far`), or fine round one of them. */
 function ground(job: Job, { cells, fine }: Fineness): Sheet {
     const a = 4.2, b = 5.35, along = (i: number) => a * Math.sinh(b * ((i / cells) * 2 - 1)), line = (from: number, to: number) => { const n = Math.round((to - from) / fine); return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n); };
-    const xs = Array.from({ length: cells + 1 }, (_, i) => AT.x + along(i)), zs = Array.from({ length: cells + 1 }, (_, i) => AT.z + along(i)), all = PLACES.map((_, i) => box(i)), IN = 0.3;
-    if (job.k === 'far') return sheet(xs, zs, (i, j) => all.some((q) => xs[i]! > q.x0 + IN && (xs[i + 1] ?? 1e9) < q.x1 - IN && zs[j]! > q.z0 + IN && (zs[j + 1] ?? 1e9) < q.z1 - IN), () => 0);
+    const all = PLACES.map((_, i) => box(i)), IN = 0.3;
+    if (job.k === 'far') {
+        // its lines run along the fine squares' edges too, or a coarse cell half over one would lie as a lid over what is dug there
+        const lines = (at: number, own: number[]) => { const l = [...new Set(own)].sort((u, v) => u - v), rest = Array.from({ length: cells + 1 }, (_, i) => at + along(i)).filter((v) => l.every((w) => Math.abs(w - v) > 0.12)); return [...rest, ...l].sort((u, v) => u - v); };
+        const xs = lines(AT.x, all.flatMap((q) => [q.x0 + IN, q.x1 - IN])), zs = lines(AT.z, all.flatMap((q) => [q.z0 + IN, q.z1 - IN])), e = 1e-6;
+        return sheet(xs, zs, (i, j) => all.some((q) => xs[i]! > q.x0 + IN - e && (xs[i + 1] ?? 1e9) < q.x1 - IN + e && zs[j]! > q.z0 + IN - e && (zs[j + 1] ?? 1e9) < q.z1 - IN + e), () => 0);
+    }
     const q = all[job.i]!; return sheet(line(q.x0, q.x1), line(q.z0, q.z1), () => false, (x, z) => 0.012 - 0.05 * Math.max(0, 1 - Math.min(x - q.x0, q.x1 - x, z - q.z0, q.z1 - z) / 0.12));
 }
 

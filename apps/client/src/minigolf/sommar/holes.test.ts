@@ -3,7 +3,7 @@ import { edges } from '../holes/check.ts';
 import { clockOn, moverAt, onLane, shoot, speedOf } from '../sim.ts';
 import { solve } from '../solve.ts';
 import { address, heightOf, ringsOf } from './floor.ts';
-import { LAKE, MILL, RAIL_LENGTH, railAt, SOMMAR, trainAt } from './holes.ts';
+import { LAKE, MILL, MOOSE, RAIL_LENGTH, railAt, SOMMAR, trainAt } from './holes.ts';
 
 const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -34,6 +34,26 @@ describe('the sawmill', () => {
         expect(shoot(h, 0, 4.2, 0, 1.1, 3).x).toBeGreaterThan(0.1); expect(shoot(h, 0, 5.7, 0, 1.1, 3).x).toBeLessThan(-0.1);
     });
     it('turns its wheel as fast as its paddles sweep the lane', () => { expect((2 * MILL.reach) / MILL.on).toBeCloseTo((2 * Math.PI * MILL.r) / (4 * MILL.period), 1); });
+});
+
+describe('the moose', () => {
+    const h = SOMMAR[7]!;
+    it('sends the ball off to the left and round while it grazes, and lets it straight on with its head up', () => {
+        const down = shoot(h, ...h.tee, 0, 3.8, 0), up = shoot(h, ...h.tee, 0, 3.8, MOOSE.on + 0.5);
+        expect(Math.min(...down.path.map((p) => p.x))).toBeLessThan(-1.5); expect(down.events.some((e) => e.k === 'mover')).toBe(true);
+        expect(Math.min(...up.path.map((p) => p.x))).toBeGreaterThan(-0.1); expect(up.y).toBeGreaterThan(8);
+    });
+});
+
+describe('the volcano', () => {
+    const h = SOMMAR[8]!;
+    it('takes the ball down through its crater by the tube whose turn it is, and lets it out by the green', () => {
+        const from = (t: number) => { const s = shoot(h, h.cup[0], 3.7, 0, 1.2, t), off = s.events.find((e) => e.k === 'off')!; expect(off.y).toBeGreaterThan(6.8); return off.x; }, xs = [0.1, 3.1, 6.1].map(from);
+        expect(new Set(xs.map((x) => x.toFixed(2))).size).toBe(3);
+    });
+    it('can be climbed in one putt, and never throws the ball off its lane', () => {
+        let there = 0; for (let i = 0; i < 40; i++) { const s = shoot(h, ...h.tee, (i % 5 - 2) * 0.02, 5 + (i % 8) * 0.2, i); expect(s.water).toBe(false); if (s.events.some((e) => e.k === 'ride')) there++; } expect(there).toBeGreaterThan(5);
+    });
 });
 
 describe('the summer course', () => {

@@ -1,6 +1,6 @@
 // The nine holes of the summer course (sommar/), out of doors on an island: each in its own frame as the
-// cellar's are, of the same pieces (../course.ts), but longer and lying on hills. Built so far: holes 1 to 7.
-import type { Box, Hole, Mover, P2, Ride, Zone } from '../course.ts';
+// cellar's are, of the same pieces (../course.ts), but longer and lying on hills. All nine are built.
+import type { Box, Hole, Mover, P2, P3, Ride, Zone } from '../course.ts';
 import { DEEP } from './floor.ts';
 
 /** An arc of points round (cx, cy) from a0 to a1 (radians), n + 1 of them. */
@@ -84,6 +84,26 @@ const PIPE = 0.26;
  *  come down on the lane one after another, each on it the first `on` s of each period, going `reach` m to either side of the middle; and
  *  the two conveyors, half as wide as the lane there. */
 export const MILL = { y: 3, r: 1.25, up: 1.39, period: 5, on: 1.8, reach: 0.35, half: 0.95, belts: [[-0.91, 4.35, 0.91, 5.05], [-0.91, 5.85, 0.91, 6.55]] as [Box, Box] };
+
+/** Hole 8's moose, in the hole's frame: the middle of its antlers when it grazes, how far they reach to either side, which way they lie
+ *  (radians from the x axis: they send the ball off to the left), and its clock: head down the first `on` s of each period. */
+export const MOOSE = { x: 0.02, y: 4.05, half: 0.74, ang: 2.4, period: 9, on: 4.5 };
+/** What both of its ways lie on: over a rise by the moose, and down to the green. */
+const WOODS: Zone[] = [{ k: 'rise', from: [0, 1], to: [0, 2.8], h: 0.12 }, { k: 'ridge', from: [0, 4.7], to: [0, 6.7], h: 0.05 }, { k: 'rise', from: [0, 6.9], to: [0, 8.4], h: -0.09 }, { k: 'hill', c: [0, 9.3, 1.1], h: -0.06 }];
+
+/** Hole 9's volcano, in the hole's frame: its crater's middle, how far from it the lane goes round (it comes from the tee on the right,
+ *  round behind and in from the front), half the lane's width, the crater's size, how high it lies; where the lava tubes come out, and how far its foot reaches. */
+export const VOLCANO = { x: -0.7, y: 4.3, r: 1.5, half: 0.4, crater: 0.56, rise: 0.34, out: 6.9, every: 3, foot: 3.3 };
+/** The middle of the lane up it, `side` m to its right, its bends in `n` pieces, as far as the angle `to` of the last one. */
+const spiral = (side = 0, n = 6, to = 2 * Math.PI): P2[] => { const { x, y, r } = VOLCANO; return [[x + r + side, side ? 0 : 1.2], ...arc(x, y, r + side, 0, Math.PI, n), ...arc(x - r / 2, y, r / 2 + side, Math.PI, to, Math.round(n * 0.75)).slice(1)]; };
+/** Its floor's edge: both sides of the lane as far as they meet the crater's rim, and that rim round between them. */
+function volcanoRing(): P2[] {
+    const { x, y, r, half, crater } = VOLCANO, m = r / 2, meet = (q: number) => -Math.acos((m * m + q * q - crater * crater) / (2 * m * q));   // (the angle about the last bend's middle)
+    const at = (q: number, a: number) => Math.atan2(Math.sin(a) * q, Math.cos(a) * q - m), a = meet(m + half), b = meet(m - half);
+    return [...spiral(half, 18, 2 * Math.PI + a), ...arc(x, y, crater, at(m + half, a), at(m - half, b) + 2 * Math.PI, 16).slice(1, -1), ...spiral(-half, 14, 2 * Math.PI + b).reverse()];
+}
+/** Out of the crater, down through one of three tubes: straight at the cup, or to either side of it. */
+const tube = (s: number): P3[] => { const { x, y, rise, out } = VOLCANO; return [[x, y, rise - 0.05], [x, y + 0.25, 0.2], [x + s * 0.1, y + 1.4, 0.1], [x + s * 0.16, out - 0.35, 0.18], [x + s * 0.2, out, 0.16], [x + s * 0.27, out + 0.2, 0.155]]; };
 
 export const SOMMAR: Hole[] = [
     {
@@ -179,12 +199,38 @@ export const SOMMAR: Hole[] = [
         movers: [{ k: 'run', p0: [0, MILL.y - MILL.reach], p1: [0, MILL.y + MILL.reach], len: 0.56, r: 0.03, period: MILL.period, on: MILL.on, look: 'paddle' }],
         tee: [0, 0.6], cup: [0, 10.2], line: [[0, 0.6], [0, 10.2]],
     },
+    {
+        n: 8, name: 'Älgen i skogen', theme: 'forest', par: 3, winds: true,
+        // while the moose has its head up, straight on beneath it; when it grazes, its antlers send the ball off to the left, round the
+        // boulders and in to the green from the side
+        decks: [
+            { id: 'lane', ring: [[-0.6, 0], [0.6, 0], ...lollipop(0.6, 9.3, 1.25).slice(2), [-0.6, 8.0], [-0.6, 6.9], [-0.6, 4.6], [-0.6, 3.5]], open: [43, 45], zones: WOODS },
+            { id: 'round', ring: [[-0.6, 3.5], [-0.6, 4.6], [-1.25, 4.9], [-1.25, 6.5], [-0.6, 6.9], [-0.6, 8.0], [-1.28, 8.0], [-2.1, 6.7], [-2.1, 4.4], [-1.2, 3.5]], open: [0, 4], zones: WOODS },
+        ],
+        posts: [[-0.36, 2.2, 0.07], [0.38, 2.7, 0.07]],
+        movers: [{ k: 'gate', p0: [MOOSE.x, MOOSE.y], ang: MOOSE.ang, len: MOOSE.half, r: 0.035, period: MOOSE.period, on: MOOSE.on, look: 'antlers' }],
+        tee: [0, 0.6], cup: [0, 9.4], line: [[0, 0.6], [0, 4], [-1.65, 4.6], [-1.65, 6.9], [-0.9, 7.6], [0, 8.2], [0, 9.4]],
+    },
+    {
+        n: 9, name: 'Vulkanen', theme: 'volcano', par: 4, winds: true,
+        // up round the volcano and into its crater; down through the tube whose turn it is, and out to a green by the sea
+        decks: [
+            { id: 'up', ring: volcanoRing(), zones: [
+                { k: 'climb', line: spiral(), rise: VOLCANO.rise }, { k: 'hill', c: [VOLCANO.x, VOLCANO.y, 0.5], h: -0.07 },
+            ] },
+            { id: 'down', h: 0.16, ring: lollipop(0.5, 10.1, 1.25).map(([x, y]) => [x + VOLCANO.x, y === 0 ? VOLCANO.out - 0.25 : y]), zones: [{ k: 'rise', from: [0, VOLCANO.out + 0.2], to: [0, 9], h: -0.3 }, { k: 'hill', c: [VOLCANO.x, 10.1, 1.1], h: -0.05 }] },
+        ],
+        cupDeck: 'down',
+        rides: [{ id: 'crater', mouth: [VOLCANO.x, VOLCANO.y, 0.17], ways: [tube(-1), tube(0), tube(1)], every: VOLCANO.every, carry: 2, out: 1.5 }],
+        tee: [VOLCANO.x + VOLCANO.r, 0.6], cup: [VOLCANO.x, 10.2], line: [[VOLCANO.x + VOLCANO.r, 0.6], ...spiral().slice(1), [VOLCANO.x, 10.2]],
+    },
 ];
 
 /** Ground laid flat beside a hole, in its frame: `up` over the tee, and whether it is paved (else something stands on it). */
 export const YARDS: Record<number, { box: Box; up: number; paved: boolean }[]> = {
     3: [{ box: [-4.95, -0.4, -1.2, 2.45], up: 0.02, paved: true }, { box: [-2.6, 6.45, -0.8, 8.1], up: 0.08, paved: true }, { box: [-2.62, 3.05, 2.62, 6.45], up: STORE.up - 0.05, paved: false }],
     5: [{ box: [-4.9, 5.2, -2.7, 7.0], up: 0.1, paved: false }],
+    8: [{ box: [0.95, 4.5, 2.5, 6.4], up: 0.1, paved: false }],
     7: [{ box: [-4.45, 2.35, -1.55, 6.75], up: 0.1, paved: false }, { box: [1.7, 5.0, 3.3, 6.6], up: 0.1, paved: false }],
     4: [{ box: [-2.85, 1.3, -1.05, 5.0], up: 0.02, paved: true }, { box: [1.05, 1.3, 2.85, 5.0], up: 0.02, paved: true }, { box: [-1.05, 4.72, 1.05, 5.45], up: 0.02, paved: true }],
 };
@@ -193,6 +239,7 @@ export const YARDS: Record<number, { box: Box; up: number; paved: boolean }[]> =
 export type Water = { brooks: [number, number, number, number][][]; ponds: { x: number; y: number; rx: number; ry: number; up: number }[] };
 export const WATERS: Record<number, Water> = {
     6: { ponds: [{ x: 0, y: 5.3, rx: 5.6, ry: 2.65, up: -0.12 }], brooks: [] },
+    9: { ponds: [{ x: -3.75, y: 10.2, rx: 1.55, ry: 2.3, up: -0.20 }, { x: 2.35, y: 10.0, rx: 1.5, ry: 2.2, up: -0.20 }], brooks: [] },
     7: { ponds: [{ x: 1.85, y: 2.9, rx: 1.05, ry: 1.2, up: -0.02 }], brooks: [[[2.3, 2.3, -0.02, 0.2], [2.75, 1.4, -0.05, 0.18], [2.6, 0.5, -0.08, 0.18], [3.1, -0.5, -0.11, 0.2], [3.9, -1.3, -0.14, 0.22]]] },
     2: {
         ponds: [{ x: 0, y: 5.3, rx: 1.9, ry: 1.42, up: 0.17 }, { x: -1.95, y: -0.5, rx: 0.8, ry: 0.65, up: -0.10 }, { x: -2.9, y: 9.6, rx: 0.9, ry: 0.8, up: 0.0 }],

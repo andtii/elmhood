@@ -5,10 +5,10 @@ import { edgeDist } from '../../../../../packages/protocol/src/segment.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { HolePlace, P2 } from '../course.ts';
 import { heightOf, ringsOf } from './floor.ts';
-import { BED, RAIL_LENGTH, railAt, SOMMAR, WATERS, winding, YARDS } from './holes.ts';
+import { BED, RAIL_LENGTH, railAt, SOMMAR, VOLCANO, WATERS, winding, YARDS } from './holes.ts';
 
 /** Where each hole's frame stands (`y`: its floor), +y of the hole to the north. */
-export const PLACES: HolePlace[] = [{ n: 1, x: 0, z: 0, yaw: 0, y: 3 }, { n: 2, x: 13.5, z: 2, yaw: 0, y: 3.15 }, { n: 3, x: 28, z: 3, yaw: 0, y: 3.3 }, { n: 4, x: 42, z: 2, yaw: 0, y: 3.45 }, { n: 5, x: 55.5, z: 2.5, yaw: 0, y: 3.6 }, { n: 6, x: 70, z: 3, yaw: 0, y: 3.75 }, { n: 7, x: 84.5, z: 2.5, yaw: 0, y: 3.9 }];
+export const PLACES: HolePlace[] = [{ n: 1, x: 0, z: 0, yaw: 0, y: 3 }, { n: 2, x: 13.5, z: 2, yaw: 0, y: 3.15 }, { n: 3, x: 28, z: 3, yaw: 0, y: 3.3 }, { n: 4, x: 42, z: 2, yaw: 0, y: 3.45 }, { n: 5, x: 55.5, z: 2.5, yaw: 0, y: 3.6 }, { n: 6, x: 70, z: 3, yaw: 0, y: 3.75 }, { n: 7, x: 84.5, z: 2.5, yaw: 0, y: 3.9 }, { n: 8, x: 98.5, z: 2.5, yaw: 0, y: 4.05 }, { n: 9, x: 112.5, z: 3, yaw: 0, y: 4.2 }];
 /** The door one comes and goes by: behind the first tee, and where one stands coming out of it. */
 export const DOOR = { x: 2.7, z: 4.4, yaw: 0.35 };
 /** The waterfall: its lip and its pool. */
@@ -136,7 +136,7 @@ export function groundAt(x: number, z: number): number {
         h = mix(p.y + heightOf(hole, ...q) - 0.012, h, smooth(0.12, 1.9, d));
         if (i === 0) h = d < 9 ? mix(p.y - 0.055, h, smooth(0.20, 0.62, railDist(u, v))) : h;
         const yard = yardAt(i, u, v); if (yard.d < 1) h = mix(p.y + yard.up, h, smooth(0.08, 1, yard.d));
-        const w = waterAt(i, u, v); if (w && w.d < 1) h = mix(p.y + w.up + (w.d < 0 ? -0.05 - 0.22 * smooth(0, -0.5, w.d) : -0.05), Math.max(h, p.y + w.up + 0.035 - 0.5 * Math.max(0, w.d - 0.3)), smooth(-0.02, 0.13, w.d));
+        const w = waterAt(i, u, v); if (w && w.d < 1) h = mix(p.y + w.up + (w.d < 0 ? -0.05 - 0.22 * smooth(0, -0.5, w.d) : -0.05), Math.max(h, p.y + w.up + 0.035 - 0.5 * Math.max(0, w.d - 0.3)), smooth(-0.02, p.n === 9 ? 0.95 : 0.13, w.d)); // (by the volcano a beach, else a bank)
         // over the pipe hole 2's ball comes out of: a grassy mound
         if (p.n === 2) h += 0.42 * smooth(0.62, 0.24, Math.hypot(u, v - clamp(v, 6.75, 6.93))) * smooth(7.09, 7.0, v);
         if (d === 0) h = p.y + heightOf(hole, u, v) - 0.22; else if (d < 0.06) h = Math.min(h, p.y + heightOf(hole, ...q) - 0.05);
@@ -165,6 +165,7 @@ export function free(x: number, z: number, margin: number): boolean {
     if (PLACES.some((_, i) => { const w = waterAt(i, ...toHole(i, x, z)); return !!w && w.d < Math.min(margin, 0.4); })) return false;
     if (PLACES.some((_, i) => yardAt(i, ...toHole(i, x, z)).d < 0.06 + margin * 0.7)) return false;
     if (PLACES.some((p, i) => { if (p.n !== 5 || Math.abs(x - p.x) > 4) return false; const [a, b] = toHole(i, x, z), w = winding(b); return b > BED.y0 - margin && b < BED.y1 + margin && Math.abs(a - w.x) / Math.hypot(1, w.lean) < BED.to + margin; })) return false;
+    if (PLACES.some((p, i) => { if (p.n !== 9) return false; const [a, b] = toHole(i, x, z); return Math.hypot(a - VOLCANO.x, b - VOLCANO.y) < VOLCANO.foot - 0.35 + margin; })) return false;
     if (Math.hypot(x - DOOR.x, z - DOOR.z) < 1.3 + margin) return false;
     // the way from the door to the tee
     const ax = DOOR.x, az = DOOR.z, bx = 0.2, bz = 0.6, k = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);

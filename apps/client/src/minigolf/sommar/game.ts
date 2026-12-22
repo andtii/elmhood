@@ -1,5 +1,5 @@
 // The summer course, played: loaded when one goes through the door. The loading, the aim and the stroke, the
-// few words on the screen, and out through the door again. So far holes 1 to 7, alone.
+// few words on the screen, and out through the door again. So far all nine holes, alone.
 import { TOUCH } from '../../device.ts';
 import { padNav } from '../../games/pad.ts';
 import { typingIn } from '../../hud/typing.ts';
@@ -18,7 +18,7 @@ import '../minigolf.css';
 import './sommar.css';
 
 const metres = (m: number) => m.toFixed(1).replace('.', ',') + ' m';
-const TIPS = ['Vänta tills tåget har åkt förbi', 'Ta fart uppför backen, in genom porten', 'Vänta på dörrarna, sedan bär rullbanden bollen', 'Runt muren, förbi målvakten. Bäst väg är genom krysset', 'Slå när första blomman slår ut, så följer de andra efter', 'Slå när lampan lyser grönt, då ligger färjan inne', 'Slå när en randig skovel har gått förbi'];
+const TIPS = ['Vänta tills tåget har åkt förbi', 'Ta fart uppför backen, in genom porten', 'Vänta på dörrarna, sedan bär rullbanden bollen', 'Runt muren, förbi målvakten. Bäst väg är genom krysset', 'Slå när första blomman slår ut, så följer de andra efter', 'Slå när lampan lyser grönt, då ligger färjan inne', 'Slå när en randig skovel har gått förbi', 'Älgen lyfter snart huvudet, då är genvägen fri', 'Ta fart uppför, runt vulkanen och ner i kratern'];
 export type Summer = { close(): void; probe: { view: SummerView | null; to(k: number): void; state(): object; putt(aim: number, v: number): void; auto(): Promise<number> } };
 
 /** Everything the island needs, on its way: begun when one stands at the door, or when one goes in. */
