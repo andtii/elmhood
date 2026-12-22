@@ -150,7 +150,7 @@ export const looks: HouseLooks = {
   // Fjällgatan's north side: round the turning place from the west, the yard, and the long houses on the slope with the garage underneath
   w1156948520: { plain: true, front: 188, ridge: 8, roofShape: 'gabled', walls: 'wood', boards: 'standing', gableBoards: 'lying', wall: '#40454d', trim: WHITE, eaves: 2.4, roofHeight: 2.1,
     openings: { front: [{ at: 2.2, w: 2.3, h: 2.05, kind: 'garage', colour: WHITE }, { at: 5.45, w: 2.3, h: 2.05, kind: 'garage', colour: WHITE }, { at: 4, w: 1, h: 0.9, y: 2.75, kind: 'hatch' }] } },
-  w1156948521: { ...BARE, front: 186, ridge: 6, type: 'attic', chimneys: 0, walls: 'wood', boards: 'standing', gableBoards: 'lying', wall: '#40454d', plinth: 0.15, eaves: 2.3,
+  w1156948521: { ...BARE, front: 186, ridge: 6, type: 'attic', chimneys: 0, walls: 'wood', boards: 'standing', gableBoards: 'lying', wall: '#40454d', plinth: 0.15, eaves: 2.3, roofHeight: 4.25,
     openings: { front: [{ at: 2.6, w: 2.2, h: 1.1, y: 0.9, panes: 2 }, { at: 5.65, w: 1.65, h: 1.35, y: 3.2, panes: 2 }], right: [{ at: 2.5, w: 0.95, h: 2.05, kind: 'door', colour: WHITE, main: true }] },
     garden: { street: [{ drive: 'asphalt', m: 6.5 }, { hedge: 1.2, m: 13 }], right: { hedge: 1 }, walk: 'slabs',
       plants: [[1.5, 2.2, 'bush', 2.2], [3.6, 2.4, 'bush', 2.6], [12.5, 8, 'bush', 1.8], [-3.5, -4, 'spruce', 9], [-6, -7, 'spruce', 11], [-8, 7, 'bins']] } },
