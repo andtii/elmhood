@@ -70,11 +70,12 @@ test('the fish van and the library go by what they are, in any town, not by an i
 
 test('on every tile the bins stand clear of drives, paths, doors and garage doors, at home and by the road, and most houses have some', () => {
     const root = resolve(process.cwd(), '../../town/tiles'), bad: string[] = [];
-    let homes = 0, some = 0;
+    let homes = 0, some = 0, before = 0;
     for (const id of readdirSync(root)) {
         const gen = JSON.parse(readFileSync(`${root}/${id}/tile.gen.json`, 'utf8')) as GenTile, looks = LOOKS[`../../../../town/tiles/${id}/looks.ts`]?.looks;
         const t = { ...gen, buildings: refineBuildings(applyLooks(gen.buildings, looks, gen.terrain[0])) }, gardens = planGardens(t), bins = binsOf(t, gardens);
         homes += binsOf(t).length; some += bins.length;
+        before += bins.filter((b) => Math.cos(b.homeYaw - b.yaw) > 0.5).length;
         const strips = gardens.flatMap((g) => g.strips), doors = gardens.flatMap((g) => g.doors ?? []);
         for (const b of bins) for (const [at, yaw] of [[b.home, b.homeYaw], [b.road, b.yaw]] as const) for (const s of [-APART, APART]) {
             const p: [number, number] = [at[0] + Math.cos(yaw) * s, at[1] - Math.sin(yaw) * s];
@@ -84,4 +85,7 @@ test('on every tile the bins stand clear of drives, paths, doors and garage door
     }
     expect(bad).toEqual([]);
     expect(some / homes).toBeGreaterThan(0.95);
+    // few before the house, where the street sees them
+    expect(before / some).toBeLessThan(0.4);
+    expect(before / some).toBeGreaterThan(0.1);
 }, 60_000);
