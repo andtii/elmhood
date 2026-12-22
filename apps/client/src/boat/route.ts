@@ -4,9 +4,9 @@
 import { onJetty, type Jetty } from '../swim/jetty.ts';
 import { BATHS } from '../swim/places.ts';
 import type { CabinFrame } from '../vehicles/cabin.ts';
+import { paced, placeOn, rounded, sampled, spotAt, type Loop, type P, type Spot } from '../vehicles/loop.ts';
 import { GAP, GATE_Z, HALF_W } from './plan.ts';
 
-type P = readonly [number, number];
 export type Stop = { id: string; name: string; /** the deck it lies at */ deck: Jetty; /** the boat's middle there, and the way it points (unit) */ at: P; h: P };
 
 /** A round, and between two boats (s). */
@@ -52,75 +52,28 @@ const CORNERS: P[] = [
 export const byLake = (x: number, z: number, m: number) => x > BOX[0] - m && x < BOX[1] + m && z > BOX[2] - m && z < BOX[3] + m;
 const BOX = [Math.min(...CORNERS.map((p) => p[0])), Math.max(...CORNERS.map((p) => p[0])), Math.min(...CORNERS.map((p) => p[1])), Math.max(...CORNERS.map((p) => p[1]))] as const;
 
-export type Way = {
-    /** every STEP m: x, z, the bow's yaw (running on, never wrapped), the speed, the time from the round's start with no stops */
-    x: Float64Array; z: Float64Array; yaw: Float64Array; v: Float64Array; t: Float64Array; n: number;
+export type Way = Loop & {
     /** the calls of a round: which stop, where along the way, when it comes and goes (s into the round) */
     calls: { stop: number; i: number; arr: number; dep: number }[];
 };
-
-/** The corners rounded: along each straight, then an arc as wide as it has room for. */
-function rounded(c: P[]): P[] {
-    const out: P[] = [];
-    c.forEach((p, i) => {
-        const a = c[(i + c.length - 1) % c.length]!, b = c[(i + 1) % c.length]!;
-        const la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
-        const u = [(p[0] - a[0]) / la, (p[1] - a[1]) / la] as const, w = [(b[0] - p[0]) / lb, (b[1] - p[1]) / lb] as const;
-        const turn = Math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1]), tan = Math.tan(Math.abs(turn) / 2);
-        if (Math.abs(turn) < 1e-6) { out.push(p); return; }
-        const cut = Math.min(0.47 * la, 0.47 * lb, 300 * tan), r = cut / tan, s = Math.sign(turn), x0 = p[0] - u[0] * cut, z0 = p[1] - u[1] * cut;
-        const n = Math.max(2, Math.ceil((Math.abs(turn) * r) / STEP));
-        for (let k = 0; k <= n; k++) {
-            const f = (turn * k) / n, along = Math.sin(Math.abs(f)) * r, over = (1 - Math.cos(f)) * r * s;
-            out.push([x0 + u[0] * along - u[1] * over, z0 + u[1] * along + u[0] * over]);
-        }
-    });
-    return out;
-}
 
 let made: Way | null = null;
 /** The way, made the first time it is asked for (some 9 000 samples, a few ms). */
 export function way(): Way {
     if (made) return made;
-    const pts = rounded(CORNERS), first = pts.findIndex((p) => Math.hypot(p[0] - B.at[0], p[1] - B.at[1]) < 0.01), ring = [...pts.slice(first), ...pts.slice(0, first + 1)];
-    const xs: number[] = [], zs: number[] = [], stops: { stop: number; i: number }[] = [];
-    // even steps between the calls, so that each call is a sample
-    let from = 0;
-    const calls = ring.map((p, i) => ({ i, stop: STOPS.findIndex((s) => Math.hypot(p[0] - s.at[0], p[1] - s.at[1]) < 0.01) })).filter((c) => c.stop >= 0);
-    for (const c of calls.slice(1)) {
-        const part = ring.slice(from, c.i + 1), len = part.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - part[i]![0], p[1] - part[i]![1]), 0), n = Math.round(len / STEP);
-        stops.push({ stop: calls[stops.length]!.stop, i: xs.length });
-        let k = 0, s0 = 0;
-        for (let i = 0; i < n; i++) {
-            const s = (i / n) * len;
-            for (;;) { const l = Math.hypot(part[k + 1]![0] - part[k]![0], part[k + 1]![1] - part[k]![1]); if (s0 + l >= s || k + 2 >= part.length) { const u = l ? (s - s0) / l : 0; xs.push(part[k]![0] + (part[k + 1]![0] - part[k]![0]) * u); zs.push(part[k]![1] + (part[k + 1]![1] - part[k]![1]) * u); break; } s0 += l; k++; }
-        }
-        from = c.i;
-    }
-    const n = xs.length, x = Float64Array.from([...xs, xs[0]!]), z = Float64Array.from([...zs, zs[0]!]), yaw = new Float64Array(n + 1), v = new Float64Array(n + 1).fill(FAST), t = new Float64Array(n + 1);
-    const at = (i: number) => (i + n) % n;
-    for (let i = 0; i <= n; i++) {
-        const y = Math.atan2(-(x[at(i + 1)]! - x[at(i - 1)]!), -(z[at(i + 1)]! - z[at(i - 1)]!));
-        yaw[i] = i ? yaw[i - 1]! + Math.atan2(Math.sin(y - yaw[i - 1]!), Math.cos(y - yaw[i - 1]!)) : y;
-    }
-    // no faster than the bends let it (over 16 m of them), slow by the jetties, standing at them; and eased in and out
-    for (let i = 0; i <= n; i++) {
-        const bend = Math.abs(Math.atan2(Math.sin(yaw[at(i + 2)]! - yaw[at(i - 2)]!), Math.cos(yaw[at(i + 2)]! - yaw[at(i - 2)]!))) / (4 * STEP);
-        v[i] = Math.min(FAST, Math.sqrt(SIDE / Math.max(bend, 1e-6)));
-    }
-    for (const c of [...stops, { i: n }]) for (let i = Math.max(0, c.i - SLOW_IN / STEP); i <= Math.min(n, c.i + SLOW_IN / STEP); i++) v[i] = i === c.i ? 0 : Math.min(v[i]!, SLOW);
-    for (let i = 1; i <= n; i++) v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! ** 2 + 2 * PUSH * STEP));
-    for (let i = n - 1; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! ** 2 + 2 * PUSH * STEP));
-    for (let i = 1; i <= n; i++) t[i] = t[i - 1]! + (2 * Math.hypot(x[i]! - x[i - 1]!, z[i]! - z[i - 1]!)) / (v[i]! + v[i - 1]!);
+    const near = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01;
+    const pts = rounded(CORNERS, STEP), first = pts.findIndex((p) => near(p, B.at)), ring = [...pts.slice(first), ...pts.slice(0, first + 1)];
+    const at = ring.map((p, i) => ({ i, stop: STOPS.findIndex((s) => near(p, s.at)) })).filter((c) => c.stop >= 0);
+    const l = paced(sampled(ring, STEP, at.map((c) => c.i)), { fast: FAST, side: SIDE, push: PUSH, calls: { slow: SLOW, within: SLOW_IN } }), { t, n } = l;
     // it leaves both ends on the round's halves and Möckeln on whole minutes; what is over it lies at the jetties
     let dep = 0;
-    const timed = stops.map((c, k) => {
-        const arr = k ? dep + t[c.i]! - t[stops[k - 1]!.i]! : ROUND - 1;
-        dep = k === 0 ? 0 : c.stop === 2 ? ROUND / 2 : Math.ceil((arr + 30) / 60) * 60;
-        return { ...c, arr, dep };
+    const calls = l.marks.map((i, k) => {
+        const arr = k ? dep + t[i]! - t[l.marks[k - 1]!]! : ROUND - 1, stop = at[k]!.stop;
+        dep = k === 0 ? 0 : stop === 2 ? ROUND / 2 : Math.ceil((arr + 30) / 60) * 60;
+        return { stop, i, arr, dep };
     });
-    timed[0]!.arr = dep + t[n]! - t[stops.at(-1)!.i]! - ROUND;
-    return (made = { x, z, yaw, v, t, n, calls: timed });
+    calls[0]!.arr = dep + t[n]! - t[l.marks.at(-1)!]! - ROUND;
+    return (made = { ...l, calls });
 }
 
 /** Where a boat is: its frame, its speed, the call it lies at (-1: none), and the next one (its place in `calls`). */
@@ -131,6 +84,7 @@ export const newBoatFrame = (): BoatFrame => ({ x: 1e9, y: 0, z: 1e9, yaw: 0, sl
 export const ahead = { s: 0 };
 const phase = (boat: number, ms: number) => { const s = (ms / 1000 + ahead.s + (boat * ROUND) / BOATS) % ROUND; return s < 0 ? s + ROUND : s; };
 
+const spot: Spot = { i: 0, u: 0, v: 0 };
 /** Boat `boat` at the server's time `ms`, on water at `level`. */
 export function boatAt(boat: number, ms: number, level: number, out: BoatFrame): BoatFrame {
     const w = way(), s = phase(boat, ms), c = w.calls;
@@ -141,22 +95,11 @@ export function boatAt(boat: number, ms: number, level: number, out: BoatFrame):
     out.call = lies ? (home ? 0 : k) : -1;
     out.next = home ? 1 : (k + 1) % c.length;
     out.standing = lies;
-    let i = home ? 0 : call.i, u = 0;
-    if (lies) out.v = 0;
-    else {
-        // the sample before that time, and on from it as it speeds up or slows down
-        const t = Math.min(w.t[call.i]! + s - call.dep, w.t[end]!);
-        let a = i, b = end;
-        while (b - a > 1) { const m = (a + b) >> 1; if (w.t[m]! <= t) a = m; else b = m; }
-        i = a;
-        const d = w.t[i + 1]! - w.t[i]!, dt = t - w.t[i]!, v0 = w.v[i]!, v1 = w.v[i + 1]!, acc = (v1 - v0) / d;
-        u = Math.min(1, (v0 * dt + (acc * dt * dt) / 2) / (((v0 + v1) / 2) * d));
-        out.v = v0 + acc * dt;
-    }
-    out.from = lies ? 0 : Math.min(1000, (i - call.i) * STEP, (end - i) * STEP);
-    const j = i + 1;
-    out.x = w.x[i]! + (w.x[j]! - w.x[i]!) * u; out.z = w.z[i]! + (w.z[j]! - w.z[i]!) * u;
-    out.yaw = w.yaw[i]! + (w.yaw[j]! - w.yaw[i]!) * u;
+    spot.i = home ? 0 : call.i; spot.u = spot.v = 0;
+    if (!lies) spotAt(w, w.t[call.i]! + s - call.dep, call.i, end, spot);
+    out.v = spot.v;
+    out.from = lies ? 0 : Math.min(1000, (spot.i - call.i) * STEP, (end - spot.i) * STEP);
+    placeOn(w, spot, out);
     // the lake moves it a little, and its bow lifts as it goes
     const go = out.v / FAST, T = ms / 1000;
     out.y = level + 0.02 * Math.sin(T * 1.1 + boat) * (0.4 + go);
