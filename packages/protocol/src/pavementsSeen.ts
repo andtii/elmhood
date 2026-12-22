@@ -3,11 +3,20 @@
 import type { SeenPavement } from './pavements.ts';
 
 export const PAVEMENTS_SEEN: SeenPavement[] = [
-  // the middle of town, laid with slabs
-  ...['Stortorget', 'Norra Torggatan', 'Södra Torggatan', 'Stationsplan', 'Köpmangatan', 'Norra Esplanaden', 'Södra Esplanaden', 'Drottninggatan', 'Linnégatan', 'Knutsgatan', 'Örtengrensgränd', 'Eriksgatan']
-    .map((street): SeenPavement => ({ town: 'almhult', street, of: 'slabs', seen: 'not yet: as it was' })),
+  // the middle of town: a few streets are laid with slabs, the others have asphalt as everywhere
+  ...['Södra Torggatan', 'Drottninggatan', 'Norra Esplanaden'].map((street): SeenPavement => ({ town: 'almhult', street, of: 'slabs', seen: '2026-05' })),
+  { town: 'almhult', street: 'Köpmangatan', of: 'slabs', near: [215, -232, 35], seen: '2026-05' },
+  // still to be looked at; the last is Köpmangatan west of the railway
+  ...['Stortorget', 'Stationsplan', 'Örtengrensgränd'].map((street): SeenPavement => ({ town: 'almhult', street, of: 'slabs', seen: 'not yet: as it was' })),
+  { town: 'almhult', street: 'Köpmangatan', of: 'slabs', near: [-80, -220, 35], seen: 'not yet: as it was' },
+  // seen in 2026-05 to be as every other street, so without a line: Eriksgatan, Knutsgatan, Linnégatan, Norra Torggatan, Södra
+  // Esplanaden, Handverksgatan, Storgatan, Oxtorget, Oxtorgsgatan, Prinsgatan, Kyrkogatan, Skolgatan, Södra Krongatan, Östra
+  // Esplanaden
   { town: 'almhult', street: 'Hökstigen', sides: [], kerb: false, seen: '2011' },
   { town: 'almhult', street: 'Falkstigen', sides: [], kerb: false, seen: '2026-05' },
+  { town: 'almhult', street: 'Ugglestigen', sides: [], kerb: false, seen: '2011-06' },
+  { town: 'almhult', street: 'Örnstigen', sides: [], kerb: false, seen: '2026-05' },
+  { town: 'almhult', street: 'Ljungvägen', sides: ['S'], near: [-1515, 1020, 30], seen: '2026-05' },
   { town: 'almhult', street: 'Södra Parkgatan', sides: ['S'], seen: '2026-05' },
   { town: 'almhult', street: 'Haganäsleden', sides: [], seen: '2023-06' },
 ];
