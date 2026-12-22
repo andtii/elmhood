@@ -86,7 +86,7 @@ export default component<BuildingDetailProps>((ctx) => {
     }
     for (let a = 1.6; a < cN.len - 0.8; a += 2.8) { cN.window(a, t(BAND + 0.8), 1.0, 1.3, win2); cN.window(a, t(0.9), 1.0, 1.3, win2); }
     for (const w of [cS, cN]) w.block(0, w.len, top - 0.25, top, 0, 0.08, C.white);
-    gableRoof(body, f.sub((UW + UM) / 2, VC, 0), { u0: -(UM - UW) / 2, u1: (UM - UW) / 2, W, eave, ridge, over: 0.4, gableOver: [0, 0.25], thick: T, colour: C.roof, under: C.white, fascia: C.white });
+    gableRoof(body, f.sub((UW + UM) / 2, VC, 0), { u0: -(UM - UW) / 2, u1: (UM - UW) / 2, W, eave, ridge, over: 0.4, gableOver: [0.03, 0.25], thick: T, colour: C.roof, under: C.white, fascia: C.white });
     // a small gable dormer on the street slope
     {
         const du = -4.0, hw = 0.9, front = wall(du - hw, VS - 1.2, 0, 1, 2 * hw), k = PITCH;

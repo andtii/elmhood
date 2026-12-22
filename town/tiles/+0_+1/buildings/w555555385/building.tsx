@@ -192,7 +192,7 @@ export default component<BuildingDetailProps>((ctx) => {
             street.block(ca - 0.24, ca + 0.24, yb - 0.2, yb, co - 0.24, co + 0.24, C.white);    // capital
             street.block(ca - 0.22, ca + 0.22, z0, z0 + 0.15, co - 0.22, co + 0.22, C.white);   // base
         }
-        street.block(a - 1.55, a + 1.55, yb, yb + 0.3, 0, depth, C.white);                    // the balcony slab
+        street.block(a - 1.57, a + 1.57, yb, yb + 0.28, 0, depth + 0.02, C.white);                    // the balcony slab
         balcony(street, a, yb + 0.3, 3.1, depth);
     }
 

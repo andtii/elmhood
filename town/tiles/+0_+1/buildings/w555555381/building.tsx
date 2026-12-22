@@ -60,7 +60,7 @@ export default component<BuildingDetailProps>((ctx) => {
             const e = a + side * (wd / 2);
             for (let i = 0, yb = yy; yb < yy + h - 0.05; i++, yb += 0.28) {
                 const wide = i % 2 === 0 ? s : s * 0.55;
-                const a0 = side < 0 ? e - wide : e, a1 = side < 0 ? e : e + wide;
+                const a0 = side < 0 ? e - wide : e + 0.02, a1 = side < 0 ? e - 0.02 : e + wide;
                 w.block(a0, a1, yb, Math.min(yb + 0.26, yy + h), 0, 0.04, C.trim);
             }
         }

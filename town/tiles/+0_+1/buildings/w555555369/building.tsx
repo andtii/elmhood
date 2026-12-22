@@ -98,8 +98,8 @@ export default component<BuildingDetailProps>((ctx) => {
             const yd = y(-0.25);
             street.door(e, yd, 1.1, 2.2, { colour: C.door, casing: C.white, glazed: 0.55, sash: C.white, crown: false });
             // the brick portal round the door
-            street.block(e - 0.95, e - 0.55, yd, yd + 2.45, 0, 0.12, C.portal);
-            street.block(e + 0.55, e + 0.95, yd, yd + 2.45, 0, 0.12, C.portal);
+            street.block(e - 0.95, e - 0.57, yd, yd + 2.45, 0, 0.12, C.portal);
+            street.block(e + 0.57, e + 0.95, yd, yd + 2.45, 0, 0.12, C.portal);
             street.block(e - 0.95, e + 0.95, yd + 2.2, yd + 2.45, 0, 0.12, C.portal);
             street.block(e - 1.1, e + 1.1, yd + 2.45, yd + 2.6, 0, 1.2, C.canopy);
             signs.add([street.at(e - 0.9, yd + 2.75, 0.02), street.at(e - 0.35, yd + 2.75, 0.02)], 0.16, { bg: null, fg: '#2b2b2b', weight: '700', lines: [{ text: label }] });
