@@ -131,6 +131,21 @@ describe('what a line in looks.ts puts on a house', () => {
             expect(beside.filter((q) => q.y > 10 && q.y < 12).length).toBe(0);
         }
     });
+    it('walls of boards on the sides of a carport where they were seen, solid', () => {
+        const own = (l: Partial<TileLook>) => { const d = draw(seen({ walls: 'wood', wall: '#00ff00', gable: '#ffffff', carport: 'right', ...l })); return [d.m, d.solid].map((q) => green(q).filter((p) => p.x > 16.1)); };
+        expect(own({}).map((q) => q.length)).toEqual([0, 0]);
+        for (const q of own({ carportWalls: ['right'] })) { expect(q.length).toBeGreaterThan(0); expect(q.every((p) => p.x > 18.9 && p.z > 3.3)).toBe(true); }
+        // the back one goes from the house to that side, and the house's own side has none
+        const [back] = own({ carportWalls: ['back', 'left'] });
+        expect([Math.min(...back!.map((p) => p.z)), Math.max(...back!.map((p) => p.z))].map((v) => Math.round(v * 10) / 10)).toEqual([3.4, 3.5]);
+        // a building that is a carport
+        const lone = house({ footprint: [[0, 0], [4, 0], [4, 7], [0, 7]], obb: { cx: 2, cz: 3.5, angle: 0, len: 4, wid: 7 }, area: 28, height: 2.3 }), l = applyLooks([lone], { w1: { plain: 'carport', wall: '#00ff00', trim: '#ffffff', front: 180, carportWalls: ['left'] } })[0]!;
+        const m = new MeshBuilder();
+        addBuilding(m, l);
+        const c = m.geometry(), col = c.getAttribute('color')!, p = c.getAttribute('position')!, xs = Array.from({ length: p.count }, (_, i) => i).filter((i) => col.getY(i) > 5 * Math.max(col.getX(i), 0.01)).map((i) => p.getX(i));
+        expect(xs.length).toBeGreaterThan(0);
+        expect(Math.max(...xs)).toBeLessThan(0.1);
+    });
     it('a wing open as a carport: no wall there, for the eye or the feet', () => {
         const shut = seen({}, wing), open = seen({ carport: 'wing' }, wing), h = how();
         expect(buildingFacade(shut, h.opts)!.open).toBeUndefined();
