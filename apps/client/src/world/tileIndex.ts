@@ -2,6 +2,7 @@
 // tiles or buildings never touch a shared file.
 import { parseTileId, tileBounds, tileId } from '@elmhood/protocol';
 import type { GenTile, HouseLooks } from '@elmhood/town-kit';
+import { gapsInBays } from './lotWays.ts';
 import { asLoaded } from './asLoaded.ts';
 import type { Component, DetailModule } from './detail.ts';
 import type { Landmark } from './landmark.ts';
@@ -98,12 +99,12 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         // a town of the region's tile draws its town's tracks (rail/towns.ts) and has its town's places
         // (places/store.ts): both fetched with its first tile
         const [t, s, looks, , ...inTown] = await Promise.all([watched(load)(), streets && watched(streets)(), lookLoaders.get(id)?.(), loadEdgeWays().then((m) => { edgeWays = m.default; }, () => {}), loadPlaces().catch(() => []), loadPlacesOfTile(tx, ty).catch(() => []), loadTownRail(tx, ty)]);
-        if (s) streetData.set(id, s);
         // its lakes: the ground under its water and at the banks (water/townWater.ts), before anything reads it
         const hand = detailLoaders.get(id), wet = await withLakes(t, tx, ty, hand ? new Set(hand.keys()) : undefined, sidesOf(tx, ty));
         // a house with a shop or another place in it stays one house (town-kit's split-rows.ts)
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
-        const tile = asLoaded(wet, townOfTile(region.towns, tx, ty), { looks, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), fronts: frontsOf(edgeWays[id]) });
+        const tile = asLoaded(wet, townOfTile(region.towns, tx, ty), { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), fronts: frontsOf(edgeWays[id]) });
+        if (s) streetData.set(id, gapsInBays(s, tile));
         return withBenches(clearTrees(withPast(tile, edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
     })();
 }
