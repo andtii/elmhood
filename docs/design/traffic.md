@@ -246,15 +246,22 @@ line for room or for a person is not one others give way to.
 
 **A turn past a junction** (`TURN_WAIT`): a car that has stood 30 s at a junction for the place past it
 goes there before any other that wants the same place and has stood shorter. Before, it was whichever had
-been longest in town. 96 seeds × 3 h of `traffic-soak.ts`, before and after: longest stop 102 s and 97 s
-on average, 208 s and 168 s at worst, over the 180 s bound in one seed and in none; 1.2 and 2.1 stuck cars
-taken off a run. A turn after 15 s, or turns for crossing paths too, left two seeds over the bound. The
-longest stops looked at one by one mostly begin with somebody standing at a zebra crossing, for whom each
-new car waits its own minute.
+been longest in town. A turn after 15 s, or turns for crossing paths too, was no better.
 
 Waiting for a person ends too: someone who stands still in a lane, at a crossing or in a junction
 for a minute is waited out (above). Someone who keeps moving about in the road keeps the cars
 waiting, as a person in the road should.
+The first car waits the minute; those that come after it wait 10 s (`PERSON_AGAIN`) for somebody who still
+stands there. Before, each new car waited its own minute, and most of the longest stops began so.
+
+What the two did, 96 seeds × 3 h of `traffic-soak.ts` (2026-12-22):
+
+| | before | 10 s for the later cars | and turns |
+|---|---|---|---|
+| longest stop, mean | 105 s | 94 s | 86 s |
+| 95 % / worst | 149 / 197 s | 128 / 170 s | 119 / 162 s |
+| seeds over 180 s | 1 | 0 | 0 |
+| stuck cars taken off a run | 1.7 | 0.8 | 1.0 |
 
 `node tools/scripts/traffic-soak.ts` runs the real town for hours with players standing where they
 stood on 2026-12-09, one moving to the kerb of another junction corner every two minutes and one
