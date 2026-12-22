@@ -5,9 +5,8 @@
 // `node tools/scripts/pr-epic.ts --print`: what it would do, with your gh login, changing nothing.
 import { execFileSync } from 'node:child_process';
 import { githubRest, orNull } from '../../packages/protocol/src/githubRest.ts';
-import { parentOf } from '../../packages/protocol/src/develop.ts';
 import { pathsOf, withEpic } from '../../packages/protocol/src/developTypes.ts';
-import { epicNote, hasEpic, namedIssues, pickEpic } from '../../packages/protocol/src/prEpic.ts';
+import { epicNote, hasEpic, namedIssues, parentOf, pickEpic } from '../../packages/protocol/src/prEpic.ts';
 
 const print = process.argv.includes('--print');
 const repo = process.env.GITHUB_REPOSITORY || 'andtii/elmhood';
