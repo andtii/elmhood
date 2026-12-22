@@ -26,3 +26,6 @@ declare module 'virtual:tiles-towns' {
     const towns: Record<string, () => Promise<{ default: TileList }>>;
     export default towns;
 }
+
+/** Where Paradisfjället's mountain is fetched (tools/scripts/mountainFile.ts). */
+declare module 'virtual:mountain' { const url: string; export default url; }

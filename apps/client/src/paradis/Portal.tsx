@@ -13,9 +13,13 @@ import { dropPostSign, postSign } from '../world/postSign.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { me, teleport } from '../state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
+import { startMusic } from '../berget/music.ts';
+import { takeMusic } from '../radio/ownMusic.ts';
 import { BACK, PORTAL } from './portal.ts';
 
 const NEAR = 450, DROP = 520;
+/** `?fjallet=ny`: the portal leads to the new mountain (berget/), until it takes the old one's place. */
+const NEW = new URLSearchParams(location.search).get('fjallet') === 'ny';
 
 function swirl(): ShaderMaterial {
     return new ShaderMaterial({
@@ -95,13 +99,31 @@ export const Portal = component((ctx) => {
     // and on leaving one stands before the portal again
     const three = useThree();
     let game: { close(): void } | null = null, loading = false;
+    /** The town's picture isn't drawn at all until the returned function is called: the mountain needs the graphics card. */
+    const rest = () => {
+        const gl = three.gl!, render = gl.render;
+        const still: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
+        gl.render = still;
+        return () => { if (gl.render === still) gl.render = render; };
+    };
     const through = () => {
         if (fjall.open || loading) return;
         fjall.open = true; fjall.prompt = false; loading = true;
+        const back = () => { game = null; fjall.open = false; teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); };
+        if (NEW) {
+            // the music at once, on the press itself; the mountain when it is here
+            const give = takeMusic(), music = startMusic(), wake = rest();
+            void import('../berget/game.ts').then((m) => {
+                loading = false;
+                if (!fjall.open) { music.stop(); give(); wake(); return; }
+                game = m.openBerget(music, () => { give(); wake(); back(); });
+            }, () => { loading = false; fjall.open = false; music.stop(); give(); wake(); });
+            return;
+        }
         void import('../fjallet/game.ts').then((m) => {
             loading = false;
             if (!fjall.open) return;
-            game = m.openFjallet(() => { game = null; fjall.open = false; teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); });
+            game = m.openFjallet(back);
         }, () => { loading = false; fjall.open = false; });
     };
 

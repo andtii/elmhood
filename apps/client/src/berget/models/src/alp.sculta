@@ -1,0 +1,88 @@
+# OakValley Ski resort, the village at the foot: metres, z up, each house's front to -y, its middle at
+# the origin. Parts are named <house><Matter>; the game joins a house's parts into one (view/town.ts).
+def two(W,D,zr,p,ov,of,t,up)=[box((W/2+ov)/cos(p*pi/180),D+2*of,t) | rot(0,s*p,0) | move(s*(W/2+ov)/2+s*up*sin(p*pi/180),0,zr-(W/2+ov)/2*tan(p*pi/180)+up*cos(p*pi/180)) for s in [-1,1]]
+def soft(W,D,zr,p,ov,of,t,up)=[box((W/2+ov)/cos(p*pi/180),D+2*of,t) | bevel(all,0.14,segs=2) | rot(0,s*p,0) | move(s*(W/2+ov)/2+s*up*sin(p*pi/180),0,zr-(W/2+ov)/2*tan(p*pi/180)+up*cos(p*pi/180)) for s in [-1,1]]
+def gab(W,D,h,z)=extrude2d([(-W/2,0),(W/2,0),(0,h)],-D/2,D/2) | rot(90,0,0) | move(0,0,z)
+def panes(at,y,w=1.0,h=1.25)=[box(w,0.08,h) | move(x,y,z) for (x,z) in at]
+def frames(at,y,w=1.0,h=1.25)=[box(w+0.24,0.12,0.12) | move(x,y,z+(-1)*(h/2+0.05)) for (x,z) in at] + [box(w+0.24,0.12,0.12) | move(x,y,z+1*(h/2+0.05)) for (x,z) in at] + [box(0.12,0.12,h) | move(x+(-1)*(w/2+0.06),y,z) for (x,z) in at] + [box(0.12,0.12,h) | move(x+1*(w/2+0.06),y,z) for (x,z) in at] + [box(0.05,0.11,h) | move(x,y,z) for (x,z) in at] + [box(w,0.11,0.05) | move(x,y,z+0.15) for (x,z) in at]
+def leaves(at,y,w=1.0,h=1.25)=[box(0.46,0.07,h+0.12) | move(x+(-1)*(w/2+0.37),y,z) for (x,z) in at] + [box(0.46,0.07,h+0.12) | move(x+1*(w/2+0.37),y,z) for (x,z) in at]
+def spanes(at,x,w=1.0,h=1.25)=[box(0.08,w,h) | move((-1)*x,y,z) for (y,z) in at] + [box(0.08,w,h) | move(1*x,y,z) for (y,z) in at]
+def sframes(at,x,w=1.0,h=1.25)=[box(0.12,w+0.24,0.12) | move((-1)*x,y,z+(-1)*(h/2+0.05)) for (y,z) in at] + [box(0.12,w+0.24,0.12) | move(1*x,y,z+(-1)*(h/2+0.05)) for (y,z) in at] + [box(0.12,w+0.24,0.12) | move((-1)*x,y,z+1*(h/2+0.05)) for (y,z) in at] + [box(0.12,w+0.24,0.12) | move(1*x,y,z+1*(h/2+0.05)) for (y,z) in at] + [box(0.12,0.12,h) | move((-1)*x,y+(-1)*(w/2+0.06),z) for (y,z) in at] + [box(0.12,0.12,h) | move(1*x,y+(-1)*(w/2+0.06),z) for (y,z) in at] + [box(0.12,0.12,h) | move((-1)*x,y+1*(w/2+0.06),z) for (y,z) in at] + [box(0.12,0.12,h) | move(1*x,y+1*(w/2+0.06),z) for (y,z) in at] + [box(0.11,0.05,h) | move((-1)*x,y,z) for (y,z) in at] + [box(0.11,0.05,h) | move(1*x,y,z) for (y,z) in at]
+def balcony(x0,n,y,z,out)=[box(n*0.42,out,0.16) | move(x0,y-out/2,z), box(n*0.42+0.1,0.14,0.12) | move(x0,y-out,z+1.05), box(n*0.42,0.08,0.08) | move(x0,y-out,z+0.2)] + [box(0.24,0.05,0.82) | move(x0+(i-(n-1)/2)*0.42,y-out,z+0.6) for i in range(n)] + [box(0.08,out,0.1) | move(x0+s*n*0.21,y-out/2,z+1.05) for s in [-1,1]]
+
+# --- a chalet, 11 x 10: plaster below, dark timber above, its gable to the street
+_cw = [(-3.6,1.5),(3.6,1.5)]
+_cu = [(-3.4,4.35),(0,4.35),(3.4,4.35)]
+_cs = [(-2.8,1.5),(2.8,1.5),(-2.8,4.25),(0,4.25),(2.8,4.25)]
+chaletPlaster = box(11,10,3.4) | move(0,0,1.2) | mat("plaster",color=(0.80,0.76,0.68),roughness=0.95)
+chaletStone = [box(11.3,10.3,1.1) | move(0,0,0.0), box(0.9,0.9,3.2) | move(-2.4,2.2,8.0)] | mat("stone",color=(0.30,0.29,0.28),roughness=0.95)
+chaletWood = [box(11.2,10.2,2.9) | move(0,0,4.35), gab(11.2,10.2,2.62,5.8), box(1.25,0.12,2.2) | move(0,-5.03,1.6)] + [box(11.36,0.06,0.06) | move(0,(-1)*5.12,3.2+0.34*i) for i in range(8)] + [box(11.36,0.06,0.06) | move(0,1*5.12,3.2+0.34*i) for i in range(8)] + [box(0.06,10.36,0.06) | move((-1)*5.62,0,3.2+0.34*i) for i in range(8)] + [box(0.06,10.36,0.06) | move(1*5.62,0,3.2+0.34*i) for i in range(8)] + [box(0.2,1.5,0.24) | move(x,-5.8,5.72+(5.6-abs(x))*0.466) for x in [-5.6,-2.8,0,2.8,5.6]] | mat("wood",color=(0.36,0.17,0.075),roughness=0.85)
+chaletTrim = balcony(0,25,-5.1,2.95,1.3) + balcony(0,11,-5.1,5.75,1.1) + [box(0.2,0.2,2.9) | move(s*5.1,-6.3,1.45) for s in [-1,1]] | mat("trim",color=(0.52,0.27,0.11),roughness=0.8)
+chaletRoof = two(11.2,10.2,8.46,25,1.5,1.7,0.22,0.12) | mat("roof",color=(0.10,0.065,0.045),roughness=0.9)
+chaletSnow = soft(11.2,10.2,8.46,25,1.55,1.75,0.5,0.46) + [box(1.1,1.1,0.32) | bevel(all,0.12,segs=2) | move(-2.4,2.2,9.7)] | smooth(60) | mat("snow",color=(0.9,0.93,0.97),roughness=0.8)
+chaletFrame = frames(_cw,-5.04) + frames(_cu,-5.13) + frames([(0,6.75)],-5.13,1.3,1.05) + sframes(_cs,5.62) | mat("frame",color=(0.82,0.79,0.72),roughness=0.7)
+chaletShutter = leaves(_cw,-5.05) + leaves([(-3.4,4.35),(3.4,4.35)],-5.14) | mat("shutter",color=(0.05,0.17,0.10),roughness=0.75)
+chaletGlass = panes(_cw,-5.02) + panes(_cu,-5.10) + panes([(0,6.75)],-5.10,1.3,1.05) + spanes(_cs,5.60) | mat("glass",color=(0.35,0.22,0.10),roughness=0.15)
+
+# --- a small one, 8 x 7.5: logs on a stone foot
+_lw = [(-2.3,1.9),(2.3,1.9)]
+stugaStone = [box(8.3,7.8,1.5) | move(0,0,0.1), box(0.8,0.8,2.6) | move(2.0,1.2,5.6)] | mat("stone",color=(0.33,0.32,0.30),roughness=0.95)
+stugaWood = [box(8,7.5,2.7) | move(0,0,2.1), gab(8,7.5,2.31,3.45), box(1.1,0.12,2.0) | move(0,-3.78,1.75)] + [cyl(0.15,8.7,axis=x,segs=8) | move(0,(-1)*3.75,1.0+0.3*i) for i in range(9)] + [cyl(0.15,8.7,axis=x,segs=8) | move(0,1*3.75,1.0+0.3*i) for i in range(9)] + [cyl(0.15,8.2,axis=y,segs=8) | move((-1)*4.0,0,1.15+0.3*i) for i in range(8)] + [cyl(0.15,8.2,axis=y,segs=8) | move(1*4.0,0,1.15+0.3*i) for i in range(8)] | smooth(50) | mat("wood",color=(0.44,0.225,0.10),roughness=0.85)
+stugaTrim = balcony(0,19,-3.8,0.62,1.5) + [box(0.18,0.18,2.9) | move(s*3.9,-5.2,2.0) for s in [-1,1]] + [box(8.4,0.2,0.22) | move(0,-5.2,3.5)] | mat("trim",color=(0.40,0.21,0.09),roughness=0.8)
+stugaRoof = two(8,7.5,5.80,30,1.2,1.6,0.2,0.12) | mat("roof",color=(0.10,0.065,0.045),roughness=0.9)
+stugaSnow = soft(8,7.5,5.80,30,1.25,1.65,0.55,0.48) + [box(1.0,1.0,0.3) | bevel(all,0.12,segs=2) | move(2.0,1.2,7.0)] | smooth(60) | mat("snow",color=(0.9,0.93,0.97),roughness=0.8)
+stugaFrame = frames(_lw,-3.94) + frames([(0,4.35)],-3.80,0.9,0.8) + sframes([(-1.7,2.2),(1.7,2.2)],4.18) | mat("frame",color=(0.82,0.79,0.72),roughness=0.7)
+stugaShutter = leaves(_lw,-3.95) | mat("shutter",color=(0.42,0.045,0.03),roughness=0.75)
+stugaGlass = panes(_lw,-3.92) + panes([(0,4.35)],-3.77,0.9,0.8) + spanes([(-1.7,2.2),(1.7,2.2)],4.16) | mat("glass",color=(0.35,0.22,0.10),roughness=0.15)
+
+# --- the hotel, 40 x 15: a long house under one roof, a wide gable in the middle
+_hx = [-17.6,-14.4,-11.2,11.2,14.4,17.6]
+_h1 = [(x,5.6) for x in _hx] + [(x,8.6) for x in _hx]
+_h0 = [(x,1.9) for x in _hx]
+_hm = [(x,5.6) for x in [-5.4,-1.8,1.8,5.4]] + [(x,8.6) for x in [-5.4,-1.8,1.8,5.4]] + [(x,11.5) for x in [-5.4,-1.8,1.8,5.4]]
+def lying(L,W,D,t,zr,p,ov,oe,up,b)=[box(L+2*oe,(D/2+ov)/cos(p*pi/180),t) | rot(-s*p,0,0) | move(0,s*(D/2+ov)/2+s*up*sin(p*pi/180),zr-(D/2+ov)/2*tan(p*pi/180)+up*cos(p*pi/180)) for s in [-1,1]]
+hotelPlaster = [box(40,15,4.4) | move(0,0,1.7), box(16,3,4.4) | move(0,-8.4,1.7)] | mat("plaster",color=(0.82,0.78,0.70),roughness=0.95)
+hotelStone = [box(40.4,15.4,1.5) | move(0,0,0.0), box(16.4,3.2,1.5) | move(0,-8.5,0.0)] + [box(1.4,1.2,3.4) | move(x,1.6,15.6) for x in [-13,13]] + [box(0.9,0.9,3.9) | move(x,-10.9,1.7) for x in [-4,4]] | mat("stone",color=(0.31,0.30,0.29),roughness=0.95)
+hotelWood = [box(40.2,15.2,6.6) | move(0,0,7.2), extrude2d([(-7.6,0),(7.6,0),(0,3.54)],-20.1,20.1) | rot(90,0,90) | move(0,0,10.5), box(16.2,3.3,9.6) | move(0,-8.4,8.7), gab(16.2,17,4.37,13.5) | move(0,-1.55,0)] + [box(40.3,0.07,0.07) | move(0,(-1)*7.63,4.2+0.42*i) for i in range(15)] + [box(40.3,0.07,0.07) | move(0,1*7.63,4.2+0.42*i) for i in range(15)] + [box(16.3,0.07,0.07) | move(0,-10.07,4.2+0.42*i) for i in range(22)] | mat("wood",color=(0.36,0.17,0.075),roughness=0.85)
+hotelTrim = balcony(-13.9,26,-7.6,7.05,1.3) + balcony(13.9,26,-7.6,7.05,1.3) + balcony(-13.9,26,-7.6,4.05,1.3) + balcony(13.9,26,-7.6,4.05,1.3) + balcony(0,38,-10.05,7.05,1.3) + balcony(0,38,-10.05,9.95,1.3) + balcony(0,18,-10.05,13.2,1.2) + [box(10,2.6,0.3) | move(0,-11.2,3.75)] | mat("trim",color=(0.52,0.27,0.11),roughness=0.8)
+hotelRoof = lying(40.2,0,15.2,0.24,14.04,25,1.6,1.6,0.12,0) + [m | move(0,-1.9,0) for m in two(16.2,17,17.87,28,1.6,1.7,0.24,0.12)] | mat("roof",color=(0.10,0.065,0.045),roughness=0.9)
+hotelSnow = [m | bevel(all,0.15,segs=2) for m in lying(40.2,0,15.2,0.6,14.04,25,1.65,1.65,0.52,0)] + [m | move(0,-1.9,0) for m in soft(16.2,17,17.87,28,1.65,1.75,0.6,0.52)] + [box(1.6,1.4,0.35) | bevel(all,0.12,segs=2) | move(x,1.6,17.4) for x in [-13,13]] + [box(10.2,2.7,0.35) | bevel(all,0.12,segs=2) | move(0,-11.2,4.05)] | smooth(60) | mat("snow",color=(0.9,0.93,0.97),roughness=0.8)
+hotelFrame = frames(_h0,-7.55,1.5,1.7) + frames(_h1,-7.64,1.3,1.5) + frames(_hm,-10.09,1.4,1.6) + frames([(0,15.2)],-10.09,1.8,1.5) + sframes([(y,5.6) for y in [-4.5,0,4.5]] + [(y,8.6) for y in [-4.5,0,4.5]],20.13,1.2,1.4) | mat("frame",color=(0.82,0.79,0.72),roughness=0.7)
+hotelShutter = leaves(_h1,-7.65,1.3,1.5) | mat("shutter",color=(0.05,0.17,0.10),roughness=0.75)
+hotelGlass = panes(_h0,-7.53,1.5,1.7) + panes(_h1,-7.61,1.3,1.5) + panes(_hm,-10.06,1.4,1.6) + panes([(0,15.2)],-10.06,1.8,1.5) + panes([(-6.2,1.9),(6.2,1.9),(-1.6,1.75),(0,1.75),(1.6,1.75)],-9.92,1.45,2.4) + spanes([(y,5.6) for y in [-4.5,0,4.5]] + [(y,8.6) for y in [-4.5,0,4.5]],20.11,1.2,1.4) | mat("glass",color=(0.35,0.22,0.10),roughness=0.15)
+
+# --- the chapel: a white nave, a tower with a needle spire
+kapellPlaster = [box(8,14,6.2) | move(0,2,2.6), gab(8,14,4.0,5.7) | move(0,2,0), box(4.2,4.2,14.5) | move(0,-6.6,6.7)] | mat("white",color=(0.86,0.84,0.79),roughness=0.95)
+kapellStone = [box(8.4,14.4,1.3) | move(0,2,0.0), box(4.7,4.7,1.6) | move(0,-6.6,0.1)] + [box(4.5,4.5,0.25) | move(0,-6.6,z) for z in [9.4,13.9]] | mat("stone",color=(0.40,0.38,0.35),roughness=0.95)
+kapellRoof = [m | move(0,2,0) for m in two(8,14,9.7,45,0.6,0.6,0.2,0.1)] + [cone(3.35,0.05,10.5,segs=4) | rot(0,0,45) | align_z0(14.0) | move(0,-6.6,0)] | mat("shingle",color=(0.13,0.075,0.05),roughness=0.9)
+kapellSnow = [m | move(0,2,0) for m in soft(8,14,9.7,45,0.62,0.62,0.34,0.34)] + [box(4.75,4.75,0.12) | move(0,-6.6,9.58)] | smooth(60) | mat("snow",color=(0.9,0.93,0.97),roughness=0.8)
+kapellTrim = [box(0.09,0.09,1.7) | move(0,-6.6,25.2), box(0.8,0.09,0.09) | move(0,-6.6,25.5), sphere(0.2,segs=12) | move(0,-6.6,24.4)] + [cyl(1.05,0.1,axis=y,segs=28) | move(0,-8.75,11.6)] | smooth(40) | mat("gold",color=(0.72,0.46,0.12),roughness=0.4)
+kapellFrame = [cyl(0.9,0.12,axis=y,segs=28) | move(0,-8.79,11.6)] | smooth(40) | mat("dial",color=(0.88,0.86,0.80),roughness=0.6)
+kapellWood = [box(1.7,0.14,2.9) | move(0,-8.72,2.1), cyl(0.85,0.14,axis=y,segs=20) | move(0,-8.72,3.5), box(0.08,0.06,0.72) | move(0,-8.88,11.92), box(0.5,0.06,0.08) | move(0.22,-8.88,11.6)] | mat("wood",color=(0.14,0.07,0.04),roughness=0.85)
+kapellGlass = [box(0.1,0.9,2.4) | move((-1)*4.01,y,3.2) for y in [-1.5,2,5.5]] + [box(0.1,0.9,2.4) | move(1*4.01,y,3.2) for y in [-1.5,2,5.5]] + [cyl(0.45,0.1,axis=x,segs=16) | move((-1)*4.01,y,4.4) for y in [-1.5,2,5.5]] + [cyl(0.45,0.1,axis=x,segs=16) | move(1*4.01,y,4.4) for y in [-1.5,2,5.5]] + [box(1.1,4.3,1.9) | move(0,-6.6,11.7)] + [box(4.3,1.1,1.8) | move(0,-6.6,11.7)] | mat("glass",color=(0.10,0.09,0.09),roughness=0.15)
+
+# --- the station and the bar: a long low house, 20 x 9, a deck in front
+_sw = [(-8,1.75),(-5.4,1.75),(5.4,1.75),(8,1.75)]
+lodgePlaster = box(20,9,3.6) | bevel(vertical,0.03) | move(0,0,1.2) | mat("plaster",color=(0.80,0.76,0.68),roughness=0.95)
+lodgeStone = [box(20.3,9.3,1.0) | move(0,0,0.0), box(1.5,1.1,3.0) | move(6,1.4,7.0)] | mat("stone",color=(0.31,0.30,0.29),roughness=0.95)
+lodgeWood = [extrude2d([(-4.6,0),(4.6,0),(0,2.65)],-10.1,10.1) | rot(90,0,90) | move(0,0,3.0), box(7,1.4,3.2) | move(0,-4.7,4.4), gab(7,6.4,1.86,6.0) | move(0,-2.2,0), box(1.7,0.12,2.4) | move(0,-4.56,1.5)] + [box(7.1,0.06,0.06) | move(0,-5.42,3.1+0.34*i) for i in range(9)] | mat("wood",color=(0.40,0.195,0.085),roughness=0.85)
+lodgeTrim = [box(20,4.2,0.3) | move(0,-6.6,0.28), box(20,0.12,0.12) | move(0,-8.6,1.35)] + [box(0.14,0.14,1.1) | move(-9.9+i*1.98,-8.6,0.85) for i in range(11)] + balcony(0,14,-5.4,3.0,1.0) | mat("trim",color=(0.38,0.20,0.085),roughness=0.8)
+lodgeRoof = lying(20.2,0,9.2,0.22,5.65,30,1.5,1.2,0.12,0) + [m | move(0,-2.6,0) for m in two(7,6.4,7.86,28,0.9,0.9,0.2,0.1)] | mat("roof",color=(0.10,0.065,0.045),roughness=0.9)
+lodgeSnow = [m | bevel(all,0.14,segs=2) for m in lying(20.2,0,9.2,0.52,5.65,30,1.55,1.25,0.48,0)] + [m | move(0,-2.6,0) for m in soft(7,6.4,7.86,28,0.95,0.95,0.5,0.44)] + [box(1.7,1.3,0.3) | bevel(all,0.12,segs=2) | move(6,1.4,8.6)] | smooth(60) | mat("snow",color=(0.9,0.93,0.97),roughness=0.8)
+lodgeFrame = frames(_sw,-4.54,1.5,1.4) + frames([(-1.6,4.7),(1.6,4.7)],-5.44,1.3,1.4) + sframes([(-2,1.75),(2,1.75)],10.04,1.2,1.3) | mat("frame",color=(0.82,0.79,0.72),roughness=0.7)
+lodgeShutter = leaves([(-8,1.75),(8,1.75)],-4.55,1.5,1.4) | mat("shutter",color=(0.42,0.045,0.03),roughness=0.75)
+lodgeGlass = panes(_sw,-4.52,1.5,1.4) + panes([(-1.6,4.7),(1.6,4.7)],-5.41,1.3,1.4) + spanes([(-2,1.75),(2,1.75)],10.02,1.2,1.3) | mat("glass",color=(0.35,0.22,0.10),roughness=0.15)
+
+# --- a parasol with its table, a street lamp
+parasolRed = [cone(1.75,0.08,0.55,segs=8) | align_z0(2.15)] | mat("cloth",color=(0.55,0.05,0.03),roughness=0.85)
+parasolWood = [cyl(0.035,2.4,segs=8) | align_z0(0), cyl(0.55,0.05,segs=16) | move(0,0,0.76)] + [box(1.3,0.32,0.06) | move(0,s*0.95,0.45) for s in [-1,1]] + [box(0.08,0.3,0.45) | move(x,(-1)*0.95,0.22) for x in [-0.5,0.5]] + [box(0.08,0.3,0.45) | move(x,1*0.95,0.22) for x in [-0.5,0.5]] | smooth(40) | mat("bench",color=(0.42,0.24,0.11),roughness=0.8)
+lyktaIron = [cyl(0.06,3.3,segs=10) | align_z0(-0.3), cyl(0.13,0.5,segs=10) | align_z0(-0.1), cone(0.30,0.05,0.24,segs=8) | align_z0(3.52), cyl(0.2,0.05,segs=8) | align_z0(3.0)] | smooth(40) | mat("iron",color=(0.035,0.04,0.042),roughness=0.5)
+lyktaGlow = cone(0.15,0.23,0.48,segs=8) | align_z0(3.04) | mat("glow",color=(1.0,0.72,0.38),roughness=0.3)
+
+# --- the mountain train: a car 24.9 m long along x, 3.1 wide, 4 high; both ends rounded
+_tx = [-9.2,-7.0,-4.8,-2.6,2.6,4.8,7.0,9.2]
+trainRed = [box(24.7,3.0,1.55) | bevel(vertical,0.45,segs=4) | align_z0(0.55), box(24.7,3.0,0.45) | bevel(vertical,0.45,segs=4) | align_z0(3.0)] | smooth(40) | mat("red",color=(0.50,0.028,0.022),roughness=0.35)
+trainCream = [box(24.72,3.03,0.16) | bevel(vertical,0.45,segs=4) | align_z0(1.75)] + [box(0.42,3.0,0.95) | move(x,0,2.55) for x in [-10.4,-8.1,-5.9,-3.7,-1.45,1.45,3.7,5.9,8.1,10.4]] + [box(1.25,3.06,2.2) | move(s*0.72,0,1.75) for s in [-1,1]] | smooth(40) | mat("cream",color=(0.80,0.74,0.60),roughness=0.45)
+trainGlass = [box(24.4,2.9,0.95) | bevel(vertical,0.45,segs=4) | align_z0(2.08)] + [box(0.8,3.1,0.9) | move(s*0.72,0,2.3) for s in [-1,1]] | smooth(40) | mat("pane",color=(0.03,0.035,0.045),roughness=0.1)
+trainIron = [box(3.4,2.3,0.55) | move(s*8.2,0,0.35) for s in [-1,1]] + [cyl(0.42,2.0,axis=y,segs=18) | move(s*8.2+(-1)*1.1,0,0.36) for s in [-1,1]] + [cyl(0.42,2.0,axis=y,segs=18) | move(s*8.2+1*1.1,0,0.36) for s in [-1,1]] + [box(12,2.4,0.45) | move(0,0,0.45), box(24.93,0.5,0.3) | move(0,0,0.75)] | smooth(40) | mat("iron",color=(0.04,0.042,0.045),roughness=0.6)
+trainSnow = [box(24.5,2.85,0.42) | bevel(all,0.18,segs=3) | align_z0(3.4)] | smooth(60) | mat("snow",color=(0.9,0.93,0.97),roughness=0.8)
