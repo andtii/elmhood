@@ -19,6 +19,7 @@
   ],
   "rails": [],
   "buildings": [
+    {"id":"lm42027_-92762","kind":"shed","footprint":[[4201.1,-9273.2],[4199.5,-9277.1],[4204.3,-9279.1],[4205.9,-9275.2]],"base":139.02,"ground":138.78,"height":2.6,"levels":1,"roof":{"shape":"gabled","height":1.35,"ridge":2.7468},"heightSource":"default","rect":1,"obb":{"cx":4202.7,"cz":-9276.15,"angle":2.7468,"len":5.22,"wid":4.22},"area":21.92},
     {"id":"w375775788","kind":"yes","footprint":[[4178.65,-9263.02],[4177.13,-9268.58],[4185.04,-9270.75],[4186.56,-9265.18]],"base":139.29,"ground":138.92,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":1.85,"ridge":2.875},"heightSource":"default","rect":1,"obb":{"cx":4181.84,"cz":-9266.88,"angle":2.875,"len":8.2,"wid":5.77},"area":47.31}
   ],
   "trees": [

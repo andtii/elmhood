@@ -42,6 +42,9 @@ import { outside, roadBed } from './road-bed.ts';
 import { tunnelCover } from './tunnel-cover.ts';
 import { gradeRoads, gradeRuns, heightsAlong } from './grade.ts';
 
+/** Towns that had their lamps before Lantmäteriet's sheds and garages came (Älmhult's key is ''): no lamp more or moved for one of those alone. */
+const LIT_BEFORE = new Set(['', 'dio']);
+
 const TERRAIN_STEP = 5; // metres between terrain samples
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -566,7 +569,7 @@ function streetLamps() {
   const KINDS = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
     'primary_link', 'secondary_link', 'tertiary_link']);
   // no street is lit for a shed or a garage of Lantmäteriet's alone (the region's towns were built before this was said)
-  const all = [...buildingsByTile.values()].flat().filter((b) => area.key || !isOutbuilding(b)).sort((p, q) => (p.id < q.id ? -1 : 1));
+  const all = [...buildingsByTile.values()].flat().filter((b) => !LIT_BEFORE.has(area.key) || !isOutbuilding(b)).sort((p, q) => (p.id < q.id ? -1 : 1));
   const C = 40, cellOf = (x: number, z: number) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
   const bcell = new Map<string, GenBuilding[]>();
   for (const bl of all) { const k = cellOf(bl.obb.cx, bl.obb.cz); if (!bcell.has(k)) bcell.set(k, []); bcell.get(k)!.push(bl); }

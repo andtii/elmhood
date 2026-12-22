@@ -8,7 +8,9 @@
     {"p":[4880.29,-8821.73],"names":[{"n":"Linnévägen","a":1.127},{"n":"Ågatan","a":-0.475}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm49467_-89204","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[4940.88,-8924.27,0.986]]}
+  ],
   "aprons": [],
   "dips": []
 }

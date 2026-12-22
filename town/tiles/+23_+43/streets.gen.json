@@ -31,7 +31,11 @@
     {"p":[5972.96,-10822.26],"names":[{"n":"Växjövägen","a":-2.638},{"n":"Hasselvägen","a":2.104}]}
   ],
   "things": [],
-  "bays": [],
+  "bays": [
+    {"id":"garage:lm57585_-107817","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5763.97,-10777.3,-2.254]]},
+    {"id":"garage:lm58503_-109292","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5844.57,-10925.62,2.135]]},
+    {"id":"garage:lm58523_-109260","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[5846.59,-10922.38,2.135]]}
+  ],
   "aprons": [],
   "dips": [
     [5980.07,-10823.97],

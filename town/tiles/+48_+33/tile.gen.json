@@ -21,7 +21,7 @@
   ],
   "rails": [],
   "buildings": [
-    {"id":"lm120987_-82617","kind":"service","footprint":[[12100,-8260.1],[12097.3,-8260.1],[12097.3,-8263.4],[12100,-8263.4]],"base":145.26,"ground":145.05,"height":6,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":1,"obb":{"cx":12098.65,"cz":-8261.75,"angle":1.5708,"len":3.3,"wid":2.7},"area":8.91},
+    {"id":"lm120987_-82617","kind":"service","footprint":[[12100,-8260.1],[12097.3,-8260.1],[12097.3,-8263.4],[12100,-8263.4]],"base":145.26,"ground":145.05,"height":2.6,"levels":1,"roof":{"shape":"flat","height":0},"heightSource":"default","rect":1,"obb":{"cx":12098.65,"cz":-8261.75,"angle":1.5708,"len":3.3,"wid":2.7},"area":8.91},
     {"id":"w376899997","kind":"yes","footprint":[[12093.88,-8277.86],[12096.82,-8277.92],[12096.89,-8274.79],[12093.94,-8274.73]],"base":145.67,"ground":145.19,"height":3.6,"levels":1,"roof":{"shape":"gabled","height":1,"ridge":1.5505},"heightSource":"default","rect":1,"obb":{"cx":12095.38,"cz":-8276.33,"angle":1.5505,"len":3.13,"wid":2.95},"area":9.22}
   ],
   "trees": [],
