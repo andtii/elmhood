@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MeshBuilder, NEIGHBOURS, PACKS, addBuilding, applyLooks, areaAt, buildingFacade, houseLook, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
+import { MeshBuilder, NEIGHBOURS, PACKS, addBuilding, applyLooks, areaAt, buildingFacade, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { almhultTileIds } from '../../../../tools/pipeline/src/town-tiles.ts';
 
 const ROOT = resolve(process.cwd(), '../..');
