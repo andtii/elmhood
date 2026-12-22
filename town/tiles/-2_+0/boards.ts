@@ -1,7 +1,7 @@
 // Boards with something painted on them (the island's road signs, direction boards): one texture with
 // every design once, one mesh of all the faces. Their backs and edges go into the furniture's mesh.
-import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { LocalFrame, frameBox, type MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { BufferGeometry, Color, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial } from 'three';
+import { LocalFrame, canvasPicture, frameBox, type MeshBuilder, type V3 } from '@elmhood/town-kit';
 
 export type Ctx = CanvasRenderingContext2D;
 /** A board: its size (m), and what is painted on it, in a box of w x h pixels. */
@@ -57,19 +57,20 @@ export class BoardSheet {
         const kinds = [...new Set(this.faces.map((f) => f.b))];
         let k = SHARP, at = pack(kinds, k);
         while (!at && k > 20) at = pack(kinds, k *= 0.95);
-        const c = document.createElement('canvas');
-        c.width = c.height = SHEET;
-        const g = c.getContext('2d');
-        if (!g || !at) return null;
-        for (const [i, b] of kinds.entries()) {
+        if (!at) return null;
+        const paint = (g: Ctx, i: number) => {
             g.save();
             g.translate(...at[i]);
-            b.paint(g, b.w * k, b.h * k);
+            kinds[i].paint(g, kinds[i].w * k, kinds[i].h * k);
             g.restore();
-            yield;
-        }
-        const tex = new CanvasTexture(c);
-        tex.colorSpace = SRGBColorSpace; tex.anisotropy = 8; tex.minFilter = LinearMipmapLinearFilter;
+        };
+        // the first time a board a part, on the canvas as it comes; all at once when the graphics card has lost it
+        const sheet: { g?: Ctx; done?: boolean } = {};
+        const tex = canvasPicture(SHEET, SHEET, (g) => { sheet.g = g; if (sheet.done) kinds.forEach((_, i) => paint(g, i)); }, 8);
+        if (!tex || !sheet.g) return null;
+        tex.minFilter = LinearMipmapLinearFilter;
+        for (const i of kinds.keys()) { paint(sheet.g, i); yield; }
+        sheet.done = true;
         const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
         for (const { b, p, n } of this.faces) {
             const [x, y] = at[kinds.indexOf(b)], o = pos.length / 3;
