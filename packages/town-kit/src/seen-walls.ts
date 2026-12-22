@@ -22,7 +22,8 @@ export type WallName = 'front' | 'front2' | 'left' | 'left2' | 'right' | 'right2
 
 /** An opening in a wall. Heights are over the ground in front of the house. */
 export type Opening = {
-  /** its middle, in metres from the wall's left corner as seen from outside; below 0: from its right one */
+  /** its middle, in metres from the wall's left corner as seen from outside (past its end: on the next piece of the same straight wall, where the
+   *  outline cuts it); below 0: from its right one */
   at: number;
   /** width and height (m) */
   w: number; h: number;
@@ -92,16 +93,29 @@ export function sidesSaid(b: GenBuilding): Map<number, NonNullable<NonNullable<G
   return out;
 }
 
+/** The piece of a wall that is `left` metres to the right of its left corner, and how far along that: many an outline cuts a straight wall in two,
+ *  where another building meets it, and a wall's name means the longest piece. */
+function pieceAt(walls: readonly Edge[], wall: Edge, left: number): [Edge, number] {
+  const n = walls.length;
+  for (let k = 0; left > wall.L && k < n; k++) {
+    const next = walls[(wall.i + (rightAtEnd(wall.w) ? 1 : n - 1)) % n]!;
+    if (next.w.n[0] * wall.w.n[0] + next.w.n[2] * wall.w.n[2] < 0.9995) break;
+    left -= wall.L; wall = next;
+  }
+  return [wall, left];
+}
+
 /** Where a house's openings are; none for one nobody has said them of. */
 export function placeOpenings(m: MeshBuilder, b: GenBuilding): Placed[] {
   if (!b.openings) return [];
-  const named = namedWalls(b, wallsOf(m, b)), foot = b.foot ?? 0;
+  const walls = wallsOf(m, b), named = namedWalls(b, walls), foot = b.foot ?? 0;
   return (Object.entries(b.openings) as [WallName, readonly Opening[]][]).flatMap(([name, list]) => {
-    const wall = named[name];
-    if (!wall) return [];
+    const whole = named[name];
+    if (!whole) return [];
     return list.flatMap((o): Placed[] => {
+      const [wall, left] = pieceAt(walls, whole, o.at < 0 ? whole.L + o.at : o.at);
       const step = o.kind === 'door' || o.kind === 'open' && !!o.back?.some((q) => q.kind === 'door');
-      const left = o.at < 0 ? wall.L + o.at : o.at, y = foot + (o.y ?? (step ? b.plinthSeen ?? 0.2 : o.kind === 'garage' || o.kind === 'gate' || o.kind === 'open' ? 0.02 : 0.95)), along = (l: number) => (rightAtEnd(wall.w) ? l : wall.L - l), p: Placed = { wall, a: along(left), y, o };
+      const y = foot + (o.y ?? (step ? b.plinthSeen ?? 0.2 : o.kind === 'garage' || o.kind === 'gate' || o.kind === 'open' ? 0.02 : 0.95)), along = (l: number) => (rightAtEnd(wall.w) ? l : wall.L - l), p: Placed = { wall, a: along(left), y, o };
       if (o.kind !== 'open') return [p];
       const deep = openDepth(b, p);
       return [p, ...(o.back ?? []).map((q): Placed => {
@@ -251,7 +265,7 @@ function addBattens(m: MeshBuilder, b: GenBuilding, placed: readonly Placed[], p
 /** The walls whose windows the shader leaves out: those with openings said, an empty list too. */
 export function blindWalls(b: GenBuilding, walls: readonly Edge[] = wallsOf(NOTHING, b)): Set<number> {
   if (!b.openings) return new Set();
-  const named = namedWalls(b, wallsOf(NOTHING, b)), said = new Set((Object.keys(b.openings) as WallName[]).flatMap((k) => named[k]?.i ?? []));
+  const named = namedWalls(b, wallsOf(NOTHING, b)), said = new Set([...(Object.keys(b.openings) as WallName[]).flatMap((k) => named[k]?.i ?? []), ...placeOpenings(NOTHING, b).map((p) => p.wall.i)]);
   return new Set(walls.filter((e) => said.has(e.i)).map((e) => e.i));
 }
 

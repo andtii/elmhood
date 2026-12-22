@@ -51,6 +51,18 @@ describe('a house as it was seen', () => {
         const [w] = placeOpenings(new MeshBuilder(), b), [x, , z] = w!.wall.w.at(w!.a, 0);
         expect([w!.wall.L, x, z].map((v) => Math.round(v * 10) / 10)).toEqual([11, 16, 13.8]);
     });
+    it('goes on past the end of a wall the outline cuts in two, whichever way the outline goes round', () => {
+        // the front, 10 m, is cut 6 m from its left corner: the left piece is the wall by its name
+        const cut: XZ[] = [[0, 0], [16, 0], [16, 15], [12, 15], [6, 15], [6, 10], [0, 10]];
+        for (const footprint of [cut, [...cut].reverse()]) {
+            const b = seen({ openings: { front: [{ at: 1, w: 0.9, h: 2, kind: 'door' }, { at: 7.5, w: 1.2, h: 1.1 }] } }, house({ footprint }));
+            expect(placeOpenings(new MeshBuilder(), b).map((p) => { const [x, , z] = p.wall.w.at(p.a, 0); return [p.wall.L, Math.round(x * 10) / 10, Math.round(z * 10) / 10]; })).toEqual([[6, 7, 15], [4, 13.5, 15]]);
+            // neither piece has made-up windows (where they meet, at x 12)
+            expect(draw(b).filter((q) => Math.round(q.style) === FacadeStyle.House && q.x === 12 && q.y < 9.5).map((q) => q.door)).toEqual([-2, -2]);
+        }
+        // round a corner is another wall: the opening stays where it was said, out of its own
+        expect(placeOpenings(new MeshBuilder(), seen({ openings: { front: [{ at: 12, w: 1, h: 1 }] } }))[0]!.wall.L).toBe(10);
+    });
     it('has its front door where it was seen: in the wall set back, unless another is said to be it', () => {
         const at = (b: GenBuilding) => { const d = frontDoor(b, buildingFacade(b)!)!; return [Math.round(d.x * 10) / 10, d.z, Math.round(d.nz)]; };
         expect(at(seen())).toEqual([5.2, 10, 1]);
