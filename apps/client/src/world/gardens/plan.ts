@@ -117,6 +117,21 @@ function towards(bearing: number, wall: { nx: number; nz: number }): { nx: numbe
     return [{ nx, nz }, { nx: -nz, nz: nx }, { nx: nz, nz: -nx }, { nx: -nx, nz: -nz }].reduce((p, q) => (q.nx * x + q.nz * z > p.nx * x + p.nz * z + 1e-6 ? q : p));
 }
 
+/** Two fences closer than this along one border are one too many (m). */
+const TWO = 1.2;
+/** Along a border only one stands: the seen garden's, else the one of the house with the smaller id. */
+function oneFence(gardens: readonly Garden[], seen: (g: Garden) => boolean) {
+    const all = gardens.flatMap((g) => g.fences.map((f) => { const [a, b] = f.pts, l = dist(a, b) || 1; return { g, f, seen: seen(g), l, ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 }; }));
+    for (const g of gardens) {
+        const mine = all.filter((q) => q.g === g);
+        g.fences = mine.flatMap((m) => {
+            // (one laid out along the street stays as it was seen)
+            const by = m.f.laid ? [] : all.filter((o) => o.g !== g && (o.seen === m.seen ? o.g.id < g.id : o.seen) && Math.hypot(o.x - m.x, o.z - m.z) < (o.l + m.l) / 2 + TWO && Math.abs(o.ux * m.ux + o.uz * m.uz) > 0.9);
+            return by.length ? openFences([m.f], (p) => by.some((o) => distToLine(p, o.f.pts) < TWO)) : [m.f];
+        });
+    }
+}
+
 /** Where a garden's mailbox stands: beside the last way out of it, as near the street as nobody walks or drives. */
 function mailbox(g: Garden, site: Site, sides: StreetSides, inWay: (p: XZ, r: number) => boolean): Omit<Thing, 'v'> | undefined {
     const s = g.strips[g.strips.length - 1], L = s ? dist(s.a, s.b) : 0;
@@ -324,6 +339,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         }
         out.push(g);
     }
+    oneFence(out, (g) => !!houses.find((o) => o.id === g.id)!.garden);
     waysOut(out, site, t.bounds);
     // a door that has no way straight out: a path round what stands there
     for (const g of out) {

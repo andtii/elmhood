@@ -56,6 +56,8 @@ function walk(site: Site, bounds: GenTile['bounds'], gardens: readonly Garden[],
     const line = (pts: readonly XZ[], r: number, k: 1 | 2, to = kind) => { for (let i = 0; i + 1 < pts.length; i++) stretch(pts[i]!, pts[i + 1]!, r, k, to); };
     for (const { it } of near.roads) line(it.pts, it.width / 2, 1, street);
     for (const s of goals ?? []) line([s.a, s.b], s.w / 2, 1, street);
+    // (no street within reach: nothing to look for)
+    if (!street.includes(1)) return null;
     for (const f of fences) line(f.pts, halfThick(f) + body, 1);
     for (const { it } of near.barriers) line(it.pts, halfThick(it) + body, 2);
     // (nobody is led over the railway)
