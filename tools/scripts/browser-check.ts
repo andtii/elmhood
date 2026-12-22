@@ -90,7 +90,7 @@ import { parseWorktreeInfo, portsFor, WORKTREE_FILE } from './lanes.ts';
 import { decodeLook } from '../../packages/protocol/src/look.ts';
 import { PROTOCOL_VERSION } from '../../packages/protocol/src/messages.ts';
 import { ORDER_HEADER, ORDERS_PATH, signOrder, signSave, type Order } from '../../packages/protocol/src/jointoken.ts';
-import { closingsOf, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
+import { closingsOf, WARN_FULL, type CrossingFile } from '../../packages/protocol/src/crossings.ts';
 import type { TrainCall } from '../../packages/protocol/src/trains.ts';
 import type { GamesSave } from '../../packages/protocol/src/games.ts';
 import { bikeRun, pickRuns, standBy, tileIdAt, twoFar, wallDist, type Run, type TileLike, type XZ } from './browser-targets.ts';
@@ -896,6 +896,8 @@ async function checkCrossing(a: P) {
         const first = await state();
         if (first.down !== 0 || first.red !== 0) throw new Error('it was closed before the train was near');
         const lit = await until('the red light', 70000, async () => { const s = await state(); return s.red > 0 && s; });
+        // how long the light is on before a barrier moves (the rule: WARN_FULL)
+        const warned = lit.next[0]![1]!;
         const shut = await until('the barriers to be down', 40000, async () => { const s = await state(); return s.down === 1 && s; });
         const early = shut.next[0]![2]!;
         // The server's cars know nothing of a test train and drive on: in the lane that leads to it, not in front of one. For a train
@@ -920,10 +922,16 @@ async function checkCrossing(a: P) {
         const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
         // (another train close behind makes it one longer closing, STAYS in crossings.ts; one after that leaves 12 s before a barrier moves)
         const open = await until('the barriers to go up', 180000, async () => { const s = await state(); return s.down === 0 && s.red === 0 && s; });
-        await keys.down('KeyW');
-        const over = await until('the player to walk on over it', 30000, async () => { const d = along((await state()).me); return d < c.line - 2 && { d }; }).finally(() => keys.up('KeyW'));
-        const ok = lit.down < 0.1 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open && !!over;
-        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}; they were down ${(early / 1000).toFixed(0)} s before the train, ${due} (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
+        // from the same spot again: a car may have pushed the player off the road meanwhile, and may do so on the way
+        let over = false;
+        for (let tries = 0; tries < 3 && !over; tries++) {
+            await place(a, spot(side * c.half / 2), yaw);
+            await keys.down('KeyW');
+            over = await until('the player to walk on over it', 8000, async () => along((await state()).me) < c.line - 2).catch(() => false).finally(() => keys.up('KeyW'));
+        }
+        if (!over) throw new Error('it opened, and the player did not get over it in three tries');
+        const ok = lit.down < 0.1 && warned > WARN_FULL / 2 && early > 5000 && at > c.line && at < c.line + 1.5 && Math.abs(off) < 1 && near.down === 1 && !!open;
+        report('crossing', ok, `Virdavägen's red light came on with the barriers ${lit.down < 0.1 ? 'still up' : 'ALREADY DOWN'}, ${(warned / 1000).toFixed(0)} s before they moved (over ${WARN_FULL / 2000}); they were down ${(early / 1000).toFixed(0)} s before the train, ${due} (${(near.v * 3.6).toFixed(0)} km/h); walking at one, the player stopped ${(at - c.line).toFixed(2)} m before it (must be 0..1.5), ${Math.abs(off).toFixed(2)} m from the middle of the lane (under 1); it opened after the train and the player walked over`);
     } catch (e) {
         await keys.up('KeyW').catch(() => {});
         report('crossing', false, (e as Error).message);
