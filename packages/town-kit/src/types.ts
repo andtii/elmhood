@@ -1,5 +1,6 @@
 // Shapes of the generated data in town/tiles/<id>/tile.gen.json (written by tools/pipeline).
 import type { Openings } from './seen-walls.ts';
+import type { HomeYard } from './villa-yards.ts';
 import type { SeenGarden } from './looks-garden.ts';
 
 export type XZ = [number, number];
@@ -47,6 +48,8 @@ export type GenBuilding = {
   foot?: number; plinthSeen?: number;
   /** from the tile's looks.ts: what stands between the house and the street (looks-garden.ts) */
   garden?: SeenGarden;
+  /** what stands round the garden of a house nobody has looked at (villa-yards.ts) */
+  yard?: HomeYard;
 };
 
 export type GenTile = {

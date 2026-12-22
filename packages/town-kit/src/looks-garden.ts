@@ -3,11 +3,15 @@
 
 export type Paving = 'asphalt' | 'gravel' | 'slabs' | 'blocks';
 
-/** A stretch along the street, `m` metres long. Heights in metres. */
-export type Stretch = { m: number } & (
+/** What stands along a street. Heights in metres. */
+export type Edging =
   | { hedge: number }
   /** `rails`: of a few boards lying, open between them; `behind`: a hedge so high right behind it */
-  | { fence: number; colour?: string; rails?: true; behind?: number } | { wall: number; colour?: string; behind?: number } | { stones: number; behind?: number } | { shrubs: number }
+  | { fence: number; colour?: string; rails?: true; behind?: number } | { wall: number; colour?: string; behind?: number } | { stones: number; behind?: number } | { shrubs: number };
+
+/** A stretch along the street, `m` metres long. */
+export type Stretch = { m: number } & (
+  | Edging
   /** flowers at the street's edge */
   | { bed: number }
   /** paved from the street to the house, or `deep` metres in: a drive, a forecourt. It lies before the garage door when there is one to lie before */

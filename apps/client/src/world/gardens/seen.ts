@@ -1,6 +1,6 @@
 // The garden before a house as it was seen (looks.ts `garden`, town-kit's looks-garden.ts): what runs along the street and the plot's
 // sides, what is paved and from where to where, and what stands there. plan.ts makes nothing up in front of such a house. Pure, tested.
-import type { Boundary, GenBuilding, Paving, Plant, PlantKind, Stretch, XZ } from '@elmhood/town-kit';
+import type { Boundary, Edging, GenBuilding, Paving, Plant, PlantKind, Stretch, XZ } from '@elmhood/town-kit';
 import { halfThick, type StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import type { Site } from '../site.ts';
@@ -78,8 +78,18 @@ function thing(kind: PlantKind, p: XZ, yaw: number, v: number, high?: number): T
 }
 
 /** The barrier a stretch or a side is; null when it is none that is drawn as one. */
-const barrier = (s: Boundary | Stretch): Omit<GardenFence, 'pts' | 'v'> | null =>
+export const barrier = (s: Boundary | Edging | Stretch): Omit<GardenFence, 'pts' | 'v'> | null =>
     'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.rails && 'rails' } : 'wall' in s ? { kind: 'wall', h: s.wall, colour: s.colour } : null;
+
+/** How far apart things in a row stand, for each metre they are high (flowers: whatever they are). */
+const GAP = { stone: 1.25, bush: 1 };
+/** How far behind the edge a hedge behind stands (m). */
+export const behindOf = (s: Edging) => ('stones' in s ? s.stones * 1.2 : 0.35);
+/** Stones, bushes or flowers in a row from `a0` to `a1` (m); `at`: where each stands, `k` its own chance. */
+export function rowOf(kind: 'stone' | 'bush' | 'flowers', a0: number, a1: number, high: number, at: (a: number, k: number) => XZ, yaw: number, r: (salt: string) => number): Thing[] {
+    const n = Math.max(1, Math.round((a1 - a0) / (kind === 'flowers' ? 1.3 : GAP[kind] * high)));
+    return Array.from({ length: n }, (_, i) => { const a = a0 + ((a1 - a0) * (i + 0.5)) / n, k = r(`${kind}${a.toFixed(1)}`); return thing(kind, at(a, k), yaw + (kind === 'stone' ? 6 * k : 0), k, (kind === 'flowers' ? Math.min(high, 0.36) : high) * (0.8 + 0.35 * k)); });
+}
 
 /** So wide is each lane of a paved forecourt at most: a wide strip in one doesn't follow the ground (m). */
 const LANE = 2.6;
@@ -94,10 +104,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
     const strip = (p: XZ, q: XZ, w: number, kind: Strip['kind'], paving: Paving) => { if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.3) out.strips.push({ a: p, b: q, w, kind, v: 0, paving, laid: true }); };
     /** So far in from the street's edge at `a`, and farther where its pavement is in the way of something `r` deep each way. */
     const behind = (a: number, back: number, r: number): XZ => { while (back < 4 && sides.into(...f.at(a, way!.out(a) - back), r)) back += 0.2; return f.at(a, way!.out(a) - back); };
-    const row = (kind: 'stone' | 'bush' | 'flowers', a0: number, a1: number, gap: number, high: number, back: number) => {
-        const n = Math.max(1, Math.round((a1 - a0) / gap));
-        for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / n, k = r(`${kind}${a.toFixed(1)}`); out.things.push(thing(kind, behind(a, back + 0.15 * k, high / 2), yaw + (kind === 'stone' ? 6 * k : 0), k, (kind === 'flowers' ? Math.min(high, 0.36) : high) * (0.8 + 0.35 * k))); }
-    };
+    const row = (kind: 'stone' | 'bush' | 'flowers', a0: number, a1: number, high: number, back: number) => out.things.push(...rowOf(kind, a0, a1, high, (a, k) => behind(a, back + 0.15 * k, high / 2), yaw, r));
     // a door in a side wall: one goes a step out of it, then along the house
     const beside = door.nx * f.nx + door.nz * f.nz < 0.7, step: XZ = beside ? [door.x + door.nx * 1.2, door.z + door.nz * 1.2] : [door.x, door.z];
     const dA = f.a(step), dO = f.o(step), lanes: { a: number; o0: number; o1: number }[] = [];
@@ -112,11 +119,11 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
             for (let i = 0; i < n; i++) out.fences.push({ ...line, laid: true, v: r('fv'), pts: [at(a0 + ((a1 - a0) * i) / n), at(a0 + ((a1 - a0) * (i + 1)) / n)] });
         };
         if (line) along(line, 0);
-        if ('behind' in it && it.behind) along({ kind: 'hedge', h: it.behind }, 'stones' in it ? it.stones * 1.2 : 0.35);
+        if ('behind' in it && it.behind) along({ kind: 'hedge', h: it.behind }, behindOf(it));
         if (line) continue;
-        if ('stones' in it) row('stone', a0, a1, it.stones * 1.25, it.stones, it.stones * 0.6);
-        else if ('shrubs' in it) row('bush', a0, a1, it.shrubs * 1.0, it.shrubs, it.shrubs * 0.6);
-        else if ('bed' in it) row('flowers', a0, a1, 1.3, it.bed, 0.45);
+        if ('stones' in it) row('stone', a0, a1, it.stones, it.stones * 0.6);
+        else if ('shrubs' in it) row('bush', a0, a1, it.shrubs, it.shrubs * 0.6);
+        else if ('bed' in it) row('flowers', a0, a1, it.bed, 0.45);
         else if ('drive' in it) {
             const n = Math.ceil((a1 - a0) / LANE), w = (a1 - a0) / n;
             for (let i = 0; i < n; i++) {
@@ -150,7 +157,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
 }
 
 /** The said fence along a plot's side: `edge` from corner to corner, led on to the street where it was cut at its verge. */
-export function sideFence(s: Boundary | undefined, v: number): Omit<GardenFence, 'pts'> | null {
+export function sideFence(s: Boundary | Edging | undefined, v: number): Omit<GardenFence, 'pts'> | null {
     const line = s && barrier(s);
     return line ? { ...line, v } : null;
 }

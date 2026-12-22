@@ -30,7 +30,7 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { flag, opt } from './args.ts';
-import { TRAITS, alike, family, type Alike } from './alike.ts';
+import { TRAITS, alike, family, gardenTraits, yardTraits, type Alike } from './alike.ts';
 import { streetsLeft, type Home, type StreetLeft } from './streetsLeft.ts';
 import { housesWithPlaces } from './midblocks.ts';
 import { KINDS, Plan, Raster, SURFACE, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
@@ -169,8 +169,8 @@ function printAlike(ids: readonly string[]) {
         for (const b of t.buildings) {
             if (!isVilla(b) || hand.has(b.id)) continue;
             const l = looks?.[b.id.split('~')[0]!], k = houseLook(b), at = { x: b.obb.cx, z: b.obb.cz, row: b.row };
-            if (l) seen.push({ ...at, traits: { roof: l.roof && family(l.roof, true), wall: l.wall && family(l.wall), make: l.walls, porch: l.porch, windows: l.windows, garage: l.garage === undefined ? undefined : l.garage ? 'yes' : 'no' } });
-            else if (!b.row) made.push({ ...at, traits: { roof: family(`#${k.roof.getHexString()}`, true), wall: family(`#${k.wall.getHexString()}`), make: b.walls, porch: b.porch, windows: b.windows, garage: b.garageDoor ? 'yes' : 'no' } });
+            if (l) seen.push({ ...at, traits: { roof: l.roof && family(l.roof, true), wall: l.wall && family(l.wall), make: l.walls, porch: l.porch, windows: l.windows, garage: l.garage === undefined ? undefined : l.garage ? 'yes' : 'no', ...(l.garden && gardenTraits(l.garden)) } });
+            else if (!b.row) made.push({ ...at, traits: { roof: family(`#${k.roof.getHexString()}`, true), wall: family(`#${k.wall.getHexString()}`), make: b.walls, porch: b.porch, windows: b.windows, garage: b.garageDoor ? 'yes' : 'no', ...yardTraits(b) } });
         }
     }
     const pc = (v: number) => `${Math.round(v * 100)} %`, [a, b] = [alike(seen), alike(made)];

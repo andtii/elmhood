@@ -2,10 +2,27 @@
 // sets its HABIT and its shares by. Colours are compared by family, as nobody sees the same shade twice. Pure;
 // `pnpm audit:town --alike` prints it.
 
+import type { GenBuilding, SeenGarden } from '../../packages/town-kit/src/index.ts';
+
 /** A home's traits; what nobody has said of a seen one is left out. */
-export type Traits = { roof?: string; wall?: string; make?: string; porch?: string; windows?: string; garage?: string };
+export type Traits = { roof?: string; wall?: string; make?: string; porch?: string; windows?: string; garage?: string; street?: string; sides?: string; drive?: string };
 export type Alike = { x: number; z: number; row?: string; traits: Traits };
-export const TRAITS = ['roof', 'wall', 'make', 'porch', 'windows', 'garage'] as const;
+export const TRAITS = ['roof', 'wall', 'make', 'porch', 'windows', 'garage', 'street', 'sides', 'drive'] as const;
+
+
+const LINES = ['hedge', 'fence', 'wall', 'stones', 'shrubs', 'bed'] as const;
+const kind = (s: object | undefined) => LINES.find((k) => s && k in s) ?? 'open';
+/** What a seen garden has: the most of what runs along the street (drives and paths apart), what a side of it has, and what its drive is laid with. */
+export function gardenTraits(g: SeenGarden): Pick<Traits, 'street' | 'sides' | 'drive'> {
+  const along = new Map<string, number>();
+  for (const s of g.street ?? []) if (!('drive' in s) && !('path' in s)) along.set(kind(s), (along.get(kind(s)) ?? 0) + s.m);
+  const drive = g.street?.find((s) => 'drive' in s);
+  return { street: [...along].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'open', sides: [kind(g.left), kind(g.right)].sort((a) => (a === 'open' ? 1 : -1))[0], drive: drive && 'drive' in drive ? drive.drive : 'none' };
+}
+
+/** The same of a made-up one (villa-yards.ts). */
+export const yardTraits = (b: Pick<GenBuilding, 'yard' | 'garageDoor' | 'carport'>): ReturnType<typeof gardenTraits> =>
+  ({ street: kind(b.yard?.street), sides: kind(b.yard?.sides), drive: b.yard && (b.yard.drive || b.garageDoor || b.carport) ? b.yard.paving : 'none' });
 
 /** A colour's family by eye, of a wall or (`roof`) a roof. */
 export function family(hex: string, roof = false): string {

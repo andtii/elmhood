@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
+import { STREET, isHouse, refineBuildings, type GenTile, type XZ } from '@elmhood/town-kit';
 import { between, FORECOURT, planGardens, WITH_FORECOURT } from './plan.ts';
 import { thingModel } from './models.ts';
 import { siteOf, TRACK_CLEAR } from '../site.ts';
@@ -119,6 +119,20 @@ describe('gardens', () => {
         console.log(`trampolines: ${n}, the way to each ${(ms / n).toFixed(1)} ms`);
         expect(shut).toEqual([]);
         expect(n).toBeGreaterThan(500);
+    });
+    it('along the street stands what villa-yards.ts says, about as often as it was seen, and stones and bushes stand in rows', () => {
+        const homes = tiles.flatMap((t) => t.buildings.filter((b) => b.yard)), n = new Map<string, number>(), sum = STREET.reduce((s, [, w]) => s + w, 0);
+        for (const b of homes) { const k = STREET.find(([k]) => b.yard!.street && k in b.yard!.street)?.[0] ?? 'open'; n.set(k, (n.get(k) ?? 0) + 1); }
+        for (const [k, w] of STREET) expect(Math.abs((n.get(k) ?? 0) / homes.length - w / sum), k).toBeLessThan(0.03);
+        const at = new Map(homes.map((b) => [b.id, b.yard!])), all = gardens.flat();
+        for (const g of all) if (g.things.some((x) => x.kind === 'stone')) expect(at.get(g.id)?.street, g.id).toHaveProperty('stones');
+        expect(all.filter((g) => g.things.filter((x) => x.kind === 'stone').length > 5).length).toBeGreaterThan(100);
+    });
+    it("what a seen garden says of its sides is drawn, and nothing of the neighbour's beside it", () => {
+        const i = gardens.findIndex((g) => g.length > 12), t = tiles[i]!, bare = (side?: { hedge: number }) => planGardens({ ...t, buildings: t.buildings.map((b) => ({ ...b, yard: { ...b.yard!, sides: { hedge: 1.5 } }, garden: b.id === t.buildings[0]!.id ? undefined : { left: side, right: side } })) });
+        const sum = (l: ReturnType<typeof bare>) => l.reduce((s, g) => s + g.fences.filter((f) => f.h === 1.2).length, 0);
+        expect(sum(bare())).toBe(0);
+        expect(sum(bare({ hedge: 1.2 }))).toBeGreaterThan(5);
     });
     it('a hand-made building has none', () => {
         const i = gardens.findIndex((g) => g.length > 3), id = gardens[i][0].id;

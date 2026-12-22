@@ -184,7 +184,7 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car'>, (g: Geo, v: number) => v
     /** a boulder a metre high */
     stone(g, v) {
         const r = rng(v * 1e6), c = hex('#8b8983').offsetHSL(0, 0, (r() - 0.5) * 0.1);
-        g.blob([0, 0.35, 0], [0.75, 0.62, 0.6], 1, 0.22, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
+        g.blob([0, 0.35, 0], [0.85, 0.7, 0.68], 0, 0.2, r, (ny) => dim(c, 0.65 + 0.35 * (ny + 1) / 2));
     },
     mailboxes(g) {
         g.box([-1.2, 0.85, -0.05], [1.2, 0.95, 0.05], WOOD);

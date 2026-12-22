@@ -8,6 +8,7 @@ import { Color } from 'three';
 import type { GenBuilding, XZ } from './types.ts';
 import { chance, houseLook, isHouse, lookId, weighted, type HouseType } from './house-look.ts';
 import { parseColour } from './palette.ts';
+import { yardOf } from './villa-yards.ts';
 import { hashString } from '../../protocol/src/hash.ts';
 import { TILE_SIZE } from '../../protocol/src/grid.ts';
 
@@ -169,6 +170,7 @@ export function villaAreas(list: GenBuilding[], skip: (id: string) => boolean, o
       if (copies < best) { best = copies; kept = now; }
     }
     Object.assign(b, kept);
+    b.yard = yardOf(era, id);
     done.push(b);
   }
 }

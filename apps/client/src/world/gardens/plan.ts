@@ -7,7 +7,7 @@ import { distToLine } from '../nature/clearings.ts';
 import { siteOf, TRACK_CLEAR, type Site } from '../site.ts';
 import { waysOut } from './ways.ts';
 import { openFences, wayIn } from './wayIn.ts';
-import { frontOf, planSeen, sideFence } from './seen.ts';
+import { behindOf, frontOf, planSeen, rowOf, sideFence } from './seen.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -22,6 +22,9 @@ export type GardenFence = { kind: 'hedge' | 'fence' | 'wall'; h: number; v: numb
 /** A strip of paving from a to b. */
 export type Strip = { a: XZ; b: XZ; w: number; kind: 'path' | 'drive'; v: number; /** what it is laid with, as seen; else `v` decides */ paving?: Paving; /** it goes all the way to the street already (seen.ts) */ laid?: boolean };
 export type Garden = { id: string; plot: XZ[]; fences: GardenFence[]; strips: Strip[]; things: Thing[] };
+
+/** What stands along an edge of the plot: a `line`, or a `row` of things so `high`, half as wide as `thick`, `o` metres in. */
+type Along = { thick: number; o: number; line?: Omit<GardenFence, 'pts'>; row?: 'stone' | 'bush'; high?: number };
 
 type Line = { x: number; z: number; nx: number; nz: number; tag: string };
 
@@ -196,7 +199,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
         else if (open) g.strips.push(step);
         const garage = !own && t.buildings.find((o) => small(o) && o.kind !== 'shed' && o.area > 12 && inPlot(o.obb.cx, o.obb.cz));
         const spot = own?.port ? [{ x: own.at[0] - door.nx * 2.8, z: own.at[1] - door.nz * 2.8, r: 2.6 }] : [];
-        if (!said && to && (own || r('drive') < 0.75)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
+        if (!said && to && (own || b.yard?.drive)) for (const s of r('driveside') < 0.5 ? [-1, 1] : [1, -1]) {
             const a = s > 0 ? a1 + 2.1 : a0 - 2.1;
             const wide = own?.w ?? 2.8;
             let start = own?.at ?? P(a, o1 - 3), end: XZ | null;
@@ -207,7 +210,7 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             }
             end = inPlot(start[0], start[1]) ? ahead(start, nx, nz, 22) : null;
             if (!end || dist(start, end) < (own ? 1 : 4.5) || !clear(start, end, wide - 0.2) || !own && gates.some((q) => dist(q.p, end!) < 2.4)) { if (garage || own) break; continue; }
-            g.strips.push({ a: start, b: end, w: wide, kind: 'drive', v: r('paving') });
+            g.strips.push({ a: start, b: end, w: wide, kind: 'drive', v: r('paving'), paving: b.yard?.paving });
             gates.push({ p: end, w: wide / 2 + 0.6 });
             if (dist(start, end) > 5.6 && r('car') < 0.5) {
                 const k = 2.9 + Math.min(1.2, dist(start, end) - 5.6) * r('carat');
@@ -229,25 +232,38 @@ export function planGardens(t: GenTile, skip: (id: string) => boolean = () => fa
             if (o < o0 && Math.abs(a) < (a1 - a0) / 2 + 2) return style;
             return sideFence(a < 0 ? seen!.left : seen!.right, r('fv'));
         };
-        const st = r('fence');
-        const style: Omit<GardenFence, 'pts'> | null = st < 0.4 ? { kind: 'hedge', h: 1 + 0.6 * r('high'), v: r('fv') } : st < 0.68 ? { kind: 'fence', h: 0.9 + 0.2 * r('high'), v: r('fv') } : st < 0.74 ? { kind: 'wall', h: 0.55, v: r('fv') } : null;
+        const style = sideFence(b.yard?.sides, r('fv')), edging = seen ? undefined : b.yard?.street;
+        /** What stands along the street, from the outermost in: a fence, hedge or wall, or stones or bushes in a row, `o` metres in. */
+        const toStreet: Along[] = [];
+        if (edging) {
+            const line = sideFence(edging, r('fv'));
+            toStreet.push(line ? { line, thick: halfThick(line), o: 0 } : 'stones' in edging ? { row: 'stone', high: edging.stones, thick: edging.stones * 0.6, o: 0 } : { row: 'bush', high: 'shrubs' in edging ? edging.shrubs : 1, thick: 0.5, o: 0 });
+            if ('behind' in edging && edging.behind) { const hedge = { kind: 'hedge' as const, h: edging.behind, v: r('fv') }; toStreet.push({ line: hedge, thick: halfThick(hedge), o: behindOf(edging) }); }
+        }
         for (let i = 0; i < ring.length; i++) {
             const tag = tags[i], other = houses.find((o) => o.id === tag), p = ring[i], q = ring[(i + 1) % ring.length];
-            const line = seen ? seenLine(tag, p, q) : style;
-            if (!line) continue;
-            if (!seen && other && other.id < b.id && chance(other.id, 'fence') < 0.74) continue; // the neighbour's
-            const L = dist(p, q), thick = halfThick(line);
+            if (!seen && other && (other.garden ? other.garden.left || other.garden.right : other.id < b.id && other.yard?.sides)) continue; // the neighbour's
+            const side = seen ? seenLine(tag, p, q) : style, L = dist(p, q);
             if (L < 2) continue;
-            const ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L, n = Math.max(1, Math.round(L / 0.5));
-            const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], s = mx * -uz + mz * ux > 0 ? -1 : 1; // inwards
-            const at = (k: number): XZ => [p[0] + ux * L * k - uz * s * 0.35, p[1] + uz * L * k + ux * s * 0.35];
-            // (the cheapest questions first)
-            const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w) && !near.atPoint(x, z, 0.7) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6) && !pavements.into(x, z, thick)
-                && !MARGIN.some(([dx, dz]) => near.inHouse(x + dx, z + dz)) && !near.onArea(x, z);
-            let run: XZ[] = [];
-            const flush = () => { if (run.length > 7) g.fences.push({ ...line, pts: [run[0], run[run.length - 1]] }); run = []; };
-            for (let k = 0; k <= n; k++) { const x = at(k / n); if (ok(x)) run.push(x); else flush(); }
-            flush();
+            for (const { line, row, high, thick, o } of !seen && (tag === 'street' || tag === 'front') ? toStreet : side ? [{ line: side, thick: halfThick(side), o: 0 } as Along] : []) {
+                const ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L, n = Math.max(1, Math.round(L / 0.5));
+                const mx = (p[0] + q[0]) / 2 - c[0], mz = (p[1] + q[1]) / 2 - c[1], s = mx * -uz + mz * ux > 0 ? -1 : 1; // inwards
+                const at = (k: number): XZ => [p[0] + ux * L * k - uz * s * (0.35 + o), p[1] + uz * L * k + ux * s * (0.35 + o)];
+                // (the cheapest questions first)
+                const ok = ([x, z]: XZ) => !gates.some((y) => dist(y.p, [x, z]) < y.w + o * 0.3) && !near.atPoint(x, z, 0.7) && inRing(ring, x, z) && !near.atBarrier(x, z, 1.5) && !near.onRoad(x, z, 0.6) && !pavements.into(x, z, thick)
+                    && !MARGIN.some(([dx, dz]) => near.inHouse(x + dx, z + dz)) && !near.onArea(x, z);
+                let run: XZ[] = [];
+                const flush = () => {
+                    if (run.length > 7) {
+                        const a = run[0], e = run[run.length - 1], l = dist(a, e);
+                        if (row) g.things.push(...rowOf(row, 0, l, high!, (d) => [a[0] + ((e[0] - a[0]) * d) / l, a[1] + ((e[1] - a[1]) * d) / l], 0, (salt) => r(`${i} ${salt}`)));
+                        else g.fences.push({ ...line!, pts: [a, e] });
+                    }
+                    run = [];
+                };
+                for (let k = 0; k <= n; k++) { const x = at(k / n); if (ok(x)) run.push(x); else flush(); }
+                flush();
+            }
         }
 
         // the things in it
