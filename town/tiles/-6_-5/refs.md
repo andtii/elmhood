@@ -38,6 +38,8 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
   - **473** a glazed room with red boards at its south end, a striped awning, an open carport with a flat roof; a tall hedge.
   - **476** two windows of three panes, a balcony over a recess in its north gable, a low wall of grey stone, a path and a drive of red-brown blocks, two thujas on bare trunks.
   - **475** its garage behind it: grey boards, open in front with panes in a wall further in.
+  - **468** three gables in dark brown boards stepping back from the turning place: the garage, a middle part, the house with its white door; dark awnings, a dark red-brown brick wall
+    round a raised lawn.
   - **469** the door in the side by the garage, a wide window of three panes, a wall of light brick with a pier at each side of the drive, a brown slatted screen.
   - **471** the front door a metre in, small square windows in pairs, two chimneys; hedges with a path of dark slabs between them, a big clipped bush at each side of it.
   - **474** a garage in black boards, a wide window with black frames, four panes together in its south gable; a wall of round stones with a hedge on it.
@@ -72,7 +74,8 @@ Lantmäteriet's laser data (`heightSource` `laser`, `docs/design/lm-houses.md`).
 - Railings at steps, striped awnings (one colour here), dishes and vents aren't drawn.
 - **467**: a flat garage in black boards with a white door at its north end isn't in the map and isn't drawn; its edges are black but its window frames white in life
   (one colour here).
-- **468**: its front door is in the third wall back from the street, which has no name yet: only its colours are as seen, its openings and garden aren't in.
+- **468**: the light concrete blocks of its drive end in asphalt in life; asphalt here. Its outline is stepped too
+  oddly for the generator to give it three gables, so the window pair high in the main one isn't drawn. Its south and back sides weren't seen.
 - **469**: the part towards the street has a gable here, since it stands out from the outline; in life it seemed to have its eaves there.
 - **471**: the left half of its front is black boards over a metre of brick, the rest brick: all brick here. **470**: the piers of brick at its corners aren't drawn.
 - **472** and **476**: the balcony lies over the recess in life, level with the gable; here it stands out 0.6 m, since a recess can't go up past the eaves. …472's garage stands
