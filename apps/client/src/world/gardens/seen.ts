@@ -83,7 +83,7 @@ export function plant(kind: PlantKind, p: XZ, yaw: number, v: number, high?: num
 
 /** The barrier a stretch or a side is; null when it is none that is drawn as one. */
 export const barrier = (s: Boundary | Edging | Stretch): Omit<GardenFence, 'pts' | 'v'> | null =>
-    'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.iron ? 'iron' : s.mesh ? 'net' : s.rails && 'rails', ...(s.on && { on: s.on }), ...(s.pillars && { pillars: s.pillars }) } : 'wall' in s ? { kind: 'wall', h: s.wall, colour: s.colour } : null;
+    'hedge' in s ? { kind: 'hedge', h: s.hedge } : 'fence' in s ? { kind: 'fence', h: s.fence, colour: s.colour, type: s.iron ? 'iron' : s.mesh ? 'net' : s.rails ? 'rails' : s.boards && 'boards', ...(s.on && { on: s.on }), ...(s.pillars && { pillars: s.pillars }) } : 'wall' in s ? { kind: 'wall', h: s.wall, colour: s.colour } : null;
 
 /** How far apart things in a row stand, for each metre they are high (flowers: whatever they are). */
 const GAP = { stone: 1.25, bush: 1 };
@@ -194,7 +194,7 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         } else if ('open' in it) gaps.push({ a0, a1 });
         if ('gate' in it && it.gate) gateAt(a0, a1, it.gate, 'drive' in it);
     }
-    const screens = (seen.screens ?? []).map((s) => ({ line: barrier(s), pts: [f.at(...s.from), f.at(...s.to)] as [XZ, XZ] }));
+    const screens = (seen.screens ?? []).map((s) => ({ line: barrier('fence' in s && !s.rails && !s.iron && !s.mesh ? { ...s, boards: true } : s), pts: [f.at(...s.from), f.at(...s.to)] as [XZ, XZ] }));
     for (const d of seen.decks ?? []) { const deck = layDeck(d, f, near, screens.map((s) => s.pts)); if (deck) out.decks.push(deck); }
     for (const { line, pts } of screens) if (line && Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) > 0.3) {
         const on = out.decks.find((d) => pts.every((p) => onDeck(d, p, 0.1)));
