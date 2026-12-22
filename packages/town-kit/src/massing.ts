@@ -14,7 +14,7 @@ import { addVillaParts, driveWing } from './villa-parts.ts';
 import { cutWindows, type Bare } from './cut-windows.ts';
 import { TROLLEYS } from './trolley-sheds.ts';
 import { PLASTIC, trolleyShelter } from './parts/car-park.ts';
-import { addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extras.ts';
+import { addBalconies, addBalcony, addCarport, addOpenWing, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
 import { facadeCode, withCode } from './seen-facade.ts';
@@ -346,6 +346,7 @@ export function addBuilding(m: MeshBuilder, b: GenBuilding, opts: BuildingOption
   /** chimney, dormers, downpipes (on the roof's `parts`), and the steps and porch at the door */
   const things = (parts: RoofPart[] | null) => { if (!details || !house || !fac) return; addVillaParts(m, details.solid, b, house, fac, details.site); addSeenWalls(m, details.solid, b, house, parts, fac.style);
     const front = b.balconyColour || b.carport ? frontDoor(b, fac) : null;
+    if (b.balconies) addBalconies(m, details.solid, b, house, parts, fac);
     if (front) { addBalcony(m, b, house, parts, fac, front); addCarport(m, details.solid, b, house, front, details.site ?? {}); }
     addHouseDetails(m, details.solid, b, house, parts, bare ? { ...fac, doorEdge: -1 } : fac, details.site); };
   const addPitched = (parts: RoofPart[]) => {

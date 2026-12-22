@@ -1,5 +1,5 @@
 // Shapes of the generated data in town/tiles/<id>/tile.gen.json (written by tools/pipeline).
-import type { Openings } from './seen-walls.ts';
+import type { Openings, WallName } from './seen-walls.ts';
 import type { HomeYard } from './villa-yards.ts';
 import type { SeenGarden } from './looks-garden.ts';
 import type { HomeLook } from './tile-looks.ts';
@@ -47,7 +47,7 @@ export type GenBuilding = {
   garageDoors?: 1 | 2 | 'wide'; carport?: 'left' | 'right' | 'wing'; upperColour?: string; /** they begin so high over the ground in front (m) */ upperFrom?: number;
   /** from the tile's looks.ts: solar panels, so many beside each other and above each other, and where */
   solar?: SeenSolar;
-  roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string;
+  roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string; balconies?: readonly SeenBalcony[];
   /** from the tile's looks.ts: the openings of the walls that were seen (seen-walls.ts), battens on the walls and a board along the
    *  eaves in these colours, and the end of the house that has a flat roof, `w` m of it */
   openings?: Openings; battens?: string; band?: string; flatEnd?: { side: 'left' | 'right'; w: number };
@@ -66,6 +66,12 @@ export type SeenDormer = {
    *  from that gable in. And what this one is (as the line's `dormer` left out, or a gabled one) */
   side?: 'left' | 'right' | 'back'; kind?: 'gabled' | 'frontis' | 'shed';
 };
+
+/** A balcony as it was seen (looks.ts): on which wall (the front left out), its middle from that wall's left corner (as an opening's; the wall's middle
+ *  left out), its width (3 m), its floor over the ground in front (the upper storey's left out) and how far it stands out (1.3 m), in metres; its
+ *  railing's colour, with upright bars or whole panels; and on posts to the ground. It has a glazed door out to it unless `openings` says what is
+ *  in that wall. */
+export type SeenBalcony = { wall?: WallName; at?: number; w?: number; y?: number; deep?: number; colour: string; bars?: boolean; posts?: boolean };
 
 /** Solar panels in one slope of the main roof as they were seen (looks.ts): `cols` beside each other (each 1.05 m wide) and `rows` of them up the
  *  slope (1.75 m each; 2). `side`: the slope as `roofWindowSide` says it. `at`: the field's middle, metres from the front's left corner, or
