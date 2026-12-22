@@ -4,7 +4,7 @@ import { useTableRoom } from '../games/table/lazy.ts';
 import { bad, badFrame } from './session.ts';
 
 export const Hall = component(ctx => {
-    const view = useTableRoom(() => import('./room.ts'), () => { bad.error = "Hallen kunde inte laddas"; });
+    const view = useTableRoom(() => import('./room.ts'), message => { bad.error = message; }, 'Hallen kunde inte laddas');
     ctx.onUnmounted(() => view(null));
     useTimedFrame('badminton', (_, dt) => {
         const v = badFrame(performance.now());
