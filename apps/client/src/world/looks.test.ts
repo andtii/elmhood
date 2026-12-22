@@ -32,6 +32,25 @@ describe('looks', () => {
         expect(r.type).toBe('low');
         expect(r.style).not.toBe(houseLook(applyLooks([house()], { w1: { wall: '#e3dccb', walls: 'wood', type: 'low' } })[0]).style);
     });
+    it('a measured house seen with a broken roof has one storey under it, its ridge where it was measured', () => {
+        // Södra Parkgatan's w552873184: the laser laid a low gable on the roof's upper half
+        const b = house({ heightSource: 'laser', height: 6.46, levels: 2, roof: { shape: 'gabled', height: 2.2 }, obb: { cx: 6, cz: 4, angle: 0, len: 13.8, wid: 11.6 } });
+        const seen = (l: object, of = b) => refineBuildings(applyLooks([of], { w1: { wall: '#b9603c', roofShape: 'gambrel', ...l } }))[0]!;
+        const v = seen({ type: 'attic' });
+        expect([v.height, v.roof.height, v.roof.shape, v.levels, houseType(v)]).toEqual([3.4, 5.26, 'gambrel', 1, 'attic']);
+        // a low one: never more wall than roof; its own height, where a line says so; a garage too
+        const low = seen({ type: 'attic' }, { ...b, height: 4.33, roof: { shape: 'gabled', height: 1.6 } });
+        expect(low.height).toBeCloseTo(2.97, 1);
+        expect(low.height + low.roof.height).toBeCloseTo(5.93, 5);
+        const told = seen({ type: 'attic', roofHeight: 4.8 });
+        expect([told.height, told.roof.height]).toEqual([3.86, 4.8]);
+        expect(seen({ plain: true }, { ...b, kind: 'garage', height: 3.07 }).height).toBeCloseTo(2.64, 1);
+        // two whole storeys under it, another roof, or a height nobody measured: as they were
+        expect(seen({ type: 'two' }).height).toBe(6.46);
+        expect(seen({ type: 'attic', roofShape: 'gabled' }).height).toBe(6.46);
+        expect(seen({ type: 'attic' }, { ...b, heightSource: 'levels' }).height).toBe(3.4);
+        expect(seen({ type: 'attic' }, { ...b, heightSource: 'levels' }).roof.height).toBe(4.6);
+    });
     it('a small house with a type stays a house; a plain one is a shed or garage, not a home', () => {
         const [small] = refineBuildings(applyLooks([house({ area: 50 })], { w1: { wall: '#ffffff', type: 'attic' } }));
         expect(small.kind).toBe('house');

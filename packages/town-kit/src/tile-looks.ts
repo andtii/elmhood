@@ -5,6 +5,7 @@
 import type { GenBuilding } from './types.ts';
 import type { HouseType } from './house-look.ts';
 import { FacadeStyle, facadeStyle } from './facade.ts';
+import { r2 } from '../../protocol/src/num.ts';
 
 export type HouseWalls = 'wood' | 'brick' | 'render';
 
@@ -20,7 +21,7 @@ export type TileLook = {
   /** a shed, garage or barn: no chimney, porch or garden of its own */
   plain?: boolean;
   /** the roof as seen: gable ends, hipped on all four sides, flat, or broken (brutet tak: steep to a
-   *  knee, then low) */
+   *  knee, then low). With `type: 'attic'` or `plain` a measured house keeps its ridge and gets one storey's walls */
   roofShape?: 'gabled' | 'hipped' | 'flat' | 'gambrel';
   /** a chimney or none */
   chimney?: boolean;
@@ -65,6 +66,18 @@ export type TileLook = {
 
 const RAD = Math.PI / 180;
 
+/** A storey's walls under a broken roof, at most (m), and at most this share of the whole height. Where the laser's points
+ *  do show the foot of such roofs, on Södra Krongatan and Södra Parkgatan, it is 3.4 to 3.9 m up. */
+const BROKEN_WALLS = 3.4, BROKEN_SHARE = 0.5;
+
+/** The walls and the roof of a house measured by the laser and seen with a broken roof over one storey. The measuring
+ *  knows no broken roofs (lm-roofs.ts): it lies a gable on the wide upper slopes, so the steep part below them, a metre
+ *  wide from above, came to be walls. The ridge stays where it was measured. */
+function underBroken(b: GenBuilding, seen?: number): Pick<GenBuilding, 'height' | 'roof'> {
+  const ridge = b.height + b.roof.height, walls = r2(seen !== undefined ? ridge - seen : Math.min(BROKEN_WALLS, ridge * BROKEN_SHARE));
+  return { height: walls, roof: { ...b.roof, height: r2(ridge - walls) } };
+}
+
 /** The outline's axis nearest a compass bearing, as an obb with that axis as u. */
 function alongBearing(obb: GenBuilding['obb'], deg: number): GenBuilding['obb'] {
   // bearing b points at (sin b, -cos b) in world x, z
@@ -94,6 +107,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.ridge !== undefined) { o.obb = alongBearing(b.obb, l.ridge); o.ridgeSeen = true; }
     if (l.front !== undefined) o.front = l.front;
     if (l.roofHeight !== undefined) { o.roofHeightSeen = l.roofHeight; if (o.roof.height > 0) o.roof = { ...o.roof, height: l.roofHeight }; }
+    if (l.roofShape === 'gambrel' && b.heightSource === 'laser' && (l.plain || l.type === 'attic' || l.type === 'low')) Object.assign(o, underBroken({ ...b, roof: { ...b.roof, shape: 'gambrel' } }, l.roofHeight));
     if (l.windows) o.windows = l.windows;
     if (l.door) o.doorColour = l.door;
     if (l.boards) o.boards = l.boards;
