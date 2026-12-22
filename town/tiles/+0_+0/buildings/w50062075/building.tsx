@@ -406,7 +406,7 @@ export default component<BuildingDetailProps>((ctx) => {
                     inside.quad(at(h.a0, y0), at(h.a0, y0, depth), at(h.a0, y1, depth), at(h.a0, y1), I.plaster, N(tu, tv, 0));
                     inside.quad(at(h.a1, y0), at(h.a1, y0, depth), at(h.a1, y1, depth), at(h.a1, y1), I.plaster, N(-tu, -tv, 0));
                     inside.quad(at(h.a0, y1), at(h.a1, y1), at(h.a1, y1, depth), at(h.a0, y1, depth), I.plaster, N(0, 0, -1));
-                    if (y0 > fy + 0.05) inside.quad(at(h.a0, y0), at(h.a1, y0), at(h.a1, y0, depth), at(h.a0, y0, depth), I.plaster, N(0, 0, 1));
+                    if (y0 > fy + 0.05) inside.quad(at(h.a0, y0), at(h.a1, y0), at(h.a1, y0 - 0.03, depth), at(h.a0, y0 - 0.03, depth), I.plaster, N(0, 0, 1));   // falling out under the outer sill
                 }
             };
             // town wall (v0, facing +v), running +u: the door and the windows south of it

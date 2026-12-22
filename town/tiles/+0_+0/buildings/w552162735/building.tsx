@@ -83,7 +83,7 @@ export default component<BuildingDetailProps>((ctx) => {
         b.plain(0, bw, y(PL), top, C.brick);
         for (const s of [0, bw]) front.block(s + bc - bw / 2 - (s ? 0.001 : 0), s + bc - bw / 2 + (s ? 0 : 0.001), y(PL), top, 0, bo, C.brick);
         front.block(bc - bw / 2, bc + bw / 2, top - 0.02, top, 0, bo, C.brick);
-        b.door(bw / 2, y(PL), 1.4, 2.3, { colour: C.green, casing: C.green, glazed: 0.6, sash: C.green, crown: false });
+        b.door(bw / 2, y(PL) + 0.02, 1.4, 2.3, { colour: C.green, casing: C.green, glazed: 0.6, sash: C.green, crown: false });
         wallFan(b, bw / 2, y(PL + 2.3), 0.7, 0, Math.PI, 0.02, C.glass, 12);
         wallFan(b, bw / 2, y(PL + 2.3), 1.0, 0, Math.PI, 0.01, C.brickDark, 14);
         // the little canopy over the door, as a balcony slab
