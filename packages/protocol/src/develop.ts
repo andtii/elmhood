@@ -14,8 +14,8 @@ import { staffOf, type AdminStore } from './admin.ts';
 import { checklistOf, DEVELOP_PATH, epicLineOf, isRepoPath, NEW_ISSUE, newIssueText, pathsOf, STATUSES, withCheck, withEpic, WORK_TYPES, type Admin, type Card, type Category, type DevelopView, type IssueView, type MyTasks, type PullCard, type Status, type Task, type WorkType } from './developTypes.ts';
 import { sha256Hex } from './jointoken.ts';
 import { NOTE_LABEL } from './noteIssues.ts';
-import { DONE_LABEL, partOf, wishTitle } from './wishes.ts';
-import { namedIssues, pickEpic } from './prEpic.ts';
+import { DONE_LABEL, wishTitle } from './wishes.ts';
+import { namedIssues, parentOf, pickEpic } from './prEpic.ts';
 
 /** The label of an issue somebody is at. */
 export const PROGRESS_LABEL = 'pågår';
@@ -164,11 +164,6 @@ export function cachedGitHub(gh: GitHub, now = () => Date.now(), ms = CACHE_MS):
 // ---- sorting issues --------------------------------------------------------------------------
 
 const labelNames = (i: { labels: GhLabel[] }) => i.labels.map((l) => (typeof l === 'string' ? l : l.name ?? '').toLowerCase());
-
-/** "Del av #12" or "Önskat i #12" on a line of its own: it is a part of #12. */
-export function parentOf(body: string | null): number | undefined {
-    return epicLineOf(body) ?? partOf(body);
-}
 
 /** A pattern of whole words (Swedish letters count as letters, which \\b doesn't know); `*` at the
  *  end of a word: any ending. */

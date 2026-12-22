@@ -151,8 +151,8 @@ export function withCheck(body: string, i: number, done: boolean): string {
 }
 
 /** The line that ties an issue or a pull request to its epic: `Del av #n`, maybe with a note after
- *  it in brackets. The one pattern for it: the board (develop.ts `parentOf`) and the pull requests'
- *  workflow (prEpic.ts) read it, `withEpic` writes it. */
+ *  it in brackets. The one pattern for it: the board and the pull requests' workflow
+ *  (prEpic.ts `parentOf`, `hasEpic`) read it, `withEpic` writes it. */
 export const EPIC_LINE = /^\s*Del av #(\d{1,7})\b/im;
 /** a line that is only that (to take away or hide) */
 const EPIC_LINE_ONLY = /^\s*Del av #\d{1,7}(\s*\(.*\))?\s*$/i;

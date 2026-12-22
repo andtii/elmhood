@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { epicNote, epicOfFiles, fileEpic, hasEpic, namedIssues, pickEpic } from './prEpic.ts';
+import { epicNote, epicOfFiles, fileEpic, hasEpic, namedIssues, parentOf, pickEpic } from './prEpic.ts';
 import { textOf, withEpic } from './developTypes.ts';
-import { parentOf, pullsNaming } from './develop.ts';
+import { pullsNaming } from './develop.ts';
 
 test('a file goes to the epic of its longest path', () => {
     assert.equal(fileEpic('apps/client/src/trains/plan.ts'), 867);

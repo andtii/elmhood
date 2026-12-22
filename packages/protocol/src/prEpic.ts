@@ -2,7 +2,9 @@
 // of its changed files are about. The workflow pr-epic (tools/scripts/pr-epic.ts) writes it as a line
 // `Del av #n` in the pull request, and the develop board (develop.ts `pullsNaming`) then shows the pull
 // request on that epic. Pure, tested in prEpic.test.ts. The epics are on GitHub (label `epic`).
+// The workflow runs it without `pnpm install`: nothing here may import an npm package, however far in.
 import { epicLineOf } from './developTypes.ts';
+import { partOf } from './wishes.ts';
 
 /** The epics by what they are about: number on GitHub, and the paths of the code that is theirs. A
  *  file goes to the epic with the longest matching path; town tiles by how far out they are. An epic
@@ -70,6 +72,9 @@ export function namedIssues(pr: { number: number; title: string; body: string | 
     }
     return [...found].slice(0, most);
 }
+
+/** "Del av #12" or "Önskat i #12" on a line of its own in an issue's text: it is a part of #12. */
+export const parentOf = (body: string | null): number | undefined => epicLineOf(body) ?? partOf(body);
 
 /** Does the pull request already say which epic it is part of (the board's own line, `Del av #n`)?
  *  Then it is left alone. Not a wish's `Önskat i #n`: that names a wish, not an epic. */
