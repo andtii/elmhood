@@ -75,6 +75,17 @@ test('a verge between two surfaces, an island, a front garden and the country ke
     };
     for (const [why, over] of Object.entries(stays)) assert.deepEqual(slivers(slab(over)), [], why);
 });
+test('a scrap at the fringe of a middle, where shops stand near that are of no middle themselves, is paved like one outside', () => {
+    // the piece has five shops within 100 m, but the outermost of them has not
+    const fringe: XZ[] = [[-60, -10], [-55, -10], [-50, -10], [-45, -10], [100, -10]], small = { parking: [area(-5, 5, 25, 25)] };
+    assert.deepEqual([leftovers(town({ ...small, shops: fringe })).length, slivers(town({ ...small, shops: fringe, paved: [{ ring: box(-5, 2, 0, 8), road: 'w1:0', level: 'road' }, { ring: box(5, 2, 25, 8), road: 'w1:0', level: 'road' }] })).length], [0, 1]);
+});
+
+test('a scrap by a street of stone is paved, whatever else it lies beside: such a street has no verges', () => {
+    const of = (surface: string) => slivers(town({ shops: [], edges: [{ ...street, surface }], parking: [area(-5, 5, 25, 25)], paved: [{ ring: box(-5, 2, 0, 8), level: 'pavement' }, { ring: box(5, 2, 25, 8), level: 'pavement' }] })).length;
+    assert.deepEqual([of('paving_stones'), of('asphalt')], [1, 0]);
+});
+
 test('a scrap is the same whichever tiles are built, and there only for those near it', () => {
     assert.deepEqual(slivers(slab(), [{ tx: 0, ty: -1 }]), slivers(slab()));
     assert.deepEqual(slivers(slab(), [{ tx: 5, ty: 5 }]), []);

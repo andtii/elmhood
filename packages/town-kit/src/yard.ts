@@ -152,6 +152,14 @@ export function bollard(b: Yard, x: number, z: number) {
     block(b, f, 0.06, 0.06, 0.94);
 }
 
+const BOULDERS = ['#a39a8e', '#8d857c', '#b3aa9e', '#968c80'].map((c) => new Color(c));
+/** A boulder of about `r` metres half across, a little lower than wide, `up` metres over the ground (one that lies on others). */
+export function boulder(b: Yard, x: number, z: number, r: number, up = 0) {
+    const f = new LocalFrame(x, z, placeChance(x, z, 1) * 6.28, b.y(x, z) + up), c = BOULDERS[Math.floor(placeChance(x, z, 2) * 3.99)]!;
+    lathe(b.m, f, 0, 0, [[r * 1.12, -0.1], [r * 1.2, r * 0.38], [r * 0.9, r * 0.76], [r * 0.4, r * 0.9], [0.02, r * 0.92]], c, 7);
+    frameBox(b.solid, f, -r, r, -r, r, -0.2, r * 0.85, c);
+}
+
 /** A tree's pit in the paving: an edge round bare earth. */
 export function treePit(b: Yard, x: number, z: number, angle: number) {
     const f = spot(b, x, z, angle), s = 0.75;

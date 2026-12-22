@@ -85,7 +85,12 @@ test('a scrap of grass is small, shut in, and mostly by street', () => {
     assert.deepEqual(scraps(T, place([], [])), []);
     // a verge between slabs and asphalt, and the lawn beside a garden's own path, are none
     assert.deepEqual(scraps(T, place([...frame(3).slice(1), [frame(3)[0]![0], SURF.slabs]], [])), []);
-    assert.deepEqual(scraps(T, place(frame(3), []), () => true), []);
+    assert.deepEqual(scraps(T, place(frame(3), []), { garden: () => true }), []);
+    assert.deepEqual(scraps(T, place(frame(3), []), { island: (x, z) => x > 20 && z > 20 }), [], 'an island in its own kerb');
+    // nor one between a path and a pavement, both of slabs, nor the strip along a wall; a piece 3 m deep before a wall is one
+    assert.deepEqual(scraps(T, place(frame(3), []), { walk: (_x, z) => z < 20 }), []);
+    const by = (z: number) => scraps(T, place(frame(3), [], [{ footprint: square(20, z, 23, 23) }])).length;
+    assert.deepEqual([by(21), by(22.5)], [0, 1]);
 });
 
 const edge = (id: string, from: string, to: string, pts: XZ[], o: Partial<Edge> = {}): Edge => ({ id, from, to, kind: 'residential', drivable: true, width: 6, pts, surface: 'asphalt', name: 'Gatan', ...o });
@@ -134,9 +139,13 @@ test('a building with air under it, one in the ground, and one that stands', () 
 test('buildings in the roadway and in each other; not a roof on posts', () => {
     const over = (...h: House[]) => kinds(overlapFaults(T, place([WHOLE], undefined, h), h));
     assert.deepEqual(over(house({ footprint: square(10, 20, 20, 30) })), ['house-on-road']);
+    // the drive that ends in a garage is its own, a street that does isn't, nor is a lane that goes by
+    const gate = [house({ footprint: square(10, 25, 20, 35) })], into = (o: Partial<Road>) => kinds(overlapFaults(T, place([WHOLE], [road({ width: 4, ...o })], gate), gate));
+    assert.deepEqual([into({ kind: 'service', pts: [[40, 30], [18, 30]] }), into({ pts: [[40, 30], [18, 30]] }), into({ kind: 'service', pts: [[40, 34], [2, 34]] })], [[], ['house-on-road'], ['house-on-road']]);
     assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(17, 10, 25, 20) })), ['house-in-house']);
     // a garage built onto it, surveyed apart; and a narrow shed the map has twice
     assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(19.2, 10, 25, 20) })), []);
+    assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(18, 18, 25, 25) })), [], 'only its corner');
     assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(18.8, 10, 20, 20) })), ['house-in-house']);
     assert.deepEqual(over(house(), house({ id: 'w8', footprint: square(20, 10, 25, 20) })), []);
     assert.deepEqual(over(house({ kind: 'roof', footprint: square(10, 20, 20, 30) })), []);

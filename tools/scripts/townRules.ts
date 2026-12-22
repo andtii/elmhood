@@ -7,6 +7,7 @@ import { segMeet } from '../../packages/protocol/src/segMeet.ts';
 import { GRAVEL_SURFACES, streetEdges } from '../../packages/protocol/src/frontage.ts';
 import { STREET, type XZ } from '../../packages/protocol/src/street.ts';
 import { ringArea } from '../../packages/town-kit/src/facade.ts';
+import { SUNK } from '../../packages/town-kit/src/floors.ts';
 
 /** The kinds of fault: what they are called, and how much one of `full` size (m, or m2) on the busiest spot is worth. */
 export const KINDS = {
@@ -289,20 +290,26 @@ const SEAM = 4.5;
 const SCRAP = 12;
 /** ... when this much of the surface round it is of one kind: between two it is a verge. */
 const ONE = 0.9;
+/** Bare ground nowhere farther than this (m) from a wall is the strip along it, where the map has a street or a yard right by a house (world/ground/housesIn.ts). */
+const BY_WALL = 1;
 /** Small pieces of bare ground with nothing but surfaces and walls round them, most of it street. `garden`: a garden's own path or drive
- *  lies there: the lawn beside it is a front garden, however small. */
-export function scraps(tile: string, plan: Plan, garden: (x: number, z: number) => boolean = () => false): Fault[] {
+ *  lies there: the lawn beside it is a front garden, however small. `walk`: a path runs there: between that and a street's pavement
+ *  it is a verge too, though both are paved. `island`: grass laid in a kerb of its own there: somebody meant it. */
+export function scraps(tile: string, plan: Plan, { garden, walk, island }: Partial<Record<'garden' | 'walk' | 'island', (x: number, z: number) => boolean>> = {}): Fault[] {
     const { r } = plan, out: Fault[] = [];
     for (const p of r.patches((k) => r.shows[k] === BARE && !plan.house[k] && !plan.graded[k])) {
         if (r.m2(p) > SCRAP || r.m2(p) < 1.5 || p.some((k) => r.through[k])) continue;
+        const reach = Math.floor(BY_WALL / r.cell), walled = (k: number) => { for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) if (plan.house[k + j * r.n + i]) return true; return false; };
+        if (p.every(walled)) continue;
+        const [x, z] = r.heart(p);
+        if (island?.(x, z)) continue;
         let street = 0, all = 0, open = false;
         const kinds = new Map<number, number>();
         for (const k of p) for (const q of r.beside(k)) {
-            if (q < 0 || plan.graded[q] || r.shows[q] !== BARE && garden(...r.at2(q))) open = true;
-            else if (r.shows[q] !== BARE || plan.house[q]) { all++; if (!plan.house[q]) { street++; kinds.set(r.shows[q]!, (kinds.get(r.shows[q]!) ?? 0) + 1); } }
+            if (q < 0 || plan.graded[q] || r.shows[q] !== BARE && garden?.(...r.at2(q))) open = true;
+            else if (r.shows[q] !== BARE || plan.house[q]) { all++; if (!plan.house[q]) { street++; const kind = walk?.(...r.at2(q)) ? -1 : r.shows[q]!; kinds.set(kind, (kinds.get(kind) ?? 0) + 1); } }
         }
         if (open || street < all / 2 || Math.max(...kinds.values()) < ONE * street) continue;
-        const [x, z] = r.heart(p);
         out.push({ kind: 'scrap', tile, x, z, size: r.m2(p), what: 'grass shut in by paving' });
     }
     return out;
@@ -441,7 +448,7 @@ export function along(ring: readonly XZ[], step: number): XZ[] {
 
 /** So much ground (m) over the floor is too much: where nobody has said how the house stands; and where its floor is laid by the ground in
  *  front (`foot`, town-kit's tile-looks.ts), whose plot may well rise behind it: there, up to its made-up windows. */
-const SUNK = 0.3, TO_WINDOWS = 0.85;
+const TO_WINDOWS = 0.85;
 
 /** Ground lower than the foot of a building's walls (`sink` below its lowest ground), or higher than its floor. */
 export function standingFaults(tile: string, b: House, ground: (x: number, z: number) => number, sink: number): Fault[] {
@@ -461,6 +468,8 @@ export function standingFaults(tile: string, b: House, ground: (x: number, z: nu
 /** Two buildings whose walls touch were surveyed apart (OpenStreetMap's from the air, Lantmäteriet's on the ground), so one stands
  *  this far into the other at most and is built onto it in life (m). */
 const SURVEYED = 1;
+/** ... or with this much of itself: the corner of a garage in the house it is built onto. */
+const CORNER = 0.25;
 
 /** How far (m) the corners of either ring, and points along it, are at most inside the other. */
 function deepest(a: readonly XZ[], b: readonly XZ[]): number {
@@ -469,7 +478,11 @@ function deepest(a: readonly XZ[], b: readonly XZ[]): number {
     return d;
 }
 
-/** Buildings in the roadways, and in each other (but for a strip along a wall: SURVEYED). `roadway`: whether what is drawn there is one (a street keeps off a wall it is given in the map). */
+/** A service road that ends at a building's wall, or in under it, is the drive to its door: a garage's, a loading bay's (m). */
+const AT_WALL = 1;
+const leadsIn = (road: Road, b: House) => road.kind === 'service' && [road.pts[0]!, road.pts.at(-1)!].some(([x, z]) => inRing(b.footprint, x, z) || edgeDist(b.footprint, x, z) <= AT_WALL);
+
+/** Buildings in the roadways (but for the drive that leads in), and in each other (but for a strip along a wall: SURVEYED). `roadway`: whether what is drawn there is one (a street keeps off a wall it is given in the map). */
 export function overlapFaults(tile: string, plan: Plan, houses: readonly House[], roadway: (shown: number) => boolean = () => true): Fault[] {
     const { r } = plan, out: Fault[] = [], inRoad = new Map<number, number[]>(), pairs = new Map<string, number[]>();
     const put = <K>(m: Map<K, number[]>, key: K, k: number) => { const l = m.get(key); if (l) l.push(k); else m.set(key, [k]); };
@@ -483,11 +496,17 @@ export function overlapFaults(tile: string, plan: Plan, houses: readonly House[]
             if (plan.deep(plan.road, k) && !plan.graded[k] && roadway(r.shows[k]!)) put(inRoad, i, k);
         });
     });
-    for (const [i, cells] of inRoad) if (r.m2(cells) >= 1) { const [x, z] = r.heart(cells); out.push({ kind: 'house-on-road', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} in ${nameOf(plan.roads[plan.road[r.at(x, z)]! - 1]!)}` }); }
+    for (const [i, all] of inRoad) {
+        const cells = all.filter((k) => !leadsIn(plan.roads[plan.road[k]! - 1]!, houses[i]!));
+        if (r.m2(cells) < 1) continue;
+        const [x, z] = r.heart(cells);
+        out.push({ kind: 'house-on-road', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} in ${nameOf(plan.roads[plan.road[cells[0]!]! - 1]!)}` });
+    }
     for (const [key, cells] of pairs) if (r.m2(cells) >= 2) { const [i, j] = key.split(' ').map(Number) as [number, number], [x, z] = r.heart(cells);
         const a = houses[i]!.footprint, b = houses[j]!.footprint;
         // (one that lies mostly in the other is the same building twice, however narrow)
-        if (r.m2(cells) < Math.min(Math.abs(ringArea(a)), Math.abs(ringArea(b))) / 2 && deepest(a, b) <= SURVEYED) continue;
+        const share = r.m2(cells) / Math.min(Math.abs(ringArea(a)), Math.abs(ringArea(b)));
+        if (share < CORNER || share < 0.5 && deepest(a, b) <= SURVEYED) continue;
         out.push({ kind: 'house-in-house', tile, x, z, size: r.m2(cells), what: `${called(houses[i]!)} and ${called(houses[j]!)}` }); }
     return out;
 }
