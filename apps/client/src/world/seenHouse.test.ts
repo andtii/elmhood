@@ -43,6 +43,17 @@ const draw = (b: GenBuilding) => {
 const gutterOf = (b: GenBuilding, over = OVER_HOME) => b.base + b.height - (over * b.roof.height) / (roofParts(b)?.[0]?.W ?? b.obb.wid / 2);
 
 describe('a house as it was seen', () => {
+    it('has a round window, or the upper half of one, where somebody saw it', () => {
+        // (the house's own front, at z 15 from x 6 to 16; the floor a plinth's height over the ground before it)
+        const glass = (round: true | 'half') => {
+            const b = seen({ openings: { front: [{ at: 5, w: 1, h: 1, y: 1, round }] } });
+            const p = draw(b).filter((v) => v.style === FacadeStyle.Glass && v.z > 15), y = p.map((v) => v.y), low = b.base + (b.foot ?? 0) + 1, c = low + (round === 'half' ? 0 : 0.5);
+            for (const v of p) expect(Math.hypot(v.x - 11, v.y - c)).toBeLessThan(0.501);
+            return { n: p.length, x: [Math.min(...p.map((v) => v.x)), Math.max(...p.map((v) => v.x))].map((v) => +v.toFixed(2)), y: [Math.min(...y) - low, Math.max(...y) - low].map((v) => Math.round(v * 100) / 100 + 0) };
+        };
+        expect(glass(true)).toEqual({ n: 18, x: [10.5, 11.5], y: [0, 1] });
+        expect(glass('half')).toEqual({ n: 10, x: [10.5, 11.5], y: [0, 0.5] });
+    });
     it('knows its walls by their names, and left from right as seen from the street', () => {
         const b = seen(), n = namedWalls(b, wallsOf(new MeshBuilder(), b));
         expect([n.front?.L, n.front2?.L, n.left?.L, n.left2?.L, n.right?.L, n.back?.L]).toEqual([10, 6, 10, 5, 15, 16]);
