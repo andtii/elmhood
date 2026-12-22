@@ -5,7 +5,7 @@
 // (Player.tsx) stands still and hands the camera over while it is on.
 import { signal } from 'sigx';
 import { isMatch, type Board, type ClientMessage, type GameInfo, type MatchOutMsg } from '@elmhood/protocol';
-import { Follower, padText, readFrame, type Pad } from '@elmhood/gamekit';
+import { Follower, readFrame, type Pad } from '@elmhood/gamekit';
 import { A, B, SPRINT, TEAM_GAMES, TeamPlay, sized, type TeamEvent, type TeamRules } from '@elmhood/sports';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
@@ -15,8 +15,7 @@ import { happening, readTeam, teamView, type Frame } from './frame.ts';
 import { EndScreen, MOVE_KEYS, sideOf, takesKey } from './sides.ts';
 import { gamepad, moving } from './moving.ts';
 
-/** A stick that moves sends at most this often (ms); a button at once; nothing new, once a second. */
-const STICK_EVERY = 33, STILL_EVERY = 1000;
+import { sendPad } from '../games/sendPad.ts';
 
 /** What the HUD shows. `seat`: the side we play (seat % 2); `two`: another person plays too. */
 export const court = signal({
@@ -237,18 +236,6 @@ function finish(score: [number, number], aborted = false) {
 /** Leave the end screen (and the court). */
 export function closeResult() { court.result = null; }
 
-/** Sends our pad when it changes: a button at once, the stick at most every STICK_EVERY ms. */
-function sendPad(l: Live, pad: Pad, now: number) {
-    const s = l.sent, follow = l.follow;
-    if (!follow || courtSeats.mine < 0 || l.resting) return;
-    const buttons = !s || s.b !== pad.b;
-    const stick = !s || Math.abs(s.mx - pad.mx) > 0.001 || Math.abs(s.my - pad.my) > 0.001;
-    if (!(buttons || (stick && now - l.sentAt >= STICK_EVERY) || now - l.sentAt >= STILL_EVERY)) return;
-    const n = follow.press(pad, now);
-    courtWire.send({ type: 'match', act: 'pad', n, d: padText(pad) });
-    l.sent = pad; l.sentAt = now;
-}
-
 /** The picture before the first frame (the countdown): the match as it begins. */
 function opening(l: Live): Frame {
     const p = new TeamPlay(sized(sportOf(l.board.kind).rules, l.rules.len, l.rules.wid), 2, 1);
@@ -274,7 +261,7 @@ export function courtFrame(_dt: number, now: number): { frame: Frame; rules: Tea
         if (!court.result) { live = null; court.on = false; listen(false); return null; }
         return { frame: f ?? opening(l), rules: l.rules, board: l.board };
     }
-    sendPad(l, readPad(), now);
+    sendPad(courtWire, courtSeats.mine, l, readPad(), now);
     if (!f) {
         court.phase = 'face'; court.clock = l.rules.seconds;
         return { frame: opening(l), rules: l.rules, board: l.board };

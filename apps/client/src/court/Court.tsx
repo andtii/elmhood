@@ -6,16 +6,15 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SphereGeometry, Vector3, type PerspectiveCamera } from 'three';
-import { decodeLook, lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
+import { lookFromSeed, type Board, type CharacterLook } from '@elmhood/protocol';
 import { useTimedFrame } from '../meter/timing.ts';
-import { hud, me } from '../state.ts';
+import { me } from '../state.ts';
 import { heightAt } from '../world/terrain.ts';
 import { BOARDS } from '../games/boards.ts';
 import { play } from '../games/state.ts';
-import { peers } from '../net/net.ts';
+import { lookFor } from '../games/flow.ts';
 import { FB } from '../kuller/figure.ts';
 import { makeKullerAvatar } from '../kuller/avatar.ts';
-import { DEFAULT_LOOK, savedLook } from '../kuller/look.ts';
 import { buildCourt, courtPoint, type BuiltCourt } from './build.ts';
 import { court, courtEvents, courtFrame, courtSeats, readPad } from './session.ts';
 import { keeperX, type TeamRules } from '@elmhood/sports';
@@ -174,16 +173,11 @@ export const Court = component((ctx) => {
         if (key === castFor) return;
         dropCast();
         castFor = key;
-        const lookOf = (id: number): { look: CharacterLook; name: string } => {
-            if (id === play.myId) return { look: savedLook() ?? DEFAULT_LOOK, name: hud.onlineName || hud.name };
-            const p = peers.get(id);
-            return { look: decodeLook(p?.look) ?? lookFromSeed(p?.name ?? String(id)), name: p?.name ?? '' };
-        };
         for (let i = 0; i < frame.p.length; i++) {
             const t = i < rules.team ? 0 : 1;
             const who = people.get(i);
-            const person = who !== undefined ? lookOf(who) : null;
-            const look = inKit(person?.look ?? lookFromSeed(`${sp.kind}-${t}-${i}`), t);
+            const person = who !== undefined ? lookFor(who, String(who)) : null;
+            const look = inKit(person ?? lookFromSeed(`${sp.kind}-${t}-${i}`), t);
             const a = makeKullerAvatar(look, undefined, i * 0.13);
             const stick = hall ? new Group() : sp.stick ? makeStick(t) : null;
             if (hall) stick!.add(hall.kit(false));
