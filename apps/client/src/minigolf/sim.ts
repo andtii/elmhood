@@ -272,3 +272,6 @@ export function lengthOf(h: Hole): number {
     for (let i = 0; i + 1 < h.line.length; i++) s += Math.hypot(h.line[i + 1]![0] - h.line[i]![0], h.line[i + 1]![1] - h.line[i]![1]);
     return s;
 }
+
+/** Rollout in metres on level felt without obstacles. */
+export const carry = (power: number) => speedOf(power) ** 2 / (2 * FELT);

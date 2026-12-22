@@ -146,7 +146,8 @@ export function buildHole(m: MeshBuilder, h: Hole, place: HolePlace, labels: Lab
     for (let i = 0; i < 20; i++) {
         const a0 = (i / 20) * Math.PI * 2, a1 = ((i + 1) / 20) * Math.PI * 2;
         const P = (r: number, a: number, dh = 0) => f.P(cx + Math.cos(a) * r, cy + Math.sin(a) * r, ch + dh);
-        m.tri(f.P(cx, cy, ch - 0.06), P(CUP_R, a1, -0.06), P(CUP_R, a0, -0.06), CUP, [0, 1, 0]);
+        // The felt continues underneath. Cap it so the bottom reads dark from above too.
+        m.tri(f.P(cx, cy, ch), P(CUP_R, a0), P(CUP_R, a1), CUP, [0, 1, 0]);
         m.quad(P(CUP_R, a0, -0.06), P(CUP_R, a1, -0.06), P(CUP_R, a1), P(CUP_R, a0), CUP);
         m.quad(P(CUP_R, a0), P(CUP_R, a1), P(CUP_R + 0.012, a1, 0.001), P(CUP_R + 0.012, a0, 0.001), RIM, [0, 1, 0]);
     }

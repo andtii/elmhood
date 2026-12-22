@@ -1,3 +1,4 @@
+import { disposeScene } from '../../world/disposeScene.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -92,17 +93,5 @@ export class Parts {
         this.fixed.traverse(obj => { if (obj instanceof T.Mesh && !obj.visible) removed.push(obj); });
         for (const mesh of removed) mesh.removeFromParent();
     }
-    dispose() {
-        const materials = new Set<T.Material>();
-        this.scene.traverse(obj => {
-            if (obj instanceof T.Mesh || obj instanceof T.Points) obj.geometry.dispose();
-            if (obj instanceof T.Mesh || obj instanceof T.Sprite || obj instanceof T.Points) materials.add(obj.material);
-            if (obj instanceof T.DirectionalLight) obj.shadow.dispose();
-        });
-        for (const mat of materials) {
-            if ('map' in mat && mat.map instanceof T.Texture) mat.map.dispose();
-            mat.dispose();
-        }
-        this.scene.environment?.dispose();
-    }
+    dispose() { disposeScene(this.scene); }
 }

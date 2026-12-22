@@ -1,33 +1,61 @@
-/* Bangolf (minigolf/MinigolfHud.tsx): the bar in zone B, a line under it, the meter in zone E, the card. */
-.mg-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 8px 6px 14px; border-radius: 14px; background: linear-gradient(180deg, #2E3A5Cf7, #24304ef2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: auto; box-shadow: 0 0 0 2px #ff5aa588, 0 4px 14px #0005; }
-.mg-bar b { font-size: 16px; }
-.mg-hole { color: #ff8fc4; letter-spacing: 0.04em; }
-.mg-name { overflow: hidden; text-overflow: ellipsis; max-width: 180px; opacity: 0.95; }
-.mg-tot { padding: 1px 8px; border-radius: 999px; background: #F6EFE41a; }
-.mg-quit { border: 0; border-radius: 8px; padding: 3px 9px; background: #F6EFE41a; color: inherit; font: 600 12px Nunito, system-ui, sans-serif; cursor: pointer; }
-@media (max-width: 520px) { .mg-bar { gap: 7px; font-size: 13px; } .mg-name { display: none; } }
-.mg-note { position: absolute; left: 50%; top: calc(var(--banner-top) + 80px); transform: translateX(-50%); padding: 6px 16px; border-radius: 14px; background: #2E3A5Cd9; color: #F2C14E; font: 700 18px Fredoka, Nunito, system-ui, sans-serif; text-shadow: none; white-space: nowrap; pointer-events: none; animation: mg-pop 0.3s ease-out; }
-@keyframes mg-pop { from { transform: translateX(-50%) scale(1.3); opacity: 0; } }
-.mg-meter { position: absolute; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%); width: min(380px, calc(100vw - 20px)); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: #2E3A5Cf2; color: #F6EFE4; font: 14px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 0 0 3px #F2C14E88; }
-.mg-how { width: 100%; text-align: center; font-weight: 600; }
-.mg-track { flex: 1; height: 14px; border-radius: 999px; background: #0004; overflow: hidden; }
-.mg-track i { display: block; height: 100%; background: linear-gradient(90deg, #36d6b8, #F2C14E 60%, #ff5a5a); border-radius: 999px; }
-.mg-hit { border: 0; border-radius: 12px; padding: 10px 18px; background: #ff5aa5; color: #fff; font: 700 16px Fredoka, Nunito, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
-.mg-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; width: min(560px, calc(100vw - 20px)); box-sizing: border-box; padding: 14px; border-radius: 18px; background: #1d2742f5; color: #F6EFE4; font: 14px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 14px 40px #0007; }
+.mg-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; width: min(560px, calc(100vw - 20px)); box-sizing: border-box; padding: 14px; border-radius: 18px; background: #103b40fa; color: #F6EFE4; font: 14px Nunito, system-ui, sans-serif; text-shadow: none; pointer-events: auto; box-shadow: 0 14px 40px #0007; }
 .mg-card-head { display: flex; align-items: center; margin-bottom: 8px; font: 600 17px Fredoka, Nunito, system-ui, sans-serif; }
 .mg-x { margin-left: auto; border: 0; background: #F6EFE41a; color: inherit; border-radius: 8px; padding: 2px 8px; cursor: pointer; }
 .mg-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; text-align: center; }
 .mg-table th { text-align: left; font-weight: 600; opacity: 0.8; padding: 2px 6px 2px 0; }
 .mg-table td { padding: 2px 0; }
 .mg-me td { font-weight: 700; }
-.mg-table .ace { color: #ff8fc4; }
+.mg-table .ace { color: #ffd184; }
 .mg-table .under { color: #36d6b8; }
 .mg-table .over { opacity: 0.75; }
 .mg-sum { text-align: center; font-size: 15px; }
 .mg-sum.small { font-size: 13px; opacity: 0.8; margin-top: 4px; }
 /* the round's card with every player (MiniTable), whose turn on the bar */
 .mg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; box-shadow: 0 0 0 1.5px #fff; }
-.mg-table td.now { outline: 2px solid #ff8fc4; outline-offset: -2px; }
+.mg-table td.now { outline: 2px solid #ffd184; outline-offset: -2px; }
 .mg-table th { white-space: nowrap; text-align: left; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-.mg-turn { opacity: 0.85; }
-.mg-turn.mine { color: #ff8fc4; font-weight: 700; opacity: 1; }
+.hud:has(.mg-game) > :is(.hud-tl,.hud-tr,.hall-name,.credit,.prompt,.keys) { display:none; }
+.mg-game { position:fixed; inset:0; z-index:12; color:#fff6dd; font:600 14px Nunito,system-ui,sans-serif; text-shadow:none; pointer-events:auto; touch-action:none; user-select:none; background:radial-gradient(ellipse at center,transparent 52%,#041f2c99); }
+.mg-drag { position:absolute; inset:0; cursor:ew-resize; }
+.mg-bar,.mg-tip,.mg-meter,.mg-score,.mg-note { position:absolute; left:50%; transform:translateX(-50%); background:linear-gradient(#1b484e,#0c3036); box-shadow:0 4px 14px #02171f55,inset 0 0 0 1px #fde2a338; padding:6px 12px; border-radius:14px; white-space:nowrap; }
+.mg-bar,.mg-meter,.mg-rows { display:flex; align-items:center; gap:12px; }
+.mg-bar { top:max(10px,env(safe-area-inset-top)); max-width:96vw; box-sizing:border-box; }
+.mg-bar strong { overflow:hidden; text-overflow:ellipsis; font:600 18px Fredoka,sans-serif; }
+.mg-hole,.mg-score,.mg-rows b,.mg-meter b { color:#ffd184; }
+.mg-bar button,.mg-hit { font:inherit; border:0; cursor:pointer; padding:8px; border-radius:10px; background:#fff1; color:inherit; }
+.mg-tip,.mg-note { top:max(64px,calc(env(safe-area-inset-top) + 52px)); pointer-events:none; }
+.mg-score { left:12px; transform:none; bottom:max(14px,env(safe-area-inset-bottom)); font-size:12px; }
+.mg-meter { bottom:max(12px,env(safe-area-inset-bottom)); width:min(430px,93vw); box-sizing:border-box; flex-wrap:wrap; gap:0 10px; padding:9px 14px; font-size:13px; }
+.mg-how,.mg-meter small { width:100%; text-align:center; }
+.mg-meter input { flex:1; min-width:52px; height:36px; accent-color:#ffbf62; cursor:pointer; }
+.mg-hit { color:#342310; background:linear-gradient(#ffe49e,#ffb858); box-shadow:0 3px #ab5826; padding:8px 24px; font:bold 17px Nunito,sans-serif; }
+.mg-card { max-height:94dvh; overflow:auto; border:1px solid #ffc66a; }
+.mg-card .mg-hit { display:block; margin:14px auto 5px; }
+.mg-rows { justify-content:center; padding:8px; }
+@media(max-width:980px) { .mg-score { bottom:auto; top:65px; left:6px; } }
+@media(max-width:670px) {
+.mg-bar { width:98vw; gap:6px; font-size:12px; padding:5px; justify-content:space-between; }
+.mg-bar strong { display:none; }
+.mg-score { top:max(98px,calc(env(safe-area-inset-top) + 86px)); left:50%; transform:translateX(-50%); }
+.mg-tip,.mg-how { font-size:12px; }
+.mg-meter { padding:6px 9px; }
+.mg-hit { padding:7px 16px; }
+}
+body:has(.mg-game) .touch,.hud:has(.mg-game) > :is(.hud-hints,.hud-perf,.crosshair,.chat-prompt,.radio-now,.mu-banner,.voice.chip:not(.talking)) { display:none; }
+@media(min-width:671px) {
+    .mg-bar { top:14px; left:14px; transform:none; padding:11px 15px; display:grid; grid-template-columns:auto auto; gap:4px 12px; }
+    .mg-bar strong { grid-row:1; grid-column:1/3; font-size:clamp(14px,1.5vw,20px); }
+    .mg-hole { grid-column:1/3; }
+    .mg-bar button,.mg-tip { position:fixed; right:14px; top:14px; left:auto; transform:none; background:#103a40; }
+    .mg-bar button:first-of-type { right:88px; }
+    .mg-tip { top:58px; max-width:24vw; white-space:normal; text-align:right; }
+    .mg-score { left:14px; top:119px; bottom:auto; max-width:23vw; white-space:normal; }
+}
+@media(max-height:500px) {
+    .mg-meter { bottom:4px; padding:4px 10px; }
+    .mg-tip { font-size:12px; }
+    .mg-score { display:none; }
+}
+.mg-result { color:#ffd184; font:600 25px Fredoka,sans-serif; text-align:center; margin-bottom:9px; }
+.hud:has(.mg-card) .hub-after { visibility:hidden; }
+.mg-card { box-shadow:0 12px 50px #0009,0 0 0 100vmax #031a24ad; }
