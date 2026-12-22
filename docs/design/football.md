@@ -17,7 +17,7 @@ often better than the first. I want another go because I saw that run too late.
   [eFootball controls](https://www.konami.com/efootball/en-us/page/mobile_controller)
   take the modifier for a special pass, so beginners need no extra button.
   Keep screen directions (stick, arrows or WASD). Tap shoot (Space, A or
-  mouse left), hold for a harder shot, hold before receiving to prepare the
+  mouse left), hold without steering to chase, hold before receiving to prepare the
   first touch. E, X or right click passes to the marked runner, or challenges
   for an exposed ball. Sprint (Shift or shoulder) with pass plays into space.
   Touch has the stick and the same labelled actions. Show direction and a

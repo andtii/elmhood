@@ -143,10 +143,13 @@ function banner(text: string, team: number, s: number) {
     court.banner = text; court.bannerTeam = team; court.bannerUntil = performance.now() + s * 1000;
 }
 
-/** What happened: sounds go to `on` (Court.tsx), the HUD gets its banner. */
+// Only events received by this page count. Snapshots can begin mid-match.
+export const chances = [{ shot: 0, save: 0 }, { shot: 0, save: 0 }];
 export const courtEvents = { on: (_e: TeamEvent[], _seat: number) => {} };
 function happened(events: TeamEvent[], seat: number) {
     for (const e of events) {
+        const team = chances[e.team ?? -1];
+        if (team && (e.k === 'shot' || e.k === 'save')) team[e.k]++;
         if (e.k === 'goal') banner('MÅL!', e.team ?? -1, 2.4);
         else if (e.k === 'ot') banner('Sudden death!', -1, 2.2);
         else if (e.k === 'post' && court.kind === 'fotboll') banner('Stolpen!', -1, .7);
@@ -160,6 +163,7 @@ function begin(g: GameInfo): Live | null {
     if (!board) return null;
     const rules = rulesFor(board);
     live = { game: g.id, board, rules, men: rules.team * 2, follow: null, sent: null, sentAt: -1e9, resting: false, told: -1, ended: false, left: false };
+    for (const team of chances) team.shot = team.save = 0;
     court.on = true; court.kind = g.kind; court.name = board.name; court.seat = sideOf(g, play.myId);
     court.two = g.players.some((p) => p !== play.myId && sideOf(g, p) !== court.seat); court.mates = g.players.some((p) => p !== play.myId && sideOf(g, p) === court.seat); court.result = null; court.score = [0, 0]; court.banner = '';
     courtSeats.who = []; courtSeats.here = []; courtSeats.mine = -1;

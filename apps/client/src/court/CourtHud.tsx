@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { FOTBOLL } from '@elmhood/sports';
 import { TOUCH } from '../device.ts';
 import { pressLeave } from '../games/Leave.tsx';
-import { closeResult, court, courtTouch } from './session.ts';
+import { chances, closeResult, court, courtTouch } from './session.ts';
 import { sideWord as side } from './sides.ts';
 import { KITS } from './Court.tsx';
 import './court.css';
@@ -41,6 +41,11 @@ export const CourtHud = component(() => {
                         <b>{r.score[0]} – {r.score[1]}</b>
                         <span class="ct-team ct-team-1" style={{ background: KITS[1]!.shirt }}>{side(1, r.seat, r.two, r.mates)}</span>
                     </div>
+                    {football && <div class="ct-stats">
+                        <small>Sedan du kom in</small>
+                        <b>{chances[0]!.shot}</b><span>Skott</span><b>{chances[1]!.shot}</b>
+                        <b>{chances[0]!.save}</b><span>Räddningar</span><b>{chances[1]!.save}</b>
+                    </div>}
                     <p>{football ? c.name : 'Tack för matchen! Spela igen vid tavlan bredvid planen.'}</p>
                     <button class="ct-btn" onClick={closeResult}>Stäng</button>
                 </div>
@@ -57,7 +62,7 @@ export const CourtHud = component(() => {
                     <button class="ct-quit" onClick={() => pressLeave()}>Lämna</button>
                 </div>
                 {football && !c.ot && c.clock > FOTBOLL.seconds - 12 && <div class="ct-tip">
-                    {c.seat === 0 ? 'Anfall →' : '← Anfall'} · {c.hasBall ? 'Spurt + passa i djupled' : 'Du har den vita ringen'}
+                    {c.seat === 0 ? 'Anfall →' : '← Anfall'} · {c.hasBall ? 'Spurt + passa i djupled' : TOUCH ? 'Håll Byt för att jaga' : 'Håll mellanslag för att jaga'}
                 </div>}
                 {c.banner && <div class={football ? 'ct-banner ct-foot' : 'ct-banner'} style={{ color: c.bannerTeam >= 0 ? KITS[c.bannerTeam]!.shirt : '#F6EFE4' }}>{c.banner}</div>}
                 {!TOUCH && (

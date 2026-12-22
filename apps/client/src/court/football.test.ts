@@ -12,6 +12,16 @@ function attacking() {
 }
 
 describe('five-a-side football', () => {
+    it('chases with just the main button, then gives steering priority', () => {
+        const m = attacking();
+        Object.assign(m.ball, { x: 8, owner: -1 });
+        step(m, [{ ...NO_PAD, b: A }], 1 / 60);
+        expect(m.ctl[0]).toBe(0);
+        expect(m.p[0]!.vx).toBeGreaterThan(0);
+        for (let i = 0; i < 3; i++) step(m, [{ mx: -1, my: 0, b: A }], 1 / 60);
+        expect(m.p[0]!.vx).toBeLessThan(0);
+    });
+
     it('sends the marked receiver into space with sprint and pass', () => {
         const feet = attacking(), run = attacking();
         const receiver = passTarget(feet.p, 0, 0);

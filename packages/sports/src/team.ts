@@ -331,7 +331,15 @@ function person(m: Match, s: number, pad: Pad, dt: number, ahead: boolean) {
     m.prevA[s] = a; m.prevB[s] = b;
     const len = hyp(pad.mx, pad.my), k = len > 1 ? 1 / len : 1;
     const sprint = (pad.b & SPRINT) !== 0 && pl.stamina > 0.05;
-    drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
+    // Hold the main button without steering to chase and then turn towards
+    // goal. As soon as the stick moves it takes over, including during a shot.
+    if (r.football && a && len < 0.1) {
+        const mine = m.ball.owner === i;
+        const dx = (mine ? goalX(r, side) : m.ball.x) - pl.x;
+        const dy = (mine ? 0 : m.ball.y) - pl.y;
+        const distance = Math.max(.5, hyp(dx, dy));
+        drive(m, pl, dx / distance, dy / distance, r.speed, dt, true);
+    } else drive(m, pl, pad.mx * k, pad.my * k, sprint ? r.sprint : r.speed, dt, true);
     if (m.ball.owner === i) {
         if (pressA || (r.football && a && pl.charge < 0)) pl.charge = 0;
         if (pl.charge >= 0 && a) pl.charge = Math.min(1, pl.charge + dt / 0.8);
@@ -505,20 +513,26 @@ function moveBall(m: Match, dt: number) {
     }
 }
 
-function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
-    const r = m.rules, pl = m.p[i]!, b = m.ball;
-    const gx = goalX(r, pl.team), hw = r.goalW / 2;
-    const toGoal = atan2(-pl.y, gx - pl.x);
-    let d = pl.face - toGoal;
+/** Assisted shooting angle, also used to point the charge indicator. */
+export function shotAngle(x: number, y: number, face: number, gx: number, hw: number): number {
+    const toGoal = atan2(-y, gx - x);
+    let d = face - toGoal;
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
     let dir: number;
     if (Math.abs(d) < 1.1) {
         // at the goal: where the stick points, kept inside the posts (a corner when you turn)
         // where the line the player faces along crosses the goal line, kept inside the posts
-        const aimY = clamp(pl.y + (sin(pl.face) / cos(pl.face)) * (gx - pl.x), -hw + 0.12, hw - 0.12);
-        dir = atan2(aimY - pl.y, gx - pl.x);
-    } else dir = pl.face;
+        const aimY = clamp(y + (sin(face) / cos(face)) * (gx - x), -hw + 0.12, hw - 0.12);
+        dir = atan2(aimY - y, gx - x);
+    } else dir = face;
+    return dir;
+}
+
+function shoot(m: Match, i: number, charge: number, straight: boolean = false) {
+    const r = m.rules, pl = m.p[i]!, b = m.ball;
+    const gx = goalX(r, pl.team), hw = r.goalW / 2;
+    let dir = shotAngle(pl.x, pl.y, pl.face, gx, hw);
     const placed = r.football && seatAt(m, i) >= 0;
     m.curl = placed ? bend(pl.y, charge) : 0;
     if (!placed && !straight) dir += (rnd(m) - 0.5) * 2 * (0.03 + 0.08 * charge);

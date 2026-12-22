@@ -99,7 +99,7 @@ function FootInfo(props: { board: Board | null }) {
                 <span class="dgl-fact"><b>{Math.round(b.court.len)}×{Math.round(b.court.wid)}</b><small>meter</small></span>
             </div>
             <p class="gl-muted">Spela själv eller välj lag med upp till sju kompisar. Datorn fyller tomma platser. Vid lika avgör nästa mål inom två minuter.</p>
-            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll Skjut och släpp.' : 'WASD styr. Skjut med mellanslag eller vänsterklick, passa med E eller högerklick. Shift ger fart. Handkontroll: A, X och axelknappen.'} Gul ring visar vem som får passningen. Spurta och passa i djupled. Håll skottet före mottagningen för ett snabbt avslut.</p>
+            <p class="gl-muted">{TOUCH ? 'Styr med spaken. Håll Skjut och släpp.' : 'WASD styr. Skjut med mellanslag eller vänsterklick, passa med E eller högerklick. Shift ger fart. Handkontroll: A, X och axelknappen.'} Håll inne utan att styra för att jaga bollen. Gul ring visar vem som får passningen. Spurta och passa i djupled. Håll skottet före mottagningen för ett snabbt avslut.</p>
         </>
     );
 }

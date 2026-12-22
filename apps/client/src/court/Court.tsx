@@ -137,6 +137,7 @@ export const Court = component((ctx) => {
         ball.geometry.dispose();
         ballR = r.ball * (sp.ball.puck ? 2.8 : sp.ball.patches ? 1.55 : 1.5);
         ball.geometry = sp.ball.puck ? puckGeometry(ballR, sp.ball.colour) : ballGeometry(ballR, sp.ball.colour, sp.ball.patches);
+        ballMat.emissive.set(sp.ball.patches ? '#48483c' : '#000000');
         ballLift = sp.ball.puck ? ballR * 0.33 : ballR;
         ballShadow.scale.setScalar(ballR * 1.2);
     }
@@ -329,10 +330,11 @@ export const Court = component((ctx) => {
         if (view) {
             const pad = readPad();
             const direction = Math.hypot(pad.mx, pad.my) > .3 ? Math.atan2(pad.my, pad.mx) : mine?.face ?? 0;
-            lead = view.fx.update(frame, frame.ctl[courtSeats.mine] ?? -1, direction, dt);
+            lead = view.fx.update(frame, rules, frame.ctl[courtSeats.mine] ?? -1, direction, dt);
         }
         const targetX = Math.max(-rules.len * (big ? 0.38 : 0.32), Math.min(rules.len * (big ? 0.38 : 0.32), frame.ball.x * 0.8 + lead * frame.ball.vx));
-        const targetY = big ? Math.max(-rules.wid * (view ? .34 : .25), Math.min(rules.wid * (view ? .34 : .25), frame.ball.y * (view ? .64 : .5) + lead * frame.ball.vy)) : 0.6;
+        const across = rules.wid * (view ? .36 : .25);
+        const targetY = big ? Math.max(-across, Math.min(across, frame.ball.y * (view ? .69 : .5) + lead * frame.ball.vy)) : 0.6;
         const k = camInit ? Math.min(1, dt * 3) : 1;
         camX += (targetX - camX) * k; camY += (targetY - camY) * k;
         camInit = true;
@@ -342,7 +344,7 @@ export const Court = component((ctx) => {
         if (view) {
             // Keep the near touchline and a second passing option on narrow screens.
             const narrow = Math.min(1, Math.max(0, 1.5 - innerWidth / innerHeight));
-            up += narrow * 6 - 1;
+            up += narrow * 6;
             back += narrow * 5 - 2;
         }
         // In a hall stay under its roof and inside its wall.

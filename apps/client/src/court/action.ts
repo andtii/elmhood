@@ -1,5 +1,5 @@
 import { BoxGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
-import { passTarget, type TeamEvent } from '@elmhood/sports';
+import { goalX, passTarget, shotAngle, type TeamRules, type TeamEvent } from '@elmhood/sports';
 import { painted, joined } from '../world/painted.ts';
 import type { Frame } from './frame.ts';
 
@@ -15,7 +15,9 @@ export function action(parent: Group) {
         painted(new BoxGeometry(.22, .02, .13 - i * .019).translate(-.3 - i * .26, 0, 0), i < 2 ? '#fffcec' : '#ffe08b'))), ink);
     const pulse = new Mesh(new RingGeometry(.85, 1, 24).rotateX(-Math.PI / 2),
         new MeshBasicMaterial({ transparent: true, depthWrite: false }));
-    parent.add(target, streak, pulse);
+    const guide = new Mesh(joined([0, 1, 2, 3].map(i =>
+        painted(new ConeGeometry(.12, .23, 4).rotateZ(-Math.PI / 2).translate(1 + .38 * i, 0, 0), '#fff9c9'))), ink);
+    parent.add(target, streak, pulse, guide);
     let striker = -1, kick = 0;
     let flash = 0, dive = -1, reach = 0, sign = 1;
     return {
@@ -45,9 +47,17 @@ export function action(parent: Group) {
             group.rotation.x = sign * leap * 1.18;
             group.position.y = leap * .48;
         },
-        update(f: Frame, mine: number, direction: number, dt: number) {
+        update(f: Frame, rules: TeamRules, mine: number, direction: number, dt: number) {
             const b = f.ball;
             const q = mine >= 0 && b.owner === mine ? f.p[passTarget(f.p, mine, direction)] : undefined;
+            const player = f.p[mine];
+            guide.visible = !!player && player.charge >= 0 && b.owner === mine;
+            if (player && guide.visible) {
+                const gx = goalX(rules, mine < rules.team ? 0 : 1);
+                guide.position.set(player.x, .14, player.y);
+                guide.rotation.y = -shotAngle(player.x, player.y, player.face, gx, rules.goalW / 2);
+                guide.scale.x = 1 + player.charge;
+            }
             target.visible = !!q;
             if (q) target.position.set(q.x, .025, q.y);
             const speed = Math.hypot(b.vx, b.vy);
@@ -64,7 +74,8 @@ export function action(parent: Group) {
             return !reduced.matches && b.owner < 0 && speed > 9 ? .14 : 0;
         },
         dispose() {
-            parent.remove(target, streak, pulse);
+            parent.remove(target, streak, pulse, guide);
+            guide.geometry.dispose();
             target.geometry.dispose(); streak.geometry.dispose(); pulse.geometry.dispose();
             pulse.material.dispose(); ink.dispose();
         },
