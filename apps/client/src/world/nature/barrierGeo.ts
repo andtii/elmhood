@@ -90,16 +90,19 @@ export type Barrier = NonNullable<GenTile['barriers']>[0] & { /** what its colou
 export const BARS_U = 10;
 /** How far apart the bars stand, middle to middle (m). */
 export const BARS_GAP = 0.12;
+/** And a pane of wire netting: u from minus this on, v its height in metres; the mesh is this wide. */
+export const NET_U = -BARS_U, NET_GAP = 0.075;
 
-/** Upright iron bars from a to b between the heights `lo` and `hi` over the ground: a pane seen from both sides, a rail along its top and one near its foot. */
-function ironBars(g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: number, hi: number, c: Color) {
-    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, end = Math.max(1, Math.round(L / BARS_GAP)) * BARS_GAP; // (whole bars from piece to piece)
+/** Upright iron bars, or wire netting, from a to b between the heights `lo` and `hi` over the ground: a pane seen from both sides, with a rail along its top and
+ *  one near its foot, or a wire along its top. */
+function pane(net: boolean, g: Geo, a: XZ, b: XZ, ya: number, yb: number, lo: number, hi: number, c: Color) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, gap = net ? NET_GAP : BARS_GAP, end = Math.max(1, Math.round(L / gap)) * gap; // (whole ones from piece to piece)
     for (const s of [1, -1]) {
         const k = g.count, n = new Vector3((-dz / L) * s, 0, (dx / L) * s);
-        for (const [p, y, u] of [[a, ya + lo, 0], [b, yb + lo, end], [b, yb + hi, end], [a, ya + hi, 0]] as const) g.vert([p[0], y, p[1]], n, BARS_U + u, 0.5, c);
+        for (const [p, y, u, v] of [[a, ya, 0, lo], [b, yb, end, lo], [b, yb, end, hi], [a, ya, 0, hi]] as const) g.vert([p[0], y + v, p[1]], n, net ? NET_U - u : BARS_U + u, v, c);
         g.idx.push(...(s > 0 ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
     }
-    for (const y of [lo + 0.1, hi - 0.06]) obox(g, null, a, b, ya + y - 0.015, yb + y - 0.015, ya + y + 0.015, yb + y + 0.015, 0.015, c, NO_UV, undefined, [0, 1, 2, 3]);
+    for (const y of net ? [hi - 0.015] : [lo + 0.1, hi - 0.06]) obox(g, null, a, b, ya + y - 0.015, yb + y - 0.015, ya + y + 0.015, yb + y + 0.015, 0.015, c, NO_UV, undefined, [0, 1, 2, 3]);
 }
 
 /** Adds hedges to `hedge` (hedgeMat), the rest to `rest` (plain colours), and their boxes to `col`. `step`: the hedges' pieces, metres. */
@@ -132,7 +135,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             // painted white, falu red, or bare wood gone grey-brown
             const wood = b.colour ? paint(hex(b.colour)) : metal ? hsl(0.55, 0.05, 0.42) : r() < 0.35 ? hsl(0.1, 0.08, 0.86) : paint(r() < 0.5 ? picked(0.02, 0.5, 0.31) : picked(0.08, 0.16, 0.45));
             // (what it stands on: its own height is what is left over it)
-            const foot = b.on ? b.on.wall + 0.03 : 0, iron = b.type === 'iron', stone = b.pillars && hex(b.pillars);
+            const foot = b.on ? b.on.wall + 0.03 : 0, net = b.type === 'net', iron = net || b.type === 'iron', stone = b.pillars && hex(b.pillars);
             if (b.on) wall(b.pts, b.on.wall, 0.11, hex(b.on.colour ?? '#a3a19a'), () => 1, false);
             if (stone) for (const p of posts(b.pts, 3)) {
                 const y = H(p);
@@ -140,7 +143,7 @@ export function addBarriers(g: GenTile['terrain'][0], list: readonly Barrier[], 
             }
             if (iron) {
                 if (!stone) for (const p of posts(b.pts, 2.5)) { const y = H(p); obox(rest, null, [p[0] - 0.02, p[1]], [p[0] + 0.02, p[1]], y + foot - 0.1, y + foot - 0.1, y + h, y + h, 0.02, wood, NO_UV, undefined, [0, 2, 3, 4, 5]); }
-                for (const [a, c] of pieces(b.pts, 3)) ironBars(rest, a, c, H(a), H(c), foot, h, wood);
+                for (const [a, c] of pieces(b.pts, 3)) pane(net, rest, a, c, H(a), H(c), foot, h, wood);
                 for (const [a, c] of pieces(b.pts, 6)) obox(null, col, a, c, H(a) - 0.3, H(c) - 0.3, H(a) + h, H(c) + h, b.on ? 0.11 : 0.08);
                 continue;
             }

@@ -4,9 +4,9 @@
 export type Paving = 'asphalt' | 'gravel' | 'slabs' | 'blocks';
 
 /** A fence, `fence` metres high over the ground with what it stands on. Of boards; `rails`: of a few boards lying, open between them; `iron`: of
- *  upright iron bars. `on`: it stands on a low wall or an edge of concrete or stone, so high; `pillars`: between pillars of stone or concrete, in
+ *  upright iron bars; `mesh`: of wire netting on thin posts. `on`: it stands on a low wall or an edge of concrete or stone, so high; `pillars`: between pillars of stone or concrete, in
  *  this colour. */
-export type Fence = { fence: number; colour?: string; rails?: true; iron?: true; on?: { wall: number; colour?: string }; pillars?: string };
+export type Fence = { fence: number; colour?: string; rails?: true; iron?: true; mesh?: true; on?: { wall: number; colour?: string }; pillars?: string };
 
 /** What stands along a street. Heights in metres. */
 export type Edging =

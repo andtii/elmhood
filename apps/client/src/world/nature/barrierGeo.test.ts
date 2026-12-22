@@ -1,6 +1,6 @@
 // Fences along gardens as they were seen (barrierGeo.ts): iron bars, what they stand on and between.
 import { describe, expect, it } from 'vitest';
-import { BARS_GAP, BARS_U, addBarriers, type Barrier } from './barrierGeo.ts';
+import { BARS_GAP, BARS_U, NET_GAP, NET_U, addBarriers, type Barrier } from './barrierGeo.ts';
 import { Geo } from './geo.ts';
 
 const flat = { step: 5, n: 11, origin: [-10, -10] as [number, number], heights: Array.from({ length: 121 }, () => 2) };
@@ -35,5 +35,15 @@ describe('an iron fence', () => {
             expect(new Set(wide.map((p) => Math.round(p.x / 3))).size).toBe(5);
             expect(Math.max(...wide.map((p) => p.y))).toBeCloseTo(3.08, 5);
         }
+    });
+});
+
+describe('a fence of wire netting', () => {
+    it('is panes for the material to cut into wires, their height in them, on thin posts', () => {
+        const { at } = made({ type: 'net', on: { wall: 0.4 } }), net = at.filter((p) => p.u <= NET_U);
+        expect(net).toHaveLength(4 * 8);
+        expect([Math.min(...net.map((p) => p.y)), Math.max(...net.map((p) => p.y))].map((v) => Math.round(v * 100) / 100)).toEqual([2.43, 3]);
+        for (const p of net) expect(Math.abs((NET_U - p.u) / NET_GAP - Math.round((NET_U - p.u) / NET_GAP))).toBeLessThan(1e-6);
+        expect(at.filter((p) => p.u >= BARS_U)).toHaveLength(0);
     });
 });
