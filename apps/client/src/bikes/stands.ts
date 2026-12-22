@@ -6,9 +6,9 @@ import { FRONT, REAR, stance, type Under } from './pose.ts';
 import { surfaceTops, type Surface } from '../world/ground/tops.ts';
 
 export type { Surface };
-import { slotsIn, standsOf, type Stand } from './slots.ts';
+import { slotsIn, standAt, standsOf, type Stand } from './slots.ts';
 
-export { slotsIn, standsOf };
+export { slotsIn, standAt, standsOf };
 export type { Stand };
 
 /** Puts stands and their bicycles on the ground: the terrain, or the pavement over it. */

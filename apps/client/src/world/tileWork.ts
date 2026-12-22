@@ -14,10 +14,11 @@ import { lampsAside, setAside, type Aside } from './props/lampsAside.ts';
 import { inParts } from './inView.ts';
 import { gardenGeo, type GardenGeo } from './gardens/gardenGeo.ts';
 import { siteOf } from './site.ts';
-import { clearBays, standingIn } from './standing.ts';
+import { byHand, clearBays, standingIn } from './standing.ts';
 import { drawYards, worksYards } from './worksYard.ts';
+import { drawFlatYards, flatYards, withoutYards } from './flatYard.ts';
 import { sampleGrid } from './terrain.ts';
-import { groundStands, standsOf, type Stand } from '../bikes/stands.ts';
+import { groundStands, standAt, standsOf, type Stand } from '../bikes/stands.ts';
 import { propTops, type Tops } from './ground/tops.ts';
 import { buffersOf, inPieces, pack, type Packed, type Trimesh } from './packed.ts';
 
@@ -48,6 +49,8 @@ export type TileWork = {
     cuts: Cut[];
     /** this many of the terrain's indices come first that no cut reaches */
     clear: number;
+    /** the benches and bins of the flats' yards (flatYard.ts), for the tile's props */
+    yards: GenTile['props'];
     /** the bicycle stands, on the ground */
     stands: Stand[];
     /** the street surface the props, the street's things and its signs stand on, where it is over the terrain (ground/tops.ts) */
@@ -66,8 +69,8 @@ export const FRONT = 4;
 /** The physics takes about a millisecond for a thousand triangles (on a fast computer). */
 const PIECE = 6000;
 
-export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges, cuts: halls = [] }: TileJob): TileWork {
-    const skip = new Set(hand), shopAt = (x: number, z: number) => shops.some((p) => Math.hypot(p[0] - x, p[1] - z) < FRONT);
+export function workTile({ tile, streets, hand, shops, gardens: garden, edges, cuts: halls = [] }: TileJob): TileWork {
+    const t: GenTile = { ...tile, props: withoutYards(tile.props) }, skip = new Set(hand), shopAt = (x: number, z: number) => shops.some((p) => Math.hypot(p[0] - x, p[1] - z) < FRONT);
     const g = t.terrain[0], n = g.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -86,8 +89,10 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges
     tg.setIndex(idx);
     tg.computeVertexNormals();
 
-    const site = siteOf(t, streets ? standingIn(streets) : []);
+    const site = siteOf(t, [...(streets ? standingIn(streets) : []), ...byHand(t.id)]);
     const gardens = garden ? planGardens(t, (id) => skip.has(id), site, garagesOf(streets), edges) : [];
+    const flats = garden ? flatYards(t, (id) => skip.has(id), site, gardens) : { gardens: [], props: [], racks: [], things: [] };
+    gardens.push(...flats.gardens);
     // a garage with a car parked before it (parking/) has that one
     const garageCars = streets && garden ? carsAt(t, streets, gardens, site) : [];
     if (streets) clearBays(gardens, streets, garageCars);
@@ -112,15 +117,16 @@ export function workTile({ tile: t, streets, hand, shops, gardens: garden, edges
     }
     // what stands in the works' yards, in the buildings' mesh
     drawYards(worksYards(t, (id) => skip.has(id), site), mb, solid, (x, z) => sampleGrid(g, x, z));
+    drawFlatYards(flats.things, mb, solid, (x, z) => sampleGrid(g, x, z));
     const buildings = mb.triangles ? pack(inParts(mb.geometry())) : null;
     if (buildings) colliders.push(solid.trimesh());
     const packed = (geo: BufferGeometry | null) => geo && pack(geo);
-    const stands = standsOf(t, streets);
+    const stands = [...standsOf(t, streets), ...flats.racks.map(({ p, a }) => standAt(p, a))];
     const surfaces = [ground.surface, ground.structures].map((s) => s && { position: s.attributes.position.array, index: s.index!.array });
     groundStands(stands, g, surfaces);
     const lamps = lampsAside(t, gardens, site), tops = propTops(setAside(t, lamps), streets, surfaces);
     return {
-        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), clear: drawn.clear, cuts, stands, tops, buildings,
+        bins, garageCars: stallsOf(garageCars), lamps, gardens, garden: made, terrain: pack(inParts(tg, drawn.clear)), clear: drawn.clear, cuts, stands, tops, yards: flats.props, buildings,
         surface: packed(ground.surface && inParts(ground.surface)), structures: packed(ground.structures && inParts(ground.structures)), marks: packed(ground.marks && inParts(ground.marks)),
         colliders: colliders.flatMap((m) => inPieces(m, PIECE)),
         groundPieces: colliders.slice(0, 1 + ground.colliders.length).flatMap((m) => inPieces(m, PIECE)).length,

@@ -107,7 +107,7 @@ const COLLIDE: Record<string, [number, number, number]> = {
 };
 
 export function buildProps(t: GenTile, signs: Sign[] = [], things: Thing[] = [], stands: Stand[] = [], tops?: Tops): { object: LOD; collider: Trimesh | null; dispose(): void } | null {
-    if (!t.props.length && !signs.length && !things.length) return null;
+    if (!t.props.length && !signs.length && !things.length && !stands.length) return null;
     const g = t.terrain[0];
     const M = getModels();
     type I = { x: number; y: number; z: number; a: number; sy: number };
