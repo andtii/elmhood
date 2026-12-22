@@ -102,6 +102,10 @@ describe('a house as it was seen', () => {
             expect(walls.some((q) => q.door === -2)).toBe(true);
             expect(walls.some((q) => q.door >= 0)).toBe(false);
         }
+        // and none at all where every wall was said to be bare
+        const bare = draw(alone({ openings: { front: [], left: [], right: [], back: [] } })).filter((q) => Math.round(q.style) === FacadeStyle.Garage && q.y < 9.5);
+        expect(bare.length).toBeGreaterThan(0);
+        expect(bare.every((q) => q.door === -2)).toBe(true);
     });
     it('stands by the ground in front of it, its plinth and its eaves as high as they were seen', () => {
         const b = seen({ plinth: 0.2, eaves: 2.8 });
