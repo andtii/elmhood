@@ -9,6 +9,7 @@ import { savedLook } from '../kuller/look.ts';
 import { encodeLook } from '../kuller/lookCode.ts';
 import { fromGoogle, isAccount, loadAccount } from '../account/store.ts';
 import { Title, type TitleProps } from './Title.tsx';
+import { gameAhead } from '../start/load.ts';
 import './gate.css';
 
 /** How long to wait for who this is, and for the way in (ms), before it is the title screen instead. */
@@ -21,6 +22,8 @@ export const Gate = component<TitleProps>((ctx) => {
         const account = await within(loadAccount().then(isAccount), WHO, false), again = back.in && !!hud.name;
         if (!account && !again) { ui.step = 'title'; return; }
         ui.step = 'in';
+        // no title screen to fetch the game behind: at once, while the way in is asked for
+        gameAhead();
         // no name: it is the account's, changed only in the account panel; a guest's is the one they had
         const made = savedLook(), look = made ? encodeLook(made) : undefined;
         const j = await within<Joined>(account ? fetchJoin(undefined, look) : joinAgain(hud.name, look), IN, { kind: 'later', error: '' });

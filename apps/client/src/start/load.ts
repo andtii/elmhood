@@ -20,13 +20,16 @@ let mod: GameModule | null = null;
 /** The game's module, once it has loaded (`game.ready`). */
 export const gameModule = (): GameModule | null => mod;
 
+/** The built page's list of the game's files. */
+const listed = () => gameFiles(document.querySelector('meta[name="elmhood-game"]')?.getAttribute('content'));
+
 let fetched = false;
 /** Fetch the game's files ahead, at the lowest priority, without running them: called once the title
  *  screen is drawn (title/Title.tsx), so they don't share the line with what it needs. */
 export function prefetchGame(after = 1000): void {
     if (fetched || mod) return;
     fetched = true;
-    const files = gameFiles(document.querySelector('meta[name="elmhood-game"]')?.getAttribute('content'));
+    const files = listed();
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (!files.length || !shouldPrefetch(saveData)) return;
     setTimeout(() => {
@@ -45,6 +48,13 @@ export function prefetchGame(after = 1000): void {
         const then = () => { if (--left <= 0) for (const f of last.splice(0)) physicsAhead(f); };
         for (const f of first) fetchAhead(f, then);
     }, after);
+}
+
+/** Whoever goes straight in (title/Gate.tsx) needs the game now: its file is loaded, and run, while the way in is asked
+ *  for, and the physics engine's comes beside it. One that doesn't come is asked for again when they walk in. */
+export function gameAhead(): void {
+    import('../Game.tsx').catch(() => {});
+    for (const f of inTurn(listed())[1]) physicsAhead(f);
 }
 
 /** How walking in loads the game: its import, loading the page anew (false: can't, say so instead),

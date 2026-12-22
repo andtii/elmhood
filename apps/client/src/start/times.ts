@@ -21,8 +21,8 @@ export function reached(step: Step, now = performance.now()): void {
     if (step === 'stands') fetched = fetchedMB();
 }
 
-/** "Spela" is pressed: the last press counts (a name may be refused). */
-export function pressed(now = performance.now()): void { at.set('press', now); }
+/** "Spela" is pressed: the last press counts (a name may be refused), but none after one has stood in town. */
+export function pressed(now = performance.now()): void { if (!at.has('stands')) at.set('press', now); }
 
 const s = (ms: number) => (ms / 1000).toFixed(2);
 
