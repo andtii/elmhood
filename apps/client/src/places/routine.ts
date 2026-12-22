@@ -36,6 +36,9 @@ const ROADS = new Set(['residential', 'tertiary', 'secondary', 'unclassified', '
 /** So many homes in a hundred have their bins before the house, seen from the street: in the two tiles of Älmhult where bins were noted
  *  28 homes of 68 had any in sight, before the house or beside it (December 2026). */
 const SHOWN = 25;
+/** So many homes with a drive in a hundred have them at its mouth: on two of three villa streets looked at (#891, December 2026) that is where
+ *  they stood, mostly in pairs; on the third none were seen. */
+const BY_DRIVE = 65;
 /** They stand elsewhere when that is no more than so much farther to the road, and so near the front door they are in the way (m). */
 const ASIDE = 24, BY_DOOR = 4;
 /** A house farther than this from the road has its bins collected elsewhere (m). */
@@ -98,6 +101,16 @@ export function binsOf(tile: Pick<GenTile, 'buildings' | 'roads' | 'areas'>, gar
         let home: XZ | null = seen ? [seen.x, seen.z] : null, homeYaw = seen?.yaw ?? 0, near = Infinity;
         // the place by a wall nearest the road, their backs to it: round the corner as a rule, and before the house not by its door
         const shown = (h >>> 16) % 100 < SHOWN, door = g?.doors?.[0];
+        // most of those with a drive have them beside it, out by the street
+        const drive = !home && (h >>> 12) % 100 < BY_DRIVE ? g?.strips.find((q) => q.kind === 'drive') : undefined;
+        if (drive) {
+            const L = Math.hypot(drive.b[0] - drive.a[0], drive.b[1] - drive.a[1]) || 1, vx = (drive.b[0] - drive.a[0]) / L, vz = (drive.b[1] - drive.a[1]) / L;
+            for (let k = 0.6; !home && k < Math.min(5, L - 1); k += 0.3) for (const s of h % 2 ? [1, -1] : [-1, 1]) {
+                const o = s * (drive.w / 2 + HALF + 0.15), x = drive.b[0] - vx * k - vz * o, z = drive.b[1] - vz * k + vx * o;
+                if (home || roads.some((r) => distToLine([x, z], r.pts) < r.edge + 0.2) || !room(x, z, vx, vz, g, true)) continue;
+                home = [x, z]; homeYaw = Math.atan2(vz * s, -vx * s);
+            }
+        }
         if (!home) for (let i = 0; i < b.footprint.length; i++) {
             const p = b.footprint[i], q = b.footprint[(i + 1) % b.footprint.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), vx = (q[0] - p[0]) / L, vz = (q[1] - p[1]) / L;
             const s = inRing(b.footprint, (p[0] + q[0]) / 2 - vz * 0.05, (p[1] + q[1]) / 2 + vx * 0.05) ? -1 : 1, nx = -vz * s, nz = vx * s;

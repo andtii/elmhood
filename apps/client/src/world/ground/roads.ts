@@ -2,6 +2,7 @@
 // unioned surface draped exactly on the terrain grid, granite kerbs along its edge, raised
 // paved pavements behind the kerb, footways / paths / tracks as ribbons just above the ground,
 // and crisp road markings (centre / edge / lane lines, zebra crossings).
+import { ASPHALT, KERB, MAIN_ROAD, PAVEMENT, isMain } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { ShapeUtils, Vector2 } from 'three';
 import { sampleGrid } from '../terrain.ts';
@@ -9,6 +10,7 @@ import { Field, polygonise, type Seg } from './field.ts';
 import { mergedTriangles } from './merge.ts';
 import { kindFields } from './kinds.ts';
 import { SurfaceBuilder, tint, type Tint } from './builder.ts';
+import { lineDist } from '../../../../../packages/protocol/src/segment.ts';
 import { onTriangles, side, type Poly } from './cut.ts';
 import { SURF } from './surf.ts';
 import { SLAB } from './pixels.ts';
@@ -45,10 +47,12 @@ const BLOCK = 0.16;
 const RIM = 1;   // the road's edge, which its material shows (dirt, snow): metres
 
 const C = {
-    asphalt: tint('#5b5c5e'), asphaltWalk: tint('#66676a'), gravel: tint('#8e8573'), track: tint('#867961'),
-    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint('#6b6866'), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), redSlabs: tint('#a5776a'), pavers: tint('#a39d93'), kerb: tint('#868581'), paint: tint('#ecebe4'),
+    asphalt: tint(ASPHALT), main: tint(MAIN_ROAD), asphaltWalk: tint(PAVEMENT), gravel: tint('#8e8573'), track: tint('#867961'),
+    setts: tint('#958f85'), cobbles: tint('#8f8a81'), island: tint('#4f4f52'), walk: tint(PAVEMENT), sedum: tint('#ffffff'), apron: tint('#aeaba4'), slabs: tint('#a29e96'), redSlabs: tint('#a5776a'), pavers: tint('#a39d93'), kerb: tint(KERB), paint: tint('#ecebe4'),
     paintWorn: tint('#d8d7cf'),
 };
+
+const mixed = (a: Tint, b: Tint, k: number): Tint => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
 
 /** What a pavement is of. */
 type Look = { c: Tint; type: number; rough: number };
@@ -105,12 +109,15 @@ export function buildRoads(t: GenTile, surface: SurfaceBuilder, marks: SurfaceBu
     // --- carriageway surface
     {
         const vmap = new Map<number, number>();
+        const mains = drive.filter((d) => d.cls === 0 && isMain(d.r.kind));
+        /** How much of a bigger road's asphalt lies at a point: its own is its all over, and a street's within some metres of it eases into that. */
+        const main = (x: number, z: number) => mains.reduce((m, d) => Math.max(m, Math.min(1, 1 - (lineDist(d.r.pts, x, z) - d.r.width / 2 - 0.3) / 3)), 0);
         const vert = (x: number, z: number, cls: number) => {
             const key = (Math.round((x - t.bounds.minX) * 64) * 20000 + Math.round((z - t.bounds.minZ) * 64)) * 3 + cls;
             let v = vmap.get(key);
             if (v === undefined) {
                 const [nx, ny, nz] = normal(g, x, z);
-                const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : C.asphalt;
+                const c = cls === 1 ? C.gravel : cls === 2 ? C.setts : mains.length ? mixed(C.asphalt, C.main, main(x, z)) : C.asphalt;
                 const type = cls === 1 ? SURF.gravel : cls === 2 ? SURF.slabs : SURF.asphalt;
                 const lay = cls === 2 ? SLAB / BLOCK : 1;
                 v = surface.v(x, H(x, z) + ROAD_LIFT, z, nx, ny, nz, c, x * lay, z * lay, type, cls === 0 ? 0.92 : 1, Math.max(0, -fc.at(x, z)));

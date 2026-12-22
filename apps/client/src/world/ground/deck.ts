@@ -2,6 +2,7 @@
 // strip between them and a pavement along each edge, between two abutments on rows of round columns:
 // between its two joints on beams, beyond them a thick plain slab. Along the edges a pale steel railing with a guard rail on the road's side. The roads that
 // run on it (pieces with h) aren't drawn by graded.ts, only followed by the cars.
+import { MAIN_ROAD, PAVEMENT } from './asphalt.ts';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { BRIDGES, axisAt, bridgeHeight, type Bridge } from '@elmhood/protocol';
 import { sampleGrid } from '../terrain.ts';
@@ -12,7 +13,7 @@ import { box, column, sweep, type Station } from './graded.ts';
 type Grid = GenTile['terrain'][0];
 
 const C = {
-    asphalt: tint('#5b5c5e'), walk: tint('#6b6866'), median: tint('#57575a'), kerb: tint('#9a9085'), concrete: tint('#a3a09a'), dark: tint('#8a8781'),
+    asphalt: tint(MAIN_ROAD), walk: tint(PAVEMENT), median: tint('#57575a'), kerb: tint('#9a9085'), concrete: tint('#a3a09a'), dark: tint('#8a8781'),
     steel: tint('#a19d93'), rail: tint('#aeaba2'), joint: tint('#3c3d40'), plate: tint('#77797c'), paint: tint('#ecebe4'),
 };
 const STEP = 3;          // m between cross-sections

@@ -1,6 +1,7 @@
 // The shape of a tile's ground: its roads, kerbs, pavements, paths, markings, bridges, underpasses
 // and platforms as geometry, and what is solid of it. Pure: the materials and the terrain's picture
 // are in ../ground.ts and materials.ts.
+import { DRIVEWAY } from './asphalt.ts';
 import type { BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { SurfaceBuilder, tint } from './builder.ts';
@@ -16,7 +17,7 @@ import type { Strip } from '../gardens/plan.ts';
 
 export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[]; /** this many of `marks`' indices come first that are painted on the streets on the ground (the others: in trenches and on bridges) */ onStreets: number };
 
-const BLOCKS = tint('#8d8b86'), SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint('#5e5f61');
+const BLOCKS = tint('#8d8b86'), SLABS = tint('#9c978d'), GRAVEL = tint('#938b7c'), ASPHALT = tint(DRIVEWAY);
 const PAVING = {
     path: [[SLABS, SURF.slabs], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],
     drive: [[GRAVEL, SURF.gravel], [ASPHALT, SURF.asphalt], [SLABS, SURF.slabs], [GRAVEL, SURF.gravel]],

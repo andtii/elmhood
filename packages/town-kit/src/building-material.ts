@@ -310,9 +310,9 @@ float fRough = -1.0;
       }
       if (fStyle != 7.0 && fStyle != 8.0 && fStyle != 1.0 && v > top - 0.35) col = mix(col, wall * 1.15 + 0.02, 0.7); // cornice
       if (v < plinth) {
-        // concrete or render, pale as a rule, on some painted white or dark; a little darker at the ground, where it is splashed
+        // concrete or render, pale or mid grey as a rule, on some painted blue-grey or white (as on the streets s753 looked at, #891); a little darker at the ground, where it is splashed
         float pk = fract(seed * 17.9);
-        vec3 pc = pk < 0.55 ? vec3(0.4, 0.39, 0.36) : pk < 0.77 ? vec3(0.29, 0.285, 0.27) : pk < 0.93 ? vec3(0.6, 0.58, 0.53) : vec3(0.12, 0.12, 0.125);
+        vec3 pc = pk < 0.5 ? vec3(0.4, 0.39, 0.36) : pk < 0.82 ? vec3(0.27, 0.275, 0.28) : pk < 0.88 ? vec3(0.6, 0.58, 0.53) : vec3(0.21, 0.235, 0.265);
         if (luma > 0.3 && pc.r > 0.35) pc = vec3(0.29, 0.285, 0.27); // (a pale wall's shows against it)
         pc *= (0.93 + 0.14 * fNoise(vec2(u, v) * 1.3)) * (0.96 + 0.08 * fNoise(vec2(u, v) * 14.0) * fine);
         pc *= mix(0.8, 1.0, smoothstep(-0.6, 0.1, v));
