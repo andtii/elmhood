@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { MeshBuilder, addBuilding, applyLooks, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
+import { MeshBuilder, NEIGHBOURS, addBuilding, applyLooks, areaAt, buildingFacade, facadeStyle, frontDoor, houseLook, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile, type HouseLooks } from '../../packages/town-kit/src/index.ts';
 import { tileId } from '../../packages/protocol/src/grid.ts';
 import { sampleGrid } from '../../packages/protocol/src/gridHeight.ts';
 import { BUILT_UP_LAND, streetEdges } from '../../packages/protocol/src/frontage.ts';
@@ -25,7 +25,7 @@ import { siteOf } from '../../apps/client/src/world/site.ts';
 import { FRONT, workTile } from '../../apps/client/src/world/tileWork.ts';
 import { almhultTileIds } from '../pipeline/src/town-tiles.ts';
 import { opt } from './args.ts';
-import { KINDS, Plan, Raster, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
+import { KINDS, Plan, Raster, doorFaults, endFaults, hollows, joined, lineFaults, overPaths, overlapFaults, places, posOf, scraps, seen, standingFaults, streetFaults, stripGap, surfaceFlips, thingFaults, topOf, twins, type Edge, type Fault, type Kind, type Road } from './townRules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..'), TILES = join(ROOT, 'town/tiles'), load = createRequire(import.meta.url);
 const json = <T>(f: string): T | undefined => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as T : undefined);
@@ -150,6 +150,13 @@ function main() {
     const heights = new Set(ids.flatMap((id) => (tileOf(id)!.t.roads as Road[]).filter((e) => e.h).map((e) => e.edge)));
     const flat = edges.map((e) => (heights.has(e.id) ? { ...e, h: [0] } : e));
     faults.push(...surfaceFlips(edges, idAt), ...hollows(flat, graded, ground, idAt), ...endFaults(edges, { goal, wild, known: (p) => !!tileOf(idAt(p)), paved }, idAt));
+
+    // houses that look the same (a tile's edge is none to the eye: with the tiles round them)
+    const homes = [...new Set(ids.flatMap((id) => { const [x, y] = id.split('_').map(Number) as [number, number]; return [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => tileId(x + i, y + j))); }))].flatMap((tile) => {
+        const t = tileOf(tile);
+        return t ? t.t.buildings.filter((b) => isHouse(b) && !t.hand.has(b.id)).map((b) => { const { cx: x, cz: z } = b.obb, a = areaAt(x, z, Math.hypot(x, z)); return { id: b.id, tile, x, z, b, group: a.era === 'group' ? a.id : undefined }; }) : [];
+    });
+    faults.push(...twins(homes, NEIGHBOURS, (a, b) => nearCopy(a.b, b.b), (a, b) => (!!a.b.row && a.b.row === b.b.row) || (!!a.group && a.group === b.group)));
 
     const list = joined(faults.filter((f) => mine.has(f.tile) && (!only || f.kind === only)), 1).map((f) => {
         const [tile, x, z] = [tileOf(f.tile)!.t, f.x, f.z], site = siteOf(tile).near(x, z, 70), from = site.street(x, z);

@@ -31,6 +31,7 @@ export const KINDS = {
     'door-wall': { what: 'a door that opens into a wall, a fence or a roadway', worth: 5, full: 1 },
     'path-short': { what: 'a path or road that stops just short of the next one', worth: 4, full: 4 },
     'path-nowhere': { what: 'a path or road that ends in nothing', worth: 3, full: 1 },
+    'twin-house': { what: 'a house that is a near copy of a neighbour (not in a row or a group built in one go)', worth: 1, full: 25 },
     'drive-short': { what: 'a garden\'s path or drive that doesn\'t reach the street', worth: 2, full: 4 },
 } as const;
 export type Kind = keyof typeof KINDS;
@@ -518,6 +519,20 @@ export function seen(f: Fault, near: number): number {
 export function posOf(x: number, z: number, [dx, dz]: XZ = [0, 1]): string {
     // (the player's yaw: ahead is (-sin, -cos))
     return `?pos=${(x + dx * 10).toFixed(0)},${(z + dz * 10).toFixed(0)},${(Math.atan2(dx, dz) + 0).toFixed(2)}`;
+}
+/** Houses nearer than `r` that `same` can't tell apart, once per house, the nearest twin named. `alike`: they are meant to be (one row, one group). */
+export function twins<T extends { id: string; x: number; z: number; tile: string }>(list: readonly T[], r: number, same: (a: T, b: T) => boolean, alike: (a: T, b: T) => boolean): Fault[] {
+    const cells = Map.groupBy(list, (h) => `${Math.floor(h.x / r)} ${Math.floor(h.z / r)}`), out: Fault[] = [];
+    for (const a of list) {
+        const i = Math.floor(a.x / r), j = Math.floor(a.z / r);
+        let twin: T | undefined, best = r;
+        for (let k = 0; k < 9; k++) for (const b of cells.get(`${i + (k % 3) - 1} ${j + Math.floor(k / 3) - 1}`) ?? []) {
+            const d = Math.hypot(a.x - b.x, a.z - b.z);
+            if (b !== a && d < best && !alike(a, b) && same(a, b)) { best = d; twin = b; }
+        }
+        if (twin) out.push({ kind: 'twin-house', tile: a.tile, x: a.x, z: a.z, size: r - best, what: `${a.id} looks like ${twin.id}, ${best.toFixed(0)} m away` });
+    }
+    return out;
 }
 /** Faults within `r` of a worse one belong to its place. In: the worst first. */
 export function places<T extends Fault>(list: readonly T[], r = 10): T[][] {

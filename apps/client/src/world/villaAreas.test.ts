@@ -1,0 +1,73 @@
+// Ordinary houses are like those of a Swedish villa area (town-kit's villa-areas.ts, villa-parts.ts): alike in a group built in one go,
+// else no near copies of each other, the same for everybody, and never against what is known of them.
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { MeshBuilder, NEIGHBOURS, PACKS, addBuilding, areaAt, houseLook, isHouse, nearCopy, refineBuildings, type GenBuilding, type GenTile } from '@elmhood/town-kit';
+import { almhultTileIds } from '../../../../tools/pipeline/src/town-tiles.ts';
+
+const ROOT = resolve(process.cwd(), '../..');
+const tiles = almhultTileIds(ROOT).map((id) => JSON.parse(readFileSync(`${ROOT}/town/tiles/${id}/tile.gen.json`, 'utf8')) as GenTile);
+const town = tiles.map((t) => refineBuildings(t.buildings).filter(isHouse));
+const area = (b: GenBuilding) => areaAt(b.obb.cx, b.obb.cz, Math.hypot(b.obb.cx, b.obb.cz));
+const house = (o: Partial<GenBuilding> = {}): GenBuilding => ({
+    id: 'w1', kind: 'yes', footprint: [[0, 0], [12, 0], [12, 8], [0, 8]], base: 10, ground: 9.8, height: 3.6, levels: 1,
+    roof: { shape: 'gabled', height: 2.5 }, heightSource: 'default', rect: 1, obb: { cx: 6, cz: 4, angle: 0, len: 12, wid: 8 }, area: 96, ...o,
+});
+
+describe('the houses nobody has looked at', () => {
+    it('are no near copies of a neighbour, but in a row or a group built in one go', () => {
+        let n = 0, copies = 0;
+        for (const l of town) for (const b of l) {
+            if (b.row || area(b).era === 'group') continue;
+            n++;
+            if (l.some((o) => o !== b && !o.row && area(o).era !== 'group' && Math.hypot(o.obb.cx - b.obb.cx, o.obb.cz - b.obb.cz) < NEIGHBOURS && nearCopy(b, o))) copies++;
+        }
+        expect(n).toBeGreaterThan(1200);
+        expect(copies / n).toBeLessThan(0.01);
+    });
+    it('of a group share their form and differ in colour', () => {
+        const groups = Map.groupBy(town.flat().filter((b) => area(b).era === 'group' && !b.row && b.heightSource === 'default'), (b) => area(b).id);
+        let mixed = 0;
+        for (const l of groups.values()) {
+            expect(new Set(l.map((b) => `${houseLook(b).type} ${b.walls} ${b.windows} ${b.boards} ${b.chimney} ${b.roofColour}`)).size).toBe(1);
+            if (l.length > 4 && new Set(l.map((b) => b.colour)).size > 2) mixed++;
+        }
+        expect(groups.size).toBeGreaterThan(20);
+        expect(mixed).toBeGreaterThan(10);
+    });
+    it('are of every age, older towards the middle', () => {
+        const far = (era: string) => { const l = town.flat().filter((b) => area(b).era === era).map((b) => Math.hypot(b.obb.cx, b.obb.cz)); return l.reduce((s, d) => s + d, 0) / l.length; };
+        for (const era of Object.keys(PACKS)) expect(town.flat().filter((b) => area(b).era === era).length, era).toBeGreaterThan(80);
+        expect(far('old')).toBeLessThan(far('group'));
+    });
+    it('are the same every time, and a neighbourhood is one whatever tile asks', () => {
+        expect(refineBuildings(tiles[60]!.buildings)).toEqual(refineBuildings(tiles[60]!.buildings));
+        expect(areaAt(249.9, -10, 500).id).toBe(areaAt(250.1, -10, 500).id);
+    });
+    it('keep what is known of them', () => {
+        const [b] = refineBuildings([house({ colour: '#123456', porch: 'steps', chimney: false, houseType: 'two', windows: 'cross' })]);
+        expect(b).toMatchObject({ colour: '#123456', porch: 'steps', chimney: false, houseType: 'two', windows: 'cross' });
+        const [measured] = refineBuildings([house({ heightSource: 'laser', height: 4.1 })]);
+        expect(measured!.houseType).toBeUndefined();
+        expect(measured!.height).toBe(4.1);
+    });
+});
+
+describe('what stands on their walls', () => {
+    const draw = (b: GenBuilding, groundAt = () => 10) => { const m = new MeshBuilder(), solid = new MeshBuilder(); addBuilding(m, b, { street: [15, 40], groundAt, details: { solid, site: { groundAt } } }); return m.triangles; };
+    // an L whose wing looks the same way as the front
+    const wing = house({ footprint: [[0, 0], [16, 0], [16, 12], [11, 12], [11, 8], [0, 8]], rect: 0.8, area: 148, obb: { cx: 8, cz: 6, angle: 0, len: 16, wid: 12 } });
+    it('a garage door in a wing at the drive\'s height, not over it', () => {
+        const more = (g: number) => draw({ ...wing, garageDoor: '#ffffff' }, () => g) - draw(wing, () => g);
+        expect(more(9.8)).toBeGreaterThan(10);
+        expect(more(9)).toBe(0);
+        expect(draw({ ...house(), garageDoor: '#ffffff' })).toBe(draw(house()));   // no wing
+    });
+    it('a bay window where the wall is long enough', () => {
+        const long = house({ footprint: [[0, 0], [18, 0], [18, 8], [0, 8]], obb: { cx: 9, cz: 4, angle: 0, len: 18, wid: 8 }, area: 144 });
+        expect(draw({ ...long, bayWindow: true })).toBeGreaterThan(draw(long));
+        const short = house({ footprint: [[0, 0], [7, 0], [7, 9], [0, 9]], obb: { cx: 3.5, cz: 4.5, angle: 0, len: 7, wid: 9 }, area: 63 });
+        expect(draw({ ...short, bayWindow: true })).toBe(draw(short));
+    });
+});

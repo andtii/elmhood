@@ -30,7 +30,7 @@ export function blockColour(b: Pick<GenBuilding, 'id'>, style: number): Color | 
 type Edge = { i: number; L: number; w: Wall };
 
 /** The footprint's walls, seen from outside: a runs left to right, y up from the floor. */
-function edges(m: MeshBuilder, b: GenBuilding): Edge[] {
+export function wallsOf(m: MeshBuilder, b: GenBuilding): Edge[] {
   const ring = b.footprint, f = new LocalFrame(0, 0, 0, b.base);
   let area = 0;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
@@ -77,7 +77,7 @@ function roofThings(m: MeshBuilder, b: GenBuilding, style: number, wall: Color) 
 }
 
 /** The middle of the window bay nearest to `a` along a wall (building-material.ts draws bays `sp` wide). */
-const bayAt = (L: number, a: number, sp: number) => { const bay = L / Math.max(1, Math.floor(L / sp + 0.5)); return (Math.floor(a / bay) + 0.5) * bay; };
+export const bayAt = (L: number, a: number, sp: number) => { const bay = L / Math.max(1, Math.floor(L / sp + 0.5)); return (Math.floor(a / bay) + 0.5) * bay; };
 
 /** A door higher than this over the ground (m) has no steps: no wall has the ground nearer (facade.ts doorEdge). */
 const HIGHEST = 3;
@@ -95,7 +95,7 @@ function ramp(w: Wall, a: number, hw: number, g: number, solid: MeshBuilder) {
 }
 
 export function addBlockDetails(m: MeshBuilder, solid: MeshBuilder, b: GenBuilding, f: WallFacade, wall: Color, site: HouseSite = {}, bare = false) {
-  const style = f.style, id = b.id, walls = edges(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
+  const style = f.style, id = b.id, walls = wallsOf(m, b), top = b.height, flat = b.roof.shape === 'flat' || b.roof.height === 0;
   if (flat && b.area > 60) { coping(walls, top, style === FacadeStyle.Industrial ? 0.25 : 0.18, chance(id, 'cop') < 0.5 ? DARK : STEEL); roofThings(m, b, style, wall); }
   const free = (e: Edge, a: number, out: number) => { const [x, , z] = e.w.at(a, 0, out); return !site.taken?.(x, z); };
   const rise = (e: Edge, a: number) => { const [x, , z] = e.w.at(a, 0, 1); return (site.groundAt?.(x, z) ?? b.base) - b.base; };
