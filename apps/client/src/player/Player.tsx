@@ -23,9 +23,11 @@ import { sayNoGround } from '../world/light/NoGround.tsx';
 const deep = (x: number, z: number) => deepAt(x, z, heightAt);
 /** How deep the water stands at (x, z) (0: none). */
 const depthAt = (x: number, z: number) => { const l = waterAt(x, z), g = heightAt(x, z); return l == null || g == null ? 0 : l - g; };
-/** Where nobody goes on foot or on a bicycle: deep water, and past the kommun's border (how far in: the water's depth, the metres outside). */
+/** Where nobody goes on a bicycle, nor on foot during a game (else one swims there: swim/): deep water, and past the kommun's border (how far in: the water's depth, the metres outside). */
 const closed = (x: number, z: number) => pastBorder(x, z) || deep(x, z);
 const closedBy = (x: number, z: number) => (pastBorder(x, z) ? 1000 + outside(x, z) : depthAt(x, z));
+/** On foot, when one may swim: only the border. */
+const closedDry = (x: number, z: number) => pastBorder(x, z);
 /** Stopped at (x, z) on the way (vx, vz): at the border it is said. */
 const sayBorder = (x: number, z: number, vx: number, vz: number) => { const l = Math.hypot(vx, vz) || 1; if (pastBorder(x + (vx / l) * 2, z + (vz / l) * 2)) sayNoGround('border'); };
 import { loadedHalls } from '../hall/found.ts';
@@ -118,6 +120,9 @@ import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
 import type { Trick } from '../trampoline/tricks.ts';
+import { Swimmer } from '../swim/swimmer.ts';
+import { lake, swimLines, swimUi } from '../swim/state.ts';
+import { SWIM, SWIM_FAST, isSwim, wadePace } from '../swim/rules.ts';
 import { shine, toggleFlashlight } from '../flashlight/state.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
@@ -180,6 +185,9 @@ export const Player = component((ctx) => {
     // on a trampoline (trampoline/)
     const tramp = new Jumper(), bounceIn = { press: false, held: false, trick: null as Trick | null };
     let calm = 0, matY = 0;
+    // in the water (swim/)
+    const swimmer = new Swimmer();
+    let swum = 0;
 
     // what the frames ask of the next ticks (input is read per frame, consumed per tick)
     const seatWorld: SeatWorld = { can: false, offer: false, walk: 0, taken: otherOn };
@@ -192,7 +200,7 @@ export const Player = component((ctx) => {
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
     let camNow = CAM_DIST;
-    const want = { x: 0, z: 0, jump: false };
+    const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false };
     const turnBus = { set: NaN, add: 0 };
 
     // on a bicycle (bikes/): how it moves, which way we look (it turns there), and its drawing
@@ -209,7 +217,7 @@ export const Player = component((ctx) => {
     /** On a pulka we look (and steer) at most this far from where it points. */
     const sledAim = (a: number) => sledding.sled ? sledding.sled.yaw + Math.max(-1.3, Math.min(1.3, wrapAngle(a - sledding.sled.yaw))) : a;
     /** On our own feet: free to take a bicycle, a board, a thing, a seat (afoot.ts). */
-    const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled, trampoline: !!tramp.on });
+    const afoot = () => isAfoot({ flying, bicycle: !!ride, board: sk.on, gear: pilot.busy, pulka: !!sledding.sled, trampoline: !!tramp.on, swimming: swimmer.on });
     /** Off the pulka, standing where it stopped. */
     const standUp = () => { if (sledding.sled) { me.yaw = sledding.sled.yaw; sledding.sled = null; upFor = 1.5; downFor = 0; } };
     pilot.onPlaced = (yaw) => { me.yaw = camYaw = aim = yaw; turnLeft = 0; pitch = -0.1; };
@@ -318,6 +326,7 @@ export const Player = component((ctx) => {
         if (sk.has && (travel.target || busy())) sk.putDown(b, me.yaw, true); // nor a board
         if (sledding.sled && (travel.target || busy() || miniMove.to || flying)) standUp(); // nor the pulka
         if (tramp.on && (travel.target || busy() || miniMove.to || flying)) tramp.stop(); // nor the trampoline
+        if (swimmer.on && (travel.target || miniMove.to || flying || pilot.busy)) swimmer.stop();
         if (pilot.busy && (travel.target || busy())) pilot.stop(); // nor the lift or the gear
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         if (linbana.ride && (travel.target || busy())) linbana.ride = null; // nor the chairlift (paradis/)
@@ -377,7 +386,7 @@ export const Player = component((ctx) => {
         fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
         // on a lit track (elljus/) walking is jogging, and on skis a push glides on
         // on a rink's ice (skating/) skates glide longer still
-        const track = flying || ride || sk.on || pilot.busy || tramp.on || seated || onSeat ? '' : skating.on ? 'skate' : elljus.mode;
+        const track = flying || ride || sk.on || pilot.busy || tramp.on || swimmer.on || seated || onSeat ? '' : skating.on ? 'skate' : elljus.mode;
         const speed = flying ? FLY * (intent.run ? 3 : 1) : track === 'skate' ? (intent.run ? SKATE_FAST : SKATE) : speedFor(track, intent.run, WALK, RUN);
         // frozen (the map, a lobby, a game's screen …) stops the glide too: nobody drifts off behind it
         const push = Math.max(-1, Math.min(1, intent.ahead));
@@ -423,6 +432,15 @@ export const Player = component((ctx) => {
             if (trampPress.pressed) tramp.off(b, heightAt);
             bounceIn.press = intent.jump; bounceIn.held = intent.up;
             tramp.tick(b, bounceIn, dt);
+        } else if (swimmer.on) {
+            // in the water: swim the way we look, Space dives (swim/swimmer.ts)
+            const v = intent.frozen ? 0 : push * (intent.run ? SWIM_FAST : SWIM), p = b.curr;
+            swimIn.vx = fwd.x * v; swimIn.vz = fwd.z * v; swimIn.dive = intent.jump;
+            if (atEdge(heightAt, p.x, p.z, swimIn.vx, swimIn.vz, closedDry, closedBy)) { sayBorder(p.x, p.z, swimIn.vx, swimIn.vz); swimIn.vx = swimIn.vz = 0; }
+            b.movers = movers.pool;
+            b.nMovers = movers.gather(p.x, p.z);
+            swimmer.tick(b, swimIn, lake, dt);
+            swum += dt;
         } else if (!flying && pilot.busy) {
             stick.ahead = a; stick.aim = aim; stick.pull = intent.jump;
             pilot.tick(b, stick, dt);
@@ -495,14 +513,15 @@ export const Player = component((ctx) => {
             const p = b.collider.translation();
             b.rescue(heightAt(p.x, p.z));
         } else {
-            want.x = fwd.x * a * speed; want.z = fwd.z * a * speed; want.jump = intent.jump;
+            const lakeY = b.motor.grounded ? waterAt(b.curr.x, b.curr.z) : null, wade = lakeY == null ? 1 : wadePace(lakeY - b.curr.y);   // slower the deeper one wades
+            want.x = fwd.x * a * speed * wade; want.z = fwd.z * a * speed * wade; want.jump = intent.jump;
             // never off the ground there is (a cell on its way, the region's end), nor into deep water: along its edge, else
             // wait there (world/light/edge.ts)
             {
-                const p = b.collider.translation();
-                if (atEdge(heightAt, p.x, p.z, want.x, want.z, closed, closedBy)) {
+                const p = b.collider.translation(), shut = busy() ? closed : closedDry;
+                if (atEdge(heightAt, p.x, p.z, want.x, want.z, shut, closedBy)) {
                     sayBorder(p.x, p.z, want.x, want.z);
-                    [want.x, want.z] = slideAlong(heightAt, p.x, p.z, want.x, want.z, closed, closedBy);
+                    [want.x, want.z] = slideAlong(heightAt, p.x, p.z, want.x, want.z, shut, closedBy);
                 }
             }
             b.movers = movers.pool;
@@ -515,6 +534,8 @@ export const Player = component((ctx) => {
             b.impact = 0;
             const p = b.collider.translation();
             b.rescue(heightAt(p.x, p.z));
+            // out where one can't stand any more, or down into it: one swims (swim/); nothing comes along in the hands
+            if (!pilot.busy && swimmer.walked(b, lake)) { if (hands.held) hands.release(hands.held); if (sk.carrying) sk.putDown(b, me.yaw, true); }
             // up on a trampoline: by its prompt, or by jumping up onto its mat (trampoline/)
             if (!busy() && !travel.target && !intent.frozen) { if (trampPress.pressed) tramp.step(b); else tramp.walked(b); }
             if (tramp.on && hands.held) hands.release(hands.held);
@@ -714,7 +735,7 @@ export const Player = component((ctx) => {
         }
         if (onTramp) { const [l, m] = tramp.lines(TOUCH); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
         saveIn -= dt;
-        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !mini.inside && !linbana.ride && !tramp.on) savePosition(); saveIn = 1; }
+        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !mini.inside && !linbana.ride && !tramp.on && !swimmer.on) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : ride ? 'idle' : sk.on ? sk.anim : busRide.seat >= 0 || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
@@ -723,6 +744,10 @@ export const Player = component((ctx) => {
         if (sledding.sled) me.anim = 'sled';
         if (linbana.ride) me.anim = linbana.ride.hung === 'bike' ? 'idle' : linbana.ride.hung === 'pulka' ? 'sled' : 'sit';
         if (tramp.on) me.anim = tramp.anim;
+        if (swimmer.anim && !flying && !pilot.busy && !sitting.seat && !linbana.ride) me.anim = swimmer.anim;
+        const [sl, ss] = swimLines(swimmer, TOUCH, swum < 6);
+        if (swimUi.line !== sl) swimUi.line = sl;
+        if (swimUi.small !== ss) swimUi.small = ss;
         // gestures while standing: G waves, the emote wheel (E) picks one; walking stops it.
         // Standing still a while, you blow into your hands.
         const picked = takePicked() ?? (input.justPressed('wave') && !sk.on ? 'wave' : null);
@@ -733,7 +758,7 @@ export const Player = component((ctx) => {
         else if (stillFor > COLD_AFTER && gestureLeft === 0 && !elljus.mode && !skating.on) { blowLeft = BLOW_TIME; stillFor = 0; }
         if (gestureLeft > 0) { me.anim = gesture; blowLeft = 0; } else if (blowLeft > 0) me.anim = 'blow';
         // on a lit track: jogging with a headband, or on skis (others see it by the anim)
-        const free = !flying && !ride && !sk.on && !pilot.busy && !tramp.on && busRide.seat < 0 && !busy();
+        const free = !flying && !ride && !sk.on && !pilot.busy && !tramp.on && !swimmer.on && busRide.seat < 0 && !busy();
         trackTick(nx, nz, free, dt);
         // on a rink's ice: skates, a helmet and a scarf (others see it by the anim)
         skateTick(nx, nz, free, dt);
@@ -809,6 +834,8 @@ export const Player = component((ctx) => {
             cam.position.copy(camTarget).addScaledVector(camOut, camNow);
             const gy = heightAt(cam.position.x, cam.position.z);
             if (gy != null && cam.position.y < gy + 0.4) cam.position.y = gy + 0.4;
+            // in the water the camera stays over it
+            if (isSwim(me.anim)) { const l = waterAt(cam.position.x, cam.position.z); if (l != null && cam.position.y < l + 0.5) cam.position.y = l + 0.5; }
             cam.lookAt(camTarget);
             if (busCam(cam, camTarget)) avatar.group.visible = false;   // (the camera in the rider's head)
             else if (camNow < 1.2) avatar.group.visible = false;   // right against a wall: through one's own eyes
@@ -847,6 +874,7 @@ export const Player = component((ctx) => {
         rig.dispose();
         windFor(0);
         trampUi.prompt = ''; trampUi.on = false;
+        swimUi.line = '';
         glideUi.prompt = ''; glideUi.black = 0;
     });
 

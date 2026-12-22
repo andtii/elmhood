@@ -2,11 +2,12 @@
 // hands, a forward lean when running, idle breathing and blinking, waving, blowing into the
 // hands when cold, sitting, flying, the emotes (dancing, farting, drinking a beer), jogging and
 // skiing on a lit track (elljus/), skating on a rink (skating/), sitting on a pulka (sledding/),
-// bouncing on a trampoline with its somersaults and spins (trampoline/), and
+// bouncing on a trampoline with its somersaults and spins (trampoline/), swimming (swim/), and
 // facial expressions (mouth, brows, eyelids, bounce).
 import { wrapAngle } from '@elmhood/protocol';
 import { Vector3, type Bone, type Object3D } from 'three';
 import { Turning, isBounce } from '../trampoline/tricks.ts';
+import { isSwim } from '../swim/rules.ts';
 import { FB, type FigureDims } from './figure.ts';
 
 export type Expression = 'glad' | 'forvanad' | 'frusen' | 'trott';
@@ -47,6 +48,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     let tW = 0;                                   // skating (skating/)
     let lW = 0;                                   // on a pulka (sledding/): sitting low, legs out
     let aW = 0;                                   // on a trampoline (trampoline/): the arms up on the way up, out on the way down
+    let zW = 0, oW = 0, nW = 0, lay = 0;          // in the water (swim/): stretched out, upright and floating, curled up; how far forward it lies (rad)
     const turning = new Turning();                // the somersault or spin it is in
     const goal = new Vector3(), goal2 = new Vector3();   // where a gesture takes a hand (kept, not made each frame)
     let iW = 0;                                   // 'iron' (hjältedagen): the right palm held out in front
@@ -85,7 +87,13 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         sW = approach(sW, anim === 'sit' || anim === 'sled' ? 1 : 0, 6, dt);
         lW = approach(lW, anim === 'sled' ? 1 : 0, 6, dt);
         aW = approach(aW, isBounce(anim) ? 1 : 0, 9, dt);
-        const over = turning.update(dt, anim), tuck = over.tuck, rising = smooth(-3, 4, rise);
+        const over = turning.update(dt, anim), rising = smooth(-3, 4, rise);
+        const swimming = isSwim(anim), curled = anim === 'swim-bomb', afloat = anim === 'swim-float';
+        zW = approach(zW, swimming && !curled && !afloat ? 1 : 0, 6, dt);
+        oW = approach(oW, afloat ? 1 : 0, 6, dt);
+        nW = approach(nW, curled ? 1 : 0, 10, dt);
+        lay = approach(lay, !swimming || curled || afloat ? 0 : anim === 'swim-dive' ? 2.3 : anim === 'swim-under' ? 1.75 : 1.2, 5, dt);
+        const wet = Math.max(zW, oW), tuck = Math.max(over.tuck, nW);
         fW = approach(fW, flying ? 1 : 0, 5, dt);
         dW = approach(dW, anim === 'dance' ? 1 : 0, 6, dt);
         pW = approach(pW, anim === 'fart' ? 1 : 0, 8, dt);
@@ -114,7 +122,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         for (const key of Object.keys(ex) as (keyof typeof ex)[]) ex[key] = approach(ex[key], tg[key], 10, dt);
 
         const v = Math.abs(speed) / k;
-        const mov = smooth(0.08, 0.7, v) * (1 - sW);
+        const mov = smooth(0.08, 0.7, v) * (1 - sW) * (1 - wet);
         // jogging looks like running at any pace; skis take long gliding strides
         // (skates glide: no running lean however fast)
         const run = Math.max(smooth(3.4, 5.5, v) * (1 - tW), 0.7 * jW * smooth(0.5, 1.5, v));
@@ -153,6 +161,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             leg.position.set(restLeg[i].x, restLeg[i].y + lift + bounce * 0.5, restLeg[i].z - kW * 0.3 * k * mov * sg * s);
             // sitting: legs point forwards; flying: trail behind and kick slowly
             leg.rotation.x = lerp(lerp(lerp(swing, Math.PI / 2 - 0.1, sW), -0.5 + 0.15 * Math.sin(t * 2 + i * Math.PI), fW), 0.35 + 0.12 * Math.sin(t * 1.4 + i * 2), cW)
+                + zW * 0.32 * Math.sin(t * 9 + i * Math.PI) + oW * 0.45 * Math.sin(t * 3.2 + i * Math.PI)
                 + gW * 0.35 + aW * (0.12 + 0.25 * (1 - rising)) * (1 - tuck) + 1.5 * tuck
                 + dW * 0.3 * Math.sin(beat / 2 + i * Math.PI);
             leg.rotation.z = dW * sg * 0.12 * Math.max(0, Math.sin(beat / 2 + i * Math.PI)) + sg * 0.32 * push;
@@ -201,6 +210,16 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
             if (cW > 0.001) v3.lerp(goal.set(sg * (dims.R + 0.06 * k), dims.top + 0.05 * k, 0.02 * k), cW);
             // on a trampoline: the arms swing up on the way up and out on the way down; round a somersault they hold the legs
             if (aW > 0.001) v3.lerp(goal.set(sg * (dims.R + (0.2 - 0.1 * rising) * k), lerp(r.y + 0.12 * k, dims.top - 0.02 * k, rising), -0.05 * k).lerp(goal2.set(sg * dims.R * 0.7, dims.leg + 0.2 * k, front - 0.06 * k), tuck), aW);
+            // swimming: a crawl, one arm after the other over the head and back along the side; floating they scull to the sides
+            if (zW > 0.001) {
+                const ph = t * 4.6 + i * Math.PI;
+                v3.lerp(goal.set(sg * (dims.R + 0.1 * k), dims.top * 0.7 + 0.48 * k * Math.cos(ph), 0.4 * k * Math.sin(ph)), zW);
+                // under water and head first both arms are out in front
+                if (anim !== 'swim') v3.lerp(goal2.set(sg * 0.1 * k, dims.top + 0.12 * k, -0.04 * k), zW);
+            }
+            if (oW > 0.001) v3.lerp(goal.set(sg * (dims.R + (0.2 + 0.06 * Math.sin(t * 2.6)) * k), dims.top * 0.62, -0.08 * k * Math.cos(t * 2.6)), oW);
+            // curled up: round the knees
+            if (nW > 0.001) v3.lerp(goal.set(sg * dims.R * 0.7, dims.leg + 0.2 * k, front - 0.06 * k), nW);
             h.position.copy(v3);
         }
 
@@ -230,11 +249,12 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         bones[FB.root].position.y = -(sW - lW) * (dims.leg - 0.06 * k) * 0.35 - lW * (dims.leg - 0.17 * k)
             // on skis the figure stands on them, on top of the groomed snow (elljus/Elljus.tsx)
             + kW * SKI_STAND + tW * SKATE_STAND;
-        // a somersault goes round the figure's middle, a spin round its own axis
+        // a somersault goes round the figure's middle, a spin round its own axis; so does lying down in the water (−x: head first)
         const root = bones[FB.root], mid = dims.top * 0.5;
-        root.rotation.set(over.x, over.y, 0);
-        root.position.y += mid * (1 - Math.cos(over.x));
-        root.position.z = -mid * Math.sin(over.x);
+        const tip = over.x - lay;
+        root.rotation.set(tip, over.y, 0);
+        root.position.y += mid * (1 - Math.cos(tip)) + 0.2 * k * (anim === 'swim' ? zW : 0);
+        root.position.z = -mid * Math.sin(tip);
     }
 
     return {
