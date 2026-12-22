@@ -3,10 +3,12 @@
 // lawn between the paving and the cars. Here it becomes the paving of a paved street it lies beside (so the car park
 // behind it keeps its kerb), else what lies along most of its edge.
 //
+// Outside the middle only the scraps are paved (`slivers`): a few m2 of grass in the middle of one surface.
+//
 // Kept narrow on purpose. A piece stays as it is when it is large, when it lies outside the middle (where the shops
 // stand close), when it touches a mapped lawn, a gravel path, a track, a house that keeps its garden, or a
 // building nobody has said what it is, and when a mapped tree, hedge, fence or wall stands in it.
-import { STREET, GRAVEL_SURFACES, edgeDist, inCarriageway, lineDist, streetEdges, type XZ } from '@elmhood/protocol';
+import { TILE_SIZE, STREET, GRAVEL_SURFACES, edgeDist, inCarriageway, lineDist, segDist, streetEdges, type XZ } from '@elmhood/protocol';
 import { pointInRing } from './osm.ts';
 import { simplify } from './trails.ts';
 import type { FrontageStrip } from './frontage.ts';
@@ -16,6 +18,9 @@ export const GAP = {
     shops: 5, near: 100,
     /** No larger piece than this is a leftover, and none smaller is worth drawing (m2). */
     most: 150, least: 1,
+    /** Outside the middle, no larger than this (m2), and this much of its hard edge of one surface: grass between a pavement
+     *  and a cycle path is a verge, a larger patch in the paving a green island. */
+    scrap: 12, one: 0.9,
     /** At least this much of its edge lies along street, car park or paving, not walls. */
     hard: 0.5,
     /** A fence this near a car park's edge all along is the car park's (m). */
@@ -70,10 +75,44 @@ function clusters(pts: XZ[], far: number): XZ[][] {
     return out;
 }
 
+type Box = [number, number, number, number];
+const boxOf = (l: XZ[]): Box => l.reduce<Box>((b, [x, z]) => [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)], [Infinity, Infinity, -Infinity, -Infinity]);
+const among = (shops: XZ[], p: XZ) => shops.filter((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < GAP.near).length >= GAP.shops;
+
 function inMiddle(inp: GapInput, shops: XZ[]): Gap[] {
-    const S = GAP.cell, M = GAP.near + 30;
-    const x0 = Math.floor(Math.min(...shops.map((p) => p[0])) - M), z0 = Math.floor(Math.min(...shops.map((p) => p[1])) - M);
-    const w = Math.ceil((Math.max(...shops.map((p) => p[0])) + M - x0) / S), h = Math.ceil((Math.max(...shops.map((p) => p[1])) + M - z0) / S);
+    const M = GAP.near + 30, [x0, z0, x1, z1] = boxOf(shops);
+    return within(inp, [x0 - M, z0 - M, x1 + M, z1 + M], GAP.most, (p) => among(shops, p));
+}
+
+/** The scraps of ground (GAP.scrap) in the midst of one surface in built-up land, outside the middles `leftovers` sees to.
+ *  `tiles`: those being built (all, when left out); a piece may reach in from the next one. */
+export function slivers(inp: GapInput, tiles?: readonly { tx: number; ty: number }[]): Gap[] {
+    // a tile's square of ground at a time, with room round it for the largest scrap; what lies in one square is that one's
+    const SIDE = TILE_SIZE, ROOM = 15, out: Gap[] = [], squares = new Map<string, XZ>();
+    const wanted = tiles && new Set(tiles.flatMap(({ tx, ty }) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => `${tx + a} ${-ty - 1 + b}`))));
+    for (const a of inp.builtUp) {
+        const b = boxOf(a.outer);
+        for (let i = Math.floor(b[0] / SIDE); i * SIDE <= b[2]; i++) for (let j = Math.floor(b[1] / SIDE); j * SIDE <= b[3]; j++) if (!wanted || wanted.has(`${i} ${j}`)) squares.set(`${i} ${j}`, [i, j]);
+    }
+    const boxed = <T>(l: T[], pts: (v: T) => XZ[], more: number) => l.map((v) => { const b = boxOf(pts(v)); return { v, b: [b[0] - more, b[1] - more, b[2] + more, b[3] + more] as Box }; });
+    const all = {
+        edges: boxed(inp.edges, (e) => e.pts, 12), buildings: boxed(inp.buildings, (b) => b.footprint, 0), keep: boxed(inp.keep, (a) => a.outer, 0), parking: boxed(inp.parking, (a) => a.outer, 0),
+        paved: boxed(inp.paved, (p) => p.ring, 0), trees: boxed(inp.trees, (p) => [p], 1), left: boxed(inp.left, (p) => [p], 1), lines: boxed(inp.lines, (l) => l, 1), fences: boxed(inp.fences, (l) => l, 1),
+    };
+    for (const [i, j] of [...squares.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+        const box: Box = [i * SIDE - ROOM, j * SIDE - ROOM, (i + 1) * SIDE + ROOM, (j + 1) * SIDE + ROOM];
+        const here = <T>(l: { v: T; b: Box }[]) => l.filter(({ b }) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1]).map(({ v }) => v);
+        const part: GapInput = { ...inp, edges: here(all.edges), buildings: here(all.buildings), keep: here(all.keep), parking: here(all.parking), paved: here(all.paved), trees: here(all.trees), left: here(all.left), lines: here(all.lines), fences: here(all.fences) };
+        const built = (p: XZ) => inp.builtUp.some((a) => pointInRing(p, a.outer) && !a.holes.some((q) => pointInRing(p, q)));
+        // named by where it lies, whatever else is built
+        out.push(...within(part, box, GAP.scrap, (p) => Math.floor(p[0] / SIDE) === i && Math.floor(p[1] / SIDE) === j && !among(inp.shops, p) && built(p), GAP.one).map((g, k) => ({ ...g, id: `scrap:${i}_${j}:${k}` })));
+    }
+    return out;
+}
+
+/** The pieces of at most `most` m2 in a box whose middle is `ok`, `one` of their hard edge along a single kind of surface. */
+function within(inp: GapInput, box: Box, most: number, ok: (p: XZ) => boolean, one = 0): Gap[] {
+    const S = GAP.cell, x0 = Math.floor(box[0]), z0 = Math.floor(box[1]), w = Math.ceil((box[2] - x0) / S), h = Math.ceil((box[3] - z0) / S);
     const at = new Uint16Array(w * h);
     const surfaces: { road: string; level: FrontageStrip['level'] }[] = [];
     const index = new Map<string, number>();
@@ -89,15 +128,30 @@ function inMiddle(inp: GapInput, shops: XZ[]): Gap[] {
         const j0 = Math.max(0, Math.floor((Math.min(...pts.map((p) => p[1])) - reach - z0) / S)), j1 = Math.min(h - 1, Math.ceil((Math.max(...pts.map((p) => p[1])) + reach - z0) / S));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if ((over || at[j * w + i] === BARE) && has(centre(i, j))) at[j * w + i] = kind;
     };
+    // a street by its pieces, an area row by row: town-wide, asking every square about every outline takes minutes
+    const along = (pts: XZ[], reach: number, kind: number, has: (p: XZ) => boolean, over = true) => {
+        for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i]!, pts[i + 1]!]; paint([a, b], reach, kind, (p) => segDist(p[0], p[1], a, b) <= reach + 1e-6 && has(p), over); }
+    };
+    const fill = (a: Area, kind: number) => {
+        const rings = [a.outer, ...a.holes], [bx0, bz0, bx1, bz1] = boxOf(a.outer);
+        const j0 = Math.max(0, Math.floor((bz0 - z0) / S)), j1 = Math.min(h - 1, Math.ceil((bz1 - z0) / S)), i0 = Math.max(0, Math.floor((bx0 - x0) / S)), i1 = Math.min(w - 1, Math.ceil((bx1 - x0) / S));
+        for (let j = j0; j <= j1; j++) {
+            const z = z0 + (j + 0.5) * S, at0: number[] = [];
+            for (const q of rings) for (let k = 0, m = q.length - 1; k < q.length; m = k++) { const [ax, az] = q[k]!, [bx, bz] = q[m]!; if (az > z !== bz > z) at0.push(((bx - ax) * (z - az)) / (bz - az) + ax); }
+            at0.sort((p, q) => p - q);
+            for (let i = i0, k = 0; i <= i1; i++) { const x = x0 + (i + 0.5) * S; while (k < at0.length && at0[k]! <= x) k++; if ((at0.length - k) % 2) at[j * w + i] = kind; }
+        }
+    };
+    const ring = (outer: XZ[]): Area => ({ outer, holes: [] });
     const inArea = (a: Area) => (p: XZ) => pointInRing(p, a.outer) && !a.holes.some((q) => pointInRing(p, q));
 
     // the lower first: what is painted later lies over it
-    for (const a of inp.keep) paint(a.outer, 0, OPEN, inArea(a));
+    for (const a of inp.keep) fill(a, OPEN);
     const ways = inp.edges.filter((e) => !e.tunnel && e.pts.length > 1);
     const gravel = (e: Edge) => GRAVEL_SURFACES.has(e.surface ?? '') || e.kind === 'track' || e.kind === 'path' && !e.surface;
     const paving = (e: Edge) => ['paving_stones', 'sett', 'concrete', 'paved'].includes(e.surface ?? '') || e.kind === 'pedestrian';
     const stone = new Set(ways.filter((e) => e.drivable && paving(e)).map((e) => e.id));
-    const strip = (e: Edge, half: number, kind: number, over = true) => paint(e.pts, half, kind, (p) => lineDist(e.pts, p[0], p[1]) <= half, over);
+    const strip = (e: Edge, half: number, kind: number, over = true) => along(e.pts, half, kind, () => true, over);
     for (const e of ways) if (!e.drivable) strip(e, e.width / 2, gravel(e) ? OPEN : paving(e) ? surface(e.id, 'walk') : surface('', 'road'));
     for (const e of ways) {
         if (!e.drivable) continue;
@@ -105,39 +159,47 @@ function inMiddle(inp: GapInput, shops: XZ[]): Gap[] {
         const { pave } = streetEdges(e, built), half = e.width / 2 + STREET.kerb + STREET.pavement;
         if (pave) {
             const k = surface(e.id, 'pavement');
-            paint(e.pts, half, k, (p) => lineDist(e.pts, p[0], p[1]) <= half && (pave === 'both' || (sideOf(e.pts, p) > 0) === (pave === 'right')));
+            along(e.pts, half, k, (p) => lineDist(e.pts, p[0], p[1]) <= half && (pave === 'both' || (sideOf(e.pts, p) > 0) === (pave === 'right')));
         }
     }
-    for (const p of inp.paved) paint(p.ring, 0, surface(p.road ?? '', p.level === 'road' || p.level === 'walk' ? p.level : 'pavement'), (q) => pointInRing(q, p.ring));
-    for (const a of inp.parking) paint(a.outer, 0, surface('', 'road'), inArea(a));
-    for (const e of ways) if (e.drivable) paint(e.pts, e.width / 2, gravel(e) ? OPEN : surface(e.kind === 'service' ? '' : e.id, 'road'), (p) => inCarriageway(e, p[0], p[1]));
+    for (const p of inp.paved) fill(ring(p.ring), surface(p.road ?? '', p.level === 'road' || p.level === 'walk' ? p.level : 'pavement'));
+    for (const a of inp.parking) fill(a, surface('', 'road'));
+    for (const e of ways) if (e.drivable) along(e.pts, e.width / 2, gravel(e) ? OPEN : surface(e.kind === 'service' ? '' : e.id, 'road'), (p) => inCarriageway(e, p[0], p[1]));
     const round = (l: XZ[]) => inp.parking.some((a) => l.every((p) => edgeDist(a.outer, p[0], p[1]) < GAP.fence));
-    for (const l of [...inp.lines, ...inp.fences.filter((f) => !round(f))]) paint(l, 0.4, OPEN, (p) => lineDist(l, p[0], p[1]) < 0.4, false);
+    for (const l of [...inp.lines, ...inp.fences.filter((f) => !round(f))]) along(l, 0.4, OPEN, (p) => lineDist(l, p[0], p[1]) < 0.4, false);
     for (const p of [...inp.trees, ...inp.left]) paint([p], 0.6, OPEN, (q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.6, false);
-    for (const b of inp.buildings) paint(b.footprint, 0, b.town ? WALL : OPEN, (p) => pointInRing(p, b.footprint));
+    for (const b of inp.buildings) fill(ring(b.footprint), b.town ? WALL : OPEN);
 
-    const out: Gap[] = [], seen = new Uint8Array(w * h), mostCells = GAP.most / (S * S);
+    const out: Gap[] = [], seen = new Uint8Array(w * h), mostCells = most / (S * S), queue = new Int32Array(w * h), beside = [1, -1, w, -w], shares = new Map<number, number>();
     for (let start = 0; start < at.length; start++) {
         if (at[start] !== BARE || seen[start]) continue;
-        const cells = [start], shares = new Map<number, number>();
         seen[start] = 1;
-        let open = false, walls = 0, hard = 0;
-        for (const c of cells) {
+        queue[0] = start;
+        let open = false, walls = 0, hard = 0, n = 1;
+        shares.clear();
+        for (let q = 0; q < n; q++) {
+            const c = queue[q]!;
             const i = c % w;
             if (i === 0 || i === w - 1 || c < w || c >= w * (h - 1)) { open = true; continue; }
-            for (const d of [1, -1, w, -w]) {
-                const k = at[c + d]!;
-                if (k === BARE) { if (!seen[c + d]) { seen[c + d] = 1; cells.push(c + d); } }
+            for (let s = 0; s < 4; s++) {
+                const o = c + beside[s]!, k = at[o]!;
+                if (k === BARE) { if (!seen[o]) { seen[o] = 1; queue[n++] = o; } }
                 else if (k === OPEN) open = true;
                 else if (k === WALL) walls++;
-                else { hard++; shares.set(k, (shares.get(k) ?? 0) + 1); }
+                else if (n <= mostCells) { hard++; shares.set(k, (shares.get(k) ?? 0) + 1); }
             }
         }
-        if (open || cells.length > mostCells || cells.length * S * S < GAP.least || hard < GAP.hard * (hard + walls)) continue;
+        if (open || n > mostCells || n * S * S < GAP.least || hard < GAP.hard * (hard + walls)) continue;
+        const cells = [...queue.subarray(0, n)];
         const [mx, mz] = [0, 1].map((k) => cells.reduce((s, c) => s + centre(c % w, Math.floor(c / w))[k]!, 0) / cells.length) as XZ;
-        if (shops.filter((p) => Math.hypot(p[0] - mx, p[1] - mz) < GAP.near).length < GAP.shops) continue;
-        const beside = [...shares].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([k]) => surfaces[k - FIRST]!);
-        const { road, level } = beside.find((s) => s.level === 'road' && stone.has(s.road)) ?? beside[0]!;
+        if (!ok([mx, mz])) continue;
+        const next = [...shares].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([k]) => surfaces[k - FIRST]!);
+        if (one) {
+            const kinds = new Map<string, number>();
+            for (const [k, m] of shares) { const s = surfaces[k - FIRST]!, kind = s.level === 'road' ? (stone.has(s.road) ? 'stone' : 'asphalt') : s.level!; kinds.set(kind, (kinds.get(kind) ?? 0) + m); }
+            if (Math.max(...kinds.values()) < one * hard) continue;
+        }
+        const { road, level } = next.find((s) => s.level === 'road' && stone.has(s.road)) ?? next[0]!;
         // in under its neighbours by a square, so no seam shows; up to a raised pavement it ends at the kerb
         const grown = new Set(cells);
         for (const c of cells) for (const d of [1, -1, w, -w, w + 1, w - 1, 1 - w, -1 - w]) {

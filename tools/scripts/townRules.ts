@@ -102,6 +102,8 @@ export class Raster {
         const i = k % this.n;
         return [i ? k - 1 : -1, i < this.n - 1 ? k + 1 : -1, k - this.n, k + this.n < this.n * this.n ? k + this.n : -1];
     }
+    /** The middle of a square. */
+    at2(k: number): XZ { return [this.x0 + ((k % this.n) + 0.5) * this.cell, this.z0 + (Math.floor(k / this.n) + 0.5) * this.cell]; }
     m2(patch: readonly number[]) { return patch.length * this.cell * this.cell; }
     /** The square of a patch nearest its middle. */
     heart(patch: readonly number[]): XZ {
@@ -266,17 +268,21 @@ const SEAM = 4.5;
 
 /** Bare ground no bigger than this (m2) shut in on all sides by street and walls is a leftover. */
 const SCRAP = 12;
-/** Small pieces of bare ground with nothing but surfaces and walls round them, most of it street. */
-export function scraps(tile: string, plan: Plan): Fault[] {
+/** ... when this much of the surface round it is of one kind: between two it is a verge. */
+const ONE = 0.9;
+/** Small pieces of bare ground with nothing but surfaces and walls round them, most of it street. `garden`: a garden's own path or drive
+ *  lies there: the lawn beside it is a front garden, however small. */
+export function scraps(tile: string, plan: Plan, garden: (x: number, z: number) => boolean = () => false): Fault[] {
     const { r } = plan, out: Fault[] = [];
     for (const p of r.patches((k) => r.shows[k] === BARE && !plan.house[k] && !plan.graded[k])) {
         if (r.m2(p) > SCRAP || r.m2(p) < 1.5 || p.some((k) => r.through[k])) continue;
         let street = 0, all = 0, open = false;
+        const kinds = new Map<number, number>();
         for (const k of p) for (const q of r.beside(k)) {
-            if (q < 0 || plan.graded[q]) open = true;
-            else if (r.shows[q] !== BARE || plan.house[q]) { all++; if (!plan.house[q]) street++; }
+            if (q < 0 || plan.graded[q] || r.shows[q] !== BARE && garden(...r.at2(q))) open = true;
+            else if (r.shows[q] !== BARE || plan.house[q]) { all++; if (!plan.house[q]) { street++; kinds.set(r.shows[q]!, (kinds.get(r.shows[q]!) ?? 0) + 1); } }
         }
-        if (open || street < all / 2) continue;
+        if (open || street < all / 2 || Math.max(...kinds.values()) < ONE * street) continue;
         const [x, z] = r.heart(p);
         out.push({ kind: 'scrap', tile, x, z, size: r.m2(p), what: 'grass shut in by paving' });
     }

@@ -35,7 +35,7 @@ import { inKommun } from '../../../packages/protocol/src/kommun.ts';
 import { edgeDist, segDist } from '../../../packages/protocol/src/segment.ts';
 import { FRONT_GARDENS } from './frontage-fixes.ts';
 import { TOWN_KINDS, frontageStrips, shopfronts } from './frontage.ts';
-import { leftovers } from './gaps.ts';
+import { leftovers, slivers, type GapInput } from './gaps.ts';
 import { GAPS_LEFT } from './gap-fixes.ts';
 import { asArea, cutDrives, type House } from './lm-houses.ts';
 import { outside, roadBed } from './road-bed.ts';
@@ -130,7 +130,7 @@ const frontage = frontageStrips({
 });
 // and the small pieces shut in between all that in the town's middle (gaps.ts)
 const isFront = shopfronts(allBuildings, shops);
-const gaps = leftovers({
+const shutIn: GapInput = {
   edges: roads.edges, builtUp,
   // a shop drawn as its whole building counts too
   shops: [...shops, ...osm.areas.filter(isShop).map((a) => centroid(a.outer))],
@@ -145,7 +145,8 @@ const gaps = leftovers({
   fences: [...osm.ways.filter((w) => w.tags.barrier === 'fence' || w.tags.barrier === 'guard_rail').map((w) => w.pts),
     ...BARRIER_FIXES.filter((f) => f.kind === 'fence').map((f) => f.pts)],
   left: Object.values(GAPS_LEFT).map((g) => g.at),
-});
+};
+const gaps = [...leftovers(shutIn), ...slivers(shutIn, tiles)];
 // What stands on the ground (mapped trees, furniture, lamps, signs) keeps clear of the drawn
 // carriageways, kerbs, crossings, rails and buildings (packages/protocol/src/street.ts).
 type Prop = { id: string; kind: string; p: XZ; a?: number; h?: number; y?: number };
