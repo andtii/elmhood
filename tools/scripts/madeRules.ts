@@ -3,29 +3,9 @@
 import { edgeDist, outsideDist } from '../../packages/protocol/src/segment.ts';
 import { inRing } from '../../packages/protocol/src/ring.ts';
 import type { XZ } from '../../packages/protocol/src/street.ts';
-import { along, called, doorFaults, isOpen, joined, triangle, type Fault, type House, type Kind, type Mesh } from './townRules.ts';
-
-/** Meshes one asks for their height at many places. */
-export class Heights {
-    private readonly cells = new Map<number, ((x: number, z: number) => number | null)[]>();
-    private readonly size = 2;
-    private key(i: number, j: number) { return i * 100003 + j; }
-    add({ position, index }: Mesh): this {
-        for (let t = 0; t < index.length; t += 3) triangle(position, index[t]! * 3, index[t + 1]! * 3, index[t + 2]! * 3, (x0, z0, x1, z1, y) => {
-            for (let i = Math.floor(x0 / this.size); i <= Math.floor(x1 / this.size); i++) for (let j = Math.floor(z0 / this.size); j <= Math.floor(z1 / this.size); j++) {
-                const k = this.key(i, j), l = this.cells.get(k);
-                if (l) l.push(y); else this.cells.set(k, [y]);
-            }
-        });
-        return this;
-    }
-    /** The highest at (x, z) that is no higher than `most`; -Infinity where there is none. */
-    top(x: number, z: number, most = Infinity): number {
-        let top = -Infinity;
-        for (const y of this.cells.get(this.key(Math.floor(x / this.size), Math.floor(z / this.size))) ?? []) { const h = y(x, z); if (h !== null && h <= most && h > top) top = h; }
-        return top;
-    }
-}
+import { along, called, doorFaults, isOpen, joined, type Fault, type House, type Kind } from './townRules.ts';
+import { Heights, type Mesh } from '../../apps/client/src/world/triangles.ts';
+import { BALCONY, SILL_UP } from '../../packages/town-kit/src/parts/side-steps.ts';
 
 // ---------------------------------------------------------------- pieces
 
@@ -137,8 +117,8 @@ export function airFaults(tile: string, b: House, meshes: readonly Mesh[], groun
 }
 
 export type MadeDoor = { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number };
-/** A made door may stand so much over what one steps out on, or under it (m); one higher up than BALCONY has a railing before it. */
-const SILL_UP = 0.3, SILL_DOWN = 0.2, BALCONY = 2.2;
+/** A made door may stand so much under what one steps out on (m). */
+const SILL_DOWN = 0.2;
 
 /** The doors a hand-made building has, each as it stands over what one steps out on: the ground, or what is `made` there. `inWay`: what stands before one. */
 export function madeDoorFaults(tile: string, b: House, doors: readonly MadeDoor[], ground: Heights, made: Heights, inWay: (d: MadeDoor) => string | undefined): Fault[] {

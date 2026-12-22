@@ -13,6 +13,7 @@ import { inSlots } from './slots.ts';
 import { handBuilt } from './steps.ts';
 import { addLamps, platformLamps, removeLamps } from '../sky/lamps.ts';
 import { removeSlots, tileSlotsCame } from '../bikes/store.ts';
+import { tileBins } from '../places/routine.ts';
 import { hallsOf } from '../hall/found.ts';
 import { detailLoaders, tileLayerLoaders, tileData } from './tileIndex.ts';
 import { registerTerrain, unregisterTerrain, sampleGrid } from './terrain.ts';
@@ -20,6 +21,7 @@ import { topAtOf } from './ground/topAt.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { solidLater } from '../physics/later.ts';
 import { fitDetail } from './lod.ts';
+import { doorSteps } from './handSteps.ts';
 import { AsIs, type DetailModule, type Made } from './detail.ts';
 
 type Props = Define.Prop<'id', string, true>;
@@ -69,6 +71,8 @@ export const Tile = component<Props>((ctx) => {
     let gone = false;
 
     const loaded = ctx.signal({ list: [] as { key: string; what: string; of: () => Made }[] });
+    /** how many of its hand-made buildings, and its own things, aren't there yet; the steps up to doors that hang come after them all */
+    let left = details.size + (tileLayerLoaders.has(t.id) ? 1 : 0), steps: ReturnType<typeof doorSteps> | null = null;
     /** frames in which to look for new hand-made content, to let go of its vertices once drawn */
     let fresh = 0;
     const mount = (bid: string, gen: GenTile['buildings'][0], m: DetailModule) => {
@@ -81,11 +85,12 @@ export const Tile = component<Props>((ctx) => {
         }
         const made: Made = { C: m.default, props: { gen, heightAt } };
         timed('handgjort', () => { loaded.list.push({ key: bid, what: bid, of: () => made }); }, `${t.id} ${bid}`);
+        left--;
         fresh = 3;
     };
     for (const [bid, load] of details) {
         const gen = t.buildings.find((b) => b.id === bid);
-        if (!gen) { console.warn(`detail for ${bid} but tile ${t.id} has no such building`); continue; }
+        if (!gen) { console.warn(`detail for ${bid} but tile ${t.id} has no such building`); left--; continue; }
         load().then((m) => {
             if (!gone) inSlots([() => mount(bid, gen, m)]);
         });
@@ -96,6 +101,7 @@ export const Tile = component<Props>((ctx) => {
         if (gone) return;
         const made: Made = { C: m.default, props: { tile: t, heightAt, topAt } };
         timed('handgjort', () => { loaded.list.push({ key: '__tile', what: '__tile', of: () => made }); }, `${t.id} tile`);
+        left--;
         fresh = 3;
     }]));
 
@@ -111,6 +117,13 @@ export const Tile = component<Props>((ctx) => {
         since += dt;
         if (since < 0.3 || !hand.current) return;
         since = 0;
+        if (!left && !steps && !handBuilt.pending) {
+            steps = doorSteps(t, t.buildings.filter((b) => details.has(b.id)), hand.current, topAt, (tileBins.get(t.id) ?? []).map((q) => q.home));
+            void inSlots([...steps.parts, () => {
+                const col = !gone && steps!.finish(generated);
+                if (col) handles.push(world.createCollider(R.ColliderDesc.trimesh(col.vertices, col.indices)).handle);
+            }]);
+        }
         fitDetail(hand.current, three.camera as unknown as PerspectiveCamera, three.gl!.domElement!.height);
     });
 
@@ -138,6 +151,7 @@ export const Tile = component<Props>((ctx) => {
     ctx.onUnmounted(() => {
         gone = true;
         stopRedraw();
+        steps?.dispose();
         if (owner.get(t.id) === me) {
             owner.delete(t.id);
             unregisterTerrain(t.id);

@@ -8,15 +8,18 @@ export type StepBlock = [a0: number, a1: number, y0: number, y1: number, o0: num
 /** `way`: which side the flight goes down along the wall, 0 straight out; the landing reaches `hw` to each side and `deep` out. */
 export interface SideSteps { hw: number; deep: number; way: -1 | 0 | 1; blocks: StepBlock[] }
 
+/** A hand-made door (Wall.door) this much over what is before it needs a step (m); one more than BALCONY up isn't walked out of. */
+export const SILL_UP = 0.3, BALCONY = 2.2;
+
 const TREAD = 0.3, DEEP = [1, 0.85, 0.7], HALF = [0.95, 0.75, 0.5];
 
 /**
- * The steps from the ground up to a door's sill at `y`, or null when nothing fits (or the ground is no more than a step under it).
+ * The steps from the ground up to a door's sill at `y`, or null when nothing fits (or the ground is no more than a step, `least`, under it).
  * `free` and `ground`: at `a` along the wall and `o` out from it. `room`: how far the wall goes on to the left and right of the
  * door's middle: a flight along the wall rather than past its end, if both are free. `half`: how wide the landing may be to each side, the best first.
  */
-export function sideSteps(y: number, free: (a: number, o: number) => boolean, ground: (a: number, o: number) => number, room: [number, number], half = HALF): SideSteps | null {
-  if (y - ground(0, 0.5) < 0.4) return null;
+export function sideSteps(y: number, free: (a: number, o: number) => boolean, ground: (a: number, o: number) => number, room: [number, number], half = HALF, least = 0.4): SideSteps | null {
+  if (y - ground(0, 0.5) < least) return null;
   const open = (a0: number, a1: number, o1: number) => {
     const n = Math.ceil((a1 - a0) / 0.3);
     for (let i = 0; i <= n; i++) for (let o = o1; o > 0.1; o -= 0.3) if (!free(a0 + ((a1 - a0) * i) / n, o)) return false;

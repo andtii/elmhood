@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { XZ } from '../../packages/protocol/src/street.ts';
-import { Heights, airFaults, beforeDoor, hangFaults, madeDoorFaults, met, piecesOf, wayFaults } from './madeRules.ts';
-import type { Mesh } from './townRules.ts';
+import { airFaults, beforeDoor, hangFaults, madeDoorFaults, met, piecesOf, wayFaults } from './madeRules.ts';
+import { Heights, type Mesh } from '../../apps/client/src/world/triangles.ts';
 
 /** A box as MeshBuilder leaves one: every side its own corners. */
 function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Mesh {
