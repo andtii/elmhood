@@ -72,6 +72,25 @@ export const looks: HouseLooks = {
     },
     garden: { street: [{ wall: 0.7, colour: '#7d7468', m: 17.6 }, { drive: 'gravel', m: 3 }, { wall: 0.7, colour: '#7d7468', m: 4.4 }], right: { wall: 0.7, colour: '#7d7468' }, plants: [[2, 0.7, 'bush', 0.9], [4.6, 0.7, 'bush', 0.9], [-10, 3, 'bush', 3]] } },
   w1409184795: { ...SHED, wall: '#cfccbf', roof: '#6e4a3e', front: D_EAST, ...garage(1.9, 2.4, '#d6d3c6') },
+  w1409184792: { ...HOUSE, walls: 'render', wall: '#9dbdd3', roof: '#77776f', front: D_EAST, porch: 'hung', plinth: 0.8, eaves: 4, roofHeight: 3.7, flat: { side: 'right', w: 4.9 },
+    openings: {
+      front: [{ at: 2.5, w: 0.9, h: 1.2, y: 2 }, { at: 4.9, w: 0.9, h: 1.2, y: 2 }, { at: 3.7, w: 1.4, h: 1.1, y: 4.8, panes: 2 }, { at: 2.5, w: 0.95, h: 0.45, y: 0.25 }, { at: 5, w: 0.95, h: 0.45, y: 0.25 }, { at: -2.4, w: 4.2, h: 2.3, y: 0.02, kind: 'garage', colour: '#33465a' }],
+      left: [{ at: -5.8, w: 2.8, h: 1.3, y: 1.9, panes: 4, awning: '#b9c4cc' }, { at: -3.5, w: 0.5, h: 0.8, y: 2.4 }, { at: -2.2, w: 0.9, h: 2.1, y: 1.1, kind: 'door', colour: '#34508f', main: true }, { at: -1, w: 0.5, h: 0.8, y: 2.4 }],
+    },
+    garden: { street: [{ hedge: 1.2, m: 12.3 }, { drive: 'asphalt', m: 6 }, { open: true, m: 9.2 }], left: { hedge: 1.2 }, right: { hedge: 1.2 }, walk: 'slabs', plants: [[-3, 2, 'stone', 0.8], [-1, -14, 'birch', 12]] } },
+  w1409228011: { ...BOARDED, wall: '#9a9e9b', roof: '#5d5850', front: D_EAST, porch: 'hung', plinth: 0.5, eaves: 3.8, roofHeight: 4.3, dormers: 1, dormer: 'shed',
+    openings: {
+      front: [{ at: 5.5, w: 1.3, h: 1.3, y: 1.5, panes: 2 }, { at: 4, w: 1.3, h: 1.3, y: 4.2, panes: 2 }, { at: 4, w: 0.9, h: 0.5, y: 6.1 }, { at: 5.4, w: 1, h: 0.35, y: 0.1 }],
+      left2: [{ at: -1.3, w: 0.6, h: 1, y: 1.8 }, { at: -3.4, w: 0.95, h: 2.1, y: 0.6, kind: 'door', colour: '#e4e4de', main: true }],
+      right: [{ at: 2, w: 0.6, h: 1.2, y: 1.6 }, { at: 4.7, w: 1.2, h: 1.2, y: 1.6, panes: 2 }],
+    },
+    garden: { street: [{ drive: 'gravel', m: 6.1 }, { fence: 0.9, colour: WHITE, m: 17.9 }], right: { hedge: 1.3 }, plants: [[12.6, 1, 'fruit', 2.5], [15.6, 0, 'fruit', 4.5]] } },
+  w1409228012: { ...HOUSE, walls: 'render', wall: '#e9e8e4', gable: '#2e2825', trim: '#4a4d50', roof: '#51413b', front: D_EAST, porch: 'hung', plinth: 0.9, eaves: 4.1, roofHeight: 4.7,
+    openings: {
+      front: [{ at: 2.1, w: 1.4, h: 1.4, y: 2.1, panes: 2 }, { at: 5.6, w: 0.75, h: 0.8, y: 2.7 }, { at: 3.7, w: 1.3, h: 1.3, y: 4.8, panes: 2 }, { at: 2, w: 0.8, h: 0.5, y: 0.3 }, { at: 5.6, w: 0.8, h: 0.5, y: 0.3 }],
+      right: [{ at: 2.2, w: 1, h: 2.1, y: 1, kind: 'door', colour: '#7a4a2c', main: true }, { at: 4.5, w: 0.5, h: 0.9, y: 2.3 }, { at: 6.5, w: 0.5, h: 1.4, y: 1.9 }],
+    },
+    garden: { street: [{ wall: 0.75, colour: '#6f6a5e', m: 21.5 }, { drive: 'gravel', m: 4 }], plants: [[-5, 5, 'fruit', 3.5]] } },
   // the east side from the north
   w1409185072: { ...BOARDED, wall: '#dcdcd3', roof: '#c4512f', ridge: ALONG, front: D_WEST, porch: 'gabled', plinth: 0.75, eaves: 3.8, roofHeight: 4.6, dormers: 2, dormer: 'gabled',
     openings: {
@@ -114,6 +133,24 @@ export const looks: HouseLooks = {
     },
     garden: { street: [{ fence: 0.8, colour: BLACK, m: 3.1 }, { drive: 'gravel', m: 2.8 }, { fence: 0.8, colour: BLACK, m: 20.6 }], walk: 'slabs', plants: [[-5.5, 3, 'bush', 2], [-7.5, 3, 'birch', 3], [5.2, 3.9, 'bush', 1.6], [11.4, 3, 'spruce', 2.4], [15.6, 2.3, 'fruit', 2.3]] } },
   w1409340103: { ...SHED, wall: '#d6d8c8', roof: '#7d4a3a', front: D_WEST, ...garage(3.6, 4.8, '#d6d8c8', 'garage') },
+  w1409340105: { ...SHED, wall: '#a9b0b8', roof: '#45464a', front: D_WEST, ...garage(2.8, 2.8, '#e6e6e2', 'garage') },
+  w1409229453: { ...HOUSE, walls: 'render', wall: '#dcc592', roof: '#2b2c30', ridge: ALONG, front: D_WEST, porch: 'hung', plinth: 0.9, eaves: 4, roofHeight: 4.3, dormers: 1, dormer: 'shed',
+    openings: {
+      front: [{ at: 1.8, w: 1.5, h: 1.5, y: 2.1, panes: 2 }, { at: 3.7, w: 0.75, h: 0.8, y: 2.8 }, { at: 5, w: 1, h: 2.2, y: 1, kind: 'door', colour: '#e9e8e3', main: true }, { at: 7.3, w: 1.5, h: 1.5, y: 2.1, panes: 2 }, { at: 7.5, w: 0.5, h: 0.4, y: 0.25 }],
+      left: [{ at: 5.8, w: 0.5, h: 0.8, y: 2.4 }, { at: 5.4, w: 1.2, h: 1.4, y: 4.8, panes: 2 }],
+      right: [{ at: 5.4, w: 1.3, h: 1.4, y: 2.1, panes: 2 }, { at: 4.6, w: 1.6, h: 1.8, y: 4.5, panes: 2 }],
+    },
+    garden: { street: [{ drive: 'gravel', m: 6.5 }, { fence: 0.9, colour: BLACK, rails: true, m: 17 }], walk: 'slabs', plants: [[10.5, -3, 'bush', 2.5]] } },
+  w1409239438: { ...SHED, wall: BLACK, roof: '#2b2c30', trim: BLACK, front: D_WEST, ...garage(2.5, 2.4, BLACK) },
+  w1409239439: { ...SHED, wall: '#6688a3', roof: '#3a3b3d', roofShape: 'flat', front: D_WEST,
+    openings: { front: [{ at: 1.75, w: 2.6, h: 2.2, kind: 'garage', colour: BLACK }, { at: 3.9, w: 0.9, h: 2.1, kind: 'door', colour: BLACK }], left: [{ at: -2, w: 0.6, h: 0.5, y: 1.7 }, { at: -3.3, w: 0.6, h: 0.5, y: 1.7 }, { at: -4.6, w: 0.6, h: 0.5, y: 1.7 }] } },
+  w1409229446: { ...HOUSE, walls: 'render', wall: '#e9e8e4', gable: '#5f82a3', trim: '#4a4d50', roof: '#333336', ridge: ALONG, front: D_WEST, plinth: 0.9, eaves: 4, roofHeight: 4.2, flat: { side: 'right', w: 3.4 },
+    openings: {
+      front: [{ at: 0.8, w: 0.95, h: 2.1, y: 1, kind: 'door', colour: '#3a3e42', main: true }, { at: 2.4, w: 0.45, h: 2, y: 1.6 }, { at: 2.3, w: 0.9, h: 0.9, y: 4.6 }],
+      front2: [{ at: 1.3, w: 2.1, h: 1.4, y: 2.2, panes: 3 }, { at: 1.3, w: 1, h: 0.45, y: 0.25 }, { at: 4.6, w: 0.4, h: 2, y: 1.6 }],
+      left: [{ at: 3.8, w: 1.3, h: 1.4, y: 4.7, panes: 2 }],
+    },
+    garden: { street: [{ open: true, m: 2.5 }, { drive: 'asphalt', m: 6 }, { fence: 0.9, colour: WHITE, m: 15.5 }], right: { fence: 0.9, colour: WHITE }, walk: 'slabs' } },
   // Radhusvägen, the east side from the north
   w1409230980: { ...VILLA, wall: '#9c4a35', gable: '#2a3b47', roof: '#35383b',
     openings: { front: [{ at: 1.8, w: 2.8, h: 1.4, y: 1.2, panes: 4 }, { at: 6.6, w: 0.95, h: 2.1, kind: 'door', colour: '#3a2a22', main: true }, { at: 9.9, w: 4, h: 1.2, y: 1.4, panes: 4 }] },
