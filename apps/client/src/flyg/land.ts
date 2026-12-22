@@ -1,4 +1,6 @@
 // The land on the page's own side: its height and what it is at a place, for the flight, the landing and the trees.
+import { inKommun } from '@elmhood/protocol';
+import { REACH } from '../swim/rules.ts';
 import { WAY, LAND, type Land } from './landFile.ts';
 
 export class Ground {
@@ -28,5 +30,30 @@ export class Ground {
         const i = Math.floor((x - Math.floor(x / 250) * 250) / T.mpp), j = Math.floor((z - Math.floor(z / 250) * 250) / T.mpp);
         return this.land.townL[(Math.floor(s / T.across) * T.px + j) * T.across * T.px + (s % T.across) * T.px + i]!;
     }
+}
+/** Land smaller than this is an island (squares of 10 m: 50 ha). */
+const ISLAND = 5000;
+/** Where one goes out into the town from (x, z): there, or from out on a lake, farther from land than one may swim (REACH),
+ *  on the nearest shore: a little way up on it, in the kommun, and not on an island one can't get off (ISLAND). (Null: outside the kommun, or no shore within 3 km.) */
+export function ashore(g: Ground, x: number, z: number): { x: number; z: number } | null {
+    const border = { rings: g.land.things.border };
+    if (g.kind(x, z) !== LAND.water) return { x, z };
+    if (!inKommun(border, x, z)) return null;
+    const isles = new Set<string>(), key = (i: number, j: number) => `${i},${j}`;
+    const mainland = (px: number, pz: number) => {
+        const i0 = Math.round(px / 10), j0 = Math.round(pz / 10); if (isles.has(key(i0, j0))) return false;
+        const seen = new Set([key(i0, j0)]), left = [[i0, j0]];
+        for (let q = left.pop(); q; q = left.pop()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const i = q[0]! + a!, j = q[1]! + b!, k = key(i, j); if (seen.has(k) || g.kind(i * 10, j * 10) === LAND.water) continue;
+            seen.add(k); left.push([i, j]); if (seen.size >= ISLAND) return true;
+        }
+        for (const k of seen) isles.add(k); return false;
+    };
+    for (let r = 5; r <= 3000; r += r < 100 ? 5 : 10) for (let k = 0, n = Math.max(8, Math.round(r < 100 ? r : r * 0.63)); k < n; k++) {
+        const a = (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), px = x + c * r, pz = z + s * r;
+        if (g.kind(px, pz) === LAND.water || g.kind(px + c * 8, pz + s * 8) === LAND.water || !inKommun(border, px + c * 8, pz + s * 8) || !mainland(px + c * 8, pz + s * 8)) continue;
+        return r <= REACH ? { x, z } : { x: px + c * 8, z: pz + s * 8 };
+    }
+    return null;
 }
 export { WAY, LAND };

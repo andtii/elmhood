@@ -9,6 +9,7 @@ import { loadJson, save } from '../storage.ts';
 import { DT, jump, JET_TIME, KIND, newFlyer, Obstacles, openChute, SHIP_TIME, STILL, step, type Flyer } from './flight.ts';
 import { Pace } from '../portalgame/pace.ts';
 import { makeControls } from './input.ts';
+import { ashore } from './land.ts';
 import { readLand } from './landFile.ts';
 import { SITE } from './site.ts';
 import { Sound } from './sound.ts';
@@ -78,7 +79,7 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
             go('landed'); landedAt = { x: f.x, z: f.z, yaw: f.yaw }; who.pose = 'land'; aim.visible = false; hud.classList.add('off'); keys(); ctl.name(''); sound.land(f.wet); ctl.shake(1); fall = 0;
             let d = Infinity; for (const q of land.things.places) { const l = Math.hypot(q.x - f.x, q.z - f.z); if (l < d) { d = l; near = q.name; } } const at = d < Math.max(900, (land.things.places.find((q) => q.name === near)?.r ?? 0) * 1.2); if (!at) near = `${km(d)} från ${near}`; else if (!kept.places.includes(near)) kept.places.push(near); kept.best = Math.max(kept.best, got); save(KEY, JSON.stringify(kept)); say(f.wet ? `Plask! Du landade i vattnet, ${near}.` : `Du landade: ${near}.`, 3.2);
         };
-        const finish = () => { go('done'); sound.fanfare(); const all = land.things.places.length; card(doneEl, `<h1></h1><p>${f.wet ? 'En blöt landning, men sporerna är i säkerhet.' : 'Kantarellen tackar för hjälpen.'}</p><dl><div><dt>stjärnsporer</dt><dd>${got}</dd></div><div><dt>ditt rekord</dt><dd>${kept.best}</dd></div><div><dt>besökta orter</dt><dd>${kept.places.length} av ${all}</dd></div></dl>`, [['Gå ut i stan här', () => close(landedAt ?? undefined)], ['Flyg igen', () => { el.focus(); begin(); }]]); doneEl.querySelector('h1')!.textContent = near; };
+        const finish = () => { go('done'); sound.fanfare(); const all = land.things.places.length; card(doneEl, `<h1></h1><p>${f.wet ? 'En blöt landning, men sporerna är i säkerhet.' : 'Kantarellen tackar för hjälpen.'}</p><dl><div><dt>stjärnsporer</dt><dd>${got}</dd></div><div><dt>ditt rekord</dt><dd>${kept.best}</dd></div><div><dt>besökta orter</dt><dd>${kept.places.length} av ${all}</dd></div></dl>`, [['Gå ut i stan här', () => { const to = landedAt && ashore(w.ground, landedAt.x, landedAt.z); close(to ? { ...landedAt!, ...to } : undefined); }], ['Flyg igen', () => { el.focus(); begin(); }]]); doneEl.querySelector('h1')!.textContent = near; };
         const ramp = () => p.z - S.z, atRamp = () => phase === 'pad' && t > STANDS + 1.2 && Math.abs(p.x) < 1.9 && ramp() < 11.4 && ramp() > 5;
         onPress = (k) => { if (k === 'pause') { pause(!paused); return; } if (k === 'mute') { mute(); return; } if (paused) return; if (phase === 'pad' && t > STANDS + 1.2) { go('board'); sound.click(); } else if (phase === 'fly' && f.mode === 'ship' && f.age > 0.6) leap(false); else if (phase === 'fly' && f.mode === 'jet' && f.age > 0.8) canopy(false); };
 

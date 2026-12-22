@@ -4,7 +4,7 @@ import { inKommun } from '@elmhood/protocol';
 import { landBytes } from '../../../../tools/scripts/flygland.ts';
 import { caught, CATCH, makeSpores, STAIRS, STEPS } from './spores.ts';
 import { jump, newFlyer, Obstacles, openChute, STILL, step, type Flyer, type Input } from './flight.ts';
-import { Ground, LAND } from './land.ts';
+import { ashore, Ground, LAND } from './land.ts';
 import { readLand } from './landFile.ts';
 import { SITE } from './site.ts';
 
@@ -44,4 +44,12 @@ it('lets one glide down a stair of spores by parachute, hands off, at every vill
         for (let i = 0; i < 60 * 60 && f.mode !== 'down'; i++) { const was = { ...f }; step(f, STILL, w); caught(all, gone, was, f, CATCH.chute); } got.push(gone.size);
     }
     expect(got.length).toBe(w.g.land.things.places.length * STAIRS); expect(got.filter((n) => n >= 5).length).toBeGreaterThan(got.length * 0.8); expect(Math.min(...got)).toBeGreaterThan(1);
+});
+it('one who lands far out on a lake goes ashore, near land or on it one stays where one landed', () => {
+    const at = ashore(w.g, 900, -12700)!; // the middle of Möckeln, an islet of 0.2 ha is the nearest land, 850 m off
+    expect(w.g.kind(900, -12700)).toBe(LAND.water); expect(w.g.kind(at.x, at.z)).not.toBe(LAND.water); expect(inKommun({ rings: w.g.land.things.border }, at.x, at.z)).toBe(true);
+    const d = Math.hypot(at.x - 900, at.z + 12700); expect(d).toBeGreaterThan(900); expect(d).toBeLessThan(2500);
+    // a swim from that shore: twenty metres out
+    const k = 28 / d, near = { x: at.x + (900 - at.x) * k, z: at.z + (-12700 - at.z) * k }; expect(w.g.kind(near.x, near.z)).toBe(LAND.water); expect(ashore(w.g, near.x, near.z)).toEqual(near);
+    expect(ashore(w.g, SITE.x, SITE.z)).toEqual({ x: SITE.x, z: SITE.z });
 });

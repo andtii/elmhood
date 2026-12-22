@@ -8,6 +8,8 @@ import { takeMusic } from '../radio/ownMusic.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
 import { teleport } from '../state.ts';
 import { townRests, whenNear } from '../portalgame/portal.ts';
+import { landsAt } from '../world/light/lightPlan.ts';
+import { sayNoGround } from '../world/light/NoGround.tsx';
 import { BACK, PORTAL } from './portal.ts';
 import { flyg, flygPress } from './state.ts';
 
@@ -27,13 +29,18 @@ export const FlygPortal = component((ctx) => {
 
     const look = whenNear(PORTAL, { made: () => !!made || making, make: (g) => void make(g), drop });
 
+    /** Out into the town where one landed; at the portal when one didn't, or where the town has no ground to stand on (a jump there would wait for ever). */
+    const out = (at?: { x: number; z: number; yaw: number }) => {
+        const to = at && landsAt(at.x, at.z) ? at : BACK; if (at && to !== at) sayNoGround();
+        teleport(to.x, to.z, to.yaw, 'spot');
+    };
     let game: { close(): void } | null = null, loading = false;
     const through = () => {
         if (flyg.open || loading) return; flyg.open = true; flyg.prompt = false; loading = true; const giveBack = takeMusic(), wake = townRests(three);
         const back = () => { game = null; flyg.open = false; giveBack(); wake(); };
         void import('./sound.ts').then(async ({ Sound }) => {
             const sound = new Sound(); sound.start(); // (before the rest is here: the music plays while it loads)
-            try { const m = await import('./game.ts'); if (gone) { sound.close(); back(); return; } game = m.openFlyg((at) => { back(); if (at) teleport(at.x, at.z, at.yaw, 'spot'); else teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); }, sound); } catch (e) { sound.close(); throw e; }
+            try { const m = await import('./game.ts'); if (gone) { sound.close(); back(); return; } game = m.openFlyg((at) => { back(); out(at); }, sound); } catch (e) { sound.close(); throw e; }
         }).catch((e: unknown) => { console.error('flyg:', e); back(); }).finally(() => { loading = false; });
     };
 
