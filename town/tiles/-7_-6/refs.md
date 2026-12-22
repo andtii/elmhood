@@ -45,11 +45,13 @@ w1349805998's main roof lies over the west part, the whole depth of the house, a
   street with air over them, and a closed left end: drawn so.
 - Not drawn, for want of a word: heat pumps, the panels over the windows of …6030, 6032, 6034 and 6039, window trim in another colour than the corner boards (…988,
   6030's black bargeboards), shutters (…6017), a lean-to (…6016), the bin house and rear carport of …6043.
-- …995's balcony lies back in the gable, over a covered terrace: here a wide window. …996's garage door stands 2–3 m in, in an
-  open recess: here it is in the front wall. …998's outside stair isn't drawn.
+- …995's balcony lies back in the gable, 5.4 m wide behind a rail of dark brown boards: here a wide window, since a recess can't lie over the eaves. The
+  covered terrace under it is drawn, 1.7 m in (its depth is taken from the balcony's; the left half of its wall wasn't seen). …996's garage door stands
+  1.5–2 m in, in an open recess: here 1.8. …998's outside stair isn't drawn.
 - …6023: the double doors and the carport beside them are a little narrower than seen, to fit the outline. …6025's own garage isn't in the map.
 - …6019's garage door was open: its colour is a guess.
-- On Blåmesstigen: …989's wooden deck with its black screen isn't drawn (where it ends wasn't seen), nor the deck behind …991's grey board screen, 1.7 m high, 2.5 m before its right half; the shed of …6009 keeps its made-up colour; …6010's glazed
+- On Blåmesstigen: …989's deck by its east gable, 4.4 m out, is drawn 3.5 m long (its far edge by eye), without its pergola; a deck glimpsed at the house's other end
+  isn't. …991's deck and grey screen as seen, but not the narrow strip of deck past its front door; the shed of …6009 keeps its made-up colour; …6010's glazed
   room is drawn as windows.
 - …979 has no path to its door: none was seen, the lawn goes up to the steps.
 - …6007 looks out on the southern turning circle with the side its door is in: that is the front in its line. The hedge behind it
