@@ -9,11 +9,10 @@ import { seasonLook } from '../../sky/materials.ts';
 import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
+import { firstThrow, THROWS } from '../nearShadows.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
 const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
-/** The shadows are drawn round the player (sky/Sky.tsx): farther off than this (m) trees throw none. */
-const SHADOW = 110;
 /** The camera may go this far (m) before the trees are gone through again. */
 const STEP = 4;
 /** A tree reaches at most this far (m) from its foot. */
@@ -25,7 +24,7 @@ const OFF = typeof location !== 'undefined' && new URLSearchParams(location.sear
 /** Which trees (by place, [x, z] each) are drawn in full, coarse and as one mesh, seen from (x, z):
  *  sets `order` to their numbers in that order, the ones near enough to throw a shadow first among
  *  the coarse; gives how many of each. Pure. */
-export function sortTrees(at: Float32Array, x: number, z: number, order: Uint16Array, near = NEAR, mid = MID, shadow = SHADOW): { near: number; shadow: number; mid: number } {
+export function sortTrees(at: Float32Array, x: number, z: number, order: Uint16Array, near = NEAR, mid = MID, shadow = THROWS): { near: number; shadow: number; mid: number } {
     const n = at.length / 2, counts = [0, 0, 0, 0];
     const ring = (k: number) => {
         const d = Math.hypot(at[k * 2]! - x, at[k * 2 + 1]! - z);
@@ -65,9 +64,7 @@ class Stand {
             im.castShadow = shadow;
             im.receiveShadow = true;
             im.visible = false;
-            let all = 0;
-            im.onBeforeShadow = () => { all = im.count; im.count = this.throwing; };
-            im.onAfterShadow = () => { im.count = all; };
+            firstThrow(im, () => this.throwing);
             parent.add(im);
             return im;
         });

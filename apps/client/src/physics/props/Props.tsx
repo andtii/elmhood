@@ -6,12 +6,14 @@
 // the others follow (docs/design/physics.md, stage c).
 import { component } from 'sigx';
 import { useTimedFrame } from '../../meter/timing.ts';
+import { useThree } from '@sigx/three';
 import { useRapier } from '@sigx/three-rapier';
 import { Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { tileBounds, parseTileId } from '@elmhood/protocol';
 import { streetData, tileData } from '../../world/tileIndex.ts';
 import { heightAt } from '../../world/terrain.ts';
+import { firstThrow, THROWS } from '../../world/nearShadows.ts';
 import { onTick, alpha, stats } from '../loop.ts';
 import { debug, PROBE } from '../debug.ts';
 import { KINDS, propGeometry, type PropKind } from './kinds.ts';
@@ -35,12 +37,12 @@ function mounted(id: string, solid = false): boolean {
 }
 
 export const Props = component((ctx) => {
-    const rapier = useRapier();
+    const rapier = useRapier(), three = useThree();
     const R = rapier.rapier!;
     const root = new Group();
     root.name = 'props';
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-    const meshes = new Map<PropKind, InstancedMesh>();
+    const meshes = new Map<PropKind, InstancedMesh>(), throwing = new Map<PropKind, number>();
     const geos = KIND_LIST.map((k) => propGeometry(k));
     const grow = (k: PropKind, need: number) => {
         const old = meshes.get(k);
@@ -48,6 +50,7 @@ export const Props = component((ctx) => {
         const m = new InstancedMesh(geos[KIND_LIST.indexOf(k)], mat, Math.max(64, need * 2));
         m.castShadow = m.receiveShadow = true;
         m.frustumCulled = false;
+        firstThrow(m, () => throwing.get(k) ?? 0);
         m.count = 0;
         if (old) { root.remove(old); old.dispose(); }
         meshes.set(k, m); root.add(m);
@@ -132,7 +135,9 @@ export const Props = component((ctx) => {
     useTimedFrame('föremål', () => {
         const a = alpha();
         for (const k of KIND_LIST) n.set(k, 0);
-        for (const p of props.values()) {
+        const cam = three.camera!.position;
+        // those near enough to throw a shadow first
+        const draw = (p: Prop) => {
             const i = n.get(p.kind)!;
             const mesh = grow(p.kind, i + 1);
             const P = p.prev, C = p.curr;
@@ -141,7 +146,11 @@ export const Props = component((ctx) => {
             qa.slerp(qb, a);
             mesh.setMatrixAt(i, m4.compose(pos, qa, one));
             n.set(p.kind, i + 1);
-        }
+        };
+        const throws = (p: Prop) => Math.hypot(p.curr[0] - cam.x, p.curr[2] - cam.z) < THROWS;
+        for (const p of props.values()) if (throws(p)) draw(p);
+        for (const k of KIND_LIST) throwing.set(k, n.get(k)!);
+        for (const p of props.values()) if (!throws(p)) draw(p);
         for (const k of KIND_LIST) {
             const mesh = meshes.get(k);
             if (!mesh) continue;

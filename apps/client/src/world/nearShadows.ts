@@ -1,0 +1,13 @@
+// Shadows are drawn round the player only (sky/Sky.tsx): of many things in one mesh, those farther off throw none, and
+// needn't be gone through for them.
+import type { InstancedMesh } from 'three';
+
+/** Farther from the camera than this (m) nothing throws a shadow that is drawn. */
+export const THROWS = 110;
+
+/** Only the first `n()` of the mesh's things throw a shadow: put the nearest first. */
+export function firstThrow(mesh: InstancedMesh, n: () => number) {
+    let all = 0;
+    mesh.onBeforeShadow = () => { all = mesh.count; mesh.count = Math.min(all, n()); };
+    mesh.onAfterShadow = () => { mesh.count = all; };
+}
