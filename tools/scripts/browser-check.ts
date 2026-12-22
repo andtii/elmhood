@@ -489,11 +489,20 @@ async function joinAndSettle(p: P, at: XZ, t: number, title = true, errs = 0) {
 async function place(p: P, at: XZ, yaw: number) {
     if (!p.page || p.closed) return enter(p, at, yaw);
     const t = Date.now();
-    await probe(p, (e, a) => { const [x, z, y] = a as number[]; e.go(x, z, y); }, [at[0], at[1], yaw]);
-    await until(`${p.name} to land at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 60000, () => probe(p, (e, a) => {
-        const s = e.state(), me = e.player(), [x, z] = a as XZ;
-        return !s.travelling && !!me && Math.hypot(me.x - x, me.z - z) < 1.5;
-    }, at));
+    const go = () => probe(p, (e, a) => { const [x, z, y] = a as number[]; e.go(x, z, y); }, [at[0], at[1], yaw]);
+    await go();
+    let last = Date.now(), again = 0;
+    await until(`${p.name} to land at ${at[0].toFixed(1)}, ${at[1].toFixed(1)}`, 60000, async () => {
+        const off = await probe(p, (e, a) => {
+            const me = e.player(), [x, z] = a as XZ;
+            return e.state().travelling || !me ? -1 : Math.hypot(me.x - x, me.z - z);
+        }, at);
+        if (off >= 0 && off < 1.5) return true;
+        // down, but not there: a car in the road pushes whoever lands in front of it 8 m aside in a second, and in a room that
+        // is still being made one lands beside its furniture. Waiting won't bring them there: jump again (the server takes one a second)
+        if (off >= 0 && Date.now() - last > 1500) { log(`${p.name} is ${off.toFixed(1)} m from where it was to land: again (${++again})`); await go(); last = Date.now(); }
+        return false;
+    });
     // a moment on the ground before it walks
     const n = await probe(p, (e) => e.physics().ticks);
     await until(`${p.name}'s physics to tick`, 60000, () => probe(p, (e, n0) => e.physics().ticks > (n0 as number) + 20, n));
@@ -889,15 +898,24 @@ async function checkCrossing(a: P) {
         const lit = await until('the red light', 70000, async () => { const s = await state(); return s.red > 0 && s; });
         const shut = await until('the barriers to be down', 40000, async () => { const s = await state(); return s.down === 1 && s; });
         const early = shut.next[0]![2]!;
-        // (the server's cars know nothing of the test train: not in front of one)
-        await until('the lane to be free of cars', 8000, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }; return Math.abs(across(p)) < 4 && Math.abs(along(p) - c.line) < 25; })).catch(() => {});
-        await place(a, spot(-c.half / 2), yaw);
+        // The server's cars know nothing of a test train and drive on: in the lane that leads to it, not in front of one. For a train
+        // that was due they stand in line there: then in the other lane, where none comes while it is closed (the barriers reach over both)
+        const side = due === 'our own' ? -1 : 1, lane = (p: { x: number; z: number }) => across(p) - side * c.half / 2;
+        await until('the lane to be free of cars', 8000, async () => !(await probe(a, (e) => e.cars())).some((q) => { const p = { x: q[1]!, z: q[2]! }; return Math.abs(lane(p)) < 2.5 && Math.abs(along(p) - c.line) < 25; })).catch(() => {});
         // (2.5 s of game time: a slow page runs fewer ticks a second)
-        const ticks = () => probe(a, (e) => e.physics().ticks), t0 = await ticks();
-        await keys.down('KeyW');
-        await until('the player to have walked', 12000, async () => await ticks() > t0 + 150);
-        const me = (await state()).me, at = along(me), off = across(me) + c.half / 2;
-        await keys.up('KeyW');
+        const ticks = () => probe(a, (e) => e.physics().ticks);
+        let at = 0, off = 0;
+        for (let tries = 0; tries < 3; tries++) {
+            await place(a, spot(side * c.half / 2), yaw);
+            const t0 = await ticks();
+            await keys.down('KeyW');
+            await until('the player to have walked', 12000, async () => await ticks() > t0 + 150).finally(() => keys.up('KeyW'));
+            const s = await state();
+            at = along(s.me); off = lane(s.me);
+            // short of it or beside the lane: a car pushed the player (once past the barrier is past it: no second try)
+            if (at <= c.line || (at < c.line + 1.5 && Math.abs(off) < 1) || (s.next[0]?.[2] ?? 0) < 8000) break;
+            log(`${a.name} was pushed ${off.toFixed(1)} m aside, ${(at - c.line).toFixed(1)} m before the barrier: walks at it again`);
+        }
         // the train, while it is closed
         const near = await until('the train on the crossing', 60000, async () => { const s = await state(), t = s.trains.find((x) => Math.hypot(x[2] - c.x, x[3] - c.z) < 60); return t && { down: s.down, v: t[4] }; }, 50);
         // (another train close behind makes it one longer closing, STAYS in crossings.ts; one after that leaves 12 s before a barrier moves)
