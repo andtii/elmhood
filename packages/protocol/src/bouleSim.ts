@@ -6,7 +6,7 @@
 // The court's frame: x across it (-hw..hw), y along it, the end one throws from at -len/2, the far
 // end at +len/2; h is how high a ball's underside is over the gravel. Metres, seconds. A ball flies
 // in an arc (no air: a boule is heavy), lands with a little hop and loses most of its speed in the
-// gravel (more when it comes down steep), then rolls and slows evenly; skruv bends its roll to one
+// gravel (more when it comes down steep), then rolls and slows in patches; skruv bends its roll to one
 // side. Balls meet as spheres, in three dimensions, so a ball that lands on another knocks it away
 // (a carreau) and the light jack flies off when a boule meets it. A low wooden board (kant) runs
 // round the court: a rolling ball bounces off it, one flying over it is out. Plain TypeScript Velt
@@ -85,19 +85,33 @@ export function bouleAimed(len: number, p: number): number {
   return 1.2 + q * (bouleReach(len) - 1.2);
 }
 
+// Model the backspin on a high steel lob as extra grip at impact. Same
+// impulse in the range solver and on the court, including the small hop.
+function retained(down: number, flat: number, steel: boolean): number {
+  const steep = down / (down + flat + 1e-9);
+  const bite = steel && steep > 0.55 ? (steep - 0.55) * 0.42 : 0;
+  return 0.8 - 0.6 * steep - bite;
+}
+
+// A shallow harder strip and softer shoulders, continuous across the rake marks.
+function resistance(x: number, y: number): number {
+  const across = x + 0.26 * y;
+  return 1.035 - 0.09 / (1 + 6 * across * across);
+}
+
 /** How far a ball leaving the hand at `u` across and `t * u` up goes in all, by its arc, its hop
  *  and its roll (what `move` does, worked out at once; near enough to aim by). */
 function goes(u: number, t: number, roll: number): number {
   const up = t * u;
   const down = Math.sqrt(up * up + 2 * G * BOULE_HAND);
   const carry = (u * (up + down)) / G;
-  const keep = 0.8 - 0.6 * (down / (down + u + 1e-9));
+  const keep = retained(down, u, roll == ROLL_BOULE);
   let w = u * keep;
   let hop = 0;
   if (down > HOP_MIN) {
     const vh = down * HOP;
     hop = (w * 2 * vh) / G;
-    w = w * (0.8 - 0.6 * (vh / (vh + w + 1e-9)));
+    w = w * retained(vh, w, roll == ROLL_BOULE);
   }
   return carry + hop + (w * w) / (2 * roll);
 }
@@ -166,8 +180,7 @@ function move(run: BouleRun, i: number) {
       // down in the gravel: it keeps less of its speed the steeper it comes down
       const down = -b.vh;
       const flat = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-      const steep = down / (down + flat + 1e-9);
-      const keep = 0.8 - 0.6 * steep;
+      const keep = retained(down, flat, b.kind == 0);
       b.vx = b.vx * keep;
       b.vy = b.vy * keep;
       b.h = 0;
@@ -177,7 +190,7 @@ function move(run: BouleRun, i: number) {
     return;
   }
   const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-  const slow = (b.kind == 1 ? ROLL_JACK : ROLL_BOULE) * BOULE_DT;
+  const slow = (b.kind == 1 ? ROLL_JACK : ROLL_BOULE) * resistance(b.x, b.y) * BOULE_DT;
   if (v <= slow) {
     b.vx = 0;
     b.vy = 0;

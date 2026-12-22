@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BouleCard, BouleSpot } from '@elmhood/protocol';
-import { ballsLeft, distWord, endWords, genitive, leadWords, mayChooseLevel, roundWords, sideName, standings, turnWords } from './rules.ts';
+import { difference, ballsLeft, distWord, endWords, genitive, leadWords, mayChooseLevel, roundWords, sideName, standings, turnWords } from './rules.ts';
 
 const card = (o: Partial<BouleCard> = {}): BouleCard => ({
     game: 1, board: 'b', len: 13, hw: 1.8, sides: 2, team: false, level: 0, balls: [], jackNext: false, jackSide: 0, round: 1, turn: 1,
@@ -42,4 +42,10 @@ describe('boule HUD words', () => {
         expect(mayChooseLevel(card({ jackNext: true }), 1)).toBe(false);
         expect(mayChooseLevel({ ...alone, jackNext: false }, 1)).toBe(false);
     });
+});
+
+it('resolves a close call even with the same displayed centimetres', () => {
+    const near = [.141, .144].map((best, side) => ({ best, side, points: 1 - side }));
+    expect(difference(near)).toBe('Försprång 3 mm');
+    expect(difference(near.slice(1))).toBe('');
 });

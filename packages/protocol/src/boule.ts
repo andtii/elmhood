@@ -30,7 +30,8 @@ export const BOULE_THROW_MS = 45000, BOULE_AWAY_MS = 15000;
 export const BOULE_IDLE_MS = 300000, BOULE_MSG_MS = 400;
 /** Cards go to whoever stands this near (m) the court too: it is outdoors, one watches from the side. */
 export const BOULE_WATCH = 25;
-/** Ms of a step as the pages play it. */
+// Shared with replay so the throw button never opens before the server.
+export const BOULE_SETTLE_MS = 300, BOULE_PAUSE_MS = 1850;
 export const BOULE_STEP_MS = 1000 / 400;
 /** Lobby modes (the `mode` action): every one for themself, or two teams. */
 export const BOULE_EACH = 0, BOULE_TEAMS = 1;
@@ -272,8 +273,8 @@ export function bouleWobble(cue: BouleCue, seed: number, aim: number, pow: numbe
   return { dx: cue.dx - a * cue.dy, dy: cue.dy + a * cue.dx, power, loft: cue.loft, spin: cue.spin };
 }
 
-/** A player's wobble: about a degree and three per cent at full power. */
-export const BOULE_AIM_ERR = 0.017, BOULE_POW_ERR = 0.03;
+/** A player's wobble: about half a degree and one and a half per cent at full power. */
+export const BOULE_AIM_ERR = 0.009, BOULE_POW_ERR = 0.015;
 
 /** The power that sends a ball `d` m from the circle in all (bouleSim's aim). */
 export function boulePowerFor(len: number, d: number): number {

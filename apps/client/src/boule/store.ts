@@ -6,6 +6,7 @@ import { atMyTable, gameStore } from '../games/gameStore.ts';
 const store = gameStore<BouleCard>()({
     /** I play a game at a court and stand near it: the court has the camera and the screen */
     on: false,
+    measure: false,
     /** my throw: from the balls lying still until it leaves the hand */
     aiming: false,
     /** stepped aside from the court while the game goes on (X brings me back) */

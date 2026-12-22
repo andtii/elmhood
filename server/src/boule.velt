@@ -12,16 +12,13 @@ import { Round, whole } from "./round";
 import { awayClock, BOT, botName, Chair, findSeat, holdSeat, lostIds, people, rekeySeat, renamed, restoredId, savedSeat, withoutSeat } from "./seats";
 import { BouleCard, BouleMsg, BouleSeat, BouleShot, BouleSpot } from "./protocol";
 import {
-  BOULE_BOT, BOULE_TO, BOULE_THROW_MS, BOULE_AWAY_MS, BOULE_IDLE_MS, BOULE_MSG_MS, BOULE_STEP_MS, BOULE_AIM_ERR, BOULE_POW_ERR,
+  BOULE_BOT, BOULE_TO, BOULE_SETTLE_MS, BOULE_PAUSE_MS, BOULE_THROW_MS, BOULE_AWAY_MS, BOULE_IDLE_MS, BOULE_MSG_MS, BOULE_STEP_MS, BOULE_AIM_ERR, BOULE_POW_ERR,
   bouleThrowOk, bouleAllot, bouleNext, bouleScore, bouleJack, bouleJackPlace, bouleBalls, bouleKeep, bouleWobble, jackRange,
   BouleSearch, bouleBotStart, bouleBotStep, bouleBotThrow,
 } from "../../packages/protocol/src/boule";
 import { BouleCue, BouleRun, bouleStart, bouleStep, circleY } from "../../packages/protocol/src/bouleSim";
 
-const SETTLE_MS: number = 700;
-const BOT_THINK_MS: number = 1300;
-/** The pause (ms) after a round's last throw has rested on the pages, the balls still drawn there. */
-const ROUND_PAUSE_MS: number = 3500;
+const BOT_THINK_MS: number = 750;
 
 class Seat extends Chair {
   side: number;
@@ -375,7 +372,7 @@ export class BouleRound implements Round {
     }
     this.round = this.round + 1;
     // everybody looks at the court when a round ends: a moment before the next throw
-    this.readyAt = this.readyAt + ROUND_PAUSE_MS;
+    this.readyAt = this.readyAt + BOULE_PAUSE_MS;
     this.startRound(this.readyAt > now ? this.readyAt : now);
   }
 
@@ -458,7 +455,7 @@ export class BouleRound implements Round {
     this.taken = null;
     this.run = null;
     this.shot = { by: t.by as number, side: t.side, kind: t.kind, cue: t.cue, from: t.from, at: t.at, steps: r.steps };
-    this.readyAt = t.at + r.steps * BOULE_STEP_MS + SETTLE_MS;
+    this.readyAt = t.at + r.steps * BOULE_STEP_MS + BOULE_SETTLE_MS;
     this.turns = this.turns + 1;
     if (t.kind == 1) {
       const j = r.balls[r.balls.length - 1];
@@ -494,7 +491,7 @@ export class BouleRound implements Round {
       this.last[k as usize] = 0;
     }
     this.round = this.round + 1;
-    this.readyAt = this.readyAt + ROUND_PAUSE_MS;
+    this.readyAt = this.readyAt + BOULE_PAUSE_MS;
     this.startRound(this.readyAt > now ? this.readyAt : now);
     this.note = "Lillen åkte ut: omgången spelas om";
   }
