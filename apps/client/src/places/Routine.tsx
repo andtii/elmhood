@@ -7,10 +7,10 @@ import { solidLater } from '../physics/later.ts';
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
 import {
-    BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, SRGBColorSpace,
+    BufferGeometry, type CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
 } from 'three';
 import { isOpen, type TownPlace } from '@elmhood/protocol';
-import { MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { canvasPicture, MeshBuilder, type V3 } from '@elmhood/town-kit';
 import { feed, feedPush, FEED_RANGE } from '../physics/feeds.ts';
 import { environment } from '../sky/environment.ts';
 import { me } from '../state.ts';
@@ -31,31 +31,26 @@ const CELLS = { lunch: 0, fika: 1, in: 2, fish: 3, books: 4, white: 5 };
 type Cell = keyof typeof CELLS;
 
 function picture(): CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = 768; c.height = 512;
-    const g = c.getContext('2d')!;
-    const cell = (k: Cell, bg: string, fg: string, lines: [string, number][]) => {
-        const x = (CELLS[k] % 3) * 256, y = Math.floor(CELLS[k] / 3) * 256;
-        g.fillStyle = bg; g.fillRect(x, y, 256, 256);
-        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-        const total = lines.reduce((s, [, px]) => s + px * 1.15, 0);
-        let at = y + 128 - total / 2;
-        for (const [text, px] of lines) {
-            g.font = `600 ${px}px "Gill Sans", "Trebuchet MS", system-ui, sans-serif`;
-            g.fillText(text, x + 128, at + px * 0.58, 236);
-            at += px * 1.15;
-        }
-    };
-    cell('white', '#ffffff', '#ffffff', []);
-    cell('lunch', '#22282a', '#f4f0e2', [['Dagens', 58], ['lunch', 84]]);
-    cell('fika', '#2a2420', '#f4e6c8', [['Kaffe', 72], ['&', 40], ['bulle', 72]]);
-    cell('in', '#23303a', '#f4f0e2', [['Välkommen', 50], ['in!', 84]]);
-    cell('fish', '#1f5f8b', '#ffffff', [['FISK', 104], ['färsk & rökt', 40]]);
-    cell('books', '#3b4a52', '#ffffff', [['Bok-', 56], ['inlämning', 52]]);
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
+    return canvasPicture(768, 512, (g) => {
+        const cell = (k: Cell, bg: string, fg: string, lines: [string, number][]) => {
+            const x = (CELLS[k] % 3) * 256, y = Math.floor(CELLS[k] / 3) * 256;
+            g.fillStyle = bg; g.fillRect(x, y, 256, 256);
+            g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+            const total = lines.reduce((s, [, px]) => s + px * 1.15, 0);
+            let at = y + 128 - total / 2;
+            for (const [text, px] of lines) {
+                g.font = `600 ${px}px "Gill Sans", "Trebuchet MS", system-ui, sans-serif`;
+                g.fillText(text, x + 128, at + px * 0.58, 236);
+                at += px * 1.15;
+            }
+        };
+        cell('white', '#ffffff', '#ffffff', []);
+        cell('lunch', '#22282a', '#f4f0e2', [['Dagens', 58], ['lunch', 84]]);
+        cell('fika', '#2a2420', '#f4e6c8', [['Kaffe', 72], ['&', 40], ['bulle', 72]]);
+        cell('in', '#23303a', '#f4f0e2', [['Välkommen', 50], ['in!', 84]]);
+        cell('fish', '#1f5f8b', '#ffffff', [['FISK', 104], ['färsk & rökt', 40]]);
+        cell('books', '#3b4a52', '#ffffff', [['Bok-', 56], ['inlämning', 52]]);
+    })!;
 }
 
 /** Quads with a picture and a colour each, in a frame standing on the ground. */

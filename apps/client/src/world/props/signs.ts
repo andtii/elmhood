@@ -2,7 +2,8 @@
 // the plates of the crossing and bus stop poles in the tile's props. Per tile: one mesh of poles,
 // one of plates (one atlas for the whole town, drawn once) and one of street names (a small
 // atlas of the tile's own).
-import { CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, BufferGeometry, Float32BufferAttribute, type Object3D } from 'three';
+import { type CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, BufferGeometry, Float32BufferAttribute, type Object3D } from 'three';
+import { canvasPicture } from '@elmhood/town-kit';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { sampleGrid } from '../terrain.ts';
 import { Geo, hsl } from '../nature/geo.ts';
@@ -90,9 +91,9 @@ function face(g: Ctx, k: string) {
     }
 }
 
-function texture(c: HTMLCanvasElement): CanvasTexture {
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter;
+function texture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture | null {
+    const t = canvasPicture(w, h, paint, 8);
+    if (t) t.minFilter = LinearMipmapLinearFilter;
     return t;
 }
 const plateMaterial = (map: CanvasTexture | null) => {
@@ -104,21 +105,12 @@ const plateMaterial = (map: CanvasTexture | null) => {
 let shared: { plates: MeshStandardMaterial; poles: ReturnType<typeof propMaterial> } | undefined;
 function materials() {
     if (shared) return shared;
-    let map: CanvasTexture | null = null;
-    if (typeof document !== 'undefined') {
-        const c = document.createElement('canvas');
-        c.width = COLS * CELL; c.height = ROWS * CELL;
-        const g = c.getContext('2d');
-        if (g) {
-            [...FRONTS, ...SHAPES].forEach((k, i) => {
-                g.save();
-                g.translate((i % COLS) * CELL, Math.floor(i / COLS) * CELL);
-                if (i < FRONTS.length) face(g, k); else fill(g, k as Shape, 0, '#8d9296');
-                g.restore();
-            });
-            map = texture(c);
-        }
-    }
+    const map = texture(COLS * CELL, ROWS * CELL, (g) => [...FRONTS, ...SHAPES].forEach((k, i) => {
+        g.save();
+        g.translate((i % COLS) * CELL, Math.floor(i / COLS) * CELL);
+        if (i < FRONTS.length) face(g, k); else fill(g, k as Shape, 0, '#8d9296');
+        g.restore();
+    }));
     return shared = { plates: plateMaterial(map), poles: propMaterial(0.45) };
 }
 
@@ -225,21 +217,14 @@ const ROW = 40, SHEET = 512;
 function nameAtlas(words: string[]) {
     const rows = Math.max(1, words.length);
     const px = (n: string) => Math.min(SHEET, Math.round(n.length * 17 + 30));
-    let tex: CanvasTexture | null = null;
-    if (words.length && typeof document !== 'undefined') {
-        const c = document.createElement('canvas');
-        c.width = SHEET; c.height = rows * ROW;
-        const g = c.getContext('2d');
-        if (g) {
-            g.fillStyle = WHITE; g.fillRect(0, 0, c.width, c.height);
-            g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 27px "Helvetica Neue", Arial, sans-serif';
-            words.forEach((n, i) => {
-                g.fillStyle = BLUE; g.fillRect(2, i * ROW + 2, px(n) - 4, ROW - 4);
-                g.fillStyle = WHITE; g.fillText(n, px(n) / 2, i * ROW + ROW / 2 + 1, px(n) - 16);
-            });
-            tex = texture(c);
-        }
-    }
+    const tex = words.length ? texture(SHEET, rows * ROW, (g) => {
+        g.fillStyle = WHITE; g.fillRect(0, 0, SHEET, rows * ROW);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 27px "Helvetica Neue", Arial, sans-serif';
+        words.forEach((n, i) => {
+            g.fillStyle = BLUE; g.fillRect(2, i * ROW + 2, px(n) - 4, ROW - 4);
+            g.fillStyle = WHITE; g.fillText(n, px(n) / 2, i * ROW + ROW / 2 + 1, px(n) - 16);
+        });
+    }) : null;
     return {
         texture: tex,
         width: (n: string) => (px(n) / ROW) * PLATE_H,

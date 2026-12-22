@@ -2,6 +2,8 @@
 // another app for a while): everything on it is gone when the page gets it back. three.js puts back
 // what the page still has; the tiles don't keep their vertices (letGo.ts) and draw themselves anew.
 
+import { repaintAll } from '@elmhood/town-kit';
+
 const all = new Set<() => Promise<void>>();
 
 /** How often that has happened, and how many tiles are still at it. */
@@ -16,6 +18,7 @@ export function onRedraw(draw: () => Promise<void>): () => void {
 /** To call on the canvas' `webglcontextrestored`. */
 export function redraw() {
     redrawn.times++;
+    repaintAll();
     for (const draw of all) {
         redrawn.busy++;
         draw().catch((e) => console.error('drawing a tile anew:', e)).finally(() => { redrawn.busy--; });

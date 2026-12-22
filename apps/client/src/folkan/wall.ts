@@ -2,8 +2,9 @@
 // for all of them, one mesh, one draw call. The faces are unlit, so they shine like the lit showcases
 // they are, at night too. Redrawn only when the programme changes or the day does, never per frame.
 // The tile draws the cases round them; this draws only what is behind their glass.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial, SRGBColorSpace, type Object3D } from 'three';
-import { comingWeek } from '@elmhood/protocol';
+import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { canvasPicture, repaint } from '@elmhood/town-kit';
+import { comingWeek, type FolkanShow } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { localDay } from '../events/format.ts';
 import { drawBoard, drawPoster } from './draw.ts';
@@ -52,24 +53,13 @@ export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): voi
     geo.setIndex(idx);
     geo.computeBoundingSphere();
 
-    const canvas = document.createElement('canvas');
-    canvas.width = SIZE; canvas.height = HEIGHT;
-    const g = canvas.getContext('2d')!;
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 8;
-    const mat = new MeshBasicMaterial({ map: tex, toneMapped: false });
-    const mesh = new Mesh(geo, mat);
-    mesh.name = 'folkan-posters';
-
     let drawn = '';
-    const draw = () => {
-        const now = serverNow();
-        const week = comingWeek(folkanData.shows, now);
-        // what the picture depends on: the programme, the day (Idag / Imorgon), the shows gone by
-        const key = `${folkanData.version}:${localDay(now)}:${week.length}`;
-        if (key === drawn) return;
-        drawn = key;
+    const thisWeek = (now: number) => comingWeek(folkanData.shows, now);
+    // what the picture depends on: the programme, the day (Idag / Imorgon), the shows gone by
+    const keyOf = (now: number, week: FolkanShow[]) => `${folkanData.version}:${localDay(now)}:${week.length}`;
+    const tex = canvasPicture(SIZE, HEIGHT, (g) => {
+        const now = serverNow(), week = thisWeek(now);
+        drawn = keyOf(now, week);
         const live = folkanData.source === 'live';
         const chosen = live ? pickPosters(week, slots) : [];
         faces.forEach(({ r }, i) => {
@@ -81,15 +71,16 @@ export function folkanWall(spec: FolkanWall): { object: Object3D; dispose(): voi
                 // a panel that shows a slot again: drawn once
                 if (k < slots) {
                     const show = chosen[k] ?? null;
-                    drawPoster(g, r, show, week, show ? folkanPicture(show, redraw) : null);
+                    drawPoster(g, r, show, week, show ? folkanPicture(show, () => repaint(tex)) : null);
                 }
             }
         });
-        tex.needsUpdate = true;
-    };
-    // a picture that comes draws the posters again
-    function redraw() { drawn = ''; draw(); }
-    draw();
+    }, 8)!;
+    const draw = () => { const now = serverNow(); if (keyOf(now, thisWeek(now)) !== drawn) repaint(tex); };
+    const mat = new MeshBasicMaterial({ map: tex, toneMapped: false });
+    const mesh = new Mesh(geo, mat);
+    mesh.name = 'folkan-posters';
+
     const stop = watchFolkan(draw);
     // a show that has begun goes off the board, and a new day says Idag: look every ten minutes
     const timer = window.setInterval(draw, 600000);

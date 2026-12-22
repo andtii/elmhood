@@ -1,4 +1,5 @@
-import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { BufferGeometry, type CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three';
+import { canvasPicture } from '../canvas-picture.ts';
 import type { Wall } from '../hand.ts';
 import type { V3 } from '../mesh-builder.ts';
 
@@ -45,16 +46,12 @@ export class SignSheet {
 
     build(): Mesh | null {
         if (typeof document === 'undefined' || !this.list.length) return null;
-        const canvas = document.createElement('canvas');
         const wide = 508;
         const size = this.list.map(({ path: [l, r], h }) => Math.min(wide, Math.max(24, Math.round(((Math.hypot(r[0] - l[0], r[2] - l[2]) || 1) / h) * ROW))));
         const { at, width: W, height: H } = packSigns(size);
-        canvas.width = W; canvas.height = H;
-        const c = canvas.getContext('2d');
-        if (!c) return null;
         const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-        const rowH = ROW;
-        this.list.forEach(({ path: [l, r], h, o }, i) => {
+        const rowH = ROW, list = this.list;
+        const tex = canvasPicture(W, H, (c) => list.forEach(({ o }, i) => {
             if (!at[i]) return;
             const [x, y] = at[i], w = size[i];
             if (o.bg) { c.fillStyle = o.bg; c.fillRect(x, y, w, rowH); }
@@ -67,15 +64,17 @@ export class SignSheet {
             if (want > tw * 0.92) { px *= (tw * 0.92) / want; font(); }
             c.fillStyle = o.fg; c.textAlign = 'center'; c.textBaseline = 'middle';
             c.fillText(o.text, tx + tw / 2, y + rowH / 2 + px * 0.04);
+        }));
+        if (!tex) return null;
+        list.forEach(({ path: [l, r], h }, i) => {
+            if (!at[i]) return;
+            const [x, y] = at[i], w = size[i];
             const b = pos.length / 3;
             pos.push(...l, ...r, r[0], r[1] + h, r[2], l[0], l[1] + h, l[2]);
             const u0 = x / W, u1 = (x + w) / W, v0 = 1 - (y + rowH) / H, v1 = 1 - y / H;
             uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
             idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
         });
-        const tex = new CanvasTexture(canvas);
-        tex.colorSpace = SRGBColorSpace;
-        tex.anisotropy = 4;
         const geo = new BufferGeometry();
         geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
         geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));

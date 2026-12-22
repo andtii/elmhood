@@ -1,6 +1,7 @@
 // The same drawn sign in many places, as one mesh with one texture: flags, billboards. (Signs
 // makes a mesh and a texture for each; SignSheet puts different signs on one.)
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three';
+import { canvasPicture } from '../canvas-picture.ts';
 import type { V3 } from '../mesh-builder.ts';
 import type { SignStyle } from './signs.ts';
 
@@ -11,15 +12,11 @@ export class Stamps {
     add(edges: readonly (readonly [V3, V3])[], h: number, style: SignStyle) {
         if (typeof document === 'undefined' || !edges.length) return;
         const [p, q] = edges[0], wide = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), k = Math.min(128, 512 / Math.max(wide, h));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(16, Math.round(wide * k)); canvas.height = Math.max(16, Math.round(h * k));
-        const c = canvas.getContext('2d');
-        if (!c) return;
-        if (style.bg) { c.fillStyle = style.bg; c.fillRect(0, 0, canvas.width, canvas.height); }
-        style.draw?.(c, canvas.width, canvas.height);
-        const map = new CanvasTexture(canvas);
-        map.colorSpace = SRGBColorSpace;
-        map.anisotropy = 4;
+        const map = canvasPicture(Math.max(16, Math.round(wide * k)), Math.max(16, Math.round(h * k)), (c, w, high) => {
+            if (style.bg) { c.fillStyle = style.bg; c.fillRect(0, 0, w, high); }
+            style.draw?.(c, w, high);
+        });
+        if (!map) return;
         const pos: number[] = [], uv: number[] = [], idx: number[] = [];
         for (const [a, b] of edges) {
             const o = pos.length / 3;

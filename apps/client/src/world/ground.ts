@@ -2,8 +2,8 @@
 // painted here, plus real geometry for everything that is not plain ground: carriageways, kerbs,
 // raised pavements, paths, markings, railway track and platforms (ground/shape.ts).
 // Per tile: terrain + surfaces + markings = 3 draw calls.
-import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter } from 'three';
-import { GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
+import { type CanvasTexture, LinearMipmapLinearFilter } from 'three';
+import { canvasPicture, GROUND, type GenTile, type XZ } from '@elmhood/town-kit';
 import { GROUND_TEXTURE } from '../config.ts';
 import { DRIVE, WEAR } from './ground/roads.ts';
 import { tileLevels } from './water/tileLevels.ts';
@@ -17,9 +17,13 @@ const SHORE_PAINT = '#867a5e';
  *  slightly narrower worn verge colour so nothing green shows through at their edges. */
 export function paintGround(t: GenTile): CanvasTexture {
     const S = GROUND_TEXTURE;
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    const g = c.getContext('2d')!;
+    const tex = canvasPicture(S, S, (g) => paintLand(g, t), 8)!;
+    tex.minFilter = LinearMipmapLinearFilter;
+    return tex;
+}
+
+function paintLand(g: CanvasRenderingContext2D, t: GenTile) {
+    const S = GROUND_TEXTURE;
     const { minX, minZ, maxX } = t.bounds;
     const k = S / (maxX - minX);
     const px = (p: XZ): [number, number] => [(p[0] - minX) * k, (p[1] - minZ) * k];
@@ -64,12 +68,6 @@ export function paintGround(t: GenTile): CanvasTexture {
         if (DRIVE.has(r.kind)) line(r.pts, r.width + 1.2, '#7d7a62');
         else line(r.pts, r.width + 0.4, r.worn ? fading(r.pts, r.worn) : '#7f7c62');
     }
-
-    const tex = new CanvasTexture(c);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 8;
-    tex.minFilter = LinearMipmapLinearFilter;
-    return tex;
 }
 
 function noise(g: CanvasRenderingContext2D, S: number, seed: string, alpha: number) {

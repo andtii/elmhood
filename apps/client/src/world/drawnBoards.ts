@@ -1,7 +1,8 @@
 // Boards with something painted on them (a map, a hole's sign, an information board): each drawn
 // on a canvas, all of a thing's in one texture and one mesh, so one draw call. With `lit` they are
 // lit from behind at night, so one can read them.
-import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three';
+import { canvasPicture, repaint } from '@elmhood/town-kit';
 import type { V3 } from '@elmhood/town-kit';
 import { lampMap } from '../sky/worldShading.ts';
 
@@ -27,30 +28,21 @@ export function layOut(sizes: readonly (readonly [number, number])[], most = 204
 
 /** The boards as one mesh, or null without any; `repaint` draws them again. */
 export function drawnBoards(boards: DrawnBoard[], lit: boolean): { mesh: Mesh; repaint(): void; dispose(): void } | null {
-    if (!boards.length || typeof document === 'undefined') return null;
+    if (!boards.length) return null;
     const sizes = boards.map((b): [number, number] => {
         const w = widthOf(b), ppm = b.ppm ?? Math.min(400, 1024 / w, 512 / b.h);
         return [Math.round(w * ppm), Math.round(b.h * ppm)];
     });
     const { at, w, h } = layOut(sizes);
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    const paint = () => {
-        const c = canvas.getContext('2d');
-        if (!c) return;
-        boards.forEach((b, i) => {
-            const [bw, bh] = sizes[i]!;
-            c.save();
-            c.translate(...at[i]!);
-            c.beginPath(); c.rect(0, 0, bw, bh); c.clip();
-            b.draw(c, bw, bh);
-            c.restore();
-        });
-    };
-    paint();
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 4;
+    const tex = canvasPicture(w, h, (c) => boards.forEach((b, i) => {
+        const [bw, bh] = sizes[i]!;
+        c.save();
+        c.translate(...at[i]!);
+        c.beginPath(); c.rect(0, 0, bw, bh); c.clip();
+        b.draw(c, bw, bh);
+        c.restore();
+    }));
+    if (!tex) return null;
     const pos: number[] = [], uv: number[] = [], index: number[] = [];
     boards.forEach((b, i) => {
         const { from: a, to: e } = b, [x, y] = at[i]!, [bw, bh] = sizes[i]!, k = i * 4;
@@ -73,5 +65,5 @@ export function drawnBoards(boards: DrawnBoard[], lit: boolean): { mesh: Mesh; r
         mat.emissiveIntensity = 0;
         mesh.onBeforeRender = () => { mat.emissiveIntensity = 0.75 * lampMap.w; };
     }
-    return { mesh, repaint() { paint(); tex.needsUpdate = true; }, dispose() { geo.dispose(); mat.dispose(); tex.dispose(); } };
+    return { mesh, repaint() { repaint(tex); }, dispose() { geo.dispose(); mat.dispose(); tex.dispose(); } };
 }

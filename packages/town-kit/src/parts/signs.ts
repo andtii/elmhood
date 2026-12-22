@@ -3,7 +3,8 @@
 // (two points for a flat sign, more for one that bends round a corner). All the signs of one
 // building go in one texture and one mesh (two, when some are boards and some letters on the wall):
 // a draw call each would be what a tablet can't afford (AGENTS.md, section 29).
-import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { BufferGeometry, type CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three';
+import { canvasPicture } from '../canvas-picture.ts';
 
 type V3 = readonly [number, number, number];
 
@@ -109,14 +110,11 @@ export class Signs {
         if (!list.length) return;
         const { at, sheets } = packSheets(list.map((s) => s.size));
         sheets.forEach(([W, H], k) => {
-            const canvas = document.createElement('canvas');
-            canvas.width = W; canvas.height = H;
-            const c = canvas.getContext('2d');
-            if (!c) return;
             const on = list.map((s, i) => ({ s, at: at[i]! })).filter((e) => e.at.sheet === k);
+            const tex = canvasPicture(W, H, (c) => { for (const { s, at: { x, y } } of on) drawSign(c, s.style, x, y, ...s.size); });
+            if (!tex) return;
             const pos: number[] = [], uv: number[] = [], idx: number[] = [];
             for (const { s, at: { x, y } } of on) {
-                drawSign(c, s.style, x, y, ...s.size);
                 const first = pos.length / 3, L = s.lens[s.lens.length - 1], v0 = 1 - (y + s.size[1]) / H, v1 = 1 - y / H;
                 s.path.forEach((p, i) => {
                     pos.push(p[0], p[1], p[2], p[0], p[1] + s.h, p[2]);
@@ -125,9 +123,6 @@ export class Signs {
                     if (i > 0) { const b = first + (i - 1) * 2; idx.push(b, b + 2, b + 3, b, b + 3, b + 1); }
                 });
             }
-            const tex = new CanvasTexture(canvas);
-            tex.colorSpace = SRGBColorSpace;
-            tex.anisotropy = 4;
             const geo = new BufferGeometry();
             geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
             geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));

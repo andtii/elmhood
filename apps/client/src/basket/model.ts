@@ -11,6 +11,7 @@ import {
     LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, RingGeometry,
     SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Material,
 } from 'three';
+import { canvasPicture } from '@elmhood/town-kit';
 import { BK_BALL_R, BK_BOARD_HI, BK_BOARD_HW, BK_BOARD_LO, BK_BOARD_Z, BK_RIM_R, BK_RIM_Y, BK_SPOT_COUNT, bkSpot, type BoardTable } from '@elmhood/protocol';
 
 /** From the baseline in to the rim's middle (m), as the rules have it. */
@@ -29,50 +30,45 @@ const WOOD = '#d9a66a', WOOD2 = '#cf9a5c', LINE = '#ffffff', KEY = '#c2471f', CI
 /** The floor's picture: a whole court, `len` (both halves) by `wid`, with a margin round it. */
 function courtPicture(len: number, wid: number, margin: number): CanvasTexture {
     const px = 64, W = Math.round((len + 2 * margin) * px), H = Math.round((wid + 2 * margin) * px);
-    const cv = document.createElement('canvas');
-    cv.width = Math.min(2048, W); cv.height = Math.round((cv.width / W) * H);
-    const k = cv.width / (len + 2 * margin);
-    const g = cv.getContext('2d')!;
-    // the boards: lengthwise planks
-    g.fillStyle = WOOD; g.fillRect(0, 0, cv.width, cv.height);
-    for (let y = 0, i = 0; y < cv.height; y += 0.12 * k, i++) {
-        g.fillStyle = i % 2 ? WOOD2 : WOOD; g.fillRect(0, y, cv.width, 0.12 * k);
-        g.fillStyle = '#00000014';
-        for (let x = ((i * 37) % 11) * 0.3 * k; x < cv.width; x += 2.4 * k) g.fillRect(x, y, 1.5, 0.12 * k);
-    }
-    // world metres on the court (u along from its middle, v across) to the picture
-    const X = (u: number) => (u + len / 2 + margin) * k, Y = (v: number) => (v + wid / 2 + margin) * k;
-    g.lineWidth = 0.05 * k; g.strokeStyle = LINE;
-    for (const side of [-1, 1]) {
-        const base = (side * len) / 2, rim = base - side * RIM_IN;
-        // the key: 4.9 wide, to the free throw line 5.8 from the baseline, painted
-        g.fillStyle = KEY; g.globalAlpha = 0.85;
-        g.fillRect(Math.min(X(base), X(base - side * 5.8)), Y(-2.45), Math.abs(X(base) - X(base - side * 5.8)), Y(2.45) - Y(-2.45));
-        g.globalAlpha = 1;
-        g.strokeRect(Math.min(X(base), X(base - side * 5.8)), Y(-2.45), Math.abs(X(base) - X(base - side * 5.8)), Y(2.45) - Y(-2.45));
-        // the free throw circle
-        g.beginPath(); g.arc(X(base - side * 5.8), Y(0), 1.8 * k, 0, Math.PI * 2); g.stroke();
-        // the three point line: straight in the corners (6.6 from the rim), the arc of 6.75
-        const a = Math.asin(6.6 / 6.75), cx = X(rim), cy = Y(0);
-        g.beginPath();
-        if (side < 0) g.arc(cx, cy, 6.75 * k, -Math.PI / 2 + (Math.PI / 2 - a), Math.PI / 2 - (Math.PI / 2 - a));
-        else g.arc(cx, cy, 6.75 * k, Math.PI / 2 + (Math.PI / 2 - a), (3 * Math.PI) / 2 - (Math.PI / 2 - a));
-        g.stroke();
-        const cornerU = rim - side * 6.75 * Math.cos(a);
-        for (const s of [-1, 1]) { g.beginPath(); g.moveTo(X(base), Y(s * 6.6)); g.lineTo(X(cornerU), Y(s * 6.6)); g.stroke(); }
-        // the no-charge arc under the hoop
-        g.beginPath(); g.arc(cx, cy, 1.25 * k, side < 0 ? -Math.PI / 2 : Math.PI / 2, side < 0 ? Math.PI / 2 : (3 * Math.PI) / 2); g.stroke();
-    }
-    // the edges, the middle line and its circle
-    g.strokeRect(X(-len / 2), Y(-wid / 2), len * k, wid * k);
-    g.beginPath(); g.moveTo(X(0), Y(-wid / 2)); g.lineTo(X(0), Y(wid / 2)); g.stroke();
-    g.fillStyle = CIRCLE; g.beginPath(); g.arc(X(0), Y(0), 1.8 * k, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#ffffff'; g.font = `700 ${0.55 * k}px Fredoka, Nunito, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.save(); g.translate(X(0), Y(0)); g.rotate(-Math.PI / 2); g.fillText('HAGANÄS', 0, 0); g.restore();
-    const tex = new CanvasTexture(cv);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = 8;
-    return tex;
+    const w = Math.min(2048, W), h = Math.round((w / W) * H), k = w / (len + 2 * margin);
+    return canvasPicture(w, h, (g) => {
+        // the boards: lengthwise planks
+        g.fillStyle = WOOD; g.fillRect(0, 0, w, h);
+        for (let y = 0, i = 0; y < h; y += 0.12 * k, i++) {
+            g.fillStyle = i % 2 ? WOOD2 : WOOD; g.fillRect(0, y, w, 0.12 * k);
+            g.fillStyle = '#00000014';
+            for (let x = ((i * 37) % 11) * 0.3 * k; x < w; x += 2.4 * k) g.fillRect(x, y, 1.5, 0.12 * k);
+        }
+        // world metres on the court (u along from its middle, v across) to the picture
+        const X = (u: number) => (u + len / 2 + margin) * k, Y = (v: number) => (v + wid / 2 + margin) * k;
+        g.lineWidth = 0.05 * k; g.strokeStyle = LINE;
+        for (const side of [-1, 1]) {
+            const base = (side * len) / 2, rim = base - side * RIM_IN;
+            // the key: 4.9 wide, to the free throw line 5.8 from the baseline, painted
+            g.fillStyle = KEY; g.globalAlpha = 0.85;
+            g.fillRect(Math.min(X(base), X(base - side * 5.8)), Y(-2.45), Math.abs(X(base) - X(base - side * 5.8)), Y(2.45) - Y(-2.45));
+            g.globalAlpha = 1;
+            g.strokeRect(Math.min(X(base), X(base - side * 5.8)), Y(-2.45), Math.abs(X(base) - X(base - side * 5.8)), Y(2.45) - Y(-2.45));
+            // the free throw circle
+            g.beginPath(); g.arc(X(base - side * 5.8), Y(0), 1.8 * k, 0, Math.PI * 2); g.stroke();
+            // the three point line: straight in the corners (6.6 from the rim), the arc of 6.75
+            const a = Math.asin(6.6 / 6.75), cx = X(rim), cy = Y(0);
+            g.beginPath();
+            if (side < 0) g.arc(cx, cy, 6.75 * k, -Math.PI / 2 + (Math.PI / 2 - a), Math.PI / 2 - (Math.PI / 2 - a));
+            else g.arc(cx, cy, 6.75 * k, Math.PI / 2 + (Math.PI / 2 - a), (3 * Math.PI) / 2 - (Math.PI / 2 - a));
+            g.stroke();
+            const cornerU = rim - side * 6.75 * Math.cos(a);
+            for (const s of [-1, 1]) { g.beginPath(); g.moveTo(X(base), Y(s * 6.6)); g.lineTo(X(cornerU), Y(s * 6.6)); g.stroke(); }
+            // the no-charge arc under the hoop
+            g.beginPath(); g.arc(cx, cy, 1.25 * k, side < 0 ? -Math.PI / 2 : Math.PI / 2, side < 0 ? Math.PI / 2 : (3 * Math.PI) / 2); g.stroke();
+        }
+        // the edges, the middle line and its circle
+        g.strokeRect(X(-len / 2), Y(-wid / 2), len * k, wid * k);
+        g.beginPath(); g.moveTo(X(0), Y(-wid / 2)); g.lineTo(X(0), Y(wid / 2)); g.stroke();
+        g.fillStyle = CIRCLE; g.beginPath(); g.arc(X(0), Y(0), 1.8 * k, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#ffffff'; g.font = `700 ${0.55 * k}px Fredoka, Nunito, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.save(); g.translate(X(0), Y(0)); g.rotate(-Math.PI / 2); g.fillText('HAGANÄS', 0, 0); g.restore();
+    }, 8)!;
 }
 
 /** The ball's picture: orange leather, black seams. */

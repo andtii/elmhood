@@ -1,6 +1,7 @@
 // Pictures on a room's walls, for its building.tsx (room.ts's `art`): all of them painted on one canvas
 // and hung as flat quads in one mesh, so a wall of posters is one draw call.
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, RepeatWrapping, SRGBColorSpace } from 'three';
+import { BufferGeometry, type CanvasTexture, Float32BufferAttribute, RepeatWrapping } from 'three';
+import { canvasPicture } from '@elmhood/town-kit';
 import type { LocalFrame } from '@elmhood/town-kit';
 
 /** Where each picture is on the canvas, in pixels: x, y, w, h. */
@@ -33,18 +34,14 @@ export function hangPictures<N extends string>(f: LocalFrame, sheet: ArtSheet<N>
 
 /** Paints each picture in its own corner of the canvas: `draw` gets it at 0, 0 and can't paint outside. */
 export function paintArt<N extends string>(sheet: ArtSheet<N>, draw: Readonly<Record<N, (g: CanvasRenderingContext2D, w: number, h: number) => void>>): CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = sheet.w; c.height = sheet.h;
-    const g = c.getContext('2d')!;
-    for (const name of Object.keys(sheet.at) as N[]) {
-        const [x, y, w, h] = sheet.at[name];
-        g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
-        draw[name](g, w, h);
-        g.restore();
-    }
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
-    return t;
+    return canvasPicture(sheet.w, sheet.h, (g) => {
+        for (const name of Object.keys(sheet.at) as N[]) {
+            const [x, y, w, h] = sheet.at[name];
+            g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
+            draw[name](g, w, h);
+            g.restore();
+        }
+    })!;
 }
 
 /** A floor's boards on one small repeating picture (room.ts's `floor`): 2 m along the boards, 1 m across
@@ -55,19 +52,18 @@ export const BOARDS = { along: 2, across: 1, n: 8 };
 export const boardOf = (i: number) => ({ joint: ((i * 3) % BOARDS.n) / BOARDS.n, shade: [0.96, 0.86, 1, 0.9, 0.84, 0.98, 0.88, 0.94][i % 8]! });
 
 export function paintBoards(): CanvasTexture {
-    const c = document.createElement('canvas'), W = 1024, H = 512, b = H / BOARDS.n;
-    c.width = W; c.height = H;
-    const g = c.getContext('2d')!;
+    const W = 1024, H = 512, b = H / BOARDS.n;
     const grey = (v: number, a = 1) => `rgba(${Math.round(255 * v)},${Math.round(250 * v)},${Math.round(244 * v)},${a})`;
-    for (let i = 0; i < BOARDS.n; i++) {
-        const { joint, shade } = boardOf(i), y = i * b;
-        g.fillStyle = grey(shade); g.fillRect(0, y, W, b);
-        // a few lines of grain, meeting themselves at the edge
-        for (let k = 0; k < 5; k++) { g.strokeStyle = grey(shade * 0.86, 0.5); g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= W; x += 32) { const q = y + b * (0.15 + 0.17 * k) + Math.sin((x / W) * Math.PI * 2 * (1 + (k % 2)) + i + k) * 3; if (x) g.lineTo(x, q); else g.moveTo(x, q); } g.stroke(); }
-        g.fillStyle = grey(0.42); g.fillRect(0, y, W, 3); g.fillRect(joint * W, y, 3, b);
-    }
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
+    const t = canvasPicture(W, H, (g) => {
+        for (let i = 0; i < BOARDS.n; i++) {
+            const { joint, shade } = boardOf(i), y = i * b;
+            g.fillStyle = grey(shade); g.fillRect(0, y, W, b);
+            // a few lines of grain, meeting themselves at the edge
+            for (let k = 0; k < 5; k++) { g.strokeStyle = grey(shade * 0.86, 0.5); g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= W; x += 32) { const q = y + b * (0.15 + 0.17 * k) + Math.sin((x / W) * Math.PI * 2 * (1 + (k % 2)) + i + k) * 3; if (x) g.lineTo(x, q); else g.moveTo(x, q); } g.stroke(); }
+            g.fillStyle = grey(0.42); g.fillRect(0, y, W, 3); g.fillRect(joint * W, y, 3, b);
+        }
+    }, 8)!;
+    t.wrapS = t.wrapT = RepeatWrapping;
     return t;
 }
 
