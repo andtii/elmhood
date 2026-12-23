@@ -5,7 +5,7 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
 ## Sources
 
 - Google Street View, looked at only: nothing downloaded, traced or committed. **Most of it is from June 2011**, so what has been painted, built or planted since isn't here:
-  …515 to 519, 521, 528, 530, 532 and 534 to 540. From **May 2026**: …522, 523, 527, 529 and the gables beside them. SEEN_O3
+  …515 to 519, 521, 528, 530, 532 and 534 to 540. From **May 2026**: …522, 523, 527, 529, 553 to 556 and the gables beside them. SEEN_O3
 - Widths are scaled from the doors and the outline: 0.3 to 0.5 m off along a wall, 0.2 m in height, more farther in.
 - Outlines: OpenStreetMap. Heights, ridges, flat ends, dormers and low parts: Laserdata Nedladdning, skog © Lantmäteriet, processed, CC BY 4.0, read point by point
   over each house (metres from the house's left end as seen from the street; heights over the ground, some 0.2 m off; widths within a metre).
@@ -67,3 +67,6 @@ Every house here has a line of its own in `looks.ts`, with its openings and its 
 - **…539**'s garage is on no map: `garden.buildings` has it, its front as seen, its depth and ridge by the laser.
 - **…540**: its front is the east side, with the door, to the turning place. The garage end's lower gutter and its set-back front aren't drawn, nor the low roof along the west side, which the laser
   shows and nobody can see from the street.
+- **…553 to 556** (May 2026) are one kind of house. The front door is in the long side by the drive: seen at …553, at a slant at …554, not at …555 and 556, where it is a guess.
+  The low part across each back is on no map: `garden.buildings` has it, as wide and deep as the laser shows, its walls by the end that was seen; …554's is a white garden room on posts in life.
+  …553's red garage by the drive is on no map either, its depth by the laser. …554's solar panels: three rows, eight or nine across; the thin vent pipe among them isn't drawn. …556's entrance part between house and garage is a black shed here.
