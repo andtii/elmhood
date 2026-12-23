@@ -27,8 +27,9 @@ export type TileLook = {
   /** low: one storey; attic: a storey and a half; two: two storeys */
   type?: HouseType;
   walls?: HouseWalls;
-  /** a shed, garage or barn: no chimney, porch or garden of its own; 'carport': a roof on posts, flat or as `roofShape` says */
-  plain?: boolean | 'carport';
+  /** a shed, garage or barn: no chimney, porch or garden of its own (true: a garage from 24 m² on, else a shed; or which it is);
+   *  'carport': a roof on posts, flat or as `roofShape` says */
+  plain?: boolean | 'carport' | 'garage' | 'shed';
   /** a block of flats the map has only as a building: stairwell doors, balconies and a block's roof, not a home's */
   flats?: true;
   /** the roof as seen: gable ends, hipped on all four sides, flat, or broken (brutet tak: steep to a
@@ -251,7 +252,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.garden) o.garden = l.garden;
     // (what was seen of its walls is all there is: no made-up garage door or bay window among them)
     if (l.openings) Object.assign(o, { openings: spreadOpenings(l.openings), garageDoor: '', bayWindow: false });
-    if (l.plain) o.kind = l.plain === 'carport' ? 'carport' : b.area >= 24 ? 'garage' : 'shed';
+    if (l.plain) o.kind = l.plain !== true ? l.plain : b.area >= 24 ? 'garage' : 'shed';
     else if (l.flats) o.kind = 'apartments';
     else if (l.type) {
       o.houseType = l.type;

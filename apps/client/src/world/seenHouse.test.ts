@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBeside, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -41,6 +41,19 @@ const draw = (b: GenBuilding) => {
 
 /** How high its gutter hangs: the roof goes out over the walls, and down as it goes. */
 const gutterOf = (b: GenBuilding, over = OVER_HOME) => b.base + b.height - (over * b.roof.height) / (roofParts(b)?.[0]?.W ?? b.obb.wid / 2);
+
+/** The garages the map lacks (garden.buildings) that stand more than half a metre into another building, or in a street. */
+function inTheWay(t: GenTile, looks: HouseLooks): string[] {
+    const { list } = gardenBuildings(t.buildings, looks, t.terrain[0]!), IN = 0.5;
+    return list.filter((b) => isBeside(b.id)).flatMap((b) => {
+        const { cx, cz, angle, len, wid } = b.obb, [c, s] = [Math.cos(angle), Math.sin(angle)], pts: XZ[] = [];
+        for (let u = IN - len / 2; u <= len / 2 - IN; u += 0.25) for (let v = IN - wid / 2; v <= wid / 2 - IN; v += 0.25) pts.push([cx + u * c - v * s, cz + u * s + v * c]);
+        return [
+            ...list.filter((q) => q !== b && pts.some(([x, z]) => inRing(q.footprint, x, z))).map((q) => `${b.id} stands in ${q.id}: is it on the map already?`),
+            ...t.roads.filter((r) => pts.some(([x, z]) => r.pts.some((p, i) => i > 0 && segDist(x, z, r.pts[i - 1]!, p) < r.width / 2))).map((r) => `${b.id} stands in the street ${r.edge}`),
+        ];
+    });
+}
 
 describe('a house as it was seen', () => {
     it('a door seen in the short side of a veranda is its front door, garden and all; a made-up one never goes there', () => {
@@ -594,9 +607,11 @@ describe('every committed line', () => {
     it('names walls the house has, has a door, and its openings are in their walls', async () => {
         const bad: string[] = [], root = resolve(process.cwd(), '../../town/tiles');
         for (const id of readdirSync(root)) {
-            const looks = (await lookLoaders.get(id)?.()) as HouseLooks | undefined, said = Object.entries(looks ?? {}).filter(([, l]) => l.openings || l.each?.some((e) => e.openings));
-            if (!said.length) continue;
-            const t = (await import(/* @vite-ignore */ `${root}/${id}/tile.gen.json`)) as GenTile, all = splitRows(applyLooks(t.buildings, looks, t.terrain[0]));
+            const lines = (await lookLoaders.get(id)?.()) as HouseLooks | undefined, has = (l: TileLook) => l.openings || l.garden?.buildings || l.each?.some((e) => e.openings);
+            if (!Object.values(lines ?? {}).some(has)) continue;
+            // (with the garages the map lacks, as they are put there)
+            const t = (await import(/* @vite-ignore */ `${root}/${id}/tile.gen.json`)) as GenTile, { list, looks } = gardenBuildings(t.buildings, lines, t.terrain[0]!), all = splitRows(applyLooks(list, looks, t.terrain[0]));
+            const said = Object.entries(looks ?? {}).filter(([, l]) => l.openings || l.each?.some((e) => e.openings));
             for (const [w, l] of said) for (const b of all.filter((q) => q.openings && q.id.split('~')[0] === w)) {
                 const named = namedWalls(b, wallsOf(new MeshBuilder(), b)), placed = placeOpenings(new MeshBuilder(), b);
                 if (l.front === undefined) bad.push(`${id} ${w}: openings without a front`);
@@ -623,6 +638,22 @@ describe('every committed line', () => {
             }
         }
         expect(bad).toEqual([]);
+    });
+    it('puts a garage the map lacks where there is room for it: in no other building and in no street', async () => {
+        const root = resolve(process.cwd(), '../../town/tiles'), bad: string[] = [];
+        for (const id of readdirSync(root)) {
+            const lines = (await lookLoaders.get(id)?.()) as HouseLooks | undefined;
+            if (!Object.values(lines ?? {}).some((l) => l.garden?.buildings)) continue;
+            const t = (await import(/* @vite-ignore */ `${root}/${id}/tile.gen.json`)) as GenTile;
+            for (const [w, l] of Object.entries(lines!)) if (l.garden?.buildings && l.front === undefined) bad.push(`${id} ${w}: garden.buildings without a front`);
+            bad.push(...inTheWay(t, lines!).map((s) => `${id} ${s}`));
+        }
+        expect(bad).toEqual([]);
+        // (and it does say so)
+        const at = (along: [number, number], out: [number, number]) => inTheWay(tile(house()), { w1: { front: 180, garden: { buildings: [{ is: 'garage', along, out }] } } });
+        expect(at([17, 20.5], [0, -6])).toEqual([]);
+        expect(at([14, 18], [0, -6])).toEqual(['w1+1 stands in w1: is it on the map already?']);
+        expect(at([17, 20.5], [10, 4])).toEqual(['w1+1 stands in the street r']);
     });
     it('ends its garden at the edge of its tile: the street and what stands by it are the next one\'s there', () => {
         const garden = { street: [{ wall: 0.7, m: 20 }] } as const, t = tile(seen({ garden })), walls = (g: GenTile) => planGardens(g)[0]!.fences.filter((f) => f.kind === 'wall').flatMap((f) => f.pts.map((p) => p[0]));

@@ -13,7 +13,8 @@ import { sampleGrid } from '../terrain.ts';
 import { openFences, wayIn } from './wayIn.ts';
 import { clearDoors, doorPath } from './doorPath.ts';
 import { onDeck, type GardenDeck } from './deck.ts';
-import { behindOf, frontOf, plant, planSeen, rowOf, sideFence } from './seen.ts';
+import { frontOf, towards } from '../../../../../packages/town-kit/src/front-frame.ts';
+import { behindOf, plant, planSeen, rowOf, sideFence } from './seen.ts';
 import { frontPlants, reach } from './front.ts';
 import { DRIVE } from '../ground/carriageway.ts';
 import { halfThick, StreetSides } from '../../../../../packages/protocol/src/barriersOff.ts';
@@ -120,12 +121,6 @@ function driveway(b: GenBuilding, f: WallFacade, front: { nx: number; nz: number
     if (port) return { at: [port.mid[0] + front.nx * (port.d / 2 + 0.3), port.mid[1] + front.nz * (port.d / 2 + 0.3)], w: 2.8, port: true };
     const open = f.open?.[0];
     return open ? { at: before(wallsOf(walls, b)[open.edge]!.w, (open.a0 + open.a1) / 2), w: Math.min(5.2, open.a1 - open.a0) } : null;
-}
-
-/** Of the four ways a house's walls look (`wall`: out of one of them), the one nearest a compass bearing. */
-function towards(bearing: number, wall: { nx: number; nz: number }): { nx: number; nz: number } {
-    const t = (bearing * Math.PI) / 180, x = Math.sin(t), z = -Math.cos(t), { nx, nz } = wall;
-    return [{ nx, nz }, { nx: -nz, nz: nx }, { nx: nz, nz: -nx }, { nx: -nx, nz: -nz }].reduce((p, q) => (q.nx * x + q.nz * z > p.nx * x + p.nz * z + 1e-6 ? q : p));
 }
 
 /** Two fences closer than this along one border are one too many (m). */

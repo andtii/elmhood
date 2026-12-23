@@ -1,12 +1,11 @@
 // A wooden deck by a house, as it was seen (looks.ts `garden.decks`): level, over the highest ground under it, with steps down where it is high.
 // One walks on it. Laid out with the garden (seen.ts) and drawn with it (gardenGeo.ts). Pure.
-import type { Deck, XZ } from '@elmhood/town-kit';
+import type { Deck, Front, XZ } from '@elmhood/town-kit';
 import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { obox, paint } from '../nature/barrierGeo.ts';
 import { hex, type Geo } from '../nature/geo.ts';
 import { sampleGrid } from '../../../../../packages/protocol/src/pastEdge.ts';
 import type { Site } from '../site.ts';
-import type { Front } from './seen.ts';
 
 /** From a to b along the house, `w` wide, its top at `y` (above sea level) and its sides down to `foot`; `steps`: from its edge outwards. */
 export type GardenDeck = { a: XZ; b: XZ; w: number; y: number; foot: number; colour?: string; steps?: { from: XZ; to: XZ; low: number } };
