@@ -35,6 +35,24 @@ describe('a builder\'s geometry', () => {
         expect(plain.array).toBeInstanceOf(Uint16Array);
         expect(DataUtils.fromHalfFloat(plain.array[17]!)).toBeCloseTo(2.8, 2);
     });
+    it('lights what is round out from its middle, and all else as flat as it is', () => {
+        const m = built(1), flat = numbers(built(1).geometry()), from = m.triangles;
+        // two sides of a stone at an angle, with an edge in common
+        m.tri([-1, 0, 0], [0, 0, 1], [0, 1, 0], GREY, [-1, 1, 1]);
+        m.tri([1, 0, 0], [0, 0, 1], [0, 1, 0], GREY, [1, 1, 1]);
+        const other = new MeshBuilder(), before = other.triangles;
+        other.tri([0, 0, 0], [1, 0, 0], [0, 1, 0], RED);
+        m.round(from, [0, 0, 0]);
+        other.append(m);
+        for (const [b, at] of [[m, 0], [other, before + 1]] as const) {
+            const g = b.geometry(), n = g.attributes.normal!, p = g.attributes.position!, first = at * 3 + 11;
+            // the corners on the common edge are written once
+            expect(p.count).toBe(first + 4);
+            for (let v = first; v < p.count; v++) expect([n.getX(v), n.getY(v), n.getZ(v)]).toEqual([p.getX(v), p.getY(v), p.getZ(v)]);
+            expect([...n.array].slice(at * 12, first * 4)).toEqual(flat.normal);
+        }
+        expect(m.soft.size).toBe(0);
+    });
     it('is the same made in parts, with a breath between them, and empties the builder', () => {
         const m = built(1), parts = m.geometryParts();
         let breaths = 0, r = parts.next();
