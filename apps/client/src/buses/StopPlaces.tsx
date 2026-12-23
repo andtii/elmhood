@@ -1,4 +1,4 @@
-// The strips of asphalt to stand on at the bus stops between the towns (stopPlace.ts), near the player: drawn with
+// The strips of asphalt to stand on at the bus stops between the towns, and at those in the villages that have no pavement (stopPlace.ts), near the player: drawn with
 // the streets' own material (its wear, snow and wet), solid, and a floor for whoever gets off a bus there. Inside
 // <Physics>; the poles and their signs are BusStops.tsx's, and stand on them.
 import { component } from 'sigx';
@@ -14,9 +14,11 @@ import { SURF } from '../world/ground/surf.ts';
 import { groundColliders } from '../world/ground/groundRay.ts';
 import { dropCollider } from '../physics/dropCollider.ts';
 import { addFloor, heightAt, removeFloor } from '../world/terrain.ts';
-import { BUSES_OFF, busPlan } from './store.ts';
+import { BUSES_OFF, busPlan, homePlan } from './store.ts';
 import type { Prepared } from '@elmhood/buses';
-import { placeTop, stopPlace, stopsOut, type Section, type StopOut } from './stopPlace.ts';
+import { placeTop, room, stopPlace, stopsIn, stopsOut, type Section, type StopOut } from './stopPlace.ts';
+import { tileId, tileOfWorld } from '@elmhood/protocol';
+import { tileData } from '../world/tileIndex.ts';
 
 const NEAR = 260, FAR = 320;        // build within / drop beyond (m)
 const KERB_W = 0.14, DEEP = 0.6;    // the kerb stone's width; how far down its sides go into the ground (m)
@@ -50,7 +52,7 @@ export const StopPlaces = component((ctx) => {
     if (BUSES_OFF) return () => null;
     const root = new Group(), rapier = useRapier(), made = new Map<string, Made>();
     root.name = 'bus-stop-places';
-    let stops: StopOut[] = [], plan: Prepared | null = null, wait = 0;
+    let stops: StopOut[] = [], inTown = new Set<StopOut>(), plan: Prepared | null = null, wait = 0;
     const drop = (m: Made) => {
         dropCollider(rapier.world, m.collider);
         groundColliders.delete(m.collider);
@@ -62,7 +64,7 @@ export const StopPlaces = component((ctx) => {
         if ((wait -= dt) > 0) return;
         wait = 0.4;
         const p = busPlan(), { world, rapier: R } = rapier;
-        if (p !== plan) { for (const m of [...made.values()]) drop(m); plan = p; stops = p ? stopsOut(p) : []; }
+        if (p !== plan) { for (const m of [...made.values()]) drop(m); plan = p; inTown = new Set(p && p !== homePlan() ? stopsIn(p) : []); stops = p ? [...stopsOut(p), ...inTown] : []; }
         if (!world || !R) return;
         for (const s of stops) {
             const d = Math.hypot(s.x - me.position.x, s.z - me.position.z), have = made.get(s.key);
@@ -70,6 +72,11 @@ export const StopPlaces = component((ctx) => {
             if (have) { drop(have); continue; }
             const place = stopPlace(s, heightAt);
             if (!place) continue;
+            if (inTown.has(s)) {
+                const c = tileOfWorld(s.x, s.z), t = tileData.get(tileId(c.tx, c.ty));
+                if (!t) continue;
+                if (!room(s, place, t)) { stops = stops.filter((o) => o !== s); continue; }
+            }
             const b = build(place), t = b.trimesh()!, mesh = new Mesh(b.geometry()!, surfaceMaterial);
             mesh.receiveShadow = true;
             root.add(mesh);
