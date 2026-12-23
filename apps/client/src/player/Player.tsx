@@ -138,6 +138,7 @@ import { followTick } from '../follow/state.ts';
 import { townFov } from '../mobile/portrait.ts';
 import { TOUCH } from '../device.ts';
 import { Jumper, roomBehind } from '../trampoline/jumper.ts';
+import { othersOn } from '../trampoline/others.ts';
 import { trampPress, trampUi } from '../trampoline/state.ts';
 import { stickTrick, type Trick } from '../trampoline/tricks.ts';
 import { Swimmer } from '../swim/swimmer.ts';
@@ -222,7 +223,7 @@ export const Player = component((ctx) => {
     const sk = new Skater();
     let parkVersion = 0;
     // on a trampoline (trampoline/)
-    const tramp = new Jumper(), bounceIn = { press: false, held: false, trick: null as Trick | null };
+    const tramp = new Jumper(othersOn), bounceIn = { press: false, held: false, trick: null as Trick | null };
     let calm = 0, matY = 0, boatLift = 0;
     const sway = { x: 0, y: 0, z: 0, k: 0 };
     // in the water (swim/)
