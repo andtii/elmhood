@@ -19,7 +19,7 @@ import { cleanChat } from "../../packages/protocol/src/chat";
 import { VOICE_MEMBERS, CHAT_MEMBERS } from "../../packages/protocol/src/members";
 import { WordFilter } from "../../packages/protocol/src/wordfilter";
 import { type TileCoord, tileOfWorld, tileDistance } from "../../packages/protocol/src/grid";
-import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY } from "../../packages/protocol/src/limits";
+import { NAME_MAX, MAX_LOOK, MAX_SIGNAL, JUMP_EVERY, LINE_DEAD_MS } from "../../packages/protocol/src/limits";
 import { GAME_ACT_MS, RESULT_TOLD_MS, RESULTS_MOST, SAVE_FRESH_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { POOL_WATCH } from "../../packages/protocol/src/pool";
 import { SHUF_WATCH } from "../../packages/protocol/src/shuffle";
@@ -131,6 +131,9 @@ export type NoticeRoute = { type: "ok"; socket: WebSocket; from: string; name: s
 
 /** How often a client with the town map open hears the roster (ms). */
 export const ROSTER_EVERY: number = 1000;
+
+/** Somebody whose line is dead: to be closed. */
+export type SilentLine = { id: i64; name: string; socket: WebSocket };
 
 /** How many are online, for one client that has heard another number. */
 export type QueueOutgoing = { socket: WebSocket; rooms: QueueRoom[] };
@@ -1817,6 +1820,31 @@ export class World {
         m.queueHeard = this.queueVer;
         out.push({ socket: m.socket, rooms: this.rooms });
       }
+    }
+    return out;
+  }
+
+  /**
+   * Those in town nothing has come from for LINE_DEAD_MS: a phone that changed network, a tablet that sleeps. Their line may
+   * say for many minutes yet that it is open. They are out of town as when it closes: a seat in a game is held. `now` as `update`'s.
+   */
+  dropSilent(now: number): SilentLine[] {
+    const gone: i64[] = [];
+    for (const [id, m] of this.members) {
+      if (m.hasState && now - m.at > LINE_DEAD_MS) {
+        gone.push(id);
+      }
+    }
+    const out: SilentLine[] = [];
+    for (const id of gone) {
+      const m = this.members.get(id);
+      if (m == null) {
+        continue;
+      }
+      const socket = m.socket;
+      const name = m.name.clone();
+      this.leave(id, true);
+      out.push({ id, name, socket });
     }
     return out;
   }

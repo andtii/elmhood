@@ -10,6 +10,7 @@ import { BoardGames } from "../src/boardgames";
 import { Board, CourseHole, GolfMsg, decodeServer, ServerMessage, GameInfo, GolfCard } from "../src/protocol";
 import { BOARD_COUNT_MS, SEAT_HOLD_MS } from "../../packages/protocol/src/games";
 import { Pos, HideSeek, COUNT, AWAY_GRACE } from "../src/hideseek";
+import { LINE_DEAD_MS } from "../../packages/protocol/src/limits";
 import { mint } from "./token.test";
 import { nextOf } from "./wait";
 
@@ -451,4 +452,25 @@ export async function test_the_newest_table_is_the_one_shown() {
       w.shuffleTick();
     }
   }
+}
+
+export async function test_a_line_that_says_nothing_is_dead_and_the_seat_is_held() {
+  const server = await startServer(0, "127.0.0.1", "", -1, [KEY]);
+  const ws: WebSocket = await connectWebSocket(`ws://127.0.0.1:${server.port}/ws`);
+  const w = new World();
+  w.boardGames.setBoards(boards());
+  const who: Who = { pid: "p_annannann", name: "Ann", guest: false, look: "" };
+  assertEq(w.join(1, who, ws).error, "");
+  assertEq(w.dropSilent(LINE_DEAD_MS * 9).length, 0);            // still loading: nobody has seen her
+  assertEq(w.update(1, { kind: "player", x: -29, y: 0, z: 1, yaw: 0, vx: 0, vy: 0, vz: 0, anim: "idle" }, 1000, false), null);
+  assertEq(w.game(1, "open", 0, 0, 1000, 0, "nine"), null);
+  assertEq(w.dropSilent(1000 + LINE_DEAD_MS).length, 0);
+  const gone = w.dropSilent(1001 + LINE_DEAD_MS);
+  assertEq(gone.length, 1);
+  assertEq(gone[0].name, "Ann");
+  assertEq(w.count(), 0);
+  assertEq(w.dropSilent(9999 + LINE_DEAD_MS).length, 0);
+  assertEq(w.leave(1, true), null);                              // the line itself closes after: nothing more happens
+  assertEq(w.join(2, who, ws).error, "");
+  assertEq(w.boardGames.gameOf(2) >= 0, true);                   // back in her seat
 }

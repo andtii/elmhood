@@ -14,11 +14,14 @@ export type Joined =
     /** the network or the database: try again later */
     | { kind: 'later'; error: string };
 
+/** An answer that takes longer (ms) never comes: a line that has died says nothing. */
+const ANSWER_MS = 8000;
+
 /** Sends a JSON request to /api and sorts the answer (also PUT /api/profile, profile.ts). */
 export async function callApi(path: string, method: 'POST' | 'PUT', body: object): Promise<Joined> {
     let r: Response;
     try {
-        r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
+        r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin', signal: AbortSignal.timeout?.(ANSWER_MS) });
     } catch (e) {
         return { kind: 'later', error: (e as Error).message };
     }
