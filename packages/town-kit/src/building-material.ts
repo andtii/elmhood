@@ -2,7 +2,7 @@
 // cladding) driven by the facadeA / facadeB vertex attributes MeshBuilder writes for walls
 // (see massing.ts addWalls, facade.ts FacadeStyle). One material, one draw call per tile.
 // Vertices without facade data (style 0: roofs, soffits) keep plain vertex colour.
-import { BackSide, Color, MeshStandardMaterial, type MeshStandardMaterialParameters } from 'three';
+import { BackSide, Color, MeshStandardMaterial, Vector3, type MeshStandardMaterialParameters } from 'three';
 import { SHOPS_GLSL, shopUniforms } from './shop-light.ts';
 import { SEEN_GLSL } from './seen-facade.ts';
 import { LIFE_GLSL } from './window-life.ts';
@@ -25,6 +25,8 @@ flat varying vec4 vFB; // style, levelHeight, wallTop, seed
 uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 uniform vec3 uSkyGround;
+uniform vec3 uSunGlow;   // the sky's colour near the sun, as strong as it is
+uniform vec3 uSunAt;     // the way to the sun
 uniform float uReflect;
 uniform float uGlassLight;
 uniform float uNight;    // 0 day .. 1 night
@@ -33,6 +35,7 @@ uniform float uLitShare; // the share of windows with someone home and awake
 float fLit = 0.0;
 vec3 fLitCol = vec3(1.0, 0.7, 0.38);
 float fShare = 0.0;      // this facade's share of lit windows
+float fPane = 0.0;       // the number of the window at this pixel: no two hang quite alike
 
 float fH1(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 float fH2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -125,6 +128,7 @@ void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCo
   c = mix(c, mix(gc, mc, m), inGlass);
   col = c;
   glass = max(glass, inGlass * (1.0 - m));
+  if (inGlass > 0.0) fPane = rnd + (mull > 0.5 && mull < 2.5 ? step(0.0, p.x) * 0.37 : 0.0); // (each leaf by itself)
   if (inGlass > 0.0 && uNight > 0.01) {
     fLit = 0.0;
     fRoom(rnd, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
@@ -158,6 +162,7 @@ float fRough = -1.0;
     gc *= mix(0.55, 1.0, smoothstep(0.0, 0.12, 1.0 - gp.y));
     diffuseColor.rgb = gc;
     fGlass = 1.0;
+    fPane = seed;
     fRough = 0.08;
     fShare = uLitShare;
     if (uNight > 0.01) fRoom(seed, gp, (1.0 - 0.45 * held.x) * (1.0 - 0.85 * held.y));
@@ -424,9 +429,18 @@ if (fGlass > 0.0) {
   vec3 fVd = normalize(vViewPosition);
   vec3 fR = inverseTransformDirection(reflect(-fVd, normal), viewMatrix);
   float fFres = 0.04 + 0.96 * pow(1.0 - saturate(dot(normal, fVd)), 5.0);
+  // no two panes hang quite alike, so each shows a piece of the world of its own
+  fR += (vec3(fH1(fPane * 41.3), fH1(fPane * 67.9), fH1(fPane * 23.1)) - 0.5) * vec3(0.09, 0.05, 0.09);
   vec3 fSky = mix(uSkyHorizon, uSkyZenith, saturate(fR.y * 1.4));
-  fSky = mix(uSkyGround, fSky, smoothstep(-0.08, 0.06, fR.y));
-  totalEmissiveRadiance += fGlass * fSky * (0.1 + 0.65 * fFres) * uReflect * uGlassLight;
+  float fSun = max(dot(fR, uSunAt), 0.0);
+  fSun *= fSun; fSun *= fSun;
+  fSky += uSunGlow * fSun * fSun;
+  // what stands across the street, as a dark edge against the sky: treetops and roofs, made up, by the way one looks
+  vec2 fOver = fR.xz / max(length(fR.xz), 0.001) * 5.0 + vFW.xz * 0.045;
+  float fEdge = 0.16 * fNoise(fOver) + 0.05 * fNoise(fOver * 5.3) - 0.02;
+  vec3 fFar = uSkyGround * mix(2.6, 1.0, smoothstep(-0.16, 0.03, fR.y)) + uSkyHorizon * 0.06; // (lawns and streets below them, in the light)
+  fSky = mix(fFar, fSky, smoothstep(fEdge - 0.012, fEdge + 0.012, fR.y));
+  totalEmissiveRadiance += fGlass * fSky * (0.4 + 0.6 * fFres) * uReflect * uGlassLight;
 }
 `;
 
@@ -438,11 +452,16 @@ export const buildingUniforms = {
   uNight: { value: 0 },
   /** 0..1: the share of homes' windows that are lit (Älmhult's hour) */
   uLitShare: { value: 0 },
+  /** the colours the glass reflects: straight up, along the horizon, near the sun (black: no glow), and the way to it */
+  uSkyZenith: { value: new Color('#86aed3') },
+  uSkyHorizon: { value: new Color('#c6dbea') },
+  uSunGlow: { value: new Color(0, 0, 0) },
+  uSunAt: { value: new Vector3(0, 1, 0) },
   ...shopUniforms,
 };
 
 export type BuildingMaterialOptions = MeshStandardMaterialParameters & {
-  /** colours reflected in window glass */
+  /** colours reflected in window glass, where they aren't to be the town's sky as it is */
   skyZenith?: Color | string; skyHorizon?: Color | string; skyGround?: Color | string;
   /** strength of the fake sky reflection in glass (0 = off) */
   reflect?: number;
@@ -453,16 +472,16 @@ export type BuildingMaterialOptions = MeshStandardMaterialParameters & {
  * `material.userData.uniforms` (uSkyZenith, uSkyHorizon, uSkyGround, uReflect) for day/night tweaks.
  */
 export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): MeshStandardMaterial {
-  const { skyZenith = '#7fa6cc', skyHorizon = '#c4d8e8', skyGround = '#4a4f48', reflect = 0.9, ...params } = opts;
+  const { skyZenith, skyHorizon, skyGround = '#3f463c', reflect = 0.9, ...params } = opts;
   // shadowSide BackSide: buildings are closed volumes, so casting from back faces keeps lit walls
   // free of shadow acne (which otherwise sparkles in the glossy window glass).
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, shadowSide: BackSide, ...params });
   const uniforms = {
-    uSkyZenith: { value: new Color(skyZenith) },
-    uSkyHorizon: { value: new Color(skyHorizon) },
     uSkyGround: { value: new Color(skyGround) },
     uReflect: { value: reflect },
     ...buildingUniforms,
+    ...(skyZenith ? { uSkyZenith: { value: new Color(skyZenith) } } : {}),
+    ...(skyHorizon ? { uSkyHorizon: { value: new Color(skyHorizon) } } : {}),
   };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (shader) => {
@@ -476,6 +495,6 @@ export function createBuildingMaterial(opts: BuildingMaterialOptions = {}): Mesh
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <emissivemap_fragment>', FRAG_REFLECT);
   };
-  mat.customProgramCacheKey = () => 'elmhood-building-facade-10';
+  mat.customProgramCacheKey = () => 'elmhood-building-facade-11';
   return mat;
 }

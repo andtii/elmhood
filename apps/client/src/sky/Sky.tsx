@@ -117,6 +117,9 @@ export const Sky = component((ctx) => {
         buildingUniforms.uNight.value = l.night;
         buildingUniforms.uLitShare.value = litShare(e.hour);
         buildingUniforms.uGlassLight.value = (l.zenith.g + l.horizon.g) * 0.5 / 0.42;
+        // the windows show the sky as it is now, with the glow round a low sun
+        buildingUniforms.uSkyZenith.value.copy(l.zenith); buildingUniforms.uSkyHorizon.value.copy(l.horizon);
+        buildingUniforms.uSunGlow.value.copy(l.glow).multiplyScalar(l.glowK); buildingUniforms.uSunAt.value.copy(sunDir);
         if (e.date !== seasonDay) {
             seasonDay = e.date;
             const n = seasonOf(e.date);

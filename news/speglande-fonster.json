@@ -1,0 +1,11 @@
+{
+  "title": "Fönstren speglar himlen",
+  "text": "Fönstren i alla hus visar himlen som den är just nu, blå mitt på dagen, varm på kvällen, med träden mittemot som en mörk kant. Gå runt ett hus och se hur det ändras.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 590,
+    "z": -95,
+    "yaw": 0.45
+  },
+  "kind": "sky"
+}
