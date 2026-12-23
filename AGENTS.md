@@ -888,7 +888,7 @@ Design and stages: `docs/design/radio.md`. Content workflow: `town/radio/README.
 | Applying it: the one directional light (sun by day, moon by night), its shadows, the image-based light, fog | `apps/client/src/sky/Sky.tsx` |
 | Light for the materials that don't follow the scene's lights (plants, figures, cars) | `apps/client/src/sky/materials.ts` |
 | Lit windows, sky reflected in glass: uniforms shared by every building | `buildingUniforms` in `packages/town-kit/src/building-material.ts` |
-| Street lamps: their light on everything round them, their glow; platforms' and halls' lights | `apps/client/src/sky/lamps.ts` (pure parts tested), `worldShading.ts` |
+| Street lamps: their light on everything round them, their glow; platforms' and halls' lights (a large hall's in rows, `hallLamps` in `hall/geom.ts`, ending at its walls) | `apps/client/src/sky/lamps.ts` (pure parts tested), `worldShading.ts` |
 | Headlights: lamps, the light on the road, the glare | `apps/client/src/sky/headlights.ts`, used by `traffic/Cars.tsx` and `buses/Buses.tsx` |
 | Rain and snow in the air, moved by the graphics card alone | `apps/client/src/sky/Precipitation.tsx` |
 | Snow on the ground, roofs and trees, wet ground, puddles: on every lit material | `apps/client/src/sky/worldShading.ts` |

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, inHall, NOTE_SIZE, noteAt, outsideDoor, perched, roomAt, spotNear, trappedUnder, under, wayOut } from './geom.ts';
+import { aimAt, boardPoint, dryRoom, fitOnBoard, floorBox, floorOver, freeSpot, hallLamps, inHall, NOTE_SIZE, noteAt, outsideDoor, perched, roomAt, spotNear, trappedUnder, under, wayOut } from './geom.ts';
 import type { Hall, HallBoard } from './types.ts';
+import { splat } from '../sky/lamps.ts';
 import { inRing } from '../../../../packages/protocol/src/ring.ts';
 
 // a 4 x 2 m board on the wall x = 0, facing +x (you stand at x > 0 looking -x): left to right runs -z
@@ -125,5 +126,14 @@ describe('halls', () => {
         expect(perched([h], 5, 5.8, 5, once, true)).toBeNull();
         expect(roomAt([h], 5, 5, 5)).toBe(h);
         expect(roomAt([h], 5, 4.7, 5)).toBeNull();
+    });
+    it('lights a large hall to its corners, and nothing 4 m outside it; one lamp in a room or a cellar', () => {
+        const c = Math.cos(0.4), s = Math.sin(0.4), room = (w: number, d: number): Hall => ({ id: 'h', name: 'H', floor: [[0, 0], [w * c, w * s], [w * c - d * s, w * s + d * c], [-d * s, d * c]], floorY: 100, ceilingY: 109, boards: [], doors: [] });
+        const big = room(43, 30);
+        expect([hallLamps(room(12, 10)).length, hallLamps(big, true).length, hallLamps(big).length]).toEqual([1, 1, 20]);
+        const n = 80, m = 1.25, map = new Float32Array(n * n * 4), at = (u: number, v: number) => map[(Math.floor((u * s + v * c + 30) / m) * n + Math.floor((u * c - v * s + 30) / m)) * 4]!;
+        splat(hallLamps(big), -30, -30, map, n, m);
+        for (const [u, v] of [[1, 1], [42, 1], [42, 29], [1, 29], [21, 15]] as const) expect(at(u, v), `${u}, ${v}`).toBeGreaterThan(0.3);
+        for (const [u, v] of [[-4, 15], [47, 15], [21, -4], [21, 34]] as const) expect(at(u, v), `${u}, ${v}`).toBe(0);
     });
 });
