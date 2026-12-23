@@ -1,7 +1,7 @@
 // The heavy part of making a tile (its ground, its gardens' plan, its buildings): numbers in,
 // numbers out, no pictures, so it runs in a worker (tile.worker.ts) beside the game. Pure.
 import { BufferGeometry, BufferAttribute } from 'three';
-import { MeshBuilder, OPEN_KINDS, addBuilding, cellarGate, doorLamps, homeDoors, homesIn, openPicture, openingsFit, type GenTile, type HomeDoor, type OpenKind, type XZ } from '@elmhood/town-kit';
+import { MeshBuilder, OPEN_KINDS, addBuilding, cellarGate, doorLamps, doorStep, homeDoors, homesIn, openPicture, openingsFit, type GenTile, type HomeDoor, type OpenKind, type XZ } from '@elmhood/town-kit';
 import { cutLast, cutTerrainCollider, shapeGround } from './ground/shape.ts';
 import type { Cut } from './ground/surf.ts';
 import { digOut, drawWalls } from './ground/cellarDrive.ts';
@@ -157,6 +157,7 @@ export function workTile({ tile, streets, hand, shops, gardens: garden, edges, d
         addBuilding(solid, b, { ...opts, against: undefined }); // what you bump into: the house itself, and its porch (its walls whole)
         for (const at of doorLamps(mb, b, opts, opts)) if (!shopAt(at[0], at[2])) lit.push(...at);
         for (const d of homeDoors(b, opts, opts)) if (!shopAt(d.x, d.z)) fronts.push(d);
+        doorStep(mb, b, opts, opts, shopAt);
     }
     for (const q of gardens) if (q.id && q.down) drawWalls([mb, solid], q.down, (x, z) => sampleGrid(lawn, x, z));
     // what stands in the works' yards, in the buildings' mesh

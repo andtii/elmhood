@@ -41,6 +41,8 @@ export default component<BuildingDetailProps>((ctx) => {
 
 **A wooden porch and its steps** are laid of boards, each its own shade with a gap to the next (`boardTop`, `packages/town-kit/src/boards.ts`): real strips, for any wooden floor one draws in a `MeshBuilder`.
 
+**At a home's front door** (`packages/town-kit/src/door-step.ts`, tested in `world/doorStep.test.ts`) lies a mat or a grate, if it has a landing, and its number hangs on the wall where the tile's data has its `address`: none is made up. What hangs beside a door asks `byDoor` (`door-lamps.ts`) whether the wall is free there.
+
 **Their floor** lies over the ground as it is drawn: the pipeline lays it by the measured ground, and where the drawn one (straight lines between points 5 m apart) runs more than 0.3 m over that, `floorsUp` (`floors.ts`, tested) raises it as the tile loads, the measured eaves staying where they are. Not a hand-made house's, nor one whose floor was seen.
 
 **Outbuildings put right** (`packages/town-kit/src/out-buildings.ts`, tested): as a tile loads, a small shed or garage that lies in others is left out (the map has it twice), a round building nobody has said more of is a silo of steel (a guess), and in the region's towns an outbuilding of 140 m² or more is a barn, Falu red under a pitched roof as those between the towns (`country-look.ts`), but for a narrow row of garages and one on works' land. A line in `looks.ts` or a tag wins.
