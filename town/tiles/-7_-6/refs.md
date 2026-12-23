@@ -40,7 +40,7 @@ w1349805998's main roof lies over the west part, the whole depth of the house, a
 ## Known gaps
 
 - Solar panels (…980, 984, 986, 6013, 6020, 6022, 6034, 6039): the slope as seen; on …980 and …986 their length too, elsewhere how many by eye.
-  …6020 has three fields of 3 x 2, here one; …6013's on the garden side were only glimpsed.
+  …6020 has three fields of 3 x 2, each where it was seen (May 2026); …6013's on the garden side were only glimpsed.
 - The carports' walls of boards as seen; whether …6029's back is closed is a guess from …6031 and 6033. …6018 has boards 1.4 m high along the
   street with air over them, and a closed left end: drawn so.
 - Not drawn, for want of a word: heat pumps, the panels over the windows of …6030, 6032, 6034 and 6039, window trim in another colour than the corner boards (…988,
