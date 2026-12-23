@@ -371,6 +371,10 @@ export function brookMap(b: MidBlock, classes: Uint8Array, blocks?: BrookBlocks)
         return bx === b.bx && by === b.by ? here : blocks?.get(`${bx}_${by}`);
     };
     return {
+        wooded(x: number, z: number) {
+            const m = at(x, z);
+            return !!m && classAt(m.b, m.classes, x, z) === CLASS.forest;
+        },
         wet(x: number, z: number) {
             const m = at(x, z);
             return !!m && classAt(m.b, m.classes, x, z) === CLASS.water && !isLake(m.b, m.classes, x, z);
@@ -486,7 +490,7 @@ export function lightCell(b: MidBlock, classes: Uint8Array, tx: number, ty: numb
     const channels = streams({ origin: [c.x, c.z], n: LIGHT_N, step: LIGHT_STEP, heights }, PX, (x, z) =>
         map.wet(x, z) &&
         !(edges.n && z < c.z || edges.s && z > c.z + LIGHT || edges.w && x < c.x || edges.e && x > c.x + LIGHT) &&
-        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under);
+        !nearestRail(rails, x, z, BED_REACH) && !onRoad(near.lines, x, z) && !cleared(sites, x, z), map.height, near.lines, under, map.wooded);
     const margins = near.lines.map((r) => ({ pts: r.pts, off: r.w / 2 + MEADOW_OFF }));
     if (channels) for (const pts of channels.cuts) margins.push({ pts, off: MEADOW_OFF });
     const meadow = meadowMask(c.x, c.z, field, margins, [...houses.map(({ o: [x, z, , len, wid] }) => [x / 10, z / 10, Math.hypot(len, wid) / 20 + MEADOW_OFF] as const), ...stones.map((s) => [s.x, s.z, s.r + 1] as const)]);
