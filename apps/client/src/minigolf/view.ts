@@ -360,7 +360,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
             followY = fresh ? y : damp(followY, y, 18, dt);
             followZ = fresh ? z : damp(followZ, z, 9, dt);
             // a narrow screen stands farther off, and to the side the lane ahead lies on, so that no way in is off the picture
-            const lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : 0, half = Math.tan((43 * Math.PI) / 360) * aspect;
+            const lift = h.theme === 'tower' ? 1.15 * (1 - smoothstep(y, 2.4, 4)) : (look?.teeLift ?? 0) * (1 - smoothstep(Math.hypot(x - h.tee[0], y - h.tee[1]), 0.8, 2.2)), half = Math.tan((43 * Math.PI) / 360) * aspect;
             const most = near < 0.5 ? 2.1 : 4, fitted = aspect < 0.9 && h.decks ? fit(half, 3.36 + 1.3 * lift - 2.19 * near, near, most) : null, wider = Math.max(1, 0.7 / aspect, Math.min(most, fitted?.zoom ?? 0));
             farther = fresh ? wider : damp(farther, wider, 5, dt); aside = fresh ? fitted?.side ?? 0 : damp(aside, fitted?.side ?? 0, 5, dt);
             const zoom = farther;

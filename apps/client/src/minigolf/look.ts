@@ -42,6 +42,8 @@ export type Look = {
     decks?: Record<string, { felt?: string; sand?: string; wall?: string; top?: string }>;
     /** by the ride's id; a gutter in the accent's colour when left out */
     rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
+    /** the camera so much higher (m), and as much farther back, while the ball lies by the tee: one looks over a high tee at what is behind it */
+    teeLift?: number;
     slow?: Slow[];
     cuts?: Cut[];
     build(k: Kit): void;
