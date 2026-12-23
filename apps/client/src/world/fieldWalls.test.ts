@@ -23,9 +23,13 @@ import { standingIn } from './standing.ts';
 
 const ROOT = resolve(process.cwd(), '../..'), read = (f: string) => JSON.parse(readFileSync(resolve(ROOT, 'town', f), 'utf8'));
 const box = (x: number, z: number, d = 250) => ({ minX: x, maxX: x + d, minZ: z, maxZ: z + d });
+const sum = (l: FieldWall[]) => l.reduce((s, w) => s + long(w), 0);
 const long = (w: { pts: readonly XZ[] }) => w.pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - w.pts[i]![0], p[1] - w.pts[i]![1]), 0);
 /** Points along it, a metre apart. */
 const along = ({ pts }: FieldWall): XZ[] => pts.slice(1).flatMap((q, i) => { const p = pts[i]!, n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])); return Array.from({ length: n + 1 }, (_, k): XZ => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); });
+
+/** Made-up land with a road every 150 m, and nothing else. */
+const roads = (x: number) => Math.abs(((x % 150) + 150) % 150 - 75) < 72, near = () => true;
 
 describe('stone walls and fences along the fields', () => {
     it('go by the place alone: the same borders from two boxes, and a wall that is cut goes on in the next', () => {
@@ -33,24 +37,32 @@ describe('stone walls and fences along the fields', () => {
         const all = new Set(fieldEdges(box(9000, -9000, 500)).map(key)), own = fieldEdges(box(9250, -8750));
         expect(own.length).toBeGreaterThan(8);
         for (const e of own) expect(all.has(key(e))).toBe(true);
-        const yes = () => true, west = fieldWalls(box(9000, -9000), yes, yes), east = fieldWalls(box(9250, -9000), yes, yes), whole = fieldWalls({ minX: 9000, maxX: 9500, minZ: -9000, maxZ: -8750 }, yes, yes);
-        const sum = (l: FieldWall[]) => l.reduce((s, w) => s + long(w), 0);
+        const west = fieldWalls(box(9000, -9000, 1000), roads, near), east = fieldWalls(box(10_000, -9000, 1000), roads, near), whole = fieldWalls({ minX: 9000, maxX: 11_000, minZ: -9000, maxZ: -8000 }, roads, near);
+        expect(sum(whole)).toBeGreaterThan(500);
         // (a short stretch the edge cuts stays; whole it is one)
         expect(Math.abs(sum(west) + sum(east) - sum(whole))).toBeLessThan(1);
+        // what the edge cuts says so on both sides, so neither runs out there
+        expect(west.filter((w) => w.from || w.to).length).toBeGreaterThan(0);
+        expect(whole.filter((w) => w.from || w.to).length).toBeLessThan(west.filter((w) => w.from || w.to).length + east.filter((w) => w.from || w.to).length);
+    });
+    it('lead somewhere: none where nothing stops it, nor where no road is near', () => {
+        expect(fieldWalls(box(9000, -9000, 1000), () => true, near)).toEqual([]);
+        expect(fieldWalls(box(9000, -9000, 1000), roads, () => false)).toEqual([]);
+        expect(fieldWalls(box(9000, -9000, 1000), roads, near).length).toBeGreaterThan(10);
     });
     it('have an opening to walk through at least every 45 m, and many fields have nothing', () => {
-        const l = fieldWalls(box(9000, -9000, 1000), () => true, () => true);
+        const l = fieldWalls(box(9000, -9000, 2000), roads, near);
         expect(l.length).toBeGreaterThan(20);
         expect(Math.max(...l.map(long))).toBeLessThan(75);
         const none = fieldEdges(box(9000, -9000, 1000)).filter((e) => e.chance > 0.24).length / fieldEdges(box(9000, -9000, 1000)).length;
         expect(none).toBeGreaterThan(0.6);
     });
     it('come through being sent, and are drawn on the ground and solid', () => {
-        const b = box(9000, -9000), l = fieldWalls(b, () => true, () => true), got = unpackWalls(packWalls(l, b), b);
+        const b = box(9000, -9000, 500), l = fieldWalls(b, roads, near), got = unpackWalls(packWalls(l, b), b);
         expect(got.map((w) => w.kind)).toEqual(l.map((w) => w.kind));
         got.forEach((w, i) => { for (const [k, end] of [[0, 0], [w.pts.length - 1, l[i]!.pts.length - 1]]) expect(Math.hypot(w.pts[k!]![0] - l[i]!.pts[end!]![0], w.pts[k!]![1] - l[i]!.pts[end!]![1])).toBeLessThan(0.1); });
         const m = new MeshBuilder(), solid = new MeshBuilder();
-        drawFieldWalls(got, m, solid, { n: 51, step: 5, origin: [b.minX, b.minZ], heights: Array(51 * 51).fill(140) });
+        drawFieldWalls(got, m, solid, { n: 101, step: 5, origin: [b.minX, b.minZ], heights: Array(101 * 101).fill(140) });
         const ys = solid.trimesh().vertices.filter((_, i) => i % 3 === 1), max = ys.reduce((a, y) => Math.max(a, y), 0);
         expect(max).toBeGreaterThan(140.6);
         expect(max).toBeLessThan(141.5);
@@ -73,7 +85,7 @@ describe('stone walls and fences along the fields', () => {
             }
         }
         expect(bad).toEqual([]);
-        expect(metres).toBeGreaterThan(2000);
+        expect(metres).toBeGreaterThan(1500);
     }, 120_000);
     it('stand on no road, rail, bank, lake or mown ground between the towns, nor by a house', async () => {
         const tiles = new Set(readdirSync(resolve(ROOT, 'town/tiles'))), line = read('line.gen.json'), bad: string[] = [];

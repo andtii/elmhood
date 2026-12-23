@@ -28,8 +28,9 @@ function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w
     for (let i = 1; i + 1 < ROUND; i++) m.tri(high[0]!, high[i]!, high[i + 1]!, moss, [0, 1, 0]);
 }
 
-/** The wall along world points, some `h` high and `w` broad. Leave its openings out: a wall for each stretch between them. */
-export function boulderWall(b: Yard, pts: readonly UV[], h = 0.75, w = 1.25) {
+/** The wall along world points, some `h` high and `w` broad. Leave its openings out: a wall for each stretch between them. It runs out at its
+ *  ends, but not at one that goes on (`from`: its first point, `to`: its last). */
+export function boulderWall(b: Yard, pts: readonly UV[], { from = false, to = false, h = 0.75, w = 1.25 } = {}) {
     const at: number[] = [0];
     for (let i = 1; i < pts.length; i++) at.push(at[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
     const whole = at[at.length - 1]!;
@@ -41,7 +42,7 @@ export function boulderWall(b: Yard, pts: readonly UV[], h = 0.75, w = 1.25) {
         return { x: p[0] + (q[0] - p[0]) * t - dz * v, z: p[1] + (q[1] - p[1]) * t + dx * v, angle: Math.atan2(dz, dx) };
     };
     /** How much of it is left there, 0..1: it runs out over its last metres. */
-    const full = (d: number) => Math.min(1, 0.25 + Math.min(d, whole - d) / 3.2);
+    const full = (d: number) => Math.min(1, 0.25 + Math.min(from ? 9 : d, to ? 9 : whole - d) / 3.2);
     const row = (v: number, up: number, size: number, k: number) => {
         for (let d = 0.2 * k; d < whole;) {
             const o = place(d, 0), r = (n: number) => placeChance(o.x, o.z, k * 11 + n), f = full(d), l = size * (0.62 + 0.85 * r(1) * r(1) + 0.15 * r(2));
