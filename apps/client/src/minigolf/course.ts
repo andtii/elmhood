@@ -177,6 +177,9 @@ export type Hole = {
     /** the strength (m/s) a putt from the tee is set to at first, where the whole lane leans against one and the usual one only rolls back;
      *  it is then pointed at `line`'s second point, on a lane that `winds` too */
     teeV?: number;
+    /** the strength (m/s) set at first for a ball that lies by each leg of `line` (the first: from its first point to its second), where the way on
+     *  takes more than one can reckon from its length and climb (round a spiral, along a bank); left out, or a leg's 0: as reckoned */
+    legV?: number[];
     /** the line of play from the tee to the cup (the sign's length, and what the solver follows) */
     line: P2[];
 };

@@ -4,15 +4,21 @@ import { carry, climb, cupHeight, FELT, floorAt, heightOn, inBox, lieHeight, rol
 
 export const strength = (p: number) => MathUtils.clamp(p, 0, 1);
 
-/** Of a lane that winds: the point furthest along the line of play that the ball rolls straight to, clear of the walls and posts; over a bridge that has
- *  come down for this lie (`state`) too. */
-function ahead(h: Hole, x: number, y: number, state: number): readonly [number, number] {
-    // along the line of play: how far on is the ball already?
+/** Which leg of the line of play (x, y) lies nearest to. */
+function legOf(h: Hole, x: number, y: number): number {
     let near = 0, best = Infinity;
     for (let i = 0; i + 1 < h.line.length; i++) {
         const [ax, ay] = h.line[i]!, [bx, by] = h.line[i + 1]!, dx = bx - ax, dy = by - ay, k = MathUtils.clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(x - ax - dx * k, y - ay - dy * k);
         if (d < best) { best = d; near = i; }
     }
+    return near;
+}
+
+/** Of a lane that winds: the point furthest along the line of play that the ball rolls straight to, clear of the walls and posts; over a bridge that has
+ *  come down for this lie (`state`) too. */
+function ahead(h: Hole, x: number, y: number, state: number): readonly [number, number] {
+    // along the line of play: how far on is the ball already?
+    const near = legOf(h, x, y);
     // (behind a post, with no way past it to any of them: along the line all the same)
     for (const posts of [true, false]) for (let i = h.line.length - 1; i > near; i--) {
         const [tx, ty] = h.line[i]!;
@@ -38,7 +44,8 @@ export function setup(h: Hole, x: number, y: number, s = 0) {
     }
     const reach = h.winds && !first ? Math.max(0.25, distance + climb(Math.max(0, top - z)) + against / FELT) : distance * 0.85;
     let power = 0.01;
-    const enough = () => (first && h.teeV ? speedOf(power) >= h.teeV : carry(power) >= reach);
+    const says = (first && h.teeV) || h.legV?.[legOf(h, x, y)];
+    const enough = () => (says ? speedOf(power) >= says : carry(power) >= reach);
     while (power < 1 && !enough()) power += 0.01;
     return { aim: Math.atan2(tx - x, ty - y), power: strength(power), distance };
 }
