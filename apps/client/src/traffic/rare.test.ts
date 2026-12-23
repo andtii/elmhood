@@ -4,6 +4,7 @@ import { CAR_WORDS, ONE_IN, RARE, drivenModel, rareModel, rareOf } from './rare.
 import { sightingLine } from '../sightings.ts';
 import { rareSound, RARE_EAR } from '../ambience/town.ts';
 import { carModels, modelOf } from './models.ts';
+import { HEAD, LEFT_LAMP, RIGHT_LAMP, TAIL } from '../vehicles/builder.ts';
 
 describe('the rare cars', () => {
     it('are one in forty-five, each kind of them, and the same car for good', () => {
@@ -32,6 +33,24 @@ describe('the rare cars', () => {
             expect(g.userData.near[1] / 3, r.id).toBeLessThan(4400);
             expect(g.userData.far[1] / 3, r.id).toBeLessThan(220);
             expect([...g.getAttribute('position').array].every(Number.isFinite)).toBe(true);
+        });
+    });
+
+    it('have lamps of their own near by that can be lit, at both ends and for turning, on both sides, and trim that keeps to the body', () => {
+        RARE.forEach((r, i) => {
+            const { geo: g, len, width } = rareModel(i), at = g.getAttribute('position'), surf = g.getAttribute('aSurf'), [from, n] = g.userData.near as [number, number];
+            const seen = new Set<string>();
+            for (let k = from; k < from + n; k++) {
+                const v = g.index!.getX(k), x = at.getX(v), y = at.getY(v), z = at.getZ(v), kind = surf.getX(v);
+                if (kind >= HEAD && kind <= RIGHT_LAMP) seen.add(`${kind} ${z < 0 ? 'nose' : 'tail'} ${x < -0.1 ? 'left' : x > 0.1 ? 'right' : ''}`);
+                // (past a corner of the car, seen from above, nothing sticks out; a wing over the tail may)
+                if (y < 0.7 && Math.abs(z) > len / 2 - 0.02) expect(Math.abs(x), `${r.id} ${x} ${y} ${z}`).toBeLessThan(width / 2 * 0.95);
+            }
+            for (const side of ['left', 'right']) {
+                expect(seen, r.id).toContain(`${HEAD} nose ${side}`);
+                expect(seen, r.id).toContain(`${TAIL} tail ${side}`);
+                for (const end of ['nose', 'tail']) expect(seen, r.id).toContain(`${side === 'left' ? LEFT_LAMP : RIGHT_LAMP} ${end} ${side}`);
+            }
         });
     });
 
