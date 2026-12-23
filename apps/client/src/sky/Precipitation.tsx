@@ -1,15 +1,15 @@
 // Rain and snow in the air round the camera: one draw call of streaks, one of flakes, moved by
 // the graphics card alone (each drop's place follows from its own numbers and the time, wrapped
 // to a box round the camera), so a frame costs nothing here but a few uniforms. How hard it falls
-// is how many are drawn. None inside a hall.
+// is how many are drawn. None inside a hall; in a bus or a train it falls outside its windows.
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
-import { BufferGeometry, Color, Float32BufferAttribute, Group, LineSegments, Points, ShaderMaterial, Vector3, type WebGLRenderer } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, LineSegments, Points, ShaderMaterial, Vector3, Vector4, type WebGLRenderer } from 'three';
 import { LITE } from '../device.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { inHall } from '../hall/geom.ts';
-import { rideUi } from '../trains/riding.ts';
+import { dryRide } from './dryRide.ts';
 import { me } from '../state.ts';
 import { environment } from './environment.ts';
 import { light } from './materials.ts';
@@ -23,6 +23,12 @@ const PLACE = /* glsl */`
 attribute vec3 seed;
 uniform vec3 uBox, uDrift;
 uniform float uTime;
+// the vehicle one is in (dryRide.ts): its middle and the way it points; its floor and roof, half its length and its width
+uniform vec4 uRoom, uRoomY;
+float falls(vec3 p) {
+    vec2 o = p.xz - uRoom.xy;
+    return p.y > uRoomY.x && p.y < uRoomY.y && abs(dot(o, uRoom.zw)) < uRoomY.z && abs(dot(o, vec2(-uRoom.w, uRoom.z))) < uRoomY.w ? 0.0 : 1.0;
+}
 vec3 place(vec3 speed) {
     vec3 p = seed * uBox + uDrift * speed;
     return cameraPosition + mod(p - cameraPosition, uBox) - 0.5 * uBox;
@@ -36,7 +42,7 @@ varying float vA;
 ${PLACE}
 void main() {
     vec3 p = place(vec3(1.0)) - uStreak * end;
-    vA = (1.0 - end) * smoothstep(0.5, 0.35, distance(p.xz, cameraPosition.xz) / uBox.x);
+    vA = falls(p) * (1.0 - end) * smoothstep(0.5, 0.35, distance(p.xz, cameraPosition.xz) / uBox.x);
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const RAIN_FRAG = /* glsl */`
@@ -62,7 +68,7 @@ void main() {
     float s = uSize * (0.6 + 0.8 * seed.z) / max(-v.z, 0.1);
     gl_PointSize = clamp(s, 1.5, 14.0);
     // a flake smaller than a pixel and a half is drawn that big, but fainter; none in your face
-    vA = min(s / 1.5, 1.0) * smoothstep(0.6, 1.6, -v.z) * smoothstep(0.5, 0.35, distance(p.xz, cameraPosition.xz) / uBox.x);
+    vA = falls(p) * min(s / 1.5, 1.0) * smoothstep(0.6, 1.6, -v.z) * smoothstep(0.5, 0.35, distance(p.xz, cameraPosition.xz) / uBox.x);
 }`;
 const SNOW_FRAG = /* glsl */`
 uniform vec3 uColour;
@@ -84,9 +90,10 @@ function seeds(n: number, each: number): number[] {
     return out;
 }
 
+const room = new Vector4(), roomY = new Vector4();
 const uniforms = (box: Vector3) => ({
     uBox: { value: box }, uDrift: { value: new Vector3() }, uTime: { value: 0 }, uStreak: { value: new Vector3() },
-    uColour: { value: new Color() }, uAlpha: { value: 0 }, uSize: { value: 0 },
+    uColour: { value: new Color() }, uAlpha: { value: 0 }, uSize: { value: 0 }, uRoom: { value: room }, uRoomY: { value: roomY },
 });
 
 export const Precipitation = component((ctx) => {
@@ -118,12 +125,14 @@ export const Precipitation = component((ctx) => {
     useTimedFrame('himmel', (_, dt) => {
         const e = environment, p = me.position;
         const wet = e.rain > 0.02, white = e.snowfall > 0.02;
-        let inside = rideUi.inside;   // (in a train, trains/riding.ts)
+        let inside = false;
         if (wet || white) for (const h of knownHalls) if (inHall(h, p.x, p.y, p.z)) inside = true;
         rain.visible = wet && !inside;
         snow.visible = white && !inside;
         if (!rain.visible && !snow.visible) return;
         dt = Math.min(dt, 0.1);
+        const r = dryRide();
+        if (r) { room.set(r.x, r.z, r.dx, r.dz); roomY.set(r.y0, r.y1, r.hu, r.hv); } else roomY.set(0, 0, 0, 0);
         windVector(e.wind, e.windDirection, wind);
         if (rain.visible) {
             const fall = -11;

@@ -8,6 +8,7 @@ import { detail } from '../../../../../apps/client/src/world/detailKit.tsx';
 import { badet, bigFace, schoolSign } from '../../marks.ts';
 import { BASE, BLACK, BRICK, CONCRETE, EAST, EDGE, GALV, LEDGE, ROOF, SHINGLE, WHITE, WOOD, edgeWall, flatTop, outline, schoolFrame, schoolWall } from '../../school.ts';
 import { DOOR_H, DOOR_W, FLOOR as FLOOR_IN, hallInside, hallShell } from '../../sporthall.ts';
+import * as bad from '../../badhus.ts';
 
 const DARK = new Color('#2b2e31'), FRAME = new Color('#3a3f44');
 const BLUE = new Color('#8ab2de'), YELLOW = new Color('#eab65a'), RED = new Color('#b9474b'), OLIVE = new Color('#8b8a63'), BLIND = new Color('#d3bfae'), CREAM = new Color('#e8dcae'), PLANK = new Color('#8f8576'), ORANGE = new Color('#c8843f'), PORTAL = new Color('#c9552f'), GREY = new Color('#8e979c');
@@ -21,7 +22,8 @@ const PU = -92.4, PV0 = -0.5, PV1 = 18.5, S0 = 11, S1 = 13, SOUT = -96.4, WALL =
 
 /** Every part as [u0, u1, v0, v1, roof over BASE]. */
 const PARTS = [
-    [-89.5, -63.3, -70.3, G0, TW], [-72.6, -44.3, -28, 42.7, TM], [-44.3, -25, -28, 51.8, TM], [-25, -4.2, -28, 69.2, TE + EAST], [-4.2, 6.4, 0, 69.2, TE + EAST],
+    [-89.5, -63.3, -70.3, G0, TW], [-72.6, -44.3, -28, 42.7, TM], [-44.3, -25, -28, 51.8, TM], [-25, -4.2, -28, bad.OV0, TE + EAST], [-4.2, 6.4, 0, bad.OV0, TE + EAST],
+    // (Haganäsbadet south of them is a room one walks into: badhus.ts)
     [0, 41.5, -23.4, 35.5, TE + EAST], [-28.6, -4.2, -62.4, 0, TE + EAST], [0, 41.2, -90.7, -23.4, TE + EAST], [41.2, 50.9, -23.4, -8.1, TL + EAST], [41.2, 48.8, -8.1, 0.9, TL + EAST], [41.2, 46.2, 0.9, 4.2, TL + EAST],
     // the sports hall: its west part is a room one walks into (sporthall.ts), the east part stays solid
     [-72.6, -44.3, 42.7, 72.9, TH],
@@ -34,7 +36,7 @@ export const collider = (_gen: GenBuilding) => {
         [PU, WALL, PV0, PV1, -4, FW - 0.05], [PU - 0.1, PU, PV0, S0, -4, 4.3], [PU - 0.1, PU, S1, PV1, -4, 4.3], [PU, WALL, PV0 - 0.1, PV0, -4, 4.3], [PU, WALL, PV1, PV1 + 0.1, -4, 4.3],
         [SOUT, PU, S0 - 0.1, S0, -4, 2.6], [SOUT, PU, S1, S1 + 0.1, -4, 2.6],
     ];
-    for (const b of [...boxes, ...hallShell(TH)]) frameBox(m, f, ...b, DARK);
+    for (const b of [...boxes, ...hallShell(TH), ...bad.badShell(TE + EAST), ...bad.doorSteps()]) frameBox(m, f, ...b, DARK);
     m.quad(f.P(PU, S0, FW - 0.05), f.P(PU, S1, FW - 0.05), f.P(SOUT, S1, 0.5), f.P(SOUT, S0, 0.5), DARK, f.N(-0.5, 0, 1));
     return m.trimesh();
 };
@@ -174,6 +176,9 @@ export default detail('haganasskolan', (s) => {
     {
         const w = wall(13), B = 19.4, F = 4.1;
         for (const [a0, a1] of [[0.8, 4.2], [4.9, 8], [8.7, 11.7]]) { w.block(a0 - 0.1, a1 + 0.1, 4.85, 8.25, 0, 0.05, CREAM); w.block(a0, a1, 4.95, 8.15, 0.05, 0.08, BLIND); }
+        // the way in to the pool (badhus.ts): the client draws its leaves
+        w.door(bad.OV1 - bad.DOOR_V, bad.FLOOR - EAST, bad.DOOR_W, bad.DOOR_H, { colour: FRAME, casing: FRAME, casingW: 0.06, double: true, sash: FRAME, glazed: 0.8, crown: false, way: true });
+        for (const b of bad.doorSteps()) frameBox(m, f, ...b, CONCRETE);
         s.marks.add(signFace(w, 15.6, 6.9, 3), 0.75, badet);
         w.block(17.9, 18.8, 7, 8.2, 0, 0.06, GREY); w.block(18, 18.8, 5.9, 6.5, 0, 0.35, LEDGE);
         w.plain(0, B, -2, F + 0.5, CONCRETE); w.panels(0, B, F + 0.5, 8.3, WHITE, 4, 4); w.panels(0, B, 8.3, TE, OLIVE, 4, 2); w.brick(B, w.len, -2, TE, BRICK); w.done();
@@ -186,6 +191,7 @@ export default detail('haganasskolan', (s) => {
     }
 
     // ---- the roofs
+    flatTop(m, f, bad.OU0, bad.OU1, bad.OV0, bad.OV1, TE + EAST, SHINGLE, 0.4);
     for (const [u0, u1, v0, v1, t] of PARTS) flatTop(m, f, u0, u1, v0, v1, t, t === TH ? BLUE : SHINGLE, t === TH ? 1.2 : 1.6);
     frameBox(m, f, -86.5, -66, -67, -3, TW - 0.1, 9, BLACK);
     for (const [u0, u1] of [[-86.7, -86.4], [-66.1, -65.8]]) frameBox(m, f, u0, u1, -67, -3, 8.95, 9.1, GALV);

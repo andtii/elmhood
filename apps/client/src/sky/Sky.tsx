@@ -22,6 +22,7 @@ import { setBeams } from './headlights.ts';
 import { ground, rainfall, shelter, shelterY, thickFog } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
+import { dryRide, inBox } from './dryRide.ts';
 import { EyesInDark, doorHalos, updateLamps } from './lamps.ts';
 import { farLight, farWater, figureLight, light, plantLight, seasonLook, WATER_SHOWS, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
@@ -48,11 +49,13 @@ function direction(p: SkyPos, out: Vector3, lowest = -90): Vector3 {
 }
 
 /** No snow or rain on the floor of the hall nearest the player. */
-function shelterHere() {
+/** Sets where it is dry (the hall near by). Is the player in it, or in a bus or a train? */
+function shelterHere(): boolean {
     const r = dryRoom(knownHalls, me.position.x, me.position.y, me.position.z);
-    if (!r) { shelterY.set(0, 0, 0, 0); return; }
+    if (!r) { shelterY.set(0, 0, 0, 0); return !!dryRide(); }
     shelter.set(r.x, r.z, r.dx, r.dz);
     shelterY.set(r.y0, r.y1, r.hu, r.hv);
+    return inBox(r, me.position.x, me.position.y, me.position.z) || !!dryRide();
 }
 
 /** How far one goes in thick fog for it to take all but a third of the light, of the haze's end. */
@@ -145,9 +148,9 @@ export const Sky = component((ctx) => {
         windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
         ground.set(e.snowCover, Math.max(e.wetness, e.rain * 0.9), e.ice);
         rainfall.set((e.now / 1000) % 1000, e.rain);
-        shelterHere();
-        // (none of it in a room: the haze there is what one sees through its windows)
-        outside = Math.max(0, Math.min(1, outside + (shelterY.z > 0 ? -dt : dt) * 2));
+        const indoors = shelterHere();
+        // (none of it in a room, a bus or a train: the haze there is what one sees through the windows)
+        outside = Math.max(0, Math.min(1, outside + (indoors ? -dt : dt) * 2));
         thickFog.set(outside * smooth(e.fog, 0.2, 0.6), fog.near, fog.far, 1 / (fog.far * FOG_REACH));
         setBeams(l.night);
         updateLamps(me.position.x, me.position.z, l.night);

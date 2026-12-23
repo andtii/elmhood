@@ -6,6 +6,7 @@ import { rng } from '../world/nature/rand.ts';
 import { at, weekend } from './clock.ts';
 import type { Net, Place } from '@elmhood/walk';
 import type { BusTie } from './riders.ts';
+import type { Box } from './post.ts';
 
 /** How many people live in Älmhult (a town of the region: as many to its homes, vite.config.ts). */
 export const POPULATION = 6000;
@@ -22,8 +23,8 @@ export const BENCH_REACH = 400, BENCH_ODDS = 0.25;
 export const BENCH_SEATS = 3;
 
 export type Role = 'worker' | 'home' | 'child';
-/** Who or what somebody has along. */
-export type Along = 'dog' | 'pram' | 'child';
+/** Who or what somebody has along (`post`: the post's trolley, post.ts). */
+export type Along = 'dog' | 'pram' | 'child' | 'post';
 export type Person = {
     id: number; role: Role;
     home: Place;
@@ -61,6 +62,8 @@ export type Walk = {
     stand?: { x: number; z: number; yaw: number; y?: number };
     /** takes this bus, waiting for it at `stand`; or has got off it, by a door at `stand` (riders.ts) */
     bus?: BusTie;
+    /** goes to these mailboxes, one for each of `via` (post.ts) */
+    post?: readonly Box[];
     /** m as the crow flies, by way of `via` */
     span: number;
     /** about how far from the player now (m): whose route to look up first */
@@ -72,7 +75,7 @@ export type Walk = {
  *  again and each number read is a new object. So make walks here only, and add no field to one afterwards. */
 export const walk = (w: Walk): Walk => ({
     id: w.id, p: w.p, from: w.from, to: w.to, start: w.start, day: w.day, must: w.must, speed: w.speed, hurry: w.hurry, until: w.until, back: w.back,
-    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, stand: w.stand, bus: w.bus, span: w.span, near: w.near,
+    via: w.via, along: w.along, bike: w.bike, sit: w.sit, seat: w.seat, stand: w.stand, bus: w.bus, post: w.post, span: w.span, near: w.near,
 });
 
 const away = (net: Net, a: number, b: number) => Math.sqrt((net.x[a] - net.x[b]) ** 2 + (net.z[a] - net.z[b]) ** 2);

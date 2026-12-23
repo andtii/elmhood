@@ -127,7 +127,7 @@ export const Menu = component(() => {
                 <footer class="menu-foot">
                     <small>{CREDITS}</small>
                     <small>Väder: SMHI och MET Norway (<a href="https://creativecommons.org/licenses/by/4.0/deed.sv" target="_blank" rel="noopener">CC BY 4.0</a>), Trafikverket</small>
-                    <small>Flygplan: {PLANE_FEEDS.filter((f) => f.on).map((f) => <a href={f.home} target="_blank" rel="noopener">{f.name}</a>)} (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>), rutter: adsbdb</small>
+                    <small>Flygplan: {PLANE_FEEDS.filter((f) => f.on).map((f) => <><a href={f.home} target="_blank" rel="noopener">{f.name}</a>{f.licence && <> (<a href={f.licence} target="_blank" rel="noopener">ODbL</a>)</>}, </>)}rutter: adsbdb</small>
                 </footer>
             </section>
         );

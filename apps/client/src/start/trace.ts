@@ -44,8 +44,8 @@ const isStart = (v: unknown): v is Start => {
     const s = v as Start | null;
     return !!s && typeof s.from === 'number' && typeof s.at === 'number' && typeof s.tab === 'string' && typeof s.step === 'string' && typeof s.tries === 'number';
 };
-/** (a worker, which may read device.ts too, starts nothing) */
-const page = typeof document !== 'undefined';
+/** (a worker, or a tool in Node with a document of its own making, may read device.ts too: neither starts anything) */
+const page = typeof document !== 'undefined' && typeof window !== 'undefined' && typeof addEventListener === 'function';
 
 /** The page before this one, read once as this one starts. */
 export const before: Before = (() => {
@@ -60,10 +60,14 @@ if (lightest) keepHere(LIGHTEST, '1');
 /** The next page gets the picture the device gets else. */
 export const usualPicture = () => keepHere(LIGHTEST, '');
 
-let line: Start | null = null, rest = 0;
-const write = () => { if (line) saveJson(KEY, Object.assign(line, { at: Date.now(), hidden: document.hidden })); };
+let line: Start | null = null, rest = 0, beat: ReturnType<typeof setInterval> | undefined;
+const write = () => {
+    // (a test whose page has been taken from under it: there is nothing more to write)
+    if (typeof document === 'undefined') { clearInterval(beat); return; }
+    if (line) saveJson(KEY, Object.assign(line, { at: Date.now(), hidden: document.hidden }));
+};
 /** One stands in town, or nothing is starting: a page thrown away from here on didn't die starting. */
-export function started(): void { line = null; save(KEY, null); }
+export function started(): void { line = null; clearInterval(beat); beat = undefined; save(KEY, null); }
 
 /** The start has come to `step`. */
 export function stepped(step: string, rests = false): void {
@@ -71,13 +75,13 @@ export function stepped(step: string, rests = false): void {
     line ??= { from: Math.round(performance.timeOrigin), at: 0, tab: tabMark(), step, hidden: false, tries: before.tries };
     line.step = step;
     write();
+    beat ??= setInterval(write, BEAT);
     clearTimeout(rest);
     if (rests) rest = window.setTimeout(started, RESTS);
 }
 
 if (page) {
     stepped('sidans skript');
-    setInterval(write, BEAT);
     addEventListener('pagehide', started);
     document.addEventListener('visibilitychange', write);
 }

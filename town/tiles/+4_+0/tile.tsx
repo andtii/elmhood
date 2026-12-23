@@ -9,6 +9,9 @@ import type { TileLayerProps } from '../../../apps/client/src/world/detail.ts';
 import { environment } from '../../../apps/client/src/sky/environment.ts';
 import { addLamps, removeLamps, type Lamp } from '../../../apps/client/src/sky/lamps.ts';
 import { buildTrees } from '../../../apps/client/src/world/nature/trees.ts';
+import { useRoom } from '../../../apps/client/src/hall/room.ts';
+import { doorway } from './badhus.ts';
+import { lid, roomSteps } from './badhus-inside.ts';
 import { noSmoking } from './marks.ts';
 import { schoolFrame } from './school.ts';
 
@@ -109,15 +112,19 @@ export default component<TileLayerProps>((ctx) => {
     }));
 
     const geo = b.m.geometry(), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-    const groundGeo = ground.geometry(), groundMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    // (6 cm over the ground, so a small constant offset does; one that grows with the slope drew it through the walls of the room it lies along: badhus.ts)
+    const groundGeo = ground.geometry(), groundMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
     const mesh = new Mesh(geo, mat), floor = new Mesh(groundGeo, groundMat);
     mesh.castShadow = mesh.receiveShadow = floor.receiveShadow = true;
     const root = new Group();
     root.name = 'tile +4_+0';
     root.add(mesh, floor, ...signs.meshes, ...(trees ? [trees.object] : []));
     addLamps('handelsplatsen +4_+0', lamps);
+    // the swimming hall inside (its walls and door are the school's: buildings/w260626004)
+    const pool = useRoom({ name: 'Haganäsbadet', ...doorway(), reach: 14, place: 'n13104225967', lid: lid(), steps: roomSteps });
+    root.add(pool.group);
     const col = b.solid.trimesh();
-    ctx.onUnmounted(() => { removeLamps('handelsplatsen +4_+0'); trees?.dispose(); for (const x of [geo, mat, groundGeo, groundMat]) x.dispose(); signs.dispose(); });
+    ctx.onUnmounted(() => { removeLamps('handelsplatsen +4_+0'); pool.dispose(); trees?.dispose(); for (const x of [geo, mat, groundGeo, groundMat]) x.dispose(); signs.dispose(); });
     return () => (
         <group>
             <primitive object={root} />

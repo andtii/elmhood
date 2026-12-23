@@ -1,12 +1,14 @@
 // Every hole made anew, held to docs/design/minigolf.md: both ways play, a plain putt doesn't, one sees where to go,
 // and what is drawn is what the ball meets. The example (example.ts) is looked at too, but nobody plays it through.
 //   npx vitest run src/minigolf/holes -t "hole 3"
+import { Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { bench } from '../bench.ts';
 import type { Hole } from '../course.ts';
 import { HOLES } from '../holes.ts';
 import { lookOf, type Look } from '../look.ts';
 import { behind } from '../camera.ts';
-import { lieHeight } from '../sim.ts';
+import { cupHeight, lieHeight } from '../sim.ts';
 import example from './example.ts';
 import exampleLook from './example.look.ts';
 import { anyhow, edges, ghosts, invisible, left, nearly, replay, setsOff, stage, straight, through, unseen, type Stage } from './check.ts';
@@ -34,6 +36,10 @@ for (const h of anew) describe(`hole ${h.n}, ${h.name}`, () => {
     });
     it('what is drawn in the ball\'s way is solid', async () => expect(ghosts(h, await drawn())).toEqual([]), 60000);
     it('what is solid is drawn', async () => expect(invisible(h, await drawn())).toEqual([]), 60000);
+    it('has a cup one sees down in: the table under it is open where a hollow goes deep', () => {
+        const [x, y] = h.cup, down = new Raycaster(new Vector3(x, 1, -y), new Vector3(0, -1, 0)), at = down.intersectObject(bench(h, false))[0];
+        expect(at!.point.y).toBeLessThan(cupHeight(h) - 0.02);
+    });
     it('shows every way in, every way out and the cup before one putts', async () => {
         const [x, y] = h.tee;
         expect(unseen(h, await drawn(), behind(x, y, lieHeight(h, x, y)))).toEqual([]);

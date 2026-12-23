@@ -72,4 +72,18 @@ describe('a page', () => {
         expect(line()!.step).toBe('Spela');
         vi.useRealTimers();
     });
+    it('writes no more when one stands in town, nor when the page is gone from under it', async () => {
+        vi.useFakeTimers();
+        const { times, trace } = await open();
+        vi.advanceTimersByTime(6000);
+        expect(line()!.at).toBeGreaterThan(0);
+        trace.started();
+        expect(vi.getTimerCount()).toBe(0);
+        times.reached('title');
+        const kept = globalThis.document;
+        vi.stubGlobal('document', undefined);
+        expect(() => vi.advanceTimersByTime(6000)).not.toThrow();
+        vi.stubGlobal('document', kept);
+        vi.unstubAllGlobals(); vi.useRealTimers();
+    });
 });

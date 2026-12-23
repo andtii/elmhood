@@ -21,3 +21,9 @@ To the west: the setts before the school, the black fence, benches, lamps, bike 
 - The entrance: a white door in the west wing's cellar wall, reached down a short ramp with a black rail, about where plus code H534+33 points. Seen in Google Street View (May 2026) only, through screenshots the owner looked at: nothing downloaded, traced or committed.
 - The rail before the school has a gap there (`tile.tsx`), so the door can be reached from the plaza.
 - The room itself is made up: no photos from inside. It is drawn under the plaza west of the school (clear of the school's collider), not where the real cellar is; the door leads down to it.
+
+## Haganäsbadet (badhus.ts, halls.ts)
+
+- The room and its pool stand in the school's own building; what is seen and what is guessed is in the building's `refs.md`.
+- The ground is left out under the room (`cuts` in `halls.ts`), to the middle of its outer walls.
+- The asphalt along its walls (`tile.tsx`) is drawn without an offset that grows with the slope: with one it was seen through the walls from inside.

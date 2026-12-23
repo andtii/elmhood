@@ -61,15 +61,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
     const dressed = look && dress(h, look, m, labels, place);
     if (dressed) scene.add(dressed.object);
     else if (h.decks) buildHole(m, h, place, labels);
-    const pieces: Pick<ReturnType<typeof lane>, 'views'> = h.decks ? { views: [] } : lane(
-        m,
-        h,
-        place,
-        labels,
-        mat,
-        new T.MeshBasicMaterial({ color: '#78ff98' }),
-        new T.MeshBasicMaterial({ color: '#36474b' }),
-    );
+    const pieces: Pick<ReturnType<typeof lane>, 'views'> = h.decks ? { views: [] } : lane(m, h, place, labels, mat);
     // A repeat of fibres in local metres. Keep the existing surface and obstacle colours.
     const cloth = print(256, 256, (g) => {
         g.fillStyle = '#eeeae8';
@@ -219,8 +211,9 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
         followX = 0,
         followY = 0,
         followZ = 0,
+        along = 0, // how long a cut has gone along with the ball (s)
         fresh = true;
-    const target = new T.Quaternion();
+    const target = new T.Quaternion(), lean = new T.Quaternion(), AHEAD = new T.Vector3(0, 0, 1);
     const pivot = new T.Vector3(),
         eye = new T.Vector3(),
         from = new T.Vector3(),
@@ -373,7 +366,7 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 pivot.set(0, 0, -3.7);
             } else if (moment) {
                 eye.set(...moment.eye);
-                if (moment.at) pivot.set(...moment.at); else pivot.set(followX, followZ, -followY);
+                if (moment.at) pivot.set(...moment.at); else if (moment.along) pivot.set(x, z, -y); else pivot.set(followX, followZ, -followY);
                 // a narrow screen stands farther off
                 eye.sub(pivot).multiplyScalar(Math.max(1, 0.95 / aspect)).add(pivot);
                 ease = 1 - Math.exp(-dt * (moment.along ? 16 : 7));
@@ -414,10 +407,14 @@ export function table(gl: T.WebGLRenderer, town: T.Scene, h: Hole, look: Look | 
                 }
             }
             camera.position.sub(shaken).lerp(eye, ease);
+            // going along with the ball it looks from where it is, not from where it is on its way to, and soon without lag: a quick ball stays in the picture
+            along = moment?.along ? along + dt : 0;
+            target.setFromRotationMatrix(matrix.lookAt(along ? camera.position : eye, pivot, camera.up));
             quake = dressed && !survey ? dressed.shake() : 0;
             shaken.set(Math.sin(t * 71), Math.sin(t * 83 + 1), 0).multiplyScalar(0.022 * quake);
             camera.position.add(shaken);
-            camera.quaternion.slerp(target.setFromRotationMatrix(matrix.lookAt(eye, pivot, camera.up)), ease);
+            if (moment?.tilt) target.multiply(lean.setFromAxisAngle(AHEAD, (moment.tilt * Math.PI) / 180));
+            camera.quaternion.slerp(target, Math.max(ease, along && smoothstep(along, 0, 0.35)));
             fresh = false;
         },
         dispose() {

@@ -39,6 +39,8 @@ export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others
         const to = (k: 0 | 1, lo: number, hi: number) => (u[k] > 1e-6 ? (hi - s.b[k]) / u[k] : u[k] < -1e-6 ? (lo - s.b[k]) / u[k] : Infinity), d = Math.min(to(0, bounds.minX, bounds.maxX), to(1, bounds.minZ, bounds.maxZ));
         return [s.b[0] + u[0] * d, s.b[1] + u[1] * d];
     };
+    /** From a door that hangs just over the edge: does it come back into its own tile at once? */
+    const home = (p: XZ, u: XZ) => [1, 2, 3].some((k) => !outside([p[0] + u[0] * k, p[1] + u[1] * k]));
     /** Where a way from the plot's edge towards `u` comes to a street, or null; at the tile's edge when the street lies right behind it (a tile's
      *  own roads reach some way past it). `loose`: the first way that leaves the tile with no street that near. */
     const go = (u: XZ, far: number): XZ | null => {
@@ -46,7 +48,7 @@ export function toStreet(s: Strip, site: Site, bounds: GenTile['bounds'], others
         let through = 0;
         for (let d = 0; d <= far; d += STEP) {
             const p: XZ = [s.b[0] + u[0] * d, s.b[1] + u[1] * d];
-            if (outside(p)) {
+            if (outside(p) && !(outside(s.a) && home(p, u))) {
                 // (a way that has left its tile bends nowhere in it; one that begins past its edge is as it is)
                 if (outside(s.b) && u !== on) return null;
                 if (outside(s.a)) { if (beyond(s)) over = [{ ...s, on: true }]; else loose ??= [{ ...s, open: true }]; return null; }

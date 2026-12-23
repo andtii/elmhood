@@ -78,8 +78,8 @@ function seenOver(id: string, tiles: ReadonlyMap<string, Tile>): Garden[] {
     return layOut(t, (b) => all.some((o) => o.hand.has(b)), siteOf(t, all.flatMap((o) => (o.streets ? standingIn(o.streets) : []))), undefined, (b) => own.has(b.id), { full: true }).out
         .filter((g) => ![...g.fences.flatMap((f) => f.pts), ...g.strips.flatMap((s) => [s.a, s.b]), ...g.things.map((x): XZ => [x.x, x.z]), ...(g.down ? edgesOf(g.down).flat() : [])].every(inside));
 }
-/** The ways over the edges of the tiles `ids`, by tile. */
-export function edgeWays(root: string, ids: readonly string[] = townTileIds(root)): Record<string, Edges> {
+/** The ways over the edges of the tiles `ids`, by tile. `loaded`: gets the tiles as they were loaded for it. */
+export function edgeWays(root: string, ids: readonly string[] = townTileIds(root), loaded = new Map<string, Loaded>()): Record<string, Edges> {
     const tiles = new Map<string, Tile>(), left: Left[] = [], changed = new Map<string, Loaded>();
     const out: Record<string, Edges> = {}, of = (id: string) => (out[id] ??= { out: [], in: [] });
     /** Lays out tile `id`; `on`: what is said of each way that leaves it. */
@@ -89,7 +89,7 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         return all;
     };
     // the houses before which a paving strip of the next tile lies: what each tile can't tell by itself is asked of those round it
-    const asked = new Map<string, { strip: string; i: number; p: XZ }[]>(), loaded = new Map<string, Loaded>();
+    const asked = new Map<string, { strip: string; i: number; p: XZ }[]>();
     // the ground past each tile's edge that is asked for, by its houses as they are laid and by all that is laid out after
     const posts = new Map(ids.map((id) => [id, new Map<number, number>()]));
     for (const id of ids) {

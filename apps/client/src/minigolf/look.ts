@@ -30,11 +30,12 @@ export type Now = {
 /** The camera's place in a big moment: from event `on` for `for` s of the ball's time, from `eye` at the ball (or at `at`).
  *  `round`: it goes along with the ball round that middle, and `eye` is how far from the ball: outwards, ahead (anticlockwise seen from above), up.
  *  Several with the same `on`, each with its `after`, follow one another.
- *  `follow`: it goes along with the ball, `eye` from it (right, ahead, up in the hole's frame). */
-export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean };
-/** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, or nothing (its look
- *  draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
-export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'none';
+ *  `follow`: it goes along with the ball, `eye` from it (right, ahead, up in the hole's frame). `tilt`: the picture leans so many degrees to the
+ *  right (below 0: to the left), 12 at most. */
+export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean; tilt?: number };
+/** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, that
+ *  track with a floor of coloured glass between its edges (the ball is seen from below and behind too), or nothing (its look draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
+export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'glassTrack' | 'none';
 
 export type Look = {
     colours: { felt: string; wall: string; top: string; flag: string; sign: string; accent: string; post?: string; sky?: string };
@@ -74,6 +75,8 @@ export type Kit = {
     deck(id: string): T.Group;
     /** a model along a ride's own way: `s` 0..1 of it, where and which way (a wagon under the ball) */
     along(ride: string, s: number, way?: number): { at: V; way: V };
+    /** a ride's own way every `gap` metres: the ball's middle there, across it and up from it (turned with a loop), to stripe a track or set lamps along it */
+    frames(ride: string, gap: number, way?: number): { p: T.Vector3; a: T.Vector3; u: T.Vector3 }[];
     /** A railway through `line` (smoothed as a ride's way is), for what is no ride of the ball's (the train's way home) or wants another gauge:
      *  `gauge` between the rails (0.06), their top `top` over the line (0.0085; below 0: under it). Gives where one is `s` (0..1) of the way along, as `along`. */
     track(line: P3[], o?: { colour?: string; colour2?: string; gauge?: number; top?: number }): (s: number) => { at: V; way: V };
@@ -115,7 +118,7 @@ export type Dressed = {
     /** the camera's trembling, and its place now if a big moment has it */
     shake(): number;
     /** The camera's place now; `along`: it goes with the ball, so it must keep up. */
-    cut(): { eye: V; at: V | null; along?: boolean } | null;
+    cut(): { eye: V; at: V | null; along?: boolean; tilt?: number } | null;
     light: T.PointLight | null;
     dispose(): void;
 };
@@ -237,6 +240,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             return onWay(R.rides.find((r) => r.r.id === id)!.ways[way]!, s);
         },
         track(line, o = {}) { const w = smooth(line); rails(w, { colour: o.colour ?? l.colours.accent, colour2: o.colour2 ?? l.colours.top, gauge: o.gauge, top: o.top }, true); return (s) => onWay(w, s); },
+        frames: (id, gap, way = 0) => framesOf(R.rides.find((q) => q.r.id === id)!.ways[way]!, gap),
         carried(id, since, way = 0) {
             const r = R.rides.find((q) => q.r.id === id)!;
             return Math.min(1, carriedFar(r.r.carry!, since) / r.ways[way]!.len);
@@ -308,6 +312,10 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
             } else if (s.as === 'gutter') add(swept(w, half(9), 0.05, true, true), colour);
             else if (s.as === 'slide') { panes.parts.push(painted(swept(w, bowl(7), 0.07, false, true), clearGlass)); for (const x of [-0.066, 0.066]) add(swept(w, circle(0.009, 4, x, 0.026), 0.07, true, true), colour); }
             else if (s.as === 'track') add(swept(w, [[-0.085, 0.01], [-0.072, 0.01], [-0.066, -BALL_R], [0.066, -BALL_R], [0.072, 0.01], [0.085, 0.01], [0.08, -BALL_R - 0.014], [-0.08, -BALL_R - 0.014]], 0.05, true), colour);
+            else if (s.as === 'glassTrack') {
+                panes.parts.push(painted(swept(w, [[-0.066, -BALL_R], [0.066, -BALL_R], [0.066, -BALL_R - 0.01], [-0.066, -BALL_R - 0.01]], 0.05, true), colour));
+                for (const edge of [[-0.085, -0.07, -0.064], [0.07, 0.085, 0.085]]) add(swept(w, [[edge[0]!, 0], [edge[1]!, 0], [edge[2]!, -BALL_R - 0.012], [edge[0]! < 0 ? -0.085 : 0.064, -BALL_R - 0.012]], 0.05, true), colour);
+            }
             else {
                 rails(w, { colour, colour2 });
             }
@@ -355,11 +363,11 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         cut() {
             const cut = calm ? undefined : cutting.findLast((q) => now >= q.at);
             if (!cut) return null;
-            const { eye, at: to, round, follow } = cut.c, a = to ? at(...to) : null;
-            if (follow && last) return { eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true };
-            if (!round || !last) return { eye: at(...eye), at: a };
+            const { eye, at: to, round, follow, tilt } = cut.c, a = to ? at(...to) : null;
+            if (follow && last) return { eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true, tilt };
+            if (!round || !last) return { eye: at(...eye), at: a, tilt };
             const l = Math.hypot(last.x - round[0], last.y - round[1]) || 1, ox = (last.x - round[0]) / l, oy = (last.y - round[1]) / l;
-            return { eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true };
+            return { eye: at(last.x + ox * eye[0] - oy * eye[1], last.y + oy * eye[0] + ox * eye[1], last.z + eye[2]), at: a, along: true, tilt };
         },
         dispose() {
             object.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); });

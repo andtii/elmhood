@@ -15,6 +15,7 @@ import { MeshBuilder, type FacadeVertex, type V3 } from './mesh-builder.ts';
 import { FacadeStyle } from './facade.ts';
 import type { GenBuilding } from './types.ts';
 import { PANE, recordDoor, recordPane } from './doors.ts';
+import { covering, roofCover } from './parts/roof-cover.ts';
 
 /** A 2D frame on the ground: P(u, v, y) -> world, origin (cx, cz) rotated by `angle`. */
 export class LocalFrame {
@@ -350,12 +351,16 @@ export type GableRoofOptions = {
   /** underside (soffit) and edge boards */
   under: Color;
   fascia?: Color;
-  /** horizontal steps of tile-profile sheet metal every `steps` metres along the slope (0: none) */
+  /** what the building material draws on it: FacadeStyle.Tiles or .Sheet, 0 for plain; by its colour and slope when left out (roofCover) */
+  cover?: number;
+  /** seen to be tiles, or sheet metal pressed as tiles, whatever its colour (how far apart they lie is the material's) */
   steps?: number;
 };
 
 /** Slope (rise per metre) and plane height of a gable roof at distance d inside the wall line. */
 export const roofSlope = (o: Pick<GableRoofOptions, 'W' | 'eave' | 'ridge'>) => (o.ridge - o.eave) / o.W;
+
+const coverOf = (o: GableRoofOptions) => o.cover ?? (o.steps ? FacadeStyle.Tiles : roofCover(o.colour, roofSlope(o)));
 
 /** A gable roof with thickness, soffits, fascia and barge boards; ridge along u. */
 export function gableRoof(m: MeshBuilder, f: LocalFrame, o: GableRoofOptions) {
@@ -364,11 +369,11 @@ export function gableRoof(m: MeshBuilder, f: LocalFrame, o: GableRoofOptions) {
   const ua = o.u0 - g0, ub = o.u1 + g1;
   const ve = o.W + over, ye = o.eave - over * k;
   const fas = o.fascia ?? o.under;
-  const p = f.P;
+  const p = f.P, run = Math.hypot(ve, o.ridge - ye), fv = covering(coverOf(o), run);
   for (const s of [-1, 1]) {
     const nrm = f.N(0, s * k, 1);
     // top
-    m.quad(p(ua, 0, o.ridge), p(ub, 0, o.ridge), p(ub, s * ve, ye), p(ua, s * ve, ye), o.colour, nrm);
+    m.quad(p(ua, 0, o.ridge), p(ub, 0, o.ridge), p(ub, s * ve, ye), p(ua, s * ve, ye), o.colour, nrm, fv(ua, run), fv(ub, run), fv(ub, 0), fv(ua, 0));
     // underside
     m.quad(p(ua, 0, o.ridge - t), p(ub, 0, o.ridge - t), p(ub, s * ve, ye - t), p(ua, s * ve, ye - t), o.under, f.N(0, -s * k, -1));
     // eave fascia
@@ -377,15 +382,6 @@ export function gableRoof(m: MeshBuilder, f: LocalFrame, o: GableRoofOptions) {
     for (const [u, d] of [[ua, -1], [ub, 1]] as const) {
       m.quad(p(u, 0, o.ridge + 0.02), p(u, s * ve, ye + 0.02), p(u, s * ve, ye - t - 0.12), p(u, 0, o.ridge - t - 0.12), fas, f.N(d, 0, 0));
       m.quad(p(u, 0, o.ridge - t - 0.12), p(u, s * ve, ye - t - 0.12), p(u - d * 0.04, s * ve, ye - t - 0.12), p(u - d * 0.04, 0, o.ridge - t - 0.12), fas, [0, -1, 0]);
-    }
-    // tile-profile steps: a small riser every `steps` metres down the slope
-    const st = o.steps ?? 0;
-    if (st > 0) {
-      const run = ve / Math.cos(Math.atan(k));
-      for (let d = st; d < run - 0.05; d += st) {
-        const v = s * (d * Math.cos(Math.atan(k))), y = o.ridge - Math.abs(v) * k;
-        m.quad(p(ua, v, y), p(ub, v, y), p(ub, v, y + 0.025), p(ua, v, y + 0.025), o.colour.clone().multiplyScalar(0.8), f.N(0, s, 0.3));
-      }
     }
   }
   // ridge cap
@@ -409,6 +405,8 @@ export type DormerOptions = {
   under: Color;
   wall: Color;
   seed?: number;
+  /** as the roof's own, and what that one is covered with when left out */
+  cover?: number;
 };
 
 /**
@@ -426,10 +424,11 @@ export function dormer(m: MeshBuilder, f: LocalFrame, main: GableRoofOptions, o:
   const p = f.P, u = o.u;
   const dFront = inset - fr;
   const yEdge = o.eave, dEdge = dAt(yEdge), dRidge = dAt(o.ridge);
+  const run = Math.hypot(ew, o.ridge - yEdge), rv = covering(o.cover ?? (o.colour.equals(main.colour) ? coverOf(main) : roofCover(o.colour, kd)), run);
   for (const side of [-1, 1]) {
     const e = u + side * ew;
     const nrm = f.N(side * kd, 0, 1);
-    m.quad(p(e, V(dFront), yEdge), p(u, V(dFront), o.ridge), p(u, V(dRidge), o.ridge), p(e, V(dEdge), yEdge), o.colour, nrm);
+    m.quad(p(e, V(dFront), yEdge), p(u, V(dFront), o.ridge), p(u, V(dRidge), o.ridge), p(e, V(dEdge), yEdge), o.colour, nrm, rv(dFront, 0), rv(dFront, run), rv(dRidge, run), rv(dEdge, 0));
     m.quad(p(e, V(dFront), yEdge - t), p(u, V(dFront), o.ridge - t), p(u, V(dRidge), o.ridge - t), p(e, V(dEdge), yEdge - t), o.under, f.N(-side * kd, 0, -1));
     // barge board at the front
     m.quad(p(e, V(dFront), yEdge + 0.02), p(u, V(dFront), o.ridge + 0.02), p(u, V(dFront), o.ridge - t - 0.12), p(e, V(dFront), yEdge - t - 0.12), o.under, f.N(0, s, 0));

@@ -9,7 +9,7 @@
 // Written as plain TypeScript that the Velt server compiles too (like discgolf.ts).
 
 /** Par of each of the 18 holes, in order (the client's holes.ts must agree: course.test.ts). */
-export const MINI_PARS: number[] = [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 3, 3, 3, 3, 3, 3, 3];
+export const MINI_PARS: number[] = [2, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
 /** Most strokes on a hole: the ball is picked up after it, and the card says this many. */
 export const MINI_MOST = 7;
 /** The putter's fastest ball (m/s), as sim.ts's V_MAX. */

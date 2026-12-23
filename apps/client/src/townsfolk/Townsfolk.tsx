@@ -25,13 +25,13 @@ import { figureOf, makeCompany, type Company } from './company.ts';
 import { childLook, lookOf } from './looks.ts';
 import { Pawns, stepOn, type Gait } from './pawns.ts';
 import { crowdDoes } from '../konsert/state.ts';
-import { followPlayer, gatherForEvents, loadTown, state, townMoment } from './state.ts';
+import { followPlayer, gatherForEvents, loadTown, postRounds, state, townMoment } from './state.ts';
 import { GRIP, makeUmbrella } from './umbrella.ts';
 import { chance, dressed, umbrella, wearAt } from './mood.ts';
-import { Dogs } from '../wildlife/dogs.ts';
+import { Dogs, meets, MEETS } from '../wildlife/dogs.ts';
 import { sniffing } from './sniffs.ts';
 import { atStop, busFolk, waits } from './busFolk.ts';
-import { CATCH_UP, type Walker } from './town.ts';
+import { CATCH_UP, stoodFor, type Walker } from './town.ts';
 import { DOOR, pathAt, roadClear, type Car, type Spot } from '@elmhood/walk';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { otherOn } from '../seats/others.ts';
@@ -74,7 +74,9 @@ type Seen = { k: Walker; d: number; x: number; y: number; z: number; s: number; 
     /** which of the rare ones (rare.ts), or -1 */
     rare: number;
     /** getting on a bus: how far still to go (m; else 1) */
-    in: number };
+    in: number;
+    /** the post: at a mailbox since so long (ms), or -1 */
+    gives: number };
 /** A figure of somebody; `kind`: who it can stand in for (look, child or grown, and what they have along). */
 type Figure = { kind: string; a: Avatar; with: Company | null; mesh: SkinnedMesh | null; umbrella: Mesh | null };
 
@@ -233,7 +235,7 @@ export const Townsfolk = component((ctx) => {
         const now = serverNow(), t = townMoment(now), px = me.position.x, pz = me.position.z;
         frame++;
         since += dt;
-        if (since > 0.5) { since = 0; gatherForEvents(t); if (state.fixed === null) busFolk(town, t, now, px, pz, BUDGET.view); town.refresh(t, px, pz, BUDGET.view); }
+        if (since > 0.5) { since = 0; gatherForEvents(t); postRounds(t, px, pz, BUDGET.view); if (state.fixed === null) busFolk(town, t, now, px, pz, BUDGET.view); town.refresh(t, px, pz, BUDGET.view); }
         town.step(t);
         carsNow(now);
         const ms = performance.now();
@@ -286,9 +288,10 @@ export const Townsfolk = component((ctx) => {
             const ground = Number.isNaN(spot.y) ? heightAt(spot.x, spot.z) : spot.y;
             if (ground === null) { if (e) { dropFigure(e); seen.delete(id); } continue; }
             const fresh = !e;
-            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1 });
+            if (!e) seen.set(id, e = { k, d, x: 0, y: 0, z: 0, s, speed: 0, figure: null, used: 0, wave: 0, wx: 0, wz: 0, turn: 0, pitch: 0, sat: 0, give: NaN, phase: 0, rare: rareFolk(k.w.p.id, k.w.p.role === 'child', !!k.w.bike, k.w.along), in: 1, gives: -1 });
             e.k = k; e.d = d; e.s = s; e.used = frame;
-            e.speed = pausing || (k.sniffs && sniffing(k.sniffs, s)) ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
+            const stood = k.sniffs && sniffing(k.sniffs, s);
+            e.speed = pausing || stood ? 0 : k.w.speed * k.w.hurry * (held ? slow : k.lag > 0 ? 1 + CATCH_UP : 1);
             const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw);
             const want = track ? track.side : k.w.bike ? keepIn(e, spot.x, spot.z, fx, fz) : held || (pausing && k.w.sit) || stop ? 0 : aside(e, spot.x - fz * k.side, spot.z + fx * k.side, fx, fz);
             k.side += (want - k.side) * Math.min(1, dt * 2.5);
@@ -314,7 +317,8 @@ export const Townsfolk = component((ctx) => {
             // out of a bus: down from its floor
             e.in = stop && atStop.on ? atStop.left : 1;
             if (k.w.bus?.off && s < 1.1) y += 0.32 * (1 - s / 1.1);
-            const yaw = stop && atStop.on ? atStop.yaw : pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : spot.yaw;
+            const yaw = stop && atStop.on ? atStop.yaw : pausing && !Number.isNaN(k.pause!.yaw) ? k.pause!.yaw : stood?.yaw ?? spot.yaw;
+            e.gives = k.w.post && stood && !busy ? stoodFor(k, stood, t) : -1;
             k.yaw = fresh || Number.isNaN(k.yaw) ? yaw : k.yaw + wrapAngle(yaw - k.yaw) * Math.min(1, dt * 6);
             if (k.w.bike) { // both wheels on the ground, up and down kerbs in a moment
                 stance(underOnPath, e.x, y, e.z, k.yaw, stands);
@@ -323,7 +327,7 @@ export const Townsfolk = component((ctx) => {
             } else e.y = y;
             // a wave is turned to all the way, whom they talk with too, a player passing with a glance
             // (not those who came to see a band: they face it)
-            const talk = e.speed === 0 && (!k.w.stand || k.w.bus) ? turnToTalk(id, e.x, e.z, k.yaw) : 0;
+            const talk = e.speed === 0 && !k.w.post && (!k.w.stand || k.w.bus) ? turnToTalk(id, e.x, e.z, k.yaw) : 0;
             let to = 0;
             if (stop && !busy && !Number.isNaN(atStop.see)) to = Math.max(-1.2, Math.min(1.2, wrapAngle(atStop.see - k.yaw)));
             else if (d < WAVE + 10 && !k.w.bike && e.sat < 0.5) {
@@ -368,6 +372,7 @@ export const Townsfolk = component((ctx) => {
                 if (e.figure.mesh) e.figure.mesh.castShadow = e.d < SHADOW;
                 const step = e.d < DETAIL ? dt : (frame + i) % 2 === 0 ? dt * 2 : 0;
                 e.figure.a.talk(e.d < HEARD && says(e.k.w.id, ms));
+                if (e.figure.with?.post) e.figure.with.post.at = e.gives;
                 if (step) { e.figure.a.update(step, e.k.w.bike ? 0 : e.speed, anim, 0); e.figure.with?.update(step, e.speed); }
                 const under = e.figure.with?.under;
                 if (under && e.d < SMALL_FAR) {
@@ -375,6 +380,12 @@ export const Townsfolk = component((ctx) => {
                     contacts.push(m.makeTranslation(under.x, 0, under.z).premultiply(g.matrixWorld), under.wide, under.long, UNDER_FEET * size * contactAt(e.d, SMALL_FAR));
                 }
                 const dog = e.figure.with?.dog;
+                // (two out with their dogs pass each other: the dogs greet)
+                if (dog && e.d < 40) for (const q of list) {
+                    if (q === e || !q.figure?.with?.dog || Math.hypot(q.x - e.x, q.z - e.z) > MEETS) continue;
+                    meets(dog, wrapAngle(Math.atan2(e.x - q.x, e.z - q.z) - g.rotation.y));
+                    break;
+                }
                 if (dog && under) { g.updateWorldMatrix(true, false); dogs.walks(dog, g.matrixWorld, under.x, under.z, e.d, dt); }
                 const f = e.figure, up = brolly && !hello && !rare;
                 if (up && !f.umbrella) g.add(f.umbrella = makeUmbrella(e.k.w.p.id));
