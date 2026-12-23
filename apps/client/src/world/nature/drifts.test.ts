@@ -3,7 +3,7 @@
 import type { GenTile } from '@elmhood/town-kit';
 import { expect, it, vi } from 'vitest';
 vi.mock('../ground/textures.ts', () => ({ snowTexture: () => null }));   // (it is painted on a canvas)
-import { drift, driftsOf, inSnow } from './drifts.ts';
+import { drift, driftsOf, inSnow, sunk } from './drifts.ts';
 import type { TreeInst } from './placement.ts';
 
 it('a drift is lower by the trunk than at its rim, goes under the snow at its edge, and is few triangles', () => {
@@ -21,4 +21,10 @@ it('every tree has one, larger round a thicker trunk', () => {
 it('a tree standing in paving has none', () => {
     const areas = [{ id: 'a', kind: 'paved', ring: [[0, 0], [10, 0], [10, 10], [0, 10]] }, { id: 'b', kind: 'forest', ring: [[20, 0], [30, 0], [30, 10], [20, 10]] }] as unknown as GenTile['areas'];
     expect(inSnow({ areas }, [{ x: 5, z: 5 }, { x: 25, z: 5 }, { x: 15, z: 5 }]).map((p) => p.x)).toEqual([25, 15]);
+});
+it('they sink evenly as the snow thaws, and are wholly under the ground before they go', () => {
+    expect(sunk(1)).toBe(0);
+    for (let c = 1; c > 0.05; c -= 0.05) expect(sunk(c - 0.05)).toBeGreaterThanOrEqual(sunk(c));
+    const p = drift().getAttribute('position'), high = Math.max(...Array.from({ length: p.count }, (_, i) => p.getY(i)));
+    expect(sunk(0.72)).toBeGreaterThan(high);
 });
