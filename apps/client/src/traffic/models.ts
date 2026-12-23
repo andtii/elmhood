@@ -113,6 +113,9 @@ export function paintOf(kind: number, id: number): Color {
 /** Its number plate's draw. */
 export const seedOf = (kind: number, id: number) => draw(kind, id, 2);
 
+/** Whether somebody sits beside its driver: in about one of three. */
+export const besideOf = (kind: number, id: number) => draw(kind, id, 3) < 0.35;
+
 let fleet: Fleet | null = null;
 /** Every car drawn, driving and parked. */
 export const carFleet = (): Fleet => fleet ??= new Fleet('cars', carModels().map((m) => m.geo), vehicleMaterial, { near: 80, mid: 80, far: 340 });
