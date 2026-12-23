@@ -5,6 +5,7 @@ import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { skiPress, skiUi } from './state.ts';
 import '../glide/glide.css';
 import './waterski.css';
@@ -16,7 +17,7 @@ export const WaterskiHud = component((ctx) => {
     return () => (
         <>
             {skiUi.line && <div class="glide-line" role="status"><b>{skiUi.line}</b>{skiUi.small && <small>{skiUi.small}</small>}</div>}
-            {skiUi.prompt && ui.free && !(TOUCH && hud.carry) && <PromptButton cls={skiUi.prompt === 'off' ? 'glide-prompt ski-off' : 'glide-prompt'} icon={skiUi.prompt === 'on' ? 'boat' : 'down'} text={skiUi.prompt === 'on' ? 'Åk vattenskidor' : 'Till bryggan'} k="X" press={press} data={{ 'data-ski': skiUi.prompt }} />}
+            {skiUi.prompt && myTurn('ski') && ui.free && !(TOUCH && hud.carry) && <PromptButton cls={skiUi.prompt === 'off' ? 'glide-prompt ski-off' : 'glide-prompt'} icon={skiUi.prompt === 'on' ? 'boat' : 'down'} text={skiUi.prompt === 'on' ? 'Åk vattenskidor' : 'Till bryggan'} k="X" press={press} data={{ 'data-ski': skiUi.prompt }} />}
         </>
     );
 });

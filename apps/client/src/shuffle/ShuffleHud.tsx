@@ -16,6 +16,7 @@ import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
 import { serverNow } from '../net/clock.ts';
 import { pullPower } from '../pool/frame.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { targetBand } from './shot.ts';
 import { SIDE_COLOUR } from './model.ts';
 import { SHUF_BOARDS, shufAct } from './Shuffle.tsx';
@@ -196,7 +197,7 @@ export const ShuffleHud = component((ctx) => {
 
                     </div>
                 )}
-                {shuf.prompt === 'aim' && !shuf.session && <PromptButton cls="pl-prompt" text="Till bordet" k="X" press={() => { shufPress.pressed = true; }} />}
+                {shuf.prompt === 'aim' && myTurn('shuffle') && !shuf.session && <PromptButton cls="pl-prompt" text="Till bordet" k="X" press={() => { shufPress.pressed = true; }} />}
                 {shuf.aiming && c && <Aim card={c} level={strength} />}
                 {shuf.session && shuf.note && !c?.over && <div class="pl-note sh-note" data-game>{shuf.note}</div>}
                 {shuf.note && !shuf.session && <div class="pl-note">{shuf.note}</div>}

@@ -5,6 +5,7 @@
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { SeatButton } from '../seats/SeatPrompt.tsx';
 import { seatUi } from '../seats/state.ts';
 import { ridePress, rideUi } from './riding.ts';
@@ -18,7 +19,7 @@ export const RidePrompt = component((ctx) => {
     return () => (
         <>
             {rideUi.black > 0.001 && <div class="ride-dark" data-hud-free style={{ opacity: String(rideUi.black) }} />}
-            {rideUi.main && ui.free ? (
+            {rideUi.main && myTurn('train') && ui.free ? (
                 <div class="bus-prompt">
                     <PromptButton data={{ 'data-ride': rideUi.main }} icon="train" text={TEXT[rideUi.main]} k="X" press={() => { ridePress.main = true; }} />
                     {seatUi.act && <SeatButton />}

@@ -2,9 +2,9 @@
 // line under the banner with how fast it goes and why it waits.
 import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
-import { bikePress } from '../bikes/ui.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn, tapX } from '../hud/xTurn.ts';
 import { gameKey } from '../hud/panels.ts';
 import { hud } from '../state.ts';
 import { taxiPress, taxiUi } from './ui.ts';
@@ -16,15 +16,15 @@ const WAITS = { '': '', who: 'Väntar: någon är i vägen', train: 'Väntar på
 const HOW = TOUCH ? 'Spaken kör och styr · Broms' : 'W, S gas och back · A, D styr · mellanslag bromsar';
 
 export const TaxiPrompt = component((ctx) => {
-    const ui = promptFree(ctx), press = () => { bikePress.pressed = true; };
+    const ui = promptFree(ctx);
     return () => {
-        const p = taxiUi.prompt;
+        const p = myTurn('taxi') ? taxiUi.prompt : '';
         if (!ui.free || taxiUi.offer || (TOUCH && hud.carry) || (!p && !taxiUi.road)) return null;
         if (p === 'none') return <div class="chat-prompt" role="status"><span>Alla taxibilar är ute. En kommer snart tillbaka.</span></div>;
         return (
             <div class="board-prompts" onPointerDown={(e: Event) => e.stopPropagation()}>
                 {taxiUi.road && <PromptButton cls="board-btn" text="Till vägen" k="R" press={() => { taxiPress.road = true; }} />}
-                {p && <PromptButton cls="board-btn" icon="car" text={p === 'in' ? 'Kör taxi' : 'Kliv ur'} k="X" press={press} />}
+                {p && <PromptButton cls="board-btn" icon="car" text={p === 'in' ? 'Kör taxi' : 'Kliv ur'} k="X" press={tapX('taxi')} />}
             </div>
         );
     };

@@ -21,6 +21,7 @@ import { sameRoom } from '../games/sight.ts';
 import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
 import { serverNow } from '../net/clock.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { PLAYER_COLOUR, SIDE_COLOUR } from './model.ts';
 import { BK_BOARDS, bkAct, bkSpotFor } from './Basket.tsx';
 import { bk, bkCard, bkNote, bkPress, myBkCard, sendSetup } from './store.ts';
@@ -268,7 +269,7 @@ export const BasketHud = component((ctx) => {
                 )}
                 {bk.session && bk.aiming && c && <div class="bk-mini" data-game onPointerDown={stop}><Score c={c} setup={setup && !bk.pulling} /></div>}
                 {bk.word && <div class={`bk-word${bk.wordGood ? ' good' : ''}`} data-game data-hud-free>{bk.word}</div>}
-                {bk.prompt === 'shoot' && !bk.session && <PromptButton cls="pl-prompt" text="🏀 Ta bollen" k="X" press={() => { bkPress.pressed = true; }} />}
+                {bk.prompt === 'shoot' && myTurn('basket') && !bk.session && <PromptButton cls="pl-prompt" text="🏀 Ta bollen" k="X" press={() => { bkPress.pressed = true; }} />}
                 {bk.aiming && <Aim />}
                 {bk.note && !bk.session && <div class="pl-note">{bk.note}</div>}
             </>

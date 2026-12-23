@@ -3,14 +3,15 @@ import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn, tapX } from '../hud/xTurn.ts';
 import { hud } from '../state.ts';
-import { bikePress, bikeUi } from './ui.ts';
+import { bikeUi } from './ui.ts';
 
 const TEXT = { take: 'Cykla', park: 'Ställ cykeln', off: 'Kliv av' };
 
 export const BikePrompt = component((ctx) => {
     const ui = promptFree(ctx);
-    return () => bikeUi.prompt && ui.free && !(TOUCH && hud.carry) ? (
-        <PromptButton cls="bike-prompt" icon="bike" text={TEXT[bikeUi.prompt]} k="X" press={() => { bikePress.pressed = true; }} />
+    return () => bikeUi.prompt && myTurn('bike') && ui.free && !(TOUCH && hud.carry) ? (
+        <PromptButton cls="bike-prompt" icon="bike" text={TEXT[bikeUi.prompt]} k="X" press={tapX('bike')} />
     ) : null;
 });

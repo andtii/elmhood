@@ -10,6 +10,7 @@ import { Icon } from '../hud/icons.tsx';
 import { closePanel, isOpen } from '../hud/panels.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { serverNow } from '../net/clock.ts';
 import { blockedKey, mayReport, openReport } from '../safety/store.ts';
 import { hud, me } from '../state.ts';
@@ -23,7 +24,7 @@ const stop = (e: Event) => e.stopPropagation();
 
 export const GraffitiPrompt = component((ctx) => {
     const ui = promptFree(ctx);
-    return () => graffiti.prompt && !isOpen('graffiti') && ui.free
+    return () => graffiti.prompt && myTurn('graffiti') && !isOpen('graffiti') && ui.free
         ? <PromptButton cls="glide-prompt" icon="spray" text={graffiti.done || !graffiti.known ? 'Titta på taggarna' : 'Spraya en tagg'} k="X" press={openWall} data={{ 'data-graffiti': 'wall' }} />
         : null;
 });

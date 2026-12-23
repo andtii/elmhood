@@ -3,6 +3,7 @@
 import { component } from 'sigx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { linbana, linbanaUi } from './state.ts';
 import '../glide/glide.css';
 
@@ -13,7 +14,7 @@ export const LinbanaHud = component((ctx) => {
     return () => (
         <>
             {linbanaUi.riding && <div class="glide-line"><b>Linbanan · upp till toppen</b></div>}
-            {linbanaUi.prompt && !linbanaUi.riding && ui.free && <PromptButton cls="glide-prompt" icon="lift" text="Åk linbanan upp" k="X" press={press} data={{ 'data-linbana': 'board' }} />}
+            {linbanaUi.prompt && myTurn('linbana') && !linbanaUi.riding && ui.free && <PromptButton cls="glide-prompt" icon="lift" text="Åk linbanan upp" k="X" press={press} data={{ 'data-linbana': 'board' }} />}
         </>
     );
 });

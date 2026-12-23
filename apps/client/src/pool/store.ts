@@ -4,6 +4,7 @@
 import { POOL_BOT, type Board, type PoolCard, type PoolSeat } from '@elmhood/protocol';
 import { atMyTable, gameStore } from '../games/gameStore.ts';
 import { play } from '../games/state.ts';
+import { myTurn } from '../hud/xTurn.ts';
 
 /** Me on a card, and the other seat (a player or the computer). Cast by id, never by place. */
 export const mySeat = (c: PoolCard): PoolSeat | null => c.seats.find((s) => s.id === play.myId) ?? null;
@@ -42,4 +43,4 @@ store.cards.back = () => { pool.sentV = -1; };
 export const myPoolCard = () => atMyTable(poolCard.card);
 
 /** The pool prompt is up (the chat's waits for it). */
-export const poolPromptShown = () => !!pool.prompt || pool.session;
+export const poolPromptShown = () => myTurn('pool') || pool.session;

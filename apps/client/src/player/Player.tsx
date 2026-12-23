@@ -53,7 +53,7 @@ import { cycleTick } from '../bikes/cycle.ts';
 import { boundAim, type Ride } from '../bikes/ride.ts';
 import { bikes, freeSlot, leave, nearestBike, take } from '../bikes/store.ts';
 import { clear } from '../bikes/headway.ts';
-import { bikePress, bikeUi } from '../bikes/ui.ts';
+import { bikeUi } from '../bikes/ui.ts';
 import { CAR, Car, type Wheel } from '../taxi/car.ts';
 import { look as lookRound, round } from '../taxi/around.ts';
 import { mine as myTaxi, outOf, rankEmpty, taxiNear } from '../taxi/taxis.ts';
@@ -94,13 +94,14 @@ import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../s
 import { cameraWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
 import { view as hudView } from '../hud/view.ts';
+import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
 import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { GearRig } from '../glide/gear.ts';
-import { glidePress, glideUi } from '../glide/ui.ts';
+import { glideUi } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
 import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 import { pool, poolPress } from '../pool/store.ts';
@@ -354,7 +355,7 @@ export const Player = component((ctx) => {
         const { x, y, z } = b.curr;
         if (sk.on) return sk.speed < 2.5 ? 'off' : '';
         if (sk.carrying) return sk.freePlace(x, z) ? 'back' : 'ride';
-        if (bikes.mine || !afoot() || busy() || travel.target || vehicleUi.main || vehicleUi.riding || rideUi.main || onTrain() || glideUi.prompt) return '';
+        if (bikes.mine || !afoot() || busy() || travel.target || vehicleUi.riding || onTrain()) return '';
         if (sk.looseNear(x, y, z)) return 'take';
         return sk.rackNear(x, z) ? 'pick' : '';
     };
@@ -366,19 +367,57 @@ export const Player = component((ctx) => {
         if (at) getOn(b, at);
         else if (cab) getIn(b, cab);
     };
+    /** One at a machine or a game's table: a board under the arm is put down before it. */
+    const machine = (at: () => unknown, press: { pressed: boolean }) => ({
+        here: () => afoot() && at(),
+        press: (b: PlayerBody) => { if (sk.carrying) sk.putDown(b, me.yaw, true); press.pressed = true; },
+    });
+    /** All that X can be, and what it does then; which one it is where two are within reach: X_ORDER in hud/xTurn.ts. */
+    const ways: XWays<PlayerBody> = {
+        train: { here: () => rideUi.main, press: () => { ridePress.main = true; } },             // at a train's door, on a train
+        vehicle: { here: () => vehicleUi.main, press: () => { vehiclePress.main = true; } },     // at a bus's door or the boat's gate, aboard
+        ski: { here: () => skiUi.prompt, press: () => { skiPress.pressed = true; } },            // out on water skis, or back to the jetty
+        arcade: machine(() => arcadeUi.near, arcadePress),
+        minigolf: machine(() => mini.prompt, miniPress),                                         // the stairs and the counter
+        pool: machine(() => pool.prompt, poolPress),                                             // the cue
+        shuffle: machine(() => shuf.prompt, shufPress),
+        basket: machine(() => bk.prompt, bkPress),
+        bowling: machine(() => bowl.prompt, bowlPress),                                          // the ball at a lane, the rack
+        boule: machine(() => boule.away && boule.board, boulePress),                             // back to the court
+        glide: {                                                                                 // Vattentornet's lift and rack
+            here: () => (pilot.ride || glideUi.prompt) && !sk.on,
+            press: (b) => {
+                const can = !ride && !flying && !sledding.sled && !busy() && !travel.target;
+                if (can && sk.carrying && afoot()) sk.putDown(b, me.yaw, true);
+                if (hands.held) hands.release(hands.held);
+                pilot.press(b, can);
+            },
+        },
+        linbana: { here: () => linbana.prompt && !busy(), press: () => { linbana.pressed = true; } }, // Paradisbacken's chairlift
+        board: { here: () => boardUi.prompt && boardUi.prompt !== 'ride', press: boardKey },
+        bike: { here: () => bikeUi.prompt, press: bikeKey },
+        taxi: { here: () => taxiUi.prompt, press: bikeKey },
+        flyg: { here: () => flyg.prompt && !busy(), press: () => { flygPress.pressed = true; } }, // the portals
+        fjall: { here: () => fjall.prompt && !busy(), press: () => { fjallPress.pressed = true; } },
+        carried: { here: () => boardUi.prompt === 'ride', press: boardKey },                     // up on the board under the arm
+        tramp: { here: () => trampUi.prompt, press: () => { trampPress.pressed = true; } },
+        konsert: { here: () => konsert.prompt && afoot(), press: danceAlong },
+        graffiti: { here: () => graffiti.prompt && afoot(), press: openWall },
+        tame: { here: () => tameUi.prompt && afoot(), press: () => { tamePress.pressed = true; } }, // a twig for a moose
+    };
     /** What the prompt says. */
     const bikePrompt = (b: PlayerBody) => {
         const { x, y, z } = b.curr, v = ride ? Math.abs(ride.v) : 0;
         if (car) return '';
         if (ride) return v < 4 && freeSlot(x, y, z, BIKE_REACH) ? 'park' : v < 1.5 ? 'off' : '';
-        return afoot() && !sk.has && !glideUi.prompt && !vehicleUi.main && !vehicleUi.riding && !rideUi.main && !onTrain() && !busy() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
+        return afoot() && !sk.has && !vehicleUi.riding && !onTrain() && !busy() && !travel.target && !hands.held && nearestBike(x, y, z, BIKE_REACH) ? 'take' : '';
     };
 
     /** What X does with a taxi here, when no bicycle is offered. */
     const taxiPrompt = (b: PlayerBody) => {
         const { x, y, z } = b.curr;
         if (car) return Math.abs(car.ride.v) < 0.5 && !car.pulling ? 'out' : '';
-        if (!afoot() || sk.has || glideUi.prompt || vehicleUi.main || vehicleUi.riding || rideUi.main || onTrain() || busy() || travel.target || hands.held) return '';
+        if (!afoot() || sk.has || vehicleUi.riding || onTrain() || busy() || travel.target || hands.held) return '';
         return taxiNear(x, y, z) ? 'in' : rankEmpty(x, z) ? 'none' : '';
     };
     /** Back into the lane nearest, when there is room for it there. */
@@ -478,7 +517,7 @@ export const Player = component((ctx) => {
         // (a game at a pub's table: taking the cue or the puck gets one up, and its prompt comes before a seat's;
         // so do a bus's or a train's door beside a bench)
         seatWorld.can = afoot() && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session && !bk.session && !bowl.session && !boule.on;
-        seatWorld.offer = !trampUi.prompt && !arcadeUi.near && !mini.prompt && !glideUi.prompt && !bikeUi.prompt && !boardUi.prompt && !pool.prompt && !shuf.prompt && !bk.prompt && !bowl.prompt && !(boule.away && !!boule.board) && !vehicleUi.main && !rideUi.main;
+        seatWorld.offer = seatBeside(xTurn.what);
         seatWorld.walk = intent.ahead;
         const wasOnSeat = !!sitting.seat;
         const onSeat = !seated && !aboardOf() && seatStep(b, seatWorld, dt, turnBus);
@@ -718,35 +757,14 @@ export const Player = component((ctx) => {
         if ((inRound || !mayFly()) && flying) { flying = false; hud.flying = false; }
         touch.viewPressed = false; touch.flyPressed = false;
         if (input.justPressed('bus2')) seatPress.pressed = true;   // Z: sit down, get up (seats/)
-        if (input.justPressed('bike') && rideUi.main) { ridePress.main = true; lookIn = 0; } // at a train's door, on a train (trains/riding.ts)
-        else if (input.justPressed('bike') && vehicleUi.main) { vehiclePress.main = true; lookIn = 0; } // at a bus's door, in a bus (buses/)
-        else if (input.justPressed('bike') || bikePress.pressed || glidePress.pressed || boardPress.pressed) {
-            // at Vattentornet X is the lift's and the rack's (glide/)
-            // nothing of these on wheels: a board under the feet steps off first (X again), one carried is put down
-            const free = afoot();
-            const machine = free && (arcadeUi.near || !!mini.prompt || !!pool.prompt || !!shuf.prompt || !!bk.prompt || !!bowl.prompt || (boule.away && !!boule.board) || ((!!pilot.ride || !!glideUi.prompt) && !inRound && !travel.target));
-            if (machine && sk.carrying) sk.putDown(b, me.yaw, true);
-            if (skiUi.prompt) skiPress.pressed = true; // out on water skis, or back to the jetty (waterski/)
-            else if (trampUi.prompt) trampPress.pressed = true; // up on the trampoline here, or down from it (trampoline/)
-            else if (arcadeUi.near && free) arcadePress.pressed = true; // a machine in the arcade (arcade/)
-            else if (mini.prompt && free) miniPress.pressed = true; // bangolf's stairs and counter (minigolf/)
-            else if (pool.prompt && free) poolPress.pressed = true; // the cue at a pool table (pool/)
-            else if (shuf.prompt && free) shufPress.pressed = true; // a puck at a shuffleboard (shuffle/)
-            else if (bk.prompt && free) bkPress.pressed = true; // the ball at a basket hoop (basket/)
-            else if (bowl.prompt && free) bowlPress.pressed = true; // the ball at a lane, the rack (bowling/)
-            else if (boule.away && boule.board && free) boulePress.pressed = true; // back to the boule court (boule/)
-            else if ((pilot.ride || glideUi.prompt) && !sk.on) { if (hands.held) hands.release(hands.held); pilot.press(b, !ride && !flying && !sledding.sled && !inRound && !travel.target); }
-            else if (flyg.prompt && !inRound) flygPress.pressed = true; // the portal to the flying game (flyg/)
-            else if (fjall.prompt && !inRound) fjallPress.pressed = true; // the portal to Paradisfjället (paradis/)
-            else if (linbana.prompt && !inRound) linbana.pressed = true; // the chairlift at Paradisbacken's foot (paradis/)
-            else if (linbana.ride) { /* in the chair: what hangs on it stays there until the top */ }
-            else if (konsert.prompt && free) danceAlong(); // along with the concert in the park (konsert/)
-            else if (graffiti.prompt && free) openWall(); // the graffiti wall by the skatepark (graffiti/)
-            else if (tameUi.prompt && free) tamePress.pressed = true; // a twig for a moose (wildlife/tame.ts)
-            else if (!boardKey(b)) bikeKey(b);
-            lookIn = 0;
-        }
-        bikePress.pressed = false; glidePress.pressed = false; boardPress.pressed = false;
+        // X (the gamepad's RB) is whoever's turn it is of all that offer something here, and so says the prompt (hud/xTurn.ts);
+        // with no prompt up it still gets one off a bicycle or a board under way. A tapped prompt is its own
+        setTurn(whose(ways));
+        const x = xTap.what || (input.justPressed('bike') ? xTurn.what : '');
+        if (x) ways[x].press(b);
+        else if (input.justPressed('bike') && !linbana.ride && !boardKey(b)) bikeKey(b);
+        if (x || input.justPressed('bike')) lookIn = 0;
+        xTap.what = '';
         if (boardPress.replay) {
             boardPress.replay = false;
             if (sk.has && !busy() && !travel.target && performance.now() < boardUi.resultUntil) {
@@ -785,18 +803,18 @@ export const Player = component((ctx) => {
             const bp = linbana.ride ? '' : boardPromptAt(b), alt = sk.carrying && !linbana.ride;
             if (boardUi.prompt !== bp) boardUi.prompt = bp;
             if (boardUi.alt !== alt) boardUi.alt = alt;
-            // before the graffiti wall, when nothing else is offered (graffiti/)
-            const wall = fp && !bp && !p && !cp && !hands.held && !sitting.seat && atWall(c.x, c.z);
+            // before the graffiti wall (graffiti/)
+            const wall = fp && !hands.held && !sitting.seat && atWall(c.x, c.z);
             if (graffiti.prompt !== wall) graffiti.prompt = wall;
             // the concert in the park: what is played, and dancing along before the stage (konsert/)
-            konsertTick(fp && !bp && !p && !cp && !hands.held && !sitting.seat && afoot());
-            // a trampoline beside us, when nothing else is offered here; on one, the way down (trampoline/)
-            const tp = tramp.on ? 'off' : !bp && !p && !lp && !fat && !fly && !g && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !vehicleUi.main && !rideUi.main && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
+            konsertTick(fp && !hands.held && !sitting.seat && afoot());
+            // a trampoline beside us; on one, the way down (trampoline/)
+            const tp = tramp.on ? 'off' : !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
             if (trampUi.prompt !== tp) trampUi.prompt = tp;
-            const wp = skier.ski ? 'off' : skier.near(b.curr) && !inRound && !travel.target && !hands.held && !sk.has && afoot() && !vehicleUi.main ? 'on' : '';
+            const wp = skier.ski ? 'off' : skier.near(b.curr) && !inRound && !travel.target && !hands.held && !sk.has && afoot() ? 'on' : '';
             if (skiUi.prompt !== wp) skiUi.prompt = wp;
-            // a moose that is used to people near, and nothing else offered (wildlife/tame.ts)
-            const mp = !tp && !bp && !p && !lp && !fat && !fly && !g && !offer.on && offer.nearD < ASK && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !sitting.seat;
+            // a moose that is used to people near (wildlife/tame.ts)
+            const mp = !offer.on && offer.nearD < ASK && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !sitting.seat;
             if (tameUi.prompt !== mp) tameUi.prompt = mp;
             if (bp === 'take') { const l = sk.looseNear(b.curr.x, b.curr.y, b.curr.z), k = l ? boardKindOf(l.id) : boardUi.kind; if (boardUi.kind !== k) boardUi.kind = k; }
             if (bp !== 'pick' && isOpen('board')) closePanel('board');
@@ -1069,6 +1087,7 @@ export const Player = component((ctx) => {
         glow?.dispose();
         rig.dispose();
         windFor(0);
+        setTurn('');
         trampUi.prompt = ''; trampUi.on = false;
         skiUi.prompt = ''; skiUi.line = '';
         swimUi.line = '';

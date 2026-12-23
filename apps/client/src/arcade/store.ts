@@ -3,6 +3,7 @@
 import { signal } from 'sigx';
 import { loadJson, saveJson } from '../storage.ts';
 import type { ArcadeOutMsg } from '../../../../packages/protocol/src/arcade.ts';
+import { myTurn } from '../hud/xTurn.ts';
 
 export const arcadeUi = signal({
     /** the machine X starts (its id) and its game, '' when none is in reach */
@@ -30,7 +31,7 @@ export const arcadeLink: { onMsg: ((m: ArcadeOutMsg) => void) | null } = { onMsg
 export const arcadePress = { pressed: false };
 
 /** The arcade prompt is up (the chat's waits for it). */
-export const arcadePromptShown = () => !!arcadeUi.near || arcadeUi.open;
+export const arcadePromptShown = () => myTurn('arcade') || arcadeUi.open;
 
 const KEY = 'elmhood:arcade-best';
 export type Best = { score: number; name: string; at: number };

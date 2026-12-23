@@ -5,7 +5,8 @@ import { component } from 'sigx';
 import { TOUCH } from '../device.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
-import { glidePress, glideUi } from './ui.ts';
+import { myTurn, tapX } from '../hud/xTurn.ts';
+import { glideUi } from './ui.ts';
 import './glide.css';
 
 const TEXT = { up: 'Ta hissen upp', down: 'Ta hissen ner', chute: 'Ta fallskärmen', wings: 'Byt till vingarna', none: 'Häng tillbaka vingarna' };
@@ -15,7 +16,7 @@ const HOW = TOUCH
     ? { chute: 'Spaken: fram fortare, bak bromsa, åt sidan sväng', wings: 'Spaken: fram dyk, bak stig, åt sidan sväng' }
     : { chute: 'W fortare · S bromsa · A/D eller musen svänger', wings: 'W dyk · S stig · A/D eller musen svänger' };
 
-const press = () => { glidePress.pressed = true; };
+const press = tapX('glide');
 
 export const GlideHud = component((ctx) => {
     const ui = promptFree(ctx);
@@ -34,7 +35,7 @@ export const GlideHud = component((ctx) => {
                         {how && <small>{how}</small>}
                     </div>
                 )}
-                {p && !g.lift && ui.free && <PromptButton cls="glide-prompt" icon={ICON[p]} text={TEXT[p]} k="X" press={press} />}
+                {p && !g.lift && myTurn('glide') && ui.free && <PromptButton cls="glide-prompt" icon={ICON[p]} text={TEXT[p]} k="X" press={press} />}
                 {g.lift && TOUCH && <PromptButton cls="glide-prompt" icon="lift" text="Hoppa över" press={press} />}
             </>
         );

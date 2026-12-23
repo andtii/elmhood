@@ -15,12 +15,9 @@ import { mapState } from '../map/store.ts';
 import { Icon } from '../hud/icons.tsx';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptTaken } from '../hud/promptFree.ts';
-import { vehicleUi } from '../vehicles/ui.ts';
-import { graffiti } from '../graffiti/state.ts';
-import { konsert } from '../konsert/state.ts';
-import { skiUi } from '../waterski/state.ts';
+import { myTurn, xTurn } from '../hud/xTurn.ts';
+import { boardUi } from '../skateboard/ui.ts';
 import { closePanel, gameKey, isOpen } from '../hud/panels.ts';
-import { bikeUi } from '../bikes/ui.ts';
 import { taxiUi } from '../taxi/ui.ts';
 import { seatUi } from '../seats/state.ts';
 import { nameList, offerFor, type Spot } from './rules.ts';
@@ -150,7 +147,7 @@ export const Chat = component((ctx) => {
         <>
             {isOpen('chat') && <Panel />}
             {ui.prompt && chat.offer && (
-                <PromptButton cls={(TOUCH && hud.carry) || bikeUi.prompt || (!taxiUi.offer && (taxiUi.prompt || taxiUi.road)) || seatUi.act || vehicleUi.main || skiUi.prompt || graffiti.prompt || konsert.prompt ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
+                <PromptButton cls={(TOUCH && hud.carry) || (xTurn.what && !(taxiUi.offer && myTurn('taxi'))) || (taxiUi.road && !taxiUi.offer) || boardUi.alt || seatUi.act ? 'up' : ''} icon="chat" text={offerText()} k="C" press={takeOffer} />
             )}
         </>
     );

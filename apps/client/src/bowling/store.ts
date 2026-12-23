@@ -3,6 +3,7 @@
 import { BOWL_STEP_MS, type Board, type BowlCard, type BowlSeat } from '@elmhood/protocol';
 import { serverNow } from '../net/clock.ts';
 import { atMyTable, gameStore } from '../games/gameStore.ts';
+import { myTurn } from '../hud/xTurn.ts';
 
 const store = gameStore<BowlCard>()({
     /** by my lane on my turn ('roll'), by the ball rack ('rack') */
@@ -32,7 +33,7 @@ store.cards.back = () => { bowl.sentV = -1; };
 /** The card of the lane I bowl at (null: none). */
 export const myBowlCard = () => atMyTable(bowlCard.card);
 
-export const bowlPromptShown = () => !!bowl.prompt || bowl.session || bowl.picking;
+export const bowlPromptShown = () => myTurn('bowling') || bowl.session || bowl.picking;
 
 /** how long the pins lie as they fell before the rack is shown as the card has it */
 export const BOWL_HOLD_MS = 900;

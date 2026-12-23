@@ -18,6 +18,7 @@ import { loadedHalls } from '../hall/found.ts';
 import { tableHere } from '../hall/tables.ts';
 import { serverNow } from '../net/clock.ts';
 import { pullPower } from '../pool/frame.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { BALLS } from './model.ts';
 import { BOWL_BOARDS, bowlAct, pickBall, setBumpers } from './Bowling.tsx';
 import { bowl, bowlCard, bowlNote, bowlPress, myBowlCard, sendBowl, shownRolls } from './store.ts';
@@ -259,8 +260,8 @@ export const BowlingHud = component((ctx) => {
                         {bowl.note && <div class="pl-note bw-note">{bowl.note}</div>}
                     </div>
                 )}
-                {bowl.prompt === 'roll' && !bowl.session && <PromptButton cls="pl-prompt" text="🎳 Ta klotet" k="X" press={() => { bowlPress.pressed = true; }} />}
-                {bowl.prompt === 'rack' && !bowl.picking && <PromptButton cls="pl-prompt" text={bowl.weight ? `🎳 Byt klot (${bowl.weight} lb)` : '🎳 Välj klot'} k="X" press={() => { bowlPress.pressed = true; }} />}
+                {bowl.prompt === 'roll' && myTurn('bowling') && !bowl.session && <PromptButton cls="pl-prompt" text="🎳 Ta klotet" k="X" press={() => { bowlPress.pressed = true; }} />}
+                {bowl.prompt === 'rack' && myTurn('bowling') && !bowl.picking && <PromptButton cls="pl-prompt" text={bowl.weight ? `🎳 Byt klot (${bowl.weight} lb)` : '🎳 Välj klot'} k="X" press={() => { bowlPress.pressed = true; }} />}
                 {bowl.aiming && <Aim />}
                 {bowl.aiming && first && c && <div class="bw-mode" data-game><Level c={c} /></div>}
                 {bowl.picking && <Picker />}

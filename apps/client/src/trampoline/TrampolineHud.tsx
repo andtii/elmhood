@@ -5,6 +5,7 @@ import { TOUCH } from '../device.ts';
 import { hud } from '../state.ts';
 import { PromptButton } from '../hud/PromptButton.tsx';
 import { promptFree } from '../hud/promptFree.ts';
+import { myTurn } from '../hud/xTurn.ts';
 import { trampPress, trampUi } from './state.ts';
 import '../glide/glide.css';
 
@@ -15,7 +16,7 @@ export const TrampolineHud = component((ctx) => {
     return () => (
         <>
             {trampUi.on && trampUi.line && <div class="glide-line"><b>{trampUi.line}</b>{trampUi.small && <small>{trampUi.small}</small>}</div>}
-            {trampUi.prompt && ui.free && !(TOUCH && hud.carry) && <PromptButton cls="glide-prompt" icon={trampUi.prompt === 'on' ? 'up' : 'down'} text={trampUi.prompt === 'on' ? 'Hoppa studsmatta' : 'Kliv av'} k="X" press={press} data={{ 'data-tramp': trampUi.prompt }} />}
+            {trampUi.prompt && myTurn('tramp') && ui.free && !(TOUCH && hud.carry) && <PromptButton cls="glide-prompt" icon={trampUi.prompt === 'on' ? 'up' : 'down'} text={trampUi.prompt === 'on' ? 'Hoppa studsmatta' : 'Kliv av'} k="X" press={press} data={{ 'data-tramp': trampUi.prompt }} />}
         </>
     );
 });
