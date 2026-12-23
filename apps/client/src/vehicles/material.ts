@@ -319,4 +319,4 @@ vRay = transformed - ( cameraPosition - instanceMatrix[ 3 ].xyz ) * mat3( instan
         // the street lamps in the paint and the panes: the light round the car, as the coat shows it
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined( COAT ) && defined( WORLD_SHADING )\nreflectedLight.indirectSpecular += wxLampLight * coat * 0.8;\n#endif');
 };
-vehicleMaterial.customProgramCacheKey = () => 'vehicle-13';
+vehicleMaterial.customProgramCacheKey = () => 'vehicle-14';
