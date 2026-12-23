@@ -61,22 +61,23 @@ const part = (x: number) => { const v = Math.sin(x) * 43758.5453; return v - Mat
 /** This share of the seats has somebody on it. */
 const FULL = 0.3;
 /** Who sits on seat `i` between one stop and the next, `leg` stops from the start: a number of theirs, or 0 for nobody. They stay 2 to 6 stops. */
-export function onSeat(seed: number, i: number, leg: number): number {
+export function onSeat(seed: number, i: number, leg: number, full = FULL): number {
     const own = part((i + 1) * 12.9898 + seed * 311.7), stay = 2 + Math.floor(own * 5), turn = Math.floor((leg + Math.floor(part(own * 917.3) * stay)) / stay);
     const h = part((i + 1) * 78.233 + turn * 37.719 + seed * 517.1);
-    return h < FULL ? 1 + Math.floor((h / FULL) * 9973) : 0;
+    return h < full ? 1 + Math.floor((h / full) * 9973) : 0;
 }
 /** Where a vehicle is on its way: `leg` stops behind it, and at a stop with open doors how far into its stay there it is (0..1; -1: it drives).
- *  `starts`: it was empty before its first stop, `ends`: nobody goes on from here. */
-export type OnWay = { leg: number; stay: number; starts: boolean; ends: boolean };
-/** Who sits on each of the seats `seats` now: [seat, their number]. At a stop those who get off are gone at once, and those who get on sit down one after the other. */
-export function whoSits(seats: readonly number[], seed: number, { leg, stay, starts, ends }: OnWay): [number, number][] {
+ *  `starts`: it was empty before its first stop, `ends`: nobody goes on from here; `full`: the share of its seats that are taken (none: a third). */
+export type OnWay = { leg: number; stay: number; starts: boolean; ends: boolean; full?: number };
+/** Who sits on each of the seats `seats` now: [seat, their number]. At a stop those who get off go first, one after the other, and then those who get on sit down so too. */
+export function whoSits(seats: readonly number[], seed: number, { leg, stay, starts, ends, full }: OnWay): [number, number][] {
     const out: [number, number][] = [];
     for (const i of seats) {
-        const was = starts && leg === 0 ? 0 : onSeat(seed, i, leg);
+        const was = starts && leg === 0 ? 0 : onSeat(seed, i, leg, full);
         if (stay < 0) { if (was) out.push([i, was]); continue; }
-        const next = ends ? 0 : onSeat(seed, i, leg + 1);
-        if (next && (next === was || stay > 0.3 + 0.6 * part(next * 3.71 + i))) out.push([i, next]);
+        const next = ends ? 0 : onSeat(seed, i, leg + 1, full);
+        if (was && was !== next && stay < 0.3 * part(was * 5.37 + i)) out.push([i, was]);
+        else if (next && (next === was || stay > 0.3 + 0.6 * part(next * 3.71 + i))) out.push([i, next]);
     }
     return out;
 }

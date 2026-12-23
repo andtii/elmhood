@@ -212,9 +212,6 @@ export function buildShell(s: BusSpec, p: SeatPlan): BufferGeometry {
     return m.geometry();
 }
 
-/** The seats passengers take: all but the ones that fold. */
-export const passengerSeats = (p: SeatPlan): number[] => p.seats.flatMap((st, i) => (st.fold ? [] : [i]));
-
 /** Who sits in a bus (vehicles/sitters.ts `whoSits`) and the driver, on the seats of its plan. */
 function buildSitters(s: BusSpec, p: SeatPlan, seed: number, who: readonly (readonly [number, number])[]): BufferGeometry {
     const at = (x: number, z: number, y: number, look: number): Sitter => ({ x, y: y + SEAT_H - SITS, z: z + MIDDLE, look });
