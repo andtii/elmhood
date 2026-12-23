@@ -2,8 +2,8 @@
 // ahead, and their glare. Soft patches that go with the train, as the cars' headlights are (sky/headlights.ts): no light sources, nothing by day.
 import { inRing, tileId, tileOfWorld } from '@elmhood/protocol';
 import type { GenTile } from '@elmhood/town-kit';
-import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, type Group } from 'three';
-import { Beams, Glare, beamGeometry, windowLight } from '../sky/headlights.ts';
+import { Matrix4, Vector3, type Group } from 'three';
+import { Beams, Glare, PIECE, beamGeometry, windowLight, windowPatch } from '../sky/headlights.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { HEAD } from './cars/build.ts';
 import type { CarType } from './models.ts';
@@ -12,8 +12,8 @@ import type { CarModel } from './cars/car.ts';
 /** Drawn for a car this near the camera (m), and at most so many patches. */
 export const GLOW = 90;
 const MOST = 160;
-/** A patch is so long and reaches so far out from the car's side (m); it lies so high over the rails' top on a platform and on the ground beside the track. */
-export const PIECE = 6.4, REACH = 3.4, PLATFORM = 0.545, GROUND = -0.17;
+/** A patch lies so high over the rails' top on a platform and on the ground beside the track (m). */
+export const PLATFORM = 0.545, GROUND = -0.17;
 /** Beside a track with no platform it begins so far from the car's side; a platform's edge is no farther from the track's middle than this (m). */
 const GAP = 0.24, FAR_EDGE = 3;
 
@@ -34,16 +34,6 @@ export function lampOf(type: CarType, { geo, box }: CarModel): [x: number, y: nu
         lamps.set(type, (l = n ? [x / n + 0.15, y / n, z / n] : [box.x1 - 0.1, ...(painted ?? [1.7, 0.9])]));
     }
     return l;
-}
-
-/** Lying on y = 0 along x, its near edge at z = 0. */
-function patch(): BufferGeometry {
-    const g = new BufferGeometry(), h = PIECE / 2;
-    g.setAttribute('position', new Float32BufferAttribute([-h, 0, 0, h, 0, 0, h, 0, REACH, -h, 0, REACH], 3));
-    g.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-    g.setAttribute('normal', new Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-    g.setIndex([0, 2, 1, 0, 3, 2]);
-    return g;
 }
 
 /** Where along a car of that box the patches lie (their middles, x): as many as fit between its ends, evenly. */
@@ -77,7 +67,7 @@ export function onPlatformAt(x: number, z: number): boolean {
 
 const at = new Matrix4(), v = new Vector3(), turned = new Matrix4().makeRotationY(-Math.PI / 2);
 export class TrainGlow {
-    private readonly windows = new Beams(patch(), MOST, windowLight());
+    private readonly windows = new Beams(windowPatch(), MOST, windowLight());
     private readonly beams = new Beams(beamGeometry(0), 8);
     private readonly glare = new Glare();
     constructor(root: Group) {

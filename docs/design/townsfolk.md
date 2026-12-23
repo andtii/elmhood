@@ -120,6 +120,13 @@ Stops are part of the shared walk (`Walker.pause`), so everyone sees them alike:
   has it, and the townsperson stands in front of the bench instead. Far ones stand at the bench.
 - **Dogs.** Whoever is out with a dog stops every 22–60 m for 3–9 s while it sniffs (`sniffs.ts`), never in a street. Standing, the dog has its nose down
   and looks up in turns, and sits after 9 s (`wildlife/dogs.ts`).
+- **What they carry** (`carry.ts`, tested) follows from where they have been: three in four leave a shop with a bag and have it until they are home,
+  about half leave a café with a cup before half past four and drink from it now and then, nine children in ten have a school bag to school and back.
+  Nobody with a dog, a pram, a child or on a bicycle carries anything but that. Drawn within 40 m, one draw call for each of the three kinds.
+- **The post.** On weekday mornings a few carriers walk rounds of some twenty mailboxes, nine in ten of the town's in all: out of a door near the
+  first box, a step aside to each, 6.5 s before it with a letter, in at a door near the last. Every carrier has nine rounds, one each half hour from nine.
+  The way through all the boxes is made with the client's build (`roundsOf`: the nearest next, then turned round where that is shorter; what lies behind a
+  box, through the gardens, counts as far). The stops are `Walker.sniffs`, as a dog's. Carriers and hours are made up; no mark or firm is on them.
 - **Events.** When the town's calendar lists something that is on at a place the game knows (a named place, or Stortorget),
   7–12 people walk there from their homes shortly before it starts, stand outside until it ends, and walk home. Only from the real calendar,
   only with hours, and never a celebration.

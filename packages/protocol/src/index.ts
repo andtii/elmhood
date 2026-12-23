@@ -47,6 +47,7 @@ export type * from './serverKeep.ts';
 export * from './look.ts';
 export * from './events.ts';
 export * from './civil.ts';
+export * from './dayOff.ts';
 export * from './eventSample.ts';
 export * from './radioTalk.ts';
 export * from './radio.ts';

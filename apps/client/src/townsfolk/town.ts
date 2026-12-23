@@ -6,6 +6,7 @@ import { byStart, guests, peopleMaker, seatBenches, walksMaker, POPULATION, type
 import { mountAt, ridePath, type Mount } from '@elmhood/walk';
 import { comeFrom, detour, layPath, pathAt, type Path, type Spot } from '@elmhood/walk';
 import { facing, look, type Pause } from './gather.ts';
+import { roundNear, visits } from './post.ts';
 import { sniffs, type Sniff } from './sniffs.ts';
 import { hurry, sitsOut, staysIn } from './mood.ts';
 import type { Weather } from '../sky/weather.ts';
@@ -16,7 +17,7 @@ import { mayGo, slowness, tracksOn, type Track } from './tracks.ts';
 /** Somebody on their way. */
 export type Walker = {
     w: Walk; path: Path; pause: Pause | null;
-    /** where a dog stops on the way (sniffs.ts) */
+    /** where a dog stops on the way (sniffs.ts), or the post (post.ts) */
     sniffs: readonly Sniff[] | null;
     /** this client's own: ms behind the shared walk (held up by a car), m stepped aside to the right, where they face */
     lag: number; side: number; yaw: number;
@@ -32,11 +33,11 @@ export type Walker = {
 export const CATCH_UP = 0.35;
 
 /** How far behind (ms) the closings have walker k at moment t: somebody who has been on their way for a while. */
-export function heldBy(k: Pick<Walker, 'w' | 'pause' | 'tracks' | 'slow'>, t: number, closings: readonly Closing[]): number {
+export function heldBy(k: Pick<Walker, 'w' | 'pause' | 'tracks' | 'slow'> & { sniffs?: Walker['sniffs'] }, t: number, closings: readonly Closing[]): number {
     const v = (k.w.speed * k.w.hurry) / 1000, p = k.pause;
     let lag = 0, from = k.w.start;
     for (const r of k.tracks) {
-        const due = k.w.start + (r.from - 0.02) / v + (p && r.from > p.s ? p.ms : 0);
+        const stops = k.sniffs ? k.sniffs.reduce((a, q) => (q.s < r.from ? a + q.ms : a), 0) : 0, due = k.w.start + (r.from - 0.02) / v + (p && r.from > p.s ? p.ms : 0) + stops;
         lag = Math.max(0, lag - Math.max(0, Math.min(t, due + lag) - from) * CATCH_UP);
         const at = due + lag;
         if (at >= t) return lag;
@@ -59,6 +60,13 @@ export function wayAt(k: Pick<Walker, 'w' | 'pause'> & { sniffs?: Walker['sniffs
     }
     const s = ms * v, p = k.pause;
     return !p || s < p.s ? s : Math.max(p.s, (ms - p.ms) * v);
+}
+
+/** For how long (ms) they have stood at their stop `q` at moment t. */
+export function stoodFor(k: Pick<Walker, 'w' | 'sniffs' | 'lag'>, q: Sniff, t: number): number {
+    let ms = t - k.w.start - k.lag - (q.s * 1000) / (k.w.speed * k.w.hurry);
+    for (const o of k.sniffs!) { if (o === q) break; ms -= o.ms; }
+    return Math.max(0, Math.min(q.ms, ms));
 }
 
 /** The longest anybody can be under way (ms). */
@@ -87,6 +95,8 @@ export class Town {
     private guests = new Map<string, Walk[]>();
     /** those who take a bus or have got off one, by its call (busFolk.ts) */
     readonly riders = new Map<string, Walk[]>();
+    /** the post's rounds near the player (postHere.ts) */
+    readonly post = new Map<string, Walk[]>();
     /** how high the terrain is: for those who stand off the network on something (`stand.y`) */
     ground: ((x: number, z: number) => number | null) | null = null;
     /** where on the route looked up now they stop (a point of it; -1: nowhere) */
@@ -149,10 +159,10 @@ export class Town {
             if (!w.via && w.near > view + d * 0.4 + 60) continue;
             this.todo.push(w);
         }
-        for (const from of [this.guests, this.riders]) for (const l of from.values()) for (const w of l) {
+        for (const from of [this.guests, this.riders, this.post]) for (const l of from.values()) for (const w of l) {
             if ((t < w.start && !w.bus) || w === this.looking || this.walkers.has(w.id) || this.over.has(w.id)) continue;
             const v = w.via?.[0] ?? w.from;
-            w.near = Math.hypot(net.x[v] - x, net.z[v] - z);
+            w.near = w.post ? roundNear(w.post, w.start, t, x, z) : Math.hypot(net.x[v] - x, net.z[v] - z);
             if (w.near < view + 100) this.todo.push(w);
         }
         this.todo.sort((a, b) => b.near! - a.near!);
@@ -173,7 +183,7 @@ export class Town {
             if (!this.looking) return false;
             const w = this.looking, air = this.weather?.(w.start);
             if (air) {
-                if (staysIn(w, air) || (w.sit && !sitsOut(w, air))) { this.looking = null; this.over.add(w.id); return true; }
+                if ((!w.post && staysIn(w, air)) || (w.sit && !sitsOut(w, air))) { this.looking = null; this.over.add(w.id); return true; }
                 w.hurry = hurry(w, air);
             }
             this.turn = -1;
@@ -192,6 +202,12 @@ export class Town {
         }
         const w = this.looking, leg = (w.bike ? this.rider : this.router).go(LOOK);
         if (leg === false) return true;
+        // (a mailbox nobody can walk to: on to the next)
+        if (!leg && w.post && this.stops.length > 1) {
+            this.stops.shift();
+            this.router.begin(this.found[this.found.length - 1]!, this.stops[0]!);
+            return true;
+        }
         if (leg) {
             for (let i = 1; i < leg.length; i++) this.found.push(leg[i]);
             const here = this.stops.shift()!;
@@ -204,9 +220,10 @@ export class Town {
         const laid = w.bike ? ridePath(this.net, this.ride, this.rider, this.on!, this.off!, route) : layPath(this.net, this.router, route, w.p.lane);
         // off to a place of their own by the way (the concert's lawn), and back
         const lift = w.stand?.y === undefined ? 0 : w.stand.y - (this.ground?.(w.stand.x, w.stand.z) ?? w.stand.y);
-        const path = laid && w.stand && this.turn > 0 ? detour(laid, this.turn, w.stand.x, w.stand.z, lift) : laid && w.bus?.off ? comeFrom(laid, w.stand!.x, w.stand!.z, lift) : laid;
+        const post = laid && w.post ? visits(laid, w.post) : null;
+        const path = post ? post.path : laid && w.stand && this.turn > 0 ? detour(laid, this.turn, w.stand.x, w.stand.z, lift) : laid && w.bus?.off ? comeFrom(laid, w.stand!.x, w.stand!.z, lift) : laid;
         if (!path) { this.over.add(w.id); return true; }
-        let pause = w.bike || w.bus || w.along === 'child' ? null : look(w.id, path);
+        let pause = w.bike || w.bus || post || w.along === 'child' ? null : look(w.id, path);
         if (w.until && this.turn > 0) {
             const s = w.stand ? path.cum[this.turn + 1] : Math.max(1, path.cum[this.turn] - (w.back ?? 0)), o: Spot = { x: 0, z: 0, yaw: 0, lift: 0, y: NaN };
             pathAt(path, s, o);
@@ -220,7 +237,7 @@ export class Town {
             const yaw = w.stand ? w.stand.yaw : w.sit?.s ? w.sit.s[2] + Math.PI : facing(o.x, o.z, this.net.x[v], this.net.z[v]);
             pause = { s, ms: Math.max(0, w.until - w.start - (s / (w.speed * w.hurry)) * 1000), yaw };
         }
-        const tracks = tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), dog = w.along === 'dog' && !tracks.length ? sniffs(w.id, path) : null;
+        const tracks = tracksOn(path, this.crossings, w.id, w.bike ? 0.9 : 0), dog = post ? post.stops : w.along === 'dog' && !tracks.length ? sniffs(w.id, path) : null;
         const k: Walker = { w, path, pause: dog ? null : pause, sniffs: dog, lag: 0, side: 0, yaw: NaN, tracks, slow: slowness(w.id), shut: 0, s: NaN, aboard: 0, left: 0 };
         if (k.tracks.length && this.closings) k.lag = k.shut = heldBy(k, t, this.closings(t));
         if (this.along(k, t) >= k.path.len) this.over.add(w.id);

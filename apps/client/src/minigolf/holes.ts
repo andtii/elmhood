@@ -1,8 +1,7 @@
 // The 18 holes of the bangolf course in Haganässkolan's basement, each in its own frame (course.ts):
 // x from −2.3 to 2.3 m, y from 0 (the tee end) to 7.6 m. Those made anew are files of their own (holes/);
 // here are the first course's that are left, their themes from Älmhult:
-// a windmill, a loop, winter ice,
-// rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
+// winter ice, rabbits, the town bus, the radio, Stortorget, the cinnamon bun, and the town sign. sim.test.ts plays
 // every one of them through.
 import type { Hole, P2 } from './course.ts';
 import { arc, rect } from './holes/shapes.ts';
@@ -21,21 +20,6 @@ const bunSpiral = (): P2[] => {
 };
 
 const FIRST: Hole[] = [
-    {
-        n: 10, name: 'Vindsnurran', theme: 'windmill', par: 2,
-        rings: [rect(-0.7, 0, 0.7, 4.62), rect(-1.0, 5.3, 1.0, 7.4)],
-        // the sails sweep past the door: through it between two of them
-        tunnels: [{ a: [0, 4.47], ar: 0.14, to: [{ b: [0, 5.6], dir: 0 }], keep: 0.8, look: 'mill' }],
-        movers: [{ k: 'gate', p0: [0, 4.3], len: 0.3, r: 0.04, period: 2, on: 0.75, look: 'sail' }],
-        tee: [0, 0.6], cup: [0.4, 6.8], line: [[0, 0.6], [0, 4.47], [0, 5.6], [0.4, 6.8]],
-    },
-    {
-        n: 11, name: 'Snurr i loopen', theme: 'loop', par: 2,
-        rings: [rect(-0.5, 0, 0.5, 7.4)],
-        // round the loop if it goes fast enough, back down if not
-        tunnels: [{ a: [0, 2.9], ar: 0.5, to: [{ b: [0, 4.45], dir: 0 }], need: 2.3, keep: 0.62, look: 'loop' }],
-        tee: [0, 0.6], cup: [0, 6.75], line: [[0, 0.6], [0, 2.9], [0, 4.45], [0, 6.75]],
-    },
     {
         n: 12, name: 'Snögubbarnas slalom', theme: 'ice', par: 3,
         rings: [rect(-1.3, 0, 1.3, 7.4)],

@@ -1,22 +1,38 @@
 import * as T from 'three';
 import { Model, pine } from '../world/model.ts';
-import { circlesOf, heightOf } from './sim.ts';
+import { circlesOf, CUP_R, heightOf, heightOn, ready } from './sim.ts';
 import type { Hole } from './course.ts';
+
+/** The table's top, and how deep it is open where a floor dips under it. */
+const TOP = -0.09, OPEN = -0.21;
+
+/** Half the side of the opening in the table under the cup, for a hollow that goes deeper than the table's top; 0: none. */
+function opening(h: Hole): number {
+    if (!h.decks) return 0;
+    const { cup } = ready(h), [cx, cy] = h.cup;
+    let r = 0;
+    for (let k = 0; k < 8; k++) for (let d = 0; d < 0.6; d += 0.02) {
+        const x = cx + Math.cos((k * Math.PI) / 4) * d, y = cy + Math.sin((k * Math.PI) / 4) * d;
+        if (heightOn(cup, x, y) > TOP + 0.01) break;
+        r = Math.max(r, d + 0.02);
+    }
+    return r && Math.max(r, CUP_R + 0.02);
+}
 
 /** Inlaid measuring strips, turned pegs and, with `wood`, a little forest cut from stained wood. */
 export function bench(h: Hole, wood = true) {
-    const m = new Model();
-    m.block('#163f45', [0, -0.31, -3.7], [5.4, 0.36, 9.5]);
+    const m = new Model(), open = opening(h);
+    m.block('#163f45', [0, (OPEN - 0.49) / 2, -3.7], [5.4, OPEN + 0.49, 9.5]);
+    /** Along the table at x, `w` wide: in two pieces where the opening is. */
+    const along = (colour: string, x: number, w: number, y: number, hh: number, z: number, long: number, turn?: [number, number, number]) => {
+        const [z0, z1] = [z - long / 2, z + long / 2], [a, b] = [-h.cup[1] - open, -h.cup[1] + open];
+        const cut = open > 0 && Math.abs(x - h.cup[0]) < open + w / 2 && a < z1 && b > z0;
+        for (const [from, to] of cut ? [[z0, a], [b, z1]] as const : [[z0, z1]] as const) if (to > from) m.block(colour, [x, y, (from + to) / 2], [w, hh, to - from], turn);
+    };
     for (let i = -8; i <= 8; i++) {
         const x = i * 0.3;
-        m.block(['#bc7f51', '#d1965e', '#c38753'][Math.abs(i) % 3]!, [x, -0.12, -3.7], [0.297, 0.06, 9.2]);
-        for (let j = 0; j < 7; j++)
-            m.block(
-                '#aa7149',
-                [x - 0.12 + j * 0.04, -0.089, -4 + Math.sin(j * i) * 2],
-                [0.005, 0.002, 2.4 + Math.cos(j + i)],
-                [0, 0.004 * Math.cos(j), 0],
-            );
+        along(['#bc7f51', '#d1965e', '#c38753'][Math.abs(i) % 3]!, x, 0.297, (TOP + OPEN) / 2, TOP - OPEN, -3.7, 9.2);
+        for (let j = 0; j < 7; j++) along('#aa7149', x - 0.12 + j * 0.04, 0.005, TOP + 0.001, 0.002, -4 + Math.sin(j * i) * 2, 2.4 + Math.cos(j + i), [0, 0.004 * Math.cos(j), 0]);
     }
     for (const side of [-1, 1]) {
         m.block('#164447', [side * 2.39, -0.07, -3.7], [0.35, 0.04, 9.25]);

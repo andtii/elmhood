@@ -1,0 +1,11 @@
+{
+  "title": "Bussen lyser upp hållplatsen",
+  "text": "När det är mörkt faller ljuset från bussens fönster ut på trottoaren och gatan.",
+  "date": "2026-12-23",
+  "at": {
+    "x": 36,
+    "z": 40,
+    "yaw": 2.2
+  },
+  "kind": "vehicle"
+}

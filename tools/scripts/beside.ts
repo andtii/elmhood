@@ -18,16 +18,20 @@ const MADE = {
     walk: async (root: string) => (await import('./walkCode.ts')).walkCodes(root),
     /** the town for a load test, as JSON */
     loadTown: async (root: string) => JSON.stringify((await import('./loadtown.ts')).buildLoadTown(root)),
-    /** the gardens' ways over their tile's edge, as JSON */
-    edgeWays: async (root: string) => JSON.stringify((await import('./edgeWays.ts')).edgeWays(root)),
+    /** the gardens' ways over their tile's edge, as JSON: told first; then the post's rounds by the same tiles, as JSON too */
+    edgeWays: async (root: string, tell: (ways: string) => void) => {
+        const tiles = new Map(), ways = (await import('./edgeWays.ts')).edgeWays(root, undefined, tiles);
+        tell(JSON.stringify(ways));
+        return JSON.stringify((await import('./postRounds.ts')).postRounds(root, ways, tiles));
+    },
 };
 type Made = { [K in keyof typeof MADE]: Awaited<ReturnType<(typeof MADE)[K]>> };
 
-/** `name`, begun at once in a thread of its own. Whoever awaits it hears of what went wrong. */
-export function beside<K extends keyof Made>(name: K, root: string): Promise<Made[K]> {
+/** `name`, begun at once in a thread of its own; `first`: gets what it tells before it is done. Whoever awaits it hears of what went wrong. */
+export function beside<K extends keyof Made>(name: K, root: string, first?: (told: string) => void): Promise<Made[K]> {
     const made = new Promise<Made[K]>((ok, fail) => {
         const w = new Worker(join(root, 'tools/scripts/beside.ts'), { workerData: { beside: name, root } });
-        w.once('message', ok);
+        w.on('message', (m: { told: string } | { made: Made[K] }) => ('told' in m ? first?.(m.told) : ok(m.made)));
         w.once('error', fail);
         w.once('exit', (code) => fail(new Error(`${name}: its thread ended (${code}) with nothing made`)));   // (after the message: nothing)
     });
@@ -37,5 +41,5 @@ export function beside<K extends keyof Made>(name: K, root: string): Promise<Mad
 
 if (!isMainThread && (workerData as { beside?: string } | null)?.beside) {
     const { beside: name, root } = workerData as { beside: keyof typeof MADE; root: string };
-    parentPort!.postMessage(await MADE[name](root));
+    parentPort!.postMessage({ made: await MADE[name](root, (told) => parentPort!.postMessage({ told })) });
 }

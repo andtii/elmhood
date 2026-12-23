@@ -7,7 +7,7 @@
 // as the physics collider (the generated 9.5 m height is a default; the real eave is near 7 m).
 import { component } from 'sigx';
 import { Color, Group, Mesh } from 'three';
-import { LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
+import { FacadeStyle, LocalFrame, MeshBuilder, Signs, TileWall, createBuildingMaterial, frameBox, gableRoof, type WindowOptions } from '@elmhood/town-kit';
 import type { BuildingDetailProps } from '../../../../../apps/client/src/world/detail.ts';
 
 const C = {
@@ -123,7 +123,7 @@ export default component<BuildingDetailProps>((ctx) => {
     south.window(south.len / 2, top + 0.6, 0.7, 0.8, win1);
 
     // ---- roof: black sheet metal, white barge boards, a short overhang; gutters and an aerial ----
-    gableRoof(body, f.sub(0, 0, 0), { u0: UN, u1: US, W, eave, ridge, over: 0.3, gableOver: [0.25, 0.25], thick: T, colour: C.roof, under: C.soffit, fascia: C.white });
+    gableRoof(body, f.sub(0, 0, 0), { u0: UN, u1: US, W, eave, ridge, over: 0.3, gableOver: [0.25, 0.25], thick: T, colour: C.roof, cover: FacadeStyle.Sheet, under: C.soffit, fascia: C.white });
     for (const s of [-1, 1]) frameBox(body, f, UN - 0.25, US + 0.25, s * (W + 0.3) - 0.07, s * (W + 0.3) + 0.07, eave - 0.3 * PITCH - T - 0.12, eave - 0.3 * PITCH - T + 0.02, C.pipe);
     frameBox(body, f, -6.03, -5.97, -0.03, 0.03, ridge - 0.2, ridge + 1.6, C.metal);
     frameBox(body, f, -6.6, -5.4, -0.02, 0.02, ridge + 1.2, ridge + 1.24, C.metal);

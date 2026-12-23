@@ -113,12 +113,14 @@ with their doors on the asphalt. The laser's points say where each roof is, and 
 
 | What | Where |
 |---|---|
-| Where a roof lies, who moves with whom, how far (pure, tested); moving the outlines with what ends at them (drives, paths, hedges, fences, doors) | `tools/pipeline/src/house-offsets.ts` (`roofAt`, `offsets`, `moveHouses`) |
+| Where a roof lies, who moves with whom, how far (pure, tested); moving the outlines with what ends at them (drives, paths, hedges, fences, doors) | `tools/pipeline/src/house-offsets.ts` (`roofAt`, `middled` with where Lantmäteriet has the same house (`liesOff` in `lm-houses.ts`), `offsets`, `moveHouses`) |
 | Measuring, `node src/build-house-offsets.ts <tile> …` in `tools/pipeline` (a tile takes a minute or two): writes `town/house-offsets.gen.json` and lists those that could not go all the way, and why | `build-house-offsets.ts`; the laser's points: `laser-hits.ts` |
 | Every reader of the map gets the houses moved | `loadOsm` in `osm.ts` |
 
 - **The streets decide.** Lanes are measured against the asphalt the laser saw (`STREETS`), and a house is moved so that it is right by its street.
-- **Houses that touch move as one**, by the largest one's fit. A weak fit, or one more than 2 m from its neighbours', takes their median. Under 0.5 m nothing moves; nothing goes farther than 3 m.
+- **Two measurements**: where Lantmäteriet has the same house (an outline as large and of the same shape, `liesOff`), it goes by the middle of the laser's answer and theirs. The two differ by some
+  decimetres, the same way within a street and another way in the next, and nothing says which is right. A house only one of them has gets half of what they differ by round it, so that a street stays a street.
+- **Houses that touch move as one**, by the largest one's fit. A weak fit, or one more than 2 m from its neighbours', takes their median; but a sure fit (`SURE`) is believed whatever its neighbours do, as in a street drawn wrong one house may be drawn right. Under 0.5 m nothing moves; nothing goes farther than 3 m. No house goes into a street, its pavement (2 m), a path or another house.
 - **No house lands in** a street, a path or another house deeper than the map has it: it goes three quarters, half or a quarter of the way, or stays.
 - What is made by hand stays, and Lantmäteriet's own outlines too, which lie right.
 - After it: `pnpm build-tile <tile>`, `pnpm build-streets`. A street that was eased off a house (`off-houses.ts`) straightens a little: the road graph has that at the next build of the whole town.

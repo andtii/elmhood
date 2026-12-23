@@ -50,7 +50,7 @@ export const sounds = {
 export function themeSound(theme: string, look: string) {
     if (look === 'boom') sounds.crossing();
     else if (look === 'bus') sounds.horn();
-    else if (look === 'keeper' || theme === 'loop') sounds.whistle();
+    else if (look === 'keeper') sounds.whistle();
     else sounds.mover();
 }
 

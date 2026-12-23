@@ -56,6 +56,8 @@ export type SeenGarden = {
   street?: readonly Stretch[];
   /** along the plot's sides, from the street to the house's back; left out: nothing there */
   left?: Boundary; right?: Boundary;
+  /** at a corner: a drive to the side street, straight out from the garage in the wall on that side, so wide (m); down to it where it is in the cellar */
+  aside?: { on: 'left' | 'right'; drive: Paving; m: number };
   /** a walk along the house from the front door to the drive */
   walk?: Paving;
   /** what stands by itself in the garden, straight from one place to another, each `[along, out]` as a plant's: a screen of boards by a terrace or a drive, a

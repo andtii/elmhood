@@ -81,6 +81,8 @@ test('on every tile the bins stand clear of drives, paths, doors and garage door
             const p: [number, number] = [at[0] + Math.cos(yaw) * s, at[1] - Math.sin(yaw) * s];
             if (strips.some((q) => distToLine(p, [q.a, q.b]) < q.w / 2 + 0.25)) bad.push(`${id} ${b.id} on a drive or path`);
             if (doors.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < q.r + 0.25)) bad.push(`${id} ${b.id} before a door`);
+            const mail = gardens.find((g) => g.id === b.id)?.things.find((q) => q.kind === 'mailbox');
+            if (mail && Math.hypot(mail.x + Math.sin(mail.yaw) * 0.7 - p[0], mail.z + Math.cos(mail.yaw) * 0.7 - p[1]) < 0.5) bad.push(`${id} ${b.id} before its mailbox`);
         }
     }
     expect(bad).toEqual([]);

@@ -2,7 +2,7 @@
 // that move: their models and how each is posed from the clock (sim.ts's moverAt, so what is
 // drawn is what the ball meets).
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
-import { bar, frameBox, lathe, MeshBuilder, openBox, type V3 } from '@elmhood/town-kit';
+import { bar, frameBox, lathe, MeshBuilder, openBox } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
 import { circlesOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
@@ -35,23 +35,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    windmill(m, f) {
-        // the mill (its sails turn in the layer), a door the ball rolls through
-        lathe(m, f.kit(0, 4.96), 0, 0, [[0.6, -0.1], [0.5, 1.1], [0.56, 1.12], [0.3, 1.45], [0, 1.5]], c('#e8dcc8'), 8);
-        box(m, f, -0.13, 0.13, 4.4, 4.48, 0.0, 0.3, BLACK);
-        box(m, f, -0.06, 0.06, 4.38, 4.62, 0.95, 1.07, DARKWOOD);
-        for (let x = -2.2; x < 2.3; x += 0.5) if (Math.abs(x) > 1.2) for (let k = 0; k < 3; k++) ball(m, f, x, 6.0 + k * 0.5, 0.06, 0.12, k % 2 ? YELLOW : RED, 6);
-    },
-    loop(m, f, h) {
-        // the loop: a ring of track standing on the lane, and its two supports
-        const tn = h.tunnels![0]!, y0 = tn.a[1] - tn.ar * 0.6, y1 = tn.to[0]!.b[1], mid = (y0 + y1) / 2, r = 0.42;
-        for (const s of [-1, 1]) for (let i = 0; i < 24; i++) {
-            const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2;
-            bar(m, f.P(s * 0.12, mid - Math.sin(a0) * r, r - Math.cos(a0) * r + 0.02), f.P(s * 0.12, mid - Math.sin(a1) * r, r - Math.cos(a1) * r + 0.02), 0.014, c('#e94f9a'), 4);
-        }
-        for (const s of [-1, 1]) { bar(m, f.P(s * 0.45, mid, -0.1), f.P(s * 0.45, mid, 0.86), 0.025, BLACK, 4); bar(m, f.P(s * 0.45, mid, 0.86), f.P(s * 0.12, mid, 0.86), 0.02, BLACK, 4); }
-        box(m, f, -0.5, 0.5, y0, y1, 0.0, 0.005, c('#3a2a55'));
-    },
     ice(m, f, h, L) {
         // snowmen for posts, firs with snow, drifts along the rink
         for (const [x, y, r] of circlesOf(h)) {
@@ -168,42 +151,13 @@ const MODELS: Record<string, Model> = {
         openBox(m, -L, L, 0.42, 0.44, -W, W, c('#f2c14e'));
         for (const x of [-L * 0.65, L * 0.65]) for (const z of [-W, W]) bar(m, [x, 0.06, z * 0.98], [x, 0.06, z * 1.06], 0.06, BLACK, 6);
     },
-    sail: () => { /* the windmill's sails: drawn by the layer from the gate's clock */ },
 };
-
-/** The sails of the windmill, turning so that one stands in front of the door while its gate is there. */
-function sailsModel(): BufferGeometry {
-    const m = new MeshBuilder();
-    for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a);
-        const pt = (r: number, w: number): V3 => [ca * w - sa * r, -(sa * w + ca * r), 0];
-        bar(m, pt(0, 0), pt(0.92, 0), 0.015, DARKWOOD, 4);
-        m.quad(pt(0.2, 0.02), pt(0.92, 0.02), pt(0.92, 0.17), pt(0.2, 0.17), CREAM, [0, 0, -1]);
-        m.quad(pt(0.2, 0.02), pt(0.2, 0.17), pt(0.92, 0.17), pt(0.92, 0.02), CREAM, [0, 0, 1]);
-    }
-    return m.geometry();
-}
 
 export type MoverView = { object: Group; update: (t: number) => void; dispose: () => void };
 
 /** A moving thing's model, posed from the clock like the ball sees it. */
 export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): MoverView {
     const object = new Group(), geos: BufferGeometry[] = [];
-    if (mv.look === 'sail') {
-        const g = sailsModel(); geos.push(g);
-        const s = new Mesh(g, mat);
-        // the hub on the mill's front, over the door
-        const [x, y, z] = f.P(0, 4.36, 1.0);
-        s.position.set(x, y, z);
-        s.rotation.y = f.p.yaw;
-        object.add(s);
-        const on = mv.on ?? 0.75;
-        return {
-            object,
-            update: (t) => { const ph = t + (mv.phase ?? 0); s.rotation.z = -((2 * Math.PI) / 4) * ((ph - on / 2) / mv.period); },
-            dispose: () => geos.forEach((g2) => g2.dispose()),
-        };
-    }
     const m = new MeshBuilder();
     (MODELS[mv.look] ?? ((mm: MeshBuilder, v: Mover) => bar(mm, [-v.len, 0.06, 0], [v.len, 0.06, 0], v.r, GREY, 6)))(m, mv);
     const g = m.geometry(); geos.push(g);

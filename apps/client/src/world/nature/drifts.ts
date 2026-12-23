@@ -1,4 +1,5 @@
-// Snow round the foot of a trunk: a hollow close to it, where the crown keeps the snow off, and a low drift outside that. Only while deep snow lies.
+// Snow round the foot of a trunk: a hollow close to it, where the crown keeps the snow off, and a low drift outside that. Only while deep snow lies;
+// as it thaws the drifts sink into the ground.
 import { Color, MeshStandardMaterial, type BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
 import { inRing } from '../../../../../packages/protocol/src/ring.ts';
@@ -13,8 +14,11 @@ import type { PutStand } from './undergrowth.ts';
 
 /** How far (m) from the camera they are drawn, and over how many of the last they sink away. */
 const REACH = LITE ? 18 : 28, GROWS = 6;
-/** Less snow than this (0..1) and none is there: the ground is bare in patches, and a drift would lie on grass. */
-const DEEP = 0.8;
+/** With so much snow (0..1) they stand in full; with less they sink, and at the least of it none is there: the ground is bare in patches then. */
+const DEEP = 0.96, THIN = 0.72;
+/** How far down (m, at `s` 1) all of a drift is under the ground. */
+const UNDER = 0.3;
+export const sunk = (snow: number) => UNDER * Math.min(1, Math.max(0, (DEEP - snow) / (DEEP - THIN)));
 /** The model's trunk is so wide (m, from its middle): a drift is made as much larger as the trunk is thicker. */
 const TRUNK_R = 0.3;
 
@@ -60,5 +64,5 @@ export function buildDrifts(t: GenTile, trees: readonly TreeInst[], stand: PutSt
         };
         made.mat.customProgramCacheKey = () => 'drift';
     }
-    return scatter(t, list, stand(list.length, made.geo, false, made.mat), { reach: REACH, grows: GROWS, wide: 1.5, hidden: () => environment.snowCover < DEEP });
+    return scatter(t, list, stand(list.length, made.geo, false, made.mat), { reach: REACH, grows: GROWS, wide: 1.5, hidden: () => environment.snowCover <= THIN, low: () => sunk(environment.snowCover) });
 }
