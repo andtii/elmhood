@@ -27,3 +27,54 @@ Möckeln is one lake at one level (136.38 m) from Bökhult's jetty to Diö's. Th
 ## A next step
 
 One to steer oneself (a rowing boat at each jetty, taken like a bicycle). A passenger in it would be carried by another player's page, so it needs the server.
+
+## Water and motion (#871, design)
+
+The lake bed gives us depth, the far blocks give us lake area and the sky already eases
+wind speed and direction. Use those inputs with the server clock. Keep each travelling
+wave fixed in world coordinates and change its strength as the wind turns. Rotating
+a whole lake around the station would send waves racing past Diö.
+
+### From the bank
+
+```
+eye     low sight line --------------------------- sky colour
+   \    high sight line
+    \   tea brown       green-brown         deep blue
+sand \___~___~__~___/\____/\_____/\_________________ far
+          \ stones      \_________ lake bed
+```
+
+Only the near surface needs enough vertices to lift. Ease displacement away before
+the coarse water starts. Use the existing sky light and sun, with small ripples and
+rain in the normal. Let the bottom show in the shallows. From below, light comes
+through overhead and the underside reflects more towards the horizon. Swimming
+owns the underwater view tint, breath and camera transitions.
+
+### From the deck
+
+```
+        level horizon  --------------------------
+           eye o            bow rises
+    stern ____|______________/
+       ~~~^~~~~~~~^~~~~~~~~^~~~~~    samples across the beam too
+```
+
+Take the mean under the hull and the differences fore and aft and across it.
+A long hull spans short chop. Speed adds bow lift and turn rate gives bank.
+Keep the existing route and stop times. The deck, solid boxes and people use
+one frame, with the camera looking towards a steady horizon.
+
+### From the water
+
+```
+                 /\       bow spray
+                |  |
+               /|__|\
+             /   ::   \    diverging crests
+          .     .  .     .  broken bubbles and fading wash
+```
+
+Both kinds of boat use the same hull response and wake, scaled to their size.
+Keep the foam separate from the hull so it stays on the lake. A swimmer feels
+the passing crest as a small change of level. Pools have none of this.
