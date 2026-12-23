@@ -11,15 +11,15 @@ const STONE = ['#8d8a80', '#7d7b73', '#999488', '#86847b', '#74736d', '#a19b8d']
 /** How many corners a boulder has round it. */
 const ROUND = 5;
 
-/** A boulder of 13 triangles, its middle at (x, y, z): `l` long along `angle`, `w` broad and `h` high, `k` which of the many it is. */
-export function boulder(m: MeshBuilder, x: number, y: number, z: number, l: number, w: number, h: number, angle: number, k: number) {
+/** One of its stones, of 13 triangles and not solid by itself (one that stands alone is yard.ts' `boulder`, rounder and five times as dear), its middle at (x, y, z): `l` long along `angle`, `w` broad and `h` high, `k` which of the many it is. */
+function heapStone(m: MeshBuilder, x: number, y: number, z: number, l: number, w: number, h: number, angle: number, k: number) {
     const c = Math.cos(angle), s = Math.sin(angle), r = (n: number) => placeChance(x, z, k * 40 + n), stone = STONE[Math.floor(r(0) * STONE.length)]!, moss = r(1) < 0.45 ? MOSS[Math.floor(r(2) * MOSS.length)]! : stone;
     // a ring at its widest, a smaller one over it, turned, and its top, which leans
     const ring = (n: number, out: number, up: number, turn: number) => Array.from({ length: ROUND }, (_, i): [number, number, number] => {
         const a = ((i + turn + 0.35 * (r(n + i) - 0.5)) / ROUND) * Math.PI * 2, q = out * (0.86 + 0.28 * r(n + 5 + i)), u = Math.cos(a) * q * l / 2, v = Math.sin(a) * q * w / 2;
-        return [x + u * c - v * s, y + (up + 0.22 * (r(n + 10 + i) - 0.5)) * h, z + u * s + v * c];
+        return [x + u * c - v * s, y + (up + 0.3 * (r(n + 10 + i) - 0.5)) * h, z + u * s + v * c];
     });
-    const low = ring(3, 1, -0.22, 0), high = ring(18, 0.64, 0.42, 0.5), away = (p: readonly number[]): [number, number, number] => [p[0]! - x, 0.1, p[2]! - z];
+    const low = ring(3, 1, -0.3, 0), high = ring(18, 0.8, 0.4, 0.5), away = (p: readonly number[]): [number, number, number] => [p[0]! - x, 0.1, p[2]! - z];
     for (let i = 0; i < ROUND; i++) {
         const j = (i + 1) % ROUND;
         m.tri(low[i]!, low[j]!, high[i]!, stone, away(high[i]!));
@@ -47,7 +47,7 @@ export function boulderWall(b: Yard, pts: readonly UV[], h = 0.75, w = 1.25) {
             const o = place(d, 0), r = (n: number) => placeChance(o.x, o.z, k * 11 + n), f = full(d), l = size * (0.62 + 0.85 * r(1) * r(1) + 0.15 * r(2));
             const p = place(Math.min(whole, d + l / 2), v * (0.75 + 0.5 * r(3)) * (1.25 - 0.25 * f)), high = l * (0.62 + 0.25 * r(4));
             // (one on top lies where the two under it leave it, and not everywhere)
-            if (up ? f > 0.8 && r(5) < 0.86 : r(5) < 0.35 + f) boulder(b.m, p.x, b.y(p.x, p.z) + up * (0.85 + 0.3 * r(6)) + high * 0.2, p.z, l * 1.08, l * (0.75 + 0.3 * r(7)), high, p.angle + (r(8) - 0.5) * 0.9, k);
+            if (up ? f > 0.8 && r(5) < 0.86 : r(5) < 0.35 + f) heapStone(b.m, p.x, b.y(p.x, p.z) + up * (0.85 + 0.3 * r(6)) + high * 0.2, p.z, l * 1.08, l * (0.75 + 0.3 * r(7)), high, p.angle + (r(8) - 0.5) * 0.9, k);
             d += l * (up ? 1.05 : 0.93);
         }
     };
