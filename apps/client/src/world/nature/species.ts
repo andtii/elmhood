@@ -133,14 +133,15 @@ function spruce(seed: number): Model {
     const grey = (k: number) => new Color(k, k, k);
     /** A bough: a ridge out from the trunk, sinking and lifted a little at its tip, its twigs hanging down on both sides. */
     const bough = (g: Geo, a: number, y: number, R: number, wide: number, f: number, sink: number) => {
-        const cs = Math.cos(a), sn = Math.sin(a), up = 0.45 + 0.5 * f, lit = 0.75 + 0.25 * f;
+        const cs = Math.cos(a), sn = Math.sin(a), lit = 0.75 + 0.25 * f;
         const root: V3 = [cs * R * 0.06, y + R * 0.2, sn * R * 0.06], tip: V3 = [cs * R, y - R * (sink - 0.3 * f), sn * R];
         const at = (t: number, side: number, drop: number): V3 => [root[0] + (tip[0] - root[0]) * t - sn * side, root[1] + (tip[1] - root[1]) * t - drop, root[2] + (tip[2] - root[2]) * t + cs * side];
         const quad = (p: V3[], v: number[]) => {
             const k = g.count;
             for (let i = 0; i < 4; i++) {
                 const far = i === 1 || i === 2, q = p[i]!;
-                g.vert(q, [q[0] / R - sn * (v[i]! - 0.5), up, q[2] / R + cs * (v[i]! - 0.5)], far ? BOUGH_U1 : BOUGH_U0, v[i]!, grey((far ? 1.35 : 0.5) * lit));
+                // (snow lies where a normal points up: along the ridge, not on what hangs)
+                g.vert(q, [cs - sn * (v[i]! - 0.5), v[i] === 0.5 ? 0.85 : 0.05, sn + cs * (v[i]! - 0.5)], far ? BOUGH_U1 : BOUGH_U0, v[i]!, grey((far ? 1.35 : 0.5) * lit));
             }
             g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         };
@@ -156,7 +157,7 @@ function spruce(seed: number): Model {
     const leader = (g: Geo, n: number) => {
         for (let i = 0; i < n; i++) {
             const a = 0.4 + (i / n) * Math.PI, k = g.count, w = 0.36, y0 = H - 1.7, x = Math.cos(a), z = Math.sin(a);
-            for (const [s, y, u] of [[-1, y0, BOUGH_U0 + 0.06], [-1, H + 0.25, BOUGH_U1], [1, H + 0.25, BOUGH_U1], [1, y0, BOUGH_U0 + 0.06]] as const) g.vert([x * w * s, y, z * w * s], [x * s, 0.8, z * s], u, s < 0 ? 0.15 : 0.85, grey(1.3));
+            for (const [s, y, u] of [[-1, y0, BOUGH_U0 + 0.06], [-1, H + 0.25, BOUGH_U1], [1, H + 0.25, BOUGH_U1], [1, y0, BOUGH_U0 + 0.06]] as const) g.vert([x * w * s, y, z * w * s], [x * s, 0.4, z * s], u, s < 0 ? 0.15 : 0.85, grey(1.3));
             g.idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         }
     };
@@ -178,7 +179,7 @@ function spruce(seed: number): Model {
         for (let i = 0; i < n; i++) {
             const a = turn + (i / n) * Math.PI * 2, half = Math.PI / n * 1.25, far = R * (0.85 + midR() * 0.3) / Math.cos(half), k = midCrown.count;
             midCrown.vert([0, high, 0], [Math.cos(a), 0.9, Math.sin(a)], BOUGH_U0 + 0.02, 0.5, grey(0.65 * lit));
-            for (const s of [-1, 1]) midCrown.vert([Math.cos(a + s * half) * far, y - 0.12 * R, Math.sin(a + s * half) * far], [Math.cos(a + s * half), 0.5, Math.sin(a + s * half)], BOUGH_U1, 0.5 + 0.5 * s, grey(1.3 * lit));
+            for (const s of [-1, 1]) midCrown.vert([Math.cos(a + s * half) * far, y - 0.12 * R, Math.sin(a + s * half) * far], [Math.cos(a + s * half), 0.32, Math.sin(a + s * half)], BOUGH_U1, 0.5 + 0.5 * s, grey(1.3 * lit));
             midCrown.idx.push(k, k + 2, k + 1);
         }
     }
