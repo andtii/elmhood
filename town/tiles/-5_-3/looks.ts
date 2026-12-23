@@ -69,7 +69,7 @@ export const looks: HouseLooks = {
   w1156921549: { ...BLOM, front: 13, ridge: 13, wall: '#dedfdc', roof: '#2c2f35', gable: '#28303a', door: '#8a5a3c', eaves: 2.8,
     openings: { front: [{ at: [2.7, 5.7, 8.7], w: 1.5, h: 1.3, y: 1.2, panes: 2 }, { at: [4.4, 5.6, 6.9], w: 1, h: 1.25, y: 3.95 }], left: [{ at: 6, w: 1, h: 2.05, y: 0.3, kind: 'door', colour: '#8a5a3c', main: true }], right: [{ at: 7.7, w: 1.4, h: 1.2, y: 1.3, panes: 2 }] },
     garden: { street: [{ drive: 'asphalt', m: 4 }, { wall: 0.65, colour: '#a39c8f', behind: 2, m: 19 }, { wall: 0.5, colour: '#a39c8f', m: 5 }], left: { shrubs: 2 }, right: { open: true },
-      screens: [{ fence: 1.8, colour: '#1c1d20', boards: true, from: [-1.2, -6], to: [-0.1, -6] }], plants: [[-0.7, 0.5, 'bush', 1.8], [18.5, 2, 'fruit', 5.5], [21, 7, 'spruce', 4], [-5.6, 5, 'bins'], [0.8, 8.5, 'mailboxes']] } },
+      screens: [{ fence: 1.8, colour: '#1c1d20', boards: true, from: [-1.2, -6], to: [-0.1, -6] }], plants: [[-0.7, 0.5, 'bush', 1.8], [18.5, 2, 'fruit', 5.5], [19.2, 7, 'spruce', 4], [-5.6, 5, 'bins'], [0.8, 8.5, 'mailboxes']] } },
   'lm-11391_5516': { plain: 'garage', front: 13, ridge: 13, roofShape: 'gabled', walls: 'wood', wall: '#1c1d20', trim: BLACK, roof: '#2c2d30', openings: { front: [{ at: 2.25, w: 2.6, h: 2.05, kind: 'garage', colour: BLACK }] } },
   w1156921550: { ...BLOM, front: 14, ridge: 14, wall: '#dcdddb', roof: '#3d3e41', gable: '#7a2428', door: '#6a4630', plinth: 0.15, chimneys: [{ at: 5.2, side: 'left', colour: 'metal', w: 0.7 }],
     openings: { front: [{ at: [2.75, 5.5, 8.2], w: 1.5, h: 1.3, y: 1.15, panes: 2 }, { at: [4.4, 5.55, 6.7], w: 0.95, h: 1.25, y: 3.9 }], left: [{ at: 5.5, w: 1, h: 2.05, y: 0.3, kind: 'door', colour: '#6a4630', main: true }], right: [{ at: 7.5, w: 1.3, h: 1.2, y: 1.3, panes: 2 }] },
@@ -80,7 +80,7 @@ export const looks: HouseLooks = {
   w1156921551: { ...BLOM, front: 7, ridge: 7, wall: '#dfe0de', roof: '#55554f', gable: '#3c4652', trim: WHITE, door: '#eeeeec', eaves: 2.75, chimneys: [{ at: 6, side: 'left', colour: 'metal', w: 0.8 }, { at: 9, side: 'left', colour: 'metal', w: 0.5 }],
     openings: { front: [{ at: [2.7, 5.5, 8.2], w: 1.4, h: 1.25, y: 1.15, panes: 2 }, { at: [4.3, 5.4, 6.6], w: 0.95, h: 1.25, y: 3.9 }], left: [{ at: 8.5, w: 1.4, h: 2.05, y: 0.3, kind: 'door', colour: '#eeeeec', main: true }, { at: 4.7, w: 0.8, h: 0.4, y: 1.9 }] },
     garden: { street: [{ hedge: 1.3, m: 2 }, { drive: 'blocks', m: 5 }, { wall: 0.75, colour: '#8a8580', behind: 1.4, m: 23 }], left: { hedge: 1.3 }, right: { shrubs: 1.5 },
-      screens: [{ fence: 1.9, colour: '#2a2f36', from: [-1.2, -6.5], to: [-0.1, -6.5] }], plants: [[7, 2, 'bush', 2.4], [11.6, -3, 'bush', 2.5], [15, -8, 'fruit', 2.5], [19, 2, 'birch', 9.5], [-8.8, 6, 'bins']],
+      screens: [{ fence: 1.9, colour: '#2a2f36', from: [-1.2, -6.5], to: [-0.1, -6.5] }], plants: [[7, 2, 'bush', 2.4], [11.6, -3, 'bush', 2.5], [15, -8, 'fruit', 2.5], [17.4, 2, 'birch', 9.5], [-8.8, 6, 'bins']],
       buildings: [{ is: 'shed', along: [0.5, 10.4], out: [-14.1, -17], h: 2.6, wall: '#dfe0de', walls: 'wood', roof: '#55554f' }] } },
   'lm-11926_5153': { plain: 'garage', front: 7, ridge: 7, roofShape: 'gabled', walls: 'wood', wall: '#38414b', trim: BLACK, roof: '#3a3c3f', openings: { front: [{ at: 2.15, w: 2.6, h: 2.05, kind: 'garage', colour: WHITE }] } },
   // …553's garage (the house is in tile -6_-3)
