@@ -41,7 +41,7 @@ const MAST_BANK = 9;
 const MAST_SPAN = 55;
 
 const COL = {
-    ballast: tint('#8f8a82'), ballastDirty: tint('#6e655d'),
+    ballast: tint('#8f8a82'), ballastDirty: tint('#74675c'),
 };
 
 // ---- shared geometries / materials ----
@@ -569,16 +569,16 @@ export function bedRow(g: Grid, S: Section, drop: number, sides: Side[]): { o: n
 
 type Row = { S: Section; at: { o: number; y: number }[] };
 function ballastSegment(b: SurfaceBuilder, A: Row, B: Row) {
-    // darker towards the rails, where the sleepers' ends show against it
+    // darker and rusty towards the rails, where the sleepers' ends show against it
     const row = ({ S, at }: Row) => at.map(({ o, y }) => {
         const x = S.x - S.tz * o, z = S.z + S.tx * o;
-        return b.v(x, y, z, 0, 1, 0, Math.abs(o) < 1 ? COL.ballastDirty : COL.ballast, x, z, SURF.gravel, 1);
+        return b.v(x, y, z, 0, 1, 0, Math.abs(o) < 1 ? COL.ballastDirty : COL.ballast, x, z, SURF.ballast, 1);
     });
     const ra = row(A), rb = row(B), mid = A.at.length / 2 - 1;
     for (let k = 0; k + 1 < ra.length; k++) {
         if (k === mid) {
             // dirty strip between the rails: separate vertices so the colour does not bleed
-            const mk = ({ S, at }: Row, i: number) => { const { o, y } = at[i]!, x = S.x - S.tz * o, z = S.z + S.tx * o; return b.v(x, y, z, 0, 1, 0, COL.ballastDirty, x, z, SURF.gravel, 1); };
+            const mk = ({ S, at }: Row, i: number) => { const { o, y } = at[i]!, x = S.x - S.tz * o, z = S.z + S.tx * o; return b.v(x, y, z, 0, 1, 0, COL.ballastDirty, x, z, SURF.ballast, 1); };
             const a0 = mk(A, k), a1 = mk(A, k + 1), b0 = mk(B, k), b1 = mk(B, k + 1);
             b.triUp(a0, a1, b1); b.triUp(a0, b1, b0);
             continue;

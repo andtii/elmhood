@@ -3,13 +3,13 @@
 //
 // Surface meshes (roads, kerbs, pavements, paths, rails, platforms) carry per-vertex:
 //   color (tint), tuv (vec2, metres: world xz or along/across the road), surf (vec3):
-//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum), y = roughness,
+//   x = surface type (0 asphalt, 1 slabs, 2 gravel, 3 plain, 4 paint, 5 granite, 6 grass, 7 setts, 8 sedum, 9 ballast), y = roughness,
 //   z = distance to the carriageway edge in metres (asphalt edge darkening; large = none).
 import { lakeWeather, LAP } from '../water/material.ts';
 import { PLOUGH_GLSL } from './plough.ts';
 import { MeshStandardMaterial, Vector3, Vector4, type Texture } from 'three';
 import { seasonLook } from '../../sky/materials.ts';
-import { detailTexture, macroTexture, DETAIL_PERIOD } from './textures.ts';
+import { ballastTexture, detailTexture, macroTexture, BALLAST_PERIOD, DETAIL_PERIOD } from './textures.ts';
 
 import type { Cut } from './surf.ts';
 export { SURF, type Cut } from './surf.ts';
@@ -27,6 +27,7 @@ vSurf = surf;
 vWxz = (modelMatrix * vec4(transformed, 1.0)).xz;
 `;
 const FRAG_PARS = /* glsl */`${PLOUGH_GLSL}
+uniform sampler2D uBallast;
 uniform sampler2D uDetail;
 uniform sampler2D uMacro;
 varying vec2 vTuv;
@@ -77,7 +78,8 @@ const FRAG_COLOUR = /* glsl */`
     vec4 dt = texture2D(uDetail, vTuv * ${(1 / DETAIL_PERIOD).toFixed(4)});
     vec4 mc = texture2D(uMacro, vWxz * 0.019);
     float t = vSurf.x;
-    if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
+    if (t > 8.5) diffuseColor.rgb *= texture2D(uBallast, vTuv * ${(1 / BALLAST_PERIOD).toFixed(5)}).rgb * (1.55 + 0.9 * dt.b) * (0.86 + 0.28 * mc.r); // (the gravel's grain, for where its stones are too small to see)
+    else if (t > 7.5) diffuseColor.rgb = sedum(vTuv, dt);
     else {
     float lum = t < 0.5 ? dt.r : t < 1.5 ? dt.g : t < 2.5 ? dt.b : t < 3.5 ? 0.5 : t < 4.5 ? 0.44 + 0.12 * dt.r : t < 5.5 ? 0.36 + 0.28 * dt.r : t < 6.5 ? dt.a : setts(vTuv) + 0.1 * (dt.r - 0.5);
     float tone = 0.88 + 0.24 * mc.r;
@@ -112,6 +114,7 @@ function patchSurface(m: MeshStandardMaterial) {
     m.onBeforeCompile = (s) => {
         s.uniforms.uDetail = { value: detailTexture() };
         s.uniforms.uMacro = { value: macroTexture() };
+        s.uniforms.uBallast = { value: ballastTexture() };
         s.vertexShader = s.vertexShader
             .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
@@ -120,7 +123,7 @@ function patchSurface(m: MeshStandardMaterial) {
             .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOUR}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.y;');
     };
-    m.customProgramCacheKey = () => 'elmhood-ground-surface-8';
+    m.customProgramCacheKey = () => 'elmhood-ground-surface-10';
     return m;
 }
 
