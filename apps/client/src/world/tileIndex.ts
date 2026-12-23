@@ -53,6 +53,9 @@ function madeClearings(tx: number, ty: number): Clearing[] {
     return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
 }
 
+/** All the clearings of tile (tx, ty): its own, and those. */
+export const clearingsOf = (tx: number, ty: number): Clearing[] => [...clearingsByTile.get(tileId(tx, ty)) ?? [], ...madeClearings(tx, ty)];
+
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */
 export const streetData = new Map<string, StreetData>();
 
@@ -107,7 +110,7 @@ export function loadTile(id: string): Promise<GenTile> | undefined {
         const taken = new Set([...inTown[0], ...inTown[1]].flatMap((p) => p.b ?? []));
         const town = townOfTile(region.towns, tx, ty), tile = asLoaded(withPast(wet, edgeWays[id]), town, { looks, streets: s ?? undefined, hand: (b) => !!hand?.has(b), taken, middle: fromMiddle(region.towns, tx, ty), village: !!town, whole: edgeWays[id]?.whole, again: edgeWays[id]?.again, fronts: frontsOf(edgeWays[id]) });
         if (s) streetData.set(id, gapsInBays(s, tile));
-        return withBenches(clearTrees(withHomes(tile, edgeWays[id]), [...clearingsByTile.get(id) ?? [], ...madeClearings(tx, ty)]), benchesByTile.get(id));
+        return withBenches(clearTrees(withHomes(tile, edgeWays[id]), clearingsOf(tx, ty)), benchesByTile.get(id));
     })();
 }
 

@@ -10,6 +10,10 @@ import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
 import { TOUCH } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
+import { buildMeadow } from './meadow.ts';
+import type { MeadowMask } from './meadowPlan.ts';
+import { buildUndergrowth, type PutStand } from './undergrowth.ts';
+import type { Growth } from './undergrowthPlan.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
@@ -18,12 +22,8 @@ const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
 const REACH = 26;
 
 const mats = {
-    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: 'cards', see: 'vertex' }),
-    solid: vegetationMaterial({ doubleSided: true, ambient: 0.6, translucency: 0.4, sway: true, see: 'pixel' }),
+    leaves: vegetationMaterial({ map: leafTexture, alphaTest: 0.45, doubleSided: true, ambient: 0.55, translucency: 1, sway: true, season: true, see: 'vertex' }),
     bark: vegetationMaterial({ map: barkTexture, ambient: 0.6, see: 'pixel' }),
-    low: vegetationMaterial({ ambient: 0.6, translucency: 0.4 }),
-    /** the distant model of a tree that sheds its leaves */
-    lowBroad: vegetationMaterial({ ambient: 0.6, translucency: 0.4, season: 'low' }),
 };
 
 /** One model's meshes for some of a species' trees: they share where the trees stand. */
@@ -34,7 +34,7 @@ class Stand {
     /** the trees that throw a shadow: the first ones */
     private throwing = 0;
 
-    constructor(most: number, parts: { geo: BufferGeometry; mat: Material; tinted: boolean; shadow: boolean }[], parent: Group) {
+    constructor(most: number, parts: { geo: BufferGeometry; mat: Material; tinted: boolean; shadow: boolean }[], parent: Group, /** how far (m) one reaches from its foot */ private readonly reach = REACH) {
         this.matrix = new InstancedBufferAttribute(new Float32Array(most * 16), 16);
         this.colour = new InstancedBufferAttribute(new Float32Array(most * 3), 3);
         this.meshes = parts.map(({ geo, mat, tinted, shadow }) => {
@@ -69,7 +69,7 @@ class Stand {
             im.visible = n > 0;
             if (!n) continue;
             im.boundingSphere!.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-            im.boundingSphere!.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + REACH;
+            im.boundingSphere!.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + this.reach;
         }
     }
 }
@@ -88,6 +88,20 @@ type Trees = {
     object: Group;
     dispose(): void;
 };
+
+/** Low things of the crowns' material, put in place by `build`. */
+function low(name: string, build: (stand: PutStand) => (() => void) | null): Trees | null {
+    const object = new Group(), stands: Stand[] = [];
+    object.name = name;
+    const off = build((most, geo, tinted = false) => { const s = new Stand(most, [{ geo, mat: mats.leaves, tinted, shadow: false }], object, 2.5); stands.push(s); return s; });
+    return off && { object, dispose: () => { off(); stands.forEach((s) => s.meshes.forEach((im) => im.dispose())); } };
+}
+/** A wood's undergrowth (undergrowth.ts): `clear` says where nothing may stand. */
+export const undergrowth = (t: GenTile, list: readonly Growth[], clear: (x: number, z: number) => boolean = () => true) => low('undergrowth', (stand) => buildUndergrowth(t, list, clear, stand));
+/** `?meadow=off` leaves it out (to compare, and `pnpm perf --query meadow=off` to price it). */
+const NO_MEADOW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('meadow') === 'off';
+/** The tall grass on its fields (meadow.ts), where `mask` has any. */
+export const meadow = (t: GenTile, mask: MeadowMask | null) => (mask && !NO_MEADOW ? low('meadow', (stand) => buildMeadow(t, mask, stand)) : null);
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
     if (!trees.length) return null;
@@ -111,16 +125,16 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
             col.setHSL(it.hsl[0], it.hsl[1], it.hsl[2]).toArray(colours, i * 3);
             at.set([it.x, it.z], i * 2);
         });
-        const broad = sp !== 'spruce' && sp !== 'pine', leaf = md.crownKind === 'cards' ? mats.leaves : mats.solid;
+        const broad = sp !== 'spruce' && sp !== 'pine';
         // bare twigs throw next to no shadow (and the shadow map can't tell them from leaves)
         const shadow = !(broad && seasonLook.value.x < 0.35);
         const stand = (trunk: BufferGeometry, crown: BufferGeometry) => new Stand(n, [
-            { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: leaf, tinted: true, shadow },
+            { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: mats.leaves, tinted: true, shadow },
         ], object);
         return {
             at, matrices, colours, order: new Uint16Array(n), shown: new Uint16Array(n), far: 0, ball: ballOf(md.low),
             near: stand(md.trunk, md.crown), mid: stand(md.midTrunk, md.midCrown),
-            low: new Stand(n, [{ geo: md.low, mat: broad ? mats.lowBroad : mats.low, tinted: true, shadow: false }], object),
+            low: new Stand(n, [{ geo: md.low, mat: mats.leaves, tinted: true, shadow: false }], object),
         };
     });
     /** Those far off are by far the most, and throw no shadow: only the ones in view are drawn. */

@@ -19,12 +19,13 @@ function finish(c: HTMLCanvasElement) {
 /**
  * A leaf cluster seen from outside: many small leaves, dense in the middle and ragged at the
  * rim (alpha-tested). Three clusters side by side: broad leaves (linden / maple),
- * small birch leaves on hanging twigs, pine needle tufts. The very centre of each half is solid, so
- * crown-core geometry can sample an opaque texel.
+ * small birch leaves on hanging twigs, pine needle tufts, whose very centres are solid, so
+ * crown-core geometry can sample an opaque texel; and a spruce's bough from the trunk (left) out to
+ * its tip, seen from above, its middle line solid; and tall grass from its foot up, pale, for a field's colour to be laid on.
  */
 export const leafTexture = (() => {
     const S = 256;
-    const [c, g] = canvas(S * 3, S);
+    const [c, g] = canvas(S * 5, S);
     const r = rng(7);
     const cluster = (cx: number, size: number, count: number, hue: number, light: number, droop: boolean) => {
         // solid core
@@ -72,6 +73,38 @@ export const leafTexture = (() => {
             g.lineWidth = 1.6;
             g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(b) * L, ty + Math.sin(b) * L); g.stroke();
         }
+    }
+    // spruce: twigs off both sides of the bough, forwards, longest a third of the way out, each a brush of short needles; their tips the lightest
+    const needles = (x0: number, y0: number, x1: number, y1: number, half: number, light: number) => {
+        const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L;
+        for (let d = 0; d < L; d += 1.5) for (const s of [-1, 1]) {
+            const t = d / L, n = half * (1 - 0.45 * t) * (0.7 + r() * 0.6), x = x0 + ux * d, y = y0 + uy * d;
+            g.strokeStyle = `hsl(${80 + r() * 34}, ${18 + r() * 13}%, ${light * (0.65 + 0.6 * t) * (0.8 + r() * 0.4)}%)`;
+            g.lineWidth = 1.9;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + (ux * 0.75 - uy * s * 0.8) * n, y + (uy * 0.75 + ux * s * 0.8) * n); g.stroke();
+        }
+    };
+    const sx = S * 3, my = S / 2;
+    g.fillStyle = 'hsl(100, 22%, 23%)';
+    g.beginPath(); g.moveTo(sx, my - 26); g.lineTo(sx + S * 0.55, my - 12); g.lineTo(sx + S * 0.9, my); g.lineTo(sx + S * 0.55, my + 12); g.lineTo(sx, my + 26); g.fill();
+    for (let i = 0; i < 26; i++) for (const s of [-1, 1]) {
+        const t = (i + r() * 0.7) / 26, x = sx + 4 + t * S * 0.86, long = S * 0.5 * (0.55 + 0.45 * Math.min(1, t / 0.25)) * Math.pow(1 - t, 0.75) * (0.72 + r() * 0.36);
+        needles(x, my, Math.min(sx + S - 5, x + long * 0.55), my + s * Math.min(S / 2 - 7, long * 0.9), 11, 37);
+    }
+    needles(sx + 10, my, sx + S - 9, my, 9, 41);
+    // bark where the bough begins, for the trunks of trees far off (species.ts FAR_BARK)
+    g.fillStyle = '#54463b'; g.fillRect(sx + 1, my - 11, 10, 10);
+    g.fillStyle = '#ecebe4'; g.fillRect(sx + 1, my + 1, 10, 10);
+    // grass: thin blades up from the foot, bent by their own weight, some with an ear
+    const gx = S * 4;
+    for (let i = 0; i < 95; i++) {
+        const x = gx + S * (0.12 + 0.76 * r()), side = r() * 2 - 1, mid = 1 - Math.abs((x - gx) / S - 0.5) * 1.3, foot = S * (1 - 0.1 * r()), h = S * (0.3 + 0.62 * Math.pow(r(), 0.8)) * mid, bend = side * h * (0.12 + 0.3 * r()), w = 2.2 + r() * 2.2, l = 52 + r() * 26;
+        const tx = Math.max(gx + 5, Math.min(gx + S - 5, x + bend)), ty = foot - h, mx = x + bend * 0.25, my2 = foot - h * 0.6;
+        const up = g.createLinearGradient(0, S, 0, ty);
+        up.addColorStop(0, `hsl(75, 12%, ${l * 0.62}%)`); up.addColorStop(1, `hsl(${58 + r() * 16}, 16%, ${l * 1.15}%)`);
+        g.fillStyle = up;
+        g.beginPath(); g.moveTo(x - w * 0.5, foot); g.quadraticCurveTo(mx - w * 0.8, my2, tx, ty); g.quadraticCurveTo(mx + w * 0.8, my2, x + w * 0.5, foot); g.fill();
+        if (i % 6 === 0) { g.fillStyle = `hsl(48, 22%, ${l * 1.1}%)`; g.beginPath(); g.ellipse(tx, ty + 9, 3.4, 11, Math.atan2(bend, h) * 1.2, 0, Math.PI * 2); g.fill(); }
     }
     return finish(c);
 })();

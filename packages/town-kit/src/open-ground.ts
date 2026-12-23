@@ -3,9 +3,11 @@
 // afar all paint the same field. The parcels are made up: no open data has them. Pure.
 import { GROUND } from './palette.ts';
 
-export type OpenKind = 'base' | 'grass' | 'farmland';
-export const OPEN_KINDS: readonly OpenKind[] = ['base', 'grass', 'farmland'];
-export const isOpenKind = (k: string): k is OpenKind => k === 'base' || k === 'grass' || k === 'farmland';
+type Field = 'base' | 'grass' | 'farmland';
+/** (a wood's floor too: it lies by the houses as anywhere) */
+export type OpenKind = Field | 'forest';
+export const OPEN_KINDS: readonly OpenKind[] = ['base', 'grass', 'farmland', 'forest'];
+export const isOpenKind = (k: string): k is OpenKind => (OPEN_KINDS as readonly string[]).includes(k);
 export type RGB = [number, number, number];
 
 const hex = (c: string): RGB => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
@@ -14,7 +16,7 @@ const hex = (c: string): RGB => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3
 type Parcel = { rgb: RGB; dry: number; lush: number };
 const MEADOW: Parcel = { rgb: hex('#838d4b'), dry: 0.55, lush: 0.35 }, PASTURE: Parcel = { rgb: hex('#758d4b'), dry: 0.4, lush: 0.4 }, LEY: Parcel = { rgb: hex('#77974a'), dry: 0.12, lush: 0.25 }, CROP: Parcel = { rgb: hex('#9c9a54'), dry: 0.2, lush: 0.05 };
 /** What of each there is, by what the map says (of 1). */
-const SHARES: Record<OpenKind, readonly (readonly [number, Parcel])[]> = {
+const SHARES: Record<Field, readonly (readonly [number, Parcel])[]> = {
   base: [[0.4, MEADOW], [0.3, PASTURE], [0.3, LEY]],
   grass: [[0.45, MEADOW], [0.35, PASTURE], [0.2, LEY]],
   farmland: [[0.5, CROP], [0.35, LEY], [0.15, MEADOW]],
@@ -57,8 +59,19 @@ function parcelAt(x: number, z: number) {
 /** A steady 0..1 for the field at (x, z), its own: what stands along it (the client's fieldWalls.ts). */
 export function fieldAt(x: number, z: number): number { const { pi, pj } = parcelAt(x, z); return at(pi, pj, 9); }
 
+/** A wood's floor: fallen needles, moss over them in cushions that run together, and blueberry where it is lightest. */
+const NEEDLES = hex('#614a31'), MOSS = hex('#5c6630'), BLUEBERRY = hex('#435c2e');
+/** How much of blueberry grows at (x, z) in a wood, 0..1: what stands there goes by it too (the client's nature/undergrowth.ts). */
+export const berriesAt = (x: number, z: number) => step(0.46, 0.66, 0.7 * noise(x, z, 19, 21) + 0.3 * noise(x, z, 5, 22));
+function floorColour(x: number, z: number): RGB {
+  const c = mix(NEEDLES, MOSS, step(0.48, 0.68, 0.55 * noise(x, z, 11, 23) + 0.45 * noise(x, z, 4.3, 24))), light = 0.88 + 0.24 * noise(x, z, 4, 25);
+  const [r, g, b] = mix(c, BLUEBERRY, 0.45 * berriesAt(x, z));
+  return [r * light, g * light, b * light];
+}
+
 /** The colour of open ground at (x, z), far from houses. */
 export function openColour(kind: OpenKind, x: number, z: number): RGB {
+  if (kind === 'forest') return floorColour(x, z);
   const { pi, pj, near, next } = parcelAt(x, z);
   let r = at(pi, pj, 5), k = 0;
   const list = SHARES[kind];
@@ -68,6 +81,19 @@ export function openColour(kind: OpenKind, x: number, z: number): RGB {
   c = mix(c, LUSH, p.lush * step(0.5, 0.26, patch));
   c = mix(c, STRIP, 0.7 * step(BETWEEN, BETWEEN * 0.3, (next - near) / 2));
   return [c[0] * light, c[1] * light, c[2] * light];
+}
+
+/** How high the grass stands on open ground at (x, z), 0 (mown, or a crop) to 1, by its parcel: a meadow's dry patches and the strip between two
+ *  highest, a pasture's in tussocks, a ley's hardly. */
+export function tallAt(kind: OpenKind, x: number, z: number): number {
+  if (kind === 'forest') return 0;
+  const { pi, pj, near, next } = parcelAt(x, z);
+  if ((next - near) / 2 < BETWEEN) return 0.9;
+  let r = at(pi, pj, 5), k = 0;
+  const list = SHARES[kind];
+  while (k < list.length - 1 && r >= list[k]![0]) r -= list[k++]![0];
+  const p = list[k]![1], patch = 0.65 * noise(x, z, 17, 6) + 0.35 * noise(x, z, 6, 7);
+  return p === CROP ? 0 : p === LEY ? 0.18 : (p === MEADOW ? 0.55 : 0.2) + 0.45 * step(0.42, 0.7, patch);
 }
 
 /** The houses round a place, as x, z and about half how wide each is, one after the other. */
@@ -92,7 +118,7 @@ export function openShare(x: number, z: number, homes: Homes): number {
 
 /** The colour of ground the map calls `kind` at (x, z): the lawn's by the houses, the field's beyond. */
 export function grassAt(kind: OpenKind, x: number, z: number, homes: Homes): RGB {
-  const k = openShare(x, z, homes), lawn = hex(GROUND[kind]!);
+  const k = kind === 'forest' ? 1 : openShare(x, z, homes), lawn = hex(GROUND[kind]!);
   return k ? mix(lawn, openColour(kind, x, z), k) : lawn;
 }
 
@@ -104,7 +130,7 @@ export function openPicture(kind: OpenKind, x0: number, z0: number, size: number
   const n = openSide(size), out = new Uint8ClampedArray(n * n * 4);
   let any = false;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = x0 + (i - 0.5) * OPEN_STEP, z = z0 + (j - 0.5) * OPEN_STEP, k = openShare(x, z, homes);
+    const x = x0 + (i - 0.5) * OPEN_STEP, z = z0 + (j - 0.5) * OPEN_STEP, k = kind === 'forest' ? 1 : openShare(x, z, homes);
     if (!k) continue;
     const c = openColour(kind, x, z), o = (j * n + i) * 4;
     out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255 * k;
