@@ -7,9 +7,10 @@
 // the body so neither passes for the other), which the page hands over after every change
 // (`friends {pass}`). Invites go only to someone the pass names; a notice that a request waits
 // only makes its receiver ask the Worker again, so a forged one shows nothing.
-import { jsonReply, notOurs } from './api.ts';
-import { base64url, hmacText, sha256Hex, type PlayerKind } from './jointoken.ts';
-import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
+import { jsonReply } from './api.ts';
+import { base64url, hmacText, type PlayerKind } from './jointoken.ts';
+import type { PlayerStore } from './accounts.ts';
+import { memberOf } from './member.ts';
 import { BLOCKS_MOST } from './limits.ts';
 
 export const FRIENDS_PATH = '/api/friends';
@@ -169,17 +170,10 @@ const ACTS: readonly FriendAct[] = ['ask', 'answer', 'remove', 'block', 'unblock
 /** The whole of GET and POST /api/friends. `now` in ms. */
 export async function handleFriends(req: Request, players: PlayerStore, store: FriendStore, cfg: FriendsConfig, now = Date.now()): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'Fel metod.' }, 405);
-    if (req.method === 'POST') {
-        const bad = notOurs(req);
-        if (bad) return bad;
-    }
     const sec = Math.floor(now / 1000);
-    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
-    const hash = secret ? await sha256Hex(secret) : '';
-    const p = secret ? await players.bySession(hash) : null;
-    if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.', code: 'signin' }, 401);
-    if (p.kind !== 'account') return json({ error: 'Skapa ett konto för att få vänner.', code: 'guest' }, 403);
-    if (isBanned(p, sec)) return json({ error: bannedText(p, cfg.contact) }, 403);
+    const m = await memberOf(req, players, 'Skapa ett konto för att få vänner.', sec, cfg.contact);
+    if (m instanceof Response) return m;
+    const { p, hash } = m;
     if (req.method === 'POST') {
         const raw = await req.text();
         if (raw.length > 512) return json({ error: 'För stor.' }, 413);

@@ -2,7 +2,7 @@
 import type { LogEntry } from '@elmhood/protocol';
 import { byDay, clock, dayOf } from './when.ts';
 
-const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', role: 'ändrade rollen för', load: 'startade belastningstestet', 'load-stop': 'stoppade belastningstestet' };
+const ACTS: Record<LogEntry['act'], string> = { ban: 'stängde av', unban: 'släppte in', rename: 'bytte namn på', note: 'tog ner en lapp av', tag: 'suddade en tagg av', role: 'ändrade rollen för', load: 'startade belastningstestet', 'load-stop': 'stoppade belastningstestet' };
 
 /** `short`: with its day when that isn't today, and without the detail. */
 export const logLine = (l: LogEntry, short = false) => (

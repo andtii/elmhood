@@ -5,14 +5,17 @@ export const REPORT_PATH = '/api/report';
 /** The reports, for staff: a path under /api/admin, behind the same sign-in (section 35). */
 export const REPORTS_ADMIN_PATH = '/api/admin/reports';
 
-export type ReportReason = 'harassment' | 'name' | 'cheating' | 'other';
+export type ReportReason = 'harassment' | 'name' | 'cheating' | 'tag' | 'other';
 /** The reasons in the order the page offers them, in its words. */
 export const REASONS: { value: ReportReason; label: string }[] = [
     { value: 'harassment', label: 'Trakasserier' },
     { value: 'name', label: 'Olämpligt namn' },
     { value: 'cheating', label: 'Fusk' },
+    { value: 'tag', label: 'Tagg på väggen' },
     { value: 'other', label: 'Annat' },
 ];
+/** Whether what a page sent is one of them. */
+export const isReason = (x: unknown): x is ReportReason => REASONS.some((r) => r.value === x);
 
 /** At most this many reports by one player an hour. */
 export const REPORTS_AN_HOUR = 10;

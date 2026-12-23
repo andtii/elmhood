@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { addressKey, bannedText, handleJoin, handleProfile, PLAIN, SESSION_COOKIE, type JoinReply, type Role } from './accounts.ts';
 import { handleAdmin, memoryAdminStore, STAFF_SECONDS, type Town } from './admin.ts';
 import { FOREVER, mayAct, mayChangeBan, MODERATOR_BAN, type AdminDone, type AdminError, type AdminPlayer, type AdminView } from './adminTypes.ts';
+import { memoryTagStore } from './graffiti.ts';
 import { sha256Hex, type Order } from './jointoken.ts';
 import { nameKey } from './names.ts';
 import type { Note } from './notes.ts';
@@ -54,6 +55,7 @@ async function town() {
         order: async (o) => { t.orders.push(o); return t.answers ? { online: t.online } : null; },
         server: async (since) => { t.asked.push(since); return { state: 'good' } as ServerView; },
         notes: async () => t.notes,
+        tags: memoryTagStore(() => store.rows.players, [{ id: 7, pid: 'p_Bo', day: '20270115', at: NOW - 60, slot: 2, parts: [{ s: 0, c: 0, z: 1, t: 1, x: 3, y: 3 }] }]),
         load: {
             view: async (run) => (run === 'x' ? null : { run: run ?? null }),
             act: async (what, body) => { t.loads.push([what, body]); return body.bad ? { error: 'Nej.' } : what === 'keep' ? {} : { log: { name: 'Femtio', detail: '50 spelare' } }; },
@@ -338,4 +340,16 @@ test('load tests: admins alone, started only with the passkey just shown, and in
     assert.equal((await boss.post('/load/keep', {})).status, 200);
     assert.deepEqual(t.loads.map((x) => (x as string[])[0]), ['start', 'start', 'stop', 'keep']);
     assert.deepEqual(t.log().map((l) => [l.act, l.name, l.detail, l.byName]), [['load', 'Femtio', '50 spelare', 'Boss'], ['load-stop', 'Femtio', '50 spelare', 'Boss']]);
+});
+
+test('a moderator wipes a tag off the wall, and it is in the log', async () => {
+    const t = await town();
+    await t.player('Bo', 'account');
+    const mod = await t.player('Mod', 'account', 'moderator'), boss = await t.player('Boss', 'account', 'admin');
+    assert.deepEqual((await mod.view()).tags.map((x) => [x.id, x.name]), [[7, 'Bo']]);
+    assert.equal((await (await t.player('Ann', 'account')).post('/tag', { id: 7 })).status, 403);
+    for (const id of [8, '7', null]) assert.equal((await mod.post('/tag', { id })).status, 404);
+    assert.equal((await mod.post('/tag', { id: 7 })).status, 200);
+    const v = await boss.view();
+    assert.deepEqual([v.tags, v.log![0]!.act, v.log![0]!.name, v.log![0]!.detail], [[], 'tag', 'Bo', 'röd stjärna']);
 });

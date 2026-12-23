@@ -2,6 +2,7 @@
 // admin.ts, which the page doesn't import. Design: docs/design/admin.md.
 import type { Role } from './accounts.ts';
 import type { PlayerKind } from './jointoken.ts';
+import type { Tag } from './graffiti.ts';
 import type { Note } from './notes.ts';
 
 export const ADMIN_PATH = '/api/admin';
@@ -30,7 +31,7 @@ export type AdminPlayer = {
 /** Something a member of staff did. `detail`: the reason, the new name, the note's text, a load
  *  test's setup. */
 export type LogEntry = { at: number; byPid: string; byName: string; act: LogAct; pid: string; name: string; detail: string };
-export type LogAct = 'ban' | 'unban' | 'rename' | 'note' | 'role' | 'load' | 'load-stop';
+export type LogAct = 'ban' | 'unban' | 'rename' | 'note' | 'tag' | 'role' | 'load' | 'load-stop';
 
 /** GET /api/admin. `online` null: the game server doesn't answer. */
 export type AdminView = {
@@ -38,6 +39,8 @@ export type AdminView = {
     online: AdminPlayer[] | null;
     banned: AdminPlayer[];
     notes: Note[];
+    /** the tags on the graffiti wall, the newest first */
+    tags: Tag[];
     /** for admins only */
     staff?: AdminPlayer[];
     log?: LogEntry[];

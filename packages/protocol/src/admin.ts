@@ -7,6 +7,7 @@ import { cookieValue, SESSION_COOKIE, type PlayerRow, type Role } from './accoun
 import { FOREVER, mayAct, mayChangeBan, MODERATOR_BAN, WHY, ADMIN_PATH, type AdminDone, type AdminError, type AdminPlayer, type AdminView, type LogAct, type LogEntry } from './adminTypes.ts';
 import { sha256Hex, TOKEN_SECONDS, type Order } from './jointoken.ts';
 import { nameKey } from './names.ts';
+import { tagWords, type TagStore } from './graffiti.ts';
 import type { Note } from './notes.ts';
 import type { ServerView } from './serverKeep.ts';
 import { FRESH_SECONDS, memoryAccountStore, type AccountStore } from './signin.ts';
@@ -52,6 +53,8 @@ export interface Town {
     /** how the game server is doing, with its minutes after `since` (epoch ms); one that sleeps isn't woken */
     server(since: number): Promise<ServerView>;
     load: LoadApi;
+    /** the graffiti wall */
+    tags: Pick<TagStore, 'live' | 'wipe'>;
 }
 
 type Ctx = { store: AdminStore; town: Town; me: PlayerRow; since: number; sec: number; url: URL; body: Record<string, unknown> };
@@ -88,6 +91,7 @@ async function overview(c: Ctx): Promise<Response> {
         online: pids && await some({ pids }),
         banned: await some({ bannedAt: c.sec }),
         notes: (await c.town.notes()).sort((a, b) => b.at - a.at),
+        tags: (await c.town.tags.live(c.sec)).sort((a, b) => b.at - a.at),
     };
     if (c.me.role === 'admin') {
         view.staff = await some({ staff: true });
@@ -183,6 +187,16 @@ async function takeDown(c: Ctx): Promise<Response> {
     return done();
 }
 
+/** {id}: a tag off the graffiti wall for good. Whoever made it can't make another that day. */
+async function wipeTag(c: Ctx): Promise<Response> {
+    const id = c.body.id;
+    const t = typeof id === 'number' && Number.isInteger(id) ? (await c.town.tags.live(c.sec)).find((x) => x.id === id) : undefined;
+    if (!t) return refuse(404, 'Taggen finns inte.');
+    await c.town.tags.wipe(t.id);
+    await c.store.addLog(entry(c, 'tag', t.pid, t.name, tagWords(t.parts)));
+    return done();
+}
+
 /** ?run=<id>: one kept run, with its curves. For admins alone, as everything about load tests. */
 async function loads(c: Ctx): Promise<Response> {
     if (c.me.role !== 'admin') return NOT_YOURS();
@@ -204,7 +218,7 @@ const load = (what: LoadAct) => async (c: Ctx): Promise<Response> => {
 };
 
 const GET: Record<string, (c: Ctx) => Promise<Response>> = { '': overview, '/players': search, '/server': server, '/load': loads };
-const POST: Record<string, (c: Ctx) => Promise<Response>> = { '/ban': ban, '/unban': unban, '/rename': rename, '/role': role, '/note': takeDown, '/load/start': load('start'), '/load/stop': load('stop'), '/load/keep': load('keep'), '/load/forget': load('forget') };
+const POST: Record<string, (c: Ctx) => Promise<Response>> = { '/ban': ban, '/unban': unban, '/rename': rename, '/role': role, '/note': takeDown, '/tag': wipeTag, '/load/start': load('start'), '/load/stop': load('stop'), '/load/keep': load('keep'), '/load/forget': load('forget') };
 
 /** Who of the staff a request comes from, by its session cookie, or the refusal: the same rule for
  *  /api/admin and /api/photos. `sec`: now, unix s. */

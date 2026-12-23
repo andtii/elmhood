@@ -147,6 +147,8 @@ import { shine, toggleFlashlight } from '../flashlight/state.ts';
 import { sledding, sledTick } from '../sledding/state.ts';
 import { goingDown, onHill, ON_AFTER, sitDown, sledStep, slopeAt, stopped } from '../sledding/sled.ts';
 import { linbana, linbanaUi, towersOf } from '../paradis/state.ts';
+import { graffiti, openWall } from '../graffiti/state.ts';
+import { atWall } from '../graffiti/wall.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
 import { flyg, flygPress } from '../flyg/state.ts';
 import { atPortal as atFlyg, inPortal as inFlyg } from '../flyg/portal.ts';
@@ -737,6 +739,7 @@ export const Player = component((ctx) => {
             else if (fjall.prompt && !inRound) fjallPress.pressed = true; // the portal to Paradisfjället (paradis/)
             else if (linbana.prompt && !inRound) linbana.pressed = true; // the chairlift at Paradisbacken's foot (paradis/)
             else if (linbana.ride) { /* in the chair: what hangs on it stays there until the top */ }
+            else if (graffiti.prompt && free) openWall(); // the graffiti wall by the skatepark (graffiti/)
             else if (tameUi.prompt && free) tamePress.pressed = true; // a twig for a moose (wildlife/tame.ts)
             else if (!boardKey(b)) bikeKey(b);
             lookIn = 0;
@@ -780,6 +783,9 @@ export const Player = component((ctx) => {
             const bp = linbana.ride ? '' : boardPromptAt(b), alt = sk.carrying && !linbana.ride;
             if (boardUi.prompt !== bp) boardUi.prompt = bp;
             if (boardUi.alt !== alt) boardUi.alt = alt;
+            // before the graffiti wall, when nothing else is offered (graffiti/)
+            const wall = fp && !bp && !p && !cp && !hands.held && !sitting.seat && atWall(c.x, c.z);
+            if (graffiti.prompt !== wall) graffiti.prompt = wall;
             // a trampoline beside us, when nothing else is offered here; on one, the way down (trampoline/)
             const tp = tramp.on ? 'off' : !bp && !p && !lp && !fat && !fly && !g && !inRound && !travel.target && !hands.held && afoot() && !linbana.ride && !onTrain() && !aboardOf() && !vehicleUi.main && !rideUi.main && !sitting.seat && tramp.near(b.curr) ? 'on' : '';
             if (trampUi.prompt !== tp) trampUi.prompt = tp;

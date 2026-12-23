@@ -1,9 +1,9 @@
 // Dots on the planned wishes (Planeras in Idéverkstan, AGENTS.md section 41): "I want this too". One
 // per account and wish; guests see them only. Kept by the Worker in D1 (deploy/cloudflare/src/
 // dots.ts) and in dev in a file (vite.config.ts `devAccounts`). Pure but for its store, tested.
-import { jsonReply, notOurs } from './api.ts';
-import { bannedText, cookieValue, isBanned, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
-import { sha256Hex } from './jointoken.ts';
+import { jsonReply } from './api.ts';
+import { isBanned, type PlayerStore } from './accounts.ts';
+import { bodyOf, BROKEN, memberOf, whoAsks } from './member.ts';
 
 export const DOTS_PATH = '/api/dots';
 /** A dot is forgotten after this long (s): by then the wish is built or nobody will. */
@@ -34,26 +34,21 @@ const json: (body: DotsReply | { error: string; code?: 'guest' | 'signin' }, sta
 /** The whole of GET and POST /api/dots. `now` in ms. */
 export async function handleDots(req: Request, players: PlayerStore, store: DotStore, cfg: DotsConfig, now = Date.now()): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'Fel metod.' }, 405);
-    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
-    const hash = secret ? await sha256Hex(secret) : '';
-    const p = secret ? await players.bySession(hash) : null;
-    const can = p?.kind === 'account' && !isBanned(p, Math.floor(now / 1000));
+    const sec = Math.floor(now / 1000);
     if (req.method === 'POST') {
-        const bad = notOurs(req);
-        if (bad) return bad;
-        if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.', code: 'signin' }, 401);
-        if (p.kind !== 'account') return json({ error: 'Skapa ett konto för att sätta prickar.', code: 'guest' }, 403);
-        if (!can) return json({ error: bannedText(p, cfg.contact) }, 403);
-        const raw = await req.text();
-        if (raw.length > 200) return json({ error: 'För stor.' }, 413);
-        let b: DotRequest;
-        try { b = JSON.parse(raw) as DotRequest; } catch { return json({ error: 'Trasig förfrågan.' }, 400); }
-        if (!b || typeof b !== 'object' || !Number.isInteger(b.wish) || typeof b.on !== 'boolean') return json({ error: 'Trasig förfrågan.' }, 400);
-        if (cfg.allow && !(await cfg.allow(hash))) return json({ error: 'För många ändringar. Vänta en stund.' }, 429);
-        if (!b.on) await store.remove(p.pid, b.wish);
-        else if ((await cfg.planned()).includes(b.wish)) await store.put(p.pid, b.wish, Math.floor(now / 1000));
+        const m = await memberOf(req, players, 'Skapa ett konto för att sätta prickar.', sec, cfg.contact);
+        if (m instanceof Response) return m;
+        const b = await bodyOf<DotRequest>(req, 200);
+        if (b instanceof Response) return b;
+        const { wish, on } = b;
+        if (typeof wish !== 'number' || !Number.isInteger(wish) || typeof on !== 'boolean') return BROKEN();
+        if (cfg.allow && !(await cfg.allow(m.hash))) return json({ error: 'För många ändringar. Vänta en stund.' }, 429);
+        if (!on) await store.remove(m.p.pid, wish);
+        else if ((await cfg.planned()).includes(wish)) await store.put(m.p.pid, wish, sec);
         else return json({ error: 'Den önskan sitter inte på tavlan längre.' }, 409);
     }
+    const { p } = await whoAsks(req, players);
+    const can = p?.kind === 'account' && !isBanned(p, sec);
     return json({ counts: await store.counts(), mine: can ? await store.mine(p!.pid) : [], can });
 }
 

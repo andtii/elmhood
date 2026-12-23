@@ -4,7 +4,7 @@
 import { signal } from 'sigx';
 import { typingIn } from './typing.ts';
 
-export type PanelId = '' | 'trains' | 'buses' | 'lekar' | 'chat' | 'radio' | 'music' | 'menu' | 'help' | 'account' | 'friends' | 'report' | 'board' | 'aventyr';
+export type PanelId = '' | 'trains' | 'buses' | 'lekar' | 'chat' | 'radio' | 'music' | 'menu' | 'help' | 'account' | 'friends' | 'report' | 'board' | 'aventyr' | 'graffiti';
 
 export const panels = signal({ open: '' as PanelId });
 

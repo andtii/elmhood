@@ -3,7 +3,7 @@
 // SECTIONS, and what it shows in Admin.tsx.
 import type { IconName } from './icons.tsx';
 
-export type Page = 'home' | 'online' | 'search' | 'banned' | 'reports' | 'notes' | 'server' | 'load' | 'dev' | 'epics' | 'pulls' | 'staff' | 'log';
+export type Page = 'home' | 'online' | 'search' | 'banned' | 'reports' | 'notes' | 'tags' | 'server' | 'load' | 'dev' | 'epics' | 'pulls' | 'staff' | 'log';
 /** `admin`: only admins have it */
 export const PAGES: Record<Page, { title: string; hash: string; admin?: true }> = {
     home: { title: 'Översikt', hash: '#oversikt' },
@@ -12,6 +12,7 @@ export const PAGES: Record<Page, { title: string; hash: string; admin?: true }> 
     banned: { title: 'Avstängda', hash: '#avstangda' },
     reports: { title: 'Anmälningar', hash: '#anmalningar' },
     notes: { title: 'Lappar', hash: '#lappar' },
+    tags: { title: 'Taggar', hash: '#taggar' },
     server: { title: 'Läget nu', hash: '#servern' },
     load: { title: 'Belastningstest', hash: '#belastningstest', admin: true },
     // #dev and #dev/12 are in mails already sent: they stay
@@ -26,7 +27,7 @@ export type Section = { id: string; title: string; icon: IconName; pages: Page[]
 const SECTIONS: Section[] = [
     { id: 'home', title: 'Översikt', icon: 'home', pages: ['home'] },
     { id: 'players', title: 'Spelare', icon: 'people', pages: ['online', 'search', 'banned'] },
-    { id: 'order', title: 'Ordning', icon: 'flag', pages: ['reports', 'notes'] },
+    { id: 'order', title: 'Ordning', icon: 'flag', pages: ['reports', 'notes', 'tags'] },
     { id: 'server', title: 'Servern', icon: 'server', pages: ['server', 'load'] },
     { id: 'dev', title: 'Dev', icon: 'board', pages: ['dev', 'epics', 'pulls'] },
     { id: 'team', title: 'Team', icon: 'shield', pages: ['staff', 'log'] },

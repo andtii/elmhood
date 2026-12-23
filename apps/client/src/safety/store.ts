@@ -25,7 +25,7 @@ export const safety = signal({
     /** this device's blocks and mutes */
     kept: saved() as Kept[],
     /** the player the report form is about */
-    report: null as { pid: string; name: string } | null,
+    report: null as { pid: string; name: string; about?: ReportAbout } | null,
     /** how the last report went */
     note: '',
     busy: false,
@@ -127,9 +127,11 @@ export function safetyOnClose() {
 }
 
 /** Opens the report form about a player (an account), or the account panel (a guest). */
-export function openReport(pid: string, name: string) {
+/** What the form is begun with, when it is about something of theirs (a tag on the graffiti wall). */
+export type ReportAbout = { reason: ReportReason; text: string };
+export function openReport(pid: string, name: string, about?: ReportAbout) {
     if (stopGuest('report') || !isAccount() || !pid) return;
-    safety.report = { pid, name };
+    safety.report = { pid, name, about };
     safety.note = '';
     openPanel('report');
 }

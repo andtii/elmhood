@@ -4,10 +4,11 @@
 // (packages/protocol/src/admin.ts); here it only decides which buttons there are.
 // The menu is Menu.tsx, the pages and their addresses pages.ts, the colours theme.ts and admin.css.
 import { component } from 'sigx';
-import { REPORTS_ADMIN_PATH, type AdminPlayer, type AdminView, type Note, type ReportShown } from '@elmhood/protocol';
+import { REPORTS_ADMIN_PATH, type AdminPlayer, type AdminView, type Note, type ReportShown, type Tag } from '@elmhood/protocol';
 import { poll } from '../net/poll.ts';
 import { act, call, get, passkeySignIn } from './api.ts';
 import { Develop } from '../develop/Develop.tsx';
+import { TagPicture } from '../graffiti/TagPicture.tsx';
 import { Gate } from './Gate.tsx';
 import { head } from './Head.tsx';
 import { Load } from './Load.tsx';
@@ -134,18 +135,25 @@ export const Admin = component((ctx) => {
         );
     };
 
-    const notes = (list: Note[]) => list.length ? (
+    /** What players have put up, a card each with whose it is, when, and taking it away (in two presses: `ui.taking`). */
+    const putUp = (list: { id: string; by: string; at: number; shows: unknown; take: string; what: string; go: () => unknown }[], none: string) => list.length ? (
         <ul class="ad-grid notes">{list.map((n) => (
             <li class="ad-card ad-lapp" key={n.id}>
-                <b>{n.author}</b><small>{when(n.at)}</small><p class="ad-text">{n.text}</p>
+                <b>{n.by}</b><small>{when(n.at)}</small>{n.shows}
                 <div class="ad-row">
                     {ui.taking === n.id
-                        ? <><button class="ad-btn red" disabled={ui.busy} onClick={() => tell('/note', { id: n.id }, 'Lappen är borta.')}>Ta ner för gott</button><button class="ad-btn" onClick={() => { ui.taking = ''; }}>Avbryt</button></>
-                        : <button class="ad-btn" aria-label={`Ta ner lappen av ${n.author}`} onClick={() => { ui.taking = n.id; }}>Ta ner</button>}
+                        ? <><button class="ad-btn red" disabled={ui.busy} onClick={n.go}>{n.take} för gott</button><button class="ad-btn" onClick={() => { ui.taking = ''; }}>Avbryt</button></>
+                        : <button class="ad-btn" aria-label={`${n.take} ${n.what} av ${n.by}`} onClick={() => { ui.taking = n.id; }}>{n.take}</button>}
                 </div>
             </li>
         ))}</ul>
-    ) : <section class="ad-card"><p class="ad-none">Inga lappar.</p></section>;
+    ) : <section class="ad-card"><p class="ad-none">{none}</p></section>;
+    const notes = (list: Note[]) => putUp(list.map((n) => ({
+        id: n.id, by: n.author, at: n.at, shows: <p class="ad-text">{n.text}</p>, take: 'Ta ner', what: 'lappen', go: () => tell('/note', { id: n.id }, 'Lappen är borta.'),
+    })), 'Inga lappar.');
+    const tags = (list: Tag[]) => putUp(list.map((t) => ({
+        id: `tag-${t.id}`, by: t.name, at: t.at * 1000, shows: <TagPicture cls="ad-tagg" parts={t.parts} />, take: 'Sudda', what: 'taggen', go: () => tell('/tag', { id: t.id }, 'Taggen är borta.'),
+    })), 'Inga taggar.');
 
     const online = (v: AdminView) => {
         const on = v.online, guests = on?.filter((p) => kindOf(p) === 'gäst').length ?? 0;
@@ -168,6 +176,7 @@ export const Admin = component((ctx) => {
                 <p class="ad-sub-text ad-foot-text">En moderator stänger av i högst sju dygn. Bara en admin stänger av för gott, och kan ändra en avstängning som någon annan har gjort.</p></>;
             case 'reports': return <>{top('Det spelare har anmält, det nyaste först. Sparas i ett år.')}{messages()}{ui.reportsError && <p class="ad-error" role="alert">{ui.reportsError}</p>}{ui.reportsCame ? reports(ui.reports, find) : !ui.reportsError && <p class="ad-none">Hämtar …</p>}</>;
             case 'notes': return <>{top(`${v.notes.length} ${v.notes.length === 1 ? 'lapp' : 'lappar'} sitter uppe på Idéväggen`)}{messages()}{notes(v.notes)}</>;
+            case 'tags': return <>{top(`${(v.tags ?? []).length} ${v.tags?.length === 1 ? 'tagg' : 'taggar'} på graffitiväggen. Var och en är borta efter en vecka.`)}{messages()}{tags(v.tags ?? [])}</>;
             case 'server': return <Server admin={admin()} />;
             case 'load': return <>{top('Låt testspelare gå runt i stan och se vad servern klarar', false)}{messages()}<Load online={v.online ?? []} busy={ui.busy} send={(path, body, said) => work(() => send(path, body, said))} lost={lost} /></>;
             // (one component for the three, so a card opened or a filter set stays between them)
@@ -177,7 +186,7 @@ export const Admin = component((ctx) => {
                 return <>{top(`${staff.length} ${staff.length === 1 ? 'person' : 'personer'} håller ordning i stan`, false)}{messages()}
                     <div class="ad-grid wide top">{table('staff', staff, 'Ingen.')}
                         <div class="ad-stack">
-                            <section class="ad-card"><h2>En moderator kan</h2><ul class="ad-lines"><li>Stänga av i högst sju dygn</li><li>Ta bort namn</li><li>Ta ner lappar</li></ul></section>
+                            <section class="ad-card"><h2>En moderator kan</h2><ul class="ad-lines"><li>Stänga av i högst sju dygn</li><li>Ta bort namn</li><li>Ta ner lappar och sudda taggar</li></ul></section>
                             <section class="ad-card"><h2>En admin kan också</h2><ul class="ad-lines"><li>Stänga av för gott</li><li>Ge och ta bort roller</li><li>Se loggen, köra test och använda Dev</li></ul></section>
                         </div>
                     </div>
@@ -194,7 +203,7 @@ export const Admin = component((ctx) => {
     return () => {
         const v = ui.view;
         if (!v) return <Gate title="Ordning i stan" who="För moderatorer och admins." state={{ gate: ui.gate, text: ui.gateText }} load={load} />;
-        const counts: Counts = { online: v.online?.length, banned: v.banned.length, reports: newReports(ui.reports).length, notes: v.notes.length };
+        const counts: Counts = { online: v.online?.length, banned: v.banned.length, reports: newReports(ui.reports).length, notes: v.notes.length, tags: v.tags?.length };
         return (
             <div class="ad-app">
                 <Menu page={ui.page} me={v.me} owner={!!v.staff?.some((p) => p.pid === v.me.pid && p.owner)} counts={counts} />

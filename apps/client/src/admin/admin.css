@@ -255,6 +255,7 @@ h2 + .ad-facts { margin-top: 10px; }
 .ad-lapp { display: flex; flex-direction: column; }
 .ad-lapp small { color: var(--mut); }
 .ad-lapp .ad-text { flex: 1; margin: 10px 0 16px; }
+.ad-tagg { width: 110px; margin: 10px 0 16px; border-radius: 10px; background: #b3b1aa; }
 
 /* Before one is let in, and showing the passkey once more */
 .ad-gate { max-width: 480px; min-height: 100dvh; margin: 0 auto; padding: 18vh 16px 48px; display: grid; align-content: start; justify-items: start; gap: 16px; }

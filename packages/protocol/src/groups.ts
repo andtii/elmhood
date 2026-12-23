@@ -6,9 +6,9 @@
 // Lines are told live through the game server: after writing, the page sends `notice {kind:
 // 'group', game: <group id>}`, and the server passes it to the members online that the writer's
 // pass names (friends.ts `PassGroup`); they ask here again. A forged notice shows nothing.
-import { jsonReply, notOurs } from './api.ts';
-import { cookieValue, isBanned, bannedText, SESSION_COOKIE, type PlayerStore } from './accounts.ts';
-import { sha256Hex } from './jointoken.ts';
+import { jsonReply } from './api.ts';
+import type { PlayerStore } from './accounts.ts';
+import { memberOf } from './member.ts';
 import { checkName, type Blocklist } from './names.ts';
 import { cleanChat, CHAT_MAX_TEXT } from './chat.ts';
 import { friendsReply, type FriendStore, type PassGroup, type Person } from './friends.ts';
@@ -137,17 +137,10 @@ async function act(groups: GroupStore, friends: FriendStore, me: string, r: Grou
  */
 export async function handleGroups(req: Request, players: PlayerStore, groups: GroupStore, friends: FriendStore, cfg: GroupsConfig, now = Date.now()): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'Fel metod.' }, 405);
-    if (req.method === 'POST') {
-        const bad = notOurs(req);
-        if (bad) return bad;
-    }
     const sec = Math.floor(now / 1000);
-    const secret = cookieValue(req.headers.get('cookie'), SESSION_COOKIE);
-    const hash = secret ? await sha256Hex(secret) : '';
-    const p = secret ? await players.bySession(hash) : null;
-    if (!p) return json({ error: 'Inte inloggad. Ladda om sidan.', code: 'signin' }, 401);
-    if (p.kind !== 'account') return json({ error: 'Skapa ett konto för att ha grupper.', code: 'guest' }, 403);
-    if (isBanned(p, sec)) return json({ error: bannedText(p, cfg.contact) }, 403);
+    const m = await memberOf(req, players, 'Skapa ett konto för att ha grupper.', sec, cfg.contact);
+    if (m instanceof Response) return m;
+    const { p, hash } = m;
     const reply: GroupsReply = { groups: [] };
     let read = NaN, after = 0;
     if (req.method === 'POST') {
