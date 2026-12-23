@@ -2,7 +2,7 @@
 // from "Spela" (before it: minus), how long the page stood still for it, how long its two shaders are, and what it is. The
 // browser is new each time, so it has none from before. On Windows (Direct3D) one takes seconds.
 //
-//   node tools/scripts/programs.ts --url http://127.0.0.1:4173 [--query "date=2026-06-21&time=12"] [--seconds 45]
+//   node tools/scripts/programs.ts --url http://localhost:4173 [--query "date=2026-06-21&time=12"] [--seconds 45]
 //        [--title 4] (s on the title screen first) [--channel msedge] [--chromium <path>] [--software] [--headed] [--long]
 //
 // `ready` is empty where the browser can't tell (software graphics). Serve a build: the dev server's page is another.
@@ -13,7 +13,7 @@ import { flag, opt } from './args.ts';
 type Program = { n: number; asked: number; ready: number; drawn: number; block: number; type: string; name: string; v: number; f: number; loops: number; tex: number; defs: string };
 
 const { chromium } = await import('playwright-core'), wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const query = opt('query'), url = `${opt('url') ?? 'http://127.0.0.1:4173'}/?probe=1${query ? `&${query}` : ''}`, seconds = Number(opt('seconds') ?? 45);
+const query = opt('query'), url = `${opt('url') ?? 'http://localhost:4173'}/?probe=1${query ? `&${query}` : ''}`, seconds = Number(opt('seconds') ?? 45);
 const browser = await chromium.launch({
     headless: !flag('headed'), channel: opt('channel'), executablePath: opt('chromium'),
     args: flag('software') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [],
@@ -25,6 +25,8 @@ await page.locator('.join input').first().waitFor();
 await wait(Number(opt('title') ?? 4) * 1000);
 await page.locator('.join input').first().fill('Alva');
 const from = await page.evaluate(`(() => { const t = performance.now(); document.querySelector('.join button[type=submit]').click(); return t; })()`) as number;
+// (somebody new picks their clothes first)
+void page.getByRole('button', { name: 'Gå ut i byn' }).click({ timeout: 15_000 }).catch(() => {});
 const shown: Record<number, string> = {}, end = Date.now() + seconds * 1000;
 while (Date.now() < end) {
     const s = await page.evaluate('[performance.now(), window.__elmhood?.state?.().tilesLoaded ?? 0]').catch(() => null) as [number, number] | null;

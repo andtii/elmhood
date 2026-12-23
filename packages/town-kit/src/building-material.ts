@@ -131,7 +131,7 @@ vec3 fWallCol = vec3(0.5);
 // Draws a window. p: local coords (x centred on the window, y above its floor).
 // r = (halfWidth, sill, top). mull: 0 none, 1 vertical, 2 cross (sprojs), 3 lead grid, 4 mullions every ~1.5 m.
 void fWindow(vec2 p, vec3 r, float arch, float frame, float casing, vec3 frameCol, vec3 casingCol,
-             float mull, float px, float fine, float rnd, inout vec3 col, inout float glass) {
+             float mull, float px, float rnd, inout vec3 col, inout float glass) {
   float d = fSdf(p, r, arch);
   if (d > casing + 2.0 * px) return;
   float inCasing = casing > 0.0 ? clamp((casing - d) / px + 0.5, 0.0, 1.0) : 0.0;
@@ -291,7 +291,8 @@ float fRough = -1.0;
     bool lying = fKind == 1.0;
 
     // ---- cladding
-    if (fStyle == 14.0) col = fBricks(wall, u, v, fw, seed, 0.0);
+    bool brick = fStyle == 14.0; // (laid below, in one place)
+    if (brick) {}
     else if (fStyle == 15.0) col = fPanels(wall, u, v, Lw, max(doorU, 0.1), fw, seed);
     else if (wood && lying) {
       // lying boards (fasspont): narrow courses, each with a thin shadow under the one above
@@ -322,16 +323,15 @@ float fRough = -1.0;
       fLean.x = fRaised(t, 0.0, 0.13, 0.035, fw.x) * 0.9 * fNear;
     } else {
       // brown to yellow: brick; near white: plaster, unless it was seen to be brick
-      bool brick = fStyle < 15.5 && (laid || (masonry ? wall.r > BRICK_RED * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12));
-      if (brick && (!gable || masonry)) {
-        col = fBricks(wall, u, v, fw, seed, laid ? smoothstep(0.15, 0.4, luma) : 0.0);
-      } else {
+      brick = fStyle < 15.5 && (laid || (masonry ? wall.r > BRICK_RED * wall.g : wall.r > 1.6 * wall.g && wall.r > 0.12)) && (!gable || masonry);
+      if (!brick) {
         // clouded, and in faint streaks where the rain runs down; near by the grain is seen in the shade too, where no light tells it
         col *= 0.945 + 0.12 * fNoise(vec2(u, v) * 1.1) - 0.05 * smoothstep(0.42, 0.95, fNoise(vec2(u * 4.3, v * 0.32 + seed * 40.0)));
         if (fNear > 0.0) col *= 1.0 + 0.12 * (fNoise(mat2(0.8, 0.6, -0.6, 0.8) * vec2(u, v) * 62.0) - 0.5) * fNear;
         if (fNear > 0.0) fLean = (fLumps(vec2(u, v) * 62.0) * 0.085 + fLumps(vec2(u, v) * 2.3) * 0.02) * fNear; // render: a rough coat, not quite even
       }
     }
+    if (brick) col = fBricks(wall, u, v, fw, seed, laid && fStyle != 14.0 ? smoothstep(0.15, 0.4, luma) : 0.0);
     // weathering: grime towards the ground, shade under the eaves
     if (!gable) col *= mix(0.82, 1.0, smoothstep(-0.2, 1.6, v)) * mix(0.82, 1.0, smoothstep(0.0, 0.5, top - v));
 
@@ -395,6 +395,12 @@ float fRough = -1.0;
     }
     // in brick and render a good way in, between boards and casings less, in sheet metal hardly
     fDeep *= fStyle == 4.0 ? 0.04 : fStyle == 5.0 ? 0.22 : casing > 0.0 && fStyle == 1.0 || fStyle > 6.5 ? 0.05 : 0.11;
+    // The window at this pixel, if there is one: the branches below say which, and it is drawn once, after them. (Direct3D copies a
+    // function in wherever it is called: with a call in each branch this shader took it over 6 s to compile.)
+    bool wDraw = false, wDoor = false, wPane = false; // wDoor: a door is here too, over it; wPane: a wall's own window, that fades far away
+    vec2 wAt = vec2(0.0);
+    vec3 wHole = vec3(0.0), wDoorHole = vec3(0.0), wFrameCol = frameCol, wCasingCol = casingCol, wJambCol = vec3(0.0), wBefore = vec3(0.0);
+    float wArch = 0.0, wFrame = frame, wCasing = casing, wMull = mull, wRnd = 0.0, wJamb = 0.0, wStep = 0.0;
     if (boardsOnly) {
       // hand-modelled walls: cladding + weathering only, windows/doors/trim are real geometry
     } else if (gable) {
@@ -403,8 +409,7 @@ float fRough = -1.0;
       if (fStyle == 1.0 && H > 2.3 && (Lw * 0.5) * (1.0 - 1.75 / H) > 0.6) {
         float wv = H > 3.2 ? 1.0 : 0.85;
         fHomes = 1.0;
-        fWindow(vec2(u - Lw * 0.5, gy), vec3(0.38, 0.55, 0.55 + wv), 0.0, frame, casing, frameCol, casingCol,
-                1.0, px, fine, fH1(seed * 17.0), col, fGlass);
+        wDraw = true; wAt = vec2(u - Lw * 0.5, gy); wHole = vec3(0.38, 0.55, 0.55 + wv); wMull = 1.0; wRnd = fH1(seed * 17.0);
       }
     } else {
       // corner boards and plinth
@@ -452,12 +457,10 @@ float fRough = -1.0;
           col = mix(col, signCol, band);
           if (doorBay) {
             float dwh = min(dw * 0.5, sh);
-            float rest = sh - dwh;
-            fWindow(vec2(bx, v), vec3(sh, 0.4, stop), 0.0, 0.06, 0.0, vec3(0.04), vec3(0.0), 4.0, px, fine, fH2(vec2(bi, 3.0) + seed), col, fGlass);
-            fWindow(vec2(bx, v), vec3(dwh, 0.0, min(dh, stop)), 0.0, 0.06, 0.0, vec3(0.04), vec3(0.0), 1.0, px, fine, 0.2, col, fGlass);
-          } else if (sh > 0.4 && fH2(vec2(bi, edgeSeed)) < 0.85) {
-            fWindow(vec2(bx, v), vec3(sh, 0.4, stop), 0.0, 0.06, 0.0, vec3(0.04), vec3(0.0), 4.0, px, fine, fH2(vec2(bi, 3.0) + seed), col, fGlass);
-          }
+            wDraw = wDoor = true;
+            wDoorHole = vec3(dwh, 0.0, min(dh, stop));
+          } else wDraw = sh > 0.4 && fH2(vec2(bi, edgeSeed)) < 0.85;
+          wAt = vec2(bx, v); wHole = vec3(sh, 0.4, stop); wFrame = 0.06; wCasing = 0.0; wFrameCol = vec3(0.04); wCasingCol = vec3(0.0); wMull = 4.0; wRnd = fH2(vec2(bi, 3.0) + seed);
         } else if (doorBay && lvl < 0.5) {
           float dwh = min(dw * 0.5, bay * 0.5 - 0.2);
           float dtop = min(dy + dh, top - 0.2);
@@ -500,12 +503,14 @@ float fRough = -1.0;
           fLean *= 1.0 - max(inFr, inDoor);
           fLean += leafLean * inDoor * fNear;
           col *= 1.0 - 0.45 * shaded * inDoor;
-          if (dGlazed > 0.5) { fDeep = deep; fWindow(vec2(bx, v), vec3(dwh, dy, dtop), 0.0, 0.07, 0.0, dCol, vec3(0.0), 1.0, px, fine, 0.15, col, fGlass); }
-          else if (fStyle == 1.0 && dwh > 0.4)
-            fWindow(at, vec3(dwh - 0.16, dy + 1.25, dtop - 0.18), 0.0, 0.04, 0.0, dcol, vec3(0.0), 0.0, px, fine, 0.1, col, fGlass);
-          if (jamb > 0.0 && dGlazed < 0.5) { col = mix(col, (casing > 0.0 || fStyle == 1.0 ? frCol : fWallCol) * 0.62, jamb); fLean *= 1.0 - jamb; fGlass *= 1.0 - jamb; }
+          wCasing = 0.0; wCasingCol = vec3(0.0);
+          if (dGlazed > 0.5) { fDeep = deep; wDraw = true; wAt = vec2(bx, v); wHole = vec3(dwh, dy, dtop); wFrame = 0.07; wFrameCol = dCol; wMull = 1.0; wRnd = 0.15; }
+          else {
+            if (fStyle == 1.0 && dwh > 0.4) { wDraw = true; wAt = at; wHole = vec3(dwh - 0.16, dy + 1.25, dtop - 0.18); wFrame = 0.04; wFrameCol = dcol; wMull = 0.0; wRnd = 0.1; }
+            wJamb = jamb; wJambCol = (casing > 0.0 || fStyle == 1.0 ? frCol : fWallCol) * 0.62;
+          }
           // a step / canopy line above the door on apartments
-          if (fStyle == 2.0 || fStyle == 6.0) col = mix(col, vec3(0.1), fBox(v, dtop + 0.1, dtop + 0.22, fw.y) * fBox(abs(bx), -1.0, dwh + 0.5, fw.x));
+          if (fStyle == 2.0 || fStyle == 6.0) wStep = fBox(v, dtop + 0.1, dtop + 0.22, fw.y) * fBox(abs(bx), -1.0, dwh + 0.5, fw.x);
         } else if (hw > 0.22 && v < top - 0.3 && lvl >= 0.0 && (fStyle == 4.0 || fStyle == 5.0 ? lvl < 0.5 : true)) {
           float r = colWise ? fH2(vec2(bi, edgeSeed * 7.0)) : fH2(vec2(bi + lvl * 31.0, edgeSeed * 7.0));
           // houses: never leave a whole short wall blank
@@ -523,17 +528,22 @@ float fRough = -1.0;
                 col = mix(col, fStyle == 1.0 ? trim * 0.92 : vec3(0.22, 0.23, 0.24), sx * fBox(vy, sy - 0.06, sy + 0.005, fw.y));
                 col *= 1.0 - 0.25 * sx * fBox(vy, sy - 0.2, sy - 0.06, fw.y) * smoothstep(sy - 0.2, sy - 0.06, vy);
               }
-              vec3 before = col;
-              fWindow(vec2(bx, vy), vec3(hw, wy0, wy1), arch, frame, casing, frameCol, casingCol, mull, px, fine,
-                      fH2(vec2(bi * 1.7 + lvl, edgeSeed + seed)), col, fGlass);
-              // far away: fade window detail into a flat dark tint (avoids shimmering)
-              float rect = fBox(bx, -hw, hw, fw.x) * fBox(vy, wy0, wy1, fw.y);
-              col = mix(mix(before, vec3(0.05), rect * 0.75), col, wfade);
+              wDraw = wPane = true; wBefore = col;
+              wAt = vec2(bx, vy); wHole = vec3(hw, wy0, wy1); wArch = arch; wMull = mull; wRnd = fH2(vec2(bi * 1.7 + lvl, edgeSeed + seed));
             }
           }
         }
       }
     }
+    if (wDraw) fWindow(wAt, wHole, wArch, wFrame, wCasing, wFrameCol, wCasingCol, wMull, px, wRnd, col, fGlass);
+    if (wDoor) fWindow(wAt, wDoorHole, 0.0, 0.06, 0.0, vec3(0.04), vec3(0.0), 1.0, px, 0.2, col, fGlass);
+    if (wPane) {
+      // far away: fade window detail into a flat dark tint (avoids shimmering)
+      float rect = fBox(wAt.x, -wHole.x, wHole.x, fw.x) * fBox(wAt.y, wHole.y, wHole.z, fw.y);
+      col = mix(mix(wBefore, vec3(0.05), rect * 0.75), col, wfade);
+    }
+    if (wJamb > 0.0) { col = mix(col, wJambCol, wJamb); fLean *= 1.0 - wJamb; fGlass *= 1.0 - wJamb; }
+    if (wStep > 0.0) col = mix(col, vec3(0.1), wStep);
     diffuseColor.rgb = col;
     fRough = mix(metal ? 0.6 : 0.82, 0.08, fGlass);
   } else {
