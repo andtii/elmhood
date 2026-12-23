@@ -39,3 +39,48 @@ The pool's own model is fetched when somebody comes within 60 m, and let go at 9
 ## Bathing places
 
 `apps/client/src/swim/places.ts`: where there is a jetty to jump from, with a mark on the map.
+
+## A swim out from Bökhult (#871)
+
+### 1 · Push, glide and breathe
+
+```
+  jetty       header             pull   breathe     glide
+  ======  ↘  o–––       ∴        \o/      o_        ––o––
+  ~~~~~~~~~~~~\~~~~~∴~~~~~~~∿~~~~~∿~~~~~∿~~~~~∿~~~~~~∿~~~~
+                ↘____↗      speed    /\___/\___/\___
+```
+
+Carry the speed off the boards into the lake. Weight pulls down, displacement pushes up and drag grows with the square of speed. A fast entry pushes deeper and throws more drops. The same wave that lifts the boat lifts the swimmer, including wash when the boat passes. Test for standing by the mean level so a passing crest cannot switch modes. The shallows slow the last steps most. Climbing out, drops fall from the figure.
+
+A stick starts a pull immediately. Letting go leaves a short glide and turning bends the path. At a gentle pace the hands sweep out together and the legs draw up and push. At speed the hands alternate, the feet flutter and the face rolls clear for air. Each page sees speed from movement and times the pulls by the shared clock. No extra messages.
+
+### 2 · One button, one breath
+
+```
+       Hoppa / Space / A                     air  ▰▰▰▰▱
+  ~~~~~↓~~~~~~~~~~~~~~~~~~~~~~~~~~~~↑~~~~~~~~~~~~~~~~~~~~~
+       ↘ hold to sink               ↑ second tap or empty
+         → release to level off →  ↗
+           look and swim up or down
+```
+
+Tap to dive beneath the surface. Keep holding to go deeper. After release, steer with the stick and look up or down to climb or descend. Stop to hover. Tap again for the surface. A 28 second breath gives plenty of time, then the swimmer rises gently, even with the button held. Air returns at the surface. A jump with no dive input always comes back up. Cold still brings you home after 12 seconds. Proposal for winter, pending agreement: offer the existing water skiing wetsuit at bathing places to opt into a longer swim. Keep the normal rule for falling in.
+
+### 3 · Follow the light back
+
+```
+  shore     reeds    lily pads       boat
+    \        |||      (___)       ___/___/
+  ~~~\~~~~~~~|||~~~~~~~~|~~~~~~~∿~~~~∿~~~~~~∿~~~~~~~~~~~
+      \____  |||        |   o    /  /   /  /   perch
+   1.5 m   \___________/    °   /  /  ><›  ><›
+   2.5 m at 40 m       \_____     /   o
+    6 m at 65 m              \_____====___oo___sand____
+```
+
+Leave the existing shelf and 40 m profile alone. Extend the bed smoothly out to 6 m, still within reach of land. This is invented bathymetry. Keep wave shelter capped separately. Both light ground and town meshes use lakeDepth. Check the boat route, piles, ice and nearest standing point against the new bed. Narrow waters keep their shallows.
+
+Once below, use scene fog and light, a handful of shafts, rising bubbles, muffled sound and the underside of the shared surface. Short olive visibility in the lake and clear blue in the hall. Only build a small patch near a diver. Draw sand, stones, drowned branches, reeds, stems and shy perch and pike there. No fish in the pool. Release the patch on surfacing. A possible search at each jetty is to spot a striped stone, a lost paddle and a sunken toy boat, with no prize or time pressure.
+
+The separate wave limit is agreed with the water session. The boat follows its sampled route at lake level. Ice safety and the 70 m limit look for shallow ground (WADE = 0.9 m), so changing only water already 2.5 m deep should leave both intact. Jetties measure posts down to the actual ground. Haganäs uses its own measured-in-room bottom and keeps the same hall contract.
