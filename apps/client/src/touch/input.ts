@@ -10,6 +10,7 @@ export const touch = {
     down: false,     // held: fly down
     run: false,      // toggled: run / fly fast
     /** one-shot presses, cleared by the player */
+    jumpPressed: false,
     flyPressed: false,
     viewPressed: false,
     grabPressed: false,  // pick up / throw

@@ -63,9 +63,11 @@ describe('in a lake', () => {
         const { b, s, run, seen, low } = lakeside(false, 28, 0.3);
         run(3);
         expect(s.on).toBe(true);
-        run(4, 0, 0, true);
+        run(2, 0, 0, true);
         expect(seen.has('swim-under')).toBe(true);
         expect(low()).toBeLessThan(-1.8);
+        expect(s.dive.down).toBe(true);
+        run(3, 0, 0, true);
         expect(b.curr.y).toBeCloseTo(-FLOAT, 1);
     });
 
@@ -123,4 +125,24 @@ it('a jetty has its own frame', () => {
     expect(upOn(JETTY, 12, 1.5, 0, -1)).not.toBeNull();
     expect(upOn(JETTY, 12, 1.5, 0, 1)).toBeNull();
     expect(upOn(JETTY, 12, 4, 0, -1)).toBeNull();
+});
+
+it('a winter suit keeps a swimmer warm through a full breath, then they rise unaided', () => {
+    const { s, b, run } = lakeside(true, 35, 0, 18);
+    s.suit = true;
+    run(3);
+    run(26, 0, 0, true);
+    expect(s.anim).toBe('swim-under');
+    expect(s.home).toBe(false);
+    run(6);
+    expect(s.anim).toBe('swim-float');
+    expect(b.curr.y).toBeCloseTo(-FLOAT, 1);
+});
+
+it('a cold swimmer surfaces to head home even with breath left', () => {
+    const { s, run } = lakeside(true, 35, 0, 18);
+    run(3);
+    run(11, 0, 0, true);
+    expect(s.home).toBe(true);
+    expect(s.dive.down).toBe(false);
 });

@@ -13,7 +13,7 @@ import { cleared, padded, padLevel, type Site } from './sites.ts';
 import { onHouse, type FarHouse, type Keep } from './houses.ts';
 import { onPlace, type Place } from './farms.ts';
 import type { Packed, Trimesh } from '../packed.ts';
-import { WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
+import { BASIN_AT, WIDE, setShore, shoreDistance, shoreGround } from '../water/lake.ts';
 import { withEnds, type Laid } from './roadEnds.ts';
 import { onRoad, pointsOf, roadMesh, withoutGaps, type FarRoad, type RoadMesh } from './roads.ts';
 import { crossingGround, levelCrossings } from './crossings.ts';
@@ -158,7 +158,7 @@ const SHORE_RGB = [0x86, 0x7a, 0x5e];
 export const shoreTint = (d: number) => (d >= 0 ? Math.max(0, 1 - d / 8) : Math.max(0, 1 + d / 6)) * 0.85;
 
 /** Pixels round a cell that its shores are worked out from (the lakes beside it count too). */
-export const LAKE_MARGIN = 6;
+export const LAKE_MARGIN = Math.ceil(BASIN_AT / PX) + 1;
 
 /** A cell's lakes: its mask (LAKE_N², 1: lake), the water's level by its pixels and those round them (NaN: none),
  *  and `at(x, z)`: how far (x, z) is from the nearest shore (d < 0: in the water) and the level there, or null

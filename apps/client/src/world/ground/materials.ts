@@ -157,7 +157,8 @@ const TERRAIN_FRAG = /* glsl */`
 // the lake's level, which the vertices carry with how near a lake they are (water/lake.ts setShore)
 const SHORE_FRAG = /* glsl */`
 if (vShore.y > 0.02) {
-    float above = vWy - vShore.x / vShore.y;
+    float lakeLevel = vShore.x / vShore.y;
+    float above = vWy - lakeLevel;
     float band = (1.0 - smoothstep(0.2, 0.45, above)) * smoothstep(0.2, 0.7, vShore.y);
     // pebbles: in each 0.3 m cell one round stone or none, of its own size and grey
     vec2 q = vWxz / 0.3, cell = floor(q), f = fract(q);
@@ -173,6 +174,19 @@ if (vShore.y > 0.02) {
     // bank is about 15 cm above the lake where the bed gives way to it.
     float lap = lapAt(vWxz);
     float wet = 1. - smoothstep(.02, .22, above + lap * .055 * uLakeWeather.y + .05 * (d.r - .5));
+    if (cameraPosition.y < lakeLevel && above < -0.15) {
+        // Silt collects in patches between low ridges of sand.
+        float silt = texture2D(uDetail, vWxz * 0.048).r;
+        float ripple = sin(vWxz.x * 17.0 + vWxz.y * 6.0 + 8.0 * silt + d.r);
+        float patchMask = smoothstep(0.38, 0.68, silt + 0.18 * (d.g - 0.5));
+        float submerged = smoothstep(0.15, 0.9, -above);
+        wet *= 1.0 - submerged;
+        stone *= mix(1.0, patchMask * patchMask * 0.46, submerged);
+        float nearBed = 1.0 - smoothstep(2.0, 7.0, distance(cameraPosition.xz, vWxz));
+        float ridges = nearBed * smoothstep(0.43, 0.58, silt);
+        sand *= 1.0 + submerged * (0.32 * nearBed + 0.065 * ridges * ripple - 0.16 * patchMask);
+        sand *= 1.0 - 0.48 * smoothstep(1.0, 6.0, -above);
+    }
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(sand, grey, stone) * (1.-.38*wet), band);
 }
 `;

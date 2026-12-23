@@ -4,7 +4,8 @@
 import { PLAYER_GRAVITY } from '@elmhood/protocol';
 import { FOOT, type PlayerBody } from '../physics/playerBody.ts';
 import { hopAt } from '../trampoline/bounce.ts';
-import { DEEP, DIVE_AT, DIVE_DOWN, DIVE_S, FLOAT, COLD_S, REACH, SWIM_FAST, buoyancy, swims, within, type SwimAnim } from './rules.ts';
+import { Dive } from './dive.ts';
+import { DEEP, COLD_S, REACH, SWIM_FAST, buoyancy, swims, within, type SwimAnim } from './rules.ts';
 
 type P = { x: number; y: number; z: number };
 /** What the swimmer asks of the world. */
@@ -24,7 +25,7 @@ export type Lake = {
     /** how much faster a jump from where one stands goes upwards (a springboard's tip) */
     spring?(x: number, y: number, z: number): number;
 };
-export type SwimIn = { vx: number; vz: number; dive: boolean };
+export type SwimIn = { vx: number; vz: number; dive: boolean; held?: boolean; pitch?: number };
 
 /** How often the shore is looked for (s), and how long one pushes at a jetty before climbing it (s), and the climb (s). */
 const LOOK = 0.5, PUSH = 0.25, CLIMB = 0.55;
@@ -37,7 +38,8 @@ export class Swimmer {
     far = false; home = false;
     /** how long in cold water (s) */
     chill = 0;
-    private under = 0;
+    readonly dive = new Dive();
+    suit = false;
     private shore: [number, number] | null = null; private lookIn = 0;
     private push = 0;
     private hop: { a: P; b: P; t: number } | null = null;
@@ -71,12 +73,12 @@ export class Swimmer {
     }
 
     private begin(v: number) {
-        this.on = true; this.air = ''; this.under = 0; this.lookIn = 0; this.push = 0; this.chill = 0; this.home = this.far = false; this.shore = null; this.hop = null;
+        this.on = true; this.air = ''; this.dive.reset(); this.lookIn = 0; this.push = 0; this.chill = 0; this.home = this.far = false; this.shore = null; this.hop = null;
         this.splash = Math.max(0.5, v);
     }
 
     /** Out of it at once (a jump on the map, flying). */
-    stop() { this.on = this.home = this.far = false; this.air = ''; this.under = this.chill = 0; this.hop = null; }
+    stop() { this.on = this.home = this.far = false; this.air = ''; this.dive.reset(); this.chill = 0; this.hop = null; }
 
     tick(b: PlayerBody, i: SwimIn, w: Lake, dt: number) {
         const { x, y, z } = b.curr;
@@ -91,9 +93,9 @@ export class Swimmer {
         }
         const l = w.level(x, z, y), g = w.ground(x, z, y);
         if (l == null || g == null || !swims(true, l - g, l - y)) { this.stop(); return; }
-        if (this.under <= 0 && this.freed(b, w)) return;
+        if (!this.dive.down && this.freed(b, w)) return;
         if ((this.lookIn -= dt) <= 0) { this.lookIn = LOOK; this.shore = w.shore(x, z, y); }
-        this.chill = w.cold(x, z, y) ? this.chill + dt : 0;
+        this.chill = !this.suit && w.cold(x, z, y) ? this.chill + dt : 0;
         if (this.chill > COLD_S && this.shore) this.home = true;
 
         let { vx, vz } = i;
@@ -105,13 +107,11 @@ export class Swimmer {
         this.far = !!this.shore && Math.hypot(x - this.shore[0], z - this.shore[1]) >= REACH - 1 && (wx !== vx || wz !== vz);
         this.moving = Math.hypot(wx, wz) > 0.2;
 
-        if (i.dive && this.under <= 0 && l - g > DIVE_AT && !this.home) this.under = DIVE_S;
-        const down = this.under > 0;
-        this.under = Math.max(0, this.under - dt);
-        const target = down ? Math.max(g + 0.1, l - DIVE_DOWN) : l - FLOAT;
+        const v = Math.hypot(wx, wz);
+        const target = l - this.dive.step(l - g, l - y, i.dive, !!i.held, i.pitch ?? 0, v, this.home, dt);
 
         // up against a jetty: up on it
-        const v = Math.hypot(wx, wz), deck = this.moving && !down ? w.deck(x, z, wx / v, wz / v, y) : null;
+        const deck = this.moving && !this.dive.down ? w.deck(x, z, wx / v, wz / v, y) : null;
         this.push = deck ? this.push + dt : 0;
         if (deck && this.push > (deck.push ?? PUSH) && b.clearAt(deck.x, deck.y, deck.z)) { this.hop = { a: { x, y, z }, b: deck, t: 0 }; this.push = 0; return; }
 
@@ -126,6 +126,6 @@ export class Swimmer {
     /** What the others are told, '' when one is neither in the water nor on the way into it. */
     get anim(): SwimAnim | '' {
         if (!this.on) return this.air;
-        return this.hop ? 'swim-float' : this.under > 0 ? 'swim-under' : this.moving ? 'swim' : 'swim-float';
+        return this.hop ? 'swim-float' : this.dive.down ? 'swim-under' : this.moving ? 'swim' : 'swim-float';
     }
 }
