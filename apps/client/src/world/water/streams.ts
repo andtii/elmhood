@@ -20,6 +20,22 @@ export function levelBrookNormals(geometry: BufferGeometry, brook: Streams) {
     for (let i = n.count - brook.phase.length; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
 }
 
+export const BROOK_REACH = 64;
+
+/** The lake index prefix stays in place. Compact the brook tail in a separate
+ * render buffer when the eye moves, always reading the original triangles. */
+export function nearWater(position: Float32Array, index: Uint32Array, start: number, x: number, z: number, out: Uint32Array) {
+    let n = start;
+    for (let i = start; i < index.length; i += 3) {
+        const a = index[i]! * 3, b = index[i + 1]! * 3, c = index[i + 2]! * 3;
+        const dx = (position[a]! + position[b]! + position[c]!) / 3 - x;
+        const dz = (position[a + 2]! + position[b + 2]! + position[c + 2]!) / 3 - z;
+        if (dx * dx + dz * dz > BROOK_REACH * BROOK_REACH) continue;
+        out[n++] = index[i]!; out[n++] = index[i + 1]!; out[n++] = index[i + 2]!;
+    }
+    return n;
+}
+
 type Road = { pts: XZ[]; w: number };
 export type Brook = { water: Streams; cuts: XZ[][]; banks: { bed: XZ[]; start: number; end: number }[];
     details: Geo; culverts: number };
@@ -120,7 +136,10 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
         const first = prev ? turn(prev, from, to) : 0, last = next ? turn(from, to, next) : 0;
         // Ground triangles already subdivide each reach. Spend another section
         // only on a tight bend or an unusually long approach to a pipe.
-        const count = Math.max(Math.abs(first) + Math.abs(last) > 1 ? 2 : 1, Math.ceil(length / 11.5));
+        // Between two forks both ends taper to grade. Without an interior
+        // section the whole reach is flat, with no bank to carry sedge.
+        const pinched = !prev && !next && !mouthA && !mouthB;
+        const count = Math.max(pinched || Math.abs(first) + Math.abs(last) > 1 ? 2 : 1, Math.ceil(length / 11.5));
         const rows = Array.from({ length: count + 1 }, (_, i) => {
             const u = i / count, x = a[0] + u * (b[0] - a[0]), z = a[1] + u * (b[1] - a[1]);
             const nx = left![0]!.x + u * (left![1]!.x - left![0]!.x) - x;
@@ -143,7 +162,7 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
             if (!end && (mouth || i < count)) {
                 for (const side of [-1, 1]) {
                     const patch = detail(), spread = width(side);
-                    const n = mouth ? 3 : patch < .38 ? 0 : patch < .66 ? 1 : 2 + Math.floor(2 * detail());
+                    const n = mouth ? 3 : patch < .50 ? 0 : patch < .80 ? 1 : 2;
                     for (let j = 0; j < n; j++) {
                         const off = mouth ? .48 + detail() * .28 : spread * (.24 + .42 * detail());
                         const [cx, cz] = at(side * (half + off));
