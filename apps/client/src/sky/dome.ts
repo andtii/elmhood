@@ -75,21 +75,27 @@ void main() {
         float swell = texture2D(uNoise, uv * 0.031 + uDrift * 0.4).g - 0.5;
         float edge = mix(0.86, 0.12, uCloud) + swell * 0.5 * (1.0 - uGrey);
         float away = 0.5 - 0.5 * dot(flat2, sun2) * (1.0 - uSunDir.y);   // 1: one sees the side the sun is on
-        vec3 cloud = uCloudDark;
-        float mask = 0.0;
-        for (int i = 2; i >= 0; i--) {
+        // from the bottom up: a grey sky is all bottom, so there it looks no further (by the sky, not by the pixel: a look that
+        // only some of four pixels take is blurred wrongly)
+        vec3 cloud = vec3(0.0);
+        float mask = 0.0, through = 1.0;
+        for (int i = 0; i < 3; i++) {
             float h = float(i);
             float heap = texture2D(uNoise, uv * (1.0 + 0.13 * h) * 0.115 + uDrift).r;
             float n = heap + curl * (0.55 + 0.27 * h) - edge - 0.03 * h * h;
             float m = smoothstep(0.0, 0.05 + 0.05 * near, n);
+            if (i == 0) m = max(m, smoothstep(0.85, 0.98, uGrey));   // (no holes in it then)
             // the higher the whiter, more so on the sun's side; the bottom grey where it is thick
             float lit = 0.45 + 0.27 * h + 0.3 * (away - 0.5) + curl * 1.1;
             // (a grey sky is all bottom: rolls of lighter and darker)
             if (i == 0) lit = max(0.75 - 3.0 * n, 0.26 - 0.5 * n) + curl * 1.3 + swell * 0.5;
             lit = mix(lit, 0.38 + (heap - 0.5) * 0.7 + curl * 0.8, uGrey);
-            cloud = mix(cloud, mix(uCloudDark, uCloudLit, clamp(lit, 0.0, 1.0)), m);
+            cloud += mix(uCloudDark, uCloudLit, clamp(lit, 0.0, 1.0)) * m * through;
             mask = max(mask, m);
+            through *= 1.0 - m;
+            if (uGrey > 0.98) break;
         }
+        cloud += uCloudDark * through;
         cloud = mix(cloud, uGlow, clamp(pow(max(cs, 0.0), 4.0) * uGlowK * 0.45, 0.0, 1.0));
         col = mix(col, cloud, mask * smoothstep(0.0, 0.1, up) * mix(0.96, 0.75, uGrey));
     }
