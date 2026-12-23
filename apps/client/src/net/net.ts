@@ -198,7 +198,7 @@ export function sendGame(action: GameAction, game?: number, target?: number, boa
     // no game starts on a train between the towns (trains/riding.ts): get off first
     if (me.anim === RIDE_ANIM && action !== 'leave') { play.note = 'Inte medan du åker tåg'; return; }
     if (action === 'join' && game !== undefined) takeBack(game);
-    if (action !== 'found') lastGameAction = performance.now();
+    if (action !== 'found') { lastGameAction = performance.now(); play.note = ''; }   // (what the server says of this one is what counts)
     send({ type: 'game', action, game, target, board });
 }
 

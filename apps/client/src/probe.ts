@@ -348,7 +348,7 @@ export function installProbe() {
         },
         games: () => ({ games: play.games, mine: myGame()?.id ?? -1, back: backText() }),
         court: () => courtProbe(),
-        play: (action: GameAction, board?: string, game?: number, target?: number) => { play.note = ''; sendGame(action, game, target, board); },
+        play: (action: GameAction, board?: string, game?: number, target?: number) => { sendGame(action, game, target, board); },
         said: (id: number) => speechOf(id, performance.now()),
         perf: () => perf,
         redrawn: () => ({ ...redrawn }),

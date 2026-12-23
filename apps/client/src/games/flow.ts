@@ -93,7 +93,6 @@ export function carryOut(done: () => void) {
         else teleport(p.goal.x, p.goal.z, p.goal.yaw, p.kind === 'kurragomma' && p.action === 'join' ? 'beside' : 'spot');
         p.jumped = now;
     } else if (step === 'send') {
-        play.note = '';
         sendGame(p.action, p.game, undefined, p.board);
         p.sent = now;
     }

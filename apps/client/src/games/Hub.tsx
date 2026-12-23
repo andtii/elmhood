@@ -128,7 +128,7 @@ export const Hub = component((ctx) => {
                                         <span class="hub-tile-text">
                                             <b>{d.title}</b>
                                             <small>{d.tagline}</small>
-                                            <span class={n ? 'hub-live' : 'hub-quiet'}>{n ? `● ${n} spelar just nu` : 'Ingen spelar just nu'}</span>
+                                            <span class={n ? 'hub-live' : 'hub-quiet'}>{n ? `● ${n} är med just nu` : 'Ingen spelar just nu'}</span>
                                         </span>
                                         <span class="hub-tile-go">Till lobbyn{TOUCH ? '' : ` (${i + 1})`} ›</span>
                                     </button>

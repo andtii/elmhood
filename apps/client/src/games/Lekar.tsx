@@ -69,7 +69,7 @@ export function boardHere(): { board: Board; waiting: GameInfo | null } | null {
 
 const boardOf = (g: GameInfo) => BOARDS.find((b) => b.id === g.board);
 const titleOf = (g: GameInfo) => boardOf(g)?.name ?? 'Spelet';
-const openHere = (board: Board) => { play.note = ''; sendGame('open', undefined, undefined, board.id); };
+const openHere = (board: Board) => { sendGame('open', undefined, undefined, board.id); };
 
 /** My game at a board, in the panel: its lobby until it starts, then the score card. */
 function BoardCard(props: { g: GameInfo }) {
@@ -120,7 +120,7 @@ function Panel() {
         body = (
             <>
                 {here && <LobbyCard spec={boardSpec(here.board)} game={here.waiting} onJoin={() => openHere(here.board)} />}
-                <LobbyCard spec={hideSpec()} game={near} onJoin={() => { play.note = ''; if (near) sendGame('join', near.id); else sendGame('create'); }} />
+                <LobbyCard spec={hideSpec()} game={near} onJoin={() => { if (near) sendGame('join', near.id); else sendGame('create'); }} />
                 <p class="lk-muted">Ser du någon som lyser? Gå fram till den och tryck {TOUCH ? '"Gå med"' : 'J'} för att vara med.</p>
                 {BOARDS.length > 0 && <p class="lk-muted">Spel vid en tavla: {BOARDS.map((b) => b.name).join(', ')}. Tavlorna finns på kartan.</p>}
             </>
@@ -165,7 +165,7 @@ export const Lekar = component((ctx) => {
         if (e.code === 'KeyL') { toggleHub(); play.note = ''; }
         if (e.code === 'KeyJ') {
             const g = joinable(), here = boardHere();
-            if (g) { play.note = ''; sendGame('join', g.id); }
+            if (g) sendGame('join', g.id);
             else if (here) openLobby(here.board.kind, here.board.id);
         }
     };
@@ -217,7 +217,7 @@ export const Lekar = component((ctx) => {
                 {join && (
                     <div class="lk-join">
                         <span>🙈 {join.hostName} vill leka kurragömma</span>
-                        <button class="lk-btn" onClick={() => { play.note = ''; sendGame('join', join.id); }}>Gå med{TOUCH ? '' : ' (J)'}</button>
+                        <button class="lk-btn" onClick={() => sendGame('join', join.id)}>Gå med{TOUCH ? '' : ' (J)'}</button>
                     </div>
                 )}
                 {here && (
