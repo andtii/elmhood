@@ -12,12 +12,14 @@ import type { OsmData, XZ } from './osm.ts';
 /** Where the asphalt lies beside the map's street lines, by the laser (m, ±0.1): the houses go by the streets, not by the laser. */
 export const STREETS: XZ = [-0.33, -0.64];
 /** Houses nearer than this touch, and move as one (m). */
-export const TOUCH = 0.6;
+export const TOUCH = 0.9;
+/** A garage or a shed (no larger than this, m²) with no sure fit of its own goes with the house it stands within so many metres of. */
+export const SMALL = 70, BY = 2.5;
 /** A fit is good when so much of the outline lies under roof, less half the share of roof just outside it. */
 export const GOOD = 0.6;
 /** Its own fit farther than this from its neighbours' median is an odd one (m): it takes theirs, unless its own is so good that no tree
  *  beside it can have made it: in a street drawn wrong one house may be drawn right. */
-export const ODD = 2, SURE = 0.75;
+export const ODD = 1.5, SURE = 0.75;
 /** Neighbours: within this (m), and so many of them. */
 export const NEAR = 60, FAR = 150, FEW = 4;
 /** Less than this is left alone, and none goes farther than MOST (m). */
@@ -167,16 +169,25 @@ export function offsets(list: readonly Fit[], ways: readonly Way[]): { moves: Of
     }
     return null;
   };
-  const want: { g: number[]; d: XZ; by: Offset['by'] }[] = [], listed: string[] = [];
-  for (const g of groups) {
+  const want: { g: number[]; d: XZ; by: Offset['by'] }[] = [], listed: string[] = [], goes = new Map<number, XZ>();
+  // (the houses first: the small ones ask how far theirs goes)
+  const large = (g: number[]) => Math.max(...g.map((i) => list[i]!.area)), lone = (g: number[]) => large(g) <= SMALL;
+  const house = (g: number[]): XZ | null => {
+    if (!lone(g)) return null;
+    let best = BY, s: XZ | null = null;
+    for (const [j, to] of goes) if (!apart(boxOf(list[g[0]!]!.ring), boxOf(list[j]!.ring), BY)) { const d = ringsApart(list[g[0]!]!.ring, list[j]!.ring); if (d < best) { best = d; s = to; } }
+    return s;
+  };
+  for (const g of [...groups.filter((q) => !lone(q)), ...groups.filter(lone)]) {
     if (g.some((i) => list[i]!.is)) continue;
     // the group's largest house speaks for it: the best measured, and what the others hang on
     const own = g.filter((i) => good.includes(i)).sort((a, b) => list[b]!.area - list[a]!.area)[0];
-    const theirs = around(g[0]!), mine = own === undefined ? null : list[own]!.s!;
+    const theirs = house(g) ?? around(g[0]!), mine = own === undefined ? null : list[own]!.s!;
     const far = mine && theirs && Math.hypot(mine[0] - theirs[0], mine[1] - theirs[1]), odd = far !== null && far > ODD && list[own!]!.fit < SURE;
     const s = mine && !odd ? mine : theirs;
     if (!s) { listed.push(`${list[g[0]!]!.id}: ${mine ? 'an odd fit' : 'no fit'} and too few neighbours, stays`); continue; }
     if (odd) listed.push(`${list[own!]!.id}: its own fit ${mine![0]},${mine![1]} is far from its neighbours' ${theirs![0]},${theirs![1]}: theirs`);
+    if (!lone(g)) for (const i of g) if (list[i]!.area > SMALL) goes.set(i, s);
     let d: XZ = [s[0] - STREETS[0], s[1] - STREETS[1]];
     const l = size(d);
     if (l < LEAST) continue;

@@ -10,6 +10,7 @@
   "things": [],
   "bays": [
     {"id":"garage:lm-13232_2653","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1313.19,266.85,-1.729]]},
+    {"id":"garage:lm-13617_4405","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1354.51,441.52,-1.718]]},
     {"id":"garage:lm-14629_4822","kind":"perpendicular","w":2.4,"l":5,"unpainted":true,"private":true,"use":"home","at":[[-1456.59,483.09,-1.718]]}
   ],
   "aprons": [],
