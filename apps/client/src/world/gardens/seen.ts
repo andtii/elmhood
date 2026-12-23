@@ -10,6 +10,8 @@ import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import type { Site } from '../site.ts';
 import { openFences } from './wayIn.ts';
 import type { GardenFence, GardenGate, Strip, Thing, ThingKind } from './plan.ts';
+import { cellarDrive, type CellarDoor, type CellarDrive } from '../ground/cellarDrive.ts';
+import { inSunk, onSunk } from '../../../../../packages/protocol/src/sunk.ts';
 
 type Sides = ReturnType<StreetSides['near']>;
 /** The street's edge before the plot: how far out it lies at each step along the front. */
@@ -91,7 +93,7 @@ const LANE = 2.6;
 /** The street has the paving under its edge (ground/layers.ts cuts it away there). */
 const UNDER = 0.4;
 
-export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[]; gates: GardenGate[]; decks: GardenDeck[]; /** the whole street side is hedge, fence and the like: no way goes out there that nobody saw */ shut?: boolean };
+export type SeenPlan = { fences: GardenFence[]; strips: Strip[]; things: Thing[]; gates: GardenGate[]; decks: GardenDeck[]; /** the drive down to the garage in its cellar */ down?: CellarDrive; /** the whole street side is hedge, fence and the like: no way goes out there that nobody saw */ shut?: boolean };
 
 /** A carport beside the house, a building of the map's, or a garage said with the garden (town-kit's garden-buildings.ts), in the house's frame: from where to where along
  *  the front, and its back and its front; `shut`: a drive ends before it. */
@@ -122,9 +124,14 @@ function portOf(f: Front, ports: readonly GenBuilding[], way: Frontage | undefin
     return all.filter((p) => p.o0 > -16 && p.o1 < way!.out(mid(p))).sort((p, q) => off(p) - off(q))[0];
 }
 
+/** A garage door in the cellar, the house's other doors, and how high the lawn lies. */
+export type Cellar = { door: CellarDoor; doors: readonly XZ[]; ground: (x: number, z: number) => number };
+/** A walk goes by the wall of such a drive so far from it (m). */
+const BESIDE = 1;
+
 /** Lays out what `b.garden` says. `door`: the front door; `gate`: the middle before the garage's; `ring`: the plot, not cut at the street;
  *  `own`: the carports on it that stand by themselves, and the garages a line says were seen. */
-export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, own: readonly GenBuilding[] = []): SeenPlan {
+export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number; nx: number; nz: number }, gate: XZ | undefined, near: Site, sides: Sides, ring: readonly XZ[], r: (salt: string) => number, own: readonly GenBuilding[] = [], cellar?: Cellar): SeenPlan {
     const seen = b.garden!, out: SeenPlan = { fences: [], strips: [], things: [], gates: [], decks: [] }, yaw = Math.atan2(f.nx, f.nz), long = (seen.street ?? []).reduce((sum, x) => sum + x.m, 0);
     // (a line's stretches are metres: it was laid out as far as the garage or carport beside the house, or past it)
     // (a carport out before its front, as at a terrace, never ends the street's side; what stands beside it, maybe before a wing set back, only where the line goes as far)
@@ -180,7 +187,13 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
         if ('stones' in it) row('stone', a0, a1, it.stones, it.stones * 0.6);
         else if ('shrubs' in it) row('bush', a0, a1, it.shrubs, it.shrubs * 0.6);
         else if ('bed' in it) row('flowers', a0, a1, it.bed, 0.45);
-        else if ('drive' in it) {
+        else if ('drive' in it && cellar && !out.down && (out.down = cellarDrive(cellar.door, [f.nx, f.nz], it.drive, a1 - a0, cellar.doors, (x, z) => f.o([x, z]) < way.out(f.a([x, z])) && !near.inHouse(x, z) && !near.onRoad(x, z, 0) && !sides.into(x, z, 0), cellar.ground))) {
+            // down to the cellar, and over the pavement as any; one walks to the house beside it
+            const d = out.down, l = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]), end = onSunk(d, l + Math.max(0, way.out(f.a(d.b)) - f.o(d.b)) + UNDER, 0), c = f.a(d.a), a = c + (dA < c ? -1 : 1) * (d.w / 2 + BESIDE);
+            out.strips.push({ a: d.a, b: d.b, w: d.w + 0.4, kind: 'drive', v: 0, paving: it.drive, laid: true, down: true });
+            strip(d.b, end, d.w, 'drive', it.drive);
+            lanes.push({ a, o0: way.out(a), o1: way.out(a) });
+        } else if ('drive' in it) {
             const n = Math.ceil((a1 - a0) / LANE), w = (a1 - a0) / n;
             for (let i = 0; i < n; i++) {
                 const a = a0 + w * (i + 0.5), top = way.out(a);
@@ -231,6 +244,9 @@ export function planSeen(b: GenBuilding, f: Front, door: { x: number; z: number;
     const stand = (seen.plants ?? []).filter(([, , kind]) => kind !== 'flowers').map(([a, o]) => f.at(a, o)), through = (s: Strip) => Array.from({ length: 9 }, (_, i): XZ => [s.a[0] + ((s.b[0] - s.a[0]) * i) / 8, s.a[1] + ((s.b[1] - s.a[1]) * i) / 8])
         .some((p, i) => (i > 1 && i < 7 && near.inHouse(...p)) || out.fences.some((q) => segDist(...p, q.pts[0], q.pts[1]) < s.w / 2 - 0.15)) || stand.some((p) => segDist(...p, s.a, s.b) < s.w / 2 + 0.2);
     if (!led && !seen.walk && out.strips.some((s) => s.kind === 'path' && through(s))) { out.strips = out.strips.filter((s) => s.kind !== 'path'); out.shut = true; }
+    // (nor does a path go through a drive down to the cellar: from a door over it one comes down by its steps)
+    const d = out.down, len = d ? Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) : 0;
+    if (d) out.strips = out.strips.filter((s) => s.kind !== 'path' || !Array.from({ length: 17 }, (_, i) => inSunk(d, s.a[0] + ((s.b[0] - s.a[0]) * i) / 16, s.a[1] + ((s.b[1] - s.a[1]) * i) / 16)).some((q) => q.s > 0 && q.s < len && Math.abs(q.t) < d.w / 2 + s.w / 2 - 0.1));
     /** The two places beside the way that `p` stands in, `room` clear of it, the nearer first; undefined where it is in none. */
     const inWay = (p: XZ, room: number): XZ[] | undefined => {
         for (const s of out.strips) if (segDist(...p, s.a, s.b) < s.w / 2 + room) {

@@ -15,6 +15,7 @@ import { buildUnderpass } from './underpass.ts';
 import type { StreetData } from './streetPaint.ts';
 import type { Trimesh } from '../packed.ts';
 import type { Strip } from '../gardens/plan.ts';
+import { drawFloor, type CellarDrive } from './cellarDrive.ts';
 
 export type GroundShape = { surface: BufferGeometry | null; structures: BufferGeometry | null; marks: BufferGeometry | null; colliders: Trimesh[]; cuts: Cut[]; /** this many of `marks`' indices come first that are painted on the streets on the ground (the others: in trenches and on bridges) */ onStreets: number };
 
@@ -28,18 +29,20 @@ const PAVING = {
 const SEEN = { slabs: [SLABS, SURF.slabs], asphalt: [ASPHALT, SURF.asphalt], gravel: [GRAVEL, SURF.gravel], blocks: [BLOCKS, SURF.slabs] } as const;
 
 /** Road / pavement / kerb / path / marking / bridge / underpass / platform geometry for one tile. */
-export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly Strip[] = []): GroundShape {
+export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly Strip[] = [], down: readonly CellarDrive[] = []): GroundShape {
     const surface = new SurfaceBuilder(), marks = new SurfaceBuilder(), struct = new SurfaceBuilder();
     // the gardens' paths and drives
     const gardens = [SLABS, ASPHALT, GRAVEL, BLOCKS].map((look) => {
         const b = new SurfaceBuilder();
         for (const s of strips) {
+            if (s.down) continue;
             const [c, type] = s.paving ? SEEN[s.paving] : PAVING[s.kind][Math.floor(s.v * PAVING[s.kind].length)];
             if (c === look) ribbon(b, t.terrain[0], [s.a, s.b], s.w, 0.025, c, type, undefined, s.worn ? [false, true] : undefined, s.over, isCleared(s.v) && !s.worn ? lying(CLEARED) : undefined);
         }
         return b;
     });
     buildRoads(t, surface, marks, streets, gardens, strips.filter((s) => s.kind === 'drive'));
+    for (const d of down) { const [c, type] = SEEN[d.paving]; drawFloor(surface, d, c, type); }
     const onStreets = marks.idx.length;
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);

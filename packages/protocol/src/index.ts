@@ -88,6 +88,7 @@ export * from './aboard.ts';
 export * from './seats.ts';
 export * from './kommun.ts';
 export * from './gridHeight.ts';
+export * from './sunk.ts';
 export * from './costume.ts';
 export * from './adventure.ts';
 export * from './folkan.ts';

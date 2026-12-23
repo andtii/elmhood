@@ -70,6 +70,8 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     tileBins.set(t.id, bins);
     disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); } });   // (not those of a newer drawing)
     work.mass = null;
+    // (what is dug out of its ground is in its height from now on: heightAt)
+    if (work.sunk) t.terrain[0]!.sunk = work.sunk; else delete t.terrain[0]!.sunk;
     // what stands on a pavement stands on it, for whatever places it (furniture, seats, the townsfolk's benches)
     t.props = withoutYards(t.props);
     topProps(t, work.tops);

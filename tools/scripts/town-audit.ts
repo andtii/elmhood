@@ -137,7 +137,7 @@ function auditTile(id: string, work = made(id), built?: Awaited<ReturnType<typeo
         // (a hand-made one has its floor where it draws it: its doors and walls tell, madeRules.ts)
         if (!hand.has(b.id)) out.push(...standingFaults(id, b, at, SINK));
         if (!hand.has(b.id) && isHouse(b)) out.push(...windowsOf(id, b, site));
-        if (!hand.has(b.id)) out.push(...buriedOf(id, b, at));
+        if (!hand.has(b.id)) out.push(...buriedOf(id, b, at, work.gardens.some((g) => g.id === b.id && g.down)));
         if (!hand.has(b.id)) out.push(...doorOf(id, b, site, at, work.surface && { position: work.surface.attributes.position!.array, index: work.surface.index! }, t));
     }
     if (built) out.push(...madeFaults(id, work, plan, built));
@@ -191,8 +191,10 @@ function windowsOf(id: string, b: GenBuilding, site: ReturnType<typeof siteOf>):
 }
 
 /** The openings somebody saw whose foot is in the ground before them. */
-function buriedOf(id: string, b: GenBuilding, at: (x: number, z: number) => number): Fault[] {
+function buriedOf(id: string, b: GenBuilding, at: (x: number, z: number) => number, down: boolean): Fault[] {
     return placeOpenings(NOWHERE, b).flatMap(({ wall, a, y, o }) => {
+        // (a garage in the cellar with its drive down to it: ground/cellarDrive.ts)
+        if (down && (o.kind === 'garage' || o.kind === 'gate') && (o.y ?? 0) < 0) return [];
         const [x, , z] = wall.w.at(a, 0, 0.15), deep = at(x, z) - b.base - y;
         return deep > 0.03 ? [{ kind: 'opening-buried' as const, tile: id, x, z, size: deep, what: `${called(b)}: its ${o.kind ?? 'window'} stands ${deep.toFixed(2)} m in the ground` }] : [];
     });
