@@ -21,12 +21,17 @@ import { forgetLakes, lateLakes } from './water/townWater.ts';
 import { townRails } from './rail/towns.ts';
 import { reached } from '../start/times.ts';
 
+/** The eight tiles round one's own, and the speed (m/s) from which they aren't hurried. */
+const ROUND = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [dx, dy] as const)).filter(([dx, dy]) => dx || dy), FAST = 12;
+
 export const TileStreamer = component((ctx) => {
     const state = ctx.signal({ ids: [] as string[] });
     makeTextures();
     const pending = new Set<string>();
     const rapier = useRapier();
     let acc = 1, gone = false;
+    /** one of the eight tiles round the player's isn't there yet */
+    let round = false;
     const three = useThree();
 
     /** tiles started whose plan has since dropped them: thrown away when they come */
@@ -70,6 +75,8 @@ export const TileStreamer = component((ctx) => {
         const c = tileOfWorld(x, z);
         hud.tile = tileId(c.tx, c.ty);
         hud.tilesLoaded = state.ids.length;
+        // (not at a train's or a car's speed, where new ones come all the time)
+        round = Math.hypot(me.velocity.x, me.velocity.z) < FAST && ROUND.some(([dx, dy]) => { const id = tileId(c.tx + dx, c.ty + dy); return hasTile(id) === true && !state.ids.includes(id); });
     };
 
     // a tile made before its lake field (water/townWater.ts) or its town's tracks (rail/towns.ts) came: made again with them, the new one shown in the
@@ -102,8 +109,8 @@ export const TileStreamer = component((ctx) => {
         acc += dt;
         if (acc > 0.25) { acc = 0; update(); }
         const now = performance.now();
-        // until there is ground to stand on, and to see, that comes first
-        runSlots(slotTime(now - last, !!travel.target || redrawn.busy > 0 || heightAt(me.position.x, me.position.z) == null));
+        // until there is ground to stand on, and to see, that comes first; then the tiles round it
+        runSlots(slotTime(now - last, travel.target || redrawn.busy > 0 || heightAt(me.position.x, me.position.z) == null ? 'ground' : round ? 'round' : ''));
         last = now;
         if (three.scene) (three.scene as unknown as Scene).onBeforeRender = looks;
         if (three.camera) fitSeen(three.camera.getWorldPosition(eye));

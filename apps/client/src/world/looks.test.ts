@@ -7,6 +7,9 @@ import { Color } from 'three';
 import { DOOR_PALETTE, FacadeStyle, KNEE_H, KNEE_V, MeshBuilder, TRIM_PALETTE, addBuilding, addGable, applyLooks, buildingFacade, facadeCode, frontDoor, homesOf, readCode, roofParts, houseLook, houseType, isHouse, refineBuildings, withCode, type GenBuilding, type GenTile, type HouseLooks } from '@elmhood/town-kit';
 import { hasTile, loadTile, lookLoaders } from './tileIndex.ts';
 
+// (worked out from every tile there is, some 25 s of it: nothing here goes by it)
+vi.mock('virtual:edge-ways', () => ({ default: {} }));
+
 const TILES = resolve(process.cwd(), '../../town/tiles');
 
 const house = (over: Partial<GenBuilding> = {}): GenBuilding => ({

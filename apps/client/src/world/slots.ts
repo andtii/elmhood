@@ -90,6 +90,9 @@ export function runSlots(ms: number, now: () => number = () => performance.now()
     }
 }
 
-/** How long steps may take in a frame, when the last one took `frame` ms: a little; `urgent`
- *  (the player waits for the ground), much. A slow machine's frames are long anyway. */
-export const slotTime = (frame: number, urgent: boolean) => (urgent ? Math.max(40, frame * 0.5) : Math.min(60, Math.max(4, frame * 0.25)));
+/** What is still missing of the town where the player is: the ground under them; the tiles right round that one; or neither. */
+export type Missing = 'ground' | 'round' | '';
+/** How long steps may take in a frame, when the last one took `frame` ms: a little; much while the player waits for the ground; and
+ *  something between until the tiles round them stand too, so the town doesn't come in spoonfuls once there is a first piece of it.
+ *  A slow machine's frames are long anyway. */
+export const slotTime = (frame: number, missing: Missing) => (missing === 'ground' ? Math.max(40, frame * 0.5) : missing === 'round' ? Math.min(60, Math.max(10, frame * 0.35)) : Math.min(60, Math.max(4, frame * 0.25)));
