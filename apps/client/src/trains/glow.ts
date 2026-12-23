@@ -1,6 +1,7 @@
 // What a lit train throws round it in the dark: the light from its windows on the platform or the ground beside it, its headlamps' on the track
 // ahead, and their glare. Soft patches that go with the train, as the cars' headlights are (sky/headlights.ts): no light sources, nothing by day.
-import { inRing } from '@elmhood/protocol';
+import { inRing, tileId, tileOfWorld } from '@elmhood/protocol';
+import type { GenTile } from '@elmhood/town-kit';
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, type Group } from 'three';
 import { Beams, Glare, beamGeometry, windowLight } from '../sky/headlights.ts';
 import { tileData } from '../world/tileIndex.ts';
@@ -51,9 +52,26 @@ export function pieces({ x0, x1 }: CarModel['box']): number[] {
     return Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * PIECE);
 }
 
+type Ring = GenTile['areas'][number]['ring'];
+/** A tile's platforms, each with its box: looked for once a tile, since this is asked many times a frame. */
+const platforms = new WeakMap<GenTile['areas'], { ring: Ring; x0: number; x1: number; z0: number; z1: number }[]>();
+export function platformsIn(areas: GenTile['areas']) {
+    let list = platforms.get(areas);
+    if (!list) {
+        list = areas.filter((a) => a.kind === 'platform').map(({ ring }) => {
+            const xs = ring.map((p) => p[0]!), zs = ring.map((p) => p[1]!);
+            return { ring, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+        });
+        platforms.set(areas, list);
+    }
+    return list;
+}
+
 /** Is there a platform at (x, z)? */
 export function onPlatformAt(x: number, z: number): boolean {
-    for (const t of tileData.values()) if (x >= t.bounds.minX && x < t.bounds.maxX && z >= t.bounds.minZ && z < t.bounds.maxZ) return t.areas.some((a) => a.kind === 'platform' && inRing(a.ring, x, z));
+    const { tx, ty } = tileOfWorld(x, z), t = tileData.get(tileId(tx, ty));
+    if (!t) return false;
+    for (const p of platformsIn(t.areas)) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && inRing(p.ring, x, z)) return true;
     return false;
 }
 
