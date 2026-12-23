@@ -2,7 +2,6 @@
 // mid worker (mid.worker.ts), or on the spot where there is none (midWorker.ts).
 import { decodeMid } from './format.ts';
 import { midGround, midSolids, type MidMesh, type MidOptions } from './mesh.ts';
-import { FAR_WATER, recolour, WATER_CLASS } from './palette.ts';
 
 export type MidJob = { url: string; mesh: MidOptions };
 export type MidWork = { bx: number; by: number; size: number; cells: number; ground: MidMesh; solids: MidMesh; picture: ImageBitmap | null };
@@ -14,7 +13,7 @@ export async function workMid({ url, mesh: o }: MidJob): Promise<MidWork> {
     let picture: ImageBitmap | null = null;
     try {
         // north up as a texture without flipping (WebGL never flips an ImageBitmap)
-        picture = await createImageBitmap(new Blob([recolour(b.png, WATER_CLASS, FAR_WATER) as BlobPart], { type: 'image/png' }), { imageOrientation: 'flipY' });
+        picture = await createImageBitmap(new Blob([b.png as BlobPart], { type: 'image/png' }), { imageOrientation: 'flipY' });
     } catch { /* no picture: the ground is drawn plain */ }
     return { bx: b.bx, by: b.by, size: b.size, cells: b.cells, ground: midGround(b, o), solids: midSolids(b, o), picture };
 }

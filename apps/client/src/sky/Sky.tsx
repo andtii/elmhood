@@ -23,7 +23,7 @@ import { ground, rainfall, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
 import { EyesInDark, doorHalos, updateLamps } from './lamps.ts';
-import { farLight, figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
+import { farLight, farWater, figureLight, light, plantLight, seasonLook, WATER_SHOWS, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
 import { updateMist } from './mist.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -125,6 +125,7 @@ export const Sky = component((ctx) => {
         updateMist(dt, e, me.position.x, me.position.z, fog.far, heightAt);
         three.scene.environmentIntensity = l.envIntensity;
         farLight.value.lerpColors(l.horizon, l.above, 0.6).multiplyScalar(l.envIntensity);
+        farWater.value.copy(l.horizon).multiplyScalar(WATER_SHOWS);
         plantLight.value.copy(l.plants); figureLight.value.copy(l.figures);
         buildingUniforms.uNight.value = l.night;
         buildingUniforms.uLitShare.value = litShare(e.hour);

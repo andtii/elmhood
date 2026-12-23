@@ -1,11 +1,8 @@
-// The far and mid blocks' water drawn in the near water's colour as it looks from afar (sky in it), so the
-// two meet with no edge (world/water/material.ts): the blocks' land picture is a palette PNG (its classes,
-// tools/scripts/mapimage.ts), so one entry of its PLTE is changed before it is decoded. Pure.
+// Changing a colour of a block's land picture, a palette PNG (its classes: tools/scripts/mapimage.ts), without
+// decoding it: one entry of its PLTE. Pure.
 
-/** The water class's palette entry (mapimage.ts PALETTE). */
+/** The water class's palette entry (mapimage.ts PALETTE): in the near water's own colour (WATER_RGB, world/water/material.ts). */
 export const WATER_CLASS = 12;
-/** The near water seen from some hundred metres: the sky's light in it. */
-export const FAR_WATER: [number, number, number] = [0x74, 0x93, 0xaa];
 
 const CRC = (() => {
     const t = new Uint32Array(256);
