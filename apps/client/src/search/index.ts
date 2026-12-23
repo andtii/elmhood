@@ -152,13 +152,18 @@ const SAME = 60;
 export function search(hits: Hit[], query: string, limit = 8, here = ''): Hit[] {
     const q = norm(query.trim());
     if (!q) return [];
-    const run = (tokens: string[], streetsFirst = false) => hits
-        .filter((h) => tokens.every((t) => h.key.includes(t) || h.also?.includes(t)))
-        .map((h) => ({ h, score: fits(h.key, tokens[0]!) + (h.key === q ? -20 : 0) + (streetsFirst && h.kind === 'street' ? -5 : RANK[h.kind]) + ((h.town ?? '') === here ? 0 : 3) + h.key.length / 100 }))
-        .sort((a, b) => a.score - b.score)
-        .map((x) => x.h)
-        .filter((h, i, all) => !all.slice(0, i).some((o) => o.label === h.label && Math.hypot(o.x - h.x, o.z - h.z) < SAME))
-        .slice(0, limit);
+    const run = (tokens: string[], streetsFirst = false) => {
+        const ranked = hits
+            .filter((h) => tokens.every((t) => h.key.includes(t) || h.also?.includes(t)))
+            .map((h) => ({ h, score: fits(h.key, tokens[0]!) + (h.key === q ? -20 : 0) + (streetsFirst && h.kind === 'street' ? -5 : RANK[h.kind]) + ((h.town ?? '') === here ? 0 : 3) + h.key.length / 100 }))
+            .sort((a, b) => a.score - b.score);
+        const taken: Hit[] = [];
+        for (const { h } of ranked) {
+            if (taken.length >= limit) break;
+            if (!taken.some((o) => o.label === h.label && Math.hypot(o.x - h.x, o.z - h.z) < SAME)) taken.push(h);
+        }
+        return taken;
+    };
     const tokens = q.split(/\s+/);
     const found = run(tokens);
     if (found.length) return found;
