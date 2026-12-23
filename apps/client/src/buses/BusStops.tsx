@@ -5,11 +5,12 @@
 // Built lazily for stops near the player (their tile's terrain must be loaded for the height).
 import { component } from 'sigx';
 import { useTimedFrame } from '../meter/timing.ts';
-import { BufferAttribute, BufferGeometry, type CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three';
-import { canvasPicture, MeshBuilder, type V3 } from '@elmhood/town-kit';
+import { BufferAttribute, BufferGeometry, type CanvasTexture, Group, Mesh, MeshBasicMaterial } from 'three';
+import { canvasPicture } from '@elmhood/town-kit';
 import { me } from '../state.ts';
 import { tileData } from '../world/tileIndex.ts';
 import { signSpot } from '../world/props/signSpot.ts';
+import { busStopPole } from '../world/props/signs.ts';
 import { tileId, tileOfWorld } from '@elmhood/protocol';
 import { footOf } from './stopFoot.ts';
 import { busPlan, startBuses, BUSES_OFF } from './store.ts';
@@ -85,30 +86,6 @@ function plateGeometry(s: Sign, rows: number): BufferGeometry {
     return g;
 }
 
-const GALV = new Color('#a9adb0'), BLUE = new Color('#1457a8'), WHITE = new Color('#f5f5f0');
-
-/** A pole with the blue bus stop sign (like the map's, world/props/signs.ts), +z front. */
-function poleGeometry(): BufferGeometry {
-    const m = new MeshBuilder();
-    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: Color) => {
-        const p = (x: number, y: number, z: number): V3 => [x, y, z];
-        m.quad(p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1), c, [0, 1, 0]);
-        m.quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0), c, [0, 0, -1]);
-        m.quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1), c, [0, 0, 1]);
-        m.quad(p(x0, y0, z0), p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), c, [-1, 0, 0]);
-        m.quad(p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z1), p(x1, y1, z0), c, [1, 0, 0]);
-    };
-    box(-0.035, 0.035, -0.2, 2.68, -0.035, 0.035, GALV);
-    box(-0.31, 0.31, 2.03, 2.65, 0.035, 0.045, WHITE);
-    box(-0.29, 0.29, 2.05, 2.63, 0.04, 0.05, BLUE);
-    // a white bus on the front: body, windows, wheels
-    const f = (x0: number, x1: number, y0: number, y1: number, z: number, c: Color) => m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, [0, 0, 1]);
-    f(-0.21, 0.21, 2.24, 2.46, 0.052, WHITE);
-    for (let i = 0; i < 4; i++) f(-0.18 + i * 0.095, -0.105 + i * 0.095, 2.35, 2.43, 0.054, BLUE);
-    for (const x of [-0.15, 0.07]) f(x, x + 0.08, 2.19, 2.25, 0.052, WHITE);
-    return m.geometry();
-}
-
 export const BusStops = component((ctx) => {
     startBuses();
     const root = new Group();
@@ -116,8 +93,7 @@ export const BusStops = component((ctx) => {
     let signs: Sign[] | null = null;
     let tex: CanvasTexture | null = null, rows = 1;
     const plateMat = new MeshBasicMaterial({ toneMapped: false });
-    const poleMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
-    let poleGeo: BufferGeometry | null = null;
+    let pole: ReturnType<typeof busStopPole> | null = null;
     const built = new Map<string, { g: Group; plate: BufferGeometry; sure: boolean; s: Sign }>();
     let tick = 0, drawnPlan: unknown = null;
 
@@ -162,10 +138,8 @@ export const BusStops = component((ctx) => {
                 const plate = plateGeometry(s, rows);
                 g.add(new Mesh(plate, plateMat));
                 if (s.own) {
-                    poleGeo ??= poleGeometry();
-                    const pole = new Mesh(poleGeo, poleMat);
-                    pole.castShadow = true;
-                    g.add(pole);
+                    pole ??= busStopPole();
+                    for (const [geo, mat] of pole) { const m = new Mesh(geo, mat); m.castShadow = true; g.add(m); }
                 }
                 root.add(g);
                 built.set(s.key, { g, plate, sure: at.sure, s });
@@ -179,7 +153,7 @@ export const BusStops = component((ctx) => {
 
     ctx.onUnmounted(() => {
         for (const b of built.values()) b.plate.dispose();
-        tex?.dispose(); plateMat.dispose(); poleMat.dispose(); poleGeo?.dispose();
+        tex?.dispose(); plateMat.dispose(); pole?.forEach(([geo]) => geo.dispose());
     });
     return () => <primitive object={root} />;
 });
