@@ -11,6 +11,7 @@ import { frontsOf, withHomes, withPast, type Edges } from './gardens/overEdges.t
 import type { StreetData } from './ground/streetPaint.ts';
 import { loadPlaces, loadPlacesOfTile } from '../places/store.ts';
 import { clearTrees, type Clearing } from './nature/clearings.ts';
+import { PITCH_CLEARINGS } from './pitches.ts';
 import { PLAY_CLEARINGS, playBenches } from './playgrounds.ts';
 import { withBenches, type TileBench } from './props/tileBenches.ts';
 import { loadTownRail } from './rail/towns.ts';
@@ -49,10 +50,10 @@ export const lookLoaders = new Map<string, () => Promise<HouseLooks>>();
 for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tiles\/([^/]+)\/looks\.ts$/), watched(load));
 
 /** The clearings of what isn't one tile's that reach into tile (tx, ty): the disc golf courses'
- *  (discgolf/course/courses.ts), the MTB trails', Paradisbacken's lift's and portal's, the playgrounds'. */
+ *  (discgolf/course/courses.ts), the MTB trails', Paradisbacken's lift's and portal's, the playgrounds' and pitches'. */
 function madeClearings(tx: number, ty: number): Clearing[] {
     const b = tileBounds(tx, ty);
-    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS, ...PLAY_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
+    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS, ...PLAY_CLEARINGS, ...PITCH_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
 }
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */

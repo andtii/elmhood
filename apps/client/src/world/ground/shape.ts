@@ -12,6 +12,7 @@ import { SURF, cutDist, type Cut } from './surf.ts';
 import { buildDecks } from './deck.ts';
 import { buildGraded, type GradedRoad } from './graded.ts';
 import { buildUnderpass } from './underpass.ts';
+import { paintPitches } from '../pitches.ts';
 import type { StreetData } from './streetPaint.ts';
 import type { Trimesh } from '../packed.ts';
 import type { Strip } from '../gardens/plan.ts';
@@ -44,6 +45,7 @@ export function shapeGround(t: GenTile, streets?: StreetData, strips: readonly S
     buildRoads(t, surface, marks, streets, gardens, strips.filter((s) => s.kind === 'drive'));
     for (const d of down) { const [c, type] = SEEN[d.paving]; drawFloor(surface, d, c, type); }
     const onStreets = marks.idx.length;
+    paintPitches(t, marks);
     buildPlatforms(t, struct);
     const graded = (t.roads as GradedRoad[]).filter((r) => r.h && r.h.length === r.pts.length && r.pts.length > 1);
     const cuts = [...buildGraded(t, graded, struct, marks), ...buildUnderpass(t, struct)];

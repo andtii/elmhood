@@ -28,7 +28,7 @@ export type StreetData = { signs: Sign[]; things: Thing[]; id: string; paint: (H
 
 type Grid = GenTile['terrain'][0];
 const LIFT = 0.064; // as the lines in roads.ts: 4 mm above the carriageway
-const WHITE = tint('#ecebe4'), WORN = tint('#d8d7cf');
+export const WHITE = tint('#ecebe4'), WORN = tint('#d8d7cf');
 
 // the symbols as strokes: [right, ahead] in metres from the symbol's middle, as a rider sees them
 type Strokes = [number, number][][];
@@ -130,7 +130,7 @@ function dashed(b: SurfaceBuilder, g: Grid, l: Line) {
 }
 
 /** A painted bar from p to q, draped on the ground. */
-function bar(b: SurfaceBuilder, g: Grid, p: XZ, q: XZ, hw: number, col: Tint) {
+export function bar(b: SurfaceBuilder, g: Grid, p: XZ, q: XZ, hw: number, col: Tint) {
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (L < 1e-3) return;
     const ox = (-(q[1] - p[1]) / L) * hw, oz = ((q[0] - p[0]) / L) * hw, n = Math.max(1, Math.ceil(L / 2));
