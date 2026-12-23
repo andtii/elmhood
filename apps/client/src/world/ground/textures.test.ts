@@ -23,7 +23,7 @@ describe('the ground textures', () => {
         const detail = t.detailTexture(), let_go = vi.fn();
         detail.addEventListener('dispose', let_go);
         expect(detail.image).toMatchObject({ width: 1, height: 1 });
-        const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4), clouds: new Uint8Array(256 * 256 * 4) };
+        const made = { detail: new Uint8Array(1024 * 1024 * 4), macro: new Uint8Array(256 * 256 * 4), clouds: new Uint8Array(256 * 256 * 4), ballast: new Uint8Array(512 * 512 * 4) };
         const v = detail.version;
         FakeWorker.last.onmessage!({ data: made });
         expect(t.detailTexture()).toBe(detail);
@@ -50,5 +50,14 @@ describe('the ground textures', () => {
         const sum = [0, 0, 0, 0], d = there.data as Uint8Array;
         for (let i = 0; i < d.length; i++) sum[i & 3]! += d[i]!;
         for (const s of sum) expect(Math.abs(s / (d.length / 4) - 128)).toBeLessThan(12);
+    });
+    it("has a ballast that goes on over its edge, as light in the mean as the gravel it was", async () => {
+        const { ballastPixels, BALLAST_SIZE: S } = await import('./pixels.ts'), d = ballastPixels();
+        let sum = 0, over = 0, within = 0;
+        for (let i = 1; i < d.length; i += 4) sum += d[i]!;
+        expect(sum / (d.length / 4) / 255).toBeGreaterThan(0.4);
+        expect(sum / (d.length / 4) / 255).toBeLessThan(0.48);
+        for (let y = 0; y < S; y++) { over += Math.abs(d[(y * S + S - 1) * 4]! - d[y * S * 4]!); within += Math.abs(d[(y * S + 200) * 4]! - d[(y * S + 201) * 4]!); }
+        expect(over).toBeLessThan(within * 1.6);
     });
 });
