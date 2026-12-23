@@ -14,7 +14,7 @@
 
 .adv-corner { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .adv-chip { gap: 8px; }
-.touch-ui .adv-chip { width: auto; padding: 0 10px; }
+.touch-ui .chip:is(.adv-chip, .adv-out) { width: auto; padding: 0 10px; }
 .adv-lvl { font: 600 15px Fredoka, Nunito, sans-serif; color: #F2C14E; }
 .adv-xp { position: relative; width: 70px; height: 8px; border-radius: 4px; background: #F6EFE433; overflow: hidden; }
 .adv-xp i, .adv-xpline i { position: absolute; left: 0; top: 0; bottom: 0; background: #6FA36B; border-radius: inherit; }
@@ -44,7 +44,7 @@
 .adv-tabs button.on { background: #F6EFE4; color: #2E3A5C; }
 .adv-log { display: flex; flex-direction: column; gap: 8px; }
 .adv-bang { color: #F2C14E; }
-.adv-log .muted, .adv-panel .muted { opacity: 0.7; font-size: 13px; }
+.adv-panel .muted { color: inherit; opacity: 0.75; font-size: 13px; }
 
 /* The adventure's own look while in it (travel.ts): warmer, fuller colours and soft dark corners,
    only on the 3D view. */
