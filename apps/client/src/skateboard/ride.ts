@@ -52,7 +52,7 @@ export function cruiseOf(kind: BoardKind, fast: boolean, grip: Grip, draft: bool
 /** Up to speed one ends the kick one is in and rolls, until ROLLS of it is lost: never a push begun and dropped tick by tick. */
 function wantsPush(r: Roll, was: boolean, want: number): boolean {
     if (r.v >= want - 0.02 && (!was || r.push > 0.85)) r.rolls = true;
-    else if (r.v < want - ROLLS) r.rolls = false;
+    else if (r.v < want - Math.min(ROLLS, 0.15 * want)) r.rolls = false;
     return !r.rolls;
 }
 
