@@ -14,8 +14,10 @@ import { loadedHalls } from '../hall/found.ts';
 import { decksAfloat } from '../boat/riding.ts';
 import type { Lake, Swimmer } from './swimmer.ts';
 
-/** The line under the banner: '' none. */
+/** The last local impact, for the spray. Remote impacts use their last two positions. */
 export const entry = { speed: 0 };
+
+/** The line under the banner: '' none. */
 export const swimUi = signal({ line: '', small: '', swimming: false, down: false, air: AIR, offer: false, suit: false });
 
 const DECKS = BATHS.flatMap((b) => b.decks);

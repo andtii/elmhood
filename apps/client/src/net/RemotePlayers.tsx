@@ -138,11 +138,11 @@ export const RemotePlayers = component((ctx) => {
                 if (RiddenBoard.riding(pose.anim)) {
                     e.a.update(dt, 0, 'still', 0);
                     e.board.update(dt, pose.x, pose.y, pose.z, pose.yaw, { anim: pose.anim, tip: boardTip(pose, e.board.kind), v: speed, balance: 0 });
-                } else { e.a.update(dt, speed, pose.anim, dir); e.board.update(dt, pose.x, pose.y, pose.z, pose.yaw, { anim: pose.anim, tip: 0, v: 0, balance: 0 }); }
+                } else { e.a.update(dt, speed, pose.anim, dir, id); e.board.update(dt, pose.x, pose.y, pose.z, pose.yaw, { anim: pose.anim, tip: 0, v: 0, balance: 0 }); }
             } else if (e.bike) {
                 e.a.update(dt, 0, pose.anim === 'run' || pose.anim === 'walk' || pose.anim === 'idle' ? 'still' : pose.anim, 0);
                 e.bike.update(dt, pose.x, pose.y, pose.z, pose.yaw, speed * Math.cos(dir));
-            } else e.a.update(dt, speed, pose.anim, pose.anim === 'sled' ? 0 : dir);   // (a pulka points the way it slides)
+            } else e.a.update(dt, speed, pose.anim, pose.anim === 'sled' ? 0 : dir, id);   // (a pulka points the way it slides)
             // in a taxi they are the head behind its glass (traffic/Cars.tsx draws it); the name stays over its roof
             const sits = taxi && atWheel(pose.anim);
             if (sits !== !!e.inCar) { e.inCar = sits; const f = figureOf(e.a); if (f) f.visible = !sits; }

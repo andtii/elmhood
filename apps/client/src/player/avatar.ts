@@ -5,7 +5,7 @@ export interface Avatar {
     group: Group;
     /** Advance the procedural animation: dt in s, horizontal speed in m/s, anim ('idle'|'walk'|'run'|'fly'|...),
      *  dir = direction of travel relative to facing (radians, rotation.y sense; 0 = forwards). */
-    update(dt: number, speed: number, anim: string, dir?: number): void;
+    update(dt: number, speed: number, anim: string, dir?: number, playerId?: number): void;
     /** Whether the figure is speaking: its mouth moves, and its hands now and then. */
     talk(on: boolean): void;
     /** A lit flashlight in the right hand (flashlight/), or none. */
