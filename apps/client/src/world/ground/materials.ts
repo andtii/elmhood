@@ -170,6 +170,17 @@ if (vShore.y > 0.02) {
     // bank is about 15 cm above the lake where the bed gives way to it.
     float lap = lapAt(vWxz);
     float wet = 1. - smoothstep(.02, .22, above + lap * .055 * uLakeWeather.y + .05 * (d.r - .5));
+    if (above < -0.15) {
+        // Silt collects in patches between low ridges of sand.
+        float silt = texture2D(uDetail, vWxz * 0.048).r;
+        float ripple = sin(vWxz.x * 17.0 + vWxz.y * 6.0 + 8.0 * silt + d.r);
+        float patchMask = smoothstep(0.38, 0.68, silt + 0.18 * (d.g - 0.5));
+        float submerged = smoothstep(0.15, 0.9, -above);
+        wet *= 1.0 - submerged;
+        stone *= mix(1.0, patchMask * patchMask * 0.46, submerged);
+        sand *= 1.0 + submerged * (0.18 * ripple - 0.32 * patchMask);
+        sand *= 1.0 - 0.48 * smoothstep(1.0, 6.0, -above);
+    }
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(sand, grey, stone) * (1.-.38*wet), band);
 }
 `;
