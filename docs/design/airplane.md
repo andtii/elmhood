@@ -1,6 +1,6 @@
 # The jump plane at Älmhults flygfält (lane core/airplane; wish #723)
 
-**A plan, nothing built.** "Ta sig till Möcklanda. Få åka med flygplan och sen hoppa fallskärm. Eller flyga omkring."
+**Being built**, part by part (below). "Ta sig till Möcklanda. Få åka med flygplan och sen hoppa fallskärm. Eller flyga omkring."
 
 ## What is there
 
@@ -28,16 +28,16 @@ Everybody must be in the same plane, so the phone decides: **600 m over the fiel
 - **Every quarter of an hour from 9 to 20, every day.** Some 6 minutes: out along the runway, a climb in a wide bend over Bökhult's shore and the forest, then the jump run over the field, and round and down for those who stay. It stands with its door open the other 9.
 - By the shared clock, as the balloon: a loop with a height along it (`vehicles/loop.ts`), its speed 35 to 40 m/s. The server's speed check is 150.
 - It keeps north-east of the town, so it never comes near the balloon (at most 132 m up, over the middle).
-- Kept down by wind, thunder, fog, heavy rain and snow (`badWeather`, `CallOffs`), settled before it goes and never in the air. After dark only the lamps on the plane; whether it should fly then: see the questions.
+- Kept down by wind, thunder, fog, heavy rain and snow (`badWeather`, `CallOffs`), settled before it goes and never in the air. After dark it flies too, with small glowing lamps along the strip (a glow only, no light sources).
 - The way there: a ✈️ mark on the map with the next flight, "Ta mig dit" to the plane's door. Also on foot, by bicycle or by taxi as far as the road goes.
 
 ## Aboard, and out
 
 - "Stig på" (X, RB, a tap), a bench along each side, eight places, walk about, V to look from outside. Whoever sits says so in `aboard`, as in the boat and the balloon.
 - At 600 m the door slides up: "Dags att hoppa!" for the 40 s of the jump run. X, or walking out, jumps. **Nobody is ever put out**: who stays lands with it.
-- **Free fall** of some 8 s: arms and legs out, W faster, S slower, A and D turn. Hoppa opens the parachute; at 200 m over the ground it opens by itself, always. Nobody can fall without one.
-- **Then it is the tower's parachute**, the same code, steered as now. From 200 m its 1.1 m/s would take 3 minutes, so it sinks faster the higher it is and is the tower's own from 50 m down: a minute and a half or so. At the tower nothing changes.
-- Down: on one's feet anywhere, on a roof too. **In the lake** it is a splash, then one swims (section 71). The tower's code takes the lake's bottom for ground today; that is put right. Swimming ashore from the middle of Möckeln would take many minutes, so the parachute is blown towards land when it is low over deep water, and one always comes down within 70 m of where one can stand.
+- **Free fall** of some 11 s: belly down, arms out, W faster, S slower, A and D turn. Hoppa opens the parachute; at 200 m over the ground it opens by itself, always. Nobody can fall without one.
+- **Then it is the tower's parachute**, the same code, steered as now. From 200 m its 1.1 m/s would take 3 minutes, so it sinks faster the higher it is and is the tower's own from 70 m down: a minute and a half or so. At the tower nothing changes.
+- Down: on one's feet anywhere, on a roof too. **In the lake** it is a splash, then one swims (section 71). The tower's code takes the lake's bottom for ground today; that is put right. Swimming ashore from the middle of Möckeln would take many minutes, so the parachute is blown towards the last land it was over when it is low over deep water, and one always comes down within 70 m of where one can stand.
 - The kommun's border and a game end it as they do now. A reload wakes one at the field.
 
 ## The plane
@@ -64,7 +64,7 @@ High wing, one propeller, fixed wheels, a sliding door on the left, benches: a s
 
 ## The parts, a pull request each
 
-1. **The parachute from higher up**: free fall, opening by itself, sinking by height, water, blown to land. Tested on the real ground: thrown out over 2,000 points round the field, everyone ends on the ground, a roof or swimming within 70 m of the shore, none in a house or under the ground. Nothing players see yet.
+1. **The parachute from higher up** (built): free fall, opening by itself, sinking by height, water, blown to land. Tested against the real colliders in the middle of town, and out over Möckeln: everyone ends on the ground, a roof or swimming within 70 m of the shore, none in a house or under the ground. Nothing players see yet.
 2. **The field**: mown runway with its markers, a windsock, the sign with the next flights, the mark on the map. News.
 3. **The plane flies**: timetable, way, model, sound, riding along and landing with it. Tested: it touches nothing (houses, trees, ground, the balloon) on any flight, and lands where it stood. Streaming measured. News.
 4. **The jump**: the door, the prompt, out and down; how others see it. News, "Önskat i #723".
@@ -73,7 +73,6 @@ High wing, one propeller, fixed wheels, a sliding door on the left, benches: a s
 
 Not in this. It would take a flight model with a stall and a landing a child manages, a plane for each player (so a state the others can draw, as the taxi's `drive`), walls at the border, houses and trees to fly round, and the streaming above at any height. The portal's `flyg/flight.ts` may be a start. Some four pull requests more, the first of them the model alone.
 
-## Questions, with what I would do
+## Settled
 
-- **After dark?** From 9 to 20 as the balloon flies, in the dark too: the town's lights are pretty from up there. Or only by daylight, which in December ends the day at 15.
-- **600 m** rather than the 1,000 to 1,500 asked for: for the phone's sake, as above.
+600 m rather than the 1,000 to 1,500 asked for, for the phones' sake; and it flies after dark too, 9 to 20.

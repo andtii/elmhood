@@ -105,7 +105,7 @@ import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
 import { RIDE_ANIM } from '../trains/ride.ts';
 import { GearRig } from '../glide/gear.ts';
-import { glideUi } from '../glide/ui.ts';
+import { glideUi, skyJump } from '../glide/ui.ts';
 import { windFor } from '../glide/sound.ts';
 import { mini, miniMove, miniPress } from '../minigolf/store.ts';
 import { pool, poolPress } from '../pool/store.ts';
@@ -214,7 +214,7 @@ export const Player = component((ctx) => {
     let glow: ReturnType<typeof makeGlow> | null = null;
     let body: PlayerBody | null = null;
     // Vattentornet (glide/): the lift, the gear from its roof and flying with it
-    const pilot = new Pilot(R, world), rig = new GearRig();
+    const pilot = new Pilot(R, world, waterAt), rig = new GearRig();
     const stick = { ahead: 0, aim: 0, pull: false };
     // on a board (skateboard/): a skateboard, a longboard or a kick scooter from a park's rack
     const sk = new Skater();
@@ -481,6 +481,7 @@ export const Player = component((ctx) => {
         else if (skier.ski && (busy() || skiPress.pressed)) { skiPress.pressed = false; skier.end(b); }
         if (swimmer.on && (travel.target || miniMove.to || flying || pilot.busy)) swimmer.stop();
         if ((pilot.busy || pilot.gear) && (travel.target || busy())) pilot.stop(); // nor the lift or the gear, worn on the roof too
+        if (skyJump.go) { skyJump.go = false; if (!busy() && !travel.target) { flying = hud.flying = false; if (skyJump.up) { b.place(b.curr.x, b.curr.y + skyJump.up, b.curr.z); skyJump.up = 0; } pilot.jump(b, skyJump.yaw, skyJump.vx, skyJump.vz); aim = me.yaw = skyJump.yaw; turnLeft = 0; steering = false; } }
         if (sitting.seat && (travel.target || busy() || flying)) getUp(b); // nor a seat
         if (linbana.ride && (travel.target || busy())) linbana.ride = null; // nor the chairlift (paradis/)
         // on a train between the towns (trains/riding.ts): the train carries us
