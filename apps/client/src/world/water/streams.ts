@@ -38,7 +38,10 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
         const joins = paths.get(key(p))!;
         if (joins.length !== 2) return p;
         const [a, b] = joins as [XZ, XZ];
-        return [(2 * p[0] + a[0] + b[0]) / 4, (2 * p[1] + a[1] + b[1]) / 4];
+        // The channel wanders a little within the mapped ten-metre bank.
+        const [x, z] = p;
+        return [(2 * x + a[0] + b[0]) / 4 + .95 * Math.sin(z * .16),
+            (2 * z + a[1] + b[1]) / 4 + .95 * Math.sin(x * .15)];
     };
     for (const [from, to] of lines) {
         const a = smooth(from), b = smooth(to), prev = other(from, to), next = other(to, from);
@@ -50,7 +53,8 @@ export function streams(g: Samples, px: number, wet: (x: number, z: number) => b
                 const base = pos.length / 3;
                 for (const p of piece) {
                     // Just above the bed at the centre, tucked into it along either bank.
-                    pos.push(p[0]!, p[1]! + .045 - .05 * Math.abs(p[4]!), p[2]!);
+                    const edge = .06 + .016 * Math.sin(p[0]! * .81 + p[2]! * .67);
+                    pos.push(p[0]!, p[1]! + .045 - edge * Math.abs(p[4]!), p[2]!);
                     phase.push(p[3]!);
                 }
                 for (let i = 2; i < piece.length; i++) idx.push(base, base + i - 1, base + i);

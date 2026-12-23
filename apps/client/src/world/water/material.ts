@@ -86,8 +86,8 @@ export function waterMaterial(): MeshStandardMaterial {
                 g += vec2(.021,-.032) * (crossWind * strength * vRoom * (1.-smoothstep(20.,50.,d)));
                 g += fine * ((.043 + .022 * gust) * strength * vRoom * (1.-smoothstep(8.,35.,d)));
                 if (vFlow > 0.) {
-                    float run = cos(6.2831853 * (vFlow - .625*t) + .55*crossWind);
-                    g += vec2(.032,-.046) * run + .019 * fine;
+                    float run = cos(6.2831853 * (vFlow - .625*t) + 1.4*crossWind + .55*fine.x);
+                    g += vec2(.024,-.032) * run + .024 * fine;
                 }
                 if (uLakeWeather.z > 0. && d < 22.) {
                     vec2 cell = p * 3.;
