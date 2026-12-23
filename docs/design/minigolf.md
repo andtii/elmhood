@@ -58,7 +58,7 @@ The rule: a hole says what it is in two files of its own, and draws or computes 
 
 | Piece | What it does |
 |---|---|
-| Deck | A floor at a height, with its own edge, walls, ramps, bowls, troughs, smooth rises and ridges in any direction. Several lie over each other. It may be there only part of the time, by a switch or by the clock (a ferry). An edge can be **open**: the ball rolls on to the deck beside it, or falls |
+| Deck | A floor at a height, with its own edge, walls, ramps, bowls, troughs, smooth rises and ridges in any direction. Several lie over each other. It may be there only part of the time, by a switch or by the clock (a ferry). A `drain` is a round hole through it, for a ride that goes down there. An edge can be **open**: the ball rolls on to the deck beside it, or falls |
 | Flight | Over an open edge or a crest the ball is in the air until it meets a deck. It flies over what is lower than it, bounces, and is lost if there is nothing under it |
 | Ride | A way in three dimensions the ball follows: a loop (`upright` in `shapes.ts` stands one up), a pipe, a slide (its own speed and weight carry it, too slow and it comes back), or carried (a lift, a wagon, a crane). It may be open only part of the time and end in different places by the clock |
 | Floor | Felt, sand, snow, ice, water, a conveyor, wind that also lifts, a disc that turns, a floor afloat that rocks |

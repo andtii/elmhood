@@ -11,7 +11,7 @@ import { buildHole, HoleFrame, loneFloor } from './build.ts';
 import type { Hole, HolePlace, Mover, P2, P3, Ride } from './course.ts';
 import { Bulbs, Specks, type BulbStyle, type Burst, type Row } from './fx.ts';
 import { board, type Labels } from './labels.ts';
-import { comesAndGoes, deckThere, BALL_R, carriedFar, CUP_R, heightOn, MOVER_H, moverAt, ready, smooth, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
+import { comesAndGoes, deckThere, BALL_R, carriedFar, CUP_R, heightOn, MOVER_H, moverAt, ready, smooth, stretch, switchesOf, there, turnOf, wayAt, type Sample, type ShotEvent, type Way } from './sim.ts';
 import { sounds, voice } from './sound.ts';
 import { is, type Slow } from './tempo.ts';
 import type { Theme } from './themes.ts';
@@ -31,8 +31,10 @@ export type Now = {
  *  `round`: it goes along with the ball round that middle, and `eye` is how far from the ball: outwards, ahead (anticlockwise seen from above), up.
  *  Several with the same `on`, each with its `after`, follow one another.
  *  `follow`: it goes along with the ball, `eye` from it (right, ahead, up in the hole's frame). `tilt`: the picture leans so many degrees to the
- *  right (below 0: to the left), 12 at most. */
-export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean; tilt?: number };
+ *  right (below 0: to the left), 12 at most. `snap`: there at once, and away again at once, for a place the ball goes that can't be seen from
+ *  outside (under a floor): the camera doesn't travel through what is between. From a fixed `eye` only (no `round`, no `follow`). The only cuts that are
+ *  shown with reduced motion and over the view from above too: the ball would be out of sight. */
+export type Cut = { on: string; after?: number; for: number; eye: P3; at?: P3; round?: P2; follow?: boolean; tilt?: number; snap?: boolean };
 /** What a ride is drawn as: half a pipe, half a pipe of glass with rims, a pipe of glass, two rails, a flat track with edges, that
  *  track with a floor of coloured glass between its edges (the ball is seen from below and behind too), or nothing (its look draws it). A ride that is carried first (`until`) is drawn from where it is let go: what carries it is the look's to draw. */
 export type Track = 'gutter' | 'slide' | 'pipe' | 'rails' | 'track' | 'glassTrack' | 'none';
@@ -43,8 +45,9 @@ export type Look = {
     decks?: Record<string, { felt?: string; sand?: string; wall?: string; top?: string }>;
     /** its floors and walls are no felt but snow or the like: no fibres on them */
     smooth?: boolean;
-    /** by the ride's id; a gutter in the accent's colour when left out */
-    rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean }>;
+    /** by the ride's id; a gutter in the accent's colour when left out. `from`, `to`: only that stretch of its way is drawn, in metres from its
+     *  beginning, or below 0 from its end (rides that share a pipe as far as a fork, a pipe that ends short of the floor) */
+    rides?: Record<string, { as: Track; colour?: string; colour2?: string; legs?: boolean; from?: number; to?: number }>;
     /** the camera so much higher and so much farther back (m) while the ball lies by the tee: one looks over a high tee at what is behind it */
     teeLift?: [up: number, back: number];
     slow?: Slow[];
@@ -119,8 +122,8 @@ export type Dressed = {
     update(ball: Sample, since: number, t: number, dt: number): void;
     /** the camera's trembling, and its place now if a big moment has it */
     shake(): number;
-    /** The camera's place now; `along`: it goes with the ball, so it must keep up. */
-    cut(): { eye: V; at: V | null; along?: boolean; tilt?: number } | null;
+    /** The camera's place now; `along`: it goes with the ball, so it must keep up. `snap`: at once. */
+    cut(): { eye: V; at: V | null; along?: boolean; tilt?: number; snap?: boolean } | null;
     light: T.PointLight | null;
     dispose(): void;
 };
@@ -157,13 +160,6 @@ function swept(w: Way, profile: P2[], step = 0.05, closed = false, upright = fal
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
-}
-/** What is left of a way after its first `from` metres. */
-function rest(w: Way, from: number): Way {
-    const on = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 };
-    wayAt(w, from, on);
-    const i = w.at.findIndex((d) => d > from + 1e-3);
-    return { p: [on.p, ...w.p.slice(i)], at: [0, ...w.at.slice(i).map((d) => d - from)], len: w.len - from };
 }
 const circle = (r: number, n: number, x = 0, y = 0): P2[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * 2 * Math.PI), y + r * Math.sin((i / n) * 2 * Math.PI)]);
 /** Both sides of a thin sheet. */
@@ -305,7 +301,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         const s = l.rides?.[r.id] ?? { as: 'gutter' as Track }, colour = s.colour ?? l.colours.accent, colour2 = s.colour2 ?? l.colours.top;
         if (s.as === 'none') return;
         const bowl = (n: number) => Array.from({ length: n }, (_, i): P2 => { const a = Math.PI + (i / (n - 1)) * Math.PI; return [0.062 * Math.cos(a), 0.062 * Math.sin(a) + 0.024]; }), half = (n: number) => sheet(bowl(n), 0.008);
-        ways.map((w) => (r.carry && r.until ? rest(w, r.until) : w)).forEach((w) => {
+        ways.map((w) => stretch(w, s.from ?? (r.carry && r.until ? r.until : 0), s.to)).forEach((w) => {
             const add = (g: T.BufferGeometry, c: string) => still.parts.push(painted(g, c));
             if (s.as === 'pipe') {
                 panes.parts.push(painted(swept(w, circle(0.064, 12), 0.06, true), clearGlass));
@@ -363,9 +359,10 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
         },
         shake: () => trembling,
         cut() {
-            const cut = calm ? undefined : cutting.findLast((q) => now >= q.at);
-            if (!cut) return null;
-            const { eye, at: to, round, follow, tilt } = cut.c, a = to ? at(...to) : null;
+            const cut = cutting.findLast((q) => now >= q.at);
+            if (!cut || (calm && !cut.c.snap)) return null;
+            const { eye, at: to, round, follow, tilt, snap } = cut.c, a = to ? at(...to) : null;
+            if (snap) return { eye: at(...eye), at: a, tilt: calm ? 0 : tilt, snap };
             if (follow && last) return { eye: at(last.x + eye[0], last.y + eye[1], last.z + eye[2]), at: a, along: true, tilt };
             if (!round || !last) return { eye: at(...eye), at: a, tilt };
             const l = Math.hypot(last.x - round[0], last.y - round[1]) || 1, ox = (last.x - round[0]) / l, oy = (last.y - round[1]) / l;

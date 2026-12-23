@@ -184,6 +184,13 @@ export function wayAt(w: Way, s: number, out: { p: P3; d: P3 }) {
     const a = w.p[lo]!, b = w.p[hi]!, l = w.at[hi]! - w.at[lo]!, k = l > 0 ? clamp((s - w.at[lo]!) / l, 0, 1) : 0;
     for (const j of [0, 1, 2] as const) { out.p[j] = a[j] + (b[j] - a[j]) * k; out.d[j] = l > 0 ? (b[j] - a[j]) / l : 0; }
 }
+/** The stretch of a way from `from` to `to` metres along it, below 0: from its end; the same way when that is all of it. */
+export function stretch(w: Way, from = 0, to = w.len): Way {
+    const a = clamp(from < 0 ? w.len + from : from, 0, w.len), b = clamp(to < 0 ? w.len + to : to, a, w.len);
+    if (a === 0 && b === w.len) return w;
+    const place = (s: number) => { const q = { p: [0, 0, 0] as P3, d: [0, 0, 0] as P3 }; wayAt(w, s, q); return q.p; }, mid = w.at.flatMap((d, i) => (d > a + 1e-3 && d < b - 1e-3 ? [i] : []));
+    return { p: [place(a), ...mid.map((i) => w.p[i]!), place(b)], at: [0, ...mid.map((i) => w.at[i]! - a), b - a], len: b - a };
+}
 
 /** How thick a floor on legs is, and its legs (m). */
 export const SLAB = 0.05, LEG_R = 0.022;
