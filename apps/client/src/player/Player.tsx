@@ -237,7 +237,7 @@ export const Player = component((ctx) => {
     let camNow = CAM_DIST, close = false, airFar = 0;
     /** the camera swung round from behind a corner while one stands (rideview/orbit.ts), and where one stood and looked last */
     const aside: Aside = { t: 0, to: 0, now: 0 }, stood = { x: 0, z: 0, yaw: 0, pitch: 0 };
-    const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false, seconds: 0, held: false, pitch: 0 };
+    const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false, seconds: 0, playerId: 0, held: false, pitch: 0 };
     const turnBus = { set: NaN, add: 0 };
 
     // on a bicycle (bikes/): how it moves, which way we look (it turns there), and its drawing
@@ -586,7 +586,8 @@ export const Player = component((ctx) => {
         } else if (swimmer.on) {
             // in the water: swim the way we look, Space dives (swim/swimmer.ts)
             const v = intent.frozen ? 0 : push * (intent.run ? SWIM_FAST : SWIM), p = b.curr;
-            swimIn.vx = fwd.x * v; swimIn.vz = fwd.z * v; swimIn.dive = intent.jump; swimIn.seconds = serverNow() / 1000; swimIn.held = intent.up; swimIn.pitch = pitch;
+            swimIn.vx = fwd.x * v; swimIn.vz = fwd.z * v; swimIn.dive = intent.jump; swimIn.seconds = serverNow() / 1000; swimIn.playerId = play.myId;
+            swimIn.held = intent.up; swimIn.pitch = pitch;
             swimmer.suit = swimUi.suit;
             if (atEdge(heightAt, p.x, p.z, swimIn.vx, swimIn.vz, closedDry, closedBy)) { sayBorder(p.x, p.z, swimIn.vx, swimIn.vz); swimIn.vx = swimIn.vz = 0; }
             b.movers = movers.pool;
@@ -991,7 +992,7 @@ export const Player = component((ctx) => {
             sk.frame(dt, nx, ny, nz, yaw);
         } else if (avatar.group.visible) {
             if (skier.ski) avatar.update(dt, Math.hypot(b.vel.x, b.vel.z), me.anim, Math.atan2(-b.vel.x, -b.vel.z) - me.yaw);
-            else avatar.update(dt, horiz, onTrain() ? 'sit' : me.anim, horiz > 0.05 && !sledding.sled ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0);
+            else avatar.update(dt, horiz, onTrain() ? 'sit' : me.anim, horiz > 0.05 && !sledding.sled ? Math.atan2(-b.motor.vx, -b.motor.vz) - me.yaw : 0, play.myId);
             if (sk.carrying) sk.frame(dt, nx, ny, nz, yaw);
         }
         // (not from a seat in a train or a bus, nor from a figure left beside a game's own picture)

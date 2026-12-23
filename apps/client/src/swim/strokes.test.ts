@@ -11,13 +11,17 @@ it('pulls and kicks below water, alternates at speed and rolls for air only at t
     const now = vi.spyOn(clock, 'serverNow');
     try {
         const swimmer = makeFigureAnimator(bones, dims, new Object3D());
-        const pose = (ms: number, speed: number, anim = 'swim-under') => {
+        const pose = (ms: number, speed: number, anim = 'swim-under', id = 0) => {
             now.mockReturnValue(ms);
-            for (let i = 0; i < 50; i++) swimmer.update(1 / 30, speed, anim);
+            for (let i = 0; i < 50; i++) swimmer.update(1 / 30, speed, anim, 0, 0, id);
         };
         const left = bones[FB.handL], right = bones[FB.handR];
         pose(0, SWIM);
         const extended = left.position.y;
+        pose(0, SWIM, 'swim-under', 1);
+        expect(extended - left.position.y).toBeGreaterThan(0.5 * dims.k);
+        pose(1400, SWIM, 'swim-under', 1);
+        expect(extended - left.position.y).toBeGreaterThan(0.5 * dims.k);
         pose(350, SWIM);
         expect(right.position.x - left.position.x).toBeGreaterThan(0.8 * dims.k);
         pose(700, SWIM);

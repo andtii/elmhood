@@ -39,19 +39,26 @@ it('tells who is in the water', () => {
     expect(inWater('swim-dive') || isSwim('walk')).toBe(false);
 });
 
+const low = (fall: number) => {
+    let v = -fall, y = -0.3, bottom = y;
+    for (let i = 0; i < 180; i++) {
+        v = buoyancy(v, y, -FLOAT, 1 / 60);
+        y += v / 60;
+        bottom = Math.min(bottom, y);
+    }
+    return bottom;
+};
+
 it('a harder entry goes deeper, a stroke accelerates through the pull and drag grows at speed', () => {
-    const low = (fall: number) => {
-        let v = -fall, y = -0.3, bottom = y;
-        for (let i = 0; i < 180; i++) {
-            v = buoyancy(v, y, -FLOAT, 1 / 60);
-            y += v / 60;
-            bottom = Math.min(bottom, y);
-        }
-        return bottom;
-    };
     expect(entrySpeed(-5, 6)).toBeGreaterThan(entrySpeed(-5, 0));
     expect(low(11)).toBeLessThan(low(4) - 0.3);
     expect(drag(3)).toBeGreaterThan(drag(1));
     expect(pull(1.7, 1, strokePhase(0.35))).toBeGreaterThan(pull(1.7, 1, strokePhase(1.05)));
     expect(strokePhase(140.35)).toBeCloseTo(strokePhase(0.35));
+});
+
+it('a player’s stroke timing repeats for that ID, with a different pull for a neighbour', () => {
+    const phase = strokePhase(125, 23);
+    expect(strokePhase(126.4, 23)).toBeCloseTo(phase);
+    expect(Math.abs(pull(1.7, 1, phase) - pull(1.7, 1, strokePhase(125, 24)))).toBeGreaterThan(0.1);
 });

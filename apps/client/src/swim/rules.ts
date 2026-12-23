@@ -30,7 +30,11 @@ export const swims = (was: boolean, depth: number, under: number) => (was ? dept
 export const entrySpeed = (vy: number, across: number) => Math.hypot(Math.min(0, vy), 0.55 * across);
 
 /** A full pull every 1.4 seconds. The crawl has two catches in the same time. */
-export const strokePhase = (seconds: number) => (seconds % 1.4) * (2 * Math.PI / 1.4);
+export function strokePhase(seconds: number, playerId = 0): number {
+    // A golden turn between successive IDs, so neighbours do not pull in unison.
+    const turns = (seconds % 1.4) / 1.4 + (playerId * 0.61803398875) % 1;
+    return (turns - Math.floor(turns)) * 2 * Math.PI;
+}
 export const crawl = (speed: number) => Math.min(1, Math.max(0, (speed - 1.9) / 0.55));
 
 /** Linear resistance when coasting, pressure drag at speed. Implicit drag keeps a hard entry stable. */

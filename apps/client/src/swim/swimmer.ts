@@ -26,7 +26,7 @@ export type Lake = {
     /** how much faster a jump from where one stands goes upwards (a springboard's tip) */
     spring?(x: number, y: number, z: number): number;
 };
-export type SwimIn = { vx: number; vz: number; dive: boolean; seconds?: number; held?: boolean; pitch?: number };
+export type SwimIn = { vx: number; vz: number; dive: boolean; seconds?: number; playerId?: number; held?: boolean; pitch?: number };
 
 /** How often the shore is looked for (s), and how long one pushes at a jetty before climbing it (s), and the climb (s). */
 const LOOK = 0.5, PUSH = 0.25, CLIMB = 0.55;
@@ -129,7 +129,7 @@ export class Swimmer {
         m.vy = buoyancy(m.vy, y, target, dt) + PLAYER_GRAVITY * dt;
         // Preserve the entry speed and turn by pulling across it. Give the land motor
         // the resulting velocity so it adds neither air control nor braking.
-        const speed = Math.hypot(m.vx, m.vz), thrust = dt * pull(v, speed, strokePhase(seconds));
+        const speed = Math.hypot(m.vx, m.vz), thrust = dt * pull(v, speed, strokePhase(seconds, i.playerId));
         const resistance = 1 + dt * drag(speed);
         m.vx = (m.vx + wx * thrust) / resistance;
         m.vz = (m.vz + wz * thrust) / resistance;

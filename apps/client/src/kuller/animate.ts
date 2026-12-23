@@ -81,7 +81,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
     function talk(on: boolean) { talks = on; }
 
     /** `rise`: how fast the figure goes up (m/s), for the arms on a trampoline. */
-    function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0) {
+    function update(dt: number, rawSpeed: number, anim: string, dir = 0, rise = 0, playerId = 0) {
         dt = Math.min(Math.max(dt, 0), 0.1);
         t += dt;
         if (!Number.isFinite(rawSpeed) || rawSpeed < 0) rawSpeed = 0;
@@ -197,7 +197,7 @@ export function makeFigureAnimator(bones: Bone[], dims: FigureDims, turn: Object
         );
         // The face belongs to the body on a Kuller. Roll it to breathe on the right recovery.
         const stroking = anim === 'swim' || anim === 'swim-under';
-        const phase = stroking ? strokePhase(serverNow() / 1000) : 0;
+        const phase = stroking ? strokePhase(serverNow() / 1000, playerId) : 0;
         const fast = stroking ? crawl(Math.abs(speed)) : 0;
         const reach = stroking ? Math.min(1, 0.18 + Math.abs(speed)) : 0;
         const draw = reach * (0.5 - 0.5 * Math.cos(phase));
