@@ -46,7 +46,9 @@ export function wayOut(data: RailData, x: number, z: number, dx: number, dz: num
             const a = e.pts[i], b = e.pts[i + 1];
             const ex = b[0] - a[0], ez = b[2] - a[2], L2 = ex * ex + ez * ez || 1;
             const u = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[2]) * ez) / L2));
-            const d = Math.hypot(x - a[0] - u * ex, z - a[2] - u * ez);
+            const px = x - a[0] - u * ex, pz = z - a[2] - u * ez;
+            if (px * px + pz * pz >= 144) continue;   // (nearly all: thousands of pieces)
+            const d = Math.hypot(px, pz);
             if (d < 12 && (!best || d < best.d)) best = { e, i, d, u };
         }
     }
@@ -66,7 +68,7 @@ export function wayOut(data: RailData, x: number, z: number, dx: number, dz: num
         let next: { e: RailEdge; fwd: boolean; score: number } | null = null;
         for (const o of adj.get(node) ?? []) {
             if (o.e === cur || seen.has(o.e.id)) continue;
-            const op = o.fwd ? o.e.pts : o.e.pts.slice().reverse();
+            const op = o.fwd ? o.e.pts : [o.e.pts[o.e.pts.length - 1]!, o.e.pts[o.e.pts.length - 2]!];
             const tx = op[1][0] - op[0][0], tz = op[1][2] - op[0][2], tl = Math.hypot(tx, tz) || 1;
             const cos = (hx * tx + hz * tz) / (hl * tl);
             if (cos < 0.5) continue; // no turning back at a switch
