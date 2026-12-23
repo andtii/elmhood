@@ -12,8 +12,9 @@ on:
     types: [opened, edited, closed, reopened, labeled, unlabeled, deleted]
   push:
     branches: [main]
-  # CI: a pull request opened or pushed to. The notes' issues, every 10 minutes (an issue made with a
-  # workflow's token starts nothing by itself): also what catches a pull request closed unmerged
+  # CI requested: a pull request opened or pushed to (nothing on the board changes when CI is done). The notes' issues
+  # completed, every 10 minutes (an issue made with a workflow's token starts nothing by itself): also what catches a
+  # pull request closed unmerged or made ready
   workflow_run:
     workflows: [CI, notes → issues]
     types: [completed, requested]
@@ -22,11 +23,17 @@ permissions:
   contents: write
   issues: write
   pull-requests: read
-concurrency:
-  group: wishes
-  cancel-in-progress: false
 jobs:
   board:
+    # (workflow_run can't say which type goes with which workflow. A merge is noticed by its push, not by its CI too)
+    if: >-
+      github.event_name != 'workflow_run'
+      || (github.event.workflow_run.name == 'CI' && github.event.action == 'requested' && github.event.workflow_run.event == 'pull_request')
+      || (github.event.workflow_run.name != 'CI' && github.event.action == 'completed')
+    # the job's, not the workflow's: a run that is skipped mustn't take the place of one that waits
+    concurrency:
+      group: wishes
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

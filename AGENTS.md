@@ -1410,6 +1410,7 @@ or `pnpm news small` for a JPEG of your own): the wall and the lists show those 
 - The repository is public, anybody can write an issue: only labels, claims and merges count, which take write access. The game never asks GitHub's API, and there is no key or webhook.
 - **The boards.** Planeras holds 20 cards; looking at one, N (or a tap) puts your dot on it or takes it off: one per account and wish, guests see them only, and only how many there are is ever told. Byggs nu calls two at a time, each ticket to its "lucka"; what comes from no wish says NY. Nytt goes round the six newest pieces, 12 s each, and O takes you there. A note on Idéväggen wears its ticket, and its card says how far its wish has come. The table has a flag where each piece of news is and a blinking light in every tile somebody builds in.
 - What is up goes by the shared clock, so all see the same. A board's canvas is drawn only when what it shows changes; the client asks only near a hall that has them, every 30 s.
+- **Few calls**: all workflows share 1,000 calls to GitHub's API an hour. What git can fetch isn't asked for there (`tools/scripts/wishesRead.ts`, tested: some 4 calls a run); a script with the workflow's token goes by `workflowGitHub.ts`, which ends with a warning, not red, when they are used up.
 - `wishes.yml` can write to the repository and runs when a pull request's CI starts (`workflow_run`), always main's own code: never let it check out or run a pull request's.
 
 ## 42. Arcade (core area `arcade`)

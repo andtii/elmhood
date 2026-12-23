@@ -16,11 +16,14 @@ permissions:
   contents: read
   issues: read
   pull-requests: write
-concurrency:
-  group: pr-epic
-  cancel-in-progress: false
 jobs:
   epic:
+    # (CI on main is no pull request's)
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
+    # the job's, not the workflow's: a run that is skipped mustn't take the place of one that waits
+    concurrency:
+      group: pr-epic
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
