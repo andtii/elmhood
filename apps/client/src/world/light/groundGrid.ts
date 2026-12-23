@@ -8,28 +8,42 @@ export type GroundGrid = { bedStart?: number; pos: Float32Array; uv: Float32Arra
 
 export function groundGrid(c: { x: number; z: number }, cell: { heights: Float32Array; normals: Float32Array; shore: Float32Array },
     n: number, step: number, colourStep: number, colours: number, brook?: Brook): GroundGrid {
-    const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const k = j * n + i;
-        pos[k * 3] = c.x + i * step; pos[k * 3 + 1] = cell.heights[k]!; pos[k * 3 + 2] = c.z + j * step;
+    // A cut on the far side can split an edge right here. Work one square
+    // past the cell and keep only the triangles on our side after joining.
+    const pad = brook ? 1 : 0, width = n + 2 * pad, count = width * width;
+    const pos = new Float32Array(count * 3), uv = new Float32Array(count * 2);
+    const normals = brook ? new Float32Array(count * 3) : cell.normals;
+    const shore = brook ? new Float32Array(count * 2) : cell.shore;
+    if (brook) { normals.set(cell.normals); shore.set(cell.shore); }
+    // Keep the original grid first, then the temporary border.
+    const ids = brook ? new Uint16Array(count) : null;
+    let extra = n * n;
+    for (let j = -pad; j < n + pad; j++) for (let i = -pad; i < n + pad; i++) {
+        const outside = i < 0 || j < 0 || i >= n || j >= n;
+        const k = outside ? extra++ : j * n + i;
+        if (ids) ids[(j + pad) * width + i + pad] = k;
+        const nearest = outside ? Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i)) : k;
+        pos[k * 3] = c.x + i * step; pos[k * 3 + 1] = cell.heights[nearest]!; pos[k * 3 + 2] = c.z + j * step;
         // a texel's middle at every colourStep (lightCell's colours are taken there)
         uv[k * 2] = ((i * step) / colourStep + 0.5) / colours; uv[k * 2 + 1] = ((j * step) / colourStep + 0.5) / colours;
     }
     // the same split as the tiles' terrain (sampleGrid): diagonal from (i, j) to (i+1, j+1)
-    const index = new Uint16Array((n - 1) * (n - 1) * 6);
+    const index = new Uint16Array((width - 1) * (width - 1) * 6);
     let o = 0;
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-        const a = j * n + i, b = a + 1, cc = a + n, d = cc + 1;
+    for (let j = 0; j < width - 1; j++) for (let i = 0; i < width - 1; i++) {
+        const h = j * width + i;
+        const a = ids?.[h] ?? h, b = ids?.[h + 1] ?? a + 1, cc = ids?.[h + width] ?? a + width, d = ids?.[h + width + 1] ?? cc + 1;
         index[o++] = a; index[o++] = cc; index[o++] = d;
         index[o++] = a; index[o++] = d; index[o++] = b;
     }
     if (!brook) return { pos, uv, normals: cell.normals, shore: cell.shore, index };
-    const grid = { origin: [c.x, c.z] as const, n, step, heights: cell.heights };
+    const grid = { origin: [c.x - step, c.z - step] as const, n: width, step, heights: cell.heights };
     const { of, idx, added, fillStart } = cutQuads(grid, [{ of: pos, each: 3 }, { of: uv, each: 2 },
-        { of: cell.normals, each: 3 }, { of: cell.shore, each: 2 }], index, brook.cuts,
+        { of: normals, each: 3 }, { of: shore, each: 2 }], index, brook.cuts,
         (piece, i) => layBank(piece, brook, i));
     const vertices = Array.from(pos).concat(added);
-    const mesh = conform(vertices, idx, fillStart);
+    const x1 = c.x + (n - 1) * step, z1 = c.z + (n - 1) * step;
+    const mesh = conform(vertices, idx, fillStart, step, (x, z) => x >= c.x - 1e-7 && x <= x1 + 1e-7 && z >= c.z - 1e-7 && z <= z1 + 1e-7);
     return { pos: Float32Array.from(vertices), uv: of[1]!, normals: of[2]!, shore: of[3]!, ...mesh };
 }
 
