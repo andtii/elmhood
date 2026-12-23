@@ -87,6 +87,22 @@ function fields(r: Raster, homes: readonly number[], mown: Raster) {
     }
 }
 
+/** Goes one pixel on past the edges of the tiles there are (`cells`, a bit per sub-cell) with what lies along them: the picture is drawn smoothed, and the
+ *  empty squares beside them, open land to the raster, would show there as a line (of land along a lake). */
+function pastEdges(r: Raster, cells: number) {
+    const per = r.w / 4, there = (i: number, j: number) => i >= 0 && j >= 0 && i < 4 && j < 4 && (cells >> (j * 4 + i) & 1) === 1;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        if (there(i, j)) continue;
+        const x0 = i * per, y0 = j * per, x1 = x0 + per - 1, y1 = y0 + per - 1;
+        for (let k = 0; k < per; k++) {
+            if (there(i, j - 1)) r.px[y0 * r.w + x0 + k] = r.px[(y0 - 1) * r.w + x0 + k]!;
+            if (there(i, j + 1)) r.px[y1 * r.w + x0 + k] = r.px[(y1 + 1) * r.w + x0 + k]!;
+            if (there(i - 1, j)) r.px[(y0 + k) * r.w + x0] = r.px[(y0 + k) * r.w + x0 - 1]!;
+            if (there(i + 1, j)) r.px[(y0 + k) * r.w + x1] = r.px[(y0 + k) * r.w + x1 + 1]!;
+        }
+    }
+}
+
 /** A steady hash of a string, 0..1. */
 function hash01(s: string) {
     return (hashString(s) % 100000) / 100000;
@@ -152,6 +168,7 @@ export function buildMid(bx: number, by: number, all: MidTile[]): Uint8Array | n
     }
     const buildings: MidBuilding[] = [];
     for (const t of tiles) for (const b of t.buildings) { if (b.far) { buildings.push(...b.far); continue; } const m = midBuilding(b); if (m) buildings.push(m); }
+    pastEdges(r, cells);
     return encodeMid({ bx, by, n, size: MID, subs: 4, cells, heights, forest, buildings, png: new Uint8Array(palettePng(r, 0, 0, r.w, r.h, TOWN_PALETTE)) });
 }
 
