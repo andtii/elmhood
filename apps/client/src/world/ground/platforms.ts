@@ -2,6 +2,7 @@
 // (Track rendering is owned by the railway code; see rails.ts for the old unused version.)
 import { ShapeUtils, Vector2 } from 'three';
 import type { GenTile, XZ } from '@elmhood/town-kit';
+import { APRON } from '../platformThings.ts';
 import { sampleGrid } from '../terrain.ts';
 import { SurfaceBuilder, tint } from './builder.ts';
 import { SURF } from './surf.ts';
@@ -90,7 +91,6 @@ function platform(t: GenTile, g: Grid, ring: XZ[], b: SurfaceBuilder, top?: numb
 /** The town side of a side platform: a level strip at the platform top, APRON m out from the edge,
  *  over the ground (graded level with the top by the pipeline, but the 5 m terrain grid dips
  *  between the platform's bed and that level right at the edge). Walkable (solid). */
-const APRON = 5;
 function apron(g: Grid, ring: XZ[], top: number[], land: boolean[], b: SurfaceBuilder) {
     let area = 0;
     for (let k = 0; k < ring.length; k++) { const p = ring[k], q = ring[(k + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; }

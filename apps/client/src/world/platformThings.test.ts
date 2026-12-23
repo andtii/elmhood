@@ -6,7 +6,7 @@ import { inRing, outsideDist, lineDist } from '@elmhood/protocol';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { platformLands } from '../../../../tools/scripts/platformLands.ts';
 import { genOf, json, loadedTile } from '../../../../tools/scripts/loadedTiles.ts';
-import { CLEAR, layOf, platformThings, turns } from './platformThings.ts';
+import { APRON, CLEAR, layOf, platformFences, platformThings, turns } from './platformThings.ts';
 import { SurfaceBuilder } from './ground/builder.ts';
 import { buildPlatforms } from './ground/platforms.ts';
 import { surfaceTops } from './ground/tops.ts';
@@ -52,7 +52,22 @@ describe('the platforms', () => {
     it('have no number where the data has none, and nothing without a track', () => {
         const p = { id: 'p', station: 'Hult', pieces: [{ ring: [[0, 0], [90, 0], [90, 5], [0, 5]] as XZ[], top: [1, 1, 1, 1] }], keep: [], ours: () => true };
         expect(platformThings({ ...p, track: () => ({}) }).signs.flatMap((s) => s.names.map((n) => n.n))).toEqual(Array(2).fill('Hult'));
-        expect(platformThings({ ...p, track: () => null })).toEqual({ props: [], things: [], signs: [] });
+        expect(platformThings({ ...p, track: () => null })).toEqual({ props: [], things: [], signs: [], barriers: [] });
+    });
+    it('have a fence behind them where a wood is, open where a path comes in, and none to a street', () => {
+        const t = genOf(ROOT, '+19_+36')!, fences = Object.entries(lands).flatMap(([id, l]) => l.barriers.map((b) => ({ id, b }))), [one] = t.areas.filter((a) => a.id === 'w309487654');
+        expect(new Set(fences.map((f) => f.id))).toEqual(new Set(['+19_+36']));
+        const long = fences.reduce((s, { b }) => s + Math.hypot(b.pts[1]![0] - b.pts[0]![0], b.pts[1]![1] - b.pts[0]![1]), 0);
+        expect(long).toBeGreaterThan(100);
+        for (const { b } of fences) for (const [x, z] of b.pts) {
+            expect(outsideDist(one!.ring, x, z)).toBeGreaterThan(APRON);
+            expect(outsideDist(one!.ring, x, z)).toBeLessThan(APRON + 0.5);
+            expect(Math.min(...t.roads.map((r) => lineDist(r.pts, x, z) - r.width / 2))).toBeGreaterThan(0.3);
+        }
+        expect(loadedTile(ROOT, '+19_+36')!.t.barriers!.filter((b) => b.id.startsWith('platform:'))).toHaveLength(fences.length);
+        const ring: XZ[] = [[0, 0], [60, 0], [60, 5], [0, 5]], land = [true, false, false, false], spans = (wood: boolean, way: (x: number) => boolean) => platformFences({ id: 'p', ring, land }, () => wood, way).map((f) => f.pts);
+        expect(spans(true, (x) => Math.abs(x - 30) < 1.2)).toEqual([[[0, -5.2], [28.5, -5.2]], [[31.5, -5.2], [60, -5.2]]]);
+        expect(spans(false, () => false)).toEqual([]);
     });
     it('have the safety line and the ribbed strip along the tracks alone', () => {
         const ring: XZ[] = [[0, 0], [60, 0], [60, 5], [0, 5]], top = [1, 1, 1, 1], t = { bounds: { minX: -100, maxX: 150, minZ: -100, maxZ: 150 }, terrain: [{ step: 5, n: 2, origin: [-100, -100], heights: [0, 0, 0, 0] }] };
