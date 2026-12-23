@@ -15,7 +15,7 @@ export function petOf(code: string): { kind: Pet; tint: Color } | null {
 
 /** What an owner on wheels, in the air or in a vehicle does (`anim`); a bicycle it runs along with. */
 export function waits(anim: string, speed: number): boolean {
-    return anim === RIDE_ANIM || atWheel(anim) || anim === 'fly' || anim === 'chute' || anim === 'wings' || anim === 'sled'
+    return anim === RIDE_ANIM || atWheel(anim) || anim === 'fly' || anim === 'chute' || anim === 'wings' || anim === 'fall' || anim === 'sled'
         || anim.startsWith('sb') || anim.startsWith('tramp') || (anim === 'sit' && speed > 0.5);
 }
 

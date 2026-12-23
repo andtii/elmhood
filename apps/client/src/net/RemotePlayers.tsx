@@ -149,12 +149,12 @@ export const RemotePlayers = component((ctx) => {
             // in a taxi they are the head behind its glass (traffic/Cars.tsx draws it); the name stays over its roof
             const sits = taxi && atWheel(pose.anim);
             if (sits !== !!e.inCar) { e.inCar = sits; const f = figureOf(e.a); if (f) f.visible = !sits; }
-            // under a parachute or on wings from Vattentornet (glide/gear.ts)
-            const gear = pose.anim === 'chute' || pose.anim === 'wings' ? pose.anim : '';
+            // under a parachute or on wings from Vattentornet, or falling from the plane with the parachute on the back (glide/gear.ts)
+            const falls = pose.anim === 'fall', gear = falls ? 'chute' : pose.anim === 'chute' || pose.anim === 'wings' ? pose.anim : '';
             if (gear && !e.gear) e.gear = new GearRig();
             if (e.gear) {
-                e.gear.show(gear, 1);
-                e.gear.pose(e.a.group, pose.yaw, gear === 'wings' ? -Math.PI / 2 + Math.atan2(e.vy, Math.max(speed, 1)) : 0, 0, gear);
+                e.gear.show(gear, falls ? 0 : 1);
+                e.gear.pose(e.a.group, pose.yaw, falls ? -Math.PI / 2 : gear === 'wings' ? -Math.PI / 2 + Math.atan2(e.vy, Math.max(speed, 1)) : 0, 0, falls ? '' : gear);
                 if (!gear) { e.gear.dispose(); e.gear = undefined; }
             }
             // a flashlight in the dark

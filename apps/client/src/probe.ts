@@ -74,7 +74,8 @@
 //   __elmhood.bikes()        bicycles: the one we ride (mine, 0: none), what the prompt offers, the places in the loaded
 //                            stands [id, x, y, z, the bicycle in it or 0], and those away from home, as we have heard
 //   __elmhood.glide()        Vattentornet (glide/): what the prompt offers, the gear worn, flying or in the lift, the
-//                            screen's dark, height over the ground and speed (km/h) while flying
+//                            screen's dark, height over the ground and speed (km/h) while flying; glide(yaw, up): out into the
+//                            air here, `up` m higher, as from the jump plane
 //   __elmhood.seats()        sitting (seats/): what Z offers, the seat we sit on, the anim, the seats on offer near
 //   __elmhood.elljus()       the lit track (elljus/): ski tracks or not, what the player does on one ('' / jog / ski), the anim
 //   __elmhood.snowmen()      the snowmen (snowmen/): the season, whether the player may be thrown at, those near [key, x, z, m away, where it faces (rad)], balls thrown, hits
@@ -190,7 +191,7 @@ import { makePerf } from './perf.ts';
 import { now as meterNow } from './meter/meter.ts';
 import { view } from './hud/view.ts';
 import { pin, type Pin } from './player/pin.ts';
-import { glideUi } from './glide/ui.ts';
+import { glideUi, skyJump } from './glide/ui.ts';
 import { seatsOnOffer, seatUi } from './seats/state.ts';
 import { sitting } from './seats/sitting.ts';
 import { elljus } from './elljus/state.ts';
@@ -339,7 +340,7 @@ export function installProbe() {
         rideView: rideViewProbe,
         busSound: () => busSounds.probe(),
         lifts: () => liftProbe(),
-        glide: () => ({ ...glideUi }),
+        glide: (fall?: number, up = 0) => { if (fall !== undefined) Object.assign(skyJump, { go: true, yaw: fall, up }); return { ...glideUi }; },
         seats: () => ({ act: seatUi.act, seat: sitting.seat?.key ?? '', near: sitting.near, why: sitting.why, anim: me.anim, others: [...remotes.values()].map((r) => r.samples[r.samples.length - 1]?.e.seat ?? '').filter(Boolean), offered: seatsOnOffer().map((q) => ({ key: q.key, x: q.x, y: q.y, z: q.z, h: q.h, yaw: q.yaw })) }),
         elljus: () => ({ ...elljus, anim: me.anim }),
         snowmen: () => ({ on: snowmen.on, aim: snowmen.aim, near: snowmen.items.slice(0, snowmen.n).map((s) => [s.key, Math.round(s.x), Math.round(s.z), Math.round(s.d), Math.round(s.yaw * 100) / 100]), thrown: snowmen.thrown, hits: snowmen.hits }),

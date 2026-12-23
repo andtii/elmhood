@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AHEAD, CHUTE, TRIM, WINGS, bankOf, boundAim, stepFlight, takeOff, velocity, type Flight, type Stick } from './flight.ts';
+import { AHEAD, CHUTE, FALL, falling, toLand, TRIM, WINGS, bankOf, boundAim, stepFlight, takeOff, velocity, type Flight, type Stick } from './flight.ts';
 
 const DT = 1 / 60;
 const v3 = { x: 0, y: 0, z: 0 };
@@ -61,6 +61,50 @@ describe('the parachute', () => {
         expect(f.rate).toBeGreaterThan(0.3);
         expect(f.vy).toBeLessThan(straight);
         expect(bankOf(f)).toBeGreaterThan(0);
+    });
+});
+
+describe('from the plane', () => {
+    /** Out of the door at 600 m, over flat ground: how long it falls and hangs, and where it opens. */
+    function down(s: Partial<Stick> = {}, pullAt = Infinity) {
+        const f = takeOff('chute', 0, 0, 0, -38, true);
+        let over = 600, t = 0, opened = 0, fell = 0, most = 0, along = 0;
+        for (; over > 0; t += DT) {
+            stepFlight(f, { ahead: 0, aim: f.yaw, pull: t > pullAt, over, ...s }, DT);
+            velocity(f, v3);
+            over += v3.y * DT; along -= v3.z * DT; most = Math.max(most, -v3.y);
+            if (!opened && !falling(f)) { opened = over; fell = t; }
+        }
+        return { t, opened, fell, most, along, last: -v3.y };
+    }
+
+    it('falls some ten seconds, opens by itself high up, and hangs a minute and a half or so', () => {
+        const d = down();
+        expect(d.fell).toBeGreaterThan(8); expect(d.fell).toBeLessThan(13);
+        expect(d.opened).toBeGreaterThan(FALL.opens - 2);
+        expect(d.most).toBeGreaterThan(47); expect(d.most).toBeLessThan(FALL.drop + 0.1);
+        expect(d.t).toBeGreaterThan(75); expect(d.t).toBeLessThan(140);
+        expect(d.last).toBeLessThan(1.3);        // as softly as from the tower
+        const w = down({ ahead: 1 }), s = down({ ahead: -1 });
+        expect(w.fell).toBeLessThan(d.fell); expect(s.fell).toBeGreaterThan(d.fell);
+        expect([w, s].every((q) => q.opened > FALL.opens - 2)).toBe(true);
+        expect(w.last).toBeLessThan(2.5);
+    });
+
+    it('opens when one asks for it, but not in the door', () => {
+        expect(down({}, 4).fell).toBeCloseTo(4, 1);
+        expect(down({}, 0).fell).toBeCloseTo(FALL.pull, 1);
+    });
+
+    it('is blown back towards land over deep water, the harder the lower, and not where it still reaches it', () => {
+        const v = { x: 10, z: 0 };
+        toLand(v, 300, 0, 100, 2);
+        expect(v.x).toBe(10);
+        toLand(v, 300, 0, 40, 1.2);
+        expect(v.x).toBeLessThan(-4 * 1.2);
+        const near = { x: 3, z: 1 };
+        toLand(near, 30, 0, 1, 1.1);
+        expect(near).toEqual({ x: 3, z: 1 });
     });
 });
 
