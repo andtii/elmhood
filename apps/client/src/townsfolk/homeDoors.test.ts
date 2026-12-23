@@ -69,6 +69,8 @@ describe("the homes' doors", () => {
             for (const side of d.leaves === 2 ? [1, -1] as const : [1] as const) {
                 const g = leafOf(d, side).geometry(true);
                 g.computeBoundingBox();
+                // (clear of a mat on the landing)
+                expect(g.boundingBox!.min.y).toBeCloseTo(0.02, 5);
                 // (its panes light by the very number the shut door's have)
                 const b = g.getAttribute('facadeB'), glass = d.faces.filter((f) => f.glass !== undefined).map((f) => Math.fround(f.glass!));
                 for (let i = 0; i < b.count; i++) if (b.getX(i) === FacadeStyle.Glass) expect(glass).toContain(b.getW(i));
