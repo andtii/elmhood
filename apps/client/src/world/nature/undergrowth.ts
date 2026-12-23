@@ -90,7 +90,7 @@ function pebble() {
     return g.geometry();
 }
 
-const blades = TOUCH ? 7 : 13;
+const blades = LITE ? 7 : 13;
 let made: Record<Growth['kind'] | 'stalks' | 'yellow' | 'brown' | 'bare' | 'straw', BufferGeometry> | undefined;
 
 /** Puts a wood's undergrowth in `parent`, by `stand` (trees.ts: instanced, of the crowns' material); what it gives takes it away. `clear`: false where

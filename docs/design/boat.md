@@ -150,8 +150,8 @@ read for lake levels. Only places where both blocks have mapped water
 connect. The creek ends where a full town tile takes over.
 
 The forest floor draws sedge and stones on the cut surface within 25 m.
-Culverts join the road batch. The renderer sorts ground and water by
-view and skips submerged bed faces. Feet still use the entire bed.
-Water joins the lake mesh. A paler strip suggests the bed
+Culverts join the road batch. The renderer sorts ground by view.
+Feet and eyes share the complete bed. Moving water joins the lake mesh
+within about 64 m. Beyond that the bed alone carries the channel. A paler strip suggests the bed
 under the shallow edge. It stays opaque, and only the shader moves the
 current. No channel data goes to the server.

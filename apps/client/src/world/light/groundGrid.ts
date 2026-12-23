@@ -4,14 +4,7 @@ import { segDist } from '../../../../../packages/protocol/src/segment.ts';
 import { cutQuads, side, type Poly } from '../ground/cut.ts';
 import type { Brook } from '../water/streams.ts';
 
-export type GroundGrid = { bedStart?: number; drawn?: number; pos: Float32Array; uv: Float32Array; normals: Float32Array; shore: Float32Array; index: Uint16Array | Uint32Array };
-
-/** Render a separate index so view sorting cannot change the collider or
- * the bed used by walkers. Only omit faces wholly inside the opaque ribbon.
- * Keep the tapered ends where the bed rises through the water. */
-export function exposedGround({ index, drawn }: GroundGrid) {
-    return drawn == null ? index : index.slice(0, drawn);
-}
+export type GroundGrid = { bedStart?: number; pos: Float32Array; uv: Float32Array; normals: Float32Array; shore: Float32Array; index: Uint16Array | Uint32Array };
 
 export function groundGrid(c: { x: number; z: number }, cell: { heights: Float32Array; normals: Float32Array; shore: Float32Array },
     n: number, step: number, colourStep: number, colours: number, brook?: Brook): GroundGrid {
@@ -50,10 +43,7 @@ export function groundGrid(c: { x: number; z: number }, cell: { heights: Float32
         (piece, i) => layBank(piece, brook, i));
     const vertices = Array.from(pos).concat(added);
     const x1 = c.x + (n - 1) * step, z1 = c.z + (n - 1) * step;
-    const wet = of[3]!;
-    const mesh = conform(vertices, idx, fillStart, step,
-        (x, z) => x >= c.x - 1e-7 && x <= x1 + 1e-7 && z >= c.z - 1e-7 && z <= z1 + 1e-7,
-        (v) => wet[v * 2 + 1] === 1 && wet[v * 2]! > vertices[v * 3 + 1]! + .02);
+    const mesh = conform(vertices, idx, fillStart, step, (x, z) => x >= c.x - 1e-7 && x <= x1 + 1e-7 && z >= c.z - 1e-7 && z <= z1 + 1e-7);
     return { pos: Float32Array.from(vertices), uv: of[1]!, normals: of[2]!, shore: of[3]!, ...mesh };
 }
 
@@ -86,7 +76,9 @@ function layBank(piece: Poly, brook: Brook, i: number): Poly[] {
             v[5] = v[5]! + dz * tilt; v[7] = v[7]! - dx * tilt;
         }
         v[1] = y - depth * 1.39 * amount;
-        v[8] = (y - depth) * amount; v[9] = amount;
+        // Only a trace of the lake's sand on the outer, grassy bank.
+        const wet = .52 * amount * amount;
+        v[8] = (y - depth) * wet; v[9] = wet;
         return v;
     }));
 }
