@@ -1,5 +1,5 @@
 // What the animals are made of: balls drawn out into ellipsoids, and limbs.
-import { LatheGeometry, SphereGeometry, Vector2, type BufferGeometry, type Color } from 'three';
+import { Color, LatheGeometry, SphereGeometry, Vector2, Vector3, type BufferGeometry } from 'three';
 import { joined, painted } from '../world/painted.ts';
 
 /** An ellipsoid of radii rx, ry, rz round (x, y, z); `w` × `h` faces. */
@@ -14,5 +14,31 @@ export function taper(r0: number, r1: number, len: number, radial: number): Buff
     return new LatheGeometry(pts, radial);
 }
 
-/** An animal's part from its pieces, faceted. */
-export const body = (pieces: readonly BufferGeometry[]) => joined(pieces, true);
+/** An animal's part from its pieces, each smooth. */
+export const body = (pieces: readonly BufferGeometry[]) => joined(pieces);
+
+/**
+ * Balls (what `ell` takes) under one skin: where one comes out of another its light and its colour go over into the other's within some `reach` metres,
+ * so that a body is one body and a pale belly fades into the coat. The shapes themselves stay as they are: no triangle more.
+ */
+export function melted(balls: readonly Parameters<typeof ell>[], reach = 0.04): BufferGeometry[] {
+    return balls.map((ball, me) => {
+        const g = ell(...ball), p = g.attributes.position!, n = g.attributes.normal!, c = g.attributes.color!, q = new Vector3(), sum = new Vector3(), col = new Color();
+        for (let i = 0; i < p.count; i++) {
+            sum.set(0, 0, 0); col.setRGB(0, 0, 0);
+            let all = 0;
+            balls.forEach(([rx, ry, rz, x, y, z, own], k) => {
+                q.set((p.getX(i) - x) / rx, (p.getY(i) - y) / ry, (p.getZ(i) - z) / rz);
+                // (how far outside that one the point is, about; inside it counts as on it)
+                const far = q.length(), slope = Math.hypot(q.x / rx, q.y / ry, q.z / rz) / (far || 1), out = k === me ? 0 : Math.max(0, (far - 1) / (slope || 1)), w = Math.exp(-((out / reach) ** 2));
+                if (w < 1e-3) return;
+                sum.addScaledVector(q.set(q.x / rx, q.y / ry, q.z / rz).normalize(), w);
+                col.r += own.r * w; col.g += own.g * w; col.b += own.b * w; all += w;
+            });
+            sum.normalize();
+            n.setXYZ(i, sum.x, sum.y, sum.z);
+            c.setXYZ(i, col.r / all, col.g / all, col.b / all);
+        }
+        return g;
+    });
+}

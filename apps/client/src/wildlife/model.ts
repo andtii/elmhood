@@ -4,7 +4,7 @@
 // Built standing on y = 0, facing -z (yaw 0, like the avatars), ~0.75 m at the shoulder.
 import { BufferGeometry, Color, MeshStandardMaterial } from 'three';
 import { painted } from '../world/painted.ts';
-import { body, ell, taper } from './shapes.ts';
+import { body, ell, melted, taper } from './shapes.ts';
 
 /** Where the parts attach, in the deer's own frame (metres). */
 export const RIG = {
@@ -23,12 +23,14 @@ const BLACK = new Color('#141210');
 
 export function deerBody(): BufferGeometry {
     return body([
-        ell(0.15, 0.19, 0.46, 0, 0.74, 0.0, COAT, 14, 10),      // barrel
-        ell(0.155, 0.2, 0.2, 0, 0.77, -0.27, COAT),             // chest / withers
-        ell(0.15, 0.19, 0.2, 0, 0.76, 0.26, COAT),              // haunch
-        ell(0.12, 0.08, 0.34, 0, 0.6, 0.0, BELLY),              // belly
-        ell(0.13, 0.15, 0.09, 0, 0.75, 0.43, WHITE),           // rump patch ("spegel")
-        ell(0.03, 0.03, 0.03, 0, 0.82, 0.48, WHITE, 6, 4),      // tail tuft
+        ...melted([
+            [0.15, 0.19, 0.46, 0, 0.74, 0.0, COAT, 14, 10],      // barrel
+            [0.155, 0.2, 0.2, 0, 0.77, -0.27, COAT],             // chest / withers
+            [0.15, 0.19, 0.2, 0, 0.76, 0.26, COAT],              // haunch
+            [0.12, 0.08, 0.34, 0, 0.6, 0.0, BELLY],              // belly
+            [0.13, 0.15, 0.09, 0, 0.75, 0.43, WHITE],           // rump patch ("spegel")
+            [0.03, 0.03, 0.03, 0, 0.82, 0.48, WHITE, 6, 4],      // tail tuft
+        ], 0.028),
     ]);
 }
 
@@ -46,12 +48,14 @@ export function deerHead(): BufferGeometry {
     };
     return body([
         neck,
-        ell(0.062, 0.07, 0.12, 0, hy, hz - 0.03, COAT),          // skull
-        ell(0.04, 0.045, 0.08, 0, hy - 0.025, hz - 0.13, DARK),  // muzzle
+        ...melted([
+            [0.062, 0.07, 0.12, 0, hy, hz - 0.03, COAT],          // skull
+            [0.04, 0.045, 0.08, 0, hy - 0.025, hz - 0.13, DARK],  // muzzle
+        ], 0.018),
         ell(0.022, 0.02, 0.02, 0, hy - 0.022, hz - 0.205, BLACK, 6, 4), // nose
-        ell(0.03, 0.025, 0.03, 0, hy - 0.07, hz - 0.1, WHITE, 6, 4),    // white chin
-        ell(0.014, 0.014, 0.014, 0.055, hy + 0.02, hz - 0.06, BLACK, 6, 4),
-        ell(0.014, 0.014, 0.014, -0.055, hy + 0.02, hz - 0.06, BLACK, 6, 4),
+        ell(0.026, 0.018, 0.045, 0, hy - 0.056, hz - 0.125, WHITE, 8, 5),    // white chin
+        ell(0.014, 0.018, 0.016, 0.055, hy + 0.02, hz - 0.06, BLACK, 6, 4),
+        ell(0.014, 0.018, 0.016, -0.055, hy + 0.02, hz - 0.06, BLACK, 6, 4),
         ear(1), ear(-1),
     ]);
 }
