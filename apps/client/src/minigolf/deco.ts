@@ -2,7 +2,7 @@
 // that move: their models and how each is posed from the clock (sim.ts's moverAt, so what is
 // drawn is what the ball meets).
 import { BufferGeometry, Color, Group, Mesh, type Material } from 'three';
-import { bar, frameBox, lathe, MeshBuilder, openBox } from '@elmhood/town-kit';
+import { bar, frameBox, lathe, MeshBuilder } from '@elmhood/town-kit';
 import type { Hole, Mover } from './course.ts';
 import { circlesOf, heightOf, moverAt } from './sim.ts';
 import type { HoleFrame } from './build.ts';
@@ -29,16 +29,6 @@ const sign = (f: HoleFrame, labels: Labels, x: number, y: number, h: number, w: 
 type Deco = (m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) => void;
 
 const DECO: Record<string, Deco> = {
-    bus(m, f, h, L) {
-        // the street's dashed line, a bus stop with its sign, the shelter (the wall)
-        for (let x = -1.3; x < 1.3; x += 0.4) box(m, f, x, x + 0.2, 3.69, 3.71, 0.0, 0.003, WHITE);
-        for (const y of [3.05, 4.35]) box(m, f, -1.4, 1.4, y - 0.01, y + 0.01, 0.0, 0.003, YELLOW);
-        const w = h.walls![0]!;
-        box(m, f, w[0]![0], w[1]![0], w[0]![1] - 0.02, w[0]![1] + 0.25, 0.0, 0.5, c('#9fc4dd'));
-        box(m, f, w[0]![0] - 0.02, w[1]![0] + 0.02, w[0]![1] - 0.04, w[0]![1] + 0.3, 0.5, 0.53, c('#2d8a4e'));
-        bar(m, f.P(-1.6, 5.0, -0.1), f.P(-1.6, 5.0, 0.8), 0.015, STEEL, 4);
-        sign(f, L, -1.6, 4.99, 0.62, 0.3, 0.3, '#2d8a4e', '#f2c14e', '1', ['Linje']);
-    },
     radio(m, f, h, L) {
         // loudspeakers whose sound pushes the ball, bumpers that light up, the radio mast
         const cols = [PINK, YELLOW, c('#36d6b8'), ORANGE, c('#8a5bb8')];
@@ -97,31 +87,13 @@ export function decorate(m: MeshBuilder, f: HoleFrame, h: Hole, labels: Labels) 
 
 // ---- the things that move
 
-/** A model in its own frame: x along the capsule, y up, −z the hole's +y turned by its angle. */
-type Model = (m: MeshBuilder, mv: Mover) => void;
-
-const MODELS: Record<string, Model> = {
-    leg: (m, mv) => {
-        bar(m, [0, -0.01, 0], [0, 0.78, 0], mv.r, c('#4a3420'), 6);
-        openBox(m, -mv.r, mv.r, -0.01, 0.05, -mv.r * 1.3, mv.r, BLACK);
-    },
-    bus: (m, mv) => {
-        const L = mv.len + mv.r * 0.8, W = mv.r;
-        openBox(m, -L, L, 0.04, 0.42, -W, W, c('#2d8a4e'));
-        openBox(m, -L * 0.95, L * 0.95, 0.24, 0.38, -W - 0.005, W + 0.005, c('#1d2a33'));
-        openBox(m, L, L + 0.005, 0.24, 0.38, -W * 0.8, W * 0.8, c('#1d2a33'));
-        openBox(m, -L, L, 0.42, 0.44, -W, W, c('#f2c14e'));
-        for (const x of [-L * 0.65, L * 0.65]) for (const z of [-W, W]) bar(m, [x, 0.06, z * 0.98], [x, 0.06, z * 1.06], 0.06, BLACK, 6);
-    },
-};
-
 export type MoverView = { object: Group; update: (t: number) => void; dispose: () => void };
 
-/** A moving thing's model, posed from the clock like the ball sees it. */
+/** A moving thing, a plain bar, posed from the clock like the ball sees it. */
 export function moverView(mv: Mover, h: Hole, f: HoleFrame, mat: Material): MoverView {
     const object = new Group(), geos: BufferGeometry[] = [];
     const m = new MeshBuilder();
-    (MODELS[mv.look] ?? ((mm: MeshBuilder, v: Mover) => bar(mm, [-v.len, 0.06, 0], [v.len, 0.06, 0], v.r, GREY, 6)))(m, mv);
+    bar(m, [-mv.len, 0.06, 0], [mv.len, 0.06, 0], mv.r, GREY, 6);
     const g = m.geometry(); geos.push(g);
     const mesh = new Mesh(g, mat);
     mesh.castShadow = true;
