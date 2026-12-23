@@ -92,9 +92,9 @@ export const leafTexture = (() => {
         needles(x, my, Math.min(sx + S - 5, x + long * 0.55), my + s * Math.min(S / 2 - 7, long * 0.9), 11, 37);
     }
     needles(sx + 10, my, sx + S - 9, my, 9, 41);
-    // bark, for the trunks of trees far off
-    g.fillStyle = '#54463b'; g.fillRect(sx, 0, 12, 12);
-    g.fillStyle = '#ecebe4'; g.fillRect(sx, S - 12, 12, 12);
+    // bark where the bough begins, for the trunks of trees far off (species.ts FAR_BARK)
+    g.fillStyle = '#54463b'; g.fillRect(sx + 1, my - 11, 10, 10);
+    g.fillStyle = '#ecebe4'; g.fillRect(sx + 1, my + 1, 10, 10);
     return finish(c);
 })();
 

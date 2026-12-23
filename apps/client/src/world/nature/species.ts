@@ -25,8 +25,8 @@ const UV_PINE: [number, number, number, number] = [1 / 2, 0, 3 / 4, 1];
 const CORE_BROAD: [number, number, number, number] = [1 / 8, 0.5, 0.09, 0.36];
 const CORE_BIRCH: [number, number, number, number] = [3 / 8, 0.5, 0.09, 0.36];
 const CORE_PINE: [number, number] = [5 / 8, 0.5];
-/** Two spots of bark in that quarter's corners, for the trunks of the far models, which are of one material: u from, to, v from, to. */
-const FAR_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.977, 0.977] as const, FAR_BIRCH_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.023, 0.023] as const;
+/** Two spots of bark where the bough begins, inside the trunk and never seen there: for the trunks of the far models, which are of one material. u from, to, v from, to. */
+const FAR_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.523, 0.523] as const, FAR_BIRCH_BARK = [3 / 4 + 0.006, 3 / 4 + 0.006, 0.477, 0.477] as const;
 /** The bough lies along its quarter, from the trunk (left) to its tip, opaque along the middle. */
 const BOUGH_U0 = 3 / 4, BOUGH_U1 = 1, CORE_SPRUCE: [number, number] = [3 / 4 + 0.08, 0.5];
 
