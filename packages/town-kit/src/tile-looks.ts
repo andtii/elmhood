@@ -196,6 +196,7 @@ export function applyLooks(list: readonly GenBuilding[], looks: HouseLooks | und
     if (l.roof) o.roofColour = l.roof;
     if (l.trim) o.trimColour = l.trim;
     if (l.walls) o.walls = l.walls;
+    if (l.walls === 'brick') o.brickSeen = true;
     if (l.roofShape) {
       const height = l.roofShape === 'flat' ? 0 : b.roof.height > 0 ? b.roof.height : Math.round(Math.min(3, b.obb.wid * 0.24) * 100) / 100;
       o.roof = { ...b.roof, shape: l.roofShape, height };

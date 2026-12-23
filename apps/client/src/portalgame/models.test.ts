@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { pack } from './pack.ts';
 
@@ -15,7 +15,8 @@ test('a packed part is where it was, to a tenth of a millimetre on a metre', () 
     expect(j.buffers[0].byteLength).toBe(24 + 12 + 8);
 });
 
-const DIR = 'src/berget/models/', files = readdirSync(DIR).filter((f) => f.endsWith('.glb'));
+for (const game of ['berget', 'flyg']) describe(game, () => {
+const DIR = `src/${game}/models/`, files = readdirSync(DIR).filter((f) => f.endsWith('.glb'));
 test('the models are as small as agreed: 1.5 MB a file, 4 MB together, nothing that needs a decoder of its own', () => {
     const size = files.map((f) => statSync(DIR + f).size);
     expect(Math.max(...size)).toBeLessThan(1.5e6);
@@ -28,4 +29,5 @@ test('each part says how large it is as the format wants it, or the game leaves 
         for (const m of j.meshes) { const a = j.accessors[m.primitives[0].attributes.POSITION], v = j.bufferViews[a.bufferView], top = [0, 0, 0]; for (let i = 0; i < a.count; i++) for (let k = 0; k < 3; k++) top[k] = Math.max(top[k]!, b.readInt16LE(28 + n + v.byteOffset + i * 8 + k * 2)); expect(Math.max(...a.max), f).toBeGreaterThan(32000); a.max.forEach((x: number, k: number) => expect(Math.abs(x - top[k]!), f).toBeLessThan(2)); }
     }
 });
-test('packed once, a file stays as it is', () => { const b = new Uint8Array(readFileSync(DIR + 'gear.glb')); expect(pack(b)).toBe(b); });
+test('packed once, a file stays as it is', () => { const b = new Uint8Array(readFileSync(DIR + files[0])); expect(pack(b)).toBe(b); });
+});

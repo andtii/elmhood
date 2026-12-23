@@ -22,8 +22,7 @@ import { boardSpec, hideSpec, inLobby, readiness } from './lobbyRules.ts';
 import { myMiniCard } from '../minigolf/store.ts';
 import { MiniTable } from '../minigolf/MinigolfHud.tsx';
 import { nameOf } from './names.ts';
-import { Icon } from '../hud/icons.tsx';
-import { golfRoundActive, holeOf, meOn, myCard } from '../discgolf/store.ts';
+import { holeOf, meOn, myCard } from '../discgolf/store.ts';
 import { gameKey, closePanel, isOpen, openPanel } from '../hud/panels.ts';
 import { leaveGame, toggleHub } from './Hub.tsx';
 import { pressLeave } from './Leave.tsx';
@@ -93,9 +92,6 @@ function BoardCard(props: { g: GameInfo }) {
             <div class={`lk-card${card.over ? ' lk-result' : ''}`}>
                 <div class="lk-title">{card.over ? (won ? '🏆 Du vann!' : '🥏 Rundan är slut') : `🥏 ${titleOf(g)}`}</div>
                 <GolfCardTable />
-                <div class="lk-row" style={{ marginTop: '10px' }}>
-                    {g.phase !== 'over' && <button class="lk-btn lk-ghost" onClick={() => pressLeave(leaveGame)}>Lämna</button>}
-                </div>
             </div>
         );
     }
@@ -246,11 +242,6 @@ export const Lekar = component((ctx) => {
                     <div class="lk-pill">🥏 {titleOf(g)} · <button class="lk-link" onClick={() => openPanel('lekar')}>spelet pågår</button></div>
                 )}
                 <GolfHud />
-                {golfRoundActive() && !isOpen('lekar') && (
-                    <button class="dg-quit" aria-label="Lämna rundan" onClick={() => pressLeave(leaveGame)}>
-                        <Icon name="close" size={18} />Lämna
-                    </button>
-                )}
                 {g && isHide(g) && g.phase === 'counting' && (seeker
                     ? <div class="lk-big"><div class="lk-count">{s}</div><div>Blunda och räkna! De andra gömmer sig.</div><button class="lk-btn lk-ghost lk-out" onClick={() => pressLeave(leaveGame)}>Lämna leken</button></div>
                     : <div class="lk-pill">Göm dig! {nameOf(g.seeker)} räknar · {s}<Out /></div>)}

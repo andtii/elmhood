@@ -15,7 +15,7 @@ import { makeCourse } from './course.ts';
 import { makeFireworks, RISE, show } from './fireworks.ts';
 import { forget, shared } from './glsl.ts';
 import { makeGround } from './ground.ts';
-import { Pace } from './pace.ts';
+import { Pace } from '../../portalgame/pace.ts';
 import { makePost } from './post.ts';
 import { RiderView } from './rider.ts';
 import { makeShade } from './shade.ts';

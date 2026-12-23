@@ -2,12 +2,12 @@
 // (the browser's own speech synthesis) and then a short heavy guitar riff, made with WebAudio from
 // distorted power chords. The riff is our own, written for this: not the melody of any song.
 // Quieter with distance from the local player, silent beyond RANGE metres, like emotes/sound.ts.
-let ac: AudioContext | null = null;
+import { ambienceBus } from '../ambience/bus.ts';
 const RANGE = 30;
 const level = (distance: number) => (distance > RANGE ? 0 : (1 - distance / RANGE) ** 2);
 
 function ctx() {
-    ac ??= new AudioContext();
+    const ac = ambienceBus().ac;
     if (ac.state === 'suspended') void ac.resume();
     return ac;
 }
@@ -36,7 +36,7 @@ function riff(v: number, start: number) {
     const drive = distortion(a), lp = a.createBiquadFilter(), out = a.createGain();
     lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.8;
     out.gain.value = 0.16 * v;
-    drive.connect(lp).connect(out).connect(a.destination);
+    drive.connect(lp).connect(out).connect(ambienceBus().direct);
     for (const [semi, at, len, mute] of RIFF) {
         const t = t0 + at * BEAT, d = len * BEAT * (mute ? 0.55 : 0.95);
         const root = E2 * 2 ** (semi / 12);

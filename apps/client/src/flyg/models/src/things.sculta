@@ -1,0 +1,32 @@
+# The portal (its opening an oval 1.45 x 2.25 m, middle at z 2.6, facing y), the landing pad high over the land (its deck at
+# z 0, 17 m to the edge), the parachute (its lines meet at z 0, the cap 6.5 m up). Metres, z up.
+TAU = 6.283185
+# --- portal: three roots wound round an oval (their ends hidden in the foot), a thread of light among them
+_r1 = tube([((1.62+0.15*cos(5*a+0))*cos(a-1.5708),0.15*sin(5*a+0),2.6+(2.42+0.15*cos(5*a+0))*sin(a-1.5708)) for a in [0.03+6.22*k/120 for k in range(121)]],r=0.115)
+_r2 = tube([((1.62+0.15*cos(5*a+2.1))*cos(a-1.5708),0.15*sin(5*a+2.1),2.6+(2.42+0.15*cos(5*a+2.1))*sin(a-1.5708)) for a in [0.03+6.22*k/120 for k in range(121)]],r=0.1)
+portal_gold = [_r1,_r2] | smooth(60) | mat("gold",color=(0.93,0.52,0.055),metallic=0.15,roughness=0.42)
+portal_glow = tube([((1.62+0.17*cos(5*a+4.2))*cos(a-1.5708),0.17*sin(5*a+4.2),2.6+(2.42+0.17*cos(5*a+4.2))*sin(a-1.5708)) for a in [0.03+6.22*k/120 for k in range(121)]],r=0.055) | smooth(60) | mat("glow",color=(0.62,0.30,1.0),emissive=(0.62,0.28,1.0),roughness=0.4)
+_base = loft([(-0.35,[(1.75*cos(TAU*k/28),0.95*sin(TAU*k/28)) for k in range(28)]),(0.10,[(1.60*cos(TAU*k/28),0.82*sin(TAU*k/28)) for k in range(28)]),(0.20,[(1.45*cos(TAU*k/28),0.70*sin(TAU*k/28)) for k in range(28)])])
+_caps = [revolve([(0,0.10),(0.10,0.08),(0.16,0.02),(0.13,0.0),(0.035,-0.02),(0.045,-0.30),(0,-0.32)],segs=24) | scale(q,q,q) | move(x,y,0.30*q) for (x,y,q) in [(1.75,0.55,1.3),(2.0,0.25,0.9),(1.95,-0.5,1.1),(-1.85,0.5,1.0),(-2.05,0.05,1.4),(-1.75,-0.6,0.8)]]
+portal_stone = _base | smooth(30) | mat("stone",color=(0.27,0.29,0.33),roughness=0.8)
+portal_caps = _caps | smooth(50) | mat("gold2",color=(0.95,0.60,0.10),roughness=0.5)
+# --- pad
+_deck = cyl(17,0.7,segs=72) | move(0,0,-0.35)
+_under = cone(6.0,16.0,3.4,segs=72) | move(0,0,-2.4)
+_keel = cone(0.6,6.0,3.2,segs=48) | move(0,0,-5.7)
+pad_deck = [_deck,_under,_keel] | smooth(30) | mat("deck",color=(0.36,0.37,0.40),metallic=0.25,roughness=0.6)
+_rim = torus(17,0.30,segs=96) | scale(1,1,0.9) | move(0,0,-0.12)
+_ribs = [box(10.5,0.45,0.7) | bevel(all,0.12) | rot(0,-18,0) | move(10.6,0,-2.1) | rot(0,0,30*k) for k in range(12)]
+pad_white = [_rim] + _ribs | smooth(40) | mat("white",color=(0.88,0.87,0.82),roughness=0.4)
+_circ = [pipe(9.4,9.15,0.03) | move(0,0,0.012),pipe(6.2,6.05,0.03) | move(0,0,0.012)]
+_mark = [box(1.6,0.22,0.03) | move(11.2,0,0.012) | rot(0,0,15*k) for k in range(24)]
+pad_gold = _circ + _mark | mat("gold",color=(0.93,0.52,0.055),roughness=0.5)
+_lamp = [cyl(0.16,0.34,segs=18) | bevel(all,0.05) | move(16.5,0,0.16) | rot(0,0,15*k) for k in range(24)]
+_under2 = torus(6.1,0.14,segs=72) | move(0,0,-4.12)
+pad_glow = _lamp + [_under2] | smooth(40) | mat("glow",color=(0.62,0.30,1.0),emissive=(0.62,0.28,1.0),roughness=0.4)
+# --- parachute: a mushroom's cap, gills under it
+_cap = sheet([[(3.7*sin(1.50*i/12)*cos(TAU*k/84)*(1+0.020*cos(14*TAU*k/84)), 3.1*sin(1.50*i/12)*sin(TAU*k/84)*(1+0.020*cos(14*TAU*k/84)), 5.3+2.0*cos(1.50*i/12)+0.10*cos(14*TAU*k/84)*i/12) for k in range(84)] for i in [0.2,1,2,3,4,5,6,7,8,9,10,11,12]],t=0.04,closed=true)
+chute_cap = _cap | smooth(60) | mat("cap",color=(0.95,0.56,0.08),roughness=0.7,double_sided=true)
+_gill = sheet([[(0.4,0,6.9),(1.4,0,6.6),(2.6,0,6.1),(3.55,0,5.45)],[(0.4,0,6.75),(1.4,0,6.35),(2.6,0,5.85),(3.50,0,5.36)]],t=0.02)
+chute_gills = [_gill | rot(0,0,360*k/28) | scale(1,0.84,1) for k in range(28)] | smooth(50) | mat("gills",color=(0.99,0.84,0.52),roughness=0.8,double_sided=true)
+chute_lines = [tube([(0.20*s,0,0),(3.62*cos(TAU*k/14),3.03*sin(TAU*k/14),5.42)],r=0.011,segs=5) for (k,s) in [(0,1),(1,1),(2,1),(3,1),(4,-1),(5,-1),(6,-1),(7,-1),(8,-1),(9,-1),(10,-1),(11,1),(12,1),(13,1)]] | mat("line",color=(0.93,0.90,0.82),roughness=0.7)

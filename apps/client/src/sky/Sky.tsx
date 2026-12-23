@@ -21,7 +21,7 @@ import { setBeams } from './headlights.ts';
 import { ground, shelter, shelterY } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { dryRoom } from '../hall/geom.ts';
-import { updateLamps } from './lamps.ts';
+import { doorHalos, updateLamps } from './lamps.ts';
 import { figureLight, light, plantLight, seasonLook, windSway } from './materials.ts';
 import { seasonOf } from './season.ts';
 import { moonAt, sunAt, type MoonPos, type SkyPos } from './sun.ts';
@@ -165,6 +165,7 @@ export const Sky = component((ctx) => {
     return () => (
         <>
             <primitive object={dome.mesh} />
+            <primitive object={doorHalos} />
             <hemisphereLight ref={fill} args={['#dfeaf3', '#5f6b4a', 0.15]} />
             <directionalLight
                 ref={key}

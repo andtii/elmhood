@@ -25,6 +25,7 @@ import { MTB_CLEARINGS } from '../mtb/trails.ts';
 import { LIFT_CLEARINGS } from '../paradis/lift.ts';
 import { PARK_CLEARINGS } from '../wildlife/park.ts';
 import { PORTAL_CLEARINGS } from '../paradis/portal.ts';
+import { FLYG_CLEARINGS } from '../flyg/portal.ts';
 import { watched } from '../version/watch.ts';
 const details = import.meta.glob<DetailModule>('../../../../town/tiles/*/buildings/*/building.tsx');
 const tileLayers = import.meta.glob<{ default: Component }>('../../../../town/tiles/*/tile.tsx');
@@ -49,7 +50,7 @@ for (const [p, load] of Object.entries(lookFiles)) lookLoaders.set(idOf(p, /tile
  *  (discgolf/course/courses.ts), the MTB trails', Paradisbacken's lift's and portal's. */
 function madeClearings(tx: number, ty: number): Clearing[] {
     const b = tileBounds(tx, ty);
-    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...PARK_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
+    return [...COURSE_CLEARINGS, ...MTB_CLEARINGS, ...LIFT_CLEARINGS, ...PORTAL_CLEARINGS, ...FLYG_CLEARINGS, ...PARK_CLEARINGS].filter((c) => c.pts.some(([x, z]) => x > b.minX - c.r && x < b.maxX + c.r && z > b.minZ - c.r && z < b.maxZ + c.r));
 }
 
 /** What is painted on a tile's streets (tools/pipeline/src/streets.ts), loaded with the tile. */

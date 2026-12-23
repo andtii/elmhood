@@ -1,6 +1,6 @@
 // The tiles as the game has them (apps/client/src/world/asLoaded.ts), read from town/ without a page: for the audit, the mid blocks
 // and the ways over the tiles' edges.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { GenTile, HouseLooks } from '../../packages/town-kit/src/index.ts';
@@ -24,8 +24,10 @@ function housesWithPlaces(root: string, key: string): Set<string> {
 /** What is known of tile `t` beside its data. */
 export function knownOf(root: string, t: { id: string; tx: number; ty: number }): Known & { town: string } {
     const towns = townsOf(root), dir = join(root, 'town/tiles', t.id), looks = join(dir, 'looks.ts'), town = townOfTile(towns, t.tx, t.ty);
+    // (its folder is read once: asking the disk about every house of the town is slow, on Windows most of all)
+    const made = join(dir, 'buildings'), hand = new Set(existsSync(made) ? readdirSync(made).filter((id) => existsSync(join(made, id, 'building.tsx'))) : []);
     return {
-        town, taken: housesWithPlaces(root, town), middle: fromMiddle(towns, t.tx, t.ty), hand: (id) => existsSync(join(dir, 'buildings', id, 'building.tsx')),
+        town, taken: housesWithPlaces(root, town), middle: fromMiddle(towns, t.tx, t.ty), hand: (id) => hand.has(id),
         looks: existsSync(looks) ? (createRequire(looks)(looks) as { looks: HouseLooks }).looks : undefined,
     };
 }

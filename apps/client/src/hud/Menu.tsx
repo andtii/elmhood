@@ -18,6 +18,9 @@ import { ambience, AMBIENCE_OFF, setAmbience, setAmbienceVolume } from '../ambie
 import { radio, stationById, RADIO_OFF } from '../radio/store.ts';
 import { current as musicNow, music, MUSIC_OFF } from '../music/store.ts';
 import { openMusic } from '../music/Music.tsx';
+import { mapToggle } from '../map/store.ts';
+import { gameNow } from '../games/gameScreen.ts';
+import { call, leaveCall } from '../friends/calls.ts';
 import { account, canSignIn, isAccount, loadAccount } from '../account/store.ts';
 import { mayFly } from '../account/members.ts';
 import { fotoUrl } from '../foto/key.ts';
@@ -58,8 +61,9 @@ function Toggle(p: { icon: IconName; label: string; on: boolean; k?: string; onC
 function Sounds() {
     return (
         <div class="menu-row menu-sounds">
-            <Icon name="sound" />
-            <span>Omgivning</span>
+            <Icon name={ambience.on ? 'sound' : 'soundOff'} />
+            <span>Ljud: staden och spelen</span>
+            <Key k="0" />
             <input type="range" min="0" max="1" step="0.05" value={ambience.on ? ambience.volume : 0} aria-label="Omgivning: ljudstyrka"
                 onInput={(e: Event) => setAmbienceVolume(Number((e.target as HTMLInputElement).value))} />
             <input type="checkbox" role="switch" aria-label="Omgivning" checked={ambience.on} onChange={() => setAmbience(!ambience.on)} />
@@ -88,6 +92,7 @@ export const Menu = component(() => {
                     <button class="x" aria-label="Stäng" onClick={() => closePanel('menu')}><Icon name="close" size={18} /></button>
                 </header>
                 <div class="menu-grid">
+                    {gameNow() && <Tile icon="map" label="Karta" k="M" onClick={act(() => mapToggle.fn?.(true))} />}
                     <Tile icon="train" label="Tåg" k="T" onClick={() => openPanel('trains')} />
                     {!BUSES_OFF && busPlan() && <Tile icon="bus" label="Buss" k="B" onClick={() => openPanel('buses')} />}
                     <Tile icon="games" label="Spel" k="L" badge={gamesBadge()} onClick={() => openHub()} />
@@ -100,6 +105,7 @@ export const Menu = component(() => {
                     <Tile icon="home" label="Till torget" onClick={act(resetPosition)} />
                 </div>
                 <div class="menu-rows">
+                    {gameNow() && call.id >= 0 && <button class="menu-row" onClick={act(leaveCall)}><Icon name="mic" /><span>Lägg på samtalet</span></button>}
                     {(canSignIn() || isAccount()) && <button class="menu-row" onClick={() => openPanel('account')}><Icon name="figure" /><span>{isAccount() ? 'Konto' : 'Bli medlem eller logga in'}</span></button>}
                     {account.info?.role && <a class="menu-row" href="/admin/" target="_blank"><Icon name="figure" /><span>Ordning i stan: spelare och lappar</span></a>}
                     <button class="menu-row" onClick={act(openSelfie)}><Icon name="camera" /><span>Selfie med kompisarna</span></button>

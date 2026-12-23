@@ -9,15 +9,16 @@ import {
 } from 'three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { heightAt } from '../world/terrain.ts';
+import { townRests, whenNear } from '../portalgame/portal.ts';
 import { dropPostSign, postSign } from '../world/postSign.ts';
 import { addLamps, removeLamps } from '../sky/lamps.ts';
-import { me, teleport } from '../state.ts';
+import { teleport } from '../state.ts';
 import { fjall, fjallPress } from '../fjallet/state.ts';
 import { startMusic } from '../berget/music.ts';
 import { takeMusic } from '../radio/ownMusic.ts';
+import { flyg } from '../flyg/state.ts';
 import { BACK, PORTAL } from './portal.ts';
 
-const NEAR = 450, DROP = 520;
 /** `?fjallet=ny`: the portal leads to the new mountain (berget/), until it takes the old one's place. */
 const NEW = new URLSearchParams(location.search).get('fjallet') === 'ny';
 
@@ -46,7 +47,7 @@ export const Portal = component((ctx) => {
     const stone = new MeshStandardMaterial({ color: '#8f9bb0', roughness: 0.85, flatShading: true });
     const rune = new MeshStandardMaterial({ color: '#7fe9ff', emissive: new Color('#3fd6ff'), emissiveIntensity: 1.4, roughness: 0.4 });
     const disc = swirl();
-    let made: { geos: BufferGeometry[]; sign: Group } | null = null, lookIn = 0, t = 0;
+    let made: { geos: BufferGeometry[]; sign: Group } | null = null, t = 0;
 
     const make = (g: number) => {
         const geos: BufferGeometry[] = [];
@@ -99,20 +100,14 @@ export const Portal = component((ctx) => {
     // and on leaving one stands before the portal again
     const three = useThree();
     let game: { close(): void } | null = null, loading = false;
-    /** The town's picture isn't drawn at all until the returned function is called: the mountain needs the graphics card. */
-    const rest = () => {
-        const gl = three.gl!, render = gl.render;
-        const still: typeof render = (scene, camera) => { if (scene !== three.scene) render.call(gl, scene, camera); };
-        gl.render = still;
-        return () => { if (gl.render === still) gl.render = render; };
-    };
+    const look = whenNear(PORTAL, { made: () => !!made, make: (g) => { made = make(g); }, drop });
     const through = () => {
         if (fjall.open || loading) return;
         fjall.open = true; fjall.prompt = false; loading = true;
         const back = () => { game = null; fjall.open = false; teleport(BACK.x, BACK.z, BACK.yaw, 'spot'); };
         if (NEW) {
             // the music at once, on the press itself; the mountain when it is here
-            const give = takeMusic(), music = startMusic(), wake = rest();
+            const give = takeMusic(), music = startMusic(), wake = townRests(three);
             void import('../berget/game.ts').then((m) => {
                 loading = false;
                 if (!fjall.open) { music.stop(); give(); wake(); return; }
@@ -129,14 +124,8 @@ export const Portal = component((ctx) => {
 
     useTimedFrame('portal', (_s, dt) => {
         if (fjallPress.pressed) { fjallPress.pressed = false; through(); }
-        if (three.scene) three.scene.visible = !fjall.open;
-        lookIn -= dt;
-        if (lookIn <= 0) {
-            lookIn = 0.5;
-            const d = Math.hypot(PORTAL.x - me.position.x, PORTAL.z - me.position.z);
-            if (d > DROP) drop();
-            else if (!made && d < NEAR) { const g = heightAt(PORTAL.x, PORTAL.z); if (g != null) made = make(g); }
-        }
+        if (three.scene) three.scene.visible = !fjall.open && !flyg.open;
+        look.tick(dt);
         if (made) { t += dt; disc.uniforms.t!.value = t; }
     });
     ctx.onUnmounted(() => { game?.close(); if (three.scene) three.scene.visible = true; drop(); stone.dispose(); rune.dispose(); disc.dispose(); });

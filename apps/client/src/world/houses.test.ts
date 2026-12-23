@@ -45,6 +45,20 @@ describe('roofs', () => {
         const across = roofParts(house({ footprint: [[0, 0], [14, 0], [14, 14], [9, 14], [9, 8], [0, 8]], heightSource: 'laser', rect: 0.72, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 4 } }))!;
         expect(across[1].bare).toBeUndefined();
     });
+    it('two large parts that hang together by a small one each have a gable roof, of one slope', () => {
+        // (Örnstigen's …468: garage, middle part and house, stepping back; the second largest part touches the largest nowhere)
+        const steps = house({ footprint: [[0, 0], [12, 0], [12, 8], [15, 8], [15, 10], [24, 10], [24, 18], [9, 18], [9, 8], [0, 8]], heightSource: 'laser', rect: 0.55, obb: { cx: 12, cz: 9, angle: 0, len: 24, wid: 18 }, roof: { shape: 'gabled', height: 3 } });
+        const parts = roofParts(steps)!;
+        expect(parts).not.toBeNull();
+        const large = parts.filter((p) => p.W > 3 && p.u1 - p.u0 > 7);
+        expect(large.length).toBe(2);
+        for (const p of large) expect([p.open, Math.round((p.h / p.W) * 100)]).toEqual([[true, true], Math.round((parts[0].h / parts[0].W) * 100)]);
+    });
+    it('a part with only a notch between it and the main one has a gable roof of its own', () => {
+        // (Ljungvägen's …480: the garage begins 0.8 m beside the house)
+        const beside = house({ footprint: [[0, 0], [15, 0], [15, 4], [21, 4], [21, 12.6], [15.8, 12.6], [15.8, 9.4], [0, 9.4]], rect: 0.71, obb: { cx: 10.5, cz: 6.3, angle: 0, len: 21, wid: 12.6 }, roof: { shape: 'gabled', height: 4 } });
+        expect(roofParts(beside)?.length).toBe(2);
+    });
     it('the main roof lies over the part the laser saw it over, whichever is the largest', () => {
         const l: XZ[] = [[0, 0], [14, 0], [14, 14], [7, 14], [7, 7.4], [0, 7.4]];
         const at = (main?: XZ) => roofParts(house({ footprint: l, heightSource: 'laser', rect: 0.76, obb: { cx: 7, cz: 7, angle: 0, len: 14, wid: 14 }, roof: { shape: 'gabled', height: 2, main } }))!.map((p) => [p.cx, p.cz].map((v) => Math.round(v * 10) / 10));

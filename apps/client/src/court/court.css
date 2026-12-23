@@ -1,6 +1,9 @@
-/* A court match's HUD (CourtHud.tsx): the town's HUD steps aside but the menu, as in a golf round. */
-.court-play .hud-tl, .court-play .hud-tr > :not(.dock-menu), .court-play .hud-hints, .court-play .chat-prompt, .court-play .voice.chip:not(.talking), .court-play .lk-pill { display: none; }
-.court-play .touch .tbtn, .court-play .touch .tprompt, .court-play .touch .stick-hint, .court-play .touch .tb-mic-word { display: none; }
+/* A court match's HUD (CourtHud.tsx): the town's steps aside (games/gamebar.css), and so do its touch buttons. */
+.court-play .lk-pill, .court-play .touch :is(.tbtn, .tprompt, .stick-hint) { display: none; }
+
+/* the score stands under the bar, or beside it where there is room */
+.court-play .hud { --banner-top: var(--under-bar); }
+@media (min-width: 800px) { .court-play .hud { --banner-top: var(--edge-t); } }
 
 .ct-bar { position: absolute; left: 50%; top: var(--banner-top); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 6px 8px; border-radius: 14px; background: linear-gradient(180deg, #1d2333f7, #151a28f2); color: #F6EFE4; font: 600 14px Fredoka, Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: 0 4px 14px #0006; }
 .ct-team { padding: 3px 10px; border-radius: 8px; color: #fff; font-weight: 700; text-shadow: 0 1px 2px #0008; }
@@ -25,6 +28,7 @@
 .ct-help kbd { padding: 1px 6px; margin-right: 4px; border-radius: 5px; background: #F6EFE422; font: 600 13px ui-monospace, Menlo, monospace; }
 
 .ct-pad { position: absolute; right: calc(var(--edge-r, 0px) + 14px); bottom: calc(var(--edge-b, 0px) + 18px); width: 190px; height: 170px; pointer-events: none; }
+.touch-ui .ct-pad { bottom: calc(var(--edge-b, 0px) + 28px); }
 .ct-tb { position: absolute; border: 0; border-radius: 50%; color: #fff; font: 700 15px Fredoka, Nunito, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; box-shadow: 0 4px 12px #0006; }
 .ct-a { right: 0; bottom: 0; width: 92px; height: 92px; background: #d8342c; }
 .ct-a.on { background: #ff6a3c; transform: scale(1.06); }

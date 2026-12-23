@@ -17,7 +17,7 @@ import { addGlassRooms } from './glass-room.ts';
 import { addBalconies, addBalcony, addCarport, addOpenWing, carportWall, type OpenWing } from './house-extras.ts';
 import { frontDoor, addHouseDetails, type HouseSite } from './house-details.ts';
 import { DOOR_ASIDE, DOOR_AT, FacadeStyle, facadeStyle, facadeLevels, buildingSeed, besideGarage, doorEdge as pickDoorEdge, ringArea, shutAt, type Taken } from './facade.ts';
-import { TRIM_PALETTE, facadeCode, plainStyle, withCode } from './seen-facade.ts';
+import { TRIM_PALETTE, facadeCode, masonryOf, plainStyle, withCode } from './seen-facade.ts';
 import { segDist } from '../../protocol/src/segment.ts';
 import { boardWall } from './parts/board-wall.ts';
 import { sidesSaid, addGarageOpenings, addSeenWalls, blindWalls, garageOpenings, mainDoor, mainGate, openHoles, placeOpenings } from './seen-walls.ts';
@@ -211,7 +211,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
   const levels = facadeLevels(b, style);
   // a house as seen (looks.ts): its glazing bars, trim, door and boards ride in the style, a shed's trim and boards too (seen-facade.ts)
   const house = style === FacadeStyle.House || style === FacadeStyle.BrickHouse;
-  const code = house ? facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards: b.boards }, style === FacadeStyle.BrickHouse) : isOutbuilding(style) ? outbuildingCode(b) : 0;
+  const code = house ? facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards: b.boards }, style === FacadeStyle.BrickHouse && masonryOf(b.walls, b.brickSeen, b.colour)) : isOutbuilding(style) ? outbuildingCode(b) : 0;
   // and its front faces the way it was seen to: as a street out there would make it
   const street: XZ | undefined = b.front !== undefined
     ? [b.obb.cx + 40 * Math.sin((b.front * Math.PI) / 180), b.obb.cz - 40 * Math.cos((b.front * Math.PI) / 180)]
@@ -242,7 +242,7 @@ export function buildingFacade(b: GenBuilding, opts: BuildingOptions = {}): Wall
     const y = b.upperFrom !== undefined ? b.upperFrom + (b.foot ?? 0) : levels > 1 ? f.levelHeight : 2.55;
     if (b.height - y > 0.7) f.upper = { y, colour: new Color(b.upperColour), style: boardStyle(b) };
   }
-  if (house && b.sides) f.sides = new Map([...sidesSaid(b)].map(([i, o]) => [i, { colour: new Color(o.wall), style: !o.walls ? f.style : o.walls === 'wood' ? boardStyle(b) : withCode(FacadeStyle.BrickHouse, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour }, true)), ...(o.gable && { gable: new Color(o.gable) }) }]));
+  if (house && b.sides) f.sides = new Map([...sidesSaid(b)].map(([i, o]) => [i, { colour: new Color(o.wall), style: !o.walls ? f.style : o.walls === 'wood' ? boardStyle(b) : withCode(FacadeStyle.BrickHouse, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour }, masonryOf(o.walls, true, o.wall))), ...(o.gable && { gable: new Color(o.gable) }) }]));
   if (house && b.openings) {
     const placed = placeOpenings(NOTHING, b), door = mainDoor(b, placed);
     f.blind = blindWalls(b);
@@ -295,7 +295,7 @@ function liftOf(b: GenBuilding, f: WallFacade, ground: (x: number, z: number) =>
 const isOutbuilding = (style: number) => { const s = plainStyle(style); return s === FacadeStyle.Garage || s === FacadeStyle.Shed; };
 /** What a garage's or a shed's style carries: of brick or render where that was seen (its trim then white unless said), else of boards. */
 function outbuildingCode(b: GenBuilding, boards = b.boards, masonry = b.walls === 'brick' || b.walls === 'render') {
-  return facadeCode({ trimColour: b.trimColour ?? (masonry ? TRIM_PALETTE[0] : undefined), boards }, masonry);
+  return facadeCode({ trimColour: b.trimColour ?? (masonry ? TRIM_PALETTE[0] : undefined), boards }, masonry && masonryOf(b.walls, b.brickSeen, b.colour));
 }
 /** The facade style of a house's boards, whatever its other walls are of. */
 const boardStyle = (b: GenBuilding, boards = b.boards) => withCode(FacadeStyle.House, facadeCode({ windows: b.windows, trimColour: b.trimColour, doorColour: b.doorColour, boards }));
