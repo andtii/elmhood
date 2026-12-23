@@ -2,7 +2,7 @@
 // comes, one draw call each however many there are. What a car's doors, bogies, wheels, lamps and
 // display do is in its instance attributes (cars/material.ts); nothing is allocated per frame.
 import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, type BufferAttribute, type Matrix4 } from 'three';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { marksPainted } from './cars/atlas.ts';
 import { trainMaterial } from './cars/material.ts';
 import { INSIDES, type Room } from './inside/rooms.ts';
@@ -10,7 +10,7 @@ import { CAR_TYPES, type CarType } from './models.ts';
 import { carModel, roomModel } from './modelWorker.ts';
 
 /** Drawn in full within this distance of the camera (m). */
-export const NEAR = TOUCH ? 55 : 90;
+export const NEAR = LITE ? 55 : 90;
 /** How many of a type there can be: a long freight train, or a couple of them. */
 const CAP = { near: 24, far: 72 };
 /** How many cars of a kind one looks into at a time. */
@@ -52,7 +52,7 @@ class Pool {
         m.count = 0;
         m.visible = false;
         m.frustumCulled = false;
-        m.castShadow = shadow && (near || !TOUCH);
+        m.castShadow = shadow && (near || !LITE);
         m.receiveShadow = true;
         if (near) {
             // the far model's shadow is the same at a shadow map's texel

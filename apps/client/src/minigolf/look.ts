@@ -4,7 +4,7 @@
 // sound, signs, and where the camera goes when the ball sets something off. All in the hole's own frame: `k.at(x, y, h)`.
 import * as T from 'three';
 import { MeshBuilder } from '@elmhood/town-kit';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { Model } from '../world/model.ts';
 import { joined, painted } from '../world/painted.ts';
 import { buildHole, HoleFrame, loneFloor } from './build.ts';
@@ -191,7 +191,7 @@ export function dress(h: Hole, l: Look, floors: MeshBuilder, labels: Labels, pla
     const solid = (m: Model, g: Model, to: T.Object3D, name = '') => {
         for (const [q, w] of [[m, mat], [g, shine]] as const) if (q.parts.length) { const mesh = new T.Mesh(joined(q.parts), w); mesh.castShadow = w === mat; mesh.receiveShadow = w === mat; mesh.name = name; to.add(mesh); }
     };
-    const part: Kit['part'] = (make, p) => { const g = new T.Group(), m = new Model(), s = new Model(); make(m, s); solid(m, s, g); if (TOUCH) g.traverse((o) => { o.castShadow = false; }); if (p) g.position.set(...p); object.add(g); return g; };
+    const part: Kit['part'] = (make, p) => { const g = new T.Group(), m = new Model(), s = new Model(); make(m, s); solid(m, s, g); if (LITE) g.traverse((o) => { o.castShadow = false; }); if (p) g.position.set(...p); object.add(g); return g; };
     const rings = quiet ? [] : Array.from({ length: 3 }, () => { const r = new T.Mesh(new T.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); r.visible = false; r.name = 'fx'; object.add(r); return { r, left: 0, to: 1 }; });
     let ring = 0;
     const none = () => {};

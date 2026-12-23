@@ -3,7 +3,7 @@
 // sky the patch is all that says that they stand on the ground. One draw call for them all: whoever draws
 // something pushes its patch each frame (`standsAt`, `underCar`), Contacts.tsx sends them.
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, ShaderMaterial, UniformsLib, UniformsUtils, type Object3D } from 'three';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { mayBeInView } from './asSeen.ts';
 import { MOST_STILL, stillPatches } from './stillPatches.ts';
 
@@ -14,7 +14,7 @@ export const UNDER_FEET = 0.5, UNDER_CAR = 0.75;
 /** How far (m) past the thing the patch has faded out. */
 export const FADE = 0.35;
 /** They fade out over the last third of this far from the player (m): cars', and people's and animals'. */
-export const CONTACT_FAR = TOUCH ? 45 : 60, SMALL_FAR = TOUCH ? 22 : 30;
+export const CONTACT_FAR = LITE ? 45 : 60, SMALL_FAR = LITE ? 22 : 30;
 
 /** ?contact=off leaves them out, for comparing and pricing. */
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('contact') === 'off';

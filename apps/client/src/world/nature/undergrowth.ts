@@ -4,7 +4,7 @@
 // (svamp/patches.ts), which stand nearer the trunks, are seen.
 import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { TOUCH } from '../../device.ts';
+import { LITE } from '../../device.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { asSeen } from '../asSeen.ts';
 import { sampleGrid } from '../terrain.ts';
@@ -15,7 +15,7 @@ import { BOUGH, UV_BIRCH, WHITE } from './species.ts';
 import type { Growth } from './undergrowthPlan.ts';
 
 /** How far (m) from the camera it stands; it grows up out of the ground over the last metres. */
-const REACH = TOUCH ? 26 : 36, GROWS = 9;
+const REACH = LITE ? 26 : 36, GROWS = 9;
 const UP = (x: number, z: number) => new Vector3(x * 0.6, 1, z * 0.6).normalize();
 
 /** Tufts of blueberry running together, some three metres across and not knee-high. */

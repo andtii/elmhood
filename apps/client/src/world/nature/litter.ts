@@ -1,7 +1,7 @@
 // The fallen leaves of litterPlan.ts near the camera: small flat leaves, yellow, red and brown while they fall, brown and fewer after the winter.
 import { Color, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
 import type { GenTile } from '@elmhood/town-kit';
-import { TOUCH } from '../../device.ts';
+import { LITE } from '../../device.ts';
 import { environment } from '../../sky/environment.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { asSeen, inView, mayBeInView } from '../asSeen.ts';
@@ -16,9 +16,9 @@ import type { PutStand } from './undergrowth.ts';
 /** Snow lying this deep (0..1) hides them. */
 const SNOWED = 0.2;
 /** How far (m) from the camera they lie; they shrink to nothing over the last metres. */
-const REACH = TOUCH ? 22 : 32, GROWS = 8;
+const REACH = LITE ? 22 : 32, GROWS = 8;
 /** Leaves in a patch. */
-const LEAVES = TOUCH ? 40 : 60;
+const LEAVES = LITE ? 40 : 60;
 const FRESH = [[0.62, 0.4, 0.05], [0.6, 0.33, 0.04], [0.55, 0.2, 0.035], [0.4, 0.09, 0.03], [0.3, 0.16, 0.06], [0.45, 0.36, 0.07]] as const, OLD = [[0.24, 0.13, 0.06], [0.19, 0.1, 0.05], [0.3, 0.18, 0.085]] as const;
 
 function patch(seed: number, colours: readonly (readonly [number, number, number])[]): BufferGeometry {

@@ -2,13 +2,13 @@
 // many vehicles there are, none for a level nobody is drawn at. Parked ones and moving ones share them: the parked come first and stay as
 // they are, the moving ones are written anew each frame after them. Of both only those in view are drawn, or whose shadow is seen. Nothing is allocated.
 import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, type BufferAttribute, type Color, type Material } from 'three';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { inView, mayBeInView, mayThrow } from '../world/asSeen.ts';
 
 /** Drawn in full within this distance of the player (m). */
-export const NEAR = TOUCH ? 28 : 40;
+export const NEAR = LITE ? 28 : 40;
 /** Within this distance (m) the wheels are drawn in full, out to NEAR plainer (the middle model). */
-export const MID = TOUCH ? 12 : 18;
+export const MID = LITE ? 12 : 18;
 /** How far (m) past a switch a vehicle must go before its level changes back, so it never flickers. */
 const STICK = 1;
 /** The levels a vehicle is drawn at. */
@@ -141,7 +141,7 @@ export class Fleet {
         this.root.name = name;
         const near = models.map((m) => new Pool(m, material, cap.near, IN_FULL, true));
         const mid = cap.mid ? models.map((m) => new Pool(m, material, cap.mid!, MIDDLE, true)) : near;
-        this.pools = [near, mid, models.map((m) => new Pool(m, material, cap.far, FAR, !TOUCH))];
+        this.pools = [near, mid, models.map((m) => new Pool(m, material, cap.far, FAR, !LITE))];
         this.list = [...new Set(this.pools.flat())];
         for (const p of this.list) this.root.add(p.mesh);
     }

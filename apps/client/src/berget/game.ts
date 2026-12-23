@@ -2,7 +2,7 @@
 // snowboard, the ride and its few words on the screen, pause. The music is already playing (music.ts).
 import mountainUrl from 'virtual:mountain';
 import { signal } from 'sigx';
-import { PHONE, TOUCH } from '../device.ts';
+import { LITE, LITEST, TOUCH } from '../device.ts';
 import { gameScreen } from '../games/gameScreen.ts';
 import { loadJson, saveJson } from '../storage.ts';
 import type { Baked } from './bake.ts';
@@ -223,7 +223,7 @@ export function openBerget(music: Music, onClose: () => void): Berget {
     const t0 = performance.now(); let ready = 0;
     Promise.all([makeMountain((p) => { parts.mountain = p; bar(); }), loadModels((p) => { parts.models = p; bar(); })]).then(([b, m]: [Baked, Models]) => {
         if (closed) return;
-        view = new MountainView(canvas, b, m, TOUCH ? 'low' : 'high', PHONE); view.evening = evening; berget.probe.view = view; resize(); top(); ready = performance.now() - t0; menu(); root.classList.add('ready');
+        view = new MountainView(canvas, b, m, LITE ? 'low' : 'high', LITEST); view.evening = evening; berget.probe.view = view; resize(); top(); ready = performance.now() - t0; menu(); root.classList.add('ready');
     }, (e: Error) => { if (closed) return; console.error(e); over.innerHTML = `<div class="bg-title"><h1>Fjället gick inte att öppna</h1><p>Ladda om sidan och försök igen.</p></div>`; });
     raf = requestAnimationFrame(frame);
 

@@ -19,7 +19,7 @@ import { AXLES, TAXI, carFleet, carModels, modelOf, paintOf, seedOf, type CarMod
 import { CAR_WORDS, RARE, SEEN_AT, RareFleets, rareModel, rareOf } from './rare.ts';
 import { sightings } from '../sightings.ts';
 import { MID, levelAt } from '../vehicles/fleet.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { COLD, SEEN, thrown, thrownUp } from '../vehicles/exhaust.ts';
 import { BRAKING, DRIVING, FARE, NIGHT, TO_LEFT, TO_RIGHT, uWipe } from '../vehicles/material.ts';
 import { CAR, newRide, ride, type Ride } from '../vehicles/ride.ts';
@@ -32,7 +32,7 @@ import { mine, taxis } from '../taxi/taxis.ts';
 /** Draw cars within this distance of the player (m); the server sends the 3×3 tiles around us. */
 const VIEW = 420;
 /** The few rare cars are drawn with all they have out to this distance (m). */
-const RARE_NEAR = TOUCH ? 45 : 80;
+const RARE_NEAR = LITE ? 45 : 80;
 /** Indicators: on and off for this long each (ms). */
 const BLINK_MS = 400;
 /** Headlights light the road within this distance of the player (m). */
