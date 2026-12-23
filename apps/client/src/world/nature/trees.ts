@@ -148,10 +148,20 @@ export function buildBushes(t: Pick<GenTile, 'bounds'>, list: readonly BushAt[],
     const blossoms = leaves > 0.9 && autumn === 0 ? [false, true].filter((full) => looks.some((l, i) => l.bloom && !!list[i]!.full === full)).map(blossom) : [];
     // (some have shed their leaves)
     const bare = leaves < 1 ? new Stand(n, [{ geo: md.twigs, mat: mats.lowBush, tinted: true, shadow: false }], object, 3) : null;
+    const away = new Uint16Array(far ? n : 0), some = new Uint16Array(far ? n : 0);
+    let off = 0;
+    /** Has those farther off that are in view drawn. */
+    const looked = () => {
+        let k = 0;
+        for (let i = 0; i < off; i++) { const o = away[i]! * 16; if (mayBeInView(matrices[o + 12]!, matrices[o + 13]!, matrices[o + 14]!, 2)) some[k++] = away[i]!; }
+        low.set(matrices, colours, some, 0, k, 0);
+    };
     const unseen = asSeen(t.bounds, far ?? BUSH_NEAR, (x, z) => {
         const c = sortSeen(at, x, z, order, IN_FULL ? Infinity : BUSH_NEAR, far ?? BUSH_NEAR);
+        // (a garden's lie close together, and its tile is out of view as a whole; those that lie all over town are drawn where one looks)
+        if (far) { away.set(order.subarray(c.near, c.near + c.mid)); off = c.mid; }
         near.set(matrices, colours, order, 0, c.near, c.near);
-        low.set(matrices, colours, order, c.near, far ? c.near + c.mid : n, 0);
+        if (far) looked(); else low.set(matrices, colours, order, c.near, n, 0);
         bare?.set(matrices, boughs, order, 0, c.near, 0);
         for (const { full, stand } of blossoms) {
             let k = 0;
@@ -159,7 +169,8 @@ export function buildBushes(t: Pick<GenTile, 'bounds'>, list: readonly BushAt[],
             stand.set(matrices, blooms, flowering, 0, k, 0);
         }
     });
-    return { object, dispose: () => { unseen(); for (const s of [near, low, bare, ...blossoms.map((b) => b.stand)]) s?.meshes.forEach((im) => im.dispose()); } };
+    const turned = far ? inView(looked) : null;
+    return { object, dispose: () => { unseen(); turned?.(); for (const s of [near, low, bare, ...blossoms.map((b) => b.stand)]) s?.meshes.forEach((im) => im.dispose()); } };
 }
 
 export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null {
