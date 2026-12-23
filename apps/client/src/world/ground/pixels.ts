@@ -82,24 +82,35 @@ function blades(buf: Float32Array, S: number, count: number, r: () => number) {
     }
 }
 
+/** Half a joint between two slabs, and how far in from it a slab's edge is worn round, in pixels (4 mm). */
+const JOINT = 1.5, WORN = 3;
+/** Concrete slabs in rows: each of its own grey, lying a little aslant, its edges worn round, a corner gone here and there; sand in the joints, dark where it
+ *  has washed out. `grain`: 0..1, a pixel's own chance. */
+function slabs(x: number, y: number, S: number, grain: number) {
+    const n = DETAIL_PERIOD / SLAB, a = S / n, sx = Math.floor((x + 0.5) / a), sy = Math.floor((y + 0.5) / a), lx = x + 0.5 - sx * a, ly = y + 0.5 - sy * a, u = x / S, v = y / S;
+    const own = (k: number) => hash(sx, sy, k), step = (lo: number, hi: number, t: number) => { const q = Math.max(0, Math.min(1, (t - lo) / (hi - lo))); return q * q * (3 - 2 * q); };
+    // (lit from the upper left, as the ballast is)
+    const left = Math.min(lx, ly), right = Math.min(a - lx, a - ly), edge = Math.min(left, right);
+    const cloud = fbm(u, v, 28, 2, 5) - 0.5, aslant = ((own(21) - 0.5) * (lx / a - 0.5) + (own(22) - 0.5) * (ly / a - 0.5)) * 0.1;
+    let p = 0.512 + (own(9) - 0.5) * 0.15 + (own(10) < 0.07 ? 0.05 : 0) + aslant + cloud * 0.13 + (grain - 0.5) * 0.09;
+    p += (left < right ? 0.07 : -0.09) * (1 - step(JOINT, JOINT + WORN, edge));
+    // a corner knocked off
+    if (own(31) < 0.09) { const cx = own(32) < 0.5 ? lx : a - lx, cy = own(33) < 0.5 ? ly : a - ly; p -= 0.13 * (1 - step(5, 7.5, cx + cy * (0.7 + 0.6 * own(34)) + cloud * 6)); }
+    if (edge > JOINT + 0.8) return p;
+    const sand = 0.2 + 0.13 * step(0.2, 0.85, vnoise(u, v, 26, 41)) + (grain - 0.5) * 0.08;
+    return sand + (p - sand) * step(JOINT - 0.8, JOINT + 0.8, edge);
+}
+
 /** 1024², RGBA: takes a few hundred milliseconds on a tablet (textures.worker.ts). */
 export function detailPixels(): Uint8Array<ArrayBuffer> {
     const S = DETAIL_SIZE;
     const asphalt = new Float32Array(S * S), paving = new Float32Array(S * S), gravel = new Float32Array(S * S), grass = new Float32Array(S * S);
     const r = rng(1234);
-    const slabPx = S / (DETAIL_PERIOD / SLAB);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
         const u = x / S, v = y / S, i = y * S + x;
         // asphalt: fine aggregate noise over soft mottling (cracks: mends.ts, or the same one would lie every four metres)
         asphalt[i] = 0.5 + (r() - 0.5) * 0.18 + (fbm(u, v, 24, 3, 3) - 0.5) * 0.07;
-        // concrete slabs with dark joints, a slight per-slab tone and fine noise
-        const sx = Math.floor(x / slabPx), sy = Math.floor(y / slabPx);
-        const lx = x - sx * slabPx, ly = y - sy * slabPx;
-        const edge = Math.min(lx, ly, slabPx - 1 - lx, slabPx - 1 - ly);
-        const tone = (hash(sx, sy, 9) - 0.5) * 0.12;
-        let p = 0.53 + tone + (r() - 0.5) * 0.08 + (fbm(u, v, 32, 2, 5) - 0.5) * 0.1;
-        if (edge < 2) p = 0.22 + edge * 0.05; else if (edge < 4) p -= 0.05;
-        paving[i] = p;
+        paving[i] = slabs(x, y, S, r());
         // gravel: the sand its stones lie in (they are put on it below)
         gravel[i] = 0.445 + (r() - 0.5) * 0.14;
         // grass: the dark between the blades, over clumps (the blades: below)
