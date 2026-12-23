@@ -40,3 +40,20 @@ export function cameraWay(from: P3, d: P3, max: number, overGround = false): num
     const hit = sim.world.castRay(way as never, max, true, FIXED, GROUND_QUERY_GROUPS, undefined, undefined, (overGround ? blocksAbove : blocksCamera) as never);
     return hit ? hit.timeOfImpact : Infinity;
 }
+
+const side = { x: 0, y: 0, z: 0 }, to = { x: 0, y: 0, z: 0 };
+/** How far one sees out to a camera `far` m from `from` along `d` from the shoulder that sees least far, each `w` m beside `from`: as
+ *  `cameraWay`, over the ground; Infinity when both see all the way. */
+export function shoulderWay(from: P3, d: P3, far: number, w: number): number {
+    const flat = Math.hypot(d.x, d.z);
+    if (flat < 0.1) return Infinity;
+    let least = Infinity;
+    for (let s = -1; s <= 1; s += 2) {
+        side.x = from.x + (s * w * d.z) / flat; side.y = from.y; side.z = from.z - (s * w * d.x) / flat;
+        to.x = from.x + d.x * far - side.x; to.y = from.y + d.y * far - side.y; to.z = from.z + d.z * far - side.z;
+        const l = Math.hypot(to.x, to.y, to.z);
+        to.x /= l; to.y /= l; to.z /= l;
+        least = Math.min(least, cameraWay(side, to, l, true));
+    }
+    return least;
+}

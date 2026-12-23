@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { away, DIST, follow, HIDDEN, HIGH, LOW, MARGIN, OVER, reach, rise, ROOF, start, turn, zoom, type Kind } from './orbit.ts';
+import { away, DIST, follow, HALF_HID, HIDDEN, HIGH, LOW, MARGIN, OVER, reach, rise, ROOF, start, swing, SWING, SWING_STEP, turn, zoom, type Aside, type Kind } from './orbit.ts';
 
 const o3 = () => ({ x: 0, y: 0, z: 0 });
 const KINDS: Kind[] = ['bus', 'train'];
@@ -77,5 +77,36 @@ describe('the view from outside', () => {
         for (let i = 0; i < 300; i++) follow(o, -3.1, 1 / 60);
         expect(Math.cos(o.yaw + 3.1)).toBeCloseTo(1, 6);
         expect(o.side).toBeCloseTo(0.5, 9);
+    });
+});
+
+describe('standing with a corner before one shoulder', () => {
+    const DT = 1 / 60, fresh = (): Aside => ({ t: 0, to: 0, now: 0 });
+    /** One is seen whole from `from` and farther round to the left. */
+    const past = (from: number) => (round: number) => round > from;
+    const run = (s: Aside, still: boolean, whole: (r: number) => boolean, seconds: number) => { const at: number[] = []; for (let i = 0; i < seconds / DT; i++) at.push(swing(s, still, whole, DT)); return at; };
+    it('swings softly to where one is seen whole, no farther, and stays there', () => {
+        const at = run(fresh(), true, past(0.1), 6);
+        expect(at.slice(0, Math.floor(HALF_HID / DT)).every((a) => a === 0)).toBe(true);
+        expect(at.at(-1)).toBeCloseTo(0.12, 5);
+        for (let i = 1; i < at.length; i++) { expect(at[i]!).toBeGreaterThanOrEqual(at[i - 1]!); expect(at[i]! - at[i - 1]!).toBeLessThan(0.02); }
+        expect(run(fresh(), true, (r) => r < -0.2, 6).at(-1)).toBeCloseTo(-0.24, 5);
+    });
+    it('looks again when what it swung to is no longer enough', () => {
+        const s = fresh();
+        run(s, true, past(0.1), 4);
+        expect(run(s, true, past(0.2), 6).at(-1)).toBeCloseTo(0.24, 5);
+    });
+    it('goes back as one walks on, and never moves while one walks', () => {
+        const s = fresh();
+        run(s, true, past(0.1), 4);
+        expect(run(s, false, past(0.1), 4).at(-1)).toBe(0);
+        expect(run(fresh(), false, past(0.1), 4).every((a) => a === 0)).toBe(true);
+    });
+    it('stays when one is seen whole, or is so from nowhere near, and then seldom looks', () => {
+        expect(run(fresh(), true, () => true, 3).every((a) => a === 0)).toBe(true);
+        let looks = 0;
+        expect(run(fresh(), true, () => { looks++; return false; }, 10).every((a) => a === 0)).toBe(true);
+        expect(looks).toBeLessThan(10 / DT + 5 * 2 * (SWING / SWING_STEP + 1));
     });
 });

@@ -88,10 +88,10 @@ import { vehiclePress, vehicleUi } from '../vehicles/ui.ts';
 import { onTrain, ridePress, rideUi, trainRide, trainStep } from '../trains/riding.ts';
 import { rideCam, rideTurn, rideViewPress, rideViewTick } from '../rideview/rideCam.ts';
 import { asked, rideView } from '../rideview/state.ts';
-import { tooClose, towards } from '../rideview/orbit.ts';
+import { SHOULDER, swing, tooClose, towards, type Aside } from '../rideview/orbit.ts';
 import { ARM, heldOut } from '../selfie/frame.ts';
 import { closeSelfie, openSelfie, phone, savePicture, selfie, shoot } from '../selfie/state.ts';
-import { cameraWay } from '../world/ground/groundRay.ts';
+import { cameraWay, shoulderWay } from '../world/ground/groundRay.ts';
 import { seeTick } from '../world/seeThrough.ts';
 import { view as hudView } from '../hud/view.ts';
 import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
@@ -234,6 +234,8 @@ export const Player = component((ctx) => {
     const fwd = new Vector3(), camTarget = new Vector3(), drawn = new Vector3(), camOut = new Vector3(), middle = new Vector3();
     /** how far out the third-person camera is now: pulled in before a wall (m) */
     let camNow = CAM_DIST, close = false;
+    /** the camera swung round from behind a corner while one stands (rideview/orbit.ts), and where one stood and looked last */
+    const aside: Aside = { t: 0, to: 0, now: 0 }, stood = { x: 0, z: 0, yaw: 0, pitch: 0 };
     const want = { x: 0, z: 0, jump: false }, swimIn = { vx: 0, vz: 0, dive: false };
     const turnBus = { set: NaN, add: 0 };
 
@@ -1035,8 +1037,16 @@ export const Player = component((ctx) => {
             if (shoulder > 0.01) shoulder = Math.min(shoulder, Math.max(0, cameraWay(camTarget.set(nx, ny + up - dip + lift, nz), camOut.set(Math.cos(camYaw), 0, -Math.sin(camYaw)), 1, true) - 0.25));
             camTarget.set(nx + shoulder * Math.cos(camYaw), ny + up - dip + lift, nz - shoulder * Math.sin(camYaw));
             const cp = Math.cos(pitch);
-            const angle = camYaw + shoulder * .28 + truckView * .59;
-            camOut.set(Math.sin(angle) * camDist * cp, CAM_UP - 1.5 + over - truckView * .54 - Math.sin(pitch) * camDist, Math.cos(angle) * camDist * cp);
+            const angle = camYaw + shoulder * .28 + truckView * .59, rise = CAM_UP - 1.5 + over - truckView * .54 - Math.sin(pitch) * camDist;
+            const behindOne = (round: number) => camOut.set(Math.sin(angle + round) * camDist * cp, rise, Math.cos(angle + round) * camDist * cp);
+            // (standing with a corner before one shoulder: a little round, so one is seen whole)
+            const still = !car && Math.hypot(nx - stood.x, nz - stood.z) < 0.15 * dt + 1e-4 && Math.abs(wrapAngle(camYaw - stood.yaw)) + Math.abs(pitch - stood.pitch) < 0.1 * dt + 1e-4;
+            Object.assign(stood, { x: nx, z: nz, yaw: camYaw, pitch });
+            behindOne(swing(aside, still, (round) => {
+                const far = behindOne(round).length();
+                camOut.multiplyScalar(1 / far);
+                return cameraWay(camTarget, camOut, camNow, true) >= camNow && shoulderWay(camTarget, camOut, camNow, SHOULDER) >= camNow;
+            }, dt));
             // a wall between pulls it in (trunks, lamps and fences it passes; seeThrough cuts them away)
             const want = camOut.length();
             camOut.multiplyScalar(1 / want);
