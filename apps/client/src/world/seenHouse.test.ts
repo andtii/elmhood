@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBeside, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
+import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
 import { planGardens } from './gardens/plan.ts';
 import { layStretches } from './gardens/seen.ts';
 import { gardenGeo } from './gardens/gardenGeo.ts';
@@ -275,6 +275,31 @@ describe('a house as it was seen', () => {
         const both = roofParts(seen({ flat: [{ side: 'left', w: 3 }, { side: 'right', w: 4 }] }))!;
         expect(Math.min(...both.map((p) => Math.min(...[-p.W, p.W].map((v) => p.cx - v * Math.sin(p.angle)))))).toBeCloseTo(3, 5);
         expect(Math.max(...both.map(reach))).toBeCloseTo(12, 5);
+    });
+    it('is lower at the end that was seen lower: walls, roof and what is in them, and the house\'s own wall over it', () => {
+        const low = seen({ flat: { side: 'right', w: 4, h: 2.4 } }), top = low.base + lowParts(low)[0]!.top, foot = low.foot ?? 0, full = low.base + low.height;
+        expect(lowParts(low)[0]!.top).toBeCloseTo(foot + 2.4, 5);
+        const high = (b: GenBuilding, x: number, details = true) => { const m = new MeshBuilder(); addBuilding(m, b, details ? { street: [8, 26], details: { solid: new MeshBuilder(), site: { groundAt: () => 9.4 } } } : {}); const p = m.geometry().getAttribute('position')!; return Math.max(...Array.from({ length: p.count }, (_, i) => (p.getX(i) > x ? p.getY(i) : -Infinity))); };
+        // as it is drawn (its edge of sheet metal a hand over it), and as what is solid of it
+        expect(high(low, 12.6)).toBeCloseTo(top + 0.06, 5);
+        expect(high(low, 12.6, false)).toBeCloseTo(top, 5);
+        expect(high(seen({ flat: { side: 'right', w: 4 } }), 12.6)).toBeCloseTo(full, 5);
+        // the house's wall stands over it, from its roof up
+        const m = new MeshBuilder(); addBuilding(m, low);
+        const p = m.geometry().getAttribute('position')!, on = Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i)] as const).filter(([x, y]) => Math.abs(x - 12) < 1e-4 && y > top - 0.01).map(([, y]) => y);
+        expect(Math.min(...on)).toBeCloseTo(top, 5);
+        expect(Math.max(...on)).toBeGreaterThan(full - 0.01);
+        // a garage door in it is under its roof, one in the house as high as it was
+        const fit = openingsFit([{ ...low, openings: { front: [{ at: -1.6, w: 2.4, h: 2.6, kind: 'garage' }, { at: 2.5, w: 1.2, h: 2.6 }] } }], terrain)[0]!.openings!.front!;
+        expect(fit[0]!.h).toBeLessThan(2.4);
+        expect(fit[1]!.h).toBeGreaterThan(fit[0]!.h);
+    });
+    it('is no lower at an end said to be as high as the house, and may be so at its back', () => {
+        expect(lowParts(seen({ flat: { side: 'left', w: 4, h: 9 } }))).toEqual([]);
+        expect(lowParts(seen({ flat: { side: 'left', w: 4 } }))).toEqual([]);
+        const back = seen({ flat: { side: 'back', w: 3, h: 2.4 } });
+        expect(lowParts(back)[0]!.n.map((v) => Math.round(v) + 0)).toEqual([0, -1]);
+        expect(lowParts(back)[0]!.cut).toBeCloseTo(-3, 5);
     });
     it('is open where it was seen open: a carport in the outline, for the eye and the feet, and the drive goes to it', () => {
         const front = [{ at: -2.9, w: 5, h: 2.3, kind: 'open' }] as const, b = seen({ openings: { ...LOOK.openings, front } }), f = buildingFacade(b, { groundAt: () => 9.4 })!;
@@ -622,14 +647,15 @@ describe('every committed line', () => {
                 // (a pair in the gable stands under its slope)
                 const parts = roofParts(b) ?? [];
                 for (const p of placed) {
-                    const room = Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + (k * p.o.w) / 2, b, parts))) - p.y - p.o.h;
+                    const room = Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + (k * p.o.w) / 2, b, parts, p.a))) - p.y - p.o.h;
                     if (room < -0.05) bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} goes ${(-room).toFixed(2)} m up through the roof`);
                 }
                 // as it is drawn (openingsFit): no frame over the wall's top, no foot in the ground, a door still one and hardly anything moved
                 const d = openingsFit(refineBuildings([b]), t.terrain[0])[0]!, drawn = placeOpenings(new MeshBuilder(), d), roof = roofParts(d) ?? [];
                 drawn.forEach((p, i) => {
-                    const over = p.y + p.o.h + 0.1 - Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + k * (p.o.w / 2 + 0.1), d, roof))), [x, , z] = p.wall.w.at(p.a, 0, 0.15), deep = sampleGrid(t.terrain[0], x, z) - d.base - p.y;
+                    const over = p.y + p.o.h + 0.1 - Math.min(...[-1, 1].map((k) => wallTopAt(p.wall, p.a + k * (p.o.w / 2 + 0.1), d, roof, p.a))), [x, , z] = p.wall.w.at(p.a, 0, 0.15), deep = sampleGrid(t.terrain[0], x, z) - d.base - p.y;
                     const say = (what: string) => bad.push(`${id} ${w}: ${p.o.kind ?? 'window'} at ${p.o.at} ${what}`);
+                    if ([-1, 1].some((k) => lowOver(d, p.wall, p.a + k * Math.max(0, p.o.w / 2 - 0.15)) !== lowOver(d, p.wall, p.a))) say('stands half in the low part (flat, h)');
                     if (over > -0.01) say(`has its frame ${over.toFixed(2)} m over the wall`);
                     if (deep > 0.01) say(`stands ${deep.toFixed(2)} m in the ground`);
                     if (/door|garage|gate/.test(p.o.kind ?? '') && p.o.h < Math.min(1.85, placed[i]!.o.h)) say(`is ${p.o.h} m high`);
