@@ -76,7 +76,7 @@ The houses …504 to …513, …516 to …528, …530, …532 and their garages 
 - Not seen: the backs, most side walls, the doors of …504, 510 and 518, …516's right wall, …518's drive and garage, the street's east end.
 - **…504's garage and shed** are in no map: `garden.buildings` has them, their depths guessed. **…508's shed** right of its garage isn't drawn: the map's outline of that garage may hold it.
 - **…504** stands on the tile's edge; its garden goes on over it: open lawn to the left. The stone edging and the hedge there aren't drawn.
-- How high the low left ends of **…513** (2.8 m) and **…517** (3 m) are: Laserdata skog © Lantmäteriet, processed, CC BY 4.0.
+- How high the low left end of **…513** is (2.8 m): Laserdata skog © Lantmäteriet, processed, CC BY 4.0. **…517**'s is 3 m by the same, not drawn yet: the kit leaves the edge of a flat roof hanging over a low end.
 - **…513's bed** is drawn 10 m long, not 15: its first metres would stand on the pavement's end.
 - **…518**: how one gets in from the street wasn't seen (no opening on its east side).
 - **w1156948521**: the laser's figure for the ridge is 6.8 m over the floor, its points lie on one of 6.25 m: `roofHeight` 4.25.
