@@ -22,7 +22,7 @@ import { inRing } from '../../../../../packages/protocol/src/ring.ts';
 import { nearestOnSeg } from '../../../../../packages/protocol/src/segment.ts';
 
 export type ThingKind = 'shed' | 'playhouse' | 'trampoline' | 'swing' | 'table' | 'greenhouse' | 'grill' | 'sandbox'
-    | 'dryer' | 'woodpile' | 'bush' | 'flowers' | 'beds' | 'bins' | 'mailbox' | 'mailboxes' | 'thuja' | 'stone' | 'car' | 'tree';
+    | 'dryer' | 'woodpile' | 'bush' | 'flowers' | 'beds' | 'bins' | 'mailbox' | 'mailboxes' | 'thuja' | 'stone' | 'flagpole' | 'car' | 'tree';
 
 /** `yaw`: the way its front (+z) faces; `s`: size; `v`: 0..1, its colour. */
 export type Thing = { kind: ThingKind; x: number; z: number; yaw: number; s: number; v: number; /** a tree's kind (nature/placement.ts), a fruit tree unless said */ hint?: string };

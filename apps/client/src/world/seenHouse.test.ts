@@ -1,6 +1,7 @@
 // A house and its garden as they were seen (looks.ts): the openings of its walls, battens, a flat-roofed end, a floor by the ground in
 // front (town-kit's seen-walls.ts, tile-looks.ts), and what stands between it and the street (gardens/seen.ts).
 import { describe, expect, it } from 'vitest';
+import { Color } from 'three';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { roomsFit, sidesSaid, FacadeStyle, MeshBuilder, OVER_HOME, OVER_SMALL, addBuilding, applyLooks, bayHead, buildingFacade, frontDoor, garageOpenings, gardenBuildings, isBay, isBeside, lowOver, lowParts, mainDoor, namedWalls, openingsFit, placeOpenings, readCode, refineBuildings, roofParts, splitRows, wallTopAt, wallsOf, type GenBuilding, type GenTile, type HouseLooks, type TileLook, type XZ } from '@elmhood/town-kit';
@@ -325,6 +326,12 @@ describe('a house as it was seen', () => {
         const over = low.b.height - (low.b.foot ?? 0) + 0.3, high = run({ colour: '#222222', y: over, h: 0.2 }), h = high.b.base + (high.b.foot ?? 0) + over + 0.2, on = high.ys.filter(([, v]) => Math.abs(v - h) < 1e-3);
         expect(on.length).toBeGreaterThan(0);
         expect(on.every(([x, , z]) => x > 0.2 && x < 15.8 || z > 0.2 && z < 14.8)).toBe(true);
+    });
+    it('has casings of another colour than its corner boards where they were seen so', () => {
+        const has = (l: Partial<TileLook>, hex: string) => { const m = new MeshBuilder(), c = new Color(hex); addBuilding(m, seen(l), { street: [8, 26], details: { solid: new MeshBuilder(), site: { groundAt: () => 9.4 } } }); const g = m.geometry().getAttribute('color')!; return Array.from({ length: g.count }, (_, i) => i).filter((i) => Math.abs(g.getX(i) - c.r) + Math.abs(g.getY(i) - c.g) + Math.abs(g.getZ(i) - c.b) < 0.01).length; };
+        expect(has({}, '#d060d0')).toBe(0);
+        expect(has({ casings: '#d060d0' }, '#d060d0')).toBeGreaterThan(20);
+        expect(has({ casings: '#d060d0' }, LOOK.trim)).toBeGreaterThan(0);
     });
     it('takes an empty list of flat ends for none', () => {
         expect(roofParts(seen({ flat: [] }))).toEqual(roofParts(seen()));

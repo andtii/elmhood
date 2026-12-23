@@ -55,7 +55,7 @@ export type GenBuilding = {
   roofWindows?: number; roofWindowSide?: 'left' | 'right' | 'back'; balconyColour?: string; balconies?: readonly SeenBalcony[]; glassRooms?: readonly SeenRoom[];
   /** from the tile's looks.ts: the openings of the walls that were seen (seen-walls.ts), battens on the walls and a board along the
    *  eaves in these colours, and the end of the house that has a flat roof, `w` m of it */
-  openings?: Openings; battens?: string; band?: string | SeenBand | readonly SeenBand[]; flatEnd?: FlatEnd | readonly FlatEnd[];
+  openings?: Openings; casingColour?: string; battens?: string; band?: string | SeenBand | readonly SeenBand[]; flatEnd?: FlatEnd | readonly FlatEnd[];
   /** the ground before the front, over the floor (m, mostly below 0), where the floor was laid by it (tile-looks.ts), and how high the plinth shows there */
   foot?: number; plinthSeen?: number;
   /** from the tile's looks.ts: what stands between the house and the street (looks-garden.ts) */
