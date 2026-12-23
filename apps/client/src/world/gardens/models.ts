@@ -5,6 +5,7 @@ import { Geo, hex, hsl, type V3 } from '../nature/geo.ts';
 import { LEAVES } from '../nature/barrierGeo.ts';
 import { Blades } from '../nature/blades.ts';
 import { rng } from '../nature/rand.ts';
+import { monthOf, sitsOut } from '../../sky/season.ts';
 import { bedLook, type BedLook } from '../nature/lawnPlan.ts';
 import type { Thing, ThingKind } from './plan.ts';
 
@@ -185,7 +186,7 @@ function boardDoor(g: Geo, r: () => number, x0: number, x1: number, y0: number, 
     const y = y0 + (y1 - y0) * 0.5;
     g.box([x1 - 0.09, y - 0.05, z + 0.03], [x1 - 0.06, y + 0.05, z + 0.07], DARK);
 }
-const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: number, s: number, crowns: Leaves, bed: BedLook) => void> = {
+const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: number, s: number, crowns: Leaves, bed: BedLook, /** the months one sits out */ out: boolean) => void> = {
     shed(g, v) {
         const r = rng(v * 1e6), w = at(WALLS, v), x = 1.5, z = 1.1;
         g.box([-x + 0.03, -0.4, -z + 0.03], [x - 0.03, 0.12, z - 0.03], GREY);
@@ -238,10 +239,16 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
             g.box([x - 0.22, 0.42, -0.07], [x + 0.22, 0.46, 0.17], DARK);
         }
     },
-    table(g, v) {
-        // a wooden deck with a table, chairs and sometimes a parasol
+    table(g, v, _, __, ___, out) {
+        // a deck of boards, or slabs, with a table, chairs and sometimes a parasol
         const c = v < 0.5 ? WOOD : WHITE;
-        g.box([-1.6, -0.5, -1.3], [1.6, 0.08, 1.3], v < 0.7 ? dim(WOOD, 0.85) : GREY);
+        const r = rng(v * 1e6), wood = v < 0.7, floor = wood ? dim(WOOD, 0.85) : GREY, [N, M] = wood ? [1, 13] : [6, 5];
+        g.box([-1.6, -0.5, -1.3], [1.6, 0.066, 1.3], dim(floor, 0.62));
+        // (between them shows the box's top, a little lower)
+        for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) {
+            const w = 3.2 / N, d = 2.6 / M, x = -1.6 + i * w, z = -1.3 + k * d, G = wood ? 0.007 : 0.009;
+            g.fan([[x + G, 0.08, z + d - G], [x + w - G, 0.08, z + d - G], [x + w - G, 0.08, z + G], [x + G, 0.08, z + G]], [0, 1, 0], dim(floor, 0.88 + r() * 0.24));
+        }
         g.box([-0.75, 0.72, -0.45], [0.75, 0.77, 0.45], c);
         for (const x of [-0.65, 0.65]) for (const z of [-0.35, 0.35]) g.box([x - 0.03, 0.08, z - 0.03], [x + 0.03, 0.72, z + 0.03], c);
         for (const [x, s] of [[-0.4, -1], [0.4, -1], [-0.4, 1], [0.4, 1]]) {
@@ -252,7 +259,11 @@ const BUILD: Record<Exclude<ThingKind, 'tree' | 'car' | 'bush'>, (g: Geo, v: num
         if (v > 0.45) {
             const p = at([WHITE, hex('#b5553f'), hex('#5c7f66'), hex('#c9b074')], v * 11 % 1);
             g.tube([0, 0, 0], [0, 2.5, 0], 0.025, 0.025, 5, WOOD);
-            for (let i = 0; i < 8; i++) {
+            if (!out) {   // (furled)
+                g.tube([0, 1.42, 0], [0, 1.62, 0], 0.075, 0.095, 7, p, 0, 0.5, 0, 1, p);
+                g.tube([0, 1.62, 0], [0, 2.56, 0], 0.095, 0.02, 7, dim(p, 0.92));
+                g.tube([0, 1.78, 0], [0, 1.82, 0], 0.092, 0.09, 7, dim(p, 0.55));
+            } else for (let i = 0; i < 8; i++) {
                 const a = (i / 8) * Math.PI * 2, b = ((i + 1) / 8) * Math.PI * 2, m = (a + b) / 2;
                 const A: V3 = [Math.cos(a) * 1.4, 2.15, Math.sin(a) * 1.4], B: V3 = [Math.cos(b) * 1.4, 2.15, Math.sin(b) * 1.4];
                 g.fan([A, [0, 2.6, 0], B], [Math.cos(m) * 0.4, 1, Math.sin(m) * 0.4], i % 2 ? p : dim(p, 0.92));
@@ -470,13 +481,13 @@ class Boxes extends Geo {
 
 const cache = new Map<string, ThingModel>();
 
-/** A thing's model, in one of eight colourings, `s` times as large, as it is on a `day` of the year (the beds, the greenhouse; midsummer unless told). */
+/** A thing's model, in one of eight colourings, `s` times as large, as it is on a `day` of the year (the beds, the greenhouse, the parasol; midsummer unless told). */
 export function thingModel(kind: Exclude<ThingKind, 'tree' | 'car' | 'bush'>, v: number, s = 1, day = 180): ThingModel {
-    const k = Math.floor(v * 8) % 8, bed = bedLook(day), key = kind === 'flowers' || kind === 'beds' || kind === 'greenhouse' ? `${kind}${k}${bed}` : `${kind}${k}`;
+    const k = Math.floor(v * 8) % 8, bed = bedLook(day), out = sitsOut(monthOf(day)), key = kind === 'table' ? `${kind}${k}${out}` : kind === 'flowers' || kind === 'beds' || kind === 'greenhouse' ? `${kind}${k}${bed}` : `${kind}${k}`;
     const make = (): ThingModel => {
         const build = (rest: Boxes): ThingModel & { rest: Boxes } => {
             const leaves = new Geo(), far = new Geo();
-            BUILD[kind](rest, (k + 0.5) / 8, s, { leaves, far }, bed);
+            BUILD[kind](rest, (k + 0.5) / 8, s, { leaves, far }, bed, out);
             return { rest, leaves, far };
         };
         let made = build(new Boxes());

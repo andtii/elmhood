@@ -1,6 +1,7 @@
 // Those who work in their gardens: who is out, with what, and where they are at a moment. At which houses, when and with what follows
 // from the house's id, the day and the weather of that hour, so everybody sees the same; nothing is sent. Nobody lives there by name:
 // whoever comes out is one of the townsfolk's figures. The places are worked out in the tile worker (world/gardens/room.ts). Pure, tested.
+import { sitsOut } from '../sky/season.ts';
 import { hashString, wrapAngle } from '@elmhood/protocol';
 import type { GenTile, XZ } from '@elmhood/town-kit';
 import { gardenRoom } from '../world/gardens/room.ts';
@@ -84,7 +85,7 @@ export function workNow(month: number, a: Pick<Weather, 'rain' | 'snowfall' | 's
     if (a.airTemperature < 1) return [['broom', 0.06]];
     if (month >= 10) return [['rake', month === 12 ? 0.07 : 0.2], ['broom', 0.04]];
     if (month <= 3) return [['broom', 0.08], ...(month === 3 ? [['rake', 0.08] as [Work, number]] : [])];
-    return [['mower', month === 4 ? 0.04 : 0.09], ['can', 0.09], ['rake', 0.03], ...(a.airTemperature >= 15 && a.wind < 9 && a.rain < 0.02 ? [['sit', a.airTemperature >= 19 ? 0.14 : 0.08] as [Work, number]] : [])];
+    return [['mower', month === 4 ? 0.04 : 0.09], ['can', 0.09], ['rake', 0.03], ...(sitsOut(month) && a.airTemperature >= 15 && a.wind < 9 && a.rain < 0.02 ? [['sit', a.airTemperature >= 19 ? 0.14 : 0.08] as [Work, number]] : [])];
 }
 
 export type Leg = { a: XZ; b: XZ; from: number; until: number; /** at it, not just on their way */ works: boolean; yaw: number; /** sits down on it (1), sits (0) or gets up (-1) */ sits?: 1 | 0 | -1 };
