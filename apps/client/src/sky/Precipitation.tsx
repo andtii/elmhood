@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { useTimedFrame } from '../meter/timing.ts';
 import { BufferGeometry, Color, Float32BufferAttribute, Group, LineSegments, Points, ShaderMaterial, Vector3, type WebGLRenderer } from 'three';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { knownHalls } from '../hall/Halls.tsx';
 import { inHall } from '../hall/geom.ts';
 import { rideUi } from '../trains/riding.ts';
@@ -15,7 +15,7 @@ import { environment } from './environment.ts';
 import { light } from './materials.ts';
 import { windVector } from './weather.ts';
 
-const DROPS = TOUCH ? 1400 : 2600, FLAKES = TOUCH ? 1800 : 3200;
+const DROPS = LITE ? 1400 : 2600, FLAKES = LITE ? 1800 : 3200;
 
 // where a particle is: its own spot in the box, carried along by `uDrift` (how far the rain or
 // snow has moved since the start, wrapped), then wrapped to the box round the camera

@@ -1,0 +1,11 @@
+{
+  "title": "Katter i villaträdgårdarna",
+  "text": "Några av villorna har en katt. Den sitter vid dörren eller på gräset, tvättar sig och tittar på dig. De flesta smiter om du kommer för nära, men några sitter kvar.",
+  "date": "2026-12-23",
+  "at": {
+    "x": -1128,
+    "z": -586.5,
+    "yaw": 0.8
+  },
+  "kind": "life"
+}

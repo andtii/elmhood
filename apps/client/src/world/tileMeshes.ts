@@ -18,6 +18,7 @@ import type { StreetData } from './ground/streetPaint.ts';
 import type { Cut } from './ground/surf.ts';
 import type { Gap } from './nature/gaps.ts';
 import { tileBins } from '../places/routine.ts';
+import { tileCats } from '../wildlife/tileCats.ts';
 import { openings } from './gardens/ways.ts';
 import { garageCars } from '../parking/parked.ts';
 import type { Edges } from './gardens/overEdges.ts';
@@ -72,12 +73,13 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     root.name = `tile ${t.id}`;
     const colliders = work.colliders, walls = colliders.length;   // (the parts' are thin: they come after)
     const disposables: { dispose(): void }[] = [];
-    const { gardens, mass, bins, loose, garageCars: cars } = work;
+    const { gardens, mass, bins, loose, cats, garageCars: cars } = work;
     garageCars.set(t.id, cars);
     disposables.push({ dispose: () => { if (garageCars.get(t.id) === cars) garageCars.delete(t.id); } });
     tileBins.set(t.id, bins);
     tileLoose.set(t.id, loose);
-    disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); if (tileLoose.get(t.id) === loose) tileLoose.delete(t.id); } });   // (not those of a newer drawing)
+    tileCats.set(t.id, cats);
+    disposables.push({ dispose: () => { if (tileBins.get(t.id) === bins) tileBins.delete(t.id); if (tileLoose.get(t.id) === loose) tileLoose.delete(t.id); if (tileCats.get(t.id) === cats) tileCats.delete(t.id); } });   // (not those of a newer drawing)
     work.mass = null;
     // (what is dug out of its ground is in its height from now on: heightAt)
     if (work.sunk) t.terrain[0]!.sunk = work.sunk; else delete t.terrain[0]!.sunk;

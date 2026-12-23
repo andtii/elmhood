@@ -6,7 +6,7 @@ import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { Box3, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Sphere, Vector3, type BufferGeometry } from 'three';
 import { discBaskets, type DiscBasket } from '@elmhood/town-kit';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { onTick, STEP } from '../physics/loop.ts';
 import { lampMap } from '../sky/worldShading.ts';
@@ -18,7 +18,7 @@ import { Chains, strandAngle, strandLinks, strandStart, STRANDS } from './chains
 /** No part of a basket is farther than this (m) from its foot. */
 const TALL = 2;
 /** Nearer than this (m) to the camera a basket's links are drawn; one whose chains swing from farther. */
-const NEAR = TOUCH ? 13 : 20, NEAR_SWINGING = 45;
+const NEAR = LITE ? 13 : 20, NEAR_SWINGING = 45;
 /** This near (m) the pole a player walking into it shakes the chains. */
 const BUMP = 0.75;
 const LINKS = Array.from({ length: STRANDS }, (_, s) => strandLinks(s)).reduce((a, b) => a + b, 0);
@@ -54,10 +54,10 @@ export const Baskets = component((ctx) => {
 
     /** Everything is made when the first basket is put up: most of the town has none. */
     const make = () => {
-        const map = bandTexture(TOUCH ? 1024 : 2048);
+        const map = bandTexture(LITE ? 1024 : 2048);
         band = new MeshStandardMaterial({ map, roughness: 0.45 });
         const still = new Chains();
-        shapes = { steel: steelShape(true), rack: rackShape(true), cap: capShape(), band: bandShape(TOUCH ? 32 : 48), link: TOUCH ? linkShape(8, 4) : linkShape(12, 6) };
+        shapes = { steel: steelShape(true), rack: rackShape(true), cap: capShape(), band: bandShape(LITE ? 32 : 48), link: LITE ? linkShape(8, 4) : linkShape(12, 6) };
         const farShapes: [BufferGeometry, MeshStandardMaterial, boolean][] = [
             [steelShape(false), steel, false], [rackShape(false), yellow, false], [bandShape(20), band, false],
             [strandsShape(still.p, Array.from({ length: STRANDS }, (_, s) => ({ from: strandStart(s), links: strandLinks(s) }))), chain, true],
@@ -77,7 +77,7 @@ export const Baskets = component((ctx) => {
         while (near.length <= i) {
             const links = new InstancedMesh(shapes!.link, chain, LINKS), frame = new Group();
             links.frustumCulled = false;
-            links.castShadow = !TOUCH; links.receiveShadow = true;
+            links.castShadow = !LITE; links.receiveShadow = true;
             links.name = 'discgolf-chains';
             for (const [g, m] of [[shapes!.steel, steel], [shapes!.rack, yellow], [shapes!.cap, black], [shapes!.band, band!]] as const) {
                 const mesh = new Mesh(g, m);

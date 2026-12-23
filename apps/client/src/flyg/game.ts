@@ -5,7 +5,7 @@ import './flyg.css';
 import landUrl from 'virtual:flygland';
 import { Mesh, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, ShaderMaterial, AdditiveBlending, type Object3D } from 'three';
 import { signal } from 'sigx';
-import { TOUCH } from '../device.ts';
+import { LITE, TOUCH } from '../device.ts';
 import { gameScreen } from '../games/gameScreen.ts';
 import { loadJson, save } from '../storage.ts';
 import { DT, jump, JET_TIME, KIND, newFlyer, Obstacles, openChute, SHIP_TIME, STILL, step, type Flyer } from './flight.ts';
@@ -36,7 +36,7 @@ let out = () => {};
 gameScreen({ on: () => here.on, full: true, leave: () => out() });
 
 /** Opens the game over the page. `sound` was started in the press that opened it; `leave` is told where one landed. */
-export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade = TOUCH ? 'low' : 'high') {
+export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade = LITE ? 'low' : 'high') {
     const el = document.createElement('div'); el.className = TOUCH ? 'fk fk-t' : 'fk'; el.tabIndex = -1;
     el.innerHTML = `<canvas></canvas><div class="fk-hud off"><div class="fk-nums"><div><b data-v="kmh">0</b><small>km/h</small></div><div><b data-v="up">0</b><small>m över marken</small></div></div><div class="fk-clock"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="47"/><circle cx="52" cy="52" r="47" pathLength="100" stroke-dasharray="100 100"/></svg><b data-v="left"></b><span data-v="what"></span></div><div class="fk-spores"><b data-v="spores">0</b><small>stjärnsporer</small></div><div class="fk-labels"></div></div>
         <div class="fk-say" aria-live="polite"></div><div class="fk-keys"></div><button class="fk-pausebtn" aria-label="Paus">❚❚</button><div class="fk-card fk-pause" hidden></div><div class="fk-card fk-done" hidden></div><div class="fk-card fk-load"><h1>Kantarellen</h1><p>En främmande planet har dykt upp över Älmhult. Skeppet Kantarellen har tappat sina stjärnsporer över hela kommunen.</p><div class="fk-bar"><i></i></div></div>`;
@@ -65,7 +65,7 @@ export function openFlyg(leave: (at?: Place) => void, sound: Sound, grade: Grade
         w.scene.add(pad, ship.root, who.root, chute, clouds.root, lights.root, aim); ship.root.rotation.order = who.root.rotation.order = 'YXZ'; w.cam.rotation.order = 'YXZ';
 
         // how many pixels: Full HD's worth at the most (three quarters of it on a tablet), fewer while the machine can't keep up
-        const size = new Pace(), sizes = () => { const k = Math.min(1, Math.sqrt((TOUCH ? 1.5e6 : 1920 * 1080) / (innerWidth * innerHeight * devicePixelRatio ** 2))) * devicePixelRatio * size.scale; w.resize(Math.round(innerWidth * k), Math.round(innerHeight * k), innerWidth / innerHeight); }; sizes(); addEventListener('resize', sizes);
+        const size = new Pace(), sizes = () => { const k = Math.min(1, Math.sqrt((LITE ? 1.5e6 : 1920 * 1080) / (innerWidth * innerHeight * devicePixelRatio ** 2))) * devicePixelRatio * size.scale; w.resize(Math.round(innerWidth * k), Math.round(innerHeight * k), innerWidth / innerHeight); }; sizes(); addEventListener('resize', sizes);
         const pace = (ms: number) => { if (size.tell(ms, 0)) sizes(); };
 
         // --- what goes on

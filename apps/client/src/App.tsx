@@ -6,7 +6,7 @@ import { hud } from './hudState.ts';
 import { Gate } from './title/Gate.tsx';
 import type { Joined } from './net/join.ts';
 import { Trouble } from './mobile/Trouble.tsx';
-import { TOUCH } from './device.ts';
+import { LITE } from './device.ts';
 import { view } from './hud/view.ts';
 import { game, gameModule, walkInWith } from './start/load.ts';
 import { reached } from './start/times.ts';
@@ -37,7 +37,7 @@ export const App = component(() => () => {
                 : game.failed ? <Failed />
                 : game.waiting ? <div class="gate" role="status"><p>Kliver på…</p></div>
                 : <Gate onJoin={join} />}
-            {TOUCH && <Trouble />}
+            {LITE && <Trouble />}
         </div>
     );
 });

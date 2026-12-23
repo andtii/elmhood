@@ -1,5 +1,6 @@
 // The performance overlay's numbers: what a frame takes and what it is spent on, measured in the
 // running game. Started and stopped by Meter.tsx; while stopped nothing of it runs.
+import { deviceLine } from '../device.ts';
 import type { Camera, Scene, WebGLRenderer } from 'three';
 import { renderView } from '../world/renderView.ts';
 import { hud, me } from '../state.ts';
@@ -179,7 +180,7 @@ export function report(): string {
         `skärm ${innerWidth}x${innerHeight} (x${devicePixelRatio}), bild ${c?.width ?? 0}x${c?.height ?? 0}; kärnor ${navigator.hardwareConcurrency ?? '?'}`,
         `grafikkort: ${(info && g?.getParameter(info.UNMASKED_RENDERER_WEBGL)) || g?.getParameter(g.RENDERER) || '?'}`,
         `shaders: ${waits.n}, görs ${waits.beside ? 'bredvid spelet' : 'medan spelet väntar'}; längst till klar ${waits.ready.toFixed(0)} ms, längsta väntan ${waits.ask.toFixed(0)} ms, längsta första ritning ${waits.draw.toFixed(0)} ms; bilder som väntat en ruta: ${waits.pictures}`,
-        `webbläsare: ${navigator.userAgent}`,
+        `webbläsare: ${deviceLine()}`,
         ...(startLine() ? [startLine()] : []),
         ...(trial.result ? [trial.result] : []),
     ].join('\n');

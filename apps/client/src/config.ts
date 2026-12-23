@@ -7,24 +7,24 @@
 export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL
     ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 
-import { PHONE, TOUCH } from './device.ts';
+import { LITEST, LITE } from './device.ts';
 
 // Phones and iPads get a nearer horizon and smaller textures: iOS Safari kills a tab that
 // uses too much GPU memory, and touch GPUs fill fewer pixels.
 
 /** Tiles within this many metres of the player are loaded (scaled up with speed later, for cars). */
-export const LOAD_RADIUS = PHONE ? 300 : TOUCH ? 360 : 450;
+export const LOAD_RADIUS = LITEST ? 300 : LITE ? 360 : 450;
 /** Tiles farther than this are unloaded (hysteresis vs. LOAD_RADIUS). */
-export const UNLOAD_RADIUS = PHONE ? 450 : TOUCH ? 520 : 650;
+export const UNLOAD_RADIUS = LITEST ? 450 : LITE ? 520 : 650;
 /** At most this many full tiles loaded and coming at once (world/stream/plan.ts): memory stays
  *  bounded however fast one travels. */
-export const TILE_CAP = PHONE ? 16 : TOUCH ? 20 : 32;
+export const TILE_CAP = LITEST ? 16 : LITE ? 20 : 32;
 /** How far the camera sees (m): the far layer (world/mid/) fills it, the haze closes it on a clear day. */
-export const VIEW = PHONE ? 2000 : TOUCH ? 2500 : 4000;
+export const VIEW = LITEST ? 2000 : LITE ? 2500 : 4000;
 /** Ground texture resolution per 250 m tile. */
-export const GROUND_TEXTURE = TOUCH ? 512 : 1024;
+export const GROUND_TEXTURE = LITE ? 512 : 1024;
 /** Sun shadow map resolution. */
-export const SHADOW_MAP = TOUCH ? 1024 : 2048;
+export const SHADOW_MAP = LITE ? 1024 : 2048;
 
 /**
  * Voice chat (src/voice/): every tunable number in one place. Distances in metres between the
