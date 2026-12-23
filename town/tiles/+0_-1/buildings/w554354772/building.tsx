@@ -47,8 +47,7 @@ export default component<BuildingDetailProps>((ctx) => {
 
     // ---- street side (east): cross gable over the door, windows either side ----
     const ac = aOf(east, uc), CW = 2.3, cRidge = e + CW * 1.05;
-    east.boards(ac - CW, ac + CW, e, cRidge, C.red, 0.6);
-    body.tri(east.at(ac - CW, e, 0.003), east.at(ac + CW, e, 0.003), east.at(ac, cRidge, 0.003), C.red, east.n);
+    east.gable(ac - CW, ac + CW, e, ac, cRidge, C.red, 0.6);
     wallFan(east, ac, cRidge - 1.25, 0.42, 0, Math.PI, 0.05, C.white);
     wallFan(east, ac, cRidge - 1.25, 0.32, 0, Math.PI, 0.07, C.glass);
     windowWithSill(east, ac, 3.2, 1.3, 1.1, { ...win, sashes: 3 }, C.white);
@@ -69,8 +68,7 @@ export default component<BuildingDetailProps>((ctx) => {
 
     // ---- gable ends: red boarded triangles, windows on both floors ----
     for (const w of [north, south]) {
-        w.boards(0, w.len, e, ridge, C.red, 0.8);
-        body.tri(w.at(0, e, 0.003), w.at(w.len, e, 0.003), w.at(w.len / 2, ridge, 0.003), C.red, w.n);
+        w.gable(0, w.len, e, w.len / 2, ridge, C.red, 0.8);
         for (const k of [0.27, 0.73]) windowWithSill(w, w.len * k, 0.95, 1.0, 1.35, win, C.white);
         for (const k of [0.36, 0.64]) windowWithSill(w, w.len * k, 4.7, 0.8, 1.1, win, C.white);
         windowWithSill(w, w.len / 2, ridge - 2.0, 0.5, 0.6, { ...win, sashes: 1 }, C.white);
