@@ -169,7 +169,9 @@ if (vShore.y > 0.02) {
         float patchMask = smoothstep(0.38, 0.68, silt + 0.18 * (d.g - 0.5));
         float submerged = smoothstep(0.15, 0.9, -above);
         stone *= mix(1.0, patchMask * patchMask * 0.46, submerged);
-        sand *= 1.0 + submerged * (0.18 * ripple - 0.32 * patchMask);
+        float nearBed = 1.0 - smoothstep(2.0, 7.0, distance(cameraPosition.xz, vWxz));
+        float ridges = nearBed * smoothstep(0.43, 0.58, silt);
+        sand *= 1.0 + submerged * (0.32 * nearBed + 0.065 * ridges * ripple - 0.16 * patchMask);
         sand *= 1.0 - 0.48 * smoothstep(1.0, 6.0, -above);
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(sand, grey, stone), band);
