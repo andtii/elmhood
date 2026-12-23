@@ -19,6 +19,7 @@ import { standingIn } from '../../apps/client/src/world/standing.ts';
 import { lookAgain } from './lookAgain.ts';
 import { piecesOf } from './cutTiles.ts';
 import { segDist } from '../../packages/protocol/src/segment.ts';
+import { edgeSquares, packEdge } from '../../apps/client/src/world/light/woodEdge.ts';
 import { fieldWalls, hasWalls, packWalls } from '../../apps/client/src/world/fieldWalls.ts';
 import { knownOf, landOf, loadedTile, type Loaded } from './loadedTiles.ts';
 import { townTileIds } from './midblocks.ts';
@@ -162,20 +163,39 @@ export function edgeWays(root: string, ids: readonly string[] = townTileIds(root
         for (let i = 0; i < homes.length; i += 3) if (nearBox(t.bounds, homes[i]!, homes[i + 1]!, homes[i + 2]!)) near.push(homes[i]! - t.bounds.minX, homes[i + 1]! - t.bounds.minZ, homes[i + 2]!);
         if (near.length) of(id).homes = near;
     }
+    // what the ground is, 2.5 m a square: a wood, or not (the last of its areas that lies there, as it is painted)
+    const woods = new Map<string, Uint8Array>(), woodsOf = (id: string, t: GenTile) => {
+        let w = woods.get(id);
+        if (w) return w;
+        woods.set(id, w = new Uint8Array(100 * 100));
+        const { minX, minZ } = t.bounds, at = (v: number) => Math.max(0, Math.min(100, Math.ceil(v / 2.5 - 0.5)));
+        for (const a of t.areas) for (let zs = a.ring.map((p) => p[1] - minZ), j = at(Math.min(...zs)), to = at(Math.max(...zs)); j < to; j++) {
+            // where its rings cross the row, west to east: inside from every other one to the next
+            const z = minZ + (j + 0.5) * 2.5, xs: number[] = [];
+            for (const ring of [a.ring, ...(a.holes ?? [])]) for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) { const p = ring[i]!, q = ring[k]!; if ((p[1] > z) !== (q[1] > z)) xs.push(p[0] + ((z - p[1]) * (q[0] - p[0])) / (q[1] - p[1])); }
+            xs.sort((p, q) => p - q);
+            for (let k = 0; k + 1 < xs.length; k += 2) w.fill(a.kind === 'forest' ? 1 : 0, j * 100 + at(xs[k]! - minX), j * 100 + at(xs[k + 1]! - minX));
+        }
+        return w;
+    };
     // the walls and fences between the villages' fields and the roads, by what stands in the tile and right past its edges
     for (const [id, l] of tiles) {
         const { t } = l, round = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => tiles.get(tileId(t.tx + x, t.ty + y)) ?? []));
         if (!knownOf(root, t).town) continue;
-        const homes = withHomes(t, out[id]).homes!, near = round.filter((o) => o.laid !== undefined), ways = near.flatMap((o) => o.laid.flatMap((g) => g.strips));
-        const free = (x: number, z: number) => {
-            if (openShare(x, z, homes) < 1 || ways.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 1.5)) return false;
+        const homes = withHomes(t, out[id]).homes!, near = round.filter((o) => o.laid !== undefined), at = ([x, z]: XZ) => x > t.bounds.minX - 5 && x < t.bounds.maxX + 5 && z > t.bounds.minZ - 5 && z < t.bounds.maxZ + 5, ways = near.flatMap((o) => o.laid.flatMap((g) => g.strips)).filter((s) => at(s.a) || at(s.b) || Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 5);
+        const free = (x: number, z: number, post = 15) => {
             const own = near.find((o) => within(o.t, [x, z]));
             // (what the map calls something else than open ground, and what is mown)
             if (!own || own.t.areas.some((a) => !(a.kind === 'grass' && !a.mown || a.kind === 'farmland') && inRing(a.ring, x, z) && !a.holes?.some((h) => inRing(h, x, z)))) return false;
-            return near.every(({ site }) => !site.inHouse(x, z) && !site.onRoad(x, z, 0.8) && !site.onTrack(x, z, 9) && !site.atBarrier(x, z, 15) && !site.atPoint(x, z, 1.3));
+            return openShare(x, z, homes) >= 1 && near.every(({ site }) => !site.inHouse(x, z) && !site.onRoad(x, z, 0.8) && !site.onTrack(x, z, 9) && !site.atBarrier(x, z, post) && !site.atPoint(x, z, 1.3)) && !ways.some((s) => segDist(x, z, s.a, s.b) < s.w / 2 + 1.5);
         };
         const walls = fieldWalls(t.bounds, t.roads.filter((r) => hasWalls(r.kind) && !r.bridge && !r.tunnel), free);
         if (walls.length) of(id).walls = packWalls(walls, t.bounds);
+        // and the young trees where a wood meets those fields
+        const wide = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => { const n = tileId(t.tx + x, t.ty - y), o = tiles.get(n); return o && woodsOf(n, o.t); }));
+        const wood = (x: number, z: number) => { const i = Math.floor((x - t.bounds.minX) / 2.5) + 100, j = Math.floor((z - t.bounds.minZ) / 2.5) + 100; return wide[Math.floor(j / 100) * 3 + Math.floor(i / 100)]?.[(j % 100) * 100 + (i % 100)] === 1; };
+        const edge = edgeSquares(t.bounds.minX, t.bounds.minZ, 250, wood, (x, z) => free(x, z, 1.5));
+        if (edge.length) of(id).edge = packEdge(edge, t.bounds);
     }
     return out;
 }

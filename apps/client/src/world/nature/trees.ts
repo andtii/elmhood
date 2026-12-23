@@ -124,12 +124,14 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
     const col = new Color();
     const kinds = SPECIES.filter((sp) => per.has(sp)).map((sp) => {
         const list = per.get(sp)!, n = list.length, md = models[sp];
-        const at = new Float32Array(n * 2), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3);
+        const at = new Float32Array(n * 2), size = new Float32Array(n), matrices = new Float32Array(n * 16), colours = new Float32Array(n * 3);
         list.forEach((it, i) => {
             q.setFromAxisAngle(up, it.yaw);
             m.compose(p.set(it.x, it.y, it.z), q, sv.set(it.s, it.sy, it.s)).toArray(matrices, i * 16);
             col.setHSL(it.hsl[0], it.hsl[1], it.hsl[2]).toArray(colours, i * 3);
             at.set([it.x, it.z], i * 2);
+            // (a small one is seen as large from nearer by, so it need not be in full from as far)
+            size[i] = Math.min(1, it.s * 1.6);
         });
         const broad = sp !== 'spruce' && sp !== 'pine';
         // bare twigs throw next to no shadow (and the shadow map can't tell them from leaves)
@@ -138,7 +140,7 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
             { geo: trunk, mat: mats.bark, tinted: false, shadow: true }, { geo: crown, mat: mats.leaves, tinted: true, shadow },
         ], object);
         return {
-            at, matrices, colours, order: new Uint16Array(n), shown: new Uint16Array(n), far: 0, ball: ballOf(md.low),
+            at, size, matrices, colours, order: new Uint16Array(n), shown: new Uint16Array(n), far: 0, ball: ballOf(md.low),
             near: stand(md.trunk, md.crown), mid: stand(md.midTrunk, md.midCrown),
             low: new Stand(n, [{ geo: md.low, mat: broad ? mats.lowBroad : mats.low, tinted: true, shadow: false }], object),
         };
@@ -155,7 +157,7 @@ export function buildTrees(t: GenTile, trees: readonly TreeInst[]): Trees | null
     };
     const unseen = asSeen(t.bounds, MID, (x, z) => {
         for (const k of kinds) {
-            const c = sortSeen(k.at, x, z, k.order, IN_FULL ? Infinity : NEAR, MID);
+            const c = sortSeen(k.at, x, z, k.order, IN_FULL ? Infinity : NEAR, MID, undefined, k.size);
             k.near.set(k.matrices, k.colours, k.order, 0, c.near, c.near);
             k.mid.set(k.matrices, k.colours, k.order, c.near, c.near + c.mid, c.shadow);
             k.far = c.near + c.mid;
