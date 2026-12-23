@@ -96,6 +96,7 @@ import { seeTick } from '../world/seeThrough.ts';
 import { view as hudView } from '../hud/view.ts';
 import { seatBeside, setTurn, whose, xTap, xTurn, type XWays } from '../hud/xTurn.ts';
 import { solidLater } from '../physics/later.ts';
+import { onSwing } from '../swings/figure.ts';
 import { getUp, seatStep, sitting, type SeatWorld } from '../seats/sitting.ts';
 import { seatPress } from '../seats/state.ts';
 import { otherOn } from '../seats/others.ts';
@@ -167,6 +168,7 @@ const TURN = 2.6;          // rad/s: A/D or the stick held fully sideways
 const TURN_AROUND = 7;     // rad/s: S in third person turns the player round at this rate
 const CAM_FOLLOW = 6;      // 1/s: how fast the third-person camera swings in behind
 const SKI_DIST = 6.2;   // m: the camera behind somebody on water skis
+const SWAY = 0.75;   // how much of a swing's to and fro the camera leaves out
 const TRAMP_DIST = 5.8, TRAMP_CALM = 0.6;   // m: the camera behind somebody on a trampoline, and how much of the bouncing it leaves out
 const BIKE_DIST = 5.6;     // m: the camera behind somebody cycling
 const CAR_DIST = 8.2, CAR_OVER = 0.9;   // m: the camera behind a taxi, and how much higher
@@ -214,6 +216,7 @@ export const Player = component((ctx) => {
     // on a trampoline (trampoline/)
     const tramp = new Jumper(), bounceIn = { press: false, held: false, trick: null as Trick | null };
     let calm = 0, matY = 0, boatLift = 0;
+    const sway = { x: 0, y: 0, z: 0, k: 0 };
     // in the water (swim/)
     const swimmer = new Swimmer();
     // on water skis (waterski/)
@@ -522,6 +525,7 @@ export const Player = component((ctx) => {
         seatWorld.can = afoot() && !busy() && !travel.target && !intent.jump && !pool.session && !shuf.session && !bk.session && !bowl.session && !boule.on;
         seatWorld.offer = seatBeside(xTurn.what);
         seatWorld.walk = intent.ahead;
+        seatWorld.jump = intent.jump;
         const wasOnSeat = !!sitting.seat;
         const onSeat = !seated && !aboardOf() && seatStep(b, seatWorld, dt, turnBus);
         if (wasOnSeat) intent.jump = false;     // a jump from a seat only gets one up
@@ -881,11 +885,11 @@ export const Player = component((ctx) => {
         if (sk.on) sk.previewFlick();
         // backwards: in third person turn round once per press and walk the other way
         let ahead = f;
-        if (third && f < -0.3 && !ride && !sk.on && !pilot.flight && !sledding.sled) {
+        if (third && f < -0.3 && !ride && !sk.on && !pilot.flight && !sledding.sled && !sitting.ride) {
             if (!backHeld) turnLeft += Math.PI;
             ahead = -f;
         }
-        backHeld = third && f < -0.3 && !ride && !sk.on && !pilot.flight && !sledding.sled;
+        backHeld = third && !sitting.ride && f < -0.3 && !ride && !sk.on && !pilot.flight && !sledding.sled;
         if (turnLeft > 0) {
             const step = Math.min(turnLeft, TURN_AROUND * dt);
             me.yaw += step; turnLeft -= step;
@@ -920,7 +924,7 @@ export const Player = component((ctx) => {
         }
         if (onTramp) { const [l, m] = tramp.lines(TOUCH); if (trampUi.line !== l) trampUi.line = l; if (trampUi.small !== m) trampUi.small = m; }
         saveIn -= dt;
-        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !mini.inside && !linbana.ride && !tramp.on && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
+        if (saveIn <= 0) { if (pilot.keepsPosition(b) && !onBoat() && !inBasket() && !mini.inside && !linbana.ride && !tramp.on && !sitting.ride && !swimmer.on && !skier.ski) savePosition(); saveIn = 1; }
         // walking speed relative to the ground (riding a train is not running)
         const horiz = pilot.busy ? 0 : flying ? Math.hypot(b.vel.x, b.vel.z) : Math.hypot(b.motor.vx, b.motor.vz);
         me.anim = onTrain() ? RIDE_ANIM : pilot.anim() ?? (flying ? 'fly' : car ? (myTaxi.fare ? FARE_ANIM : DRIVE_ANIM) : ride ? 'idle' : sk.on ? sk.pose : !!seatedIn() || sitting.seat ? 'sit' : horiz > 5 ? 'run' : horiz > 0.3 ? 'walk' : 'idle');
@@ -978,6 +982,7 @@ export const Player = component((ctx) => {
         const yaw = ride || sk.on ? prevYaw + wrapAngle(me.yaw - prevYaw) * alpha() : me.yaw;
         avatar.group.rotation.y = yaw;
         if (!ride && !sk.on) pilot.pose(rig, avatar.group, yaw);   // (a bicycle turns the figure itself)
+        if (sitting.ride) onSwing(avatar.group, sitting.seat?.key, sitting.seat!.yaw);
         avatar.group.visible = rideView.on ? !onTrain() || within : third && !onTrain();   // a rider sits inside the train (seen from outside it, in their seat)
         // direction of travel relative to facing (rotation.y sense): turns into strafes, backs up
         if (car) {
@@ -1073,11 +1078,16 @@ export const Player = component((ctx) => {
             cam.position.set(nx, ny + boatLift + (car ? 1.25 : EYE) - dip - (sitting.seat || !!seatedIn() || (trainRide.spot?.seat ?? -1) >= 0 ? SEATED_EYE : 0), nz);
             cam.rotation.set(pitch, ride || sk.on || pilot.flight || sledding.sled ? camYaw : me.yaw, 0, 'YXZ');
         } else {
+            // on a swing the camera stays nearly where it hangs, and lets it go to and fro (swings/)
+            const hangs = sitting.ride && sitting.seat;
+            if (hangs) Object.assign(sway, { x: hangs.x, y: hangs.y, z: hangs.z });
+            sway.k += ((hangs ? SWAY : 0) - sway.k) * Math.min(1, dt * 4);
+            const still0 = sway.k > 0.001 ? sway.k : 0, cx = nx + (sway.x - nx) * still0, cz = nz + (sway.z - nz) * still0, cy = (sway.y - ny) * still0;
             // Look just past the trailing shoulder so the feet and the rail stay in sight.
             let shoulder = !reducedMotion.matches && chase && !BOARDS[sk.kind].bars ? .42 * chase : 0;
             // (no farther to the side than there is room: a wall there would have the camera in the rider's neck)
-            if (shoulder > 0.01) shoulder = Math.min(shoulder, Math.max(0, cameraWay(camTarget.set(nx, ny + up - dip + lift + boatLift, nz), camOut.set(Math.cos(camYaw), 0, -Math.sin(camYaw)), 1, true) - 0.25));
-            camTarget.set(nx + shoulder * Math.cos(camYaw), ny + up - dip + lift + boatLift, nz - shoulder * Math.sin(camYaw));
+            if (shoulder > 0.01) shoulder = Math.min(shoulder, Math.max(0, cameraWay(camTarget.set(cx, ny + up - dip + lift + boatLift + cy, cz), camOut.set(Math.cos(camYaw), 0, -Math.sin(camYaw)), 1, true) - 0.25));
+            camTarget.set(cx + shoulder * Math.cos(camYaw), ny + up - dip + lift + boatLift + cy, cz - shoulder * Math.sin(camYaw));
             const cp = Math.cos(pitch);
             const angle = camYaw + shoulder * .28 + truckView * .59, rise = CAM_UP - 1.5 + over - truckView * .54 - Math.sin(pitch) * camDist;
             const behindOne = (round: number) => camOut.set(Math.sin(angle + round) * camDist * cp, rise, Math.cos(angle + round) * camDist * cp);

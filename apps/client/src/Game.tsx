@@ -81,6 +81,7 @@ import { VehiclePrompt } from './vehicles/VehiclePrompt.tsx';
 import { SeatPrompt } from './seats/SeatPrompt.tsx';
 import { NextStop } from './rideview/NextStop.tsx';
 import { HallSeats } from './seats/HallSeats.tsx';
+import { Swings } from './swings/Swings.tsx';
 import { RidePrompt } from './trains/RidePrompt.tsx';
 import { BusBodies } from './buses/BusBodies.tsx';
 import { GlideHud } from './glide/GlideHud.tsx';
@@ -375,6 +376,7 @@ const LATER = [
     () => <Shops key="Shops" />,
     () => <Routine key="Routine" />,
     () => <PlaceTag key="PlaceTag" />,
+    () => <Swings key="Swings" />,
     () => <Deer key="Deer" />,
     () => <Boars key="Boars" />,
     () => <Rabbits key="Rabbits" />,
