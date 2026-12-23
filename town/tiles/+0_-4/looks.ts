@@ -35,11 +35,11 @@ const stacks = (...xs: number[]): TileLook['balconies'] => xs.map((at) => ({ wal
 
 export const looks: HouseLooks = {
   // Elmiers väg, the south-west side from the north
-  w1408923707: { ...PAIR, flat: [{ side: 'left', w: 3.5 }, { side: 'right', w: 3.5 }],
+  w1408923707: { ...PAIR, flat: [{ side: 'left', w: 3.5, h: 3.7 }, { side: 'right', w: 3.5, h: 3.2 }],
     openings: { front: [port(1.75, 3, BLACK), port(-1.75, 3, BLACK), ...[1.7, 3.6, 6.9, 10.4, 13.6, 15.6].map((x) => ({ at: 3.5 + x, w: 1.1, h: 1.3, y: 1.65 })), ...[6.9, 10.4].map((x) => ({ at: 3.5 + x, w: 1, h: 1.25, y: 4.4 })), { at: 17, w: 0.9, h: 0.85, y: 4.4 },
       ...[1.7, 6.9, 13.6].map((x) => ({ at: 3.5 + x, w: 1, h: 0.4, y: 0.1 })), ...boarded(8.7, 12.1, BLACK, 10.4), ...boarded(15.7, 20.9, '#4a2a27', 17.05, 19.1)] },
     garden: { street: [{ drive: 'asphalt', m: 3.5 }, { open: true, m: 17 }, { drive: 'asphalt', m: 3.5 }], plants: [[19, 2, 'bush', 1.3]] } },
-  w1408923710: { ...PAIR, flat: [{ side: 'left', w: 2.8 }, { side: 'right', w: 2.6 }], roofWindows: 1, roofWindowSide: 'right',
+  w1408923710: { ...PAIR, flat: [{ side: 'left', w: 2.8, h: 3.7 }, { side: 'right', w: 2.6, h: 3.2 }], roofWindows: 1, roofWindowSide: 'right',
     openings: { front: [port(1.4, 2.4, WHITE), port(-1.3, 2.2, '#8f8f8c'), ...[1.65, 3.55, 6.9].map((x) => ({ at: 2.8 + x, w: 1.1, h: 1.25, y: 1.5, awning: '#2f6b57' })), ...[10.45, 13.75, 15.7].map((x) => ({ at: 2.8 + x, w: 1.1, h: 1.25, y: 1.5 })), { at: 6.35, w: 0.75, h: 0.65, y: 4.2 },
       { at: 9.7, w: 1.1, h: 1.25, y: 4.2 }, { at: 13.25, w: 1.1, h: 1.25, y: 4.2 }, { at: 16.55, w: 0.85, h: 0.85, y: 4.2 }, ...boarded(8, 11.4, BLACK, 9.7), ...boarded(15.2, 19.7, BLACK, 16.55, 18.5)] },
     garden: { street: [{ drive: 'blocks', m: 4 }, { hedge: 1.1, m: 8 }, { fence: 1, boards: true, colour: BLACK, m: 7.5 }, { drive: 'asphalt', m: 3.5 }], plants: [[13, 2, 'bush', 1.8], [16, 2, 'bush', 1.4]] } },
@@ -68,7 +68,7 @@ export const looks: HouseLooks = {
   w1409184337: { ...ELMIER, wall: '#a85f45', roof: '#3d4244', plinth: 0.55, eaves: 3.4, flat: { side: 'right', w: 3.1 },
     openings: { front: [...three(1.7, 1.65), port(-1.55, 2.7, WHITE)], left: [{ at: 6.9, w: 1, h: 1.55, y: 1.2 }] },
     garden: { street: [{ fence: 0.65, colour: '#8b8175', rails: true, m: 10 }, { drive: 'asphalt', m: 3.7 }], left: { fence: 0.65, colour: '#8b8175', rails: true }, plants: [[-3.5, -6, 'bush', 2.3], [-3.5, -4, 'bush', 2.3], [-3, 3, 'fruit', 4]] } },
-  w1408923709: { ...PAIR, wall: '#c0a268', roof: '#3a3c3e', eaves: 4.4, roofHeight: 3.3, flat: [{ side: 'left', w: 3.6 }, { side: 'right', w: 3.6 }], glassRooms: [{ wall: 'back', at: 8.5, w: 3.2, deep: 2, h: 2.4, sill: 0.3, colour: WHITE, roof: '#c9cac6' }],
+  w1408923709: { ...PAIR, wall: '#c0a268', roof: '#3a3c3e', eaves: 4.4, roofHeight: 3.3, flat: [{ side: 'left', w: 3.6, h: 3.7 }, { side: 'right', w: 3.6, h: 3.1 }], glassRooms: [{ wall: 'back', at: 8.5, w: 3.2, deep: 2, h: 2.4, sill: 0.3, colour: WHITE, roof: '#c9cac6' }],
     openings: { front: [port(1.8, 3, WHITE), port(-1.8, 3, '#40342e'), ...pairWindows(3.6, 1.6), { at: 7.1, w: 0.8, h: 0.6, y: 4.5 }, { at: 10.5, w: 1.1, h: 1.25, y: 4.3 }, { at: 14.3, w: 1.1, h: 1.25, y: 4.3 }, { at: 17.8, w: 0.9, h: 0.9, y: 4.3, round: true },
       ...boarded(8.8, 12.3, '#2e3238', 10.5), ...boarded(16.3, 21.6, '#40342e', 17.8, 19.9)] },
     garden: { street: [{ drive: 'asphalt', m: 4 }, { open: true, m: 9.5 }, { fence: 1.7, colour: '#8d8b86', m: 7 }, { drive: 'slabs', m: 4 }], plants: [[9.6, 2, 'bush', 1.7]] } },
@@ -86,17 +86,17 @@ export const looks: HouseLooks = {
     balconies: [{ wall: 'right', at: 5.8, w: 3.2, y: 4.3, colour: '#c5c4bd' }],
     garden: { street: [{ open: true, m: 1.6 }, { drive: 'gravel', m: 4.4 }, { bed: 0.6, m: 1 }, { path: 'slabs', m: 1.5 }, { fence: 0.9, boards: true, colour: '#6f665c', m: 13 }], right: { hedge: 2 }, plants: [[-1, 4, 'fruit', 2], [9.5, 2.5, 'fruit', 2.5], [14, 1.5, 'bush', 2.3]] } },
   // Granvägen, the south-west side from the north: pairs of the same kind, which look north-east
-  w1409141768: { ...PAIR, ...GRAN, wall: '#c4a870', trim: WHITE, roof: '#45474a', eaves: 4.5, roofHeight: 3.3, roofWindows: 1, roofWindowSide: 'right', flat: [{ side: 'left', w: 2.9 }, { side: 'right', w: 4.2 }],
+  w1409141768: { ...PAIR, ...GRAN, wall: '#c4a870', trim: WHITE, roof: '#45474a', eaves: 4.5, roofHeight: 3.3, roofWindows: 1, roofWindowSide: 'right', flat: [{ side: 'left', w: 2.9 }, { side: 'right', w: 4.2, h: 3.3 }],
     openings: { front: [port(1.45, 2.5, '#3a2d27'), port(-2.1, 3.7, '#6f5443'), ...pairWindows(2.9, 1.7, 1), ...[7.1, 10.6].map((x) => ({ at: 2.9 + x, w: 1.1, h: 1.3, y: 4.5 })), ...boarded(8.2, 11.6, '#4a3a33', 10), ...boarded(15.4, 20.7, '#6f5443', 16.9, 18.9)] },
     garden: { street: [{ drive: 'asphalt', m: 4 }, { open: true, m: 18 }, { drive: 'slabs', m: 3 }], right: { hedge: 1.5 }, plants: [[19.7, 2.6, 'leafy', 6], [11.9, 0.8, 'bush', 0.8], [13, 0.8, 'bush', 0.8]] } },
   // (a pair in two outlines, half each)
-  w1409142695: { ...PAIR, ...GRAN, wall: '#c4a870', roof: '#93a596', eaves: 5, roofHeight: 1.9, flat: { side: 'right', w: 7 },
+  w1409142695: { ...PAIR, ...GRAN, wall: '#c4a870', roof: '#93a596', eaves: 5, roofHeight: 1.9, flat: { side: 'right', w: 7, h: 3.5 },
     openings: { front: [port(-3.5, 6, WHITE), ...[2.1, 6, 8.2].map((at) => ({ at, w: 1.1, h: 1.3, y: 1.7 })), { at: 3.4, w: 1.1, h: 1.3, y: 4.5 }, { at: 2.1, w: 1, h: 0.4, y: 0.1 }, { at: 8.2, w: 1, h: 0.4, y: 0.1 }, ...boarded(4.3, 9.7, '#35373a', 6, 8.2)] },
     garden: { street: [{ open: true, m: 11 }, { drive: 'asphalt', m: 5 }], plants: [[6.9, 1, 'bush', 1.4]] } },
-  w1409142696: { ...PAIR, ...GRAN, wall: '#c4a870', roof: '#34373a', eaves: 5, roofHeight: 1.9, flat: { side: 'left', w: 6.4 }, chimneys: 0,
+  w1409142696: { ...PAIR, ...GRAN, wall: '#c4a870', roof: '#34373a', eaves: 5, roofHeight: 1.9, flat: { side: 'left', w: 6.4, h: 3.7 }, chimneys: 0,
     openings: { front: [port(3.2, 5.6, '#2f3134'), ...[8.2, 10.4, 14.1].map((at) => ({ at, w: 1.1, h: 1.3, y: 1.7 })), { at: 12.4, w: 1, h: 1.3, y: 4.5 }, ...[8.2, 10.4, 14.1].map((at) => ({ at, w: 1, h: 0.4, y: 0.1 })), ...boarded(12.2, 15.9, '#4a3b33', 14.1)] },
     garden: { street: [{ drive: 'asphalt', m: 6 }, { open: true, m: 10 }], plants: [[8.9, 2.5, 'fruit', 1.9]] } },
-  w1409142694: { ...PAIR, ...GRAN, wall: '#c4a870', roof: '#3f4346', eaves: 4.5, roofHeight: 3.8, flat: [{ side: 'left', w: 4.7 }, { side: 'right', w: 4.7 }],
+  w1409142694: { ...PAIR, ...GRAN, wall: '#c4a870', roof: '#3f4346', eaves: 4.5, roofHeight: 3.8, flat: [{ side: 'left', w: 4.7, h: 3.7 }, { side: 'right', w: 4.7, h: 3.4 }],
     openings: { front: [port(2.35, 4, '#2f3134'), port(-2.35, 4, '#2f3134'), ...pairWindows(4.7, 1.7), ...[6.9, 10.55].map((x) => ({ at: 4.7 + x, w: 1.1, h: 1.3, y: 4.5 })), ...boarded(9.9, 13.4, '#5c332e', 11.6), ...boarded(17.2, 22.7, '#2f3134', 18.6, 20.7)] },
     garden: { street: [{ drive: 'asphalt', m: 4 }, { shrubs: 0.8, m: 11 }, { open: true, m: 2.5 }, { bed: 0.5, m: 5 }, { drive: 'asphalt', m: 4 }], plants: [[4.7, 2, 'bush', 1.8], [13, 2, 'bush', 1.7]] } },
   // Frodegatan
@@ -157,7 +157,9 @@ export const looks: HouseLooks = {
   w1192364607: { ...BARE, type: 'attic', walls: 'brick', wall: '#c0a060', roof: '#2b2d2e', windows: 'split', front: 17, ridge: 17, plinth: 0.9, stepRail: '#333333', dormerAt: [{ side: 'left', at: 5, w: 2.6, kind: 'shed' }],
     openings: { front: [{ at: 6.1, w: 1.6, h: 1.5, y: 2, panes: 2 }, { at: 4.25, w: 1.4, h: 1.4, y: 4.7, panes: 2 }, { at: 3.1, w: 1.1, h: 0.6, y: 0.1 }, { at: 5.8, w: 1.1, h: 0.5, y: 0.3 }],
       left: [{ at: -1.6, w: 1.2, h: 1.3, y: 1.9, panes: 2 }, { at: -3, w: 0.5, h: 0.6, y: 2.4 }, { at: -5, w: 1, h: 2.05, y: 0.95, kind: 'door', colour: WHITE, main: true }, { at: -7.1, w: 1, h: 1.2, y: 1.9 }, { at: -1.6, w: 1.1, h: 0.5, y: 0.2 }] },
-    garden: { street: [{ wall: 0.75, colour: '#9a958a', m: 6 }, { path: 'asphalt', m: 1.3 }, { wall: 0.75, colour: '#9a958a', m: 5 }, { drive: 'asphalt', m: 6.5 }, { wall: 0.75, colour: '#9a958a', m: 3.3 }] } },
+    garden: { street: [{ wall: 0.75, colour: '#9a958a', m: 6 }, { path: 'asphalt', m: 1.3 }, { wall: 0.75, colour: '#9a958a', m: 5 }, { drive: 'asphalt', m: 6.5 }, { wall: 0.75, colour: '#9a958a', m: 3.3 }],
+      buildings: [{ is: 'garage', along: [8.5, 14], out: [1, -5.5], h: 2.7, walls: 'brick', wall: '#c0a060', roof: '#2b2d2e', roofShape: 'gabled', ridge: 'along',
+        openings: { front: [{ at: 1, w: 1.1, h: 1.5, y: 0.6, kind: 'hatch', colour: WHITE }, { at: 3.6, w: 3, h: 2.4, kind: 'gate', colour: WHITE }] } }] } },
   w1192364598: { ...BARE, type: 'attic', walls: 'wood', boards: 'standing', wall: '#a03026', roof: '#2f3437', windows: 'split', front: 204, ridge: 114, plinth: 0.7, stepRail: '#2a2a2a', dormerAt: [{ at: 4.6, w: 2.4, kind: 'shed', colour: '#8f4634' }],
     openings: { front: [{ at: 2.4, w: 2.8, h: 1.5, y: 1.7, panes: 4 }, { at: 7.6, w: 1.2, h: 1.35, y: 1.75, panes: 2 }, { at: 2.4, w: 1.15, h: 0.5, y: 0.15 }, { at: 7.6, w: 1.15, h: 0.5, y: 0.15 }],
       right: [{ at: 2, w: 1.1, h: 1.4, y: 1.7, panes: 2 }, { at: 5.7, w: 1.8, h: 1.4, y: 1.7, panes: 2 }, { at: 3.75, w: 1.6, h: 1.3, y: 4.4, panes: 2 }],
@@ -192,6 +194,9 @@ export const looks: HouseLooks = {
   // (…521's garage)
   w1409185519: { ...BARE, plain: true, chimneys: 0, walls: 'wood', boards: 'standing', wall: '#cbcac2', roof: '#4a4c4e', front: 205, ridge: 25,
     openings: { front: [{ at: 3.5, w: 2.8, h: 2.1, kind: 'garage', colour: WHITE }], left: [{ at: 5, w: 0.9, h: 2, kind: 'door', colour: WHITE }] } },
+  // (…414's garage, beside its gable)
+  w1409194885: { ...BARE, plain: true, roofShape: 'flat', band: WHITE, chimneys: 0, walls: 'wood', boards: 'lying', wall: '#ecc987', trim: WHITE, roof: '#3a3c3e', front: 128,
+    openings: { front: [{ at: 0.6, w: 0.8, h: 2, kind: 'door', colour: WHITE }, { at: 3.2, w: 2.5, h: 2.1, kind: 'garage', colour: WHITE }] } },
   w1409192414: { ...BARE, type: 'attic', roofShape: 'gambrel', walls: 'wood', boards: 'standing', wall: '#ecc987', roof: '#8f3f35', windows: 'split', front: 128, ridge: 128, plinth: 0.7, porch: 'flat', chimneys: [{ at: 6, colour: '#8a4a3a' }],
     dormerAt: [{ side: 'left', at: 8.2, w: 3, kind: 'frontis' }],
     openings: { front: [...[2.4, 6.5].map((at) => ({ at, w: 1.2, h: 1.7, y: 1.3, panes: 2 })), ...[3.1, 5.8].map((at) => ({ at, w: 1.1, h: 1.4, y: 3.9, panes: 2 }))],
