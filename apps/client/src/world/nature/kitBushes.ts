@@ -7,9 +7,9 @@ const laid = new Map<string, BushAt>();
 /** Counts up when there are others. */
 export const kitBushes = { version: 0 };
 
-/** One of the kit's as a garden's bush: as wide as it was given, the rest of its look by its place; it flowers only where whoever set it out said so. */
-export function bushOf({ x, y, z, r, flowers }: KitShrub): BushAt {
-    return { x, y: y - 0.05, z, yaw: placeChance(x, z, 1) * 6.283, s: (1.15 * r) / BUSH.wide, v: placeChance(x, z, 2) * 0.55, ...(flowers && { bloom: [flowers.r, flowers.g, flowers.b] as const }) };
+/** One of the kit's as a garden's bush: as wide as it was given, and as high where that was said, the rest of its look by its place; it flowers only where whoever set it out said so. */
+export function bushOf({ x, y, z, r, h, flowers, full }: KitShrub): BushAt {
+    return { x, y: y - 0.05, z, yaw: placeChance(x, z, 1) * 6.283, s: (1.15 * r) / BUSH.wide, v: placeChance(x, z, 2) * 0.55, ...(full && { full }), ...(h && { high: 1.1 * h }), ...(flowers && { bloom: [flowers.r, flowers.g, flowers.b] as const }) };
 }
 kitShrubs.take = (s) => {
     const key = `${s.x} ${s.z}`;
