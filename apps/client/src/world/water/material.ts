@@ -1,6 +1,7 @@
 // One opaque surface for town tiles and open water. The same four
 // active wave fronts tilt the reflected sky and carry the boats.
 import { BufferAttribute, Color, DoubleSide, MeshStandardMaterial, Vector4, type BufferGeometry } from 'three';
+import { PEBBLES } from '../ground/stone.ts';
 import type { Streams } from './streams.ts';
 import { lakeRoom } from './surface.ts';
 import { environment } from '../../sky/environment.ts';
@@ -68,7 +69,7 @@ export function waterMaterial(): MeshStandardMaterial {
                 vFlow = aRoom.y;
                 vWaterPos = transformed;`);
         sh.fragmentShader = sh.fragmentShader
-            .replace('#include <common>', '#include <common>\n' + shared + 'float darkBand = 0.;')
+            .replace('#include <common>', '#include <common>\n' + shared + PEBBLES + 'float darkBand = 0.;')
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
             {
                 vec2 p = vWaterPos.xz;
@@ -108,8 +109,8 @@ export function waterMaterial(): MeshStandardMaterial {
                 if (vFlow > 0.) {
                     // Opaque peat water: reuse the fine ripple variation for the pale stony shelf.
                     float edge = smoothstep(.44,.94,abs(vAcross) + .075*fine.y);
-                    float grit = fract(dot(floor(p * 13. + fine * .22),vec2(.75488,.56984)));
-                    diffuseColor.rgb = mix(vec3(.035,.031,.015),vec3(.132,.093,.055)*(.56+.8*grit),edge);
+                    float grit = pebbles(p + fine * .012);
+                    diffuseColor.rgb = mix(vec3(.035,.031,.015),mix(vec3(.115,.083,.045),vec3(.059,.053,.043),grit),edge);
                 } else diffuseColor.rgb = mix(diffuseColor.rgb, ink, closeWater);
                 roughnessFactor = vFlow > 0. ? .22 : mix(roughnessFactor,.065+(.12+.045*gust)*strength,closeWater);
             }
