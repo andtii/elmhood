@@ -1,10 +1,11 @@
-// When the world won't come up on a phone, the player can't open a console to see why. On a touch
-// screen only (Trouble.tsx is mounted when TOUCH), this keeps the first errors (thrown, rejected,
+// When the world won't come up on a phone, the player can't open a console to see why. With the
+// light picture only (Trouble.tsx is mounted when LITE), this keeps the first errors (thrown, rejected,
 // console.error, a lost WebGL context) and notices three failures: no tile made a while after going
 // out into town, the page started again while the world was loading (iOS does that when a tab
 // runs out of memory; remembered through storage.ts), and the same in the middle of the game (net/back.ts). Trouble.tsx shows them with a button to copy, so they can be sent on.
 import { signal } from 'sigx';
 import { load, loadJson, save, saveJson } from '../storage.ts';
+import { deviceLine } from '../device.ts';
 import { back, type Playing } from '../net/back.ts';
 import { hud, player } from '../hudState.ts';
 
@@ -78,7 +79,7 @@ export function report(why: string): string {
     const r = trouble.restarted;
     return [
         `Elmhood: ${why}`,
-        `${new Date().toISOString()} · ${navigator.userAgent}`,
+        `${new Date().toISOString()} · ${deviceLine()}`,
         `skärm ${screen.width}×${screen.height} · fönster ${innerWidth}×${innerHeight} · dpr ${devicePixelRatio}`,
         ...(r ? [r.mid ? `sidan startade om mitt i spelet (${r.at}) ${r.mid}` : `sidan startade om när världen laddades (${r.at})`, ...r.errors.map((e) => `  förra gången: ${e}`)] : []),
         ...trouble.errors.map((e) => `  ${e}`),

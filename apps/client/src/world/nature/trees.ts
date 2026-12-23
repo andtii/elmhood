@@ -8,7 +8,7 @@ import { barkTexture, leafTexture } from './textures.ts';
 import { seasonLook } from '../../sky/materials.ts';
 import { SPECIES, speciesModels, type Species } from './species.ts';
 import type { TreeInst } from './placement.ts';
-import { TOUCH } from '../../device.ts';
+import { LITE } from '../../device.ts';
 import { firstThrow } from '../nearShadows.ts';
 import { buildLitter } from './litter.ts';
 import { buildMeadow } from './meadow.ts';
@@ -18,7 +18,7 @@ import type { Growth } from './undergrowthPlan.ts';
 import { asSeen, IN_FULL, inView, mayBeInView, sortSeen } from '../asSeen.ts';
 
 /** How far (m) from the camera trees are drawn in full, and coarse; beyond that as one mesh. */
-const NEAR = TOUCH ? 45 : 70, MID = TOUCH ? 130 : 220;
+const NEAR = LITE ? 45 : 70, MID = LITE ? 130 : 220;
 /** A tree reaches at most this far (m) from its foot. */
 const REACH = 26;
 

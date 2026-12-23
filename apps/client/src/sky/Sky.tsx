@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { buildingUniforms } from '@elmhood/town-kit';
 import { me } from '../state.ts';
-import { TOUCH } from '../device.ts';
+import { LITE } from '../device.ts';
 import { SHADOW_MAP, VIEW } from '../config.ts';
 import { shadowsFrom } from '../world/asSeen.ts';
 import { MAP_REACH } from '../world/nearShadows.ts';
@@ -180,7 +180,7 @@ export const Sky = component((ctx) => {
         // no shadows to see: no need to draw them (but draw once, so there is a map)
         // (on phones every other frame: drawing the town once more for them is a third of a frame)
         frames++;
-        gl.shadowMap.autoUpdate = frames < 4 || light.shadow > 0.02 && (!TOUCH || frames % 2 === 0);
+        gl.shadowMap.autoUpdate = frames < 4 || light.shadow > 0.02 && (!LITE || frames % 2 === 0);
         direction(light.moonlight ? moonPos : sunPos, keyDir, LOWEST);
         // snap the shadow camera to texels so shadows don't shimmer while walking
         const snap = (2 * MAP_REACH) / 2048;

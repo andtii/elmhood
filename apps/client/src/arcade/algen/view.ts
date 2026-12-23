@@ -1,7 +1,7 @@
 import { label, release } from '../model.ts';
 import { arcadeRenderer, fitRenderer } from '../three.ts';
 import * as T from 'three';
-import { TOUCH } from '../../device.ts';
+import { LITE, TOUCH } from '../../device.ts';
 import { Algen, GOAL, SEASONS } from '../games/algen.ts';
 import { NX, NY } from '../games/algenPreview.ts';
 import { rng } from '../games/kit.ts';
@@ -81,7 +81,7 @@ export class ForestView {
         el.className = 'elk';
         this.renderer = arcadeRenderer(canvas);
         this.light.castShadow = true;
-        this.light.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048);
+        this.light.shadow.mapSize.setScalar(LITE ? 1024 : 2048);
         this.light.shadow.normalBias = 0.018;
         this.light.shadow.bias = -0.00025;
         this.light.position.set(-6, 11, 4);

@@ -4,6 +4,7 @@
 import { component } from 'sigx';
 import { useThree } from '@sigx/three';
 import { copy } from '../copy.ts';
+import { deviceLine, TOUCH } from '../device.ts';
 import { hud, me } from '../state.ts';
 import { view, setPerfSmall } from '../hud/view.ts';
 import { Icon } from '../hud/icons.tsx';
@@ -83,6 +84,7 @@ const Panel = component((ctx) => {
             </header>
             {!view.perfSmall && <canvas ref={ref} width={200} height={28} />}
             {!view.perfSmall && <pre>{s.lines.join('\n')}</pre>}
+            {!view.perfSmall && !TOUCH && <p class="perf-who">{deviceLine()}</p>}
         </section>
     );
 });
