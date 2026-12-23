@@ -45,6 +45,7 @@ export * from './pub-furniture.ts';
 export * from './recess.ts';
 export * from './ring-walls.ts';
 export * from './room-wall.ts';
+export * from './room-tiles.ts';
 export * from './roof-window.ts';
 export * from './slope.ts';
 export * from './solar-panels.ts';
