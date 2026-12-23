@@ -131,6 +131,7 @@ export function assembleTile(t: GenTile, work: TileWork, gaps: Gap[] = [], stree
     const steps: Step[] = [
         () => {
             const tex = paintGround(t, work.open, standsOn(t, gardens, trees, open, seasonOf(environment.date).leaves));
+            work.open = {};   // (painted now: the tile's own steps and what lets go of it keep `work`)
             tex.flipY = true;
             // trenches / underpasses cut holes in the terrain, in the triangles they reach
             const shore = shoreOfTile(t.id);

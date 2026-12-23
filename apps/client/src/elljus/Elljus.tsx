@@ -8,6 +8,7 @@ import { component } from 'sigx';
 import { Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import { MeshBuilder, standingBox, type V3 } from '@elmhood/town-kit';
 import { useRapier } from '@sigx/three-rapier';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { addLamps, removeLamps, type Lamp } from '../sky/lamps.ts';
 import { heightAt } from '../world/terrain.ts';
@@ -152,7 +153,7 @@ export const Elljus = component((ctx) => {
             if (solid) {
                 dropPosts();
                 const col = m.pos.length ? m.trimesh() : null;
-                if (col) collider = world!.createCollider(R!.ColliderDesc.trimesh(col.vertices, col.indices)).handle;
+                if (col) collider = solidMesh(world!, R!, col);
                 solidKey = pk;
             }
             if (pk !== postsKey) { posts.geometry.dispose(); posts.geometry = m.geometry(); postsKey = pk; }

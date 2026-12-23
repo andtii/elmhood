@@ -4,6 +4,7 @@
 import { component } from 'sigx';
 import { Group, Mesh } from 'three';
 import { useRapier } from '@sigx/three-rapier';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { me } from '../state.ts';
 import { SurfaceBuilder, tint, type Tint } from '../world/ground/builder.ts';
@@ -72,7 +73,7 @@ export const StopPlaces = component((ctx) => {
             const b = build(place), t = b.trimesh()!, mesh = new Mesh(b.geometry()!, surfaceMaterial);
             mesh.receiveShadow = true;
             root.add(mesh);
-            const collider = world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle;
+            const collider = solidMesh(world, R, t);
             groundColliders.add(collider);          // the pole stands on it (stopFoot.ts), and what is dropped there
             addFloor(s.key, (x, z) => placeTop(place, x, z));
             made.set(s.key, { s, place, mesh, collider });

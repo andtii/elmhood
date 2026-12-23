@@ -2,6 +2,7 @@
 // part in a worker, the rest a step at a time. TileStreamer.tsx makes them, Tile.tsx takes them.
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { GenTile } from '@elmhood/town-kit';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { timed, tiles } from '../meter/timing.ts';
 import { hallsOf } from '../hall/found.ts';
 import { assembleTile, tileJob, type TileObjects } from './tileMeshes.ts';
@@ -58,7 +59,7 @@ export async function makeTile(t: GenTile, R: typeof RAPIER, world: RAPIER.World
     const { objs, shown } = await objectsOf(t, step);
     const m: MadeTile = { key: `tile ${t.id} ${++serial}`, objs, handles: [], mass: -1 };
     const { tx, ty } = parseTileId(t.id), box = tileBounds(tx, ty);
-    const solid = (c: { vertices: Float32Array; indices: Uint32Array }) => world.createCollider(R.ColliderDesc.trimesh(c.vertices, c.indices)).handle;
+    const solid = (c: { vertices: Float32Array; indices: Uint32Array }) => solidMesh(world, R, c);
     try {
         await inSlots([
             // the first of them are its ground: what things are put down on (ground/groundRay.ts)

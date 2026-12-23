@@ -5,6 +5,7 @@ import { component } from 'sigx';
 import { useRapier } from '@sigx/three-rapier';
 import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, RingGeometry, SphereGeometry, MeshBasicMaterial } from 'three';
 import { MeshBuilder, standingBox } from '@elmhood/town-kit';
+import { solidMesh } from '../physics/solidMesh.ts';
 import { useTimedFrame } from '../meter/timing.ts';
 import { avatarGroups } from '../net/RemotePlayers.tsx';
 import { remotes } from '../net/net.ts';
@@ -164,7 +165,7 @@ export const Swim = component((ctx) => {
             const t = m.trimesh(), mesh = new Mesh(m.geometry(), wood);
             mesh.castShadow = mesh.receiveShadow = true;
             root.add(mesh);
-            made.set(p.id, { mesh, collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
+            made.set(p.id, { mesh, collider: solidMesh(world, R, t) });
             addFloor(`jetty-${p.id}`, (x, z) => (p.decks.some((q) => over(q, x, z)) ? l + DECK_UP : null));
         }
     };
@@ -190,7 +191,7 @@ export const Swim = component((ctx) => {
                 const t = poolSolid(p), pool = buildPool(p);
                 pool.object.visible = roomShown(h.name);
                 root.add(pool.object);
-                pools.set(h.id, { pool, collider: world.createCollider(R.ColliderDesc.trimesh(t.vertices, t.indices)).handle });
+                pools.set(h.id, { pool, collider: solidMesh(world, R, t) });
             }), () => { pools.delete(h.id); });
         }
     };
