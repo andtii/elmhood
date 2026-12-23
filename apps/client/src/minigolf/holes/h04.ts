@@ -22,9 +22,8 @@ const hole: Hole = {
             zones: [lip, { k: 'ramp', box: [0.48, 4, 2.16, 5.94], along: 'y', rise: 0.5 }, { k: 'ridge', from: [0, 5.34], to: [0, 5.94], h: 0.055 }] },
         { id: 'wood', h: 0.6, ring: [[-1.76, 4.3], [0.48, 4.3], [0.48, 5.94], [2.16, 5.94], [2.16, 6.64], [1.4, 7.42], [-1.42, 7.42], [-1.76, 6.88]],
             open: [0, 2], zones: [lip, { k: 'ramp', box: [-2, 4.3, 2.3, 5.1], along: 'y', rise: -0.1 },
-                // Leave a clear run from the nose of the stopped board to the cup.
-                { k: 'sand', box: [-2, 4.65, 0.12, 6.12] }, { k: 'sand', box: [-2, 6.12, -0.14, 6.54] },
-                { k: 'sand', box: [-2, 6.54, 0.12, 7.5] }, { k: 'funnel', c: [0.49, 6.74, 0.61], h: 0.082 }] },
+                // End the mat at the board's nose so a tap on the wood reaches the cup.
+                { k: 'sand', box: [-2, 4.65, -0.14, 7.5] }, { k: 'funnel', c: [0.49, 6.74, 0.61], h: 0.082 }] },
     ],
     movers: [{ k: 'sine', p0: [-1.57, 3.42], p1: [1.42, 3.42], period: 7, len: 0.1, r: 0.07, deck: 'bowl', look: 'skater' }],
     plates: [{ id: 'launch', deck: 'jump', c: [-0.8, 2.85, 0.26] }, { id: 'bend', deck: 'bowl', c: [1.32, 3.42, 0.55] }],

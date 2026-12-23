@@ -60,7 +60,7 @@ export default look({
             still.block([ice, orange, lemon][i % 3]!, at(x, 4.287, 0.39), [0.125, 0.016, 0.36], [Math.PI / 2, 0.43, 0]);
         }
         glow.block(ice, at(-0.64, 4.282, 0.574), [2.23, 0.024, 0.021]);
-        k.pool(-0.8, 3.48, 0.71, '#c6e8ff', 'bowl').material.opacity = 0.55;
+        k.pool(-0.8, 3.48, 0.71, '#ffe5bc', 'bowl').material.opacity = 0.27;
         k.pool(...k.hole.cup, 0.53, lemon, 'wood');
         // Chunky V marks laid to the pitch of each ramp.
         for (const side of [-1, 1]) {
