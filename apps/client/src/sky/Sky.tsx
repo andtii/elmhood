@@ -18,7 +18,7 @@ import { MAP_REACH } from '../world/nearShadows.ts';
 import { environment, overrides, shownNow } from './environment.ts';
 import { makeDome } from './dome.ts';
 import { bowOf, makeRainbow } from './rainbow.ts';
-import { BakedLook, cloudBottom, fogReach, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
+import { BakedLook, cloudBottom, fogReach, inCellar, lightAt, litShare, smooth, veilOf, type LightIn } from './light.ts';
 import { setBeams } from './headlights.ts';
 import { ground, rainfall, shelter, shelterY, thickFog } from './worldShading.ts';
 import { knownHalls } from '../hall/Halls.tsx';
@@ -75,7 +75,7 @@ export const Sky = component((ctx) => {
     const pmrem = new PMREMGenerator(gl);
     let env: WebGLRenderTarget | null = null;
     const look = new BakedLook();
-    let sway = 0, seasonDay = '', outside = 1;
+    let sway = 0, seasonDay = '', outside = 1, down = 0;
     let bakeIn = 0, frames = 0;
 
     const fog = new Fog('#c7d5df', 180, 900);
@@ -109,7 +109,11 @@ export const Sky = component((ctx) => {
         const s = (e.now / 1000) % 200_000;
         u.uDrift.value.set((s * 0.00045) % 5, (-s * 0.0003) % 5);   // (whole turns of every picture the dome takes: 0.4 of it is two)
         q.before = overrides.noClouds ? 0 : passing.step(dt, u.uNoise.value.image as unknown as { data: Uint8Array; width: number }, sunDir, u.uDrift.value, e.cloudCover, light.grey);
-        const l = lightAt(q, light);
+        const indoors = shelterHere();
+        // (a floor well under the ground outside: no window reaches it)
+        const cellar = indoors && immersion.depth <= 0 && (heightAt(me.position.x, me.position.z) ?? -Infinity) > me.position.y + 1.2;
+        down = Math.max(0, Math.min(1, down + (cellar ? dt : -dt) * 2.5));
+        const l = inCellar(lightAt(q, light), down);
 
         u.uZenith.value.copy(l.zenith); u.uHorizon.value.copy(l.horizon); u.uGlow.value.copy(l.glow); u.uFog.value.copy(l.fog);
         u.uGlowK.value = l.glowK; u.uGrey.value = l.grey; u.uStars.value = l.stars;
@@ -150,7 +154,6 @@ export const Sky = component((ctx) => {
         windSway.value.set(sway, Math.min(0.5, 0.02 + e.wind * 0.028));
         ground.set(e.snowCover, Math.max(e.wetness, e.rain * 0.9), e.ice);
         rainfall.set((e.now / 1000) % 1000, e.rain);
-        const indoors = shelterHere();
         // (none of it in a room, a bus or a train: the haze there is what one sees through the windows)
         outside = Math.max(0, Math.min(1, outside + (indoors ? -dt : dt) * 2));
         const veil = veilOf(e.fog, e.rain, e.snowfall, fog.far);

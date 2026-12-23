@@ -7,7 +7,7 @@
 import { component } from 'sigx';
 import { Collider } from '@sigx/three-rapier';
 import { useThree } from '@sigx/three';
-import { BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D, SphereGeometry, type WebGLRenderer, type Scene } from 'three';
+import { BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, SphereGeometry, type WebGLRenderer, type Scene } from 'three';
 import { lane } from './lane.ts';
 import type { table } from './view.ts';
 import { dress, lookOf, type Dressed, type Look } from './look.ts';
@@ -26,7 +26,7 @@ import { BALL_R, V_MAX, floorAt, lieHeight, putting, speedOf, type Putt, type Sa
 import { HoleFrame, laneSolid } from './build.ts';
 import { type MoverView } from './deco.ts';
 
-import { buildEntrance, buildRoom } from './room.ts';
+import { buildEntrance, buildRoom, ROWS } from './room.ts';
 import { Labels } from './labels.ts';
 import { ballColour, meOnCard, mini, miniCard, miniCards, controls, personalBest, miniMove, miniPress, MOST, myMiniCard, scoreWord, sendMini } from './store.ts';
 import type { MiniCard, MiniPlayer } from '@elmhood/protocol';
@@ -55,6 +55,7 @@ export const Minigolf = component((ctx) => {
     const root = new Group();
     root.name = 'bangolf';
     const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const roomMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const geos: BufferGeometry[] = [];
     let gone = false;
     /** the courses the loaded tiles have told of, kept after their tiles go (plain data) */
@@ -76,7 +77,7 @@ export const Minigolf = component((ctx) => {
         const m = new MeshBuilder(), floors = new MeshBuilder(), solid = new MeshBuilder(), labels = new Labels(), signs = new Labels();
         const lanes = new Group(), dressed: Built['dressed'] = [];
         const objs: Object3D[] = [], own: BufferGeometry[] = [];
-        buildRoom(m, solid, course, labels);
+        const room = buildRoom(solid, course, labels);
         buildEntrance(m, solid, course, labels);
         const places = [...course.holes].sort((a, b) => a.n - b.n), frames: HoleFrame[] = [], views: MoverView[] = [];
         places.forEach((p, i) => {
@@ -103,6 +104,7 @@ export const Minigolf = component((ctx) => {
             if (s) { lanes.add(s); own.push(s.geometry); }
         };
         lay(floors, signs);
+        if (room) for (const g of [room.lit, room.glow]) { own.push(g); objs.push(new Mesh(g, roomMat)); }
         const boards = labels.mesh();
         if (boards) { objs.push(boards); own.push(boards.geometry); }
         for (const v of views) lanes.add(v.object);
@@ -128,7 +130,7 @@ export const Minigolf = component((ctx) => {
         const r = course.room;
         if (r) {
             const c = Math.cos(r.angle), s = Math.sin(r.angle), list = [];
-            for (let u = r.u0 + 2.5; u < r.u1; u += 5) for (const v of [-20, -28, -38, -48]) list.push({ x: r.cx + u * c - v * s, z: r.cz + u * s + v * c, y: r.ceilingY - 0.2, r: 7, k: 0.8 });
+            for (let u = r.u0 + 2.5; u < r.u1; u += 5) for (const v of ROWS) list.push({ x: r.cx + u * c - v * s, z: r.cz + u * s + v * c, y: r.ceilingY - 0.2, r: 7, k: 0.8 });
             addLamps(`bangolf-${id}`, list);
         }
         if (course.entrance) addLamps(`bangolf-${id}-door`, [{ x: course.entrance.x - Math.sin(course.entrance.yaw) * 0.6, z: course.entrance.z - Math.cos(course.entrance.yaw) * 0.6, y: course.entrance.y + 2.3, r: 6, k: 0.7 }]);

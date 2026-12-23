@@ -4,7 +4,7 @@ import type { ForecastData, WeatherReply } from '@elmhood/protocol';
 import { daylightOf, moonAt, sunAt } from './sun.ts';
 import { environment, parseOverrides, shownTime, updateEnvironment } from './environment.ts';
 import { EyesInDark, half, lampFalloff, lampsRound, platformLamps, splat, type Lamp } from './lamps.ts';
-import { BakedLook, Light, lightAt, litShare, type LightIn } from './light.ts';
+import { BakedLook, Light, lightAt, litShare, inCellar, type LightIn } from './light.ts';
 import { seasonOf } from './season.ts';
 import { asIn, fairWeather, falls, fogOf, weatherFrom, weatherOverride, windVector } from './weather.ts';
 
@@ -180,6 +180,16 @@ describe('the environment', () => {
 describe('the light', () => {
     const q = (o: Partial<LightIn>): LightIn => ({ sun: 45, moon: -20, moonLit: 0, cloud: 0.1, fog: 0, rain: 0, snowfall: 0, snowCover: 0, dark: 0, before: 0, ...o });
     const light = (o: Partial<LightIn>) => lightAt(q(o), new Light());
+
+    it('is the same in a cellar at noon and at midnight, and the day\'s own half way down is between', () => {
+        const seen = (l: Light) => [l.keyIntensity, l.shadow, l.envIntensity, l.fillIntensity, l.night, ...l.figures.toArray(), ...l.plants.toArray(), ...l.fillUp.toArray()];
+        const noon = seen(inCellar(light({}), 1)), night = seen(inCellar(light({ sun: -40, moon: 40, moonLit: 1 }), 1));
+        noon.forEach((v, i) => expect(v).toBeCloseTo(night[i]!, 5));
+        expect(inCellar(light({}), 1)).toMatchObject({ keyIntensity: 0, envIntensity: 0, night: 1 });
+        const day = light({}), was = day.keyIntensity;
+        expect(inCellar(day, 0.5).keyIntensity).toBeCloseTo(was / 2);
+        expect(seen(inCellar(light({}), 0))).toEqual(seen(light({})));
+    });
     it('is bright at noon, dark at night, and never jumps in between', () => {
         expect(light({})).toMatchObject({ night: 0, stars: 0, moonlight: false });
         expect(light({}).keyIntensity).toBeCloseTo(3.4, 1);
