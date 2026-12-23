@@ -64,7 +64,7 @@ The rule: a hole says what it is in two files of its own, and draws or computes 
 | Floor | Felt, sand, snow, ice, water, a conveyor, wind that also lifts, a disc that turns, a floor afloat that rocks |
 | Post and pad | A post that kicks, or gives way when it is hit hard; a pad that throws the ball up, always or by the clock |
 | Switch | Set off by a post, a plate or a ride. Opens a gate, lowers a bridge, starts a chain; may stay that way for the player's next strokes |
-| Effects | Sparks, puffs, drops, splinters, a flash of light, rings, the running lights; slow motion, and the camera's place for the big moment (it may go with the ball and lean, `tilt`). `stay`: the hole stays up to 4 s once the ball is in the cup, for what happens then. A hole says which, when |
+| Effects | Sparks, puffs, drops, splinters, a flash of light, rings, the running lights; slow motion, and the camera's place for the big moment (it may go with the ball and lean, `tilt`). `stay`: the hole stays up to 4 s once the ball is in the cup, for what happens then. `k.fx.night`: dusk to blue night over all of it, for an ending; `k.pools`: many lamps' light in one draw call. A hole says which, when |
 
 A putt is settled in the moment it is hit and worked out while it rolls, a little ahead of what is shown (`putting` in `sim.ts`, `playing` in `tempo.ts`: whole or in pieces, the same to the last bit), 240 steps a second, from the lie, the aim, the speed and
 the shared clock, so everybody sees the same. The card carries one more number per lie, `s`: which deck it lies on and which
